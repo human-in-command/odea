@@ -14,10 +14,10 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, api, clear, errorBox, h } from './core/core.js';
-import { tn, tp } from './i18n/i18n-pure.js';
-import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel, unfilteredPath } from './core/context-filter-pure.js';
-import { refreshSpaces } from './core/context-filter.js';
+import { $, api, clear, errorBox, h } from '../core/core.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel, unfilteredPath } from '../core/context-filter-pure.js';
+import { refreshSpaces } from '../core/context-filter.js';
 import {
   cardHeading,
   cardMachines,
@@ -29,7 +29,7 @@ import {
   repoBadges,
   sheetlessId,
 } from './repositories-pure.js';
-import { openNewThread } from './participants/participants.js';
+import { openNewThread } from '../participants/participants.js';
 import { badgeLabel, pill, renderHostChip, renderMandatePill } from './repositories-shared.js';
 import { createRepositoriesCatalog } from './repositories-catalog.js';
 import { createRepositoriesCards } from './repositories-cards.js';

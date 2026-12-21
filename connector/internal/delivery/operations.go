@@ -170,7 +170,7 @@ func (a *Welcome) Start(raw any, peerPID int, aPID bool) *pyjson.Object {
 	// a single identity line, that of the welcome sheet (the server puts the
 	// session number and the tool there); the connector's one only precedes
 	// what is not a sheet (refused, unreachable).
-	identity := a.IdentityLine(dec.ident, sid, code, role)
+	identity := a.IdentityLine(welcomeIdentityFromObject(dec.ident), sid, code, role)
 	var before []string
 	if err != nil || text == "" {
 		before = []string{identity}
@@ -294,7 +294,7 @@ func (a *Welcome) DeclareLaunched(sig contract.Signal) (contract.Declared, error
 	sheet, err := a.readSheet(sid, false)
 	// the connector's identity line only without a welcome sheet — the
 	// server's one opens the sheet.
-	identity := a.IdentityLine(dec.ident, sid, code, role)
+	identity := a.IdentityLine(welcomeIdentityFromObject(dec.ident), sid, code, role)
 	var before []string
 	if err != nil || sheet == "" {
 		before = []string{identity}

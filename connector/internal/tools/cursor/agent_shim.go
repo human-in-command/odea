@@ -98,18 +98,17 @@ func (a *Agent) Signals(contract.RepositoryChecker, []contract.Tool) map[string]
 	return map[string]contract.SignalFunc{contract.SignalCursorShim: a.shimSignal}
 }
 
-func (a *Agent) shimSignal(raw any, _ int, _ bool) (*pyjson.Object, error) {
-	m, _ := raw.(map[string]any)
-	key, _ := m["key"].(string)
-	conv, _ := m["source"].(string)
-	if hand, _ := m["name"].(string); hand != "" {
+func (a *Agent) shimSignal(req contract.SignalRequest) (contract.SignalReply, error) {
+	key := req.Signal.Key
+	conv := req.Signal.Source
+	if hand := req.Signal.Name; hand != "" {
 		if h, ok := a.Queues.ByKey(key).(turnspine.InTurnHandoff); ok {
 			h.ConfirmInTurn(hand)
 		}
-		return pyjson.O("code", grammar.OK, "output", ""), nil
+		return contract.SignalReply{Code: grammar.OK}, nil
 	}
 	text, hand := a.betweenTools(key, conv)
-	return pyjson.O("code", grammar.OK, "output", "", "messages", text, "hand", hand), nil
+	return contract.SignalReply{Code: grammar.OK, Messages: text, WithMessages: true, Hand: hand, WithHand: true}, nil
 }
 
 // betweenTools: a tool of the turn in progress of this session has just

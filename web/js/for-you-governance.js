@@ -17,7 +17,7 @@ import {
   forYouBadgeCount, pendingInviteView, gatewayProposalView, unapprovedRepositoryView,
 } from './for-you-pure.js';
 import { t } from './i18n/i18n.js';
-import { formatDiffValue, formatPreflightField, formatProjectAlertSummary } from './repositories-pure.js';
+import { formatDiffValue, formatPreflightField, formatProjectAlertSummary } from './projects/repositories-pure.js';
 import {
   ptState, ptRemaining, updateForYouBadge, forYouSpaceBadge, forYouCorner,
   showForYouToast, authorHeader, authorSmall,

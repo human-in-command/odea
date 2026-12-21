@@ -68,7 +68,7 @@ test('legacy repository_zdr and zdr_required callers are completely removed from
     assert.equal(/\brepository_zdr\b/.test(src), false, `${file} must not reference removed repository_zdr`);
     assert.equal(/\bzdr_required\b/.test(src), false, `${file} must not reference removed zdr_required`);
   }
-  const repos = readFileSync(path.join(WEB_JS_DIR, 'repositories.js'), 'utf8');
+  const repos = readFileSync(path.join(WEB_JS_DIR, 'projects', 'repositories.js'), 'utf8');
   const pillStart = repos.indexOf('function renderZdrPill(');
   const pillSrc = repos.slice(pillStart, repos.indexOf('\n}\n', pillStart) + 3);
   assert.match(pillSrc, /repo\.client_zdr !== true/);

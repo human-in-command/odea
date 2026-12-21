@@ -29,7 +29,7 @@ import { startSuccessorAuto } from './auto-handoff.js';
 import { startContextFilter, syncContextFilterView } from './core/context-filter.js';
 import { startTelemetry } from './core/telemetry.js';
 import { askMachines } from './machines.js';
-import { projectsTarget } from './repositories-pure.js';
+import { projectsTarget } from './projects/repositories-pure.js';
 import { noMachine } from './shell/first-day-pure.js';
 import { setLanguageServer } from './i18n/i18n.js';
 import { tp } from './i18n/i18n-pure.js';
@@ -378,7 +378,7 @@ async function start() {
 function arrival(code, connected) {
   auth.lock.hidden = true;
   appEl.hidden = true;
-  void import('./people.js').then((m) => m.openInvitation(code, connected, (r) => {
+  void import('./people/people.js').then((m) => m.openInvitation(code, connected, (r) => {
     navigate('/people');
     showApp(r.new_user ? { platform_admin: false } : null);
   }, () => { if (connected) showApp(connected); else auth.showLock(tp('lock.enter_code')); }));

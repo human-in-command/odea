@@ -347,7 +347,11 @@ func (i *IDE) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerP
 		lines = append(lines, fmt.Sprintf("welcome sheet unreachable: GET /api/v3/sessions/%d/welcome.", sid))
 	}
 	if !received {
-		lines = append([]string{a.IdentityLine(ident, sid, code, role)}, lines...)
+		identStr := func(k string) string { v, _ := ident.Get(k).(string); return v }
+		idLine := a.IdentityLine(contract.WelcomeIdentity{
+			Machine: identStr("machine"), Repo: identStr("repo"), AgentType: identStr("agent_type"), Handle: identStr("handle"), Name: identStr("name"),
+		}, sid, code, role)
+		lines = append([]string{idLine}, lines...)
 	}
 	lines = append(lines, commandLine(name))
 	// the "Wake-up" line of all tools (WakeupLines).

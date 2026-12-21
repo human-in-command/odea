@@ -152,7 +152,7 @@ function loadDocuments(full, opts) {
 }
 
 function loadProjects(opts) {
-  return import('../repositories.js').then((m) => {
+  return import('../projects/repositories.js').then((m) => {
     const target = pendingProjectTarget;
     pendingProjectTarget = undefined;
     if (target !== undefined) m.askProject(target);
@@ -175,7 +175,7 @@ export const SCREEN_LOADERS = {
   depots: ({ opts }) => loadProjects(opts),
   sessions: ({ full, opts }) => import('../sessions.js').then((m) => m.loadSessions(full, opts)),
   consommation: ({ full, opts }) => import('../usage.js').then((m) => m.loadUsage(full, opts)),
-  personnes: ({ opts }) => import('../people.js').then((m) => m.loadPeople(opts)),
+  personnes: ({ opts }) => import('../people/people.js').then((m) => m.loadPeople(opts)),
   connexions: ({ opts }) => import('../admin.js').then((m) => m.loadLogins(opts)),
 };
 

@@ -171,7 +171,7 @@ func TestDetectEvaluatesCompatibilityAndToolsViewExposesIt(t *testing.T) {
 
 	// Verify future /api/v3/ compatibility view helper produces the expected payload.
 	payload := compatibilityView(tool, inst)
-	if payload == nil || pyjson.Str(payload.Get("status")) != "above_max" {
-		t.Fatalf("unexpected compatibilityView payload: %v", payload)
+	if payload == nil || payload.Status != toolcompat.StatusAboveMax {
+		t.Fatalf("unexpected compatibilityView payload: %+v", payload)
 	}
 }

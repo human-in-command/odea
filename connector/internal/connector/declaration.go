@@ -532,7 +532,7 @@ func gapsView(o contract.Tool) []any {
 // compatibilityView returns the wire-ready /api/v3/ compatibility payload for
 // an installation, or nil when the tool is absent or declares no tested range.
 // Kept separate from DeclarationBody until the server schema accepts the field.
-func compatibilityView(o contract.Tool, inst *contract.Installation) *pyjson.Object {
+func compatibilityView(o contract.Tool, inst *contract.Installation) *contract.Compatibility {
 	if o == nil || inst == nil {
 		return nil
 	}

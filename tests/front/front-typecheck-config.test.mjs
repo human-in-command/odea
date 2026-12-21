@@ -85,7 +85,7 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/composer/quote-pure.js',
     'web/js/composer/shortcuts-pure.js',
     'web/js/one-to-one-thread-pure.js',
-    'web/js/people-pure.js',
+    'web/js/people/people-pure.js',
     'web/js/messages/secret-pure.js',
     'web/js/core/poll-pure.js',
     'web/js/core/sse-pure.js',

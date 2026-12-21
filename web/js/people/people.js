@@ -15,14 +15,14 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-/** @template {keyof import('../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../tests/front/types/api.generated.js').Reply<R>} Reply */
-/** @typedef {import('../../tests/front/types/api.generated.js').UiPeopleOrg} UiPeopleOrg */
-import { $, api, clear, errorBox, h, navigate, tag } from './core/core.js';
-import { stamp } from './shell/state.js';
-import { isFiltering, unfilteredPath } from './core/context-filter-pure.js';
-import { currentContextFilter } from './core/context-filter.js';
-import { openNewThread } from './participants/participant-picker.js';
-import { defaultOrganization, missedTick } from './core/core-pure.js';
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiPeopleOrg} UiPeopleOrg */
+import { $, api, clear, errorBox, h, navigate, tag } from '../core/core.js';
+import { stamp } from '../shell/state.js';
+import { isFiltering, unfilteredPath } from '../core/context-filter-pure.js';
+import { currentContextFilter } from '../core/context-filter.js';
+import { openNewThread } from '../participants/participant-picker.js';
+import { defaultOrganization, missedTick } from '../core/core-pure.js';
 import {
   canDeleteTeam,
   canOpenTeamThread,
@@ -33,11 +33,11 @@ import {
   orgSummaryStats,
   teamThreadCount,
 } from './people-pure.js';
-import { tn, tp } from './i18n/i18n-pure.js';
-import { t } from './i18n/i18n.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { t } from '../i18n/i18n.js';
 import { ROLE, state, say, confirm, codeCard, platformView, linkCode, openInvitation } from './people-ui.js';
-import { readDispositions, lentAgentsBlock } from './core/layouts.js';
-import { canOpenTeamManage, hasLoansInTeams, lentAgentLines } from './core/layout-pure.js';
+import { readDispositions, lentAgentsBlock } from '../core/layouts.js';
+import { canOpenTeamManage, hasLoansInTeams, lentAgentLines } from '../core/layout-pure.js';
 import { newTeamDrawer, inviteDrawer, membersTabView } from './people-members.js';
 
 export { linkCode, openInvitation };

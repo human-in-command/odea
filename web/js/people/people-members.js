@@ -7,9 +7,9 @@
  * Native ES module, no build tool; imported lazily through people.js.
  */
 
-import { $, api, h, tag, when } from './core/core.js';
-import { humanPresenceLine } from './participants/human-presence-pure.js';
-import { bindMenu, fillMenuItems } from './core/menu.js';
+import { $, api, h, tag, when } from '../core/core.js';
+import { humanPresenceLine } from '../participants/human-presence-pure.js';
+import { bindMenu, fillMenuItems } from '../core/menu.js';
 import {
   availableInviteRoles,
   canLeaveOrganization,
@@ -20,7 +20,7 @@ import {
   resolveInvitationTeamName,
   splitInvitations,
 } from './people-pure.js';
-import { tn, tp } from './i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import { ROLE, STATE, isSyntheticEmail, state, emailField, say, confirm, copy } from './people-ui.js';
 
 // -- Level 2 drawers (+ New team, + Invite) ----------------------------------------------
