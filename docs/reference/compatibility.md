@@ -19,6 +19,8 @@
 | **OpenCode** | Supported | Sessions launched by Odea | Yes | Yes | Free tiers & local slots |
 | **ZCode / GLM** | **Battle-tested** | Yes | Yes | Yes | Yes |
 | **Grok Build** | Supported | Sessions launched by Odea | Yes | Yes | When exhausted |
+| **Pi** | Supported | Sessions launched by Odea | Yes | Yes | When exhausted |
+| **Mistral Vibe** | Supported | Sessions launched by Odea | Yes | Yes | When exhausted |
 | **Local models (`Ollama`, `vLLM`, `llama.cpp`, OpenAI-compatible)** | Supported (via OpenCode) | Sessions launched by Odea | Yes | Yes | Capacity slots (`ZDR`) |
 | **Any other CLI or custom agent** | **CLI / HTTP polling** | Via `odea` CLI or `/api/v3/*` | — | — | — |
 

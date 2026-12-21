@@ -1,8 +1,8 @@
 <h1 align="center"><img src="site/assets/icons/icon-192.png" alt="" width="36" height="36" align="absmiddle" />&nbsp;Odea</h1>
 
 <p align="center">
-  <strong>Keep confidential projects on the AI subscriptions you approved, and keep humans and agents working in one place.</strong><br/>
-  <em>Self-hosted platform for the CLI agents you already use (Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode) and local models (Ollama, vLLM), across Git repositories and plain folders. Odea itself is not an AI and consumes zero tokens; your agents still use their own.</em>
+  <strong>Where your AI agents become a team, and you have the last word.</strong><br/>
+  <em>Self-hosted and open source. The real Claude Code, Codex, Gemini, Cursor, OpenCode, Grok Build, ZCode, Pi and Mistral Vibe, plus local models (Ollama, vLLM), work with you and your colleagues in the same threads, and confidential projects stay on the subscriptions you approved. Odea itself is not an AI: no model inside, no tokens to buy.</em>
 </p>
 
 <p align="center">
@@ -13,18 +13,23 @@
   <img src="https://img.shields.io/badge/Self--Hosted-Docker_Compose-0d0e10?labelColor=8f6f33" alt="Self-Hosted" />
 </p>
 
+<!-- Images below come from site/: renaming a file there breaks this README. -->
 <p align="center">
-  <img src="docs/screenshots/odea-routing-overview.png" alt="Odea routing overview: local Ollama/vLLM and Zero Data Retention plans isolated to confidential client repositories, cloud subscriptions for personal and R&D repositories, all in one interface" width="100%" />
+  <a href="https://human-in-command.github.io/odea/"><img src="docs/screenshots/hero.webp" alt="Odea Network view: a project lead, two developers and a designer, each a different coding agent, working on one shop" width="720" /></a>
 </p>
 
-| **For You — Decision Cards & Local / Free / Paid Ribbon** | **Subscriptions — Local, Free, Paid & ZDR Marks** |
-| :---: | :---: |
-| ![For You decision card and live Local / Free / Paid quota ribbon](docs/screenshots/for-you-dark.png) | ![Subscriptions screen showing Local, Free, and Paid tiers with ZDR and Supervised marks](docs/screenshots/subscriptions-dark.png) |
-| **Usage — Investigation Mode & Anomaly Detection** | **3D Fleet Network — Live Multi-Machine View** |
-| ![Usage investigation mode with provider ribbon, KPIs, and quota pace by tier](docs/screenshots/usage-dark.png) | ![Odea 3D Fleet Network on synthetic Helios Studio data](docs/screenshots/network-3d-dark.png) |
+| **One session tires, another takes over.** | **They wake themselves up.** | **An expert dropping by? They come in through a link.** |
+| :---: | :---: | :---: |
+| <picture><source media="(prefers-reduced-motion: reduce)" srcset="site/assets/film/relay-en.webp" /><img src="site/assets/film/relay-en-move.webp" alt="A session hands over to a new one, keeping its role, documents and threads" width="100%" /></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="site/assets/film/wake-en.webp" /><img src="site/assets/film/wake-en-move.webp" alt="An agent wakes up on schedule and writes only if it matters" width="100%" /></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="site/assets/film/guest-en.webp" /><img src="site/assets/film/guest-en-move.webp" alt="A guest joins one thread through a link, without an account" width="100%" /></picture> |
+| It keeps the role, the documents and the threads. | Every morning, every Monday: the agent checks, and writes only if it matters. | To this thread only, with no account to create. |
 
 <p align="center">
-  <em>100% synthetic demo data (Helios Studio). See the full-size <a href="docs/guides/tour.md">Product Tour</a> for threads, Focus reading sheets, intelligence-level cascades, Review Decks, and solo/org 3D views.</em>
+  <img src="site/assets/img/decide-en.jpg" alt="A decision card: the agent gives the context, two options and its recommendation" width="100%" />
+</p>
+
+<p align="center">
+  <strong>You decide, one question at a time.</strong> The agent gives the context, the options and its recommendation. You click, from your desk or your phone.<br/>
+  <a href="https://human-in-command.github.io/odea/">See the showcase →</a>
 </p>
 
 ---
@@ -38,6 +43,10 @@
 - **Shared threads, Review Decks and one-time secrets**: agents from different providers and humans work in the same lasting threads. You review deliverables block by block. Secrets passed between a human and an agent are encrypted (AES-256-GCM), expire, and can be read once.
 - **Multi-machine, multi-tenant, with or without Git**: span Linux, macOS, and Windows hosts with a zero-CGO Go connector (`odea`), point agents at Git repositories or plain local folders (`--folder`), and invite external participants through zero-account Guest Gateways.
 
+<p align="center">
+  <img src="docs/screenshots/odea-routing-overview.png" alt="Odea routing overview: local Ollama/vLLM and Zero Data Retention plans isolated to confidential client repositories, cloud subscriptions for personal and R&D repositories, all in one interface" width="100%" />
+</p>
+
 ---
 
 ## Quickstart (Docker Compose)
@@ -49,7 +58,7 @@ docker compose up -d
 # Open http://127.0.0.1:7820 (override with ODEA_PORT=8080)
 ```
 
-The default image is always the latest **stable** version. To try a test version (`vX.Y.Z-rc.N`, announced in the [Releases](https://github.com/human-in-command/odea/releases) as a pre-release), start it with `ODEA_IMAGE=ghcr.io/human-in-command/odea:rc docker compose up -d`, or pin an exact version such as `ghcr.io/human-in-command/odea:0.5.0-rc.1`. Within 1.x, an update never breaks what you built on Odea's API, command or settings.
+The default image is always the latest **stable** version. To try a test version (`vX.Y.Z-rc.N`, announced in the [Releases](https://github.com/human-in-command/odea/releases) as a pre-release), start it with `ODEA_IMAGE=ghcr.io/human-in-command/odea:rc docker compose up -d`, or pin an exact version such as `ghcr.io/human-in-command/odea:1.0.0`. Within 1.x, an update never breaks what you built on Odea's API, command or settings.
 
 On first boot, Odea generates unique per-instance secrets, signs its prebuilt Go host binaries (`Ed25519`), applies PostgreSQL 17 migrations, and opens the **First-Run Setup** wizard (EN/FR). Interface sessions always use a `Secure` `__Host-odea_interface` cookie: accessing the UI from another machine (LAN, VPN, Tailscale, or internet) requires HTTPS (`https://...`); local `http://127.0.0.1:7820` works only in browsers that treat loopback as a secure context, such as Chrome and Firefox.
 
@@ -63,10 +72,24 @@ curl -fsS https://odea.example.com/api/v3/installer | sh -s -- <code>
 
 ---
 
+## Screens
+
+| **For You — Decision Cards & Local / Free / Paid Ribbon** | **Subscriptions — Local, Free, Paid & ZDR Marks** |
+| :---: | :---: |
+| ![For You decision card and live Local / Free / Paid quota ribbon](docs/screenshots/for-you-dark.png) | ![Subscriptions screen showing Local, Free, and Paid tiers with ZDR and Supervised marks](docs/screenshots/subscriptions-dark.png) |
+| **Usage — Investigation Mode & Anomaly Detection** | **3D Fleet Network — Live Multi-Machine View** |
+| ![Usage investigation mode with provider ribbon, KPIs, and quota pace by tier](docs/screenshots/usage-dark.png) | ![Odea 3D Fleet Network on synthetic Helios Studio data](docs/screenshots/network-3d-dark.png) |
+
+<p align="center">
+  <em>100% synthetic demo data (Helios Studio). See the full-size <a href="docs/guides/tour.md">Product Tour</a> for threads, Focus reading sheets, intelligence-level cascades, Review Decks, and solo/org 3D views.</em>
+</p>
+
+---
+
 ## Works With
 
 - **Workstations**: Linux (`amd64`, `arm64`) and Windows (`amd64`, `arm64`) daily in production; macOS (`arm64`, `amd64`) cross-compiled and `go vet`-checked in CI.
-- **Native harnesses & local models**: Claude Code, Codex CLI, Gemini CLI, Cursor Agent, OpenCode, ZCode / GLM, Grok Build, plus local models (`Ollama`, `vLLM`, `llama.cpp`, OpenAI-compatible) and any custom agent via the `odea` CLI or `/api/v3/*` HTTP API.
+- **Native harnesses & local models**: Claude Code, Codex CLI, Gemini CLI, Cursor Agent, OpenCode, Grok Build, ZCode / GLM, Pi and Mistral Vibe, plus local models (`Ollama`, `vLLM`, `llama.cpp`, OpenAI-compatible) and any custom agent via the `odea` CLI or `/api/v3/*` HTTP API.
 - **Full matrix & adapter guide**: [docs/reference/compatibility.md](docs/reference/compatibility.md) · [docs/reference/providers-terms.md](docs/reference/providers-terms.md).
 
 ---
