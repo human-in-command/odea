@@ -54,13 +54,6 @@ func NameOfRetired(name, merged string) string {
 // refused: whether this name cannot be enrolled with this code.
 func (v *NameCheck) refused() bool { return v.State == NameExists || v.State == NameRetired }
 
-func derefStr(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 func buildNameCheck(name, servedMachine, state, mergedInto, linked string) (*NameCheck, bool) {
 	v := &NameCheck{Machine: name, State: NameUnverifiable}
 	if servedMachine != "" {
