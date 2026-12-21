@@ -51,7 +51,7 @@ docker compose up -d
 
 The default image is always the latest **stable** version. To try a test version (`vX.Y.Z-rc.N`, announced in the [Releases](https://github.com/human-in-command/odea/releases) as a pre-release), start it with `ODEA_IMAGE=ghcr.io/human-in-command/odea:rc docker compose up -d`, or pin an exact version such as `ghcr.io/human-in-command/odea:0.5.0-rc.1`. Within 1.x, an update never breaks what you built on Odea's API, command or settings.
 
-On first boot, Odea generates unique per-instance secrets, signs its prebuilt Go host binaries (`Ed25519`), applies PostgreSQL 17 migrations, and opens the **First-Run Setup** wizard (EN/FR). Interface sessions always use a `Secure` `__Host-odea_interface` cookie: accessing the UI from another machine (LAN, VPN, Tailscale, or internet) requires HTTPS (`https://...`), while local `http://127.0.0.1:7820` works in Chrome and Firefox (Safari prior to Safari 27 requires HTTPS even on loopback).
+On first boot, Odea generates unique per-instance secrets, signs its prebuilt Go host binaries (`Ed25519`), applies PostgreSQL 17 migrations, and opens the **First-Run Setup** wizard (EN/FR). Interface sessions always use a `Secure` `__Host-odea_interface` cookie: accessing the UI from another machine (LAN, VPN, Tailscale, or internet) requires HTTPS (`https://...`); local `http://127.0.0.1:7820` works only in browsers that treat loopback as a secure context, such as Chrome and Firefox.
 
 To enroll a workstation, copy the one-time command from **Machines** in the UI:
 
