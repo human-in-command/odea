@@ -6,13 +6,13 @@
  * counted apart: it is no failure.
  *
  * Pure logic (neither DOM nor network; imports only `currentAppLanguage` of
- * i18n-pure.js): unit tests in tests/front/admin-commands.test.mjs.
+ * i18n-pure.js): unit tests in tests/front/admin/admin-commands.test.mjs.
  */
 // @ts-check
 
 /**
  * Telemetry block shapes of GET /api/v3/admin/telemetry/functional.
- * @typedef {import('../../tests/front/types/api.js').AdminCommandsTelemetry} AdminCommandsTelemetry
+ * @typedef {import('../../../tests/front/types/api.js').AdminCommandsTelemetry} AdminCommandsTelemetry
  */
 
 /**
@@ -23,7 +23,7 @@
  * @property {Array.<{agent_id: number, handle: string, uses: number, refused: number, errors: number}>} by_agent
  */
 
-import { currentAppLanguage } from './i18n/i18n-pure.js';
+import { currentAppLanguage } from '../i18n/i18n-pure.js';
 
 const LABELS = {
   en: {

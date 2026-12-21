@@ -1,7 +1,7 @@
-/* ===== /admin — the cloisonned platform console (js/admin-console.js): system
+/* ===== /admin — the cloisonned platform console (js/admin/admin-console.js): system
 health, accounts and organizations, machines and enrollments, telemetry. The
 Admin tab and its Options re-entry are carried by js/app.js (session flag) and
-js/admin-console.js (admin / standard-user view mode); colors stay on the
+js/admin/admin-console.js (admin / standard-user view mode); colors stay on the
 tokens, both themes included. ===== */
 .adm-page { display: flex; flex-direction: column; gap: 14px; max-width: 1080px; margin: 0 auto;
   padding: 18px 16px 32px; }

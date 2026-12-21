@@ -6,12 +6,12 @@
  * Native ES module, no build tool; leaf module re-exported by `admin.js`.
  */
 
-import { $, api, clear, errorBox, h, tag, when } from './core/core.js';
-import { stamp } from './shell/state.js';
+import { $, api, clear, errorBox, h, tag, when } from '../core/core.js';
+import { stamp } from '../shell/state.js';
 import { loginLine } from './logins-pure.js';
 import { credentialJson, factorLine, browserMessage, creationOptions } from './passkeys-pure.js';
-import { missedTick } from './core/core-pure.js';
-import { tn, tp } from './i18n/i18n-pure.js';
+import { missedTick } from '../core/core-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 
 // -- connection log -----------------------------------------------------------------------
 

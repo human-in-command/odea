@@ -12,7 +12,7 @@ const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
 let P, C;
 try {
   P = await import(js('for-you-pure.js'));
-  C = await import(js('logins-pure.js'));
+  C = await import(js('admin/logins-pure.js'));
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

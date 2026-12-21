@@ -59,7 +59,7 @@ function loadDocsMod() {
 
 /** Lazy-loads the cloisonned platform administration console module. */
 function loadAdminMod() {
-  return adminP || (adminP = import('../admin-console.js').then(
+  return adminP || (adminP = import('../admin/admin-console.js').then(
     (m) => (adminMod = m),
     (e) => { adminP = null; throw e; },
   ));
@@ -176,7 +176,7 @@ export const SCREEN_LOADERS = {
   sessions: ({ full, opts }) => import('../sessions/sessions.js').then((m) => m.loadSessions(full, opts)),
   consommation: ({ full, opts }) => import('../usage/usage.js').then((m) => m.loadUsage(full, opts)),
   personnes: ({ opts }) => import('../people/people.js').then((m) => m.loadPeople(opts)),
-  connexions: ({ opts }) => import('../admin.js').then((m) => m.loadLogins(opts)),
+  connexions: ({ opts }) => import('../admin/admin.js').then((m) => m.loadLogins(opts)),
 };
 
 /**
