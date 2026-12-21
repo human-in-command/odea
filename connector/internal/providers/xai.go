@@ -120,29 +120,29 @@ func (x *XAI) envKey() string {
 }
 
 type xaiRecordFields struct {
-	AccessToken    jsonString `json:"access_token"`
-	AccessTokenCC  jsonString `json:"accessToken"`
-	RefreshToken   jsonString `json:"refresh_token"`
-	RefreshTokenCC jsonString `json:"refreshToken"`
-	Token          jsonString `json:"token"`
-	SessionToken   jsonString `json:"session_token"`
-	SessionTokenCC jsonString `json:"sessionToken"`
-	APIKey         jsonString `json:"api_key"`
-	APIKeyCC       jsonString `json:"apiKey"`
-	IDToken        jsonString `json:"id_token"`
-	IDTokenCC      jsonString `json:"idToken"`
-	Key            jsonString `json:"key"`
-	TeamID         jsonString `json:"team_id"`
-	TeamIDCC       jsonString `json:"teamId"`
-	OrgID          jsonString `json:"org_id"`
-	OrgIDCC        jsonString `json:"orgId"`
-	OrganizationID jsonString `json:"organization_id"`
-	OrganizationCC jsonString `json:"organizationId"`
-	Org            jsonString `json:"org"`
-	UserID         jsonString `json:"user_id"`
-	UserIDCC       jsonString `json:"userId"`
-	AccountID      jsonString `json:"account_id"`
-	AccountIDCC    jsonString `json:"accountId"`
+	AccessToken      jsonString `json:"access_token"`
+	AccessTokenCC    jsonString `json:"accessToken"`
+	RefreshToken     jsonString `json:"refresh_token"`
+	RefreshTokenCC   jsonString `json:"refreshToken"`
+	Token            jsonString `json:"token"`
+	SessionToken     jsonString `json:"session_token"`
+	SessionTokenCC   jsonString `json:"sessionToken"`
+	APIKey           jsonString `json:"api_key"`
+	APIKeyCC         jsonString `json:"apiKey"`
+	IDToken          jsonString `json:"id_token"`
+	IDTokenCC        jsonString `json:"idToken"`
+	Key              jsonString `json:"key"`
+	TeamID           jsonString `json:"team_id"`
+	TeamIDCC         jsonString `json:"teamId"`
+	OrgID            jsonString `json:"org_id"`
+	OrgIDCC          jsonString `json:"orgId"`
+	OrganizationID   jsonString `json:"organization_id"`
+	OrganizationCC   jsonString `json:"organizationId"`
+	Org              jsonString `json:"org"`
+	UserID           jsonString `json:"user_id"`
+	UserIDCC         jsonString `json:"userId"`
+	AccountID        jsonString `json:"account_id"`
+	AccountIDCC      jsonString `json:"accountId"`
 	Email            jsonString `json:"email"`
 	UserEmail        jsonString `json:"user_email"`
 	UserEmailCC      jsonString `json:"userEmail"`
