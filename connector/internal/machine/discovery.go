@@ -256,9 +256,33 @@ func FindRepositories(r *contract.Rules, journal func(string)) []string {
 	return out
 }
 
-// Discover follows `decouvrir`: the configuration, then past sessions (from
-// the most recent), then the roots; a path only appears once.
-func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, journal func(string)) []Row {
+func confirmedDirs(confirmedChoices []string) []string {
+	var out []string
+	for _, c := range confirmedChoices {
+		real := RealPath(Expand(c))
+		if real != "" && real != "/" && IsDir(real) {
+			out = append(out, real)
+		}
+	}
+	return out
+}
+
+func sessionRepoDirs(r *contract.Rules, sessionFolders []string) []string {
+	if !r.Sessions {
+		return nil
+	}
+	var out []string
+	for _, c := range sessionFolders {
+		d, _ := RepositoryOf(c)
+		out = append(out, d)
+	}
+	return out
+}
+
+// Discover follows `decouvrir`: the configuration, then confirmed choices,
+// then past sessions (from the most recent), then the roots; a path only
+// appears once.
+func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, confirmedChoices []string, journal func(string)) []Row {
 	seenSet := map[string]bool{}
 	var lines []Row
 	for _, e := range explicitList {
@@ -268,33 +292,32 @@ func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, j
 			lines = append(lines, Row{Name: e.Name, Path: real, Source: "configuration"})
 		}
 	}
+	if r == nil {
+		return lines
+	}
 	taken := map[string]bool{}
 	for _, l := range lines {
 		taken[l.Name] = true
 	}
-	if r != nil {
-		var sessions []string
-		if r.Sessions {
-			for _, c := range sessionFolders {
-				d, _ := RepositoryOf(c)
-				sessions = append(sessions, d)
+	sources := []struct {
+		name  string
+		paths []string
+	}{
+		{"confirmed", confirmedDirs(confirmedChoices)},
+		{"session", sessionRepoDirs(r, sessionFolders)},
+		{"root", FindRepositories(r, journal)},
+	}
+	for _, src := range sources {
+		var freshOnes []string
+		for _, c := range src.paths {
+			if c != "" && !seenSet[c] && !IsExcluded(c, r, true) {
+				seenSet[c] = true
+				freshOnes = append(freshOnes, c)
 			}
 		}
-		for _, src := range []struct {
-			name  string
-			paths []string
-		}{{"session", sessions}, {"root", FindRepositories(r, journal)}} {
-			var freshOnes []string
-			for _, c := range src.paths {
-				if c != "" && !seenSet[c] && !IsExcluded(c, r, true) {
-					seenSet[c] = true
-					freshOnes = append(freshOnes, c)
-				}
-			}
-			for _, p := range Name(freshOnes, taken) {
-				taken[p.Name] = true
-				lines = append(lines, Row{Name: p.Name, Path: p.Path, Source: src.name})
-			}
+		for _, p := range Name(freshOnes, taken) {
+			taken[p.Name] = true
+			lines = append(lines, Row{Name: p.Name, Path: p.Path, Source: src.name})
 		}
 	}
 	return lines

@@ -286,7 +286,7 @@ func TestDiscoverWindowsNamesAndConfig(t *testing.T) {
 		return c, c != "" && !strings.Contains(c, "Nulle")
 	}
 	var journal []string
-	lines := DiscoverWindows(testRules(), testProfile, d.disk(), explicitList, resolve,
+	lines := DiscoverWindows(testRules(), testProfile, d.disk(), explicitList, nil, resolve,
 		func(s string) { journal = append(journal, s) })
 	names := map[string]string{}
 	for _, l := range lines {
@@ -320,7 +320,7 @@ func TestDiscoverWindowsDuplicateParentName(t *testing.T) {
 	d := newDisk(`C:\Sources\acme\coher\.git\`, `C:\Sources\perso\coher\.git\`)
 	d.repo(`C:\Sources\acme\coher`)
 	d.repo(`C:\Sources\perso\coher`)
-	lines := DiscoverWindows(testRules(), testProfile, d.disk(), nil, nil, nil)
+	lines := DiscoverWindows(testRules(), testProfile, d.disk(), nil, nil, nil, nil)
 	if len(lines) != 2 || lines[0].Name != "coher" || lines[1].Name != "perso-coher" {
 		t.Errorf("%v", lines)
 	}
@@ -332,5 +332,52 @@ func TestCloudVolume(t *testing.T) {
 		if CloudVolume(name) != expected {
 			t.Errorf("%q : attendu %v", name, expected)
 		}
+	}
+}
+
+func TestDiscoverWindowsConfirmedDeeperFolders(t *testing.T) {
+	if WindowsDepth != 6 {
+		t.Fatalf("WindowsDepth = %d, want 6", WindowsDepth)
+	}
+	d := newDisk(
+		`C:\Sources\acme\alpha\.git\`,
+		`C:\Sources\p1\p2\p3\p4\p5\p6\p7\alpha\.git\`,
+		`C:\Sources\p1\p2\p3\p4\p5\p6\p7\notes\`,
+		`C:\Other\cfg\`,
+	)
+	d.repo(`C:\Sources\acme\alpha`)
+	d.repo(`C:\Sources\p1\p2\p3\p4\p5\p6\p7\alpha`)
+	resolve := func(p string) (string, bool) {
+		c := WindowsPath(p)
+		return c, c != "" && !strings.Contains(c, "Missing")
+	}
+	lines := DiscoverWindows(
+		testRules(),
+		testProfile,
+		d.disk(),
+		[]Pair{{"cfg", `C:\Other\cfg`}},
+		[]string{
+			`c:/other/cfg`,
+			`C:\Sources\p1\p2\p3\p4\p5\p6\p7\alpha`,
+			`C:\Sources\p1\p2\p3\p4\p5\p6\p7\notes`,
+			`C:\Sources\p1\p2\p3\p4\p5\p6\p7\Missing`,
+		},
+		resolve,
+		nil,
+	)
+	if len(lines) != 4 {
+		t.Fatalf("expected 4 rows, got %+v", lines)
+	}
+	if lines[0].Source != "configuration" || lines[0].Name != "cfg" {
+		t.Errorf("row 0: %+v", lines[0])
+	}
+	if lines[1].Source != "confirmed" || lines[1].Path != `C:\Sources\p1\p2\p3\p4\p5\p6\p7\alpha` || lines[1].Name != "alpha" {
+		t.Errorf("row 1: %+v", lines[1])
+	}
+	if lines[2].Source != "confirmed" || lines[2].Path != `C:\Sources\p1\p2\p3\p4\p5\p6\p7\notes` || lines[2].Name != "notes" {
+		t.Errorf("row 2: %+v", lines[2])
+	}
+	if lines[3].Source != "root" || lines[3].Path != `C:\Sources\acme\alpha` || lines[3].Name != "acme-alpha" {
+		t.Errorf("row 3: %+v", lines[3])
 	}
 }

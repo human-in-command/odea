@@ -413,10 +413,10 @@ func windowsPrincipal(path, common string) string {
 }
 
 // DiscoverWindows follows Discover: the configuration (`resoudre`: the
-// real path of an existing folder), then the roots; a path (without case)
-// only appears once. The attached worktrees are said in the log.
+// real path of an existing folder), then confirmed choices, then the roots; a
+// path (without case) only appears once. The attached worktrees are said in the log.
 func DiscoverWindows(r *contract.Rules, profile string, d WindowsDisk, explicitList []Pair,
-	resolve func(string) (string, bool), journal func(string)) []Row {
+	confirmedChoices []string, resolve func(string) (string, bool), journal func(string)) []Row {
 	seenSet := map[string]bool{}
 	var lines []Row
 	for _, e := range explicitList {
@@ -432,6 +432,30 @@ func DiscoverWindows(r *contract.Rules, profile string, d WindowsDisk, explicitL
 	taken := map[string]bool{}
 	for _, l := range lines {
 		taken[l.Name] = true
+	}
+	var confirmed []string
+	for _, c := range confirmedChoices {
+		var real string
+		var ok bool
+		if resolve != nil {
+			real, ok = resolve(c)
+		} else if wp := WindowsPath(c); wp != "" && d.Read != nil {
+			_, err := d.Read(wp)
+			real, ok = wp, err == nil
+		}
+		if !ok || len(real) <= 3 {
+			continue
+		}
+		k := strings.ToLower(real)
+		if seenSet[k] || IsExcludedWindows(real, r, true, profile) {
+			continue
+		}
+		seenSet[k] = true
+		confirmed = append(confirmed, real)
+	}
+	for _, p := range nameWith(confirmed, taken, windowsBase, windowsDir) {
+		taken[p.Name] = true
+		lines = append(lines, Row{Name: p.Name, Path: p.Path, Source: "confirmed"})
 	}
 	var freshOnes []string
 	for _, dep := range FindWindowsRepositories(r, profile, d, journal) {

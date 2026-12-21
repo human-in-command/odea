@@ -95,7 +95,7 @@ func FindRepositories(r *contract.Rules, journal func(string)) []string {
 
 // Discover: DiscoverWindows on this machine; `sessionFolders` is not
 // used (past sessions not ported on Windows).
-func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, journal func(string)) []Row {
+func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, confirmedChoices []string, journal func(string)) []Row {
 	resolve := func(p string) (string, bool) {
 		real := RealPath(Expand(p))
 		if c := WindowsPath(real); c != "" {
@@ -103,7 +103,7 @@ func Discover(r *contract.Rules, sessionFolders []string, explicitList []Pair, j
 		}
 		return real, IsDir(real)
 	}
-	return DiscoverWindows(r, PersonalFolder(), localDisk(journal), explicitList, resolve, journal)
+	return DiscoverWindows(r, PersonalFolder(), localDisk(journal), explicitList, confirmedChoices, resolve, journal)
 }
 
 // localDisk: the real disk, and git if it is in the PATH (otherwise each

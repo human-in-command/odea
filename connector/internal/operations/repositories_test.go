@@ -526,3 +526,87 @@ func TestProjectsDescribePassesRemoteOnExistingProject(t *testing.T) {
 		t.Fatalf("unexpected describe output: %s", out.Text)
 	}
 }
+
+func TestProjectsProposeRequestAndOutput(t *testing.T) {
+	var bodies []map[string]any
+	callCount := 0
+	ops := testOps(t, func(method, path string, body any) (any, error) {
+		if method != "POST" || path != "/api/v3/projects/propose" {
+			t.Fatalf("unexpected call: %s %s", method, path)
+		}
+		var m map[string]any
+		decodeRawJSON(body, &m)
+		bodies = append(bodies, m)
+		callCount++
+		if callCount == 1 {
+			return pyjson.O(
+				"status", "pending",
+				"machine_id", int64(3),
+				"machine", "box1",
+				"key", "/home/dev/deep/notes",
+				"path", "/home/dev/deep/notes",
+				"name", "Deep Notes",
+				"state", "detected",
+			), nil
+		}
+		return pyjson.O(
+			"status", "already_confirmed",
+			"machine_id", int64(3),
+			"machine", "box2",
+			"key", "/home/dev/deep/repo",
+			"path", "/home/dev/deep/repo",
+			"name", "repo",
+			"state", "confirmed",
+		), nil
+	})
+
+	out, err := ops.projects(A{"operation": "propose", "target": "/home/dev/deep/notes", "machine": "box1", "name": "Deep Notes"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bodies[0]["path"] != "/home/dev/deep/notes" || bodies[0]["machine"] != "box1" || bodies[0]["name"] != "Deep Notes" {
+		t.Fatalf("unexpected propose body: %+v", bodies[0])
+	}
+	if out.Text != "ok proposed on box1: /home/dev/deep/notes (pending owner confirmation)" {
+		t.Fatalf("unexpected pending output: %q", out.Text)
+	}
+
+	out, err = ops.projects(A{"operation": "propose", "target": "/home/dev/deep/repo"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, hasMachine := bodies[1]["machine"]; hasMachine {
+		t.Fatalf("expected machine to be omitted when unset, got: %+v", bodies[1])
+	}
+	if _, hasName := bodies[1]["name"]; hasName {
+		t.Fatalf("expected name to be omitted when unset, got: %+v", bodies[1])
+	}
+	if out.Text != "ok already confirmed on box2: /home/dev/deep/repo" {
+		t.Fatalf("unexpected already_confirmed output: %q", out.Text)
+	}
+}
+
+func TestProjectsProposeUsageErrorsAndNoFrenchAlias(t *testing.T) {
+	var calledPaths []string
+	ops := testOps(t, func(method, path string, body any) (any, error) {
+		calledPaths = append(calledPaths, method+" "+path)
+		return pyjson.O("items", []any{}), nil
+	})
+
+	if _, err := ops.projects(A{"operation": "propose"}, nil); err == nil {
+		t.Fatal("expected usage error when path is missing")
+	}
+	if _, err := ops.projects(A{"operation": "propose", "target": "/tmp/x", "name": "   "}, nil); err == nil {
+		t.Fatal("expected usage error when --name is empty")
+	}
+	if _, err := ops.projects(A{"operation": "show", "target": "x", "name": "y"}, nil); err == nil {
+		t.Fatal("expected usage error when --name is passed to show")
+	}
+	// French alias `proposer` must NOT route to propose; it falls back to list search.
+	if _, err := ops.projects(A{"operation": "proposer", "target": "/tmp/x"}, nil); err != nil {
+		t.Fatalf("expected proposer to fall back to list query, got err: %v", err)
+	}
+	if len(calledPaths) != 1 || !strings.HasPrefix(calledPaths[0], "GET /api/v3/projects?q=") {
+		t.Fatalf("expected proposer to hit list search, got calls: %v", calledPaths)
+	}
+}

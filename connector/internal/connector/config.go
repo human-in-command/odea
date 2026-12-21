@@ -10,6 +10,8 @@ import (
 	"maps"
 	"math"
 	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -229,6 +231,57 @@ func OutsideRootsExcluded(path string, r *contract.Rules) bool {
 	}
 	_, ok := machine.UnderRoot(path, r.Roots)
 	return ok
+}
+
+// confirmedRepositoryChoices returns sorted canonical paths of repositories or
+// plain folders confirmed in choices, excluding `/`, the home directory,
+// confirmed roots (or folders holding one), and paths under excluded roots.
+func (c *Connector) confirmedRepositoryChoices(r *contract.Rules) []string {
+	c.mu.Lock()
+	raw := make([]string, 0, len(c.choices["repositories"]))
+	for k, state := range c.choices["repositories"] {
+		if state == "confirmed" {
+			raw = append(raw, k)
+		}
+	}
+	c.mu.Unlock()
+	sort.Strings(raw)
+	home := machine.RealPath(machine.PersonalFolder())
+	var roots []string
+	if r != nil {
+		roots = make([]string, 0, len(r.Roots))
+		for _, root := range r.Roots {
+			roots = append(roots, machine.RealPath(root))
+		}
+	}
+	out := make([]string, 0, len(raw))
+	for _, k := range raw {
+		if k == "" || k == "/" {
+			continue
+		}
+		real := machine.RealPath(k)
+		if samePathOS(real, home) || samePathOS(k, home) {
+			continue
+		}
+		if len(roots) > 0 && (machine.RootConflict(runtime.GOOS, real, roots) || machine.RootConflict(runtime.GOOS, k, roots)) {
+			continue
+		}
+		if r != nil && !OutsideRootsExcluded(k, r) {
+			continue
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+func samePathOS(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(machine.WindowsPath(a), machine.WindowsPath(b))
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
 }
 
 // IgnoredSettings follows `reglages_ignores` (pure).

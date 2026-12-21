@@ -21,8 +21,12 @@ func (g *Operations) projects(a A, text *string) (Output, error) {
 			if strings.TrimSpace(a.s("name")) == "" {
 				return Output{}, usage("the new name is empty", "odea projects edit <display_name|id> --name <new name>")
 			}
+		case "propose":
+			if strings.TrimSpace(a.s("name")) == "" {
+				return Output{}, usage("the proposed name is empty", "odea projects propose <path> [--machine <machine>] [--name <name>]")
+			}
 		default:
-			return Output{}, usage("--name renames a project, with edit only",
+			return Output{}, usage("--name is only used with edit or propose",
 				"odea projects edit <display_name|id> --name <new name>")
 		}
 	}
@@ -79,6 +83,12 @@ func (g *Operations) projects(a A, text *string) (Output, error) {
 				"odea projects presence <display_name|id> --path <path> [--role <role>]")
 		}
 		return g.reposPresence(target, a)
+	case "propose":
+		if target == "" {
+			return Output{}, usage("folder path is missing",
+				"odea projects propose <path> [--machine <machine>] [--name <name>]")
+		}
+		return g.reposPropose(target, a)
 	default:
 		// Free-text shorthand: `odea projects <query>`
 		query := op
@@ -97,7 +107,7 @@ func projectsUsage(operation string) string {
 	case "show", "voir":
 		return "projects-show"
 	case "describe", "decrire", "edit", "corriger", "check", "essayer", "verify", "verifier",
-		"dispute", "contester", "same", "meme", "unmerge", "defusionner", "separer", "presence":
+		"dispute", "contester", "same", "meme", "unmerge", "defusionner", "separer", "presence", "propose":
 		return "projects-edit"
 	}
 	return "projects"
