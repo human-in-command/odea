@@ -4744,14 +4744,14 @@ export interface HumanSecretListResponse {
   items: HumanSecretListItem[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/incidents.incidentsAcceptedJSON */
-export interface IncidentsIncidentsAcceptedJSON {
+/** Go: odea/server/internal/adapters/httpapi/incidents.acceptedJSON */
+export interface IncidentsAcceptedJSON {
   accepted: number;
   incidents: DomainConnectorIncident[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/incidents.incidentsListJSON */
-export interface IncidentsIncidentsListJSON {
+/** Go: odea/server/internal/adapters/httpapi/incidents.listJSON */
+export interface IncidentsListJSON {
   incidents: DomainConnectorIncident[] | null;
 }
 
@@ -9333,7 +9333,7 @@ export interface Routes {
   'GET /api/v3/connector/actions': Apiv3ConnectorActionsResponse;
   'GET /api/v3/connector/config': Apiv3ConnectorConfigResponse;
   'GET /api/v3/connector/folders': Apiv3ConnectorFoldersResponse;
-  'GET /api/v3/connector/incidents': IncidentsIncidentsListJSON;
+  'GET /api/v3/connector/incidents': IncidentsListJSON;
   'GET /api/v3/connector/permissions/{id}/answer': Apiv3PermissionAnswerResponse;
   'GET /api/v3/connector/reconnect': Apiv3ReconnectFlowResponse;
   'GET /api/v3/connector/sessions': Apiv3ConnectorSessionsResponse;
@@ -9402,7 +9402,7 @@ export interface Routes {
   'GET /api/v3/ui/forge-aliases': UiForgeAliasesResponse;
   'GET /api/v3/ui/handoffs': ListUIHandoffsResponseJSON;
   'GET /api/v3/ui/handoffs/{handoff_id}/handoff-note': UiHandoffNoteResponse;
-  'GET /api/v3/ui/incidents': IncidentsIncidentsListJSON;
+  'GET /api/v3/ui/incidents': IncidentsListJSON;
   'GET /api/v3/ui/launch': LaunchOffersResponseJSON;
   'GET /api/v3/ui/logins': UiLoginsResponse;
   'GET /api/v3/ui/machines': ListUIMachinesResponseJSON;
@@ -9493,7 +9493,7 @@ export interface Routes {
   'POST /api/v3/breadcrumbs': SendBreadcrumbPayload;
   'POST /api/v3/connector/acks': Apiv3ConnectorAcksResponse;
   'POST /api/v3/connector/actions/{action_id}/result': Apiv3ConnectorActionResultResponse;
-  'POST /api/v3/connector/incidents': IncidentsIncidentsAcceptedJSON;
+  'POST /api/v3/connector/incidents': IncidentsAcceptedJSON;
   'POST /api/v3/connector/out-of-credit': Apiv3OutOfCreditResponse;
   'POST /api/v3/connector/reconnect/{id}': Apiv3ReconnectStepResponse;
   'POST /api/v3/connector/revoke': ConnectorRevokeResponseJSON;

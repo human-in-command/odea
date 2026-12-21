@@ -83,12 +83,12 @@ func (p incidentPayload) toDomain() (domain.ConnectorIncident, error) {
 	}, nil
 }
 
-type incidentsAcceptedJSON struct {
+type acceptedJSON struct {
 	Accepted  int                        `json:"accepted"`
 	Incidents []domain.ConnectorIncident `json:"incidents"`
 }
 
-type incidentsListJSON struct {
+type listJSON struct {
 	Incidents []domain.ConnectorIncident `json:"incidents"`
 }
 
@@ -187,7 +187,7 @@ func (h *handler) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, incidentsAcceptedJSON{
+	httpx.WriteJSON(w, http.StatusCreated, acceptedJSON{
 		Accepted:  len(saved),
 		Incidents: saved,
 	})
@@ -262,7 +262,7 @@ func (h *handler) serveListIncidents(w http.ResponseWriter, r *http.Request, act
 	if list == nil {
 		list = []domain.ConnectorIncident{}
 	}
-	httpx.WriteJSON(w, http.StatusOK, incidentsListJSON{
+	httpx.WriteJSON(w, http.StatusOK, listJSON{
 		Incidents: list,
 	})
 }
