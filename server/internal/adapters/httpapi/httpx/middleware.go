@@ -411,13 +411,36 @@ func isGatewayAllowedRoute(method, path string) bool {
 	return false
 }
 
+// RemotePeerIP returns the immediate remote peer address from r.RemoteAddr.
+func RemotePeerIP(r *http.Request) (netip.Addr, bool) {
+	if r == nil {
+		return netip.Addr{}, false
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = strings.TrimSpace(r.RemoteAddr)
+	}
+	peer, parseErr := netip.ParseAddr(strings.TrimSpace(host))
+	if parseErr != nil {
+		return netip.Addr{}, false
+	}
+	return peer.Unmap(), true
+}
+
+// IsTrustedProxyPeer reports whether r arrives directly from a loopback or
+// private-network peer (such as a local or container reverse proxy).
+func IsTrustedProxyPeer(r *http.Request) bool {
+	peer, ok := RemotePeerIP(r)
+	return ok && (peer.IsLoopback() || peer.IsPrivate())
+}
+
 func ClientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = strings.TrimSpace(r.RemoteAddr)
 	}
 	// Only trust reverse-proxy forwarded headers when the immediate peer is loopback.
-	if peer, parseErr := netip.ParseAddr(strings.TrimSpace(host)); parseErr == nil && peer.Unmap().IsLoopback() {
+	if peer, ok := RemotePeerIP(r); ok && peer.IsLoopback() {
 		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
 			if first, _, ok := strings.Cut(xff, ","); ok {
 				first = strings.TrimSpace(first)

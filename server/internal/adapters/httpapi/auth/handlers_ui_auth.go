@@ -20,16 +20,11 @@ const (
 )
 
 // HandleOnboardingText serves the plain-text getting-started sheet on GET/HEAD /api/v3/onboarding.
-func HandleOnboardingText(w http.ResponseWriter, r *http.Request) {
-	scheme := "http"
-	if r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
-		scheme = "https"
+func HandleOnboardingText(w http.ResponseWriter, r *http.Request, publicURL string) {
+	base, err := resolveOnboardingBaseURL(publicURL, r)
+	if err != nil {
+		base = onboardingFallbackBase(r)
 	}
-	host := strings.TrimSpace(r.Host)
-	if host == "" {
-		host = "localhost"
-	}
-	base := scheme + "://" + host
 	text := fmt.Sprintf(`Odea — getting started on a machine (%s)
 
 Odea is the messaging system for users' agents. On each machine, a single

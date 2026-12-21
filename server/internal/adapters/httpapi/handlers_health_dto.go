@@ -96,7 +96,7 @@ func NewRouter(deps Dependencies) http.Handler {
 	authed := authenticate(deps.Auth, deps.Logger)(h)
 	h = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if (req.Method == http.MethodGet || req.Method == http.MethodHead) && req.URL.Path == "/api/v3/onboarding" {
-			authhttp.HandleOnboardingText(w, req)
+			authhttp.HandleOnboardingText(w, req, r.deps.PublicURL)
 			return
 		}
 		authed.ServeHTTP(w, req)
@@ -226,6 +226,7 @@ func (rt *Router) registerRoutes() {
 		BinariesDir:       rt.deps.BinariesDir,
 		PasskeyRPID:       rt.deps.PasskeyRPID,
 		PasskeyOrigin:     rt.deps.PasskeyOrigin,
+		PublicURL:         rt.deps.PublicURL,
 		QueryCommandUsage: rt.queryCommandUsage,
 	})
 	rt.registerMessagingRoutes()

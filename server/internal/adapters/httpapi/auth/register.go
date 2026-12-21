@@ -29,6 +29,7 @@ type Deps struct {
 	BinariesDir       string
 	PasskeyRPID       string
 	PasskeyOrigin     string
+	PublicURL         string
 	QueryCommandUsage func(ctx context.Context, viewerUserID int64, now time.Time) domain.CommandUsageReport
 }
 
@@ -40,7 +41,9 @@ type handler struct {
 // and admin diagnostic/telemetry routes on mux.
 func Register(mux *http.ServeMux, deps Deps) {
 	h := &handler{deps: deps}
-	mux.HandleFunc("GET /api/v3/onboarding", HandleOnboardingText)
+	mux.HandleFunc("GET /api/v3/onboarding", func(w http.ResponseWriter, r *http.Request) {
+		HandleOnboardingText(w, r, h.deps.PublicURL)
+	})
 
 	// Admin diagnostics
 	mux.HandleFunc("GET /api/v3/admin/refusals", h.handleAdminRefusals)

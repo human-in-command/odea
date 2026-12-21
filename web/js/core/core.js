@@ -273,7 +273,7 @@ export async function all(path, opts) {
 
 export function errorBox(e) {
   const { why, whatToDo } = formatApiError(e);
-  return h('div', { class: 'error-line', role: 'alert' },
-    why,
-    whatToDo ? h('div', { class: 'faint', text: whatToDo }) : null);
+  const box = h('div', { class: 'error-line', role: 'alert', text: why });
+  if (whatToDo) box.appendChild(h('div', { class: 'faint', text: whatToDo }));
+  return box;
 }
