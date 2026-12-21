@@ -1,4 +1,4 @@
-package httpapi
+package auth
 
 import (
 	"net/http"
@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -26,8 +26,8 @@ const adminMachinePulseWindow = 90 * time.Second
 // requires the platform administrator flag, like the other /api/v3/admin desks
 // (handlers_admin_telemetry.go keeps its own identical guard under
 // requirePlatformAdmin).
-func (rt *Router) requireAdminConsoleOperator(r *http.Request) (domain.Actor, error) {
-	actor, err := rt.requireUIOperator(r)
+func (h *handler) requireAdminConsoleOperator(r *http.Request) (domain.Actor, error) {
+	actor, err := httpx.RequireUIOperator(r)
 	if err != nil {
 		return domain.Actor{}, err
 	}
@@ -87,22 +87,22 @@ type adminConsoleMachineJSON struct {
 	LastSeenAt *string `json:"last_seen_at"`
 }
 
-func (rt *Router) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Request) {
-	if _, err := rt.requireAdminConsoleOperator(r); err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+func (h *handler) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Request) {
+	if _, err := h.requireAdminConsoleOperator(r); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	now := rt.deps.Clock.Now().UTC()
+	now := h.deps.Clock.Now().UTC()
 	pulseCutoff := now.Add(-adminMachinePulseWindow)
 
-	var ov app.AdminConsoleOverview
-	if rt.deps.Auth != nil {
-		ov = rt.deps.Auth.GetAdminConsoleOverview(r.Context(), now, pulseCutoff)
+	var ov authapp.AdminConsoleOverview
+	if h.deps.Auth != nil {
+		ov = h.deps.Auth.GetAdminConsoleOverview(r.Context(), now, pulseCutoff)
 	}
 
 	system := adminConsoleSystemJSON{
-		Version:            trimOrDefault(rt.deps.Version, "dev"),
-		Commit:             trimOrDefault(rt.deps.Commit, "dev"),
+		Version:            trimOrDefault(h.deps.Version, "dev"),
+		Commit:             trimOrDefault(h.deps.Commit, "dev"),
 		DBOK:               ov.System.DBOK,
 		ActiveSessions:     ov.System.ActiveSessions,
 		ActiveMachines:     ov.System.ActiveMachines,

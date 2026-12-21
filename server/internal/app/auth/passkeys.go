@@ -1,4 +1,4 @@
-package app
+package auth
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
@@ -53,12 +53,12 @@ type WithdrawPasskeyParams struct {
 // CompletePasskeyLogin resolves a passkey credential, enforces lockout and
 // active-account invariants, delegates cryptographic assertion verification to
 // verifyFn, updates factor usage, and issues a durable UI session.
-func (s *AuthService) CompletePasskeyLogin(
+func (s *Service) CompletePasskeyLogin(
 	ctx context.Context,
 	credID, ip, userAgent string,
 	verifyFn func(rawData []byte) (updatedData []byte, invalidStored bool, err error),
 ) (PasskeyLoginResult, error) {
-	factor, err := s.auth.GetPasskeyFactorByCredentialID(ctx, credID)
+	factor, err := s.stores.Passkeys.GetPasskeyFactorByCredentialID(ctx, credID)
 	if err != nil {
 		return PasskeyLoginResult{}, s.passkeyFailureRefusal(
 			ctx, nil, "", ip, userAgent,
@@ -93,7 +93,7 @@ func (s *AuthService) CompletePasskeyLogin(
 
 	now := s.clock.Now().UTC()
 	// Best-effort counter update; login still succeeds if metadata persistence fails.
-	_ = s.auth.UpdatePasskeyFactorUsage(ctx, factor.FactorID, updatedData, now)
+	_ = s.stores.Passkeys.UpdatePasskeyFactorUsage(ctx, factor.FactorID, updatedData, now)
 
 	loginRes, err := s.IssueUISession(ctx, factor.User, ip, userAgent, "passkey")
 	if err != nil {
@@ -108,12 +108,12 @@ func (s *AuthService) CompletePasskeyLogin(
 
 // LoadPasskeyRegistrationProfile loads the user's display identity and
 // existing passkey credential IDs, falling back to fallbackLogin when absent.
-func (s *AuthService) LoadPasskeyRegistrationProfile(ctx context.Context, userID int64, fallbackLogin string) PasskeyRegistrationProfile {
+func (s *Service) LoadPasskeyRegistrationProfile(ctx context.Context, userID int64, fallbackLogin string) PasskeyRegistrationProfile {
 	profile := PasskeyRegistrationProfile{
 		UserName:    fallbackLogin,
 		DisplayName: fallbackLogin,
 	}
-	if email, dname, err := s.auth.GetUserPasskeyIdentity(ctx, userID); err == nil {
+	if email, dname, err := s.stores.Passkeys.GetUserPasskeyIdentity(ctx, userID); err == nil {
 		if email != "" {
 			profile.UserName = email
 		}
@@ -121,7 +121,7 @@ func (s *AuthService) LoadPasskeyRegistrationProfile(ctx context.Context, userID
 			profile.DisplayName = dname
 		}
 	}
-	if ids, err := s.auth.ListUserPasskeyCredentialIDs(ctx, userID); err == nil {
+	if ids, err := s.stores.Passkeys.ListUserPasskeyCredentialIDs(ctx, userID); err == nil {
 		profile.ExcludeCredentialIDs = ids
 	}
 	return profile
@@ -129,9 +129,9 @@ func (s *AuthService) LoadPasskeyRegistrationProfile(ctx context.Context, userID
 
 // RegisterPasskey persists a verified passkey factor and records a best-effort
 // security alert for the user.
-func (s *AuthService) RegisterPasskey(ctx context.Context, p RegisterPasskeyParams) (int64, error) {
+func (s *Service) RegisterPasskey(ctx context.Context, p RegisterPasskeyParams) (int64, error) {
 	now := s.clock.Now().UTC()
-	factorID, err := s.auth.InsertPasskeyFactor(ctx, p.UserID, p.StoredData, p.Label, p.CredentialID, now)
+	factorID, err := s.stores.Passkeys.InsertPasskeyFactor(ctx, p.UserID, p.StoredData, p.Label, p.CredentialID, now)
 	if err != nil {
 		return 0, domain.Conflict("passkey_already_registered", "This passkey is already registered.", "No action needed.")
 	}
@@ -141,12 +141,12 @@ func (s *AuthService) RegisterPasskey(ctx context.Context, p RegisterPasskeyPara
 }
 
 // RenamePasskey validates and updates the label of a user-owned passkey.
-func (s *AuthService) RenamePasskey(ctx context.Context, userID, factorID int64, rawLabel string) (string, error) {
+func (s *Service) RenamePasskey(ctx context.Context, userID, factorID int64, rawLabel string) (string, error) {
 	label := strings.TrimSpace(rawLabel)
 	if label == "" || len(label) > 60 || strings.ContainsAny(label, "\r\n") {
 		return "", domain.InvalidInput(apiv3.CodeInvalidField, "Passkey label must be 1..60 single-line characters.", "Provide a valid label.")
 	}
-	found, err := s.auth.RenamePasskeyFactor(ctx, factorID, userID, label)
+	found, err := s.stores.Passkeys.RenamePasskeyFactor(ctx, factorID, userID, label)
 	if err != nil {
 		return "", fmt.Errorf("rename passkey %d: %w", factorID, err)
 	}
@@ -158,18 +158,18 @@ func (s *AuthService) RenamePasskey(ctx context.Context, userID, factorID int64,
 
 // WithdrawPasskey verifies the user's personal code, ensures at least one auth
 // factor remains, deletes the passkey, and records a best-effort security alert.
-func (s *AuthService) WithdrawPasskey(ctx context.Context, p WithdrawPasskeyParams) error {
+func (s *Service) WithdrawPasskey(ctx context.Context, p WithdrawPasskeyParams) error {
 	if err := s.VerifyUserCode(ctx, p.UserID, p.UserLogin, p.Code, p.IP, p.UserAgent); err != nil {
 		return err
 	}
-	totalFactors, err := s.auth.CountUserAuthFactors(ctx, p.UserID)
+	totalFactors, err := s.stores.Passkeys.CountUserAuthFactors(ctx, p.UserID)
 	if err != nil {
 		return fmt.Errorf("count auth factors: %w", err)
 	}
 	if totalFactors <= 1 {
 		return domain.Conflict("last_auth_factor", "Cannot withdraw the last remaining authentication factor.", "Keep at least one sign-in method.")
 	}
-	label, err := s.auth.DeletePasskeyFactor(ctx, p.FactorID, p.UserID)
+	label, err := s.stores.Passkeys.DeletePasskeyFactor(ctx, p.FactorID, p.UserID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.NotFound(apiv3.CodeNotFound, "Passkey not found.", "Reload your sign-in methods.")
@@ -181,8 +181,8 @@ func (s *AuthService) WithdrawPasskey(ctx context.Context, p WithdrawPasskeyPara
 }
 
 // MarkAuthFactorAlertSeen marks a user-owned factor alert as acknowledged.
-func (s *AuthService) MarkAuthFactorAlertSeen(ctx context.Context, userID, alertID int64) error {
-	found, err := s.auth.MarkAuthFactorAlertSeen(ctx, alertID, userID, s.clock.Now().UTC())
+func (s *Service) MarkAuthFactorAlertSeen(ctx context.Context, userID, alertID int64) error {
+	found, err := s.stores.Passkeys.MarkAuthFactorAlertSeen(ctx, alertID, userID, s.clock.Now().UTC())
 	if err != nil {
 		return fmt.Errorf("mark alert seen %d: %w", alertID, err)
 	}
@@ -192,7 +192,7 @@ func (s *AuthService) MarkAuthFactorAlertSeen(ctx context.Context, userID, alert
 	return nil
 }
 
-func (s *AuthService) passkeyFailureRefusal(ctx context.Context, userID *int64, login, ip, userAgent string, fallback error) error {
+func (s *Service) passkeyFailureRefusal(ctx context.Context, userID *int64, login, ip, userAgent string, fallback error) error {
 	if lockSec := s.RecordPasskeyLoginFailure(ctx, userID, login, ip, userAgent); lockSec > 0 {
 		return domain.NewRefusal(
 			429,
@@ -204,9 +204,9 @@ func (s *AuthService) passkeyFailureRefusal(ctx context.Context, userID *int64, 
 	return fallback
 }
 
-func (s *AuthService) recordPasskeyAlert(ctx context.Context, userID int64, at time.Time, action string, label *string, rawIP, rawUA string) {
+func (s *Service) recordPasskeyAlert(ctx context.Context, userID int64, at time.Time, action string, label *string, rawIP, rawUA string) {
 	// Best-effort audit alert; passkey mutation has already succeeded.
-	_ = s.auth.InsertAuthFactorAlert(ctx, ports.AuthFactorAlertParams{
+	_ = s.stores.Passkeys.InsertAuthFactorAlert(ctx, authports.AuthFactorAlertParams{
 		UserID:  userID,
 		At:      at,
 		Action:  action,

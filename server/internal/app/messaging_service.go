@@ -27,7 +27,7 @@ type HibernatedHandoffWaker interface {
 type MessagingService struct {
 	tx              ports.TxManager
 	repo            ports.MessagingRepository
-	auth            ports.AuthRepository
+	auth            UserLookup
 	bus             ports.EventBus
 	clock           ports.Clock
 	conduct         domain.ConductConfig
@@ -77,7 +77,7 @@ func (s *MessagingService) SetConductRepository(repo ports.ConductRepository) {
 func NewMessagingService(
 	tx ports.TxManager,
 	repo ports.MessagingRepository,
-	auth ports.AuthRepository,
+	auth UserLookup,
 	bus ports.EventBus,
 	clk ports.Clock,
 ) *MessagingService {

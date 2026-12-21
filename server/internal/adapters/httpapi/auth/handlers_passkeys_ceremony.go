@@ -1,4 +1,4 @@
-package httpapi
+package auth
 
 import (
 	"context"
@@ -19,24 +19,25 @@ type passkeyCeremony struct {
 	ExpiresAt time.Time           `json:"expires_at"`
 }
 
-// passkeyCeremonyStore persists short-lived WebAuthn ceremonies in the shared
+// PasskeyCeremonyStore persists short-lived WebAuthn ceremonies in the shared
 // EphemeralStore when configured (cluster-ready via Valkey or PostgreSQL),
 // falling back to a process-local map only when EphemeralStore is nil
 // (lightweight unit tests).
-type passkeyCeremonyStore struct {
+type PasskeyCeremonyStore struct {
 	ephemeral ports.EphemeralStore
 	mu        sync.Mutex
 	items     map[string]passkeyCeremony
 }
 
-func newPasskeyCeremonyStore(ephemeral ports.EphemeralStore) *passkeyCeremonyStore {
-	return &passkeyCeremonyStore{
+// NewPasskeyCeremonyStore constructs a PasskeyCeremonyStore backed by ephemeral when non-nil.
+func NewPasskeyCeremonyStore(ephemeral ports.EphemeralStore) *PasskeyCeremonyStore {
+	return &PasskeyCeremonyStore{
 		ephemeral: ephemeral,
 		items:     make(map[string]passkeyCeremony),
 	}
 }
 
-func (s *passkeyCeremonyStore) open(ctx context.Context, kind passkeyCeremonyKind, now time.Time, userID int64, label string) (string, []byte, error) {
+func (s *PasskeyCeremonyStore) open(ctx context.Context, kind passkeyCeremonyKind, now time.Time, userID int64, label string) (string, []byte, error) {
 	var idBytes [16]byte
 	if _, err := rand.Read(idBytes[:]); err != nil {
 		return "", nil, err
@@ -84,7 +85,7 @@ func (s *passkeyCeremonyStore) open(ctx context.Context, kind passkeyCeremonyKin
 	return id, challenge, nil
 }
 
-func (s *passkeyCeremonyStore) take(ctx context.Context, id string, kind passkeyCeremonyKind, now time.Time) (passkeyCeremony, bool) {
+func (s *PasskeyCeremonyStore) take(ctx context.Context, id string, kind passkeyCeremonyKind, now time.Time) (passkeyCeremony, bool) {
 	if id == "" {
 		return passkeyCeremony{}, false
 	}

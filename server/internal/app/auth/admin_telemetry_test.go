@@ -1,4 +1,4 @@
-package app
+package auth
 
 import (
 	"context"
@@ -9,39 +9,40 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
 type adminTelemetryFakeRepo struct {
-	ports.AuthRepository
-	createdFeedback ports.AgentFeedbackRow
+	authports.AdminTelemetry
+	createdFeedback authports.AgentFeedbackRow
 	createErr       error
-	listFeedback    []ports.AgentFeedbackRow
+	listFeedback    []authports.AgentFeedbackRow
 	listErr         error
 	lastListLimit   int
 	lastListStatus  string
-	updatedFeedback ports.AgentFeedbackRow
+	updatedFeedback authports.AgentFeedbackRow
 	updateErr       error
-	handoffs        ports.AdminHandoffsTelemetryRow
+	handoffs        authports.AdminHandoffsTelemetryRow
 	handoffsErr     error
-	arbitration     ports.AdminArbitrationTelemetryRow
+	arbitration     authports.AdminArbitrationTelemetryRow
 	arbitrationErr  error
-	feedbackTel     ports.AdminFeedbackTelemetryRow
+	feedbackTel     authports.AdminFeedbackTelemetryRow
 	feedbackTelErr  error
 	dbOK            bool
 	incidents24h    int64
-	consoleStats    ports.AdminConsoleSystemStatsRow
-	consoleUsers    []ports.AdminConsoleUserRow
+	consoleStats    authports.AdminConsoleSystemStatsRow
+	consoleUsers    []authports.AdminConsoleUserRow
 	consoleUsersErr error
-	consoleOrgs     []ports.AdminConsoleOrgRow
+	consoleOrgs     []authports.AdminConsoleOrgRow
 	consoleOrgsErr  error
-	consoleMachines []ports.AdminConsoleMachineRow
+	consoleMachines []authports.AdminConsoleMachineRow
 	consoleMachErr  error
 }
 
-func (f *adminTelemetryFakeRepo) CreateAgentFeedback(_ context.Context, p ports.CreateAgentFeedbackParams) (ports.AgentFeedbackRow, error) {
+func (f *adminTelemetryFakeRepo) CreateAgentFeedback(_ context.Context, p authports.CreateAgentFeedbackParams) (authports.AgentFeedbackRow, error) {
 	if f.createErr != nil {
-		return ports.AgentFeedbackRow{}, f.createErr
+		return authports.AgentFeedbackRow{}, f.createErr
 	}
 	out := f.createdFeedback
 	out.Category = p.Category
@@ -52,7 +53,7 @@ func (f *adminTelemetryFakeRepo) CreateAgentFeedback(_ context.Context, p ports.
 	return out, nil
 }
 
-func (f *adminTelemetryFakeRepo) ListAgentFeedback(_ context.Context, statusFilter string, limit int) ([]ports.AgentFeedbackRow, error) {
+func (f *adminTelemetryFakeRepo) ListAgentFeedback(_ context.Context, statusFilter string, limit int) ([]authports.AgentFeedbackRow, error) {
 	f.lastListStatus = statusFilter
 	f.lastListLimit = limit
 	if f.listErr != nil {
@@ -61,35 +62,35 @@ func (f *adminTelemetryFakeRepo) ListAgentFeedback(_ context.Context, statusFilt
 	return f.listFeedback, nil
 }
 
-func (f *adminTelemetryFakeRepo) UpdateAgentFeedback(context.Context, int64, *string, *string) (ports.AgentFeedbackRow, error) {
+func (f *adminTelemetryFakeRepo) UpdateAgentFeedback(context.Context, int64, *string, *string) (authports.AgentFeedbackRow, error) {
 	if f.updateErr != nil {
-		return ports.AgentFeedbackRow{}, f.updateErr
+		return authports.AgentFeedbackRow{}, f.updateErr
 	}
 	return f.updatedFeedback, nil
 }
 
-func (f *adminTelemetryFakeRepo) GetHandoffsTelemetry(context.Context, int) (ports.AdminHandoffsTelemetryRow, error) {
+func (f *adminTelemetryFakeRepo) GetHandoffsTelemetry(context.Context, int) (authports.AdminHandoffsTelemetryRow, error) {
 	return f.handoffs, f.handoffsErr
 }
-func (f *adminTelemetryFakeRepo) GetArbitrationTelemetry(context.Context, int) (ports.AdminArbitrationTelemetryRow, error) {
+func (f *adminTelemetryFakeRepo) GetArbitrationTelemetry(context.Context, int) (authports.AdminArbitrationTelemetryRow, error) {
 	return f.arbitration, f.arbitrationErr
 }
-func (f *adminTelemetryFakeRepo) GetFeedbackTelemetry(context.Context, int) (ports.AdminFeedbackTelemetryRow, error) {
+func (f *adminTelemetryFakeRepo) GetFeedbackTelemetry(context.Context, int) (authports.AdminFeedbackTelemetryRow, error) {
 	return f.feedbackTel, f.feedbackTelErr
 }
 func (f *adminTelemetryFakeRepo) GetTechnicalDBTelemetry(context.Context) (bool, int64) {
 	return f.dbOK, f.incidents24h
 }
-func (f *adminTelemetryFakeRepo) GetAdminConsoleSystemStats(context.Context, time.Time) ports.AdminConsoleSystemStatsRow {
+func (f *adminTelemetryFakeRepo) GetAdminConsoleSystemStats(context.Context, time.Time) authports.AdminConsoleSystemStatsRow {
 	return f.consoleStats
 }
-func (f *adminTelemetryFakeRepo) ListAdminConsoleUsers(context.Context) ([]ports.AdminConsoleUserRow, error) {
+func (f *adminTelemetryFakeRepo) ListAdminConsoleUsers(context.Context) ([]authports.AdminConsoleUserRow, error) {
 	return f.consoleUsers, f.consoleUsersErr
 }
-func (f *adminTelemetryFakeRepo) ListAdminConsoleOrganizations(context.Context) ([]ports.AdminConsoleOrgRow, error) {
+func (f *adminTelemetryFakeRepo) ListAdminConsoleOrganizations(context.Context) ([]authports.AdminConsoleOrgRow, error) {
 	return f.consoleOrgs, f.consoleOrgsErr
 }
-func (f *adminTelemetryFakeRepo) ListAdminConsoleMachines(context.Context, time.Time) ([]ports.AdminConsoleMachineRow, error) {
+func (f *adminTelemetryFakeRepo) ListAdminConsoleMachines(context.Context, time.Time) ([]authports.AdminConsoleMachineRow, error) {
 	return f.consoleMachines, f.consoleMachErr
 }
 
@@ -107,17 +108,17 @@ func assertAdminTelemetryRefusal(t *testing.T, err error, wantStatus int, wantCo
 	}
 }
 
-func newAdminTelemetryTestService(repo ports.AuthRepository) *AuthService {
-	return NewAuthService(nil, repo, nil, nil, nil, ports.NewFakeClock(time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)))
+func newAdminTelemetryTestService(repo authports.AdminTelemetry) *Service {
+	return NewService(nil, Stores{AdminTelemetry: repo}, ports.NewFakeClock(time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)))
 }
 
 func TestAdminTelemetry_FeedbackValidationAndLifecycle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	repo := &adminTelemetryFakeRepo{
-		createdFeedback: ports.AgentFeedbackRow{ID: 7, Status: "open"},
-		listFeedback:    []ports.AgentFeedbackRow{{ID: 7, Status: "open"}},
-		updatedFeedback: ports.AgentFeedbackRow{ID: 7, Status: "triaged", TriageNote: "Planned"},
+		createdFeedback: authports.AgentFeedbackRow{ID: 7, Status: "open"},
+		listFeedback:    []authports.AgentFeedbackRow{{ID: 7, Status: "open"}},
+		updatedFeedback: authports.AgentFeedbackRow{ID: 7, Status: "triaged", TriageNote: "Planned"},
 	}
 	svc := newAdminTelemetryTestService(repo)
 
@@ -203,17 +204,17 @@ func TestAdminTelemetry_GracefulDefaultsAndHappyPaths(t *testing.T) {
 	}
 
 	repo := &adminTelemetryFakeRepo{
-		handoffs: ports.AdminHandoffsTelemetryRow{Total: 3, Done: 1, AvgCompletionS: 12.3456},
-		arbitration: ports.AdminArbitrationTelemetryRow{
+		handoffs: authports.AdminHandoffsTelemetryRow{Total: 3, Done: 1, AvgCompletionS: 12.3456},
+		arbitration: authports.AdminArbitrationTelemetryRow{
 			Total:  2,
-			ByKind: []ports.AdminArbitrationCountRow{{Key: "spawn", Count: 2}},
+			ByKind: []authports.AdminArbitrationCountRow{{Key: "spawn", Count: 2}},
 		},
-		feedbackTel:     ports.AdminFeedbackTelemetryRow{OpenCount: 1, TotalCount: 2},
+		feedbackTel:     authports.AdminFeedbackTelemetryRow{OpenCount: 1, TotalCount: 2},
 		dbOK:            true,
 		incidents24h:    4,
-		consoleStats:    ports.AdminConsoleSystemStatsRow{DBOK: true, ActiveSessions: 5},
+		consoleStats:    authports.AdminConsoleSystemStatsRow{DBOK: true, ActiveSessions: 5},
 		consoleUsersErr: errors.New("boom"),
-		consoleOrgs:     []ports.AdminConsoleOrgRow{{ID: 1, Name: "Acme"}},
+		consoleOrgs:     []authports.AdminConsoleOrgRow{{ID: 1, Name: "Acme"}},
 	}
 	svc := newAdminTelemetryTestService(repo)
 	if h := svc.GetHandoffsTelemetry(ctx, 20); h.AvgCompletionS != 12.35 || h.Recent == nil {

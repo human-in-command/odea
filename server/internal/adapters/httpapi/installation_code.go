@@ -4,6 +4,8 @@ import (
 	"crypto/rand"
 	"math/big"
 	"strings"
+
+	authhttp "odea/server/internal/adapters/httpapi/auth"
 )
 
 // installCodeAlphabet matches the connector's unambiguous 30-character alphabet
@@ -28,7 +30,7 @@ func generateInstallationCode() (displayCode, normalizedCode string, err error) 
 }
 
 func (rt *Router) publishedPublicKey() string {
-	m, err := readOnboardingManifestFromDir(rt.deps.BinariesDir)
+	m, err := authhttp.ReadOnboardingManifestFromDir(rt.deps.BinariesDir)
 	if err != nil || m == nil {
 		return ""
 	}
@@ -36,7 +38,7 @@ func (rt *Router) publishedPublicKey() string {
 }
 
 func (rt *Router) servedVersionForMachine(machineName string) string {
-	m, err := readOnboardingManifestFromDir(rt.deps.BinariesDir)
+	m, err := authhttp.ReadOnboardingManifestFromDir(rt.deps.BinariesDir)
 	if err == nil && m != nil {
 		if len(m.Machines) > 0 {
 			allowed := false

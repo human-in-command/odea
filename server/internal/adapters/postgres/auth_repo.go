@@ -10,17 +10,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 )
 
-// AuthRepo implements ports.AuthRepository backed by PostgreSQL.
+// AuthRepo implements the auth domain port interfaces backed by PostgreSQL.
 type AuthRepo struct {
 	pool *pgxpool.Pool
 }
 
 var (
-	_ ports.AuthRepository      = (*AuthRepo)(nil)
-	_ ports.EmailAuthRepository = (*AuthRepo)(nil)
+	_ authports.Users     = (*AuthRepo)(nil)
+	_ authports.Sessions  = (*AuthRepo)(nil)
+	_ authports.EmailAuth = (*AuthRepo)(nil)
 )
 
 // NewAuthRepo creates an AuthRepo bound to pool.

@@ -1,4 +1,4 @@
-package httpapi
+package auth
 
 import (
 	"encoding/base64"
@@ -13,7 +13,9 @@ import (
 	"strings"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
@@ -34,9 +36,9 @@ var (
 	onboardingBaseURLRe = regexp.MustCompile(`^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$`)
 )
 
-// onboardingManifest is the validated in-memory representation of a published
+// OnboardingManifest is the validated in-memory representation of a published
 // connector release manifest read from disk.
-type onboardingManifest struct {
+type OnboardingManifest struct {
 	Format      int
 	Version     string
 	PublishedAt string
@@ -59,14 +61,14 @@ type errInvalidManifest struct {
 
 func (e errInvalidManifest) Error() string { return e.reason }
 
-func (rt *Router) registerOnboardingRoutes() {
-	rt.mux.HandleFunc("GET /api/v3/onboarding/agora/versions", rt.handleOnboardingVersions)
+func (h *handler) registerOnboardingRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v3/onboarding/agora/versions", h.handleOnboardingVersions)
 	// A connector's self-update never breaks (ADR 0001): the address and the
 	// field names of connectors older than /api/v3. Nothing else of /v2 is served.
-	rt.mux.HandleFunc("GET /v2/onboarding/agora/versions", rt.handleFormerOnboardingVersions)
-	rt.mux.HandleFunc("GET /api/v3/onboarding/odea/downloads/{filename}", rt.handleOnboardingDownloadByFilename)
-	rt.mux.HandleFunc("GET /api/v3/onboarding/odea/{version}/{target}", rt.handleOnboardingBinary)
-	rt.mux.HandleFunc("GET /api/v3/installer", rt.handleInstallerScript)
+	mux.HandleFunc("GET /v2/onboarding/agora/versions", h.handleFormerOnboardingVersions)
+	mux.HandleFunc("GET /api/v3/onboarding/odea/downloads/{filename}", h.handleOnboardingDownloadByFilename)
+	mux.HandleFunc("GET /api/v3/onboarding/odea/{version}/{target}", h.handleOnboardingBinary)
+	mux.HandleFunc("GET /api/v3/installer", h.handleInstallerScript)
 }
 
 func onboardingTargetFilenameWithPrefix(prefix, target string) string {
@@ -110,7 +112,8 @@ func onboardingBaseURL(r *http.Request) (string, error) {
 	return base, nil
 }
 
-func readOnboardingManifestFromDir(dir string) (*onboardingManifest, error) {
+// ReadOnboardingManifestFromDir loads and validates manifest.json or manifeste.json from dir.
+func ReadOnboardingManifestFromDir(dir string) (*OnboardingManifest, error) {
 	if strings.TrimSpace(dir) == "" {
 		return nil, nil
 	}
@@ -211,7 +214,7 @@ func parseManifestTargets(doc map[string]json.RawMessage) (map[string]onboarding
 	return targets, nil
 }
 
-func parseAndValidateManifest(raw []byte) (*onboardingManifest, error) {
+func parseAndValidateManifest(raw []byte) (*OnboardingManifest, error) {
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &doc); err != nil || doc == nil {
 		return nil, errInvalidManifest{reason: "manifest JSON is unreadable"}
@@ -249,7 +252,7 @@ func parseAndValidateManifest(raw []byte) (*onboardingManifest, error) {
 		return nil, err
 	}
 
-	return &onboardingManifest{
+	return &OnboardingManifest{
 		Format:      int(formatVal),
 		Version:     version,
 		PublishedAt: publishedAt,
@@ -303,8 +306,8 @@ func asInt64(raw json.RawMessage) (int64, bool) {
 	return i, true
 }
 
-func (rt *Router) currentOnboardingManifest() (*onboardingManifest, error) {
-	m, err := readOnboardingManifestFromDir(rt.deps.BinariesDir)
+func (h *handler) currentOnboardingManifest() (*OnboardingManifest, error) {
+	m, err := ReadOnboardingManifestFromDir(h.deps.BinariesDir)
 	if err != nil {
 		return nil, domain.NewRefusal(
 			http.StatusServiceUnavailable,
@@ -318,14 +321,14 @@ func (rt *Router) currentOnboardingManifest() (*onboardingManifest, error) {
 
 // publishedManifest returns the published manifest and the base address of the
 // request, or writes the refusal and returns false.
-func (rt *Router) publishedManifest(w http.ResponseWriter, r *http.Request) (*onboardingManifest, string, bool) {
-	m, err := rt.currentOnboardingManifest()
+func (h *handler) publishedManifest(w http.ResponseWriter, r *http.Request) (*OnboardingManifest, string, bool) {
+	m, err := h.currentOnboardingManifest()
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.deps.Logger, err)
 		return nil, "", false
 	}
 	if m == nil {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(
+		httpx.WriteError(w, r, h.deps.Logger, domain.NotFound(
 			apiv3.CodeNoVersion,
 			"No host client version is published.",
 			"Publish connector binaries and configure ODEA_BINARIES_DIR.",
@@ -334,7 +337,7 @@ func (rt *Router) publishedManifest(w http.ResponseWriter, r *http.Request) (*on
 	}
 	base, err := onboardingBaseURL(r)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.deps.Logger, err)
 		return nil, "", false
 	}
 	return m, base, true
@@ -350,16 +353,24 @@ func onboardingBinaryURL(base, version, target string) string {
 // that this one is not for it yet, and waits.
 const otherMachines = "other machines"
 
+func isPublicOrigin(ip string) bool { return authapp.ClassifyOrigin(ip) == "public" }
+
+func extractCredentials(r *http.Request) authports.AuthCredentials {
+	c := httpx.ExtractCredentials(r, isPublicOrigin)
+	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, string(c.InterfaceCookie),
+		c.HasInterfaceHdr, string(c.GatewayToken), c.RemoteIP, c.UserAgent)
+}
+
 // manifestMachines returns the `machines` field of the manifest as this reader
 // sees it: nothing when the version is open to every machine, its own name when
 // it is one of the first machines, otherMachines for everyone else. A token that
 // is not accepted never refuses the manifest: it is a connector's way back.
-func (rt *Router) manifestMachines(r *http.Request, m *onboardingManifest) []string {
+func (h *handler) manifestMachines(r *http.Request, m *OnboardingManifest) []string {
 	if len(m.Machines) == 0 {
 		return nil
 	}
-	if rt.deps.Auth != nil {
-		actor, err := rt.deps.Auth.ResolveActor(r.Context(), extractCredentials(r))
+	if h.deps.Auth != nil {
+		actor, err := h.deps.Auth.ResolveActor(r.Context(), extractCredentials(r))
 		if err == nil && actor.MachineName != "" && slices.Contains(m.Machines, actor.MachineName) {
 			return []string{actor.MachineName}
 		}
@@ -367,8 +378,8 @@ func (rt *Router) manifestMachines(r *http.Request, m *onboardingManifest) []str
 	return []string{otherMachines}
 }
 
-func (rt *Router) handleOnboardingVersions(w http.ResponseWriter, r *http.Request) {
-	m, base, ok := rt.publishedManifest(w, r)
+func (h *handler) handleOnboardingVersions(w http.ResponseWriter, r *http.Request) {
+	m, base, ok := h.publishedManifest(w, r)
 	if !ok {
 		return
 	}
@@ -392,7 +403,7 @@ func (rt *Router) handleOnboardingVersions(w http.ResponseWriter, r *http.Reques
 	if m.PublicKey != "" {
 		resp.PublicKey = &m.PublicKey
 	}
-	if machines := rt.manifestMachines(r, m); len(machines) > 0 {
+	if machines := h.manifestMachines(r, m); len(machines) > 0 {
 		resp.Machines = &machines
 	}
 	httpx.WriteJSON(w, http.StatusOK, resp)
@@ -417,8 +428,8 @@ type onboardingFormerVersionsResponseJSON struct {
 // handleFormerOnboardingVersions serves the same manifest to a connector older
 // than /api/v3, under the field names it reads. The signature, the digest and
 // the binary are the same: the connector checks them as for any update.
-func (rt *Router) handleFormerOnboardingVersions(w http.ResponseWriter, r *http.Request) {
-	m, base, ok := rt.publishedManifest(w, r)
+func (h *handler) handleFormerOnboardingVersions(w http.ResponseWriter, r *http.Request) {
+	m, base, ok := h.publishedManifest(w, r)
 	if !ok {
 		return
 	}
@@ -438,19 +449,19 @@ func (rt *Router) handleFormerOnboardingVersions(w http.ResponseWriter, r *http.
 		Cle:      m.KeyID,
 		Cibles:   targets,
 	}
-	if machines := rt.manifestMachines(r, m); len(machines) > 0 {
+	if machines := h.manifestMachines(r, m); len(machines) > 0 {
 		resp.Machines = &machines
 	}
 	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
-func (rt *Router) handleInstallerScript(w http.ResponseWriter, r *http.Request) {
+func (h *handler) handleInstallerScript(w http.ResponseWriter, r *http.Request) {
 	osParam := strings.TrimSpace(r.URL.Query().Get("os"))
 	if osParam == "" {
 		osParam = "unix"
 	}
 	if osParam != "unix" && osParam != "windows" {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Unsupported installer target OS.",
 			"Use os=unix or os=windows.",
@@ -460,10 +471,10 @@ func (rt *Router) handleInstallerScript(w http.ResponseWriter, r *http.Request) 
 	}
 	base, err := onboardingBaseURL(r)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	m, _ := readOnboardingManifestFromDir(rt.deps.BinariesDir)
+	m, _ := ReadOnboardingManifestFromDir(h.deps.BinariesDir)
 	var script string
 	if osParam == "windows" {
 		script = renderWindowsInstallerScript(base, m)

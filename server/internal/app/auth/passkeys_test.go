@@ -1,4 +1,4 @@
-package app
+package auth
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
@@ -28,8 +29,9 @@ type passkeyFakeClock struct{ now time.Time }
 func (c passkeyFakeClock) Now() time.Time { return c.now }
 
 type passkeyFakeAuthRepo struct {
-	ports.AuthRepository
-	factorByCred   map[string]ports.PasskeyLoginFactor
+	authports.Sessions
+	authports.Passkeys
+	factorByCred   map[string]authports.PasskeyLoginFactor
 	updatedUsage   []int64
 	identityEmail  string
 	identityName   string
@@ -41,17 +43,17 @@ type passkeyFakeAuthRepo struct {
 	factorCount    int64
 	deletedLabel   *string
 	deleteErr      error
-	alerts         []ports.AuthFactorAlertParams
+	alerts         []authports.AuthFactorAlertParams
 	alertSeenFound bool
 	codeFactor     []byte
 	uiSessions     int
 }
 
-func (f *passkeyFakeAuthRepo) GetPasskeyFactorByCredentialID(_ context.Context, credID string) (ports.PasskeyLoginFactor, error) {
+func (f *passkeyFakeAuthRepo) GetPasskeyFactorByCredentialID(_ context.Context, credID string) (authports.PasskeyLoginFactor, error) {
 	if fac, ok := f.factorByCred[credID]; ok {
 		return fac, nil
 	}
-	return ports.PasskeyLoginFactor{}, domain.ErrNotFound
+	return authports.PasskeyLoginFactor{}, domain.ErrNotFound
 }
 
 func (f *passkeyFakeAuthRepo) UpdatePasskeyFactorUsage(_ context.Context, factorID int64, _ []byte, _ time.Time) error {
@@ -89,7 +91,7 @@ func (f *passkeyFakeAuthRepo) DeletePasskeyFactor(context.Context, int64, int64)
 	return f.deletedLabel, nil
 }
 
-func (f *passkeyFakeAuthRepo) InsertAuthFactorAlert(_ context.Context, p ports.AuthFactorAlertParams) error {
+func (f *passkeyFakeAuthRepo) InsertAuthFactorAlert(_ context.Context, p authports.AuthFactorAlertParams) error {
 	f.alerts = append(f.alerts, p)
 	return nil
 }
@@ -125,8 +127,11 @@ func assertPasskeyRefusal(t *testing.T, err error, wantStatus int, wantCode apiv
 	}
 }
 
-func newPasskeyTestService(repo *passkeyFakeAuthRepo) *AuthService {
-	return NewAuthService(passkeyFakeTx{}, repo, nil, nil, nil, passkeyFakeClock{now: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)})
+func newPasskeyTestService(repo *passkeyFakeAuthRepo) *Service {
+	return NewService(passkeyFakeTx{}, Stores{
+		Sessions: repo,
+		Passkeys: repo,
+	}, passkeyFakeClock{now: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)})
 }
 
 func TestCompletePasskeyLogin_RefusalsAndSuccess(t *testing.T) {
@@ -135,7 +140,7 @@ func TestCompletePasskeyLogin_RefusalsAndSuccess(t *testing.T) {
 	activeUser := domain.User{ID: 10, Login: "alice", DisplayName: "Alice", Email: "alice@example.com", State: "active"}
 	suspendedUser := domain.User{ID: 2, Login: "bob", State: "suspended"}
 	repo := &passkeyFakeAuthRepo{
-		factorByCred: map[string]ports.PasskeyLoginFactor{
+		factorByCred: map[string]authports.PasskeyLoginFactor{
 			"cred-ok":   {FactorID: 1, RawData: []byte(`{}`), User: activeUser},
 			"cred-susp": {FactorID: 2, RawData: []byte(`{}`), User: suspendedUser},
 		},

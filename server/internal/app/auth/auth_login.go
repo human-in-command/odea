@@ -1,4 +1,4 @@
-package app
+package auth
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
@@ -29,7 +30,7 @@ type LoginResult struct {
 }
 
 // Login authenticates a human user with their login and personal code.
-func (s *AuthService) Login(ctx context.Context, in LoginInput) (LoginResult, error) {
+func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error) {
 	login := strings.ToLower(strings.TrimSpace(in.Login))
 	remoteIP := strings.TrimSpace(in.RemoteIP)
 	origin := ClassifyOrigin(remoteIP)
@@ -54,7 +55,7 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (LoginResult, er
 	user, err := s.lookupLoginUser(ctx, login)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			_ = s.auth.RecordUILogin(ctx, nil, false, remoteIP, origin, in.UserAgent, "code")
+			_ = s.stores.Sessions.RecordUILogin(ctx, nil, false, remoteIP, origin, in.UserAgent, "code")
 			return LoginResult{}, s.loginFailureRefusal(ctx, limitKeys, now)
 		}
 		return LoginResult{}, fmt.Errorf("lookup login %q: %w", login, err)
@@ -73,7 +74,7 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (LoginResult, er
 	if err := s.loginLockedError(ctx, limitKeys, now); err != nil {
 		return LoginResult{}, err
 	}
-	factorData, err := s.auth.GetCodeAuthFactor(ctx, user.ID)
+	factorData, err := s.stores.Sessions.GetCodeAuthFactor(ctx, user.ID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return LoginResult{}, domain.Unauthorized(
@@ -85,7 +86,7 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (LoginResult, er
 		return LoginResult{}, fmt.Errorf("load code factor: %w", err)
 	}
 	if !shared.VerifyPersonalCode(in.Code, factorData) {
-		_ = s.auth.RecordUILogin(ctx, &user.ID, false, remoteIP, origin, in.UserAgent, "code")
+		_ = s.stores.Sessions.RecordUILogin(ctx, &user.ID, false, remoteIP, origin, in.UserAgent, "code")
 		return LoginResult{}, s.loginFailureRefusal(ctx, limitKeys, now)
 	}
 	s.clearLoginFailures(ctx, limitKeys)
@@ -105,7 +106,7 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (LoginResult, er
 	}, nil
 }
 
-func (s *AuthService) loginLockedError(ctx context.Context, keys []loginRateLimitKey, now time.Time) error {
+func (s *Service) loginLockedError(ctx context.Context, keys []loginRateLimitKey, now time.Time) error {
 	remainingSec := s.checkLoginLocked(ctx, keys, now)
 	if remainingSec <= 0 {
 		return nil
@@ -118,7 +119,7 @@ func (s *AuthService) loginLockedError(ctx context.Context, keys []loginRateLimi
 	).WithRetryAfter(remainingSec)
 }
 
-func (s *AuthService) loginFailureRefusal(ctx context.Context, keys []loginRateLimitKey, now time.Time) error {
+func (s *Service) loginFailureRefusal(ctx context.Context, keys []loginRateLimitKey, now time.Time) error {
 	if lockSec := s.recordLoginFailure(ctx, keys, now); lockSec > 0 {
 		return domain.NewRefusal(
 			statusTooManyRequests,
@@ -134,20 +135,20 @@ func (s *AuthService) loginFailureRefusal(ctx context.Context, keys []loginRateL
 	)
 }
 
-func (s *AuthService) lookupLoginUser(ctx context.Context, login string) (domain.User, error) {
+func (s *Service) lookupLoginUser(ctx context.Context, login string) (domain.User, error) {
 	if login == "" {
 		// On single-user instances (login_required: false), the lock screen omits the login field.
-		return s.auth.GetSoleActiveUser(ctx)
+		return s.stores.Users.GetSoleActiveUser(ctx)
 	}
 	if strings.Contains(login, "@") {
-		return s.auth.GetUserByEmail(ctx, login)
+		return s.stores.EmailAuth.GetUserByEmail(ctx, login)
 	}
-	return s.auth.GetUserByLogin(ctx, login)
+	return s.stores.Users.GetUserByLogin(ctx, login)
 }
 
-func (s *AuthService) createLoginUISession(ctx context.Context, user domain.User, rawCookie string, shortCode bool, remoteIP, origin, userAgent string, now, expiresAt time.Time) error {
+func (s *Service) createLoginUISession(ctx context.Context, user domain.User, rawCookie string, shortCode bool, remoteIP, origin, userAgent string, now, expiresAt time.Time) error {
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.auth.CreateUISession(txCtx, domain.UISession{
+		if err := s.stores.Sessions.CreateUISession(txCtx, domain.UISession{
 			TokenHash: shared.SHA256Hex(rawCookie),
 			UserID:    user.ID,
 			ShortCode: shortCode,
@@ -156,7 +157,7 @@ func (s *AuthService) createLoginUISession(ctx context.Context, user domain.User
 		}); err != nil {
 			return err
 		}
-		_ = s.auth.RecordUILogin(txCtx, &user.ID, true, remoteIP, origin, userAgent, "code")
+		_ = s.stores.Sessions.RecordUILogin(txCtx, &user.ID, true, remoteIP, origin, userAgent, "code")
 		return nil
 	})
 }
@@ -190,7 +191,7 @@ func loginRateLimitKeys(remoteIP, login, origin string) []loginRateLimitKey {
 	return keys
 }
 
-func (s *AuthService) getRateLimit(ctx context.Context, key string, now time.Time) *ports.RateLimitState {
+func (s *Service) getRateLimit(ctx context.Context, key string, now time.Time) *ports.RateLimitState {
 	if s.ephemeral != nil {
 		st, err := s.ephemeral.GetRateLimit(ctx, key)
 		if err == nil {
@@ -211,7 +212,7 @@ func (s *AuthService) getRateLimit(ctx context.Context, key string, now time.Tim
 	return &cp
 }
 
-func (s *AuthService) deleteRateLimit(ctx context.Context, key string) {
+func (s *Service) deleteRateLimit(ctx context.Context, key string) {
 	if s.ephemeral != nil {
 		_ = s.ephemeral.DeleteRateLimit(ctx, key)
 	}
@@ -220,7 +221,7 @@ func (s *AuthService) deleteRateLimit(ctx context.Context, key string) {
 	s.loginMu.Unlock()
 }
 
-func (s *AuthService) checkLoginLocked(ctx context.Context, keys []loginRateLimitKey, now time.Time) int {
+func (s *Service) checkLoginLocked(ctx context.Context, keys []loginRateLimitKey, now time.Time) int {
 	var maxRem time.Duration
 	for _, entry := range keys {
 		st := s.getRateLimit(ctx, entry.key, now)
@@ -262,7 +263,7 @@ func advanceLoginFailureState(st ports.RateLimitState, maxFailures int, window t
 	return st, lockDur
 }
 
-func (s *AuthService) recordLoginFailure(ctx context.Context, keys []loginRateLimitKey, now time.Time) int {
+func (s *Service) recordLoginFailure(ctx context.Context, keys []loginRateLimitKey, now time.Time) int {
 	var maxLock time.Duration
 	for _, entry := range keys {
 		var lockDur time.Duration
@@ -297,7 +298,7 @@ func (s *AuthService) recordLoginFailure(ctx context.Context, keys []loginRateLi
 	return int((maxLock + time.Second - 1) / time.Second)
 }
 
-func (s *AuthService) clearLoginFailures(ctx context.Context, keys []loginRateLimitKey) {
+func (s *Service) clearLoginFailures(ctx context.Context, keys []loginRateLimitKey) {
 	for _, entry := range keys {
 		s.deleteRateLimit(ctx, entry.key)
 	}
@@ -305,7 +306,7 @@ func (s *AuthService) clearLoginFailures(ctx context.Context, keys []loginRateLi
 
 // CheckLoginLock returns the remaining lockout duration in seconds for remoteIP
 // (and optionally login on public origins), or 0 when not locked.
-func (s *AuthService) CheckLoginLock(ctx context.Context, remoteIP, login string) int {
+func (s *Service) CheckLoginLock(ctx context.Context, remoteIP, login string) int {
 	ip := strings.TrimSpace(remoteIP)
 	origin := ClassifyOrigin(ip)
 	keys := loginRateLimitKeys(ip, strings.ToLower(strings.TrimSpace(login)), origin)
@@ -318,10 +319,10 @@ func (s *AuthService) CheckLoginLock(ctx context.Context, remoteIP, login string
 // RecordPasskeyLoginFailure logs a failed passkey sign-in attempt to ui_logins
 // and increments the IP/account login lockout counters. Returns the lockout
 // duration in seconds when a lockout is triggered, or 0 otherwise.
-func (s *AuthService) RecordPasskeyLoginFailure(ctx context.Context, userID *int64, login, remoteIP, userAgent string) int {
+func (s *Service) RecordPasskeyLoginFailure(ctx context.Context, userID *int64, login, remoteIP, userAgent string) int {
 	ip := strings.TrimSpace(remoteIP)
 	origin := ClassifyOrigin(ip)
-	_ = s.auth.RecordUILogin(ctx, userID, false, ip, origin, userAgent, "passkey")
+	_ = s.stores.Sessions.RecordUILogin(ctx, userID, false, ip, origin, userAgent, "passkey")
 	keys := loginRateLimitKeys(ip, strings.ToLower(strings.TrimSpace(login)), origin)
 	if len(keys) == 0 {
 		return 0
@@ -331,31 +332,21 @@ func (s *AuthService) RecordPasskeyLoginFailure(ctx context.Context, userID *int
 
 // ClearLoginLock clears active login failure counters for remoteIP (and login on
 // public origins) after a successful sign-in.
-func (s *AuthService) ClearLoginLock(ctx context.Context, remoteIP, login string) {
+func (s *Service) ClearLoginLock(ctx context.Context, remoteIP, login string) {
 	ip := strings.TrimSpace(remoteIP)
 	origin := ClassifyOrigin(ip)
 	keys := loginRateLimitKeys(ip, strings.ToLower(strings.TrimSpace(login)), origin)
 	s.clearLoginFailures(ctx, keys)
 }
 
-// UISessionState describes the current browser interface session lock state.
-type UISessionState struct {
-	Authenticated bool
-	SetupRequired bool
-	CodeDefined   bool
-	LoginRequired bool
-	ShortCode     bool
-	User          *domain.User
-}
-
 // SessionState inspects an optional interface cookie and returns whether the
 // browser is authenticated and whether initial instance setup is still needed.
-func (s *AuthService) SessionState(ctx context.Context, cookieToken string) (UISessionState, error) {
-	userCount, err := s.auth.CountUsers(ctx)
+func (s *Service) SessionState(ctx context.Context, cookieToken string) (authports.UISessionState, error) {
+	userCount, err := s.stores.Users.CountUsers(ctx)
 	if err != nil {
-		return UISessionState{}, fmt.Errorf("count users: %w", err)
+		return authports.UISessionState{}, fmt.Errorf("count users: %w", err)
 	}
-	state := UISessionState{
+	state := authports.UISessionState{
 		SetupRequired: userCount == 0,
 		CodeDefined:   userCount > 0,
 		LoginRequired: userCount > 1,
@@ -363,7 +354,7 @@ func (s *AuthService) SessionState(ctx context.Context, cookieToken string) (UIS
 	if strings.TrimSpace(cookieToken) == "" {
 		return state, nil
 	}
-	sess, user, err := s.auth.GetUISessionByTokenHash(ctx, shared.SHA256Hex(cookieToken))
+	sess, user, err := s.stores.Sessions.GetUISessionByTokenHash(ctx, shared.SHA256Hex(cookieToken))
 	if err != nil {
 		return state, nil
 	}
@@ -377,18 +368,18 @@ func (s *AuthService) SessionState(ctx context.Context, cookieToken string) (UIS
 }
 
 // Logout revokes the durable browser interface session associated with cookieToken.
-func (s *AuthService) Logout(ctx context.Context, cookieToken string) error {
+func (s *Service) Logout(ctx context.Context, cookieToken string) error {
 	trimmed := strings.TrimSpace(cookieToken)
 	if trimmed == "" {
 		return nil
 	}
-	return s.auth.DeleteUISessionByTokenHash(ctx, shared.SHA256Hex(trimmed))
+	return s.stores.Sessions.DeleteUISessionByTokenHash(ctx, shared.SHA256Hex(trimmed))
 }
 
 // VerifyUserCode re-verifies the personal access code of userID for sensitive
 // account gestures such as registering or withdrawing a passkey. It applies the
 // same off-LAN short-code refusal and IP/account lockout rules as UI sign-in.
-func (s *AuthService) VerifyUserCode(ctx context.Context, userID int64, login, code, remoteIP, userAgent string) error {
+func (s *Service) VerifyUserCode(ctx context.Context, userID int64, login, code, remoteIP, userAgent string) error {
 	ip := strings.TrimSpace(remoteIP)
 	origin := ClassifyOrigin(ip)
 	if origin != "lan" && isLegacyShortCode(code) {
@@ -410,7 +401,7 @@ func (s *AuthService) VerifyUserCode(ctx context.Context, userID int64, login, c
 		).WithRetryAfter(remainingSec)
 	}
 
-	factorData, err := s.auth.GetCodeAuthFactor(ctx, userID)
+	factorData, err := s.stores.Sessions.GetCodeAuthFactor(ctx, userID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Conflict(
@@ -422,7 +413,7 @@ func (s *AuthService) VerifyUserCode(ctx context.Context, userID int64, login, c
 		return fmt.Errorf("load code factor: %w", err)
 	}
 	if !shared.VerifyPersonalCode(code, factorData) {
-		_ = s.auth.RecordUILogin(ctx, &userID, false, ip, origin, userAgent, "code")
+		_ = s.stores.Sessions.RecordUILogin(ctx, &userID, false, ip, origin, userAgent, "code")
 		if lockSec := s.recordLoginFailure(ctx, limitKeys, now); lockSec > 0 {
 			return domain.NewRefusal(
 				statusTooManyRequests,
@@ -443,7 +434,7 @@ func (s *AuthService) VerifyUserCode(ctx context.Context, userID int64, login, c
 
 // IssueUISession creates a new durable browser session cookie for an already
 // authenticated user (e.g. after WebAuthn passkey verification).
-func (s *AuthService) IssueUISession(ctx context.Context, user domain.User, remoteIP, userAgent, method string) (LoginResult, error) {
+func (s *Service) IssueUISession(ctx context.Context, user domain.User, remoteIP, userAgent, method string) (LoginResult, error) {
 	if user.State != "active" {
 		return LoginResult{}, domain.Forbidden(
 			apiv3.CodeAccountDisabled,
@@ -461,7 +452,7 @@ func (s *AuthService) IssueUISession(ctx context.Context, user domain.User, remo
 		method = "code"
 	}
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.auth.CreateUISession(txCtx, domain.UISession{
+		if err := s.stores.Sessions.CreateUISession(txCtx, domain.UISession{
 			TokenHash: shared.SHA256Hex(rawCookie),
 			UserID:    user.ID,
 			ShortCode: false,
@@ -470,7 +461,7 @@ func (s *AuthService) IssueUISession(ctx context.Context, user domain.User, remo
 		}); err != nil {
 			return err
 		}
-		_ = s.auth.RecordUILogin(txCtx, &user.ID, true, remoteIP, ClassifyOrigin(remoteIP), userAgent, method)
+		_ = s.stores.Sessions.RecordUILogin(txCtx, &user.ID, true, remoteIP, ClassifyOrigin(remoteIP), userAgent, method)
 		return nil
 	})
 	if err != nil {

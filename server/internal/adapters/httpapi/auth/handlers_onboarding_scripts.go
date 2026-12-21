@@ -1,4 +1,4 @@
-package httpapi
+package auth
 
 import (
 	"fmt"
@@ -13,7 +13,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (rt *Router) handleOnboardingBinary(w http.ResponseWriter, r *http.Request) {
+func (h *handler) handleOnboardingBinary(w http.ResponseWriter, r *http.Request) {
 	version := r.PathValue("version")
 	target := r.PathValue("target")
 
@@ -24,30 +24,30 @@ func (rt *Router) handleOnboardingBinary(w http.ResponseWriter, r *http.Request)
 	)
 
 	if !onboardingAllowedTargets[target] || !onboardingVersionRe.MatchString(version) {
-		httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
+		httpx.WriteError(w, r, h.deps.Logger, unknownErr)
 		return
 	}
-	if strings.TrimSpace(rt.deps.BinariesDir) == "" {
-		httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
+	if strings.TrimSpace(h.deps.BinariesDir) == "" {
+		httpx.WriteError(w, r, h.deps.Logger, unknownErr)
 		return
 	}
 
-	versionDir := filepath.Join(rt.deps.BinariesDir, version)
-	m, err := readOnboardingManifestFromDir(versionDir)
+	versionDir := filepath.Join(h.deps.BinariesDir, version)
+	m, err := ReadOnboardingManifestFromDir(versionDir)
 	if err != nil || m == nil || m.Version != version {
-		httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
+		httpx.WriteError(w, r, h.deps.Logger, unknownErr)
 		return
 	}
 	entry, ok := m.Targets[target]
 	if !ok {
-		httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
+		httpx.WriteError(w, r, h.deps.Logger, unknownErr)
 		return
 	}
 
-	rt.serveOnboardingBinaryFile(w, r, versionDir, version, target, entry)
+	h.serveOnboardingBinaryFile(w, r, versionDir, version, target, entry)
 }
 
-func (rt *Router) handleOnboardingDownloadByFilename(w http.ResponseWriter, r *http.Request) {
+func (h *handler) handleOnboardingDownloadByFilename(w http.ResponseWriter, r *http.Request) {
 	filename := r.PathValue("filename")
 	unknownErr := domain.NotFound(
 		apiv3.CodeUnknownBinary,
@@ -55,26 +55,26 @@ func (rt *Router) handleOnboardingDownloadByFilename(w http.ResponseWriter, r *h
 		"Read GET /api/v3/onboarding/agora/versions.",
 	)
 
-	m, err := readOnboardingManifestFromDir(rt.deps.BinariesDir)
+	m, err := ReadOnboardingManifestFromDir(h.deps.BinariesDir)
 	if err != nil || m == nil {
-		httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
+		httpx.WriteError(w, r, h.deps.Logger, unknownErr)
 		return
 	}
 	for targetName, entry := range m.Targets {
 		if entry.File == filename {
-			versionDir := filepath.Join(rt.deps.BinariesDir, m.Version)
-			rt.serveOnboardingBinaryFile(w, r, versionDir, m.Version, targetName, entry)
+			versionDir := filepath.Join(h.deps.BinariesDir, m.Version)
+			h.serveOnboardingBinaryFile(w, r, versionDir, m.Version, targetName, entry)
 			return
 		}
 	}
-	httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
+	httpx.WriteError(w, r, h.deps.Logger, unknownErr)
 }
 
-func (rt *Router) serveOnboardingBinaryFile(w http.ResponseWriter, r *http.Request, versionDir, version, target string, entry onboardingTarget) {
+func (h *handler) serveOnboardingBinaryFile(w http.ResponseWriter, r *http.Request, versionDir, version, target string, entry onboardingTarget) {
 	fullPath := filepath.Join(versionDir, entry.File)
 	f, err := os.Open(fullPath)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(
 			http.StatusServiceUnavailable,
 			apiv3.CodeCorruptBinary,
 			fmt.Sprintf("The binary %s %s does not match its manifest.", target, version),
@@ -86,7 +86,7 @@ func (rt *Router) serveOnboardingBinaryFile(w http.ResponseWriter, r *http.Reque
 
 	info, err := f.Stat()
 	if err != nil || info.IsDir() || info.Size() != entry.Size {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(
 			http.StatusServiceUnavailable,
 			apiv3.CodeCorruptBinary,
 			fmt.Sprintf("The binary %s %s does not match its manifest.", target, version),
@@ -101,7 +101,7 @@ func (rt *Router) serveOnboardingBinaryFile(w http.ResponseWriter, r *http.Reque
 	http.ServeContent(w, r, entry.File, info.ModTime(), f)
 }
 
-func renderUnixInstallerScript(base string, m *onboardingManifest) string {
+func renderUnixInstallerScript(base string, m *OnboardingManifest) string {
 	if m == nil {
 		return fmt.Sprintf("#!/bin/sh\necho \"odea: no client version is published on %s.\" >&2\nexit 1\n", base)
 	}
@@ -170,7 +170,7 @@ exec "$dest/odea" install "$@"
 `, base, m.Version, strings.Join(cases, "\n"))
 }
 
-func renderWindowsInstallerScript(base string, m *onboardingManifest) string {
+func renderWindowsInstallerScript(base string, m *OnboardingManifest) string {
 	if m == nil {
 		return fmt.Sprintf("Write-Error \"odea: no client version is published on %s.\"\nexit 1\n", base)
 	}

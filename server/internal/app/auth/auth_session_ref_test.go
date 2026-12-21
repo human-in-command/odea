@@ -1,16 +1,16 @@
-package app
+package auth
 
 import (
 	"context"
 	"testing"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
 type sessionRefStubRepo struct {
-	ports.SessionRepository
+	authports.SessionLookup
 	byCode map[string]domain.SessionDetail
 	byID   map[int64]domain.SessionDetail
 }
@@ -36,18 +36,20 @@ func TestResolveSessionRefCodeBeforeID(t *testing.T) {
 	sCollisionID := domain.SessionDetail{Session: domain.Session{ID: 23456, Code: "ab9cd"}}
 	sOther := domain.SessionDetail{Session: domain.Session{ID: 42, Code: "xy34z"}}
 
-	svc := NewAuthService(nil, nil, nil, &sessionRefStubRepo{
-		byCode: map[string]domain.SessionDetail{
-			"23456": sNumericCode,
-			"ab9cd": sCollisionID,
-			"xy34z": sOther,
+	svc := NewService(nil, Stores{
+		SessionsLookup: &sessionRefStubRepo{
+			byCode: map[string]domain.SessionDetail{
+				"23456": sNumericCode,
+				"ab9cd": sCollisionID,
+				"xy34z": sOther,
+			},
+			byID: map[int64]domain.SessionDetail{
+				7:     sNumericCode,
+				23456: sCollisionID,
+				42:    sOther,
+			},
 		},
-		byID: map[int64]domain.SessionDetail{
-			7:     sNumericCode,
-			23456: sCollisionID,
-			42:    sOther,
-		},
-	}, nil, nil)
+	}, nil)
 
 	ctx := context.Background()
 

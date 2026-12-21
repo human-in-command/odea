@@ -7,21 +7,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// ListAuthRefusals returns a page of authentication refusals and their total. The caller checks the administrator privilege.
-func (s *AuthService) ListAuthRefusals(ctx context.Context, limit, offset int) ([]ports.AuthRefusalRow, int64, error) {
-	return s.auth.ListAuthRefusals(ctx, limit, offset)
-}
-
-// ListWriteRefusals returns a page of refused writes and the total matching the filter. The caller checks the administrator privilege.
-func (s *AuthService) ListWriteRefusals(ctx context.Context, f ports.WriteRefusalFilter, limit, offset int) ([]ports.WriteRefusalRow, int64, error) {
-	return s.auth.ListWriteRefusals(ctx, f, limit, offset)
-}
-
-// ProbeWrite proves the database accepts writes (the health write self-test).
-func (s *AuthService) ProbeWrite(ctx context.Context, now time.Time) error {
-	return s.auth.ProbeWrite(ctx, now)
-}
-
 // AdminMachineDetails is what the admin machine inventory adds to its machines.
 type AdminMachineDetails struct {
 	Tokens     []ports.AdminMachineTokenRow

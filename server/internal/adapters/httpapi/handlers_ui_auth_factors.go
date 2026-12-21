@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	authhttp "odea/server/internal/adapters/httpapi/auth"
 	"odea/server/internal/adapters/httpapi/httpx"
 )
 
@@ -103,8 +104,8 @@ func (rt *Router) handleUIAuthFactors(w http.ResponseWriter, r *http.Request) {
 		items = append(items, uiAuthFactorFallback{Kind: "code"})
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	passkeysAvail := rt.passkeysAvailable(r)
-	domainVal := rt.effectivePasskeyRPID(r)
+	passkeysAvail := authhttp.PasskeysAvailable(r, rt.deps.PasskeyRPID)
+	domainVal := authhttp.EffectivePasskeyRPID(r, rt.deps.PasskeyRPID)
 	if !passkeysAvail && strings.TrimSpace(rt.deps.PasskeyRPID) == "" {
 		domainVal = ""
 	}

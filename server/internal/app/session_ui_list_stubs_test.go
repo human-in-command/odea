@@ -10,7 +10,6 @@ import (
 var (
 	_ ports.SessionUIListRepository = (*welcomeMockSessionRepo)(nil)
 	_ ports.SessionUIListRepository = (*lot1aSessionRepo)(nil)
-	_ ports.SessionUIListRepository = (*sessionRefStubRepo)(nil)
 	_ ports.SessionUIListRepository = (*stubSessionRepo)(nil)
 	_ ports.SessionUIListRepository = (*turnFailureSessions)(nil)
 	_ ports.SessionUIListRepository = (*sessionCapsStubRepo)(nil)
@@ -58,27 +57,6 @@ func (r *lot1aSessionRepo) ListSessionTakeoverSources(context.Context, []int64) 
 	return nil, nil
 }
 func (r *lot1aSessionRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
-	return nil, nil
-}
-
-// --- *sessionRefStubRepo ---
-
-func (r *sessionRefStubRepo) ListUISessions(context.Context, int64) ([]ports.UISessionListRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListAgentThreadParticipations(context.Context, []int64) ([]ports.AgentThreadParticipationRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListUISessionLastMessages(context.Context, []int64) (map[int64]time.Time, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListUISessionActions(context.Context, []int64, []int64) ([]ports.SessionOpenActionRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListSessionTakeoverSources(context.Context, []int64) ([]ports.SessionTakeoverRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListUIInstallations(context.Context, []int64) ([]ports.UIInstallationRow, error) {
 	return nil, nil
 }
 
