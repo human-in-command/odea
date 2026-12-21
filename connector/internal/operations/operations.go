@@ -13,6 +13,7 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // Constants taken from the Python.
@@ -44,7 +45,7 @@ type Operations struct {
 	// localMetric: direct local reading of the session's context on the
 	// machine when Odea has not yet received its first periodic reading;
 	// `canMeasure` says whether the tool can measure this session.
-	localMetric func() (canMeasure bool, metric *sessionMetric)
+	localMetric func() (canMeasure bool, metric apiv3.SessionMetricsView)
 	// blockCache: remembers block versions read by `odea doc` so `odea doc edit`
 	// sends `version` automatically.
 	blockCache *BlockVersionCache

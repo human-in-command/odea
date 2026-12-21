@@ -10,18 +10,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-type handoffDepositResponseJSON struct {
-	Handoff HandoffJSON   `json:"handoff"`
-	Action  *apiv3.Action `json:"action,omitempty"`
-	Line    string        `json:"line"`
-}
+type handoffDepositResponseJSON = apiv3.HandoffDepositResponse
 
-type handoffRequestResponseJSON struct {
-	Handoff       HandoffJSON        `json:"handoff"`
-	ID            int64              `json:"id"`
-	Line          string             `json:"line"`
-	LevelFallback *LevelFallbackJSON `json:"level_fallback,omitempty"`
-}
+type handoffRequestResponseJSON = apiv3.HandoffRequestResponse
 
 func (h *Handler) handleDepositHandoffNote(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())

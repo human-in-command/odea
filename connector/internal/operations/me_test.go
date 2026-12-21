@@ -12,6 +12,7 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 func TestContextLine(t *testing.T) {
@@ -41,15 +42,10 @@ func TestContextLine(t *testing.T) {
 			"context: measurement failed (base locale muette)"},
 	}
 	for _, c := range cases {
-		rawMetric := pyjson.Obj(v3fake.Fixture(sheet, pyjson.O("mesures", object(t, c.metric))).(*pyjson.Object).Get("metrics"))
-		var m *sessionMetric
-		if rawMetric != nil {
-			var decoded sessionMetric
-			if err := decodeRawJSON(rawMetric, &decoded); err == nil && !decoded.absent {
-				m = &decoded
-			}
-		}
-		if got := contextLine(m, nil); got != c.want {
+		rawResp := v3fake.Fixture(sheet, pyjson.O("mesures", object(t, c.metric)))
+		var resp apiv3.SessionCapabilitiesResponse
+		_ = decodeRuntimeJSON(rawResp, &resp)
+		if got := contextLine(resp.Metrics, nil); got != c.want {
 			t.Errorf("%s : %q, veut %q", c.name, got, c.want)
 		}
 	}

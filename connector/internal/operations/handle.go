@@ -16,6 +16,7 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/state"
+	"odea/shared/apiv3"
 )
 
 // Version: the version of the local socket (`agora_local.VERSION`).
@@ -329,7 +330,7 @@ func (sv *Service) buildOperations(ident *local.Identification, aliasName string
 		gs.wakeupLines = func() []string { return sv.Wakeup(ident.SessionID) }
 	}
 	if len(sv.Tools) > 0 {
-		gs.localMetric = func() (bool, *sessionMetric) { return sv.localMetricOf(ident) }
+		gs.localMetric = func() (bool, apiv3.SessionMetricsView) { return sv.localMetricOf(ident) }
 	}
 	return gs
 }

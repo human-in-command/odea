@@ -3,18 +3,21 @@ package domain
 import (
 	"strings"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // Repository inventory choices and session termination lineage.
 
-// Session termination mode identifiers.
-type TerminateMode string
+// TerminateMode aliases apiv3.TerminateMode so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type TerminateMode = apiv3.TerminateMode
 
 // Termination modes.
 const (
-	TerminateModeProcess   TerminateMode = "process"
-	TerminateModeAgoraOnly TerminateMode = "agora_seul"
-	TerminateModeNone      TerminateMode = "none"
+	TerminateModeProcess   = apiv3.TerminateModeProcess
+	TerminateModeAgoraOnly = apiv3.TerminateModeAgoraOnly
+	TerminateModeNone      = apiv3.TerminateModeNone
 
 	// DeadSessionInactiveAfter is the silence threshold beyond which an
 	// unblocked session without declared wakeup capability is treated as dead
@@ -23,9 +26,7 @@ const (
 )
 
 // AllTerminateModes returns every valid session termination mode.
-func AllTerminateModes() []TerminateMode {
-	return []TerminateMode{TerminateModeProcess, TerminateModeAgoraOnly, TerminateModeNone}
-}
+func AllTerminateModes() []TerminateMode { return apiv3.AllTerminateModes() }
 
 func normalizeInventoryKind(kind string) string {
 	switch strings.ToLower(strings.TrimSpace(kind)) {

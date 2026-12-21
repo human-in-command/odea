@@ -2,7 +2,10 @@ package operations
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 type feedbackRequestBody struct {
@@ -46,17 +49,22 @@ func (g *Operations) feedback(a A, text *string) (Output, error) {
 		body.ThreadID = a.Any("thread")
 	}
 
-	var resp feedbackResponse
+	var resp apiv3.AgentFeedback
 	raw, err := g.sendRuntime("POST", "/api/v3/feedback", body, &resp)
 	if err != nil {
 		return Output{}, err
 	}
-	id := resp.ID.String()
-	cat := resp.Category.String()
+	id := ""
+	if resp.ID > 0 {
+		id = strconv.FormatInt(resp.ID, 10)
+	} else {
+		id = rawStringField(raw, "id")
+	}
+	cat := resp.Category
 	if cat == "" {
 		cat = category
 	}
-	t := resp.Title.String()
+	t := resp.Title
 	if t == "" {
 		t = title
 	}

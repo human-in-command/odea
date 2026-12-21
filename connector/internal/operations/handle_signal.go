@@ -12,6 +12,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
+	"odea/shared/apiv3"
 )
 
 type handleReply struct {
@@ -284,7 +285,7 @@ func sortedList(m map[string]Signal) []string {
 // adapter directly (`contract.ReadsContext`) to serve its share of context
 // right away if it already exists, or to say that it is only waiting for the
 // first step (`canMeasure = true`).
-func (sv *Service) localMetricOf(ident *local.Identification) (bool, *sessionMetric) {
+func (sv *Service) localMetricOf(ident *local.Identification) (bool, apiv3.SessionMetricsView) {
 	if ident == nil || ident.AgentType == "" {
 		return false, nil
 	}
@@ -312,13 +313,15 @@ func (sv *Service) localMetricOf(ident *local.Identification) (bool, *sessionMet
 	}
 	cx, err := lc.ReadContext(sl)
 	if err != nil {
-		return true, &sessionMetric{State: contract.FailureState, Reason: laxString(err.Error())}
+		reason := err.Error()
+		return true, apiv3.SessionMetricsFailed{State: contract.FailureState, Reason: &reason}
 	}
 	if cx == nil {
 		return true, nil
 	}
 	if cx.State == contract.FailureState {
-		return true, &sessionMetric{State: contract.FailureState, Reason: laxString(cx.Reason)}
+		reason := cx.Reason
+		return true, apiv3.SessionMetricsFailed{State: contract.FailureState, Reason: &reason}
 	}
 	if cx.Used <= 0 {
 		return true, nil
@@ -373,18 +376,18 @@ func localSessionOf(tool contract.Tool, ident *local.Identification, line *local
 }
 
 // contextMetric: the context reading served for a session whose context fill is known.
-func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession) *sessionMetric {
-	out := &sessionMetric{
-		ContextUsed: strictInt{val: cx.Used, ok: true},
-	}
-	if cx.Nature != "" {
-		out.Nature = laxString(cx.Nature)
+func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession) apiv3.SessionMetricsView {
+	used := int(cx.Used)
+	out := apiv3.SessionMetricsMeasured{
+		ContextUsed: &used,
+		Nature:      cx.Nature,
 	}
 	var model string
 	if lm, ok := tool.(contract.ReadsModel); ok && lm.ReadModelCondition(sl) == "" {
 		model, _ = lm.ReadModel(sl)
 		if model != "" {
-			out.Model = laxString(model)
+			m := model
+			out.Model = &m
 		}
 	}
 	window := cx.Max
@@ -399,10 +402,11 @@ func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalS
 		}
 	}
 	if window > 0 {
-		out.ContextMax = strictInt{val: window, ok: true}
+		maxW := int(window)
+		out.ContextMax = &maxW
 		if cx.Nature != contract.NatureCumulative {
-			pct := math.Round(float64(cx.Used) * 100.0 / float64(window))
-			out.Percent = &laxFloat{val: pct, ok: true}
+			pct := int(math.Round(float64(cx.Used) * 100.0 / float64(window)))
+			out.Percent = &pct
 		}
 	}
 	return out

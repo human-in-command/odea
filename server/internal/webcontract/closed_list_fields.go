@@ -3,6 +3,7 @@ package webcontract
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"path/filepath"
 	"sort"
@@ -57,17 +58,21 @@ func ClosedListStringFields(pkg *Package, prefix string) ([]ClosedListStringFiel
 		return nil, err
 	}
 	fieldDocs := indexFieldComments(pkg)
+	namedFieldDocs := map[namedFieldKey]string{}
+	indexedPkgs := map[string]bool{}
 	seenLoc := map[string]bool{}
 	var out []ClosedListStringField
 	for _, route := range routes {
 		for _, ty := range route.Types {
 			w := &closedListWalker{
-				pkg:       pkg,
-				fieldDocs: fieldDocs,
-				route:     route.Pattern,
-				seen:      map[string]bool{},
-				seenLoc:   seenLoc,
-				out:       &out,
+				pkg:            pkg,
+				fieldDocs:      fieldDocs,
+				namedFieldDocs: namedFieldDocs,
+				indexedPkgs:    indexedPkgs,
+				route:          route.Pattern,
+				seen:           map[string]bool{},
+				seenLoc:        seenLoc,
+				out:            &out,
 			}
 			w.value(ty, "$", 0)
 		}
@@ -87,13 +92,21 @@ func ClosedListStringFields(pkg *Package, prefix string) ([]ClosedListStringFiel
 	return out, nil
 }
 
+type namedFieldKey struct {
+	pkgPath   string
+	typeName  string
+	fieldName string
+}
+
 type closedListWalker struct {
-	pkg       *Package
-	fieldDocs map[types.Object]string
-	route     string
-	seen      map[string]bool
-	seenLoc   map[string]bool
-	out       *[]ClosedListStringField
+	pkg            *Package
+	fieldDocs      map[types.Object]string
+	namedFieldDocs map[namedFieldKey]string
+	indexedPkgs    map[string]bool
+	route          string
+	seen           map[string]bool
+	seenLoc        map[string]bool
+	out            *[]ClosedListStringField
 }
 
 func (w *closedListWalker) value(t types.Type, at string, depth int) {
@@ -114,14 +127,78 @@ func (w *closedListWalker) value(t types.Type, at string, depth int) {
 			w.seen[code.key] = true
 			defer delete(w.seen, code.key)
 		}
-		w.object(code.st, at, depth)
+		w.object(code.st, namedStructName(t), at, depth)
 	}
 }
 
-func (w *closedListWalker) object(st *types.Struct, at string, depth int) {
+func namedStructName(t types.Type) string {
+	t = types.Unalias(t)
+	if p, ok := t.(*types.Pointer); ok {
+		t = types.Unalias(p.Elem())
+	}
+	if n, ok := t.(*types.Named); ok && n.Obj() != nil {
+		return n.Obj().Name()
+	}
+	return ""
+}
+
+func (w *closedListWalker) fieldDoc(typeName string, obj types.Object) string {
+	if obj == nil {
+		return ""
+	}
+	if doc, ok := w.fieldDocs[obj]; ok {
+		return doc
+	}
+	ownerPkg := obj.Pkg()
+	if ownerPkg == nil || typeName == "" {
+		return ""
+	}
+	pkgPath := ownerPkg.Path()
+	if !w.indexedPkgs[pkgPath] {
+		w.indexedPkgs[pkgPath] = true
+		if dep, err := w.pkg.packageFor(ownerPkg); err == nil && dep != nil {
+			indexNamedStructFieldDocs(pkgPath, dep.Files, w.namedFieldDocs)
+		}
+	}
+	return w.namedFieldDocs[namedFieldKey{pkgPath: pkgPath, typeName: typeName, fieldName: obj.Name()}]
+}
+
+func indexNamedStructFieldDocs(pkgPath string, files []*ast.File, out map[namedFieldKey]string) {
+	for _, file := range files {
+		for _, decl := range file.Decls {
+			gd, ok := decl.(*ast.GenDecl)
+			if !ok || gd.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				ts, ok := spec.(*ast.TypeSpec)
+				if !ok {
+					continue
+				}
+				if st, ok := ts.Type.(*ast.StructType); ok && st.Fields != nil {
+					indexStructTypeFieldDocs(pkgPath, ts.Name.Name, st, out)
+				}
+			}
+		}
+	}
+}
+
+func indexStructTypeFieldDocs(pkgPath, typeName string, st *ast.StructType, out map[namedFieldKey]string) {
+	for _, field := range st.Fields.List {
+		doc := strings.TrimSpace(field.Doc.Text() + "\n" + field.Comment.Text())
+		if doc == "" {
+			continue
+		}
+		for _, name := range field.Names {
+			out[namedFieldKey{pkgPath: pkgPath, typeName: typeName, fieldName: name.Name}] = doc
+		}
+	}
+}
+
+func (w *closedListWalker) object(st *types.Struct, typeName, at string, depth int) {
 	for _, f := range visibleFields(st) {
 		path := at + "." + f.name
-		if closedListFieldNames[f.name] && isPlainStringLeaf(f.typ) && !hasExceptionReason(w.fieldDocs[f.obj]) {
+		if closedListFieldNames[f.name] && isPlainStringLeaf(f.typ) && !hasExceptionReason(w.fieldDoc(typeName, f.obj)) {
 			pos := w.pkg.positionFor(f.obj, f.pos)
 			file := filepath.Base(pos.Filename)
 			locKey := fmt.Sprintf("%s:%d", file, pos.Line)

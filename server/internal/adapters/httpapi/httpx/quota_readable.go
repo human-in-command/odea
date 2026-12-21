@@ -142,9 +142,6 @@ type UiQuotaMachineItem struct {
 	Attached  bool                    `json:"attached"`
 }
 
-// UiQuotaReadable is the structured "quota_readable" verdict of an account.
-type UiQuotaReadable struct {
-	State  domain.CapabilityAnswerState `json:"state"`
-	Code   *apiv3.QuotaReadCode         `json:"code"`
-	Reason *string                      `json:"reason"`
-}
+// UiQuotaReadable aliases apiv3.QuotaReadable so server and connector share
+// the exact wire shape.
+type UiQuotaReadable = apiv3.QuotaReadable
