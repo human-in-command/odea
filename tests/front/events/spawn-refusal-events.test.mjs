@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { classifyEvent, eventRendering } from '../../web/js/events-pure.js';
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+import { classifyEvent, eventRendering } from '../../../web/js/events/events-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 describe('spawn_refused and enriched launch_failed rendering', () => {
   const sampleData = {

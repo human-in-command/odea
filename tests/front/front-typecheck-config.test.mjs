@@ -48,7 +48,7 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/usage-top-pure.js',
     'web/js/account-quota-pure.js',
     'web/js/auto-handoff-pure.js',
-    'web/js/handoff-events-pure.js',
+    'web/js/events/handoff-events-pure.js',
     'web/js/handoff-pure.js',
     'web/js/levels-panel-pure.js',
     'web/js/model-pure.js',

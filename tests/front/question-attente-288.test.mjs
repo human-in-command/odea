@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
 let E; let B;
-try { E = await import(js('events-pure.js')); B = await import(js('question-bubble-pure.js')); }
+try { E = await import(js('events/events-pure.js')); B = await import(js('question-bubble-pure.js')); }
 catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

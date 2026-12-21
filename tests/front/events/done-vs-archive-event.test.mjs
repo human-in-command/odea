@@ -3,37 +3,37 @@
 // Neither DOM nor network.
 //
 // COMMAND (from the repository root):
-//   node tests/front/fini-681.test.mjs
+//   node tests/front/events/done-vs-archive-event.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 let E; let D;
 try {
-  E = await import(js('events-pure.js'));
+  E = await import(js('events/events-pure.js'));
   D = await import(js('documents-pure.js'));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+} catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
 }
 const TITRE = 'Réagir à un message par un émoji';
 const ligne = (data) => ({ id: 1, kind: 'system', event: 'document', event_data: data, content: 'texte du serveur' });
 const FINI = { archive_action: 'archive', document_id: 168, done: true, actor: { name: 'Emma' }, title: TITRE, deck: true };
 const ARCHIVE = { archive_action: 'archive', document_id: 168, actor: { name: 'Emma' }, title: TITRE, deck: true };
 
-cas('« J’ai fini » : « Emma a fini avec « … » »', () => {
+cas('"J\'ai fini": "Emma a fini avec « ... »"', () => {
   assert.equal(E.eventRendering(ligne(FINI)).texte, `Emma a fini avec « ${TITRE} »`);
 });
 
-cas('un archivage sans « J’ai fini » reste « a archivé »', () => {
+cas('archiving without "J\'ai fini" stays "a archivé"', () => {
   assert.equal(E.eventRendering(ligne(ARCHIVE)).texte, `Emma a archivé « ${TITRE} »`);
 });
 
-cas('la ligne du « J’ai fini » reste une ligne d’archive (pas un dépôt)', () => {
+cas('the "J\'ai fini" line stays an archive line (not a deposit)', () => {
   assert.equal(D.isArchiveLine(ligne(FINI)), true);
 });
 

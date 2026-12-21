@@ -6,20 +6,20 @@
 // The `event_data` are those of a real database (all 20 kinds).
 //
 // COMMAND (from the repository root):
-//   node tests/front/evenements-645.test.mjs
+//   node tests/front/events/event-sentences-and-merging.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../web/js/events-pure.js', import.meta.url));
+  '../../../web/js/events/events-pure.js', import.meta.url));
 let E;
-try { E = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+try { E = await import(chemin); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
 }
 const evt = (event, event_data, extra) => ({ id: 1, kind: 'system', event, event_data,
   content: 'texte du serveur', ...extra });
@@ -27,7 +27,7 @@ const phrase = (event, data, extra) => E.eventRendering(evt(event, data, extra))
 
 // -- the display name --------------------------------------------------------
 
-cas('une adresse technique devient un nom d’affichage', () => {
+cas('a technical address becomes a display name', () => {
   assert.equal(E.readableName('demo-ops-claude@host « Expert UX »'), 'Expert UX');
   assert.equal(E.readableName('nomad-control-cursor-agent@nomade#Parti socialiste'), 'Parti socialiste');
   assert.equal(E.readableName('web-portal-claude@host#Conducteur du cycle « Livraison du lot du 08/10 » (Opus)'),
@@ -41,7 +41,7 @@ cas('une adresse technique devient un nom d’affichage', () => {
 
 // -- the sentence of each kind (real data from a database) -------------------
 
-cas('ouverture : qui, et comment', () => {
+cas('opened: who, and how', () => {
   assert.equal(phrase('opened', { actor: { name: 'Emma' }, par: 'humain' }), 'Emma a ouvert le fil');
   assert.equal(phrase('opened', { actor: { name: 'Emma' }, with: ['emma@odea', 'Expert UX'], par: 'agent' }),
     'Emma a ouvert le fil avec Emma, Expert UX');
@@ -52,27 +52,27 @@ cas('ouverture : qui, et comment', () => {
     'Emma a ouvert le fil pour Expert UX');
 });
 
-cas('but : posé ou remplacé', () => {
+cas('goal: set or replaced', () => {
   assert.equal(phrase('goal', { actor: { name: 'Emma' }, goal: 'Il faut qu’on continue d’affiner.', previous: null, par: 'agent' }),
     'Emma a posé le but : « Il faut qu’on continue d’affiner. »');
   assert.equal(phrase('goal', { actor: { name: 'Emma' }, goal: 'Livrer.', previous: 'On va voir…', par: 'agent' }),
     'Emma a remplacé le but : « Livrer. »');
 });
 
-cas('lancement : la demande, sans le n° d’action', () => {
+cas('launch: the request, without the action number', () => {
   assert.equal(phrase('launch',
     { actor: { name: 'Emma' }, action: 551, machine: 'host', modele: 'claude-opus-5-5', ou: 'dépôt demo-ops', outil: 'claude-code', role: 'Expert UX' }),
     'Emma a demandé une session « Expert UX »');
 });
 
-cas('lancement_fait : la session est lancée', () => {
+cas('launch_done: the session is launched', () => {
   assert.equal(phrase('launch_done',
     { action: 551, machine: 'host', ou: 'dépôt demo-ops', outil: 'claude-code' }),
     'Une session a été lancée sur host');
 });
 
 // in an invitation by code, `qui` is the guest.
-cas('passerelle : qui invite qui, pas « une session invité par … »', () => {
+cas('gateway: who invites whom, not "a session invited by ..."', () => {
   const gw = (step, extra) => ({ cause: 'gateway', actor: { name: 'Emma Moreau' }, gateway: { step, ...extra } });
   assert.equal(phrase('invited', { invitee: 'Morgan', ...gw('code') }), 'Emma Moreau a invité Morgan');
   assert.equal(phrase('joined', { participant: 'Morgan', ...gw('entry') }), 'Morgan a rejoint le fil');
@@ -81,7 +81,7 @@ cas('passerelle : qui invite qui, pas « une session invité par … »', () => 
   assert.equal(phrase('invited', { invitee: 'Morgan', ...gw('soon', { in: '1 h' }) }), 'L’accès de Morgan se termine dans 1 h');
 });
 
-cas('lancement_echec : une ligne à part, ambre', () => {
+cas('launch_failed: a separate amber line', () => {
   const r = E.eventRendering(evt('launch_failed',
     { reason: 'dossier hors des racines permises de ce poste', action: 255, machine: 'host' }));
   assert.match(r.texte, /^Le lancement a échoué sur host : dossier hors des racines/);
@@ -89,7 +89,7 @@ cas('lancement_echec : une ligne à part, ambre', () => {
   assert.equal(r.ton, 'warn');
 });
 
-cas('invitation : lancée, relais, en attente, expirée, acceptée, simple', () => {
+cas('invited: launched, handoff, pending, expired, accepted, plain', () => {
   assert.equal(phrase('invited',
     { cause: 'launch', invitee: 'demo-ops-claude@host « Expert UX »', actor: { name: 'emma@odea' }, historique: true }),
     'Expert UX a rejoint le fil');
@@ -109,11 +109,11 @@ cas('invitation : lancée, relais, en attente, expirée, acceptée, simple', () 
     'Scribe invité par Emma');
 });
 
-cas('jointure : un humain qui entre', () => {
+cas('joined: a human joining', () => {
   assert.equal(phrase('joined', { participant: 'emma@host', par: 'humain' }), 'Emma est venu de lui-même');
 });
 
-cas('retrait : toutes les portes, au nom d’affichage', () => {
+cas('removed: all exit paths, by display name', () => {
   assert.equal(phrase('removed', { removed: 'demo-ops-claude@host#Expert Odea', left_self: true }),
     'Expert Odea a quitté le fil');
   assert.equal(phrase('removed', { removed: 'nomad-control-cursor-agent@nomade#Parti socialiste', cause: 'system', auto: true }),
@@ -130,7 +130,7 @@ cas('retrait : toutes les portes, au nom d’affichage', () => {
     'Scribe est sorti du fil');
 });
 
-cas('depart volontaire : la raison, sans l’adresse', () => {
+cas('voluntary leave: the reason, without the address', () => {
   const d = evt('left', { who: 'demo-ops-claude@host#Expert Odea', who_detail: { code: 'bitis', color_slot: 0, handle: 'demo-ops-claude@host', name: 'demo-ops-claude@host#Expert Odea', repo: 'demo-ops', role: 'Expert Odea' }, reason: '633 publié et confirmé ; à toi de fermer le fil', auto: false, par: 'agent' });
   assert.equal(E.eventRendering(d).texte,
     'Expert Odea a quitté le fil — raison : 633 publié et confirmé ; à toi de fermer le fil');
@@ -139,7 +139,7 @@ cas('depart volontaire : la raison, sans l’adresse', () => {
   assert.equal(E.eventRendering(auto).famille, 'neutre');
 });
 
-cas('fin_demandee / fin_faite / fin_echec : la session par son nom', () => {
+cas('end_requested / end_done / end_failed: the session by name', () => {
   assert.equal(phrase('end_requested', { actor: { name: 'demo-ops-claude@host' }, action: 543, session: 'demo-ops-cursor-agent@host « Lot 638 »' }),
     'Fin demandée par demo-ops-claude pour Lot 638');
   assert.equal(phrase('end_done', { action: 540, session: 'nomad-control-cursor-agent@nomade « Parti socialiste »' }),
@@ -149,7 +149,7 @@ cas('fin_demandee / fin_faite / fin_echec : la session par son nom', () => {
   assert.equal(r.ton, 'warn');
 });
 
-cas('fermeture : conclusion ; fermeture au froid : ambre', () => {
+cas('closed: conclusion; closed_cold: amber', () => {
   assert.equal(phrase('closed', { actor: { name: 'Emma' }, conclusion: 'Travail terminé.', par: 'operateur' }),
     'Emma a fermé le fil — conclusion : « Travail terminé. »');
   const froid = E.eventRendering(evt('closed_cold', { days_text: '3.2', fil: 88 }));
@@ -157,7 +157,7 @@ cas('fermeture : conclusion ; fermeture au froid : ambre', () => {
   assert.equal(froid.ton, 'warn');
 });
 
-cas('reouverture : motif ; renommage : du fil ou d’une session', () => {
+cas('reopened: reason; renamed: thread or session', () => {
   assert.equal(phrase('reopened', { actor: { name: 'web-portal-cursor-agent@host' }, reason: 'Le compte rendu n’était pas encore dans le fil.', par: 'agent' }),
     'web-portal-cursor-agent a rouvert le fil : Le compte rendu n’était pas encore dans le fil.');
   assert.equal(phrase('renamed', { actor: { name: 'web-portal-claude@host' }, old: 'Conducteur T-1176 (Opus)', par: 'agent', role: 'Conducteur du cycle (Opus)', session: 'web-portal-claude@host#kocat' }),
@@ -166,7 +166,7 @@ cas('reouverture : motif ; renommage : du fil ou d’une session', () => {
     'Emma a renommé le fil : « Documents de travail » → « Synchronisation »');
 });
 
-cas('document : assemblage, dépôt, fichiers, archivage, suppression — violet', () => {
+cas('document: deck, deposit, files, archive, deletion — accent', () => {
   const r = E.eventRendering(evt('document',
     { actor: { name: 'demo-ops-claude@host' }, title: 'Commenter au fil du texte : la maquette (634)', deck: true, document_id: 145, nature: 'trancher' }));
   assert.equal(r.texte,
@@ -187,7 +187,7 @@ cas('document : assemblage, dépôt, fichiers, archivage, suppression — violet
 
 // -- the name that opens the sentence, in bold -------------------------
 
-cas('le nom qui ouvre la phrase porte `qui` (gras de la pastille)', () => {
+cas('the name that opens the sentence carries `qui` (bold part of the pill)', () => {
   assert.equal(E.eventRendering(evt('opened', { actor: { name: 'Emma' }, par: 'humain' })).qui, 'Emma');
   assert.equal(E.eventRendering(evt('document',
     { actor: { name: 'demo-ops-claude@host « Expert UX »' }, title: 'Maquettes', deck: true, document_id: 145 })).qui, 'Expert UX');
@@ -203,7 +203,7 @@ cas('le nom qui ouvre la phrase porte `qui` (gras de la pastille)', () => {
 
 // -- the human's feedback on a block of a review deck --------------
 
-cas('bloc_statut : qui, le bloc par son extrait, la décision en étiquette', () => {
+cas('block_status: who, the block by its excerpt, the decision as a label', () => {
   const r = E.eventRendering(evt('block_status',
     { actor: { name: 'Emma' }, excerpt: 'V1 · tableau à taille normale', label: 'Retenue', title: 'Ce qui reste à trancher', block_id: 254, document_id: 146, status: 'kept' }));
   assert.equal(r.texte, 'Emma a retenu « V1 · tableau à taille normale »');
@@ -231,7 +231,7 @@ cas('bloc_statut : qui, le bloc par son extrait, la décision en étiquette', ()
   assert.equal(choix.libelle, 'Je ne sais pas');
 });
 
-cas('bloc_remarque : la remarque de l’humain, le texte reste au bloc', () => {
+cas('block_remark: the human remark, the text stays on the block', () => {
   const r = E.eventRendering(evt('block_remark',
     { actor: { name: 'Emma' }, excerpt: 'V1 · tableau à taille normale', title: 'Ce qui reste à trancher', block_id: 254, document_id: 146 }));
   assert.equal(r.texte, 'Emma a écrit une remarque sur « V1 · tableau à taille normale »');
@@ -245,7 +245,7 @@ cas('bloc_remarque : la remarque de l’humain, le texte reste au bloc', () => {
 
 // -- the human's remark on a whole document -------------
 
-cas('document_remarque : qui, le document par son titre, violet', () => {
+cas('document_remark: who, the document by its title, accent', () => {
   const r = E.eventRendering(evt('document_remark',
     { actor: { name: 'Emma' }, title: 'Notes de recette', document_id: 12 }));
   assert.equal(r.texte, 'Emma a écrit une remarque sur « Notes de recette »');
@@ -259,7 +259,7 @@ cas('document_remarque : qui, le document par son titre, violet', () => {
     { actor: { name: 'demo-ops-claude@host « Scribe »' }, title: 'Notes', document_id: 12 })).qui, 'Scribe');
 });
 
-cas('estLigneRemarqueDocument reconnait sa seule sorte (le « voir » du fil)', () => {
+cas('isDocumentRemarkLine recognizes its only kind (the thread "view" action)', () => {
   assert.equal(E.isDocumentRemarkLine({ kind: 'system', event: 'document_remark' }), true);
   assert.equal(E.isDocumentRemarkLine({ kind: 'system', event: 'block_remark' }), false);
   assert.equal(E.isDocumentRemarkLine({ kind: 'system', event: 'document' }), false);
@@ -267,7 +267,7 @@ cas('estLigneRemarqueDocument reconnait sa seule sorte (le « voir » du fil)', 
   assert.equal(E.isDocumentRemarkLine(null), false);
 });
 
-cas('une remarque de document ne fusionne pas avec ses voisines', () => {
+cas('a document remark does not merge with its neighbors', () => {
   const a = evt('document_remark', { actor: { name: 'Emma' }, title: 'Notes', document_id: 12 }, { id: 13100 });
   const b = evt('document_remark', { actor: { name: 'Emma' }, title: 'Autre', document_id: 13 }, { id: 13101 });
   const g = E.mergeEvents([a, b]);
@@ -276,7 +276,7 @@ cas('une remarque de document ne fusionne pas avec ses voisines', () => {
   assert.equal(g[1].rendu.texte, 'Emma a écrit une remarque sur « Autre »');
 });
 
-cas('reveil : pose, occurrence, arrêt — sans l’emoji', () => {
+cas('wake: set, occurrence, stop — without the emoji', () => {
   assert.equal(phrase('wake', { actor: { name: 'web-portal-claude@host' }, what: 'set', number: 2, text: 'Effacer la sauvegarde locale.', cadence: 'une fois, le 09/11 09:00' }),
     'Réveil 2 posé par web-portal-claude : Effacer la sauvegarde locale. — une fois, le 09/11 09:00');
   assert.equal(phrase('wake', { actor: { name: 'web-portal-claude@host' }, what: 'occurrence', number: 1, text: 'Contrôles prod de lundi.', livre_a: 1, prochain: null, retard: null }),
@@ -285,7 +285,7 @@ cas('reveil : pose, occurrence, arrêt — sans l’emoji', () => {
     'Réveil 3 arrêté : terminé avant l’échéance');
 });
 
-cas('demande_retiree / question_close / mandat', () => {
+cas('request_withdrawn / question_closed / mandate', () => {
   assert.equal(phrase('request_withdrawn', { actor: { name: 'demo-ops-claude@host' }, reason: 'remplacée par l assemblage #146', request_id: 12537 }),
     'Question retirée par demo-ops-claude — remplacée par l assemblage #146');
   assert.equal(phrase('question_closed', { actor: { name: 'Emma' }, request_id: 12504 }), 'Emma a fermé la question');
@@ -293,7 +293,7 @@ cas('demande_retiree / question_close / mandat', () => {
     'forge-demo-cursor-agent porte la parole de l’humain dans ce fil');
 });
 
-cas('une sorte inconnue, une ligne sans event, une étape : le texte du serveur', () => {
+cas('unknown kind, line without event, or step: server text', () => {
   assert.deepEqual(E.eventRendering(evt('chose_neuve', { a: 1 })),
     { famille: 'neutre', ton: null, qui: null, texte: 'texte du serveur' });
   assert.equal(E.eventRendering({ id: 2, kind: 'system', event: null, content: 'But posé par Emma.' }).texte,
@@ -302,7 +302,7 @@ cas('une sorte inconnue, une ligne sans event, une étape : le texte du serveur'
     'neutre');
 });
 
-cas('un message normal, une demande : pas une ligne d’evenement', () => {
+cas('normal message or request: not an event line', () => {
   assert.equal(E.eventRendering({ id: 3, kind: 'message', content: 'Bonjour' }), null);
   assert.equal(E.eventRendering(null), null);
 });
@@ -314,7 +314,7 @@ const LANCEMENT_FAIT = evt('launch_done', { action: 551, machine: 'host',
   ou: 'dépôt demo-ops', outil: 'claude-code' }, { id: 12514 });
 const ENTREE = evt('invited', { cause: 'launch', invitee: 'demo-ops-claude@host « Expert UX »', actor: { name: 'emma@odea' }, historique: true }, { id: 12515 });
 
-cas('lancement + lancée + entrée : « X a rejoint le fil — lancée par Y »', () => {
+cas('launch + launch_done + invited: "X a rejoint le fil — lancée par Y"', () => {
   const g = E.mergeEvents([LANCEMENT, LANCEMENT_FAIT, ENTREE]);
   assert.equal(g.length, 1);
   assert.equal(g[0].rendu.texte, 'Expert UX a rejoint le fil — lancée par Emma');
@@ -323,19 +323,19 @@ cas('lancement + lancée + entrée : « X a rejoint le fil — lancée par Y »'
   assert.equal(g[0].rendu.famille, 'arrivee');
 });
 
-cas('lancement + entrée sans la lancée : la fusion tient encore', () => {
+cas('launch + invited without launch_done: merging still holds', () => {
   const g = E.mergeEvents([LANCEMENT, ENTREE]);
   assert.equal(g.length, 1);
   assert.equal(g[0].rendu.texte, 'Expert UX a rejoint le fil — lancée par Emma');
 });
 
-cas('l’entrée seule dit qui rejoint, sans le lancement', () => {
+cas('invited alone says who joins, without the launch', () => {
   const g = E.mergeEvents([ENTREE]);
   assert.equal(g.length, 1);
   assert.equal(g[0].rendu.texte, 'Expert UX a rejoint le fil');
 });
 
-cas('fin demandée + faite + retrait : « X terminée par Y et sortie du fil »', () => {
+cas('end_requested + end_done + removed: "X terminée par Y et sortie du fil"', () => {
   const finDemandee = evt('end_requested', { actor: { name: 'demo-ops-claude@host' }, action: 543, session: 'demo-ops-cursor-agent@host « Lot 638 »' }, { id: 12344 });
   const finFaite = evt('end_done', { action: 543,
     session: 'demo-ops-cursor-agent@host « Lot 638 »' }, { id: 12345 });
@@ -352,14 +352,14 @@ cas('fin demandée + faite + retrait : « X terminée par Y et sortie du fil »'
   assert.equal(g3[0].rendu.texte, 'Lot 638 a quitté le fil : session terminée');
 });
 
-cas('ouverture + but : une seule pastille', () => {
+cas('opened + goal: a single pill', () => {
   const g = E.mergeEvents([evt('opened', { actor: { name: 'Emma' }, par: 'humain' }, { id: 12511 }),
     evt('goal', { actor: { name: 'Emma' }, goal: 'Il faut qu’on continue d’affiner.', previous: null, par: 'agent' }, { id: 12512 })]);
   assert.equal(g.length, 1);
   assert.equal(g[0].rendu.texte, 'Emma a ouvert le fil — but : « Il faut qu’on continue d’affiner. »');
 });
 
-cas('question retirée : la carte et sa ligne font UNE carte réduite (644, option B)', () => {
+cas('withdrawn question: the card and its line form one reduced card', () => {
   const question = { id: 12537, kind: 'request', summary: 'Quota GLM à 92 % avec 3 lots restants',
     content: 'Le problème : …', created_at: '2026-10-12T08:00:00Z' };
   const retiree = evt('request_withdrawn', { actor: { name: 'demo-ops-claude@host' }, reason: 'remplacée par l assemblage #146', request_id: 12537 }, { id: 12538 });
@@ -374,7 +374,7 @@ cas('question retirée : la carte et sa ligne font UNE carte réduite (644, opti
   assert.equal(g[0].m.id, 12537);
 });
 
-cas('la ligne de retrait seule : une pastille, sans la carte', () => {
+cas('the withdrawal line alone: a pill, without the card', () => {
   const g = E.mergeEvents([evt('request_withdrawn',
     { actor: { name: 'Emma' }, reason: 'périmée', request_id: 9999 }, { id: 12538 })]);
   assert.equal(g[0].rendu.texte, 'Question retirée par Emma — périmée');
@@ -382,7 +382,7 @@ cas('la ligne de retrait seule : une pastille, sans la carte', () => {
   assert.equal(g[0].rendu.demande, null);
 });
 
-cas('le retrait lu d’une page entière : la carte lit sa ligne où qu’elle soit (644)', () => {
+cas('withdrawal read across a whole page: the card reads its line wherever it is', () => {
   // Messages are written between the question and its withdrawal: the two are no
   // longer adjacent — the simple merge no longer groups them.
   const question = { id: 12575, kind: 'request', summary: 'Pour toi : 3 versions de maquette',
@@ -409,7 +409,7 @@ cas('le retrait lu d’une page entière : la carte lit sa ligne où qu’elle s
   assert.equal(ouverte.absorbees.size, 0);
 });
 
-cas('la question en mémoire reçoit le retrait de sa ligne', () => {
+cas('the question in memory receives the withdrawal from its line', () => {
   // The open thread keeps the question from before the withdrawal; the line arriving
   // on the heartbeat must mark it withdrawn, as the server would render it — it is
   // retire_a that makes the reduced card render (messages.js retireeDe).
@@ -432,7 +432,7 @@ cas('la question en mémoire reçoit le retrait de sa ligne', () => {
   assert.equal(sobre.removal_reason, null);
 });
 
-cas('une annonce retirée se dit comme une question', () => {
+cas('a withdrawn announcement is phrased like a question', () => {
   const question = { id: 12560, kind: 'request', content: 'Chargement des maquettes',
     request: { announcement: { state: 'open' } }, created_at: '2026-10-12T09:00:00Z' };
   const retiree = evt('request_withdrawn', { actor: { name: 'emma@odea' }, reason: 'doublon', request_id: 12560 },
@@ -443,7 +443,7 @@ cas('une annonce retirée se dit comme une question', () => {
   assert.equal(g[0].rendu.annonce, true);
 });
 
-cas('un message entre deux événements ferme la fusion', () => {
+cas('a message between two events closes the merge', () => {
   const g = E.mergeEvents([LANCEMENT, { id: 20, kind: 'message', content: 'coucou' }, ENTREE]);
   assert.equal(g.length, 3);
   assert.equal(g[0].rendu.texte, 'Emma a demandé une session « Expert UX »');
@@ -451,7 +451,7 @@ cas('un message entre deux événements ferme la fusion', () => {
   assert.equal(g[2].rendu.texte, 'Expert UX a rejoint le fil');
 });
 
-cas('deux lancements d’affilée : deux groupes ; l’échec reste à part', () => {
+cas('two launches in a row: two groups; the failure stays separate', () => {
   const B = evt('launch', { actor: { name: 'Emma' }, action: 552, machine: 'host', role: 'Scribe' }, { id: 12516 });
   const g = E.mergeEvents([LANCEMENT, B]);
   assert.equal(g.length, 2);
@@ -464,7 +464,7 @@ cas('deux lancements d’affilée : deux groupes ; l’échec reste à part', ()
   assert.equal(g2[1].rendu.ton, 'warn');
 });
 
-cas('la fusion d’une page mêle événements et messages normaux', () => {
+cas('merging a page mixes events and normal messages', () => {
   const page = [LANCEMENT, LANCEMENT_FAIT, ENTREE, { id: 21, kind: 'message', content: 'Pris en compte.' },
     evt('goal', { actor: { name: 'Emma' }, goal: 'Affiner.', previous: null, par: 'agent' }, { id: 12516 })];
   const g = E.mergeEvents(page);
@@ -477,7 +477,7 @@ cas('la fusion d’une page mêle événements et messages normaux', () => {
 
 // -- a new version of a document ------------------------------
 
-cas('une mise à jour de document dit la version, comme le serveur', () => {
+cas('a document update states the version, like the server', () => {
   const d = { actor: { name: 'nexus@host' }, title: 'Plan', document_id: 12, version: 3,
     updates: 1, last_at: '2026-10-30T10:00:00Z' };
   assert.equal(phrase('document', d), 'Nexus a mis à jour « Plan » (v3)');
