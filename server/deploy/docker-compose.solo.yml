@@ -22,11 +22,29 @@ services:
       timeout: 3s
       retries: 20
 
+  minio-init:
+    image: alpine:3.21
+    restart: "no"
+    volumes:
+      - agora_solo_minio:/minio-data
+    command:
+      - /bin/sh
+      - -eu
+      - -c
+      - |
+        if [ -n "$$(find /minio-data \( ! -user 65532 -o ! -group 65532 \) 2>/dev/null | head -n 1)" ]; then
+          chown -R 65532:65532 /minio-data
+        fi
+
   minio:
-    image: quay.io/minio/minio:latest
+    image: cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904
     restart: unless-stopped
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
+      MC_CONFIG_DIR: /tmp/.mc
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-agoraadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-agoradevsecret123}
     ports:
@@ -35,7 +53,7 @@ services:
     volumes:
       - agora_solo_minio:/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9000/minio/health/live >/dev/null || exit 1"]
+      test: ["CMD", "mc", "ready", "local"]
       interval: 10s
       timeout: 5s
       retries: 15
