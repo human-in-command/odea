@@ -16,24 +16,7 @@ import (
 // remarkResponse is the remark wire shape, on a deck and inside a block.
 // anchor is the remark's own JSON, returned as stored (storedJSON).
 // secret_like is always empty: remarks are not scanned for secrets.
-type remarkResponse struct {
-	Anchor        json.RawMessage             `json:"anchor"`
-	AnchorState   *domain.RemarkAnchorState   `json:"anchor_state"`
-	AnchorVersion *int                        `json:"anchor_version"`
-	At            string                      `json:"at"`
-	Author        httpx.ActorIdentityResponse `json:"author"`
-	Block         *int64                      `json:"block"`
-	BlockID       *int64                      `json:"block_id"`
-	Body          string                      `json:"body"`
-	By            httpx.ActorIdentityResponse `json:"by"`
-	CreatedAt     string                      `json:"created_at"`
-	ID            int64                       `json:"id"`
-	ReplyTo       *int64                      `json:"reply_to"`
-	ResolvedAt    *string                     `json:"resolved_at"`
-	ResolvedBy    *string                     `json:"resolved_by"`
-	Round         int                         `json:"round"`
-	SecretLike    []string                    `json:"secret_like"`
-}
+type remarkResponse = httpx.RemarkResponse
 
 // deckRemarkItem is one remark in the remark list of a deck. resolved_by is the
 // resolver's name, "" (never null) while the remark is open.

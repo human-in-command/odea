@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"odea/server/internal/adapters/httpapi/httpx"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/shared/apiv3"
 	"testing"
 )
@@ -19,7 +20,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 			t.Fatalf("presets = %s, want %s", gotPresets, wantPresets)
 		}
 
-		gotEnroll, err := json.Marshal(uiEnrollmentsResponse{Items: []machineshttp.EnrollmentJSON{}, Total: 0, HasMore: false, NextCursor: nil})
+		gotEnroll, err := json.Marshal(uihttp.EnrollmentsResponse{Items: []machineshttp.EnrollmentJSON{}, Total: 0, HasMore: false, NextCursor: nil})
 		if err != nil {
 			t.Fatal(err)
 		}

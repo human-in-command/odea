@@ -193,10 +193,4 @@ func threadMarkToJSON(kind string, note *string, pinnedAt time.Time) *threadMark
 	return &threadMarkResponse{Kind: domain.ThreadMarkKind(kind), Note: note, Since: pinnedAt.UTC().Format(time.RFC3339Nano)}
 }
 
-func NullableMessageKindPtr(s string) *domain.MessageKind {
-	if s == "" {
-		return nil
-	}
-	k := domain.MessageKind(s)
-	return &k
-}
+var NullableMessageKindPtr = httpx.NullableMessageKindPtr

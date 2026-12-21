@@ -187,7 +187,7 @@ func TestSSEActiveStreamsGaugeLifecycle(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		rt.handleUIEvents(rec, req)
+		rt.ui().HandleUIEvents(rec, req)
 		close(done)
 	}()
 
@@ -268,7 +268,7 @@ func TestUITelemetryJSErrorIngestionAndMetrics(t *testing.T) {
 	req.Header.Set("X-Odea-Interface", "1")
 	rec := httptest.NewRecorder()
 
-	rt.handleUITelemetry(rec, req)
+	rt.ui().HandleUITelemetry(rec, req)
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("POST /api/v3/ui/telemetry status = %d, want 202 body=%s", rec.Code, rec.Body.String())
 	}

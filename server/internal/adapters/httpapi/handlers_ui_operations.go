@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
-func uiPermissionRowFromPort(row uiports.ThreadPermissionRow) uiPermissionRow {
-	return uiPermissionRow{
+func uiPermissionRowFromPort(row uiports.ThreadPermissionRow) uihttp.PermissionRow {
+	return uihttp.PermissionRow{
 		ID:             row.ID,
 		RequestID:      row.RequestID,
 		SessionID:      row.SessionID,
@@ -39,8 +40,8 @@ func uiPermissionRowFromPort(row uiports.ThreadPermissionRow) uiPermissionRow {
 }
 
 type threadPermissionsJSON struct {
-	ThreadID int64            `json:"thread_id"`
-	Items    []permissionCard `json:"items"`
+	ThreadID int64                  `json:"thread_id"`
+	Items    []httpx.PermissionCard `json:"items"`
 }
 
 type reconnectStartedJSON struct {
@@ -113,7 +114,7 @@ func (rt *Router) handleUIThreadPermissions(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	items := make([]permissionCard, 0)
+	items := make([]httpx.PermissionCard, 0)
 	inThread := map[int64]struct{}{}
 	if rt.deps.DBReady {
 		if !rt.ensureUIService(w, r) {
@@ -125,20 +126,20 @@ func (rt *Router) handleUIThreadPermissions(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		for _, row := range rows {
-			items = append(items, permissionCard{request: buildUIPermissionCard(uiPermissionRowFromPort(row))})
+			items = append(items, httpx.NewPermissionRequestCard(uihttp.BuildUIPermissionCard(uiPermissionRowFromPort(row))))
 		}
 		inThread = threadSessions
 	}
 	// Priority per session: open request > wait card > raw activity.
 	now := rt.deps.Clock.Now().UTC()
-	var waitCards, activityCards []permissionCard
+	var waitCards, activityCards []httpx.PermissionCard
 	for _, c := range rt.loadOpenPermissionWaitCards(r.Context(), actor.UserID) {
-		waitCards = append(waitCards, permissionCard{wait: buildPermissionWaitCard(c, "action")})
+		waitCards = append(waitCards, httpx.NewPermissionWaitCard(uihttp.BuildPermissionWaitCard(c, "action")))
 	}
 	for _, c := range rt.loadThreadActivityPermissionWaits(r.Context(), actor.UserID, threadID, now) {
-		activityCards = append(activityCards, permissionCard{wait: buildPermissionWaitCard(c, "activity")})
+		activityCards = append(activityCards, httpx.NewPermissionWaitCard(uihttp.BuildPermissionWaitCard(c, "activity")))
 	}
-	items = mergeThreadPermissionWaits(items, waitCards, activityCards, inThread)
+	items = uihttp.MergeThreadPermissionWaits(items, waitCards, activityCards, inThread)
 	httpx.WriteJSON(w, http.StatusOK, threadPermissionsJSON{
 		ThreadID: threadID,
 		Items:    items,

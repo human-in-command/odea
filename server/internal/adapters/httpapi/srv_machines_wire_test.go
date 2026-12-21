@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 )
 
@@ -50,10 +51,10 @@ func TestSrvMachinesChoicesWireParity(t *testing.T) {
 		"items":   []map[string]any{},
 		"count":   0,
 	}
-	emptyAfter := machineChoicesResponse{
+	emptyAfter := uihttp.MachineChoicesResponse{
 		Choices: map[string]map[string]map[string]string{},
 		Count:   0,
-		Items:   []machineChoiceItem{},
+		Items:   []uihttp.MachineChoiceItem{},
 	}
 	assertSameJSONValue(t, "choices_empty", emptyBefore, emptyAfter)
 	if b, a := wireBytes(t, emptyBefore), wireBytes(t, emptyAfter); b != a {
@@ -77,12 +78,12 @@ func TestSrvMachinesChoicesWireParity(t *testing.T) {
 		},
 		"count": 1,
 	}
-	populatedAfter := machineChoicesResponse{
+	populatedAfter := uihttp.MachineChoicesResponse{
 		Choices: map[string]map[string]map[string]string{
 			"host<1>": {"tool": {"claude": "confirmed"}},
 		},
 		Count: 1,
-		Items: []machineChoiceItem{
+		Items: []uihttp.MachineChoiceItem{
 			{
 				DecidedAt: "2026-12-19T18:00:00Z",
 				DecidedBy: "op&1",

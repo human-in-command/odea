@@ -4,6 +4,7 @@ import (
 	"context"
 	"odea/server/internal/adapters/httpapi/httpx"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
@@ -87,25 +88,21 @@ func TestFrontContractGatewayPresencePaceAndState(t *testing.T) {
 
 func TestFrontContractDeckInboxIncludesDeckStateAndRound(t *testing.T) {
 	now := time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC)
-	item := deckInboxItem{
-		row: deckInboxRow{
-			ID:            7,
-			ThreadID:      42,
-			ThreadSubject: "Design Review",
-			Title:         "Draft Spec",
-			Nature:        "decide",
-			Audience:      "human",
-			DeckState:     "draft",
-			Round:         2,
-			CreatedAt:     now,
-			ThreadState:   "open",
-			LiveBlocks:    3,
-			VersionMax:    2,
-		},
-		state:      "new",
-		activityAt: now,
-	}
-	got := item.toJSON()
+	item := uihttp.NewDeckInboxItem(uihttp.DeckInboxRow{
+		ID:            7,
+		ThreadID:      42,
+		ThreadSubject: "Design Review",
+		Title:         "Draft Spec",
+		Nature:        "decide",
+		Audience:      "human",
+		DeckState:     "draft",
+		Round:         2,
+		CreatedAt:     now,
+		ThreadState:   "open",
+		LiveBlocks:    3,
+		VersionMax:    2,
+	}, "new", now)
+	got := item.ToJSON()
 	if got.DeckState != "draft" {
 		t.Fatalf("deck_state=%v, want draft", got.DeckState)
 	}
@@ -151,7 +148,7 @@ func TestFrontContractForYouAbandonedHandoffsExcludesDone(t *testing.T) {
 
 	rt := &Router{deps: Dependencies{Clock: ports.NewFakeClock(now)}}
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 42}
-	out := rt.buildUIForYouJSON(context.Background(), actor, uiports.UIForYouData{
+	out := rt.ui().BuildUIForYouJSON(context.Background(), actor, uiports.UIForYouData{
 		UnseenHandoffs: []uiports.UIUnseenHandoff{
 			{
 				ID:          101,

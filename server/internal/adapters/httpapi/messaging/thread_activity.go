@@ -18,14 +18,7 @@ const (
 // one directly or transitively active LLM working session and/or background job
 // session (including spawned child/grandchild sessions and agent-only
 // delegation chains).
-type ThreadWorkingState struct {
-	HasWorkingAgent     bool
-	Direct              bool
-	Via                 string
-	WorkingAgents       []string
-	HasBackgroundJob    bool
-	BackgroundJobAgents []string
-}
+type ThreadWorkingState = httpx.ThreadWorkingState
 
 type openActivitySession struct {
 	id         int64

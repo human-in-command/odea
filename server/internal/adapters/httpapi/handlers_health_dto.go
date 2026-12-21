@@ -16,6 +16,7 @@ import (
 	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
 	sessionhttp "odea/server/internal/adapters/httpapi/session"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -38,6 +39,7 @@ type Router struct {
 	contentHandler       *contenthttp.Handler
 	messagingHandler     *messaginghttp.Handler
 	orchestrationHandler *orchestrationhttp.Handler
+	uiHandler            *uihttp.Handler
 	healthWriteMu        sync.Mutex
 	healthWriteAt        time.Time
 	healthWriteOK        bool
@@ -547,7 +549,7 @@ func (rt *Router) listSessionProjectRowsForSession(ctx context.Context, sessionI
 	if err != nil {
 		return nil, err
 	}
-	return toHTTPXSessionProjectRows(rows), nil
+	return uihttp.ToHTTPXSessionProjectRows(rows), nil
 }
 
 func (rt *Router) handleAPINotFound(w http.ResponseWriter, r *http.Request) {

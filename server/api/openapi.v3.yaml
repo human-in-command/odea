@@ -344,7 +344,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachinesEnrollmentJSON'
+                $ref: '#/components/schemas/EnrollmentJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -379,7 +379,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachinesEnrollmentJSON'
+                $ref: '#/components/schemas/EnrollmentJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1105,7 +1105,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BreadcrumbsPageResponse'
+                $ref: '#/components/schemas/UiBreadcrumbsPageResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2237,7 +2237,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachinesEnrollmentJSON'
+                $ref: '#/components/schemas/EnrollmentJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5095,7 +5095,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5142,7 +5142,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5183,7 +5183,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5224,7 +5224,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5396,7 +5396,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8488,7 +8488,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachinesEnrollmentJSON'
+                $ref: '#/components/schemas/EnrollmentJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8759,7 +8759,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AvailabilitiesListJSON'
+                $ref: '#/components/schemas/UiAvailabilitiesListJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8980,7 +8980,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeckInboxPageJSON'
+                $ref: '#/components/schemas/UiDeckInboxPageJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9114,7 +9114,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ForYouPayloadJSON'
+                $ref: '#/components/schemas/UiForYouPayloadJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9660,7 +9660,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachineChoicesResponse'
+                $ref: '#/components/schemas/UiMachineChoicesResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12062,7 +12062,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SilentSessionsResponse'
+                $ref: '#/components/schemas/UiSilentSessionsResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12886,7 +12886,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12918,7 +12918,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12951,7 +12951,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12993,7 +12993,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13126,7 +13126,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13919,7 +13919,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ContentBlockResponse'
+                $ref: '#/components/schemas/BlockResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -16273,7 +16273,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ToolAccountMarksResponse'
+                $ref: '#/components/schemas/UiToolAccountMarksResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -25545,30 +25545,6 @@ components:
             - 'null'
         warm_hibernate_idle_minutes:
           type: integer
-    AvailabilitiesListJSON:
-      type: object
-      required:
-        - items
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/AvailabilityItemJSON'
-    AvailabilityAgentJSON:
-      type: object
-      required:
-        - id
-        - machine
-        - name
-      properties:
-        id:
-          type: integer
-        machine:
-          type: string
-        name:
-          type: string
     AvailabilityDeletedJSON:
       type: object
       required:
@@ -25591,80 +25567,6 @@ components:
             - 'null'
           items:
             type: integer
-    AvailabilityItemJSON:
-      type: object
-      required:
-        - active
-        - agent
-        - direction
-        - expires_at
-        - granted_at
-        - id
-        - liaison
-        - team
-        - updated_at
-      properties:
-        active:
-          type: boolean
-        agent:
-          $ref: '#/components/schemas/AvailabilityAgentJSON'
-        direction:
-          type: string
-          enum:
-            - both
-            - listen
-            - open
-        expires_at:
-          type:
-            - string
-            - 'null'
-        granted_at:
-          type: string
-        id:
-          type: integer
-        liaison:
-          anyOf:
-            - $ref: '#/components/schemas/AvailabilityLiaisonJSON'
-            - type: 'null'
-        team:
-          $ref: '#/components/schemas/AvailabilityTeamJSON'
-        updated_at:
-          type:
-            - string
-            - 'null'
-    AvailabilityLiaisonJSON:
-      type: object
-      required:
-        - code
-        - open
-        - role
-        - session_id
-      properties:
-        code:
-          type:
-            - string
-            - 'null'
-        open:
-          type: boolean
-        role:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type: integer
-    AvailabilityTeamJSON:
-      type: object
-      required:
-        - id
-        - name
-        - organization
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
-        organization:
-          type: string
     AvailabilityWithLaunchJSON:
       type: object
       required:
@@ -25672,64 +25574,183 @@ components:
         - launch
       properties:
         availability:
-          $ref: '#/components/schemas/AvailabilityItemJSON'
+          $ref: '#/components/schemas/UiAvailabilityItemJSON'
         launch:
           anyOf:
             - $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
             - type: 'null'
-    BreadcrumbResponse:
-      description: breadcrumbResponse is one breadcrumb on the wire. Fields follow the sorted JSON names, the order the former map encoder used.
+    BlockAttachmentResponse:
+      description: BlockAttachmentResponse is the attachment object of a block. A block whose attachment row is gone keeps the id with a deleted placeholder.
       type: object
       required:
-        - created_at
-        - from
+        - deleted
         - id
-        - kind
-        - line
-        - thread_id
+        - name
+        - size
+        - type
       properties:
-        created_at:
+        deleted:
+          type: boolean
+        id:
+          type: integer
+        name:
           type: string
-        from:
+        size:
+          type: integer
+        type:
+          type: string
+    BlockPreviousVerdictResponse:
+      description: BlockPreviousVerdictResponse is the verdict a superseded version carried, surfaced while the current version is still undecided.
+      type: object
+      required:
+        - status
+        - version
+      properties:
+        status:
+          type: string
+        version:
+          type: integer
+    BlockResponse:
+      description: 'BlockResponse is the block wire shape, shared by the deck, the block handlers and the UI. Fields are declared in the order of their JSON names, which is the order encoding/json gave the former map (keys sorted). previous_content and previous_verdict are set afterwards by EnrichBlocksWithPreviousVerdicts, and only when a superseded version exists. secret_like is always empty: blocks are not scanned for secrets.'
+      type: object
+      required:
+        - archived
+        - archived_at
+        - attachment
+        - author
+        - beside
+        - caption
+        - choices
+        - content
+        - created_at
+        - deck_id
+        - description
+        - document_id
+        - heading
+        - heading_only
+        - id
+        - modified_at
+        - modified_by
+        - open_proposals
+        - owner
+        - panel
+        - position
+        - remarks
+        - round
+        - secret_like
+        - section
+        - status
+        - thread_id
+        - title
+        - type
+        - version
+      properties:
+        archived:
+          type: boolean
+        archived_at:
           type:
             - string
             - 'null'
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - invitation
-            - life_sign
-            - reaction
-            - restart
-            - signal
-        line:
-          type: string
-        thread_id:
+        attachment:
+          anyOf:
+            - $ref: '#/components/schemas/BlockAttachmentResponse'
+            - type: 'null'
+        author:
+          $ref: '#/components/schemas/ActorIdentityResponse'
+        beside:
           type:
-            - integer
+            - boolean
             - 'null'
-    BreadcrumbsPageResponse:
-      description: breadcrumbsPageResponse is a page of breadcrumbs.
-      type: object
-      required:
-        - has_more
-        - items
-        - next_cursor
-      properties:
-        has_more:
-          type: boolean
-        items:
+        caption:
+          type:
+            - string
+            - 'null'
+        choices:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/BreadcrumbResponse'
-        next_cursor:
+            $ref: '#/components/schemas/DeckChoiceResponse'
+        content:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type: string
+        deck_id:
+          type: integer
+        description:
+          type:
+            - string
+            - 'null'
+        document_id:
+          type: integer
+        heading:
+          type:
+            - string
+            - 'null'
+        heading_only:
+          type: boolean
+        id:
+          type: integer
+        modified_at:
+          type: string
+        modified_by:
+          $ref: '#/components/schemas/ActorIdentityResponse'
+        open_proposals:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        owner:
+          $ref: '#/components/schemas/ActorIdentityResponse'
+        panel:
           type:
             - integer
             - 'null'
+        position:
+          type: integer
+        previous_content:
+          type: string
+        previous_verdict:
+          $ref: '#/components/schemas/BlockPreviousVerdictResponse'
+        remarks:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/RemarkResponse'
+        round:
+          type: integer
+        secret_like:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        section:
+          type:
+            - integer
+            - 'null'
+        status:
+          type:
+            - string
+            - 'null'
+        thread_id:
+          type: integer
+        title:
+          type:
+            - string
+            - 'null'
+        type:
+          type: string
+          enum:
+            - attachment
+            - section
+            - text
+        version:
+          type: integer
     CapabilityDeclarationJSON:
       description: CapabilityDeclarationJSON is the connector declaration metadata on a session. contract, declared_at, tool and version are null when unset.
       type: object
@@ -26345,26 +26366,6 @@ components:
           $ref: '#/components/schemas/ContentAttachmentResponse'
         message:
           $ref: '#/components/schemas/ContentAttachmentUploadMessage'
-    ContentBlockAttachmentResponse:
-      description: blockAttachmentResponse is the attachment object of a block. A block whose attachment row is gone keeps the id with a deleted placeholder.
-      type: object
-      required:
-        - deleted
-        - id
-        - name
-        - size
-        - type
-      properties:
-        deleted:
-          type: boolean
-        id:
-          type: integer
-        name:
-          type: string
-        size:
-          type: integer
-        type:
-          type: string
     ContentBlockChangedResponse:
       description: 'blockChangedResponse is the answer of a change to one block (status): the block as it now reads and who was woken, [] when nobody.'
       type: object
@@ -26373,7 +26374,7 @@ components:
         - woken
       properties:
         block:
-          $ref: '#/components/schemas/ContentBlockResponse'
+          $ref: '#/components/schemas/BlockResponse'
         woken:
           type:
             - array
@@ -26389,7 +26390,7 @@ components:
         - woken
       properties:
         block:
-          $ref: '#/components/schemas/ContentBlockResponse'
+          $ref: '#/components/schemas/BlockResponse'
         proposal:
           $ref: '#/components/schemas/ContentProposalDetailResponse'
         woken:
@@ -26411,7 +26412,7 @@ components:
         - version
       properties:
         block:
-          $ref: '#/components/schemas/ContentBlockResponse'
+          $ref: '#/components/schemas/BlockResponse'
         document_id:
           type: integer
         id:
@@ -26426,17 +26427,6 @@ components:
             - attachment
             - section
             - text
-        version:
-          type: integer
-    ContentBlockPreviousVerdictResponse:
-      description: blockPreviousVerdictResponse is the verdict a superseded version carried, surfaced while the current version is still undecided.
-      type: object
-      required:
-        - status
-        - version
-      properties:
-        status:
-          type: string
         version:
           type: integer
     ContentBlockRemarkCreatedResponse:
@@ -26452,7 +26442,7 @@ components:
         block_id:
           type: integer
         remark:
-          $ref: '#/components/schemas/ContentRemarkResponse'
+          $ref: '#/components/schemas/RemarkResponse'
         replies_to:
           type: integer
         woken:
@@ -26461,147 +26451,6 @@ components:
             - 'null'
           items:
             type: string
-    ContentBlockResponse:
-      description: 'BlockResponse is the block wire shape, shared by the deck, the block handlers and the UI. Fields are declared in the order of their JSON names, which is the order encoding/json gave the former map (keys sorted). previous_content and previous_verdict are set afterwards by EnrichBlocksWithPreviousVerdicts, and only when a superseded version exists. secret_like is always empty: blocks are not scanned for secrets.'
-      type: object
-      required:
-        - archived
-        - archived_at
-        - attachment
-        - author
-        - beside
-        - caption
-        - choices
-        - content
-        - created_at
-        - deck_id
-        - description
-        - document_id
-        - heading
-        - heading_only
-        - id
-        - modified_at
-        - modified_by
-        - open_proposals
-        - owner
-        - panel
-        - position
-        - remarks
-        - round
-        - secret_like
-        - section
-        - status
-        - thread_id
-        - title
-        - type
-        - version
-      properties:
-        archived:
-          type: boolean
-        archived_at:
-          type:
-            - string
-            - 'null'
-        attachment:
-          anyOf:
-            - $ref: '#/components/schemas/ContentBlockAttachmentResponse'
-            - type: 'null'
-        author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
-        beside:
-          type:
-            - boolean
-            - 'null'
-        caption:
-          type:
-            - string
-            - 'null'
-        choices:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ContentDeckChoiceResponse'
-        content:
-          type:
-            - string
-            - 'null'
-        created_at:
-          type: string
-        deck_id:
-          type: integer
-        description:
-          type:
-            - string
-            - 'null'
-        document_id:
-          type: integer
-        heading:
-          type:
-            - string
-            - 'null'
-        heading_only:
-          type: boolean
-        id:
-          type: integer
-        modified_at:
-          type: string
-        modified_by:
-          $ref: '#/components/schemas/ActorIdentityResponse'
-        open_proposals:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        owner:
-          $ref: '#/components/schemas/ActorIdentityResponse'
-        panel:
-          type:
-            - integer
-            - 'null'
-        position:
-          type: integer
-        previous_content:
-          type: string
-        previous_verdict:
-          $ref: '#/components/schemas/ContentBlockPreviousVerdictResponse'
-        remarks:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ContentRemarkResponse'
-        round:
-          type: integer
-        secret_like:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        section:
-          type:
-            - integer
-            - 'null'
-        status:
-          type:
-            - string
-            - 'null'
-        thread_id:
-          type: integer
-        title:
-          type:
-            - string
-            - 'null'
-        type:
-          type: string
-          enum:
-            - attachment
-            - section
-            - text
-        version:
-          type: integer
     ContentBlockVersionItem:
       description: blockVersionItem is one version in a block's history. attachment and piece_id carry the same attachment id; content, caption, status and proposal are null when the version has none.
       type: object
@@ -26672,7 +26521,7 @@ components:
         - versions
       properties:
         block:
-          $ref: '#/components/schemas/ContentBlockResponse'
+          $ref: '#/components/schemas/BlockResponse'
         items:
           type:
             - array
@@ -26774,7 +26623,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckThreadLinkResponse'
+            $ref: '#/components/schemas/DeckThreadLinkResponse'
         audience:
           type: string
           enum:
@@ -26797,20 +26646,6 @@ components:
           type: integer
         title:
           type: string
-    ContentDeckChoiceResponse:
-      description: deckChoiceResponse is one choice offered by a panel of the deck.
-      type: object
-      required:
-        - key
-        - label
-        - resume
-      properties:
-        key:
-          type: string
-        label:
-          type: string
-        resume:
-          type: boolean
     ContentDeckDetachResponse:
       type: object
       required:
@@ -26897,7 +26732,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckThreadLinkResponse'
+            $ref: '#/components/schemas/DeckThreadLinkResponse'
         audience:
           type: string
           enum:
@@ -26908,13 +26743,13 @@ components:
         blocks:
           type: array
           items:
-            $ref: '#/components/schemas/ContentBlockResponse'
+            $ref: '#/components/schemas/BlockResponse'
         choices:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckChoiceResponse'
+            $ref: '#/components/schemas/DeckChoiceResponse'
         created_at:
           type: string
         effective_access_mode:
@@ -26929,7 +26764,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentRemarkResponse'
+            $ref: '#/components/schemas/RemarkResponse'
         human_state:
           $ref: '#/components/schemas/ContentDeckHumanState'
         id:
@@ -27078,7 +26913,7 @@ components:
         - round
       properties:
         block:
-          $ref: '#/components/schemas/ContentBlockResponse'
+          $ref: '#/components/schemas/BlockResponse'
         line:
           $ref: '#/components/schemas/ContentDeckFileLineResponse'
         round:
@@ -27172,7 +27007,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckThreadLinkResponse'
+            $ref: '#/components/schemas/DeckThreadLinkResponse'
         audience:
           type: string
           enum:
@@ -27183,13 +27018,13 @@ components:
         blocks:
           type: array
           items:
-            $ref: '#/components/schemas/ContentBlockResponse'
+            $ref: '#/components/schemas/BlockResponse'
         choices:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckChoiceResponse'
+            $ref: '#/components/schemas/DeckChoiceResponse'
         created_at:
           type: string
         effective_access_mode:
@@ -27327,7 +27162,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckThreadLinkResponse'
+            $ref: '#/components/schemas/DeckThreadLinkResponse'
         audience:
           type: string
           enum:
@@ -27342,13 +27177,13 @@ components:
         blocks:
           type: array
           items:
-            $ref: '#/components/schemas/ContentBlockResponse'
+            $ref: '#/components/schemas/BlockResponse'
         choices:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckChoiceResponse'
+            $ref: '#/components/schemas/DeckChoiceResponse'
         created_at:
           type: string
         effective_access_mode:
@@ -27611,7 +27446,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckThreadLinkResponse'
+            $ref: '#/components/schemas/DeckThreadLinkResponse'
         audience:
           type: string
           enum:
@@ -27622,13 +27457,13 @@ components:
         blocks:
           type: array
           items:
-            $ref: '#/components/schemas/ContentBlockResponse'
+            $ref: '#/components/schemas/BlockResponse'
         choices:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckChoiceResponse'
+            $ref: '#/components/schemas/DeckChoiceResponse'
         created_at:
           type: string
         effective_access_mode:
@@ -27711,49 +27546,6 @@ components:
           type:
             - string
             - 'null'
-    ContentDeckThreadLinkResponse:
-      description: DeckThreadLinkResponse is one thread the deck is attached to, besides its origin.
-      type: object
-      required:
-        - access_mode
-        - attached_at
-        - is_origin
-        - pinned
-        - pinned_at
-        - pinned_by
-        - thread_id
-        - thread_state
-        - thread_subject
-      properties:
-        access_mode:
-          type: string
-          enum:
-            - edit
-            - read
-        attached_at:
-          type: string
-        is_origin:
-          type: boolean
-        pinned:
-          type: boolean
-        pinned_at:
-          type:
-            - string
-            - 'null'
-        pinned_by:
-          type:
-            - string
-            - 'null'
-        thread_id:
-          type: integer
-        thread_state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        thread_subject:
-          type: string
     ContentDeckThreadsResponse:
       type: object
       required:
@@ -27770,7 +27562,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckThreadLinkResponse'
+            $ref: '#/components/schemas/DeckThreadLinkResponse'
         document_id:
           type: integer
         origin_thread_id:
@@ -27780,7 +27572,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ContentDeckThreadLinkResponse'
+            $ref: '#/components/schemas/DeckThreadLinkResponse'
     ContentDestroyHumanSecretResponse:
       description: destroyHumanSecretResponse is returned when destroying a human secret. All fields are always present.
       type: object
@@ -28801,7 +28593,7 @@ components:
         - woken
       properties:
         block:
-          $ref: '#/components/schemas/ContentBlockResponse'
+          $ref: '#/components/schemas/BlockResponse'
         proposal:
           $ref: '#/components/schemas/ContentProposalDetailResponse'
         woken:
@@ -29056,82 +28848,7 @@ components:
         already:
           type: boolean
         remark:
-          $ref: '#/components/schemas/ContentRemarkResponse'
-    ContentRemarkResponse:
-      description: 'remarkResponse is the remark wire shape, on a deck and inside a block. anchor is the remark''s own JSON, returned as stored (storedJSON). secret_like is always empty: remarks are not scanned for secrets.'
-      type: object
-      required:
-        - anchor
-        - anchor_state
-        - anchor_version
-        - at
-        - author
-        - block
-        - block_id
-        - body
-        - by
-        - created_at
-        - id
-        - reply_to
-        - resolved_at
-        - resolved_by
-        - round
-        - secret_like
-      properties:
-        anchor: {}
-        anchor_state:
-          type:
-            - string
-            - 'null'
-          enum:
-            - found
-            - intact
-            - modified
-            - null
-        anchor_version:
-          type:
-            - integer
-            - 'null'
-        at:
-          type: string
-        author:
-          $ref: '#/components/schemas/ActorIdentityResponse'
-        block:
-          type:
-            - integer
-            - 'null'
-        block_id:
-          type:
-            - integer
-            - 'null'
-        body:
-          type: string
-        by:
-          $ref: '#/components/schemas/ActorIdentityResponse'
-        created_at:
-          type: string
-        id:
-          type: integer
-        reply_to:
-          type:
-            - integer
-            - 'null'
-        resolved_at:
-          type:
-            - string
-            - 'null'
-        resolved_by:
-          type:
-            - string
-            - 'null'
-        round:
-          type: integer
-        secret_like:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
+          $ref: '#/components/schemas/RemarkResponse'
     ContentRevealHumanSecretResponse:
       description: revealHumanSecretResponse is returned on one-time reveal of a human secret. All fields are always present.
       type: object
@@ -29155,207 +28872,20 @@ components:
           type: integer
         value:
           type: string
-    DeckInboxItemJSON:
+    DeckChoiceResponse:
+      description: DeckChoiceResponse is one choice offered by a panel of the deck.
       type: object
       required:
-        - access_mode
-        - activity_at
-        - archived_at
-        - attached_count
-        - attached_threads
-        - audience
-        - author
-        - author_role
-        - blocks
-        - comment
-        - created_at
-        - deck_state
-        - excerpt
-        - filed_at
-        - has_files
-        - has_images
-        - has_text
-        - id
-        - is_origin
-        - nature
-        - news
-        - opened_at
-        - origin_thread_id
-        - origin_thread_subject
-        - pinned
-        - pinned_at
-        - pinned_by
-        - preview_attachment_ids
-        - resuming
-        - round
-        - seen_at
-        - state
-        - thread_id
-        - thread_state
-        - thread_subject
-        - title
-        - to_review
-        - version_max
+        - key
+        - label
+        - resume
       properties:
-        access_mode:
+        key:
           type: string
-          enum:
-            - edit
-            - read
-        activity_at:
+        label:
           type: string
-        all_spaces:
+        resume:
           type: boolean
-        archived_at:
-          type:
-            - string
-            - 'null'
-        attached_count:
-          type: integer
-        attached_threads:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ContentDeckThreadLinkResponse'
-        audience:
-          type: string
-          enum:
-            - agents
-            - human
-        author:
-          type: string
-        author_role:
-          type:
-            - string
-            - 'null'
-        blocks:
-          type: integer
-        comment:
-          type:
-            - string
-            - 'null'
-          enum:
-            - automatic
-            - decided
-            - read
-            - unopened
-            - null
-        context_projects:
-          type: array
-          items:
-            type: string
-        created_at:
-          type: string
-        deck_state:
-          type: string
-        excerpt:
-          type: string
-        filed_at:
-          type:
-            - string
-            - 'null'
-        has_files:
-          type: boolean
-        has_images:
-          type: boolean
-        has_text:
-          type: boolean
-        id:
-          type: integer
-        is_origin:
-          type: boolean
-        nature:
-          type: string
-          enum:
-            - decide
-            - read
-        news:
-          $ref: '#/components/schemas/DeckNewsJSON'
-        opened_at:
-          type:
-            - string
-            - 'null'
-        origin_thread_id:
-          type: integer
-        origin_thread_subject:
-          type: string
-        pinned:
-          type: boolean
-        pinned_at:
-          type:
-            - string
-            - 'null'
-        pinned_by:
-          type:
-            - string
-            - 'null'
-        preview_attachment_ids:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        resuming:
-          type: boolean
-        round:
-          type: integer
-        seen_at:
-          type:
-            - string
-            - 'null'
-        spaces:
-          type: array
-          items:
-            type: string
-        state:
-          type: string
-          enum:
-            - filed
-            - modified
-            - new
-            - open
-        thread_id:
-          type: integer
-        thread_state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        thread_subject:
-          type: string
-        title:
-          type: string
-        to_review:
-          type: integer
-        version_max:
-          type: integer
-    DeckInboxPageJSON:
-      type: object
-      required:
-        - counts
-        - has_more
-        - items
-        - next_cursor
-        - total
-      properties:
-        counts:
-          $ref: '#/components/schemas/DeckViewCountsJSON'
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DeckInboxItemJSON'
-        next_cursor:
-          type:
-            - string
-            - 'null'
-        total:
-          type: integer
     DeckNewsJSON:
       description: DeckNewsJSON summarizes unread deck changes for the documents inbox.
       type: object
@@ -29373,28 +28903,49 @@ components:
           type: integer
         replies:
           type: integer
-    DeckViewCountsJSON:
+    DeckThreadLinkResponse:
+      description: DeckThreadLinkResponse is one thread the deck is attached to, besides its origin.
       type: object
       required:
-        - archived
-        - filed
-        - for_me
-        - new
-        - notes
-        - to_decide
+        - access_mode
+        - attached_at
+        - is_origin
+        - pinned
+        - pinned_at
+        - pinned_by
+        - thread_id
+        - thread_state
+        - thread_subject
       properties:
-        archived:
+        access_mode:
+          type: string
+          enum:
+            - edit
+            - read
+        attached_at:
+          type: string
+        is_origin:
+          type: boolean
+        pinned:
+          type: boolean
+        pinned_at:
+          type:
+            - string
+            - 'null'
+        pinned_by:
+          type:
+            - string
+            - 'null'
+        thread_id:
           type: integer
-        filed:
-          type: integer
-        for_me:
-          type: integer
-        new:
-          type: integer
-        notes:
-          type: integer
-        to_decide:
-          type: integer
+        thread_state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        thread_subject:
+          type: string
     DeclareSamePayload:
       description: DeclareSamePayload is the wire DTO for POST /api/v3/projects/same.
       type: object
@@ -31395,6 +30946,63 @@ components:
             - 'null'
         status:
           type: string
+    EnrollmentJSON:
+      description: EnrollmentJSON is the wire representation of a device-flow enrollment request.
+      type: object
+      required:
+        - account
+        - decided_at
+        - decided_by
+        - decision_note
+        - expires_at
+        - expires_in_s
+        - kind
+        - machine
+        - polls_count
+        - requested_at
+        - requested_ip
+        - state
+        - user_code
+      properties:
+        account:
+          type: string
+        decided_at:
+          type:
+            - string
+            - 'null'
+        decided_by:
+          type: string
+        decision_note:
+          type: string
+        expires_at:
+          type: string
+        expires_in_s:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - application
+            - machine
+        machine:
+          type: string
+        polls_count:
+          type: integer
+        requested_at:
+          type: string
+        requested_ip:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - approved
+            - delivered
+            - expired
+            - pending
+            - rejected
+        user_code:
+          type: string
     EraseAttachmentJSON:
       type: object
       required:
@@ -31612,667 +31220,6 @@ components:
             - 'null'
           items:
             type: string
-    ForYouAgentInviteJSON:
-      description: forYouAgentInviteJSON is a team invitation waiting for the owner of the agent it targets.
-      type: object
-      required:
-        - all_spaces
-        - created_at
-        - id
-        - reason
-        - requester_handle
-        - spaces
-        - target_agent_id
-        - target_agent_name
-        - target_machine_name
-        - target_session_id
-        - team_id
-        - team_name
-        - thread_id
-        - thread_subject
-      properties:
-        all_spaces:
-          type: boolean
-        created_at:
-          type: string
-        id:
-          type: integer
-        reason:
-          type: string
-        requester_handle:
-          type: string
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        target_agent_id:
-          type: integer
-        target_agent_name:
-          type: string
-        target_machine_name:
-          type: string
-        target_session_id:
-          type:
-            - integer
-            - 'null'
-        team_id:
-          type: integer
-        team_name:
-          type: string
-        thread_id:
-          type: integer
-        thread_subject:
-          type: string
-    ForYouCompactionJSON:
-      description: forYouCompactionJSON is an open compaction request of a session of the viewer. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - all_spaces
-        - handle
-        - human_line
-        - id
-        - metrics
-        - requested_on
-        - requester
-        - session_code
-        - session_role
-        - spaces
-        - state
-        - type
-        - why
-      properties:
-        all_spaces:
-          type: boolean
-        handle:
-          type: string
-        human_line:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        metrics:
-          oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
-        requested_on:
-          type: string
-        requester:
-          type:
-            - string
-            - 'null'
-        session_code:
-          type: string
-        session_role:
-          type:
-            - string
-            - 'null'
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        state:
-          type: string
-          enum:
-            - cancelled
-            - done
-            - failed
-            - in_progress
-            - rejected
-            - requested
-        type:
-          type: string
-        why:
-          type:
-            - string
-            - 'null'
-    ForYouContextSessionJSON:
-      description: forYouContextSessionJSON is an active session whose context window is measured, in the fullest-first list.
-      type: object
-      required:
-        - agent_type
-        - all_spaces
-        - code
-        - compaction_requested
-        - handle
-        - metrics
-        - repo
-        - role
-        - session_id
-        - spaces
-      properties:
-        agent_type:
-          type: string
-        all_spaces:
-          type: boolean
-        code:
-          type: string
-        compaction_requested:
-          type:
-            - integer
-            - 'null'
-        handle:
-          type: string
-        metrics:
-          oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
-        repo:
-          type:
-            - string
-            - 'null'
-        role:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type: integer
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-    ForYouDisconnectionJSON:
-      description: forYouDisconnectionJSON is a tool of the viewer's machines that lost its connection. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - id
-        - machine
-        - machine_id
-        - reason
-        - reconnect
-        - reconnectable
-        - since
-        - tool
-        - tool_name
-        - type
-      properties:
-        id:
-          type: string
-        machine:
-          type: string
-        machine_id:
-          type: integer
-        reason:
-          type:
-            - string
-            - 'null'
-        reconnect:
-          type:
-            - string
-            - 'null'
-        reconnectable:
-          type: boolean
-        since:
-          type:
-            - string
-            - 'null'
-        tool:
-          type: string
-        tool_name:
-          type: string
-        type:
-          type: string
-    ForYouExcerpt:
-      description: forYouExcerpt is one of the latest messages of a thread card. A foreign author shows under a public name, without session code nor repository.
-      type: object
-      required:
-        - auteur_session_code
-        - auteur_session_role
-        - author
-        - author_repo
-        - author_type
-        - created_at
-        - excerpt
-      properties:
-        auteur_session_code:
-          type:
-            - string
-            - 'null'
-        auteur_session_role:
-          type:
-            - string
-            - 'null'
-        author:
-          type: string
-        author_repo:
-          type: string
-        author_type:
-          type: string
-        created_at:
-          type: string
-        excerpt:
-          type: string
-        external:
-          type: boolean
-        public_name_source:
-          type: string
-    ForYouFactorChangeJSON:
-      description: 'forYouFactorChangeJSON is an unseen change of sign-in method: a passkey added or removed.'
-      type: object
-      required:
-        - action
-        - at
-        - browser
-        - id
-        - ip
-        - kind
-        - label
-        - origin
-        - text
-      properties:
-        action:
-          type: string
-        at:
-          type: string
-        browser:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        ip:
-          type:
-            - string
-            - 'null'
-        kind:
-          type: string
-          enum:
-            - code
-            - passkey
-        label:
-          type:
-            - string
-            - 'null'
-        origin:
-          type:
-            - string
-            - 'null'
-        text:
-          type: string
-    ForYouGatewayProposalJSON:
-      description: forYouGatewayProposalJSON is a guest gateway proposal waiting for an operator's decision.
-      type: object
-      required:
-        - action
-        - all_spaces
-        - created_at
-        - duration_h
-        - history_scope
-        - id
-        - name
-        - permissions
-        - read_up_to
-        - requester_handle
-        - spaces
-        - target_gateway_id
-        - thread_id
-        - thread_subject
-      properties:
-        action:
-          type: string
-        all_spaces:
-          type: boolean
-        created_at:
-          type: string
-        duration_h:
-          type: integer
-        history_scope:
-          type: string
-        id:
-          type: integer
-        name:
-          type: string
-        permissions:
-          type: string
-        read_up_to:
-          type:
-            - integer
-            - 'null'
-        requester_handle:
-          type: string
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        target_gateway_id:
-          type:
-            - integer
-            - 'null'
-        thread_id:
-          type: integer
-        thread_subject:
-          type: string
-    ForYouHandoffJSON:
-      description: forYouHandoffJSON is a session change that ended without a successor, or a silent one, shown in For You. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - abandoned_at
-        - all_spaces
-        - done_at
-        - feedback
-        - id
-        - previous
-        - reason
-        - requested_at
-        - requester
-        - session_code
-        - session_id
-        - spaces
-        - state
-        - successor
-        - trigger_kind
-      properties:
-        abandoned_at:
-          type:
-            - string
-            - 'null'
-        all_spaces:
-          type: boolean
-        done_at:
-          type:
-            - string
-            - 'null'
-        feedback:
-          type: string
-        id:
-          type: integer
-        previous:
-          $ref: '#/components/schemas/ForYouSessionRef'
-        reason:
-          type: string
-        requested_at:
-          type: string
-        requester:
-          type: string
-        session_code:
-          type: string
-        session_id:
-          type: integer
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        state:
-          type: string
-          enum:
-            - abandoned
-            - done
-            - handoff_note
-            - hibernated
-            - launch
-        successor:
-          anyOf:
-            - $ref: '#/components/schemas/ForYouSessionRef'
-            - type: 'null'
-        trigger_kind:
-          type: string
-          enum:
-            - auto
-            - hibernate
-            - manual
-    ForYouJoinRequestJSON:
-      description: forYouJoinRequestJSON is an unresolved entry request shown in For You. External, owner_display_name, and public_name_source are absent when unset; repository, session_code, and session_role serialize as null when unset.
-      type: object
-      required:
-        - agent
-        - agent_type
-        - all_spaces
-        - id
-        - reason
-        - ref
-        - repository
-        - requested_on
-        - session_code
-        - session_role
-        - spaces
-        - thread_id
-        - thread_subject
-        - who
-      properties:
-        agent:
-          type: string
-        agent_type:
-          type: string
-        all_spaces:
-          type: boolean
-        external:
-          type: boolean
-        id:
-          type: integer
-        owner_display_name:
-          type: string
-        public_name_source:
-          type: string
-        reason:
-          type: string
-        ref:
-          type: string
-        repository:
-          type:
-            - string
-            - 'null'
-        requested_on:
-          type: string
-        session_code:
-          type:
-            - string
-            - 'null'
-        session_role:
-          type:
-            - string
-            - 'null'
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        thread_id:
-          type: integer
-        thread_subject:
-          type: string
-        who:
-          type: string
-    ForYouLoginJSON:
-      description: forYouLoginJSON is an unseen sign-in from a new address. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - at
-        - browser
-        - id
-        - ip
-        - method
-        - new_ip
-        - ok
-        - origin
-      properties:
-        at:
-          type: string
-        browser:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        ip:
-          type:
-            - string
-            - 'null'
-        method:
-          type:
-            - string
-            - 'null'
-        new_ip:
-          type: boolean
-        ok:
-          type: boolean
-        origin:
-          type:
-            - string
-            - 'null'
-    ForYouNextWakeup:
-      description: forYouNextWakeup is the next active wakeup of a thread.
-      type: object
-      required:
-        - at
-        - body
-        - recurring
-      properties:
-        at:
-          type: string
-        body:
-          type: string
-        recurring:
-          type: boolean
-    ForYouPayloadJSON:
-      description: forYouPayloadJSON is the response of GET /api/v3/ui/for-you. Lists are always [] (never null); guide is null once an agent has replied; refs is absent when there are no questions or no resolved references.
-      type: object
-      required:
-        - abandoned_handoffs
-        - badge
-        - compactions
-        - context_sessions
-        - decks
-        - disconnections
-        - documents
-        - enrollments
-        - factor_changes
-        - gateway_proposals
-        - guide
-        - join_requests
-        - new_logins
-        - pending_agent_invites
-        - permissions
-        - project_alerts
-        - questions
-        - short_code
-        - threads
-        - unapproved_repositories
-      properties:
-        abandoned_handoffs:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouHandoffJSON'
-        badge:
-          type: integer
-        compactions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouCompactionJSON'
-        context_sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouContextSessionJSON'
-        decks:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DeckInboxItemJSON'
-        disconnections:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouDisconnectionJSON'
-        documents:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DeckInboxItemJSON'
-        enrollments:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesEnrollmentJSON'
-        factor_changes:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouFactorChangeJSON'
-        gateway_proposals:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouGatewayProposalJSON'
-        guide:
-          anyOf:
-            - $ref: '#/components/schemas/DomainNewcomerGuide'
-            - type: 'null'
-        join_requests:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouJoinRequestJSON'
-        new_logins:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouLoginJSON'
-        pending_agent_invites:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouAgentInviteJSON'
-        permissions:
-          type:
-            - array
-            - 'null'
-          items:
-            oneOf:
-              - $ref: '#/components/schemas/PermissionRequestCard'
-              - $ref: '#/components/schemas/PermissionWaitCard'
-        project_alerts:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouProjectAlertJSON'
-        questions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouQuestionJSON'
-        refs:
-          $ref: '#/components/schemas/TextRefsResponse'
-        short_code:
-          type: boolean
-        threads:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouThreadJSON'
-        unapproved_repositories:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesForYouUnapprovedRepoJSON'
     ForYouProjectAlertJSON:
       description: ForYouProjectAlertJSON is the wire DTO for a For You project alert.
       type: object
@@ -32338,242 +31285,48 @@ components:
           type: array
           items:
             type: string
-    ForYouQuestionJSON:
-      description: forYouQuestionJSON is a question waiting for the human in For You. Fields follow the sorted JSON names, the order the former map encoder used. A foreign author shows only what the viewer may know.
+    ForYouUnapprovedRepoJSON:
+      description: ForYouUnapprovedRepoJSON is one unapproved repository card in For You. requested_at is null when no spawn refusal has been recorded; tools and spaces are always [], never null.
       type: object
       required:
         - all_spaces
-        - author_handle
-        - author_repo
-        - author_session_code
-        - author_session_role
-        - content
-        - created_at
-        - late
-        - message_id
-        - options
-        - recommended
-        - request_id
+        - key
+        - machine
+        - machine_id
+        - name
+        - path
+        - requested_at
         - spaces
-        - summary
-        - thread_id
-        - thread_subject
+        - tools
       properties:
         all_spaces:
           type: boolean
-        author_agent_type:
+        key:
           type: string
-        author_external:
-          type: boolean
-        author_handle:
+        machine:
           type: string
-        author_owner_display_name:
-          type: string
-        author_public_name_source:
-          type: string
-        author_ref:
-          type: string
-        author_repo:
-          type:
-            - string
-            - 'null'
-        author_session_code:
-          type:
-            - string
-            - 'null'
-        author_session_role:
-          type:
-            - string
-            - 'null'
-        content:
-          type: string
-        created_at:
-          type: string
-        late:
-          type:
-            - string
-            - 'null'
-        message_id:
-          type: integer
-        options: {}
-        recommended:
-          type:
-            - integer
-            - 'null'
-        remind_back:
-          type: boolean
-        request_id:
-          type: integer
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        summary:
-          type: string
-        thread_id:
-          type: integer
-        thread_subject:
-          type: string
-    ForYouSessionRef:
-      description: forYouSessionRef names a session in a handoff card.
-      type: object
-      required:
-        - code
-        - id
-        - name
-      properties:
-        code:
-          type: string
-        id:
+        machine_id:
           type: integer
         name:
           type: string
-    ForYouThreadJSON:
-      description: forYouThreadJSON is an open thread of the viewer in For You. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - all_spaces
-        - awaits_me
-        - background_job_agents
-        - context_projects
-        - excerpts
-        - goal
-        - has_background_job
-        - has_working_agent
-        - last_activity_at
-        - last_message_author
-        - last_message_id
-        - last_message_kind
-        - last_message_silent
-        - last_visible_message_id
-        - mark
-        - me_participant
-        - my_wakeup
-        - next_wakeup
-        - pinned
-        - scope
-        - spaces
-        - state
-        - subject
-        - thread_id
-        - working_agents
-        - working_via
-      properties:
-        all_spaces:
-          type: boolean
-        awaits_me:
-          type: boolean
-        background_job_agents:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        context_projects:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        excerpts:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ForYouExcerpt'
-        goal:
-          type:
-            - string
-            - 'null'
-        has_background_job:
-          type: boolean
-        has_working_agent:
-          type: boolean
-        last_activity_at:
+        path:
           type: string
-        last_message_author:
+        requested_at:
           type:
             - string
             - 'null'
-        last_message_id:
-          type: integer
-        last_message_kind:
-          type:
-            - string
-            - 'null'
-          enum:
-            - message
-            - request
-            - system
-            - null
-        last_message_silent:
-          type: boolean
-        last_visible_message_id:
-          type: integer
-        mark:
-          anyOf:
-            - $ref: '#/components/schemas/ForYouThreadMark'
-            - type: 'null'
-        me_participant:
-          type: boolean
-        my_wakeup:
-          type: boolean
-        next_wakeup:
-          anyOf:
-            - $ref: '#/components/schemas/ForYouNextWakeup'
-            - type: 'null'
-        pinned:
-          type: boolean
-        scope:
-          type: string
         spaces:
           type:
             - array
             - 'null'
           items:
             type: string
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-        thread_id:
-          type: integer
-        working_agents:
+        tools:
           type:
             - array
             - 'null'
           items:
             type: string
-        working_via:
-          type:
-            - string
-            - 'null'
-    ForYouThreadMark:
-      description: forYouThreadMark is the pin or other mark the viewer put on a thread.
-      type: object
-      required:
-        - kind
-        - note
-        - since
-      properties:
-        kind:
-          type: string
-          enum:
-            - background
-            - pin
-            - waiting
-        note:
-          type:
-            - string
-            - 'null'
-        since:
-          type: string
     ForgeAliasJSON:
       description: ForgeAliasJSON is the wire DTO for a forge host alias.
       type: object
@@ -33054,42 +31807,6 @@ components:
         tool:
           type: string
         truncated: {}
-    MachineChoiceItem:
-      description: machineChoiceItem is one persisted machine inventory decision.
-      type: object
-      required:
-        - decided_at
-        - decided_by
-        - id
-        - key
-        - kind
-        - machine
-        - state
-      properties:
-        decided_at:
-          type: string
-        decided_by:
-          type: string
-        id:
-          type: integer
-        key:
-          type: string
-        kind:
-          type: string
-          enum:
-            - repository
-            - repository_zdr
-            - root
-            - tool
-            - tool_account
-            - trusted_root
-        machine:
-          type: string
-        state:
-          type: string
-          enum:
-            - confirmed
-            - excluded
     MachineChoiceJSON:
       type: object
       required:
@@ -33119,36 +31836,6 @@ components:
           enum:
             - confirmed
             - excluded
-    MachineChoicesResponse:
-      description: machineChoicesResponse lists all persisted inventory decisions for the operator's machines.
-      type: object
-      required:
-        - choices
-        - count
-        - items
-      properties:
-        choices:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type:
-              - object
-              - 'null'
-            additionalProperties:
-              type:
-                - object
-                - 'null'
-              additionalProperties:
-                type: string
-        count:
-          type: integer
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachineChoiceItem'
     MachineJSON:
       description: MachineJSON is the wire DTO for a project machine summary.
       type: object
@@ -33312,105 +31999,6 @@ components:
           type: string
         sessions_ended:
           type: integer
-    MachinesEnrollmentJSON:
-      description: EnrollmentJSON is the wire representation of a device-flow enrollment request.
-      type: object
-      required:
-        - account
-        - decided_at
-        - decided_by
-        - decision_note
-        - expires_at
-        - expires_in_s
-        - kind
-        - machine
-        - polls_count
-        - requested_at
-        - requested_ip
-        - state
-        - user_code
-      properties:
-        account:
-          type: string
-        decided_at:
-          type:
-            - string
-            - 'null'
-        decided_by:
-          type: string
-        decision_note:
-          type: string
-        expires_at:
-          type: string
-        expires_in_s:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - application
-            - machine
-        machine:
-          type: string
-        polls_count:
-          type: integer
-        requested_at:
-          type: string
-        requested_ip:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - approved
-            - delivered
-            - expired
-            - pending
-            - rejected
-        user_code:
-          type: string
-    MachinesForYouUnapprovedRepoJSON:
-      description: ForYouUnapprovedRepoJSON is one unapproved repository card in For You. requested_at is null when no spawn refusal has been recorded; tools and spaces are always [], never null.
-      type: object
-      required:
-        - all_spaces
-        - key
-        - machine
-        - machine_id
-        - name
-        - path
-        - requested_at
-        - spaces
-        - tools
-      properties:
-        all_spaces:
-          type: boolean
-        key:
-          type: string
-        machine:
-          type: string
-        machine_id:
-          type: integer
-        name:
-          type: string
-        path:
-          type: string
-        requested_at:
-          type:
-            - string
-            - 'null'
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        tools:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     MachinesInventoryAccountJSON:
       type: object
       required:
@@ -39252,7 +37840,7 @@ components:
         thread_id:
           type: integer
     PermissionRequestCard:
-      description: permissionRequestCard is an open permission request of a session.
+      description: PermissionRequestCard is an open permission request of a session.
       type: object
       required:
         - agent_type
@@ -39352,7 +37940,7 @@ components:
         type:
           type: string
     PermissionWaitCard:
-      description: 'permissionWaitCard is a session blocked on a permission: from its wait action (source "action") or read from live activity (source "activity").'
+      description: 'PermissionWaitCard is a session blocked on a permission: from its wait action (source "action") or read from live activity (source "activity").'
       type: object
       required:
         - agent_type
@@ -40074,6 +38662,81 @@ components:
           type: string
         count:
           type: integer
+    RemarkResponse:
+      description: 'RemarkResponse is the remark wire shape, on a deck and inside a block. anchor is the remark''s own JSON, returned as stored (storedJSON). secret_like is always empty: remarks are not scanned for secrets.'
+      type: object
+      required:
+        - anchor
+        - anchor_state
+        - anchor_version
+        - at
+        - author
+        - block
+        - block_id
+        - body
+        - by
+        - created_at
+        - id
+        - reply_to
+        - resolved_at
+        - resolved_by
+        - round
+        - secret_like
+      properties:
+        anchor: {}
+        anchor_state:
+          type:
+            - string
+            - 'null'
+          enum:
+            - found
+            - intact
+            - modified
+            - null
+        anchor_version:
+          type:
+            - integer
+            - 'null'
+        at:
+          type: string
+        author:
+          $ref: '#/components/schemas/ActorIdentityResponse'
+        block:
+          type:
+            - integer
+            - 'null'
+        block_id:
+          type:
+            - integer
+            - 'null'
+        body:
+          type: string
+        by:
+          $ref: '#/components/schemas/ActorIdentityResponse'
+        created_at:
+          type: string
+        id:
+          type: integer
+        reply_to:
+          type:
+            - integer
+            - 'null'
+        resolved_at:
+          type:
+            - string
+            - 'null'
+        resolved_by:
+          type:
+            - string
+            - 'null'
+        round:
+          type: integer
+        secret_like:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     RequestActionJSON:
       type: object
       required:
@@ -42700,98 +41363,6 @@ components:
             - 'null'
           items:
             type: string
-    SilentSessionJSON:
-      description: silentSessionJSON is one silent session of a silent thread.
-      type: object
-      required:
-        - address
-        - all_spaces
-        - code
-        - handle
-        - in_turn
-        - last_message_at
-        - presence
-        - role
-        - session_id
-        - silent_min
-        - spaces
-      properties:
-        address:
-          type: string
-        all_spaces:
-          type: boolean
-        code:
-          type: string
-        handle:
-          type: string
-        in_turn:
-          type: boolean
-        last_message_at:
-          type:
-            - string
-            - 'null'
-        presence:
-          type:
-            - string
-            - 'null'
-        role:
-          type: string
-        session_id:
-          type: integer
-        silent_min:
-          type: integer
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-    SilentSessionsResponse:
-      description: silentSessionsResponse is the silent sessions list.
-      type: object
-      required:
-        - sessions
-        - threads
-        - threshold_min
-      properties:
-        sessions:
-          type: integer
-        threads:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/SilentThreadJSON'
-        threshold_min:
-          type: integer
-    SilentThreadJSON:
-      description: silentThreadJSON is a thread and its silent sessions.
-      type: object
-      required:
-        - all_spaces
-        - sessions
-        - spaces
-        - subject
-        - thread_id
-      properties:
-        all_spaces:
-          type: boolean
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/SilentSessionJSON'
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        subject:
-          type: string
-        thread_id:
-          type: integer
     SpaceDeletedJSON:
       description: SpaceDeletedJSON is the wire DTO for DELETE /api/v3/ui/spaces/{key}.
       type: object
@@ -43169,23 +41740,6 @@ components:
           type: boolean
         thread_id:
           type: integer
-    ToolAccountMarksResponse:
-      description: toolAccountMarksResponse is the answer of POST /api/v3/ui/tool-accounts/{account_id}/marks. Every field is always present; none are nullable or optional.
-      type: object
-      required:
-        - account_id
-        - supervised
-        - zdr
-      properties:
-        account_id:
-          type: integer
-        supervised:
-          type: boolean
-        zdr:
-          type: string
-          enum:
-            - no
-            - yes
     ToolAccountWeightResponse:
       description: toolAccountWeightResponse is the updated launch weight of an account's provider.
       type: object
@@ -43231,7 +41785,7 @@ components:
             - seen
             - silent
     UiActivityEntry:
-      description: 'uiActivityEntry is one entry of GET /api/v3/ui/activity; Details stays any (json.Unmarshal of a dynamic JSONB column: null when empty).'
+      description: 'activityEntry is one entry of GET /api/v3/ui/activity; Details stays any (json.Unmarshal of a dynamic JSONB column: null when empty).'
       type: object
       required:
         - action
@@ -43278,7 +41832,7 @@ components:
         object_type:
           type: string
     UiActivityListResponse:
-      description: uiActivityListResponse is the top-level GET /api/v3/ui/activity payload; Items repeats Entries exactly as the former map did.
+      description: activityListResponse is the top-level GET /api/v3/ui/activity payload; Items repeats Entries exactly as the former map did.
       type: object
       required:
         - count
@@ -43317,7 +41871,7 @@ components:
         public_name_source:
           type: string
     UiAttachToolAccountResponse:
-      description: uiAttachToolAccountResponse is the attach response.
+      description: AttachToolAccountResponse is the attach response.
       type: object
       required:
         - account_id
@@ -43340,7 +41894,7 @@ components:
         tool_account_id:
           type: integer
     UiAuthFactor:
-      description: uiAuthFactor is one row of GET /api/v3/ui/auth-factors. label and synced appear only for passkeys (label is "" when the stored label is null); last_used_at is present and null when the factor was never used.
+      description: authFactor is one row of GET /api/v3/ui/auth-factors. label and synced appear only for passkeys (label is "" when the stored label is null); last_used_at is present and null when the factor was never used.
       type: object
       required:
         - created_at
@@ -43363,7 +41917,7 @@ components:
         synced:
           type: boolean
     UiAuthFactorFallback:
-      description: 'uiAuthFactorFallback is the single item served when no database is configured: exactly {"kind":"code"}.'
+      description: 'authFactorFallback is the single item served when no database is configured: exactly {"kind":"code"}.'
       type: object
       required:
         - kind
@@ -43371,7 +41925,7 @@ components:
         kind:
           type: string
     UiAuthFactorsResponse:
-      description: uiAuthFactorsResponse is the top-level answer of GET /api/v3/ui/auth-factors.
+      description: authFactorsResponse is the top-level answer of GET /api/v3/ui/auth-factors.
       type: object
       required:
         - domain
@@ -43390,6 +41944,17 @@ components:
               - $ref: '#/components/schemas/UiAuthFactorFallback'
         passkeys_available:
           type: boolean
+    UiAvailabilitiesListJSON:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiAvailabilityItemJSON'
     UiAvailabilityActivityItemJSON:
       type: object
       required:
@@ -43447,7 +42012,147 @@ components:
           items:
             $ref: '#/components/schemas/UiAvailabilityActivityItemJSON'
         team:
-          $ref: '#/components/schemas/AvailabilityTeamJSON'
+          $ref: '#/components/schemas/UiAvailabilityTeamJSON'
+    UiAvailabilityAgentJSON:
+      type: object
+      required:
+        - id
+        - machine
+        - name
+      properties:
+        id:
+          type: integer
+        machine:
+          type: string
+        name:
+          type: string
+    UiAvailabilityItemJSON:
+      type: object
+      required:
+        - active
+        - agent
+        - direction
+        - expires_at
+        - granted_at
+        - id
+        - liaison
+        - team
+        - updated_at
+      properties:
+        active:
+          type: boolean
+        agent:
+          $ref: '#/components/schemas/UiAvailabilityAgentJSON'
+        direction:
+          type: string
+          enum:
+            - both
+            - listen
+            - open
+        expires_at:
+          type:
+            - string
+            - 'null'
+        granted_at:
+          type: string
+        id:
+          type: integer
+        liaison:
+          anyOf:
+            - $ref: '#/components/schemas/UiAvailabilityLiaisonJSON'
+            - type: 'null'
+        team:
+          $ref: '#/components/schemas/UiAvailabilityTeamJSON'
+        updated_at:
+          type:
+            - string
+            - 'null'
+    UiAvailabilityLiaisonJSON:
+      type: object
+      required:
+        - code
+        - open
+        - role
+        - session_id
+      properties:
+        code:
+          type:
+            - string
+            - 'null'
+        open:
+          type: boolean
+        role:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type: integer
+    UiAvailabilityTeamJSON:
+      type: object
+      required:
+        - id
+        - name
+        - organization
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        organization:
+          type: string
+    UiBreadcrumbResponse:
+      description: breadcrumbResponse is one breadcrumb on the wire. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - created_at
+        - from
+        - id
+        - kind
+        - line
+        - thread_id
+      properties:
+        created_at:
+          type: string
+        from:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - invitation
+            - life_sign
+            - reaction
+            - restart
+            - signal
+        line:
+          type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+    UiBreadcrumbsPageResponse:
+      description: breadcrumbsPageResponse is a page of breadcrumbs.
+      type: object
+      required:
+        - has_more
+        - items
+        - next_cursor
+      properties:
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiBreadcrumbResponse'
+        next_cursor:
+          type:
+            - integer
+            - 'null'
     UiCloseActionResponse:
       description: uiCloseActionResponse is the terminal close-action response.
       type: object
@@ -43496,8 +42201,210 @@ components:
             - requested
         type:
           type: string
+    UiDeckInboxItemJSON:
+      description: DeckInboxItemJSON is one row of GET /api/v3/ui/documents and For You document lists.
+      type: object
+      required:
+        - access_mode
+        - activity_at
+        - archived_at
+        - attached_count
+        - attached_threads
+        - audience
+        - author
+        - author_role
+        - blocks
+        - comment
+        - created_at
+        - deck_state
+        - excerpt
+        - filed_at
+        - has_files
+        - has_images
+        - has_text
+        - id
+        - is_origin
+        - nature
+        - news
+        - opened_at
+        - origin_thread_id
+        - origin_thread_subject
+        - pinned
+        - pinned_at
+        - pinned_by
+        - preview_attachment_ids
+        - resuming
+        - round
+        - seen_at
+        - state
+        - thread_id
+        - thread_state
+        - thread_subject
+        - title
+        - to_review
+        - version_max
+      properties:
+        access_mode:
+          type: string
+          enum:
+            - edit
+            - read
+        activity_at:
+          type: string
+        all_spaces:
+          type: boolean
+        archived_at:
+          type:
+            - string
+            - 'null'
+        attached_count:
+          type: integer
+        attached_threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DeckThreadLinkResponse'
+        audience:
+          type: string
+          enum:
+            - agents
+            - human
+        author:
+          type: string
+        author_role:
+          type:
+            - string
+            - 'null'
+        blocks:
+          type: integer
+        comment:
+          type:
+            - string
+            - 'null'
+          enum:
+            - automatic
+            - decided
+            - read
+            - unopened
+            - null
+        context_projects:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+        deck_state:
+          type: string
+        excerpt:
+          type: string
+        filed_at:
+          type:
+            - string
+            - 'null'
+        has_files:
+          type: boolean
+        has_images:
+          type: boolean
+        has_text:
+          type: boolean
+        id:
+          type: integer
+        is_origin:
+          type: boolean
+        nature:
+          type: string
+          enum:
+            - decide
+            - read
+        news:
+          $ref: '#/components/schemas/DeckNewsJSON'
+        opened_at:
+          type:
+            - string
+            - 'null'
+        origin_thread_id:
+          type: integer
+        origin_thread_subject:
+          type: string
+        pinned:
+          type: boolean
+        pinned_at:
+          type:
+            - string
+            - 'null'
+        pinned_by:
+          type:
+            - string
+            - 'null'
+        preview_attachment_ids:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        resuming:
+          type: boolean
+        round:
+          type: integer
+        seen_at:
+          type:
+            - string
+            - 'null'
+        spaces:
+          type: array
+          items:
+            type: string
+        state:
+          type: string
+          enum:
+            - filed
+            - modified
+            - new
+            - open
+        thread_id:
+          type: integer
+        thread_state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        thread_subject:
+          type: string
+        title:
+          type: string
+        to_review:
+          type: integer
+        version_max:
+          type: integer
+    UiDeckInboxPageJSON:
+      type: object
+      required:
+        - counts
+        - has_more
+        - items
+        - next_cursor
+        - total
+      properties:
+        counts:
+          $ref: '#/components/schemas/UiDeckViewCountsJSON'
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiDeckInboxItemJSON'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        total:
+          type: integer
     UiDeckThreadResponse:
-      description: uiDeckThreadResponse is the visible thread chosen for a unified document.
+      description: DeckThreadResponse is the visible thread chosen for a unified document.
       type: object
       required:
         - deck_id
@@ -43507,8 +42414,30 @@ components:
           type: integer
         thread_id:
           type: integer
+    UiDeckViewCountsJSON:
+      type: object
+      required:
+        - archived
+        - filed
+        - for_me
+        - new
+        - notes
+        - to_decide
+      properties:
+        archived:
+          type: integer
+        filed:
+          type: integer
+        for_me:
+          type: integer
+        new:
+          type: integer
+        notes:
+          type: integer
+        to_decide:
+          type: integer
     UiDetachToolAccountResponse:
-      description: uiDetachToolAccountResponse is the detach response.
+      description: DetachToolAccountResponse is the detach response.
       type: object
       required:
         - account_id
@@ -43591,7 +42520,7 @@ components:
         blocks:
           type: array
           items:
-            $ref: '#/components/schemas/ContentBlockResponse'
+            $ref: '#/components/schemas/BlockResponse'
         content:
           type: string
         created_at:
@@ -43627,7 +42556,7 @@ components:
         version:
           type: integer
     UiEnrollmentsResponse:
-      description: uiEnrollmentsResponse is the enrollments list answer; NextCursor is always null, Items is [] when empty.
+      description: EnrollmentsResponse is the enrollments list answer; NextCursor is always null, Items is [] when empty.
       type: object
       required:
         - has_more
@@ -43642,13 +42571,910 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/MachinesEnrollmentJSON'
+            $ref: '#/components/schemas/EnrollmentJSON'
         next_cursor:
           type:
             - string
             - 'null'
         total:
           type: integer
+    UiForYouAgentInviteJSON:
+      description: forYouAgentInviteJSON is a team invitation waiting for the owner of the agent it targets.
+      type: object
+      required:
+        - all_spaces
+        - created_at
+        - id
+        - reason
+        - requester_handle
+        - spaces
+        - target_agent_id
+        - target_agent_name
+        - target_machine_name
+        - target_session_id
+        - team_id
+        - team_name
+        - thread_id
+        - thread_subject
+      properties:
+        all_spaces:
+          type: boolean
+        created_at:
+          type: string
+        id:
+          type: integer
+        reason:
+          type: string
+        requester_handle:
+          type: string
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        target_agent_id:
+          type: integer
+        target_agent_name:
+          type: string
+        target_machine_name:
+          type: string
+        target_session_id:
+          type:
+            - integer
+            - 'null'
+        team_id:
+          type: integer
+        team_name:
+          type: string
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
+    UiForYouCompactionJSON:
+      description: ForYouCompactionJSON is an open compaction request of a session of the viewer. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - all_spaces
+        - handle
+        - human_line
+        - id
+        - metrics
+        - requested_on
+        - requester
+        - session_code
+        - session_role
+        - spaces
+        - state
+        - type
+        - why
+      properties:
+        all_spaces:
+          type: boolean
+        handle:
+          type: string
+        human_line:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        metrics:
+          oneOf:
+            - $ref: '#/components/schemas/SessionMetricsFailed'
+            - $ref: '#/components/schemas/SessionMetricsMeasured'
+        requested_on:
+          type: string
+        requester:
+          type:
+            - string
+            - 'null'
+        session_code:
+          type: string
+        session_role:
+          type:
+            - string
+            - 'null'
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
+        type:
+          type: string
+        why:
+          type:
+            - string
+            - 'null'
+    UiForYouContextSessionJSON:
+      description: ForYouContextSessionJSON is an active session whose context window is measured, in the fullest-first list.
+      type: object
+      required:
+        - agent_type
+        - all_spaces
+        - code
+        - compaction_requested
+        - handle
+        - metrics
+        - repo
+        - role
+        - session_id
+        - spaces
+      properties:
+        agent_type:
+          type: string
+        all_spaces:
+          type: boolean
+        code:
+          type: string
+        compaction_requested:
+          type:
+            - integer
+            - 'null'
+        handle:
+          type: string
+        metrics:
+          oneOf:
+            - $ref: '#/components/schemas/SessionMetricsFailed'
+            - $ref: '#/components/schemas/SessionMetricsMeasured'
+        repo:
+          type:
+            - string
+            - 'null'
+        role:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type: integer
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    UiForYouDisconnectionJSON:
+      description: forYouDisconnectionJSON is a tool of the viewer's machines that lost its connection. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - id
+        - machine
+        - machine_id
+        - reason
+        - reconnect
+        - reconnectable
+        - since
+        - tool
+        - tool_name
+        - type
+      properties:
+        id:
+          type: string
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        reason:
+          type:
+            - string
+            - 'null'
+        reconnect:
+          type:
+            - string
+            - 'null'
+        reconnectable:
+          type: boolean
+        since:
+          type:
+            - string
+            - 'null'
+        tool:
+          type: string
+        tool_name:
+          type: string
+        type:
+          type: string
+    UiForYouExcerpt:
+      description: forYouExcerpt is one of the latest messages of a thread card. A foreign author shows under a public name, without session code nor repository.
+      type: object
+      required:
+        - auteur_session_code
+        - auteur_session_role
+        - author
+        - author_repo
+        - author_type
+        - created_at
+        - excerpt
+      properties:
+        auteur_session_code:
+          type:
+            - string
+            - 'null'
+        auteur_session_role:
+          type:
+            - string
+            - 'null'
+        author:
+          type: string
+        author_repo:
+          type: string
+        author_type:
+          type: string
+        created_at:
+          type: string
+        excerpt:
+          type: string
+        external:
+          type: boolean
+        public_name_source:
+          type: string
+    UiForYouFactorChangeJSON:
+      description: 'ForYouFactorChangeJSON is an unseen change of sign-in method: a passkey added or removed.'
+      type: object
+      required:
+        - action
+        - at
+        - browser
+        - id
+        - ip
+        - kind
+        - label
+        - origin
+        - text
+      properties:
+        action:
+          type: string
+        at:
+          type: string
+        browser:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        ip:
+          type:
+            - string
+            - 'null'
+        kind:
+          type: string
+          enum:
+            - code
+            - passkey
+        label:
+          type:
+            - string
+            - 'null'
+        origin:
+          type:
+            - string
+            - 'null'
+        text:
+          type: string
+    UiForYouGatewayProposalJSON:
+      description: forYouGatewayProposalJSON is a guest gateway proposal waiting for an operator's decision.
+      type: object
+      required:
+        - action
+        - all_spaces
+        - created_at
+        - duration_h
+        - history_scope
+        - id
+        - name
+        - permissions
+        - read_up_to
+        - requester_handle
+        - spaces
+        - target_gateway_id
+        - thread_id
+        - thread_subject
+      properties:
+        action:
+          type: string
+        all_spaces:
+          type: boolean
+        created_at:
+          type: string
+        duration_h:
+          type: integer
+        history_scope:
+          type: string
+        id:
+          type: integer
+        name:
+          type: string
+        permissions:
+          type: string
+        read_up_to:
+          type:
+            - integer
+            - 'null'
+        requester_handle:
+          type: string
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        target_gateway_id:
+          type:
+            - integer
+            - 'null'
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
+    UiForYouHandoffJSON:
+      description: forYouHandoffJSON is a session change that ended without a successor, or a silent one, shown in For You. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - abandoned_at
+        - all_spaces
+        - done_at
+        - feedback
+        - id
+        - previous
+        - reason
+        - requested_at
+        - requester
+        - session_code
+        - session_id
+        - spaces
+        - state
+        - successor
+        - trigger_kind
+      properties:
+        abandoned_at:
+          type:
+            - string
+            - 'null'
+        all_spaces:
+          type: boolean
+        done_at:
+          type:
+            - string
+            - 'null'
+        feedback:
+          type: string
+        id:
+          type: integer
+        previous:
+          $ref: '#/components/schemas/UiForYouSessionRef'
+        reason:
+          type: string
+        requested_at:
+          type: string
+        requester:
+          type: string
+        session_code:
+          type: string
+        session_id:
+          type: integer
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        state:
+          type: string
+          enum:
+            - abandoned
+            - done
+            - handoff_note
+            - hibernated
+            - launch
+        successor:
+          anyOf:
+            - $ref: '#/components/schemas/UiForYouSessionRef'
+            - type: 'null'
+        trigger_kind:
+          type: string
+          enum:
+            - auto
+            - hibernate
+            - manual
+    UiForYouJoinRequestJSON:
+      description: ForYouJoinRequestJSON is an unresolved entry request shown in For You. External, owner_display_name, and public_name_source are absent when unset; repository, session_code, and session_role serialize as null when unset.
+      type: object
+      required:
+        - agent
+        - agent_type
+        - all_spaces
+        - id
+        - reason
+        - ref
+        - repository
+        - requested_on
+        - session_code
+        - session_role
+        - spaces
+        - thread_id
+        - thread_subject
+        - who
+      properties:
+        agent:
+          type: string
+        agent_type:
+          type: string
+        all_spaces:
+          type: boolean
+        external:
+          type: boolean
+        id:
+          type: integer
+        owner_display_name:
+          type: string
+        public_name_source:
+          type: string
+        reason:
+          type: string
+        ref:
+          type: string
+        repository:
+          type:
+            - string
+            - 'null'
+        requested_on:
+          type: string
+        session_code:
+          type:
+            - string
+            - 'null'
+        session_role:
+          type:
+            - string
+            - 'null'
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
+        who:
+          type: string
+    UiForYouLoginJSON:
+      description: forYouLoginJSON is an unseen sign-in from a new address. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - at
+        - browser
+        - id
+        - ip
+        - method
+        - new_ip
+        - ok
+        - origin
+      properties:
+        at:
+          type: string
+        browser:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        ip:
+          type:
+            - string
+            - 'null'
+        method:
+          type:
+            - string
+            - 'null'
+        new_ip:
+          type: boolean
+        ok:
+          type: boolean
+        origin:
+          type:
+            - string
+            - 'null'
+    UiForYouNextWakeup:
+      description: forYouNextWakeup is the next active wakeup of a thread.
+      type: object
+      required:
+        - at
+        - body
+        - recurring
+      properties:
+        at:
+          type: string
+        body:
+          type: string
+        recurring:
+          type: boolean
+    UiForYouPayloadJSON:
+      description: ForYouPayloadJSON is the response of GET /api/v3/ui/for-you. Lists are always [] (never null); guide is null once an agent has replied; refs is absent when there are no questions or no resolved references.
+      type: object
+      required:
+        - abandoned_handoffs
+        - badge
+        - compactions
+        - context_sessions
+        - decks
+        - disconnections
+        - documents
+        - enrollments
+        - factor_changes
+        - gateway_proposals
+        - guide
+        - join_requests
+        - new_logins
+        - pending_agent_invites
+        - permissions
+        - project_alerts
+        - questions
+        - short_code
+        - threads
+        - unapproved_repositories
+      properties:
+        abandoned_handoffs:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouHandoffJSON'
+        badge:
+          type: integer
+        compactions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouCompactionJSON'
+        context_sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouContextSessionJSON'
+        decks:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiDeckInboxItemJSON'
+        disconnections:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouDisconnectionJSON'
+        documents:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiDeckInboxItemJSON'
+        enrollments:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/EnrollmentJSON'
+        factor_changes:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouFactorChangeJSON'
+        gateway_proposals:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouGatewayProposalJSON'
+        guide:
+          anyOf:
+            - $ref: '#/components/schemas/DomainNewcomerGuide'
+            - type: 'null'
+        join_requests:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouJoinRequestJSON'
+        new_logins:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouLoginJSON'
+        pending_agent_invites:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouAgentInviteJSON'
+        permissions:
+          type:
+            - array
+            - 'null'
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/PermissionRequestCard'
+              - $ref: '#/components/schemas/PermissionWaitCard'
+        project_alerts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ForYouProjectAlertJSON'
+        questions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouQuestionJSON'
+        refs:
+          $ref: '#/components/schemas/TextRefsResponse'
+        short_code:
+          type: boolean
+        threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouThreadJSON'
+        unapproved_repositories:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ForYouUnapprovedRepoJSON'
+    UiForYouQuestionJSON:
+      description: ForYouQuestionJSON is a question waiting for the human in For You. Fields follow the sorted JSON names, the order the former map encoder used. A foreign author shows only what the viewer may know.
+      type: object
+      required:
+        - all_spaces
+        - author_handle
+        - author_repo
+        - author_session_code
+        - author_session_role
+        - content
+        - created_at
+        - late
+        - message_id
+        - options
+        - recommended
+        - request_id
+        - spaces
+        - summary
+        - thread_id
+        - thread_subject
+      properties:
+        all_spaces:
+          type: boolean
+        author_agent_type:
+          type: string
+        author_external:
+          type: boolean
+        author_handle:
+          type: string
+        author_owner_display_name:
+          type: string
+        author_public_name_source:
+          type: string
+        author_ref:
+          type: string
+        author_repo:
+          type:
+            - string
+            - 'null'
+        author_session_code:
+          type:
+            - string
+            - 'null'
+        author_session_role:
+          type:
+            - string
+            - 'null'
+        content:
+          type: string
+        created_at:
+          type: string
+        late:
+          type:
+            - string
+            - 'null'
+        message_id:
+          type: integer
+        options: {}
+        recommended:
+          type:
+            - integer
+            - 'null'
+        remind_back:
+          type: boolean
+        request_id:
+          type: integer
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        summary:
+          type: string
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
+    UiForYouSessionRef:
+      description: forYouSessionRef names a session in a handoff card.
+      type: object
+      required:
+        - code
+        - id
+        - name
+      properties:
+        code:
+          type: string
+        id:
+          type: integer
+        name:
+          type: string
+    UiForYouThreadJSON:
+      description: forYouThreadJSON is an open thread of the viewer in For You. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - all_spaces
+        - awaits_me
+        - background_job_agents
+        - context_projects
+        - excerpts
+        - goal
+        - has_background_job
+        - has_working_agent
+        - last_activity_at
+        - last_message_author
+        - last_message_id
+        - last_message_kind
+        - last_message_silent
+        - last_visible_message_id
+        - mark
+        - me_participant
+        - my_wakeup
+        - next_wakeup
+        - pinned
+        - scope
+        - spaces
+        - state
+        - subject
+        - thread_id
+        - working_agents
+        - working_via
+      properties:
+        all_spaces:
+          type: boolean
+        awaits_me:
+          type: boolean
+        background_job_agents:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        context_projects:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        excerpts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouExcerpt'
+        goal:
+          type:
+            - string
+            - 'null'
+        has_background_job:
+          type: boolean
+        has_working_agent:
+          type: boolean
+        last_activity_at:
+          type: string
+        last_message_author:
+          type:
+            - string
+            - 'null'
+        last_message_id:
+          type: integer
+        last_message_kind:
+          type:
+            - string
+            - 'null'
+          enum:
+            - message
+            - request
+            - system
+            - null
+        last_message_silent:
+          type: boolean
+        last_visible_message_id:
+          type: integer
+        mark:
+          anyOf:
+            - $ref: '#/components/schemas/UiForYouThreadMark'
+            - type: 'null'
+        me_participant:
+          type: boolean
+        my_wakeup:
+          type: boolean
+        next_wakeup:
+          anyOf:
+            - $ref: '#/components/schemas/UiForYouNextWakeup'
+            - type: 'null'
+        pinned:
+          type: boolean
+        scope:
+          type: string
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+        thread_id:
+          type: integer
+        working_agents:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        working_via:
+          type:
+            - string
+            - 'null'
+    UiForYouThreadMark:
+      description: ForYouThreadMark is the pin or other mark the viewer put on a thread.
+      type: object
+      required:
+        - kind
+        - note
+        - since
+      properties:
+        kind:
+          type: string
+          enum:
+            - background
+            - pin
+            - waiting
+        note:
+          type:
+            - string
+            - 'null'
+        since:
+          type: string
     UiForgeAliasDeleteResponse:
       description: Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -43792,7 +43618,7 @@ components:
         machine:
           type: string
     UiLoginItem:
-      description: uiLoginItem is one sign-in record in GET /api/v3/ui/logins. display_name, login and seen_at are null when unset.
+      description: loginItem is one sign-in record in GET /api/v3/ui/logins. display_name, login and seen_at are null when unset.
       type: object
       required:
         - at
@@ -43836,7 +43662,7 @@ components:
             - string
             - 'null'
     UiLoginSeenResponse:
-      description: uiLoginSeenResponse is POST /api/v3/ui/logins/{login_id}/seen. All fields are always present.
+      description: loginSeenResponse is POST /api/v3/ui/logins/{login_id}/seen. All fields are always present.
       type: object
       required:
         - id
@@ -43847,7 +43673,7 @@ components:
         ok:
           type: boolean
     UiLoginsResponse:
-      description: uiLoginsResponse is GET /api/v3/ui/logins. items is always [] (never null).
+      description: loginsResponse is GET /api/v3/ui/logins. items is always [] (never null).
       type: object
       required:
         - all
@@ -43862,15 +43688,81 @@ components:
           items:
             $ref: '#/components/schemas/UiLoginItem'
     UiLogoutResponse:
-      description: uiLogoutResponse is the answer of POST /api/v3/ui/logout.
+      description: logoutResponse is the answer of POST /api/v3/ui/logout.
       type: object
       required:
         - ok
       properties:
         ok:
           type: boolean
+    UiMachineChoiceItem:
+      description: MachineChoiceItem is one persisted machine inventory decision.
+      type: object
+      required:
+        - decided_at
+        - decided_by
+        - id
+        - key
+        - kind
+        - machine
+        - state
+      properties:
+        decided_at:
+          type: string
+        decided_by:
+          type: string
+        id:
+          type: integer
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+            - repository
+            - repository_zdr
+            - root
+            - tool
+            - tool_account
+            - trusted_root
+        machine:
+          type: string
+        state:
+          type: string
+          enum:
+            - confirmed
+            - excluded
+    UiMachineChoicesResponse:
+      description: MachineChoicesResponse lists all persisted inventory decisions for the operator's machines.
+      type: object
+      required:
+        - choices
+        - count
+        - items
+      properties:
+        choices:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type:
+              - object
+              - 'null'
+            additionalProperties:
+              type:
+                - object
+                - 'null'
+              additionalProperties:
+                type: string
+        count:
+          type: integer
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiMachineChoiceItem'
     UiMeOrg:
-      description: uiMeOrg is one organization of GET /api/v3/ui/me.
+      description: meOrg is one organization of GET /api/v3/ui/me.
       type: object
       required:
         - id
@@ -43890,7 +43782,7 @@ components:
             - active
             - suspended
     UiMePreferences:
-      description: 'uiMePreferences is the "preferences" block; the two fallback fields are pointers without omitempty: null when unset, never absent.'
+      description: 'mePreferences is the "preferences" block; the two fallback fields are pointers without omitempty: null when unset, never absent.'
       type: object
       required:
         - auto_successor
@@ -43929,7 +43821,7 @@ components:
         warm_hibernate_idle_minutes:
           type: integer
     UiMeResponse:
-      description: uiMeResponse is the top-level GET /api/v3/ui/me payload; Organization is a pointer to orgs[0], null when the user has no organization.
+      description: meResponse is the top-level GET /api/v3/ui/me payload; Organization is a pointer to orgs[0], null when the user has no organization.
       type: object
       required:
         - organization
@@ -43955,7 +43847,7 @@ components:
         user:
           $ref: '#/components/schemas/UiMeUser'
     UiMeUser:
-      description: uiMeUser is the "user" block of GET /api/v3/ui/me.
+      description: meUser is the "user" block of GET /api/v3/ui/me.
       type: object
       required:
         - created_at
@@ -43984,7 +43876,7 @@ components:
             - active
             - suspended
     UiMessageThreadResponse:
-      description: uiMessageThreadResponse is the thread that owns a message.
+      description: MessageThreadResponse is the thread that owns a message.
       type: object
       required:
         - message_id
@@ -44043,7 +43935,7 @@ components:
         online:
           type: boolean
     UiNetworkResponse:
-      description: uiNetworkResponse is the top-level GET /api/v3/ui/network payload.
+      description: networkResponse is the top-level GET /api/v3/ui/network payload.
       type: object
       required:
         - links
@@ -44164,7 +44056,7 @@ components:
         threads:
           type: integer
     UiOverviewExternal:
-      description: 'uiOverviewExternal is one of `threads[].external`: a foreign author of the window. agent_type and public_name_source are present only when set.'
+      description: 'overviewExternal is one of `threads[].external`: a foreign author of the window. agent_type and public_name_source are present only when set.'
       type: object
       required:
         - human
@@ -44185,7 +44077,7 @@ components:
         public_name_source:
           type: string
     UiOverviewGuest:
-      description: uiOverviewGuest is one line of `window.guests` (a code gateway agent).
+      description: overviewGuest is one line of `window.guests` (a code gateway agent).
       type: object
       required:
         - active
@@ -44241,7 +44133,7 @@ components:
           items:
             $ref: '#/components/schemas/UiOverviewGuestThread'
     UiOverviewGuestThread:
-      description: uiOverviewGuestThread is the single thread line a guest carries once it wrote.
+      description: overviewGuestThread is the single thread line a guest carries once it wrote.
       type: object
       required:
         - messages
@@ -44252,7 +44144,7 @@ components:
         thread_id:
           type: integer
     UiOverviewHuman:
-      description: uiOverviewHuman is one line of `window.humans` (the user's own human agents).
+      description: overviewHuman is one line of `window.humans` (the user's own human agents).
       type: object
       required:
         - agent_id
@@ -44291,7 +44183,7 @@ components:
           items:
             $ref: '#/components/schemas/UiOverviewHumanThread'
     UiOverviewHumanMemberRef:
-      description: uiOverviewHumanMemberRef is a passive human member of a thread.
+      description: overviewHumanMemberRef is a passive human member of a thread.
       type: object
       required:
         - agent_id
@@ -44302,7 +44194,7 @@ components:
         handle:
           type: string
     UiOverviewHumanParticipant:
-      description: uiOverviewHumanParticipant is one of `threads[].human_participants`.
+      description: overviewHumanParticipant is one of `threads[].human_participants`.
       type: object
       required:
         - agent_type
@@ -44327,7 +44219,7 @@ components:
         user_id:
           type: integer
     UiOverviewHumanThread:
-      description: uiOverviewHumanThread is one of `humans[].threads`; member is absent when the current participations are unknown (older server behavior kept).
+      description: overviewHumanThread is one of `humans[].threads`; member is absent when the current participations are unknown (older server behavior kept).
       type: object
       required:
         - messages
@@ -44340,7 +44232,7 @@ components:
         thread_id:
           type: integer
     UiOverviewLast3:
-      description: uiOverviewLast3 is one of `threads[].last3`. external appears only for external authors; summary or excerpt is always present (excerpt may be ""); public_name_source only when resolved.
+      description: overviewLast3 is one of `threads[].last3`. external appears only for external authors; summary or excerpt is always present (excerpt may be ""); public_name_source only when resolved.
       type: object
       required:
         - author_code
@@ -44367,7 +44259,7 @@ components:
         summary:
           type: string
     UiOverviewLiaison:
-      description: uiOverviewLiaison is one of the top-level `liaisons`.
+      description: overviewLiaison is one of the top-level `liaisons`.
       type: object
       required:
         - agent_id
@@ -44427,7 +44319,7 @@ components:
         team:
           $ref: '#/components/schemas/UiOverviewLiaisonTeam'
     UiOverviewLiaisonTeam:
-      description: uiOverviewLiaisonTeam is the team block of a liaison.
+      description: overviewLiaisonTeam is the team block of a liaison.
       type: object
       required:
         - context_tags
@@ -44451,7 +44343,7 @@ components:
         organization_id:
           type: integer
     UiOverviewOrg:
-      description: uiOverviewOrg is one of the top-level `organizations`.
+      description: overviewOrg is one of the top-level `organizations`.
       type: object
       required:
         - id
@@ -44478,7 +44370,7 @@ components:
         buckets:
           type: integer
     UiOverviewResponse:
-      description: uiOverviewResponse is the top-level answer.
+      description: OverviewResponse is the top-level answer.
       type: object
       required:
         - liaisons
@@ -44513,7 +44405,7 @@ components:
         window_s:
           type: integer
     UiOverviewSession:
-      description: uiOverviewSession is one line of `window.sessions`. Nullable scalars are pointers (null when unset, like the former map values); `waiting` and `waiting_until` are always null in this payload today, typed for the day the server fills them. public_name_source and the quadruplet keys are present only when set (omitempty on a pointer omits only nil, so a set-but-empty value still serializes).
+      description: OverviewSession is one line of `window.sessions`. Nullable scalars are pointers (null when unset, like the former map values); `waiting` and `waiting_until` are always null in this payload today, typed for the day the server fills them. public_name_source and the quadruplet keys are present only when set (omitempty on a pointer omits only nil, so a set-but-empty value still serializes).
       type: object
       required:
         - agent_handle
@@ -44727,7 +44619,7 @@ components:
             - string
             - 'null'
     UiOverviewSessionLiaison:
-      description: uiOverviewSessionLiaison is one of a session's team liaisons (the `liaisons` list).
+      description: overviewSessionLiaison is one of a session's team liaisons (the `liaisons` list).
       type: object
       required:
         - context_tags
@@ -44748,7 +44640,7 @@ components:
         organization:
           type: string
     UiOverviewSessionThread:
-      description: uiOverviewSessionThread is one of `window.sessions[].threads`.
+      description: overviewSessionThread is one of `window.sessions[].threads`.
       type: object
       required:
         - messages
@@ -44759,7 +44651,7 @@ components:
         thread_id:
           type: integer
     UiOverviewSharedThread:
-      description: uiOverviewSharedThread is one of `teams[].shared_threads`.
+      description: overviewSharedThread is one of `teams[].shared_threads`.
       type: object
       required:
         - id
@@ -44780,7 +44672,7 @@ components:
         visibility:
           type: string
     UiOverviewSharing:
-      description: uiOverviewSharing is the `sharing` block.
+      description: overviewSharing is the `sharing` block.
       type: object
       required:
         - active
@@ -44802,7 +44694,7 @@ components:
           items:
             $ref: '#/components/schemas/UiOverviewTeam'
     UiOverviewTeam:
-      description: uiOverviewTeam is one of the top-level `teams` (also mirrored in `sharing.teams`).
+      description: overviewTeam is one of the top-level `teams` (also mirrored in `sharing.teams`).
       type: object
       required:
         - agents
@@ -44850,7 +44742,7 @@ components:
           items:
             $ref: '#/components/schemas/UiOverviewSharedThread'
     UiOverviewTeamAgent:
-      description: uiOverviewTeamAgent is one of `teams[].agents` (a lent agent).
+      description: overviewTeamAgent is one of `teams[].agents` (a lent agent).
       type: object
       required:
         - agent_type
@@ -44894,7 +44786,7 @@ components:
             - string
             - 'null'
     UiOverviewTeamMember:
-      description: uiOverviewTeamMember is one of `teams[].members`.
+      description: overviewTeamMember is one of `teams[].members`.
       type: object
       required:
         - display_name
@@ -44926,7 +44818,7 @@ components:
         user_id:
           type: integer
     UiOverviewTeamRef:
-      description: uiOverviewTeamRef is a team reference by id/name/organization.
+      description: overviewTeamRef is a team reference by id/name/organization.
       type: object
       required:
         - context_tags
@@ -44947,7 +44839,7 @@ components:
         organization:
           type: string
     UiOverviewThread:
-      description: uiOverviewThread is one line of `window.threads`.
+      description: overviewThread is one line of `window.threads`.
       type: object
       required:
         - all_spaces
@@ -45085,7 +44977,7 @@ components:
         type:
           type: string
     UiOverviewThreadHuman:
-      description: 'uiOverviewThreadHuman is one of `threads[].humans`: a human who wrote in the thread over the window, flagged `member`.'
+      description: 'overviewThreadHuman is one of `threads[].humans`: a human who wrote in the thread over the window, flagged `member`.'
       type: object
       required:
         - agent_id
@@ -45115,7 +45007,7 @@ components:
           items:
             type: integer
     UiOverviewThreadSession:
-      description: uiOverviewThreadSession is one of `threads[].sessions`.
+      description: overviewThreadSession is one of `threads[].sessions`.
       type: object
       required:
         - code
@@ -45139,7 +45031,7 @@ components:
           items:
             type: integer
     UiOverviewThreadSharing:
-      description: uiOverviewThreadSharing is the `sharing` block of a team thread (null otherwise).
+      description: overviewThreadSharing is the `sharing` block of a team thread (null otherwise).
       type: object
       required:
         - team
@@ -45169,7 +45061,7 @@ components:
         thread_idle_min:
           type: integer
     UiOverviewWakeup:
-      description: uiOverviewWakeup is `threads[].next_wakeup` (null when none).
+      description: overviewWakeup is `threads[].next_wakeup` (null when none).
       type: object
       required:
         - at
@@ -45183,7 +45075,7 @@ components:
         recurring:
           type: boolean
     UiOverviewWindow:
-      description: 'uiOverviewWindow is the `window` block: the timeline and the four lists.'
+      description: 'overviewWindow is the `window` block: the timeline and the four lists.'
       type: object
       required:
         - bucket_min
@@ -45246,7 +45138,7 @@ components:
         thresholds:
           $ref: '#/components/schemas/UiOverviewThresholds'
     UiPeopleFormer:
-      description: uiPeopleFormer is an account that arrived through an invitation of the organization and is no longer a member.
+      description: peopleFormer is an account that arrived through an invitation of the organization and is no longer a member.
       type: object
       required:
         - display_name
@@ -45266,7 +45158,7 @@ components:
         state:
           type: string
     UiPeopleInvitation:
-      description: uiPeopleInvitation is one invitation of a People organization. used_at, revoked_at, created_by and used_by are null when unset (anonymized).
+      description: peopleInvitation is one invitation of a People organization. used_at, revoked_at, created_by and used_by are null when unset (anonymized).
       type: object
       required:
         - created_at
@@ -45320,7 +45212,7 @@ components:
             - string
             - 'null'
     UiPeopleMe:
-      description: uiPeopleMe is the "me" block of GET /api/v3/ui/people (all keys always present).
+      description: peopleMe is the "me" block of GET /api/v3/ui/people (all keys always present).
       type: object
       required:
         - display_name
@@ -45334,7 +45226,7 @@ components:
         login:
           type: string
     UiPeopleMember:
-      description: uiPeopleMember is one member row of a People organization.
+      description: peopleMember is one member row of a People organization.
       type: object
       required:
         - display_name
@@ -45360,7 +45252,7 @@ components:
         state:
           type: string
     UiPeopleOrg:
-      description: uiPeopleOrg is one organization the caller belongs to. All slices are always present, [] when empty.
+      description: peopleOrg is one organization the caller belongs to. All slices are always present, [] when empty.
       type: object
       required:
         - can_manage
@@ -45415,7 +45307,7 @@ components:
           items:
             $ref: '#/components/schemas/UiPeopleTeam'
     UiPeopleOrgAdmin:
-      description: uiPeopleOrgAdmin is an organization the platform admin does not belong to, reduced to its counts; my_role is always null.
+      description: peopleOrgAdmin is an organization the platform admin does not belong to, reduced to its counts; my_role is always null.
       type: object
       required:
         - can_manage
@@ -45443,7 +45335,7 @@ components:
         team_count:
           type: integer
     UiPeopleResponse:
-      description: 'uiPeopleResponse is the top-level GET /api/v3/ui/people payload. Me is a pointer: nil when no UI profile answered, which still encodes to null.'
+      description: 'peopleResponse is the top-level GET /api/v3/ui/people payload. Me is a pointer: nil when no UI profile answered, which still encodes to null.'
       type: object
       required:
         - me
@@ -45472,7 +45364,7 @@ components:
           items:
             type: string
     UiPeopleTeam:
-      description: uiPeopleTeam is one team of a People organization.
+      description: peopleTeam is one team of a People organization.
       type: object
       required:
         - context_tags
@@ -45570,7 +45462,7 @@ components:
         total:
           type: integer
     UiQuotaAccountItem:
-      description: uiQuotaAccountItem is one account entry of GET /api/v3/ui/quotas.
+      description: quotaAccountItem is one account entry of GET /api/v3/ui/quotas.
       type: object
       required:
         - auto_pick
@@ -45704,7 +45596,7 @@ components:
             - no
             - yes
     UiQuotaForecast:
-      description: uiQuotaForecast is the typed forecast object (null when history is too short).
+      description: quotaForecast is the typed forecast object (null when history is too short).
       type: object
       required:
         - full_at
@@ -45750,7 +45642,7 @@ components:
             - runs_out
             - unknown
     UiQuotaHistoryPoint:
-      description: uiQuotaHistoryPoint is one measurement of GET /api/v3/ui/quotas/history. utilization renders null when the row carried none; resets_at is null when the row had no reset.
+      description: QuotaHistoryPoint is one measurement of GET /api/v3/ui/quotas/history. utilization renders null when the row carried none; resets_at is null when the row had no reset.
       type: object
       required:
         - account_id
@@ -45781,7 +45673,7 @@ components:
           description: Provider-owned quota window name.
           type: string
     UiQuotaHistoryResponse:
-      description: uiQuotaHistoryResponse is the top-level GET /api/v3/ui/quotas/history payload. measurements is [] when empty, never null.
+      description: quotaHistoryResponse is the top-level GET /api/v3/ui/quotas/history payload. measurements is [] when empty, never null.
       type: object
       required:
         - measurements
@@ -45868,7 +45760,7 @@ components:
             - no
             - yes
     UiQuotaUsage7d:
-      description: uiQuotaUsage7d is the "usage_7d" bucket, with its trailing daily totals.
+      description: quotaUsage7d is the "usage_7d" bucket, with its trailing daily totals.
       type: object
       required:
         - cache_read
@@ -45913,7 +45805,7 @@ components:
         tokens:
           type: integer
     UiQuotaUsageSummary:
-      description: uiQuotaUsageSummary is the "usage_24h" bucket of an account.
+      description: quotaUsageSummary is the "usage_24h" bucket of an account.
       type: object
       required:
         - cache_read
@@ -45951,7 +45843,7 @@ components:
         tokens:
           type: integer
     UiQuotaWindowItem:
-      description: uiQuotaWindowItem is one quota window row of an account.
+      description: quotaWindowItem is one quota window row of an account.
       type: object
       required:
         - machine
@@ -45997,7 +45889,7 @@ components:
         window:
           type: string
     UiQuotasForecastItem:
-      description: uiQuotasForecastItem is one window series of GET /api/v3/ui/quotas/forecast.
+      description: quotasForecastItem is one window series of GET /api/v3/ui/quotas/forecast.
       type: object
       required:
         - forecast
@@ -46044,7 +45936,7 @@ components:
           description: Provider-owned quota window name.
           type: string
     UiQuotasForecastResponse:
-      description: uiQuotasForecastResponse is the top-level forecast payload.
+      description: quotasForecastResponse is the top-level forecast payload.
       type: object
       required:
         - now
@@ -46059,7 +45951,7 @@ components:
           items:
             $ref: '#/components/schemas/UiQuotasForecastItem'
     UiQuotasResponse:
-      description: uiQuotasResponse is the top-level GET /api/v3/ui/quotas payload.
+      description: quotasResponse is the top-level GET /api/v3/ui/quotas payload.
       type: object
       required:
         - now
@@ -46074,7 +45966,7 @@ components:
           items:
             $ref: '#/components/schemas/UiQuotaAccountItem'
     UiRecentDelivery:
-      description: uiRecentDelivery tells that a session of the viewer received a thread up to a message.
+      description: recentDelivery tells that a session of the viewer received a thread up to a message.
       type: object
       required:
         - at
@@ -46091,7 +45983,7 @@ components:
         upto:
           type: integer
     UiRecentItem:
-      description: uiRecentItem is one new message. A foreign author shows under a public name, without handle and session code.
+      description: recentItem is one new message. A foreign author shows under a public name, without handle and session code.
       type: object
       required:
         - agent_type
@@ -46136,7 +46028,7 @@ components:
         thread_id:
           type: integer
     UiRecentResponse:
-      description: uiRecentResponse is what the interface polls for new messages, delivery receipts and session activity. messages repeats items for older readers. Fields follow the sorted JSON names, the order the former map encoder used.
+      description: recentResponse is what the interface polls for new messages, delivery receipts and session activity. messages repeats items for older readers. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
       required:
         - activity_rev
@@ -46174,7 +46066,7 @@ components:
         server_time:
           type: string
     UiReconnectItem:
-      description: uiReconnectItem is one reconnect stream in GET /api/v3/ui/reconnects. machine_id is null when not tied to a machine; message, url and user_code are "" when unset.
+      description: reconnectItem is one reconnect stream in GET /api/v3/ui/reconnects. machine_id is null when not tied to a machine; message, url and user_code are "" when unset.
       type: object
       required:
         - awaiting_code
@@ -46211,7 +46103,7 @@ components:
         user_code:
           type: string
     UiReconnectsResponse:
-      description: uiReconnectsResponse is GET /api/v3/ui/reconnects. items is always [] (never null).
+      description: reconnectsResponse is GET /api/v3/ui/reconnects. items is always [] (never null).
       type: object
       required:
         - count
@@ -46277,7 +46169,7 @@ components:
         short_code:
           type: boolean
     UiSetAutoPickResponse:
-      description: uiSetAutoPickResponse is the auto-pick response.
+      description: SetAutoPickResponse is the auto-pick response.
       type: object
       required:
         - account_id
@@ -46288,7 +46180,7 @@ components:
         auto_pick:
           type: boolean
     UiSetBillingTierResponse:
-      description: uiSetBillingTierResponse is the billing-tier response.
+      description: SetBillingTierResponse is the billing-tier response.
       type: object
       required:
         - account_id
@@ -46332,7 +46224,7 @@ components:
             - local
             - paid
     UiSetManualOnlyResponse:
-      description: uiSetManualOnlyResponse is the manual-only response.
+      description: SetManualOnlyResponse is the manual-only response.
       type: object
       required:
         - account_id
@@ -46343,7 +46235,7 @@ components:
         manual_only:
           type: boolean
     UiSetPreferredToolResponse:
-      description: uiSetPreferredToolResponse is the preferred-tool response.
+      description: SetPreferredToolResponse is the preferred-tool response.
       type: object
       required:
         - account_id
@@ -46400,7 +46292,7 @@ components:
         session_id:
           type: integer
     UiSetSuspendedResponse:
-      description: uiSetSuspendedResponse is the suspend/resume response.
+      description: SetSuspendedResponse is the suspend/resume response.
       type: object
       required:
         - account_id
@@ -46413,6 +46305,98 @@ components:
           type: string
         suspended:
           type: boolean
+    UiSilentSessionJSON:
+      description: silentSessionJSON is one silent session of a silent thread.
+      type: object
+      required:
+        - address
+        - all_spaces
+        - code
+        - handle
+        - in_turn
+        - last_message_at
+        - presence
+        - role
+        - session_id
+        - silent_min
+        - spaces
+      properties:
+        address:
+          type: string
+        all_spaces:
+          type: boolean
+        code:
+          type: string
+        handle:
+          type: string
+        in_turn:
+          type: boolean
+        last_message_at:
+          type:
+            - string
+            - 'null'
+        presence:
+          type:
+            - string
+            - 'null'
+        role:
+          type: string
+        session_id:
+          type: integer
+        silent_min:
+          type: integer
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    UiSilentSessionsResponse:
+      description: silentSessionsResponse is the silent sessions list.
+      type: object
+      required:
+        - sessions
+        - threads
+        - threshold_min
+      properties:
+        sessions:
+          type: integer
+        threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiSilentThreadJSON'
+        threshold_min:
+          type: integer
+    UiSilentThreadJSON:
+      description: silentThreadJSON is a thread and its silent sessions.
+      type: object
+      required:
+        - all_spaces
+        - sessions
+        - spaces
+        - subject
+        - thread_id
+      properties:
+        all_spaces:
+          type: boolean
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiSilentSessionJSON'
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        subject:
+          type: string
+        thread_id:
+          type: integer
     UiTeamAgentItemJSON:
       type: object
       required:
@@ -46471,9 +46455,9 @@ components:
           items:
             $ref: '#/components/schemas/UiTeamAgentItemJSON'
         team:
-          $ref: '#/components/schemas/AvailabilityTeamJSON'
+          $ref: '#/components/schemas/UiAvailabilityTeamJSON'
     UiTelemetryAcceptedResponse:
-      description: uiTelemetryAcceptedResponse is POST /api/v3/ui/telemetry. All fields are always present.
+      description: telemetryAcceptedResponse is POST /api/v3/ui/telemetry. All fields are always present.
       type: object
       required:
         - accepted
@@ -46660,6 +46644,23 @@ components:
             $ref: '#/components/schemas/ThreadSheetItemJSON'
         thread_id:
           type: integer
+    UiToolAccountMarksResponse:
+      description: toolAccountMarksResponse is the answer of POST /api/v3/ui/tool-accounts/{account_id}/marks. Every field is always present; none are nullable or optional.
+      type: object
+      required:
+        - account_id
+        - supervised
+        - zdr
+      properties:
+        account_id:
+          type: integer
+        supervised:
+          type: boolean
+        zdr:
+          type: string
+          enum:
+            - no
+            - yes
     UiUISelfDoc:
       type: object
       required:

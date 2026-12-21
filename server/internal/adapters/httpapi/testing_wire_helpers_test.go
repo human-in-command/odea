@@ -1,12 +1,34 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
 )
+
+func setItemSpaces(item map[string]any, set domain.SpaceSet) {
+	item["spaces"] = httpx.NonNilStrings(set.Keys)
+	item["all_spaces"] = set.AllSpaces
+}
+
+func assertSameJSONValue(t *testing.T, name string, before, after any) {
+	t.Helper()
+	decode := func(v any) any {
+		var out any
+		if err := json.Unmarshal([]byte(wireBytes(t, v)), &out); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return out
+	}
+	if b, a := decode(before), decode(after); !reflect.DeepEqual(b, a) {
+		t.Errorf("%s: JSON changed\nbefore: %s\n after: %s", name, wireBytes(t, before), wireBytes(t, after))
+	}
+}
 
 func wireBytes(t *testing.T, v any) string {
 	t.Helper()

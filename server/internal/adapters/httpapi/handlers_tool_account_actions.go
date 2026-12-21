@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -22,19 +23,6 @@ func (rt *Router) requireToolAccountUI(w http.ResponseWriter, r *http.Request) (
 		return domain.Actor{}, 0, false
 	}
 	return actor, accountID, true
-}
-
-func (rt *Router) ensureUIService(w http.ResponseWriter, r *http.Request) bool {
-	if rt.deps.UI == nil {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
-			http.StatusServiceUnavailable,
-			httpx.CodeServiceUnavailable,
-			"UI service is unavailable.",
-			"Retry when the database is available.",
-		))
-		return false
-	}
-	return true
 }
 
 func (rt *Router) handleUIAttachToolAccount(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +54,7 @@ func (rt *Router) handleUIAttachToolAccount(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, uiAttachToolAccountResponse{
+	httpx.WriteJSON(w, http.StatusOK, uihttp.AttachToolAccountResponse{
 		OK:            true,
 		Attached:      true,
 		Machine:       res.Machine,
@@ -96,7 +84,7 @@ func (rt *Router) handleUIDetachToolAccount(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, uiDetachToolAccountResponse{
+	httpx.WriteJSON(w, http.StatusOK, uihttp.DetachToolAccountResponse{
 		OK:        true,
 		AccountID: accountID,
 		Machine:   mach,
@@ -124,7 +112,7 @@ func (rt *Router) handleUISetToolAccountManualOnly(w http.ResponseWriter, r *htt
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, uiSetManualOnlyResponse{AccountID: accountID, ManualOnly: manualOnly})
+	httpx.WriteJSON(w, http.StatusOK, uihttp.SetManualOnlyResponse{AccountID: accountID, ManualOnly: manualOnly})
 }
 
 func (rt *Router) handleUISetToolAccountAutoPick(w http.ResponseWriter, r *http.Request) {
@@ -147,7 +135,7 @@ func (rt *Router) handleUISetToolAccountAutoPick(w http.ResponseWriter, r *http.
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, uiSetAutoPickResponse{AccountID: accountID, AutoPick: autoPick})
+	httpx.WriteJSON(w, http.StatusOK, uihttp.SetAutoPickResponse{AccountID: accountID, AutoPick: autoPick})
 }
 
 func (rt *Router) handleUISetToolAccountPreferredTool(w http.ResponseWriter, r *http.Request) {
@@ -175,7 +163,7 @@ func (rt *Router) handleUISetToolAccountPreferredTool(w http.ResponseWriter, r *
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, uiSetPreferredToolResponse{
+	httpx.WriteJSON(w, http.StatusOK, uihttp.SetPreferredToolResponse{
 		AccountID:     accountID,
 		PreferredTool: httpx.NullableStrPtr(normTool),
 	})
@@ -223,7 +211,7 @@ func (rt *Router) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, uiSetBillingTierResponse{
+	httpx.WriteJSON(w, http.StatusOK, uihttp.SetBillingTierResponse{
 		AccountID:             res.AccountID,
 		BillingTier:           res.EffectiveTier,
 		DetectedBillingTier:   res.DetectedTier,
@@ -261,7 +249,7 @@ func (rt *Router) handleUISetToolAccountSuspended(w http.ResponseWriter, r *http
 		return
 	}
 	rt.wakeOwnerDeliveries(r.Context(), actor.UserID)
-	httpx.WriteJSON(w, http.StatusOK, uiSetSuspendedResponse{
+	httpx.WriteJSON(w, http.StatusOK, uihttp.SetSuspendedResponse{
 		AccountID: res.AccountID,
 		Provider:  res.Provider,
 		Suspended: res.Suspended,

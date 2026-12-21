@@ -9,6 +9,7 @@ import (
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -30,10 +31,10 @@ func parseUniqueDocumentIDs(r *http.Request) ([]int64, error) {
 	if err := dec.Decode(&body); err != nil {
 		return nil, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid JSON body.", "Provide {\"ids\": [1, 2, ...]}.")
 	}
-	if len(body.IDs) == 0 || len(body.IDs) > deckBatchIDsMax {
+	if len(body.IDs) == 0 || len(body.IDs) > uihttp.DeckBatchIDsMax {
 		return nil, domain.InvalidInput(
 			apiv3.CodeInvalidField,
-			fmt.Sprintf("ids must contain between 1 and %d positive integers.", deckBatchIDsMax),
+			fmt.Sprintf("ids must contain between 1 and %d positive integers.", uihttp.DeckBatchIDsMax),
 			"Provide a non-empty list of document IDs.",
 		)
 	}
@@ -52,13 +53,13 @@ func parseUniqueDocumentIDs(r *http.Request) ([]int64, error) {
 	return unique, nil
 }
 
-func orderKnownDeckItems(wanted []int64, items []deckInboxItem) ([]deckInboxItem, []int64) {
-	byID := make(map[int64]deckInboxItem, len(items))
+func orderKnownDeckItems(wanted []int64, items []uihttp.DeckInboxItem) ([]uihttp.DeckInboxItem, []int64) {
+	byID := make(map[int64]uihttp.DeckInboxItem, len(items))
 	for _, it := range items {
-		byID[it.row.ID] = it
+		byID[it.DeckRowID()] = it
 	}
 	unknown := make([]int64, 0)
-	orderedKnown := make([]deckInboxItem, 0, len(items))
+	orderedKnown := make([]uihttp.DeckInboxItem, 0, len(items))
 	for _, id := range wanted {
 		if it, ok := byID[id]; ok {
 			orderedKnown = append(orderedKnown, it)
@@ -69,9 +70,9 @@ func orderKnownDeckItems(wanted []int64, items []deckInboxItem) ([]deckInboxItem
 	return orderedKnown, unknown
 }
 
-func hasEligibleOpenHumanDeck(orderedKnown []deckInboxItem) bool {
+func hasEligibleOpenHumanDeck(orderedKnown []uihttp.DeckInboxItem) bool {
 	for _, it := range orderedKnown {
-		if it.state != "filed" && it.row.Audience == "human" && it.row.ArchivedAt == nil && it.row.ThreadState == "open" {
+		if it.DeckStateValue() != "filed" && it.DeckAudience() == "human" && it.DeckArchivedAt() == nil && it.DeckThreadState() == "open" {
 			return true
 		}
 	}
@@ -81,7 +82,7 @@ func hasEligibleOpenHumanDeck(orderedKnown []deckInboxItem) bool {
 func (rt *Router) loadFileRemarkPreps(
 	ctx context.Context,
 	actor domain.Actor,
-	orderedKnown []deckInboxItem,
+	orderedKnown []uihttp.DeckInboxItem,
 ) (int64, string, map[int64]fileRemarkPrep, error) {
 	remarkPreps := make(map[int64]fileRemarkPrep)
 	if !hasEligibleOpenHumanDeck(orderedKnown) || rt.deps.Content == nil {
@@ -93,25 +94,25 @@ func (rt *Router) loadFileRemarkPreps(
 	}
 	humanIDs := contenthttp.LoadOperatorHumanAgentIDs(ctx, rt.deps.Content, actor.UserID, humanAgentID)
 	for _, it := range orderedKnown {
-		if it.state == "filed" || it.row.Audience != "human" || it.row.ArchivedAt != nil || it.row.ThreadState != "open" {
+		if it.DeckStateValue() == "filed" || it.DeckAudience() != "human" || it.DeckArchivedAt() != nil || it.DeckThreadState() != "open" {
 			continue
 		}
-		remarks, rErr := contenthttp.LoadOpenHumanDeckRemarks(ctx, rt.deps.Content, it.row.ID, it.row.ThreadID, humanIDs, nil)
+		remarks, rErr := contenthttp.LoadOpenHumanDeckRemarks(ctx, rt.deps.Content, it.DeckRowID(), it.DeckThreadID(), humanIDs, nil)
 		if rErr != nil {
 			return 0, "", nil, rErr
 		}
 		if len(remarks) == 0 {
 			continue
 		}
-		th, thErr := rt.loadThreadForDeckAction(ctx, actor, it.row.ThreadID, true)
+		th, thErr := rt.loadThreadForDeckAction(ctx, actor, it.DeckThreadID(), true)
 		if thErr != nil {
 			continue
 		}
-		deck, dErr := rt.deps.Content.GetDeck(ctx, actor, it.row.ThreadID, it.row.ID, false)
+		deck, dErr := rt.deps.Content.GetDeck(ctx, actor, it.DeckThreadID(), it.DeckRowID(), false)
 		if dErr != nil {
 			continue
 		}
-		remarkPreps[it.row.ID] = fileRemarkPrep{
+		remarkPreps[it.DeckRowID()] = fileRemarkPrep{
 			thread:  th,
 			deck:    deck,
 			remarks: remarks,
@@ -123,7 +124,7 @@ func (rt *Router) loadFileRemarkPreps(
 func (rt *Router) prepareUIFileDocumentInputs(
 	ctx context.Context,
 	actor domain.Actor,
-	orderedKnown []deckInboxItem,
+	orderedKnown []uihttp.DeckInboxItem,
 ) ([]contentapp.UIFileDocumentItem, error) {
 	humanAgentID, whoName, remarkPreps, err := rt.loadFileRemarkPreps(ctx, actor, orderedKnown)
 	if err != nil {
@@ -131,15 +132,15 @@ func (rt *Router) prepareUIFileDocumentInputs(
 	}
 	out := make([]contentapp.UIFileDocumentItem, 0, len(orderedKnown))
 	for _, it := range orderedKnown {
-		notifyImmediate := it.row.Audience == "human" && it.row.ArchivedAt == nil && it.row.ThreadState == "open" && rt.deps.Content != nil
+		notifyImmediate := it.DeckAudience() == "human" && it.DeckArchivedAt() == nil && it.DeckThreadState() == "open" && rt.deps.Content != nil
 		item := contentapp.UIFileDocumentItem{
-			DeckID:          it.row.ID,
-			ThreadID:        it.row.ThreadID,
-			AlreadyFiled:    it.state == "filed",
+			DeckID:          it.DeckRowID(),
+			ThreadID:        it.DeckThreadID(),
+			AlreadyFiled:    it.DeckStateValue() == "filed",
 			NotifyImmediate: notifyImmediate,
 		}
 		if !item.AlreadyFiled {
-			if prep, ok := remarkPreps[it.row.ID]; ok {
+			if prep, ok := remarkPreps[it.DeckRowID()]; ok {
 				item.RecordNotification = true
 				content, eventData, emit := contenthttp.BuildDeckReviewExitMessage(prep.thread.ID, prep.deck, whoName, prep.remarks)
 				if emit {
@@ -301,8 +302,8 @@ func (rt *Router) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Reques
 	takeOutItems := make([]contentapp.UITakeOutDocumentItem, 0, len(orderedKnown))
 	for _, it := range orderedKnown {
 		takeOutItems = append(takeOutItems, contentapp.UITakeOutDocumentItem{
-			DeckID: it.row.ID,
-			State:  it.state,
+			DeckID: it.DeckRowID(),
+			State:  it.DeckStateValue(),
 		})
 	}
 	res, err := rt.deps.Content.TakeOutUIDocuments(r.Context(), contentapp.TakeOutUIDocumentsInput{
@@ -368,7 +369,7 @@ func (rt *Router) handleUIVisitDeck(w http.ResponseWriter, r *http.Request) {
 	news := newsByDeck[documentID]
 
 	now := rt.deps.Clock.Now().UTC()
-	if _, err := rt.deps.Content.RecordUIDeckVisit(r.Context(), actor.UserID, documentID, news.hasAny(), now); err != nil {
+	if _, err := rt.deps.Content.RecordUIDeckVisit(r.Context(), actor.UserID, documentID, news.HasAny(), now); err != nil {
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
@@ -379,6 +380,6 @@ func (rt *Router) handleUIVisitDeck(w http.ResponseWriter, r *http.Request) {
 		ThreadID:   threadID,
 		SeenAt:     nowISO,
 		OpenedAt:   nowISO,
-		News:       news.toJSON(),
+		News:       news.ToJSON(),
 	})
 }

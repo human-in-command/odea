@@ -1798,18 +1798,6 @@ export interface AutoHandoffSettingsResponse {
   today: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.availabilitiesListJSON */
-export interface AvailabilitiesListJSON {
-  items: AvailabilityItemJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.availabilityAgentJSON */
-export interface AvailabilityAgentJSON {
-  id: number;
-  name: string;
-  machine: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.availabilityDeletedJSON */
 export interface AvailabilityDeletedJSON {
   availability_id: number;
@@ -1818,55 +1806,61 @@ export interface AvailabilityDeletedJSON {
   stop_liaison: StopLiaisonJSON | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.availabilityItemJSON */
-export interface AvailabilityItemJSON {
-  id: number;
-  agent: AvailabilityAgentJSON;
-  team: AvailabilityTeamJSON;
-  direction: DomainAvailabilityDirection;
-  expires_at: string | null;
-  active: boolean;
-  granted_at: string;
-  updated_at: string | null;
-  liaison: AvailabilityLiaisonJSON | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.availabilityLiaisonJSON */
-export interface AvailabilityLiaisonJSON {
-  session_id: number;
-  code: string | null;
-  role: string | null;
-  open: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.availabilityTeamJSON */
-export interface AvailabilityTeamJSON {
-  id: number;
-  name: string;
-  organization: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.availabilityWithLaunchJSON */
 export interface AvailabilityWithLaunchJSON {
-  availability: AvailabilityItemJSON;
+  availability: UiAvailabilityItemJSON;
   launch: OrchestrationLaunchResultJSON | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.breadcrumbResponse */
-export interface BreadcrumbResponse {
-  created_at: string;
-  from: string | null;
+/** Go: odea/server/internal/adapters/httpapi/httpx.BlockAttachmentResponse */
+export interface BlockAttachmentResponse {
+  deleted: boolean;
   id: number;
-  kind: Apiv3BreadcrumbKind;
-  line: string;
-  thread_id: number | null;
+  name: string;
+  size: number;
+  type: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.breadcrumbsPageResponse */
-export interface BreadcrumbsPageResponse {
-  has_more: boolean;
-  items: BreadcrumbResponse[] | null;
-  next_cursor: number | null;
+/** Go: odea/server/internal/adapters/httpapi/httpx.BlockPreviousVerdictResponse */
+export interface BlockPreviousVerdictResponse {
+  status: string;
+  version: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/httpx.BlockResponse */
+export interface BlockResponse {
+  archived: boolean;
+  archived_at: string | null;
+  attachment: BlockAttachmentResponse | null;
+  author: ActorIdentityResponse;
+  beside: boolean | null;
+  caption: string | null;
+  choices: DeckChoiceResponse[] | null;
+  content: string | null;
+  created_at: string;
+  deck_id: number;
+  description: string | null;
+  document_id: number;
+  heading: string | null;
+  heading_only: boolean;
+  id: number;
+  modified_at: string;
+  modified_by: ActorIdentityResponse;
+  open_proposals: number[] | null;
+  owner: ActorIdentityResponse;
+  panel: number | null;
+  position: number;
+  previous_content?: string;
+  previous_verdict?: BlockPreviousVerdictResponse;
+  remarks: RemarkResponse[] | null;
+  round: number;
+  secret_like: string[] | null;
+  section: number | null;
+  status: string | null;
+  thread_id: number;
+  title: string | null;
+  type: DomainBlockType;
+  version: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.CapabilityDeclarationJSON */
@@ -2090,42 +2084,27 @@ export interface ContentAttachmentUploadResponse {
   message?: ContentAttachmentUploadMessage;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.blockAttachmentResponse */
-export interface ContentBlockAttachmentResponse {
-  deleted: boolean;
-  id: number;
-  name: string;
-  size: number;
-  type: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/content.blockChangedResponse */
 export interface ContentBlockChangedResponse {
-  block: ContentBlockResponse;
+  block: BlockResponse;
   woken: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.blockCorrectedResponse */
 export interface ContentBlockCorrectedResponse {
-  block: ContentBlockResponse;
+  block: BlockResponse;
   proposal: ContentProposalDetailResponse;
   woken: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.blockCreatedResponse */
 export interface ContentBlockCreatedResponse {
-  block: ContentBlockResponse;
+  block: BlockResponse;
   document_id: number;
   id: number;
   position: number;
   round: number;
   type: DomainBlockType;
-  version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.blockPreviousVerdictResponse */
-export interface ContentBlockPreviousVerdictResponse {
-  status: string;
   version: number;
 }
 
@@ -2133,45 +2112,9 @@ export interface ContentBlockPreviousVerdictResponse {
 export interface ContentBlockRemarkCreatedResponse {
   anchor_resumed?: boolean;
   block_id: number;
-  remark: ContentRemarkResponse;
+  remark: RemarkResponse;
   replies_to?: number;
   woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.BlockResponse */
-export interface ContentBlockResponse {
-  archived: boolean;
-  archived_at: string | null;
-  attachment: ContentBlockAttachmentResponse | null;
-  author: ActorIdentityResponse;
-  beside: boolean | null;
-  caption: string | null;
-  choices: ContentDeckChoiceResponse[] | null;
-  content: string | null;
-  created_at: string;
-  deck_id: number;
-  description: string | null;
-  document_id: number;
-  heading: string | null;
-  heading_only: boolean;
-  id: number;
-  modified_at: string;
-  modified_by: ActorIdentityResponse;
-  open_proposals: number[] | null;
-  owner: ActorIdentityResponse;
-  panel: number | null;
-  position: number;
-  previous_content?: string;
-  previous_verdict?: ContentBlockPreviousVerdictResponse;
-  remarks: ContentRemarkResponse[] | null;
-  round: number;
-  secret_like: string[] | null;
-  section: number | null;
-  status: string | null;
-  thread_id: number;
-  title: string | null;
-  type: DomainBlockType;
-  version: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.blockVersionItem */
@@ -2192,7 +2135,7 @@ export interface ContentBlockVersionItem {
 
 /** Go: odea/server/internal/adapters/httpapi/content.blockVersionsResponse */
 export interface ContentBlockVersionsResponse {
-  block: ContentBlockResponse;
+  block: BlockResponse;
   items: ContentBlockVersionItem[] | null;
   total: number;
   versions: ContentBlockVersionItem[] | null;
@@ -2231,15 +2174,8 @@ export interface ContentDeckAttachResponse {
   audience: DomainDocumentAudience;
   already: boolean;
   message_id: number;
-  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_threads: DeckThreadLinkResponse[] | null;
   attached_count: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.deckChoiceResponse */
-export interface ContentDeckChoiceResponse {
-  key: string;
-  label: string;
-  resume: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.deckDetachResponse */
@@ -2263,11 +2199,11 @@ export interface ContentDeckDetailResponse {
   access_mode: Apiv3DeckAccessMode;
   effective_access_mode: Apiv3DeckAccessMode;
   origin_has_active_gateway: boolean;
-  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_threads: DeckThreadLinkResponse[] | null;
   attached_count: number;
   title: string;
   nature: DomainDeckNature;
-  choices: ContentDeckChoiceResponse[] | null;
+  choices: DeckChoiceResponse[] | null;
   laid_out: boolean;
   audience: DomainDocumentAudience;
   state: DomainDeckState;
@@ -2284,10 +2220,10 @@ export interface ContentDeckDetailResponse {
   pinned_at: string | null;
   pinned_by: string | null;
   block_count: number;
-  blocks?: ContentBlockResponse[];
+  blocks?: BlockResponse[];
   rounds?: ContentDeckRoundResponse[];
   modified_at: string;
-  global_remarks: ContentRemarkResponse[] | null;
+  global_remarks: RemarkResponse[] | null;
   open_proposals: number;
   to_review: number;
   human_state: ContentDeckHumanState;
@@ -2321,7 +2257,7 @@ export interface ContentDeckFileLineResponse {
 
 /** Go: odea/server/internal/adapters/httpapi/content.deckFileResponse */
 export interface ContentDeckFileResponse {
-  block: ContentBlockResponse;
+  block: BlockResponse;
   line?: ContentDeckFileLineResponse;
   round: number;
 }
@@ -2345,11 +2281,11 @@ export interface ContentDeckLifecycleResponse {
   access_mode: Apiv3DeckAccessMode;
   effective_access_mode: Apiv3DeckAccessMode;
   origin_has_active_gateway: boolean;
-  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_threads: DeckThreadLinkResponse[] | null;
   attached_count: number;
   title: string;
   nature: DomainDeckNature;
-  choices: ContentDeckChoiceResponse[] | null;
+  choices: DeckChoiceResponse[] | null;
   laid_out: boolean;
   audience: DomainDocumentAudience;
   state: DomainDeckState;
@@ -2366,7 +2302,7 @@ export interface ContentDeckLifecycleResponse {
   pinned_at: string | null;
   pinned_by: string | null;
   block_count: number;
-  blocks?: ContentBlockResponse[];
+  blocks?: BlockResponse[];
   rounds?: ContentDeckRoundResponse[];
   woken: string[] | null;
 }
@@ -2381,11 +2317,11 @@ export interface ContentDeckListItemResponse {
   access_mode: Apiv3DeckAccessMode;
   effective_access_mode: Apiv3DeckAccessMode;
   origin_has_active_gateway: boolean;
-  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_threads: DeckThreadLinkResponse[] | null;
   attached_count: number;
   title: string;
   nature: DomainDeckNature;
-  choices: ContentDeckChoiceResponse[] | null;
+  choices: DeckChoiceResponse[] | null;
   laid_out: boolean;
   audience: DomainDocumentAudience;
   state: DomainDeckState;
@@ -2402,7 +2338,7 @@ export interface ContentDeckListItemResponse {
   pinned_at: string | null;
   pinned_by: string | null;
   block_count: number;
-  blocks?: ContentBlockResponse[];
+  blocks?: BlockResponse[];
   rounds?: ContentDeckRoundResponse[];
   audience_human: string | null;
   modified_at: string;
@@ -2468,11 +2404,11 @@ export interface ContentDeckResponse {
   access_mode: Apiv3DeckAccessMode;
   effective_access_mode: Apiv3DeckAccessMode;
   origin_has_active_gateway: boolean;
-  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_threads: DeckThreadLinkResponse[] | null;
   attached_count: number;
   title: string;
   nature: DomainDeckNature;
-  choices: ContentDeckChoiceResponse[] | null;
+  choices: DeckChoiceResponse[] | null;
   laid_out: boolean;
   audience: DomainDocumentAudience;
   state: DomainDeckState;
@@ -2489,7 +2425,7 @@ export interface ContentDeckResponse {
   pinned_at: string | null;
   pinned_by: string | null;
   block_count: number;
-  blocks?: ContentBlockResponse[];
+  blocks?: BlockResponse[];
   rounds?: ContentDeckRoundResponse[];
 }
 
@@ -2500,25 +2436,12 @@ export interface ContentDeckRoundResponse {
   reviewed_at: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.DeckThreadLinkResponse */
-export interface ContentDeckThreadLinkResponse {
-  thread_id: number;
-  thread_subject: string;
-  thread_state: DomainThreadState;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  attached_at: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/content.deckThreadsResponse */
 export interface ContentDeckThreadsResponse {
   document_id: number;
   origin_thread_id: number;
-  threads: ContentDeckThreadLinkResponse[] | null;
-  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  threads: DeckThreadLinkResponse[] | null;
+  attached_threads: DeckThreadLinkResponse[] | null;
   attached_count: number;
 }
 
@@ -2862,7 +2785,7 @@ export interface ContentHumanSecretListResponse {
 
 /** Go: odea/server/internal/adapters/httpapi/content.proposalAcceptResponse */
 export interface ContentProposalAcceptResponse {
-  block: ContentBlockResponse;
+  block: BlockResponse;
   proposal: ContentProposalDetailResponse;
   woken: string[] | null;
 }
@@ -2944,27 +2867,7 @@ export interface ContentRejectGatewayProposalResponse {
 /** Go: odea/server/internal/adapters/httpapi/content.remarkResolutionResponse */
 export interface ContentRemarkResolutionResponse {
   already: boolean;
-  remark: ContentRemarkResponse;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.remarkResponse */
-export interface ContentRemarkResponse {
-  anchor: Untyped;
-  anchor_state: DomainRemarkAnchorState | null;
-  anchor_version: number | null;
-  at: string;
-  author: ActorIdentityResponse;
-  block: number | null;
-  block_id: number | null;
-  body: string;
-  by: ActorIdentityResponse;
-  created_at: string;
-  id: number;
-  reply_to: number | null;
-  resolved_at: string | null;
-  resolved_by: string | null;
-  round: number;
-  secret_like: string[] | null;
+  remark: RemarkResponse;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.revealHumanSecretResponse */
@@ -2977,58 +2880,11 @@ export interface ContentRevealHumanSecretResponse {
   value: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.deckInboxItemJSON */
-export interface DeckInboxItemJSON {
-  id: number;
-  thread_id: number;
-  thread_subject: string;
-  origin_thread_id: number;
-  origin_thread_subject: string;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  attached_threads: ContentDeckThreadLinkResponse[] | null;
-  attached_count: number;
-  title: string;
-  nature: DomainDeckNature;
-  audience: DomainDeckAudience;
-  deck_state: string;
-  round: number;
-  to_review: number;
-  blocks: number;
-  activity_at: string;
-  seen_at: string | null;
-  news: DeckNewsJSON;
-  state: DomainForYouItemState;
-  comment: DomainDeckInboxComment | null;
-  opened_at: string | null;
-  filed_at: string | null;
-  archived_at: string | null;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  author: string;
-  author_role: string | null;
-  thread_state: DomainThreadState;
-  created_at: string;
-  version_max: number;
-  resuming: boolean;
-  preview_attachment_ids: number[] | null;
-  excerpt: string;
-  has_images: boolean;
-  has_text: boolean;
-  has_files: boolean;
-  spaces?: string[];
-  all_spaces?: boolean;
-  context_projects?: string[];
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckInboxPageJSON */
-export interface DeckInboxPageJSON {
-  items: DeckInboxItemJSON[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-  counts: DeckViewCountsJSON;
+/** Go: odea/server/internal/adapters/httpapi/httpx.DeckChoiceResponse */
+export interface DeckChoiceResponse {
+  key: string;
+  label: string;
+  resume: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.DeckNewsJSON */
@@ -3039,14 +2895,17 @@ export interface DeckNewsJSON {
   replies: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.deckViewCountsJSON */
-export interface DeckViewCountsJSON {
-  for_me: number;
-  to_decide: number;
-  notes: number;
-  filed: number;
-  archived: number;
-  new: number;
+/** Go: odea/server/internal/adapters/httpapi/httpx.DeckThreadLinkResponse */
+export interface DeckThreadLinkResponse {
+  thread_id: number;
+  thread_subject: string;
+  thread_state: DomainThreadState;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  attached_at: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.DeclareSamePayload */
@@ -4245,6 +4104,23 @@ export interface DriftPushNoDriftJSON {
   status: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/httpx.EnrollmentJSON */
+export interface EnrollmentJSON {
+  user_code: string;
+  machine: string;
+  account: string;
+  kind: Apiv3EnrollmentKind;
+  state: DomainEnrollmentState;
+  requested_ip: string | null;
+  requested_at: string;
+  expires_at: string;
+  expires_in_s: number;
+  polls_count: number;
+  decided_at: string | null;
+  decided_by: string;
+  decision_note: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.eraseAttachmentJSON */
 export interface EraseAttachmentJSON {
   id: number;
@@ -4352,197 +4228,6 @@ export interface FileDocumentsResponseJSON {
   woken: string[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.forYouAgentInviteJSON */
-export interface ForYouAgentInviteJSON {
-  all_spaces: boolean;
-  spaces: string[] | null;
-  created_at: string;
-  id: number;
-  reason: string;
-  requester_handle: string;
-  target_agent_id: number;
-  target_agent_name: string;
-  target_machine_name: string;
-  target_session_id: number | null;
-  team_id: number;
-  team_name: string;
-  thread_id: number;
-  thread_subject: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouCompactionJSON */
-export interface ForYouCompactionJSON {
-  all_spaces: boolean;
-  spaces: string[] | null;
-  handle: string;
-  human_line: string | null;
-  id: number;
-  metrics: SessionMetricsView;
-  requested_on: string;
-  requester: string | null;
-  session_code: string;
-  session_role: string | null;
-  state: Apiv3ActionState;
-  type: string;
-  why: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouContextSessionJSON */
-export interface ForYouContextSessionJSON {
-  all_spaces: boolean;
-  spaces: string[] | null;
-  agent_type: string;
-  code: string;
-  compaction_requested: number | null;
-  handle: string;
-  metrics: SessionMetricsView;
-  repo: string | null;
-  role: string | null;
-  session_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouDisconnectionJSON */
-export interface ForYouDisconnectionJSON {
-  id: string;
-  machine: string;
-  machine_id: number;
-  reason: string | null;
-  reconnect: string | null;
-  reconnectable: boolean;
-  since: string | null;
-  tool: string;
-  tool_name: string;
-  type: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouExcerpt */
-export interface ForYouExcerpt {
-  author: string;
-  author_repo: string;
-  author_type: string;
-  auteur_session_code: string | null;
-  auteur_session_role: string | null;
-  created_at: string;
-  excerpt: string;
-  external?: boolean;
-  public_name_source?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouFactorChangeJSON */
-export interface ForYouFactorChangeJSON {
-  action: string;
-  at: string;
-  browser: string | null;
-  id: number;
-  ip: string | null;
-  kind: DomainAuthFactorKind;
-  label: string | null;
-  origin: string | null;
-  text: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouGatewayProposalJSON */
-export interface ForYouGatewayProposalJSON {
-  all_spaces: boolean;
-  spaces: string[] | null;
-  action: string;
-  created_at: string;
-  duration_h: number;
-  history_scope: string;
-  id: number;
-  name: string;
-  permissions: string;
-  read_up_to: number | null;
-  requester_handle: string;
-  target_gateway_id: number | null;
-  thread_id: number;
-  thread_subject: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouHandoffJSON */
-export interface ForYouHandoffJSON {
-  all_spaces: boolean;
-  spaces: string[] | null;
-  abandoned_at: string | null;
-  done_at: string | null;
-  feedback: string;
-  id: number;
-  previous: ForYouSessionRef;
-  reason: string;
-  requested_at: string;
-  requester: string;
-  session_code: string;
-  session_id: number;
-  state: DomainHandoffState;
-  successor: ForYouSessionRef | null;
-  trigger_kind: DomainHandoffTrigger;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouJoinRequestJSON */
-export interface ForYouJoinRequestJSON {
-  all_spaces: boolean;
-  spaces: string[] | null;
-  agent: string;
-  agent_type: string;
-  external?: boolean;
-  id: number;
-  owner_display_name?: string;
-  public_name_source?: string;
-  reason: string;
-  ref: string;
-  repository: string | null;
-  requested_on: string;
-  session_code: string | null;
-  session_role: string | null;
-  thread_id: number;
-  thread_subject: string;
-  who: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouLoginJSON */
-export interface ForYouLoginJSON {
-  at: string;
-  browser: string | null;
-  id: number;
-  ip: string | null;
-  method: string | null;
-  new_ip: boolean;
-  ok: boolean;
-  origin: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouNextWakeup */
-export interface ForYouNextWakeup {
-  at: string;
-  body: string;
-  recurring: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouPayloadJSON */
-export interface ForYouPayloadJSON {
-  abandoned_handoffs: ForYouHandoffJSON[] | null;
-  badge: number;
-  compactions: ForYouCompactionJSON[] | null;
-  context_sessions: ForYouContextSessionJSON[] | null;
-  decks: DeckInboxItemJSON[] | null;
-  disconnections: ForYouDisconnectionJSON[] | null;
-  documents: DeckInboxItemJSON[] | null;
-  enrollments: MachinesEnrollmentJSON[] | null;
-  factor_changes: ForYouFactorChangeJSON[] | null;
-  gateway_proposals: ForYouGatewayProposalJSON[] | null;
-  guide: DomainNewcomerGuide | null;
-  join_requests: ForYouJoinRequestJSON[] | null;
-  new_logins: ForYouLoginJSON[] | null;
-  pending_agent_invites: ForYouAgentInviteJSON[] | null;
-  permissions: (PermissionRequestCard | PermissionWaitCard)[] | null;
-  project_alerts: ForYouProjectAlertJSON[] | null;
-  questions: ForYouQuestionJSON[] | null;
-  refs?: TextRefsResponse;
-  short_code: boolean;
-  threads: ForYouThreadJSON[] | null;
-  unapproved_repositories: MachinesForYouUnapprovedRepoJSON[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.ForYouProjectAlertJSON */
 export interface ForYouProjectAlertJSON {
   id: number;
@@ -4564,74 +4249,17 @@ export interface ForYouProjectAlertJSON {
   created_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.forYouQuestionJSON */
-export interface ForYouQuestionJSON {
+/** Go: odea/server/internal/adapters/httpapi/httpx.ForYouUnapprovedRepoJSON */
+export interface ForYouUnapprovedRepoJSON {
   all_spaces: boolean;
-  spaces: string[] | null;
-  author_agent_type?: string;
-  author_external?: boolean;
-  author_handle: string;
-  author_owner_display_name?: string;
-  author_public_name_source?: string;
-  author_ref?: string;
-  author_repo: string | null;
-  author_session_code: string | null;
-  author_session_role: string | null;
-  content: string;
-  created_at: string;
-  late: string | null;
-  message_id: number;
-  options: Untyped;
-  recommended: number | null;
-  remind_back?: boolean;
-  request_id: number;
-  summary: string;
-  thread_id: number;
-  thread_subject: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouSessionRef */
-export interface ForYouSessionRef {
-  code: string;
-  id: number;
+  key: string;
+  machine: string;
+  machine_id: number;
   name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouThreadJSON */
-export interface ForYouThreadJSON {
-  all_spaces: boolean;
+  path: string;
+  requested_at: string | null;
   spaces: string[] | null;
-  awaits_me: boolean;
-  context_projects: string[] | null;
-  my_wakeup: boolean;
-  background_job_agents: string[] | null;
-  excerpts: ForYouExcerpt[] | null;
-  goal: string | null;
-  has_background_job: boolean;
-  has_working_agent: boolean;
-  last_activity_at: string;
-  last_message_author: string | null;
-  last_message_id: number;
-  last_message_kind: Apiv3MessageKind | null;
-  last_message_silent: boolean;
-  last_visible_message_id: number;
-  mark: ForYouThreadMark | null;
-  me_participant: boolean;
-  next_wakeup: ForYouNextWakeup | null;
-  pinned: boolean;
-  scope: string;
-  state: DomainThreadState;
-  subject: string;
-  thread_id: number;
-  working_agents: string[] | null;
-  working_via: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.forYouThreadMark */
-export interface ForYouThreadMark {
-  kind: DomainThreadMarkKind;
-  note: string | null;
-  since: string;
+  tools: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ForgeAliasJSON */
@@ -4826,17 +4454,6 @@ export interface MachineBrowseResponse {
   truncated: Untyped;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.machineChoiceItem */
-export interface MachineChoiceItem {
-  decided_at: string;
-  decided_by: string;
-  id: number;
-  key: string;
-  kind: DomainChoiceKind;
-  machine: string;
-  state: Apiv3ChoiceState;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.machineChoiceJSON */
 export interface MachineChoiceJSON {
   machine: string;
@@ -4844,13 +4461,6 @@ export interface MachineChoiceJSON {
   key: string;
   state: Apiv3ChoiceState;
   decided_at: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.machineChoicesResponse */
-export interface MachineChoicesResponse {
-  choices: Record<string, Record<string, Record<string, string> | null> | null> | null;
-  count: number;
-  items: MachineChoiceItem[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.MachineJSON */
@@ -4925,36 +4535,6 @@ export interface MachinesConnectorRevokeResponseJSON {
   reason: string;
   revoked_at: string;
   sessions_ended: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.EnrollmentJSON */
-export interface MachinesEnrollmentJSON {
-  user_code: string;
-  machine: string;
-  account: string;
-  kind: Apiv3EnrollmentKind;
-  state: DomainEnrollmentState;
-  requested_ip: string | null;
-  requested_at: string;
-  expires_at: string;
-  expires_in_s: number;
-  polls_count: number;
-  decided_at: string | null;
-  decided_by: string;
-  decision_note: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/machines.ForYouUnapprovedRepoJSON */
-export interface MachinesForYouUnapprovedRepoJSON {
-  all_spaces: boolean;
-  key: string;
-  machine: string;
-  machine_id: number;
-  name: string;
-  path: string;
-  requested_at: string | null;
-  spaces: string[] | null;
-  tools: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/machines.inventoryAccountJSON */
@@ -7032,6 +6612,26 @@ export interface RefusalCount {
   count: number;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/httpx.RemarkResponse */
+export interface RemarkResponse {
+  anchor: Untyped;
+  anchor_state: DomainRemarkAnchorState | null;
+  anchor_version: number | null;
+  at: string;
+  author: ActorIdentityResponse;
+  block: number | null;
+  block_id: number | null;
+  body: string;
+  by: ActorIdentityResponse;
+  created_at: string;
+  id: number;
+  reply_to: number | null;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  round: number;
+  secret_like: string[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi.requestActionJSON */
 export interface RequestActionJSON {
   ok: boolean;
@@ -7832,37 +7432,6 @@ export interface SheetVersionJSON {
   author_machine?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.silentSessionJSON */
-export interface SilentSessionJSON {
-  all_spaces: boolean;
-  spaces: string[] | null;
-  address: string;
-  code: string;
-  handle: string;
-  in_turn: boolean;
-  last_message_at: string | null;
-  presence: string | null;
-  role: string;
-  session_id: number;
-  silent_min: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.silentSessionsResponse */
-export interface SilentSessionsResponse {
-  sessions: number;
-  threads: SilentThreadJSON[] | null;
-  threshold_min: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.silentThreadJSON */
-export interface SilentThreadJSON {
-  all_spaces: boolean;
-  spaces: string[] | null;
-  sessions: SilentSessionJSON[] | null;
-  subject: string;
-  thread_id: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.SpaceDeletedJSON */
 export interface SpaceDeletedJSON {
   deleted: string;
@@ -8023,13 +7592,6 @@ export interface ThreadUnpinnedJSON {
   pinned: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.toolAccountMarksResponse */
-export interface ToolAccountMarksResponse {
-  account_id: number;
-  supervised: boolean;
-  zdr: DomainZDRMark;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.toolAccountWeightResponse */
 export interface ToolAccountWeightResponse {
   account_id: number;
@@ -8045,7 +7607,7 @@ export interface UIGatewayPresence {
   read_up_to: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiActivityEntry */
+/** Go: odea/server/internal/adapters/httpapi/ui.activityEntry */
 export interface UiActivityEntry {
   id: number;
   at: string;
@@ -8059,7 +7621,7 @@ export interface UiActivityEntry {
   details: Untyped;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiActivityListResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.activityListResponse */
 export interface UiActivityListResponse {
   entries: UiActivityEntry[] | null;
   items: UiActivityEntry[] | null;
@@ -8067,14 +7629,14 @@ export interface UiActivityListResponse {
   server_time: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiActivityPartyJSON */
+/** Go: odea/server/internal/adapters/httpapi/ui.ActivityPartyJSON */
 export interface UiActivityPartyJSON {
   name: string;
   owner: string | null;
   public_name_source?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiAttachToolAccountResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.AttachToolAccountResponse */
 export interface UiAttachToolAccountResponse {
   ok: boolean;
   attached: boolean;
@@ -8084,7 +7646,7 @@ export interface UiAttachToolAccountResponse {
   attached_to: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiAuthFactor */
+/** Go: odea/server/internal/adapters/httpapi/ui.authFactor */
 export interface UiAuthFactor {
   id: number;
   kind: string;
@@ -8094,22 +7656,27 @@ export interface UiAuthFactor {
   last_used_at: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiAuthFactorFallback */
+/** Go: odea/server/internal/adapters/httpapi/ui.authFactorFallback */
 export interface UiAuthFactorFallback {
   kind: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiAuthFactorItem */
+/** Go: odea/server/internal/adapters/httpapi/ui.authFactorItem */
 export type UiAuthFactorItem = UiAuthFactor | UiAuthFactorFallback;
 
-/** Go: odea/server/internal/adapters/httpapi.uiAuthFactorsResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.authFactorsResponse */
 export interface UiAuthFactorsResponse {
   items: UiAuthFactorItem[] | null;
   passkeys_available: boolean;
   domain: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiAvailabilityActivityItemJSON */
+/** Go: odea/server/internal/adapters/httpapi/ui.availabilitiesListJSON */
+export interface UiAvailabilitiesListJSON {
+  items: UiAvailabilityItemJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.AvailabilityActivityItemJSON */
 export interface UiAvailabilityActivityItemJSON {
   message_id: number;
   role: DomainAvailabilityActivityRole;
@@ -8122,11 +7689,63 @@ export interface UiAvailabilityActivityItemJSON {
   thread_id: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiAvailabilityActivityJSON */
+/** Go: odea/server/internal/adapters/httpapi/ui.availabilityActivityJSON */
 export interface UiAvailabilityActivityJSON {
   availability_id: number;
-  team: AvailabilityTeamJSON;
+  team: UiAvailabilityTeamJSON;
   items: UiAvailabilityActivityItemJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.AvailabilityAgentJSON */
+export interface UiAvailabilityAgentJSON {
+  id: number;
+  name: string;
+  machine: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.AvailabilityItemJSON */
+export interface UiAvailabilityItemJSON {
+  id: number;
+  agent: UiAvailabilityAgentJSON;
+  team: UiAvailabilityTeamJSON;
+  direction: DomainAvailabilityDirection;
+  expires_at: string | null;
+  active: boolean;
+  granted_at: string;
+  updated_at: string | null;
+  liaison: UiAvailabilityLiaisonJSON | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.AvailabilityLiaisonJSON */
+export interface UiAvailabilityLiaisonJSON {
+  session_id: number;
+  code: string | null;
+  role: string | null;
+  open: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.AvailabilityTeamJSON */
+export interface UiAvailabilityTeamJSON {
+  id: number;
+  name: string;
+  organization: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.breadcrumbResponse */
+export interface UiBreadcrumbResponse {
+  created_at: string;
+  from: string | null;
+  id: number;
+  kind: Apiv3BreadcrumbKind;
+  line: string;
+  thread_id: number | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.breadcrumbsPageResponse */
+export interface UiBreadcrumbsPageResponse {
+  has_more: boolean;
+  items: UiBreadcrumbResponse[] | null;
+  next_cursor: number | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiCloseActionResponse */
@@ -8145,13 +7764,77 @@ export interface UiCloseActionSeenResponse {
   seen: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiDeckThreadResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.DeckInboxItemJSON */
+export interface UiDeckInboxItemJSON {
+  id: number;
+  thread_id: number;
+  thread_subject: string;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  attached_threads: DeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: DomainDeckNature;
+  audience: DomainDeckAudience;
+  deck_state: string;
+  round: number;
+  to_review: number;
+  blocks: number;
+  activity_at: string;
+  seen_at: string | null;
+  news: DeckNewsJSON;
+  state: DomainForYouItemState;
+  comment: DomainDeckInboxComment | null;
+  opened_at: string | null;
+  filed_at: string | null;
+  archived_at: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  author: string;
+  author_role: string | null;
+  thread_state: DomainThreadState;
+  created_at: string;
+  version_max: number;
+  resuming: boolean;
+  preview_attachment_ids: number[] | null;
+  excerpt: string;
+  has_images: boolean;
+  has_text: boolean;
+  has_files: boolean;
+  spaces?: string[];
+  all_spaces?: boolean;
+  context_projects?: string[];
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.DeckInboxPageJSON */
+export interface UiDeckInboxPageJSON {
+  items: UiDeckInboxItemJSON[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+  counts: UiDeckViewCountsJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.DeckThreadResponse */
 export interface UiDeckThreadResponse {
   deck_id: number;
   thread_id: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiDetachToolAccountResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.deckViewCountsJSON */
+export interface UiDeckViewCountsJSON {
+  for_me: number;
+  to_decide: number;
+  notes: number;
+  filed: number;
+  archived: number;
+  new: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.DetachToolAccountResponse */
 export interface UiDetachToolAccountResponse {
   ok: boolean;
   account_id: number;
@@ -8159,12 +7842,12 @@ export interface UiDetachToolAccountResponse {
   detached: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiDisplayResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.DisplayResponse */
 export interface UiDisplayResponse {
   display: DomainMessageDisplay;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiDocumentAuthor */
+/** Go: odea/server/internal/adapters/httpapi/ui.DocumentAuthor */
 export interface UiDocumentAuthor {
   agent_type: string;
   external?: boolean;
@@ -8173,13 +7856,13 @@ export interface UiDocumentAuthor {
   name: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiDocumentDetailResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.DocumentDetailResponse */
 export interface UiDocumentDetailResponse {
   archived_at: string | null;
   archived_by: string;
   audience: string;
   author: UiDocumentAuthor;
-  blocks?: ContentBlockResponse[];
+  blocks?: BlockResponse[];
   content: string;
   created_at: string;
   deck_id: number | null;
@@ -8195,12 +7878,273 @@ export interface UiDocumentDetailResponse {
   version: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiEnrollmentsResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.EnrollmentsResponse */
 export interface UiEnrollmentsResponse {
-  items: MachinesEnrollmentJSON[] | null;
+  items: EnrollmentJSON[] | null;
   total: number;
   has_more: boolean;
   next_cursor: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.forYouAgentInviteJSON */
+export interface UiForYouAgentInviteJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  created_at: string;
+  id: number;
+  reason: string;
+  requester_handle: string;
+  target_agent_id: number;
+  target_agent_name: string;
+  target_machine_name: string;
+  target_session_id: number | null;
+  team_id: number;
+  team_name: string;
+  thread_id: number;
+  thread_subject: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouCompactionJSON */
+export interface UiForYouCompactionJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  handle: string;
+  human_line: string | null;
+  id: number;
+  metrics: SessionMetricsView;
+  requested_on: string;
+  requester: string | null;
+  session_code: string;
+  session_role: string | null;
+  state: Apiv3ActionState;
+  type: string;
+  why: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouContextSessionJSON */
+export interface UiForYouContextSessionJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  agent_type: string;
+  code: string;
+  compaction_requested: number | null;
+  handle: string;
+  metrics: SessionMetricsView;
+  repo: string | null;
+  role: string | null;
+  session_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.forYouDisconnectionJSON */
+export interface UiForYouDisconnectionJSON {
+  id: string;
+  machine: string;
+  machine_id: number;
+  reason: string | null;
+  reconnect: string | null;
+  reconnectable: boolean;
+  since: string | null;
+  tool: string;
+  tool_name: string;
+  type: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.forYouExcerpt */
+export interface UiForYouExcerpt {
+  author: string;
+  author_repo: string;
+  author_type: string;
+  auteur_session_code: string | null;
+  auteur_session_role: string | null;
+  created_at: string;
+  excerpt: string;
+  external?: boolean;
+  public_name_source?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouFactorChangeJSON */
+export interface UiForYouFactorChangeJSON {
+  action: string;
+  at: string;
+  browser: string | null;
+  id: number;
+  ip: string | null;
+  kind: DomainAuthFactorKind;
+  label: string | null;
+  origin: string | null;
+  text: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.forYouGatewayProposalJSON */
+export interface UiForYouGatewayProposalJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  action: string;
+  created_at: string;
+  duration_h: number;
+  history_scope: string;
+  id: number;
+  name: string;
+  permissions: string;
+  read_up_to: number | null;
+  requester_handle: string;
+  target_gateway_id: number | null;
+  thread_id: number;
+  thread_subject: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.forYouHandoffJSON */
+export interface UiForYouHandoffJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  abandoned_at: string | null;
+  done_at: string | null;
+  feedback: string;
+  id: number;
+  previous: UiForYouSessionRef;
+  reason: string;
+  requested_at: string;
+  requester: string;
+  session_code: string;
+  session_id: number;
+  state: DomainHandoffState;
+  successor: UiForYouSessionRef | null;
+  trigger_kind: DomainHandoffTrigger;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouJoinRequestJSON */
+export interface UiForYouJoinRequestJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  agent: string;
+  agent_type: string;
+  external?: boolean;
+  id: number;
+  owner_display_name?: string;
+  public_name_source?: string;
+  reason: string;
+  ref: string;
+  repository: string | null;
+  requested_on: string;
+  session_code: string | null;
+  session_role: string | null;
+  thread_id: number;
+  thread_subject: string;
+  who: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.forYouLoginJSON */
+export interface UiForYouLoginJSON {
+  at: string;
+  browser: string | null;
+  id: number;
+  ip: string | null;
+  method: string | null;
+  new_ip: boolean;
+  ok: boolean;
+  origin: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.forYouNextWakeup */
+export interface UiForYouNextWakeup {
+  at: string;
+  body: string;
+  recurring: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouPayloadJSON */
+export interface UiForYouPayloadJSON {
+  abandoned_handoffs: UiForYouHandoffJSON[] | null;
+  badge: number;
+  compactions: UiForYouCompactionJSON[] | null;
+  context_sessions: UiForYouContextSessionJSON[] | null;
+  decks: UiDeckInboxItemJSON[] | null;
+  disconnections: UiForYouDisconnectionJSON[] | null;
+  documents: UiDeckInboxItemJSON[] | null;
+  enrollments: EnrollmentJSON[] | null;
+  factor_changes: UiForYouFactorChangeJSON[] | null;
+  gateway_proposals: UiForYouGatewayProposalJSON[] | null;
+  guide: DomainNewcomerGuide | null;
+  join_requests: UiForYouJoinRequestJSON[] | null;
+  new_logins: UiForYouLoginJSON[] | null;
+  pending_agent_invites: UiForYouAgentInviteJSON[] | null;
+  permissions: (PermissionRequestCard | PermissionWaitCard)[] | null;
+  project_alerts: ForYouProjectAlertJSON[] | null;
+  questions: UiForYouQuestionJSON[] | null;
+  refs?: TextRefsResponse;
+  short_code: boolean;
+  threads: UiForYouThreadJSON[] | null;
+  unapproved_repositories: ForYouUnapprovedRepoJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouQuestionJSON */
+export interface UiForYouQuestionJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  author_agent_type?: string;
+  author_external?: boolean;
+  author_handle: string;
+  author_owner_display_name?: string;
+  author_public_name_source?: string;
+  author_ref?: string;
+  author_repo: string | null;
+  author_session_code: string | null;
+  author_session_role: string | null;
+  content: string;
+  created_at: string;
+  late: string | null;
+  message_id: number;
+  options: Untyped;
+  recommended: number | null;
+  remind_back?: boolean;
+  request_id: number;
+  summary: string;
+  thread_id: number;
+  thread_subject: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.forYouSessionRef */
+export interface UiForYouSessionRef {
+  code: string;
+  id: number;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.forYouThreadJSON */
+export interface UiForYouThreadJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  awaits_me: boolean;
+  context_projects: string[] | null;
+  my_wakeup: boolean;
+  background_job_agents: string[] | null;
+  excerpts: UiForYouExcerpt[] | null;
+  goal: string | null;
+  has_background_job: boolean;
+  has_working_agent: boolean;
+  last_activity_at: string;
+  last_message_author: string | null;
+  last_message_id: number;
+  last_message_kind: Apiv3MessageKind | null;
+  last_message_silent: boolean;
+  last_visible_message_id: number;
+  mark: UiForYouThreadMark | null;
+  me_participant: boolean;
+  next_wakeup: UiForYouNextWakeup | null;
+  pinned: boolean;
+  scope: string;
+  state: DomainThreadState;
+  subject: string;
+  thread_id: number;
+  working_agents: string[] | null;
+  working_via: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouThreadMark */
+export interface UiForYouThreadMark {
+  kind: DomainThreadMarkKind;
+  note: string | null;
+  since: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiForgeAliasDeleteResponse */
@@ -8260,7 +8204,7 @@ export interface UiInstallationCodeResponse {
   machine?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiLoginItem */
+/** Go: odea/server/internal/adapters/httpapi/ui.loginItem */
 export interface UiLoginItem {
   at: string;
   browser: string;
@@ -8275,24 +8219,42 @@ export interface UiLoginItem {
   seen_at: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiLoginSeenResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.loginSeenResponse */
 export interface UiLoginSeenResponse {
   id: number;
   ok: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiLoginsResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.loginsResponse */
 export interface UiLoginsResponse {
   all: boolean;
   items: UiLoginItem[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiLogoutResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.logoutResponse */
 export interface UiLogoutResponse {
   ok: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiMeOrg */
+/** Go: odea/server/internal/adapters/httpapi/ui.MachineChoiceItem */
+export interface UiMachineChoiceItem {
+  decided_at: string;
+  decided_by: string;
+  id: number;
+  key: string;
+  kind: DomainChoiceKind;
+  machine: string;
+  state: Apiv3ChoiceState;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.MachineChoicesResponse */
+export interface UiMachineChoicesResponse {
+  choices: Record<string, Record<string, Record<string, string> | null> | null> | null;
+  count: number;
+  items: UiMachineChoiceItem[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.meOrg */
 export interface UiMeOrg {
   id: number;
   name: string;
@@ -8300,7 +8262,7 @@ export interface UiMeOrg {
   state: DomainOrgAccountState;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiMePreferences */
+/** Go: odea/server/internal/adapters/httpapi/ui.mePreferences */
 export interface UiMePreferences {
   display: string;
   auto_successor: boolean;
@@ -8314,7 +8276,7 @@ export interface UiMePreferences {
   warm_hibernate_fallback_tokens: number | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiMeResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.meResponse */
 export interface UiMeResponse {
   user: UiMeUser;
   organization: UiMeOrg | null;
@@ -8323,7 +8285,7 @@ export interface UiMeResponse {
   preferences: UiMePreferences;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiMeUser */
+/** Go: odea/server/internal/adapters/httpapi/ui.meUser */
 export interface UiMeUser {
   id: number;
   login: string;
@@ -8334,13 +8296,13 @@ export interface UiMeUser {
   created_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiMessageThreadResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.MessageThreadResponse */
 export interface UiMessageThreadResponse {
   message_id: number;
   thread_id: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiNetworkLink */
+/** Go: odea/server/internal/adapters/httpapi/ui.networkLink */
 export interface UiNetworkLink {
   source_type: string;
   source_id: number;
@@ -8350,7 +8312,7 @@ export interface UiNetworkLink {
   weight: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiNetworkMachine */
+/** Go: odea/server/internal/adapters/httpapi/ui.NetworkMachine */
 export interface UiNetworkMachine {
   id: number;
   name: string;
@@ -8359,7 +8321,7 @@ export interface UiNetworkMachine {
   active_sessions: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiNetworkResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.networkResponse */
 export interface UiNetworkResponse {
   machines: UiNetworkMachine[] | null;
   sessions: UiNetworkSession[] | null;
@@ -8369,7 +8331,7 @@ export interface UiNetworkResponse {
   server_time: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiNetworkSession */
+/** Go: odea/server/internal/adapters/httpapi/ui.networkSession */
 export interface UiNetworkSession {
   id: number;
   code: string;
@@ -8383,7 +8345,7 @@ export interface UiNetworkSession {
   last_seen_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiNetworkThread */
+/** Go: odea/server/internal/adapters/httpapi/ui.networkThread */
 export interface UiNetworkThread {
   id: number;
   subject: string;
@@ -8392,7 +8354,7 @@ export interface UiNetworkThread {
   last_activity_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewCounts */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewCounts */
 export interface UiOverviewCounts {
   messages: number;
   threads: number;
@@ -8403,7 +8365,7 @@ export interface UiOverviewCounts {
   guests: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewExternal */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewExternal */
 export interface UiOverviewExternal {
   name: string;
   owner: string;
@@ -8413,7 +8375,7 @@ export interface UiOverviewExternal {
   public_name_source?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewGuest */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewGuest */
 export interface UiOverviewGuest {
   agent_id: number;
   handle: string;
@@ -8432,13 +8394,13 @@ export interface UiOverviewGuest {
   presence: UIGatewayPresence | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewGuestThread */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewGuestThread */
 export interface UiOverviewGuestThread {
   thread_id: number;
   messages: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewHuman */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewHuman */
 export interface UiOverviewHuman {
   agent_id: number;
   handle: string;
@@ -8452,13 +8414,13 @@ export interface UiOverviewHuman {
   threads: UiOverviewHumanThread[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewHumanMemberRef */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewHumanMemberRef */
 export interface UiOverviewHumanMemberRef {
   agent_id: number;
   handle: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewHumanParticipant */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewHumanParticipant */
 export interface UiOverviewHumanParticipant {
   user_id: number;
   agent_type: string;
@@ -8468,14 +8430,14 @@ export interface UiOverviewHumanParticipant {
   presence: UiUserPresence | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewHumanThread */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewHumanThread */
 export interface UiOverviewHumanThread {
   thread_id: number;
   messages: number;
   member?: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewLast3 */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewLast3 */
 export interface UiOverviewLast3 {
   id: number;
   author_code: string | null;
@@ -8487,7 +8449,7 @@ export interface UiOverviewLast3 {
   excerpt?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewLiaison */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewLiaison */
 export interface UiOverviewLiaison {
   availability_id: number;
   agent_id: number;
@@ -8507,7 +8469,7 @@ export interface UiOverviewLiaison {
   public_name_source?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewLiaisonTeam */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewLiaisonTeam */
 export interface UiOverviewLiaisonTeam {
   id: number;
   name: string;
@@ -8516,7 +8478,7 @@ export interface UiOverviewLiaisonTeam {
   context_tags: string[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewOrg */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewOrg */
 export interface UiOverviewOrg {
   id: number;
   name: string;
@@ -8524,13 +8486,13 @@ export interface UiOverviewOrg {
   team_count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewRecentMeta */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewRecentMeta */
 export interface UiOverviewRecentMeta {
   bucket_min: number;
   buckets: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.OverviewResponse */
 export interface UiOverviewResponse {
   window: UiOverviewWindow;
   liaisons: UiOverviewLiaison[] | null;
@@ -8540,7 +8502,7 @@ export interface UiOverviewResponse {
   window_s: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewSession */
+/** Go: odea/server/internal/adapters/httpapi/ui.OverviewSession */
 export interface UiOverviewSession {
   session_id: number;
   code: string;
@@ -8591,7 +8553,7 @@ export interface UiOverviewSession {
   all_spaces: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewSessionLiaison */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewSessionLiaison */
 export interface UiOverviewSessionLiaison {
   id: number;
   name: string;
@@ -8599,13 +8561,13 @@ export interface UiOverviewSessionLiaison {
   context_tags: string[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewSessionThread */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewSessionThread */
 export interface UiOverviewSessionThread {
   thread_id: number;
   messages: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewSharedThread */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewSharedThread */
 export interface UiOverviewSharedThread {
   id: number;
   subject: string;
@@ -8613,14 +8575,14 @@ export interface UiOverviewSharedThread {
   state: DomainThreadState;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewSharing */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewSharing */
 export interface UiOverviewSharing {
   active: boolean;
   organizations: UiOverviewOrg[] | null;
   teams: UiOverviewTeam[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewTeam */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewTeam */
 export interface UiOverviewTeam {
   id: number;
   name: string;
@@ -8633,7 +8595,7 @@ export interface UiOverviewTeam {
   shared_threads: UiOverviewSharedThread[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewTeamAgent */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewTeamAgent */
 export interface UiOverviewTeamAgent {
   availability_id: number;
   name: string;
@@ -8649,7 +8611,7 @@ export interface UiOverviewTeamAgent {
   public_name_source?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewTeamMember */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewTeamMember */
 export interface UiOverviewTeamMember {
   user_id: number;
   display_name: string;
@@ -8660,7 +8622,7 @@ export interface UiOverviewTeamMember {
   last_message_since_s: number | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewTeamRef */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewTeamRef */
 export interface UiOverviewTeamRef {
   id: number;
   name: string;
@@ -8668,7 +8630,7 @@ export interface UiOverviewTeamRef {
   context_tags: string[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewThread */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewThread */
 export interface UiOverviewThread {
   id: number;
   subject: string;
@@ -8698,7 +8660,7 @@ export interface UiOverviewThread {
   my_wakeup: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewThreadHuman */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewThreadHuman */
 export interface UiOverviewThreadHuman {
   agent_id: number;
   handle: string;
@@ -8709,7 +8671,7 @@ export interface UiOverviewThreadHuman {
   member: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewThreadSession */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewThreadSession */
 export interface UiOverviewThreadSession {
   code: string;
   messages: number;
@@ -8718,13 +8680,13 @@ export interface UiOverviewThreadSession {
   member: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewThreadSharing */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewThreadSharing */
 export interface UiOverviewThreadSharing {
   team: UiOverviewTeamRef;
   visibility: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewThresholds */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewThresholds */
 export interface UiOverviewThresholds {
   thread_active_min: number;
   thread_idle_min: number;
@@ -8733,14 +8695,14 @@ export interface UiOverviewThresholds {
   recent_min: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewWakeup */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewWakeup */
 export interface UiOverviewWakeup {
   at: string;
   body: string;
   recurring: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiOverviewWindow */
+/** Go: odea/server/internal/adapters/httpapi/ui.overviewWindow */
 export interface UiOverviewWindow {
   h: number;
   bucket_min: number;
@@ -8756,7 +8718,7 @@ export interface UiOverviewWindow {
   guests: UiOverviewGuest[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiPeopleFormer */
+/** Go: odea/server/internal/adapters/httpapi/ui.peopleFormer */
 export interface UiPeopleFormer {
   login: string;
   display_name: string;
@@ -8765,7 +8727,7 @@ export interface UiPeopleFormer {
   elsewhere: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiPeopleInvitation */
+/** Go: odea/server/internal/adapters/httpapi/ui.peopleInvitation */
 export interface UiPeopleInvitation {
   id: number;
   team_id: number | null;
@@ -8782,14 +8744,14 @@ export interface UiPeopleInvitation {
   used_by: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiPeopleMe */
+/** Go: odea/server/internal/adapters/httpapi/ui.peopleMe */
 export interface UiPeopleMe {
   login: string;
   display_name: string;
   email: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiPeopleMember */
+/** Go: odea/server/internal/adapters/httpapi/ui.peopleMember */
 export interface UiPeopleMember {
   login: string;
   display_name: string;
@@ -8800,7 +8762,7 @@ export interface UiPeopleMember {
   is_me: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiPeopleOrg */
+/** Go: odea/server/internal/adapters/httpapi/ui.peopleOrg */
 export interface UiPeopleOrg {
   id: number;
   name: string;
@@ -8814,7 +8776,7 @@ export interface UiPeopleOrg {
   suspended: UiPeopleFormer[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiPeopleOrgAdmin */
+/** Go: odea/server/internal/adapters/httpapi/ui.peopleOrgAdmin */
 export interface UiPeopleOrgAdmin {
   id: number;
   name: string;
@@ -8825,10 +8787,10 @@ export interface UiPeopleOrgAdmin {
   team_count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiPeopleOrgEntry */
+/** Go: odea/server/internal/adapters/httpapi/ui.peopleOrgEntry */
 export type UiPeopleOrgEntry = UiPeopleOrg | UiPeopleOrgAdmin;
 
-/** Go: odea/server/internal/adapters/httpapi.uiPeopleResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.peopleResponse */
 export interface UiPeopleResponse {
   me: UiPeopleMe | null;
   platform_admin: boolean;
@@ -8836,7 +8798,7 @@ export interface UiPeopleResponse {
   organizations: UiPeopleOrgEntry[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiPeopleTeam */
+/** Go: odea/server/internal/adapters/httpapi/ui.peopleTeam */
 export interface UiPeopleTeam {
   id: number;
   name: string;
@@ -8872,7 +8834,7 @@ export interface UiPresetsListResponse {
   next_cursor: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotaAccountItem */
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaAccountItem */
 export interface UiQuotaAccountItem {
   id: number;
   provider: string;
@@ -8903,7 +8865,7 @@ export interface UiQuotaAccountItem {
   usage_7d: UiQuotaUsage7d;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotaForecast */
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaForecast */
 export interface UiQuotaForecast {
   verdict: Apiv3QuotaForecastVerdict;
   full_at: string | null;
@@ -8914,7 +8876,7 @@ export interface UiQuotaForecast {
   points: [number, number, number, number][] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotaHistoryPoint */
+/** Go: odea/server/internal/adapters/httpapi/ui.QuotaHistoryPoint */
 export interface UiQuotaHistoryPoint {
   account_id: number;
   tool_account_id: number;
@@ -8925,7 +8887,7 @@ export interface UiQuotaHistoryPoint {
   measured_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotaHistoryResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaHistoryResponse */
 export interface UiQuotaHistoryResponse {
   now: string;
   since_min: number;
@@ -8950,7 +8912,7 @@ export interface UiQuotaReadable {
   reason: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotaUsage7d */
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaUsage7d */
 export interface UiQuotaUsage7d {
   tokens: number;
   input: number;
@@ -8964,7 +8926,7 @@ export interface UiQuotaUsage7d {
   daily: number[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotaUsageSummary */
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaUsageSummary */
 export interface UiQuotaUsageSummary {
   tokens: number;
   input: number;
@@ -8977,7 +8939,7 @@ export interface UiQuotaUsageSummary {
   sessions: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotaWindowItem */
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaWindowItem */
 export interface UiQuotaWindowItem {
   scope: string;
   window: string;
@@ -8991,7 +8953,7 @@ export interface UiQuotaWindowItem {
   machine: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotasForecastItem */
+/** Go: odea/server/internal/adapters/httpapi/ui.quotasForecastItem */
 export interface UiQuotasForecastItem {
   tool_account_id: number;
   scope: string;
@@ -9002,19 +8964,19 @@ export interface UiQuotasForecastItem {
   forecast: UiQuotaForecast | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotasForecastResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.quotasForecastResponse */
 export interface UiQuotasForecastResponse {
   now: string;
   quotas: UiQuotasForecastItem[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiQuotasResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.quotasResponse */
 export interface UiQuotasResponse {
   now: string;
   tool_accounts: UiQuotaAccountItem[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiRecentDelivery */
+/** Go: odea/server/internal/adapters/httpapi/ui.recentDelivery */
 export interface UiRecentDelivery {
   at: string;
   session_code: string;
@@ -9022,7 +8984,7 @@ export interface UiRecentDelivery {
   upto: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiRecentItem */
+/** Go: odea/server/internal/adapters/httpapi/ui.recentItem */
 export interface UiRecentItem {
   agent_type: string;
   at: string;
@@ -9037,7 +8999,7 @@ export interface UiRecentItem {
   thread_id: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiRecentResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.recentResponse */
 export interface UiRecentResponse {
   activity_rev: string;
   delivered_at: string;
@@ -9048,7 +9010,7 @@ export interface UiRecentResponse {
   server_time: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiReconnectItem */
+/** Go: odea/server/internal/adapters/httpapi/ui.reconnectItem */
 export interface UiReconnectItem {
   awaiting_code: boolean;
   created_at: string;
@@ -9062,13 +9024,13 @@ export interface UiReconnectItem {
   user_code: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiReconnectsResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.reconnectsResponse */
 export interface UiReconnectsResponse {
   count: number;
   items: UiReconnectItem[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiSessionResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.SessionResponse */
 export interface UiSessionResponse {
   authenticated: boolean;
   code_defined: boolean;
@@ -9080,7 +9042,7 @@ export interface UiSessionResponse {
   user: UiSessionUser | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiSessionUser */
+/** Go: odea/server/internal/adapters/httpapi/ui.SessionUser */
 export interface UiSessionUser {
   display_name: string;
   email: string;
@@ -9089,13 +9051,13 @@ export interface UiSessionUser {
   short_code: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiSetAutoPickResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.SetAutoPickResponse */
 export interface UiSetAutoPickResponse {
   account_id: number;
   auto_pick: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiSetBillingTierResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.SetBillingTierResponse */
 export interface UiSetBillingTierResponse {
   account_id: number;
   billing_tier: Apiv3BillingTier;
@@ -9105,13 +9067,13 @@ export interface UiSetBillingTierResponse {
   billing_tier_override_at: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiSetManualOnlyResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.SetManualOnlyResponse */
 export interface UiSetManualOnlyResponse {
   account_id: number;
   manual_only: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiSetPreferredToolResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.SetPreferredToolResponse */
 export interface UiSetPreferredToolResponse {
   account_id: number;
   preferred_tool: string | null;
@@ -9134,14 +9096,45 @@ export interface UiSetSessionRoleResponse {
   role: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiSetSuspendedResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.SetSuspendedResponse */
 export interface UiSetSuspendedResponse {
   account_id: number;
   provider: string;
   suspended: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiTeamAgentItemJSON */
+/** Go: odea/server/internal/adapters/httpapi/ui.silentSessionJSON */
+export interface UiSilentSessionJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  address: string;
+  code: string;
+  handle: string;
+  in_turn: boolean;
+  last_message_at: string | null;
+  presence: string | null;
+  role: string;
+  session_id: number;
+  silent_min: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.silentSessionsResponse */
+export interface UiSilentSessionsResponse {
+  sessions: number;
+  threads: UiSilentThreadJSON[] | null;
+  threshold_min: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.silentThreadJSON */
+export interface UiSilentThreadJSON {
+  all_spaces: boolean;
+  spaces: string[] | null;
+  sessions: UiSilentSessionJSON[] | null;
+  subject: string;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.teamAgentItemJSON */
 export interface UiTeamAgentItemJSON {
   ref: string;
   name: string;
@@ -9155,19 +9148,19 @@ export interface UiTeamAgentItemJSON {
   public_name_source?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiTeamAgentOwnerJSON */
+/** Go: odea/server/internal/adapters/httpapi/ui.teamAgentOwnerJSON */
 export interface UiTeamAgentOwnerJSON {
   login: string;
   display_name: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiTeamAgentsJSON */
+/** Go: odea/server/internal/adapters/httpapi/ui.teamAgentsJSON */
 export interface UiTeamAgentsJSON {
-  team: AvailabilityTeamJSON;
+  team: UiAvailabilityTeamJSON;
   items: UiTeamAgentItemJSON[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiTelemetryAcceptedResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.telemetryAcceptedResponse */
 export interface UiTelemetryAcceptedResponse {
   accepted: number;
 }
@@ -9245,6 +9238,13 @@ export interface UiThreadSheetsPayload {
   shared_with_third_party?: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.toolAccountMarksResponse */
+export interface UiToolAccountMarksResponse {
+  account_id: number;
+  supervised: boolean;
+  zdr: DomainZDRMark;
+}
+
 /** Go: odea/server/internal/app/ui.UISelfDoc */
 export interface UiUISelfDoc {
   version: string;
@@ -9262,7 +9262,7 @@ export interface UiUserPresence {
   online: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiVersionResponse */
+/** Go: odea/server/internal/adapters/httpapi/ui.VersionResponse */
 export interface UiVersionResponse {
   modules: string[] | null;
   stylesheets: string[] | null;
@@ -9336,7 +9336,7 @@ export interface Routes {
   'GET /api/v3/admin/refusals': AuthAdminRefusalsResponseJSON;
   'GET /api/v3/admin/telemetry/functional': AuthAdminTelemetryJSON;
   'GET /api/v3/admin/write-refusals': AuthAdminWriteRefusalsResponseJSON;
-  'GET /api/v3/breadcrumbs': BreadcrumbsPageResponse;
+  'GET /api/v3/breadcrumbs': UiBreadcrumbsPageResponse;
   'GET /api/v3/capabilities': SessionServerCapabilities;
   'GET /api/v3/connector/actions': Apiv3ConnectorActionsResponse;
   'GET /api/v3/connector/config': Apiv3ConnectorConfigResponse;
@@ -9346,7 +9346,7 @@ export interface Routes {
   'GET /api/v3/connector/reconnect': Apiv3ReconnectFlowResponse;
   'GET /api/v3/connector/sessions': Apiv3ConnectorSessionsResponse;
   'GET /api/v3/connector/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
-  'GET /api/v3/enroll/{code}': MachinesEnrollmentJSON;
+  'GET /api/v3/enroll/{code}': EnrollmentJSON;
   'GET /api/v3/forge-aliases': ForgeAliasesPayload;
   'GET /api/v3/gateway/documents/{doc_id}': ContentGatewayDocumentResponse;
   'GET /api/v3/gateway/me': ContentGatewayMeJSON;
@@ -9381,7 +9381,7 @@ export interface Routes {
   'GET /api/v3/threads/{thread_id}/attachments': ContentAttachmentListResponse;
   'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
   'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/token': ContentAttachmentTokenResponse;
-  'GET /api/v3/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
+  'GET /api/v3/threads/{thread_id}/blocks/{block_id}': BlockResponse;
   'GET /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentProposalListResponse;
   'GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions': ContentBlockVersionsResponse;
   'GET /api/v3/threads/{thread_id}/decisions': MessagingThreadDecisionListResponse;
@@ -9400,13 +9400,13 @@ export interface Routes {
   'GET /api/v3/threads/{thread_id}/wakeups': MessagingListWakeupsPayload;
   'GET /api/v3/ui/activity': UiActivityListResponse;
   'GET /api/v3/ui/auth-factors': UiAuthFactorsResponse;
-  'GET /api/v3/ui/availabilities': AvailabilitiesListJSON;
+  'GET /api/v3/ui/availabilities': UiAvailabilitiesListJSON;
   'GET /api/v3/ui/availabilities/{availability_id}/activity': UiAvailabilityActivityJSON;
   'GET /api/v3/ui/candidates': SessionCandidatesResponse;
   'GET /api/v3/ui/decks/{deck_id}/thread': UiDeckThreadResponse;
-  'GET /api/v3/ui/documents': DeckInboxPageJSON;
+  'GET /api/v3/ui/documents': UiDeckInboxPageJSON;
   'GET /api/v3/ui/documents/{document_id}': UiDocumentDetailResponse;
-  'GET /api/v3/ui/for-you': ForYouPayloadJSON;
+  'GET /api/v3/ui/for-you': UiForYouPayloadJSON;
   'GET /api/v3/ui/forge-aliases': UiForgeAliasesResponse;
   'GET /api/v3/ui/handoffs': OrchestrationListUIHandoffsResponseJSON;
   'GET /api/v3/ui/handoffs/{handoff_id}/handoff-note': UiHandoffNoteResponse;
@@ -9414,7 +9414,7 @@ export interface Routes {
   'GET /api/v3/ui/launch': LaunchOffersResponseJSON;
   'GET /api/v3/ui/logins': UiLoginsResponse;
   'GET /api/v3/ui/machines': MachinesListUIMachinesResponseJSON;
-  'GET /api/v3/ui/machines/choices': MachineChoicesResponse;
+  'GET /api/v3/ui/machines/choices': UiMachineChoicesResponse;
   'GET /api/v3/ui/me': UiMeResponse;
   'GET /api/v3/ui/me/display': UiDisplayResponse;
   'GET /api/v3/ui/messages/{message_id}/thread': UiMessageThreadResponse;
@@ -9438,7 +9438,7 @@ export interface Routes {
   'GET /api/v3/ui/sessions': SessionUiSessionsListResponse;
   'GET /api/v3/ui/sessions/handoffs': OrchestrationListUIHandoffsResponseJSON;
   'GET /api/v3/ui/settings/auto-handoff': AutoHandoffSettingsResponse | null;
-  'GET /api/v3/ui/silent-sessions': SilentSessionsResponse;
+  'GET /api/v3/ui/silent-sessions': UiSilentSessionsResponse;
   'GET /api/v3/ui/spaces': SpacesListJSON;
   'GET /api/v3/ui/teams/{team_id}/agents': UiTeamAgentsJSON;
   'GET /api/v3/ui/telemetry': UiTelemetrySnapshot;
@@ -9447,7 +9447,7 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/attachments': ContentAttachmentListResponse;
   'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
   'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/token': ContentAttachmentTokenResponse;
-  'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
+  'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}': BlockResponse;
   'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions': ContentBlockVersionsResponse;
   'GET /api/v3/ui/threads/{thread_id}/candidates': SessionCandidatesResponse;
   'GET /api/v3/ui/threads/{thread_id}/decisions': MessagingThreadDecisionListResponse;
@@ -9475,7 +9475,7 @@ export interface Routes {
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;
   'PATCH /api/v3/threads/{thread_id}': MessagingThreadRenameResponse;
-  'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
+  'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': BlockResponse;
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': ContentDeckAccessModeResponse;
   'PATCH /api/v3/threads/{thread_id}/goal': MessagingThreadGoalResultResponse;
   'PATCH /api/v3/ui/availabilities/{availability_id}': AvailabilityWithLaunchJSON;
@@ -9483,12 +9483,12 @@ export interface Routes {
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': MessagingThreadRenameResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': BlockResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': ContentDeckAccessModeResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/goal': MessagingThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': OrchestrationTerminateLaunchActionResponseJSON;
-  'POST /api/v3/admin/enrollments/{user_code}/approve': MachinesEnrollmentJSON;
-  'POST /api/v3/admin/enrollments/{user_code}/deny': MachinesEnrollmentJSON;
+  'POST /api/v3/admin/enrollments/{user_code}/approve': EnrollmentJSON;
+  'POST /api/v3/admin/enrollments/{user_code}/deny': EnrollmentJSON;
   'POST /api/v3/admin/machines/{id}/merge': MachineMergedJSON;
   'POST /api/v3/admin/machines/{id}/revoke': MachineRevokedJSON;
   'POST /api/v3/admin/machines/{id}/withdraw': MachineRetiredJSON;
@@ -9548,11 +9548,11 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/attachments': ContentAttachmentUploadResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': ContentAttachmentArchiveResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': ContentAttachmentArchiveResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': ContentBlockResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': ContentBlockResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': BlockResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': BlockResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks': ContentBlockRemarkCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': ContentBlockResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': BlockResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/status': ContentBlockChangedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict': ContentBlockChangedResponse;
   'POST /api/v3/threads/{thread_id}/close': MessagingThreadJSON;
@@ -9611,7 +9611,7 @@ export interface Routes {
   'POST /api/v3/ui/documents/file': FileDocumentsResponseJSON;
   'POST /api/v3/ui/documents/new': TakeOutDocumentsResponseJSON;
   'POST /api/v3/ui/documents/unfile': TakeOutDocumentsResponseJSON;
-  'POST /api/v3/ui/enroll/{user_code}/approve': MachinesEnrollmentJSON;
+  'POST /api/v3/ui/enroll/{user_code}/approve': EnrollmentJSON;
   'POST /api/v3/ui/forge-aliases': UiForgeAliasItem;
   'POST /api/v3/ui/gateway-proposals/{id}/approve': ContentApproveGatewayProposalResponse;
   'POST /api/v3/ui/gateway-proposals/{id}/reject': ContentRejectGatewayProposalResponse;
@@ -9681,11 +9681,11 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/archive': ContentAttachmentArchiveResponse;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase': EraseAttachmentJSON;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': ContentAttachmentArchiveResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': ContentBlockResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': ContentBlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': BlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': BlockResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': ContentBlockRemarkCreatedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': ContentBlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': BlockResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': ContentBlockChangedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict': ContentBlockChangedResponse;
   'POST /api/v3/ui/threads/{thread_id}/close': MessagingThreadJSON;
@@ -9700,7 +9700,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready': ContentDeckReadyResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': ContentGlobalRemarkCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore': ContentDeckResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections': ContentBlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections': BlockResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin': ContentDeckResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/visit': VisitDeckResponseJSON;
   'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive': ContentDocumentResponse;
@@ -9746,7 +9746,7 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/billing-tier': UiSetBillingTierResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/detach': UiDetachToolAccountResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/manual-only': UiSetManualOnlyResponse;
-  'POST /api/v3/ui/tool-accounts/{account_id}/marks': ToolAccountMarksResponse;
+  'POST /api/v3/ui/tool-accounts/{account_id}/marks': UiToolAccountMarksResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/suspended': UiSetSuspendedResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/weight': ToolAccountWeightResponse;

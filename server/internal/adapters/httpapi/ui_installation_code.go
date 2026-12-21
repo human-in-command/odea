@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 )
 
 func (rt *Router) handleUICreateInstallationCode(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +38,7 @@ func (rt *Router) handleUICreateInstallationCode(w http.ResponseWriter, r *http.
 		return
 	}
 
-	displayCode, normalizedCode, err := generateInstallationCode()
+	displayCode, normalizedCode, err := uihttp.GenerateInstallationCode()
 	if err != nil {
 		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("generate installation code: %w", err))
 		return

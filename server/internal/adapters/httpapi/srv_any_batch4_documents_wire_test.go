@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 )
 
@@ -14,9 +15,9 @@ func TestSrvAnyBatch4DocumentsWireParity(t *testing.T) {
 
 	t.Run("deckInboxPageJSON next_cursor null and string", func(t *testing.T) {
 		cursor := "o25"
-		got, err := json.Marshal([]deckInboxPageJSON{
-			{Items: []deckInboxItemJSON{}, Total: 0, HasMore: false, NextCursor: nil},
-			{Items: []deckInboxItemJSON{}, Total: 30, HasMore: true, NextCursor: &cursor},
+		got, err := json.Marshal([]uihttp.DeckInboxPageJSON{
+			{Items: []uihttp.DeckInboxItemJSON{}, Total: 0, HasMore: false, NextCursor: nil},
+			{Items: []uihttp.DeckInboxItemJSON{}, Total: 30, HasMore: true, NextCursor: &cursor},
 		})
 		if err != nil {
 			t.Fatal(err)

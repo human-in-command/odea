@@ -107,22 +107,7 @@ type repoApprovalRequestedEvent struct {
 // ForYouUnapprovedRepoJSON is one unapproved repository card in For You.
 // requested_at is null when no spawn refusal has been recorded; tools and
 // spaces are always [], never null.
-type ForYouUnapprovedRepoJSON struct {
-	AllSpaces   bool     `json:"all_spaces"`
-	Key         string   `json:"key"`
-	Machine     string   `json:"machine"`
-	MachineID   int64    `json:"machine_id"`
-	Name        string   `json:"name"`
-	Path        string   `json:"path"`
-	RequestedAt *string  `json:"requested_at"`
-	Spaces      []string `json:"spaces"`
-	Tools       []string `json:"tools"`
-}
-
-// SpaceSet returns the project space membership of this unapproved repository card.
-func (r ForYouUnapprovedRepoJSON) SpaceSet() domain.SpaceSet {
-	return domain.SpaceSet{Keys: r.Spaces, AllSpaces: r.AllSpaces}
-}
+type ForYouUnapprovedRepoJSON = httpx.ForYouUnapprovedRepoJSON
 
 func extractRepoRefusalInput(
 	actor domain.Actor,

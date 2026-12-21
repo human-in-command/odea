@@ -41,24 +41,10 @@ func (h *Handler) maskDecksForViewer(ctx context.Context, viewerUserID int64, li
 }
 
 // deckChoiceResponse is one choice offered by a panel of the deck.
-type deckChoiceResponse struct {
-	Key    string `json:"key"`
-	Label  string `json:"label"`
-	Resume bool   `json:"resume"`
-}
+type deckChoiceResponse = httpx.DeckChoiceResponse
 
 // DeckThreadLinkResponse is one thread the deck is attached to, besides its origin.
-type DeckThreadLinkResponse struct {
-	ThreadID      int64                 `json:"thread_id"`
-	ThreadSubject string                `json:"thread_subject"`
-	ThreadState   domain.ThreadState    `json:"thread_state"`
-	IsOrigin      bool                  `json:"is_origin"`
-	AccessMode    domain.DeckAccessMode `json:"access_mode"`
-	Pinned        bool                  `json:"pinned"`
-	PinnedAt      *string               `json:"pinned_at"`
-	PinnedBy      *string               `json:"pinned_by"`
-	AttachedAt    string                `json:"attached_at"`
-}
+type DeckThreadLinkResponse = httpx.DeckThreadLinkResponse
 
 // DeckResponse is the deck wire shape. Blocks stay the block object's own payload,
 // so they are only present when the reader asked for them.
@@ -181,34 +167,7 @@ func DeckToJSON(d domain.Deck, includeBlocks bool) DeckResponse {
 	return out
 }
 
-func deckThreadLinkToJSON(l domain.DeckThreadLink) DeckThreadLinkResponse {
-	mode, _ := domain.NormalizeDeckAccessMode(l.AccessMode)
-	if mode == "" {
-		mode = domain.DeckAccessModeEdit
-	}
-	return DeckThreadLinkResponse{
-		ThreadID:      l.ThreadID,
-		ThreadSubject: l.ThreadSubject,
-		ThreadState:   domain.ThreadState(l.ThreadState),
-		IsOrigin:      l.IsOrigin,
-		AccessMode:    domain.DeckAccessMode(mode),
-		Pinned:        l.PinnedAt != nil,
-		PinnedAt:      httpx.OptionalTimeString(l.PinnedAt),
-		PinnedBy:      httpx.OptionalString(l.PinnedBy),
-		AttachedAt:    l.AttachedAt.UTC().Format(time.RFC3339Nano),
-	}
-}
-
-func DeckThreadLinksToJSON(links []domain.DeckThreadLink) ([]DeckThreadLinkResponse, int) {
-	out := make([]DeckThreadLinkResponse, 0)
-	for _, l := range links {
-		if l.IsOrigin {
-			continue
-		}
-		out = append(out, deckThreadLinkToJSON(l))
-	}
-	return out, len(out)
-}
+var DeckThreadLinksToJSON = httpx.DeckThreadLinksToJSON
 
 // deckHumanState is the human read state of one deck.
 type deckHumanState struct {

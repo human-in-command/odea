@@ -122,7 +122,7 @@ func TestForYouSessionCardsDeduplicatesDeclaredModels(t *testing.T) {
 		Sessions: newTestSessionService(nil, sessRepo, nil, clk, "test"),
 	}}
 
-	compactions, ctxSessions := rt.forYouSessionCards(context.Background(), 7, now)
+	compactions, ctxSessions := rt.ui().ForYouSessionCards(context.Background(), 7, now)
 	if sessRepo.calls != 1 {
 		t.Fatalf("expected 1 ListInstallationsDeclaredModels call, got %d", sessRepo.calls)
 	}
@@ -160,7 +160,7 @@ func TestForYouJoinRequestsBatchesAvailabilityByTeams(t *testing.T) {
 		UI:    newTestUIService(uiRepo, clk, "test"),
 	}}
 
-	out := rt.loadForYouJoinRequests(context.Background(), 7, now)
+	out := rt.ui().LoadForYouJoinRequests(context.Background(), 7, now)
 	if uiRepo.availCalls != 1 {
 		t.Fatalf("expected 1 batched ListAgentAvailabilityRefsByTeams call, got %d", uiRepo.availCalls)
 	}
@@ -187,7 +187,7 @@ func TestLoadForYouProjectAlertsUsesServiceRepositoryKey(t *testing.T) {
 		Projects: projectsapp.NewService(nil, projectsapp.Stores{Views: projRepo, Repositories: projRepo}, clk),
 	}}
 
-	got := rt.loadForYouProjectAlerts(context.Background(), domain.Actor{UserID: 7}, uiports.UIForYouData{}, now)
+	got := rt.ui().LoadForYouProjectAlerts(context.Background(), domain.Actor{UserID: 7}, uiports.UIForYouData{}, now)
 	if projRepo.keysCalled {
 		t.Fatal("ListRepositoryKeysByIDs must not be called when ForYouAlerts provides RepositoryKey")
 	}
@@ -211,7 +211,7 @@ func TestLoadForYouProjectAlertsFallsBackToUIAlertsOnServiceError(t *testing.T) 
 	}}
 
 	// The dashboard data was loaded without alerts (GetForYouWithoutAlerts).
-	got := rt.loadForYouProjectAlerts(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, uiports.UIForYouData{}, now)
+	got := rt.ui().LoadForYouProjectAlerts(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, uiports.UIForYouData{}, now)
 	if len(got) != 1 || got[0].RepositoryKey != "git.example.test/org/repo44" {
 		t.Fatalf("expected the UI alerts as fallback, got %+v", got)
 	}

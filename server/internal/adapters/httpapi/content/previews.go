@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	contentapp "odea/server/internal/app/content"
 	contentports "odea/server/internal/ports/content"
 )
@@ -17,13 +18,7 @@ const (
 )
 
 // DeckPreview summarizes preview image IDs and text excerpt for a deck list row.
-type DeckPreview struct {
-	PreviewAttachmentIDs []int64
-	Excerpt              string
-	HasImages            bool
-	HasText              bool
-	HasFiles             bool
-}
+type DeckPreview = httpx.DeckPreview
 
 // AttachmentDeckInfo identifies the enclosing deck of an attachment for list views.
 type AttachmentDeckInfo struct {
