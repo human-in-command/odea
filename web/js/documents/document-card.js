@@ -8,9 +8,9 @@
  * badges, progress bar, metadata line, and view-specific leading/trailing actions.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { svgIcon } from './core/core.js';
-import { thumbnail } from './attachments/attachments.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { svgIcon } from '../core/core.js';
+import { thumbnail } from '../attachments/attachments.js';
 
 const ICON_PATHS = {
   text: ['M4 1.5h5.5l3 3v10h-8.5z', 'M9.5 1.5v3h3', 'M6 8h4.5', 'M6 10.5h4.5'],

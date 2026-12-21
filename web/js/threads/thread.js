@@ -13,7 +13,7 @@ import { $, $$, afterAction, api, clear, clearTints, errorBox, h, ifText,
 import { createRaceTokens } from '../core/core-pure.js';
 import { accessLabel } from './access-pure.js';
 import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from '../core/anchor-pure.js';
-import { loadDocuments } from '../documents.js';
+import { loadDocuments } from '../documents/documents.js';
 import { goalCardSig } from './goal-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { clearMsgsById, loadMessages, msgsById, recordParticipation, renderMermaid } from '../messages/messages.js';

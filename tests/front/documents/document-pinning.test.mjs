@@ -4,14 +4,14 @@
 // lines). Neither DOM nor network.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/epingle-341.test.mjs
+//   node --test tests/front/documents/document-pinning.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
-const D = await import(js('documents-pure.js'));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
+const D = await import(js('documents/documents-pure.js'));
 const E = await import(js('events/events-pure.js'));
 const T = await import(js('decks-pure.js'));
 
@@ -19,7 +19,7 @@ const l = (id, plus = {}) => ({
   genre: 'travail', cle: `t${id}`, id, titre: `Doc ${id}`, nature: 'read', audience: 'human', ...plus,
 });
 
-test('classerCarte : les épinglés vivants ont leur section dédiée, même rangés ou en note, et échappent à Pour toi / Tout ranger', () => {
+test('classifyCard: live pinned items have their own section, even when filed or as a note, and stay out of For You / File all', () => {
   const c = D.classifyCard([
     l(10, { state: 'new' }),
     l(953, { pinned_at: '2026-11-26T18:52:00Z', pinned_by: 'web-portal-claude@host', audience: 'agents', state: 'open' }),
@@ -37,7 +37,7 @@ test('classerCarte : les épinglés vivants ont leur section dédiée, même ran
   assert.equal(c.nouveaux, 1);
 });
 
-test('fusionner, signatureCarte et cheminEpingle portent pinned_at / pinned_by', () => {
+test('merge, cardSignature and pinPath carry pinned_at / pinned_by', () => {
   const lignes = D.merge([], null, [
     { id: 7, title: 'Cadre', owner: { handle: 'emma@odea' }, created_at: '2026-11-26T18:00:00Z',
       nature: 'read', block_count: 1, pinned_at: '2026-11-26T18:10:00Z', pinned_by: 'emma@odea' },
@@ -53,7 +53,7 @@ test('fusionner, signatureCarte et cheminEpingle portent pinned_at / pinned_by',
   assert.equal(D.pinPath(42, 'texte', 954, 'unpin'), '/api/v3/ui/threads/42/documents/954/unpin');
 });
 
-test('lignes système epingle_doc : reconnues, jamais confondues avec un dépôt, et restent discrètes (Niveau 3)', () => {
+test('pin_doc system lines: recognized, never confused with a deposit, and stay discreet (Level 3)', () => {
   const sys = (event_data) => ({ id: 1, kind: 'system', event: 'document', event_data });
   const epDoc = sys({ actor: { name: 'emma@odea' }, title: 'Cadre', document_id: 954, deck_id: 1204, pin_action: 'pin' });
   const desepTr = sys({ actor: { name: 'assistant-claude@host « Assistant »' }, title: 'Plan', deck: true, document_id: 7, pin_action: 'unpin' });

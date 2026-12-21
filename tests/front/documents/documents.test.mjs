@@ -1,16 +1,16 @@
 // Pure unit tests: the documents of a thread — the single list of documents
 // (Markdown and review decks) from newest to oldest, the "Documents" card of the
 // rail, deleting a deposit. Exchanged files are no longer card lines (the bottom
-// line and the layer grid carry them, tests/front/docs-fil-598.test.mjs).
+// line and the layer grid carry them, tests/front/documents/thread-documents-layer.test.mjs).
 //
 // COMMAND (from the repository root):
-//   node tests/front/documents.test.mjs
+//   node tests/front/documents/documents.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../web/js/documents-pure.js', import.meta.url));
+  '../../../web/js/documents/documents-pure.js', import.meta.url));
 let D;
 try { D = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
@@ -26,7 +26,7 @@ const pj = (id, created_at, type, nom = `p${id}`, taille = 100) => ({
 const trv = (id, modified_at, title = `travail ${id}`) => ({ id, title, created_at: '2026-10-01T10:00:00Z',
   modified_at, block_count: 4, owner: { name: 'agent' } });
 
-cas('le genre d’une pièce vient de son type', () => {
+cas('attachmentKind comes from its type', () => {
   assert.equal(D.attachmentKind('image/png'), 'image');
   assert.equal(D.attachmentKind('image/jpeg'), 'image');
   assert.equal(D.attachmentKind('image/webp'), 'image');
@@ -36,7 +36,7 @@ cas('le genre d’une pièce vient de son type', () => {
   assert.equal(D.attachmentKind(undefined), null);
 });
 
-cas('fusion : une seule liste, du plus récent au plus ancien', () => {
+cas('merge: single list, newest to oldest', () => {
   const l = D.merge(
     [doc(1, '2026-10-01T10:00:00Z'), doc(2, '2026-10-05T10:00:00Z')],
     [pj(7, '2026-10-03T10:00:00Z', 'image/png'), pj(8, '2026-10-09T10:00:00Z', 'application/zip')]);
@@ -44,13 +44,13 @@ cas('fusion : une seule liste, du plus récent au plus ancien', () => {
   assert.deepEqual(l.map((x) => x.cle), ['d2', 'd1']);
 });
 
-cas('fusion : documents et documents de travail mêlés, à date égale l’id le plus grand', () => {
+cas('merge: documents and review decks combined, ties broken by highest id', () => {
   const t = '2026-10-05T10:00:00Z';
   const l = D.merge([doc(3, t), doc(5, t)], null, [trv(5, t), trv(9, '2026-10-04T10:00:00Z')]);
   assert.deepEqual(l.map((x) => x.cle), ['d5', 't5', 'd3', 't9']);
 });
 
-cas('fusion : listes vides ou absentes, les champs utiles de chaque ligne', () => {
+cas('merge: empty or missing lists, useful fields of each line', () => {
   assert.deepEqual(D.merge([], null), []);
   const [x, d] = D.merge([doc(2, '2026-10-01T10:00:00Z', 'Rapport')], null, [trv(3, '2026-10-02T10:00:00Z')]);
   assert.equal(d.titre, 'Rapport');
@@ -62,14 +62,14 @@ cas('fusion : listes vides ou absentes, les champs utiles de chaque ligne', () =
 
 // -- deleting a deposit (confirmation, interface route) ------------------------------------
 
-cas('suppression : la route de l’interface selon le genre', () => {
+cas('deletion: UI route by kind', () => {
   assert.equal(D.deletionPath(88, 'texte', 41), '/api/v3/ui/threads/88/documents/41');
   for (const g of ['image', 'pdf', 'zip']) {
     assert.equal(D.deletionPath(88, g, 13), '/api/v3/ui/threads/88/attachments/13');
   }
 });
 
-cas('suppression : la question dit quoi et que c’est définitif', () => {
+cas('deletion: question says what and that it is permanent', () => {
   const q = D.deletionQuestion({ genre: 'texte', titre: 'Plan' });
   assert.match(q, /« Plan »/);
   assert.match(q, /document/);
@@ -79,14 +79,14 @@ cas('suppression : la question dit quoi et que c’est définitif', () => {
   assert.match(p, /« devis\.pdf »/);
 });
 
-cas('suppression : libellé de réussite et du bouton', () => {
+cas('deletion: success and button label', () => {
   assert.equal(D.deleteLabel({ genre: 'texte' }), 'Supprimer le document');
   assert.equal(D.deleteLabel({ genre: 'zip' }), 'Supprimer le fichier');
 });
 
 // -- the "Documents" card of the rail ------------------------------------------------------
 
-cas('la carte : les documents du fil, 5 plus récents et « + N autres » — le détail vit dans docs-fil-598.test.mjs', () => {
+cas('card: thread documents, 5 most recent and "+ N others" — details in thread-documents-layer.test.mjs', () => {
   const lignes = D.merge(
     [1, 2, 3, 4, 5, 6].map((i) => doc(i, `2026-10-0${i}T10:00:00Z`)), null, [trv(7, '2026-10-07T10:00:00Z')]);
   const c = D.documentsCard(lignes);

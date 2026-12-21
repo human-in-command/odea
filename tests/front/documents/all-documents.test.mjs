@@ -3,13 +3,13 @@
 // Neither DOM nor network.
 //
 // COMMAND (from the repository root):
-//   node tests/front/documents-tous.test.mjs
+//   node tests/front/documents/all-documents.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/documents/${f}`, import.meta.url));
 const D = await import(js('all-documents-pure.js'));
 const P = await import(js('documents-pure.js'));
 
@@ -23,25 +23,25 @@ const item = (sur) => ({
   ...sur,
 });
 
-test('libellé : la fonction commune de documents-pure.js (testée par nouveautes-588)', () => {
+test('label: shared function from documents-pure.js (tested by whats-new-label.test.mjs)', () => {
   assert.equal(D.whatsNewLabel, P.whatsNewLabel);
   assert.equal(D.whatsNewLabel({ added: 3, modified: 0, remarks: 0, replies: 2 }),
     '3 blocs ajoutés, 2 réponses');
 });
 
-test('signe modifié : dès qu’un compteur est là, pas autrement', () => {
+test('modified sign: whenever any counter is present, not otherwise', () => {
   assert.equal(D.modified({ added: 0, modified: 0, remarks: 1, replies: 0 }), true);
   assert.equal(D.modified({ added: 0, modified: 0, remarks: 0, replies: 0 }), false);
   assert.equal(D.modified(null), false);
   assert.equal(D.modified({ autre: 4 }), false);
 });
 
-test('signe à lire / à trancher', () => {
+test('to read / to decide sign', () => {
   assert.equal(D.isReading('read'), true);
   assert.equal(D.isReading('decide'), false);
 });
 
-test('puces et chemin : view=, toute la liste par pages de 200', () => {
+test('chips and path: view=, full list in pages of 200', () => {
   assert.deepEqual(D.VIEWS.map((v) => v.cle), ['pour_moi', 'a_trancher', 'notes', 'ranges', 'archives']);
   assert.equal(D.viewPath('notes'), '/api/v3/ui/documents?view=notes&limit=200');
   assert.equal(D.viewPath('ranges', { after: 'o200' }), '/api/v3/ui/documents?view=filed&limit=200&after=o200');
@@ -51,7 +51,7 @@ test('puces et chemin : view=, toute la liste par pages de 200', () => {
   assert.equal(D.viewCount(null, 'notes'), '');
 });
 
-test('ouvrir un document : /threads/<id>/doc/t<id>, rien si l’id n’est pas un entier', () => {
+test('open a document: /threads/<id>/doc/t<id>, null if id is not an integer', () => {
   assert.equal(D.documentPath(item()), '/threads/140/doc/t7');
   assert.equal(D.documentPath({ id: '12', thread_id: '3' }), '/threads/3/doc/t12');
   for (const ko of [null, {}, { id: 0, thread_id: 1 }, { id: -1, thread_id: 1 },
@@ -60,7 +60,7 @@ test('ouvrir un document : /threads/<id>/doc/t<id>, rien si l’id n’est pas u
   }
 });
 
-test('date d’activité : le jour même en heure, sinon jour et heure, Paris', () => {
+test('activity date: same day as time, otherwise day and time, Paris', () => {
   assert.equal(D.whenAt('2026-10-10T07:04:00Z', MAINTENANT), '09:04');
   assert.equal(D.whenAt('2026-10-09T16:30:00Z', MAINTENANT), '09/10 18:30');
   assert.equal(D.whenAt('2026-10-10T07:04:00.123456Z', MAINTENANT), '09:04');
@@ -68,7 +68,7 @@ test('date d’activité : le jour même en heure, sinon jour et heure, Paris', 
   assert.equal(D.whenAt('pas-une-date', MAINTENANT), '—');
 });
 
-test('ligne : titre, fil, signes, libellé, chemin, dans l’ordre reçu', () => {
+test('line: title, thread, signs, label, path, in received order', () => {
   const l = D.line(item({ news: { added: 3, modified: 0, remarks: 0, replies: 2 } }), MAINTENANT);
   assert.equal(l.titre, 'Proposition unique');
   assert.equal(l.fil, 'Refonte UX UI Odea');
@@ -85,14 +85,14 @@ test('ligne : titre, fil, signes, libellé, chemin, dans l’ordre reçu', () =>
   assert.equal(calme.nouveautes, '');
 });
 
-test('état vide : une phrase par puce, une autre dès qu’un filtre est posé', () => {
+test('empty state: one sentence per chip, another once a filter is set', () => {
   assert.equal(D.emptyLabel('pour_moi'), 'Rien ne t’attend : tout est rangé.');
   assert.equal(D.emptyLabel('notes'), 'Aucune note des agents.');
   assert.equal(D.emptyLabel('ranges', true), 'Rien pour ces filtres.');
   assert.equal(D.emptyLabel({}), 'Aucun assemblage ni document.');
 });
 
-test('page suivante : le curseur seulement s’il en reste', () => {
+test('next page: cursor only when more remain', () => {
   assert.equal(D.nextCursor({ has_more: true, next_cursor: 'o50' }), 'o50');
   assert.equal(D.nextCursor({ has_more: false, next_cursor: 'o50' }), null);
   assert.equal(D.nextCursor({ has_more: true, next_cursor: '' }), null);
@@ -107,7 +107,7 @@ const doc = (sur) => item({
   created_at: '2026-10-09T08:00:00Z', archived_at: null, ...sur,
 });
 
-test('état de la vue : valeurs connues seulement', () => {
+test('view state: known values only', () => {
   const repos = { vue: 'pour_moi', periode: '', query: '', filters: {}, groupe: 'fil' };
   assert.deepEqual(D.viewState(null), repos);
   assert.deepEqual(D.viewState({ vue: 'x', periode: 'z', groupe: 'w', query: 3, filters: 'x' }), repos);
@@ -117,7 +117,7 @@ test('état de la vue : valeurs connues seulement', () => {
   for (const un of [{ periode: 'jour' }, { query: 'a' }, { filters: { author: ['b'] } }]) assert.equal(D.activeFilter(un), true);
 });
 
-test('filtres : auteur, fil, projet, recherche, période (Paris), cumulés', () => {
+test('filters: author, thread, project, search, period (Paris), combined', () => {
   const xs = [
     doc({ id: 1, thread_id: 98, activity_at: '2026-10-10T07:00:00Z', context_projects: ['agora', 'visum'] }),
     doc({ id: 2, thread_id: 98, blocks: 6, author: 'agora-claude', activity_at: '2026-10-05T07:00:00Z' }),
@@ -141,7 +141,7 @@ test('filtres : auteur, fil, projet, recherche, période (Paris), cumulés', () 
   assert.equal(D.inPeriod(null, '', MAINTENANT), true);
 });
 
-test('grouper : par fil (ordre reçu, état du fil), par date (intercalaires), par auteur', () => {
+test('groupUp: by thread (received order, thread state), by date (dividers), by author', () => {
   const xs = [
     doc({ id: 1, thread_id: 98, thread_subject: 'SM', activity_at: '2026-10-10T07:00:00Z' }),
     doc({ id: 2, thread_id: 784, thread_subject: 'Ménage', thread_state: 'closed', author: 'agora-claude',
@@ -160,7 +160,7 @@ test('grouper : par fil (ordre reçu, état du fil), par date (intercalaires), p
   assert.equal(D.fileAllLabel(0), '');
 });
 
-test('signe d’une ligne : nouveau, ouvert, modifié, note, à trancher, rangé, archivé', () => {
+test('line sign: new, open, modified, note, to decide, filed, archived', () => {
   const s = (sur) => D.lineSign(doc(sur)).libelle;
   assert.equal(s({}), 'nouveau');
   assert.equal(s({ state: 'open' }), 'ouvert');
@@ -176,7 +176,7 @@ test('signe d’une ligne : nouveau, ouvert, modifié, note, à trancher, rangé
   assert.equal(s({ state: undefined, seen_at: null }), 'à lire');
 });
 
-test('ligne : pastille pour un nouveau pour toi seulement, auteur, rangeable, méta selon le groupe', () => {
+test('line: badge for new for-you only, author, fileable, meta by group', () => {
   const l = D.line(doc({ news: { added: 0, modified: 2, remarks: 0, replies: 0 } }), MAINTENANT);
   assert.equal(l.nouveau, true);
   assert.equal(l.auteur, 'web-portal-claude');
@@ -193,7 +193,7 @@ test('ligne : pastille pour un nouveau pour toi seulement, auteur, rangeable, m�
     'Proposition unique — document jamais ouvert · par web-portal-claude (Conducteur) · déposé 09/10 10:00, actif 09:04');
 });
 
-test('barre de lot : les gestes selon la puce et ce qui est coché', () => {
+test('batch bar: actions by chip and checked items', () => {
   const cles = (vue, xs) => D.batchActions(vue, xs).map((g) => g.cle);
   assert.deepEqual(cles('pour_moi', []), []);
   assert.deepEqual(cles('pour_moi', [doc()]), ['ranger', 'nouveau', 'note', 'archiver']);
@@ -204,7 +204,7 @@ test('barre de lot : les gestes selon la puce et ce qui est coché', () => {
   assert.equal(D.batchActions('pour_moi', [doc()]).find((g) => g.cle === 'archiver').danger, true);
 });
 
-test('gestes : une requête en lot pour ranger, sortir, nouveau ; une par document sinon', () => {
+test('actions: batch request for file, unfile, new; one per document otherwise', () => {
   const a = doc({ id: 5, thread_id: 98 });
   const b = doc({ id: 6, thread_id: 98, state: 'filed', comment: 'read' });
   const n = doc({ id: 7, thread_id: 637, nature: 'decide' });
@@ -229,7 +229,7 @@ test('gestes : une requête en lot pour ranger, sortir, nouveau ; une par docume
   assert.equal(D.checkedLabel(1), '1 coché');
 });
 
-test('sélection et clavier : plage Maj+clic, j/k bornés, touches hors des champs', () => {
+test('selection and keyboard: Shift+click range, bounded j/k, keys outside inputs', () => {
   const ids = [4, 8, 15, 16, 23];
   assert.deepEqual(D.range(ids, 8, 16), [8, 15, 16]);
   assert.deepEqual(D.range(ids, 23, 15), [15, 16, 23]);
@@ -260,14 +260,14 @@ test('sélection et clavier : plage Maj+clic, j/k bornés, touches hors des cham
   assert.equal(k('e', undefined, { ctrlKey: true }), null);
 });
 
-test('téléphone : glisser franc vers la gauche range, pas en défilant', () => {
+test('phone: clear swipe left files, not while scrolling', () => {
   assert.equal(D.swiped(-90, 10), true);
   assert.equal(D.swiped(-60, 0), false);
   assert.equal(D.swiped(-90, 60), false);
   assert.equal(D.swiped(90, 0), false);
 });
 
-test('badge de l’onglet : les nouveaux pour toi, rien sinon', () => {
+test('tab badge: new items for you, nothing otherwise', () => {
   assert.equal(D.BADGE_PATH, '/api/v3/ui/documents?view=for_me&limit=1');
   assert.equal(D.badge({ counts: { new: 9, for_me: 13 } }), 9);
   assert.equal(D.badge({ counts: { new: 0 } }), 0);
@@ -275,7 +275,7 @@ test('badge de l’onglet : les nouveaux pour toi, rien sinon', () => {
   assert.equal(D.badge(null), 0);
 });
 
-test('mise à jour en place : la signature change avec ce que la ligne montre', () => {
+test('in-place update: signature changes with what the line shows', () => {
   const l = D.line(doc(), MAINTENANT);
   const s = D.lineSignature(l, 'fil', false, false);
   assert.equal(D.lineSignature(D.line(doc(), MAINTENANT), 'fil', false, false), s);

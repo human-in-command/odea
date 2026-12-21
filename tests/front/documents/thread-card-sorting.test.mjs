@@ -4,18 +4,18 @@
 // even once the document is filed. Neither DOM nor network.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/carte-page-140.test.mjs
+//   node --test tests/front/documents/thread-card-sorting.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/documents/${f}`, import.meta.url));
 const P = await import(js('documents-pure.js'));
 
 const l = (id, plus = {}) => ({ genre: 'travail', cle: `t${id}`, id, titre: `D${id}`, nature: 'read', audience: 'human', ...plus });
 
-test('classerCarte : sa liste l’emporte sur l’état de l’humain du fil ; archivés et rangés ensemble', () => {
+test('classifyCard: user list takes precedence over thread human state; archived and filed together', () => {
   const c = P.classifyCard([
     l(1, { state: 'new' }),
     l(2, { state: 'open', human_state: { state: 'filed', comment: 'read' } }),
@@ -31,20 +31,20 @@ test('classerCarte : sa liste l’emporte sur l’état de l’humain du fil ; a
   assert.equal(c.nouveaux, 2);
 });
 
-test('classerCarte : sans état connu (serveur d’avant), jamais visité = nouveau', () => {
+test('classifyCard: without known state (older server), never visited = new', () => {
   const c = P.classifyCard([l(1), l(2, { seen_at: '2026-10-30T10:00:00Z' })]);
   assert.equal(c.pourToi.length, 2);
   assert.equal(c.nouveaux, 1);
 });
 
-test('les fichiers ne sont plus au pied de la carte : « Pièces jointes (N) », ligne à part sous la carte', () => {
+test('files are no longer at the bottom of the card: Attachments (N), separate line under the card', () => {
   assert.equal(P.attachmentsLabel(56), 'Pièces jointes (56)');
   assert.equal(P.libellePiedFichiers, undefined);
   // the phone jump always says "Fichiers (N)" in a thread without document
   assert.equal(P.jumpLabel(0, 56), 'Fichiers (56)');
 });
 
-test('les mots d’une ligne : état, rangement', () => {
+test('line words: state, filing', () => {
   assert.equal(P.stateWord(l(1, { state: 'modified' })), 'modifié');
   assert.equal(P.stateWord(l(1, { nature: 'decide', state: 'new' })), '');
   assert.equal(P.filedWord(l(1, { state: 'filed', comment: 'unopened' })), 'rangé sans ouvrir');
@@ -58,7 +58,7 @@ test('les mots d’une ligne : état, rangement', () => {
 });
 
 
-test('suivantDeListe : l’ordre d’avant survit au rangement du document', () => {
+test('nextInList: previous order survives filing the document', () => {
   const x = (thread_id, id) => ({ thread_id, id });
   const avant = [x(1, 10), x(98, 486), x(2, 20), x(3, 30)];
   // filed: it is no longer in the fresh list, the next one remains the one after

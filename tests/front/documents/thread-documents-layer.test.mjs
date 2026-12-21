@@ -4,27 +4,27 @@
 // Neither DOM nor network.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/docs-fil-598.test.mjs
+//   node --test tests/front/documents/thread-documents-layer.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
-const P = await import(js('documents-pure.js'));
-const E = await import(js('documents-screen-pure.js'));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
+const P = await import(js('documents/documents-pure.js'));
+const E = await import(js('documents/documents-screen-pure.js'));
 const C = await import(js('core/paths-pure.js'));
 
 // -- the address of the layer ----------------------------------------------------------------
 
-test('refDuChemin : /threads/<id>/doc/<réf> et /threads/<id>/files', () => {
+test('refFromPath: /threads/<id>/doc/<ref> and /threads/<id>/files', () => {
   assert.equal(E.refFromPath(['threads', '140', 'doc', 't5']), 't5');
   assert.equal(E.refFromPath(['threads', '140', 'doc', 'd73']), 'd73');
   assert.equal(E.refFromPath(['threads', '140', 'files']), 'files');
   assert.equal(E.refFromPath(['threads', '88', 'doc', 't12']), 't12');
 });
 
-test('refDuChemin : tout autre chemin n’ouvre pas la couche', () => {
+test('refFromPath: any other path does not open the layer', () => {
   for (const parts of [['threads'], ['threads', '140'], ['threads', '140', 'doc'],
     ['threads', '140', 'doc', 'x5'], ['threads', '140', 'doc', 't'], ['threads', '140', 'doc', 't5', 'x'],
     ['threads', '140', 'files', 'x'], ['threads', '140', 'documents'], ['threads', 'nouveaux'],
@@ -33,21 +33,21 @@ test('refDuChemin : tout autre chemin n’ouvre pas la couche', () => {
   }
 });
 
-test('cheminCouche et cheminFil : l’adresse de chaque entrée', () => {
+test('layerPath and threadPath: address of each entry', () => {
   assert.equal(E.layerPath(140, 't5'), '/threads/140/doc/t5');
   assert.equal(E.layerPath(140, 'd73'), '/threads/140/doc/d73');
   assert.equal(E.layerPath(140, 'files'), '/threads/140/files');
   assert.equal(E.threadPath(140), '/threads/140');
 });
 
-test('adresse ↔ référence : un aller-retour par les segments du chemin', () => {
+test('address <-> reference: round-trip through path segments', () => {
   for (const [tid, ref] of [[140, 't5'], [88, 'd73'], [152, 'files']]) {
     const chemin = E.layerPath(tid, ref);
     assert.equal(E.refFromPath(C.pathParts(chemin)), ref, chemin);
   }
 });
 
-test('refValide : les trois sortes, rien d’autre', () => {
+test('validRef: the three kinds, nothing else', () => {
   for (const ok of ['t5', 'd73', 't1', 'd1', 'files']) assert.equal(E.validRef(ok), true, ok);
   for (const ko of ['t', 'd', 'x5', 'fichier', 'Fichiers', '', null, undefined, 5, 'td5']) {
     assert.equal(E.validRef(ko), false, String(ko));
@@ -62,14 +62,14 @@ const trv = (id, modified_at, title = `travail ${id}`) => ({ id, title, created_
 const pj = (id, created_at, type = 'image/png') => ({ id, nom: `p${id}.png`, type, taille: 2048,
   created_at, message_id: id + 1000, author: { name: 'h' } });
 
-test('fusionner : documents et travaux mêlés, la pièce n’y entre plus', () => {
+test('merge: documents and decks combined, attachments no longer enter', () => {
   const l = P.merge([doc(1, '2026-10-09T10:00:00Z')], [pj(2, '2026-10-09T11:00:00Z')],
     [trv(3, '2026-10-09T12:00:00Z')]);
   assert.deepEqual(l.map((x) => x.cle), ['t3', 'd1']);
   assert.equal(P.merge([], [pj(2, 'b')], []).length, 0);
 });
 
-test('carteDocuments : les 5 plus récents, le compte entier, « + N autres »', () => {
+test('documentsCard: 5 most recent, total count, "+ N others"', () => {
   const sept = P.merge([1, 2, 3, 4].map((i) => doc(i, `2026-10-0${i}T10:00:00Z`)), null,
     [trv(5, '2026-10-05T10:00:00Z'), trv(6, '2026-10-06T10:00:00Z'), trv(7, '2026-10-07T10:00:00Z')]);
   assert.equal(sept.length, 7);
@@ -83,7 +83,7 @@ test('carteDocuments : les 5 plus récents, le compte entier, « + N autres »',
   assert.deepEqual(trois.montrees.map((x) => x.cle), ['t7', 't6', 't5']);
 });
 
-test('carteDocuments : une source tronquée (plus de 200) garde son compte entier', () => {
+test('documentsCard: a truncated source (over 200) keeps its total count', () => {
   const connues = P.merge([1, 2, 3, 4, 5, 6].map((i) => doc(i, `2026-10-0${i}T10:00:00Z`)), null, []);
   const c = P.documentsCard(connues, { total: 300 });
   assert.equal(c.compte, 300);
@@ -91,14 +91,14 @@ test('carteDocuments : une source tronquée (plus de 200) garde son compte entie
   assert.equal(c.autres, 1); // 6 known, 5 shown
 });
 
-test('libellés de la carte : « + N autres », la ligne des fichiers', () => {
+test('card labels: "+ N others", files line', () => {
   assert.equal(P.othersLabel(1), '+ 1 autre');
   assert.equal(P.othersLabel(3), '+ 3 autres');
   assert.equal(P.filesLabel(1), '1 fichier échangé dans le fil');
   assert.equal(P.filesLabel(56), '56 fichiers échangés dans le fil');
 });
 
-test('le saut du téléphone : « Documents · N » qui attendent, « Documents » seul sinon, « Fichiers (N) » sans document, rien sans rien', () => {
+test('phone jump: "Documents · N" waiting, "Documents" otherwise, "Fichiers (N)" without document, null without anything', () => {
   assert.equal(P.jumpLabel(3, 56, 2), 'Documents · 2');
   assert.equal(P.jumpLabel(3, 56), 'Documents');
   assert.equal(P.jumpLabel(0, 56), 'Fichiers (56)');
@@ -108,12 +108,12 @@ test('le saut du téléphone : « Documents · N » qui attendent, « Documents 
 
 // -- the card lines ---------------------------------------------------------------------------
 
-test('le signe : « à trancher » pour un travail, « à lire » pour un Markdown', () => {
+test('sign: "à trancher" for a deck, "à lire" for Markdown', () => {
   assert.equal(P.sign({ genre: 'travail' }), 'à trancher');
   assert.equal(P.sign({ genre: 'texte' }), 'à lire');
 });
 
-test('la ligne de compte : blocs et remarques pour un travail, remarques seules pour un Markdown', () => {
+test('lineAccount: blocks and remarks for a deck, remarks only for Markdown', () => {
   assert.equal(P.lineAccount({ genre: 'travail', blocks: 5 }, 2), '5 blocs · 2 remarques');
   assert.equal(P.lineAccount({ genre: 'travail', blocks: 1 }, 0), '1 bloc · 0 remarque');
   assert.equal(P.lineAccount({ genre: 'texte' }, 3), '3 remarques');
@@ -121,7 +121,7 @@ test('la ligne de compte : blocs et remarques pour un travail, remarques seules 
   assert.equal(P.lineAccount({ genre: 'travail' }, 1), '0 bloc · 1 remarque');
 });
 
-test('sans nature, la liste double reste et le travail est à trancher', () => {
+test('without nature, dual list remains and deck is to decide', () => {
   assert.equal(P.listFromDeck([trv(2, '2026-10-09T12:00:00Z')]), false);
   const l = P.merge([doc(1, '2026-10-09T10:00:00Z')], null, [trv(2, '2026-10-09T12:00:00Z')]);
   assert.deepEqual(l.map((x) => x.cle), ['t2', 'd1']);
@@ -132,7 +132,7 @@ test('sans nature, la liste double reste et le travail est à trancher', () => {
   assert.equal(P.isReading({ id: 5, title: 'Travail' }), false);
 });
 
-test('avec nature, la liste vient du travail seul', () => {
+test('with nature, list comes from decks alone', () => {
   const travaux = [
     { ...trv(7, '2026-10-09T12:00:00Z', 'Rapport'), nature: 'read' },
     { ...trv(3, '2026-10-09T11:00:00Z'), nature: 'decide' },
@@ -149,7 +149,7 @@ test('avec nature, la liste vient du travail seul', () => {
   assert.equal(P.isReading({ nature: 'read' }), true);
 });
 
-test('un ancien dNN s’ouvre par deck_id', () => {
+test('an old dNN opens by deck_id', () => {
   assert.equal(P.openingRef(73, 12), 't12');
   assert.equal(P.openingRef(73, null), 'd73');
   assert.equal(P.openingRef(73, undefined), 'd73');
@@ -158,7 +158,7 @@ test('un ancien dNN s’ouvre par deck_id', () => {
   assert.equal(P.openingRef('73', '12'), 't12');
 });
 
-test('le signe d’une ligne du fil, et l’ancien numéro lié', () => {
+test('sign of a thread line, and linked old number', () => {
   assert.equal(P.threadLineSign({ event_data: { deck: true } }), 'à trancher');
   assert.equal(P.threadLineSign({ event_data: { files: 2 } }), 'à trancher');
   assert.equal(P.threadLineSign({ event_data: { title: 'Note' } }), 'à lire');

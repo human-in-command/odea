@@ -7,9 +7,9 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, api, h, timeDateWhen, when } from './core/core.js';
-import { tp } from './i18n/i18n-pure.js';
-import { threadId } from './shell/state.js';
+import { $, api, h, timeDateWhen, when } from '../core/core.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { threadId } from '../shell/state.js';
 import {
   attachmentsLabel, cardSignature, classifyCard, countersPath, dateRange as filedDate,
   depositDocument, documentsCard, fileAwayHelp, filedWord, filingFeedback, isNew, isNote,
@@ -17,10 +17,10 @@ import {
   listPath, merge, newOnesLabel, openingRef, othersLabel, pinPath, remarkSummaries, sign,
   signClass, stateWord, whatsNewLabel, wordsOf,
 } from './documents-pure.js';
-import { icon, pinIcon } from './attachments/attachments.js';
-import { recordImages } from './viewer/viewer.js';
-import { lineDocument } from './decks-pure.js';
-import { authorName, refreshPillsDocuments } from './messages/messages.js';
+import { icon, pinIcon } from '../attachments/attachments.js';
+import { recordImages } from '../viewer/viewer.js';
+import { lineDocument } from '../decks-pure.js';
+import { authorName, refreshPillsDocuments } from '../messages/messages.js';
 
 export {
   composeRemark,
