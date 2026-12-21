@@ -1,0 +1,137 @@
+package orchestration
+
+// Explicit handoffs toward an exhausted or quota-paused subscription (#912),
+// beside the suspension check of handoff_service.go. Kept in its own file to
+// stay under the line ceilings.
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"odea/server/internal/domain"
+)
+
+// handoffNamesExplicitChoice reports whether a handoff request names its tool or
+// its model: only those are refused on an exhausted subscription, arbitration
+// already avoids them.
+func handoffNamesExplicitChoice(in RequestHandoffInput) bool {
+	tool := strings.TrimSpace(in.Tool)
+	if tool != "" && !strings.EqualFold(tool, "auto") {
+		return true
+	}
+	return !domain.IsToolOwnPick(in.Model)
+}
+
+// handoffMadeByOdea reports whether the handoff is triggered by Odea itself
+// (automatic handoff, warm hibernation, continuation): those launches are
+// unchanged by #912.
+func handoffMadeByOdea(in RequestHandoffInput) bool {
+	trigger := strings.TrimSpace(in.TriggerKind)
+	return in.KeepContinuation ||
+		strings.EqualFold(trigger, domain.HandoffTriggerAuto) ||
+		strings.EqualFold(trigger, domain.HandoffTriggerHibernate)
+}
+
+// checkHandoffNotExhausted refuses (#912) an explicit handoff — one that names
+// its tool or model — toward a subscription with no credit left or paused for
+// quota, unless the caller confirmed with confirm_exhausted. The outgoing
+// session is left running. A read failure refuses too: like the suspension
+// check, the guard must never be skipped silently.
+func (s *Service) checkHandoffNotExhausted(ctx context.Context, sess domain.SessionDetail, in RequestHandoffInput, targetTool, finalModel string, accountID *int64) error {
+	if !handoffNamesExplicitChoice(in) || handoffMadeByOdea(in) || in.ConfirmExhausted || accountID == nil {
+		return nil
+	}
+	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
+	if err != nil {
+		return fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err)
+	}
+	var acc *domain.ToolAccount
+	for i := range accounts {
+		if accounts[i].ID == *accountID {
+			acc = &accounts[i]
+			break
+		}
+	}
+	if acc == nil {
+		return nil
+	}
+	quotas, err := s.stores.ToolAccounts.ListQuotasByOwner(ctx, sess.OwnerUserID)
+	if err != nil {
+		return fmt.Errorf("list quotas for owner %d: %w", sess.OwnerUserID, err)
+	}
+	if ref := domain.CheckAccountNotExhausted(*acc, targetTool, finalModel, quotas, s.clock.Now().UTC()); ref != nil {
+		return ref
+	}
+	return nil
+}
+
+func (s *Service) applyHandoffZDRChoice(
+	ctx context.Context,
+	ownerUserID int64,
+	targetRank int,
+	project handoffProject,
+	targetTool, finalModel, finalReasoning, arbitratedProvider string,
+	setChoiceModel func(string),
+) (string, string, string, error) {
+	pickRank := targetRank
+	if pickRank == 0 {
+		pickRank = domain.StandardRank
+	}
+	zdrChoice, pickErr := s.pickForClient(ctx, clientPick{
+		OwnerUserID: ownerUserID, Rank: pickRank, Installations: installationsOfTool(project.machine, targetTool),
+		Kind: "handoff", Project: project.marks, ToolNamed: true,
+	})
+	// A tool the project refuses is refused as such below.
+	if pickErr != nil && domain.CheckProjectTool(project.marks, targetTool, project.machine, project.accounts) == nil {
+		return "", "", "", pickErr
+	}
+	if zdrChoice != nil {
+		finalModel = zdrChoice.Model.ID
+		finalReasoning = domain.ReconcileModelEffort(finalModel, finalReasoning)
+		arbitratedProvider = strings.ToLower(strings.TrimSpace(zdrChoice.Model.Account))
+		setChoiceModel(finalModel)
+	}
+	return finalModel, finalReasoning, arbitratedProvider, nil
+}
+
+func buildHandoffLevelFallback(
+	targetRank int,
+	targetTool, finalModel, finalReasoning, reqReasoning string,
+	levelChoices []domain.LevelModelChoice,
+	levelLegacy []domain.UserLevelOverride,
+	arbLevelReason string,
+	choice *domain.HandoffChoice,
+) (*domain.LevelFallback, *domain.HandoffChoice) {
+	levelReason := arbLevelReason
+	if levelReason == "" && reqReasoning != "" {
+		levelReason = "effort " + reqReasoning + " was asked"
+	}
+	levelFallback := domain.NewLevelFallback(targetRank, targetTool, finalModel, finalReasoning, levelChoices, levelLegacy, levelReason)
+	if choice == nil {
+		choice = &domain.HandoffChoice{}
+	}
+	choice.Fallback = levelFallback
+	return levelFallback, choice
+}
+
+func parseHandoffLaunchRequest(in RequestHandoffInput) (string, string, string, string, int, error) {
+	rawReqTool := strings.TrimSpace(in.Tool)
+	if strings.EqualFold(rawReqTool, "auto") {
+		rawReqTool = ""
+	}
+	reqTool := domain.NormalizeToolAlias(rawReqTool)
+	reqModel := strings.TrimSpace(in.Model)
+	reqReasoning := strings.TrimSpace(in.Reasoning)
+	reqLevel := strings.TrimSpace(in.Level)
+
+	var targetRank int
+	if reqLevel != "" {
+		rank, refusal := domain.ParseLevel(reqLevel)
+		if refusal != nil {
+			return "", "", "", "", 0, refusal
+		}
+		targetRank = rank
+	}
+	return reqTool, reqModel, reqReasoning, reqLevel, targetRank, nil
+}

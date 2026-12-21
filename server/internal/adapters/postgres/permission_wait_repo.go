@@ -8,9 +8,10 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-var _ ports.PermissionWaitRepository = (*OrchestrationRepo)(nil)
+var _ orchestrationports.PermissionWaitRepository = (*OrchestrationRepo)(nil)
 
 func (r *OrchestrationRepo) LockSessionRow(ctx context.Context, sessionID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
@@ -128,10 +129,6 @@ func (r *OrchestrationRepo) ClosePermissionWait(ctx context.Context, id int64, s
 	return tag.RowsAffected() == 1, nil
 }
 
-func (r *OrchestrationRepo) ClosePermissionWaitsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error) {
-	return closePermissionWaitsOfEndedSessions(ctx, QuerierFromContext(ctx, r.pool), now)
-}
-
 func closePermissionWaitsOfEndedSessions(ctx context.Context, q Querier, now time.Time) ([]int64, error) {
 	rows, err := q.Query(ctx, `
 		UPDATE actions a
@@ -159,39 +156,7 @@ func closePermissionWaitsOfEndedSessions(ctx context.Context, q Querier, now tim
 	return ids, rows.Err()
 }
 
-func (r *OrchestrationRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) ([]ports.PermissionWaitCard, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT x.id, s.id, COALESCE(x.parameters->>'depuis', ''),
-		       COALESCE(x.parameters->>'tool', ''), COALESCE(x.parameters->>'description', ''),
-		       x.parameters ? 'vue', x.requested_at,
-		       a.name || '@' || m.name, COALESCE(a.agent_type, ''), COALESCE(a.repo, ''), m.name,
-		       s.code, COALESCE(s.role, '')
-		FROM actions x
-		JOIN sessions s ON s.id = x.target_session_id
-		JOIN agents a ON a.id = s.agent_id
-		JOIN machines m ON m.id = a.machine_id
-		WHERE x.type = $1 AND x.state = 'requested' AND s.ended_at IS NULL
-		  AND m.owner_user_id = $2
-		ORDER BY COALESCE(x.parameters->>'depuis', ''), x.id
-	`, domain.ActionTypePermissionWait, ownerUserID)
-	if err != nil {
-		return nil, fmt.Errorf("list open permission wait cards: %w", err)
-	}
-	defer rows.Close()
-	var out []ports.PermissionWaitCard
-	for rows.Next() {
-		var c ports.PermissionWaitCard
-		if err := rows.Scan(&c.ID, &c.SessionID, &c.Key, &c.Tool, &c.Description, &c.Seen, &c.RequestedAt,
-			&c.Handle, &c.AgentType, &c.Repo, &c.Machine, &c.SessionCode, &c.SessionRole); err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
-}
-
-var _ ports.PermissionRequestLifecycleRepository = (*OrchestrationRepo)(nil)
+var _ orchestrationports.PermissionRequestLifecycleRepository = (*OrchestrationRepo)(nil)
 
 const permissionRequestColumns = `pr.id, pr.request_id, pr.machine_id, pr.session_id, pr.kind, pr.tool, pr.input, pr.input_truncated,
 	pr.input_sha256, pr.options, pr.state, pr.decision, pr.reason, pr.decided_by,

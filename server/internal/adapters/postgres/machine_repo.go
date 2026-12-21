@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/domain"
 	authports "odea/server/internal/ports/auth"
 	machinesports "odea/server/internal/ports/machines"
+	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/shared/apiv3"
 )
 
@@ -22,11 +23,12 @@ type MachineRepo struct {
 }
 
 var (
-	_ machinesports.Machines      = (*MachineRepo)(nil)
-	_ machinesports.Tokens        = (*MachineRepo)(nil)
-	_ machinesports.Lifecycle     = (*MachineRepo)(nil)
-	_ machinesports.Enrollments   = (*MachineRepo)(nil)
-	_ authports.MachineTokenStore = (*MachineRepo)(nil)
+	_ machinesports.Machines           = (*MachineRepo)(nil)
+	_ machinesports.Tokens             = (*MachineRepo)(nil)
+	_ machinesports.Lifecycle          = (*MachineRepo)(nil)
+	_ machinesports.Enrollments        = (*MachineRepo)(nil)
+	_ authports.MachineTokenStore      = (*MachineRepo)(nil)
+	_ orchestrationports.MachineLookup = (*MachineRepo)(nil)
 )
 
 // NewMachineRepo creates a MachineRepo bound to pool.

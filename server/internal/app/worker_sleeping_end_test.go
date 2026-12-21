@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -22,7 +23,7 @@ type fakeWarmHibernateOrchestrator struct {
 	moved   bool
 }
 
-func (f *fakeWarmHibernateOrchestrator) RequestHandoff(_ context.Context, _ domain.Actor, _ int64, _ RequestHandoffInput) (domain.Handoff, error) {
+func (f *fakeWarmHibernateOrchestrator) RequestHandoff(_ context.Context, _ domain.Actor, _ int64, _ orchestrationapp.RequestHandoffInput) (domain.Handoff, error) {
 	return domain.Handoff{}, nil
 }
 

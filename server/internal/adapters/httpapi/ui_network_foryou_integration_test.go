@@ -21,6 +21,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 // TestUINetworkAndForYouIntegrationPG17 covers the join-request lifecycle in
@@ -46,7 +47,7 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 		t.Fatalf("secret key ring: %v", err)
 	}
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,
@@ -282,7 +283,7 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 	}
 	sessSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,

@@ -20,6 +20,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
 )
 
@@ -45,7 +46,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
 		Users:          authRepo,

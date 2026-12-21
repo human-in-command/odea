@@ -10,9 +10,9 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
+	"odea/server/internal/testorchestration"
 	"odea/shared/apiv3"
 )
 
@@ -133,7 +133,7 @@ func TestDeleteObservedEndAndEndSleepingSessionPG(t *testing.T) {
 		AdminMeta:    sessRepo,
 		ThreadZDR:    sessRepo,
 	}, nil, fixedClock{now: now}, "test")
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, nil, nil, fixedClock{now: now})
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, fixedClock{now: now})
 	actor := domain.Actor{Kind: domain.ActorMachine, UserID: userID, MachineID: machineID, MachineName: "del-m"}
 
 	var peerSessID, sessLeftID, sessStopID, sessHibID int64

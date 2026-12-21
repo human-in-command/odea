@@ -21,8 +21,10 @@ import (
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 // hookBus runs a hook around each Subscribe, so that a test acts at a known
@@ -53,7 +55,7 @@ type w3Harness struct {
 	machHeaders map[string]string
 	ownerUserID int64
 	machineID   int64
-	orch        *app.OrchestrationService
+	orch        *orchestrationapp.Service
 	worker      *app.WorkerService
 	eph         ports.EphemeralStore
 	bus         *hookBus
@@ -110,7 +112,7 @@ func setupW3Harness(t *testing.T) *w3Harness {
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-w3")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(tx, contentRepo, nil, clk, ring)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetSecretKeys(ring)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
@@ -285,10 +287,10 @@ func (h *w3Harness) deliver(t *testing.T, sessionID int64, after string) (items 
 		map[string]any{"deliverer": "connector"}, h.machHeaders); resp.StatusCode >= 300 {
 		t.Fatalf("claim delivery status=%d body=%s", resp.StatusCode, string(raw))
 	}
-	res, err := h.orch.WaitConnectorDelivery(context.Background(), h.machineActor(), app.ConnectorDeliveryWaitInput{
+	res, err := h.orch.WaitConnectorDelivery(context.Background(), h.machineActor(), orchestrationapp.ConnectorDeliveryWaitInput{
 		Wait:     0,
 		Limit:    100,
-		Sessions: []app.ConnectorWaitSessionInput{{SessionID: sessionID, After: after, Listening: true}},
+		Sessions: []orchestrationapp.ConnectorWaitSessionInput{{SessionID: sessionID, After: after, Listening: true}},
 	})
 	if err != nil {
 		t.Fatalf("wait delivery: %v", err)
@@ -306,7 +308,7 @@ func (h *w3Harness) deliver(t *testing.T, sessionID int64, after string) (items 
 
 func (h *w3Harness) ack(t *testing.T, sessionID int64, cursor string) {
 	t.Helper()
-	res, err := h.orch.AckConnectorDelivery(context.Background(), h.machineActor(), []app.ConnectorAckInput{{SessionID: sessionID, UpTo: cursor}})
+	res, err := h.orch.AckConnectorDelivery(context.Background(), h.machineActor(), []orchestrationapp.ConnectorAckInput{{SessionID: sessionID, UpTo: cursor}})
 	if err != nil || len(res) != 1 || !res[0].Taken {
 		t.Fatalf("ack session %d at %s: res=%+v err=%v", sessionID, cursor, res, err)
 	}
@@ -354,6 +356,6 @@ func errCode(raw []byte) string {
 
 var _ = fmt.Sprintf
 
-func waitInput(waitSeconds int) app.ConnectorDeliveryWaitInput {
-	return app.ConnectorDeliveryWaitInput{Wait: time.Duration(waitSeconds) * time.Second, Limit: 10}
+func waitInput(waitSeconds int) orchestrationapp.ConnectorDeliveryWaitInput {
+	return orchestrationapp.ConnectorDeliveryWaitInput{Wait: time.Duration(waitSeconds) * time.Second, Limit: 10}
 }

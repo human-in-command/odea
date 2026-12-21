@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 // notSilentSystemMessageSQL excludes silent system events (matching
@@ -385,7 +385,7 @@ func (r *OrchestrationRepo) attachDeliverySecrets(ctx context.Context, q Querier
 	return rows.Err()
 }
 
-var _ ports.SecretReceiptRepository = (*OrchestrationRepo)(nil)
+var _ orchestrationports.SecretReceiptRepository = (*OrchestrationRepo)(nil)
 
 // MarkSecretsReceivedUpTo marks the session's pending human-to-agent secrets
 // whose message is at or below the acknowledged cursor as received and erases

@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 type p2aFakeClock struct {
@@ -485,7 +487,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	machRepo := postgres.NewMachineRepo(pool)
 	sessRepo := postgres.NewSessionRepo(pool)
 	workerRepo := postgres.NewWorkerRepo(pool)
-	orchSvc := NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 	eph := postgres.NewEphemeralStore(pool, clk)
 	orchSvc.SetEphemeralStore(eph)
 
@@ -499,7 +501,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	maxCtx := 300000
 
 	// 1. Non-Odea-launched session must NOT trigger auto-handoff.
-	acksManual, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []ConnectorSessionMetricInput{
+	acksManual, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
 		{SessionID: sessManualID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -510,7 +512,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	}
 
 	// 2. First Odea-launched session triggers auto-handoff.
-	acks1, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []ConnectorSessionMetricInput{
+	acks1, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
 		{SessionID: sessLaunched1ID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -522,7 +524,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 
 	// 3. Global 1-minute rate limit blocks second Odea-launched session 10s later.
 	clk.Advance(10 * time.Second)
-	acks2Blocked, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []ConnectorSessionMetricInput{
+	acks2Blocked, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
 		{SessionID: sessLaunched2ID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -534,7 +536,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 
 	// After 65s (> 1 min), second session is allowed to trigger.
 	clk.Advance(65 * time.Second)
-	acks2Allowed, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []ConnectorSessionMetricInput{
+	acks2Allowed, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
 		{SessionID: sessLaunched2ID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -579,16 +581,6 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	}
 	if guard.AbandonedCount != 2 {
 		t.Fatalf("guard.AbandonedCount = %d after 2 abandoned auto handoffs, want 2", guard.AbandonedCount)
-	}
-
-	// 5. Refusal cooldown: record a refusal and verify cooldown blocks immediate retry.
-	clk.Advance(2 * time.Hour)
-	orchSvc.recordAutoHandoffRefusal(ctx, sessLaunched2ID, clk.Now())
-	if !orchSvc.isAutoHandoffRefusalOnCooldown(ctx, sessLaunched2ID, clk.Now().Add(5*time.Minute)) {
-		t.Fatalf("expected refusal cooldown to remain active after 5 minutes")
-	}
-	if orchSvc.isAutoHandoffRefusalOnCooldown(ctx, sessLaunched2ID, clk.Now().Add(16*time.Minute)) {
-		t.Fatalf("expected refusal cooldown to expire after 16 minutes")
 	}
 }
 

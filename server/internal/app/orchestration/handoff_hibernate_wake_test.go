@@ -1,0 +1,406 @@
+package orchestration
+
+import (
+	"context"
+	"encoding/json"
+	"maps"
+	"testing"
+	"time"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+type recordedStageLine struct {
+	content   string
+	eventData map[string]any
+}
+
+type hibernateWakeTestRepo struct {
+	*levelChainRepo
+	overrides    []domain.UserLevelOverride
+	levelChoices []domain.LevelModelChoice
+	stageLines   []recordedStageLine
+}
+
+func (r *hibernateWakeTestRepo) ListUserLevelOverrides(context.Context, int64) ([]domain.UserLevelOverride, error) {
+	return r.overrides, nil
+}
+
+func (r *hibernateWakeTestRepo) ListUserLevelModelChoices(context.Context, int64) ([]domain.LevelModelChoice, error) {
+	return r.levelChoices, nil
+}
+
+func (r *hibernateWakeTestRepo) GetActionByID(_ context.Context, actionID int64) (domain.Action, error) {
+	for _, act := range r.createdActions {
+		if act.ID == actionID {
+			return act, nil
+		}
+	}
+	return domain.Action{}, domain.ErrNotFound
+}
+
+func (r *hibernateWakeTestRepo) ListHibernatedHandoffIDsForThread(_ context.Context, _ int64, excludeSessionID *int64) ([]int64, error) {
+	var ids []int64
+	for _, h := range r.handoffs {
+		if h.State != domain.HandoffStateHibernated {
+			continue
+		}
+		if excludeSessionID != nil && h.SessionID == *excludeSessionID {
+			continue
+		}
+		ids = append(ids, h.ID)
+	}
+	return ids, nil
+}
+
+func (r *hibernateWakeTestRepo) ClaimHibernatedHandoffForLaunch(_ context.Context, handoffID int64, dueAt time.Time) (domain.Handoff, error) {
+	for sid, h := range r.handoffs {
+		if h.ID == handoffID && h.State == domain.HandoffStateHibernated {
+			h.State = domain.HandoffStateLaunch
+			h.DueAt = &dueAt
+			r.handoffs[sid] = h
+			return h, nil
+		}
+	}
+	return domain.Handoff{}, domain.ErrConflict
+}
+
+func (r *hibernateWakeTestRepo) SetHandoffLaunchAction(_ context.Context, handoffID, actionID int64) (domain.Handoff, error) {
+	for sid, h := range r.handoffs {
+		if h.ID == handoffID {
+			aid := actionID
+			h.ActionID = &aid
+			r.handoffs[sid] = h
+			return h, nil
+		}
+	}
+	return domain.Handoff{}, domain.ErrNotFound
+}
+
+func (r *hibernateWakeTestRepo) PostHandoffStageLines(_ context.Context, _ int64, content string, eventData []byte, _ time.Time) ([]domain.HandoffTransferredThread, error) {
+	var decoded map[string]any
+	_ = json.Unmarshal(eventData, &decoded)
+	r.stageLines = append(r.stageLines, recordedStageLine{content: content, eventData: decoded})
+	return []domain.HandoffTransferredThread{{ThreadID: 77, MessageID: int64(len(r.stageLines))}}, nil
+}
+
+// rollbackTxManager snapshots the repo's handoffs map and restores it when fn
+// returns an error, mirroring real transaction rollback on refused wake-ups.
+type rollbackTxManager struct {
+	repo *hibernateWakeTestRepo
+}
+
+func (m rollbackTxManager) WithinTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	snapshot := make(map[int64]domain.Handoff, len(m.repo.handoffs))
+	maps.Copy(snapshot, m.repo.handoffs)
+	if err := fn(ctx); err != nil {
+		m.repo.handoffs = snapshot
+		return err
+	}
+	return nil
+}
+
+func (m rollbackTxManager) WithinTxOptions(ctx context.Context, _ ports.TxOptions, fn func(ctx context.Context) error) error {
+	return m.WithinTx(ctx, fn)
+}
+
+type wakeTestHarness struct {
+	ctx     context.Context
+	now     time.Time
+	repo    *hibernateWakeTestRepo
+	sess    domain.SessionDetail
+	svc     *Service
+	anthID  int64
+	googID  int64
+	anthPct float64
+	googPct float64
+}
+
+func newWakeTestHarness(t *testing.T, model, reasoning string) *wakeTestHarness {
+	t.Helper()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	anthID, googID := int64(10), int64(20)
+	anthPct, googPct := 20.0, 40.0
+	resets := now.Add(2 * time.Hour)
+	base := &lot1aOrchRepo{
+		installations: []domain.Installation{
+			{
+				ID: 1, MachineID: 10, MachineName: "devbox", Tool: "claude-code", ToolAccountID: &anthID,
+				Capabilities: []byte(`{"state":"confirmed"}`),
+			},
+			{
+				ID: 2, MachineID: 10, MachineName: "devbox", Tool: "gemini", ToolAccountID: &googID,
+				Capabilities: []byte(`{"state":"confirmed"}`),
+			},
+		},
+		toolAccounts: []domain.ToolAccount{
+			{ID: anthID, OwnerUserID: 1, Provider: "anthropic", Label: "Claude", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid},
+			{ID: googID, OwnerUserID: 1, Provider: "google", Label: "Google", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid},
+		},
+		quotas: []domain.QuotaWindow{
+			{ToolAccountID: anthID, WindowName: "5h", Scope: "", Utilization: &anthPct, MeasuredAt: now, ResetsAt: &resets},
+			{ToolAccountID: googID, WindowName: "5h", Scope: "", Utilization: &googPct, MeasuredAt: now, ResetsAt: &resets},
+		},
+		handoffs: make(map[int64]domain.Handoff),
+	}
+	repo := &hibernateWakeTestRepo{
+		levelChainRepo: &levelChainRepo{
+			lot1aOrchRepo: base,
+			model:         model,
+			reasoning:     reasoning,
+		},
+	}
+	sess := domain.SessionDetail{
+		Session:   domain.Session{ID: 601, AgentID: 11, Code: "s601w", Adapter: "claude-code", LastSeenAt: now},
+		AgentName: "dev", AgentType: "claude-code", MachineID: 10, MachineName: "devbox", OwnerUserID: 1,
+	}
+	machines := &lot1aMachineRepo{machines: map[string]domain.Machine{"devbox": {ID: 10, OwnerUserID: 1, Name: "devbox"}}}
+	sessions := &lot1aSessionRepo{sessions: map[int64]domain.SessionDetail{sess.ID: sess}}
+	svc := newTestService(rollbackTxManager{repo: repo}, repo, machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
+	return &wakeTestHarness{
+		ctx:     context.Background(),
+		now:     now,
+		repo:    repo,
+		sess:    sess,
+		svc:     svc,
+		anthID:  anthID,
+		googID:  googID,
+		anthPct: anthPct,
+		googPct: googPct,
+	}
+}
+
+func (h *wakeTestHarness) seedHibernated(t *testing.T, params map[string]any) int64 {
+	t.Helper()
+	raw, err := json.Marshal(params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const handoffID = int64(900)
+	h.repo.handoffs[h.sess.ID] = domain.Handoff{
+		ID:              handoffID,
+		SessionID:       h.sess.ID,
+		AgentID:         h.sess.AgentID,
+		State:           domain.HandoffStateHibernated,
+		RequesterKind:   domain.RequesterKindOperator,
+		RequesterHandle: "owner@odea",
+		Parameters:      raw,
+		HandoffNote:     "Resume cleanly.",
+		Reason:          "warm hibernate",
+		TriggerKind:     domain.HandoffTriggerHibernate,
+	}
+	return handoffID
+}
+
+func (h *wakeTestHarness) setQuotas(anthUtil, googUtil float64) {
+	resets := h.now.Add(2 * time.Hour)
+	h.repo.quotas = []domain.QuotaWindow{
+		{ToolAccountID: h.anthID, WindowName: "5h", Scope: "", Utilization: &anthUtil, MeasuredAt: h.now, ResetsAt: &resets},
+		{ToolAccountID: h.googID, WindowName: "5h", Scope: "", Utilization: &googUtil, MeasuredAt: h.now, ResetsAt: &resets},
+	}
+}
+
+func (h *wakeTestHarness) lastSpawnParams(t *testing.T) map[string]any {
+	t.Helper()
+	if len(h.repo.createdActions) == 0 {
+		t.Fatal("expected a spawn action to be created")
+	}
+	act := h.repo.createdActions[len(h.repo.createdActions)-1]
+	var out map[string]any
+	if err := json.Unmarshal(act.Parameters, &out); err != nil {
+		t.Fatalf("unmarshal spawn action parameters: %v", err)
+	}
+	return out
+}
+
+func TestWarmHibernateWake_ModelRemovedFromAutomaticPicks(t *testing.T) {
+	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
+	// While asleep, the stored expert model (claude-opus-5-5-high) is removed from
+	// automatic picks, while gemini-4-neon-xhigh still serves expert.
+	h.repo.overrides = []domain.UserLevelOverride{
+		{Tool: "claude-code", ModelID: "claude-opus-5-5-high", Rank: 0},
+	}
+	h.seedHibernated(t, map[string]any{
+		"tool":      "claude-code",
+		"model":     "claude-opus-5-5",
+		"reasoning": "high",
+		"level":     "expert",
+		"depth":     1,
+	})
+
+	woken, err := h.svc.WakeHibernatedHandoffsForThread(h.ctx, 77, nil)
+	if err != nil {
+		t.Fatalf("WakeHibernatedHandoffsForThread: %v", err)
+	}
+	if woken != 1 {
+		t.Fatalf("woken = %d, want 1", woken)
+	}
+	spawn := h.lastSpawnParams(t)
+	if spawn["tool"] != "gemini" || spawn["model"] != "gemini-4-neon-high" {
+		t.Fatalf("spawned tool=%v model=%v, want gemini / gemini-4-neon-high (not removed model)", spawn["tool"], spawn["model"])
+	}
+	if spawn["level"] != "expert" {
+		t.Fatalf("spawned level = %v, want expert", spawn["level"])
+	}
+
+	// The launch_requested thread line announces the tool and model change.
+	if len(h.repo.stageLines) != 1 {
+		t.Fatalf("stage lines = %d, want 1", len(h.repo.stageLines))
+	}
+	handoffField, _ := h.repo.stageLines[0].eventData["handoff"].(map[string]any)
+	changes, _ := handoffField["changes"].(map[string]any)
+	if changes["tool"] == nil || changes["model"] == nil {
+		t.Fatalf("thread line must announce tool and model changes, got %+v", handoffField)
+	}
+}
+
+func TestWarmHibernateWake_AnotherSubscriptionAheadAtSameLevel(t *testing.T) {
+	h := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
+	// Google has much more room than Anthropic at the advanced level.
+	h.setQuotas(85.0, 10.0)
+	h.seedHibernated(t, map[string]any{
+		"tool":      "claude-code",
+		"model":     "claude-sonnet-5-5",
+		"reasoning": "medium",
+		"level":     "advanced",
+		"depth":     1,
+	})
+
+	woken, err := h.svc.WakeHibernatedHandoffsForThread(h.ctx, 77, nil)
+	if err != nil {
+		t.Fatalf("WakeHibernatedHandoffsForThread: %v", err)
+	}
+	if woken != 1 {
+		t.Fatalf("woken = %d, want 1", woken)
+	}
+	spawn := h.lastSpawnParams(t)
+	if spawn["tool"] != "gemini" || spawn["model"] != "gemini-4-hydrogen-high" {
+		t.Fatalf("spawned tool=%v model=%v, want gemini / gemini-4-hydrogen-high", spawn["tool"], spawn["model"])
+	}
+	if spawn["level"] != "advanced" {
+		t.Fatalf("spawned level = %v, want advanced", spawn["level"])
+	}
+	handoffField, _ := h.repo.stageLines[0].eventData["handoff"].(map[string]any)
+	changes, _ := handoffField["changes"].(map[string]any)
+	if changes["tool"] == nil || changes["model"] == nil {
+		t.Fatalf("thread line must announce tool and model changes, got %+v", handoffField)
+	}
+}
+
+func TestWarmHibernateWake_EmptyLevel(t *testing.T) {
+	// 1. Falling asleep without a launch level deduces the level from the running model.
+	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
+	if kept := h.svc.keptSetupHandoff(h.ctx, h.sess); kept.Level != "expert" {
+		t.Fatalf("keptSetupHandoff deduced level = %q, want expert", kept.Level)
+	}
+
+	// 2. Falling asleep on an unknown model stores an empty level.
+	hUnknown := newWakeTestHarness(t, "unknown-model", "")
+	if kept := hUnknown.svc.keptSetupHandoff(hUnknown.ctx, hUnknown.sess); kept.Level != "" {
+		t.Fatalf("keptSetupHandoff on unknown model = %q, want empty", kept.Level)
+	}
+
+	// 3. Waking up with empty level and unknown model defaults to standard.
+	hUnknown.setQuotas(85.0, 10.0)
+	hUnknown.seedHibernated(t, map[string]any{
+		"tool":  "claude-code",
+		"model": "unknown-model",
+		"level": "",
+		"depth": 1,
+	})
+	woken, err := hUnknown.svc.WakeHibernatedHandoffsForThread(hUnknown.ctx, 77, nil)
+	if err != nil || woken != 1 {
+		t.Fatalf("wake with empty level / unknown model: woken=%d err=%v", woken, err)
+	}
+	spawn := hUnknown.lastSpawnParams(t)
+	if spawn["tool"] != "gemini" || spawn["model"] != "gemini-4-hydrogen-medium" || spawn["level"] != "standard" {
+		t.Fatalf("spawned = (%v, %v, %v), want (gemini, gemini-4-hydrogen-medium, standard)", spawn["tool"], spawn["model"], spawn["level"])
+	}
+}
+
+func TestWarmHibernateWake_NothingAvailableStaysAsleep(t *testing.T) {
+	// Case A: all subscriptions out of credit (100%).
+	h := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
+	h.setQuotas(100.0, 100.0)
+	h.seedHibernated(t, map[string]any{
+		"tool":  "claude-code",
+		"model": "claude-sonnet-5-5",
+		"level": "advanced",
+		"depth": 1,
+	})
+
+	woken, err := h.svc.WakeHibernatedHandoffsForThread(h.ctx, 77, nil)
+	if err == nil || woken != 0 {
+		t.Fatalf("out of credit wake = (%d, %v), want (0, non-nil error saying why)", woken, err)
+	}
+	if len(h.repo.createdActions) != 0 {
+		t.Fatalf("expected 0 spawn actions when nothing available, got %d", len(h.repo.createdActions))
+	}
+	if got := h.repo.handoffs[h.sess.ID].State; got != domain.HandoffStateHibernated {
+		t.Fatalf("handoff state = %q, want hibernated", got)
+	}
+
+	// Case B: all accounts manual-only (nothing eligible for automatic arbitration).
+	hManual := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
+	for i := range hManual.repo.toolAccounts {
+		hManual.repo.toolAccounts[i].ManualOnly = true
+	}
+	hManual.seedHibernated(t, map[string]any{
+		"tool":  "claude-code",
+		"model": "claude-sonnet-5-5",
+		"level": "advanced",
+		"depth": 1,
+	})
+
+	woken, err = hManual.svc.WakeHibernatedHandoffsForThread(hManual.ctx, 77, nil)
+	if err == nil || woken != 0 {
+		t.Fatalf("manual-only wake = (%d, %v), want (0, non-nil error saying why)", woken, err)
+	}
+	if len(hManual.repo.createdActions) != 0 {
+		t.Fatalf("expected 0 spawn actions when manual-only, got %d", len(hManual.repo.createdActions))
+	}
+	if got := hManual.repo.handoffs[hManual.sess.ID].State; got != domain.HandoffStateHibernated {
+		t.Fatalf("handoff state = %q, want hibernated", got)
+	}
+}
+
+func TestWarmHibernateWake_OldStoredHandoff(t *testing.T) {
+	// 1. Old stored handoff with known model and effort, no "level" field: deduces expert.
+	hKnown := newWakeTestHarness(t, "claude-opus-5-5", "high")
+	hKnown.setQuotas(80.0, 15.0)
+	hKnown.seedHibernated(t, map[string]any{
+		"tool":      "claude-code",
+		"model":     "claude-opus-5-5",
+		"reasoning": "high",
+		"depth":     1,
+	})
+
+	woken, err := hKnown.svc.WakeHibernatedHandoffsForThread(hKnown.ctx, 77, nil)
+	if err != nil || woken != 1 {
+		t.Fatalf("old stored handoff (known model): woken=%d err=%v", woken, err)
+	}
+	spawnKnown := hKnown.lastSpawnParams(t)
+	if spawnKnown["tool"] != "gemini" || spawnKnown["model"] != "gemini-4-neon-high" || spawnKnown["level"] != "expert" {
+		t.Fatalf("old stored handoff (known model) spawned = (%v, %v, %v), want (gemini, gemini-4-neon-high, expert)",
+			spawnKnown["tool"], spawnKnown["model"], spawnKnown["level"])
+	}
+
+	// 2. Old stored handoff with neither "model" nor "level": falls back to standard.
+	hBare := newWakeTestHarness(t, "", "")
+	hBare.setQuotas(80.0, 15.0)
+	hBare.seedHibernated(t, map[string]any{
+		"tool":  "claude-code",
+		"depth": 1,
+	})
+
+	woken, err = hBare.svc.WakeHibernatedHandoffsForThread(hBare.ctx, 77, nil)
+	if err != nil || woken != 1 {
+		t.Fatalf("old stored handoff (bare): woken=%d err=%v", woken, err)
+	}
+	spawnBare := hBare.lastSpawnParams(t)
+	if spawnBare["tool"] != "gemini" || spawnBare["model"] != "gemini-4-hydrogen-medium" || spawnBare["level"] != "standard" {
+		t.Fatalf("old stored handoff (bare) spawned = (%v, %v, %v), want (gemini, gemini-4-hydrogen-medium, standard)",
+			spawnBare["tool"], spawnBare["model"], spawnBare["level"])
+	}
+}

@@ -24,6 +24,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
+	"odea/server/internal/testorchestration"
 )
 
 func TestOpusAuditP3BFixesIntegration(t *testing.T) {
@@ -77,7 +78,7 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")

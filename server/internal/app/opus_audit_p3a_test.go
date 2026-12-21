@@ -9,8 +9,10 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	messagingapp "odea/server/internal/app/messaging"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
+	"odea/server/internal/testorchestration"
 )
 
 func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.T) {
@@ -356,7 +358,7 @@ func TestAvailabilityLiaisonAttachedOnDeclareSessionPostgres(t *testing.T) {
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
 	sessRepo := postgres.NewSessionRepo(pool)
-	orchSvc := NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
 		Lifecycle:    sessRepo,
 		Queries:      sessRepo,
@@ -495,7 +497,7 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 	machRepo := postgres.NewMachineRepo(pool)
 	sessRepo := postgres.NewSessionRepo(pool)
 	workerRepo := postgres.NewWorkerRepo(pool)
-	orchSvc := NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 
 	// Session B works in an open thread: the breaker must tell that thread.
@@ -596,7 +598,7 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 	}
 	highCtx := 250000
 	maxCtx := 300000
-	acks, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []ConnectorSessionMetricInput{
+	acks, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
 		{SessionID: sessBID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {

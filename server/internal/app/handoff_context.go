@@ -24,10 +24,6 @@ type handoffInventoryProvider interface {
 	ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error)
 }
 
-type teamThreadChecker interface {
-	TakesPartInTeamThread(ctx context.Context, sessionID int64) (bool, error)
-}
-
 type loadedHandoffContext struct {
 	threads  []domain.HandoffThreadInventory
 	launched []domain.HandoffLaunchedSession
@@ -50,63 +46,6 @@ func loadHandoffContext(
 		loaded.launched = l
 	}
 	return loaded
-}
-
-// resolveHandoffOriginalContext preserves the launch brief from the root spawn.
-// A handoff note is never treated as an original brief.
-func (s *OrchestrationService) resolveHandoffOriginalContext(ctx context.Context, sess domain.SessionDetail) (string, string) {
-	role := strings.TrimSpace(sess.Role)
-	if repo, ok := s.repo.(handoffContextProvider); ok {
-		if originalRole, originalBrief, err := repo.ResolveHandoffOriginalContext(ctx, sess.ID); err == nil {
-			if strings.TrimSpace(originalRole) != "" {
-				role = strings.TrimSpace(originalRole)
-			}
-			return role, strings.TrimSpace(originalBrief)
-		}
-	}
-	return role, ""
-}
-
-func addOriginalHandoffContext(params map[string]any, role, brief string) {
-	if strings.TrimSpace(role) != "" {
-		params["original_role"] = strings.TrimSpace(role)
-	}
-	if strings.TrimSpace(brief) != "" {
-		params["original_brief"] = strings.TrimSpace(brief)
-	}
-}
-
-func (s *OrchestrationService) buildSuccessorInstruction(
-	ctx context.Context,
-	sess domain.SessionDetail,
-	requesterLabel string,
-	note string,
-	choice *domain.HandoffChoice,
-	fallbackCredit bool,
-	now time.Time,
-	automatic bool,
-) string {
-	var invProv handoffInventoryProvider = s.repo
-	loaded := loadHandoffContext(ctx, invProv, sess.ID, sess.AgentID, now)
-	originalRole, originalBrief := s.resolveHandoffOriginalContext(ctx, sess)
-	brief := domain.BuildSuccessorInstruction(domain.HandoffInstructionInput{
-		Requester:      requesterLabel,
-		Automatic:      automatic,
-		OldSession:     sessionDisplayLabel(sess),
-		HandoffNote:    note,
-		OriginalRole:   originalRole,
-		OriginalBrief:  originalBrief,
-		Threads:        loaded.threads,
-		Choice:         choice,
-		Launched:       loaded.launched,
-		FallbackCredit: fallbackCredit,
-	})
-	if checker, ok := s.repo.(teamThreadChecker); ok {
-		if inTeam, err := checker.TakesPartInTeamThread(ctx, sess.ID); err == nil && inTeam {
-			brief = domain.TeamSessionNotice + "\n\n" + brief
-		}
-	}
-	return brief
 }
 
 func resolveRescueOriginalContext(ctx context.Context, ctxProv handoffContextProvider, sess ports.WorkerCreditSession) (string, string) {

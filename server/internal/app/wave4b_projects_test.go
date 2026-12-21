@@ -9,9 +9,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/adapters/postgres"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	projectports "odea/server/internal/ports/projects"
+	"odea/server/internal/testorchestration"
 )
 
 // wave4bEnv bundles a real PostgreSQL schema with the services under test and one owner universe.
@@ -21,7 +23,7 @@ type wave4bEnv struct {
 	clk      *auditClock
 	projects *projectsapp.Service
 	projRepo *postgres.ProjectsRepo
-	orch     *OrchestrationService
+	orch     *orchestrationapp.Service
 	suf      string
 
 	userID, machineID, agentID int64
@@ -41,7 +43,7 @@ func newWave4bEnv(t *testing.T) *wave4bEnv {
 	repo := postgres.NewProjectsRepo(pool)
 	e.projRepo = repo
 	e.projects = projectsapp.NewService(tx, projectsapp.Stores{Projects: repo, Repositories: repo, Sheets: repo, Presence: repo, Governance: repo, Services: repo, Spaces: repo, Views: repo}, e.clk)
-	e.orch = NewOrchestrationService(tx, postgres.NewOrchestrationRepo(pool), nil, nil, nil, &auditBus{}, e.clk)
+	e.orch = testorchestration.New(tx, postgres.NewOrchestrationRepo(pool), nil, nil, nil, &auditBus{}, e.clk)
 	e.userID = e.insertUser("owner")
 	e.machineName = "box-" + e.suf
 	e.machineID = e.insertMachine(e.userID, e.machineName)
@@ -124,9 +126,9 @@ func (e *wave4bEnv) writeSheet(actor domain.Actor, repoID int64, title, purpose 
 func TestWave4BEndOfSessionDecisionPostgres(t *testing.T) {
 	e := newWave4bEnv(t)
 	ctx := context.Background()
-	check := func(sessionID int64, merged bool) RepositoryEndCheckResult {
+	check := func(sessionID int64, merged bool) orchestrationapp.RepositoryEndCheckResult {
 		t.Helper()
-		res, err := e.orch.RepositoryEndCheck(ctx, e.machineActor(), sessionID, RepositoryEndCheckInput{
+		res, err := e.orch.RepositoryEndCheck(ctx, e.machineActor(), sessionID, orchestrationapp.RepositoryEndCheckInput{
 			MergedOnMain: merged, MainBranch: "main", CommitsCount: 2, CommandAccess: true,
 		})
 		if err != nil {

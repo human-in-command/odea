@@ -11,6 +11,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/shared/apiv3"
 )
 
@@ -45,7 +46,7 @@ func (b *recordingEventBus) Subscribe(_ context.Context, _ ...string) (ports.Sub
 }
 
 type stubSessionRepo struct {
-	OrchestrationSessionStore
+	orchestrationports.SessionStore
 	sessions         map[int64]domain.SessionDetail
 	updatedReasoning map[int64]string
 }
@@ -67,7 +68,7 @@ func (r *stubSessionRepo) UpdateSessionReasoning(_ context.Context, sessionID in
 }
 
 type stubOrchRepo struct {
-	ports.OrchestrationRepository
+	testAllOrchestrationPorts
 	spawnActions map[int64]domain.Action
 	handoffs     map[int64]domain.Handoff
 	created      []domain.Action
@@ -455,7 +456,7 @@ func TestTerminateSession_OutsideLaunchAndSpawnedParity(t *testing.T) {
 		},
 	}
 	orchRepo := &stubOrchRepo{spawnActions: map[int64]domain.Action{}}
-	svc := NewOrchestrationService(stubTxManager{}, orchRepo, nil, sessRepo, nil, bus, clk)
+	svc := newTestOrchestrationService(stubTxManager{}, orchRepo, nil, sessRepo, nil, bus, clk)
 
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "operator"}
 	act, err := svc.TerminateSession(ctx, actor, 101, "manual cleanup")
@@ -515,7 +516,7 @@ func TestDepositHandoffNote_HonorsHandoffParameters(t *testing.T) {
 			},
 		},
 	}
-	svc := NewOrchestrationService(stubTxManager{}, orchRepo, nil, sessRepo, nil, bus, clk)
+	svc := newTestOrchestrationService(stubTxManager{}, orchRepo, nil, sessRepo, nil, bus, clk)
 
 	actor := domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 201, AgentID: 11, AgentName: "claude-reviewer", MachineName: "build-host"}
 	_, launchAct, err := svc.DepositHandoffNote(ctx, actor, 201, "Continue the review from module B.")

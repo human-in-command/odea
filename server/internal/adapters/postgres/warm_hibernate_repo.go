@@ -11,11 +11,12 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 var (
-	_ ports.WarmHibernateWorkerRepository  = (*WorkerRepo)(nil)
-	_ ports.WarmHibernateHandoffRepository = (*OrchestrationRepo)(nil)
+	_ ports.WarmHibernateWorkerRepository               = (*WorkerRepo)(nil)
+	_ orchestrationports.WarmHibernateHandoffRepository = (*OrchestrationRepo)(nil)
 )
 
 // ListWarmHibernateCandidates returns all open non-human sessions belonging to

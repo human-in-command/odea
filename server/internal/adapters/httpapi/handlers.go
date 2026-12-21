@@ -14,6 +14,7 @@ import (
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
 	messagingapp "odea/server/internal/app/messaging"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
@@ -39,7 +40,7 @@ type Dependencies struct {
 	Sessions         *sessionapp.Service
 	Messaging        *messagingapp.Service
 	Content          *contentapp.Service
-	Orchestration    *app.OrchestrationService
+	Orchestration    *orchestrationapp.Service
 	Projects         *projectsapp.Service
 	UI               *app.UIService
 	Incidents        *incidentsapp.Service

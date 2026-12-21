@@ -9,7 +9,9 @@ import (
 	"unicode/utf8"
 
 	"odea/server/internal/adapters/postgres"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
+	"odea/server/internal/testorchestration"
 )
 
 // Regression test for #444: a handoff whose breadcrumb lines carry multi-byte
@@ -27,7 +29,7 @@ func TestRequestHandoffBreadcrumbUTF8Postgres(t *testing.T) {
 	machRepo := postgres.NewMachineRepo(pool)
 	txMgr := postgres.NewTxManager(pool)
 	clk := &p2aFakeClock{now: now}
-	orchSvc := NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 
 	if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
 		MachineID: machineID,
@@ -59,7 +61,7 @@ func TestRequestHandoffBreadcrumbUTF8Postgres(t *testing.T) {
 	}
 
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
-	h, err := orchSvc.RequestHandoff(ctx, actor, sessAID, RequestHandoffInput{DelayMinutes: 5})
+	h, err := orchSvc.RequestHandoff(ctx, actor, sessAID, orchestrationapp.RequestHandoffInput{DelayMinutes: 5})
 	if err != nil {
 		t.Fatalf("RequestHandoff with multi-byte thread subjects: %v", err)
 	}

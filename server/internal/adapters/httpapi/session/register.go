@@ -12,6 +12,17 @@ import (
 	sessionports "odea/server/internal/ports/session"
 )
 
+// DeliverySessionCreditInput carries the session attributes needed to evaluate
+// delivery suspension and credit pauses without importing ports/orchestration.
+type DeliverySessionCreditInput struct {
+	SessionID      int64
+	MachineID      int64
+	Adapter        string
+	AgentType      string
+	Model          string
+	LinkedProvider string
+}
+
 // Deps groups the dependencies required by the session HTTP handlers.
 type Deps struct {
 	Clock            ports.Clock
@@ -34,7 +45,7 @@ type Deps struct {
 	CanSpawnToolOnMachine             func(ctx context.Context, ownerUserID int64) func(machineID int64, agentType string) bool
 	VisibleWorkingThreads             func(ctx context.Context, actor domain.Actor) map[string]httpx.WorkingThreadStateJSON
 	BuildAutoHandoffPayload           func(ctx context.Context, userID int64) (*httpx.AutoHandoffSettingsResponse, error)
-	GetOwnerCreditAndSuspensionStates func(ctx context.Context, ownerUserID int64, inputs []ports.DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
+	GetOwnerCreditAndSuspensionStates func(ctx context.Context, ownerUserID int64, inputs []DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
 	PulseForeignSessionsVisible       func(ctx context.Context, userID int64, sessionIDs []int64, contextMode string) map[int64]bool
 	ResolveSessionSpacesForUsage      func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
 }

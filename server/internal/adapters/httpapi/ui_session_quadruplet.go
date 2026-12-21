@@ -1,11 +1,6 @@
 package httpapi
 
-import (
-	"strings"
-
-	"odea/server/internal/domain"
-	"odea/shared/apiv3"
-)
+import "odea/server/internal/domain"
 
 // launchOfferAccountJSON is one linked tool account on a launch offer.
 // models is always [] (never null).
@@ -38,24 +33,4 @@ func buildLaunchOfferAccounts(inst domain.Installation) []launchOfferAccountJSON
 		})
 	}
 	return out
-}
-
-// copyLaunchAccountMeta copies provider and account_label from an action's
-// parameters to the top-level launch response when present.
-func copyLaunchAccountMeta(out *launchResultJSON, actObj *apiv3.Action) {
-	if out == nil || actObj == nil {
-		return
-	}
-	params, ok := decodeJSONObjectMap(actObj.Parameters)
-	if !ok {
-		return
-	}
-	if p := rawMapString(params, "provider"); strings.TrimSpace(p) != "" {
-		provider := strings.TrimSpace(p)
-		out.Provider = &provider
-	}
-	if l := rawMapString(params, "account_label"); strings.TrimSpace(l) != "" {
-		label := strings.TrimSpace(l)
-		out.AccountLabel = &label
-	}
 }

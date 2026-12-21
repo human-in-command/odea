@@ -19,6 +19,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testorchestration"
 )
 
 // TestForYouThreadsScopeAndParticipationPG17 verifies that GET /api/v3/ui/for-you tells,
@@ -47,7 +48,7 @@ func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 		t.Fatalf("secret key ring: %v", err)
 	}
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
-	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
+	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:   "test",

@@ -13,10 +13,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-var _ ports.AccountMergeRepository = (*OrchestrationRepo)(nil)
+var _ orchestrationports.AccountMergeRepository = (*OrchestrationRepo)(nil)
 
 func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUserID int64, provider string) ([]domain.AccountMergeFacts, error) {
 	q := QuerierFromContext(ctx, r.pool)
@@ -71,7 +71,7 @@ func (r *OrchestrationRepo) listAccountChoices(ctx context.Context, accountID in
 	return out, rows.Err()
 }
 
-func (r *OrchestrationRepo) MergeDefaultAccount(ctx context.Context, p ports.MergeDefaultAccountParams) ([]domain.AccountChoice, error) {
+func (r *OrchestrationRepo) MergeDefaultAccount(ctx context.Context, p orchestrationports.MergeDefaultAccountParams) ([]domain.AccountChoice, error) {
 	ghostMarks, err := r.listAccountChoices(ctx, p.GhostID)
 	if err != nil {
 		return nil, err
@@ -81,7 +81,7 @@ func (r *OrchestrationRepo) MergeDefaultAccount(ctx context.Context, p ports.Mer
 		return nil, err
 	}
 	copied, discarded := domain.MergeAccountChoices(ghostMarks, targetMarks)
-	steps := []func(context.Context, ports.MergeDefaultAccountParams, []domain.AccountChoice) error{
+	steps := []func(context.Context, orchestrationports.MergeDefaultAccountParams, []domain.AccountChoice) error{
 		r.mergeMarks, r.mergeReferences, r.mergeInstallationAccounts,
 		r.mergeQuotas, r.mergeSettings, r.mergeAliases,
 	}
@@ -97,7 +97,7 @@ func (r *OrchestrationRepo) MergeDefaultAccount(ctx context.Context, p ports.Mer
 	return discarded, nil
 }
 
-func (r *OrchestrationRepo) mergeMarks(ctx context.Context, p ports.MergeDefaultAccountParams, copied []domain.AccountChoice) error {
+func (r *OrchestrationRepo) mergeMarks(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, copied []domain.AccountChoice) error {
 	kinds := make([]string, 0, len(copied))
 	for _, c := range copied {
 		kinds = append(kinds, c.Kind)
@@ -115,7 +115,7 @@ func (r *OrchestrationRepo) mergeMarks(ctx context.Context, p ports.MergeDefault
 	return nil
 }
 
-func (r *OrchestrationRepo) mergeReferences(ctx context.Context, p ports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func (r *OrchestrationRepo) mergeReferences(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	q := QuerierFromContext(ctx, r.pool)
 	for _, stmt := range []string{
 		`UPDATE sessions SET tool_account_id = $2 WHERE tool_account_id = $1`,
@@ -131,7 +131,7 @@ func (r *OrchestrationRepo) mergeReferences(ctx context.Context, p ports.MergeDe
 	return nil
 }
 
-func (r *OrchestrationRepo) mergeInstallationAccounts(ctx context.Context, p ports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func (r *OrchestrationRepo) mergeInstallationAccounts(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		INSERT INTO installation_accounts (
@@ -151,7 +151,7 @@ func (r *OrchestrationRepo) mergeInstallationAccounts(ctx context.Context, p por
 
 // mergeQuotas keeps, for a window both accounts measure, the most recent
 // measurement; the other windows move as they are.
-func (r *OrchestrationRepo) mergeQuotas(ctx context.Context, p ports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func (r *OrchestrationRepo) mergeQuotas(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	q := QuerierFromContext(ctx, r.pool)
 	for _, stmt := range []string{
 		`UPDATE quotas t
@@ -176,7 +176,7 @@ func (r *OrchestrationRepo) mergeQuotas(ctx context.Context, p ports.MergeDefaul
 
 // mergeSettings: the operator settings of the ghost follow when the target has
 // none (a billing tier override and its date go together).
-func (r *OrchestrationRepo) mergeSettings(ctx context.Context, p ports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func (r *OrchestrationRepo) mergeSettings(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		UPDATE tool_accounts t
@@ -203,7 +203,7 @@ func (r *OrchestrationRepo) mergeSettings(ctx context.Context, p ports.MergeDefa
 // mergeAliases records the automatic alias, so that the next keyless report
 // reaches the identified account instead of reviving the default one. An alias
 // an operator wrote for this key stays as it is.
-func (r *OrchestrationRepo) mergeAliases(ctx context.Context, p ports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
+func (r *OrchestrationRepo) mergeAliases(ctx context.Context, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	_, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		INSERT INTO tool_account_aliases (owner_user_id, key, tool_account_id, machine, set_at, set_by_user, origin)
 		VALUES ($1, $2, $3,

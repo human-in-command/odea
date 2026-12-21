@@ -32,7 +32,7 @@ type commandUsagePayload struct {
 // handlePostCommandUsage receives a connector's totals of the commands run on
 // its machine. The day is the server's: no machine clock is trusted.
 func (rt *Router) handlePostCommandUsage(w http.ResponseWriter, r *http.Request) {
-	actor, ok := rt.requireConnectorMachine(w, r)
+	actor, ok := httpx.RequireConnectorMachine(w, r, rt.deps.Logger)
 	if !ok {
 		return
 	}

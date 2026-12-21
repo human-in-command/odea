@@ -20,6 +20,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/server/internal/testorchestration"
 )
 
 // TestWarmHibernateUIWakeAndParticipantVisibilityPG17 verifies end-to-end on
@@ -73,7 +74,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-hib-ui")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-hib-ui")
@@ -353,7 +354,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-hib-file")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(tx, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys)
-	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-hib-file")
 
