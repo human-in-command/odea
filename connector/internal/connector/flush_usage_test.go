@@ -1,6 +1,7 @@
 package connector
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -18,20 +19,30 @@ import (
 func TestFlushTarget(t *testing.T) {
 	cases := []struct {
 		name    string
-		params  *pyjson.Object
+		raw     string
 		wantKey string
 		wantSID any
 		wantOK  bool
 	}{
-		{"spawn terminate: key and id", pyjson.O("session_key", "k1", "session_id", 7, "job", "j"), "k1", int64(7), true},
-		{"spawn terminate: key only", pyjson.O("session_key", "k2", "job", "j"), "k2", nil, true},
-		{"outside launch: key, id and pid", pyjson.O("session_key", "k3", "session_id", 9, "pid", 4242, "via", "pid"), "k3", int64(9), true},
-		{"terminate by job only: nothing to flush", pyjson.O("job", "j"), "", nil, false},
-		{"empty key: nothing to flush", pyjson.O("session_key", "", "session_id", 3), "", nil, false},
-		{"malformed id: key alone", pyjson.O("session_key", "k4", "session_id", "sept"), "k4", nil, true},
+		{"spawn terminate: key and id", `{"session_key":"k1","session_id":7,"job":"j"}`, "k1", int64(7), true},
+		{"spawn terminate: key only", `{"session_key":"k2","job":"j"}`, "k2", nil, true},
+		{"outside launch: key, id and pid", `{"session_key":"k3","session_id":9,"pid":4242,"via":"pid"}`, "k3", int64(9), true},
+		{"terminate by job only: nothing to flush", `{"job":"j"}`, "", nil, false},
+		{"empty key: nothing to flush", `{"session_key":"","session_id":3}`, "", nil, false},
+		{"malformed id: key alone", `{"session_key":"k4","session_id":"sept"}`, "k4", nil, true},
+		{"null key: nothing to flush", `{"session_key":null,"session_id":3}`, "", nil, false},
+		{"non-string key: nothing to flush", `{"session_key":123,"session_id":3}`, "", nil, false},
+		{"null id: key alone", `{"session_key":"k5","session_id":null}`, "k5", nil, true},
+		{"bool id: key alone", `{"session_key":"k6","session_id":true}`, "k6", nil, true},
+		{"float id: key alone", `{"session_key":"k7","session_id":7.5}`, "k7", nil, true},
+		{"unknown extra fields ignored", `{"session_key":"k8","session_id":8,"extra":"x"}`, "k8", int64(8), true},
 	}
 	for _, c := range cases {
-		key, sid, ok := flushTarget(c.params)
+		var params ActionParameters
+		if err := json.Unmarshal([]byte(c.raw), &params); err != nil {
+			t.Fatal(err)
+		}
+		key, sid, ok := flushTarget(params)
 		if ok != c.wantOK || key != c.wantKey || sid != c.wantSID {
 			t.Errorf("%s: (%q, %v, %v), want (%q, %v, %v)", c.name, key, sid, ok, c.wantKey, c.wantSID, c.wantOK)
 		}

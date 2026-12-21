@@ -4,6 +4,7 @@ package connector
 // (never passed on to the tool), and said in the log.
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,7 +19,8 @@ import (
 
 func TestPositiveInt(t *testing.T) {
 	for v, want := range map[any]int64{nil: 0, int64(7): 7, 0: 0, -3: 0, true: 0, "x": 0} {
-		if got := positiveInt(v); got != want {
+		raw, _ := json.Marshal(v)
+		if got := positiveInt(raw); got != want {
 			t.Errorf("%v : %d", v, got)
 		}
 	}
@@ -36,11 +38,12 @@ func TestIgnoredMode(t *testing.T) {
 		{"plan", `"plan"`},
 		{3, "unreadable"},
 	} {
-		if got := ignoredMode(pyjson.O("mode", c.mode)); got != c.want {
+		raw, _ := json.Marshal(c.mode)
+		if got := ignoredMode(ActionParameters{Mode: raw}); got != c.want {
 			t.Errorf("%v : %q, attendu %q", c.mode, got, c.want)
 		}
 	}
-	if got := ignoredMode(pyjson.New()); got != "" {
+	if got := ignoredMode(ActionParameters{}); got != "" {
 		t.Errorf("absent : %q", got)
 	}
 }
@@ -80,8 +83,8 @@ func TestLaunchWithModeIgnoredAndLogged(t *testing.T) {
 		rules:         &contract.Rules{Roots: []string{root}}}
 	res, err := c.Run(servedAction(pyjson.O("id", "12", "type", CapLaunch, "parametres", pyjson.O("outil", o.Name(),
 		"dossier", folder, "nom", "n", "consigne", "Accueil", "mode", "ask", "fil", 474, "brief_msg", 17))))
-	if err != nil || res.Get("status") != "done" || o.received == nil {
-		t.Fatalf("lancement : %v %v", pyjson.Dumps(res, -1), err)
+	if err != nil || res.Status != "done" || o.received == nil {
+		t.Fatalf("lancement : %+v %v", res, err)
 	}
 	// the thread and the message of the brief, for the pointer of a cut
 	// brief.

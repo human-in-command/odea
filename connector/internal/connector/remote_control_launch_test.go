@@ -38,8 +38,8 @@ func TestLaunchRemoteControlOnlyIfMachineAsks(t *testing.T) {
 			rules:         &contract.Rules{Roots: []string{root}}}
 		res, err := cn.Run(servedAction(pyjson.O("id", "13", "type", CapLaunch, "parametres", pyjson.O("outil", o.Name(),
 			"dossier", folder, "nom", "n", "consigne", "Accueil"))))
-		if err != nil || res.Get("status") != "done" || o.received == nil {
-			t.Fatalf("%s : lancement : %v %v", c.name, pyjson.Dumps(res, -1), err)
+		if err != nil || res.Status != "done" || o.received == nil {
+			t.Fatalf("%s : lancement : %+v %v", c.name, res, err)
 		}
 		if o.received.RemoteControl != c.want {
 			t.Errorf("%s : RemoteControl %v, attendu %v", c.name, o.received.RemoteControl, c.want)

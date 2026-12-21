@@ -135,6 +135,12 @@ func TestDeclareDecodeTolerance(t *testing.T) {
 			wantJournal: "declare: None 123 (None, 0 repo(s))",
 		},
 		{
+			name:        "wrong_type_version_bool_with_repositories_null",
+			raw:         `{"installations":[{"tool":"claude-code","version":true,"state":"confirmed","repositories":null}]}`,
+			wantLines:   []string{"claude-code True (confirmed, 0 repo(s))"},
+			wantJournal: "declare: claude-code True (confirmed, 0 repo(s))",
+		},
+		{
 			name:        "legacy_state_repositories_and_ignored",
 			raw:         `{"installations":[{"tool":"claude-code","version":"1.0","state":"confirmed","repositories":["a","b"]}],"ignored":["system"]}`,
 			wantLines:   []string{"claude-code 1.0 (confirmed, 2 repo(s))"},
@@ -172,7 +178,7 @@ func TestDeclareDecodeTolerance(t *testing.T) {
 }
 
 func TestSendAccountsDecodeTolerance(t *testing.T) {
-	items := []*pyjson.Object{pyjson.O("provider", "anthropic", "quotas", []any{})}
+	items := []AccountItem{{Provider: "anthropic", Quotas: []AccountQuotaWindow{}}}
 	keys := []string{"anthropic:acct:1"}
 
 	cases := []struct {
@@ -206,6 +212,16 @@ func TestSendAccountsDecodeTolerance(t *testing.T) {
 			name:        "legacy_ignored_field_falls_back_to_pyjson",
 			raw:         `{"tool_accounts":[{"provider":"anthropic","ignored":"duplicate"}]}`,
 			wantJournal: "accounts: anthropic skipped (duplicate)",
+		},
+		{
+			name:        "null_tool_accounts_falls_back_to_sent_items",
+			raw:         `{"tool_accounts":null}`,
+			wantJournal: "accounts: anthropic 0 window(s)",
+		},
+		{
+			name:        "non_string_error_falls_back_to_pyjson",
+			raw:         `{"tool_accounts":[{"provider":"anthropic","error":503,"next_read_at":null}]}`,
+			wantJournal: "accounts: anthropic unavailable (503)",
 		},
 	}
 

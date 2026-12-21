@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 func TestFailedTurnsAreReportedOncePerSeries(t *testing.T) {
@@ -68,11 +67,11 @@ func TestFailedTurnsAreReportedOncePerSeries(t *testing.T) {
 }
 
 func TestActionDetailInTheLog(t *testing.T) {
-	failed := pyjson.O("status", "failed", "detail", "claude --bg (code 1) : the blue notebook")
+	failed := &ActionResult{Status: "failed", Detail: "claude --bg (code 1) : the blue notebook"}
 	if got := journalDetail(failed); strings.Contains(got, "notebook") || !strings.Contains(got, "code 1") {
 		t.Errorf("failed: %q", got)
 	}
-	refused := pyjson.O("status", "rejected", "detail", "missing session_key")
+	refused := &ActionResult{Status: "rejected", Detail: "missing session_key"}
 	if got := journalDetail(refused); got != "missing session_key" {
 		t.Errorf("rejected: %q", got)
 	}

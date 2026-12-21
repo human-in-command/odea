@@ -78,7 +78,7 @@ func approvalBench(t *testing.T, served func(folder string) any) (*Connector, *a
 	return c, o, folder, reads
 }
 
-func launchIn(c *Connector, o *approvalTool, folder string) *pyjson.Object {
+func launchIn(c *Connector, o *approvalTool, folder string) *ActionResult {
 	res, _ := c.Run(servedAction(pyjson.O("id", "24", "type", CapLaunch, "parametres", pyjson.O("outil", o.Name(),
 		"dossier", folder, "nom", "n", "consigne", "Accueil"))))
 	return res
@@ -92,8 +92,8 @@ func TestLaunchRightAfterApprovalRereadsConfig(t *testing.T) {
 			"depots", pyjson.O(folder, "confirme")))
 	})
 	res := launchIn(c, o, folder)
-	if res.Get("status") != "done" {
-		t.Fatalf("spawn right after an approval: %s", pyjson.Dumps(res, -1))
+	if res.Status != "done" {
+		t.Fatalf("spawn right after an approval: %+v", res)
 	}
 	if o.attempts != 2 || atomic.LoadInt32(reads) != 1 {
 		t.Errorf("attempts %d, config reads %d: want 2 and 1", o.attempts, atomic.LoadInt32(reads))
@@ -108,9 +108,9 @@ func TestLaunchNotApprovedWithoutChangeRefusesOnce(t *testing.T) {
 	c, o, folder, reads := approvalBench(t, served)
 	c.choices = ReadChoices(served("")) // already read: the reread finds nothing new
 	res := launchIn(c, o, folder)
-	if res.Get("status") != "rejected" ||
-		!strings.Contains(pyjson.Str(res.Get("detail")), contract.RefusalRepositoryNotApproved) {
-		t.Fatalf("unapproved spawn: %s", pyjson.Dumps(res, -1))
+	if res.Status != "rejected" ||
+		!strings.Contains(anyStr(res.Detail), contract.RefusalRepositoryNotApproved) {
+		t.Fatalf("unapproved spawn: %+v", res)
 	}
 	if o.attempts != 1 || atomic.LoadInt32(reads) != 1 {
 		t.Errorf("attempts %d, config reads %d: want 1 and 1", o.attempts, atomic.LoadInt32(reads))

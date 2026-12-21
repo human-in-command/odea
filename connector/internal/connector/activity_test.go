@@ -1,10 +1,10 @@
 package connector
 
 import (
+	"encoding/json"
 	"testing"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 func act(currentState string, tk *contract.Tokens) *SessionActivity {
@@ -47,25 +47,32 @@ func TestActivityToSend(t *testing.T) {
 }
 
 func TestActivityView(t *testing.T) {
+	mustJSON := func(v any) string {
+		b, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
 	a := &SessionActivity{SessionID: int64(7), WithActivity: true,
 		Activity: contract.Activity{State: "travaille", Detail: "tour", Since: "2026-10-12T15:00:00.000000Z"},
 		Tokens:   &contract.Tokens{Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4, Requests: 5, WithCacheWrite: true, WithRequests: true}}
-	got := pyjson.Dumps(a.View(), -1)
-	want := `{"session_id": 7, "activity": {"state": "travaille", "detail": "tour", "since": "2026-10-12T15:00:00.000000Z"}, ` +
-		`"tokens": {"input": 1, "output": 2, "cache_read": 3, "cache_write": 4, "requests": 5}}`
+	got := mustJSON(a.View())
+	want := `{"session_id":7,"activity":{"state":"travaille","detail":"tour","since":"2026-10-12T15:00:00.000000Z"},` +
+		`"tokens":{"input":1,"output":2,"cache_read":3,"cache_write":4,"requests":5}}`
 	if got != want {
 		t.Fatalf("%s\nattendu %s", got, want)
 	}
 	without := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1}}
-	if got := pyjson.Dumps(without.View(), -1); got != `{"session_id": 7, "tokens": {"input": 1, "output": 0, "cache_read": 0}}` {
+	if got := mustJSON(without.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0}}` {
 		t.Fatalf("without requests or cache write: %s", got)
 	}
 	zeroMeasured := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1, WithCacheWrite: true, WithRequests: true}}
-	if got := pyjson.Dumps(zeroMeasured.View(), -1); got != `{"session_id": 7, "tokens": {"input": 1, "output": 0, "cache_read": 0, "cache_write": 0, "requests": 0}}` {
+	if got := mustJSON(zeroMeasured.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0,"cache_write":0,"requests":0}}` {
 		t.Fatalf("zero measured: %s", got)
 	}
 	nonZeroWithoutFlag := &SessionActivity{SessionID: int64(7), Tokens: &contract.Tokens{Input: 1, CacheWrite: 7}}
-	if got := pyjson.Dumps(nonZeroWithoutFlag.View(), -1); got != `{"session_id": 7, "tokens": {"input": 1, "output": 0, "cache_read": 0}}` {
+	if got := mustJSON(nonZeroWithoutFlag.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0}}` {
 		t.Fatalf("non-zero cache_write without WithCacheWrite must be omitted: %s", got)
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -35,23 +34,24 @@ func TestProbeDoesNotRead(t *testing.T) {
 	f := &fakeReader{}
 	c := &Connector{QuotasS: 600, Providers: []contract.Provider{f}}
 	items, _, n := c.itemsAndKeys(true, true)
-	if f.readings != 0 || len(items) != 1 || items[0].Get("deferred") != true {
+	if f.readings != 0 || len(items) != 1 || !items[0].Deferred {
 		t.Fatalf("sonde : %d lecture(s), %d item(s)", f.readings, len(items))
 	}
-	if n != 1 || items[0].Get("request") != true {
+	if n != 1 || !items[0].Request {
 		t.Fatalf("heure passée, la sonde demande le créneau (%d)", n)
 	}
-	c.noteNext("anthropic:o:a", time.Now().Add(20*time.Minute).UTC().Format(time.RFC3339Nano))
+	next := time.Now().Add(20 * time.Minute).UTC().Format(time.RFC3339Nano)
+	c.noteNext("anthropic:o:a", &next)
 	if _, _, n = c.itemsAndKeys(true, true); n != 0 {
 		t.Fatal("heure à venir : rien à demander")
 	}
 	items, _, _ = c.itemsAndKeys(true, false)
-	if f.readings != 0 || items[0].Get("deferred") != true {
+	if f.readings != 0 || !items[0].Deferred {
 		t.Fatalf("recul rendu par Odea : pas de lecture (%d)", f.readings)
 	}
 	c.noteNext("anthropic:o:a", nil)
 	items, _, _ = c.itemsAndKeys(true, false)
-	if f.readings != 1 || len(pyjson.List(items[0].Get("quotas"))) != 1 {
+	if f.readings != 1 || len(items[0].Quotas) != 1 {
 		t.Fatalf("permis : une lecture (%d)", f.readings)
 	}
 }
@@ -96,7 +96,7 @@ func TestSharedReading(t *testing.T) {
 	if c.postpone("anthropic:o:a", now) {
 		t.Fatal("sans réponse d'Odea : on lit")
 	}
-	c.noteNext("anthropic:o:a", "2026-10-23T14:05:00.000000Z")
+	c.noteNext("anthropic:o:a", s("2026-10-23T14:05:00.000000Z"))
 	if !c.postpone("anthropic:o:a", now) || c.postpone("anthropic:o:a", now.Add(6*time.Minute)) {
 		t.Error("différé jusqu'à 14:05, pas après")
 	}
@@ -204,14 +204,14 @@ func TestAccountsBillingTier(t *testing.T) {
 				t.Fatalf("got %d items, want 1", len(items))
 			}
 			if tc.wantTier == "" {
-				if items[0].Has("billing_tier") {
-					t.Fatalf("billing_tier should be omitted when unclassified, got %v", items[0].Get("billing_tier"))
+				if items[0].BillingTier != "" {
+					t.Fatalf("billing_tier should be omitted when unclassified, got %v", items[0].BillingTier)
 				}
 				return
 			}
-			got := pyjson.Str(items[0].Get("billing_tier"))
+			got := items[0].BillingTier
 			if got != tc.wantTier {
-				t.Fatalf("billing_tier = %q, want %q (item=%s)", got, tc.wantTier, pyjson.Dumps(items[0], -1))
+				t.Fatalf("billing_tier = %q, want %q (item=%+v)", got, tc.wantTier, items[0])
 			}
 		})
 	}
@@ -329,17 +329,20 @@ func TestAccountsQuotaReadCodes(t *testing.T) {
 			if len(items) != 1 {
 				t.Fatalf("got %d items, want 1", len(items))
 			}
-			gotErrCode := items[0].Get("error_code")
+			var gotErrCode any
+			if items[0].ErrorCode != nil {
+				gotErrCode = *items[0].ErrorCode
+			}
 			if gotErrCode != tc.wantErrCode {
 				t.Fatalf("error_code = %#v, want %#v", gotErrCode, tc.wantErrCode)
 			}
 			if tc.wantMissingCode != "" {
-				mc := pyjson.Obj(items[0].Get("missing_codes"))
-				if mc == nil || mc.Get(CapQuota) != tc.wantMissingCode {
-					t.Fatalf("missing_codes = %#v, want %s=%q", items[0].Get("missing_codes"), CapQuota, tc.wantMissingCode)
+				mc := items[0].MissingCodes
+				if mc == nil || mc.Quota != tc.wantMissingCode {
+					t.Fatalf("missing_codes = %#v, want %s=%q", items[0].MissingCodes, CapQuota, tc.wantMissingCode)
 				}
-			} else if items[0].Has("missing_codes") {
-				t.Fatalf("unexpected missing_codes: %#v", items[0].Get("missing_codes"))
+			} else if items[0].MissingCodes != nil {
+				t.Fatalf("unexpected missing_codes: %#v", items[0].MissingCodes)
 			}
 		})
 	}
