@@ -221,8 +221,8 @@ test('complete EN coverage of the 5 showcase screens (zero residual FR labels)',
     ['js/composer/sketch.js', /text:\s*'✏ Croquis'/],
     ['js/wakeups/wakeups-ui.js', /text:\s*'\+ Programmer'/],
     ['js/usage/usage.js', /text:\s*'rien consommé dans la fenêtre'|text:\s*'ouverte'|text:\s*USAGE_NOTE/],
-    ['js/network-scene.js', /text:\s*'Recadrer'|'contexte', h\('br'\), 'utilisé'/],
-    ['js/network.js', /text:\s*'maintenant'/],
+    ['js/network/network-scene.js', /text:\s*'Recadrer'|'contexte', h\('br'\), 'utilisé'/],
+    ['js/network/network.js', /text:\s*'maintenant'/],
   ];
   for (const [rel, rx] of verifs) {
     const src = readFileSync(STATIC + rel, 'utf8');

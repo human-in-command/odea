@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 const { OUTILS, ICONES } = await import(STATIC + 'js/core/outils.js');
-const { DRAWN_ICONS } = await import(STATIC + 'js/network-icons.js');
-const { toolOf } = await import(STATIC + 'js/network-pure.js');
+const { DRAWN_ICONS } = await import(STATIC + 'js/network/network-icons.js');
+const { toolOf } = await import(STATIC + 'js/network/network-pure.js');
 
 // participants-gauge.js and tool-icons.js touch the DOM: their tables are read as text.
 const table = (file, opening) => {

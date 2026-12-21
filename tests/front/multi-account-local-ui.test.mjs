@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { sceneSource } from './network-scene-source.mjs';
+import { sceneSource } from './network/network-scene-source.mjs';
 import { fileURLToPath } from 'node:url';
 
 import { isLocalAccount, shownAccounts } from '../../web/js/machines/machines-pure.js';
@@ -49,7 +49,7 @@ test('subscriptions.js, network.js and network-scene.js wire #466 controls and a
   assert.match(subs, /errorBox\(e\)/);
   assert.match(subs, /localStatusBlock\(c\)/);
 
-  const net = ['js/network.js', 'js/network-panels.js']
+  const net = ['js/network/network.js', 'js/network/network-panels.js']
     .map((rel) => readFileSync(STATIC + rel, 'utf8')).join('\n');
   assert.match(net, /\bformatAgentAddress\b/);
 

@@ -17,7 +17,7 @@ let P; let T; let R;
 try {
   P = await import(STATIC + 'js/shell/theme-pure.js');
   T = await import(STATIC + 'js/core/tints-pure.js');
-  R = await import(STATIC + 'js/network-style.js');
+  R = await import(STATIC + 'js/network/network-style.js');
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
@@ -297,7 +297,7 @@ cas('network-style.js: dynamic art direction (g, i, j only) and discarded tracks
   } finally {
     if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
   }
-  const srcDa = readFileSync(STATIC + 'js/network-style.js', 'utf8');
+  const srcDa = readFileSync(STATIC + 'js/network/network-style.js', 'utf8');
   for (const mort of ['tracePiste', 'dessinerPuce', 'dessinerBus', "'capsule'", "'monolithe'", "'strates'", "'orbe'", "'puce'"]) {
     assert.ok(!srcDa.includes(mort), `code mort restant dans network-style.js : ${mort}`);
   }

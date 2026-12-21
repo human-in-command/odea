@@ -97,7 +97,7 @@ export const SCREENS = [
     id: 'reseau',
     route: 'network',
     formerRoutes: ['reseau'],
-    module: '../network.js',
+    module: '../network/network.js',
     titleKey: 'nav.reseau',
     ariaKey: 'shell.overview',
     nav: true,

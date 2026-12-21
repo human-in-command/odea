@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const dossier = '../../web/js/';
 const { createSceneLoop } = await import(
-  fileURLToPath(new URL(dossier + 'network-pure.js', import.meta.url))
+  fileURLToPath(new URL(dossier + 'network/network-pure.js', import.meta.url))
 );
 
 function horlogeEtRaf() {

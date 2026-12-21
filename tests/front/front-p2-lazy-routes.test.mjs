@@ -71,10 +71,10 @@ function staticReachable(entry) {
 }
 
 const DEFERRED_SCREENS = [
-  'network.js',
-  'network-scene.js',
-  'network-g5-pure.js',
-  'network-style.js',
+  'network/network.js',
+  'network/network-scene.js',
+  'network/network-g5-pure.js',
+  'network/network-style.js',
   'documents/documents-screen.js',
   'decks/decks-screen.js',
   'decks/decks-screen-shared.js',
@@ -113,9 +113,9 @@ test('heavy secondary screens are absent from the static boot graph of app.js', 
 test('app.js and documents.js reference every lazy entry point via literal dynamic import()', () => {
   const appDyn = new Set([...dynamicImports('app.js'), ...dynamicImports('shell/screens.js')]);
   for (const mod of [
-    'network.js',
-    'network-scene.js',
-    'network-pure.js',
+    'network/network.js',
+    'network/network-scene.js',
+    'network/network-pure.js',
     'documents/documents-screen.js',
     'documents/all-documents.js',
     'admin/admin.js',
@@ -130,7 +130,7 @@ test('app.js and documents.js reference every lazy entry point via literal dynam
   const docsDyn = new Set(dynamicImports('documents/documents.js'));
   assert.ok(docsDyn.has('documents/documents-screen.js'), 'documents.js must lazy-load ./documents/documents-screen.js');
   assert.equal(staticImports('documents/documents.js').includes('documents/documents-screen.js'), false);
-  assert.equal(staticImports('threads/thread-list.js').includes('network.js'), false);
+  assert.equal(staticImports('threads/thread-list.js').includes('network/network.js'), false);
 });
 
 test('modified entry modules respect frozen size caps from architecture.test.mjs', () => {
