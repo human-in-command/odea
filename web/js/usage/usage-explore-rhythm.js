@@ -6,19 +6,19 @@
  * Native ES module, no build tool; zero innerHTML.
  */
 
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageGroupBy} Apiv3UsageGroupBy */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageRhythm} Apiv3UsageRhythm */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageGroupBy} Apiv3UsageGroupBy */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageRhythm} Apiv3UsageRhythm */
 /** @typedef {import('./usage-explore-pure.js').ExploreFilterState} ExploreFilterState */
 /** @typedef {import('./usage-explore-chart-pure.js').RhythmBarModel} RhythmBarModel */
 /** @typedef {import('./usage-explore-chart-pure.js').RhythmViewModel} RhythmViewModel */
 
-import { formatInteger, formatPercent } from './core/formats-pure.js';
-import { tp } from './i18n/i18n-pure.js';
-import { t as tr } from './i18n/i18n.js';
-import { h } from './core/core.js';
+import { formatInteger, formatPercent } from '../core/formats-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { t as tr } from '../i18n/i18n.js';
+import { h } from '../core/core.js';
 import {
   EXPLORE_GROUP_BYS,
   MEASURE_META,

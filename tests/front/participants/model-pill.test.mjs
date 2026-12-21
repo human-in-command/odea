@@ -116,7 +116,7 @@ test('all session pill surfaces pass the resolved Odea level to modelBadge / mod
   // the session card (and its model pill) lives in network-tags.js, cut out of network-scene.js
   assert.match(read('network-tags.js'), /modelPill\(s\.model \|\| \(m && m\.model\), s\.effort, s\)/);
   // Usage exploration sessions render the unified model/level pill via modelPill.
-  assert.match(read('usage-explore-sessions.js'), /modelPill\(s\.model,.*s\.level\)/);
+  assert.match(read('usage/usage-explore-sessions.js'), /modelPill\(s\.model,.*s\.level\)/);
   assert.match(read('participants/participants.js'), /tier \|\| modelBadge\(p\.model, p\.effort, p\)/);
   assert.match(read('thread.js'), /p\.model, p\.effort, p\.level/);
 });

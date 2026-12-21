@@ -128,7 +128,7 @@ export const SCREENS = [
     id: 'consommation',
     route: 'usage',
     formerRoutes: ['consommation'],
-    module: '../usage.js',
+    module: '../usage/usage.js',
     titleKey: 'nav.consommation',
     shortTitleKey: 'nav.consommation_short',
     ariaKey: 'nav.consommation',

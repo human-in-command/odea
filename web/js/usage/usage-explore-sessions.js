@@ -7,19 +7,19 @@
  * Native ES module, no build tool; zero innerHTML.
  */
 
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageLineageStep} Apiv3UsageLineageStep */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @typedef {import('../../tests/front/types/api.generated.js').UiUsageSessionItem} UiUsageSessionItem */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageLineageStep} Apiv3UsageLineageStep */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiUsageSessionItem} UiUsageSessionItem */
 /** @typedef {import('./usage-explore-pure.js').UsageSessionMinuteItem} UsageSessionMinuteItem */
 /** @typedef {import('./usage-explore-pure.js').UsageSessionMinutesPayload} UsageSessionMinutesPayload */
 
-import { formatHourMinute, formatInteger, formatPercent, formatShortDayTime, formatUsage } from './core/formats-pure.js';
-import { tn, tp } from './i18n/i18n-pure.js';
-import { t as tr } from './i18n/i18n.js';
-import { ago, h } from './core/core.js';
-import { modelPill } from './participants/model-pure.js';
-import { toolDisplayName } from './core/outils.js';
-import { toolIcon } from './tool-icons.js';
+import { formatHourMinute, formatInteger, formatPercent, formatShortDayTime, formatUsage } from '../core/formats-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { t as tr } from '../i18n/i18n.js';
+import { ago, h } from '../core/core.js';
+import { modelPill } from '../participants/model-pure.js';
+import { toolDisplayName } from '../core/outils.js';
+import { toolIcon } from '../tool-icons.js';
 import {
   MEASURE_META,
   formatMeasureDisplay,

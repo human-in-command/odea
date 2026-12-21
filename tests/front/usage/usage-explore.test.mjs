@@ -13,7 +13,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { DICT, setAppLanguage, translate } from '../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
 import {
   EXPLORE_METRICS,
   EXPLORE_ORIGINS,
@@ -30,16 +30,16 @@ import {
   parseExploreUrlSearch,
   sessionPrimaryTitle,
   verifyCompareSessionsInvariant,
-} from '../../web/js/usage-explore-pure.js';
+} from '../../../web/js/usage/usage-explore-pure.js';
 import {
   assignCompareColorSlots,
   buildRhythmViewModel,
   pointerRatioToBarIndex,
   resolveDragSliceBounds,
   sliceRangeFromBars,
-} from '../../web/js/usage-explore-chart-pure.js';
+} from '../../../web/js/usage/usage-explore-chart-pure.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
 const lineCount = (s) => (s.length === 0 ? 0 : s.split(/\r?\n/).length - (s.endsWith('\n') ? 1 : 0));
 
@@ -554,8 +554,8 @@ test('Compare total strictly equals sum of Sessions in the slice and filter opti
 
 test('mounted exploration UI renders no empty lineage/minute blocks when PR 2c fields are absent and syncs URL/slice', async () => {
   await withMockDom(async () => {
-    const { chooseLanguage } = await import('../../web/js/i18n/i18n.js');
-    const { mountUsageExplore } = await import('../../web/js/usage-explore.js');
+    const { chooseLanguage } = await import('../../../web/js/i18n/i18n.js');
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
     chooseLanguage('fr');
     const resp = sampleResponse();
     const syncedUrls = [];
@@ -608,7 +608,7 @@ test('mounted exploration UI renders no empty lineage/minute blocks when PR 2c f
 
 test('mounted exploration UI renders lineage & minute detail only when populated', async () => {
   await withMockDom(async () => {
-    const { mountUsageExplore } = await import('../../web/js/usage-explore.js');
+    const { mountUsageExplore } = await import('../../../web/js/usage/usage-explore.js');
     const resp = sampleResponse();
     resp.sessions[0].lineage = [
       {
@@ -672,11 +672,11 @@ test('mounted exploration UI renders lineage & minute detail only when populated
 
 test('usage-explore files obey line caps, zero innerHTML, token-only CSS (zero gold), and mobile touch layout', () => {
   const jsFiles = [
-    'web/js/usage-explore-pure.js',
-    'web/js/usage-explore-chart-pure.js',
-    'web/js/usage-explore-rhythm.js',
-    'web/js/usage-explore-sessions.js',
-    'web/js/usage-explore.js',
+    'web/js/usage/usage-explore-pure.js',
+    'web/js/usage/usage-explore-chart-pure.js',
+    'web/js/usage/usage-explore-rhythm.js',
+    'web/js/usage/usage-explore-sessions.js',
+    'web/js/usage/usage-explore.js',
   ];
   for (const rel of jsFiles) {
     const src = read(rel);
@@ -694,7 +694,7 @@ test('usage-explore files obey line caps, zero innerHTML, token-only CSS (zero g
 });
 
 test('buildExploreMinutesUrl omits empty bounds on default windows and caps span at 6h', async () => {
-  const { buildExploreMinutesUrl, defaultExploreFilter } = await import('../../web/js/usage-explore-pure.js');
+  const { buildExploreMinutesUrl, defaultExploreFilter } = await import('../../../web/js/usage/usage-explore-pure.js');
   const def = defaultExploreFilter();
   assert.equal(buildExploreMinutesUrl(701, def), '/api/v3/usage/sessions/701/minutes');
 
@@ -725,7 +725,7 @@ test('buildExploreMinutesUrl omits empty bounds on default windows and caps span
 });
 
 test('usage.js mounts mountUsageExplore into #usage-explore-slot alongside #usage-top-slot', () => {
-  const usageSrc = read('web/js/usage.js');
+  const usageSrc = read('web/js/usage/usage.js');
   assert.match(usageSrc, /export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot'/);
   assert.match(usageSrc, /mountUsageExplore\(exploreEl,\s*\{\s*enableMinuteFetch:\s*true\s*\}\)/);
   assert.match(usageSrc, /renderUsageTop\(topSlotEl, usage\)/);

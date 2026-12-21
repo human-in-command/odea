@@ -5,16 +5,16 @@
  * view (#1381). Zero DOM, zero browser globals, zero network.
  */
 
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} Apiv3CognitiveLevel */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageGroupBy} Apiv3UsageGroupBy */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageMeasureTotals} Apiv3UsageMeasureTotals */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @typedef {import('../../tests/front/types/api.generated.js').UiUsageResponse} UiUsageResponse */
-/** @typedef {import('../../tests/front/types/api.generated.js').UiUsageSessionItem} UiUsageSessionItem */
-/** @typedef {import('../../tests/front/types/api.generated.js').Apiv3UsageWindowName} Apiv3UsageWindowName */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} Apiv3CognitiveLevel */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompare} Apiv3UsageCompare */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageGroupBy} Apiv3UsageGroupBy */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMeasureTotals} Apiv3UsageMeasureTotals */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiUsageResponse} UiUsageResponse */
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiUsageSessionItem} UiUsageSessionItem */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageWindowName} Apiv3UsageWindowName */
 
 /**
  * @typedef {object} ExploreFilterState
@@ -65,14 +65,14 @@
  * @property {string} from
  * @property {string} to
  * @property {Apiv3UsageMeasureTotals} totals
- * @property {import('../../tests/front/types/api.generated.js').Apiv3UsageLineageStep[] | null} [lineage]
+ * @property {import('../../../tests/front/types/api.generated.js').Apiv3UsageLineageStep[] | null} [lineage]
  * @property {UsageSessionMinuteItem[] | null} [minutes]
  */
 
-import { currentAppLanguage, translate } from './i18n/i18n-pure.js';
-import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, parisParts } from './core/formats-pure.js';
-import { sessionLevelInfo } from './participants/model-pure.js';
-import { toolDisplayName } from './core/outils.js';
+import { currentAppLanguage, translate } from '../i18n/i18n-pure.js';
+import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, parisParts } from '../core/formats-pure.js';
+import { sessionLevelInfo } from '../participants/model-pure.js';
+import { toolDisplayName } from '../core/outils.js';
 
 /** @type {readonly Apiv3UsageWindowName[]} */
 export const EXPLORE_WINDOWS = Object.freeze(['15m', '1h', '5h', '24h', '7d', '30d', '90d', 'all']);
