@@ -217,6 +217,7 @@
     "../../web/js/threads/thread-prefs.js",
     "../../web/js/threads/thread-rail.js",
     "../../web/js/threads/thread.js",
+    "../../web/js/usage/usage-explore-filter.js",
     "../../web/js/usage/usage-explore-rhythm.js",
     "../../web/js/usage/usage-explore-sessions.js",
     "../../web/js/usage/usage-explore.js",

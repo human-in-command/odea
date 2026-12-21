@@ -58,6 +58,18 @@ func (h *Handler) requireUsageActor(r *http.Request) (domain.Actor, error) {
 	)
 }
 
+func parseIncludeSubscriptionsParam(r *http.Request) (bool, error) {
+	raw := strings.TrimSpace(r.URL.Query().Get("include_subscriptions"))
+	switch strings.ToLower(raw) {
+	case "", "true", "1":
+		return true, nil
+	case "false", "0":
+		return false, nil
+	default:
+		return false, invalidUsageField("include_subscriptions", raw, "Use true or false.")
+	}
+}
+
 func (h *Handler) parseUsageQueryFilters(r *http.Request, now time.Time) (domain.UsageWindow, bool, domain.UsageQueryFilters, error) {
 	since, until, win, customRange, err := h.resolveUsageRange(r, now)
 	if err != nil {
@@ -251,6 +263,7 @@ func (h *Handler) computeUsageView(
 	win domain.UsageWindow,
 	filters domain.UsageQueryFilters,
 	now time.Time,
+	includeSubscriptions bool,
 	timer *httpx.StageTimer,
 ) usageComputedView {
 	view := usageComputedView{
@@ -262,7 +275,7 @@ func (h *Handler) computeUsageView(
 	if h.deps.Sessions == nil {
 		view.loadErr = errors.New("usage snapshot unavailable: sessions service not configured")
 	} else {
-		snap, subData, err := h.deps.Sessions.GetUIUsageViewData(ctx, actor.UserID, filters.Since, filters.Until, win, now, actor.Kind != domain.ActorSession)
+		snap, subData, err := h.deps.Sessions.GetUIUsageViewData(ctx, actor.UserID, filters.Since, filters.Until, win, now, includeSubscriptions)
 		timer.Mark("snapshot")
 		if err != nil {
 			view.loadErr = fmt.Errorf("load usage snapshot: %w", err)
@@ -428,7 +441,7 @@ func (h *Handler) handleUsage(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	view := h.computeUsageView(r.Context(), actor, contextMode, win, filters, now, timer)
+	view := h.computeUsageView(r.Context(), actor, contextMode, win, filters, now, actor.Kind != domain.ActorSession, timer)
 	if view.loadErr != nil {
 		httpx.WriteError(w, r, h.deps.Logger, view.loadErr)
 		return
