@@ -5,7 +5,7 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { clear, h, when } from './core.js';
+import { clear, h, when } from './core/core.js';
 import { authorName, renderInline, renderMermaid } from './messages.js';
 import { imageFrame, fileCard, videoReader, audioReader } from './attachments.js';
 import { rendered } from './attachments-pure.js';

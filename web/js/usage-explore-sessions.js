@@ -13,12 +13,12 @@
 /** @typedef {import('./usage-explore-pure.js').UsageSessionMinuteItem} UsageSessionMinuteItem */
 /** @typedef {import('./usage-explore-pure.js').UsageSessionMinutesPayload} UsageSessionMinutesPayload */
 
-import { formatHourMinute, formatInteger, formatPercent, formatShortDayTime, formatUsage } from './formats-pure.js';
+import { formatHourMinute, formatInteger, formatPercent, formatShortDayTime, formatUsage } from './core/formats-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { t as tr } from './i18n/i18n.js';
-import { ago, h } from './core.js';
+import { ago, h } from './core/core.js';
 import { modelPill } from './model-pure.js';
-import { toolDisplayName } from './outils.js';
+import { toolDisplayName } from './core/outils.js';
 import { toolIcon } from './tool-icons.js';
 import {
   MEASURE_META,

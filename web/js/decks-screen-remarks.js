@@ -5,7 +5,7 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { api, clear, errorBox, h, when } from './core.js';
+import { api, clear, errorBox, h, when } from './core/core.js';
 import { authorName, renderText } from './messages.js';
 import { archivedDocumentMessage } from './documents-pure.js';
 import { lengthWarning } from './composer.js';

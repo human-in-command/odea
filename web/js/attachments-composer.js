@@ -8,7 +8,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { api, clear, sendFile, errorBox, h } from './core.js';
+import { api, clear, sendFile, errorBox, h } from './core/core.js';
 import { t as tr } from './i18n/i18n.js';
 import { ACCEPT, addHelp, depositPath, fileKind, readDisplay, pasteName,
   refusalBeforeSend, readableSize } from './attachments-pure.js';

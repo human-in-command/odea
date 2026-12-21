@@ -7,8 +7,8 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, HUMAN_TYPE, all, api, clear, doSessionName, errorBox, h, navigate, sessionAddress } from './core.js';
-import { openDialog } from './dialog.js';
+import { $, HUMAN_TYPE, all, api, clear, doSessionName, errorBox, h, navigate, sessionAddress } from './core/core.js';
+import { openDialog } from './core/dialog.js';
 import { current } from './state.js';
 import { graph } from './network-graph.js';
 import { hideTip } from './network-tips.js';

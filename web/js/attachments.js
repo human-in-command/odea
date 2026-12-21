@@ -10,7 +10,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { clear, h } from './core.js';
+import { clear, h } from './core/core.js';
 import { recordImages } from './viewer.js';
 import { detectAttachmentReader } from './readers-pure.js';
 import { inlineReaderCard, openReaderAttachment } from './readers.js';

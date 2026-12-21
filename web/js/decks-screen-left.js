@@ -5,7 +5,7 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { clear, h } from './core.js';
+import { clear, h } from './core/core.js';
 import { summary, blockChoices, statusClass, depositMove, isHeader, isSection, isLiveSection, filterId, accountLabel, remarksLabel, blockSign } from './decks-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { proposalsLabel, openOnesOf } from './decks-pure.js';

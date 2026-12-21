@@ -7,8 +7,8 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, api, clear, h } from './core.js';
-import { POLL_DELAY_MS } from './core-pure.js';
+import { $, api, clear, h } from './core/core.js';
+import { POLL_DELAY_MS } from './core/core-pure.js';
 import { current } from './state.js';
 import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from './all-documents-pure.js';
 import { tn } from './i18n/i18n-pure.js';
@@ -16,7 +16,7 @@ import { refreshForYou } from './for-you.js';
 import { loadThreads, refreshThreads } from './thread-list.js';
 import { loadMachineScreen } from './machines.js';
 import { loadSubscriptions } from './subscriptions.js';
-import { measureRenderedView } from './telemetry.js';
+import { measureRenderedView } from './core/telemetry.js';
 
 const POLL_DELAY = { delaiMs: POLL_DELAY_MS };
 

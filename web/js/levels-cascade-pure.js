@@ -11,10 +11,10 @@
  */
 
 import { tn, tp } from './i18n/i18n-pure.js';
-import { formatDecimal, formatPercent } from './formats-pure.js';
+import { formatDecimal, formatPercent } from './core/formats-pure.js';
 import { sessionLevelInfo } from './model-pure.js';
 import { COGNITIVE_TIERS } from './model-selection-pure.js';
-import { subscriptionToolPair } from './outils.js';
+import { subscriptionToolPair } from './core/outils.js';
 import { canonicalAccountName } from './account-quota-pure.js';
 import { accountName, modelName } from './levels-panel-pure.js';
 import {

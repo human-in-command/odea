@@ -5,8 +5,8 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { api, appendAll, clear, h } from './core.js';
-import { bindMenu } from './menu.js';
+import { api, appendAll, clear, h } from './core/core.js';
+import { bindMenu } from './core/menu.js';
 import { summary, deckRoundTabs, isCard } from './decks-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { threadReopenPath, reviewBarLabels, reviewBarPrimaryLabel, reviewBarEndActions } from './decks-pure.js';

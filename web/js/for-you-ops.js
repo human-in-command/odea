@@ -9,7 +9,7 @@
  */
 
 import { $, $$, sessionAddress, ago, api, appendAll, clear, errorBox, fmtHM, h, navigate,
-  humanAgent, doSessionName, statePill, span } from './core.js';
+  humanAgent, doSessionName, statePill, span } from './core/core.js';
 import { PROGRESS_CHECK } from './shortcuts-pure.js';
 import { gauge } from './participants.js';
 import { ALERT_THRESHOLD } from './sessions-pure.js';

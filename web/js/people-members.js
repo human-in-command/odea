@@ -7,9 +7,9 @@
  * Native ES module, no build tool; imported lazily through people.js.
  */
 
-import { $, api, h, tag, when } from './core.js';
+import { $, api, h, tag, when } from './core/core.js';
 import { humanPresenceLine } from './human-presence-pure.js';
-import { bindMenu, fillMenuItems } from './menu.js';
+import { bindMenu, fillMenuItems } from './core/menu.js';
 import {
   availableInviteRoles,
   canLeaveOrganization,

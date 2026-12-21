@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, appendAll, clear, h } from './core.js';
+import { $, appendAll, clear, h } from './core/core.js';
 import { activeLayers } from './network-links.js';
 import { currentZone } from './network-zone.js';
 import { editorialSilverMat } from './network-metal.js';

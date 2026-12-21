@@ -5,7 +5,7 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { clear, h, sessionStyle, when } from './core.js';
+import { clear, h, sessionStyle, when } from './core/core.js';
 import { authorName, renderInline, renderMermaid } from './messages.js';
 import { initials } from './one-to-one-thread-pure.js';
 import { readBlock, isSection, readingGroups, remarksLabel, readingLine, readingMeta, headerTitle } from './decks-pure.js';

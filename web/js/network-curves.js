@@ -7,14 +7,14 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, agoView, api, h, sessionAddress, textPresence } from './core.js';
+import { $, agoView, api, h, sessionAddress, textPresence } from './core/core.js';
 import { DAY_CURVE, TOKENS_CURVE, curvePath, tokenSeries } from './network-pure.js';
 import { formatAgentAddress } from './agent-address-pure.js';
 import { graph } from './network-graph.js';
 import { periodLabel } from './network-view-state.js';
 import { recentMin, relayedText, sessionDrawnThreads } from './network-facts.js';
 import { tp } from './i18n/i18n-pure.js';
-import { unfilteredPath } from './context-filter-pure.js';
+import { unfilteredPath } from './core/context-filter-pure.js';
 
 
 /** What `detailsSession` reads, for the card signature. */

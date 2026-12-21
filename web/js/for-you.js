@@ -14,10 +14,10 @@
  */
 
 import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, navigate, doSessionName,
-  now } from './core.js';
+  now } from './core/core.js';
 import { appEl, current, getCurrentUser } from './state.js';
 import { welcomeName } from './newcomer-guide-pure.js';
-import { createRereadGate } from './change-pure.js';
+import { createRereadGate } from './core/change-pure.js';
 import { tracked } from './thread.js';
 import { contextAlerts, ALERT_THRESHOLD } from './sessions-pure.js';
 import { rememberRefs } from './messages.js';
@@ -28,8 +28,8 @@ import {
   newQuestionsToNotify,
 } from './for-you-pure.js';
 import { t } from './i18n/i18n.js';
-import { currentSpaces } from './context-filter.js';
-import { spaceBadgeView } from './context-filter-pure.js';
+import { currentSpaces } from './core/context-filter.js';
+import { spaceBadgeView } from './core/context-filter-pure.js';
 import {
   PT_STORE, ptState, ptRemaining, ptParts, updateForYouBadge, doIcon,
   measuredSessionName, ageQuestion, shortAge, excerptAge, doQuestionAuthor, excerptAuthor,

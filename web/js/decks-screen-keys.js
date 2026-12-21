@@ -5,7 +5,7 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { api } from './core.js';
+import { api } from './core/core.js';
 import { whatsNewLabel } from './documents-pure.js';
 import { recordVisitDocument } from './documents.js';
 import { blockChoices, visitOnOpen, keyStroke } from './decks-pure.js';

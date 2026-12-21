@@ -5,8 +5,8 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { api, clear, errorBox, h, navigate } from './core.js';
-import { openDialog } from './dialog.js';
+import { api, clear, errorBox, h, navigate } from './core/core.js';
+import { openDialog } from './core/dialog.js';
 import { pageCategory, archivePath, audiencePath, pinPath, detachPath, listPath, archivedDocumentMessage, nextInList } from './documents-pure.js';
 import { recordPinDocument, recordStateDocument } from './documents.js';
 import { layerPath } from './documents-screen-pure.js';

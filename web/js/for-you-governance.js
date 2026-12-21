@@ -8,7 +8,7 @@
  * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
  */
 
-import { ago, api, appendAll, clear, errorBox, h, navigate, span, now, copyText } from './core.js';
+import { ago, api, appendAll, clear, errorBox, h, navigate, span, now, copyText } from './core/core.js';
 import { displayName } from './sessions-pure.js';
 import { alertText } from './logins-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';

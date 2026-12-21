@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, navigate } from './core.js';
+import { $, navigate } from './core/core.js';
 import { getSceneCtx, graph } from './network-graph.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
 import { hoverNeighborhood } from './neighborhood-pure.js';

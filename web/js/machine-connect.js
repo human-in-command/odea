@@ -15,7 +15,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { api, errorBox, h } from './core.js';
+import { api, errorBox, h } from './core/core.js';
 import { answering, browserSystem, canReconnect, canReturn, newcomer, reconnectSystem, windowsFile } from './machine-connect-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 

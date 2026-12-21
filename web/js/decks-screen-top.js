@@ -5,9 +5,9 @@
  * Native ES module, no build tool; entry point and loading rules: decks-screen.js.
  */
 
-import { h } from './core.js';
-import { bindDialog } from './dialog.js';
-import { bindMenu } from './menu.js';
+import { h } from './core/core.js';
+import { bindDialog } from './core/dialog.js';
+import { bindMenu } from './core/menu.js';
 import { choiceShortcut } from './decks-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 import { keepBoardColumns } from './decks-pure.js';

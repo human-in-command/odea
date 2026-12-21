@@ -144,7 +144,7 @@ test('decks-screen.js and odea.css wire the main button and secondary menu for w
   assert.match(screenSrc, /reviewBarPrimaryLabel\(/);
   assert.match(screenSrc, /class: 'trv-review-menu'/);
   assert.match(screenSrc, /'aria-haspopup': 'menu'/);
-  assert.match(screenSrc, /from '\.\/menu\.js'/);
+  assert.match(screenSrc, /from '\.\/core\/menu\.js'/);
   assert.match(screenSrc, /bindMenu\(/);
   assert.match(screenSrc, /destroyReviewMenu/);
 

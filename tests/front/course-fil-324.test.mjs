@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const dossier = '../../web/js/';
 const { createRaceTokens } = await import(
-  fileURLToPath(new URL(dossier + 'core-pure.js', import.meta.url))
+  fileURLToPath(new URL(dossier + 'core/core-pure.js', import.meta.url))
 );
 
 test('creerJetonsCourse : bascule A -> B invalide immédiatement A', () => {

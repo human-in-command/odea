@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $ } from './core.js';
+import { $ } from './core/core.js';
 import { ELECTRONS, LIGHT, advance, createDeliveries, electronLook, humanDeliveries, humanParticipations, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack } from './network-pure.js';
 import { REDUCED, paletteScene } from './network-palette.js';
 import { replayCut } from './network-timeline.js';

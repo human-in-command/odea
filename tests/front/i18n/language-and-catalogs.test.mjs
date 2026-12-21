@@ -374,7 +374,7 @@ test('thread goal placeholders, hint, and freshness reminder frame goal as stabl
 });
 
 test('formatApiError localizes 409 session_ended in FR and EN without leaking CLI hints', async () => {
-  const C = await import(STATIC + 'js/core-pure.js');
+  const C = await import(STATIC + 'js/core/core-pure.js');
   const structuredErr = {
     status: 409,
     body: {

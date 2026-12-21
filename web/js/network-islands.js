@@ -7,7 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, h } from './core.js';
+import { $, h } from './core/core.js';
 import { DA, makeIsland } from './network-style.js';
 import { G5, NO_REPOSITORY } from './network-g5-pure.js';
 import { activeLayers } from './network-links.js';

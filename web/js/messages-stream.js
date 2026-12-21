@@ -6,8 +6,8 @@
  * Native ES module, no build tool; wired by messages.js.
  */
 
-import { api, errorBox, h, HUMAN_TYPE } from './core.js';
-import { anchorStep } from './anchor-pure.js';
+import { api, errorBox, h, HUMAN_TYPE } from './core/core.js';
+import { anchorStep } from './core/anchor-pure.js';
 import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarrierBubble,
   isStandaloneCarrier, messageFiles } from './attachments-pure.js';
 import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from './events-pure.js';
