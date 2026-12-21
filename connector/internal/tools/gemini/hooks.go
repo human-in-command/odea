@@ -19,6 +19,7 @@ package gemini
 // `hooks.json` if it contained nothing else.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -239,25 +240,51 @@ func removeLegacyGeminiBatch(path, backups string) error {
 	if _, err := legacyFile.InstallHooks(nil, backups); err != nil {
 		return err
 	}
+	_, err := removeEmptyHookBatch(path, "agora", false)
+	return err
+}
+
+// removeEmptyHookBatch removes key from hooks.json when it is an empty JSON
+// object, and optionally deletes the file if no other keys remain.
+func removeEmptyHookBatch(path, key string, deleteIfEmpty bool) (bool, error) {
 	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
 	if err != nil {
-		return nil
+		return false, err
 	}
-	v, err := pyjson.Load(b)
-	r := pyjson.Obj(v)
-	if err != nil || r == nil || !r.Has("agora") {
-		return nil
+	var root map[string]json.RawMessage
+	if json.Unmarshal(b, &root) != nil || root == nil {
+		return false, nil
 	}
-	ag := pyjson.Obj(r.Get("agora"))
-	if ag == nil || len(ag.Keys()) > 0 {
-		return nil
+	rawBatch, ok := root[key]
+	if !ok {
+		return false, nil
 	}
-	r.Del("agora")
+	var batch map[string]json.RawMessage
+	if json.Unmarshal(rawBatch, &batch) != nil || batch == nil || len(batch) > 0 {
+		return false, nil
+	}
+	delete(root, key)
+	if deleteIfEmpty && len(root) == 0 {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return false, err
+		}
+		return true, nil
+	}
+	out, err := json.MarshalIndent(root, "", "  ")
+	if err != nil {
+		return false, err
+	}
 	mode := os.FileMode(0o600)
 	if st, err := os.Stat(path); err == nil {
 		mode = st.Mode().Perm()
 	}
-	return machine.WriteAtomic(path, []byte(pyjson.Dumps(r, 2)+"\n"), mode)
+	if err := machine.WriteAtomic(path, append(out, '\n'), mode); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 // Verify: contrat.Hooks.
@@ -299,37 +326,7 @@ func (a *Agent) Remove() (string, error) {
 // cleanAgoraBatch: if `"odea"` is an empty object in `chemin`, removes the key;
 // if the root becomes empty, deletes the file.
 func cleanAgoraBatch(path string) (bool, error) {
-	b, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	v, err := pyjson.Load(b)
-	r := pyjson.Obj(v)
-	if err != nil || r == nil || !r.Has("odea") {
-		return false, nil
-	}
-	ag := pyjson.Obj(r.Get("odea"))
-	if ag == nil || len(ag.Keys()) > 0 {
-		return false, nil
-	}
-	r.Del("odea")
-	if len(r.Keys()) == 0 {
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return false, err
-		}
-		return true, nil
-	}
-	mode := os.FileMode(0o600)
-	if st, err := os.Stat(path); err == nil {
-		mode = st.Mode().Perm()
-	}
-	if err := machine.WriteAtomic(path, []byte(pyjson.Dumps(r, 2)+"\n"), mode); err != nil {
-		return false, err
-	}
-	return false, nil
+	return removeEmptyHookBatch(path, "odea", true)
 }
 
 var _ contract.Hooks = (*Agent)(nil)

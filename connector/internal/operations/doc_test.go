@@ -13,6 +13,7 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/grammar"
+	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
 )
 
@@ -386,14 +387,14 @@ func TestParseDocChoices(t *testing.T) {
 	if len(choices) != 3 {
 		t.Fatalf("expected 3 choices, got %d", len(choices))
 	}
-	c0, c1, c2 := pyjson.Obj(choices[0]), pyjson.Obj(choices[1]), pyjson.Obj(choices[2])
-	if c0.Get("key") != "keep" || c0.Get("label") != "Keep" || c0.Get("resume") != false {
+	c0, c1, c2 := choices[0], choices[1], choices[2]
+	if c0.Key != "keep" || c0.Label != "Keep" || c0.Resume != false {
 		t.Errorf("c0: %+v", c0)
 	}
-	if c1.Get("key") != "redo" || c1.Get("label") != "Redo" || c1.Get("resume") != true {
+	if c1.Key != "redo" || c1.Label != "Redo" || c1.Resume != true {
 		t.Errorf("c1: %+v", c1)
 	}
-	if c2.Get("key") != "discard" || c2.Get("label") != "Discard" || c2.Get("resume") != false {
+	if c2.Key != "discard" || c2.Label != "Discard" || c2.Resume != false {
 		t.Errorf("c2: %+v", c2)
 	}
 	if _, err := parseDocChoices("OnlyOne"); err == nil {
@@ -484,5 +485,239 @@ func TestPropositionSoftRetiredThroughHandle(t *testing.T) {
 	}
 	if len(*seen) != 0 {
 		t.Errorf("expected zero HTTP calls, got %d", len(*seen))
+	}
+}
+
+func TestStrictIntRejectsCoercion(t *testing.T) {
+	cases := []struct {
+		raw    string
+		wantOK bool
+		want   int64
+	}{
+		{raw: `42`, wantOK: true, want: 42},
+		{raw: `-7`, wantOK: true, want: -7},
+		{raw: `null`, wantOK: false},
+		{raw: `true`, wantOK: false},
+		{raw: `false`, wantOK: false},
+		{raw: `"42"`, wantOK: false},
+		{raw: `3.5`, wantOK: false},
+		{raw: `1e2`, wantOK: false},
+		{raw: `{}`, wantOK: false},
+	}
+	for _, tc := range cases {
+		var n strictInt
+		if err := json.Unmarshal([]byte(tc.raw), &n); err != nil {
+			t.Fatalf("unmarshal %s: %v", tc.raw, err)
+		}
+		got, ok := n.Int64()
+		if ok != tc.wantOK || got != tc.want {
+			t.Errorf("strictInt(%s) = (%d, %v), want (%d, %v)", tc.raw, got, ok, tc.want, tc.wantOK)
+		}
+	}
+}
+
+func TestTolerantDocAndDeckDecode(t *testing.T) {
+	sv, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
+		switch {
+		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks":
+			return jsonResp(200, map[string]any{
+				"items": []any{
+					"not-an-object",
+					nil,
+					map[string]any{
+						"id":          10,
+						"title":       "Valid deck",
+						"state":       "ready",
+						"round":       true,
+						"block_count": "3",
+						"owner":       123,
+						"archived_at": nil,
+					},
+				},
+			})
+		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/10":
+			return jsonResp(200, map[string]any{
+				"id":               10,
+				"title":            "Valid deck",
+				"state":            "ready",
+				"is_origin":        false,
+				"origin_thread_id": 9,
+				"blocks": []any{
+					"bad-sibling",
+					map[string]any{
+						"id":          101,
+						"position":    1,
+						"version":     2,
+						"type":        "text",
+						"content":     "Body text",
+						"archived":    "not-a-bool",
+						"modified_at": 999,
+						"remarks": []any{
+							"bad-remark",
+							map[string]any{"id": 5, "body": "Keep going", "by": nil},
+						},
+					},
+				},
+			})
+		}
+		return jsonResp(404, map[string]any{"error": "not_found"})
+	})
+
+	rList := runCLI(t, sv, []string{"doc", "42"}, nil)
+	if code, _ := pyjson.Int(rList.Get("code")); code != grammar.OK {
+		t.Fatalf("doc list failed: %s", rList.Get("output"))
+	}
+	listOut := s(rList.Get("output"))
+	if !strings.Contains(listOut, `#10 "Valid deck"`) || !strings.Contains(listOut, "round 1") || !strings.Contains(listOut, "0 blocks") {
+		t.Errorf("unexpected doc list output: %s", listOut)
+	}
+
+	rRead := runCLI(t, sv, []string{"doc", "42", "10"}, nil)
+	if code, _ := pyjson.Int(rRead.Get("code")); code != grammar.OK {
+		t.Fatalf("doc read failed: %s", rRead.Get("output"))
+	}
+	readOut := s(rRead.Get("output"))
+	if !strings.Contains(readOut, "attached from thread #9") || !strings.Contains(readOut, "Body text") || !strings.Contains(readOut, "Keep going") {
+		t.Errorf("unexpected doc read output: %s", readOut)
+	}
+	if !strings.Contains(readOut, "· 1 remark") || strings.Contains(readOut, "2 remarks") {
+		t.Errorf("expected junk remark skipped in count, got:\n%s", readOut)
+	}
+	if strings.Count(readOut, "── 10.") != 1 || strings.Count(readOut, "── remark #") != 1 {
+		t.Errorf("expected junk block and remark skipped without phantoms, got:\n%s", readOut)
+	}
+}
+
+func TestTypedRequestBodyPresence(t *testing.T) {
+	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
+		switch {
+		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/documents":
+			return jsonResp(201, map[string]any{"id": 7, "title": "Note"})
+		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/7":
+			return jsonResp(200, map[string]any{
+				"id": 7, "title": "Deck", "state": "draft",
+				"blocks": []any{
+					map[string]any{"id": 71, "position": 1, "version": 1, "type": "text", "content": "Old"},
+				},
+			})
+		case rec.Method == "PATCH" && rec.Path == "/api/v3/threads/42/blocks/71":
+			return jsonResp(200, map[string]any{"id": 71, "version": 2, "content": "Old"})
+		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/decks/7/ready":
+			return jsonResp(200, map[string]any{"round": 1})
+		}
+		return jsonResp(404, map[string]any{"error": "not_found"})
+	})
+
+	gDirect := NewOnes(func(method, path string, body any) (any, error) {
+		raw, _ := json.Marshal(body)
+		var parsed map[string]any
+		_ = json.Unmarshal(raw, &parsed)
+		*seen = append(*seen, recordedHTTP{Method: method, Path: path, Body: parsed})
+		switch {
+		case method == "GET" && path == "/api/v3/threads/42/decks/7":
+			return pyjson.O("id", int64(7), "title", "Deck", "state", "draft",
+				"blocks", []any{pyjson.O("id", int64(71), "position", int64(1), "version", int64(1), "type", "text", "content", "Old")}), nil
+		case method == "PATCH" && path == "/api/v3/threads/42/blocks/71":
+			return pyjson.O("id", int64(71), "version", int64(2), "content", "Old"), nil
+		default:
+			return pyjson.O("id", int64(7), "title", "Note"), nil
+		}
+	}, &local.Identification{SessionID: 42}, nil)
+	if _, err := gDirect.deposit(A{"thread": "42", "title": "Note"}, nil); err != nil {
+		t.Fatalf("deposit failed: %v", err)
+	}
+	depBody := (*seen)[0].Body
+	if v, present := depBody["content"]; !present || v != nil {
+		t.Errorf("expected explicit content:null in deposit body, got %+v", depBody)
+	}
+	if _, present := depBody["display"]; present {
+		t.Errorf("expected display omitted when unset, got %+v", depBody)
+	}
+
+	if _, err := gDirect.docEdit(A{"choices": "none", "caption": []any{""}}, []string{"42", "7"}, nil); err != nil {
+		t.Fatalf("doc edit failed: %v", err)
+	}
+	var patchBody map[string]any
+	for _, rec := range *seen {
+		if rec.Method == "PATCH" {
+			patchBody = rec.Body
+		}
+	}
+	choicesVal, hasChoices := patchBody["choices"]
+	if !hasChoices {
+		t.Fatalf("expected explicit empty choices array, got %+v", patchBody)
+	}
+	if sliceVal, ok := choicesVal.([]any); !ok || len(sliceVal) != 0 {
+		t.Errorf("expected choices:[], got %#v", choicesVal)
+	}
+	if capVal, hasCap := patchBody["caption"]; !hasCap || capVal != "" {
+		t.Errorf("expected explicit caption:\"\", got %+v", patchBody)
+	}
+
+	rReady := runCLI(t, sv, []string{"doc", "ready", "42", "7"}, nil)
+	if code, _ := pyjson.Int(rReady.Get("code")); code != grammar.OK {
+		t.Fatalf("doc ready failed: %s", rReady.Get("output"))
+	}
+	var readyBody map[string]any
+	for _, rec := range *seen {
+		if rec.Method == "POST" && strings.HasSuffix(rec.Path, "/ready") {
+			readyBody = rec.Body
+		}
+	}
+	if w, hasW := readyBody["withdraw"]; !hasW || w != false {
+		t.Errorf("expected explicit withdraw:false, got %+v", readyBody)
+	}
+}
+
+func TestTolerantWrongTypedNestedObjects(t *testing.T) {
+	sv, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
+		switch {
+		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/10":
+			return jsonResp(200, map[string]any{
+				"id": 10, "title": "Deck", "state": "ready",
+				"blocks": []any{
+					map[string]any{
+						"id":         101,
+						"position":   1,
+						"version":    1,
+						"type":       "attachment",
+						"attachment": "x",
+					},
+					map[string]any{
+						"id":         102,
+						"position":   2,
+						"version":    1,
+						"type":       "section",
+						"heading":    "Sec",
+						"attachment": []any{1, 2},
+					},
+				},
+			})
+		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/blocks/101/remarks":
+			return jsonResp(201, map[string]any{
+				"remark":   "bad-remark",
+				"block_id": 101,
+				"reminder": 123,
+			})
+		}
+		return jsonResp(404, map[string]any{"error": "not_found"})
+	})
+
+	rRead := runCLI(t, sv, []string{"doc", "42", "10"}, nil)
+	if code, _ := pyjson.Int(rRead.Get("code")); code != grammar.OK {
+		t.Fatalf("doc read failed with wrong-typed attachment: %s", rRead.Get("output"))
+	}
+	readOut := s(rRead.Get("output"))
+	if !strings.Contains(readOut, "[attachment]") || !strings.Contains(readOut, "Sec") {
+		t.Errorf("expected both blocks preserved on wrong-typed attachment, got:\n%s", readOut)
+	}
+
+	remarkText := "Looks good"
+	rRem := runCLI(t, sv, []string{"block", "remark", "42", "101"}, &remarkText)
+	if code, _ := pyjson.Int(rRem.Get("code")); code != grammar.OK {
+		t.Fatalf("block remark failed with wrong-typed remark/reminder: %s", rRem.Get("output"))
+	}
+	if !strings.Contains(s(rRem.Get("output")), "on block #101") {
+		t.Errorf("unexpected remark output: %s", rRem.Get("output"))
 	}
 }

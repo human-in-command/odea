@@ -17,7 +17,7 @@
  *
  * Pure logic, neither DOM nor network (the "working" rule comes from activity-pure.js, itself
  * pure): unit tests in tests/front/sessions/sessions.test.mjs,
- * tests/front/sessions/batch-handoff.test.mjs, tests/front/nom-provisoire-535.test.mjs,
+ * tests/front/sessions/batch-handoff.test.mjs, tests/front/sessions/session-display-name.test.mjs,
  * tests/front/sessions/sessions-arrangement.test.mjs.
  */
 

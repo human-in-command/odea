@@ -2,6 +2,7 @@ package gemini
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,7 +11,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 type fakeShimService struct {
@@ -92,22 +92,31 @@ func TestGeminiHooksPlaceVerifyRemove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := pyjson.Load(raw)
-	if err != nil {
+	var doc struct {
+		Odea *struct {
+			PreToolUse []struct {
+				Matcher string            `json:"matcher"`
+				Hooks   []json.RawMessage `json:"hooks"`
+			} `json:"PreToolUse"`
+			PostInvocation []struct {
+				Command string            `json:"command"`
+				Hooks   []json.RawMessage `json:"hooks"`
+			} `json:"PostInvocation"`
+		} `json:"odea"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
-	ag := pyjson.Obj(pyjson.Obj(v).Get("odea"))
-	if ag == nil {
+	if doc.Odea == nil {
 		t.Fatalf("lot agora absent : %s", raw)
 	}
-	pre := pyjson.List(ag.Get("PreToolUse"))
-	post := pyjson.List(ag.Get("PostInvocation"))
-	if len(pre) != 1 || pyjson.Str(pyjson.Obj(pre[0]).Get("matcher")) != "run_command" ||
-		len(pyjson.List(pyjson.Obj(pre[0]).Get("hooks"))) != 1 {
+	pre := doc.Odea.PreToolUse
+	post := doc.Odea.PostInvocation
+	if len(pre) != 1 || pre[0].Matcher != "run_command" || len(pre[0].Hooks) != 1 {
 		t.Fatalf("PreToolUse mal formé : %s", raw)
 	}
-	if len(post) != 1 || pyjson.Obj(post[0]).Get("hooks") != nil ||
-		!strings.HasSuffix(pyjson.Str(pyjson.Obj(post[0]).Get("command")), "shim gemini after-invocation") {
+	if len(post) != 1 || post[0].Hooks != nil ||
+		!strings.HasSuffix(post[0].Command, "shim gemini after-invocation") {
 		t.Fatalf("PostInvocation mal formé : %s", raw)
 	}
 
@@ -141,9 +150,12 @@ func TestGeminiHooksPlaceVerifyRemove(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fichier supprimé malgré lot étranger : %v", err)
 	}
-	va, _ := pyjson.Load(after)
-	ra := pyjson.Obj(va)
-	if ra == nil || !ra.Has("perso") || ra.Has("odea") {
+	var afterDoc map[string]json.RawMessage
+	_ = json.Unmarshal(after, &afterDoc)
+	if _, hasPerso := afterDoc["perso"]; !hasPerso {
+		t.Fatalf("lot étranger altéré ou agora resté : %s", after)
+	}
+	if _, hasOdea := afterDoc["odea"]; hasOdea {
 		t.Fatalf("lot étranger altéré ou agora resté : %s", after)
 	}
 }

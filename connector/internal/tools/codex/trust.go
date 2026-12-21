@@ -52,7 +52,9 @@ type ListedHook struct {
 // ListHooks: hooks/list for `cwd` (the home directory is enough for the
 // user's hooks).
 func (d *Daemon) ListHooks(cwd string) ([]ListedHook, error) {
-	r, err := d.Do("hooks/list", map[string]any{"cwds": []string{cwd}}, requestTimeout)
+	r, err := d.Do("hooks/list", struct {
+		CWDs []string `json:"cwds"`
+	}{CWDs: []string{cwd}}, requestTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -147,13 +149,24 @@ func (c *Codex) ApproveOurHooks(backups string) (string, error) {
 			return "", fmt.Errorf("cannot back up %s (%v): nothing written", config, err)
 		}
 	}
-	fingerprints := map[string]any{}
-	for _, h := range a {
-		fingerprints[h.Key] = map[string]any{"trusted_hash": h.CurrentHash}
+	type hookTrustFingerprint struct {
+		TrustedHash string `json:"trusted_hash"`
 	}
-	_, err = c.Daemon().Do("config/batchWrite", map[string]any{
-		"edits":            []map[string]any{{"keyPath": "hooks.state", "mergeStrategy": "upsert", "value": fingerprints}},
-		"reloadUserConfig": true,
+	type configEdit struct {
+		KeyPath       string                          `json:"keyPath"`
+		MergeStrategy string                          `json:"mergeStrategy"`
+		Value         map[string]hookTrustFingerprint `json:"value"`
+	}
+	fingerprints := make(map[string]hookTrustFingerprint, len(a))
+	for _, h := range a {
+		fingerprints[h.Key] = hookTrustFingerprint{TrustedHash: h.CurrentHash}
+	}
+	_, err = c.Daemon().Do("config/batchWrite", struct {
+		Edits            []configEdit `json:"edits"`
+		ReloadUserConfig bool         `json:"reloadUserConfig"`
+	}{
+		Edits:            []configEdit{{KeyPath: "hooks.state", MergeStrategy: "upsert", Value: fingerprints}},
+		ReloadUserConfig: true,
 	}, requestTimeout)
 	if err != nil {
 		if errors.Is(err, ErrDaemonMissing) {

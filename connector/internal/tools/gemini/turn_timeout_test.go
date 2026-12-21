@@ -2,6 +2,7 @@ package gemini
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -17,7 +18,7 @@ type stubACPEngine struct {
 	progress time.Time
 }
 
-func (s *stubACPEngine) Call(context.Context, string, map[string]any) (map[string]any, error) {
+func (s *stubACPEngine) Call(context.Context, string, any) (json.RawMessage, error) {
 	return nil, nil
 }
 
@@ -185,7 +186,7 @@ type goneACPEngine struct {
 	respErr   error
 }
 
-func (s *goneACPEngine) Call(context.Context, string, map[string]any) (map[string]any, error) {
+func (s *goneACPEngine) Call(context.Context, string, any) (json.RawMessage, error) {
 	return nil, nil
 }
 

@@ -1,6 +1,6 @@
 // The words of the local installation page, in French and in English; `go` translates the
 // sentences the binary writes in English (the terminal shows them as they are). A sentence
-// without a translation is shown in English. Tests: tests/front/install-page.test.mjs.
+// without a translation is shown in English. Tests: tests/front/shell/install-page.test.mjs.
 'use strict';
 globalThis.AgoraTexts = (function () {
   const words = {

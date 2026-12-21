@@ -43,7 +43,7 @@ type acpPromptResponse struct {
 
 // acpEngine: the interface of a held `agy acp` server (replaceable in tests).
 type acpEngine interface {
-	Call(ctx context.Context, method string, params map[string]any) (map[string]any, error)
+	Call(ctx context.Context, method string, params any) (json.RawMessage, error)
 	Prompt(id int64, sessionID, text string, onInput func()) (<-chan acpPromptResponse, error)
 	WatchAdoptedPrompt(id int64, onInput func()) <-chan acpPromptResponse
 	LastContext() (int64, string)
@@ -117,8 +117,31 @@ type acpClient struct {
 }
 
 type acpRPCResponse struct {
-	res map[string]any
+	res json.RawMessage
 	err error
+}
+
+type acpRPCRequest struct {
+	JSONRPC string `json:"jsonrpc"`
+	ID      int64  `json:"id"`
+	Method  string `json:"method"`
+	Params  any    `json:"params"`
+}
+
+type acpPromptPart struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+type acpPromptParams struct {
+	SessionID string          `json:"sessionId"`
+	Prompt    []acpPromptPart `json:"prompt"`
+}
+
+type acpRPCErrorReply struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Error   acpRPCError     `json:"error"`
 }
 
 type acpRPCError struct {
@@ -183,7 +206,7 @@ func (c *acpClient) writeJSON(v any) error {
 	return err
 }
 
-func (c *acpClient) Call(ctx context.Context, method string, params map[string]any) (map[string]any, error) {
+func (c *acpClient) Call(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	if !c.Alive() {
 		return nil, errors.New("acp server stopped")
 	}
@@ -198,13 +221,13 @@ func (c *acpClient) Call(ctx context.Context, method string, params map[string]a
 	c.mu.Unlock()
 
 	if params == nil {
-		params = map[string]any{}
+		params = struct{}{}
 	}
-	if err := c.writeJSON(map[string]any{
-		"jsonrpc": "2.0",
-		"id":      id,
-		"method":  method,
-		"params":  params,
+	if err := c.writeJSON(acpRPCRequest{
+		JSONRPC: "2.0",
+		ID:      id,
+		Method:  method,
+		Params:  params,
 	}); err != nil {
 		c.mu.Lock()
 		delete(c.calls, id)
@@ -244,13 +267,13 @@ func (c *acpClient) Prompt(id int64, sessionID, text string, onInput func()) (<-
 	c.prompts[id] = &acpPromptWait{ch: ch, onInput: onInput}
 	c.mu.Unlock()
 
-	req := map[string]any{
-		"jsonrpc": "2.0",
-		"id":      id,
-		"method":  "session/prompt",
-		"params": map[string]any{
-			"sessionId": sessionID,
-			"prompt":    []any{map[string]any{"type": "text", "text": text}},
+	req := acpRPCRequest{
+		JSONRPC: "2.0",
+		ID:      id,
+		Method:  "session/prompt",
+		Params: acpPromptParams{
+			SessionID: sessionID,
+			Prompt:    []acpPromptPart{{Type: "text", Text: text}},
 		},
 	}
 	if err := c.writeJSON(req); err != nil {
@@ -302,10 +325,10 @@ func (c *acpClient) handleLine(raw []byte) {
 	// Server-to-client callback (method != "" and id != nil): answer -32601 cleanly
 	// so as never to block the ACP server.
 	if msg.Method != "" && msg.ID != nil {
-		_ = c.writeJSON(map[string]any{
-			"jsonrpc": "2.0",
-			"id":      msg.ID,
-			"error":   map[string]any{"code": -32601, "message": "Method not found"},
+		_ = c.writeJSON(acpRPCErrorReply{
+			JSONRPC: "2.0",
+			ID:      *msg.ID,
+			Error:   acpRPCError{Code: -32601, Message: "Method not found"},
 		})
 		return
 	}
@@ -337,12 +360,9 @@ func (c *acpClient) handleLine(raw []byte) {
 			callCh <- acpRPCResponse{err: msg.Error}
 			return
 		}
-		var res map[string]any
-		if len(msg.Result) > 0 && string(msg.Result) != "null" {
-			_ = json.Unmarshal(msg.Result, &res)
-		}
-		if res == nil {
-			res = map[string]any{}
+		res := msg.Result
+		if len(res) == 0 || string(res) == "null" {
+			res = json.RawMessage("{}")
 		}
 		callCh <- acpRPCResponse{res: res}
 		return

@@ -4,7 +4,7 @@
  * summarized browser, a log line, the text of the "new IP" alert of "For You".
  *
  * Pure logic (neither DOM nor network; imports only the translation, `tp` of i18n-pure.js):
- * unit tests in tests/front/connexions.test.mjs.
+ * unit tests in tests/front/admin/logins.test.mjs.
  */
 
 // @ts-check

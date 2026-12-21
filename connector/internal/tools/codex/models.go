@@ -252,7 +252,10 @@ func (c *Codex) readDaemonModels() ([]contract.CatalogModel, error) {
 	if ready, _, _ := d.State(); !ready {
 		return nil, ErrDaemonMissing
 	}
-	params := map[string]any{}
+	type modelListParams struct {
+		Cursor string `json:"cursor,omitempty"`
+	}
+	var params modelListParams
 	var entries []modelEntry
 	for page := 0; page < 32; page++ {
 		raw, err := d.Do(ModelListMethod, params, requestTimeout)
@@ -264,7 +267,7 @@ func (c *Codex) readDaemonModels() ([]contract.CatalogModel, error) {
 		if next == "" {
 			break
 		}
-		params = map[string]any{"cursor": next}
+		params = modelListParams{Cursor: next}
 	}
 	return catalogFromEntries(entries), nil
 }

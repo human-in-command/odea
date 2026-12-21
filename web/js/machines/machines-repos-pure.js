@@ -20,7 +20,7 @@ import { tp } from '../i18n/i18n-pure.js';
 // root: "trust new repositories" (`trust_new`). At spawn: 409
 // `repository_needs_approval`, which the spawn dialog
 // (participant-picker.js) offers to approve in one click.
-// Tests: tests/front/depots-576.test.mjs.
+// Tests: tests/front/machines/repository-approval.test.mjs.
 
 // A comparable path: on Windows (drive letter), backslashes and case-insensitive, like
 // `cle_depot` of the server; without a trailing separator.
@@ -106,7 +106,7 @@ export function repoSlot(d, trust) {
 // `machines[].missing_repositories`: their number. A spawn towards it: 409
 // `depot_manquant`. A server that does not say `missing` keeps the former display ("no
 // longer declared").
-// Tests: tests/front/manquants-631.test.mjs.
+// Tests: tests/front/machines/missing-repositories.test.mjs.
 
 /**
  * The spawn refused because the targeted repository is absent from disk (409
