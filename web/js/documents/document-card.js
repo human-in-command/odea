@@ -11,6 +11,7 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { svgIcon } from '../core/core.js';
 import { thumbnail } from '../attachments/attachments.js';
+import { documentVersionBadge } from '../decks/decks-pure.js';
 
 const ICON_PATHS = {
   text: ['M4 1.5h5.5l3 3v10h-8.5z', 'M9.5 1.5v3h3', 'M6 8h4.5', 'M6 10.5h4.5'],
@@ -191,9 +192,9 @@ export function buildDocumentCard(opts) {
     metaEl.appendChild(el('span', { class: 'doc-card-dt', text: `${(cleanMeta.length || whatsNew) ? ' · ' : ''}${timestamp}` }));
   }
 
+  const verBadge = documentVersionBadge({ versionMax, round });
   const badgeNodes = [
-    (versionMax && !round) ? el('span', { class: 'doc-sign ver', text: `v${versionMax}` }) : null,
-    round ? el('span', { class: 'doc-sign round', text: tp('docs.round_n', { n: round }) }) : null,
+    verBadge ? el('span', { class: `doc-sign ${verBadge.cls}`, text: verBadge.text }) : null,
     draft ? el('span', { class: 'doc-sign draft', text: tp('docs.state_draft') }) : null,
     signLabel ? el('span', { class: `doc-sign ${signClass}`.trim(), text: signLabel }) : null,
     ...(extraBadges || []).filter((b) => b && b.label).map((b) => el('span', {
