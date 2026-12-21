@@ -27,7 +27,7 @@ import { secretEl } from './secret.js';
 import { getCurrentUser } from '../shell/state.js';
 import { isSummaryFlipEligible, shouldCollapseRestoreScroll, shouldFlipOnKey } from './summary-flip-pure.js';
 import { chevronDownIcon, chevronUpIcon, focusExpandIcon, openFocusSheet } from './summary-focus-sheet.js';
-import { recordImages } from '../viewer.js';
+import { recordImages } from '../viewer/viewer.js';
 
 function authorName(a) { return doSessionName(a); }
 function forName(p) { return doSessionName(p); }

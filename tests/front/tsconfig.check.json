@@ -202,7 +202,7 @@
     "../../web/js/usage-explore-chart-pure.js",
     "../../web/js/usage-explore-pure.js",
     "../../web/js/usage-top-pure.js",
-    "../../web/js/viewer-pure.js",
+    "../../web/js/viewer/viewer-pure.js",
     "../../web/js/wakeups-display-pure.js",
     "../../web/js/wakeups-pure.js",
     "../../web/js/warm-hibernate-pure.js",

@@ -31,7 +31,7 @@ import {
 } from './documents-pure.js';
 import { loadViewDocsThread, setAffordanceScroll } from './documents.js';
 import { pinIcon } from './attachments/attachments.js';
-import { divertAnswer } from './viewer.js';
+import { divertAnswer } from './viewer/viewer.js';
 import { authorName } from './messages/messages.js';
 import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from './decks-pure.js';
 import {

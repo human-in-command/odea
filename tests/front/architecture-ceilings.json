@@ -86,8 +86,8 @@
     "thread-live.js": 325,
     "thread.js": 176,
     "tool-sheet.js": 134,
-    "viewer-deck-pane.js": 220,
-    "viewer.js": 379,
+    "viewer/viewer-deck-pane.js": 220,
+    "viewer/viewer.js": 379,
     "wakeups-ui.js": 353
   }
 }

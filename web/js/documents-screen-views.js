@@ -23,7 +23,7 @@ import { loadRemarks, setAffordanceScroll, composeRemark, suppression, downloadM
 import { imageFrame, icon, pinIcon, audioReader, textReader, download, zoneVideo } from './attachments/attachments.js';
 import { detectAttachmentReader } from './readers/readers-pure.js';
 import { inlineReaderCard } from './readers/readers.js';
-import { divertAnswer, recordImages } from './viewer.js';
+import { divertAnswer, recordImages } from './viewer/viewer.js';
 import { authorName, eraseWindow, menuPoints, rememberRefs, renderText, renderMermaid } from './messages/messages.js';
 import { readableSize } from './attachments/attachments-pure.js';
 
