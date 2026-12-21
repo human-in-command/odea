@@ -1,13 +1,11 @@
 // Pure unit tests: the gateway seen from the thread (gateway-pure.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_DURATION, DEFAULT_PERMISSION, DURATIONS, PERMISSIONS,
   actionsList, stateLabel, datesLine, validName, normalizePermissions, permissionLabel,
 } from '../../../web/js/threads/gateway-pure.js';
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage, currentAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
 const f = (iso) => iso.slice(0, 10);
 
@@ -29,9 +27,165 @@ test('expired gateways can be extended or rearmed, revoked ones can only be rear
   assert.deepEqual(revoked, ['rearmer']);
 });
 
-test('rearm action forwards the selected duration', () => {
-  const src = readFileSync(fileURLToPath(new URL('../../../web/js/threads/thread-gateway.js', import.meta.url)), 'utf8');
-  assert.match(src, /act\('rearm',\s*\{\s*duration_h:\s*chosenDuration\(\)\s*\}\)/);
+class MockNode {}
+
+function makeEl(tagName) {
+  const listeners = new Map();
+  const attrs = new Map();
+  const el = Object.assign(new MockNode(), {
+    tagName: String(tagName).toUpperCase(),
+    nodeType: 1,
+    children: [],
+    className: '',
+    textContent: '',
+    value: '',
+    hidden: false,
+    disabled: false,
+    style: {},
+    dataset: {},
+    classList: {
+      add(...cls) {
+        const s = new Set(el.className.split(/\s+/).filter(Boolean));
+        for (const c of cls) s.add(c);
+        el.className = [...s].join(' ');
+      },
+      remove(...cls) {
+        const s = new Set(el.className.split(/\s+/).filter(Boolean));
+        for (const c of cls) s.delete(c);
+        el.className = [...s].join(' ');
+      },
+      contains(c) { return el.className.split(/\s+/).includes(c); },
+    },
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+      if (k === 'class') el.className = String(v);
+      if (k === 'hidden') el.hidden = true;
+    },
+    getAttribute(k) { return attrs.get(k) ?? null; },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    dispatchEvent(ev) {
+      for (const fn of listeners.get(ev.type) || []) fn(ev);
+      return true;
+    },
+    click() { el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} }); },
+    focus() {},
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n == null) continue;
+        el.children.push(typeof n === 'string' ? { nodeType: 3, textContent: n, children: [] } : n);
+      }
+    },
+    appendChild(n) { el.append(n); return n; },
+    removeChild(c) { el.children = el.children.filter((x) => x !== c); return c; },
+    replaceChildren(...nodes) { el.children = []; el.append(...nodes); },
+    querySelectorAll(sel) {
+      const cls = sel.startsWith('.') ? sel.slice(1) : null;
+      const out = [];
+      const walk = (node) => {
+        if (!node || typeof node !== 'object') return;
+        if (cls && typeof node.className === 'string' && node.className.split(/\s+/).includes(cls)) out.push(node);
+        for (const c of node.children || []) walk(c);
+      };
+      walk(el);
+      return out;
+    },
+    querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+  });
+  Object.defineProperty(el, 'firstChild', { get() { return el.children[0] || null; } });
+  return el;
+}
+
+test('rearm action forwards the selected duration', async () => {
+  const prevLang = currentAppLanguage();
+  const saved = {
+    document: globalThis.document,
+    Node: globalThis.Node,
+    window: globalThis.window,
+    fetch: globalThis.fetch,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+  };
+  const calls = [];
+  globalThis.Node = MockNode;
+  globalThis.document = {
+    documentElement: makeEl('html'),
+    body: makeEl('body'),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    createElement: (tag) => makeEl(tag),
+    createTextNode: (t) => Object.assign(new MockNode(), { nodeType: 3, textContent: t, children: [] }),
+  };
+  globalThis.window = globalThis;
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.fetch = async (url, init = {}) => {
+    const method = init.method || 'GET';
+    const body = init.body ? JSON.parse(init.body) : null;
+    calls.push({ method, url: String(url), body });
+    if (method === 'GET') {
+      const payload = {
+        gateways: [{
+          id: 9,
+          name: 'Guest',
+          state: 'revoked',
+          history_scope: 'since',
+          permissions: 'read_write',
+          revoked_on: '2026-11-20T11:00:00Z',
+          revoked_by: 'Emma',
+        }],
+      };
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        text: async () => JSON.stringify(payload),
+        json: async () => payload,
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      text: async () => JSON.stringify({ ok: true }),
+      json: async () => ({ ok: true }),
+    };
+  };
+
+  try {
+    const { panelGateway } = await import('../../../web/js/threads/thread-gateway.js');
+    setAppLanguage('fr');
+    const { bouton, panneau } = panelGateway({ id: 42 });
+    bouton.click();
+    await new Promise((r) => setTimeout(r, 15));
+
+    const durationSelect = panneau.querySelector('.pass-duration');
+    assert.ok(durationSelect, 'duration select rendered');
+    durationSelect.value = '720';
+
+    const rearmLabel = tp('pass.new_code');
+    const buttons = panneau.querySelectorAll('.btn');
+    const rearmBtn = buttons.find((b) => b.textContent === rearmLabel);
+    assert.ok(rearmBtn, 'rearm button rendered for revoked gateway');
+    rearmBtn.click();
+    await new Promise((r) => setTimeout(r, 15));
+
+    const postCall = calls.find((c) => c.method === 'POST' && c.url.endsWith('/gateways/9/rearm'));
+    assert.ok(postCall, 'POST /gateways/9/rearm called');
+    assert.deepEqual(postCall.body, { duration_h: 720 });
+  } finally {
+    setAppLanguage(prevLang);
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
 });
 
 test('labels and dates', () => {

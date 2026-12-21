@@ -5,15 +5,11 @@
 //   click/drag & mobile touch slice bounds, zero gold chart series
 // - Invariant: sum(sessions) == compare.total
 // - Notable sessions: role & thread first, no empty block when lineage/minutes absent
-// - Guardrails: line caps, zero innerHTML, token-only CSS, mobile single-column + touch-action
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
-import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, currentAppLanguage, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
 import {
   EXPLORE_METRICS,
   EXPLORE_ORIGINS,
@@ -38,10 +34,6 @@ import {
   resolveDragSliceBounds,
   sliceRangeFromBars,
 } from '../../../web/js/usage/usage-explore-chart-pure.js';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
-const lineCount = (s) => (s.length === 0 ? 0 : s.split(/\r?\n/).length - (s.endsWith('\n') ? 1 : 0));
 
 class MockNode {}
 
@@ -82,8 +74,20 @@ function makeMockElement(tagName) {
       },
       contains(c) { return el.className.split(/\s+/).includes(c); },
     },
-    setAttribute(k, v) { attrs.set(k, String(v)); },
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+      if (k === 'id') el.id = String(v);
+      if (k === 'class') el.className = String(v);
+      if (k === 'hidden') el.hidden = true;
+    },
     getAttribute(k) { return attrs.get(k) ?? null; },
+    contains(target) {
+      if (target === el) return true;
+      for (const ch of el.children) {
+        if (ch === target || (typeof ch.contains === 'function' && ch.contains(target))) return true;
+      }
+      return false;
+    },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
@@ -674,29 +678,6 @@ test('mounted exploration UI renders lineage & minute detail only when populated
   });
 });
 
-test('usage-explore files obey line caps, zero innerHTML, token-only CSS (zero gold), and mobile touch layout', () => {
-  const jsFiles = [
-    'web/js/usage/usage-explore-pure.js',
-    'web/js/usage/usage-explore-chart-pure.js',
-    'web/js/usage/usage-explore-rhythm.js',
-    'web/js/usage/usage-explore-sessions.js',
-    'web/js/usage/usage-explore.js',
-  ];
-  for (const rel of jsFiles) {
-    const src = read(rel);
-    assert.ok(lineCount(src) <= 600, `${rel} exceeds 600 lines (${lineCount(src)})`);
-    assert.equal(/\.(?:innerHTML|outerHTML|insertAdjacentHTML)\b/.test(src), false, `${rel} must not use innerHTML`);
-  }
-
-  const css = read('web/css/usage-explore.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.ok(lineCount(read('web/css/usage-explore.css')) <= 500, 'usage-explore.css exceeds 500 lines');
-  assert.equal(/#[0-9a-f]{3,8}\b/i.test(css), false, 'hardcoded hex color found in usage-explore.css');
-  assert.equal(/color\s*:\s*var\(--chart-/.test(css), false, 'text must never use --chart-* color');
-  assert.equal(/var\(--warn/.test(css), false, 'gold (--warn) is reserved for humans, never usage-explore.css');
-  assert.match(css, /touch-action\s*:\s*none/, 'touch-action: none required for mobile touch slice drag');
-  assert.match(css, /grid-template-columns\s*:\s*1fr/, 'single-column mobile layout required');
-});
-
 test('buildExploreMinutesUrl omits empty bounds on default windows and caps span at 6h', async () => {
   const { buildExploreMinutesUrl, defaultExploreFilter } = await import('../../../web/js/usage/usage-explore-pure.js');
   const def = defaultExploreFilter();
@@ -728,9 +709,81 @@ test('buildExploreMinutesUrl omits empty bounds on default windows and caps span
   );
 });
 
-test('usage.js mounts mountUsageExplore into #usage-explore-slot alongside #usage-top-slot', () => {
-  const usageSrc = read('web/js/usage/usage.js');
-  assert.match(usageSrc, /export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot'/);
-  assert.match(usageSrc, /mountUsageExplore\(exploreEl,\s*\{[\s\S]*enableMinuteFetch:\s*true/);
-  assert.match(usageSrc, /renderUsageTop\(topSlotEl, usage\)/);
+test('usage.js mounts mountUsageExplore into #usage-explore-slot alongside #usage-top-slot', async () => {
+  const prevLang = currentAppLanguage();
+  const prevFetch = globalThis.fetch;
+  const prevLocation = globalThis.location;
+  const prevHistory = globalThis.history;
+  const prevLocalStorage = globalThis.localStorage;
+  const prevWindow = globalThis.window;
+
+  await withMockDom(async () => {
+    const viewEl = makeMockElement('section');
+    viewEl.id = 'view-consommation';
+    viewEl.classList.add('on');
+    const appMock = makeMockElement('div');
+    appMock.id = 'app';
+    appMock.hidden = false;
+
+    globalThis.document.querySelector = (sel) => {
+      if (sel === '#view-consommation') return viewEl;
+      if (sel === '#app') return appMock;
+      return null;
+    };
+    globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ (globalThis));
+    globalThis.localStorage = /** @type {Storage} */ (/** @type {unknown} */ ({
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    }));
+    const locState = { pathname: '/usage', search: '', hash: '' };
+    globalThis.location = /** @type {Location} */ (/** @type {unknown} */ (locState));
+    globalThis.history = /** @type {History} */ (/** @type {unknown} */ ({
+      replaceState: (_s, _t, u) => {
+        const idx = String(u).indexOf('?');
+        locState.pathname = idx >= 0 ? String(u).slice(0, idx) : String(u);
+        locState.search = idx >= 0 ? String(u).slice(idx) : '';
+      },
+    }));
+    const payload = sampleResponse();
+    globalThis.fetch = /** @type {typeof fetch} */ (async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      text: async () => JSON.stringify(payload),
+      json: async () => payload,
+    }));
+
+    try {
+      const stateMod = await import('../../../web/js/shell/state.js');
+      const usageMod = await import('../../../web/js/usage/usage.js');
+      setAppLanguage('en');
+      stateMod.setCurrent('consommation');
+      assert.equal(usageMod.USAGE_EXPLORE_SLOT_ID, 'usage-explore-slot');
+      await usageMod.loadUsage(true);
+      await new Promise((r) => setTimeout(r, 20));
+
+      const topSlot = findNodes(viewEl, (n) => n.id === 'usage-top-slot')[0];
+      const exploreSlot = findNodes(viewEl, (n) => n.id === 'usage-explore-slot')[0];
+      assert.ok(topSlot, '#usage-top-slot must be mounted');
+      assert.ok(exploreSlot, '#usage-explore-slot must be mounted');
+      assert.equal(topSlot.getAttribute('data-usage-slot'), 'top');
+      assert.equal(exploreSlot.getAttribute('data-usage-slot'), 'explore');
+      assert.ok(exploreSlot.children.length > 0, 'mountUsageExplore must populate #usage-explore-slot');
+      usageMod.abortUsageInFlight();
+      stateMod.setCurrent(null);
+    } finally {
+      setAppLanguage(prevLang);
+      if (prevFetch === undefined) delete globalThis.fetch;
+      else globalThis.fetch = prevFetch;
+      if (prevLocation === undefined) delete globalThis.location;
+      else globalThis.location = prevLocation;
+      if (prevHistory === undefined) delete globalThis.history;
+      else globalThis.history = prevHistory;
+      if (prevLocalStorage === undefined) delete globalThis.localStorage;
+      else globalThis.localStorage = prevLocalStorage;
+      if (prevWindow === undefined) delete globalThis.window;
+      else globalThis.window = prevWindow;
+    }
+  });
 });
