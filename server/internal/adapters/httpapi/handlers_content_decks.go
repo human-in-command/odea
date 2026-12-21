@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -16,10 +17,10 @@ import (
 )
 
 func (rt *Router) handleCreateDeck(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -31,12 +32,12 @@ func (rt *Router) handleCreateDeck(w http.ResponseWriter, r *http.Request) {
 		Display  string            `json:"display"`
 		Pinned   bool              `json:"pinned"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if (body.Nature != "" && body.Nature != "read") || len(body.Choices) > 0 {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidChoices,
 			"Choices belong to each panel, no longer to the whole deck.",
 			fmt.Sprintf("Update the connector, then put the choices on the panels: odea doc add %d <n> --file a.png --choices \"Keep|Redo*\".", threadID),
@@ -51,10 +52,10 @@ func (rt *Router) handleCreateDeck(w http.ResponseWriter, r *http.Request) {
 		Pinned:   body.Pinned,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, deckToJSON(deck, true))
+	httpx.WriteJSON(w, http.StatusCreated, deckToJSON(deck, true))
 }
 
 func decodeDeckChoices(raw []json.RawMessage) ([]domain.DeckChoice, error) {
@@ -105,7 +106,7 @@ func decodeDeckChoices(raw []json.RawMessage) ([]domain.DeckChoice, error) {
 
 func (rt *Router) lookupDeckHumanState(ctx context.Context, userID, deckID int64, humanName string) deckHumanState {
 	state := defaultDeckHumanState(humanName)
-	if rt.deps.DB == nil || userID <= 0 {
+	if !rt.deps.DBReady || userID <= 0 {
 		return state
 	}
 	read, found, err := rt.deps.Content.DeckReadState(ctx, userID, deckID)
@@ -124,7 +125,7 @@ type deckBlockStats struct {
 
 func (rt *Router) loadDeckBlockStatsBulk(ctx context.Context, deckIDs []int64) (map[int64]deckBlockStats, error) {
 	out := make(map[int64]deckBlockStats, len(deckIDs))
-	if rt.deps.DB == nil || len(deckIDs) == 0 {
+	if !rt.deps.DBReady || len(deckIDs) == 0 {
 		return out, nil
 	}
 	toReview, err := rt.loadDeckToReviewCounts(ctx, deckIDs)
@@ -147,14 +148,14 @@ func (rt *Router) loadDeckBlockStatsBulk(ctx context.Context, deckIDs []int64) (
 }
 
 func (rt *Router) loadDeckRemarkCountsBulk(ctx context.Context, deckIDs []int64) (map[int64]int, error) {
-	if rt.deps.DB == nil || len(deckIDs) == 0 {
+	if !rt.deps.DBReady || len(deckIDs) == 0 {
 		return make(map[int64]int, len(deckIDs)), nil
 	}
 	return rt.deps.Content.DeckRemarkCounts(ctx, deckIDs)
 }
 
 func defaultDeckHumanState(humanName string) deckHumanState {
-	return deckHumanState{Human: optionalString(humanName), State: "new"}
+	return deckHumanState{Human: httpx.OptionalString(humanName), State: "new"}
 }
 
 // deckHumanStateFromRead fills the human state of one deck from its stored read
@@ -162,8 +163,8 @@ func defaultDeckHumanState(humanName string) deckHumanState {
 // wrote nothing.
 func deckHumanStateFromRead(humanName string, read ports.DeckReadState) deckHumanState {
 	state := defaultDeckHumanState(humanName)
-	state.OpenedAt = optionalTimeString(read.OpenedAt)
-	state.FiledAt = optionalTimeString(read.FiledAt)
+	state.OpenedAt = httpx.OptionalTimeString(read.OpenedAt)
+	state.FiledAt = httpx.OptionalTimeString(read.FiledAt)
 	state.Comment = deckHumanComment(read.Comment)
 	if read.FiledAt != nil {
 		state.State = "filed"
@@ -185,7 +186,7 @@ func deckHumanComment(filedComment *string) *string {
 
 func (rt *Router) lookupDeckHumanStatesBulk(ctx context.Context, userID int64, deckIDs []int64, humanName string) (map[int64]deckHumanState, error) {
 	out := make(map[int64]deckHumanState, len(deckIDs))
-	if rt.deps.DB == nil || userID <= 0 || len(deckIDs) == 0 {
+	if !rt.deps.DBReady || userID <= 0 || len(deckIDs) == 0 {
 		return out, nil
 	}
 	reads, err := rt.deps.Content.DeckReadStates(ctx, userID, deckIDs)
@@ -199,20 +200,20 @@ func (rt *Router) lookupDeckHumanStatesBulk(ctx context.Context, userID int64, d
 }
 
 func (rt *Router) handleListDecks(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	includeArchived := queryBool(r, "archived")
-	limit := queryInt(r, "limit", apiv3.PageLimitDefault)
+	includeArchived := httpx.QueryBool(r, "archived")
+	limit := httpx.QueryInt(r, "limit", apiv3.PageLimitDefault)
 	list, err := rt.deps.Content.ListDecks(r.Context(), actor, threadID, includeArchived, limit)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	includeDrafts := !strings.HasPrefix(r.URL.Path, "/api/v3/ui/") || queryBool(r, "drafts")
+	includeDrafts := !strings.HasPrefix(r.URL.Path, "/api/v3/ui/") || httpx.QueryBool(r, "drafts")
 	if !includeDrafts {
 		filtered := make([]domain.Deck, 0, len(list))
 		for _, dk := range list {
@@ -230,27 +231,27 @@ func (rt *Router) handleListDecks(w http.ResponseWriter, r *http.Request) {
 	}
 	previewsByDeck, err := rt.loadDeckPreviewsBulk(r.Context(), deckIDs)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blockStatsByDeck, err := rt.loadDeckBlockStatsBulk(r.Context(), deckIDs)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	remarkCountsByDeck, err := rt.loadDeckRemarkCountsBulk(r.Context(), deckIDs)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	humanStatesByDeck, err := rt.lookupDeckHumanStatesBulk(r.Context(), actor.UserID, deckIDs, humanName)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.maskDecksForViewer(r.Context(), actor.UserID, list)
-	items := deckListRows(list, humanName, blockStatsByDeck, remarkCountsByDeck, humanStatesByDeck, previewsByDeck, rt.deps.DB != nil)
-	WriteJSON(w, http.StatusOK, deckListResponse{
+	items := deckListRows(list, humanName, blockStatsByDeck, remarkCountsByDeck, humanStatesByDeck, previewsByDeck, rt.deps.DBReady)
+	httpx.WriteJSON(w, http.StatusOK, deckListResponse{
 		Items:      items,
 		Total:      len(items),
 		HasMore:    false,
@@ -259,21 +260,21 @@ func (rt *Router) handleListDecks(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleGetDeck(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	requestedRound := queryInt(r, "round", 0)
+	requestedRound := httpx.QueryInt(r, "round", 0)
 	deck, rounds, servedRound, err := rt.deckForRoundRead(r, actor, threadID, deckID, requestedRound)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.maskDeckForViewer(r.Context(), actor.UserID, &deck)
@@ -290,20 +291,20 @@ func (rt *Router) handleGetDeck(w http.ResponseWriter, r *http.Request) {
 	for _, rnd := range rounds {
 		roundsOut = append(roundsOut, deckRoundResponse{
 			N:          rnd.N,
-			ReadyAt:    optionalTimeString(rnd.ReadyAt),
-			ReviewedAt: optionalTimeString(rnd.ReviewedAt),
+			ReadyAt:    httpx.OptionalTimeString(rnd.ReadyAt),
+			ReviewedAt: httpx.OptionalTimeString(rnd.ReviewedAt),
 		})
 	}
 	out.Rounds = &roundsOut
 	humanName := rt.lookupHumanDisplayName(r.Context(), actor.UserID)
-	WriteJSON(w, http.StatusOK, rt.buildDeckDetail(r, actor, threadID, deck, out, humanName))
+	httpx.WriteJSON(w, http.StatusOK, rt.buildDeckDetail(r, actor, threadID, deck, out, humanName))
 }
 
 // deckForRoundRead reads the deck a caller may see. A human reads the last round
 // delivered to them: the round its author is still writing stays out of sight until
 // marked ready; agents read the current round (#138).
 func (rt *Router) deckForRoundRead(r *http.Request, actor domain.Actor, threadID, deckID int64, requestedRound int) (domain.Deck, []domain.DeckRoundSummary, int, error) {
-	archived := queryBool(r, "archived")
+	archived := httpx.QueryBool(r, "archived")
 	deck, rounds, err := rt.deps.Content.GetDeckForRound(r.Context(), actor, threadID, deckID, archived, requestedRound)
 	if err != nil {
 		return domain.Deck{}, nil, 0, err
@@ -373,39 +374,39 @@ func (rt *Router) buildDeckDetail(r *http.Request, actor domain.Actor, threadID 
 			refTexts = append(refTexts, rm.Body)
 		}
 	}
-	if refs := rt.resolveTextRefs(r.Context(), actor, refTexts...); refs != nil {
+	if refs := rt.reads().ResolveTextRefs(r.Context(), actor, refTexts...); refs != nil {
 		detail.Refs = refs
 	}
 	return detail
 }
 
 func (rt *Router) handleSetDeckReady(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Withdraw bool `json:"withdraw"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	res, err := rt.deps.Content.SetDeckReady(r.Context(), actor, threadID, deckID, body.Withdraw)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, deckReadyResponse{
+	httpx.WriteJSON(w, http.StatusOK, deckReadyResponse{
 		Deck:   deckToJSON(res.Deck, true),
 		Round:  res.Round,
 		Blocks: res.Blocks,
@@ -446,7 +447,7 @@ func deckListRows(
 		if !ok {
 			humanState = defaultDeckHumanState(humanName)
 		}
-		item.AudienceHuman = optionalString(humanName)
+		item.AudienceHuman = httpx.OptionalString(humanName)
 		item.ModifiedAt = modAt.UTC().Format(time.RFC3339Nano)
 		item.Remarks = remarkCountsByDeck[dk.ID]
 		item.ToReview = toReview

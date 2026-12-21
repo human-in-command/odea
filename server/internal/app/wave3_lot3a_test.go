@@ -51,7 +51,7 @@ func TestApplyDeliverySecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env, err := domain.SealSecret(ring, secretAAD(42), []byte("tok-123"))
+	env, err := domain.SealSecret(ring, domain.SecretAAD(42), []byte("tok-123"))
 	if err != nil {
 		t.Fatal(err)
 	}

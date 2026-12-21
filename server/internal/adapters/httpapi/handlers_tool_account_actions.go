@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -12,12 +13,12 @@ import (
 func (rt *Router) requireToolAccountUI(w http.ResponseWriter, r *http.Request) (domain.Actor, int64, bool) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return domain.Actor{}, 0, false
 	}
-	accountID, err := parsePositiveID(r.PathValue("account_id"), "account_id")
+	accountID, err := httpx.ParsePositiveID(r.PathValue("account_id"), "account_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return domain.Actor{}, 0, false
 	}
 	return actor, accountID, true
@@ -25,9 +26,9 @@ func (rt *Router) requireToolAccountUI(w http.ResponseWriter, r *http.Request) (
 
 func (rt *Router) ensureUIService(w http.ResponseWriter, r *http.Request) bool {
 	if rt.deps.UI == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusServiceUnavailable,
-			codeServiceUnavailable,
+			httpx.CodeServiceUnavailable,
 			"UI service is unavailable.",
 			"Retry when the database is available.",
 		))
@@ -46,8 +47,8 @@ func (rt *Router) handleUIAttachToolAccount(w http.ResponseWriter, r *http.Reque
 		TargetID      int64 `json:"target_id"`
 		ToolAccountID int64 `json:"tool_account_id"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	targetID := body.To
@@ -62,10 +63,10 @@ func (rt *Router) handleUIAttachToolAccount(w http.ResponseWriter, r *http.Reque
 	}
 	res, err := rt.deps.UI.AttachToolAccount(r.Context(), actor, accountID, targetID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiAttachToolAccountResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiAttachToolAccountResponse{
 		OK:            true,
 		Attached:      true,
 		Machine:       res.Machine,
@@ -83,8 +84,8 @@ func (rt *Router) handleUIDetachToolAccount(w http.ResponseWriter, r *http.Reque
 	var body struct {
 		Machine string `json:"machine"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -92,10 +93,10 @@ func (rt *Router) handleUIDetachToolAccount(w http.ResponseWriter, r *http.Reque
 	}
 	mach, err := rt.deps.UI.DetachToolAccount(r.Context(), actor, accountID, body.Machine)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiDetachToolAccountResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiDetachToolAccountResponse{
 		OK:        true,
 		AccountID: accountID,
 		Machine:   mach,
@@ -111,8 +112,8 @@ func (rt *Router) handleUISetToolAccountManualOnly(w http.ResponseWriter, r *htt
 	var body struct {
 		ManualOnly *bool `json:"manual_only"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -120,10 +121,10 @@ func (rt *Router) handleUISetToolAccountManualOnly(w http.ResponseWriter, r *htt
 	}
 	manualOnly, err := rt.deps.UI.SetToolAccountManualOnly(r.Context(), actor, accountID, body.ManualOnly)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiSetManualOnlyResponse{AccountID: accountID, ManualOnly: manualOnly})
+	httpx.WriteJSON(w, http.StatusOK, uiSetManualOnlyResponse{AccountID: accountID, ManualOnly: manualOnly})
 }
 
 func (rt *Router) handleUISetToolAccountAutoPick(w http.ResponseWriter, r *http.Request) {
@@ -134,8 +135,8 @@ func (rt *Router) handleUISetToolAccountAutoPick(w http.ResponseWriter, r *http.
 	var body struct {
 		AutoPick *bool `json:"auto_pick"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -143,10 +144,10 @@ func (rt *Router) handleUISetToolAccountAutoPick(w http.ResponseWriter, r *http.
 	}
 	autoPick, err := rt.deps.UI.SetToolAccountAutoPick(r.Context(), actor, accountID, body.AutoPick)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiSetAutoPickResponse{AccountID: accountID, AutoPick: autoPick})
+	httpx.WriteJSON(w, http.StatusOK, uiSetAutoPickResponse{AccountID: accountID, AutoPick: autoPick})
 }
 
 func (rt *Router) handleUISetToolAccountPreferredTool(w http.ResponseWriter, r *http.Request) {
@@ -158,8 +159,8 @@ func (rt *Router) handleUISetToolAccountPreferredTool(w http.ResponseWriter, r *
 		PreferredTool string `json:"preferred_tool"`
 		Tool          string `json:"tool"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rawTool := strings.TrimSpace(body.PreferredTool)
@@ -171,10 +172,10 @@ func (rt *Router) handleUISetToolAccountPreferredTool(w http.ResponseWriter, r *
 	}
 	normTool, err := rt.deps.UI.SetToolAccountPreferredTool(r.Context(), actor, accountID, rawTool)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiSetPreferredToolResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiSetPreferredToolResponse{
 		AccountID:     accountID,
 		PreferredTool: usageStrPtr(normTool),
 	})
@@ -186,8 +187,8 @@ func (rt *Router) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 		return
 	}
 	var raw map[string]json.RawMessage
-	if err := DecodeJSON(w, r, &raw, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &raw, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rawVal, hasKey := raw["billing_tier_override"]
@@ -195,7 +196,7 @@ func (rt *Router) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 		rawVal, hasKey = raw["billing_tier"]
 	}
 	if !hasKey {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"billing_tier_override is required.",
 			"Send {\"billing_tier_override\": \"free\"} or {\"billing_tier_override\": \"paid\"}.",
@@ -206,7 +207,7 @@ func (rt *Router) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 	if err := json.Unmarshal(rawVal, &s); err != nil || strings.TrimSpace(s) == "" {
 		// A null or empty override used to restore automatic detection; the strict
 		// 2-state choice replaces it.
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"billing_tier_override must be \"free\" or \"paid\".",
 			"Send {\"billing_tier_override\": \"free\"} or {\"billing_tier_override\": \"paid\"}.",
@@ -219,10 +220,10 @@ func (rt *Router) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 	}
 	res, err := rt.deps.UI.SetToolAccountBillingTier(r.Context(), actor, accountID, nextOverride)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiSetBillingTierResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiSetBillingTierResponse{
 		AccountID:             res.AccountID,
 		BillingTier:           res.EffectiveTier,
 		DetectedBillingTier:   res.DetectedTier,
@@ -247,8 +248,8 @@ func (rt *Router) handleUISetToolAccountSuspended(w http.ResponseWriter, r *http
 	var body struct {
 		Suspended *bool `json:"suspended"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -256,11 +257,11 @@ func (rt *Router) handleUISetToolAccountSuspended(w http.ResponseWriter, r *http
 	}
 	res, err := rt.deps.UI.SetToolAccountSuspended(r.Context(), actor, accountID, body.Suspended)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.wakeOwnerDeliveries(r.Context(), actor.UserID)
-	WriteJSON(w, http.StatusOK, uiSetSuspendedResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiSetSuspendedResponse{
 		AccountID: res.AccountID,
 		Provider:  res.Provider,
 		Suspended: res.Suspended,

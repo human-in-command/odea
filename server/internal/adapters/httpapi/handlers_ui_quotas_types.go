@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -42,27 +43,6 @@ type uiQuotaUsage7d struct {
 	Daily             []int64            `json:"daily"`
 }
 
-// uiQuotaReadable is the structured "quota_readable" verdict of an account.
-type uiQuotaReadable struct {
-	State  domain.CapabilityAnswerState `json:"state"`
-	Code   *apiv3.QuotaReadCode         `json:"code"`
-	Reason *string                      `json:"reason"`
-}
-
-// uiQuotaMachineItem is one declared machine of an account's capabilities.
-type uiQuotaMachineItem struct {
-	Machine string `json:"machine"`
-	// Forwarded from the connector declaration.
-	Tools json.RawMessage `json:"tools"`
-	// Forwarded from the connector declaration.
-	SeenAt json.RawMessage `json:"seen_at"`
-	// Forwarded from the connector declaration.
-	Error     json.RawMessage         `json:"error"`
-	ErrorCode *apiv3.QuotaReadCode    `json:"error_code"`
-	State     domain.ToolAccountState `json:"state"`
-	Attached  bool                    `json:"attached"`
-}
-
 // uiQuotaWindowItem is one quota window row of an account.
 type uiQuotaWindowItem struct {
 	Scope string `json:"scope"`
@@ -80,33 +60,33 @@ type uiQuotaWindowItem struct {
 
 // uiQuotaAccountItem is one account entry of GET /api/v3/ui/quotas.
 type uiQuotaAccountItem struct {
-	ID                    int64                  `json:"id"`
-	Provider              string                 `json:"provider"`
-	ProviderLabel         string                 `json:"provider_label"`
-	Label                 string                 `json:"label"`
-	Type                  domain.ToolAccountType `json:"type"`
-	BillingTier           domain.BillingTier     `json:"billing_tier"`
-	DetectedBillingTier   domain.BillingTier     `json:"detected_billing_tier"`
-	BillingTierOverride   *domain.BillingTier    `json:"billing_tier_override"`
-	EffectiveBillingTier  domain.BillingTier     `json:"effective_billing_tier"`
-	BillingTierOverrideAt *string                `json:"billing_tier_override_at"`
-	PreferredTool         *string                `json:"preferred_tool"`
-	Key                   string                 `json:"key"`
-	Plan                  *string                `json:"plan"`
-	ManualOnly            bool                   `json:"manual_only"`
-	Suspended             bool                   `json:"suspended"`
-	AutoPick              bool                   `json:"auto_pick"`
-	Machines              []uiQuotaMachineItem   `json:"machines"`
-	Quotas                []uiQuotaWindowItem    `json:"quotas"`
-	Windows               []uiQuotaWindowItem    `json:"windows"`
-	ZDR                   domain.ZDRMark         `json:"zdr"`
-	Supervised            bool                   `json:"supervised"`
-	QuotaReadable         uiQuotaReadable        `json:"quota_readable"`
-	RetryAt               *string                `json:"retry_at"`
-	RetryAttempt          int                    `json:"retry_attempt"`
-	RetryReason           *string                `json:"retry_reason"`
-	Usage24h              uiQuotaUsageSummary    `json:"usage_24h"`
-	Usage7d               uiQuotaUsage7d         `json:"usage_7d"`
+	ID                    int64                      `json:"id"`
+	Provider              string                     `json:"provider"`
+	ProviderLabel         string                     `json:"provider_label"`
+	Label                 string                     `json:"label"`
+	Type                  domain.ToolAccountType     `json:"type"`
+	BillingTier           domain.BillingTier         `json:"billing_tier"`
+	DetectedBillingTier   domain.BillingTier         `json:"detected_billing_tier"`
+	BillingTierOverride   *domain.BillingTier        `json:"billing_tier_override"`
+	EffectiveBillingTier  domain.BillingTier         `json:"effective_billing_tier"`
+	BillingTierOverrideAt *string                    `json:"billing_tier_override_at"`
+	PreferredTool         *string                    `json:"preferred_tool"`
+	Key                   string                     `json:"key"`
+	Plan                  *string                    `json:"plan"`
+	ManualOnly            bool                       `json:"manual_only"`
+	Suspended             bool                       `json:"suspended"`
+	AutoPick              bool                       `json:"auto_pick"`
+	Machines              []httpx.UiQuotaMachineItem `json:"machines"`
+	Quotas                []uiQuotaWindowItem        `json:"quotas"`
+	Windows               []uiQuotaWindowItem        `json:"windows"`
+	ZDR                   domain.ZDRMark             `json:"zdr"`
+	Supervised            bool                       `json:"supervised"`
+	QuotaReadable         httpx.UiQuotaReadable      `json:"quota_readable"`
+	RetryAt               *string                    `json:"retry_at"`
+	RetryAttempt          int                        `json:"retry_attempt"`
+	RetryReason           *string                    `json:"retry_reason"`
+	Usage24h              uiQuotaUsageSummary        `json:"usage_24h"`
+	Usage7d               uiQuotaUsage7d             `json:"usage_7d"`
 }
 
 // uiQuotasResponse is the top-level GET /api/v3/ui/quotas payload.

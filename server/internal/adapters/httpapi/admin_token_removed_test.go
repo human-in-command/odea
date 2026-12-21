@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"odea/server/db/migrations"
-	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 )
 
 // No machine token administers the platform: an administration entry gives no right, its
@@ -25,7 +25,7 @@ func TestAdminTokenIsRemoved(t *testing.T) {
 	}
 	if _, err := env.pool.Exec(ctx, `
 		INSERT INTO machine_tokens (machine_id, token_hash, issued_via) VALUES ($1, $2, 'bootstrap')
-	`, entryID, app.SHA256Hex(raw)); err != nil {
+	`, entryID, shared.SHA256Hex(raw)); err != nil {
 		t.Fatal(err)
 	}
 	headers := map[string]string{"X-Odea-Token": raw}

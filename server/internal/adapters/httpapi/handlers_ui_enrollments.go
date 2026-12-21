@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -17,7 +18,7 @@ func adminEnrollmentsWindow(r *http.Request) (stateFilter string, limit int) {
 	if stateFilter == "" {
 		stateFilter = "pending"
 	}
-	limit = queryInt(r, "limit", 50)
+	limit = httpx.QueryInt(r, "limit", 50)
 	if limit <= 0 {
 		limit = 50
 	}
@@ -35,7 +36,7 @@ func (rt *Router) loadAdminEnrollments(ctx context.Context, actor domain.Actor, 
 	if rt.deps.UI == nil {
 		return items
 	}
-	if rt.deps.DB != nil {
+	if rt.deps.DBReady {
 		if rows, err := rt.deps.UI.ListAdminEnrollments(ctx, actor, stateFilter, limit); err == nil {
 			for _, e := range rows {
 				items = append(items, enrollmentToJSON(e, now))
@@ -56,11 +57,11 @@ func (rt *Router) loadAdminEnrollments(ctx context.Context, actor domain.Actor, 
 func (rt *Router) handleAdminListEnrollments(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !actor.CanAdmin() {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeNotPlatformAdmin,
 			"Enrollment administration is restricted to the platform administrator.",
 			"Authenticate as a platform administrator and retry.",
@@ -70,7 +71,7 @@ func (rt *Router) handleAdminListEnrollments(w http.ResponseWriter, r *http.Requ
 	now := rt.deps.Clock.Now().UTC()
 	stateFilter, limit := adminEnrollmentsWindow(r)
 	items := rt.loadAdminEnrollments(r.Context(), actor, stateFilter, limit, now)
-	WriteJSON(w, http.StatusOK, uiEnrollmentsResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiEnrollmentsResponse{
 		Items:      items,
 		Total:      len(items),
 		HasMore:    false,

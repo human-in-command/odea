@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -348,7 +349,7 @@ func (s *SessionService) createDeclaredSessionInTx(txCtx context.Context, actor 
 func (s *SessionService) allocateDeclaredSessionCode(txCtx context.Context, actor domain.Actor, in DeclareSessionInput, idn declareSessionIdentity, agent domain.Agent, roleToCreate string, now time.Time) (domain.Session, error) {
 	var created domain.Session
 	for attempt := 0; attempt < 5; attempt++ {
-		code, err := randomFromAlphabet(sessionCodeAlphabet, 5)
+		code, err := shared.RandomFromAlphabet(sessionCodeAlphabet, 5)
 		if err != nil {
 			return domain.Session{}, err
 		}

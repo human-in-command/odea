@@ -46,10 +46,11 @@ func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk),
 		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk),
 		Machines:      app.NewMachineService(machineRepo),

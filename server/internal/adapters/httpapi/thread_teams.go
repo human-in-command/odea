@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/ports"
 )
 
@@ -17,7 +18,7 @@ func (rt *Router) lookupThreadTeams(ctx context.Context, teamIDs []int64) map[in
 	if err != nil {
 		return make(map[int64]threadTeamMeta)
 	}
-	teamTags, tagErr := rt.loadTeamContextTagsByIDs(ctx, teamIDs)
+	teamTags, tagErr := rt.reads().LoadTeamContextTagsByIDs(ctx, teamIDs)
 	if tagErr != nil {
 		if rt.deps.Logger != nil {
 			rt.deps.Logger.ErrorContext(ctx, "load thread team tags failed", "error", tagErr, "team_count", len(teamIDs))
@@ -25,7 +26,7 @@ func (rt *Router) lookupThreadTeams(ctx context.Context, teamIDs []int64) map[in
 		return teams
 	}
 	for id, m := range teams {
-		m.ContextTags = nonNilContextTags(teamTags[id])
+		m.ContextTags = httpx.NonNilContextTags(teamTags[id])
 		teams[id] = m
 	}
 	return teams
@@ -52,11 +53,11 @@ func threadTeamJSON(scope string, teamID *int64, teamsMap map[int64]threadTeamMe
 		return &threadTeamResponse{ContextTags: []string{}, ID: id}
 	}
 	return &threadTeamResponse{
-		ContextTags:  nonNilContextTags(meta.ContextTags),
+		ContextTags:  httpx.NonNilContextTags(meta.ContextTags),
 		ID:           meta.ID,
-		Name:         nullableStrPtr(meta.Name),
-		OrgID:        ptrOf(meta.OrgID),
-		OrgName:      nullableStrPtr(meta.OrgName),
-		Organization: nullableStrPtr(meta.OrgName),
+		Name:         httpx.NullableStrPtr(meta.Name),
+		OrgID:        httpx.PtrOf(meta.OrgID),
+		OrgName:      httpx.NullableStrPtr(meta.OrgName),
+		Organization: httpx.NullableStrPtr(meta.OrgName),
 	}
 }

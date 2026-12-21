@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -105,7 +106,7 @@ func (s *EnrollmentService) RequestEnrollment(ctx context.Context, in RequestEnr
 		return RequestEnrollmentResult{}, fmt.Errorf("lookup enrollment account %q: %w", account, err)
 	}
 
-	deviceCode, err := randomHex(32)
+	deviceCode, err := shared.RandomHex(32)
 	if err != nil {
 		return RequestEnrollmentResult{}, fmt.Errorf("generate device code: %w", err)
 	}
@@ -114,14 +115,14 @@ func (s *EnrollmentService) RequestEnrollment(ctx context.Context, in RequestEnr
 
 	var created domain.Enrollment
 	for attempt := 0; attempt < 5; attempt++ {
-		userCode, err := randomFromAlphabet(userCodeAlphabet, 6)
+		userCode, err := shared.RandomFromAlphabet(userCodeAlphabet, 6)
 		if err != nil {
 			return RequestEnrollmentResult{}, err
 		}
 		ownerID := user.ID
 		created, err = s.machines.CreateEnrollment(ctx, domain.Enrollment{
 			OwnerUserID:     &ownerID,
-			DeviceCodeHash:  SHA256Hex(deviceCode),
+			DeviceCodeHash:  shared.SHA256Hex(deviceCode),
 			UserCode:        userCode,
 			MachineName:     machineName,
 			Account:         user.Login,
@@ -384,7 +385,7 @@ func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string
 	}
 
 	now := s.clock.Now().UTC()
-	enr, err := s.machines.GetEnrollmentByDeviceCodeHash(ctx, SHA256Hex(deviceCode))
+	enr, err := s.machines.GetEnrollmentByDeviceCodeHash(ctx, shared.SHA256Hex(deviceCode))
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ExchangeTokenResult{}, domain.NotFound(
@@ -436,12 +437,12 @@ func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string
 		return ExchangeTokenResult{}, fmt.Errorf("approved enrollment %d missing owner_user_id", enr.ID)
 	}
 
-	secretPart, err := randomHex(32)
+	secretPart, err := shared.RandomHex(32)
 	if err != nil {
 		return ExchangeTokenResult{}, fmt.Errorf("generate machine token: %w", err)
 	}
 	rawToken := "agora2-" + secretPart
-	tokenHash := SHA256Hex(rawToken)
+	tokenHash := shared.SHA256Hex(rawToken)
 
 	var res ExchangeTokenResult
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {

@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // The Network view (GET /api/v3/ui/overview) was built as map[string]any
@@ -187,7 +189,7 @@ func TestUIOverviewPayloadJSONParity(t *testing.T) {
 					AgentName: "anon", OwnerDisplayName: "Ann", IsMine: false, Repo: "",
 					AgentType: "codex", ColorSlot: 0, ColorHex: nil,
 					Liaisons: []uiOverviewSessionLiaison{},
-					State:    "busy", Answer: &sessionAnswerView{Reason: "offline", Until: nil}, Hibernated: false, HibernatedAt: nil,
+					State:    "busy", Answer: &httpx.SessionAnswerView{Reason: "offline", Until: nil}, Hibernated: false, HibernatedAt: nil,
 					DeliveryBlocked: nil, Waiting: nil, StartedAt: "2026-12-11T00:00:00Z", EndedAt: nil,
 					WakeMode: "push", LastPulseAt: nil, WaitingUntil: nil, LastSeenAt: "2026-12-15T01:00:00Z",
 					Messages: 0, Recent: 0,
@@ -358,3 +360,5 @@ func TestUIOverviewWireDetails(t *testing.T) {
 		}
 	}
 }
+
+func boolPtr(v bool) *bool { return &v }

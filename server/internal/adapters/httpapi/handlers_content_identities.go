@@ -1,10 +1,9 @@
 package httpapi
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -21,7 +20,7 @@ func (rt *Router) maskActorIdentitiesForViewer(ctx context.Context, viewerUserID
 	if len(ids) == 0 {
 		return
 	}
-	agentsMap, _ := rt.lookupAgentIdentities(ctx, viewerUserID, ids, nil)
+	agentsMap, _ := rt.reads().LookupAgentIdentities(ctx, viewerUserID, ids, nil)
 	for _, a := range targets {
 		if a == nil || a.AgentID <= 0 {
 			continue
@@ -30,15 +29,15 @@ func (rt *Router) maskActorIdentitiesForViewer(ctx context.Context, viewerUserID
 		if !ok {
 			continue
 		}
-		if isForeignOwner(viewerUserID, ident.OwnerUserID) && !isHumanAgentType(ident.AgentType) && !isGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle) {
-			a.Name = ident.publicNameForForeign()
+		if httpx.IsForeignOwner(viewerUserID, ident.OwnerUserID) && !httpx.IsHumanAgentType(ident.AgentType) && !httpx.IsGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle) {
+			a.Name = ident.PublicNameForForeign()
 			a.Machine = ""
 			a.Repo = ""
 			a.SessionCode = ""
 			a.External = true
-			a.PublicNameSource = ident.publicNameSourceForForeign()
+			a.PublicNameSource = ident.PublicNameSourceForForeign()
 			a.OwnerDisplayName = ident.OwnerDisplayName
-			a.PublicRef = ident.publicRefForForeign()
+			a.PublicRef = ident.PublicRefForForeign()
 		}
 	}
 }
@@ -67,9 +66,9 @@ type actorIdentityResponse struct {
 func actorIdentityToJSON(a domain.ActorIdentity) actorIdentityResponse {
 	if a.External {
 		return actorIdentityResponse{
-			AgentType:        formatAgentTypeV3(a.AgentType),
-			DisplayName:      ptrOf(a.Name),
-			External:         ptrOf(true),
+			AgentType:        httpx.FormatAgentTypeV3(a.AgentType),
+			DisplayName:      httpx.PtrOf(a.Name),
+			External:         httpx.PtrOf(true),
 			Name:             a.Name,
 			OwnerDisplayName: a.OwnerDisplayName,
 			PublicNameSource: a.PublicNameSource,
@@ -79,34 +78,13 @@ func actorIdentityToJSON(a domain.ActorIdentity) actorIdentityResponse {
 		}
 	}
 	return actorIdentityResponse{
-		AgentType:   formatAgentTypeV3(a.AgentType),
-		Handle:      ptrOf(a.Handle()),
-		Machine:     ptrOf(a.Machine),
+		AgentType:   httpx.FormatAgentTypeV3(a.AgentType),
+		Handle:      httpx.PtrOf(a.Handle()),
+		Machine:     httpx.PtrOf(a.Machine),
 		Name:        a.Name,
-		Repo:        ptrOf(a.Repo),
-		SessionCode: ptrOf(a.SessionCode),
+		Repo:        httpx.PtrOf(a.Repo),
+		SessionCode: httpx.PtrOf(a.SessionCode),
 		SessionID:   a.SessionID,
 		SessionRole: a.SessionRole,
 	}
-}
-
-// storedJSON returns a stored JSON value as it goes on the wire, or nil (null)
-// when it is empty, null or not valid JSON. The value is decoded and encoded
-// again, so object keys come out sorted and compact, as the former decoded-value
-// field wrote them; HTML stays unescaped, like WriteJSON.
-func storedJSON(raw []byte) json.RawMessage {
-	if len(raw) == 0 {
-		return nil
-	}
-	var decoded any
-	if json.Unmarshal(raw, &decoded) != nil || decoded == nil {
-		return nil
-	}
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if enc.Encode(decoded) != nil {
-		return nil
-	}
-	return bytes.TrimRight(buf.Bytes(), "\n")
 }

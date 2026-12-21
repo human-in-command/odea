@@ -4,9 +4,11 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
-var passNames agentNamer = func(_ int64, handle string) string { return handle }
+var passNames httpx.AgentNamer = func(_ int64, handle string) string { return handle }
 
 const (
 	foreignID = int64(5)
@@ -15,8 +17,8 @@ const (
 )
 
 // maskRows: an agent of someone else (account 2), one of the viewer (account 1), a person.
-func maskRows() map[int64]agentIdentityRow {
-	return map[int64]agentIdentityRow{
+func maskRows() map[int64]httpx.AgentIdentityRow {
+	return map[int64]httpx.AgentIdentityRow{
 		foreignID: {AgentID: foreignID, Handle: "x@m9", Name: "x", Machine: "m9", AgentType: "codex", PublicName: "Pub", OwnerUserID: 2},
 		ownID:     {AgentID: ownID, Handle: "a@m1", Name: "a", Machine: "m1", AgentType: "claude", OwnerUserID: 1},
 		humanID:   {AgentID: humanID, Handle: "lou@agora", Name: "lou", Machine: "agora", AgentType: "human", OwnerUserID: 2},
@@ -25,7 +27,7 @@ func maskRows() map[int64]agentIdentityRow {
 
 func TestNamerShowsOnlyThePublicNameOfAnotherAccountsAgent(t *testing.T) {
 	t.Parallel()
-	name := namerFromRows(1, maskRows())
+	name := httpx.NamerFromRows(1, maskRows())
 	for _, c := range []struct {
 		id         int64
 		handle, to string
@@ -44,11 +46,11 @@ func TestNamerShowsOnlyThePublicNameOfAnotherAccountsAgent(t *testing.T) {
 // Whose an agent is cannot be read: no machine and no session shows.
 func TestNamerAndMaskFailClosed(t *testing.T) {
 	t.Parallel()
-	name := namerFromRows(1, nil)
+	name := httpx.NamerFromRows(1, nil)
 	if got := name(foreignID, "x@m9#k3"); got != "x" {
 		t.Fatalf("namer: %q", got)
 	}
-	mask := maskFromRows(1, nil)
+	mask := httpx.MaskFromRows(1, nil)
 	for in, want := range map[string]string{"x@m9": "x", "x@m9#k3": "x", "louis": "louis"} {
 		if got := mask(in); got != want {
 			t.Errorf("mask %q: got %q, want %q", in, got, want)
@@ -58,7 +60,7 @@ func TestNamerAndMaskFailClosed(t *testing.T) {
 
 func TestMaskFromRowsKeepsTheViewersOwnAndPeople(t *testing.T) {
 	t.Parallel()
-	mask := maskFromRows(1, maskRows())
+	mask := httpx.MaskFromRows(1, maskRows())
 	for in, want := range map[string]string{"x@m9#k3": "Pub", "a@m1": "a@m1", "lou@agora": "lou@agora", "": ""} {
 		if got := mask(in); got != want {
 			t.Errorf("%q: got %q, want %q", in, got, want)
@@ -86,7 +88,7 @@ func fixtureRequestDetail() (requestRow, requestStatusesResponse) {
 
 func maskedRequest() requestDetailResponse {
 	q, st := fixtureRequestDetail()
-	return maskRequestDetail(buildRequestDetail(1, q, st), namerFromRows(1, maskRows()))
+	return maskRequestDetail(buildRequestDetail(1, q, st), httpx.NamerFromRows(1, maskRows()))
 }
 
 func TestRequestDetailMasksTheAuthor(t *testing.T) {
@@ -123,7 +125,7 @@ func TestRequestDetailMasksTheRecipients(t *testing.T) {
 func TestRequestDetailShowsNoMachineWhenTheOwnerIsUnknown(t *testing.T) {
 	t.Parallel()
 	q, st := fixtureRequestDetail()
-	d := maskRequestDetail(buildRequestDetail(1, q, st), namerFromRows(1, nil))
+	d := maskRequestDetail(buildRequestDetail(1, q, st), httpx.NamerFromRows(1, nil))
 	if d.Author.Handle != "x" || d.Answer.AnsweredBy.Handle != "x" || strings.Contains(d.Request.Text, "m9") {
 		t.Fatalf("%+v %+v %q", d.Author, d.Answer.AnsweredBy, d.Request.Text)
 	}
@@ -133,11 +135,11 @@ func TestDecisionMasksTheAuthor(t *testing.T) {
 	t.Parallel()
 	s := func(v string) *string { return &v }
 	r := threadDecisionRow{ID: 1, ThreadID: 7, Kind: "decision", CreatedAt: time.Now(), AuthorID: foreignID, AuthorName: s("x"), AuthorMachine: s("m9"), SessionCode: "k3"}
-	got := threadDecisionToJSON(r, namerFromRows(1, maskRows()))
+	got := threadDecisionToJSON(r, httpx.NamerFromRows(1, maskRows()))
 	if got.Author == nil || *got.Author != "Pub" {
 		t.Fatalf("author: %v", got.Author)
 	}
-	if got := threadDecisionToJSON(r, namerFromRows(1, nil)); *got.Author != "x" {
+	if got := threadDecisionToJSON(r, httpx.NamerFromRows(1, nil)); *got.Author != "x" {
 		t.Fatalf("unknown owner: %q", *got.Author)
 	}
 }
@@ -146,7 +148,7 @@ func TestDecisionMasksWhoSaidIt(t *testing.T) {
 	t.Parallel()
 	s := func(v string) *string { return &v }
 	r := threadDecisionRow{ID: 1, ThreadID: 7, Kind: "decision", CreatedAt: time.Now(), SaidByID: foreignID, SaidByName: s("x"), SaidByMachine: s("m9")}
-	got := threadDecisionToJSON(r, namerFromRows(1, maskRows()))
+	got := threadDecisionToJSON(r, httpx.NamerFromRows(1, maskRows()))
 	if got.SaidBy == nil || got.SaidBy.Name != "Pub" || got.SaidBy.Handle != "Pub" || got.SaidBy.Machine != "" {
 		t.Fatalf("said_by: %+v", got.SaidBy)
 	}
@@ -167,10 +169,10 @@ func TestGoalReviewedByIsMasked(t *testing.T) {
 func TestHiddenByIsMasked(t *testing.T) {
 	t.Parallel()
 	h := "x@m9"
-	if got := maskedPtr(maskFromRows(1, maskRows()), &h); got == nil || *got != "Pub" {
+	if got := httpx.MaskedPtr(httpx.MaskFromRows(1, maskRows()), &h); got == nil || *got != "Pub" {
 		t.Fatalf("hidden_by: %v", got)
 	}
-	if maskedPtr(maskFromRows(1, maskRows()), nil) != nil {
+	if httpx.MaskedPtr(httpx.MaskFromRows(1, maskRows()), nil) != nil {
 		t.Fatal("no handle, nothing shown")
 	}
 }

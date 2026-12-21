@@ -23,7 +23,7 @@ func TestCandidateSessionItemWire(t *testing.T) {
 		"bare": {candidateSessionItem{}, nil, nil, nil},
 	} {
 		c.item.Ref, c.item.Handle, c.item.Name, c.item.SessionID, c.item.SessionCode = "a@m#c", "a@m", "a", 7, "c"
-		c.item.setSpaces(domain.SpaceSet{Keys: []string{"work"}})
+		c.item.SetSpaces(domain.SpaceSet{Keys: []string{"work"}})
 		former := map[string]any{
 			"ref": "a@m#c", "handle": "a@m", "name": "a", "machine": "", "agent_type": "", "repo": "",
 			"session_id": int64(7), "session_code": "c", "session_role": c.role,
@@ -39,7 +39,7 @@ func TestCandidateAgentItemWire(t *testing.T) {
 	unavailable := "no_open_or_spawn"
 	for name, u := range map[string]*string{"available": nil, "unavailable": &unavailable} {
 		item := candidateAgentItem{Ref: "a@m", Handle: "a@m", Name: "a", Machine: "m", Repo: "r", Address: "a@m", LastSeenAt: "t", UnavailableCode: u}
-		item.setSpaces(domain.SpaceSet{AllSpaces: true})
+		item.SetSpaces(domain.SpaceSet{AllSpaces: true})
 		var un any
 		if u != nil {
 			un = *u
@@ -66,11 +66,11 @@ func TestSilentSessionsResponseWire(t *testing.T) {
 	last := "2026-12-05T15:00:00Z"
 	presence := "busy"
 	session := silentSessionJSON{Address: "a@m#c", Code: "c", Handle: "a@m", InTurn: true, LastMessageAt: &last, Presence: &presence, Role: "", SessionID: 3, SilentMin: 40}
-	session.setSpaces(domain.SpaceSet{Keys: []string{"personal"}})
+	session.SetSpaces(domain.SpaceSet{Keys: []string{"personal"}})
 	bare := silentSessionJSON{Address: "a@m#d", Code: "d", Handle: "a@m", SessionID: 4, SilentMin: 31}
-	bare.setSpaces(domain.SpaceSet{})
+	bare.SetSpaces(domain.SpaceSet{})
 	thread := silentThreadJSON{Sessions: []silentSessionJSON{session, bare}, Subject: "s", ThreadID: 5}
-	thread.setSpaces(domain.SpaceSet{AllSpaces: true})
+	thread.SetSpaces(domain.SpaceSet{AllSpaces: true})
 	former := map[string]any{
 		"threshold_min": 30, "sessions": 2,
 		"threads": []map[string]any{{

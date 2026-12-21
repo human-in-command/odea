@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -59,7 +60,7 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		Version:       "test",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		EventBus:      bus,
 		Ephemeral:     ephemeral,
 		Auth:          authSvc,
@@ -147,7 +148,7 @@ func TestUIOverviewLiaisonsAndSharingParityPG(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at)
 			VALUES ($1, $2, FALSE, $3, $4)
-		`, app.SHA256Hex(tok), uid, now, now.Add(24*time.Hour)); err != nil {
+		`, shared.SHA256Hex(tok), uid, now, now.Add(24*time.Hour)); err != nil {
 			t.Fatalf("seed ui_session: %v", err)
 		}
 		return map[string]string{

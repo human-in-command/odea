@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -67,17 +68,17 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/threads", nil)
 		rec := httptest.NewRecorder()
 
-		WriteError(rec, req, logger, fmt.Errorf("query threads: %w", context.Canceled))
+		httpx.WriteError(rec, req, logger, fmt.Errorf("query threads: %w", context.Canceled))
 
-		if rec.Code != statusClientClosedRequest {
-			t.Fatalf("status = %d, want %d", rec.Code, statusClientClosedRequest)
+		if rec.Code != httpx.StatusClientClosedRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, httpx.StatusClientClosedRequest)
 		}
 		var env apiv3.ErrorResponse
 		if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 			t.Fatalf("unmarshal response: %v", err)
 		}
-		if env.Error != codeClientClosedRequest {
-			t.Fatalf("error code = %q, want %q", env.Error, codeClientClosedRequest)
+		if env.Error != httpx.CodeClientClosedRequest {
+			t.Fatalf("error code = %q, want %q", env.Error, httpx.CodeClientClosedRequest)
 		}
 		logRec, ok := h.last()
 		if !ok {
@@ -96,10 +97,10 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/threads", nil).WithContext(ctx)
 		rec := httptest.NewRecorder()
 
-		WriteError(rec, req, logger, errors.New("connection reset while reading rows"))
+		httpx.WriteError(rec, req, logger, errors.New("connection reset while reading rows"))
 
-		if rec.Code != statusClientClosedRequest {
-			t.Fatalf("status = %d, want %d", rec.Code, statusClientClosedRequest)
+		if rec.Code != httpx.StatusClientClosedRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, httpx.StatusClientClosedRequest)
 		}
 		logRec, ok := h.last()
 		if !ok || logRec.level >= slog.LevelError {
@@ -112,11 +113,11 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 		logger := slog.New(h)
 		shutdownCtx, shutdownCancel := context.WithCancel(context.Background())
 		shutdownCancel()
-		reqCtx := WithShutdownContext(context.Background(), shutdownCtx)
+		reqCtx := httpx.WithShutdownContext(context.Background(), shutdownCtx)
 		req := httptest.NewRequest(http.MethodPost, "/api/v3/connector/acks", nil).WithContext(reqCtx)
 		rec := httptest.NewRecorder()
 
-		WriteError(rec, req, logger, context.Canceled)
+		httpx.WriteError(rec, req, logger, context.Canceled)
 
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
@@ -125,8 +126,8 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 			t.Fatalf("unmarshal response: %v", err)
 		}
-		if env.Error != codeServiceUnavailable {
-			t.Fatalf("error code = %q, want %q", env.Error, codeServiceUnavailable)
+		if env.Error != httpx.CodeServiceUnavailable {
+			t.Fatalf("error code = %q, want %q", env.Error, httpx.CodeServiceUnavailable)
 		}
 		logRec, ok := h.last()
 		if !ok {
@@ -143,7 +144,7 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/threads", nil)
 		rec := httptest.NewRecorder()
 
-		WriteError(rec, req, logger, fmt.Errorf("db timeout: %w", context.DeadlineExceeded))
+		httpx.WriteError(rec, req, logger, fmt.Errorf("db timeout: %w", context.DeadlineExceeded))
 
 		if rec.Code != http.StatusGatewayTimeout {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusGatewayTimeout)
@@ -152,8 +153,8 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 			t.Fatalf("unmarshal response: %v", err)
 		}
-		if env.Error != codeRequestTimeout {
-			t.Fatalf("error code = %q, want %q", env.Error, codeRequestTimeout)
+		if env.Error != httpx.CodeRequestTimeout {
+			t.Fatalf("error code = %q, want %q", env.Error, httpx.CodeRequestTimeout)
 		}
 		logRec, ok := h.last()
 		if !ok || logRec.level != slog.LevelWarn {
@@ -167,7 +168,7 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/threads", nil)
 		rec := httptest.NewRecorder()
 
-		WriteError(rec, req, logger, errors.New("unexpected database corruption"))
+		httpx.WriteError(rec, req, logger, errors.New("unexpected database corruption"))
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -186,7 +187,7 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/threads/999", nil).WithContext(ctx)
 		rec := httptest.NewRecorder()
 
-		WriteError(rec, req, logger, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the ID."))
+		httpx.WriteError(rec, req, logger, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the ID."))
 
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
@@ -200,7 +201,7 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 		rec := httptest.NewRecorder()
 
 		var dst map[string]any
-		err := DecodeJSON(rec, req, &dst, defaultMaxJSONBytes)
+		err := httpx.DecodeJSON(rec, req, &dst, httpx.DefaultMaxJSONBytes)
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("DecodeJSON err = %v, want context.Canceled", err)
 		}

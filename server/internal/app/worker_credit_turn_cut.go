@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -179,7 +180,7 @@ func (s *WorkerService) endDuplicateRelaunchSession(ctx context.Context, c credi
 		spawnActPtr = &cp
 	}
 	label := fmt.Sprintf("%s@%s#%s", sess.AgentName, sess.MachineName, sess.Code)
-	params, err := marshalTerminateActionParams(terminatePayloadInput{
+	params, err := shared.MarshalTerminateActionParams(shared.TerminatePayloadInput{
 		MachineID:  sess.MachineID,
 		SessionID:  sess.SessionID,
 		Tool:       c.tool,

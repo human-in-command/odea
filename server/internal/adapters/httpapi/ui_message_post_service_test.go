@@ -87,7 +87,7 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		Version:   "test-ui-post",
 		Clock:     clk,
 		Logger:    logger,
-		DB:        pool,
+		DBReady:   true,
 		Auth:      authSvc,
 		Messaging: messagingSvc,
 		UI:        uiSvc,

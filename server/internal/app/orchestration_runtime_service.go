@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -269,7 +270,7 @@ func machineDeliveryChannel(machineID int64) string {
 }
 
 func permissionChannel(requestID string) string {
-	return "perm_" + SHA256Hex(requestID)[:24]
+	return "perm_" + shared.SHA256Hex(requestID)[:24]
 }
 
 func reconnectChannel(machineID int64) string {

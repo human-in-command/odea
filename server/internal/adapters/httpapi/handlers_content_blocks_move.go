@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -17,36 +18,36 @@ type moveBlockRequest struct {
 }
 
 func (rt *Router) handleMoveBlock(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if rt.deps.Content == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	blockID, err := parsePositiveID(r.PathValue("block_id"), "block_id")
+	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body moveBlockRequest
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.moveBlock(r.Context(), actor, threadID, blockID, body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blk, err := rt.loadBlockJSON(r.Context(), actor, threadID, blockID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, blk)
+	httpx.WriteJSON(w, http.StatusOK, blk)
 }
 
 func (rt *Router) moveBlock(ctx context.Context, actor domain.Actor, threadID, blockID int64, body moveBlockRequest) error {

@@ -26,6 +26,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
@@ -78,10 +79,11 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
 		Machines:      machineSvc,
@@ -507,7 +509,7 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 			t.Fatalf("lookup worker-host: %v", err)
 		}
 		rawMachTok := "parity-worker-host-token-12345"
-		tokHash := app.SHA256Hex(rawMachTok)
+		tokHash := shared.SHA256Hex(rawMachTok)
 		if _, err := pool.Exec(context.Background(), `
 			INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 			VALUES ($1, $2, now(), 'bootstrap')

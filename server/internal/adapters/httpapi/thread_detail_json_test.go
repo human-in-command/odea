@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -23,7 +24,7 @@ func TestThreadDetailJSONWireShape(t *testing.T) {
 	tool := int64(4)
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 	th := domain.ThreadDetail{ID: 7, CreatedBy: 11, CreatedByHandle: "a@m1"}
-	agents := map[int64]agentIdentityRow{
+	agents := map[int64]httpx.AgentIdentityRow{
 		11: {AgentID: 11, Handle: "a@m1", Name: "a", Machine: "m1", AgentType: "claude", Repo: "odea", OwnerUserID: 1, DisplayName: "Alpha"},
 		12: {AgentID: 12, Handle: "x@m9", Name: "x", Machine: "m9", AgentType: "codex", Repo: "other", OwnerUserID: 2, PublicName: "Pub", PublicNameSource: "agent", OwnerDisplayName: "Zed"},
 		13: {AgentID: 13, Handle: "louis@odea", Name: "louis", Machine: "odea", AgentType: "human", OwnerUserID: 1},
@@ -32,10 +33,10 @@ func TestThreadDetailJSONWireShape(t *testing.T) {
 	model := "opus"
 	reasoning := "high"
 	caps := []byte(`{"push":true}`)
-	sess := map[int64]sessionRuntimeRow{
-		sid:  {code: "k3", role: "lead", agentType: "claude", model: &model, reasoning: &reasoning, lastSeenAt: now, toolAccountID: &tool, provider: "anthropic", accountLabel: "Pro", caps: caps, presence: &ports.SessionPresence{Presence: "busy", PresenceNote: "n", PresenceAt: &now}},
-		sid2: {code: "zz", role: "r", agentType: "codex", model: &model, lastSeenAt: now, endedAt: &ended},
-		sid4: {code: "yy", agentType: "codex", lastSeenAt: now, provider: "p"},
+	sess := map[int64]httpx.SessionRuntimeRow{
+		sid:  {Code: "k3", Role: "lead", AgentType: "claude", Model: &model, Reasoning: &reasoning, LastSeenAt: now, ToolAccountID: &tool, Provider: "anthropic", AccountLabel: "Pro", Caps: caps, Presence: &ports.SessionPresence{Presence: "busy", PresenceNote: "n", PresenceAt: &now}},
+		sid2: {Code: "zz", Role: "r", AgentType: "codex", Model: &model, LastSeenAt: now, EndedAt: &ended},
+		sid4: {Code: "yy", AgentType: "codex", LastSeenAt: now, Provider: "p"},
 	}
 	hibT := map[int64]threadHandoffResponse{sid: {ID: i64(9), State: "hibernated", HasNote: b(true), Trigger: s("idle")}, sid4: {ID: i64(8), State: "hibernated", HasNote: b(false), Trigger: s("x")}}
 	refs := map[int64]string{12: "agent:12"}
@@ -71,14 +72,14 @@ func TestThreadDetailJSONWireShape(t *testing.T) {
 	iv, cnt := 600, 2
 	reason := "done"
 	rw := ports.RawThreadWakeup{Number: 3, ThreadID: 7, SetByAgentID: 12, SetByOwnerID: 2, Body: "b", State: "active", Days: "mon", SetBy: "x@m9", SetByName: "x", SetByType: "codex", SetByOwnerName: "Zed", SetBySess: "k1", FirstAt: at, EndsAt: ends, SetAt: at, IntervalSec: &iv, LastDeliveredCount: &cnt, NextAt: &next, LastAt: &at, FireCount: 4, EndReason: &reason}
-	wakeAgents := map[int64]agentIdentityRow{12: {PublicName: "Pub", PublicNameSource: "agent", OwnerUserID: 2}}
+	wakeAgents := map[int64]httpx.AgentIdentityRow{12: {PublicName: "Pub", PublicNameSource: "agent", OwnerUserID: 2}}
 	got["wake_foreign"] = rawWakeupToJSON(rw, 1, now, wakeAgents, nil, nil)
 	got["wake_own"] = rawWakeupToJSON(rw, 2, now, wakeAgents, nil, nil)
 
 	got["invite_agent"] = pendingInviteResponse{Agent: "x", CanDecide: b(true), CreatedAt: "2026-12-01T12:00:00Z", ID: 1, OwnerName: s("Zed"), OwnerUserID: i64(2), PublicNameSource: s("agent"), RequesterHandle: s("a@m1"), TargetAgentID: 12, TargetAgentName: "x"}
 	got["invite_pending"] = pendingInviteResponse{Agent: "x@m9", CreatedAt: "2026-12-01T12:00:00Z", ExpiresAt: s("2026-12-02T12:00:00Z"), ID: 2, State: "pending", TargetAgentID: 12, TargetAgentName: "x"}
 	got["tints"] = threadTintsResponse{Colors: map[string]string{"odea": "#fff"}, Slots: map[string]int{"odea": 0}, Takeovers: map[string]struct{}{}}
-	got["me"] = threadCallerResponse{Participant: true, ReadsFrom: i64(3), Role: ptrOf(domain.ParticipantRoleMember)}
+	got["me"] = threadCallerResponse{Participant: true, ReadsFrom: i64(3), Role: httpx.PtrOf(domain.ParticipantRoleMember)}
 	got["me_default"] = threadCallerResponse{}
 	got["guest"] = threadGuestResponse{Name: "g", State: "active", ExpiresOn: "2026-12-02T12:00:00Z", History: "tout", Permissions: "read_write"}
 	got["mandate"] = threadDetailMandateResponse{Mode: "floating"}

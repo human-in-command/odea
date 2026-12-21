@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -29,7 +30,7 @@ type forYouPayloadJSON struct {
 	Permissions            []permissionCard            `json:"permissions"`
 	ProjectAlerts          []forYouProjectAlertJSON    `json:"project_alerts"`
 	Questions              []forYouQuestionJSON        `json:"questions"`
-	Refs                   *textRefsResponse           `json:"refs,omitempty"`
+	Refs                   *httpx.TextRefsResponse     `json:"refs,omitempty"`
 	ShortCode              bool                        `json:"short_code"`
 	Threads                []forYouThreadJSON          `json:"threads"`
 	UnapprovedRepositories []forYouUnapprovedRepoJSON  `json:"unapproved_repositories"`
@@ -57,7 +58,7 @@ type forYouSections struct {
 
 func (rt *Router) buildUIForYouJSON(ctx context.Context, actor domain.Actor, data ports.UIForYouData) forYouPayloadJSON {
 	now := rt.deps.Clock.Now().UTC()
-	timer := stageTimerFromContext(ctx)
+	timer := httpx.StageTimerFromContext(ctx)
 	s := forYouSections{
 		questions:        forYouQuestions(data.PendingRequests, now),
 		enrollments:      make([]enrollmentJSON, 0, len(data.PendingEnrollments)),
@@ -78,10 +79,10 @@ func (rt *Router) buildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 		s.enrollments = append(s.enrollments, enrollmentToJSON(e, now))
 	}
 	s.alerts = rt.loadForYouProjectAlerts(ctx, actor, data, now)
-	timer.mark("project_alerts")
+	timer.Mark("project_alerts")
 	s.handoffs = rt.forYouHandoffs(ctx, data.UnseenHandoffs)
 
-	if rt.deps.DB != nil && actor.UserID > 0 {
+	if rt.deps.DBReady && actor.UserID > 0 {
 		rt.loadForYouDatabaseSections(ctx, actor, now, &s, timer)
 	}
 	rt.applyForYouSpaces(ctx, actor.UserID, &s)
@@ -89,13 +90,13 @@ func (rt *Router) buildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 }
 
 // loadForYouDatabaseSections fills the sections read from the database.
-func (rt *Router) loadForYouDatabaseSections(ctx context.Context, actor domain.Actor, now time.Time, s *forYouSections, timer *stageTimer) {
+func (rt *Router) loadForYouDatabaseSections(ctx context.Context, actor domain.Actor, now time.Time, s *forYouSections, timer *httpx.StageTimer) {
 	s.threads = rt.forYouThreads(ctx, actor)
-	timer.mark("sections")
+	timer.Mark("sections")
 	s.documents, s.decks = rt.loadForYouDocumentsAndDecks(ctx, actor.UserID, now)
-	timer.mark("documents_decks")
+	timer.Mark("documents_decks")
 	s.joinRequests = rt.loadForYouJoinRequests(ctx, actor.UserID, now)
-	timer.mark("join_requests")
+	timer.Mark("join_requests")
 	rt.loadForYouSimpleSections(ctx, actor.UserID, s)
 	s.compactions, s.contextSessions = rt.forYouSessionCards(ctx, actor.UserID, now)
 	s.permissions = rt.forYouPermissions(ctx, actor.UserID, now)
@@ -146,7 +147,89 @@ func (rt *Router) forYouPayload(ctx context.Context, actor domain.Actor, data po
 		UnapprovedRepositories: make([]forYouUnapprovedRepoJSON, 0),
 	}
 	if len(s.questions) > 0 {
-		out.Refs = rt.resolveTextRefs(ctx, actor, forYouQuestionRefTexts(s.questions)...)
+		out.Refs = rt.reads().ResolveTextRefs(ctx, actor, forYouQuestionRefTexts(s.questions)...)
 	}
 	return out
+}
+
+// applyForYouSpaces derives the work/personal context of every thread-scoped and
+// session-scoped card in For You, in one thread batch and one session batch,
+// for the interface's context filter.
+func (rt *Router) applyForYouSpaces(ctx context.Context, userID int64, s *forYouSections) {
+	rt.applyForYouThreadSpaces(ctx, userID, s)
+	rt.applyForYouSessionSpaces(ctx, userID, s)
+}
+
+func (rt *Router) applyForYouThreadSpaces(ctx context.Context, userID int64, s *forYouSections) {
+	ids := make(map[int64]struct{})
+	add := func(id int64) {
+		if id > 0 {
+			ids[id] = struct{}{}
+		}
+	}
+	for _, t := range s.threads {
+		add(t.ThreadID)
+	}
+	for _, q := range s.questions {
+		add(q.ThreadID)
+	}
+	for _, i := range s.pendingInvites {
+		add(i.ThreadID)
+	}
+	for _, p := range s.gatewayProposals {
+		add(p.ThreadID)
+	}
+	for _, i := range s.documents {
+		add(i.ThreadID)
+	}
+	for _, i := range s.decks {
+		add(i.ThreadID)
+	}
+	for _, jr := range s.joinRequests {
+		add(jr.ThreadID)
+	}
+	contexts := map[int64]httpx.ThreadContext{}
+	if len(ids) > 0 {
+		contexts = rt.reads().LoadThreadContexts(ctx, userID, httpx.MapKeys(ids))
+	}
+	for i := range s.threads {
+		s.threads[i].SetContext(contexts[s.threads[i].ThreadID])
+	}
+	httpx.ApplyThreadSpaces(s.questions, contexts)
+	httpx.ApplyThreadSpaces(s.pendingInvites, contexts)
+	httpx.ApplyThreadSpaces(s.gatewayProposals, contexts)
+	httpx.ApplyThreadSpaces(s.documents, contexts)
+	httpx.ApplyThreadSpaces(s.decks, contexts)
+	httpx.ApplyThreadSpaces(s.joinRequests, contexts)
+}
+
+func (rt *Router) applyForYouSessionSpaces(ctx context.Context, userID int64, s *forYouSections) {
+	ids := make(map[int64]struct{})
+	add := func(id int64) {
+		if id > 0 {
+			ids[id] = struct{}{}
+		}
+	}
+	for _, h := range s.handoffs {
+		add(h.SessionID)
+	}
+	for _, c := range s.contextSessions {
+		add(c.SessionID)
+	}
+	for _, c := range s.compactions {
+		add(c.session)
+	}
+	for _, p := range s.permissions {
+		add(p.SpacedSessionID())
+	}
+	spaces := map[int64]domain.SpaceSet{}
+	if len(ids) > 0 {
+		spaces = rt.loadSessionSpaces(ctx, userID, httpx.MapKeys(ids))
+	}
+	httpx.ApplySessionSpaces(s.handoffs, spaces)
+	httpx.ApplySessionSpaces(s.contextSessions, spaces)
+	httpx.ApplySessionSpaces(s.compactions, spaces)
+	for i := range s.permissions {
+		s.permissions[i].SetSpaces(spaces[s.permissions[i].SpacedSessionID()])
+	}
 }

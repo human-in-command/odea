@@ -1,5 +1,7 @@
 package httpapi
 
+import "odea/server/internal/adapters/httpapi/httpx"
+
 // The Work / Personal filter on the Network view (agora#111). Under a filter, the payloads of
 // GET /api/v3/ui/overview, /api/v3/ui/recent and /api/v3/pulse lose the other context's
 // sessions and threads, and every cross-reference, count and series follows, so the scene,
@@ -49,7 +51,7 @@ func filterOverviewLiaisons(list []uiOverviewLiaison, hiddenCodes map[string]boo
 		if teamHidden(l.Team.ID) {
 			continue
 		}
-		if c := derefStrPtr(l.SessionCode); c != "" && hiddenCodes[c] {
+		if c := httpx.DerefStrPtr(l.SessionCode); c != "" && hiddenCodes[c] {
 			continue
 		}
 		keptLiaisons = append(keptLiaisons, l)
@@ -94,7 +96,7 @@ func filterOverviewTeams(list []uiOverviewTeam, hiddenThreadIDs map[int64]bool, 
 func filterOverviewTeamAgents(agents []uiOverviewTeamAgent, hiddenCodes map[string]bool) []uiOverviewTeamAgent {
 	keptAgents := make([]uiOverviewTeamAgent, 0, len(agents))
 	for _, a := range agents {
-		if c := derefStrPtr(a.SessionCode); c == "" || !hiddenCodes[c] {
+		if c := httpx.DerefStrPtr(a.SessionCode); c == "" || !hiddenCodes[c] {
 			keptAgents = append(keptAgents, a)
 		}
 	}

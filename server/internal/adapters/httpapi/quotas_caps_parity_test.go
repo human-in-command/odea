@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -59,6 +60,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
@@ -68,7 +70,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		Orchestration: orchSvc,
 		Content:       contentSvc,
 		UI:            uiSvc,
-		DB:            pool,
+		DBReady:       true,
 		Clock:         clk,
 		Logger:        logger,
 	})
@@ -108,7 +110,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 	} {
 		if _, err := machineRepo.CreateMachineToken(ctx, domain.MachineToken{
 			MachineID: tc.mid,
-			TokenHash: app.SHA256Hex(tc.tok),
+			TokenHash: shared.SHA256Hex(tc.tok),
 		}); err != nil {
 			t.Fatalf("create machine token: %v", err)
 		}
@@ -118,7 +120,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 	uiRawTok := "ui-session-owner-one-token"
 	if err := authRepo.CreateUISession(ctx, domain.UISession{
 		UserID:    u1.ID,
-		TokenHash: app.SHA256Hex(uiRawTok),
+		TokenHash: shared.SHA256Hex(uiRawTok),
 		ExpiresAt: clk.Now().Add(24 * time.Hour),
 	}); err != nil {
 		t.Fatalf("create ui session: %v", err)
@@ -393,6 +395,7 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
@@ -402,7 +405,7 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		Orchestration: orchSvc,
 		Content:       contentSvc,
 		UI:            uiSvc,
-		DB:            pool,
+		DBReady:       true,
 		Clock:         clk,
 		Logger:        logger,
 	})
@@ -427,7 +430,7 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 	}{{m1.ID, tok1}, {m2.ID, tok2}} {
 		if _, err := machineRepo.CreateMachineToken(ctx, domain.MachineToken{
 			MachineID: tc.mid,
-			TokenHash: app.SHA256Hex(tc.tok),
+			TokenHash: shared.SHA256Hex(tc.tok),
 		}); err != nil {
 			t.Fatalf("create machine token: %v", err)
 		}
@@ -435,7 +438,7 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 	uiTok := "ui-session-decl-owner"
 	if err := authRepo.CreateUISession(ctx, domain.UISession{
 		UserID:    u1.ID,
-		TokenHash: app.SHA256Hex(uiTok),
+		TokenHash: shared.SHA256Hex(uiTok),
 		ExpiresAt: clk.Now().Add(24 * time.Hour),
 	}); err != nil {
 		t.Fatalf("create ui session: %v", err)
@@ -779,9 +782,10 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Version: "test", Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc,
+		Ephemeral: ephemeral,
+		Version:   "test", Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc,
 		Sessions: sessionSvc, Messaging: msgSvc, Orchestration: orchSvc, Content: contentSvc,
-		UI: uiSvc, DB: pool, Clock: clk, Logger: logger,
+		UI: uiSvc, DBReady: true, Clock: clk, Logger: logger,
 	})
 
 	u1, err := authRepo.CreateUser(ctx, domain.User{Login: "qr_owner", Email: "qr@example.com", DisplayName: "QR Owner"})
@@ -793,11 +797,11 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 		t.Fatalf("create machine: %v", err)
 	}
 	machTok := "tok-host-qr-secret"
-	if _, err := machineRepo.CreateMachineToken(ctx, domain.MachineToken{MachineID: m1.ID, TokenHash: app.SHA256Hex(machTok)}); err != nil {
+	if _, err := machineRepo.CreateMachineToken(ctx, domain.MachineToken{MachineID: m1.ID, TokenHash: shared.SHA256Hex(machTok)}); err != nil {
 		t.Fatalf("create machine token: %v", err)
 	}
 	uiTok := "ui-session-qr-token"
-	if err := authRepo.CreateUISession(ctx, domain.UISession{UserID: u1.ID, TokenHash: app.SHA256Hex(uiTok), ExpiresAt: clk.Now().Add(24 * time.Hour)}); err != nil {
+	if err := authRepo.CreateUISession(ctx, domain.UISession{UserID: u1.ID, TokenHash: shared.SHA256Hex(uiTok), ExpiresAt: clk.Now().Add(24 * time.Hour)}); err != nil {
 		t.Fatalf("create ui session: %v", err)
 	}
 
@@ -944,9 +948,10 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Version: "test", Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc,
+		Ephemeral: ephemeral,
+		Version:   "test", Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc,
 		Sessions: sessionSvc, Messaging: msgSvc, Orchestration: orchSvc,
-		Content: contentSvc, UI: uiSvc, DB: pool, Clock: clk, Logger: logger,
+		Content: contentSvc, UI: uiSvc, DBReady: true, Clock: clk, Logger: logger,
 	})
 
 	u1, err := authRepo.CreateUser(ctx, domain.User{Login: "elapsed_owner", Email: "elapsed@example.com", DisplayName: "Elapsed Owner"})
@@ -957,7 +962,7 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 	uiTok := "ui-session-elapsed-owner"
 	if err := authRepo.CreateUISession(ctx, domain.UISession{
 		UserID:    u1.ID,
-		TokenHash: app.SHA256Hex(uiTok),
+		TokenHash: shared.SHA256Hex(uiTok),
 		ExpiresAt: clk.Now().Add(24 * time.Hour),
 	}); err != nil {
 		t.Fatalf("create ui session: %v", err)

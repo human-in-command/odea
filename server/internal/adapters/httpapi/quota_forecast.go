@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -37,7 +38,7 @@ type quotaSeries struct {
 func (rt *Router) handleUIQuotasForecast(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
@@ -45,7 +46,7 @@ func (rt *Router) handleUIQuotasForecast(w http.ResponseWriter, r *http.Request)
 	if rt.deps.UI != nil {
 		series, err := rt.loadQuotaSeries(r.Context(), actor.UserID, now.Add(-quotaMonthHistory))
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		keys := make([]quotaSeriesKey, 0, len(series))
@@ -86,7 +87,7 @@ func (rt *Router) handleUIQuotasForecast(w http.ResponseWriter, r *http.Request)
 			})
 		}
 	}
-	WriteJSON(w, http.StatusOK, uiQuotasForecastResponse{Now: now.Format(time.RFC3339Nano), Quotas: out})
+	httpx.WriteJSON(w, http.StatusOK, uiQuotasForecastResponse{Now: now.Format(time.RFC3339Nano), Quotas: out})
 }
 
 // loadQuotaSeries reads the history of every quota window, only where it moves: the middle
@@ -102,7 +103,7 @@ func (rt *Router) loadQuotaSeries(ctx context.Context, userID int64, since time.
 		k := quotaSeriesKey{
 			accountID: row.ToolAccountID,
 			scope:     strings.ToLower(strings.TrimSpace(row.Scope)),
-			window:    normalizeQuotaWindow(row.WindowName),
+			window:    httpx.NormalizeQuotaWindow(row.WindowName),
 		}
 		s := out[k]
 		s.readings = append(s.readings, domain.QuotaReading{At: row.MeasuredAt.UTC(), Utilization: row.Utilization, ResetsAt: row.ResetsAt})

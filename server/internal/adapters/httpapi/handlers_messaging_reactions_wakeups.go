@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -66,15 +67,15 @@ func resolveReactionAlias(raw string) string {
 }
 
 func (rt *Router) handlePutReaction(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	messageID, err := parsePositiveID(r.PathValue("message_id"), "message_id")
+	messageID, err := httpx.ParsePositiveID(r.PathValue("message_id"), "message_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.AddReaction(r.Context(), actor, app.ReactionInput{
@@ -83,22 +84,22 @@ func (rt *Router) handlePutReaction(w http.ResponseWriter, r *http.Request) {
 		Emoji:     resolveReactionAlias(r.PathValue("reaction")),
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, reactionResultToJSON(res))
+	httpx.WriteJSON(w, http.StatusOK, reactionResultToJSON(res))
 }
 
 func (rt *Router) handleDeleteReaction(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	messageID, err := parsePositiveID(r.PathValue("message_id"), "message_id")
+	messageID, err := httpx.ParsePositiveID(r.PathValue("message_id"), "message_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.RemoveReaction(r.Context(), actor, app.ReactionInput{
@@ -107,22 +108,22 @@ func (rt *Router) handleDeleteReaction(w http.ResponseWriter, r *http.Request) {
 		Emoji:     resolveReactionAlias(r.PathValue("reaction")),
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, reactionResultToJSON(res))
+	httpx.WriteJSON(w, http.StatusOK, reactionResultToJSON(res))
 }
 
 func (rt *Router) handlePostReaction(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	messageID, err := parsePositiveID(r.PathValue("message_id"), "message_id")
+	messageID, err := httpx.ParsePositiveID(r.PathValue("message_id"), "message_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -131,8 +132,8 @@ func (rt *Router) handlePostReaction(w http.ResponseWriter, r *http.Request) {
 		Action   string `json:"action"`
 		Remove   bool   `json:"remove"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	emoji := strings.TrimSpace(body.Emoji)
@@ -151,17 +152,17 @@ func (rt *Router) handlePostReaction(w http.ResponseWriter, r *http.Request) {
 		res, err = rt.deps.Messaging.AddReaction(r.Context(), actor, in)
 	}
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, reactionResultToJSON(res))
+	httpx.WriteJSON(w, http.StatusOK, reactionResultToJSON(res))
 }
 
 func (rt *Router) handleCreateWakeup(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -174,8 +175,8 @@ func (rt *Router) handleCreateWakeup(w http.ResponseWriter, r *http.Request) {
 		Times         *int   `json:"times"`
 		Body          string `json:"body"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.CreateWakeup(r.Context(), actor, app.CreateWakeupInput{
@@ -190,12 +191,12 @@ func (rt *Router) handleCreateWakeup(w http.ResponseWriter, r *http.Request) {
 		Times:         body.Times,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	wJSON := wakeupToJSON(res.Wakeup, rt.deps.Clock.Now().UTC(), rt.deps.Location)
 	line := fmt.Sprintf("wake-up %d set in thread %d: %s", res.Wakeup.Number, res.Wakeup.ThreadID, wJSON.Cadence)
-	WriteJSON(w, http.StatusCreated, createWakeupPayload{
+	httpx.WriteJSON(w, http.StatusCreated, createWakeupPayload{
 		Wakeup:          wJSON,
 		SystemMessageID: res.SystemMessageID,
 		Line:            line,
@@ -203,16 +204,16 @@ func (rt *Router) handleCreateWakeup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleListWakeups(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	includeAll := r.URL.Query().Get("all") == "true" || r.URL.Query().Get("all") == "1"
 	list, err := rt.deps.Messaging.ListWakeups(r.Context(), actor, threadID, includeAll)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
@@ -220,30 +221,30 @@ func (rt *Router) handleListWakeups(w http.ResponseWriter, r *http.Request) {
 	for _, wk := range list {
 		items = append(items, wakeupToJSON(wk, now, rt.deps.Location))
 	}
-	WriteJSON(w, http.StatusOK, listWakeupsPayload{
+	httpx.WriteJSON(w, http.StatusOK, listWakeupsPayload{
 		ThreadID: threadID,
 		Items:    items,
 	})
 }
 
 func (rt *Router) handleDeleteWakeup(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	number, err := parsePositiveInt(r.PathValue("number"), "number")
+	number, err := httpx.ParsePositiveInt(r.PathValue("number"), "number")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.DeleteWakeup(r.Context(), actor, threadID, number)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, deleteWakeupPayload{
+	httpx.WriteJSON(w, http.StatusOK, deleteWakeupPayload{
 		ThreadID:        res.ThreadID,
 		Number:          res.Number,
 		Removed:         true,
@@ -365,12 +366,12 @@ func buildWakeupPresentation(now, firstAt, endsAt time.Time, intervalSec *int, d
 	loc = domain.LocationOrUTC(loc)
 	var nextLabel *string
 	if nextAt != nil {
-		nextLabel = ptrOf(formatWakeupClockLabel(*nextAt, now, loc))
+		nextLabel = httpx.PtrOf(formatWakeupClockLabel(*nextAt, now, loc))
 	}
 	endLabel := formatWakeupClockLabel(endsAt, now, loc)
 	var finishedLabel *string
 	if finishedAt != nil {
-		finishedLabel = ptrOf(formatWakeupClockLabel(*finishedAt, now, loc))
+		finishedLabel = httpx.PtrOf(formatWakeupClockLabel(*finishedAt, now, loc))
 	}
 	firstLabel := formatWakeupClockLabel(firstAt, now, loc)
 	maxTimes := 1

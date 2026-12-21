@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -473,12 +474,12 @@ func (s *OrchestrationService) RotateMachineToken(ctx context.Context, actor dom
 		}
 	}
 
-	suffix, err := randomHex(32)
+	suffix, err := shared.RandomHex(32)
 	if err != nil {
 		return TokenRotationResult{}, fmt.Errorf("generate rotated machine token: %w", err)
 	}
 	rawToken := "agora2-" + suffix
-	tokenHash := SHA256Hex(rawToken)
+	tokenHash := shared.SHA256Hex(rawToken)
 
 	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		_, txErr := s.repo.RotateMachineToken(txCtx, actor.MachineID, callerTok.ID, tokenHash, now)

@@ -7,16 +7,17 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleRepositoryEndCheck(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -25,8 +26,8 @@ func (rt *Router) handleRepositoryEndCheck(w http.ResponseWriter, r *http.Reques
 		CommitsCount  int    `json:"commits_count"`
 		CommandAccess bool   `json:"command_access"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Orchestration.RepositoryEndCheck(r.Context(), actor, sessionID, app.RepositoryEndCheckInput{
@@ -36,11 +37,11 @@ func (rt *Router) handleRepositoryEndCheck(w http.ResponseWriter, r *http.Reques
 		CommandAccess: body.CommandAccess,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !res.Ask {
-		WriteJSON(w, http.StatusOK, apiv3.RepositoryEndCheckResponse{
+		httpx.WriteJSON(w, http.StatusOK, apiv3.RepositoryEndCheckResponse{
 			Ask:      false,
 			Reason:   res.Reason,
 			Question: nil,
@@ -49,7 +50,7 @@ func (rt *Router) handleRepositoryEndCheck(w http.ResponseWriter, r *http.Reques
 	}
 	question := res.Question
 	currentVersion := res.CurrentVersion
-	WriteJSON(w, http.StatusOK, apiv3.RepositoryEndCheckResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.RepositoryEndCheckResponse{
 		Ask:            true,
 		Question:       &question,
 		RepositoryID:   res.RepositoryID,
@@ -70,25 +71,25 @@ type setSessionEffortResponseJSON struct {
 }
 
 func (rt *Router) handleSetSessionEffort(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Reasoning string `json:"reasoning"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	act, err := rt.deps.Orchestration.SetSessionEffort(r.Context(), actor, sessionID, body.Reasoning)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, setSessionEffortResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, setSessionEffortResponseJSON{
 		ID:        act.ID,
 		ActionID:  act.ID,
 		State:     domain.ActionState(act.State),
@@ -105,24 +106,24 @@ type terminateLaunchActionResponseJSON struct {
 }
 
 func (rt *Router) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	actionID, err := parsePositiveID(r.PathValue("action_id"), "action_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	actionID, err := httpx.ParsePositiveID(r.PathValue("action_id"), "action_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Reason string `json:"reason"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	act, sid, err := rt.deps.Orchestration.TerminateLaunchAction(r.Context(), actor, actionID, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	resp := terminateLaunchActionResponseJSON{
@@ -133,7 +134,7 @@ func (rt *Router) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Req
 	if sid != nil {
 		resp.SessionID = sid
 	}
-	WriteJSON(w, http.StatusAccepted, resp)
+	httpx.WriteJSON(w, http.StatusAccepted, resp)
 }
 
 func reconnectStreamToJSON(rs domain.ReconnectStream) apiv3.ReconnectStream {
@@ -142,24 +143,15 @@ func reconnectStreamToJSON(rs domain.ReconnectStream) apiv3.ReconnectStream {
 		MachineID:    rs.MachineID,
 		Tool:         rs.Tool,
 		Step:         apiv3.ReconnectStep(rs.Step),
-		URL:          nullableStrPtr(rs.URL),
-		UserCode:     nullableStrPtr(rs.UserCode),
+		URL:          httpx.NullableStrPtr(rs.URL),
+		UserCode:     httpx.NullableStrPtr(rs.UserCode),
 		AwaitingCode: rs.AwaitingCode,
-		Code:         nullableStrPtr(rs.Code),
-		Message:      nullableStrPtr(rs.Message),
+		Code:         httpx.NullableStrPtr(rs.Code),
+		Message:      httpx.NullableStrPtr(rs.Message),
 		CreatedAt:    rs.CreatedAt.UTC().Format(time.RFC3339Nano),
 		UpdatedAt:    rs.UpdatedAt.UTC().Format(time.RFC3339Nano),
-		FinishedAt:   nullableTimeStr(rs.FinishedAt),
+		FinishedAt:   httpx.NullableTimeStr(rs.FinishedAt),
 	}
-}
-
-func firstNonEmpty(vals ...string) string {
-	for _, v := range vals {
-		if s := strings.TrimSpace(v); s != "" {
-			return s
-		}
-	}
-	return ""
 }
 
 func (rt *Router) verifyThreadLaunchAccess(ctx context.Context, actor domain.Actor, threadID int64) error {
@@ -172,7 +164,7 @@ func (rt *Router) verifyThreadLaunchAccess(ctx context.Context, actor domain.Act
 		}
 		return nil
 	}
-	if rt.deps.DB != nil && actor.UserID > 0 {
+	if rt.deps.DBReady && actor.UserID > 0 {
 		if _, err := rt.loadVisibleThread(ctx, actor.UserID, threadID); err != nil {
 			return err
 		}
@@ -181,14 +173,14 @@ func (rt *Router) verifyThreadLaunchAccess(ctx context.Context, actor domain.Act
 }
 
 func (rt *Router) handleLaunchThreadSession(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.verifyThreadLaunchAccess(r.Context(), actor, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -219,12 +211,12 @@ func (rt *Router) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 		Because          string          `json:"because"`
 		OutputSchema     json.RawMessage `json:"output_schema"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if domain.HasJSONValue(body.OutputSchema) && strings.HasPrefix(r.URL.Path, "/api/v3/ui/") {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			domain.CodeTaskContractAgentOnly,
 			"Ephemeral task contracts (output_schema) are reserved for agent sessions and are not available on UI endpoints.",
 			"Omit output_schema from UI launch requests, or spawn the worker from an agent session via POST /api/v3/sessions/spawn.",
@@ -233,11 +225,11 @@ func (rt *Router) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 	}
 	// The thread a refusal is said in: one the caller reads.
 	if err := rt.verifyThreadLaunchAccess(r.Context(), actor, body.OriginThreadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	reqRepo := firstNonEmpty(body.Repository, body.Project, body.Repo)
-	reqCWD := firstNonEmpty(body.Folder, body.CWD)
+	reqRepo := httpx.FirstNonEmpty(body.Repository, body.Project, body.Repo)
+	reqCWD := httpx.FirstNonEmpty(body.Folder, body.CWD)
 	res, err := rt.deps.Orchestration.LaunchSession(r.Context(), actor, app.LaunchSessionInput{
 		ThreadID:         threadID,
 		OriginThreadID:   body.OriginThreadID,
@@ -246,10 +238,10 @@ func (rt *Router) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 		Model:            body.Model,
 		Level:            body.Level,
 		Role:             body.Role,
-		Brief:            firstNonEmpty(body.Brief, body.Instruction, body.Message),
+		Brief:            httpx.FirstNonEmpty(body.Brief, body.Instruction, body.Message),
 		Repo:             reqRepo,
 		CWD:              reqCWD,
-		Reasoning:        firstNonEmpty(body.Reasoning, body.Effort),
+		Reasoning:        httpx.FirstNonEmpty(body.Reasoning, body.Effort),
 		Isolation:        body.Isolation,
 		Confirm:          body.Confirm,
 		ConfirmExhausted: body.ConfirmExhausted,
@@ -262,14 +254,14 @@ func (rt *Router) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 	})
 	if err != nil {
 		rt.recordRepositoryApprovalRefusal(r.Context(), actor, body.Machine, body.Tool, reqRepo, reqCWD, err)
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, launchResultToJSON(res))
+	httpx.WriteJSON(w, http.StatusCreated, launchResultToJSON(res))
 }
 
 func (rt *Router) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		ThreadID         int64           `json:"thread_id"`
 		OriginThreadID   int64           `json:"origin_thread_id"`
@@ -307,12 +299,12 @@ func (rt *Router) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 			TeamID       *int64   `json:"team_id"`
 		} `json:"new_thread"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if domain.HasJSONValue(body.OutputSchema) && strings.HasPrefix(r.URL.Path, "/api/v3/ui/") {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			domain.CodeTaskContractAgentOnly,
 			"Ephemeral task contracts (output_schema) are reserved for agent sessions and are not available on UI endpoints.",
 			"Omit output_schema from UI launch requests, or spawn the worker from an agent session via POST /api/v3/sessions/spawn.",
@@ -321,7 +313,7 @@ func (rt *Router) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 	}
 	if body.ThreadID > 0 {
 		if err := rt.verifyThreadLaunchAccess(r.Context(), actor, body.ThreadID); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
@@ -337,14 +329,14 @@ func (rt *Router) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 	}
 	// The thread a refusal is said in: one the caller reads.
 	if err := rt.verifyThreadLaunchAccess(r.Context(), actor, body.OriginThreadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	reqRepo := firstNonEmpty(body.Repository, body.Project, body.Repo)
-	reqCWD := firstNonEmpty(body.Folder, body.CWD)
+	reqRepo := httpx.FirstNonEmpty(body.Repository, body.Project, body.Repo)
+	reqCWD := httpx.FirstNonEmpty(body.Folder, body.CWD)
 	if body.Starter {
 		if ref := rt.checkStarterRequest(r, actor, body.ThreadID, body.NewThread != nil, reqRepo, reqCWD); ref != nil {
-			WriteError(w, r, rt.deps.Logger, ref)
+			httpx.WriteError(w, r, rt.deps.Logger, ref)
 			return
 		}
 	}
@@ -358,10 +350,10 @@ func (rt *Router) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 		Model:            body.Model,
 		Level:            body.Level,
 		Role:             body.Role,
-		Brief:            firstNonEmpty(body.Brief, body.Instruction, body.Message),
+		Brief:            httpx.FirstNonEmpty(body.Brief, body.Instruction, body.Message),
 		Repo:             reqRepo,
 		CWD:              reqCWD,
-		Reasoning:        firstNonEmpty(body.Reasoning, body.Effort),
+		Reasoning:        httpx.FirstNonEmpty(body.Reasoning, body.Effort),
 		Isolation:        body.Isolation,
 		Confirm:          body.Confirm,
 		ConfirmExhausted: body.ConfirmExhausted,
@@ -374,10 +366,10 @@ func (rt *Router) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 	})
 	if err != nil {
 		rt.recordRepositoryApprovalRefusal(r.Context(), actor, body.Machine, body.Tool, reqRepo, reqCWD, err)
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, launchResultToJSON(res))
+	httpx.WriteJSON(w, http.StatusCreated, launchResultToJSON(res))
 }
 
 type deliverTaskResponseJSON struct {
@@ -390,15 +382,15 @@ type deliverTaskResponseJSON struct {
 }
 
 func (rt *Router) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		ThreadID int64           `json:"thread_id"`
 		Output   json.RawMessage `json:"output"`
 		Blocked  string          `json:"blocked"`
 		Summary  string          `json:"summary"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Orchestration.DeliverTask(r.Context(), actor, app.DeliverTaskInput{
@@ -408,7 +400,7 @@ func (rt *Router) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 		Summary:  body.Summary,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	resp := deliverTaskResponseJSON{
@@ -423,7 +415,7 @@ func (rt *Router) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 		termID := res.Termination.ID
 		resp.TerminationActionID = &termID
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 type terminateSessionResponseJSON struct {
@@ -434,22 +426,22 @@ type terminateSessionResponseJSON struct {
 }
 
 func (rt *Router) handleTerminateSession(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	sessionID, err := rt.resolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Reason string `json:"reason"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	act, err := rt.deps.Orchestration.TerminateSession(r.Context(), actor, sessionID, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	mode := domain.TerminateModeProcess
@@ -461,7 +453,7 @@ func (rt *Router) handleTerminateSession(w http.ResponseWriter, r *http.Request)
 			mode = domain.TerminateModeAgoraOnly
 		}
 	}
-	WriteJSON(w, http.StatusAccepted, terminateSessionResponseJSON{
+	httpx.WriteJSON(w, http.StatusAccepted, terminateSessionResponseJSON{
 		Action:    actionToJSON(act),
 		ActionID:  act.ID,
 		SessionID: sessionID,

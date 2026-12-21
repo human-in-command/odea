@@ -4,16 +4,17 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleSessionWelcome(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -44,7 +45,7 @@ func (rt *Router) handleSessionWelcome(w http.ResponseWriter, r *http.Request) {
 		BaseURL: baseURL,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -63,7 +64,7 @@ func (rt *Router) handleSessionWelcome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	WriteJSON(w, http.StatusOK, apiv3.SessionWelcomeResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.SessionWelcomeResponse{
 		SessionID:             sheet.Session.ID,
 		Code:                  sheet.Session.Code,
 		Handle:                sheet.Session.Handle(),

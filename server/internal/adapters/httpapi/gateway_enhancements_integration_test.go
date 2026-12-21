@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -57,10 +58,11 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Logger:        logger,
 		Clock:         clk,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
 		Machines:      machineSvc,
@@ -126,7 +128,7 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at)
 		VALUES ($1, $2, $3, $4)
-	`, app.SHA256Hex(opUIToken), opUserID, now, now.Add(24*time.Hour)); err != nil {
+	`, shared.SHA256Hex(opUIToken), opUserID, now, now.Add(24*time.Hour)); err != nil {
 		t.Fatalf("insert ui session: %v", err)
 	}
 	opHeaders := map[string]string{
@@ -146,7 +148,7 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 		VALUES ($1, $2, $3, 'enrollment')
-	`, opMachineID, app.SHA256Hex(machineToken), now); err != nil {
+	`, opMachineID, shared.SHA256Hex(machineToken), now); err != nil {
 		t.Fatalf("insert machine token: %v", err)
 	}
 	var agentID int64

@@ -2,51 +2,11 @@ package httpapi
 
 import (
 	"encoding/json"
-	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
-
-func rawMessageList(m map[string]json.RawMessage, key string) ([]json.RawMessage, bool) {
-	raw, ok := m[key]
-	if !ok || string(raw) == "null" {
-		return nil, false
-	}
-	var list []json.RawMessage
-	if json.Unmarshal(raw, &list) != nil {
-		return nil, false
-	}
-	return list, true
-}
-
-func stringFromRawMap(m map[string]json.RawMessage, keys ...string) string {
-	for _, k := range keys {
-		raw, ok := m[k]
-		if !ok {
-			continue
-		}
-		var s string
-		if json.Unmarshal(raw, &s) == nil && strings.TrimSpace(s) != "" {
-			return strings.TrimSpace(s)
-		}
-	}
-	return ""
-}
-
-func rawSubMap(m map[string]json.RawMessage, keys ...string) map[string]json.RawMessage {
-	for _, k := range keys {
-		raw, ok := m[k]
-		if !ok {
-			continue
-		}
-		var sub map[string]json.RawMessage
-		if json.Unmarshal(raw, &sub) == nil && sub != nil {
-			return sub
-		}
-	}
-	return nil
-}
 
 type capabilityEntryJSON struct {
 	State domain.CapabilityAnswerState `json:"state"`
@@ -69,13 +29,13 @@ func presentCapabilityEntry(level string) capabilityEntryJSON {
 
 // absentCapabilityEntry is an absent capability with its reason as text.
 func absentCapabilityEntry(kind, reason, level string) capabilityEntryJSON {
-	return missingCapabilityEntry(kind, unescapedJSON(reason), level)
+	return missingCapabilityEntry(kind, httpx.UnescapedJSON(reason), level)
 }
 
 // codedAbsentCapabilityEntry is an absent capability the server decided: the code travels
 // alone and reason is null.
 func codedAbsentCapabilityEntry(kind apiv3.CapabilityAbsenceKind, level string, code domain.NoticeCode) capabilityEntryJSON {
-	return capabilityEntryJSON{State: domain.CapabilityAnswerNo, Kind: domain.CapabilityEntryKind(kind), ReasonCode: ptrOf(string(code)), Level: domain.CapabilityLevel(level)}
+	return capabilityEntryJSON{State: domain.CapabilityAnswerNo, Kind: domain.CapabilityEntryKind(kind), ReasonCode: httpx.PtrOf(string(code)), Level: domain.CapabilityLevel(level)}
 }
 
 // reasonText is the reason as text; "" when it is null or not a string.
@@ -92,14 +52,14 @@ func buildPresentCapabilityEntryFromRaw(key string, rawVal json.RawMessage) capa
 	if json.Unmarshal(rawVal, &vm) != nil || vm == nil {
 		return entry
 	}
-	if via := stringFromRawMap(vm, "via"); via != "" {
+	if via := httpx.StringFromRawMap(vm, "via"); via != "" {
 		entry.Via = &via
 	}
-	if rel := normalizeReliability(stringFromRawMap(vm, "reliability", "fiabilite")); rel != "" {
+	if rel := httpx.NormalizeReliability(httpx.StringFromRawMap(vm, "reliability", "fiabilite")); rel != "" {
 		r := domain.QuotaReliability(rel)
 		entry.Reliability = &r
 	}
-	if prec := stringFromRawMap(vm, "precision"); prec != "" {
+	if prec := httpx.StringFromRawMap(vm, "precision"); prec != "" {
 		entry.Precision = &prec
 	}
 	if rawModes, ok := vm["modes"]; ok && string(rawModes) != "null" {
@@ -112,12 +72,12 @@ func buildPresentCapabilityEntryFromRaw(key string, rawVal json.RawMessage) capa
 // is a tool decision code, the code travels alone and reason is null; otherwise reason is the
 // connector's free text.
 func missingCapabilityEntry(kind string, whyRaw json.RawMessage, level string) capabilityEntryJSON {
-	reason := decodeJSONStringPtr(whyRaw)
+	reason := httpx.DecodeJSONStringPtr(whyRaw)
 	entry := capabilityEntryJSON{State: domain.CapabilityAnswerNo, Kind: domain.CapabilityEntryKind(kind), Reason: reason, Level: domain.CapabilityLevel(level)}
 	if reason != nil {
 		if code := domain.NoticeCodeFromConnectorReason(*reason); code != "" {
 			entry.Reason = nil
-			entry.ReasonCode = ptrOf(string(code))
+			entry.ReasonCode = httpx.PtrOf(string(code))
 		}
 	}
 	return entry
@@ -246,7 +206,7 @@ type overviewToolAccountJSON struct {
 	StableIdentifier      bool                          `json:"stable_identifier"`
 	LocalTo               *string                       `json:"local_to"`
 	Main                  *string                       `json:"main"`
-	QuotaReadable         uiQuotaReadable               `json:"quota_readable"`
+	QuotaReadable         httpx.UiQuotaReadable         `json:"quota_readable"`
 	Machines              []toolAccountMachineEntryJSON `json:"machines"`
 	Attached              []overviewAliasJSON           `json:"attached"`
 	Quotas                []overviewQuotaJSON           `json:"quotas"`
@@ -279,7 +239,7 @@ type machineSessionItemJSON struct {
 	Declaration       *capabilityDeclarationJSON `json:"declaration"`
 	Source            *string                    `json:"source"`
 	Capabilities      map[string]json.RawMessage `json:"capabilities"`
-	Metrics           sessionMetricsView         `json:"metrics"`
+	Metrics           httpx.SessionMetricsView   `json:"metrics"`
 	Role              *string                    `json:"role"`
 	Repo              string                     `json:"repo"`
 	Adapter           string                     `json:"adapter"`
@@ -303,7 +263,7 @@ type machineSessionItemJSON struct {
 }
 
 func setSessionItemSpaces(item *machineSessionItemJSON, set domain.SpaceSet) {
-	spaces := nonNilStrings(set.Keys)
+	spaces := httpx.NonNilStrings(set.Keys)
 	item.Spaces = &spaces
 	all := set.AllSpaces
 	item.AllSpaces = &all

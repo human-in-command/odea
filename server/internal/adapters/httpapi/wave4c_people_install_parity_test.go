@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
@@ -61,10 +62,11 @@ func newWave4CEnv(t *testing.T) *wave4cEnv {
 	uiSvc := app.NewUIService(uiRepo, clk, "test-wave4c")
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     eph,
 		Version:       "test-wave4c",
 		Clock:         clk,
 		Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

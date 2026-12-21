@@ -18,8 +18,10 @@ server/
     ├── domain/              # Pure business types, invariants, state machines (zero I/O)
     ├── ports/               # Go interfaces owned by the application core (+ clock)
     ├── app/                 # Cohesive structs organized by capability
+    │   └── shared/          # Helpers several capabilities use
     └── adapters/
         ├── httpapi/         # net/http handlers, middleware, SSE/WebSocket streaming
+        │   └── httpx/       # Shared HTTP primitives and read models (never imports app/)
         ├── machinereturn/   # Shared SQL for machine leave/return within caller transactions
         ├── postgres/        # pgx/v5 repositories, TxManager, Solo LISTEN/NOTIFY & UNLOGGED
         ├── s3/              # S3-compatible (MinIO / S3) ObjectStore implementation

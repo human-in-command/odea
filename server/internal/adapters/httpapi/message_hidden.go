@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -42,50 +43,50 @@ func (rt *Router) handleUnhideMessage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleSetMessageHidden(w http.ResponseWriter, r *http.Request, hide bool) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
 	if !rt.requireMessagingService(w, r) {
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	messageID, err := parsePositiveID(r.PathValue("message_id"), "message_id")
+	messageID, err := httpx.ParsePositiveID(r.PathValue("message_id"), "message_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	th, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.SetMessageHiddenParity(r.Context(), actor, th, threadID, messageID, hide)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	target := res.Target
-	var hiderRows map[int64]agentIdentityRow
+	var hiderRows map[int64]httpx.AgentIdentityRow
 	if target.AuthorAgent != nil {
-		hiderRows, _ = rt.lookupAgentIdentities(r.Context(), actor.UserID, []int64{*target.AuthorAgent}, nil)
+		hiderRows, _ = rt.reads().LookupAgentIdentities(r.Context(), actor.UserID, []int64{*target.AuthorAgent}, nil)
 	}
-	hidBy := maskedPtr(maskFromRows(actor.UserID, hiderRows), target.ArchivedBy)
-	WriteJSON(w, http.StatusOK, messageHiddenResponse{
+	hidBy := httpx.MaskedPtr(httpx.MaskFromRows(actor.UserID, hiderRows), target.ArchivedBy)
+	httpx.WriteJSON(w, http.StatusOK, messageHiddenResponse{
 		Already:    !res.Changed,
-		ArchivedAt: optionalTimeString(target.ArchivedAt),
+		ArchivedAt: httpx.OptionalTimeString(target.ArchivedAt),
 		ArchivedBy: hidBy,
 		Author:     rt.hideTargetAuthor(r.Context(), actor, target),
 		Content:    target.Content,
 		CreatedAt:  target.CreatedAt.UTC().Format(time.RFC3339Nano),
 		Deleted:    target.DeletedAt != nil,
 		Hidden:     target.ArchivedAt != nil,
-		HiddenAt:   optionalTimeString(target.ArchivedAt),
+		HiddenAt:   httpx.OptionalTimeString(target.ArchivedAt),
 		HiddenBy:   hidBy,
 		ID:         messageID,
 		Kind:       domain.MessageKind(target.Kind),
@@ -106,7 +107,7 @@ func (rt *Router) hideTargetAuthor(ctx context.Context, actor domain.Actor, t po
 	if t.AuthorSession != nil {
 		sessIDs = []int64{*t.AuthorSession}
 	}
-	agentsMap, sessMap := rt.lookupAgentIdentities(ctx, actor.UserID, []int64{*t.AuthorAgent}, sessIDs)
+	agentsMap, sessMap := rt.reads().LookupAgentIdentities(ctx, actor.UserID, []int64{*t.AuthorAgent}, sessIDs)
 	ident, ok := agentsMap[*t.AuthorAgent]
 	if !ok || ident.Handle == "" {
 		ident = hideFallbackIdentity(t)
@@ -114,20 +115,20 @@ func (rt *Router) hideTargetAuthor(ctx context.Context, actor domain.Actor, t po
 	if t.AuthorSession != nil {
 		ident.SessionID = t.AuthorSession
 		if si, ok := sessMap[*t.AuthorSession]; ok {
-			if si.code != "" {
-				c := si.code
+			if si.Code != "" {
+				c := si.Code
 				ident.SessionCode = &c
 			}
-			if si.role != "" {
-				role := si.role
+			if si.Role != "" {
+				role := si.Role
 				ident.SessionRole = &role
 			}
 		}
 	}
-	return ident.toJSONForViewer(actor.UserID)
+	return agentIdentityToJSONForViewer(ident, actor.UserID)
 }
 
-func hideFallbackIdentity(t ports.MessageHideTarget) agentIdentityRow {
+func hideFallbackIdentity(t ports.MessageHideTarget) httpx.AgentIdentityRow {
 	var name, mach string
 	if t.AuthorName != nil {
 		name = *t.AuthorName
@@ -139,5 +140,5 @@ func hideFallbackIdentity(t ports.MessageHideTarget) agentIdentityRow {
 	if name != "" && mach != "" {
 		handle = name + "@" + mach
 	}
-	return agentIdentityRow{Handle: handle, Name: name, Machine: mach, Repo: "aucun"}
+	return httpx.AgentIdentityRow{Handle: handle, Name: name, Machine: mach, Repo: "aucun"}
 }

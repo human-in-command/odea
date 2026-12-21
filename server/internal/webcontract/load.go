@@ -52,17 +52,62 @@ func Load(dir string) (*Package, error) {
 	for _, p := range listed {
 		listedMap[p.ImportPath] = p
 	}
-	pkg, err := loadListed(target, listedMap)
+	imp := newSourceImporter(target.ImportPath, listedMap)
+	pkg, err := loadListed(target, imp.fset, imp)
 	if err != nil {
 		return nil, err
 	}
 	pkg.listed = listedMap
-	pkg.deps = map[string]*Package{}
+	pkg.deps = imp.sources
 	return pkg, nil
 }
 
-func loadListed(target listedPackage, listed map[string]listedPackage) (*Package, error) {
-	fset := token.NewFileSet()
+// sourceImporter imports the sub-packages of the target from their source, so
+// that they keep their unexported types and their comments, and every other
+// package from compiler export data.
+type sourceImporter struct {
+	fset    *token.FileSet
+	export  types.Importer
+	prefix  string
+	listed  map[string]listedPackage
+	sources map[string]*Package
+}
+
+func newSourceImporter(target string, listed map[string]listedPackage) *sourceImporter {
+	imp := &sourceImporter{fset: token.NewFileSet(), prefix: target + "/", listed: listed, sources: map[string]*Package{}}
+	imp.export = exportImporter(imp.fset, listed)
+	return imp
+}
+
+// Import implements types.Importer.
+func (s *sourceImporter) Import(path string) (*types.Package, error) {
+	lp, ok := s.listed[path]
+	if !ok || !strings.HasPrefix(path, s.prefix) {
+		return s.export.Import(path)
+	}
+	if dep, done := s.sources[path]; done {
+		return dep.Types, nil
+	}
+	dep, err := loadListed(lp, s.fset, s)
+	if err != nil {
+		return nil, err
+	}
+	dep.listed, dep.deps = s.listed, s.sources
+	s.sources[path] = dep
+	return dep.Types, nil
+}
+
+func exportImporter(fset *token.FileSet, listed map[string]listedPackage) types.Importer {
+	return importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
+		p, ok := listed[path]
+		if !ok || p.Export == "" {
+			return nil, fmt.Errorf("no export data for %s", path)
+		}
+		return os.Open(p.Export)
+	})
+}
+
+func loadListed(target listedPackage, fset *token.FileSet, imp types.Importer) (*Package, error) {
 	files := make([]*ast.File, 0, len(target.GoFiles))
 	for _, name := range target.GoFiles {
 		f, err := parser.ParseFile(fset, filepath.Join(target.Dir, name), nil, parser.ParseComments)
@@ -71,14 +116,7 @@ func loadListed(target listedPackage, listed map[string]listedPackage) (*Package
 		}
 		files = append(files, f)
 	}
-	lookup := func(path string) (io.ReadCloser, error) {
-		p, ok := listed[path]
-		if !ok || p.Export == "" {
-			return nil, fmt.Errorf("no export data for %s", path)
-		}
-		return os.Open(p.Export)
-	}
-	return Check(target.ImportPath, fset, files, importer.ForCompiler(fset, "gc", lookup))
+	return Check(target.ImportPath, fset, files, imp)
 }
 
 // packageFor returns the parsed and type-checked Package for target, loading it
@@ -95,7 +133,8 @@ func (p *Package) packageFor(target *types.Package) (*Package, error) {
 	if !ok {
 		return nil, fmt.Errorf("no source listing for package %s", path)
 	}
-	dep, err := loadListed(lp, p.listed)
+	fset := token.NewFileSet()
+	dep, err := loadListed(lp, fset, exportImporter(fset, p.listed))
 	if err != nil {
 		return nil, err
 	}

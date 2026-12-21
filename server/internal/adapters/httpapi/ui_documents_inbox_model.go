@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -344,18 +345,18 @@ func (it deckInboxItem) toJSON() deckInboxItemJSON {
 		ToReview:            it.toReview,
 		Blocks:              it.row.LiveBlocks,
 		ActivityAt:          it.activityAt.UTC().Format(time.RFC3339Nano),
-		SeenAt:              nullableTimeStr(it.row.SeenAt),
+		SeenAt:              httpx.NullableTimeStr(it.row.SeenAt),
 		News:                it.news.toJSON(),
 		State:               domain.ForYouItemState(it.state),
 		Comment:             commentVal,
-		OpenedAt:            nullableTimeStr(it.row.OpenedAt),
-		FiledAt:             nullableTimeStr(it.row.FiledAt),
-		ArchivedAt:          nullableTimeStr(it.row.ArchivedAt),
+		OpenedAt:            httpx.NullableTimeStr(it.row.OpenedAt),
+		FiledAt:             httpx.NullableTimeStr(it.row.FiledAt),
+		ArchivedAt:          httpx.NullableTimeStr(it.row.ArchivedAt),
 		Pinned:              it.row.PinnedAt != nil,
-		PinnedAt:            nullableTimeStr(it.row.PinnedAt),
+		PinnedAt:            httpx.NullableTimeStr(it.row.PinnedAt),
 		PinnedBy:            pinnedByVal,
 		Author:              it.row.Author,
-		AuthorRole:          nullableStrPtr(it.row.AuthorRole),
+		AuthorRole:          httpx.NullableStrPtr(it.row.AuthorRole),
 		ThreadState:         domain.ThreadState(it.row.ThreadState),
 		CreatedAt:           it.row.CreatedAt.UTC().Format(time.RFC3339Nano),
 		VersionMax:          versionMax,
@@ -472,15 +473,15 @@ func applyDeckPreviewToItemJSON(item *deckInboxItemJSON, p deckPreview) {
 // threadID, setSpaces and spaceSet let For You tag a deck or document item with
 // the spaces of its thread and filter on them. A tagged item always carries
 // both spaces and all_spaces, as the inbox items do.
-func (it *deckInboxItemJSON) threadID() int64 { return it.ThreadID }
+func (it *deckInboxItemJSON) SpacedThreadID() int64 { return it.ThreadID }
 
-func (it *deckInboxItemJSON) setSpaces(set domain.SpaceSet) {
-	spaces := nonNilStrings(set.Keys)
+func (it *deckInboxItemJSON) SetSpaces(set domain.SpaceSet) {
+	spaces := httpx.NonNilStrings(set.Keys)
 	it.Spaces = &spaces
 	it.AllSpaces = &set.AllSpaces
 }
 
-func (it deckInboxItemJSON) spaceSet() domain.SpaceSet {
+func (it deckInboxItemJSON) SpaceSet() domain.SpaceSet {
 	var set domain.SpaceSet
 	if it.Spaces != nil {
 		set.Keys = *it.Spaces

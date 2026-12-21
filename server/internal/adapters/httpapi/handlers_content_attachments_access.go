@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -143,20 +144,20 @@ func sanitizeDispositionFilename(name string) string {
 
 func (rt *Router) handleDownloadAttachment(w http.ResponseWriter, r *http.Request) {
 	clearWriteDeadline(w)
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	attID, err := parsePositiveID(r.PathValue("attachment_id"), "attachment_id")
+	attID, err := httpx.ParsePositiveID(r.PathValue("attachment_id"), "attachment_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	att, rc, err := rt.downloadAttachmentForRequest(r, actor, threadID, attID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	defer func() { _ = rc.Close() }() // read-only object stream
@@ -183,26 +184,26 @@ func (rt *Router) handleDownloadAttachment(w http.ResponseWriter, r *http.Reques
 }
 
 func (rt *Router) handleAttachmentToken(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	attID, err := parsePositiveID(r.PathValue("attachment_id"), "attachment_id")
+	attID, err := httpx.ParsePositiveID(r.PathValue("attachment_id"), "attachment_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.deps.Content.GetAttachmentMetadata(r.Context(), actor, threadID, attID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	expiresAt := rt.deps.Clock.Now().UTC().Add(2 * time.Hour)
 	tok := rt.signAttachmentToken(threadID, attID, expiresAt)
 	w.Header().Set("Cache-Control", "no-store")
-	WriteJSON(w, http.StatusOK, attachmentTokenResponse{
+	httpx.WriteJSON(w, http.StatusOK, attachmentTokenResponse{
 		Token:      tok,
 		ExpiresAt:  expiresAt.Format(time.RFC3339Nano),
 		ExpiresInS: 7200,

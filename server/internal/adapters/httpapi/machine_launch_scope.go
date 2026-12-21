@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -20,18 +21,18 @@ type machineLaunchesElsewhereResponse struct {
 func (rt *Router) handleUISetMachineLaunchesElsewhere(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		LaunchesElsewhere *bool `json:"launches_elsewhere"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if body.LaunchesElsewhere == nil {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"launches_elsewhere is required.",
 			"Provide 'launches_elsewhere': true or false.",
@@ -45,14 +46,14 @@ func (rt *Router) handleUISetMachineLaunchesElsewhere(w http.ResponseWriter, r *
 	ctx := r.Context()
 	m, err := rt.ownedMachineFromPath(r, actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.deps.UI.SetMachineLaunchesElsewhere(ctx, actor.UserID, m.ID, *body.LaunchesElsewhere); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, machineLaunchesElsewhereResponse{
+	httpx.WriteJSON(w, http.StatusOK, machineLaunchesElsewhereResponse{
 		ID:                m.ID,
 		LaunchesElsewhere: *body.LaunchesElsewhere,
 		Machine:           m.Name,

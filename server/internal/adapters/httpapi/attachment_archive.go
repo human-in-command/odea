@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -28,32 +29,32 @@ func (rt *Router) handleRestoreAttachment(w http.ResponseWriter, r *http.Request
 }
 
 func (rt *Router) handleAttachmentArchiveToggle(w http.ResponseWriter, r *http.Request, archive bool) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
 	if rt.deps.Content == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("content service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("content service not configured"))
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	attID, err := parsePositiveID(r.PathValue("attachment_id"), "attachment_id")
+	attID, err := httpx.ParsePositiveID(r.PathValue("attachment_id"), "attachment_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, true); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	actorAgentID, _, whoName, err := rt.lookupDeckActor(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	by := whoName
@@ -62,13 +63,13 @@ func (rt *Router) handleAttachmentArchiveToggle(w http.ResponseWriter, r *http.R
 	}
 	res, err := rt.deps.Content.ArchiveAttachment(r.Context(), actor, threadID, attID, actorAgentID, by, archive)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, attachmentArchiveResponse{
+	httpx.WriteJSON(w, http.StatusOK, attachmentArchiveResponse{
 		Already:    res.Already,
 		Archived:   res.Archived,
-		ArchivedAt: optionalTimeString(res.ArchivedAt),
+		ArchivedAt: httpx.OptionalTimeString(res.ArchivedAt),
 		ArchivedBy: res.ArchivedBy,
 		ID:         res.ID,
 		Name:       res.Name,

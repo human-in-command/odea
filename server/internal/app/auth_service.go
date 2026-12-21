@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -188,7 +189,7 @@ func (s *AuthService) resolveGatewayActor(ctx context.Context, creds AuthCredent
 	if creds.rawGatewayToken == "" {
 		return domain.Actor{}, false, nil
 	}
-	tokenHash := SHA256Hex(creds.rawGatewayToken)
+	tokenHash := shared.SHA256Hex(creds.rawGatewayToken)
 	gw, err := s.gateways.GetGatewayByTokenHash(ctx, tokenHash)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -235,7 +236,7 @@ func (s *AuthService) resolveInterfaceActor(ctx context.Context, creds AuthCrede
 			"Reload the page.",
 		).WithDetails(map[string]any{"required_header": "X-Odea-Interface: 1"})
 	}
-	tokenHash := SHA256Hex(creds.rawInterfaceToken)
+	tokenHash := shared.SHA256Hex(creds.rawInterfaceToken)
 	uiSess, user, err := s.auth.GetUISessionByTokenHash(ctx, tokenHash)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -270,7 +271,7 @@ func (s *AuthService) resolveInterfaceActor(ctx context.Context, creds AuthCrede
 }
 
 func (s *AuthService) resolveMachineActor(ctx context.Context, creds AuthCredentials, now time.Time) (domain.Actor, error) {
-	tokenHash := SHA256Hex(creds.rawMachineToken)
+	tokenHash := shared.SHA256Hex(creds.rawMachineToken)
 	machine, tok, owner, err := s.machines.GetMachineByTokenHash(ctx, tokenHash)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -443,11 +444,11 @@ func (s *AuthService) Setup(ctx context.Context, in SetupInput) (SetupResult, er
 	if err != nil {
 		return SetupResult{}, err
 	}
-	codeFactor, err := hashPersonalCode(in.PersonalCode)
+	codeFactor, err := shared.HashPersonalCode(in.PersonalCode)
 	if err != nil {
 		return SetupResult{}, fmt.Errorf("hash personal code: %w", err)
 	}
-	rawCookie, err := randomHex(32)
+	rawCookie, err := shared.RandomHex(32)
 	if err != nil {
 		return SetupResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
@@ -539,7 +540,7 @@ func (s *AuthService) setupInitialAdminInTx(txCtx context.Context, in SetupInput
 		return SetupResult{}, err
 	}
 	if err := s.auth.CreateUISession(txCtx, domain.UISession{
-		TokenHash: SHA256Hex(rawCookie),
+		TokenHash: shared.SHA256Hex(rawCookie),
 		UserID:    user.ID,
 		ShortCode: false,
 		CreatedAt: now,

@@ -3,6 +3,8 @@ package httpapi
 import (
 	"context"
 
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -36,6 +38,19 @@ func resolveSessionSpacesFromRows(userID int64, idx *domain.ProjectIndex, rows [
 				Keys:      domain.UnionSpaceKeys([][]string{p.Spaces}),
 				AllSpaces: p.AllSpaces,
 			}
+		}
+	}
+	return out
+}
+
+func threadContextsFromApp(in map[int64]app.ThreadContext) map[int64]httpx.ThreadContext {
+	out := make(map[int64]httpx.ThreadContext, len(in))
+	for tid, tc := range in {
+		out[tid] = httpx.ThreadContext{
+			Spaces:   tc.Spaces,
+			Projects: tc.Projects,
+			AwaitsMe: tc.AwaitsMe,
+			MyWakeup: tc.MyWakeup,
 		}
 	}
 	return out

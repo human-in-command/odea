@@ -18,6 +18,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -60,10 +61,11 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Logger:        logger,
 		Clock:         clk,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
 		Machines:      machineSvc,
@@ -144,8 +146,8 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at)
 		VALUES ($1, $2, $3, $4), ($5, $6, $3, $4)
-	`, app.SHA256Hex(ownerUITok), ownerUserID, now, now.Add(24*time.Hour),
-		app.SHA256Hex(outsiderUITok), outsiderUserID); err != nil {
+	`, shared.SHA256Hex(ownerUITok), ownerUserID, now, now.Add(24*time.Hour),
+		shared.SHA256Hex(outsiderUITok), outsiderUserID); err != nil {
 		t.Fatalf("seed ui sessions: %v", err)
 	}
 	ownerUIHdr := map[string]string{
@@ -176,8 +178,8 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 		VALUES ($1, $2, $3, 'bootstrap'), ($4, $5, $3, 'bootstrap')
-	`, ownerMachineID, app.SHA256Hex(ownerMachineTok), now,
-		outsiderMachineID, app.SHA256Hex(outsiderMachineTok)); err != nil {
+	`, ownerMachineID, shared.SHA256Hex(ownerMachineTok), now,
+		outsiderMachineID, shared.SHA256Hex(outsiderMachineTok)); err != nil {
 		t.Fatalf("seed machine tokens: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -25,7 +26,7 @@ func (rt *Router) entryBaseURL(r *http.Request) string {
 	if r != nil {
 		host = r.Host
 	}
-	return domain.EntryBaseURL(rt.deps.PublicURL, isHTTPSRequest(r), host)
+	return domain.EntryBaseURL(rt.deps.PublicURL, httpx.IsHTTPSRequest(r), host)
 }
 
 func wantsHTMLDoc(r *http.Request) bool {

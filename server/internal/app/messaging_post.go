@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -31,7 +32,7 @@ func (s *MessagingService) PostMessage(ctx context.Context, actor domain.Actor, 
 	now := s.clock.Now().UTC()
 	thread, created, notifyMach, notifyUsers, threadOwnerID, conductCapture, err := s.postMessageInTx(ctx, actor, in, content, summary, now)
 	if err != nil {
-		recordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, in.ThreadID, threadOwnerID, "post_message", now, err)
+		shared.RecordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, in.ThreadID, threadOwnerID, "post_message", now, err)
 		return domain.Message{}, err
 	}
 	evType := "message_created"
@@ -46,7 +47,7 @@ func (s *MessagingService) PostMessage(ctx context.Context, actor domain.Actor, 
 	if created.Kind != domain.MessageKindSystem {
 		created.UnwokenNote = s.wakeHibernatedForMessage(ctx, thread, created.AuthorSession, created, actor.Kind == domain.ActorOperator)
 	}
-	recordPostMessageConduct(ctx, s.conductRepo, s.logger, conductCapture, now)
+	shared.RecordPostMessageConduct(ctx, s.conductRepo, s.logger, conductCapture, now)
 	return created, nil
 }
 
@@ -105,14 +106,14 @@ func validatePostMessageContent(in PostMessageInput) (string, error) {
 }
 
 // postMessageInTx runs the whole post flow in one transaction.
-func (s *MessagingService) postMessageInTx(ctx context.Context, actor domain.Actor, in PostMessageInput, content, summary string, now time.Time) (domain.Thread, domain.Message, []int64, []int64, *int64, postConductCapture, error) {
+func (s *MessagingService) postMessageInTx(ctx context.Context, actor domain.Actor, in PostMessageInput, content, summary string, now time.Time) (domain.Thread, domain.Message, []int64, []int64, *int64, shared.PostConductCapture, error) {
 	var (
 		thread         domain.Thread
 		created        domain.Message
 		notifyMach     []int64
 		notifyUsers    []int64
 		threadOwnerID  *int64
-		conductCapture postConductCapture
+		conductCapture shared.PostConductCapture
 	)
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		th, part, author, err := s.loadPostMessageThread(txCtx, actor, in.ThreadID, now)
@@ -125,10 +126,7 @@ func (s *MessagingService) postMessageInTx(ctx context.Context, actor domain.Act
 			}
 		}
 		threadOwnerID = th.OwnerUserID
-		readsFrom := int64(0)
-		if part != nil {
-			readsFrom = part.ReadsFrom
-		}
+		readsFrom := participantReadsFrom(part)
 		replyTo, replyToDefaulted, err := s.resolvePostReplyTo(txCtx, th, author, readsFrom, in)
 		if err != nil {
 			return err
@@ -146,14 +144,9 @@ func (s *MessagingService) postMessageInTx(ctx context.Context, actor domain.Act
 			return err
 		}
 		isReq := kind == domain.MessageKindRequest
-		var conductReminders []domain.ConductReminder
-		if actor.Kind == domain.ActorSession {
-			reminders, capture, err := s.evaluatePostConduct(txCtx, actor, th, author, kind, isReq, in, humanRecipientIDs, firstHumanHandle, content, summary, now)
-			if err != nil {
-				return err
-			}
-			conductReminders = reminders
-			conductCapture = capture
+		conductReminders, err := s.keptPostConduct(txCtx, actor, th, author, kind, isReq, in, humanRecipientIDs, firstHumanHandle, content, summary, now, &conductCapture)
+		if err != nil {
+			return err
 		}
 		pendingDelivery, pendingDeliveryTotal, err := s.checkPostBlindWrite(txCtx, actor, th, author, part, readsFrom, now)
 		if err != nil {
@@ -177,6 +170,30 @@ func (s *MessagingService) postMessageInTx(ctx context.Context, actor domain.Act
 	return thread, created, notifyMach, notifyUsers, threadOwnerID, conductCapture, nil
 }
 
+// participantReadsFrom is where the author reads the thread from; zero for an
+// author who is not a participant.
+func participantReadsFrom(part *domain.ThreadParticipant) int64 {
+	if part == nil {
+		return 0
+	}
+	return part.ReadsFrom
+}
+
+// keptPostConduct evaluates the conduct of a session's post and keeps its
+// capture; only sessions are evaluated, and a failed evaluation leaves kept as
+// it was.
+func (s *MessagingService) keptPostConduct(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind string, isReq bool, in PostMessageInput, humanRecipientIDs []int64, firstHumanHandle, content, summary string, now time.Time, kept *shared.PostConductCapture) ([]domain.ConductReminder, error) {
+	if actor.Kind != domain.ActorSession {
+		return nil, nil
+	}
+	reminders, capture, err := s.evaluatePostConduct(txCtx, actor, th, author, kind, isReq, in, humanRecipientIDs, firstHumanHandle, content, summary, now)
+	if err != nil {
+		return nil, err
+	}
+	*kept = capture
+	return reminders, nil
+}
+
 // addPostAuthorParticipant makes the posting author a participant of the thread
 // (human interface posts), before the message audience is computed. An existing
 // participation is kept as is.
@@ -192,7 +209,7 @@ func (s *MessagingService) addPostAuthorParticipant(txCtx context.Context, th do
 }
 
 // finalizePostMessage applies replaces, activity, reachability and audience.
-func (s *MessagingService) finalizePostMessage(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, msg domain.Message, in PostMessageInput, recipients []resolvedTarget, conductReminders []domain.ConductReminder, pendingDelivery []string, pendingDeliveryTotal int, conductCapture *postConductCapture, now time.Time) (domain.Message, []int64, []int64, error) {
+func (s *MessagingService) finalizePostMessage(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, msg domain.Message, in PostMessageInput, recipients []resolvedTarget, conductReminders []domain.ConductReminder, pendingDelivery []string, pendingDeliveryTotal int, conductCapture *shared.PostConductCapture, now time.Time) (domain.Message, []int64, []int64, error) {
 	if err := s.applyPostMessageReplaces(txCtx, actor, th, author, msg.ID, in, now); err != nil {
 		return msg, nil, nil, err
 	}
@@ -209,7 +226,7 @@ func (s *MessagingService) finalizePostMessage(txCtx context.Context, actor doma
 	msg.Reminders = conductReminders
 	msg.PendingDelivery = pendingDelivery
 	msg.PendingDeliveryTotal = pendingDeliveryTotal
-	conductCapture.pendingDeliveryTotal = pendingDeliveryTotal
+	conductCapture.PendingDeliveryTotal = pendingDeliveryTotal
 	notifyMach, notifyUsers := collectAudience(th, parts)
 	notifyMach, err = s.announcementAudience(txCtx, in, th, notifyMach)
 	if err != nil {

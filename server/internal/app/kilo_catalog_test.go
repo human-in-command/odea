@@ -3,6 +3,7 @@ package app
 import (
 	"testing"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -11,7 +12,7 @@ import (
 // model the machine declares is never offered — like OpenRouter, only the free
 // identifiers pass.
 func TestResolveArbitrableModelsGivesTheKiloFreeRouter(t *testing.T) {
-	models := opencodeModels(resolveArbitrableModels([]domain.Installation{
+	models := opencodeModels(shared.ResolveArbitrableModels([]domain.Installation{
 		opencodeDeclaring(
 			"kilo/z-ai/glm-5.3:free",
 			"kilo/nvidia/nemotron-3-ultra-550b-a55b:free",
@@ -43,7 +44,7 @@ func TestResolveArbitrableModelsWithoutKiloModels(t *testing.T) {
 		"empty catalog":    {opencodeDeclaring()},
 		"openrouter alone": {opencodeDeclaring(domain.OpenRouterFreeRouter)},
 	} {
-		for _, m := range opencodeModels(resolveArbitrableModels(insts)) {
+		for _, m := range opencodeModels(shared.ResolveArbitrableModels(insts)) {
 			if m.Account == "kilo" {
 				t.Errorf("%s: kilo model offered without declaration: %+v", name, m)
 			}
@@ -58,7 +59,7 @@ func TestResolveArbitrableModelsLeavesKiloOutOfClientZDRProject(t *testing.T) {
 	accounts := []domain.ToolAccount{{ID: 7, Provider: "kilo", BillingTier: domain.BillingTierFree, ZDR: domain.ZDRMarkYes}}
 	client := domain.ProjectMarks{ClientZDR: true}
 	usable := domain.InstallationsForProject(insts, accounts, client)
-	models := domain.ModelsOffered(resolveArbitrableModelsForAccounts(usable, accounts, nil, nil), usable, accounts, client, true)
+	models := domain.ModelsOffered(shared.ResolveArbitrableModelsForAccounts(usable, accounts, nil, nil), usable, accounts, client, true)
 	for _, m := range models {
 		if m.Account == "kilo" {
 			t.Fatalf("a client ZDR project is offered a Kilo model: %+v", m)

@@ -2,11 +2,13 @@ package httpapi
 
 import (
 	"context"
-	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	"sort"
 	"strings"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 func (rt *Router) overviewWindowBounds(ctx context.Context, actor domain.Actor, windowH int, now time.Time, allTime bool) (windowStart time.Time, bucketMin, buckets int, sinceVal *string) {
@@ -29,7 +31,7 @@ func (rt *Router) overviewWindowBounds(ctx context.Context, actor domain.Actor, 
 		if buckets < 1 {
 			buckets = 1
 		}
-		sinceVal = ptrOf(windowStart.Format(time.RFC3339))
+		sinceVal = httpx.PtrOf(windowStart.Format(time.RFC3339))
 	} else {
 		windowStart, bucketMin, buckets, sinceVal = computeOverviewPeriod(now, windowH)
 	}
@@ -89,8 +91,8 @@ type overviewSessionBuild struct {
 	headRecentCount       map[int64]int
 	headThreadCounts      map[int64]map[int64]int
 	headStartedAt         map[int64]time.Time
-	declaredModels        map[machineToolKey][]DeclaredModelWindow
-	toolOutages           map[toolOutageKey]domain.ToolOutage
+	declaredModels        map[httpx.MachineToolKey][]httpx.DeclaredModelWindow
+	toolOutages           map[httpx.ToolOutageKey]domain.ToolOutage
 	presences             map[int64]ports.SessionPresence
 	deliveryStates        map[int64]domain.DeliverySessionState
 	foreignSessPubNames   map[int64]domain.PublicAgentName
@@ -102,7 +104,7 @@ type overviewSessionBuild struct {
 	silent                *int
 }
 
-func (rt *Router) loadOverviewSessions(ctx context.Context, actor domain.Actor, availData overviewSharingData, now, presenceCut, windowStart, recentCutoff time.Time, allTime bool, repoSlots map[string]int, repoColors map[string]string, timer *stageTimer) (sessionsOut []uiOverviewSession, listeningCount, busyCount, silentCount int, resolveChainCode func(string) string) {
+func (rt *Router) loadOverviewSessions(ctx context.Context, actor domain.Actor, availData overviewSharingData, now, presenceCut, windowStart, recentCutoff time.Time, allTime bool, repoSlots map[string]int, repoColors map[string]string, timer *httpx.StageTimer) (sessionsOut []uiOverviewSession, listeningCount, busyCount, silentCount int, resolveChainCode func(string) string) {
 	// Load open sessions (alive within silent_dead_min or active in window)
 	// plus ended sessions that had non-system messages in the window.
 	codeToHeadCode := make(map[string]string)
@@ -132,7 +134,7 @@ func (rt *Router) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 		sessionsOut = append(sessionsOut, b.buildOverviewSessionEntry(sr))
 	}
 
-	timer.mark("sessions")
+	timer.Mark("sessions")
 	return sessionsOut, listeningCount, busyCount, silentCount, resolveChainCode
 }
 
@@ -197,12 +199,12 @@ func (rt *Router) loadOverviewSessionSideData(ctx context.Context, b *overviewSe
 	for mid := range machSet {
 		machIDs = append(machIDs, mid)
 	}
-	b.declaredModels = rt.loadInstallationDeclaredModels(ctx, machIDs)
-	b.toolOutages = rt.loadActiveToolOutages(ctx, machIDs, b.now)
+	b.declaredModels = rt.reads().LoadInstallationDeclaredModels(ctx, machIDs)
+	b.toolOutages = rt.reads().LoadActiveToolOutages(ctx, machIDs, b.now)
 	if rt.deps.Orchestration != nil && len(sids) > 0 {
-		b.presences = rt.deps.Orchestration.GetSessionPresences(ctx, sids)
+		b.presences = httpx.GetSessionPresences(ctx, rt.deps.Ephemeral, sids)
 	}
-	b.deliveryStates = rt.loadAnswerReadings(ctx, sids)
+	b.deliveryStates = rt.reads().LoadAnswerReadings(ctx, sids)
 }
 
 // loadOverviewSessionFolds loads the full relaunch_of lineage and folds the handoff chains,
@@ -289,7 +291,7 @@ func (rt *Router) resolveOverviewForeignSessionNames(ctx context.Context, actor 
 			foreignSessByAgent[sr.agentID] = sr.id
 		}
 	}
-	return rt.resolvePublicAgentNames(ctx, foreignSessAgentIDs, foreignSessByAgent)
+	return rt.reads().ResolvePublicAgentNames(ctx, foreignSessAgentIDs, foreignSessByAgent)
 }
 
 // loadOverviewSessionLevelData loads the level overrides, model choices and requested levels
@@ -303,8 +305,8 @@ func (rt *Router) loadOverviewSessionLevelData(ctx context.Context, b *overviewS
 			sessOwnerIDs = append(sessOwnerIDs, sr.ownerUserID)
 		}
 	}
-	b.levelOverridesByOwner = rt.loadUserLevelOverridesByOwners(ctx, sessOwnerIDs)
-	b.levelChoicesByOwner = rt.loadUserLevelModelChoicesByOwners(ctx, sessOwnerIDs)
+	b.levelOverridesByOwner = rt.reads().LoadUserLevelOverridesByOwners(ctx, sessOwnerIDs)
+	b.levelChoicesByOwner = rt.reads().LoadUserLevelModelChoicesByOwners(ctx, sessOwnerIDs)
 	b.requestedLevels = rt.requestedSessionLevels(ctx, sessionIDs)
 }
 
@@ -319,7 +321,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 	}
 	presPtr := b.sessionPresence(sr)
 	liveState, answer := b.sessionLiveState(sr, presPtr)
-	hasDeliverer := sessionHasActivePushDeliverer(b.now, sr.endedAt, sr.deliverer, sr.delivererAt, sr.heartbeatAt, presPtr)
+	hasDeliverer := httpx.SessionHasActivePushDeliverer(b.now, sr.endedAt, sr.deliverer, sr.delivererAt, sr.heartbeatAt, presPtr)
 	warningVal := b.sessionWarningCode(sr, isOwned, hasDeliverer)
 	presVal, presNote, lastPulseAt, inTurn := b.sessionPresenceFields(sr, presPtr, isOwned)
 	wakeMode := sr.wakeMode
@@ -341,7 +343,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 	sessEntry := uiOverviewSession{
 		SessionID:        sr.id,
 		Code:             sr.code,
-		Role:             nullableStrPtr(sr.role),
+		Role:             httpx.NullableStrPtr(sr.role),
 		Name:             name,
 		Presence:         presVal,
 		PresenceNote:     presNote,
@@ -349,7 +351,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 		Model:            vf.modelVal,
 		Effort:           vf.effortVal,
 		Level:            level,
-		RequestedLevel:   nullableStrPtr(b.requestedLevels[sr.id]),
+		RequestedLevel:   httpx.NullableStrPtr(b.requestedLevels[sr.id]),
 		InTurn:           inTurn,
 		WarningCode:      warningVal,
 		AgentHandle:      vf.agentHandleVal,
@@ -362,15 +364,15 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) uiO
 		ColorHex:         colorHexVal,
 		Liaisons:         sessLiaisons,
 		State:            liveState,
-		Answer:           sessionAnswerJSON(answer),
+		Answer:           httpx.SessionAnswerJSON(answer),
 		Hibernated:       sr.hibernated,
-		HibernatedAt:     nullableTimeStr(sr.hibernatedAt),
+		HibernatedAt:     httpx.NullableTimeStr(sr.hibernatedAt),
 		DeliveryBlocked:  vf.delivBlockedVal,
 		Waiting:          nil,
 		StartedAt:        chainStarted.UTC().Format(time.RFC3339Nano),
-		EndedAt:          nullableTimeStr(sr.endedAt),
+		EndedAt:          httpx.NullableTimeStr(sr.endedAt),
 		WakeMode:         wakeMode,
-		LastPulseAt:      nullableTimeStr(lastPulseAt),
+		LastPulseAt:      httpx.NullableTimeStr(lastPulseAt),
 		WaitingUntil:     nil,
 		LastSeenAt:       sr.lastSeenAt.UTC().Format(time.RFC3339Nano),
 		Messages:         msgCnt,
@@ -433,14 +435,14 @@ func (b *overviewSessionBuild) sessionPresence(sr overviewSessRow) *ports.Sessio
 // hibernated session sleeps awaiting wake-up: it is neither busy, listening nor unreachable —
 // unless its subscription cannot serve it, which the answer rule decides (#895).
 func (b *overviewSessionBuild) sessionLiveState(sr overviewSessRow, presPtr *ports.SessionPresence) (domain.SessionState, domain.SessionAnswer) {
-	_, hasOutage := b.toolOutages[toolOutageKey{
-		machineID: sr.machineID,
-		tool:      strings.ToLower(strings.TrimSpace(sr.agentType)),
+	_, hasOutage := b.toolOutages[httpx.ToolOutageKey{
+		MachineID: sr.machineID,
+		Tool:      strings.ToLower(strings.TrimSpace(sr.agentType)),
 	}]
-	answer := sessionAnswer(b.now, answerInputFor(sessionLiveStateInput{
+	answer := httpx.SessionAnswer(b.now, httpx.AnswerInputFor(httpx.SessionLiveStateInput{
 		EndedAt: sr.endedAt, Deliverer: sr.deliverer, HeartbeatAt: sr.heartbeatAt,
 		LastSeenAt: &sr.lastSeenAt, Presence: presPtr,
-		HasDisconnection: hasOutage, DeliveryBlocked: derefStrPtr(sr.delivBlocked),
+		HasDisconnection: hasOutage, DeliveryBlocked: httpx.DerefStrPtr(sr.delivBlocked),
 		Hibernated: sr.hibernated,
 	}, b.deliveryStates[sr.id]))
 	liveState := answer.State
@@ -459,7 +461,7 @@ func (b *overviewSessionBuild) sessionLiveState(sr overviewSessRow, presPtr *por
 
 // sessionWarningCode: the no-active-deliverer warning of an owned live session.
 func (b *overviewSessionBuild) sessionWarningCode(sr overviewSessRow, isOwned, hasDeliverer bool) *string {
-	return sessionWarningCodePtr(domain.SessionWarningInput{
+	return httpx.SessionWarningCodePtr(domain.SessionWarningInput{
 		Owned:        isOwned,
 		Ended:        sr.endedAt != nil,
 		Hibernated:   sr.hibernated,
@@ -470,9 +472,9 @@ func (b *overviewSessionBuild) sessionWarningCode(sr overviewSessRow, isOwned, h
 // sessionPresenceFields extracts the presence fields of the entry.
 func (b *overviewSessionBuild) sessionPresenceFields(sr overviewSessRow, presPtr *ports.SessionPresence, isOwned bool) (presVal, presNote *string, lastPulseAt *time.Time, inTurn *bool) {
 	if presPtr != nil {
-		presVal = nullableStrPtr(presPtr.Presence)
+		presVal = httpx.NullableStrPtr(presPtr.Presence)
 		if isOwned {
-			presNote = nullableStrPtr(presPtr.PresenceNote)
+			presNote = httpx.NullableStrPtr(presPtr.PresenceNote)
 		}
 		lastPulseAt = presPtr.LastPulseAt
 		inTurn = presPtr.InTurn
@@ -482,7 +484,7 @@ func (b *overviewSessionBuild) sessionPresenceFields(sr overviewSessRow, presPtr
 
 // overviewSessionViewer holds the owned/foreign-dependent fields of a session entry.
 type overviewSessionViewer struct {
-	metricsVal      sessionMetricsView
+	metricsVal      httpx.SessionMetricsView
 	modelVal        *string
 	effortVal       *string
 	levelVal        *string
@@ -498,7 +500,7 @@ type overviewSessionViewer struct {
 func (b *overviewSessionBuild) sessionViewerFields(sr overviewSessRow, isOwned bool, inTurn *bool) overviewSessionViewer {
 	var vf overviewSessionViewer
 	if isOwned {
-		vf.metricsVal = buildSessionMetricsView(b.now, SessionMetricsInput{
+		vf.metricsVal = httpx.BuildSessionMetricsView(b.now, httpx.SessionMetricsInput{
 			Model:          sr.model,
 			AgentType:      sr.agentType,
 			ContextUsed:    sr.ctxUsed,
@@ -511,11 +513,11 @@ func (b *overviewSessionBuild) sessionViewerFields(sr overviewSessRow, isOwned b
 			EndedAt:        sr.endedAt,
 			InTurn:         inTurn,
 			LastSeenAt:     &sr.lastSeenAt,
-			DeclaredModels: lookupDeclaredModelsForSession(b.declaredModels, sr.machineID, sr.agentType),
+			DeclaredModels: httpx.LookupDeclaredModelsForSession(b.declaredModels, sr.machineID, sr.agentType),
 		})
 		vf.modelVal = sr.model
 		vf.effortVal = sr.reasoning
-		vf.levelVal = resolvedSessionLevelPtr(sr.agentType, sr.model, effortStringFromVal(sr.reasoning), b.levelChoicesByOwner[sr.ownerUserID], b.levelOverridesByOwner[sr.ownerUserID])
+		vf.levelVal = httpx.ResolvedSessionLevelPtr(sr.agentType, sr.model, httpx.EffortStringFromVal(sr.reasoning), b.levelChoicesByOwner[sr.ownerUserID], b.levelOverridesByOwner[sr.ownerUserID])
 		vf.agentHandleVal = sr.handle
 		vf.agentNameVal = sr.agentName
 		vf.repoVal = sr.repo

@@ -2,9 +2,8 @@ package httpapi
 
 import (
 	"context"
-	"log/slog"
-	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -34,9 +33,9 @@ func publicNameCacheFromContext(ctx context.Context) *publicNameCache {
 	return c
 }
 
-// resolveWithCache answers from the cache and asks resolve only for the missing
+// ResolveWithCache answers from the cache and asks resolve only for the missing
 // agents, keeping the session hint of each agent as the caller gave it.
-func (c *publicNameCache) resolveWithCache(
+func (c *publicNameCache) ResolveWithCache(
 	agentIDs []int64,
 	sessionByAgent map[int64]int64,
 	resolve func(ids []int64, sessions map[int64]int64) map[int64]domain.PublicAgentName,
@@ -76,28 +75,10 @@ func (c *publicNameCache) resolveWithCache(
 	return out
 }
 
-// logWindowIfSlow is logIfSlow for routes keyed by a time window.
-func (t *stageTimer) logWindowIfSlow(logger *slog.Logger, route string, windowHours int) {
-	if t == nil || logger == nil {
-		return
+// requestPublicNames is the cache of the request, nil outside one.
+func requestPublicNames(ctx context.Context) httpx.PublicNames {
+	if c := publicNameCacheFromContext(ctx); c != nil {
+		return c
 	}
-	total := time.Since(t.start)
-	if total < slowStageThreshold {
-		return
-	}
-	attrs := []any{
-		"route", route,
-		"window_h", windowHours,
-		"db_round_trips", t.counter.Count(),
-		"total_ms", total.Milliseconds(),
-	}
-	slowest := stageRecord{}
-	for _, s := range t.stages {
-		attrs = append(attrs, "stage_"+s.name+"_ms", s.dur.Milliseconds(), "stage_"+s.name+"_queries", s.queries)
-		if s.dur > slowest.dur {
-			slowest = s
-		}
-	}
-	attrs = append(attrs, "slowest_stage", slowest.name)
-	logger.Warn("slow route", attrs...)
+	return nil
 }

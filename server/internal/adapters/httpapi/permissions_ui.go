@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 const (
@@ -173,20 +175,20 @@ func buildUIPermissionCard(row uiPermissionRow) *permissionRequestCard {
 		expires = &formatted
 	}
 	return &permissionRequestCard{
-		AgentType:        nullableStrPtr(row.AgentType),
+		AgentType:        httpx.NullableStrPtr(row.AgentType),
 		Command:          cmd,
 		CommandTruncated: cmdTrunc,
-		Description:      nullableStrPtr(desc),
+		Description:      httpx.NullableStrPtr(desc),
 		ExpiresOn:        expires,
 		Handle:           row.Handle,
 		ID:               row.ID,
 		Input:            inputStr,
-		InputSHA256:      nullableStrPtr(row.InputSHA256),
+		InputSHA256:      httpx.NullableStrPtr(row.InputSHA256),
 		InputTruncated:   row.InputTruncated,
 		Kind:             row.Kind,
 		Machine:          row.Machine,
 		Options:          normalizePermissionOptions(row.OptionsRaw),
-		Repo:             nullableStrPtr(row.Repo),
+		Repo:             httpx.NullableStrPtr(row.Repo),
 		RequestID:        row.RequestID,
 		RequestedOn:      row.CreatedAt.UTC().Format(time.RFC3339Nano),
 		SessionCode:      row.SessionCode,
@@ -194,7 +196,7 @@ func buildUIPermissionCard(row uiPermissionRow) *permissionRequestCard {
 		SessionRole:      row.SessionRole,
 		Since:            sinceVal.UTC().Format(time.RFC3339Nano),
 		State:            row.State,
-		Tool:             nullableStrPtr(row.Tool),
+		Tool:             httpx.NullableStrPtr(row.Tool),
 		Type:             "permission_request",
 	}
 }

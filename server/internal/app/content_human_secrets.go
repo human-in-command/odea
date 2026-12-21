@@ -139,7 +139,7 @@ func (s *ContentService) entrustSecretForHuman(ctx context.Context, actor domain
 		return EntrustSecretResult{}, ref
 	}
 
-	aad := secretAAD(threadID)
+	aad := domain.SecretAAD(threadID)
 	env, err := domain.SealSecret(s.secretKeys, aad, []byte(in.Secret))
 	if err != nil {
 		return EntrustSecretResult{}, err
@@ -237,7 +237,7 @@ func (s *ContentService) RevealHumanSecret(ctx context.Context, actor domain.Act
 	}
 
 	now := s.clock.Now().UTC()
-	aad := secretAAD(threadID)
+	aad := domain.SecretAAD(threadID)
 	var ownerID int64
 	if thread.OwnerUserID != nil {
 		ownerID = *thread.OwnerUserID

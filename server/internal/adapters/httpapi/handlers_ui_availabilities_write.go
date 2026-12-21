@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -47,7 +48,7 @@ func (rt *Router) registerUIOrgAndAvailabilityRoutes(mux *http.ServeMux) {
 }
 
 func decodeJSONBody(r *http.Request, dst any) error {
-	return DecodeJSON(nil, r, dst, 0)
+	return httpx.DecodeJSON(nil, r, dst, 0)
 }
 
 func parseFlexibleSessionRef(raw json.RawMessage) string {
@@ -99,7 +100,7 @@ type availabilityDeletedJSON struct {
 func (rt *Router) handleUICreateAvailability(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -115,7 +116,7 @@ func (rt *Router) handleUICreateAvailability(w http.ResponseWriter, r *http.Requ
 		Model     *string         `json:"model"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var modelStr string
@@ -129,14 +130,14 @@ func (rt *Router) handleUICreateAvailability(w http.ResponseWriter, r *http.Requ
 		OrchestrationEnabled: rt.deps.Orchestration != nil,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var launchPayload *launchResultJSON
 	if res.LaunchPrep != nil {
 		launchRes, err := rt.spawnAvailabilityLiaison(r.Context(), actor, res.AvailabilityID, res.LaunchPrep)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		l := launchResultToJSON(launchRes)
@@ -144,10 +145,10 @@ func (rt *Router) handleUICreateAvailability(w http.ResponseWriter, r *http.Requ
 	}
 	view, err := rt.loadAvailabilityViewByID(r.Context(), actor.UserID, res.AvailabilityID, res.Now)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, availabilityWithLaunchJSON{
+	httpx.WriteJSON(w, http.StatusCreated, availabilityWithLaunchJSON{
 		Availability: view,
 		Launch:       launchPayload,
 	})
@@ -197,37 +198,37 @@ func parsePatchAvailabilityInput(actorUserID, avID int64, rawBody map[string]jso
 func (rt *Router) handleUIPatchAvailability(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	avID, err := parsePositiveID(r.PathValue("availability_id"), "availability_id")
+	avID, err := httpx.ParsePositiveID(r.PathValue("availability_id"), "availability_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var rawBody map[string]json.RawMessage
 	if err := decodeJSONBody(r, &rawBody); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	in, err := parsePatchAvailabilityInput(actor.UserID, avID, rawBody, rt.deps.Orchestration != nil)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.UI.PatchAvailability(r.Context(), in)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var launchPayload *launchResultJSON
 	if res.LaunchPrep != nil {
 		launchRes, err := rt.spawnAvailabilityLiaison(r.Context(), actor, res.AvailabilityID, res.LaunchPrep)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		l := launchResultToJSON(launchRes)
@@ -235,10 +236,10 @@ func (rt *Router) handleUIPatchAvailability(w http.ResponseWriter, r *http.Reque
 	}
 	view, err := rt.loadAvailabilityViewByID(r.Context(), actor.UserID, res.AvailabilityID, res.Now)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, availabilityWithLaunchJSON{
+	httpx.WriteJSON(w, http.StatusOK, availabilityWithLaunchJSON{
 		Availability: view,
 		Launch:       launchPayload,
 	})
@@ -247,20 +248,20 @@ func (rt *Router) handleUIPatchAvailability(w http.ResponseWriter, r *http.Reque
 func (rt *Router) handleUIDeleteAvailability(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	avID, err := parsePositiveID(r.PathValue("availability_id"), "availability_id")
+	avID, err := httpx.ParsePositiveID(r.PathValue("availability_id"), "availability_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.UI.RevokeAvailability(r.Context(), actor.UserID, avID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var stopLiaison *stopLiaisonJSON
@@ -271,7 +272,7 @@ func (rt *Router) handleUIDeleteAvailability(w http.ResponseWriter, r *http.Requ
 			How:       res.StopLiaison.How,
 		}
 	}
-	WriteJSON(w, http.StatusOK, availabilityDeletedJSON{
+	httpx.WriteJSON(w, http.StatusOK, availabilityDeletedJSON{
 		AvailabilityID: res.AvailabilityID,
 		RevokedAt:      res.RevokedAt.Format(time.RFC3339Nano),
 		ThreadsLeft:    res.ThreadsLeft,

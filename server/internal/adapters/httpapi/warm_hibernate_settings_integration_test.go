@@ -37,7 +37,7 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 		Clock:     clk,
 		Location:  time.UTC,
 		Logger:    logger,
-		DB:        pool,
+		DBReady:   true,
 		Auth:      authSvc,
 		UI:        uiSvc,
 		EventBus:  bus,

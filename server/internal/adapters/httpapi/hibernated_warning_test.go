@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -29,16 +30,16 @@ func TestHibernatedSessionNoWarningOrUnreachable(t *testing.T) {
 	t.Run("thread detail", func(t *testing.T) {
 		bld := &detailParticipantsBuilder{
 			now: now,
-			sessMap: map[int64]sessionRuntimeRow{
-				hibSid:  {code: "hib1", agentType: "claude", lastSeenAt: now},
-				liveSid: {code: "liv1", agentType: "claude", lastSeenAt: now},
+			sessMap: map[int64]httpx.SessionRuntimeRow{
+				hibSid:  {Code: "hib1", AgentType: "claude", LastSeenAt: now},
+				liveSid: {Code: "liv1", AgentType: "claude", LastSeenAt: now},
 			},
 			hibernatedBySession: map[int64]threadHandoffResponse{
 				hibSid:        {State: "hibernated"},
 				missingHibSid: {State: "hibernated"},
 			},
 		}
-		ident := agentIdentityRow{OwnerUserID: 1}
+		ident := httpx.AgentIdentityRow{OwnerUserID: 1}
 
 		hibFields := bld.sessionFields(domain.ThreadParticipant{SessionID: &hibSid, AgentType: "claude", OwnerUserID: 1}, ident)
 		if hibFields.state == nil || *hibFields.state != domain.SessionStateHibernated {

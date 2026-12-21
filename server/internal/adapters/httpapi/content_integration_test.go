@@ -25,6 +25,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
@@ -151,7 +152,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 		Version:    "test-v3",
 		Clock:      clk,
 		Logger:     logger,
-		DB:         pool,
+		DBReady:    true,
 		Auth:       authSvc,
 		Enrollment: enrollSvc,
 		Machines:   machineSvc,
@@ -972,7 +973,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 			VALUES ($1, $2, $3, 'bootstrap')
-		`, otherMachineID, app.SHA256Hex(otherMachineTok), nowSeed); err != nil {
+		`, otherMachineID, shared.SHA256Hex(otherMachineTok), nowSeed); err != nil {
 			t.Fatalf("seed other tenant machine_token: %v", err)
 		}
 		otherSessResp, otherSessJSON, otherSessRaw := doJSON(http.MethodPost, "/api/v3/sessions", map[string]any{

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -110,7 +111,7 @@ func TestFilterOverviewByContext(t *testing.T) {
 	}
 	gotLiaisons := []any{}
 	for _, l := range p.Liaisons {
-		gotLiaisons = append(gotLiaisons, derefStrPtr(l.SessionCode))
+		gotLiaisons = append(gotLiaisons, httpx.DerefStrPtr(l.SessionCode))
 	}
 	if !reflect.DeepEqual(gotLiaisons, []any{"w1"}) {
 		t.Errorf("liaisons = %v", gotLiaisons)

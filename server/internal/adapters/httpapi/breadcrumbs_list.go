@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -37,31 +38,31 @@ type breadcrumbsPageResponse struct {
 }
 
 func (rt *Router) handleListBreadcrumbs(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
 	if rt.deps.UI == nil {
-		WriteError(w, r, rt.deps.Logger, errors.New("database pool not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, errors.New("database pool not configured"))
 		return
 	}
 	afterID, err := parseBreadcrumbsAfter(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	limit, err := parseBreadcrumbsLimit(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	page, err := rt.listBreadcrumbs(r.Context(), actor, afterID, limit)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, page)
+	httpx.WriteJSON(w, http.StatusOK, page)
 }
 
 func parseBreadcrumbsAfter(r *http.Request) (int64, error) {

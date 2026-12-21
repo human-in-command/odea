@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -23,7 +24,7 @@ func computeOverviewPeriod(now time.Time, windowH int) (windowStart time.Time, b
 		return alignGrid(240, 42), 240, 42, nil
 	case 720:
 		ws := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -29)
-		return ws, 1440, 30, ptrOf(ws.Format(time.RFC3339))
+		return ws, 1440, 30, httpx.PtrOf(ws.Format(time.RFC3339))
 	default:
 		if windowH <= 0 {
 			return alignGrid(5, 36), 5, 36, nil
@@ -116,7 +117,7 @@ func (rt *Router) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 		windowH = 3
 	}
 	const silentDeadMin = 30
-	timer := stageTimerFromContext(ctx)
+	timer := httpx.StageTimerFromContext(ctx)
 	now := rt.deps.Clock.Now().UTC()
 	recentCutoff := now.Add(-10 * time.Minute)
 	presenceCut := now.Add(-time.Duration(silentDeadMin) * time.Minute)
@@ -149,29 +150,29 @@ func (rt *Router) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 	silentCount := 0
 	var resolveChainCode func(string) string
 
-	if rt.deps.DB != nil && actor.UserID > 0 {
+	if rt.deps.DBReady && actor.UserID > 0 {
 		availData = rt.loadOverviewAvailabilities(ctx, actor.UserID, now)
 		// Count non-system messages in window and aggregate directly into series buckets in SQL.
 		series, totalMsgs = rt.loadOverviewWindowSeries(ctx, actor, series, windowStart, buckets, bucketMin)
 
-		timer.mark("window_series")
+		timer.Mark("window_series")
 
 		// Load repo color slots and optional custom colors for the current user.
 		repoSlots, repoColors := rt.loadRepoColorSlots(ctx, actor.UserID)
 
-		timer.mark("repo_colors")
+		timer.Mark("repo_colors")
 
 		sessionsOut, listeningCount, busyCount, silentCount, resolveChainCode = rt.loadOverviewSessions(ctx, actor, availData, now, presenceCut, windowStart, recentCutoff, allTime, repoSlots, repoColors, timer)
-		timer.mark("sessions")
+		timer.Mark("sessions")
 
 		threadsOut, openThreadsCount = rt.loadOverviewThreads(ctx, actor, now, recentCutoff, windowStart, allTime, buckets, bucketMin, resolveChainCode, sharedThreadsByTeam, timer)
-		timer.mark("threads")
+		timer.Mark("threads")
 
 		humansOut = rt.loadOverviewHumans(ctx, actor, windowStart, recentCutoff, timer)
-		timer.mark("humans")
+		timer.Mark("humans")
 
 		guestsOut, sharingSummary, orgsOut, teamsOut = rt.loadOverviewGuestsSharing(ctx, actor, now, windowStart, recentCutoff, availData, sharedThreadsByTeam, sessionsOut, threadsOut, timer)
-		timer.mark("guests_sharing")
+		timer.Mark("guests_sharing")
 
 	}
 

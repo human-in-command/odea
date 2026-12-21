@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -324,7 +325,7 @@ func TestResolveArbitrableModelsPrefixedGLMAndHydrogenRanks(t *testing.T) {
 		},
 	}
 
-	models := resolveArbitrableModels(installations)
+	models := shared.ResolveArbitrableModels(installations)
 	arb := domain.NewDefaultArbiter()
 
 	// Zai is the least full -> BasicRank picks prefixed GLM-5.3-Flash cleanly

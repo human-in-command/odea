@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -13,7 +14,7 @@ import (
 // silent one, shown in For You. Fields follow the sorted JSON names, the order
 // the former map encoder used.
 type forYouHandoffJSON struct {
-	forYouSpaces
+	httpx.ForYouSpaces
 	AbandonedAt *string               `json:"abandoned_at"`
 	DoneAt      *string               `json:"done_at"`
 	Feedback    string                `json:"feedback"`
@@ -36,7 +37,7 @@ type forYouSessionRef struct {
 	Name string `json:"name"`
 }
 
-func (h *forYouHandoffJSON) sessionID() int64 { return h.SessionID }
+func (h *forYouHandoffJSON) SpacedSessionID() int64 { return h.SessionID }
 
 // forYouHandoffs lists the unseen handoffs that deserve a card: the abandoned
 // ones and the silent completed ones, decided by the pure domain rule.
@@ -60,8 +61,8 @@ func handoffCardOf(h ports.UIUnseenHandoff, hm ports.UIForYouHandoffMetaRow) for
 		prevName = h.SessionCode
 	}
 	card := forYouHandoffJSON{
-		AbandonedAt: optionalTimeString(h.AbandonedAt),
-		DoneAt:      optionalTimeString(hm.DoneAt),
+		AbandonedAt: httpx.OptionalTimeString(h.AbandonedAt),
+		DoneAt:      httpx.OptionalTimeString(hm.DoneAt),
 		ID:          h.ID,
 		Previous:    forYouSessionRef{Code: h.SessionCode, ID: h.SessionID, Name: prevName},
 		Reason:      h.Reason,

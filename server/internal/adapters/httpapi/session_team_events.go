@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/ports"
 )
 
@@ -23,7 +24,7 @@ func (rt *Router) publishSessionTeamUIEvent(ctx context.Context, sessionIDs []in
 	payload, _ := json.Marshal(map[string]any{})
 	now := rt.deps.Clock.Now().UTC()
 	for _, teamID := range teams {
-		ch := UITeamEventChannel(teamID)
+		ch := httpx.UITeamEventChannel(teamID)
 		_ = rt.deps.EventBus.Publish(ctx, ch, ports.Event{
 			Channel:    ch,
 			Type:       eventType,

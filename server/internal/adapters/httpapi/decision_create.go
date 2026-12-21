@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -41,27 +42,27 @@ type decisionRequest struct {
 }
 
 func (rt *Router) handleCreateDecision(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
 	if !rt.requireMessagingService(w, r) {
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body decisionRequest
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	text := strings.TrimSpace(body.Text)
 	if text == "" || utf8.RuneCountInString(text) > 500 {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Decision text must be between 1 and 500 characters.",
 			"Provide a concise decision text.",
@@ -71,16 +72,16 @@ func (rt *Router) handleCreateDecision(w http.ResponseWriter, r *http.Request) {
 	}
 	th, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, true)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := app.CheckDecisionThreadState(th, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	actorAgentID, actorSessionID, authorName, err := rt.lookupDeckActor(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.CreateDecisionParity(r.Context(), actor, th, app.CreateDecisionParityInput{
@@ -93,7 +94,7 @@ func (rt *Router) handleCreateDecision(w http.ResponseWriter, r *http.Request) {
 		ActorSessionID: actorSessionID,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var speaker *decisionHumanSpeaker
@@ -104,7 +105,7 @@ func (rt *Router) handleCreateDecision(w http.ResponseWriter, r *http.Request) {
 			Name:   res.Speaker.Name,
 		}
 	}
-	WriteJSON(w, http.StatusCreated, decisionCreatedResponse{
+	httpx.WriteJSON(w, http.StatusCreated, decisionCreatedResponse{
 		Author:      authorName,
 		CreatedAt:   res.CreatedAt.Format(time.RFC3339Nano),
 		ID:          res.ID,

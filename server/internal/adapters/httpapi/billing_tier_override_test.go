@@ -47,7 +47,7 @@ func TestToolAccountBillingTierOverridePG17(t *testing.T) {
 		Version:       "test-override",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

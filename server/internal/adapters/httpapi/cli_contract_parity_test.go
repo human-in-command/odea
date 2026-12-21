@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -160,13 +161,13 @@ func TestCLIContractCapabilitiesMetricsAgeAndMachinesModels(t *testing.T) {
 	model := "claude-sonnet-4-6"
 	used := 50000
 	maxCtx := 200000
-	view, ok := buildSessionMetricsView(now, SessionMetricsInput{
+	view, ok := httpx.BuildSessionMetricsView(now, httpx.SessionMetricsInput{
 		Model:       &model,
 		AgentType:   "claude-code",
 		ContextUsed: &used,
 		ContextMax:  &maxCtx,
 		MeasuredAt:  &measured,
-	}).(sessionMetricsMeasured)
+	}).(httpx.SessionMetricsMeasured)
 	if !ok {
 		t.Fatalf("expected measured metrics view, got nil")
 	}

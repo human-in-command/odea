@@ -184,7 +184,7 @@ func (s *ProjectsService) writeSheetVersion(ctx context.Context, actor domain.Ac
 		References:       in.References,
 		ProjectKey:       in.ProjectKey,
 		AuthorKind:       authorKind,
-		AuthorLabel:      actorAuthorLabel(actor),
+		AuthorLabel:      domain.ActorAuthorLabel(actor),
 		AuthorAgentID:    authorAgentID,
 		AuthorSessionID:  authorSessionID,
 		AuthorMachine:    actor.MachineName,
@@ -203,10 +203,10 @@ func (s *ProjectsService) writeSheetVersion(ctx context.Context, actor domain.Ac
 	if authorKind != "human" {
 		supersede = []string{"dispute_unanswered"}
 	}
-	if _, err := s.repo.ResolveOpenAlertsForRepo(ctx, repo.ID, actorAuthorLabel(actor), "superseded", supersede, now); err != nil {
+	if _, err := s.repo.ResolveOpenAlertsForRepo(ctx, repo.ID, domain.ActorAuthorLabel(actor), "superseded", supersede, now); err != nil {
 		return err
 	}
-	if _, err := s.repo.ResolveOpenDriftsForRepo(ctx, repo.ID, actorAuthorLabel(actor), "sheet_updated", now); err != nil {
+	if _, err := s.repo.ResolveOpenDriftsForRepo(ctx, repo.ID, domain.ActorAuthorLabel(actor), "sheet_updated", now); err != nil {
 		return err
 	}
 	if alert := domain.DetectEditAlert(prev, created, now); alert != nil {
@@ -313,7 +313,7 @@ func (s *ProjectsService) VerifySheet(ctx context.Context, actor domain.Actor, r
 		)
 	}
 	now := s.clock.Now().UTC()
-	label := actorAuthorLabel(actor)
+	label := domain.ActorAuthorLabel(actor)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.repo.VerifyRepository(txCtx, repo.ID, label, now); err != nil {
 			return err
@@ -347,7 +347,7 @@ func (s *ProjectsService) DisputeSheet(ctx context.Context, actor domain.Actor, 
 		)
 	}
 	now := s.clock.Now().UTC()
-	if err := s.repo.MarkRepository(ctx, repo.ID, "disputed", cleanReason, actorAuthorLabel(actor), now); err != nil {
+	if err := s.repo.MarkRepository(ctx, repo.ID, "disputed", cleanReason, domain.ActorAuthorLabel(actor), now); err != nil {
 		return ProjectView{}, err
 	}
 	updated, err := s.repo.GetRepository(ctx, repo.ID)
@@ -416,7 +416,7 @@ func (s *ProjectsService) restoreVersion(ctx context.Context, actor domain.Actor
 	}
 	preflightOK := len(issues) == 0 && strings.TrimSpace(oldVer.Title) != ""
 	now := s.clock.Now().UTC()
-	label := actorAuthorLabel(actor)
+	label := domain.ActorAuthorLabel(actor)
 	note := strings.TrimSpace(reason)
 	if note == "" {
 		note = fmt.Sprintf("Restored from v%d", version)

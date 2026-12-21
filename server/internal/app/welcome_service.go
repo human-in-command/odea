@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -52,7 +53,7 @@ func (s *SessionService) GetWelcomeWithOptions(ctx context.Context, actor domain
 	if err != nil {
 		return WelcomeSheet{}, err
 	}
-	data.Birth = buildWelcomeBirth(launchAct, extras, detail.RelaunchState)
+	data.Birth = shared.BuildWelcomeBirth(launchAct, extras, detail.RelaunchState)
 	s.applyWelcomeBirthTaskContract(launchAct, &data)
 	if err := s.applyWelcomeInstallationCapabilities(ctx, detail, extras, &data); err != nil {
 		return WelcomeSheet{}, err
@@ -180,7 +181,7 @@ func (s *SessionService) applyWelcomeExtras(detail domain.SessionDetail, extras 
 	data.Session.RelaunchOf = extras.RelaunchOf
 	data.Session.RelaunchOfCode = extras.RelaunchOfCode
 	data.Session.Shell = extras.Shell
-	if osVal := extractSystemOS(extras.MachineSystem); osVal != "" {
+	if osVal := shared.ExtractSystemOS(extras.MachineSystem); osVal != "" {
 		data.Session.OS = &osVal
 	}
 	data.Session.EffectiveMode = welcomeEffectiveMode(detail, extras, now)
@@ -217,13 +218,13 @@ func (s *SessionService) applyWelcomeBirthTaskContract(launchAct *ports.WelcomeL
 
 func (s *SessionService) applyWelcomeInstallationCapabilities(ctx context.Context, detail domain.SessionDetail, extras ports.WelcomeSessionExtras, data *domain.WelcomeData) error {
 	// Tool & installation capabilities (gaps & stale files).
-	tool := resolveSessionTool(extras.SessionCapabilities, detail.AgentType)
+	tool := shared.ResolveSessionTool(extras.SessionCapabilities, detail.AgentType)
 	data.Gaps.Tool = tool
 	instCapsRaw, err := s.sessions.GetInstallationCapabilities(ctx, detail.MachineID, tool)
 	if err != nil {
 		return err
 	}
-	rawGaps, rawStale, repoPaths := parseInstallationCapabilities(instCapsRaw)
+	rawGaps, rawStale, repoPaths := shared.ParseInstallationCapabilities(instCapsRaw)
 	data.Gaps.Items = domain.FilterWelcomeGaps(rawGaps, string(data.Birth.Kind))
 	folder := detail.CWD
 	if folder == "" {
@@ -250,7 +251,7 @@ func (s *SessionService) applyWelcomeTail(ctx context.Context, actor domain.Acto
 	if err != nil {
 		return err
 	}
-	data.Threads = buildWelcomeThreads(threadRows, detail, now, s.location)
+	data.Threads = shared.BuildWelcomeThreads(threadRows, detail, now, s.location)
 	effectiveMode := data.Session.EffectiveMode
 
 	// Waiting requests + mark-received side effect.

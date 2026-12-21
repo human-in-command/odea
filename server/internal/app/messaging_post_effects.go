@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -247,7 +248,7 @@ func (s *MessagingService) validatePostSelfContainedQuestion(in PostMessageInput
 }
 
 // evaluatePostConduct evaluates write-time conduct rules for agent sessions.
-func (s *MessagingService) evaluatePostConduct(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind string, isReq bool, in PostMessageInput, humanRecipientIDs []int64, firstHumanHandle, content, summary string, now time.Time) ([]domain.ConductReminder, postConductCapture, error) {
+func (s *MessagingService) evaluatePostConduct(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind string, isReq bool, in PostMessageInput, humanRecipientIDs []int64, firstHumanHandle, content, summary string, now time.Time) ([]domain.ConductReminder, shared.PostConductCapture, error) {
 	conductLimit := 20
 	if s.conduct.JournalRefuseAt+5 > conductLimit {
 		conductLimit = s.conduct.JournalRefuseAt + 5
@@ -257,7 +258,7 @@ func (s *MessagingService) evaluatePostConduct(txCtx context.Context, actor doma
 	}
 	recent, cErr := s.repo.ListRecentMessagesForConduct(txCtx, th.ID, conductLimit)
 	if cErr != nil {
-		return nil, postConductCapture{}, cErr
+		return nil, shared.PostConductCapture{}, cErr
 	}
 	cAuthor := domain.ConductAuthor{
 		AgentID:   &author.agentID,
@@ -266,7 +267,7 @@ func (s *MessagingService) evaluatePostConduct(txCtx context.Context, actor doma
 	isQuestionForHuman := isReq && (len(in.Options) > 0 || len(humanRecipientIDs) > 0)
 	run := domain.JournalRunMessages(recent, cAuthor, now, conductLimit, isQuestionForHuman)
 	if domain.JournalRefused(run, s.conduct.JournalRefuseAt) {
-		return nil, postConductCapture{}, domain.InvalidInput(
+		return nil, shared.PostConductCapture{}, domain.InvalidInput(
 			domain.CodeJournalRefused,
 			fmt.Sprintf("%d messages in a row without an answer: Odea is a channel, not a diary.", run),
 			"Wait for an answer from another participant before posting again; operational logs belong in the changelog or ticket.",
@@ -282,7 +283,7 @@ func (s *MessagingService) evaluatePostConduct(txCtx context.Context, actor doma
 	contentLen := utf8.RuneCountInString(content)
 	longRem, hasHumanParticipant, pErr := s.evaluateLongReminder(txCtx, th.ID, kind, contentLen, summary != "")
 	if pErr != nil {
-		return nil, postConductCapture{}, pErr
+		return nil, shared.PostConductCapture{}, pErr
 	}
 	journalRem := domain.JournalReminder(run, s.conduct.JournalThreshold)
 	burstRem := domain.BurstReminder(domain.SecondsForBurst(recent, cAuthor, now, kind, isQuestionForHuman), s.conduct.BurstWindowSec)
@@ -292,26 +293,26 @@ func (s *MessagingService) evaluatePostConduct(txCtx context.Context, actor doma
 	if len(conductReminders) > 0 {
 		winnerRule = conductReminders[0].Rule
 	}
-	capture := postConductCapture{
-		evaluated:           true,
-		agentID:             author.agentID,
-		sessionID:           author.sessionID,
-		ownerUserID:         resolveOwnerID(th.OwnerUserID, actor.UserID),
-		threadID:            th.ID,
-		kind:                kind,
-		contentLen:          contentLen,
-		hasOptions:          len(in.Options) > 0,
-		openQuestion:        in.Question,
-		isQuestionForHuman:  isQuestionForHuman,
-		run:                 run,
-		gapSec:              domain.SecondsSinceAuthorLastMessage(recent, cAuthor, now),
-		prevChars:           domain.PrevAuthorMessageChars(recent, cAuthor),
-		winnerRule:          winnerRule,
-		alsoTriggered:       domain.AlsoTriggeredConductRules(winnerRule, poorQ, longRem, journalRem, burstRem, goalRem),
-		isLongWithSummary:   hasHumanParticipant && kind == domain.MessageKindMessage && s.conduct.LongOver > 0 && contentLen > s.conduct.LongOver && summary != "",
-		isGoodHumanQuestion: isReq && len(humanRecipientIDs) > 0 && (len(in.RequestRecipients) > 0 || in.Question) && poorQ == nil,
-		journalWaited:       run == 1 && journalRem == nil,
-		burstFollowed:       domain.CountsAsBurstFollowUp(recent, cAuthor, now, kind, isQuestionForHuman, s.conduct.BurstWindowSec),
+	capture := shared.PostConductCapture{
+		Evaluated:           true,
+		AgentID:             author.agentID,
+		SessionID:           author.sessionID,
+		OwnerUserID:         shared.ResolveOwnerID(th.OwnerUserID, actor.UserID),
+		ThreadID:            th.ID,
+		Kind:                kind,
+		ContentLen:          contentLen,
+		HasOptions:          len(in.Options) > 0,
+		OpenQuestion:        in.Question,
+		IsQuestionForHuman:  isQuestionForHuman,
+		Run:                 run,
+		GapSec:              domain.SecondsSinceAuthorLastMessage(recent, cAuthor, now),
+		PrevChars:           domain.PrevAuthorMessageChars(recent, cAuthor),
+		WinnerRule:          winnerRule,
+		AlsoTriggered:       domain.AlsoTriggeredConductRules(winnerRule, poorQ, longRem, journalRem, burstRem, goalRem),
+		IsLongWithSummary:   hasHumanParticipant && kind == domain.MessageKindMessage && s.conduct.LongOver > 0 && contentLen > s.conduct.LongOver && summary != "",
+		IsGoodHumanQuestion: isReq && len(humanRecipientIDs) > 0 && (len(in.RequestRecipients) > 0 || in.Question) && poorQ == nil,
+		JournalWaited:       run == 1 && journalRem == nil,
+		BurstFollowed:       domain.CountsAsBurstFollowUp(recent, cAuthor, now, kind, isQuestionForHuman, s.conduct.BurstWindowSec),
 	}
 	return conductReminders, capture, nil
 }

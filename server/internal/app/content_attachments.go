@@ -9,6 +9,7 @@ import (
 	"path"
 	"strings"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -101,7 +102,7 @@ func (s *ContentService) UploadAttachment(ctx context.Context, actor domain.Acto
 	// Never trust client-supplied Content-Type: detect strictly from magic bytes / UTF-8 text.
 	contentType := domain.DetectAttachmentContentType(header)
 
-	keyRand, err := randomHex(16)
+	keyRand, err := shared.RandomHex(16)
 	if err != nil {
 		return domain.Attachment{}, err
 	}

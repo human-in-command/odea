@@ -1,15 +1,16 @@
 package httpapi
 
-// The served event reads the role of each session under the field names of the
-// typed shape, whatever field names the stored row used (#1163): one agent, two
-// sessions, each side keeps its own role.
-
 import (
 	"encoding/json"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
+
+// The served event reads the role of each session under the field names of the
+// typed shape, whatever field names the stored row used (#1163): one agent, two
+// sessions, each side keeps its own role.
 
 // serveLine reads a stored row the way applyEvent does and returns the served data.
 func serveLine(t *testing.T, event string, stored map[string]any, viewer int64, roles map[int64]string) map[string]any {
@@ -19,11 +20,11 @@ func serveLine(t *testing.T, event string, stored map[string]any, viewer int64, 
 		t.Fatal(err)
 	}
 	m := domain.Message{ID: 11, Kind: domain.MessageKindSystem, Event: event, Content: lineHandle + " line", EventData: raw}
-	agentsMap := map[int64]agentIdentityRow{7: lineIdent(42)}
+	agentsMap := map[int64]httpx.AgentIdentityRow{7: lineIdent(42)}
 	masks := masksForSystemMessage(m, nil, viewer, agentsMap, sessionRows(roles))
 	var rawMap any
 	_ = json.Unmarshal(raw, &rawMap)
-	_, data := normalizeSystemEvent(event, rawMap, m.Content, "")
+	_, data := httpx.NormalizeSystemEvent(event, rawMap, m.Content, "")
 	return sanitizeSystemEventDataWithMasks(data, masks)
 }
 

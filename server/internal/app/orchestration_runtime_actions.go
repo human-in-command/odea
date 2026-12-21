@@ -324,7 +324,7 @@ func (s *OrchestrationService) SetSessionEffort(ctx context.Context, actor domai
 	paramsJSON, _ := json.Marshal(map[string]any{
 		"machine_id":  sess.MachineID,
 		"session_id":  sess.ID,
-		"tool":        inferSessionTool(sess.Adapter, sess.AgentType),
+		"tool":        domain.InferSessionTool(sess.Adapter, sess.AgentType),
 		"session_key": sess.SessionKey,
 		"reasoning":   level,
 	})
@@ -411,7 +411,7 @@ func (s *OrchestrationService) applyDeliverySecret(it *domain.DeliveryItem) {
 	if s.secretKeys == nil {
 		return
 	}
-	plain, err := domain.OpenSecret(*s.secretKeys, secretAAD(it.ThreadID), sec.Envelope)
+	plain, err := domain.OpenSecret(*s.secretKeys, domain.SecretAAD(it.ThreadID), sec.Envelope)
 	if err != nil {
 		return
 	}

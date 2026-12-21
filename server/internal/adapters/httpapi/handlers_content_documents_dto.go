@@ -3,6 +3,7 @@ package httpapi
 import (
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -58,8 +59,8 @@ type documentListResponse struct {
 
 type documentDetailResponse struct {
 	documentResponse
-	HumanState documentHumanState `json:"human_state"`
-	Refs       *textRefsResponse  `json:"refs,omitempty"`
+	HumanState documentHumanState      `json:"human_state"`
+	Refs       *httpx.TextRefsResponse `json:"refs,omitempty"`
 }
 
 type documentReplaceResponse struct {
@@ -82,11 +83,11 @@ func documentToJSON(d domain.Document, includeContent bool) documentResponse {
 		Author:     actorIdentityToJSON(d.Author),
 		Audience:   domain.DocumentAudience(d.Audience),
 		Pinned:     d.PinnedAt != nil,
-		PinnedAt:   optionalTimeString(d.PinnedAt),
-		PinnedBy:   optionalString(d.PinnedBy),
+		PinnedAt:   httpx.OptionalTimeString(d.PinnedAt),
+		PinnedBy:   httpx.OptionalString(d.PinnedBy),
 		CreatedAt:  d.CreatedAt.UTC().Format(time.RFC3339Nano),
-		ArchivedAt: optionalTimeString(d.ArchivedAt),
-		ArchivedBy: optionalString(d.ArchivedBy),
+		ArchivedAt: httpx.OptionalTimeString(d.ArchivedAt),
+		ArchivedBy: httpx.OptionalString(d.ArchivedBy),
 		SecretLike: []string{},
 	}
 	if includeContent {
@@ -97,7 +98,7 @@ func documentToJSON(d domain.Document, includeContent bool) documentResponse {
 }
 
 func documentHumanStateJSON(humanName string) documentHumanState {
-	return documentHumanState{Human: optionalString(humanName), State: "new"}
+	return documentHumanState{Human: httpx.OptionalString(humanName), State: "new"}
 }
 
 // applyDocumentPreview copies the deck preview onto a list item, keeping an empty

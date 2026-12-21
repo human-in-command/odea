@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -16,14 +17,14 @@ import (
 func TestSessionAnswerJSONWire(t *testing.T) {
 	t.Parallel()
 	ts := time.Date(2026, 12, 19, 14, 0, 0, 0, time.UTC)
-	assertSameWire(t, "will answer", nil, sessionAnswerJSON(domain.SessionAnswer{State: "listening"}))
+	assertSameWire(t, "will answer", nil, httpx.SessionAnswerJSON(domain.SessionAnswer{State: "listening"}))
 	assertSameWire(t, "suspended",
 		map[string]any{"reason": "subscription_suspended", "until": nil},
-		sessionAnswerJSON(domain.SessionAnswer{State: domain.SessionStateWillNotAnswer, Reason: domain.AnswerReasonSubscriptionSuspended}),
+		httpx.SessionAnswerJSON(domain.SessionAnswer{State: domain.SessionStateWillNotAnswer, Reason: domain.AnswerReasonSubscriptionSuspended}),
 	)
 	assertSameWire(t, "paused until",
 		map[string]any{"reason": "subscription_paused", "until": ts.UTC().Format(time.RFC3339Nano)},
-		sessionAnswerJSON(domain.SessionAnswer{State: domain.SessionStateWillNotAnswer, Reason: domain.AnswerReasonSubscriptionPaused, Until: &ts}),
+		httpx.SessionAnswerJSON(domain.SessionAnswer{State: domain.SessionStateWillNotAnswer, Reason: domain.AnswerReasonSubscriptionPaused, Until: &ts}),
 	)
 }
 
@@ -34,7 +35,7 @@ func TestSessionActivityViewWire(t *testing.T) {
 	actAt := now.Add(-10 * time.Second)
 	caps := []byte(`{"present":{"odea/session.activity.read":{"reliability":"observed"}}}`)
 
-	actNil, busyNil := buildSessionActivityView(now, nil, nil, caps)
+	actNil, busyNil := httpx.BuildSessionActivityView(now, nil, nil, caps)
 	assertSameWire(t, "nil presence", nil, actNil)
 	if busyNil {
 		t.Fatal("expected not busy for nil presence")
@@ -47,7 +48,7 @@ func TestSessionActivityViewWire(t *testing.T) {
 		ActivityAt:     &actAt,
 		LastSeenAt:     actAt,
 	}
-	act, busy := buildSessionActivityView(now, nil, pres, caps)
+	act, busy := httpx.BuildSessionActivityView(now, nil, pres, caps)
 	if !busy {
 		t.Fatal("expected busy for working presence")
 	}
@@ -68,7 +69,7 @@ func TestSessionActivityViewWire(t *testing.T) {
 		ActivityAt:     &staleAt,
 		LastSeenAt:     staleAt,
 	}
-	actStale, _ := buildSessionActivityView(now, nil, presStale, nil)
+	actStale, _ := httpx.BuildSessionActivityView(now, nil, presStale, nil)
 	formerStale := map[string]any{
 		"state":       "unknown",
 		"detail":      nil,
@@ -133,22 +134,22 @@ func TestStructuralSessionLiveState(t *testing.T) {
 	fresh := now.Add(-10 * time.Second)
 	inTurn := true
 
-	if got := structuralSessionLiveState(now, sessionLiveStateInput{Hibernated: true}); got != "hibernated" {
+	if got := httpx.StructuralSessionLiveState(now, httpx.SessionLiveStateInput{Hibernated: true}); got != "hibernated" {
 		t.Fatalf("hibernated = %q", got)
 	}
-	if got := structuralSessionLiveState(now, sessionLiveStateInput{Hibernated: true, HasDisconnection: true}); got != "unreachable" {
+	if got := httpx.StructuralSessionLiveState(now, httpx.SessionLiveStateInput{Hibernated: true, HasDisconnection: true}); got != "unreachable" {
 		t.Fatalf("hibernated+disconnected = %q", got)
 	}
-	if got := structuralSessionLiveState(now, sessionLiveStateInput{EndedAt: &fresh}); got != "ended" {
+	if got := httpx.StructuralSessionLiveState(now, httpx.SessionLiveStateInput{EndedAt: &fresh}); got != "ended" {
 		t.Fatalf("ended = %q", got)
 	}
-	if got := structuralSessionLiveState(now, sessionLiveStateInput{Presence: &ports.SessionPresence{InTurn: &inTurn}}); got != "busy" {
+	if got := httpx.StructuralSessionLiveState(now, httpx.SessionLiveStateInput{Presence: &ports.SessionPresence{InTurn: &inTurn}}); got != "busy" {
 		t.Fatalf("busy = %q", got)
 	}
-	if got := structuralSessionLiveState(now, sessionLiveStateInput{Deliverer: &conn, HeartbeatAt: &fresh}); got != "listening" {
+	if got := httpx.StructuralSessionLiveState(now, httpx.SessionLiveStateInput{Deliverer: &conn, HeartbeatAt: &fresh}); got != "listening" {
 		t.Fatalf("listening = %q", got)
 	}
-	if got := structuralSessionLiveState(now, sessionLiveStateInput{InactiveAfterMin: 5}); got != "inactive" {
+	if got := httpx.StructuralSessionLiveState(now, httpx.SessionLiveStateInput{InactiveAfterMin: 5}); got != "inactive" {
 		t.Fatalf("inactive = %q", got)
 	}
 }

@@ -58,7 +58,7 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		Version:       "0.2.0-test",
 		Clock:         clk,
 		ReadyCheck:    pool.Ping,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
 		Sessions:      sessionSvc,

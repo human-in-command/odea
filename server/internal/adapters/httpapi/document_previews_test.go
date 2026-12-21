@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -170,7 +171,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 	var logBuf bytes.Buffer
 	rt := &Router{
 		deps: Dependencies{
-			DB:        pool,
+			DBReady:   true,
 			Content:   contentSvc,
 			Messaging: msgSvc,
 			EventBus:  bus,
@@ -197,7 +198,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 		rec := httptest.NewRecorder()
 		rt.mux.ServeHTTP(rec, req)
 		return rec
@@ -206,7 +207,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 	postBinary := func(path string, actor domain.Actor, contentType string, data []byte) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(data))
 		req.Header.Set("Content-Type", contentType)
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 		rec := httptest.NewRecorder()
 		rt.mux.ServeHTTP(rec, req)
 		return rec

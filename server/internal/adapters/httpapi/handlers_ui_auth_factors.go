@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // uiAuthFactorItem is one item of GET /api/v3/ui/auth-factors: either a
@@ -60,7 +62,7 @@ func authFactorItem(id int64, kind string, label *string, rawData []byte, create
 		item.LastUsedAt = &s
 	}
 	if kind == "passkey" {
-		l := derefStrPtr(label)
+		l := httpx.DerefStrPtr(label)
 		item.Label = &l
 		s := passkeyBackedUp(rawData)
 		item.Synced = &s
@@ -84,14 +86,14 @@ func passkeyBackedUp(rawData []byte) bool {
 func (rt *Router) handleUIAuthFactors(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]uiAuthFactorItem, 0)
 	if rt.deps.UI != nil {
 		factors, err := rt.deps.UI.ListAuthFactors(r.Context(), actor)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		for _, f := range factors {
@@ -106,7 +108,7 @@ func (rt *Router) handleUIAuthFactors(w http.ResponseWriter, r *http.Request) {
 	if !passkeysAvail && strings.TrimSpace(rt.deps.PasskeyRPID) == "" {
 		domainVal = ""
 	}
-	WriteJSON(w, http.StatusOK, uiAuthFactorsResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiAuthFactorsResponse{
 		Items:             items,
 		PasskeysAvailable: passkeysAvail,
 		Domain:            domainVal,

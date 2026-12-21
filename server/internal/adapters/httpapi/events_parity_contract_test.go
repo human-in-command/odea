@@ -1,6 +1,10 @@
 package httpapi
 
-import "testing"
+import (
+	"testing"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+)
 
 func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 	t.Run("handoff invited event preserves releve, ancienne, handoff_id, and trigger", func(t *testing.T) {
@@ -15,7 +19,7 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 			"context":                312000,
 			"threshold":              300000,
 		}
-		ev, norm := normalizeSystemEvent("invited", raw, "handoff: claude-code@host-a#old12 handed over to claude-code@host-a#new34", "")
+		ev, norm := httpx.NormalizeSystemEvent("invited", raw, "handoff: claude-code@host-a#old12 handed over to claude-code@host-a#new34", "")
 		if ev != "invited" || norm == nil {
 			t.Fatalf("handoff invited event was stripped: ev=%q norm=%v", ev, norm)
 		}
@@ -46,7 +50,7 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 			"predecessor": "claude-code@host-a#Worker",
 			"trigger":     "hibernate",
 		}
-		ev, norm := normalizeSystemEvent("invited", depRaw, "handoff: claude-code@host-a#Worker deposited its handoff note (automatic warm hibernation, woken automatically by the next message)", "")
+		ev, norm := httpx.NormalizeSystemEvent("invited", depRaw, "handoff: claude-code@host-a#Worker deposited its handoff note (automatic warm hibernation, woken automatically by the next message)", "")
 		if ev != "invited" || norm == nil {
 			t.Fatalf("note_deposited event was stripped: ev=%q norm=%v", ev, norm)
 		}
@@ -62,7 +66,7 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 			"predecessor": "claude-code@host-a#Worker",
 			"action_id":   99,
 		}
-		ev2, norm2 := normalizeSystemEvent("invited", launchRaw, "handoff: successor launched for claude-code@host-a#Worker", "")
+		ev2, norm2 := httpx.NormalizeSystemEvent("invited", launchRaw, "handoff: successor launched for claude-code@host-a#Worker", "")
 		if ev2 != "invited" || norm2 == nil {
 			t.Fatalf("launch_requested event was stripped: ev=%q norm=%v", ev2, norm2)
 		}
@@ -80,7 +84,7 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 			"window":      "5h",
 			"utilization": 98,
 		}
-		ev, norm := normalizeSystemEvent("invited", raw, "credit exhausted", "")
+		ev, norm := httpx.NormalizeSystemEvent("invited", raw, "credit exhausted", "")
 		if ev != "invited" || norm == nil {
 			t.Fatalf("credit_exhausted event was stripped: ev=%q norm=%v", ev, norm)
 		}
@@ -92,7 +96,7 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 
 	t.Run("zdr line keeps its fields for the interface", func(t *testing.T) {
 		raw := map[string]any{"by": "zdr", "subscription": "anthropic", "label": "Claude Code", "client": false}
-		ev, norm := normalizeSystemEvent("invited", raw, "Claude Code is not ZDR", "")
+		ev, norm := httpx.NormalizeSystemEvent("invited", raw, "Claude Code is not ZDR", "")
 		z, _ := norm["zdr"].(map[string]any)
 		if ev != "invited" || norm["cause"] != "zdr" || z["label"] != "Claude Code" {
 			t.Fatalf("zdr line was stripped: ev=%q norm=%v", ev, norm)
@@ -107,7 +111,7 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 			"action":     42,
 			"session_id": 555,
 		}
-		ev, norm := normalizeSystemEvent("joined", raw, "joined: session spawned by operator@odea (claude-code@host-a#spw99)", "operator@odea")
+		ev, norm := httpx.NormalizeSystemEvent("joined", raw, "joined: session spawned by operator@odea (claude-code@host-a#spw99)", "operator@odea")
 		if ev != "joined" || norm == nil {
 			t.Fatalf("launch joined event was stripped: ev=%q norm=%v", ev, norm)
 		}
@@ -121,21 +125,21 @@ func TestNormalizeSystemEvent_GoContractPreserved(t *testing.T) {
 	})
 
 	t.Run("removed session ended, muted, and unknown cause by the system", func(t *testing.T) {
-		ev, norm := normalizeSystemEvent("removed", map[string]any{
+		ev, norm := httpx.NormalizeSystemEvent("removed", map[string]any{
 			"auto": true, "cause": "session_terminee", "par": "systeme", "retire": "a@m#C29",
 		}, "a@m#C29 a quitté le fil : session terminée", "")
 		if ev != "removed" || norm == nil || norm["cause"] != "session_ended" || norm["removed"] != "a@m#C29" {
 			t.Fatalf("session_terminee got (%q, %#v)", ev, norm)
 		}
 
-		ev2, norm2 := normalizeSystemEvent("removed", map[string]any{
+		ev2, norm2 := httpx.NormalizeSystemEvent("removed", map[string]any{
 			"cause": "sourdine", "par": "systeme", "quitte": true, "retire": "a@m#C12",
 		}, "a@m#C12 a quitté le fil", "")
 		if ev2 != "removed" || norm2 == nil || norm2["cause"] != "muted" || norm2["removed"] != "a@m#C12" {
 			t.Fatalf("sourdine got (%q, %#v)", ev2, norm2)
 		}
 
-		ev3, norm3 := normalizeSystemEvent("removed", map[string]any{
+		ev3, norm3 := httpx.NormalizeSystemEvent("removed", map[string]any{
 			"cause": "unknown_cause", "par": "systeme", "retire": "a@m#C1",
 		}, "", "")
 		if ev3 != "removed" || norm3 == nil || norm3["removed"] != "a@m#C1" {

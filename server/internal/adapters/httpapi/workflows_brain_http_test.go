@@ -46,7 +46,7 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 		Version:       "test-wf",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

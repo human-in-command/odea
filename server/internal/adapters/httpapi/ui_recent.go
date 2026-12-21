@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -102,7 +103,7 @@ func recentCursorFrom(r *http.Request, now time.Time) recentCursor {
 	}
 	// since_s (clamped to 60s) seeds a cold start: with no cursor, return the
 	// messages of the last few seconds so live traffic shows up right away.
-	sinceS := min(queryInt(r, "since_s", 0), recentColdStartMax)
+	sinceS := min(httpx.QueryInt(r, "since_s", 0), recentColdStartMax)
 	if sinceS > 0 && c.afterID == 0 {
 		t := now.Add(-time.Duration(sinceS) * time.Second)
 		c.since = &t
@@ -128,11 +129,11 @@ func (rt *Router) loadRecentItems(ctx context.Context, actor domain.Actor, c rec
 	}
 	var foreignIDs []int64
 	for _, row := range list {
-		if row.External && row.AgentID > 0 && !isHumanAgentType(row.AgentType) && !domain.IsGuestAgentType(row.AgentType) {
+		if row.External && row.AgentID > 0 && !httpx.IsHumanAgentType(row.AgentType) && !domain.IsGuestAgentType(row.AgentType) {
 			foreignIDs = append(foreignIDs, row.AgentID)
 		}
 	}
-	pubNames := rt.resolvePublicAgentNames(ctx, foreignIDs, nil)
+	pubNames := rt.reads().ResolvePublicAgentNames(ctx, foreignIDs, nil)
 	for _, row := range list {
 		items = append(items, recentItemOf(row, pubNames))
 	}
@@ -161,7 +162,7 @@ func recentItemOf(row ports.UIRecentMessageRow, pubNames map[int64]domain.Public
 	if !row.External {
 		return item
 	}
-	if row.AgentID > 0 && !isHumanAgentType(row.AgentType) && !domain.IsGuestAgentType(row.AgentType) {
+	if row.AgentID > 0 && !httpx.IsHumanAgentType(row.AgentType) && !domain.IsGuestAgentType(row.AgentType) {
 		pn, ok := pubNames[row.AgentID]
 		if !ok {
 			pn = domain.ResolvePublicAgentName(domain.PublicAgentNameInput{AgentType: row.AgentType})
@@ -224,7 +225,7 @@ func (rt *Router) activityRevision(ctx context.Context, userID int64, now time.T
 	}
 	var presMap map[int64]ports.SessionPresence
 	if rt.deps.Orchestration != nil && len(openSIDs) > 0 {
-		presMap = rt.deps.Orchestration.GetSessionPresences(ctx, openSIDs)
+		presMap = httpx.GetSessionPresences(ctx, rt.deps.Ephemeral, openSIDs)
 	}
 	parts := make([]string, 0, len(openSIDs))
 	for _, sid := range openSIDs {
@@ -241,7 +242,7 @@ func (rt *Router) activityRevision(ctx context.Context, userID int64, now time.T
 // presence; a stale or unreadable activity stays "unknown".
 func sessionActivityParts(now time.Time, p ports.SessionPresence) (state, detail, turn string) {
 	state, turn = "unknown", "0"
-	actObj, inTurn := buildSessionActivityView(now, nil, &p, nil)
+	actObj, inTurn := httpx.BuildSessionActivityView(now, nil, &p, nil)
 	if actObj != nil && actObj.State != "" && !actObj.Stale {
 		state = string(actObj.State)
 		if actObj.Detail != nil {

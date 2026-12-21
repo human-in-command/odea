@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -23,22 +24,22 @@ func TestThreadListJSONWireShape(t *testing.T) {
 
 	type partCase struct {
 		p     domain.ThreadParticipant
-		ident agentIdentityRow
-		si    *sessionRuntimeRow
+		ident httpx.AgentIdentityRow
+		si    *httpx.SessionRuntimeRow
 	}
 	parts := map[string]partCase{
 		"own_session": {domain.ThreadParticipant{AgentID: 5, SessionID: &sid, Role: "member", AgentName: "a", AgentType: "claude", MachineName: "m1", OwnerUserID: own},
-			agentIdentityRow{Handle: "a@m1", Name: "a", Repo: "odea", OwnerUserID: own, AgentType: "claude"},
-			&sessionRuntimeRow{code: "k3", role: " lead ", toolAccountID: &tool, provider: " anthropic ", accountLabel: "Pro", model: s(" opus "), presence: &ports.SessionPresence{Presence: "busy", PresenceNote: "n", PresenceAt: &at}}},
+			httpx.AgentIdentityRow{Handle: "a@m1", Name: "a", Repo: "odea", OwnerUserID: own, AgentType: "claude"},
+			&httpx.SessionRuntimeRow{Code: "k3", Role: " lead ", ToolAccountID: &tool, Provider: " anthropic ", AccountLabel: "Pro", Model: s(" opus "), Presence: &ports.SessionPresence{Presence: "busy", PresenceNote: "n", PresenceAt: &at}}},
 		"own_blank": {domain.ThreadParticipant{AgentID: 5, SessionID: &sid, Role: "member", AgentName: "a", AgentType: "claude", MachineName: "m1", OwnerUserID: own},
-			agentIdentityRow{OwnerUserID: own}, &sessionRuntimeRow{provider: "  ", model: s(" ")}},
-		"own_nosession": {domain.ThreadParticipant{AgentID: 5, Role: "owner", AgentName: "a", AgentType: "claude", MachineName: "m1", OwnerUserID: own}, agentIdentityRow{Repo: "r", OwnerUserID: own}, nil},
-		"human":         {domain.ThreadParticipant{AgentID: 6, Role: "member", AgentName: "louis", AgentType: "human", MachineName: "odea", OwnerUserID: own}, agentIdentityRow{Name: "louis", AgentType: "human", OwnerUserID: own}, nil},
+			httpx.AgentIdentityRow{OwnerUserID: own}, &httpx.SessionRuntimeRow{Provider: "  ", Model: s(" ")}},
+		"own_nosession": {domain.ThreadParticipant{AgentID: 5, Role: "owner", AgentName: "a", AgentType: "claude", MachineName: "m1", OwnerUserID: own}, httpx.AgentIdentityRow{Repo: "r", OwnerUserID: own}, nil},
+		"human":         {domain.ThreadParticipant{AgentID: 6, Role: "member", AgentName: "louis", AgentType: "human", MachineName: "odea", OwnerUserID: own}, httpx.AgentIdentityRow{Name: "louis", AgentType: "human", OwnerUserID: own}, nil},
 		"foreign": {domain.ThreadParticipant{AgentID: 7, SessionID: &sid, Role: "member", AgentName: "x", AgentType: "codex", MachineName: "m9", OwnerUserID: 2},
-			agentIdentityRow{Handle: "x@m9", Name: "x", PublicName: "Pub", PublicNameSource: "agent", OwnerDisplayName: "Zed", PublicRef: "ref1", OwnerUserID: 2, AgentType: "codex"},
-			&sessionRuntimeRow{code: "zz", role: "r", toolAccountID: &tool, provider: "p", presence: &ports.SessionPresence{Presence: "away", PresenceNote: "hide"}}},
-		"foreign_bare":  {domain.ThreadParticipant{AgentID: 7, Role: "member", AgentName: "x", AgentType: "codex", MachineName: "m9", OwnerUserID: 2}, agentIdentityRow{OwnerUserID: 2}, nil},
-		"foreign_human": {domain.ThreadParticipant{AgentID: 8, Role: "member", AgentName: "h", AgentType: "human", MachineName: "odea", OwnerUserID: 2}, agentIdentityRow{OwnerUserID: 2, AgentType: "human"}, nil},
+			httpx.AgentIdentityRow{Handle: "x@m9", Name: "x", PublicName: "Pub", PublicNameSource: "agent", OwnerDisplayName: "Zed", PublicRef: "ref1", OwnerUserID: 2, AgentType: "codex"},
+			&httpx.SessionRuntimeRow{Code: "zz", Role: "r", ToolAccountID: &tool, Provider: "p", Presence: &ports.SessionPresence{Presence: "away", PresenceNote: "hide"}}},
+		"foreign_bare":  {domain.ThreadParticipant{AgentID: 7, Role: "member", AgentName: "x", AgentType: "codex", MachineName: "m9", OwnerUserID: 2}, httpx.AgentIdentityRow{OwnerUserID: 2}, nil},
+		"foreign_human": {domain.ThreadParticipant{AgentID: 8, Role: "member", AgentName: "h", AgentType: "human", MachineName: "odea", OwnerUserID: 2}, httpx.AgentIdentityRow{OwnerUserID: 2, AgentType: "human"}, nil},
 	}
 	cases := map[string]any{}
 	for name, c := range parts {

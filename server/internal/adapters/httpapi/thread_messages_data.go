@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -113,11 +114,11 @@ func decodeEvidenceSlice(raw []byte) []messageEvidenceJSON {
 // the empty defaults the wire shape needs.
 func decodeMessageExtraJSON(ex *messageExtra, evRaw, secRaw, optRaw, evtRaw []byte) {
 	ex.evidence = decodeEvidenceSlice(evRaw)
-	ex.secretLike = decodeStringSlice(secRaw)
-	ex.options = canonicalRawJSON(optRaw)
+	ex.secretLike = httpx.DecodeStringSlice(secRaw)
+	ex.options = httpx.CanonicalRawJSON(optRaw)
 	if len(evtRaw) > 0 {
 		ex.eventDataRaw = append([]byte(nil), evtRaw...)
-		ex.eventData = canonicalRawJSON(evtRaw)
+		ex.eventData = httpx.CanonicalRawJSON(evtRaw)
 	}
 }
 
@@ -182,7 +183,7 @@ func (rt *Router) loadMessageExtras(ctx context.Context, actor domain.Actor, thr
 // lacked, and adds them to the page's.
 func (rt *Router) loadExtraIdentities(ctx context.Context, actor domain.Actor, threadID int64, needs messageExtraNeeds, d *messagesPageData) {
 	if len(needs.handles) > 0 || len(needs.bareNames) > 0 {
-		for _, aid := range rt.resolveThreadAgentIDsByRefs(ctx, threadID, needs.handles, needs.bareNames) {
+		for _, aid := range rt.reads().ResolveThreadAgentIDsByRefs(ctx, threadID, needs.handles, needs.bareNames) {
 			if _, ok := d.agentsMap[aid]; !ok {
 				needs.agents = append(needs.agents, aid)
 			}
@@ -191,7 +192,7 @@ func (rt *Router) loadExtraIdentities(ctx context.Context, actor domain.Actor, t
 	if len(needs.agents) == 0 && len(needs.sessions) == 0 {
 		return
 	}
-	moreAgents, moreSess := rt.lookupAgentIdentities(ctx, actor.UserID, needs.agents, needs.sessions)
+	moreAgents, moreSess := rt.reads().LookupAgentIdentities(ctx, actor.UserID, needs.agents, needs.sessions)
 	for k, v := range moreAgents {
 		d.agentsMap[k] = v
 	}
@@ -215,7 +216,7 @@ func (rt *Router) loadMessageSecrets(ctx context.Context, threadID int64, d *mes
 				st = domain.MessageSecretStateErased
 			}
 			sObj := messageSecretResponse{
-				ErasedAt:   nullableTimeStr(r.ErasedAt),
+				ErasedAt:   httpx.NullableTimeStr(r.ErasedAt),
 				ExpiresAt:  r.ExpiresAt.UTC().Format(time.RFC3339Nano),
 				Reason:     r.ErasedReason,
 				Received:   r.GotCnt,
@@ -231,7 +232,7 @@ func (rt *Router) loadMessageSecrets(ctx context.Context, threadID int64, d *mes
 // loadThreadReactions fills, for operator views, the full-thread reactions
 // map, so incremental polls (?after=) do not wipe existing reactions when the
 // page is empty.
-func (rt *Router) loadThreadReactions(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]agentIdentityRow, reactionsMap map[string][]reactionGroupJSON) {
+func (rt *Router) loadThreadReactions(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow, reactionsMap map[string][]reactionGroupJSON) {
 	if actor.Kind != domain.ActorSession && rt.deps.Messaging != nil {
 		if rows, err := rt.deps.Messaging.ListThreadReactionsRaw(ctx, threadID); err == nil {
 			byMsg := make(map[int64][]domain.Reaction)
@@ -239,7 +240,7 @@ func (rt *Router) loadThreadReactions(ctx context.Context, actor domain.Actor, t
 				byMsg[rx.MessageID] = append(byMsg[rx.MessageID], rx)
 			}
 			for mid, list := range byMsg {
-				maskedRx := maskReactionsForViewer(list, actor.UserID, agentsMap)
+				maskedRx := httpx.MaskReactionsForViewer(list, actor.UserID, agentsMap)
 				reactionsMap[strconv.FormatInt(mid, 10)] = reactionGroupsToJSON(domain.GroupReactions(maskedRx, actor))
 			}
 		}

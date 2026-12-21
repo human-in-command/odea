@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -14,17 +15,17 @@ import (
 func (rt *Router) handleUIRecent(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	contextMode, err := rt.contextModeParam(r)
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	payload := rt.buildUIRecentJSON(r.Context(), actor, r)
 	rt.filterRecentByContext(r.Context(), actor.UserID, &payload, contextMode)
-	WriteJSON(w, http.StatusOK, payload)
+	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
 // silentThreadGroup groups the silent sessions of one thread.
@@ -89,13 +90,13 @@ func groupSilentByThread(candidates []app.UISilentCandidate) []*silentThreadGrou
 func silentSessionItem(c app.UISilentCandidate, presMap map[int64]ports.SessionPresence, sessSpaces map[int64]domain.SpaceSet) silentSessionJSON {
 	var lastMsg *string
 	if c.LastMessageAt != nil {
-		lastMsg = ptrOf(c.LastMessageAt.UTC().Format(time.RFC3339Nano))
+		lastMsg = httpx.PtrOf(c.LastMessageAt.UTC().Format(time.RFC3339Nano))
 	}
 	var presence *string
 	inTurn := false
 	if p, ok := presMap[c.SessionID]; ok {
 		if p.Presence != "" {
-			presence = ptrOf(p.Presence)
+			presence = httpx.PtrOf(p.Presence)
 		}
 		if p.PulseState == "alive_busy" || (p.InTurn != nil && *p.InTurn) {
 			inTurn = true
@@ -108,36 +109,36 @@ func silentSessionItem(c app.UISilentCandidate, presMap map[int64]ports.SessionP
 		InTurn:        inTurn,
 		LastMessageAt: lastMsg,
 		Presence:      presence,
-		Role:          derefStrPtr(c.Role),
+		Role:          httpx.DerefStrPtr(c.Role),
 		SessionID:     c.SessionID,
 		SilentMin:     c.SilentMin,
 	}
-	item.setSpaces(sessSpaces[c.SessionID])
+	item.SetSpaces(sessSpaces[c.SessionID])
 	return item
 }
 
 func (rt *Router) handleUISilentSessions(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	contextMode, err := rt.contextModeParam(r)
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	thresholdMin := clampSilentThreshold(queryInt(r, "threshold_min", 30))
+	thresholdMin := clampSilentThreshold(httpx.QueryInt(r, "threshold_min", 30))
 	now := rt.deps.Clock.Now().UTC()
 	threadsOut := make([]silentThreadJSON, 0)
 	totalSessions := 0
 
 	candidates, err := rt.loadSilentCandidates(r.Context(), actor.UserID, now, thresholdMin)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	sessionIDSet := make(map[int64]struct{})
@@ -160,7 +161,7 @@ func (rt *Router) handleUISilentSessions(w http.ResponseWriter, r *http.Request)
 	for _, g := range groups {
 		groupThreadIDs = append(groupThreadIDs, g.threadID)
 	}
-	threadContexts := rt.loadThreadContexts(r.Context(), actor.UserID, groupThreadIDs)
+	threadContexts := rt.reads().LoadThreadContexts(r.Context(), actor.UserID, groupThreadIDs)
 
 	for _, g := range groups {
 		sessItems := make([]silentSessionJSON, 0, len(g.sessions))
@@ -169,11 +170,11 @@ func (rt *Router) handleUISilentSessions(w http.ResponseWriter, r *http.Request)
 			totalSessions++
 		}
 		thread := silentThreadJSON{Sessions: sessItems, Subject: g.subject, ThreadID: g.threadID}
-		thread.setSpaces(threadContexts[g.threadID].spaces)
+		thread.SetSpaces(threadContexts[g.threadID].Spaces)
 		threadsOut = append(threadsOut, thread)
 	}
 
 	// The work/personal context filter: the other context's threads and sessions leave.
 	threadsOut, totalSessions = filterSilentThreadsByContext(threadsOut, contextMode)
-	WriteJSON(w, http.StatusOK, silentSessionsResponse{Sessions: totalSessions, Threads: threadsOut, ThresholdMin: thresholdMin})
+	httpx.WriteJSON(w, http.StatusOK, silentSessionsResponse{Sessions: totalSessions, Threads: threadsOut, ThresholdMin: thresholdMin})
 }

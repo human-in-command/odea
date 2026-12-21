@@ -56,14 +56,10 @@ linters:
             - pkg: odea/server/internal/adapters
               desc: Application code must not depend on adapters.
         httpapi-no-pgx:
-          # Provisional exclusions awaiting removal of pgx.ErrNoRows (block_panels.go)
-          # and Dependencies.DB *pgxpool.Pool (handlers.go).
           files:
             - "**/server/internal/adapters/httpapi/*.go"
             - "**/server/internal/adapters/httpapi/**/*.go"
             - "!$test"
-            - "!**/server/internal/adapters/httpapi/block_panels.go"
-            - "!**/server/internal/adapters/httpapi/handlers.go"
           deny:
             - pkg: database/sql
               desc: HTTP adapters must not depend on database/sql.

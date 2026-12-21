@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -120,7 +121,7 @@ func TestHandleRequestHandoffWithLevelAndDepositReminder(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v3/sessions/101/handoffs", reqBody)
 	req.SetPathValue("session_id", "101")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "owner", PlatformAdmin: true}
-	req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 	rec := httptest.NewRecorder()
 	rt.handleRequestHandoff(rec, req)
 
@@ -141,7 +142,7 @@ func TestHandleRequestHandoffWithLevelAndDepositReminder(t *testing.T) {
 	depReq := httptest.NewRequest(http.MethodPost, "/api/v3/sessions/101/handoff-note", depBody)
 	depReq.SetPathValue("session_id", "101")
 	sessActor := domain.Actor{Kind: domain.ActorSession, UserID: 7, AgentID: 10, SessionID: 101, AgentName: "dev", MachineName: "box"}
-	depReq = depReq.WithContext(context.WithValue(depReq.Context(), actorContextKey{}, sessActor))
+	depReq = depReq.WithContext(context.WithValue(depReq.Context(), httpx.ActorContextKey{}, sessActor))
 	depRec := httptest.NewRecorder()
 	rt.handleDepositHandoffNote(depRec, depReq)
 

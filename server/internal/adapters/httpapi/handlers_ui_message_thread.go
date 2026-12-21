@@ -3,6 +3,8 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // uiMessageThreadResponse is the thread that owns a message.
@@ -23,24 +25,24 @@ type uiDeckThreadResponse struct {
 func (rt *Router) handleUIMessageThread(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	messageID, err := parsePositiveID(r.PathValue("message_id"), "message_id")
+	messageID, err := httpx.ParsePositiveID(r.PathValue("message_id"), "message_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.UI == nil {
-		WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
 		return
 	}
 	threadID, err := rt.deps.UI.ResolveUIMessageThread(r.Context(), actor, messageID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiMessageThreadResponse{MessageID: messageID, ThreadID: threadID})
+	httpx.WriteJSON(w, http.StatusOK, uiMessageThreadResponse{MessageID: messageID, ThreadID: threadID})
 }
 
 // handleUIDeckThread resolves a unified document (deck) ID to a visible thread,
@@ -51,22 +53,22 @@ func (rt *Router) handleUIMessageThread(w http.ResponseWriter, r *http.Request) 
 func (rt *Router) handleUIDeckThread(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("deck_id"), "deck_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("deck_id"), "deck_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.UI == nil {
-		WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, errors.New("ui service not configured"))
 		return
 	}
 	threadID, err := rt.deps.UI.ResolveUIDeckThread(r.Context(), actor, deckID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, uiDeckThreadResponse{DeckID: deckID, ThreadID: threadID})
+	httpx.WriteJSON(w, http.StatusOK, uiDeckThreadResponse{DeckID: deckID, ThreadID: threadID})
 }

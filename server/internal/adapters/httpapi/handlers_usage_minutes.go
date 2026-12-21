@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -21,48 +22,48 @@ const usageMinutesMaxSpan = 6 * time.Hour
 func (rt *Router) handleUsageSessionMinutes(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUsageActor(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	sessionID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || sessionID <= 0 {
-		WriteError(w, r, rt.deps.Logger, invalidUsageField("id", r.PathValue("id"), "Use a positive session ID."))
+		httpx.WriteError(w, r, rt.deps.Logger, invalidUsageField("id", r.PathValue("id"), "Use a positive session ID."))
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
 	from, to, err := parseUsageMinutesRange(r, now)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	contextMode, err := rt.contextModeParam(r)
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	notFound := domain.NotFound(apiv3.CodeNotFound, "Session not found.", "Check the session ID.")
 	if rt.deps.Sessions == nil {
-		WriteError(w, r, rt.deps.Logger, notFound)
+		httpx.WriteError(w, r, rt.deps.Logger, notFound)
 		return
 	}
 	// Access is decided before any read: an invisible, foreign or absent session
 	// all answer the same 404.
 	if !rt.usageSessionVisible(r, actor, sessionID, contextMode) {
-		WriteError(w, r, rt.deps.Logger, notFound)
+		httpx.WriteError(w, r, rt.deps.Logger, notFound)
 		return
 	}
 	detail, err := rt.deps.Sessions.GetUsageSessionMinutes(r.Context(), actor.UserID, sessionID, from, to)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !detail.Found {
-		WriteError(w, r, rt.deps.Logger, notFound)
+		httpx.WriteError(w, r, rt.deps.Logger, notFound)
 		return
 	}
 	detail.Events = rt.maskHiddenEventTargets(r, actor, contextMode, detail.Events)
 	minutes, totals := domain.BuildUsageSessionMinutes(detail.Session.StartedAt, from, to, detail.Minutes, detail.Events)
-	WriteJSON(w, http.StatusOK, rt.usageMinutesResponse(r, actor, contextMode, detail, from, to, minutes, totals))
+	httpx.WriteJSON(w, http.StatusOK, rt.usageMinutesResponse(r, actor, contextMode, detail, from, to, minutes, totals))
 }
 
 func (rt *Router) usageMinutesResponse(
