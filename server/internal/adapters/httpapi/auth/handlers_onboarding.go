@@ -98,7 +98,7 @@ func onboardingFallbackBase(r *http.Request) string {
 }
 
 func resolveOnboardingBaseURL(publicURL string, r *http.Request) (string, error) {
-	if origin, ok := domain.PublicOrigin(publicURL); ok && !strings.ContainsAny(origin, "'\"<>\\") {
+	if origin, ok := domain.PublicOrigin(publicURL); ok && onboardingBaseURLRe.MatchString(origin) {
 		return html.EscapeString(origin), nil
 	}
 	scheme := "http"

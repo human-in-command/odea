@@ -341,7 +341,7 @@ func TestOnboardingBaseURLAndForwardingTrust(t *testing.T) {
 
 	router := httpapi.NewRouter(httpapi.Dependencies{BinariesDir: dir})
 
-	t.Run("untrusted peer forwarding headers are ignored", func(t *testing.T) {
+	t.Run("direct public peer uses request host and scheme", func(t *testing.T) {
 		t.Parallel()
 		for _, path := range []string{"/api/v3/installer", "/api/v3/onboarding/agora/versions", "/v2/onboarding/agora/versions", "/api/v3/onboarding"} {
 			req := httptest.NewRequest(http.MethodGet, "https://odea.example.com"+path, nil)
@@ -360,9 +360,9 @@ func TestOnboardingBaseURLAndForwardingTrust(t *testing.T) {
 		}
 	})
 
-	t.Run("invalid host returns 400 without reflecting raw value", func(t *testing.T) {
+	t.Run("unusable host returns fixed 400 message and guide falls back", func(t *testing.T) {
 		t.Parallel()
-		badHost := "bad.example/<script>alert(1)</script>"
+		badHost := "bad.example/<b>x</b>"
 		for _, path := range []string{"/api/v3/installer", "/api/v3/onboarding/agora/versions", "/v2/onboarding/agora/versions"} {
 			req := httptest.NewRequest(http.MethodGet, "https://odea.example.com"+path, nil)
 			req.Host = badHost
@@ -372,7 +372,7 @@ func TestOnboardingBaseURLAndForwardingTrust(t *testing.T) {
 				t.Fatalf("GET %s status = %d, want 400 (%s)", path, rec.Code, rec.Body.String())
 			}
 			body := rec.Body.String()
-			if strings.Contains(body, "<script>") || strings.Contains(body, "bad.example") {
+			if strings.Contains(body, "<b>") || strings.Contains(body, "bad.example") {
 				t.Fatalf("GET %s reflected invalid host in 400 body: %s", path, body)
 			}
 			var envelope map[string]any
@@ -393,12 +393,12 @@ func TestOnboardingBaseURLAndForwardingTrust(t *testing.T) {
 			t.Fatalf("GET /api/v3/onboarding status = %d, want 200", recText.Code)
 		}
 		textBody := recText.Body.String()
-		if strings.Contains(textBody, "<script>") || strings.Contains(textBody, "bad.example") || !strings.Contains(textBody, "http://localhost/api/v3/installer") {
+		if strings.Contains(textBody, "<b>") || strings.Contains(textBody, "bad.example") || !strings.Contains(textBody, "http://localhost/api/v3/installer") {
 			t.Fatalf("GET /api/v3/onboarding unexpected body:\n%s", textBody)
 		}
 	})
 
-	t.Run("trusted proxy peers accept valid forwarding headers and reject invalid forwarded host", func(t *testing.T) {
+	t.Run("loopback and private proxy peers apply valid forwarding headers", func(t *testing.T) {
 		t.Parallel()
 		dockerPeer := netip.AddrFrom4([4]byte{172, 18, 0, 2}).String() + ":41234"
 		lanPeer := netip.AddrFrom4([4]byte{192, 168, 10, 2}).String() + ":41234"
@@ -421,18 +421,18 @@ func TestOnboardingBaseURLAndForwardingTrust(t *testing.T) {
 
 		badReq := httptest.NewRequest(http.MethodGet, "http://internal-api:8080/api/v3/installer", nil)
 		badReq.RemoteAddr = "127.0.0.1:41234"
-		badReq.Header.Set("X-Forwarded-Host", "bad.example/<script>")
+		badReq.Header.Set("X-Forwarded-Host", "bad.example/<b>x</b>")
 		badRec := httptest.NewRecorder()
 		router.ServeHTTP(badRec, badReq)
 		if badRec.Code != http.StatusBadRequest {
 			t.Fatalf("invalid X-Forwarded-Host status = %d, want 400", badRec.Code)
 		}
-		if strings.Contains(badRec.Body.String(), "<script>") || strings.Contains(badRec.Body.String(), "bad.example") {
+		if strings.Contains(badRec.Body.String(), "<b>") || strings.Contains(badRec.Body.String(), "bad.example") {
 			t.Fatalf("invalid X-Forwarded-Host reflected in 400 body: %s", badRec.Body.String())
 		}
 	})
 
-	t.Run("configured PublicURL takes precedence over request and forwarding headers", func(t *testing.T) {
+	t.Run("configured PublicURL takes precedence and unusable PublicURL falls back", func(t *testing.T) {
 		t.Parallel()
 		pubRouter := httpapi.NewRouter(httpapi.Dependencies{
 			BinariesDir: dir,
@@ -451,6 +451,19 @@ func TestOnboardingBaseURLAndForwardingTrust(t *testing.T) {
 			body := rec.Body.String()
 			if strings.Contains(body, "other.example.net") || strings.Contains(body, "internal-api") || !strings.Contains(body, "https://public.odea.example") {
 				t.Fatalf("GET %s did not prefer PublicURL:\n%s", path, body)
+			}
+		}
+
+		for _, unusable := range []string{"https://[::1]:8443", "https://odea.example.com/app"} {
+			fallbackRouter := httpapi.NewRouter(httpapi.Dependencies{
+				BinariesDir: dir,
+				PublicURL:   unusable,
+			})
+			req := httptest.NewRequest(http.MethodGet, "https://req.odea.example/api/v3/installer", nil)
+			rec := httptest.NewRecorder()
+			fallbackRouter.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "https://req.odea.example") {
+				t.Fatalf("PublicURL %q did not fall back to request address: status=%d body=%s", unusable, rec.Code, rec.Body.String())
 			}
 		}
 	})

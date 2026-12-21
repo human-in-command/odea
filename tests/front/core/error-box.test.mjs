@@ -61,11 +61,11 @@ test('appendAll inserts primitives as text nodes and keeps element nodes', async
     const host = makeMockElement('div');
     const child = makeMockElement('span');
     child.textContent = 'ok';
-    appendAll(host, [null, undefined, false, '<img src=x onerror=alert(1)>', 42, [child, 'tail']]);
+    appendAll(host, [null, undefined, false, '<b>hello</b>', 42, [child, 'tail']]);
 
     assert.equal(host.children.length, 4);
     assert.equal(host.children[0].nodeType, 3);
-    assert.equal(host.children[0].textContent, '<img src=x onerror=alert(1)>');
+    assert.equal(host.children[0].textContent, '<b>hello</b>');
     assert.equal(host.children[1].nodeType, 3);
     assert.equal(host.children[1].textContent, '42');
     assert.equal(host.children[2], child);
@@ -76,12 +76,12 @@ test('appendAll inserts primitives as text nodes and keeps element nodes', async
 
 test('errorBox renders error message and guidance strictly as text', async () => {
   await withMockDom(() => {
-    const boxFromError = errorBox(new Error('<svg onload=alert(1)>'));
+    const boxFromError = errorBox(new Error('<em>notice</em>'));
     assert.equal(boxFromError.tagName, 'DIV');
     assert.equal(boxFromError.className, 'error-line');
     assert.equal(boxFromError.attrs.role, 'alert');
     assert.equal(boxFromError.children.length, 0);
-    assert.equal(boxFromError.textContent, '<svg onload=alert(1)>');
+    assert.equal(boxFromError.textContent, '<em>notice</em>');
 
     const boxWithGuidance = errorBox({
       body: {
