@@ -1,156 +1,112 @@
-// Pure unit tests: the palette of the Network scene, as `--scene-*` tokens of
-// odea.css (a dark set, a light set), read by network.js (`paletteScene()`, fallback
-// `REPLI_SCENE`). Reads files; neither DOM, nor server, nor browser.
+// Unit and behavior tests for the Network 3D scene palette: pure fallback table and
+// builder (`network-palette-pure.js`), live token reading and caching (`network-palette.js`),
+// color resolvers (`repoSlot`, `repoColor`, `colorsHuman`, `colorsThread`), and live refresh
+// on `odea:theme` (`network-init.js`).
+// CSS token parity, WCAG contrast, Editorial palette bounds, and JS hex scan live in
+// `tests/front/shell/theme.test.mjs`.
 //
 // COMMAND (from the repository root):
-//   node tests/front/network/network-palette.test.mjs
+//   node --test tests/front/network/network-palette.test.mjs
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { sceneSource } from './network-scene-source.mjs';
+import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-let T;
-try {
-  T = await import(STATIC + 'js/core/tints-pure.js');
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const NP = await import(STATIC + 'js/network/network-palette-pure.js');
+const T = await import(STATIC + 'js/core/tints-pure.js');
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
-  n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
-}
-
-const CSS = readFileSync(STATIC + 'odea.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const RESEAU = ['js/network/network.js', 'js/network/network-palette.js', 'js/network/network-timeline.js', 'js/network/network-monitor.js', 'js/network/network-panels.js']
-  .map((rel) => readFileSync(STATIC + rel, 'utf8')).join('\n');
-const SCENE = sceneSource();   // the scene start (network-init.js) and the modules cut out of it
-
-/** The `--scene-*` tokens of the blocks whose selector is exactly `sel`. */
-function jetons(sel) {
-  const j = {};
-  for (const [, s, corps] of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (s.trim() !== sel) continue;
-    for (const [, k, v] of corps.matchAll(/--scene-([\w-]+)\s*:\s*([^;]+);/g)) j[k] = v.trim();
-  }
-  return j;
-}
-const SOMBRE = jetons(':root');
-const CLAIR = jetons('[data-theme="clair"]');
-
-/** `REPLI_SCENE` of network.js: key -> value. */
-const REPLI = (() => {
-  const m = RESEAU.match(/const SCENE_FOLD = \{([\s\S]*?)\n\};/);
-  assert.ok(m, 'REPLI_SCENE introuvable');
-  return Object.fromEntries([...m[1].matchAll(/'?([\w-]+)'?\s*:\s*'([^']*)'/g)].map((x) => [x[1], x[2]]));
-})();
-
-cas('both themes define the same scene tokens', () => {
-  assert.ok(Object.keys(SOMBRE).length >= 30, `${Object.keys(SOMBRE).length} jetons sombres`);
-  assert.deepEqual(Object.keys(CLAIR).sort(), Object.keys(SOMBRE).sort());
+test('buildScenePalette falls back to SCENE_FOLD when CSS tokens are absent', () => {
+  const pal = NP.buildScenePalette(() => '', () => '', { version: 1, clair: false, editorial: false });
+  assert.equal(pal.version, 1);
+  assert.equal(pal.clair, false);
+  assert.equal(pal.editorial, false);
+  assert.equal(pal.fond, NP.SCENE_FOLD.fond);
+  assert.equal(pal.depots.length, T.SLOT_COLORS.length);
+  assert.deepEqual(pal.depots, T.SLOT_COLORS);
+  assert.equal(pal.repos, NP.SCENE_FOLD['compte-autre']);
+  assert.deepEqual(pal.lueur, [0.6, 0.35, 0.45]);
+  assert.equal(pal.additif, true);
+  assert.equal(pal.chaleur.length, 5);
 });
 
-cas('every token read by the scene has its fallback, and every fallback its token', () => {
-  const lus = new Set([...RESEAU.matchAll(/v\(['`]([\w-]+)['`]\)|numbers\('([\w-]+)'\)/g)].map((x) => x[1] || x[2]));
-  for (let i = 0; i < T.SLOT_COLORS.length; i += 1) lus.add(`depot-${i}`);
-  for (const i of [0, 1, 2, 3, 4]) lus.add(`chaleur-${i}`);
-  lus.delete('depot-${i}'); lus.delete('chaleur-${i}');
-  assert.deepEqual([...lus].filter((k) => !(k in REPLI)), [], 'lu sans repli');
-  assert.deepEqual(Object.keys(REPLI).filter((k) => !(k in SOMBRE)), [], 'repli sans jeton');
+test('buildScenePalette applies light theme tokens: glow off, normal blending, muted repos', () => {
+  const vars = {
+    fond: '#f4f1ea',
+    lueur: '0',
+    melange: 'normal',
+    'fil-actif': '#4a45c4',
+  };
+  const pal = NP.buildScenePalette((k) => vars[k] || '', () => '#555b6e', {
+    version: 2, clair: true, editorial: true,
+  });
+  assert.equal(pal.clair, true);
+  assert.equal(pal.editorial, true);
+  assert.equal(pal.fond, '#f4f1ea');
+  assert.equal(pal.lueur, null, 'light theme disables bloom');
+  assert.equal(pal.additif, false, 'light theme uses normal blending');
+  assert.equal(pal.fil.actif, '#4a45c4');
+  assert.equal(pal.repos, '#555b6e');
 });
 
-cas('fallback equals dark Halo', () => {
-  for (const [k, v] of Object.entries(REPLI)) assert.equal(v.toLowerCase(), SOMBRE[k].toLowerCase(), `--scene-${k}`);
-});
+test('paletteScene caches reads, refreshes after forgetPalette and odea:theme, and resolves entity colors', async () => {
+  const env = installFakeDom({
+    computedStyle: {
+      '--scene-fond': '#0d0e10',
+      '--scene-fil-actif': '#b9b6ff',
+      '--muted': '#9098a8',
+    },
+  });
+  try {
+    env.mountNetworkDom();
+    env.doc.documentElement.dataset.theme = 'sombre';
+    env.doc.documentElement.dataset.palette = 'editorial';
 
-cas('dark repository slots match the shared palette (thread = Network)', () => {
-  assert.deepEqual(T.SLOT_COLORS.map((_, i) => SOMBRE[`depot-${i}`].toLowerCase()), T.SLOT_COLORS);
-});
+    const { vendor } = createFakeVendor3D();
+    env.win.AgoraVendor3D = vendor;
 
-cas('repository names: >= 4.5:1 on all three backgrounds, in both themes', () => {
-  for (const [nom, j, fonds] of [['sombre', SOMBRE, T.DARK_BACKGROUNDS], ['clair', CLAIR, T.LIGHT_BACKGROUNDS]]) {
-    for (let i = 0; i < T.SLOT_COLORS.length; i += 1) {
-      for (const f of fonds) {
-        const r = T.contrast(j[`depot-${i}`], f);
-        assert.ok(r >= 4.5, `${nom} --scene-depot-${i} sur ${f} : ${r.toFixed(2)}`);
-      }
-    }
-  }
-});
+    const palMod = await import(STATIC + 'js/network/network-palette.js');
+    const { initGraph } = await import(STATIC + 'js/network/network-init.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    setAppLanguage('en');
 
-cas('glow: three numbers in dark, off (0) on pearl', () => {
-  assert.equal(SOMBRE.lueur.split(/\s+/).map(Number).filter(Number.isFinite).length, 3);
-  assert.equal(Number(CLAIR.lueur), 0);
-  assert.equal(SOMBRE.melange, 'additif');
-  assert.equal(CLAIR.melange, 'normal');
-});
+    palMod.forgetPalette();
+    const p1 = palMod.paletteScene();
+    assert.equal(p1.fond, '#0d0e10');
+    assert.equal(p1.editorial, true);
+    assert.equal(p1.clair, false);
+    assert.equal(palMod.paletteScene(), p1, 'cached until forgetPalette');
 
-cas('the scene keeps no hardcoded color outside its fallback', () => {
-  const sansRepli = RESEAU.replace(/const SCENE_FOLD = \{[\s\S]*?\n\};/, '');
-  const trouvees = [...(sansRepli + SCENE).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '').matchAll(/['"]#[0-9a-fA-F]{6}['"]/g)].map((x) => x[0]);
-  // the white of vertex-colored materials (the hue comes from the vertices)
-  assert.deepEqual(trouvees.filter((c) => c.toLowerCase() !== "'#ffffff'"), []);
-});
+    // Entity resolvers read the active palette
+    assert.equal(palMod.repoSlot(null), p1.gris);
+    assert.equal(palMod.repoSlot(0), p1.depots[0]);
+    assert.equal(palMod.repoSlot(T.SLOT_COLORS.length), p1.depots[0], 'slot wraps modulo palette size');
+    assert.equal(palMod.colorsHuman({ invite: false }), p1.humain);
+    assert.equal(palMod.colorsHuman({ invite: true, humain: { active: true } }), p1.invite);
+    assert.equal(palMod.colorsHuman({ invite: true, humain: { active: false } }), p1.inviteClos);
+    assert.equal(palMod.colorsThread('actif').aretes, '#b9b6ff');
+    assert.equal(palMod.colorsThread('eteint', false).aretes, '#9098a8', 'open idle thread uses legible muted color');
+    assert.equal(palMod.colorsThread('eteint', true).aretes, p1.fil.eteint);
 
-cas('the scene follows the theme: re-reads palette on `odea:theme`', () => {
-  assert.match(SCENE, /addEventListener\('odea:theme',[\s\S]{0,80}forgetPalette\(\)/);
-  assert.ok(!/\[data-theme="clair"\]\s*\.ov-scene/.test(CSS), 'la scène ne force plus le sombre en clair');
-});
+    // initGraph installs the odea:theme listener that calls forgetPalette()
+    graph.G = null;
+    initGraph(() => {});
+    env.doc.documentElement.dataset.theme = 'clair';
+    env.setStyle({
+      '--scene-fond': '#f4f1ea',
+      '--scene-lueur': '0',
+      '--scene-melange': 'normal',
+    });
+    globalThis.dispatchEvent(new Event('odea:theme'));
 
-const EDITORIAL_SOMBRE = jetons(':root[data-theme="sombre"][data-palette="editorial"]');
-const EDITORIAL_CLAIR = jetons(':root[data-theme="clair"][data-palette="editorial"]');
-
-cas('editorial dark & light scene palettes define all scene tokens with obsidian vs alabaster grounds', () => {
-  assert.deepEqual(Object.keys(EDITORIAL_SOMBRE).sort(), Object.keys(SOMBRE).sort());
-  assert.deepEqual(Object.keys(EDITORIAL_CLAIR).sort(), Object.keys(CLAIR).sort());
-  assert.equal(EDITORIAL_SOMBRE.fond.toLowerCase(), '#0d0e10');
-  assert.equal(EDITORIAL_CLAIR.fond.toLowerCase(), '#f4f1ea');
-  assert.equal(EDITORIAL_SOMBRE['fil-actif'].toLowerCase(), '#b9b6ff');
-  assert.equal(EDITORIAL_CLAIR['fil-actif'].toLowerCase(), '#4a45c4');
-  assert.equal(EDITORIAL_SOMBRE.melange, 'additif');
-  assert.equal(EDITORIAL_CLAIR.melange, 'normal');
-  assert.equal(Number(EDITORIAL_CLAIR.lueur), 0);
-  assert.equal(EDITORIAL_SOMBRE.lueur.split(/\s+/).map(Number).filter(Number.isFinite).length, 3);
-});
-
-cas('editorial repository palettes have 7 distinct tones looped across 14 slots, >= 4.5:1 contrast, and never collide with human gold/bronze', () => {
-  const darkGrounds = ['#0d0e10', '#15171b', '#20242a'];
-  const lightGrounds = ['#f4f1ea', '#fbf9f4'];
-  for (const [name, tokens, grounds, human1, human2] of [
-    ['editorial-dark', EDITORIAL_SOMBRE, darkGrounds, '#f3d48a', '#e0a93f'],
-    ['editorial-light', EDITORIAL_CLAIR, lightGrounds, '#8f6f33', '#8f6f33'],
-  ]) {
-    assert.equal(tokens['humain-1'].toLowerCase(), human1, `${name} human ring`);
-    assert.equal(tokens['humain-2'].toLowerCase(), human2, `${name} human links`);
-    assert.equal(tokens['invite-1'].toLowerCase(), human1, `${name} guest human ring`);
-    assert.equal(tokens['invite-2'].toLowerCase(), human2, `${name} guest human links`);
-    const repos = T.SLOT_COLORS.map((_, i) => tokens[`depot-${i}`].toLowerCase());
-    assert.equal(new Set(repos).size, 7, `${name} distinct repo colors: ${new Set(repos).size}`);
-    for (let i = 0; i < 7; i += 1) assert.equal(repos[i], repos[i + 7], `${name} slot ${i} loops to ${i + 7}`);
-    for (const [i, col] of repos.entries()) {
-      assert.notEqual(col, human1, `${name} depot-${i} must not collide with human gold/bronze`);
-      assert.notEqual(col, human2, `${name} depot-${i} must not collide with human gold/bronze`);
-      for (const bg of grounds) {
-        const r = T.contrast(col, bg);
-        assert.ok(r >= 4.5, `${name} --scene-depot-${i} (${col}) on ${bg}: ${r.toFixed(2)}`);
-      }
-    }
-    assert.notEqual(tokens.equipe.toLowerCase(), human1, `${name} team ring must not use human gold/bronze`);
-    assert.notEqual(tokens['fil-actif'].toLowerCase(), human1, `${name} active thread/org must not use human gold/bronze`);
+    const p2 = palMod.paletteScene();
+    assert.ok(p2.version > p1.version, 'odea:theme invalidated palette cache');
+    assert.equal(p2.clair, true);
+    assert.equal(p2.fond, '#f4f1ea');
+    assert.equal(p2.lueur, null);
+  } finally {
+    env.restore();
   }
 });
-
-cas('editorial light scene styles labels with paper backing for alabaster legibility', () => {
-  for (const sel of [
-    ':root[data-theme="clair"][data-palette="editorial"] .ov-grid .glabel',
-    ':root[data-theme="clair"][data-palette="editorial"] .ov-grid .glabel.depot',
-    ':root[data-theme="clair"][data-palette="editorial"] .ov-grid .glabel.humain',
-    ':root[data-theme="clair"][data-palette="editorial"] .ov-grid .glabel.fil',
-  ]) {
-    assert.ok(CSS.includes(sel), `missing light editorial label rule: ${sel}`);
-  }
-});
-
-console.log(`${n - echecs}/${n} cas verts`);
-process.exit(echecs ? 1 : 0);

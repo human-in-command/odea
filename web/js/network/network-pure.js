@@ -69,6 +69,7 @@ export {
   heatAt,
   histogram,
   historyStep,
+  matchingTokensRead,
   moment,
   parisDay,
   queryTokens,
@@ -79,6 +80,7 @@ export {
   sinceWindow,
   sliceStart,
   tokensBySlice,
+  tokensCacheKey,
   tokensTitle,
   volumeUpTo
 } from './network-strip-pure.js';
@@ -123,6 +125,7 @@ export {
   fogDensity,
   framingBox,
   framingCorrection,
+  nextHostResize,
   zoneMargins
 } from './network-framing-pure.js';
 

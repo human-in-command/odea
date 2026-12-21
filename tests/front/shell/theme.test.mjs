@@ -13,11 +13,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-let P; let T; let R;
+let P; let T; let R; let NP;
 try {
   P = await import(STATIC + 'js/shell/theme-pure.js');
   T = await import(STATIC + 'js/core/tints-pure.js');
   R = await import(STATIC + 'js/network/network-style.js');
+  NP = await import(STATIC + 'js/network/network-palette-pure.js');
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
@@ -635,6 +636,106 @@ cas('repository names (3D scene): >= 4.5:1 on all three grounds across all dark 
         assert.ok(r >= 4.5, `${nom} --scene-depot-${i} sur ${f} : ${r.toFixed(2)}`);
       }
     }
+  }
+});
+
+function sceneTokensOf(motifSel) {
+  const out = {};
+  for (const [k, v] of Object.entries(jetonsDe(motifSel))) {
+    if (k.startsWith('scene-')) out[k.slice(6)] = v;
+  }
+  return out;
+}
+
+const SCENE_DARK = sceneTokensOf(/^:root$/);
+const SCENE_LIGHT = sceneTokensOf(/^\[data-theme="clair"\]$/);
+const SCENE_ED_DARK = sceneTokensOf(/^:root\[data-theme="sombre"\]\[data-palette="editorial"\]$/);
+const SCENE_ED_LIGHT = sceneTokensOf(/^:root\[data-theme="clair"\]\[data-palette="editorial"\]$/);
+
+cas('3D scene tokens: dark, light, Editorial dark and light share the same --scene-* keys matching SCENE_FOLD', () => {
+  const darkKeys = Object.keys(SCENE_DARK).sort();
+  assert.ok(darkKeys.length >= 30, `${darkKeys.length} dark scene tokens`);
+  assert.deepEqual(Object.keys(SCENE_LIGHT).sort(), darkKeys);
+  assert.deepEqual(Object.keys(SCENE_ED_DARK).sort(), darkKeys);
+  assert.deepEqual(Object.keys(SCENE_ED_LIGHT).sort(), darkKeys);
+  assert.deepEqual(Object.keys(NP.SCENE_FOLD).sort(), darkKeys);
+  for (const [k, v] of Object.entries(NP.SCENE_FOLD)) {
+    assert.equal(v.toLowerCase(), SCENE_DARK[k].toLowerCase(), `--scene-${k}`);
+  }
+  assert.deepEqual(T.SLOT_COLORS.map((_, i) => SCENE_DARK[`depot-${i}`].toLowerCase()), T.SLOT_COLORS);
+});
+
+cas('3D scene glow and blend: additive bloom in dark, normal with 0 glow in light', () => {
+  for (const [label, dark, light] of [['halo', SCENE_DARK, SCENE_LIGHT], ['editorial', SCENE_ED_DARK, SCENE_ED_LIGHT]]) {
+    assert.equal(dark.lueur.split(/\s+/).map(Number).filter(Number.isFinite).length, 3, `${label} dark lueur`);
+    assert.equal(Number(light.lueur), 0, `${label} light lueur`);
+    assert.equal(dark.melange, 'additif', `${label} dark melange`);
+    assert.equal(light.melange, 'normal', `${label} light melange`);
+  }
+  assert.equal(SCENE_ED_DARK.fond.toLowerCase(), '#0d0e10');
+  assert.equal(SCENE_ED_LIGHT.fond.toLowerCase(), '#f4f1ea');
+  assert.equal(SCENE_ED_DARK['fil-actif'].toLowerCase(), '#b9b6ff');
+  assert.equal(SCENE_ED_LIGHT['fil-actif'].toLowerCase(), '#4a45c4');
+});
+
+cas('3D scene Editorial repository palette: 7 distinct tones looped across 14 slots, >= 4.5:1 contrast, never human gold/bronze', () => {
+  const darkGrounds = ['#0d0e10', '#15171b', '#20242a'];
+  const lightGrounds = ['#f4f1ea', '#fbf9f4'];
+  for (const [name, tokens, grounds, human1, human2] of [
+    ['editorial-dark', SCENE_ED_DARK, darkGrounds, '#f3d48a', '#e0a93f'],
+    ['editorial-light', SCENE_ED_LIGHT, lightGrounds, '#8f6f33', '#8f6f33'],
+  ]) {
+    assert.equal(tokens['humain-1'].toLowerCase(), human1, `${name} human ring`);
+    assert.equal(tokens['humain-2'].toLowerCase(), human2, `${name} human links`);
+    assert.equal(tokens['invite-1'].toLowerCase(), human1, `${name} guest human ring`);
+    assert.equal(tokens['invite-2'].toLowerCase(), human2, `${name} guest human links`);
+    const repos = T.SLOT_COLORS.map((_, i) => tokens[`depot-${i}`].toLowerCase());
+    assert.equal(new Set(repos).size, 7, `${name} distinct repo colors: ${new Set(repos).size}`);
+    for (let i = 0; i < 7; i += 1) assert.equal(repos[i], repos[i + 7], `${name} slot ${i} loops to ${i + 7}`);
+    for (const [i, col] of repos.entries()) {
+      assert.notEqual(col, human1, `${name} depot-${i} must not collide with human gold/bronze`);
+      assert.notEqual(col, human2, `${name} depot-${i} must not collide with human gold/bronze`);
+      for (const bg of grounds) {
+        const r = T.contrast(col, bg);
+        assert.ok(r >= 4.5, `${name} --scene-depot-${i} (${col}) on ${bg}: ${r.toFixed(2)}`);
+      }
+    }
+    assert.notEqual(tokens.equipe.toLowerCase(), human1, `${name} team ring must not use human gold/bronze`);
+    assert.notEqual(tokens['fil-actif'].toLowerCase(), human1, `${name} active thread/org must not use human gold/bronze`);
+  }
+});
+
+cas('3D scene JS keeps no hardcoded hex literal outside network-palette-pure.js', () => {
+  const dir = path.join(STATIC, 'js', 'network');
+  const found = [];
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'network-palette-pure.js').sort()) {
+    const src = readFileSync(path.join(dir, file), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+    for (const m of src.matchAll(/['"]#[0-9a-fA-F]{6}['"]/g)) {
+      if (m[0].slice(1, -1).toLowerCase() !== '#ffffff') found.push(`${file}: ${m[0]}`);
+    }
+  }
+  assert.deepEqual(found, []);
+});
+
+cas('--wakeup: defined in all twelve palettes, cold cyan, >= 4.5:1 on the three grounds', () => {
+  const hueOf = (v) => {
+    const h = hex6(v).slice(1);
+    const [r, g2, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g2, b);
+    const d = max - Math.min(r, g2, b);
+    if (d === 0) return 0;
+    const q = max === r ? ((g2 - b) / d) % 6 : max === g2 ? (b - r) / d + 2 : (r - g2) / d + 4;
+    return ((q * 60) + 360) % 360;
+  };
+  for (const [nom, j] of TOUTES_PALETTES) {
+    assert.ok(j.wakeup, `${nom}: --wakeup is defined`);
+    assert.match(j.wakeup, /^#[0-9a-f]{6}$/i, `${nom}: --wakeup is a hex color`);
+    for (const f of FONDS) {
+      const r = T.contrast(hex6(j.wakeup), hex6(j[f]));
+      assert.ok(r >= 4.5, `${nom}: --wakeup on --${f}: ${r.toFixed(2)} < 4.5`);
+    }
+    const h = hueOf(j.wakeup);
+    assert.ok(h >= 170 && h <= 250, `${nom}: --wakeup stays cold cyan (${Math.round(h)}°), never human gold`);
   }
 });
 

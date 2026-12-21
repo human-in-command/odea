@@ -1,9 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { sceneSource } from './network-scene-source.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HOLD_MS, fadeStep, filterCounts, heldSessions, inDisc, inWedge, keptForState, keptNodes,
-  pressFilter, scheduledThreads, seatedCodes } from '../../../web/js/network/network-filter-pure.js';
+import { fileURLToPath } from 'node:url';
+import {
+  HOLD_MS, fadeStep, filterCounts, heldSessions, inDisc, inWedge, isMonitorUnreachable,
+  keptForState, keptNodes, pressFilter, scheduledThreads, seatedCodes,
+} from '../../../web/js/network/network-filter-pure.js';
+import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
+
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 
 test('two filters add up, pressing again removes one, All empties the choice', () => {
   let on = pressFilter(new Set(), 'working');
@@ -74,14 +78,98 @@ test('a hibernated session is kept when the Hibernated filter is chosen', () => 
   assert.ok(!keptForState(['scheduled'], new Set(['hibernated'])));
 });
 
+test('isMonitorUnreachable excludes hibernated and ended sessions', () => {
+  assert.equal(isMonitorUnreachable({ state: 'idle' }, 'injoignable'), true);
+  assert.equal(isMonitorUnreachable({ state: 'ended' }, 'injoignable'), false);
+  assert.equal(isMonitorUnreachable({ state: 'idle', hibernated: true }, 'injoignable'), false);
+  assert.equal(isMonitorUnreachable({ state: 'idle', handoff: { state: 'hibernated' } }, 'injoignable'), false);
+  assert.equal(isMonitorUnreachable({ state: 'listening' }, 'ecoute'), false);
+});
 
-test('the scene and the monitor keep hibernated sessions out of the wrong buckets', () => {
-  const scene = sceneSource();   // the scene and the modules cut out of it
-  assert.match(scene, /linkShown\(l\) \* \(linked \? 1 : 0\.08\)/,
-    'updateBeams must fade the beams of hidden links with linkShown');
-  const monitor = readFileSync(new URL('../../../web/js/network/network-monitor.js', import.meta.url), 'utf8');
-  assert.match(monitor, /!isHibernatedSession\(s\) && sessionState\(s\) === 'injoignable'/,
-    'the unreachable monitor must exclude hibernated sessions');
+test('monitor excludes hibernated sessions from unreachable list and beams fade hidden links', async () => {
+  const env = installFakeDom();
+  try {
+    const dom = env.mountNetworkDom();
+    const monitorEl = env.doc.createElement('div');
+    monitorEl.id = 'ov-moniteur';
+    dom.grid.before(monitorEl);
+
+    const { renderMonitor } = await import(STATIC + 'js/network/network-monitor.js');
+    const { updateBeams } = await import(STATIC + 'js/network/network-beams.js');
+    const { sieve } = await import(STATIC + 'js/network/network-sieve.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    setAppLanguage('en');
+
+    const w = {
+      buckets: 4,
+      bucket_min: 60,
+      sessions: [
+        { session_id: 1, code: 'u1', role: 'LostWorker', agent_handle: 'odea-claude@host', state: 'silent', messages: 1, recent: 0 },
+        { session_id: 2, code: 'h1', role: 'SleepingWorker', agent_handle: 'odea-claude@host', state: 'silent', hibernated: true, messages: 1, recent: 0 },
+      ],
+      threads: [],
+      humans: [],
+      guests: [],
+    };
+    renderMonitor(w, {
+      sceneWindow: (x) => x,
+      periodLabel: () => '24 h',
+      recentMin: () => 10,
+      recentsText: () => null,
+      humLabel: (x) => x.name,
+      getShowTerminated: () => false,
+      terminatedFilter: () => null,
+      openOvSheet: () => {},
+      openOvSessionSheet: () => {},
+      doOpenDrawer: () => {},
+      threadLiveliness: () => 0,
+      filteredWindow: () => w,
+    });
+    const unreachSec = monitorEl.querySelector('#mo-injoignables');
+    assert.ok(unreachSec, 'unreachable section renders for live unreachable session');
+    assert.ok(unreachSec.textContent.includes('LostWorker'), 'live unreachable session is listed');
+    assert.equal(unreachSec.textContent.includes('SleepingWorker'), false, 'hibernated session is excluded from unreachable list');
+
+    // Beams fade hidden links via linkShown (sieve) and dim unlinked links when another node is hovered
+    const { vendor, graphApi } = createFakeVendor3D();
+    graph.V = vendor;
+    graph.G = graphApi;
+    graph.faisceaux = new Map();
+    const visibleLink = {
+      source: { id: 's:a', x: 0, y: 0, z: 0 },
+      target: { id: 't:1', x: 50, y: 0, z: 0, fil: { __viv: 0.8 } },
+    };
+    const hiddenLink = {
+      source: { id: 's:b', x: 0, y: 10, z: 0 },
+      target: { id: 't:2', x: 50, y: 10, z: 0, fil: { __viv: 0.8 } },
+    };
+    sieve.kept = new Set(['s:a', 't:1']);
+    sieve.shown.clear();
+    graph.links = new Map([['k1', visibleLink], ['k2', hiddenLink]]);
+    graph.hlNode = null;
+    graph.hlLinks = null;
+    try {
+      updateBeams(1000);
+      const visBeam = graph.faisceaux.get('k1').lignes[0];
+      const hidBeam = graph.faisceaux.get('k2').lignes[0];
+      assert.equal(visBeam.visible, true);
+      assert.ok(visBeam.material.opacity > 0);
+      assert.equal(hidBeam.visible, false, 'hidden link beam is hidden');
+      assert.equal(hidBeam.material.opacity, 0, 'hidden link beam opacity is 0');
+
+      const fullOpacity = visBeam.material.opacity;
+      graph.hlNode = { id: 'other' };
+      graph.hlLinks = new Set();
+      updateBeams(1000);
+      assert.ok(visBeam.material.opacity < fullOpacity * 0.2, 'unlinked beam dims under hover');
+    } finally {
+      sieve.kept = null;
+      sieve.shown.clear();
+    }
+  } finally {
+    env.restore();
+  }
 });
 
 test('a fade never overshoots, and is instant without duration', () => {

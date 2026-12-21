@@ -1,14 +1,14 @@
 // Human teammate presence (online / recent / offline) and golden human-to-thread links in the
-// 3D Network view: i18n parity, formatting, thread links and compass orientation.
+// 3D Network view: i18n parity, formatting, thread links, teammate collection, tooltip/card
+// presence rendering, and compass orientation.
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/network/human-presence-teammate.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
-import { sceneSource } from './network-scene-source.mjs';
 import { fileURLToPath } from 'node:url';
+import { installFakeDom } from './network-test-helpers.mjs';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 const I = await import(js('i18n/i18n-pure.js'));
@@ -93,15 +93,71 @@ test('a human-only teammate is oriented next to their shared thread', () => {
   assert.ok(angularDistance(sat.angle, Math.atan2(il.z, il.x)) < 0.45);
 });
 
-test('network scene wires golden thread links, compass feed and presence', () => {
-  const src = sceneSource();
-  assert.match(src, /humanThreadIdsByUser\(threadList\)/);
-  assert.match(src, /teamThreadIds: peerThreadIds/);
-  assert.match(src, /existing\.teamThreadIds =/);
-  assert.match(src, /presenceHaloOpacity\(v\.n\.presence/);
-  assert.match(src, /humanPresenceLine\(n\.presence\)/);
-  const part = readFileSync(js('participants/participants.js'), 'utf8');
-  assert.match(part, /humanPresenceLine\(p\.presence\)/);
+test('collectTeammates, showTipNode, and peopleCard wire teammate thread links and presence', async () => {
+  const env = installFakeDom();
+  try {
+    env.mountNetworkDom();
+    const { collectTeammates } = await import(js('network/network-update-read.js'));
+    const { showTipNode } = await import(js('network/network-tips.js'));
+    const { peopleCard } = await import(js('participants/participants.js'));
+    I.setAppLanguage('en');
+
+    const existingHuman = { handle: 'alice@box', name: 'Alice', display_name: 'Alice', is_me: false };
+    const ov = {
+      sharing: { active: true },
+      teams: [{
+        id: 1,
+        name: 'Core',
+        organization_name: 'Org',
+        is_default: false,
+        members: [
+          { user_id: 2, display_name: 'Alice', handle: 'alice@box', has_machine: true, presence: { state: 'online', since_s: 2, online: true } },
+          { user_id: 3, display_name: 'Bob', handle: 'bob@box', has_machine: false, presence: { state: 'recent', since_s: 600 } },
+        ],
+      }],
+    };
+    const threadList = [
+      { id: 10, human_participants: [{ user_id: 2 }, { user_id: 3 }] },
+      { id: 11, human_participants: [{ user_id: 3 }] },
+    ];
+    const collected = collectTeammates({
+      ov,
+      layers: { projects: true, teams: true, organization: true, sharedOnly: false },
+      sessions: [],
+      threadList,
+      humans: [existingHuman],
+    });
+    assert.deepEqual(existingHuman.teamThreadIds, [10]);
+    assert.deepEqual([...collected.teammateThreadsByHandle.get('alice@box')], [10]);
+    assert.equal(collected.teammates.length, 1);
+    assert.equal(collected.teammates[0].name, 'Bob');
+    assert.deepEqual(collected.teammates[0].teamThreadIds.sort(), [10, 11]);
+    assert.equal(collected.teammates[0].presence.state, 'recent');
+
+    showTipNode({
+      humain: { name: 'Bob', display_name: 'Bob' },
+      teammate: true,
+      teams: [{ id: 1, name: 'Core' }],
+      presence: { state: 'online', since_s: 4, online: true },
+    });
+    const tip = env.doc.querySelector('#gtip');
+    assert.equal(tip.hidden, false);
+    const presTip = tip.querySelector('.tt-presence.tt-presence-online');
+    assert.ok(presTip, 'teammate tooltip renders online presence');
+    assert.equal(presTip.textContent, 'Online');
+
+    const card = peopleCard({
+      id: 10,
+      state: 'open',
+      participants: [
+        { handle: 'bob@box', display_name: 'Bob', agent_type: 'human', is_me: false, presence: { state: 'online', since_s: 4, online: true } },
+      ],
+      sessions: [],
+    }, new Map());
+    assert.ok(card.textContent.includes('Online'), 'participants card renders human presence');
+  } finally {
+    env.restore();
+  }
 });
 
 test('main human, teammates and external guests share the exact same elevation', () => {

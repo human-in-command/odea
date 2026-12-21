@@ -19,7 +19,7 @@ import { linkMaterial, linkWidth, livelinessOf } from './network-links.js';
 import { rendered, renderedName } from './network-renders.js';
 import { sessionSceneColor, sessionSceneState } from './network-session-state.js';
 import { shownOf } from './network-sieve.js';
-import { waveCount, wavePhase, waveStrength } from './network-waves-pure.js';
+import { waveCount, wavePhase, waveStrength, waveUndulates } from './network-waves-pure.js';
 
 /** Scaling of the extra objects of a rendering (`extras`). */
 export function extrasScale(v, s) {
@@ -47,7 +47,7 @@ export function setWaves(v, t) {
   graph.waves.add(v.n.x, v.n.z, waveCount(v.n.sess), waveStrength({
     working, dimmed: !!v.dim, unreachable: sessionSceneState(v.n) === 'injoignable',
     birth: shown * (v.ne === undefined ? 1 : (t - v.ne) / FADE_MS),   // `melt` has just run
-  }), working && !REDUCED, wavePhase(v.n.id));
+  }), waveUndulates(working, REDUCED), wavePhase(v.n.id));
 }
 
 /**

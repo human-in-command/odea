@@ -1,17 +1,18 @@
 // Pure unit tests: Network view collapsible cockpit state and handle summary
-// (network-cockpit-pure.js), plus static wiring checks (sw.js, index.html, CSS guardrails).
+// (network-cockpit-pure.js), plus behavioral check that opening a 1:1 thread dialog
+// collapses the right sharing cockpit.
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/network/network-cockpit.test.mjs
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { sceneSource } from './network-scene-source.mjs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const C = await import(STATIC + 'js/network/network-cockpit-pure.js');
+const I = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 test('createCockpitState always starts collapsed while normalizing stored tab', () => {
   assert.deepEqual(C.createCockpitState(), { open: false, tab: 'layers' });
@@ -81,12 +82,61 @@ test('readCockpitTab and writeCockpitTab persist tab safely without throwing', (
   assert.equal(C.writeCockpitTab(broken, 'shared'), false);
 });
 
-test('cockpit CSS avoids clip-path and scene/network wire 1:1 signal', () => {
-  const css = readFileSync(STATIC + 'css/network-cockpit.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.equal(/clip-path\s*:/.test(css), false, 'network-cockpit.css must not use clip-path');
+test('opening the 1:1 thread dialog emits odea:network-one2one and collapses the right sharing cockpit', async () => {
+  const env = installFakeDom({
+    fetchHandler: async (url) => {
+      if (String(url).includes('/api/v3/threads')) {
+        return { ok: true, status: 200, headers: new Headers(), json: async () => ({ items: [] }) };
+      }
+      return { ok: true, status: 200, headers: new Headers(), json: async () => ({}) };
+    },
+    mediaMatches: (q) => q.includes('max-width: 899px'),
+  });
+  try {
+    env.mountNetworkDom();
+    const stateMod = await import(STATIC + 'js/shell/state.js');
+    const netMod = await import(STATIC + 'js/network/network.js');
+    const vsMod = await import(STATIC + 'js/network/network-view-state.js');
+    const oneMod = await import(STATIC + 'js/network/network-one-to-one.js');
+    I.setAppLanguage('en');
 
-  const sceneJs = sceneSource();   // the 1:1 dialog is cut out of network-scene.js
-  const netJs = readFileSync(STATIC + 'js/network/network.js', 'utf8');
-  assert.ok(sceneJs.includes('odea:network-one2one'), 'the Network scene must signal when 1:1 thread dialog opens');
-  assert.ok(netJs.includes('odea:network-one2one'), 'network.js must collapse the right dock when 1:1 opens');
+    stateMod.setCurrent('reseau');
+    vsMod.setOverviewData({
+      sharing: { active: true },
+      teams: [{ id: 1, name: 'Core', members: [] }],
+      window: {
+        hours: 24,
+        buckets: 12,
+        bucket_min: 120,
+        counts: { listening: 1, busy: 0, silent: 0, humans: 1, threads: 0, messages: 0 },
+        sessions: [],
+        threads: [],
+        humans: [],
+        guests: [],
+      },
+    });
+    netMod.renderNetwork();
+
+    const dock = env.doc.querySelector('#ov-sharing-dock');
+    const handle = dock.querySelector('.ov-cockpit-handle');
+    assert.ok(handle, 'collapsed cockpit handle is mounted');
+    assert.equal(dock.querySelector('.ov-cockpit-panel').hidden, true, 'cockpit panel starts hidden');
+    handle.click();
+    assert.equal(dock.querySelector('.ov-cockpit-panel').hidden, false, 'cockpit expands when handle is clicked');
+
+    let signaled = false;
+    globalThis.addEventListener('odea:network-one2one', () => { signaled = true; });
+    await oneMod.oneProposeForOne({
+      code: 's1',
+      agent_handle: 'odea-claude@host',
+      state: 'listening',
+    });
+
+    assert.equal(signaled, true, '1:1 dialog dispatches odea:network-one2one');
+    assert.equal(dock.querySelector('.ov-cockpit-panel').hidden, true, 'network.js collapses the cockpit when 1:1 opens');
+    assert.equal(dock.querySelector('.ov-cockpit-handle').getAttribute('aria-expanded'), 'false');
+    oneMod.closeDialogOneForOne();
+  } finally {
+    env.restore();
+  }
 });

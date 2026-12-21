@@ -1,21 +1,20 @@
-// Unit tests for the Work / Personal context filter on the Network view: the G5 ghost-island
-// regression (network-g5-pure.js) and the wiring in network-scene.js / network.js (the
-// server filters the data, agora#111).
-// Neither DOM nor server.
+// Unit and behavior tests for the Work / Personal context filter on the Network view:
+// the G5 ghost-island regression (network-g5-pure.js), context mode transitions
+// (`noteOverviewMode`, `noteContext`, `updateGraph`), view reload on `odea:context-filter`,
+// token strip cache invalidation (`tokensCacheKey`, `matchingTokensRead`), and unfiltered
+// session card curves (`readCurves`, `readCurvesDay`).
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/network/network-context-filter.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { sceneSource } from './network-scene-source.mjs';
 import { fileURLToPath } from 'node:url';
+import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const G5 = await import(STATIC + 'js/network/network-g5-pure.js');
-const SCENE = sceneSource();   // the scene and the modules cut out of it
-const VIEW = readFileSync(STATIC + 'js/network/network.js', 'utf8');
+const P = await import(STATIC + 'js/network/network-pure.js');
 
 test('G5 regression: resetting memory on context filter switch leaves zero ghost islands', () => {
   const now = 1_700_000_000_000;
@@ -48,28 +47,168 @@ test('G5 regression: resetting memory on context filter switch leaves zero ghost
   assert.equal(afterFilterSwitch.iles.every((i) => i.n > 0 && i.fade === undefined), true);
 });
 
-test('scene resets G5 memory and reframes on a context switch; the data come filtered', () => {
-  // The change is taken from the mode each read was filtered under, so a replay of the
-  // previous read before the reread does not consume it.
-  assert.match(SCENE, /const ctxMode = overviewModes\.has\(rawOv\) \? overviewModes\.get\(rawOv\) : graph\.contextMode;/);
-  assert.match(VIEW, /noteOverviewMode\(ov, mode\);/);
-  assert.match(SCENE, /const contextChanged = graph\.contextMode !== undefined && graph\.contextMode !== ctxMode;/);
-  assert.match(SCENE, /if \(graph\.updating\) return;/);
-  assert.match(SCENE, /if \(applyReset\) \{\s*\n\s*graph\.g5Memory = null;\s*\n\s*graph\.ilesSig = null;\s*\n\s*graph\.ilesStyle = null;\s*\n\s*clearTimeout\(graph\.decayT\);\s*\n\s*\}\s*\n[\s\S]*?if \(rendered\(\)\.g5\) setG5\(\);/);
-  assert.match(SCENE, /if \(contextChanged && !graph\.dragging && graph\.nodes\.size\) frameView\(true, 400\);/);
-  // The Work / Personal filter applies on the server (agora#111): no client-side filtering.
-  assert.doesNotMatch(SCENE, /contextFilterOverview|filterRecentByContext/);
+test('tokensCacheKey and matchingTokensRead keep the token strip aligned with the active mode', () => {
+  const workKey = P.tokensCacheKey(24, 'work');
+  const allKey = P.tokensCacheKey(24, 'all');
+  assert.equal(workKey, '24|work');
+  assert.notEqual(workKey, allKey);
+
+  const read = { cle: workKey, lu: 100, hist: { sessions: [] }, tronquee: false };
+  assert.equal(P.matchingTokensRead(read, workKey), read);
+  assert.equal(P.matchingTokensRead(read, allKey), null, 'mode switch invalidates prior token read');
+  assert.equal(P.matchingTokensRead(null, workKey), null);
 });
 
-test('view rereads the Network screen on a context filter change, and filters nothing itself', () => {
-  assert.match(VIEW, /addEventListener\('odea:context-filter', \(\) => \{\s*\n\s*if \(current === 'reseau'\) loadNetwork\(\);/);
-  assert.doesNotMatch(VIEW, /contextFilterOverview|contextFilterPulseLines|hiddenContextNote|context_hidden/);
+test('noteOverviewMode and noteContext detect context switches without consuming replays during drag', async () => {
+  const env = installFakeDom();
+  try {
+    env.mountNetworkDom();
+    const { noteOverviewMode, noteContext } = await import(STATIC + 'js/network/network-update-read.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+
+    graph.periodH = undefined;
+    graph.contextMode = undefined;
+    graph.shownLayers = undefined;
+    graph.dragging = false;
+
+    const ovAll = { window: { hours: 24, sessions: [], threads: [] } };
+    const ovWork = { window: { hours: 24, sessions: [], threads: [] } };
+    noteOverviewMode(ovAll, 'all');
+    noteOverviewMode(ovWork, 'work');
+
+    const first = noteContext(ovAll);
+    assert.equal(first.contextChanged, false);
+    assert.equal(graph.contextMode, 'all');
+
+    // Replaying the previous overview does not consume the switch
+    const replay = noteContext(ovAll);
+    assert.equal(replay.contextChanged, false);
+
+    // Switching while dragging defers layout reset and preserves contextMode
+    graph.dragging = true;
+    const whileDrag = noteContext(ovWork);
+    assert.equal(whileDrag.contextChanged, true);
+    assert.equal(whileDrag.applyReset, false);
+    assert.equal(graph.contextMode, 'all');
+
+    // Once drag ends, the switch applies and resets pinned nodes
+    graph.dragging = false;
+    graph.nodes.set('s:a', { id: 's:a', fx: 1, fy: 2, fz: 3 });
+    const afterDrag = noteContext(ovWork);
+    assert.equal(afterDrag.contextChanged, true);
+    assert.equal(afterDrag.applyReset, true);
+    assert.equal(graph.contextMode, 'work');
+    assert.equal(graph.nodes.get('s:a').fx, undefined);
+  } finally {
+    env.restore();
+  }
 });
 
-test('the token strip stays under a filter, drawn only from a read made under the current mode', () => {
-  assert.doesNotMatch(VIEW, /isFiltering/);
-  assert.match(VIEW, /return `\$\{getWindowHours\(\)\}\|\$\{contextMode\(currentContextFilter\(\)\)\}`;/);
-  assert.match(VIEW, /readTokensValue\.cle === tokensKey\(\) \? readTokensValue : null;/);
-  // The session cards' own curves are not a list: never filtered.
-  assert.equal(SCENE.match(/unfilteredPath\(`\/api\/v3\/activity\/history/g).length, 2);
+test('updateGraph resets G5 memory on context switch, network.js reloads on odea:context-filter, and card curves stay unfiltered', async () => {
+  const urls = [];
+  const env = installFakeDom({
+    fetchHandler: async (url) => {
+      urls.push(String(url));
+      if (String(url).includes('/api/v3/ui/overview')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          json: async () => ({
+            window: {
+              hours: 24,
+              buckets: 12,
+              bucket_min: 120,
+              counts: { listening: 1, busy: 0, silent: 0, humans: 1, threads: 0, messages: 0 },
+              sessions: [],
+              threads: [],
+              humans: [],
+              guests: [],
+            },
+          }),
+        };
+      }
+      return { ok: true, status: 200, headers: new Headers(), json: async () => ({ start: '2026-12-21T00:00:00Z', step_min: 5, sessions: [] }) };
+    },
+    mediaMatches: (q) => q.includes('max-width: 899px'),
+  });
+  try {
+    env.mountNetworkDom();
+    const { vendor, graphApi, state } = createFakeVendor3D();
+    const stateMod = await import(STATIC + 'js/shell/state.js');
+    const netMod = await import(STATIC + 'js/network/network.js');
+    const { updateGraph, noteOverviewMode } = await import(STATIC + 'js/network/network-update.js');
+    const { readCurves, readCurvesDay } = await import(STATIC + 'js/network/network-curves.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.js');
+    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    setAppLanguage('en');
+
+    // 1. Dispatching odea:context-filter reloads overview only when Network is active
+    stateMod.setCurrent('fils');
+    urls.length = 0;
+    globalThis.dispatchEvent(new Event('odea:context-filter'));
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(urls.some((u) => u.includes('/api/v3/ui/overview')), false, 'inactive view does not reload');
+
+    stateMod.setCurrent('reseau');
+    globalThis.dispatchEvent(new Event('odea:context-filter'));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(urls.some((u) => u.includes('/api/v3/ui/overview?window_h=')), true, 'active Network view reloads overview on context filter change');
+
+    // 2. Card curve reads bypass the Work / Personal context filter via unfilteredPath
+    env.store.set('odea.context', 'work');
+    urls.length = 0;
+    graph.courbesLecture = { lu: 0, enVol: false };
+    graph.courbesJourLecture = { lu: 0, enVol: false };
+    readCurves();
+    readCurvesDay();
+    await new Promise((r) => setTimeout(r, 20));
+    const curveUrls = urls.filter((u) => u.includes('/api/v3/activity/history'));
+    assert.equal(curveUrls.length, 2, 'both 1h and 24h card curves fetch activity history');
+    for (const u of curveUrls) {
+      assert.equal(u.includes('context=all'), true, `card curve request must carry unfiltered context=all: ${u}`);
+      assert.equal(u.includes('context=work'), false, `card curve request must not be filtered by active mode: ${u}`);
+    }
+
+    // 3. updateGraph clears G5 memory and reframes on context change
+    graph.ok = true;
+    graph.V = vendor;
+    graph.G = graphApi;
+    graph.host = env.doc.querySelector('#scene');
+    graph.labels = new Map();
+    graph.labelLayer = env.doc.createElement('div');
+    buildGeometries(vendor);
+    graph.contextMode = 'all';
+    graph.g5Memory = { stale: true };
+    graph.ilesSig = 'old-sig';
+    graph.ilesStyle = 'old-style';
+    graph.dragging = false;
+    state.cameraCalls.length = 0;
+
+    const ovWork = {
+      window: {
+        hours: 24,
+        buckets: 12,
+        bucket_min: 120,
+        sessions: [{ session_id: 1, code: 'w1', agent_handle: 'odea-claude@host', repo: 'work-repo', state: 'listening', messages: 2, recent: 1 }],
+        threads: [],
+        humans: [{ handle: 'op@odea', name: 'op', messages: 1, is_me: true }],
+        guests: [],
+      },
+    };
+    noteOverviewMode(ovWork, 'work');
+    updateGraph(ovWork);
+    assert.equal(graph.contextMode, 'work');
+    assert.notEqual(graph.g5Memory?.stale, true, 'G5 memory was cleared on context switch');
+    assert.ok(state.cameraCalls.length > 0, 'scene reframes after context switch');
+    void netMod;
+  } finally {
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    clearTimeout(graph.fitT);
+    clearTimeout(graph.g5T);
+    clearTimeout(graph.decayT);
+    clearTimeout(graph.fondT);
+    env.restore();
+  }
 });

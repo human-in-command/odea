@@ -1,17 +1,20 @@
-// Unit tests: the waves at the foot of a session in the Network view tell its level, 0 to 4
-// (agora#107): their number, their strength, their reach, their drawing read from the theme.
+// Unit and behavior tests: the waves at the foot of a session in the Network view tell its
+// level, 0 to 4 (agora#107): their number, strength, reach, drawing read from the theme,
+// undulation gating (`waveUndulates`, `setWaves`), and legend text in both languages
+// (`buildToolbar`).
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/network/network-waves.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { installFakeDom } from './network-test-helpers.mjs';
 
-const W = await import(new URL('../../../web/js/network/network-waves-pure.js', import.meta.url));
-const { G5 } = await import(new URL('../../../web/js/network/network-g5-pure.js', import.meta.url));
-const { DICT } = await import(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url));
-const read = (p) => readFileSync(new URL(`../../../web/${p}`, import.meta.url), 'utf8');
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+const W = await import(STATIC + 'js/network/network-waves-pure.js');
+const { G5 } = await import(STATIC + 'js/network/network-g5-pure.js');
+const { DICT, setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 test('one more wave per level: none for basic, four for max', () => {
   assert.deepEqual(['basic', 'standard', 'advanced', 'expert', 'max'].map(W.waveCount), [0, 1, 2, 3, 4]);
@@ -53,8 +56,29 @@ test('a missing or absurd drawing falls back to a plain thin circle', () => {
   assert.ok(W.waveDrawing({ color: 'c', stroke: 40 }).stroke < W.WAVES.step * 0.6, 'two waves never merge');
 });
 
-test('the waves undulate only at work, and never under reduced motion', () => {
-  assert.match(read('js/network/network-viz.js'), /graph\.waves\.add\([\s\S]{0,400}working && !REDUCED, /);
+test('the waves undulate only at work, and never under reduced motion', async () => {
+  assert.equal(W.waveUndulates(true, false), true);
+  assert.equal(W.waveUndulates(false, false), false);
+  assert.equal(W.waveUndulates(true, true), false);
+  assert.equal(W.waveUndulates(false, true), false);
+
+  const env = installFakeDom();
+  try {
+    env.mountNetworkDom();
+    const { setWaves } = await import(STATIC + 'js/network/network-viz.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const calls = [];
+    graph.waves = { add: (...args) => calls.push(args) };
+
+    const baseNode = { id: 's:a#1', x: 10, z: 20, sess: { level: 'expert', state: 'listening' } };
+    setWaves({ n: baseNode, travaille: true, dim: false }, 1000);
+    setWaves({ n: baseNode, travaille: false, dim: false }, 1000);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0][4], true, 'working session undulates when motion is not reduced');
+    assert.equal(calls[1][4], false, 'resting session does not undulate');
+  } finally {
+    env.restore();
+  }
 });
 
 test('at work the crests never blink, and the waves stay countable (agora#202)', () => {
@@ -73,7 +97,26 @@ test('each session has its own place in the beat, the same from one frame to the
   assert.deepEqual(ids.map(W.wavePhase), phases);
 });
 
-test('the legend names the waves, in both languages', () => {
-  assert.match(read('js/network/network-toolbar.js'), /tp\('net\.lg_waves'\)/);
+test('the legend names the waves, in both languages', async () => {
   assert.ok(DICT.fr['net.lg_waves'] && DICT.en['net.lg_waves'], 'net.lg_waves in both FR and EN');
+
+  const env = installFakeDom();
+  try {
+    env.mountNetworkDom();
+    const { buildToolbar } = await import(STATIC + 'js/network/network-toolbar.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+
+    setAppLanguage('en');
+    buildToolbar(() => {});
+    assert.ok(graph.legendEl.textContent.includes(DICT.en['net.lg_waves']),
+      'legend includes English wave explanation');
+
+    env.mountNetworkDom();
+    setAppLanguage('fr');
+    buildToolbar(() => {});
+    assert.ok(graph.legendEl.textContent.includes(DICT.fr['net.lg_waves']),
+      'legend includes French wave explanation');
+  } finally {
+    env.restore();
+  }
 });
