@@ -5,7 +5,7 @@
  * (never enrollments), progressive folding beyond 2 groups / 2 rows per group,
  * state reconciliation across beat refreshes, and bulk outcome summaries.
  *
- * Pure logic (neither DOM nor network): unit tests in tests/front/machines-pending.test.mjs.
+ * Pure logic (neither DOM nor network): unit tests in tests/front/machines/machines-pending.test.mjs.
  */
 
 // @ts-check

@@ -4,7 +4,7 @@
  * "Reconnect", which system the gesture is for, the file a Windows machine opens, which
  * machine just arrived.
  *
- * Pure logic (neither DOM nor network): unit tests in tests/front/machine-connect.test.mjs.
+ * Pure logic (neither DOM nor network): unit tests in tests/front/machines/machine-connect.test.mjs.
  */
 
 // @ts-check

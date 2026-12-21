@@ -7,7 +7,7 @@
  * precondition), `not_applicable` (execution mode), and `unseen` are never counted
  * as tool lacks.
  *
- * Pure logic (neither DOM nor network): unit tests in tests/front/tool-capabilities.test.mjs.
+ * Pure logic (neither DOM nor network): unit tests in tests/front/machines/tool-capabilities.test.mjs.
  */
 
 // @ts-check

@@ -4,7 +4,7 @@
  * tool, right or project, and in each cell what the machine answers. What a tool can do:
  * tool-sheet-pure.js.
  *
- * Pure logic (neither DOM nor network): unit tests in tests/front/machines-board.test.mjs.
+ * Pure logic (neither DOM nor network): unit tests in tests/front/machines/machines-board.test.mjs.
  */
 
 // @ts-check

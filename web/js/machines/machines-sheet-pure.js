@@ -14,7 +14,7 @@ import { removedMachines } from './machines-withdraw-pure.js';
 // projects and the sessions of each machine) and the administration (`GET
 // /api/v3/admin/machines`: the token and the identities of each machine, the removed
 // ones). `machinesSheet` puts them together: one column per machine, the removed ones
-// at the foot. Tests: tests/front/ecran-machines.test.mjs.
+// at the foot. Tests: tests/front/machines/machines-screen.test.mjs.
 
 /** What the directory says makes a machine active: something declared, or a connector. */
 export function machineIsLively(p) {

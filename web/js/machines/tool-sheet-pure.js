@@ -9,7 +9,7 @@
  * Quota belongs to Subscriptions (excluded here); compact stays hidden while 0 adapters
  * declare it yes and reappears automatically if one does.
  *
- * Pure logic (neither DOM nor network): unit tests in tests/front/tool-sheet.test.mjs.
+ * Pure logic (neither DOM nor network): unit tests in tests/front/machines/tool-sheet.test.mjs.
  */
 
 // @ts-check

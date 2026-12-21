@@ -4,7 +4,7 @@
  * view state persistence, per-machine counters, search and status filtering,
  * and client-side pagination for large fleets (20–150+ machines).
  *
- * Pure logic (neither DOM nor network): unit tests in tests/front/machines-list.test.mjs.
+ * Pure logic (neither DOM nor network): unit tests in tests/front/machines/machines-list.test.mjs.
  */
 
 // @ts-check

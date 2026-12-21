@@ -7,7 +7,7 @@
  * itself says is in machines-board-pure.js.
  *
  * Pure logic (neither DOM nor network; imports only `foldCard` of machines-pure.js): unit
- * tests in tests/front/machines-view.test.mjs.
+ * tests in tests/front/machines/machines-view.test.mjs.
  */
 
 // @ts-check
