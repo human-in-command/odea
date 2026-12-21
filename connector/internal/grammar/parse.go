@@ -2,7 +2,6 @@ package grammar
 
 import (
 	"encoding/json"
-	"fmt"
 	"sort"
 	"strings"
 )
@@ -360,109 +359,68 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 	return r, nil
 }
 
-// clamp applies the length limits of the grammar before sending: a value
-// that is too long is refused — nothing is sent only to be refused wholesale
-// by Odea —, unless the option can be cut (the summary): it is then cut,
-// and the warning says so. The lengths are those of the text as sent, never
-// shorter than those Odea measures after trimming: the check is never wider
-// than its own.
-func clamp(cmd *Command, args map[string]argValue) ([]string, error) {
-	excess := func(shows string, max, n int) error {
-		return usage(cmd.Name, "%s: %d characters at most (got %d)", shows, max, n)
-	}
-	for i := range cmd.Args {
-		a := &cmd.Args[i]
-		if v, ok := args[a.Name]; ok && v.kind == kindString && a.Max > 0 && pyLen(v.str) > a.Max {
-			return nil, excess("<"+a.Name+">", a.Max, pyLen(v.str))
-		}
-	}
-	var warn []string
-	for i := range cmd.Opts {
-		o := &cmd.Opts[i]
-		v := args[o.Name]
-		if v.kind == kindList {
-			if o.MaxCount > 0 && len(v.list) > o.MaxCount {
-				return nil, usage(cmd.Name, "%s: %d at most (got %d)", o.last(), o.MaxCount, len(v.list))
-			}
-			for k, x := range v.list {
-				if x.kind == kindString && o.Max > 0 && pyLen(x.str) > o.Max {
-					return nil, excess(fmt.Sprintf("%s #%d", o.last(), k+1), o.Max, pyLen(x.str))
-				}
-			}
-			continue
-		}
-		if v.kind != kindString || o.Max == 0 || pyLen(v.str) <= o.Max {
-			continue
-		}
-		if !o.Truncates {
-			return nil, excess(o.last(), o.Max, pyLen(v.str))
-		}
-		origLen := pyLen(v.str)
-		args[o.Name] = argValue{kind: kindString, str: string([]rune(v.str)[:o.Max-1]) + "…"}
-		warn = append(warn, fmt.Sprintf("%s cut to %d characters (got %d); the detail stays in the text",
-			o.last(), o.Max, origLen))
-	}
-	return warn, nil
-}
-
 func (g *Grammar) positionals(cmd *Command, words []string, french *[]string) (map[string]argValue, error) {
 	out := map[string]argValue{}
 	i := 0
 	for k := range cmd.Args {
 		a := &cmd.Args[k]
-		if a.Multiple {
-			rest := words[i:]
-			if len(rest) == 0 && !a.Optional {
-				return nil, usage(cmd.Name, "<%s> is missing (at least one)", a.Name)
-			}
-			l := make([]argValue, 0, len(rest))
-			for _, m := range rest {
-				v, err := g.argValue(a, m, cmd, french)
-				if err != nil {
-					return nil, err
-				}
-				l = append(l, v)
-			}
-			out[a.Name] = argValue{kind: kindList, list: l}
-			i = len(words)
-			continue
-		}
-		if a.Rest {
-			text := stripPy(strings.Join(words[i:], " "))
-			if text == "" && !a.Optional {
-				return nil, usage(cmd.Name, "<%s> is missing", a.Name)
-			}
-			if text == "" {
-				out[a.Name] = argValue{}
-			} else {
-				v, err := g.argValue(a, text, cmd, french)
-				if err != nil {
-					return nil, err
-				}
-				out[a.Name] = v
-			}
-			i = len(words)
-			continue
-		}
-		if i >= len(words) {
-			if a.Optional {
-				out[a.Name] = argValue{}
-				continue
-			}
-			return nil, usage(cmd.Name, "<%s> is missing", a.Name)
-		}
-		v, err := g.argValue(a, words[i], cmd, french)
+		v, next, err := g.consumePositional(cmd, a, words, i, french)
 		if err != nil {
 			return nil, err
 		}
 		out[a.Name] = v
-		i++
+		i = next
 	}
 	if i < len(words) {
 		return nil, usage(cmd.Name, "too many arguments: %s (a text with spaces goes between quotes)",
 			pyRepr(strings.Join(words[i:], " ")))
 	}
 	return out, nil
+}
+
+func (g *Grammar) consumePositional(cmd *Command, a *Arg, words []string, i int, french *[]string) (argValue, int, error) {
+	switch {
+	case a.Multiple:
+		v, err := g.multiplePositional(cmd, a, words[i:], french)
+		return v, len(words), err
+	case a.Rest:
+		v, err := g.restPositional(cmd, a, words[i:], french)
+		return v, len(words), err
+	case i >= len(words):
+		if a.Optional {
+			return argValue{}, i, nil
+		}
+		return argValue{}, i, usage(cmd.Name, "<%s> is missing", a.Name)
+	default:
+		v, err := g.argValue(a, words[i], cmd, french)
+		return v, i + 1, err
+	}
+}
+
+func (g *Grammar) multiplePositional(cmd *Command, a *Arg, rest []string, french *[]string) (argValue, error) {
+	if len(rest) == 0 && !a.Optional {
+		return argValue{}, usage(cmd.Name, "<%s> is missing (at least one)", a.Name)
+	}
+	l := make([]argValue, 0, len(rest))
+	for _, m := range rest {
+		v, err := g.argValue(a, m, cmd, french)
+		if err != nil {
+			return argValue{}, err
+		}
+		l = append(l, v)
+	}
+	return argValue{kind: kindList, list: l}, nil
+}
+
+func (g *Grammar) restPositional(cmd *Command, a *Arg, rest []string, french *[]string) (argValue, error) {
+	text := stripPy(strings.Join(rest, " "))
+	if text == "" {
+		if !a.Optional {
+			return argValue{}, usage(cmd.Name, "<%s> is missing", a.Name)
+		}
+		return argValue{}, nil
+	}
+	return g.argValue(a, text, cmd, french)
 }
 
 // Validate: on the service side, do the arguments that came through the

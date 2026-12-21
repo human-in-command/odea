@@ -336,37 +336,60 @@ func parseStdioServer(name, command string, m rawServerJSON) (Server, string) {
 	if cwd, ok := jsonString(m.Cwd); ok {
 		s.Cwd = cwd
 	}
-	if !isJSONNull(m.Args) {
-		var args []json.RawMessage
-		if json.Unmarshal(m.Args, &args) == nil && args != nil {
-			for _, a := range args {
-				as, ok := jsonString(a)
-				if !ok {
-					return Server{}, name + " ignored: non-string args"
-				}
-				s.Args = append(s.Args, as)
-			}
-		}
+	args, note := parseStdioArgs(name, m.Args)
+	if note != "" {
+		return Server{}, note
 	}
-	if !isJSONNull(m.Env) {
-		var env map[string]json.RawMessage
-		if json.Unmarshal(m.Env, &env) == nil && env != nil {
-			s.Env = map[string]string{}
-			keys := make([]string, 0, len(env))
-			for k := range env {
-				keys = append(keys, k)
-			}
-			slices.Sort(keys)
-			for _, k := range keys {
-				vs, ok := jsonString(env[k])
-				if !ok {
-					return Server{}, name + " ignored: non-string env"
-				}
-				s.Env[k] = vs
-			}
-		}
+	s.Args = args
+	env, note := parseStdioEnv(name, m.Env)
+	if note != "" {
+		return Server{}, note
 	}
+	s.Env = env
 	return s, ""
+}
+
+func parseStdioArgs(name string, raw json.RawMessage) ([]string, string) {
+	if isJSONNull(raw) {
+		return nil, ""
+	}
+	var rawArgs []json.RawMessage
+	if json.Unmarshal(raw, &rawArgs) != nil || rawArgs == nil {
+		return nil, ""
+	}
+	var args []string
+	for _, a := range rawArgs {
+		as, ok := jsonString(a)
+		if !ok {
+			return nil, name + " ignored: non-string args"
+		}
+		args = append(args, as)
+	}
+	return args, ""
+}
+
+func parseStdioEnv(name string, raw json.RawMessage) (map[string]string, string) {
+	if isJSONNull(raw) {
+		return nil, ""
+	}
+	var rawEnv map[string]json.RawMessage
+	if json.Unmarshal(raw, &rawEnv) != nil || rawEnv == nil {
+		return nil, ""
+	}
+	env := make(map[string]string, len(rawEnv))
+	keys := make([]string, 0, len(rawEnv))
+	for k := range rawEnv {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		vs, ok := jsonString(rawEnv[k])
+		if !ok {
+			return nil, name + " ignored: non-string env"
+		}
+		env[k] = vs
+	}
+	return env, ""
 }
 
 func literalHeaders(name string, raw map[string]json.RawMessage) (map[string]string, string) {

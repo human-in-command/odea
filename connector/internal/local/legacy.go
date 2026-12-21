@@ -159,31 +159,39 @@ func olderRequestBytes(raw []byte, version int64) ([]byte, bool) {
 	cmdRaw, _ := encode(name)
 	out := map[string]json.RawMessage{"v": vRaw, "commande": cmdRaw}
 	if present {
-		out["signal"] = signalRaw
-		if !isJSONNull(signalRaw) {
-			if m, ok := decodeRawObject(signalRaw); ok {
-				s := renameRawMap(m, inverse(legacyPayload))
-				if aRaw, ok := s["acces"]; ok {
-					var a string
-					if json.Unmarshal(aRaw, &a) == nil {
-						if b, err := encode(contract.AccessFromWire(a)); err == nil {
-							s["acces"] = b
-						}
-					}
-				}
-				if name == "gemini_cale" {
-					if nRaw, ok := s["nom"]; ok {
-						s["nom"] = translatedJSONString(nRaw, inverse(legacyMoments))
-					}
-				}
-				if b, err := encode(s); err == nil {
-					out["signal"] = b
-				}
-			}
-		}
+		out["signal"] = translateOlderSignal(signalRaw, name)
 	}
 	b, err := encode(out)
 	return b, err == nil
+}
+
+func translateOlderSignal(signalRaw json.RawMessage, legacyCmd string) json.RawMessage {
+	if isJSONNull(signalRaw) {
+		return signalRaw
+	}
+	m, ok := decodeRawObject(signalRaw)
+	if !ok {
+		return signalRaw
+	}
+	s := renameRawMap(m, inverse(legacyPayload))
+	if aRaw, ok := s["acces"]; ok {
+		var a string
+		if json.Unmarshal(aRaw, &a) == nil {
+			if b, err := encode(contract.AccessFromWire(a)); err == nil {
+				s["acces"] = b
+			}
+		}
+	}
+	if legacyCmd == "gemini_cale" {
+		if nRaw, ok := s["nom"]; ok {
+			s["nom"] = translatedJSONString(nRaw, inverse(legacyMoments))
+		}
+	}
+	b, err := encode(s)
+	if err != nil {
+		return signalRaw
+	}
+	return b
 }
 
 // fromOlderResponseBytes translates the JSON response of an older service;

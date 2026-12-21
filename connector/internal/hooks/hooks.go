@@ -133,12 +133,8 @@ func MergeMatching(ev *pyjson.Object, wanted []Hook, build func(Hook) *pyjson.Ob
 }
 
 func mergeMatchingTyped(ev *orderedObj, wanted []Hook, build func(Hook) *orderedObj, ours func(string) bool) error {
-	for _, v := range wanted {
-		if x, ok := ev.get(v.Event); ok && !x.isNull() {
-			if _, ok := x.asArray(); !ok {
-				return fmt.Errorf("`%s` is not a list", v.Event)
-			}
-		}
+	if err := validateEventLists(ev, wanted); err != nil {
+		return err
 	}
 	byEvent := map[string]*Hook{}
 	for i := range wanted {
@@ -146,70 +142,111 @@ func mergeMatchingTyped(ev *orderedObj, wanted []Hook, build func(Hook) *ordered
 	}
 	place := map[string]bool{}
 	for _, evt := range ev.keys() {
-		evNode, _ := ev.get(evt)
-		groups, ok := evNode.asArray()
-		if !ok {
-			continue // not a list: not ours, left as is
+		mergeEventGroups(ev, evt, byEvent[evt], place, build, ours)
+	}
+	appendMissingHooks(ev, wanted, place, build)
+	return nil
+}
+
+func validateEventLists(ev *orderedObj, wanted []Hook) error {
+	for _, v := range wanted {
+		if x, ok := ev.get(v.Event); ok && !x.isNull() {
+			if _, ok := x.asArray(); !ok {
+				return fmt.Errorf("`%s` is not a list", v.Event)
+			}
 		}
-		var guard []*jsonNode
-		empty := false
-		for _, gv := range groups {
-			g := gv.asObj()
-			hooksNode, _ := g.get("hooks")
-			hooksArr, hasHooks := hooksNode.asArray()
-			if g == nil || !hasHooks {
-				guard = append(guard, gv)
-				continue
-			}
-			var hooksL []*jsonNode
-			touched := false
-			for _, hv := range hooksArr {
-				h := hv.asObj()
-				cmdNode, _ := h.get("command")
-				cmd, _ := cmdNode.asString()
-				if h == nil || !ours(cmd) {
-					hooksL = append(hooksL, hv)
-					continue
-				}
-				touched = true
-				v := byEvent[evt]
-				alone := len(hooksArr) == 1
-				if v != nil && !place[evt] && (matcherOf(g) == v.Matcher || alone) {
-					// Updated here: the position is kept (the hook shim
-					// before the other hooks of the same event, as today).
-					if alone {
-						if v.Matcher == "" {
-							g.del("matcher")
-						} else {
-							g.set("matcher", stringNode(v.Matcher))
-						}
-					}
-					n := build(*v)
-					for _, k := range h.keys() { // our extra settings (async…) kept
-						if !n.has(k) && k != "timeout" {
-							val, _ := h.get(k)
-							n.set(k, val)
-						}
-					}
-					hooksL = append(hooksL, objectNode(n))
-					place[evt] = true
-				}
-			}
-			if touched && len(hooksL) == 0 {
-				empty = true
-				continue
-			}
-			if touched {
-				g.set("hooks", arrayNode(hooksL))
-			}
+	}
+	return nil
+}
+
+func mergeEventGroups(ev *orderedObj, evt string, v *Hook, place map[string]bool, build func(Hook) *orderedObj, ours func(string) bool) {
+	evNode, _ := ev.get(evt)
+	groups, ok := evNode.asArray()
+	if !ok {
+		return // not a list: not ours, left as is
+	}
+	var guard []*jsonNode
+	empty := false
+	for _, gv := range groups {
+		keep, emptied := mergeHookGroup(gv, v, evt, place, build, ours)
+		if emptied {
+			empty = true
+		}
+		if keep {
 			guard = append(guard, gv)
 		}
-		if empty && len(guard) == 0 {
-			ev.del(evt)
-			continue
-		}
-		ev.set(evt, arrayNode(guard))
 	}
+	if empty && len(guard) == 0 {
+		ev.del(evt)
+		return
+	}
+	ev.set(evt, arrayNode(guard))
+}
+
+func mergeHookGroup(gv *jsonNode, v *Hook, evt string, place map[string]bool, build func(Hook) *orderedObj, ours func(string) bool) (keep, emptied bool) {
+	g := gv.asObj()
+	hooksNode, _ := g.get("hooks")
+	hooksArr, hasHooks := hooksNode.asArray()
+	if g == nil || !hasHooks {
+		return true, false
+	}
+	var hooksL []*jsonNode
+	touched := false
+	alone := len(hooksArr) == 1
+	for _, hv := range hooksArr {
+		kept, hit := mergeHookEntry(hv, g, v, evt, alone, place, build, ours)
+		if hit {
+			touched = true
+		}
+		if kept != nil {
+			hooksL = append(hooksL, kept)
+		}
+	}
+	if !touched {
+		return true, false
+	}
+	if len(hooksL) == 0 {
+		return false, true
+	}
+	g.set("hooks", arrayNode(hooksL))
+	return true, false
+}
+
+func mergeHookEntry(hv *jsonNode, g *orderedObj, v *Hook, evt string, alone bool, place map[string]bool, build func(Hook) *orderedObj, ours func(string) bool) (*jsonNode, bool) {
+	h := hv.asObj()
+	cmdNode, _ := h.get("command")
+	cmd, _ := cmdNode.asString()
+	if h == nil || !ours(cmd) {
+		return hv, false
+	}
+	if v == nil || place[evt] || (matcherOf(g) != v.Matcher && !alone) {
+		return nil, true
+	}
+	// Updated here: the position is kept (the hook shim
+	// before the other hooks of the same event, as today).
+	if alone {
+		setGroupMatcher(g, v.Matcher)
+	}
+	n := build(*v)
+	for _, k := range h.keys() { // our extra settings (async…) kept
+		if !n.has(k) && k != "timeout" {
+			val, _ := h.get(k)
+			n.set(k, val)
+		}
+	}
+	place[evt] = true
+	return objectNode(n), true
+}
+
+func setGroupMatcher(g *orderedObj, matcher string) {
+	if matcher == "" {
+		g.del("matcher")
+		return
+	}
+	g.set("matcher", stringNode(matcher))
+}
+
+func appendMissingHooks(ev *orderedObj, wanted []Hook, place map[string]bool, build func(Hook) *orderedObj) {
 	for _, v := range wanted {
 		if place[v.Event] {
 			continue
@@ -225,7 +262,6 @@ func mergeMatchingTyped(ev *orderedObj, wanted []Hook, build func(Hook) *ordered
 		}
 		ev.set(v.Event, arrayNode(append(cur, objectNode(g))))
 	}
-	return nil
 }
 
 // -- the tools' files

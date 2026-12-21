@@ -33,55 +33,68 @@ func IsOldAgora(cmd string) bool {
 func removeIfTyped(ev *orderedObj, match func(string) bool) []string {
 	var removedOnes []string
 	for _, evt := range ev.keys() {
-		evNode, _ := ev.get(evt)
-		groups, ok := evNode.asArray()
-		if !ok {
-			continue // not a list: not ours, left as is
-		}
-		var guard []*jsonNode
-		touched := false
-		for _, gv := range groups {
-			g := gv.asObj()
-			hooksNode, _ := g.get("hooks")
-			hooksArr, hasHooks := hooksNode.asArray()
-			if g == nil || !hasHooks {
-				guard = append(guard, gv)
-				continue
-			}
-			var remaining []*jsonNode
-			removed := false
-			for _, hv := range hooksArr {
-				h := hv.asObj()
-				cmdNode, _ := h.get("command")
-				cmd, _ := cmdNode.asString()
-				if h != nil && match(cmd) {
-					removedOnes = append(removedOnes, cmd)
-					removed = true
-					continue
-				}
-				remaining = append(remaining, hv)
-			}
-			if !removed {
-				guard = append(guard, gv)
-				continue
-			}
-			touched = true
-			if len(remaining) == 0 {
-				continue
-			}
-			g.set("hooks", arrayNode(remaining))
-			guard = append(guard, gv)
-		}
-		if !touched {
-			continue
-		}
-		if len(guard) == 0 {
-			ev.del(evt)
-			continue
-		}
-		ev.set(evt, arrayNode(guard))
+		removedOnes = append(removedOnes, removeFromEvent(ev, evt, match)...)
 	}
 	return removedOnes
+}
+
+func removeFromEvent(ev *orderedObj, evt string, match func(string) bool) []string {
+	evNode, _ := ev.get(evt)
+	groups, ok := evNode.asArray()
+	if !ok {
+		return nil // not a list: not ours, left as is
+	}
+	var removedOnes []string
+	var guard []*jsonNode
+	touched := false
+	for _, gv := range groups {
+		removed, keep, changed := removeFromGroup(gv, match)
+		removedOnes = append(removedOnes, removed...)
+		if changed {
+			touched = true
+		}
+		if keep {
+			guard = append(guard, gv)
+		}
+	}
+	if !touched {
+		return removedOnes
+	}
+	if len(guard) == 0 {
+		ev.del(evt)
+		return removedOnes
+	}
+	ev.set(evt, arrayNode(guard))
+	return removedOnes
+}
+
+func removeFromGroup(gv *jsonNode, match func(string) bool) ([]string, bool, bool) {
+	g := gv.asObj()
+	hooksNode, _ := g.get("hooks")
+	hooksArr, hasHooks := hooksNode.asArray()
+	if g == nil || !hasHooks {
+		return nil, true, false
+	}
+	var removedOnes []string
+	var remaining []*jsonNode
+	for _, hv := range hooksArr {
+		h := hv.asObj()
+		cmdNode, _ := h.get("command")
+		cmd, _ := cmdNode.asString()
+		if h != nil && match(cmd) {
+			removedOnes = append(removedOnes, cmd)
+			continue
+		}
+		remaining = append(remaining, hv)
+	}
+	if len(removedOnes) == 0 {
+		return nil, true, false
+	}
+	if len(remaining) == 0 {
+		return removedOnes, false, true
+	}
+	g.set("hooks", arrayNode(remaining))
+	return removedOnes, true, true
 }
 
 // Old: the commands of the hooks that satisfy `pred` (read only; missing

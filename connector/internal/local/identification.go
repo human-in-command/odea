@@ -292,39 +292,7 @@ func pickByAncestry(asc []int, process map[int][2]string, opened []sessionEntry,
 	tools []contract.Tool, indices map[string]string) (sessionEntry, string, bool, error) {
 	for _, pid := range asc {
 		if gate, ok := process[pid]; ok {
-			tool, key := gate[0], gate[1]
-			multi := multiSessionTool(tool, tools)
-			// A multi-session process (zcode app-server) sets the exact
-			// session key in the environment of each child shell
-			// (ZCODE_SESSION_ID). When it is present, it prevails over the
-			// key guessed by the shared engine (this prevents a sister
-			// session in an autonomous wake-up, or an internal sub-agent,
-			// from borrowing an identity).
-			if multi {
-				if v := toolVariable(tool, tools, indices); v != "" {
-					key = v
-				}
-			}
-			cands := filterSessions(opened, func(s sessionEntry) bool {
-				return s.AgentType == tool && s.HasKey && s.SessionKey == key
-			})
-			if len(cands) == 0 && !multi {
-				cands = filterSessions(opened, func(s sessionEntry) bool {
-					return s.AgentType == tool && s.HasPID && s.PID == int64(pid)
-				})
-			}
-			if len(cands) == 0 {
-				who := " " + tool
-				if tool == "" {
-					who = " of a tool"
-				}
-				return sessionEntry{}, "", false, &LocalRefusal{"undeclared_session",
-					fmt.Sprintf("this shell belongs to a session%s (process %d) "+
-						"that is not declared on Odea (ODEA_OFF, odea off, startup hook "+
-						"ignored, or declaration failed)", who, pid),
-					UndeclaredRemedy(tool, tools)}
-			}
-			return newerEntry(cands), fmt.Sprintf("process %s %d", tool, pid), true, nil
+			return pickByGateProcess(pid, gate[0], gate[1], opened, tools, indices)
 		}
 		cands := filterSessions(opened, func(s sessionEntry) bool {
 			return s.HasPID && s.PID == int64(pid)
@@ -334,6 +302,42 @@ func pickByAncestry(asc []int, process map[int][2]string, opened []sessionEntry,
 		}
 	}
 	return sessionEntry{}, "", false, nil
+}
+
+func pickByGateProcess(pid int, tool, key string, opened []sessionEntry,
+	tools []contract.Tool, indices map[string]string) (sessionEntry, string, bool, error) {
+	multi := multiSessionTool(tool, tools)
+	// A multi-session process (zcode app-server) sets the exact
+	// session key in the environment of each child shell
+	// (ZCODE_SESSION_ID). When it is present, it prevails over the
+	// key guessed by the shared engine (this prevents a sister
+	// session in an autonomous wake-up, or an internal sub-agent,
+	// from borrowing an identity).
+	if multi {
+		if v := toolVariable(tool, tools, indices); v != "" {
+			key = v
+		}
+	}
+	cands := filterSessions(opened, func(s sessionEntry) bool {
+		return s.AgentType == tool && s.HasKey && s.SessionKey == key
+	})
+	if len(cands) == 0 && !multi {
+		cands = filterSessions(opened, func(s sessionEntry) bool {
+			return s.AgentType == tool && s.HasPID && s.PID == int64(pid)
+		})
+	}
+	if len(cands) == 0 {
+		who := " " + tool
+		if tool == "" {
+			who = " of a tool"
+		}
+		return sessionEntry{}, "", false, &LocalRefusal{"undeclared_session",
+			fmt.Sprintf("this shell belongs to a session%s (process %d) "+
+				"that is not declared on Odea (ODEA_OFF, odea off, startup hook "+
+				"ignored, or declaration failed)", who, pid),
+			UndeclaredRemedy(tool, tools)}
+	}
+	return newerEntry(cands), fmt.Sprintf("process %s %d", tool, pid), true, nil
 }
 
 func pickByTrials(opened []sessionEntry, tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
