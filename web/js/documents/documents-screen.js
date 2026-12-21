@@ -16,7 +16,7 @@
  * it (rail card, system lines of the thread, pill of a message).
  *
  * Markdown reading and the exchanged files grid live in documents-screen-views.js; review
- * decks mount decks-screen.js directly in this layer.
+ * decks mount decks/decks-screen.js directly in this layer.
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
@@ -33,13 +33,13 @@ import { loadViewDocsThread, setAffordanceScroll } from './documents.js';
 import { pinIcon } from '../attachments/attachments.js';
 import { divertAnswer } from '../viewer/viewer.js';
 import { authorName } from '../messages/messages.js';
-import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from '../decks-pure.js';
+import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from '../decks/decks-pure.js';
 import {
   DOC_FILTERS, CONTENT_TYPES, docProgress, docRound, docPreviewAttachmentIds, docExcerpt,
   matchesContentType, isDraftDocument, isAgentNote, isReading,
 } from './all-documents-pure.js';
 import { buildDocumentCard, cardIcon } from './document-card.js';
-import { mountWork } from '../decks-screen.js';
+import { mountWork } from '../decks/decks-screen.js';
 import { mountMarkdown, mountFiles } from './documents-screen-views.js';
 
 let layer = null;        // { tid, ref, racine, corps, titreDoc, fin, outils, travail, minuteur, avant }
@@ -468,7 +468,7 @@ function mountWorkLayer(docId) {
   const { tid } = layer;
   const hostName = h('div', { class: 'layer-work' });
   clear(layer.corps).append(hostName);
-  // The block screen (decks-screen.js): no second title. "Show", the filters and the
+  // The block screen (decks/decks-screen.js): no second title. "Show", the filters and the
   // "…" menu go into the breadcrumb. Its "back" leads to the thread; the question of unkept
   // drafts remains its own. The sign follows `nature`, as well as what remains to see,
   // updated by the screen after each decision, or "read" once the visit is recorded.

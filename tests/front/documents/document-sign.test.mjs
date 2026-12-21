@@ -14,7 +14,7 @@ let D; let T; let P;
 try {
   D = await import(js('documents/documents-pure.js'));
   T = await import(js('documents/all-documents-pure.js'));
-  P = await import(js('decks-pure.js'));
+  P = await import(js('decks/decks-pure.js'));
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;

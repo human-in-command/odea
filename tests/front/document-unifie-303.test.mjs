@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const T = await import(fileURLToPath(new URL(
-  '../../web/js/decks-pure.js', import.meta.url)));
+  '../../web/js/decks/decks-pure.js', import.meta.url)));
 const D = await import(fileURLToPath(new URL(
   '../../web/js/documents/all-documents-pure.js', import.meta.url)));
 
