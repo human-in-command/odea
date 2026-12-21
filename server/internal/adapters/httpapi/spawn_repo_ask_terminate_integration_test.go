@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -56,7 +57,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 		AdminDetails:  machRepo,
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-lot-m")
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 

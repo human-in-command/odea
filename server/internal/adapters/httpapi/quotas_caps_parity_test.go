@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -76,7 +77,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		AdminDetails:  machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
@@ -432,7 +433,7 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		AdminDetails:  machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
@@ -841,7 +842,7 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 		AdminDetails:  machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
@@ -1027,7 +1028,7 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 		AdminDetails:  machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)

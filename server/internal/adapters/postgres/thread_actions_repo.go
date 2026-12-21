@@ -9,20 +9,20 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.ThreadActionsRepository = (*MessagingRepo)(nil)
+var _ messagingports.ThreadActionsRepository = (*MessagingRepo)(nil)
 
-func (r *MessagingRepo) GetThreadRenameInfo(ctx context.Context, threadID int64) (ports.ThreadRenameInfo, error) {
-	var info ports.ThreadRenameInfo
+func (r *MessagingRepo) GetThreadRenameInfo(ctx context.Context, threadID int64) (messagingports.ThreadRenameInfo, error) {
+	var info messagingports.ThreadRenameInfo
 	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT COALESCE(goal, ''), created_by, mandate_holder FROM threads WHERE id = $1
 	`, threadID).Scan(&info.Goal, &info.CreatedBy, &info.MandateHolder); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.ThreadRenameInfo{}, domain.ErrNotFound
+			return messagingports.ThreadRenameInfo{}, domain.ErrNotFound
 		}
-		return ports.ThreadRenameInfo{}, fmt.Errorf("load thread rename info %d: %w", threadID, err)
+		return messagingports.ThreadRenameInfo{}, fmt.Errorf("load thread rename info %d: %w", threadID, err)
 	}
 	return info, nil
 }
@@ -51,15 +51,15 @@ func (r *MessagingRepo) InsertThreadParitySystemMessage(ctx context.Context, th 
 	return msgID
 }
 
-func (r *MessagingRepo) GetThreadAccessInfo(ctx context.Context, threadID int64) (ports.ThreadAccessInfo, error) {
-	var info ports.ThreadAccessInfo
+func (r *MessagingRepo) GetThreadAccessInfo(ctx context.Context, threadID int64) (messagingports.ThreadAccessInfo, error) {
+	var info messagingports.ThreadAccessInfo
 	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT scope, access, state, created_by FROM threads WHERE id = $1
 	`, threadID).Scan(&info.Scope, &info.Access, &info.State, &info.CreatedBy); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.ThreadAccessInfo{}, domain.ErrNotFound
+			return messagingports.ThreadAccessInfo{}, domain.ErrNotFound
 		}
-		return ports.ThreadAccessInfo{}, fmt.Errorf("load thread access info %d: %w", threadID, err)
+		return messagingports.ThreadAccessInfo{}, fmt.Errorf("load thread access info %d: %w", threadID, err)
 	}
 	return info, nil
 }
@@ -71,8 +71,8 @@ func (r *MessagingRepo) SetThreadAccessMode(ctx context.Context, threadID int64,
 	return nil
 }
 
-func (r *MessagingRepo) LoadMessageHideTarget(ctx context.Context, threadID, messageID int64) (ports.MessageHideTarget, error) {
-	var t ports.MessageHideTarget
+func (r *MessagingRepo) LoadMessageHideTarget(ctx context.Context, threadID, messageID int64) (messagingports.MessageHideTarget, error) {
+	var t messagingports.MessageHideTarget
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT m.kind, m.author_agent, m.author_session, a.user_id, m.deleted_at, m.archived_at, m.archived_by,
 		       m.content, m.summary, m.reply_to, m.created_at, a.name, mach.name

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	messagingapp "odea/server/internal/app/messaging"
+	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -33,7 +35,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	now := time.Date(2026, 12, 1, 16, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
 
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
 
 	user, err := authRepo.CreateUser(ctx, domain.User{
@@ -148,14 +150,14 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create approval peer agent: %v", err)
 	}
-	approvalThread, err := msgSvc.CreateThread(ctx, agentActor, app.CreateThreadInput{
+	approvalThread, err := msgSvc.CreateThread(ctx, agentActor, messagingapp.CreateThreadInput{
 		Subject:      "Max level approval",
 		Participants: []string{fmt.Sprintf("%s@%s", approvalPeer.Name, mach.Name)},
 	})
 	if err != nil {
 		t.Fatalf("CreateThread for approval: %v", err)
 	}
-	agentMsg, err := msgSvc.PostMessage(ctx, agentActor, app.PostMessageInput{
+	agentMsg, err := msgSvc.PostMessage(ctx, agentActor, messagingapp.PostMessageInput{
 		ThreadID: approvalThread.ID,
 		Content:  "I would like the max level.",
 	})
@@ -184,7 +186,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 	// The human answers after the launcher joined the thread.
 	approvalAt := clk.Advance(time.Minute)
-	humanMsg, err := msgSvc.PostMessage(ctx, humanActor, app.PostMessageInput{
+	humanMsg, err := msgSvc.PostMessage(ctx, humanActor, messagingapp.PostMessageInput{
 		ThreadID: approvalThread.ID,
 		Content:  "Yes, launch it at max.",
 	})
@@ -366,21 +368,21 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create peer agent: %v", err)
 	}
-	thDetail, err := msgSvc.CreateThread(ctx, agentActor, app.CreateThreadInput{
+	thDetail, err := msgSvc.CreateThread(ctx, agentActor, messagingapp.CreateThreadInput{
 		Subject:      "Batched ack cursor verification",
 		Participants: []string{fmt.Sprintf("%s@%s", peerAgent.Name, mach.Name)},
 	})
 	if err != nil {
 		t.Fatalf("CreateThread: %v", err)
 	}
-	msg1, err := msgSvc.PostMessage(ctx, agentActor, app.PostMessageInput{
+	msg1, err := msgSvc.PostMessage(ctx, agentActor, messagingapp.PostMessageInput{
 		ThreadID: thDetail.ID,
 		Content:  "Initial message",
 	})
 	if err != nil {
 		t.Fatalf("PostMessage 1: %v", err)
 	}
-	msg2, err := msgSvc.PostMessage(ctx, agentActor, app.PostMessageInput{
+	msg2, err := msgSvc.PostMessage(ctx, agentActor, messagingapp.PostMessageInput{
 		ThreadID: thDetail.ID,
 		Content:  "Second message",
 	})
@@ -579,7 +581,7 @@ func TestOutOfCreditAndLookupPreferActiveMachineBoundAccount(t *testing.T) {
 
 	now := time.Date(2026, 12, 13, 18, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
 
 	user, err := authRepo.CreateUser(ctx, domain.User{

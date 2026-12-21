@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -74,7 +75,7 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		AdminDetails:  machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
-	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
+	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)

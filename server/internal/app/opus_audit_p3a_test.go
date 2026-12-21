@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	messagingapp "odea/server/internal/app/messaging"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 )
@@ -24,7 +25,7 @@ func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.
 	msgRepo := postgres.NewMessagingRepo(pool)
 	txMgr := postgres.NewTxManager(pool)
 	clk := &p2aFakeClock{now: now}
-	msgSvc := NewMessagingService(txMgr, msgRepo, nil, nil, clk)
+	msgSvc := newTestMessagingService(txMgr, msgRepo, nil, nil, clk)
 
 	// Open thread with two historical messages from agent B.
 	var threadID int64
@@ -120,7 +121,7 @@ func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.
 		AgentID:   agentAID,
 		SessionID: succSess.ID,
 	}
-	succPage, err := msgSvc.ListMessages(ctx, succActor, ListMessagesInput{ThreadID: threadID, Limit: 50})
+	succPage, err := msgSvc.ListMessages(ctx, succActor, messagingapp.ListMessagesInput{ThreadID: threadID, Limit: 50})
 	if err != nil {
 		t.Fatalf("ListMessages for successor: %v", err)
 	}
@@ -183,7 +184,7 @@ func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.
 	if joinRes.Participant.ReadsFrom != 0 {
 		t.Fatalf("JoinThread reads_from = %d, want 0", joinRes.Participant.ReadsFrom)
 	}
-	joinPage, err := msgSvc.ListMessages(ctx, joinerActor, ListMessagesInput{ThreadID: threadID, Limit: 50})
+	joinPage, err := msgSvc.ListMessages(ctx, joinerActor, messagingapp.ListMessagesInput{ThreadID: threadID, Limit: 50})
 	if err != nil {
 		t.Fatalf("ListMessages for joiner: %v", err)
 	}
@@ -285,7 +286,7 @@ func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.
 		AgentID:   agentAID,
 		SessionID: spawnedSess.ID,
 	}
-	spawnPage, err := msgSvc.ListMessages(ctx, spawnActor, ListMessagesInput{ThreadID: threadID, Limit: 50})
+	spawnPage, err := msgSvc.ListMessages(ctx, spawnActor, messagingapp.ListMessagesInput{ThreadID: threadID, Limit: 50})
 	if err != nil {
 		t.Fatalf("ListMessages for spawned: %v", err)
 	}

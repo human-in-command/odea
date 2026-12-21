@@ -4,11 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	messagingapp "odea/server/internal/app/messaging"
+	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -32,7 +33,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 
 	now := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
-	svc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	svc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 
 	// Create two distinct users in separate personal tenants.
 	userA, err := authRepo.CreateUser(ctx, domain.User{
@@ -110,7 +111,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	t.Cleanup(func() { _ = sub.Close() })
 
 	// Create thread in tenant A.
-	th, err := svc.CreateThread(ctx, actorA1, app.CreateThreadInput{
+	th, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 		Subject:      "Tenant A private thread",
 		Goal:         "Verify tenant isolation and wakeups",
 		Participants: []string{"agent-a2@host-a#" + sessA2.Code},
@@ -120,7 +121,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	}
 
 	// Tenant B must not see or access Tenant A's thread.
-	pageB, err := svc.ListThreads(ctx, actorB1, app.ListThreadsInput{})
+	pageB, err := svc.ListThreads(ctx, actorB1, messagingapp.ListThreadsInput{})
 	if err != nil {
 		t.Fatalf("ListThreads(B): %v", err)
 	}
@@ -132,7 +133,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	}
 
 	// Post a message and verify EventBus receives message_created.
-	msg, err := svc.PostMessage(ctx, actorA1, app.PostMessageInput{
+	msg, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 		ThreadID: th.ID,
 		Content:  "Real-time event check",
 	})
@@ -153,7 +154,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	}
 
 	// Schedule a wakeup and verify ClaimDueWakeups with FOR UPDATE SKIP LOCKED.
-	wkRes, err := svc.CreateWakeup(ctx, actorA1, app.CreateWakeupInput{
+	wkRes, err := svc.CreateWakeup(ctx, actorA1, messagingapp.CreateWakeupInput{
 		ThreadID: th.ID,
 		In:       "5m",
 		Body:     "Check worker claim",
@@ -190,7 +191,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	// Cross-tenant isolation for operator actions: tenant B operator must not
 	// withdraw requests, remove participants, or send breadcrumbs referencing tenant A's thread.
 	opB := domain.Actor{Kind: domain.ActorOperator, UserID: userB.ID, UserLogin: userB.Login}
-	reqMsg, err := svc.PostMessage(ctx, actorA1, app.PostMessageInput{
+	reqMsg, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 		ThreadID:          th.ID,
 		Content:           "Please check this request",
 		RequestRecipients: []string{"agent-a2@host-a#" + sessA2.Code},
@@ -204,7 +205,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	if _, err := svc.RemoveParticipant(ctx, opB, th.ID, "agent-a2@host-a#"+sessA2.Code); err == nil {
 		t.Fatal("tenant B operator RemoveParticipant succeeded, want forbidden")
 	}
-	if _, err := svc.SendBreadcrumb(ctx, opB, app.SendBreadcrumbInput{
+	if _, err := svc.SendBreadcrumb(ctx, opB, messagingapp.SendBreadcrumbInput{
 		To:       "agent-b1@host-b#" + sessB1.Code,
 		ThreadID: th.ID,
 		Line:     "cross-tenant probe",
@@ -227,7 +228,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 
 	// Keyset pagination on ListThreads when last_activity_at order differs from ID order.
 	clk.Advance(time.Minute)
-	th2, err := svc.CreateThread(ctx, actorA1, app.CreateThreadInput{
+	th2, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 		Subject:      "Second thread",
 		Participants: []string{"agent-a2@host-a#" + sessA2.Code},
 	})
@@ -235,7 +236,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 		t.Fatalf("CreateThread th2: %v", err)
 	}
 	clk.Advance(time.Minute)
-	th3, err := svc.CreateThread(ctx, actorA1, app.CreateThreadInput{
+	th3, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 		Subject:      "Third thread",
 		Participants: []string{"agent-a2@host-a#" + sessA2.Code},
 	})
@@ -244,20 +245,20 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	}
 	// Bump th (oldest ID) to be the most recently active thread: order is [th, th3, th2].
 	clk.Advance(time.Minute)
-	if _, err := svc.PostMessage(ctx, actorA1, app.PostMessageInput{
+	if _, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 		ThreadID: th.ID,
 		Content:  "Bump oldest thread to top",
 	}); err != nil {
 		t.Fatalf("bump th: %v", err)
 	}
-	p1, err := svc.ListThreads(ctx, actorA1, app.ListThreadsInput{Limit: 2})
+	p1, err := svc.ListThreads(ctx, actorA1, messagingapp.ListThreadsInput{Limit: 2})
 	if err != nil {
 		t.Fatalf("ListThreads page 1: %v", err)
 	}
 	if len(p1.Items) != 2 || p1.Items[0].ID != th.ID || p1.Items[1].ID != th3.ID || !p1.HasMore {
 		t.Fatalf("page 1 = %v (hasMore=%v), want [%d, %d] hasMore=true", []int64{p1.Items[0].ID, p1.Items[1].ID}, p1.HasMore, th.ID, th3.ID)
 	}
-	p2, err := svc.ListThreads(ctx, actorA1, app.ListThreadsInput{Limit: 2, BeforeID: p1.Items[1].ID})
+	p2, err := svc.ListThreads(ctx, actorA1, messagingapp.ListThreadsInput{Limit: 2, BeforeID: p1.Items[1].ID})
 	if err != nil {
 		t.Fatalf("ListThreads page 2: %v", err)
 	}
@@ -266,7 +267,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	}
 
 	// ListThreadRequests before pagination returns requests immediately preceding beforeID in ASC order.
-	req2, err := svc.PostMessage(ctx, actorA1, app.PostMessageInput{
+	req2, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 		ThreadID:          th.ID,
 		Content:           "Request 2",
 		RequestRecipients: []string{"agent-a2@host-a#" + sessA2.Code},
@@ -274,7 +275,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PostMessage req2: %v", err)
 	}
-	req3, err := svc.PostMessage(ctx, actorA1, app.PostMessageInput{
+	req3, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 		ThreadID:          th.ID,
 		Content:           "Request 3",
 		RequestRecipients: []string{"agent-a2@host-a#" + sessA2.Code},
@@ -313,7 +314,7 @@ func TestMessagingRepoCloseReopenGuarded(t *testing.T) {
 
 	now := time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
-	svc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	svc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 
 	user, err := authRepo.CreateUser(ctx, domain.User{
 		Login: "guarded_transitions", DisplayName: "Guard", Email: "guard@example.test", State: "active",
@@ -352,7 +353,7 @@ func TestMessagingRepoCloseReopenGuarded(t *testing.T) {
 		SessionID: sess.ID, SessionCode: sess.Code, AgentID: agent.ID, AgentName: agent.Name,
 	}
 
-	th, err := svc.CreateThread(ctx, actor, app.CreateThreadInput{
+	th, err := svc.CreateThread(ctx, actor, messagingapp.CreateThreadInput{
 		Subject:      "Guarded transitions",
 		Participants: []string{"guard-a2@host-guard#" + peerSess.Code},
 	})

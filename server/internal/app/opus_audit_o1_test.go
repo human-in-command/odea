@@ -170,7 +170,7 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 	workerRepo := postgres.NewWorkerRepo(pool)
 	bus := &auditBus{}
 
-	msgSvc := NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := newTestMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
 		Lifecycle:    sessRepo,

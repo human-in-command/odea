@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -96,7 +97,7 @@ func TestProjectsParity5BPG17(t *testing.T) {
 		AdminDetails:  machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
-	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
+	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)

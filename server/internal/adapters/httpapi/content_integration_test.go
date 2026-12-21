@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"odea/server/internal/testmessaging"
 	"os"
 	"os/exec"
 	"strconv"
@@ -187,7 +188,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 		AdminDetails:  machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-v3")
-	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
+	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretRing)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-v3")
 

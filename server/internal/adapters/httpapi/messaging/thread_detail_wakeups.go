@@ -1,0 +1,101 @@
+package messaging
+
+import (
+	"context"
+	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+	messagingports "odea/server/internal/ports/messaging"
+)
+
+// hidesWakeupSetter tells whether the one who set the wakeup is a foreign agent
+// whose name the viewer must not see.
+func hidesWakeupSetter(rw messagingports.RawThreadWakeup, viewerUserID int64) bool {
+	return httpx.IsForeignOwner(viewerUserID, rw.SetByOwnerID) && !domain.IsHumanAgentType(rw.SetByType) && !domain.IsGuestAgentType(rw.SetByType)
+}
+
+// loadThreadWakeups loads the wakeups of a thread, split into the active ones
+// and the ended ones.
+func (h *Handler) loadThreadWakeups(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow) (active, ended []threadWakeupResponse) {
+	active = make([]threadWakeupResponse, 0)
+	ended = make([]threadWakeupResponse, 0)
+	if h.deps.Messaging == nil {
+		return active, ended
+	}
+	rawWakes, err := h.deps.Messaging.ListThreadWakeupsRaw(ctx, threadID)
+	if err != nil {
+		return active, ended
+	}
+	nowWake := h.deps.Clock.Now().UTC()
+	var foreignWakeAgentIDs []int64
+	for _, rw := range rawWakes {
+		if rw.SetByAgentID > 0 && hidesWakeupSetter(rw, actor.UserID) {
+			if _, ok := agentsMap[rw.SetByAgentID]; !ok {
+				foreignWakeAgentIDs = append(foreignWakeAgentIDs, rw.SetByAgentID)
+			}
+		}
+	}
+	wakePubNames := h.reads().ResolvePublicAgentNames(ctx, foreignWakeAgentIDs, nil)
+	for _, rw := range rawWakes {
+		w := rawWakeupToJSON(rw, actor.UserID, nowWake, agentsMap, wakePubNames, h.deps.Location)
+		if rw.State == "active" {
+			active = append(active, w)
+		} else {
+			ended = append(ended, w)
+		}
+	}
+	return active, ended
+}
+
+// rawWakeupToJSON renders a wakeup for the viewer: the name of a foreign agent
+// that set it is replaced by its public one, and its session is hidden.
+func rawWakeupToJSON(rw messagingports.RawThreadWakeup, viewerUserID int64, now time.Time, agentsMap map[int64]httpx.AgentIdentityRow, pubNames map[int64]domain.PublicAgentName, loc *time.Location) threadWakeupResponse {
+	setBy := rw.SetBy
+	setBySess := rw.SetBySess
+	if hidesWakeupSetter(rw, viewerUserID) {
+		if ident, ok := agentsMap[rw.SetByAgentID]; ok {
+			setBy = ident.PublicNameForForeign()
+		} else if pn, ok := pubNames[rw.SetByAgentID]; ok {
+			setBy = pn.Name
+		} else {
+			setBy = domain.ResolvePublicAgentName(domain.PublicAgentNameInput{
+				OwnerDisplayName: rw.SetByOwnerName,
+				AgentType:        rw.SetByType,
+			}).Name
+		}
+		setBySess = ""
+	}
+	pres := buildWakeupPresentation(now, rw.FirstAt, rw.EndsAt, rw.IntervalSec, rw.Days, rw.NextAt, rw.FinishedAt, loc)
+	var lastDeliveredAt *string
+	if rw.LastAt != nil && rw.LastDeliveredCount != nil && *rw.LastDeliveredCount > 0 {
+		lastDeliveredAt = httpx.PtrOf(rw.LastAt.UTC().Format(time.RFC3339Nano))
+	}
+	return threadWakeupResponse{
+		Body:               rw.Body,
+		Cadence:            pres.Cadence,
+		Days:               httpx.NullableStrPtr(rw.Days),
+		EndLabel:           pres.EndLabel,
+		EndReason:          rw.EndReason,
+		EndsAt:             rw.EndsAt.UTC().Format(time.RFC3339Nano),
+		FinishedAt:         httpx.NullableTimeStr(rw.FinishedAt),
+		FinishedLabel:      pres.FinishedLabel,
+		FireCount:          rw.FireCount,
+		FirstAtTime:        rw.FirstAt.UTC().Format(time.RFC3339Nano),
+		IntervalSeconds:    rw.IntervalSec,
+		LastAtTime:         httpx.NullableTimeStr(rw.LastAt),
+		LastDeliveredAt:    lastDeliveredAt,
+		LastDeliveredCount: rw.LastDeliveredCount,
+		MaxFires:           pres.MaxTimes,
+		MaxTimes:           pres.MaxTimes,
+		NextAt:             httpx.NullableTimeStr(rw.NextAt),
+		NextLabel:          pres.NextLabel,
+		Number:             rw.Number,
+		SetBy:              httpx.NullableStrPtr(setBy),
+		SetBySession:       httpx.NullableStrPtr(setBySess),
+		SetOn:              rw.SetAt.UTC().Format(time.RFC3339Nano),
+		State:              domain.WakeupState(rw.State),
+		ThreadID:           rw.ThreadID,
+		Times:              rw.FireCount,
+	}
+}

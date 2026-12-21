@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"fmt"
+	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -115,7 +116,7 @@ func TestFirstTurnFailureFailsOnlyASpawnThatWroteNothing(t *testing.T) {
 	bus := postgres.NewEventBus(pool)
 	t.Cleanup(func() { _ = bus.Close() })
 	tx, clk := postgres.NewTxManager(pool), ports.NewFakeClock(now)
-	msgSvc := app.NewMessagingService(tx, postgres.NewMessagingRepo(pool), authRepo, bus, clk)
+	msgSvc := testmessaging.New(tx, postgres.NewMessagingRepo(pool), authRepo, bus, clk)
 	svc := app.NewOrchestrationService(tx, orch, machines, sessions, msgSvc, bus, clk)
 
 	owner, err := authRepo.CreateUser(ctx, domain.User{Login: "first_owner", DisplayName: "Owner", Email: "owner@example.test", State: "active"})

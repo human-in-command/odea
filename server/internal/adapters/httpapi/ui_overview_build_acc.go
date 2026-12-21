@@ -90,7 +90,7 @@ func (rt *Router) loadOverviewGuestsSharing(ctx context.Context, actor domain.Ac
 					DisplayName: row.DisplayName,
 					ThreadID:    row.ThreadID,
 					Active:      true,
-					Presence:    buildGatewayPresence(row.GatewayLastSeenAt, row.PreviousCallAt, row.ReadUpTo, now),
+					Presence:    httpx.BuildGatewayPresence(row.GatewayLastSeenAt, row.PreviousCallAt, row.ReadUpTo, now),
 				})
 			}
 		}

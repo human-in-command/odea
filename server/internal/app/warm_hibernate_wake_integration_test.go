@@ -11,6 +11,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -40,7 +41,7 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 	msgRepo := postgres.NewMessagingRepo(pool)
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
@@ -167,7 +168,7 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 	humanPost := func(threadID int64, content string) {
 		t.Helper()
 		opActor := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID, UserLogin: "hib_wake"}
-		if _, err := msgSvc.PostMessage(ctx, opActor, app.PostMessageInput{ThreadID: threadID, Content: content}); err != nil {
+		if _, err := msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{ThreadID: threadID, Content: content}); err != nil {
 			t.Fatalf("human PostMessage: %v", err)
 		}
 	}
@@ -221,7 +222,7 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 		Kind: domain.ActorSession, UserID: ownerID, MachineID: machineID, MachineName: "hib-wake-host",
 		AgentID: claudeAgentID, AgentName: "hib-wake-worker", SessionID: otherSessID,
 	}
-	note, err := msgSvc.PostMessage(ctx, otherActor, app.PostMessageInput{
+	note, err := msgSvc.PostMessage(ctx, otherActor, messagingapp.PostMessageInput{
 		ThreadID: thread4,
 		Content:  "Unrelated status note.",
 	})
@@ -235,7 +236,7 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 		t.Fatalf("unaddressed agent message: handoff state = %q, want hibernated", got)
 	}
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID, UserLogin: "hib_wake"}
-	human, err := msgSvc.PostMessage(ctx, opActor, app.PostMessageInput{ThreadID: thread4, Content: "A human wakes it."})
+	human, err := msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{ThreadID: thread4, Content: "A human wakes it."})
 	if err != nil || human.UnwokenNote != "" {
 		t.Fatalf("human PostMessage: note = %q, err = %v", human.UnwokenNote, err)
 	}
@@ -251,7 +252,7 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 	`, thread5, claudeAgentID, otherSessID, baseNow.Add(-30*time.Minute)); err != nil {
 		t.Fatalf("seed live session participant: %v", err)
 	}
-	addressed, err := msgSvc.PostMessage(ctx, otherActor, app.PostMessageInput{
+	addressed, err := msgSvc.PostMessage(ctx, otherActor, messagingapp.PostMessageInput{
 		ThreadID: thread5,
 		Content:  "@hib-wake-worker#hw005 your turn.",
 	})

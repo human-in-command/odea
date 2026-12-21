@@ -267,7 +267,7 @@ func deliveryMessageItem(it domain.DeliveryItem) apiv3.DeliveryItem {
 		msg.External = &external
 	}
 	if len(it.Files) > 0 {
-		msg.Files = messageFilesToJSON(it.Files)
+		msg.Files = httpx.MessageFilesToJSON(it.Files)
 	}
 	if it.IsRequest {
 		msg.Request = &apiv3.DeliveryRequest{ForMe: it.RequestForMe}
@@ -361,7 +361,7 @@ func (rt *Router) handleListUIHandoffs(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	q := r.URL.Query()
 	includeSeen := q.Get("all") == "true" || q.Get("all") == "1" || q.Get("include_seen") == "true"
-	limit, err := parseOptionalInt(q.Get("limit"), "limit")
+	limit, err := httpx.ParseOptionalInt(q.Get("limit"), "limit")
 	if err != nil {
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return

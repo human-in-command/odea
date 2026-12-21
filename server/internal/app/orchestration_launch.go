@@ -238,16 +238,9 @@ func (s *OrchestrationService) launchPrepareActor(ctx context.Context, actor dom
 		taskContract = &tc
 	}
 	originThreadID := in.OriginThreadID
-	if originThreadID <= 0 && actor.Kind == domain.ActorSession && actor.SessionID > 0 && s.messaging != nil && s.messaging.repo != nil {
-		if threads, _, listErr := s.messaging.repo.ListThreads(ctx, domain.ThreadFilter{
-			OwnerUserID:          actor.UserID,
-			AgentID:              actor.AgentID,
-			ParticipantSessionID: actor.SessionID,
-			ParticipantOnly:      true,
-			State:                domain.ThreadStateOpen,
-			Limit:                2,
-		}); listErr == nil && len(threads) == 1 {
-			originThreadID = threads[0].ID
+	if originThreadID <= 0 && actor.Kind == domain.ActorSession && actor.SessionID > 0 && s.messaging.IsConfigured() {
+		if tid, ok := s.messaging.ResolveSoleOpenParticipantThread(ctx, actor); ok {
+			originThreadID = tid
 		}
 	}
 	// A team thread is never where a launch made elsewhere comes from: the session would
@@ -336,8 +329,8 @@ func (s *OrchestrationService) launchCheckLiaison(ctx context.Context, actor dom
 func (s *OrchestrationService) launchCheckTargetThread(ctx context.Context, actor domain.Actor, in LaunchSessionInput, rc launchRefusalContext, sel launchSelection) (bool, bool, error) {
 	// Enforce thread scope, archive state, and participant membership before
 	// mutating any state or creating a new thread.
-	if in.ThreadID > 0 && s.messaging != nil {
-		th, err := s.messaging.repo.GetThread(ctx, in.ThreadID)
+	if in.ThreadID > 0 && s.messaging.IsConfigured() {
+		th, err := s.messaging.LoadThread(ctx, in.ThreadID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				ref := domain.NotFound(
@@ -388,7 +381,7 @@ func (s *OrchestrationService) launchCheckTeamThreadScope(ctx context.Context, a
 	isMember := false
 	var err error
 	if th.TeamID != nil {
-		if isMember, err = s.messaging.repo.IsTeamMember(ctx, *th.TeamID, actor.UserID); err != nil {
+		if isMember, err = s.messaging.IsTeamMember(ctx, *th.TeamID, actor.UserID); err != nil {
 			return false, err
 		}
 	}
@@ -403,19 +396,11 @@ func (s *OrchestrationService) launchCheckThreadParticipant(ctx context.Context,
 	if actor.Kind != domain.ActorSession || actor.AgentID <= 0 {
 		return nil
 	}
-	sid := actor.SessionID
-	_, hasSess, err := s.messaging.repo.FindParticipant(ctx, in.ThreadID, actor.AgentID, &sid)
+	hasPart, err := s.messaging.HasParticipant(ctx, in.ThreadID, actor.AgentID, actor.SessionID)
 	if err != nil {
 		return err
 	}
-	hasAgent := false
-	if !hasSess {
-		_, hasAgent, err = s.messaging.repo.FindParticipant(ctx, in.ThreadID, actor.AgentID, nil)
-		if err != nil {
-			return err
-		}
-	}
-	if !hasSess && !hasAgent {
+	if !hasPart {
 		ref := domain.Forbidden(
 			apiv3.CodeNotParticipant,
 			fmt.Sprintf("Only participants of thread %d can launch a session there.", in.ThreadID),

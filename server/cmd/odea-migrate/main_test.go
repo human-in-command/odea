@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -842,7 +843,7 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		AdminMeta:    sessionRepo,
 		ThreadZDR:    sessionRepo,
 	}, ephemeral, clk, "test-migrate")
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := contentapp.NewService(txMgr, contentapp.Stores{
 		Threads:           contentRepo,
 		Documents:         contentRepo,

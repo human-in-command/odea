@@ -10,6 +10,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 	"odea/shared/apiv3"
 )
 
@@ -191,7 +192,10 @@ func (r *lot1aMachineRepo) ListMachines(_ context.Context, _ int64, _ bool) ([]d
 }
 
 type lot1aMsgRepo struct {
-	ports.MessagingRepository
+	messagingports.ThreadRepository
+	messagingports.TeamScopeRepository
+	messagingports.MessageRepository
+	messagingports.ParticipantRepository
 	threads      map[int64]domain.Thread
 	messages     map[int64]domain.Message
 	participants map[[3]int64]bool
@@ -629,7 +633,7 @@ func TestLaunchAuthZGuards(t *testing.T) {
 		},
 		teamMembers: map[int64]bool{1: true},
 	}
-	msgSvc := &MessagingService{repo: msgRepo}
+	msgSvc := newTestMessagingService(nil, msgRepo, nil, nil, nil)
 
 	orchRepo := &lot1aOrchRepo{
 		installations: []domain.Installation{
@@ -818,7 +822,7 @@ func TestAnnounceTurnWaitAuthZ(t *testing.T) {
 			{77, 20, 200}: true, // session 200 participates in thread 77
 		},
 	}
-	msgSvc := &MessagingService{repo: msgRepo}
+	msgSvc := newTestMessagingService(nil, msgRepo, nil, nil, nil)
 	sessRepo := &lot1aSessionRepo{
 		sessions: map[int64]domain.SessionDetail{
 			200: {Session: domain.Session{ID: 200, AgentID: 20, Code: "m200a"}, AgentName: "member", MachineID: 10, MachineName: "devbox", OwnerUserID: 1},

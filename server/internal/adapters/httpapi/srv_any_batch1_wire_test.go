@@ -2,11 +2,10 @@ package httpapi
 
 import (
 	"encoding/json"
-	"testing"
-
 	"odea/server/internal/adapters/httpapi/httpx"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/shared/apiv3"
+	"testing"
 )
 
 func TestSrvAnyBatch1WireParity(t *testing.T) {
@@ -81,10 +80,10 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 
 		gotAnn, err := json.Marshal(requestActionJSON{
 			OK: true, RequestID: 7, ThreadID: 3, Taken: true,
-			Announcement: &announcementResponse{
+			Announcement: &httpx.AnnouncementResponse{
 				Mine: true, State: "taken", TakenAt: httpx.PtrOf("2026-12-19T10:00:00Z"),
-				TakenBy: announcementTakenBySession{SessionID: httpx.PtrOf(int64(99))},
-				Team:    announcementTeamJSON{ID: 2, Name: "Core"}, TeamID: 2,
+				TakenBy: httpx.AnnouncementTakenBySession{SessionID: httpx.PtrOf(int64(99))},
+				Team:    httpx.AnnouncementTeamJSON{ID: 2, Name: "Core"}, TeamID: 2,
 			},
 			TakeID: httpx.PtrOf(int64(11)),
 		})
@@ -118,15 +117,6 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 		wantVer := `{"state":"merged","merged_into":"m2"}`
 		if string(gotVer) != wantVer {
 			t.Fatalf("got %s, want %s", gotVer, wantVer)
-		}
-
-		gotRej, err := json.Marshal(threadJoinRejectedJSON{OK: true, ThreadID: 4, RejectedID: 8, Warned: "bob@m1", Reason: nil})
-		if err != nil {
-			t.Fatal(err)
-		}
-		wantRej := `{"ok":true,"thread_id":4,"rejected_id":8,"warned":"bob@m1","reason":null}`
-		if string(gotRej) != wantRej {
-			t.Fatalf("got %s, want %s", gotRej, wantRej)
 		}
 
 		gotWork, err := json.Marshal(httpx.WorkingThreadStateJSON{

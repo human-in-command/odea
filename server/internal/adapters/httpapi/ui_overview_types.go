@@ -298,21 +298,21 @@ type uiOverviewHumanThread struct {
 
 // uiOverviewGuest is one line of `window.guests` (a code gateway agent).
 type uiOverviewGuest struct {
-	AgentID     int64                   `json:"agent_id"`
-	Handle      string                  `json:"handle"`
-	Name        string                  `json:"name"`
-	Machine     string                  `json:"machine"`
-	Repo        string                  `json:"repo"`
-	AgentType   string                  `json:"agent_type"`
-	LastSeenAt  string                  `json:"last_seen_at"`
-	Messages    int                     `json:"messages"`
-	Recent      int                     `json:"recent"`
-	Threads     []uiOverviewGuestThread `json:"threads"`
-	Guest       bool                    `json:"guest"`
-	DisplayName string                  `json:"display_name"`
-	ThreadID    int64                   `json:"thread_id"`
-	Active      bool                    `json:"active"`
-	Presence    *uiGatewayPresence      `json:"presence"`
+	AgentID     int64                    `json:"agent_id"`
+	Handle      string                   `json:"handle"`
+	Name        string                   `json:"name"`
+	Machine     string                   `json:"machine"`
+	Repo        string                   `json:"repo"`
+	AgentType   string                   `json:"agent_type"`
+	LastSeenAt  string                   `json:"last_seen_at"`
+	Messages    int                      `json:"messages"`
+	Recent      int                      `json:"recent"`
+	Threads     []uiOverviewGuestThread  `json:"threads"`
+	Guest       bool                     `json:"guest"`
+	DisplayName string                   `json:"display_name"`
+	ThreadID    int64                    `json:"thread_id"`
+	Active      bool                     `json:"active"`
+	Presence    *httpx.UIGatewayPresence `json:"presence"`
 }
 
 // uiOverviewGuestThread is the single thread line a guest carries once it wrote.

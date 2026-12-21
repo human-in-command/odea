@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 
@@ -44,7 +45,7 @@ func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 	if err != nil {
 		t.Fatalf("secret key ring: %v", err)
 	}
-	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
+	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{

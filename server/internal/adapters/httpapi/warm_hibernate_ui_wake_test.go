@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -71,7 +72,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 		AdminDetails:  machRepo,
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-hib-ui")
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)
@@ -350,7 +351,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 		AdminDetails:  machRepo,
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-hib-file")
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(tx, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)

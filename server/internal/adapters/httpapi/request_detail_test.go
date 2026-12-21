@@ -8,37 +8,40 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	messagingapp "odea/server/internal/app/messaging"
+	messagingports "odea/server/internal/ports/messaging"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	contentports "odea/server/internal/ports/content"
 )
 
 type requestDetailStubMsgRepo struct {
-	ports.MessagingRepository
-	rows         map[int64]ports.RequestDetailRow
-	visible      map[int64]ports.VisibleThreadMeta
+	messagingports.RequestDetailRepository
+	messagingports.ThreadReadRepository
+	messagingports.ThreadIdentityLookupRepository
+	rows         map[int64]messagingports.RequestDetailRow
+	visible      map[int64]messagingports.VisibleThreadMeta
 	readsFrom    int64
 	readsFromErr error
-	statuses     []ports.RequestStatusRaw
+	statuses     []messagingports.RequestStatusRaw
 }
 
-func (r *requestDetailStubMsgRepo) GetRequestDetailRow(_ context.Context, messageID int64) (ports.RequestDetailRow, error) {
+func (r *requestDetailStubMsgRepo) GetRequestDetailRow(_ context.Context, messageID int64) (messagingports.RequestDetailRow, error) {
 	row, ok := r.rows[messageID]
 	if !ok {
-		return ports.RequestDetailRow{}, domain.ErrNotFound
+		return messagingports.RequestDetailRow{}, domain.ErrNotFound
 	}
 	return row, nil
 }
 
-func (r *requestDetailStubMsgRepo) LoadVisibleThread(_ context.Context, threadID, _ int64) (ports.VisibleThreadMeta, error) {
+func (r *requestDetailStubMsgRepo) LoadVisibleThread(_ context.Context, threadID, _ int64) (messagingports.VisibleThreadMeta, error) {
 	m, ok := r.visible[threadID]
 	if !ok {
-		return ports.VisibleThreadMeta{}, domain.NotFound("not_found", "Thread not found.", "Verify the thread ID.")
+		return messagingports.VisibleThreadMeta{}, domain.NotFound("not_found", "Thread not found.", "Verify the thread ID.")
 	}
 	return m, nil
 }
@@ -50,11 +53,11 @@ func (r *requestDetailStubMsgRepo) GetRequestParticipantReadsFrom(_ context.Cont
 	return r.readsFrom, nil
 }
 
-func (r *requestDetailStubMsgRepo) ListRequestStatusRows(_ context.Context, _ int64) ([]ports.RequestStatusRaw, error) {
+func (r *requestDetailStubMsgRepo) ListRequestStatusRows(_ context.Context, _ int64) ([]messagingports.RequestStatusRaw, error) {
 	return r.statuses, nil
 }
 
-func (r *requestDetailStubMsgRepo) ListAgentIdentityRows(_ context.Context, _ []int64) ([]ports.AgentIdentityRaw, error) {
+func (r *requestDetailStubMsgRepo) ListAgentIdentityRows(_ context.Context, _ []int64) ([]messagingports.AgentIdentityRaw, error) {
 	return nil, nil
 }
 
@@ -88,11 +91,11 @@ func TestHandleGetRequestUniform404AndFailClosed(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
 	msgRepo := &requestDetailStubMsgRepo{
-		rows: map[int64]ports.RequestDetailRow{
+		rows: map[int64]messagingports.RequestDetailRow{
 			55: {ThreadID: 99, ThreadSubject: "Private thread", Content: "Secret question", CreatedAt: now},
 			66: {ThreadID: 10, ThreadSubject: "Shared thread", Content: "History-gated question", CreatedAt: now},
 		},
-		visible: map[int64]ports.VisibleThreadMeta{
+		visible: map[int64]messagingports.VisibleThreadMeta{
 			10: {ID: 10, Subject: "Shared thread", State: "open"},
 		},
 		readsFrom: 70,
@@ -106,18 +109,23 @@ func TestHandleGetRequestUniform404AndFailClosed(t *testing.T) {
 	}
 
 	rt := &Router{deps: Dependencies{
-		Logger:    logger,
-		Clock:     clk,
-		Messaging: app.NewMessagingService(nil, msgRepo, nil, nil, clk),
-		Content:   newTestContentService(nil, contentRepo, nil, clk, domain.SecretKeyRing{}),
-	}}
+		Logger: logger,
+		Clock:  clk,
+		Messaging: messagingapp.NewService(nil, messagingapp.Stores{
+			RequestDetail:    msgRepo,
+			ThreadRead:       msgRepo,
+			ThreadIdentities: msgRepo,
+		}, nil, nil, clk),
+		Content: newTestContentService(nil, contentRepo, nil, clk, domain.SecretKeyRing{}),
+	}, mux: http.NewServeMux()}
+	rt.registerMessagingRoutes()
 
 	callAs := func(actor domain.Actor, msgID string) (int, map[string]any) {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/requests/"+msgID, nil)
 		req.SetPathValue("message_id", msgID)
 		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 		rec := httptest.NewRecorder()
-		rt.handleGetRequest(rec, req)
+		rt.messagingHandler.HandleGetRequest(rec, req)
 		var out map[string]any
 		_ = json.Unmarshal(rec.Body.Bytes(), &out)
 		return rec.Code, out

@@ -161,7 +161,7 @@ func newSpawnCatalogTestEnv(
 	bus := &spawnCatalogTestEventBus{}
 	tx := spawnCatalogTestTx{}
 	clk := spawnCatalogTestClock{now: now}
-	msgSvc := NewMessagingService(tx, msgRepo, nil, bus, clk)
+	msgSvc := newTestMessagingService(tx, msgRepo, nil, bus, clk)
 	machRepo := &spawnCatalogTestMachineRepo{
 		mach: domain.Machine{ID: 10, OwnerUserID: 1, Name: "workstation"},
 	}

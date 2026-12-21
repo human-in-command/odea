@@ -1,0 +1,230 @@
+package messaging
+
+import (
+	"encoding/json"
+	"strconv"
+	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+)
+
+// item renders one message of the page.
+func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRefs map[string]string, reactionsMap map[string][]httpx.ReactionGroupJSON) messageItemResponse {
+	ex := d.extras[m.ID]
+	if ex.evidence == nil {
+		ex.evidence = []messageEvidenceJSON{}
+	}
+	if ex.secretLike == nil {
+		ex.secretLike = []string{}
+	}
+	author, external, deletedBy := d.author(actor, m, ex)
+
+	item := messageItemResponse{
+		Author:           author,
+		Carrier:          m.Carrier,
+		Content:          m.Content,
+		CreatedAt:        m.CreatedAt.UTC().Format(time.RFC3339Nano),
+		Deleted:          ex.deletedAt != nil,
+		DeletedAt:        httpx.NullableTimeStr(ex.deletedAt),
+		DeletedBy:        deletedBy,
+		DeletedReason:    ex.deletedReason,
+		Evidence:         ex.evidence,
+		External:         external,
+		For:              d.addressee(actor, ex),
+		Hidden:           ex.hiddenAt != nil,
+		HiddenAt:         httpx.NullableTimeStr(ex.hiddenAt),
+		HiddenBy:         httpx.MaskedPtr(httpx.MaskFromRows(actor.UserID, d.agentsMap), ex.hiddenBy),
+		ID:               m.ID,
+		Kind:             domain.MessageKind(m.Kind),
+		Options:          ex.options,
+		Recommended:      ex.recommended,
+		RemovedAt:        httpx.NullableTimeStr(ex.withdrawnAt),
+		ReplyTo:          m.ReplyTo,
+		ReplyToDefaulted: ex.replyToDefaulted,
+		Request:          d.requestPart(actor, m, ex),
+		SecretLike:       ex.secretLike,
+		Summary:          httpx.NullableStrPtr(m.Summary),
+		ThreadID:         m.ThreadID,
+		WithdrawnAt:      httpx.NullableTimeStr(ex.withdrawnAt),
+	}
+	if secObj, ok := d.secretsByMsg[m.ID]; ok {
+		item.Secret = &secObj
+	}
+	d.applyEvent(actor, m, ex, &item, sessionRefs)
+	if ex.display != nil && *ex.display != "" {
+		item.Display = domain.MessageDisplay(*ex.display)
+	}
+	if dlv, ok := d.delivery[strconv.FormatInt(m.ID, 10)]; ok {
+		item.Delivery = &dlv
+	}
+	if attObj, ok := d.attachmentsByMsg[m.ID]; ok {
+		item.Attachment = &attObj
+	}
+	item.Files = []messageFileResponse{}
+	if files := d.filesByMsg[m.ID]; len(files) > 0 {
+		item.Files = files
+	}
+	item.Reactions = []httpx.ReactionGroupJSON{}
+	if len(m.Reactions) > 0 {
+		maskedRx := httpx.MaskReactionsForViewer(m.Reactions, actor.UserID, d.agentsMap)
+		item.Reactions = httpx.ReactionGroupsToJSON(domain.GroupReactions(maskedRx, actor))
+		reactionsMap[strconv.FormatInt(m.ID, 10)] = item.Reactions
+	}
+	return item
+}
+
+// author renders the author of a message for the viewer, marks a message of a
+// foreign agent or a guest as external, and masks who deleted it when the
+// author is foreign.
+func (d *messagesPageData) author(actor domain.Actor, m domain.Message, ex messageExtra) (author *httpx.AgentIdentityResponse, external *messageExternalResponse, deletedBy *string) {
+	deletedBy = ex.deletedBy
+	if m.AuthorAgent == nil {
+		return nil, nil, deletedBy
+	}
+	ident := d.agentsMap[*m.AuthorAgent]
+	if ident.Handle == "" {
+		ident = httpx.AgentIdentityRow{
+			Handle:    m.AuthorHandle(),
+			Name:      m.AuthorName,
+			Machine:   m.AuthorMachine,
+			AgentType: "",
+			Repo:      "aucun",
+		}
+	}
+	httpx.ApplySessionRuntimeToIdent(&ident, m.AuthorSession, d.sessMap)
+	author = httpx.AgentIdentityToJSONForViewer(ident, actor.UserID)
+	isForeign := httpx.IsForeignOwner(actor.UserID, ident.OwnerUserID)
+	isGuest := httpx.IsGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle)
+	foreignAgent := isForeign && !httpx.IsHumanAgentType(ident.AgentType) && !isGuest
+	if isForeign && deletedBy != nil {
+		var masked string
+		if foreignAgent {
+			masked = ident.PublicNameForForeign()
+		} else {
+			masked = httpx.MaskSignatureForViewer(*deletedBy, false)
+		}
+		deletedBy = &masked
+	}
+	if isForeign || isGuest {
+		extName := ident.DisplayName
+		if foreignAgent {
+			extName = ident.PublicNameForForeign()
+		} else if extName == "" {
+			extName = ident.Name
+		}
+		external = &messageExternalResponse{Name: extName, Team: httpx.NullableStrPtr(d.threadTeamName)}
+	}
+	return author, external, deletedBy
+}
+
+// addressee renders the agent a message is addressed to.
+func (d *messagesPageData) addressee(actor domain.Actor, ex messageExtra) *httpx.AgentIdentityResponse {
+	if ex.forAgent == nil || *ex.forAgent <= 0 {
+		return nil
+	}
+	ident, ok := d.agentsMap[*ex.forAgent]
+	if !ok {
+		return nil
+	}
+	httpx.ApplySessionRuntimeToIdent(&ident, ex.forSession, d.sessMap)
+	return httpx.AgentIdentityToJSONForViewer(ident, actor.UserID)
+}
+
+// requestPart renders the request side of a request message: who it was asked
+// of, its options and the announcement it carries.
+func (d *messagesPageData) requestPart(actor domain.Actor, m domain.Message, ex messageExtra) *messageRequestResponse {
+	if m.Kind != domain.MessageKindRequest {
+		return nil
+	}
+	statuses := httpx.RequestStatusesToJSONForViewer(m.RequestStatuses, actor.UserID, d.agentsMap)
+	req := &messageRequestResponse{Recipients: statuses, Statuses: statuses}
+	if ex.options != nil {
+		req.Options = ex.options
+	}
+	if ex.recommended != nil {
+		req.Recommended = ex.recommended
+	}
+	if ann, ok := d.announcementsByMsg[m.ID]; ok {
+		req.Announcement = &ann
+	}
+	return req
+}
+
+// messageRawEventData is the event data of a message: the decoded extras, or
+// the page's own bytes when the extras hold none.
+func messageRawEventData(m domain.Message, ex messageExtra) json.RawMessage {
+	raw := ex.eventData
+	if raw == nil && len(m.EventData) > 0 {
+		raw = httpx.CanonicalRawJSON(m.EventData)
+	}
+	return raw
+}
+
+// applyEvent sets the event and event data of an item, and the masked content
+// of a system line. A system event is normalized and its sessions are noted in
+// sessionRefs to be named later.
+func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex messageExtra, item *messageItemResponse, sessionRefs map[string]string) {
+	raw := messageRawEventData(m, ex)
+	if m.Kind != domain.MessageKindSystem {
+		if m.Event != "" {
+			item.Event = domain.MessageEvent(m.Event)
+		}
+		if raw != nil {
+			item.EventData = httpx.ServedEventData(raw)
+		}
+		return
+	}
+	masks := httpx.MasksForSystemMessage(m, ex.eventDataRaw, actor.UserID, d.agentsMap, d.sessMap)
+	item.Content = domain.SanitizeSystemText(m.Content, masks)
+	if m.Event == "" {
+		if raw != nil {
+			item.EventData = httpx.ServedEventData(raw)
+		}
+		return
+	}
+	var rawMap any
+	if raw != nil {
+		_ = json.Unmarshal(raw, &rawMap)
+	}
+	normEvent, normData := httpx.NormalizeSystemEvent(m.Event, rawMap, item.Content, d.causedByHandle(actor, m))
+	if normEvent == "" {
+		return
+	}
+	item.Event = domain.MessageEvent(normEvent)
+	if normData != nil {
+		data := sanitizeSystemEventDataWithMasks(normData, masks)
+		item.EventData = httpx.ServedEventData(httpx.RawJSONOrNull(data))
+		domain.AddSessionRefs(sessionRefs, data)
+	}
+}
+
+// causedByHandle is how a system line names the agent that caused it: its
+// public name when foreign, with the role of its session or else its code.
+func (d *messagesPageData) causedByHandle(actor domain.Actor, m domain.Message) string {
+	if m.CausedByAgent == nil {
+		return ""
+	}
+	ident, ok := d.agentsMap[*m.CausedByAgent]
+	if !ok || ident.Handle == "" {
+		return ""
+	}
+	foreignCauser := httpx.IsForeignOwner(actor.UserID, ident.OwnerUserID) && !httpx.IsHumanAgentType(ident.AgentType)
+	baseHandle := ident.Handle
+	if foreignCauser {
+		baseHandle = ident.PublicNameForForeign()
+	}
+	if m.CausedBySession == nil {
+		return baseHandle
+	}
+	si, ok := d.sessMap[*m.CausedBySession]
+	switch {
+	case !ok:
+		return baseHandle
+	case si.Role != "":
+		return baseHandle + " « " + si.Role + " »"
+	case si.Code != "" && !foreignCauser:
+		return baseHandle + "#" + si.Code
+	}
+	return baseHandle
+}

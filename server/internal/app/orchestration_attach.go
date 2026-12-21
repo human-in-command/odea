@@ -298,41 +298,19 @@ func (s *OrchestrationService) publishTransferredThreadJoins(ctx context.Context
 
 // isTeamThread says whether threadID is a thread of a team.
 func (s *OrchestrationService) isTeamThread(ctx context.Context, threadID int64) (bool, error) {
-	if s.messaging == nil || s.messaging.repo == nil {
+	if s.messaging == nil {
 		return false, nil
 	}
-	th, err := s.messaging.repo.GetThread(ctx, threadID)
-	if errors.Is(err, domain.ErrNotFound) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return th.Scope == domain.ThreadScopeTeam || (th.TeamID != nil && *th.TeamID > 0), nil
+	return s.messaging.IsTeamThread(ctx, threadID)
 }
 
 // admitTeamSession admits a session its owner launched into a team thread, as when they add
 // one of their own there.
 func (s *OrchestrationService) admitTeamSession(ctx context.Context, threadID int64, sess domain.SessionDetail, now time.Time) error {
-	if s.messaging == nil || s.messaging.repo == nil {
+	if s.messaging == nil {
 		return nil
 	}
-	th, err := s.messaging.repo.GetThread(ctx, threadID)
-	if errors.Is(err, domain.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if th.TeamID == nil {
-		return nil
-	}
-	// The owner may have left the team since: the session then stays out, unable to read.
-	isMember, err := s.messaging.repo.IsTeamMember(ctx, *th.TeamID, sess.OwnerUserID)
-	if err != nil || !isMember {
-		return err
-	}
-	return s.messaging.repo.GrantThreadAgent(ctx, threadID, sess.AgentID, sess.OwnerUserID, now)
+	return s.messaging.AdmitTeamSession(ctx, threadID, sess.AgentID, sess.OwnerUserID, now)
 }
 
 func (s *OrchestrationService) attachLaunchDocsInTx(txCtx context.Context, actor domain.Actor, in LaunchSessionInput, tid int64) ([]domain.AttachedDocSummary, error) {

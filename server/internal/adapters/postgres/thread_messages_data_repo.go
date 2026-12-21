@@ -4,10 +4,10 @@ import (
 	"context"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.ThreadMessagesDataRepository = (*MessagingRepo)(nil)
+var _ messagingports.ThreadMessagesDataRepository = (*MessagingRepo)(nil)
 
 func (r *MessagingRepo) GetThreadTeamID(ctx context.Context, threadID int64) (*int64, error) {
 	var tidPtr *int64
@@ -51,7 +51,7 @@ func (r *MessagingRepo) GetTeamThreadTeamName(ctx context.Context, threadID int6
 	return name, nil
 }
 
-func (r *MessagingRepo) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []int64) ([]ports.MessageAttachmentRaw, error) {
+func (r *MessagingRepo) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageAttachmentRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT att.id, att.message_id, att.name, att.content_type, att.size_bytes, att.archived_at,
 		       (SELECT b.deck_id FROM blocks b WHERE b.thread_id = att.thread_id AND b.attachment_id = att.id ORDER BY b.id ASC LIMIT 1) AS deck_id
@@ -63,9 +63,9 @@ func (r *MessagingRepo) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []
 	}
 	defer rows.Close()
 
-	var out []ports.MessageAttachmentRaw
+	var out []messagingports.MessageAttachmentRaw
 	for rows.Next() {
-		var row ports.MessageAttachmentRaw
+		var row messagingports.MessageAttachmentRaw
 		if err := rows.Scan(&row.AttID, &row.MsgID, &row.AttName, &row.AttType, &row.SizeBytes, &row.ArchivedAt, &row.DeckID); err == nil {
 			out = append(out, row)
 		}
@@ -73,7 +73,7 @@ func (r *MessagingRepo) ListMessageAttachmentsRaw(ctx context.Context, msgIDs []
 	return out, nil
 }
 
-func (r *MessagingRepo) ListMessageFilesRaw(ctx context.Context, msgIDs []int64) ([]ports.MessageFileRaw, error) {
+func (r *MessagingRepo) ListMessageFilesRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageFileRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT src.message_id, att.id, att.name, att.content_type, att.size_bytes, att.archived_at IS NOT NULL
 		FROM (
@@ -97,9 +97,9 @@ func (r *MessagingRepo) ListMessageFilesRaw(ctx context.Context, msgIDs []int64)
 	}
 	defer rows.Close()
 
-	var out []ports.MessageFileRaw
+	var out []messagingports.MessageFileRaw
 	for rows.Next() {
-		var row ports.MessageFileRaw
+		var row messagingports.MessageFileRaw
 		if err := rows.Scan(&row.MsgID, &row.AttID, &row.AttName, &row.AttType, &row.SizeBytes, &row.Archived); err == nil {
 			out = append(out, row)
 		}
@@ -107,7 +107,7 @@ func (r *MessagingRepo) ListMessageFilesRaw(ctx context.Context, msgIDs []int64)
 	return out, nil
 }
 
-func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64) ([]ports.MessageExtraRaw, error) {
+func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageExtraRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT id, reply_to_defaulted, evidence, secret_like, options, recommended,
 		       deleted_at, deleted_by, deleted_reason, archived_at, archived_by,
@@ -120,9 +120,9 @@ func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64
 	}
 	defer rows.Close()
 
-	var out []ports.MessageExtraRaw
+	var out []messagingports.MessageExtraRaw
 	for rows.Next() {
-		var row ports.MessageExtraRaw
+		var row messagingports.MessageExtraRaw
 		if err := rows.Scan(
 			&row.ID, &row.ReplyToDefaulted, &row.EvRaw, &row.SecRaw, &row.OptRaw, &row.Recommended,
 			&row.DeletedAt, &row.DeletedBy, &row.DeletedReason, &row.HiddenAt, &row.HiddenBy,
@@ -135,7 +135,7 @@ func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64
 	return out, nil
 }
 
-func (r *MessagingRepo) ListThreadSecretMeta(ctx context.Context, threadID int64) ([]ports.MessageSecretMetaRaw, error) {
+func (r *MessagingRepo) ListThreadSecretMeta(ctx context.Context, threadID int64) ([]messagingports.MessageSecretMetaRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT message_id, recipient_count, received_count, erased_at, erased_reason, expires_at
 		FROM secrets
@@ -146,9 +146,9 @@ func (r *MessagingRepo) ListThreadSecretMeta(ctx context.Context, threadID int64
 	}
 	defer rows.Close()
 
-	var out []ports.MessageSecretMetaRaw
+	var out []messagingports.MessageSecretMetaRaw
 	for rows.Next() {
-		var row ports.MessageSecretMetaRaw
+		var row messagingports.MessageSecretMetaRaw
 		if rows.Scan(&row.MsgID, &row.RecCnt, &row.GotCnt, &row.ErasedAt, &row.ErasedReason, &row.ExpiresAt) == nil {
 			out = append(out, row)
 		}

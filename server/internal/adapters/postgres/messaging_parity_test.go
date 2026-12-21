@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	messagingapp "odea/server/internal/app/messaging"
+	"odea/server/internal/testmessaging"
 	"sync"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -69,7 +70,7 @@ func TestMessagingParitySuite(t *testing.T) {
 
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
-	svc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	svc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 
 	userA, err := authRepo.CreateUser(ctx, domain.User{
 		Login: "alice_parity", DisplayName: "Alice", Email: "alice.parity@example.test", State: "active",
@@ -165,7 +166,7 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("availability B1: %v", err)
 		}
 
-		teamThread, err := svc.CreateThread(ctx, opA, app.CreateThreadInput{
+		teamThread, err := svc.CreateThread(ctx, opA, messagingapp.CreateThreadInput{
 			Subject: "Team announcements",
 			TeamID:  &teamID,
 		})
@@ -183,7 +184,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		}
 
 		bus.reset()
-		if _, err := svc.PostMessage(ctx, actorA1, app.PostMessageInput{
+		if _, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 			ThreadID:     teamThread.ID,
 			Content:      "Need help from any listening liaison.",
 			Announcement: true,
@@ -198,7 +199,7 @@ func TestMessagingParitySuite(t *testing.T) {
 
 	// 2. JoinThread + LeaveThread for human operator (system notices, event_data, EventBus).
 	t.Run("human join and leave emit system notices with structured event_data", func(t *testing.T) {
-		th, err := svc.CreateThread(ctx, actorA1, app.CreateThreadInput{
+		th, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 			Subject:      "Human join/leave notice test",
 			Participants: []string{"agent-a2@host-a"},
 			Access:       domain.ThreadAccessFree,
@@ -301,7 +302,7 @@ func TestMessagingParitySuite(t *testing.T) {
 
 	// 3. LeaveThread creator transfer, mandate lifting + decision trace, closed vs archived threads.
 	t.Run("leave thread transfers creator, lifts mandate, allows closed and rejects archived", func(t *testing.T) {
-		th, err := svc.CreateThread(ctx, actorA1, app.CreateThreadInput{
+		th, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 			Subject:      "Creator and mandate leave test",
 			Participants: []string{"agent-a2@host-a"},
 			Access:       domain.ThreadAccessFree,
@@ -371,7 +372,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if _, err := svc.JoinThread(ctx, actorA1, th.ID, "re-joining to close the thread"); err != nil {
 			t.Fatalf("re-join A1: %v", err)
 		}
-		if _, err := svc.CloseThread(ctx, actorA2, app.CloseThreadInput{
+		if _, err := svc.CloseThread(ctx, actorA2, messagingapp.CloseThreadInput{
 			ThreadID:   th.ID,
 			Conclusion: "Done.",
 		}); err != nil {
@@ -398,14 +399,14 @@ func TestMessagingParitySuite(t *testing.T) {
 
 	// 4. Reactions parity: label shortcuts, single emoji, no self-reaction, no system line, no deleted message.
 	t.Run("reactions parity rules", func(t *testing.T) {
-		th, err := svc.CreateThread(ctx, actorA1, app.CreateThreadInput{
+		th, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 			Subject:      "Reactions parity test",
 			Participants: []string{"agent-a2@host-a"},
 		})
 		if err != nil {
 			t.Fatalf("create thread: %v", err)
 		}
-		msg, err := svc.PostMessage(ctx, actorA1, app.PostMessageInput{
+		msg, err := svc.PostMessage(ctx, actorA1, messagingapp.PostMessageInput{
 			ThreadID: th.ID,
 			Content:  "Great progress on the migration.",
 		})
@@ -414,7 +415,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		}
 
 		// Shortcut resolution: "merci" -> "🙏" by another participant.
-		rxRes, err := svc.AddReaction(ctx, actorA2, app.ReactionInput{
+		rxRes, err := svc.AddReaction(ctx, actorA2, messagingapp.ReactionInput{
 			ThreadID:  th.ID,
 			MessageID: msg.ID,
 			Emoji:     "merci",
@@ -427,7 +428,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		}
 
 		// Self-reaction by same agent session -> 409 own_message.
-		_, err = svc.AddReaction(ctx, actorA1, app.ReactionInput{
+		_, err = svc.AddReaction(ctx, actorA1, messagingapp.ReactionInput{
 			ThreadID:  th.ID,
 			MessageID: msg.ID,
 			Emoji:     "bravo",
@@ -438,7 +439,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		}
 
 		// Invalid plain text -> 422 invalid_field.
-		_, err = svc.AddReaction(ctx, actorA2, app.ReactionInput{
+		_, err = svc.AddReaction(ctx, actorA2, messagingapp.ReactionInput{
 			ThreadID:  th.ID,
 			MessageID: msg.ID,
 			Emoji:     "plain-text",
@@ -454,7 +455,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		`, th.ID).Scan(&sysMsgID); err != nil {
 			t.Fatalf("query system message: %v", err)
 		}
-		_, err = svc.AddReaction(ctx, actorA2, app.ReactionInput{
+		_, err = svc.AddReaction(ctx, actorA2, messagingapp.ReactionInput{
 			ThreadID:  th.ID,
 			MessageID: sysMsgID,
 			Emoji:     "👍",
@@ -467,7 +468,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if _, err := pool.Exec(ctx, `UPDATE messages SET deleted_at = $2, deleted_reason = 'erased' WHERE id = $1`, msg.ID, now); err != nil {
 			t.Fatalf("mark message deleted: %v", err)
 		}
-		_, err = svc.AddReaction(ctx, actorA2, app.ReactionInput{
+		_, err = svc.AddReaction(ctx, actorA2, messagingapp.ReactionInput{
 			ThreadID:  th.ID,
 			MessageID: msg.ID,
 			Emoji:     "👏",
@@ -479,7 +480,7 @@ func TestMessagingParitySuite(t *testing.T) {
 
 	// 5. Wakeups parity: French time "14h30", times=600, synchronous stop on CloseThread.
 	t.Run("wakeups French time, high times cap, and synchronous stop on close", func(t *testing.T) {
-		th, err := svc.CreateThread(ctx, actorA1, app.CreateThreadInput{
+		th, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 			Subject:      "Wakeups parity test",
 			Participants: []string{"agent-a2@host-a"},
 		})
@@ -487,7 +488,7 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("create thread: %v", err)
 		}
 		timesVal := 600
-		wkRes, err := svc.CreateWakeup(ctx, actorA1, app.CreateWakeupInput{
+		wkRes, err := svc.CreateWakeup(ctx, actorA1, messagingapp.CreateWakeupInput{
 			ThreadID:      th.ID,
 			Body:          "Check status",
 			To:            "14h30",
@@ -501,7 +502,7 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("wakeup state = %q, want active", wkRes.Wakeup.State)
 		}
 
-		if _, err := svc.CloseThread(ctx, actorA1, app.CloseThreadInput{
+		if _, err := svc.CloseThread(ctx, actorA1, messagingapp.CloseThreadInput{
 			ThreadID:   th.ID,
 			Conclusion: "Closing thread with active wakeup.",
 		}); err != nil {

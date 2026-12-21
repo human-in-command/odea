@@ -9,15 +9,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.ThreadEntryMandateRepository = (*MessagingRepo)(nil)
+var _ messagingports.ThreadEntryMandateRepository = (*MessagingRepo)(nil)
 
 // GetThreadEntryMeta returns thread metadata needed to evaluate a join request.
-func (r *MessagingRepo) GetThreadEntryMeta(ctx context.Context, threadID int64) (ports.ThreadEntryMeta, error) {
+func (r *MessagingRepo) GetThreadEntryMeta(ctx context.Context, threadID int64) (messagingports.ThreadEntryMeta, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var meta ports.ThreadEntryMeta
+	var meta messagingports.ThreadEntryMeta
 	err := q.QueryRow(ctx, `
 		SELECT state, access, scope, owner_user_id, team_id, created_by, created_session
 		FROM threads
@@ -33,9 +33,9 @@ func (r *MessagingRepo) GetThreadEntryMeta(ctx context.Context, threadID int64) 
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.ThreadEntryMeta{}, domain.ErrNotFound
+			return messagingports.ThreadEntryMeta{}, domain.ErrNotFound
 		}
-		return ports.ThreadEntryMeta{}, fmt.Errorf("load thread %d for join request: %w", threadID, err)
+		return messagingports.ThreadEntryMeta{}, fmt.Errorf("load thread %d for join request: %w", threadID, err)
 	}
 	return meta, nil
 }
@@ -109,9 +109,9 @@ func (r *MessagingRepo) CreateEntryRequest(ctx context.Context, threadID, agentI
 }
 
 // GetAgentIdentityByID returns the agent name, machine name, and agent type for agentID.
-func (r *MessagingRepo) GetAgentIdentityByID(ctx context.Context, agentID int64) (ports.ThreadCreatorInfo, error) {
+func (r *MessagingRepo) GetAgentIdentityByID(ctx context.Context, agentID int64) (messagingports.ThreadCreatorInfo, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var info ports.ThreadCreatorInfo
+	var info messagingports.ThreadCreatorInfo
 	err := q.QueryRow(ctx, `
 		SELECT a.name, m.name, a.agent_type
 		FROM agents a
@@ -120,9 +120,9 @@ func (r *MessagingRepo) GetAgentIdentityByID(ctx context.Context, agentID int64)
 	`, agentID).Scan(&info.AgentName, &info.MachineName, &info.AgentType)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.ThreadCreatorInfo{}, domain.ErrNotFound
+			return messagingports.ThreadCreatorInfo{}, domain.ErrNotFound
 		}
-		return ports.ThreadCreatorInfo{}, fmt.Errorf("get agent %d identity: %w", agentID, err)
+		return messagingports.ThreadCreatorInfo{}, fmt.Errorf("get agent %d identity: %w", agentID, err)
 	}
 	return info, nil
 }
@@ -154,7 +154,7 @@ func (r *MessagingRepo) InsertSignalBreadcrumb(ctx context.Context, toAgent, thr
 }
 
 // ListPendingEntryRequests lists pending entry requests for threadID in FIFO order.
-func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID int64) ([]ports.PendingEntryRequestRow, error) {
+func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID int64) ([]messagingports.PendingEntryRequestRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT er.id, er.agent_id, er.session_id, a.name, m.name, s.code, COALESCE(s.role, '')
@@ -170,9 +170,9 @@ func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID i
 	}
 	defer rows.Close()
 
-	var pending []ports.PendingEntryRequestRow
+	var pending []messagingports.PendingEntryRequestRow
 	for rows.Next() {
-		var pr ports.PendingEntryRequestRow
+		var pr messagingports.PendingEntryRequestRow
 		if err := rows.Scan(&pr.ID, &pr.AgentID, &pr.SessionID, &pr.AgentName, &pr.MachineName, &pr.SessionCode, &pr.SessionRole); err != nil {
 			return nil, fmt.Errorf("scan entry request for thread %d: %w", threadID, err)
 		}
@@ -197,13 +197,13 @@ func (r *MessagingRepo) DeleteEntryRequest(ctx context.Context, requestID int64)
 // transfers the mandate, and records the system message and decision atomically.
 func (r *MessagingRepo) TakeThreadMandateTx(
 	ctx context.Context,
-	p ports.TakeThreadMandateTxParams,
-	checkAllowed func(ports.ThreadMandateLockRow) error,
+	p messagingports.TakeThreadMandateTxParams,
+	checkAllowed func(messagingports.ThreadMandateLockRow) error,
 ) (int64, error) {
 	var sysMsgID int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := QuerierFromContext(txCtx, r.pool)
-		var row ports.ThreadMandateLockRow
+		var row messagingports.ThreadMandateLockRow
 		err := q.QueryRow(txCtx, `
 			SELECT state, owner_user_id, team_id, mandate_mode, mandate_holder, mandate_session
 			FROM threads
@@ -244,8 +244,8 @@ func (r *MessagingRepo) TakeThreadMandateTx(
 func applyThreadMandateWrites(
 	ctx context.Context,
 	q Querier,
-	p ports.TakeThreadMandateTxParams,
-	row ports.ThreadMandateLockRow,
+	p messagingports.TakeThreadMandateTxParams,
+	row messagingports.ThreadMandateLockRow,
 ) (int64, error) {
 	if _, err := q.Exec(ctx, `
 		UPDATE threads

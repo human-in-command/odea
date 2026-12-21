@@ -11,31 +11,6 @@ import (
 // previous untyped literals: same keys, nulls for nullable fields, omitempty
 // for optional ones, and [] for non-nil result slices.
 func TestUIActionDTOsJSONContract(t *testing.T) {
-	// Posted message: nulls for the author's absent session fields.
-	msg := uiPostMessageResponse{
-		Message: uiPostedMessage{
-			ID: 5, ThreadID: 9, Kind: "message",
-			Author:  uiPostedMessageAuthor{Handle: "l@odea", Name: "L", DisplayName: "L", Machine: "interface-l", AgentType: "human", Repo: "aucun"},
-			Content: "hi", CreatedAt: "2026-12-15T20:00:00Z",
-		},
-	}
-	raw, err := json.Marshal(msg)
-	if err != nil {
-		t.Fatalf("marshal post message: %v", err)
-	}
-	body := string(raw)
-	for _, want := range []string{
-		`"session_id":null`, `"session_code":null`, `"session_role":null`,
-		`"reply_to":null`, `"viewing_doc":null`, `"agent_type":"human"`,
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("missing %s in %s", want, body)
-		}
-	}
-	if strings.Contains(body, `"refs"`) {
-		t.Fatalf("refs must be omitted when absent: %s", body)
-	}
-
 	// Terminate batch: failed entries carry status/reason, done ones state/action_id.
 	failed := uiTerminateBatchResult{SessionID: 1, Status: 500, Code: "internal_error", Reason: "orchestration not configured"}
 	if failed.OK {

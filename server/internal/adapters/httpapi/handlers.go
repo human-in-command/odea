@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -12,6 +13,7 @@ import (
 	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
+	messagingapp "odea/server/internal/app/messaging"
 	projectsapp "odea/server/internal/app/projects"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
@@ -35,7 +37,7 @@ type Dependencies struct {
 	Enrollment       *machinesapp.EnrollmentService
 	Machines         *machinesapp.Service
 	Sessions         *sessionapp.Service
-	Messaging        *app.MessagingService
+	Messaging        *messagingapp.Service
 	Content          *contentapp.Service
 	Orchestration    *app.OrchestrationService
 	Projects         *projectsapp.Service
@@ -110,6 +112,47 @@ func (a sessionReadAdapter) ListActiveToolOutages(ctx context.Context, machineID
 	return a.svc.ListActiveToolOutages(ctx, machineIDs, now)
 }
 
+// messagingReadAdapter converts the messaging identity rows to the read model's.
+type messagingReadAdapter struct {
+	*messagingapp.Service
+}
+
+func (a messagingReadAdapter) ListAgentIdentityRows(ctx context.Context, agentIDs []int64) ([]httpx.AgentIdentityRaw, error) {
+	rows, err := a.Service.ListAgentIdentityRows(ctx, agentIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]httpx.AgentIdentityRaw, len(rows))
+	for i, r := range rows {
+		out[i] = httpx.AgentIdentityRaw(r)
+	}
+	return out, nil
+}
+
+func (a messagingReadAdapter) ListSessionRuntimeRows(ctx context.Context, sessionIDs []int64) ([]httpx.SessionRuntimeRaw, error) {
+	rows, err := a.Service.ListSessionRuntimeRows(ctx, sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]httpx.SessionRuntimeRaw, len(rows))
+	for i, r := range rows {
+		out[i] = httpx.SessionRuntimeRaw(r)
+	}
+	return out, nil
+}
+
+func (a messagingReadAdapter) ListSessionListRows(ctx context.Context, sessionIDs []int64) ([]httpx.SessionListRaw, error) {
+	rows, err := a.Service.ListSessionListRows(ctx, sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]httpx.SessionListRaw, len(rows))
+	for i, r := range rows {
+		out[i] = httpx.SessionListRaw(r)
+	}
+	return out, nil
+}
+
 // reads wires the shared read model to the services of the instance.
 func (rt *Router) reads() *httpx.ReadModel {
 	rd := &httpx.ReadModel{
@@ -122,7 +165,7 @@ func (rt *Router) reads() *httpx.ReadModel {
 		DBReady:          rt.deps.DBReady,
 	}
 	if rt.deps.Messaging != nil {
-		rd.Messaging = rt.deps.Messaging
+		rd.Messaging = messagingReadAdapter{rt.deps.Messaging}
 	}
 	if ui := rt.deps.UI; ui != nil {
 		rd.UI = ui
@@ -175,4 +218,71 @@ func (rt *Router) lookupHumanDisplayName(ctx context.Context, userID int64) stri
 		return ""
 	}
 	return name
+}
+
+// registerMessagingRoutes mounts the messaging routes on the router.
+func (rt *Router) registerMessagingRoutes() {
+	rt.messagingHandler = messaginghttp.Register(rt.mux, messaginghttp.Deps{
+		Clock:                   rt.deps.Clock,
+		Logger:                  rt.deps.Logger,
+		Location:                rt.deps.Location,
+		DBReady:                 rt.deps.DBReady,
+		Ephemeral:               rt.deps.Ephemeral,
+		Messaging:               rt.deps.Messaging,
+		Conduct:                 rt.deps.Conduct,
+		Reads:                   rt.reads(),
+		HasOrchestration:        rt.deps.Orchestration != nil,
+		ClaimAgentNews:          rt.claimAgentNews,
+		RequestedSessionLevels:  rt.requestedSessionLevels,
+		ListOwnedHandoffIDs:     rt.listOwnedHandoffIDs,
+		GetSessionThreadReceipt: rt.getSessionThreadReceipt,
+		ListThreadTeamNames:     rt.listThreadTeamNames,
+		LoadVisibleThread:       rt.loadVisibleThreadForContent,
+		LoadThreadForAction:     rt.loadThreadForDeckAction,
+		LookupActionActor:       rt.lookupDeckActor,
+		EnsureHumanAgent:        rt.ensureHumanAgent,
+		RequireUIOperator:       rt.requireUIOperator,
+	})
+}
+
+// Callbacks handed to the messaging handlers. Each answers "nothing" when the
+// service behind it is not configured.
+
+func (rt *Router) claimAgentNews(ctx context.Context, actor domain.Actor) ([]domain.AgentNews, error) {
+	if rt.deps.Sessions == nil {
+		return nil, nil
+	}
+	return rt.deps.Sessions.ClaimAgentNews(ctx, actor)
+}
+
+func (rt *Router) requestedSessionLevels(ctx context.Context, sessionIDs []int64) map[int64]string {
+	if rt.deps.Sessions == nil || len(sessionIDs) == 0 {
+		return map[int64]string{}
+	}
+	out, err := rt.deps.Sessions.RequestedSessionLevels(ctx, sessionIDs)
+	if err != nil {
+		return map[int64]string{}
+	}
+	return out
+}
+
+func (rt *Router) listOwnedHandoffIDs(ctx context.Context, viewerUserID int64, handoffIDs []int64) (map[int64]bool, error) {
+	if rt.deps.UI == nil {
+		return map[int64]bool{}, nil
+	}
+	return rt.deps.UI.ListOwnedHandoffIDs(ctx, viewerUserID, handoffIDs)
+}
+
+func (rt *Router) getSessionThreadReceipt(ctx context.Context, sessionID, threadID int64) (int64, bool) {
+	if rt.deps.UI == nil {
+		return 0, false
+	}
+	return rt.deps.UI.GetSessionThreadReceipt(ctx, sessionID, threadID)
+}
+
+func (rt *Router) listThreadTeamNames(ctx context.Context, threadIDs []int64) (map[int64]string, error) {
+	if rt.deps.UI == nil {
+		return map[int64]string{}, nil
+	}
+	return rt.deps.UI.ListThreadTeamNames(ctx, threadIDs)
 }

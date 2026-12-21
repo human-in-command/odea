@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"fmt"
+	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -36,7 +37,7 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 
 	now := time.Date(2026, 12, 8, 10, 0, 30, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
 
 	owner, err := authRepo.CreateUser(ctx, domain.User{Login: "batch_owner", DisplayName: "Owner", Email: "owner@example.test", PlatformAdmin: true, State: "active"})

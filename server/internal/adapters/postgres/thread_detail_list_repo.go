@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.ThreadDetailListRepository = (*MessagingRepo)(nil)
+var _ messagingports.ThreadDetailListRepository = (*MessagingRepo)(nil)
 
 func (r *MessagingRepo) GetUserDisplayNameOrLogin(ctx context.Context, userID int64) (string, error) {
 	var name string
@@ -35,7 +35,7 @@ func (r *MessagingRepo) GetHumanAgentIDForUser(ctx context.Context, userID int64
 	return humanAgentID, nil
 }
 
-func (r *MessagingRepo) ListRepoColors(ctx context.Context, userID int64) ([]ports.RepoColorRow, error) {
+func (r *MessagingRepo) ListRepoColors(ctx context.Context, userID int64) ([]messagingports.RepoColorRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 				SELECT repo, slot, color FROM repo_colors WHERE owner_user_id = $1 ORDER BY repo ASC
 			`, userID)
@@ -44,9 +44,9 @@ func (r *MessagingRepo) ListRepoColors(ctx context.Context, userID int64) ([]por
 	}
 	defer rows.Close()
 
-	var out []ports.RepoColorRow
+	var out []messagingports.RepoColorRow
 	for rows.Next() {
-		var row ports.RepoColorRow
+		var row messagingports.RepoColorRow
 		if err := rows.Scan(&row.Repo, &row.Slot, &row.Color); err == nil {
 			out = append(out, row)
 		}
@@ -54,7 +54,7 @@ func (r *MessagingRepo) ListRepoColors(ctx context.Context, userID int64) ([]por
 	return out, nil
 }
 
-func (r *MessagingRepo) ListThreadGuestsRaw(ctx context.Context, threadID int64) ([]ports.ThreadGuestRaw, error) {
+func (r *MessagingRepo) ListThreadGuestsRaw(ctx context.Context, threadID int64) ([]messagingports.ThreadGuestRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT name,
 			       CASE
@@ -76,9 +76,9 @@ func (r *MessagingRepo) ListThreadGuestsRaw(ctx context.Context, threadID int64)
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadGuestRaw
+	var out []messagingports.ThreadGuestRaw
 	for rows.Next() {
-		var row ports.ThreadGuestRaw
+		var row messagingports.ThreadGuestRaw
 		if err := rows.Scan(&row.Name, &row.State, &row.ExpiresAt, &row.ActivatedAt, &row.SeenAt, &row.PrevCallAt, &row.Hist, &row.ReadUpto, &row.Perms); err != nil {
 			continue
 		}
@@ -87,7 +87,7 @@ func (r *MessagingRepo) ListThreadGuestsRaw(ctx context.Context, threadID int64)
 	return out, nil
 }
 
-func (r *MessagingRepo) ListHibernatedHandoffs(ctx context.Context, sessionIDs []int64) ([]ports.HibernatedHandoffRaw, error) {
+func (r *MessagingRepo) ListHibernatedHandoffs(ctx context.Context, sessionIDs []int64) ([]messagingports.HibernatedHandoffRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT DISTINCT ON (session_id) session_id, id, state,
 			       (handoff_note IS NOT NULL AND handoff_note <> '') AS has_note,
@@ -101,9 +101,9 @@ func (r *MessagingRepo) ListHibernatedHandoffs(ctx context.Context, sessionIDs [
 	}
 	defer rows.Close()
 
-	var out []ports.HibernatedHandoffRaw
+	var out []messagingports.HibernatedHandoffRaw
 	for rows.Next() {
-		var row ports.HibernatedHandoffRaw
+		var row messagingports.HibernatedHandoffRaw
 		if rows.Scan(&row.SessionID, &row.ID, &row.State, &row.HasNote, &row.Trigger) == nil {
 			out = append(out, row)
 		}
@@ -153,7 +153,7 @@ func (r *MessagingRepo) ListThreadVisibleToNames(ctx context.Context, threadID i
 	return names, nil
 }
 
-func (r *MessagingRepo) ListThreadPinsForUser(ctx context.Context, userID int64, threadIDs []int64) ([]ports.ThreadPinRow, error) {
+func (r *MessagingRepo) ListThreadPinsForUser(ctx context.Context, userID int64, threadIDs []int64) ([]messagingports.ThreadPinRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT thread_id, kind, note, pinned_at
 		FROM thread_pins
@@ -164,9 +164,9 @@ func (r *MessagingRepo) ListThreadPinsForUser(ctx context.Context, userID int64,
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadPinRow
+	var out []messagingports.ThreadPinRow
 	for rows.Next() {
-		var row ports.ThreadPinRow
+		var row messagingports.ThreadPinRow
 		if err := rows.Scan(&row.ThreadID, &row.Kind, &row.Note, &row.PinnedAt); err == nil {
 			out = append(out, row)
 		}
@@ -174,7 +174,7 @@ func (r *MessagingRepo) ListThreadPinsForUser(ctx context.Context, userID int64,
 	return out, nil
 }
 
-func (r *MessagingRepo) ListThreadMessageCounts(ctx context.Context, threadIDs []int64) ([]ports.ThreadMessageCountRow, error) {
+func (r *MessagingRepo) ListThreadMessageCounts(ctx context.Context, threadIDs []int64) ([]messagingports.ThreadMessageCountRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT thread_id,
 		       CASE WHEN author_agent IS NOT NULL AND kind != 'system' THEN author_agent ELSE 0 END,
@@ -188,9 +188,9 @@ func (r *MessagingRepo) ListThreadMessageCounts(ctx context.Context, threadIDs [
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadMessageCountRow
+	var out []messagingports.ThreadMessageCountRow
 	for rows.Next() {
-		var row ports.ThreadMessageCountRow
+		var row messagingports.ThreadMessageCountRow
 		if err := rows.Scan(&row.ThreadID, &row.AuthorAgentID, &row.Count); err == nil {
 			out = append(out, row)
 		}
@@ -198,7 +198,7 @@ func (r *MessagingRepo) ListThreadMessageCounts(ctx context.Context, threadIDs [
 	return out, nil
 }
 
-func (r *MessagingRepo) ListThreadOpenRequestCounts(ctx context.Context, threadIDs []int64) ([]ports.ThreadCountRow, error) {
+func (r *MessagingRepo) ListThreadOpenRequestCounts(ctx context.Context, threadIDs []int64) ([]messagingports.ThreadCountRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT m.thread_id, COUNT(DISTINCT m.id)
 		FROM messages m
@@ -216,9 +216,9 @@ func (r *MessagingRepo) ListThreadOpenRequestCounts(ctx context.Context, threadI
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadCountRow
+	var out []messagingports.ThreadCountRow
 	for rows.Next() {
-		var row ports.ThreadCountRow
+		var row messagingports.ThreadCountRow
 		if err := rows.Scan(&row.ThreadID, &row.Count); err == nil {
 			out = append(out, row)
 		}
@@ -226,7 +226,7 @@ func (r *MessagingRepo) ListThreadOpenRequestCounts(ctx context.Context, threadI
 	return out, nil
 }
 
-func (r *MessagingRepo) ListThreadLastMessagesRaw(ctx context.Context, threadIDs []int64, viewerUserID int64) ([]ports.ThreadLastMessageRaw, error) {
+func (r *MessagingRepo) ListThreadLastMessagesRaw(ctx context.Context, threadIDs []int64, viewerUserID int64) ([]messagingports.ThreadLastMessageRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT t.tid, m.id, m.kind, m.author_agent,
 		       COALESCE(a.agent_type, ''), COALESCE(a.user_id, mach.owner_user_id, 0),
@@ -259,9 +259,9 @@ func (r *MessagingRepo) ListThreadLastMessagesRaw(ctx context.Context, threadIDs
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadLastMessageRaw
+	var out []messagingports.ThreadLastMessageRaw
 	for rows.Next() {
-		var row ports.ThreadLastMessageRaw
+		var row messagingports.ThreadLastMessageRaw
 		if err := rows.Scan(&row.ThreadID, &row.MessageID, &row.Kind, &row.AgentID, &row.AgentType, &row.OwnerID, &row.Author); err != nil {
 			continue
 		}
@@ -270,7 +270,7 @@ func (r *MessagingRepo) ListThreadLastMessagesRaw(ctx context.Context, threadIDs
 	return out, nil
 }
 
-func (r *MessagingRepo) ListThreadGoalMessageCounts(ctx context.Context, threadIDs []int64, sinceAts []time.Time) ([]ports.ThreadCountRow, error) {
+func (r *MessagingRepo) ListThreadGoalMessageCounts(ctx context.Context, threadIDs []int64, sinceAts []time.Time) ([]messagingports.ThreadCountRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT g.tid, COUNT(m.id)::int
 			FROM unnest($1::bigint[], $2::timestamptz[]) AS g(tid, since_at)
@@ -287,9 +287,9 @@ func (r *MessagingRepo) ListThreadGoalMessageCounts(ctx context.Context, threadI
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadCountRow
+	var out []messagingports.ThreadCountRow
 	for rows.Next() {
-		var row ports.ThreadCountRow
+		var row messagingports.ThreadCountRow
 		if err := rows.Scan(&row.ThreadID, &row.Count); err == nil {
 			out = append(out, row)
 		}
@@ -297,7 +297,7 @@ func (r *MessagingRepo) ListThreadGoalMessageCounts(ctx context.Context, threadI
 	return out, nil
 }
 
-func (r *MessagingRepo) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs []int64) ([]ports.ThreadNextWakeupRaw, error) {
+func (r *MessagingRepo) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs []int64) ([]messagingports.ThreadNextWakeupRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body,
 		       (interval_seconds IS NOT NULL OR days IS NOT NULL) AS recurring
@@ -310,9 +310,9 @@ func (r *MessagingRepo) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs 
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadNextWakeupRaw
+	var out []messagingports.ThreadNextWakeupRaw
 	for rows.Next() {
-		var row ports.ThreadNextWakeupRaw
+		var row messagingports.ThreadNextWakeupRaw
 		if err := rows.Scan(&row.ThreadID, &row.NextFireAt, &row.Body, &row.Recurring); err == nil {
 			out = append(out, row)
 		}

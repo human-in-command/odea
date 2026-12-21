@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/adapters/postgres"
+	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -264,7 +265,7 @@ func TestNonParticipantSessionCannotReadThreadOrLeaveReceipt(t *testing.T) {
 	repo := postgres.NewMessagingRepo(pool)
 	authRepo := postgres.NewAuthRepo(pool)
 	tx := postgres.NewTxManager(pool)
-	svc := NewMessagingService(tx, repo, authRepo, &auditBus{}, &auditClock{now: now})
+	svc := newTestMessagingService(tx, repo, authRepo, &auditBus{}, &auditClock{now: now})
 
 	actorA := domain.Actor{
 		Kind:      domain.ActorSession,
@@ -282,7 +283,7 @@ func TestNonParticipantSessionCannotReadThreadOrLeaveReceipt(t *testing.T) {
 	}
 
 	for _, access := range []string{domain.ThreadAccessInvitation, domain.ThreadAccessFree} {
-		th, err := svc.CreateThread(ctx, actorA, CreateThreadInput{
+		th, err := svc.CreateThread(ctx, actorA, messagingapp.CreateThreadInput{
 			Subject:      "Scoped thread " + access + " " + suffix,
 			Access:       access,
 			Participants: []string{"human-" + suffix + "@odea"},
@@ -290,7 +291,7 @@ func TestNonParticipantSessionCannotReadThreadOrLeaveReceipt(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CreateThread (%s): %v", access, err)
 		}
-		if _, err := svc.PostMessage(ctx, actorA, PostMessageInput{
+		if _, err := svc.PostMessage(ctx, actorA, messagingapp.PostMessageInput{
 			ThreadID: th.ID,
 			Content:  "hello from creator",
 		}); err != nil {
@@ -301,7 +302,7 @@ func TestNonParticipantSessionCannotReadThreadOrLeaveReceipt(t *testing.T) {
 		_, err = svc.GetThread(ctx, actorB, th.ID)
 		assertForbiddenNotParticipant(t, "GetThread/"+access, err)
 
-		_, err = svc.ListMessages(ctx, actorB, ListMessagesInput{ThreadID: th.ID, Limit: 20})
+		_, err = svc.ListMessages(ctx, actorB, messagingapp.ListMessagesInput{ThreadID: th.ID, Limit: 20})
 		assertForbiddenNotParticipant(t, "ListMessages/"+access, err)
 
 		// Verify zero receipts were left for session B.
@@ -320,7 +321,7 @@ func TestNonParticipantSessionCannotReadThreadOrLeaveReceipt(t *testing.T) {
 			if _, err := svc.JoinThread(ctx, actorB, th.ID, "auditing the free thread"); err != nil {
 				t.Fatalf("JoinThread on free thread: %v", err)
 			}
-			page, err := svc.ListMessages(ctx, actorB, ListMessagesInput{ThreadID: th.ID, Limit: 20})
+			page, err := svc.ListMessages(ctx, actorB, messagingapp.ListMessagesInput{ThreadID: th.ID, Limit: 20})
 			if err != nil {
 				t.Fatalf("ListMessages after JoinThread: %v", err)
 			}

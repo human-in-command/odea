@@ -11,6 +11,7 @@ import (
 
 	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
+	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -41,7 +42,7 @@ type OrchestrationService struct {
 	repo        ports.OrchestrationRepository
 	machines    OrchestrationMachineLookup
 	sessions    OrchestrationSessionStore
-	messaging   *MessagingService
+	messaging   *messagingapp.Service
 	content     *contentapp.Service
 	bus         ports.EventBus
 	ephemeral   ports.EphemeralStore
@@ -114,7 +115,7 @@ func NewOrchestrationService(
 	repo ports.OrchestrationRepository,
 	machines OrchestrationMachineLookup,
 	sessions OrchestrationSessionStore,
-	messaging *MessagingService,
+	messaging *messagingapp.Service,
 	bus ports.EventBus,
 	clk ports.Clock,
 ) *OrchestrationService {

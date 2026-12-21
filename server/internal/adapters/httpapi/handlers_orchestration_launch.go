@@ -376,7 +376,7 @@ type deliverTaskResponseJSON struct {
 	Status              domain.TaskDeliveryStatus `json:"status"`
 	ThreadID            int64                     `json:"thread_id"`
 	MessageID           int64                     `json:"message_id"`
-	Message             messageJSON               `json:"message"`
+	Message             httpx.MessageJSON         `json:"message"`
 	Termination         *apiv3.Action             `json:"termination,omitempty"`
 	TerminationActionID *int64                    `json:"termination_action_id,omitempty"`
 }
@@ -407,7 +407,7 @@ func (rt *Router) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
 		Status:    domain.TaskDeliveryStatus(res.Status),
 		ThreadID:  res.ThreadID,
 		MessageID: res.Message.ID,
-		Message:   messageToJSON(res.Message, actor),
+		Message:   httpx.MessageToJSON(res.Message, actor),
 	}
 	if res.Termination.ID > 0 {
 		term := actionToJSON(res.Termination)

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strconv"
 	"strings"
 	"testing"
@@ -95,7 +96,7 @@ func newWave4aEnv(t *testing.T) *wave4aEnv {
 		AdminDetails:  machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
-	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
+	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)

@@ -2,11 +2,10 @@ package httpapi
 
 import (
 	"encoding/json"
+	"odea/server/internal/adapters/httpapi/httpx"
 	"reflect"
 	"strings"
 	"testing"
-
-	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // The Network view (GET /api/v3/ui/overview) was built as map[string]any
@@ -244,7 +243,7 @@ func TestUIOverviewPayloadJSONParity(t *testing.T) {
 				{AgentID: 8, Handle: "g@box", Name: "g", Machine: "box", Repo: "aucun",
 					AgentType: "guest", LastSeenAt: "2026-12-15T00:00:00Z", Messages: 1, Recent: 1,
 					Threads: []uiOverviewGuestThread{{ThreadID: 10, Messages: 1}}, Guest: true,
-					DisplayName: "g", ThreadID: 10, Active: true, Presence: &uiGatewayPresence{State: "online"}},
+					DisplayName: "g", ThreadID: 10, Active: true, Presence: &httpx.UIGatewayPresence{State: "online"}},
 			},
 		},
 		Liaisons: []uiOverviewLiaison{

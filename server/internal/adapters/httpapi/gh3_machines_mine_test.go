@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
@@ -66,7 +67,7 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 		AdminDetails:  machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
-	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
+	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")

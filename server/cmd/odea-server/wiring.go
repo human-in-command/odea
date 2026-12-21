@@ -21,6 +21,7 @@ import (
 	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
+	messagingapp "odea/server/internal/app/messaging"
 	projectsapp "odea/server/internal/app/projects"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
@@ -178,7 +179,7 @@ type services struct {
 	enrollment    *machinesapp.EnrollmentService
 	machines      *machinesapp.Service
 	sessions      *sessionapp.Service
-	messaging     *app.MessagingService
+	messaging     *messagingapp.Service
 	content       *contentapp.Service
 	orchestration *app.OrchestrationService
 	projects      *projectsapp.Service
@@ -191,6 +192,44 @@ type stores struct {
 	ephemeral  ports.EphemeralStore
 	objStore   ports.ObjectStore
 	secretKeys domain.SecretKeyRing
+}
+
+// newMessagingService wires the messaging use cases onto the messaging repository.
+func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) *messagingapp.Service {
+	messagingSvc := messagingapp.NewService(repos.txMgr, messagingapp.Stores{
+		TeamScope:          repos.messaging,
+		Availability:       repos.messaging,
+		Agents:             repos.messaging,
+		Invitations:        repos.messaging,
+		Threads:            repos.messaging,
+		Participants:       repos.messaging,
+		Messages:           repos.messaging,
+		Requests:           repos.messaging,
+		Announcements:      repos.messaging,
+		Reactions:          repos.messaging,
+		Wakeups:            repos.messaging,
+		Receipts:           repos.messaging,
+		Conduct:            repos.messaging,
+		Decisions:          repos.messaging,
+		RequestDetail:      repos.messaging,
+		ThreadDecisions:    repos.messaging,
+		ThreadActions:      repos.messaging,
+		ThreadActivity:     repos.messaging,
+		ThreadDetailList:   repos.messaging,
+		ThreadEntryMandate: repos.messaging,
+		ThreadIdentities:   repos.messaging,
+		ThreadInvites:      repos.messaging,
+		ThreadMessages:     repos.messaging,
+		ThreadRead:         repos.messaging,
+		ThreadView:         repos.messaging,
+		UIMessagePost:      repos.messaging,
+		PublicAgentNames:   repos.messaging,
+		ThreadZDR:          repos.messaging,
+	}, repos.auth, st.eventBus, clk)
+	messagingSvc.SetConductRepository(repos.conduct)
+	messagingSvc.SetLogger(logger)
+	messagingSvc.SetLocation(cfg.Location)
+	return messagingSvc
 }
 
 func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) services {
@@ -233,10 +272,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		AdminMeta:    repos.session,
 		ThreadZDR:    repos.session,
 	}, st.ephemeral, clk, ServerVersion)
-	messagingSvc := app.NewMessagingService(repos.txMgr, repos.messaging, repos.auth, st.eventBus, clk)
-	messagingSvc.SetConductRepository(repos.conduct)
-	messagingSvc.SetLogger(logger)
-	messagingSvc.SetLocation(cfg.Location)
+	messagingSvc := newMessagingService(cfg, logger, clk, repos, st)
 	sessionSvc.SetLocation(cfg.Location)
 	contentSvc := contentapp.NewService(repos.txMgr, contentapp.Stores{
 		Threads:           repos.content,

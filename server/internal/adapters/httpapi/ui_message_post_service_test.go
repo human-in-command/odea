@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strings"
 	"sync"
 	"testing"
@@ -91,7 +92,7 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		SessionsLookup: sessionRepo,
 		Gateways:       gatewayRepo,
 	}, clk)
-	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
+	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-ui-post")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

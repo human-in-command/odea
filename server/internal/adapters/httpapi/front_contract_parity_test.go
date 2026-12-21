@@ -2,12 +2,12 @@ package httpapi
 
 import (
 	"context"
-	"testing"
-	"time"
-
+	"odea/server/internal/adapters/httpapi/httpx"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"testing"
+	"time"
 )
 
 func TestFrontContractReactionWhoAndLabel(t *testing.T) {
@@ -33,7 +33,7 @@ func TestFrontContractReactionWhoAndLabel(t *testing.T) {
 		},
 	}, actor)
 
-	got := reactionGroupsToJSON(groups)
+	got := httpx.ReactionGroupsToJSON(groups)
 	if len(got) != 1 {
 		t.Fatalf("expected 1 reaction group, got %d", len(got))
 	}
@@ -59,26 +59,26 @@ func TestFrontContractReactionWhoAndLabel(t *testing.T) {
 func TestFrontContractGatewayPresencePaceAndState(t *testing.T) {
 	now := time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC)
 
-	never := buildGatewayPresence(nil, nil, 0, now)
+	never := httpx.BuildGatewayPresence(nil, nil, 0, now)
 	if never.State != "never" || never.SinceS != nil || never.PaceS != nil {
 		t.Fatalf("never presence=%#v", never)
 	}
 
 	seen := now.Add(-30 * time.Second)
 	prev := seen.Add(-45 * time.Second)
-	active := buildGatewayPresence(&seen, &prev, 120, now)
+	active := httpx.BuildGatewayPresence(&seen, &prev, 120, now)
 	if active.State != "active" || *active.SinceS != int64(30) || *active.PaceS != int64(45) || active.ReadUpto != int64(120) {
 		t.Fatalf("active presence=%#v", active)
 	}
 
 	seenMid := now.Add(-5 * time.Minute)
-	mid := buildGatewayPresence(&seenMid, nil, 55, now)
+	mid := httpx.BuildGatewayPresence(&seenMid, nil, 55, now)
 	if mid.State != "seen" || mid.PaceS != nil {
 		t.Fatalf("seen presence=%#v", mid)
 	}
 
 	seenOld := now.Add(-20 * time.Minute)
-	silent := buildGatewayPresence(&seenOld, nil, 55, now)
+	silent := httpx.BuildGatewayPresence(&seenOld, nil, 55, now)
 	if silent.State != "silent" {
 		t.Fatalf("silent presence=%#v", silent)
 	}

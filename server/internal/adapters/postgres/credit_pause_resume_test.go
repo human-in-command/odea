@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"odea/server/internal/testmessaging"
 	"sync"
 	"testing"
 	"time"
@@ -71,7 +72,7 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 	bus := &creditPauseEventBus{}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
 
 	user, err := authRepo.CreateUser(ctx, domain.User{

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
@@ -47,7 +48,7 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	projectsRepo := postgres.NewProjectsRepo(pool)
 	uiRepo := postgres.NewUIRepo(pool)
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(eph)
 

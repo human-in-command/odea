@@ -8,16 +8,16 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
 var (
-	_ ports.RequestDetailRepository   = (*MessagingRepo)(nil)
-	_ ports.ThreadDecisionsRepository = (*MessagingRepo)(nil)
+	_ messagingports.RequestDetailRepository   = (*MessagingRepo)(nil)
+	_ messagingports.ThreadDecisionsRepository = (*MessagingRepo)(nil)
 )
 
-func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64) (ports.RequestDetailRow, error) {
-	var q ports.RequestDetailRow
+func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64) (messagingports.RequestDetailRow, error) {
+	var q messagingports.RequestDetailRow
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT m.thread_id, t.subject, m.content, m.summary, m.options, m.recommended,
 		       m.answer_options, m.answer_text, m.answered_at, aa.name, am.name,
@@ -71,7 +71,7 @@ func (r *MessagingRepo) GetRequestParticipantReadsFrom(ctx context.Context, thre
 	return readsFrom, err
 }
 
-func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int64) ([]ports.RequestStatusRaw, error) {
+func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int64) ([]messagingports.RequestStatusRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT rs.received_at, rs.started_at, rs.done_at, rs.eta_minutes, rs.result, a.name, m.name, COALESCE(rsess.code, ''), rs.agent_id
 		FROM request_statuses rs
@@ -86,9 +86,9 @@ func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int
 	}
 	defer rows.Close()
 
-	var out []ports.RequestStatusRaw
+	var out []messagingports.RequestStatusRaw
 	for rows.Next() {
-		var row ports.RequestStatusRaw
+		var row messagingports.RequestStatusRaw
 		if err := rows.Scan(&row.ReceivedAt, &row.StartedAt, &row.DoneAt, &row.EtaMinutes, &row.Result, &row.Name, &row.Mach, &row.Code, &row.AgentID); err != nil {
 			return nil, fmt.Errorf("scan request status: %w", err)
 		}
@@ -103,7 +103,7 @@ func (r *MessagingRepo) CountThreadDecisions(ctx context.Context, threadID int64
 	return total, nil
 }
 
-func (r *MessagingRepo) ListThreadDecisionRows(ctx context.Context, threadID, afterID int64, limitPlusOne int) ([]ports.ThreadDecisionRaw, error) {
+func (r *MessagingRepo) ListThreadDecisionRows(ctx context.Context, threadID, afterID int64, limitPlusOne int) ([]messagingports.ThreadDecisionRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT d.id, d.thread_id, d.kind, d.text, d.said_by_human, d.message_id, d.created_at,
 		       a.name, CASE WHEN a.agent_type IN ('human', 'humain') THEN 'odea' ELSE m.name END, a.agent_type, COALESCE(s.code, ''),
@@ -124,10 +124,10 @@ func (r *MessagingRepo) ListThreadDecisionRows(ctx context.Context, threadID, af
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadDecisionRaw
+	var out []messagingports.ThreadDecisionRaw
 	for rows.Next() {
 		var (
-			row        ports.ThreadDecisionRaw
+			row        messagingports.ThreadDecisionRaw
 			authorType *string
 		)
 		if err := rows.Scan(

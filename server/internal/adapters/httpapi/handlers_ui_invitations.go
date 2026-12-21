@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	messagingapp "odea/server/internal/app/messaging"
 	"strings"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -61,7 +62,7 @@ type pendingInviteDecidedJSON struct {
 	State       domain.PendingInviteState `json:"state"`
 	Action      string                    `json:"action"`
 	Direction   string                    `json:"direction"`
-	Participant *participantJSON          `json:"participant,omitempty"`
+	Participant *httpx.ParticipantJSON    `json:"participant,omitempty"`
 }
 
 func (rt *Router) handleUIPreviewInvitation(w http.ResponseWriter, r *http.Request) {
@@ -195,7 +196,7 @@ func (rt *Router) handleUIDecidePendingInvite(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	res, err := rt.deps.Messaging.DecidePendingInvite(r.Context(), actor, app.DecidePendingInviteInput{
+	res, err := rt.deps.Messaging.DecidePendingInvite(r.Context(), actor, messagingapp.DecidePendingInviteInput{
 		InviteID:  inviteID,
 		Action:    strings.TrimSpace(body.Action),
 		Direction: strings.TrimSpace(body.Direction),
@@ -207,7 +208,7 @@ func (rt *Router) handleUIDecidePendingInvite(w http.ResponseWriter, r *http.Req
 	httpx.WriteJSON(w, http.StatusOK, pendingInviteDecidedToJSON(res))
 }
 
-func pendingInviteDecidedToJSON(res app.DecidePendingInviteResult) pendingInviteDecidedJSON {
+func pendingInviteDecidedToJSON(res messagingapp.DecidePendingInviteResult) pendingInviteDecidedJSON {
 	resp := pendingInviteDecidedJSON{
 		OK:        true,
 		InviteID:  res.Invite.ID,
@@ -217,7 +218,7 @@ func pendingInviteDecidedToJSON(res app.DecidePendingInviteResult) pendingInvite
 		Direction: res.Direction,
 	}
 	if res.Participant != nil {
-		participant := participantToJSON(*res.Participant)
+		participant := httpx.ParticipantToJSON(*res.Participant)
 		resp.Participant = &participant
 	}
 	return resp

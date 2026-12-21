@@ -8,13 +8,13 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
@@ -85,7 +85,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		AdminMeta:    sessionRepo,
 		ThreadZDR:    sessionRepo,
 	}, eph, clk, "test")
-	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	projSvc := projectsapp.NewService(txMgr, projectsapp.Stores{Projects: projRepo, Repositories: projRepo, Sheets: projRepo, Presence: projRepo, Governance: projRepo, Services: projRepo, Spaces: projRepo, Views: projRepo}, clk)
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

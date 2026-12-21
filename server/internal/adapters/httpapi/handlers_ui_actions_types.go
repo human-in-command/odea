@@ -3,45 +3,12 @@ package httpapi
 import (
 	"time"
 
-	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
 // Typed JSON payloads and responses for the UI action handlers. Every struct
 // mirrors the exact keys and nullability the previous untyped literals
 // produced: nullable fields use pointers, optional fields use omitempty.
-
-// uiPostedMessageAuthor is the author object of a message posted from the UI.
-type uiPostedMessageAuthor struct {
-	Handle      string  `json:"handle"`
-	Name        string  `json:"name"`
-	DisplayName string  `json:"display_name"`
-	Machine     string  `json:"machine"`
-	AgentType   string  `json:"agent_type"`
-	Repo        string  `json:"repo"`
-	SessionID   *int64  `json:"session_id"`
-	SessionCode *string `json:"session_code"`
-	SessionRole *string `json:"session_role"`
-}
-
-// uiPostedMessage is the message object of the POST /api/v3/ui/message response.
-type uiPostedMessage struct {
-	ID         int64                 `json:"id"`
-	ThreadID   int64                 `json:"thread_id"`
-	Kind       domain.MessageKind    `json:"kind"`
-	Author     uiPostedMessageAuthor `json:"author"`
-	Content    string                `json:"content"`
-	ReplyTo    *int64                `json:"reply_to"`
-	ViewingDoc *int64                `json:"viewing_doc"`
-	CreatedAt  string                `json:"created_at"`
-}
-
-// uiPostMessageResponse is the top-level POST /api/v3/ui/message response;
-// refs is only present when the text carries resolvable references.
-type uiPostMessageResponse struct {
-	Message uiPostedMessage         `json:"message"`
-	Refs    *httpx.TextRefsResponse `json:"refs,omitempty"`
-}
 
 // uiTerminateBatchResult is one entry of the terminate-sessions batch results.
 type uiTerminateBatchResult struct {

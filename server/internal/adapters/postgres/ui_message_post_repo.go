@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ ports.UIMessagePostRepository = (*MessagingRepo)(nil)
+var _ messagingports.UIMessagePostRepository = (*MessagingRepo)(nil)
 
 func (r *MessagingRepo) DocumentInThreadExists(ctx context.Context, docID, threadID int64) (bool, error) {
 	var exists bool

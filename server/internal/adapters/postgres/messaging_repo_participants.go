@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"github.com/jackc/pgx/v5"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
 	"time"
 )
 
@@ -268,7 +268,7 @@ func (r *MessagingRepo) CancelPendingAgentInvitesForThread(ctx context.Context, 
 
 // CreateOfflineInvitation records a pending invitation for an agent without a
 // live session. It is idempotent per (thread, agent) while one is still pending.
-func (r *MessagingRepo) CreateOfflineInvitation(ctx context.Context, in ports.OfflineInvitationInput) (int64, bool, error) {
+func (r *MessagingRepo) CreateOfflineInvitation(ctx context.Context, in messagingports.OfflineInvitationInput) (int64, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var id int64
 	err := q.QueryRow(ctx, `

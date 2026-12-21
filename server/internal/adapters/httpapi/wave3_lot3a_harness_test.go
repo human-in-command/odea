@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"odea/server/internal/testmessaging"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -107,7 +108,7 @@ func setupW3Harness(t *testing.T) *w3Harness {
 		AdminDetails:  machRepo,
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-w3")
-	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
+	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	contentSvc := newTestContentService(tx, contentRepo, nil, clk, ring)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)

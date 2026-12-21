@@ -257,3 +257,16 @@ func GetSessionPresences(ctx context.Context, ephemeral ports.EphemeralStore, se
 	}
 	return pm
 }
+
+// IsPresenceActivityStale reports whether pres has no fresh activity timestamp.
+func IsPresenceActivityStale(now time.Time, pres *ports.SessionPresence) bool {
+	if pres == nil {
+		return true
+	}
+	refAt := pres.ActivityAt
+	if refAt == nil && !pres.LastSeenAt.IsZero() {
+		t := pres.LastSeenAt
+		refAt = &t
+	}
+	return refAt != nil && now.Sub(*refAt) > ActivityStaleWindow
+}

@@ -79,10 +79,10 @@ func (rt *Router) loadThreadActivityPermissionWaits(ctx context.Context, ownerUs
 	var out []ports.PermissionWaitCard
 	for _, id := range ids {
 		p, ok := pres[id]
-		if !ok || isPresenceActivityStale(now, &p) {
+		if !ok || httpx.IsPresenceActivityStale(now, &p) {
 			continue
 		}
-		if !domain.IsPermissionWaitActivity(normalizeActivityState(p.ActivityState), p.ActivityDetail) || p.ActivitySince == nil {
+		if !domain.IsPermissionWaitActivity(domain.NormalizeActivityState(p.ActivityState), p.ActivityDetail) || p.ActivitySince == nil {
 			continue
 		}
 		c := cards[id]
