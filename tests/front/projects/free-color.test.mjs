@@ -76,7 +76,7 @@ cas('correction is minimal: just above the threshold', () => {
     ['#ffffff', T.LIGHT_BACKGROUNDS], ['#ffff00', T.LIGHT_BACKGROUNDS], ['#e0ffe0', T.LIGHT_BACKGROUNDS]]) {
     const x = T.shades(c, 1, fonds)[0];
     assert.notEqual(x, c);
-    assert.ok(pire(x, fonds) < 4.8, `${c} → ${x} : ${pire(x, fonds).toFixed(2)}, plus que le nécessaire`);
+    assert.ok(pire(x, fonds) < 4.8, `${c} → ${x}: ${pire(x, fonds).toFixed(2)}, more than needed`);
   }
 });
 
@@ -92,7 +92,7 @@ cas('hue is preserved', () => {
       const x = T.shades(c, 1, fonds)[0];
       if (!FAMILLE(x)) continue;
       const d = Math.abs(((T.tintOk(x) - T.tintOk(c)) + 540) % 360 - 180);
-      assert.ok(d < 6, `${c} → ${x} : la teinte tourne de ${d.toFixed(1)}°`);
+      assert.ok(d < 6, `${c} → ${x}: hue shifts by ${d.toFixed(1)}°`);
     }
   }
 });
