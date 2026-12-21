@@ -527,7 +527,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachineMergedJSON'
+                $ref: '#/components/schemas/UiMachineMergedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -562,7 +562,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachineRevokedJSON'
+                $ref: '#/components/schemas/UiMachineRevokedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -597,7 +597,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachineRetiredJSON'
+                $ref: '#/components/schemas/UiMachineRetiredJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -860,7 +860,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminThreadClosedJSON'
+                $ref: '#/components/schemas/UiAdminThreadClosedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -895,7 +895,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
+                $ref: '#/components/schemas/ThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -923,7 +923,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
+                $ref: '#/components/schemas/ThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -958,7 +958,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminThreadRenamedJSON'
+                $ref: '#/components/schemas/UiAdminThreadRenamedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -993,7 +993,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminThreadReopenedJSON'
+                $ref: '#/components/schemas/UiAdminThreadReopenedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3995,7 +3995,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
+                $ref: '#/components/schemas/LaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4023,7 +4023,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
+                $ref: '#/components/schemas/LaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -6967,7 +6967,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
+                $ref: '#/components/schemas/ThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -6995,7 +6995,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
+                $ref: '#/components/schemas/ThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7023,7 +7023,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
+                $ref: '#/components/schemas/ThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7052,7 +7052,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
+                $ref: '#/components/schemas/ThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7153,7 +7153,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
+                $ref: '#/components/schemas/LaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7601,7 +7601,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OpenThreadToTeamJSON'
+                $ref: '#/components/schemas/UiOpenThreadToTeamJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8237,7 +8237,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
+                $ref: '#/components/schemas/LaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8464,7 +8464,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/QuestionAnswerJSON'
+                $ref: '#/components/schemas/UiQuestionAnswerJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8656,7 +8656,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PendingInviteDecidedJSON'
+                $ref: '#/components/schemas/UiPendingInviteDecidedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8715,7 +8715,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/QuestionRemindJSON'
+                $ref: '#/components/schemas/UiQuestionRemindJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8813,7 +8813,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AvailabilityWithLaunchJSON'
+                $ref: '#/components/schemas/UiAvailabilityWithLaunchJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8847,7 +8847,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AvailabilityWithLaunchJSON'
+                $ref: '#/components/schemas/UiAvailabilityWithLaunchJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8874,7 +8874,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AvailabilityDeletedJSON'
+                $ref: '#/components/schemas/UiAvailabilityDeletedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9036,7 +9036,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/FileDocumentsResponseJSON'
+                $ref: '#/components/schemas/UiFileDocumentsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9064,7 +9064,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TakeOutDocumentsResponseJSON'
+                $ref: '#/components/schemas/UiTakeOutDocumentsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9092,7 +9092,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TakeOutDocumentsResponseJSON'
+                $ref: '#/components/schemas/UiTakeOutDocumentsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9354,7 +9354,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvitationAcceptJSON'
+                $ref: '#/components/schemas/UiInvitationAcceptJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9380,7 +9380,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvitationPreviewJSON'
+                $ref: '#/components/schemas/UiInvitationPreviewJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9409,7 +9409,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/JoinRequestDismissedJSON'
+                $ref: '#/components/schemas/UiJoinRequestDismissedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9444,7 +9444,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/JoinRequestRejectedJSON'
+                $ref: '#/components/schemas/UiJoinRequestRejectedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9466,7 +9466,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchOffersResponseJSON'
+                $ref: '#/components/schemas/UiLaunchOffersResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9667,7 +9667,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachineBrowseResponse'
+                $ref: '#/components/schemas/UiMachineBrowseResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9715,7 +9715,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachineChoiceJSON'
+                $ref: '#/components/schemas/UiMachineChoiceJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9750,7 +9750,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachineLaunchesElsewhereResponse'
+                $ref: '#/components/schemas/UiMachineLaunchesElsewhereResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9778,7 +9778,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachineProjectDismissedJSON'
+                $ref: '#/components/schemas/UiMachineProjectDismissedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10047,7 +10047,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NetworkColorJSON'
+                $ref: '#/components/schemas/UiNetworkColorJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10074,7 +10074,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrgCreatedJSON'
+                $ref: '#/components/schemas/UiOrgCreatedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10108,7 +10108,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrgRenamedJSON'
+                $ref: '#/components/schemas/UiOrgRenamedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10142,7 +10142,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrgAccountStateJSON'
+                $ref: '#/components/schemas/UiOrgAccountStateJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10176,7 +10176,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrgAccountStateJSON'
+                $ref: '#/components/schemas/UiOrgAccountStateJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10210,7 +10210,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvitationCreatedJSON'
+                $ref: '#/components/schemas/UiInvitationCreatedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10244,7 +10244,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/InvitationRevokedJSON'
+                $ref: '#/components/schemas/UiInvitationRevokedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10272,7 +10272,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrgMemberRemovedJSON'
+                $ref: '#/components/schemas/UiOrgMemberRemovedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10306,7 +10306,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrgMemberRemovedJSON'
+                $ref: '#/components/schemas/UiOrgMemberRemovedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10340,7 +10340,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TeamCreatedJSON'
+                $ref: '#/components/schemas/UiTeamCreatedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11127,7 +11127,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/QuestionCloseJSON'
+                $ref: '#/components/schemas/UiQuestionCloseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11301,7 +11301,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReconnectStartedJSON'
+                $ref: '#/components/schemas/UiReconnectStartedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11329,7 +11329,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReconnectViewJSON'
+                $ref: '#/components/schemas/UiReconnectViewJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11357,7 +11357,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReconnectCancelJSON'
+                $ref: '#/components/schemas/UiReconnectCancelJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11391,7 +11391,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReconnectPasteJSON'
+                $ref: '#/components/schemas/UiReconnectPasteJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11510,7 +11510,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RequestActionJSON'
+                $ref: '#/components/schemas/UiRequestActionJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11751,7 +11751,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
+                $ref: '#/components/schemas/LaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11773,7 +11773,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
+                $ref: '#/components/schemas/LaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11829,13 +11829,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CompactRequestJSON'
+                $ref: '#/components/schemas/UiCompactRequestJSON'
         '201':
           description: Successful response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CompactRequestJSON'
+                $ref: '#/components/schemas/UiCompactRequestJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12217,7 +12217,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TeamDeletedJSON'
+                $ref: '#/components/schemas/UiTeamDeletedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12279,7 +12279,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TeamMemberAddedJSON'
+                $ref: '#/components/schemas/UiTeamMemberAddedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12313,7 +12313,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TeamMemberRemovedJSON'
+                $ref: '#/components/schemas/UiTeamMemberRemovedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12521,7 +12521,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadAccessJSON'
+                $ref: '#/components/schemas/UiThreadAccessJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12743,7 +12743,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EraseAttachmentJSON'
+                $ref: '#/components/schemas/UiEraseAttachmentJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14090,7 +14090,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VisitDeckResponseJSON'
+                $ref: '#/components/schemas/UiVisitDeckResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14262,7 +14262,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EraseDocumentJSON'
+                $ref: '#/components/schemas/UiEraseDocumentJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14564,7 +14564,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
+                $ref: '#/components/schemas/ThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14589,7 +14589,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
+                $ref: '#/components/schemas/ThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14614,7 +14614,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
+                $ref: '#/components/schemas/ThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14640,7 +14640,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingThreadGoalResultResponse'
+                $ref: '#/components/schemas/ThreadGoalResultResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14726,7 +14726,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchOffersResponseJSON'
+                $ref: '#/components/schemas/UiLaunchOffersResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14760,7 +14760,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchActionJSON'
+                $ref: '#/components/schemas/UiLaunchActionJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14954,7 +14954,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EraseMessageJSON'
+                $ref: '#/components/schemas/UiEraseMessageJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15170,7 +15170,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OpenThreadToTeamJSON'
+                $ref: '#/components/schemas/UiOpenThreadToTeamJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15284,7 +15284,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadPermissionsJSON'
+                $ref: '#/components/schemas/UiThreadPermissionsJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15312,7 +15312,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadPinJSON'
+                $ref: '#/components/schemas/UiThreadPinJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15345,7 +15345,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadPinSetJSON'
+                $ref: '#/components/schemas/UiThreadPinSetJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15372,7 +15372,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ThreadUnpinnedJSON'
+                $ref: '#/components/schemas/UiThreadUnpinnedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15844,7 +15844,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
+                $ref: '#/components/schemas/LaunchResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -16013,7 +16013,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WakeupPreviewJSON'
+                $ref: '#/components/schemas/UiWakeupPreviewJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -16337,7 +16337,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ToolAccountWeightResponse'
+                $ref: '#/components/schemas/UiToolAccountWeightResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -21035,102 +21035,6 @@ components:
             - 'null'
         session_role:
           type: string
-    AdminThreadClosedJSON:
-      type: object
-      required:
-        - closed_at
-        - closed_reason
-        - conclusion
-        - goal
-        - id
-        - state
-        - subject
-        - system_message_id
-      properties:
-        closed_at:
-          type: string
-        closed_reason:
-          type: string
-          enum:
-            - cold
-            - no_agent
-            - operator
-            - voluntary
-        conclusion:
-          type:
-            - string
-            - 'null'
-        goal:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-        system_message_id:
-          type: integer
-    AdminThreadRenamedJSON:
-      type: object
-      required:
-        - goal
-        - id
-        - renamed
-        - state
-        - subject
-      properties:
-        goal:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        renamed:
-          type: boolean
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-        system_message_id:
-          type: integer
-    AdminThreadReopenedJSON:
-      type: object
-      required:
-        - goal
-        - id
-        - reopened_at
-        - state
-        - subject
-        - system_message_id
-      properties:
-        goal:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        reopened_at:
-          type: string
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-        system_message_id:
-          type: integer
     AgentIdentityResponse:
       description: 'AgentIdentityResponse is how an agent shows to a viewer: who they are, and, for their own agents, the account behind the session. Keys are in alphabetical order, the order the old map encoder wrote them in.'
       type: object
@@ -25597,40 +25501,6 @@ components:
             - 'null'
         warm_hibernate_idle_minutes:
           type: integer
-    AvailabilityDeletedJSON:
-      type: object
-      required:
-        - availability_id
-        - revoked_at
-        - stop_liaison
-        - threads_left
-      properties:
-        availability_id:
-          type: integer
-        revoked_at:
-          type: string
-        stop_liaison:
-          anyOf:
-            - $ref: '#/components/schemas/StopLiaisonJSON'
-            - type: 'null'
-        threads_left:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-    AvailabilityWithLaunchJSON:
-      type: object
-      required:
-        - availability
-        - launch
-      properties:
-        availability:
-          $ref: '#/components/schemas/UiAvailabilityItemJSON'
-        launch:
-          anyOf:
-            - $ref: '#/components/schemas/OrchestrationLaunchResultJSON'
-            - type: 'null'
     BlockAttachmentResponse:
       description: BlockAttachmentResponse is the attachment object of a block. A block whose attachment row is gone keeps the id with a deleted placeholder.
       type: object
@@ -25892,62 +25762,6 @@ components:
             $ref: '#/components/schemas/DomainPreflightIssue'
         ok:
           type: boolean
-    CompactRequestJSON:
-      type: object
-      required:
-        - finished_at
-        - human_line
-        - id
-        - lane
-        - percentage
-        - reason
-        - requested_at
-        - result
-        - session_id
-        - state
-        - type
-      properties:
-        finished_at:
-          type:
-            - string
-            - 'null'
-        human_line:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        lane:
-          type:
-            - string
-            - 'null'
-        percentage:
-          type:
-            - integer
-            - 'null'
-        reason:
-          type:
-            - string
-            - 'null'
-        requested_at:
-          type: string
-        result:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - cancelled
-            - done
-            - failed
-            - in_progress
-            - rejected
-            - requested
-        type:
-          type: string
     ContentApproveGatewayProposalResponse:
       description: approveGatewayProposalResponse is returned when approving a gateway proposal. Both fields are always present.
       type: object
@@ -31055,108 +30869,6 @@ components:
             - rejected
         user_code:
           type: string
-    EraseAttachmentJSON:
-      type: object
-      required:
-        - deleted
-        - file_removed
-        - id
-        - name
-        - thread_id
-      properties:
-        deleted:
-          type: boolean
-        file_removed:
-          type: boolean
-        id:
-          type: integer
-        name:
-          type: string
-        thread_id:
-          type: integer
-    EraseDocumentJSON:
-      type: object
-      required:
-        - deleted
-        - id
-        - thread_id
-        - title
-      properties:
-        deleted:
-          type: boolean
-        id:
-          type: integer
-        thread_id:
-          type: integer
-        title:
-          type: string
-    EraseMessageJSON:
-      type: object
-      required:
-        - already_deleted
-        - content
-        - created_at
-        - deleted
-        - deleted_at
-        - deleted_by
-        - deleted_reason
-        - hidden
-        - hidden_at
-        - hidden_by
-        - id
-        - kind
-        - reply_to
-        - summary
-        - thread_id
-      properties:
-        already_deleted:
-          type: boolean
-        content:
-          type: string
-        created_at:
-          type: string
-        deleted:
-          type: boolean
-        deleted_at:
-          type:
-            - string
-            - 'null'
-        deleted_by:
-          type:
-            - string
-            - 'null'
-        deleted_reason:
-          type:
-            - string
-            - 'null'
-        hidden:
-          type: boolean
-        hidden_at:
-          type:
-            - string
-            - 'null'
-        hidden_by:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - message
-            - request
-            - system
-        reply_to:
-          type:
-            - integer
-            - 'null'
-        summary:
-          type:
-            - string
-            - 'null'
-        thread_id:
-          type: integer
     EventData:
       oneOf:
         - $ref: '#/components/schemas/DomainBlockRemarkEvent'
@@ -31237,41 +30949,6 @@ components:
             - 'null'
         state:
           type: string
-    FileDocumentsResponseJSON:
-      type: object
-      required:
-        - already
-        - at
-        - filed
-        - unknown
-        - woken
-      properties:
-        already:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        at:
-          type: string
-        filed:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        unknown:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        woken:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     ForYouProjectAlertJSON:
       description: ForYouProjectAlertJSON is the wire DTO for a For You project alert.
       type: object
@@ -31472,155 +31149,42 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/DomainConnectorIncident'
-    InvitationAcceptJSON:
+    LaunchResultJSON:
+      description: LaunchResultJSON is the wire response for a session launch action.
       type: object
       required:
-        - new_user
-        - organization
-        - user
-      properties:
-        authenticated:
-          type: boolean
-        expires_in_s:
-          type: integer
-        new_user:
-          type: boolean
-        organization:
-          $ref: '#/components/schemas/InvitationAcceptOrganizationJSON'
-        user:
-          $ref: '#/components/schemas/InvitationAcceptUserJSON'
-    InvitationAcceptOrganizationJSON:
-      type: object
-      required:
-        - id
-        - name
-        - role
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
-        role:
-          type: string
-    InvitationAcceptUserJSON:
-      type: object
-      required:
-        - display_name
-        - email
-        - id
-        - login
-      properties:
-        display_name:
-          type: string
-        email:
-          type: string
-        id:
-          type: integer
-        login:
-          type: string
-    InvitationCreatedJSON:
-      type: object
-      required:
-        - code
-        - email
-        - expires_at
-        - id
-        - label
-        - role
-        - team_id
-      properties:
-        code:
-          type: string
-        email:
-          type:
-            - string
-            - 'null'
-        expires_at:
-          type: string
-        id:
-          type: integer
-        label:
-          type:
-            - string
-            - 'null'
-        role:
-          type: string
-        team_id:
-          type:
-            - integer
-            - 'null'
-    InvitationPreviewJSON:
-      type: object
-      required:
-        - display_name
-        - email
-        - organization
-        - role
-      properties:
-        display_name:
-          type:
-            - string
-            - 'null'
-        email:
-          type:
-            - string
-            - 'null'
-        organization:
-          type: string
-        role:
-          type: string
-    InvitationRevokedJSON:
-      type: object
-      required:
-        - id
-        - revoked_at
-      properties:
-        id:
-          type: integer
-        revoked_at:
-          type: string
-    JoinRequestDismissedJSON:
-      type: object
-      required:
-        - dismissed
-        - ok
-        - request_id
-      properties:
-        dismissed:
-          type: boolean
-        ok:
-          type: boolean
-        request_id:
-          type: integer
-    JoinRequestRejectedJSON:
-      type: object
-      required:
-        - ok
-        - rejected
-        - request_id
-      properties:
-        ok:
-          type: boolean
-        rejected:
-          type: boolean
-        request_id:
-          type: integer
-    LaunchActionJSON:
-      type: object
-      required:
+        - action
         - action_id
         - id
-        - requested_at
+        - model
+        - rank
         - state
-        - thread_id
-        - type
+        - tool
       properties:
+        account_label:
+          type: string
+        action:
+          $ref: '#/components/schemas/Apiv3Action'
         action_id:
           type: integer
+        attached_docs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3AttachedDocSummary'
+        brief_message_id:
+          type: integer
+        effort:
+          type: string
         id:
           type: integer
-        requested_at:
+        level_fallback:
+          $ref: '#/components/schemas/LevelFallbackJSON'
+        model:
           type: string
+        provider:
+          type: string
+        rank:
+          type: integer
         state:
           type: string
           enum:
@@ -31630,174 +31194,31 @@ components:
             - in_progress
             - rejected
             - requested
+        task_contract:
+          $ref: '#/components/schemas/Apiv3TaskContract'
         thread_id:
           type: integer
-        type:
-          type: string
-    LaunchMachineBlockerJSON:
-      type: object
-      required:
-        - machine
-        - reason_code
-      properties:
-        machine:
-          type: string
-        reason_code:
-          type: string
-          enum:
-            - connected_no_accepted_tool
-            - connected_no_agent
-    LaunchOfferAccountJSON:
-      description: launchOfferAccountJSON is one linked tool account on a launch offer. models is always [] (never null).
-      type: object
-      required:
-        - is_default
-        - label
-        - models
-        - provider
-        - tool_account_id
-      properties:
-        is_default:
-          type: boolean
-        label:
-          type: string
-        models:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        provider:
-          type: string
-        tool_account_id:
-          type: integer
-    LaunchOfferJSON:
-      type: object
-      required:
-        - capabilities
-        - installation_id
-        - machine
-        - models
-        - repositories
-        - repository_details
-        - tool
-        - version
-      properties:
-        account_label:
-          type: string
-        accounts:
-          type: array
-          items:
-            $ref: '#/components/schemas/LaunchOfferAccountJSON'
-        capabilities:
-          type:
-            - object
-            - 'null'
-          additionalProperties: {}
-        installation_id:
-          type: integer
-        machine:
-          type: string
-        models:
-          type:
-            - array
-            - 'null'
-          items:
-            oneOf:
-              - type: string
-              - type: object
-                additionalProperties: {}
-        provider:
-          type: string
-        repositories:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LaunchRepoJSON'
-        repository_details:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LaunchRepoJSON'
-        requires_model:
-          description: 'RequiresModel: the tool cannot be launched while Models is empty.'
-          type: boolean
         tool:
           type: string
-        version:
+        warning:
+          description: What the data marks say of the thread the session joins.
           type: string
-    LaunchOffersResponseJSON:
+    LevelFallbackJSON:
+      description: LevelFallbackJSON is present when the requested cognitive level could not be served.
       type: object
       required:
-        - active
-        - has_thread
-        - offers
-        - unavailable
+        - line
+        - obtained
+        - reason
+        - requested
       properties:
-        active:
-          type: boolean
-        has_thread:
-          description: 'HasThread: the user already has a thread, open or closed (#1039).'
-          type: boolean
-        machines_without_offer:
-          description: 'MachinesWithoutOffer: connected machines that offer no launch, with why (no agent installed / no accepted tool) — never "no machine" (#1039).'
-          type: array
-          items:
-            $ref: '#/components/schemas/LaunchMachineBlockerJSON'
-        offers:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LaunchOfferJSON'
-        unavailable:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/LaunchUnavailableOfferJSON'
-    LaunchRepoJSON:
-      type: object
-      required:
-        - all_spaces
-        - name
-        - path
-        - spaces
-      properties:
-        all_spaces:
-          type: boolean
-        name:
+        line:
           type: string
-        path:
-          type: string
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-    LaunchUnavailableOfferJSON:
-      type: object
-      properties:
-        deprecated:
-          type: boolean
-        family:
-          type: string
-        level:
-          type: string
-          enum:
-            - advanced
-            - basic
-            - expert
-            - max
-            - standard
-        machine:
+        obtained:
           type: string
         reason:
           type: string
-        tool:
+        requested:
           type: string
     ListVersionsPayload:
       description: ListVersionsPayload is the wire DTO for GET /api/v3/projects/{repo_id}/versions.
@@ -31824,70 +31245,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SheetVersionJSON'
-    MachineBrowseResponse:
-      description: machineBrowseResponse is a folder listing. The listing fields (path, parent, root, entries, truncated, to_approve, repository) are what the host sent, passed through as received. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - action_id
-        - entries
-        - machine
-        - parent
-        - path
-        - repository
-        - root
-        - roots
-        - to_approve
-        - tool
-        - truncated
-      properties:
-        action_id:
-          type: integer
-        entries: {}
-        machine:
-          type: string
-        parent: {}
-        path: {}
-        repository: {}
-        root: {}
-        roots:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        to_approve: {}
-        tool:
-          type: string
-        truncated: {}
-    MachineChoiceJSON:
-      type: object
-      required:
-        - decided_at
-        - key
-        - kind
-        - machine
-        - state
-      properties:
-        decided_at:
-          type: string
-        key:
-          type: string
-        kind:
-          type: string
-          enum:
-            - repository
-            - repository_zdr
-            - root
-            - tool
-            - tool_account
-            - trusted_root
-        machine:
-          type: string
-        state:
-          type: string
-          enum:
-            - confirmed
-            - excluded
     MachineJSON:
       description: MachineJSON is the wire DTO for a project machine summary.
       type: object
@@ -31908,81 +31265,6 @@ components:
           type: string
         online:
           type: boolean
-    MachineLaunchesElsewhereResponse:
-      description: machineLaunchesElsewhereResponse is the updated launches_elsewhere flag of a machine.
-      type: object
-      required:
-        - id
-        - launches_elsewhere
-        - machine
-      properties:
-        id:
-          type: integer
-        launches_elsewhere:
-          type: boolean
-        machine:
-          type: string
-    MachineMergedJSON:
-      type: object
-      required:
-        - machine
-        - merged_into
-        - ok
-        - sessions_ended
-      properties:
-        machine:
-          type: string
-        merged_into:
-          type: string
-        ok:
-          type: boolean
-        sessions_ended:
-          type: integer
-    MachineProjectDismissedJSON:
-      type: object
-      required:
-        - ignored
-        - key
-        - machine
-      properties:
-        ignored:
-          type: boolean
-        key:
-          type: string
-        machine:
-          type: string
-    MachineRetiredJSON:
-      type: object
-      required:
-        - machine
-        - ok
-        - retired_at
-        - sessions_ended
-      properties:
-        machine:
-          type: string
-        ok:
-          type: boolean
-        retired_at:
-          type: string
-        sessions_ended:
-          type: integer
-    MachineRevokedJSON:
-      type: object
-      required:
-        - machine
-        - ok
-        - revoked_at
-        - sessions_ended
-      properties:
-        machine:
-          type: string
-        ok:
-          type: boolean
-        revoked_at:
-          type: string
-        sessions_ended:
-          type: integer
     MachinesAdminMachineIdentityJSON:
       description: AdminMachineIdentityJSON describes a non-human agent of a machine in admin inventory.
       type: object
@@ -35252,49 +34534,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/MessagingThreadWakeupResponse'
-    MessagingThreadGoalResultResponse:
-      description: threadGoalResultResponse is a thread goal after a set or confirm call. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - confirmed
-        - goal
-        - goal_date
-        - goal_reviewed_at
-        - goal_reviewed_by
-        - goal_stale
-        - id
-        - state
-        - subject
-        - system_message_id
-      properties:
-        confirmed:
-          type: boolean
-        goal:
-          type: string
-        goal_date:
-          type: string
-        goal_reviewed_at:
-          type: string
-        goal_reviewed_by:
-          type:
-            - string
-            - 'null'
-        goal_stale:
-          type: boolean
-        hint:
-          type: string
-        id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - archived
-            - closed
-            - open
-        subject:
-          type: string
-        system_message_id:
-          type: integer
     MessagingThreadGuestResponse:
       description: threadGuestResponse is a guest (gateway) on a thread; presence is null until it is activated.
       type: object
@@ -36333,36 +35572,6 @@ components:
           type: string
         withdrawn_by:
           type: string
-    NetworkColorJSON:
-      type: object
-      required:
-        - color
-        - repo
-        - slot
-      properties:
-        color:
-          type:
-            - string
-            - 'null'
-        repo:
-          type: string
-        slot:
-          type:
-            - integer
-            - 'null'
-    OpenThreadToTeamJSON:
-      type: object
-      required:
-        - id
-        - ok
-        - team_visibility
-      properties:
-        id:
-          type: integer
-        ok:
-          type: boolean
-        team_visibility:
-          type: string
     OrchestrationConnectorChoicesResponseJSON:
       type: object
       required:
@@ -36653,78 +35862,8 @@ components:
         id:
           type: integer
         level_fallback:
-          $ref: '#/components/schemas/OrchestrationLevelFallbackJSON'
+          $ref: '#/components/schemas/LevelFallbackJSON'
         line:
-          type: string
-    OrchestrationLaunchResultJSON:
-      type: object
-      required:
-        - action
-        - action_id
-        - id
-        - model
-        - rank
-        - state
-        - tool
-      properties:
-        account_label:
-          type: string
-        action:
-          $ref: '#/components/schemas/Apiv3Action'
-        action_id:
-          type: integer
-        attached_docs:
-          type: array
-          items:
-            $ref: '#/components/schemas/Apiv3AttachedDocSummary'
-        brief_message_id:
-          type: integer
-        effort:
-          type: string
-        id:
-          type: integer
-        level_fallback:
-          $ref: '#/components/schemas/OrchestrationLevelFallbackJSON'
-        model:
-          type: string
-        provider:
-          type: string
-        rank:
-          type: integer
-        state:
-          type: string
-          enum:
-            - cancelled
-            - done
-            - failed
-            - in_progress
-            - rejected
-            - requested
-        task_contract:
-          $ref: '#/components/schemas/Apiv3TaskContract'
-        thread_id:
-          type: integer
-        tool:
-          type: string
-        warning:
-          description: What the data marks say of the thread the session joins.
-          type: string
-    OrchestrationLevelFallbackJSON:
-      description: Present when the requested level could not be served.
-      type: object
-      required:
-        - line
-        - obtained
-        - reason
-        - requested
-      properties:
-        line:
-          type: string
-        obtained:
-          type: string
-        reason:
-          type: string
-        requested:
           type: string
     OrchestrationLevelsPanelAccountJSON:
       type: object
@@ -37697,59 +36836,6 @@ components:
           type: string
         updated_at:
           type: string
-    OrgAccountStateJSON:
-      type: object
-      required:
-        - login
-        - state
-      properties:
-        login:
-          type: string
-        state:
-          type: string
-          enum:
-            - active
-            - suspended
-    OrgCreatedJSON:
-      type: object
-      required:
-        - default_team_id
-        - id
-        - name
-      properties:
-        default_team_id:
-          type: integer
-        id:
-          type: integer
-        name:
-          type: string
-    OrgMemberRemovedJSON:
-      type: object
-      required:
-        - login
-        - organization_id
-        - threads_left
-      properties:
-        login:
-          type: string
-        organization_id:
-          type: integer
-        threads_left:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-    OrgRenamedJSON:
-      type: object
-      required:
-        - id
-        - name
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
     OwnServiceJSON:
       description: OwnServiceJSON is the wire DTO for an owner's published service.
       type: object
@@ -37897,36 +36983,6 @@ components:
           type:
             - string
             - 'null'
-    PendingInviteDecidedJSON:
-      type: object
-      required:
-        - action
-        - direction
-        - invite_id
-        - ok
-        - state
-        - thread_id
-      properties:
-        action:
-          type: string
-        direction:
-          type: string
-        invite_id:
-          type: integer
-        ok:
-          type: boolean
-        participant:
-          $ref: '#/components/schemas/ParticipantJSON'
-        state:
-          type: string
-          enum:
-            - approved_team
-            - approved_thread
-            - cancelled
-            - pending
-            - refused
-        thread_id:
-          type: integer
     PermissionRequestCard:
       description: PermissionRequestCard is an open permission request of a session.
       type: object
@@ -38466,116 +37522,6 @@ components:
           type: string
         recorded:
           type: integer
-    QuestionAnswerJSON:
-      type: object
-      required:
-        - message
-        - request
-        - request_id
-        - thread_id
-      properties:
-        message:
-          $ref: '#/components/schemas/QuestionAnswerMessageJSON'
-        request:
-          $ref: '#/components/schemas/QuestionAnswerRequestJSON'
-        request_id:
-          type: integer
-        thread_id:
-          type: integer
-    QuestionAnswerMessageJSON:
-      type: object
-      required:
-        - author
-        - content
-        - created_at
-        - id
-        - kind
-        - reply_to
-        - thread_id
-      properties:
-        author:
-          type: string
-        content:
-          type: string
-        created_at:
-          type: string
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - message
-            - request
-            - system
-        reply_to:
-          type: integer
-        thread_id:
-          type: integer
-    QuestionAnswerRequestJSON:
-      type: object
-      required:
-        - answered_at
-        - id
-        - options
-        - text
-      properties:
-        answered_at:
-          type: string
-        id:
-          type: integer
-        options:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        text:
-          type: string
-    QuestionCloseJSON:
-      type: object
-      required:
-        - request_id
-        - system_message_id
-        - thread_id
-        - withdrawal
-      properties:
-        request_id:
-          type: integer
-        system_message_id:
-          type: integer
-        thread_id:
-          type: integer
-        withdrawal:
-          $ref: '#/components/schemas/QuestionWithdrawalJSON'
-    QuestionRemindJSON:
-      type: object
-      required:
-        - ok
-        - remind_at
-        - request_id
-        - thread_id
-      properties:
-        ok:
-          type: boolean
-        remind_at:
-          type: string
-        request_id:
-          type: integer
-        thread_id:
-          type: integer
-    QuestionWithdrawalJSON:
-      type: object
-      required:
-        - reason
-        - withdrawn_at
-        - withdrawn_by
-      properties:
-        reason:
-          type: string
-        withdrawn_at:
-          type: string
-        withdrawn_by:
-          type: string
     ReactionGroupJSON:
       type: object
       required:
@@ -38616,129 +37562,6 @@ components:
           type: boolean
         name:
           type: string
-    ReconnectCancelJSON:
-      type: object
-      required:
-        - awaiting_code
-        - id
-        - message
-        - step
-        - tool
-      properties:
-        awaiting_code:
-          type: boolean
-        id:
-          type: string
-        message:
-          type:
-            - string
-            - 'null'
-        step:
-          type: string
-        tool:
-          type: string
-    ReconnectPasteJSON:
-      type: object
-      required:
-        - awaiting_code
-        - id
-        - message
-        - step
-        - tool
-        - url
-        - user_code
-      properties:
-        awaiting_code:
-          type: boolean
-        id:
-          type: string
-        message:
-          type:
-            - string
-            - 'null'
-        step:
-          type: string
-        tool:
-          type: string
-        url:
-          type:
-            - string
-            - 'null'
-        user_code:
-          type:
-            - string
-            - 'null'
-    ReconnectStartedJSON:
-      type: object
-      required:
-        - awaiting_code
-        - expires_at
-        - expires_on
-        - id
-        - message
-        - step
-        - tool
-        - url
-        - user_code
-      properties:
-        awaiting_code:
-          type: boolean
-        expires_at:
-          type: string
-        expires_on:
-          type: string
-        id:
-          type: string
-        message:
-          type:
-            - string
-            - 'null'
-        step:
-          type: string
-        tool:
-          type: string
-        url:
-          type:
-            - string
-            - 'null'
-        user_code:
-          type:
-            - string
-            - 'null'
-    ReconnectViewJSON:
-      type: object
-      required:
-        - awaiting_code
-        - expires_at
-        - id
-        - message
-        - step
-        - tool
-        - url
-        - user_code
-      properties:
-        awaiting_code:
-          type: boolean
-        expires_at:
-          type: string
-        id:
-          type: string
-        message:
-          type:
-            - string
-            - 'null'
-        step:
-          type: string
-        tool:
-          type: string
-        url:
-          type:
-            - string
-            - 'null'
-        user_code:
-          type:
-            - string
-            - 'null'
     RefusalCount:
       description: RefusalCount represents one refusal code frequency for an endpoint.
       type: object
@@ -38825,29 +37648,6 @@ components:
             - 'null'
           items:
             type: string
-    RequestActionJSON:
-      type: object
-      required:
-        - announcement
-        - ok
-        - request_id
-        - taken
-        - thread_id
-      properties:
-        announcement:
-          anyOf:
-            - $ref: '#/components/schemas/AnnouncementResponse'
-            - type: 'null'
-        ok:
-          type: boolean
-        request_id:
-          type: integer
-        take_id:
-          type: integer
-        taken:
-          type: boolean
-        thread_id:
-          type: integer
     RequestStatusJSON:
       type: object
       required:
@@ -41488,107 +40288,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/SpaceJSON'
-    StopLiaisonJSON:
-      type: object
-      required:
-        - code
-        - how
-        - session_id
-      properties:
-        code:
-          type: string
-        how:
-          type: string
-        session_id:
-          type: integer
-    TakeOutDocumentsResponseJSON:
-      type: object
-      required:
-        - already
-        - at
-        - done
-        - unknown
-      properties:
-        already:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        at:
-          type: string
-        done:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-        unknown:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
-    TeamCreatedJSON:
-      type: object
-      required:
-        - context_tags
-        - id
-        - name
-        - organization_id
-      properties:
-        context_tags:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        id:
-          type: integer
-        name:
-          type: string
-        organization_id:
-          type: integer
-    TeamDeletedJSON:
-      type: object
-      required:
-        - deleted
-        - id
-        - name
-      properties:
-        deleted:
-          type: boolean
-        id:
-          type: integer
-        name:
-          type: string
-    TeamMemberAddedJSON:
-      type: object
-      required:
-        - login
-        - team_id
-      properties:
-        login:
-          type: string
-        team_id:
-          type: integer
-    TeamMemberRemovedJSON:
-      type: object
-      required:
-        - login
-        - team_id
-        - threads_left
-      properties:
-        login:
-          type: string
-        team_id:
-          type: integer
-        threads_left:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
     TextRefDocument:
       description: TextRefDocument is a referenced document or deck.
       type: object
@@ -41647,85 +40346,48 @@ components:
           type: object
           additionalProperties:
             $ref: '#/components/schemas/TextRefThread'
-    ThreadAccessJSON:
+    ThreadGoalResultResponse:
+      description: ThreadGoalResultResponse is a thread goal after a set or confirm call. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
       required:
-        - access
-        - changed
+        - confirmed
+        - goal
+        - goal_date
+        - goal_reviewed_at
+        - goal_reviewed_by
+        - goal_stale
         - id
+        - state
+        - subject
+        - system_message_id
       properties:
-        access:
+        confirmed:
+          type: boolean
+        goal:
           type: string
-          enum:
-            - free
-            - invitation
-        changed:
-          type: boolean
-        id:
-          type: integer
-    ThreadPermissionsJSON:
-      type: object
-      required:
-        - items
-        - thread_id
-      properties:
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            oneOf:
-              - $ref: '#/components/schemas/PermissionRequestCard'
-              - $ref: '#/components/schemas/PermissionWaitCard'
-        thread_id:
-          type: integer
-    ThreadPinJSON:
-      type: object
-      required:
-        - already
-        - mark
-        - pinned
-        - thread_id
-      properties:
-        already:
-          type: boolean
-        mark:
-          $ref: '#/components/schemas/ThreadPinMarkJSON'
-        pinned:
-          type: boolean
-        thread_id:
-          type: integer
-    ThreadPinMarkJSON:
-      type: object
-      required:
-        - kind
-        - note
-        - since
-      properties:
-        kind:
+        goal_date:
           type: string
-          enum:
-            - background
-            - pin
-            - waiting
-        note:
+        goal_reviewed_at:
+          type: string
+        goal_reviewed_by:
           type:
             - string
             - 'null'
-        since:
-          type: string
-    ThreadPinSetJSON:
-      type: object
-      required:
-        - mark
-        - pinned
-        - thread_id
-      properties:
-        mark:
-          $ref: '#/components/schemas/ThreadPinMarkJSON'
-        pinned:
+        goal_stale:
           type: boolean
-        thread_id:
+        hint:
+          type: string
+        id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+        system_message_id:
           type: integer
     ThreadSheetItemJSON:
       description: ThreadSheetItemJSON is the wire DTO for an item in UiThreadSheetsPayload.
@@ -41818,34 +40480,6 @@ components:
             $ref: '#/components/schemas/DomainShowableSheet'
         thread_id:
           type: integer
-    ThreadUnpinnedJSON:
-      type: object
-      required:
-        - pinned
-        - thread_id
-      properties:
-        pinned:
-          type: boolean
-        thread_id:
-          type: integer
-    ToolAccountWeightResponse:
-      description: toolAccountWeightResponse is the updated launch weight of an account's provider.
-      type: object
-      required:
-        - account_id
-        - provider
-        - weight
-      properties:
-        account_id:
-          type: integer
-        provider:
-          type: string
-        weight:
-          type: string
-          enum:
-            - less
-            - more
-            - normal
     UIGatewayPresence:
       description: 'UIGatewayPresence is the public presence object of a code gateway (guest): all four keys are always on the wire, the nullable ones as null.'
       type: object
@@ -41958,6 +40592,102 @@ components:
             - 'null'
         public_name_source:
           type: string
+    UiAdminThreadClosedJSON:
+      type: object
+      required:
+        - closed_at
+        - closed_reason
+        - conclusion
+        - goal
+        - id
+        - state
+        - subject
+        - system_message_id
+      properties:
+        closed_at:
+          type: string
+        closed_reason:
+          type: string
+          enum:
+            - cold
+            - no_agent
+            - operator
+            - voluntary
+        conclusion:
+          type:
+            - string
+            - 'null'
+        goal:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+        system_message_id:
+          type: integer
+    UiAdminThreadRenamedJSON:
+      type: object
+      required:
+        - goal
+        - id
+        - renamed
+        - state
+        - subject
+      properties:
+        goal:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        renamed:
+          type: boolean
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+        system_message_id:
+          type: integer
+    UiAdminThreadReopenedJSON:
+      type: object
+      required:
+        - goal
+        - id
+        - reopened_at
+        - state
+        - subject
+        - system_message_id
+      properties:
+        goal:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        reopened_at:
+          type: string
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
+        system_message_id:
+          type: integer
     UiAttachToolAccountResponse:
       description: AttachToolAccountResponse is the attach response.
       type: object
@@ -42114,6 +40844,28 @@ components:
           type: string
         name:
           type: string
+    UiAvailabilityDeletedJSON:
+      type: object
+      required:
+        - availability_id
+        - revoked_at
+        - stop_liaison
+        - threads_left
+      properties:
+        availability_id:
+          type: integer
+        revoked_at:
+          type: string
+        stop_liaison:
+          anyOf:
+            - $ref: '#/components/schemas/UiStopLiaisonJSON'
+            - type: 'null'
+        threads_left:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
     UiAvailabilityItemJSON:
       type: object
       required:
@@ -42188,6 +40940,19 @@ components:
           type: string
         organization:
           type: string
+    UiAvailabilityWithLaunchJSON:
+      description: AvailabilityWithLaunchJSON is the POST/PATCH availability response when a liaison launch may run.
+      type: object
+      required:
+        - availability
+        - launch
+      properties:
+        availability:
+          $ref: '#/components/schemas/UiAvailabilityItemJSON'
+        launch:
+          anyOf:
+            - $ref: '#/components/schemas/LaunchResultJSON'
+            - type: 'null'
     UiBreadcrumbResponse:
       description: breadcrumbResponse is one breadcrumb on the wire. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -42242,7 +41007,7 @@ components:
             - integer
             - 'null'
     UiCloseActionResponse:
-      description: uiCloseActionResponse is the terminal close-action response.
+      description: CloseActionResponse is the terminal close-action response.
       type: object
       required:
         - finished_at
@@ -42266,7 +41031,7 @@ components:
         type:
           type: string
     UiCloseActionSeenResponse:
-      description: uiCloseActionSeenResponse is the "seen" branch of the close-action response.
+      description: CloseActionSeenResponse is the "seen" branch of the close-action response.
       type: object
       required:
         - id
@@ -42278,6 +41043,63 @@ components:
           type: integer
         seen:
           type: boolean
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
+        type:
+          type: string
+    UiCompactRequestJSON:
+      description: CompactRequestJSON is the response of POST /api/v3/ui/sessions/{session_id}/compact.
+      type: object
+      required:
+        - finished_at
+        - human_line
+        - id
+        - lane
+        - percentage
+        - reason
+        - requested_at
+        - result
+        - session_id
+        - state
+        - type
+      properties:
+        finished_at:
+          type:
+            - string
+            - 'null'
+        human_line:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        lane:
+          type:
+            - string
+            - 'null'
+        percentage:
+          type:
+            - integer
+            - 'null'
+        reason:
+          type:
+            - string
+            - 'null'
+        requested_at:
+          type: string
+        result:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type: integer
         state:
           type: string
           enum:
@@ -42666,6 +41488,144 @@ components:
             - 'null'
         total:
           type: integer
+    UiEraseAttachmentJSON:
+      type: object
+      required:
+        - deleted
+        - file_removed
+        - id
+        - name
+        - thread_id
+      properties:
+        deleted:
+          type: boolean
+        file_removed:
+          type: boolean
+        id:
+          type: integer
+        name:
+          type: string
+        thread_id:
+          type: integer
+    UiEraseDocumentJSON:
+      type: object
+      required:
+        - deleted
+        - id
+        - thread_id
+        - title
+      properties:
+        deleted:
+          type: boolean
+        id:
+          type: integer
+        thread_id:
+          type: integer
+        title:
+          type: string
+    UiEraseMessageJSON:
+      description: EraseMessageJSON is the response of POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase.
+      type: object
+      required:
+        - already_deleted
+        - content
+        - created_at
+        - deleted
+        - deleted_at
+        - deleted_by
+        - deleted_reason
+        - hidden
+        - hidden_at
+        - hidden_by
+        - id
+        - kind
+        - reply_to
+        - summary
+        - thread_id
+      properties:
+        already_deleted:
+          type: boolean
+        content:
+          type: string
+        created_at:
+          type: string
+        deleted:
+          type: boolean
+        deleted_at:
+          type:
+            - string
+            - 'null'
+        deleted_by:
+          type:
+            - string
+            - 'null'
+        deleted_reason:
+          type:
+            - string
+            - 'null'
+        hidden:
+          type: boolean
+        hidden_at:
+          type:
+            - string
+            - 'null'
+        hidden_by:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - message
+            - request
+            - system
+        reply_to:
+          type:
+            - integer
+            - 'null'
+        summary:
+          type:
+            - string
+            - 'null'
+        thread_id:
+          type: integer
+    UiFileDocumentsResponseJSON:
+      type: object
+      required:
+        - already
+        - at
+        - filed
+        - unknown
+        - woken
+      properties:
+        already:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        at:
+          type: string
+        filed:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        unknown:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        woken:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     UiForYouAgentInviteJSON:
       description: forYouAgentInviteJSON is a team invitation waiting for the owner of the agent it targets.
       type: object
@@ -43564,7 +42524,7 @@ components:
         since:
           type: string
     UiForgeAliasDeleteResponse:
-      description: Fields follow the sorted JSON names, the order the former map encoder used.
+      description: ForgeAliasDeleteResponse is the forge alias deletion response. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
       required:
         - id
@@ -43578,7 +42538,7 @@ components:
         removed:
           type: integer
     UiForgeAliasItem:
-      description: Fields follow the sorted JSON names, the order the former map encoder used.
+      description: ForgeAliasItem is one forge alias row. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
       required:
         - alias_host
@@ -43598,6 +42558,7 @@ components:
         id:
           type: integer
     UiForgeAliasesResponse:
+      description: ForgeAliasesResponse is the forge aliases list response.
       type: object
       required:
         - items
@@ -43609,7 +42570,7 @@ components:
           items:
             $ref: '#/components/schemas/UiForgeAliasItem'
     UiHandoffBatchResponse:
-      description: uiHandoffBatchResponse is the handoffs batch response.
+      description: HandoffBatchResponse is the handoffs batch response.
       type: object
       required:
         - done
@@ -43627,7 +42588,7 @@ components:
           items:
             $ref: '#/components/schemas/UiHandoffBatchResult'
     UiHandoffBatchResult:
-      description: uiHandoffBatchResult is one entry of the handoffs batch results.
+      description: HandoffBatchResult is one entry of the handoffs batch results.
       type: object
       required:
         - ok
@@ -43652,7 +42613,7 @@ components:
         status:
           type: integer
     UiHandoffNoteResponse:
-      description: uiHandoffNoteResponse is the GET handoff-note response.
+      description: HandoffNoteResponse is the GET handoff-note response.
       type: object
       required:
         - body
@@ -43683,7 +42644,7 @@ components:
             - hibernated
             - launch
     UiInstallationCodeResponse:
-      description: uiInstallationCodeResponse is the POST installation code response.
+      description: InstallationCodeResponse is the POST installation code response.
       type: object
       required:
         - code
@@ -43704,6 +42665,337 @@ components:
         expires_in:
           type: integer
         machine:
+          type: string
+    UiInvitationAcceptJSON:
+      type: object
+      required:
+        - new_user
+        - organization
+        - user
+      properties:
+        authenticated:
+          type: boolean
+        expires_in_s:
+          type: integer
+        new_user:
+          type: boolean
+        organization:
+          $ref: '#/components/schemas/UiInvitationAcceptOrganizationJSON'
+        user:
+          $ref: '#/components/schemas/UiInvitationAcceptUserJSON'
+    UiInvitationAcceptOrganizationJSON:
+      type: object
+      required:
+        - id
+        - name
+        - role
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        role:
+          type: string
+    UiInvitationAcceptUserJSON:
+      type: object
+      required:
+        - display_name
+        - email
+        - id
+        - login
+      properties:
+        display_name:
+          type: string
+        email:
+          type: string
+        id:
+          type: integer
+        login:
+          type: string
+    UiInvitationCreatedJSON:
+      description: InvitationCreatedJSON is the POST /api/v3/ui/organizations/{org_id}/invitations response.
+      type: object
+      required:
+        - code
+        - email
+        - expires_at
+        - id
+        - label
+        - role
+        - team_id
+      properties:
+        code:
+          type: string
+        email:
+          type:
+            - string
+            - 'null'
+        expires_at:
+          type: string
+        id:
+          type: integer
+        label:
+          type:
+            - string
+            - 'null'
+        role:
+          type: string
+        team_id:
+          type:
+            - integer
+            - 'null'
+    UiInvitationPreviewJSON:
+      type: object
+      required:
+        - display_name
+        - email
+        - organization
+        - role
+      properties:
+        display_name:
+          type:
+            - string
+            - 'null'
+        email:
+          type:
+            - string
+            - 'null'
+        organization:
+          type: string
+        role:
+          type: string
+    UiInvitationRevokedJSON:
+      type: object
+      required:
+        - id
+        - revoked_at
+      properties:
+        id:
+          type: integer
+        revoked_at:
+          type: string
+    UiJoinRequestDismissedJSON:
+      type: object
+      required:
+        - dismissed
+        - ok
+        - request_id
+      properties:
+        dismissed:
+          type: boolean
+        ok:
+          type: boolean
+        request_id:
+          type: integer
+    UiJoinRequestRejectedJSON:
+      type: object
+      required:
+        - ok
+        - rejected
+        - request_id
+      properties:
+        ok:
+          type: boolean
+        rejected:
+          type: boolean
+        request_id:
+          type: integer
+    UiLaunchActionJSON:
+      type: object
+      required:
+        - action_id
+        - id
+        - requested_at
+        - state
+        - thread_id
+        - type
+      properties:
+        action_id:
+          type: integer
+        id:
+          type: integer
+        requested_at:
+          type: string
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
+        thread_id:
+          type: integer
+        type:
+          type: string
+    UiLaunchMachineBlockerJSON:
+      type: object
+      required:
+        - machine
+        - reason_code
+      properties:
+        machine:
+          type: string
+        reason_code:
+          type: string
+          enum:
+            - connected_no_accepted_tool
+            - connected_no_agent
+    UiLaunchOfferAccountJSON:
+      description: launchOfferAccountJSON is one linked tool account on a launch offer. models is always [] (never null).
+      type: object
+      required:
+        - is_default
+        - label
+        - models
+        - provider
+        - tool_account_id
+      properties:
+        is_default:
+          type: boolean
+        label:
+          type: string
+        models:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        provider:
+          type: string
+        tool_account_id:
+          type: integer
+    UiLaunchOfferJSON:
+      description: LaunchOfferJSON is one launchable tool installation offer returned to the UI.
+      type: object
+      required:
+        - capabilities
+        - installation_id
+        - machine
+        - models
+        - repositories
+        - repository_details
+        - tool
+        - version
+      properties:
+        account_label:
+          type: string
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/UiLaunchOfferAccountJSON'
+        capabilities:
+          type:
+            - object
+            - 'null'
+          additionalProperties: {}
+        installation_id:
+          type: integer
+        machine:
+          type: string
+        models:
+          type:
+            - array
+            - 'null'
+          items:
+            oneOf:
+              - type: string
+              - type: object
+                additionalProperties: {}
+        provider:
+          type: string
+        repositories:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiLaunchRepoJSON'
+        repository_details:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiLaunchRepoJSON'
+        requires_model:
+          description: 'RequiresModel: the tool cannot be launched while Models is empty.'
+          type: boolean
+        tool:
+          type: string
+        version:
+          type: string
+    UiLaunchOffersResponseJSON:
+      description: LaunchOffersResponseJSON is the GET /api/v3/ui/launch and thread launch response.
+      type: object
+      required:
+        - active
+        - has_thread
+        - offers
+        - unavailable
+      properties:
+        active:
+          type: boolean
+        has_thread:
+          description: 'HasThread: the user already has a thread, open or closed (#1039).'
+          type: boolean
+        machines_without_offer:
+          description: 'MachinesWithoutOffer: connected machines that offer no launch, with why (no agent installed / no accepted tool) — never "no machine" (#1039).'
+          type: array
+          items:
+            $ref: '#/components/schemas/UiLaunchMachineBlockerJSON'
+        offers:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiLaunchOfferJSON'
+        unavailable:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiLaunchUnavailableOfferJSON'
+    UiLaunchRepoJSON:
+      type: object
+      required:
+        - all_spaces
+        - name
+        - path
+        - spaces
+      properties:
+        all_spaces:
+          type: boolean
+        name:
+          type: string
+        path:
+          type: string
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    UiLaunchUnavailableOfferJSON:
+      description: LaunchUnavailableOfferJSON describes an unavailable launch option.
+      type: object
+      properties:
+        deprecated:
+          type: boolean
+        family:
+          type: string
+        level:
+          type: string
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+        machine:
+          type: string
+        reason:
+          type: string
+        tool:
           type: string
     UiLoginItem:
       description: loginItem is one sign-in record in GET /api/v3/ui/logins. display_name, login and seen_at are null when unset.
@@ -43783,6 +43075,41 @@ components:
       properties:
         ok:
           type: boolean
+    UiMachineBrowseResponse:
+      description: MachineBrowseResponse is a folder listing. The listing fields (path, parent, root, entries, truncated, to_approve, repository) are what the host sent, passed through as received. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - action_id
+        - entries
+        - machine
+        - parent
+        - path
+        - repository
+        - root
+        - roots
+        - to_approve
+        - tool
+        - truncated
+      properties:
+        action_id:
+          type: integer
+        entries: {}
+        machine:
+          type: string
+        parent: {}
+        path: {}
+        repository: {}
+        root: {}
+        roots:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        to_approve: {}
+        tool:
+          type: string
+        truncated: {}
     UiMachineChoiceItem:
       description: MachineChoiceItem is one persisted machine inventory decision.
       type: object
@@ -43801,6 +43128,35 @@ components:
           type: string
         id:
           type: integer
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+            - repository
+            - repository_zdr
+            - root
+            - tool
+            - tool_account
+            - trusted_root
+        machine:
+          type: string
+        state:
+          type: string
+          enum:
+            - confirmed
+            - excluded
+    UiMachineChoiceJSON:
+      type: object
+      required:
+        - decided_at
+        - key
+        - kind
+        - machine
+        - state
+      properties:
+        decided_at:
+          type: string
         key:
           type: string
         kind:
@@ -43849,6 +43205,81 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiMachineChoiceItem'
+    UiMachineLaunchesElsewhereResponse:
+      description: MachineLaunchesElsewhereResponse is the updated launches_elsewhere flag of a machine.
+      type: object
+      required:
+        - id
+        - launches_elsewhere
+        - machine
+      properties:
+        id:
+          type: integer
+        launches_elsewhere:
+          type: boolean
+        machine:
+          type: string
+    UiMachineMergedJSON:
+      type: object
+      required:
+        - machine
+        - merged_into
+        - ok
+        - sessions_ended
+      properties:
+        machine:
+          type: string
+        merged_into:
+          type: string
+        ok:
+          type: boolean
+        sessions_ended:
+          type: integer
+    UiMachineProjectDismissedJSON:
+      type: object
+      required:
+        - ignored
+        - key
+        - machine
+      properties:
+        ignored:
+          type: boolean
+        key:
+          type: string
+        machine:
+          type: string
+    UiMachineRetiredJSON:
+      type: object
+      required:
+        - machine
+        - ok
+        - retired_at
+        - sessions_ended
+      properties:
+        machine:
+          type: string
+        ok:
+          type: boolean
+        retired_at:
+          type: string
+        sessions_ended:
+          type: integer
+    UiMachineRevokedJSON:
+      type: object
+      required:
+        - machine
+        - ok
+        - revoked_at
+        - sessions_ended
+      properties:
+        machine:
+          type: string
+        ok:
+          type: boolean
+        revoked_at:
+          type: string
+        sessions_ended:
+          type: integer
     UiMeOrg:
       description: meOrg is one organization of GET /api/v3/ui/me.
       type: object
@@ -43974,6 +43405,23 @@ components:
           type: integer
         thread_id:
           type: integer
+    UiNetworkColorJSON:
+      type: object
+      required:
+        - color
+        - repo
+        - slot
+      properties:
+        color:
+          type:
+            - string
+            - 'null'
+        repo:
+          type: string
+        slot:
+          type:
+            - integer
+            - 'null'
     UiNetworkLink:
       type: object
       required:
@@ -44117,6 +43565,73 @@ components:
             - closed
             - open
         subject:
+          type: string
+    UiOpenThreadToTeamJSON:
+      type: object
+      required:
+        - id
+        - ok
+        - team_visibility
+      properties:
+        id:
+          type: integer
+        ok:
+          type: boolean
+        team_visibility:
+          type: string
+    UiOrgAccountStateJSON:
+      description: OrgAccountStateJSON is the response for organization account enable/disable actions.
+      type: object
+      required:
+        - login
+        - state
+      properties:
+        login:
+          type: string
+        state:
+          type: string
+          enum:
+            - active
+            - suspended
+    UiOrgCreatedJSON:
+      type: object
+      required:
+        - default_team_id
+        - id
+        - name
+      properties:
+        default_team_id:
+          type: integer
+        id:
+          type: integer
+        name:
+          type: string
+    UiOrgMemberRemovedJSON:
+      type: object
+      required:
+        - login
+        - organization_id
+        - threads_left
+      properties:
+        login:
+          type: string
+        organization_id:
+          type: integer
+        threads_left:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+    UiOrgRenamedJSON:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+        name:
           type: string
     UiOverviewCounts:
       type: object
@@ -45225,6 +44740,37 @@ components:
             $ref: '#/components/schemas/UiOverviewThread'
         thresholds:
           $ref: '#/components/schemas/UiOverviewThresholds'
+    UiPendingInviteDecidedJSON:
+      description: PendingInviteDecidedJSON is the response of POST /api/v3/ui/pending-invites/{invite_id}/decide.
+      type: object
+      required:
+        - action
+        - direction
+        - invite_id
+        - ok
+        - state
+        - thread_id
+      properties:
+        action:
+          type: string
+        direction:
+          type: string
+        invite_id:
+          type: integer
+        ok:
+          type: boolean
+        participant:
+          $ref: '#/components/schemas/ParticipantJSON'
+        state:
+          type: string
+          enum:
+            - approved_team
+            - approved_thread
+            - cancelled
+            - pending
+            - refused
+        thread_id:
+          type: integer
     UiPeopleFormer:
       description: peopleFormer is an account that arrived through an invitation of the organization and is no longer a member.
       type: object
@@ -45486,7 +45032,7 @@ components:
         thread_count:
           type: integer
     UiPreset:
-      description: uiPreset is one preset row, as returned by the preset endpoints.
+      description: Preset is one preset row, as returned by the preset endpoints.
       type: object
       required:
         - content
@@ -45513,7 +45059,7 @@ components:
         updated_at:
           type: string
     UiPresetDeleteResponse:
-      description: uiPresetDeleteResponse answers a preset deletion; deleted and removed both carry the id, as the former map did.
+      description: PresetDeleteResponse answers a preset deletion; deleted and removed both carry the id, as the former map did.
       type: object
       required:
         - deleted
@@ -45527,7 +45073,7 @@ components:
         removed:
           type: integer
     UiPresetsListResponse:
-      description: uiPresetsListResponse is the preset list answer; NextCursor is always null.
+      description: PresetsListResponse is the preset list answer; NextCursor is always null.
       type: object
       required:
         - has_more
@@ -45549,6 +45095,116 @@ components:
             - 'null'
         total:
           type: integer
+    UiQuestionAnswerJSON:
+      type: object
+      required:
+        - message
+        - request
+        - request_id
+        - thread_id
+      properties:
+        message:
+          $ref: '#/components/schemas/UiQuestionAnswerMessageJSON'
+        request:
+          $ref: '#/components/schemas/UiQuestionAnswerRequestJSON'
+        request_id:
+          type: integer
+        thread_id:
+          type: integer
+    UiQuestionAnswerMessageJSON:
+      type: object
+      required:
+        - author
+        - content
+        - created_at
+        - id
+        - kind
+        - reply_to
+        - thread_id
+      properties:
+        author:
+          type: string
+        content:
+          type: string
+        created_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - message
+            - request
+            - system
+        reply_to:
+          type: integer
+        thread_id:
+          type: integer
+    UiQuestionAnswerRequestJSON:
+      type: object
+      required:
+        - answered_at
+        - id
+        - options
+        - text
+      properties:
+        answered_at:
+          type: string
+        id:
+          type: integer
+        options:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        text:
+          type: string
+    UiQuestionCloseJSON:
+      type: object
+      required:
+        - request_id
+        - system_message_id
+        - thread_id
+        - withdrawal
+      properties:
+        request_id:
+          type: integer
+        system_message_id:
+          type: integer
+        thread_id:
+          type: integer
+        withdrawal:
+          $ref: '#/components/schemas/UiQuestionWithdrawalJSON'
+    UiQuestionRemindJSON:
+      type: object
+      required:
+        - ok
+        - remind_at
+        - request_id
+        - thread_id
+      properties:
+        ok:
+          type: boolean
+        remind_at:
+          type: string
+        request_id:
+          type: integer
+        thread_id:
+          type: integer
+    UiQuestionWithdrawalJSON:
+      type: object
+      required:
+        - reason
+        - withdrawn_at
+        - withdrawn_by
+      properties:
+        reason:
+          type: string
+        withdrawn_at:
+          type: string
+        withdrawn_by:
+          type: string
     UiQuotaAccountItem:
       description: quotaAccountItem is one account entry of GET /api/v3/ui/quotas.
       type: object
@@ -46153,6 +45809,27 @@ components:
             $ref: '#/components/schemas/UiRecentItem'
         server_time:
           type: string
+    UiReconnectCancelJSON:
+      type: object
+      required:
+        - awaiting_code
+        - id
+        - message
+        - step
+        - tool
+      properties:
+        awaiting_code:
+          type: boolean
+        id:
+          type: string
+        message:
+          type:
+            - string
+            - 'null'
+        step:
+          type: string
+        tool:
+          type: string
     UiReconnectItem:
       description: reconnectItem is one reconnect stream in GET /api/v3/ui/reconnects. machine_id is null when not tied to a machine; message, url and user_code are "" when unset.
       type: object
@@ -46190,6 +45867,108 @@ components:
           type: string
         user_code:
           type: string
+    UiReconnectPasteJSON:
+      type: object
+      required:
+        - awaiting_code
+        - id
+        - message
+        - step
+        - tool
+        - url
+        - user_code
+      properties:
+        awaiting_code:
+          type: boolean
+        id:
+          type: string
+        message:
+          type:
+            - string
+            - 'null'
+        step:
+          type: string
+        tool:
+          type: string
+        url:
+          type:
+            - string
+            - 'null'
+        user_code:
+          type:
+            - string
+            - 'null'
+    UiReconnectStartedJSON:
+      type: object
+      required:
+        - awaiting_code
+        - expires_at
+        - expires_on
+        - id
+        - message
+        - step
+        - tool
+        - url
+        - user_code
+      properties:
+        awaiting_code:
+          type: boolean
+        expires_at:
+          type: string
+        expires_on:
+          type: string
+        id:
+          type: string
+        message:
+          type:
+            - string
+            - 'null'
+        step:
+          type: string
+        tool:
+          type: string
+        url:
+          type:
+            - string
+            - 'null'
+        user_code:
+          type:
+            - string
+            - 'null'
+    UiReconnectViewJSON:
+      type: object
+      required:
+        - awaiting_code
+        - expires_at
+        - id
+        - message
+        - step
+        - tool
+        - url
+        - user_code
+      properties:
+        awaiting_code:
+          type: boolean
+        expires_at:
+          type: string
+        id:
+          type: string
+        message:
+          type:
+            - string
+            - 'null'
+        step:
+          type: string
+        tool:
+          type: string
+        url:
+          type:
+            - string
+            - 'null'
+        user_code:
+          type:
+            - string
+            - 'null'
     UiReconnectsResponse:
       description: reconnectsResponse is GET /api/v3/ui/reconnects. items is always [] (never null).
       type: object
@@ -46205,6 +45984,30 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiReconnectItem'
+    UiRequestActionJSON:
+      description: RequestActionJSON is the response of POST /api/v3/ui/requests/{request_id}/{action}.
+      type: object
+      required:
+        - announcement
+        - ok
+        - request_id
+        - taken
+        - thread_id
+      properties:
+        announcement:
+          anyOf:
+            - $ref: '#/components/schemas/AnnouncementResponse'
+            - type: 'null'
+        ok:
+          type: boolean
+        request_id:
+          type: integer
+        take_id:
+          type: integer
+        taken:
+          type: boolean
+        thread_id:
+          type: integer
     UiSessionResponse:
       description: Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -46336,7 +46139,7 @@ components:
             - string
             - 'null'
     UiSetSessionEffortResponse:
-      description: uiSetSessionEffortResponse is the POST session effort response.
+      description: SetSessionEffortResponse is the POST session effort response.
       type: object
       required:
         - action_id
@@ -46363,7 +46166,7 @@ components:
             - rejected
             - requested
     UiSetSessionRoleResponse:
-      description: uiSetSessionRoleResponse is the POST session role response.
+      description: SetSessionRoleResponse is the POST session role response.
       type: object
       required:
         - code
@@ -46485,6 +46288,47 @@ components:
           type: string
         thread_id:
           type: integer
+    UiStopLiaisonJSON:
+      type: object
+      required:
+        - code
+        - how
+        - session_id
+      properties:
+        code:
+          type: string
+        how:
+          type: string
+        session_id:
+          type: integer
+    UiTakeOutDocumentsResponseJSON:
+      type: object
+      required:
+        - already
+        - at
+        - done
+        - unknown
+      properties:
+        already:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        at:
+          type: string
+        done:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        unknown:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
     UiTeamAgentItemJSON:
       type: object
       required:
@@ -46544,6 +46388,66 @@ components:
             $ref: '#/components/schemas/UiTeamAgentItemJSON'
         team:
           $ref: '#/components/schemas/UiAvailabilityTeamJSON'
+    UiTeamCreatedJSON:
+      type: object
+      required:
+        - context_tags
+        - id
+        - name
+        - organization_id
+      properties:
+        context_tags:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        id:
+          type: integer
+        name:
+          type: string
+        organization_id:
+          type: integer
+    UiTeamDeletedJSON:
+      type: object
+      required:
+        - deleted
+        - id
+        - name
+      properties:
+        deleted:
+          type: boolean
+        id:
+          type: integer
+        name:
+          type: string
+    UiTeamMemberAddedJSON:
+      type: object
+      required:
+        - login
+        - team_id
+      properties:
+        login:
+          type: string
+        team_id:
+          type: integer
+    UiTeamMemberRemovedJSON:
+      type: object
+      required:
+        - login
+        - team_id
+        - threads_left
+      properties:
+        login:
+          type: string
+        team_id:
+          type: integer
+        threads_left:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
     UiTelemetryAcceptedResponse:
       description: telemetryAcceptedResponse is POST /api/v3/ui/telemetry. All fields are always present.
       type: object
@@ -46660,7 +46564,7 @@ components:
         uptime_s:
           type: number
     UiTerminateBatchResponse:
-      description: uiTerminateBatchResponse is the terminate-sessions batch response.
+      description: TerminateBatchResponse is the terminate-sessions batch response.
       type: object
       required:
         - done
@@ -46678,7 +46582,7 @@ components:
           items:
             $ref: '#/components/schemas/UiTerminateBatchResult'
     UiTerminateBatchResult:
-      description: uiTerminateBatchResult is one entry of the terminate-sessions batch results.
+      description: TerminateBatchResult is one entry of the terminate-sessions batch results.
       type: object
       required:
         - ok
@@ -46704,6 +46608,89 @@ components:
             - rejected
             - requested
         status:
+          type: integer
+    UiThreadAccessJSON:
+      type: object
+      required:
+        - access
+        - changed
+        - id
+      properties:
+        access:
+          type: string
+          enum:
+            - free
+            - invitation
+        changed:
+          type: boolean
+        id:
+          type: integer
+    UiThreadPermissionsJSON:
+      type: object
+      required:
+        - items
+        - thread_id
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/PermissionRequestCard'
+              - $ref: '#/components/schemas/PermissionWaitCard'
+        thread_id:
+          type: integer
+    UiThreadPinJSON:
+      description: ThreadPinJSON is the POST /api/v3/ui/threads/{thread_id}/pin response.
+      type: object
+      required:
+        - already
+        - mark
+        - pinned
+        - thread_id
+      properties:
+        already:
+          type: boolean
+        mark:
+          $ref: '#/components/schemas/UiThreadPinMarkJSON'
+        pinned:
+          type: boolean
+        thread_id:
+          type: integer
+    UiThreadPinMarkJSON:
+      description: ThreadPinMarkJSON describes the thread pin mark on pin responses.
+      type: object
+      required:
+        - kind
+        - note
+        - since
+      properties:
+        kind:
+          type: string
+          enum:
+            - background
+            - pin
+            - waiting
+        note:
+          type:
+            - string
+            - 'null'
+        since:
+          type: string
+    UiThreadPinSetJSON:
+      description: ThreadPinSetJSON is the PUT /api/v3/ui/threads/{thread_id}/pin response.
+      type: object
+      required:
+        - mark
+        - pinned
+        - thread_id
+      properties:
+        mark:
+          $ref: '#/components/schemas/UiThreadPinMarkJSON'
+        pinned:
+          type: boolean
+        thread_id:
           type: integer
     UiThreadSheetsPayload:
       description: UiThreadSheetsPayload is the wire DTO for GET /api/v3/ui/threads/{thread_id}/sheets.
@@ -46732,6 +46719,16 @@ components:
             $ref: '#/components/schemas/ThreadSheetItemJSON'
         thread_id:
           type: integer
+    UiThreadUnpinnedJSON:
+      type: object
+      required:
+        - pinned
+        - thread_id
+      properties:
+        pinned:
+          type: boolean
+        thread_id:
+          type: integer
     UiToolAccountMarksResponse:
       description: toolAccountMarksResponse is the answer of POST /api/v3/ui/tool-accounts/{account_id}/marks. Every field is always present; none are nullable or optional.
       type: object
@@ -46749,6 +46746,24 @@ components:
           enum:
             - no
             - yes
+    UiToolAccountWeightResponse:
+      description: ToolAccountWeightResponse is the updated launch weight of an account's provider.
+      type: object
+      required:
+        - account_id
+        - provider
+        - weight
+      properties:
+        account_id:
+          type: integer
+        provider:
+          type: string
+        weight:
+          type: string
+          enum:
+            - less
+            - more
+            - normal
     UiUISelfDoc:
       type: object
       required:
@@ -46822,6 +46837,41 @@ components:
             type: string
         version:
           type: string
+    UiVisitDeckResponseJSON:
+      type: object
+      required:
+        - document_id
+        - news
+        - opened_at
+        - seen_at
+        - thread_id
+      properties:
+        document_id:
+          type: integer
+        news:
+          $ref: '#/components/schemas/DeckNewsJSON'
+        opened_at:
+          type: string
+        seen_at:
+          type: string
+        thread_id:
+          type: integer
+    UiWakeupPreviewJSON:
+      type: object
+      required:
+        - count
+        - end
+        - first
+        - summary
+      properties:
+        count:
+          type: integer
+        end:
+          type: string
+        first:
+          type: string
+        summary:
+          type: string
     UnknownEventData:
       type: object
       additionalProperties: true
@@ -46845,41 +46895,6 @@ components:
           $ref: '#/components/schemas/ProjectViewJSON'
         target_repository:
           $ref: '#/components/schemas/ProjectViewJSON'
-    VisitDeckResponseJSON:
-      type: object
-      required:
-        - document_id
-        - news
-        - opened_at
-        - seen_at
-        - thread_id
-      properties:
-        document_id:
-          type: integer
-        news:
-          $ref: '#/components/schemas/DeckNewsJSON'
-        opened_at:
-          type: string
-        seen_at:
-          type: string
-        thread_id:
-          type: integer
-    WakeupPreviewJSON:
-      type: object
-      required:
-        - count
-        - end
-        - first
-        - summary
-      properties:
-        count:
-          type: integer
-        end:
-          type: string
-        first:
-          type: string
-        summary:
-          type: string
     WorkingThreadStateJSON:
       description: WorkingThreadStateJSON is the per-thread working indicator serialized in activity responses.
       type: object

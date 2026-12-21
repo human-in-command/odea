@@ -17,7 +17,7 @@ func TestSrvMachinesLaunchScopeAndWeightWireParity(t *testing.T) {
 		"machine":            "alpha<1>&2",
 		"launches_elsewhere": true,
 	}
-	scopeAfter := machineLaunchesElsewhereResponse{
+	scopeAfter := uihttp.MachineLaunchesElsewhereResponse{
 		ID:                12,
 		LaunchesElsewhere: true,
 		Machine:           "alpha<1>&2",
@@ -32,7 +32,7 @@ func TestSrvMachinesLaunchScopeAndWeightWireParity(t *testing.T) {
 		"provider":   "anthropic",
 		"weight":     domain.WeightMore,
 	}
-	weightAfter := toolAccountWeightResponse{
+	weightAfter := uihttp.ToolAccountWeightResponse{
 		AccountID: 7,
 		Provider:  "anthropic",
 		Weight:    domain.WeightMore,
@@ -117,7 +117,7 @@ func TestSrvMachinesBrowseWireParity(t *testing.T) {
 		"tool":       "claude",
 		"truncated":  nil,
 	}
-	emptyAfter := machineBrowseResponse{
+	emptyAfter := uihttp.MachineBrowseResponse{
 		ActionID:   101,
 		Entries:    json.RawMessage("[]"),
 		Machine:    "workstation",
@@ -148,7 +148,7 @@ func TestSrvMachinesBrowseWireParity(t *testing.T) {
 		"tool":       "claude",
 		"truncated":  false,
 	}
-	filledAfter := machineBrowseResponse{
+	filledAfter := uihttp.MachineBrowseResponse{
 		ActionID:   102,
 		Entries:    json.RawMessage(`[{"kind":"dir","name":"a&b<c"}]`),
 		Machine:    "workstation",
@@ -201,18 +201,18 @@ func TestSrvMachinesBrowseWireParity(t *testing.T) {
 		if err := json.Unmarshal([]byte(tc.raw), &newMap); err != nil {
 			t.Fatal(err)
 		}
-		after := machineBrowseResponse{
+		after := uihttp.MachineBrowseResponse{
 			ActionID:   103,
-			Entries:    rawEntriesOrEmpty(newMap["entries"]),
+			Entries:    uihttp.RawEntriesOrEmpty(newMap["entries"]),
 			Machine:    "workstation",
-			Parent:     rawOrDefault(newMap["parent"], json.RawMessage("null")),
-			Path:       rawOrDefault(newMap["path"], json.RawMessage("null")),
-			Repository: rawOrDefault(newMap["repository"], json.RawMessage("null")),
-			Root:       rawOrDefault(newMap["root"], json.RawMessage("null")),
+			Parent:     uihttp.RawOrDefault(newMap["parent"], json.RawMessage("null")),
+			Path:       uihttp.RawOrDefault(newMap["path"], json.RawMessage("null")),
+			Repository: uihttp.RawOrDefault(newMap["repository"], json.RawMessage("null")),
+			Root:       uihttp.RawOrDefault(newMap["root"], json.RawMessage("null")),
 			Roots:      []string{},
-			ToApprove:  rawOrDefault(newMap["to_approve"], json.RawMessage("null")),
+			ToApprove:  uihttp.RawOrDefault(newMap["to_approve"], json.RawMessage("null")),
 			Tool:       "claude",
-			Truncated:  rawOrDefault(newMap["truncated"], json.RawMessage("null")),
+			Truncated:  uihttp.RawOrDefault(newMap["truncated"], json.RawMessage("null")),
 		}
 		assertSameJSONValue(t, tc.name, before, after)
 		if b, a := wireBytes(t, before), wireBytes(t, after); b != a {
@@ -234,7 +234,7 @@ func TestSrvMachinesExtractDeclaredRootsParity(t *testing.T) {
 		{"non_array_roots_falls_through_to_racines", `{"roots":"x","racines":["/y"]}`, []string{"/y"}},
 	}
 	for _, tc := range cases {
-		got := extractDeclaredRoots([]byte(tc.raw))
+		got := uihttp.ExtractDeclaredRoots([]byte(tc.raw))
 		if !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
 		}

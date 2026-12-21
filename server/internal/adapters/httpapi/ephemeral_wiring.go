@@ -2,11 +2,19 @@ package httpapi
 
 import (
 	"context"
+	"net/http"
+	"time"
 
+	authhttp "odea/server/internal/adapters/httpapi/auth"
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
+	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
+	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	contentapp "odea/server/internal/app/content"
+	messagingapp "odea/server/internal/app/messaging"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
@@ -80,6 +88,266 @@ func (a uiContentAdapter) GetDeckBlocks(ctx context.Context, actor domain.Actor,
 	}
 	contenthttp.EnrichBlocksWithPreviousVerdicts(ctx, a.svc, blocks)
 	return blocks, true
+}
+
+func (a uiContentAdapter) DeleteObject(ctx context.Context, objectKey string) error {
+	return a.svc.DeleteObject(ctx, objectKey)
+}
+
+func (a uiContentAdapter) CollectThreadWakeupChannels(ctx context.Context, threadID int64) []string {
+	return a.svc.CollectThreadWakeupChannels(ctx, threadID)
+}
+
+func (a uiContentAdapter) IsDeckVisibleInThread(ctx context.Context, userID, documentID, threadID int64) (bool, error) {
+	return a.svc.IsDeckVisibleInThread(ctx, userID, documentID, threadID)
+}
+
+func (a uiContentAdapter) RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, now time.Time) (bool, error) {
+	return a.svc.RecordUIDeckVisit(ctx, userID, documentID, hasNews, now)
+}
+
+func (a uiContentAdapter) GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) (domain.Deck, error) {
+	return a.svc.GetDeck(ctx, actor, threadID, deckID, archived)
+}
+
+func (a uiContentAdapter) LoadOperatorHumanAgentIDs(ctx context.Context, userID, primaryAgentID int64) []int64 {
+	return contenthttp.LoadOperatorHumanAgentIDs(ctx, a.svc, userID, primaryAgentID)
+}
+
+func (a uiContentAdapter) LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
+	return contenthttp.LoadOpenHumanDeckRemarks(ctx, a.svc, deckID, threadID, humanIDs, sinceRemID)
+}
+
+func (a uiContentAdapter) BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool) {
+	return contenthttp.BuildDeckReviewExitMessage(threadID, deck, whoName, remarks)
+}
+
+func (a uiContentAdapter) FileUIDocuments(ctx context.Context, userID int64, now time.Time, items []uihttp.FileDocumentItem) (uihttp.FileDocumentsResult, error) {
+	inItems := make([]contentapp.UIFileDocumentItem, len(items))
+	for i, it := range items {
+		var sysMsg *contentapp.UIDeckSystemMessage
+		if it.SystemMessage != nil {
+			sysMsg = &contentapp.UIDeckSystemMessage{
+				Thread:        it.SystemMessage.Thread,
+				CausedByAgent: it.SystemMessage.CausedByAgent,
+				Content:       it.SystemMessage.Content,
+				EventData:     it.SystemMessage.EventData,
+			}
+		}
+		inItems[i] = contentapp.UIFileDocumentItem{
+			DeckID:             it.DeckID,
+			ThreadID:           it.ThreadID,
+			AlreadyFiled:       it.AlreadyFiled,
+			NotifyImmediate:    it.NotifyImmediate,
+			RecordNotification: it.RecordNotification,
+			SystemMessage:      sysMsg,
+		}
+	}
+	res, err := a.svc.FileUIDocuments(ctx, contentapp.FileUIDocumentsInput{
+		UserID: userID,
+		Now:    now,
+		Items:  inItems,
+	})
+	if err != nil {
+		return uihttp.FileDocumentsResult{}, err
+	}
+	notifs := make([]uihttp.FileDocumentNotification, len(res.Notifications))
+	for i, n := range res.Notifications {
+		notifs[i] = uihttp.FileDocumentNotification{
+			ThreadID: n.ThreadID,
+			DeckID:   n.DeckID,
+			MsgID:    n.MsgID,
+		}
+	}
+	return uihttp.FileDocumentsResult{
+		Filed:         res.Filed,
+		Already:       res.Already,
+		Notifications: notifs,
+	}, nil
+}
+
+func (a uiContentAdapter) TakeOutUIDocuments(ctx context.Context, userID int64, now time.Time, resetToNew bool, items []uihttp.TakeOutDocumentItem) (uihttp.TakeOutDocumentsResult, error) {
+	inItems := make([]contentapp.UITakeOutDocumentItem, len(items))
+	for i, it := range items {
+		inItems[i] = contentapp.UITakeOutDocumentItem{
+			DeckID: it.DeckID,
+			State:  it.State,
+		}
+	}
+	res, err := a.svc.TakeOutUIDocuments(ctx, contentapp.TakeOutUIDocumentsInput{
+		UserID:     userID,
+		Now:        now,
+		ResetToNew: resetToNew,
+		Items:      inItems,
+	})
+	if err != nil {
+		return uihttp.TakeOutDocumentsResult{}, err
+	}
+	return uihttp.TakeOutDocumentsResult{
+		Done:    res.Done,
+		Already: res.Already,
+	}, nil
+}
+
+func (a uiContentAdapter) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error) {
+	return a.svc.WarnDeckEnd(ctx, actor, threadID, deckID)
+}
+
+func (rt *Router) wireUIAuthDeps(d *uihttp.Deps) {
+	d.PasskeysAvailable = func(r *http.Request) bool {
+		return authhttp.PasskeysAvailable(r, rt.deps.PasskeyRPID)
+	}
+	d.EffectivePasskeyRPID = func(r *http.Request) string {
+		return authhttp.EffectivePasskeyRPID(r, rt.deps.PasskeyRPID)
+	}
+	d.ReadOnboardingManifest = func(binariesDir string) (*httpx.OnboardingManifest, error) {
+		m, err := authhttp.ReadOnboardingManifestFromDir(binariesDir)
+		if err != nil || m == nil {
+			return nil, err
+		}
+		return &httpx.OnboardingManifest{
+			PublicKey: m.PublicKey,
+			Version:   m.Version,
+			Machines:  m.Machines,
+		}, nil
+	}
+	if rt.deps.Auth == nil {
+		return
+	}
+	d.AuthLogout = rt.deps.Auth.Logout
+	d.AuthSessionState = func(ctx context.Context, cookieVal string) (httpx.AuthSessionState, error) {
+		st, err := rt.deps.Auth.SessionState(ctx, cookieVal)
+		if err != nil {
+			return httpx.AuthSessionState{}, err
+		}
+		out := httpx.AuthSessionState{
+			Authenticated: st.Authenticated,
+			SetupRequired: st.SetupRequired,
+			CodeDefined:   st.CodeDefined,
+			LoginRequired: st.LoginRequired,
+			ShortCode:     st.ShortCode,
+		}
+		if st.User != nil {
+			out.User = &httpx.AuthSessionUser{
+				Login:         st.User.Login,
+				DisplayName:   st.User.DisplayName,
+				Email:         st.User.Email,
+				PlatformAdmin: st.User.PlatformAdmin,
+			}
+		}
+		return out, nil
+	}
+	d.CheckLoginLock = rt.deps.Auth.CheckLoginLock
+	d.ResolveActor = func(ctx context.Context, creds httpx.AuthCredentials) (domain.Actor, error) {
+		return rt.deps.Auth.ResolveActor(ctx, serviceCredentials(creds))
+	}
+}
+
+func (rt *Router) wireUIMessagingDeps(d *uihttp.Deps) {
+	if rt.deps.Messaging == nil {
+		return
+	}
+	d.DecidePendingInvite = func(ctx context.Context, actor domain.Actor, inviteID int64, action, direction string) (uihttp.PendingInviteDecideResult, error) {
+		res, err := rt.deps.Messaging.DecidePendingInvite(ctx, actor, messagingapp.DecidePendingInviteInput{
+			InviteID:  inviteID,
+			Action:    action,
+			Direction: direction,
+		})
+		if err != nil {
+			return uihttp.PendingInviteDecideResult{}, err
+		}
+		out := uihttp.PendingInviteDecideResult{
+			InviteID:  res.Invite.ID,
+			ThreadID:  res.Invite.ThreadID,
+			State:     res.Invite.State,
+			Action:    res.Action,
+			Direction: res.Direction,
+		}
+		if res.Participant != nil {
+			p := httpx.ParticipantToJSON(*res.Participant)
+			out.Participant = &p
+		}
+		return out, nil
+	}
+	d.SetThreadGoal = func(ctx context.Context, actor domain.Actor, threadID int64, goal string, admin bool) (httpx.ThreadGoalResultResponse, error) {
+		res, err := rt.deps.Messaging.SetThreadGoal(ctx, actor, threadID, goal, admin)
+		if err != nil {
+			return httpx.ThreadGoalResultResponse{}, err
+		}
+		return messaginghttp.ThreadGoalResultJSON(res, true), nil
+	}
+	d.ConfirmThreadGoal = func(ctx context.Context, actor domain.Actor, threadID int64, admin bool) (httpx.ThreadGoalResultResponse, error) {
+		res, err := rt.deps.Messaging.ConfirmThreadGoal(ctx, actor, threadID, admin)
+		if err != nil {
+			return httpx.ThreadGoalResultResponse{}, err
+		}
+		return messaginghttp.ThreadGoalResultJSON(res, false), nil
+	}
+	d.LoadVisibleThread = func(ctx context.Context, userID, threadID int64) (uihttp.ThreadMeta, error) {
+		m, err := rt.deps.Messaging.LoadVisibleThread(ctx, userID, threadID)
+		if err != nil {
+			return uihttp.ThreadMeta{}, err
+		}
+		return uihttp.ThreadMeta{
+			ID:             m.ID,
+			Subject:        m.Subject,
+			Goal:           m.Goal,
+			State:          m.State,
+			Scope:          m.Scope,
+			OwnerUserID:    m.OwnerUserID,
+			TeamID:         m.TeamID,
+			TeamVisibility: m.TeamVisibility,
+			Access:         m.Access,
+			CreatedBy:      m.CreatedBy,
+		}, nil
+	}
+}
+
+func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
+	if rt.deps.Orchestration == nil {
+		return
+	}
+	d.NotifyMachineConfigChanged = rt.deps.Orchestration.NotifyMachineConfigChanged
+	d.WakeHibernatedHandoffsForThread = func(ctx context.Context, threadID int64) error {
+		_, err := rt.deps.Orchestration.WakeHibernatedHandoffsForThread(ctx, threadID, nil)
+		return err
+	}
+	d.LaunchSession = func(ctx context.Context, actor domain.Actor, in uihttp.LaunchSessionInput) (uihttp.LaunchSessionResult, error) {
+		res, err := rt.deps.Orchestration.LaunchSession(ctx, actor, orchestrationapp.LaunchSessionInput{
+			ThreadID:         in.ThreadID,
+			Machine:          in.Machine,
+			Tool:             in.Tool,
+			Repo:             in.Repo,
+			CWD:              in.CWD,
+			Role:             in.Role,
+			Brief:            in.Brief,
+			Model:            in.Model,
+			Level:            in.Level,
+			Reasoning:        in.Reasoning,
+			Isolation:        in.Isolation,
+			AvailabilityID:   in.AvailabilityID,
+			ConfirmExhausted: in.ConfirmExhausted,
+			ConfirmRunning:   in.ConfirmRunning,
+		})
+		if err != nil {
+			return uihttp.LaunchSessionResult{}, err
+		}
+		return uihttp.LaunchSessionResult{
+			ActionID:     res.Action.ID,
+			ActionType:   res.Action.Type,
+			ActionState:  res.Action.State,
+			RequestedAt:  res.Action.RequestedAt,
+			LaunchResult: orchestrationhttp.LaunchResultToJSON(res),
+		}, nil
+	}
+	d.PublishReconnectWake = rt.deps.Orchestration.PublishReconnectWake
+	d.PasteReconnectCode = rt.deps.Orchestration.PasteReconnectCode
+	d.CancelReconnectStream = rt.deps.Orchestration.CancelReconnectStream
+	d.TerminateSession = rt.deps.Orchestration.TerminateSession
+	d.RequestHandoff = func(ctx context.Context, actor domain.Actor, sessionID int64) (domain.Handoff, error) {
+		return rt.deps.Orchestration.RequestHandoff(ctx, actor, sessionID, orchestrationapp.RequestHandoffInput{})
+	}
+	d.SetSessionEffort = rt.deps.Orchestration.SetSessionEffort
 }
 
 type uiProjectAlertsAdapter struct {

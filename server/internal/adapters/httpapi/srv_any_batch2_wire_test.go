@@ -38,7 +38,7 @@ func TestSrvAnyBatch2WireParity(t *testing.T) {
 			t.Fatalf("machine = %s, want %s", rawMach, wantMach)
 		}
 
-		gotAv, err := json.Marshal(availabilityWithLaunchJSON{
+		gotAv, err := json.Marshal(uihttp.AvailabilityWithLaunchJSON{
 			Availability: uihttp.AvailabilityItemJSON{
 				ID: 7, Agent: uihttp.AvailabilityAgentJSON{ID: 1, Name: "a", Machine: "m1"},
 				Team:      uihttp.AvailabilityTeamJSON{ID: 2, Name: "Core", Organization: "Org"},

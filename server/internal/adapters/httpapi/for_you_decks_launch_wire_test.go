@@ -63,8 +63,8 @@ func TestLaunchOfferCapabilitiesAndModelsWire(t *testing.T) {
 		"nul":    json.RawMessage(`null`),
 	}
 	formerModels := []any{"m1", "m2", rawMapToDecoded(httpx.AnyToRawMap(map[string]any{"id": "m3", "z": 1.5, "a": "<x>&", "n": nil}))}
-	assertSameWire(t, "models", formerModels, extractLaunchOfferModels(caps))
+	assertSameWire(t, "models", formerModels, uihttp.ExtractLaunchOfferModels(caps))
 	assertSameWire(t, "capabilities", rawMapToDecoded(caps), httpx.CanonicalRawMap(caps))
 	assertSameWire(t, "nil capabilities", rawMapToDecoded(nil), httpx.CanonicalRawMap(nil))
-	assertSameWire(t, "no models", []any{}, extractLaunchOfferModels(nil))
+	assertSameWire(t, "no models", []any{}, uihttp.ExtractLaunchOfferModels(nil))
 }

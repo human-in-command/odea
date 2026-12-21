@@ -23,7 +23,7 @@ func TestSrvAnyLotH1WireParity(t *testing.T) {
 	}
 
 	t.Run("pendingInviteDecidedJSON preserves state including empty and unknown", func(t *testing.T) {
-		assertFrozenWire(t, "approved_thread", pendingInviteDecidedJSON{
+		assertFrozenWire(t, "approved_thread", uihttp.PendingInviteDecidedJSON{
 			OK:        true,
 			InviteID:  42,
 			ThreadID:  7,
@@ -32,13 +32,13 @@ func TestSrvAnyLotH1WireParity(t *testing.T) {
 			Direction: "outbound",
 		}, `{"ok":true,"invite_id":42,"thread_id":7,"state":"approved_thread","action":"approve_thread","direction":"outbound"}`)
 
-		assertFrozenWire(t, "empty", pendingInviteDecidedJSON{
+		assertFrozenWire(t, "empty", uihttp.PendingInviteDecidedJSON{
 			OK:       true,
 			InviteID: 42,
 			ThreadID: 7,
 		}, `{"ok":true,"invite_id":42,"thread_id":7,"state":"","action":"","direction":""}`)
 
-		assertFrozenWire(t, "unknown", pendingInviteDecidedJSON{
+		assertFrozenWire(t, "unknown", uihttp.PendingInviteDecidedJSON{
 			OK:       true,
 			InviteID: 42,
 			ThreadID: 7,

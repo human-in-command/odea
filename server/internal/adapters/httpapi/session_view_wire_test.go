@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -85,7 +86,7 @@ func TestSessionActivityViewWire(t *testing.T) {
 
 func TestBuildLaunchOfferAccountsWire(t *testing.T) {
 	t.Parallel()
-	if got := buildLaunchOfferAccounts(domain.Installation{}); got != nil {
+	if got := uihttp.BuildLaunchOfferAccounts(domain.Installation{}); got != nil {
 		t.Fatalf("empty accounts = %v, want nil", got)
 	}
 	inst := domain.Installation{
@@ -98,7 +99,7 @@ func TestBuildLaunchOfferAccountsWire(t *testing.T) {
 		{"tool_account_id": int64(10), "provider": "anthropic", "label": "work <A> & B", "is_default": true, "models": []string{"claude-4"}},
 		{"tool_account_id": int64(11), "provider": "openai", "label": "personal", "is_default": false, "models": []string{}},
 	}
-	assertSameWire(t, "launch offer accounts", former, buildLaunchOfferAccounts(inst))
+	assertSameWire(t, "launch offer accounts", former, uihttp.BuildLaunchOfferAccounts(inst))
 }
 
 func TestGuestGatewayAccessWire(t *testing.T) {

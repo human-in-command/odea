@@ -1,0 +1,374 @@
+package ui
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
+)
+
+type documentIDsBody struct {
+	IDs []int64 `json:"ids"`
+}
+
+type fileRemarkPrep struct {
+	thread  domain.ThreadSummary
+	deck    domain.Deck
+	remarks []domain.BlockRemark
+}
+
+func parseUniqueDocumentIDs(r *http.Request) ([]int64, error) {
+	var body documentIDsBody
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(&body); err != nil {
+		return nil, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid JSON body.", "Provide {\"ids\": [1, 2, ...]}.")
+	}
+	if len(body.IDs) == 0 || len(body.IDs) > DeckBatchIDsMax {
+		return nil, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			fmt.Sprintf("ids must contain between 1 and %d positive integers.", DeckBatchIDsMax),
+			"Provide a non-empty list of document IDs.",
+		)
+	}
+	seen := make(map[int64]struct{}, len(body.IDs))
+	unique := make([]int64, 0, len(body.IDs))
+	for _, id := range body.IDs {
+		if id <= 0 {
+			return nil, domain.InvalidInput(apiv3.CodeInvalidField, "All document IDs must be positive integers.", "Use IDs returned by GET /api/v3/ui/documents.")
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		unique = append(unique, id)
+	}
+	return unique, nil
+}
+
+func orderKnownDeckItems(wanted []int64, items []DeckInboxItem) ([]DeckInboxItem, []int64) {
+	byID := make(map[int64]DeckInboxItem, len(items))
+	for _, it := range items {
+		byID[it.DeckRowID()] = it
+	}
+	unknown := make([]int64, 0)
+	orderedKnown := make([]DeckInboxItem, 0, len(items))
+	for _, id := range wanted {
+		if it, ok := byID[id]; ok {
+			orderedKnown = append(orderedKnown, it)
+		} else {
+			unknown = append(unknown, id)
+		}
+	}
+	return orderedKnown, unknown
+}
+
+func hasEligibleOpenHumanDeck(orderedKnown []DeckInboxItem) bool {
+	for _, it := range orderedKnown {
+		if it.DeckStateValue() != "filed" && it.DeckAudience() == "human" && it.DeckArchivedAt() == nil && it.DeckThreadState() == "open" {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *Handler) loadFileRemarkPreps(
+	ctx context.Context,
+	actor domain.Actor,
+	orderedKnown []DeckInboxItem,
+) (int64, string, map[int64]fileRemarkPrep, error) {
+	remarkPreps := make(map[int64]fileRemarkPrep)
+	if !hasEligibleOpenHumanDeck(orderedKnown) || h.deps.ContentActions == nil || h.deps.LookupDeckActor == nil || h.deps.LoadThreadForDeckAction == nil {
+		return 0, "", remarkPreps, nil
+	}
+	humanAgentID, _, whoName, err := h.deps.LookupDeckActor(ctx, actor)
+	if err != nil {
+		return 0, "", remarkPreps, nil
+	}
+	humanIDs := h.deps.ContentActions.LoadOperatorHumanAgentIDs(ctx, actor.UserID, humanAgentID)
+	for _, it := range orderedKnown {
+		if it.DeckStateValue() == "filed" || it.DeckAudience() != "human" || it.DeckArchivedAt() != nil || it.DeckThreadState() != "open" {
+			continue
+		}
+		remarks, rErr := h.deps.ContentActions.LoadOpenHumanDeckRemarks(ctx, it.DeckRowID(), it.DeckThreadID(), humanIDs, nil)
+		if rErr != nil {
+			return 0, "", nil, rErr
+		}
+		if len(remarks) == 0 {
+			continue
+		}
+		th, thErr := h.deps.LoadThreadForDeckAction(ctx, actor, it.DeckThreadID(), true)
+		if thErr != nil {
+			continue
+		}
+		deck, dErr := h.deps.ContentActions.GetDeck(ctx, actor, it.DeckThreadID(), it.DeckRowID(), false)
+		if dErr != nil {
+			continue
+		}
+		remarkPreps[it.DeckRowID()] = fileRemarkPrep{
+			thread:  th,
+			deck:    deck,
+			remarks: remarks,
+		}
+	}
+	return humanAgentID, whoName, remarkPreps, nil
+}
+
+func (h *Handler) prepareUIFileDocumentInputs(
+	ctx context.Context,
+	actor domain.Actor,
+	orderedKnown []DeckInboxItem,
+) ([]FileDocumentItem, error) {
+	humanAgentID, whoName, remarkPreps, err := h.loadFileRemarkPreps(ctx, actor, orderedKnown)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]FileDocumentItem, 0, len(orderedKnown))
+	for _, it := range orderedKnown {
+		notifyImmediate := it.DeckAudience() == "human" && it.DeckArchivedAt() == nil && it.DeckThreadState() == "open" && h.deps.ContentActions != nil
+		item := FileDocumentItem{
+			DeckID:          it.DeckRowID(),
+			ThreadID:        it.DeckThreadID(),
+			AlreadyFiled:    it.DeckStateValue() == "filed",
+			NotifyImmediate: notifyImmediate,
+		}
+		if !item.AlreadyFiled {
+			if prep, ok := remarkPreps[it.DeckRowID()]; ok {
+				item.RecordNotification = true
+				content, eventData, emit := h.deps.ContentActions.BuildDeckReviewExitMessage(prep.thread.ID, prep.deck, whoName, prep.remarks)
+				if emit {
+					_, rawEventData, err := domain.EncodeEventFields(eventData)
+					if err != nil {
+						return nil, fmt.Errorf("encode review exit event: %w", err)
+					}
+					item.SystemMessage = &FileDeckSystemMessage{
+						Thread:        prep.thread,
+						CausedByAgent: humanAgentID,
+						Content:       content,
+						EventData:     rawEventData,
+					}
+				}
+			} else if notifyImmediate {
+				item.RecordNotification = true
+			}
+		}
+		out = append(out, item)
+	}
+	return out, nil
+}
+
+func (h *Handler) dispatchFiledDeckNotifications(
+	ctx context.Context,
+	actor domain.Actor,
+	notifications []FileDocumentNotification,
+) []string {
+	woken := make([]string, 0)
+	for _, n := range notifications {
+		if n.MsgID > 0 {
+			h.PublishThreadMessageWakeup(ctx, n.ThreadID, n.MsgID, domain.MessageKindSystem)
+			// Only a filed deck with actual feedback (a system message posted
+			// in the thread) justifies waking a hibernated session: a silent
+			// "read/filed" classification must let it sleep.
+			h.WakeHibernatedThread(ctx, n.ThreadID)
+		}
+		if h.deps.ContentActions != nil {
+			if names, err := h.deps.ContentActions.WarnDeckEnd(ctx, actor, n.ThreadID, n.DeckID); err == nil {
+				woken = append(woken, names...)
+			}
+		}
+	}
+	return woken
+}
+
+type fileDocumentsResponseJSON struct {
+	Filed   []int64  `json:"filed"`
+	Already []int64  `json:"already"`
+	Unknown []int64  `json:"unknown"`
+	At      string   `json:"at"`
+	Woken   []string `json:"woken"`
+}
+
+type takeOutDocumentsResponseJSON struct {
+	Done    []int64 `json:"done"`
+	Already []int64 `json:"already"`
+	Unknown []int64 `json:"unknown"`
+	At      string  `json:"at"`
+}
+
+type visitDeckResponseJSON struct {
+	DocumentID int64              `json:"document_id"`
+	ThreadID   int64              `json:"thread_id"`
+	SeenAt     string             `json:"seen_at"`
+	OpenedAt   string             `json:"opened_at"`
+	News       httpx.DeckNewsJSON `json:"news"`
+}
+
+// HandleUIFileDocuments files one or more decks for the signed-in operator.
+func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	wanted, err := parseUniqueDocumentIDs(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !h.deps.DBReady || h.deps.ContentActions == nil {
+		httpx.WriteError(w, r, h.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is visible.", "Use IDs returned by GET /api/v3/ui/documents."))
+		return
+	}
+
+	now := h.deps.Clock.Now().UTC()
+	items, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, nil, wanted)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if len(items) == 0 {
+		httpx.WriteError(w, r, h.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is in a thread you can see.", "Use IDs returned by GET /api/v3/ui/documents."))
+		return
+	}
+
+	orderedKnown, unknown := orderKnownDeckItems(wanted, items)
+	fileItems, err := h.prepareUIFileDocumentInputs(r.Context(), actor, orderedKnown)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	res, err := h.deps.ContentActions.FileUIDocuments(r.Context(), actor.UserID, now, fileItems)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+
+	woken := h.dispatchFiledDeckNotifications(r.Context(), actor, res.Notifications)
+	httpx.WriteJSON(w, http.StatusOK, fileDocumentsResponseJSON{
+		Filed:   res.Filed,
+		Already: res.Already,
+		Unknown: unknown,
+		At:      now.Format(time.RFC3339Nano),
+		Woken:   woken,
+	})
+}
+
+func (h *Handler) handleUIUnfileDocuments(w http.ResponseWriter, r *http.Request) {
+	h.handleUITakeOutDocuments(w, r, false)
+}
+
+func (h *Handler) handleUINewDocuments(w http.ResponseWriter, r *http.Request) {
+	h.handleUITakeOutDocuments(w, r, true)
+}
+
+func (h *Handler) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Request, resetToNew bool) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	wanted, err := parseUniqueDocumentIDs(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !h.deps.DBReady || h.deps.ContentActions == nil {
+		httpx.WriteError(w, r, h.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is visible.", "Use IDs returned by GET /api/v3/ui/documents."))
+		return
+	}
+
+	now := h.deps.Clock.Now().UTC()
+	items, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, nil, wanted)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if len(items) == 0 {
+		httpx.WriteError(w, r, h.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is in a thread you can see.", "Use IDs returned by GET /api/v3/ui/documents."))
+		return
+	}
+
+	orderedKnown, unknown := orderKnownDeckItems(wanted, items)
+	takeOutItems := make([]TakeOutDocumentItem, 0, len(orderedKnown))
+	for _, it := range orderedKnown {
+		takeOutItems = append(takeOutItems, TakeOutDocumentItem{
+			DeckID: it.DeckRowID(),
+			State:  it.DeckStateValue(),
+		})
+	}
+	res, err := h.deps.ContentActions.TakeOutUIDocuments(r.Context(), actor.UserID, now, resetToNew, takeOutItems)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, takeOutDocumentsResponseJSON{
+		Done:    res.Done,
+		Already: res.Already,
+		Unknown: unknown,
+		At:      now.Format(time.RFC3339Nano),
+	})
+}
+
+func (h *Handler) handleUIVisitDeck(w http.ResponseWriter, r *http.Request) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	documentID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !h.deps.DBReady || h.deps.ContentActions == nil {
+		httpx.WriteError(w, r, h.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the thread and document IDs."))
+		return
+	}
+
+	exists, err := h.deps.ContentActions.IsDeckVisibleInThread(r.Context(), actor.UserID, documentID, threadID)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !exists {
+		httpx.WriteError(w, r, h.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the thread and document IDs."))
+		return
+	}
+
+	selfIDs, err := h.LoadHumanSelfAgentIDs(r.Context(), actor.UserID)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	newsByDeck, err := h.LoadDeckNewsBulk(r.Context(), actor.UserID, []int64{documentID}, selfIDs)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	news := newsByDeck[documentID]
+
+	now := h.deps.Clock.Now().UTC()
+	if _, err := h.deps.ContentActions.RecordUIDeckVisit(r.Context(), actor.UserID, documentID, news.HasAny(), now); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+
+	nowISO := now.Format(time.RFC3339Nano)
+	httpx.WriteJSON(w, http.StatusOK, visitDeckResponseJSON{
+		DocumentID: documentID,
+		ThreadID:   threadID,
+		SeenAt:     nowISO,
+		OpenedAt:   nowISO,
+		News:       news.ToJSON(),
+	})
+}

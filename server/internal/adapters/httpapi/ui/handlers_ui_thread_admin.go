@@ -1,0 +1,209 @@
+package ui
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
+)
+
+type messageCreatedEventJSON struct {
+	ThreadID  int64 `json:"thread_id"`
+	MessageID int64 `json:"message_id"`
+}
+
+type adminThreadPendingItemJSON struct {
+	RequestID  int64    `json:"request_id"`
+	Recipients []string `json:"recipients"`
+}
+
+type adminThreadClosePendingJSON struct {
+	Error   string                       `json:"error"`
+	Message string                       `json:"message"`
+	Hint    string                       `json:"hint"`
+	Pending []adminThreadPendingItemJSON `json:"pending"`
+}
+
+type adminThreadClosedJSON struct {
+	ID              int64                     `json:"id"`
+	Subject         string                    `json:"subject"`
+	Goal            *string                   `json:"goal"`
+	State           domain.ThreadState        `json:"state"`
+	ClosedAt        string                    `json:"closed_at"`
+	ClosedReason    domain.ThreadClosedReason `json:"closed_reason"`
+	Conclusion      *string                   `json:"conclusion"`
+	SystemMessageID int64                     `json:"system_message_id"`
+}
+
+type adminThreadReopenedJSON struct {
+	ID              int64              `json:"id"`
+	Subject         string             `json:"subject"`
+	Goal            *string            `json:"goal"`
+	State           domain.ThreadState `json:"state"`
+	ReopenedAt      string             `json:"reopened_at"`
+	SystemMessageID int64              `json:"system_message_id"`
+}
+
+type adminThreadRenamedJSON struct {
+	ID              int64              `json:"id"`
+	Subject         string             `json:"subject"`
+	Goal            *string            `json:"goal"`
+	State           domain.ThreadState `json:"state"`
+	Renamed         bool               `json:"renamed"`
+	SystemMessageID *int64             `json:"system_message_id,omitempty"`
+}
+
+func (h *Handler) handleAdminCloseThread(w http.ResponseWriter, r *http.Request) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	var body struct {
+		Conclusion string `json:"conclusion"`
+		Confirm    bool   `json:"confirm"`
+	}
+	if r.Body != nil && r.ContentLength != 0 {
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	res, err := h.deps.UI.AdminCloseThread(r.Context(), actor, threadID, body.Conclusion, body.Confirm, func(ctx context.Context) (int64, error) {
+		id, _, err := h.EnsureHumanAgent(ctx, actor)
+		return id, err
+	})
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if len(res.Pending) > 0 {
+		pendingList := make([]adminThreadPendingItemJSON, 0, len(res.Pending))
+		for _, item := range res.Pending {
+			pendingList = append(pendingList, adminThreadPendingItemJSON{
+				RequestID:  item.RequestID,
+				Recipients: item.Recipients,
+			})
+		}
+		httpx.WriteJSON(w, http.StatusConflict, adminThreadClosePendingJSON{
+			Error:   string(apiv3.CodePendingRequests),
+			Message: fmt.Sprintf("This thread still has %d open request(s).", len(pendingList)),
+			Hint:    "Resolve the open requests first or retry with confirm=true.",
+			Pending: pendingList,
+		})
+		return
+	}
+
+	h.PublishUIEvent(r.Context(), "message.created", threadID, messageCreatedEventJSON{ThreadID: threadID, MessageID: res.SystemMessageID})
+	httpx.WriteJSON(w, http.StatusOK, adminThreadClosedJSON{
+		ID:              res.ThreadID,
+		Subject:         res.Subject,
+		Goal:            res.Goal,
+		State:           domain.ThreadStateClosed,
+		ClosedAt:        res.ClosedAt.Format(time.RFC3339Nano),
+		ClosedReason:    domain.ThreadClosedReasonOperator,
+		Conclusion:      res.Conclusion,
+		SystemMessageID: res.SystemMessageID,
+	})
+}
+
+func (h *Handler) handleAdminReopenThread(w http.ResponseWriter, r *http.Request) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if r.Body != nil && r.ContentLength != 0 {
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	res, err := h.deps.UI.AdminReopenThread(r.Context(), actor, threadID, body.Reason)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+
+	h.PublishUIEvent(r.Context(), "message.created", threadID, messageCreatedEventJSON{ThreadID: threadID, MessageID: res.SystemMessageID})
+	httpx.WriteJSON(w, http.StatusOK, adminThreadReopenedJSON{
+		ID:              res.ThreadID,
+		Subject:         res.Subject,
+		Goal:            res.Goal,
+		State:           domain.ThreadStateOpen,
+		ReopenedAt:      res.ReopenedAt.Format(time.RFC3339Nano),
+		SystemMessageID: res.SystemMessageID,
+	})
+}
+
+func (h *Handler) handleAdminRenameThread(w http.ResponseWriter, r *http.Request) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	var body struct {
+		Subject string `json:"subject"`
+	}
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	res, err := h.deps.UI.AdminRenameThread(r.Context(), actor, threadID, body.Subject)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !res.Renamed {
+		httpx.WriteJSON(w, http.StatusOK, adminThreadRenamedJSON{
+			ID:      res.ThreadID,
+			Subject: res.Subject,
+			Goal:    res.Goal,
+			State:   domain.ThreadState(res.State),
+			Renamed: false,
+		})
+		return
+	}
+
+	h.PublishUIEvent(r.Context(), "message.created", threadID, messageCreatedEventJSON{ThreadID: threadID, MessageID: res.SystemMessageID})
+	systemMessageID := res.SystemMessageID
+	httpx.WriteJSON(w, http.StatusOK, adminThreadRenamedJSON{
+		ID:              res.ThreadID,
+		Subject:         res.Subject,
+		Goal:            res.Goal,
+		State:           domain.ThreadState(res.State),
+		Renamed:         true,
+		SystemMessageID: &systemMessageID,
+	})
+}

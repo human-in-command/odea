@@ -14,7 +14,7 @@ func TestUIFileDocumentsEmptyIDsValidation(t *testing.T) {
 	operatorActor := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 	req := withActor(httptest.NewRequest(http.MethodPost, "/api/v3/ui/documents/file", bytes.NewBufferString(`{"ids":[]}`)), operatorActor)
 	rec := httptest.NewRecorder()
-	rt.handleUIFileDocuments(rec, req)
+	rt.ui().HandleUIFileDocuments(rec, req)
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("empty ids status = %d, want 422", rec.Code)
 	}

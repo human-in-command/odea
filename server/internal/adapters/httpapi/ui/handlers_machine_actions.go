@@ -1,0 +1,215 @@
+package ui
+
+import (
+	"net/http"
+	"time"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	uiapp "odea/server/internal/app/ui"
+	"odea/server/internal/domain"
+)
+
+func (h *Handler) requireMachineActionUI(w http.ResponseWriter, r *http.Request) (domain.Actor, int64, bool) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return domain.Actor{}, 0, false
+	}
+	id, err := httpx.ParsePositiveID(r.PathValue("id"), "id")
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return domain.Actor{}, 0, false
+	}
+	return actor, id, true
+}
+
+type machineRevokedJSON struct {
+	OK            bool   `json:"ok"`
+	Machine       string `json:"machine"`
+	RevokedAt     string `json:"revoked_at"`
+	SessionsEnded int64  `json:"sessions_ended"`
+}
+
+type machineRetiredJSON struct {
+	OK            bool   `json:"ok"`
+	Machine       string `json:"machine"`
+	RetiredAt     string `json:"retired_at"`
+	SessionsEnded int64  `json:"sessions_ended"`
+}
+
+type machineMergedJSON struct {
+	OK            bool   `json:"ok"`
+	Machine       string `json:"machine"`
+	MergedInto    string `json:"merged_into"`
+	SessionsEnded int64  `json:"sessions_ended"`
+}
+
+type machineChoiceJSON struct {
+	Machine   string             `json:"machine"`
+	Kind      domain.ChoiceKind  `json:"kind"`
+	Key       string             `json:"key"`
+	State     domain.ChoiceState `json:"state"`
+	DecidedAt string             `json:"decided_at"`
+}
+
+type machineProjectDismissedJSON struct {
+	Machine string `json:"machine"`
+	Key     string `json:"key"`
+	Ignored bool   `json:"ignored"`
+}
+
+func (h *Handler) handleAdminRevokeMachine(w http.ResponseWriter, r *http.Request) {
+	actor, id, ok := h.requireMachineActionUI(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if r.Body != nil && r.ContentLength != 0 {
+		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	res, err := h.deps.UI.RevokeMachine(r.Context(), actor, id, body.Reason)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, machineRevokedJSON{
+		OK:            true,
+		Machine:       res.Machine,
+		RevokedAt:     res.RevokedAt.Format(time.RFC3339Nano),
+		SessionsEnded: res.SessionsEnded,
+	})
+}
+
+func (h *Handler) handleAdminWithdrawMachine(w http.ResponseWriter, r *http.Request) {
+	actor, id, ok := h.requireMachineActionUI(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if r.Body != nil && r.ContentLength != 0 {
+		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	res, err := h.deps.UI.WithdrawMachine(r.Context(), actor, id, body.Reason)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, machineRetiredJSON{
+		OK:            true,
+		Machine:       res.Machine,
+		RetiredAt:     res.RetiredAt.Format(time.RFC3339Nano),
+		SessionsEnded: res.SessionsEnded,
+	})
+}
+
+func (h *Handler) handleAdminMergeMachine(w http.ResponseWriter, r *http.Request) {
+	actor, id, ok := h.requireMachineActionUI(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		IntoID int64  `json:"into_id"`
+		Reason string `json:"reason"`
+	}
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	res, err := h.deps.UI.MergeMachine(r.Context(), actor, id, body.IntoID, body.Reason)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, machineMergedJSON{
+		OK:            true,
+		Machine:       res.Machine,
+		MergedInto:    res.MergedInto,
+		SessionsEnded: res.SessionsEnded,
+	})
+}
+
+func (h *Handler) handleUISetMachineChoice(w http.ResponseWriter, r *http.Request) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	var body struct {
+		MachineID     int64  `json:"machine_id"`
+		Kind          string `json:"kind"`
+		State         string `json:"state"`
+		Key           string `json:"key"`
+		ToolAccountID *int64 `json:"tool_account_id"`
+	}
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	res, err := h.deps.UI.SetMachineChoice(r.Context(), actor, uiapp.SetMachineChoiceParams{
+		MachineID:     body.MachineID,
+		Kind:          body.Kind,
+		State:         body.State,
+		Key:           body.Key,
+		ToolAccountID: body.ToolAccountID,
+	})
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if h.deps.NotifyMachineConfigChanged != nil {
+		h.deps.NotifyMachineConfigChanged(r.Context(), res.MachineID)
+	}
+	httpx.WriteJSON(w, http.StatusOK, machineChoiceJSON{
+		Machine:   res.Machine,
+		Kind:      domain.ChoiceKind(res.Kind),
+		Key:       res.Key,
+		State:     domain.ChoiceState(res.State),
+		DecidedAt: res.DecidedAt.Format(time.RFC3339Nano),
+	})
+}
+
+func (h *Handler) handleUIDismissMachineProject(w http.ResponseWriter, r *http.Request) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	var body struct {
+		MachineID int64  `json:"machine_id"`
+		Key       string `json:"key"`
+		Ignored   *bool  `json:"ignored"`
+	}
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	res, err := h.deps.UI.DismissMachineProject(r.Context(), actor, body.MachineID, body.Key, body.Ignored)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, machineProjectDismissedJSON{
+		Machine: res.Machine,
+		Key:     res.Key,
+		Ignored: res.Ignored,
+	})
+}

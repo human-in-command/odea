@@ -53,6 +53,23 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	// Unified UI SSE stream.
 	mux.HandleFunc("GET /api/v3/ui/events", h.HandleUIEvents)
 
+	// Presets, document actions, and forge aliases.
+	mux.HandleFunc("GET /api/v3/admin/presets", h.handleAdminListPresets)
+	mux.HandleFunc("POST /api/v3/admin/presets", h.handleAdminCreatePreset)
+	mux.HandleFunc("PATCH /api/v3/admin/presets/{preset_id}", h.handleAdminPatchPreset)
+	mux.HandleFunc("DELETE /api/v3/admin/presets/{preset_id}", h.handleAdminDeletePreset)
+	mux.HandleFunc("POST /api/v3/ui/documents/file", h.HandleUIFileDocuments)
+	mux.HandleFunc("POST /api/v3/ui/documents/unfile", h.handleUIUnfileDocuments)
+	mux.HandleFunc("POST /api/v3/ui/documents/new", h.handleUINewDocuments)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/visit", h.handleUIVisitDeck)
+	mux.HandleFunc("GET /api/v3/ui/forge-aliases", h.handleUIForgeAliases)
+	mux.HandleFunc("POST /api/v3/ui/forge-aliases", h.handleUICreateForgeAlias)
+	mux.HandleFunc("DELETE /api/v3/ui/forge-aliases/{alias_id}", h.handleUIDeleteForgeAlias)
+
+	h.registerActionRoutes(mux)
+	h.registerObjectActionRoutes(mux)
+	h.registerOrgAndAvailabilityRoutes(mux)
+
 	if h.deps.UI == nil {
 		return
 	}
