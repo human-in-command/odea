@@ -390,4 +390,89 @@ func TestForYouRepoApprovals(t *testing.T) {
 	if len(reposAfterExcludedRefusal) != 0 {
 		t.Fatalf("expected excluded repo NOT to re-surface after refusal, got %+v", reposAfterExcludedRefusal)
 	}
+
+	// 6. Propose a plain folder under trusted_root via POST /api/v3/projects/propose:
+	//    must persist state='detected', clear ignored_repositories, keep connector config
+	//    clean, surface in For You and Machines with requested_name, and remain idempotent
+	//    once confirmed.
+	resp, raw = rtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
+		"roots": map[string]string{"/srv/trusted": "confirmed"},
+	}, machHeaders)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("confirm root /srv/trusted status=%d body=%s", resp.StatusCode, string(raw))
+	}
+	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/projects/dismiss", map[string]any{
+		"machine_id": machineID,
+		"key":        "/srv/trusted/deep/plain-proj",
+		"ignored":    true,
+	}, opHeaders)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("dismiss plain-proj status=%d body=%s", resp.StatusCode, string(raw))
+	}
+
+	clk.now = clk.now.Add(2 * time.Minute)
+	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/projects/propose", map[string]any{
+		"path": "/srv/trusted/deep/plain-proj/",
+		"name": "Plain Proposal",
+	}, agentHeaders)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("propose plain-proj status=%d body=%s", resp.StatusCode, string(raw))
+	}
+	var propResp struct {
+		Status string  `json:"status"`
+		Key    string  `json:"key"`
+		Name   string  `json:"name"`
+		State  string  `json:"state"`
+		ReqAt  *string `json:"requested_at"`
+	}
+	if err := json.Unmarshal(raw, &propResp); err != nil {
+		t.Fatalf("decode propose response: %v", err)
+	}
+	if propResp.Status != "pending" || propResp.Key != "/srv/trusted/deep/plain-proj" || propResp.Name != "Plain Proposal" || propResp.State != "detected" || propResp.ReqAt == nil {
+		t.Fatalf("unexpected propose response: %+v", propResp)
+	}
+
+	select {
+	case ev := <-sub.Events():
+		if ev.Type != "repository.approval_requested" {
+			t.Fatalf("expected repository.approval_requested event, got %q", ev.Type)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatalf("timed out waiting for repository.approval_requested after propose")
+	}
+
+	// Connector config must not expose 'detected' state.
+	cfgResp, cfgRaw := rtJSON(t, srv, http.MethodGet, "/api/v3/connector/config", nil, machHeaders)
+	if cfgResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/v3/connector/config status=%d body=%s", cfgResp.StatusCode, string(cfgRaw))
+	}
+	if strings.Contains(string(cfgRaw), `"detected"`) {
+		t.Fatalf("connector config leaked 'detected' state: %s", string(cfgRaw))
+	}
+
+	// For You must surface the proposed plain folder with requested_name even under trusted_root.
+	_, reposAfterPropose := fetchForYou()
+	if len(reposAfterPropose) != 1 || reposAfterPropose[0]["key"] != "/srv/trusted/deep/plain-proj" || reposAfterPropose[0]["name"] != "Plain Proposal" {
+		t.Fatalf("unexpected For You repos after propose: %+v", reposAfterPropose)
+	}
+
+	// Confirming it transitions to already_confirmed idempotently.
+	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
+		"machine_id": machineID,
+		"kind":       "repository",
+		"key":        "/srv/trusted/deep/plain-proj",
+		"state":      "confirmed",
+	}, opHeaders)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("confirm proposed repo status=%d body=%s", resp.StatusCode, string(raw))
+	}
+	resp, raw = rtJSON(t, srv, http.MethodPost, "/api/v3/projects/propose", map[string]any{
+		"path": "/srv/trusted/deep/plain-proj",
+	}, agentHeaders)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("idempotent propose status=%d body=%s", resp.StatusCode, string(raw))
+	}
+	if err := json.Unmarshal(raw, &propResp); err != nil || propResp.Status != "already_confirmed" || propResp.State != "confirmed" {
+		t.Fatalf("expected already_confirmed/confirmed, got %+v (err=%v)", propResp, err)
+	}
 }

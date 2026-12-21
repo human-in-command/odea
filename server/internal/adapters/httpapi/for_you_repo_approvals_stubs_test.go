@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"time"
 
 	"odea/server/internal/domain"
 	machinesports "odea/server/internal/ports/machines"
@@ -47,4 +48,16 @@ func (f *fakeMachineRepo) ListIgnoredReposForMachines(context.Context, []int64) 
 
 func (f *fakeMachineRepo) ListInstallationsCapsForMachines(context.Context, []int64) ([]machinesports.MachineInstallationCapsRow, error) {
 	return nil, nil
+}
+
+func (f *fakeMachineRepo) IsLiaisonSession(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
+func (f *fakeMachineRepo) FindMachineByOwnerAndNameForProposal(context.Context, int64, string) (machinesports.ProposalMachineTarget, error) {
+	return machinesports.ProposalMachineTarget{}, domain.ErrNotFound
+}
+
+func (f *fakeMachineRepo) UpsertProposedRepositoryChoice(context.Context, int64, string, *string, time.Time, string) (machinesports.ProposedRepoUpsertResult, error) {
+	return machinesports.ProposedRepoUpsertResult{}, nil
 }

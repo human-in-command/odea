@@ -62,7 +62,7 @@ func (s *Service) GetConnectorConfig(ctx context.Context, actor domain.Actor) (C
 		Installations: installations,
 	}
 
-	for _, c := range domain.AlignChoiceSpellings(choices) {
+	for _, c := range domain.AlignChoiceSpellings(decidedInventoryChoices(choices)) {
 		state := normalizeChoiceState(c.State)
 		kind := normalizeChoiceKind(c.Kind)
 		switch kind {
@@ -83,14 +83,29 @@ func (s *Service) GetConnectorConfig(ctx context.Context, actor domain.Actor) (C
 	return view, nil
 }
 
+// decidedInventoryChoices keeps only choices with a terminal decision state
+// ('confirmed' or 'excluded'), filtering out pending 'detected' proposals so
+// apiv3.ChoiceState and connectorConfigVersion remain unaffected.
+func decidedInventoryChoices(choices []domain.InventoryChoice) []domain.InventoryChoice {
+	out := make([]domain.InventoryChoice, 0, len(choices))
+	for _, c := range choices {
+		switch normalizeChoiceState(c.State) {
+		case "confirmed", "excluded":
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // connectorConfigVersion identifies the choices of one machine. It depends on
 // their content alone, so it survives a server restart and a choice written
 // again unchanged; GET /api/v3/connector/config and GET
 // /api/v3/connector/actions must both serve it, or a connector would reread
 // its configuration at every poll.
 func connectorConfigVersion(choices []domain.InventoryChoice) string {
-	lines := make([]string, 0, len(choices))
-	for _, c := range domain.AlignChoiceSpellings(choices) {
+	decided := decidedInventoryChoices(choices)
+	lines := make([]string, 0, len(decided))
+	for _, c := range domain.AlignChoiceSpellings(decided) {
 		lines = append(lines, normalizeChoiceKind(c.Kind)+"|"+c.Key+"|"+normalizeChoiceState(c.State))
 	}
 	sort.Strings(lines)

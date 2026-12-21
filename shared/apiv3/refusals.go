@@ -201,9 +201,11 @@ const (
 	CodeEmptyHandoffNote        RefusalCode = "empty_handoff_note"
 	CodeWakeFinished            RefusalCode = "wake_finished"
 	CodeRepositoryExists        RefusalCode = "repository_exists"
+	CodeRepositoryExcluded      RefusalCode = "repository_excluded"
 	CodeRepositoryNotAllowed    RefusalCode = "repository_not_allowed"
 	CodeRepositoryNeedsApproval RefusalCode = "repository_needs_approval"
 	CodeRepositoryNotApproved   RefusalCode = "repository_not_approved"
+	CodeRepositoryOutsideRoots  RefusalCode = "repository_outside_roots"
 	CodeNotRepositorySession    RefusalCode = "not_repository_session"
 	CodeSheetPreflightFailed    RefusalCode = "sheet_preflight_failed"
 

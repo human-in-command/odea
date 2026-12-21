@@ -170,33 +170,42 @@ func (h *Handler) RecordRepositoryApprovalRefusal(
 		return
 	}
 
-	// Record in-memory so GET /api/v3/ui/for-you sees the refusal immediately
+	h.recordAndPublishRepoApprovalRequested(ctx, res.OwnerUserID, res.MachineID, res.MachineName, res.Key, res.Path, res.Name, res.Tool, res.RequestedAt)
+}
+
+func (h *Handler) recordAndPublishRepoApprovalRequested(
+	ctx context.Context,
+	ownerUserID, machineID int64,
+	machineName, key, rawPath, name, tool string,
+	requestedAt time.Time,
+) {
+	// Record in-memory so GET /api/v3/ui/for-you sees the request immediately
 	// even if no installation row exists yet for the tool.
 	h.refusedRepos.record(refusedRepoRecord{
-		machineID:   res.MachineID,
-		key:         res.Key,
-		path:        res.Path,
-		name:        res.Name,
-		tool:        res.Tool,
-		requestedAt: res.RequestedAt,
+		machineID:   machineID,
+		key:         key,
+		path:        rawPath,
+		name:        name,
+		tool:        tool,
+		requestedAt: requestedAt,
 	})
 
 	// Wake the owner's UI SSE stream so the approval card appears immediately.
 	if h.deps.EventBus != nil {
 		payload, _ := json.Marshal(repoApprovalRequestedEvent{
-			Machine:     res.MachineName,
-			Key:         res.Key,
-			Path:        res.Path,
-			Name:        res.Name,
-			Tool:        res.Tool,
-			RequestedAt: res.RequestedAt.Format(time.RFC3339Nano),
+			Machine:     machineName,
+			Key:         key,
+			Path:        rawPath,
+			Name:        name,
+			Tool:        tool,
+			RequestedAt: requestedAt.Format(time.RFC3339Nano),
 		})
-		ch := httpx.UIUserEventChannel(res.OwnerUserID)
+		ch := httpx.UIUserEventChannel(ownerUserID)
 		_ = h.deps.EventBus.Publish(ctx, ch, ports.Event{
 			Type:       "repository.approval_requested",
 			Channel:    ch,
 			Payload:    payload,
-			OccurredAt: res.RequestedAt,
+			OccurredAt: requestedAt,
 		})
 	}
 }

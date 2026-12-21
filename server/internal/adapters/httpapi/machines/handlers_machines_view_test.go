@@ -1,8 +1,14 @@
 package machines
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
+	"time"
+
+	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/domain"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 func TestCollectInstallationDeclPreservesMetadataAndKinds(t *testing.T) {
@@ -61,5 +67,72 @@ func TestCollectInstallationDeclPreservesMetadataAndKinds(t *testing.T) {
 	}
 	if out["odea/session.compact.trigger"].Kind != "unsupported" {
 		t.Errorf("compact.trigger kind = %v, want unsupported", out["odea/session.compact.trigger"])
+	}
+}
+
+func TestBuildMachineRepositories_DetectedProposalUnderTrustedRootAndBeyondDepth(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	reqName := "Deep Custom Name"
+	snap := machinesapp.MachinesOverviewSnapshot{
+		Machines: []machinesports.OverviewMachineRow{
+			{ID: 1, Name: "devbox", Kind: "machine", OwnerUserID: 7, OwnerLogin: "owner"},
+		},
+		Choices: []machinesports.MachineInventoryChoiceRow{
+			{MachineID: 1, Kind: "trusted_root", Key: "/srv/trusted", State: "confirmed"},
+			{
+				MachineID:     1,
+				Kind:          "repository",
+				Key:           "/srv/trusted/deep-proposal",
+				State:         "detected",
+				RequestedAt:   &now,
+				RequestedName: &reqName,
+			},
+		},
+	}
+	insts := []machinesports.OverviewInstallationRow{
+		{
+			ID:   11,
+			Tool: "claude-code",
+			Capabilities: []byte(`{"repositories":[
+				{"name":"auto-covered","path":"/srv/trusted/auto-covered"}
+			]}`),
+		},
+	}
+
+	idx := buildOverviewMachineIndexes(snap)
+	instRes := buildMachineInstallationsAndRepos(1, insts, idx)
+	h := &Handler{}
+	var machIdx *domain.ProjectIndex
+	reposOut, reposToCheck, missingRepos := h.buildMachineRepositories(
+		context.Background(),
+		7,
+		1,
+		domain.SpaceKeyAll,
+		instRes.reposByKey,
+		idx,
+		&machIdx,
+	)
+
+	if missingRepos != 0 {
+		t.Fatalf("missingRepos = %d, want 0", missingRepos)
+	}
+	if reposToCheck != 1 {
+		t.Fatalf("reposToCheck = %d, want 1 (undeclared detected proposal)", reposToCheck)
+	}
+	if len(reposOut) != 2 {
+		t.Fatalf("len(reposOut) = %d, want 2", len(reposOut))
+	}
+
+	byKey := make(map[string]machineRepositoryJSON, len(reposOut))
+	for _, r := range reposOut {
+		byKey[r.Key] = r
+	}
+	if auto := byKey["/srv/trusted/auto-covered"]; !auto.Checked || !auto.Declared {
+		t.Fatalf("auto-covered under trusted_root should stay checked=true declared=true: %+v", auto)
+	}
+	prop := byKey["/srv/trusted/deep-proposal"]
+	if prop.State != "detected" || prop.Checked || prop.Declared || prop.Name != reqName {
+		t.Fatalf("unexpected proposed repository view: %+v", prop)
 	}
 }

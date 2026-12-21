@@ -25,6 +25,15 @@ type repoApprovalFakeRepo struct {
 	inventoryChoices []machinesports.RepoApprovalInventoryChoiceRow
 	ignoredRows      []machinesports.MachineIgnoredRepoRow
 	installRows      []machinesports.MachineInstallationCapsRow
+	isLiaison        bool
+	isLiaisonErr     error
+	proposalTarget   machinesports.ProposalMachineTarget
+	proposalTargetEr error
+	upsertRes        machinesports.ProposedRepoUpsertResult
+	upsertErr        error
+	upsertCalls      int
+	lastUpsertKey    string
+	lastUpsertName   *string
 }
 
 func (f *repoApprovalFakeRepo) GetMachineOwnerUserID(_ context.Context, machineID int64) (int64, error) {
@@ -70,6 +79,40 @@ func (f *repoApprovalFakeRepo) ListIgnoredReposForMachines(context.Context, []in
 
 func (f *repoApprovalFakeRepo) ListInstallationsCapsForMachines(context.Context, []int64) ([]machinesports.MachineInstallationCapsRow, error) {
 	return f.installRows, nil
+}
+
+func (f *repoApprovalFakeRepo) IsLiaisonSession(context.Context, int64) (bool, error) {
+	return f.isLiaison, f.isLiaisonErr
+}
+
+func (f *repoApprovalFakeRepo) FindMachineByOwnerAndNameForProposal(context.Context, int64, string) (machinesports.ProposalMachineTarget, error) {
+	return f.proposalTarget, f.proposalTargetEr
+}
+
+func (f *repoApprovalFakeRepo) UpsertProposedRepositoryChoice(
+	_ context.Context,
+	_ int64,
+	canonicalKey string,
+	requestedName *string,
+	now time.Time,
+	_ string,
+) (machinesports.ProposedRepoUpsertResult, error) {
+	f.upsertCalls++
+	f.lastUpsertKey = canonicalKey
+	f.lastUpsertName = requestedName
+	if f.upsertErr != nil {
+		return machinesports.ProposedRepoUpsertResult{}, f.upsertErr
+	}
+	if f.upsertRes.State != "" {
+		return f.upsertRes, nil
+	}
+	ts := now
+	return machinesports.ProposedRepoUpsertResult{
+		Updated:       true,
+		State:         "detected",
+		RequestedAt:   &ts,
+		RequestedName: requestedName,
+	}, nil
 }
 
 func TestRecordRepositoryApprovalRefusal_SkipsConfirmedExcludedAndIgnored(t *testing.T) {
@@ -204,5 +247,52 @@ func TestListUnapprovedRepositories_MergesFiltersAndSorts(t *testing.T) {
 	}
 	if res.Candidates[0].Key != "/srv/refused" || res.Candidates[1].Key != "/srv/detected" || res.Candidates[2].Key != "/srv/zeta" {
 		t.Fatalf("unexpected candidate order: %+v", res.Candidates)
+	}
+}
+
+func TestListUnapprovedRepositories_TrustedRootAndRequestedName(t *testing.T) {
+	tReq := time.Date(2026, 4, 2, 9, 0, 0, 0, time.UTC)
+	customName := "Plain Folder Project"
+	repo := &repoApprovalFakeRepo{
+		ownedMachines: []machinesports.OwnedMachineNameRow{
+			{ID: 10, Name: "alpha"},
+		},
+		inventoryChoices: []machinesports.RepoApprovalInventoryChoiceRow{
+			{MachineID: 10, Kind: "trusted_root", Key: "/srv/trusted", State: "confirmed", DecidedAt: tReq},
+			{
+				MachineID:     10,
+				Kind:          "repository",
+				Key:           "/srv/trusted/requested-plain",
+				State:         "detected",
+				DecidedAt:     tReq,
+				RequestedAt:   &tReq,
+				RequestedName: &customName,
+			},
+		},
+		installRows: []machinesports.MachineInstallationCapsRow{
+			{
+				MachineID: 10,
+				Tool:      "codex",
+				Capabilities: []byte(`{"repositories":[
+					{"name":"unrequested-sub","path":"/srv/trusted/unrequested-sub"},
+					{"name":"requested-plain","path":"/srv/trusted/requested-plain"}
+				]}`),
+			},
+		},
+	}
+	svc := NewService(Stores{RepoApprovals: repo})
+	res := svc.ListUnapprovedRepositories(context.Background(), 1, nil)
+	if len(res.Candidates) != 1 {
+		t.Fatalf("expected 1 candidate (requested under trusted_root only), got %d: %+v", len(res.Candidates), res.Candidates)
+	}
+	got := res.Candidates[0]
+	if got.Key != "/srv/trusted/requested-plain" {
+		t.Fatalf("unexpected candidate key %q", got.Key)
+	}
+	if got.Name != customName {
+		t.Fatalf("expected requested_name %q, got %q", customName, got.Name)
+	}
+	if got.RequestedAt == nil || !got.RequestedAt.Equal(tReq) {
+		t.Fatalf("expected requested_at=%v, got %v", tReq, got.RequestedAt)
 	}
 }

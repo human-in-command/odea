@@ -2950,6 +2950,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/projects/propose:
+    post:
+      operationId: post_projects_propose
+      summary: Propose a repository or project directory for owner approval
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposeRepositoryIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachinesProposeRepositoryResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/projects/same:
     post:
       operationId: post_projects_same
@@ -17605,6 +17633,30 @@ components:
         - first_repository_id
         - second_repository_id
       title: DeclareSameIn
+    ProposeRepositoryIn:
+      properties:
+        path:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          title: Path
+        machine:
+          anyOf:
+            - type: string
+              maxLength: 63
+            - type: 'null'
+          title: Machine
+        name:
+          anyOf:
+            - type: string
+              maxLength: 200
+            - type: 'null'
+          title: Name
+      additionalProperties: false
+      type: object
+      required:
+        - path
+      title: ProposeRepositoryIn
     DelivererIn:
       properties:
         deliverer:
@@ -32831,6 +32883,42 @@ components:
             - subscription
         zdr:
           type: string
+    MachinesProposeRepositoryResponseJSON:
+      type: object
+      required:
+        - key
+        - machine
+        - machine_id
+        - name
+        - path
+        - requested_at
+        - state
+        - status
+      properties:
+        key:
+          type: string
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        name:
+          type: string
+        path:
+          type: string
+        requested_at:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - confirmed
+            - detected
+        status:
+          type: string
+          enum:
+            - already_confirmed
+            - pending
     MachinesToolAccountMachineEntryJSON:
       type: object
       required:
