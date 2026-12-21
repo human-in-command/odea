@@ -1,4 +1,4 @@
-package app
+package auth
 
 import (
 	"context"
@@ -14,6 +14,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
@@ -36,9 +37,9 @@ const (
 )
 
 var lanPrefixes = []netip.Prefix{
-	netip.MustParsePrefix("10.0.0.0/8"),
-	netip.MustParsePrefix("172.16.0.0/12"),
-	netip.MustParsePrefix("192.168.0.0/16"),
+	netip.PrefixFrom(netip.AddrFrom4([4]byte{10, 0, 0, 0}), 8),
+	netip.PrefixFrom(netip.AddrFrom4([4]byte{172, 16, 0, 0}), 12),
+	netip.PrefixFrom(netip.AddrFrom4([4]byte{192, 168, 0, 0}), 16),
 	netip.MustParsePrefix("127.0.0.0/8"),
 	netip.MustParsePrefix("169.254.0.0/16"),
 	netip.MustParsePrefix("100.64.0.0/10"),
@@ -69,38 +70,6 @@ func isLegacyShortCode(code string) bool {
 	return trimmed != "" && utf8.RuneCountInString(trimmed) < minCodeLength
 }
 
-// AuthCredentials carries raw transport-level authentication inputs extracted
-// from an incoming HTTP request.
-type AuthCredentials struct {
-	MachineToken      domain.RedactedString
-	SessionRef        string
-	InterfaceCookie   domain.RedactedString
-	HasInterfaceHdr   bool
-	GatewayToken      domain.RedactedString
-	RemoteIP          string
-	UserAgent         string
-	rawMachineToken   string
-	rawInterfaceToken string
-	rawGatewayToken   string
-}
-
-// NewAuthCredentials constructs AuthCredentials while keeping raw secrets
-// unexported for logging safety.
-func NewAuthCredentials(machineToken, sessionRef, interfaceCookie string, hasInterfaceHdr bool, gatewayToken, remoteIP, userAgent string) AuthCredentials {
-	return AuthCredentials{
-		MachineToken:      domain.RedactedString(machineToken),
-		SessionRef:        strings.TrimSpace(sessionRef),
-		InterfaceCookie:   domain.RedactedString(interfaceCookie),
-		HasInterfaceHdr:   hasInterfaceHdr,
-		GatewayToken:      domain.RedactedString(gatewayToken),
-		RemoteIP:          strings.TrimSpace(remoteIP),
-		UserAgent:         strings.TrimSpace(userAgent),
-		rawMachineToken:   strings.TrimSpace(machineToken),
-		rawInterfaceToken: strings.TrimSpace(interfaceCookie),
-		rawGatewayToken:   strings.TrimSpace(gatewayToken),
-	}
-}
-
 // SetupInput holds parameters for bootstrapping the first platform admin.
 type SetupInput struct {
 	Login            string
@@ -121,13 +90,23 @@ type SetupResult struct {
 	ExpiresAt    time.Time
 }
 
-// AuthService resolves request actors and handles initial setup and UI login.
-type AuthService struct {
+// Stores groups the auth domain repository ports used by Service.
+type Stores struct {
+	Users          authports.Users
+	Sessions       authports.Sessions
+	EmailAuth      authports.EmailAuth
+	Passkeys       authports.Passkeys
+	AdminTelemetry authports.AdminTelemetry
+	AdminRefusals  authports.AdminRefusals
+	Machines       authports.MachineTokenStore
+	SessionsLookup authports.SessionLookup
+	Gateways       authports.GatewayLookup
+}
+
+// Service resolves request actors and handles initial setup, UI login, passkeys, and admin telemetry.
+type Service struct {
 	tx        ports.TxManager
-	auth      ports.AuthRepository
-	machines  ports.MachineRepository
-	sessions  ports.SessionRepository
-	gateways  ports.GatewayRepository
+	stores    Stores
 	ephemeral ports.EphemeralStore
 	clock     ports.Clock
 
@@ -138,21 +117,15 @@ type AuthService struct {
 	memLimits map[string]ports.RateLimitState
 }
 
-// NewAuthService wires an AuthService with its required ports.
-func NewAuthService(
+// NewService wires an auth Service with its required ports.
+func NewService(
 	tx ports.TxManager,
-	auth ports.AuthRepository,
-	machines ports.MachineRepository,
-	sessions ports.SessionRepository,
-	gateways ports.GatewayRepository,
+	stores Stores,
 	clk ports.Clock,
-) *AuthService {
-	return &AuthService{
+) *Service {
+	return &Service{
 		tx:          tx,
-		auth:        auth,
-		machines:    machines,
-		sessions:    sessions,
-		gateways:    gateways,
+		stores:      stores,
 		clock:       clk,
 		lastTouched: make(map[int64]time.Time),
 		memLimits:   make(map[string]ports.RateLimitState),
@@ -161,13 +134,13 @@ func NewAuthService(
 
 // SetEphemeralStore attaches an optional EphemeralStore for distributed login
 // brute-force lockout tracking. When unset, an in-memory fallback is used.
-func (s *AuthService) SetEphemeralStore(ephemeral ports.EphemeralStore) {
+func (s *Service) SetEphemeralStore(ephemeral ports.EphemeralStore) {
 	s.ephemeral = ephemeral
 }
 
 // ResolveActor resolves transport credentials into a domain.Actor.
 // When no credential is present, ActorAnonymous is returned with a nil error.
-func (s *AuthService) ResolveActor(ctx context.Context, creds AuthCredentials) (domain.Actor, error) {
+func (s *Service) ResolveActor(ctx context.Context, creds authports.AuthCredentials) (domain.Actor, error) {
 	now := s.clock.Now().UTC()
 	if actor, handled, err := s.resolveGatewayActor(ctx, creds, now); handled || err != nil {
 		return actor, err
@@ -175,7 +148,7 @@ func (s *AuthService) ResolveActor(ctx context.Context, creds AuthCredentials) (
 	if actor, handled, err := s.resolveInterfaceActor(ctx, creds, now); handled || err != nil {
 		return actor, err
 	}
-	if creds.rawMachineToken != "" {
+	if creds.RawMachineToken() != "" {
 		return s.resolveMachineActor(ctx, creds, now)
 	}
 	return domain.Actor{Kind: domain.ActorAnonymous}, nil
@@ -185,12 +158,13 @@ func (s *AuthService) ResolveActor(ctx context.Context, creds AuthCredentials) (
 // precedence over ambient browser interface cookies so an authenticated
 // operator opening a guest gateway link is not rejected for missing
 // X-Odea-Interface.
-func (s *AuthService) resolveGatewayActor(ctx context.Context, creds AuthCredentials, now time.Time) (domain.Actor, bool, error) {
-	if creds.rawGatewayToken == "" {
+func (s *Service) resolveGatewayActor(ctx context.Context, creds authports.AuthCredentials, now time.Time) (domain.Actor, bool, error) {
+	rawGatewayToken := creds.RawGatewayToken()
+	if rawGatewayToken == "" {
 		return domain.Actor{}, false, nil
 	}
-	tokenHash := shared.SHA256Hex(creds.rawGatewayToken)
-	gw, err := s.gateways.GetGatewayByTokenHash(ctx, tokenHash)
+	tokenHash := shared.SHA256Hex(rawGatewayToken)
+	gw, err := s.stores.Gateways.GetGatewayByTokenHash(ctx, tokenHash)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Actor{}, true, domain.Unauthorized(
@@ -223,8 +197,9 @@ func (s *AuthService) resolveGatewayActor(ctx context.Context, creds AuthCredent
 	}, true, nil
 }
 
-func (s *AuthService) resolveInterfaceActor(ctx context.Context, creds AuthCredentials, now time.Time) (domain.Actor, bool, error) {
-	if creds.rawInterfaceToken == "" {
+func (s *Service) resolveInterfaceActor(ctx context.Context, creds authports.AuthCredentials, now time.Time) (domain.Actor, bool, error) {
+	rawInterfaceToken := creds.RawInterfaceToken()
+	if rawInterfaceToken == "" {
 		return domain.Actor{}, false, nil
 	}
 	if !creds.HasInterfaceHdr {
@@ -236,8 +211,8 @@ func (s *AuthService) resolveInterfaceActor(ctx context.Context, creds AuthCrede
 			"Reload the page.",
 		).WithDetails(map[string]any{"required_header": "X-Odea-Interface: 1"})
 	}
-	tokenHash := shared.SHA256Hex(creds.rawInterfaceToken)
-	uiSess, user, err := s.auth.GetUISessionByTokenHash(ctx, tokenHash)
+	tokenHash := shared.SHA256Hex(rawInterfaceToken)
+	uiSess, user, err := s.stores.Sessions.GetUISessionByTokenHash(ctx, tokenHash)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Actor{}, true, domain.Unauthorized(
@@ -270,9 +245,9 @@ func (s *AuthService) resolveInterfaceActor(ctx context.Context, creds AuthCrede
 	}, true, nil
 }
 
-func (s *AuthService) resolveMachineActor(ctx context.Context, creds AuthCredentials, now time.Time) (domain.Actor, error) {
-	tokenHash := shared.SHA256Hex(creds.rawMachineToken)
-	machine, tok, owner, err := s.machines.GetMachineByTokenHash(ctx, tokenHash)
+func (s *Service) resolveMachineActor(ctx context.Context, creds authports.AuthCredentials, now time.Time) (domain.Actor, error) {
+	tokenHash := shared.SHA256Hex(creds.RawMachineToken())
+	machine, tok, owner, err := s.stores.Machines.GetMachineByTokenHash(ctx, tokenHash)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Actor{}, domain.Unauthorized(
@@ -308,7 +283,7 @@ func (s *AuthService) resolveMachineActor(ctx context.Context, creds AuthCredent
 	}
 
 	// Best-effort usage touch; failure should not block the request.
-	_ = s.machines.TouchMachineToken(ctx, tok.ID, creds.RemoteIP, now)
+	_ = s.stores.Machines.TouchMachineToken(ctx, tok.ID, creds.RemoteIP, now)
 
 	actor := domain.Actor{
 		Kind:               domain.ActorMachine,
@@ -326,7 +301,7 @@ func (s *AuthService) resolveMachineActor(ctx context.Context, creds AuthCredent
 	return s.attachResolvedSession(ctx, creds, machine, actor, now)
 }
 
-func (s *AuthService) attachResolvedSession(ctx context.Context, creds AuthCredentials, machine domain.Machine, actor domain.Actor, now time.Time) (domain.Actor, error) {
+func (s *Service) attachResolvedSession(ctx context.Context, creds authports.AuthCredentials, machine domain.Machine, actor domain.Actor, now time.Time) (domain.Actor, error) {
 	sessDetail, err := s.resolveSessionRef(ctx, creds.SessionRef)
 	if err != nil {
 		return domain.Actor{}, err
@@ -347,7 +322,7 @@ func (s *AuthService) attachResolvedSession(ctx context.Context, creds AuthCrede
 	}
 	// Best-effort debounced last_seen_at refresh so active sessions do not silently expire.
 	if s.shouldTouchSession(sessDetail.ID, sessDetail.LastSeenAt, now) {
-		_ = s.sessions.TouchSession(ctx, sessDetail.ID, now)
+		_ = s.stores.SessionsLookup.TouchSession(ctx, sessDetail.ID, now)
 	}
 	actor.Kind = domain.ActorSession
 	actor.SessionID = sessDetail.ID
@@ -359,7 +334,7 @@ func (s *AuthService) attachResolvedSession(ctx context.Context, creds AuthCrede
 	return actor, nil
 }
 
-func (s *AuthService) isValidRotationOverlap(ctx context.Context, machineID int64, tok domain.MachineToken, now time.Time) bool {
+func (s *Service) isValidRotationOverlap(ctx context.Context, machineID int64, tok domain.MachineToken, now time.Time) bool {
 	if tok.RevokedAt == nil || !now.Before(tok.RevokedAt.Add(rotatedTokenGracePeriod)) {
 		return false
 	}
@@ -369,17 +344,17 @@ func (s *AuthService) isValidRotationOverlap(ctx context.Context, machineID int6
 		if err != nil || successorID <= 0 {
 			return false
 		}
-		active, err := s.machines.IsMachineTokenActive(ctx, machineID, successorID)
+		active, err := s.stores.Machines.IsMachineTokenActive(ctx, machineID, successorID)
 		return err == nil && active
 	}
 	if tok.RevokedReason == "rotated" {
-		active, err := s.machines.HasActiveMachineToken(ctx, machineID)
+		active, err := s.stores.Machines.HasActiveMachineToken(ctx, machineID)
 		return err == nil && active
 	}
 	return false
 }
 
-func (s *AuthService) shouldTouchSession(sessionID int64, dbLastSeen, now time.Time) bool {
+func (s *Service) shouldTouchSession(sessionID int64, dbLastSeen, now time.Time) bool {
 	if !dbLastSeen.IsZero() && now.Sub(dbLastSeen) < sessionTouchDebounce {
 		return false
 	}
@@ -406,10 +381,10 @@ func (s *AuthService) shouldTouchSession(sessionID int64, dbLastSeen, now time.T
 	return true
 }
 
-func (s *AuthService) resolveSessionRef(ctx context.Context, ref string) (domain.SessionDetail, error) {
+func (s *Service) resolveSessionRef(ctx context.Context, ref string) (domain.SessionDetail, error) {
 	// Resolve by session code first: random 5-character codes can consist solely
 	// of digits (2-9), which would otherwise be misread as a numeric session ID.
-	detail, err := s.sessions.GetSessionByCode(ctx, ref)
+	detail, err := s.stores.SessionsLookup.GetSessionByCode(ctx, ref)
 	if err == nil {
 		return detail, nil
 	}
@@ -417,7 +392,7 @@ func (s *AuthService) resolveSessionRef(ctx context.Context, ref string) (domain
 		return domain.SessionDetail{}, fmt.Errorf("resolve session code %q: %w", ref, err)
 	}
 	if id, parseErr := strconv.ParseInt(ref, 10, 64); parseErr == nil && id > 0 {
-		detail, err := s.sessions.GetSessionByID(ctx, id)
+		detail, err := s.stores.SessionsLookup.GetSessionByID(ctx, id)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.SessionDetail{}, domain.Unauthorized(
@@ -439,7 +414,7 @@ func (s *AuthService) resolveSessionRef(ctx context.Context, ref string) (domain
 
 // Setup bootstraps the first platform administrator, default organization,
 // default team, personal code auth factor, and initial UI session cookie.
-func (s *AuthService) Setup(ctx context.Context, in SetupInput) (SetupResult, error) {
+func (s *Service) Setup(ctx context.Context, in SetupInput) (SetupResult, error) {
 	login, email, displayName, orgName, err := validateSetupInput(in)
 	if err != nil {
 		return SetupResult{}, err
@@ -487,7 +462,7 @@ func validateSetupInput(in SetupInput) (string, string, string, string, error) {
 	return login, email, displayName, orgName, nil
 }
 
-func (s *AuthService) runSetupTx(ctx context.Context, in SetupInput, login, email, displayName, orgName string, codeFactor []byte, rawCookie string, now, expiresAt time.Time) (SetupResult, error) {
+func (s *Service) runSetupTx(ctx context.Context, in SetupInput, login, email, displayName, orgName string, codeFactor []byte, rawCookie string, now, expiresAt time.Time) (SetupResult, error) {
 	var res SetupResult
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		r, txErr := s.setupInitialAdminInTx(txCtx, in, login, email, displayName, orgName, codeFactor, rawCookie, now, expiresAt)
@@ -500,8 +475,8 @@ func (s *AuthService) runSetupTx(ctx context.Context, in SetupInput, login, emai
 	return res, nil
 }
 
-func (s *AuthService) setupInitialAdminInTx(txCtx context.Context, in SetupInput, login, email, displayName, orgName string, codeFactor []byte, rawCookie string, now, expiresAt time.Time) (SetupResult, error) {
-	count, err := s.auth.CountUsers(txCtx)
+func (s *Service) setupInitialAdminInTx(txCtx context.Context, in SetupInput, login, email, displayName, orgName string, codeFactor []byte, rawCookie string, now, expiresAt time.Time) (SetupResult, error) {
+	count, err := s.stores.Users.CountUsers(txCtx)
 	if err != nil {
 		return SetupResult{}, err
 	}
@@ -512,7 +487,7 @@ func (s *AuthService) setupInitialAdminInTx(txCtx context.Context, in SetupInput
 			"Sign in with an existing administrator account instead.",
 		)
 	}
-	user, err := s.auth.CreateUser(txCtx, domain.User{
+	user, err := s.stores.Users.CreateUser(txCtx, domain.User{
 		Login:         login,
 		DisplayName:   displayName,
 		Email:         email,
@@ -522,24 +497,24 @@ func (s *AuthService) setupInitialAdminInTx(txCtx context.Context, in SetupInput
 	if err != nil {
 		return SetupResult{}, err
 	}
-	org, err := s.auth.CreateOrganization(txCtx, orgName)
+	org, err := s.stores.Users.CreateOrganization(txCtx, orgName)
 	if err != nil {
 		return SetupResult{}, err
 	}
-	if err := s.auth.CreateMembership(txCtx, org.ID, user.ID, "owner"); err != nil {
+	if err := s.stores.Users.CreateMembership(txCtx, org.ID, user.ID, "owner"); err != nil {
 		return SetupResult{}, err
 	}
-	team, err := s.auth.CreateTeam(txCtx, org.ID, "General", true)
+	team, err := s.stores.Users.CreateTeam(txCtx, org.ID, "General", true)
 	if err != nil {
 		return SetupResult{}, err
 	}
-	if err := s.auth.AddTeamMember(txCtx, team.ID, user.ID); err != nil {
+	if err := s.stores.Users.AddTeamMember(txCtx, team.ID, user.ID); err != nil {
 		return SetupResult{}, err
 	}
-	if err := s.auth.UpsertCodeAuthFactor(txCtx, user.ID, codeFactor); err != nil {
+	if err := s.stores.Sessions.UpsertCodeAuthFactor(txCtx, user.ID, codeFactor); err != nil {
 		return SetupResult{}, err
 	}
-	if err := s.auth.CreateUISession(txCtx, domain.UISession{
+	if err := s.stores.Sessions.CreateUISession(txCtx, domain.UISession{
 		TokenHash: shared.SHA256Hex(rawCookie),
 		UserID:    user.ID,
 		ShortCode: false,
@@ -548,7 +523,7 @@ func (s *AuthService) setupInitialAdminInTx(txCtx context.Context, in SetupInput
 	}); err != nil {
 		return SetupResult{}, err
 	}
-	_ = s.auth.RecordUILogin(txCtx, &user.ID, true, in.RemoteIP, ClassifyOrigin(in.RemoteIP), in.UserAgent, "code")
+	_ = s.stores.Sessions.RecordUILogin(txCtx, &user.ID, true, in.RemoteIP, ClassifyOrigin(in.RemoteIP), in.UserAgent, "code")
 	return SetupResult{
 		User:         user,
 		Organization: org,

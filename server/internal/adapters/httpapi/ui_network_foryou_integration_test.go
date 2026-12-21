@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -46,12 +47,22 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     ephemeral,
-		Version:       "test",
-		Clock:         clk,
-		Logger:        logger,
-		DBReady:       true,
-		Auth:          app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk),
+		Ephemeral: ephemeral,
+		Version:   "test",
+		Clock:     clk,
+		Logger:    logger,
+		DBReady:   true,
+		Auth: authapp.NewService(txMgr, authapp.Stores{
+			Users:          authRepo,
+			Sessions:       authRepo,
+			EmailAuth:      authRepo,
+			Passkeys:       authRepo,
+			AdminTelemetry: authRepo,
+			AdminRefusals:  authRepo,
+			Machines:       machineRepo,
+			SessionsLookup: sessionRepo,
+			Gateways:       gatewayRepo,
+		}, clk),
 		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk),
 		Machines:      app.NewMachineService(machineRepo),
 		Sessions:      app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
@@ -261,12 +272,22 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		Ephemeral:     ephemeral,
-		Version:       "test",
-		Clock:         clk,
-		Logger:        logger,
-		DBReady:       true,
-		Auth:          app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk),
+		Ephemeral: ephemeral,
+		Version:   "test",
+		Clock:     clk,
+		Logger:    logger,
+		DBReady:   true,
+		Auth: authapp.NewService(txMgr, authapp.Stores{
+			Users:          authRepo,
+			Sessions:       authRepo,
+			EmailAuth:      authRepo,
+			Passkeys:       authRepo,
+			AdminTelemetry: authRepo,
+			AdminRefusals:  authRepo,
+			Machines:       machineRepo,
+			SessionsLookup: sessionRepo,
+			Gateways:       gatewayRepo,
+		}, clk),
 		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk),
 		Machines:      app.NewMachineService(machineRepo),
 		Sessions:      sessSvc,

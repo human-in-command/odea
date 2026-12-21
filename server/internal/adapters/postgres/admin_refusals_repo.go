@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 )
 
-var _ ports.AdminRefusalsRepository = (*AuthRepo)(nil)
+var _ authports.AdminRefusals = (*AuthRepo)(nil)
 
-func (r *AuthRepo) ListAuthRefusals(ctx context.Context, limit, offset int) ([]ports.AuthRefusalRow, int64, error) {
+func (r *AuthRepo) ListAuthRefusals(ctx context.Context, limit, offset int) ([]authports.AuthRefusalRow, int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var total int64
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM auth_refusals`).Scan(&total); err != nil {
@@ -27,9 +27,9 @@ func (r *AuthRepo) ListAuthRefusals(ctx context.Context, limit, offset int) ([]p
 		return nil, 0, fmt.Errorf("query auth refusals: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.AuthRefusalRow
+	var out []authports.AuthRefusalRow
 	for rows.Next() {
-		var row ports.AuthRefusalRow
+		var row authports.AuthRefusalRow
 		if err := rows.Scan(&row.Reason, &row.Subject, &row.SourceIP, &row.FirstAt, &row.LastAt, &row.Count); err != nil {
 			return nil, 0, fmt.Errorf("scan auth refusal: %w", err)
 		}
@@ -43,7 +43,7 @@ func (r *AuthRepo) ListAuthRefusals(ctx context.Context, limit, offset int) ([]p
 
 // writeRefusalQuery builds the WHERE clause of the refused writes read, its arguments and
 // the arguments with the page bounds appended.
-func writeRefusalQuery(f ports.WriteRefusalFilter, limit, offset int) (string, []any, []any) {
+func writeRefusalQuery(f authports.WriteRefusalFilter, limit, offset int) (string, []any, []any) {
 	where := []string{"1=1"}
 	args := make([]any, 0, 4)
 	if f.Code != "" {
@@ -59,7 +59,7 @@ func writeRefusalQuery(f ports.WriteRefusalFilter, limit, offset int) (string, [
 	return whereClause, args, queryArgs
 }
 
-func (r *AuthRepo) ListWriteRefusals(ctx context.Context, f ports.WriteRefusalFilter, limit, offset int) ([]ports.WriteRefusalRow, int64, error) {
+func (r *AuthRepo) ListWriteRefusals(ctx context.Context, f authports.WriteRefusalFilter, limit, offset int) ([]authports.WriteRefusalRow, int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	whereClause, args, queryArgs := writeRefusalQuery(f, limit, offset)
 	var total int64
@@ -77,9 +77,9 @@ func (r *AuthRepo) ListWriteRefusals(ctx context.Context, f ports.WriteRefusalFi
 		return nil, 0, fmt.Errorf("query write refusals: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.WriteRefusalRow
+	var out []authports.WriteRefusalRow
 	for rows.Next() {
-		var row ports.WriteRefusalRow
+		var row authports.WriteRefusalRow
 		if err := rows.Scan(&row.ID, &row.At, &row.SessionID, &row.AgentID, &row.ThreadID, &row.Operation, &row.Status, &row.Code, &row.UserAgent); err != nil {
 			return nil, 0, fmt.Errorf("scan write refusal: %w", err)
 		}

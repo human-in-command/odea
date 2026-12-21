@@ -22,6 +22,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -907,7 +908,15 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 	}
 
 	bus := newMemEventBus()
-	authSvc := app.NewAuthService(noopTxManager{}, authRepo, machineRepo, nil, nil, clk)
+	authSvc := authapp.NewService(noopTxManager{}, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+	}, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-v3")
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 

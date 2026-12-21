@@ -1,4 +1,4 @@
-package app
+package auth
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
 )
 
@@ -19,8 +20,8 @@ func (c fixedAuthClock) Now() time.Time { return c.now }
 func TestResolveActorCookieWithoutInterfaceHeaderTellsToReload(t *testing.T) {
 	t.Parallel()
 
-	svc := NewAuthService(nil, nil, nil, nil, nil, fixedAuthClock{now: time.Unix(1_700_000_000, 0)})
-	creds := NewAuthCredentials("", "", "cookie-value", false, "", "", "")
+	svc := NewService(nil, Stores{}, fixedAuthClock{now: time.Unix(1_700_000_000, 0)})
+	creds := authports.NewAuthCredentials("", "", "cookie-value", false, "", "", "")
 
 	_, err := svc.ResolveActor(context.Background(), creds)
 

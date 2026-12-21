@@ -42,10 +42,16 @@ type ExchangeTokenResult struct {
 	Replaced bool
 }
 
+// UserLookup resolves user records by ID or login for enrollment and messaging authorization.
+type UserLookup interface {
+	GetUserByID(ctx context.Context, id int64) (domain.User, error)
+	GetUserByLogin(ctx context.Context, login string) (domain.User, error)
+}
+
 // EnrollmentService manages the machine device-flow enrollment lifecycle.
 type EnrollmentService struct {
 	tx       ports.TxManager
-	auth     ports.AuthRepository
+	auth     UserLookup
 	machines ports.MachineRepository
 	clock    ports.Clock
 }
@@ -53,7 +59,7 @@ type EnrollmentService struct {
 // NewEnrollmentService wires an EnrollmentService with its required ports.
 func NewEnrollmentService(
 	tx ports.TxManager,
-	auth ports.AuthRepository,
+	auth UserLookup,
 	machines ports.MachineRepository,
 	clk ports.Clock,
 ) *EnrollmentService {

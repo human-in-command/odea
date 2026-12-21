@@ -9,8 +9,7 @@ func (rt *Router) registerObjectActionRoutes() {
 	rt.mux.HandleFunc("POST /api/v3/enroll/installation/verify", rt.handleVerifyEnrollInstallation)
 	rt.mux.HandleFunc("POST /api/v3/connector/revoke", rt.handleConnectorRevoke)
 
-	// Caller identity and single request detail.
-	rt.mux.HandleFunc("GET /api/v3/me", rt.handleGetMe)
+	// Single request detail.
 	rt.mux.HandleFunc("GET /api/v3/requests/{message_id}", rt.handleGetRequest)
 	rt.mux.HandleFunc("GET /api/v3/ui/requests/{message_id}", rt.handleGetRequest)
 

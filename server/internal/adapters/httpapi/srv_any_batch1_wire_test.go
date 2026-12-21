@@ -109,16 +109,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 		}
 	})
 
-	t.Run("adminConsoleMachineJSON, installationVerify, joinRejected, workingThreadState", func(t *testing.T) {
-		gotMach, err := json.Marshal(adminConsoleMachineJSON{Name: "m1", OwnerLogin: "alice", OwnerName: "Alice", Online: false, Retired: false, LastSeenAt: nil})
-		if err != nil {
-			t.Fatal(err)
-		}
-		wantMach := `{"name":"m1","owner_login":"alice","owner_name":"Alice","online":false,"retired":false,"last_seen_at":null}`
-		if string(gotMach) != wantMach {
-			t.Fatalf("got %s, want %s", gotMach, wantMach)
-		}
-
+	t.Run("installationVerify, joinRejected, workingThreadState", func(t *testing.T) {
 		gotVer, err := json.Marshal(apiv3.InstallationVerifyResponse{State: "merged", MergedInto: httpx.PtrOf("m2")})
 		if err != nil {
 			t.Fatal(err)

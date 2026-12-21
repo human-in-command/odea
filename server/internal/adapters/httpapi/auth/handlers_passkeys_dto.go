@@ -1,4 +1,4 @@
-package httpapi
+package auth
 
 type passkeyLoginOptionsResponseJSON struct {
 	Ceremony string                  `json:"ceremony"`

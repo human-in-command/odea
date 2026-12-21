@@ -1,4 +1,4 @@
-package httpapi
+package auth
 
 import (
 	"net/http"
@@ -22,10 +22,10 @@ type callerMeResponse struct {
 	UserID    int64            `json:"user_id"`
 }
 
-func (rt *Router) handleGetMe(w http.ResponseWriter, r *http.Request) {
+func (h *handler) handleGetMe(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(w, r, h.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, callerMeResponse{

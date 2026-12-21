@@ -12,7 +12,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 )
 
 // A version published for some machines first: each of them reads its own name in the
@@ -22,8 +22,18 @@ func TestManifestMachinesByReader(t *testing.T) {
 	laptop := enrollLaunchScopeMachine(t, h, "laptop")
 	_, code := h.declareSession(t, "claude-code", "worker", "", "/srv/a", "")
 	dir := t.TempDir()
-	auth := app.NewAuthService(postgres.NewTxManager(h.pool), postgres.NewAuthRepo(h.pool), postgres.NewMachineRepo(h.pool),
-		postgres.NewSessionRepo(h.pool), postgres.NewGatewayRepo(h.pool), h.clk)
+	authRepo := postgres.NewAuthRepo(h.pool)
+	auth := authapp.NewService(postgres.NewTxManager(h.pool), authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       postgres.NewMachineRepo(h.pool),
+		SessionsLookup: postgres.NewSessionRepo(h.pool),
+		Gateways:       postgres.NewGatewayRepo(h.pool),
+	}, h.clk)
 	handler := httpapi.NewRouter(httpapi.Dependencies{Auth: auth, Clock: h.clk, BinariesDir: dir})
 
 	publish := func(machines string) {

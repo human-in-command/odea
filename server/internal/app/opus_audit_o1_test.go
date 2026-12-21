@@ -14,9 +14,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/adapters/postgres"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 	"odea/server/internal/testpg"
 )
 
@@ -506,7 +508,17 @@ func TestAuthServiceRefreshesSessionLastSeenDebouncedPostgres(t *testing.T) {
 	machRepo := postgres.NewMachineRepo(pool)
 	sessRepo := postgres.NewSessionRepo(pool)
 	gwRepo := postgres.NewGatewayRepo(pool)
-	authSvc := NewAuthService(txMgr, authRepo, machRepo, sessRepo, gwRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machRepo,
+		SessionsLookup: sessRepo,
+		Gateways:       gwRepo,
+	}, clk)
 
 	var userID, machineID, agentID, sessionID int64
 	if err := pool.QueryRow(ctx, `
@@ -547,7 +559,7 @@ func TestAuthServiceRefreshesSessionLastSeenDebouncedPostgres(t *testing.T) {
 		t.Fatalf("insert session: %v", err)
 	}
 
-	actor, err := authSvc.ResolveActor(ctx, NewAuthCredentials(rawTok, code, "", false, "", "127.0.0.1", "test"))
+	actor, err := authSvc.ResolveActor(ctx, authports.NewAuthCredentials(rawTok, code, "", false, "", "127.0.0.1", "test"))
 	if err != nil {
 		t.Fatalf("ResolveActor: %v", err)
 	}

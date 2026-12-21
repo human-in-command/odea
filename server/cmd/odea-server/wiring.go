@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/adapters/valkey"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	incidentsapp "odea/server/internal/app/incidents"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
@@ -170,7 +171,7 @@ func newRepositories(pool *pgxpool.Pool) repositories {
 
 // services groups the application services the HTTP layer and the worker use.
 type services struct {
-	auth          *app.AuthService
+	auth          *authapp.Service
 	enrollment    *app.EnrollmentService
 	machines      *app.MachineService
 	sessions      *app.SessionService
@@ -190,7 +191,17 @@ type stores struct {
 }
 
 func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) services {
-	authSvc := app.NewAuthService(repos.txMgr, repos.auth, repos.machine, repos.session, repos.gateway, clk)
+	authSvc := authapp.NewService(repos.txMgr, authapp.Stores{
+		Users:          repos.auth,
+		Sessions:       repos.auth,
+		EmailAuth:      repos.auth,
+		Passkeys:       repos.auth,
+		AdminTelemetry: repos.auth,
+		AdminRefusals:  repos.auth,
+		Machines:       repos.machine,
+		SessionsLookup: repos.session,
+		Gateways:       repos.gateway,
+	}, clk)
 	enrollSvc := app.NewEnrollmentService(repos.txMgr, repos.auth, repos.machine, clk)
 	machineSvc := app.NewMachineService(repos.machine)
 	sessionSvc := app.NewSessionService(repos.txMgr, repos.session, st.ephemeral, clk, ServerVersion)
