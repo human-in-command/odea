@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"odea/server/models"
 )
@@ -405,5 +406,138 @@ func TestCatalogZeroOverrideParity(t *testing.T) {
 		if got, want := cat.CanonicalModelID(id), CanonicalModelID(id); got != want {
 			t.Errorf("CanonicalModelID(%q) = %q, want %q", id, got, want)
 		}
+	}
+}
+
+func TestCatalogQuotaReadIntervalAndToolMetadata(t *testing.T) {
+	t.Parallel()
+
+	cat := ShippedModelCatalog()
+	high5h := 75.0
+	low5h := 25.0
+
+	if got := cat.QuotaReadInterval("anthropic", &high5h); got != 30*time.Minute {
+		t.Errorf("anthropic high5h = %v, want 30m", got)
+	}
+	if got := cat.QuotaReadInterval("zai", &low5h); got != 15*time.Minute {
+		t.Errorf("zai low5h = %v, want 15m", got)
+	}
+	if got := cat.QuotaReadInterval("zai", &high5h); got != 5*time.Minute {
+		t.Errorf("zai high5h = %v, want 5m", got)
+	}
+	if got := cat.QuotaReadInterval("openrouter", nil); got != 5*time.Minute {
+		t.Errorf("openrouter nil = %v, want 5m", got)
+	}
+	if got := cat.QuotaReadInterval("OpenRouter", &low5h); got != 5*time.Minute {
+		t.Errorf("OpenRouter low5h = %v, want 5m", got)
+	}
+	if got := cat.QuotaReadInterval("unknown-provider", &low5h); got != 15*time.Minute {
+		t.Errorf("unknown provider low5h = %v, want 15m", got)
+	}
+	if got := cat.QuotaReadInterval("unknown-provider", &high5h); got != 5*time.Minute {
+		t.Errorf("unknown provider high5h = %v, want 5m", got)
+	}
+
+	engineCases := map[string]string{
+		"":            "?",
+		"claude-code": "claude",
+		"claude":      "claude",
+		"gemini":      "gemini",
+		"codex":       "gpt",
+		"zcode":       "glm",
+		"cursor":      "cursor",
+		"opencode":    "openrouter",
+		"pi":          "openrouter",
+		"dsh":         "openrouter",
+		"vibe":        "mistral",
+		"grok":        "xai",
+		"custom-tool": "custom-tool",
+	}
+	for tool, want := range engineCases {
+		if got := cat.ToolEngine(tool); got != want {
+			t.Errorf("ToolEngine(%q) = %q, want %q", tool, got, want)
+		}
+	}
+
+	familyCases := map[string]string{
+		"":            "",
+		"claude-code": "claude",
+		"claude":      "claude",
+		"codex":       "codex",
+		"cursor":      "cursor",
+		"cursor-ide":  "cursor",
+		"gemini":      "gemini",
+		"zcode":       "zcode",
+		"opencode":    "opencode",
+	}
+	for tool, want := range familyCases {
+		if got := cat.ToolFamily(tool); got != want {
+			t.Errorf("ToolFamily(%q) = %q, want %q", tool, got, want)
+		}
+	}
+
+	if got := NormalizeMetricNature("", "cursor-agent"); got != MetricNatureCumulative {
+		t.Errorf("NormalizeMetricNature('', cursor-agent) = %q, want cumulative", got)
+	}
+	if got := NormalizeMetricNature("", "codex"); got != MetricNatureCumulative {
+		t.Errorf("NormalizeMetricNature('', codex) = %q, want cumulative", got)
+	}
+	if got := NormalizeMetricNature("", "claude-code"); got != MetricNatureFill {
+		t.Errorf("NormalizeMetricNature('', claude-code) = %q, want fill", got)
+	}
+	if got := NormalizeMetricNature("remplissage", "codex"); got != MetricNatureFill {
+		t.Errorf("NormalizeMetricNature(remplissage, codex) = %q, want fill", got)
+	}
+
+	fsys := fstest.MapFS{
+		"catalog/providers.json": &fstest.MapFile{Data: []byte(`{
+			"schema_version": 1,
+			"providers": {
+				"fixedprov": {
+					"display_name": "Fixed Prov",
+					"quota_read_interval_s": 1200
+				},
+				"accelprov": {
+					"display_name": "Accel Prov",
+					"quota_read_interval_s": 600,
+					"quota_read_fast_interval_s": 120
+				}
+			}
+		}`)},
+		"catalog/tools.json": &fstest.MapFile{Data: []byte(`{
+			"schema_version": 1,
+			"tools": {
+				"customcli": {
+					"display_name": "Custom CLI",
+					"family": "customfam",
+					"engine": "customeng",
+					"native_provider": "fixedprov",
+					"aliases": ["ccli"],
+					"default_metric_nature": "cumulative"
+				}
+			}
+		}`)},
+	}
+	customCat, problems := LoadModelCatalogFromFS(fsys)
+	if len(problems) != 0 {
+		t.Fatalf("LoadModelCatalogFromFS problems: %v", problems)
+	}
+	if got := customCat.QuotaReadInterval("fixedprov", &high5h); got != 20*time.Minute {
+		t.Errorf("fixedprov without fast interval = %v, want 20m", got)
+	}
+	if got := customCat.QuotaReadInterval("accelprov", &low5h); got != 10*time.Minute {
+		t.Errorf("accelprov low5h = %v, want 10m", got)
+	}
+	if got := customCat.QuotaReadInterval("accelprov", &high5h); got != 2*time.Minute {
+		t.Errorf("accelprov high5h = %v, want 2m", got)
+	}
+	if got := customCat.ToolEngine("ccli"); got != "customeng" {
+		t.Errorf("custom ToolEngine(ccli) = %q, want customeng", got)
+	}
+	if got := customCat.ToolFamily("ccli"); got != "customfam" {
+		t.Errorf("custom ToolFamily(ccli) = %q, want customfam", got)
+	}
+	if got := customCat.ToolMetricNature("ccli"); got != MetricNatureCumulative {
+		t.Errorf("custom ToolMetricNature(ccli) = %q, want cumulative", got)
 	}
 }

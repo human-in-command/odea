@@ -131,18 +131,19 @@ type CatalogOfferPolicy struct {
 
 // ProviderSpec holds metadata and policies owned by an AI provider.
 type ProviderSpec struct {
-	DisplayName          string              `json:"display_name"`
-	CautionFactor        float64             `json:"caution_factor,omitempty"`
-	QuotaReadIntervalS   int                 `json:"quota_read_interval_s,omitempty"`
-	PrimaryQuotaWindow   *CatalogQuotaWindow `json:"primary_quota_window,omitempty"`
-	ScopeOrder           []string            `json:"scope_order,omitempty"`
-	DefaultScope         string              `json:"default_scope,omitempty"`
-	MaxGuardPolicy       MaxGuardPolicy      `json:"max_guard_policy,omitempty"`
-	MaxGuardPrefixes     []string            `json:"max_guard_prefixes,omitempty"`
-	MaxGuardVendorTokens []string            `json:"max_guard_vendor_tokens,omitempty"`
-	BelowMaxFamilies     []string            `json:"below_max_families,omitempty"`
-	OfferPolicy          *CatalogOfferPolicy `json:"offer_policy,omitempty"`
-	Disabled             bool                `json:"disabled,omitempty"`
+	DisplayName            string              `json:"display_name"`
+	CautionFactor          float64             `json:"caution_factor,omitempty"`
+	QuotaReadIntervalS     int                 `json:"quota_read_interval_s,omitempty"`
+	QuotaReadFastIntervalS int                 `json:"quota_read_fast_interval_s,omitempty"`
+	PrimaryQuotaWindow     *CatalogQuotaWindow `json:"primary_quota_window,omitempty"`
+	ScopeOrder             []string            `json:"scope_order,omitempty"`
+	DefaultScope           string              `json:"default_scope,omitempty"`
+	MaxGuardPolicy         MaxGuardPolicy      `json:"max_guard_policy,omitempty"`
+	MaxGuardPrefixes       []string            `json:"max_guard_prefixes,omitempty"`
+	MaxGuardVendorTokens   []string            `json:"max_guard_vendor_tokens,omitempty"`
+	BelowMaxFamilies       []string            `json:"below_max_families,omitempty"`
+	OfferPolicy            *CatalogOfferPolicy `json:"offer_policy,omitempty"`
+	Disabled               bool                `json:"disabled,omitempty"`
 }
 
 // ToolSpec holds metadata and server-side defaults owned by a CLI or IDE tool.
@@ -225,6 +226,7 @@ type ModelCatalog struct {
 	Providers         map[string]ProviderSpec
 	Tools             map[string]ToolSpec
 	CanonicalPrefixes []string
+	WindowSuffixes    map[string]ContextWindowSpec
 	Families          []ModelFamilySpec
 	Models            map[string]ModelSpec
 
@@ -232,4 +234,5 @@ type ModelCatalog struct {
 	modelAliases      map[string]string
 	defaultToolOrder  []string
 	offerWhitelistSet map[string]map[string]bool
+	windowSuffixOrder []string
 }

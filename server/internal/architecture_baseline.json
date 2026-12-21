@@ -240,7 +240,6 @@
     "server/internal/adapters/httpapi/auth/handlers_onboarding.go": 4,
     "server/internal/adapters/httpapi/content/handlers_content_attachments_media.go": 2,
     "server/internal/adapters/httpapi/content/previews.go": 4,
-    "server/internal/adapters/httpapi/httpx/metrics_catalog.go": 6,
     "server/internal/app/ui/invitations.go": 4,
     "server/internal/domain/anchors.go": 6,
     "server/internal/domain/command_usage.go": 1,
@@ -258,5 +257,5 @@
     "server/internal/domain/usage_reasoning.go": 1,
     "server/internal/domain/welcome_sheet.go": 2
   },
-  "server_regexp_total": 75
+  "server_regexp_total": 69
 }

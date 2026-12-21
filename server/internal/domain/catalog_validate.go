@@ -32,8 +32,8 @@ func validateProviderEntry(key string, p ProviderSpec) error {
 	if strings.TrimSpace(p.DisplayName) == "" {
 		return fmt.Errorf("provider %q: missing display_name", key)
 	}
-	if p.CautionFactor < 0 || p.QuotaReadIntervalS < 0 {
-		return fmt.Errorf("provider %q: negative caution_factor or quota_read_interval_s", key)
+	if p.CautionFactor < 0 || p.QuotaReadIntervalS < 0 || p.QuotaReadFastIntervalS < 0 {
+		return fmt.Errorf("provider %q: negative caution_factor or quota_read_interval", key)
 	}
 	if p.MaxGuardPolicy != "" && !p.MaxGuardPolicy.Valid() {
 		return fmt.Errorf("provider %q: invalid max_guard_policy %q", key, p.MaxGuardPolicy)
@@ -92,6 +92,16 @@ func validateToolEntry(key string, t ToolSpec) error {
 func validateFamiliesFile(f catalogFamiliesFile) error {
 	if f.SchemaVersion != CatalogSchemaVersion {
 		return fmt.Errorf("unsupported schema_version %d (want %d)", f.SchemaVersion, CatalogSchemaVersion)
+	}
+	for rawKey, cw := range f.WindowSuffixes {
+		key := strings.ToLower(strings.TrimSpace(rawKey))
+		if key == "" {
+			return fmt.Errorf("empty window_suffixes key")
+		}
+		spec := cw
+		if err := validateContextWindowSpec("window_suffix "+key, &spec); err != nil {
+			return err
+		}
 	}
 	seenID := make(map[string]bool, len(f.Families))
 	for _, fam := range f.Families {
@@ -203,12 +213,14 @@ func compileAndValidateCatalog(b catalogRawBundle) (*ModelCatalog, error) {
 		Providers:         b.providers,
 		Tools:             b.tools,
 		CanonicalPrefixes: b.canonicalPrefixes,
+		WindowSuffixes:    b.windowSuffixes,
 		Families:          b.families,
 		Models:            b.models,
 		toolAliases:       toolAliases,
 		modelAliases:      modelAliases,
 		defaultToolOrder:  buildDefaultToolOrder(b.tools),
 		offerWhitelistSet: buildOfferWhitelistSet(b.providers),
+		windowSuffixOrder: sortWindowSuffixes(b.windowSuffixes),
 	}, nil
 }
 
@@ -332,17 +344,19 @@ func buildOfferWhitelistSet(providers map[string]ProviderSpec) map[string]map[st
 
 func computeCatalogVersion(b catalogRawBundle) (string, error) {
 	payload := struct {
-		PricingUpdated    string                  `json:"pricing_updated"`
-		Providers         map[string]ProviderSpec `json:"providers"`
-		Tools             map[string]ToolSpec     `json:"tools"`
-		CanonicalPrefixes []string                `json:"canonical_prefixes"`
-		Families          []ModelFamilySpec       `json:"families"`
-		Models            map[string]ModelSpec    `json:"models"`
+		PricingUpdated    string                       `json:"pricing_updated"`
+		Providers         map[string]ProviderSpec      `json:"providers"`
+		Tools             map[string]ToolSpec          `json:"tools"`
+		CanonicalPrefixes []string                     `json:"canonical_prefixes"`
+		WindowSuffixes    map[string]ContextWindowSpec `json:"window_suffixes,omitempty"`
+		Families          []ModelFamilySpec            `json:"families"`
+		Models            map[string]ModelSpec         `json:"models"`
 	}{
 		PricingUpdated:    b.pricingUpdated,
 		Providers:         b.providers,
 		Tools:             b.tools,
 		CanonicalPrefixes: b.canonicalPrefixes,
+		WindowSuffixes:    b.windowSuffixes,
 		Families:          b.families,
 		Models:            b.models,
 	}
@@ -352,6 +366,14 @@ func computeCatalogVersion(b catalogRawBundle) (string, error) {
 	}
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:16]), nil
+}
+
+func sortWindowSuffixes(suffixes map[string]ContextWindowSpec) []string {
+	keys := sortedMapKeys(suffixes)
+	sort.SliceStable(keys, func(i, j int) bool {
+		return len(keys[i]) > len(keys[j])
+	})
+	return keys
 }
 
 func sortedMapKeys[V any](m map[string]V) []string {

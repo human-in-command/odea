@@ -30,6 +30,7 @@
       "display_name": "Google",
       "caution_factor": 1.0,
       "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "primary_quota_window": {
         "window": "week",
         "scope": "gemini",
@@ -45,6 +46,7 @@
       "display_name": "OpenAI",
       "caution_factor": 1.0,
       "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "primary_quota_window": {
         "window": "month",
         "scope": "",
@@ -58,6 +60,7 @@
       "display_name": "Z.AI",
       "caution_factor": 1.0,
       "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "primary_quota_window": {
         "window": "week",
         "scope": "",
@@ -71,6 +74,7 @@
       "display_name": "Cursor",
       "caution_factor": 1.0,
       "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "primary_quota_window": {
         "window": "cycle",
         "scope": "",
@@ -98,6 +102,8 @@
     "kilo": {
       "display_name": "Kilo Gateway",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "free_suffix_or_router",
         "required_prefix": "kilo/",
@@ -108,6 +114,8 @@
     "requesty": {
       "display_name": "Requesty",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "whitelist",
         "whitelist": [
@@ -121,6 +129,8 @@
     "opencode": {
       "display_name": "OpenCode Zen",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "require_provider_prefix",
         "required_prefix": "opencode/"
@@ -129,6 +139,8 @@
     "mistral": {
       "display_name": "Mistral",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "any"
       }
@@ -136,6 +148,8 @@
     "xai": {
       "display_name": "xAI",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "any"
       }
@@ -143,6 +157,8 @@
     "deepseek": {
       "display_name": "DeepSeek",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "any"
       }
@@ -150,6 +166,8 @@
     "groq": {
       "display_name": "Groq",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "any"
       }
@@ -157,6 +175,8 @@
     "local": {
       "display_name": "Local",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "require_endpoint_prefix"
       }
@@ -164,6 +184,8 @@
     "ollama": {
       "display_name": "Ollama",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "any"
       }
@@ -171,6 +193,8 @@
     "lmstudio": {
       "display_name": "LM Studio",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "any"
       }
@@ -178,6 +202,8 @@
     "vllm": {
       "display_name": "vLLM",
       "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "quota_read_fast_interval_s": 300,
       "offer_policy": {
         "mode": "any"
       }

@@ -25,9 +25,10 @@ type catalogToolsFile struct {
 }
 
 type catalogFamiliesFile struct {
-	SchemaVersion     int               `json:"schema_version"`
-	CanonicalPrefixes []string          `json:"canonical_prefixes,omitempty"`
-	Families          []ModelFamilySpec `json:"families"`
+	SchemaVersion     int                          `json:"schema_version"`
+	CanonicalPrefixes []string                     `json:"canonical_prefixes,omitempty"`
+	WindowSuffixes    map[string]ContextWindowSpec `json:"window_suffixes,omitempty"`
+	Families          []ModelFamilySpec            `json:"families"`
 }
 
 type catalogModelsFile struct {
@@ -41,6 +42,7 @@ type catalogRawBundle struct {
 	providers         map[string]ProviderSpec
 	tools             map[string]ToolSpec
 	canonicalPrefixes []string
+	windowSuffixes    map[string]ContextWindowSpec
 	families          []ModelFamilySpec
 	models            map[string]ModelSpec
 }
@@ -126,6 +128,7 @@ func readShippedBundle(fsys fs.FS) (catalogRawBundle, error) {
 		providers:         pf.Providers,
 		tools:             tf.Tools,
 		canonicalPrefixes: ff.CanonicalPrefixes,
+		windowSuffixes:    normalizeWindowSuffixes(ff.WindowSuffixes),
 		families:          ff.Families,
 		models:            mf.Models,
 	}, nil
@@ -284,6 +287,7 @@ func cloneBundle(b catalogRawBundle) catalogRawBundle {
 		providers:         make(map[string]ProviderSpec, len(b.providers)),
 		tools:             make(map[string]ToolSpec, len(b.tools)),
 		canonicalPrefixes: append([]string(nil), b.canonicalPrefixes...),
+		windowSuffixes:    make(map[string]ContextWindowSpec, len(b.windowSuffixes)),
 		families:          append([]ModelFamilySpec(nil), b.families...),
 		models:            make(map[string]ModelSpec, len(b.models)),
 	}
@@ -292,6 +296,9 @@ func cloneBundle(b catalogRawBundle) catalogRawBundle {
 	}
 	for k, v := range b.tools {
 		out.tools[k] = v
+	}
+	for k, v := range b.windowSuffixes {
+		out.windowSuffixes[k] = v
 	}
 	for k, v := range b.models {
 		out.models[k] = v
@@ -333,6 +340,11 @@ func mergeFamilies(dst *catalogRawBundle, ff *catalogFamiliesFile) {
 	}
 	if len(ff.CanonicalPrefixes) > 0 {
 		dst.canonicalPrefixes = mergeUniquePrefixes(ff.CanonicalPrefixes, dst.canonicalPrefixes)
+	}
+	for rawKey, cw := range ff.WindowSuffixes {
+		if key := strings.ToLower(strings.TrimSpace(rawKey)); key != "" {
+			dst.windowSuffixes[key] = cw
+		}
 	}
 	idxByID := make(map[string]int, len(dst.families))
 	for i, fam := range dst.families {
@@ -379,6 +391,16 @@ func mergeUniquePrefixes(head, tail []string) []string {
 			}
 			seen[norm] = true
 			out = append(out, norm)
+		}
+	}
+	return out
+}
+
+func normalizeWindowSuffixes(in map[string]ContextWindowSpec) map[string]ContextWindowSpec {
+	out := make(map[string]ContextWindowSpec, len(in))
+	for rawKey, cw := range in {
+		if key := strings.ToLower(strings.TrimSpace(rawKey)); key != "" {
+			out[key] = cw
 		}
 	}
 	return out

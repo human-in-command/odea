@@ -3,7 +3,20 @@ package domain
 import (
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
+)
+
+const (
+	// DefaultQuotaReadInterval is the polling cadence used when a provider is
+	// unknown to the catalog or does not declare a custom cadence.
+	DefaultQuotaReadInterval = 15 * time.Minute
+	// DefaultQuotaFastReadInterval is the accelerated polling cadence used for
+	// unknown providers once their 5h usage crosses QuotaReadFastThreshold5h.
+	DefaultQuotaFastReadInterval = 5 * time.Minute
+	// QuotaReadFastThreshold5h is the 5h utilization percentage at which
+	// providers with a declared fast interval switch to it.
+	QuotaReadFastThreshold5h = 60.0
 )
 
 // Pure lookup methods over an immutable ModelCatalog snapshot.
@@ -35,6 +48,35 @@ func (c *ModelCatalog) ProviderDisplayName(provider string) string {
 	}
 	first, size := utf8.DecodeRuneInString(trimmed)
 	return strings.ToUpper(string(first)) + trimmed[size:]
+}
+
+// ProviderDisplayName returns the catalog display name for provider using the
+// active catalog snapshot.
+func ProviderDisplayName(provider string) string {
+	return ActiveModelCatalog().ProviderDisplayName(provider)
+}
+
+// QuotaReadInterval returns the polling cadence for provider given its latest
+// 5h utilization percentage, using the provider's declared catalog intervals.
+// Absent quota_read_fast_interval_s disables acceleration; an unknown provider
+// falls back to 15m (5m at >= 60% 5h usage).
+func (c *ModelCatalog) QuotaReadInterval(provider string, usage5h *float64) time.Duration {
+	p, ok := c.Provider(provider)
+	if !ok || p.QuotaReadIntervalS == 0 {
+		if usage5h != nil && *usage5h >= QuotaReadFastThreshold5h {
+			return DefaultQuotaFastReadInterval
+		}
+		return DefaultQuotaReadInterval
+	}
+	if p.QuotaReadFastIntervalS > 0 && usage5h != nil && *usage5h >= QuotaReadFastThreshold5h {
+		return time.Duration(p.QuotaReadFastIntervalS) * time.Second
+	}
+	return time.Duration(p.QuotaReadIntervalS) * time.Second
+}
+
+// QuotaReadInterval returns the polling cadence for provider from the active catalog.
+func QuotaReadInterval(provider string, usage5h *float64) time.Duration {
+	return ActiveModelCatalog().QuotaReadInterval(provider, usage5h)
 }
 
 // CautionFactor returns the quota caution multiplier configured for provider,
@@ -76,6 +118,98 @@ func (c *ModelCatalog) Tool(name string) (ToolSpec, bool) {
 	norm := strings.ToLower(c.NormalizeToolAlias(name))
 	spec, ok := c.Tools[norm]
 	return spec, ok
+}
+
+// ToolAliases returns the canonical tool key and every declared alias in
+// deterministic lowercase order, always starting with the normalized input.
+func (c *ModelCatalog) ToolAliases(tool string) []string {
+	t := strings.ToLower(strings.TrimSpace(tool))
+	if t == "" {
+		return nil
+	}
+	out := []string{t}
+	seen := map[string]bool{t: true}
+	if c == nil {
+		return out
+	}
+	canon := strings.ToLower(c.NormalizeToolAlias(t))
+	if canon != "" && !seen[canon] {
+		seen[canon] = true
+		out = append(out, canon)
+	}
+	if spec, ok := c.Tools[canon]; ok {
+		for _, raw := range spec.Aliases {
+			a := strings.ToLower(strings.TrimSpace(raw))
+			if a != "" && !seen[a] {
+				seen[a] = true
+				out = append(out, a)
+			}
+		}
+	}
+	return out
+}
+
+// ToolAliases returns all lookup keys for tool from the active catalog.
+func ToolAliases(tool string) []string {
+	return ActiveModelCatalog().ToolAliases(tool)
+}
+
+// ToolEngine returns the usage-screen engine slug for tool, returning "?" for
+// blank input and the lowercased input when the tool is unknown.
+func (c *ModelCatalog) ToolEngine(tool string) string {
+	t := strings.ToLower(strings.TrimSpace(tool))
+	if t == "" {
+		return "?"
+	}
+	if spec, ok := c.Tool(t); ok && spec.Engine != "" {
+		return spec.Engine
+	}
+	return t
+}
+
+// ToolEngine returns the usage-screen engine slug for tool from the active catalog.
+func ToolEngine(tool string) string {
+	return ActiveModelCatalog().ToolEngine(tool)
+}
+
+// ToolFamily returns the family slug for tool, falling back to the lowercased
+// input when the tool is unknown.
+func (c *ModelCatalog) ToolFamily(tool string) string {
+	t := strings.ToLower(strings.TrimSpace(tool))
+	if t == "" {
+		return ""
+	}
+	if spec, ok := c.Tool(t); ok && spec.Family != "" {
+		return spec.Family
+	}
+	return t
+}
+
+// ToolFamily returns the family slug for tool from the active catalog.
+func ToolFamily(tool string) string {
+	return ActiveModelCatalog().ToolFamily(tool)
+}
+
+// ToolMetricNature returns the default context metric nature declared for tool,
+// defaulting to MetricNatureFill when unknown.
+func (c *ModelCatalog) ToolMetricNature(tool string) MetricNature {
+	if spec, ok := c.Tool(tool); ok && spec.DefaultMetricNature.Valid() {
+		return spec.DefaultMetricNature
+	}
+	return MetricNatureFill
+}
+
+// NormalizeMetricNature maps a raw metric nature string or falls back to the
+// tool's declared default_metric_nature from the active catalog.
+func NormalizeMetricNature(raw, agentType string) MetricNature {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "fill", "remplissage":
+		return MetricNatureFill
+	case "cumulative", "cumul":
+		return MetricNatureCumulative
+	default:
+		return ActiveModelCatalog().ToolMetricNature(agentType)
+	}
 }
 
 // ProviderOfTool returns the native provider slug of tool (alias-aware).
