@@ -98,4 +98,20 @@ func TestAnthropicWindowsEdgeCases(t *testing.T) {
 	if got[1].Scope != "opus" || got[1].Window != "week" || got[1].Utilization != 10 || got[1].ResetAt != "123" {
 		t.Errorf("seven_day_opus fallback mismatch: %+v", got[1])
 	}
+
+	// Non-list `limits` must not break five_hour or seven_day fallback;
+	// `{}` / `[]` resets_at yields "", and `true` yields "True".
+	nonList := []byte(`{
+		"five_hour": {"utilization": 22, "resets_at": {}},
+		"limits": "unexpected-string",
+		"seven_day": {"utilization": 44, "resets_at": []},
+		"seven_day_opus": {"utilization": 5, "resets_at": true}
+	}`)
+	gotNonList := AnthropicWindows(nonList)
+	if len(gotNonList) != 3 {
+		t.Fatalf("expected 3 windows with non-list limits, got %+v", gotNonList)
+	}
+	if gotNonList[0].ResetAt != "" || gotNonList[1].ResetAt != "" || gotNonList[2].ResetAt != "True" {
+		t.Errorf("reset_at mismatch: %+v", gotNonList)
+	}
 }

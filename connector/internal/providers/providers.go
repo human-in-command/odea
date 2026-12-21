@@ -197,11 +197,11 @@ type anthropicLimitEntry struct {
 }
 
 type anthropicUsageResponse struct {
-	FiveHour       json.RawMessage   `json:"five_hour"`
-	Limits         []json.RawMessage `json:"limits"`
-	SevenDay       json.RawMessage   `json:"seven_day"`
-	SevenDayOpus   json.RawMessage   `json:"seven_day_opus"`
-	SevenDaySonnet json.RawMessage   `json:"seven_day_sonnet"`
+	FiveHour       json.RawMessage `json:"five_hour"`
+	Limits         json.RawMessage `json:"limits"`
+	SevenDay       json.RawMessage `json:"seven_day"`
+	SevenDayOpus   json.RawMessage `json:"seven_day_opus"`
+	SevenDaySonnet json.RawMessage `json:"seven_day_sonnet"`
 }
 
 func decodeAnthropicWindow(raw json.RawMessage) *anthropicWindowUsage {
@@ -273,7 +273,11 @@ func AnthropicWindows(raw []byte) []contract.Window {
 		}
 	}
 	fromLimits := false
-	for _, x := range resp.Limits {
+	var limits []json.RawMessage
+	if len(bytes.TrimSpace(resp.Limits)) > 0 {
+		_ = json.Unmarshal(resp.Limits, &limits)
+	}
+	for _, x := range limits {
 		var l anthropicLimitEntry
 		if json.Unmarshal(x, &l) != nil {
 			continue

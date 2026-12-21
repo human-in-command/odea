@@ -138,6 +138,17 @@ func TestCursorQuotasEdgeCases(t *testing.T) {
 	if err != nil || len(q.Windows) != 1 || q.Windows[0].Utilization != 0 || q.Plan != "" {
 		t.Fatalf("unexpected quotas: %+v err=%v", q, err)
 	}
+
+	// Non-boolean isUnlimited ("false", 0) is treated as false (not unlimited).
+	for _, rawNonBool := range []string{
+		`{"billingCycleEnd":"2026-11-01T00:00:00Z","isUnlimited":"false","individualUsage":{"overall":{"enabled":true,"used":10,"limit":100,"remaining":90}}}`,
+		`{"billingCycleEnd":"2026-11-01T00:00:00Z","isUnlimited":0,"individualUsage":{"overall":{"enabled":true,"used":10,"limit":100,"remaining":90}}}`,
+	} {
+		q2, err := cursorQuotas([]byte(rawNonBool), "Pro")
+		if err != nil || len(q2.Windows) != 1 || q2.Windows[0].Utilization != 10 {
+			t.Fatalf("non-bool isUnlimited failed: %+v err=%v", q2, err)
+		}
+	}
 }
 
 func TestCursorSessionNoLeakInErrors(t *testing.T) {

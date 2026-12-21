@@ -77,22 +77,12 @@ func (o *OpenAI) authPath() string {
 }
 
 type openAIAuthDoc struct {
-	Tokens *struct {
-		AccessToken  jsonString `json:"access_token"`
-		RefreshToken jsonString `json:"refresh_token"`
-		IDToken      jsonString `json:"id_token"`
-		AccountID    jsonString `json:"account_id"`
-	} `json:"tokens"`
-}
-
-type openAIAuthClaim struct {
-	ChatGPTPlanType  jsonString `json:"chatgpt_plan_type"`
-	ChatGPTAccountID jsonString `json:"chatgpt_account_id"`
+	Tokens json.RawMessage `json:"tokens"`
 }
 
 type openAIClaimsDoc struct {
-	Email jsonString      `json:"email"`
-	Auth  json.RawMessage `json:"https://api.openai.com/auth"`
+	xaiRecord
+	Auth json.RawMessage `json:"https://api.openai.com/auth"`
 }
 
 // OpenAIAuthInfo (pure): the secret-free identifier and the plan read from the
@@ -101,28 +91,35 @@ type openAIClaimsDoc struct {
 // returned.
 func OpenAIAuthInfo(raw []byte) (ident, plan string) {
 	var doc openAIAuthDoc
-	if json.Unmarshal(raw, &doc) != nil || doc.Tokens == nil {
+	if json.Unmarshal(raw, &doc) != nil || len(doc.Tokens) == 0 {
 		return "", ""
 	}
-	if firstNonEmpty(doc.Tokens.AccessToken, doc.Tokens.RefreshToken) == "" {
+	var tokens xaiRecord
+	if json.Unmarshal(doc.Tokens, &tokens) != nil {
 		return "", ""
 	}
-	claims := openAIClaims(strings.TrimSpace(string(doc.Tokens.IDToken)))
-	var auth openAIAuthClaim
+	if tokens.first(
+		func(f *xaiRecordFields) jsonString { return f.AccessToken },
+		func(f *xaiRecordFields) jsonString { return f.RefreshToken },
+	) == "" {
+		return "", ""
+	}
+	claims := openAIClaims(tokens.first(func(f *xaiRecordFields) jsonString { return f.IDToken }))
+	var auth xaiRecord
 	if claims != nil && len(claims.Auth) > 0 {
 		_ = json.Unmarshal(claims.Auth, &auth)
 	}
 
-	plan = sanitizeSegment(string(auth.ChatGPTPlanType))
-	account := sanitizeSegment(string(doc.Tokens.AccountID))
+	plan = sanitizeSegment(auth.first(func(f *xaiRecordFields) jsonString { return f.ChatGPTPlanType }))
+	account := sanitizeSegment(tokens.first(func(f *xaiRecordFields) jsonString { return f.AccountID }))
 	if account == "" {
-		account = sanitizeSegment(string(auth.ChatGPTAccountID))
+		account = sanitizeSegment(auth.first(func(f *xaiRecordFields) jsonString { return f.ChatGPTAccountID }))
 	}
 	if account != "" {
 		return "openai:account:" + account, plan
 	}
 	if claims != nil {
-		email := strings.ToLower(strings.TrimSpace(string(claims.Email)))
+		email := strings.ToLower(claims.first(func(f *xaiRecordFields) jsonString { return f.Email }))
 		if email != "" && strings.Contains(email, "@") {
 			sum := sha256.Sum256([]byte(email))
 			return "openai:user:" + hex.EncodeToString(sum[:8]), plan

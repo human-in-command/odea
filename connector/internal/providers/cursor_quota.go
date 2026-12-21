@@ -168,12 +168,12 @@ func cursorSession(token string) (string, error) {
 }
 
 type cursorUsageResponse struct {
-	IsUnlimited     bool       `json:"isUnlimited"`
+	IsUnlimited     jsonBool   `json:"isUnlimited"`
 	MembershipType  jsonString `json:"membershipType"`
 	BillingCycleEnd jsonString `json:"billingCycleEnd"`
 	IndividualUsage *struct {
 		Overall *struct {
-			Enabled   bool      `json:"enabled"`
+			Enabled   jsonBool  `json:"enabled"`
 			Used      jsonFloat `json:"used"`
 			Limit     jsonFloat `json:"limit"`
 			Remaining jsonFloat `json:"remaining"`
@@ -215,7 +215,7 @@ func cursorQuotas(raw []byte, subscription string) (*contract.Quotas, error) {
 	limit, okLimit := overall.Limit.nonNeg()
 	_, okRemaining := overall.Remaining.nonNeg()
 	end := string(resp.BillingCycleEnd)
-	if _, err := time.Parse(time.RFC3339Nano, end); !overall.Enabled || !okUsed || !okLimit ||
+	if _, err := time.Parse(time.RFC3339Nano, end); !bool(overall.Enabled) || !okUsed || !okLimit ||
 		!okRemaining || limit <= 0 || err != nil {
 		return nil, &contract.Failure{Reason: "Cursor quota unavailable (unexpected response)", Code: apiv3.QuotaReadReadFailed}
 	}

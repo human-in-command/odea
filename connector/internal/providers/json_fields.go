@@ -74,11 +74,28 @@ func (j *jsonString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// jsonBool decodes a JSON boolean, treating non-boolean values as false
+// instead of failing the enclosing struct.
+type jsonBool bool
+
+func (b *jsonBool) UnmarshalJSON(data []byte) error {
+	var v bool
+	if json.Unmarshal(data, &v) == nil {
+		*b = jsonBool(v)
+	} else {
+		*b = false
+	}
+	return nil
+}
+
 func resetFromRaw(raw json.RawMessage) string {
 	b := bytes.TrimSpace(raw)
 	if len(b) == 0 || bytes.Equal(b, []byte("null")) || bytes.Equal(b, []byte("false")) ||
 		bytes.Equal(b, []byte(`""`)) || bytes.Equal(b, []byte("0")) {
 		return ""
+	}
+	if bytes.Equal(b, []byte("true")) {
+		return "True"
 	}
 	if b[0] == '"' {
 		var str string
@@ -86,6 +103,17 @@ func resetFromRaw(raw json.RawMessage) string {
 			return str
 		}
 		return ""
+	}
+	if b[0] == '{' || b[0] == '[' {
+		var emptyObj map[string]json.RawMessage
+		if b[0] == '{' && json.Unmarshal(b, &emptyObj) == nil && len(emptyObj) == 0 {
+			return ""
+		}
+		var emptyArr []json.RawMessage
+		if b[0] == '[' && json.Unmarshal(b, &emptyArr) == nil && len(emptyArr) == 0 {
+			return ""
+		}
+		return string(b)
 	}
 	if f, err := strconv.ParseFloat(string(b), 64); err == nil && f == 0 {
 		return ""

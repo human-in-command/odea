@@ -143,9 +143,12 @@ type xaiRecordFields struct {
 	UserIDCC       jsonString `json:"userId"`
 	AccountID      jsonString `json:"account_id"`
 	AccountIDCC    jsonString `json:"accountId"`
-	Email          jsonString `json:"email"`
-	UserEmail      jsonString `json:"user_email"`
-	UserEmailCC    jsonString `json:"userEmail"`
+	Email            jsonString `json:"email"`
+	UserEmail        jsonString `json:"user_email"`
+	UserEmailCC      jsonString `json:"userEmail"`
+	Sub              jsonString `json:"sub"`
+	ChatGPTPlanType  jsonString `json:"chatgpt_plan_type"`
+	ChatGPTAccountID jsonString `json:"chatgpt_account_id"`
 }
 
 type xaiSubRecord struct {
@@ -317,24 +320,6 @@ func sanitizeSegment(s string) string {
 	return s
 }
 
-func firstNonEmpty(vals ...jsonString) string {
-	for _, v := range vals {
-		if s := strings.TrimSpace(string(v)); s != "" {
-			return s
-		}
-	}
-	return ""
-}
-
-type xaiJWTClaims struct {
-	Sub       jsonString `json:"sub"`
-	UserID    jsonString `json:"user_id"`
-	AccountID jsonString `json:"account_id"`
-	TeamID    jsonString `json:"team_id"`
-	OrgID     jsonString `json:"org_id"`
-	Org       jsonString `json:"org"`
-}
-
 // jwtSubject extracts sanitized `sub` and optional `org_id`/`team_id` claims
 // from a JWT payload without verifying or returning the token itself.
 func jwtSubject(tok string) (sub, org string) {
@@ -346,12 +331,20 @@ func jwtSubject(tok string) (sub, org string) {
 	if err != nil {
 		return "", ""
 	}
-	var claims xaiJWTClaims
+	var claims xaiRecord
 	if json.Unmarshal(payload, &claims) != nil {
 		return "", ""
 	}
-	sub = sanitizeSegment(firstNonEmpty(claims.Sub, claims.UserID, claims.AccountID))
-	org = sanitizeSegment(firstNonEmpty(claims.TeamID, claims.OrgID, claims.Org))
+	sub = sanitizeSegment(claims.first(
+		func(f *xaiRecordFields) jsonString { return f.Sub },
+		func(f *xaiRecordFields) jsonString { return f.UserID },
+		func(f *xaiRecordFields) jsonString { return f.AccountID },
+	))
+	org = sanitizeSegment(claims.first(
+		func(f *xaiRecordFields) jsonString { return f.TeamID },
+		func(f *xaiRecordFields) jsonString { return f.OrgID },
+		func(f *xaiRecordFields) jsonString { return f.Org },
+	))
 	return sub, org
 }
 
