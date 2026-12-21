@@ -359,7 +359,11 @@ func TestHooksJSONUnexpectedShapeNothingWritten(t *testing.T) {
 
 func TestShimStartDeclaresByConversationID(t *testing.T) {
 	i, _ := newTrialIDE(t)
-	svc := &fakeService{response: map[string]any{"code": 0, "output": "Odea — tu es « controlwindows-cursor-ide »\nFiche.", "session_id": 7}}
+	svc := &fakeService{response: contract.NewShimReply(struct {
+		Code      int    `json:"code"`
+		Output    string `json:"output"`
+		SessionID int    `json:"session_id"`
+	}{0, "Odea — tu es « controlwindows-cursor-ide »\nFiche.", 7})}
 	if v, n := execute(t, i, "demarrer", ideStartInput, inheritedEnv, svc); n != 0 {
 		t.Fatalf("sortie de sessionStart : %+v", v)
 	}

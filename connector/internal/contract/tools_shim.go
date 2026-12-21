@@ -1,6 +1,8 @@
 package contract
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"time"
@@ -25,6 +27,54 @@ type Details interface {
 // capability.
 type WhyNot interface{ WhyNot() map[string]string }
 
+// ShimReply is the typed reply returned by ShimService.Send and
+// PermissionService.RequestPermission.
+type ShimReply struct {
+	Raw json.RawMessage
+}
+
+// NewShimReply constructs a ShimReply from a JSON-serializable value.
+func NewShimReply(v any) *ShimReply {
+	if v == nil {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	return &ShimReply{Raw: b}
+}
+
+// Decode unmarshals the reply JSON payload into dst.
+func (r *ShimReply) Decode(dst any) error {
+	if r == nil || len(bytes.TrimSpace(r.Raw)) == 0 {
+		return io.EOF
+	}
+	return json.Unmarshal(r.Raw, dst)
+}
+
+// Output returns the reply's "output" string field, or "" if absent.
+func (r *ShimReply) Output() string {
+	var out struct {
+		Output string `json:"output"`
+	}
+	if r.Decode(&out) != nil {
+		return ""
+	}
+	return out.Output
+}
+
+// Refusal returns the reply's "refusal" string field, or "" if absent.
+func (r *ShimReply) Refusal() string {
+	var out struct {
+		Refusal string `json:"refusal"`
+	}
+	if r.Decode(&out) != nil {
+		return ""
+	}
+	return out.Refusal
+}
+
 // ShimService: what a hook shim event can ask of the machine's service (the
 // local socket), without knowing its protocol: talk to it (with a restart if
 // it is stopped), or wait for it. Given by `cmd/odea` to `Shim.Run`
@@ -35,7 +85,7 @@ type ShimService interface {
 	// Send: exchanges `sig` with the service under the command name
 	// `commande`; `relancer`: starts the service once if unreachable. nil:
 	// service unavailable.
-	Send(command string, sig Signal, timeout time.Duration, relaunch bool) map[string]any
+	Send(command string, sig Signal, timeout time.Duration, relaunch bool) *ShimReply
 	// Unsubscribed: did `odea off` remember an unsubscription for this session
 	// key (a hook shim asks the service rather than importing the
 	// `delivery` core to read it itself).
@@ -52,7 +102,7 @@ type ShimService interface {
 // `entree_sha256`), nil if it is unavailable. Optional: a service that does
 // not offer it relays nothing.
 type PermissionService interface {
-	RequestPermission(d PermissionRequest, timeout time.Duration) map[string]any
+	RequestPermission(d PermissionRequest, timeout time.Duration) *ShimReply
 }
 
 // RepositoryChecker: what the connector can say about the repository of a

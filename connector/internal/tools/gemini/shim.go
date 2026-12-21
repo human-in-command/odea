@@ -155,7 +155,10 @@ func shimBeforeTool(input geminiShimInput, env map[string]string, svc contract.S
 		return 0
 	}
 	resp := svc.Send(ShimSignal, contract.Signal{Tool: Tool, Key: job, Name: contract.GeminiBeforeTool, Source: conv}, shimTimeout, false)
-	if sub, _ := resp["subagent"].(bool); sub {
+	var beforeReply struct {
+		Subagent bool `json:"subagent"`
+	}
+	if resp != nil && resp.Decode(&beforeReply) == nil && beforeReply.Subagent {
 		reason := strings.Replace(shim.SubagentReason, "%s", name, 1)
 		b, _ := json.Marshal(geminiBeforeToolResponse{Decision: "deny", Reason: reason})
 		shim.Say(output, string(b))
@@ -181,8 +184,11 @@ func shimAfterInvocation(input geminiShimInput, env map[string]string, svc contr
 		shim.Say(output, "{}")
 		return 0
 	}
-	rawMsg, _ := resp["messages"].(string)
-	msg := strings.TrimSpace(rawMsg)
+	var afterReply struct {
+		Messages string `json:"messages"`
+	}
+	_ = resp.Decode(&afterReply)
+	msg := strings.TrimSpace(afterReply.Messages)
 	if msg == "" {
 		shim.Say(output, "{}")
 		return 0

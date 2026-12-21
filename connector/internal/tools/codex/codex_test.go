@@ -85,12 +85,12 @@ func (m *trialMachine) Lock(path string) (contract.Lock, error) {
 
 type trialService struct {
 	signals      []contract.Signal
-	response     map[string]any
+	response     *contract.ShimReply
 	journal      []string
 	unsubscribed bool
 }
 
-func (s *trialService) Send(command string, sig contract.Signal, _ time.Duration, _ bool) map[string]any {
+func (s *trialService) Send(command string, sig contract.Signal, _ time.Duration, _ bool) *contract.ShimReply {
 	s.signals = append(s.signals, sig)
 	return s.response
 }

@@ -18,7 +18,7 @@ type fakeShimService struct {
 	calls int
 }
 
-func (s *fakeShimService) Send(command string, sig contract.Signal, _ time.Duration, _ bool) map[string]any {
+func (s *fakeShimService) Send(command string, sig contract.Signal, _ time.Duration, _ bool) *contract.ShimReply {
 	s.calls++
 	if command != ShimSignal || s.agent == nil {
 		return nil
@@ -27,17 +27,17 @@ func (s *fakeShimService) Send(command string, sig contract.Signal, _ time.Durat
 	if err != nil {
 		return nil
 	}
-	out := map[string]any{
-		"code":   reply.Code,
-		"output": reply.Output,
-	}
-	if reply.Subagent != nil {
-		out["subagent"] = *reply.Subagent
-	}
-	if reply.WithMessages {
-		out["messages"] = reply.Messages
-	}
-	return out
+	return contract.NewShimReply(struct {
+		Code     int    `json:"code"`
+		Output   string `json:"output"`
+		Subagent *bool  `json:"subagent,omitempty"`
+		Messages string `json:"messages,omitempty"`
+	}{
+		Code:     reply.Code,
+		Output:   reply.Output,
+		Subagent: reply.Subagent,
+		Messages: reply.Messages,
+	})
 }
 
 func (*fakeShimService) Unsubscribed(string) bool { return false }

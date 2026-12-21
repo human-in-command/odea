@@ -18,11 +18,13 @@ type recordingShimService struct {
 	timeout time.Duration
 }
 
-func (r *recordingShimService) Send(command string, sig contract.Signal, timeout time.Duration, _ bool) map[string]any {
+func (r *recordingShimService) Send(command string, sig contract.Signal, timeout time.Duration, _ bool) *contract.ShimReply {
 	r.signals = append(r.signals, command)
 	r.payload = sig
 	r.timeout = timeout
-	return map[string]any{"code": "ok"}
+	return contract.NewShimReply(struct {
+		Code string `json:"code"`
+	}{Code: "ok"})
 }
 
 func (r *recordingShimService) Unsubscribed(string) bool { return false }

@@ -236,14 +236,25 @@ func (in *installation) verify(retained map[string]bool, av *Progress) {
 	av.Fail(errors.New("an expected capability is missing (above): the machine is installed, but not everything it needs works yet"))
 }
 
-func sendLocalCommand(m contract.Machine, socket, command string, withSignal bool, timeout time.Duration) (local.Response, error) {
+type localCommandRequest struct {
+	V       int    `json:"v"`
+	Command string `json:"command"`
+}
+
+type localSignalCommandRequest struct {
+	V       int    `json:"v"`
+	Command string `json:"command"`
+	Signal  any    `json:"signal"`
+}
+
+func sendLocalCommand(m contract.Machine, socket, command string, withSignal bool, timeout time.Duration) (*local.Response, error) {
 	g, err := grammar.Embedded()
 	if err != nil {
 		return nil, err
 	}
-	req := map[string]any{"v": g.Protocol, "command": command}
+	var req any = localCommandRequest{V: g.Protocol, Command: command}
 	if withSignal {
-		req["signal"] = nil
+		req = localSignalCommandRequest{V: g.Protocol, Command: command, Signal: nil}
 	}
 	return local.SendCompat(m, socket, req, local.Limits{MaxReply: g.Limits.MaxReply, Timeout: timeout})
 }
@@ -254,10 +265,11 @@ func toolSignal(m contract.Machine, socket string) ([]connector.ToolView, error)
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := rep["tools"]; !ok {
+	toolsRaw, ok := rep.Field("tools")
+	if !ok {
 		return nil, fmt.Errorf("connector version does not support the tools signal")
 	}
-	return connector.ToolsFromResponse(rep["tools"]), nil
+	return connector.ToolsFromResponse(toolsRaw), nil
 }
 
 // setUpFolder: ~/.odea (0700) and its subfolders; the binary in place if

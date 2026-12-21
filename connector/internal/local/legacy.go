@@ -267,23 +267,22 @@ func renameViewBytes(raw json.RawMessage) json.RawMessage {
 
 // olderVersion: is the response the version refusal of a service speaking an
 // older protocol than `current`, and which one?
-func olderVersion(rep Response, current int64) (int64, bool) {
-	n, ok := rep["v"].(json.Number)
+func olderVersion(rep *Response, current int64) (int64, bool) {
+	v, ok := rep.Int64("v")
 	if !ok || rep.Code(0) == 0 || !strings.HasPrefix(rep.Output(), "refus version") {
 		return 0, false
 	}
-	v, err := n.Int64()
-	return v, err == nil && v > 0 && v < current
+	return v, v > 0 && v < current
 }
 
 // SendCompat is Send for a ping or a signal: a service speaking an older
 // protocol is asked again in its own words.
-func SendCompat(m contract.Machine, address string, req any, lim Limits) (Response, error) {
+func SendCompat(m contract.Machine, address string, req any, lim Limits) (*Response, error) {
 	raw, err := encode(req)
 	if err != nil {
 		return nil, &Unreachable{"exchange interrupted (TypeError)"}
 	}
-	return askAgainBytes(raw, func(query []byte) (Response, error) {
+	return askAgainBytes(raw, func(query []byte) (*Response, error) {
 		return Send(m, address, json.RawMessage(query), lim)
 	})
 }
@@ -304,7 +303,7 @@ func jsonInt64Value(raw json.RawMessage) (int64, bool) {
 }
 
 // askAgainBytes: SendCompat over any byte-level exchange.
-func askAgainBytes(raw []byte, exchange func([]byte) (Response, error)) (Response, error) {
+func askAgainBytes(raw []byte, exchange func([]byte) (*Response, error)) (*Response, error) {
 	rep, err := exchange(raw)
 	if err != nil {
 		return rep, err

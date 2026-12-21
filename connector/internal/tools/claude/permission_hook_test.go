@@ -21,12 +21,12 @@ import (
 
 type trialPermissionService struct {
 	trialService
-	resp     func(d contract.PermissionRequest) map[string]any
+	resp     func(d contract.PermissionRequest) *contract.ShimReply
 	requests []contract.PermissionRequest
 	timeout  time.Duration
 }
 
-func (s *trialPermissionService) RequestPermission(d contract.PermissionRequest, timeout time.Duration) map[string]any {
+func (s *trialPermissionService) RequestPermission(d contract.PermissionRequest, timeout time.Duration) *contract.ShimReply {
 	s.requests = append(s.requests, d)
 	s.timeout = timeout
 	if s.resp == nil {
@@ -169,8 +169,11 @@ func TestPermissionOutput(t *testing.T) {
 
 func TestShimPermission(t *testing.T) {
 	c := &Claude{machine: machineWithoutAncestry{}}
-	allowed := func(d contract.PermissionRequest) map[string]any {
-		return map[string]any{"decision": "allow", "input_sha256": d.InputSHA256}
+	allowed := func(d contract.PermissionRequest) *contract.ShimReply {
+		return contract.NewShimReply(struct {
+			Decision    string `json:"decision"`
+			InputSHA256 string `json:"input_sha256"`
+		}{Decision: "allow", InputSHA256: d.InputSHA256})
 	}
 	var output bytes.Buffer
 	svc := &trialPermissionService{resp: allowed}

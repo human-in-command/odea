@@ -25,13 +25,13 @@ func (machineWithoutAncestry) CommandLine(int) ([]string, error) {
 func (machineWithoutAncestry) Parent(int) (int, error) { return 0, errors.New("illisible") }
 
 type trialService struct {
-	response    map[string]any
+	response    *contract.ShimReply
 	unsubscribe bool
 	sentOnes    []contract.Signal
 	journal     []string
 }
 
-func (s *trialService) Send(_ string, sig contract.Signal, _ time.Duration, _ bool) map[string]any {
+func (s *trialService) Send(_ string, sig contract.Signal, _ time.Duration, _ bool) *contract.ShimReply {
 	s.sentOnes = append(s.sentOnes, sig)
 	return s.response
 }
@@ -69,7 +69,10 @@ func TestShimStartIgnoreIsLogged(t *testing.T) {
 }
 
 func TestShimStartDeclaredWithoutIgnoreLine(t *testing.T) {
-	svc := &trialService{response: map[string]any{"code": 0, "output": "Odea — fiche"}}
+	svc := &trialService{response: contract.NewShimReply(struct {
+		Code   int    `json:"code"`
+		Output string `json:"output"`
+	}{0, "Odea — fiche"})}
 	var output bytes.Buffer
 	shimStart(claudeHookInput{Present: true, SessionID: "cle-1", Cwd: "/hors/depot"}, map[string]string{"CLAUDE_PID": "4242"},
 		svc, &output, machineWithoutAncestry{})
@@ -87,7 +90,11 @@ func TestShimStartDeclaredWithoutIgnoreLine(t *testing.T) {
 }
 
 func TestShimStartServiceRefusalIsLogged(t *testing.T) {
-	svc := &trialService{response: map[string]any{"code": 0, "refusal": "outil_exclu", "output": "Odea — exclu"}}
+	svc := &trialService{response: contract.NewShimReply(struct {
+		Code    int    `json:"code"`
+		Refusal string `json:"refusal"`
+		Output  string `json:"output"`
+	}{0, "outil_exclu", "Odea — exclu"})}
 	var output bytes.Buffer
 	shimStart(claudeHookInput{Present: true, SessionID: "cle-1"}, map[string]string{"CLAUDE_PID": "4242"}, svc, &output, machineWithoutAncestry{})
 	if len(svc.journal) != 1 || !strings.Contains(svc.journal[0], "hook ignored: refused by machine service (outil_exclu)") {

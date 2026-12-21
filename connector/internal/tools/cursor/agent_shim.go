@@ -86,14 +86,19 @@ func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 	if resp == nil {
 		return 0
 	}
-	t := strings.TrimSpace(shim.String(resp["messages"]))
+	var reply struct {
+		Messages string `json:"messages"`
+		Hand     string `json:"hand"`
+	}
+	_ = resp.Decode(&reply)
+	t := strings.TrimSpace(reply.Messages)
 	if t == "" {
 		return 0
 	}
 	// Read only once Cursor was given them: said here, then confirmed. Without
 	// this confirmation the connector delivers them again.
 	if say(agentHookOutput{AdditionalContext: t}) == nil {
-		sig.Name = shim.String(resp["hand"])
+		sig.Name = reply.Hand
 		svc.Send(contract.SignalCursorShim, sig, agentShimTimeout, false)
 	}
 	return 0

@@ -120,7 +120,7 @@ func TestStartHookCarriesLaunchRecord(t *testing.T) {
 	if err := writeLaunchRecord(c.mailboxes, trialThread, launchRecord{Role: "builder", Repository: "perso/agora", Action: 42}); err != nil {
 		t.Fatal(err)
 	}
-	svc := &trialService{response: map[string]any{}}
+	svc := &trialService{response: contract.NewShimReply(struct{}{})}
 	c.Run("demarrer", readFixture(t, "hook-start.json"), nil, svc, &bytes.Buffer{}, &bytes.Buffer{})
 	if len(svc.signals) != 1 {
 		t.Fatalf("signals: %+v journal: %v", svc.signals, svc.journal)
@@ -131,7 +131,7 @@ func TestStartHookCarriesLaunchRecord(t *testing.T) {
 	}
 
 	other := trialCodex(t, m)
-	svc2 := &trialService{response: map[string]any{}}
+	svc2 := &trialService{response: contract.NewShimReply(struct{}{})}
 	other.Run("demarrer", readFixture(t, "hook-start.json"), nil, svc2, &bytes.Buffer{}, &bytes.Buffer{})
 	if len(svc2.signals) != 1 || svc2.signals[0].Role != "" || svc2.signals[0].Action != 0 {
 		t.Fatalf("unspawned thread: %+v", svc2.signals)

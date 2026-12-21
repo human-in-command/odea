@@ -8,11 +8,8 @@ package shim
 // `tools/<tool>`.
 
 import (
-	"encoding/json"
-	"fmt"
 	"io"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -61,12 +58,12 @@ type signalRequest struct {
 
 // send sends a signal or a ping to the service, in its own words if it still
 // speaks an older protocol.
-func send(m contract.Machine, req any, lim local.Limits) (local.Response, error) {
+func send(m contract.Machine, req any, lim local.Limits) (*local.Response, error) {
 	return local.SendCompat(m, LocalAddress(m), req, lim)
 }
 
 // Ping: nil if the service does not answer "pong".
-func Ping(m contract.Machine, d time.Duration) local.Response {
+func Ping(m contract.Machine, d time.Duration) *local.Response {
 	rep, err := send(m, pingRequest{V: Protocol(), Command: "ping"}, bounds(d))
 	if err != nil || rep.Code(1) != 0 || rep.Output() != "pong" {
 		return nil
@@ -79,11 +76,9 @@ func AwaitService(m contract.Machine, signal string, timeout time.Duration) bool
 	end := time.Now().Add(timeout)
 	for {
 		if rep := Ping(m, time.Second); rep != nil {
-			if l, ok := rep["signals"].([]any); ok {
-				for _, x := range l {
-					if x == signal {
-						return true
-					}
+			for _, x := range rep.Strings("signals") {
+				if x == signal {
+					return true
 				}
 			}
 		}
@@ -102,7 +97,7 @@ func AwaitService(m contract.Machine, signal string, timeout time.Duration) bool
 // (`internal/operations.TestPythonWitnesses/inconnue`); adding a structured field
 // to it breaks this witness. Anchored on the exact prefix of the message
 // (`usage : commande inconnue «`), not on the word "inconnue" alone.
-func unknown(rep local.Response) bool {
+func unknown(rep *local.Response) bool {
 	return rep.Code(1) == 2 && strings.HasPrefix(rep.Output(), "usage : commande inconnue «")
 }
 
@@ -111,7 +106,7 @@ func unknown(rep local.Response) bool {
 // JSON-serializable value (typed struct or view): it is the serialization edge
 // of the local protocol (hook shim ↔ service) — a contract.Signal goes through
 // Signal.View() (Send), an ad hoc signal (for example `odea off`) directly.
-func SendSignal(m contract.Machine, name string, signal any, timeout time.Duration, relaunch bool) local.Response {
+func SendSignal(m contract.Machine, name string, signal any, timeout time.Duration, relaunch bool) *local.Response {
 	req := signalRequest{V: Protocol(), Command: name, Signal: signal}
 	for attempt := 1; attempt <= 2; attempt++ {
 		rep, err := send(m, req, bounds(timeout))
@@ -143,15 +138,23 @@ type service struct{ m contract.Machine }
 // machine's local socket), for machine `m`.
 func NewService(m contract.Machine) contract.ShimService { return service{m} }
 
-func (s service) Send(command string, sig contract.Signal, timeout time.Duration, relaunch bool) map[string]any {
-	return SendSignal(s.m, command, sig.View(), timeout, relaunch)
+func (s service) Send(command string, sig contract.Signal, timeout time.Duration, relaunch bool) *contract.ShimReply {
+	rep := SendSignal(s.m, command, sig.View(), timeout, relaunch)
+	if rep == nil {
+		return nil
+	}
+	return &contract.ShimReply{Raw: rep.Raw()}
 }
 
 // RequestPermission: contract.PermissionService — the service's long
 // "permission" command, without retry (a stopped service relays nothing: the
 // tool's dialog stays). nil: unavailable.
-func (s service) RequestPermission(d contract.PermissionRequest, timeout time.Duration) map[string]any {
-	return SendSignal(s.m, contract.SignalPermission, d.View(), timeout, false)
+func (s service) RequestPermission(d contract.PermissionRequest, timeout time.Duration) *contract.ShimReply {
+	rep := SendSignal(s.m, contract.SignalPermission, d.View(), timeout, false)
+	if rep == nil {
+		return nil
+	}
+	return &contract.ShimReply{Raw: rep.Raw()}
 }
 
 // Unsubscribed: contract.ShimService (the ZCode hook shim used to ask for it by
@@ -200,29 +203,6 @@ func Ancestors(m contract.Machine, start int, f func(argv []string) (string, boo
 // -----------------------------------------------------------------
 
 func Say(w io.Writer, row string) { io.WriteString(w, row+"\n") }
-
-func String(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return ""
-	case string:
-		return x
-	case bool:
-		if x {
-			return "True"
-		}
-		return "False"
-	case json.Number:
-		return x.String()
-	case int64:
-		return strconv.FormatInt(x, 10)
-	case int:
-		return strconv.Itoa(x)
-	case float64:
-		return strconv.FormatFloat(x, 'g', -1, 64)
-	}
-	return fmt.Sprint(v)
-}
 
 // IsASCIIDigits: only ASCII digits, non-empty.
 func IsASCIIDigits(s string) bool {

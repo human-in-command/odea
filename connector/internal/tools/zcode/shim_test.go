@@ -14,9 +14,11 @@ import (
 // of talking to the socket itself).
 type missingService struct{}
 
-func (missingService) Send(string, contract.Signal, time.Duration, bool) map[string]any { return nil }
-func (missingService) Unsubscribed(string) bool                                         { return false }
-func (missingService) Log(string)                                                       {}
+func (missingService) Send(string, contract.Signal, time.Duration, bool) *contract.ShimReply {
+	return nil
+}
+func (missingService) Unsubscribed(string) bool { return false }
+func (missingService) Log(string)               {}
 
 // without an answer from the connector, the hook shim falls back to the local list
 // of repositories, and says so on its standard error.

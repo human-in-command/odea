@@ -17,9 +17,11 @@ import (
 // serviceJournal: an unavailable contract.ShimService, which keeps its log.
 type serviceJournal struct{ lines *[]string }
 
-func (serviceJournal) Send(string, contract.Signal, time.Duration, bool) map[string]any { return nil }
-func (serviceJournal) Unsubscribed(string) bool                                         { return false }
-func (s serviceJournal) Log(l string)                                                   { *s.lines = append(*s.lines, l) }
+func (serviceJournal) Send(string, contract.Signal, time.Duration, bool) *contract.ShimReply {
+	return nil
+}
+func (serviceJournal) Unsubscribed(string) bool { return false }
+func (s serviceJournal) Log(l string)           { *s.lines = append(*s.lines, l) }
 
 func contextOf(t *testing.T, output string) string {
 	t.Helper()

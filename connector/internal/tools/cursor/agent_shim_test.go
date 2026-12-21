@@ -160,7 +160,10 @@ func TestAgentShim(t *testing.T) {
 		}
 		return strings.TrimSpace(output.String())
 	}
-	svc := &fakeService{response: map[string]any{"messages": "hello", "hand": "h1"}}
+	svc := &fakeService{response: contract.NewShimReply(struct {
+		Messages string `json:"messages"`
+		Hand     string `json:"hand"`
+	}{Messages: "hello", Hand: "h1"})}
 	if out := run(svc, turnKeyVar+"=cursor-1-1"); mustAgentHookOutput(t, out).AdditionalContext != "hello" {
 		t.Fatalf("output %q", out)
 	}
@@ -169,7 +172,9 @@ func TestAgentShim(t *testing.T) {
 		t.Fatalf("signal %q %+v", svc.commands, svc.sentOnes)
 	}
 	// Not a turn of ours, or Odea off: the service is not even asked.
-	svc = &fakeService{response: map[string]any{"messages": "hello"}}
+	svc = &fakeService{response: contract.NewShimReply(struct {
+		Messages string `json:"messages"`
+	}{Messages: "hello"})}
 	if out := run(svc); out != "{}" {
 		t.Fatalf("outside a turn: %q", out)
 	}
