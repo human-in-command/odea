@@ -131,7 +131,7 @@ func ZaiOAuthAccountID(names []string) string {
 // seen, not tested): api.Request classifies it like a network failure
 // (URLError/TimeoutError), with a reason still free of secrets.
 func getJSON(address string, headers map[string]string) ([]byte, error) {
-	statut, raw, respHeaders, err := api.RequestHeaders("GET", address, nil, headers, HTTPTimeout, nil)
+	status, raw, respHeaders, err := api.RequestHeaders("GET", address, nil, headers, HTTPTimeout, nil)
 	if err != nil {
 		if errors.Is(err, api.ErrUnreadableAddress) {
 			return nil, &contract.Failure{Reason: "provider unreachable (ValueError)", Code: apiv3.QuotaReadReadFailed}
@@ -143,20 +143,20 @@ func getJSON(address string, headers map[string]string) ([]byte, error) {
 		return nil, &contract.Failure{Reason: "provider unreachable (" + name + ")", Code: apiv3.QuotaReadReadFailed}
 	}
 	switch {
-	case statut == 401:
+	case status == 401:
 		return nil, &contract.Failure{Reason: "credentials refused (401): token expired or revoked", Code: apiv3.QuotaReadAuthFailed}
-	case statut == 403:
-		return nil, &contract.Failure{Reason: fmt.Sprintf("provider: HTTP %d", statut), Code: apiv3.QuotaReadAuthFailed}
-	case statut == 402:
+	case status == 403:
+		return nil, &contract.Failure{Reason: fmt.Sprintf("provider: HTTP %d", status), Code: apiv3.QuotaReadAuthFailed}
+	case status == 402:
 		return nil, &contract.Failure{Reason: "provider: balance exhausted (402)", Code: apiv3.QuotaReadReadFailed}
-	case statut == 429:
+	case status == 429:
 		return nil, &contract.Failure{Reason: Reason429, RetryAfter: ReadRetryAfter(respHeaders.Get("Retry-After"), time.Now()), Code: apiv3.QuotaReadRateLimited}
-	case statut == 502:
+	case status == 502:
 		return nil, &contract.Failure{Reason: Reason502, RetryAfter: ReadRetryAfter(respHeaders.Get("Retry-After"), time.Now()), Code: apiv3.QuotaReadReadFailed}
-	case statut == 503:
+	case status == 503:
 		return nil, &contract.Failure{Reason: Reason503, RetryAfter: ReadRetryAfter(respHeaders.Get("Retry-After"), time.Now()), Code: apiv3.QuotaReadReadFailed}
-	case statut >= 400:
-		return nil, &contract.Failure{Reason: fmt.Sprintf("provider: HTTP %d", statut), Code: apiv3.QuotaReadReadFailed}
+	case status >= 400:
+		return nil, &contract.Failure{Reason: fmt.Sprintf("provider: HTTP %d", status), Code: apiv3.QuotaReadReadFailed}
 	}
 	clean := []byte(strings.ToValidUTF8(string(raw), "\ufffd"))
 	if !json.Valid(clean) {

@@ -151,13 +151,13 @@ var (
 
 // VerifySignature: the signature of a target, by the key the manifest
 // names, among the known keys.
-func VerifySignature(keys map[string]ed25519.PublicKey, idCle, v, target, sha, signature string) error {
+func VerifySignature(keys map[string]ed25519.PublicKey, keyID, v, target, sha, signature string) error {
 	if len(keys) == 0 {
 		return errors.New("no signing key embedded in this binary: update refused")
 	}
-	k, ok := keys[idCle]
+	k, ok := keys[keyID]
 	if !ok {
-		return fmt.Errorf("key %q unknown to this binary: update refused", idCle)
+		return fmt.Errorf("key %q unknown to this binary: update refused", keyID)
 	}
 	if !reVersion.MatchString(v) || !reSha.MatchString(sha) {
 		return errors.New("unreadable version or digest in manifest")

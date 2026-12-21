@@ -69,8 +69,8 @@ type connectorRevokeResponseJSON struct {
 }
 
 type installationCodeDefectDetailsJSON struct {
-	Defaut string `json:"defaut"`
-	Defect string `json:"defect"`
+	LegacyDefect string `json:"defaut"`
+	Defect       string `json:"defect"`
 }
 
 func malformedInstallationCodeRefusal(defect string) *domain.Refusal {
@@ -78,7 +78,7 @@ func malformedInstallationCodeRefusal(defect string) *domain.Refusal {
 		"Malformed installation code: "+defect+".", installCodeWhatToDo)
 	// The refusal carries its details as the decoded object the error envelope
 	// writes; the typed struct is the single place their names are fixed.
-	if b, err := json.Marshal(installationCodeDefectDetailsJSON{Defaut: defect, Defect: defect}); err == nil {
+	if b, err := json.Marshal(installationCodeDefectDetailsJSON{LegacyDefect: defect, Defect: defect}); err == nil {
 		_ = json.Unmarshal(b, &ref.Details)
 	}
 	return ref

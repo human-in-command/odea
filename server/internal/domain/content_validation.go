@@ -36,31 +36,31 @@ func (c *DeckChoice) UnmarshalJSON(data []byte) error {
 		return nil
 	}
 	var raw struct {
-		Key     string `json:"key"`
-		Label   string `json:"label"`
-		Resume  *bool  `json:"resume"`
-		Cle     string `json:"cle"`
-		Libelle string `json:"libelle"`
-		Reprise *bool  `json:"reprise"`
+		Key          string `json:"key"`
+		Label        string `json:"label"`
+		Resume       *bool  `json:"resume"`
+		LegacyKey    string `json:"cle"`
+		LegacyLabel  string `json:"libelle"`
+		LegacyResume *bool  `json:"reprise"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
 	c.Label = raw.Label
 	if c.Label == "" {
-		c.Label = raw.Libelle
+		c.Label = raw.LegacyLabel
 	}
 	c.Key = normalizeLegacyChoiceKey(raw.Key)
 	if c.Key == "" {
-		c.Key = normalizeLegacyChoiceKey(raw.Cle)
+		c.Key = normalizeLegacyChoiceKey(raw.LegacyKey)
 	}
 	if c.Key == "" && c.Label != "" {
 		c.Key = normalizeLegacyChoiceKey(slugifyChoiceKey(c.Label))
 	}
 	if raw.Resume != nil {
 		c.Resume = *raw.Resume
-	} else if raw.Reprise != nil {
-		c.Resume = *raw.Reprise
+	} else if raw.LegacyResume != nil {
+		c.Resume = *raw.LegacyResume
 	}
 	return nil
 }

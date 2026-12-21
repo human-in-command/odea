@@ -266,7 +266,7 @@ func (c *Client) DoRaw(method, path string, body any, session string) ([]byte, a
 	if timeout == 0 {
 		timeout = 15 * time.Second
 	}
-	statut, raw, err := Request(method, strings.TrimRight(c.URL, "/")+path, data, headers, timeout, c.Http)
+	status, raw, err := Request(method, strings.TrimRight(c.URL, "/")+path, data, headers, timeout, c.Http)
 	if err != nil {
 		if errors.Is(err, ErrUnreadableAddress) {
 			return nil, nil, &Unreachable{Reason: "unreadable Odea URL"}
@@ -274,19 +274,19 @@ func (c *Client) DoRaw(method, path string, body any, session string) ([]byte, a
 		return nil, nil, unreachable(err)
 	}
 	if c.Ordered {
-		v, err := InterpretOrdered(statut, raw)
+		v, err := InterpretOrdered(status, raw)
 		return raw, v, err
 	}
-	v, err := Interpret(statut, raw)
+	v, err := Interpret(status, raw)
 	return raw, v, err
 }
 
 // InterpretOrdered: like Interpret, as pyjson values (ordered objects,
 // the Python's `json.loads`).
-func InterpretOrdered(statut int, raw []byte) (any, error) {
+func InterpretOrdered(status int, raw []byte) (any, error) {
 	text := strings.ToValidUTF8(string(raw), "\uFFFD")
-	if statut >= 400 {
-		r, err := Interpret(statut, raw)
+	if status >= 400 {
+		r, err := Interpret(status, raw)
 		var refusal *Refusal
 		if errors.As(err, &refusal) {
 			if v, e := pyjson.Load([]byte(text)); e == nil {
@@ -309,10 +309,10 @@ func InterpretOrdered(statut int, raw []byte) (any, error) {
 
 // Interpret: the HTTP code and the body → the value, *Refusal or
 // *Unreachable.
-func Interpret(statut int, raw []byte) (any, error) {
+func Interpret(status int, raw []byte) (any, error) {
 	text := strings.ToValidUTF8(string(raw), "�")
-	if statut >= 400 {
-		return nil, DecodeRefusal(statut, raw)
+	if status >= 400 {
+		return nil, DecodeRefusal(status, raw)
 	}
 	if strings.TrimSpace(text) == "" {
 		return nil, nil
@@ -342,15 +342,15 @@ var ErrUnreadableAddress = errors.New("unreadable URL")
 // `h`: nil for a fresh client on Transport (the usual case); a caller that
 // has its own client (`Client.Http`, for example a test transport) passes
 // it.
-func Request(method, address string, body io.Reader, headers map[string]string, timeout time.Duration, h *http.Client) (statut int, raw []byte, err error) {
-	statut, raw, _, err = RequestHeaders(method, address, body, headers, timeout, h)
-	return statut, raw, err
+func Request(method, address string, body io.Reader, headers map[string]string, timeout time.Duration, h *http.Client) (status int, raw []byte, err error) {
+	status, raw, _, err = RequestHeaders(method, address, body, headers, timeout, h)
+	return status, raw, err
 }
 
 // RequestHeaders: Request, which also returns the response headers
 // (`Retry-After` of a 429). Same point of execution, nothing more: Request
 // is its wrapper.
-func RequestHeaders(method, address string, body io.Reader, headers map[string]string, timeout time.Duration, h *http.Client) (statut int, raw []byte, respHeaders http.Header, err error) {
+func RequestHeaders(method, address string, body io.Reader, headers map[string]string, timeout time.Duration, h *http.Client) (status int, raw []byte, respHeaders http.Header, err error) {
 	req, err := http.NewRequest(method, address, body)
 	if err != nil {
 		return 0, nil, nil, ErrUnreadableAddress
