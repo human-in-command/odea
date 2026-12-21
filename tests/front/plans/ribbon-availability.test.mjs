@@ -1,5 +1,5 @@
-// Pure unit tests of the "can I still work" rule (#910): one pure function decides
-// availability for the header ribbon groups and the Subscriptions screen alike —
+// Pure unit and fake-DOM tests of the "can I still work" rule (#910): one pure function
+// decides availability for the header ribbon groups and the Subscriptions screen alike —
 // connected, not suspended, no full main-scope window still running, no retry pause
 // running; ended windows and pauses count as available, a missing or old reading never
 // means full, a provider whose rows all come from refusals has no meter, and a local
@@ -11,8 +11,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import {
   providerHasMeter,
@@ -25,10 +23,183 @@ import {
 import { noMeterRestLine } from '../../../web/js/subscriptions/subscriptions-view-pure.js';
 import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.js';
 
-const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+function installFakeDom(fetchHandler) {
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    Node: globalThis.Node,
+    fetch: globalThis.fetch,
+    location: globalThis.location,
+    localStorage: globalThis.localStorage,
+    CustomEvent: globalThis.CustomEvent,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+    matchMedia: globalThis.matchMedia,
+  };
+  class FakeNode {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase();
+      this.children = [];
+      this.parentNode = null;
+      this.attributes = {};
+      this.dataset = {};
+      this.style = { setProperty(k, v) { this[k] = v; } };
+      this.hidden = false;
+      this.disabled = false;
+      this.open = false;
+      this.value = '';
+      this.id = '';
+      this.className = '';
+      this._text = '';
+      this.listeners = {};
+      this.scrollLeft = 0;
+      this.scrollWidth = 0;
+      this.clientWidth = 0;
+      this.classList = {
+        add: (...cls) => {
+          const set = new Set(this.className.split(/\s+/).filter(Boolean));
+          for (const c of cls) set.add(c);
+          this.className = [...set].join(' ');
+        },
+        remove: (...cls) => {
+          const drop = new Set(cls);
+          this.className = this.className.split(/\s+/).filter((c) => c && !drop.has(c)).join(' ');
+        },
+        contains: (c) => this.className.split(/\s+/).includes(c),
+        toggle: (c, force) => {
+          const has = this.classList.contains(c);
+          const next = force === undefined ? !has : Boolean(force);
+          if (next) this.classList.add(c);
+          else this.classList.remove(c);
+          return next;
+        },
+      };
+    }
+    get textContent() { return this._text || this.children.map((c) => c.textContent).join(''); }
+    set textContent(v) { this.children = []; this._text = v == null ? '' : String(v); }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
+    appendChild(child) {
+      if (child) { child.parentNode = this; this.children.push(child); }
+      return child;
+    }
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx !== -1) { this.children.splice(idx, 1); child.parentNode = null; }
+      return child;
+    }
+    append(...items) {
+      for (const item of items) {
+        if (item == null || item === false) continue;
+        this.appendChild(typeof item === 'string' || typeof item === 'number'
+          ? globalThis.document.createTextNode(String(item))
+          : item);
+      }
+    }
+    replaceChildren(...items) { this.children = []; this._text = ''; this.append(...items); }
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+      if (k === 'title') this.title = String(v);
+      if (k === 'id') this.id = String(v);
+      if (k === 'class') this.className = String(v);
+      if (k === 'open') this.open = true;
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
+    }
+    getAttribute(k) {
+      if (k in this.attributes) return this.attributes[k];
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        if (camel in this.dataset) return String(this.dataset[camel]);
+      }
+      return null;
+    }
+    removeAttribute(k) { delete this.attributes[k]; }
+    addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); }
+    removeEventListener(t, fn) {
+      if (this.listeners[t]) this.listeners[t] = this.listeners[t].filter((f) => f !== fn);
+    }
+    click() {
+      for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, preventDefault() {}, target: this, currentTarget: this });
+    }
+    contains(other) {
+      let cur = other;
+      while (cur) { if (cur === this) return true; cur = cur.parentNode; }
+      return false;
+    }
+    matches() { return false; }
+    focus() {}
+    getBoundingClientRect() { return { top: 0, left: 0, right: 100, bottom: 20, width: 100, height: 20 }; }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const child of node.children || []) {
+          let ok = true;
+          if (sel.startsWith('#')) ok = child.id === sel.slice(1);
+          else if (sel.startsWith('.')) {
+            for (const c of sel.slice(1).split('.')) if (!child.classList.contains(c)) ok = false;
+          } else if (sel.startsWith('[data-provider="')) {
+            const val = sel.slice('[data-provider="'.length, -2);
+            ok = child.dataset.provider === val;
+          } else ok = false;
+          if (ok) out.push(child);
+          walk(child);
+        }
+      };
+      walk(this);
+      return out;
+    }
+  }
+  const body = new FakeNode('body');
+  const docEl = new FakeNode('html');
+  docEl.appendChild(body);
+  globalThis.window = globalThis;
+  globalThis.Node = FakeNode;
+  globalThis.CustomEvent = class CustomEvent { constructor(type, opts) { this.type = type; Object.assign(this, opts); } };
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.requestAnimationFrame = (fn) => { fn(); return 1; };
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.matchMedia = () => ({ matches: false });
+  globalThis.location = { hash: '', pathname: '/', href: 'http://odea.test/' };
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.fetch = fetchHandler;
+  globalThis.document = {
+    head: new FakeNode('head'),
+    body,
+    documentElement: docEl,
+    activeElement: null,
+    createElement: (tag) => new FakeNode(tag),
+    createElementNS: (_ns, tag) => new FakeNode(tag),
+    createTextNode: (v) => { const t = new FakeNode('#text'); t.textContent = String(v); return t; },
+    querySelector: (sel) => body.querySelector(sel),
+    querySelectorAll: (sel) => body.querySelectorAll(sel),
+    getElementById: (id) => body.querySelector(`#${id}`),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  return {
+    body,
+    FakeNode,
+    restore: () => {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete globalThis[k];
+        else globalThis[k] = v;
+      }
+    },
+  };
+}
+
 const NOW = Date.parse('2026-12-16T12:00:00Z');
-const FRESH = '2026-12-16T11:55:00Z';   // 5 min ago: a current reading
-const STALE = '2026-12-16T10:00:00Z';   // 2 h ago: an old reading, full only while its reset is ahead
+const FRESH = '2026-12-16T11:55:00Z';
+const STALE = '2026-12-16T10:00:00Z';
 const WEEK_RESET = '2026-12-23T09:00:00Z';
 const PAST_RESET = '2026-12-15T09:00:00Z';
 
@@ -48,45 +219,33 @@ const mkLocal = (binding) => ({
   installations: [{ tool: 'opencode', accounts: [{ tool_account_id: 7, ...binding }] }],
 });
 
-// -- the meter ---------------------------------------------------------------------------
-
 test('providerHasMeter: a row read from the meter counts, a row written after a refusal does not', () => {
   assert.equal(providerHasMeter([acct('opencode', { quotas: [quota({ source: 'connector' })] })]), true);
-  // A mixed provider keeps its meter.
   assert.equal(providerHasMeter([acct('opencode', {
     quotas: [quota({ source: 'out_of_credit' }), quota({ source: 'connector' })],
   })]), true);
-  // Every row from refusals: no meter.
   assert.equal(providerHasMeter([acct('opencode', { quotas: [quota({ source: 'out_of_credit' })] })]), false);
-  // Nothing read at all: no meter either.
   assert.equal(providerHasMeter([acct('opencode')]), false);
-  // A legacy row without a source is a real reading.
   assert.equal(providerHasMeter([acct('opencode', { quotas: [quota()] })]), true);
   assert.equal(providerHasMeter(null), false);
 });
-
-// -- the rule ----------------------------------------------------------------------------
 
 test('subscriptionAvailable: a full main-scope window still running is not available, an ended one is', () => {
   const fullRunning = acct('anthropic', { quotas: [quota({ utilization: 100 })] });
   const v = subscriptionAvailable({ cs: [fullRunning] }, NOW);
   assert.equal(v.available, false);
-  assert.equal(v.excluded, false);   // counts in the total, out of the available share
+  assert.equal(v.excluded, false);
   assert.equal(v.reason, 'full');
 
-  // The window has ended: available again.
   const fullEnded = acct('anthropic', { quotas: [quota({ utilization: 100, resets_at: PAST_RESET })] });
   assert.equal(subscriptionAvailable({ cs: [fullEnded] }, NOW).available, true);
 
-  // A full secondary scope does not make the subscription unavailable.
   const fullSecondary = acct('anthropic', { quotas: [
     quota({ utilization: 20 }),
     { scope: 'opus', window: 'week', utilization: 100, measured_at: FRESH, resets_at: WEEK_RESET },
   ] });
   assert.equal(subscriptionAvailable({ cs: [fullSecondary] }, NOW).available, true);
 
-  // Any window of the main scope at 100 % stops the subscription, even a short one while
-  // the week has room — and an ended short window does not.
   const fullShort = acct('anthropic', { quotas: [
     quota({ window: 'week', utilization: 40 }),
     quota({ window: '5h', utilization: 100 }),
@@ -98,13 +257,9 @@ test('subscriptionAvailable: a full main-scope window still running is not avail
   ] });
   assert.equal(subscriptionAvailable({ cs: [fullShortEnded] }, NOW).available, true);
 
-  // An old reading at 100 % stays full while its reset is still ahead: a used share never
-  // goes down before the reset (#911 review, real data).
   const oldFull = acct('anthropic', { quotas: [quota({ utilization: 100, measured_at: STALE })] });
   assert.equal(subscriptionAvailable({ cs: [oldFull] }, NOW).available, false);
   assert.equal(subscriptionAvailable({ cs: [oldFull] }, NOW).reason, 'full');
-  // A reset that elapsed, or no reset known at all: the window ended or never said when —
-  // available, however full the old reading was.
   const oldFullEnded = acct('anthropic', {
     quotas: [quota({ utilization: 100, measured_at: STALE, resets_at: PAST_RESET })],
   });
@@ -113,7 +268,6 @@ test('subscriptionAvailable: a full main-scope window still running is not avail
     quotas: [quota({ utilization: 100, measured_at: STALE, resets_at: null })],
   });
   assert.equal(subscriptionAvailable({ cs: [oldFullNoReset] }, NOW).available, true);
-  // The same without age: a full reading that never named its reset is available too.
   const freshNoReset = acct('anthropic', { quotas: [quota({ utilization: 100, resets_at: null })] });
   assert.equal(subscriptionAvailable({ cs: [freshNoReset] }, NOW).available, true);
 });
@@ -126,19 +280,16 @@ test('subscriptionAvailable: a running retry pause is not available, an ended on
   assert.equal(v.reason, 'retry');
   assert.equal(v.retryUntil, Date.parse('2026-12-16T12:40:00Z'));
 
-  // The pause has ended: available.
   const ended = acct('xai', { retry_at: '2026-12-16T11:30:00Z' });
   assert.equal(subscriptionAvailable({ cs: [ended] }, NOW).available, true);
 });
 
 test('subscriptionAvailable: a provider without a meter is available, or in its backoff', () => {
-  // Every row written after a refusal: no guessed gauge, no window, available.
   const refused = acct('opencode', { quotas: [quota({ utilization: 100, source: 'out_of_credit' })] });
   const v = subscriptionAvailable({ cs: [refused] }, NOW);
   assert.equal(v.available, true);
   assert.equal(v.noMeter, true);
 
-  // During its backoff it refuses, with the next try.
   const pausing = acct('opencode', {
     quotas: [quota({ utilization: 100, source: 'out_of_credit' })],
     retry_at: '2026-12-16T12:40:00Z',
@@ -156,7 +307,6 @@ test('subscriptionAvailable: suspended and unconnected accounts are out of both 
   assert.equal(vs.excluded, true);
   assert.equal(vs.reason, 'suspended');
 
-  // A synthetic account no machine declares anymore.
   const synth = acct('mistral', { machines: [] });
   const vu = subscriptionAvailable({ cs: [synth] }, NOW);
   assert.equal(vu.available, false);
@@ -171,7 +321,6 @@ test('subscriptionAvailable: one available account is enough for a provider carr
 });
 
 test('subscriptionAvailable: one suspended account never hides a full or paused sibling', () => {
-  // One suspended and one full: the provider stays in the total, unavailable, reason full.
   const suspended = acct('xai', { id: 1, suspended: true });
   const full = acct('xai', { id: 2, quotas: [quota({ utilization: 100 })] });
   const v = subscriptionAvailable({ cs: [suspended, full] }, NOW);
@@ -179,7 +328,6 @@ test('subscriptionAvailable: one suspended account never hides a full or paused 
   assert.equal(v.excluded, false);
   assert.equal(v.reason, 'full');
 
-  // All accounts out: the provider is out of both numbers.
   const offline = mkLocal({ status: 'offline', available: false, available_slots: 0, max_slots: 1 });
   const allOut = subscriptionAvailable({
     cs: [acct('xai', { id: 1, suspended: true }), offline],
@@ -204,14 +352,11 @@ test('subscriptionAvailable: a local provider answers by its live state, only of
   assert.equal(vo.reason, 'offline');
 });
 
-// -- the ribbon --------------------------------------------------------------------------
-
 test('bareUnmeasuredEntry: a provider refused out of credit gets the sober entry, not a guessed gauge', () => {
   const refused = [acct('opencode', { quotas: [quota({ utilization: 100, source: 'out_of_credit' })] })];
   const entry = bareUnmeasuredEntry(refused, 'OpenCode Zen', null);
   assert.equal(entry.unmeasured, true);
   assert.equal(entry.unconnected, undefined);
-  // A provider with a real meter row keeps its measured entry.
   assert.equal(bareUnmeasuredEntry([acct('opencode', { quotas: [quota({ source: 'connector' })] })], 'OpenCode Zen', null), null);
 });
 
@@ -224,8 +369,8 @@ test('ribbonGroupSummary: the group counts available providers and names the exc
     { name: 'GLM', cs: [acct('zai', { suspended: true })] },
   ];
   const s = ribbonGroupSummary(items, NOW);
-  assert.equal(s.total, 3);            // the suspended and unconnected ones are out of both numbers
-  assert.equal(s.availableCount, 2);   // Claude and Zen (refused, no meter, no backoff running)
+  assert.equal(s.total, 3);
+  assert.equal(s.availableCount, 2);
   assert.deepEqual(s.excluded, [
     { name: 'Mistral', reason: 'unconnected' },
     { name: 'GLM', reason: 'suspended' },
@@ -243,8 +388,6 @@ test('ribbonGroupSummary: the local group says how many are available, an offlin
   assert.equal(s.tier, 'open');
 });
 
-// -- the Subscriptions card ----------------------------------------------------------------
-
 test('noMeterRestLine: the refused card shows its next try, else "Available", never a gauge', () => {
   setAppLanguage('fr');
   const refused = acct('opencode', {
@@ -258,7 +401,6 @@ test('noMeterRestLine: the refused card shows its next try, else "Available", ne
   const calm = acct('opencode', { quotas: [quota({ utilization: 100, source: 'out_of_credit' })] });
   assert.deepEqual(noMeterRestLine(calm, NOW), { kind: 'available', text: 'Disponible' });
 
-  // A metered account, a bare one, or a local one keeps its own gauge block.
   assert.equal(noMeterRestLine(acct('anthropic', { quotas: [quota({ source: 'connector' })] }), NOW), null);
   assert.equal(noMeterRestLine(acct('xai'), NOW), null);
   assert.equal(noMeterRestLine(mkLocal({ status: 'offline', available: false, available_slots: 0, max_slots: 1 }), NOW), null);
@@ -268,8 +410,6 @@ test('noMeterRestLine: the refused card shows its next try, else "Available", ne
   assert.equal(noMeterRestLine(calm, NOW).text, 'Available');
   setAppLanguage('fr');
 });
-
-// -- the words and the wiring ---------------------------------------------------------------
 
 test('the #910 keys read in FR and EN, the old group texts are gone', () => {
   for (const k of ['forfaits.group_avail_one', 'forfaits.group_avail_many',
@@ -291,20 +431,90 @@ test('the #910 keys read in FR and EN, the old group texts are gone', () => {
   }
 });
 
-test('the ribbon gives a refused provider the sober entry, and the group head the available sentence', () => {
-  const plans = readFileSync(STATIC + 'js/plans/plans.js', 'utf8');
-  const tiles = readFileSync(STATIC + 'js/plans/plans-tiles.js', 'utf8');
-  const popover = readFileSync(STATIC + 'js/plans/plans-popover.js', 'utf8');
-  const subs = readFileSync(STATIC + 'js/subscriptions/subscriptions.js', 'utf8');
-  // Only a provider with a real meter gets a measured card.
-  assert.match(plans, /providerHasMeter\(cs\)\s*\n\s*\? buildProviderModel\(cs, histLast, usage, manualOnlyIds, nowMs\)/);
-  // The group head says "N of M available", folded and unfolded alike; the old texts are gone.
-  assert.match(tiles, /tn\('forfaits\.group_avail', avail, \{ total \}\)/);
-  assert.doesNotMatch(tiles, /group_avg|group_full|group_active_plus|group_saturated|group_count/);
-  // The refused provider answers with its state and next try (#911: the one card reads the
-  // pure content model), not a guessed gauge.
-  assert.match(tiles, /pl-state-word is-\$\{model\.tone\}/);
-  assert.match(popover, /tp\('forfaits\.refusing_retry', \{ duree: item\.retry\.duree \|\| '' \}\)/);
-  // The Subscriptions card shows the same line.
-  assert.match(subs, /noMeterRestLine\(c\)/);
+test('ribbon and Subscriptions screen render sober refused entry and N of M available group head', async () => {
+  const freshIso = new Date().toISOString();
+  const retryIso = new Date(Date.now() + 25 * 60 * 1000).toISOString();
+  const futureReset = new Date(Date.now() + 5 * 86400 * 1000).toISOString();
+  const refusedAcc = {
+    id: 81,
+    provider: 'opencode',
+    provider_label: 'OpenCode',
+    label: 'OpenCode Zen',
+    billing_tier: 'free',
+    machines: [{ machine: 'desk', tools: ['opencode'], state: 'confirmed' }],
+    quotas: [{ scope: '', window: 'week', utilization: 100, source: 'out_of_credit', measured_at: freshIso, resets_at: futureReset }],
+    retry_at: retryIso,
+  };
+  const freeOk = {
+    id: 82,
+    provider: 'openrouter',
+    provider_label: 'OpenRouter',
+    label: 'Free Pool',
+    billing_tier: 'free',
+    machines: [{ machine: 'desk', tools: ['opencode'], state: 'confirmed' }],
+    quotas: [{ scope: '', window: 'week', utilization: 20, source: 'connector', measured_at: freshIso, resets_at: futureReset }],
+  };
+  const paidOk = {
+    id: 83,
+    provider: 'anthropic',
+    provider_label: 'Claude',
+    label: 'Claude Pro',
+    billing_tier: 'paid',
+    machines: [{ machine: 'desk', tools: ['claude-code'], state: 'confirmed' }],
+    quotas: [{ scope: '', window: 'week', utilization: 35, source: 'connector', measured_at: freshIso, resets_at: futureReset }],
+  };
+
+  const dom = installFakeDom(async (url) => {
+    if (url.startsWith('/api/v3/ui/quotas/history')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ measurements: [] }) };
+    }
+    if (url.startsWith('/api/v3/ui/quotas/forecast')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ forecasts: [] }) };
+    }
+    if (url.startsWith('/api/v3/ui/quotas') || url.startsWith('/api/v3/machines') || url.startsWith('/api/v3/ui/tool-accounts')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: [refusedAcc, freeOk, paidOk] }) };
+    }
+    if (url.startsWith('/api/v3/ui/model-selection')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: [], models: [], choices: [], levels: {} }) };
+    }
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ sessions: [] }) };
+  });
+
+  try {
+    const ribbonEl = new dom.FakeNode('div');
+    ribbonEl.id = 'forfaits';
+    const subsEl = new dom.FakeNode('div');
+    subsEl.id = 'view-abonnements';
+    dom.body.appendChild(ribbonEl);
+    dom.body.appendChild(subsEl);
+
+    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    setAppLanguage('en');
+
+    await refreshPlans();
+    const groupSubs = ribbonEl.querySelectorAll('.pl-group-sub').map((n) => n.textContent);
+    assert.deepEqual(groupSubs, ['1 of 2 available', '1 of 1 available']);
+
+    const refusedCard = ribbonEl.querySelector('[data-provider="opencode:81"]');
+    assert.ok(refusedCard, 'refused provider renders a ribbon card');
+    assert.equal(refusedCard.querySelector('.pl-gauge-long'), null, 'refused provider gets no guessed gauge');
+    const stateWord = refusedCard.querySelector('.pl-state-word');
+    assert.ok(stateWord && stateWord.classList.contains('is-warn'), 'refused provider shows warn state word');
+    assert.equal(stateWord.textContent, 'Refusing');
+
+    refusedCard.click();
+    await new Promise((r) => setTimeout(r, 10));
+    const foot = ribbonEl.querySelector('.pl-pop-foot');
+    assert.ok(foot && /refusing, next try in/.test(foot.textContent), 'popover footer carries refusing_retry sentence');
+
+    await loadSubscriptions();
+    const subRefused = subsEl.querySelector('#sp-account-81');
+    assert.ok(subRefused, 'Subscriptions card rendered for refused account');
+    const unm = subRefused.querySelector('.cp-unmeasured');
+    assert.ok(unm && /refusing, next try in/.test(unm.textContent), 'Subscriptions card shows noMeterRestLine');
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
 });

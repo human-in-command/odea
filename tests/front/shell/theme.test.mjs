@@ -151,6 +151,13 @@ cas('every stylesheet: no hardcoded color outside token blocks', () => {
   }
 });
 
+cas('every stylesheet: never color: var(--chart-*) on text', () => {
+  for (const rel of ALL_CSS_FILES) {
+    const cleaned = readFileSync(path.join(STATIC, rel), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(cleaned, /(?<![\w-])color\s*:\s*var\(--chart-/, `${rel}: must never use --chart-* on text color`);
+  }
+});
+
 cas('odea.css: every used var(--x) is a defined token', () => {
   const definis = new Set([...CSS.matchAll(/(--[\w-]+)\s*:/g)].map((x) => x[1]));
   // set inline by the JS (session hues, viewer, Network)

@@ -1,9 +1,8 @@
-// Pure unit tests (DOM-free): subscriptions counted in requests show the percentage
+// Pure unit and fake-DOM tests: subscriptions counted in requests show the percentage
 // as their main figure (same format and visual tiers as other subscriptions), keeping
 // the raw count ("used / limit") as a discreet detail, generically for any provider.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
 import {
   isRequestQuota,
   quotaPercent,
@@ -18,32 +17,198 @@ import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const norm = (s) => String(s).replace(/[\u202f\u00a0]/g, ' ');
 
+function installFakeDom(fetchHandler) {
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    Node: globalThis.Node,
+    fetch: globalThis.fetch,
+    location: globalThis.location,
+    localStorage: globalThis.localStorage,
+    CustomEvent: globalThis.CustomEvent,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+    matchMedia: globalThis.matchMedia,
+  };
+  class FakeNode {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase();
+      this.children = [];
+      this.parentNode = null;
+      this.attributes = {};
+      this.dataset = {};
+      this.style = { setProperty(k, v) { this[k] = v; } };
+      this.hidden = false;
+      this.disabled = false;
+      this.open = false;
+      this.value = '';
+      this.id = '';
+      this.className = '';
+      this._text = '';
+      this.listeners = {};
+      this.scrollLeft = 0;
+      this.scrollWidth = 0;
+      this.clientWidth = 0;
+      this.classList = {
+        add: (...cls) => {
+          const set = new Set(this.className.split(/\s+/).filter(Boolean));
+          for (const c of cls) set.add(c);
+          this.className = [...set].join(' ');
+        },
+        remove: (...cls) => {
+          const drop = new Set(cls);
+          this.className = this.className.split(/\s+/).filter((c) => c && !drop.has(c)).join(' ');
+        },
+        contains: (c) => this.className.split(/\s+/).includes(c),
+        toggle: (c, force) => {
+          const has = this.classList.contains(c);
+          const next = force === undefined ? !has : Boolean(force);
+          if (next) this.classList.add(c);
+          else this.classList.remove(c);
+          return next;
+        },
+      };
+    }
+    get textContent() { return this._text || this.children.map((c) => c.textContent).join(''); }
+    set textContent(v) { this.children = []; this._text = v == null ? '' : String(v); }
+    get firstChild() { return this.children[0] || null; }
+    get firstElementChild() { return this.children[0] || null; }
+    appendChild(child) {
+      if (child) { child.parentNode = this; this.children.push(child); }
+      return child;
+    }
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx !== -1) { this.children.splice(idx, 1); child.parentNode = null; }
+      return child;
+    }
+    append(...items) {
+      for (const item of items) {
+        if (item == null || item === false) continue;
+        this.appendChild(typeof item === 'string' || typeof item === 'number'
+          ? globalThis.document.createTextNode(String(item))
+          : item);
+      }
+    }
+    replaceChildren(...items) { this.children = []; this._text = ''; this.append(...items); }
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+      if (k === 'title') this.title = String(v);
+      if (k === 'id') this.id = String(v);
+      if (k === 'class') this.className = String(v);
+      if (k === 'open') this.open = true;
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
+    }
+    getAttribute(k) {
+      if (k in this.attributes) return this.attributes[k];
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        if (camel in this.dataset) return String(this.dataset[camel]);
+      }
+      return null;
+    }
+    removeAttribute(k) { delete this.attributes[k]; }
+    addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); }
+    removeEventListener(t, fn) {
+      if (this.listeners[t]) this.listeners[t] = this.listeners[t].filter((f) => f !== fn);
+    }
+    click() {
+      for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, preventDefault() {}, target: this, currentTarget: this });
+    }
+    contains(other) {
+      let cur = other;
+      while (cur) { if (cur === this) return true; cur = cur.parentNode; }
+      return false;
+    }
+    matches() { return false; }
+    focus() {}
+    getBoundingClientRect() { return { top: 0, left: 0, right: 100, bottom: 20, width: 100, height: 20 }; }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const child of node.children || []) {
+          let ok = true;
+          if (sel.startsWith('#')) ok = child.id === sel.slice(1);
+          else if (sel.startsWith('.')) {
+            for (const c of sel.slice(1).split('.')) if (!child.classList.contains(c)) ok = false;
+          } else ok = false;
+          if (ok) out.push(child);
+          walk(child);
+        }
+      };
+      walk(this);
+      return out;
+    }
+  }
+  const body = new FakeNode('body');
+  const docEl = new FakeNode('html');
+  docEl.appendChild(body);
+  globalThis.window = globalThis;
+  globalThis.Node = FakeNode;
+  globalThis.CustomEvent = class CustomEvent { constructor(type, opts) { this.type = type; Object.assign(this, opts); } };
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.requestAnimationFrame = (fn) => { fn(); return 1; };
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.matchMedia = () => ({ matches: false });
+  globalThis.location = { hash: '', pathname: '/', href: 'http://odea.test/' };
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.fetch = fetchHandler;
+  globalThis.document = {
+    head: new FakeNode('head'),
+    body,
+    documentElement: docEl,
+    activeElement: null,
+    createElement: (tag) => new FakeNode(tag),
+    createElementNS: (_ns, tag) => new FakeNode(tag),
+    createTextNode: (v) => { const t = new FakeNode('#text'); t.textContent = String(v); return t; },
+    querySelector: (sel) => body.querySelector(sel),
+    querySelectorAll: (sel) => body.querySelectorAll(sel),
+    getElementById: (id) => body.querySelector(`#${id}`),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  return {
+    body,
+    FakeNode,
+    restore: () => {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete globalThis[k];
+        else globalThis[k] = v;
+      }
+    },
+  };
+}
+
 test('isRequestQuota and quotaRequestCount detect request-counted quotas generically', () => {
-  // Daily allowance window (current server contract: percent utilization on day/jour)
   const daily = { window: 'day', utilization: 12.4, unit: 'percent' };
   assert.equal(isRequestQuota(daily), true);
   assert.equal(quotaPercent(daily), 12.4);
   assert.deepEqual(quotaRequestCount(daily), { used: 124, limit: 1000 });
 
-  // Explicit request-counted quota for any arbitrary provider/window, without utilization
   const explicit = { window: 'month', unit: 'requests', used: 45, limit: 500 };
   assert.equal(isRequestQuota(explicit), true);
   assert.equal(quotaPercent(explicit), 9);
   assert.deepEqual(quotaRequestCount(explicit), { used: 45, limit: 500 });
 
-  // Explicit limit with utilization provided
   const withUtil = { window: 'week', limit: 200, utilization: 37.5 };
   assert.equal(isRequestQuota(withUtil), true);
   assert.equal(quotaPercent(withUtil), 37.5);
   assert.deepEqual(quotaRequestCount(withUtil), { used: 75, limit: 200 });
 
-  // Standard percentage subscriptions stay unaffected
   const standard = { window: 'week', utilization: 78, unit: 'percent' };
   assert.equal(isRequestQuota(standard), false);
   assert.equal(quotaPercent(standard), 78);
   assert.equal(quotaRequestCount(standard), null);
 
-  // Amount quotas stay unaffected
   const amount = { window: 'balance USD', utilization: 12.5, unit: 'amount' };
   assert.equal(isRequestQuota(amount), false);
   assert.equal(quotaPercent(amount), null);
@@ -77,7 +242,6 @@ test('quotaDisplay shows percentage as main figure and raw count as discreet det
     assert.equal(norm(smallFr.count), '24 / 500');
     assert.equal(norm(smallFr.detail), '24 / 500 requêtes');
 
-    // Other subscriptions are unchanged: percentage main, no request detail
     const stdFr = quotaDisplay(standard, { style: 'tight' });
     assert.equal(stdFr.main, '78%');
     assert.equal(stdFr.count, null);
@@ -149,18 +313,75 @@ test('dayCurveHeading leads with percentage and keeps raw count as detail (FR & 
   }
 });
 
-test('plans.js and subscriptions.js format request quotas generically via quotaDisplay', () => {
-  const plansSrc = ['plans/plans.js', 'plans/plans-tiles.js', 'plans/plans-popover.js']
-    .map((f) => readFileSync(new URL(`../../../web/js/${f}`, import.meta.url), 'utf8')).join('\n');
-  const subsSrc = ['subscriptions/subscriptions.js', 'subscriptions/subscriptions-drawer.js']
-    .map((f) => readFileSync(new URL(`../../../web/js/${f}`, import.meta.url), 'utf8')).join('\n');
+test('plans ribbon and subscriptions screen format request quotas generically via quotaDisplay', async () => {
+  const nowIso = new Date().toISOString();
+  const reqAccount = {
+    id: 71,
+    provider: 'custom-req',
+    provider_label: 'CustomReq',
+    label: 'Daily Pool',
+    billing_tier: 'free',
+    machines: [{ machine: 'desk', tools: ['opencode'], state: 'confirmed' }],
+    quotas: [{ window: 'day', utilization: 12.4, unit: 'percent', measured_at: nowIso }],
+    quota_readable: { state: 'yes' },
+  };
+  const measurements = [
+    { tool_account_id: 71, window: 'day', utilization: 12.4, measured_at: nowIso },
+  ];
 
-  assert.doesNotMatch(plansSrc, /isFreeRequests/);
-  assert.doesNotMatch(plansSrc, /fmtFreeRequests/);
-  assert.match(plansSrc, /quotaDisplay\(item\.longWindow,\s*\{\s*style:\s*'tight'\s*\}\)\.main/);
-  assert.match(plansSrc, /quotaDisplay\(q,\s*\{\s*style:\s*'compact'\s*\}\)/);
-  assert.match(plansSrc, /dayCurveHeading\(item\.dayRequests\)/);
+  const dom = installFakeDom(async (url) => {
+    if (url.startsWith('/api/v3/ui/quotas/history')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ measurements }) };
+    }
+    if (url.startsWith('/api/v3/ui/quotas/forecast')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ forecasts: [] }) };
+    }
+    if (url.startsWith('/api/v3/ui/quotas') || url.startsWith('/api/v3/machines') || url.startsWith('/api/v3/ui/tool-accounts')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: [reqAccount] }) };
+    }
+    if (url.startsWith('/api/v3/ui/model-selection')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: [], models: [], choices: [], levels: {} }) };
+    }
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ sessions: [] }) };
+  });
 
-  assert.match(subsSrc, /quotaDisplay\(q,\s*\{\s*style:\s*'full'\s*\}\)/);
-  assert.match(subsSrc, /cp-fen-count/);
+  try {
+    const ribbonEl = new dom.FakeNode('div');
+    ribbonEl.id = 'forfaits';
+    const subsEl = new dom.FakeNode('div');
+    subsEl.id = 'view-abonnements';
+    dom.body.appendChild(ribbonEl);
+    dom.body.appendChild(subsEl);
+
+    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    const { loadSubscriptions } = await import('../../../web/js/subscriptions/subscriptions.js');
+    setAppLanguage('en');
+
+    await refreshPlans();
+    const card = ribbonEl.querySelector('.pl-card');
+    assert.ok(card, 'ribbon card rendered');
+    assert.equal(card.querySelector('.pl-pct').textContent, '12%');
+
+    card.click();
+    await new Promise((r) => setTimeout(r, 10));
+    const pop = ribbonEl.querySelector('.pl-pop');
+    assert.ok(pop, 'popover opened');
+    assert.equal(pop.querySelector('.pl-pop-count').textContent, '124 / 1,000');
+    assert.match(pop.querySelector('.pl-pop-pct').textContent, /^12%/);
+    const trendHead = pop.querySelector('.pl-pop-trend-head');
+    assert.ok(trendHead, 'daily request curve heading rendered');
+    assert.match(trendHead.textContent, /12\.4% · 124 \/ 1,000/);
+
+    await loadSubscriptions();
+    const subCard = subsEl.querySelector('#sp-account-71');
+    assert.ok(subCard, 'subscription card rendered');
+    assert.equal(subCard.querySelector('.sp-cg-val').textContent, '12.4%');
+    subCard.click();
+    const detailCount = subsEl.querySelector('.cp-fen-count');
+    assert.ok(detailCount, 'drawer request count detail rendered');
+    assert.equal(detailCount.textContent, '124 / 1,000 requests');
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
 });

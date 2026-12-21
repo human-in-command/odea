@@ -10,7 +10,7 @@
  */
 
 import { ago, h, parse, when } from '../core/core.js';
-import { AGG_WEEK, DAYS_WEEK, SLICES_WEEK, creditCurveSummary, stackedScopeCurves,
+import { AGG_WEEK, DAYS_WEEK, SLICES_WEEK, creditCurveSummary, runsOf, scopeCurveModels,
          weekMarkers, scopeLabel, quotaDisplay, dayCurveHeading, levelTier,
          windowLengthRank } from './plan-metering.js';
 import { shortDueDate } from '../participants/model-selection-pure.js';
@@ -73,18 +73,6 @@ function usageCurveSvg(daily) {
   dot.setAttribute('class', 'fc-point fc-point-end');
   svg.appendChild(dot);
   return svg;
-}
-
-/** Runs of consecutive readable buckets of `points` within [from, to). */
-function runsOf(points, from, to) {
-  const out = [];
-  let cur = null;
-  for (let k = from; k < to; k++) {
-    if (points[k] == null) { cur = null; continue; }
-    if (!cur) { cur = []; out.push(cur); }
-    cur.push(k);
-  }
-  return out;
 }
 
 /** The shared frame of a curve over `hours`: the veil over the last 24 h, the baseline, day ticks. */
@@ -243,54 +231,41 @@ function dayRequestsCurve(series, nowMs) {
  * entry carries the scope's color dot, short name and own peak.
  */
 function weekCurveScopes(curves, { step = AGG_WEEK, days = DAYS_WEEK } = {}) {
-  const width = SLICES_WEEK;
-  return stackedScopeCurves(curves).map((c) => {
-    const label = c.scope ? scopeLabel(c.scope, { short: true }) : tp('forfaits.scope_general_short');
-    const aria = `${label} — ${tp('forfaits.curve_aria', { pas: step, n: days, pic: formatPercent(c.peak, 1) })}`;
-    const svg = curveSvg(`f-curve-scope fc-scope-${c.cls}`, aria, c.points.length * step || SLICES_WEEK);
-    const n = c.ratios.length;
-    const X = (k) => (n > 1 ? width * k / (n - 1) : width);
-    const Y = (r) => (HISTO_H - 3) * (1 - r) + 1.5;
-    const line = (run) => run.map((k, j) => `${j ? 'L' : 'M'}${X(k).toFixed(1)} ${Y(c.ratios[k]).toFixed(1)}`).join('');
-    const runs = runsOf(c.ratios, 0, n);
-    const end = runs.length ? runs[runs.length - 1][runs[runs.length - 1].length - 1] : null;
-    for (const run of runs) {
-      if (run.length < 2) {
-        if (run[0] !== end) {
-          const dot = document.createElementNS(SVG_NS, 'circle');
-          dot.setAttribute('cx', X(run[0]).toFixed(1));
-          dot.setAttribute('cy', Y(c.ratios[run[0]]).toFixed(1));
-          dot.setAttribute('r', '1.2');
-          dot.setAttribute('class', `fc-point fc-scope-${c.cls}`);
-          svg.appendChild(dot);
-        }
-        continue;
-      }
+  return scopeCurveModels(curves, { step, days, width: SLICES_WEEK, height: HISTO_H }).map((m) => {
+    const scopeCls = `fc-scope-${m.cls}`;
+    const svg = curveSvg(`f-curve-scope ${scopeCls}`, m.aria, m.hours);
+    for (const pt of m.isolatedPoints) {
+      const dot = document.createElementNS(SVG_NS, 'circle');
+      dot.setAttribute('cx', pt.cx);
+      dot.setAttribute('cy', pt.cy);
+      dot.setAttribute('r', '1.2');
+      dot.setAttribute('class', `fc-point ${scopeCls}`);
+      svg.appendChild(dot);
+    }
+    for (const seg of m.segments) {
       const area = document.createElementNS(SVG_NS, 'path');
-      const x0 = X(run[0]).toFixed(1);
-      const x1 = X(run[run.length - 1]).toFixed(1);
-      area.setAttribute('d', `${line(run)}L${x1} ${HISTO_H - 1}L${x0} ${HISTO_H - 1}Z`);
-      area.setAttribute('class', `fc-area fc-scope-${c.cls}`);
+      area.setAttribute('d', seg.areaD);
+      area.setAttribute('class', `fc-area ${scopeCls}`);
       svg.appendChild(area);
       const p = document.createElementNS(SVG_NS, 'path');
-      p.setAttribute('d', line(run));
-      p.setAttribute('class', `fc-line fc-scope-${c.cls}`);
+      p.setAttribute('d', seg.lineD);
+      p.setAttribute('class', `fc-line ${scopeCls}`);
       svg.appendChild(p);
     }
-    if (end != null) {
+    if (m.endPoint) {
       const dot = document.createElementNS(SVG_NS, 'circle');
-      dot.setAttribute('cx', X(end).toFixed(1));
-      dot.setAttribute('cy', Y(c.ratios[end]).toFixed(1));
+      dot.setAttribute('cx', m.endPoint.cx);
+      dot.setAttribute('cy', m.endPoint.cy);
       dot.setAttribute('r', '1.8');
-      dot.setAttribute('class', `fc-point fc-scope-${c.cls} fc-point-end`);
+      dot.setAttribute('class', `fc-point ${scopeCls} fc-point-end`);
       svg.appendChild(dot);
     }
     return {
-      scope: c.scope,
-      label,
-      cls: c.cls,
-      peak: c.peak,
-      peakText: tp('forfaits.credit_peak', { pic: formatPercent(c.peak, 1), pas: step }),
+      scope: m.scope,
+      label: m.label,
+      cls: m.cls,
+      peak: m.peak,
+      peakText: m.peakText,
       svg,
     };
   });

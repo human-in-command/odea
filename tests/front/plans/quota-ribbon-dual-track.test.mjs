@@ -1,8 +1,7 @@
-// Pure unit tests for #519: dual-track quota ribbon (longWindow 6 px bar + optional
-// 5 h 3.5 px rail) and Primary vs Secondary pool partitioning in the detail popover.
+// Pure unit and fake-DOM tests for #519: dual-track quota ribbon (longWindow 6 px bar +
+// optional 5 h 3.5 px rail) and Primary vs Secondary pool partitioning in the detail popover.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import {
   isShortWindowTension,
   levelTier,
@@ -10,7 +9,173 @@ import {
   partitionProviderQuotas,
   windowLengthRank,
 } from '../../../web/js/plans/plan-metering.js';
-import { DICT, translate } from '../../../web/js/i18n/i18n-pure.js';
+import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
+
+function installFakeDom(fetchHandler) {
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    Node: globalThis.Node,
+    fetch: globalThis.fetch,
+    location: globalThis.location,
+    localStorage: globalThis.localStorage,
+    CustomEvent: globalThis.CustomEvent,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+    matchMedia: globalThis.matchMedia,
+  };
+  class FakeNode {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase();
+      this.children = [];
+      this.parentNode = null;
+      this.attributes = {};
+      this.dataset = {};
+      this.style = { setProperty(k, v) { this[k] = v; } };
+      this.hidden = false;
+      this.disabled = false;
+      this.id = '';
+      this.className = '';
+      this._text = '';
+      this.listeners = {};
+      this.scrollLeft = 0;
+      this.scrollWidth = 0;
+      this.clientWidth = 0;
+      this.classList = {
+        add: (...cls) => {
+          const set = new Set(this.className.split(/\s+/).filter(Boolean));
+          for (const c of cls) set.add(c);
+          this.className = [...set].join(' ');
+        },
+        remove: (...cls) => {
+          const drop = new Set(cls);
+          this.className = this.className.split(/\s+/).filter((c) => c && !drop.has(c)).join(' ');
+        },
+        contains: (c) => this.className.split(/\s+/).includes(c),
+        toggle: (c, force) => {
+          const has = this.classList.contains(c);
+          const next = force === undefined ? !has : Boolean(force);
+          if (next) this.classList.add(c);
+          else this.classList.remove(c);
+          return next;
+        },
+      };
+    }
+    get textContent() { return this._text || this.children.map((c) => c.textContent).join(''); }
+    set textContent(v) { this.children = []; this._text = v == null ? '' : String(v); }
+    get firstChild() { return this.children[0] || null; }
+    appendChild(child) {
+      if (child) { child.parentNode = this; this.children.push(child); }
+      return child;
+    }
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx !== -1) { this.children.splice(idx, 1); child.parentNode = null; }
+      return child;
+    }
+    append(...items) {
+      for (const item of items) {
+        if (item == null || item === false) continue;
+        this.appendChild(typeof item === 'string' || typeof item === 'number'
+          ? globalThis.document.createTextNode(String(item))
+          : item);
+      }
+    }
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+      if (k === 'title') this.title = String(v);
+      if (k === 'id') this.id = String(v);
+      if (k === 'class') this.className = String(v);
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
+    }
+    getAttribute(k) {
+      if (k in this.attributes) return this.attributes[k];
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        if (camel in this.dataset) return String(this.dataset[camel]);
+      }
+      return null;
+    }
+    removeAttribute(k) { delete this.attributes[k]; }
+    addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); }
+    removeEventListener(t, fn) {
+      if (this.listeners[t]) this.listeners[t] = this.listeners[t].filter((f) => f !== fn);
+    }
+    click() {
+      for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, preventDefault() {}, target: this, currentTarget: this });
+    }
+    contains(other) {
+      let cur = other;
+      while (cur) { if (cur === this) return true; cur = cur.parentNode; }
+      return false;
+    }
+    focus() {}
+    getBoundingClientRect() { return { top: 0, left: 0, right: 100, bottom: 20, width: 100, height: 20 }; }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const child of node.children || []) {
+          let ok = true;
+          if (sel.startsWith('#')) ok = child.id === sel.slice(1);
+          else if (sel.startsWith('.')) {
+            for (const c of sel.slice(1).split('.')) if (!child.classList.contains(c)) ok = false;
+          } else if (sel.startsWith('[data-provider="')) {
+            const val = sel.slice('[data-provider="'.length, -2);
+            ok = child.dataset.provider === val;
+          } else ok = false;
+          if (ok) out.push(child);
+          walk(child);
+        }
+      };
+      walk(this);
+      return out;
+    }
+  }
+  const body = new FakeNode('body');
+  const docEl = new FakeNode('html');
+  docEl.appendChild(body);
+  globalThis.window = globalThis;
+  globalThis.Node = FakeNode;
+  globalThis.CustomEvent = class CustomEvent { constructor(type, opts) { this.type = type; Object.assign(this, opts); } };
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.requestAnimationFrame = (fn) => { fn(); return 1; };
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.matchMedia = () => ({ matches: false });
+  globalThis.location = { hash: '', pathname: '/', href: 'http://odea.test/' };
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.fetch = fetchHandler;
+  globalThis.document = {
+    head: new FakeNode('head'),
+    body,
+    documentElement: docEl,
+    createElement: (tag) => new FakeNode(tag),
+    createElementNS: (_ns, tag) => new FakeNode(tag),
+    createTextNode: (v) => { const t = new FakeNode('#text'); t.textContent = String(v); return t; },
+    querySelector: (sel) => body.querySelector(sel),
+    querySelectorAll: (sel) => body.querySelectorAll(sel),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  return {
+    body,
+    FakeNode,
+    restore: () => {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete globalThis[k];
+        else globalThis[k] = v;
+      }
+    },
+  };
+}
 
 const NOW = '2026-12-13T20:00:00Z';
 const q = (window, utilization, extra = {}) => ({
@@ -61,7 +226,6 @@ test('partitionProviderQuotas isolates secondary pools even when saturated at 10
   const cgWeek = q('week', 100, { scope: 'claude-gpt' });
   const cg5h = q('5h', 16, { scope: 'claude-gpt' });
 
-  // Unsorted input still resolves canonical primary scope (gemini before claude-gpt).
   const res = partitionProviderQuotas([
     { scope: 'claude-gpt', quotas: [cg5h, cgWeek] },
     { scope: 'gemini', quotas: [gem5h, gemWeek] },
@@ -94,7 +258,6 @@ test('partitionProviderQuotas prefers account-wide "" by default and honors expl
   assert.equal(explicit.secondaryPools.length, 1);
   assert.equal(explicit.secondaryPools[0].scope, '');
 
-  // Unknown explicit primaryScope falls back to canonical default.
   const fallback = partitionProviderQuotas(groups, 'nonexistent');
   assert.equal(fallback.primaryScope, '');
   assert.equal(fallback.longWindow, mainWeek);
@@ -134,26 +297,67 @@ test('windowLengthRank orders 5h < day < week < cycle/month', () => {
   assert.equal(windowLengthRank('cycle'), windowLengthRank('month'));
 });
 
-test('plans.js and plans-ribbon.css wire the unified ribbon card (#911) and the Primary/Secondary popover', () => {
-  const plans = ['plans.js', 'plans-tiles.js', 'plans-popover.js']
-    .map((f) => readFileSync(new URL(`../../../web/js/plans/${f}`, import.meta.url), 'utf8')).join('\n');
-  const css = readFileSync(new URL('../../../web/css/plans-ribbon.css', import.meta.url), 'utf8');
+test('refreshPlans renders unified card with primary gauge, secondary pill, and Primary/Secondary popover (#519, #911)', async () => {
+  const freshIso = new Date().toISOString();
+  const futureReset = new Date(Date.now() + 3 * 86400 * 1000).toISOString();
+  const google = {
+    id: 51,
+    provider: 'google',
+    label: 'Google AI',
+    machines: [{ machine: 'desk', tools: ['gemini'], state: 'confirmed' }],
+    quotas: [
+      { scope: 'gemini', window: 'week', utilization: 25, measured_at: freshIso, resets_at: futureReset },
+      { scope: 'gemini', window: '5h', utilization: 42, measured_at: freshIso, resets_at: futureReset },
+      { scope: 'claude-gpt', window: 'week', utilization: 100, measured_at: freshIso, resets_at: futureReset },
+    ],
+  };
 
-  assert.match(plans, /\bpartitionProviderQuotas\b/);
-  assert.match(plans, /pl-sec-pill/);
-  assert.match(plans, /pl-gauge-long/);
-  assert.match(plans, /pl-pop-secondary/);
-  assert.match(plans, /pl-role-badge is-primary/);
-  assert.match(plans, /pl-role-badge is-secondary/);
-  // The one card reads the pure content model; every window, the short rail included,
-  // stays in the popover.
-  assert.match(plans, /ribbonCardModel\(item\)/);
-  assert.match(plans, /pl-badge is-\$\{model\.tone\}/);
+  const dom = installFakeDom(async (url) => {
+    if (url.startsWith('/api/v3/ui/quotas/history')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ measurements: [] }) };
+    }
+    if (url.startsWith('/api/v3/ui/quotas/forecast')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ forecasts: [] }) };
+    }
+    if (url.startsWith('/api/v3/ui/quotas') || url.startsWith('/api/v3/ui/tool-accounts')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: [google] }) };
+    }
+    if (url.startsWith('/api/v3/ui/model-selection')) {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ tool_accounts: [], levels: {} }) };
+    }
+    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ sessions: [] }) };
+  });
 
-  assert.match(css, /\.pl-sec-pill\s*\{/);
-  assert.match(css, /\.pl-pop-secondary\s*\{[^}]*border-top:\s*1px dashed var\(--ligne-forte\)/);
-  const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.doesNotMatch(cssNoComments, /#[0-9a-f]{3,8}\b/i);
+  try {
+    const host = new dom.FakeNode('div');
+    host.id = 'forfaits';
+    dom.body.appendChild(host);
+
+    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    setAppLanguage('en');
+    await refreshPlans();
+
+    const card = host.querySelector('.pl-card');
+    assert.ok(card, 'unified ribbon card rendered');
+    assert.ok(card.classList.contains('is-open'), 'card tone follows primary gemini scope, never saturated secondary');
+    assert.ok(card.querySelector('.pl-gauge-long'), 'primary long-window gauge rendered on card');
+    const secPill = card.querySelector('.pl-sec-pill');
+    assert.ok(secPill, 'secondary pool count pill rendered');
+    assert.equal(secPill.textContent, '+1');
+
+    card.click();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const pop = host.querySelector('.pl-pop');
+    assert.ok(pop, 'detail popover opened');
+    assert.ok(pop.querySelector('.pl-badge.is-open'), 'popover title badge keeps primary tone');
+    assert.ok(pop.querySelector('.pl-role-badge.is-primary'), 'primary pool role badge rendered');
+    assert.ok(pop.querySelector('.pl-pop-secondary'), 'secondary pool section rendered');
+    assert.ok(pop.querySelector('.pl-role-badge.is-secondary'), 'secondary pool role badge rendered');
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
 });
 
 test('FR and EN i18n keys for Primary/Secondary pools exist and differ by language', () => {
