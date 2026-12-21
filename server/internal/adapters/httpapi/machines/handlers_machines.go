@@ -1,4 +1,4 @@
-package httpapi
+package machines
 
 import (
 	"context"
@@ -10,9 +10,10 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 type machinesOverviewIndexes struct {
@@ -35,30 +36,30 @@ func (idx *machinesOverviewIndexes) chosenState(machineID int64, kind, key strin
 	return "detected"
 }
 
-func (rt *Router) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	contextMode, err := rt.reads().ContextModeParam(r)
+	contextMode, err := h.deps.Reads.ContextModeParam(r)
 	if err != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	now := rt.deps.Clock.Now().UTC()
+	now := h.deps.Clock.Now().UTC()
 	machinesOut := make([]machineOverviewJSON, 0)
 	allToolAccounts := make([]overviewToolAccountJSON, 0)
 
-	if rt.deps.DBReady && rt.deps.Machines != nil {
-		snap, err := rt.deps.Machines.GetMachinesOverviewSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID)
+	if h.deps.DBReady && h.deps.Machines != nil {
+		snap, err := h.deps.Machines.GetMachinesOverviewSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID)
 		if err != nil {
-			httpx.WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, h.deps.Logger, err)
 			return
 		}
 		// A mark that cannot be read is said so, never shown as absent.
-		marksByAccount, err := rt.loadAccountMarks(r.Context(), actor.UserID, actor.PlatformAdmin)
+		marksByAccount, err := h.deps.LoadAccountMarks(r.Context(), actor.UserID, actor.PlatformAdmin)
 		if err != nil {
-			httpx.WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, h.deps.Logger, err)
 			return
 		}
-		machinesOut, allToolAccounts = rt.assembleMachinesOverview(r.Context(), actor, contextMode, now, snap, marksByAccount)
+		machinesOut, allToolAccounts = h.assembleMachinesOverview(r.Context(), actor, contextMode, now, snap, marksByAccount)
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, machinesOverviewResponseJSON{
@@ -69,7 +70,7 @@ func (rt *Router) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (rt *Router) assembleMachinesOverview(ctx context.Context, actor domain.Actor, contextMode string, now time.Time, snap app.MachinesOverviewSnapshot, marksByAccount map[int64]accountMarks) ([]machineOverviewJSON, []overviewToolAccountJSON) {
+func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Actor, contextMode string, now time.Time, snap machinesapp.MachinesOverviewSnapshot, marksByAccount map[int64]ports.AccountMarks) ([]machineOverviewJSON, []overviewToolAccountJSON) {
 	idx := buildOverviewMachineIndexes(snap)
 	allToolAccounts := buildOverviewToolAccounts(now, snap, idx, marksByAccount)
 
@@ -77,14 +78,14 @@ func (rt *Router) assembleMachinesOverview(ctx context.Context, actor domain.Act
 	var machIdx *domain.ProjectIndex // loaded on first need, under a context filter
 	for _, mr := range snap.Machines {
 		detail := snap.DetailsByMachine[mr.ID]
-		machinesOut = append(machinesOut, rt.buildMachineOverviewJSON(ctx, actor, contextMode, now, detail, idx, &machIdx))
+		machinesOut = append(machinesOut, h.buildMachineOverviewJSON(ctx, actor, contextMode, now, detail, idx, &machIdx))
 	}
 
-	rt.applyMachineSessionsSpaceFilter(ctx, actor.UserID, contextMode, machinesOut, snap.AllOpenSessionIDs)
+	h.applyMachineSessionsSpaceFilter(ctx, actor.UserID, contextMode, machinesOut, snap.AllOpenSessionIDs)
 	return machinesOut, allToolAccounts
 }
 
-func buildOverviewMachineIndexes(snap app.MachinesOverviewSnapshot) *machinesOverviewIndexes {
+func buildOverviewMachineIndexes(snap machinesapp.MachinesOverviewSnapshot) *machinesOverviewIndexes {
 	idx := &machinesOverviewIndexes{
 		machineIDByName:           make(map[string]int64, len(snap.Machines)),
 		choicesByMachine:          make(map[int64]map[string]map[string]string),
@@ -118,7 +119,7 @@ func buildOverviewMachineIndexes(snap app.MachinesOverviewSnapshot) *machinesOve
 	return idx
 }
 
-func buildOverviewAccountChoices(rows []ports.OverviewToolAccountChoiceRow) (map[int64]bool, map[int64]bool, map[int64]string) {
+func buildOverviewAccountChoices(rows []machinesports.OverviewToolAccountChoiceRow) (map[int64]bool, map[int64]bool, map[int64]string) {
 	manualOnlyIDs := make(map[int64]bool)
 	suspendedIDs := make(map[int64]bool)
 	autoPickStates := make(map[int64]string)
@@ -139,7 +140,7 @@ func buildOverviewAccountChoices(rows []ports.OverviewToolAccountChoiceRow) (map
 	return manualOnlyIDs, suspendedIDs, autoPickStates
 }
 
-func buildOverviewQuotas(rows []ports.OverviewQuotaRow) (map[int64][]overviewQuotaJSON, map[int64]*time.Time, []domain.QuotaWindow) {
+func buildOverviewQuotas(rows []machinesports.OverviewQuotaRow) (map[int64][]overviewQuotaJSON, map[int64]*time.Time, []domain.QuotaWindow) {
 	quotasByAccount := make(map[int64][]overviewQuotaJSON)
 	latestMeasuredByAccount := make(map[int64]*time.Time)
 	var quotaWindows []domain.QuotaWindow
@@ -171,7 +172,7 @@ func buildOverviewQuotas(rows []ports.OverviewQuotaRow) (map[int64][]overviewQuo
 	return quotasByAccount, latestMeasuredByAccount, quotaWindows
 }
 
-func buildOverviewAliases(rows []ports.OverviewAccountAliasRow) (map[int64][]overviewAliasJSON, map[int64]map[string]bool) {
+func buildOverviewAliases(rows []machinesports.OverviewAccountAliasRow) (map[int64][]overviewAliasJSON, map[int64]map[string]bool) {
 	aliasesByAccount := make(map[int64][]overviewAliasJSON)
 	aliasMachinesByAccount := make(map[int64]map[string]bool)
 	for _, al := range rows {
@@ -188,7 +189,7 @@ func buildOverviewAliases(rows []ports.OverviewAccountAliasRow) (map[int64][]ove
 	return aliasesByAccount, aliasMachinesByAccount
 }
 
-func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot, idx *machinesOverviewIndexes, marksByAccount map[int64]accountMarks) []overviewToolAccountJSON {
+func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewSnapshot, idx *machinesOverviewIndexes, marksByAccount map[int64]ports.AccountMarks) []overviewToolAccountJSON {
 	manualOnlyIDs, suspendedIDs, autoPickStates := buildOverviewAccountChoices(snap.AccountChoices)
 	quotasByAccount, latestMeasuredByAccount, quotaWindows := buildOverviewQuotas(snap.Quotas)
 	aliasesByAccount, aliasMachinesByAccount := buildOverviewAliases(snap.AccountAliases)
@@ -238,7 +239,7 @@ func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot,
 			Type:                  domain.ToolAccountType(ta.Type),
 			BillingTier:           effectiveTier,
 			DetectedBillingTier:   detectedTier,
-			BillingTierOverride:   sessionBillingTierPtr(ta.BillingTierOverride),
+			BillingTierOverride:   httpx.SessionBillingTierPtr(ta.BillingTierOverride),
 			EffectiveBillingTier:  effectiveTier,
 			BillingTierOverrideAt: httpx.NullableTimeStr(ta.BillingTierOverrideAt),
 			PreferredTool:         httpx.NullableStrPtr(ta.PreferredTool),
@@ -267,7 +268,7 @@ func buildOverviewToolAccounts(now time.Time, snap app.MachinesOverviewSnapshot,
 	return out
 }
 
-func buildOverviewToolAccountMachines(ta ports.OverviewToolAccountRow, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, aliasMachines map[string]bool) ([]toolAccountMachineEntryJSON, *string) {
+func buildOverviewToolAccountMachines(ta machinesports.OverviewToolAccountRow, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, aliasMachines map[string]bool) ([]toolAccountMachineEntryJSON, *string) {
 	postesMap := httpx.RawSubMap(decl, "postes")
 	if postesMap == nil {
 		postesMap = httpx.RawSubMap(decl, "machines")
@@ -309,7 +310,7 @@ func buildOverviewToolAccountMachines(ta ports.OverviewToolAccountRow, decl map[
 	return accMachines, mainVal
 }
 
-func buildToolAccountMachineEntry(ta ports.OverviewToolAccountRow, mn string, pm, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, attached bool) (toolAccountMachineEntryJSON, string) {
+func buildToolAccountMachineEntry(ta machinesports.OverviewToolAccountRow, mn string, pm, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, attached bool) (toolAccountMachineEntryJSON, string) {
 	toolsList := make([]string, 0)
 	rawTools, okTools := httpx.RawMessageList(pm, "outils")
 	if !okTools {
@@ -353,7 +354,8 @@ func buildToolAccountMachineEntry(ta ports.OverviewToolAccountRow, mn string, pm
 	return entry, st
 }
 
-func normalizeInstallationDeclarationModels(declMap map[string]json.RawMessage, tool string) map[string]modelDescriptionJSON {
+// NormalizeInstallationDeclarationModels normalizes installation model declarations and computes ranks.
+func NormalizeInstallationDeclarationModels(declMap map[string]json.RawMessage, tool string) map[string]modelDescriptionJSON {
 	descs := make(map[string]modelDescriptionJSON)
 	if declMap == nil {
 		return descs

@@ -1,4 +1,4 @@
-package app
+package machines
 
 import (
 	"context"
@@ -6,26 +6,25 @@ import (
 	"testing"
 	"time"
 
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 type adminDetailsRepo struct {
-	ports.MachineRepository
-	tokens      []ports.AdminMachineTokenRow
+	tokens      []machinesports.AdminMachineTokenRow
 	tokensErr   error
 	merged      map[int64]string
-	identities  []ports.AdminMachineIdentityRow
+	identities  []machinesports.AdminMachineIdentityRow
 	identityErr error
 	cutoff      time.Time
 }
 
-func (s *adminDetailsRepo) ListActiveMachineTokens(context.Context, []int64) ([]ports.AdminMachineTokenRow, error) {
+func (s *adminDetailsRepo) ListActiveMachineTokens(context.Context, []int64) ([]machinesports.AdminMachineTokenRow, error) {
 	return s.tokens, s.tokensErr
 }
 func (s *adminDetailsRepo) ListMergedIntoNames(context.Context, []int64) (map[int64]string, error) {
 	return s.merged, nil
 }
-func (s *adminDetailsRepo) ListMachineAgentIdentities(_ context.Context, _ []int64, cutoff time.Time) ([]ports.AdminMachineIdentityRow, error) {
+func (s *adminDetailsRepo) ListMachineAgentIdentities(_ context.Context, _ []int64, cutoff time.Time) ([]machinesports.AdminMachineIdentityRow, error) {
 	s.cutoff = cutoff
 	return s.identities, s.identityErr
 }
@@ -35,9 +34,9 @@ func TestGetAdminMachineDetailsIsBestEffort(t *testing.T) {
 	repo := &adminDetailsRepo{
 		tokensErr:  errors.New("boom"),
 		merged:     map[int64]string{3: "target"},
-		identities: []ports.AdminMachineIdentityRow{{MachineID: 3, Name: "pi"}},
+		identities: []machinesports.AdminMachineIdentityRow{{MachineID: 3, Name: "pi"}},
 	}
-	d := NewMachineService(repo).GetAdminMachineDetails(context.Background(), []int64{3}, cutoff)
+	d := NewService(Stores{AdminDetails: repo}).GetAdminMachineDetails(context.Background(), []int64{3}, cutoff)
 	if len(d.Tokens) != 0 {
 		t.Fatalf("tokens = %v, want none after a read error", d.Tokens)
 	}

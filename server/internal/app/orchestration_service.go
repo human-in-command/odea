@@ -14,13 +14,19 @@ import (
 	"odea/server/internal/ports"
 )
 
+// OrchestrationMachineLookup resolves owned machines for session launch and runtime account discovery.
+type OrchestrationMachineLookup interface {
+	GetMachineByOwnerAndName(ctx context.Context, ownerUserID int64, name string) (domain.Machine, error)
+	ListMachines(ctx context.Context, ownerUserID int64, includeRetired bool) ([]domain.Machine, error)
+}
+
 // OrchestrationService implements use cases for session launches, connector
 // event-driven action delivery, handoffs, installations, quotas, credit
 // failover reporting, and model selection arbitration.
 type OrchestrationService struct {
 	tx          ports.TxManager
 	repo        ports.OrchestrationRepository
-	machines    ports.MachineRepository
+	machines    OrchestrationMachineLookup
 	sessions    ports.SessionRepository
 	messaging   *MessagingService
 	content     *ContentService
@@ -93,7 +99,7 @@ func (s *OrchestrationService) GetSessionPresences(ctx context.Context, sessionI
 func NewOrchestrationService(
 	tx ports.TxManager,
 	repo ports.OrchestrationRepository,
-	machines ports.MachineRepository,
+	machines OrchestrationMachineLookup,
 	sessions ports.SessionRepository,
 	messaging *MessagingService,
 	bus ports.EventBus,

@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"sort"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -15,15 +14,6 @@ import (
 type sessionCapabilitiesSummaryJSON struct {
 	No  map[string]string `json:"no"`
 	Yes []string          `json:"yes"`
-}
-
-// capabilityDeclarationJSON is the connector declaration metadata on a session.
-// contract, declared_at, tool and version are null when unset.
-type capabilityDeclarationJSON struct {
-	Contract   json.RawMessage `json:"contract"`
-	DeclaredAt *string         `json:"declared_at"`
-	Tool       *string         `json:"tool"`
-	Version    *string         `json:"version"`
 }
 
 // sessionWakeupSummaryJSON is the push wakeup status of a session. All fields
@@ -101,32 +91,22 @@ type sessionLaunchedItemJSON struct {
 // declaration, effort, quota, source, usage and waiting are null when unset;
 // launched is always [] (never null).
 type sessionCapabilitiesResponse struct {
-	AgentType         string                         `json:"agent_type"`
-	Capabilities      map[string]capabilityEntryJSON `json:"capabilities"`
-	Code              string                         `json:"code"`
-	Declaration       *capabilityDeclarationJSON     `json:"declaration"`
-	Effort            *sessionEffortSummaryJSON      `json:"effort"`
-	Handle            string                         `json:"handle"`
-	Launched          []sessionLaunchedItemJSON      `json:"launched"`
-	Metrics           httpx.SessionMetricsView       `json:"metrics"`
-	Quota             *sessionQuotaSummaryJSON       `json:"quota"`
-	SessionID         int64                          `json:"session_id"`
-	Source            *domain.CapabilitiesSource     `json:"source"`
-	Usage             *sessionUsageSummaryJSON       `json:"usage"`
-	VocabularyVersion int                            `json:"vocabulary_version"`
-	Waiting           *string                        `json:"waiting"`
-	WakeMode          domain.WakeMode                `json:"wake_mode"`
-	Wakeup            sessionWakeupSummaryJSON       `json:"wakeup"`
-}
-
-// defaultSessionCapabilities is the capability table of a session before any
-// declaration: every known capability absent, at its own level.
-func defaultSessionCapabilities() map[string]capabilityEntryJSON {
-	out := make(map[string]capabilityEntryJSON, len(httpx.DefaultSessionCapabilityKeys))
-	for _, k := range httpx.DefaultSessionCapabilityKeys {
-		out[k] = codedAbsentCapabilityEntry(apiv3.CapabilityUnavailable, capabilityLevel(k), domain.NoticeNoActiveConnector)
-	}
-	return out
+	AgentType         string                               `json:"agent_type"`
+	Capabilities      map[string]httpx.CapabilityEntryJSON `json:"capabilities"`
+	Code              string                               `json:"code"`
+	Declaration       *httpx.CapabilityDeclarationJSON     `json:"declaration"`
+	Effort            *sessionEffortSummaryJSON            `json:"effort"`
+	Handle            string                               `json:"handle"`
+	Launched          []sessionLaunchedItemJSON            `json:"launched"`
+	Metrics           httpx.SessionMetricsView             `json:"metrics"`
+	Quota             *sessionQuotaSummaryJSON             `json:"quota"`
+	SessionID         int64                                `json:"session_id"`
+	Source            *domain.CapabilitiesSource           `json:"source"`
+	Usage             *sessionUsageSummaryJSON             `json:"usage"`
+	VocabularyVersion int                                  `json:"vocabulary_version"`
+	Waiting           *string                              `json:"waiting"`
+	WakeMode          domain.WakeMode                      `json:"wake_mode"`
+	Wakeup            sessionWakeupSummaryJSON             `json:"wakeup"`
 }
 
 func parseSessionCapabilitiesSummary(raw []byte, hasActiveDeliverer bool) sessionCapabilitiesSummaryJSON {

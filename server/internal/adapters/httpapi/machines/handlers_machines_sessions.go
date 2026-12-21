@@ -1,4 +1,4 @@
-package httpapi
+package machines
 
 import (
 	"context"
@@ -9,19 +9,20 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 	"odea/shared/apiv3"
 )
 
-func (rt *Router) buildMachineOpenSessionsJSON(
+func (h *Handler) buildMachineOpenSessionsJSON(
 	ctx context.Context,
-	mr ports.OverviewMachineRow,
+	mr machinesports.OverviewMachineRow,
 	now time.Time,
-	sessions []ports.OverviewMachineSessionRow,
+	sessions []machinesports.OverviewMachineSessionRow,
 	instRes machineInstallationsResult,
 	accountCaps map[int64][]byte,
 ) []machineSessionItemJSON {
 	sOut := make([]machineSessionItemJSON, 0, len(sessions))
-	if len(sessions) == 0 && rt.deps.Orchestration == nil {
+	if len(sessions) == 0 && !h.deps.HasOrchestration {
 		return sOut
 	}
 	sids := make([]int64, 0, len(sessions))
@@ -29,8 +30,8 @@ func (rt *Router) buildMachineOpenSessionsJSON(
 		sids = append(sids, sr.SessionID)
 	}
 	var presences map[int64]ports.SessionPresence
-	if rt.deps.Orchestration != nil {
-		presences = httpx.GetSessionPresences(ctx, rt.deps.Ephemeral, sids)
+	if h.deps.HasOrchestration {
+		presences = httpx.GetSessionPresences(ctx, h.deps.Ephemeral, sids)
 	}
 	for slotIdx, sr := range sessions {
 		var presPtr *ports.SessionPresence
@@ -44,10 +45,10 @@ func (rt *Router) buildMachineOpenSessionsJSON(
 }
 
 func buildMachineOpenSessionItem(
-	mr ports.OverviewMachineRow,
+	mr machinesports.OverviewMachineRow,
 	now time.Time,
 	slotIdx int,
-	sr ports.OverviewMachineSessionRow,
+	sr machinesports.OverviewMachineSessionRow,
 	presPtr *ports.SessionPresence,
 	instRes machineInstallationsResult,
 	accountCaps map[int64][]byte,
@@ -74,12 +75,12 @@ func buildMachineOpenSessionItem(
 	// What the session can do, from the declarations of its connector: its own,
 	// its tool's on this machine, the machine's and its account's.
 	toolKey := strings.ToLower(sr.AgentType)
-	accID := derefInt64Ptr(sr.ToolAccountID)
+	accID := httpx.DerefInt64Ptr(sr.ToolAccountID)
 	if accID == 0 {
 		accID = instRes.instAccountByTool[toolKey]
 	}
 	accCaps, hasAccount := accountCaps[accID]
-	caps, declObj, sourceVal := buildSessionEffectiveCapabilitiesFull(effectiveCapabilitiesInput{
+	caps, declObj, sourceVal := httpx.BuildSessionEffectiveCapabilitiesFull(httpx.EffectiveCapabilitiesInput{
 		SessionCaps:      sr.Capabilities,
 		InstallationCaps: instRes.instCapsByTool[toolKey],
 		MachineCaps:      mr.Capabilities,
@@ -90,9 +91,9 @@ func buildMachineOpenSessionItem(
 	var capsMap map[string]json.RawMessage
 	if declObj != nil {
 		// Its connector did speak: what is left unsaid is not its absence.
-		capsMap = rewriteCapabilityReasonNotDeclared(caps)
+		capsMap = httpx.RewriteCapabilityReasonNotDeclared(caps)
 	} else {
-		capsMap = capsToRawMap(caps)
+		capsMap = httpx.CapsToRawMap(caps)
 	}
 	return machineSessionItemJSON{
 		SessionID:         sr.SessionID,
@@ -141,8 +142,8 @@ func buildMachineOpenSessionItem(
 	}
 }
 
-func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[string]capabilityEntryJSON {
-	defaultCaps := map[string]capabilityEntryJSON{
+func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[string]httpx.CapabilityEntryJSON {
+	defaultCaps := map[string]httpx.CapabilityEntryJSON{
 		"odea/host.fs.browse": {
 			State:      domain.CapabilityAnswerNo,
 			Kind:       domain.CapabilityEntryKind(apiv3.CapabilityUnavailable),
@@ -157,9 +158,9 @@ func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[strin
 	abs := httpx.RawSubMap(machDecl, "absentes", "missing")
 	missingKinds := httpx.RawSubMap(machDecl, "missing_kinds")
 	missingCodes := httpx.RawSubMap(machDecl, "missing_codes")
-	mCaps := make(map[string]capabilityEntryJSON)
+	mCaps := make(map[string]httpx.CapabilityEntryJSON)
 	for cid, rawVal := range pres {
-		entry := buildPresentCapabilityEntryFromRaw(cid, rawVal)
+		entry := httpx.BuildPresentCapabilityEntryFromRaw(cid, rawVal)
 		entry.Level = "machine"
 		mCaps[cid] = entry
 	}
@@ -167,8 +168,8 @@ func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[strin
 		if _, exists := mCaps[cid]; !exists {
 			var reason string
 			_ = json.Unmarshal(whyRaw, &reason)
-			kind := resolveMissingCapabilityKindFromRaw(cid, reason, missingKinds, missingCodes)
-			mCaps[cid] = missingCapabilityEntry(string(kind), whyRaw, "machine")
+			kind := httpx.ResolveMissingCapabilityKindFromRaw(cid, reason, missingKinds, missingCodes)
+			mCaps[cid] = httpx.MissingCapabilityEntry(string(kind), whyRaw, "machine")
 		}
 	}
 	if len(mCaps) > 0 {
@@ -177,7 +178,7 @@ func buildMachineCapabilitiesJSON(machDecl map[string]json.RawMessage) map[strin
 	return defaultCaps
 }
 
-func (rt *Router) applyMachineSessionsSpaceFilter(
+func (h *Handler) applyMachineSessionsSpaceFilter(
 	ctx context.Context,
 	userID int64,
 	contextMode string,
@@ -187,7 +188,7 @@ func (rt *Router) applyMachineSessionsSpaceFilter(
 	if allSessIDs == nil {
 		allSessIDs = make([]int64, 0)
 	}
-	sessSpaces := rt.loadSessionSpaces(ctx, userID, allSessIDs)
+	sessSpaces := h.deps.LoadSessionSpaces(ctx, userID, allSessIDs)
 	for i := range machinesOut {
 		for j := range machinesOut[i].Sessions {
 			sid := machinesOut[i].Sessions[j].SessionID

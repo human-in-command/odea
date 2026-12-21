@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
@@ -61,8 +62,19 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		SessionsLookup: sessionRepo,
 		Gateways:       gatewayRepo,
 	}, clk)
-	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
-	machineSvc := app.NewMachineService(machineRepo)
+	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machineRepo,
+		Tokens:        machineRepo,
+		Lifecycle:     machineRepo,
+		Enrollments:   machineRepo,
+		Installations: machineRepo,
+	}, clk)
+	machineSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machineRepo,
+		Overview:      machineRepo,
+		RepoApprovals: machineRepo,
+		AdminDetails:  machineRepo,
+	})
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
@@ -406,8 +418,19 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		SessionsLookup: sessionRepo,
 		Gateways:       gatewayRepo,
 	}, clk)
-	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
-	machineSvc := app.NewMachineService(machineRepo)
+	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machineRepo,
+		Tokens:        machineRepo,
+		Lifecycle:     machineRepo,
+		Enrollments:   machineRepo,
+		Installations: machineRepo,
+	}, clk)
+	machineSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machineRepo,
+		Overview:      machineRepo,
+		RepoApprovals: machineRepo,
+		AdminDetails:  machineRepo,
+	})
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
@@ -804,8 +827,19 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 		SessionsLookup: sessionRepo,
 		Gateways:       gatewayRepo,
 	}, clk)
-	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
-	machineSvc := app.NewMachineService(machineRepo)
+	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machineRepo,
+		Tokens:        machineRepo,
+		Lifecycle:     machineRepo,
+		Enrollments:   machineRepo,
+		Installations: machineRepo,
+	}, clk)
+	machineSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machineRepo,
+		Overview:      machineRepo,
+		RepoApprovals: machineRepo,
+		AdminDetails:  machineRepo,
+	})
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
@@ -979,8 +1013,19 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 		SessionsLookup: sessionRepo,
 		Gateways:       gatewayRepo,
 	}, clk)
-	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
-	machineSvc := app.NewMachineService(machineRepo)
+	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
+		Machines:      machineRepo,
+		Tokens:        machineRepo,
+		Lifecycle:     machineRepo,
+		Enrollments:   machineRepo,
+		Installations: machineRepo,
+	}, clk)
+	machineSvc := machinesapp.NewService(machinesapp.Stores{
+		Machines:      machineRepo,
+		Overview:      machineRepo,
+		RepoApprovals: machineRepo,
+		AdminDetails:  machineRepo,
+	})
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, nil, clk)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)

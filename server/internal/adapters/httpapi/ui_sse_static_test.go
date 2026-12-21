@@ -110,6 +110,9 @@ func (f *fakeMachineRepo) GetMachineByTokenHash(_ context.Context, tokenHash str
 func (f *fakeMachineRepo) TouchMachineToken(context.Context, int64, string, time.Time) error {
 	return nil
 }
+func (f *fakeMachineRepo) GetMachineByID(context.Context, int64) (domain.Machine, error) {
+	return domain.Machine{}, domain.ErrNotFound
+}
 func (f *fakeMachineRepo) GetMachineByOwnerAndName(context.Context, int64, string) (domain.Machine, error) {
 	return domain.Machine{}, domain.ErrNotFound
 }

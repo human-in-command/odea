@@ -54,7 +54,7 @@ func formerDefaultSessionCapabilitiesMap() map[string]any {
 }
 
 func formerPresentCapabilityEntry(key string, rawVal any) map[string]any {
-	entry := map[string]any{"state": "yes", "kind": "yes", "reason": nil, "reason_code": nil, "level": capabilityLevel(key)}
+	entry := map[string]any{"state": "yes", "kind": "yes", "reason": nil, "reason_code": nil, "level": httpx.CapabilityLevel(key)}
 	vm, ok := rawVal.(map[string]any)
 	if !ok {
 		return entry
@@ -76,7 +76,7 @@ func formerPresentCapabilityEntry(key string, rawVal any) map[string]any {
 
 func TestDefaultSessionCapabilitiesWire(t *testing.T) {
 	t.Parallel()
-	assertSameJSONValue(t, "default", formerDefaultSessionCapabilitiesMap(), defaultSessionCapabilities())
+	assertSameJSONValue(t, "default", formerDefaultSessionCapabilitiesMap(), httpx.DefaultSessionCapabilities())
 }
 
 func TestPresentCapabilityEntryWire(t *testing.T) {
@@ -93,7 +93,7 @@ func TestPresentCapabilityEntryWire(t *testing.T) {
 		`{"fiabilite":"observe","modes":["cle","pid"]}`, `{"modes":{"a":[1,2.5],"b":"<x>&"},"via":""}`,
 	} {
 		for _, key := range []string{"odea/session.context.read", "odea/host.session.spawn", "odea/host.fs.browse"} {
-			assertSameJSONValue(t, raw+" "+key, formerPresentCapabilityEntry(key, decl(raw)), buildPresentCapabilityEntryFromRaw(key, json.RawMessage(raw)))
+			assertSameJSONValue(t, raw+" "+key, formerPresentCapabilityEntry(key, decl(raw)), httpx.BuildPresentCapabilityEntryFromRaw(key, json.RawMessage(raw)))
 		}
 	}
 }
@@ -102,7 +102,7 @@ func TestAbsentCapabilityEntryWire(t *testing.T) {
 	t.Parallel()
 	for _, reason := range []string{"", "session has ended", `a <b> & "c"`} {
 		former := map[string]any{"state": "no", "kind": "unavailable", "reason": reason, "reason_code": nil, "level": "session"}
-		assertSameJSONValue(t, "absent "+reason, former, absentCapabilityEntry("unavailable", reason, "session"))
+		assertSameJSONValue(t, "absent "+reason, former, httpx.AbsentCapabilityEntry("unavailable", reason, "session"))
 	}
 }
 
@@ -145,12 +145,12 @@ func TestSessionCapabilitiesSummaryWire(t *testing.T) {
 
 func TestWakeupSummaryReadsTheTypedEntry(t *testing.T) {
 	t.Parallel()
-	caps := map[string]capabilityEntryJSON{"odea/session.wake.push": absentCapabilityEntry("unavailable", "IDE turn only", "session")}
+	caps := map[string]httpx.CapabilityEntryJSON{"odea/session.wake.push": httpx.AbsentCapabilityEntry("unavailable", "IDE turn only", "session")}
 	got := buildSessionWakeupSummary("push", nil, nil, caps)
 	if got.Yes != false || got.Reason != "IDE turn only" || got.Source != "connector" {
 		t.Fatalf("wakeup = %+v", got)
 	}
-	caps["odea/session.wake.push"] = presentCapabilityEntry("session")
+	caps["odea/session.wake.push"] = httpx.PresentCapabilityEntry("session")
 	if got := buildSessionWakeupSummary("push", nil, nil, caps); got.Yes != true {
 		t.Fatalf("wakeup = %+v", got)
 	}
@@ -227,12 +227,12 @@ func TestSessionUsageEffortQuotaLaunchedWire(t *testing.T) {
 
 func TestCapabilitiesDeclarationAndResponseWire(t *testing.T) {
 	t.Parallel()
-	declNil, srcNil := extractCapabilitiesDeclarationMeta(nil)
+	declNil, srcNil := httpx.ExtractCapabilitiesDeclarationMeta(nil)
 	assertSameWire(t, "decl nil", nil, declNil)
 	assertSameWire(t, "src nil", nil, srcNil)
 
 	rawDecl := []byte(`{"tool":"claude","version":"1.2","contract":{"v":2},"declared_at":"2026-12-19T10:00:00Z","present":{}}`)
-	declObj, srcVal := extractCapabilitiesDeclarationMeta(rawDecl)
+	declObj, srcVal := httpx.ExtractCapabilitiesDeclarationMeta(rawDecl)
 	formerDecl := map[string]any{"tool": "claude", "version": "1.2", "contract": map[string]any{"v": 2}, "declared_at": "2026-12-19T10:00:00Z"}
 	assertSameWire(t, "decl set", formerDecl, declObj)
 	assertSameWire(t, "src set", "connector", srcVal)
@@ -247,10 +247,10 @@ func TestCapabilitiesDeclarationAndResponseWire(t *testing.T) {
 		contractFallback = rootNull["contrat"]
 	}
 	formerNullContract := map[string]any{"tool": nil, "version": nil, "contract": contractFallback, "declared_at": nil}
-	gotNullContract, _ := extractCapabilitiesDeclarationMeta(rawNullContract)
+	gotNullContract, _ := httpx.ExtractCapabilitiesDeclarationMeta(rawNullContract)
 	assertSameWire(t, "decl null contract falls back to contrat", formerNullContract, gotNullContract)
 
-	caps := defaultSessionCapabilities()
+	caps := httpx.DefaultSessionCapabilities()
 	wakeup := buildSessionWakeupSummary("push", nil, nil, caps)
 	formerWakeup := map[string]any{"mode": "push", "source": "declaration", "yes": false, "reason": "no active push deliverer"}
 	assertSameWire(t, "wakeup", formerWakeup, wakeup)

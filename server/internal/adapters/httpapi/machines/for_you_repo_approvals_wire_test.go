@@ -1,13 +1,46 @@
-package httpapi
+package machines
 
 import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 )
+
+func assertSameWire(t *testing.T, name string, before, after any) {
+	t.Helper()
+	encode := func(v any) []byte {
+		rec := httptest.NewRecorder()
+		httpx.WriteJSON(rec, http.StatusOK, v)
+		return rec.Body.Bytes()
+	}
+	b := encode(before)
+	a := encode(after)
+	if !bytes.Equal(b, a) {
+		t.Fatalf("%s: wire bytes differ\nbefore: %s\nafter:  %s", name, b, a)
+	}
+}
+
+func assertSameMarshalBytes(t *testing.T, name string, before, after any) {
+	t.Helper()
+	b, err := json.Marshal(before)
+	if err != nil {
+		t.Fatalf("%s: marshal before: %v", name, err)
+	}
+	a, err := json.Marshal(after)
+	if err != nil {
+		t.Fatalf("%s: marshal after: %v", name, err)
+	}
+	if !bytes.Equal(b, a) {
+		t.Fatalf("%s: wire bytes differ\nbefore: %s\nafter:  %s", name, b, a)
+	}
+}
 
 // The tests of this file prove that the typed repo approval responses and
 // event payloads write the exact same bytes as the maps they replaced.
@@ -17,7 +50,7 @@ func TestForYouUnapprovedRepoWireUnchanged(t *testing.T) {
 	reqAt := time.Date(2026, 12, 10, 9, 0, 0, 42, time.UTC)
 	zeroTime := time.Time{}
 
-	formerRepoMap := func(c app.UnapprovedRepoCandidate, spaceSet domain.SpaceSet) map[string]any {
+	formerRepoMap := func(c machinesapp.UnapprovedRepoCandidate, spaceSet domain.SpaceSet) map[string]any {
 		tools := c.Tools
 		if tools == nil {
 			tools = []string{}
@@ -41,12 +74,12 @@ func TestForYouUnapprovedRepoWireUnchanged(t *testing.T) {
 
 	cases := []struct {
 		name     string
-		cand     app.UnapprovedRepoCandidate
+		cand     machinesapp.UnapprovedRepoCandidate
 		spaceSet domain.SpaceSet
 	}{
 		{
 			name: "with_requested_at_and_html",
-			cand: app.UnapprovedRepoCandidate{
+			cand: machinesapp.UnapprovedRepoCandidate{
 				MachineID:   7,
 				Machine:     "box-1",
 				Key:         "/srv/work/repo<a>&b",
@@ -59,7 +92,7 @@ func TestForYouUnapprovedRepoWireUnchanged(t *testing.T) {
 		},
 		{
 			name: "nil_tools_nil_requested_at_all_spaces",
-			cand: app.UnapprovedRepoCandidate{
+			cand: machinesapp.UnapprovedRepoCandidate{
 				MachineID:   8,
 				Machine:     "box-2",
 				Key:         "/srv/personal/app",
@@ -72,7 +105,7 @@ func TestForYouUnapprovedRepoWireUnchanged(t *testing.T) {
 		},
 		{
 			name: "zero_non_nil_requested_at",
-			cand: app.UnapprovedRepoCandidate{
+			cand: machinesapp.UnapprovedRepoCandidate{
 				MachineID:   9,
 				Machine:     "box-3",
 				Key:         "/srv/empty",
@@ -112,26 +145,6 @@ func TestRepoApprovalRequestedEventWireUnchanged(t *testing.T) {
 			RequestedAt: at.Format(time.RFC3339Nano),
 		},
 	)
-}
-
-func TestFilterForYouByContextUnapprovedRepos(t *testing.T) {
-	t.Parallel()
-	payload := &forYouPayloadJSON{
-		UnapprovedRepositories: []forYouUnapprovedRepoJSON{
-			{MachineID: 1, Key: "/w", Spaces: []string{"work"}},
-			{MachineID: 2, Key: "/p", Spaces: []string{"personal"}},
-			{MachineID: 3, Key: "/u", Spaces: []string{}},
-		},
-		Badge: 3,
-	}
-	filterForYouByContext(payload, "work")
-	kept := payload.UnapprovedRepositories
-	if len(kept) != 2 || kept[0].Key != "/w" || kept[1].Key != "/u" {
-		t.Fatalf("kept = %+v, want /w and /u", kept)
-	}
-	if payload.Badge != 2 {
-		t.Fatalf("badge = %v, want 2", payload.Badge)
-	}
 }
 
 func TestExtractRepoRefusalInputReadsDetails(t *testing.T) {

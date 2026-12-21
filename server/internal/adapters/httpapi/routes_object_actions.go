@@ -1,14 +1,9 @@
 package httpapi
 
 // registerObjectActionRoutes wires the object actions of the CLI and of the
-// interface: enrollment, caller identity, request detail, breadcrumbs, machine
+// interface: caller identity, request detail, breadcrumbs, machine
 // browse, and thread, message, review block and attachment management.
 func (rt *Router) registerObjectActionRoutes() {
-	// Enrollment installation code verification, exchange, and connector self-revocation.
-	rt.mux.HandleFunc("POST /api/v3/enroll/installation", rt.handleEnrollInstallation)
-	rt.mux.HandleFunc("POST /api/v3/enroll/installation/verify", rt.handleVerifyEnrollInstallation)
-	rt.mux.HandleFunc("POST /api/v3/connector/revoke", rt.handleConnectorRevoke)
-
 	// Single request detail.
 	rt.mux.HandleFunc("GET /api/v3/requests/{message_id}", rt.handleGetRequest)
 	rt.mux.HandleFunc("GET /api/v3/ui/requests/{message_id}", rt.handleGetRequest)

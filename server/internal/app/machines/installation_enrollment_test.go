@@ -1,4 +1,4 @@
-package app
+package machines
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 	"odea/shared/apiv3"
 )
 
@@ -27,11 +28,11 @@ type installFakeClock struct{ now time.Time }
 func (c installFakeClock) Now() time.Time { return c.now }
 
 type installMachineStub struct {
-	ports.MachineRepository
+	machinesports.Tokens
 
-	codeRec          ports.InstallationCodeRecord
+	codeRec          machinesports.InstallationCodeRecord
 	codeErr          error
-	boundMachine     ports.InstallationBoundMachine
+	boundMachine     machinesports.InstallationBoundMachine
 	boundErr         error
 	isOwnerOp        bool
 	retiredMerged    string
@@ -39,7 +40,7 @@ type installMachineStub struct {
 	ownerActiveCount int
 
 	interfaceCollision bool
-	unboundMachine     ports.InstallationUnboundMachine
+	unboundMachine     machinesports.InstallationUnboundMachine
 	unboundErr         error
 	createdMachineID   int64
 	hasActiveToken     bool
@@ -48,21 +49,21 @@ type installMachineStub struct {
 	revokedCount       int64
 	insertedTokenID    int64
 	markedUsed         bool
-	selfRevokeInfo     ports.ConnectorSelfRevokeMachine
+	selfRevokeInfo     machinesports.ConnectorSelfRevokeMachine
 	selfRevokeErr      error
 	endedSessions      int64
 	lastRevokeReason   string
 }
 
-func (s *installMachineStub) GetInstallationCodeByHash(context.Context, string) (ports.InstallationCodeRecord, error) {
+func (s *installMachineStub) GetInstallationCodeByHash(context.Context, string) (machinesports.InstallationCodeRecord, error) {
 	return s.codeRec, s.codeErr
 }
 
-func (s *installMachineStub) LockInstallationCodeByHash(context.Context, string) (ports.InstallationCodeRecord, error) {
+func (s *installMachineStub) LockInstallationCodeByHash(context.Context, string) (machinesports.InstallationCodeRecord, error) {
 	return s.codeRec, s.codeErr
 }
 
-func (s *installMachineStub) GetBoundMachineReturnInfo(context.Context, int64) (ports.InstallationBoundMachine, error) {
+func (s *installMachineStub) GetBoundMachineReturnInfo(context.Context, int64) (machinesports.InstallationBoundMachine, error) {
 	return s.boundMachine, s.boundErr
 }
 
@@ -78,7 +79,7 @@ func (s *installMachineStub) CountActiveTokensForOwnerMachineName(context.Contex
 	return s.ownerActiveCount, nil
 }
 
-func (s *installMachineStub) GetBoundMachineForEnroll(context.Context, int64) (ports.InstallationBoundMachine, error) {
+func (s *installMachineStub) GetBoundMachineForEnroll(context.Context, int64) (machinesports.InstallationBoundMachine, error) {
 	return s.boundMachine, s.boundErr
 }
 
@@ -86,7 +87,7 @@ func (s *installMachineStub) HasInterfaceMachineNameCollision(context.Context, s
 	return s.interfaceCollision, nil
 }
 
-func (s *installMachineStub) FindUnboundMachineForEnroll(context.Context, *int64, string) (ports.InstallationUnboundMachine, error) {
+func (s *installMachineStub) FindUnboundMachineForEnroll(context.Context, *int64, string) (machinesports.InstallationUnboundMachine, error) {
 	return s.unboundMachine, s.unboundErr
 }
 
@@ -121,7 +122,7 @@ func (s *installMachineStub) MarkInstallationCodeUsed(context.Context, int64, ti
 	return nil
 }
 
-func (s *installMachineStub) GetMachineKindAndInterface(context.Context, int64) (ports.ConnectorSelfRevokeMachine, error) {
+func (s *installMachineStub) GetMachineKindAndInterface(context.Context, int64) (machinesports.ConnectorSelfRevokeMachine, error) {
 	return s.selfRevokeInfo, s.selfRevokeErr
 }
 
@@ -152,44 +153,48 @@ func TestVerifyInstallationCode(t *testing.T) {
 	retiredAfterCode := now.Add(-10 * time.Minute)
 
 	svc := func(st *installMachineStub) *EnrollmentService {
-		return NewEnrollmentService(installFakeTx{}, nil, st, installFakeClock{now: now})
+		return NewEnrollmentService(installFakeTx{}, nil, EnrollmentStores{
+			Tokens:        st,
+			Lifecycle:     st,
+			Installations: st,
+		}, installFakeClock{now: now})
 	}
 
 	t.Run("unknown_used_expired", func(t *testing.T) {
 		_, err := svc(&installMachineStub{codeErr: domain.ErrNotFound}).VerifyInstallationCode(context.Background(), "h", "")
 		assertInstallRefusal(t, err, 400, "code_unknown")
 
-		_, err = svc(&installMachineStub{codeRec: ports.InstallationCodeRecord{ExpiresAt: now.Add(time.Hour), UsedAt: &usedAt}}).VerifyInstallationCode(context.Background(), "h", "")
+		_, err = svc(&installMachineStub{codeRec: machinesports.InstallationCodeRecord{ExpiresAt: now.Add(time.Hour), UsedAt: &usedAt}}).VerifyInstallationCode(context.Background(), "h", "")
 		assertInstallRefusal(t, err, 409, "code_used")
 
-		_, err = svc(&installMachineStub{codeRec: ports.InstallationCodeRecord{ExpiresAt: now}}).VerifyInstallationCode(context.Background(), "h", "")
+		_, err = svc(&installMachineStub{codeRec: machinesports.InstallationCodeRecord{ExpiresAt: now}}).VerifyInstallationCode(context.Background(), "h", "")
 		assertInstallRefusal(t, err, 410, "code_expired")
 	})
 
 	t.Run("linked_machine", func(t *testing.T) {
 		res, err := svc(&installMachineStub{
-			codeRec:      ports.InstallationCodeRecord{MachineID: &machID, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
-			boundMachine: ports.InstallationBoundMachine{Return: domain.MachineReturn{Name: "workstation"}},
+			codeRec:      machinesports.InstallationCodeRecord{MachineID: &machID, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
+			boundMachine: machinesports.InstallationBoundMachine{Return: domain.MachineReturn{Name: "workstation"}},
 		}).VerifyInstallationCode(context.Background(), "h", "")
 		if err != nil || res.State != "linked" || res.Linked != "workstation" {
 			t.Fatalf("got (%+v, %v), want linked workstation", res, err)
 		}
 
 		_, err = svc(&installMachineStub{
-			codeRec:      ports.InstallationCodeRecord{MachineID: &machID, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
-			boundMachine: ports.InstallationBoundMachine{IsOperator: true, Return: domain.MachineReturn{Name: "op"}},
+			codeRec:      machinesports.InstallationCodeRecord{MachineID: &machID, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
+			boundMachine: machinesports.InstallationBoundMachine{IsOperator: true, Return: domain.MachineReturn{Name: "op"}},
 		}).VerifyInstallationCode(context.Background(), "h", "")
 		assertInstallRefusal(t, err, 409, apiv3.CodeInvalidMachine)
 
 		_, err = svc(&installMachineStub{
-			codeRec:      ports.InstallationCodeRecord{MachineID: &machID, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
-			boundMachine: ports.InstallationBoundMachine{Return: domain.MachineReturn{Name: "old", RetiredAt: &retiredAfterCode}},
+			codeRec:      machinesports.InstallationCodeRecord{MachineID: &machID, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
+			boundMachine: machinesports.InstallationBoundMachine{Return: domain.MachineReturn{Name: "old", RetiredAt: &retiredAfterCode}},
 		}).VerifyInstallationCode(context.Background(), "h", "")
 		assertInstallRefusal(t, err, 409, apiv3.CodeMachineRetired)
 
 		res, err = svc(&installMachineStub{
-			codeRec:      ports.InstallationCodeRecord{MachineID: &machID, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
-			boundMachine: ports.InstallationBoundMachine{Return: domain.MachineReturn{Name: "revivable", RetiredAt: &retiredBeforeCode}},
+			codeRec:      machinesports.InstallationCodeRecord{MachineID: &machID, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
+			boundMachine: machinesports.InstallationBoundMachine{Return: domain.MachineReturn{Name: "revivable", RetiredAt: &retiredBeforeCode}},
 		}).VerifyInstallationCode(context.Background(), "h", "")
 		if err != nil || res.State != "linked" {
 			t.Fatalf("expected revivable machine to be linked, got (%+v, %v)", res, err)
@@ -197,7 +202,7 @@ func TestVerifyInstallationCode(t *testing.T) {
 	})
 
 	t.Run("unbound_machine_states", func(t *testing.T) {
-		baseRec := ports.InstallationCodeRecord{OwnerUserID: &ownerID, ExpiresAt: now.Add(time.Hour)}
+		baseRec := machinesports.InstallationCodeRecord{OwnerUserID: &ownerID, ExpiresAt: now.Add(time.Hour)}
 
 		res, err := svc(&installMachineStub{codeRec: baseRec}).VerifyInstallationCode(context.Background(), "h", "   ")
 		if err != nil || res.State != "free" {
@@ -239,13 +244,17 @@ func TestEnrollInstallation(t *testing.T) {
 	retiredBeforeCode := now.Add(-2 * time.Hour)
 
 	svc := func(st *installMachineStub) *EnrollmentService {
-		return NewEnrollmentService(installFakeTx{}, nil, st, installFakeClock{now: now})
+		return NewEnrollmentService(installFakeTx{}, nil, EnrollmentStores{
+			Tokens:        st,
+			Lifecycle:     st,
+			Installations: st,
+		}, installFakeClock{now: now})
 	}
 
 	t.Run("bound_happy_revives_retired_and_replaces", func(t *testing.T) {
 		st := &installMachineStub{
-			codeRec:         ports.InstallationCodeRecord{ID: 1, MachineID: &machID, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
-			boundMachine:    ports.InstallationBoundMachine{ID: machID, Name: "workstation"},
+			codeRec:         machinesports.InstallationCodeRecord{ID: 1, MachineID: &machID, CreatedAt: now.Add(-time.Hour), ExpiresAt: now.Add(time.Hour)},
+			boundMachine:    machinesports.InstallationBoundMachine{ID: machID, Name: "workstation"},
 			lockReturn:      domain.MachineReturn{Name: "workstation", RetiredAt: &retiredBeforeCode},
 			revokedCount:    2,
 			insertedTokenID: 99,
@@ -264,20 +273,20 @@ func TestEnrollInstallation(t *testing.T) {
 
 	t.Run("bound_rejects_interface_and_operator", func(t *testing.T) {
 		_, err := svc(&installMachineStub{
-			codeRec:      ports.InstallationCodeRecord{ID: 1, MachineID: &machID, ExpiresAt: now.Add(time.Hour)},
-			boundMachine: ports.InstallationBoundMachine{ID: machID, Name: "ui", IsInterface: true},
+			codeRec:      machinesports.InstallationCodeRecord{ID: 1, MachineID: &machID, ExpiresAt: now.Add(time.Hour)},
+			boundMachine: machinesports.InstallationBoundMachine{ID: machID, Name: "ui", IsInterface: true},
 		}).EnrollInstallation(context.Background(), "h", "", "203.0.113.10")
 		assertInstallRefusal(t, err, 409, apiv3.CodeInvalidMachine)
 
 		_, err = svc(&installMachineStub{
-			codeRec:      ports.InstallationCodeRecord{ID: 1, MachineID: &machID, ExpiresAt: now.Add(time.Hour)},
-			boundMachine: ports.InstallationBoundMachine{ID: machID, Name: "op", IsOperator: true},
+			codeRec:      machinesports.InstallationCodeRecord{ID: 1, MachineID: &machID, ExpiresAt: now.Add(time.Hour)},
+			boundMachine: machinesports.InstallationBoundMachine{ID: machID, Name: "op", IsOperator: true},
 		}).EnrollInstallation(context.Background(), "h", "", "203.0.113.10")
 		assertInstallRefusal(t, err, 409, apiv3.CodeInvalidMachine)
 	})
 
 	t.Run("unbound_create_and_conflicts", func(t *testing.T) {
-		baseRec := ports.InstallationCodeRecord{ID: 2, OwnerUserID: &ownerID, ExpiresAt: now.Add(time.Hour)}
+		baseRec := machinesports.InstallationCodeRecord{ID: 2, OwnerUserID: &ownerID, ExpiresAt: now.Add(time.Hour)}
 
 		st := &installMachineStub{codeRec: baseRec, unboundErr: domain.ErrNotFound, createdMachineID: 55, insertedTokenID: 88}
 		res, err := svc(st).EnrollInstallation(context.Background(), "h", "laptop", "203.0.113.10")
@@ -290,13 +299,13 @@ func TestEnrollInstallation(t *testing.T) {
 
 		_, err = svc(&installMachineStub{
 			codeRec:        baseRec,
-			unboundMachine: ports.InstallationUnboundMachine{ID: 55, RetiredAt: &retiredBeforeCode},
+			unboundMachine: machinesports.InstallationUnboundMachine{ID: 55, RetiredAt: &retiredBeforeCode},
 		}).EnrollInstallation(context.Background(), "h", "laptop", "203.0.113.10")
 		assertInstallRefusal(t, err, 409, apiv3.CodeMachineRetired)
 
 		_, err = svc(&installMachineStub{
 			codeRec:        baseRec,
-			unboundMachine: ports.InstallationUnboundMachine{ID: 55},
+			unboundMachine: machinesports.InstallationUnboundMachine{ID: 55},
 			hasActiveToken: true,
 		}).EnrollInstallation(context.Background(), "h", "laptop", "203.0.113.10")
 		assertInstallRefusal(t, err, 409, apiv3.CodeMachineExists)
@@ -307,24 +316,28 @@ func TestRevokeConnectorSelf(t *testing.T) {
 	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	actor := domain.Actor{Kind: domain.ActorMachine, MachineID: 7, MachineName: "workstation"}
 	svc := func(st *installMachineStub) *EnrollmentService {
-		return NewEnrollmentService(installFakeTx{}, nil, st, installFakeClock{now: now})
+		return NewEnrollmentService(installFakeTx{}, nil, EnrollmentStores{
+			Tokens:        st,
+			Lifecycle:     st,
+			Installations: st,
+		}, installFakeClock{now: now})
 	}
 
 	_, err := svc(&installMachineStub{selfRevokeErr: domain.ErrNotFound}).RevokeConnectorSelf(context.Background(), actor, "")
 	assertInstallRefusal(t, err, 404, apiv3.CodeNotFound)
 
 	_, err = svc(&installMachineStub{
-		selfRevokeInfo: ports.ConnectorSelfRevokeMachine{Kind: "machine", IsInterface: true},
+		selfRevokeInfo: machinesports.ConnectorSelfRevokeMachine{Kind: "machine", IsInterface: true},
 	}).RevokeConnectorSelf(context.Background(), actor, "")
 	assertInstallRefusal(t, err, 403, apiv3.CodeAccessDenied)
 
 	_, err = svc(&installMachineStub{
-		selfRevokeInfo: ports.ConnectorSelfRevokeMachine{Kind: "application"},
+		selfRevokeInfo: machinesports.ConnectorSelfRevokeMachine{Kind: "application"},
 	}).RevokeConnectorSelf(context.Background(), actor, "")
 	assertInstallRefusal(t, err, 403, apiv3.CodeAccessDenied)
 
 	st := &installMachineStub{
-		selfRevokeInfo: ports.ConnectorSelfRevokeMachine{Kind: "machine"},
+		selfRevokeInfo: machinesports.ConnectorSelfRevokeMachine{Kind: "machine"},
 		revokedCount:   1,
 		endedSessions:  3,
 	}

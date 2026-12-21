@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -47,7 +46,7 @@ func (rt *Router) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Re
 
 	row := snap.Row
 	handle := row.AgentName + "@" + row.MachineName
-	caps, declObj, sourceVal := buildSessionEffectiveCapabilitiesFull(effectiveCapabilitiesInput{
+	caps, declObj, sourceVal := httpx.BuildSessionEffectiveCapabilitiesFull(httpx.EffectiveCapabilitiesInput{
 		SessionCaps:      row.CapabilitiesRaw,
 		InstallationCaps: row.InstallationCapsRaw,
 		MachineCaps:      row.MachineCapsRaw,
@@ -120,7 +119,7 @@ func buildDeclaredModelsMapFromRaw(machineID int64, rows []ports.InstallationDec
 	return out
 }
 
-func buildSessionWakeupSummary(wakeMode domain.WakeMode, endedAt *time.Time, deliverer *string, caps map[string]capabilityEntryJSON) sessionWakeupSummaryJSON {
+func buildSessionWakeupSummary(wakeMode domain.WakeMode, endedAt *time.Time, deliverer *string, caps map[string]httpx.CapabilityEntryJSON) sessionWakeupSummaryJSON {
 	hasDeliverer := endedAt == nil && deliverer != nil && *deliverer == "connector"
 	wakeSource := "declaration"
 	wakeReason := "no active push deliverer"
@@ -136,7 +135,7 @@ func buildSessionWakeupSummary(wakeMode domain.WakeMode, endedAt *time.Time, del
 			wakeSource = "connector"
 			wakeReason = "delivered by connector"
 		case "no":
-			r := wc.reasonText()
+			r := wc.ReasonText()
 			if wc.ReasonCode != nil && domain.NoticeCodeFromConnectorReason(*wc.ReasonCode) != "" {
 				r = *wc.ReasonCode
 			}
@@ -171,11 +170,11 @@ func buildSessionUsageSummary(row ports.SessionCapabilitiesRow) *sessionUsageSum
 	}
 	return &sessionUsageSummaryJSON{
 		At:                httpx.NullableTimeStr(row.TokensAt),
-		CacheRead:         derefInt64Ptr(row.TokensCacheRead),
+		CacheRead:         httpx.DerefInt64Ptr(row.TokensCacheRead),
 		CacheWrite:        row.TokensCacheWrite,
 		CacheWriteMeasure: apiv3.MeasureStateOf(row.TokensCacheWrite != nil),
-		Input:             derefInt64Ptr(row.TokensInput),
-		Output:            derefInt64Ptr(row.TokensOutput),
+		Input:             httpx.DerefInt64Ptr(row.TokensInput),
+		Output:            httpx.DerefInt64Ptr(row.TokensOutput),
 		Requests:          row.TokensRequestCount,
 		RequestsMeasure:   apiv3.MeasureStateOf(row.TokensRequestCount != nil),
 	}
@@ -260,154 +259,4 @@ func buildSessionLaunchedSummary(rows []ports.SessionLaunchedActionRow) []sessio
 		})
 	}
 	return launched
-}
-
-type effectiveCapabilitiesInput struct {
-	SessionCaps      []byte
-	InstallationCaps []byte
-	MachineCaps      []byte
-	AccountCaps      []byte
-	HasAccount       bool
-	EndedAt          *time.Time
-	Deliverer        *string
-}
-
-func extractDeclarationMaps(raw []byte) (hostMap, presentMap, missingMap map[string]json.RawMessage) {
-	hostMap, presentMap, missingMap, _, _ = extractDeclarationParts(raw)
-	return hostMap, presentMap, missingMap
-}
-
-func extractDeclarationParts(raw []byte) (hostMap, presentMap, missingMap, missingKindsMap, missingCodesMap map[string]json.RawMessage) {
-	if len(raw) == 0 {
-		return nil, nil, nil, nil, nil
-	}
-	var root map[string]json.RawMessage
-	if json.Unmarshal(raw, &root) != nil || len(root) == 0 {
-		return nil, nil, nil, nil, nil
-	}
-	hostMap = root
-	if nested := httpx.RawSubMap(root, "poste", "host"); nested != nil {
-		hostMap = nested
-	}
-	presentMap = httpx.RawSubMap(hostMap, "present", "presentes")
-	missingMap = httpx.RawSubMap(hostMap, "missing", "absentes")
-	missingKindsMap = httpx.RawSubMap(hostMap, "missing_kinds")
-	missingCodesMap = httpx.RawSubMap(hostMap, "missing_codes")
-	return hostMap, presentMap, missingMap, missingKindsMap, missingCodesMap
-}
-
-func inferMissingCapabilityKind(reason string) apiv3.CapabilityAbsenceKind {
-	return domain.InferMissingCapabilityKind(reason)
-}
-
-func applyCapabilityScopeDeclaration(caps map[string]capabilityEntryJSON, scope string, raw []byte, allowAnyScope bool) (declaredKeys map[string]bool) {
-	declaredKeys = make(map[string]bool)
-	_, presentMap, missingMap, missingKindsMap, missingCodesMap := extractDeclarationParts(raw)
-	for k, rawVal := range presentMap {
-		if !allowAnyScope && capabilityLevel(k) != scope {
-			continue
-		}
-		declaredKeys[k] = true
-		caps[k] = buildPresentCapabilityEntryFromRaw(k, rawVal)
-	}
-	for k, rawVal := range missingMap {
-		if !allowAnyScope && capabilityLevel(k) != scope {
-			continue
-		}
-		declaredKeys[k] = true
-		var reason string
-		_ = json.Unmarshal(rawVal, &reason)
-		kind := resolveMissingCapabilityKindFromRaw(k, reason, missingKindsMap, missingCodesMap)
-		caps[k] = absentCapabilityEntry(string(kind), reason, capabilityLevel(k))
-	}
-	return declaredKeys
-}
-
-func rawKeyNonNull(m map[string]json.RawMessage, keys ...string) bool {
-	for _, k := range keys {
-		if raw, ok := m[k]; ok && len(raw) > 0 && string(raw) != "null" {
-			return true
-		}
-	}
-	return false
-}
-
-func extractCapabilitiesDeclarationMeta(sessionCaps []byte) (*capabilityDeclarationJSON, *string) {
-	hostMap, presentMap, missingMap := extractDeclarationMaps(sessionCaps)
-	if hostMap == nil {
-		return nil, nil
-	}
-	toolVal := httpx.StringFromRawMap(hostMap, "tool", "outil")
-	verVal := httpx.StringFromRawMap(hostMap, "version")
-	declAt := httpx.StringFromRawMap(hostMap, "declared_at", "declare_le")
-	contractVal := hostMap["contract"]
-	if len(contractVal) == 0 || string(contractVal) == "null" {
-		contractVal = hostMap["contrat"]
-	}
-	if toolVal != "" || verVal != "" || declAt != "" || presentMap != nil || missingMap != nil || rawKeyNonNull(hostMap, "missing", "absentes") {
-		return &capabilityDeclarationJSON{
-			Contract:   contractVal,
-			DeclaredAt: httpx.NullableStrPtr(declAt),
-			Tool:       httpx.NullableStrPtr(toolVal),
-			Version:    httpx.NullableStrPtr(verVal),
-		}, httpx.PtrOf("connector")
-	}
-	return nil, nil
-}
-
-func buildSessionEffectiveCapabilitiesFull(in effectiveCapabilitiesInput) (map[string]capabilityEntryJSON, *capabilityDeclarationJSON, *string) {
-	caps := defaultSessionCapabilities()
-	declObj, sourceVal := extractCapabilitiesDeclarationMeta(in.SessionCaps)
-
-	// Ended sessions have zero effective capabilities.
-	if in.EndedAt != nil {
-		for k := range caps {
-			caps[k] = codedAbsentCapabilityEntry(apiv3.CapabilityUnavailable, "session", domain.NoticeSessionEnded)
-		}
-		return caps, declObj, sourceVal
-	}
-
-	// Apply the 3 parent scopes first: installation, machine, tool_account.
-	applyCapabilityScopeDeclaration(caps, "installation", in.InstallationCaps, false)
-	applyCapabilityScopeDeclaration(caps, "machine", in.MachineCaps, false)
-	if !in.HasAccount {
-		for k := range caps {
-			if capabilityLevel(k) == "tool_account" {
-				caps[k] = codedAbsentCapabilityEntry(apiv3.CapabilityUnavailable, "tool_account", domain.NoticeNoAccountAttached)
-			}
-		}
-	} else {
-		applyCapabilityScopeDeclaration(caps, "tool_account", in.AccountCaps, false)
-	}
-
-	// Apply session-level declaration (also honors any keys explicitly declared on the session row).
-	sessionDeclared := applyCapabilityScopeDeclaration(caps, "session", in.SessionCaps, true)
-
-	// Only fall back to connector-inferred push wake when the connector's session
-	// declaration did not already settle odea/session.wake.push (preserving
-	// explicit wake refusals such as IDE_TURN "receives on the next IDE turn").
-	if !sessionDeclared["odea/session.wake.push"] && in.Deliverer != nil && *in.Deliverer == "connector" {
-		caps["odea/session.wake.push"] = presentCapabilityEntry("session")
-	}
-	return caps, declObj, sourceVal
-}
-
-func capabilityLevel(key string) string {
-	switch key {
-	case "odea/host.session.spawn", "odea/session.terminate", "odea/session.effort.set", "odea/host.sessions.list", "odea/host.models.list":
-		return "installation"
-	case "odea/host.fs.browse":
-		return "machine"
-	case "odea/account.quota.read":
-		return "tool_account"
-	default:
-		return "session"
-	}
-}
-
-func derefInt64Ptr(p *int64) int64 {
-	if p == nil {
-		return 0
-	}
-	return *p
 }

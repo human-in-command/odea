@@ -1,4 +1,4 @@
-package app
+package machines
 
 import (
 	"context"
@@ -10,13 +10,15 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 	"odea/shared/apiv3"
 )
 
 const (
 	enrollmentTTL      = 10 * time.Minute
 	enrollmentInterval = 5
-	userCodeAlphabet   = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+	// UserCodeAlphabet is the unambiguous alphabet used for 6-character enrollment user codes.
+	UserCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 )
 
 // RequestEnrollmentInput holds parameters for POST /api/v3/enroll.
@@ -42,32 +44,35 @@ type ExchangeTokenResult struct {
 	Replaced bool
 }
 
-// UserLookup resolves user records by ID or login for enrollment and messaging authorization.
-type UserLookup interface {
-	GetUserByID(ctx context.Context, id int64) (domain.User, error)
-	GetUserByLogin(ctx context.Context, login string) (domain.User, error)
+// EnrollmentStores groups the machine and enrollment repositories used by EnrollmentService.
+type EnrollmentStores struct {
+	Machines      machinesports.Machines
+	Tokens        machinesports.Tokens
+	Lifecycle     machinesports.Lifecycle
+	Enrollments   machinesports.Enrollments
+	Installations machinesports.InstallationEnrollment
 }
 
 // EnrollmentService manages the machine device-flow enrollment lifecycle.
 type EnrollmentService struct {
-	tx       ports.TxManager
-	auth     UserLookup
-	machines ports.MachineRepository
-	clock    ports.Clock
+	tx     ports.TxManager
+	auth   machinesports.UserLookup
+	stores EnrollmentStores
+	clock  ports.Clock
 }
 
 // NewEnrollmentService wires an EnrollmentService with its required ports.
 func NewEnrollmentService(
 	tx ports.TxManager,
-	auth UserLookup,
-	machines ports.MachineRepository,
+	auth machinesports.UserLookup,
+	stores EnrollmentStores,
 	clk ports.Clock,
 ) *EnrollmentService {
 	return &EnrollmentService{
-		tx:       tx,
-		auth:     auth,
-		machines: machines,
-		clock:    clk,
+		tx:     tx,
+		auth:   auth,
+		stores: stores,
+		clock:  clk,
 	}
 }
 
@@ -121,12 +126,12 @@ func (s *EnrollmentService) RequestEnrollment(ctx context.Context, in RequestEnr
 
 	var created domain.Enrollment
 	for attempt := 0; attempt < 5; attempt++ {
-		userCode, err := shared.RandomFromAlphabet(userCodeAlphabet, 6)
+		userCode, err := shared.RandomFromAlphabet(UserCodeAlphabet, 6)
 		if err != nil {
 			return RequestEnrollmentResult{}, err
 		}
 		ownerID := user.ID
-		created, err = s.machines.CreateEnrollment(ctx, domain.Enrollment{
+		created, err = s.stores.Enrollments.CreateEnrollment(ctx, domain.Enrollment{
 			OwnerUserID:     &ownerID,
 			DeviceCodeHash:  shared.SHA256Hex(deviceCode),
 			UserCode:        userCode,
@@ -166,7 +171,7 @@ func (s *EnrollmentService) GetEnrollmentByCode(ctx context.Context, rawCode str
 			"Check the enrollment code and retry.",
 		)
 	}
-	enr, err := s.machines.GetEnrollmentByUserCode(ctx, code)
+	enr, err := s.stores.Enrollments.GetEnrollmentByUserCode(ctx, code)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Enrollment{}, domain.NotFound(
@@ -213,7 +218,7 @@ func (s *EnrollmentService) ApproveEnrollmentWithOptions(ctx context.Context, ac
 	now := s.clock.Now().UTC()
 	var updated domain.Enrollment
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		enr, err := s.machines.GetEnrollmentByUserCode(txCtx, code)
+		enr, err := s.stores.Enrollments.GetEnrollmentByUserCode(txCtx, code)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.NotFound(
@@ -279,7 +284,7 @@ func (s *EnrollmentService) ApproveEnrollmentWithOptions(ctx context.Context, ac
 
 		// Check existing machine kind mismatch and active-token replacement guard.
 		if actor.UserID > 0 {
-			existing, mErr := s.machines.GetMachineByOwnerAndName(txCtx, actor.UserID, targetMachine)
+			existing, mErr := s.stores.Machines.GetMachineByOwnerAndName(txCtx, actor.UserID, targetMachine)
 			if mErr == nil {
 				if existing.IsOperator {
 					return domain.OperatorEntryNotEnrollable()
@@ -291,14 +296,14 @@ func (s *EnrollmentService) ApproveEnrollmentWithOptions(ctx context.Context, ac
 						"Approve under a different machine name or deny the request.",
 					)
 				}
-				back, lErr := s.machines.LockMachineReturn(txCtx, existing.ID)
+				back, lErr := s.stores.Lifecycle.LockMachineReturn(txCtx, existing.ID)
 				if lErr != nil {
 					return lErr
 				}
 				if refusal := back.Check(now); refusal != nil {
 					return refusal
 				}
-				hasActive, aErr := s.machines.HasActiveMachineToken(txCtx, existing.ID)
+				hasActive, aErr := s.stores.Tokens.HasActiveMachineToken(txCtx, existing.ID)
 				if aErr != nil {
 					return aErr
 				}
@@ -318,7 +323,7 @@ func (s *EnrollmentService) ApproveEnrollmentWithOptions(ctx context.Context, ac
 		if decidedBy == "" {
 			decidedBy = actor.Handle()
 		}
-		updated, err = s.machines.ApproveEnrollmentWithOptions(txCtx, enr.ID, actor.UserID, targetMachine, opts.Replace, decidedBy, now)
+		updated, err = s.stores.Enrollments.ApproveEnrollmentWithOptions(txCtx, enr.ID, actor.UserID, targetMachine, opts.Replace, decidedBy, now)
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Conflict(
 				apiv3.CodeAlreadyDecided,
@@ -348,7 +353,7 @@ func (s *EnrollmentService) DenyEnrollment(ctx context.Context, actor domain.Act
 
 	var updated domain.Enrollment
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		enr, err := s.machines.GetEnrollmentByUserCode(txCtx, code)
+		enr, err := s.stores.Enrollments.GetEnrollmentByUserCode(txCtx, code)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.NotFound(
@@ -370,7 +375,7 @@ func (s *EnrollmentService) DenyEnrollment(ctx context.Context, actor domain.Act
 		if decidedBy == "" {
 			decidedBy = actor.Handle()
 		}
-		updated, err = s.machines.DenyEnrollment(txCtx, enr.ID, decidedBy, strings.TrimSpace(reason), now)
+		updated, err = s.stores.Enrollments.DenyEnrollment(txCtx, enr.ID, decidedBy, strings.TrimSpace(reason), now)
 		return err
 	})
 	if err != nil {
@@ -391,7 +396,7 @@ func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string
 	}
 
 	now := s.clock.Now().UTC()
-	enr, err := s.machines.GetEnrollmentByDeviceCodeHash(ctx, shared.SHA256Hex(deviceCode))
+	enr, err := s.stores.Enrollments.GetEnrollmentByDeviceCodeHash(ctx, shared.SHA256Hex(deviceCode))
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ExchangeTokenResult{}, domain.NotFound(
@@ -403,7 +408,7 @@ func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string
 		return ExchangeTokenResult{}, err
 	}
 
-	_ = s.machines.TouchEnrollmentPoll(ctx, enr.ID, now)
+	_ = s.stores.Enrollments.TouchEnrollmentPoll(ctx, enr.ID, now)
 
 	if !enr.ExpiresAt.After(now) {
 		return ExchangeTokenResult{}, domain.NewRefusal(410, apiv3.CodeExpired,
@@ -455,12 +460,12 @@ func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string
 		ownerID := *enr.OwnerUserID
 		replaced := false
 
-		machine, err := s.machines.GetMachineByOwnerAndName(txCtx, ownerID, enr.MachineName)
+		machine, err := s.stores.Machines.GetMachineByOwnerAndName(txCtx, ownerID, enr.MachineName)
 		if err != nil {
 			if !errors.Is(err, domain.ErrNotFound) {
 				return err
 			}
-			machine, err = s.machines.CreateMachine(txCtx, domain.Machine{
+			machine, err = s.stores.Machines.CreateMachine(txCtx, domain.Machine{
 				OwnerUserID: ownerID,
 				Name:        enr.MachineName,
 				Kind:        enr.Kind,
@@ -479,7 +484,7 @@ func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string
 					"Start a new enrollment with a distinct machine name.",
 				)
 			}
-			back, err := s.machines.LockMachineReturn(txCtx, machine.ID)
+			back, err := s.stores.Lifecycle.LockMachineReturn(txCtx, machine.ID)
 			if err != nil {
 				return err
 			}
@@ -491,11 +496,11 @@ func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string
 				return refusal
 			}
 			if back.RetiredAt != nil {
-				if err := s.machines.BringMachineBack(txCtx, machine.ID, now); err != nil {
+				if err := s.stores.Lifecycle.BringMachineBack(txCtx, machine.ID, now); err != nil {
 					return err
 				}
 			}
-			hasActive, err := s.machines.HasActiveMachineToken(txCtx, machine.ID)
+			hasActive, err := s.stores.Tokens.HasActiveMachineToken(txCtx, machine.ID)
 			if err != nil {
 				return err
 			}
@@ -508,17 +513,17 @@ func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string
 					)
 				}
 				replaced = true
-				if err := s.machines.RevokeActiveMachineTokens(txCtx, machine.ID, enr.DecidedBy, "replaced", now); err != nil {
+				if err := s.stores.Tokens.RevokeActiveMachineTokens(txCtx, machine.ID, enr.DecidedBy, "replaced", now); err != nil {
 					return err
 				}
-				if _, err := s.machines.EndMachineSessions(txCtx, machine.ID, apiv3.SessionEndTokenRevoked, now); err != nil {
+				if _, err := s.stores.Lifecycle.EndMachineSessions(txCtx, machine.ID, apiv3.SessionEndTokenRevoked, now); err != nil {
 					return err
 				}
 			}
 		}
 
 		enrID := enr.ID
-		if _, err := s.machines.CreateMachineToken(txCtx, domain.MachineToken{
+		if _, err := s.stores.Tokens.CreateMachineToken(txCtx, domain.MachineToken{
 			MachineID:    machine.ID,
 			TokenHash:    tokenHash,
 			IssuedAt:     now,
@@ -527,7 +532,7 @@ func (s *EnrollmentService) ExchangeToken(ctx context.Context, deviceCode string
 		}); err != nil {
 			return err
 		}
-		if err := s.machines.MarkEnrollmentDelivered(txCtx, enr.ID, now); err != nil {
+		if err := s.stores.Enrollments.MarkEnrollmentDelivered(txCtx, enr.ID, now); err != nil {
 			return err
 		}
 
