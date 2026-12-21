@@ -348,6 +348,7 @@ func (c *Connector) Reread(withAgora bool) bool {
 			launchers = append(launchers, n)
 		}
 	}
+	confirmedChoices := c.confirmedRepositoryChoices(rules)
 	newList := map[string]repos{}
 	for _, name := range launchers {
 		var explicitList []machine.Pair
@@ -355,7 +356,7 @@ func (c *Connector) Reread(withAgora bool) bool {
 		for _, k := range slices.Sorted(maps.Keys(dep)) {
 			explicitList = append(explicitList, machine.Pair{Name: k, Path: machine.Expand(dep[k])})
 		}
-		lines := machine.Discover(rules, sessions, explicitList, c.Journal)
+		lines := machine.Discover(rules, sessions, explicitList, confirmedChoices, c.Journal)
 		if rules != nil {
 			var guard []machine.Row
 			for _, l := range lines {

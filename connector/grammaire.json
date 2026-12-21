@@ -5442,7 +5442,7 @@
    "nom": "projets",
    "en": "projects",
    "famille": "Read",
-   "resume": "list visible projects, show a sheet, or describe/edit/check/verify/dispute/merge/declare presence",
+   "resume": "list visible projects, show a sheet, or describe/edit/check/verify/dispute/merge/declare presence/propose",
    "cachee": false,
    "ecrit": true,
    "gestes_lecture": [
@@ -5460,7 +5460,7 @@
      "en": "operation",
      "type": "texte",
      "choix": [],
-     "aide": "list (default) | show | describe | edit | check | verify | dispute | same | unmerge | presence (or a search text)",
+     "aide": "list (default) | show | describe | edit | check | verify | dispute | same | unmerge | presence | propose (or a search text)",
      "facultatif": true,
      "multiple": false,
      "reste": false
@@ -5470,7 +5470,7 @@
      "en": "target",
      "type": "texte",
      "choix": [],
-     "aide": "exact project display name or numeric id (or search text with list)",
+     "aide": "exact project display name, numeric id, folder path (with propose), or search text (with list)",
      "facultatif": true,
      "multiple": false,
      "reste": true
@@ -5489,7 +5489,7 @@
      "type": "texte",
      "choix": [],
      "valeur": "name",
-     "aide": "new name of the project (edit; 200 characters at most)",
+     "aide": "new name of the project (edit) or proposed name (propose; 200 characters at most)",
      "requis": false,
      "multiple": false,
      "max": 200
@@ -5721,7 +5721,7 @@
      "type": "texte",
      "choix": [],
      "valeur": "name",
-     "aide": "machine name (presence; defaults to current machine)",
+     "aide": "machine name (presence, propose; defaults to current machine)",
      "requis": false,
      "multiple": false
     }

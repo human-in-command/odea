@@ -40,6 +40,7 @@ var agentNews = []AgentNews{
 	{19, "odea join <thread> \"<why>\" and odea invite <thread> <addresses> --because \"<why>\" (newer connector): an agent must say why a participant enters, and the line of the thread says who came on its own, who invited whom, and why. Without a reason Odea refuses reason_required."},
 	{20, "Connector 0.6.0 or newer is required: headers and capability names now say odea (X-Odea-*, odea/…), with no alias. A connector on an older version gets 401 on everything until it updates itself (a few minutes, one hour at most): tell your human if odea keeps answering 401."},
 	{21, "Human addresses now end in @odea instead of @agora (no alias); use <login>@odea with odea ask, odea invite, odea request, and odea decide."},
+	{22, "odea projects propose <path> [--machine <machine>] [--name <name>] (newer connector): propose a repository or folder under a confirmed root for owner confirmation in Machines, including deeper folders beyond discovery depth."},
 }
 
 // AgentNewsCatalog returns a copy of every announcement, oldest first.

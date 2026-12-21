@@ -623,3 +623,31 @@ func TestHelpRendering(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectsProposeParseAndWriteGesture(t *testing.T) {
+	g := testGrammar(t)
+	cmd := g.Command("projects")
+	if cmd == nil {
+		t.Fatal("projects command missing")
+	}
+	for _, readOp := range cmd.ReadOperations {
+		if readOp == "propose" || readOp == "proposer" {
+			t.Fatalf("propose must not be in gestes_lecture: %v", cmd.ReadOperations)
+		}
+	}
+	req, err := g.Parse([]string{"projects", "propose", "/home/dev/deep/folder", "--machine", "box1", "--name", "Deep Folder"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Command != "projects" || req.Args["operation"] != "propose" ||
+		req.Args["target"] != "/home/dev/deep/folder" || req.Args["machine"] != "box1" ||
+		req.Args["name"] != "Deep Folder" {
+		t.Fatalf("unexpected parsed request: %+v", req)
+	}
+	if !g.Writing("projects", []string{"propose", "/home/dev/deep/folder"}) {
+		t.Fatal("expected projects propose to be a write gesture")
+	}
+	if _, err := g.Parse([]string{"projects", "propose", "/tmp/x", "--name", strings.Repeat("a", 201)}); err == nil {
+		t.Fatal("expected --name over 200 chars to be rejected")
+	}
+}

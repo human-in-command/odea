@@ -86,7 +86,7 @@ func TestRealPathAndDiscovery(t *testing.T) {
 		t.Errorf("%s %v", p, ok)
 	}
 	lines := Discover(r, []string{filepath.Join(d, "projets/b/sous/e/x"), filepath.Join(d, "loin/f")},
-		[]Pair{{"conf", filepath.Join(d, "projets/a")}}, nil)
+		[]Pair{{"conf", filepath.Join(d, "projets/a")}}, nil, nil)
 	// the missing session folder gives nothing (depot_de: not a folder); `a`
 	// is already taken by the configuration
 	if len(lines) != 3 || lines[0].Source != "configuration" || lines[1].Name != "f" || lines[1].Source != "session" ||
@@ -103,8 +103,59 @@ func TestRealPathAndDiscovery(t *testing.T) {
 	if _, err := ListDir("/etc", r, nil); err == nil {
 		t.Error("hors racines : refus attendu")
 	}
-	if DiscoveryConf(mustDecodeConfig(t, `{"decouverte": false}`)) != nil {
+	if cfg := mustDecodeConfig(t, `{"decouverte": false}`); DiscoveryConf(cfg) != nil {
 		t.Error("decouverte false")
+	}
+}
+
+func TestDiscoverConfirmedDeeperReposAndPlainFolders(t *testing.T) {
+	if Depth != 4 {
+		t.Fatalf("Depth = %d, want 4", Depth)
+	}
+	d := RealPath(t.TempDir())
+	root := filepath.Join(d, "projets")
+	shallowRepo := filepath.Join(root, "alpha")
+	deepRepo := filepath.Join(root, "d1", "d2", "d3", "d4", "alpha")
+	deepPlain := filepath.Join(root, "d1", "d2", "d3", "d4", "notes")
+	cfgRepo := filepath.Join(d, "other", "cfg-repo")
+	missingPath := filepath.Join(root, "d1", "d2", "d3", "d4", "missing")
+	for _, p := range []string{
+		filepath.Join(shallowRepo, ".git"),
+		filepath.Join(deepRepo, ".git"),
+		deepPlain,
+		filepath.Join(cfgRepo, ".git"),
+	} {
+		if err := os.MkdirAll(p, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := &contract.Rules{Roots: []string{root}, Depth: Depth, Sessions: false}
+	if found := FindRepositories(r, nil); len(found) != 1 || found[0] != shallowRepo {
+		t.Fatalf("expected only shallowRepo from depth scan, got %v", found)
+	}
+	lines := Discover(
+		r,
+		nil,
+		[]Pair{{"cfg", cfgRepo}},
+		[]string{cfgRepo, deepRepo, deepPlain, missingPath},
+		nil,
+	)
+	// Order: configuration, confirmed (deepRepo, deepPlain), root (shallowRepo).
+	// Missing path omitted; cfgRepo deduplicated; duplicate basename `alpha` disambiguated.
+	if len(lines) != 4 {
+		t.Fatalf("expected 4 rows, got %+v", lines)
+	}
+	if lines[0] != (Row{Name: "cfg", Path: cfgRepo, Source: "configuration"}) {
+		t.Errorf("row 0: %+v", lines[0])
+	}
+	if lines[1].Source != "confirmed" || lines[1].Path != deepRepo || lines[1].Name != "alpha" {
+		t.Errorf("row 1: %+v", lines[1])
+	}
+	if lines[2].Source != "confirmed" || lines[2].Path != deepPlain || lines[2].Name != "notes" {
+		t.Errorf("row 2: %+v", lines[2])
+	}
+	if lines[3].Source != "root" || lines[3].Path != shallowRepo || lines[3].Name != "projets-alpha" {
+		t.Errorf("row 3: %+v", lines[3])
 	}
 }
 

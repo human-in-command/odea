@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -257,6 +258,50 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 	}
 	return Output{
 		Text: fmt.Sprintf("ok presence %s on %s: %s", repo.DisplayName.String(), machineName, pathVal),
+		Raw:  raw,
+	}, nil
+}
+
+func (g *Operations) reposPropose(pathVal string, a A) (Output, error) {
+	pathVal = strings.TrimSpace(pathVal)
+	if pathVal == "" {
+		return Output{}, usage("folder path is missing",
+			"odea projects propose <path> [--machine <machine>] [--name <name>]")
+	}
+	machineName := strings.TrimSpace(a.s("machine"))
+	nameVal := strings.TrimSpace(a.s("name"))
+	if a.v("name") != nil && nameVal == "" {
+		return Output{}, usage("the proposed name is empty",
+			"odea projects propose <path> [--machine <machine>] [--name <name>]")
+	}
+	body := struct {
+		Path    string `json:"path"`
+		Machine string `json:"machine,omitempty"`
+		Name    string `json:"name,omitempty"`
+	}{
+		Path:    pathVal,
+		Machine: machineName,
+		Name:    nameVal,
+	}
+	var r projectProposeResponse
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/propose", body, &r)
+	if err != nil {
+		return Output{}, err
+	}
+	displayPath := cmp.Or(r.Path.String(), pathVal)
+	displayMachine := cmp.Or(r.Machine.String(), machineName)
+	where := ""
+	if displayMachine != "" {
+		where = " on " + displayMachine
+	}
+	if r.Status.String() == "already_confirmed" {
+		return Output{
+			Text: fmt.Sprintf("ok already confirmed%s: %s", where, displayPath),
+			Raw:  raw,
+		}, nil
+	}
+	return Output{
+		Text: fmt.Sprintf("ok proposed%s: %s (pending owner confirmation)", where, displayPath),
 		Raw:  raw,
 	}, nil
 }

@@ -190,3 +190,14 @@ func (h *whoHandlesHit) present() bool { return !h.absent }
 type meResponse struct {
 	Machine laxString `json:"machine"`
 }
+
+type projectProposeResponse struct {
+	Status      laxString `json:"status"`
+	MachineID   strictInt `json:"machine_id"`
+	Machine     laxString `json:"machine"`
+	Key         laxString `json:"key"`
+	Path        laxString `json:"path"`
+	Name        laxString `json:"name"`
+	State       laxString `json:"state"`
+	RequestedAt laxString `json:"requested_at"`
+}
