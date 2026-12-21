@@ -179,12 +179,13 @@ func TestHandleRemarkResolutionMasksForeignAuthor(t *testing.T) {
 	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, op))
 	rec := httptest.NewRecorder()
 	contenthttp.NewHandler(contenthttp.Deps{
-		Logger:            logger,
-		Clock:             clk,
-		Content:           contentSvc,
-		Reads:             rt.reads(),
-		LoadVisibleThread: rt.loadVisibleThreadForContent,
-		EnsureHumanAgent:  rt.ensureHumanAgent,
+		Logger:                 logger,
+		Clock:                  clk,
+		Content:                contentSvc,
+		Reads:                  rt.reads(),
+		LoadVisibleThread:      rt.loadVisibleThreadForContent,
+		EnsureHumanAgent:       rt.ensureHumanAgent,
+		LookupHumanDisplayName: rt.lookupHumanDisplayName,
 	}).HandleResolveRemark(rec, req)
 
 	if rec.Code != http.StatusOK {

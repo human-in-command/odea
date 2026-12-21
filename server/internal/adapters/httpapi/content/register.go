@@ -67,13 +67,30 @@ func NewHandler(deps Deps) *Handler {
 
 // Register mounts the content-domain HTTP routes on mux and returns the Handler.
 func Register(mux *http.ServeMux, deps Deps) *Handler {
-	if deps.ListGuestMessageMeta == nil {
-		panic("contenthttp.Register: ListGuestMessageMeta is required")
-	}
+	requireCallbacks(deps)
 	h := NewHandler(deps)
 	h.registerRoutes(mux)
 	h.registerGatewayDocRoutes(mux)
 	return h
+}
+
+// requireCallbacks makes a wiring omission fail at startup rather than on a request.
+func requireCallbacks(deps Deps) {
+	for _, callback := range []struct {
+		name    string
+		missing bool
+	}{
+		{"LoadVisibleThread", deps.LoadVisibleThread == nil},
+		{"EnsureHumanAgent", deps.EnsureHumanAgent == nil},
+		{"LookupHumanDisplayName", deps.LookupHumanDisplayName == nil},
+		{"PublishThreadMessageWakeup", deps.PublishThreadMessageWakeup == nil},
+		{"WakeHibernatedThread", deps.WakeHibernatedThread == nil},
+		{"ListGuestMessageMeta", deps.ListGuestMessageMeta == nil},
+	} {
+		if callback.missing {
+			panic("contenthttp.Register: " + callback.name + " is required")
+		}
+	}
 }
 
 func (h *Handler) requireDB() error {
