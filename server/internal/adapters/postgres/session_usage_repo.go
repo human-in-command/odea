@@ -103,13 +103,23 @@ func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT s.id, a.result, a.requester_handle, a.origin_thread_id, a.parameters
-		FROM sessions s
-		JOIN actions a ON a.id = s.spawn_action_id
-		               OR (s.spawn_action_id IS NULL AND a.target_session_id = s.id)
-		WHERE s.id = ANY($1::bigint[])
-		  AND a.type IN ('odea/host.session.spawn', 'spawn')
-		ORDER BY s.id ASC, a.id ASC
+		SELECT session_id, result, requester_handle, origin_thread_id, parameters
+		FROM (
+			SELECT s.id AS session_id, a.id AS action_id, a.result, a.requester_handle, a.origin_thread_id, a.parameters
+			FROM sessions s
+			JOIN actions a ON a.id = s.spawn_action_id
+			WHERE s.id = ANY($1::bigint[])
+			  AND s.spawn_action_id IS NOT NULL
+			  AND a.type IN ('odea/host.session.spawn', 'spawn')
+			UNION ALL
+			SELECT s.id AS session_id, a.id AS action_id, a.result, a.requester_handle, a.origin_thread_id, a.parameters
+			FROM sessions s
+			JOIN actions a ON a.target_session_id = s.id
+			WHERE s.id = ANY($1::bigint[])
+			  AND s.spawn_action_id IS NULL
+			  AND a.type IN ('odea/host.session.spawn', 'spawn')
+		) sub
+		ORDER BY session_id ASC, action_id ASC
 	`, sessionIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list session spawn actions: %w", err)

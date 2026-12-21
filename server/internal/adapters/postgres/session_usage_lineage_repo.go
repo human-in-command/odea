@@ -25,11 +25,21 @@ func (r *SessionRepo) ListSessionLineage(
 		WITH RECURSIVE chain(id) AS (
 			SELECT unnest($2::bigint[])
 			UNION
-			SELECT CASE WHEN h.session_id = c.id THEN h.successor_session_id ELSE h.session_id END
+			SELECT next.id
 			FROM chain c
-			JOIN handoffs h ON (h.session_id = c.id OR h.successor_session_id = c.id)
-			WHERE h.owner_user_id = $1 AND h.state = 'done'
-			  AND h.successor_session_id IS NOT NULL AND h.trigger_kind <> 'hibernate'
+			CROSS JOIN LATERAL (
+				SELECT h.successor_session_id AS id
+				FROM handoffs h
+				WHERE h.session_id = c.id
+				  AND h.owner_user_id = $1 AND h.state = 'done'
+				  AND h.successor_session_id IS NOT NULL AND h.trigger_kind <> 'hibernate'
+				UNION ALL
+				SELECT h.session_id AS id
+				FROM handoffs h
+				WHERE h.successor_session_id = c.id
+				  AND h.owner_user_id = $1 AND h.state = 'done'
+				  AND h.successor_session_id IS NOT NULL AND h.trigger_kind <> 'hibernate'
+			) next
 		)
 		SELECT h.session_id, h.successor_session_id, h.trigger_kind, h.requested_at, h.done_at
 		FROM handoffs h
