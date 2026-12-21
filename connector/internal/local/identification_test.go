@@ -14,16 +14,16 @@ import (
 // The case table of test_commande_agora.py (Identification), ported as is:
 // an error here makes a session speak in another's name.
 
-func decodeTestSessions(t *testing.T, raw string) []sessionEntry {
+func decodeTestSessions(t *testing.T, raw string) []SessionEntry {
 	t.Helper()
-	var out []sessionEntry
+	var out []SessionEntry
 	if err := json.Unmarshal([]byte(raw), &out); err != nil {
 		t.Fatal(err)
 	}
 	return out
 }
 
-func testSessions(t *testing.T) []sessionEntry {
+func testSessions(t *testing.T) []SessionEntry {
 	t.Helper()
 	return decodeTestSessions(t, `[
 	 {"session_id": 61, "code": "ralab", "agent_type": "claude-code", "session_key": "cle-61", "pid": 1000},
@@ -61,15 +61,15 @@ var testTools = []contract.Tool{
 
 func TestPickAncestry(t *testing.T) {
 	s := testSessions(t)
-	i, err := pickTyped([]int{4242, 4241, 1000}, map[int][2]string{1000: {"claude-code", "cle-70"}}, s, testTools, nil, "")
+	i, err := Pick([]int{4242, 4241, 1000}, map[int][2]string{1000: {"claude-code", "cle-70"}}, s, testTools, nil, "")
 	if err != nil || i.SessionID != 70 || i.Source != "ascendance" || i.Detail != "process claude-code 1000" || len(i.Notes) != 0 {
 		t.Fatalf("%+v %v", i, err)
 	}
-	i, _ = pickTyped([]int{4242, 1000}, map[int][2]string{1000: {"claude-code", "cle-inconnue"}}, s, testTools, nil, "")
+	i, _ = Pick([]int{4242, 1000}, map[int][2]string{1000: {"claude-code", "cle-inconnue"}}, s, testTools, nil, "")
 	if i.SessionID != 70 {
 		t.Errorf("la plus récente des sessions du pid : %d", i.SessionID)
 	}
-	i, _ = pickTyped([]int{4242, 1000}, map[int][2]string{1000: {"claude-code", "cle-61"}}, s, testTools,
+	i, _ = Pick([]int{4242, 1000}, map[int][2]string{1000: {"claude-code", "cle-61"}}, s, testTools,
 		map[string]string{"ODEA_SESSION_ID": "52"}, "dalor")
 	if i.SessionID != 61 || len(i.Notes) != 2 ||
 		i.Notes[0] != "-s dalor ignored: this shell belongs to session \"ralab\"" ||
@@ -78,14 +78,14 @@ func TestPickAncestry(t *testing.T) {
 	}
 	// proof by the negative: an undeclared session does not borrow the
 	// inherited variable
-	_, err = pickTyped([]int{4242, 3000, 1000}, map[int][2]string{3000: {"claude-code", "cle-off"}, 1000: {"claude-code", "cle-61"}},
+	_, err = Pick([]int{4242, 3000, 1000}, map[int][2]string{3000: {"claude-code", "cle-off"}, 1000: {"claude-code", "cle-61"}},
 		s, testTools, map[string]string{"ODEA_SESSION_ID": "61", "CLAUDE_CODE_SESSION_ID": "cle-61"}, "")
 	var rl *LocalRefusal
 	if !errors.As(err, &rl) || rl.Code != "undeclared_session" || !strings.Contains(rl.Line(), "3000") {
 		t.Errorf("%v", err)
 	}
 	other := decodeTestSessions(t, `[{"session_id": 80, "code": "mirou", "agent_type": "cursor", "session_key": "c", "pid": 5555}]`)
-	i, _ = pickTyped([]int{4242, 5555}, nil, append(s, other...), testTools, nil, "")
+	i, _ = Pick([]int{4242, 5555}, nil, append(s, other...), testTools, nil, "")
 	if i.SessionID != 80 || i.Source != "ascendance" || i.Detail != "process 5555 declared by the session" {
 		t.Errorf("%+v", i)
 	}
@@ -107,7 +107,7 @@ func TestPickVariables(t *testing.T) {
 		{nil, "61", 61, "-s"},
 	}
 	for _, c := range cases {
-		i, err := pickTyped([]int{4242, 4241}, nil, s, testTools, c.indices, c.explicit)
+		i, err := Pick([]int{4242, 4241}, nil, s, testTools, c.indices, c.explicit)
 		if err != nil || i.SessionID != c.expected || i.Detail != c.detail {
 			t.Errorf("%v %q : %+v %v", c.indices, c.explicit, i, err)
 		}
@@ -117,7 +117,7 @@ func TestPickVariables(t *testing.T) {
 		explicit string
 	}{{nil, ""}, {map[string]string{"ODEA_SESSION_ID": "999"}, ""},
 		{map[string]string{"CLAUDE_CODE_SESSION_ID": "cle-d-ailleurs"}, ""}, {nil, "zzzzz"}} {
-		_, err := pickTyped([]int{4242}, nil, s, testTools, c.indices, c.explicit)
+		_, err := Pick([]int{4242}, nil, s, testTools, c.indices, c.explicit)
 		var rl *LocalRefusal
 		if !errors.As(err, &rl) || rl.Code != "unknown_session" || !strings.Contains(rl.Line(), "→") {
 			t.Errorf("%v %q : %v", c.indices, c.explicit, err)
@@ -140,15 +140,15 @@ func TestPickCodexThreadPrevailsOverInheritedSession(t *testing.T) {
 	// the registry order of outils.All: Claude Code, ZCode, then Codex
 	registry := append(append([]contract.Tool{}, testTools...), hintTool{"codex", []string{"CODEX_THREAD_ID"}, true})
 
-	i, err := pickTyped([]int{4242, 4241}, nil, s, registry, map[string]string{"CODEX_THREAD_ID": one, "ODEA_SESSION_ID": "32"}, "")
+	i, err := Pick([]int{4242, 4241}, nil, s, registry, map[string]string{"CODEX_THREAD_ID": one, "ODEA_SESSION_ID": "32"}, "")
 	if err != nil || i.SessionID != 31 || i.Source != "variable" || i.Detail != "CODEX_THREAD_ID" {
 		t.Fatalf("the thread must prevail over the inherited session: %+v %v", i, err)
 	}
-	i, err = pickTyped([]int{4242, 4241}, nil, s, registry, map[string]string{"CODEX_THREAD_ID": one}, "pruve")
+	i, err = Pick([]int{4242, 4241}, nil, s, registry, map[string]string{"CODEX_THREAD_ID": one}, "pruve")
 	if err != nil || i.SessionID != 32 || i.Source != "code" {
 		t.Fatalf("-s must prevail over the thread: %+v %v", i, err)
 	}
-	_, err = pickTyped([]int{4242, 4241}, nil, s, registry, map[string]string{"CODEX_THREAD_ID": "0199c1d2-0000-7000-8000-00000000ffff"}, "")
+	_, err = Pick([]int{4242, 4241}, nil, s, registry, map[string]string{"CODEX_THREAD_ID": "0199c1d2-0000-7000-8000-00000000ffff"}, "")
 	var rl *LocalRefusal
 	if !errors.As(err, &rl) || rl.Code != "unknown_session" {
 		t.Fatalf("an undeclared thread: unknown_session expected, got %v", err)
@@ -217,14 +217,14 @@ func TestPickProcessMultiSession(t *testing.T) {
 
 	// Sister "zorai" (sess_abc) woken by a background task while "hagol"
 	// (sess_def) is in flight.
-	i, err := pickTyped([]int{99999, 935083}, proc, s, testTools, map[string]string{"ZCODE_SESSION_ID": "sess_abc"}, "zorai")
+	i, err := Pick([]int{99999, 935083}, proc, s, testTools, map[string]string{"ZCODE_SESSION_ID": "sess_abc"}, "zorai")
 	if err != nil || i.SessionID != 9 || i.Code != "zorai" || len(i.Notes) != 0 {
 		t.Fatalf("sœur en réveil autonome : attendu session 9 « zorai » sans note, obtenu %+v (%v)", i, err)
 	}
 
 	// Internal ZCode sub-agent (sess_subagent_42, ignored at declaration):
 	// must not borrow "hagol".
-	_, err = pickTyped([]int{99999, 935083}, proc, s, testTools, map[string]string{"ZCODE_SESSION_ID": "sess_subagent_42"}, "")
+	_, err = Pick([]int{99999, 935083}, proc, s, testTools, map[string]string{"ZCODE_SESSION_ID": "sess_subagent_42"}, "")
 	var rl *LocalRefusal
 	if !errors.As(err, &rl) || rl.Code != "undeclared_session" {
 		t.Fatalf("internal sub-agent not declared: undeclared_session expected, got %v", err)
@@ -232,8 +232,33 @@ func TestPickProcessMultiSession(t *testing.T) {
 
 	// Sub-shell with a purged environment (empty ZCODE_SESSION_ID): the
 	// previous fallback holds.
-	i, err = pickTyped([]int{99999, 935083}, proc, s, testTools, nil, "")
+	i, err = Pick([]int{99999, 935083}, proc, s, testTools, nil, "")
 	if err != nil || i.SessionID != 10 || i.Code != "hagol" {
 		t.Fatalf("sous-shell sans env : attendu repli sur 10 « hagol », obtenu %+v (%v)", i, err)
+	}
+}
+
+func TestSessionEntryDecodeTolerance(t *testing.T) {
+	var valid SessionEntry
+	if err := json.Unmarshal([]byte(`{"session_id":42,"code":true,"handle":123,"agent_type":"claude-code","session_key":"","pid":99}`), &valid); err != nil {
+		t.Fatalf("unmarshal valid: %v", err)
+	}
+	if valid.SessionID != 42 || valid.Code != "True" || valid.Handle != "123" || !valid.HasKey || valid.SessionKey != "" || !valid.HasPID || valid.PID != 99 {
+		t.Fatalf("unexpected decoded entry: %+v", valid)
+	}
+
+	var nonIntPID SessionEntry
+	if err := json.Unmarshal([]byte(`{"session_id":7,"code":false,"handle":null,"session_key":123,"pid":99.5}`), &nonIntPID); err != nil {
+		t.Fatalf("unmarshal non-int pid: %v", err)
+	}
+	if nonIntPID.SessionID != 7 || nonIntPID.Code != "False" || nonIntPID.Handle != "" || nonIntPID.HasKey || nonIntPID.HasPID {
+		t.Fatalf("unexpected non-int pid entry: %+v", nonIntPID)
+	}
+
+	for _, bad := range []string{`{}`, `{"session_id":null}`, `{"session_id":"abc"}`, `{"session_id":42.5}`, `{"session_id":true}`} {
+		var entry SessionEntry
+		if err := json.Unmarshal([]byte(bad), &entry); err == nil {
+			t.Fatalf("expected error for %s, got %+v", bad, entry)
+		}
 	}
 }

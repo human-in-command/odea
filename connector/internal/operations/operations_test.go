@@ -69,6 +69,24 @@ func (fakeTool) ProcessSessions() map[int]string {
 	return map[int]string{1000: "cle-61", 3000: "cle-off"}
 }
 
+func callHandle(t *testing.T, sv *Service, req any, pid int, aPID bool) *pyjson.Object {
+	t.Helper()
+	var raw []byte
+	if req != nil {
+		var err error
+		raw, err = json.Marshal(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	repBytes := sv.Handle(raw, pid, aPID)
+	v, err := pyjson.Load(repBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pyjson.Obj(v)
+}
+
 func toMap(t *testing.T, v any) any {
 	var out any
 	d := json.NewDecoder(bytes.NewReader([]byte(pyjson.Dumps(v, -1))))
@@ -146,7 +164,7 @@ func TestPythonWitnesses(t *testing.T) {
 				sv.ToolState = func(string) string { return e }
 			}
 			pid, _ := pyjson.Int(c.Get("pid"))
-			rep := sv.Handle(toMap(t, c.Get("requete")), int(pid), true)
+			rep := callHandle(t, sv, toMap(t, c.Get("requete")), int(pid), true)
 			if rewriting {
 				// the tree of the answer, in the order it is written
 				loaded, err := pyjson.Load([]byte(pyjson.Dumps(rep, -1)))
@@ -212,12 +230,94 @@ func TestPingBinaryVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	sv := &Service{Machine: fakeMachine{}, Grammar: g, BinaryVersion: "0.1.40"}
-	rep := sv.Handle(map[string]any{"v": int64(g.Protocol), "command": "ping"}, 4242, true)
+	rep := callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": "ping"}, 4242, true)
 	if pyjson.Str(rep.Get("version")) != "0.1.40" || pyjson.Str(rep.Get("connector")) != "1" || pyjson.Str(rep.Get("output")) != "pong" {
 		t.Fatalf("%s", pyjson.Dumps(rep, -1))
 	}
 	sv.BinaryVersion = ""
-	if rep := sv.Handle(map[string]any{"v": int64(g.Protocol), "command": "ping"}, 4242, true); rep.Has("version") {
+	if rep := callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": "ping"}, 4242, true); rep.Has("version") {
 		t.Fatalf("sans version : %s", pyjson.Dumps(rep, -1))
+	}
+}
+
+func TestServiceSessionsTypedAndSkipsInvalid(t *testing.T) {
+	calls := 0
+	sv := &Service{
+		API: func(method, path string, body any, session int64) (any, error) {
+			calls++
+			if method != "GET" || path != "/api/v3/connector/sessions" || session != 0 {
+				t.Fatalf("unexpected API call: %s %s %d", method, path, session)
+			}
+			return pyjson.O("sessions", []any{
+				pyjson.O("session_id", int64(15), "code", "ab12", "handle", "h@m", "agent_type", "claude-code", "session_key", "k15", "pid", int64(500)),
+				pyjson.O("code", "missing-id"),
+				pyjson.O("session_id", 15.5, "code", "float-id"),
+				nil,
+			}), nil
+		},
+	}
+
+	got, err := sv.Sessions(FreshSessionsS)
+	if err != nil {
+		t.Fatalf("Sessions: %v", err)
+	}
+	if len(got) != 1 || got[0].SessionID != 15 || got[0].Code != "ab12" || !got[0].HasKey || got[0].SessionKey != "k15" || !got[0].HasPID || got[0].PID != 500 {
+		t.Fatalf("unexpected sessions: %+v", got)
+	}
+
+	cached, err := sv.Sessions(FreshSessionsS)
+	if err != nil || len(cached) != 1 || calls != 1 {
+		t.Fatalf("expected cached session list with single API call, got len=%d calls=%d err=%v", len(cached), calls, err)
+	}
+}
+
+func TestServiceHandleRawBytes(t *testing.T) {
+	g, err := grammar.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sv := &Service{
+		Machine: fakeMachine{},
+		Grammar: g,
+		Signals: map[string]Signal{
+			"trial": func(sig any, pid int, aPID bool) (*pyjson.Object, error) {
+				return pyjson.O("code", grammar.OK, "output", "sig-ok", "extra", pid), nil
+			},
+		},
+	}
+
+	for _, raw := range [][]byte{nil, []byte(`[]`), []byte(`{bad`)} {
+		out := sv.Handle(raw, 0, false)
+		if !bytes.Contains(out, []byte(`"code":2`)) || !bytes.Contains(out, []byte("unreadable request")) {
+			t.Fatalf("raw %q -> %s", string(raw), string(out))
+		}
+	}
+
+	for _, tc := range []struct {
+		v    string
+		want string
+	}{
+		{`"1"`, "speaks protocol '1'"},
+		{`true`, "speaks protocol True"},
+		{`null`, "speaks protocol None"},
+	} {
+		out := sv.Handle([]byte(`{"v":`+tc.v+`,"command":"ping"}`), 0, false)
+		if !bytes.Contains(out, []byte(tc.want)) {
+			t.Fatalf("v=%s -> %s, want %s", tc.v, string(out), tc.want)
+		}
+	}
+
+	sigOut := sv.Handle([]byte(`{"v":`+json.Number(string(rune('0'+g.Protocol))).String()+`,"command":"trial","signal":{"k":"v"}}`), 77, true)
+	var parsed struct {
+		V      int    `json:"v"`
+		Code   int    `json:"code"`
+		Output string `json:"output"`
+		Extra  int    `json:"extra"`
+	}
+	if err := json.Unmarshal(sigOut, &parsed); err != nil {
+		t.Fatalf("unmarshal signal reply: %v", err)
+	}
+	if parsed.V != g.Protocol || parsed.Code != grammar.OK || parsed.Output != "sig-ok" || parsed.Extra != 77 {
+		t.Fatalf("unexpected signal reply: %+v", parsed)
 	}
 }

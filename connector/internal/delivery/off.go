@@ -17,20 +17,14 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// Unsubscription: what `off` needs. Sessions preserves the []*pyjson.Object
-// signature wired by cmd/odea/connector_service.go.
+// Unsubscription: what `off` needs.
 type Unsubscription struct {
 	Call       Call
 	Deliverer  *Deliverer // nil: delivery turned off
 	Welcome    *Welcome
-	Sessions   func() ([]*pyjson.Object, error)
+	Sessions   func() ([]local.SessionEntry, error)
 	Identifier func(pid int, aPID bool, indices map[string]string, explicit string) (*local.Identification, error)
 	Journal    func(string)
-}
-
-type offSessionEntry struct {
-	SessionID  json.RawMessage `json:"session_id"`
-	SessionKey json.RawMessage `json:"session_key"`
 }
 
 type offReply struct {
@@ -49,20 +43,6 @@ func (d *Unsubscription) journal(m string) {
 	}
 }
 
-func (d *Unsubscription) readSessions() ([]offSessionEntry, error) {
-	rawList, err := d.Sessions()
-	if err != nil {
-		return nil, err
-	}
-	b, err := encodeJSON(rawList)
-	if err != nil {
-		return nil, nil
-	}
-	var out []offSessionEntry
-	_ = json.Unmarshal(b, &out)
-	return out, nil
-}
-
 func offRefusal(line string) offReply {
 	return offReply{code: 1, output: line, simple: true}
 }
@@ -73,17 +53,17 @@ func (d *Unsubscription) resolveTargetByID(rawSID json.RawMessage, key string) (
 		r := offReply{code: 2, output: "usage: --session-id <n> (an Odea session number)", simple: true}
 		return 0, "", &r
 	}
-	sessions, err := d.readSessions()
+	sessions, err := d.Sessions()
 	if err != nil {
 		r := offRefusal("refusal agora_unreachable: " + err.Error() + " → retry in a minute")
 		return 0, "", &r
 	}
 	var sid int64
 	for _, s := range sessions {
-		if v, ok := jsonInt(s.SessionID); ok && v == n {
+		if s.SessionID == n {
 			sid = n
-			if k, ok := jsonStringStrict(s.SessionKey); ok {
-				key = k
+			if s.HasKey {
+				key = s.SessionKey
 			}
 		}
 	}
@@ -95,17 +75,15 @@ func (d *Unsubscription) resolveTargetByID(rawSID json.RawMessage, key string) (
 }
 
 func (d *Unsubscription) resolveTargetByKey(key string) (int64, *offReply) {
-	sessions, err := d.readSessions()
+	sessions, err := d.Sessions()
 	if err != nil {
 		r := offRefusal("refusal agora_unreachable: " + err.Error() + " → retry in a minute")
 		return 0, &r
 	}
 	var sid int64
 	for _, s := range sessions {
-		if k, ok := jsonStringStrict(s.SessionKey); ok && k == key {
-			if v, ok := jsonInt(s.SessionID); ok && v > sid {
-				sid = v
-			}
+		if s.HasKey && s.SessionKey == key && s.SessionID > sid {
+			sid = s.SessionID
 		}
 	}
 	return sid, nil
@@ -131,10 +109,10 @@ func (d *Unsubscription) resolveTargetByAncestry(rawHints json.RawMessage, pid i
 		return 0, "", &r
 	}
 	var key string
-	sessions, _ := d.readSessions()
+	sessions, _ := d.Sessions()
 	for _, s := range sessions {
-		if v, ok := jsonInt(s.SessionID); ok && v == id.SessionID {
-			key, _ = jsonStringStrict(s.SessionKey)
+		if s.SessionID == id.SessionID {
+			key = s.SessionKey
 		}
 	}
 	return id.SessionID, key, nil

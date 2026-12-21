@@ -1,15 +1,94 @@
 package operations
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
 )
+
+type handleReply struct {
+	V      int      `json:"v"`
+	Code   int      `json:"code"`
+	Output string   `json:"output"`
+	Notes  []string `json:"notes"`
+}
+
+type pingReply struct {
+	V         int      `json:"v"`
+	Code      int      `json:"code"`
+	Output    string   `json:"output"`
+	Notes     []string `json:"notes"`
+	Connector string   `json:"connector"`
+	Version   string   `json:"version,omitempty"`
+	Signals   []string `json:"signals"`
+}
+
+func encodeHandleJSON(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+func (sv *Service) repBytes(code int, output string, notes []string) []byte {
+	n := notes
+	if n == nil {
+		n = []string{}
+	}
+	b, err := encodeHandleJSON(handleReply{V: sv.Grammar.Protocol, Code: code, Output: output, Notes: n})
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+func (sv *Service) handlePing() []byte {
+	sig := append([]string{}, sortedList(sv.Signals)...)
+	b, err := encodeHandleJSON(pingReply{
+		V:         sv.Grammar.Protocol,
+		Code:      grammar.OK,
+		Output:    "pong",
+		Notes:     []string{},
+		Connector: Version,
+		Version:   sv.BinaryVersion,
+		Signals:   sig,
+	})
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+func formatHandleVersion(raw json.RawMessage) string {
+	b := bytes.TrimSpace(raw)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
+		return "None"
+	}
+	if bytes.Equal(b, []byte("true")) {
+		return "True"
+	}
+	if bytes.Equal(b, []byte("false")) {
+		return "False"
+	}
+	if b[0] == '"' {
+		var s string
+		if json.Unmarshal(b, &s) == nil {
+			return "'" + strings.ReplaceAll(s, "'", "\\'") + "'"
+		}
+	}
+	return string(b)
+}
 
 func (sv *Service) signal(name string, f Signal, sig any, pid int, aPID bool) (out *pyjson.Object) {
 	defer func() {
@@ -120,15 +199,9 @@ func (sv *Service) localMetricOf(ident *local.Identification) (bool, *sessionMet
 	return true, contextMetric(tool, cx, sl)
 }
 
-type sessionLineInfo struct {
-	SessionID  strictInt `json:"session_id"`
-	SessionKey laxString `json:"session_key"`
-	PID        strictInt `json:"pid"`
-}
-
 // sessionLine: the line of the session in the list served to this machine, re-read
 // once if it is not in the cached list. Nil when the session is unknown.
-func (sv *Service) sessionLine(sessionID int64) (*sessionLineInfo, error) {
+func (sv *Service) sessionLine(sessionID int64) (*local.SessionEntry, error) {
 	sessions, err := sv.Sessions(FreshSessionsS)
 	if err != nil {
 		return nil, err
@@ -142,25 +215,21 @@ func (sv *Service) sessionLine(sessionID int64) (*sessionLineInfo, error) {
 	return nil, nil
 }
 
-func lineOfSession(sessions []*pyjson.Object, sessionID int64) *sessionLineInfo {
-	for _, s := range sessions {
-		var info sessionLineInfo
-		if decodeRawJSON(s, &info) != nil {
-			continue
-		}
-		if id, ok := info.SessionID.Int64(); ok && id == sessionID {
-			return &info
+func lineOfSession(sessions []local.SessionEntry, sessionID int64) *local.SessionEntry {
+	for i := range sessions {
+		if sessions[i].SessionID == sessionID {
+			return &sessions[i]
 		}
 	}
 	return nil
 }
 
 // localSessionOf: the tool's local session for the line; nil when it knows none.
-func localSessionOf(tool contract.Tool, ident *local.Identification, line *sessionLineInfo) *contract.LocalSession {
+func localSessionOf(tool contract.Tool, ident *local.Identification, line *local.SessionEntry) *contract.LocalSession {
 	sid := ident.SessionID
-	ref := contract.SessionRef{SessionKey: line.SessionKey.String(), AgentType: ident.AgentType, SessionID: &sid}
-	if n, ok := line.PID.Int(); ok {
-		p := n
+	ref := contract.SessionRef{SessionKey: line.SessionKey, AgentType: ident.AgentType, SessionID: &sid}
+	if line.HasPID && line.PID >= math.MinInt && line.PID <= math.MaxInt {
+		p := int(line.PID)
 		ref.PID = &p
 	}
 	var sl *contract.LocalSession

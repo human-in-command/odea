@@ -224,7 +224,7 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		Tools:   []contract.Tool{trialContextTool{used: 18845, model: "gemini-4-argon-high", window: 1_048_576}},
 		Grammar: gr,
 	}
-	rep1 := svDirect.Handle(map[string]any{
+	rep1 := callHandle(t, svDirect, map[string]any{
 		"v": gr.Protocol, "command": "whoami", "args": map[string]any{},
 		"hints": map[string]any{"ODEA_SESSION_ID": "61"},
 	}, 0, false)
@@ -241,7 +241,7 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		Tools:   []contract.Tool{trialContextTool{used: 0}},
 		Grammar: gr,
 	}
-	rep2 := svWait.Handle(map[string]any{
+	rep2 := callHandle(t, svWait, map[string]any{
 		"v": gr.Protocol, "command": "whoami", "args": map[string]any{},
 		"hints": map[string]any{"ODEA_SESSION_ID": "61"},
 	}, 0, false)

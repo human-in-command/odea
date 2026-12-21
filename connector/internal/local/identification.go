@@ -11,7 +11,6 @@ import (
 	"strconv"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // MaxAncestry: levels walked up from the command's process.
@@ -146,7 +145,8 @@ func toolVariable(tool string, tools []contract.Tool, indices map[string]string)
 	return ""
 }
 
-type sessionEntry struct {
+// SessionEntry represents an open session returned by the Odea connector API.
+type SessionEntry struct {
 	SessionID  int64  `json:"session_id"`
 	Code       string `json:"code"`
 	Handle     string `json:"handle"`
@@ -157,7 +157,9 @@ type sessionEntry struct {
 	HasPID     bool   `json:"-"`
 }
 
-func (s *sessionEntry) UnmarshalJSON(b []byte) error {
+// UnmarshalJSON decodes a session entry with strict integer session_id/pid and
+// scalar-tolerant code/handle fields.
+func (s *SessionEntry) UnmarshalJSON(b []byte) error {
 	type rawSession struct {
 		SessionID  json.RawMessage `json:"session_id"`
 		Code       json.RawMessage `json:"code"`
@@ -209,22 +211,7 @@ func jsonScalarString(raw json.RawMessage) string {
 	return string(t)
 }
 
-func sessionFromPy(o *pyjson.Object) (sessionEntry, bool) {
-	if o == nil {
-		return sessionEntry{}, false
-	}
-	b, err := json.Marshal(o)
-	if err != nil {
-		return sessionEntry{}, false
-	}
-	var entry sessionEntry
-	if json.Unmarshal(b, &entry) != nil {
-		return sessionEntry{}, false
-	}
-	return entry, true
-}
-
-func (s sessionEntry) designates(value string) bool {
+func (s SessionEntry) designates(value string) bool {
 	v := stripPy(value)
 	if v == "" {
 		return false
@@ -232,7 +219,7 @@ func (s sessionEntry) designates(value string) bool {
 	return v == strconv.FormatInt(s.SessionID, 10) || v == s.Code
 }
 
-func newerEntry(cands []sessionEntry) sessionEntry {
+func newerEntry(cands []SessionEntry) SessionEntry {
 	best := cands[0]
 	for _, c := range cands[1:] {
 		if c.SessionID > best.SessionID {
@@ -242,14 +229,14 @@ func newerEntry(cands []sessionEntry) sessionEntry {
 	return best
 }
 
-func (s sessionEntry) nameOf() string {
+func (s SessionEntry) nameOf() string {
 	if s.Code != "" {
 		return "\"" + s.Code + "\""
 	}
 	return "#" + strconv.FormatInt(s.SessionID, 10)
 }
 
-func (s sessionEntry) ident(source, detail string, notes []string) *Identification {
+func (s SessionEntry) ident(source, detail string, notes []string) *Identification {
 	return &Identification{
 		SessionID: s.SessionID,
 		Code:      s.Code,
@@ -263,23 +250,34 @@ func (s sessionEntry) ident(source, detail string, notes []string) *Identificati
 
 // Pick follows `choisir` (pure): ancestry is authoritative; otherwise
 // `-s`, the tool's key, then ODEA_SESSION_ID and ODEA_SESSION_CODE;
-// otherwise refusal. `explicite`: "" for None. `tools`: for the variables
+// otherwise refusal. `explicit`: "" for None. `tools`: for the variables
 // specific to each tool (contract.IdentificationHints —
 // CLAUDE_CODE_SESSION_ID, ZCODE_SESSION_ID…), tried in registry order,
 // between `-s` and ODEA_SESSION_ID/CODE.
-func Pick(asc []int, process map[int][2]string, sessions []*pyjson.Object,
+func Pick(asc []int, process map[int][2]string, sessions []SessionEntry,
 	tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
-	opened := make([]sessionEntry, 0, len(sessions))
-	for _, s := range sessions {
-		if entry, ok := sessionFromPy(s); ok {
-			opened = append(opened, entry)
-		}
+	found, detail, ok, err := pickByAncestry(asc, process, sessions, tools, indices)
+	if err != nil {
+		return nil, err
 	}
-	return pickTyped(asc, process, opened, tools, indices, explicit)
+	if ok {
+		var notes []string
+		if explicit != "" && !found.designates(explicit) {
+			notes = append(notes, "-s "+explicit+" ignored: this shell belongs to session "+found.nameOf())
+		}
+		for _, v := range []string{"ODEA_SESSION_ID", "ODEA_SESSION_CODE"} {
+			if x := indices[v]; x != "" && !found.designates(x) {
+				notes = append(notes, "variable "+v+"="+x+" stale, ignored")
+				break
+			}
+		}
+		return found.ident("ascendance", detail, notes), nil
+	}
+	return pickByTrials(sessions, tools, indices, explicit)
 }
 
-func filterSessions(opened []sessionEntry, f func(sessionEntry) bool) []sessionEntry {
-	var out []sessionEntry
+func filterSessions(opened []SessionEntry, f func(SessionEntry) bool) []SessionEntry {
+	var out []SessionEntry
 	for _, s := range opened {
 		if f(s) {
 			out = append(out, s)
@@ -288,24 +286,24 @@ func filterSessions(opened []sessionEntry, f func(sessionEntry) bool) []sessionE
 	return out
 }
 
-func pickByAncestry(asc []int, process map[int][2]string, opened []sessionEntry,
-	tools []contract.Tool, indices map[string]string) (sessionEntry, string, bool, error) {
+func pickByAncestry(asc []int, process map[int][2]string, opened []SessionEntry,
+	tools []contract.Tool, indices map[string]string) (SessionEntry, string, bool, error) {
 	for _, pid := range asc {
 		if gate, ok := process[pid]; ok {
 			return pickByGateProcess(pid, gate[0], gate[1], opened, tools, indices)
 		}
-		cands := filterSessions(opened, func(s sessionEntry) bool {
+		cands := filterSessions(opened, func(s SessionEntry) bool {
 			return s.HasPID && s.PID == int64(pid)
 		})
 		if len(cands) > 0 {
 			return newerEntry(cands), fmt.Sprintf("process %d declared by the session", pid), true, nil
 		}
 	}
-	return sessionEntry{}, "", false, nil
+	return SessionEntry{}, "", false, nil
 }
 
-func pickByGateProcess(pid int, tool, key string, opened []sessionEntry,
-	tools []contract.Tool, indices map[string]string) (sessionEntry, string, bool, error) {
+func pickByGateProcess(pid int, tool, key string, opened []SessionEntry,
+	tools []contract.Tool, indices map[string]string) (SessionEntry, string, bool, error) {
 	multi := multiSessionTool(tool, tools)
 	// A multi-session process (zcode app-server) sets the exact
 	// session key in the environment of each child shell
@@ -318,11 +316,11 @@ func pickByGateProcess(pid int, tool, key string, opened []sessionEntry,
 			key = v
 		}
 	}
-	cands := filterSessions(opened, func(s sessionEntry) bool {
+	cands := filterSessions(opened, func(s SessionEntry) bool {
 		return s.AgentType == tool && s.HasKey && s.SessionKey == key
 	})
 	if len(cands) == 0 && !multi {
-		cands = filterSessions(opened, func(s sessionEntry) bool {
+		cands = filterSessions(opened, func(s SessionEntry) bool {
 			return s.AgentType == tool && s.HasPID && s.PID == int64(pid)
 		})
 	}
@@ -331,7 +329,7 @@ func pickByGateProcess(pid int, tool, key string, opened []sessionEntry,
 		if tool == "" {
 			who = " of a tool"
 		}
-		return sessionEntry{}, "", false, &LocalRefusal{"undeclared_session",
+		return SessionEntry{}, "", false, &LocalRefusal{"undeclared_session",
 			fmt.Sprintf("this shell belongs to a session%s (process %d) "+
 				"that is not declared on Odea (ODEA_OFF, odea off, startup hook "+
 				"ignored, or declaration failed)", who, pid),
@@ -340,13 +338,13 @@ func pickByGateProcess(pid int, tool, key string, opened []sessionEntry,
 	return newerEntry(cands), fmt.Sprintf("process %s %d", tool, pid), true, nil
 }
 
-func pickByTrials(opened []sessionEntry, tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
+func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
 	type trial struct {
 		source, value string
-		test          func(sessionEntry) bool
+		test          func(SessionEntry) bool
 	}
 	trials := []trial{
-		{"code", explicit, func(s sessionEntry) bool { return s.designates(explicit) }},
+		{"code", explicit, func(s SessionEntry) bool { return s.designates(explicit) }},
 	}
 	for _, o := range tools {
 		io, ok := o.(contract.IdentificationHints)
@@ -356,16 +354,16 @@ func pickByTrials(opened []sessionEntry, tools []contract.Tool, indices map[stri
 		toolName := o.Name()
 		for _, v := range io.IdentificationVariables() {
 			v := v
-			trials = append(trials, trial{"variable " + v, indices[v], func(s sessionEntry) bool {
+			trials = append(trials, trial{"variable " + v, indices[v], func(s SessionEntry) bool {
 				return s.AgentType == toolName && s.HasKey && s.SessionKey == indices[v]
 			}})
 		}
 	}
 	trials = append(trials,
-		trial{"variable ODEA_SESSION_ID", indices["ODEA_SESSION_ID"], func(s sessionEntry) bool {
+		trial{"variable ODEA_SESSION_ID", indices["ODEA_SESSION_ID"], func(s SessionEntry) bool {
 			return s.designates(indices["ODEA_SESSION_ID"])
 		}},
-		trial{"variable ODEA_SESSION_CODE", indices["ODEA_SESSION_CODE"], func(s sessionEntry) bool {
+		trial{"variable ODEA_SESSION_CODE", indices["ODEA_SESSION_CODE"], func(s SessionEntry) bool {
 			return s.designates(indices["ODEA_SESSION_CODE"])
 		}},
 	)
@@ -390,28 +388,6 @@ func pickByTrials(opened []sessionEntry, tools []contract.Tool, indices map[stri
 		"this shell belongs to no Odea session of this machine (no session " +
 			"process among its ancestors, no session variable)",
 		NoSession}
-}
-
-func pickTyped(asc []int, process map[int][2]string, opened []sessionEntry,
-	tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
-	found, detail, ok, err := pickByAncestry(asc, process, opened, tools, indices)
-	if err != nil {
-		return nil, err
-	}
-	if ok {
-		var notes []string
-		if explicit != "" && !found.designates(explicit) {
-			notes = append(notes, "-s "+explicit+" ignored: this shell belongs to session "+found.nameOf())
-		}
-		for _, v := range []string{"ODEA_SESSION_ID", "ODEA_SESSION_CODE"} {
-			if x := indices[v]; x != "" && !found.designates(x) {
-				notes = append(notes, "variable "+v+"="+x+" stale, ignored")
-				break
-			}
-		}
-		return found.ident("ascendance", detail, notes), nil
-	}
-	return pickByTrials(opened, tools, indices, explicit)
 }
 
 // DeliveryRefusal: the connector does not take the session (code, why) — an

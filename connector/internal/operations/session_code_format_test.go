@@ -105,7 +105,7 @@ func TestWhoamiCanonicalAddress(t *testing.T) {
 		Machine: fakeMachine{},
 		Grammar: gr,
 	}
-	rep := sv.Handle(map[string]any{
+	rep := callHandle(t, sv, map[string]any{
 		"v": gr.Protocol, "command": "whoami", "args": map[string]any{},
 		"hints": map[string]any{"ODEA_SESSION_ID": "4971"},
 	}, 0, false)

@@ -335,7 +335,7 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 				return pyjson.O("sessions", []any{}), nil
 			},
 		}
-		rep := sv.Handle(map[string]any{"v": int64(g.Protocol), "command": "usage", "args": map[string]any{}}, 4242, true)
+		rep := callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": "usage", "args": map[string]any{}}, 4242, true)
 		if code, _ := pyjson.IntValue(rep.Get("code")); code != grammar.REFUSAL {
 			t.Fatalf("expected REFUSAL, got %+v", rep)
 		}
@@ -367,7 +367,7 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 				return nil, api.NewRefusal(404, map[string]any{"error": "session_not_found", "message": "Session not found."})
 			},
 		}
-		rep := sv.Handle(map[string]any{
+		rep := callHandle(t, sv, map[string]any{
 			"v":       int64(g.Protocol),
 			"command": "usage",
 			"hints":   map[string]any{"ODEA_SESSION_ID": "99"},

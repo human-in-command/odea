@@ -17,7 +17,7 @@ func TestServiceCountsFrenchWords(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "french_aliases.json")
 	sv := &Service{Machine: fakeMachine{}, Grammar: g, FrenchUse: file,
 		API: func(string, string, any, int64) (any, error) { return nil, errTest("any") }}
-	sv.Handle(map[string]any{"v": int64(g.Protocol), "command": "whoami", "args": map[string]any{},
+	callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": "whoami", "args": map[string]any{},
 		"french": []any{"moi", int64(3)}}, 0, false)
 	u := state.ReadFrenchUse(file)
 	if u.Total != 1 || u.Words["moi"] != 1 {

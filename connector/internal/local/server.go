@@ -42,19 +42,26 @@ type Handler func(req any, pid int, aPID bool) *pyjson.Object
 // when the caller leaves.
 type LongCommand func(req map[string]any, pid int, aPID bool, c net.Conn) *pyjson.Object
 
+// RawHandler handles a raw JSON request (nil if unreadable) and peer PID,
+// returning the encoded JSON response bytes. Does not panic.
+type RawHandler func(raw []byte, pid int, aPID bool) []byte
+
+// RawLongCommand handles a raw JSON request that holds its connection outside
+// the Concurrency limit, returning the encoded JSON response bytes (nil: nothing).
+type RawLongCommand func(raw []byte, pid int, aPID bool, c net.Conn) []byte
+
 // Server: the connector's local socket.
 type Server struct {
 	Address    string
 	Machine    contract.Machine
 	Handle     Handler
+	RawHandle  RawHandler
 	Journal    func(string)
 	MaxRequest int
 	Protocol   int
 	// LongSlots: by command name, the requests that hold their connection.
-	LongSlots map[string]LongCommand
-
-	rawHandle    func(raw []byte, pid int, aPID bool) []byte
-	rawLongSlots map[string]func(raw []byte, pid int, aPID bool, c net.Conn) []byte
+	LongSlots    map[string]LongCommand
+	RawLongSlots map[string]RawLongCommand
 
 	listener net.Listener
 	places   chan struct{}
@@ -245,7 +252,7 @@ func (s *Server) serve(c net.Conn) {
 		var hdr requestHeader
 		if json.Unmarshal(raw, &hdr) == nil {
 			if v, ok := jsonInt64Value(hdr.V); ok && v == int64(s.Protocol) {
-				if f, ok := s.rawLongSlots[hdr.Command]; ok {
+				if f, ok := s.RawLongSlots[hdr.Command]; ok {
 					place = false
 					<-s.places
 					_ = c.SetReadDeadline(time.Time{})
@@ -272,12 +279,12 @@ func (s *Server) serve(c net.Conn) {
 		}
 	}
 	var repBytes []byte
-	if s.rawHandle != nil {
+	if s.RawHandle != nil {
 		var reqBytes []byte
 		if valid {
 			reqBytes = raw
 		}
-		repBytes = s.rawHandle(reqBytes, pid, aPID)
+		repBytes = s.RawHandle(reqBytes, pid, aPID)
 	} else {
 		var req any
 		if valid {

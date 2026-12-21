@@ -501,3 +501,60 @@ func TestConnectorActionResultAndPutPermissionDecodeTolerance(t *testing.T) {
 		}
 	})
 }
+
+func TestPermissionsLongRawCommand(t *testing.T) {
+	before := api.Transport
+	api.Transport = &http.Transport{}
+	defer func() { api.Transport = before }()
+	api.Transport.RegisterProtocol("memory", inMemory(func(r *http.Request) (*http.Response, error) {
+		body := `{"ok":true,"id":8,"request_id":"d1","state":"open"}`
+		if r.Method == http.MethodGet {
+			body = `{"request_id":"d1","state":"allowed","decision":"allow","reason":"approved","input_sha256":"h1"}`
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(body)),
+		}, nil
+	}))
+
+	c := &Connector{Journal: func(string) {}, token: "tok", URL: "memory://odea.invalid"}
+	p := &Permissions{
+		Protocol: 2,
+		CallRaw: func(m, path string, body any, d time.Duration) ([]byte, any, error) {
+			return c.CallRaw(m, path, body, d, 0)
+		},
+		Identifier: func(int, bool) (int64, string, error) { return 3, "claude-code", nil },
+	}
+	longFn := p.Long()
+
+	emptyOut := longFn([]byte(`{bad json`), 10, true, nil)
+	var emptyReply PermissionReply
+	if err := json.Unmarshal(emptyOut, &emptyReply); err != nil {
+		t.Fatalf("unmarshal empty reply: %v", err)
+	}
+	if emptyReply.Protocol != 2 || emptyReply.Code != 0 || emptyReply.Decision != nil {
+		t.Fatalf("unexpected empty reply: %+v", emptyReply)
+	}
+
+	shim, other := net.Pipe()
+	defer shim.Close()
+	defer other.Close()
+	reqBytes, err := json.Marshal(PermissionRequest{Signal: &PermissionSignalPayload{
+		RequestID: json.RawMessage(`"d1"`),
+		ToolName:  json.RawMessage(`"Bash"`),
+		Options:   json.RawMessage(`["allow","deny"]`),
+		ExpiresOn: json.RawMessage(fmt.Sprintf("%q", time.Now().Add(time.Minute).Format(time.RFC3339Nano))),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	outBytes := longFn(reqBytes, 10, true, shim)
+	var reply PermissionReply
+	if err := json.Unmarshal(outBytes, &reply); err != nil {
+		t.Fatalf("unmarshal permission reply: %v", err)
+	}
+	if reply.Decision != "allow" || reply.Reason != "approved" || reply.InputSHA256 != "h1" || reply.State != "allowed" {
+		t.Fatalf("unexpected long permission reply: %+v", reply)
+	}
+}

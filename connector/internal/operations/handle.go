@@ -76,7 +76,7 @@ type Service struct {
 	Usage *cmdusage.Collector
 
 	mu         sync.Mutex
-	sessions   []*pyjson.Object
+	sessions   []local.SessionEntry
 	sessionsAt time.Time
 	blockCache *BlockVersionCache
 }
@@ -162,8 +162,8 @@ func (sv *Service) journal(m string) {
 }
 
 // Sessions follows `ServeurLocal.sessions`: the machine's open sessions,
-// kept if younger than `fraiches`.
-func (sv *Service) Sessions(freshList time.Duration) ([]*pyjson.Object, error) {
+// kept if younger than `freshList`.
+func (sv *Service) Sessions(freshList time.Duration) ([]local.SessionEntry, error) {
 	sv.mu.Lock()
 	if !sv.sessionsAt.IsZero() && time.Since(sv.sessionsAt) <= freshList {
 		s := sv.sessions
@@ -175,10 +175,15 @@ func (sv *Service) Sessions(freshList time.Duration) ([]*pyjson.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	var readOnes []*pyjson.Object
-	for _, x := range iterable(pyjson.Or(pyjson.Obj(r).Get("sessions"), []any{})) {
-		if item := pyjson.Obj(x); item != nil {
-			readOnes = append(readOnes, item)
+	var envelope struct {
+		Sessions []json.RawMessage `json:"sessions"`
+	}
+	_ = decodeRawJSON(r, &envelope)
+	readOnes := make([]local.SessionEntry, 0, len(envelope.Sessions))
+	for _, rawItem := range envelope.Sessions {
+		var entry local.SessionEntry
+		if json.Unmarshal(rawItem, &entry) == nil {
+			readOnes = append(readOnes, entry)
 		}
 	}
 	sv.mu.Lock()
@@ -241,12 +246,11 @@ func typeLabel(err error) string {
 	return fmt.Sprintf("%T", err)
 }
 
-// Handle follows `ServeurLocal.traiter`: a request of the command → `{v,
-// code, output, notes}`. Does not panic.
-func (sv *Service) Handle(req any, pid int, aPID bool) (out *pyjson.Object) {
+// Handle serves a raw JSON command request on the local socket and returns
+// the encoded JSON response `{v, code, output, notes}`. Does not panic.
+func (sv *Service) Handle(raw []byte, pid int, aPID bool) []byte {
 	u, start := &use{}, time.Now()
-	var code int
-	out, code = sv.handle(req, pid, aPID, u)
+	out, code := sv.handle(raw, pid, aPID, u)
 	sv.count(u, code, time.Since(start))
 	return out
 }
@@ -353,23 +357,6 @@ func (sv *Service) buildOperations(ident *local.Identification, aliasName string
 	return gs
 }
 
-func (sv *Service) handlePing() *pyjson.Object {
-	rep := sv.rep(grammar.OK, "pong", nil)
-	rep.Set("connector", Version)
-	if sv.BinaryVersion != "" {
-		rep.Set("version", sv.BinaryVersion)
-	}
-	var sig []any
-	for _, k := range sortedList(sv.Signals) {
-		sig = append(sig, k)
-	}
-	if sig == nil {
-		sig = []any{}
-	}
-	rep.Set("signals", sig)
-	return rep
-}
-
 func (sv *Service) handleHelp(rawArgs json.RawMessage) (int, string) {
 	var helpArgs struct {
 		Command laxString `json:"command"`
@@ -409,20 +396,20 @@ func readHandleBody(raw json.RawMessage, maxText int) (*string, bool) {
 	return &ts, true
 }
 
-func (sv *Service) handle(req any, pid int, aPID bool, u *use) (*pyjson.Object, int) {
+func (sv *Service) handle(raw []byte, pid int, aPID bool, u *use) ([]byte, int) {
 	g := sv.Grammar
 	var r handleRequest
-	if !isJSONObjectRaw(req) || decodeRawJSON(req, &r) != nil {
-		return sv.rep(grammar.USAGE, "usage: unreadable request (a JSON object is expected)", nil), grammar.USAGE
+	if !isJSONObjectRaw(raw) || json.Unmarshal(raw, &r) != nil {
+		return sv.repBytes(grammar.USAGE, "usage: unreadable request (a JSON object is expected)", nil), grammar.USAGE
 	}
 	if v, ok := r.V.Int64(); !ok || v != int64(g.Protocol) {
-		var raw struct {
+		var rawV struct {
 			V json.RawMessage `json:"v"`
 		}
-		_ = decodeRawJSON(req, &raw)
-		return sv.rep(grammar.REFUSAL, fmt.Sprintf("refusal version: the command speaks protocol %s, "+
+		_ = json.Unmarshal(raw, &rawV)
+		return sv.repBytes(grammar.REFUSAL, fmt.Sprintf("refusal version: the command speaks protocol %s, "+
 			"the connector %d → wait for both to update (next session start), or run odea install again",
-			pyjson.Repr(decodeHandleNumberOrString(raw.V)), g.Protocol), nil), grammar.REFUSAL
+			formatHandleVersion(rawV.V), g.Protocol), nil), grammar.REFUSAL
 	}
 	var name string
 	_ = json.Unmarshal(r.Command, &name)
@@ -431,12 +418,19 @@ func (sv *Service) handle(req any, pid int, aPID bool, u *use) (*pyjson.Object, 
 	}
 	if f, ok := sv.Signals[name]; ok && name != "" {
 		out := sv.signal(name, f, decodeHandleNumberOrString(r.Signal), pid, aPID)
-		c, _ := pyjson.IntValue(out.Get("code"))
-		return out, c
+		b, err := encodeHandleJSON(out)
+		if err != nil {
+			return sv.repBytes(grammar.REFUSAL, "refusal connector_error: "+typeLabel(err)+" in the signal \""+name+"\"", nil), grammar.REFUSAL
+		}
+		var probe struct {
+			Code int `json:"code"`
+		}
+		_ = json.Unmarshal(b, &probe)
+		return b, probe.Code
 	}
 	if g.Resolve(name) == "help" {
 		c, out := sv.handleHelp(r.Args)
-		return sv.rep(c, out, nil), c
+		return sv.repBytes(c, out, nil), c
 	}
 	shownName := name
 	if shownName == "" {
@@ -447,7 +441,7 @@ func (sv *Service) handle(req any, pid int, aPID bool, u *use) (*pyjson.Object, 
 	u.command = commandName(g, name)
 	args, err := g.Validate(shownName, decodeHandleNumberOrString(r.Args))
 	if err != nil {
-		return sv.rep(grammar.USAGE, usageLine(err), nil), grammar.USAGE
+		return sv.repBytes(grammar.USAGE, usageLine(err), nil), grammar.USAGE
 	}
 	if u.command == "projects" {
 		u.command = projectsUsage(A(args).s("operation"))
@@ -456,21 +450,23 @@ func (sv *Service) handle(req any, pid int, aPID bool, u *use) (*pyjson.Object, 
 	recordFrenchWords(sv.FrenchUse, r.French)
 	text, bodyOK := readHandleBody(r.Body, g.Limits.MaxText)
 	if !bodyOK {
-		return sv.rep(grammar.USAGE, fmt.Sprintf("usage: unreadable or too long a text (%d bytes at most)", g.Limits.MaxText), nil), grammar.USAGE
+		return sv.repBytes(grammar.USAGE, fmt.Sprintf("usage: unreadable or too long a text (%d bytes at most)", g.Limits.MaxText), nil), grammar.USAGE
 	}
 	if cmd.Text == "requis" && (text == nil || local.StripPy(*text) == "") {
-		return sv.rep(grammar.USAGE, "usage: "+cmd.NameText+" expected on standard input → odea "+cmd.Name+" … <<'EOF' … EOF", nil), grammar.USAGE
+		return sv.repBytes(grammar.USAGE, "usage: "+cmd.NameText+" expected on standard input → odea "+cmd.Name+" … <<'EOF' … EOF", nil), grammar.USAGE
 	}
 	var hints map[string]json.RawMessage
-	_ = decodeRawJSON(r.Hints, &hints)
+	if len(bytes.TrimSpace(r.Hints)) > 0 {
+		_ = json.Unmarshal(r.Hints, &hints)
+	}
 	ident, err := sv.Identifier(pid, aPID, extractHandleHints(hints, g.Hints), r.Session.String())
 	if err != nil {
 		u.err = err
 		c, msg := sv.handleIdentifyError(name, pid, aPID, err)
-		return sv.rep(c, msg, nil), c
+		return sv.repBytes(c, msg, nil), c
 	}
 	c, msg, notes := sv.executeIdentified(name, ident, A(args), text, r.Tmp.String(), bool(r.JSON), u)
-	return sv.rep(c, msg, notes), c
+	return sv.repBytes(c, msg, notes), c
 }
 
 func (sv *Service) executeIdentified(name string, ident *local.Identification, args A, text *string, tmp string, asJSON bool, u *use) (int, string, []string) {

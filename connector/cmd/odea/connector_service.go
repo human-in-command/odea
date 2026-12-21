@@ -61,7 +61,7 @@ func startConnectorService(c *connector.Connector, conf *config.MachineConfig, l
 	registerCoreSignals(service, c, deliverer, welcome, log)
 	registerDrainSignals(service, c, deliverer, log)
 	registerToolSignals(service, c, log)
-	longOnes := map[string]local.LongCommand{}
+	longOnes := map[string]local.RawLongCommand{}
 	if deliverer != nil {
 		longOnes[contract.SignalWait] = watches.Wait(deliverer, g.Protocol)
 	}
@@ -209,7 +209,7 @@ func wireToolsToConnector(c *connector.Connector, welcome *delivery.Welcome) {
 // registerCoreSignals: the hook shim signals and the incident handler.
 func registerCoreSignals(service *operations.Service, c *connector.Connector, deliverer *delivery.Deliverer, welcome *delivery.Welcome, log func(string)) {
 	unsub := &delivery.Unsubscription{Call: welcome.Call, Deliverer: deliverer, Welcome: welcome, Journal: log,
-		Sessions:   func() ([]*pyjson.Object, error) { return service.Sessions(operations.SessionsRereadS) },
+		Sessions:   func() ([]local.SessionEntry, error) { return service.Sessions(operations.SessionsRereadS) },
 		Identifier: service.Identifier}
 	service.Signals = map[string]operations.Signal{
 		contract.SignalStart:      signalOf(welcome.Start),
@@ -305,7 +305,7 @@ func registerToolSignals(service *operations.Service, c *connector.Connector, lo
 }
 
 // serveLocal: the permissions the tools wait for, then the local socket; returns the server.
-func serveLocal(service *operations.Service, c *connector.Connector, g *grammar.Grammar, longOnes map[string]local.LongCommand, ch state.Paths, errConf error, log func(string)) *local.Server {
+func serveLocal(service *operations.Service, c *connector.Connector, g *grammar.Grammar, longOnes map[string]local.RawLongCommand, ch state.Paths, errConf error, log func(string)) *local.Server {
 	// The permission a tool is waiting for, declared to Odea by the
 	// service; the hook shim waits for the human's answer
 	// (internal/connector/permissions.go). The session: that of the hook
@@ -323,8 +323,8 @@ func serveLocal(service *operations.Service, c *connector.Connector, g *grammar.
 		},
 		Journal: log, Protocol: g.Protocol}
 	longOnes[connector.PermissionSignal] = permissions.Long()
-	srv := &local.Server{Address: serviceAddress(), Machine: c.Machine, Handle: service.Handle, Journal: log,
-		MaxRequest: g.Limits.MaxRequest, Protocol: g.Protocol, LongSlots: longOnes}
+	srv := &local.Server{Address: serviceAddress(), Machine: c.Machine, RawHandle: service.Handle, Journal: log,
+		MaxRequest: g.Limits.MaxRequest, Protocol: g.Protocol, RawLongSlots: longOnes}
 	if err := srv.Start(); err != nil {
 		log(fmt.Sprintf("local socket not started: %v", err))
 	} else {

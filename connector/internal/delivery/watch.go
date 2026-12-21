@@ -8,13 +8,13 @@ package delivery
 // way delivers a message); the service only serves to know it is up.
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"sync"
 
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 )
 
 // Watches: the watches that are up, by session (tool, key).
@@ -73,13 +73,34 @@ func (v *Watches) validateWatch(l *Deliverer, rawSignal any, pid int, aPID bool)
 	return s, watchKey(tool, key), 0, ""
 }
 
-// Wait: the long `wait` request of the local socket. Preserves the
-// local.LongCommand (*pyjson.Object) boundary required by cmd/odea/connector_service.go.
-func (v *Watches) Wait(l *Deliverer, protocol int) local.LongCommand {
-	return func(req map[string]any, pid int, aPID bool, c net.Conn) *pyjson.Object {
-		s, k, code, output := v.validateWatch(l, req["signal"], pid, aPID)
+type watchRequest struct {
+	Signal json.RawMessage `json:"signal"`
+}
+
+type watchRefusalReply struct {
+	V      int      `json:"v"`
+	Code   int      `json:"code"`
+	Output string   `json:"output"`
+	Notes  []string `json:"notes"`
+}
+
+// Wait handles the long `wait` request on the local socket via local.Server.RawLongSlots.
+func (v *Watches) Wait(l *Deliverer, protocol int) local.RawLongCommand {
+	return func(raw []byte, pid int, aPID bool, c net.Conn) []byte {
+		var req watchRequest
+		_ = json.Unmarshal(raw, &req)
+		s, k, code, output := v.validateWatch(l, req.Signal, pid, aPID)
 		if s == nil {
-			return pyjson.O("v", protocol, "code", code, "output", output, "notes", []any{})
+			b, err := encodeJSON(watchRefusalReply{
+				V:      protocol,
+				Code:   code,
+				Output: output,
+				Notes:  []string{},
+			})
+			if err != nil {
+				return nil
+			}
+			return b
 		}
 		v.change(k, 1)
 		l.journal(fmt.Sprintf("watch for session %d listening", s.SessionID))
