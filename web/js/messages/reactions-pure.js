@@ -8,7 +8,7 @@
  * moi}]}` (domain/reactions.py), in palette order.
  *
  * Pure logic, no imports (neither DOM nor network): unit tests in
- * tests/front/reactions-680.test.mjs. Rendering: reactions.js.
+ * tests/front/messages/reactions-palette-and-pills.test.mjs. Rendering: reactions.js.
  */
 
 // @ts-check

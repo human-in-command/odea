@@ -1,6 +1,6 @@
 // Quoting a passage of a long message shown as a summary card (folded card, inline
 // accordion, Focus sheet): every path must reach the thread composer.
-// COMMAND (from the repository root): node --test tests/front/summary-quote-selection.test.mjs
+// COMMAND (from the repository root): node --test tests/front/messages/summary-quote-selection.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -6,7 +6,7 @@
  * nowhere.
  *
  * Pure logic (neither DOM nor network; imports only the translation, `tp` / `tn` of
- * i18n-pure.js): unit tests in tests/front/secret.test.mjs. The bounds are those of the
+ * i18n-pure.js): unit tests in tests/front/messages/secret-delivery.test.mjs. The bounds are those of the
  * server (domain/secrets.py; test_secrets.py checks it).
  */
 

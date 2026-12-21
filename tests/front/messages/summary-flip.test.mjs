@@ -6,7 +6,7 @@
 // unfolding, and the form a message takes at the width of the window.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/summary-flip.test.mjs
+//   node --test tests/front/messages/summary-flip.test.mjs
 
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -351,7 +351,7 @@ describe('summary-flip wiring: CSS, z-index layering, i18n (Hybrid A + C)', () =
 
 // -- the card unfolded in a fake DOM -------------------------------------------------------
 //
-// messages.js mounted without a browser, as in the sandbox of katex-60.test.mjs. The fake
+// messages.js mounted without a browser, as in the sandbox of katex-on-demand.test.mjs. The fake
 // DOM is honest enough to build a message card, to unfold it and to read what the lazy
 // loaders put in the <head>. The full face of a summary card is built at unfolding, long
 // after the render passes that follow the mounting of the thread: the unfolding itself
@@ -662,7 +662,7 @@ class FakeDocument extends FakeNode {
     return null;
   }
   // The static page is not reproduced: a query of the document that finds nothing gets a
-  // loose node, as in the sandbox of katex-60.test.mjs, for the modules that wire its
+  // loose node, as in the sandbox of katex-on-demand.test.mjs, for the modules that wire its
   // controls when evaluated. The render passes search with querySelectorAll, a real one.
   querySelector(selector) {
     return this.querySelectorAll(selector)[0] || new FakeNode(this, 'div');

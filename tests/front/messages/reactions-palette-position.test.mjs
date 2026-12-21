@@ -5,7 +5,7 @@
 // - verifies portal mounting and fixed positioning in reactions.js / css/reactions.css.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/reactions-palette-position.test.mjs
+//   node --test tests/front/messages/reactions-palette-position.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';

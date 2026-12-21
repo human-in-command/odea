@@ -2,10 +2,10 @@
 // hand-built numbers following the active language. Captions go through
 // messages.js (`renderInline`, the `inline` engine of `renderText` without the
 // block structure), mounted in a sandbox — a fake DOM, no browser (pattern of
-// katex-60.test.mjs). The number formatters are pure modules, imported directly.
+// katex-on-demand.test.mjs). The number formatters are pure modules, imported directly.
 //
 // COMMAND (from the repository root):
-//   node tests/front/legendes-373.test.mjs
+//   node tests/front/messages/block-captions-and-decimals.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

@@ -7,7 +7,7 @@
 // visible error or loop, and the next message retries once.
 //
 // COMMAND (from the repository root):
-//   node tests/front/katex-60.test.mjs
+//   node tests/front/messages/katex-on-demand.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
