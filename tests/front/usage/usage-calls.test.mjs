@@ -321,14 +321,16 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
     assert.doesNotMatch(usageCalls[0], /include_subscriptions=false/);
 
     // No-op click on already-active 24h chip issues 0 calls.
-    const btn24h = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === '24 h')[0];
+    const label24h = tr('usage_explore.win_24h');
+    const btn24h = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === label24h)[0];
     assert.ok(btn24h);
     btn24h.dispatch('click');
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(usageCalls.length, 1);
 
     // Clicking 7d window issues 1 call with include_subscriptions=false.
-    const btn7d = findNodes(host, (n) => n.tagName === 'BUTTON' && (n.textContent === '7 j' || n.textContent === '7 d'))[0];
+    const label7d = tr('usage_explore.win_7d');
+    const btn7d = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === label7d)[0];
     assert.ok(btn7d);
     btn7d.dispatch('click');
     await new Promise((r) => setTimeout(r, 10));
@@ -389,7 +391,8 @@ test('filtered click before open response resolves fetches Explorer without subs
 
     // Initial open call is still pending; user clicks 7d before it resolves.
     assert.equal(usageCalls.length, 1);
-    const btn7d = findNodes(host, (n) => n.tagName === 'BUTTON' && (n.textContent === '7 j' || n.textContent === '7 d'))[0];
+    const label7d = tr('usage_explore.win_7d');
+    const btn7d = findNodes(host, (n) => n.tagName === 'BUTTON' && n.textContent === label7d)[0];
     assert.ok(btn7d);
     btn7d.dispatch('click');
     // Two requests triggered for the filtered early click: Explorer (no subs) + unfiltered 24h top (with subs).
