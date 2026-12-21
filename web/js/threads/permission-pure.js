@@ -1,7 +1,7 @@
 /*
  * Odea v2 — permission-pure.js: answering from "For You" a permission a session is waiting
  * for (docs/conception-permissions.md, part 2). Pure: neither DOM nor network, tested by
- * `node --test tests/front/permission-191.test.mjs`.
+ * `node --test tests/front/threads/permission-answer.test.mjs`.
  *
  * The card shows the REAL command (taken by the server from the tool input, never from the
  * `description` field written by the agent) and the full input, unfoldable. Allowing holds

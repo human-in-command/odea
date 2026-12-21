@@ -199,7 +199,7 @@ cas('menu: mark set — no remove entry, the set mark checked among the three ma
   assert.equal(P.brandItems('fond')[2].aide, 'posée — cliquer pour la retirer');
 });
 
-cas('menu : le clic bascule — l’entrée cochée fait le geste null (DELETE attendu)', () => {
+cas('menu: click toggles — the ticked entry yields null gesture (DELETE expected)', () => {
   for (const k of ['epingle', 'attente', 'fond']) {
     const coche = P.brandItems(k).find((i) => i.coche);
     assert.equal(P.clickGesture(coche), null);
@@ -208,7 +208,7 @@ cas('menu : le clic bascule — l’entrée cochée fait le geste null (DELETE a
   assert.deepEqual(P.brandItems(null).map((i) => P.clickGesture(i)), ['epingle', 'attente', 'fond']);
 });
 
-cas('depuis : « depuis N j » à la journée pleine, « depuis aujourd’hui » avant', () => {
+cas('sinceDays: "depuis N j" at full days, "depuis aujourd’hui" before', () => {
   assert.equal(P.sinceDays(ilYa(3), MAINTENANT), 'depuis aujourd’hui');
   assert.equal(P.sinceDays(ilYa(23.9), MAINTENANT), 'depuis aujourd’hui');
   assert.equal(P.sinceDays(ilYa(24), MAINTENANT), 'depuis 1 j');
@@ -220,7 +220,7 @@ cas('depuis : « depuis N j » à la journée pleine, « depuis aujourd’hui »
   assert.equal(P.sinceDays('2026-10-05T10:00:00.123456Z', MAINTENANT), 'depuis 3 j');
 });
 
-cas('écrire vaut lecture : le vu avance jusqu’au message, jamais en arrière', () => {
+cas('writing counts as reading: seen advances up to the message, never backward', () => {
   assert.equal(P.seenAfterReading(0, 12), 12);
   assert.equal(P.seenAfterReading(12, 10), 12);
   assert.equal(P.seenAfterReading(12, 12), 12);
@@ -230,7 +230,7 @@ cas('écrire vaut lecture : le vu avance jusqu’au message, jamais en arrière'
   assert.equal(P.isUnread(13, P.seenAfterReading(3, 12)), true);
 });
 
-cas('« nouveau » suit le dernier message visible, pas celui de l’humain', () => {
+cas('"new" follows the last visible message, not the human’s', () => {
   const moi = 'emma@odea';
   const fil = (extra) => ({ last_message_id: 20, last_visible_message_id: 18, ...extra });
   assert.equal(P.isNew(fil({ last_message_author: 'autre@host', last_message_silent: false }), 17, moi), true);
@@ -247,7 +247,7 @@ cas('« nouveau » suit le dernier message visible, pas celui de l’humain', ()
   assert.equal(P.isNew({ last_message_id: 20 }, 20, moi), false);
 });
 
-cas('un fil d’équipe où je ne suis pas — « Mes équipes · à rejoindre », déplié', () => {
+cas('a team thread I am not in — "Mes équipes · à rejoindre", unfolded', () => {
   const r = P.classifyThreads([fil(1), fil(2, { me_participant: false, scope: 'team' }),
     fil(3, { me_participant: false })], opts());
   assert.deepEqual(resume(r), [['miens', [1]], ['equipe', [2]], ['agents', [3]]]);

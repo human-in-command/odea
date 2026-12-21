@@ -13,7 +13,7 @@
  * by its machine (the server does not send it).
  *
  * Pure logic, no imports (neither DOM nor network): unit tests in
- * tests/front/partage.test.mjs. Rendering: network.js, network-scene.js, app.js (real-time
+ * tests/front/threads/thread-sharing.test.mjs. Rendering: network.js, network-scene.js, app.js (real-time
  * balls), layouts.js (card).
  */
 

@@ -1,5 +1,5 @@
 // Unit tests for quick one-click Reply on agent messages in a thread.
-// COMMAND (from the repository root): node --test tests/front/quick-reply.test.mjs
+// COMMAND (from the repository root): node --test tests/front/threads/quick-reply.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -4,7 +4,7 @@
  * these threads (with the links of these threads). Hovering a thread: the thread and its
  * participants, its links only (unchanged). Thread nodes have an identifier `t:<id>`.
  *
- * Pure logic, no imports: tests/front/voisinage.test.mjs. Rendering: highlight() and
+ * Pure logic, no imports: tests/front/threads/network-neighborhood.test.mjs. Rendering: highlight() and
  * linkMaterial() of network-scene.js.
  */
 

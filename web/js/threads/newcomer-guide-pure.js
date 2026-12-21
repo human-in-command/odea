@@ -3,7 +3,7 @@
  * Odea v2 — newcomer-guide-pure.js: the logic of the three-step guide of "For You". The server
  * decides the states (`guide` of GET /api/v3/ui/for-you: steps, agents, recommended, others,
  * ask); this file only turns them into what the screen draws and into the requests the
- * buttons send. Pure: no DOM, no network. Unit tests: tests/front/newcomer-guide.test.mjs.
+ * buttons send. Pure: no DOM, no network. Unit tests: tests/front/threads/newcomer-guide.test.mjs.
  */
 
 import { tp } from '../i18n/i18n-pure.js';

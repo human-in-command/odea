@@ -6,7 +6,7 @@
  * note, Background), one per thread and per user, file the thread in their section.
  *
  * Pure logic, no imports (neither DOM nor network): unit tests in
- * tests/front/fils-sections.test.mjs.
+ * tests/front/threads/thread-sections.test.mjs.
  */
 
 // @ts-check

@@ -10,7 +10,7 @@
  * shows nothing.
  *
  * Pure logic, no imports (neither DOM nor network): unit tests in
- * tests/front/acces-50.test.mjs.
+ * tests/front/threads/thread-access.test.mjs.
  */
 
 // @ts-check

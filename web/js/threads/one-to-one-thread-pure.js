@@ -5,7 +5,7 @@
  * the pure logic of the open thread (chronological order, scrolling, initials).
  *
  * Pure logic, no imports (neither DOM nor network): unit tests in
- * tests/front/fil-1a1.test.mjs. Rendering lives in thread.js and thread-list.js.
+ * tests/front/threads/one-to-one-thread.test.mjs. Rendering lives in thread.js and thread-list.js.
  */
 
 // @ts-check

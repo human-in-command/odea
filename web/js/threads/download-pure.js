@@ -1,6 +1,6 @@
 /*
  * Odea v2 — download-pure.js: the name of the Markdown file of a document. No imports,
- * neither DOM nor network: testable by node alone (tests/front/telechargement.test.mjs).
+ * neither DOM nor network: testable by node alone (tests/front/threads/markdown-download.test.mjs).
  */
 
 // @ts-check

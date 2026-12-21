@@ -2,7 +2,7 @@
  * Odea v2 — the user's interface, goal-pure.js:
  * pure helpers for the thread goal card (staleness status line, confirmation
  * eligibility, and refresh fingerprint). Zero DOM, zero network, tested by
- * `node --test tests/front/goal.test.mjs`.
+ * `node --test tests/front/threads/goal.test.mjs`.
  */
 
 // @ts-check
