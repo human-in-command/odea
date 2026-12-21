@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
 // GetSessionMinuteDetail loads the activity minutes and the handoff and sleep
@@ -19,8 +19,8 @@ func (r *SessionRepo) GetSessionMinuteDetail(
 	ctx context.Context,
 	ownerUserID, sessionID int64,
 	from, to time.Time,
-) (ports.SessionMinuteDetail, error) {
-	var out ports.SessionMinuteDetail
+) (sessionports.SessionMinuteDetail, error) {
+	var out sessionports.SessionMinuteDetail
 	q := QuerierFromContext(ctx, r.pool)
 	var tier string
 	err := q.QueryRow(ctx, `
@@ -58,7 +58,7 @@ func (r *SessionRepo) GetSessionMinuteDetail(
 	}
 	defer minutes.Close()
 	for minutes.Next() {
-		var m ports.SessionMinuteRow
+		var m sessionports.SessionMinuteRow
 		if err := minutes.Scan(&m.Minute, &m.WorkingSeconds, &m.Reasoning, &m.Input, &m.Output, &m.CacheRead, &m.CacheWrite, &m.Requests); err != nil {
 			return out, fmt.Errorf("scan session minute: %w", err)
 		}
@@ -101,12 +101,12 @@ func (r *SessionRepo) GetSessionMinuteDetail(
 // handoffMinuteEvents maps one handoff row to the events it put on the session's
 // timeline: a handoff leaves at its completion or fails when abandoned; a warm
 // hibernation sleeps when requested and wakes when it completes.
-func handoffMinuteEvents(id int64, trigger string, requested time.Time, done, abandoned *time.Time, successor *int64) []ports.SessionHandoffEventRow {
-	ev := func(kind string, at time.Time, target *int64) ports.SessionHandoffEventRow {
-		return ports.SessionHandoffEventRow{HandoffID: id, Kind: kind, At: at.UTC(), TargetSessionID: target}
+func handoffMinuteEvents(id int64, trigger string, requested time.Time, done, abandoned *time.Time, successor *int64) []sessionports.SessionHandoffEventRow {
+	ev := func(kind string, at time.Time, target *int64) sessionports.SessionHandoffEventRow {
+		return sessionports.SessionHandoffEventRow{HandoffID: id, Kind: kind, At: at.UTC(), TargetSessionID: target}
 	}
 	if trigger == string(domain.HandoffTriggerHibernate) {
-		out := []ports.SessionHandoffEventRow{ev("hibernate", requested, nil)}
+		out := []sessionports.SessionHandoffEventRow{ev("hibernate", requested, nil)}
 		if done != nil {
 			out = append(out, ev("wake", *done, successor))
 		}
@@ -114,9 +114,9 @@ func handoffMinuteEvents(id int64, trigger string, requested time.Time, done, ab
 	}
 	switch {
 	case done != nil:
-		return []ports.SessionHandoffEventRow{ev("handoff_out", *done, successor)}
+		return []sessionports.SessionHandoffEventRow{ev("handoff_out", *done, successor)}
 	case abandoned != nil:
-		return []ports.SessionHandoffEventRow{ev("handoff_failed", *abandoned, nil)}
+		return []sessionports.SessionHandoffEventRow{ev("handoff_failed", *abandoned, nil)}
 	}
 	return nil
 }

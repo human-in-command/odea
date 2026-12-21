@@ -9,19 +9,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
 )
 
-// GatewayRepo implements ports.GatewayRepository backed by PostgreSQL.
+// GatewayRepo implements authports.GatewayLookup backed by PostgreSQL.
 type GatewayRepo struct {
 	pool *pgxpool.Pool
 }
 
-var (
-	_ ports.GatewayRepository = (*GatewayRepo)(nil)
-	_ authports.GatewayLookup = (*GatewayRepo)(nil)
-)
+var _ authports.GatewayLookup = (*GatewayRepo)(nil)
 
 // NewGatewayRepo creates a GatewayRepo bound to pool.
 func NewGatewayRepo(pool *pgxpool.Pool) *GatewayRepo {

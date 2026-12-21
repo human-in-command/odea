@@ -5,7 +5,8 @@ import (
 	"testing"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	sessionhttp "odea/server/internal/adapters/httpapi/session"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 )
 
@@ -92,7 +93,7 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 	})
 
 	t.Run("ServerCapabilities raw bytes match former map", func(t *testing.T) {
-		svc := &app.SessionService{}
+		svc := &sessionapp.Service{}
 		got, err := json.Marshal(svc.Capabilities())
 		if err != nil {
 			t.Fatal(err)
@@ -146,7 +147,7 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 	})
 
 	t.Run("sessionJSON task_contract omits null and preserves raw schema", func(t *testing.T) {
-		withNull := sessionToJSON(domain.SessionDetail{
+		withNull := sessionhttp.SessionToJSON(domain.SessionDetail{
 			ID: 1, Code: "abc12", TaskContract: []byte("null"),
 		})
 		bNull, err := json.Marshal(withNull)
@@ -162,7 +163,7 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 		}
 
 		rawContract := `{"output_schema":{"type":"object","additionalProperties":false,"properties":{"tags":{"type":"array","enum":[]}},"extra_key":1}}`
-		withContract := sessionToJSON(domain.SessionDetail{
+		withContract := sessionhttp.SessionToJSON(domain.SessionDetail{
 			ID: 1, Code: "abc12", TaskContract: []byte(rawContract),
 		})
 		bContract, err := json.Marshal(withContract)

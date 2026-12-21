@@ -12,8 +12,9 @@
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageGroupBy} Apiv3UsageGroupBy */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMeasureTotals} Apiv3UsageMeasureTotals */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiUsageResponse} UiUsageResponse */
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiUsageSessionItem} UiUsageSessionItem */
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {Reply<'GET /api/v3/ui/usage'>} UiUsageResponse */
+/** @typedef {NonNullable<Reply<'GET /api/v3/ui/usage'>['sessions']>[number]} UiUsageSessionItem */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageWindowName} Apiv3UsageWindowName */
 
 /**

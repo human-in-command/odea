@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { DRAWN_ICONS, icosaSign } from '../../web/js/network-icons.js';
+import { DRAWN_ICONS, icosaSign } from '../../web/js/network/network-icons.js';
 
 function measureIcosaBounds(tool) {
   let maxAbsX = 0;

@@ -1,11 +1,10 @@
 package claude
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 // Claude Code's registry on Windows carries `procStartFt` (FILETIME of
@@ -17,11 +16,11 @@ func TestRegistryStart(t *testing.T) {
 		`{"pid":1,"procStart":"9","procStartFt":"134041234567"}`: "9",
 		`{"pid":1}`: "",
 	} {
-		v, err := pyjson.Load([]byte(raw))
-		if err != nil {
+		var e RegistryEntry
+		if err := json.Unmarshal([]byte(raw), &e); err != nil {
 			t.Fatal(err)
 		}
-		if d := RegistryStart(pyjson.Obj(v)); d != expected {
+		if d := RegistryStart(&e); d != expected {
 			t.Errorf("%s : %q, attendu %q", raw, d, expected)
 		}
 	}
@@ -48,7 +47,8 @@ func TestPermissionHookPlacedWindows(t *testing.T) {
 		`C:/Users/emma/.odea/bin/autre.exe cale claude permission --essai`: false,
 	} {
 		d := t.TempDir()
-		body := `{"hooks":{"PermissionRequest":[{"hooks":[{"type":"command","command":` + pyjson.Dumps(cmd, -1) + `}]}]}}`
+		q, _ := json.Marshal(cmd)
+		body := `{"hooks":{"PermissionRequest":[{"hooks":[{"type":"command","command":` + string(q) + `}]}]}}`
 		if err := os.WriteFile(filepath.Join(d, "settings.json"), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}

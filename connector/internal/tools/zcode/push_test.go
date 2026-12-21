@@ -46,12 +46,12 @@ func TestPushBuilt(t *testing.T) {
 		t.Fatalf("deux fournisseurs attendus : %v", p.Providers)
 	}
 	ind := p.States["account:zai-individual-coding-plan"]
-	if ind["entitled"] != true || ind["availability"] != "available" || ind["current"] != true {
-		t.Fatalf("le fournisseur avec clé : available/entitled/current : %v", ind)
+	if !ind.Entitled || ind.Availability != "available" || !ind.Current {
+		t.Fatalf("le fournisseur avec clé : available/entitled/current : %+v", ind)
 	}
 	team := p.States["account:zai-team-coding-plan"]
-	if team["entitled"] != false || team["availability"] != "unavailable" || team["current"] != false {
-		t.Fatalf("le fournisseur sans clé : unavailable : %v", team)
+	if team.Entitled || team.Availability != "unavailable" || team.Current {
+		t.Fatalf("le fournisseur sans clé : unavailable : %+v", team)
 	}
 	// The composite revision: zcode-builtin:<revision>:<sha256 of the path>.
 	abs, _ := filepath.Abs(builtin)
@@ -63,17 +63,15 @@ func TestPushBuilt(t *testing.T) {
 	}
 	// The providers form: {pid: {access: {type, entitled}, builtinModelIds?}} — access
 	// FLAT under the identifier (measured: the "config" wrapper is refused).
-	acc, _ := p.Providers["account:zai-individual-coding-plan"]["access"].(map[string]any)
-	if acc["type"] != "zhipu-account" || acc["entitled"] != true {
-		t.Fatalf("forme providers inattendue : %v", p.Providers)
+	acc := p.Providers["account:zai-individual-coding-plan"].Access
+	if acc.Type != "zhipu-account" || !acc.Entitled {
+		t.Fatalf("forme providers inattendue : %+v", p.Providers)
 	}
-	if p.Providers["account:zai-individual-coding-plan"]["builtinModelIds"] == nil {
+	if p.Providers["account:zai-individual-coding-plan"].BuiltinModelIDs == nil {
 		t.Fatal("builtinModelIds rendu quand le built-in les porte")
 	}
 	// Serializable as is for the call.
-	b, err := json.Marshal(map[string]any{
-		"revision": p.Revision, "basedOnZCodeBuiltinRevision": p.BasedOnZCodeBuiltinRevision,
-		"providers": p.Providers, "states": p.States})
+	b, err := json.Marshal(p)
 	if err != nil || !strings.Contains(string(b), "zhipu-account") {
 		t.Fatalf("sérialisation : %v %s", err, b)
 	}
@@ -102,8 +100,8 @@ func TestPushWithoutVault(t *testing.T) {
 		t.Fatalf("sans coffre : %v", err)
 	}
 	for pid, st := range p.States {
-		if st["entitled"] != false {
-			t.Fatalf("%s devrait être sans droit : %v", pid, st)
+		if st.Entitled {
+			t.Fatalf("%s devrait être sans droit : %+v", pid, st)
 		}
 	}
 }
@@ -131,13 +129,13 @@ func TestPushOAuthVault(t *testing.T) {
 		t.Fatalf("construire : %v", err)
 	}
 	ind := p.States["account:zai-individual-coding-plan"]
-	if ind["entitled"] != true || ind["availability"] != "available" || ind["current"] != true {
-		t.Fatalf("coffre OAuth : fournisseur attendu available/current : %v", ind)
+	if !ind.Entitled || ind.Availability != "available" || !ind.Current {
+		t.Fatalf("coffre OAuth : fournisseur attendu available/current : %+v", ind)
 	}
 	// the other provider, without identity: not entitled
 	team := p.States["account:zai-team-coding-plan"]
-	if team["entitled"] != false {
-		t.Fatalf("sans identité, pas entitled : %v", team)
+	if team.Entitled {
+		t.Fatalf("sans identité, pas entitled : %+v", team)
 	}
 }
 

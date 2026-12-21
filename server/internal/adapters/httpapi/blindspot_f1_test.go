@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
 type f1StubTxManager struct{}
@@ -46,7 +47,12 @@ func (b *f1RecordingBus) Subscribe(_ context.Context, _ ...string) (ports.Subscr
 }
 
 type f1StubSessionRepo struct {
-	ports.SessionRepository
+	sessionports.Lifecycle
+	sessionports.Queries
+	sessionports.AgentNewsRepository
+	sessionports.WelcomeRepository
+	sessionports.ConnectorSessionMetaRepository
+	sessionports.SessionUsageBatchRepository
 	sess             domain.SessionDetail
 	updatedReasoning string
 }
@@ -60,6 +66,14 @@ func (r *f1StubSessionRepo) GetSessionByID(_ context.Context, id int64) (domain.
 
 func (r *f1StubSessionRepo) UpdateSessionReasoning(_ context.Context, _ int64, reasoning string, _ time.Time) error {
 	r.updatedReasoning = reasoning
+	return nil
+}
+
+func (r *f1StubSessionRepo) ReplaceHibernatedEndReason(context.Context, int64, domain.SessionEndReason) error {
+	return nil
+}
+
+func (r *f1StubSessionRepo) SetSessionTaskContract(context.Context, int64, []byte) error {
 	return nil
 }
 

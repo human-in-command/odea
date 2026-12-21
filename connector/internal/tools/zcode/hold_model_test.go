@@ -7,6 +7,7 @@ package zcode
 // (SetReasoning, effort.go).
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
@@ -20,7 +21,8 @@ import (
 func TestLaunchHoldModelUnknownToEngine(t *testing.T) {
 	fake := newFakeEngine()
 	fake.key = "sess_inconnu"
-	fake.settings = fakeSettings()
+	s := fakeSettings()
+	fake.settings = &s
 	z, _, _ := holdBench(t, fake)
 	_, err := z.Launch(contract.Launch{Folder: t.TempDir(), Instruction: "Accueil", Binary: "/x/zcode",
 		Model: "zai/GLM-9"})
@@ -44,9 +46,10 @@ func TestResumeDoesNotPassModelAgain(t *testing.T) {
 	if fake.howMany("session/create") != 0 {
 		t.Fatal("une conversation connue se reprend, elle ne se recrée pas")
 	}
-	p := fake.params["session/resume"][0]
-	if !reflect.DeepEqual(p, map[string]any{"sessionId": r.Key}) {
-		t.Fatalf("resume ne porte que la session : %v", p)
+	var p sessionIDParams
+	_ = json.Unmarshal(fake.params["session/resume"][0], &p)
+	if !reflect.DeepEqual(p, sessionIDParams{SessionID: r.Key}) {
+		t.Fatalf("resume ne porte que la session : %+v", p)
 	}
 	if fake.a("session/setModel") {
 		t.Fatal("le modèle d'une session vivante n'est pas retouché à la reprise (lot 4)")
@@ -70,10 +73,11 @@ func TestSetReasoningHeld(t *testing.T) {
 	if err := z.SetReasoning(&contract.LocalSession{Tool: Tool, Key: r.Key}, "max"); err != nil {
 		t.Fatalf("PoserRaisonnement : %v", err)
 	}
-	p := fake.params["session/setThoughtLevel"][0]
-	if !reflect.DeepEqual(p, map[string]any{"sessionId": r.Key, "thoughtLevel": "max",
-		"persistAsWorkspaceLastUsed": false}) {
-		t.Fatalf("le niveau est posé à chaud : %v", p)
+	var p sessionSetThoughtLevelParams
+	_ = json.Unmarshal(fake.params["session/setThoughtLevel"][0], &p)
+	if !reflect.DeepEqual(p, sessionSetThoughtLevelParams{SessionID: r.Key, ThoughtLevel: "max",
+		PersistAsWorkspaceLastUsed: false}) {
+		t.Fatalf("le niveau est posé à chaud : %+v", p)
 	}
 }
 
@@ -138,10 +142,10 @@ func TestSetModelLogsReasoningFallback(t *testing.T) {
 	if len(fake.params["session/setModel"]) != 1 {
 		t.Fatalf("expected 1 session/setModel call, got %d", len(fake.params["session/setModel"]))
 	}
-	sel, _ := fake.params["session/setModel"][0]["model"].(map[string]any)
-	opts, _ := sel["options"].(map[string]any)
-	if opts == nil || opts["reasoningLevel"] != "low" {
-		t.Fatalf("expected non-escalating fallback to low, got %v", sel)
+	var got sessionSetModelParams
+	_ = json.Unmarshal(fake.params["session/setModel"][0], &got)
+	if got.Model.Options == nil || got.Model.Options.ReasoningLevel != "low" {
+		t.Fatalf("expected non-escalating fallback to low, got %+v", got.Model)
 	}
 	if j.with(`reasoning level "medium" not offered`) != 1 ||
 		j.with(`falling back to "low"`) != 1 ||
@@ -164,8 +168,10 @@ func TestSetModelLevelOnlyLogsReasoningFallback(t *testing.T) {
 	if len(fake.params["session/setThoughtLevel"]) != 1 {
 		t.Fatalf("expected 1 session/setThoughtLevel call, got %d", len(fake.params["session/setThoughtLevel"]))
 	}
-	if got := fake.params["session/setThoughtLevel"][0]["thoughtLevel"]; got != "low" {
-		t.Fatalf("expected non-escalating fallback to low, got %v", got)
+	var got sessionSetThoughtLevelParams
+	_ = json.Unmarshal(fake.params["session/setThoughtLevel"][0], &got)
+	if got.ThoughtLevel != "low" {
+		t.Fatalf("expected non-escalating fallback to low, got %+v", got)
 	}
 	if j.with(`reasoning level "medium" not offered`) != 1 ||
 		j.with(`falling back to "low"`) != 1 ||

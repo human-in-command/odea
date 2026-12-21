@@ -156,6 +156,20 @@ func oauthFamily(vault map[string]string) (string, error) {
 	return ZaiFamily, nil
 }
 
+type userInfoPayload struct {
+	UserID json.RawMessage `json:"user_id"`
+	ID     json.RawMessage `json:"id"`
+	User   json.RawMessage `json:"user"`
+}
+
+func rawJSONString(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return strings.TrimSpace(s)
+	}
+	return ""
+}
+
 // identityFromUserInfo: the account identity in the decrypted user_info — the
 // `user_id` (the very value the app puts in the identity entry, L15466),
 // with its tolerated variants.
@@ -172,30 +186,22 @@ func identityFromUserInfo(vault map[string]string, family string) (string, error
 	if err != nil {
 		return "", fmt.Errorf("unreadable user_info: %w", err)
 	}
-	var object map[string]any
-	if json.Unmarshal([]byte(plain), &object) != nil {
+	var payload userInfoPayload
+	if json.Unmarshal([]byte(plain), &payload) != nil {
 		return "", errors.New("user_info: unreadable JSON")
 	}
-	for _, path := range [][]string{{"user_id"}, {"user", "user_id"}, {"id"}} {
-		if v := deepText(object, path); v != "" {
-			return v, nil
+	var nested struct {
+		UserID json.RawMessage `json:"user_id"`
+	}
+	if len(payload.User) > 0 {
+		_ = json.Unmarshal(payload.User, &nested)
+	}
+	for _, candidate := range []json.RawMessage{payload.UserID, nested.UserID, payload.ID} {
+		if trimmed := rawJSONString(candidate); trimmed != "" {
+			return trimmed, nil
 		}
 	}
 	return "", errors.New("user_info: missing user_id (identity not derived)")
-}
-
-// deepText: the text value of a path of keys in a JSON object.
-func deepText(object map[string]any, path []string) string {
-	var v any = object
-	for _, key := range path {
-		m, ok := v.(map[string]any)
-		if !ok {
-			return ""
-		}
-		v = m[key]
-	}
-	s, _ := v.(string)
-	return strings.TrimSpace(s)
 }
 
 // encryptFresh: the encryption of a vault entry, RANDOM IV (AES-256-GCM,

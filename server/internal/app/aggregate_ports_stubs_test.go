@@ -19,9 +19,6 @@ var (
 	_ ports.PermissionRequestLifecycleRepository = (*lot1aOrchRepo)(nil)
 	_ ports.ThreadZDRRepository                  = (*lot1aOrchRepo)(nil)
 	_ ports.ThreadZDRRepository                  = (*lot1aMsgRepo)(nil)
-	_ ports.ThreadZDRRepository                  = (*lot1aSessionRepo)(nil)
-	_ ports.AgentNewsRepository                  = (*lot1aSessionRepo)(nil)
-	_ ports.WelcomeRepository                    = (*lot1aSessionRepo)(nil)
 	_ ports.ThreadZDRNoticeRepository            = (*failoverStubWorkerRepo)(nil)
 	_ ports.HandoffRepository                    = (*lot1aOrchRepo)(nil)
 	_ ports.WarmHibernateHandoffRepository       = (*lot1aOrchRepo)(nil)
@@ -353,60 +350,6 @@ func (r *lot1aMsgRepo) ResolveThreadAgentIDsByRefs(context.Context, int64, []str
 	return nil
 }
 
-// --- *lot1aSessionRepo ---
-
-func (r *lot1aSessionRepo) ClaimAgentNews(context.Context, int64, int) (int, bool, error) {
-	return 0, false, nil
-}
-
-func (r *lot1aSessionRepo) GetWelcomeSessionExtras(context.Context, int64) (ports.WelcomeSessionExtras, error) {
-	return ports.WelcomeSessionExtras{}, nil
-}
-
-func (r *lot1aSessionRepo) GetInstallationCapabilities(context.Context, int64, string) ([]byte, error) {
-	return nil, nil
-}
-
-func (r *lot1aSessionRepo) GetAttachedLaunchAction(context.Context, int64, int64) (*ports.WelcomeLaunchAction, error) {
-	return nil, nil
-}
-
-func (r *lot1aSessionRepo) ListAcceptedInvitations(context.Context, int64) ([]domain.WelcomeInvitation, error) {
-	return nil, nil
-}
-
-func (r *lot1aSessionRepo) ListWelcomeOpenThreads(context.Context, int64, int64, int, map[int64]int64) ([]ports.WelcomeOpenThreadRow, error) {
-	return nil, nil
-}
-
-func (r *lot1aSessionRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeRequestItem, int, error) {
-	return nil, 0, nil
-}
-
-func (r *lot1aSessionRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
-	return nil, 0, nil
-}
-
-func (r *lot1aSessionRepo) CountInboxPending(context.Context, int64, int64, time.Time) (int, error) {
-	return 0, nil
-}
-
-func (r *lot1aSessionRepo) GetOwnerHuman(context.Context, int64) (domain.WelcomeAskHuman, error) {
-	return domain.WelcomeAskHuman{}, nil
-}
-
-func (r *lot1aSessionRepo) GetWelcomeRepositoryInput(context.Context, int64, int64, *int64, string, string) (*domain.WelcomeRepoInput, error) {
-	return nil, nil
-}
-
-func (r *lot1aSessionRepo) ListSharedExternalThreads(context.Context, int64, int64, int64, time.Time) ([]int64, error) {
-	return nil, nil
-}
-
-func (r *lot1aSessionRepo) LoadThreadZDR(context.Context, int64, ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
-	return nil, nil
-}
-
 // --- *stubOrchRepo ---
 
 func (r *stubOrchRepo) GetConnectorSessionGuards(context.Context, []int64) (map[int64]ports.ConnectorSessionGuard, error) {
@@ -681,114 +624,6 @@ func (r *stubOrchRepo) HasOtherDeliveryClaimSince(context.Context, int64, time.T
 }
 
 func (r *stubOrchRepo) MarkSecretsReceivedUpTo(context.Context, int64, int64, time.Time) ([]int64, error) {
-	return nil, nil
-}
-
-// --- *stubSessionRepo ---
-
-func (r *stubSessionRepo) ClaimAgentNews(context.Context, int64, int) (int, bool, error) {
-	return 0, false, nil
-}
-
-func (r *stubSessionRepo) GetWelcomeSessionExtras(context.Context, int64) (ports.WelcomeSessionExtras, error) {
-	return ports.WelcomeSessionExtras{}, nil
-}
-
-func (r *stubSessionRepo) GetInstallationCapabilities(context.Context, int64, string) ([]byte, error) {
-	return nil, nil
-}
-
-func (r *stubSessionRepo) GetAttachedLaunchAction(context.Context, int64, int64) (*ports.WelcomeLaunchAction, error) {
-	return nil, nil
-}
-
-func (r *stubSessionRepo) ListAcceptedInvitations(context.Context, int64) ([]domain.WelcomeInvitation, error) {
-	return nil, nil
-}
-
-func (r *stubSessionRepo) ListWelcomeOpenThreads(context.Context, int64, int64, int, map[int64]int64) ([]ports.WelcomeOpenThreadRow, error) {
-	return nil, nil
-}
-
-func (r *stubSessionRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeRequestItem, int, error) {
-	return nil, 0, nil
-}
-
-func (r *stubSessionRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
-	return nil, 0, nil
-}
-
-func (r *stubSessionRepo) CountInboxPending(context.Context, int64, int64, time.Time) (int, error) {
-	return 0, nil
-}
-
-func (r *stubSessionRepo) GetOwnerHuman(context.Context, int64) (domain.WelcomeAskHuman, error) {
-	return domain.WelcomeAskHuman{}, nil
-}
-
-func (r *stubSessionRepo) GetWelcomeRepositoryInput(context.Context, int64, int64, *int64, string, string) (*domain.WelcomeRepoInput, error) {
-	return nil, nil
-}
-
-func (r *stubSessionRepo) ListSharedExternalThreads(context.Context, int64, int64, int64, time.Time) ([]int64, error) {
-	return nil, nil
-}
-
-func (r *stubSessionRepo) LoadThreadZDR(context.Context, int64, ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
-	return nil, nil
-}
-
-// --- *turnFailureSessions ---
-
-func (r *turnFailureSessions) ClaimAgentNews(context.Context, int64, int) (int, bool, error) {
-	return 0, false, nil
-}
-
-func (r *turnFailureSessions) GetWelcomeSessionExtras(context.Context, int64) (ports.WelcomeSessionExtras, error) {
-	return ports.WelcomeSessionExtras{}, nil
-}
-
-func (r *turnFailureSessions) GetInstallationCapabilities(context.Context, int64, string) ([]byte, error) {
-	return nil, nil
-}
-
-func (r *turnFailureSessions) GetAttachedLaunchAction(context.Context, int64, int64) (*ports.WelcomeLaunchAction, error) {
-	return nil, nil
-}
-
-func (r *turnFailureSessions) ListAcceptedInvitations(context.Context, int64) ([]domain.WelcomeInvitation, error) {
-	return nil, nil
-}
-
-func (r *turnFailureSessions) ListWelcomeOpenThreads(context.Context, int64, int64, int, map[int64]int64) ([]ports.WelcomeOpenThreadRow, error) {
-	return nil, nil
-}
-
-func (r *turnFailureSessions) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeRequestItem, int, error) {
-	return nil, 0, nil
-}
-
-func (r *turnFailureSessions) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
-	return nil, 0, nil
-}
-
-func (r *turnFailureSessions) CountInboxPending(context.Context, int64, int64, time.Time) (int, error) {
-	return 0, nil
-}
-
-func (r *turnFailureSessions) GetOwnerHuman(context.Context, int64) (domain.WelcomeAskHuman, error) {
-	return domain.WelcomeAskHuman{}, nil
-}
-
-func (r *turnFailureSessions) GetWelcomeRepositoryInput(context.Context, int64, int64, *int64, string, string) (*domain.WelcomeRepoInput, error) {
-	return nil, nil
-}
-
-func (r *turnFailureSessions) ListSharedExternalThreads(context.Context, int64, int64, int64, time.Time) ([]int64, error) {
-	return nil, nil
-}
-
-func (r *turnFailureSessions) LoadThreadZDR(context.Context, int64, ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
 	return nil, nil
 }
 

@@ -77,7 +77,7 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 			RepoApprovals: machRepo,
 			AdminDetails:  machRepo,
 		}),
-		Sessions:      app.NewSessionService(txMgr, sessRepo, eph, clk, "test"),
+		Sessions:      newTestSessionService(txMgr, sessRepo, eph, clk, "test"),
 		Messaging:     msgSvc,
 		Content:       app.NewContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,

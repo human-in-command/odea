@@ -56,7 +56,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-task-worker")
+	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-task-worker")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)

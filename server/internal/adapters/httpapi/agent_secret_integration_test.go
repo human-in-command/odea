@@ -117,7 +117,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-secrets")
+	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-secrets")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, spyBus, clk)
 	contentSvc := app.NewContentService(tx, contentRepo, nil, clk, secretRing)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-secrets")

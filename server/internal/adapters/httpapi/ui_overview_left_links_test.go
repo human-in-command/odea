@@ -84,7 +84,7 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 			RepoApprovals: machineRepo,
 			AdminDetails:  machineRepo,
 		}),
-		Sessions:      app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
+		Sessions:      newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
 		Messaging:     messagingSvc,
 		Content:       app.NewContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,

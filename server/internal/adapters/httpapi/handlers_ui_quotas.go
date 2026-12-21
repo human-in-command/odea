@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
 // quotaDedupEntry is the best deduplicated reading of one (account, scope, window).
@@ -73,8 +74,8 @@ func newQuotaAccountEntry(s ports.UIQuotaAccountRow, caps quotaCaps) *uiQuotaAcc
 		DetectedBillingTier:   detectedTier,
 		BillingTierOverride:   httpx.SessionBillingTierPtr(s.BillingTierOverride),
 		EffectiveBillingTier:  effectiveTier,
-		BillingTierOverrideAt: usageTimeStrPtr(s.BillingTierOverrideAt),
-		PreferredTool:         usageStrPtr(s.PreferredTool),
+		BillingTierOverrideAt: httpx.NullableTimeStr(s.BillingTierOverrideAt),
+		PreferredTool:         httpx.NullableStrPtr(s.PreferredTool),
 		Key:                   s.Key,
 		Plan:                  planVal,
 		ManualOnly:            s.ManualOnly,
@@ -128,7 +129,7 @@ func quotaWindowCandidate(scope, windowName, source, rel string, util *float64, 
 			Utilization: util,
 			Unit:        domain.QuotaUnit(httpx.QuotaUnit(normWin)),
 			Official:    normRel == "official",
-			ResetsAt:    usageTimeStrPtr(resetsAt),
+			ResetsAt:    httpx.NullableTimeStr(resetsAt),
 			MeasuredAt:  measuredAt.UTC().Format(time.RFC3339Nano),
 			Source:      source,
 			Reliability: domain.QuotaReliability(normRel),
@@ -190,7 +191,7 @@ func (rt *Router) loadQuotaWindows(ctx context.Context, userID int64, now time.T
 func (rt *Router) assembleQuotaAccounts(ctx context.Context, userID int64, now time.Time,
 	accountsIn []quotaAccount,
 	dedupByAcc map[int64]map[string]quotaDedupEntry, dedupOrder map[int64][]string,
-	usageSummary ports.OwnerAccountUsageSummary,
+	usageSummary sessionports.OwnerAccountUsageSummary,
 ) []uiQuotaAccountItem {
 	accountMarksMap, _ := rt.loadAccountMarks(ctx, userID, false)
 	accounts := make([]uiQuotaAccountItem, 0, len(accountsIn))
@@ -244,7 +245,7 @@ func (rt *Router) handleUIQuotas(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	var usageSummary ports.OwnerAccountUsageSummary
+	var usageSummary sessionports.OwnerAccountUsageSummary
 	if rt.deps.Sessions != nil {
 		usageSummary = rt.deps.Sessions.GetOwnerAccountUsageSummary(r.Context(), actor.UserID, now)
 	}

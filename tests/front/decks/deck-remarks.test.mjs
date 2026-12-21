@@ -1,0 +1,184 @@
+// Pure unit tests: commenting a document along the text — the anchor drawn from a
+// selection (rendered text, context before and after), the passage found again in
+// the rendered text, the remarks on the same passage gathered in one card, the
+// margin without overlap, the number of remarks per heading and what the agent
+// reads back.
+//
+// COMMAND (from the repository root):
+//   node --test tests/front/decks/deck-remarks.test.mjs
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.js', import.meta.url)));
+
+test('rendered text: segments end to end, one space between touching blocks', () => {
+  const m = T.segmentsText([{ t: 'Titre', saut: true }, { t: 'Un ', saut: true }, { t: 'mot', saut: false }, { t: 'a', saut: true }, { t: 'b', saut: true }]);
+  assert.equal(m.texte, 'Titre Un mot a b');
+  assert.deepEqual(m.debuts, [0, 6, 9, 13, 15]);
+  // a space already there is not doubled
+  assert.equal(T.segmentsText([{ t: 'a\n', saut: true }, { t: 'b', saut: true }]).texte, 'a\nb');
+});
+
+test('selection anchor: quote with collapsed spaces, a few words around', () => {
+  const texte = 'Remesuré ce matin.  La base   d’Odea\nn’est copiée nulle part : c’est le seul point.';
+  const d = texte.indexOf('La base');
+  const f = texte.indexOf(' : c’est');
+  const a = T.anchorOf(texte, d, f, 12);
+  assert.equal(a.quote, 'La base d’Odea n’est copiée nulle part');
+  assert.equal(a.before, 'é ce matin. ');
+  assert.equal(a.after, ' : c’est le ');
+  assert.ok(a.before.length <= 12 && a.after.length <= 12);
+  assert.equal(T.anchorOf(texte, 3, 3), null);
+  assert.equal(T.anchorOf('a    b', 1, 5), null, 'que des espaces : pas de citation');
+});
+
+test('context follows contract: at most 120 characters on each side', () => {
+  const long = 'x'.repeat(400);
+  const a = T.anchorOf(`${long}PASSAGE${long}`, 400, 407);
+  assert.equal(a.quote, 'PASSAGE');
+  assert.ok(a.before.length <= 120 && a.after.length <= 120);
+  assert.equal(a.before.length, T.CONTEXT);
+});
+
+test('passage found, ignoring whitespace; the occurrence designated by context', () => {
+  const texte = 'Aucune copie ici. Puis Odea :\n  Aucune   copie là-bas.';
+  const p = T.situate(texte, { quote: 'Aucune copie', before: 'Puis Odea : ', after: ' là' });
+  assert.equal(texte.slice(p.debut, p.fin), 'Aucune   copie');
+  const q = T.situate(texte, { quote: 'Aucune copie', before: '', after: '' });
+  assert.equal(q.debut, 0, 'sans contexte : la première');
+  assert.equal(T.situate(texte, { quote: 'introuvable' }), null);
+  assert.equal(T.situate(texte, null), null);
+  assert.equal(T.situate(texte, { quote: '   ' }), null);
+});
+
+test('a modified passage is located by its remaining context, otherwise nothing', () => {
+  const texte = 'Les services. Jellyfin : copié le dimanche. Forge locale.';
+  const a = T.locate(texte, { quote: 'gardé sur le disque système', before: 'Les services. ', after: '' });
+  assert.equal(a, texte.indexOf('Jellyfin'));
+  const b = T.locate(texte, { quote: 'x', before: 'disparu depuis', after: 'Forge locale' });
+  assert.equal(b, texte.indexOf('Forge'));
+  assert.equal(T.locate(texte, { quote: 'x', before: 'rien', after: '' }), null, 'un contexte trop court ne repère pas');
+  assert.equal(T.locate(texte, { quote: 'x', before: '', after: '' }), null);
+});
+
+const emma = { handle: 'emma@odea', name: 'emma', agent_type: 'human' };
+const agent = { handle: 'sc@host', name: 'sc', agent_type: 'claude-code', session_code: 'kibat', session_role: 'Lot 634' };
+const R = (id, block, anchor, author = emma, etat = 'intact') => ({ id, block, body: `r${id}`, author, created_at: '2026-10-10T12:00:00Z',
+  anchor, anchor_version: anchor ? 2 : null, anchor_state: anchor ? etat : null });
+
+test('a remark in the list keeps its anchor, state, and version (nothing extra without anchor)', () => {
+  const v = T.remarkList({ id: 5, block_id: 7, body: 't', by: emma, at: 'x', anchor: { quote: 'c', before: '', after: '' }, anchor_version: 3, anchor_state: 'modified' });
+  assert.deepEqual([v.block, v.anchor.quote, v.anchor_version, v.anchor_state], [7, 'c', 3, 'modified']);
+  const w = T.remarkList({ id: 6, block: null, body: 't', anchor: null, anchor_state: null });
+  assert.equal('anchor' in w || 'anchor_state' in w || 'anchor_version' in w, false);
+});
+
+test('remarks on the same passage form one card; global and block remarks, one each', () => {
+  const fils = T.remarkThreads([
+    R(1, null, null), R(2, 9, { quote: 'La base  d’Odea', before: 'x', after: 'y' }),
+    R(3, 9, null), R(4, 9, { quote: 'La base d’Odea' }, agent), R(5, 8, { quote: 'La base d’Odea' }),
+    R(6, null, null), R(7, 9, { quote: 'autre' }, emma, 'modified'),
+  ]);
+  assert.deepEqual(fils.map((f) => [f.genre, f.remarques.map((r) => r.id)]),
+    [['global', [1]], ['passage', [2, 4]], ['bloc', [3]], ['passage', [5]], ['global', [6]], ['passage', [7]]]);
+  const p = fils[1];
+  assert.equal(p.bloc, 9);
+  assert.deepEqual(p.ancre, { quote: 'La base  d’Odea', before: 'x', after: 'y' }, 'l’ancre de la première');
+  assert.equal(p.etat, 'intact');
+  assert.equal(fils[5].etat, 'modified');
+  assert.notEqual(fils[1].cle, fils[3].cle, 'même citation, autre bloc : deux cartes');
+});
+
+test('a passage is modified only if all its remarks say so', () => {
+  const [f] = T.remarkThreads([R(1, 9, { quote: 'c' }, emma, 'modified'), R(2, 9, { quote: 'c' }, agent, 'found')]);
+  assert.equal(f.etat, 'found');
+  assert.equal(f.version, 2);
+});
+
+test('replying on a passage reuses its anchor; a remark without anchor carries none', () => {
+  assert.deepEqual(T.remarkBody('  ok  ', { quote: 'c', before: 'a', after: '' }), { body: 'ok', anchor: { quote: 'c', before: 'a', after: '' } });
+  assert.deepEqual(T.remarkBody('ok', null), { body: 'ok' });
+  assert.deepEqual(T.remarkBody('ok', { quote: 'c' }), { body: 'ok', anchor: { quote: 'c', before: '', after: '' } });
+});
+
+test('a quote over 1,000 characters is reported and not sent', () => {
+  assert.equal(T.quoteTooLong({ quote: 'x'.repeat(1000) }), false);
+  assert.equal(T.quoteTooLong({ quote: 'x'.repeat(1001) }), true);
+  assert.match(T.tooLongLabel(), /1 000 caractères au plus/);
+});
+
+test('margin: each card opposite its passage, without overlap, global ones at the top', () => {
+  const tops = T.placeMargin([
+    { y: 300, h: 100 }, { y: 0, h: 80, glob: true }, { y: 320, h: 50 }, { y: 900, h: 40 },
+  ], 50, 10);
+  assert.deepEqual(tops, [300, 50, 410, 900]);
+});
+
+test('chosen card is directly opposite; others move up above', () => {
+  assert.deepEqual(T.placeMargin([{ y: 300, h: 100 }, { y: 350, h: 60 }, { y: 360, h: 50, actif: true }], 20, 10), [180, 290, 360]);
+  // without room above the floor, the stack starts again from the floor and goes down
+  assert.deepEqual(T.placeMargin([{ y: 100, h: 100 }, { y: 150, h: 60 }, { y: 160, h: 50, actif: true }], 20, 10), [20, 150, 220]);
+  // an input opened in the chosen card, it stays opposite; only the top card is overlapped
+  assert.deepEqual(T.placeMargin([{ y: 100, h: 100 }, { y: 150, h: 60 }, { y: 160, h: 50, actif: true }], 20, 10, true), [20, 90, 160]);
+});
+
+test('never above the floor (sticky margin header)', () => {
+  assert.deepEqual(T.placeMargin([{ y: -40, h: 30 }], 44, 10), [44]);
+  assert.deepEqual(T.placeMargin([], 44, 10), []);
+});
+
+test('remark count under each heading of the text', () => {
+  assert.deepEqual(T.remarksByTitle([0, 100, 250], [{ pos: 10, n: 2 }, { pos: 120, n: 1 }, { pos: 99, n: 1 }, { pos: 900, n: 3 }]), [3, 1, 3]);
+  assert.deepEqual(T.remarksByTitle([50, 100], [{ pos: 5, n: 1 }]), [1, 0], 'avant le premier titre : sous le premier');
+  assert.deepEqual(T.remarksByTitle([], [{ pos: 5, n: 1 }]), []);
+});
+
+test('what the agent reads back: the odea travail lire line, the quote, the text', () => {
+  const maintenant = new Date('2026-10-10T15:00:00Z');
+  const r = R(12, 9, { quote: 'La base d’Odea' }, emma);
+  assert.deepEqual(T.agentView(r, maintenant), ['── remarque #12 · emma@odea · 14:00', 'sur « La base d’Odea »', 'r12']);
+  const m = { ...R(13, 9, { quote: 'vieux' }, agent, 'modified'), created_at: '2026-10-09T08:05:00Z' };
+  assert.deepEqual(T.agentView(m, maintenant), ['── remarque #13 · sc@host « Lot 634 » · 09/10 10:05', 'sur « vieux » · passage modifié', 'r13']);
+  assert.deepEqual(T.agentView(R(14, null, null), maintenant), ['── remarque #14 · emma@odea · 14:00', 'r14']);
+});
+
+test('modified passage card header states since which version', () => {
+  assert.equal(T.modifiedLabel(3), 'depuis la version 3');
+  assert.equal(T.modifiedLabel(null), '');
+  assert.equal(T.messagesLabel(1), '1 message');
+  assert.equal(T.messagesLabel(3), '3 messages');
+});
+
+test('Resolved: list keeps resolved_at and resolved_by when provided by the server (v67), nothing otherwise', () => {
+  const v = T.remarkList({ id: 5, block: 7, body: 't', resolved_at: '2026-10-10T14:00:00Z', resolved_by: 'emma' });
+  assert.deepEqual([v.resolved_at, v.resolved_by], ['2026-10-10T14:00:00Z', 'emma']);
+  const o = T.remarkList({ id: 6, block: 7, body: 't', resolved_at: null, resolved_by: null });
+  assert.deepEqual(['resolved_at' in o, o.resolved_at, o.resolved_by], [true, null, null]);
+  assert.equal('resolved_at' in T.remarkList({ id: 7, block: 7, body: 't' }), false);
+});
+
+test('Resolved: a card is resolved when all its remarks are; without the field, it cannot resolve', () => {
+  const a = { ...R(1, 9, { quote: 'x' }, emma), resolved_at: '2026-10-10T10:00:00Z', resolved_by: 'emma' };
+  const b = { ...R(2, 9, { quote: 'x' }, agent), resolved_at: null, resolved_by: null };
+  const [f] = T.remarkThreads([a, b]);
+  assert.deepEqual([f.resoluble, f.resolue], [true, false]);
+  assert.deepEqual(T.toResolve(f.remarques, 'resolve'), [2], 'une à une, sans celles déjà résolues');
+  assert.deepEqual(T.toResolve(f.remarques, 'reopen'), [1]);
+  const b2 = { ...b, resolved_at: '2026-10-10T12:00:00Z', resolved_by: 'sc@host' };
+  const [g] = T.remarkThreads([a, b2]);
+  assert.deepEqual([g.resolue, g.resolue_par, g.resolue_le], [true, 'sc@host', '2026-10-10T12:00:00Z'], 'par qui : la plus récente');
+  const [s] = T.remarkThreads([R(3, null, null)]);
+  assert.deepEqual([s.resoluble, s.resolue], [false, false], 'un serveur sans v67 : pas de « Résoudre »');
+  assert.deepEqual(T.toResolve(s.remarques, 'resolve'), []);
+});
+
+test('Resolved: action path, collapsed line, what the agent reads back', () => {
+  assert.equal(T.resolutionPath(98, 41, 'resolve'), '/api/v3/ui/threads/98/remarks/41/resolve');
+  assert.equal(T.resolutionPath(98, 41, 'reopen'), '/api/v3/ui/threads/98/remarks/41/reopen');
+  assert.equal(T.resolvedLabel('emma', 'il y a 2 min'), 'Résolue par emma · il y a 2 min');
+  assert.equal(T.resolvedLabel(null, ''), 'Résolue');
+  const r = { ...R(12, 9, { quote: 'La base d’Odea' }, emma), resolved_at: '2026-10-10T14:00:00Z' };
+  assert.equal(T.agentView(r, new Date('2026-10-10T15:00:00Z'))[0], '── remarque #12 · emma@odea · 14:00 (résolue)');
+});

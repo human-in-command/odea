@@ -11,9 +11,10 @@
 import { $, $$, api, clear, h, HUMAN_TYPE, ifText } from '../core/core.js';
 import { createGuard, POLL_DELAY_MS } from '../core/core-pure.js';
 import { readActivity } from '../activity/activity.js';
-import { linesToReread } from '../decks-pure.js';
-import { readWorksRail, setDocuments } from '../documents/documents.js';
-import { ptData, ptDone, ptQuestion } from '../for-you/for-you.js';
+import { linesToReread } from '../decks/decks-pure.js';
+import { readWorksRail, setDocuments } from '../documents/documents-rail-store.js';
+import { ptDone, ptState } from '../for-you/for-you-shared.js';
+import { ptQuestion } from '../for-you/for-you-questions.js';
 import { goalCardSig } from './goal-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -53,7 +54,7 @@ export function createThreadLive({
   let obsQuestions = null;
 
   function setQuestionsThread(f) {
-    const qs = ((ptData && (ptData.all_questions || ptData.questions)) || []).filter((q) => q.thread_id === f.id
+    const qs = ((ptState.data && (ptState.data.all_questions || ptState.data.questions)) || []).filter((q) => q.thread_id === f.id
       && !ptDone.has(q.request_id));
     const ids = new Set(qs.map((q) => q.request_id));
     for (const zone of $$('.pt-q-thread', f.box)) {

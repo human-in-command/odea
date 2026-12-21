@@ -10,7 +10,7 @@ import { ago, h, parse, when } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { decimalMark } from '../core/formats-pure.js';
 import { GAUGE_THRESHOLD } from '../sessions/sessions-pure.js';
-import { toolOf } from '../network-pure.js';
+import { toolOf } from '../network/network-pure.js';
 
 // -- context gauge -----------------------------------------------------------------------
 //

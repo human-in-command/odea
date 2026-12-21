@@ -43,9 +43,6 @@ func (rt *Router) registerUIRoutes() {
 	rt.mux.HandleFunc("GET /api/v3/ui/quotas", rt.handleUIQuotas)
 	rt.mux.HandleFunc("GET /api/v3/ui/quotas/history", rt.handleUIQuotasHistory)
 	rt.mux.HandleFunc("GET /api/v3/ui/quotas/forecast", rt.handleUIQuotasForecast)
-	rt.mux.HandleFunc("GET /api/v3/ui/usage", rt.handleUIUsageParity)
-	rt.mux.HandleFunc("GET /api/v3/usage", rt.handleUsage)
-	rt.mux.HandleFunc("GET /api/v3/usage/sessions/{id}/minutes", rt.handleUsageSessionMinutes)
 	rt.mux.HandleFunc("GET /api/v3/ui/recent", rt.handleUIRecent)
 	rt.mux.HandleFunc("GET /api/v3/ui/silent-sessions", rt.handleUISilentSessions)
 	rt.mux.HandleFunc("GET /api/v3/ui/reconnects", rt.handleUIReconnects)
@@ -62,9 +59,6 @@ func (rt *Router) registerUIRoutes() {
 	rt.mux.HandleFunc("POST /api/v3/ui/telemetry", rt.handleUITelemetry)
 	rt.mux.HandleFunc("POST /api/v3/ui/telemetry/reset", rt.handleUIResetTelemetry)
 	rt.mux.HandleFunc("POST /api/v3/ui/logout", rt.handleUILogout)
-	rt.mux.HandleFunc("GET /api/v3/pulse", rt.handlePulseParity)
-	rt.mux.HandleFunc("GET /api/v3/activity", rt.handleActivityParity)
-	rt.mux.HandleFunc("GET /api/v3/activity/history", rt.handleActivityHistoryParity)
 
 	// Unified UI SSE stream.
 	rt.mux.HandleFunc("GET /api/v3/ui/events", rt.handleUIEvents)

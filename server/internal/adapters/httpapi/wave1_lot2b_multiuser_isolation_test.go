@@ -71,7 +71,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-2b")
+	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-2b")
 	projSvc := newTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-w1-2b")
 
