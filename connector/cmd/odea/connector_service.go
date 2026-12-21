@@ -430,28 +430,11 @@ func recordRateLimitsHandler(c *connector.Connector) operations.Signal {
 
 func incidentSignalHandler() operations.Signal {
 	return func(sig any, _ int, _ bool) (*pyjson.Object, error) {
-		obj := pyjson.Obj(sig)
-		if obj != nil {
-			str := func(k string) string {
-				s, _ := obj.Get(k).(string)
-				return s
+		if raw, err := json.Marshal(sig); err == nil {
+			var inc incidents.Incident
+			if json.Unmarshal(raw, &inc) == nil && (inc.Kind != "" || inc.Message != "" || inc.SessionCode != "" || inc.Agent != "" || inc.Tool != "" || inc.Severity != "" || inc.Details != nil) {
+				incidents.Report(inc)
 			}
-			inc := incidents.Incident{
-				Kind:        str("kind"),
-				Severity:    str("severity"),
-				SessionCode: str("session_code"),
-				Agent:       str("agent"),
-				Tool:        str("tool"),
-				Message:     str("message"),
-			}
-			if rawDetails := pyjson.Obj(obj.Get("details")); rawDetails != nil {
-				details := make(map[string]any, len(rawDetails.Keys()))
-				for _, k := range rawDetails.Keys() {
-					details[k] = rawDetails.Get(k)
-				}
-				inc.Details = details
-			}
-			incidents.Report(inc)
 		}
 		return pyjson.O("code", grammar.OK, "output", "ok"), nil
 	}
