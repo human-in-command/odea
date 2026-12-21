@@ -125,7 +125,7 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 	cookieHeaders := func(resp *http.Response) map[string]string {
 		t.Helper()
 		for _, c := range resp.Cookies() {
-			if c.Name == "odea_interface" {
+			if c.Name == "__Host-odea_interface" {
 				return map[string]string{"Cookie": c.String(), "X-Odea-Interface": "1"}
 			}
 		}

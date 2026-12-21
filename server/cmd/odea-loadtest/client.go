@@ -90,7 +90,7 @@ func extractOperatorCookie(hdrs http.Header) string {
 		if len(kv) != 2 {
 			continue
 		}
-		if (kv[0] == "__Host-odea_interface" || kv[0] == "odea_interface") && kv[1] != "" {
+		if kv[0] == "__Host-odea_interface" && kv[1] != "" {
 			return kv[1]
 		}
 	}
@@ -133,7 +133,7 @@ func (c *apiClient) ensureOperatorCookie(ctx context.Context, cfg config) (strin
 	}
 	ck := extractOperatorCookie(hdrs)
 	if ck == "" {
-		return "", errors.New("login succeeded but did not return odea_interface cookie")
+		return "", errors.New("login succeeded but did not return __Host-odea_interface cookie")
 	}
 	return ck, nil
 }

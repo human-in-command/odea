@@ -177,7 +177,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 
 	authMachineA := map[string]string{"X-Odea-Token": rawTokA}
 	authOperatorA := map[string]string{
-		"Cookie":           "odea_interface=" + setupRes.CookieToken,
+		"Cookie":           "__Host-odea_interface=" + setupRes.CookieToken,
 		"X-Odea-Interface": "1",
 	}
 

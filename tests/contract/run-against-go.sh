@@ -207,9 +207,8 @@ def extract_cookie(hdrs):
     for val in hdrs.get_all("Set-Cookie") or []:
         c = SimpleCookie()
         c.load(val)
-        for name in ("__Host-odea_interface", "odea_interface"):
-            if name in c and c[name].value:
-                return c[name].value
+        if "__Host-odea_interface" in c and c["__Host-odea_interface"].value:
+            return c["__Host-odea_interface"].value
     return ""
 
 op_cookie = extract_cookie(setup_hdrs)
@@ -224,7 +223,7 @@ if not op_cookie:
         raise SystemExit(f"login after setup failed: {st} {login_res}")
     op_cookie = extract_cookie(login_hdrs)
 if not op_cookie:
-    raise SystemExit("setup/login did not return odea_interface cookie")
+    raise SystemExit("setup/login did not return __Host-odea_interface cookie")
 
 st, enroll_res, _ = call(
     "POST",
@@ -242,7 +241,7 @@ st, approve_res, _ = call(
     f"/api/v3/admin/enrollments/{user_code}/approve",
     body={},
     headers={
-        "Cookie": f"odea_interface={op_cookie}",
+        "Cookie": f"__Host-odea_interface={op_cookie}",
         "X-Odea-Interface": "1",
     },
 )

@@ -156,12 +156,12 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 	}
 	var opCookie *http.Cookie
 	for _, c := range setupResp.Cookies() {
-		if c.Name == "odea_interface" {
+		if c.Name == "__Host-odea_interface" {
 			opCookie = c
 		}
 	}
 	if opCookie == nil {
-		t.Fatalf("missing odea_interface cookie")
+		t.Fatalf("missing __Host-odea_interface cookie")
 	}
 	var opID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM users WHERE login = 'operator-reas'`).Scan(&opID); err != nil {

@@ -149,7 +149,7 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	reqCtx, counter := dbtrace.WithCounter(ctx)
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/for-you", nil).WithContext(reqCtx)
 	req.RemoteAddr = "127.0.0.1:12345"
-	req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+	req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 	req.Header.Set("X-Odea-Interface", "1")
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, req)

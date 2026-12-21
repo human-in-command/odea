@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	authports "odea/server/internal/ports/auth"
 	"odea/shared/apiv3"
@@ -353,10 +352,8 @@ func onboardingBinaryURL(base, version, target string) string {
 // that this one is not for it yet, and waits.
 const otherMachines = "other machines"
 
-func isPublicOrigin(ip string) bool { return authapp.ClassifyOrigin(ip) == "public" }
-
 func extractCredentials(r *http.Request) authports.AuthCredentials {
-	c := httpx.ExtractCredentials(r, isPublicOrigin)
+	c := httpx.ExtractCredentials(r)
 	return authports.NewAuthCredentials(string(c.MachineToken), c.SessionRef, string(c.InterfaceCookie),
 		c.HasInterfaceHdr, string(c.GatewayToken), c.RemoteIP, c.UserAgent)
 }

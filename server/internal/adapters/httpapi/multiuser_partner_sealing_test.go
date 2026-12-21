@@ -228,7 +228,7 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("insert owner ui session: %v", err)
 	}
 	ownerHeaders := map[string]string{
-		"Cookie":           fmt.Sprintf("odea_interface=%s", ownerToken),
+		"Cookie":           fmt.Sprintf("__Host-odea_interface=%s", ownerToken),
 		"X-Odea-Interface": "1",
 	}
 
@@ -404,13 +404,13 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 	}
 	var partnerCookie string
 	for _, c := range accResp.Cookies() {
-		if c.Name == "odea_interface" && c.Value != "" {
+		if c.Name == "__Host-odea_interface" && c.Value != "" {
 			partnerCookie = c.Value
 			break
 		}
 	}
 	if partnerCookie == "" {
-		t.Fatalf("expected odea_interface cookie on invitation accept; cookies=%v body=%s", accResp.Cookies(), accRaw)
+		t.Fatalf("expected __Host-odea_interface cookie on invitation accept; cookies=%v body=%s", accResp.Cookies(), accRaw)
 	}
 	partnerUserMap, _ := accBody["user"].(map[string]any)
 	partnerUserID := int64(partnerUserMap["id"].(float64))
@@ -418,7 +418,7 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("unexpected partner user id=%d (owner=%d)", partnerUserID, owner.ID)
 	}
 	partnerHeaders := map[string]string{
-		"Cookie":           fmt.Sprintf("odea_interface=%s", partnerCookie),
+		"Cookie":           fmt.Sprintf("__Host-odea_interface=%s", partnerCookie),
 		"X-Odea-Interface": "1",
 	}
 
@@ -429,7 +429,7 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new sse request: %v", err)
 	}
-	sseReq.Header.Set("Cookie", fmt.Sprintf("odea_interface=%s", partnerCookie))
+	sseReq.Header.Set("Cookie", fmt.Sprintf("__Host-odea_interface=%s", partnerCookie))
 	sseResp, err := http.DefaultClient.Do(sseReq)
 	if err != nil {
 		t.Fatalf("open sse stream: %v", err)

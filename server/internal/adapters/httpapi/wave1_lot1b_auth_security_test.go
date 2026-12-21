@@ -212,7 +212,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("issue member ui session: %v", err)
 	}
-	memberCookies := []*http.Cookie{{Name: "odea_interface", Value: memberLoginRes.CookieToken}}
+	memberCookies := []*http.Cookie{{Name: "__Host-odea_interface", Value: memberLoginRes.CookieToken}}
 
 	// Helper to enroll a machine and return (token, machineID).
 	enrollMachine := func(name, account, kind string, replace bool) (string, int64) {

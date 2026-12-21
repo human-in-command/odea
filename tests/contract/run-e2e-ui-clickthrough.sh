@@ -200,9 +200,8 @@ def extract_cookie(hdrs):
     for val in hdrs.get_all("Set-Cookie") or []:
         c = SimpleCookie()
         c.load(val)
-        for name in ("__Host-odea_interface", "odea_interface"):
-            if name in c and c[name].value:
-                return c[name].value
+        if "__Host-odea_interface" in c and c["__Host-odea_interface"].value:
+            return c["__Host-odea_interface"].value
     return ""
 
 def make_png_4x4():
@@ -230,7 +229,7 @@ st, res, hdrs = call(
 assert st == 201, f"setup failed: {st} {res}"
 op_cookie = extract_cookie(hdrs)
 assert op_cookie, "missing operator cookie"
-op_hdrs = {"Cookie": f"odea_interface={op_cookie}", "X-Odea-Interface": "1"}
+op_hdrs = {"Cookie": f"__Host-odea_interface={op_cookie}", "X-Odea-Interface": "1"}
 
 # 2. Enroll 1 machine.
 st, enroll_res, _ = call("POST", "/api/v3/enroll", body={"machine": "workstation-1", "account": "admin"})

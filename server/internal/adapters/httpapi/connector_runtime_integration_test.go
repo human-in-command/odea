@@ -186,13 +186,13 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	}
 	var opCookie string
 	for _, ck := range setupResp.Cookies() {
-		if ck.Name == "odea_interface" {
+		if ck.Name == "__Host-odea_interface" {
 			opCookie = ck.Name + "=" + ck.Value
 		}
 	}
 	setupResp.Body.Close()
 	if opCookie == "" {
-		t.Fatal("missing odea_interface cookie")
+		t.Fatal("missing __Host-odea_interface cookie")
 	}
 
 	enr := client.mustJSON(http.MethodPost, "/api/v3/enroll", nil, map[string]any{
@@ -875,7 +875,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 			t.Fatalf("create second ui session: %v", err)
 		}
 		otherUIHeaders := map[string]string{
-			"Cookie":           "odea_interface=" + otherCookie,
+			"Cookie":           "__Host-odea_interface=" + otherCookie,
 			"X-Odea-Interface": "1",
 		}
 

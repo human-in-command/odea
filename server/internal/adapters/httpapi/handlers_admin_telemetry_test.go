@@ -114,7 +114,7 @@ func TestAdminTelemetryIntegration(t *testing.T) {
 		t.Fatalf("insert non-admin ui session: %v", err)
 	}
 	nonAdminHeaders := map[string]string{
-		"Cookie":           "odea_interface=" + nonAdminToken,
+		"Cookie":           "__Host-odea_interface=" + nonAdminToken,
 		"X-Odea-Interface": "1",
 	}
 

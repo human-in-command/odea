@@ -93,7 +93,7 @@ func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 	get := func(cookie, path string) map[string]any {
 		t.Helper()
 		req, _ := http.NewRequest(http.MethodGet, srv.URL+path, nil)
-		req.AddCookie(&http.Cookie{Name: "odea_interface", Value: cookie})
+		req.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 		req.Header.Set("X-Odea-Interface", "1")
 		resp, err := srv.Client().Do(req)
 		if err != nil {
@@ -121,7 +121,7 @@ func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 	}
 	var cookie string
 	for _, c := range setupResp.Cookies() {
-		if c.Name == "odea_interface" {
+		if c.Name == "__Host-odea_interface" {
 			cookie = c.Value
 		}
 	}

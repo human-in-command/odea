@@ -384,7 +384,7 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		`, hex.EncodeToString(sum[:]), userID, now, now.Add(24*time.Hour)); err != nil {
 			t.Fatalf("insert ui session: %v", err)
 		}
-		return []*http.Cookie{{Name: "odea_interface", Value: raw}}
+		return []*http.Cookie{{Name: "__Host-odea_interface", Value: raw}}
 	}
 
 	// Create userb (non-admin) and guestuser (guest member of usera's default team).
@@ -554,7 +554,7 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 			t.Fatalf("guest GET team thread status=%d body=%v, want 404", guestGetTeamResp.StatusCode, guestGetTeamBody)
 		}
 
-		// 5. X-Odea-Gateway header must take precedence over ambient browser odea_interface cookie.
+		// 5. X-Odea-Gateway header must take precedence over ambient browser __Host-odea_interface cookie.
 		gwCreateResp, gwCreateBody := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadAID), map[string]any{
 			"name": "external-reviewer",
 		}, uiHdr, userACookies)

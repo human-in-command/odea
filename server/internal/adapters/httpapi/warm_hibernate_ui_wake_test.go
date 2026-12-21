@@ -488,7 +488,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 		}
 	}
 
-	headers := map[string]string{"X-Odea-Interface": "1", "Cookie": "odea_interface=" + cookie}
+	headers := map[string]string{"X-Odea-Interface": "1", "Cookie": "__Host-odea_interface=" + cookie}
 
 	// Case 1: filing without any remark is silent and must not wake the
 	// hibernated handoff.
