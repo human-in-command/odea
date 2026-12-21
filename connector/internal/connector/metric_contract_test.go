@@ -48,7 +48,7 @@ func TestMeasureCarriesNature(t *testing.T) {
 		if m.Nature == nil || *m.Nature != cases.want {
 			t.Errorf("%s : nature %v, veut %q", cases.name, m.Nature, cases.want)
 		}
-		if v := m.View().Get("nature"); v != cases.want {
+		if v := m.View().Nature; v == nil || *v != cases.want {
 			t.Errorf("%s : vue nature %v", cases.name, v)
 		}
 	}

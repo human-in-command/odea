@@ -4,6 +4,7 @@
 package connector
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -17,7 +18,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/incidents"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -29,21 +29,33 @@ import (
 // constant: a demonstration can reduce it without waiting 10 minutes.
 var maxReportS = 10 * time.Minute
 
+// ActionResult is the typed result payload posted to
+// POST /api/v3/connector/actions/{action_id}/result.
+type ActionResult struct {
+	Status     string `json:"status"`
+	Detail     any    `json:"detail"`
+	ReasonCode string `json:"reason_code,omitempty"`
+	Data       any    `json:"data,omitempty"`
+}
+
+type terminateResultData struct {
+	Job any `json:"job"`
+}
+
 // AllowedFolder follows `dossier_permis`. A linked git worktree of a
 // repository that is itself allowed is allowed too, even under a hidden
 // folder (Claude Code keeps its own under `.claude/worktrees/`).
-func (c *Connector) AllowedFolder(folder any) (string, bool) {
-	d, est := folder.(string)
-	if !est {
+func (c *Connector) AllowedFolder(folder string) (string, bool) {
+	if folder == "" {
 		return "", false
 	}
-	if real, ok := c.allowedFolder(d); ok {
+	if real, ok := c.allowedFolder(folder); ok {
 		return real, true
 	}
-	if !filepath.IsAbs(d) { // `C:\…` too
+	if !filepath.IsAbs(folder) { // `C:\…` too
 		return "", false
 	}
-	return c.allowedWorktree(machine.RealPath(d))
+	return c.allowedWorktree(machine.RealPath(folder))
 }
 
 // allowedFolder: under an allowed root outside exclusions, or a declared
@@ -120,8 +132,8 @@ func (c *Connector) allowedWorktree(real string) (string, bool) {
 	return "", false
 }
 
-func result(status string, detail any) *pyjson.Object {
-	return pyjson.O("status", status, "detail", detail)
+func result(status string, detail any) *ActionResult {
+	return &ActionResult{Status: status, Detail: detail}
 }
 
 func reasonOf(e contract.State) string {
@@ -131,13 +143,13 @@ func reasonOf(e contract.State) string {
 	return "non"
 }
 
-func (c *Connector) repoPath(name string, repo any) string {
+func (c *Connector) repoPath(name string, repo json.RawMessage) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if repo == nil {
+	if rawIsNull(repo) {
 		return ""
 	}
-	return c.repos[name].paths[pyjson.Str(repo)]
+	return c.repos[name].paths[rawStr(repo)]
 }
 
 // declaredRepoPaths: the paths of the tool's declared repositories, so
@@ -155,7 +167,7 @@ func (c *Connector) declaredRepoPaths(name string) []string {
 	return out
 }
 
-func errorStatus(err error) (*pyjson.Object, bool) {
+func errorStatus(err error) (*ActionResult, bool) {
 	var r *contract.Refusal
 	var e *contract.Failure
 	switch {
@@ -199,60 +211,46 @@ func (c *Connector) rereadAfterNotApproved(id string) bool {
 }
 
 type decodedAction struct {
-	action *apiv3.Action
-	rawObj *pyjson.Object
+	idStr  string
+	idNum  int64
+	hasID  bool
+	typ    string
+	params ActionParameters
 }
 
-func (d decodedAction) fields() (idStr string, idNum int64, hasID bool, typ string, params *pyjson.Object) {
-	if d.action != nil {
-		idStr = strconv.FormatInt(d.action.ID, 10)
-		idNum = d.action.ID
-		hasID = d.action.ID > 0
-		typ = d.action.Type
-		if len(d.action.Parameters) > 0 {
-			if loaded, err := pyjson.Load(d.action.Parameters); err == nil {
-				params = pyjson.Obj(loaded)
-			}
-		}
-		if params == nil {
-			params = pyjson.New()
-		}
-		return idStr, idNum, hasID, typ, params
-	}
-	idStr = pyjson.Str(d.rawObj.Get("id"))
-	idNum, hasID = pyjson.Int(d.rawObj.Get("id"))
-	typ = pyjson.Str(d.rawObj.Get("type"))
-	params = pyjson.Obj(d.rawObj.Get("parameters"))
-	if params == nil {
-		params = pyjson.New()
-	}
-	return idStr, idNum, hasID, typ, params
+func (d decodedAction) fields() (idStr string, idNum int64, hasID bool, typ string, params ActionParameters) {
+	return d.idStr, d.idNum, d.hasID, d.typ, d.params
 }
 
-func (d decodedAction) pyObject() *pyjson.Object {
-	if d.rawObj != nil {
-		return d.rawObj
+func decodeActionParameters(raw json.RawMessage) ActionParameters {
+	if rawIsNull(raw) {
+		return ActionParameters{}
 	}
-	if d.action != nil {
-		return pyjson.O("id", d.action.ID)
-	}
-	return nil
+	var params ActionParameters
+	_ = json.Unmarshal(raw, &params)
+	return params
 }
 
 // Run follows `executer`: an Odea action → its result.
-func (c *Connector) Run(a *pyjson.Object) (*pyjson.Object, error) {
-	return c.runDecodedAction(decodedAction{rawObj: a})
+func (c *Connector) Run(a apiv3.Action) (*ActionResult, error) {
+	return c.runDecodedAction(decodedAction{
+		idStr:  strconv.FormatInt(a.ID, 10),
+		idNum:  a.ID,
+		hasID:  a.ID > 0,
+		typ:    a.Type,
+		params: decodeActionParameters(a.Parameters),
+	})
 }
 
-func (c *Connector) runDecodedAction(d decodedAction) (*pyjson.Object, error) {
+func (c *Connector) runDecodedAction(d decodedAction) (*ActionResult, error) {
 	idStr, idNum, hasID, typ, p := d.fields()
-	name, _ := p.Get("tool").(string)
+	name, _ := rawString(p.Tool)
 	o := c.tool(name)
 	if o == nil || !contract.Contains(c.ServedTools(), name) {
 		if c.ToolState(name) == "excluded" {
 			return rejectedByOwner(name), nil
 		}
-		return result("rejected", "tool "+pyjson.Str(p.Get("tool"))+" not served by this machine"), nil
+		return result("rejected", "tool "+rawStr(p.Tool)+" not served by this machine"), nil
 	}
 	if typ == CapBrowse {
 		return c.runBrowseAction(o, name, p)
@@ -271,17 +269,17 @@ func (c *Connector) runDecodedAction(d decodedAction) (*pyjson.Object, error) {
 	case CapEffort:
 		return runEffortAction(name, o, p)
 	default:
-		return c.runTerminateAction(d, idStr, name, e, oc, o, p)
+		return c.runTerminateAction(idStr, name, e, oc, o, p)
 	}
 }
 
-func (c *Connector) runBrowseAction(o contract.Tool, name string, p *pyjson.Object) (*pyjson.Object, error) {
+func (c *Connector) runBrowseAction(o contract.Tool, name string, p ActionParameters) (*ActionResult, error) {
 	r := c.Rules()
 	e := contract.CapabilitiesOf(c.Machine, contract.LevelMachine, contract.ScopeMachine, r)[CapBrowse]
 	if _, ok := e.(contract.Yes); !ok {
 		return result("unsupported", reasonOf(e)), nil
 	}
-	if pyjson.Truthy(p.Get("reread")) && c.Reread(true) {
+	if rawTruthy(p.Reread) && c.Reread(true) {
 		if err := c.Declare(); err != nil {
 			return nil, err
 		}
@@ -301,20 +299,20 @@ func (c *Connector) runBrowseAction(o contract.Tool, name string, p *pyjson.Obje
 			return machine.BrowserApproved(path, declared, base)
 		}
 	}
-	path, _ := p.Get("path").(string)
+	path, _ := rawString(p.Path)
 	tree, err := c.Machine.(contract.Browses).Browse(path, r, judge)
 	if err != nil {
-		if res, ok := errorStatus(err); ok && res.Get("status") == "rejected" {
+		if res, ok := errorStatus(err); ok && res.Status == "rejected" {
 			return res, nil
 		}
 		return nil, err
 	}
 	res := result("done", nil)
-	res.Set("data", treeView(tree))
+	res.Data = treeView(tree)
 	return res, nil
 }
 
-func launchOptionsFromConf(oc *config.ToolConfig) (env map[string]string, args []string, rc bool, bin string, errRes *pyjson.Object) {
+func launchOptionsFromConf(oc *config.ToolConfig) (env map[string]string, args []string, rc bool, bin string, errRes *ActionResult) {
 	if oc.ArgsRejected() {
 		return nil, nil, false, "", result("rejected", "args: expected a list of strings")
 	}
@@ -327,7 +325,7 @@ func launchOptionsFromConf(oc *config.ToolConfig) (env map[string]string, args [
 	return env, slices.Clone(oc.Args), rc, oc.Binary, nil
 }
 
-func (c *Connector) validateLaunchModel(idStr, name, provider, model string, o contract.Tool) *pyjson.Object {
+func (c *Connector) validateLaunchModel(idStr, name, provider, model string, o contract.Tool) *ActionResult {
 	if model == "" {
 		return nil
 	}
@@ -348,13 +346,13 @@ func (c *Connector) validateLaunchModel(idStr, name, provider, model string, o c
 	return nil
 }
 
-func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p *pyjson.Object) (*pyjson.Object, error) {
+func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p ActionParameters) (*ActionResult, error) {
 	path, refusal, err := c.launchFolder(name, e, p)
 	if refusal != nil || err != nil {
 		return refusal, err
 	}
 	if path == "" {
-		return result("rejected", "repository "+pyjson.Str(p.Get("repository"))+" not allowed on this machine"), nil
+		return result("rejected", "repository "+rawStr(p.Repository)+" not allowed on this machine"), nil
 	}
 	env, args, rc, bin, errRes := launchOptionsFromConf(oc)
 	if errRes != nil {
@@ -364,10 +362,10 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 	// read it as an omission), checked again against the catalogue of
 	// the moment: Odea validated it at the request, the catalogue may
 	// have changed since (like the roots: at both ends).
-	provider := strings.TrimSpace(strOr(p.Get("provider")))
-	accountKey := strings.TrimSpace(strOr(p.Get("account_key")))
-	accountType := strings.TrimSpace(strOr(p.Get("account_type")))
-	model := strings.TrimSpace(strOr(p.Get("model")))
+	provider := strings.TrimSpace(rawStrOrEmpty(p.Provider))
+	accountKey := strings.TrimSpace(rawStrOrEmpty(p.AccountKey))
+	accountType := strings.TrimSpace(rawStrOrEmpty(p.AccountType))
+	model := strings.TrimSpace(rawStrOrEmpty(p.Model))
 	if errRes := c.validateLaunchModel(idStr, name, provider, model, o); errRes != nil {
 		return errRes, nil
 	}
@@ -378,14 +376,14 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 			"session starts as full agent)", idStr, m))
 	}
 	requested := contract.Launch{
-		Folder: path, Name: strOr(p.Get("name")), Instruction: strOr(p.Get("instruction")), Role: strOr(p.Get("role")),
-		Repository: strings.TrimSpace(strOr(p.Get("repository"))),
+		Folder: path, Name: rawStrOrEmpty(p.Name), Instruction: rawStrOrEmpty(p.Instruction), Role: rawStrOrEmpty(p.Role),
+		Repository: strings.TrimSpace(rawStrOrEmpty(p.Repository)),
 		Permission: c.LaunchPermission(name), RemoteControl: rc,
 		Env: env, Args: args, Binary: bin, Model: model,
 		Reasoning:       requestedReasoning(p),
 		Isolation:       requestedIsolation(p),
-		Thread:          positiveInt(p.Get("thread_id")),
-		BriefMsg:        positiveInt(p.Get("brief_message_id")),
+		Thread:          positiveInt(p.ThreadID),
+		BriefMsg:        positiveInt(p.BriefMessageID),
 		Provider:        provider,
 		AccountKey:      accountKey,
 		AccountType:     accountType,
@@ -430,17 +428,17 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 		detail += " ; " + launched.Approval
 	}
 	res := result("done", detail)
-	res.Set("data", launchedData(launched))
+	res.Data = launchedData(launched)
 	return res, nil
 }
 
-func runEffortAction(name string, o contract.Tool, p *pyjson.Object) (*pyjson.Object, error) {
+func runEffortAction(name string, o contract.Tool, p ActionParameters) (*ActionResult, error) {
 	// change on the fly the reasoning level of a living session — the
 	// tool key designates the target, like the terminate outside spawn.
 	// The capability being "oui" (checked above), the tool implements
 	// the operation; its *Refusal/*Fail (conversation not held, turn in
 	// flight, level refused by the engine) come up as refuse/echoue.
-	key, _ := p.Get("session_key").(string)
+	key, _ := rawString(p.SessionKey)
 	if key == "" {
 		return result("rejected", "missing session_key: action does not specify target session"), nil
 	}
@@ -461,10 +459,10 @@ func runEffortAction(name string, o contract.Tool, p *pyjson.Object) (*pyjson.Ob
 	return result("done", "effort "+level+" set on "+key+" (effective on next turn)"), nil
 }
 
-func (c *Connector) runTerminateAction(d decodedAction, idStr, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p *pyjson.Object) (*pyjson.Object, error) {
-	if pyjson.Str(p.Get("mode")) == ModeOutsideLaunch {
+func (c *Connector) runTerminateAction(idStr, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p ActionParameters) (*ActionResult, error) {
+	if rawStr(p.Mode) == ModeOutsideLaunch {
 		yes, _ := e.(contract.Yes)
-		return c.terminateOutsideLaunch(d.pyObject(), p, name, o, yes)
+		return c.terminateOutsideLaunch(idStr, p, name, o, yes)
 	}
 	detail, err := c.terminateAfterFlush(name, o.(contract.Terminates), p, oc)
 	if err != nil {
@@ -474,11 +472,11 @@ func (c *Connector) runTerminateAction(d decodedAction, idStr, name string, e co
 		return nil, err
 	}
 	if c.AfterTerminate != nil {
-		if key, ok := p.Get("session_key").(string); ok && key != "" {
+		if key, ok := rawString(p.SessionKey); ok && key != "" {
 			c.AfterTerminate(name, key, "fin rendue par l'action "+idStr)
 		}
 	}
 	res := result("done", detail)
-	res.Set("data", pyjson.O("job", p.Get("job")))
+	res.Data = terminateResultData{Job: rawAny(p.Job)}
 	return res, nil
 }

@@ -13,7 +13,7 @@ import { lengthWarning } from '../composer/composer.js';
 import {
   completeDraft, connectedMachines, defaultToolChoice, folderApproval, machineForRepo, machineForTool,
   machineRepos, offeredTools, toolOrder,
-} from '../machines-pure.js';
+} from '../machines/machines-pure.js';
 import { modelSelectionRoleCards } from './model-selection-pure.js';
 import {
   detailOf, renderArbitrationUi, renderDescriptionModel, renderEffortUi, renderNote, renderPlaceUi, renderToolsGrid,

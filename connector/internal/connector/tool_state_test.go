@@ -5,23 +5,25 @@ import (
 	"testing"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
 // What the service knows about its tools, as lines for `odea etat` and the
 // final check of the installation.
 
-func nomadView() []any {
-	return []any{
-		pyjson.O("tool", "claude-code", "executable", "claude", "state", "confirmed", "installed", false,
-			"binary", nil, "configured_binary", nil, "version", nil,
-			"launch", pyjson.O("yes", false, "reason", "claude binary not found (connector PATH, or \"binary\" in its configuration)"),
-			"terminate", pyjson.O("yes", false, "reason", "claude binary not found")),
-		pyjson.O("tool", "zcode", "executable", "zcode", "state", "detected", "installed", true,
-			"binary", "/usr/local/bin/zcode", "configured_binary", nil, "version", "0.16.9",
-			"launch", pyjson.O("yes", false, "reason", ToConfirm),
-			"terminate", pyjson.O("yes", false, "reason", ToConfirm)),
+func nomadView() []ToolView {
+	return []ToolView{
+		{
+			Tool: "claude-code", Executable: s("claude"), State: "confirmed", Installed: false,
+			Launch:    ToolCapabilityView{Yes: false, Reason: "claude binary not found (connector PATH, or \"binary\" in its configuration)"},
+			Terminate: ToolCapabilityView{Yes: false, Reason: "claude binary not found"},
+		},
+		{
+			Tool: "zcode", Executable: s("zcode"), State: "detected", Installed: true,
+			Binary: s("/usr/local/bin/zcode"), Version: s("0.16.9"),
+			Launch:    ToolCapabilityView{Yes: false, Reason: ToConfirm},
+			Terminate: ToolCapabilityView{Yes: false, Reason: ToConfirm},
+		},
 	}
 }
 
@@ -52,9 +54,14 @@ func TestToolLinesGap(t *testing.T) {
 }
 
 func TestToolLinesAllYes(t *testing.T) {
-	v := []any{pyjson.O("tool", "claude-code", "executable", "claude", "state", "confirmed", "installed", true,
-		"binary", "/home/alice/.nvm/versions/node/v22.14.0/bin/claude", "configured_binary", "/home/alice/.nvm/versions/node/v22.14.0/bin/claude",
-		"version", "2.1.295", "launch", pyjson.O("yes", true), "terminate", pyjson.O("yes", true))}
+	v := []ToolView{{
+		Tool: "claude-code", Executable: s("claude"), State: "confirmed", Installed: true,
+		Binary:           s("/home/alice/.nvm/versions/node/v22.14.0/bin/claude"),
+		ConfiguredBinary: s("/home/alice/.nvm/versions/node/v22.14.0/bin/claude"),
+		Version:          s("2.1.295"),
+		Launch:           ToolCapabilityView{Yes: true},
+		Terminate:        ToolCapabilityView{Yes: true},
+	}}
 	l := strings.Join(ToolLines(v, func(string) string { return "" }), "\n")
 	if !strings.Contains(l, "claude-code 2.1.295 (confirmed): /home/alice/.nvm/versions/node/v22.14.0/bin/claude (config.json)") ||
 		!strings.Contains(l, "spawn: yes · terminate: yes") || strings.Contains(l, "mismatch") {
@@ -75,8 +82,11 @@ func TestFinalVerification(t *testing.T) {
 		strings.Contains(j, "zcode") {
 		t.Fatalf("seuls les outils retenus : %s", j)
 	}
-	v := []any{pyjson.O("tool", "claude-code", "state", "confirmed", "installed", true,
-		"launch", pyjson.O("yes", true), "terminate", pyjson.O("yes", true))}
+	v := []ToolView{{
+		Tool: "claude-code", State: "confirmed", Installed: true,
+		Launch:    ToolCapabilityView{Yes: true},
+		Terminate: ToolCapabilityView{Yes: true},
+	}}
 	ok, l = VerifyCapabilities(v, map[string]bool{"claude-code": true})
 	if !ok || !strings.Contains(strings.Join(l, ""), "claude-code: spawn yes, terminate yes") {
 		t.Fatalf("%v %v", ok, l)
@@ -88,12 +98,17 @@ func TestFinalVerification(t *testing.T) {
 
 	// Non-launcher tools (can_launch == false) emit an observation-only line
 	// and never fail installation verification.
-	obsView := []any{
-		pyjson.O("tool", "claude-code", "state", "confirmed", "installed", true, "can_launch", true,
-			"launch", pyjson.O("yes", true, "kind", "yes"), "terminate", pyjson.O("yes", true, "kind", "yes")),
-		pyjson.O("tool", "cursor-ide", "state", "confirmed", "installed", true, "can_launch", false,
-			"launch", pyjson.O("yes", false, "kind", "unsupported", "reason", "adapter cursor-ide does not implement lancer()"),
-			"terminate", pyjson.O("yes", false, "kind", "unsupported", "reason", "adapter cursor-ide does not implement terminer()")),
+	obsView := []ToolView{
+		{
+			Tool: "claude-code", State: "confirmed", Installed: true, CanLaunch: b(true),
+			Launch:    ToolCapabilityView{Yes: true, Kind: "yes"},
+			Terminate: ToolCapabilityView{Yes: true, Kind: "yes"},
+		},
+		{
+			Tool: "cursor-ide", State: "confirmed", Installed: true, CanLaunch: b(false),
+			Launch:    ToolCapabilityView{Yes: false, Kind: "unsupported", Reason: "adapter cursor-ide does not implement lancer()"},
+			Terminate: ToolCapabilityView{Yes: false, Kind: "unsupported", Reason: "adapter cursor-ide does not implement terminer()"},
+		},
 	}
 	ok, l = VerifyCapabilities(obsView, map[string]bool{"claude-code": true, "cursor-ide": true})
 	if !ok {
@@ -105,13 +120,58 @@ func TestFinalVerification(t *testing.T) {
 }
 
 func TestCapabilityViewKind(t *testing.T) {
-	if got := capabilityView(contract.Yes{}); got.Get("kind") != "yes" {
-		t.Fatalf("Yes kind = %v, want yes", got.Get("kind"))
+	if got := capabilityView(contract.Yes{}); got.Kind != "yes" {
+		t.Fatalf("Yes kind = %v, want yes", got.Kind)
 	}
-	if got := capabilityView(contract.No{Reason: ToConfirm, Kind: apiv3.CapabilityUnavailable}); got.Get("kind") != "unavailable" {
-		t.Fatalf("No unavailable kind = %v, want unavailable", got.Get("kind"))
+	if got := capabilityView(contract.No{Reason: ToConfirm, Kind: apiv3.CapabilityUnavailable}); got.Kind != "unavailable" {
+		t.Fatalf("No unavailable kind = %v, want unavailable", got.Kind)
 	}
-	if got := capabilityView(contract.No{Reason: "not implemented"}); got.Get("kind") != "unsupported" {
-		t.Fatalf("No default kind = %v, want unsupported", got.Get("kind"))
+	if got := capabilityView(contract.No{Reason: "not implemented"}); got.Kind != "unsupported" {
+		t.Fatalf("No default kind = %v, want unsupported", got.Kind)
+	}
+}
+
+func TestToolsFromResponseAndToolLinesTolerance(t *testing.T) {
+	if got := ToolsFromResponse(nil); got != nil {
+		t.Fatalf("ToolsFromResponse(nil) = %v, want nil", got)
+	}
+	raw := []any{
+		map[string]any{
+			"tool":              "claude-code",
+			"executable":        nil,
+			"state":             "confirmed",
+			"installed":         true,
+			"binary":            nil,
+			"configured_binary": nil,
+			"version":           nil,
+			"compatibility":     nil,
+			"launch":            map[string]any{"yes": true, "kind": "yes"},
+			"terminate":         map[string]any{"yes": true, "kind": "yes"},
+			"extra":             "ignored",
+		},
+		map[string]any{
+			"tool":       "cursor-ide",
+			"state":      "confirmed",
+			"installed":  true,
+			"can_launch": false,
+			"launch":     map[string]any{"yes": false, "kind": "unsupported", "reason": "no launch"},
+			"terminate":  map[string]any{"yes": false, "kind": "unsupported", "reason": "no term"},
+		},
+	}
+	view := ToolsFromResponse(raw)
+	lines := strings.Join(ToolLines(view, func(string) string { return "/usr/bin/claude" }), "\n")
+	if !strings.Contains(lines, "claude-code (confirmed): binary not found by the service") ||
+		!strings.Contains(lines, "spawn: yes · terminate: yes") ||
+		strings.Contains(lines, "mismatch:") {
+		t.Fatalf("unexpected ToolLines output:\n%s", lines)
+	}
+	ok, verifyLines := VerifyCapabilities(view, map[string]bool{"claude-code": true, "cursor-ide": true})
+	if !ok {
+		t.Fatalf("expected VerifyCapabilities ok=true, got %v", verifyLines)
+	}
+	joined := strings.Join(verifyLines, "\n")
+	if !strings.Contains(joined, "claude-code: spawn yes, terminate yes") ||
+		!strings.Contains(joined, "cursor-ide: observation only") {
+		t.Fatalf("unexpected VerifyCapabilities output:\n%s", joined)
 	}
 }

@@ -1,6 +1,7 @@
 package connector
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -86,16 +87,17 @@ func TestChoicesAndRules(t *testing.T) {
 // not make a send.
 func TestMeasuredAtInSend(t *testing.T) {
 	m := &Metrics{ContextUsed: i(870000), MeasuredAt: s("2026-10-03T23:42:53.765Z")}
-	if got := pyjson.Str(m.View().Get("measured_for")); got != "2026-10-03T23:42:53.765Z" {
-		t.Errorf("mesure_du : %s", got)
+	v := m.View()
+	if v.MeasuredFor == nil || *v.MeasuredFor != "2026-10-03T23:42:53.765Z" {
+		t.Errorf("mesure_du : %v", v.MeasuredFor)
 	}
-	if got := pyjson.Str(m.View().Get("context_used")); got != "870000" {
-		t.Errorf("contexte_utilise : %s", got)
+	if v.ContextUsed == nil || *v.ContextUsed != 870000 {
+		t.Errorf("contexte_utilise : %v", v.ContextUsed)
 	}
 	if (&Metrics{MeasuredAt: s("2026-10-03T23:42:53.765Z")}).empty() {
 		t.Error("une date seule reste une mesure vide : rien à envoyer")
 	}
-	if (&Metrics{ContextUsed: i(1)}).View().Has("measured_for") {
+	if (&Metrics{ContextUsed: i(1)}).View().MeasuredFor != nil {
 		t.Error("sans date, le champ est absent")
 	}
 }
@@ -104,10 +106,11 @@ func TestMeasuredAtInSend(t *testing.T) {
 // makes a send.
 func TestReasoningInSend(t *testing.T) {
 	m := &Metrics{Model: s("GLM-5.3"), Reasoning: s("max")}
-	if got := pyjson.Str(m.View().Get("reasoning")); got != "max" {
-		t.Errorf("raisonnement : %s", got)
+	v := m.View()
+	if v.Reasoning == nil || *v.Reasoning != "max" {
+		t.Errorf("raisonnement : %v", v.Reasoning)
 	}
-	if (&Metrics{Model: s("GLM-5.3")}).View().Has("reasoning") {
+	if (&Metrics{Model: s("GLM-5.3")}).View().Reasoning != nil {
 		t.Error("non mesuré, le champ est absent")
 	}
 	if (&Metrics{Reasoning: s("max")}).empty() {
@@ -127,11 +130,12 @@ func TestRequestedReasoning(t *testing.T) {
 	cases := map[any]string{"max": "max", " high ": "high", "x-high_2": "x-high_2", nil: "", "": "",
 		"a b": "", "--model": "", 3: "", strings.Repeat("a", 41): ""}
 	for v, expected := range cases {
-		if got := requestedReasoning(pyjson.O("reasoning", v)); got != expected {
+		raw, _ := json.Marshal(v)
+		if got := requestedReasoning(ActionParameters{Reasoning: raw}); got != expected {
 			t.Errorf("%v : %q, attendu %q", v, got, expected)
 		}
 	}
-	if requestedReasoning(pyjson.O()) != "" {
+	if requestedReasoning(ActionParameters{}) != "" {
 		t.Error("absent : le défaut")
 	}
 }
@@ -142,11 +146,12 @@ func TestRequestedIsolation(t *testing.T) {
 	cases := map[any]string{"worktree": "worktree", " worktree ": "worktree", "aucune": "", "": "", nil: "",
 		"autre": "", 3: ""}
 	for v, expected := range cases {
-		if got := requestedIsolation(pyjson.O("isolation", v)); got != expected {
+		raw, _ := json.Marshal(v)
+		if got := requestedIsolation(ActionParameters{Isolation: raw}); got != expected {
 			t.Errorf("%v : %q, attendu %q", v, got, expected)
 		}
 	}
-	if requestedIsolation(pyjson.O()) != "" {
+	if requestedIsolation(ActionParameters{}) != "" {
 		t.Error("absent : sur le dépôt")
 	}
 }
@@ -167,7 +172,16 @@ func TestLocalDetectionUsesEnglishKeys(t *testing.T) {
 		installations: map[string]*contract.Installation{},
 		repos:         map[string]repos{},
 	}
-	d := LocalDetection(c)
+	det := LocalDetection(c)
+	raw, err := json.Marshal(det)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := pyjson.Load(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := pyjson.Obj(loaded)
 	for _, key := range []string{"system", "machine_adapter", "machine", "inventory", "installations", "sessions", "accounts"} {
 		if !d.Has(key) {
 			t.Fatalf("missing top-level key %q in LocalDetection: %s", key, pyjson.Dumps(d, -1))

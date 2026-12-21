@@ -19,7 +19,7 @@ import { t as tr } from '../i18n/i18n.js';
 import { ago, h } from '../core/core.js';
 import { modelPill } from '../participants/model-pure.js';
 import { toolDisplayName } from '../core/outils.js';
-import { toolIcon } from '../tool-icons.js';
+import { toolIcon } from '../machines/tool-icons.js';
 import {
   MEASURE_META,
   formatMeasureDisplay,

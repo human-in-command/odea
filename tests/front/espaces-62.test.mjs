@@ -22,8 +22,8 @@ const REPOS_JS = [
 ].join('\n');
 const FILTER_JS = readFileSync(new URL('../../web/js/core/context-filter.js', import.meta.url), 'utf8');
 const MACHINES_JS = [
-  readFileSync(new URL('../../web/js/machines.js', import.meta.url), 'utf8'),
-  readFileSync(new URL('../../web/js/machines-inventory.js', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../web/js/machines/machines.js', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../web/js/machines/machines-inventory.js', import.meta.url), 'utf8'),
 ].join('\n');
 
 const SPACES = [

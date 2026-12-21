@@ -18,7 +18,7 @@ import {
   agentName, approvalBody, approvalRequested, connectedMachineBlockerLine, filterCards, footerText,
   inviteCards as cardsGuest, launchSentence, missingRefusal, noSessionFold,
   sessionInitials, splitSessionsByRepo,
-} from '../machines-pure.js';
+} from '../machines/machines-pure.js';
 import { exhaustedRefusal } from './participant-picker-models.js';
 import { launchRefusalText } from './spawn-refusal-pure.js';
 

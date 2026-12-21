@@ -5,14 +5,46 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
+
+// ActionParameters holds the typed JSON fields decoded from an action's
+// parameters object, preserving tolerance for missing, null, or legacy-typed
+// scalar inputs.
+type ActionParameters struct {
+	Tool           json.RawMessage `json:"tool"`
+	Folder         json.RawMessage `json:"folder"`
+	Repository     json.RawMessage `json:"repository"`
+	Starter        json.RawMessage `json:"starter"`
+	Path           json.RawMessage `json:"path"`
+	Reread         json.RawMessage `json:"reread"`
+	Provider       json.RawMessage `json:"provider"`
+	AccountKey     json.RawMessage `json:"account_key"`
+	AccountType    json.RawMessage `json:"account_type"`
+	Model          json.RawMessage `json:"model"`
+	Mode           json.RawMessage `json:"mode"`
+	Name           json.RawMessage `json:"name"`
+	Instruction    json.RawMessage `json:"instruction"`
+	Role           json.RawMessage `json:"role"`
+	Reasoning      json.RawMessage `json:"reasoning"`
+	Isolation      json.RawMessage `json:"isolation"`
+	ThreadID       json.RawMessage `json:"thread_id"`
+	BriefMessageID json.RawMessage `json:"brief_message_id"`
+	SessionKey     json.RawMessage `json:"session_key"`
+	SessionID      json.RawMessage `json:"session_id"`
+	Job            json.RawMessage `json:"job"`
+	WithoutSession json.RawMessage `json:"without_session"`
+	Via            json.RawMessage `json:"via"`
+	PID            json.RawMessage `json:"pid"`
+	Cwd            json.RawMessage `json:"cwd"`
+	Code           json.RawMessage `json:"code"`
+}
 
 // reLevel: a reasoning level ("max", "high", "xhigh"…).
 var reLevel = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
@@ -21,8 +53,8 @@ var reLevel = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 // `reasoning`, set by Odea for a successor: that of the old one); "" —
 // absent, null or malformed —: the tool's default. The tool validates it
 // against what the model serves.
-func requestedReasoning(p *pyjson.Object) string {
-	v, ok := p.Get("reasoning").(string)
+func requestedReasoning(p ActionParameters) string {
+	v, ok := rawString(p.Reasoning)
 	if !ok {
 		return ""
 	}
@@ -36,8 +68,8 @@ func requestedReasoning(p *pyjson.Object) string {
 // requestedIsolation: the isolation requested at spawn (parameter
 // `isolation`, set by Odea) — "worktree" or "" (none: the default, absent,
 // null or malformed).
-func requestedIsolation(p *pyjson.Object) string {
-	if v, ok := p.Get("isolation").(string); ok && strings.TrimSpace(v) == "worktree" {
+func requestedIsolation(p ActionParameters) string {
+	if v, ok := rawString(p.Isolation); ok && strings.TrimSpace(v) == "worktree" {
 		return "worktree"
 	}
 	return ""
@@ -45,11 +77,8 @@ func requestedIsolation(p *pyjson.Object) string {
 
 // positiveInt: a number (thread, message) of the parameters; 0: absent,
 // null or unreadable.
-func positiveInt(v any) int64 {
-	if _, b := v.(bool); b {
-		return 0
-	}
-	if n, ok := pyjson.Int(v); ok && n > 0 {
+func positiveInt(v json.RawMessage) int64 {
+	if n, ok := rawInt64(v); ok && n > 0 {
 		return n
 	}
 	return 0
@@ -58,12 +87,11 @@ func positiveInt(v any) int64 {
 // ignoredMode: the `mode` parameter of a spawn coming from a server from
 // before modes were removed, for the log ("": absent, null or empty). It
 // never goes to the tool.
-func ignoredMode(p *pyjson.Object) string {
-	v := p.Get("mode")
-	if v == nil {
+func ignoredMode(p ActionParameters) string {
+	if rawIsNull(p.Mode) {
 		return ""
 	}
-	if m, ok := v.(string); ok {
+	if m, ok := rawString(p.Mode); ok {
 		if m = strings.TrimSpace(m); m != "" {
 			return fmt.Sprintf("%q", contract.Truncate(m, 40))
 		}
@@ -71,9 +99,6 @@ func ignoredMode(p *pyjson.Object) string {
 	}
 	return "unreadable"
 }
-
-// strOr: `str(v or "")`.
-func strOr(v any) string { return pyjson.Str(pyjson.Or(v, "")) }
 
 // catalogModelFor checks whether model is in the tool's catalog, preferring
 // MultiAccountCatalog when provider is set and falling back to ModelCatalog.
@@ -158,25 +183,57 @@ func decodeTypedConnectorActions(raw []byte) (cfgVersion any, hasCfgVersion bool
 	actions = make([]decodedAction, len(resp.Actions))
 	for i := range resp.Actions {
 		act := resp.Actions[i]
-		actions[i] = decodedAction{action: &act}
+		actions[i] = decodedAction{
+			idStr:  strconv.FormatInt(act.ID, 10),
+			idNum:  act.ID,
+			hasID:  act.ID > 0,
+			typ:    act.Type,
+			params: decodeActionParameters(act.Parameters),
+		}
 	}
 	return cfgVersion, hasCfgVersion, servedVersion, actions, true
 }
 
+type rawConnectorAction struct {
+	ID         json.RawMessage `json:"id"`
+	Type       json.RawMessage `json:"type"`
+	Parameters json.RawMessage `json:"parameters"`
+}
+
+type rawConnectorActionsResponse struct {
+	Actions       []rawConnectorAction `json:"actions"`
+	Configuration json.RawMessage      `json:"configuration"`
+	ServedVersion json.RawMessage      `json:"served_version"`
+}
+
 func decodeConnectorActionsResponse(raw []byte, rep any) (cfgVersion any, hasCfgVersion bool, servedVersion string, actions []decodedAction) {
-	if cfg, hasCfg, served, acts, ok := decodeTypedConnectorActions(raw); ok {
+	payload := marshalRawFallback(raw, rep)
+	if cfg, hasCfg, served, acts, ok := decodeTypedConnectorActions(payload); ok {
 		return cfg, hasCfg, served, acts
 	}
-	ro := pyjson.Obj(rep)
-	if v := ro.Get("configuration"); pyjson.Truthy(v) {
-		cfgVersion = v
+	if len(payload) == 0 {
+		return nil, false, "", nil
+	}
+	var resp rawConnectorActionsResponse
+	if json.Unmarshal(payload, &resp) != nil {
+		return nil, false, "", nil
+	}
+	if rawTruthy(resp.Configuration) {
+		cfgVersion = rawAny(resp.Configuration)
 		hasCfgVersion = true
 	}
-	if v := ro.Get("served_version"); v != nil {
-		servedVersion = pyjson.Str(v)
+	if !rawIsNull(resp.ServedVersion) {
+		servedVersion = rawStr(resp.ServedVersion)
 	}
-	for _, x := range pyjson.List(ro.Get("actions")) {
-		actions = append(actions, decodedAction{rawObj: pyjson.Obj(x)})
+	for _, a := range resp.Actions {
+		idNum, hasID := rawInt64(a.ID)
+		actions = append(actions, decodedAction{
+			idStr:  rawStr(a.ID),
+			idNum:  idNum,
+			hasID:  hasID,
+			typ:    rawStr(a.Type),
+			params: decodeActionParameters(a.Parameters),
+		})
 	}
 	return cfgVersion, hasCfgVersion, servedVersion, actions
 }
@@ -192,7 +249,7 @@ func decodeConnectorActionResultResponse(raw []byte) (apiv3.ConnectorActionResul
 	return resp, true
 }
 
-func runOnDecoded(c *Connector, d decodedAction) (res *pyjson.Object) {
+func runOnDecoded(c *Connector, d decodedAction) (res *ActionResult) {
 	defer func() {
 		if r := recover(); r != nil {
 			res = result("failed", fmt.Sprintf("%T", r))
@@ -227,16 +284,22 @@ func (c *Connector) handleDecodedAction(d decodedAction) {
 	}()
 	c.Journal(fmt.Sprintf("action %s %s", id, typ))
 	res := runOnDecoded(c, d)
-	c.Journal(fmt.Sprintf("action %s : %s %s", id, pyjson.Str(res.Get("status")), journalDetail(res)))
+	c.Journal(fmt.Sprintf("action %s : %s %s", id, res.Status, journalDetail(res)))
 	c.reportAction(id, res)
 	c.WakeSessions(true)
 }
 
 // journalDetail: the detail of a result, for the log; a failure in a few
 // words.
-func journalDetail(res *pyjson.Object) string {
-	detail := pyjson.Str(pyjson.Or(res.Get("detail"), ""))
-	if pyjson.Str(res.Get("status")) == "failed" && detail != "" {
+func journalDetail(res *ActionResult) string {
+	if res == nil {
+		return ""
+	}
+	detail := ""
+	if res.Detail != nil {
+		detail = anyStr(res.Detail)
+	}
+	if res.Status == "failed" && detail != "" {
 		return contract.JournalCause(detail)
 	}
 	return detail
@@ -246,7 +309,7 @@ func journalDetail(res *pyjson.Object) string {
 // increasing back-off (like Loop) until it succeeds — the action is ours
 // alone as long as it is `en_cours`; abandoning it at the first network
 // failure would leave it en_cours forever.
-func (c *Connector) reportAction(id string, res *pyjson.Object) {
+func (c *Connector) reportAction(id string, res *ActionResult) {
 	pause := time.Second
 	start := time.Now()
 	for {

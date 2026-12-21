@@ -8,6 +8,8 @@ package main
 // lines (`log`) are the daemon's journal: out of this scope, they stay.
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -20,7 +22,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/reaper"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
@@ -112,6 +113,16 @@ func readOptions(argv []string) connectorOptions {
 	return o
 }
 
+func writeDetectJSON(output io.Writer, v any) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetIndent("", " ")
+	enc.SetEscapeHTML(false)
+	if enc.Encode(v) == nil {
+		_, _ = output.Write(buf.Bytes())
+	}
+}
+
 // runStateDetect: `odea state --detect [--measure-local]`, read only,
 // without Odea: the JSON of `odea connector --detect`.
 func runStateDetect(m contract.Machine, o connectorOptions, output io.Writer) int {
@@ -134,15 +145,16 @@ func runStateDetect(m contract.Machine, o connectorOptions, output io.Writer) in
 			_, _ = fmt.Fprintf(output, "refusal odea: %v\n", err)
 			return grammar.UNREACHABLE
 		}
-		fmt.Fprintln(output, pyjson.Dumps(d, 1))
+		writeDetectJSON(output, d)
 		return 0
 	}
 	c := connector.New(conf, "", m, journal)
-	var d any = connector.LocalDetection(c)
+	det := connector.LocalDetection(c)
+	var d any = det
 	if o.measureLocal {
-		d = pyjson.Obj(d).Get("sessions")
+		d = det.Sessions
 	}
-	fmt.Fprintln(output, pyjson.Dumps(d, 1))
+	writeDetectJSON(output, d)
 	return 0
 }
 

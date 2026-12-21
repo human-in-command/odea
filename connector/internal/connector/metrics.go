@@ -7,8 +7,32 @@ import (
 	"math"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
+
+// MetricsView is the typed JSON wire form of Metrics.
+type MetricsView struct {
+	ContextUsed *int64  `json:"context_used,omitempty"`
+	ContextMax  *int64  `json:"context_max,omitempty"`
+	Model       *string `json:"model,omitempty"`
+	InTurn      *bool   `json:"in_turn,omitempty"`
+	MeasuredFor *string `json:"measured_for,omitempty"`
+	Reasoning   *string `json:"reasoning,omitempty"`
+	Nature      *string `json:"nature,omitempty"`
+	State       *string `json:"state,omitempty"`
+	Reason      *string `json:"reason,omitempty"`
+}
+
+// ItemView is the typed JSON wire form of Item.
+type ItemView struct {
+	SessionID    any                            `json:"session_id"`
+	Tool         string                         `json:"tool"`
+	Contract     int                            `json:"contract"`
+	Version      *string                        `json:"version"`
+	Present      *OrderedMap[PresentCapability] `json:"present"`
+	Missing      *OrderedMap[string]            `json:"missing"`
+	MissingKinds *OrderedMap[string]            `json:"missing_kinds,omitempty"`
+	Metrics      *MetricsView                   `json:"metrics"`
+}
 
 // Metrics: the measurement of a session (absent fields: nil).
 type Metrics struct {
@@ -43,39 +67,21 @@ func BoundReason(r string) string {
 }
 
 // View: the sent form, in the order of the Python.
-func (m *Metrics) View() *pyjson.Object {
-	o := pyjson.New()
+func (m *Metrics) View() *MetricsView {
 	if m == nil {
-		return o
+		return &MetricsView{}
 	}
-	if m.ContextUsed != nil {
-		o.Set("context_used", *m.ContextUsed)
+	return &MetricsView{
+		ContextUsed: m.ContextUsed,
+		ContextMax:  m.ContextMax,
+		Model:       m.Model,
+		InTurn:      m.InTurn,
+		MeasuredFor: m.MeasuredAt,
+		Reasoning:   m.Reasoning,
+		Nature:      m.Nature,
+		State:       m.State,
+		Reason:      m.Reason,
 	}
-	if m.ContextMax != nil {
-		o.Set("context_max", *m.ContextMax)
-	}
-	if m.Model != nil {
-		o.Set("model", *m.Model)
-	}
-	if m.InTurn != nil {
-		o.Set("in_turn", *m.InTurn)
-	}
-	if m.MeasuredAt != nil {
-		o.Set("measured_for", *m.MeasuredAt)
-	}
-	if m.Reasoning != nil {
-		o.Set("reasoning", *m.Reasoning)
-	}
-	if m.Nature != nil {
-		o.Set("nature", *m.Nature)
-	}
-	if m.State != nil {
-		o.Set("state", *m.State)
-	}
-	if m.Reason != nil {
-		o.Set("reason", *m.Reason)
-	}
-	return o
 }
 
 func egS(a, b *string) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
@@ -119,27 +125,29 @@ type Item struct {
 	SessionID    any
 	Tool         string
 	Version      string
-	Present      *pyjson.Object
-	Missing      *pyjson.Object
-	MissingKinds *pyjson.Object
+	Present      *OrderedMap[PresentCapability]
+	Missing      *OrderedMap[string]
+	MissingKinds *OrderedMap[string]
 	Metrics      *Metrics
 	// Activity: sent apart, by PUT /api/v3/connector/activity.
 	Activity *SessionActivity
 }
 
 // View: the sent form.
-func (e *Item) View() *pyjson.Object {
-	var v any
-	if e.Version != "" {
-		v = e.Version
+func (e *Item) View() *ItemView {
+	out := &ItemView{
+		SessionID: e.SessionID,
+		Tool:      e.Tool,
+		Contract:  contract.CONTRACT,
+		Version:   textOrNonePtr(e.Version),
+		Present:   e.Present,
+		Missing:   e.Missing,
+		Metrics:   e.Metrics.View(),
 	}
-	o := pyjson.O("session_id", e.SessionID, "tool", e.Tool, "contract", contract.CONTRACT, "version", v,
-		"present", e.Present, "missing", e.Missing)
-	if e.MissingKinds != nil && len(e.MissingKinds.Keys()) > 0 {
-		o.Set("missing_kinds", e.MissingKinds)
+	if e.MissingKinds != nil && e.MissingKinds.Len() > 0 {
+		out.MissingKinds = e.MissingKinds
 	}
-	o.Set("metrics", e.Metrics.View())
-	return o
+	return out
 }
 
 // ToRepeat follows `a_redire` (pure).
@@ -147,9 +155,9 @@ func ToRepeat(lastOne *Item, fresh *Item, sinceS float64) bool {
 	if lastOne == nil || sinceS >= RepeatS {
 		return true
 	}
-	if pyjson.Dumps(lastOne.Present, -1) != pyjson.Dumps(fresh.Present, -1) ||
-		pyjson.Dumps(lastOne.Missing, -1) != pyjson.Dumps(fresh.Missing, -1) ||
-		pyjson.Dumps(lastOne.MissingKinds, -1) != pyjson.Dumps(fresh.MissingKinds, -1) ||
+	if !orderedEqualJSON(lastOne.Present, fresh.Present) ||
+		!orderedEqualJSON(lastOne.Missing, fresh.Missing) ||
+		!orderedEqualJSON(lastOne.MissingKinds, fresh.MissingKinds) ||
 		lastOne.Version != fresh.Version {
 		return true
 	}

@@ -1,6 +1,7 @@
 package connector
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/claude"
 	"odea/connector/internal/tools/opencode"
+	"odea/shared/apiv3"
 )
 
 type stubMultiAccountTool struct {
@@ -153,7 +155,15 @@ func TestDeclarationEmitsAccountsWithCatalogAndLocalMetadata(t *testing.T) {
 	}
 
 	body := c.DeclarationBody()
-	insts := pyjson.List(body.Get("installations"))
+	rawBody, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loadedBody, err := pyjson.Load(rawBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	insts := pyjson.List(pyjson.Obj(loadedBody).Get("installations"))
 	if len(insts) != 1 {
 		t.Fatalf("got %d installations, want 1", len(insts))
 	}
@@ -261,26 +271,26 @@ func TestLaunchActionForwardsProviderAccountAndColdStartMargin(t *testing.T) {
 		rules: &contract.Rules{Roots: []string{root}},
 	}
 
-	action := pyjson.O(
-		"id", int64(77),
-		"type", CapLaunch,
-		"parameters", pyjson.O(
-			"tool", "opencode",
-			"repository", "demo",
-			"name", "worker",
-			"instruction", "hello",
-			"model", "local/coder-32b",
-			"provider", "local",
-			"account_key", "local:gpu0",
-			"account_type", "local",
-		),
-	)
+	action := apiv3.Action{
+		ID:   77,
+		Type: CapLaunch,
+		Parameters: json.RawMessage(`{
+			"tool": "opencode",
+			"repository": "demo",
+			"name": "worker",
+			"instruction": "hello",
+			"model": "local/coder-32b",
+			"provider": "local",
+			"account_key": "local:gpu0",
+			"account_type": "local"
+		}`),
+	}
 	res, err := c.Run(action)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if pyjson.Str(res.Get("status")) != "done" {
-		t.Fatalf("expected done, got %v", res)
+	if res.Status != "done" {
+		t.Fatalf("expected done, got %+v", res)
 	}
 	got := ocStub.lastLaunch
 	if got.Provider != "local" || got.AccountKey != "local:gpu0" || got.AccountType != "local" {

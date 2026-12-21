@@ -1,5 +1,5 @@
 /* ===== Tools & capabilities and individual tool sheet (#728, Lot 3) =====
-   /machines/tools (.tc-page) and /machines/tools/<tool> (.ts), drawn by js/tool-sheet.js.
+   /machines/tools (.tc-page) and /machines/tools/<tool> (.ts), drawn by js/machines/tool-sheet.js.
    Zero decorative icons, zero spheres. Theme CSS tokens only (WCAG >= 4.5:1 light & dark). */
 
 #view-postes .tool-page { max-width: 1180px; margin: 0 auto; color: var(--text); }

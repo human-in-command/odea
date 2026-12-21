@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { machineReadFailed } from '../../web/js/machines-pure.js';
+import { machineReadFailed } from '../../web/js/machines/machines-pure.js';
 import { QUOTA_ABSENT_CODES, isNoRecentRateLimit } from '../../web/js/plans/plan-metering.js';
 
 test('an account with no quota to read is not reported as failed', () => {

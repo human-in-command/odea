@@ -1,0 +1,119 @@
+package connector
+
+import "encoding/json"
+
+// PresentCapability describes a supported capability in an ordered declaration.
+type PresentCapability struct {
+	Via         string   `json:"via"`
+	Reliability string   `json:"reliability"`
+	Precision   string   `json:"precision,omitempty"`
+	Modes       []string `json:"modes,omitempty"`
+}
+
+// MachineDeclarationPayload groups machine capabilities for installation declarations.
+type MachineDeclarationPayload struct {
+	Present      *OrderedMap[PresentCapability] `json:"present"`
+	Missing      *OrderedMap[string]            `json:"missing"`
+	MissingKinds *OrderedMap[string]            `json:"missing_kinds,omitempty"`
+}
+
+// CatalogModelEntry is the described form of a model entry when label/default/window is set.
+type CatalogModelEntry struct {
+	ID      string `json:"id"`
+	Label   string `json:"label,omitempty"`
+	Default bool   `json:"default,omitempty"`
+	Window  int    `json:"window,omitempty"`
+}
+
+// DeclarationRepo describes a discovered repository on an installation declaration.
+type DeclarationRepo struct {
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	Source    string `json:"source"`
+	ToApprove bool   `json:"to_approve"`
+}
+
+// DeclarationGap describes an adapter gap on an installation declaration.
+type DeclarationGap struct {
+	Instruction string `json:"instruction"`
+	Reading     string `json:"reading"`
+	When        string `json:"when"`
+}
+
+// InstallationAccountPayload is an account entry under an installation declaration.
+type InstallationAccountPayload struct {
+	Provider       string `json:"provider"`
+	AccountKey     string `json:"account_key"`
+	AccountLabel   string `json:"account_label"`
+	AccountType    string `json:"account_type"`
+	BillingTier    string `json:"billing_tier,omitempty"`
+	Models         []any  `json:"models,omitempty"`
+	Available      *bool  `json:"available,omitempty"`
+	Status         string `json:"status,omitempty"`
+	Warm           *bool  `json:"warm,omitempty"`
+	MaxSlots       *int   `json:"max_slots,omitempty"`
+	AvailableSlots *int   `json:"available_slots,omitempty"`
+}
+
+// DeclarationInstallation is a tool entry in PUT /api/v3/connector/installations.
+type DeclarationInstallation struct {
+	Tool         string                         `json:"tool"`
+	Version      *string                        `json:"version"`
+	State        *string                        `json:"state"`
+	Present      *OrderedMap[PresentCapability] `json:"present"`
+	Missing      *OrderedMap[string]            `json:"missing"`
+	MissingKinds *OrderedMap[string]            `json:"missing_kinds,omitempty"`
+	Repositories []DeclarationRepo              `json:"repositories"`
+	Permission   string                         `json:"permission"`
+	Models       []any                          `json:"models"`
+	Stale        []StaleDeclarationEntry        `json:"stale"`
+	Gaps         []DeclarationGap               `json:"gaps"`
+	Subscription string                         `json:"subscription,omitempty"`
+	Provider     string                         `json:"provider,omitempty"`
+	Accounts     []InstallationAccountPayload   `json:"accounts,omitempty"`
+}
+
+// DeclarationConnectorInfo identifies the connector binary version and fingerprint.
+type DeclarationConnectorInfo struct {
+	Version     string `json:"version"`
+	Fingerprint string `json:"fingerprint"`
+}
+
+// DeclarationBodyPayload is the typed body sent to PUT /api/v3/connector/installations.
+type DeclarationBodyPayload struct {
+	Contract      int                       `json:"contract"`
+	Connector     DeclarationConnectorInfo  `json:"connector"`
+	Machine       MachineDeclarationPayload `json:"machine"`
+	Roots         []string                  `json:"roots"`
+	Inventory     *InventoryView            `json:"inventory"`
+	Installations []DeclarationInstallation `json:"installations"`
+	System        json.Marshaler            `json:"system"`
+}
+
+// LaunchedData is the typed result data returned after launching a session.
+type LaunchedData struct {
+	Job        string `json:"job"`
+	Name       string `json:"name"`
+	Via        string `json:"via"`
+	SessionKey string `json:"session_key,omitempty"`
+	PID        int    `json:"pid,omitempty"`
+	URL        string `json:"url,omitempty"`
+}
+
+// TreeEntryView is an entry in a browsed directory tree result.
+type TreeEntryView struct {
+	Name       string `json:"name"`
+	Path       string `json:"path"`
+	Repository bool   `json:"repository"`
+	ToApprove  *bool  `json:"to_approve,omitempty"`
+}
+
+// TreeView is the typed result data returned for a browse action.
+type TreeView struct {
+	Path       *string         `json:"path"`
+	Parent     *string         `json:"parent"`
+	Entries    []TreeEntryView `json:"entries"`
+	Truncated  bool            `json:"truncated"`
+	Repository bool            `json:"repository"`
+	ToApprove  *bool           `json:"to_approve,omitempty"`
+}
