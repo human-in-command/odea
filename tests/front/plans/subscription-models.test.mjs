@@ -1,6 +1,6 @@
-// Unit tests of "the model of each level" (web/js/subscription-models-pure.js).
+// Unit tests of "the model of each level" (web/js/plans/subscription-models-pure.js).
 //
-// COMMAND (from the repository root): node --test tests/front/subscription-models.test.mjs
+// COMMAND (from the repository root): node --test tests/front/plans/subscription-models.test.mjs
 
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
@@ -8,8 +8,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { levelRows, levelMatrix, chooseModel, restoreLevel, subscriptionShortName, subscriptionCardId,
-  subscriptionToolPair, accountToolOptions, localAccountStatus, mergeAccountDetails } from '../../web/js/subscription-models-pure.js';
-import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
+  subscriptionToolPair, accountToolOptions, localAccountStatus, mergeAccountDetails } from '../../../web/js/plans/subscription-models-pure.js';
+import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
 const m = (model, rank, default_rank, current = false, effort = '', serves_ranks = null) =>
   ({ provider: 'anthropic', tool: 'claude-code', model, effort, rank, default_rank, current,
@@ -410,7 +410,7 @@ test('mergeAccountDetails attaches multi-account opencode installation to second
 // PUT /api/v3/ui/model-selection/levels response) after choosing
 // vibe/mistral/standard = mistral-medium-3.5, then after restoring that level.
 const fixture = (name) => JSON.parse(readFileSync(
-  fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), 'utf8'));
+  fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url)), 'utf8'));
 
 test('recorded panel after a choice: the screen shows the chosen model at its level only', () => {
   const fx = fixture('levels-panel-838-after-choice.json');

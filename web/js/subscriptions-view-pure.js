@@ -12,16 +12,16 @@
 
 import { tn, tp } from './i18n/i18n-pure.js';
 import { formatInteger } from './core/formats-pure.js';
-import { accountArbitrationMode, isLocalAccount, quotaLevelTier } from './account-quota-pure.js';
+import { accountArbitrationMode, isLocalAccount, quotaLevelTier } from './plans/account-quota-pure.js';
 import { machineReadFailed, quotaUnmeasured } from './machines-pure.js';
-import { groupByScope, isNoRecentRateLimit, localizeCause, quotaPercent, scopeLabel, shortCause } from './plan-metering-core-pure.js';
+import { groupByScope, isNoRecentRateLimit, localizeCause, quotaPercent, scopeLabel, shortCause } from './plans/plan-metering-core-pure.js';
 import {
   accountLiveUsage,
   compactTokens,
   partitionProviderQuotas,
   providerBillingTier,
-} from './plan-metering-ribbon-pure.js';
-import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from './subscription-availability-pure.js';
+} from './plans/plan-metering-ribbon-pure.js';
+import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from './plans/subscription-availability-pure.js';
 // @ts-check
 
 /**
@@ -57,7 +57,7 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
  * @property {string} tier
  */
 
-import { accountFilling } from './levels-panel-pure.js';
+import { accountFilling } from './plans/levels-panel-pure.js';
 
 export const SUBS_MATRIX_OPEN_KEY = 'odea.subs.matrix.open';
 export const SUBS_INACTIVE_OPEN_KEY = 'odea.subs.inactive.open';

@@ -1,4 +1,4 @@
-/* Redesigned "Intelligence levels" popover (js/levels-panel.js, js/levels-cascade-pure.js):
+/* Redesigned "Intelligence levels" popover (js/plans/levels-panel.js, js/plans/levels-cascade-pure.js):
    5-tier scannable resting cards + in-place progressive disclosure of the server arbitration
    cascade. All colors come from WCAG-verified theme tokens in odea.css (zero raw colors,
    zero --chart-* on text `color:`). */

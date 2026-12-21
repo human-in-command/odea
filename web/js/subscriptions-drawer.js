@@ -17,7 +17,7 @@ import {
   arbitrationModeSteps,
   quotaLevelTier,
   QUOTA_WINDOW_KEYS,
-} from './account-quota-pure.js';
+} from './plans/account-quota-pure.js';
 import { action } from './machines.js';
 import {
   accountMarkToggles,
@@ -27,15 +27,15 @@ import {
   quotaUnmeasured,
   reliability,
 } from './machines-pure.js';
-import { refreshPlans } from './plans.js';
+import { refreshPlans } from './plans/plans.js';
 import {
   accountLiveUsage,
   compactTokens,
   localizeCause,
   quotaDisplay,
   scopeLabel,
-} from './plan-metering.js';
-import { accountFilling, trendPaths } from './levels-panel-pure.js';
+} from './plans/plan-metering.js';
+import { accountFilling, trendPaths } from './plans/levels-panel-pure.js';
 import {
   accountToolOptions,
   chooseModel,
@@ -43,7 +43,7 @@ import {
   localAccountStatus,
   restoreLevel,
   subscriptionShortName,
-} from './subscription-models-pure.js';
+} from './plans/subscription-models-pure.js';
 import { toolIcon } from './tool-icons.js';
 import {
   accountIconKey,

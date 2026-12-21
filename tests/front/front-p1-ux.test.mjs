@@ -7,7 +7,7 @@ import {
   arbitrationModeSteps,
   orderSubscriptionAccounts,
   ribbonOverflowState,
-} from '../../web/js/account-quota-pure.js';
+} from '../../web/js/plans/account-quota-pure.js';
 import { DICT } from '../../web/js/i18n/i18n-pure.js';
 
 const read = (rel) => readFileSync(new URL(`../../web/${rel}`, import.meta.url), 'utf8');
@@ -144,7 +144,7 @@ test('sessions: Sort/View toggles ride in the top bar, state chips lead the list
 });
 
 test('ribbon: the strip is wrapped, its buttons and fade marks follow the real overflow', () => {
-  const plans = read('js/plans.js');
+  const plans = read('js/plans/plans.js');
   assert.match(plans, /ribbonOverflowState/);
   assert.match(plans, /class: 'pl-track-wrap'/);
   assert.match(plans, /pl-scroll-btn/);

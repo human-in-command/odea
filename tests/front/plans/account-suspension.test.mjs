@@ -3,14 +3,14 @@
 // Subscriptions cards offer a "Suspend <provider>" / "<provider> suspended" toggle.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/account-suspension.test.mjs
+//   node --test tests/front/plans/account-suspension.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { isSuspendedProvider, orderProvidersByImportance, ribbonKeepsAccount,
-         bareSuspendedEntry } from '../../web/js/plan-metering.js';
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+         bareSuspendedEntry } from '../../../web/js/plans/plan-metering.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 test('isSuspendedProvider: suspension holds per provider', () => {
   assert.equal(isSuspendedProvider([{ provider: 'anthropic', suspended: true }]), true);

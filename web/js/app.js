@@ -23,7 +23,7 @@ import { armNotification, refreshForYou } from './for-you.js';
 import { openThread } from './thread-list.js';
 import { followThread, setHuman } from './thread.js';
 import { refFromPath } from './documents-screen-pure.js';
-import { startPlans } from './plans.js';
+import { startPlans } from './plans/plans.js';
 import { followRevisionActivity, startActivity } from './activity/activity.js';
 import { startSuccessorAuto } from './auto-handoff.js';
 import { startContextFilter, syncContextFilterView } from './core/context-filter.js';

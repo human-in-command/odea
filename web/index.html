@@ -179,7 +179,7 @@
     <div class="spacer"></div>
     <!-- The AI plans (Claude, GLM) as a permanent summary: one block per provider, with two
          labelled gauges "5 h" and "sem.", a mini curve of the 5 h window (2 h) and the delta
-         of the last half hour; reset time and detail on hover. Rendered by js/plans.js (GET
+         of the last half hour; reset time and detail on hover. Rendered by js/plans/plans.js (GET
          /api/v3/ui/quotas, GET /api/v3/ui/quotas/history); nothing as long as nothing has been
          measured. -->
     <!-- "3 au travail · 1 attend": clicking opens the list (who, what it is doing, since when,
@@ -313,7 +313,7 @@
          /document/<thread>/<doc> redirects there (app.js). -->
 
     <!-- On a phone, the plan gauges leave the header and are read here, at the top of the
-         Consumption screen (a copy rendered by js/plans.js; odea.css only shows it below
+         Consumption screen (a copy rendered by js/plans/plans.js; odea.css only shows it below
          640 px, with Conso on screen). On desktop they stay in the header. -->
     <div class="forfaits-conso" id="forfaits-conso" aria-label="Forfaits" hidden></div>
     <!-- "Consumption" (a separate menu entry): rendered by js/usage.js. -->
