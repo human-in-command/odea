@@ -185,11 +185,7 @@ func (rt *Router) registerRoutes() {
 	rt.registerMessagingRoutes()
 	rt.registerContentRoutes()
 	rt.registerOrchestrationRoutes()
-	var projectUsers projectshttp.UserDisplayNameLookup
-	if rt.deps.Sessions != nil {
-		projectUsers = rt.deps.Sessions
-	}
-	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), projectUsers, rt.deps.Logger)
+	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), rt.deps.Logger)
 	rt.registerUIRoutes()
 	rt.registerUIActionRoutes()
 	rt.registerPasskeyRoutes()
@@ -325,11 +321,7 @@ func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleAPINotFound(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(
-		apiv3.CodeNotFound,
-		"The requested API route or resource was not found.",
-		"Verify the endpoint path and resource identifier.",
-	))
+	httpx.WriteAPINotFound(w, r, rt.deps.Logger)
 }
 
 type enrollmentJSON struct {

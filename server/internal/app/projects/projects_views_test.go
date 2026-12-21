@@ -32,7 +32,7 @@ type projectsViewStubRepo struct {
 	authors                projectports.SheetVersionAuthorsRow
 	authorsErr             error
 	authorsCalled          bool
-	aliases                []projectports.ForgeAliasRow
+	aliases                []domain.ForgeAliasRow
 	aliasesErr             error
 	aliasesCalled          bool
 	machines               []projectports.ProjectMachineRow
@@ -69,7 +69,7 @@ func (r *projectsViewStubRepo) GetSheetVersionAuthors(context.Context, int64) (p
 	r.authorsCalled = true
 	return r.authors, r.authorsErr
 }
-func (r *projectsViewStubRepo) ListForgeAliasesByOwner(context.Context, int64) ([]projectports.ForgeAliasRow, error) {
+func (r *projectsViewStubRepo) ListForgeAliasesByOwner(context.Context, int64) ([]domain.ForgeAliasRow, error) {
 	r.aliasesCalled = true
 	return r.aliases, r.aliasesErr
 }

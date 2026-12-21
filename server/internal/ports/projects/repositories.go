@@ -136,7 +136,7 @@ type Views interface {
 	ListRepositoryMandateHistory(ctx context.Context, repositoryID, ownerUserID int64) ([]RepositoryMandateHistoryRow, error)
 	ListRepositoryMergedSources(ctx context.Context, repositoryID, ownerUserID int64) ([]RepositoryMergedSourceRow, error)
 	GetSheetVersionAuthors(ctx context.Context, versionID int64) (SheetVersionAuthorsRow, error)
-	ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]ForgeAliasRow, error)
+	ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]domain.ForgeAliasRow, error)
 	ListProjectMachines(ctx context.Context, platformAdmin bool, ownerUserID int64) ([]ProjectMachineRow, error)
 	ListRepositoryKeysByIDs(ctx context.Context, repositoryIDs []int64) (map[int64]string, error)
 	ListRepositoryAlertDiffs(ctx context.Context, alertIDs []int64) (map[int64][]byte, error)

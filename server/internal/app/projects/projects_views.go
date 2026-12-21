@@ -56,9 +56,9 @@ func (s *Service) GetSheetVersionAuthors(ctx context.Context, versionID int64) (
 }
 
 // ListForgeAliasesByOwner returns all forge host aliases owned by ownerUserID.
-func (s *Service) ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]projectports.ForgeAliasRow, error) {
+func (s *Service) ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]domain.ForgeAliasRow, error) {
 	if ownerUserID <= 0 {
-		return []projectports.ForgeAliasRow{}, nil
+		return []domain.ForgeAliasRow{}, nil
 	}
 	return s.stores.Views.ListForgeAliasesByOwner(ctx, ownerUserID)
 }

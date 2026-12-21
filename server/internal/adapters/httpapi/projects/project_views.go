@@ -160,8 +160,8 @@ type UIForYouAlertsLookup interface {
 }
 
 // LoadForYouProjectAlerts builds the For You project alerts slice for actor.
-func LoadForYouProjectAlerts(ctx context.Context, svc *projectsapp.Service, users UserDisplayNameLookup, uiAlerts UIForYouAlertsLookup, actor domain.Actor, data ports.UIForYouData) []httpx.ForYouProjectAlertJSON {
-	h := &handler{svc: svc, users: users}
+func LoadForYouProjectAlerts(ctx context.Context, svc *projectsapp.Service, uiAlerts UIForYouAlertsLookup, actor domain.Actor, data ports.UIForYouData) []httpx.ForYouProjectAlertJSON {
+	h := &handler{svc: svc}
 	return h.loadForYouProjectAlerts(ctx, uiAlerts, actor, data)
 }
 

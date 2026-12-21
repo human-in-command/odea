@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"odea/server/internal/domain"
 	projectports "odea/server/internal/ports/projects"
 )
 
@@ -145,7 +146,7 @@ func (r *ProjectsRepo) GetSheetVersionAuthors(ctx context.Context, versionID int
 }
 
 // ListForgeAliasesByOwner returns all forge host aliases owned by ownerUserID.
-func (r *ProjectsRepo) ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]projectports.ForgeAliasRow, error) {
+func (r *ProjectsRepo) ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]domain.ForgeAliasRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, alias_host, canonical_host, created_at, created_by
@@ -158,9 +159,9 @@ func (r *ProjectsRepo) ListForgeAliasesByOwner(ctx context.Context, ownerUserID 
 	}
 	defer rows.Close()
 
-	out := make([]projectports.ForgeAliasRow, 0)
+	out := make([]domain.ForgeAliasRow, 0)
 	for rows.Next() {
-		var row projectports.ForgeAliasRow
+		var row domain.ForgeAliasRow
 		if err := rows.Scan(
 			&row.ID, &row.AliasHost, &row.CanonicalHost,
 			&row.CreatedAt, &row.CreatedBy,

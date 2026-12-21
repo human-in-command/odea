@@ -84,15 +84,6 @@ type SheetVersionAuthorsRow struct {
 	AuthorMachine   *string
 }
 
-// ForgeAliasRow holds a forge host alias owned by a user.
-type ForgeAliasRow struct {
-	ID            int64
-	AliasHost     string
-	CanonicalHost string
-	CreatedAt     time.Time
-	CreatedBy     string
-}
-
 // ProjectMachineRow holds a non-retired machine with its connector and session liveness timestamps.
 type ProjectMachineRow struct {
 	ID   int64

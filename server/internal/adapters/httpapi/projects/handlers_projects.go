@@ -1,7 +1,6 @@
 package projects
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -13,24 +12,17 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UserDisplayNameLookup resolves a user's display name for sheet author enrichment.
-type UserDisplayNameLookup interface {
-	GetUserDisplayName(ctx context.Context, userID int64) (string, error)
-}
-
 type handler struct {
 	svc    *projectsapp.Service
 	reads  *httpx.ReadModel
-	users  UserDisplayNameLookup
 	logger *slog.Logger
 }
 
 // Register mounts the project directory, spaces, thread sheets, and published services routes on mux.
-func Register(mux *http.ServeMux, svc *projectsapp.Service, reads *httpx.ReadModel, users UserDisplayNameLookup, logger *slog.Logger) {
+func Register(mux *http.ServeMux, svc *projectsapp.Service, reads *httpx.ReadModel, logger *slog.Logger) {
 	h := &handler{
 		svc:    svc,
 		reads:  reads,
-		users:  users,
 		logger: logger,
 	}
 	h.registerProjectRoutes(mux)
