@@ -4,10 +4,9 @@
 // read off a rendering.
 // COMMAND: node --test tests/front/network/network-bands.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { sceneSource } from './network-scene-source.mjs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const {
@@ -131,20 +130,57 @@ test('the session label sits above the lintel, never on it', () => {
     'the label radius counts the lintel as part of the head');
 });
 
-test('the pill and the badge are gone, the bands stand in their place', () => {
-  const scene = sceneSource();   // the scene and the modules cut out of it
-  const count = (src, needle) => src.split(needle).length - 1;
-  assert.equal(count(scene, 'sessionBands(s,'), 2, 'the two session builders');
-  assert.equal(count(scene, 'dressBands(v,'), 1, 'the bands follow the distance each frame');
-  assert.equal(count(scene, 'labelSet(v.n.id, pv, cam, camDir, headPx * LABEL_K,'), 1,
-    'the label counts the bands');
-  assert.ok(scene.includes('depthWrite: false }));   // they must not cut the plinth'),
-    'the column edges no longer write depth over the plinth');
-  for (const gone of ['network-badge.js', 'provider-badge-pure.js', 'sessionMarks', 'drawBadge', 'drawMachine']) {
-    assert.equal(count(scene, gone), 0, `${gone} left in the scene`);
+test('sessionBands, dressBands, and session builders wire bands in front of the column', async () => {
+  const env = installFakeDom();
+  try {
+    const { vendor, THREE } = createFakeVendor3D();
+    const { sessionBands, dressBands } = await import(STATIC + 'js/network/network-bands.js');
+    const { HOLO } = await import(STATIC + 'js/network/network-render-holo.js');
+    const { PLAIN } = await import(STATIC + 'js/network/network-render-plain.js');
+    const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+
+    const keys = [];
+    const strip = (key) => { keys.push(key); return { key }; };
+    const sprite = (map, color) => new THREE.Sprite(new THREE.SpriteMaterial({ map, color }));
+    const P1 = {
+      version: 1, fond: '#03050b', vif: '#ffffff',
+      depots: Array.from({ length: 14 }, (_, i) => `#00000${i.toString(16)}`),
+      comptes: { autre: '#9aa0c4' },
+    };
+    const P2 = { ...P1, version: 2 };
+
+    const [plinth, lintel] = sessionBands({ agent_handle: 'worker@helios', provider: 'openrouter' }, 'opencode', P1, strip, sprite);
+    assert.ok(plinth && lintel, 'opencode session builds both plinth and lintel');
+    assert.equal(plinth.renderOrder, 5, 'plinth passes in front of column lines');
+    assert.equal(lintel.renderOrder, 5, 'lintel passes in front of column lines');
+    assert.ok(keys.some((k) => k.includes(':1')), 'texture cache key carries palette version');
+
+    keys.length = 0;
+    const [plinth2, lintel2] = sessionBands({ agent_handle: 'worker@helios' }, 'claude-code', P2, strip, sprite);
+    assert.ok(plinth2 && lintel2 === null, 'single-vendor tool builds plinth only');
+    assert.ok(keys.every((k) => k.endsWith(':2')), 'new palette version produces new texture keys');
+
+    const v = { extras: [{ obj: plinth }, { obj: lintel }] };
+    dressBands(v, 10, 40);
+    assert.equal(plinth.userData.far, false);
+    assert.equal(plinth.material.map, plinth.userData.profiles[0].map);
+    dressBands(v, 10, 20);
+    assert.equal(plinth.userData.far, true);
+    assert.equal(plinth.material.map, plinth.userData.profiles[1].map);
+    assert.equal(plinth.material.needsUpdate, true);
+    dressBands(v, 10, 29);
+    assert.equal(plinth.userData.far, true, 'hysteresis holds far mode at 29px');
+
+    graph.V = vendor;
+    buildGeometries(vendor);
+    const node = { sess: { agent_handle: 'worker@helios', agent_type: 'opencode', provider: 'openrouter' } };
+    const holo = HOLO.agent(node, 10, '#79afff');
+    const plain = PLAIN.agent(node, 10, '#79afff');
+    assert.deepEqual(holo.extras.filter((e) => e.obj.userData.band).map((e) => e.obj.userData.band), ['plinth', 'lintel']);
+    assert.deepEqual(plain.extras.filter((e) => e.obj.userData.band).map((e) => e.obj.userData.band), ['plinth', 'lintel']);
+    assert.equal(plain.aretes.material.depthWrite, false, 'column edges do not write depth over the plinth');
+  } finally {
+    env.restore();
   }
-  // one texture per distinct text and theme, kept: the scene cache keys carry text and palette
-  const bands = readFileSync(STATIC + 'js/network/network-bands.js', 'utf8');
-  assert.ok(bands.includes('${P.version}'), 'the texture keys follow the theme');
-  assert.ok(bands.includes('renderOrder = 5'), 'the bands pass in front of the column lines');
 });

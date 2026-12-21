@@ -112,3 +112,14 @@ export function waveDrawing({ color, sides, stroke, dashes, fill }) {
     fill: num(fill, 0, 0.6, 0),
   };
 }
+
+/**
+ * Whether the waves at the foot of a session undulate: only while working and when reduced
+ * motion is off.
+ * @param {boolean} working
+ * @param {boolean} reduced
+ * @returns {boolean}
+ */
+export function waveUndulates(working, reduced) {
+  return Boolean(working) && !reduced;
+}

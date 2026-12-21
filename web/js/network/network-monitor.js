@@ -24,9 +24,9 @@ import {
 } from './network-pure.js';
 import { workingOnes } from '../activity/activity.js';
 import { createFilterBar, filterKinds, networkFilter } from './network-filter.js';
-import { filterCounts, keptForState, scheduledThreads, seatedCodes } from './network-filter-pure.js';
+import { filterCounts, isMonitorUnreachable, keptForState, scheduledThreads, seatedCodes } from './network-filter-pure.js';
 import { agentColor, colorsHuman, fmtNum, paletteScene, REDUCED } from './network-palette.js';
-import { hibernatedBadge, isHibernatedSession, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
+import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.js';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.js';
 import { momentLabel, replayCut, sliceText } from './network-timeline.js';
 
@@ -127,7 +127,7 @@ function filteredMonitor(w, sessions, armed, ctx) {
  * opens its sheet (its threads, "End"). Six at first, "the N others" unfolds the list here.
  */
 function unreachableMonitor(w, ctx) {
-  const list = (w.sessions || []).filter((s) => s.state !== 'ended' && !isHibernatedSession(s) && sessionState(s) === 'injoignable')
+  const list = (w.sessions || []).filter((s) => isMonitorUnreachable(s, sessionState(s)))
     .sort((a, b) => lifeAgeS(a) - lifeAgeS(b));
   if (!list.length) return null;
   const seenOnes = allUnreachable ? list : list.slice(0, LINES_MONITOR);

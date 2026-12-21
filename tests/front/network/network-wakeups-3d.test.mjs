@@ -1,31 +1,20 @@
-// Pure unit tests for the visible armed wake-ups of the 3D Network view: the
-// eligibility helper of armed threads (`armedWakeup`: an active
-// `next_wakeup.at`, vs null or empty), the boosted placement priority of armed
-// labels (`labelRankG5`, and the sorts of `resolveTags` / `resolveTagsG5` in the
-// scene), the clean rebuild signature of a thread label, and the `--wakeup`
-// token of odea.css: cold cyan — never the gold of the human — at >= 4.5:1 on
-// the three grounds of all twelve palettes, read by the floating labels and the
-// hover tooltip alike. Reads files; neither DOM, nor WebGL, nor server.
+// Unit and behavior tests for the visible armed wake-ups of the 3D Network view:
+// eligibility (`armedWakeup`), boosted placement priority (`labelRankG5`, `labelSet`,
+// `resolveTags`, `resolveTagsG5`), long-period permanent labels (`scaleAndTags`),
+// hover tooltip line (`showTipNode`), and clean thread label rebuilds (`threadTag`).
+// The `--wakeup` token contrast and cyan-hue checks live in `tests/front/shell/theme.test.mjs`.
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/network/network-wakeups-3d.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { sceneSource } from './network-scene-source.mjs';
 import { fileURLToPath } from 'node:url';
+import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-let R; let T;
-try {
-  R = await import(STATIC + 'js/network/network-pure.js');
-  T = await import(STATIC + 'js/core/tints-pure.js');
-} catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
-
-const SCENE = sceneSource();   // the scene and the modules cut out of it
-const CSS = [STATIC + 'odea.css', STATIC + 'css/network-view.css']
-  .map((f) => readFileSync(f, 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+const R = await import(STATIC + 'js/network/network-pure.js');
+const I = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 // -- the eligibility of armed threads -------------------------------------------
 
@@ -62,109 +51,182 @@ test('labelRankG5: the tiers of before hold, the armed tier alone in between', (
   assert.equal(R.labelRankG5({}), 5, 'a resting session keeps the last tier');
 });
 
-// -- the wiring of the scene ---------------------------------------------------
+// -- behavioral checks on tooltip, labels, and permanent tags -----------------
 
-test('no mark in 3D: neither the ring nor the clock sprite, nor the ?wakemark option', () => {
-  assert.ok(!/wakeHalo|wake-halo/.test(SCENE), 'the thick cyan ring is gone');
-  assert.ok(!/wakeClock|wake-clock|WAKE_MARK|wakemark|wakeupColor/.test(SCENE),
-    'the clock sprite, its variant switch and its colour reader are gone: the label says it');
-});
+test('showTipNode renders .tt-wakeup with clock icon only when the thread has an armed wake-up', async () => {
+  const env = installFakeDom();
+  try {
+    env.mountNetworkDom();
+    const { showTipNode } = await import(STATIC + 'js/network/network-tips.js');
+    I.setAppLanguage('en');
 
-test('the hover tooltip of an armed thread says the wake-up in one short line', () => {
-  assert.match(SCENE, /armedWakeup\(t\) \? h\('div', \{ class: 'tt-wakeup' \}, clockIcon\(\), wakeupTip\(armedWakeup\(t\)\)\) : null/);
-  assert.match(CSS, /\.gtip \.tt-wakeup \{[^}]*color: var\(--wakeup\)/, 'tinted by the token');
-});
+    const at = '2026-12-22T08:30:00Z';
+    showTipNode({
+      id: 't:1',
+      fil: {
+        id: 1,
+        subject: 'Scheduled deploy',
+        state: 'open',
+        messages: 3,
+        messages_total: 3,
+        recent: 0,
+        last_activity_at: '2026-12-21T19:00:00Z',
+        next_wakeup: { at },
+      },
+    });
+    const tip = env.doc.querySelector('#gtip');
+    const wakeLine = tip.querySelector('.tt-wakeup');
+    assert.ok(wakeLine, 'armed thread tooltip shows .tt-wakeup');
+    assert.ok(wakeLine.querySelector('svg'), '.tt-wakeup includes the clock SVG');
 
-test('armed labels keep their clock: labelSet carries the flag, both resolvers sort by it', () => {
-  assert.match(SCENE, /const armed = !!\(nd && nd\.fil && armedWakeup\(nd\.fil\)\)/,
-    'labelSet derives armed from the thread node');
-  assert.match(SCENE, /hum: !!hum, armed, nx: x/, 'the flag rides the pending entries');
-  // resolveTags (the simulation renderings): armed first among the rest, whatever
-  // the distance to camera.
-  assert.match(SCENE, /if \(!!a\.armed !== !!b\.armed\) return a\.armed \? -1 : 1;\s*\n\s*return a\.dCam - b\.dCam;/);
-  // resolveTagsG5 (the computed layout): labels place by labelRankG5.
-  assert.match(SCENE, /const rank = \(p\) => labelRankG5\(\{ guard: p\.garde, working: p\.travaille, active: p\.actif,\s*\n\s*armed: p\.armed, thread: p\.fil \}\)/);
-});
-
-test('on a long period, an armed thread counts as alive for its permanent label', () => {
-  assert.match(SCENE, /vivant: \(t\.recent \|\| 0\) > 0 \|\| !!armedWakeup\(t\)/,
-    'updateGraph passes armed threads to permanentTags as alive');
-});
-
-test('threadTag: the label rebuilds when the armed wake-up or the subject changes', () => {
-  // the wake-up of the label is the armed one (an unset time shows nothing)
-  assert.match(SCENE, /const pr = armedWakeup\(t\);\s*\n\s*const whenAt = pr \? dateOrTime\(pr\.at\) : '';/);
-  // the signature: the time first (an ellipsis never cuts it), then the subject
-  assert.match(SCENE, /const sig = `\$\{whenAt\}\|\$\{subject\}`;/);
-  assert.match(SCENE, /if \(el\.dataset\.sig === sig\) return;/, 'unchanged labels rebuild nothing');
-  // the clock and time come back only when armed; with the wake-up gone, the
-  // span leaves with it.
-  assert.match(SCENE, /el\.prepend\(h\('span', \{ class: 'gl-wakeup', title: wakeupTip\(pr\) \}/,
-    'one form: the clock and time in the label, the short line in its tooltip');
-  assert.ok(!/gl-wakeup\.big/.test(CSS), 'no larger variant left in the sheet');
-});
-
-// -- the --wakeup token of the sheet -------------------------------------------
-
-/** The token blocks of odea.css, by exact selector. */
-function tokensOf(sel) {
-  const out = {};
-  for (const [, s, corps] of CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (s.trim() !== sel) continue;
-    for (const [, k, v] of corps.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)) out[k] = v.trim();
-  }
-  return out;
-}
-
-const PALETTES = [
-  ['sideral dark', ':root'],
-  ['emeraude dark', ':root[data-theme="sombre"][data-palette="emeraude"]'],
-  ['forge dark', ':root[data-theme="sombre"][data-palette="forge"]'],
-  ['obsidienne dark', ':root[data-theme="sombre"][data-palette="obsidienne"]'],
-  ['nocturne dark', ':root[data-theme="sombre"][data-palette="nocturne"]'],
-  ['editorial dark', ':root[data-theme="sombre"][data-palette="editorial"]'],
-  ['clair', '[data-theme="clair"]'],
-  ['editorial light', ':root[data-theme="clair"][data-palette="editorial"]'],
-  ['emeraude light', ':root[data-theme="clair"][data-palette="emeraude"]'],
-  ['forge light', ':root[data-theme="clair"][data-palette="forge"]'],
-  ['obsidienne light', ':root[data-theme="clair"][data-palette="obsidienne"]'],
-  ['nocturne light', ':root[data-theme="clair"][data-palette="nocturne"]'],
-];
-
-const hex6 = (v) => {
-  const h = v.replace('#', '');
-  return '#' + (h.length === 3 ? [...h].map((c) => c + c).join('') : h).toLowerCase();
-};
-
-/** The hue of a `#rrggbb`, in degrees (gold sits around 40°; cold cyan 170-250°). */
-const hueOf = (v) => {
-  const h = hex6(v).slice(1);
-  const [r, g2, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g2, b), d = max - Math.min(r, g2, b);
-  if (d === 0) return 0;
-  const q = max === r ? ((g2 - b) / d) % 6 : max === g2 ? (b - r) / d + 2 : (r - g2) / d + 4;
-  return ((q * 60) + 360) % 360;
-};
-
-test('--wakeup: defined in all twelve palettes, cold cyan, >= 4.5:1 on the three grounds', () => {
-  for (const [name, sel] of PALETTES) {
-    const j = tokensOf(sel);
-    assert.ok(j.wakeup, `${name}: --wakeup is defined`);
-    assert.match(j.wakeup, /^#[0-9a-f]{6}$/i, `${name}: --wakeup is a hex color`);
-    for (const f of ['bg', 'panel', 'panel-2']) {
-      const r = T.contrast(hex6(j.wakeup), hex6(j[f]));
-      assert.ok(r >= 4.5, `${name}: --wakeup on --${f}: ${r.toFixed(2)} < 4.5`);
-    }
-    const h = hueOf(j.wakeup);
-    assert.ok(h >= 170 && h <= 250,
-      `${name}: --wakeup stays cold cyan (${Math.round(h)}°), never the gold of the human`);
+    showTipNode({
+      id: 't:2',
+      fil: {
+        id: 2,
+        subject: 'Plain thread',
+        state: 'open',
+        messages: 1,
+        messages_total: 1,
+        recent: 0,
+        last_activity_at: '2026-12-21T19:00:00Z',
+        next_wakeup: null,
+      },
+    });
+    assert.equal(tip.querySelector('.tt-wakeup'), null, 'unarmed thread tooltip omits .tt-wakeup');
+  } finally {
+    env.restore();
   }
 });
 
-test('.gl-wakeup reads --wakeup (the labels and the tooltip share one meaning)', () => {
-  const rule = CSS.match(/\.glabel \.gl-wakeup \{[^}]*\}/);
-  assert.ok(rule, 'the rule .glabel .gl-wakeup exists');
-  assert.match(rule[0], /color: var\(--wakeup\)/, 'the clock and time read --wakeup');
-  assert.ok(!rule[0].includes('var(--accent-2)'),
-    'not --accent-2 anymore (muted silver in dark Editorial)');
+test('labelSet carries the armed flag, and resolveTags / resolveTagsG5 prioritize armed threads over overlapping idle threads', async () => {
+  const env = installFakeDom();
+  try {
+    env.mountNetworkDom();
+    const { THREE } = createFakeVendor3D();
+    const { labelSet, resolveTags, resolveTagsG5 } = await import(STATIC + 'js/network/network-tags.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    I.setAppLanguage('en');
+
+    const armedEl = env.doc.createElement('div');
+    const idleEl = env.doc.createElement('div');
+    armedEl.offsetWidth = 100; armedEl.offsetHeight = 20;
+    idleEl.offsetWidth = 100; idleEl.offsetHeight = 20;
+
+    graph.labels = new Map([['t:1', armedEl], ['t:2', idleEl]]);
+    graph.nodes = new Map([
+      ['t:1', { id: 't:1', fil: { id: 1, next_wakeup: { at: '2026-12-22T08:30:00Z' } } }],
+      ['t:2', { id: 't:2', fil: { id: 2, next_wakeup: null } }],
+    ]);
+
+    const cam = { position: new THREE.Vector3(0, 0, 100) };
+    const camDir = new THREE.Vector3(0, 0, -1);
+    const pending = [];
+    // Idle thread is closer (dCam = 50) than armed thread (dCam = 120), at the exact same screen spot
+    labelSet('t:2', new THREE.Vector3(0, 0, 0), cam, camDir, 10, 250, 800, true, 50, pending, false);
+    labelSet('t:1', new THREE.Vector3(0, 0, 0), cam, camDir, 10, 250, 800, true, 120, pending, false);
+
+    assert.equal(pending[0].armed, false);
+    assert.equal(pending[1].armed, true);
+
+    resolveTags(pending, 800, 500, null);
+    assert.equal(armedEl.style.opacity, '', 'resolveTags keeps the armed thread visible despite larger dCam');
+    assert.equal(idleEl.style.opacity, '0', 'resolveTags hides the overlapping unarmed thread');
+
+    // resolveTagsG5: when only one free slot fits (narrow horizontal band), armed places ahead of idle
+    armedEl.style.opacity = '';
+    idleEl.style.opacity = '';
+    const g5Pending = [
+      { el: idleEl, key: 't:2', x: 400, y: 250, nx: 400, ny: 250, r: 10, dCam: 50, hum: false, armed: false },
+      { el: armedEl, key: 't:1', x: 400, y: 250, nx: 400, ny: 250, r: 10, dCam: 120, hum: false, armed: true },
+    ];
+    // Fill every candidate slot around (400, 250) except right (x > 416) so only one label can place
+    const obstacles = [
+      { g: 0, d: 410, h2: 0, b: 500 },
+      { g: 410, d: 800, h2: 0, b: 235 },
+      { g: 410, d: 800, h2: 270, b: 500 },
+    ];
+    resolveTagsG5(g5Pending, 800, 500, null, { obstacles, ellipses: [] });
+    assert.equal(armedEl.style.opacity, '', 'resolveTagsG5 places the armed thread in the only free slot');
+    assert.equal(idleEl.style.opacity, '0', 'resolveTagsG5 drops the lower-ranked idle thread');
+  } finally {
+    env.restore();
+  }
+});
+
+test('scaleAndTags keeps armed threads in graph.permanentes on long periods even with zero messages', async () => {
+  const env = installFakeDom();
+  try {
+    env.mountNetworkDom();
+    const { scaleAndTags } = await import(STATIC + 'js/network/network-update-read.js');
+    const { selectRendered } = await import(STATIC + 'js/network/network-renders.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    I.setAppLanguage('en');
+
+    // Non-epure rendering (avance) uses permanentTags on long periods (>24h)
+    selectRendered('avance');
+    const threads = Array.from({ length: 30 }, (_, i) => ({
+      id: i + 1,
+      subject: `Thread ${i + 1}`,
+      messages: 50 - i,
+      recent: 0,
+      next_wakeup: null,
+    }));
+    const armedThread = {
+      id: 99,
+      subject: 'Future wakeup',
+      messages: 0,
+      recent: 0,
+      next_wakeup: { at: '2026-12-25T09:00:00Z' },
+    };
+    const silentThread = { id: 100, subject: 'Silent', messages: 0, recent: 0, next_wakeup: null };
+
+    scaleAndTags({
+      ov: {},
+      w: { h: 168, buckets: 28, bucket_min: 360, thresholds: {} },
+      sessions: [],
+      threadList: [...threads, armedThread, silentThread],
+    }, []);
+
+    assert.equal(graph.longue, true);
+    assert.ok(graph.permanentes.has('t:99'), 'armed thread stays permanent on a long period');
+    assert.equal(graph.permanentes.has('t:100'), false, 'unarmed 0-message thread beyond top 25 is not permanent');
+    selectRendered('epure');
+  } finally {
+    env.restore();
+  }
+});
+
+test('threadTag prepends .gl-wakeup before subject, skips unchanged rebuilds, and removes it when disarmed', async () => {
+  const env = installFakeDom();
+  try {
+    env.mountNetworkDom();
+    const { threadTag } = await import(STATIC + 'js/network/network-names.js');
+    I.setAppLanguage('en');
+
+    const el = env.doc.createElement('div');
+    const t = { id: 1, subject: 'Release checklist', next_wakeup: { at: '2026-12-22T09:15:00Z' } };
+    threadTag(el, t);
+    const wakeSpan = el.querySelector('.gl-wakeup');
+    assert.ok(wakeSpan, 'armed thread label carries .gl-wakeup');
+    assert.equal(el.firstChild, wakeSpan, 'clock and time sit before the subject');
+    assert.ok(el.textContent.includes('Release checklist'));
+    const sig1 = el.dataset.sig;
+
+    // Identical input must not rebuild DOM nodes
+    threadTag(el, t);
+    assert.equal(el.firstChild, wakeSpan, 'unchanged signature does not rebuild the label');
+
+    // Changed wake-up time rebuilds
+    threadTag(el, { ...t, next_wakeup: { at: '2026-12-23T11:45:00Z' } });
+    assert.notEqual(el.dataset.sig, sig1);
+    assert.notEqual(el.firstChild, wakeSpan);
+    assert.ok(el.querySelector('.gl-wakeup'));
+
+    // Disarmed thread removes .gl-wakeup
+    threadTag(el, { ...t, next_wakeup: null });
+    assert.equal(el.querySelector('.gl-wakeup'), null, 'disarmed thread removes .gl-wakeup');
+    assert.equal(el.textContent, 'Release checklist');
+  } finally {
+    env.restore();
+  }
 });

@@ -6,6 +6,7 @@
 // @ts-check
 
 import { armedWakeup, drawnThreadSessions } from './network-pure.js';
+import { isHibernatedSession } from '../sessions/warm-hibernate-pure.js';
 
 /**
  * @typedef {object} FilterThread
@@ -157,4 +158,15 @@ export function inWedge(p, q) {
  */
 export function inDisc(p, s) {
   return Math.hypot(p.x - s.x, p.z - s.z) <= s.r;
+}
+
+/**
+ * Whether a session belongs in the mobile monitor's unreachable list: live (not ended),
+ * not hibernated, and currently unreachable.
+ * @param {{ state?: string, hibernated?: boolean, handoff?: { state?: string } | null } | null | undefined} session
+ * @param {string} state
+ * @returns {boolean}
+ */
+export function isMonitorUnreachable(session, state) {
+  return !!session && session.state !== 'ended' && !isHibernatedSession(session) && state === 'injoignable';
 }

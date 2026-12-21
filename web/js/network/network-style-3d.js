@@ -6,6 +6,8 @@
  * Native ES module, no build tool; leaf module imported by `network-style.js`.
  */
 
+import { STYLE_3D_COLORS } from './network-palette-pure.js';
+
 const TAU = Math.PI * 2;
 
 /**
@@ -84,7 +86,7 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
 
   if (shape === 'fendu') {
     const ame = () => silent(new T.Mesh(G.fente, additive
-      ? M({ color: '#e8fbff', opacity: 0.5, blending: blend, side: T.DoubleSide })
+      ? M({ color: STYLE_3D_COLORS.fenduCore, opacity: 0.5, blending: blend, side: T.DoubleSide })
       : m(M({ opacity: 0.5, blending: blend, side: T.DoubleSide }))));
     const veil = () => silent(new T.Mesh(G.halo, m(M({ opacity: 0.1, blending: blend, side: T.DoubleSide, map: tex.fente }))));
     const a1 = ame(), a2 = ame(), v1 = veil(), v2 = veil();
@@ -116,7 +118,7 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
     rings.scale.y = step;
     const veil = silent(new T.Mesh(G.tube, m(M({ opacity: 0.08, blending: blend, side: T.DoubleSide, map: tex.fut }))));
     const axis = silent(new T.LineSegments(G.tige, additive
-      ? L({ color: '#eaffff', opacity: 0.9, blending: blend })
+      ? L({ color: STYLE_3D_COLORS.feuilletsAxis, opacity: 0.9, blending: blend })
       : m(L({ opacity: 0.9, blending: blend }))));
     const spotlight = gleam({}); tints.push(spotlight.material);
     return {
@@ -144,7 +146,7 @@ export function buildUnite(T, r, col, tex, shape, additive = true) {
     const geoPrism = new T.CylinderGeometry(r * 0.56, r * 0.56, 1, 6).translate(0, 0.5, 0);
     const intEdges = silent(new T.LineSegments(new T.EdgesGeometry(geoPrism), m(L({ opacity: 0.45 }))));
     const ame = silent(new T.Mesh(geoPrism, additive
-      ? M({ color: '#eefbff', opacity: 0.9, blending: blend })
+      ? M({ color: STYLE_3D_COLORS.prismeCore, opacity: 0.9, blending: blend })
       : m(M({ opacity: 0.85, blending: blend }))));
     const halo = silent(new T.Mesh(G.coeur, m(M({ opacity: 0.55, map: tex.fut, blending: blend }))));
     const burst = gleam({}); tints.push(burst.material);
@@ -207,8 +209,8 @@ export function buildIsland(T, island, col, tex, da, additive = true) {
     return [
       flat(new T.PlaneGeometry(R * 3.6, R * 3.6), -ep - 0.3, { opacity: island.travail ? 0.95 : 0.45, map: tex('lueur'), blending: blend }, -4),
       flat(new T.RingGeometry(Rb - 2.2, Rb, 128, 1), -ep + 0.1, { opacity: island.travail ? 1 : 0.6, side: T.DoubleSide, blending: blend }, -3),
-      side(R, Rb, ep, -ep / 2, 64, { color: '#1c222e', opacity: 0.96 }),
-      flat(new T.CircleGeometry(R, 96), 0.2, { color: '#121722', opacity: 0.94 }, -2),
+      side(R, Rb, ep, -ep / 2, 64, { color: STYLE_3D_COLORS.forgeSide, opacity: 0.96 }),
+      flat(new T.CircleGeometry(R, 96), 0.2, { color: STYLE_3D_COLORS.forgeTop, opacity: 0.94 }, -2),
       flat(new T.RingGeometry(R - da.bordIle[ti], R, 160, 1), 0.4, { opacity: vivid, side: T.DoubleSide }),
     ];
   }

@@ -220,3 +220,25 @@ export function heatAt(series, cut, bucketMin, tauMin) {
   }
   return 1 - Math.exp(-sum / 2.5);
 }
+
+/**
+ * Cache key for a token-history read: the window duration and the Work / Personal mode it
+ * was filtered under.
+ * @param {number} windowHours
+ * @param {string} mode
+ * @returns {string}
+ */
+export function tokensCacheKey(windowHours, mode) {
+  return `${windowHours}|${mode}`;
+}
+
+/**
+ * Returns `cached` only when it was fetched for `key`, else null.
+ * @template {{ cle: string }} T
+ * @param {T | null | undefined} cached
+ * @param {string} key
+ * @returns {T | null}
+ */
+export function matchingTokensRead(cached, key) {
+  return cached && cached.cle === key ? cached : null;
+}

@@ -11,7 +11,7 @@
 
 import { formatInteger } from '../core/formats-pure.js';
 import { freeColor, SLOT_COLORS, sceneTint } from '../core/tints-pure.js';
-import { waveDrawing } from './network-waves-pure.js';
+import { buildScenePalette } from './network-palette-pure.js';
 
 export { SLOT_COLORS };
 
@@ -23,30 +23,8 @@ export const HALO_K = 1.75; // halo radius of a ball, in radii
 // No more hard-coded scene color: like the rest of the theme, the scene reads its colors in
 // odea.css (`--scene-*`, one set per theme: `:root` for Halo dark, `[data-theme="clair"]`
 // for Halo light). Lazy read, kept until the theme changes (`forgetPalette`, on
-// `odea:theme`). Fallback of each token: the Halo dark value, so that a missing sheet does
-// not leave the scene without color.
-const SCENE_FOLD = {
-  fond: '#03050b', brume: '0.0011',
-  'aurore-1': 'rgba(96,110,255,.17)', 'aurore-2': 'rgba(40,190,255,.10)', 'aurore-3': 'rgba(60,70,220,.11)',
-  'depot-0': '#79afff', 'depot-1': '#fc8c45', 'depot-2': '#1acaa4',
-  'depot-3': '#c194ff', 'depot-4': '#18c1e8', 'depot-5': '#fa7fb3',
-  'depot-6': '#90c045', 'depot-7': '#ff8482', 'depot-8': '#e586de', 'depot-9': '#d3a813',
-  'depot-10': '#18c6c6', 'depot-11': '#97a7fd', 'depot-12': '#5bc971', 'depot-13': '#ed990e',
-  gris: '#5a6592', 'session-eteinte': '#3d4874', vif: '#ffffff', 'vif-part': '0.3',
-  'chaleur-0': '#232b4e', 'chaleur-1': '#4257c8', 'chaleur-2': '#8f9bff',
-  'chaleur-3': '#3fd9ff', 'chaleur-4': '#9af3ff',
-  'fil-actif': '#3fd9ff', 'fil-actif-coeur': '#8f9bff', 'fil-pause': '#6470c0', 'fil-eteint': '#3a4468',
-  'humain-coeur': '#fff3e4', 'humain-1': '#8f9bff', 'humain-2': '#3fd9ff', 'humain-maille': '#c3ccff',
-  'electron-tete': '#e8fbff', 'electron-lueur': '#3fd9ff', 'electron-trainee': '#8f9bff',
-  'invite-coeur': '#fff1cc', 'invite-1': '#ffb020', 'invite-2': '#ff7a1a',
-  'invite-electron-tete': '#fff4d6', 'invite-electron-lueur': '#ffb020', 'invite-electron-trainee': '#ff7a1a',
-  voisin: '#b1b8ff', hors: '#141a30', equipe: '#8f9bff',
-  lueur: '0.6 0.35 0.45', melange: 'additif', 'trait-vif': '0.6', 'trait-eteint': '0.28',
-  'trait-chaud': '0.35',
-  wave: '#cfe0ff', 'wave-sides': '0', 'wave-stroke': '1.2', 'wave-dashes': '0 1', 'wave-fill': '0.38',
-  'compte-claude': '#f0936a', 'compte-glm': '#6f9bff', 'compte-groupe': '#c9d36a', 'compte-autre': '#9aa0c4',
-  'compte-openai': '#e07ad8', 'compte-google': '#4fd1a5',
-};
+// `odea:theme`). Fallback of each token (`SCENE_FOLD` in `network-palette-pure.js`): the
+// Halo dark value, so that a missing sheet does not leave the scene without color.
 
 let colorPalette = null;
 let paletteVersion = 0;
@@ -56,43 +34,15 @@ export function paletteScene() {
   if (colorPalette) return colorPalette;
   let cs = null;
   try { cs = getComputedStyle(document.documentElement); } catch (e) { /* outside the browser */ }
-  const v = (k) => ((cs && cs.getPropertyValue(`--scene-${k}`).trim()) || SCENE_FOLD[k]);
-  const numbers = (k) => v(k).split(/\s+/).map(Number).filter(Number.isFinite);
-  const gleam = numbers('lueur');
-  colorPalette = {
-    version: ++paletteVersion,
-    clair: document.documentElement.dataset.theme === 'clair',
-    editorial: document.documentElement.dataset.palette === 'editorial',
-    fond: v('fond'), brume: Number(v('brume')) || 0,
-    aurore: [v('aurore-1'), v('aurore-2'), v('aurore-3')],
-    depots: SLOT_COLORS.map((_, i) => v(`depot-${i}`)),
-    gris: v('gris'), sessionEteinte: v('session-eteinte'),
-    // what is open and silent: the muted text of the page, legible on its ground in every theme
-    repos: (cs && cs.getPropertyValue('--muted').trim()) || SCENE_FOLD['compte-autre'],
-    vif: v('vif'), vifPart: Number(v('vif-part')) || 0,
-    chaleur: [0, 1, 2, 3, 4].map((i) => v(`chaleur-${i}`)),
-    fil: { actif: v('fil-actif'), coeur: v('fil-actif-coeur'), pause: v('fil-pause'), eteint: v('fil-eteint') },
-    humain: { coeur: v('humain-coeur'), de: v('humain-1'), a: v('humain-2'), maille: v('humain-maille') },
-    electron: { tete: v('electron-tete'), lueur: v('electron-lueur'), trainee: v('electron-trainee') },
-    // the gateway guest and its electrons, in amber.
-    invite: { coeur: v('invite-coeur'), de: v('invite-1'), a: v('invite-2'), maille: v('invite-1'),
-      electron: { tete: v('invite-electron-tete'), lueur: v('invite-electron-lueur'),
-        trainee: v('invite-electron-trainee') } },
-    // the guest whose access is closed: pale.
-    inviteClos: { coeur: v('session-eteinte'), de: v('session-eteinte'), a: v('gris'),
-      maille: v('session-eteinte') },
-    voisin: v('voisin'), hors: v('hors'), equipe: v('equipe'),
-    // "0": no glow (light theme: bloom would whiten the pearl background)
-    lueur: gleam.length === 3 && gleam[0] > 0 ? gleam : null,
-    additif: v('melange') === 'additif',
-    trait: { vif: Number(v('trait-vif')), eteint: Number(v('trait-eteint')), chaud: Number(v('trait-chaud')) },
-    // the waves at the foot of a session (its level): their color and their drawing.
-    wave: waveDrawing({ color: v('wave'), sides: Number(v('wave-sides')), stroke: Number(v('wave-stroke')),
-      dashes: numbers('wave-dashes'), fill: Number(v('wave-fill')) }),
-    // the color of a session's ring, that of its account.
-    comptes: { claude: v('compte-claude'), glm: v('compte-glm'), groupe: v('compte-groupe'),
-      openai: v('compte-openai'), google: v('compte-google'), autre: v('compte-autre') },
-  };
+  colorPalette = buildScenePalette(
+    (k) => (cs ? cs.getPropertyValue(`--scene-${k}`).trim() : ''),
+    () => (cs ? cs.getPropertyValue('--muted').trim() : ''),
+    {
+      version: ++paletteVersion,
+      clair: document.documentElement.dataset.theme === 'clair',
+      editorial: document.documentElement.dataset.palette === 'editorial',
+    },
+  );
   return colorPalette;
 }
 

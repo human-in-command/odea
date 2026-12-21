@@ -115,3 +115,23 @@ export function fogDensity(base, distance) {
   if (!(base > 0)) return 0;
   return distance > FOG_DISTANCE_REF ? base * FOG_DISTANCE_REF / distance : base;
 }
+
+/**
+ * Decides how the scene reacts to a host size measurement (`ResizeObserver` / `resize`):
+ * hidden (0 x 0) or unchanged sizes are ignored; the first measurement matching the init
+ * size records the size without reframing; any other real size change applies and schedules
+ * a non-forced reframe.
+ * @param {{ w: number, h: number } | null | undefined} prevSize
+ * @param {number} w
+ * @param {number} h
+ * @param {{ w: number, h: number }} initSize
+ * @returns {{ apply: boolean, reframe: boolean, size: { w: number, h: number } | null }}
+ */
+export function nextHostResize(prevSize, w, h, initSize) {
+  if (!w || !h) return { apply: false, reframe: false, size: null };
+  if (prevSize && w === prevSize.w && h === prevSize.h) return { apply: false, reframe: false, size: null };
+  const firstOne = !prevSize;
+  const size = { w, h };
+  const reframe = !(firstOne && w === initSize.w && h === initSize.h);
+  return { apply: true, reframe, size };
+}

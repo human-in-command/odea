@@ -31,7 +31,7 @@ import { t as tr } from '../i18n/i18n.js';
 import { missedTick } from '../core/core-pure.js';
 import { collapseCockpit, createCockpitState, readCockpitTab } from './network-cockpit-pure.js';
 import {
-  longPeriod, queryTokens, drawnText,
+  longPeriod, matchingTokensRead, queryTokens, drawnText, tokensCacheKey,
 } from './network-pure.js';
 import { createRereadGate } from '../core/change-pure.js';
 import { contextMode } from '../core/context-filter-pure.js';
@@ -205,10 +205,10 @@ let readTokensValue = null;     // {cle, lu, hist, tronquee}
 let flightInTokens = false;
 
 /** What a token read is valid for: the period, and the Work / Personal mode it is filtered under. */
-function tokensKey() { return `${getWindowHours()}|${contextMode(currentContextFilter())}`; }
+function tokensKey() { return tokensCacheKey(getWindowHours(), contextMode(currentContextFilter())); }
 
 function currentTokensRead() {
-  return readTokensValue && readTokensValue.cle === tokensKey() ? readTokensValue : null;
+  return matchingTokensRead(readTokensValue, tokensKey());
 }
 
 async function readTokens(ov, opts) {

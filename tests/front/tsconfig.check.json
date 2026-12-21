@@ -148,6 +148,7 @@
     "../../web/js/network/network-link-style-pure.js",
     "../../web/js/network/network-liveliness-pure.js",
     "../../web/js/network/network-long-periods-pure.js",
+    "../../web/js/network/network-palette-pure.js",
     "../../web/js/network/network-pure.js",
     "../../web/js/network/network-resumption-pure.js",
     "../../web/js/network/network-scene-state-pure.js",

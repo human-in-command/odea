@@ -9,6 +9,7 @@
 
 import { graph } from './network-graph.js';
 import { paletteScene } from './network-palette.js';
+import { resolveEditorialMetalConfig } from './network-palette-pure.js';
 
 // -- Editorial PBR metallic foundation ----------------------------------------
 //
@@ -18,17 +19,6 @@ import { paletteScene } from './network-palette.js';
 // brushed silver (platform rims, column armatures, org/team orbital rings).
 // Non-Editorial palettes keep their existing MeshBasicMaterial rendering and
 // null scene.environment unchanged.
-
-const EDITORIAL_METAL_DEFAULTS = {
-  goldDark: 0xe6c373,
-  goldLight: 0xb88f3b,
-  silverDark: 0xb6c0ce,
-  silverLight: 0x8a929e,
-  envDark: 1.35,
-  envLight: 1.0,
-  goldRoughness: 0.22,
-  silverRoughness: 0.26,
-};
 
 let cachedMetalCfg = null;
 
@@ -44,23 +34,10 @@ export function editorialMetalConfig() {
   if (cachedMetalCfg && cachedMetalCfg.version === P.version) return cachedMetalCfg;
   let cs = null;
   try { cs = getComputedStyle(document.documentElement); } catch (e) { /* outside browser */ }
-  const readVar = (name) => (cs ? cs.getPropertyValue(name).trim() : '');
-  const readNum = (name, fallback, min, max) => {
-    const raw = readVar(name);
-    if (!raw) return fallback;
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
-  };
-  const light = !!P.clair;
-  cachedMetalCfg = {
-    version: P.version,
-    light,
-    goldColor: readVar('--scene-metal-or') || (light ? EDITORIAL_METAL_DEFAULTS.goldLight : EDITORIAL_METAL_DEFAULTS.goldDark),
-    silverColor: readVar('--scene-metal-argent') || (light ? EDITORIAL_METAL_DEFAULTS.silverLight : EDITORIAL_METAL_DEFAULTS.silverDark),
-    envIntensity: readNum('--scene-metal-env', light ? EDITORIAL_METAL_DEFAULTS.envLight : EDITORIAL_METAL_DEFAULTS.envDark, 0, 4),
-    goldRoughness: readNum('--scene-metal-or-rugosite', EDITORIAL_METAL_DEFAULTS.goldRoughness, 0.04, 1),
-    silverRoughness: readNum('--scene-metal-argent-rugosite', EDITORIAL_METAL_DEFAULTS.silverRoughness, 0.04, 1),
-  };
+  cachedMetalCfg = resolveEditorialMetalConfig(
+    (name) => (cs ? cs.getPropertyValue(name).trim() : ''),
+    { version: P.version, clair: !!P.clair },
+  );
   return cachedMetalCfg;
 }
 

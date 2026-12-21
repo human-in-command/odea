@@ -1,22 +1,19 @@
-// Pure unit tests for the lines of code gateway guests in the 3D Network view (agora#18):
+// Unit and behavior tests for the lines of code gateway guests in the 3D Network view (agora#18):
 // a guest writing in its thread gets the same line as an agent — width, full or dotted,
 // halo, distance — by the activity of the thread; only a human's own line stays thin.
-// `threadLineKind` and `g5LinkWidth` of network-pure.js, and the wiring of the scene.
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/network/network-guest-links.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { sceneSource } from './network-scene-source.mjs';
 import { fileURLToPath } from 'node:url';
+import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const R = await import(STATIC + 'js/network/network-pure.js');
-const SCENE = sceneSource();   // the scene and the modules cut out of it
 
-const thread = { id: 't:1', fil: { id: 1 } };
+const thread = { id: 't:1', fil: { id: 1, __viv: 0.9 } };
 const session = { id: 's:a', sess: { code: 'a' } };
 const human = { id: 'h:me', humain: { handle: 'me@odea' } };
 const guest = { id: 'h:g', humain: { handle: 'guest@box', invite: true }, invite: true };
@@ -51,15 +48,56 @@ test('g5LinkOpacity: at rest a line steps back, it never vanishes', () => {
 
 test('dashedIndex: only a member who never wrote is cut into dashes', () => {
   assert.deepEqual(R.dashedIndex([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 2, 2, 1), [0, 1, 2, 3, 6, 7, 8, 9]);
-  assert.match(SCENE, /if \(l\.membre\) tube\.setIndex\(dashedIndex\(/);
-  assert.match(SCENE, /renderTarget1\.samples = compose\.renderTarget2\.samples = 4/, 'a full line stays full');
 });
 
-test('the scene reads both helpers; no guest-specific weaker line is left', () => {
-  assert.match(SCENE, /return threadLineKind\(l\.source, l\.target\) === 'human';/);
-  assert.match(SCENE, /return threadLineKind\(l\.source, l\.target\) === 'agent';/);
-  assert.match(SCENE, /return g5LinkWidth\(\{\s*\n\s*kind: threadLineKind\(l\.source, l\.target\),/);
-  assert.ok(!/invite \? 0\.7 \* DA\.trait/.test(SCENE), 'the fixed 0.7 guest width is gone');
-  assert.ok(!/H\.invite \? \(!openGuest\(H\)/.test(SCENE), 'the amber guest opacity is gone');
-  assert.ok(!/guestArc/.test(SCENE), 'no dashed arc for guests in the vaulted rendering');
+test('forces, linkWidth, updateGlows, and initGraph apply guest/agent parity, member dashes, and composer MSAA', async () => {
+  const env = installFakeDom();
+  try {
+    env.mountNetworkDom();
+    const { vendor, graphApi, state } = createFakeVendor3D();
+    env.win.AgoraVendor3D = vendor;
+
+    const { humanThread, agentThread } = await import(STATIC + 'js/network/network-forces.js');
+    const { linkWidth, updateGlows } = await import(STATIC + 'js/network/network-links.js');
+    const { initGraph } = await import(STATIC + 'js/network/network-init.js');
+    const { graph } = await import(STATIC + 'js/network/network-graph.js');
+    const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+    setAppLanguage('en');
+
+    const guestLink = { source: { ...guest, x: 0, y: 0, z: 0 }, target: { ...thread, x: 40, y: 0, z: 0 }, membre: false };
+    const sessionLink = { source: { ...session, x: 0, y: 0, z: 10 }, target: { ...thread, x: 40, y: 0, z: 0 }, membre: false };
+    const humanLink = { source: { ...human, x: 0, y: 0, z: -10 }, target: { ...thread, x: 40, y: 0, z: 0 }, membre: false };
+    const memberLink = { source: { ...guest, x: 0, y: 0, z: 20 }, target: { ...thread, x: 40, y: 0, z: 0 }, membre: true };
+
+    assert.equal(humanThread(humanLink), true);
+    assert.equal(agentThread(humanLink), false);
+    assert.equal(humanThread(guestLink), false);
+    assert.equal(agentThread(guestLink), true, 'guest link follows agent rule');
+    assert.equal(agentThread(sessionLink), true);
+
+    assert.equal(linkWidth(guestLink), linkWidth(sessionLink), 'guest link width matches agent link width');
+    assert.ok(linkWidth(guestLink) > 0);
+    assert.equal(linkWidth(humanLink), 0, 'human link stays thin');
+    assert.equal(linkWidth(memberLink), 0, 'silent member link renders as dashed line');
+
+    // updateGlows cuts vaulted member tubes via dashedIndex and keeps speaking tubes full
+    graph.V = vendor;
+    graph.G = graphApi;
+    graph.auras = new Map();
+    graph.links = new Map([['speaking', guestLink], ['silent', memberLink]]);
+    updateGlows();
+    const speakingTube = graph.auras.get('speaking').grp.children[0].geometry;
+    const silentTube = graph.auras.get('silent').grp.children[0].geometry;
+    assert.equal(speakingTube.lastSetIndex, null, 'speaking link tube stays full (un-dashed)');
+    assert.ok(Array.isArray(silentTube.lastSetIndex) && silentTube.lastSetIndex.length > 0,
+      'silent member link tube is cut into dashes via dashedIndex');
+
+    // initGraph configures 4x MSAA on composer render targets so full thin lines do not break into dashes
+    graph.G = null;
+    initGraph(() => {});
+    assert.equal(state.composer.renderTarget1.samples, 4);
+    assert.equal(state.composer.renderTarget2.samples, 4);
+  } finally {
+    env.restore();
+  }
 });

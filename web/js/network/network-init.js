@@ -17,7 +17,7 @@ import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-
 import { backgroundTexture } from './network-textures.js';
 import { buildGeometries } from './network-geometries.js';
 import { buildToolbar } from './network-toolbar.js';
-import { createSwipe } from './network-pure.js';
+import { createSwipe, nextHostResize } from './network-pure.js';
 import { discardGlow, linkColor, linkMaterial, linkWidth, usesVaultArc } from './network-links.js';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
 import { finishG5 } from './network-g5.js';
@@ -225,13 +225,11 @@ function installResizeFollow(G, host, w0, h0) {
   // rereads the size at each real change; hidden (0 x 0), it writes nothing and waits for
   // the zone to return.
   const adjust = () => {
-    const w = host.clientWidth, hgt = host.clientHeight;
-    if (!w || !hgt) return;                       // view hidden: wait for display
-    if (w === graph.tailleHote?.w && hgt === graph.tailleHote?.h) return;
-    const firstOne = !graph.tailleHote;
-    graph.tailleHote = { w, h: hgt };
-    G.width(w).height(hgt);
-    if (firstOne && w === w0 && hgt === h0) return; // the init size: nothing to redo
+    const step = nextHostResize(graph.tailleHote, host.clientWidth, host.clientHeight, { w: w0, h: h0 });
+    if (!step.apply || !step.size) return;
+    graph.tailleHote = step.size;
+    G.width(step.size.w).height(step.size.h);
+    if (!step.reframe) return; // the init size: nothing to redo
     // the screen background follows the panel proportion
     clearTimeout(graph.fondT);
     graph.fondT = setTimeout(() => { if (graph.G) graph.G.scene().background = backgroundTexture(graph.V); }, 200);
