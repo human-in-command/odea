@@ -1,0 +1,61 @@
+package main
+
+import (
+	"log/slog"
+
+	messagingapp "odea/server/internal/app/messaging"
+	"odea/server/internal/ports"
+)
+
+// newMessagingService wires the messaging use cases onto the messaging repository.
+func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) *messagingapp.Service {
+	messagingSvc := messagingapp.NewService(repos.txMgr, messagingapp.Stores{
+		TeamMembership:        repos.messaging,
+		ThreadGrants:          repos.messaging,
+		Availability:          repos.messaging,
+		AgentResolution:       repos.messaging,
+		AgentIdentity:         repos.messaging,
+		PendingInvites:        repos.messaging,
+		OfflineInvitations:    repos.messaging,
+		ThreadQueries:         repos.messaging,
+		ThreadWrites:          repos.messaging,
+		ThreadLifecycle:       repos.messaging,
+		ParticipantReads:      repos.messaging,
+		ParticipantWrites:     repos.messaging,
+		MessageReads:          repos.messaging,
+		MessageWrites:         repos.messaging,
+		Requests:              repos.messaging,
+		Announcements:         repos.messaging,
+		Reactions:             repos.messaging,
+		Wakeups:               repos.messaging,
+		Receipts:              repos.messaging,
+		MessageDelivery:       repos.messaging,
+		Conduct:               repos.messaging,
+		Decisions:             repos.messaging,
+		RequestDetail:         repos.messaging,
+		ThreadDecisions:       repos.messaging,
+		ThreadMetadataActions: repos.messaging,
+		MessageHide:           repos.messaging,
+		ThreadActivity:        repos.messaging,
+		ThreadDetailData:      repos.messaging,
+		ThreadListViewer:      repos.messaging,
+		ThreadListStats:       repos.messaging,
+		ThreadEntry:           repos.messaging,
+		ThreadEntryRequests:   repos.messaging,
+		ThreadMandate:         repos.messaging,
+		ThreadIdentities:      repos.messaging,
+		ThreadInvites:         repos.messaging,
+		ThreadMessagesContext: repos.messaging,
+		MessagePayloadData:    repos.messaging,
+		ThreadRead:            repos.messaging,
+		ThreadView:            repos.messaging,
+		UIPostRecipient:       repos.messaging,
+		UIPostContext:         repos.messaging,
+		PublicAgentNames:      repos.messaging,
+		ThreadZDR:             repos.messaging,
+	}, repos.auth, st.eventBus, clk)
+	messagingSvc.SetConductRepository(repos.conduct)
+	messagingSvc.SetLogger(logger)
+	messagingSvc.SetLocation(cfg.Location)
+	return messagingSvc
+}

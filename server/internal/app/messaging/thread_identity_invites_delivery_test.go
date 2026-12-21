@@ -8,7 +8,6 @@ import (
 )
 
 type stubPR4DetailRepo struct {
-	testAllMessagingPorts
 	agents          []messagingports.AgentIdentityRaw
 	runtimes        []messagingports.SessionRuntimeRaw
 	listRows        []messagingports.SessionListRaw
@@ -63,7 +62,7 @@ func TestThreadIdentityInvitesDeliveryParity(t *testing.T) {
 		receipts:     []messagingports.ReceiptRow{{Upto: 7, ReadsFrom: 1}},
 		boxes:        []messagingports.RecipientBoxRow{{SessionID: 8, BoxUpto: 9, ReadsFrom: 1}},
 	}
-	svc := newTestService(nil, repo, nil, nil, nil)
+	svc := NewService(nil, Stores{ThreadIdentities: repo, ThreadInvites: repo}, nil, nil, nil)
 
 	if got, err := svc.ListAgentIdentityRows(ctx, nil); err != nil || got != nil || repo.identitiesCalls != 0 {
 		t.Fatalf("empty agentIDs should short-circuit")

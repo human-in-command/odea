@@ -15,13 +15,13 @@ import (
 // belongs to threadID.
 func (s *Service) CheckUIPostReferences(ctx context.Context, threadID int64, viewingDoc, replyTo *int64) error {
 	if viewingDoc != nil {
-		exists, err := s.stores.UIMessagePost.DocumentInThreadExists(ctx, *viewingDoc, threadID)
+		exists, err := s.stores.UIPostContext.DocumentInThreadExists(ctx, *viewingDoc, threadID)
 		if err != nil || !exists {
 			return domain.NotFound(apiv3.CodeNotFound, "Referenced document not found in this thread.", "Verify viewing_doc.")
 		}
 	}
 	if replyTo != nil {
-		exists, err := s.stores.UIMessagePost.MessageInThreadExists(ctx, *replyTo, threadID)
+		exists, err := s.stores.UIPostContext.MessageInThreadExists(ctx, *replyTo, threadID)
 		if err != nil || !exists {
 			return domain.NotFound(apiv3.CodeNotFound, "Referenced reply_to message not found in this thread.", "Verify reply_to.")
 		}
@@ -38,7 +38,7 @@ func unknownUIPostRecipient(ref string) error {
 func (s *Service) ResolveUIPostRecipient(ctx context.Context, actor domain.Actor, threadID int64, teamID *int64, forRef string) (agentID, sessionID *int64, err error) {
 	rawFor := strings.TrimSpace(forRef)
 	if agID, ok := domain.ParsePublicAgentRef(rawFor); ok {
-		ag, sess, findErr := s.stores.UIMessagePost.FindThreadParticipantByAgent(ctx, threadID, agID)
+		ag, sess, findErr := s.stores.UIPostRecipient.FindThreadParticipantByAgent(ctx, threadID, agID)
 		if errors.Is(findErr, domain.ErrNotFound) {
 			return nil, nil, unknownUIPostRecipient(rawFor)
 		}
@@ -52,7 +52,7 @@ func (s *Service) ResolveUIPostRecipient(ctx context.Context, actor domain.Actor
 		if parseErr != nil || avID <= 0 {
 			return nil, nil, unknownUIPostRecipient(rawFor)
 		}
-		ag, sess, findErr := s.stores.UIMessagePost.FindThreadParticipantByAvailability(ctx, threadID, avID, *teamID)
+		ag, sess, findErr := s.stores.UIPostRecipient.FindThreadParticipantByAvailability(ctx, threadID, avID, *teamID)
 		if errors.Is(findErr, domain.ErrNotFound) {
 			return nil, nil, unknownUIPostRecipient(rawFor)
 		}
@@ -66,7 +66,7 @@ func (s *Service) ResolveUIPostRecipient(ctx context.Context, actor domain.Actor
 		return nil, nil, ref
 	}
 	if parsed.SessionCode != "" {
-		ag, sess, findErr := s.stores.UIMessagePost.FindSessionRecipient(ctx, parsed.SessionCode, actor.PlatformAdmin, actor.UserID)
+		ag, sess, findErr := s.stores.UIPostRecipient.FindSessionRecipient(ctx, parsed.SessionCode, actor.PlatformAdmin, actor.UserID)
 		if errors.Is(findErr, domain.ErrNotFound) {
 			return nil, nil, domain.NotFound(apiv3.CodeUnknownSession, fmt.Sprintf("Unknown session code %q.", parsed.SessionCode), "Verify the 'for' recipient.")
 		}
@@ -75,7 +75,7 @@ func (s *Service) ResolveUIPostRecipient(ctx context.Context, actor domain.Actor
 		}
 		return &ag, &sess, nil
 	}
-	ag, findErr := s.stores.UIMessagePost.FindAgentRecipient(ctx, parsed.AgentName, parsed.MachineName, actor.PlatformAdmin, actor.UserID)
+	ag, findErr := s.stores.UIPostRecipient.FindAgentRecipient(ctx, parsed.AgentName, parsed.MachineName, actor.PlatformAdmin, actor.UserID)
 	if errors.Is(findErr, domain.ErrNotFound) {
 		return nil, nil, unknownUIPostRecipient(forRef)
 	}
@@ -91,7 +91,7 @@ func (s *Service) LookupUserDisplayName(ctx context.Context, userID int64) strin
 	if userID <= 0 {
 		return ""
 	}
-	dn, err := s.stores.UIMessagePost.GetUserDisplayName(ctx, userID)
+	dn, err := s.stores.UIPostContext.GetUserDisplayName(ctx, userID)
 	if err != nil {
 		return ""
 	}

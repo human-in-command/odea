@@ -215,14 +215,14 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 			"Archived threads cannot be modified.",
 		)
 	}
-	if err := s.stores.Threads.LockThread(txCtx, threadID); err != nil {
+	if err := s.stores.ThreadWrites.LockThread(txCtx, threadID); err != nil {
 		return result, err
 	}
 	ident, err := s.resolveActorIdentity(txCtx, actor, now)
 	if err != nil {
 		return result, err
 	}
-	allParts, err := s.stores.Participants.ListParticipants(txCtx, threadID)
+	allParts, err := s.stores.ParticipantReads.ListParticipants(txCtx, threadID)
 	if err != nil {
 		return result, err
 	}
@@ -243,7 +243,7 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 	}
 	coversCreator := leaveCoversCreator(th, ident, leavingMode, leavingRows, agentStillPresent)
 	coversMandate := leaveCoversMandate(th, ident, leavingMode, agentStillPresent)
-	if _, err := s.stores.Participants.RemoveParticipant(txCtx, threadID, ident.agentID, ident.sessionID); err != nil {
+	if _, err := s.stores.ParticipantWrites.RemoveParticipant(txCtx, threadID, ident.agentID, ident.sessionID); err != nil {
 		return result, err
 	}
 	creatorPassedTo, creatorPassedAgentID, mandateLifted, err := s.applyLeaveCreatorAndMandateInTx(txCtx, threadID, remaining, coversCreator, coversMandate)
@@ -261,7 +261,7 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 	if err := s.recordLeaveMandateDecisionInTx(txCtx, ident, threadID, result.sysMsg, coversMandate, now); err != nil {
 		return result, err
 	}
-	result.remainingParts, txErr = s.stores.Participants.ListParticipants(txCtx, threadID)
+	result.remainingParts, txErr = s.stores.ParticipantReads.ListParticipants(txCtx, threadID)
 	if txErr != nil {
 		return result, txErr
 	}
@@ -370,7 +370,7 @@ func (s *Service) applyLeaveCreatorAndMandateInTx(txCtx context.Context, threadI
 	var creatorPassedAgentID int64
 	if coversCreator {
 		if succ, ok := domain.ChooseSuccessor(remaining); ok {
-			if err := s.stores.Threads.TransferThreadCreator(txCtx, threadID, succ.AgentID, succ.SessionID); err != nil {
+			if err := s.stores.ThreadLifecycle.TransferThreadCreator(txCtx, threadID, succ.AgentID, succ.SessionID); err != nil {
 				return "", 0, false, err
 			}
 			creatorPassedTo = succ.DisplayRef()
@@ -379,7 +379,7 @@ func (s *Service) applyLeaveCreatorAndMandateInTx(txCtx context.Context, threadI
 	}
 	mandateLifted := false
 	if coversMandate {
-		if err := s.stores.Threads.ClearThreadMandate(txCtx, threadID); err != nil {
+		if err := s.stores.ThreadLifecycle.ClearThreadMandate(txCtx, threadID); err != nil {
 			return "", 0, false, err
 		}
 		mandateLifted = true
@@ -419,7 +419,7 @@ func (s *Service) createLeaveSystemMessageInTx(txCtx context.Context, actor doma
 	}
 
 	aid := ident.agentID
-	sysMsg, txErr := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+	sysMsg, txErr := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:        threadID,
 		OwnerUserID:     th.OwnerUserID,
 		TeamID:          th.TeamID,
@@ -434,7 +434,7 @@ func (s *Service) createLeaveSystemMessageInTx(txCtx context.Context, actor doma
 	if txErr != nil {
 		return domain.Message{}, txErr
 	}
-	if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, threadID, &sysMsg.ID, now); err != nil {
+	if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, threadID, &sysMsg.ID, now); err != nil {
 		return domain.Message{}, err
 	}
 	return sysMsg, nil

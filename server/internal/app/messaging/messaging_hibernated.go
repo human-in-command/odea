@@ -40,7 +40,7 @@ func (s *Service) wakeHibernatedForMessage(
 	}
 	var replyParent *int64
 	if msg.ReplyTo != nil && !msg.ReplyToDefaulted && !humanAuthor {
-		if parent, err := s.stores.Messages.GetMessage(ctx, *msg.ReplyTo); err == nil && parent.AuthorSession != nil {
+		if parent, err := s.stores.MessageReads.GetMessage(ctx, *msg.ReplyTo); err == nil && parent.AuthorSession != nil {
 			replyParent = parent.AuthorSession
 		}
 	}

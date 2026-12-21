@@ -94,11 +94,11 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 		if err != nil {
 			return err
 		}
-		if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
+		if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 			return err
 		}
 
-		parts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+		parts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		if err != nil {
 			return err
 		}
@@ -137,7 +137,7 @@ func (s *Service) postWakeupSetLine(txCtx context.Context, th domain.Thread, act
 	if err != nil {
 		return domain.Message{}, err
 	}
-	return s.stores.Messages.CreateMessage(txCtx, domain.Message{
+	return s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,
 		TeamID:          th.TeamID,
@@ -218,7 +218,7 @@ func (s *Service) DeleteWakeup(ctx context.Context, actor domain.Actor, threadID
 		if err != nil {
 			return err
 		}
-		sysMsg, err := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+		sysMsg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
 			TeamID:          th.TeamID,
@@ -233,11 +233,11 @@ func (s *Service) DeleteWakeup(ctx context.Context, actor domain.Actor, threadID
 		if err != nil {
 			return err
 		}
-		if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
+		if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 			return err
 		}
 
-		parts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+		parts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		if err != nil {
 			return err
 		}

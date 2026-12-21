@@ -11,7 +11,10 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ messagingports.UIMessagePostRepository = (*MessagingRepo)(nil)
+var (
+	_ messagingports.UIPostRecipientRepository = (*MessagingRepo)(nil)
+	_ messagingports.UIPostContextRepository   = (*MessagingRepo)(nil)
+)
 
 func (r *MessagingRepo) DocumentInThreadExists(ctx context.Context, docID, threadID int64) (bool, error) {
 	var exists bool

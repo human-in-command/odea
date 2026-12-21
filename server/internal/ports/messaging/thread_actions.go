@@ -39,14 +39,17 @@ type MessageHideTarget struct {
 	AuthorMach    *string
 }
 
-// ThreadActionsRepository persists thread rename, thread access, parity system
-// messages, and message hide/unhide state changes.
-type ThreadActionsRepository interface {
+// ThreadMetadataActionsRepository persists thread rename and access-mode updates.
+type ThreadMetadataActionsRepository interface {
 	GetThreadRenameInfo(ctx context.Context, threadID int64) (ThreadRenameInfo, error)
 	RenameThreadSubject(ctx context.Context, threadID int64, subject string) error
 	InsertThreadParitySystemMessage(ctx context.Context, th domain.ThreadSummary, content, event string, dataJSON []byte, now time.Time) int64
 	GetThreadAccessInfo(ctx context.Context, threadID int64) (ThreadAccessInfo, error)
 	SetThreadAccessMode(ctx context.Context, threadID int64, access string) error
+}
+
+// MessageHideRepository loads and updates message hide/unhide state.
+type MessageHideRepository interface {
 	LoadMessageHideTarget(ctx context.Context, threadID, messageID int64) (MessageHideTarget, error)
 	SetMessageHiddenState(ctx context.Context, threadID, messageID int64, archivedAt *time.Time, archivedBy *string) error
 }

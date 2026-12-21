@@ -12,7 +12,10 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ messagingports.ThreadActionsRepository = (*MessagingRepo)(nil)
+var (
+	_ messagingports.ThreadMetadataActionsRepository = (*MessagingRepo)(nil)
+	_ messagingports.MessageHideRepository           = (*MessagingRepo)(nil)
+)
 
 func (r *MessagingRepo) GetThreadRenameInfo(ctx context.Context, threadID int64) (messagingports.ThreadRenameInfo, error) {
 	var info messagingports.ThreadRenameInfo

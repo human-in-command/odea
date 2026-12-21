@@ -49,7 +49,7 @@ func (s *Service) WithdrawRequest(ctx context.Context, actor domain.Actor, messa
 		return WithdrawRequestResult{}, err
 	}
 
-	msg, err := s.stores.Messages.GetMessage(ctx, messageID)
+	msg, err := s.stores.MessageReads.GetMessage(ctx, messageID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return WithdrawRequestResult{}, domain.NotFound(
@@ -110,7 +110,7 @@ func (s *Service) WithdrawRequest(ctx context.Context, actor domain.Actor, messa
 		if txErr != nil {
 			return txErr
 		}
-		sysMsg, txErr = s.stores.Messages.CreateMessage(txCtx, domain.Message{
+		sysMsg, txErr = s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
 			TeamID:          th.TeamID,
@@ -125,10 +125,10 @@ func (s *Service) WithdrawRequest(ctx context.Context, actor domain.Actor, messa
 		if txErr != nil {
 			return txErr
 		}
-		if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
+		if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 			return err
 		}
-		parts, txErr = s.stores.Participants.ListParticipants(txCtx, th.ID)
+		parts, txErr = s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		return txErr
 	})
 	if err != nil {
@@ -246,7 +246,7 @@ func (s *Service) loadTakeableAnnouncementInTx(txCtx context.Context, actor doma
 		return domain.Message{}, domain.Thread{}, 0, txErr
 	}
 	if !actor.PlatformAdmin {
-		isMember, mErr := s.stores.TeamScope.IsTeamMember(txCtx, teamID, actor.UserID)
+		isMember, mErr := s.stores.TeamMembership.IsTeamMember(txCtx, teamID, actor.UserID)
 		if mErr != nil {
 			return domain.Message{}, domain.Thread{}, 0, mErr
 		}
@@ -258,14 +258,14 @@ func (s *Service) loadTakeableAnnouncementInTx(txCtx context.Context, actor doma
 			)
 		}
 	}
-	msg, txErr := s.stores.Messages.GetMessage(txCtx, messageID)
+	msg, txErr := s.stores.MessageReads.GetMessage(txCtx, messageID)
 	if txErr != nil {
 		if errors.Is(txErr, domain.ErrNotFound) {
 			return domain.Message{}, domain.Thread{}, 0, announcementNotFoundError(messageID)
 		}
 		return domain.Message{}, domain.Thread{}, 0, txErr
 	}
-	th, txErr := s.stores.Threads.GetThread(txCtx, msg.ThreadID)
+	th, txErr := s.stores.ThreadQueries.GetThread(txCtx, msg.ThreadID)
 	if txErr != nil {
 		return domain.Message{}, domain.Thread{}, 0, txErr
 	}
@@ -307,7 +307,7 @@ func (s *Service) openAnnouncementLiaisonThread(
 	}
 	refersTo := announcementThread.ID
 	tid := teamID
-	thread, err := s.stores.Threads.CreateThread(ctx, domain.Thread{
+	thread, err := s.stores.ThreadWrites.CreateThread(ctx, domain.Thread{
 		Type:           "closed",
 		Subject:        domain.AnnouncementLiaisonSubject(msg.ID, msg.Content),
 		CreatedBy:      volunteer.agentID,
@@ -325,7 +325,7 @@ func (s *Service) openAnnouncementLiaisonThread(
 	if err != nil {
 		return domain.Thread{}, nil, err
 	}
-	if _, _, err := s.stores.Participants.AddParticipant(ctx, domain.ThreadParticipant{
+	if _, _, err := s.stores.ParticipantWrites.AddParticipant(ctx, domain.ThreadParticipant{
 		ThreadID:  thread.ID,
 		AgentID:   volunteer.agentID,
 		SessionID: volunteer.sessionID,
@@ -335,7 +335,7 @@ func (s *Service) openAnnouncementLiaisonThread(
 	}); err != nil {
 		return domain.Thread{}, nil, err
 	}
-	if _, _, err := s.stores.Participants.AddParticipant(ctx, domain.ThreadParticipant{
+	if _, _, err := s.stores.ParticipantWrites.AddParticipant(ctx, domain.ThreadParticipant{
 		ThreadID:  thread.ID,
 		AgentID:   *msg.AuthorAgent,
 		SessionID: msg.AuthorSession,
@@ -361,7 +361,7 @@ func (s *Service) openAnnouncementLiaisonThread(
 	if err != nil {
 		return domain.Thread{}, nil, err
 	}
-	sysMsg, err := s.stores.Messages.CreateMessage(ctx, domain.Message{
+	sysMsg, err := s.stores.MessageWrites.CreateMessage(ctx, domain.Message{
 		ThreadID:        thread.ID,
 		OwnerUserID:     thread.OwnerUserID,
 		TeamID:          thread.TeamID,
@@ -376,7 +376,7 @@ func (s *Service) openAnnouncementLiaisonThread(
 	if err != nil {
 		return domain.Thread{}, nil, err
 	}
-	if err := s.stores.Threads.UpdateThreadLastActivity(ctx, thread.ID, &sysMsg.ID, now); err != nil {
+	if err := s.stores.ThreadWrites.UpdateThreadLastActivity(ctx, thread.ID, &sysMsg.ID, now); err != nil {
 		return domain.Thread{}, nil, err
 	}
 	thread.LastMessageID = &sysMsg.ID
@@ -391,7 +391,7 @@ func (s *Service) openAnnouncementLiaisonThread(
 			return domain.Thread{}, nil, err
 		}
 	}
-	parts, err := s.stores.Participants.ListParticipants(ctx, thread.ID)
+	parts, err := s.stores.ParticipantReads.ListParticipants(ctx, thread.ID)
 	if err != nil {
 		return domain.Thread{}, nil, err
 	}
@@ -422,7 +422,7 @@ func (s *Service) ReleaseAnnouncement(ctx context.Context, actor domain.Actor, m
 			return txErr
 		}
 		if !actor.PlatformAdmin {
-			isMember, mErr := s.stores.TeamScope.IsTeamMember(txCtx, teamID, actor.UserID)
+			isMember, mErr := s.stores.TeamMembership.IsTeamMember(txCtx, teamID, actor.UserID)
 			if mErr != nil {
 				return mErr
 			}

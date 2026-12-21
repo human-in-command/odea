@@ -7,7 +7,11 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ messagingports.ThreadDetailListRepository = (*MessagingRepo)(nil)
+var (
+	_ messagingports.ThreadDetailDataRepository = (*MessagingRepo)(nil)
+	_ messagingports.ThreadListViewerRepository = (*MessagingRepo)(nil)
+	_ messagingports.ThreadListStatsRepository  = (*MessagingRepo)(nil)
+)
 
 func (r *MessagingRepo) GetUserDisplayNameOrLogin(ctx context.Context, userID int64) (string, error) {
 	var name string

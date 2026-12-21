@@ -70,7 +70,7 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 		participant = p
 		added = wasAdded
 		if wasAdded {
-			allParts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+			allParts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 			if err != nil {
 				return err
 			}
@@ -103,7 +103,7 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 
 // addJoinThreadParticipant adds the caller (if new) and posts the joined message.
 func (s *Service) addJoinThreadParticipant(txCtx context.Context, th domain.Thread, me resolvedActorIdentity, actor domain.Actor, reason string, now time.Time) (domain.ThreadParticipant, bool, int64, error) {
-	p, wasAdded, err := s.stores.Participants.AddParticipant(txCtx, domain.ThreadParticipant{
+	p, wasAdded, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  th.ID,
 		AgentID:   me.agentID,
 		SessionID: me.sessionID,
@@ -146,7 +146,7 @@ func (s *Service) postJoinThreadMessage(txCtx context.Context, th domain.Thread,
 	if err != nil {
 		return 0, err
 	}
-	sysMsg, err := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+	sysMsg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,
 		TeamID:          th.TeamID,
@@ -161,7 +161,7 @@ func (s *Service) postJoinThreadMessage(txCtx context.Context, th domain.Thread,
 	if err != nil {
 		return 0, err
 	}
-	if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
+	if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 		return 0, err
 	}
 	return sysMsg.ID, nil
@@ -172,7 +172,7 @@ func (s *Service) seedJoinThreadReceipt(txCtx context.Context, actor domain.Acto
 	if actor.Kind != domain.ActorSession || actor.SessionID <= 0 {
 		return nil
 	}
-	maxMsgID, err := s.stores.Participants.GetThreadMaxMessageID(txCtx, th.ID)
+	maxMsgID, err := s.stores.ParticipantReads.GetThreadMaxMessageID(txCtx, th.ID)
 	if err != nil {
 		return err
 	}
@@ -218,7 +218,7 @@ func (s *Service) DecidePendingInvite(ctx context.Context, actor domain.Actor, i
 			return err
 		}
 		eventType = decision.eventType
-		allParts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+		allParts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		if err != nil {
 			return err
 		}
@@ -287,7 +287,7 @@ func validateDecidePendingInvite(actor domain.Actor, in DecidePendingInviteInput
 
 // loadPendingInviteDecision loads the invite, its thread and the decider.
 func (s *Service) loadPendingInviteDecision(txCtx context.Context, actor domain.Actor, in DecidePendingInviteInput, now time.Time) (domain.PendingAgentInvite, domain.Thread, resolvedActorIdentity, error) {
-	inv, err := s.stores.Invitations.GetPendingAgentInvite(txCtx, in.InviteID)
+	inv, err := s.stores.PendingInvites.GetPendingAgentInvite(txCtx, in.InviteID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.PendingAgentInvite{}, domain.Thread{}, resolvedActorIdentity{}, domain.NotFound(
@@ -312,7 +312,7 @@ func (s *Service) loadPendingInviteDecision(txCtx context.Context, actor domain.
 			"Reload the thread or your pending requests.",
 		)
 	}
-	th, err := s.stores.Threads.GetThread(txCtx, inv.ThreadID)
+	th, err := s.stores.ThreadQueries.GetThread(txCtx, inv.ThreadID)
 	if err != nil {
 		return domain.PendingAgentInvite{}, domain.Thread{}, resolvedActorIdentity{}, err
 	}
@@ -344,7 +344,7 @@ func (s *Service) applyPendingInviteDecision(txCtx context.Context, actor domain
 				"Reopen the thread first or refuse the invitation.",
 			)
 		}
-		if err := s.stores.TeamScope.GrantThreadAgent(txCtx, th.ID, inv.TargetAgentID, actor.UserID, now); err != nil {
+		if err := s.stores.ThreadGrants.GrantThreadAgent(txCtx, th.ID, inv.TargetAgentID, actor.UserID, now); err != nil {
 			return pendingInviteDecision{}, err
 		}
 		// Seed thread_receipts before posting the approval message so an
@@ -446,7 +446,7 @@ func (s *Service) addInviteDecisionParticipant(txCtx context.Context, th domain.
 
 // addInviteeParticipant adds the invited agent to the thread.
 func (s *Service) addInviteeParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time) (domain.ThreadParticipant, error) {
-	p, _, err := s.stores.Participants.AddParticipant(txCtx, domain.ThreadParticipant{
+	p, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  th.ID,
 		AgentID:   inv.TargetAgentID,
 		SessionID: inv.TargetSessionID,
@@ -467,7 +467,7 @@ func (s *Service) seedInviteTargetThreadReceipt(txCtx context.Context, th domain
 	if inv.TargetSessionID == nil || *inv.TargetSessionID <= 0 {
 		return nil
 	}
-	maxMsgID, err := s.stores.Participants.GetThreadMaxMessageID(txCtx, th.ID)
+	maxMsgID, err := s.stores.ParticipantReads.GetThreadMaxMessageID(txCtx, th.ID)
 	if err != nil {
 		return err
 	}
@@ -483,7 +483,7 @@ func (s *Service) seedInviteTargetThreadReceipt(txCtx context.Context, th domain
 // finalizePendingInviteDecision records the decision, posts its system
 // message and leaves the invitation breadcrumb for approvals.
 func (s *Service) finalizePendingInviteDecision(txCtx context.Context, actor domain.Actor, inv domain.PendingAgentInvite, th domain.Thread, decider resolvedActorIdentity, action string, decision pendingInviteDecision, now time.Time) (domain.Message, error) {
-	updated, err := s.stores.Invitations.DecidePendingAgentInvite(txCtx, inv.ID, string(decision.newState), actor.UserID, now)
+	updated, err := s.stores.PendingInvites.DecidePendingAgentInvite(txCtx, inv.ID, string(decision.newState), actor.UserID, now)
 	if err != nil {
 		return domain.Message{}, err
 	}
@@ -495,7 +495,7 @@ func (s *Service) finalizePendingInviteDecision(txCtx context.Context, actor dom
 		)
 	}
 	evRaw := decision.evData
-	sysMsg, err := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+	sysMsg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,
 		TeamID:          th.TeamID,
@@ -510,7 +510,7 @@ func (s *Service) finalizePendingInviteDecision(txCtx context.Context, actor dom
 	if err != nil {
 		return domain.Message{}, err
 	}
-	if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
+	if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 		return domain.Message{}, err
 	}
 	if action == "thread_only" || action == "lend_team" {

@@ -12,7 +12,7 @@ func (s *Service) GetUserDisplayNameOrLogin(ctx context.Context, userID int64) (
 	if userID <= 0 {
 		return "", nil
 	}
-	return s.stores.ThreadDetailList.GetUserDisplayNameOrLogin(ctx, userID)
+	return s.stores.ThreadDetailData.GetUserDisplayNameOrLogin(ctx, userID)
 }
 
 // GetDetailHumanAgentID returns the first human agent ID belonging to userID.
@@ -20,7 +20,7 @@ func (s *Service) GetDetailHumanAgentID(ctx context.Context, userID int64) (int6
 	if userID <= 0 {
 		return 0, nil
 	}
-	return s.stores.ThreadDetailList.GetDetailHumanAgentID(ctx, userID)
+	return s.stores.ThreadDetailData.GetDetailHumanAgentID(ctx, userID)
 }
 
 // GetHumanAgentIDForUser returns the first human agent ID belonging to userID.
@@ -28,7 +28,7 @@ func (s *Service) GetHumanAgentIDForUser(ctx context.Context, userID int64) (int
 	if userID <= 0 {
 		return 0, nil
 	}
-	return s.stores.ThreadDetailList.GetHumanAgentIDForUser(ctx, userID)
+	return s.stores.ThreadListViewer.GetHumanAgentIDForUser(ctx, userID)
 }
 
 // ListRepoColors returns the user's repo color slots and custom hex colors.
@@ -36,12 +36,12 @@ func (s *Service) ListRepoColors(ctx context.Context, userID int64) ([]messaging
 	if userID <= 0 {
 		return nil, nil
 	}
-	return s.stores.ThreadDetailList.ListRepoColors(ctx, userID)
+	return s.stores.ThreadDetailData.ListRepoColors(ctx, userID)
 }
 
 // ListThreadGuestsRaw returns non-revoked gateway rows for threadID.
 func (s *Service) ListThreadGuestsRaw(ctx context.Context, threadID int64) ([]messagingports.ThreadGuestRaw, error) {
-	return s.stores.ThreadDetailList.ListThreadGuestsRaw(ctx, threadID)
+	return s.stores.ThreadDetailData.ListThreadGuestsRaw(ctx, threadID)
 }
 
 // ListHibernatedHandoffs returns the latest hibernated handoff row per session ID.
@@ -49,12 +49,12 @@ func (s *Service) ListHibernatedHandoffs(ctx context.Context, sessionIDs []int64
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.ThreadDetailList.ListHibernatedHandoffs(ctx, sessionIDs)
+	return s.stores.ThreadDetailData.ListHibernatedHandoffs(ctx, sessionIDs)
 }
 
 // ListThreadVisibleToNames returns display names of users able to see a restricted team thread.
 func (s *Service) ListThreadVisibleToNames(ctx context.Context, threadID int64) ([]string, error) {
-	return s.stores.ThreadDetailList.ListThreadVisibleToNames(ctx, threadID)
+	return s.stores.ThreadDetailData.ListThreadVisibleToNames(ctx, threadID)
 }
 
 // ListThreadPinsForUser returns the user's pins and marks on threadIDs.
@@ -62,7 +62,7 @@ func (s *Service) ListThreadPinsForUser(ctx context.Context, userID int64, threa
 	if userID <= 0 || len(threadIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.ThreadDetailList.ListThreadPinsForUser(ctx, userID, threadIDs)
+	return s.stores.ThreadListViewer.ListThreadPinsForUser(ctx, userID, threadIDs)
 }
 
 // ListThreadMessageCounts returns visible message counts grouped by thread and author agent.
@@ -70,7 +70,7 @@ func (s *Service) ListThreadMessageCounts(ctx context.Context, threadIDs []int64
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.ThreadDetailList.ListThreadMessageCounts(ctx, threadIDs)
+	return s.stores.ThreadListStats.ListThreadMessageCounts(ctx, threadIDs)
 }
 
 // ListThreadOpenRequestCounts returns open request counts per thread.
@@ -78,7 +78,7 @@ func (s *Service) ListThreadOpenRequestCounts(ctx context.Context, threadIDs []i
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.ThreadDetailList.ListThreadOpenRequestCounts(ctx, threadIDs)
+	return s.stores.ThreadListStats.ListThreadOpenRequestCounts(ctx, threadIDs)
 }
 
 // ListThreadLastMessagesRaw returns the last visible non-confirmed-goal message per thread.
@@ -86,7 +86,7 @@ func (s *Service) ListThreadLastMessagesRaw(ctx context.Context, threadIDs []int
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.ThreadDetailList.ListThreadLastMessagesRaw(ctx, threadIDs, viewerUserID)
+	return s.stores.ThreadListViewer.ListThreadLastMessagesRaw(ctx, threadIDs, viewerUserID)
 }
 
 // ListThreadGoalMessageCounts returns non-system message counts since each thread's goal review time.
@@ -94,7 +94,7 @@ func (s *Service) ListThreadGoalMessageCounts(ctx context.Context, threadIDs []i
 	if len(threadIDs) == 0 || len(threadIDs) != len(sinceAts) {
 		return nil, nil
 	}
-	return s.stores.ThreadDetailList.ListThreadGoalMessageCounts(ctx, threadIDs, sinceAts)
+	return s.stores.ThreadListStats.ListThreadGoalMessageCounts(ctx, threadIDs, sinceAts)
 }
 
 // ListThreadNextWakeupsRaw returns the next active wakeup per thread.
@@ -102,5 +102,5 @@ func (s *Service) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs []int6
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.ThreadDetailList.ListThreadNextWakeupsRaw(ctx, threadIDs)
+	return s.stores.ThreadListStats.ListThreadNextWakeupsRaw(ctx, threadIDs)
 }

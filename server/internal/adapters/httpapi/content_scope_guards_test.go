@@ -131,7 +131,7 @@ func (r *remarkMaskStubContentRepo) GetDeckPolicyInfo(_ context.Context, _ int64
 
 type remarkMaskStubMsgRepo struct {
 	messagingports.ThreadReadRepository
-	messagingports.UIMessagePostRepository
+	messagingports.UIPostContextRepository
 	messagingports.ThreadIdentityLookupRepository
 	ports.PublicAgentNameResolver
 }
@@ -306,7 +306,7 @@ func TestAuthMiddlewareSignedAttachmentDownloadRespectsExplicitHeaders(t *testin
 func newRemarkMaskMessagingService(repo *remarkMaskStubMsgRepo, clk ports.Clock) *messagingapp.Service {
 	return messagingapp.NewService(nil, messagingapp.Stores{
 		ThreadRead:       repo,
-		UIMessagePost:    repo,
+		UIPostContext:    repo,
 		ThreadIdentities: repo,
 		PublicAgentNames: repo,
 	}, nil, nil, clk)

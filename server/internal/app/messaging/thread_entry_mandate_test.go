@@ -16,7 +16,9 @@ type entryMandateClock struct{ now time.Time }
 func (c entryMandateClock) Now() time.Time { return c.now }
 
 type entryMandateStubRepo struct {
-	testAllMessagingPorts
+	messagingports.ThreadQueryRepository
+	messagingports.ParticipantReadRepository
+	messagingports.AgentIdentityRepository
 	meta          messagingports.ThreadEntryMeta
 	metaErr       error
 	teamMember    bool
@@ -101,13 +103,24 @@ func assertRefusalStatusCode(t *testing.T, err error, wantStatus int, wantCode a
 	}
 }
 
+func newEntryMandateTestService(repo *entryMandateStubRepo, now time.Time) *Service {
+	return NewService(nil, Stores{
+		ThreadEntry:         repo,
+		ThreadEntryRequests: repo,
+		ThreadMandate:       repo,
+		ThreadQueries:       repo,
+		ParticipantReads:    repo,
+		AgentIdentity:       repo,
+	}, nil, nil, entryMandateClock{now: now})
+}
+
 func TestCreateJoinRequestValidationAndFlow(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	sessActor := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 2, SessionID: 3, AgentName: "dev", MachineName: "host-a", SessionCode: "abcde"}
 
-	svc := newTestService(nil, &entryMandateStubRepo{}, nil, nil, entryMandateClock{now: now})
+	svc := newEntryMandateTestService(&entryMandateStubRepo{}, now)
 	_, err := svc.CreateJoinRequest(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, "need access")
 	assertRefusalStatusCode(t, err, 403, apiv3.CodeAccessDenied)
 
@@ -115,13 +128,13 @@ func TestCreateJoinRequestValidationAndFlow(t *testing.T) {
 	assertRefusalStatusCode(t, err, 422, apiv3.CodeInvalidField)
 
 	freeRepo := &entryMandateStubRepo{meta: messagingports.ThreadEntryMeta{State: domain.ThreadStateOpen, Access: "libre", Scope: "personal"}}
-	res, err := newTestService(nil, freeRepo, nil, nil, entryMandateClock{now: now}).CreateJoinRequest(ctx, sessActor, 10, "need access")
+	res, err := newEntryMandateTestService(freeRepo, now).CreateJoinRequest(ctx, sessActor, 10, "need access")
 	if err != nil || !res.Free || res.ThreadID != 10 {
 		t.Fatalf("expected free join result, got res=%+v err=%v", res, err)
 	}
 
 	rateRepo := &entryMandateStubRepo{meta: messagingports.ThreadEntryMeta{State: domain.ThreadStateOpen, Access: "invitation", Scope: "personal"}, recentCount: 1}
-	_, err = newTestService(nil, rateRepo, nil, nil, entryMandateClock{now: now}).CreateJoinRequest(ctx, sessActor, 10, "need access")
+	_, err = newEntryMandateTestService(rateRepo, now).CreateJoinRequest(ctx, sessActor, 10, "need access")
 	assertRefusalStatusCode(t, err, 429, "recent_request")
 
 	okRepo := &entryMandateStubRepo{
@@ -129,7 +142,7 @@ func TestCreateJoinRequestValidationAndFlow(t *testing.T) {
 		createdReqID: 501,
 		creator:      messagingports.ThreadCreatorInfo{AgentName: "coord", MachineName: "host-b", AgentType: "agent"},
 	}
-	res, err = newTestService(nil, okRepo, nil, nil, entryMandateClock{now: now}).CreateJoinRequest(ctx, sessActor, 10, "reviewing")
+	res, err = newEntryMandateTestService(okRepo, now).CreateJoinRequest(ctx, sessActor, 10, "reviewing")
 	if err != nil || res.ID != 501 || res.Channel != "breadcrumb" || okRepo.breadcrumbTo != 77 {
 		t.Fatalf("unexpected create join result: res=%+v breadcrumbTo=%d err=%v", res, okRepo.breadcrumbTo, err)
 	}
@@ -148,7 +161,7 @@ func TestRejectJoinRequestMatching(t *testing.T) {
 			{ID: 102, AgentID: 12, SessionID: 22, AgentName: "worker-b", MachineName: "host-a", SessionCode: "c2222", SessionRole: "tester"},
 		},
 	}
-	svc := newTestService(nil, repo, nil, nil, entryMandateClock{now: now})
+	svc := newEntryMandateTestService(repo, now)
 
 	_, err := svc.RejectJoinRequest(ctx, admin, 10, "", "no")
 	assertRefusalStatusCode(t, err, 422, apiv3.CodeInvalidField)
@@ -168,9 +181,9 @@ func TestTakeThreadMandateValidationAndGuards(t *testing.T) {
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	sessActor := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 2, SessionID: 3, AgentName: "dev", MachineName: "host-a"}
 
-	svc := newTestService(nil, &entryMandateStubRepo{
+	svc := newEntryMandateTestService(&entryMandateStubRepo{
 		mandateRow: messagingports.ThreadMandateLockRow{State: domain.ThreadStateOpen, IsParticipant: true},
-	}, nil, nil, entryMandateClock{now: now})
+	}, now)
 
 	_, err := svc.TakeThreadMandate(ctx, sessActor, 10, "", "line1\nline2")
 	assertRefusalStatusCode(t, err, 422, apiv3.CodeInvalidField)
@@ -178,17 +191,17 @@ func TestTakeThreadMandateValidationAndGuards(t *testing.T) {
 	_, err = svc.TakeThreadMandate(ctx, sessActor, 10, now.Add(5*time.Minute).Format(time.RFC3339), "take over")
 	assertRefusalStatusCode(t, err, 422, apiv3.CodeInvalidField)
 
-	fixedSvc := newTestService(nil, &entryMandateStubRepo{
+	fixedSvc := newEntryMandateTestService(&entryMandateStubRepo{
 		mandateRow: messagingports.ThreadMandateLockRow{State: domain.ThreadStateOpen, IsParticipant: true, MandateMode: "fixed"},
-	}, nil, nil, entryMandateClock{now: now})
+	}, now)
 	_, err = fixedSvc.TakeThreadMandate(ctx, sessActor, 10, "", "take over")
 	assertRefusalStatusCode(t, err, 409, apiv3.CodeMandateFixed)
 
-	okSvc := newTestService(nil, &entryMandateStubRepo{
+	okSvc := newEntryMandateTestService(&entryMandateStubRepo{
 		mandateRow:   messagingports.ThreadMandateLockRow{State: domain.ThreadStateOpen, IsParticipant: true},
 		mandateMsgID: 888,
 		thread:       domain.Thread{ID: 10, Scope: "personal", OwnerUserID: &sessActor.UserID},
-	}, nil, nil, entryMandateClock{now: now})
+	}, now)
 	res, err := okSvc.TakeThreadMandate(ctx, sessActor, 10, "", "take over")
 	if err != nil || res.SystemMessageID != 888 || res.Thread.ID != 10 {
 		t.Fatalf("unexpected TakeThreadMandate result: res=%+v err=%v", res, err)

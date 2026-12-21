@@ -26,7 +26,7 @@ func (s *Service) ListMessages(ctx context.Context, actor domain.Actor, in ListM
 		readsFrom = part.ReadsFrom
 	}
 	limit := domain.ClampPageLimit(in.Limit)
-	msgs, total, err := s.stores.Messages.ListMessages(ctx, domain.MessageFilter{
+	msgs, total, err := s.stores.MessageReads.ListMessages(ctx, domain.MessageFilter{
 		ThreadID:      thread.ID,
 		ReadsFrom:     readsFrom,
 		IncludeHidden: in.IncludeHidden,
@@ -105,7 +105,7 @@ func (s *Service) recordListMessagesReceipt(ctx context.Context, actor domain.Ac
 		}
 	}
 	if len(reqIDs) > 0 {
-		if err := s.stores.Receipts.MarkRequestStatusesReceived(ctx, actor.AgentID, actor.SessionID, reqIDs, "poll", now); err != nil {
+		if err := s.stores.MessageDelivery.MarkRequestStatusesReceived(ctx, actor.AgentID, actor.SessionID, reqIDs, "poll", now); err != nil {
 			return 0, err
 		}
 	}
@@ -145,7 +145,7 @@ func (s *Service) ListThreadRequests(ctx context.Context, actor domain.Actor, th
 		readsFrom = part.ReadsFrom
 	}
 	limit = domain.ClampPageLimit(limit)
-	msgs, total, err := s.stores.Messages.ListThreadRequests(ctx, thread.ID, readsFrom, state, limit+1, afterID, beforeID)
+	msgs, total, err := s.stores.MessageReads.ListThreadRequests(ctx, thread.ID, readsFrom, state, limit+1, afterID, beforeID)
 	if err != nil {
 		return MessagePage{}, err
 	}
@@ -213,14 +213,14 @@ func (s *Service) ListMyRequests(ctx context.Context, actor domain.Actor, state 
 
 	var teamIDs []int64
 	if actor.UserID > 0 {
-		teamIDs, err = s.stores.TeamScope.ListUserTeamIDs(ctx, actor.UserID)
+		teamIDs, err = s.stores.TeamMembership.ListUserTeamIDs(ctx, actor.UserID)
 		if err != nil {
 			return MyRequestPage{}, err
 		}
 	}
 
 	limit = domain.ClampPageLimit(limit)
-	items, total, err := s.stores.Messages.ListMyRequests(ctx, domain.MyRequestFilter{
+	items, total, err := s.stores.MessageReads.ListMyRequests(ctx, domain.MyRequestFilter{
 		AgentID:       id.agentID,
 		SessionID:     id.sessionID,
 		OwnerUserID:   actor.UserID,
@@ -337,7 +337,7 @@ func (s *Service) updateRequestStatusInTx(ctx context.Context, actor domain.Acto
 		if err != nil {
 			return err
 		}
-		parts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+		parts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		if err != nil {
 			return err
 		}
@@ -356,7 +356,7 @@ func (s *Service) updateRequestStatusInTx(ctx context.Context, actor domain.Acto
 // loadRequestStatusForUpdate loads the request message, thread, identity and
 // the caller's current request status.
 func (s *Service) loadRequestStatusForUpdate(txCtx context.Context, actor domain.Actor, in UpdateRequestStatusInput, now time.Time) (domain.Message, domain.Thread, resolvedActorIdentity, domain.RequestStatus, error) {
-	msg, err := s.stores.Messages.GetMessage(txCtx, in.MessageID)
+	msg, err := s.stores.MessageReads.GetMessage(txCtx, in.MessageID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Message{}, domain.Thread{}, resolvedActorIdentity{}, domain.RequestStatus{}, domain.NotFound(

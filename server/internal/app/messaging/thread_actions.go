@@ -47,7 +47,7 @@ func (s *Service) RenameThreadParity(
 			"Choose an active thread.",
 		)
 	}
-	info, err := s.stores.ThreadActions.GetThreadRenameInfo(ctx, threadID)
+	info, err := s.stores.ThreadMetadataActions.GetThreadRenameInfo(ctx, threadID)
 	if err != nil {
 		return RenameThreadParityResult{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
 	}
@@ -63,7 +63,7 @@ func (s *Service) RenameThreadParity(
 	}
 	res := RenameThreadParityResult{Goal: info.Goal}
 	if th.Subject != subj {
-		if err := s.stores.ThreadActions.RenameThreadSubject(ctx, threadID, subj); err != nil {
+		if err := s.stores.ThreadMetadataActions.RenameThreadSubject(ctx, threadID, subj); err != nil {
 			return RenameThreadParityResult{}, err
 		}
 		renameEvent, eventData, evErr := domain.EncodeEventFields(domain.RenamedEvent{
@@ -72,7 +72,7 @@ func (s *Service) RenameThreadParity(
 		if evErr != nil {
 			return RenameThreadParityResult{}, fmt.Errorf("encode rename event: %w", evErr)
 		}
-		sysMsgID := s.stores.ThreadActions.InsertThreadParitySystemMessage(
+		sysMsgID := s.stores.ThreadMetadataActions.InsertThreadParitySystemMessage(
 			ctx, th, fmt.Sprintf("Thread renamed to %q.", subj), renameEvent, eventData, s.clock.Now().UTC(),
 		)
 		res.Renamed = true
@@ -112,7 +112,7 @@ func (s *Service) SetThreadAccessParity(
 			"Choose an active thread.",
 		)
 	}
-	info, err := s.stores.ThreadActions.GetThreadAccessInfo(ctx, threadID)
+	info, err := s.stores.ThreadMetadataActions.GetThreadAccessInfo(ctx, threadID)
 	if err != nil {
 		return ThreadAccessParityResult{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
 	}
@@ -142,7 +142,7 @@ func (s *Service) SetThreadAccessParity(
 	if info.Access == acc {
 		return ThreadAccessParityResult{Access: domain.ThreadAccess(acc)}, nil
 	}
-	if err := s.stores.ThreadActions.SetThreadAccessMode(ctx, threadID, acc); err != nil {
+	if err := s.stores.ThreadMetadataActions.SetThreadAccessMode(ctx, threadID, acc); err != nil {
 		return ThreadAccessParityResult{}, err
 	}
 	return ThreadAccessParityResult{Access: domain.ThreadAccess(acc), Changed: true}, nil
@@ -163,7 +163,7 @@ func (s *Service) SetMessageHiddenParity(
 			"Choose an active thread.",
 		)
 	}
-	target, err := s.stores.ThreadActions.LoadMessageHideTarget(ctx, threadID, messageID)
+	target, err := s.stores.MessageHide.LoadMessageHideTarget(ctx, threadID, messageID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return MessageHideResult{}, domain.NotFound(
@@ -189,7 +189,7 @@ func (s *Service) SetMessageHiddenParity(
 		newAt = &now
 		newBy = &by
 	}
-	if err := s.stores.ThreadActions.SetMessageHiddenState(ctx, threadID, messageID, newAt, newBy); err != nil {
+	if err := s.stores.MessageHide.SetMessageHiddenState(ctx, threadID, messageID, newAt, newBy); err != nil {
 		return MessageHideResult{}, err
 	}
 	target.ArchivedAt = newAt

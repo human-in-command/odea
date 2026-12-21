@@ -5,11 +5,15 @@ import (
 	"time"
 )
 
-// TeamScopeRepository manages team membership checks and thread-level agent grants.
-type TeamScopeRepository interface {
+// TeamMembershipRepository queries user team memberships.
+type TeamMembershipRepository interface {
 	ListUserTeamIDs(ctx context.Context, userID int64) ([]int64, error)
 	IsTeamMember(ctx context.Context, teamID, userID int64) (bool, error)
 	UsersShareTeam(ctx context.Context, userA, userB int64) (bool, error)
+}
+
+// ThreadGrantRepository checks and mutates thread-level participant and agent grants.
+type ThreadGrantRepository interface {
 	UserHasAdmittedAgentInThread(ctx context.Context, threadID, userID int64) (bool, error)
 	UserIsHumanParticipantInThread(ctx context.Context, threadID, userID int64) (bool, error)
 	HasActiveThreadAgentGrant(ctx context.Context, threadID, agentID int64) (bool, error)

@@ -13,7 +13,6 @@ import (
 )
 
 type stubDecisionRepo struct {
-	testAllMessagingPorts
 	mandateInfo  messagingports.ThreadMandateSpeakerInfo
 	participants []messagingports.DecisionParticipantRow
 	ownerHumans  []messagingports.DecisionHumanSpeaker
@@ -60,7 +59,7 @@ func TestCreateDecisionParity(t *testing.T) {
 	t.Run("requires mandate holder for said_by_human", func(t *testing.T) {
 		other := int64(99)
 		repo := &stubDecisionRepo{mandateInfo: messagingports.ThreadMandateSpeakerInfo{MandateHolder: &other}}
-		svc := newTestService(nil, repo, nil, nil, clk)
+		svc := NewService(nil, Stores{Decisions: repo}, nil, nil, clk)
 		sess := domain.Actor{Kind: domain.ActorSession, AgentID: 5}
 		_, err := svc.CreateDecisionParity(context.Background(), sess, th, CreateDecisionParityInput{
 			ThreadID: 10, Text: "Ship it", SaidByHuman: true, ActorAgentID: 5,
@@ -81,7 +80,7 @@ func TestCreateDecisionParity(t *testing.T) {
 			msgThreadID: 10,
 			insertedID:  123,
 		}
-		svc := newTestService(nil, repo, nil, nil, clk)
+		svc := NewService(nil, Stores{Decisions: repo}, nil, nil, clk)
 		sess := domain.Actor{Kind: domain.ActorSession, AgentID: 5}
 		msgID := int64(55)
 		res, err := svc.CreateDecisionParity(context.Background(), sess, th, CreateDecisionParityInput{

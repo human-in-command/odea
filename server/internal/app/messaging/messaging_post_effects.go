@@ -214,7 +214,7 @@ func (s *Service) validatePostReplacedQuestions(txCtx context.Context, th domain
 		if oldID <= 0 {
 			continue
 		}
-		oldMsg, getErr := s.stores.Messages.GetMessage(txCtx, oldID)
+		oldMsg, getErr := s.stores.MessageReads.GetMessage(txCtx, oldID)
 		if getErr != nil || oldMsg.ThreadID != th.ID || oldMsg.Kind != domain.MessageKindRequest {
 			return domain.InvalidInput(
 				apiv3.CodeInvalidField,
@@ -348,7 +348,7 @@ func (s *Service) checkPostBlindWrite(txCtx context.Context, actor domain.Actor,
 	if pushed {
 		floor = live.InboxMsgCursor
 	}
-	missedRows, missedTotal, mErr := s.stores.Receipts.ListUnreceivedMessages(
+	missedRows, missedTotal, mErr := s.stores.MessageDelivery.ListUnreceivedMessages(
 		txCtx, *author.sessionID, author.agentID, live.StartedAt, th.ID, readsFrom, floor, 10,
 	)
 	if mErr != nil {
@@ -391,7 +391,7 @@ func (s *Service) checkPostBlindWrite(txCtx context.Context, actor domain.Actor,
 
 // createPostMessageRecord creates the message and its immediate side effects.
 func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind, content, summary string, replyTo *int64, replyToDefaulted bool, optionsJSON []byte, recommended *int, in PostMessageInput, recipients []resolvedTarget, now time.Time) (domain.Message, error) {
-	msg, err := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+	msg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:         th.ID,
 		OwnerUserID:      th.OwnerUserID,
 		TeamID:           th.TeamID,
@@ -413,7 +413,7 @@ func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Ac
 		return domain.Message{}, err
 	}
 	if len(in.Files) > 0 {
-		attached, err := s.stores.Messages.AttachFilesToMessage(txCtx, th.ID, msg.ID, author.agentID, actor.Kind == domain.ActorOperator, in.Files)
+		attached, err := s.stores.MessageWrites.AttachFilesToMessage(txCtx, th.ID, msg.ID, author.agentID, actor.Kind == domain.ActorOperator, in.Files)
 		if err != nil {
 			return domain.Message{}, err
 		}
@@ -457,7 +457,7 @@ func (s *Service) applyPostMessageReplaces(txCtx context.Context, actor domain.A
 			continue
 		}
 		seenReplace[oldID] = struct{}{}
-		oldMsg, err := s.stores.Messages.GetMessage(txCtx, oldID)
+		oldMsg, err := s.stores.MessageReads.GetMessage(txCtx, oldID)
 		if err != nil || oldMsg.ThreadID != th.ID || oldMsg.Kind != domain.MessageKindRequest {
 			return domain.InvalidInput(
 				apiv3.CodeInvalidField,

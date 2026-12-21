@@ -11,11 +11,19 @@ import (
 )
 
 type stubLivenessRepo struct {
-	testAllMessagingPorts
 	live domain.SessionLiveness
 	err  error
 }
 
+func (r *stubLivenessRepo) UpsertThreadReceipt(context.Context, domain.ThreadReceipt) error {
+	return nil
+}
+func (r *stubLivenessRepo) SeedThreadReceipt(context.Context, domain.ThreadReceipt) error {
+	return nil
+}
+func (r *stubLivenessRepo) GetThreadReceiptUpto(context.Context, int64, int64) (int64, error) {
+	return 0, nil
+}
 func (r *stubLivenessRepo) GetSessionLiveness(_ context.Context, _ int64) (domain.SessionLiveness, error) {
 	return r.live, r.err
 }
@@ -51,7 +59,7 @@ func TestSessionLivenessEnrichesFromEphemeralStore(t *testing.T) {
 			LastPulseAt:  &pulse,
 		},
 	}
-	svc := newTestService(nil, repo, nil, nil, nil)
+	svc := NewService(nil, Stores{Receipts: repo}, nil, nil, nil)
 	svc.SetEphemeralStore(eph)
 
 	got, err := svc.sessionLiveness(ctx, 42)
@@ -73,7 +81,7 @@ func TestSessionLivenessRepoErrorSkipsEphemeralStore(t *testing.T) {
 	ctx := context.Background()
 	repo := &stubLivenessRepo{err: errors.New("db down")}
 	eph := &stubLivenessEphemeral{}
-	svc := newTestService(nil, repo, nil, nil, nil)
+	svc := NewService(nil, Stores{Receipts: repo}, nil, nil, nil)
 	svc.SetEphemeralStore(eph)
 
 	if _, err := svc.sessionLiveness(ctx, 42); err == nil {
@@ -87,7 +95,7 @@ func TestSessionLivenessRepoErrorSkipsEphemeralStore(t *testing.T) {
 func TestSessionLivenessWithoutEphemeralStore(t *testing.T) {
 	ctx := context.Background()
 	repo := &stubLivenessRepo{live: domain.SessionLiveness{WakeMode: "poll"}}
-	svc := newTestService(nil, repo, nil, nil, nil)
+	svc := NewService(nil, Stores{Receipts: repo}, nil, nil, nil)
 
 	got, err := svc.sessionLiveness(ctx, 42)
 	if err != nil {

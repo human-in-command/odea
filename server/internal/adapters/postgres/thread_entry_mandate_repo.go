@@ -12,7 +12,11 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ messagingports.ThreadEntryMandateRepository = (*MessagingRepo)(nil)
+var (
+	_ messagingports.ThreadEntryRepository         = (*MessagingRepo)(nil)
+	_ messagingports.ThreadEntryRequestsRepository = (*MessagingRepo)(nil)
+	_ messagingports.ThreadMandateRepository       = (*MessagingRepo)(nil)
+)
 
 // GetThreadEntryMeta returns thread metadata needed to evaluate a join request.
 func (r *MessagingRepo) GetThreadEntryMeta(ctx context.Context, threadID int64) (messagingports.ThreadEntryMeta, error) {

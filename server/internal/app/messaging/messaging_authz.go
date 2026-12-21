@@ -116,7 +116,7 @@ func (s *Service) loadAuthorizedThreadWithJoin(ctx context.Context, actor domain
 
 // loadThreadForAuthorization loads a thread, mapping a missing thread to a refusal.
 func (s *Service) loadThreadForAuthorization(ctx context.Context, threadID int64) (domain.Thread, error) {
-	th, err := s.stores.Threads.GetThread(ctx, threadID)
+	th, err := s.stores.ThreadQueries.GetThread(ctx, threadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Thread{}, domain.NotFound(
@@ -162,7 +162,7 @@ func (s *Service) sessionThreadAdmitted(ctx context.Context, actor domain.Actor,
 				return true, nil
 			}
 		}
-		return s.stores.TeamScope.HasActiveThreadAgentGrant(ctx, th.ID, actor.AgentID)
+		return s.stores.ThreadGrants.HasActiveThreadAgentGrant(ctx, th.ID, actor.AgentID)
 	default:
 		return false, nil
 	}
@@ -174,7 +174,7 @@ func (s *Service) findSessionThreadParticipant(ctx context.Context, actor domain
 	var part *domain.ThreadParticipant
 	if actor.AgentID > 0 {
 		sid := actor.SessionID
-		p, found, err := s.stores.Participants.FindParticipant(ctx, th.ID, actor.AgentID, &sid)
+		p, found, err := s.stores.ParticipantReads.FindParticipant(ctx, th.ID, actor.AgentID, &sid)
 		if err != nil {
 			return nil, err
 		}
@@ -237,7 +237,7 @@ func (s *Service) operatorSeesTeamThread(ctx context.Context, actor domain.Actor
 		if actor.PlatformAdmin {
 			return true, nil
 		}
-		isMember, err := s.stores.TeamScope.IsTeamMember(ctx, *th.TeamID, actor.UserID)
+		isMember, err := s.stores.TeamMembership.IsTeamMember(ctx, *th.TeamID, actor.UserID)
 		if err != nil {
 			return false, err
 		}
@@ -245,14 +245,14 @@ func (s *Service) operatorSeesTeamThread(ctx context.Context, actor domain.Actor
 			return true, nil
 		}
 	}
-	isHumanPart, err := s.stores.TeamScope.UserIsHumanParticipantInThread(ctx, th.ID, actor.UserID)
+	isHumanPart, err := s.stores.ThreadGrants.UserIsHumanParticipantInThread(ctx, th.ID, actor.UserID)
 	if err != nil {
 		return false, err
 	}
 	if isHumanPart {
 		return true, nil
 	}
-	return s.stores.TeamScope.UserHasAdmittedAgentInThread(ctx, th.ID, actor.UserID)
+	return s.stores.ThreadGrants.UserHasAdmittedAgentInThread(ctx, th.ID, actor.UserID)
 }
 
 func (s *Service) resolveActorIdentity(ctx context.Context, actor domain.Actor, now time.Time) (resolvedActorIdentity, error) {
@@ -270,7 +270,7 @@ func (s *Service) resolveActorIdentity(ctx context.Context, actor domain.Actor, 
 		if handle == "" {
 			// A session actor that carries no names: the agent's own handle
 			// names the lines it writes.
-			handle, _ = s.stores.Agents.GetAgentHandle(ctx, actor.AgentID)
+			handle, _ = s.stores.AgentIdentity.GetAgentHandle(ctx, actor.AgentID)
 		}
 		return resolvedActorIdentity{
 			agentID:   actor.AgentID,
@@ -285,7 +285,7 @@ func (s *Service) resolveActorIdentity(ctx context.Context, actor domain.Actor, 
 		if err != nil {
 			return resolvedActorIdentity{}, err
 		}
-		agent, err := s.stores.Agents.EnsureHumanAgent(ctx, user, now)
+		agent, err := s.stores.AgentIdentity.EnsureHumanAgent(ctx, user, now)
 		if err != nil {
 			return resolvedActorIdentity{}, err
 		}
