@@ -263,7 +263,7 @@ func (s *Service) collectConnectorDeliveryPages(ctx context.Context, actor domai
 	}
 	// Take a fresh hold/end/claim snapshot on every read pass so sessions
 	// held or ended during the long-poll are skipped immediately.
-	freshStates, err := s.stores.Delivery.GetDeliverySessionStates(ctx, validSessionIDList)
+	freshStates, err := s.stores.DeliveryState.GetDeliverySessionStates(ctx, validSessionIDList)
 	if err != nil {
 		return nil, false, err
 	}

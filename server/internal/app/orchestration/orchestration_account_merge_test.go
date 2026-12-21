@@ -11,7 +11,8 @@ import (
 )
 
 type mergeRepoStub struct {
-	testAllOrchestrationPorts
+	orchestrationports.AccountMergeRepository
+	orchestrationports.PermissionRepository
 	facts     []domain.AccountMergeFacts
 	discarded []domain.AccountChoice
 	merged    []orchestrationports.MergeDefaultAccountParams
@@ -41,7 +42,7 @@ func TestReconcileDefaultAccountMergesAndAudits(t *testing.T) {
 		facts:     []domain.AccountMergeFacts{{ID: 7, Key: "openai:default"}, {ID: 47, Key: "openai:account:x", Carried: true}},
 		discarded: []domain.AccountChoice{{Kind: "zdr", State: "confirmed"}},
 	}
-	svc := newTestService(nil, repo, nil, nil, nil, nil, nil)
+	svc := NewService(nil, Stores{AccountMerge: repo, Permissions: repo}, nil, nil, nil, nil, nil)
 	if err := svc.reconcileDefaultAccount(context.Background(), 1, "OpenAI", time.Unix(100, 0)); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
@@ -65,7 +66,7 @@ func TestReconcileDefaultAccountLeavesCarriedAndAmbiguousAccounts(t *testing.T) 
 		"two identified":        {{ID: 8, Key: "mistral:default"}, {ID: 9, Key: "mistral:key:a"}, {ID: 10, Key: "mistral:key:b"}},
 	} {
 		repo := &mergeRepoStub{facts: facts}
-		svc := newTestService(nil, repo, nil, nil, nil, nil, nil)
+		svc := NewService(nil, Stores{AccountMerge: repo, Permissions: repo}, nil, nil, nil, nil, nil)
 		if err := svc.reconcileDefaultAccount(context.Background(), 1, "mistral", time.Now()); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -77,11 +78,11 @@ func TestReconcileDefaultAccountLeavesCarriedAndAmbiguousAccounts(t *testing.T) 
 
 func TestSoleProviderAccountNeverGuessesBetweenTwo(t *testing.T) {
 	one := &mergeRepoStub{facts: []domain.AccountMergeFacts{{ID: 47, Key: "openai:account:x"}}}
-	if acc, ok := newTestService(nil, one, nil, nil, nil, nil, nil).soleProviderAccount(context.Background(), 1, "openai"); !ok || acc.ID != 47 {
+	if acc, ok := NewService(nil, Stores{AccountMerge: one}, nil, nil, nil, nil, nil).soleProviderAccount(context.Background(), 1, "openai"); !ok || acc.ID != 47 {
 		t.Fatalf("one account: %+v %v", acc, ok)
 	}
 	two := &mergeRepoStub{facts: []domain.AccountMergeFacts{{ID: 47, Key: "openai:account:x"}, {ID: 48, Key: "openai:account:y"}}}
-	if _, ok := newTestService(nil, two, nil, nil, nil, nil, nil).soleProviderAccount(context.Background(), 1, "openai"); ok {
+	if _, ok := NewService(nil, Stores{AccountMerge: two}, nil, nil, nil, nil, nil).soleProviderAccount(context.Background(), 1, "openai"); ok {
 		t.Fatal("two accounts: a keyless report must not go to the first one")
 	}
 }
@@ -91,8 +92,4 @@ func TestInstallationProvidersNamesEveryProvider(t *testing.T) {
 	if len(got) != 2 || got[0] != "openai" || got[1] != "xai" {
 		t.Fatalf("providers = %v", got)
 	}
-}
-
-func (*mergeRepoStub) GetActionByID(context.Context, int64) (domain.Action, error) {
-	return domain.Action{}, domain.ErrNotFound
 }

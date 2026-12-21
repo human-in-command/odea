@@ -384,7 +384,7 @@ func (s *Service) finishOldSession(
 		return
 	}
 
-	prevSpawn, _ := s.stores.Handoffs.GetSessionLastSpawnAction(ctx, oldSess.ID)
+	prevSpawn, _ := s.stores.HandoffInventory.GetSessionLastSpawnAction(ctx, oldSess.ID)
 	launchedByAgora := prevSpawn != nil
 
 	if launchedByAgora {
@@ -408,7 +408,7 @@ func (s *Service) finishOldSession(
 		})
 		if paramsErr == nil {
 			var targetInstID *int64
-			if _, _, instID, mErr := s.stores.Handoffs.GetSessionHandoffMetadata(ctx, oldSess.ID); mErr == nil && instID != nil && *instID > 0 {
+			if _, _, instID, mErr := s.stores.HandoffInventory.GetSessionHandoffMetadata(ctx, oldSess.ID); mErr == nil && instID != nil && *instID > 0 {
 				iid := *instID
 				targetInstID = &iid
 			}
@@ -457,7 +457,7 @@ func (s *Service) finishOldSession(
 			return err
 		}
 		oid := oldSess.ID
-		_, err := s.stores.HandoffCore.InsertSessionBreadcrumb(txCtx, oldSess.AgentID, &oid, domain.BreadcrumbKindSignal, domain.HandoffLineRelayed(succLabel), now)
+		_, err := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, oldSess.AgentID, &oid, domain.BreadcrumbKindSignal, domain.HandoffLineRelayed(succLabel), now)
 		return err
 	})
 }
@@ -468,7 +468,7 @@ func (s *Service) FinishHandoffIfIdle(ctx context.Context, sessionID int64) (boo
 	if s.sessions == nil {
 		return false, nil
 	}
-	pending, err := s.stores.Handoffs.GetPendingEndHandoffBySession(ctx, sessionID)
+	pending, err := s.stores.HandoffReturns.GetPendingEndHandoffBySession(ctx, sessionID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return false, nil
@@ -480,7 +480,7 @@ func (s *Service) FinishHandoffIfIdle(ctx context.Context, sessionID int64) (boo
 	if domain.HandoffSoftEndShouldWait(inTurn, pending.WaitEndsAt, now) {
 		return false, nil
 	}
-	claimed, err := s.stores.Handoffs.TakePendingHandoffEnd(ctx, pending.ID)
+	claimed, err := s.stores.HandoffReturns.TakePendingHandoffEnd(ctx, pending.ID)
 	if err != nil || !claimed {
 		return false, err
 	}
@@ -509,7 +509,7 @@ func (s *Service) GetHandoffReturnStatus(ctx context.Context, handoffID int64, d
 	if err != nil {
 		return nil, err
 	}
-	retAt, err := s.stores.Handoffs.GetHandoffReturnTimestamp(ctx, handoffID)
+	retAt, err := s.stores.HandoffReturns.GetHandoffReturnTimestamp(ctx, handoffID)
 	if err != nil {
 		return nil, err
 	}
@@ -523,13 +523,13 @@ func (s *Service) ListSilentHandoffs(ctx context.Context, ownerUserID int64, del
 		delayMin = domain.HandoffDefaultReturnDelayMins
 	}
 	cutoff := s.clock.Now().UTC().Add(-time.Duration(delayMin * float64(time.Minute)))
-	return s.stores.Handoffs.ListSilentDoneHandoffsByOwner(ctx, ownerUserID, cutoff)
+	return s.stores.HandoffReturns.ListSilentDoneHandoffsByOwner(ctx, ownerUserID, cutoff)
 }
 
 // IsHandoffReturnCooldownActive reports whether sessionID is within the
 // 30-minute AFTER_RETURN anti-loop cooldown window after a handoff takeover.
 func (s *Service) IsHandoffReturnCooldownActive(ctx context.Context, sessionID int64) (bool, error) {
-	retAt, doneAt, err := s.stores.Handoffs.GetSuccessorRecentReturn(ctx, sessionID)
+	retAt, doneAt, err := s.stores.HandoffReturns.GetSuccessorRecentReturn(ctx, sessionID)
 	if err != nil {
 		return false, err
 	}

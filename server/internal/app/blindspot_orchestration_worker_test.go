@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -45,6 +46,7 @@ func (b *recordingEventBus) Subscribe(_ context.Context, _ ...string) (ports.Sub
 
 type stubSessionRepo struct {
 	orchestrationports.SessionStore
+	orchestrationports.SessionMetadataStore
 	sessions         map[int64]domain.SessionDetail
 	updatedReasoning map[int64]string
 }
@@ -66,11 +68,147 @@ func (r *stubSessionRepo) UpdateSessionReasoning(_ context.Context, sessionID in
 }
 
 type stubOrchRepo struct {
-	testAllOrchestrationPorts
+	orchestrationports.ActionRepository
+	orchestrationports.SpawnActionRepository
+	orchestrationports.LaunchRepository
+	orchestrationports.HandoffCoreRepository
+	orchestrationports.HandoffRelayRepository
+	orchestrationports.HandoffInventoryRepository
+	orchestrationports.HandoffLifecycleRepository
+	orchestrationports.HandoffReturnRepository
+	orchestrationports.HandoffContextRepository
+	orchestrationports.WarmHibernateHandoffRepository
+	orchestrationports.WarmHibernateCancellationRepository
+	orchestrationports.AuthzRepository
+	orchestrationports.ToolAccountRepository
+	orchestrationports.QuotaArbitrationRepository
+	orchestrationports.InstallationRepository
+	orchestrationports.InstallationAccountsRepository
+	orchestrationports.ConnectorConfigRepository
+	orchestrationports.LevelOverrideRepository
+	orchestrationports.OrchestrationLevelRepository
 	spawnActions map[int64]domain.Action
 	handoffs     map[int64]domain.Handoff
 	created      []domain.Action
 	nextActionID int64
+}
+
+func (*stubOrchRepo) GetSessionLineage(context.Context, int64) ([]int64, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) GetSessionTerminationState(context.Context, int64) (domain.SessionTerminationState, error) {
+	return domain.SessionTerminationState{}, domain.ErrNotFound
+}
+
+func (*stubOrchRepo) RemoveSessionFromOpenThreads(context.Context, int64) error {
+	return nil
+}
+
+func (*stubOrchRepo) TakesPartInTeamThread(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
+func (*stubOrchRepo) HibernatedHandoffExists(context.Context, int64) (bool, error) {
+	return false, nil
+}
+
+func (*stubOrchRepo) SilentlyCancelPendingHandoffNotes(context.Context, int64, string, time.Time) (int64, error) {
+	return 0, nil
+}
+
+func (*stubOrchRepo) ListHandoffsByOwner(context.Context, int64, bool, int) ([]domain.Handoff, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) InsertSessionBreadcrumb(context.Context, int64, *int64, string, string, time.Time) (int64, error) {
+	return 1, nil
+}
+
+func (*stubOrchRepo) BuildSessionThreadInventory(context.Context, int64, int64, time.Time) ([]domain.HandoffThreadInventory, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) GetSessionLastSpawnAction(context.Context, int64) (*domain.Action, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) GetSessionHandoffMetadata(context.Context, int64) (string, string, *int64, error) {
+	return "", "", nil, nil
+}
+
+func (*stubOrchRepo) SetHandoffPendingEnd(context.Context, int64, time.Time) error {
+	return nil
+}
+
+func (*stubOrchRepo) PostHandoffStageLines(context.Context, int64, string, []byte, time.Time) ([]domain.HandoffTransferredThread, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) ResolveHandoffOriginalContext(context.Context, int64) (string, string, error) {
+	return "", "", nil
+}
+
+func (*stubOrchRepo) ListInventoryChoicesByMachine(context.Context, int64) ([]domain.InventoryChoice, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) ListInstallationsByMachine(context.Context, int64) ([]domain.Installation, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) ListInstallationAccountsByInstallationIDs(context.Context, []int64) (map[int64][]domain.InstallationAccount, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) ListUserLevelOverrides(context.Context, int64) ([]domain.UserLevelOverride, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) ListUserLevelModelChoices(context.Context, int64) ([]domain.LevelModelChoice, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) GetHandoffReturnTimestamp(context.Context, int64) (*time.Time, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) GetSuccessorRecentReturn(context.Context, int64) (*time.Time, *time.Time, error) {
+	return nil, nil, nil
+}
+
+func newWorkerStubOrchService(
+	orchRepo *stubOrchRepo,
+	sessRepo *stubSessionRepo,
+	bus ports.EventBus,
+	clk ports.Clock,
+) *orchestrationapp.Service {
+	return orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+		Actions:             orchRepo,
+		SpawnActions:        orchRepo,
+		Launches:            orchRepo,
+		HandoffCore:         orchRepo,
+		HandoffRelay:        orchRepo,
+		HandoffInventory:    orchRepo,
+		Handoffs:            orchRepo,
+		HandoffReturns:      orchRepo,
+		HandoffContext:      orchRepo,
+		WarmHibernate:       orchRepo,
+		WarmHibernateCancel: orchRepo,
+		Authz:               orchRepo,
+		ToolAccounts:        orchRepo,
+		Quotas:              orchRepo,
+		Installations:       orchRepo,
+		InstallAccounts:     orchRepo,
+		ConnectorConfig:     orchRepo,
+		LevelOverrides:      orchRepo,
+		Levels:              orchRepo,
+		SessionMetadata:     sessRepo,
+	}, nil, sessRepo, nil, bus, clk)
 }
 
 func (r *stubOrchRepo) GetActionByID(_ context.Context, actionID int64) (domain.Action, error) {
@@ -282,7 +420,7 @@ func TestTerminateSession_OutsideLaunchAndSpawnedParity(t *testing.T) {
 		},
 	}
 	orchRepo := &stubOrchRepo{spawnActions: map[int64]domain.Action{}}
-	svc := newTestOrchestrationService(stubTxManager{}, orchRepo, nil, sessRepo, nil, bus, clk)
+	svc := newWorkerStubOrchService(orchRepo, sessRepo, bus, clk)
 
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "operator"}
 	act, err := svc.TerminateSession(ctx, actor, 101, "manual cleanup")
@@ -342,7 +480,7 @@ func TestDepositHandoffNote_HonorsHandoffParameters(t *testing.T) {
 			},
 		},
 	}
-	svc := newTestOrchestrationService(stubTxManager{}, orchRepo, nil, sessRepo, nil, bus, clk)
+	svc := newWorkerStubOrchService(orchRepo, sessRepo, bus, clk)
 
 	actor := domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 201, AgentID: 11, AgentName: "claude-reviewer", MachineName: "build-host"}
 	_, launchAct, err := svc.DepositHandoffNote(ctx, actor, 201, "Continue the review from module B.")

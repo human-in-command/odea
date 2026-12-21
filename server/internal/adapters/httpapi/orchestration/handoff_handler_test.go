@@ -10,12 +10,35 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 type handoffHTTPStubOrchRepo struct {
-	testAllOrchestrationPorts
+	orchestrationports.HandoffCoreRepository
+	orchestrationports.HandoffRelayRepository
+	orchestrationports.HandoffInventoryRepository
+	orchestrationports.HandoffLifecycleRepository
+	orchestrationports.HandoffReturnRepository
+	orchestrationports.HandoffContextRepository
+	orchestrationports.HandoffReminderRepository
+	orchestrationports.LaunchRepository
+	orchestrationports.ActionRepository
+	orchestrationports.InstallationRepository
+	orchestrationports.InstallationAccountsRepository
+	orchestrationports.ToolAccountRepository
+	orchestrationports.QuotaArbitrationRepository
+	orchestrationports.ConnectorConfigRepository
+	orchestrationports.ConnectorTelemetryRepository
+	orchestrationports.LevelOverrideRepository
+	orchestrationports.OrchestrationLevelRepository
+	orchestrationports.AuthzRepository
+	orchestrationports.LaunchApprovalRepository
+	orchestrationports.WarmHibernateHandoffRepository
+	ports.ProjectMarksRepository
+	ports.ThreadZDRRepository
 	handoff       domain.Handoff
 	hasHandoff    bool
 	createdAction domain.Action
@@ -224,7 +247,30 @@ func TestHandleRequestHandoffWithLevelAndDepositReminder(t *testing.T) {
 			{ID: 5, MachineID: 1, Tool: "gemini", Version: "1.0.0"},
 		},
 	}
-	orchSvc := newTestService(stubTxManager{}, orchRepo, nil, sessRepo, &recordingBus{}, stubClock{now: now})
+	orchSvc := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+		HandoffCore:        orchRepo,
+		HandoffRelay:       orchRepo,
+		HandoffInventory:   orchRepo,
+		Handoffs:           orchRepo,
+		HandoffReturns:     orchRepo,
+		HandoffContext:     orchRepo,
+		HandoffReminders:   orchRepo,
+		Launches:           orchRepo,
+		Actions:            orchRepo,
+		Installations:      orchRepo,
+		InstallAccounts:    orchRepo,
+		ToolAccounts:       orchRepo,
+		Quotas:             orchRepo,
+		ConnectorConfig:    orchRepo,
+		ConnectorTelemetry: orchRepo,
+		LevelOverrides:     orchRepo,
+		Levels:             orchRepo,
+		Authz:              orchRepo,
+		LaunchApprovals:    orchRepo,
+		WarmHibernate:      orchRepo,
+		ProjectMarks:       orchRepo,
+		ThreadZDR:          orchRepo,
+	}, nil, sessRepo, nil, &recordingBus{}, stubClock{now: now})
 	h := NewHandler(Deps{Orchestration: orchSvc, Clock: stubClock{now: now}})
 
 	// 1. POST /api/v3/sessions/101/handoffs with level="advanced"

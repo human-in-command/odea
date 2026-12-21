@@ -52,7 +52,7 @@ func TestExplicitLaunchAndHandoffOnExhaustedSubscription(t *testing.T) {
 				OwnerUserID: 1,
 			},
 		}}
-		svc := newTestService(stubTxManager{}, orchRepo, machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
+		svc := NewService(stubTxManager{}, lot1aStores(orchRepo), machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
 		return svc, orchRepo
 	}
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}

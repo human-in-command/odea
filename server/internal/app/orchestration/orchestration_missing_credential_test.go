@@ -6,10 +6,13 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 type missingCredRepoStub struct {
-	testAllOrchestrationPorts
+	orchestrationports.AccountMergeRepository
+	orchestrationports.ToolAccountRepository
+	orchestrationports.InstallationAccountsRepository
 	facts        []domain.AccountMergeFacts
 	upserted     []domain.ToolAccount
 	syncedInstID int64
@@ -59,7 +62,11 @@ func TestResolveInstallationLegacyAccountSkipsMissingCredential(t *testing.T) {
 	repo := &missingCredRepoStub{
 		facts: []domain.AccountMergeFacts{{ID: 47, Key: "anthropic:org:user", Carried: true}},
 	}
-	svc := newTestService(nil, repo, nil, nil, nil, nil, nil)
+	svc := NewService(nil, Stores{
+		AccountMerge:    repo,
+		ToolAccounts:    repo,
+		InstallAccounts: repo,
+	}, nil, nil, nil, nil, nil)
 	actor := domain.Actor{Kind: domain.ActorMachine, MachineID: 1, UserID: 7}
 
 	// Credentialed provider without account_key: must neither bind to soleProviderAccount
@@ -90,7 +97,11 @@ func TestAttachInstallationAccountsClearsWhenUnbound(t *testing.T) {
 	t.Parallel()
 
 	repo := &missingCredRepoStub{}
-	svc := newTestService(nil, repo, nil, nil, nil, nil, nil)
+	svc := NewService(nil, Stores{
+		AccountMerge:    repo,
+		ToolAccounts:    repo,
+		InstallAccounts: repo,
+	}, nil, nil, nil, nil, nil)
 	saved := domain.Installation{
 		ID:       55,
 		Tool:     "claude-code",

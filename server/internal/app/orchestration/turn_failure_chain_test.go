@@ -68,7 +68,7 @@ func chainEnv(t *testing.T, spawnParams string) (*Service, *turnFailureRepo, *ch
 		AgentName: "builder", MachineID: 10, MachineName: "workstation",
 	}}
 	svc, _, _ := newSpawnCatalogTestEnv(installations, map[int64]domain.Thread{101: {ID: 101}, 202: {ID: 202}}, nil)
-	svc = newTestService(spawnCatalogTestTx{}, repo, svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
+	svc = NewService(spawnCatalogTestTx{}, turnFailureStores(repo), svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
 	return svc, repo, sessions
 }
 
@@ -272,7 +272,7 @@ func chainEnvF(t *testing.T, fx chainFixture, spawnParams string) (*Service, *tu
 		AgentName: "builder", MachineID: 10, MachineName: "workstation",
 	}}
 	svc, _, _ := newSpawnCatalogTestEnv(fx.installations, map[int64]domain.Thread{101: {ID: 101}, 202: {ID: 202}}, nil)
-	svc = newTestService(spawnCatalogTestTx{}, repo, svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
+	svc = NewService(spawnCatalogTestTx{}, turnFailureStores(repo), svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
 	return svc, repo, sessions
 }
 

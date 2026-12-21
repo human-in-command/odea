@@ -7,12 +7,15 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ReconnectRepository persists tool connections, machine ownership lookups, and
-// OAuth reconnect streams.
-type ReconnectRepository interface {
+// ToolConnectionRepository persists tool connections and machine ownership lookups.
+type ToolConnectionRepository interface {
 	UpsertToolConnection(ctx context.Context, tc domain.ToolConnection) (domain.ToolConnection, error)
 	ListToolConnectionsByMachine(ctx context.Context, machineID int64) ([]domain.ToolConnection, error)
 	GetMachineOwnership(ctx context.Context, machineID int64) (ownerUserID int64, retired bool, err error)
+}
+
+// ReconnectRepository persists OAuth reconnect streams.
+type ReconnectRepository interface {
 	UpsertReconnectStream(ctx context.Context, rs domain.ReconnectStream) (domain.ReconnectStream, error)
 	GetActiveReconnectStreamForMachine(ctx context.Context, machineID int64) (domain.ReconnectStream, error)
 	GetReconnectStreamByID(ctx context.Context, id string) (domain.ReconnectStream, error)

@@ -32,6 +32,12 @@ func (r *markedOrchRepo) LoadSessionProjectInput(_ context.Context, sessionID in
 	return domain.SessionProjectInput{CWD: cwd, MachineID: 10}, nil
 }
 
+func markedOrchStores(repo *markedOrchRepo) Stores {
+	stores := lot1aStores(repo.lot1aOrchRepo)
+	stores.ProjectMarks = repo
+	return stores
+}
+
 func TestLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 10, 15, 0, 0, 0, time.UTC)
@@ -71,7 +77,7 @@ func TestLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 			AgentName: "dev", AgentType: "claude-code", Repo: "client-folder", MachineID: 10, MachineName: "devbox", OwnerUserID: 1,
 		},
 	}}
-	svc := newTestService(stubTxManager{}, repo, machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
+	svc := NewService(stubTxManager{}, markedOrchStores(repo), machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 	launch := func(in LaunchSessionInput) (LaunchSessionResult, error) {
 		in.Machine, in.Role = "devbox", "worker"
@@ -223,7 +229,7 @@ func TestMultiAccountLaunchesAndHandoffsFollowDataMarks(t *testing.T) {
 			AgentName: "dev", AgentType: "opencode", Repo: "home-site", MachineID: 10, MachineName: "devbox", OwnerUserID: 1,
 		},
 	}}
-	svc := newTestService(stubTxManager{}, repo, machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
+	svc := NewService(stubTxManager{}, markedOrchStores(repo), machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 	launch := func(in LaunchSessionInput) (LaunchSessionResult, error) {
 		in.Machine, in.Role = "devbox", "worker"

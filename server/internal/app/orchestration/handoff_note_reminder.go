@@ -150,7 +150,7 @@ func (s *Service) claimAndSendHandoffNoteReminder(ctx context.Context, reminderR
 			return err
 		}
 		sid := one.SessionID
-		_, err = s.stores.HandoffCore.InsertSessionBreadcrumb(txCtx, one.AgentID, &sid, domain.BreadcrumbKindSignal, line, now)
+		_, err = s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, one.AgentID, &sid, domain.BreadcrumbKindSignal, line, now)
 		return err
 	})
 	if err != nil {

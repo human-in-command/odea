@@ -24,7 +24,7 @@ func (s *Service) handoffEventData(ctx context.Context, h domain.Handoff, old do
 	if old.ID > 0 {
 		before.Tool = domain.InferSessionTool(old.Adapter, old.AgentType)
 	}
-	if m, r, _, err := s.stores.Handoffs.GetSessionHandoffMetadata(ctx, h.SessionID); err == nil {
+	if m, r, _, err := s.stores.HandoffInventory.GetSessionHandoffMetadata(ctx, h.SessionID); err == nil {
 		before.Model, before.Effort = m, r
 	}
 	var params map[string]any

@@ -56,13 +56,13 @@ func (s *Service) GetUIModelSelection(ctx context.Context, actor domain.Actor) (
 	if err != nil {
 		return ModelSelectionView{}, err
 	}
-	autoSwitch, err := s.stores.ToolAccounts.GetUserAutoSwitchOnUnavailable(ctx, actor.UserID)
+	autoSwitch, err := s.stores.Quotas.GetUserAutoSwitchOnUnavailable(ctx, actor.UserID)
 	if err != nil {
 		return ModelSelectionView{}, err
 	}
 	st.arb.LastLaunch = s.lastLaunchByProvider(ctx, actor.UserID)
 	var legacy []domain.UserLevelOverride
-	if ovs, ovErr := s.stores.Levels.ListUserLevelOverrides(ctx, actor.UserID); ovErr == nil {
+	if ovs, ovErr := s.stores.LevelOverrides.ListUserLevelOverrides(ctx, actor.UserID); ovErr == nil {
 		legacy = ovs
 	}
 	var choices []domain.LevelModelChoice
@@ -85,7 +85,7 @@ func (s *Service) GetUIModelSelection(ctx context.Context, actor domain.Actor) (
 func (s *Service) modelSelectionSessionCounts(ctx context.Context, ownerUserID int64, installations []domain.Installation, accounts []domain.ToolAccount, now time.Time) (map[string]int, map[string]int) {
 	activeByProv := make(map[string]int)
 	idleByProv := make(map[string]int)
-	openSessions, sessErr := s.stores.ToolAccounts.ListOpenSessionsForArbitration(ctx, ownerUserID)
+	openSessions, sessErr := s.stores.Quotas.ListOpenSessionsForArbitration(ctx, ownerUserID)
 	if sessErr != nil || len(openSessions) == 0 {
 		return activeByProv, idleByProv
 	}
@@ -256,10 +256,10 @@ func buildModelSelectionLevels(arb domain.Arbiter, catalog []domain.AvailableMod
 // ListUserLevelOverridesByOwners loads per-owner legacy level overrides in a
 // single batch query through OrchestrationLevelRepository.
 func (s *Service) ListUserLevelOverridesByOwners(ctx context.Context, ownerUserIDs []int64) (map[int64][]domain.UserLevelOverride, error) {
-	if s == nil || s.stores.Levels == nil || len(ownerUserIDs) == 0 {
+	if s == nil || s.stores.LevelOverrides == nil || len(ownerUserIDs) == 0 {
 		return nil, nil
 	}
-	return s.stores.Levels.ListUserLevelOverridesByOwners(ctx, ownerUserIDs)
+	return s.stores.LevelOverrides.ListUserLevelOverridesByOwners(ctx, ownerUserIDs)
 }
 
 // ListUserLevelModelChoicesByOwners loads per-owner per-level model choices

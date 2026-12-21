@@ -16,8 +16,7 @@ type OwnerToolAccountData struct {
 	Installations []domain.Installation
 }
 
-// ToolAccountRepository persists tool accounts, quota windows, and arbitration
-// session/preference reads.
+// ToolAccountRepository persists tool accounts and consolidated owner reads.
 type ToolAccountRepository interface {
 	UpsertToolAccount(ctx context.Context, acc domain.ToolAccount) (domain.ToolAccount, error)
 	// ClaimAccountTrial takes the single trial of a free account (domain/free_trial.go)
@@ -26,6 +25,11 @@ type ToolAccountRepository interface {
 	ListToolAccountsByOwner(ctx context.Context, ownerUserID int64) ([]domain.ToolAccount, error)
 	LoadOwnerToolAccountData(ctx context.Context, ownerUserID int64) (OwnerToolAccountData, error)
 	GetToolAccountByOwnerAndProvider(ctx context.Context, ownerUserID int64, provider string) (domain.ToolAccount, error)
+}
+
+// QuotaArbitrationRepository persists quota windows and arbitration
+// session/preference reads.
+type QuotaArbitrationRepository interface {
 	UpsertQuota(ctx context.Context, ownerUserID int64, q domain.QuotaWindow) (domain.QuotaWindow, error)
 	ListQuotasByOwner(ctx context.Context, ownerUserID int64) ([]domain.QuotaWindow, error)
 	ListOpenSessionsForArbitration(ctx context.Context, ownerUserID int64) ([]domain.ArbitrationSession, error)

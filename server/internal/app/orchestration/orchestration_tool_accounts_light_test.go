@@ -14,7 +14,10 @@ import (
 )
 
 type toolAccountsLightStubRepo struct {
-	testAllOrchestrationPorts
+	orchestrationports.ToolAccountRepository
+	orchestrationports.QuotaArbitrationRepository
+	orchestrationports.LevelOverrideRepository
+	orchestrationports.OrchestrationLevelRepository
 	data             orchestrationports.OwnerToolAccountData
 	openSessions     []domain.ArbitrationSession
 	autoSwitch       bool
@@ -130,7 +133,12 @@ func TestListUIToolAccountsSkipsModelSelectionQueriesAndMatchesAccounts(t *testi
 		},
 	}
 
-	svc := newTestService(nil, repo, nil, nil, nil, nil, ports.NewFakeClock(now))
+	svc := NewService(nil, Stores{
+		ToolAccounts:   repo,
+		Quotas:         repo,
+		LevelOverrides: repo,
+		Levels:         repo,
+	}, nil, nil, nil, nil, ports.NewFakeClock(now))
 	operator := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 
 	lightAccounts, err := svc.ListUIToolAccounts(context.Background(), operator)

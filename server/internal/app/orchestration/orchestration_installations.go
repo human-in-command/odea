@@ -354,7 +354,7 @@ func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor,
 		)
 	}
 	now := s.clock.Now().UTC()
-	existingQuotas, _ := s.stores.ToolAccounts.ListQuotasByOwner(ctx, actor.UserID)
+	existingQuotas, _ := s.stores.Quotas.ListQuotasByOwner(ctx, actor.UserID)
 	out := make([]domain.QuotaWindow, 0, len(items))
 
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -391,7 +391,7 @@ func (s *Service) UpsertConnectorQuotas(ctx context.Context, actor domain.Actor,
 			if item.MeasuredAt != nil && !item.MeasuredAt.IsZero() {
 				measuredAt = item.MeasuredAt.UTC()
 			}
-			saved, err := s.stores.ToolAccounts.UpsertQuota(txCtx, actor.UserID, domain.QuotaWindow{
+			saved, err := s.stores.Quotas.UpsertQuota(txCtx, actor.UserID, domain.QuotaWindow{
 				ToolAccountID: acc.ID,
 				Scope:         strings.ToLower(strings.TrimSpace(item.Scope)),
 				WindowName:    win,
@@ -448,7 +448,7 @@ func (s *Service) ReportOutOfCredit(ctx context.Context, actor domain.Actor, in 
 		return OutOfCreditResult{}, err
 	}
 
-	autoSwitch, err := s.stores.ToolAccounts.GetUserAutoSwitchOnUnavailable(ctx, actor.UserID)
+	autoSwitch, err := s.stores.Quotas.GetUserAutoSwitchOnUnavailable(ctx, actor.UserID)
 	if err != nil {
 		return OutOfCreditResult{}, err
 	}
@@ -498,7 +498,7 @@ func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in 
 		if err != nil {
 			return err
 		}
-		if _, err = s.stores.ToolAccounts.UpsertQuota(txCtx, actor.UserID, domain.QuotaWindow{
+		if _, err = s.stores.Quotas.UpsertQuota(txCtx, actor.UserID, domain.QuotaWindow{
 			ToolAccountID: acc.ID,
 			Scope:         scope,
 			WindowName:    win,

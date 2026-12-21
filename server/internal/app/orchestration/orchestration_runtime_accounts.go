@@ -161,7 +161,7 @@ func (s *Service) PutConnectorToolAccounts(
 	now := s.clock.Now().UTC()
 	out := make([]ConnectorToolAccountResult, 0, len(items))
 	autoConfirmed := false
-	existingQuotas, err := s.stores.ToolAccounts.ListQuotasByOwner(ctx, actor.UserID)
+	existingQuotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, actor.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -393,7 +393,7 @@ func (s *Service) PutConnectorToolConnections(
 			default:
 				state = "unknown"
 			}
-			tc, err := s.stores.Reconnect.UpsertToolConnection(txCtx, domain.ToolConnection{
+			tc, err := s.stores.ToolConnections.UpsertToolConnection(txCtx, domain.ToolConnection{
 				MachineID: actor.MachineID,
 				Tool:      tool,
 				State:     state,

@@ -12,81 +12,46 @@ import (
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-type testAllOrchestrationPorts interface {
-	orchestrationports.ToolAccountRepository
-	orchestrationports.InstallationRepository
-	orchestrationports.InstallationAccountsRepository
-	orchestrationports.LaunchRepository
-	orchestrationports.LaunchApprovalRepository
-	orchestrationports.ActionRepository
-	orchestrationports.HandoffRepository
-	orchestrationports.HandoffCoreRepository
-	orchestrationports.HandoffContextRepository
-	orchestrationports.HandoffReminderRepository
-	orchestrationports.WarmHibernateHandoffRepository
-	orchestrationports.ConnectorConfigRepository
-	orchestrationports.ConnectorBatchRepository
-	orchestrationports.PermissionRepository
-	orchestrationports.PermissionWaitRepository
-	orchestrationports.PermissionRequestLifecycleRepository
-	orchestrationports.ReconnectRepository
-	orchestrationports.MachineTokenRepository
-	orchestrationports.DeliveryRepository
-	orchestrationports.ConnectorDeliveryParityRepository
-	orchestrationports.SecretReceiptRepository
-	orchestrationports.CompactionLifecycleRepository
-	orchestrationports.OrchestrationLevelRepository
-	orchestrationports.LevelsPanelRepository
-	orchestrationports.AuthzRepository
-	orchestrationports.RoutingRepository
-	orchestrationports.AccountMergeRepository
-	ports.ProjectMarksRepository
-	ports.ThreadZDRRepository
-}
-
-// newTestService wires Service with every orchestration port implemented by repo.
-func newTestService(
-	tx ports.TxManager,
-	repo any,
-	machines orchestrationports.MachineLookup,
-	sessions orchestrationports.SessionStore,
-	messaging *messagingapp.Service,
-	bus ports.EventBus,
-	clk ports.Clock,
-) *Service {
-	var stores Stores
-	if repo != nil {
-		stores.ToolAccounts, _ = repo.(orchestrationports.ToolAccountRepository)
-		stores.Installations, _ = repo.(orchestrationports.InstallationRepository)
-		stores.InstallAccounts, _ = repo.(orchestrationports.InstallationAccountsRepository)
-		stores.Launches, _ = repo.(orchestrationports.LaunchRepository)
-		stores.LaunchApprovals, _ = repo.(orchestrationports.LaunchApprovalRepository)
-		stores.Actions, _ = repo.(orchestrationports.ActionRepository)
-		stores.Handoffs, _ = repo.(orchestrationports.HandoffRepository)
-		stores.HandoffCore, _ = repo.(orchestrationports.HandoffCoreRepository)
-		stores.HandoffContext, _ = repo.(orchestrationports.HandoffContextRepository)
-		stores.HandoffReminders, _ = repo.(orchestrationports.HandoffReminderRepository)
-		stores.WarmHibernate, _ = repo.(orchestrationports.WarmHibernateHandoffRepository)
-		stores.ConnectorConfig, _ = repo.(orchestrationports.ConnectorConfigRepository)
-		stores.ConnectorBatch, _ = repo.(orchestrationports.ConnectorBatchRepository)
-		stores.Permissions, _ = repo.(orchestrationports.PermissionRepository)
-		stores.PermissionWaits, _ = repo.(orchestrationports.PermissionWaitRepository)
-		stores.PermissionLifecycle, _ = repo.(orchestrationports.PermissionRequestLifecycleRepository)
-		stores.Reconnect, _ = repo.(orchestrationports.ReconnectRepository)
-		stores.MachineTokens, _ = repo.(orchestrationports.MachineTokenRepository)
-		stores.Delivery, _ = repo.(orchestrationports.DeliveryRepository)
-		stores.DeliveryParity, _ = repo.(orchestrationports.ConnectorDeliveryParityRepository)
-		stores.Secrets, _ = repo.(orchestrationports.SecretReceiptRepository)
-		stores.Compactions, _ = repo.(orchestrationports.CompactionLifecycleRepository)
-		stores.Levels, _ = repo.(orchestrationports.OrchestrationLevelRepository)
-		stores.LevelsPanel, _ = repo.(orchestrationports.LevelsPanelRepository)
-		stores.Authz, _ = repo.(orchestrationports.AuthzRepository)
-		stores.Routing, _ = repo.(orchestrationports.RoutingRepository)
-		stores.AccountMerge, _ = repo.(orchestrationports.AccountMergeRepository)
-		stores.ProjectMarks, _ = repo.(ports.ProjectMarksRepository)
-		stores.ThreadZDR, _ = repo.(ports.ThreadZDRRepository)
+// lot1aStores wires Stores to the narrow interfaces implemented by repo.
+func lot1aStores(repo *lot1aOrchRepo) Stores {
+	if repo == nil {
+		return Stores{}
 	}
-	return NewService(tx, stores, machines, sessions, messaging, bus, clk)
+	return Stores{
+		ToolAccounts:        repo,
+		Quotas:              repo,
+		Installations:       repo,
+		InstallAccounts:     repo,
+		Launches:            repo,
+		LaunchApprovals:     repo,
+		Actions:             repo,
+		SpawnActions:        repo,
+		HandoffInventory:    repo,
+		Handoffs:            repo,
+		HandoffReturns:      repo,
+		HandoffCore:         repo,
+		HandoffRelay:        repo,
+		HandoffContext:      repo,
+		HandoffReminders:    repo,
+		WarmHibernate:       repo,
+		WarmHibernateCancel: repo,
+		ConnectorConfig:     repo,
+		ConnectorTelemetry:  repo,
+		ConnectorBatch:      repo,
+		PermissionWaits:     repo,
+		PermissionLifecycle: repo,
+		ToolConnections:     repo,
+		TurnWaits:           repo,
+		DeliveryParity:      repo,
+		Secrets:             repo,
+		Compactions:         repo,
+		LevelOverrides:      repo,
+		Levels:              repo,
+		LevelsPanel:         repo,
+		Authz:               repo,
+		ProjectMarks:        repo,
+		ThreadZDR:           repo,
+	}
 }
 
 func newTestMessagingService(tx ports.TxManager, repo any, auth messagingports.UserLookup, bus ports.EventBus, clk ports.Clock) *messagingapp.Service {
@@ -178,10 +143,14 @@ var (
 	_ orchestrationports.PermissionRequestLifecycleRepository = (*lot1aOrchRepo)(nil)
 	_ ports.ThreadZDRRepository                               = (*lot1aOrchRepo)(nil)
 	_ ports.ThreadZDRRepository                               = (*lot1aMsgRepo)(nil)
-	_ orchestrationports.HandoffRepository                    = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.HandoffInventoryRepository           = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.HandoffLifecycleRepository           = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.HandoffReturnRepository              = (*lot1aOrchRepo)(nil)
 	_ orchestrationports.WarmHibernateHandoffRepository       = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.WarmHibernateCancellationRepository  = (*lot1aOrchRepo)(nil)
 	_ orchestrationports.AuthzRepository                      = (*lot1aOrchRepo)(nil)
 	_ orchestrationports.LaunchApprovalRepository             = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.LevelOverrideRepository              = (*lot1aOrchRepo)(nil)
 	_ orchestrationports.OrchestrationLevelRepository         = (*lot1aOrchRepo)(nil)
 	_ orchestrationports.InstallationAccountsRepository       = (*lot1aOrchRepo)(nil)
 	_ ports.ProjectMarksRepository                            = (*lot1aOrchRepo)(nil)

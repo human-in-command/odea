@@ -22,11 +22,11 @@ import (
 func (s *Service) inheritedSetup(ctx context.Context, sess domain.SessionDetail) (model, reasoning, level string, depth int, prevSpawnParams map[string]any) {
 	var launchParams []byte
 	depth = 1
-	if m, rsn, _, mErr := s.stores.Handoffs.GetSessionHandoffMetadata(ctx, sess.ID); mErr == nil {
+	if m, rsn, _, mErr := s.stores.HandoffInventory.GetSessionHandoffMetadata(ctx, sess.ID); mErr == nil {
 		model = m
 		reasoning = rsn
 	}
-	if prevSpawn, err := s.stores.Handoffs.GetSessionLastSpawnAction(ctx, sess.ID); err == nil && prevSpawn != nil {
+	if prevSpawn, err := s.stores.HandoffInventory.GetSessionLastSpawnAction(ctx, sess.ID); err == nil && prevSpawn != nil {
 		if prevSpawn.Depth > 0 {
 			depth = prevSpawn.Depth
 		}
@@ -421,7 +421,7 @@ func (s *Service) launchWokenSuccessor(
 // GetDeliverySessionStates exposes the batch delivery-state read of the
 // orchestration repository to the worker's warm-hibernation tick.
 func (s *Service) GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error) {
-	return s.stores.Delivery.GetDeliverySessionStates(ctx, sessionIDs)
+	return s.stores.DeliveryState.GetDeliverySessionStates(ctx, sessionIDs)
 }
 
 // GetOwnerCreditAndSuspensionStates evaluates switching suspensions and quota
@@ -432,5 +432,5 @@ func (s *Service) GetOwnerCreditAndSuspensionStates(
 	sessions []orchestrationports.DeliverySessionCreditInput,
 	instProvByMachineTool map[int64]map[string]string,
 ) (map[int64]domain.DeliverySessionState, error) {
-	return s.stores.Delivery.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, sessions, instProvByMachineTool)
+	return s.stores.DeliveryState.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, sessions, instProvByMachineTool)
 }

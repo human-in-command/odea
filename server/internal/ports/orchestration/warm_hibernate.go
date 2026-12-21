@@ -15,6 +15,11 @@ type WarmHibernateHandoffRepository interface {
 	ClaimHibernatedHandoffForLaunch(ctx context.Context, handoffID int64, dueAt time.Time) (domain.Handoff, error)
 	SetHandoffLaunchAction(ctx context.Context, handoffID, actionID int64) (domain.Handoff, error)
 	PostHandoffStageLines(ctx context.Context, predecessorSessionID int64, content string, eventData []byte, now time.Time) ([]domain.HandoffTransferredThread, error)
+}
+
+// WarmHibernateCancellationRepository checks and cancels sleeping handoffs on
+// session termination.
+type WarmHibernateCancellationRepository interface {
 	// HibernatedHandoffExists reports whether the session sleeps in a hibernated
 	// handoff, the only state a wake-up can take.
 	HibernatedHandoffExists(ctx context.Context, sessionID int64) (bool, error)

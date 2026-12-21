@@ -120,7 +120,7 @@ func (s *Service) resolveDeliveryThreadID(ctx context.Context, actor domain.Acto
 		return requestedThreadID, nil
 	}
 	var targetThreadID int64
-	if spawnAct, spawnErr := s.stores.Actions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey); spawnErr == nil {
+	if spawnAct, spawnErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey); spawnErr == nil {
 		if len(spawnAct.Parameters) > 0 {
 			var p struct {
 				ThreadID int64 `json:"thread_id"`

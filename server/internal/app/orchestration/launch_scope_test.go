@@ -66,7 +66,7 @@ func TestSessionActionsStayOnTheirMachine(t *testing.T) {
 		handoffs:   map[int64]domain.Handoff{200: {ID: 7, SessionID: 200, State: domain.HandoffStateNote}},
 		termStates: map[int64]domain.SessionTerminationState{200: {LastSeenAt: now}},
 	}
-	svc := newTestService(stubTxManager{}, orchRepo, nil, sessRepo, nil, &recordingEventBus{}, &stubClock{now: now})
+	svc := NewService(stubTxManager{}, lot1aStores(orchRepo), nil, sessRepo, nil, &recordingEventBus{}, &stubClock{now: now})
 	machine := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 11, MachineName: "laptop", LaunchesElsewhere: true}
 	session := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 9, SessionID: 90, MachineID: 11, MachineName: "laptop"}
 

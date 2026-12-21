@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 type freeBackoffStubRepo struct {
-	testAllOrchestrationPorts
+	orchestrationports.ToolAccountRepository
 	accounts []domain.ToolAccount
 	upserted []domain.ToolAccount
 }
@@ -59,7 +60,7 @@ func TestFreeAccountBackoffFailureAndClearOnSuccess(t *testing.T) {
 			},
 		},
 	}
-	svc := newTestService(nil, repo, nil, nil, nil, nil, nil)
+	svc := NewService(nil, Stores{ToolAccounts: repo}, nil, nil, nil, nil, nil)
 
 	act := domain.Action{
 		ID:                  100,
@@ -103,8 +104,4 @@ func TestFreeAccountBackoffFailureAndClearOnSuccess(t *testing.T) {
 	if len(repo.upserted) != before {
 		t.Fatalf("paid account must not receive free backoff")
 	}
-}
-
-func (*freeBackoffStubRepo) GetActionByID(context.Context, int64) (domain.Action, error) {
-	return domain.Action{}, domain.ErrNotFound
 }

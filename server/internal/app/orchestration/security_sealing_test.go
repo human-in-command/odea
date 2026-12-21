@@ -64,7 +64,9 @@ func TestTerminateLaunchAction_PreDeclarationAuthZ(t *testing.T) {
 		},
 	}
 
-	svc := newTestService(stubTxManager{}, repo, nil, &lot1aSessionRepo{}, nil, bus, clk)
+	stores := lot1aStores(repo.lot1aOrchRepo)
+	stores.Actions = repo
+	svc := NewService(stubTxManager{}, stores, nil, &lot1aSessionRepo{}, nil, bus, clk)
 
 	standardWorker := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 9, SessionID: 999}
 	coordinator := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 1, SessionID: 50}
@@ -179,7 +181,9 @@ func TestTerminateSessionAndAction_TargetHandoffLineage(t *testing.T) {
 		},
 	}
 
-	svc := newTestService(stubTxManager{}, repo, nil, sessRepo, nil, bus, clk)
+	stores := lot1aStores(repo.lot1aOrchRepo)
+	stores.Actions = repo
+	svc := NewService(stubTxManager{}, stores, nil, sessRepo, nil, bus, clk)
 
 	launcher := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 1, SessionID: launcherSID}
 	launcherSucc := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 1, SessionID: 51}

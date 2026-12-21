@@ -56,7 +56,7 @@ func (s *Service) checkHandoffNotExhausted(ctx context.Context, sess domain.Sess
 	if acc == nil {
 		return nil
 	}
-	quotas, err := s.stores.ToolAccounts.ListQuotasByOwner(ctx, sess.OwnerUserID)
+	quotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, sess.OwnerUserID)
 	if err != nil {
 		return fmt.Errorf("list quotas for owner %d: %w", sess.OwnerUserID, err)
 	}

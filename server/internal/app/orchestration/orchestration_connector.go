@@ -332,7 +332,7 @@ func (s *Service) applyConfirmedSessionEffortInTx(txCtx context.Context, updated
 	if json.Unmarshal(updated.Parameters, &p) != nil || p.Reasoning == "" {
 		return nil
 	}
-	return s.sessions.UpdateSessionReasoning(txCtx, *updated.TargetSessionID, p.Reasoning, now)
+	return s.stores.SessionMetadata.UpdateSessionReasoning(txCtx, *updated.TargetSessionID, p.Reasoning, now)
 }
 
 func (s *Service) postSpawnFailureMessagesInTx(txCtx context.Context, updated domain.Action, in ActionResultInput, payload map[string]any, now time.Time) ([]postedActionFailure, error) {

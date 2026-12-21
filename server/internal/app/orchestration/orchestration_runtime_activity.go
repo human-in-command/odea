@@ -253,7 +253,7 @@ func (s *Service) connectorActivityMinuteRecordsInTx(txCtx context.Context, w *c
 	it := w.it
 	var delta *domain.SessionTokenBaseline
 	if w.hasTokens {
-		base, err := s.stores.ConnectorConfig.GetSessionTokenBaseline(txCtx, it.SessionID)
+		base, err := s.stores.ConnectorTelemetry.GetSessionTokenBaseline(txCtx, it.SessionID)
 		if err != nil {
 			return nil, nil, err
 		}

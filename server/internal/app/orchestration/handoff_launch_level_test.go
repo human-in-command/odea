@@ -58,7 +58,9 @@ func TestHandoffKeepsTheLevelOfTheLaunch(t *testing.T) {
 		AgentName: "dev", AgentType: "gemini", MachineID: 10, MachineName: "devbox", OwnerUserID: 1,
 	}
 	sessions := &lot1aSessionRepo{sessions: map[int64]domain.SessionDetail{501: sess}}
-	svc := newTestService(stubTxManager{}, repo, machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
+	stores := lot1aStores(repo.lot1aOrchRepo)
+	stores.HandoffInventory = repo
+	svc := NewService(stubTxManager{}, stores, machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
 	prepare := func(in RequestHandoffInput) preparedHandoff {
 		t.Helper()
 		in.Reason = "relay"

@@ -140,6 +140,12 @@ type spawnCatalogTestClock struct{ now time.Time }
 
 func (c spawnCatalogTestClock) Now() time.Time { return c.now }
 
+func spawnCatalogStores(repo *spawnCatalogTestOrchRepo) Stores {
+	stores := lot1aStores(&repo.lot1aOrchRepo)
+	stores.Actions = repo
+	return stores
+}
+
 func newSpawnCatalogTestEnv(
 	installations []domain.Installation,
 	threads map[int64]domain.Thread,
@@ -165,7 +171,7 @@ func newSpawnCatalogTestEnv(
 	machRepo := &spawnCatalogTestMachineRepo{
 		mach: domain.Machine{ID: 10, OwnerUserID: 1, Name: "workstation"},
 	}
-	svc := newTestService(tx, orchRepo, machRepo, nil, msgSvc, bus, clk)
+	svc := NewService(tx, spawnCatalogStores(orchRepo), machRepo, nil, msgSvc, bus, clk)
 	return svc, orchRepo, bus
 }
 

@@ -32,7 +32,7 @@ func (s *Service) persistToolAccountQuotas(
 		if win == "" {
 			continue
 		}
-		qw, err := s.stores.ToolAccounts.UpsertQuota(txCtx, actor.UserID, domain.QuotaWindow{
+		qw, err := s.stores.Quotas.UpsertQuota(txCtx, actor.UserID, domain.QuotaWindow{
 			ToolAccountID: acc.ID,
 			Scope:         strings.ToLower(strings.TrimSpace(q.Scope)),
 			WindowName:    win,

@@ -60,7 +60,7 @@ func TestLaunchAndHandoffResolveSecondaryAccountFromInstallationModels(t *testin
 			OwnerUserID: 1,
 		},
 	}}
-	svc := newTestService(stubTxManager{}, orchRepo, machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
+	svc := NewService(stubTxManager{}, lot1aStores(orchRepo), machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
 	// 1. Spawn without --tool when --model is named is refused with 422.

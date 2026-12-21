@@ -93,7 +93,7 @@ func (s *Service) persistLevelChoices(ctx context.Context, actor domain.Actor, u
 			return err
 		}
 		if len(overrideResets) > 0 {
-			if err := s.stores.Levels.UpsertUserLevelOverrides(txCtx, actor.UserID, nil, overrideResets, now); err != nil {
+			if err := s.stores.LevelOverrides.UpsertUserLevelOverrides(txCtx, actor.UserID, nil, overrideResets, now); err != nil {
 				return err
 			}
 		}
@@ -122,7 +122,7 @@ func (s *Service) legacyRank0ResetsForLevels(ctx context.Context, ownerUserID in
 	if err != nil {
 		return nil, err
 	}
-	stored, err := s.stores.Levels.ListUserLevelOverrides(ctx, ownerUserID)
+	stored, err := s.stores.LevelOverrides.ListUserLevelOverrides(ctx, ownerUserID)
 	if err != nil {
 		return nil, err
 	}

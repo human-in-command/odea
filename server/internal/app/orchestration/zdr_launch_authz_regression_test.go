@@ -15,7 +15,19 @@ import (
 )
 
 type lot1aOrchRepo struct {
-	testAllOrchestrationPorts
+	orchestrationports.ActionRepository
+	orchestrationports.SpawnActionRepository
+	orchestrationports.LaunchRepository
+	orchestrationports.HandoffCoreRepository
+	orchestrationports.HandoffRelayRepository
+	orchestrationports.ConnectorConfigRepository
+	orchestrationports.ConnectorTelemetryRepository
+	orchestrationports.ToolAccountRepository
+	orchestrationports.QuotaArbitrationRepository
+	orchestrationports.TurnWaitRepository
+	orchestrationports.ToolConnectionRepository
+	orchestrationports.OrchestrationLevelRepository
+	orchestrationports.InstallationRepository
 
 	installations []domain.Installation
 	choices       []domain.InventoryChoice
@@ -363,7 +375,9 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 		},
 	}
 
-	svc := newTestService(stubTxManager{}, orchRepo, machRepo, sessRepo, nil, bus, clk)
+	stores := lot1aStores(orchRepo.lot1aOrchRepo)
+	stores.ProjectMarks = orchRepo
+	svc := NewService(stubTxManager{}, stores, machRepo, sessRepo, nil, bus, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
 	// 1a. LaunchSession: codex (unmarked) on private-app (client_zdr=true) refused 409 client_zdr_required.
@@ -527,7 +541,9 @@ func TestZDRGuardReadFailureRefuses(t *testing.T) {
 		},
 	}
 
-	svc := newTestService(stubTxManager{}, repo, machRepo, sessRepo, nil, bus, clk)
+	stores := lot1aStores(repo.lot1aOrchRepo)
+	stores.ConnectorConfig = repo
+	svc := NewService(stubTxManager{}, stores, machRepo, sessRepo, nil, bus, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner"}
 
 	// LaunchSession refuses with a plain error and creates nothing.
@@ -629,7 +645,7 @@ func TestLaunchAuthZGuards(t *testing.T) {
 			"devbox": {ID: 10, OwnerUserID: 1, Name: "devbox"},
 		},
 	}
-	svc := newTestService(stubTxManager{}, orchRepo, machRepo, nil, msgSvc, bus, clk)
+	svc := NewService(stubTxManager{}, lot1aStores(orchRepo), machRepo, nil, msgSvc, bus, clk)
 
 	// 2a. Liaison session refused 403 liaison_cannot_launch.
 	liaisonActor := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 9, SessionID: 99, MachineName: "devbox"}
@@ -740,7 +756,7 @@ func TestTerminateAuthZAndAgoraSeulMode(t *testing.T) {
 		},
 	}
 
-	svc := newTestService(stubTxManager{}, orchRepo, nil, sessRepo, nil, bus, clk)
+	svc := NewService(stubTxManager{}, lot1aStores(orchRepo), nil, sessRepo, nil, bus, clk)
 
 	// Unrelated session 999 cannot kill worker 200 or coordinator 100.
 	outsider := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 9, SessionID: 999}
@@ -810,7 +826,7 @@ func TestAnnounceTurnWaitAuthZ(t *testing.T) {
 		},
 	}
 	orchRepo := &lot1aOrchRepo{}
-	svc := newTestService(stubTxManager{}, orchRepo, nil, sessRepo, msgSvc, nil, clk)
+	svc := NewService(stubTxManager{}, lot1aStores(orchRepo), nil, sessRepo, msgSvc, nil, clk)
 
 	machActor := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "devbox"}
 
@@ -836,7 +852,7 @@ func TestArbitrationBoardZDRFilteringCases(t *testing.T) {
 			{ID: 1, OwnerUserID: 1, Provider: "anthropic", ZDR: domain.ZDRMarkYes},
 		},
 	}
-	svc := newTestService(stubTxManager{}, repo,
+	svc := NewService(stubTxManager{}, lot1aStores(repo),
 		&lot1aMachineRepo{machines: map[string]domain.Machine{}},
 		&lot1aSessionRepo{sessions: map[int64]domain.SessionDetail{}},
 		nil, &recordingEventBus{}, clk)

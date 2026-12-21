@@ -12,12 +12,17 @@ import (
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
+	"odea/server/internal/testorchestration"
 )
 
 // reminderFakeRepo is an in-memory orchestration double for
 // the reminder path; only the methods the reminder service calls are real.
 type reminderFakeRepo struct {
-	testAllOrchestrationPorts
+	orchestrationports.HandoffCoreRepository
+	orchestrationports.HandoffRelayRepository
+	orchestrationports.HandoffReminderRepository
+	orchestrationports.DeliveryRepository
 	mu               sync.Mutex
 	handoff          domain.Handoff
 	delivery         domain.DeliverySessionState
@@ -149,7 +154,12 @@ func newReminderFixture(now time.Time) (*reminderFakeRepo, *reminderFakeEphemera
 	}}
 	bus := &reminderRecordingBus{}
 	clk := &stubClock{now: now}
-	svc := newTestOrchestrationService(stubTxManager{}, repo, nil, nil, nil, bus, clk)
+	svc := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+		HandoffCore:      repo,
+		HandoffRelay:     repo,
+		HandoffReminders: repo,
+		Delivery:         repo,
+	}, nil, nil, nil, bus, clk)
 	svc.SetEphemeralStore(eph)
 	return repo, eph, bus, clk, svc
 }
@@ -284,7 +294,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	machRepo := postgres.NewMachineRepo(pool)
 	clk := &p2aFakeClock{now: now0}
 	bus := &reminderRecordingBus{}
-	orchSvc := newTestOrchestrationService(postgres.NewTxManager(pool), orchRepo, machRepo, sessRepo, nil, bus, clk)
+	orchSvc := testorchestration.New(postgres.NewTxManager(pool), orchRepo, machRepo, sessRepo, nil, bus, clk)
 	eph := &reminderFakeEphemeral{}
 	orchSvc.SetEphemeralStore(eph)
 

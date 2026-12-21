@@ -18,21 +18,30 @@ type DeliverySessionCreditInput struct {
 	LinkedProvider string
 }
 
-// DeliveryRepository manages connector delivery stream claims, cursors, turn
-// failures, undelivered item fetches, and turn waits.
+// DeliveryRepository manages connector delivery stream claims, heartbeats,
+// single-session delivery state, and undelivered item fetches.
 type DeliveryRepository interface {
 	ClaimSessionDelivery(ctx context.Context, sessionID, machineID int64, deliverer string, now time.Time) (domain.SessionDeliverer, error)
 	ReleaseSessionDelivery(ctx context.Context, sessionID, machineID int64) error
 	GetDeliverySessionState(ctx context.Context, sessionID int64) (domain.DeliverySessionState, error)
+	UpdateDeliveryHeartbeat(ctx context.Context, sessionID int64, blocked *string, now time.Time) error
+	FetchUndeliveredItems(ctx context.Context, st domain.DeliverySessionState, afterMsgID, afterBCID int64, limit int) ([]domain.DeliveryItem, error)
+}
+
+// DeliveryStateRepository reads batch session/credit states and updates
+// turn-failure blockage state.
+type DeliveryStateRepository interface {
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
 	GetOwnerCreditAndSuspensionStates(ctx context.Context, ownerUserID int64, sessions []DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
-	UpdateDeliveryHeartbeat(ctx context.Context, sessionID int64, blocked *string, now time.Time) error
 	// SetTurnFailureBlockage records a failed turn on the session: author
 	// 'turn'. ClearTurnBlockage clears only a 'turn' state (no-op otherwise):
 	// only a turn that really succeeds lifts a turn failure.
 	SetTurnFailureBlockage(ctx context.Context, sessionID int64, cause, kind string, now time.Time) error
 	ClearTurnBlockage(ctx context.Context, sessionID int64) error
-	FetchUndeliveredItems(ctx context.Context, st domain.DeliverySessionState, afterMsgID, afterBCID int64, limit int) ([]domain.DeliveryItem, error)
+}
+
+// TurnWaitRepository advances delivery cursors and manages turn waits.
+type TurnWaitRepository interface {
 	AdvanceDeliveryCursor(ctx context.Context, sessionID int64, msgCursor, bcCursor int64, mode domain.WakeMode, now time.Time) (int64, int64, error)
 	CreateTurnWait(ctx context.Context, sessionID, threadID, lineID int64, messageIDs []int64, since, now time.Time) (domain.TurnWait, error)
 	GetTurnWait(ctx context.Context, sessionID, lineID int64) (domain.TurnWait, error)
