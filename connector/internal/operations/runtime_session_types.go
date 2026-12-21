@@ -151,10 +151,6 @@ type servedWelcomeResponse struct {
 	Body          laxString `json:"body"`
 }
 
-type sessionPatchResponse struct {
-	Role laxString `json:"role"`
-}
-
 type effortResponse struct {
 	ID    json.RawMessage `json:"id"`
 	State laxString       `json:"state"`

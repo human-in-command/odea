@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // MaskActorIdentitiesForViewer masks foreign non-human, non-gateway actor
@@ -43,26 +44,9 @@ func MaskActorIdentitiesForViewer(ctx context.Context, rd *ReadModel, viewerUser
 	}
 }
 
-// ActorIdentityResponse is the actor identity wire shape. Fields follow the
-// sorted JSON names, the order the former map encoder used. An external actor
-// shows its public name only: handle, machine, repo and session code are null,
-// and the owner and reference keys appear only when set. An internal actor never
-// carries the external keys.
-type ActorIdentityResponse struct {
-	AgentType        string  `json:"agent_type"`
-	DisplayName      *string `json:"display_name,omitempty"`
-	External         *bool   `json:"external,omitempty"`
-	Handle           *string `json:"handle"`
-	Machine          *string `json:"machine"`
-	Name             string  `json:"name"`
-	OwnerDisplayName string  `json:"owner_display_name,omitempty"`
-	PublicNameSource string  `json:"public_name_source,omitempty"`
-	Ref              string  `json:"ref,omitempty"`
-	Repo             *string `json:"repo"`
-	SessionCode      *string `json:"session_code"`
-	SessionID        *int64  `json:"session_id"`
-	SessionRole      string  `json:"session_role"`
-}
+// ActorIdentityResponse aliases apiv3.ActorIdentity so shared/ and httpapi/
+// share the exact wire shape.
+type ActorIdentityResponse = apiv3.ActorIdentity
 
 // ActorIdentityToJSON projects a domain.ActorIdentity onto the wire shape.
 func ActorIdentityToJSON(a domain.ActorIdentity) ActorIdentityResponse {

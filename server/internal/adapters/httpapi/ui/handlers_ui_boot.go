@@ -30,9 +30,7 @@ type SessionResponse struct {
 	User          *SessionUser `json:"user"`
 }
 
-type DisplayResponse struct {
-	Display domain.MessageDisplay `json:"display"`
-}
+type DisplayResponse = apiv3.DisplayPreferenceResponse
 
 // Fields follow the sorted JSON names, the order the former map encoder used.
 type VersionResponse struct {

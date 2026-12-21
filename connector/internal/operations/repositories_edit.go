@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 type createProjectBody struct {
@@ -239,9 +241,9 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 	}
 	machineName := strings.TrimSpace(a.String("machine"))
 	if machineName == "" {
-		var me meResponse
+		var me apiv3.CallerMeResponse
 		if _, err := g.getRuntime("/api/v3/me", &me); err == nil {
-			machineName = me.Machine.String()
+			machineName = me.Machine
 		}
 	}
 	if machineName == "" {

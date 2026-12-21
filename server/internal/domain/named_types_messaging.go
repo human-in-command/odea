@@ -145,21 +145,13 @@ func AllDecisionKinds() []DecisionKind {
 func (k DecisionKind) Valid() bool { return inList(k, AllDecisionKinds()) }
 
 // MessageDisplay is the display size hint of a thread message.
-type MessageDisplay string
+type MessageDisplay = apiv3.MessageDisplay
 
 // Message display modes.
 const (
-	MessageDisplayInline MessageDisplay = "inline"
-	MessageDisplayLarge  MessageDisplay = "large"
+	MessageDisplayInline = apiv3.MessageDisplayInline
+	MessageDisplayLarge  = apiv3.MessageDisplayLarge
 )
-
-// AllMessageDisplays returns every message display mode.
-func AllMessageDisplays() []MessageDisplay {
-	return []MessageDisplay{MessageDisplayInline, MessageDisplayLarge}
-}
-
-// Valid reports whether d is one of the closed list.
-func (d MessageDisplay) Valid() bool { return inList(d, AllMessageDisplays()) }
 
 // ThreadClosedReason is why a thread was closed.
 type ThreadClosedReason string

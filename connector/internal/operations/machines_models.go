@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 // TargetOf: the target of a machine from its declared system
@@ -36,25 +38,37 @@ func TargetOf(sy *machineSystem) string {
 // version first set for one server does not concern a Windows machine). The
 // incident behind it: four releases without a Windows binary, a Windows
 // machine stuck on an old one without anything saying so.
-func Late(served *servedVersionsResponse, target, machine string) string {
-	if served == nil || target == "" || served.Version.String() == "" {
+// decodeOnboardingVersionsRaw decodes /api/v3/onboarding/agora/versions into
+// apiv3.OnboardingVersions while preserving the distinction between an absent
+// "machines" key (nil, applies to every machine) and an explicit null or
+// non-array "machines" value (empty slice, applies to none).
+func decodeOnboardingVersionsRaw(raw any, dst *apiv3.OnboardingVersions) {
+	_ = decodeRawJSON(raw, dst)
+	if dst.Machines == nil {
+		var probe struct {
+			Machines json.RawMessage `json:"machines"`
+		}
+		if decodeRawJSON(raw, &probe) == nil && len(bytes.TrimSpace(probe.Machines)) > 0 {
+			empty := []string{}
+			dst.Machines = &empty
+		}
+	}
+}
+
+func Late(served *apiv3.OnboardingVersions, target, machine string) string {
+	if served == nil || target == "" || served.Version == "" {
 		return ""
 	}
-	v := served.Version.String()
-	if len(bytes.TrimSpace(served.Machines)) > 0 {
-		var machines laxSlice[laxString]
-		if json.Unmarshal(served.Machines, &machines) == nil {
-			inside := false
-			for _, x := range machines {
-				if x.String() == machine {
-					inside = true
-					break
-				}
+	v := served.Version
+	if served.Machines != nil {
+		inside := false
+		for _, x := range *served.Machines {
+			if x == machine {
+				inside = true
+				break
 			}
-			if !inside {
-				return ""
-			}
-		} else {
+		}
+		if !inside {
 			return ""
 		}
 	}

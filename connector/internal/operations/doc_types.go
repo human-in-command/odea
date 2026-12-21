@@ -438,10 +438,6 @@ type uploadAttachmentResp struct {
 	ID         strictInt       `json:"id"`
 }
 
-type displayResp struct {
-	Display laxString `json:"display"`
-}
-
 type fileActionResp struct {
 	Already laxBool   `json:"already"`
 	Name    laxString `json:"name"`

@@ -5,22 +5,8 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
-
-// callerMeResponse is the caller's identity. Fields follow the sorted JSON
-// names, the order the former map encoder used.
-type callerMeResponse struct {
-	AgentID   int64            `json:"agent_id"`
-	AgentName string           `json:"agent_name"`
-	Code      string           `json:"code,omitempty"`
-	Handle    string           `json:"handle"`
-	Kind      domain.ActorKind `json:"kind"`
-	Login     string           `json:"login"`
-	Machine   string           `json:"machine"`
-	MachineID int64            `json:"machine_id"`
-	SessionID int64            `json:"session_id"`
-	UserID    int64            `json:"user_id"`
-}
 
 func (h *handler) handleGetMe(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
@@ -28,7 +14,7 @@ func (h *handler) handleGetMe(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, callerMeResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.CallerMeResponse{
 		AgentID:   actor.AgentID,
 		AgentName: actor.AgentName,
 		Code:      actor.SessionCode,

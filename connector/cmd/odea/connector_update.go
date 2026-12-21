@@ -185,11 +185,6 @@ func drainSignal(sig json.RawMessage) (version string, hints map[string]string) 
 	return version, hints
 }
 
-type callingSessionEntry struct {
-	SessionID  int64  `json:"session_id"`
-	SessionKey string `json:"session_key"`
-}
-
 // callingSession: the session key of the querying command (the drain's
 // wait does not wait for itself). The COMMAND's identification variables
 // first — it knows who it is (an agent turn can only lie about itself, and
@@ -212,13 +207,7 @@ func callingSession(sv *operations.Service, pid int, aPID bool, hints map[string
 		if err != nil {
 			continue
 		}
-		raw, err := json.Marshal(sessions)
-		if err != nil {
-			continue
-		}
-		var entries []callingSessionEntry
-		_ = json.Unmarshal(raw, &entries)
-		for _, entry := range entries {
+		for _, entry := range sessions {
 			if entry.SessionID == id.SessionID {
 				return entry.SessionKey
 			}

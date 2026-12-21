@@ -1,7 +1,7 @@
 {
   "app_ports_assertions": {},
   "app_ports_assertions_total": 0,
-  "connector_pyjson_total": 30,
+  "connector_pyjson_total": 29,
   "connector_pyjson_uses": {
     "connector/cmd/odea/connector.go": 0,
     "connector/cmd/odea/connector_service.go": 0,
@@ -65,7 +65,7 @@
     "connector/internal/operations/handle.go": 0,
     "connector/internal/operations/handle_signal.go": 0,
     "connector/internal/operations/human_state.go": 1,
-    "connector/internal/operations/operations.go": 3,
+    "connector/internal/operations/operations.go": 2,
     "connector/internal/operations/read.go": 0,
     "connector/internal/operations/requests.go": 0,
     "connector/internal/operations/secret.go": 0,
