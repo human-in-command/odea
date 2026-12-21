@@ -177,7 +177,6 @@ type Deps struct {
 	LoadForYouProjectAlerts          func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON
 	ComputeThreadsWorkingState       func(ctx context.Context, userID int64, threadIDs []int64, includeAllOpen bool) map[int64]httpx.ThreadWorkingState
 	GetOwnerAccountUsageSummary      func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary
-	RequestedSessionLevels           func(ctx context.Context, sessionIDs []int64) map[int64]string
 
 	NotifyMachineConfigChanged      func(ctx context.Context, machineID int64)
 	DecidePendingInvite             func(ctx context.Context, actor domain.Actor, inviteID int64, action, direction string) (PendingInviteDecideResult, error)

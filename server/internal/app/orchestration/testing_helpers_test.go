@@ -36,6 +36,7 @@ func lot1aStores(repo *lot1aOrchRepo) Stores {
 		WarmHibernate:       repo,
 		WarmHibernateCancel: repo,
 		ConnectorConfig:     repo,
+		InventoryChoices:    repo,
 		ConnectorTelemetry:  repo,
 		ConnectorBatch:      repo,
 		PermissionWaits:     repo,
@@ -288,6 +289,10 @@ func (r *lot1aOrchRepo) GetPendingEndHandoffBySession(context.Context, int64) (d
 }
 
 func (r *lot1aOrchRepo) GetHandoffReturnTimestamp(context.Context, int64) (*time.Time, error) {
+	return nil, nil
+}
+
+func (r *lot1aOrchRepo) ListHandoffReturnTimestamps(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
 

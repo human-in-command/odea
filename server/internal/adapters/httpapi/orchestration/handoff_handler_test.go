@@ -115,6 +115,10 @@ func (r *handoffHTTPStubOrchRepo) GetHandoffReturnTimestamp(context.Context, int
 	return nil, nil
 }
 
+func (r *handoffHTTPStubOrchRepo) ListHandoffReturnTimestamps(context.Context, []int64) (map[int64]time.Time, error) {
+	return nil, nil
+}
+
 func (r *handoffHTTPStubOrchRepo) GetSuccessorRecentReturn(context.Context, int64) (*time.Time, *time.Time, error) {
 	return nil, nil, nil
 }
@@ -132,6 +136,10 @@ func (r *handoffHTTPStubOrchRepo) TakesPartInTeamThread(context.Context, int64) 
 }
 
 func (r *handoffHTTPStubOrchRepo) ListInventoryChoicesByMachine(context.Context, int64) ([]domain.InventoryChoice, error) {
+	return nil, nil
+}
+
+func (r *handoffHTTPStubOrchRepo) ListInventoryChoicesByMachines(context.Context, []int64) (map[int64][]domain.InventoryChoice, error) {
 	return nil, nil
 }
 
@@ -262,6 +270,7 @@ func TestHandleRequestHandoffWithLevelAndDepositReminder(t *testing.T) {
 		ToolAccounts:       orchRepo,
 		Quotas:             orchRepo,
 		ConnectorConfig:    orchRepo,
+		InventoryChoices:   orchRepo,
 		ConnectorTelemetry: orchRepo,
 		LevelOverrides:     orchRepo,
 		Levels:             orchRepo,

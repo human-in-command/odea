@@ -26,10 +26,7 @@ type toolAccountsLightStubRepo struct {
 	choices          []domain.LevelModelChoice
 	loadDataCalls    int
 	openSessionCalls int
-	autoSwitchCalls  int
-	lastLaunchCalls  int
-	overrideCalls    int
-	levelChoiceCalls int
+	modelSelectCalls int
 }
 
 func (r *toolAccountsLightStubRepo) LoadOwnerToolAccountData(_ context.Context, _ int64) (orchestrationports.OwnerToolAccountData, error) {
@@ -37,29 +34,20 @@ func (r *toolAccountsLightStubRepo) LoadOwnerToolAccountData(_ context.Context, 
 	return r.data, nil
 }
 
+func (r *toolAccountsLightStubRepo) LoadOwnerModelSelectionData(_ context.Context, _ int64) (orchestrationports.OwnerModelSelectionData, error) {
+	r.modelSelectCalls++
+	return orchestrationports.OwnerModelSelectionData{
+		OwnerToolAccountData:    r.data,
+		AutoSwitchOnUnavailable: r.autoSwitch,
+		LevelOverrides:          r.overrides,
+		LevelChoices:            r.choices,
+		LastLaunches:            r.lastLaunches,
+	}, nil
+}
+
 func (r *toolAccountsLightStubRepo) ListOpenSessionsForArbitration(_ context.Context, _ int64) ([]domain.ArbitrationSession, error) {
 	r.openSessionCalls++
 	return r.openSessions, nil
-}
-
-func (r *toolAccountsLightStubRepo) GetUserAutoSwitchOnUnavailable(_ context.Context, _ int64) (bool, error) {
-	r.autoSwitchCalls++
-	return r.autoSwitch, nil
-}
-
-func (r *toolAccountsLightStubRepo) ListProviderLastLaunches(_ context.Context, _ int64) ([]domain.ProviderLastLaunch, error) {
-	r.lastLaunchCalls++
-	return r.lastLaunches, nil
-}
-
-func (r *toolAccountsLightStubRepo) ListUserLevelOverrides(_ context.Context, _ int64) ([]domain.UserLevelOverride, error) {
-	r.overrideCalls++
-	return r.overrides, nil
-}
-
-func (r *toolAccountsLightStubRepo) ListUserLevelModelChoices(_ context.Context, _ int64) ([]domain.LevelModelChoice, error) {
-	r.levelChoiceCalls++
-	return r.choices, nil
 }
 
 func TestListUIToolAccountsSkipsModelSelectionQueriesAndMatchesAccounts(t *testing.T) {
@@ -148,14 +136,21 @@ func TestListUIToolAccountsSkipsModelSelectionQueriesAndMatchesAccounts(t *testi
 	if repo.loadDataCalls != 1 || repo.openSessionCalls != 1 {
 		t.Fatalf("unexpected light calls: loadData=%d openSessions=%d", repo.loadDataCalls, repo.openSessionCalls)
 	}
-	if repo.autoSwitchCalls != 0 || repo.lastLaunchCalls != 0 || repo.overrideCalls != 0 || repo.levelChoiceCalls != 0 {
-		t.Fatalf("ListUIToolAccounts must not query model-selection-only data: autoSwitch=%d lastLaunch=%d overrides=%d choices=%d",
-			repo.autoSwitchCalls, repo.lastLaunchCalls, repo.overrideCalls, repo.levelChoiceCalls)
+	if repo.modelSelectCalls != 0 {
+		t.Fatalf("ListUIToolAccounts must not read model-selection-only data, got %d reads", repo.modelSelectCalls)
 	}
 
 	msView, err := svc.GetUIModelSelection(context.Background(), operator)
 	if err != nil {
 		t.Fatalf("GetUIModelSelection: %v", err)
+	}
+	// The overview reads everything it needs from the owner in one repository call
+	// (tool accounts, auto-switch flag, level overrides and choices, last launches).
+	if repo.modelSelectCalls != 1 || repo.loadDataCalls != 1 {
+		t.Fatalf("GetUIModelSelection reads: modelSelection=%d (want 1), toolAccounts=%d (want unchanged 1)", repo.modelSelectCalls, repo.loadDataCalls)
+	}
+	if !msView.AutoSwitchOnUnavailable || len(msView.Choices) != 1 {
+		t.Fatalf("GetUIModelSelection dropped consolidated data: autoSwitch=%v choices=%+v", msView.AutoSwitchOnUnavailable, msView.Choices)
 	}
 	if !reflect.DeepEqual(lightAccounts, msView.Accounts) {
 		t.Fatalf("ListUIToolAccounts differs from GetUIModelSelection.Accounts:\n light: %+v\n full:  %+v", lightAccounts, msView.Accounts)

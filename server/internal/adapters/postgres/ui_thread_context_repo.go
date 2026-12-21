@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	uiports "odea/server/internal/ports/ui"
+	"odea/server/internal/reqcache"
 )
 
 var _ uiports.UIThreadContextRepository = (*UIRepo)(nil)
@@ -106,27 +107,59 @@ func (r *UIRepo) UserSpaceExists(ctx context.Context, userID int64, key string) 
 	return exists, nil
 }
 
-func (r *UIRepo) ListOverviewSessionProjectRows(ctx context.Context, sessionIDs []int64) ([]uiports.SessionProjectRow, error) {
+// ListOverviewSessionExtras reads, in one query, what the overview needs of sessions beyond
+// their row: project fields, machine owner and spawn action parameters (#1435). Within a
+// request that carries reqcache.WithSessionExtras, a session already read is not read again.
+func (r *UIRepo) ListOverviewSessionExtras(ctx context.Context, sessionIDs []int64) ([]uiports.OverviewSessionExtraRow, error) {
+	cache := reqcache.SessionExtrasFrom(ctx)
+	var out []uiports.OverviewSessionExtraRow
+	missing := sessionIDs
+	if cache != nil {
+		missing = make([]int64, 0, len(sessionIDs))
+		for _, id := range sessionIDs {
+			x, ok := cache.Get(id)
+			if !ok {
+				missing = append(missing, id)
+			} else if x.Found {
+				out = append(out, uiports.OverviewSessionExtraRow{SessionID: id, Input: x.Input, MachineOwner: x.MachineOwner, Parameters: x.Parameters})
+			}
+		}
+	}
+	if len(missing) == 0 {
+		return out, nil
+	}
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT s.id, `+sessionProjectColumnsSQL+`
+		SELECT s.id, act.parameters, `+sessionProjectColumnsSQL+`
 		FROM sessions s
 		`+sessionProjectJoinsSQL+`
+		LEFT JOIN actions act ON act.id = s.spawn_action_id
 		WHERE s.id = ANY($1::bigint[])
-	`, sessionIDs)
+	`, missing)
 	if err != nil {
-		return nil, fmt.Errorf("list overview session project rows: %w", err)
+		return nil, fmt.Errorf("list overview session extras: %w", err)
 	}
 	defer rows.Close()
 
-	var out []uiports.SessionProjectRow
+	found := make(map[int64]struct{}, len(missing))
 	for rows.Next() {
-		var row uiports.SessionProjectRow
+		var row uiports.OverviewSessionExtraRow
 		in := &row.Input
-		if rows.Scan(&row.SessionID, &in.RepositoryID, &in.Remote, &in.RepoRoot, &in.CWD,
+		if rows.Scan(&row.SessionID, &row.Parameters, &in.RepositoryID, &in.Remote, &in.RepoRoot, &in.CWD,
 			&in.AgentRepo, &in.MachineID, &row.MachineOwner) != nil {
 			continue
 		}
+		found[row.SessionID] = struct{}{}
 		out = append(out, row)
+		if cache != nil {
+			cache.Put(row.SessionID, reqcache.SessionExtra{Input: row.Input, MachineOwner: row.MachineOwner, Parameters: row.Parameters, Found: true})
+		}
+	}
+	if cache != nil {
+		for _, id := range missing {
+			if _, ok := found[id]; !ok {
+				cache.Put(id, reqcache.SessionExtra{})
+			}
+		}
 	}
 	return out, nil
 }

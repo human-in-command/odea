@@ -32,6 +32,7 @@ func Stores(repo *postgres.OrchestrationRepo) orchestrationapp.Stores {
 		WarmHibernate:       repo,
 		WarmHibernateCancel: repo,
 		ConnectorConfig:     repo,
+		InventoryChoices:    repo,
 		ConnectorTelemetry:  repo,
 		ConnectorBatch:      repo,
 		Permissions:         repo,

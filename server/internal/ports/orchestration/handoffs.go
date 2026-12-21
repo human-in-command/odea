@@ -32,6 +32,9 @@ type HandoffReturnRepository interface {
 	TakePendingHandoffEnd(ctx context.Context, handoffID int64) (bool, error)
 	GetPendingEndHandoffBySession(ctx context.Context, sessionID int64) (domain.Handoff, error)
 	GetHandoffReturnTimestamp(ctx context.Context, handoffID int64) (*time.Time, error)
+	// ListHandoffReturnTimestamps is GetHandoffReturnTimestamp for several
+	// handoffs in one query; a handoff without return has no entry.
+	ListHandoffReturnTimestamps(ctx context.Context, handoffIDs []int64) (map[int64]time.Time, error)
 	GetSuccessorRecentReturn(ctx context.Context, sessionID int64) (returnedAt *time.Time, doneAt *time.Time, err error)
 	ListSilentDoneHandoffsByOwner(ctx context.Context, ownerUserID int64, cutoff time.Time) ([]domain.Handoff, error)
 }

@@ -16,6 +16,16 @@ type OwnerToolAccountData struct {
 	Installations []domain.Installation
 }
 
+// OwnerModelSelectionData is OwnerToolAccountData plus the other reads of the
+// model selection overview, from one consolidated read (#1435).
+type OwnerModelSelectionData struct {
+	OwnerToolAccountData
+	AutoSwitchOnUnavailable bool
+	LevelOverrides          []domain.UserLevelOverride
+	LevelChoices            []domain.LevelModelChoice
+	LastLaunches            []domain.ProviderLastLaunch
+}
+
 // ToolAccountRepository persists tool accounts and consolidated owner reads.
 type ToolAccountRepository interface {
 	UpsertToolAccount(ctx context.Context, acc domain.ToolAccount) (domain.ToolAccount, error)
@@ -24,6 +34,7 @@ type ToolAccountRepository interface {
 	ClaimAccountTrial(ctx context.Context, accountID int64, now, until time.Time) (bool, error)
 	ListToolAccountsByOwner(ctx context.Context, ownerUserID int64) ([]domain.ToolAccount, error)
 	LoadOwnerToolAccountData(ctx context.Context, ownerUserID int64) (OwnerToolAccountData, error)
+	LoadOwnerModelSelectionData(ctx context.Context, ownerUserID int64) (OwnerModelSelectionData, error)
 	GetToolAccountByOwnerAndProvider(ctx context.Context, ownerUserID int64, provider string) (domain.ToolAccount, error)
 }
 

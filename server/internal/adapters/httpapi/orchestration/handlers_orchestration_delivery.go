@@ -371,15 +371,11 @@ func (h *Handler) handleListUIHandoffs(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	// A failed status read leaves the return status out, as before.
+	statuses, _ := h.deps.Orchestration.ListHandoffReturnStatuses(r.Context(), list, 0)
 	items := make([]HandoffJSON, 0, len(list))
 	for _, item := range list {
-		var retStatus *domain.HandoffReturnStatus
-		if item.State == domain.HandoffStateDone {
-			if st, err := h.deps.Orchestration.GetHandoffReturnStatus(r.Context(), item.ID, 0); err == nil {
-				retStatus = st
-			}
-		}
-		items = append(items, HandoffToJSON(item, retStatus))
+		items = append(items, HandoffToJSON(item, statuses[item.ID]))
 	}
 	httpx.WriteJSON(w, http.StatusOK, listUIHandoffsResponseJSON{Handoffs: items, Items: items})
 }

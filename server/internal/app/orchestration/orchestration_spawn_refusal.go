@@ -187,13 +187,17 @@ func (s *Service) SpawnableInstallationsByOwner(ctx context.Context, ownerUserID
 	for _, inst := range all {
 		byMachine[inst.MachineID] = append(byMachine[inst.MachineID], inst)
 	}
+	machineIDs := make([]int64, 0, len(byMachine))
+	for machID := range byMachine {
+		machineIDs = append(machineIDs, machID)
+	}
+	choicesByMachine, err := s.stores.InventoryChoices.ListInventoryChoicesByMachines(ctx, machineIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list inventory choices for machines of owner %d: %w", ownerUserID, err)
+	}
 	out := make(map[int64][]domain.Installation, len(byMachine))
 	for machID, insts := range byMachine {
-		choices, err := s.stores.ConnectorConfig.ListInventoryChoicesByMachine(ctx, machID)
-		if err != nil {
-			return nil, fmt.Errorf("list inventory choices for machine %d: %w", machID, err)
-		}
-		_, available, _ := filterAvailableInstallations(insts, choices)
+		_, available, _ := filterAvailableInstallations(insts, choicesByMachine[machID])
 		if len(available) > 0 {
 			out[machID] = available
 		}

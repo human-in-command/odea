@@ -99,6 +99,7 @@ type viewSource interface {
 	ListLastHumanMessages(ctx context.Context, viewerUserID int64, userIDs []int64, threadID int64) (map[int64]time.Time, error)
 	TeamContexts() ports.TeamContextRepository
 	LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
+	LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []int64) map[int64]string
 	UserSpaceExists(ctx context.Context, userID int64, key string) (bool, error)
 }
 

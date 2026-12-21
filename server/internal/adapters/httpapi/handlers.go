@@ -366,7 +366,6 @@ func (rt *Router) uiDeps() uihttp.Deps {
 			}
 			return projectshttp.LoadForYouProjectAlerts(ctx, rt.deps.Projects, lookup, actor, toProjectsUIAlerts(fallback))
 		},
-		RequestedSessionLevels:  rt.requestedSessionLevels,
 		LookupDeckActor:         rt.lookupDeckActor,
 		LoadThreadForDeckAction: rt.loadThreadForDeckAction,
 	}

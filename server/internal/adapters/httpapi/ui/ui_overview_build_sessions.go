@@ -307,9 +307,7 @@ func (h *Handler) loadOverviewSessionLevelData(ctx context.Context, b *overviewS
 	}
 	b.levelOverridesByOwner = h.reads().LoadUserLevelOverridesByOwners(ctx, sessOwnerIDs)
 	b.levelChoicesByOwner = h.reads().LoadUserLevelModelChoicesByOwners(ctx, sessOwnerIDs)
-	if h.deps.RequestedSessionLevels != nil {
-		b.requestedLevels = h.deps.RequestedSessionLevels(ctx, sessionIDs)
-	}
+	b.requestedLevels = h.reads().LoadOverviewRequestedLevels(ctx, sessionIDs)
 }
 
 // buildOverviewSessionEntry emits one node per handoff chain head.
