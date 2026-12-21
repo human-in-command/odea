@@ -6,7 +6,7 @@
     "server/internal/app/worker_service.go": 0
   },
   "app_ports_assertions_total": 0,
-  "connector_pyjson_total": 127,
+  "connector_pyjson_total": 126,
   "connector_pyjson_uses": {
     "connector/cmd/odea/connector.go": 0,
     "connector/cmd/odea/connector_service.go": 17,
@@ -65,7 +65,7 @@
     "connector/internal/operations/audience.go": 6,
     "connector/internal/operations/deliver.go": 0,
     "connector/internal/operations/doc.go": 3,
-    "connector/internal/operations/format.go": 2,
+    "connector/internal/operations/format.go": 1,
     "connector/internal/operations/gateway.go": 0,
     "connector/internal/operations/handle.go": 3,
     "connector/internal/operations/handle_signal.go": 4,
