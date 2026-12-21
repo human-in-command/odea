@@ -29,23 +29,14 @@ type stubUIOverviewThreadsRepo struct {
 func (s *stubUIOverviewThreadsRepo) ListOverviewThreads(context.Context, int64, time.Time, bool) ([]uiports.UIOverviewThreadRow, error) {
 	return s.threads, nil
 }
-func (s *stubUIOverviewThreadsRepo) ListOverviewThreadTotals(context.Context, []int64) (map[int64]int, error) {
-	return s.totals, nil
+func (s *stubUIOverviewThreadsRepo) LoadOverviewThreadMeta(context.Context, []int64) (uiports.UIOverviewThreadMeta, error) {
+	return uiports.UIOverviewThreadMeta{
+		Totals: s.totals, Participants: s.participants, HumanMembers: s.humanMembers,
+		Wakeups: s.wakeups, GuestCounts: s.guestCounts,
+	}, nil
 }
 func (s *stubUIOverviewThreadsRepo) ListOverviewThreadMessages(context.Context, []int64, time.Time) ([]uiports.UIOverviewThreadMessageRow, error) {
 	return s.messages, nil
-}
-func (s *stubUIOverviewThreadsRepo) ListOverviewThreadParticipants(context.Context, []int64) ([]uiports.UIOverviewThreadParticipantRow, error) {
-	return s.participants, nil
-}
-func (s *stubUIOverviewThreadsRepo) ListOverviewThreadHumanMembers(context.Context, []int64) ([]uiports.UIOverviewHumanMemberRow, error) {
-	return s.humanMembers, nil
-}
-func (s *stubUIOverviewThreadsRepo) ListOverviewThreadWakeups(context.Context, []int64) (map[int64]uiports.UIOverviewThreadWakeupRow, error) {
-	return s.wakeups, nil
-}
-func (s *stubUIOverviewThreadsRepo) ListOverviewThreadGuestCounts(context.Context, []int64) (map[int64]int, error) {
-	return s.guestCounts, nil
 }
 func (s *stubUIOverviewThreadsRepo) ListOverviewThreadLast3(context.Context, []int64) ([]uiports.UIOverviewLast3Row, error) {
 	return s.last3, nil
@@ -89,23 +80,13 @@ func TestUIOverviewThreadsAndSharingService(t *testing.T) {
 	if got, err := svc.ListOverviewThreads(context.Background(), 1, now.Add(-time.Hour), false); err != nil || len(got) != 1 {
 		t.Fatalf("threads = (%+v, %v)", got, err)
 	}
-	if got, err := svc.ListOverviewThreadTotals(context.Background(), []int64{11}); err != nil || got[11] != 4 {
-		t.Fatalf("totals = (%+v, %v)", got, err)
-	}
 	if got, err := svc.ListOverviewThreadMessages(context.Background(), []int64{11}, now.Add(-time.Hour)); err != nil || len(got) != 1 {
 		t.Fatalf("messages = (%+v, %v)", got, err)
 	}
-	if got, err := svc.ListOverviewThreadParticipants(context.Background(), []int64{11}); err != nil || len(got) != 1 {
-		t.Fatalf("participants = (%+v, %v)", got, err)
-	}
-	if got, err := svc.ListOverviewThreadHumanMembers(context.Background(), []int64{11}); err != nil || len(got) != 1 {
-		t.Fatalf("humanMembers = (%+v, %v)", got, err)
-	}
-	if got, err := svc.ListOverviewThreadWakeups(context.Background(), []int64{11}); err != nil || got[11].Body != "wake" {
-		t.Fatalf("wakeups = (%+v, %v)", got, err)
-	}
-	if got, err := svc.ListOverviewThreadGuestCounts(context.Background(), []int64{11}); err != nil || got[11] != 2 {
-		t.Fatalf("guestCounts = (%+v, %v)", got, err)
+	if meta, err := svc.LoadOverviewThreadMeta(context.Background(), []int64{11}); err != nil ||
+		meta.Totals[11] != 4 || len(meta.Participants) != 1 || len(meta.HumanMembers) != 1 ||
+		meta.Wakeups[11].Body != "wake" || meta.GuestCounts[11] != 2 {
+		t.Fatalf("meta = (%+v, %v)", meta, err)
 	}
 	if got, err := svc.ListOverviewThreadLast3(context.Background(), []int64{11}); err != nil || len(got) != 1 {
 		t.Fatalf("last3 = (%+v, %v)", got, err)
@@ -125,7 +106,7 @@ func TestUIOverviewThreadsAndSharingService(t *testing.T) {
 	if got, err := svc.ListSessionThreadLinks(context.Background(), []int64{10}); err != nil || len(got) != 1 {
 		t.Fatalf("threadLinks = (%+v, %v)", got, err)
 	}
-	if got, err := svc.ListOverviewThreadTotals(context.Background(), nil); err != nil || len(got) != 0 {
-		t.Fatalf("empty totals = (%+v, %v)", got, err)
+	if meta, err := svc.LoadOverviewThreadMeta(context.Background(), nil); err != nil || len(meta.Totals) != 0 {
+		t.Fatalf("empty meta = (%+v, %v)", meta, err)
 	}
 }

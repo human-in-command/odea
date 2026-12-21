@@ -157,6 +157,10 @@ func (*stubOrchRepo) ListInventoryChoicesByMachine(context.Context, int64) ([]do
 	return nil, nil
 }
 
+func (*stubOrchRepo) ListInventoryChoicesByMachines(context.Context, []int64) (map[int64][]domain.InventoryChoice, error) {
+	return nil, nil
+}
+
 func (*stubOrchRepo) ListInstallationsByMachine(context.Context, int64) ([]domain.Installation, error) {
 	return nil, nil
 }
@@ -174,6 +178,10 @@ func (*stubOrchRepo) ListUserLevelModelChoices(context.Context, int64) ([]domain
 }
 
 func (*stubOrchRepo) GetHandoffReturnTimestamp(context.Context, int64) (*time.Time, error) {
+	return nil, nil
+}
+
+func (*stubOrchRepo) ListHandoffReturnTimestamps(context.Context, []int64) (map[int64]time.Time, error) {
 	return nil, nil
 }
 
@@ -205,6 +213,7 @@ func newWorkerStubOrchService(
 		Installations:       orchRepo,
 		InstallAccounts:     orchRepo,
 		ConnectorConfig:     orchRepo,
+		InventoryChoices:    orchRepo,
 		LevelOverrides:      orchRepo,
 		Levels:              orchRepo,
 		SessionMetadata:     sessRepo,

@@ -124,17 +124,24 @@ type UISessionThreadLink struct {
 // UIOverviewThreadsRepository reads thread and message batch projections for the Network overview.
 type UIOverviewThreadsRepository interface {
 	ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]UIOverviewThreadRow, error)
-	ListOverviewThreadTotals(ctx context.Context, threadIDs []int64) (map[int64]int, error)
 	ListOverviewThreadMessages(ctx context.Context, threadIDs []int64, windowStart time.Time) ([]UIOverviewThreadMessageRow, error)
 	ListOverviewThreadLast3(ctx context.Context, threadIDs []int64) ([]UIOverviewLast3Row, error)
 }
 
+// UIOverviewThreadMeta bundles, by thread ID, the per-thread overview reads that
+// are not messages: message totals, open or hibernated session participants,
+// human members, next active wakeup and active guest count (#1435).
+type UIOverviewThreadMeta struct {
+	Totals       map[int64]int
+	Participants []UIOverviewThreadParticipantRow
+	HumanMembers []UIOverviewHumanMemberRow
+	Wakeups      map[int64]UIOverviewThreadWakeupRow
+	GuestCounts  map[int64]int
+}
+
 // UIOverviewThreadMembersRepository reads thread participant, wakeup, and guest count projections for the Network overview.
 type UIOverviewThreadMembersRepository interface {
-	ListOverviewThreadParticipants(ctx context.Context, threadIDs []int64) ([]UIOverviewThreadParticipantRow, error)
-	ListOverviewThreadHumanMembers(ctx context.Context, threadIDs []int64) ([]UIOverviewHumanMemberRow, error)
-	ListOverviewThreadWakeups(ctx context.Context, threadIDs []int64) (map[int64]UIOverviewThreadWakeupRow, error)
-	ListOverviewThreadGuestCounts(ctx context.Context, threadIDs []int64) (map[int64]int, error)
+	LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64) (UIOverviewThreadMeta, error)
 }
 
 // UIOverviewSharingRepository reads team sharing and session-thread participation data for overview and pulse.

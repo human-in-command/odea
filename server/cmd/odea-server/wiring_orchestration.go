@@ -37,6 +37,7 @@ func newOrchestrationService(
 		WarmHibernate:       repos.orchestration,
 		WarmHibernateCancel: repos.orchestration,
 		ConnectorConfig:     repos.orchestration,
+		InventoryChoices:    repos.orchestration,
 		ConnectorTelemetry:  repos.orchestration,
 		ConnectorBatch:      repos.orchestration,
 		Permissions:         repos.orchestration,

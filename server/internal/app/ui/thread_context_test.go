@@ -22,7 +22,7 @@ type stubUIThreadContextRepo struct {
 	wakeupErr       error
 	spaceExists     bool
 	spaceExistsErr  error
-	overviewRows    []uiports.SessionProjectRow
+	overviewRows    []uiports.OverviewSessionExtraRow
 	overviewRowsErr error
 }
 
@@ -44,7 +44,7 @@ func (s *stubUIThreadContextRepo) ListThreadsWithUserWakeup(context.Context, []i
 func (s *stubUIThreadContextRepo) UserSpaceExists(context.Context, int64, string) (bool, error) {
 	return s.spaceExists, s.spaceExistsErr
 }
-func (s *stubUIThreadContextRepo) ListOverviewSessionProjectRows(context.Context, []int64) ([]uiports.SessionProjectRow, error) {
+func (s *stubUIThreadContextRepo) ListOverviewSessionExtras(context.Context, []int64) ([]uiports.OverviewSessionExtraRow, error) {
 	return s.overviewRows, s.overviewRowsErr
 }
 
@@ -71,9 +71,10 @@ func TestUIThreadContextLoadAndOverviewSpaces(t *testing.T) {
 		},
 		awaitingIDs: []int64{20},
 		wakeupIDs:   []int64{30},
-		overviewRows: []uiports.SessionProjectRow{
-			{SessionID: 100, Input: domain.SessionProjectInput{RepositoryID: &workID}, MachineOwner: 7},
-			{SessionID: 101, Input: domain.SessionProjectInput{AgentRepo: "work-repo"}, MachineOwner: 9},
+		overviewRows: []uiports.OverviewSessionExtraRow{
+			{SessionID: 100, Input: domain.SessionProjectInput{RepositoryID: &workID}, MachineOwner: 7, Parameters: []byte(`{"level":"expert"}`)},
+			// A session without spawn action has NULL parameters: no requested level, as before.
+			{SessionID: 101, Input: domain.SessionProjectInput{AgentRepo: "work-repo"}, MachineOwner: 9, Parameters: nil},
 		},
 	}
 
@@ -99,6 +100,19 @@ func TestUIThreadContextLoadAndOverviewSpaces(t *testing.T) {
 	if _, ok := spaces[101]; ok {
 		t.Fatalf("foreign unlinked session 101 classified: %+v", spaces[101])
 	}
+
+	// The requested levels come from the same read as the spaces.
+	wantLevel := domain.ParseActionLaunchLevel([]byte(`{"level":"expert"}`))
+	if wantLevel == "" {
+		t.Fatal("test parameters name no level")
+	}
+	levels := svc.LoadOverviewRequestedLevels(context.Background(), []int64{100, 101})
+	if levels[100] != wantLevel {
+		t.Fatalf("session 100 level = %q, want %q", levels[100], wantLevel)
+	}
+	if lvl, ok := levels[101]; ok {
+		t.Fatalf("session 101 without spawn parameters got level %q", lvl)
+	}
 }
 
 func TestUIThreadContextBestEffortOnErrorsAndSpaceExists(t *testing.T) {
@@ -118,6 +132,9 @@ func TestUIThreadContextBestEffortOnErrorsAndSpaceExists(t *testing.T) {
 	}
 	if spaces := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{1}); len(spaces) != 0 {
 		t.Fatalf("expected empty session spaces on repo error, got %+v", spaces)
+	}
+	if levels := svc.LoadOverviewRequestedLevels(context.Background(), []int64{1}); len(levels) != 0 {
+		t.Fatalf("expected empty requested levels on repo error, got %+v", levels)
 	}
 	ok, err := svc.UserSpaceExists(context.Background(), 7, "work")
 	if err != nil || !ok {

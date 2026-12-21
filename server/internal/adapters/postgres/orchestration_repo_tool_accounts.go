@@ -73,7 +73,8 @@ type ownerInstallationRow struct {
 	Accounts         []ownerInstAccountRow `json:"accounts"`
 }
 
-// loadOwnerToolAccountDataSQL consolidates the owner reads of:
+// ownerToolAccountColumnsSQL (read through loadOwnerToolAccountDataSQL, and
+// extended by loadOwnerModelSelectionDataSQL) consolidates the owner reads of:
 //   - OrchestrationRepo.ListToolAccountsByOwner (tool_accounts + launch_weights + tool_account_choices)
 //   - OrchestrationRepo.ListQuotasByOwner (quotas)
 //   - OrchestrationRepo.ListInstallationsByOwner (installations + machines m.retired_at IS NULL)
@@ -81,8 +82,7 @@ type ownerInstallationRow struct {
 //
 // Any change to filters, joins, nullability, ordering, or scanned columns in those
 // functions must be applied here in lockstep (and vice versa).
-const loadOwnerToolAccountDataSQL = `
-SELECT
+const ownerToolAccountColumnsSQL = `
 	COALESCE((
 		SELECT json_agg(json_build_object(
 			'id', ta.id,
@@ -170,6 +170,9 @@ SELECT
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
 	), '[]'::json)
 `
+
+const loadOwnerToolAccountDataSQL = `
+SELECT` + ownerToolAccountColumnsSQL
 
 // LoadOwnerToolAccountData loads an owner's tool accounts, quota windows, and
 // active machine installations (including installation accounts and shared

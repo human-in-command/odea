@@ -516,6 +516,37 @@ func (s *Service) GetHandoffReturnStatus(ctx context.Context, handoffID int64, d
 	return domain.EvaluateHandoffReturn(h, retAt, s.clock.Now().UTC(), delayMin), nil
 }
 
+// ListHandoffReturnStatuses is GetHandoffReturnStatus for already loaded
+// handoffs, in one query: the status of each done handoff by ID (#1435).
+func (s *Service) ListHandoffReturnStatuses(ctx context.Context, handoffs []domain.Handoff, delayMin float64) (map[int64]*domain.HandoffReturnStatus, error) {
+	ids := make([]int64, 0, len(handoffs))
+	for _, h := range handoffs {
+		if h.State == domain.HandoffStateDone {
+			ids = append(ids, h.ID)
+		}
+	}
+	out := make(map[int64]*domain.HandoffReturnStatus, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	returns, err := s.stores.HandoffReturns.ListHandoffReturnTimestamps(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	now := s.clock.Now().UTC()
+	for _, h := range handoffs {
+		if h.State != domain.HandoffStateDone {
+			continue
+		}
+		var retAt *time.Time
+		if at, ok := returns[h.ID]; ok {
+			retAt = &at
+		}
+		out[h.ID] = domain.EvaluateHandoffReturn(h, retAt, now, delayMin)
+	}
+	return out, nil
+}
+
 // ListSilentHandoffs lists unseen completed handoffs for ownerUserID whose
 // successor has not posted back within delayMin minutes.
 func (s *Service) ListSilentHandoffs(ctx context.Context, ownerUserID int64, delayMin float64) ([]domain.Handoff, error) {

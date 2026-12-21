@@ -223,33 +223,39 @@ func (r *UIRepo) ListPersistedUserActivity(ctx context.Context, userIDs []int64)
 	if len(userIDs) == 0 {
 		return out, nil
 	}
-	queries := []string{
-		`SELECT user_id, MAX(created_at) FROM ui_sessions WHERE user_id = ANY($1::bigint[]) GROUP BY user_id`,
-		`SELECT a.user_id, MAX(lm.created_at)
-		   FROM agents a
-		   JOIN LATERAL (
-		     SELECT m.created_at
-		     FROM messages m
-		     WHERE m.author_agent = a.id
-		     ORDER BY m.id DESC
-		     LIMIT 1
-		   ) lm ON true
-		  WHERE a.agent_type IN ('human', 'humain') AND a.user_id = ANY($1::bigint[])
-		  GROUP BY a.user_id`,
+	// One round-trip for both sources (#1435); a failed read leaves the map empty.
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT user_id, MAX(last_at)
+		FROM (
+			SELECT user_id, MAX(created_at) AS last_at
+			  FROM ui_sessions
+			 WHERE user_id = ANY($1::bigint[])
+			 GROUP BY user_id
+			UNION ALL
+			SELECT a.user_id, MAX(lm.created_at) AS last_at
+			  FROM agents a
+			  JOIN LATERAL (
+			    SELECT m.created_at
+			    FROM messages m
+			    WHERE m.author_agent = a.id
+			    ORDER BY m.id DESC
+			    LIMIT 1
+			  ) lm ON true
+			 WHERE a.agent_type IN ('human', 'humain') AND a.user_id = ANY($1::bigint[])
+			 GROUP BY a.user_id
+		) u
+		GROUP BY user_id
+	`, userIDs)
+	if err != nil {
+		return out, nil
 	}
-	for _, q := range queries {
-		rows, err := r.q(ctx).Query(ctx, q, userIDs)
-		if err != nil {
-			continue
+	defer rows.Close()
+	for rows.Next() {
+		var uid int64
+		var at *time.Time
+		if rows.Scan(&uid, &at) == nil && at != nil && at.After(out[uid]) {
+			out[uid] = *at
 		}
-		for rows.Next() {
-			var uid int64
-			var at *time.Time
-			if rows.Scan(&uid, &at) == nil && at != nil && at.After(out[uid]) {
-				out[uid] = *at
-			}
-		}
-		rows.Close()
 	}
 	return out, nil
 }

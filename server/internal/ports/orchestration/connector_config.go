@@ -18,6 +18,13 @@ type ConnectorConfigRepository interface {
 	GetRepositoryEndContext(ctx context.Context, sessionID int64, authorLabel string) (domain.RepositoryEndContext, error)
 }
 
+// InventoryChoiceBatchReader reads the inventory choices of several machines in
+// one query, grouped by machine ID (a machine without choice has no entry). It is
+// a capability of its own, read by the spawnable installations of an owner (#1435).
+type InventoryChoiceBatchReader interface {
+	ListInventoryChoicesByMachines(ctx context.Context, machineIDs []int64) (map[int64][]domain.InventoryChoice, error)
+}
+
 // ConnectorTelemetryRepository persists session token baselines, metrics,
 // activity minutes, auto-successor preferences, and served welcomes.
 type ConnectorTelemetryRepository interface {

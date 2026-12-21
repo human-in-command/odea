@@ -61,6 +61,10 @@ func (r *lot1aOrchRepo) ListInventoryChoicesByMachine(_ context.Context, _ int64
 	return r.choices, nil
 }
 
+func (r *lot1aOrchRepo) ListInventoryChoicesByMachines(context.Context, []int64) (map[int64][]domain.InventoryChoice, error) {
+	return nil, nil
+}
+
 func (r *lot1aOrchRepo) ListToolAccountsByOwner(_ context.Context, _ int64) ([]domain.ToolAccount, error) {
 	return r.toolAccounts, nil
 }

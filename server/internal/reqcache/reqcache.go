@@ -44,3 +44,42 @@ func (c *ProjectIndexes) Get(ownerID int64) (OwnerIndex, bool) {
 
 // Put caches the index of an owner.
 func (c *ProjectIndexes) Put(ownerID int64, v OwnerIndex) { c.byOwner[ownerID] = v }
+
+type sessionExtrasKey struct{}
+
+// SessionExtra is what the overview reads of a session besides its row: the
+// project fields it declares, its machine owner and the raw parameters of the
+// action that spawned it (nil when none).
+type SessionExtra struct {
+	Input        domain.SessionProjectInput
+	MachineOwner int64
+	Parameters   []byte
+	Found        bool
+}
+
+// SessionExtras keeps the extras loaded for sessions during one request; a
+// session without a row is kept as not Found. A request runs on one goroutine.
+type SessionExtras struct {
+	bySession map[int64]SessionExtra
+}
+
+// WithSessionExtras returns a context under which the extras of a session are
+// read at most once, however many times the overview asks for them.
+func WithSessionExtras(ctx context.Context) context.Context {
+	return context.WithValue(ctx, sessionExtrasKey{}, &SessionExtras{bySession: map[int64]SessionExtra{}})
+}
+
+// SessionExtrasFrom returns the cache attached to ctx, or nil.
+func SessionExtrasFrom(ctx context.Context) *SessionExtras {
+	c, _ := ctx.Value(sessionExtrasKey{}).(*SessionExtras)
+	return c
+}
+
+// Get returns the cached extras of a session.
+func (c *SessionExtras) Get(sessionID int64) (SessionExtra, bool) {
+	v, ok := c.bySession[sessionID]
+	return v, ok
+}
+
+// Put caches the extras of a session.
+func (c *SessionExtras) Put(sessionID int64, v SessionExtra) { c.bySession[sessionID] = v }

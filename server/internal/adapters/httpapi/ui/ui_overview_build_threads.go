@@ -97,25 +97,47 @@ func (h *Handler) loadOverviewThreadBatch(ctx context.Context, actor domain.Acto
 		totalMsgsByThread:    make(map[int64]int, len(thIDs)),
 	}
 	if len(thIDs) > 0 {
-		h.loadOverviewThreadTotals(ctx, thIDs, batch.totalMsgsByThread)
+		h.loadOverviewThreadMeta(ctx, thIDs, &batch)
 		h.loadOverviewThreadMessages(ctx, thIDs, windowStart, batch.thMsgsByID)
-		h.loadOverviewThreadParticipants(ctx, thIDs, batch.sessMembersByThread)
-		h.loadOverviewThreadHumanMembers(ctx, thIDs, batch.humanMembersByThread)
-		h.loadOverviewThreadWakeups(ctx, thIDs, batch.wakeupsByThread)
-		h.loadOverviewThreadGuestCounts(ctx, thIDs, batch.guestsCntByThread)
 		h.loadOverviewThreadLast3(ctx, actor, thIDs, batch.last3ByThread)
 	}
 	return batch
 }
 
-func (h *Handler) loadOverviewThreadTotals(ctx context.Context, thIDs []int64, out map[int64]int) {
+// loadOverviewThreadMeta fills the totals, session participants, human members,
+// wakeups and guest counts of the batch from one read; a failed read leaves them
+// empty.
+func (h *Handler) loadOverviewThreadMeta(ctx context.Context, thIDs []int64, batch *overviewThreadBatch) {
 	if h.deps.UI == nil {
 		return
 	}
-	if totals, err := h.deps.UI.ListOverviewThreadTotals(ctx, thIDs); err == nil {
-		for tid, cnt := range totals {
-			out[tid] = cnt
+	meta, err := h.deps.UI.LoadOverviewThreadMeta(ctx, thIDs)
+	if err != nil {
+		return
+	}
+	for tid, cnt := range meta.Totals {
+		batch.totalMsgsByThread[tid] = cnt
+	}
+	for _, r := range meta.Participants {
+		batch.sessMembersByThread[r.ThreadID] = append(batch.sessMembersByThread[r.ThreadID], r.SessionCode)
+	}
+	for _, r := range meta.HumanMembers {
+		batch.humanMembersByThread[r.ThreadID] = append(batch.humanMembersByThread[r.ThreadID], humanMemberRow{
+			agentID:     r.AgentID,
+			handle:      r.Handle,
+			userID:      r.UserID,
+			displayName: r.DisplayName,
+		})
+	}
+	for tid, w := range meta.Wakeups {
+		batch.wakeupsByThread[tid] = &overviewWakeup{
+			At:        w.At.UTC().Format(time.RFC3339Nano),
+			Body:      w.Body,
+			Recurring: w.Recurring,
 		}
+	}
+	for tid, c := range meta.GuestCounts {
+		batch.guestsCntByThread[tid] = c
 	}
 }
 
@@ -135,59 +157,6 @@ func (h *Handler) loadOverviewThreadMessages(ctx context.Context, thIDs []int64,
 				ownerUserID:      r.OwnerUserID,
 				ownerDisplayName: r.OwnerDisplayName,
 			})
-		}
-	}
-}
-
-func (h *Handler) loadOverviewThreadParticipants(ctx context.Context, thIDs []int64, out map[int64][]string) {
-	if h.deps.UI == nil {
-		return
-	}
-	if pRows, err := h.deps.UI.ListOverviewThreadParticipants(ctx, thIDs); err == nil {
-		for _, r := range pRows {
-			out[r.ThreadID] = append(out[r.ThreadID], r.SessionCode)
-		}
-	}
-}
-
-func (h *Handler) loadOverviewThreadHumanMembers(ctx context.Context, thIDs []int64, out map[int64][]humanMemberRow) {
-	if h.deps.UI == nil {
-		return
-	}
-	if hRows, err := h.deps.UI.ListOverviewThreadHumanMembers(ctx, thIDs); err == nil {
-		for _, r := range hRows {
-			out[r.ThreadID] = append(out[r.ThreadID], humanMemberRow{
-				agentID:     r.AgentID,
-				handle:      r.Handle,
-				userID:      r.UserID,
-				displayName: r.DisplayName,
-			})
-		}
-	}
-}
-
-func (h *Handler) loadOverviewThreadWakeups(ctx context.Context, thIDs []int64, out map[int64]*overviewWakeup) {
-	if h.deps.UI == nil {
-		return
-	}
-	if wakeups, err := h.deps.UI.ListOverviewThreadWakeups(ctx, thIDs); err == nil {
-		for tid, w := range wakeups {
-			out[tid] = &overviewWakeup{
-				At:        w.At.UTC().Format(time.RFC3339Nano),
-				Body:      w.Body,
-				Recurring: w.Recurring,
-			}
-		}
-	}
-}
-
-func (h *Handler) loadOverviewThreadGuestCounts(ctx context.Context, thIDs []int64, out map[int64]int) {
-	if h.deps.UI == nil {
-		return
-	}
-	if counts, err := h.deps.UI.ListOverviewThreadGuestCounts(ctx, thIDs); err == nil {
-		for tid, c := range counts {
-			out[tid] = c
 		}
 	}
 }

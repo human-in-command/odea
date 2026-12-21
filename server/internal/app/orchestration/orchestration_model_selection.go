@@ -8,6 +8,7 @@ import (
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/shared/apiv3"
 )
 
@@ -35,6 +36,10 @@ func (s *Service) loadUIToolAccountsState(ctx context.Context, ownerUserID int64
 	if err != nil {
 		return uiToolAccountsState{}, err
 	}
+	return s.buildUIToolAccountsState(ctx, ownerUserID, data, now), nil
+}
+
+func (s *Service) buildUIToolAccountsState(ctx context.Context, ownerUserID int64, data orchestrationports.OwnerToolAccountData, now time.Time) uiToolAccountsState {
 	activeByProv, idleByProv := s.modelSelectionSessionCounts(ctx, ownerUserID, data.Installations, data.Accounts, now)
 	accViews, quotaAccounts, arb := buildModelSelectionAccountViews(data.Accounts, data.Quotas, data.Installations, activeByProv, idleByProv, now)
 	return uiToolAccountsState{
@@ -43,7 +48,7 @@ func (s *Service) loadUIToolAccountsState(ctx context.Context, ownerUserID int64
 		installations: data.Installations,
 		quotaAccounts: quotaAccounts,
 		arb:           arb,
-	}, nil
+	}
 }
 
 // GetUIModelSelection builds the arbitration preview for GET /api/v3/ui/model-selection.
@@ -52,23 +57,14 @@ func (s *Service) GetUIModelSelection(ctx context.Context, actor domain.Actor) (
 		return ModelSelectionView{}, err
 	}
 	now := s.clock.Now().UTC()
-	st, err := s.loadUIToolAccountsState(ctx, actor.UserID, now)
+	data, err := s.stores.ToolAccounts.LoadOwnerModelSelectionData(ctx, actor.UserID)
 	if err != nil {
 		return ModelSelectionView{}, err
 	}
-	autoSwitch, err := s.stores.Quotas.GetUserAutoSwitchOnUnavailable(ctx, actor.UserID)
-	if err != nil {
-		return ModelSelectionView{}, err
-	}
-	st.arb.LastLaunch = s.lastLaunchByProvider(ctx, actor.UserID)
-	var legacy []domain.UserLevelOverride
-	if ovs, ovErr := s.stores.LevelOverrides.ListUserLevelOverrides(ctx, actor.UserID); ovErr == nil {
-		legacy = ovs
-	}
-	var choices []domain.LevelModelChoice
-	if chs, chErr := s.stores.Levels.ListUserLevelModelChoices(ctx, actor.UserID); chErr == nil {
-		choices = chs
-	}
+	st := s.buildUIToolAccountsState(ctx, actor.UserID, data.OwnerToolAccountData, now)
+	autoSwitch := data.AutoSwitchOnUnavailable
+	st.arb.LastLaunch = domain.LastLaunchByProvider(data.LastLaunches)
+	legacy, choices := data.LevelOverrides, data.LevelChoices
 	catalog := domain.ExpandLocalGridModels(domain.ModelsFor(st.installations), st.accounts)
 	inCatalog := declaredModelCatalogFunc(st.installations)
 	levels := buildModelSelectionLevels(st.arb, catalog, choices, legacy, st.quotaAccounts, st.accounts, inCatalog)
