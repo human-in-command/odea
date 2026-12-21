@@ -107,6 +107,8 @@ jobs:
             --tag "${GITHUB_REF_NAME}" \
             --repo "${GITHUB_REPOSITORY}" \
             --output dist/changelog.json \
+            --changelog CHANGELOG.md \
+            --notes-output "$RUNNER_TEMP/release-notes.md" \
             --apply-labels
 
       - name: Publish GitHub Release
@@ -120,6 +122,9 @@ jobs:
             --title "${GITHUB_REF_NAME}"
             --generate-notes
           )
+          if [ -s "$RUNNER_TEMP/release-notes.md" ]; then
+            args+=(--notes-file "$RUNNER_TEMP/release-notes.md")
+          fi
           if [ -n "${PREV_TAG}" ]; then
             args+=(--notes-start-tag "${PREV_TAG}")
           fi
