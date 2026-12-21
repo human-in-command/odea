@@ -28,7 +28,6 @@ import (
 	"unicode/utf8"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 const (
@@ -57,11 +56,25 @@ var PermissionOptions = []string{"allow", "deny"}
 // placedPermissionRe: the Go hook shim of PermissionRequest.
 var placedPermissionRe = regexp.MustCompile(`(?:odea|agora)(\.exe)?["']? (cale|shim) claude permission`)
 
+type permissionDecision struct {
+	Behavior string `json:"behavior"`
+	Message  string `json:"message,omitempty"`
+}
+
+type permissionHookSpecificOutput struct {
+	HookEventName string             `json:"hookEventName"`
+	Decision      permissionDecision `json:"decision"`
+}
+
+type permissionHookOutput struct {
+	HookSpecificOutput permissionHookSpecificOutput `json:"hookSpecificOutput"`
+}
+
 // AnswerPermission: contract.AnswersPermission — the output of the
 // `PermissionRequest` hook (official Claude Code API): `allow` (this time), or
 // `deny` with the reason, which the model reads.
 func (*Claude) AnswerPermission(allow bool, pattern string) []byte {
-	d := pyjson.O("behavior", "allow")
+	d := permissionDecision{Behavior: "allow"}
 	if !allow {
 		m := strings.TrimSpace(pattern)
 		if m == "" {
@@ -69,10 +82,18 @@ func (*Claude) AnswerPermission(allow bool, pattern string) []byte {
 		} else {
 			m = "denied by the human from Odea: " + m
 		}
-		d = pyjson.O("behavior", "deny", "message", m)
+		d = permissionDecision{Behavior: "deny", Message: m}
 	}
-	return []byte(pyjson.Dumps(pyjson.O("hookSpecificOutput",
-		pyjson.O("hookEventName", "PermissionRequest", "decision", d)), -1) + "\n")
+	s, err := compactJSON(permissionHookOutput{
+		HookSpecificOutput: permissionHookSpecificOutput{
+			HookEventName: "PermissionRequest",
+			Decision:      d,
+		},
+	})
+	if err != nil {
+		return nil
+	}
+	return []byte(s + "\n")
 }
 
 // AnswerPermissionCondition: Odea's PermissionRequest hook is set.
@@ -120,13 +141,17 @@ func cutUTF8(s string, n int) string {
 // (`tool_name`, `tool_input`, `session_id`). Claude Code's
 // `permission_suggestions` are ignored. Beyond 64 KiB, the input is cut
 // (`InputTruncated`), the fingerprint remaining that of the whole input.
-func RequestFromHook(data map[string]any, now time.Time, id string) (contract.PermissionRequest, error) {
-	key := strings.TrimSpace(chain(data["session_id"]))
-	tool := strings.TrimSpace(chain(data["tool_name"]))
+func RequestFromHook(data claudeHookInput, now time.Time, id string) (contract.PermissionRequest, error) {
+	key := strings.TrimSpace(string(data.SessionID))
+	tool := strings.TrimSpace(string(data.ToolName))
 	if key == "" || tool == "" {
 		return contract.PermissionRequest{}, errors.New("input missing session_id or tool_name")
 	}
-	entry, err := textInput(pyjson.Or(data["tool_input"], map[string]any{}))
+	var rawInput any = struct{}{}
+	if rawIsPresent(data.ToolInput) {
+		rawInput = data.ToolInput
+	}
+	entry, err := textInput(rawInput)
 	if err != nil {
 		return contract.PermissionRequest{}, err
 	}
@@ -141,32 +166,38 @@ func RequestFromHook(data map[string]any, now time.Time, id string) (contract.Pe
 	return d, nil
 }
 
+type permissionServiceResponse struct {
+	InputSHA256 flexString `json:"input_sha256"`
+	Decision    flexString `json:"decision"`
+	Reason      flexString `json:"reason"`
+}
+
 // PermissionOutput: what the hook shim writes to the tool from the service's
 // answer; nil: nothing (the terminal dialog stays). A decision only holds for the
 // requested input (equal fingerprint); never "allow" for a cut input.
-func PermissionOutput(r contract.AnswersPermission, d contract.PermissionRequest, resp map[string]any) []byte {
-	if resp == nil || chain(resp["input_sha256"]) != d.InputSHA256 {
+func PermissionOutput(r contract.AnswersPermission, d contract.PermissionRequest, resp permissionServiceResponse) []byte {
+	if string(resp.InputSHA256) != d.InputSHA256 {
 		return nil
 	}
-	switch chain(resp["decision"]) {
+	switch string(resp.Decision) {
 	case "allow":
 		if d.InputTruncated {
 			return nil
 		}
 		return r.AnswerPermission(true, "")
 	case "deny":
-		return r.AnswerPermission(false, chain(resp["reason"]))
+		return r.AnswerPermission(false, string(resp.Reason))
 	}
 	return nil
 }
 
 // shimPermission: the PermissionRequest hook. Always exit code 0, nothing on
 // standard output without a human decision.
-func (c *Claude) shimPermission(data map[string]any, env map[string]string, svc contract.ShimService, output io.Writer) int {
-	if len(data) == 0 || env["ODEA_OFF"] == "1" {
+func (c *Claude) shimPermission(data claudeHookInput, env map[string]string, svc contract.ShimService, output io.Writer) int {
+	if !data.Present || env["ODEA_OFF"] == "1" {
 		return 0
 	}
-	key := strings.TrimSpace(chain(data["session_id"]))
+	key := strings.TrimSpace(string(data.SessionID))
 	if key == "" || svc.Unsubscribed(key) || nonInteractiveLaunch(env, c.machine) {
 		return 0 // a session Odea does not know: nothing to relay
 	}
@@ -179,7 +210,14 @@ func (c *Claude) shimPermission(data map[string]any, env map[string]string, svc 
 		svc.Log("permission not relayed: " + err.Error())
 		return 0
 	}
-	if b := PermissionOutput(c, d, sp.RequestPermission(d, PermissionDeadline+permissionMargin)); b != nil {
+	rawResp := sp.RequestPermission(d, PermissionDeadline+permissionMargin)
+	var resp permissionServiceResponse
+	if rawResp != nil {
+		if b, err := json.Marshal(rawResp); err == nil {
+			_ = json.Unmarshal(b, &resp)
+		}
+	}
+	if b := PermissionOutput(c, d, resp); b != nil {
 		_, _ = output.Write(b)
 	}
 	return 0

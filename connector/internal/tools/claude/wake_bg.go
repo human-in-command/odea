@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 const (
@@ -44,7 +43,7 @@ func (c *Claude) aliveInRegistry(key string) bool {
 		return false
 	}
 	for _, e := range c.Registry() {
-		if pyjson.Str(e.Get("sessionId")) == key {
+		if rawStr(e.SessionID) == key {
 			return true
 		}
 	}

@@ -16,6 +16,7 @@
 package claude
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,7 +24,6 @@ import (
 	"strings"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // errUnknownMode: delivering without attestation means counting as "dropped" a
@@ -68,15 +68,14 @@ func TranscriptMode(text string) (string, bool) {
 		if !strings.Contains(l, `"permission-mode"`) {
 			continue
 		}
-		v, err := pyjson.Load([]byte(l))
-		if err != nil {
+		var d transcriptLine
+		if json.Unmarshal([]byte(l), &d) != nil {
 			continue
 		}
-		d := pyjson.Obj(v)
-		if t, _ := d.Get("type").(string); t != "permission-mode" {
+		if d.Type != "permission-mode" {
 			continue
 		}
-		if m, _ := d.Get("permissionMode").(string); m != "" {
+		if m := string(d.PermissionMode); m != "" {
 			return m, true
 		}
 	}

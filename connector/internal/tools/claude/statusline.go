@@ -1,12 +1,12 @@
 package claude
 
 import (
+	"encoding/json"
 	"math"
 	"strings"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // RateLimitFreshness is the maximum age of a status-line `rate_limits`
@@ -19,86 +19,87 @@ type rateLimitSnapshot struct {
 	resetsAt    *int64
 }
 
-func objField(v any, key string) (any, bool) {
-	switch o := v.(type) {
-	case *pyjson.Object:
-		if o == nil || !o.Has(key) {
-			return nil, false
-		}
-		return o.Get(key), true
-	case map[string]any:
-		if o == nil {
-			return nil, false
-		}
-		val, ok := o[key]
-		return val, ok
-	}
-	return nil, false
+type rateLimitEntry struct {
+	UsedPercentage json.RawMessage `json:"used_percentage"`
+	ResetsAt       json.RawMessage `json:"resets_at"`
 }
 
-func isObj(v any) bool {
-	switch o := v.(type) {
-	case *pyjson.Object:
-		return o != nil
-	case map[string]any:
-		return o != nil
-	}
-	return false
+type rateLimitsPayload struct {
+	RateLimits json.RawMessage `json:"rate_limits"`
+	FiveHour   json.RawMessage `json:"five_hour"`
+	SevenDay   json.RawMessage `json:"seven_day"`
 }
 
 // ParseStatusLineRateLimits (pure) extracts Claude Code's `rate_limits`
 // windows (`five_hour` -> `"5h"`, `seven_day` -> `"week"`) from a status-line
 // JSON payload.
 func ParseStatusLineRateLimits(data any) []rateLimitSnapshot {
-	if !isObj(data) {
+	if data == nil {
 		return nil
 	}
-	rl := data
-	if nested, ok := objField(data, "rate_limits"); ok && isObj(nested) {
-		rl = nested
+	var raw json.RawMessage
+	switch x := data.(type) {
+	case json.RawMessage:
+		raw = x
+	case []byte:
+		raw = x
+	default:
+		b, err := json.Marshal(data)
+		if err != nil {
+			return nil
+		}
+		raw = b
 	}
-	specs := [][2]string{
-		{"five_hour", "5h"},
-		{"seven_day", "week"},
+	var p rateLimitsPayload
+	if !unmarshalObject(raw, &p) {
+		return nil
+	}
+	var nested rateLimitsPayload
+	if unmarshalObject(p.RateLimits, &nested) {
+		p = nested
+	}
+	specs := []struct {
+		raw    json.RawMessage
+		window string
+	}{
+		{p.FiveHour, "5h"},
+		{p.SevenDay, "week"},
 	}
 	var out []rateLimitSnapshot
 	for _, spec := range specs {
-		entry, ok := objField(rl, spec[0])
-		if !ok || !isObj(entry) {
+		var entry rateLimitEntry
+		if !unmarshalObject(spec.raw, &entry) {
 			continue
 		}
-		rawPct, _ := objField(entry, "used_percentage")
-		pct, ok := pyjson.Number(rawPct)
+		pct, ok := rawFloat64(entry.UsedPercentage)
 		if !ok || math.IsNaN(pct) || math.IsInf(pct, 0) || pct < 0 {
 			continue
 		}
 		if pct > 100 {
 			pct = 100
 		}
-		rawReset, _ := objField(entry, "resets_at")
-		snap := rateLimitSnapshot{
-			window:      spec[1],
+		out = append(out, rateLimitSnapshot{
+			window:      spec.window,
 			usedPercent: pct,
-			resetsAt:    parseResetsAt(rawReset),
-		}
-		out = append(out, snap)
+			resetsAt:    parseResetsAt(entry.ResetsAt),
+		})
 	}
 	return out
 }
 
-func parseResetsAt(v any) *int64 {
-	if v == nil {
+func parseResetsAt(raw json.RawMessage) *int64 {
+	if !rawIsPresent(raw) {
 		return nil
 	}
-	if n, ok := pyjson.IntValue(v); ok && n > 0 {
+	if n, ok := rawInt(raw); ok && n > 0 {
 		v64 := int64(n)
 		return &v64
 	}
-	if f, ok := pyjson.Number(v); ok && f > 0 && !math.IsNaN(f) && !math.IsInf(f, 0) {
+	if f, ok := rawFloat64(raw); ok && f > 0 && !math.IsNaN(f) && !math.IsInf(f, 0) {
 		n := int64(f)
 		return &n
 	}
-	if s, ok := v.(string); ok {
+	if s, ok := rawString(raw); ok {
 		s = strings.TrimSpace(s)
 		if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
 			n := t.UTC().Unix()
@@ -185,9 +186,10 @@ func (c *Claude) ReadSessionQuotas() *contract.Quotas {
 
 const statusLineSignalTimeout = 200 * time.Millisecond
 
-func (c *Claude) shimStatusLine(data map[string]any, svc contract.ShimService) int {
-	if svc != nil && len(ParseStatusLineRateLimits(data)) > 0 {
-		rl, _ := data["rate_limits"].(map[string]any)
+func (c *Claude) shimStatusLine(data claudeHookInput, svc contract.ShimService) int {
+	if svc != nil && len(ParseStatusLineRateLimits(data.RateLimits)) > 0 {
+		var rl map[string]any
+		_ = json.Unmarshal(data.RateLimits, &rl)
 		svc.Send(contract.SignalRateLimits, contract.Signal{
 			Tool:       Tool,
 			RateLimits: rl,

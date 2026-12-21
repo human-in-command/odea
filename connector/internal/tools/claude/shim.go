@@ -8,6 +8,7 @@ package claude
 // would block the tool under PreToolUse); an error is one line on standard error.
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -20,9 +21,35 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/shim"
 )
+
+type claudeHookInput struct {
+	Present        bool            `json:"-"`
+	SessionID      flexString      `json:"session_id"`
+	Cwd            flexString      `json:"cwd"`
+	PermissionMode flexString      `json:"permission_mode"`
+	Source         flexString      `json:"source"`
+	AgentID        json.RawMessage `json:"agent_id"`
+	StopHookActive flexBool        `json:"stop_hook_active"`
+	CursorVersion  flexString      `json:"cursor_version"`
+	ConversationID flexString      `json:"conversation_id"`
+	ToolName       flexString      `json:"tool_name"`
+	ToolInput      json.RawMessage `json:"tool_input"`
+	RateLimits     json.RawMessage `json:"rate_limits"`
+}
+
+func parseClaudeHookInput(stdin []byte) claudeHookInput {
+	var in claudeHookInput
+	if !unmarshalObject(stdin, &in) {
+		return claudeHookInput{}
+	}
+	var fields map[string]json.RawMessage
+	if unmarshalObject(stdin, &fields) && len(fields) > 0 {
+		in.Present = true
+	}
+	return in
+}
 
 // Hook shim settings.
 const (
@@ -51,7 +78,7 @@ func (c *Claude) Run(evt string, stdin []byte, environ []string, svc contract.Sh
 		}
 	}()
 	env := shim.EnvMap(environ)
-	data := shim.JSONInput(stdin)
+	data := parseClaudeHookInput(stdin)
 	if launchedByCursor(data) {
 		// Never any declaration, delivery or blocking. Only the start logs it
 		// (pre-tool runs on every tool).
@@ -66,7 +93,7 @@ func (c *Claude) Run(evt string, stdin []byte, environ []string, svc contract.Sh
 	case "pause":
 		return 0 // the former PreCompact hook, until the settings are repaired
 	case "pre-tool", "avant-outil":
-		return shimBeforeTool(data, output)
+		return shimBeforeTool(data, stdin, output)
 	case "permission": // (permission_hook.go)
 		return c.shimPermission(data, env, svc, output)
 	case "stop":
@@ -87,11 +114,9 @@ const cursorReason = "Claude hook launched by Cursor"
 // permission_mode, source…; session_id is common). Only standard input decides:
 // CURSOR_VERSION in the environment would also be inherited by a real Claude Code
 // started in Cursor's integrated terminal, which would then be silently ignored.
-func launchedByCursor(data map[string]any) bool {
-	return strings.TrimSpace(chain(data["cursor_version"])) != "" || strings.TrimSpace(chain(data["conversation_id"])) != ""
+func launchedByCursor(data claudeHookInput) bool {
+	return strings.TrimSpace(string(data.CursorVersion)) != "" || strings.TrimSpace(string(data.ConversationID)) != ""
 }
-
-func chain(v any) string { return shim.String(v) }
 
 // -- ancestry (mode and non-interactive spawn) -------------------------------------
 
@@ -145,23 +170,23 @@ func nonInteractiveLaunch(env map[string]string, m contract.Machine) bool {
 
 // -- the session signal ------------------------------------------------------------
 
-func sessionSignal(data map[string]any, env map[string]string, m contract.Machine) contract.Signal {
-	sig := contract.Signal{Tool: "claude-code", Key: strings.TrimSpace(chain(pyjson.Or(data["session_id"], "")))}
+func sessionSignal(data claudeHookInput, env map[string]string, m contract.Machine) contract.Signal {
+	sig := contract.Signal{Tool: "claude-code", Key: strings.TrimSpace(string(data.SessionID))}
 	if pid := env["CLAUDE_PID"]; pid != "" && shim.IsASCIIDigits(pid) {
 		var n int
 		fmt.Sscan(pid, &n)
 		sig.PID, sig.WithPID = n, true
 	}
-	cwd := chain(data["cwd"])
+	cwd := string(data.Cwd)
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}
 	sig.Cwd = cwd
-	mode := chain(data["permission_mode"])
+	mode := string(data.PermissionMode)
 	if mode == "" {
 		mode = ancestorsMode(m)
 	}
-	src := chain(data["source"])
+	src := string(data.Source)
 	if src == "" {
 		src = "startup"
 	}
@@ -185,7 +210,7 @@ var (
 )
 
 // envLines follows `lignes_env`: the `export` lines for $CLAUDE_ENV_FILE.
-func envLines(variables map[string]any, env map[string]string, goos string) []string {
+func envLines(variables map[string]string, env map[string]string, goos string) []string {
 	var out []string
 	keys := make([]string, 0, len(variables))
 	for k := range variables {
@@ -207,7 +232,7 @@ func envLines(variables map[string]any, env map[string]string, goos string) []st
 		}
 	}
 	for _, k := range keys {
-		v := chain(variables[k])
+		v := variables[k]
 		if envNameRe.MatchString(k) && envValueRe.MatchString(v) {
 			out = append(out, "export "+k+"="+v)
 		}
@@ -240,20 +265,24 @@ func pathLine(goos, folder string, exists, present bool) string {
 	return `export PATH="` + folder + `:$PATH"`
 }
 
-func trueJSON(v any) bool { return pyjson.Truthy(v) }
+type startServiceResponse struct {
+	Output  flexString        `json:"output"`
+	Refusal flexString        `json:"refusal"`
+	Env     map[string]string `json:"env"`
+}
 
-func shimStart(data map[string]any, env map[string]string, svc contract.ShimService, output io.Writer, m contract.Machine) int {
+func shimStart(data claudeHookInput, env map[string]string, svc contract.ShimService, output io.Writer, m contract.Machine) int {
 	// Each exit without a declaration leaves its line in the machine log, even when
 	// silent for the session.
 	ignore := func(reason string) int {
 		svc.Log("hook ignored: " + reason)
 		return 0
 	}
-	if len(data) == 0 {
+	if !data.Present {
 		return ignore("hook input empty or unreadable (expected JSON object on stdin with session_id)")
 	}
-	if trueJSON(data["agent_id"]) {
-		return ignore("subagent (agent_id " + chain(data["agent_id"]) + "): does not speak on Odea")
+	if rawTruthy(data.AgentID) {
+		return ignore("subagent (agent_id " + rawStr(data.AgentID) + "): does not speak on Odea")
 	}
 	if nonInteractiveLaunch(env, m) {
 		return ignore("claude -p, non-interactive launch") // not a conversation
@@ -278,22 +307,25 @@ func shimStart(data map[string]any, env map[string]string, svc contract.ShimServ
 		shim.Say(output, "Odea — CLAUDE_PID missing from hook environment: session not declared.")
 		return ignore("CLAUDE_PID missing from environment")
 	}
-	resp := local.Response(svc.Send(contract.SignalStart, sig, startTimeout, true))
-	if resp == nil {
+	rawResp := local.Response(svc.Send(contract.SignalStart, sig, startTimeout, true))
+	if rawResp == nil {
 		shim.Say(output, unavailable(m))
 		return ignore("connector unreachable (" + m.LogHint() + ")")
 	}
-	if s := resp.Output(); s != "" {
+	var resp startServiceResponse
+	if b, err := json.Marshal(rawResp); err == nil {
+		_ = json.Unmarshal(b, &resp)
+	}
+	if s := string(resp.Output); s != "" {
 		if !strings.HasSuffix(s, "\n") {
 			s += "\n"
 		}
 		io.WriteString(output, s)
 	}
-	if r := chain(resp["refusal"]); r != "" {
+	if r := string(resp.Refusal); r != "" {
 		ignore("refused by machine service (" + r + ")")
 	}
-	envVars, _ := resp["env"].(map[string]any)
-	lines := envLines(envVars, env, m.Name())
+	lines := envLines(resp.Env, env, m.Name())
 	if f := env["CLAUDE_ENV_FILE"]; f != "" && len(lines) > 0 {
 		if fh, err := os.OpenFile(f, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
 			fh.WriteString(strings.Join(lines, "\n") + "\n")
@@ -303,11 +335,21 @@ func shimStart(data map[string]any, env map[string]string, svc contract.ShimServ
 	return 0
 }
 
+type preToolOutput struct {
+	HookSpecificOutput preToolSpecificOutput `json:"hookSpecificOutput"`
+}
+
+type preToolSpecificOutput struct {
+	HookEventName            string `json:"hookEventName"`
+	PermissionDecision       string `json:"permissionDecision"`
+	PermissionDecisionReason string `json:"permissionDecisionReason"`
+}
+
 // shimBeforeTool follows `avant_outil`: refuses (deny, with the reason) a
 // writing `odea` command from a subagent; the main agent exits right away (no
 // decision: never `allow`).
-func shimBeforeTool(data map[string]any, output io.Writer) int {
-	if !trueJSON(data["agent_id"]) {
+func shimBeforeTool(data claudeHookInput, stdin []byte, output io.Writer) int {
+	if !rawTruthy(data.AgentID) {
 		return 0
 	}
 	g, _ := grammar.Embedded()
@@ -317,33 +359,59 @@ func shimBeforeTool(data map[string]any, output io.Writer) int {
 		}
 		return g.Writing(name, argv)
 	}
-	if reason := shim.SubagentRefusal(data, isWrite); reason != "" {
-		shim.Say(output, pyjson.Dumps(pyjson.O("hookSpecificOutput", pyjson.O("hookEventName", "PreToolUse",
-			"permissionDecision", "deny", "permissionDecisionReason", reason)), -1))
+	if reason := shim.SubagentRefusal(shim.JSONInput(stdin), isWrite); reason != "" {
+		if s, err := compactJSON(preToolOutput{
+			HookSpecificOutput: preToolSpecificOutput{
+				HookEventName:            "PreToolUse",
+				PermissionDecision:       "deny",
+				PermissionDecisionReason: reason,
+			},
+		}); err == nil {
+			shim.Say(output, s)
+		}
 	}
 	return 0
+}
+
+type stopServiceResponse struct {
+	Ask      flexBool   `json:"ask"`
+	Question flexString `json:"question"`
+}
+
+type stopBlockOutput struct {
+	Decision string `json:"decision"`
+	Reason   string `json:"reason"`
 }
 
 // shimStop asks the connector whether work was merged into the repository's
 // main branch since startup and, at most once per session, blocks the turn end
 // with the repository question so the agent can update or verify its sheet.
-func shimStop(data map[string]any, env map[string]string, svc contract.ShimService, output io.Writer, m contract.Machine) int {
-	if len(data) == 0 || trueJSON(data["stop_hook_active"]) || trueJSON(data["agent_id"]) || env["ODEA_OFF"] == "1" {
+func shimStop(data claudeHookInput, env map[string]string, svc contract.ShimService, output io.Writer, m contract.Machine) int {
+	if !data.Present || bool(data.StopHookActive) || rawTruthy(data.AgentID) || env["ODEA_OFF"] == "1" {
 		return 0
 	}
 	if nonInteractiveLaunch(env, m) {
 		return 0
 	}
-	key := strings.TrimSpace(chain(pyjson.Or(data["session_id"], "")))
+	key := strings.TrimSpace(string(data.SessionID))
 	if key == "" || svc.Unsubscribed(key) {
 		return 0
 	}
-	resp := svc.Send(contract.SignalEndCheck, contract.Signal{Tool: "claude-code", Key: key}, 5*time.Second, false)
-	if resp == nil || !pyjson.Truthy(resp["ask"]) {
+	rawResp := svc.Send(contract.SignalEndCheck, contract.Signal{Tool: "claude-code", Key: key}, 5*time.Second, false)
+	if rawResp == nil {
 		return 0
 	}
-	if question := strings.TrimSpace(chain(resp["question"])); question != "" {
-		shim.Say(output, pyjson.Dumps(pyjson.O("decision", "block", "reason", question), -1))
+	var resp stopServiceResponse
+	if b, err := json.Marshal(rawResp); err == nil {
+		_ = json.Unmarshal(b, &resp)
+	}
+	if !bool(resp.Ask) {
+		return 0
+	}
+	if question := strings.TrimSpace(string(resp.Question)); question != "" {
+		if s, err := compactJSON(stopBlockOutput{Decision: "block", Reason: question}); err == nil {
+			shim.Say(output, s)
+		}
 	}
 	return 0
 }

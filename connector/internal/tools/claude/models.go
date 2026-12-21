@@ -21,7 +21,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // AnthropicModelsURL: the account's models, with the subscription token.
@@ -146,22 +145,27 @@ const ModelsAgent = "odea-connector/1"
 // readable identifiers, in the service's order, MaxModels at most; the window of
 // each (`max_input_tokens`, absent or unreadable: 0, the field is not sent).
 func responseModels(raw []byte) ([]contract.CatalogModel, error) {
-	v, err := pyjson.Load(raw)
-	if err != nil {
+	var body struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if !unmarshalObject(raw, &body) {
 		return nil, &contract.Failure{Reason: "unreadable response from Anthropic models"}
 	}
 	var out []contract.CatalogModel
-	for _, x := range pyjson.List(pyjson.Obj(v).Get("data")) {
-		o := pyjson.Obj(x)
-		if o == nil || !pyjson.Truthy(o.Get("id")) {
+	for _, rawItem := range body.Data {
+		var o struct {
+			ID             json.RawMessage `json:"id"`
+			MaxInputTokens json.RawMessage `json:"max_input_tokens"`
+		}
+		if !unmarshalObject(rawItem, &o) || !rawTruthy(o.ID) {
 			continue // neither nil (str(None) would say "None"), nor empty after cleaning
 		}
-		id := strings.TrimSpace(pyjson.Str(o.Get("id")))
+		id := strings.TrimSpace(rawStr(o.ID))
 		if id == "" || len([]rune(id)) > 100 {
 			continue
 		}
 		window := 0
-		if n, ok := pyjson.IntValue(o.Get("max_input_tokens")); ok && n >= 1 {
+		if n, ok := rawInt(o.MaxInputTokens); ok && n >= 1 {
 			window = n
 		}
 		if len(out) >= contract.MaxModels {
@@ -199,10 +203,11 @@ func settingsModel(root string) string {
 	if err != nil {
 		return ""
 	}
-	var r map[string]any
+	var r struct {
+		Model flexString `json:"model"`
+	}
 	if json.Unmarshal(raw, &r) != nil {
 		return ""
 	}
-	m, _ := r["model"].(string)
-	return strings.TrimSpace(m)
+	return strings.TrimSpace(string(r.Model))
 }

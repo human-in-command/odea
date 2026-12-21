@@ -1,13 +1,13 @@
 package claude
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // Expected values recorded once with agora_outil_claude.py.
@@ -122,8 +122,11 @@ func TestSettingsRead(t *testing.T) {
 	if !placedHook(d, "PermissionRequest", placedPermissionRe) || placedHook(t.TempDir(), "PermissionRequest", placedPermissionRe) {
 		t.Error("PermissionRequest")
 	}
-	p, _ := pyjson.Load([]byte(`{"/home/x": {"hasTrustDialogAccepted": true}, "/home/y": {"hasTrustDialogAccepted": "oui"}}`))
-	if !IsApproved("/home/x", pyjson.Obj(p)) || IsApproved("/home/x/a/b", pyjson.Obj(p)) || IsApproved("/home/y", pyjson.Obj(p)) || IsApproved("/", pyjson.Obj(p)) {
+	var p map[string]projectTrust
+	if err := json.Unmarshal([]byte(`{"/home/x": {"hasTrustDialogAccepted": true}, "/home/y": {"hasTrustDialogAccepted": "oui"}}`), &p); err != nil {
+		t.Fatal(err)
+	}
+	if !IsApproved("/home/x", p) || IsApproved("/home/x/a/b", p) || IsApproved("/home/y", p) || IsApproved("/", p) {
 		t.Error("approbation")
 	}
 }
@@ -133,11 +136,13 @@ func TestSettingsRead(t *testing.T) {
 // acme-incubator while ~/projects is approved). Real shape of the
 // ~/.claude.json `projects` section.
 func TestApprovalWithoutInheritance(t *testing.T) {
-	p, _ := pyjson.Load([]byte(`{
+	var pr map[string]projectTrust
+	if err := json.Unmarshal([]byte(`{
 		"/home/alice/projects": {"hasTrustDialogAccepted": true},
 		"/home/alice/projects/pro/acme/forge-demo": {"hasTrustDialogAccepted": true},
-		"/home/alice/projects/pro/acme/Acme-Billing": {"hasTrustDialogAccepted": false}}`))
-	pr := pyjson.Obj(p)
+		"/home/alice/projects/pro/acme/Acme-Billing": {"hasTrustDialogAccepted": false}}`), &pr); err != nil {
+		t.Fatal(err)
+	}
 	if IsApproved("/home/alice/projects/pro/acme/acme-incubator", pr) {
 		t.Error("acme-incubator n'a aucune entrée : à approuver, quoi que disent ses ancêtres")
 	}
@@ -148,5 +153,24 @@ func TestApprovalWithoutInheritance(t *testing.T) {
 	if !IsApproved("/home/alice/projects/pro/acme/forge-demo", pr) ||
 		!IsApproved("/home/alice/projects/pro/acme/forge-demo/", pr) || !IsApproved("/home/alice/projects", pr) {
 		t.Error("un dossier approuvé lui-même est prêt")
+	}
+}
+
+func TestTolerantDecodingWithWrongTypedAndNullFields(t *testing.T) {
+	// TranscriptUsage: wrong-typed timestamp/isSidechain/unrelated fields must not break decoding.
+	usageLine := `{"type":"assistant","timestamp":123,"isSidechain":null,"unrelated":{"nested":[1,2]},"message":{"model":"opus","usage":{"input_tokens":10,"cache_read_input_tokens":null,"unrelated":"x"}}}`
+	if m, n, at, ok := TranscriptUsage(usageLine); !ok || m != "opus" || n != 10 || at != "" {
+		t.Fatalf("TranscriptUsage tolerant decode failed: (%q, %d, %q, %v)", m, n, at, ok)
+	}
+	// RegistryActivity & RegistryStart: wrong-typed unrelated/waitingFor fields must not break decoding.
+	var reg RegistryEntry
+	if err := json.Unmarshal([]byte(`{"pid":42,"sessionId":"s1","status":"waiting","waitingFor":999,"statusUpdatedAt":null,"procStart":12345,"cwd":false}`), &reg); err != nil {
+		t.Fatalf("RegistryEntry unmarshal failed: %v", err)
+	}
+	if got := RegistryStart(&reg); got != "12345" {
+		t.Fatalf("RegistryStart = %q, want 12345", got)
+	}
+	if act, ok := RegistryActivity(&reg); !ok || act.State != contract.ActivityWaiting || act.Detail != "" {
+		t.Fatalf("RegistryActivity = (%+v, %v), want waiting with empty detail", act, ok)
 	}
 }
