@@ -311,9 +311,9 @@ func (s *Service) guestDocDeckState(ctx context.Context, gw domain.GatewayRecord
 	return &deck.State, nil
 }
 
-// readGuestLines returns the next page of what a guest reads in the thread, and
-// the last message the page covers, hidden lines included: the guest's cursor
-// moves past them. A page entirely hidden is skipped.
+// readGuestLines returns up to a full page of what a guest reads in the thread,
+// advancing past hidden lines across batches so they do not shrink the page,
+// and the last message ID covered (hidden lines included).
 func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, afterID int64) (msgs []domain.GatewayMessage, lastID int64, more bool, err error) {
 	const pageLimit, pagesMax = apiv3.PageLimitDefault, 20
 	var otherNames map[string]struct{}
@@ -323,10 +323,12 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 		if err != nil {
 			return nil, 0, false, err
 		}
-		if more = len(rows) > pageLimit; more {
+		hasMoreInDB := len(rows) > pageLimit
+		if hasMoreInDB {
 			rows = rows[:pageLimit]
 		}
-		for _, row := range rows {
+		more = hasMoreInDB
+		for i, row := range rows {
 			msg := row.Message
 			lastID = msg.ID
 			if msg.Kind == domain.MessageKindSystem && otherNames == nil {
@@ -340,8 +342,12 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 			msg.Author = sanitizeGuestAuthorDisplay(msg.AuthorKind, msg.Author)
 			msg.AuthorHandle = sanitizeGuestAuthorHandle(msg.AuthorKind, msg.AuthorHandle, msg.Author)
 			msgs = append(msgs, msg)
+			if len(msgs) == pageLimit {
+				more = hasMoreInDB || i+1 < len(rows)
+				return msgs, lastID, more, nil
+			}
 		}
-		if len(msgs) > 0 || !more {
+		if !hasMoreInDB {
 			break
 		}
 		afterID = lastID
