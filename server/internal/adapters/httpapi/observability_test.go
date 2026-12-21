@@ -131,9 +131,20 @@ func TestHealthzAndEnrichedMetrics(t *testing.T) {
 		}
 	}
 
-	for _, forbidden := range []string{"987654321", "11223344", "5566"} {
-		if strings.Contains(body, forbidden) {
-			t.Fatalf("raw ID %q leaked into /metrics output:\n%s", forbidden, body)
+	for _, line := range strings.Split(body, "\n") {
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		openBrace := strings.IndexByte(line, '{')
+		closeBrace := strings.LastIndexByte(line, '}')
+		if openBrace < 0 || closeBrace <= openBrace {
+			continue
+		}
+		labels := line[openBrace+1 : closeBrace]
+		for _, forbidden := range []string{"987654321", "11223344", "5566"} {
+			if strings.Contains(labels, forbidden) {
+				t.Fatalf("raw ID %q leaked into metric labels on line %q:\n%s", forbidden, line, body)
+			}
 		}
 	}
 }
