@@ -69,7 +69,12 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	view := h.computeUsageView(r.Context(), actor, contextMode, win, filters, now, actor.Kind != domain.ActorSession && includeSubscriptions, timer)
+	view := h.computeUsageView(r.Context(), actor, contextMode, win, filters, now, usageViewOptions{
+		IncludeSubscriptions: actor.Kind != domain.ActorSession && includeSubscriptions,
+		IncludeCacheMinutes:  true,
+		IncludeMessageCounts: false,
+		IncludeLineage:       false,
+	}, timer)
 
 	acc := usageAccumulation{
 		sessionsOut: make([]uiUsageSessionItem, 0, len(view.screen.Sessions)),
@@ -102,6 +107,7 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 	}
 
 	filterOut := view.screen.Filter
+	filterOptionsOut := view.screen.FilterOptions
 	rhythmOut := view.screen.Rhythm
 	compareOut := view.screen.Compare
 
@@ -135,6 +141,7 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		MeasuredSince:   usageTimeStrPtr(view.snap.MeasuredSince),
 		CacheEfficiency: domain.AggregateToolCacheEfficiency(toolCacheInputs),
 		Filter:          &filterOut,
+		FilterOptions:   &filterOptionsOut,
 		Headline:        view.headline,
 		Handoffs:        view.handoffs,
 		Subscriptions:   view.subscriptions,

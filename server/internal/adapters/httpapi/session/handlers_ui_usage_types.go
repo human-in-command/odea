@@ -132,6 +132,7 @@ type uiUsageResponse struct {
 	MeasuredSince   *string                             `json:"measured_since"`
 	CacheEfficiency []domain.ToolCacheEfficiency        `json:"cache_efficiency"`
 	Filter          *apiv3.UsageFilterState             `json:"filter,omitempty"`
+	FilterOptions   *apiv3.UsageFilterOptions           `json:"filter_options,omitempty"`
 	Headline        *apiv3.UsageHeadline                `json:"headline,omitempty"`
 	Subscriptions   *apiv3.UsageSubscriptionsSummary    `json:"subscriptions,omitempty"`
 	Handoffs        *apiv3.UsageHandoffsSummary         `json:"handoffs,omitempty"`

@@ -148,6 +148,11 @@ func TestUIUsageResponseExtendedContract(t *testing.T) {
 			Metric:      apiv3.UsageMetricCalls,
 			GroupBy:     apiv3.UsageGroupByBillingTier,
 		},
+		FilterOptions: &apiv3.UsageFilterOptions{
+			Accounts: []apiv3.UsageFilterAccountOption{{ID: 1, Label: "main"}},
+			Projects: []string{"odea"},
+			Tools:    []string{"claude"},
+		},
 		Headline: &apiv3.UsageHeadline{
 			Case: apiv3.UsageHeadlineHolds,
 			Measures: apiv3.UsageMeasureTotals{
@@ -222,6 +227,7 @@ func TestUIUsageResponseExtendedContract(t *testing.T) {
 	body := string(raw)
 	for _, want := range []string{
 		`"filter":{`,
+		`"filter_options":{"accounts":[{"id":1,"label":"main"}],"projects":["odea"],"tools":["claude"]}`,
 		`"billing_tier":"paid"`,
 		`"headline":{`,
 		`"case":"holds"`,

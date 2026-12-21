@@ -21,14 +21,17 @@ import (
 type pr2aStubUsageRepo struct {
 	sessionports.SessionUsageRepository
 	sessionports.SessionUsageBatchRepository
-	queriedOwners []int64
-	sessions      []sessionports.UsageSessionRow
-	samples       map[int64][]domain.UsageMinuteSample
-	repoColors    map[string]int
-	spawnActions  []sessionports.SessionSpawnActionRow
-	threads       map[int64]string
-	lineage       sessionports.SessionLineageData
-	minuteDetail  sessionports.SessionMinuteDetail
+	queriedOwners   []int64
+	sessions        []sessionports.UsageSessionRow
+	samples         map[int64][]domain.UsageMinuteSample
+	repoColors      map[string]int
+	spawnActions    []sessionports.SessionSpawnActionRow
+	threads         map[int64]string
+	lineage         sessionports.SessionLineageData
+	minuteDetail    sessionports.SessionMinuteDetail
+	lineageCalls    int
+	msgCountsCalls  int
+	bundleCacheOpts []bool
 }
 
 func (r *pr2aStubUsageRepo) ListOwnerRepoColors(_ context.Context, ownerUserID int64) (map[string]int, error) {
@@ -62,6 +65,7 @@ func (r *pr2aStubUsageRepo) ListUsageCacheMinutes(context.Context, []int64, time
 }
 
 func (r *pr2aStubUsageRepo) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]sessionports.SessionMessageCounts, error) {
+	r.msgCountsCalls++
 	return nil, nil
 }
 
@@ -86,6 +90,7 @@ func (r *pr2aStubUsageRepo) GetSessionMinuteDetail(context.Context, int64, int64
 }
 
 func (r *pr2aStubUsageRepo) ListSessionLineage(context.Context, int64, []int64) (sessionports.SessionLineageData, error) {
+	r.lineageCalls++
 	return r.lineage, nil
 }
 
@@ -93,8 +98,9 @@ func (r *pr2aStubUsageRepo) ListOwnerUsageAccounts(context.Context, int64, time.
 	return nil, nil
 }
 
-func (r *pr2aStubUsageRepo) LoadUsageWindowBundle(_ context.Context, ownerUserID int64, _, _ time.Time, _ float64, _ int64) (sessionports.UsageWindowBundle, error) {
+func (r *pr2aStubUsageRepo) LoadUsageWindowBundle(_ context.Context, ownerUserID int64, _, _ time.Time, _ float64, _ int64, includeCacheMinutes bool) (sessionports.UsageWindowBundle, error) {
 	r.queriedOwners = append(r.queriedOwners, ownerUserID)
+	r.bundleCacheOpts = append(r.bundleCacheOpts, includeCacheMinutes)
 	return sessionports.UsageWindowBundle{
 		Sessions: r.sessions,
 		Samples:  r.samples,
@@ -702,5 +708,114 @@ func TestUIUsageIncludeSubscriptionsParam(t *testing.T) {
 	recBad := callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage?include_subscriptions=maybe")
 	if recBad.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("invalid include_subscriptions = %d, want 422", recBad.Code)
+	}
+}
+
+func TestUIUsageFilterOptionsAndRedundantReadCuts(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	accPaid, accFree := int64(5), int64(8)
+	repo := &pr2aStubUsageRepo{
+		sessions: []sessionports.UsageSessionRow{
+			{
+				ID: 101, Code: "w1", Role: "Dev", Agent: "a1", AgentType: "claude",
+				Machine: "box", Repo: "odea", ToolAccountID: &accPaid,
+				AccountProvider: "anthropic", AccountLabel: "Claude",
+				BillingTier: domain.BillingTierPaid, StartedAt: now.Add(-time.Hour),
+				InTok: 100, OutTok: 40, CRTok: 500, Requests: 3, RequestsReported: true,
+			},
+			{
+				ID: 102, Code: "g1", Role: "Reviewer", Agent: "a2", AgentType: "gemini",
+				Machine: "box", Repo: "web-app", ToolAccountID: &accFree,
+				AccountProvider: "google", AccountLabel: "GeminiPool",
+				BillingTier: domain.BillingTierFree, StartedAt: now.Add(-time.Hour),
+				InTok: 200, OutTok: 50, CRTok: 600, Requests: 4, RequestsReported: true,
+			},
+		},
+		samples: map[int64][]domain.UsageMinuteSample{
+			101: {{Bar: 45, Input: 100, Output: 40, CacheRead: 500, Requests: 3, RequestsReported: true}},
+			102: {{Bar: 46, Input: 200, Output: 50, CacheRead: 600, Requests: 4, RequestsReported: true}},
+		},
+		lineage: sessionports.SessionLineageData{
+			Edges: []sessionports.HandoffLineageEdge{{
+				PredecessorID: 101, SuccessorID: 102, TriggerKind: "auto",
+				RequestedAt: now.Add(-30 * time.Minute), DoneAt: now.Add(-29 * time.Minute),
+			}},
+			Sessions: []sessionports.LineageSessionRow{
+				{ID: 101, Code: "w1", Tool: "claude", StartedAt: now.Add(-time.Hour)},
+				{ID: 102, Code: "g1", Tool: "gemini", StartedAt: now.Add(-30 * time.Minute)},
+			},
+		},
+	}
+	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{
+		101: {AllSpaces: true},
+		102: {AllSpaces: true},
+	})
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
+
+	// GET /api/v3/ui/usage with active facet filters must keep full pre-facet
+	// filter_options, skip lineage & message counts, and still request cache minutes.
+	recUI := callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage?window=24h&billing_tier=paid&tool=claude&project=odea")
+	if recUI.Code != http.StatusOK {
+		t.Fatalf("GET /api/v3/ui/usage = %d: %s", recUI.Code, recUI.Body.String())
+	}
+	if repo.lineageCalls != 0 {
+		t.Fatalf("expected 0 ListSessionLineage calls on /api/v3/ui/usage, got %d", repo.lineageCalls)
+	}
+	if repo.msgCountsCalls != 0 {
+		t.Fatalf("expected 0 ListSessionMessageCounts calls on /api/v3/ui/usage, got %d", repo.msgCountsCalls)
+	}
+	if len(repo.bundleCacheOpts) != 1 || !repo.bundleCacheOpts[0] {
+		t.Fatalf("expected LoadUsageWindowBundle(includeCacheMinutes=true) on /api/v3/ui/usage, got %v", repo.bundleCacheOpts)
+	}
+
+	var uiOut uiUsageResponse
+	if err := json.Unmarshal(recUI.Body.Bytes(), &uiOut); err != nil {
+		t.Fatalf("unmarshal /api/v3/ui/usage: %v", err)
+	}
+	if len(uiOut.Sessions) != 1 || uiOut.Sessions[0].ID != 101 {
+		t.Fatalf("expected only session 101 after facet filters, got %+v", uiOut.Sessions)
+	}
+	if uiOut.FilterOptions == nil {
+		t.Fatal("expected filter_options in /api/v3/ui/usage response")
+	}
+	if len(uiOut.FilterOptions.Accounts) != 2 ||
+		uiOut.FilterOptions.Accounts[0] != (apiv3.UsageFilterAccountOption{ID: 5, Label: "Claude"}) ||
+		uiOut.FilterOptions.Accounts[1] != (apiv3.UsageFilterAccountOption{ID: 8, Label: "GeminiPool"}) {
+		t.Fatalf("unexpected filter_options.accounts: %+v", uiOut.FilterOptions.Accounts)
+	}
+	if !reflect.DeepEqual(uiOut.FilterOptions.Projects, []string{"odea", "web-app"}) {
+		t.Fatalf("unexpected filter_options.projects: %+v", uiOut.FilterOptions.Projects)
+	}
+	if !reflect.DeepEqual(uiOut.FilterOptions.Tools, []string{"claude", "gemini"}) {
+		t.Fatalf("unexpected filter_options.tools: %+v", uiOut.FilterOptions.Tools)
+	}
+
+	// GET /api/v3/usage keeps lineage intact, skips message counts & cache minutes,
+	// and does not emit filter_options on the frozen public contract.
+	repo.bundleCacheOpts = nil
+	recAPI := callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage?window=24h")
+	if recAPI.Code != http.StatusOK {
+		t.Fatalf("GET /api/v3/usage = %d: %s", recAPI.Code, recAPI.Body.String())
+	}
+	if repo.lineageCalls != 1 {
+		t.Fatalf("expected 1 ListSessionLineage call on /api/v3/usage, got %d", repo.lineageCalls)
+	}
+	if repo.msgCountsCalls != 0 {
+		t.Fatalf("expected 0 ListSessionMessageCounts calls on /api/v3/usage, got %d", repo.msgCountsCalls)
+	}
+	if len(repo.bundleCacheOpts) != 1 || repo.bundleCacheOpts[0] {
+		t.Fatalf("expected LoadUsageWindowBundle(includeCacheMinutes=false) on /api/v3/usage, got %v", repo.bundleCacheOpts)
+	}
+	if strings.Contains(recAPI.Body.String(), `"filter_options"`) {
+		t.Fatalf("frozen public GET /api/v3/usage must not emit filter_options: %s", recAPI.Body.String())
+	}
+	var apiOut apiv3.UsageResponse
+	if err := json.Unmarshal(recAPI.Body.Bytes(), &apiOut); err != nil {
+		t.Fatalf("unmarshal /api/v3/usage: %v", err)
+	}
+	if len(apiOut.Sessions) != 2 || len(apiOut.Sessions[0].Lineage) != 2 {
+		t.Fatalf("expected intact lineage on /api/v3/usage, got %+v", apiOut.Sessions)
 	}
 }

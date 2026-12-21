@@ -228,6 +228,6 @@ type OwnerUsageAccountsAndSummary struct {
 // the UI usage screen while preserving individual methods on
 // SessionUsageRepository.
 type SessionUsageBatchRepository interface {
-	LoadUsageWindowBundle(ctx context.Context, ownerUserID int64, since, until time.Time, stepSeconds float64, maxBar int64) (UsageWindowBundle, error)
+	LoadUsageWindowBundle(ctx context.Context, ownerUserID int64, since, until time.Time, stepSeconds float64, maxBar int64, includeCacheMinutes bool) (UsageWindowBundle, error)
 	LoadOwnerUsageAccountsAndSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerUsageAccountsAndSummary, error)
 }

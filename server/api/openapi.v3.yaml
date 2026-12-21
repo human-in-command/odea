@@ -23143,6 +23143,41 @@ components:
           type: string
         until:
           type: string
+    Apiv3UsageFilterAccountOption:
+      type: object
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+    Apiv3UsageFilterOptions:
+      type: object
+      required:
+        - accounts
+        - projects
+        - tools
+      properties:
+        accounts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageFilterAccountOption'
+        projects:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        tools:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     Apiv3UsageFilterState:
       type: object
       required:
@@ -42158,6 +42193,8 @@ components:
           type: boolean
         filter:
           $ref: '#/components/schemas/Apiv3UsageFilterState'
+        filter_options:
+          $ref: '#/components/schemas/Apiv3UsageFilterOptions'
         handoffs:
           $ref: '#/components/schemas/Apiv3UsageHandoffsSummary'
         headline:

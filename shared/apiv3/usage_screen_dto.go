@@ -49,6 +49,21 @@ type UsageFilterState struct {
 	GroupBy       UsageGroupBy    `json:"group_by"`
 }
 
+// UsageFilterAccountOption is one selectable tool account option in the Usage
+// screen filter bar.
+type UsageFilterAccountOption struct {
+	ID    int64  `json:"id"`
+	Label string `json:"label"`
+}
+
+// UsageFilterOptions carries the full selectable facet values available on the
+// pre-facet usage window for the caller, so active filters never hide sibling options.
+type UsageFilterOptions struct {
+	Accounts []UsageFilterAccountOption `json:"accounts"`
+	Projects []string                   `json:"projects"`
+	Tools    []string                   `json:"tools"`
+}
+
 // UsageHeadline carries the closed-list 24-hour overview verdict derived from
 // ForecastQuota / ForecastMonth along with its raw factual counters.
 type UsageHeadline struct {
