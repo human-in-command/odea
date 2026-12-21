@@ -1,9 +1,9 @@
 // The wording of the quota forecasts (quota-forecast-pure.js).
-// COMMAND: node --test tests/front/quota-forecast.test.mjs
+// COMMAND: node --test tests/front/plans/quota-forecast.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
-import { byPressure, forecastOf, forecastSentence, moment, periodBurn } from '../../web/js/quota-forecast-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import { byPressure, forecastOf, forecastSentence, moment, periodBurn } from '../../../web/js/plans/quota-forecast-pure.js';
 
 setAppLanguage('fr');
 const NOW = Date.parse('2026-12-08T12:00:00Z');            // 13:00 in Paris

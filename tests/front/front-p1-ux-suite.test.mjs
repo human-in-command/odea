@@ -10,9 +10,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { stableSnapshot } from '../../web/js/account-quota-pure.js';
+import { stableSnapshot } from '../../web/js/plans/account-quota-pure.js';
 import { briefLabel } from '../../web/js/participants/model-pure.js';
-import { modelName } from '../../web/js/levels-panel-pure.js';
+import { modelName } from '../../web/js/plans/levels-panel-pure.js';
 import { DICT } from '../../web/js/i18n/i18n-pure.js';
 
 const read = (rel) => readFileSync(new URL(`../../web/${rel}`, import.meta.url), 'utf8');
@@ -99,9 +99,9 @@ test('the Subscriptions words read in FR and EN, each in its own language', () =
 // -- plans.js wiring -----------------------------------------------------------------------
 
 test('plans: history and forecasts are read on demand, never by the per-minute refresh', () => {
-  const plans = read('js/plans.js');
+  const plans = read('js/plans/plans.js');
   assert.match(plans, /import \{[^}]*\bstableSnapshot\b[^}]*\} from '\.\/account-quota-pure\.js'/);
-  assert.match(plans, /import \{[^}]*\bcurrentAppLanguage\b[^}]*\} from '\.\/i18n\/i18n-pure\.js'/);
+  assert.match(plans, /import \{[^}]*\bcurrentAppLanguage\b[^}]*\} from '\.\.\/i18n\/i18n-pure\.js'/);
   const refresh = plans.slice(plans.indexOf('async function refresh()'),
     plans.indexOf('async function readPopoverDetails'));
   assert.match(refresh, /if \(openProvider\) readPopoverDetails\(\);/);
@@ -119,7 +119,7 @@ test('plans: history and forecasts are read on demand, never by the per-minute r
 });
 
 test('plans: the tick skips the DOM redraw when the snapshot is unchanged, and keeps the scroll', () => {
-  const plans = read('js/plans.js');
+  const plans = read('js/plans/plans.js');
   assert.match(plans, /let lastDraw = null; let lastRibbonSnap = null;/);
   assert.match(plans, /stableSnapshot\(\[accountsLast, histLast, actLast, selLast, forecastLast, detailAccountsLast, folded, \[\.\.\.foldedGroups\]\.sort\(\), openProvider, levelsOpen, currentAppLanguage\(\)\]\)/);
   assert.match(plans, /if \(snap === lastRibbonSnap\) return; lastRibbonSnap = snap;/);
@@ -132,7 +132,7 @@ test('plans: the tick skips the DOM redraw when the snapshot is unchanged, and k
 test('subscriptions: progressive-disclosure drawer holds controls without resizing neighbor cards', () => {
   const src = read('js/subscriptions.js');
   const drawer = read('js/subscriptions-drawer.js');
-  assert.match(src, /import \{[^}]*\bstableSnapshot\b[^}]*\} from '\.\/account-quota-pure\.js'/);
+  assert.match(src, /import \{[^}]*\bstableSnapshot\b[^}]*\} from '\.\/plans\/account-quota-pure\.js'/);
   assert.match(src, /import \{[^}]*\bcurrentAppLanguage\b[^}]*\} from '\.\/i18n\/i18n-pure\.js'/);
   assert.match(src, /let selectedAccountId = null;/);
   assert.match(src, /renderAccountDrawer\(\{ account: selectedAccount/);

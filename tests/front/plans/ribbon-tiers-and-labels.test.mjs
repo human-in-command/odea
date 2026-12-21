@@ -5,7 +5,7 @@
 // 3. FR/EN localization of the Codex rate-limit unavailability reason.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/ribbon-tiers-opencode-codex-482.test.mjs
+//   node --test tests/front/plans/ribbon-tiers-and-labels.test.mjs
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,10 +23,10 @@ import {
   ribbonKeepsAccount,
   ribbonTierLabel,
   shortCause,
-} from '../../web/js/plan-metering.js';
-import { subscriptionShortName } from '../../web/js/subscription-models-pure.js';
-import { providerName, subscriptionToolPair, toolDisplayName } from '../../web/js/core/outils.js';
-import { DICT, setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+} from '../../../web/js/plans/plan-metering.js';
+import { subscriptionShortName } from '../../../web/js/plans/subscription-models-pure.js';
+import { providerName, subscriptionToolPair, toolDisplayName } from '../../../web/js/core/outils.js';
+import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const NOW = Date.parse('2026-10-07T18:40:00Z');
 const minsAgo = (min) => new Date(NOW - min * 60000).toISOString();
@@ -212,17 +212,17 @@ test('#518 chain: from an account to the popover neutral line (lastObserved flow
   assert.equal(st.causeDetail, null);
   // plans.js must carry it into the item (the two lines the PO allowed) — otherwise
   // the popover never sees it.
-  const plansSrc = readFileSync(new URL('../../web/js/plans.js', import.meta.url), 'utf8');
+  const plansSrc = readFileSync(new URL('../../../web/js/plans/plans.js', import.meta.url), 'utf8');
   assert.match(plansSrc, /lastObserved \} = blockState\(cs, nowMs\);/, 'plans.js must unpack lastObserved from blockState');
   assert.match(plansSrc, /degrade,\s*\n\s*lastObserved,/, 'plans.js must fill item.lastObserved');
   // and the popover renders the neutral line from item.lastObserved.
-  const popSrc = readFileSync(new URL('../../web/js/plans-popover.js', import.meta.url), 'utf8');
+  const popSrc = readFileSync(new URL('../../../web/js/plans/plans-popover.js', import.meta.url), 'utf8');
   assert.match(popSrc, /item\.lastObserved \? tp\('forfaits\.cause_codex_no_recent_observed_short'\)/);
 });
 
 test('plans.js wires ribbonDisplayName, billingTier group tags, live local entry, and localized causeDetail', () => {
   const plans = ['plans.js', 'plans-tiles.js', 'plans-popover.js']
-    .map((f) => readFileSync(new URL(`../../web/js/${f}`, import.meta.url), 'utf8')).join('\n');
+    .map((f) => readFileSync(new URL(`../../../web/js/plans/${f}`, import.meta.url), 'utf8')).join('\n');
   assert.match(plans, /import \{[^}]*\bproviderBillingTier\b[^}]*\bribbonDisplayName\b[^}]*\bribbonTierLabel\b[^}]*\bbareLocalEntry\b[^}]*\} from '\.\/plan-metering\.js'/);
   assert.match(plans, /import \{ mergeAccountDetails \} from '\.\/subscription-models-pure\.js'/);
   assert.match(plans, /api\('GET', '\/api\/v3\/ui\/tool-accounts'\)/);

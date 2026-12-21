@@ -7,7 +7,7 @@
 // "N sur M disponibles" / "N of M available".
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/ribbon-available-910.test.mjs
+//   node --test tests/front/plans/ribbon-availability.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,15 +17,15 @@ import { fileURLToPath } from 'node:url';
 import {
   providerHasMeter,
   subscriptionAvailable,
-} from '../../web/js/subscription-availability-pure.js';
+} from '../../../web/js/plans/subscription-availability-pure.js';
 import {
   bareUnmeasuredEntry,
   ribbonGroupSummary,
-} from '../../web/js/plan-metering-ribbon-pure.js';
-import { noMeterRestLine } from '../../web/js/subscriptions-view-pure.js';
-import { DICT, setAppLanguage, tn } from '../../web/js/i18n/i18n-pure.js';
+} from '../../../web/js/plans/plan-metering-ribbon-pure.js';
+import { noMeterRestLine } from '../../../web/js/subscriptions-view-pure.js';
+import { DICT, setAppLanguage, tn } from '../../../web/js/i18n/i18n-pure.js';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const NOW = Date.parse('2026-12-16T12:00:00Z');
 const FRESH = '2026-12-16T11:55:00Z';   // 5 min ago: a current reading
 const STALE = '2026-12-16T10:00:00Z';   // 2 h ago: an old reading, full only while its reset is ahead
@@ -292,9 +292,9 @@ test('the #910 keys read in FR and EN, the old group texts are gone', () => {
 });
 
 test('the ribbon gives a refused provider the sober entry, and the group head the available sentence', () => {
-  const plans = readFileSync(STATIC + 'js/plans.js', 'utf8');
-  const tiles = readFileSync(STATIC + 'js/plans-tiles.js', 'utf8');
-  const popover = readFileSync(STATIC + 'js/plans-popover.js', 'utf8');
+  const plans = readFileSync(STATIC + 'js/plans/plans.js', 'utf8');
+  const tiles = readFileSync(STATIC + 'js/plans/plans-tiles.js', 'utf8');
+  const popover = readFileSync(STATIC + 'js/plans/plans-popover.js', 'utf8');
   const subs = readFileSync(STATIC + 'js/subscriptions.js', 'utf8');
   // Only a provider with a real meter gets a measured card.
   assert.match(plans, /providerHasMeter\(cs\)\s*\n\s*\? buildProviderModel\(cs, histLast, usage, manualOnlyIds, nowMs\)/);

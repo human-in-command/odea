@@ -10,7 +10,7 @@ import {
   mainScope,
   ribbonGroupSummary,
   shownWindows,
-} from '../../web/js/plan-metering.js';
+} from '../../../web/js/plans/plan-metering.js';
 
 const NOW = Date.parse('2026-12-15T20:00:00Z');
 

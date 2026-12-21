@@ -25,7 +25,7 @@ const imp = (n) => import(pathToFileURL(join(dossier, n)).href);
 const R = await imp('network-pure.js');
 const A = await imp('activity/activity-pure.js');
 const G = await imp('session-actions-pure.js');
-const F = await imp('plan-metering.js');
+const F = await imp('plans/plan-metering.js');
 const I = await imp('network-icons.js');
 const O = await imp('core/outils.js');
 

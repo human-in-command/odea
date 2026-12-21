@@ -6,7 +6,7 @@
  *
  * Everything comes from GET /api/v3/ui/model-selection/panel, computed by the server with
  * the rule that really picks a model; nothing is recomputed here. No DOM, no network: tested
- * under node --test (tests/front/levels-panel.test.mjs).
+ * under node --test (tests/front/plans/levels-panel.test.mjs).
  */
 
 // @ts-check
@@ -71,8 +71,8 @@
  * @typedef {Map.<string|number, string>} NameMap
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { briefLabel, sessionLevelInfo } from './participants/model-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { briefLabel, sessionLevelInfo } from '../participants/model-pure.js';
 import { canonicalAccountName } from './account-quota-pure.js';
 
 const RE_EFFORT_SUFFIX = /-(low|medium|high|xhigh|max)$/i;

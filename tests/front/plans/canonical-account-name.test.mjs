@@ -3,12 +3,12 @@
 // already starts with the canonical provider name, and ignores unbound orphan siblings.
 //
 // COMMAND (from repository root):
-//   node --test tests/front/canonical-account-name.test.mjs
+//   node --test tests/front/plans/canonical-account-name.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { canonicalAccountName } from '../../web/js/account-quota-pure.js';
+import { canonicalAccountName } from '../../../web/js/plans/account-quota-pure.js';
 
 test('canonicalAccountName avoids duplicating a provider prefix already in account.label', () => {
   const openaiTwo = [

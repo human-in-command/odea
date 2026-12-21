@@ -11,7 +11,7 @@
 // the Network view).
 //
 // COMMAND (from the repository root):
-//   node tests/front/forfaits-mesure.test.mjs
+//   node tests/front/plans/plan-metering-measurement.test.mjs
 //
 // plan-metering.js imports nothing (neither DOM nor core.js): it evaluates on its
 // own.
@@ -25,8 +25,8 @@ import { REQUEST_HIST_MIN, QUOTA_READ_CODES, normalizeQuotaReadCode, shortCause,
          longestQuota, quotaTier,
          weekCreditBurn, creditCurveSummary, scopeCreditCurves, stackedScopeCurves,
          orderProvidersByImportance } from
-  '../../web/js/plan-metering.js';
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+  '../../../web/js/plans/plan-metering.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 let echecs = 0;
 let cas = 0;
@@ -95,9 +95,9 @@ setAppLanguage('fr');
 
 // Static guardrail: plan-metering modules must contain zero prose-parsing regexes or localizeServerText calls.
 const planMeteringSrc = [
-  '../../web/js/plan-metering.js',
-  '../../web/js/plan-metering-core-pure.js',
-  '../../web/js/plan-metering-ribbon-pure.js',
+  '../../../web/js/plans/plan-metering.js',
+  '../../../web/js/plans/plan-metering-core-pure.js',
+  '../../../web/js/plans/plan-metering-ribbon-pure.js',
 ].map((rel) => readFileSync(new URL(rel, import.meta.url), 'utf8')).join('\n');
 for (const forbidden of [
   /CODEX_NO_RECENT_RATE_LIMIT_RE/,

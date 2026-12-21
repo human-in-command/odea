@@ -13,7 +13,7 @@ import {
   dailyRequestSeries,
   levelTier,
   longestQuota,
-} from '../../web/js/plan-metering.js';
+} from '../../web/js/plans/plan-metering.js';
 import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const norm = (s) => String(s).replace(/[\u202f\u00a0]/g, ' ');
@@ -150,7 +150,7 @@ test('dayCurveHeading leads with percentage and keeps raw count as detail (FR & 
 });
 
 test('plans.js and subscriptions.js format request quotas generically via quotaDisplay', () => {
-  const plansSrc = ['plans.js', 'plans-tiles.js', 'plans-popover.js']
+  const plansSrc = ['plans/plans.js', 'plans/plans-tiles.js', 'plans/plans-popover.js']
     .map((f) => readFileSync(new URL(`../../web/js/${f}`, import.meta.url), 'utf8')).join('\n');
   const subsSrc = ['subscriptions.js', 'subscriptions-drawer.js']
     .map((f) => readFileSync(new URL(`../../web/js/${f}`, import.meta.url), 'utf8')).join('\n');

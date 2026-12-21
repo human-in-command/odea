@@ -8,8 +8,8 @@
  * Native ES module, DOM-free pure logic, no build tool.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { formatDecimal, formatInteger, formatPercent } from './core/formats-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
 import { localAccountStatus } from './subscription-models-pure.js';
 import { canonicalAccountName, filterOrphanAccounts, isLocalAccount } from './account-quota-pure.js';
 import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from './subscription-availability-pure.js';

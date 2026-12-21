@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const src = readFileSync(new URL('../../web/js/plans-popover.js', import.meta.url), 'utf8');
+const src = readFileSync(new URL('../../../web/js/plans/plans-popover.js', import.meta.url), 'utf8');
 const start = src.indexOf('function weekCurveScopes(');
 const scopesFn = src.slice(start, src.indexOf('\nfunction ', start + 1));
 const headIdx = src.indexOf("'pl-pop-trend-head'");

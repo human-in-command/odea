@@ -13,10 +13,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { buildLevelsCascade, groupCandidatesByProvider } from '../../web/js/levels-cascade-pure.js';
-import { DICT, setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+import { buildLevelsCascade, groupCandidatesByProvider } from '../../../web/js/plans/levels-cascade-pure.js';
+import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
 const lineCount = (s) => (s.length === 0 ? 0 : s.split(/\r?\n/).length - (s.endsWith('\n') ? 1 : 0));
 
@@ -144,7 +144,7 @@ test('buildLevelsCascade degrades gracefully when additive backend fields are ab
 });
 
 test('Levels panel modules have zero emoji, no --chart-* text color, and full FR/EN i18n keys', () => {
-  const jsMods = ['levels-panel.js', 'levels-cascade-pure.js', 'levels-panel-pure.js', 'plans.js'];
+  const jsMods = ['plans/levels-panel.js', 'plans/levels-cascade-pure.js', 'plans/levels-panel-pure.js', 'plans/plans.js'];
   const emojiRe = /[\u{1F300}-\u{1FAFF}\u26A0\u26A1\u2728]/u;
   for (const mod of jsMods) {
     const src = read(path.join('web', 'js', mod));

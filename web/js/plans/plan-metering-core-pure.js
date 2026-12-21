@@ -10,13 +10,13 @@
 
 /**
  * Quota/account row shapes as served by /api/v3/ui/quotas.
- * @typedef {import('../../tests/front/types/api.js').QuotaWindow} QuotaWindow
- * @typedef {import('../../tests/front/types/api.js').QuotaAccount} QuotaAccount
- * @typedef {import('../../tests/front/types/api.js').QuotaReadCode} QuotaReadCode
+ * @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow
+ * @typedef {import('../../../tests/front/types/api.js').QuotaAccount} QuotaAccount
+ * @typedef {import('../../../tests/front/types/api.js').QuotaReadCode} QuotaReadCode
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { formatDecimal, formatInteger, formatPercent } from './core/formats-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.js';
 import { QUOTA_LEVEL_THRESHOLDS } from './account-quota-pure.js';
 
 // A measure older than 60 min is stale: same threshold as the server.
