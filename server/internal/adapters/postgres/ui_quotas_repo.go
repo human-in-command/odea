@@ -6,13 +6,13 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIQuotasRepository = (*UIRepo)(nil)
+var _ uiports.UIQuotasRepository = (*UIRepo)(nil)
 
 // ListUIQuotaAccounts returns the tool accounts owned by userID in provider/label/id order.
-func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]ports.UIQuotaAccountRow, error) {
+func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uiports.UIQuotaAccountRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT ta.id, ta.provider, ta.label, ta.type, ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
 		       COALESCE(ta.preferred_tool, ''), ta.key, ta.capabilities,
@@ -34,10 +34,10 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]ports
 	}
 	defer rows.Close()
 
-	accounts := make([]ports.UIQuotaAccountRow, 0)
+	accounts := make([]uiports.UIQuotaAccountRow, 0)
 	for rows.Next() {
 		var (
-			row                        ports.UIQuotaAccountRow
+			row                        uiports.UIQuotaAccountRow
 			typ, tier, tierOverrideStr string
 		)
 		if err := rows.Scan(
@@ -58,7 +58,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]ports
 }
 
 // ListUIQuotaWindows returns the quota readings of tool accounts owned by userID.
-func (r *UIRepo) ListUIQuotaWindows(ctx context.Context, userID int64) ([]ports.UIQuotaWindowRow, error) {
+func (r *UIRepo) ListUIQuotaWindows(ctx context.Context, userID int64) ([]uiports.UIQuotaWindowRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT q.tool_account_id, q.scope, q.window_name, q.utilization,
 		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine
@@ -72,9 +72,9 @@ func (r *UIRepo) ListUIQuotaWindows(ctx context.Context, userID int64) ([]ports.
 	}
 	defer rows.Close()
 
-	out := make([]ports.UIQuotaWindowRow, 0)
+	out := make([]uiports.UIQuotaWindowRow, 0)
 	for rows.Next() {
-		var row ports.UIQuotaWindowRow
+		var row uiports.UIQuotaWindowRow
 		if err := rows.Scan(
 			&row.ToolAccountID, &row.Scope, &row.WindowName, &row.Utilization,
 			&row.ResetsAt, &row.MeasuredAt, &row.Source, &row.Reliability, &row.Machine,
@@ -90,7 +90,7 @@ func (r *UIRepo) ListUIQuotaWindows(ctx context.Context, userID int64) ([]ports.
 }
 
 // ListUIQuotaHistory returns up to 20000 quota history readings for userID since the given cutoff.
-func (r *UIRepo) ListUIQuotaHistory(ctx context.Context, userID int64, since time.Time) ([]ports.UIQuotaHistoryRow, error) {
+func (r *UIRepo) ListUIQuotaHistory(ctx context.Context, userID int64, since time.Time) ([]uiports.UIQuotaHistoryRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT tool_account_id, scope, window_name, utilization, resets_at, measured_at
 		FROM (
@@ -107,9 +107,9 @@ func (r *UIRepo) ListUIQuotaHistory(ctx context.Context, userID int64, since tim
 	}
 	defer rows.Close()
 
-	points := make([]ports.UIQuotaHistoryRow, 0)
+	points := make([]uiports.UIQuotaHistoryRow, 0)
 	for rows.Next() {
-		var row ports.UIQuotaHistoryRow
+		var row uiports.UIQuotaHistoryRow
 		if err := rows.Scan(&row.ToolAccountID, &row.Scope, &row.WindowName, &row.Utilization, &row.ResetsAt, &row.MeasuredAt); err != nil {
 			return nil, fmt.Errorf("scan quota history: %w", err)
 		}
@@ -122,7 +122,7 @@ func (r *UIRepo) ListUIQuotaHistory(ctx context.Context, userID int64, since tim
 }
 
 // ListUIQuotaForecastSeries returns non-flat / gap-boundary quota history readings for userID since the given cutoff.
-func (r *UIRepo) ListUIQuotaForecastSeries(ctx context.Context, userID int64, since time.Time, staleAfter time.Duration) ([]ports.UIQuotaSeriesRow, error) {
+func (r *UIRepo) ListUIQuotaForecastSeries(ctx context.Context, userID int64, since time.Time, staleAfter time.Duration) ([]uiports.UIQuotaSeriesRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT tool_account_id, scope, window_name, utilization, resets_at, measured_at, measured_before
 		FROM (
@@ -142,9 +142,9 @@ func (r *UIRepo) ListUIQuotaForecastSeries(ctx context.Context, userID int64, si
 	}
 	defer rows.Close()
 
-	out := make([]ports.UIQuotaSeriesRow, 0)
+	out := make([]uiports.UIQuotaSeriesRow, 0)
 	for rows.Next() {
-		var row ports.UIQuotaSeriesRow
+		var row uiports.UIQuotaSeriesRow
 		if err := rows.Scan(&row.ToolAccountID, &row.Scope, &row.WindowName, &row.Utilization, &row.ResetsAt, &row.MeasuredAt, &row.MeasuredBefore); err != nil {
 			return nil, fmt.Errorf("scan quota series: %w", err)
 		}

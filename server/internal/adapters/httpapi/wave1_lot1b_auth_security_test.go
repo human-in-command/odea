@@ -15,13 +15,13 @@ import (
 
 	authhttp "odea/server/internal/adapters/httpapi/auth"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 	"odea/shared/apiv3"
 )
 
@@ -125,7 +125,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		AdminDetails:  machRepo,
 	})
 	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-1b")
-	uiSvc := app.NewUIService(uiRepo, clk, "test-w1-1b")
+	uiSvc := testui.New(uiRepo, clk, "test-w1-1b")
 
 	logBuf := &syncedLogBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))

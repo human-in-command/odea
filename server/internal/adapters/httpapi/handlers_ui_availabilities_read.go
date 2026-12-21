@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 )
 
@@ -45,7 +45,7 @@ type availabilitiesListJSON struct {
 	Items []availabilityItemJSON `json:"items"`
 }
 
-func formatAvailabilityItem(item app.UIAvailabilityItem) availabilityItemJSON {
+func formatAvailabilityItem(item uiapp.UIAvailabilityItem) availabilityItemJSON {
 	var liaison *availabilityLiaisonJSON
 	if item.Liaison != nil {
 		liaison = &availabilityLiaisonJSON{
@@ -119,7 +119,7 @@ type uiActivityPartyJSON struct {
 	PublicNameSource string  `json:"public_name_source,omitempty"`
 }
 
-func formatUIActivityParty(party app.UIActivityParty) uiActivityPartyJSON {
+func formatUIActivityParty(party uiapp.UIActivityParty) uiActivityPartyJSON {
 	return uiActivityPartyJSON{
 		Name:             party.Name,
 		Owner:            party.Owner,

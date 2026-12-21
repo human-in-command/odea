@@ -3693,7 +3693,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AppUISelfDoc'
+                $ref: '#/components/schemas/UiUISelfDoc'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11502,7 +11502,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AppUISelfDoc'
+                $ref: '#/components/schemas/UiUISelfDoc'
         4XX:
           description: Domain or validation refusal
           content:
@@ -24644,32 +24644,6 @@ components:
           type: integer
         unread_threads:
           type: integer
-    AppUISelfDoc:
-      type: object
-      required:
-        - api_version
-        - capabilities
-        - routes
-        - server_time
-        - version
-      properties:
-        api_version:
-          type: string
-        capabilities:
-          type:
-            - object
-            - 'null'
-          additionalProperties: {}
-        routes:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-        server_time:
-          type: string
-        version:
-          type: string
     AuthAdminConsoleMachineJSON:
       type: object
       required:
@@ -46649,6 +46623,32 @@ components:
             $ref: '#/components/schemas/ThreadSheetItemJSON'
         thread_id:
           type: integer
+    UiUISelfDoc:
+      type: object
+      required:
+        - api_version
+        - capabilities
+        - routes
+        - server_time
+        - version
+      properties:
+        api_version:
+          type: string
+        capabilities:
+          type:
+            - object
+            - 'null'
+          additionalProperties: {}
+        routes:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+        server_time:
+          type: string
+        version:
+          type: string
     UiUserPresence:
       description: 'UiUserPresence is the public presence object of a human user: all four keys are always on the wire, the nullable ones as null.'
       type: object

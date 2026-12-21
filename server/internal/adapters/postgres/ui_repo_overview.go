@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSince time.Time) (ports.UIOverviewCounts, error) {
-	var counts ports.UIOverviewCounts
+func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSince time.Time) (uiports.UIOverviewCounts, error) {
+	var counts uiports.UIOverviewCounts
 
 	// Open threads visible to the user (personal, visible team, participant, or Rule 12).
 	if err := r.q(ctx).QueryRow(ctx, `
@@ -19,7 +19,7 @@ func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSinc
 		WHERE t.state = 'open'
 		  AND `+uiUserSeesThreadSQL+`
 	`, userID).Scan(&counts.OpenThreads); err != nil {
-		return ports.UIOverviewCounts{}, fmt.Errorf("count open threads: %w", err)
+		return uiports.UIOverviewCounts{}, fmt.Errorf("count open threads: %w", err)
 	}
 
 	// Active sessions belonging to the user's machines.
@@ -32,7 +32,7 @@ func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSinc
 		  AND m.retired_at IS NULL
 		  AND m.owner_user_id = $1
 	`, userID).Scan(&counts.ActiveSessions); err != nil {
-		return ports.UIOverviewCounts{}, fmt.Errorf("count active sessions: %w", err)
+		return uiports.UIOverviewCounts{}, fmt.Errorf("count active sessions: %w", err)
 	}
 
 	// Online machines: active (non-retired) machines owned by the user with a
@@ -58,7 +58,7 @@ func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSinc
 		      )
 		  )
 	`, userID, onlineSince.UTC()).Scan(&counts.OnlineMachines); err != nil {
-		return ports.UIOverviewCounts{}, fmt.Errorf("count online machines: %w", err)
+		return uiports.UIOverviewCounts{}, fmt.Errorf("count online machines: %w", err)
 	}
 
 	// Open requests in visible open threads.
@@ -75,7 +75,7 @@ func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSinc
 		  AND rs.done_at IS NULL
 		  AND `+uiUserSeesThreadSQL+`
 	`, userID).Scan(&counts.OpenRequests); err != nil {
-		return ports.UIOverviewCounts{}, fmt.Errorf("count open requests: %w", err)
+		return uiports.UIOverviewCounts{}, fmt.Errorf("count open requests: %w", err)
 	}
 
 	// Active projects owned by the user.
@@ -84,23 +84,23 @@ func (r *UIRepo) GetOverviewCounts(ctx context.Context, userID int64, onlineSinc
 		FROM repositories
 		WHERE owner_user_id = $1 AND status = 'active'
 	`, userID).Scan(&counts.Projects); err != nil {
-		return ports.UIOverviewCounts{}, fmt.Errorf("count projects: %w", err)
+		return uiports.UIOverviewCounts{}, fmt.Errorf("count projects: %w", err)
 	}
 
 	return counts, nil
 }
 
-func (r *UIRepo) GetNetworkGraph(ctx context.Context, userID int64, since time.Time, onlineSince time.Time) (ports.UINetworkGraph, error) {
-	graph := ports.UINetworkGraph{
-		Machines: make([]ports.UINetworkMachine, 0),
-		Sessions: make([]ports.UINetworkSession, 0),
-		Threads:  make([]ports.UINetworkThread, 0),
-		Links:    make([]ports.UINetworkLink, 0),
+func (r *UIRepo) GetNetworkGraph(ctx context.Context, userID int64, since time.Time, onlineSince time.Time) (uiports.UINetworkGraph, error) {
+	graph := uiports.UINetworkGraph{
+		Machines: make([]uiports.UINetworkMachine, 0),
+		Sessions: make([]uiports.UINetworkSession, 0),
+		Threads:  make([]uiports.UINetworkThread, 0),
+		Links:    make([]uiports.UINetworkLink, 0),
 	}
 
 	machines, err := r.loadNetworkMachines(ctx, userID, onlineSince)
 	if err != nil {
-		return ports.UINetworkGraph{}, err
+		return uiports.UINetworkGraph{}, err
 	}
 	graph.Machines = append(graph.Machines, machines...)
 
@@ -109,7 +109,7 @@ func (r *UIRepo) GetNetworkGraph(ctx context.Context, userID int64, since time.T
 	// basename(s.repo_root) -> basename(s.cwd) -> a.repo.
 	sessions, sessionIDList, sessionLinks, err := r.loadNetworkSessions(ctx, userID)
 	if err != nil {
-		return ports.UINetworkGraph{}, err
+		return uiports.UINetworkGraph{}, err
 	}
 	graph.Sessions = append(graph.Sessions, sessions...)
 	graph.Links = append(graph.Links, sessionLinks...)
@@ -117,22 +117,22 @@ func (r *UIRepo) GetNetworkGraph(ctx context.Context, userID int64, since time.T
 	// 3. Visible threads active since the window boundary (or open).
 	threads, threadIDList, err := r.loadNetworkThreads(ctx, userID, since)
 	if err != nil {
-		return ports.UINetworkGraph{}, err
+		return uiports.UINetworkGraph{}, err
 	}
 	graph.Threads = append(graph.Threads, threads...)
 
 	// 4. Session <-> thread participation links, filtered to the loaded sessions and threads.
 	partLinks, err := r.loadNetworkParticipationLinks(ctx, sessionIDList, threadIDList)
 	if err != nil {
-		return ports.UINetworkGraph{}, err
+		return uiports.UINetworkGraph{}, err
 	}
 	graph.Links = append(graph.Links, partLinks...)
 
 	return graph, nil
 }
 
-func (r *UIRepo) loadNetworkMachines(ctx context.Context, userID int64, onlineSince time.Time) ([]ports.UINetworkMachine, error) {
-	machines := make([]ports.UINetworkMachine, 0)
+func (r *UIRepo) loadNetworkMachines(ctx context.Context, userID int64, onlineSince time.Time) ([]uiports.UINetworkMachine, error) {
+	machines := make([]uiports.UINetworkMachine, 0)
 	machRows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id, m.name, m.kind,
 		       (
@@ -162,7 +162,7 @@ func (r *UIRepo) loadNetworkMachines(ctx context.Context, userID int64, onlineSi
 	defer machRows.Close()
 
 	for machRows.Next() {
-		var m ports.UINetworkMachine
+		var m uiports.UINetworkMachine
 		if err := machRows.Scan(&m.ID, &m.Name, &m.Kind, &m.ActiveSessions, &m.Online); err != nil {
 			return nil, fmt.Errorf("scan network machine: %w", err)
 		}
@@ -175,9 +175,9 @@ func (r *UIRepo) loadNetworkMachines(ctx context.Context, userID int64, onlineSi
 	return machines, nil
 }
 
-func (r *UIRepo) loadNetworkSessions(ctx context.Context, userID int64) ([]ports.UINetworkSession, []int64, []ports.UINetworkLink, error) {
-	sessions := make([]ports.UINetworkSession, 0)
-	links := make([]ports.UINetworkLink, 0)
+func (r *UIRepo) loadNetworkSessions(ctx context.Context, userID int64) ([]uiports.UINetworkSession, []int64, []uiports.UINetworkLink, error) {
+	sessions := make([]uiports.UINetworkSession, 0)
+	links := make([]uiports.UINetworkLink, 0)
 	sessRows, err := r.q(ctx).Query(ctx, `
 		SELECT s.id, s.code, a.name, a.agent_type, m.id, m.name,
 		       COALESCE(
@@ -205,7 +205,7 @@ func (r *UIRepo) loadNetworkSessions(ctx context.Context, userID int64) ([]ports
 	sessionIDList := make([]int64, 0)
 	for sessRows.Next() {
 		var (
-			s    ports.UINetworkSession
+			s    uiports.UINetworkSession
 			role *string
 		)
 		if err := sessRows.Scan(
@@ -218,7 +218,7 @@ func (r *UIRepo) loadNetworkSessions(ctx context.Context, userID int64) ([]ports
 		s.Handle = s.AgentName + "@" + s.MachineName
 		sessionIDList = append(sessionIDList, s.ID)
 		sessions = append(sessions, s)
-		links = append(links, ports.UINetworkLink{
+		links = append(links, uiports.UINetworkLink{
 			SourceType: "machine",
 			SourceID:   s.MachineID,
 			TargetType: "session",
@@ -234,8 +234,8 @@ func (r *UIRepo) loadNetworkSessions(ctx context.Context, userID int64) ([]ports
 	return sessions, sessionIDList, links, nil
 }
 
-func (r *UIRepo) loadNetworkThreads(ctx context.Context, userID int64, since time.Time) ([]ports.UINetworkThread, []int64, error) {
-	threads := make([]ports.UINetworkThread, 0)
+func (r *UIRepo) loadNetworkThreads(ctx context.Context, userID int64, since time.Time) ([]uiports.UINetworkThread, []int64, error) {
+	threads := make([]uiports.UINetworkThread, 0)
 	threadRows, err := r.q(ctx).Query(ctx, `
 		SELECT t.id, t.subject, t.state, t.last_activity_at,
 		       (
@@ -257,7 +257,7 @@ func (r *UIRepo) loadNetworkThreads(ctx context.Context, userID int64, since tim
 
 	threadIDList := make([]int64, 0)
 	for threadRows.Next() {
-		var th ports.UINetworkThread
+		var th uiports.UINetworkThread
 		if err := threadRows.Scan(&th.ID, &th.Subject, &th.State, &th.LastActivityAt, &th.MessageCount); err != nil {
 			return nil, nil, fmt.Errorf("scan network thread: %w", err)
 		}
@@ -271,8 +271,8 @@ func (r *UIRepo) loadNetworkThreads(ctx context.Context, userID int64, since tim
 	return threads, threadIDList, nil
 }
 
-func (r *UIRepo) loadNetworkParticipationLinks(ctx context.Context, sessionIDList, threadIDList []int64) ([]ports.UINetworkLink, error) {
-	links := make([]ports.UINetworkLink, 0)
+func (r *UIRepo) loadNetworkParticipationLinks(ctx context.Context, sessionIDList, threadIDList []int64) ([]uiports.UINetworkLink, error) {
+	links := make([]uiports.UINetworkLink, 0)
 	if len(sessionIDList) == 0 || len(threadIDList) == 0 {
 		return links, nil
 	}
@@ -302,7 +302,7 @@ func (r *UIRepo) loadNetworkParticipationLinks(ctx context.Context, sessionIDLis
 		if err := linkRows.Scan(&sid, &tid, &weight); err != nil {
 			return nil, fmt.Errorf("scan network link: %w", err)
 		}
-		links = append(links, ports.UINetworkLink{
+		links = append(links, uiports.UINetworkLink{
 			SourceType: "session",
 			SourceID:   sid,
 			TargetType: "thread",
@@ -318,7 +318,7 @@ func (r *UIRepo) loadNetworkParticipationLinks(ctx context.Context, sessionIDLis
 	return links, nil
 }
 
-func (r *UIRepo) ListActivity(ctx context.Context, userID int64, platformAdmin bool, filter ports.UIActivityFilter) ([]ports.UIActivityEntry, error) {
+func (r *UIRepo) ListActivity(ctx context.Context, userID int64, platformAdmin bool, filter uiports.UIActivityFilter) ([]uiports.UIActivityEntry, error) {
 	limit := filter.Limit
 	if limit <= 0 || limit > 200 {
 		limit = 50
@@ -366,10 +366,10 @@ func (r *UIRepo) ListActivity(ctx context.Context, userID int64, platformAdmin b
 	}
 	defer rows.Close()
 
-	entries := make([]ports.UIActivityEntry, 0)
+	entries := make([]uiports.UIActivityEntry, 0)
 	for rows.Next() {
 		var (
-			e       ports.UIActivityEntry
+			e       uiports.UIActivityEntry
 			objType *string
 		)
 		if err := rows.Scan(

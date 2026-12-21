@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-func presetToJSON(row ports.UIPresetRow) uiPreset {
+func presetToJSON(row uiports.UIPresetRow) uiPreset {
 	return uiPreset{
 		ID:        row.ID,
 		Title:     row.Title,

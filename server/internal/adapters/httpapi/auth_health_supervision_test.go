@@ -18,11 +18,11 @@ import (
 	authhttp "odea/server/internal/adapters/httpapi/auth"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 )
 
 type mutableClock struct {
@@ -81,7 +81,7 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
 		Sessions:      sessionSvc,
-		UI:            app.NewUIService(uiRepo, clk, "0.2.0-test"),
+		UI:            testui.New(uiRepo, clk, "0.2.0-test"),
 		Ephemeral:     ephemeral,
 		PasskeyRPID:   "odea.example.test",
 		PasskeyOrigin: "https://odea.example.test",

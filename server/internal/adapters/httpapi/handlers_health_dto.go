@@ -175,7 +175,7 @@ func (rt *Router) registerRoutes() {
 		Reads:              rt.reads(),
 		RateLimiter:        rt.rateLimiter(),
 		PublishedPublicKey: rt.publishedPublicKey,
-		LoadAccountMarks:   rt.loadAccountMarks,
+		LoadAccountMarks:   rt.loadMachineAccountMarks,
 		LoadProjectIndex:   rt.loadProjectIndex,
 		LoadSessionSpaces:  rt.loadSessionSpaces,
 		HasOrchestration:   rt.deps.Orchestration != nil,
@@ -185,9 +185,9 @@ func (rt *Router) registerRoutes() {
 	if rt.deps.Content != nil {
 		filterReadable = rt.deps.Content.FilterReadableThreadIDs
 	}
-	var listSessionProjectRows func(ctx context.Context, sessionIDs []int64) ([]ports.SessionProjectRow, error)
+	var listSessionProjectRows func(ctx context.Context, sessionIDs []int64) ([]httpx.SessionProjectRow, error)
 	if rt.deps.UI != nil {
-		listSessionProjectRows = rt.deps.UI.ListSessionProjectRows
+		listSessionProjectRows = rt.listSessionProjectRowsForSession
 	}
 	var getOwnerCreditStates func(ctx context.Context, ownerUserID int64, inputs []sessionhttp.DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
 	if rt.deps.Orchestration != nil {
@@ -528,6 +528,26 @@ func (rt *Router) listGuestMessageMeta(ctx context.Context, messageIDs []int64) 
 		}
 	}
 	return out, nil
+}
+
+func (rt *Router) loadMachineAccountMarks(ctx context.Context, ownerUserID int64, all bool) (map[int64]machineshttp.AccountMarks, error) {
+	marks, err := rt.loadAccountMarks(ctx, ownerUserID, all)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]machineshttp.AccountMarks, len(marks))
+	for id, m := range marks {
+		out[id] = machineshttp.AccountMarks{ZDR: m.ZDR, Supervised: m.Supervised}
+	}
+	return out, nil
+}
+
+func (rt *Router) listSessionProjectRowsForSession(ctx context.Context, sessionIDs []int64) ([]httpx.SessionProjectRow, error) {
+	rows, err := rt.deps.UI.ListSessionProjectRows(ctx, sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	return toHTTPXSessionProjectRows(rows), nil
 }
 
 func (rt *Router) handleAPINotFound(w http.ResponseWriter, r *http.Request) {

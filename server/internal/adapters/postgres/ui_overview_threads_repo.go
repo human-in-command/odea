@@ -6,13 +6,13 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIOverviewThreadsRepository = (*UIRepo)(nil)
+var _ uiports.UIOverviewThreadsRepository = (*UIRepo)(nil)
 
 // ListOverviewThreads returns visible open threads plus non-archived closed threads active in the window.
-func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]ports.UIOverviewThreadRow, error) {
+func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]uiports.UIOverviewThreadRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, subject, state, type, last_activity_at,
 		       scope, team_id, team_visibility, team_name, org_name
@@ -51,10 +51,10 @@ func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowSt
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewThreadRow
+	var out []uiports.UIOverviewThreadRow
 	for rows.Next() {
 		var (
-			row   ports.UIOverviewThreadRow
+			row   uiports.UIOverviewThreadRow
 			state string
 		)
 		if err := rows.Scan(
@@ -96,7 +96,7 @@ func (r *UIRepo) ListOverviewThreadTotals(ctx context.Context, threadIDs []int64
 }
 
 // ListOverviewThreadMessages returns non-system messages in threadIDs since windowStart.
-func (r *UIRepo) ListOverviewThreadMessages(ctx context.Context, threadIDs []int64, windowStart time.Time) ([]ports.UIOverviewThreadMessageRow, error) {
+func (r *UIRepo) ListOverviewThreadMessages(ctx context.Context, threadIDs []int64, windowStart time.Time) ([]uiports.UIOverviewThreadMessageRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
@@ -119,9 +119,9 @@ func (r *UIRepo) ListOverviewThreadMessages(ctx context.Context, threadIDs []int
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewThreadMessageRow
+	var out []uiports.UIOverviewThreadMessageRow
 	for rows.Next() {
-		var row ports.UIOverviewThreadMessageRow
+		var row uiports.UIOverviewThreadMessageRow
 		if rows.Scan(
 			&row.ThreadID, &row.CreatedAt, &row.SessionCode, &row.AuthorAgentID,
 			&row.AgentType, &row.AgentName, &row.MachineName,
@@ -134,7 +134,7 @@ func (r *UIRepo) ListOverviewThreadMessages(ctx context.Context, threadIDs []int
 }
 
 // ListOverviewThreadParticipants returns open or hibernated session participants for threadIDs.
-func (r *UIRepo) ListOverviewThreadParticipants(ctx context.Context, threadIDs []int64) ([]ports.UIOverviewThreadParticipantRow, error) {
+func (r *UIRepo) ListOverviewThreadParticipants(ctx context.Context, threadIDs []int64) ([]uiports.UIOverviewThreadParticipantRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
@@ -151,9 +151,9 @@ func (r *UIRepo) ListOverviewThreadParticipants(ctx context.Context, threadIDs [
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewThreadParticipantRow
+	var out []uiports.UIOverviewThreadParticipantRow
 	for rows.Next() {
-		var row ports.UIOverviewThreadParticipantRow
+		var row uiports.UIOverviewThreadParticipantRow
 		if rows.Scan(&row.ThreadID, &row.SessionCode) == nil {
 			out = append(out, row)
 		}
@@ -162,7 +162,7 @@ func (r *UIRepo) ListOverviewThreadParticipants(ctx context.Context, threadIDs [
 }
 
 // ListOverviewThreadHumanMembers returns human participants for threadIDs.
-func (r *UIRepo) ListOverviewThreadHumanMembers(ctx context.Context, threadIDs []int64) ([]ports.UIOverviewHumanMemberRow, error) {
+func (r *UIRepo) ListOverviewThreadHumanMembers(ctx context.Context, threadIDs []int64) ([]uiports.UIOverviewHumanMemberRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
@@ -181,9 +181,9 @@ func (r *UIRepo) ListOverviewThreadHumanMembers(ctx context.Context, threadIDs [
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewHumanMemberRow
+	var out []uiports.UIOverviewHumanMemberRow
 	for rows.Next() {
-		var row ports.UIOverviewHumanMemberRow
+		var row uiports.UIOverviewHumanMemberRow
 		if rows.Scan(&row.ThreadID, &row.AgentID, &row.Handle, &row.UserID, &row.DisplayName) == nil {
 			out = append(out, row)
 		}
@@ -192,8 +192,8 @@ func (r *UIRepo) ListOverviewThreadHumanMembers(ctx context.Context, threadIDs [
 }
 
 // ListOverviewThreadWakeups returns the next active wakeup keyed by thread ID.
-func (r *UIRepo) ListOverviewThreadWakeups(ctx context.Context, threadIDs []int64) (map[int64]ports.UIOverviewThreadWakeupRow, error) {
-	out := make(map[int64]ports.UIOverviewThreadWakeupRow, len(threadIDs))
+func (r *UIRepo) ListOverviewThreadWakeups(ctx context.Context, threadIDs []int64) (map[int64]uiports.UIOverviewThreadWakeupRow, error) {
+	out := make(map[int64]uiports.UIOverviewThreadWakeupRow, len(threadIDs))
 	if len(threadIDs) == 0 {
 		return out, nil
 	}
@@ -211,7 +211,7 @@ func (r *UIRepo) ListOverviewThreadWakeups(ctx context.Context, threadIDs []int6
 
 	for rows.Next() {
 		var tid int64
-		var w ports.UIOverviewThreadWakeupRow
+		var w uiports.UIOverviewThreadWakeupRow
 		if rows.Scan(&tid, &w.At, &w.Body, &w.Recurring) == nil {
 			out[tid] = w
 		}
@@ -247,7 +247,7 @@ func (r *UIRepo) ListOverviewThreadGuestCounts(ctx context.Context, threadIDs []
 }
 
 // ListOverviewThreadLast3 returns up to three latest non-system messages per thread ID.
-func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64) ([]ports.UIOverviewLast3Row, error) {
+func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64) ([]uiports.UIOverviewLast3Row, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
@@ -278,9 +278,9 @@ func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64)
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewLast3Row
+	var out []uiports.UIOverviewLast3Row
 	for rows.Next() {
-		var row ports.UIOverviewLast3Row
+		var row uiports.UIOverviewLast3Row
 		if rows.Scan(
 			&row.ThreadID, &row.MessageID, &row.AuthorCode, &row.AgentID,
 			&row.AuthorName, &row.AuthorOwner, &row.AgentType, &row.CreatedAt,

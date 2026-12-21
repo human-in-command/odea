@@ -5,18 +5,18 @@ import (
 	"testing"
 	"time"
 
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 type breadcrumbsUIRepo struct {
-	ports.UIRepository
-	rows []ports.UIBreadcrumbRow
-	got  ports.UIBreadcrumbQuery
+	uiports.UIVisibilityRepository
+	rows []uiports.UIBreadcrumbRow
+	got  uiports.UIBreadcrumbQuery
 }
 
-func (s *breadcrumbsUIRepo) ListBreadcrumbs(_ context.Context, q ports.UIBreadcrumbQuery) ([]ports.UIBreadcrumbRow, error) {
+func (s *breadcrumbsUIRepo) ListBreadcrumbs(_ context.Context, q uiports.UIBreadcrumbQuery) ([]uiports.UIBreadcrumbRow, error) {
 	s.got = q
 	return s.rows, nil
 }
@@ -24,12 +24,12 @@ func (s *breadcrumbsUIRepo) ListBreadcrumbs(_ context.Context, q ports.UIBreadcr
 func TestListBreadcrumbsPagesAndAddressesCaller(t *testing.T) {
 	name, machine := "ann", "box"
 	at := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
-	repo := &breadcrumbsUIRepo{rows: []ports.UIBreadcrumbRow{
+	repo := &breadcrumbsUIRepo{rows: []uiports.UIBreadcrumbRow{
 		{ID: 1, Kind: domain.BreadcrumbKind("a"), Line: "one", CreatedAt: at, FromName: &name, FromMachine: &machine},
 		{ID: 2, Kind: domain.BreadcrumbKind("a"), Line: "two", CreatedAt: at},
 		{ID: 3, Kind: domain.BreadcrumbKind("a"), Line: "three", CreatedAt: at},
 	}}
-	rt := &Router{deps: Dependencies{UI: app.NewUIService(repo, ports.NewFakeClock(at), "test")}}
+	rt := &Router{deps: Dependencies{UI: newTestUIService(repo, ports.NewFakeClock(at), "test")}}
 
 	page, err := rt.listBreadcrumbs(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 5, SessionID: 6}, 0, 2)
 	if err != nil {

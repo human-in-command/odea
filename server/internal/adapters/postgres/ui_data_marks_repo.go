@@ -8,12 +8,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIDataMarksRepository = (*UIRepo)(nil)
+var _ uiports.UIDataMarksRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) LoadAccountMarks(ctx context.Context, ownerUserID int64, all bool) (map[int64]ports.AccountMarks, error) {
+func (r *UIRepo) LoadAccountMarks(ctx context.Context, ownerUserID int64, all bool) (map[int64]uiports.AccountMarks, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT tac.tool_account_id, tac.kind, tac.state
 		FROM tool_account_choices tac
@@ -24,7 +24,7 @@ func (r *UIRepo) LoadAccountMarks(ctx context.Context, ownerUserID int64, all bo
 		return nil, fmt.Errorf("list subscription marks: %w", err)
 	}
 	defer rows.Close()
-	out := make(map[int64]ports.AccountMarks)
+	out := make(map[int64]uiports.AccountMarks)
 	for rows.Next() {
 		var id int64
 		var kind, state string

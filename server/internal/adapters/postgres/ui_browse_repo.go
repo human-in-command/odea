@@ -9,13 +9,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIBrowseRepository = (*UIRepo)(nil)
+var _ uiports.UIBrowseRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) GetBrowseMachine(ctx context.Context, ownerUserID int64, machineName string) (ports.UIBrowseMachine, error) {
-	var m ports.UIBrowseMachine
+func (r *UIRepo) GetBrowseMachine(ctx context.Context, ownerUserID int64, machineName string) (uiports.UIBrowseMachine, error) {
+	var m uiports.UIBrowseMachine
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT id, capabilities
 		FROM machines
@@ -33,8 +33,8 @@ func (r *UIRepo) GetBrowseMachine(ctx context.Context, ownerUserID int64, machin
 	return m, nil
 }
 
-func (r *UIRepo) FindBrowseInstallation(ctx context.Context, machineID int64, tool string) (ports.UIBrowseInstallation, error) {
-	var inst ports.UIBrowseInstallation
+func (r *UIRepo) FindBrowseInstallation(ctx context.Context, machineID int64, tool string) (uiports.UIBrowseInstallation, error) {
+	var inst uiports.UIBrowseInstallation
 	var err error
 	if tool != "" {
 		err = r.q(ctx).QueryRow(ctx, `

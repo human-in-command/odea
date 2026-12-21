@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIEraseRepository = (*UIRepo)(nil)
+var _ uiports.UIEraseRepository = (*UIRepo)(nil)
 
 func (r *UIRepo) FindParticipatingHumanForErase(ctx context.Context, threadID, userID int64) (int64, string, error) {
 	var agentID int64
@@ -37,8 +37,8 @@ func (r *UIRepo) FindParticipatingHumanForErase(ctx context.Context, threadID, u
 	return agentID, domain.FormatHumanHandle(agentName), nil
 }
 
-func (r *UIRepo) EraseDocumentTx(ctx context.Context, p ports.EraseDocumentParams) (ports.EraseDocumentResult, error) {
-	var out ports.EraseDocumentResult
+func (r *UIRepo) EraseDocumentTx(ctx context.Context, p uiports.EraseDocumentParams) (uiports.EraseDocumentResult, error) {
+	var out uiports.EraseDocumentResult
 	if err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
 		var title string
@@ -83,7 +83,7 @@ func (r *UIRepo) EraseDocumentTx(ctx context.Context, p ports.EraseDocumentParam
 			return fmt.Errorf("insert document erase line: %w", err)
 		}
 
-		notices := make([]ports.ErasedAttachedNotice, 0, len(attachedThreads))
+		notices := make([]uiports.ErasedAttachedNotice, 0, len(attachedThreads))
 		for _, attTh := range attachedThreads {
 			attContent := fmt.Sprintf("Attached document \"%s\" was permanently erased from its origin thread by %s.", title, p.Signer)
 			attEvent := domain.DocumentEvent{
@@ -100,16 +100,16 @@ func (r *UIRepo) EraseDocumentTx(ctx context.Context, p ports.EraseDocumentParam
 			if err != nil {
 				return fmt.Errorf("insert document erase notice in thread %d: %w", attTh.ID, err)
 			}
-			notices = append(notices, ports.ErasedAttachedNotice{ThreadID: attTh.ID, MessageID: mid})
+			notices = append(notices, uiports.ErasedAttachedNotice{ThreadID: attTh.ID, MessageID: mid})
 		}
 
-		out = ports.EraseDocumentResult{
+		out = uiports.EraseDocumentResult{
 			Title:           title,
 			AttachedNotices: notices,
 		}
 		return nil
 	}); err != nil {
-		return ports.EraseDocumentResult{}, err
+		return uiports.EraseDocumentResult{}, err
 	}
 	return out, nil
 }
@@ -190,8 +190,8 @@ func insertEraseDeckSystemMessage(ctx context.Context, q Querier, th domain.Thre
 	return msgID, nil
 }
 
-func (r *UIRepo) LoadAttachmentForErase(ctx context.Context, threadID, attachmentID int64) (ports.EraseAttachmentRow, error) {
-	var row ports.EraseAttachmentRow
+func (r *UIRepo) LoadAttachmentForErase(ctx context.Context, threadID, attachmentID int64) (uiports.EraseAttachmentRow, error) {
+	var row uiports.EraseAttachmentRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT name, object_key, message_id, COALESCE(sha256, '')
 		FROM attachments
@@ -199,14 +199,14 @@ func (r *UIRepo) LoadAttachmentForErase(ctx context.Context, threadID, attachmen
 	`, attachmentID, threadID).Scan(&row.Name, &row.ObjectKey, &row.MessageID, &row.SHA256Hex)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.EraseAttachmentRow{}, domain.ErrNotFound
+			return uiports.EraseAttachmentRow{}, domain.ErrNotFound
 		}
-		return ports.EraseAttachmentRow{}, fmt.Errorf("load attachment %d: %w", attachmentID, err)
+		return uiports.EraseAttachmentRow{}, fmt.Errorf("load attachment %d: %w", attachmentID, err)
 	}
 	return row, nil
 }
 
-func (r *UIRepo) MarkAttachmentErasedTx(ctx context.Context, p ports.MarkAttachmentErasedParams) error {
+func (r *UIRepo) MarkAttachmentErasedTx(ctx context.Context, p uiports.MarkAttachmentErasedParams) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
 		if _, err := q.Exec(txCtx, `
@@ -237,8 +237,8 @@ func (r *UIRepo) MarkAttachmentErasedTx(ctx context.Context, p ports.MarkAttachm
 	})
 }
 
-func (r *UIRepo) EraseMessageTx(ctx context.Context, p ports.EraseMessageParams) (ports.EraseMessageResult, error) {
-	var out ports.EraseMessageResult
+func (r *UIRepo) EraseMessageTx(ctx context.Context, p uiports.EraseMessageParams) (uiports.EraseMessageResult, error) {
+	var out uiports.EraseMessageResult
 	if err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
 		var (
@@ -308,7 +308,7 @@ func (r *UIRepo) EraseMessageTx(ctx context.Context, p ports.EraseMessageParams)
 			deletedReason = &reason
 		}
 
-		out = ports.EraseMessageResult{
+		out = uiports.EraseMessageResult{
 			ID:             p.MessageID,
 			ThreadID:       p.ThreadID,
 			Kind:           kind,
@@ -324,7 +324,7 @@ func (r *UIRepo) EraseMessageTx(ctx context.Context, p ports.EraseMessageParams)
 		}
 		return nil
 	}); err != nil {
-		return ports.EraseMessageResult{}, err
+		return uiports.EraseMessageResult{}, err
 	}
 	return out, nil
 }

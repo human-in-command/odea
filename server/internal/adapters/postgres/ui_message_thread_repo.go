@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIMessageThreadRepository = (*UIRepo)(nil)
+var _ uiports.UIMessageThreadRepository = (*UIRepo)(nil)
 
 func uiUserSeesThreadSQLParam(userParam string) string {
 	return strings.ReplaceAll(uiUserSeesThreadSQL, "$1", userParam)

@@ -6,12 +6,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIThreadContextRepository = (*UIRepo)(nil)
+var _ uiports.UIThreadContextRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []int64) ([]ports.ThreadSessionProjectRow, error) {
+func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []int64) ([]uiports.ThreadSessionProjectRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		WITH src AS (
 		    SELECT tp.thread_id AS tid, tp.session_id AS sid, (s.ended_at IS NULL) AS is_current
@@ -42,9 +42,9 @@ func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []i
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadSessionProjectRow
+	var out []uiports.ThreadSessionProjectRow
 	for rows.Next() {
-		var row ports.ThreadSessionProjectRow
+		var row uiports.ThreadSessionProjectRow
 		in := &row.Input
 		if rows.Scan(&row.ThreadID, &row.IsCurrent, &row.IsHuman,
 			&in.RepositoryID, &in.Remote, &in.RepoRoot, &in.CWD,
@@ -106,7 +106,7 @@ func (r *UIRepo) UserSpaceExists(ctx context.Context, userID int64, key string) 
 	return exists, nil
 }
 
-func (r *UIRepo) ListOverviewSessionProjectRows(ctx context.Context, sessionIDs []int64) ([]ports.SessionProjectRow, error) {
+func (r *UIRepo) ListOverviewSessionProjectRows(ctx context.Context, sessionIDs []int64) ([]uiports.SessionProjectRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.id, `+sessionProjectColumnsSQL+`
 		FROM sessions s
@@ -118,9 +118,9 @@ func (r *UIRepo) ListOverviewSessionProjectRows(ctx context.Context, sessionIDs 
 	}
 	defer rows.Close()
 
-	var out []ports.SessionProjectRow
+	var out []uiports.SessionProjectRow
 	for rows.Next() {
-		var row ports.SessionProjectRow
+		var row uiports.SessionProjectRow
 		in := &row.Input
 		if rows.Scan(&row.SessionID, &in.RepositoryID, &in.Remote, &in.RepoRoot, &in.CWD,
 			&in.AgentRepo, &in.MachineID, &row.MachineOwner) != nil {

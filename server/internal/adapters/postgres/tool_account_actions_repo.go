@@ -11,10 +11,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.ToolAccountActionsRepository = (*UIRepo)(nil)
+var _ uiports.ToolAccountActionsRepository = (*UIRepo)(nil)
 
 func (r *UIRepo) GetToolAccountKeyAndProvider(ctx context.Context, accountID, ownerUserID int64) (string, string, error) {
 	var key, provider string
@@ -48,7 +48,7 @@ func (r *UIRepo) GetToolAccountProvider(ctx context.Context, accountID, ownerUse
 	return provider, nil
 }
 
-func (r *UIRepo) AttachToolAccountAlias(ctx context.Context, params ports.AttachToolAccountParams) (string, error) {
+func (r *UIRepo) AttachToolAccountAlias(ctx context.Context, params uiports.AttachToolAccountParams) (string, error) {
 	machineName := "ui"
 	var instMach string
 	if err := r.q(ctx).QueryRow(ctx, `
@@ -206,8 +206,8 @@ func (r *UIRepo) UpdateToolAccountPreferredTool(ctx context.Context, accountID, 
 	return nil
 }
 
-func (r *UIRepo) SetToolAccountBillingTier(ctx context.Context, params ports.SetToolAccountBillingTierParams) (ports.SetToolAccountBillingTierResult, error) {
-	var res ports.SetToolAccountBillingTierResult
+func (r *UIRepo) SetToolAccountBillingTier(ctx context.Context, params uiports.SetToolAccountBillingTierParams) (uiports.SetToolAccountBillingTierResult, error) {
+	var res uiports.SetToolAccountBillingTierResult
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		var (
 			provider, label, accType, detectedRaw string
@@ -256,7 +256,7 @@ func (r *UIRepo) SetToolAccountBillingTier(ctx context.Context, params ports.Set
 			return err
 		}
 
-		res = ports.SetToolAccountBillingTierResult{
+		res = uiports.SetToolAccountBillingTierResult{
 			AccountID:     params.AccountID,
 			DetectedTier:  detected,
 			Override:      params.NextOverride,
@@ -270,7 +270,7 @@ func (r *UIRepo) SetToolAccountBillingTier(ctx context.Context, params ports.Set
 
 func (r *UIRepo) insertBillingTierAuditLog(
 	ctx context.Context,
-	params ports.SetToolAccountBillingTierParams,
+	params uiports.SetToolAccountBillingTierParams,
 	provider, label string,
 	detected domain.BillingTier,
 	prevOverride *string,
@@ -311,7 +311,7 @@ func (r *UIRepo) insertBillingTierAuditLog(
 	return nil
 }
 
-func (r *UIRepo) SetProviderSuspendedChoice(ctx context.Context, params ports.SetProviderSuspendedParams) error {
+func (r *UIRepo) SetProviderSuspendedChoice(ctx context.Context, params uiports.SetProviderSuspendedParams) error {
 	_, err := r.q(ctx).Exec(ctx, `
 		INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_at, decided_by, switches_sessions)
 		SELECT ta.id, 'suspended', $3::text, $4, $5,

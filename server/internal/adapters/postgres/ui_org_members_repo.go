@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIOrgMembersRepository = (*UIRepo)(nil)
+var _ uiports.UIOrgMembersRepository = (*UIRepo)(nil)
 
 type uiWithdrawnParticipation struct {
 	threadID int64
@@ -21,17 +21,17 @@ type uiWithdrawnParticipation struct {
 }
 
 // GetOrgMemberByLogin resolves an organization member by normalized login.
-func (r *UIRepo) GetOrgMemberByLogin(ctx context.Context, orgID int64, normLogin string) (ports.UIOrgMemberRow, error) {
-	var out ports.UIOrgMemberRow
+func (r *UIRepo) GetOrgMemberByLogin(ctx context.Context, orgID int64, normLogin string) (uiports.UIOrgMemberRow, error) {
+	var out uiports.UIOrgMemberRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT u.id, u.login, m.role FROM memberships m
 		JOIN users u ON u.id = m.user_id WHERE m.organization_id = $1 AND u.login = $2`,
 		orgID, normLogin).Scan(&out.UserID, &out.Login, &out.Role)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIOrgMemberRow{}, domain.ErrNotFound
+			return uiports.UIOrgMemberRow{}, domain.ErrNotFound
 		}
-		return ports.UIOrgMemberRow{}, fmt.Errorf("resolve org member %q: %w", normLogin, err)
+		return uiports.UIOrgMemberRow{}, fmt.Errorf("resolve org member %q: %w", normLogin, err)
 	}
 	return out, nil
 }
@@ -72,7 +72,7 @@ func (r *UIRepo) AddTeamMemberTx(ctx context.Context, actorUserID, teamID, targe
 }
 
 // RemoveTeamMemberTx removes a user from a team, revokes their team availabilities/participations/takes, and audits the removal.
-func (r *UIRepo) RemoveTeamMemberTx(ctx context.Context, p ports.RemoveTeamMemberTxParams) ([]int64, error) {
+func (r *UIRepo) RemoveTeamMemberTx(ctx context.Context, p uiports.RemoveTeamMemberTxParams) ([]int64, error) {
 	threadsLeft := make([]int64, 0)
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		tag, err := r.q(txCtx).Exec(txCtx, `DELETE FROM team_members WHERE team_id = $1 AND user_id = $2`, p.TeamID, p.TargetUserID)
@@ -92,7 +92,7 @@ func (r *UIRepo) RemoveTeamMemberTx(ctx context.Context, p ports.RemoveTeamMembe
 	return threadsLeft, err
 }
 
-func (r *UIRepo) cascadeRemoveTeamMemberTx(ctx context.Context, p ports.RemoveTeamMemberTxParams) ([]int64, error) {
+func (r *UIRepo) cascadeRemoveTeamMemberTx(ctx context.Context, p uiports.RemoveTeamMemberTxParams) ([]int64, error) {
 	if err := r.revokeTeamAvailabilitiesAndAuditTx(ctx, p.Now, p.ActorUserID, p.TeamID, p.TargetUserID); err != nil {
 		return nil, err
 	}
@@ -157,7 +157,7 @@ func (r *UIRepo) removeTeamParticipationsAndAnnounceTx(ctx context.Context, now 
 }
 
 // OrgDepartureTx removes a member from an organization, revokes org-scoped availabilities/participations/takes, and audits the departure.
-func (r *UIRepo) OrgDepartureTx(ctx context.Context, p ports.OrgDepartureTxParams) ([]int64, error) {
+func (r *UIRepo) OrgDepartureTx(ctx context.Context, p uiports.OrgDepartureTxParams) ([]int64, error) {
 	threadsLeft := make([]int64, 0)
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		if err := r.ensureNotLastOrgOwnerTx(txCtx, p.OrgID, p.TargetRole); err != nil {
@@ -182,12 +182,12 @@ func (r *UIRepo) ensureNotLastOrgOwnerTx(ctx context.Context, orgID int64, targe
 		return fmt.Errorf("count owners: %w", err)
 	}
 	if ownerCount <= 1 {
-		return ports.ErrLastOrgOwner
+		return uiports.ErrLastOrgOwner
 	}
 	return nil
 }
 
-func (r *UIRepo) cascadeOrgDepartureTx(ctx context.Context, p ports.OrgDepartureTxParams) ([]int64, error) {
+func (r *UIRepo) cascadeOrgDepartureTx(ctx context.Context, p uiports.OrgDepartureTxParams) ([]int64, error) {
 	q := r.q(ctx)
 	if _, err := q.Exec(ctx, `
 		DELETE FROM team_members WHERE user_id = $1 AND team_id IN (SELECT id FROM teams WHERE organization_id = $2)`,
@@ -269,8 +269,8 @@ func (r *UIRepo) removeOrgParticipationsAndAnnounceTx(ctx context.Context, now t
 }
 
 // GetOrgAccountStateTarget loads a target user's organization-scoped account state metadata.
-func (r *UIRepo) GetOrgAccountStateTarget(ctx context.Context, orgID int64, normLogin string) (ports.UIOrgAccountStateRow, error) {
-	var out ports.UIOrgAccountStateRow
+func (r *UIRepo) GetOrgAccountStateTarget(ctx context.Context, orgID int64, normLogin string) (uiports.UIOrgAccountStateRow, error) {
+	var out uiports.UIOrgAccountStateRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT u.id, u.login, u.platform_admin,
 		       (SELECT m.role FROM memberships m WHERE m.organization_id = $1 AND m.user_id = u.id),
@@ -280,15 +280,15 @@ func (r *UIRepo) GetOrgAccountStateTarget(ctx context.Context, orgID int64, norm
 		orgID, normLogin).Scan(&out.UserID, &out.Login, &out.PlatformAdmin, &out.Role, &out.InvitedHere, &out.OtherOrgsCount)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIOrgAccountStateRow{}, domain.ErrNotFound
+			return uiports.UIOrgAccountStateRow{}, domain.ErrNotFound
 		}
-		return ports.UIOrgAccountStateRow{}, fmt.Errorf("load account %q: %w", normLogin, err)
+		return uiports.UIOrgAccountStateRow{}, fmt.Errorf("load account %q: %w", normLogin, err)
 	}
 	return out, nil
 }
 
 // SetOrgAccountStateTx updates a user's active/suspended state, revokes UI sessions when suspending, and records an audit entry.
-func (r *UIRepo) SetOrgAccountStateTx(ctx context.Context, p ports.SetOrgAccountStateTxParams) error {
+func (r *UIRepo) SetOrgAccountStateTx(ctx context.Context, p uiports.SetOrgAccountStateTxParams) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
 		if p.TargetState != "active" && p.TargetRole != nil && (*p.TargetRole == "owner" || *p.TargetRole == "admin") {
@@ -300,7 +300,7 @@ func (r *UIRepo) SetOrgAccountStateTx(ctx context.Context, p ports.SetOrgAccount
 				return fmt.Errorf("count active managers: %w", err)
 			}
 			if otherManagers < 1 {
-				return ports.ErrLastActiveOrgAdmin
+				return uiports.ErrLastActiveOrgAdmin
 			}
 		}
 

@@ -9,13 +9,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIAvailabilitiesReadRepository = (*UIRepo)(nil)
+var _ uiports.UIAvailabilitiesReadRepository = (*UIRepo)(nil)
 
-func scanUIAvailabilityRow(scanner interface{ Scan(...any) error }) (ports.UIAvailabilityRow, error) {
-	var row ports.UIAvailabilityRow
+func scanUIAvailabilityRow(scanner interface{ Scan(...any) error }) (uiports.UIAvailabilityRow, error) {
+	var row uiports.UIAvailabilityRow
 	err := scanner.Scan(
 		&row.ID, &row.AgentID, &row.AgentName, &row.MachineName,
 		&row.TeamID, &row.TeamName, &row.OrgName,
@@ -26,7 +26,7 @@ func scanUIAvailabilityRow(scanner interface{ Scan(...any) error }) (ports.UIAva
 }
 
 // GetAvailabilityByID loads a single active availability grant visible to userID.
-func (r *UIRepo) GetAvailabilityByID(ctx context.Context, userID, availabilityID int64) (ports.UIAvailabilityRow, error) {
+func (r *UIRepo) GetAvailabilityByID(ctx context.Context, userID, availabilityID int64) (uiports.UIAvailabilityRow, error) {
 	row, err := scanUIAvailabilityRow(r.q(ctx).QueryRow(ctx, `
 		SELECT av.id, av.agent_id, a.name, m.name,
 		       av.team_id, tm.name, org.name,
@@ -44,15 +44,15 @@ func (r *UIRepo) GetAvailabilityByID(ctx context.Context, userID, availabilityID
 	`, availabilityID, userID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIAvailabilityRow{}, domain.ErrNotFound
+			return uiports.UIAvailabilityRow{}, domain.ErrNotFound
 		}
-		return ports.UIAvailabilityRow{}, fmt.Errorf("load availability %d: %w", availabilityID, err)
+		return uiports.UIAvailabilityRow{}, fmt.Errorf("load availability %d: %w", availabilityID, err)
 	}
 	return row, nil
 }
 
 // ListAvailabilitiesByUser lists all non-revoked availability grants visible to userID.
-func (r *UIRepo) ListAvailabilitiesByUser(ctx context.Context, userID int64) ([]ports.UIAvailabilityRow, error) {
+func (r *UIRepo) ListAvailabilitiesByUser(ctx context.Context, userID int64) ([]uiports.UIAvailabilityRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT av.id, av.agent_id, a.name, m.name,
 		       av.team_id, tm.name, org.name,
@@ -73,7 +73,7 @@ func (r *UIRepo) ListAvailabilitiesByUser(ctx context.Context, userID int64) ([]
 	}
 	defer rows.Close()
 
-	out := make([]ports.UIAvailabilityRow, 0)
+	out := make([]uiports.UIAvailabilityRow, 0)
 	for rows.Next() {
 		row, err := scanUIAvailabilityRow(rows)
 		if err != nil {
@@ -88,8 +88,8 @@ func (r *UIRepo) ListAvailabilitiesByUser(ctx context.Context, userID int64) ([]
 }
 
 // GetAvailabilityActivityScope resolves the agent and team scope for an availability activity query.
-func (r *UIRepo) GetAvailabilityActivityScope(ctx context.Context, userID, availabilityID int64) (ports.UIAvailabilityScopeRow, error) {
-	var out ports.UIAvailabilityScopeRow
+func (r *UIRepo) GetAvailabilityActivityScope(ctx context.Context, userID, availabilityID int64) (uiports.UIAvailabilityScopeRow, error) {
+	var out uiports.UIAvailabilityScopeRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT av.agent_id, av.team_id, tm.name, org.name
 		FROM availabilities av
@@ -101,15 +101,15 @@ func (r *UIRepo) GetAvailabilityActivityScope(ctx context.Context, userID, avail
 	`, availabilityID, userID).Scan(&out.AgentID, &out.TeamID, &out.TeamName, &out.OrgName)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIAvailabilityScopeRow{}, domain.ErrNotFound
+			return uiports.UIAvailabilityScopeRow{}, domain.ErrNotFound
 		}
-		return ports.UIAvailabilityScopeRow{}, fmt.Errorf("load availability %d: %w", availabilityID, err)
+		return uiports.UIAvailabilityScopeRow{}, fmt.Errorf("load availability %d: %w", availabilityID, err)
 	}
 	return out, nil
 }
 
 // ListTeamAnnouncementTakes lists all announcement take/release events for a team.
-func (r *UIRepo) ListTeamAnnouncementTakes(ctx context.Context, teamID int64) ([]ports.UIAnnouncementTakeRow, error) {
+func (r *UIRepo) ListTeamAnnouncementTakes(ctx context.Context, teamID int64) ([]uiports.UIAnnouncementTakeRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT tk.message_id, tk.agent_id, COALESCE(a.user_id, m.owner_user_id, 0), COALESCE(a.agent_type, ''),
 		       tk.taken_at, tk.released_at, tk.released_reason,
@@ -127,9 +127,9 @@ func (r *UIRepo) ListTeamAnnouncementTakes(ctx context.Context, teamID int64) ([
 	}
 	defer rows.Close()
 
-	out := make([]ports.UIAnnouncementTakeRow, 0)
+	out := make([]uiports.UIAnnouncementTakeRow, 0)
 	for rows.Next() {
-		var row ports.UIAnnouncementTakeRow
+		var row uiports.UIAnnouncementTakeRow
 		if err := rows.Scan(
 			&row.MessageID, &row.AgentID, &row.OwnerUserID, &row.AgentType,
 			&row.TakenAt, &row.ReleasedAt, &row.ReleasedReason,
@@ -146,7 +146,7 @@ func (r *UIRepo) ListTeamAnnouncementTakes(ctx context.Context, teamID int64) ([
 }
 
 // ListTeamAnnouncements lists announcements in a team ordered newest first.
-func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]ports.UIAnnouncementRow, error) {
+func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]uiports.UIAnnouncementRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT an.message_id, m.thread_id, t.subject, m.author_agent,
 		       COALESCE(a.user_id, mach.owner_user_id, 0), COALESCE(a.agent_type, ''),
@@ -166,9 +166,9 @@ func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]por
 	}
 	defer rows.Close()
 
-	out := make([]ports.UIAnnouncementRow, 0)
+	out := make([]uiports.UIAnnouncementRow, 0)
 	for rows.Next() {
-		var row ports.UIAnnouncementRow
+		var row uiports.UIAnnouncementRow
 		if err := rows.Scan(
 			&row.MessageID, &row.ThreadID, &row.Subject, &row.AuthorAgent,
 			&row.AuthorOwnerID, &row.AuthorType, &row.AuthorName, &row.AuthorOwner,
@@ -185,8 +185,8 @@ func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]por
 }
 
 // GetTeamMembershipForAgents verifies non-guest team membership and returns team and organization names.
-func (r *UIRepo) GetTeamMembershipForAgents(ctx context.Context, teamID, userID int64) (ports.UITeamMembershipView, error) {
-	var out ports.UITeamMembershipView
+func (r *UIRepo) GetTeamMembershipForAgents(ctx context.Context, teamID, userID int64) (uiports.UITeamMembershipView, error) {
+	var out uiports.UITeamMembershipView
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT tm.name, org.name
 		FROM team_members tmem
@@ -198,15 +198,15 @@ func (r *UIRepo) GetTeamMembershipForAgents(ctx context.Context, teamID, userID 
 	`, teamID, userID).Scan(&out.TeamName, &out.OrgName)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UITeamMembershipView{}, domain.ErrNotFound
+			return uiports.UITeamMembershipView{}, domain.ErrNotFound
 		}
-		return ports.UITeamMembershipView{}, fmt.Errorf("load team %d: %w", teamID, err)
+		return uiports.UITeamMembershipView{}, fmt.Errorf("load team %d: %w", teamID, err)
 	}
 	return out, nil
 }
 
 // ListActiveTeamAgents lists all active (non-revoked, non-expired) agent availabilities in a team.
-func (r *UIRepo) ListActiveTeamAgents(ctx context.Context, teamID int64, now time.Time) ([]ports.UITeamAgentRow, error) {
+func (r *UIRepo) ListActiveTeamAgents(ctx context.Context, teamID int64, now time.Time) ([]uiports.UITeamAgentRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT av.id, a.id, a.name, COALESCE(a.agent_type, ''), m.owner_user_id,
 		       u.login, u.display_name, av.direction, av.expires_at,
@@ -226,9 +226,9 @@ func (r *UIRepo) ListActiveTeamAgents(ctx context.Context, teamID int64, now tim
 	}
 	defer rows.Close()
 
-	out := make([]ports.UITeamAgentRow, 0)
+	out := make([]uiports.UITeamAgentRow, 0)
 	for rows.Next() {
-		var row ports.UITeamAgentRow
+		var row uiports.UITeamAgentRow
 		if err := rows.Scan(
 			&row.AvailabilityID, &row.AgentID, &row.AgentName, &row.AgentType,
 			&row.OwnerUserID, &row.OwnerLogin, &row.OwnerName, &row.Direction,

@@ -9,7 +9,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 const (
@@ -72,7 +72,7 @@ func (rt *Router) forYouSessionCards(ctx context.Context, userID int64, now time
 	return compactions, contextSessions
 }
 
-func buildForYouCompactions(now time.Time, list []ports.UIForYouCompactionRow, declared map[httpx.MachineToolKey][]httpx.DeclaredModelWindow) ([]forYouCompactionJSON, map[int64]int64) {
+func buildForYouCompactions(now time.Time, list []uiports.UIForYouCompactionRow, declared map[httpx.MachineToolKey][]httpx.DeclaredModelWindow) ([]forYouCompactionJSON, map[int64]int64) {
 	out := make([]forYouCompactionJSON, 0)
 	bySession := make(map[int64]int64)
 	for _, cr := range list {
@@ -96,7 +96,7 @@ func buildForYouCompactions(now time.Time, list []ports.UIForYouCompactionRow, d
 	return out, bySession
 }
 
-func sessionMeasureView(now time.Time, m ports.UIForYouSessionMeasure, used *int, declared map[httpx.MachineToolKey][]httpx.DeclaredModelWindow) httpx.SessionMetricsView {
+func sessionMeasureView(now time.Time, m uiports.UIForYouSessionMeasure, used *int, declared map[httpx.MachineToolKey][]httpx.DeclaredModelWindow) httpx.SessionMetricsView {
 	return httpx.BuildSessionMetricsView(now, httpx.SessionMetricsInput{
 		Model:          m.Model,
 		AgentType:      m.AgentType,
@@ -112,7 +112,7 @@ func sessionMeasureView(now time.Time, m ports.UIForYouSessionMeasure, used *int
 	})
 }
 
-func (rt *Router) loadCompactionRows(ctx context.Context, userID int64) []ports.UIForYouCompactionRow {
+func (rt *Router) loadCompactionRows(ctx context.Context, userID int64) []uiports.UIForYouCompactionRow {
 	if rt.deps.UI == nil {
 		return nil
 	}
@@ -161,7 +161,7 @@ func (rt *Router) declaredModelsOf(ctx context.Context, machineIDs []int64) map[
 	return rt.reads().LoadInstallationDeclaredModels(ctx, machineIDs)
 }
 
-func buildForYouContextSessions(now time.Time, list []ports.UIForYouContextSessionRow, declared map[httpx.MachineToolKey][]httpx.DeclaredModelWindow, compactionBySession map[int64]int64) []forYouContextSessionJSON {
+func buildForYouContextSessions(now time.Time, list []uiports.UIForYouContextSessionRow, declared map[httpx.MachineToolKey][]httpx.DeclaredModelWindow, compactionBySession map[int64]int64) []forYouContextSessionJSON {
 	out := make([]forYouContextSessionJSON, 0)
 	type scored struct {
 		pct, ctxUsed int
@@ -204,7 +204,7 @@ func buildForYouContextSessions(now time.Time, list []ports.UIForYouContextSessi
 	return out
 }
 
-func (rt *Router) loadContextSessionRows(ctx context.Context, userID int64) []ports.UIForYouContextSessionRow {
+func (rt *Router) loadContextSessionRows(ctx context.Context, userID int64) []uiports.UIForYouContextSessionRow {
 	if rt.deps.UI == nil {
 		return nil
 	}

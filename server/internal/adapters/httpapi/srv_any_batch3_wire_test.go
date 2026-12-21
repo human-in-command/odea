@@ -9,7 +9,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 func TestSrvAnyBatch3WireParity(t *testing.T) {
@@ -60,7 +60,7 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 
 	t.Run("forYouQuestionOf canonical options and exact-key refs_resolve", func(t *testing.T) {
 		ts := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
-		q := forYouQuestionOf(ports.UIPendingRequest{
+		q := forYouQuestionOf(uiports.UIPendingRequest{
 			AuthorHandle: "a@m1", Content: "Pick", CreatedAt: ts, MessageID: 5,
 			Options: []byte(`["opt1",{"label":"[[thread:9]]","description":"d"},{"Label":"[[thread:99]]"}]`), ThreadID: 2, ThreadSubject: "Sub",
 		}, ts)

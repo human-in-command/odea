@@ -8,7 +8,7 @@ import (
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // TestQuestionRemindersMigration000060 upgrades a populated database from
@@ -76,7 +76,7 @@ func TestQuestionRemindersMigration000060(t *testing.T) {
 	}
 	repo := postgres.NewUIRepo(pool)
 	at := time.Now().Add(time.Hour).UTC()
-	if _, err := repo.SetQuestionReminderTx(ctx, ports.SetQuestionReminderParams{
+	if _, err := repo.SetQuestionReminderTx(ctx, uiports.SetQuestionReminderParams{
 		RequestID: msgID, UserID: userID, ThreadID: threadID, ThreadOwnerUserID: &userID,
 		HumanAgentID: humanID, RemindAt: at, SystemContent: "A reminder was set.",
 		EventDataJSON: []byte(`{"request_id":1,"remind_at":"2026-12-18T13:00:00Z"}`), Now: time.Now().UTC(),

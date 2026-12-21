@@ -18,13 +18,13 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
@@ -82,7 +82,7 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test")
+	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "test",

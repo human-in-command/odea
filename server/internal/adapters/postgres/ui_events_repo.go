@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIEventsRepository = (*UIRepo)(nil)
+var _ uiports.UIEventsRepository = (*UIRepo)(nil)
 
 // SessionAncestorTeamsSQL returns the teams of the open team threads where the given
 // sessions, or any session they descend from, participate. Lineage goes through spawn and
@@ -84,7 +84,7 @@ func (r *UIRepo) GetThreadEventTargets(ctx context.Context, threadID int64) (*in
 }
 
 // ListThreadParticipantEventTargets returns distinct machine and user IDs participating in threadID.
-func (r *UIRepo) ListThreadParticipantEventTargets(ctx context.Context, threadID int64) ([]ports.UIThreadParticipantEventTarget, error) {
+func (r *UIRepo) ListThreadParticipantEventTargets(ctx context.Context, threadID int64) ([]uiports.UIThreadParticipantEventTarget, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT DISTINCT a.machine_id, a.user_id
 		FROM thread_participants tp
@@ -95,9 +95,9 @@ func (r *UIRepo) ListThreadParticipantEventTargets(ctx context.Context, threadID
 		return nil, fmt.Errorf("list thread participant event targets %d: %w", threadID, err)
 	}
 	defer rows.Close()
-	var out []ports.UIThreadParticipantEventTarget
+	var out []uiports.UIThreadParticipantEventTarget
 	for rows.Next() {
-		var row ports.UIThreadParticipantEventTarget
+		var row uiports.UIThreadParticipantEventTarget
 		if scanErr := rows.Scan(&row.MachineID, &row.UserID); scanErr == nil {
 			out = append(out, row)
 		}

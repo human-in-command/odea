@@ -9,14 +9,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIOrgAdminRepository = (*UIRepo)(nil)
+var _ uiports.UIOrgAdminRepository = (*UIRepo)(nil)
 
 // GetOrgRights loads organization existence/metadata and the user's platform admin and org role flags.
-func (r *UIRepo) GetOrgRights(ctx context.Context, userID, orgID int64) (ports.UIOrgRights, error) {
-	var out ports.UIOrgRights
+func (r *UIRepo) GetOrgRights(ctx context.Context, userID, orgID int64) (uiports.UIOrgRights, error) {
+	var out uiports.UIOrgRights
 	err := r.q(ctx).QueryRow(ctx, `SELECT name, state FROM organizations WHERE id = $1`, orgID).Scan(&out.OrgName, &out.OrgState)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -43,8 +43,8 @@ func (r *UIRepo) IsUserPlatformAdmin(ctx context.Context, userID int64) (bool, e
 }
 
 // CreateOrganizationTx creates an organization, its default team, and an audit log entry atomically.
-func (r *UIRepo) CreateOrganizationTx(ctx context.Context, p ports.CreateOrganizationTxParams) (ports.CreateOrganizationTxResult, error) {
-	var out ports.CreateOrganizationTxResult
+func (r *UIRepo) CreateOrganizationTx(ctx context.Context, p uiports.CreateOrganizationTxParams) (uiports.CreateOrganizationTxResult, error) {
+	var out uiports.CreateOrganizationTxResult
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
 		var exists bool
@@ -52,7 +52,7 @@ func (r *UIRepo) CreateOrganizationTx(ctx context.Context, p ports.CreateOrganiz
 			return fmt.Errorf("check org name: %w", err)
 		}
 		if exists {
-			return ports.ErrOrgNameTaken
+			return uiports.ErrOrgNameTaken
 		}
 		if err := q.QueryRow(txCtx, `
 			INSERT INTO organizations (name, state, created_at)
@@ -80,7 +80,7 @@ func (r *UIRepo) CreateOrganizationTx(ctx context.Context, p ports.CreateOrganiz
 }
 
 // RenameOrganizationTx renames an organization and records an audit log entry when the name changes.
-func (r *UIRepo) RenameOrganizationTx(ctx context.Context, p ports.RenameOrganizationTxParams) error {
+func (r *UIRepo) RenameOrganizationTx(ctx context.Context, p uiports.RenameOrganizationTxParams) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
 		var conflict bool
@@ -88,7 +88,7 @@ func (r *UIRepo) RenameOrganizationTx(ctx context.Context, p ports.RenameOrganiz
 			return fmt.Errorf("check org rename conflict: %w", err)
 		}
 		if conflict {
-			return ports.ErrOrgNameTaken
+			return uiports.ErrOrgNameTaken
 		}
 		if p.OldName == p.NewName {
 			return nil
@@ -120,7 +120,7 @@ func (r *UIRepo) TeamBelongsToOrg(ctx context.Context, teamID, orgID int64) (boo
 }
 
 // CreateInvitationTx inserts an invitation and records an audit log entry atomically.
-func (r *UIRepo) CreateInvitationTx(ctx context.Context, p ports.CreateInvitationTxParams) (int64, error) {
+func (r *UIRepo) CreateInvitationTx(ctx context.Context, p uiports.CreateInvitationTxParams) (int64, error) {
 	var invID int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
@@ -152,11 +152,11 @@ func (r *UIRepo) RevokeInvitationTx(
 	ctx context.Context,
 	orgID, invID, actorUserID int64,
 	now time.Time,
-	checkAllowed func(ports.RevokeInvitationRow) error,
+	checkAllowed func(uiports.RevokeInvitationRow) error,
 ) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
-		var row ports.RevokeInvitationRow
+		var row uiports.RevokeInvitationRow
 		err := q.QueryRow(txCtx, `
 			SELECT created_by_user_id, expires_at, used_at, revoked_at
 			FROM invitations
@@ -188,7 +188,7 @@ func (r *UIRepo) RevokeInvitationTx(
 }
 
 // CreateTeamTx creates a team, adds the creator as a member, and audits the creation atomically.
-func (r *UIRepo) CreateTeamTx(ctx context.Context, p ports.CreateTeamTxParams) (int64, error) {
+func (r *UIRepo) CreateTeamTx(ctx context.Context, p uiports.CreateTeamTxParams) (int64, error) {
 	var teamID int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
@@ -197,7 +197,7 @@ func (r *UIRepo) CreateTeamTx(ctx context.Context, p ports.CreateTeamTxParams) (
 			return fmt.Errorf("check team name: %w", err)
 		}
 		if exists {
-			return ports.ErrTeamNameTaken
+			return uiports.ErrTeamNameTaken
 		}
 		if err := q.QueryRow(txCtx, `
 			INSERT INTO teams (organization_id, name, is_default, created_at)
@@ -226,23 +226,23 @@ func (r *UIRepo) CreateTeamTx(ctx context.Context, p ports.CreateTeamTxParams) (
 }
 
 // GetTeamSummary loads the organization ID and name of a team.
-func (r *UIRepo) GetTeamSummary(ctx context.Context, teamID int64) (ports.UITeamSummary, error) {
-	out := ports.UITeamSummary{ID: teamID}
+func (r *UIRepo) GetTeamSummary(ctx context.Context, teamID int64) (uiports.UITeamSummary, error) {
+	out := uiports.UITeamSummary{ID: teamID}
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT organization_id, name FROM teams WHERE id = $1
 	`, teamID).Scan(&out.OrganizationID, &out.Name)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UITeamSummary{}, domain.ErrNotFound
+			return uiports.UITeamSummary{}, domain.ErrNotFound
 		}
-		return ports.UITeamSummary{}, fmt.Errorf("load team %d: %w", teamID, err)
+		return uiports.UITeamSummary{}, fmt.Errorf("load team %d: %w", teamID, err)
 	}
 	return out, nil
 }
 
 // DeleteTeamTx locks the team, verifies it has no threads, detaches invitations, deletes related rows, and audits.
-func (r *UIRepo) DeleteTeamTx(ctx context.Context, teamID, orgID, actorUserID int64, teamName string, now time.Time) (ports.DeleteTeamTxResult, error) {
-	var out ports.DeleteTeamTxResult
+func (r *UIRepo) DeleteTeamTx(ctx context.Context, teamID, orgID, actorUserID int64, teamName string, now time.Time) (uiports.DeleteTeamTxResult, error) {
+	var out uiports.DeleteTeamTxResult
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
 		var lockedID int64

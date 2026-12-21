@@ -4,19 +4,19 @@ import (
 	"context"
 	"time"
 
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 var (
-	_ ports.UIVisibilityRepository = (*fakeUIRepo)(nil)
-	_ ports.UIVisibilityRepository = (*stubUIRepo)(nil)
+	_ uiports.UIVisibilityRepository = (*fakeUIRepo)(nil)
+	_ uiports.UIVisibilityRepository = (*stubUIRepo)(nil)
 )
 
 func (s *fakeUIRepo) ListUserTeamIDs(context.Context, int64) ([]int64, error) { return nil, nil }
-func (s *fakeUIRepo) ListTeamThreadRefs(context.Context, []int64) ([]ports.UITeamThreadRef, error) {
+func (s *fakeUIRepo) ListTeamThreadRefs(context.Context, []int64) ([]uiports.UITeamThreadRef, error) {
 	return nil, nil
 }
-func (s *fakeUIRepo) ListUserTeamAvailabilities(context.Context, []int64, int64) ([]ports.UITeamAvailabilityRef, error) {
+func (s *fakeUIRepo) ListUserTeamAvailabilities(context.Context, []int64, int64) ([]uiports.UITeamAvailabilityRef, error) {
 	return nil, nil
 }
 func (s *fakeUIRepo) ListThreadTeamNames(context.Context, []int64) (map[int64]string, error) {
@@ -28,10 +28,10 @@ func (s *fakeUIRepo) ListAgentAvailabilityRefs(context.Context, int64, []int64, 
 func (s *fakeUIRepo) ListAgentAvailabilityRefsByTeams(context.Context, []int64, []int64, time.Time) map[int64]map[int64]string {
 	return map[int64]map[int64]string{}
 }
-func (s *fakeUIRepo) ResolveTextRefs(context.Context, int64, ports.UITextRefTargets) ([]ports.UITextRefRow, error) {
+func (s *fakeUIRepo) ResolveTextRefs(context.Context, int64, uiports.UITextRefTargets) ([]uiports.UITextRefRow, error) {
 	return nil, nil
 }
-func (s *fakeUIRepo) ListBreadcrumbs(context.Context, ports.UIBreadcrumbQuery) ([]ports.UIBreadcrumbRow, error) {
+func (s *fakeUIRepo) ListBreadcrumbs(context.Context, uiports.UIBreadcrumbQuery) ([]uiports.UIBreadcrumbRow, error) {
 	return nil, nil
 }
 func (s *fakeUIRepo) GetSessionThreadReceipt(context.Context, int64, int64) (int64, error) {
@@ -39,10 +39,10 @@ func (s *fakeUIRepo) GetSessionThreadReceipt(context.Context, int64, int64) (int
 }
 
 func (s *stubUIRepo) ListUserTeamIDs(context.Context, int64) ([]int64, error) { return nil, nil }
-func (s *stubUIRepo) ListTeamThreadRefs(context.Context, []int64) ([]ports.UITeamThreadRef, error) {
+func (s *stubUIRepo) ListTeamThreadRefs(context.Context, []int64) ([]uiports.UITeamThreadRef, error) {
 	return nil, nil
 }
-func (s *stubUIRepo) ListUserTeamAvailabilities(context.Context, []int64, int64) ([]ports.UITeamAvailabilityRef, error) {
+func (s *stubUIRepo) ListUserTeamAvailabilities(context.Context, []int64, int64) ([]uiports.UITeamAvailabilityRef, error) {
 	return nil, nil
 }
 func (s *stubUIRepo) ListThreadTeamNames(context.Context, []int64) (map[int64]string, error) {
@@ -54,10 +54,10 @@ func (s *stubUIRepo) ListAgentAvailabilityRefs(context.Context, int64, []int64, 
 func (s *stubUIRepo) ListAgentAvailabilityRefsByTeams(context.Context, []int64, []int64, time.Time) map[int64]map[int64]string {
 	return map[int64]map[int64]string{}
 }
-func (s *stubUIRepo) ResolveTextRefs(context.Context, int64, ports.UITextRefTargets) ([]ports.UITextRefRow, error) {
+func (s *stubUIRepo) ResolveTextRefs(context.Context, int64, uiports.UITextRefTargets) ([]uiports.UITextRefRow, error) {
 	return nil, nil
 }
-func (s *stubUIRepo) ListBreadcrumbs(context.Context, ports.UIBreadcrumbQuery) ([]ports.UIBreadcrumbRow, error) {
+func (s *stubUIRepo) ListBreadcrumbs(context.Context, uiports.UIBreadcrumbQuery) ([]uiports.UIBreadcrumbRow, error) {
 	return nil, nil
 }
 func (s *stubUIRepo) GetSessionThreadReceipt(context.Context, int64, int64) (int64, error) {

@@ -7,8 +7,9 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 type forYouProjectAlertJSON = httpx.ForYouProjectAlertJSON
@@ -60,7 +61,7 @@ type forYouSections struct {
 	gatewayProposals []forYouGatewayProposalJSON
 }
 
-func (rt *Router) buildUIForYouJSON(ctx context.Context, actor domain.Actor, data ports.UIForYouData) forYouPayloadJSON {
+func (rt *Router) buildUIForYouJSON(ctx context.Context, actor domain.Actor, data uiports.UIForYouData) forYouPayloadJSON {
 	now := rt.deps.Clock.Now().UTC()
 	timer := httpx.StageTimerFromContext(ctx)
 	s := forYouSections{
@@ -123,7 +124,7 @@ func (rt *Router) loadForYouSimpleSections(ctx context.Context, userID int64, s 
 
 // forYouPayload assembles the For You payload: the lists, their badge count,
 // and the resolved references of the questions.
-func (rt *Router) forYouPayload(ctx context.Context, actor domain.Actor, data ports.UIForYouData, s *forYouSections) forYouPayloadJSON {
+func (rt *Router) forYouPayload(ctx context.Context, actor domain.Actor, data uiports.UIForYouData, s *forYouSections) forYouPayloadJSON {
 	badge := len(s.questions) + len(s.decks) + len(s.compactions) + len(s.joinRequests) +
 		len(s.handoffs) + len(s.permissions) + len(s.disconnections) + len(s.alerts) +
 		len(s.newLogins) + len(s.enrollments) + len(s.factorChanges) + len(s.pendingInvites) +
@@ -238,10 +239,43 @@ func (rt *Router) applyForYouSessionSpaces(ctx context.Context, userID int64, s 
 	}
 }
 
-func (rt *Router) loadForYouProjectAlerts(ctx context.Context, actor domain.Actor, data ports.UIForYouData, _ time.Time) []forYouProjectAlertJSON {
+type uiProjectAlertsAdapter struct {
+	svc *uiapp.Service
+}
+
+func toProjectsUIAlerts(alerts []uiports.UIProjectAlert) []projectshttp.UIProjectAlert {
+	out := make([]projectshttp.UIProjectAlert, len(alerts))
+	for i, a := range alerts {
+		out[i] = projectshttp.UIProjectAlert{
+			ID:             a.ID,
+			RepositoryID:   a.RepositoryID,
+			RepositoryKey:  a.RepositoryKey,
+			RepositoryName: a.RepositoryName,
+			Spaces:         a.Spaces,
+			AllSpaces:      a.AllSpaces,
+			Kind:           a.Kind,
+			BaseVersion:    a.BaseVersion,
+			NewVersion:     a.NewVersion,
+			ActorLabel:     a.ActorLabel,
+			Reason:         a.Reason,
+			CreatedAt:      a.CreatedAt,
+		}
+	}
+	return out
+}
+
+func (a uiProjectAlertsAdapter) ForYouProjectAlerts(ctx context.Context, actor domain.Actor) ([]projectshttp.UIProjectAlert, error) {
+	alerts, err := a.svc.ForYouProjectAlerts(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	return toProjectsUIAlerts(alerts), nil
+}
+
+func (rt *Router) loadForYouProjectAlerts(ctx context.Context, actor domain.Actor, data uiports.UIForYouData, _ time.Time) []forYouProjectAlertJSON {
 	var uiAlerts projectshttp.UIForYouAlertsLookup
 	if rt.deps.UI != nil {
-		uiAlerts = rt.deps.UI
+		uiAlerts = uiProjectAlertsAdapter{svc: rt.deps.UI}
 	}
-	return projectshttp.LoadForYouProjectAlerts(ctx, rt.deps.Projects, uiAlerts, actor, data)
+	return projectshttp.LoadForYouProjectAlerts(ctx, rt.deps.Projects, uiAlerts, actor, toProjectsUIAlerts(data.ProjectAlerts))
 }

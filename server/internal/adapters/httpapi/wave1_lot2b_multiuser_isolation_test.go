@@ -15,13 +15,13 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 )
 
 func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
@@ -75,7 +75,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 	})
 	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-w1-2b")
 	projSvc := newTestProjectsService(txMgr, projRepo, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-w1-2b")
+	uiSvc := testui.New(uiRepo, clk, "test-w1-2b")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	router := NewRouter(Dependencies{

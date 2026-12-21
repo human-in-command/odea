@@ -1423,15 +1423,6 @@ export interface Apiv3WelcomeWaiting {
   unread_threads: number;
 }
 
-/** Go: odea/server/internal/app.UISelfDoc */
-export interface AppUISelfDoc {
-  version: string;
-  api_version: string;
-  server_time: string;
-  capabilities: Record<string, Untyped> | null;
-  routes: Record<string, string> | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleMachineJSON */
 export interface AuthAdminConsoleMachineJSON {
   name: string;
@@ -9240,6 +9231,15 @@ export interface UiThreadSheetsPayload {
   shared_with_third_party?: boolean;
 }
 
+/** Go: odea/server/internal/app/ui.UISelfDoc */
+export interface UiUISelfDoc {
+  version: string;
+  api_version: string;
+  server_time: string;
+  capabilities: Record<string, Untyped> | null;
+  routes: Record<string, string> | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/httpx.UiUserPresence */
 export interface UiUserPresence {
   state: DomainHumanPresenceState;
@@ -9353,7 +9353,7 @@ export interface Routes {
   'GET /api/v3/projects/{repo_id}/{sub}': ListVersionsPayload | ProjectViewJSON;
   'GET /api/v3/pulse': SessionPulseResponseJSON;
   'GET /api/v3/requests/{message_id}': MessagingRequestDetailResponse;
-  'GET /api/v3/selfdoc': AppUISelfDoc;
+  'GET /api/v3/selfdoc': UiUISelfDoc;
   'GET /api/v3/services': ServicesPayload;
   'GET /api/v3/services/published': ServicesPayload;
   'GET /api/v3/sessions': SessionListSessionsResponseJSON;
@@ -9418,7 +9418,7 @@ export interface Routes {
   'GET /api/v3/ui/reconnects': UiReconnectsResponse;
   'GET /api/v3/ui/reconnects/{stream_id}': ReconnectViewJSON;
   'GET /api/v3/ui/requests/{message_id}': MessagingRequestDetailResponse;
-  'GET /api/v3/ui/selfdoc': AppUISelfDoc;
+  'GET /api/v3/ui/selfdoc': UiUISelfDoc;
   'GET /api/v3/ui/services': ServicesPayload;
   'GET /api/v3/ui/session': UiSessionResponse;
   'GET /api/v3/ui/sessions': SessionUiSessionsListResponse;

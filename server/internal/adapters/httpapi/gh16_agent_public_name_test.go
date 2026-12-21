@@ -12,7 +12,6 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
@@ -21,6 +20,7 @@ import (
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 	"strings"
 	"testing"
 	"time"
@@ -81,7 +81,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	})
 	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-gh16")
 	projSvc := newTestProjectsService(txMgr, projRepo, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-gh16")
+	uiSvc := testui.New(uiRepo, clk, "test-gh16")
 
 	router := NewRouter(Dependencies{
 		Version:          "test-gh16",

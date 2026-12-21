@@ -6,13 +6,13 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIRecentRepository = (*UIRepo)(nil)
+var _ uiports.UIRecentRepository = (*UIRepo)(nil)
 
 // ListSilentSessionCandidates returns open non-human session rows owned by userID in open non-archived threads.
-func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) ([]ports.UISilentCandidateRow, error) {
+func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) ([]uiports.UISilentCandidateRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 			SELECT t.id, t.subject, s.id, s.code, a.name || '@' || m.name, s.role,
 			       s.started_at,
@@ -63,9 +63,9 @@ func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) 
 	}
 	defer rows.Close()
 
-	out := make([]ports.UISilentCandidateRow, 0)
+	out := make([]uiports.UISilentCandidateRow, 0)
 	for rows.Next() {
-		var row ports.UISilentCandidateRow
+		var row uiports.UISilentCandidateRow
 		if err := rows.Scan(
 			&row.ThreadID, &row.Subject, &row.SessionID, &row.Code, &row.Handle, &row.Role,
 			&row.StartedAt, &row.JoinedAt, &row.LastMessageAt, &row.LastHumanAt, &row.WaitingHuman,
@@ -100,7 +100,7 @@ func (r *UIRepo) GetLastVisibleMessageID(ctx context.Context, userID int64) (int
 }
 
 // ListRecentMessages returns up to 200 visible non-deleted messages matching since or afterID.
-func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *time.Time, afterID *int64) ([]ports.UIRecentMessageRow, error) {
+func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *time.Time, afterID *int64) ([]uiports.UIRecentMessageRow, error) {
 	recentSelect := `
 		SELECT msg.id, msg.thread_id, msg.kind,
 		       COALESCE(a.id, 0),
@@ -142,10 +142,10 @@ func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *ti
 	}
 	defer rows.Close()
 
-	var list []ports.UIRecentMessageRow
+	var list []uiports.UIRecentMessageRow
 	for rows.Next() {
 		var (
-			row  ports.UIRecentMessageRow
+			row  uiports.UIRecentMessageRow
 			kind string
 		)
 		if err := rows.Scan(&row.ID, &row.ThreadID, &kind, &row.AgentID, &row.AuthorName, &row.Author, &row.AgentType, &row.External, &row.Code, &row.CreatedAt); err != nil {
@@ -158,7 +158,7 @@ func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *ti
 }
 
 // ListRecentDeliveries returns delivery receipts since the given cutoff for userID's sessions in visible threads.
-func (r *UIRepo) ListRecentDeliveries(ctx context.Context, userID int64, since time.Time) ([]ports.UIRecentDeliveryRow, error) {
+func (r *UIRepo) ListRecentDeliveries(ctx context.Context, userID int64, since time.Time) ([]uiports.UIRecentDeliveryRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.code, tr.thread_id, tr.received_upto, tr.received_at
 		FROM thread_receipts tr
@@ -177,9 +177,9 @@ func (r *UIRepo) ListRecentDeliveries(ctx context.Context, userID int64, since t
 	}
 	defer rows.Close()
 
-	out := make([]ports.UIRecentDeliveryRow, 0)
+	out := make([]uiports.UIRecentDeliveryRow, 0)
 	for rows.Next() {
-		var d ports.UIRecentDeliveryRow
+		var d uiports.UIRecentDeliveryRow
 		if err := rows.Scan(&d.SessionCode, &d.ThreadID, &d.Upto, &d.At); err == nil {
 			out = append(out, d)
 		}

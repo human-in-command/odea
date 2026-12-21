@@ -5,12 +5,12 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 var (
-	_ ports.MachineActionsRepository = (*fakeUIRepo)(nil)
-	_ ports.MachineActionsRepository = (*stubUIRepo)(nil)
+	_ uiports.MachineActionsRepository = (*fakeUIRepo)(nil)
+	_ uiports.MachineActionsRepository = (*stubUIRepo)(nil)
 )
 
 func (s *stubUIRepo) GetOwnedMachine(context.Context, int64, int64) (domain.Machine, error) {

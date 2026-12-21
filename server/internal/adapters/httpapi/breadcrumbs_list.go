@@ -10,7 +10,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
@@ -102,7 +102,7 @@ func parseBreadcrumbsLimit(r *http.Request) (int, error) {
 // listBreadcrumbs reads up to limit rows; one extra row means more pages.
 func (rt *Router) listBreadcrumbs(ctx context.Context, actor domain.Actor, afterID int64, limit int) (breadcrumbsPageResponse, error) {
 	page := breadcrumbsPageResponse{Items: []breadcrumbResponse{}}
-	rows, err := rt.deps.UI.ListBreadcrumbs(ctx, ports.UIBreadcrumbQuery{
+	rows, err := rt.deps.UI.ListBreadcrumbs(ctx, uiports.UIBreadcrumbQuery{
 		ForSession: actor.Kind == domain.ActorSession && actor.AgentID > 0,
 		AgentID:    actor.AgentID,
 		SessionID:  actor.SessionID,

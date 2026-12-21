@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 const (
@@ -141,7 +142,7 @@ func (rt *Router) loadRecentItems(ctx context.Context, actor domain.Actor, c rec
 }
 
 // recentItemOf shows a message; a foreign author keeps only a public name.
-func recentItemOf(row ports.UIRecentMessageRow, pubNames map[int64]domain.PublicAgentName) uiRecentItem {
+func recentItemOf(row uiports.UIRecentMessageRow, pubNames map[int64]domain.PublicAgentName) uiRecentItem {
 	ts := row.CreatedAt.UTC().Format(time.RFC3339Nano)
 	author := row.Author
 	item := uiRecentItem{

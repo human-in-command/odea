@@ -10,14 +10,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIAutoHandoffRepository = (*UIRepo)(nil)
+var _ uiports.UIAutoHandoffRepository = (*UIRepo)(nil)
 
 // GetAutoHandoffSettingsRow loads persisted auto-handoff and warm-hibernation columns for userID.
-func (r *UIRepo) GetAutoHandoffSettingsRow(ctx context.Context, userID int64) (ports.UIAutoHandoffSettingsRow, error) {
-	var row ports.UIAutoHandoffSettingsRow
+func (r *UIRepo) GetAutoHandoffSettingsRow(ctx context.Context, userID int64) (uiports.UIAutoHandoffSettingsRow, error) {
+	var row uiports.UIAutoHandoffSettingsRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT auto_successor, auto_successor_threshold, auto_switch_on_unavailable, wakeups_paused,
 		       warm_hibernate_enabled, warm_hibernate_idle_minutes, warm_hibernate_context_min,
@@ -31,9 +31,9 @@ func (r *UIRepo) GetAutoHandoffSettingsRow(ctx context.Context, userID int64) (p
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIAutoHandoffSettingsRow{}, domain.ErrNotFound
+			return uiports.UIAutoHandoffSettingsRow{}, domain.ErrNotFound
 		}
-		return ports.UIAutoHandoffSettingsRow{}, fmt.Errorf("read auto-handoff settings: %w", err)
+		return uiports.UIAutoHandoffSettingsRow{}, fmt.Errorf("read auto-handoff settings: %w", err)
 	}
 	return row, nil
 }
@@ -51,7 +51,7 @@ func (r *UIRepo) CountTodayAutoHandoffs(ctx context.Context, userID int64, daySt
 
 // buildAutoHandoffSettingsUpdate builds the UPDATE users statement carrying
 // exactly the fields the request provided, owner id last.
-func buildAutoHandoffSettingsUpdate(update ports.UIAutoHandoffSettingsUpdate, userID int64) (string, []any) {
+func buildAutoHandoffSettingsUpdate(update uiports.UIAutoHandoffSettingsUpdate, userID int64) (string, []any) {
 	var sets []string
 	var args []any
 	add := func(field string, val any) {
@@ -90,7 +90,7 @@ func buildAutoHandoffSettingsUpdate(update ports.UIAutoHandoffSettingsUpdate, us
 }
 
 // UpdateAutoHandoffSettings updates auto-handoff settings for userID outside a wakeup-pause transition.
-func (r *UIRepo) UpdateAutoHandoffSettings(ctx context.Context, userID int64, update ports.UIAutoHandoffSettingsUpdate) error {
+func (r *UIRepo) UpdateAutoHandoffSettings(ctx context.Context, userID int64, update uiports.UIAutoHandoffSettingsUpdate) error {
 	query, args := buildAutoHandoffSettingsUpdate(update, userID)
 	if _, err := r.q(ctx).Exec(ctx, query, args...); err != nil {
 		return fmt.Errorf("update auto-handoff settings: %w", err)
@@ -187,7 +187,7 @@ func (r *UIRepo) UpdateAutoHandoffSettingsWithWakeupResumeTx(
 	ctx context.Context,
 	userID int64,
 	nextPaused bool,
-	update ports.UIAutoHandoffSettingsUpdate,
+	update uiports.UIAutoHandoffSettingsUpdate,
 	now time.Time,
 	planResume func(overdue []domain.PausedWakeup) []domain.WakeupResumeAction,
 ) error {

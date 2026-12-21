@@ -16,12 +16,12 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 // TestTransitiveThreadActivityInListAndForYouPG17 verifies server-side direct
@@ -87,7 +87,7 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 		Content:       newTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
 		Projects:      newTestProjectsService(txMgr, projectsRepo, clk),
-		UI:            app.NewUIService(uiRepo, clk, "test"),
+		UI:            testui.New(uiRepo, clk, "test"),
 		PasskeyRPID:   "localhost",
 		PasskeyOrigin: "https://localhost",
 	})
@@ -476,7 +476,7 @@ func TestTransitiveWorkingNoSidewaysPG17(t *testing.T) {
 		Content:       newTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
 		Projects:      newTestProjectsService(txMgr, projectsRepo, clk),
-		UI:            app.NewUIService(uiRepo, clk, "test"),
+		UI:            testui.New(uiRepo, clk, "test"),
 		PasskeyRPID:   "localhost",
 		PasskeyOrigin: "https://localhost",
 	})

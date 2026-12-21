@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // The tests of this file prove that the typed permission cards write the same
@@ -54,7 +54,7 @@ func formerPermissionRequestCard(row uiPermissionRow) map[string]any {
 	}
 }
 
-func formerPermissionWaitCard(c ports.PermissionWaitCard, source string) map[string]any {
+func formerPermissionWaitCard(c uiports.PermissionWaitCard, source string) map[string]any {
 	card := map[string]any{
 		"type": domain.ActionTypePermissionWait, "source": source, "session_id": c.SessionID,
 		"handle": c.Handle, "agent_type": nullableString(c.AgentType), "repo": nullableString(c.Repo),
@@ -98,7 +98,7 @@ func TestPermissionRequestCardWire(t *testing.T) {
 func TestPermissionWaitCardWire(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC)
-	cards := []ports.PermissionWaitCard{
+	cards := []uiports.PermissionWaitCard{
 		{ID: 7, SessionID: 3, Key: "k", Tool: "Bash", Description: "d", Seen: true, RequestedAt: now,
 			Handle: "a@m", AgentType: "claude", Repo: "r", Machine: "m", SessionCode: "c", SessionRole: "Lead"},
 		{ID: 8, SessionID: 5, Key: "k2", RequestedAt: now},

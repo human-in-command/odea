@@ -17,15 +17,15 @@ import (
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
+	uiports "odea/server/internal/ports/ui"
 )
 
 type sseTargetsStubUIRepo struct {
-	ports.UIRepository
+	uiports.UIEventsRepository
 	ownerID *int64
 	teamID  *int64
 }
@@ -34,7 +34,7 @@ func (r *sseTargetsStubUIRepo) GetThreadEventTargets(_ context.Context, _ int64)
 	return r.ownerID, r.teamID, nil
 }
 
-func (r *sseTargetsStubUIRepo) ListThreadParticipantEventTargets(_ context.Context, _ int64) ([]ports.UIThreadParticipantEventTarget, error) {
+func (r *sseTargetsStubUIRepo) ListThreadParticipantEventTargets(_ context.Context, _ int64) ([]uiports.UIThreadParticipantEventTarget, error) {
 	return nil, nil
 }
 
@@ -47,7 +47,7 @@ func TestPublishUIEventSkipsTeamChannelWhenNil(t *testing.T) {
 	uiRepo := &sseTargetsStubUIRepo{ownerID: &owner, teamID: nil}
 	rt := &Router{deps: Dependencies{
 		Clock:    clk,
-		UI:       app.NewUIService(uiRepo, clk, "test"),
+		UI:       newTestUIService(uiRepo, clk, "test"),
 		EventBus: bus,
 	}}
 
@@ -132,7 +132,7 @@ func (r *remarkMaskStubMsgRepo) ResolvePublicAgentNames(_ context.Context, _ []i
 }
 
 type remarkMaskStubUIRepo struct {
-	ports.UIRepository
+	uiports.UIMachinesRepository
 }
 
 func (r *remarkMaskStubUIRepo) EnsureHumanAgent(_ context.Context, _ int64, userLogin string) (int64, string, error) {
@@ -174,7 +174,7 @@ func TestHandleRemarkResolutionMasksForeignAuthor(t *testing.T) {
 		Clock:     clk,
 		Messaging: newRemarkMaskMessagingService(&remarkMaskStubMsgRepo{}, clk),
 		Content:   contentSvc,
-		UI:        app.NewUIService(&remarkMaskStubUIRepo{}, clk, "test"),
+		UI:        newTestUIService(&remarkMaskStubUIRepo{}, clk, "test"),
 	}}
 
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "alice"}

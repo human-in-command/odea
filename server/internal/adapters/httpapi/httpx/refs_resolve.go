@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 // TextRefsResponse is the refs object of a response: the visible targets named
@@ -69,7 +68,7 @@ func (rd *ReadModel) ResolveTextRefs(ctx context.Context, actor domain.Actor, te
 		docIDs = []int64{}
 	}
 
-	found, err := rd.UI.ResolveTextRefs(ctx, actor.UserID, ports.UITextRefTargets{
+	found, err := rd.UI.ResolveTextRefs(ctx, actor.UserID, TextRefTargets{
 		ThreadIDs: threadIDs, MessageIDs: msgIDs, DocumentIDs: docIDs,
 	})
 	if err != nil {

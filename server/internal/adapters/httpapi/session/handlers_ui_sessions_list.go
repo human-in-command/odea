@@ -138,9 +138,9 @@ func (h *Handler) uiSessionSpacesFromSnapshot(ctx context.Context, userID int64,
 		return make(map[int64]domain.SpaceSet)
 	}
 	idx := h.deps.LoadProjectIndex(ctx, userID)
-	projRows := make([]ports.SessionProjectRow, 0, len(rows))
+	projRows := make([]httpx.SessionProjectRow, 0, len(rows))
 	for _, sr := range rows {
-		projRows = append(projRows, ports.SessionProjectRow{
+		projRows = append(projRows, httpx.SessionProjectRow{
 			SessionID:    sr.ID,
 			MachineOwner: userID,
 			Input: domain.SessionProjectInput{

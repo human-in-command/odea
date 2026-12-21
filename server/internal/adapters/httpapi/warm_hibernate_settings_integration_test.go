@@ -11,8 +11,8 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	"odea/server/internal/testui"
 )
 
 func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
@@ -39,7 +39,7 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 		SessionsLookup: sessRepo,
 		Gateways:       gwRepo,
 	}, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-warm-hibernate")
+	uiSvc := testui.New(uiRepo, clk, "test-warm-hibernate")
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{

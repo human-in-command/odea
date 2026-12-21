@@ -5,7 +5,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // forYouLoginJSON is an unseen sign-in from a new address. Fields follow the
@@ -36,7 +36,7 @@ type forYouFactorChangeJSON struct {
 }
 
 // mapForYouNewLogins maps unseen sign-ins from a new address.
-func mapForYouNewLogins(rows []ports.UIForYouLoginRow) []forYouLoginJSON {
+func mapForYouNewLogins(rows []uiports.UIForYouLoginRow) []forYouLoginJSON {
 	out := make([]forYouLoginJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouLoginJSON{
@@ -54,7 +54,7 @@ func mapForYouNewLogins(rows []ports.UIForYouLoginRow) []forYouLoginJSON {
 }
 
 // mapForYouFactorChanges maps unseen passkey additions and removals.
-func mapForYouFactorChanges(rows []ports.UIForYouFactorChangeRow) []forYouFactorChangeJSON {
+func mapForYouFactorChanges(rows []uiports.UIForYouFactorChangeRow) []forYouFactorChangeJSON {
 	out := make([]forYouFactorChangeJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouFactorChangeJSON{

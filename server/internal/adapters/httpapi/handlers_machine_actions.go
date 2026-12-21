@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 )
 
@@ -161,7 +161,7 @@ func (rt *Router) handleUISetMachineChoice(w http.ResponseWriter, r *http.Reques
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	res, err := rt.deps.UI.SetMachineChoice(r.Context(), actor, app.SetMachineChoiceParams{
+	res, err := rt.deps.UI.SetMachineChoice(r.Context(), actor, uiapp.SetMachineChoiceParams{
 		MachineID:     body.MachineID,
 		Kind:          body.Kind,
 		State:         body.State,

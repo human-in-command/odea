@@ -26,13 +26,13 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 )
 
 const samplePNGBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
@@ -190,7 +190,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-v3")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretRing)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-v3")
+	uiSvc := testui.New(uiRepo, clk, "test-v3")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:    "test-v3",

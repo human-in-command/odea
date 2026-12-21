@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIBootRepository = (*UIRepo)(nil)
+var _ uiports.UIBootRepository = (*UIRepo)(nil)
 
 // HasPasskeyFactors reports whether at least one passkey auth factor is registered.
 func (r *UIRepo) HasPasskeyFactors(ctx context.Context) (bool, error) {

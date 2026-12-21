@@ -16,12 +16,12 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 type quotasTestClock struct {
@@ -82,7 +82,7 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
-	uiSvc := app.NewUIService(uiRepo, clk, "test")
+	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral:     ephemeral,
@@ -438,7 +438,7 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
-	uiSvc := app.NewUIService(uiRepo, clk, "test")
+	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral:     ephemeral,
@@ -847,7 +847,7 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
-	uiSvc := app.NewUIService(uiRepo, clk, "test")
+	uiSvc := testui.New(uiRepo, clk, "test")
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,
 		Version:   "test", Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc,
@@ -1033,7 +1033,7 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
-	uiSvc := app.NewUIService(uiRepo, clk, "test")
+	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,

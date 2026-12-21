@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
@@ -17,9 +16,11 @@ import (
 	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
 	sessionapp "odea/server/internal/app/session"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // Dependencies groups all services and infrastructure hooks needed by the HTTP router.
@@ -42,7 +43,7 @@ type Dependencies struct {
 	Content          *contentapp.Service
 	Orchestration    *orchestrationapp.Service
 	Projects         *projectsapp.Service
-	UI               *app.UIService
+	UI               *uiapp.Service
 	Incidents        *incidentsapp.Service
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
@@ -154,6 +155,37 @@ func (a messagingReadAdapter) ListSessionListRows(ctx context.Context, sessionID
 	return out, nil
 }
 
+type uiReadAdapter struct {
+	*uiapp.Service
+}
+
+func (a uiReadAdapter) ResolveTextRefs(ctx context.Context, viewerUserID int64, targets httpx.TextRefTargets) ([]httpx.TextRefQueryRow, error) {
+	rows, err := a.Service.ResolveTextRefs(ctx, viewerUserID, uiports.UITextRefTargets{
+		ThreadIDs:   targets.ThreadIDs,
+		MessageIDs:  targets.MessageIDs,
+		DocumentIDs: targets.DocumentIDs,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]httpx.TextRefQueryRow, len(rows))
+	for i, r := range rows {
+		out[i] = httpx.TextRefQueryRow{
+			Kind:             r.Kind,
+			ID:               r.ID,
+			ThreadID:         r.ThreadID,
+			Title:            r.Title,
+			ThreadTitle:      r.ThreadTitle,
+			AuthorName:       r.AuthorName,
+			AgentType:        r.AgentType,
+			OwnerUserID:      r.OwnerUserID,
+			OwnerDisplayName: r.OwnerDisplayName,
+			CreatedAt:        r.CreatedAt,
+		}
+	}
+	return out, nil
+}
+
 // reads wires the shared read model to the services of the instance.
 func (rt *Router) reads() *httpx.ReadModel {
 	rd := &httpx.ReadModel{
@@ -169,7 +201,7 @@ func (rt *Router) reads() *httpx.ReadModel {
 		rd.Messaging = messagingReadAdapter{rt.deps.Messaging}
 	}
 	if ui := rt.deps.UI; ui != nil {
-		rd.UI = ui
+		rd.UI = uiReadAdapter{ui}
 		rd.LoadContexts = func(ctx context.Context, userID int64, threadIDs []int64) map[int64]httpx.ThreadContext {
 			return threadContextsFromApp(ui.LoadThreadContexts(ctx, userID, threadIDs))
 		}

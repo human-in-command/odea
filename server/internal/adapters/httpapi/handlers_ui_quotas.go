@@ -9,8 +9,8 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	sessionports "odea/server/internal/ports/session"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // quotaDedupEntry is the best deduplicated reading of one (account, scope, window).
@@ -51,7 +51,7 @@ func quotaAccountCaps(capsRaw []byte) quotaCaps {
 }
 
 // newQuotaAccountEntry builds the response entry of one scanned account row.
-func newQuotaAccountEntry(s ports.UIQuotaAccountRow, caps quotaCaps) *uiQuotaAccountItem {
+func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps quotaCaps) *uiQuotaAccountItem {
 	provLabel := httpx.ProviderDisplayLabel(s.Provider)
 	if pl := caps.ProviderLabel; strings.TrimSpace(pl) != "" {
 		provLabel = pl

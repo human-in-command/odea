@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
@@ -25,6 +24,7 @@ import (
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 )
 
 func TestStaticCSPHeaders(t *testing.T) {
@@ -169,7 +169,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	})
 	sessSvc := newTestSessionService(txMgr, sessRepo, ephem, clk, "test-sec-seal")
 	projSvc := newTestProjectsService(txMgr, projRepo, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-sec-seal")
+	uiSvc := testui.New(uiRepo, clk, "test-sec-seal")
 
 	rt := NewRouter(Dependencies{
 		Logger:        logger,

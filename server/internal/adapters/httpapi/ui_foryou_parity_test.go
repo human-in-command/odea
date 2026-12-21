@@ -8,7 +8,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 type forYouFixedClock struct {
@@ -33,8 +33,8 @@ func TestBuildUIForYouJSONPendingRequestParity(t *testing.T) {
 	startedAt := now.Add(-10 * time.Minute)
 	receivedAt := now.Add(-20 * time.Minute)
 
-	data := ports.UIForYouData{
-		PendingRequests: []ports.UIPendingRequest{
+	data := uiports.UIForYouData{
+		PendingRequests: []uiports.UIPendingRequest{
 			{
 				MessageID:         101,
 				ThreadID:          42,
@@ -72,7 +72,7 @@ func TestBuildUIForYouJSONPendingRequestParity(t *testing.T) {
 				ExpiresAt:   now.Add(10 * time.Minute),
 			},
 		},
-		ProjectAlerts: []ports.UIProjectAlert{
+		ProjectAlerts: []uiports.UIProjectAlert{
 			{
 				ID:             7,
 				RepositoryID:   9,

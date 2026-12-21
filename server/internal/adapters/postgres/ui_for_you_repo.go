@@ -6,43 +6,43 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-func (r *UIRepo) GetForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (ports.UIForYouData, error) {
+func (r *UIRepo) GetForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (uiports.UIForYouData, error) {
 	return r.getForYou(ctx, userID, platformAdmin, now, true)
 }
 
-func (r *UIRepo) GetForYouWithoutAlerts(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (ports.UIForYouData, error) {
+func (r *UIRepo) GetForYouWithoutAlerts(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (uiports.UIForYouData, error) {
 	return r.getForYou(ctx, userID, platformAdmin, now, false)
 }
 
 // ListForYouProjectAlerts loads only the open project alerts, for the fallback
 // used when ProjectsService cannot supply them.
-func (r *UIRepo) ListForYouProjectAlerts(ctx context.Context, userID int64) ([]ports.UIProjectAlert, error) {
+func (r *UIRepo) ListForYouProjectAlerts(ctx context.Context, userID int64) ([]uiports.UIProjectAlert, error) {
 	return r.loadForYouProjectAlerts(ctx, userID)
 }
 
-func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time, includeAlerts bool) (ports.UIForYouData, error) {
-	out := ports.UIForYouData{
-		PendingRequests:    make([]ports.UIPendingRequest, 0),
+func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time, includeAlerts bool) (uiports.UIForYouData, error) {
+	out := uiports.UIForYouData{
+		PendingRequests:    make([]uiports.UIPendingRequest, 0),
 		PendingEnrollments: make([]domain.Enrollment, 0),
-		ProjectAlerts:      make([]ports.UIProjectAlert, 0),
-		UnseenHandoffs:     make([]ports.UIUnseenHandoff, 0),
-		Drifts:             make([]ports.UIProjectDrift, 0),
+		ProjectAlerts:      make([]uiports.UIProjectAlert, 0),
+		UnseenHandoffs:     make([]uiports.UIUnseenHandoff, 0),
+		Drifts:             make([]uiports.UIProjectDrift, 0),
 	}
 
 	// The newcomer guide stays until an agent has replied to the user.
 	guide, err := r.loadNewcomerGuide(ctx, userID)
 	if err != nil {
-		return ports.UIForYouData{}, err
+		return uiports.UIForYouData{}, err
 	}
 	out.Guide = guide
 
 	// 1. Open requests targeting the user's human agents in visible open threads.
 	items, foreignReqs, foreignAgentIDs, err := r.loadForYouPendingRequests(ctx, userID)
 	if err != nil {
-		return ports.UIForYouData{}, err
+		return uiports.UIForYouData{}, err
 	}
 	out.PendingRequests = items
 	r.applyForYouPublicRequestNames(ctx, out.PendingRequests, foreignReqs, foreignAgentIDs, userID, now)
@@ -58,7 +58,7 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool
 	if platformAdmin {
 		enrollments, err := r.loadForYouPendingEnrollments(ctx, now)
 		if err != nil {
-			return ports.UIForYouData{}, err
+			return uiports.UIForYouData{}, err
 		}
 		out.PendingEnrollments = enrollments
 	}
@@ -67,7 +67,7 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool
 	if includeAlerts {
 		alerts, err := r.loadForYouProjectAlerts(ctx, userID)
 		if err != nil {
-			return ports.UIForYouData{}, err
+			return uiports.UIForYouData{}, err
 		}
 		out.ProjectAlerts = alerts
 	}
@@ -75,7 +75,7 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool
 	// 4. Unseen abandoned handoffs and silent completed handoffs for the user.
 	handoffs, err := r.loadForYouUnseenHandoffs(ctx, userID, now)
 	if err != nil {
-		return ports.UIForYouData{}, err
+		return uiports.UIForYouData{}, err
 	}
 	out.UnseenHandoffs = handoffs
 
@@ -83,7 +83,7 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool
 	if includeAlerts {
 		drifts, err := r.loadForYouProjectDrifts(ctx, userID)
 		if err != nil {
-			return ports.UIForYouData{}, err
+			return uiports.UIForYouData{}, err
 		}
 		out.Drifts = drifts
 	}
@@ -99,8 +99,8 @@ type forYouPendingReqMeta struct {
 	ownerName string
 }
 
-func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([]ports.UIPendingRequest, []forYouPendingReqMeta, []int64, error) {
-	items := make([]ports.UIPendingRequest, 0)
+func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([]uiports.UIPendingRequest, []forYouPendingReqMeta, []int64, error) {
+	items := make([]uiports.UIPendingRequest, 0)
 	reqRows, err := r.q(ctx).Query(ctx, `
 		SELECT DISTINCT ON (m.id)
 		       m.id, m.thread_id, t.subject, t.team_id,
@@ -157,7 +157,7 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 	var foreignAgentIDs []int64
 	for reqRows.Next() {
 		var (
-			item        ports.UIPendingRequest
+			item        uiports.UIPendingRequest
 			summary     *string
 			teamID      *int64
 			authorID    int64
@@ -198,7 +198,7 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 	return items, foreignReqs, foreignAgentIDs, nil
 }
 
-func (r *UIRepo) applyForYouPublicRequestNames(ctx context.Context, items []ports.UIPendingRequest, foreignReqs []forYouPendingReqMeta, foreignAgentIDs []int64, userID int64, now time.Time) {
+func (r *UIRepo) applyForYouPublicRequestNames(ctx context.Context, items []uiports.UIPendingRequest, foreignReqs []forYouPendingReqMeta, foreignAgentIDs []int64, userID int64, now time.Time) {
 	if len(foreignReqs) > 0 {
 		pubNames := resolvePublicAgentNames(ctx, r.q(ctx), foreignAgentIDs, nil)
 		var teamIDs []int64
@@ -275,8 +275,8 @@ func (r *UIRepo) loadForYouPendingEnrollments(ctx context.Context, now time.Time
 	return enrollments, nil
 }
 
-func (r *UIRepo) loadForYouProjectAlerts(ctx context.Context, userID int64) ([]ports.UIProjectAlert, error) {
-	alerts := make([]ports.UIProjectAlert, 0)
+func (r *UIRepo) loadForYouProjectAlerts(ctx context.Context, userID int64) ([]uiports.UIProjectAlert, error) {
+	alerts := make([]uiports.UIProjectAlert, 0)
 	alertRows, err := r.q(ctx).Query(ctx, `
 		SELECT a.id, a.repository_id, r.canonical_key, r.display_name,
 		       ARRAY(SELECT s.key FROM repository_spaces rs JOIN spaces s ON s.id = rs.space_id WHERE rs.repository_id = r.id ORDER BY s.key ASC),
@@ -294,7 +294,7 @@ func (r *UIRepo) loadForYouProjectAlerts(ctx context.Context, userID int64) ([]p
 	defer alertRows.Close()
 
 	for alertRows.Next() {
-		var item ports.UIProjectAlert
+		var item uiports.UIProjectAlert
 		if err := alertRows.Scan(
 			&item.ID, &item.RepositoryID, &item.RepositoryKey, &item.RepositoryName, &item.Spaces, &item.AllSpaces,
 			&item.Kind, &item.BaseVersion, &item.NewVersion, &item.ActorLabel,
@@ -386,9 +386,9 @@ const forYouUnseenHandoffsQuery = `
 		LIMIT $3
 `
 
-func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now time.Time) ([]ports.UIUnseenHandoff, error) {
+func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now time.Time) ([]uiports.UIUnseenHandoff, error) {
 	silentCutoff := now.UTC().Add(-time.Duration(domain.HandoffDefaultReturnDelayMins * float64(time.Minute)))
-	handoffs := make([]ports.UIUnseenHandoff, 0)
+	handoffs := make([]uiports.UIUnseenHandoff, 0)
 	handoffRows, err := r.q(ctx).Query(ctx, forYouUnseenHandoffsQuery, userID, silentCutoff, forYouUnseenHandoffsScanLimit)
 	if err != nil {
 		return nil, fmt.Errorf("query unseen handoffs: %w", err)
@@ -397,7 +397,7 @@ func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now
 
 	for handoffRows.Next() {
 		var (
-			item   ports.UIUnseenHandoff
+			item   uiports.UIUnseenHandoff
 			reason *string
 		)
 		if err := handoffRows.Scan(
@@ -436,8 +436,8 @@ func (r *UIRepo) loadForYouUnseenHandoffs(ctx context.Context, userID int64, now
 	return handoffs, nil
 }
 
-func (r *UIRepo) loadForYouProjectDrifts(ctx context.Context, userID int64) ([]ports.UIProjectDrift, error) {
-	drifts := make([]ports.UIProjectDrift, 0)
+func (r *UIRepo) loadForYouProjectDrifts(ctx context.Context, userID int64) ([]uiports.UIProjectDrift, error) {
+	drifts := make([]uiports.UIProjectDrift, 0)
 	driftRows, err := r.q(ctx).Query(ctx, `
 		SELECT d.id, d.repository_id, r.canonical_key, r.display_name,
 		       ARRAY(SELECT s.key FROM repository_spaces rs JOIN spaces s ON s.id = rs.space_id WHERE rs.repository_id = r.id ORDER BY s.key ASC),
@@ -456,7 +456,7 @@ func (r *UIRepo) loadForYouProjectDrifts(ctx context.Context, userID int64) ([]p
 	defer driftRows.Close()
 
 	for driftRows.Next() {
-		var item ports.UIProjectDrift
+		var item uiports.UIProjectDrift
 		if err := driftRows.Scan(
 			&item.ID, &item.RepositoryID, &item.RepositoryKey, &item.RepositoryName, &item.Spaces, &item.AllSpaces,
 			&item.MachineID, &item.MachineName, &item.Kind, &item.Subject,

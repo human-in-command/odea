@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIOverviewSessionsRepository = (*UIRepo)(nil)
+var _ uiports.UIOverviewSessionsRepository = (*UIRepo)(nil)
 
 // GetOverviewFirstMessageAt returns the timestamp of the earliest non-system message visible to userID.
 func (r *UIRepo) GetOverviewFirstMessageAt(ctx context.Context, userID int64) (*time.Time, error) {
@@ -34,7 +34,7 @@ func (r *UIRepo) GetOverviewFirstMessageAt(ctx context.Context, userID int64) (*
 }
 
 // ListOverviewWindowSeriesBuckets returns per-bucket non-system message counts for the overview timeline.
-func (r *UIRepo) ListOverviewWindowSeriesBuckets(ctx context.Context, userID int64, windowStart time.Time, buckets, bucketMin int) ([]ports.UIOverviewSeriesBucket, error) {
+func (r *UIRepo) ListOverviewWindowSeriesBuckets(ctx context.Context, userID int64, windowStart time.Time, buckets, bucketMin int) ([]uiports.UIOverviewSeriesBucket, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 	SELECT LEAST($3::int - 1, GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (m.created_at - $2::timestamptz)) / ($4::double precision * 60.0))::int)) AS bucket,
 	       COUNT(*)
@@ -50,9 +50,9 @@ func (r *UIRepo) ListOverviewWindowSeriesBuckets(ctx context.Context, userID int
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewSeriesBucket
+	var out []uiports.UIOverviewSeriesBucket
 	for rows.Next() {
-		var b ports.UIOverviewSeriesBucket
+		var b uiports.UIOverviewSeriesBucket
 		if err := rows.Scan(&b.Bucket, &b.Count); err == nil {
 			out = append(out, b)
 		}
@@ -61,16 +61,16 @@ func (r *UIRepo) ListOverviewWindowSeriesBuckets(ctx context.Context, userID int
 }
 
 // ListRepoColorSlots returns repository color slots and optional custom colors owned by userID.
-func (r *UIRepo) ListRepoColorSlots(ctx context.Context, userID int64) ([]ports.UIRepoColorSlot, error) {
+func (r *UIRepo) ListRepoColorSlots(ctx context.Context, userID int64) ([]uiports.UIRepoColorSlot, error) {
 	rows, err := r.q(ctx).Query(ctx, `SELECT repo, slot, color FROM repo_colors WHERE owner_user_id = $1`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("list repo color slots: %w", err)
 	}
 	defer rows.Close()
 
-	var out []ports.UIRepoColorSlot
+	var out []uiports.UIRepoColorSlot
 	for rows.Next() {
-		var s ports.UIRepoColorSlot
+		var s uiports.UIRepoColorSlot
 		if err := rows.Scan(&s.Repo, &s.Slot, &s.Color); err == nil {
 			out = append(out, s)
 		}
@@ -79,17 +79,17 @@ func (r *UIRepo) ListRepoColorSlots(ctx context.Context, userID int64) ([]ports.
 }
 
 // ListOverviewSessions returns the visible session rows for the Network overview window.
-func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, presenceCut, windowStart time.Time, allTime bool) ([]ports.UIOverviewSessionRow, error) {
+func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, presenceCut, windowStart time.Time, allTime bool) ([]uiports.UIOverviewSessionRow, error) {
 	rows, err := r.q(ctx).Query(ctx, uiOverviewSessionsSQL(), userID, now, presenceCut, windowStart, allTime)
 	if err != nil {
 		return nil, fmt.Errorf("list overview sessions: %w", err)
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewSessionRow
+	var out []uiports.UIOverviewSessionRow
 	for rows.Next() {
 		var (
-			sr       ports.UIOverviewSessionRow
+			sr       uiports.UIOverviewSessionRow
 			wakeMode string
 		)
 		if err := rows.Scan(
@@ -110,7 +110,7 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 }
 
 // ListOverviewSessionAncestors returns the recursive relaunch_of lineage for sessionIDs.
-func (r *UIRepo) ListOverviewSessionAncestors(ctx context.Context, sessionIDs []int64) ([]ports.UIOverviewSessionAncestor, error) {
+func (r *UIRepo) ListOverviewSessionAncestors(ctx context.Context, sessionIDs []int64) ([]uiports.UIOverviewSessionAncestor, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
@@ -127,9 +127,9 @@ func (r *UIRepo) ListOverviewSessionAncestors(ctx context.Context, sessionIDs []
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewSessionAncestor
+	var out []uiports.UIOverviewSessionAncestor
 	for rows.Next() {
-		var a ports.UIOverviewSessionAncestor
+		var a uiports.UIOverviewSessionAncestor
 		if rows.Scan(&a.ID, &a.Code, &a.RelaunchOf) == nil {
 			out = append(out, a)
 		}
@@ -138,7 +138,7 @@ func (r *UIRepo) ListOverviewSessionAncestors(ctx context.Context, sessionIDs []
 }
 
 // ListOverviewSessionThreadCounts returns per-session message counts in threads visible to userID.
-func (r *UIRepo) ListOverviewSessionThreadCounts(ctx context.Context, userID int64, sessionIDs []int64, windowStart, recentCutoff time.Time, allTime bool) ([]ports.UIOverviewSessionThreadCountRow, error) {
+func (r *UIRepo) ListOverviewSessionThreadCounts(ctx context.Context, userID int64, sessionIDs []int64, windowStart, recentCutoff time.Time, allTime bool) ([]uiports.UIOverviewSessionThreadCountRow, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
@@ -163,9 +163,9 @@ func (r *UIRepo) ListOverviewSessionThreadCounts(ctx context.Context, userID int
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewSessionThreadCountRow
+	var out []uiports.UIOverviewSessionThreadCountRow
 	for rows.Next() {
-		var row ports.UIOverviewSessionThreadCountRow
+		var row uiports.UIOverviewSessionThreadCountRow
 		if rows.Scan(&row.SessionID, &row.ThreadID, &row.Count, &row.Recent) == nil {
 			out = append(out, row)
 		}
@@ -174,7 +174,7 @@ func (r *UIRepo) ListOverviewSessionThreadCounts(ctx context.Context, userID int
 }
 
 // ListOverviewHumans returns human agents owned by userID.
-func (r *UIRepo) ListOverviewHumans(ctx context.Context, userID int64) ([]ports.UIOverviewHumanRow, error) {
+func (r *UIRepo) ListOverviewHumans(ctx context.Context, userID int64) ([]uiports.UIOverviewHumanRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT a.id, CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END, a.name, m.name, COALESCE(NULLIF(a.repo, ''), 'aucun'), a.last_seen_at
 		FROM agents a
@@ -187,9 +187,9 @@ func (r *UIRepo) ListOverviewHumans(ctx context.Context, userID int64) ([]ports.
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewHumanRow
+	var out []uiports.UIOverviewHumanRow
 	for rows.Next() {
-		var hr ports.UIOverviewHumanRow
+		var hr uiports.UIOverviewHumanRow
 		if err := rows.Scan(&hr.AgentID, &hr.Handle, &hr.Name, &hr.Machine, &hr.Repo, &hr.LastSeen); err == nil {
 			out = append(out, hr)
 		}
@@ -198,7 +198,7 @@ func (r *UIRepo) ListOverviewHumans(ctx context.Context, userID int64) ([]ports.
 }
 
 // ListOverviewHumanThreadCounts returns per-thread message counts for human agents in the window.
-func (r *UIRepo) ListOverviewHumanThreadCounts(ctx context.Context, agentIDs []int64, windowStart, recentCutoff time.Time) ([]ports.UIOverviewAgentThreadCountRow, error) {
+func (r *UIRepo) ListOverviewHumanThreadCounts(ctx context.Context, agentIDs []int64, windowStart, recentCutoff time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
 	}
@@ -217,9 +217,9 @@ func (r *UIRepo) ListOverviewHumanThreadCounts(ctx context.Context, agentIDs []i
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewAgentThreadCountRow
+	var out []uiports.UIOverviewAgentThreadCountRow
 	for rows.Next() {
-		var row ports.UIOverviewAgentThreadCountRow
+		var row uiports.UIOverviewAgentThreadCountRow
 		if rows.Scan(&row.AgentID, &row.ThreadID, &row.Count, &row.Recent) == nil {
 			out = append(out, row)
 		}
@@ -228,7 +228,7 @@ func (r *UIRepo) ListOverviewHumanThreadCounts(ctx context.Context, agentIDs []i
 }
 
 // ListOverviewActiveGuests returns active guest gateway rows in threads visible to userID.
-func (r *UIRepo) ListOverviewActiveGuests(ctx context.Context, userID int64) ([]ports.UIOverviewGuestRow, error) {
+func (r *UIRepo) ListOverviewActiveGuests(ctx context.Context, userID int64) ([]uiports.UIOverviewGuestRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT g.agent_id, a.name || '@' || m.name, a.name, m.name, g.name, g.thread_id,
 		       a.last_seen_at, g.last_seen_at, g.previous_call_at, COALESCE(g.read_up_to, 0)
@@ -245,9 +245,9 @@ func (r *UIRepo) ListOverviewActiveGuests(ctx context.Context, userID int64) ([]
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewGuestRow
+	var out []uiports.UIOverviewGuestRow
 	for rows.Next() {
-		var row ports.UIOverviewGuestRow
+		var row uiports.UIOverviewGuestRow
 		if err := rows.Scan(
 			&row.AgentID, &row.Handle, &row.Name, &row.Machine, &row.DisplayName, &row.ThreadID,
 			&row.AgentLastSeenAt, &row.GatewayLastSeenAt, &row.PreviousCallAt, &row.ReadUpTo,
@@ -259,7 +259,7 @@ func (r *UIRepo) ListOverviewActiveGuests(ctx context.Context, userID int64) ([]
 }
 
 // ListHumanThreadParticipations returns current thread_participants pairs for human agentIDs.
-func (r *UIRepo) ListHumanThreadParticipations(ctx context.Context, agentIDs []int64) ([]ports.UIHumanThreadParticipation, error) {
+func (r *UIRepo) ListHumanThreadParticipations(ctx context.Context, agentIDs []int64) ([]uiports.UIHumanThreadParticipation, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
 	}
@@ -273,9 +273,9 @@ func (r *UIRepo) ListHumanThreadParticipations(ctx context.Context, agentIDs []i
 	}
 	defer rows.Close()
 
-	var out []ports.UIHumanThreadParticipation
+	var out []uiports.UIHumanThreadParticipation
 	for rows.Next() {
-		var p ports.UIHumanThreadParticipation
+		var p uiports.UIHumanThreadParticipation
 		if rows.Scan(&p.AgentID, &p.ThreadID) == nil {
 			out = append(out, p)
 		}
@@ -287,7 +287,7 @@ func (r *UIRepo) ListHumanThreadParticipations(ctx context.Context, agentIDs []i
 }
 
 // ListOverviewGuestVolumes returns message counts for (agent_id, thread_id) guest pairs in the window.
-func (r *UIRepo) ListOverviewGuestVolumes(ctx context.Context, agentIDs, threadIDs []int64, windowStart, recentCutoff time.Time) ([]ports.UIOverviewAgentThreadCountRow, error) {
+func (r *UIRepo) ListOverviewGuestVolumes(ctx context.Context, agentIDs, threadIDs []int64, windowStart, recentCutoff time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
 	if len(agentIDs) == 0 || len(agentIDs) != len(threadIDs) {
 		return nil, nil
 	}
@@ -307,9 +307,9 @@ func (r *UIRepo) ListOverviewGuestVolumes(ctx context.Context, agentIDs, threadI
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewAgentThreadCountRow
+	var out []uiports.UIOverviewAgentThreadCountRow
 	for rows.Next() {
-		var row ports.UIOverviewAgentThreadCountRow
+		var row uiports.UIOverviewAgentThreadCountRow
 		if rows.Scan(&row.AgentID, &row.ThreadID, &row.Count, &row.Recent) == nil {
 			out = append(out, row)
 		}

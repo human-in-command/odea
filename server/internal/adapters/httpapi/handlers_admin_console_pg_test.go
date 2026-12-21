@@ -14,10 +14,10 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
+	"odea/server/internal/testui"
 )
 
 // End-to-end sealing of the cloisonned /admin console overview against a real
@@ -66,7 +66,7 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test-admin-console")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
-	uiSvc := app.NewUIService(postgres.NewUIRepo(pool), clk, "test")
+	uiSvc := testui.New(postgres.NewUIRepo(pool), clk, "test")
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Version:    "test-admin-console",

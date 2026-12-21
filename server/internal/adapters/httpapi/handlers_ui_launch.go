@@ -11,7 +11,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 type launchOfferJSON struct {
@@ -126,7 +126,7 @@ func (rt *Router) queryLaunchOffers(ctx context.Context, userID int64) ([]launch
 
 // launchMachinesWithoutOffer names each connected machine that offers no
 // launch and what it still lacks (#1039), in machine order.
-func launchMachinesWithoutOffer(machines []ports.LaunchMachineRow, offers []launchOfferJSON, now time.Time) []launchMachineBlockerJSON {
+func launchMachinesWithoutOffer(machines []uiports.LaunchMachineRow, offers []launchOfferJSON, now time.Time) []launchMachineBlockerJSON {
 	withOffer := make(map[string]bool, len(offers))
 	for _, o := range offers {
 		withOffer[o.Machine] = true
@@ -144,7 +144,7 @@ func launchMachinesWithoutOffer(machines []ports.LaunchMachineRow, offers []laun
 	return out
 }
 
-func buildLaunchInventoryFilters(choices []ports.LaunchInventoryChoice) (map[int64]domain.ToolDecisions, map[int64]map[string]bool, map[int64][]string) {
+func buildLaunchInventoryFilters(choices []uiports.LaunchInventoryChoice) (map[int64]domain.ToolDecisions, map[int64]map[string]bool, map[int64][]string) {
 	toolChoices := make(map[int64][]domain.InventoryChoice)
 	excludedRepos := make(map[int64]map[string]bool)
 	confirmedRepos := make(map[int64][]string)

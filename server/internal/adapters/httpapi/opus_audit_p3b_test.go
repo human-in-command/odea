@@ -17,7 +17,6 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
@@ -25,6 +24,7 @@ import (
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 func TestOpusAuditP3BFixesIntegration(t *testing.T) {
@@ -81,7 +81,7 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test")
+	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral:     ephemeral,

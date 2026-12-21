@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIAvailabilitiesWriteRepository = (*UIRepo)(nil)
+var _ uiports.UIAvailabilitiesWriteRepository = (*UIRepo)(nil)
 
 func formatAvailabilityExpiryPtr(t *time.Time) any {
 	if t == nil {
@@ -22,8 +22,8 @@ func formatAvailabilityExpiryPtr(t *time.Time) any {
 }
 
 // ResolveOwnedAgentByID resolves a non-human agent owned by userID by its numeric ID.
-func (r *UIRepo) ResolveOwnedAgentByID(ctx context.Context, userID, agentID int64) (ports.UIOwnedAgentRow, error) {
-	var out ports.UIOwnedAgentRow
+func (r *UIRepo) ResolveOwnedAgentByID(ctx context.Context, userID, agentID int64) (uiports.UIOwnedAgentRow, error) {
+	var out uiports.UIOwnedAgentRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT a.id, a.name, m.name
 		FROM agents a
@@ -32,16 +32,16 @@ func (r *UIRepo) ResolveOwnedAgentByID(ctx context.Context, userID, agentID int6
 	`, agentID, userID).Scan(&out.ID, &out.Name, &out.MachineName)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIOwnedAgentRow{}, domain.ErrNotFound
+			return uiports.UIOwnedAgentRow{}, domain.ErrNotFound
 		}
-		return ports.UIOwnedAgentRow{}, fmt.Errorf("resolve agent %d: %w", agentID, err)
+		return uiports.UIOwnedAgentRow{}, fmt.Errorf("resolve agent %d: %w", agentID, err)
 	}
 	return out, nil
 }
 
 // ResolveOwnedAgentByHandle resolves a non-human agent owned by userID by agent name and machine name.
-func (r *UIRepo) ResolveOwnedAgentByHandle(ctx context.Context, userID int64, agentName, machineName string) (ports.UIOwnedAgentRow, error) {
-	var out ports.UIOwnedAgentRow
+func (r *UIRepo) ResolveOwnedAgentByHandle(ctx context.Context, userID int64, agentName, machineName string) (uiports.UIOwnedAgentRow, error) {
+	var out uiports.UIOwnedAgentRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT a.id, a.name, m.name
 		FROM agents a
@@ -50,15 +50,15 @@ func (r *UIRepo) ResolveOwnedAgentByHandle(ctx context.Context, userID int64, ag
 	`, agentName, machineName, userID).Scan(&out.ID, &out.Name, &out.MachineName)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIOwnedAgentRow{}, domain.ErrNotFound
+			return uiports.UIOwnedAgentRow{}, domain.ErrNotFound
 		}
-		return ports.UIOwnedAgentRow{}, fmt.Errorf("resolve agent %s@%s: %w", agentName, machineName, err)
+		return uiports.UIOwnedAgentRow{}, fmt.Errorf("resolve agent %s@%s: %w", agentName, machineName, err)
 	}
 	return out, nil
 }
 
 // ListOpenSessionsForAgent returns all non-ended sessions belonging to an agent ordered newest-first.
-func (r *UIRepo) ListOpenSessionsForAgent(ctx context.Context, agentID int64) ([]ports.UIOpenAgentSessionRow, error) {
+func (r *UIRepo) ListOpenSessionsForAgent(ctx context.Context, agentID int64) ([]uiports.UIOpenAgentSessionRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, code, COALESCE(role, '')
 		FROM sessions
@@ -70,9 +70,9 @@ func (r *UIRepo) ListOpenSessionsForAgent(ctx context.Context, agentID int64) ([
 	}
 	defer rows.Close()
 
-	out := make([]ports.UIOpenAgentSessionRow, 0)
+	out := make([]uiports.UIOpenAgentSessionRow, 0)
 	for rows.Next() {
-		var row ports.UIOpenAgentSessionRow
+		var row uiports.UIOpenAgentSessionRow
 		if err := rows.Scan(&row.ID, &row.Code, &row.Role); err != nil {
 			return nil, fmt.Errorf("scan session: %w", err)
 		}
@@ -115,8 +115,8 @@ func (r *UIRepo) HasActiveAvailability(ctx context.Context, agentID, teamID int6
 }
 
 // GetAvailabilityForMutation loads an active availability authorized for mutation by userID.
-func (r *UIRepo) GetAvailabilityForMutation(ctx context.Context, userID, availabilityID int64) (ports.UIAvailabilityMutationRow, error) {
-	var out ports.UIAvailabilityMutationRow
+func (r *UIRepo) GetAvailabilityForMutation(ctx context.Context, userID, availabilityID int64) (uiports.UIAvailabilityMutationRow, error) {
+	var out uiports.UIAvailabilityMutationRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT av.agent_id, av.team_id, av.direction, av.expires_at, av.liaison_session_id
 		FROM availabilities av
@@ -126,16 +126,16 @@ func (r *UIRepo) GetAvailabilityForMutation(ctx context.Context, userID, availab
 	`, availabilityID, userID).Scan(&out.AgentID, &out.TeamID, &out.Direction, &out.ExpiresAt, &out.LiaisonSessionID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIAvailabilityMutationRow{}, domain.ErrNotFound
+			return uiports.UIAvailabilityMutationRow{}, domain.ErrNotFound
 		}
-		return ports.UIAvailabilityMutationRow{}, fmt.Errorf("load availability %d: %w", availabilityID, err)
+		return uiports.UIAvailabilityMutationRow{}, fmt.Errorf("load availability %d: %w", availabilityID, err)
 	}
 	return out, nil
 }
 
 // GetLiaisonLaunchContext loads agent, machine, team, organization, and owner display details for liaison spawn.
-func (r *UIRepo) GetLiaisonLaunchContext(ctx context.Context, userID, agentID, teamID int64) (ports.UILiaisonLaunchContextRow, error) {
-	var out ports.UILiaisonLaunchContextRow
+func (r *UIRepo) GetLiaisonLaunchContext(ctx context.Context, userID, agentID, teamID int64) (uiports.UILiaisonLaunchContextRow, error) {
+	var out uiports.UILiaisonLaunchContextRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT a.name, a.agent_type, COALESCE(a.repo, ''), m.name, m.retired_at
 		FROM agents a
@@ -144,9 +144,9 @@ func (r *UIRepo) GetLiaisonLaunchContext(ctx context.Context, userID, agentID, t
 	`, agentID, userID).Scan(&out.AgentName, &out.AgentType, &out.AgentRepo, &out.MachineName, &out.MachineRetiredAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UILiaisonLaunchContextRow{}, domain.ErrNotFound
+			return uiports.UILiaisonLaunchContextRow{}, domain.ErrNotFound
 		}
-		return ports.UILiaisonLaunchContextRow{}, fmt.Errorf("load agent %d for liaison launch: %w", agentID, err)
+		return uiports.UILiaisonLaunchContextRow{}, fmt.Errorf("load agent %d for liaison launch: %w", agentID, err)
 	}
 	if err := r.q(ctx).QueryRow(ctx, `
 		SELECT tm.name, COALESCE(o.name, '')
@@ -154,14 +154,14 @@ func (r *UIRepo) GetLiaisonLaunchContext(ctx context.Context, userID, agentID, t
 		LEFT JOIN organizations o ON o.id = tm.organization_id
 		WHERE tm.id = $1
 	`, teamID).Scan(&out.TeamName, &out.OrgName); err != nil {
-		return ports.UILiaisonLaunchContextRow{}, fmt.Errorf("load team %d for liaison launch: %w", teamID, err)
+		return uiports.UILiaisonLaunchContextRow{}, fmt.Errorf("load team %d for liaison launch: %w", teamID, err)
 	}
 	_ = r.q(ctx).QueryRow(ctx, `SELECT COALESCE(display_name, name) FROM users WHERE id = $1`, userID).Scan(&out.OwnerDisplayName)
 	return out, nil
 }
 
 // CreateAvailabilityTx inserts a new availability and records an availability.grant audit entry.
-func (r *UIRepo) CreateAvailabilityTx(ctx context.Context, p ports.CreateAvailabilityTxParams) (int64, error) {
+func (r *UIRepo) CreateAvailabilityTx(ctx context.Context, p uiports.CreateAvailabilityTxParams) (int64, error) {
 	var avID int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		err := r.q(txCtx).QueryRow(txCtx, `
@@ -188,7 +188,7 @@ func (r *UIRepo) CreateAvailabilityTx(ctx context.Context, p ports.CreateAvailab
 }
 
 // UpdateAvailabilityTx updates an active availability and records an availability.update audit entry.
-func (r *UIRepo) UpdateAvailabilityTx(ctx context.Context, p ports.UpdateAvailabilityTxParams) error {
+func (r *UIRepo) UpdateAvailabilityTx(ctx context.Context, p uiports.UpdateAvailabilityTxParams) error {
 	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		if _, err := r.q(txCtx).Exec(txCtx, `
 			UPDATE availabilities
@@ -214,7 +214,7 @@ func (r *UIRepo) UpdateAvailabilityTx(ctx context.Context, p ports.UpdateAvailab
 }
 
 // RevokeAvailabilityTx revokes an availability, releases takes, removes team thread participations, announces withdrawals, and audits.
-func (r *UIRepo) RevokeAvailabilityTx(ctx context.Context, p ports.RevokeAvailabilityTxParams) ([]int64, error) {
+func (r *UIRepo) RevokeAvailabilityTx(ctx context.Context, p uiports.RevokeAvailabilityTxParams) ([]int64, error) {
 	var threadsLeft []int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)

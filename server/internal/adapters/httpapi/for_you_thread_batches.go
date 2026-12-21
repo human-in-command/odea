@@ -6,7 +6,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // lastVisibleMessage is the latest message of a thread a reader would see.
@@ -36,7 +36,7 @@ func (rt *Router) loadNextWakeups(ctx context.Context, ids []int64, into map[int
 
 // isForeignNamed tells that the author is a non-human, non-guest agent of
 // another owner: the viewer sees a public name instead.
-func isForeignNamedLastVisible(r ports.UIForYouLastVisibleRow, viewerID int64) bool {
+func isForeignNamedLastVisible(r uiports.UIForYouLastVisibleRow, viewerID int64) bool {
 	return r.Author != nil && r.AgentID > 0 && httpx.IsForeignOwner(viewerID, r.OwnerUserID) &&
 		!httpx.IsHumanAgentType(r.AgentType) && !domain.IsGuestAgentType(r.AgentType)
 }
@@ -94,7 +94,7 @@ func (rt *Router) loadThreadExcerpts(ctx context.Context, actor domain.Actor, id
 }
 
 // excerptOf shows a message excerpt; a foreign agent keeps only a public name.
-func excerptOf(r ports.UIForYouExcerptRow, viewerID int64, pub map[int64]domain.PublicAgentName) forYouExcerpt {
+func excerptOf(r uiports.UIForYouExcerptRow, viewerID int64, pub map[int64]domain.PublicAgentName) forYouExcerpt {
 	isForeign := httpx.IsForeignOwner(viewerID, r.OwnerUserID)
 	isGuest := httpx.IsGatewayParticipant(r.AgentType, "", r.Author)
 	out := forYouExcerpt{

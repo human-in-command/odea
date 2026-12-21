@@ -5,13 +5,13 @@ import (
 	"fmt"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIForYouThreadsRepository = (*UIRepo)(nil)
+var _ uiports.UIForYouThreadsRepository = (*UIRepo)(nil)
 
 // ListForYouCompactions returns up to 50 open compaction actions for userID's active sessions.
-func (r *UIRepo) ListForYouCompactions(ctx context.Context, userID int64) ([]ports.UIForYouCompactionRow, error) {
+func (r *UIRepo) ListForYouCompactions(ctx context.Context, userID int64) ([]uiports.UIForYouCompactionRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT act.id, act.type, act.state, act.requested_at, act.requester_handle, act.parameters,
 		       s.id, s.code, s.role, a.name || '@' || m.name,
@@ -34,10 +34,10 @@ func (r *UIRepo) ListForYouCompactions(ctx context.Context, userID int64) ([]por
 	}
 	defer rows.Close()
 
-	var list []ports.UIForYouCompactionRow
+	var list []uiports.UIForYouCompactionRow
 	for rows.Next() {
 		var (
-			row      ports.UIForYouCompactionRow
+			row      uiports.UIForYouCompactionRow
 			actState string
 		)
 		if err := rows.Scan(
@@ -55,7 +55,7 @@ func (r *UIRepo) ListForYouCompactions(ctx context.Context, userID int64) ([]por
 }
 
 // ListForYouContextSessions returns up to 200 active sessions with measured context usage for userID.
-func (r *UIRepo) ListForYouContextSessions(ctx context.Context, userID int64) ([]ports.UIForYouContextSessionRow, error) {
+func (r *UIRepo) ListForYouContextSessions(ctx context.Context, userID int64) ([]uiports.UIForYouContextSessionRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.id, s.code, s.role, a.name || '@' || m.name, a.agent_type, `+uiSessionRepoSQLExpr("''")+`,
 		       m.id, s.model, s.last_seen_at,
@@ -74,9 +74,9 @@ func (r *UIRepo) ListForYouContextSessions(ctx context.Context, userID int64) ([
 	}
 	defer rows.Close()
 
-	var list []ports.UIForYouContextSessionRow
+	var list []uiports.UIForYouContextSessionRow
 	for rows.Next() {
-		var row ports.UIForYouContextSessionRow
+		var row uiports.UIForYouContextSessionRow
 		if err := rows.Scan(
 			&row.SessionID, &row.SessionCode, &row.SessionRole, &row.Handle, &row.Measure.AgentType, &row.Repo,
 			&row.Measure.MachineID, &row.Measure.Model, &row.Measure.LastSeenAt,
@@ -90,8 +90,8 @@ func (r *UIRepo) ListForYouContextSessions(ctx context.Context, userID int64) ([
 }
 
 // ListForYouNextWakeups returns the next active wakeup keyed by thread ID.
-func (r *UIRepo) ListForYouNextWakeups(ctx context.Context, threadIDs []int64) (map[int64]ports.UIForYouNextWakeupRow, error) {
-	out := make(map[int64]ports.UIForYouNextWakeupRow)
+func (r *UIRepo) ListForYouNextWakeups(ctx context.Context, threadIDs []int64) (map[int64]uiports.UIForYouNextWakeupRow, error) {
+	out := make(map[int64]uiports.UIForYouNextWakeupRow)
 	if len(threadIDs) == 0 {
 		return out, nil
 	}
@@ -108,7 +108,7 @@ func (r *UIRepo) ListForYouNextWakeups(ctx context.Context, threadIDs []int64) (
 	defer rows.Close()
 	for rows.Next() {
 		var tid int64
-		var w ports.UIForYouNextWakeupRow
+		var w uiports.UIForYouNextWakeupRow
 		if rows.Scan(&tid, &w.At, &w.Body, &w.Recurring) == nil {
 			out[tid] = w
 		}
@@ -117,7 +117,7 @@ func (r *UIRepo) ListForYouNextWakeups(ctx context.Context, threadIDs []int64) (
 }
 
 // ListForYouLastVisibleMessages returns the latest visible message row for each thread ID.
-func (r *UIRepo) ListForYouLastVisibleMessages(ctx context.Context, threadIDs []int64) ([]ports.UIForYouLastVisibleRow, error) {
+func (r *UIRepo) ListForYouLastVisibleMessages(ctx context.Context, threadIDs []int64) ([]uiports.UIForYouLastVisibleRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
@@ -155,10 +155,10 @@ func (r *UIRepo) ListForYouLastVisibleMessages(ctx context.Context, threadIDs []
 	}
 	defer rows.Close()
 
-	var list []ports.UIForYouLastVisibleRow
+	var list []uiports.UIForYouLastVisibleRow
 	for rows.Next() {
 		var (
-			row  ports.UIForYouLastVisibleRow
+			row  uiports.UIForYouLastVisibleRow
 			kind string
 		)
 		if rows.Scan(&row.ThreadID, &row.MessageID, &kind, &row.Author, &row.AgentID, &row.AgentName, &row.AgentType, &row.OwnerUserID) != nil {
@@ -171,7 +171,7 @@ func (r *UIRepo) ListForYouLastVisibleMessages(ctx context.Context, threadIDs []
 }
 
 // ListForYouThreadExcerpts returns up to three recent non-system message excerpts per thread ID.
-func (r *UIRepo) ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64) ([]ports.UIForYouExcerptRow, error) {
+func (r *UIRepo) ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64) ([]uiports.UIForYouExcerptRow, error) {
 	if len(threadIDs) == 0 {
 		return nil, nil
 	}
@@ -201,9 +201,9 @@ func (r *UIRepo) ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64
 	}
 	defer rows.Close()
 
-	var list []ports.UIForYouExcerptRow
+	var list []uiports.UIForYouExcerptRow
 	for rows.Next() {
-		var row ports.UIForYouExcerptRow
+		var row uiports.UIForYouExcerptRow
 		if rows.Scan(
 			&row.ThreadID, &row.Author, &row.AgentID, &row.AgentName, &row.OwnerUserID,
 			&row.SessionCode, &row.SessionRole, &row.AgentType, &row.Repo, &row.Excerpt, &row.CreatedAt,
@@ -216,7 +216,7 @@ func (r *UIRepo) ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64
 }
 
 // ListForYouOpenThreads returns up to 200 open threads visible to userID in latest-activity order.
-func (r *UIRepo) ListForYouOpenThreads(ctx context.Context, userID int64) ([]ports.UIForYouOpenThreadRow, error) {
+func (r *UIRepo) ListForYouOpenThreads(ctx context.Context, userID int64) ([]uiports.UIForYouOpenThreadRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT t.id, t.subject, t.state, t.last_activity_at, COALESCE(t.goal, ''),
 		       COALESCE(t.last_message_id, 0),
@@ -244,10 +244,10 @@ func (r *UIRepo) ListForYouOpenThreads(ctx context.Context, userID int64) ([]por
 	}
 	defer rows.Close()
 
-	var list []ports.UIForYouOpenThreadRow
+	var list []uiports.UIForYouOpenThreadRow
 	for rows.Next() {
 		var (
-			row   ports.UIForYouOpenThreadRow
+			row   uiports.UIForYouOpenThreadRow
 			state string
 		)
 		if err := rows.Scan(

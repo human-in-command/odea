@@ -8,7 +8,6 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 func (h *handler) enrichProjectItemJSON(ctx context.Context, pv projectsapp.ProjectView, includeDetail bool) httpx.ProjectViewJSON {
@@ -154,21 +153,37 @@ func (h *handler) listProjectMachinesJSON(ctx context.Context, actor domain.Acto
 	return out
 }
 
+// UIProjectAlert is one unresolved project sheet alert passed from the UI dashboard.
+type UIProjectAlert struct {
+	ID             int64
+	RepositoryID   int64
+	RepositoryKey  string
+	RepositoryName string
+	Spaces         []string
+	AllSpaces      bool
+	Kind           string
+	BaseVersion    *int
+	NewVersion     *int
+	ActorLabel     string
+	Reason         string
+	CreatedAt      time.Time
+}
+
 // UIForYouAlertsLookup loads project alerts for the For You dashboard when preloaded data omitted them.
 type UIForYouAlertsLookup interface {
-	ForYouProjectAlerts(ctx context.Context, actor domain.Actor) ([]ports.UIProjectAlert, error)
+	ForYouProjectAlerts(ctx context.Context, actor domain.Actor) ([]UIProjectAlert, error)
 }
 
 // LoadForYouProjectAlerts builds the For You project alerts slice for actor.
-func LoadForYouProjectAlerts(ctx context.Context, svc *projectsapp.Service, uiAlerts UIForYouAlertsLookup, actor domain.Actor, data ports.UIForYouData) []httpx.ForYouProjectAlertJSON {
+func LoadForYouProjectAlerts(ctx context.Context, svc *projectsapp.Service, uiAlerts UIForYouAlertsLookup, actor domain.Actor, preloaded []UIProjectAlert) []httpx.ForYouProjectAlertJSON {
 	h := &handler{svc: svc}
-	return h.loadForYouProjectAlerts(ctx, uiAlerts, actor, data)
+	return h.loadForYouProjectAlerts(ctx, uiAlerts, actor, preloaded)
 }
 
-func (h *handler) loadForYouProjectAlerts(ctx context.Context, uiAlerts UIForYouAlertsLookup, actor domain.Actor, data ports.UIForYouData) []httpx.ForYouProjectAlertJSON {
+func (h *handler) loadForYouProjectAlerts(ctx context.Context, uiAlerts UIForYouAlertsLookup, actor domain.Actor, preloaded []UIProjectAlert) []httpx.ForYouProjectAlertJSON {
 	if h.svc != nil && actor.UserID > 0 {
-		keys := make(map[int64]string, len(data.ProjectAlerts))
-		for _, a := range data.ProjectAlerts {
+		keys := make(map[int64]string, len(preloaded))
+		for _, a := range preloaded {
 			keys[a.RepositoryID] = a.RepositoryKey
 		}
 		if list, err := h.svc.ForYouAlerts(ctx, actor.UserID); err == nil {
@@ -185,7 +200,7 @@ func (h *handler) loadForYouProjectAlerts(ctx context.Context, uiAlerts UIForYou
 			return out
 		}
 	}
-	projectAlerts := data.ProjectAlerts
+	projectAlerts := preloaded
 	if len(projectAlerts) == 0 && h.svc != nil && uiAlerts != nil && actor.UserID > 0 {
 		// The dashboard data was loaded without alerts: load them now.
 		if loaded, err := uiAlerts.ForYouProjectAlerts(ctx, actor); err == nil {
@@ -225,7 +240,7 @@ func (h *handler) populateMissingProjectAlertKeys(ctx context.Context, list []pr
 	}
 }
 
-func (h *handler) loadProjectAlertDiffs(ctx context.Context, projectAlerts []ports.UIProjectAlert) map[int64][]domain.SheetDiffEntry {
+func (h *handler) loadProjectAlertDiffs(ctx context.Context, projectAlerts []UIProjectAlert) map[int64][]domain.SheetDiffEntry {
 	alertDiffs := make(map[int64][]domain.SheetDiffEntry)
 	if h.svc == nil || len(projectAlerts) == 0 {
 		return alertDiffs
@@ -266,7 +281,7 @@ func buildForYouProjectAlertFromService(it projectsapp.ForYouAlert, repoKey stri
 	}
 }
 
-func buildForYouProjectAlertFallback(a ports.UIProjectAlert, diffVal []domain.SheetDiffEntry) httpx.ForYouProjectAlertJSON {
+func buildForYouProjectAlertFallback(a UIProjectAlert, diffVal []domain.SheetDiffEntry) httpx.ForYouProjectAlertJSON {
 	if diffVal == nil {
 		diffVal = []domain.SheetDiffEntry{}
 	}

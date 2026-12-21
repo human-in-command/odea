@@ -1,4 +1,4 @@
-package app
+package app_test
 
 import (
 	"context"
@@ -125,6 +125,8 @@ func (b *reminderRecordingBus) Subscribe(_ context.Context, _ ...string) (ports.
 }
 
 var reminderTestAckedAt = time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+
+func boolPtr(v bool) *bool { return &v }
 
 func newReminderFixture(now time.Time) (*reminderFakeRepo, *reminderFakeEphemeral, *reminderRecordingBus, *stubClock, *orchestrationapp.Service) {
 	ackedAt := reminderTestAckedAt

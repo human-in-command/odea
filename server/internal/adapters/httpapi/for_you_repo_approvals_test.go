@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"odea/server/internal/testmessaging"
+	"odea/server/internal/testui"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +17,6 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/testorchestration"
@@ -65,7 +65,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-repo-approvals")
+	uiSvc := testui.New(uiRepo, clk, "test-repo-approvals")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{

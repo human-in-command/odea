@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // forYouHandoffJSON is a session change that ended without a successor, or a
@@ -41,12 +41,12 @@ func (h *forYouHandoffJSON) SpacedSessionID() int64 { return h.SessionID }
 
 // forYouHandoffs lists the unseen handoffs that deserve a card: the abandoned
 // ones and the silent completed ones, decided by the pure domain rule.
-func (rt *Router) forYouHandoffs(ctx context.Context, unseen []ports.UIUnseenHandoff) []forYouHandoffJSON {
+func (rt *Router) forYouHandoffs(ctx context.Context, unseen []uiports.UIUnseenHandoff) []forYouHandoffJSON {
 	now := time.Now().UTC()
 	if rt.deps.Clock != nil {
 		now = rt.deps.Clock.Now().UTC()
 	}
-	filtered := app.FilterForYouHandoffs(ctx, unseen, rt.deps.Ephemeral, now)
+	filtered := uiapp.FilterForYouHandoffs(ctx, unseen, rt.deps.Ephemeral, now)
 	out := make([]forYouHandoffJSON, 0, len(filtered))
 	meta := rt.loadHandoffMeta(ctx, filtered)
 	for _, h := range filtered {
@@ -55,7 +55,7 @@ func (rt *Router) forYouHandoffs(ctx context.Context, unseen []ports.UIUnseenHan
 	return out
 }
 
-func handoffCardOf(h ports.UIUnseenHandoff, hm ports.UIForYouHandoffMetaRow) forYouHandoffJSON {
+func handoffCardOf(h uiports.UIUnseenHandoff, hm uiports.UIForYouHandoffMetaRow) forYouHandoffJSON {
 	prevName := hm.PrevName
 	if prevName == "" {
 		prevName = h.SessionCode
@@ -84,8 +84,8 @@ func handoffCardOf(h ports.UIUnseenHandoff, hm ports.UIForYouHandoffMetaRow) for
 
 // loadHandoffMeta reads the requester and the sessions around the unseen
 // handoffs; without a UI service it reads nothing.
-func (rt *Router) loadHandoffMeta(ctx context.Context, unseen []ports.UIUnseenHandoff) map[int64]ports.UIForYouHandoffMetaRow {
-	meta := make(map[int64]ports.UIForYouHandoffMetaRow)
+func (rt *Router) loadHandoffMeta(ctx context.Context, unseen []uiports.UIUnseenHandoff) map[int64]uiports.UIForYouHandoffMetaRow {
+	meta := make(map[int64]uiports.UIForYouHandoffMetaRow)
 	if rt.deps.UI == nil || len(unseen) == 0 {
 		return meta
 	}

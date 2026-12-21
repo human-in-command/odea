@@ -3,12 +3,12 @@ package httpapi
 import (
 	"context"
 
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 var (
-	_ ports.UIMessageThreadRepository = (*fakeUIRepo)(nil)
-	_ ports.UIMessageThreadRepository = (*stubUIRepo)(nil)
+	_ uiports.UIMessageThreadRepository = (*fakeUIRepo)(nil)
+	_ uiports.UIMessageThreadRepository = (*stubUIRepo)(nil)
 )
 
 func (f *fakeUIRepo) ResolveVisibleMessageThread(context.Context, int64, int64) (int64, error) {

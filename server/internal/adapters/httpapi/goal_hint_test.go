@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 	"strings"
 	"testing"
 	"time"
@@ -76,7 +76,7 @@ func TestGoalEndpointsReturnNonBlockingHint(t *testing.T) {
 	})
 	sessionSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-goal-hint")
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-goal-hint")
+	uiSvc := testui.New(uiRepo, clk, "test-goal-hint")
 
 	router := NewRouter(Dependencies{
 		Version:    "test-goal-hint",

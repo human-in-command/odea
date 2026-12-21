@@ -1,4 +1,4 @@
-package app
+package app_test
 
 import (
 	messagingapp "odea/server/internal/app/messaging"
@@ -6,8 +6,6 @@ import (
 	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
-
-func intPtr(v int) *int { return &v }
 
 type testAllOrchestrationPorts interface {
 	orchestrationports.ToolAccountRepository

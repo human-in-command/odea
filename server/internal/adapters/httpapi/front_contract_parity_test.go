@@ -6,6 +6,7 @@ import (
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 	"testing"
 	"time"
 )
@@ -150,8 +151,8 @@ func TestFrontContractForYouAbandonedHandoffsExcludesDone(t *testing.T) {
 
 	rt := &Router{deps: Dependencies{Clock: ports.NewFakeClock(now)}}
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 42}
-	out := rt.buildUIForYouJSON(context.Background(), actor, ports.UIForYouData{
-		UnseenHandoffs: []ports.UIUnseenHandoff{
+	out := rt.buildUIForYouJSON(context.Background(), actor, uiports.UIForYouData{
+		UnseenHandoffs: []uiports.UIUnseenHandoff{
 			{
 				ID:          101,
 				SessionID:   11,

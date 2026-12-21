@@ -10,14 +10,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIInvitationsRepository = (*UIRepo)(nil)
+var _ uiports.UIInvitationsRepository = (*UIRepo)(nil)
 
 // GetInvitationPreviewByHash loads organization, role, and status fields for invitation preview.
-func (r *UIRepo) GetInvitationPreviewByHash(ctx context.Context, codeHash string) (ports.InvitationPreviewRow, error) {
-	var row ports.InvitationPreviewRow
+func (r *UIRepo) GetInvitationPreviewByHash(ctx context.Context, codeHash string) (uiports.InvitationPreviewRow, error) {
+	var row uiports.InvitationPreviewRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT org.name, org.state, inv.role, inv.email, inv.expires_at, inv.used_at, inv.revoked_at
 		FROM invitations inv
@@ -34,9 +34,9 @@ func (r *UIRepo) GetInvitationPreviewByHash(ctx context.Context, codeHash string
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.InvitationPreviewRow{}, domain.ErrNotFound
+			return uiports.InvitationPreviewRow{}, domain.ErrNotFound
 		}
-		return ports.InvitationPreviewRow{}, fmt.Errorf("preview invitation: %w", err)
+		return uiports.InvitationPreviewRow{}, fmt.Errorf("preview invitation: %w", err)
 	}
 	return row, nil
 }
@@ -63,8 +63,8 @@ func (r *UIRepo) ListUserDisplayNames(ctx context.Context) ([]string, error) {
 }
 
 // GetInvitationStatusByHash loads minimal invitation status fields for read-only pre-validation.
-func (r *UIRepo) GetInvitationStatusByHash(ctx context.Context, codeHash string) (ports.InvitationStatusRow, error) {
-	var row ports.InvitationStatusRow
+func (r *UIRepo) GetInvitationStatusByHash(ctx context.Context, codeHash string) (uiports.InvitationStatusRow, error) {
+	var row uiports.InvitationStatusRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT org.state, inv.expires_at, inv.used_at, inv.revoked_at
 		FROM invitations inv
@@ -73,9 +73,9 @@ func (r *UIRepo) GetInvitationStatusByHash(ctx context.Context, codeHash string)
 	`, codeHash).Scan(&row.OrganizationState, &row.ExpiresAt, &row.UsedAt, &row.RevokedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.InvitationStatusRow{}, domain.ErrNotFound
+			return uiports.InvitationStatusRow{}, domain.ErrNotFound
 		}
-		return ports.InvitationStatusRow{}, fmt.Errorf("check invitation: %w", err)
+		return uiports.InvitationStatusRow{}, fmt.Errorf("check invitation: %w", err)
 	}
 	return row, nil
 }
@@ -83,11 +83,11 @@ func (r *UIRepo) GetInvitationStatusByHash(ctx context.Context, codeHash string)
 // AcceptInvitationTx executes invitation acceptance atomically inside a database transaction.
 func (r *UIRepo) AcceptInvitationTx(
 	ctx context.Context,
-	p ports.AcceptInvitationTxParams,
-	checkUsable func(inv ports.LockedInvitationRow) error,
-	resolveNewUser func(inv ports.LockedInvitationRow, checkEmailTaken func(string) (bool, error), loadExisting func() ([]ports.ExistingUserIdentity, error)) (ports.ResolvedInvitationNewUser, error),
-) (ports.AcceptInvitationTxResult, error) {
-	var out ports.AcceptInvitationTxResult
+	p uiports.AcceptInvitationTxParams,
+	checkUsable func(inv uiports.LockedInvitationRow) error,
+	resolveNewUser func(inv uiports.LockedInvitationRow, checkEmailTaken func(string) (bool, error), loadExisting func() ([]uiports.ExistingUserIdentity, error)) (uiports.ResolvedInvitationNewUser, error),
+) (uiports.AcceptInvitationTxResult, error) {
+	var out uiports.AcceptInvitationTxResult
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		inv, err := r.lockInvitationForUpdate(txCtx, p.CodeHash)
 		if err != nil {
@@ -117,10 +117,10 @@ func (r *UIRepo) AcceptInvitationTx(
 
 func (r *UIRepo) applyInvitedAccount(
 	ctx context.Context,
-	p ports.AcceptInvitationTxParams,
-	inv ports.LockedInvitationRow,
-	resolveNewUser func(inv ports.LockedInvitationRow, checkEmailTaken func(string) (bool, error), loadExisting func() ([]ports.ExistingUserIdentity, error)) (ports.ResolvedInvitationNewUser, error),
-	out *ports.AcceptInvitationTxResult,
+	p uiports.AcceptInvitationTxParams,
+	inv uiports.LockedInvitationRow,
+	resolveNewUser func(inv uiports.LockedInvitationRow, checkEmailTaken func(string) (bool, error), loadExisting func() ([]uiports.ExistingUserIdentity, error)) (uiports.ResolvedInvitationNewUser, error),
+	out *uiports.AcceptInvitationTxResult,
 ) error {
 	if !p.AsCurrentUser {
 		checkEmailTaken := func(email string) (bool, error) {
@@ -130,7 +130,7 @@ func (r *UIRepo) applyInvitedAccount(
 			}
 			return emailTaken, nil
 		}
-		loadExisting := func() ([]ports.ExistingUserIdentity, error) {
+		loadExisting := func() ([]uiports.ExistingUserIdentity, error) {
 			return r.loadExistingUserIdentities(ctx)
 		}
 		resolved, err := resolveNewUser(inv, checkEmailTaken, loadExisting)
@@ -155,7 +155,7 @@ func (r *UIRepo) applyInvitedAccount(
 		return fmt.Errorf("check existing membership: %w", err)
 	}
 	if alreadyMember {
-		return ports.ErrAlreadyOrganizationMember
+		return uiports.ErrAlreadyOrganizationMember
 	}
 	var login, displayName, email string
 	if err := r.q(ctx).QueryRow(ctx, `SELECT login, display_name, email FROM users WHERE id = $1`, p.CurrentUserID).Scan(&login, &displayName, &email); err != nil {
@@ -170,9 +170,9 @@ func (r *UIRepo) applyInvitedAccount(
 
 func (r *UIRepo) completeInvitationMembership(
 	ctx context.Context,
-	p ports.AcceptInvitationTxParams,
-	inv ports.LockedInvitationRow,
-	out *ports.AcceptInvitationTxResult,
+	p uiports.AcceptInvitationTxParams,
+	inv uiports.LockedInvitationRow,
+	out *uiports.AcceptInvitationTxResult,
 ) error {
 	q := r.q(ctx)
 	if _, err := q.Exec(ctx, `
@@ -202,7 +202,7 @@ func (r *UIRepo) completeInvitationMembership(
 		return fmt.Errorf("mark invitation used: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return ports.ErrInvitationAlreadyUsed
+		return uiports.ErrInvitationAlreadyUsed
 	}
 
 	uid := out.UserID
@@ -224,8 +224,8 @@ func (r *UIRepo) completeInvitationMembership(
 	return nil
 }
 
-func (r *UIRepo) lockInvitationForUpdate(ctx context.Context, codeHash string) (ports.LockedInvitationRow, error) {
-	var inv ports.LockedInvitationRow
+func (r *UIRepo) lockInvitationForUpdate(ctx context.Context, codeHash string) (uiports.LockedInvitationRow, error) {
+	var inv uiports.LockedInvitationRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT inv.id, inv.organization_id, org.name, org.state, inv.team_id, inv.role,
 		       inv.email, inv.expires_at, inv.used_at, inv.revoked_at
@@ -247,23 +247,23 @@ func (r *UIRepo) lockInvitationForUpdate(ctx context.Context, codeHash string) (
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.LockedInvitationRow{}, domain.ErrNotFound
+			return uiports.LockedInvitationRow{}, domain.ErrNotFound
 		}
-		return ports.LockedInvitationRow{}, fmt.Errorf("lock invitation: %w", err)
+		return uiports.LockedInvitationRow{}, fmt.Errorf("lock invitation: %w", err)
 	}
 	return inv, nil
 }
 
-func (r *UIRepo) loadExistingUserIdentities(ctx context.Context) ([]ports.ExistingUserIdentity, error) {
+func (r *UIRepo) loadExistingUserIdentities(ctx context.Context) ([]uiports.ExistingUserIdentity, error) {
 	rows, err := r.q(ctx).Query(ctx, `SELECT login, display_name, email FROM users`)
 	if err != nil {
 		return nil, fmt.Errorf("load existing users: %w", err)
 	}
 	defer rows.Close()
 
-	identities := make([]ports.ExistingUserIdentity, 0)
+	identities := make([]uiports.ExistingUserIdentity, 0)
 	for rows.Next() {
-		var item ports.ExistingUserIdentity
+		var item uiports.ExistingUserIdentity
 		if scanErr := rows.Scan(&item.Login, &item.DisplayName, &item.Email); scanErr == nil {
 			identities = append(identities, item)
 		}
@@ -274,7 +274,7 @@ func (r *UIRepo) loadExistingUserIdentities(ctx context.Context) ([]ports.Existi
 	return identities, nil
 }
 
-func (r *UIRepo) insertInvitedUserAndAgent(ctx context.Context, now time.Time, u ports.ResolvedInvitationNewUser) (int64, error) {
+func (r *UIRepo) insertInvitedUserAndAgent(ctx context.Context, now time.Time, u uiports.ResolvedInvitationNewUser) (int64, error) {
 	q := r.q(ctx)
 	var uid int64
 	if err := q.QueryRow(ctx, `
@@ -313,7 +313,7 @@ func (r *UIRepo) insertInvitedUserAndAgent(ctx context.Context, now time.Time, u
 	return uid, nil
 }
 
-func (r *UIRepo) insertInvitedUISession(ctx context.Context, userID int64, now time.Time, s ports.InvitationSessionParams) error {
+func (r *UIRepo) insertInvitedUISession(ctx context.Context, userID int64, now time.Time, s uiports.InvitationSessionParams) error {
 	q := r.q(ctx)
 	if _, err := q.Exec(ctx, `
 		INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at)

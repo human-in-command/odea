@@ -18,12 +18,12 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 )
 
 func TestWakeupScheduleSpecToEveryTimesUnit(t *testing.T) {
@@ -142,7 +142,7 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		AdminDetails:  machRepo,
 	})
 	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-f2")
-	uiSvc := app.NewUIService(uiRepo, clk, "test-f2")
+	uiSvc := testui.New(uiRepo, clk, "test-f2")
 
 	logBuf := &syncedLogBuffer{}
 	logger := slog.New(slog.NewJSONHandler(logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
