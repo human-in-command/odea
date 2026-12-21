@@ -12,7 +12,7 @@ import { $, afterAction, api, clear, h } from '../core/core.js';
 import { t as tr } from '../i18n/i18n.js';
 import { renderUsageTop } from './usage-top.js';
 import { mountUsageExplore } from './usage-explore.js';
-import { isUnfiltered24hFilter, planUsageOpenRequests } from './usage-calls-pure.js';
+import { isUnfiltered24hFilter, planUsageOpenRequests, shouldUpdateUsageTop } from './usage-calls-pure.js';
 
 export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
 
@@ -54,8 +54,8 @@ function ensureMounted(el) {
   exploreCtrl = mountUsageExplore(exploreEl, {
     enableMinuteFetch: true,
     handleContextFilter: false,
-    onData: (res, filter) => {
-      if (isUnfiltered24hFilter(filter)) {
+    onData: (res, filter, includeSubscriptions) => {
+      if (shouldUpdateUsageTop(filter, includeSubscriptions)) {
         usage = res;
         renderUsageTop(topSlotEl, usage);
       }

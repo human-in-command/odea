@@ -76,3 +76,14 @@ export function planExplorerGesture(currentFilter, nextFilter) {
   }
   return { shouldFetch: true, includeSubscriptions: false };
 }
+
+/**
+ * Returns true when an Explorer response should also refresh the unfiltered 24h top summary.
+ * Responses fetched with `includeSubscriptions === false` omit subscriptions and headline forecasts.
+ * @param {ExploreFilterState | null | undefined} filter
+ * @param {boolean} includeSubscriptions
+ * @returns {boolean}
+ */
+export function shouldUpdateUsageTop(filter, includeSubscriptions) {
+  return includeSubscriptions === true && isUnfiltered24hFilter(filter);
+}

@@ -12,6 +12,7 @@ import {
   isUnfiltered24hFilter,
   planExplorerGesture,
   planUsageOpenRequests,
+  shouldUpdateUsageTop,
 } from '../../../web/js/usage/usage-calls-pure.js';
 
 class MockNode {}
@@ -252,6 +253,14 @@ test('planExplorerGesture skips no-op clicks and disables subscriptions on chang
   });
   assert.match(buildExploreApiUrl(def, { includeSubscriptions: false }), /include_subscriptions=false/);
   assert.doesNotMatch(buildExploreApiUrl(def), /include_subscriptions=/);
+
+  // Even on unfiltered 24h (e.g. after changing metric/groupBy or clearing a filter),
+  // a response fetched with includeSubscriptions=false must never overwrite the top summary.
+  assert.equal(shouldUpdateUsageTop(def, true), true);
+  assert.equal(shouldUpdateUsageTop({ ...def, metric: 'input', groupBy: 'tool' }, true), true);
+  assert.equal(shouldUpdateUsageTop(def, false), false);
+  assert.equal(shouldUpdateUsageTop({ ...def, metric: 'input' }, false), false);
+  assert.equal(shouldUpdateUsageTop({ ...def, window: '7d' }, true), false);
 });
 
 test('mounted Explorer makes 1 initial call with subscriptions and 1 call without subscriptions per changed gesture', async () => {
@@ -261,13 +270,14 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
     const usageCalls = [];
     /** @type {number[]} */
     const minuteCalls = [];
-    let onDataCount = 0;
+    /** @type {boolean[]} */
+    const onDataSubs = [];
 
     const host = makeMockElement('div');
     const ctrl = mountUsageExplore(/** @type {HTMLElement} */ (/** @type {unknown} */ (host)), {
       initialSearch: '',
       enableMinuteFetch: true,
-      onData: () => { onDataCount += 1; },
+      onData: (_res, _filter, includeSubscriptions) => { onDataSubs.push(includeSubscriptions); },
       fetchUsage: async (url) => {
         usageCalls.push(url);
         return sampleResponse();
@@ -291,7 +301,7 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
     await new Promise((r) => setTimeout(r, 10));
 
     assert.equal(usageCalls.length, 1);
-    assert.equal(onDataCount, 1);
+    assert.deepEqual(onDataSubs, [true]);
     assert.doesNotMatch(usageCalls[0], /include_subscriptions=false/);
 
     // No-op click on already-active 24h chip issues 0 calls.
@@ -307,6 +317,7 @@ test('mounted Explorer makes 1 initial call with subscriptions and 1 call withou
     btn7d.dispatch('click');
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(usageCalls.length, 2);
+    assert.deepEqual(onDataSubs, [true, false]);
     assert.match(usageCalls[1], /window=7d/);
     assert.match(usageCalls[1], /include_subscriptions=false/);
 

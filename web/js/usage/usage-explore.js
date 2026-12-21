@@ -45,7 +45,7 @@ export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
  * @property {string} [initialSearch]
  * @property {boolean} [enableMinuteFetch]
  * @property {boolean} [handleContextFilter]
- * @property {(data: UiUsageResponse, filter: ExploreFilterState) => void} [onData]
+ * @property {(data: UiUsageResponse, filter: ExploreFilterState, includeSubscriptions: boolean) => void} [onData]
  * @property {(err: unknown, filter: ExploreFilterState) => void} [onError]
  */
 
@@ -360,12 +360,13 @@ function createExploreController({ filterHost, bodyHost, options, io, initialFil
   async function reload(reqOpts, reloadOpts) {
     const seq = ++reqSeq;
     const activeFilter = filter;
+    const includeSubscriptions = reloadOpts?.includeSubscriptions !== false;
     loadError = null;
     try {
       const res = await io.fetchUsage(buildExploreApiUrl(activeFilter, reloadOpts), reqOpts);
       if (destroyed || seq !== reqSeq) return;
       data = res;
-      if (options.onData) options.onData(res, activeFilter);
+      if (options.onData) options.onData(res, activeFilter, includeSubscriptions);
     } catch (e) {
       if (destroyed || seq !== reqSeq) return;
       loadError = e;
