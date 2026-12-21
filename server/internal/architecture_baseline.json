@@ -507,7 +507,6 @@
     "connector/internal/tools/grok/turn.go": 121,
     "server/internal/adapters/httpapi/content/gateway_doc.go": 207,
     "server/internal/adapters/httpapi/content/handlers_content_remarks.go": 122,
-    "server/internal/adapters/httpapi/content/register.go": 131,
     "server/internal/adapters/httpapi/for_you_join_requests.go": 146,
     "server/internal/adapters/httpapi/httpx/metrics.go": 140,
     "server/internal/adapters/httpapi/httpx/refs_resolve.go": 173,

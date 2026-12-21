@@ -91,7 +91,12 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	if h.deps.Content == nil {
 		return
 	}
+	h.registerDocumentAndAttachmentRoutes(mux)
+	h.registerDeckAndBlockRoutes(mux)
+	h.registerGatewayAndSecretRoutes(mux)
+}
 
+func (h *Handler) registerDocumentAndAttachmentRoutes(mux *http.ServeMux) {
 	// Documents
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/documents", h.handleDepositDocument)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/documents", h.handleListDocuments)
@@ -121,7 +126,9 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/token", h.handleAttachmentToken)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/preview", h.handleAttachmentPreview)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/thumbnail", h.handleAttachmentThumbnail)
+}
 
+func (h *Handler) registerDeckAndBlockRoutes(mux *http.ServeMux) {
 	// Review Decks, Blocks, Verdicts, Remarks, Proposals
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/decks", h.handleCreateDeck)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/decks", h.handleListDecks)
@@ -185,7 +192,9 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}", h.handleGetProposal)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept", h.handleAcceptProposal)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject", h.handleRejectProposal)
+}
 
+func (h *Handler) registerGatewayAndSecretRoutes(mux *http.ServeMux) {
 	// Guest Gateways
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/gateways", h.handleCreateGateway)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/gateways", h.handleListGateways)
