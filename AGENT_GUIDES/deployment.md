@@ -38,6 +38,7 @@ curl -fsS http://127.0.0.1:7820/healthz                     # health (port depen
 - Set `ODEA_TIMEZONE` to the IANA name of your time zone (such as `America/Montreal`; default `UTC`): the server reads wake-up times and weekdays, and writes local times, in that zone. Every server of a cluster must share it. An unknown name stops the startup.
 - Keep `ODEA_SECRET_KEY` stable (64 hex chars) across restarts: it encrypts stored secrets and signs download tokens. Losing it invalidates them.
 - Volumes hold everything that matters: PostgreSQL data, MinIO objects, secrets, the instance signing key and the published connector binaries. Back them up before any upgrade, outside the repository.
+- MinIO runs as non-root UID/GID `65532:65532` (`cgr.dev/chainguard/minio`). On `docker compose up -d`, `bootstrap` (in `docker-compose.yml`) and `minio-init` (in `deploy/docker-compose.prod.yml`, `server/deploy/docker-compose.solo.yml`, and `server/deploy/docker-compose.cluster.yml`) idempotently `chown` any non-`65532:65532` files in the MinIO data volume. When restoring a backup into the MinIO volume, use `docker compose up -d` (not bare `docker compose start`) so ownership is reconciled before `minio` starts.
 - **One instance per machine with `docker-compose.yml`**: its volume names are fixed to `agora_agora-*` (`agora_agora-secrets`, `agora_agora-pgdata`, `agora_agora-minio`, `agora_agora-data`) on purpose—renaming them would orphan existing installations. Running a second instance on the same host with this file would share the same volumes.
 
 ## Option B — Binaries

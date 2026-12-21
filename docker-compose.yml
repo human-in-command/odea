@@ -19,6 +19,7 @@ services:
     restart: "no"
     volumes:
       - agora-secrets:/secrets
+      - agora-minio:/minio-data
     command:
       - /bin/sh
       - -eu
@@ -29,6 +30,9 @@ services:
         [ -f /secrets/minio_password ]    || gen 24 > /secrets/minio_password
         [ -f /secrets/odea_secret_key ] || [ -f /secrets/agora_secret_key ] || gen 32 > /secrets/odea_secret_key
         chmod 644 /secrets/postgres_password /secrets/minio_password /secrets/*_secret_key
+        if [ -n "$$(find /minio-data \( ! -user 65532 -o ! -group 65532 \) 2>/dev/null | head -n 1)" ]; then
+          chown -R 65532:65532 /minio-data
+        fi
 
   postgres:
     image: postgres:17-alpine
@@ -53,11 +57,13 @@ services:
       start_period: 10s
 
   minio:
-    image: quay.io/minio/minio:latest
+    image: cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904
     restart: unless-stopped
     depends_on:
       bootstrap:
         condition: service_completed_successfully
+    environment:
+      MC_CONFIG_DIR: /tmp/.mc
     entrypoint:
       - /bin/sh
       - -c

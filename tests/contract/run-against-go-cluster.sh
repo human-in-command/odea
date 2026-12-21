@@ -109,12 +109,14 @@ if [[ "${VALKEY_READY}" -ne 1 ]]; then
     exit 1
 fi
 
+MINIO_IMAGE="${ODEA_TEST_MINIO_IMAGE:-cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904}"
 docker run -d --rm \
     --name "${MINIO_CONTAINER}" \
+    --tmpfs /data:rw,mode=1777 \
     -e MINIO_ROOT_USER=agoraadmin \
     -e MINIO_ROOT_PASSWORD=agoracontractsecret \
     -p "127.0.0.1:${MINIO_PORT}:9000" \
-    quay.io/minio/minio:latest \
+    "${MINIO_IMAGE}" \
     server /data >/dev/null
 
 MINIO_READY=0

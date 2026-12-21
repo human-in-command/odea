@@ -40,7 +40,7 @@ To restore on a fresh or target host:
 
 1. Create the containers and named volumes without starting them: `docker compose create`.
 2. Restore the contents of `agora_agora-secrets`, `agora_agora-pgdata`, `agora_agora-minio`, and `agora_agora-data` into their respective volumes.
-3. Start the stack: `docker compose start` (or `docker compose up -d`).
+3. Start the stack with `docker compose up -d` (not bare `docker compose start`): `bootstrap` ensures the restored `agora_agora-minio` volume is owned by `65532:65532` for the non-root MinIO container.
 
 ## Upgrading
 
