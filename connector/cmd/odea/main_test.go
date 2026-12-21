@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -212,5 +213,52 @@ func TestVersionFlags(t *testing.T) {
 		if errs.Len() != 0 {
 			t.Errorf("%s: unexpected stderr %q", flag, errs.String())
 		}
+	}
+}
+
+func TestPingAndCommandQueryWireFormat(t *testing.T) {
+	pingRaw, err := json.Marshal(pingQuery{V: 2, Command: "ping"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(pingRaw) != `{"v":2,"command":"ping"}` {
+		t.Fatalf("pingQuery JSON = %s", pingRaw)
+	}
+
+	bodyText := "hello"
+	sessionName := "abc"
+	withTmp := commandQuery{
+		V:       2,
+		Command: "file",
+		Args:    map[string]any{"thread": int64(5), "to": "/tmp/out"},
+		Body:    &bodyText,
+		JSON:    true,
+		Session: &sessionName,
+		Hints:   map[string]string{"ODEA_SESSION_ID": "5"},
+		French:  []string{"fichier"},
+		Tmp:     "/tmp",
+	}
+	withTmpRaw, err := json.Marshal(withTmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantWithTmp := `{"v":2,"command":"file","args":{"thread":5,"to":"/tmp/out"},"body":"hello","json":true,"session":"abc","hints":{"ODEA_SESSION_ID":"5"},"french":["fichier"],"tmp":"/tmp"}`
+	if string(withTmpRaw) != wantWithTmp {
+		t.Fatalf("commandQuery with tmp = %s, want %s", withTmpRaw, wantWithTmp)
+	}
+
+	withoutTmp := commandQuery{
+		V:       2,
+		Command: "read",
+		Args:    map[string]any{"thread": int64(5)},
+		Hints:   map[string]string{},
+	}
+	withoutTmpRaw, err := json.Marshal(withoutTmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantWithoutTmp := `{"v":2,"command":"read","args":{"thread":5},"body":null,"json":false,"session":null,"hints":{},"french":null}`
+	if string(withoutTmpRaw) != wantWithoutTmp {
+		t.Fatalf("commandQuery without tmp = %s, want %s", withoutTmpRaw, wantWithoutTmp)
 	}
 }

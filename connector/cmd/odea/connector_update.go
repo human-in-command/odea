@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -50,18 +51,27 @@ func stopPayload(version string) map[string]any {
 	return map[string]any{"for": version, "pour": version}
 }
 
+type stopSignalPayload struct {
+	For  string `json:"for"`
+	Pour string `json:"pour"`
+}
+
 // stopPurpose: the version the "stop" signal is asked for ("" if absent):
 // the "for" key, otherwise the older "pour" one.
 func stopPurpose(sig any) string {
-	s, ok := sig.(map[string]any)
-	if !ok {
+	if sig == nil {
 		return ""
 	}
-	purpose, _ := s["for"].(string)
-	if purpose == "" {
-		purpose, _ = s["pour"].(string)
+	b, err := json.Marshal(sig)
+	if err != nil {
+		return ""
 	}
-	return purpose
+	var p stopSignalPayload
+	_ = json.Unmarshal(b, &p)
+	if p.For != "" {
+		return p.For
+	}
+	return p.Pour
 }
 
 // shutdownSignal: the "stop" signal (its shape: {"for": "<version>"}; the
@@ -155,25 +165,40 @@ func turnsInFlight(tools []contract.Tool) []string {
 	return out
 }
 
+type drainSignalPayload struct {
+	Update string            `json:"update"`
+	Hints  map[string]string `json:"hints"`
+}
+
 // drainSignal: the payload of the turns_in_flight signal of a drain — {"update":
 // version, "hints": {…}} (the command's identification variables, as the
 // agent's commands send them). Outside a drain (bare signal, or a version
 // from before the payload): empty version, no clue.
 func drainSignal(sig any) (version string, hints map[string]string) {
-	s, ok := sig.(map[string]any)
-	if !ok {
+	if sig == nil {
 		return "", nil
 	}
-	version = strings.TrimSpace(pyjson.Str(s["update"]))
-	if raw, ok := s["hints"].(map[string]any); ok {
+	b, err := json.Marshal(sig)
+	if err != nil {
+		return "", nil
+	}
+	var p drainSignalPayload
+	_ = json.Unmarshal(b, &p)
+	version = strings.TrimSpace(p.Update)
+	if p.Hints != nil {
 		hints = map[string]string{}
-		for k, v := range raw {
-			if v := strings.TrimSpace(pyjson.Str(v)); v != "" {
-				hints[k] = v
+		for k, v := range p.Hints {
+			if trimmed := strings.TrimSpace(v); trimmed != "" {
+				hints[k] = trimmed
 			}
 		}
 	}
 	return version, hints
+}
+
+type callingSessionEntry struct {
+	SessionID  int64  `json:"session_id"`
+	SessionKey string `json:"session_key"`
 }
 
 // callingSession: the session key of the querying command (the drain's
@@ -198,9 +223,15 @@ func callingSession(sv *operations.Service, pid int, aPID bool, hints map[string
 		if err != nil {
 			continue
 		}
-		for _, s := range sessions {
-			if n, _ := pyjson.Int(s.Get("session_id")); n == id.SessionID {
-				return pyjson.Str(s.Get("session_key"))
+		raw, err := json.Marshal(sessions)
+		if err != nil {
+			continue
+		}
+		var entries []callingSessionEntry
+		_ = json.Unmarshal(raw, &entries)
+		for _, entry := range entries {
+			if entry.SessionID == id.SessionID {
+				return entry.SessionKey
 			}
 		}
 	}

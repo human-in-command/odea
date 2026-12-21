@@ -12,40 +12,26 @@
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3CognitiveLevel} Apiv3CognitiveLevel */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageCompareRow} Apiv3UsageCompareRow */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageGroupBy} Apiv3UsageGroupBy */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageMetric} Apiv3UsageMetric */
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {Reply<'GET /api/v3/ui/usage'>} UiUsageResponse */
-/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageWindowName} Apiv3UsageWindowName */
 /** @typedef {import('./usage-explore-pure.js').ExploreFilterState} ExploreFilterState */
 /** @typedef {import('./usage-explore-pure.js').UsageSessionMinutesPayload} UsageSessionMinutesPayload */
 /** @typedef {import('./usage-explore-sessions.js').SessionDetailCacheEntry} SessionDetailCacheEntry */
 
-import { formatShortDayTime } from '../core/formats-pure.js';
-import { tp } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { appendAll, clear, errorBox, h } from '../core/core.js';
 import { bindDialog } from '../core/dialog.js';
-import { toolDisplayName } from '../core/outils.js';
 import {
-  EXPLORE_LEVELS,
-  EXPLORE_METRICS,
-  EXPLORE_ORIGINS,
-  EXPLORE_WINDOWS,
-  MEASURE_META,
   buildExploreApiUrl,
   buildExploreMinutesUrl,
   buildExploreUrlPath,
   clearExploreSlice,
   defaultExploreFilter,
-  exploreLevelLabel,
-  extractExploreFilterOptions,
-  formatSliceSpan,
-  hasActiveExploreFilters,
-  originLabel,
   parseExploreUrlSearch,
-  toParisDateTimeInput,
 } from './usage-explore-pure.js';
 import { assignCompareColorSlots } from './usage-explore-chart-pure.js';
+import { planExplorerGesture, planUsageOpenRequests } from './usage-calls-pure.js';
+import { renderFilterBar } from './usage-explore-filter.js';
 import { renderComparePanel, renderRhythmPanel } from './usage-explore-rhythm.js';
 import { renderSessionsPanel } from './usage-explore-sessions.js';
 
@@ -58,193 +44,12 @@ export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
  * @property {(url: string) => void} [syncUrl]
  * @property {string} [initialSearch]
  * @property {boolean} [enableMinuteFetch]
+ * @property {boolean} [handleContextFilter]
+ * @property {() => boolean} hasTopData
+ * @property {() => void} onNeedTop
+ * @property {(data: UiUsageResponse, filter: ExploreFilterState, includeSubscriptions: boolean) => void} [onData]
+ * @property {(err: unknown, filter: ExploreFilterState) => void} [onError]
  */
-
-/**
- * @param {string} label
- * @param {string} ariaLabel
- * @param {Array<{ value: string, label: string }>} options
- * @param {string} currentValue
- * @param {(next: string) => void} onChange
- * @returns {HTMLElement}
- */
-function buildSelectControl(label, ariaLabel, options, currentValue, onChange) {
-  const select = /** @type {HTMLSelectElement} */ (h('select', {
-    class: 'ue-select',
-    'aria-label': ariaLabel,
-    onchange: () => onChange(select.value),
-  }, options.map((opt) => h('option', {
-    value: opt.value,
-    selected: opt.value === currentValue,
-    text: opt.label,
-  }))));
-  return h('label', { class: 'ue-field' },
-    h('span', { class: 'ue-field-lbl', text: label }),
-    select);
-}
-
-/**
- * @param {ExploreFilterState} filter
- * @param {UiUsageResponse | null} data
- * @param {string} rangeError
- * @param {() => void} onToggleRange
- * @param {(fromRaw: string, toRaw: string) => void} onApplyRange
- * @returns {HTMLElement}
- */
-function buildRangePopover(filter, data, rangeError, onToggleRange, onApplyRange) {
-  const fInp = /** @type {HTMLInputElement} */ (h('input', {
-    type: 'datetime-local',
-    class: 'ue-range-inp',
-    value: toParisDateTimeInput(filter.from || (data && data.filter && data.filter.from) || (data && data.since)),
-    'aria-label': tr('usage_explore.range_from'),
-  }));
-  const tInp = /** @type {HTMLInputElement} */ (h('input', {
-    type: 'datetime-local',
-    class: 'ue-range-inp',
-    value: toParisDateTimeInput(filter.to || (data && data.filter && data.filter.to) || (data && data.until)),
-    'aria-label': tr('usage_explore.range_to'),
-  }));
-  return h('div', { class: 'ue-range-pop', role: 'dialog', 'aria-label': tr('usage_explore.win_custom') },
-    h('label', { class: 'ue-range-field' }, h('span', { text: tr('usage_explore.range_from') }), fInp),
-    h('label', { class: 'ue-range-field' }, h('span', { text: tr('usage_explore.range_to') }), tInp),
-    rangeError ? h('p', { class: 'ue-range-err', text: rangeError }) : null,
-    h('div', { class: 'ue-range-acts' },
-      h('button', { type: 'button', class: 'btn small', onclick: onToggleRange, text: tr('filters.done') }),
-      h('button', {
-        type: 'button',
-        class: 'btn small primary',
-        onclick: () => onApplyRange(fInp.value, tInp.value),
-        text: tr('usage_explore.range_apply'),
-      })));
-}
-
-/**
- * Renders the single filter bar (Point 5) right above Rhythm, Compare, and Notable sessions.
- * @param {object} opts
- * @param {ExploreFilterState} opts.filter
- * @param {UiUsageResponse | null} opts.data
- * @param {boolean} opts.rangeOpen
- * @param {string} opts.rangeError
- * @param {(next: ExploreFilterState, opts?: { reload?: boolean }) => void} opts.onUpdate
- * @param {() => void} opts.onToggleRange
- * @param {(fromRaw: string, toRaw: string) => void} opts.onApplyRange
- * @param {() => void} opts.onClearSlice
- * @param {() => void} opts.onResetAll
- * @param {{ pop: HTMLElement | null, btn: HTMLElement | null }} [opts.rangeRefs]
- * @returns {HTMLElement}
- */
-function renderFilterBar({
-  filter, data, rangeOpen, rangeError, onUpdate, onToggleRange, onApplyRange, onClearSlice, onResetAll, rangeRefs,
-}) {
-  const opts = extractExploreFilterOptions(data, filter);
-  const sinceTxt = data && data.filter ? formatShortDayTime(new Date(data.filter.from)) : '—';
-  const untilTxt = data && data.filter ? formatShortDayTime(new Date(data.filter.to)) : '—';
-  const rangePopover = rangeOpen ? buildRangePopover(filter, data, rangeError, onToggleRange, onApplyRange) : null;
-  const rangeBtn = h('button', {
-    type: 'button',
-    class: `ue-chip${filter.window === 'custom' || rangeOpen ? ' is-on' : ''}`,
-    'aria-haspopup': 'dialog',
-    'aria-expanded': rangeOpen ? 'true' : 'false',
-    onclick: onToggleRange,
-    text: filter.window === 'custom' ? `${sinceTxt} → ${untilTxt}` : tr('usage_explore.win_custom'),
-  });
-  if (rangeRefs) {
-    rangeRefs.btn = rangeBtn;
-    rangeRefs.pop = rangePopover;
-  }
-
-  const slicePill = filter.sliceFrom && filter.sliceTo ? h('button', {
-    type: 'button',
-    class: 'ue-slice-pill',
-    dataset: { ueClearSlice: '1' },
-    title: tr('usage_explore.slice_clear'),
-    onclick: onClearSlice,
-  }, h('span', { text: tp('usage_explore.slice_chip', formatSliceSpan(filter.sliceFrom, filter.sliceTo)) }),
-  h('strong', { 'aria-hidden': 'true', text: '×' })) : null;
-
-  const accountOpts = [
-    { value: '', label: tr('usage_explore.account_all') },
-    ...opts.accounts.map((a) => ({ value: String(a.id), label: a.label })),
-  ];
-  const projectOpts = [
-    { value: '', label: tr('usage_explore.project_all') },
-    ...opts.projects.map((p) => ({ value: p, label: p })),
-  ];
-  const toolOpts = [
-    { value: '', label: tr('usage_explore.tool_all') },
-    ...opts.tools.map((tl) => ({ value: tl, label: toolDisplayName(tl) || tl })),
-  ];
-  const levelOpts = [
-    { value: '', label: tr('usage_explore.level_all') },
-    ...EXPLORE_LEVELS.map((lv) => ({ value: lv, label: exploreLevelLabel(lv) })),
-  ];
-
-  return h('section', { class: 'panel ue-filter-bar', role: 'search', 'aria-label': tr('usage_explore.filters_aria') },
-    h('div', { class: 'ue-fb-row' },
-      h('div', { class: 'ue-fb-group' },
-        h('span', { class: 'ue-field-lbl', text: tr('usage_explore.period_label') }),
-        h('div', { class: 'ue-chips', role: 'group', 'aria-label': tr('usage_explore.period_label') },
-          EXPLORE_WINDOWS.map((w) => h('button', {
-            type: 'button',
-            class: `ue-chip${filter.window === w ? ' is-on' : ''}`,
-            'aria-pressed': filter.window === w ? 'true' : 'false',
-            onclick: () => onUpdate({ ...filter, window: w, from: null, to: null, sliceFrom: null, sliceTo: null }),
-            text: tr(`usage_explore.win_${w}`),
-          }))),
-        h('div', { class: 'ue-range-wrap' },
-          rangeBtn,
-          rangePopover)),
-      h('div', { class: 'ue-fb-group' },
-        h('span', { class: 'ue-field-lbl', text: tr('usage_explore.origin_label') }),
-        h('div', { class: 'ue-chips', role: 'group', 'aria-label': tr('usage_explore.origin_label') },
-          h('button', {
-            type: 'button',
-            class: `ue-chip${filter.billingTier == null ? ' is-on' : ''}`,
-            'aria-pressed': filter.billingTier == null ? 'true' : 'false',
-            onclick: () => onUpdate({ ...filter, billingTier: null }),
-            text: tr('usage_explore.origin_all'),
-          }),
-          EXPLORE_ORIGINS.map((tier) => h('button', {
-            type: 'button',
-            class: `ue-chip${filter.billingTier === tier ? ' is-on' : ''}`,
-            'aria-pressed': filter.billingTier === tier ? 'true' : 'false',
-            onclick: () => onUpdate({ ...filter, billingTier: filter.billingTier === tier ? null : tier }),
-            text: originLabel(tier),
-          }))))),
-    h('div', { class: 'ue-fb-row' },
-      h('div', { class: 'ue-fb-selects' },
-        buildSelectControl(tr('usage_explore.account_label'), tr('usage_explore.account_label'), accountOpts,
-          filter.toolAccountId ? String(filter.toolAccountId) : '',
-          (val) => onUpdate({ ...filter, toolAccountId: val ? Number(val) : null })),
-        buildSelectControl(tr('usage_explore.project_label'), tr('usage_explore.project_label'), projectOpts,
-          filter.project || '',
-          (val) => onUpdate({ ...filter, project: val || null })),
-        buildSelectControl(tr('usage_explore.tool_label'), tr('usage_explore.tool_label'), toolOpts,
-          filter.tool || '',
-          (val) => onUpdate({ ...filter, tool: val || null })),
-        buildSelectControl(tr('usage_explore.level_label'), tr('usage_explore.level_label'), levelOpts,
-          filter.level || '',
-          (val) => onUpdate({ ...filter, level: val ? /** @type {Apiv3CognitiveLevel} */ (val) : null }))),
-      h('div', { class: 'ue-fb-group' },
-        h('span', { class: 'ue-field-lbl', text: tr('usage_explore.metric_label') }),
-        h('div', { class: 'ue-chips', role: 'group', 'aria-label': tr('usage_explore.metric_label') },
-          EXPLORE_METRICS.map((m) => h('button', {
-            type: 'button',
-            class: `ue-chip${filter.metric === m ? ' is-on' : ''}`,
-            title: tr(MEASURE_META[m].tipKey),
-            'aria-pressed': filter.metric === m ? 'true' : 'false',
-            onclick: () => onUpdate({ ...filter, metric: m }),
-            text: tr(MEASURE_META[m].labelKey),
-          })))),
-      (slicePill || hasActiveExploreFilters(filter)) ? h('div', { class: 'ue-fb-active' },
-        slicePill,
-        hasActiveExploreFilters(filter) ? h('button', {
-          type: 'button',
-          class: 'ue-reset-btn',
-          onclick: onResetAll,
-          text: tr('usage_explore.clear_filters'),
-        }) : null) : null));
-}
 
 /**
  * Mounts the Usage exploration controller into `rootEl` (e.g. `#usage-explore-slot`).
@@ -356,18 +161,19 @@ function renderExploreBody({
  * @param {() => void} onPopState
  * @param {() => void} onLang
  * @param {() => void} onContext
+ * @param {boolean} handleContextFilter
  * @returns {() => void}
  */
-function bindExploreWindowEvents(onPopState, onLang, onContext) {
+function bindExploreWindowEvents(onPopState, onLang, onContext, handleContextFilter) {
   if (typeof globalThis.addEventListener !== 'function') return () => {};
   globalThis.addEventListener('popstate', onPopState);
   globalThis.addEventListener('odea:lang', onLang);
-  globalThis.addEventListener('odea:context-filter', onContext);
+  if (handleContextFilter) globalThis.addEventListener('odea:context-filter', onContext);
   return () => {
     if (typeof globalThis.removeEventListener !== 'function') return;
     globalThis.removeEventListener('popstate', onPopState);
     globalThis.removeEventListener('odea:lang', onLang);
-    globalThis.removeEventListener('odea:context-filter', onContext);
+    if (handleContextFilter) globalThis.removeEventListener('odea:context-filter', onContext);
   };
 }
 
@@ -463,18 +269,16 @@ function syncRangeDialog(rangeCtrl, rangeOpen, rangeRefs) {
 }
 
 /**
- * Mounts the Usage exploration controller into `rootEl` (e.g. `#usage-explore-slot`).
- * Returns `{ refresh, destroy, getFilter }`.
- * @param {HTMLElement} rootEl
- * @param {MountExploreOptions} [options]
+ * Wires the exploration DOM hosts and returns `{ draw, updateFilter, toggleSession, reload }`.
+ * @param {object} ctx
+ * @param {HTMLElement} ctx.filterHost
+ * @param {HTMLElement} ctx.bodyHost
+ * @param {MountExploreOptions} ctx.options
+ * @param {ReturnType<typeof resolveExploreIO>} ctx.io
+ * @param {ExploreFilterState} ctx.initialFilter
  */
-export function mountUsageExplore(rootEl, options = {}) {
-  const { fetchUsage, fetchMinutes, minuteFetchSupported, syncUrl } = resolveExploreIO(options);
-  const initialSearch = options.initialSearch != null
-    ? options.initialSearch
-    : (typeof location !== 'undefined' ? location.search : '');
-
-  let filter = parseExploreUrlSearch(initialSearch);
+function createExploreController({ filterHost, bodyHost, options, io, initialFilter }) {
+  let filter = initialFilter;
   /** @type {UiUsageResponse | null} */
   let data = null;
   /** @type {unknown} */
@@ -489,30 +293,32 @@ export function mountUsageExplore(rootEl, options = {}) {
   const detailsById = new Map();
   /** @type {{ pop: HTMLElement | null, btn: HTMLElement | null }} */
   const rangeRefs = { pop: null, btn: null };
-  /** @type {import('../core/dialog.js').DialogController | null} */
-  let rangeCtrl = null;
-  rangeCtrl = createRangeDialogCtrl(rangeRefs, () => {
+  const rangeCtrl = createRangeDialogCtrl(rangeRefs, () => {
     if (!rangeOpen) return;
     rangeOpen = false;
     rangeError = '';
     draw();
   });
 
-  const filterHost = h('div', { class: 'ue-filter-host' });
-  const bodyHost = h('div', { class: 'ue-body-host' });
-  clear(rootEl).appendChild(h('div', { class: 'ue-root' }, filterHost, bodyHost));
-
   /** @param {ExploreFilterState} next @param {{ reload?: boolean }} [opts] */
   function updateFilter(next, opts = {}) {
-    filter = next;
+    const gesture = planExplorerGesture(filter, next, options.hasTopData());
     rangeOpen = false;
     rangeError = '';
+    if (!gesture.shouldFetch) {
+      draw();
+      return;
+    }
+    filter = next;
     detailsById.clear();
     const path = typeof location !== 'undefined' ? location.pathname : '/usage';
     const hash = typeof location !== 'undefined' ? location.hash : '';
-    syncUrl(buildExploreUrlPath(path, filter, hash));
+    io.syncUrl(buildExploreUrlPath(path, filter, hash));
     draw();
-    if (opts.reload !== false) void reload();
+    if (opts.reload !== false) {
+      void reload(undefined, { includeSubscriptions: gesture.includeSubscriptions });
+      if (gesture.fetchTopSeparately) options.onNeedTop();
+    }
   }
 
   /** @param {number} sessionId */
@@ -520,8 +326,10 @@ export function mountUsageExplore(rootEl, options = {}) {
     if (expandedIds.has(sessionId)) { expandedIds.delete(sessionId); draw(); return; }
     expandedIds.add(sessionId);
     const existing = detailsById.get(sessionId);
-    if (minuteFetchSupported && (!existing || existing.status === 'idle')) {
-      void fetchSessionMinutesEntry({ sessionId, filter, fetchMinutes, detailsById, isDestroyed: () => destroyed, draw });
+    if (io.minuteFetchSupported && (!existing || existing.status === 'idle')) {
+      void fetchSessionMinutesEntry({
+        sessionId, filter, fetchMinutes: io.fetchMinutes, detailsById, isDestroyed: () => destroyed, draw,
+      });
     }
     draw();
   }
@@ -536,9 +344,7 @@ export function mountUsageExplore(rootEl, options = {}) {
         rangeOpen = true; rangeError = ''; draw();
       },
       onApplyRange: (fromRaw, toRaw) => applyExploreRange(
-        fromRaw,
-        toRaw,
-        filter,
+        fromRaw, toRaw, filter,
         () => { rangeError = tr('usage_explore.range_invalid'); draw(); },
         (next) => updateFilter(next),
       ),
@@ -547,39 +353,77 @@ export function mountUsageExplore(rootEl, options = {}) {
     })]);
     syncRangeDialog(rangeCtrl, rangeOpen, rangeRefs);
     renderExploreBody({
-      bodyHost, data, loadError, filter, expandedIds, detailsById, minuteFetchSupported,
+      bodyHost, data, loadError, filter, expandedIds, detailsById,
+      minuteFetchSupported: io.minuteFetchSupported,
       onUpdate: (next) => updateFilter(next),
       onToggleCompareRow: (row, groupBy) => updateFilter(nextFilterFromCompareRow(filter, row, groupBy)),
       onToggleExpand: toggleSession,
     });
   }
 
-  /** @param {unknown} [reqOpts] */
-  async function reload(reqOpts) {
+  /** @param {unknown} [reqOpts] @param {{ includeSubscriptions?: boolean }} [reloadOpts] */
+  async function reload(reqOpts, reloadOpts) {
     const seq = ++reqSeq;
+    const activeFilter = filter;
+    const includeSubscriptions = reloadOpts?.includeSubscriptions !== false;
     loadError = null;
     try {
-      const res = await fetchUsage(buildExploreApiUrl(filter), reqOpts);
+      const res = await io.fetchUsage(buildExploreApiUrl(activeFilter, reloadOpts), reqOpts);
       if (destroyed || seq !== reqSeq) return;
       data = res;
+      if (options.onData) options.onData(res, activeFilter, includeSubscriptions);
     } catch (e) {
       if (destroyed || seq !== reqSeq) return;
       loadError = e;
+      if (options.onError) options.onError(e, activeFilter);
     }
     draw();
   }
 
+  return {
+    draw,
+    reload,
+    getFilter: () => ({ ...filter }),
+    syncFromUrl: () => {
+      if (typeof location === 'undefined') return;
+      filter = parseExploreUrlSearch(location.search);
+      detailsById.clear();
+      void reload(undefined, { includeSubscriptions: planUsageOpenRequests(filter).exploreIncludeSubscriptions });
+    },
+    destroy: () => { destroyed = true; rangeCtrl.destroy(); },
+  };
+}
+
+/**
+ * Mounts the Usage exploration controller into `rootEl` (e.g. `#usage-explore-slot`).
+ * Returns `{ refresh, destroy, getFilter }`.
+ * @param {HTMLElement} rootEl
+ * @param {MountExploreOptions} options
+ */
+export function mountUsageExplore(rootEl, options) {
+  const io = resolveExploreIO(options);
+  const initialSearch = options.initialSearch != null
+    ? options.initialSearch
+    : (typeof location !== 'undefined' ? location.search : '');
+  const initialFilter = parseExploreUrlSearch(initialSearch);
+  const filterHost = h('div', { class: 'ue-filter-host' });
+  const bodyHost = h('div', { class: 'ue-body-host' });
+  clear(rootEl).appendChild(h('div', { class: 'ue-root' }, filterHost, bodyHost));
+
+  const ctrl = createExploreController({ filterHost, bodyHost, options, io, initialFilter });
   const unbind = bindExploreWindowEvents(
-    () => { if (typeof location !== 'undefined') { filter = parseExploreUrlSearch(location.search); detailsById.clear(); void reload(); } },
-    () => draw(),
-    () => { void reload(); },
+    ctrl.syncFromUrl,
+    ctrl.draw,
+    () => { void ctrl.reload(); },
+    options.handleContextFilter !== false,
   );
-  draw();
-  void reload();
+  ctrl.draw();
+  const initPlan = planUsageOpenRequests(initialFilter);
+  void ctrl.reload(undefined, { includeSubscriptions: initPlan.exploreIncludeSubscriptions });
 
   return {
-    refresh: reload,
-    getFilter: () => ({ ...filter }),
-    destroy() { destroyed = true; if (rangeCtrl) rangeCtrl.destroy(); unbind(); },
+    refresh: ctrl.reload,
+    getFilter: ctrl.getFilter,
+    destroy() { ctrl.destroy(); unbind(); },
   };
 }

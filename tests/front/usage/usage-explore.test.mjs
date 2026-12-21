@@ -564,6 +564,8 @@ test('mounted exploration UI renders no empty lineage/minute blocks when PR 2c f
 
     const ctrl = mountUsageExplore(/** @type {HTMLElement} */ (/** @type {unknown} */ (host)), {
       initialSearch: '?window=24h&slice_from=2026-12-20T08%3A00%3A00Z&slice_to=2026-12-20T09%3A00%3A00Z',
+      hasTopData: () => true,
+      onNeedTop: () => {},
       syncUrl: (u) => syncedUrls.push(u),
       fetchUsage: async (u) => {
         requestedUrls.push(u);
@@ -627,6 +629,8 @@ test('mounted exploration UI renders lineage & minute detail only when populated
     ];
     const host = makeMockElement('div');
     const ctrl = mountUsageExplore(/** @type {HTMLElement} */ (/** @type {unknown} */ (host)), {
+      hasTopData: () => true,
+      onNeedTop: () => {},
       fetchUsage: async () => resp,
       fetchMinutes: async () => ({
         session_id: 701,
@@ -727,6 +731,6 @@ test('buildExploreMinutesUrl omits empty bounds on default windows and caps span
 test('usage.js mounts mountUsageExplore into #usage-explore-slot alongside #usage-top-slot', () => {
   const usageSrc = read('web/js/usage/usage.js');
   assert.match(usageSrc, /export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot'/);
-  assert.match(usageSrc, /mountUsageExplore\(exploreEl,\s*\{\s*enableMinuteFetch:\s*true\s*\}\)/);
+  assert.match(usageSrc, /mountUsageExplore\(exploreEl,\s*\{[\s\S]*enableMinuteFetch:\s*true/);
   assert.match(usageSrc, /renderUsageTop\(topSlotEl, usage\)/);
 });

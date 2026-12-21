@@ -16576,6 +16576,14 @@ paths:
             pattern: ^(15m|1h|5h|24h|7d|30d|90d|all)$
             default: 24h
             title: Window
+        - name: include_subscriptions
+          in: query
+          required: false
+          description: Whether to compute owner subscription summaries (false skips subscription queries for explorer updates).
+          schema:
+            type: boolean
+            default: true
+            title: Include Subscriptions
       responses:
         '200':
           description: Successful response

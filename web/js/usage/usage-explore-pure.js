@@ -223,9 +223,13 @@ function serializeExploreParams(filter, includeAll = false) {
 }
 
 /** Builds the `GET /api/v3/ui/usage` API URL for the active filter state. */
-/** @param {ExploreFilterState} filter @returns {string} */
-export function buildExploreApiUrl(filter) {
-  const qs = serializeExploreParams(filter, true).toString();
+/** @param {ExploreFilterState} filter @param {{ includeSubscriptions?: boolean }} [options] @returns {string} */
+export function buildExploreApiUrl(filter, options) {
+  const p = serializeExploreParams(filter, true);
+  if (options && options.includeSubscriptions === false) {
+    p.set('include_subscriptions', 'false');
+  }
+  const qs = p.toString();
   return qs ? `/api/v3/ui/usage?${qs}` : '/api/v3/ui/usage';
 }
 

@@ -63,8 +63,13 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	includeSubscriptions, err := parseIncludeSubscriptionsParam(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 
-	view := h.computeUsageView(r.Context(), actor, contextMode, win, filters, now, timer)
+	view := h.computeUsageView(r.Context(), actor, contextMode, win, filters, now, actor.Kind != domain.ActorSession && includeSubscriptions, timer)
 
 	acc := usageAccumulation{
 		sessionsOut: make([]uiUsageSessionItem, 0, len(view.screen.Sessions)),

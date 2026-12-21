@@ -3,6 +3,7 @@ package main
 // `odea install`, `odea enroll`, `odea uninstall` and `odea update`.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,7 +18,6 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/installation"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/shim"
 	"odea/connector/internal/state"
 	"odea/connector/internal/update"
@@ -215,16 +215,19 @@ func runUninstall(m contract.Machine, argv []string, output io.Writer) int {
 	return installation.Uninstall(installation.UninstallOptions{All: d["all"], Output: output, Machine: m})
 }
 
+type localConfigURL struct {
+	URL string `json:"url"`
+}
+
 // localURL: --url, otherwise config.json, otherwise ODEA_URL.
 func localURL(explicit string, c state.Paths) string {
 	if explicit != "" {
 		return strings.TrimRight(explicit, "/")
 	}
 	if b, err := os.ReadFile(c.Config); err == nil {
-		if v, err := pyjson.Load(b); err == nil {
-			if u, ok := pyjson.Obj(v).Get("url").(string); ok && u != "" {
-				return strings.TrimRight(u, "/")
-			}
+		var cfg localConfigURL
+		if json.Unmarshal(b, &cfg) == nil && cfg.URL != "" {
+			return strings.TrimRight(cfg.URL, "/")
 		}
 	}
 	if u := config.Read().URL; u != "" {
@@ -368,7 +371,7 @@ func runUpdate(hostMachine contract.Machine, argv []string, output io.Writer) in
 	name := ""
 	if token != "" {
 		if cfg, err := installation.Configuration(url, token); err == nil {
-			name = pyjson.Str(cfg.Get("machine"))
+			name = cfg.Machine
 		}
 	}
 	target, reason := update.Pick(m, name, update.Read(c.Update))

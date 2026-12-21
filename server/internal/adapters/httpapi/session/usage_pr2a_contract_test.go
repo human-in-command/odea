@@ -650,3 +650,57 @@ func TestUsageSessionMinutesHidesOutOfContextLineageAndTargets(t *testing.T) {
 		t.Fatalf("a single visible step must give an empty lineage: %s", rec.Body.String())
 	}
 }
+
+func TestUIUsageIncludeSubscriptionsParam(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	accPaid := int64(5)
+	repo := &pr2aStubUsageRepo{
+		sessions: []sessionports.UsageSessionRow{
+			{
+				ID: 101, Code: "w1", Role: "Dev", Agent: "a1", AgentType: "claude",
+				Machine: "box", Repo: "odea", ToolAccountID: &accPaid,
+				AccountProvider: "anthropic", AccountLabel: "Claude",
+				BillingTier: domain.BillingTierPaid, StartedAt: now.Add(-time.Hour),
+				InTok: 100, OutTok: 40, CRTok: 500, CacheWriteReported: true,
+				Requests: 3, RequestsReported: true,
+			},
+		},
+		samples: map[int64][]domain.UsageMinuteSample{
+			101: {{Bar: 45, Input: 100, Output: 40, CacheRead: 500, CacheWrite: 200, CacheWriteReported: true, Requests: 3, RequestsReported: true}},
+		},
+	}
+	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{101: {Keys: []string{"work"}}})
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
+
+	recDefault := callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage?window=24h")
+	if recDefault.Code != http.StatusOK {
+		t.Fatalf("default GET /api/v3/ui/usage = %d: %s", recDefault.Code, recDefault.Body.String())
+	}
+	var outDefault uiUsageResponse
+	if err := json.Unmarshal(recDefault.Body.Bytes(), &outDefault); err != nil {
+		t.Fatalf("unmarshal default: %v", err)
+	}
+	if outDefault.Subscriptions == nil {
+		t.Fatalf("expected subscriptions when include_subscriptions is omitted")
+	}
+
+	recSkip := callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage?window=24h&include_subscriptions=false")
+	if recSkip.Code != http.StatusOK {
+		t.Fatalf("skip GET /api/v3/ui/usage = %d: %s", recSkip.Code, recSkip.Body.String())
+	}
+	var outSkip uiUsageResponse
+	if err := json.Unmarshal(recSkip.Body.Bytes(), &outSkip); err != nil {
+		t.Fatalf("unmarshal skip: %v", err)
+	}
+	if outSkip.Subscriptions != nil {
+		t.Fatalf("expected nil subscriptions when include_subscriptions=false, got %+v", outSkip.Subscriptions)
+	}
+	if len(outSkip.Sessions) != 1 || outSkip.Rhythm == nil || outSkip.Compare == nil {
+		t.Fatalf("expected sessions, rhythm, and compare to still be populated")
+	}
+
+	recBad := callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage?include_subscriptions=maybe")
+	if recBad.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("invalid include_subscriptions = %d, want 422", recBad.Code)
+	}
+}
