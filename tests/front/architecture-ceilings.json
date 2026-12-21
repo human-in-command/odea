@@ -1,12 +1,12 @@
 {
   "french_identifiers": {
     "core/outils.js": 2,
-    "network-electrons.js": 1,
-    "network-frame.js": 1,
-    "network-g5-layout-pure.js": 2,
-    "network-loop.js": 3,
-    "network-style-3d.js": 1,
-    "network-style.js": 1
+    "network/network-electrons.js": 1,
+    "network/network-frame.js": 1,
+    "network/network-g5-layout-pure.js": 2,
+    "network/network-loop.js": 3,
+    "network/network-style-3d.js": 1,
+    "network/network-style.js": 1
   },
   "import_cycle_edges": {
     "decks/decks-screen-actions.js": 1,

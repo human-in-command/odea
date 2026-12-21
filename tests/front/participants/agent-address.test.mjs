@@ -176,10 +176,10 @@ test('all aligned UI surfaces import formatAgentAddress or formatLaunchAddress f
   const files = [
     'js/sessions/sessions-shared.js',
     'js/sessions/sessions-cards.js',
-    'js/network-panels.js',
-    'js/network-tips.js',   // the scene's cards and tooltips (cut out of network-scene.js)
-    'js/network-curves.js',
-    'js/network-monitor.js',
+    'js/network/network-panels.js',
+    'js/network/network-tips.js',   // the scene's cards and tooltips (cut out of network-scene.js)
+    'js/network/network-curves.js',
+    'js/network/network-monitor.js',
     'js/participants/participants.js',
     'js/messages/messages-card.js',
     'js/participants/participant-picker-launch-ui.js',

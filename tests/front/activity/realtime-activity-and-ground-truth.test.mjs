@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { agentState, sessionActivityState, stateLine } from '../../../web/js/activity/activity-pure.js';
-import { createIgnition, ELECTRONS, IMPACT_LEAD_MS, recordDeliveryImpact, workingSynced } from '../../../web/js/network-pure.js';
+import { createIgnition, ELECTRONS, IMPACT_LEAD_MS, recordDeliveryImpact, workingSynced } from '../../../web/js/network/network-pure.js';
 
 test('sessionActivityState and stateLine align Participants and Network on in_turn when activity is unknown', () => {
   const sInconnueEnTour = { id: 42, in_turn: true, activity: { state: 'unknown' } };
