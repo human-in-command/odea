@@ -2,6 +2,8 @@
 package delivery
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -11,6 +13,7 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // -- the stream ------------------------------------------------------------
@@ -106,7 +109,7 @@ func (l *Deliverer) OneTurn() bool {
 		requests[i] = l.Request(s)
 	}
 	wait := PollWait(now, later)
-	r, err := l.Call("POST", "/api/v3/connector/wait", pyjson.O("wait", wait, "sessions", requests),
+	raw, r, err := l.callRaw("POST", "/api/v3/connector/wait", pyjson.O("wait", wait, "sessions", requests),
 		time.Duration(wait+20)*time.Second, 0)
 	if err != nil {
 		var rf *api.Refusal
@@ -123,25 +126,196 @@ func (l *Deliverer) OneTurn() bool {
 		return true
 	}
 	l.endOfOutage()
-	ro := pyjson.Obj(r)
-	for _, x := range pyjson.List(ro.Get("rejected")) {
-		l.refused(pyjson.Obj(x))
+	rejections, pages := decodeConnectorWait(raw, r)
+	for _, rej := range rejections {
+		l.applyWaitRejection(rej)
 	}
-	for _, p := range pyjson.List(ro.Get("sessions")) {
-		page := pyjson.Obj(p)
-		sid, _ := pyjson.Int(page.Get("session_id"))
+	for _, page := range pages {
 		l.mu.Lock()
-		s := l.servedList[sid]
+		s := l.servedList[page.sessionID]
 		l.mu.Unlock()
 		if s != nil && !s.closed && !l.Suspended() {
 			// the suspension fell during the long poll — the page is not
 			// dropped off (no new turn starts), and nothing is lost: the
 			// cursor does not advance, it will come back at resumption.
-			l.Deposit(s, pyjson.List(page.Get("items")))
+			l.depositNormalized(s, page.items)
 		}
 	}
 	l.SendAcks()
 	return true
+}
+
+type decodedWaitRejection struct {
+	sessionID int64
+	code      string
+	cause     string
+}
+
+type decodedWaitPage struct {
+	sessionID int64
+	items     []normalizedItem
+}
+
+func ensurePyjsonObj(raw []byte, rep any) *pyjson.Object {
+	if o := pyjson.Obj(rep); o != nil {
+		return o
+	}
+	if len(raw) > 0 {
+		if v, err := pyjson.Load(raw); err == nil {
+			return pyjson.Obj(v)
+		}
+	}
+	return nil
+}
+
+func decodeWaitRejectionsTyped(list []apiv3.ConnectorWaitRejected) ([]decodedWaitRejection, bool) {
+	out := make([]decodedWaitRejection, 0, len(list))
+	for _, r := range list {
+		if r.SessionID <= 0 || r.Code == "" || r.Cause == "" {
+			return nil, false
+		}
+		out = append(out, decodedWaitRejection{
+			sessionID: r.SessionID,
+			code:      string(r.Code),
+			cause:     r.Cause,
+		})
+	}
+	return out, true
+}
+
+func decodeWaitRejectionsPyjson(ro *pyjson.Object) []decodedWaitRejection {
+	list := pyjson.List(ro.Get("rejected"))
+	out := make([]decodedWaitRejection, 0, len(list))
+	for _, x := range list {
+		xo := pyjson.Obj(x)
+		sid, _ := pyjson.Int(xo.Get("session_id"))
+		out = append(out, decodedWaitRejection{
+			sessionID: sid,
+			code:      pyjson.Str(xo.Get("code")),
+			cause:     pyjson.Str(xo.Get("cause")),
+		})
+	}
+	return out
+}
+
+func hasLegacyMessageFields(item *pyjson.Object) bool {
+	if item == nil {
+		return false
+	}
+	mo := pyjson.Obj(item.Get("message"))
+	if mo == nil {
+		return false
+	}
+	if mo.Has("for") {
+		return true
+	}
+	req := pyjson.Obj(mo.Get("request"))
+	return req != nil && req.Has("announcement")
+}
+
+func lookupRawWaitItem(needPyPages func() []any, pi, ii int) (*pyjson.Object, bool) {
+	rawPages := needPyPages()
+	if pi >= len(rawPages) {
+		return nil, false
+	}
+	rawItems := pyjson.List(pyjson.Obj(rawPages[pi]).Get("items"))
+	if ii >= len(rawItems) {
+		return nil, false
+	}
+	return pyjson.Obj(rawItems[ii]), true
+}
+
+func decodeWaitPagesTyped(pages []apiv3.ConnectorWaitSessionPage, raw []byte, rep any) ([]decodedWaitPage, bool) {
+	var pyPages []any
+	var pyLoaded bool
+	needPyPages := func() []any {
+		if !pyLoaded {
+			pyLoaded = true
+			pyPages = pyjson.List(ensurePyjsonObj(raw, rep).Get("sessions"))
+		}
+		return pyPages
+	}
+	checkLegacy := bytes.Contains(raw, []byte(`"for"`)) || bytes.Contains(raw, []byte(`"announcement"`))
+	out := make([]decodedWaitPage, 0, len(pages))
+	for pi, p := range pages {
+		if p.SessionID <= 0 {
+			return nil, false
+		}
+		items := make([]normalizedItem, 0, len(p.Items))
+		for ii, it := range p.Items {
+			if checkLegacy {
+				if rawItem, ok := lookupRawWaitItem(needPyPages, pi, ii); ok && hasLegacyMessageFields(rawItem) {
+					msg, err := Normalize(rawItem)
+					items = append(items, normalizedItem{msg: msg, err: err})
+					continue
+				}
+			}
+			if msg, ok := NormalizeDeliveryItem(it); ok {
+				items = append(items, normalizedItem{msg: msg})
+				continue
+			}
+			rawItem, ok := lookupRawWaitItem(needPyPages, pi, ii)
+			if !ok {
+				return nil, false
+			}
+			msg, err := Normalize(rawItem)
+			items = append(items, normalizedItem{msg: msg, err: err})
+		}
+		out = append(out, decodedWaitPage{sessionID: p.SessionID, items: items})
+	}
+	return out, true
+}
+
+func decodeWaitPagesPyjson(ro *pyjson.Object) []decodedWaitPage {
+	rawPages := pyjson.List(ro.Get("sessions"))
+	out := make([]decodedWaitPage, 0, len(rawPages))
+	for _, p := range rawPages {
+		page := pyjson.Obj(p)
+		sid, _ := pyjson.Int(page.Get("session_id"))
+		rawItems := pyjson.List(page.Get("items"))
+		items := make([]normalizedItem, len(rawItems))
+		for i, rawIt := range rawItems {
+			msg, err := Normalize(pyjson.Obj(rawIt))
+			items[i] = normalizedItem{msg: msg, err: err}
+		}
+		out = append(out, decodedWaitPage{sessionID: sid, items: items})
+	}
+	return out
+}
+
+func decodeConnectorWait(raw []byte, rep any) ([]decodedWaitRejection, []decodedWaitPage) {
+	if len(raw) > 0 {
+		var resp apiv3.ConnectorWaitResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			rej, okRej := decodeWaitRejectionsTyped(resp.Rejected)
+			pages, okPages := decodeWaitPagesTyped(resp.Sessions, raw, rep)
+			if !okRej {
+				rej = decodeWaitRejectionsPyjson(ensurePyjsonObj(raw, rep))
+			}
+			if !okPages {
+				pages = decodeWaitPagesPyjson(ensurePyjsonObj(raw, rep))
+			}
+			return rej, pages
+		}
+	}
+	ro := ensurePyjsonObj(raw, rep)
+	return decodeWaitRejectionsPyjson(ro), decodeWaitPagesPyjson(ro)
+}
+
+func (l *Deliverer) applyWaitRejection(rej decodedWaitRejection) {
+	l.mu.Lock()
+	s := l.servedList[rej.sessionID]
+	l.mu.Unlock()
+	if s == nil {
+		return
+	}
+	if rej.code == string(apiv3.WaitRejectedInvalidCursor) {
+		s.After = ""
+		return
+	}
+	// Closed, from another machine, unknown, or claimed by its relay: the
+	// connector lets it go, without detaching it.
+	l.shut(s, fmt.Sprintf("refused by Odea: %s (%s)", rej.code, rej.cause), false)
 }
 
 // PollWait: the long poll of the stream, cut short to the next retry of a
@@ -157,24 +331,6 @@ func PollWait(now float64, later []float64) int {
 		}
 	}
 	return wait
-}
-
-func (l *Deliverer) refused(x *pyjson.Object) {
-	sid, _ := pyjson.Int(x.Get("session_id"))
-	l.mu.Lock()
-	s := l.servedList[sid]
-	l.mu.Unlock()
-	if s == nil {
-		return
-	}
-	code := pyjson.Str(x.Get("code"))
-	if code == "invalid_cursor" {
-		s.After = ""
-		return
-	}
-	// Closed, from another machine, unknown, or claimed by its relay: the
-	// connector lets it go, without detaching it.
-	l.shut(s, fmt.Sprintf("refused by Odea: %s (%s)", code, pyjson.Str(x.Get("cause"))), false)
 }
 
 func (l *Deliverer) inOutage(kind, detail string) {
