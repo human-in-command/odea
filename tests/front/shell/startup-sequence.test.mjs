@@ -7,7 +7,7 @@
 // it never shouts in the console.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/demarrage-60.test.mjs
+//   node --test tests/front/shell/startup-sequence.test.mjs
 //
 // startup-pure.js imports nothing: reads and screen are injected — Odea's DOM does
 // not exist here.
@@ -16,13 +16,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/shell/';
 const D = await import(fileURLToPath(new URL(dossier + 'startup-pure.js', import.meta.url)));
 
 const AUTHENTIFIEE = { authenticated: true, user: { login: 'emma' } };
 const VISITEUR = { authenticated: false, login_required: false };
 
-test('les deux lectures partent ensemble, sans attendre l\'une l\'autre', () => {
+test('both reads start together without waiting for each other', () => {
   const parties = [];
   // `demarrer` is not allowed to wait for the session before starting "pour-toi": when
   // the call returns, both reads have started.
@@ -33,7 +33,7 @@ test('les deux lectures partent ensemble, sans attendre l\'une l\'autre', () => 
   assert.deepEqual([...parties].sort(), ['pour-toi', 'session']);
 });
 
-test('partir lance les deux lectures et rend leurs promesses', async () => {
+test('leave starts both reads and returns their promises', async () => {
   let promessePourToi = null;
   const { session, pourToi } = D.leave(
     () => Promise.resolve(AUTHENTIFIEE),
@@ -43,7 +43,7 @@ test('partir lance les deux lectures et rend leurs promesses', async () => {
   assert.deepEqual(await pourToi, { questions: [1] });
 });
 
-test('« pour-toi » arrivé avant la session : affiché seulement après elle', async () => {
+test('for-you arriving before session: displayed only after session confirms', async () => {
   let rendreSession = null;
   let rendrePourToi = null;
   let ouverte = null;
@@ -60,7 +60,7 @@ test('« pour-toi » arrivé avant la session : affiché seulement après elle',
   assert.deepEqual(await ouverte, { questions: ['q1'] });
 });
 
-test('session confirmée : `ouvrir` reçoit la réponse et la promesse de « pour-toi »', async () => {
+test('confirmed session: open callback receives session answer and for-you promise', async () => {
   const recu = {};
   const reponse = await D.startUp(
     () => Promise.resolve(AUTHENTIFIEE),
@@ -71,7 +71,7 @@ test('session confirmée : `ouvrir` reçoit la réponse et la promesse de « pou
   assert.deepEqual(await recu.prete, { questions: ['q1'] });
 });
 
-test('un 401 sur la session : rien de « pour-toi » ne s\'affiche, l\'erreur remonte', async () => {
+test('401 on session: nothing from for-you is displayed, error propagates', async () => {
   let ouverte = 0;
   const refus = Object.assign(new Error('session refusée'), { status: 401, body: {} });
   await assert.rejects(
@@ -84,7 +84,7 @@ test('un 401 sur la session : rien de « pour-toi » ne s\'affiche, l\'erreur re
   assert.equal(ouverte, 0);                   // the code screen, nothing else
 });
 
-test('un visiteur non connecté : rien de « pour-toi » ne s\'affiche', async () => {
+test('unauthenticated visitor: nothing from for-you is displayed', async () => {
   let ouverte = 0;
   const reponse = await D.startUp(
     () => Promise.resolve(VISITEUR),
@@ -94,7 +94,7 @@ test('un visiteur non connecté : rien de « pour-toi » ne s\'affiche', async (
   assert.equal(ouverte, 0);
 });
 
-test('une invitation (`ouvrir` null) : la session connectée n\'ouvre rien toute seule', async () => {
+test('invitation (null open callback): authenticated session opens nothing on its own', async () => {
   let ouverte = 0;
   const reponse = await D.startUp(
     () => Promise.resolve(AUTHENTIFIEE),
@@ -104,7 +104,7 @@ test('une invitation (`ouvrir` null) : la session connectée n\'ouvre rien toute
   assert.equal(ouverte, 0); // the arrival screen will decide
 });
 
-test('la réjection d\'un « pour-toi » jamais consommé est entendue, jamais non lue', async () => {
+test('rejection of an unconsumed for-you read is caught, never unhandled', async () => {
   const criees = [];
   const ecoute = (e) => criees.push(e);
   process.on('unhandledRejection', ecoute);

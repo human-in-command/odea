@@ -13,7 +13,7 @@ import { GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
 import { activeLayers } from './network-links.js';
-import { current } from './state.js';
+import { current } from './shell/state.js';
 import { dressThread } from './network-viz.js';
 import { frameView } from './network-frame.js';
 import { graph } from './network-graph.js';

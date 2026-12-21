@@ -24,7 +24,7 @@ import { initials } from './one-to-one-thread-pure.js';
 import { longPress, reactButton, reactionsRow } from './reactions.js';
 import { canReact } from './reactions-pure.js';
 import { secretEl } from './secret.js';
-import { getCurrentUser } from './state.js';
+import { getCurrentUser } from './shell/state.js';
 import { isSummaryFlipEligible, shouldCollapseRestoreScroll, shouldFlipOnKey } from './summary-flip-pure.js';
 import { chevronDownIcon, chevronUpIcon, focusExpandIcon, openFocusSheet } from './summary-focus-sheet.js';
 import { recordImages } from './viewer.js';

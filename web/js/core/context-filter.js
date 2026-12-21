@@ -29,7 +29,7 @@ import {
   spacesCatalogSig,
   unfilteredPath,
 } from './context-filter-pure.js';
-import { current } from '../state.js';
+import { current } from '../shell/state.js';
 
 let filter = null;
 let spaces = [];

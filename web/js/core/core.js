@@ -10,7 +10,7 @@
 import { h } from './core-dom.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { shouldRenavigateSamePath } from './anchor-pure.js';
-import { appEl, current, docRef, showLock, threadId } from '../state.js';
+import { appEl, current, docRef, showLock, threadId } from '../shell/state.js';
 import { mergeScopes, actionScope, affectedViews } from './change-pure.js';
 import { probeDelay, actionFailure, unavailable, bannerText } from './reconnect-pure.js';
 import { createReader, formatApiError, recordServerClock } from './core-pure.js';

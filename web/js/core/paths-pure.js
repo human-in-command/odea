@@ -8,7 +8,7 @@
 
 // @ts-check
 
-import { formerScreenHeads } from '../screens-pure.js';
+import { formerScreenHeads } from '../shell/screens-pure.js';
 
 const RESERVED = ['/api', '/v2', '/static', '/docs', '/redoc', '/openapi.json', '/sw.js',
   '/favicon.ico', '/guest', '/passerelle', '/gateway', '/healthz', '/readyz', '/metrics'];

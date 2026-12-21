@@ -19,7 +19,7 @@
  */
 
 import { currentAppLanguage } from '../i18n/i18n-pure.js';
-import { filteredViewIds } from '../screens-pure.js';
+import { filteredViewIds } from '../shell/screens-pure.js';
 
 export const STORAGE_KEY = 'odea.context_filter';
 export const SPACE_ALL = 'all';

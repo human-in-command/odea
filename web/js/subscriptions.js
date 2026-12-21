@@ -10,7 +10,7 @@
  */
 
 import { $, ago, api, clear, errorBox, h, parse, span, when } from './core/core.js';
-import { stamp } from './state.js';
+import { stamp } from './shell/state.js';
 import { currentAppLanguage, tp } from './i18n/i18n-pure.js';
 import { formatInteger } from './core/formats-pure.js';
 import {

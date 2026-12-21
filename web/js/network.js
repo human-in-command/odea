@@ -17,7 +17,7 @@ import {
   $, $$, api, afterAction, appendAll, clear, SESSION_STATE, PL_SESSION_STATE,
   fmtHM, fmtHMS, h, now, statePoint,
 } from './core/core.js';
-import { appEl, current, lockVisible, notePulseClock, POLL_MS } from './state.js';
+import { appEl, current, lockVisible, notePulseClock, POLL_MS } from './shell/state.js';
 import {
   graph, setSceneCtx,
   updateGraph, noteOverviewMode,

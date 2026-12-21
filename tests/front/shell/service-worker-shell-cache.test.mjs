@@ -7,14 +7,14 @@
 // offline degradation, cached page as a fallback.
 //
 // COMMAND (from the repository root):
-//   node tests/front/sw-60.test.mjs
+//   node tests/front/shell/service-worker-shell-cache.test.mjs
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
-const SW = readFileSync(fileURLToPath(new URL('../../web/pwa/sw.js', import.meta.url)), 'utf8');
+const SW = readFileSync(fileURLToPath(new URL('../../../web/pwa/sw.js', import.meta.url)), 'utf8');
 const ORIGINE = 'https://odea.test';
 
 // A response sufficient for the SW: body, status, clone, json.
@@ -122,14 +122,14 @@ async function cas(nom, f) {
   try { await f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-const FICHIERS = ['/static/js/app.js', '/static/js/core.js', '/static/js/thread.js',
+const FICHIERS = ['/static/js/app.js', '/static/js/core/core.js', '/static/js/thread.js',
   '/static/js/for-you.js', '/static/js/composer.js', '/static/js/network.js',
-  '/static/js/documents.js', '/static/js/messages.js', '/static/js/theme.js',
+  '/static/js/documents.js', '/static/js/messages.js', '/static/js/shell/theme.js',
   '/static/js/reactions.js'];
 const corpsNeufs = (suffixe) => Object.fromEntries(FICHIERS.map((c) => [c, c + ' ' + suffixe]));
 const cachePlein = (suffixe) => new Map(FICHIERS.map((c) => [c, reponse(c + ' ' + suffixe)]));
 
-await cas('version nouvelle : des requêtes simultanées, un seul re-préchargement du shell', async () => {
+await cas('new version: concurrent requests trigger a single shell precache', async () => {
   const env = environnement({ version: 'v2', contenus: corpsNeufs('v2') });
   env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));
   const ecouteurs = charger(env);
@@ -140,7 +140,7 @@ await cas('version nouvelle : des requêtes simultanées, un seul re-préchargem
     assert.equal(reponses[i].body, FICHIERS[i] + ' v2');  // served from the new shell, not the old one
 });
 
-await cas('une navigation : dix sous-ressources, une seule lecture de version', async () => {
+await cas('single navigation: ten subresources, single version check', async () => {
   const env = environnement({ version: 'v1', contenus: { '/': 'page v1', ...corpsNeufs('v1') } });
   env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));  // up to date: nothing to re-preload
   const ecouteurs = charger(env);
@@ -154,7 +154,7 @@ await cas('une navigation : dix sous-ressources, une seule lecture de version', 
     assert.equal(reponses[i].body, FICHIERS[i] + ' v1');
 });
 
-await cas('deux navigations, la version change entre elles : relue à chacune, shell v2 re-préchargé une fois', async () => {
+await cas('two navigations with version change: re-read on each, v2 shell precached once', async () => {
   const contenus = { '/': 'page v1', ...corpsNeufs('v1') };
   const env = environnement({ version: 'v1', contenus });
   const ecouteurs = charger(env);
@@ -173,7 +173,7 @@ await cas('deux navigations, la version change entre elles : relue à chacune, s
   assert.equal(r.body, '/static/js/app.js v2');
 });
 
-await cas('lecture de version ratée : la navigation suivante relit bien la version', async () => {
+await cas('failed version check: next navigation reads version again', async () => {
   const contenus = { '/': 'page v1', ...corpsNeufs('v1') };
   const env = environnement({ version: 'v1', contenus });
   env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));
@@ -191,7 +191,7 @@ await cas('lecture de version ratée : la navigation suivante relit bien la vers
   assert.deepEqual([...env.nomsCaches.keys()].sort(), ['odea-racine-v2']);
 });
 
-await cas('version nouvelle : le cache des vendor, à part, n\'est pas vidé', async () => {
+await cas('new version: separate vendor cache is not purged', async () => {
   const env = environnement({ version: 'v2', contenus: corpsNeufs('v2') });
   env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));
   env.nomsCaches.set('odea-vendor-1', new Map([
@@ -206,7 +206,7 @@ await cas('version nouvelle : le cache des vendor, à part, n\'est pas vidé', a
   assert.deepEqual([...env.nomsCaches.keys()].filter((nom) => nom.startsWith('odea-racine')), ['odea-racine-v2']);
 });
 
-await cas('vendor : servi de son cache à lui, sans lire la version', async () => {
+await cas('vendor: served from its own cache without reading version', async () => {
   const env = environnement({ version: 'v1', contenus: {} });
   env.nomsCaches.set('odea-vendor-1', new Map([['/static/vendor/mermaid/mermaid.min.js', reponse('mermaid')]]));
   const ecouteurs = charger(env);
@@ -215,7 +215,7 @@ await cas('vendor : servi de son cache à lui, sans lire la version', async () =
   assert.deepEqual(env.versionsLues, []);  // the vendor files do not depend on the front version
 });
 
-await cas('hors ligne : la version illisible, le shell vient du cache en place', async () => {
+await cas('offline: unreadable version falls back to existing shell cache', async () => {
   const env = environnement({ version: 'v1', contenus: {}, horsLigne: true });
   env.nomsCaches.set('odea-racine-v1', cachePlein('v1'));
   const ecouteurs = charger(env);
@@ -223,7 +223,7 @@ await cas('hors ligne : la version illisible, le shell vient du cache en place',
   assert.equal(r.body, '/static/js/app.js v1');  // the app degrades, it does not break
 });
 
-await cas('hors ligne : la navigation sert la page du cache', async () => {
+await cas('offline: navigation serves page from cache', async () => {
   const env = environnement({ version: 'v1', contenus: {}, horsLigne: true });
   env.nomsCaches.set('odea-racine-v1', new Map([['/', reponse('page v1')]]));
   const ecouteurs = charger(env);
@@ -231,7 +231,7 @@ await cas('hors ligne : la navigation sert la page du cache', async () => {
   assert.equal(r.body, 'page v1');
 });
 
-await cas('activation : les vieux caches partent, le cache vendor reste', async () => {
+await cas('activation: old caches are removed, vendor cache remains', async () => {
   const env = environnement({ version: 'v1', contenus: {} });
   env.nomsCaches.set('odea-racine-v1', new Map());
   env.nomsCaches.set('odea-vendor-1', new Map());
@@ -243,7 +243,7 @@ await cas('activation : les vieux caches partent, le cache vendor reste', async 
   assert.deepEqual([...env.nomsCaches.keys()].sort(), ['odea-racine-v1', 'odea-vendor-1']);
 });
 
-await cas('une feuille de static/css/, connue par la version, entre au shell et se sert du cache', async () => {
+await cas('static/css/ stylesheet known by version joins shell and is served from cache', async () => {
   const feuille = '/static/css/essai.css';
   const env = environnement({ version: 'v2', feuilles: [feuille],
                               contenus: { ...corpsNeufs('v2'), [feuille]: 'feuille v2' } });

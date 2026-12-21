@@ -8,7 +8,7 @@
 import { $, $$, sessionAddress, ago, all, api, afterAction, clear, errorBox, h, navigate, HUMAN_TYPE, doSessionName, parse, now } from './core/core.js';
 import { createRereadGate } from './core/change-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
-import { threadId } from './state.js';
+import { threadId } from './shell/state.js';
 import { sectionHeader, unreadThread, iTakePart, waitingLine, loadThread, jumpToMessage, scopePill, pin,
   foldedSection } from './thread.js';
 import { anchorFromHash } from './core/anchor-pure.js';

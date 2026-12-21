@@ -11,17 +11,17 @@ test('Projects is translated and reachable from the mobile More menu', () => {
   const html = read('web/index.html');
   const css = read('web/odea.css');
   const i18n = read('web/js/i18n/i18n.js');
-  const screens = read('web/js/screens-pure.js');
+  const screens = read('web/js/shell/screens-pure.js');
   assert.match(html, /id="plus-pop"[\s\S]*?data-view="depots"/);
   assert.match(screens, /id:\s*'depots'[\s\S]*?titleKey:\s*'nav\.depots'/);
-  assert.match(i18n, /from '\.\.\/screens-pure\.js'/);
+  assert.match(i18n, /from '\.\.\/shell\/screens-pure\.js'/);
   const repositoriesCss = read('web/css/repositories.css');
   assert.match(repositoriesCss, /:is\(\.top \.nav \.tab, \.more-item\)\[data-view="depots"\]/);
   assert.match(css, /\.top \.nav \.tab:is\([^)]*\[data-view="depots"\]/);
 });
 
 test('Options stays in the header without responsive DOM relocation', () => {
-  const app = read('web/js/app.js') + '\n' + read('web/js/app-chrome.js');
+  const app = read('web/js/app.js') + '\n' + read('web/js/shell/app-chrome.js');
   const css = read('web/odea.css');
   assert.doesNotMatch(app, /placeMenu|SCREEN_LARGE/);
   assert.match(css, /@media \(min-width: 641px\) \{[\s\S]*?\.top > \.menu-wrap \{ flex: none; \}/);

@@ -5,17 +5,17 @@
 // files; neither DOM, nor server, nor browser.
 //
 // COMMAND (from the repository root):
-//   node tests/front/theme.test.mjs
+//   node tests/front/shell/theme.test.mjs
 
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 let P; let T; let R;
 try {
-  P = await import(STATIC + 'js/theme-pure.js');
+  P = await import(STATIC + 'js/shell/theme-pure.js');
   T = await import(STATIC + 'js/core/tints-pure.js');
   R = await import(STATIC + 'js/network-style.js');
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
@@ -142,7 +142,7 @@ cas('stylesheet scan accepts token-only colors and refuses hardcoded colors', ()
   );
 });
 
-cas('every stylesheet : aucune couleur en dur hors des blocs de jetons', () => {
+cas('every stylesheet: no hardcoded color outside token blocks', () => {
   for (const rel of ALL_CSS_FILES) {
     const raw = readFileSync(path.join(STATIC, rel), 'utf8');
     const { hexOrFn, named } = findHardcodedColors(raw);
@@ -151,7 +151,7 @@ cas('every stylesheet : aucune couleur en dur hors des blocs de jetons', () => {
   }
 });
 
-cas('odea.css : chaque var(--x) utilisée est un jeton défini', () => {
+cas('odea.css: every used var(--x) is a defined token', () => {
   const definis = new Set([...CSS.matchAll(/(--[\w-]+)\s*:/g)].map((x) => x[1]));
   // set inline by the JS (session hues, viewer, Network)
   for (const k of ['--sess', '--sess-light', '--video-veil']) definis.add(k);
@@ -161,13 +161,13 @@ cas('odea.css : chaque var(--x) utilisée est un jeton défini', () => {
   assert.deepEqual(sansRepli, []);
 });
 
-cas('odea.css : aucun clip-path sur les cartes de la palette Forge', () => {
+cas('odea.css: no clip-path on cards in the Forge palette', () => {
   const iDa = CSS.indexOf('.ov-grid .glabel');
   assert.ok(iDa >= 0, 'section DA 2026 introuvable');
   assert.ok(!/clip-path\s*:/.test(CSS.slice(iDa)), 'pas de clip-path dans les habillages de palettes');
 });
 
-cas('Mermaid : variables lues des jetons, valides sur toutes les palettes', () => {
+cas('Mermaid: variables read from tokens, valid across all palettes', () => {
   for (const [nom, j] of TOUTES_PALETTES) {
     const clair = nom === 'clair' || nom.endsWith('-clair');
     const v = P.mermaidVariables(j, clair);
@@ -193,13 +193,13 @@ cas('Mermaid : variables lues des jetons, valides sur toutes les palettes', () =
 
 // -- choice of theme, palettes and 3D style --------------------------------
 
-cas('choix : trois valeurs, tout le reste vaut « système »', () => {
+cas('choice: three values, anything else defaults to "system"', () => {
   assert.deepEqual(P.CHOICES, ['sombre', 'clair', 'systeme']);
   for (const c of P.CHOICES) assert.equal(P.normalizeChoice(c), c);
   for (const x of [null, undefined, '', 'Clair', 'dark', 42, {}]) assert.equal(P.normalizeChoice(x), 'systeme');
 });
 
-cas('thème effectif : le choix manuel prime, « système » suit la préférence', () => {
+cas('effective theme: manual choice takes precedence, "system" follows preference', () => {
   assert.equal(P.effectiveTheme('sombre', true), 'sombre');
   assert.equal(P.effectiveTheme('clair', false), 'clair');
   assert.equal(P.effectiveTheme('systeme', true), 'clair');
@@ -207,7 +207,7 @@ cas('thème effectif : le choix manuel prime, « système » suit la préférenc
   assert.equal(P.effectiveTheme('nimporte', true), 'clair');
 });
 
-cas('mémoire thème : lit et écrit, et ne jette jamais (stockage absent ou refusé)', () => {
+cas('theme storage: reads and writes, never throws when storage is missing or denied', () => {
   const m = new Map();
   const st = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
   assert.equal(P.readChoice(st), 'systeme');
@@ -223,7 +223,7 @@ cas('mémoire thème : lit et écrit, et ne jette jamais (stockage absent ou ref
   assert.equal(P.writeChoice(undefined, 'clair'), false);
 });
 
-cas('palettes : six valeurs, tout le reste vaut « editorial », mémoire sans erreur', () => {
+cas('palettes: six values, anything else defaults to "editorial", storage never throws', () => {
   assert.equal(P.PALETTE_KEY, 'odea.palette');
   assert.equal(P.DEFAULT_PALETTE, 'editorial');
   assert.deepEqual(P.PALETTES, ['editorial', 'sideral', 'emeraude', 'forge', 'obsidienne', 'nocturne']);
@@ -249,7 +249,7 @@ cas('palettes : six valeurs, tout le reste vaut « editorial », mémoire sans e
   assert.equal(P.writePalette(undefined, 'emeraude'), false);
 });
 
-cas('styles 3D : trois valeurs (g, i, j), tout le reste vaut « g », mémoire sans erreur', () => {
+cas('3D styles: three values (g, i, j), anything else defaults to "g", storage never throws', () => {
   assert.equal(P.STYLE_3D_KEY, 'odea.style3d');
   assert.deepEqual(P.STYLES_3D, ['g', 'i', 'j']);
   for (const s of P.STYLES_3D) assert.equal(P.normalizeStyle3d(s), s);
@@ -269,7 +269,7 @@ cas('styles 3D : trois valeurs (g, i, j), tout le reste vaut « g », mémoire s
   assert.equal(P.writeStyle3d(undefined, 'i'), false);
 });
 
-cas('network-style.js : DA dynamique (g, i, j seulement) et pistes écartées élaguées', () => {
+cas('network-style.js: dynamic art direction (g, i, j only) and discarded tracks pruned', () => {
   assert.equal(R.currentTrack(), 'g');
   assert.equal(R.DA.piste, 'g');
   assert.equal(R.DA.unite, 'fendu');
@@ -303,7 +303,7 @@ cas('network-style.js : DA dynamique (g, i, j seulement) et pistes écartées é
   }
 });
 
-cas('le script d’avant rendu lit les mêmes clés et pose les mêmes attributs', () => {
+cas('pre-render boot script reads the same keys and sets the same attributes', () => {
   const src = readFileSync(STATIC + 'js/theme-boot.js', 'utf8');
   assert.ok(src.includes(`'${P.KEY}'`), 'clé de stockage thème');
   assert.ok(src.includes(`'${P.PALETTE_KEY}'`), 'clé de stockage palette');
@@ -345,12 +345,12 @@ function rapport(nom, j) {
   return lignes;
 }
 
-cas('les jetons de texte relevés couvrent l’essentiel', () => {
+cas('collected text tokens cover the core set', () => {
   for (const k of ['text', 'muted', 'faint', 'accent', 'tool', 'live', 'warn', 'bad']) assert.ok(TEXTES.includes(k), k);
 });
 
 for (const [nom, j] of TOUTES_PALETTES) {
-  cas(`contraste ≥ 4,5:1 sur tout texte, palette ${nom}`, () => {
+  cas(`contrast >= 4.5:1 on all text, palette ${nom}`, () => {
     const bas = rapport(nom, j).filter(([, , r]) => r < 4.5).map(([t, f, r]) => `--${t} sur --${f} : ${r.toFixed(2)}`);
     assert.deepEqual(bas, []);
   });
@@ -413,7 +413,7 @@ cas('charts: no series wears gold, it is the human\'s', () => {
   }
 });
 
-cas('les palettes sombres surchargent chacune leurs jetons de fond, texte et accent', () => {
+cas('dark palettes each override their ground, text, and accent tokens', () => {
   const requis = ['bg', 'panel', 'panel-2', 'line', 'text', 'muted', 'faint', 'accent', 'accent-rgb', 'accent-2', 'accent-2-rgb', 'on-accent', 'scene-fond'];
   for (const pal of ['emeraude', 'forge', 'obsidienne', 'nocturne', 'editorial']) {
     const bloc = jetonsDe(new RegExp(`^:root\\[data-theme="sombre"\\]\\[data-palette="${pal}"\\]$`));
@@ -431,7 +431,7 @@ cas('all light palettes override their surface, text, accent, and scene ground t
   }
 });
 
-cas('les deux thèmes (sombre / clair) définissent les mêmes jetons de texte et de fond', () => {
+cas('both themes (dark / light) define the same text and ground tokens', () => {
   const clairSeul = jetonsDe(/^\[data-theme="clair"\]$/);
   const manquants = [...TEXTES, ...FONDS, 'line', 'on-accent', 'new-pill-bg', 'new-pill-fg', 'new-pill-border', 'new-pill-shadow',
     'work-diamond', 'work-diamond-edge', 'work-diamond-shadow', 'accent-rgb', 'bad-rgb', 'warn-rgb', 'live-rgb', 'shadow-rgb']
@@ -453,13 +453,13 @@ cas('inverted new pill and faceted silver activity diamond tokens hold across al
 
 // -- session hues and Mermaid in light mode --------------------------------
 
-cas('tints-pure : les fonds de chaque thème sont ceux d’odea.css', () => {
+cas('tints-pure: grounds for each theme match odea.css', () => {
   assert.deepEqual(T.DARK_BACKGROUNDS, FONDS.map((f) => hex6(SOMBRE[f])));
   assert.deepEqual(T.LIGHT_BACKGROUNDS, FONDS.map((f) => hex6(CLAIR[f])));
   assert.deepEqual(T.BACKGROUNDS, T.DARK_BACKGROUNDS);
 });
 
-cas('teintes en clair : ≥ 4,5:1 sur les fonds clairs, toutes cases, douze nuances', () => {
+cas('light tints: >= 4.5:1 on light grounds, all slots, twelve hues', () => {
   for (let slot = 0; slot < T.SLOT_COLORS.length; slot += 1) {
     const t = T.createTints((i) => `repli${i}`, T.LIGHT_BACKGROUNDS);
     t.poser({ slots: { r: slot }, takeovers: {} });
@@ -478,7 +478,7 @@ cas('teintes en clair : ≥ 4,5:1 sur les fonds clairs, toutes cases, douze nuan
 // All slots: in light mode, the lightness range that holds 4.5:1 is narrow; the 3rd
 // and 4th shades of a slot squeeze there around 0.038 (the former palette already fell
 // to 0.039 on green). Perception threshold: ~0.02.
-cas('teintes en clair : les quatre premières sessions d’un dépôt restent séparables', () => {
+cas('light tints: first four sessions of a repository remain distinguishable', () => {
   for (let slot = 0; slot < T.SLOT_COLORS.length; slot += 1) {
     const t = T.createTints((i) => `r${i}`, T.LIGHT_BACKGROUNDS);
     t.poser({ slots: { lien: slot }, takeovers: {} });
@@ -487,13 +487,13 @@ cas('teintes en clair : les quatre premières sessions d’un dépôt restent s�
   }
 });
 
-cas('teintes : le thème sombre ne change pas (même résultat avec ou sans fonds explicites)', () => {
+cas('tints: dark theme unchanged (same result with or without explicit grounds)', () => {
   const a = T.createTints((i) => `r${i}`); const b = T.createTints((i) => `r${i}`, T.DARK_BACKGROUNDS);
   a.poser({ slots: { x: 5, y: 0 } }); b.poser({ slots: { x: 5, y: 0 } });
   for (const c of ['1', '2', '3']) { assert.equal(a.couleur(c, 'x'), b.couleur(c, 'x')); assert.equal(a.couleur('y' + c, 'y'), b.couleur('y' + c, 'y')); }
 });
 
-cas('repli des sessions sans dépôt : ajusté au thème, ≥ 4,5:1 dans les deux', () => {
+cas('fallback for sessions without repository: adjusted to theme, >= 4.5:1 in both', () => {
   for (const fonds of [T.DARK_BACKGROUNDS, T.LIGHT_BACKGROUNDS]) {
     for (let i = 0; i < 20; i += 1) {
       const c = T.sessionFold(i, fonds);
@@ -504,7 +504,7 @@ cas('repli des sessions sans dépôt : ajusté au thème, ≥ 4,5:1 dans les deu
   assert.equal(T.sessionFold(0, T.DARK_BACKGROUNDS), '#7dd0f5', 'le sombre garde la palette d’avant');
 });
 
-cas('Mermaid en clair : texte des nœuds et des notes ≥ 4,5:1, mode clair', () => {
+cas('Mermaid in light mode: node and note text >= 4.5:1', () => {
   const v = P.mermaidVariables(CLAIR, true);
   assert.equal(v.darkMode, false);
   const tv = v.themeVariables;
@@ -582,13 +582,13 @@ cas('Geist: font files in web/fonts, declared in @font-face, served by Go server
   assert.ok(!/@import|url\(\s*['"]?(https?:)?\/\//i.test(CSS), 'aucune ressource distante');
 });
 
-cas('Geist en tête des familles, IBM Plex en repli', () => {
+cas('Geist first in font families, IBM Plex as fallback', () => {
   assert.match(SOMBRE.sans, /^'Geist',\s*'IBM Plex Sans'/);
   assert.match(SOMBRE.mono, /^'Geist Mono',\s*'IBM Plex Mono'/);
 });
 
 for (const [nom, j] of TOUTES_PALETTES) {
-  cas(`habillage ${nom} : tout texte ≥ 4,5:1 sur l’aurore, la bulle de l’utilisateur et les barres`, () => {
+  cas(`skin ${nom}: all text >= 4.5:1 on aurora, user bubble, and bars`, () => {
     const f = fondsHalo(j);
     const bas = [];
     for (const t of TEXTES) {
@@ -597,13 +597,13 @@ for (const [nom, j] of TOUTES_PALETTES) {
     }
     assert.deepEqual(bas, []);
   });
-  cas(`habillage ${nom} : texte des boutons ≥ 4,5:1 sur chaque arrêt du dégradé`, () => {
+  cas(`skin ${nom}: button text >= 4.5:1 on every gradient stop`, () => {
     for (const k of ['grad-1', 'grad-2', 'grad-3', 'accent-2']) {
       const r = T.contrast(hex6(j['on-accent']), hex6(j[k]));
       assert.ok(r >= 4.5, `--on-accent sur --${k} : ${r.toFixed(2)}`);
     }
   });
-  cas(`habillage ${nom} : le titre en dégradé ≥ 4,5:1 sur la page et l’aurore`, () => {
+  cas(`skin ${nom}: gradient title >= 4.5:1 on page and aurora`, () => {
     const f = fondsHalo(j);
     for (const k of ['title-2', 'title-3']) {
       for (const fond of [hex6(j.bg), f.aurore]) {
@@ -638,7 +638,7 @@ cas('repository names (3D scene): >= 4.5:1 on all three grounds across all dark 
   }
 });
 
-cas('texte sur fond opaque : aucun backdrop-filter, les surfaces à texte finissent sur un jeton opaque', () => {
+cas('text on opaque background: no backdrop-filter, text surfaces end on an opaque token', () => {
   assert.ok(HALO.length > 0, 'section du lot 3 introuvable');
   assert.ok(!/backdrop-filter/.test(CSS), 'le verre est un décor : pas de surface transparente sous du texte');
   const OPAQUES = /^var\(--(bg|panel|panel-2)\)$/;
@@ -653,7 +653,7 @@ cas('texte sur fond opaque : aucun backdrop-filter, les surfaces à texte finiss
   }
 });
 
-cas('mobile : onglets en bas, sous le pouce — fixés, zone sûre, cibles de 44 px', () => {
+cas('mobile: bottom tabs under the thumb — fixed, safe area, 44px targets', () => {
   const mob = [...HALO.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media\s*\(max-width:\s*640px\)\s*\{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}/g)].map((m) => m[1]).join('\n');
   const r = regles(mob);
   const decl = (sel, prop) => r.filter((x) => x.sel.split(',').map((s) => s.trim()).includes(sel))

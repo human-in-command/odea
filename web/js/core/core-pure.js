@@ -23,7 +23,7 @@
  */
 import { tp } from '../i18n/i18n-pure.js';
 import { formatDateTime } from './formats-pure.js';
-import { pollZoneOf } from '../screens-pure.js';
+import { pollZoneOf } from '../shell/screens-pure.js';
 
 export const POLL_DELAY_MS = 20000;
 
