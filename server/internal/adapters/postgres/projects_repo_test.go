@@ -15,6 +15,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
@@ -43,7 +44,17 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	bus := postgres.NewEventBus(pool)
 	t.Cleanup(func() { _ = bus.Close() })
 
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+		Gateways:       gatewayRepo,
+	}, clk)
 	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
 	machineSvc := app.NewMachineService(machineRepo)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, eph, clk, "test")
@@ -64,7 +75,7 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 	t.Cleanup(ts.Close)
 
 	// Bootstrap operator user A and second tenant user B.
-	setupRes, err := authSvc.Setup(ctx, app.SetupInput{
+	setupRes, err := authSvc.Setup(ctx, authapp.SetupInput{
 		Login: "owner_a", Email: "owner_a@example.test", DisplayName: "Owner A",
 		OrganizationName: "OrgA", PersonalCode: "12345678",
 	})

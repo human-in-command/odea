@@ -9,7 +9,6 @@ import (
 var (
 	_ ports.SessionSupportRepository = (*welcomeMockSessionRepo)(nil)
 	_ ports.SessionSupportRepository = (*lot1aSessionRepo)(nil)
-	_ ports.SessionSupportRepository = (*sessionRefStubRepo)(nil)
 	_ ports.SessionSupportRepository = (*stubSessionRepo)(nil)
 	_ ports.SessionSupportRepository = (*turnFailureSessions)(nil)
 	_ ports.SessionSupportRepository = (*sessionCapsStubRepo)(nil)
@@ -70,33 +69,6 @@ func (r *lot1aSessionRepo) GetServedWelcome(context.Context, int64) (ports.Serve
 	return ports.ServedWelcomeRow{}, nil
 }
 func (r *lot1aSessionRepo) GetUserDisplayName(context.Context, int64) (string, error) {
-	return "", nil
-}
-
-// --- *sessionRefStubRepo ---
-
-func (r *sessionRefStubRepo) ListGuestMessageMeta(context.Context, []int64) ([]ports.GuestMessageMetaRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListActiveToolOutages(context.Context, []int64) ([]ports.ActiveToolOutageRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListSessionSpawnParameters(context.Context, []int64) ([]ports.SessionLaunchParamsRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListCandidateOpenSessions(context.Context, int64, int64) ([]ports.CandidateOpenSessionRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListCandidateIdleAgents(context.Context, int64, int64) ([]ports.CandidateIdleAgentRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) GetSessionOwnerUserID(context.Context, int64) (int64, error) {
-	return 0, nil
-}
-func (r *sessionRefStubRepo) GetServedWelcome(context.Context, int64) (ports.ServedWelcomeRow, error) {
-	return ports.ServedWelcomeRow{}, nil
-}
-func (r *sessionRefStubRepo) GetUserDisplayName(context.Context, int64) (string, error) {
 	return "", nil
 }
 

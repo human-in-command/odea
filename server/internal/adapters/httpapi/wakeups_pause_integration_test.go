@@ -14,6 +14,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 )
 
@@ -32,7 +33,17 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 	workerRepo := postgres.NewWorkerRepo(pool)
 	eph := postgres.NewEphemeralStore(pool, clk)
 
-	authSvc := app.NewAuthService(tx, authRepo, machRepo, sessRepo, gwRepo, clk)
+	authSvc := authapp.NewService(tx, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machRepo,
+		SessionsLookup: sessRepo,
+		Gateways:       gwRepo,
+	}, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-pause")
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 

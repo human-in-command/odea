@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 )
 
 func TestForYouRepoApprovals(t *testing.T) {
@@ -33,7 +34,17 @@ func TestForYouRepoApprovals(t *testing.T) {
 	uiRepo := postgres.NewUIRepo(pool)
 	eph := postgres.NewEphemeralStore(pool, clk)
 
-	authSvc := app.NewAuthService(tx, authRepo, machRepo, sessRepo, gwRepo, clk)
+	authSvc := authapp.NewService(tx, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machRepo,
+		SessionsLookup: sessRepo,
+		Gateways:       gwRepo,
+	}, clk)
 	enrSvc := app.NewEnrollmentService(tx, authRepo, machRepo, clk)
 	machSvc := app.NewMachineService(machRepo)
 	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-repo-approvals")

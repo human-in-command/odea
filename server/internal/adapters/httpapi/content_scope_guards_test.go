@@ -13,6 +13,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -208,7 +209,16 @@ func TestAuthMiddlewareSignedAttachmentDownloadRespectsExplicitHeaders(t *testin
 	clk := ports.NewFakeClock(time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC))
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	machRepo := &signedAttachmentStubMachRepo{}
-	authSvc := app.NewAuthService(noopTxManager{}, &fakeAuthRepo{}, machRepo, nil, nil, clk)
+	fakeAuth := &fakeAuthRepo{}
+	authSvc := authapp.NewService(noopTxManager{}, authapp.Stores{
+		Users:          fakeAuth,
+		Sessions:       fakeAuth,
+		EmailAuth:      fakeAuth,
+		Passkeys:       fakeAuth,
+		AdminTelemetry: fakeAuth,
+		AdminRefusals:  fakeAuth,
+		Machines:       machRepo,
+	}, clk)
 
 	var reached []string
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/ports"
 )
 
@@ -28,7 +29,17 @@ func TestMeRequestsIntegration(t *testing.T) {
 	msgRepo := postgres.NewMessagingRepo(pool)
 	eph := postgres.NewEphemeralStore(pool, clk)
 
-	authSvc := app.NewAuthService(tx, authRepo, machRepo, sessRepo, gwRepo, clk)
+	authSvc := authapp.NewService(tx, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machRepo,
+		SessionsLookup: sessRepo,
+		Gateways:       gwRepo,
+	}, clk)
 	enrSvc := app.NewEnrollmentService(tx, authRepo, machRepo, clk)
 	machSvc := app.NewMachineService(machRepo)
 	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-requests")

@@ -4,51 +4,51 @@ import (
 	"context"
 	"time"
 
-	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 )
 
-var _ ports.AdminTelemetryRepository = (*fakeAuthRepo)(nil)
+var _ authports.AdminTelemetry = (*fakeAuthRepo)(nil)
 
-func (f *fakeAuthRepo) CreateAgentFeedback(context.Context, ports.CreateAgentFeedbackParams) (ports.AgentFeedbackRow, error) {
-	return ports.AgentFeedbackRow{}, nil
+func (f *fakeAuthRepo) CreateAgentFeedback(context.Context, authports.CreateAgentFeedbackParams) (authports.AgentFeedbackRow, error) {
+	return authports.AgentFeedbackRow{}, nil
 }
 
-func (f *fakeAuthRepo) ListAgentFeedback(context.Context, string, int) ([]ports.AgentFeedbackRow, error) {
+func (f *fakeAuthRepo) ListAgentFeedback(context.Context, string, int) ([]authports.AgentFeedbackRow, error) {
 	return nil, nil
 }
 
-func (f *fakeAuthRepo) UpdateAgentFeedback(context.Context, int64, *string, *string) (ports.AgentFeedbackRow, error) {
-	return ports.AgentFeedbackRow{}, nil
+func (f *fakeAuthRepo) UpdateAgentFeedback(context.Context, int64, *string, *string) (authports.AgentFeedbackRow, error) {
+	return authports.AgentFeedbackRow{}, nil
 }
 
-func (f *fakeAuthRepo) GetHandoffsTelemetry(context.Context, int) (ports.AdminHandoffsTelemetryRow, error) {
-	return ports.AdminHandoffsTelemetryRow{}, nil
+func (f *fakeAuthRepo) GetHandoffsTelemetry(context.Context, int) (authports.AdminHandoffsTelemetryRow, error) {
+	return authports.AdminHandoffsTelemetryRow{}, nil
 }
 
-func (f *fakeAuthRepo) GetArbitrationTelemetry(context.Context, int) (ports.AdminArbitrationTelemetryRow, error) {
-	return ports.AdminArbitrationTelemetryRow{}, nil
+func (f *fakeAuthRepo) GetArbitrationTelemetry(context.Context, int) (authports.AdminArbitrationTelemetryRow, error) {
+	return authports.AdminArbitrationTelemetryRow{}, nil
 }
 
-func (f *fakeAuthRepo) GetFeedbackTelemetry(context.Context, int) (ports.AdminFeedbackTelemetryRow, error) {
-	return ports.AdminFeedbackTelemetryRow{}, nil
+func (f *fakeAuthRepo) GetFeedbackTelemetry(context.Context, int) (authports.AdminFeedbackTelemetryRow, error) {
+	return authports.AdminFeedbackTelemetryRow{}, nil
 }
 
 func (f *fakeAuthRepo) GetTechnicalDBTelemetry(context.Context) (bool, int64) {
 	return false, 0
 }
 
-func (f *fakeAuthRepo) GetAdminConsoleSystemStats(context.Context, time.Time) ports.AdminConsoleSystemStatsRow {
-	return ports.AdminConsoleSystemStatsRow{}
+func (f *fakeAuthRepo) GetAdminConsoleSystemStats(context.Context, time.Time) authports.AdminConsoleSystemStatsRow {
+	return authports.AdminConsoleSystemStatsRow{}
 }
 
-func (f *fakeAuthRepo) ListAdminConsoleUsers(context.Context) ([]ports.AdminConsoleUserRow, error) {
+func (f *fakeAuthRepo) ListAdminConsoleUsers(context.Context) ([]authports.AdminConsoleUserRow, error) {
 	return nil, nil
 }
 
-func (f *fakeAuthRepo) ListAdminConsoleOrganizations(context.Context) ([]ports.AdminConsoleOrgRow, error) {
+func (f *fakeAuthRepo) ListAdminConsoleOrganizations(context.Context) ([]authports.AdminConsoleOrgRow, error) {
 	return nil, nil
 }
 
-func (f *fakeAuthRepo) ListAdminConsoleMachines(context.Context, time.Time) ([]ports.AdminConsoleMachineRow, error) {
+func (f *fakeAuthRepo) ListAdminConsoleMachines(context.Context, time.Time) ([]authports.AdminConsoleMachineRow, error) {
 	return nil, nil
 }

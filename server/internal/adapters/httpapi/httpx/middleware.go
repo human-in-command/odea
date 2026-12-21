@@ -462,3 +462,23 @@ func RequireConnectorMachine(w http.ResponseWriter, r *http.Request, logger *slo
 	}
 	return actor, true
 }
+
+// RequireUIOperator extracts the authenticated human operator actor from r.
+func RequireUIOperator(r *http.Request) (domain.Actor, error) {
+	actor, _ := ActorFromContext(r.Context())
+	if !actor.IsAuthenticated() {
+		return domain.Actor{}, domain.Unauthorized(
+			apiv3.CodeMissingToken,
+			"Authentication is required for UI endpoints.",
+			"Sign in via POST /api/v3/ui/login.",
+		)
+	}
+	if actor.Kind == domain.ActorOperator && actor.UserID > 0 {
+		return actor, nil
+	}
+	return domain.Actor{}, domain.Forbidden(
+		apiv3.CodeNotOperator,
+		"Human interface authentication is required for this endpoint.",
+		"Authenticate with an interface session cookie.",
+	)
+}

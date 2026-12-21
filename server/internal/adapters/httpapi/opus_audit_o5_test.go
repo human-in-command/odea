@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
@@ -103,7 +104,17 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	authSvc := app.NewAuthService(txMgr, authRepo, machRepo, sessRepo, gwRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machRepo,
+		SessionsLookup: sessRepo,
+		Gateways:       gwRepo,
+	}, clk)
 	enrSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
 	machSvc := app.NewMachineService(machRepo)
 	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-o5")
@@ -171,7 +182,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	}
 
 	// Setup operator user and enroll a machine.
-	setupRes, err := authSvc.Setup(ctx, app.SetupInput{
+	setupRes, err := authSvc.Setup(ctx, authapp.SetupInput{
 		Login:            "admin",
 		Email:            "admin@example.com",
 		DisplayName:      "Admin",

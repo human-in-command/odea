@@ -130,10 +130,10 @@ test('plans: the tick skips the DOM redraw when the snapshot is unchanged, and k
 // -- subscriptions.js wiring ---------------------------------------------------------------
 
 test('subscriptions: progressive-disclosure drawer holds controls without resizing neighbor cards', () => {
-  const src = read('js/subscriptions.js');
-  const drawer = read('js/subscriptions-drawer.js');
-  assert.match(src, /import \{[^}]*\bstableSnapshot\b[^}]*\} from '\.\/plans\/account-quota-pure\.js'/);
-  assert.match(src, /import \{[^}]*\bcurrentAppLanguage\b[^}]*\} from '\.\/i18n\/i18n-pure\.js'/);
+  const src = read('js/subscriptions/subscriptions.js');
+  const drawer = read('js/subscriptions/subscriptions-drawer.js');
+  assert.match(src, /import \{[^}]*\bstableSnapshot\b[^}]*\} from '\.\.\/plans\/account-quota-pure\.js'/);
+  assert.match(src, /import \{[^}]*\bcurrentAppLanguage\b[^}]*\} from '\.\.\/i18n\/i18n-pure\.js'/);
   assert.match(src, /let selectedAccountId = null;/);
   assert.match(src, /renderAccountDrawer\(\{ account: selectedAccount/);
   assert.match(src, /class: 'card sp-matrix sp-matrix-fold'/);
@@ -145,7 +145,7 @@ test('subscriptions: progressive-disclosure drawer holds controls without resizi
 });
 
 test('subscriptions: a tick with unchanged data skips the redraw, the matrix keeps its scroll', () => {
-  const src = read('js/subscriptions.js');
+  const src = read('js/subscriptions/subscriptions.js');
   assert.match(src, /stableSnapshot\(\{ accounts, view, selectedAccountId, matrixOpen, inactiveOpen, lang: currentAppLanguage\(\) \}\)/);
   assert.match(src, /if \(opts && subsMounted && snap === lastSubsSnap\) return;/);
   assert.match(src, /class: 'sp-matrix-scroll sp-matrix-wrap'/);

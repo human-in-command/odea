@@ -1,0 +1,109 @@
+package httpx
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+// IPRateLimiter enforces per-IP fixed-window rate limits backed by EphemeralStore
+// when configured, falling back to a bounded in-memory map otherwise.
+type IPRateLimiter struct {
+	ephemeral ports.EphemeralStore
+	clock     ports.Clock
+	mu        sync.Mutex
+	memLimits map[string]ports.RateLimitState
+}
+
+// NewIPRateLimiter constructs a shared IPRateLimiter.
+func NewIPRateLimiter(ephemeral ports.EphemeralStore, clk ports.Clock) *IPRateLimiter {
+	if clk == nil {
+		clk = ports.RealClock{}
+	}
+	return &IPRateLimiter{
+		ephemeral: ephemeral,
+		clock:     clk,
+		memLimits: make(map[string]ports.RateLimitState),
+	}
+}
+
+// Check enforces a per-IP rate limit under prefix and attaches Retry-After on refusal.
+func (l *IPRateLimiter) Check(ctx context.Context, prefix string, r *http.Request, maxReq int, window time.Duration, why, whatToDo string) error {
+	return l.check(ctx, prefix, r, maxReq, window, why, whatToDo, true)
+}
+
+// CheckWithoutRetryAfter enforces a per-IP rate limit under prefix without Retry-After.
+func (l *IPRateLimiter) CheckWithoutRetryAfter(ctx context.Context, prefix string, r *http.Request, maxReq int, window time.Duration, why, whatToDo string) error {
+	return l.check(ctx, prefix, r, maxReq, window, why, whatToDo, false)
+}
+
+func (l *IPRateLimiter) check(ctx context.Context, prefix string, r *http.Request, maxReq int, window time.Duration, why, whatToDo string, withRetryAfter bool) error {
+	ip := strings.TrimSpace(ClientIP(r))
+	if ip == "" {
+		return nil
+	}
+	key := prefix + ":ip:" + ip
+	now := l.clock.Now().UTC()
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	st, found := l.loadState(ctx, key)
+	if !found || now.Sub(st.UpdatedAt) >= window {
+		st = ports.RateLimitState{
+			Failures:  1,
+			UpdatedAt: now,
+			Until:     now.Add(window),
+		}
+	} else {
+		if st.Failures >= maxReq {
+			return rateLimitRefusal(st, now, why, whatToDo, withRetryAfter)
+		}
+		st.Failures++
+	}
+	l.saveState(ctx, key, st, window, now)
+	return nil
+}
+
+func (l *IPRateLimiter) loadState(ctx context.Context, key string) (ports.RateLimitState, bool) {
+	if l.ephemeral != nil {
+		if existing, err := l.ephemeral.GetRateLimit(ctx, key); err == nil && existing != nil {
+			return *existing, true
+		}
+		return ports.RateLimitState{}, false
+	}
+	existing, ok := l.memLimits[key]
+	return existing, ok
+}
+
+func (l *IPRateLimiter) saveState(ctx context.Context, key string, st ports.RateLimitState, window time.Duration, now time.Time) {
+	if l.ephemeral != nil {
+		_ = l.ephemeral.SetRateLimit(ctx, key, st, window)
+		return
+	}
+	if len(l.memLimits) > 512 {
+		for k, v := range l.memLimits {
+			if now.Sub(v.UpdatedAt) >= window {
+				delete(l.memLimits, k)
+			}
+		}
+	}
+	l.memLimits[key] = st
+}
+
+func rateLimitRefusal(st ports.RateLimitState, now time.Time, why, whatToDo string, withRetryAfter bool) error {
+	refusal := domain.RateLimited(why, whatToDo)
+	if !withRetryAfter {
+		return refusal
+	}
+	retryAfter := int(st.Until.Sub(now).Seconds())
+	if retryAfter < 1 {
+		retryAfter = 1
+	}
+	return refusal.WithRetryAfter(retryAfter)
+}

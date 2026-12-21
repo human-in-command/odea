@@ -159,7 +159,7 @@ export const SCREENS = [
     id: 'abonnements',
     route: 'subscriptions',
     formerRoutes: [],
-    module: '../subscriptions.js',
+    module: '../subscriptions/subscriptions.js',
     titleKey: 'nav.abonnements',
     ariaKey: 'nav.abonnements',
     nav: true,
