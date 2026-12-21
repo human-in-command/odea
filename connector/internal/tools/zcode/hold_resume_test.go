@@ -18,6 +18,7 @@ func TestResumePossible(t *testing.T) {
 	yes := []error{
 		// the cut observed on a Windows machine: the engine says retryable
 		&errTurn{payload: json.RawMessage(`{"error":{"message":"other side closed","retryable":true}}`)},
+		&errTurn{payload: json.RawMessage(`{"retryable":null,"error":{"retryable":true}}`)},
 		errors.New("moteur parti en plein tour"),
 		errors.New("sentinelle : moteur parti pendant session/send"),
 		errors.New("envoi refusé (test)"), // without a hint: resumable, bounded

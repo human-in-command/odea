@@ -25,6 +25,7 @@ package zcode
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -79,7 +80,7 @@ type rpcEnvelope struct {
 	Method string          `json:"method,omitempty"`
 	Params json.RawMessage `json:"params,omitempty"`
 	Result json.RawMessage `json:"result,omitempty"`
-	Error  *rpcError       `json:"error,omitempty"`
+	Error  json.RawMessage `json:"error,omitempty"`
 }
 
 type rpcRequest struct {
@@ -210,11 +211,14 @@ func (c *Client) handle(line []byte) {
 	if json.Unmarshal(line, &d) != nil {
 		return // rendering smudge: ignore
 	}
-	if len(d.Result) > 0 || d.Error != nil {
+	if len(d.Result) > 0 || len(d.Error) > 0 {
 		c.resolve(d)
 		return
 	}
 	if d.Method == "" {
+		if d.ID != "" {
+			c.resolve(d)
+		}
 		return
 	}
 	if d.ID != "" { // a request FROM the server
@@ -413,8 +417,18 @@ func (c *Client) Call(ctx context.Context, method string, params any) (json.RawM
 	}
 	select {
 	case resp := <-ch:
-		if resp.Error != nil {
-			return nil, fmt.Errorf("sentinel: %s → %s", method, resp.Error.Message)
+		if errRaw := bytes.TrimSpace(resp.Error); len(errRaw) > 0 && string(errRaw) != "null" {
+			var errObj struct {
+				Message json.RawMessage `json:"message"`
+			}
+			if json.Unmarshal(errRaw, &errObj) == nil && len(errObj.Message) > 0 {
+				var msg string
+				if json.Unmarshal(errObj.Message, &msg) == nil {
+					return nil, fmt.Errorf("sentinel: %s → %s", method, msg)
+				}
+				return nil, fmt.Errorf("sentinel: %s → %s", method, string(errObj.Message))
+			}
+			return nil, fmt.Errorf("sentinel: %s → %s", method, string(errRaw))
 		}
 		return resp.Result, nil
 	case <-time.After(timeout):

@@ -157,11 +157,17 @@ func oauthFamily(vault map[string]string) (string, error) {
 }
 
 type userInfoPayload struct {
-	UserID string `json:"user_id"`
-	ID     string `json:"id"`
-	User   struct {
-		UserID string `json:"user_id"`
-	} `json:"user"`
+	UserID json.RawMessage `json:"user_id"`
+	ID     json.RawMessage `json:"id"`
+	User   json.RawMessage `json:"user"`
+}
+
+func rawJSONString(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return strings.TrimSpace(s)
+	}
+	return ""
 }
 
 // identityFromUserInfo: the account identity in the decrypted user_info — the
@@ -184,8 +190,14 @@ func identityFromUserInfo(vault map[string]string, family string) (string, error
 	if json.Unmarshal([]byte(plain), &payload) != nil {
 		return "", errors.New("user_info: unreadable JSON")
 	}
-	for _, candidate := range []string{payload.UserID, payload.User.UserID, payload.ID} {
-		if trimmed := strings.TrimSpace(candidate); trimmed != "" {
+	var nested struct {
+		UserID json.RawMessage `json:"user_id"`
+	}
+	if len(payload.User) > 0 {
+		_ = json.Unmarshal(payload.User, &nested)
+	}
+	for _, candidate := range []json.RawMessage{payload.UserID, nested.UserID, payload.ID} {
+		if trimmed := rawJSONString(candidate); trimmed != "" {
 			return trimmed, nil
 		}
 	}

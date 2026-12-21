@@ -57,3 +57,29 @@ func TestVaultAccountAuthenticationEmpty(t *testing.T) {
 		t.Fatalf("message distinct attendu, %v", err)
 	}
 }
+
+func TestProjectTokenExchangeToleratesWrongTypedUnrelatedFields(t *testing.T) {
+	loc, err := parseCustomerInfo([]byte(`{"organizations":[
+		{"organizationId":123,"organizationName":456,"projects":[]},
+		{"organizationId":"org-1","organizationName":"默认机构","projects":[
+			{"projectId":99,"projectName":77},
+			{"projectId":"proj-1","projectName":"默认项目"}
+		]}
+	]}`))
+	if err != nil || loc.Organization != "org-1" || loc.Project != "proj-1" {
+		t.Fatalf("parseCustomerInfo = %+v, %v", loc, err)
+	}
+
+	keyID, found, err := findProjectAPIKey([]byte(`[
+		{"name":123,"apiKey":456},
+		{"name":"zcode-api-key","apiKey":"key-1"}
+	]`))
+	if err != nil || !found || keyID != "key-1" {
+		t.Fatalf("findProjectAPIKey = %q, %v, %v", keyID, found, err)
+	}
+
+	tok, err := parseAccessToken([]byte(`{"enable":true,"accessToken":"tok-1","expiresIn":"not-a-number","expiresAt":null}`))
+	if err != nil || tok.Token != "tok-1" {
+		t.Fatalf("parseAccessToken = %+v, %v", tok, err)
+	}
+}

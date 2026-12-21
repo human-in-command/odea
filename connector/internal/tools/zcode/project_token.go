@@ -259,43 +259,64 @@ func locateProject(origin, login string) (projectLocation, error) {
 		}
 		return projectLocation{}, err
 	}
-	type customerInfoData struct {
-		Organizations []struct {
-			OrganizationID   string `json:"organizationId"`
-			OrganizationName string `json:"organizationName"`
-			Projects         []struct {
-				ProjectID   string `json:"projectId"`
-				ProjectName string `json:"projectName"`
-			} `json:"projects"`
-		} `json:"organizations"`
-	}
+	return parseCustomerInfo(data)
+}
 
-	var info customerInfoData
-	if json.Unmarshal(data, &info) != nil {
+func jsonString(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return strings.TrimSpace(s)
+	}
+	return ""
+}
+
+func parseCustomerInfo(data json.RawMessage) (projectLocation, error) {
+	var info struct {
+		Organizations []json.RawMessage `json:"organizations"`
+	}
+	if json.Unmarshal(data, &info) != nil || info.Organizations == nil {
 		return projectLocation{}, errors.New("getCustomerInfo exchange: unexpected data")
 	}
-	orgIdx := -1
-	for i, o := range info.Organizations {
-		if orgIdx < 0 || strings.Contains(strings.TrimSpace(o.OrganizationName), "默认机构") {
-			orgIdx = i
+	type orgEntry struct {
+		OrganizationID   json.RawMessage   `json:"organizationId"`
+		OrganizationName json.RawMessage   `json:"organizationName"`
+		Projects         []json.RawMessage `json:"projects"`
+	}
+	type projectEntry struct {
+		ProjectID   json.RawMessage `json:"projectId"`
+		ProjectName json.RawMessage `json:"projectName"`
+	}
+	var chosenOrg *orgEntry
+	for _, rawOrg := range info.Organizations {
+		var o orgEntry
+		if json.Unmarshal(rawOrg, &o) != nil {
+			continue
+		}
+		if chosenOrg == nil || strings.Contains(jsonString(o.OrganizationName), "默认机构") {
+			copyOrg := o
+			chosenOrg = &copyOrg
 		}
 	}
-	if orgIdx < 0 {
+	if chosenOrg == nil {
 		return projectLocation{}, errors.New("project_token_project_unavailable (no organization)")
 	}
-	org := info.Organizations[orgIdx]
-	projIdx := -1
-	for i, p := range org.Projects {
-		if projIdx < 0 || strings.Contains(strings.TrimSpace(p.ProjectName), "默认项目") {
-			projIdx = i
+	var chosenProj *projectEntry
+	for _, rawProj := range chosenOrg.Projects {
+		var p projectEntry
+		if json.Unmarshal(rawProj, &p) != nil {
+			continue
+		}
+		if chosenProj == nil || strings.Contains(jsonString(p.ProjectName), "默认项目") {
+			copyProj := p
+			chosenProj = &copyProj
 		}
 	}
-	if projIdx < 0 {
+	if chosenProj == nil {
 		return projectLocation{}, errors.New("project_token_project_unavailable (no project)")
 	}
 	loc := projectLocation{
-		Organization: strings.TrimSpace(org.OrganizationID),
-		Project:      strings.TrimSpace(org.Projects[projIdx].ProjectID),
+		Organization: jsonString(chosenOrg.OrganizationID),
+		Project:      jsonString(chosenProj.ProjectID),
 	}
 	if loc.Organization == "" || loc.Project == "" {
 		return projectLocation{}, errors.New("project_token_project_unavailable (identifiants absents)")
@@ -318,19 +339,10 @@ func projectAPIKey(origin, login string, loc projectLocation) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var list []struct {
-		Name   string `json:"name"`
-		APIKey string `json:"apiKey"`
-	}
-	if json.Unmarshal(data, &list) != nil {
-		return "", errors.New("api_keys exchange: unexpected data")
-	}
-	for _, k := range list {
-		if strings.TrimSpace(k.Name) == projectKeyName {
-			if id := strings.TrimSpace(k.APIKey); id != "" {
-				return id, nil
-			}
-		}
+	if id, found, err := findProjectAPIKey(data); err != nil {
+		return "", err
+	} else if found {
+		return id, nil
 	}
 	status, raw, err = api.Request("POST", path,
 		jsonBody(struct {
@@ -346,15 +358,37 @@ func projectAPIKey(origin, login string, loc projectLocation) (string, error) {
 		return "", err
 	}
 	var created struct {
-		APIKey string `json:"apiKey"`
+		APIKey json.RawMessage `json:"apiKey"`
 	}
 	if json.Unmarshal(data, &created) != nil {
 		return "", errors.New("api_keys (create) exchange: unexpected data")
 	}
-	if id := strings.TrimSpace(created.APIKey); id != "" {
+	if id := jsonString(created.APIKey); id != "" {
 		return id, nil
 	}
 	return "", errors.New("api_keys exchange: key without identifier")
+}
+
+func findProjectAPIKey(data json.RawMessage) (string, bool, error) {
+	var list []json.RawMessage
+	if json.Unmarshal(data, &list) != nil {
+		return "", false, errors.New("api_keys exchange: unexpected data")
+	}
+	for _, rawItem := range list {
+		var item struct {
+			Name   json.RawMessage `json:"name"`
+			APIKey json.RawMessage `json:"apiKey"`
+		}
+		if json.Unmarshal(rawItem, &item) != nil {
+			continue
+		}
+		if jsonString(item.Name) == projectKeyName {
+			if id := jsonString(item.APIKey); id != "" {
+				return id, true, nil
+			}
+		}
+	}
+	return "", false, nil
 }
 
 // projectAccessToken: call 4 — the project token itself, valid
@@ -372,30 +406,37 @@ func projectAccessToken(origin, login string, loc projectLocation) (projectToken
 	if err != nil {
 		return projectToken{}, err
 	}
+	return parseAccessToken(data)
+}
+
+func parseAccessToken(data json.RawMessage) (projectToken, error) {
 	var obj struct {
-		Enable      *bool   `json:"enable"`
-		AccessToken string  `json:"accessToken"`
-		ExpiresIn   float64 `json:"expiresIn"`
-		ExpiresAt   float64 `json:"expiresAt"`
+		Enable      json.RawMessage `json:"enable"`
+		AccessToken json.RawMessage `json:"accessToken"`
+		ExpiresIn   json.RawMessage `json:"expiresIn"`
+		ExpiresAt   json.RawMessage `json:"expiresAt"`
 	}
 	if json.Unmarshal(data, &obj) != nil {
 		return projectToken{}, errors.New("access_tokens exchange: unexpected data")
 	}
-	if obj.Enable != nil && !*obj.Enable {
+	var active bool
+	if json.Unmarshal(obj.Enable, &active) == nil && !active {
 		return projectToken{}, errors.New("project_token_disabled")
 	}
-	token := strings.TrimSpace(obj.AccessToken)
+	token := jsonString(obj.AccessToken)
 	if token == "" {
 		return projectToken{}, errors.New("access_tokens exchange: missing token")
 	}
 	// the bound: the shorter of expiresIn and expiresAt; nothing known: the margin
 	// alone (after subtraction, the token is not cached).
 	bound := time.Time{}
-	if obj.ExpiresIn > 0 {
-		bound = time.Now().Add(time.Duration(obj.ExpiresIn * float64(time.Second)))
+	var expiresIn float64
+	if json.Unmarshal(obj.ExpiresIn, &expiresIn) == nil && expiresIn > 0 {
+		bound = time.Now().Add(time.Duration(expiresIn * float64(time.Second)))
 	}
-	if obj.ExpiresAt > 0 {
-		if f := time.Unix(int64(obj.ExpiresAt), 0); bound.IsZero() || f.Before(bound) {
+	var expiresAt float64
+	if json.Unmarshal(obj.ExpiresAt, &expiresAt) == nil && expiresAt > 0 {
+		if f := time.Unix(int64(expiresAt), 0); bound.IsZero() || f.Before(bound) {
 			bound = f
 		}
 	}

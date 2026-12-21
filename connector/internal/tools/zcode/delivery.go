@@ -47,7 +47,7 @@ type zcodeEnvelope struct {
 }
 
 // Envelope follows `enveloppe`: the one ZCode 0.16.9 validates strictly (version
-// 1, five fields), in `json.dumps(…, ensure_ascii=False)`.
+// 1, five fields), encoded as compact Go JSON without HTML escaping.
 func Envelope(ident, sessionID, text string, when time.Time) string {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -127,5 +128,59 @@ func waitEvent(t *testing.T, c *Client) Event {
 	case <-time.After(2 * time.Second):
 		t.Fatal("pas d'événement")
 		return Event{}
+	}
+}
+
+func TestClientCallToleratesNonIntErrorCodeAndStringError(t *testing.T) {
+	c, _ := plugClient(t, nil)
+	c.handle([]byte(`{"id":"req1","error":{"code":"NON_INT","message":"bad"}}`))
+	// Inject a pending call directly to verify resolve delivers non-standard errors immediately.
+	ch := make(chan rpcEnvelope, 1)
+	c.mu.Lock()
+	c.calls["req2"] = ch
+	c.calls["req3"] = make(chan rpcEnvelope, 1)
+	c.mu.Unlock()
+	c.handle([]byte(`{"id":"req2","error":{"code":"NON_INT","message":"bad"}}`))
+	c.handle([]byte(`{"id":"req3","error":"string-error"}`))
+
+	select {
+	case resp := <-ch:
+		if len(resp.Error) == 0 {
+			t.Fatalf("expected error payload, got %+v", resp)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("req2 dropped instead of reaching resolve")
+	}
+
+	// Also verify Call returns immediately when error is non-object or has string code.
+	rMoteur, wClient, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rClient, wMoteur, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2 := &Client{cfg: SentinelConfig{CallTimeout: 2 * time.Second}, calls: map[string]chan rpcEnvelope{},
+		evReveil: make(chan struct{}, 1), done: make(chan struct{})}
+	c2.stdin = wClient
+	go func() {
+		defer rMoteur.Close()
+		defer wMoteur.Close()
+		r := bufio.NewReader(rMoteur)
+		line, err := r.ReadString('\n')
+		if err != nil {
+			return
+		}
+		var req rpcEnvelope
+		if json.Unmarshal([]byte(line), &req) == nil && req.ID != "" {
+			_, _ = wMoteur.Write([]byte(`{"id":"` + req.ID + `","error":{"code":"E_STR","message":"custom error"}}` + "\n"))
+		}
+	}()
+	go c2.read(bufio.NewReader(rClient))
+
+	_, err = c2.Call(context.Background(), "session/list", nil)
+	if err == nil || !strings.Contains(err.Error(), "custom error") {
+		t.Fatalf("expected immediate custom error, got %v", err)
 	}
 }

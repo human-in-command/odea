@@ -46,9 +46,9 @@ func retryableIn(raw json.RawMessage) (value, found bool) {
 		return false, false
 	}
 	if r, ok := obj["retryable"]; ok {
-		var b bool
-		if json.Unmarshal(r, &b) == nil {
-			return b, true
+		var b *bool
+		if json.Unmarshal(r, &b) == nil && b != nil {
+			return *b, true
 		}
 	}
 	for _, v := range obj {
