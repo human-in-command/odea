@@ -11,10 +11,10 @@
  * Native ES module, zero bundler, DOM-node construction only, zero emojis.
  */
 
-import { h, sessionStyle } from './core/core.js';
-import { openDialog } from './core/dialog.js';
-import { tp } from './i18n/i18n-pure.js';
-import { excerpt, passageOf } from './composer/quote-pure.js';
+import { h, sessionStyle } from '../core/core.js';
+import { openDialog } from '../core/dialog.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { excerpt, passageOf } from '../composer/quote-pure.js';
 
 const NS_SVG = 'http://www.w3.org/2000/svg';
 

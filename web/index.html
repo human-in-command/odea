@@ -85,7 +85,7 @@
      script, after the stylesheet (it reads its tokens for the theme-color meta); the CSP
      allows no inline. -->
 <script src="/static/js/theme-boot.js"></script>
-<!-- KaTeX is no longer loaded here: js/messages.js injects it at the first message that
+<!-- KaTeX is no longer loaded here: js/messages/messages.js injects it at the first message that
      carries math, the formula waiting as raw text. It is vendored in static/vendor/katex/ and
      served by the instance, never from a CDN at render time; without it, the math code stays
      displayed as is. -->
@@ -338,7 +338,7 @@
 <!-- The 3D bundle (three.js, 3d-force-graph…) is no longer loaded here: "For You" is the home
      screen and 3D is a secondary tab. js/network-scene.js injects it the first time the Network
      view is opened (same-origin script, CSP script-src 'self', one week of server-side cache). -->
-<!-- KaTeX is no longer preloaded here: js/messages.js injects it at the first message that
+<!-- KaTeX is no longer preloaded here: js/messages/messages.js injects it at the first message that
      carries math, so the module is no longer delayed by its download, the formula waiting as
      raw text.
      The interface: native ES modules, js/app.js as the entry point, which imports the others

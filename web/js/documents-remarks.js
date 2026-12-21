@@ -15,7 +15,7 @@ import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal
 import { markdownFileName } from './download-pure.js';
 import { ptPost } from './for-you.js';
 import { tn, tp } from './i18n/i18n-pure.js';
-import { adjustScale, hiddenParam, messageEl, renderMermaid } from './messages.js';
+import { adjustScale, hiddenParam, messageEl, renderMermaid } from './messages/messages.js';
 
 /**
  * Sets (or replays) horizontal scroll fade affordances on wide blocks of `container`

@@ -7,7 +7,7 @@
 
 import { clear, h, when } from './core/core.js';
 import { openDialog } from './core/dialog.js';
-import { authorName, renderText, renderInline, renderMermaid } from './messages.js';
+import { authorName, renderText, renderInline, renderMermaid } from './messages/messages.js';
 import { imageFrame } from './attachments.js';
 import { asksDecision, remarkAuthor, sendClears, followDraft, panelContents, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { tp } from './i18n/i18n-pure.js';

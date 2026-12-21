@@ -10,10 +10,10 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const charger = (f) => import(fileURLToPath(new URL(
-  `../../web/js/${f}`, import.meta.url)));
+  `../../../web/js/${f}`, import.meta.url)));
 let R;
 try {
-  R = await charger('reactions-pure.js');
+  R = await charger('messages/reactions-pure.js');
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
@@ -28,19 +28,19 @@ const pouce = { emoji: '👍', libelle: 'D’accord', count: 2, mine: true,
 const yeux = { emoji: '👀', libelle: 'Je regarde', count: 1, mine: false,
   who: [{ name: 'nexus · ab1cd', me: false }] };
 
-cas('qui a réagi : le nom de la session, comme un humain', () => {
+cas('who reacted: session name, same as a human', () => {
   assert.equal(R.whoText(pouce), 'Toi et Nexus');
   assert.equal(R.whoText(yeux), 'nexus · ab1cd');
   assert.equal(R.bubble(yeux).qui, 'nexus · ab1cd');
   assert.equal(R.tagLabel(yeux), 'Je regarde, 1 : nexus · ab1cd. Clic : réagir aussi');
 });
 
-cas('la réaction d’une session n’est pas la mienne : un clic pose la mienne', () => {
+cas('a session reaction is not mine: clicking adds mine', () => {
   assert.equal(R.action([yeux], '👀'), 'poser');
   assert.deepEqual(R.setOnes([pouce, yeux]), ['👍']);
 });
 
-cas('une session qui réagit change la pastille : elle se redessine', () => {
+cas('a session reacting changes the pill: it redraws', () => {
   const avant = { emoji: '👍', libelle: 'D’accord', count: 1, mine: true, who: [{ name: 'Emma', me: true }] };
   const affiches = new Map([[7, R.fingerprint([avant])]]);
   assert.deepEqual(R.toRedraw(affiches, { 7: [pouce] }), [7]);

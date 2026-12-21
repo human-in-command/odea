@@ -20,7 +20,7 @@ import {
 import { icon, pinIcon } from './attachments.js';
 import { recordImages } from './viewer.js';
 import { lineDocument } from './decks-pure.js';
-import { authorName, refreshPillsDocuments } from './messages.js';
+import { authorName, refreshPillsDocuments } from './messages/messages.js';
 
 export {
   composeRemark,

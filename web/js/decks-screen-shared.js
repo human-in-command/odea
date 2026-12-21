@@ -3,7 +3,7 @@
  * draft storage, block naming, and local FileReader helper extracted from decks-screen.js.
  */
 
-import { authorName } from './messages.js';
+import { authorName } from './messages/messages.js';
 import { tp } from './i18n/i18n-pure.js';
 import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle } from './decks-pure.js';
 
