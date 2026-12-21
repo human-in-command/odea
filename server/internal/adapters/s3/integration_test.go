@@ -58,7 +58,7 @@ func startTestMinIO(t *testing.T) *s3.ObjectStore {
 	const (
 		rootUser          = "minioadmin"
 		rootPass          = "minioadmin123"
-		defaultMinIOImage = "quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z"
+		defaultMinIOImage = "cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904"
 	)
 	minioImage := strings.TrimSpace(os.Getenv("ODEA_TEST_MINIO_IMAGE"))
 	if minioImage == "" {
