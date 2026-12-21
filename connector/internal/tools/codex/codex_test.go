@@ -334,12 +334,12 @@ func TestTurnEndFallback(t *testing.T) {
 	svc := &trialService{}
 	var output bytes.Buffer
 	c.Run("stop", readFixture(t, "hook-stop.json"), nil, svc, &output, &bytes.Buffer{})
-	var r map[string]any
+	var r codexStopOutput
 	if err := json.Unmarshal(output.Bytes(), &r); err != nil {
 		t.Fatalf("sortie du Stop : %q", output.String())
 	}
-	if r["decision"] != "block" || strings.Count(r["reason"].(string), "Message 55") != 1 {
-		t.Fatalf("Stop : %v", r)
+	if r.Decision != "block" || strings.Count(r.Reason, "Message 55") != 1 {
+		t.Fatalf("Stop : %+v", r)
 	}
 	output.Reset()
 	c.Run("stop", readFixture(t, "hook-stop.json"), nil, svc, &output, &bytes.Buffer{})
