@@ -6,7 +6,7 @@
  * the reason in words with the moment the readings carry: the end of the pause that
  * stops the subscription.
  *
- * Pure logic, no DOM: unit tests in tests/front/session-answer.test.mjs.
+ * Pure logic, no DOM: unit tests in tests/front/sessions/session-answer.test.mjs.
  */
 
 import { tp } from '../i18n/i18n-pure.js';

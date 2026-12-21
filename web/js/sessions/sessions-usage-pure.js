@@ -9,7 +9,7 @@
  * independent of usage-pure.js (the Consumption screen).
  *
  * Pure logic, neither DOM nor network: unit tests in
- * tests/front/sessions-cost-filters.test.mjs.
+ * tests/front/sessions/sessions-cost-filters.test.mjs.
  */
 // @ts-check
 

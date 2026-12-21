@@ -16,8 +16,9 @@
  * arranges At work / On standby, one card per session.
  *
  * Pure logic, neither DOM nor network (the "working" rule comes from activity-pure.js, itself
- * pure): unit tests in tests/front/sessions.test.mjs, sessions-539.test.mjs,
- * nom-provisoire-535.test.mjs, sessions-v2-612.test.mjs.
+ * pure): unit tests in tests/front/sessions/sessions.test.mjs,
+ * tests/front/sessions/batch-handoff.test.mjs, tests/front/nom-provisoire-535.test.mjs,
+ * tests/front/sessions/sessions-arrangement.test.mjs.
  */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
