@@ -64,10 +64,11 @@
   background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px;
 }
 .thread-wakeups .rev-tab {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0;
   min-height: 32px; padding: 4px 3px; border-radius: 7px; border: 1px solid transparent;
   background: none; color: var(--muted); font: 560 11.5px var(--sans); cursor: pointer; white-space: nowrap;
 }
+.thread-wakeups .rev-tab span { overflow: hidden; text-overflow: ellipsis; }
 .thread-wakeups .rev-tab .rev-ic { width: 13px; height: 13px; }
 .thread-wakeups .rev-tab:hover { color: var(--text); }
 .thread-wakeups .rev-tab.on {
@@ -140,6 +141,7 @@
 .thread-wakeups .rev-nudge-row, .thread-wakeups .rev-rec-time-row {
   display: flex; align-items: center; gap: 6px;
 }
+.thread-wakeups .rev-nudge-row { flex-wrap: wrap; }
 .thread-wakeups .rev-nudge-row .cmp-hint { margin-right: auto; }
 .thread-wakeups .rev-nudge { min-height: 28px; padding: 0 7px; font: 600 11px var(--mono); flex: none; }
 .thread-wakeups .rev-rec-time { font: 700 17px var(--mono); color: var(--text); min-width: 52px; }

@@ -95,14 +95,14 @@
 .pt-card.envoi { opacity: .6; pointer-events: none; }
 .pt-ghost { display: none; }
 
-.pt-cwho { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 13px; }
+.pt-cwho { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; min-width: 0; font-size: 13px; }
 .pt-av { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
   font: 650 11px var(--mono); letter-spacing: .02em; color: var(--sess, var(--accent));
   background: var(--panel-2); border: 1px solid currentColor; }
 [data-theme="clair"] .pt-av { color: var(--sess-light, var(--accent)); }
 .pt-cname { font-weight: 600; color: var(--text-strong); flex: none; max-width: 45%; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
-.pt-cfil { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint);
+.pt-cfil { flex: 1 1 8ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint);
   font-size: 12.5px; text-align: left; }
 .pt-cfil:hover { color: var(--accent); }
 .pt-cage { margin-left: auto; flex: none; font: 11.5px var(--mono); color: var(--faint); }
@@ -323,7 +323,8 @@
   .pt-main.welcomed .pt-hero-t { flex: none; }
   .pt-copts, .pt-copts:has(> :only-child), .pt-copts:has(> :nth-child(2):last-child) { grid-template-columns: minmax(0, 1fr); }
   .pt-ctitle { font-size: 20px; }
-  .pt-actions { justify-content: space-between; padding: 2px 4px; gap: 10px; }
+  .pt-actions { justify-content: space-between; padding: 2px 4px; gap: 6px; }
+  .pt-actions .pt-g { flex: 1 1 0; min-width: 0; text-align: center; }
   .pt-circle { width: 50px; height: 50px; }
   .pt-rest { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
     padding: 14px 4px; margin-top: 6px; border-top: 1px solid var(--edging); border-bottom: 1px solid var(--edging); }
