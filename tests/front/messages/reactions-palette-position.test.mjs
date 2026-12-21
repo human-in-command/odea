@@ -13,18 +13,18 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const { computePalettePosition } = await import(fileURLToPath(new URL(
-  '../../web/js/reactions-pure.js', import.meta.url)));
+  '../../../web/js/messages/reactions-pure.js', import.meta.url)));
 
 const reactionsSrc = readFileSync(
-  fileURLToPath(new URL('../../web/js/reactions.js', import.meta.url)),
+  fileURLToPath(new URL('../../../web/js/messages/reactions.js', import.meta.url)),
   'utf8',
 );
 const menuSrc = readFileSync(
-  fileURLToPath(new URL('../../web/js/core/menu.js', import.meta.url)),
+  fileURLToPath(new URL('../../../web/js/core/menu.js', import.meta.url)),
   'utf8',
 );
 const cssSrc = readFileSync(
-  fileURLToPath(new URL('../../web/css/reactions.css', import.meta.url)),
+  fileURLToPath(new URL('../../../web/css/reactions.css', import.meta.url)),
   'utf8',
 );
 

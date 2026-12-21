@@ -32,7 +32,7 @@ import {
 import { loadViewDocsThread, setAffordanceScroll } from './documents.js';
 import { pinIcon } from './attachments.js';
 import { divertAnswer } from './viewer.js';
-import { authorName } from './messages.js';
+import { authorName } from './messages/messages.js';
 import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from './decks-pure.js';
 import {
   DOC_FILTERS, CONTENT_TYPES, docProgress, docRound, docPreviewAttachmentIds, docExcerpt,

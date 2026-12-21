@@ -26,10 +26,10 @@ import {
   shouldCollapseRestoreScroll,
   shouldFlipOnKey,
   createSummaryFlipStore,
-} from '../../web/js/summary-flip-pure.js';
-import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
+} from '../../../web/js/messages/summary-flip-pure.js';
+import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
-const WEB = fileURLToPath(new URL('../../web/', import.meta.url));
+const WEB = fileURLToPath(new URL('../../../web/', import.meta.url));
 // The widths of a window the recette of GH #406 replays: a phone, and a desktop screen.
 const PHONE_WIDTH = 390;
 const DESKTOP_WIDTH = 1440;
@@ -358,8 +358,8 @@ describe('summary-flip wiring: CSS, z-index layering, i18n (Hybrid A + C)', () =
 // asks for the rendering of what that face carries, and never for a bundle it has no use
 // for.
 
-const MESSAGES_JS = fileURLToPath(new URL('../../web/js/messages.js', import.meta.url));
-const APP_JS = fileURLToPath(new URL('../../web/js/app.js', import.meta.url));
+const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.js', import.meta.url));
+const APP_JS = fileURLToPath(new URL('../../../web/js/app.js', import.meta.url));
 const MERMAID_JS = '/static/vendor/mermaid/mermaid.min.js';
 const KATEX_JS = '/static/vendor/katex/katex.min.js';
 const KATEX_CSS = '/static/vendor/katex/katex.min.css';

@@ -9,10 +9,10 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const charger = (f) => import(fileURLToPath(new URL(
-  `../../web/js/${f}`, import.meta.url)));
+  `../../../web/js/${f}`, import.meta.url)));
 let R;
 try {
-  R = await charger('reactions-pure.js');
+  R = await charger('messages/reactions-pure.js');
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
@@ -27,7 +27,7 @@ const moi = { name: 'Emma', me: true };
 const cam = { name: 'Camille', me: false };
 const ana = { name: 'Ana', me: false };
 
-cas('la palette : douze émojis, dans l’ordre, avec leur libellé', () => {
+cas('palette: twelve emojis in order with their labels', () => {
   assert.deepEqual(R.SET.map(([e]) => e),
     ['👍', '❤️', '🎉', '👏', '🙏', '✅', '👀', '🤔', '🚀', '⚠️', '😕', '👎']);
   assert.equal(R.LABELS['👎'], 'Pas d’accord');
@@ -35,12 +35,12 @@ cas('la palette : douze émojis, dans l’ordre, avec leur libellé', () => {
   assert.equal(R.LABELS['⚠️'], 'Attention');
 });
 
-cas('le chemin du geste encode le sélecteur de variante (❤️, ⚠️)', () => {
+cas('reaction path encodes variation selector (❤️, ⚠️)', () => {
   assert.equal(R.reactionPath(253, 7, '❤️'), '/api/v3/ui/threads/253/messages/7/reactions/%E2%9D%A4%EF%B8%8F');
   assert.equal(decodeURIComponent(R.reactionPath(253, 7, '⚠️').split('/').pop()), '⚠️');
 });
 
-cas('qui : « Toi » à la place de son nom, dans l’ordre de pose', () => {
+cas('who: "Toi" in place of own name, in reaction order', () => {
   assert.equal(R.whoText(p('👍', [moi])), 'Toi');
   assert.equal(R.whoText(p('👍', [cam, moi])), 'Camille et toi');
   assert.equal(R.whoText(p('👍', [moi, cam])), 'Toi et Camille');
@@ -48,7 +48,7 @@ cas('qui : « Toi » à la place de son nom, dans l’ordre de pose', () => {
   assert.equal(R.whoText(p('👍', [])), '');
 });
 
-cas('la bulle : qui · libellé, et ce que fait un clic', () => {
+cas('bubble: who · label, and click action', () => {
   assert.deepEqual(R.bubble(p('👍', [moi, cam])),
     { qui: 'Toi et Camille', libelle: 'D’accord', aide: 'Clic : retirer ta réaction' });
   assert.deepEqual(R.bubble(p('👏', [cam])),
@@ -56,7 +56,7 @@ cas('la bulle : qui · libellé, et ce que fait un clic', () => {
   assert.equal(R.tagLabel(p('👏', [cam])), 'Bravo, 1 : Camille. Clic : réagir aussi');
 });
 
-cas('un clic : retire la sienne, sinon pose', () => {
+cas('click: removes own reaction if present, otherwise adds', () => {
   const ps = [p('👍', [moi, cam]), p('👏', [cam])];
   assert.equal(R.action(ps, '👍'), 'retirer');
   assert.equal(R.action(ps, '👏'), 'poser');
@@ -64,12 +64,12 @@ cas('un clic : retire la sienne, sinon pose', () => {
   assert.equal(R.action(undefined, '🎉'), 'poser');
 });
 
-cas('les émojis déjà posés par soi (marqués dans la palette)', () => {
+cas('emojis already set by self (highlighted in palette)', () => {
   assert.deepEqual(R.setOnes([p('👍', [moi, cam]), p('👏', [cam]), p('😕', [moi])]), ['👍', '😕']);
   assert.deepEqual(R.setOnes(null), []);
 });
 
-cas('ce qui reçoit une réaction : un message d’auteur, ni effacé ni masqué', () => {
+cas('what can receive a reaction: authored message, neither deleted nor hidden', () => {
   const a = { agent_type: 'claude', handle: 'x@s' };
   assert.equal(R.canReact({ id: 1, thread_id: 3, kind: 'message', author: a }), true);
   assert.equal(R.canReact({ id: 1, thread_id: 3, kind: 'request', author: { agent_type: 'humain' } }), true);
@@ -80,12 +80,12 @@ cas('ce qui reçoit une réaction : un message d’auteur, ni effacé ni masqué
   assert.equal(R.canReact({ id: 1, kind: 'message', author: a }), false);
 });
 
-cas('le chemin du geste : l’émoji encodé dans la route', () => {
+cas('reaction path: emoji encoded in route', () => {
   assert.equal(R.reactionPath(253, 14301, '👍'),
     '/api/v3/ui/threads/253/messages/14301/reactions/%F0%9F%91%8D');
 });
 
-cas('la signature des pastilles : change avec le nombre, le sien, qui', () => {
+cas('pill fingerprint: changes with count, mine, and who', () => {
   const a = [p('👍', [moi, cam])];
   assert.equal(R.fingerprint(a), R.fingerprint([p('👍', [moi, cam])]));
   assert.notEqual(R.fingerprint(a), R.fingerprint([p('👍', [moi])]));
@@ -94,7 +94,7 @@ cas('la signature des pastilles : change avec le nombre, le sien, qui', () => {
   assert.equal(R.fingerprint([]), '');
 });
 
-cas('au battement : seuls les messages dont les pastilles changent', () => {
+cas('on heartbeat: only messages whose pills changed', () => {
   const affiches = new Map([[1, R.fingerprint([p('👍', [moi])])], [2, ''], [3, R.fingerprint([p('🙏', [cam])])]]);
   const carte = { 1: [p('👍', [moi])], 2: [p('🎉', [cam])] };
   // 1: identical; 2: appears; 3: disappeared from the map, hence emptied.

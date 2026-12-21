@@ -4,16 +4,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { QUOTABLE_SELECTOR } from '../../web/js/composer/quote-pure.js';
+import { QUOTABLE_SELECTOR } from '../../../web/js/composer/quote-pure.js';
 
-const WEB = new URL('../../web/', import.meta.url);
+const WEB = new URL('../../../web/', import.meta.url);
 const read = (p) => readFileSync(new URL(p, WEB), 'utf8');
 
 test('quotable zones cover the rendered body and the folded summary text', () => {
   const parts = QUOTABLE_SELECTOR.split(',').map((s) => s.trim());
   assert.ok(parts.includes('.msg-body'));
   assert.ok(parts.includes('.msg-flip-summary-text'));
-  const card = read('js/messages-card.js');
+  const card = read('js/messages/messages-card.js');
   assert.match(card, /class: 'msg-flip-summary-text'/);
   assert.match(card, /class: 'msg-flip-face msg-flip-full msg-body'/);
 });
@@ -35,6 +35,6 @@ test('a quote without thread id falls back to the live message card and keeps th
 });
 
 test('the Focus sheet quote carries the card element alongside the message', () => {
-  const card = read('js/messages-card.js');
+  const card = read('js/messages/messages-card.js');
   assert.match(card, /detail: \{ tid: m\.thread_id, mid: m\.id, message: m, passage, el: flipEl \}/);
 });

@@ -4,7 +4,7 @@
  */
 
 import { clear, h, when } from './core/core.js';
-import { authorName, renderMermaid } from './messages.js';
+import { authorName, renderMermaid } from './messages/messages.js';
 import { icon, thumbnail } from './attachments.js';
 import { rendered } from './attachments-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';

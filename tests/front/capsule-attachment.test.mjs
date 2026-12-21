@@ -8,7 +8,7 @@ import { tokenPath, attachmentPath } from '../../web/js/attachments-pure.js';
 const root = new URL('../../web/', import.meta.url);
 
 test('non-image attachment capsule opens via signed attachment token URL', () => {
-  const src = ['js/messages.js', 'js/messages-card.js']
+  const src = ['js/messages/messages.js', 'js/messages/messages-card.js']
     .map((rel) => readFileSync(fileURLToPath(new URL(rel, root)), 'utf8')).join('\n');
   assert.equal(
     src.includes("window.open(`/api/v3/threads/${tid}/attachments/${f.id}`"),

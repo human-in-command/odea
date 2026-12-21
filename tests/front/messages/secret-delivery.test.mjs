@@ -9,10 +9,10 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/';
 let P; let C; let E; let I;
 try {
-  P = await import(fileURLToPath(new URL(dossier + 'secret-pure.js', import.meta.url)));
+  P = await import(fileURLToPath(new URL(dossier + 'messages/secret-pure.js', import.meta.url)));
   C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.js', import.meta.url)));
   E = await import(fileURLToPath(new URL(dossier + 'events/events-pure.js', import.meta.url)));
   I = await import(fileURLToPath(new URL(dossier + 'i18n/i18n-pure.js', import.meta.url)));
@@ -24,34 +24,34 @@ function cas(nom, f) {
   try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC ${nom} : ${e.message}`); }
 }
 
-cas('vide refusé', () => {
+cas('empty rejected', () => {
   assert.equal(P.refusalBeforeSend('', ''), 'Le secret est vide.');
   assert.equal(P.refusalBeforeSend('  \n', ''), 'Le secret est vide.');
 });
-cas('trop long refusé, sans recopier le secret', () => {
+cas('too long rejected without echoing secret', () => {
   const r = P.refusalBeforeSend('S'.repeat(P.SECRET_MAX + 1), '');
   assert.match(r, /caractères au plus/);
   assert.ok(!r.includes('SSSS'));
 });
-cas('note : une ligne, bornée', () => {
+cas('note: single line, bounded', () => {
   assert.equal(P.refusalBeforeSend('x', 'a\nb'), 'La note tient sur une ligne.');
   assert.match(P.refusalBeforeSend('x', 'n'.repeat(P.NOTE_MAX + 1)), /note : \d+ caractères au plus/);
   assert.equal(P.refusalBeforeSend('x', 'clé de l’API'), null);
 });
 
-cas('en attente', () => {
+cas('pending', () => {
   assert.equal(P.secretState({ etat: 'en_attente', destinataires: 2, recus: 0 }),
     'en attente de livraison (2 sessions)');
   assert.equal(P.secretState({ etat: 'en_attente', destinataires: 2, recus: 1 }),
     'en attente de livraison (reçu par 1 session sur 2)');
 });
-cas('livré à tous, effacé', () => {
+cas('delivered to all, erased', () => {
   assert.equal(P.secretState({ etat: 'efface', raison: 'livre', destinataires: 1, recus: 1 }),
     'livré à 1 session, effacé');
   assert.equal(P.secretState({ etat: 'efface', raison: 'livre', destinataires: 3, recus: 3 }),
     'livré à 3 sessions, effacé');
 });
-cas('effacé sans tout livrer', () => {
+cas('erased before full delivery', () => {
   assert.equal(P.secretState({ etat: 'efface', raison: 'delai', destinataires: 2, recus: 1 }),
     'livré à 1 session sur 2, effacé après 24 h');
   assert.equal(P.secretState({ etat: 'efface', raison: 'sessions_closes', destinataires: 2, recus: 0 }),
@@ -59,12 +59,12 @@ cas('effacé sans tout livrer', () => {
   assert.equal(P.secretState({ etat: 'efface', raison: 'message_supprime', destinataires: 2, recus: 2 }),
     'livré à 2 sessions sur 2, effacé (message supprimé)');
 });
-cas('rien sans bloc', () => {
+cas('nothing without block', () => {
   assert.equal(P.secretState(null), null);
   assert.equal(P.secretState(undefined), null);
 });
 
-cas('confier un secret relit le fil et « Pour toi »', () => {
+cas('entrusting a secret reloads the thread and "For you"', () => {
   const p = C.actionScope('POST', '/api/v3/ui/threads/12/secrets', { secret: 'x' });
   assert.equal(p.fil, 12);
   assert.ok(p.fils && p.pourtoi);
@@ -72,7 +72,7 @@ cas('confier un secret relit le fil et « Pour toi »', () => {
 
 // -- the browser does not offer to save the secret ----
 
-cas('par défaut : champ texte masqué en CSS, ni mot de passe ni saisie assistée', () => {
+cas('default: CSS-masked text field, neither password nor assisted input', () => {
   const a = P.fieldAttributes(false);
   assert.equal(a.type, 'text');
   assert.equal(a.autocomplete, 'off');
@@ -86,21 +86,21 @@ cas('par défaut : champ texte masqué en CSS, ni mot de passe ni saisie assist�
   assert.equal(a.autocorrect, 'off');
   for (const v of Object.values(a)) assert.ok(!/password|passwd|pass/i.test(String(v)) || v === 'new-password', v);
 });
-cas('clé allumée : champ mot de passe, enregistrement permis', () => {
+cas('key toggled on: password field, saving allowed', () => {
   const a = P.fieldAttributes(true);
   assert.equal(a.type, 'password');
   assert.equal(a.autocomplete, 'new-password');
   assert.equal(a['data-lpignore'], undefined);
   assert.equal(a['data-1p-ignore'], undefined);
 });
-cas('sans masquage CSS, le champ reste masqué (type password) même éteint', () => {
+cas('without CSS masking, field stays masked (type password) even when off', () => {
   assert.equal(P.fieldAttributes(false, false).type, 'password');
   assert.equal(P.fieldAttributes(false, true).type, 'text');
 });
 
 // -- the icon replaces the emoji on display ------------
 
-cas('annonce : l\'emoji de tête disparaît, le reste est intact', () => {
+cas('notice: leading lock emoji removed, rest intact', () => {
   assert.equal(P.withoutLockEmoji('🔒 Secret confié par Emma — jeton'), 'Secret confié par Emma — jeton');
   assert.equal(P.withoutLockEmoji('🔒\uFE0F Secret confié par Emma'), 'Secret confié par Emma');
   assert.equal(P.withoutLockEmoji('Secret confié par Emma'), 'Secret confié par Emma');

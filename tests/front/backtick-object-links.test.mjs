@@ -199,10 +199,10 @@ test('fenced code blocks stay literal fence chunks and never enter inline link p
 });
 
 test('messages.js wires resolveInlineCodeRef for inline backticks, parseMarkdownChunks for fences, and renderText for .md attachments', () => {
-  const src = ['../../web/js/messages.js', '../../web/js/messages-markdown.js']
+  const src = ['../../web/js/messages/messages.js', '../../web/js/messages/messages-markdown.js']
     .map((rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')).join('\n');
-  assert.match(src, /import\s*\{[^}]*\bresolveInlineCodeRef\b[^}]*\}\s*from\s*'\.\/core\/refs-pure\.js'/);
-  assert.match(src, /import\s*\{[^}]*\bparseMarkdownChunks\b[^}]*\}\s*from\s*'\.\/composer\/markdown-pure\.js'/);
+  assert.match(src, /import\s*\{[^}]*\bresolveInlineCodeRef\b[^}]*\}\s*from\s*'\.\.\/core\/refs-pure\.js'/);
+  assert.match(src, /import\s*\{[^}]*\bparseMarkdownChunks\b[^}]*\}\s*from\s*'\.\.\/composer\/markdown-pure\.js'/);
   assert.match(src, /!withoutLink\s*\?\s*resolveInlineCodeRef\(content,\s*resolvedRefs\)\s*:\s*null/);
   assert.match(src, /refSeg\s*\?\s*refLinkEl\(refSeg\)\s*:\s*h\('code',\s*\{\s*text:\s*content\s*\}\)/);
   assert.match(src, /wireMarkdown\(renderText\)/);

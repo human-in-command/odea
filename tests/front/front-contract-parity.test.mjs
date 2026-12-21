@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { presenceLine, isGatewayParticipant } from '../../web/js/guest-presence-pure.js';
-import { secretState } from '../../web/js/secret-pure.js';
-import { bubble, whoText } from '../../web/js/reactions-pure.js';
+import { secretState } from '../../web/js/messages/secret-pure.js';
+import { bubble, whoText } from '../../web/js/messages/reactions-pure.js';
 
 const STATIC_JS = path.resolve(import.meta.dirname, '../../web/js');
 
@@ -62,7 +62,7 @@ test('reaction helpers format who and label fields from Go server payload', () =
 });
 
 test('reactions.js matches both evt-waiting_turn and evt-attente_tour system pills', () => {
-  const src = fs.readFileSync(path.join(STATIC_JS, 'reactions.js'), 'utf8');
+  const src = fs.readFileSync(path.join(STATIC_JS, 'messages/reactions.js'), 'utf8');
   assert.match(src, /\.msg-sys\.evt-waiting_turn\[data-mid\]/);
 });
 
@@ -74,7 +74,7 @@ test('the Network scene handles both guest and invite agent types', () => {
 });
 
 test('messages.js checks author.external', () => {
-  const src = ['messages.js', 'messages-card.js']
+  const src = ['messages/messages.js', 'messages/messages-card.js']
     .map((rel) => fs.readFileSync(path.join(STATIC_JS, rel), 'utf8')).join('\n');
   assert.match(src, /m\.author\.external/);
 });

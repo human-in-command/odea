@@ -11,9 +11,9 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { api, clear, copyText, errorBox, h, svgIcon } from './core/core.js';
-import { openDialog } from './core/dialog.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { api, clear, copyText, errorBox, h, svgIcon } from '../core/core.js';
+import { openDialog } from '../core/dialog.js';
 import {
   activeHumanSecrets,
   fieldAttributes,

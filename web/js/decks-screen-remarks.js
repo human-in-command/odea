@@ -6,7 +6,7 @@
  */
 
 import { api, clear, errorBox, h, when } from './core/core.js';
-import { authorName, renderText } from './messages.js';
+import { authorName, renderText } from './messages/messages.js';
 import { archivedDocumentMessage } from './documents-pure.js';
 import { lengthWarning } from './composer/composer.js';
 import { ACK_MS, remarkPath, asksDecision, sendClears, followDraft, remarksLabel, remarkList, replaceBlock, mergeBlockRemark } from './decks-pure.js';
