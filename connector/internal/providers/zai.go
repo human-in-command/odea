@@ -1,9 +1,12 @@
 package providers
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -11,7 +14,6 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/zcodevault"
 	"odea/shared/apiv3"
 )
@@ -71,9 +73,15 @@ func (z *Zai) MachineAccounts() ([]contract.LocalAccount, error) {
 // providerId carried by the identity key `account-provider:<pid>:identity` —
 // also stable, also drawn from a NAME of the vault, never from a value.
 func (z *Zai) Identifier(c contract.LocalAccount) string {
-	data := pyjson.Obj(readJSON(confString(c, "identifiants_zcode", z.zcodeCredentials)))
-	names := data.Keys()
-	data = nil
+	var vault map[string]json.RawMessage
+	if !readJSONInto(confString(c, "identifiants_zcode", z.zcodeCredentials), &vault) {
+		return ""
+	}
+	names := make([]string, 0, len(vault))
+	for k := range vault {
+		names = append(names, k)
+	}
+	vault = nil
 	if i := ZaiAccountID(names); i != "" {
 		return "zai:" + i
 	}
@@ -81,6 +89,52 @@ func (z *Zai) Identifier(c contract.LocalAccount) string {
 		return "zai:" + i
 	}
 	return ""
+}
+
+// ZaiLimit holds one parsed quota window from Z.ai's quota API.
+type ZaiLimit struct {
+	Percent float64 `json:"percent"`
+	ResetAt string  `json:"reset_at,omitempty"`
+}
+
+// ZaiQuotaSnapshot holds the parsed Z.ai quota response read by ZaiWindows and ZaiNoWindowReason.
+type ZaiQuotaSnapshot struct {
+	Source string               `json:"source,omitempty"`
+	Limits map[string]*ZaiLimit `json:"limits,omitempty"`
+	Level  string               `json:"level,omitempty"`
+	Errors []string             `json:"errors,omitempty"`
+}
+
+type zaiAPILimit struct {
+	Unit          jsonInt64 `json:"unit"`
+	Number        jsonInt64 `json:"number"`
+	Usage         jsonFloat `json:"usage"`
+	CurrentValue  jsonFloat `json:"currentValue"`
+	NextResetTime jsonInt64 `json:"nextResetTime"`
+}
+
+type zaiAPIData struct {
+	Level  jsonString        `json:"level"`
+	Limits []json.RawMessage `json:"limits"`
+}
+
+type zaiAPIResponse struct {
+	Code    jsonFloat       `json:"code"`
+	Success json.RawMessage `json:"success"`
+	Msg     jsonString      `json:"msg"`
+	Data    json.RawMessage `json:"data"`
+}
+
+func jsonTruthy(raw json.RawMessage) bool {
+	b := bytes.TrimSpace(raw)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) || bytes.Equal(b, []byte("false")) ||
+		bytes.Equal(b, []byte(`""`)) || bytes.Equal(b, []byte("[]")) || bytes.Equal(b, []byte("{}")) {
+		return false
+	}
+	if f, err := strconv.ParseFloat(string(b), 64); err == nil {
+		return f != 0
+	}
+	return true
 }
 
 // zaiUnits: (`unit`, `number`) of a limit → the window (same numbering as
@@ -91,53 +145,54 @@ var zaiUnits = map[[2]int64]string{{3, 5}: "five_hour", {6, 1}: "week"}
 // reads (`source`, `limits.<window>.{percent, reset_at}`, `level`,
 // `errors`). A response without a readable limit: no limit, the error is
 // said.
-func ZaiSnapshot(statut int, raw []byte) *pyjson.Object {
-	snap := pyjson.O("source", nil, "limits", pyjson.New(), "level", nil, "errors", []any{})
-	v, err := pyjson.Load(raw)
-	body := pyjson.Obj(v)
-	if err != nil || body == nil {
-		snap.Set("errors", []any{fmt.Sprintf("quota API: HTTP %d without readable body", statut)})
+func ZaiSnapshot(status int, raw []byte) *ZaiQuotaSnapshot {
+	snap := &ZaiQuotaSnapshot{Limits: map[string]*ZaiLimit{}}
+	var body zaiAPIResponse
+	if len(raw) == 0 || json.Unmarshal(raw, &body) != nil {
+		snap.Errors = []string{fmt.Sprintf("quota API: HTTP %d without readable body", status)}
 		return snap
 	}
-	data := pyjson.Obj(body.Get("data"))
-	limits := pyjson.New()
-	if data != nil && (pyjson.Equal(body.Get("code"), int64(200)) || pyjson.Truthy(body.Get("success"))) {
-		for _, x := range pyjson.List(data.Get("limits")) {
-			l := pyjson.Obj(x)
-			u, _ := pyjson.Int(l.Get("unit"))
-			n, _ := pyjson.Int(l.Get("number"))
-			key, ok := zaiUnits[[2]int64{u, n}]
-			cap, okc := pyjson.Number(l.Get("usage"))
-			taken, okp := pyjson.Number(l.Get("currentValue"))
-			if !ok || !okc || !okp || cap <= 0 {
+	var data zaiAPIData
+	hasData := len(bytes.TrimSpace(body.Data)) > 0 && !bytes.Equal(bytes.TrimSpace(body.Data), []byte("null")) &&
+		json.Unmarshal(body.Data, &data) == nil
+	limits := map[string]*ZaiLimit{}
+	if hasData && ((body.Code.ok && body.Code.val == 200) || jsonTruthy(body.Success)) {
+		for _, item := range data.Limits {
+			var l zaiAPILimit
+			if json.Unmarshal(item, &l) != nil {
 				continue
 			}
-			limits.Set(key, pyjson.O("percent", float64(int64(1000*taken/cap+0.5))/10,
-				"reset_at", resetMs(l.Get("nextResetTime"))))
+			key, ok := zaiUnits[[2]int64{l.Unit.val, l.Number.val}]
+			if !l.Unit.ok || !l.Number.ok || !ok || !l.Usage.ok || !l.CurrentValue.ok || l.Usage.val <= 0 {
+				continue
+			}
+			limits[key] = &ZaiLimit{
+				Percent: float64(int64(1000*l.CurrentValue.val/l.Usage.val+0.5)) / 10,
+				ResetAt: resetMs(l.NextResetTime),
+			}
 		}
 	}
-	if len(limits.Keys()) > 0 {
-		snap.Set("source", "api")
-		snap.Set("limits", limits)
-		snap.Set("level", data.Get("level"))
+	if len(limits) > 0 {
+		snap.Source = "api"
+		snap.Limits = limits
+		snap.Level = string(data.Level)
 		return snap
 	}
-	what := fmt.Sprintf("HTTP %d without details", statut)
-	if m, ok := body.Get("msg").(string); ok && strings.TrimSpace(m) != "" {
-		what = fmt.Sprintf("HTTP %d (%s)", statut, contract.Truncate(m, 120))
+	what := fmt.Sprintf("HTTP %d without details", status)
+	if m := string(body.Msg); strings.TrimSpace(m) != "" {
+		what = fmt.Sprintf("HTTP %d (%s)", status, contract.Truncate(m, 120))
 	}
-	snap.Set("errors", []any{"API quota : " + what})
+	snap.Errors = []string{"API quota : " + what}
 	return snap
 }
 
 // resetMs: `nextResetTime` (milliseconds) as an ISO UTC instant, as
-// glm-agents returned it; missing or unreadable: nil (no known reset).
-func resetMs(v any) any {
-	ms, ok := pyjson.Int(v)
-	if !ok || ms <= 0 {
-		return nil
+// glm-agents returned it; missing or unreadable: "" (no known reset).
+func resetMs(n jsonInt64) string {
+	if !n.ok || n.val <= 0 {
+		return ""
 	}
-	return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000000Z")
+	return time.UnixMilli(n.val).UTC().Format("2006-01-02T15:04:05.000000Z")
 }
 
 // ReadQuotas: Z.ai's quota API, with the plan key read from ZCode's vault
@@ -153,17 +208,16 @@ func (z *Zai) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 		return nil, &contract.Failure{Reason: "Z.ai: unreadable plan key in ZCode vault", Code: apiv3.QuotaReadAuthFailed}
 	}
 	address := confString(c, "quota_url", ZaiQuota)
-	statut, raw, err := api.Request("GET", address, nil, map[string]string{
+	status, raw, err := api.Request("GET", address, nil, map[string]string{
 		"Authorization": "Bearer " + key, "User-Agent": Agent}, HTTPTimeout, nil)
 	key = ""
 	if err != nil {
 		return nil, &contract.Failure{Reason: "Z.ai: no measurement (quota API unreachable)", Code: apiv3.QuotaReadReadFailed}
 	}
-	snap := ZaiSnapshot(statut, raw)
-	fen, fiab := ZaiWindows(snap)
+	snap := ZaiSnapshot(status, raw)
+	fen, reliability := ZaiWindows(snap)
 	if len(fen) == 0 {
 		return nil, &contract.Failure{Reason: ZaiNoWindowReason(snap), Code: apiv3.QuotaReadReadFailed}
 	}
-	level, _ := snap.Get("level").(string)
-	return &contract.Quotas{Windows: fen, Plan: level, Reliability: fiab}, nil
+	return &contract.Quotas{Windows: fen, Plan: snap.Level, Reliability: reliability}, nil
 }

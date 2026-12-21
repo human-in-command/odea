@@ -171,3 +171,37 @@ func TestOpenAIReadQuotas(t *testing.T) {
 		t.Fatalf("window 0: %+v", got.Windows[0])
 	}
 }
+
+func TestOpenAIAuthInfoEdgeCases(t *testing.T) {
+	// Legacy-typed or null fields must not break valid sibling fields.
+	raw := []byte(`{
+		"OPENAI_API_KEY": null,
+		"tokens": {
+			"access_token": "tok",
+			"refresh_token": 123,
+			"id_token": null,
+			"account_id": "acct-99"
+		},
+		"extra": true
+	}`)
+	ident, plan := OpenAIAuthInfo(raw)
+	if ident != "openai:account:acct-99" || plan != "" {
+		t.Fatalf("got (%q, %q), want (openai:account:acct-99, \"\")", ident, plan)
+	}
+
+	// Nested objects inside tokens, auth claim, and claims email must be resolved.
+	nestedClaims := base64.RawURLEncoding.EncodeToString([]byte(`{
+		"user":{"email":"Nested@Example.COM"},
+		"https://api.openai.com/auth":{"oauth":{"chatgpt_plan_type":"Pro"}}
+	}`))
+	rawNested := []byte(`{
+		"tokens":{
+			"oauth":{"access_token":"tok"},
+			"auth":{"id_token":"h.` + nestedClaims + `.s"}
+		}
+	}`)
+	ident2, plan2 := OpenAIAuthInfo(rawNested)
+	if !strings.HasPrefix(ident2, "openai:user:") || plan2 != "pro" {
+		t.Fatalf("nested OpenAIAuthInfo got (%q, %q), want (openai:user:..., pro)", ident2, plan2)
+	}
+}

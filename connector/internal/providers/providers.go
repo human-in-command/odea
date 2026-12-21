@@ -10,10 +10,11 @@
 package providers
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -23,7 +24,6 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/claude"
 	"odea/shared/apiv3"
 )
@@ -130,7 +130,7 @@ func ZaiOAuthAccountID(names []string) string {
 // (OSError, a body read that fails after a 200 response was received — never
 // seen, not tested): api.Request classifies it like a network failure
 // (URLError/TimeoutError), with a reason still free of secrets.
-func getJSON(address string, headers map[string]string) (any, error) {
+func getJSON(address string, headers map[string]string) ([]byte, error) {
 	statut, raw, respHeaders, err := api.RequestHeaders("GET", address, nil, headers, HTTPTimeout, nil)
 	if err != nil {
 		if errors.Is(err, api.ErrUnreadableAddress) {
@@ -158,27 +158,11 @@ func getJSON(address string, headers map[string]string) (any, error) {
 	case statut >= 400:
 		return nil, &contract.Failure{Reason: fmt.Sprintf("provider: HTTP %d", statut), Code: apiv3.QuotaReadReadFailed}
 	}
-	v, err := pyjson.Load([]byte(strings.ToValidUTF8(string(raw), "�")))
-	if err != nil {
+	clean := []byte(strings.ToValidUTF8(string(raw), "\ufffd"))
+	if !json.Valid(clean) {
 		return nil, &contract.Failure{Reason: "unreadable response from provider", Code: apiv3.QuotaReadReadFailed}
 	}
-	return v, nil
-}
-
-// pct follows `_pct`: a number (not a boolean) ≥ 0.
-func pct(v any) (float64, bool) {
-	if _, ok := v.(bool); ok {
-		return 0, false
-	}
-	f, ok := pyjson.Number(v)
-	return f, ok && f >= 0
-}
-
-func reset(v any) string {
-	if pyjson.Truthy(v) {
-		return pyjson.Str(v)
-	}
-	return ""
+	return clean, nil
 }
 
 var reQuotaScope = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,39}$`)
@@ -192,9 +176,48 @@ func normalizeScope(s string) string {
 	return s
 }
 
-func anthropicLimitWindow(l *pyjson.Object) (string, bool) {
-	group, _ := l.Get("group").(string)
-	kind, _ := l.Get("kind").(string)
+type anthropicWindowUsage struct {
+	Utilization jsonFloat       `json:"utilization"`
+	ResetsAt    json.RawMessage `json:"resets_at"`
+}
+
+type anthropicLimitScope struct {
+	Model *struct {
+		DisplayName jsonString `json:"display_name"`
+		ID          jsonString `json:"id"`
+	} `json:"model"`
+}
+
+type anthropicLimitEntry struct {
+	Group    jsonString      `json:"group"`
+	Kind     jsonString      `json:"kind"`
+	Percent  jsonFloat       `json:"percent"`
+	ResetsAt json.RawMessage `json:"resets_at"`
+	Scope    json.RawMessage `json:"scope"`
+}
+
+type anthropicUsageResponse struct {
+	FiveHour       json.RawMessage `json:"five_hour"`
+	Limits         json.RawMessage `json:"limits"`
+	SevenDay       json.RawMessage `json:"seven_day"`
+	SevenDayOpus   json.RawMessage `json:"seven_day_opus"`
+	SevenDaySonnet json.RawMessage `json:"seven_day_sonnet"`
+}
+
+func decodeAnthropicWindow(raw json.RawMessage) *anthropicWindowUsage {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil
+	}
+	var w anthropicWindowUsage
+	if json.Unmarshal(raw, &w) != nil {
+		return nil
+	}
+	return &w
+}
+
+func anthropicLimitWindow(l *anthropicLimitEntry) (string, bool) {
+	group := string(l.Group)
+	kind := string(l.Kind)
 	switch {
 	case group == "weekly" || strings.HasPrefix(kind, "weekly"):
 		return "week", true
@@ -205,24 +228,18 @@ func anthropicLimitWindow(l *pyjson.Object) (string, bool) {
 	}
 }
 
-func anthropicLimitScope(l *pyjson.Object) (string, bool) {
-	rawScope := l.Get("scope")
-	if rawScope == nil {
+func parseAnthropicLimitScope(rawScope json.RawMessage) (string, bool) {
+	b := bytes.TrimSpace(rawScope)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
 		return "", true
 	}
-	sc := pyjson.Obj(rawScope)
-	if sc == nil {
+	var sc anthropicLimitScope
+	if json.Unmarshal(b, &sc) != nil || sc.Model == nil {
 		return "", false
 	}
-	model := pyjson.Obj(sc.Get("model"))
-	if model == nil {
-		return "", false
-	}
-	for _, field := range []string{"display_name", "id"} {
-		if name, ok := model.Get(field).(string); ok {
-			if norm := normalizeScope(name); norm != "" {
-				return norm, true
-			}
+	for _, name := range []string{string(sc.Model.DisplayName), string(sc.Model.ID)} {
+		if norm := normalizeScope(name); norm != "" {
+			return norm, true
 		}
 	}
 	return "", false
@@ -233,7 +250,11 @@ func anthropicLimitScope(l *pyjson.Object) (string, bool) {
 // model-scoped limits such as Fable) and falls back to the legacy top-level
 // keys (`seven_day`, `seven_day_opus`, `seven_day_sonnet`) when `limits` is
 // absent.
-func AnthropicWindows(body any) []contract.Window {
+func AnthropicWindows(raw []byte) []contract.Window {
+	var resp anthropicUsageResponse
+	if len(raw) == 0 || json.Unmarshal(raw, &resp) != nil {
+		return nil
+	}
 	var out []contract.Window
 	seen := map[[2]string]bool{}
 	add := func(scope, window string, util float64, resetAt string) {
@@ -246,36 +267,44 @@ func AnthropicWindows(body any) []contract.Window {
 			Scope: scope, Window: window, Utilization: util, ResetAt: resetAt,
 		})
 	}
-	c := pyjson.Obj(body)
-	if f := pyjson.Obj(c.Get("five_hour")); f != nil {
-		if p, ok := pct(f.Get("utilization")); ok {
-			add("", "5h", p, reset(f.Get("resets_at")))
+	if f := decodeAnthropicWindow(resp.FiveHour); f != nil {
+		if p, ok := f.Utilization.nonNeg(); ok {
+			add("", "5h", p, resetFromRaw(f.ResetsAt))
 		}
 	}
 	fromLimits := false
-	for _, x := range pyjson.List(c.Get("limits")) {
-		l := pyjson.Obj(x)
-		if l == nil {
+	var limits []json.RawMessage
+	if len(bytes.TrimSpace(resp.Limits)) > 0 {
+		_ = json.Unmarshal(resp.Limits, &limits)
+	}
+	for _, x := range limits {
+		var l anthropicLimitEntry
+		if json.Unmarshal(x, &l) != nil {
 			continue
 		}
-		win, okWin := anthropicLimitWindow(l)
-		p, okPct := pct(l.Get("percent"))
-		sc, okScope := anthropicLimitScope(l)
+		win, okWin := anthropicLimitWindow(&l)
+		p, okPct := l.Percent.nonNeg()
+		sc, okScope := parseAnthropicLimitScope(l.Scope)
 		if !okWin || !okPct || !okScope {
 			continue
 		}
-		add(sc, win, p, reset(l.Get("resets_at")))
+		add(sc, win, p, resetFromRaw(l.ResetsAt))
 		fromLimits = true
 	}
 	if !fromLimits {
-		for _, spec := range [][3]string{
-			{"seven_day", "", "week"},
-			{"seven_day_opus", "opus", "week"},
-			{"seven_day_sonnet", "sonnet", "week"},
+		for _, spec := range []struct {
+			raw    json.RawMessage
+			scope  string
+			window string
+		}{
+			{resp.SevenDay, "", "week"},
+			{resp.SevenDayOpus, "opus", "week"},
+			{resp.SevenDaySonnet, "sonnet", "week"},
 		} {
-			f := pyjson.Obj(c.Get(spec[0]))
-			if p, ok := pct(f.Get("utilization")); ok && f != nil {
-				add(spec[1], spec[2], p, reset(f.Get("resets_at")))
+			if f := decodeAnthropicWindow(spec.raw); f != nil {
+				if p, ok := f.Utilization.nonNeg(); ok {
+					add(spec.scope, spec.window, p, resetFromRaw(f.ResetsAt))
+				}
 			}
 		}
 	}
@@ -286,57 +315,35 @@ func AnthropicWindows(body any) []contract.Window {
 // "assumed" if the source is not the API). `glm-agents quota` no longer
 // returns a local estimate: silent API, no window, and Odea keeps the last
 // real measurement with its time.
-func ZaiWindows(snap any) ([]contract.Window, string) {
-	s := pyjson.Obj(snap)
-	if s == nil {
+func ZaiWindows(snap *ZaiQuotaSnapshot) ([]contract.Window, string) {
+	if snap == nil {
 		return nil, ""
 	}
-	limits := pyjson.Obj(s.Get("limits"))
 	var out []contract.Window
 	for _, kv := range [][2]string{{"five_hour", "5h"}, {"week", "week"}} {
-		l := pyjson.Obj(limits.Get(kv[0]))
-		if p, ok := pct(l.Get("percent")); ok && l != nil {
-			out = append(out, contract.Window{Window: kv[1], Utilization: p, ResetAt: reset(l.Get("reset_at"))})
+		l := snap.Limits[kv[0]]
+		if l != nil && l.Percent >= 0 {
+			out = append(out, contract.Window{Window: kv[1], Utilization: l.Percent, ResetAt: l.ResetAt})
 		}
 	}
-	fiab := contract.Assumed
-	if src, _ := s.Get("source").(string); src == "api" {
-		fiab = ""
+	reliability := contract.Assumed
+	if snap.Source == "api" {
+		reliability = ""
 	}
-	return out, fiab
+	return out, reliability
 }
 
 // ZaiNoWindowReason: why `glm-agents quota` returned no window — its
 // first error (already free of secrets), otherwise the generic reason.
-func ZaiNoWindowReason(snap any) string {
-	s := pyjson.Obj(snap)
-	if s != nil {
-		for _, e := range pyjson.List(s.Get("errors")) {
-			if t, ok := e.(string); ok && strings.TrimSpace(t) != "" {
+func ZaiNoWindowReason(snap *ZaiQuotaSnapshot) string {
+	if snap != nil {
+		for _, t := range snap.Errors {
+			if strings.TrimSpace(t) != "" {
 				return "Z.ai: no measurement (" + t + ")"
 			}
 		}
 	}
 	return "Z.ai: no readable window"
-}
-
-func readJSON(path string) any {
-	b, err := os.ReadFile(machine.Expand(path))
-	if err != nil {
-		return nil
-	}
-	v, err := pyjson.Load(b)
-	if err != nil {
-		return nil
-	}
-	return v
-}
-
-func confString(c contract.LocalAccount, key, fallback string) string {
-	if v, ok := c.Conf[key]; ok && pyjson.Truthy(v) {
-		return pyjson.Str(v)
-	}
-	return fallback
 }
 
 // -- Anthropic ------------------------------------------------------------
@@ -351,7 +358,7 @@ type Anthropic struct {
 	// and calling Anthropic's usage API; quotas come from SessionQuotas only.
 	DisableStoredLoginQuota bool
 	// fetchJSON: optional HTTP JSON fetcher (tests; nil defaults to getJSON).
-	fetchJSON func(url string, headers map[string]string) (any, error)
+	fetchJSON func(url string, headers map[string]string) ([]byte, error)
 	// backoff: the wait after a 429 from the usage API; no call while it runs,
 	// back to the normal pace at the first success.
 	backoff Backoff
@@ -412,15 +419,32 @@ func (a *Anthropic) MachineAccounts() ([]contract.LocalAccount, error) {
 	return []contract.LocalAccount{acc}, nil
 }
 
+type claudeConfigDoc struct {
+	OAuthAccount *struct {
+		OrganizationUUID jsonString `json:"organizationUuid"`
+		AccountUUID      jsonString `json:"accountUuid"`
+	} `json:"oauthAccount"`
+}
+
 // Identifier: `anthropic:<organizationUuid>:<accountUuid>`; "" if missing.
 func (a *Anthropic) Identifier(c contract.LocalAccount) string {
-	oa := pyjson.Obj(pyjson.Obj(readJSON(confString(c, "config", claude.ConfigJSON))).Get("oauthAccount"))
-	org, ok1 := oa.Get("organizationUuid").(string)
-	acc, ok2 := oa.Get("accountUuid").(string)
-	if ok1 && ok2 && reUUID.MatchString(org) && reUUID.MatchString(acc) {
+	var doc claudeConfigDoc
+	if !readJSONInto(confString(c, "config", claude.ConfigJSON), &doc) || doc.OAuthAccount == nil {
+		return ""
+	}
+	org := string(doc.OAuthAccount.OrganizationUUID)
+	acc := string(doc.OAuthAccount.AccountUUID)
+	if reUUID.MatchString(org) && reUUID.MatchString(acc) {
 		return "anthropic:" + strings.ToLower(org) + ":" + strings.ToLower(acc)
 	}
 	return ""
+}
+
+type claudeCredentialsDoc struct {
+	ClaudeAIOAuth *struct {
+		AccessToken      jsonString `json:"accessToken"`
+		SubscriptionType jsonString `json:"subscriptionType"`
+	} `json:"claudeAiOauth"`
 }
 
 // ReadQuotas: the 5-hour and 7-day windows; *contract.Failure otherwise.
@@ -442,15 +466,14 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 	if r := claudeReconnection(c); r != "" {
 		return nil, &contract.Failure{Reason: r, Code: apiv3.QuotaReadAuthFailed}
 	}
-	data := readJSON(confString(c, "identifiants", claude.Credentials))
-	if data == nil {
+	var credsDoc claudeCredentialsDoc
+	if !readJSONInto(confString(c, "identifiants", claude.Credentials), &credsDoc) {
 		return nil, &contract.Failure{Reason: "Claude credentials missing or unreadable", Code: apiv3.QuotaReadAuthFailed}
 	}
-	oauth := pyjson.Obj(pyjson.Obj(data).Get("claudeAiOauth"))
-	token := oauth.Get("accessToken")
-	if !pyjson.Truthy(token) {
+	if credsDoc.ClaudeAIOAuth == nil || credsDoc.ClaudeAIOAuth.AccessToken == "" {
 		return nil, &contract.Failure{Reason: "no Claude OAuth token on this machine", Code: apiv3.QuotaReadAuthFailed}
 	}
+	token := string(credsDoc.ClaudeAIOAuth.AccessToken)
 	if rest := a.backoff.Waiting(time.Now()); rest > 0 {
 		// One more call would keep the limit going: we do not make it, and
 		// the cause stays said identically (the interface keeps the last
@@ -462,8 +485,8 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 		fetch = getJSON
 	}
 	body, err := fetch(confString(c, "url", AnthropicUsage), map[string]string{
-		"Authorization": "Bearer " + pyjson.Str(token), "anthropic-beta": "oauth-2025-04-20", "User-Agent": Agent})
-	token = nil
+		"Authorization": "Bearer " + token, "anthropic-beta": "oauth-2025-04-20", "User-Agent": Agent})
+	token = ""
 	if err != nil {
 		var e *contract.Failure
 		if errors.As(err, &e) && e.Reason == Reason429 {
@@ -476,8 +499,7 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 	if len(fen) == 0 {
 		return nil, &contract.Failure{Reason: "unexpected response from Claude usage API", Code: apiv3.QuotaReadReadFailed}
 	}
-	plan, _ := oauth.Get("subscriptionType").(string)
-	return &contract.Quotas{Windows: fen, Plan: plan}, nil
+	return &contract.Quotas{Windows: fen, Plan: string(credsDoc.ClaudeAIOAuth.SubscriptionType)}, nil
 }
 
 // claudeReconnection: must the CLI run `claude login` again? The daemon's

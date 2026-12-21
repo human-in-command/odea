@@ -277,3 +277,26 @@ func TestXAIMachineAccountsAndNoSecrets(t *testing.T) {
 		t.Fatalf("key file mismatch: accs=%+v err=%v want=%q", accs, err, id)
 	}
 }
+
+func TestXAIAuthIdentifierEdgeCases(t *testing.T) {
+	// Legacy-typed, null, or unknown fields must not prevent reading valid sibling fields.
+	raw := []byte(`{
+		"version": 2,
+		"user": "not-an-object",
+		"email": 12345,
+		"team_id": null,
+		"access_token": "tok",
+		"account": {"user_id": "User-42"},
+		"unknown": {"nested": true}
+	}`)
+	if got := XAIAuthIdentifier(raw); got != "xai:account:user-42" {
+		t.Fatalf("got %q, want xai:account:user-42", got)
+	}
+
+	// jwtSubject must also inspect nested user/account/oauth/auth/credentials objects.
+	nestedClaims := base64.RawURLEncoding.EncodeToString([]byte(`{"auth":{"sub":"Sub-9"},"oauth":{"team_id":"Team-1"}}`))
+	rawJWT := []byte(`{"id_token":"h.` + nestedClaims + `.s"}`)
+	if got := XAIAuthIdentifier(rawJWT); got != "xai:account:team-1:sub-9" {
+		t.Fatalf("nested jwtSubject got %q, want xai:account:team-1:sub-9", got)
+	}
+}

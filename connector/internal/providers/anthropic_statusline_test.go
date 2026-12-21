@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -24,9 +23,9 @@ func TestAnthropicStoredLoginModes(t *testing.T) {
 	}
 
 	var apiCalls atomic.Int32
-	fakeFetch := func(string, map[string]string) (any, error) {
+	fakeFetch := func(string, map[string]string) ([]byte, error) {
 		apiCalls.Add(1)
-		return pyjson.Load([]byte(`{"five_hour":{"utilization":15,"resets_at":"2026-12-20T18:00:00Z"}}`))
+		return []byte(`{"five_hour":{"utilization":15,"resets_at":"2026-12-20T18:00:00Z"}}`), nil
 	}
 
 	acc := contract.LocalAccount{
