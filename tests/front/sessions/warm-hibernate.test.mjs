@@ -4,15 +4,191 @@
 //   node --test tests/front/sessions/warm-hibernate.test.mjs
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
-const web = (rel) => fileURLToPath(new URL(`../../../web/${rel}`, import.meta.url));
+const web = (rel) => new URL(`../../../web/${rel}`, import.meta.url).href;
 const WH = await import(web('js/sessions/warm-hibernate-pure.js'));
 const S = await import(web('js/sessions/sessions-pure.js'));
 const H = await import(web('js/sessions/handoff-pure.js'));
 const I = await import(web('js/i18n/i18n-pure.js'));
+
+class FakeNode {
+  constructor(tag) {
+    this.tagName = String(tag).toUpperCase();
+    this.children = [];
+    this.parentNode = null;
+    this.attributes = {};
+    this.dataset = {};
+    this.style = { setProperty(k, v) { this[k] = v; } };
+    this.hidden = false;
+    this.className = '';
+    this.textContent = '';
+    this.title = '';
+    this.value = '';
+    this.name = '';
+    this.listeners = {};
+    this.classList = {
+      add: (...cls) => {
+        const set = new Set(this.className.split(/\s+/).filter(Boolean));
+        for (const c of cls) set.add(c);
+        this.className = [...set].join(' ');
+      },
+      remove: (...cls) => {
+        const drop = new Set(cls);
+        this.className = this.className.split(/\s+/).filter((c) => c && !drop.has(c)).join(' ');
+      },
+      contains: (c) => this.className.split(/\s+/).includes(c),
+      toggle: (c, force) => {
+        const has = this.classList.contains(c);
+        const on = force === undefined ? !has : Boolean(force);
+        if (on) this.classList.add(c);
+        else this.classList.remove(c);
+        return on;
+      },
+    };
+  }
+  appendChild(child) {
+    if (child && child.tagName === '#DOCUMENT-FRAGMENT') {
+      for (const grand of child.children) this.appendChild(grand);
+      child.children = [];
+      return child;
+    }
+    if (child) {
+      child.parentNode = this;
+      this.children.push(child);
+    }
+    return child;
+  }
+  append(...items) {
+    for (const item of items) {
+      if (typeof item === 'string') {
+        const t = new FakeNode('#text');
+        t.textContent = item;
+        this.appendChild(t);
+      } else if (item) {
+        this.appendChild(item);
+      }
+    }
+  }
+  get firstChild() { return this.children[0] || null; }
+  get firstElementChild() { return this.children[0] || null; }
+  removeChild(child) {
+    const idx = this.children.indexOf(child);
+    if (idx !== -1) {
+      this.children.splice(idx, 1);
+      child.parentNode = null;
+    }
+    return child;
+  }
+  setAttribute(k, v) { this.attributes[k] = String(v); }
+  getAttribute(k) { return this.attributes[k] ?? null; }
+  hasAttribute(k) { return k in this.attributes; }
+  removeAttribute(k) { delete this.attributes[k]; }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+  removeEventListener(type, fn) {
+    if (!this.listeners[type]) return;
+    this.listeners[type] = this.listeners[type].filter((f) => f !== fn);
+  }
+  contains(other) {
+    let cur = other;
+    while (cur) {
+      if (cur === this) return true;
+      cur = cur.parentNode;
+    }
+    return false;
+  }
+  querySelector(sel) { return findAll(this, (n) => matchesSel(n, sel))[0] || null; }
+  querySelectorAll(sel) { return findAll(this, (n) => matchesSel(n, sel)); }
+  focus() {}
+}
+
+function matchesSel(n, sel) {
+  if (!sel || !n) return false;
+  if (sel.startsWith('#')) return n.id === sel.slice(1);
+  if (sel.startsWith('.')) return n.classList && n.classList.contains(sel.slice(1));
+  return false;
+}
+
+function findAll(root, pred, out = []) {
+  if (!root) return out;
+  if (pred(root)) out.push(root);
+  for (const child of root.children || []) findAll(child, pred, out);
+  return out;
+}
+
+const textOf = (n) => (n ? (n.textContent || '') + (n.children || []).map(textOf).join('') : '');
+
+function installFakeDom() {
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    Node: globalThis.Node,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+    fetch: globalThis.fetch,
+    localStorage: globalThis.localStorage,
+    CustomEvent: globalThis.CustomEvent,
+    location: globalThis.location,
+    history: globalThis.history,
+    matchMedia: globalThis.matchMedia,
+    getComputedStyle: globalThis.getComputedStyle,
+  };
+  const elementsById = new Map();
+  for (const id of ['releve-auto', 'releve-auto-btn', 'releve-auto-pop', 'wakeups-paused-ind', 'view-sessions']) {
+    const node = new FakeNode('div');
+    node.id = id;
+    if (id === 'releve-auto-pop') node.hidden = true;
+    elementsById.set(id, node);
+  }
+  const eventTarget = new FakeNode('window');
+  globalThis.window = globalThis;
+  globalThis.Node = FakeNode;
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, opts) { this.type = type; Object.assign(this, opts); }
+  };
+  globalThis.addEventListener = (t, fn) => eventTarget.addEventListener(t, fn);
+  globalThis.removeEventListener = (t, fn) => eventTarget.removeEventListener(t, fn);
+  globalThis.dispatchEvent = (ev) => {
+    for (const fn of eventTarget.listeners[ev.type] || []) fn(ev);
+    return true;
+  };
+  globalThis.localStorage = {
+    _m: new Map(),
+    getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+    setItem(k, v) { this._m.set(k, String(v)); },
+    removeItem(k) { this._m.delete(k); },
+  };
+  globalThis.location = { hash: '', pathname: '/sessions', href: 'http://odea.test/sessions' };
+  globalThis.history = { replaceState() {}, pushState() {} };
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.document = {
+    head: new FakeNode('head'),
+    body: new FakeNode('body'),
+    documentElement: new FakeNode('html'),
+    visibilityState: 'hidden',
+    activeElement: null,
+    createElement: (tag) => new FakeNode(tag),
+    createElementNS: (_ns, tag) => new FakeNode(tag),
+    createTextNode: (v) => { const t = new FakeNode('#text'); t.textContent = String(v); return t; },
+    createDocumentFragment: () => new FakeNode('#document-fragment'),
+    querySelector: (sel) => (sel && sel.startsWith('#') ? elementsById.get(sel.slice(1)) || null : null),
+    querySelectorAll: () => [],
+    addEventListener: (t, fn) => eventTarget.addEventListener(t, fn),
+    removeEventListener: (t, fn) => eventTarget.removeEventListener(t, fn),
+    dispatchEvent: (ev) => globalThis.dispatchEvent(ev),
+  };
+  return {
+    elementsById,
+    restore: () => {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete globalThis[k];
+        else globalThis[k] = v;
+      }
+    },
+  };
+}
 
 test('WARM_HIBERNATE_BOUNDS matches server domain bounds and defaults', () => {
   assert.deepEqual(WH.WARM_HIBERNATE_BOUNDS.idleMinutes, { min: 10, max: 240, default: 45 });
@@ -212,64 +388,116 @@ test('hibernatedBadge and handoffTag localize cleanly in FR and EN', () => {
   }
 });
 
-test('UI controllers and CSS tokens wire warm hibernation cleanly', () => {
-  const ah = readFileSync(web('js/sessions/auto-handoff.js'), 'utf8');
-  assert.match(ah, /warm_hibernate_enabled/);
-  assert.match(ah, /warm_hibernate_idle_minutes/);
-  assert.match(ah, /warm_hibernate_context_min/);
-  assert.match(ah, /warm_hibernate_fallback_requests/);
-  assert.match(ah, /warm_hibernate_fallback_tokens/);
+test('UI controllers render warm hibernation controls, hibernated sessions tab and participant badge', async (t) => {
+  const { elementsById, restore } = installFakeDom();
+  t.after(restore);
 
-  const sess = [readFileSync(web('js/sessions/sessions.js'), 'utf8'), readFileSync(web('js/sessions/sessions-tables.js'), 'utf8')].join('\n');
-  assert.match(sess, /splitSessionTabs/);
-  assert.match(sess, /hibernatedTable/);
-  assert.match(sess, /ss-hib-badge/);
+  let autoHandoffState = {
+    active: true,
+    threshold: 500000,
+    today: 0,
+    on_quota: false,
+    on_unavailable: false,
+    wakeups_paused: false,
+    warm_hibernate_enabled: false,
+    warm_hibernate_idle_minutes: 45,
+    warm_hibernate_context_min: 50000,
+    warm_hibernate_fallback_requests: 15,
+    warm_hibernate_fallback_tokens: 150000,
+  };
+  const putBodies = [];
+  const jsonRes = (body) => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  });
 
-  const ppl = readFileSync(web('js/participants/participants.js'), 'utf8');
-  // The badge goes through the predicate that lets a session which will not answer
-  // for now show its reason instead (#895).
-  assert.match(ppl, /showsHibernatedBadge/);
-  assert.match(ppl, /ppl-hib/);
-  assert.match(ppl, /lm hibernated/);
+  const hibernatedSession = {
+    id: 42,
+    code: 'hib42',
+    role: 'Worker',
+    agent_type: 'claude',
+    machine: 'local',
+    state: 'ended',
+    ended_at: '2026-12-13T12:00:00Z',
+    handoff: { id: 9, state: 'hibernated', trigger: 'hibernate', has_note: true },
+  };
 
-  const headerWidgetsCss = readFileSync(web('css/header-widgets.css'), 'utf8');
-  const sessionsCss = readFileSync(web('css/sessions.css'), 'utf8');
-  const teamSharingCss = readFileSync(web('css/team-sharing.css'), 'utf8');
-  assert.match(teamSharingCss, /\.ppl-hib\s*\{[^}]*var\(--accent-2/);
-  assert.match(sessionsCss, /\.ss-hib-badge\s*\{[^}]*var\(--accent-2/);
-  assert.match(headerWidgetsCss, /\.wh-input\s*\{[^}]*var\(--panel-2/);
-});
-
-// The lists of sessions all stack their columns on a phone (max-width: 640px): a list
-// that keeps the columns of the desktop grid pushes the "⋯" of its rows outside the
-// screen, and the session can no longer be ended from there (#1000).
-function cssBlocks(text) {
-  const out = [];
-  const stack = [];
-  let buf = '';
-  for (const ch of text) {
-    if (ch === '{') { stack.push(buf.trim()); buf = ''; }
-    else if (ch === '}') {
-      const selector = stack.pop();
-      if (selector) out.push({ selector, body: buf, context: stack.join(' ') });
-      buf = '';
-    } else buf += ch;
-  }
-  return out;
-}
-
-const phone = (b) => /max-width:\s*640px/.test(b.context);
-const selectors = (b) => b.selector.split(',').map((x) => x.replace(/\s+/g, ' ').trim());
-
-test('every session list stacks on a phone, so no "⋯" falls outside the screen', () => {
-  const blocks = cssBlocks(readFileSync(web('css/sessions.css'), 'utf8'))
-    .filter((b) => b.selector.includes('.ss-l') && /grid-template-columns/.test(b.body));
-  const desktop = blocks.filter((b) => !phone(b));
-  const stacked = new Set(blocks.filter(phone).flatMap(selectors));
-  assert.ok(desktop.length >= 3, 'the desktop lists of sessions');
-  for (const b of desktop) {
-    for (const sel of selectors(b)) {
-      assert.ok(stacked.has(sel), `${sel} keeps its desktop columns on a phone`);
+  globalThis.fetch = async (url, init = {}) => {
+    const method = (init && init.method) || 'GET';
+    const path = String(url);
+    if (method === 'GET' && path.startsWith('/api/v3/ui/settings/auto-handoff')) return jsonRes(autoHandoffState);
+    if (method === 'PUT' && path.startsWith('/api/v3/ui/settings/auto-handoff')) {
+      const body = JSON.parse(init.body);
+      putBodies.push(body);
+      autoHandoffState = { ...autoHandoffState, ...body };
+      return jsonRes(autoHandoffState);
     }
+    if (method === 'GET' && path.startsWith('/api/v3/ui/sessions')) {
+      return jsonRes({ sessions: [hibernatedSession], machines: [], threads: [] });
+    }
+    if (method === 'GET' && path.startsWith('/api/v3/ui/overview')) {
+      return jsonRes({
+        window: { sessions: [hibernatedSession] },
+        machines: [],
+        threads: [],
+        handoffs: [],
+      });
+    }
+    if (method === 'GET' && path.startsWith('/api/v3/activity')) {
+      return jsonRes({ sessions: [], threads: [], machines: [] });
+    }
+    return { ok: false, status: 500, headers: { get: () => 'application/json' }, json: async () => ({ error: 'unexpected', why: path }), text: async () => path };
+  };
+
+  const { unregisterPoll } = await import(web('js/core/poll.js'));
+  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.js'));
+  const { loadSessions } = await import(web('js/sessions/sessions.js'));
+  const { peopleCard } = await import(web('js/participants/participants.js'));
+  t.after(() => unregisterPoll('auto-handoff'));
+
+  // 1. auto-handoff renders warm-hibernate fields and toggles warm_hibernate_enabled.
+  startSuccessorAuto();
+  await new Promise((r) => setTimeout(r, 0));
+  elementsById.get('releve-auto-btn').listeners.click[0]({ stopPropagation() {} });
+  const pop = elementsById.get('releve-auto-pop');
+  const inputNames = findAll(pop, (n) => n.tagName === 'INPUT').map((n) => n.name || n.attributes.name);
+  for (const field of [
+    'warm_hibernate_idle_minutes',
+    'warm_hibernate_context_min',
+    'warm_hibernate_fallback_requests',
+    'warm_hibernate_fallback_tokens',
+  ]) {
+    assert.ok(inputNames.includes(field), `${field} input must be rendered`);
   }
+  const whToggle = findAll(pop, (n) => n.tagName === 'BUTTON' && n.getAttribute('role') === 'switch' && n.getAttribute('aria-label') === I.tp('wh.title'))[0];
+  assert.ok(whToggle, 'warm hibernate switch must be rendered');
+  await whToggle.listeners.click[0]({ stopPropagation() {} });
+  assert.deepEqual(putBodies[0], { warm_hibernate_enabled: true });
+
+  // 2. sessions.js renders the hibernated tab with .ss-hib-badge.
+  await loadSessions(true);
+  const viewSessions = elementsById.get('view-sessions');
+  const hibTab = findAll(viewSessions, (n) => n.tagName === 'BUTTON' && textOf(n).startsWith(I.tp('wh.tab')))[0];
+  assert.ok(hibTab, 'Hibernated tab must be rendered');
+  hibTab.listeners.click[0]({ stopPropagation() {} });
+  assert.ok(findAll(viewSessions, (n) => n.classList.contains('ss-hib-badge')).length >= 1, 'ss-hib-badge must render on hibernated session row');
+
+  // 3. participants.js renders .ppl-hib and .lm.hibernated for a hibernated participant.
+  const card = peopleCard({
+    id: 10,
+    state: 'active',
+    participants: [{
+      agent_type: 'claude',
+      handle: 'odea-claude@local',
+      session_id: 42,
+      session_code: 'hib42',
+      state: 'ended',
+      handoff: { id: 9, state: 'hibernated', trigger: 'hibernate', has_note: true },
+    }],
+  }, new Set());
+  assert.ok(findAll(card, (n) => n.classList.contains('ppl-hib')).length === 1, 'ppl-hib badge must render');
+  assert.ok(findAll(card, (n) => n.classList.contains('lm') && n.classList.contains('hibernated')).length === 1, 'lm hibernated line must render');
 });

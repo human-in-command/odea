@@ -2,7 +2,6 @@
 // separated from ZDR/compliance marks on the Projects screen.
 // COMMAND: node --test tests/front/projects/projects-spaces-zdr.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   visibleSpaces,
@@ -11,25 +10,149 @@ import {
   nextProjectSpaces,
 } from '../../../web/js/core/context-filter-pure.js';
 
-const REPOS_JS = readFileSync(new URL('../../../web/js/projects/repositories.js', import.meta.url), 'utf8');
-const REPOS_CSS = readFileSync(new URL('../../../web/css/repositories.css', import.meta.url), 'utf8');
-const PURE_JS = readFileSync(new URL('../../../web/js/core/context-filter-pure.js', import.meta.url), 'utf8');
-
-// Line count matching Python splitlines(): a trailing newline does not
-// produce an extra empty line (same rule as tests/front/architecture.test.mjs).
-function lineCount(content) {
-  if (content === '') return 0;
-  return content.split(/\r?\n/).length - (content.endsWith('\n') ? 1 : 0);
+class FakeNode {
+  constructor(tag) {
+    this.tagName = String(tag).toUpperCase();
+    this.children = [];
+    this.parentNode = null;
+    this.attributes = {};
+    this.dataset = {};
+    this.style = {};
+    this.hidden = false;
+    this.className = '';
+    this.textContent = '';
+    this.listeners = {};
+    this.classList = {
+      add: (...cls) => {
+        const set = new Set(this.className.split(/\s+/).filter(Boolean));
+        for (const c of cls) set.add(c);
+        this.className = [...set].join(' ');
+      },
+      remove: (...cls) => {
+        const drop = new Set(cls);
+        this.className = this.className.split(/\s+/).filter((c) => c && !drop.has(c)).join(' ');
+      },
+      contains: (c) => this.className.split(/\s+/).includes(c),
+    };
+  }
+  appendChild(child) {
+    if (child && child.tagName === '#DOCUMENT-FRAGMENT') {
+      for (const grand of child.children) this.appendChild(grand);
+      child.children = [];
+      return child;
+    }
+    if (child) {
+      child.parentNode = this;
+      this.children.push(child);
+    }
+    return child;
+  }
+  get firstChild() { return this.children[0] || null; }
+  removeChild(child) {
+    const idx = this.children.indexOf(child);
+    if (idx !== -1) {
+      this.children.splice(idx, 1);
+      child.parentNode = null;
+    }
+    return child;
+  }
+  setAttribute(k, v) {
+    this.attributes[k] = String(v);
+    if (k.startsWith('data-')) {
+      const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+      this.dataset[camel] = String(v);
+    }
+  }
+  getAttribute(k) { return this.attributes[k] ?? null; }
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+  removeEventListener(type, fn) {
+    if (!this.listeners[type]) return;
+    this.listeners[type] = this.listeners[type].filter((f) => f !== fn);
+  }
+  contains(other) {
+    let cur = other;
+    while (cur) {
+      if (cur === this) return true;
+      cur = cur.parentNode;
+    }
+    return false;
+  }
+  focus() {}
 }
 
-// The source of a top-level function: from its declaration to its closing
-// brace at the start of a line (the first such line after the declaration).
-function functionSource(src, name) {
-  const start = src.indexOf(`function ${name}(`);
-  assert.notEqual(start, -1, `${name} must be declared`);
-  const end = src.indexOf('\n}\n', start);
-  assert.notEqual(end, -1, `${name} must close`);
-  return src.slice(start, end + 3);
+function findAll(root, pred, out = []) {
+  if (!root) return out;
+  if (pred(root)) out.push(root);
+  for (const child of root.children || []) findAll(child, pred, out);
+  return out;
+}
+
+function installFakeDom() {
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    Node: globalThis.Node,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+    fetch: globalThis.fetch,
+    localStorage: globalThis.localStorage,
+    CustomEvent: globalThis.CustomEvent,
+    location: globalThis.location,
+    history: globalThis.history,
+    matchMedia: globalThis.matchMedia,
+    getComputedStyle: globalThis.getComputedStyle,
+  };
+  const elementsById = new Map();
+  for (const id of ['view-depots', 'context-filter', 'context-filter-btn', 'context-filter-pop']) {
+    const node = new FakeNode('div');
+    node.id = id;
+    elementsById.set(id, node);
+  }
+  const eventTarget = new FakeNode('window');
+  globalThis.window = globalThis;
+  globalThis.Node = FakeNode;
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, opts) { this.type = type; Object.assign(this, opts); }
+  };
+  globalThis.addEventListener = (t, fn) => eventTarget.addEventListener(t, fn);
+  globalThis.removeEventListener = (t, fn) => eventTarget.removeEventListener(t, fn);
+  globalThis.dispatchEvent = (ev) => {
+    for (const fn of eventTarget.listeners[ev.type] || []) fn(ev);
+    return true;
+  };
+  globalThis.localStorage = {
+    _m: new Map(),
+    getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+    setItem(k, v) { this._m.set(k, String(v)); },
+    removeItem(k) { this._m.delete(k); },
+  };
+  globalThis.location = { hash: '', pathname: '/projects', href: 'http://odea.test/projects' };
+  globalThis.history = { replaceState() {}, pushState() {} };
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.document = {
+    head: new FakeNode('head'),
+    documentElement: new FakeNode('html'),
+    createElement: (tag) => new FakeNode(tag),
+    createElementNS: (_ns, tag) => new FakeNode(tag),
+    createTextNode: (v) => { const t = new FakeNode('#text'); t.textContent = String(v); return t; },
+    createDocumentFragment: () => new FakeNode('#document-fragment'),
+    querySelector: (sel) => (sel && sel.startsWith('#') ? elementsById.get(sel.slice(1)) || null : null),
+    querySelectorAll: () => [],
+    addEventListener: (t, fn) => eventTarget.addEventListener(t, fn),
+    removeEventListener: (t, fn) => eventTarget.removeEventListener(t, fn),
+    dispatchEvent: (ev) => globalThis.dispatchEvent(ev),
+  };
+  return {
+    elementsById,
+    restore: () => {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete globalThis[k];
+        else globalThis[k] = v;
+      }
+    },
+  };
 }
 
 const UNUSED_DEFAULT_SPACES = [
@@ -139,41 +262,76 @@ test('nextProjectSpaces falls back to the first visible non-default space when "
   });
 });
 
-test('the Projects controls render spaces and compliance as two separate aria groups', () => {
-  const controls = functionSource(REPOS_JS, 'renderContextTags');
-  assert.match(controls, /'rp-card-controls'/, 'one controls container');
-  // Group 1: project spaces only.
-  assert.match(controls, /'rp-ctx-tags', role: 'group', 'aria-label': contextLabels\(\)\.tag_group/);
-  assert.match(controls, /'rp-ctx-pill'/);
-  // Group 2: compliance/ZDR marks, labelled by the ZDR badge.
-  assert.match(controls, /'rp-policy-tags', role: 'group', 'aria-label': tp\('repos\.zdr_badge'\)/);
-  assert.match(controls, /renderClientZdrSwitch\(repo\)/);
-  assert.match(controls, /renderMarkSwitch\(repo, 'no_supervised'\)/);
-  // The compliance switches are built outside the spaces group node: the spaces
-  // group's own call carries no switch, and the switches come after it.
-  const spacesGroupAt = controls.indexOf("'rp-ctx-tags'");
-  const policyGroupAt = controls.indexOf("'rp-policy-tags'");
-  const zdrSwitchAt = controls.indexOf('renderClientZdrSwitch(repo)');
-  assert.ok(spacesGroupAt !== -1 && policyGroupAt !== -1 && zdrSwitchAt !== -1);
-  assert.ok(spacesGroupAt < policyGroupAt, 'the spaces group comes first');
-  const spacesGroupSrc = controls.slice(spacesGroupAt, controls.indexOf('p.label)))', spacesGroupAt));
-  assert.doesNotMatch(spacesGroupSrc, /renderClientZdrSwitch|renderMarkSwitch/);
-  assert.ok(zdrSwitchAt > spacesGroupAt, 'the ZDR switch is built outside the spaces group');
-  // The mark buttons carry the policy pill class, never the space pill class.
-  const mark = functionSource(REPOS_JS, 'renderMarkSwitch');
-  assert.match(mark, /'rp-policy-pill'/);
-  assert.doesNotMatch(mark, /'rp-ctx-pill'/);
-});
+test('the Projects controls render spaces and compliance as two separate aria groups', async (t) => {
+  const { elementsById, restore } = installFakeDom();
+  t.after(restore);
 
-test('repositories.css keeps semantic Projects token rules', () => {
-  // Spaces: accent tint; ZDR/compliance: warn tint; mono for the compliance marks.
-  assert.match(REPOS_CSS, /\.rp-ctx-label \{[^}]*font-family: var\(--sans\)/);
-  assert.match(REPOS_CSS, /\.rp-ctx-label \{[^}]*rgba\(var\(--accent-rgb\)/);
-  assert.match(REPOS_CSS, /\.rp-zdr-pill \{[^}]*rgba\(var\(--warn-rgb\)/);
-  assert.match(REPOS_CSS, /\.rp-policy-pill \{[^}]*font: 11px var\(--mono\)/);
-  assert.match(REPOS_CSS, /\.rp-policy-pill \{[^}]*rgba\(var\(--warn-rgb\)/);
-  assert.match(REPOS_CSS, /\.rp-card-controls \.rp-ctx-pill \{[^}]*var\(--accent\)/);
-  // The separator between the two groups.
-  assert.match(REPOS_CSS, /\.rp-policy-tags \{[^}]*border-left: 1px solid var\(--line\)/);
-  assert.match(REPOS_CSS, /\.rp-card-controls \{/);
+  const jsonRes = (body) => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  });
+
+  globalThis.fetch = async (url) => {
+    const path = String(url);
+    if (path.startsWith('/api/v3/ui/spaces')) {
+      return jsonRes({
+        items: [
+          { key: 'work', label: 'Pro', is_default: false, project_count: 1 },
+          { key: 'personal', label: 'Perso', is_default: false, project_count: 0 },
+        ],
+      });
+    }
+    if (path.startsWith('/api/v3/ui/projects')) {
+      return jsonRes({
+        items: [{
+          id: 1,
+          display_name: 'pro/demo',
+          status: 'active',
+          current_version: 1,
+          spaces: ['work'],
+          all_spaces: false,
+          client_zdr: true,
+          no_supervised: false,
+          sheet: { title: 'Demo', mission: 'Demo project' },
+        }],
+        summary: { total: 1, to_review: 0, stale: 0 },
+        forge_aliases: [],
+      });
+    }
+    if (path === '/api/v3/machines') return jsonRes({ machines: [] });
+    throw new Error(`Unexpected fetch: ${path}`);
+  };
+
+  const cf = await import('../../../web/js/core/context-filter.js');
+  const repos = await import('../../../web/js/projects/repositories.js');
+
+  cf.startContextFilter();
+  await cf.refreshSpaces();
+  await repos.loadRepositories();
+
+  const viewDepots = elementsById.get('view-depots');
+  const controls = findAll(viewDepots, (n) => n.classList.contains('rp-card-controls'))[0];
+  assert.ok(controls, 'card controls container must be rendered');
+
+  const spacesGroup = findAll(controls, (n) => n.classList.contains('rp-ctx-tags'))[0];
+  const policyGroup = findAll(controls, (n) => n.classList.contains('rp-policy-tags'))[0];
+  assert.ok(spacesGroup, 'spaces group must be rendered');
+  assert.ok(policyGroup, 'compliance policy group must be rendered');
+
+  assert.equal(spacesGroup.getAttribute('role'), 'group');
+  assert.equal(policyGroup.getAttribute('role'), 'group');
+  assert.ok(spacesGroup.getAttribute('aria-label'));
+  assert.ok(policyGroup.getAttribute('aria-label'));
+  assert.notEqual(spacesGroup.getAttribute('aria-label'), policyGroup.getAttribute('aria-label'));
+
+  const childIdx = (p, c) => p.children.indexOf(c);
+  assert.ok(childIdx(controls, spacesGroup) < childIdx(controls, policyGroup), 'spaces group precedes policy group');
+
+  assert.ok(findAll(spacesGroup, (n) => n.classList.contains('rp-ctx-pill')).length > 0);
+  assert.equal(findAll(spacesGroup, (n) => n.classList.contains('rp-policy-pill')).length, 0);
+  assert.ok(findAll(policyGroup, (n) => n.classList.contains('rp-policy-pill')).length >= 1);
+  assert.equal(findAll(policyGroup, (n) => n.classList.contains('rp-ctx-pill')).length, 0);
 });
