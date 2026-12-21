@@ -173,6 +173,7 @@ class MigrationTests(unittest.TestCase):
 class ProtectedTests(unittest.TestCase):
     def test_touching_the_check_refused_other_tool_accepted(self) -> None:
         for path in ("tools/no_bypass.py", "tools/no_bypass_test.py", "tools/pr_title.py",
+                     "server/internal/architecture_test.go", "server/internal/architecture_domains_test.go",
                      ".github/workflows/no-bypass.yml", ".github/workflows/ci.yml", ".golangci.yml"):
             with self.subTest(path=path):
                 self.assertEqual(len(nb.check_protected(ch(statuses={path: "M"}))), 1)

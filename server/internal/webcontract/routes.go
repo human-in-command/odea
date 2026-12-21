@@ -33,63 +33,128 @@ const (
 	errorFunc  = "WriteError"
 )
 
-// routeFinder follows route registrations of one package to its WriteJSON calls.
+// routeFinder follows route registrations across the root httpapi package and
+// its imported sub-packages to their WriteJSON calls.
 type routeFinder struct {
-	pkg    *Package
-	bodies map[types.Object]*ast.FuncDecl
+	root      *Package
+	httpxPath string
+	bodies    map[funcKey]funcBodyEntry
 	// defs maps a variable to the single expression it was defined with.
-	defs map[types.Object]ast.Expr
+	defs map[types.Object]exprEntry
 	// assigns records every RHS expression assigned to a variable, for status tracking.
-	assigns map[types.Object][]ast.Expr
+	assigns map[types.Object][]exprEntry
 	// ranges maps a range variable to its range statement and whether it is the key.
 	ranges map[types.Object]rangeBinding
 }
 
+type funcKey struct {
+	pkgPath  string
+	recvType string
+	name     string
+}
+
+type funcBodyEntry struct {
+	pkg  *Package
+	decl *ast.FuncDecl
+}
+
+type exprEntry struct {
+	pkg  *Package
+	expr ast.Expr
+}
+
 type rangeBinding struct {
+	pkg   *Package
 	over  ast.Expr
 	isKey bool
 }
 
-// Routes lists the routes of pkg whose path starts with prefix, sorted by pattern.
-// A registration whose pattern cannot be computed from constants is an error: a
-// route the program cannot name would silently leave the contract.
+func funcKeyOf(obj types.Object) (funcKey, bool) {
+	fn, ok := obj.(*types.Func)
+	if !ok || fn.Pkg() == nil {
+		return funcKey{}, false
+	}
+	var recv string
+	if sig, ok := fn.Type().(*types.Signature); ok && sig.Recv() != nil {
+		rt := sig.Recv().Type()
+		if ptr, ok := types.Unalias(rt).(*types.Pointer); ok {
+			rt = ptr.Elem()
+		}
+		if named, ok := types.Unalias(rt).(*types.Named); ok {
+			recv = named.Obj().Name()
+		}
+	}
+	return funcKey{pkgPath: fn.Pkg().Path(), recvType: recv, name: fn.Name()}, true
+}
+
+func calleeParamObjects(calleePkg *Package, decl *ast.FuncDecl) []types.Object {
+	if decl == nil || decl.Type == nil || decl.Type.Params == nil {
+		return nil
+	}
+	var out []types.Object
+	for _, field := range decl.Type.Params.List {
+		if len(field.Names) == 0 {
+			out = append(out, nil)
+			continue
+		}
+		for _, name := range field.Names {
+			out = append(out, calleePkg.Info.Defs[name])
+		}
+	}
+	return out
+}
+
+// Routes lists the routes of pkg (and its imported sub-packages) whose path
+// starts with prefix, sorted by pattern. A registration whose pattern cannot
+// be computed from constants is an error: a route the program cannot name
+// would silently leave the contract.
 func Routes(pkg *Package, prefix string) ([]Route, error) {
+	pkgs, err := pkg.subpackages()
+	if err != nil {
+		return nil, err
+	}
+	httpxPath := ""
+	if pkg.Types != nil {
+		httpxPath = pkg.Types.Path() + "/httpx"
+	}
 	f := &routeFinder{
-		pkg: pkg, bodies: map[types.Object]*ast.FuncDecl{},
-		defs: map[types.Object]ast.Expr{}, assigns: map[types.Object][]ast.Expr{},
+		root: pkg, httpxPath: httpxPath, bodies: map[funcKey]funcBodyEntry{},
+		defs: map[types.Object]exprEntry{}, assigns: map[types.Object][]exprEntry{},
 		ranges: map[types.Object]rangeBinding{},
 	}
-	f.index()
+	f.indexAll(pkgs)
 	var routes []Route
 	var unresolved []string
 	var unresolvedStatus []string
-	for _, file := range pkg.Files {
-		ast.Inspect(file, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok || !f.isRegistration(call) {
-				return true
-			}
-			patterns := f.patterns(call.Args[0])
-			if patterns == nil {
-				unresolved = append(unresolved, pkg.Fset.Position(call.Pos()).String())
-				return true
-			}
-			for _, pattern := range patterns {
-				if routePath(pattern) == prefix || strings.HasPrefix(routePath(pattern), prefix+"/") {
-					allTypes, responses, errMsg := f.handlerResponses(pattern, call.Args[1])
-					if errMsg != "" {
-						unresolvedStatus = append(unresolvedStatus, errMsg)
-					}
-					routes = append(routes, Route{
-						Pattern:    pattern,
-						Types:      allTypes,
-						Responses:  responses,
-						PathParams: f.handlerPathParams(pattern, call.Args[1]),
-					})
+	for _, p := range pkgs {
+		for _, file := range p.Files {
+			ast.Inspect(file, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok || !f.isRegistration(p, call) {
+					return true
 				}
-			}
-			return true
-		})
+				patterns := f.patterns(p, call.Args[0])
+				if patterns == nil {
+					unresolved = append(unresolved, p.Fset.Position(call.Pos()).String())
+					return true
+				}
+				for _, pattern := range patterns {
+					if routePath(pattern) == prefix || strings.HasPrefix(routePath(pattern), prefix+"/") {
+						allTypes, responses, errMsg := f.handlerResponses(p, pattern, call.Args[1])
+						if errMsg != "" {
+							unresolvedStatus = append(unresolvedStatus, errMsg)
+						}
+						routes = append(routes, Route{
+							Pattern:    pattern,
+							Types:      allTypes,
+							Responses:  responses,
+							PathParams: f.handlerPathParams(p, pattern, call.Args[1]),
+						})
+					}
+				}
+				return true
+			})
+		}
 	}
 	if len(unresolved) > 0 {
 		return nil, fmt.Errorf("route pattern not computable from constants at %s", strings.Join(unresolved, ", "))
@@ -110,57 +175,62 @@ func routePath(pattern string) string {
 	return pattern
 }
 
-// index records every function body, every variable defined by a single
-// expression and every range variable, so a pattern built from variables
-// expands to each constant value they can hold.
-func (f *routeFinder) index() {
-	for _, file := range f.pkg.Files {
-		ast.Inspect(file, func(n ast.Node) bool {
-			f.indexNode(n)
-			return true
-		})
+// indexAll records every function body, every variable defined by a single
+// expression and every range variable across all scanned packages, so a pattern
+// built from variables expands to each constant value they can hold.
+func (f *routeFinder) indexAll(pkgs []*Package) {
+	for _, p := range pkgs {
+		for _, file := range p.Files {
+			ast.Inspect(file, func(n ast.Node) bool {
+				f.indexNode(p, n)
+				return true
+			})
+		}
 	}
 }
 
-func (f *routeFinder) indexNode(n ast.Node) {
+func (f *routeFinder) indexNode(p *Package, n ast.Node) {
 	switch x := n.(type) {
 	case *ast.FuncDecl:
 		if x.Body != nil {
-			f.bodies[f.pkg.Info.Defs[x.Name]] = x
+			if key, ok := funcKeyOf(p.Info.Defs[x.Name]); ok {
+				f.bodies[key] = funcBodyEntry{pkg: p, decl: x}
+			}
 		}
 	case *ast.AssignStmt:
 		if len(x.Lhs) == len(x.Rhs) {
 			for i, lhs := range x.Lhs {
-				f.define(lhs, x.Rhs[i])
+				f.define(p, lhs, x.Rhs[i])
 			}
 		}
 	case *ast.ValueSpec:
 		if len(x.Names) == len(x.Values) {
 			for i, name := range x.Names {
-				f.define(name, x.Values[i])
+				f.define(p, name, x.Values[i])
 			}
 		}
 	case *ast.RangeStmt:
-		f.bindRange(x.Key, x.X, true)
-		f.bindRange(x.Value, x.X, false)
+		f.bindRange(p, x.Key, x.X, true)
+		f.bindRange(p, x.Value, x.X, false)
 	}
 }
 
-func (f *routeFinder) define(lhs, rhs ast.Expr) {
+func (f *routeFinder) define(p *Package, lhs, rhs ast.Expr) {
 	if id, ok := lhs.(*ast.Ident); ok {
-		if obj := f.pkg.Info.Defs[id]; obj != nil {
-			f.defs[obj] = rhs
-			f.assigns[obj] = append(f.assigns[obj], rhs)
-		} else if obj := f.pkg.Info.Uses[id]; obj != nil {
-			f.assigns[obj] = append(f.assigns[obj], rhs)
+		entry := exprEntry{pkg: p, expr: rhs}
+		if obj := p.Info.Defs[id]; obj != nil {
+			f.defs[obj] = entry
+			f.assigns[obj] = append(f.assigns[obj], entry)
+		} else if obj := p.Info.Uses[id]; obj != nil {
+			f.assigns[obj] = append(f.assigns[obj], entry)
 		}
 	}
 }
 
-func (f *routeFinder) bindRange(v, over ast.Expr, isKey bool) {
+func (f *routeFinder) bindRange(p *Package, v, over ast.Expr, isKey bool) {
 	if id, ok := v.(*ast.Ident); ok {
-		if obj := f.pkg.Info.Defs[id]; obj != nil {
-			f.ranges[obj] = rangeBinding{over: over, isKey: isKey}
+		if obj := p.Info.Defs[id]; obj != nil {
+			f.ranges[obj] = rangeBinding{pkg: p, over: over, isKey: isKey}
 		}
 	}
 }
@@ -168,13 +238,13 @@ func (f *routeFinder) bindRange(v, over ast.Expr, isKey bool) {
 // values lists the constant strings a variable can hold, nil when unknown.
 func (f *routeFinder) values(obj types.Object) []string {
 	if def, ok := f.defs[obj]; ok {
-		return f.patterns(def)
+		return f.patterns(def.pkg, def.expr)
 	}
 	bind, ok := f.ranges[obj]
 	if !ok {
 		return nil
 	}
-	lit := f.literal(bind.over)
+	litPkg, lit := f.literal(bind.pkg, bind.over)
 	if lit == nil {
 		return nil
 	}
@@ -187,7 +257,7 @@ func (f *routeFinder) values(obj types.Object) []string {
 		if kv, ok := elt.(*ast.KeyValueExpr); ok {
 			elt = kv.Key
 		}
-		tv := f.pkg.Info.Types[elt]
+		tv := litPkg.Info.Types[elt]
 		if tv.Value == nil || tv.Value.Kind() != constant.String {
 			return nil
 		}
@@ -197,41 +267,41 @@ func (f *routeFinder) values(obj types.Object) []string {
 }
 
 // literal is the composite literal an expression is, or a variable was defined with.
-func (f *routeFinder) literal(e ast.Expr) *ast.CompositeLit {
+func (f *routeFinder) literal(p *Package, e ast.Expr) (*Package, *ast.CompositeLit) {
 	switch x := e.(type) {
 	case *ast.CompositeLit:
-		return x
+		return p, x
 	case *ast.Ident:
-		if def, ok := f.defs[f.pkg.Info.Uses[x]]; ok {
-			return f.literal(def)
+		if def, ok := f.defs[p.Info.Uses[x]]; ok {
+			return f.literal(def.pkg, def.expr)
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // isRegistration reports a call to (*http.ServeMux).Handle or HandleFunc.
-func (f *routeFinder) isRegistration(call *ast.CallExpr) bool {
+func (f *routeFinder) isRegistration(p *Package, call *ast.CallExpr) bool {
 	sel, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok || len(call.Args) != 2 || (sel.Sel.Name != "Handle" && sel.Sel.Name != "HandleFunc") {
 		return false
 	}
-	t := f.pkg.Info.Types[sel.X].Type
+	t := p.Info.Types[sel.X].Type
 	return t != nil && t.String() == "*net/http.ServeMux"
 }
 
 // patterns evaluates a pattern expression: constants, concatenations and range
-// variables over constant lists. nil means the expression is not computable.
-func (f *routeFinder) patterns(e ast.Expr) []string {
-	if tv := f.pkg.Info.Types[e]; tv.Value != nil && tv.Value.Kind() == constant.String {
+// variables over constant lists. nil when the expression is not computable.
+func (f *routeFinder) patterns(p *Package, e ast.Expr) []string {
+	if tv := p.Info.Types[e]; tv.Value != nil && tv.Value.Kind() == constant.String {
 		return []string{constant.StringVal(tv.Value)}
 	}
 	switch x := e.(type) {
 	case *ast.ParenExpr:
-		return f.patterns(x.X)
+		return f.patterns(p, x.X)
 	case *ast.Ident:
-		return f.values(f.pkg.Info.Uses[x])
+		return f.values(p.Info.Uses[x])
 	case *ast.BinaryExpr:
-		left, right := f.patterns(x.X), f.patterns(x.Y)
+		left, right := f.patterns(p, x.X), f.patterns(p, x.Y)
 		if left == nil || right == nil {
 			return nil
 		}
@@ -247,11 +317,15 @@ func (f *routeFinder) patterns(e ast.Expr) []string {
 }
 
 // handlerResponses lists the deduplicated types and per-status responses the handler writes.
-func (f *routeFinder) handlerResponses(route string, handler ast.Expr) ([]types.Type, []RouteResponse, string) {
+func (f *routeFinder) handlerResponses(callerPkg *Package, route string, handler ast.Expr) ([]types.Type, []RouteResponse, string) {
 	byStatus := map[int]map[string]types.Type{}
 	var statusErr string
-	if obj := f.object(handler); obj != nil && f.bodies[obj] != nil {
-		f.collect(route, f.bodies[obj], nil, nil, map[types.Object]bool{obj: true}, byStatus, &statusErr)
+	if obj := f.object(callerPkg, handler); obj != nil {
+		if key, ok := funcKeyOf(obj); ok {
+			if entry, ok := f.bodies[key]; ok {
+				f.collect(entry.pkg, route, entry.decl, nil, nil, map[funcKey]bool{key: true}, byStatus, &statusErr)
+			}
+		}
 	}
 	statuses := make([]int, 0, len(byStatus))
 	for s := range byStatus {
@@ -283,62 +357,77 @@ func sortedTypeSlice(found map[string]types.Type) []types.Type {
 	return out
 }
 
-func (f *routeFinder) object(e ast.Expr) types.Object {
+func (f *routeFinder) object(p *Package, e ast.Expr) types.Object {
 	switch x := e.(type) {
 	case *ast.Ident:
-		return f.pkg.Info.Uses[x]
+		return p.Info.Uses[x]
 	case *ast.SelectorExpr:
-		return f.pkg.Info.Uses[x.Sel]
+		return p.Info.Uses[x.Sel]
 	case *ast.ParenExpr:
-		return f.object(x.X)
+		return f.object(p, x.X)
 	}
 	return nil
+}
+
+func (f *routeFinder) isHTTPHelper(callee types.Object, name string) bool {
+	if callee == nil || callee.Pkg() == nil || callee.Name() != name {
+		return false
+	}
+	p := callee.Pkg().Path()
+	return p == f.root.Types.Path() || p == f.httpxPath
 }
 
 // collect walks one function body. subst maps an interface-typed parameter to
 // the types its callers passed, so a helper such as writeOK(w, payload any)
 // reports the caller's payload type rather than any. statusSubst tracks constant
 // HTTP status codes passed into int parameters. stack guards recursion.
-func (f *routeFinder) collect(route string, fn *ast.FuncDecl, subst map[types.Object][]types.Type, statusSubst map[types.Object][]int, stack map[types.Object]bool, byStatus map[int]map[string]types.Type, statusErr *string) {
+func (f *routeFinder) collect(curPkg *Package, route string, fn *ast.FuncDecl, subst map[types.Object][]types.Type, statusSubst map[types.Object][]int, stack map[funcKey]bool, byStatus map[int]map[string]types.Type, statusErr *string) {
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
 			return true
 		}
-		callee := f.object(call.Fun)
+		callee := f.object(curPkg, call.Fun)
 		if callee == nil {
 			return true
 		}
-		if callee.Pkg() == f.pkg.Types && callee.Name() == errorFunc {
+		if f.isHTTPHelper(callee, errorFunc) {
 			return true
 		}
-		if callee.Pkg() == f.pkg.Types && callee.Name() == writerFunc && len(call.Args) == 3 {
-			f.recordWrite(route, call, subst, statusSubst, byStatus, statusErr)
+		if f.isHTTPHelper(callee, writerFunc) && len(call.Args) == 3 {
+			f.recordWrite(curPkg, route, call, subst, statusSubst, byStatus, statusErr)
 			return true
 		}
-		body := f.bodies[callee]
-		if body == nil || stack[callee] || !f.passesWriter(call, subst) {
+		key, ok := funcKeyOf(callee)
+		if !ok {
 			return true
 		}
-		stack[callee] = true
-		f.collect(route, body, f.calleeSubst(callee, call, subst), f.calleeStatusSubst(callee, call, statusSubst), stack, byStatus, statusErr)
-		delete(stack, callee)
+		entry, ok := f.bodies[key]
+		if !ok || stack[key] || !f.passesWriter(curPkg, call, subst) {
+			return true
+		}
+		stack[key] = true
+		f.collect(entry.pkg, route, entry.decl,
+			f.calleeSubst(curPkg, entry.pkg, entry.decl, callee, call, subst),
+			f.calleeStatusSubst(curPkg, entry.pkg, entry.decl, callee, call, statusSubst),
+			stack, byStatus, statusErr)
+		delete(stack, key)
 		return true
 	})
 }
 
-func (f *routeFinder) recordWrite(route string, call *ast.CallExpr, subst map[types.Object][]types.Type, statusSubst map[types.Object][]int, byStatus map[int]map[string]types.Type, statusErr *string) {
-	statuses, ok := f.statusValues(call.Args[1], statusSubst, map[types.Object]bool{})
+func (f *routeFinder) recordWrite(curPkg *Package, route string, call *ast.CallExpr, subst map[types.Object][]types.Type, statusSubst map[types.Object][]int, byStatus map[int]map[string]types.Type, statusErr *string) {
+	statuses, ok := f.statusValues(curPkg, call.Args[1], statusSubst, map[types.Object]bool{})
 	if !ok || len(statuses) == 0 {
 		if *statusErr == "" {
-			*statusErr = fmt.Sprintf("%s at %s", route, f.pkg.Fset.Position(call.Pos()))
+			*statusErr = fmt.Sprintf("%s at %s", route, curPkg.Fset.Position(call.Pos()))
 		}
 		return
 	}
 	for _, status := range statuses {
 		if status < 200 {
 			if *statusErr == "" {
-				*statusErr = fmt.Sprintf("%s: status %d at %s", route, status, f.pkg.Fset.Position(call.Pos()))
+				*statusErr = fmt.Sprintf("%s: status %d at %s", route, status, curPkg.Fset.Position(call.Pos()))
 			}
 			continue
 		}
@@ -348,15 +437,15 @@ func (f *routeFinder) recordWrite(route string, call *ast.CallExpr, subst map[ty
 		if byStatus[status] == nil {
 			byStatus[status] = map[string]types.Type{}
 		}
-		for _, t := range f.argTypes(call.Args[2], subst) {
+		for _, t := range f.argTypes(curPkg, call.Args[2], subst) {
 			byStatus[status][types.TypeString(t, nil)] = t
 		}
 	}
 }
 
-func (f *routeFinder) statusValues(e ast.Expr, statusSubst map[types.Object][]int, seen map[types.Object]bool) ([]int, bool) {
+func (f *routeFinder) statusValues(curPkg *Package, e ast.Expr, statusSubst map[types.Object][]int, seen map[types.Object]bool) ([]int, bool) {
 	e = ast.Unparen(e)
-	if tv := f.pkg.Info.Types[e]; tv.Value != nil {
+	if tv := curPkg.Info.Types[e]; tv.Value != nil {
 		if s, ok := constant.Int64Val(tv.Value); ok {
 			return []int{int(s)}, true
 		}
@@ -366,7 +455,7 @@ func (f *routeFinder) statusValues(e ast.Expr, statusSubst map[types.Object][]in
 	if !ok {
 		return nil, false
 	}
-	obj := f.pkg.Info.Uses[id]
+	obj := curPkg.Info.Uses[id]
 	if obj == nil {
 		return nil, false
 	}
@@ -384,7 +473,7 @@ func (f *routeFinder) statusValues(e ast.Expr, statusSubst map[types.Object][]in
 	}
 	var out []int
 	for _, rhs := range rhsList {
-		vals, ok := f.statusValues(rhs, statusSubst, seen)
+		vals, ok := f.statusValues(rhs.pkg, rhs.expr, statusSubst, seen)
 		if !ok {
 			return nil, false
 		}
@@ -393,17 +482,21 @@ func (f *routeFinder) statusValues(e ast.Expr, statusSubst map[types.Object][]in
 	return out, len(out) > 0
 }
 
-func (f *routeFinder) calleeStatusSubst(callee types.Object, call *ast.CallExpr, statusSubst map[types.Object][]int) map[types.Object][]int {
+func (f *routeFinder) calleeStatusSubst(callerPkg, calleePkg *Package, decl *ast.FuncDecl, callee types.Object, call *ast.CallExpr, statusSubst map[types.Object][]int) map[types.Object][]int {
 	sig, ok := callee.Type().(*types.Signature)
 	if !ok || sig.Variadic() {
 		return nil
 	}
+	paramObjs := calleeParamObjects(calleePkg, decl)
 	next := map[types.Object][]int{}
-	for i := 0; i < sig.Params().Len() && i < len(call.Args); i++ {
+	for i := 0; i < sig.Params().Len() && i < len(call.Args) && i < len(paramObjs); i++ {
+		if paramObjs[i] == nil {
+			continue
+		}
 		param := sig.Params().At(i)
 		if b, ok := types.Unalias(param.Type()).(*types.Basic); ok && b.Info()&types.IsInteger != 0 {
-			if vals, ok := f.statusValues(call.Args[i], statusSubst, map[types.Object]bool{}); ok {
-				next[param] = vals
+			if vals, ok := f.statusValues(callerPkg, call.Args[i], statusSubst, map[types.Object]bool{}); ok {
+				next[paramObjs[i]] = vals
 			}
 		}
 	}
@@ -412,21 +505,21 @@ func (f *routeFinder) calleeStatusSubst(callee types.Object, call *ast.CallExpr,
 
 // argTypes is the static type of an argument, or what its callers passed when it
 // is an interface-typed parameter of the current helper.
-func (f *routeFinder) argTypes(arg ast.Expr, subst map[types.Object][]types.Type) []types.Type {
+func (f *routeFinder) argTypes(curPkg *Package, arg ast.Expr, subst map[types.Object][]types.Type) []types.Type {
 	if id, ok := arg.(*ast.Ident); ok {
-		if ts, ok := subst[f.pkg.Info.Uses[id]]; ok {
+		if ts, ok := subst[curPkg.Info.Uses[id]]; ok {
 			return ts
 		}
 	}
-	if t := f.pkg.Info.Types[arg].Type; t != nil {
+	if t := curPkg.Info.Types[arg].Type; t != nil {
 		return []types.Type{t}
 	}
 	return nil
 }
 
-func (f *routeFinder) passesWriter(call *ast.CallExpr, subst map[types.Object][]types.Type) bool {
+func (f *routeFinder) passesWriter(curPkg *Package, call *ast.CallExpr, subst map[types.Object][]types.Type) bool {
 	for _, arg := range call.Args {
-		for _, t := range f.argTypes(arg, subst) {
+		for _, t := range f.argTypes(curPkg, arg, subst) {
 			if t.String() == "net/http.ResponseWriter" {
 				return true
 			}
@@ -435,16 +528,20 @@ func (f *routeFinder) passesWriter(call *ast.CallExpr, subst map[types.Object][]
 	return false
 }
 
-func (f *routeFinder) calleeSubst(callee types.Object, call *ast.CallExpr, subst map[types.Object][]types.Type) map[types.Object][]types.Type {
+func (f *routeFinder) calleeSubst(callerPkg, calleePkg *Package, decl *ast.FuncDecl, callee types.Object, call *ast.CallExpr, subst map[types.Object][]types.Type) map[types.Object][]types.Type {
 	sig, ok := callee.Type().(*types.Signature)
 	if !ok || sig.Variadic() {
 		return nil
 	}
+	paramObjs := calleeParamObjects(calleePkg, decl)
 	next := map[types.Object][]types.Type{}
-	for i := 0; i < sig.Params().Len() && i < len(call.Args); i++ {
+	for i := 0; i < sig.Params().Len() && i < len(call.Args) && i < len(paramObjs); i++ {
+		if paramObjs[i] == nil {
+			continue
+		}
 		param := sig.Params().At(i)
 		if types.IsInterface(param.Type()) {
-			next[param] = f.argTypes(call.Args[i], subst)
+			next[paramObjs[i]] = f.argTypes(callerPkg, call.Args[i], subst)
 		}
 	}
 	return next
