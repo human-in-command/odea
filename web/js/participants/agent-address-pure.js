@@ -4,7 +4,7 @@
  * `machine · tool · subscription · model` together with its session identifier.
  *
  * Pure module (no DOM, no network, no browser globals); tested by
- * `tests/front/agent-address.test.mjs`.
+ * `tests/front/participants/agent-address.test.mjs`.
  */
 
 // @ts-check

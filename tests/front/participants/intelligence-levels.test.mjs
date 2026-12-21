@@ -4,7 +4,7 @@
 // session with its exact model + effort hover tooltip. The wiring of the participant badge and of the
 // plans "Intelligence levels" summary is checked at source level, like i18n.test.mjs does.
 //
-// COMMAND (from the repository root): node --test tests/front/intelligence-levels.test.mjs
+// COMMAND (from the repository root): node --test tests/front/participants/intelligence-levels.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -1,5 +1,5 @@
 // The session level / model pill, pure logic (neither DOM nor network:
-// tests/front/modele-pur-159.test.mjs).
+// tests/front/participants/model-pill.test.mjs).
 //
 // ONE writing rule, wherever the human reads the tier/model of a session:
 //   - when the Odea cognitive level is known (basic / standard / advanced / expert / max),
