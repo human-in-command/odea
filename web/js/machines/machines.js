@@ -18,7 +18,7 @@
 import { $, api, clear, errorBox, h, toolName } from '../core/core.js';
 import { isPlatformAdmin, setBadge } from '../shell/state.js';
 import { freshAnnouncement, readAdminMachines, readEnrollments,
-  removedBlock } from '../admin.js';
+  removedBlock } from '../admin/admin.js';
 import { connectButton, connectPanel, reconnectButton, reconnectPanel } from './machine-connect.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { contextMode } from '../core/context-filter-pure.js';

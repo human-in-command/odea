@@ -7,18 +7,18 @@
  * tone classification.
  *
  * Pure logic (neither DOM nor network; imports only `currentAppLanguage` of
- * i18n-pure.js): unit tests in tests/front/admin-conduct.test.mjs.
+ * i18n-pure.js): unit tests in tests/front/admin/admin-conduct.test.mjs.
  */
 // @ts-check
 
 /**
  * Telemetry block shapes of GET /api/v3/admin/telemetry/functional.
- * @typedef {import('../../tests/front/types/api.js').AdminConductTelemetry} AdminConductTelemetry
- * @typedef {import('../../tests/front/types/api.js').ConductWindowReport} ConductWindowReport
- * @typedef {import('../../tests/front/types/api.js').ConductTotals} ConductTotals
+ * @typedef {import('../../../tests/front/types/api.js').AdminConductTelemetry} AdminConductTelemetry
+ * @typedef {import('../../../tests/front/types/api.js').ConductWindowReport} ConductWindowReport
+ * @typedef {import('../../../tests/front/types/api.js').ConductTotals} ConductTotals
  */
 
-import { currentAppLanguage } from './i18n/i18n-pure.js';
+import { currentAppLanguage } from '../i18n/i18n-pure.js';
 
 const CONDUCT_LABELS = {
   en: {

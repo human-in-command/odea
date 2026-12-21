@@ -2,12 +2,12 @@
 // (admin-commands-pure.js — no DOM, no network).
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/admin-commands.test.mjs
+//   node --test tests/front/admin/admin-commands.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
-import * as P from '../../web/js/admin-commands-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+import * as P from '../../../web/js/admin/admin-commands-pure.js';
 
 const agent = (handle, uses, errors, refused = 0) => ({ agent_id: 1, agent_handle: handle, uses, errors, refused });
 const payload = (commands, agents = []) => ({ commands: { window_7d: { by_command: commands, by_agent: agents } } });

@@ -18,9 +18,9 @@
   },
   "files": [
     "../../web/js/activity/activity.js",
-    "../../web/js/admin-console.js",
-    "../../web/js/admin-logins.js",
-    "../../web/js/admin.js",
+    "../../web/js/admin/admin-console.js",
+    "../../web/js/admin/admin-logins.js",
+    "../../web/js/admin/admin.js",
     "../../web/js/all-documents.js",
     "../../web/js/app.js",
     "../../web/js/attachments/attachments-cards.js",

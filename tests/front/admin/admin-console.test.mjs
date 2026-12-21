@@ -5,20 +5,20 @@
 // strict overview allowlist (zero private thread or message content).
 //
 // COMMAND (from the repository root):
-//   node tests/front/admin-console.test.mjs
+//   node tests/front/admin/admin-console.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
-const chemin = fileURLToPath(new URL('../../web/js/admin-console-pure.js', import.meta.url));
+const chemin = fileURLToPath(new URL('../../../web/js/admin/admin-console-pure.js', import.meta.url));
 let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+try { P = await import(chemin); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
 }
 
 // A storage double: accepts or refuses everything.

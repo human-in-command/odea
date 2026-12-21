@@ -7,12 +7,12 @@
  * standard-user-view toggle (kept in localStorage).
  *
  * Pure logic (neither DOM nor network; imports only `currentAppLanguage` of
- * i18n-pure.js): unit tests in tests/front/admin-console.test.mjs.
+ * i18n-pure.js): unit tests in tests/front/admin/admin-console.test.mjs.
  */
 
 // @ts-check
 
-import { currentAppLanguage } from './i18n/i18n-pure.js';
+import { currentAppLanguage } from '../i18n/i18n-pure.js';
 
 /**
  * Type contracts for the admin console.

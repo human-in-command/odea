@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { isPrefilled, suggestShortLogin } from '../../web/js/logins-pure.js';
+import { isPrefilled, suggestShortLogin } from '../../../web/js/admin/logins-pure.js';
 
 describe('sign-up wizard short identifier prefill (#1160)', () => {
   it('derives a short identifier from an e-mail address', () => {

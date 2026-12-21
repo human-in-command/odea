@@ -4,13 +4,13 @@
 // agent cap, EN/FR labels + fallback, and sw.js registration.
 //
 // COMMAND (from the repository root):
-//   node tests/front/admin-conduct.test.mjs
+//   node tests/front/admin/admin-conduct.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
-const modPath = fileURLToPath(new URL('../../web/js/admin-conduct-pure.js', import.meta.url));
+const modPath = fileURLToPath(new URL('../../../web/js/admin/admin-conduct-pure.js', import.meta.url));
 const P = await import(modPath);
 
 let n = 0; let fails = 0;

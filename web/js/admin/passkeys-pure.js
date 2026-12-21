@@ -9,12 +9,12 @@
  * exist, these functions are the fallback.
  *
  * Pure logic (neither DOM nor network; imports only the translation, `tp` of i18n-pure.js):
- * unit tests in tests/front/passkeys-38.test.mjs.
+ * unit tests in tests/front/admin/passkeys.test.mjs.
  */
 
 // @ts-check
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 
 /**
  * @typedef {object} PasskeyOptionsJson
