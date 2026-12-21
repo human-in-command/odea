@@ -17,19 +17,9 @@ import (
 
 const (
 	defaultTokenRotationPeriod = 7 * 24 * time.Hour
-	defaultQuotaReadInterval   = 15 * time.Minute
-	fastQuotaReadInterval      = 5 * time.Minute
-	fastQuotaThreshold5h       = 60.0
-	anthropicQuotaReadInterval = 30 * time.Minute
-	// OpenRouter's only window is the UTC day's free-request counter, which an
-	// agent session can move by dozens between two readings: the 15-minute
-	// default (and its 5h fast path, which a "day" window never triggers)
-	// left the displayed count visibly frozen. The connector caches its key
-	// reading for 5 minutes, so a 5-minute slot is the finest useful cadence.
-	openRouterQuotaReadInterval = 5 * time.Minute
-	quotaBackoffBase            = 10 * time.Minute
-	quotaBackoffCap             = time.Hour
-	quotaReadSlotDuration       = 2 * time.Minute
+	quotaBackoffBase           = 10 * time.Minute
+	quotaBackoffCap            = time.Hour
+	quotaReadSlotDuration      = 2 * time.Minute
 	// quotaReadBackoffKey is the capabilities key of the pause between two meter
 	// readings, kept apart from the account pause (#942).
 	quotaReadBackoffKey     = domain.QuotaReadBackoffKey
@@ -195,16 +185,7 @@ func isQuotaRateLimitError(errText string) bool {
 }
 
 func effectiveQuotaInterval(provider string, usage5h *float64) time.Duration {
-	if strings.EqualFold(strings.TrimSpace(provider), "anthropic") {
-		return anthropicQuotaReadInterval
-	}
-	if strings.EqualFold(strings.TrimSpace(provider), "openrouter") {
-		return openRouterQuotaReadInterval
-	}
-	if usage5h != nil && *usage5h >= fastQuotaThreshold5h {
-		return fastQuotaReadInterval
-	}
-	return defaultQuotaReadInterval
+	return domain.QuotaReadInterval(provider, usage5h)
 }
 
 func nextQuotaReading(lastMeasured *time.Time, backoffUntil *time.Time, provider string, usage5h *float64) *time.Time {

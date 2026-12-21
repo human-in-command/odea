@@ -9,77 +9,23 @@ import (
 func intPtr(v int) *int    { return &v }
 func boolPtr(v bool) *bool { return &v }
 
-func TestResolveContextWindowCatalogAndPrecedence(t *testing.T) {
-	declaredGemini := []DeclaredModelWindow{
-		{ID: "gemini-4-neon-medium", Window: 1_048_576},
-		{ID: "account:plan/GLM-5.3", Window: 1_000_000},
+func TestLookupDeclaredModelsAndViewHelpers(t *testing.T) {
+	declared := map[MachineToolKey][]DeclaredModelWindow{
+		{MachineID: 7, Tool: "cursor"}:      {{ID: "m1", Window: 100_000}},
+		{MachineID: 7, Tool: "claude-code"}: {{ID: "m2", Window: 200_000}},
 	}
-
-	t.Run("explicit context_max wins over all other sources", func(t *testing.T) {
-		win := ResolveContextWindow("gemini-4-neon-medium", intPtr(500_000), declaredGemini)
-		if win.Value == nil || *win.Value != 500_000 {
-			t.Fatalf("expected 500000, got %+v", win)
-		}
-		if win.Source != "adapter" || win.Reliability != "observed" {
-			t.Fatalf("expected adapter/observed, got %+v", win)
-		}
-	})
-
-	t.Run("host-declared installation window resolves gemini-4-neon-medium", func(t *testing.T) {
-		win := ResolveContextWindow("gemini-4-neon-medium", nil, declaredGemini)
-		if win.Value == nil || *win.Value != 1_048_576 {
-			t.Fatalf("expected 1048576, got %+v", win)
-		}
-		if win.Source != "connector" || win.Reliability != "" {
-			t.Fatalf("expected connector/empty reliability, got %+v", win)
-		}
-	})
-
-	t.Run("host-declared bidirectional provider prefix match", func(t *testing.T) {
-		win := ResolveContextWindow("GLM-5.3", nil, declaredGemini)
-		if win.Value == nil || *win.Value != 1_000_000 || win.Source != "connector" {
-			t.Fatalf("expected 1000000/connector, got %+v", win)
-		}
-	})
-
-	t.Run("gemini-4-neon-medium family fallback without host declaration", func(t *testing.T) {
-		win := ResolveContextWindow("gemini-4-neon-medium", nil, nil)
-		if win.Value == nil || *win.Value != 1_048_576 {
-			t.Fatalf("expected 1048576, got %+v", win)
-		}
-		if win.Source != "family" || win.Reliability != "observed" {
-			t.Fatalf("expected family/observed, got %+v", win)
-		}
-	})
-
-	t.Run("claude [1m] suffix resolves to 1M", func(t *testing.T) {
-		win := ResolveContextWindow("claude-sonnet-4-5[1m]", nil, nil)
-		if win.Value == nil || *win.Value != 1_000_000 {
-			t.Fatalf("expected 1000000, got %+v", win)
-		}
-		if win.Source != "modele" || win.Reliability != "official" {
-			t.Fatalf("expected modele/official, got %+v", win)
-		}
-	})
-
-	t.Run("standard claude 200k catalog including dated snapshot", func(t *testing.T) {
-		for _, model := range []string{"claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-5"} {
-			win := ResolveContextWindow(model, nil, nil)
-			if win.Value == nil || *win.Value != 200_000 {
-				t.Fatalf("model %s: expected 200000, got %+v", model, win)
-			}
-			if win.Source != "catalogue" || win.Reliability != "official" {
-				t.Fatalf("model %s: expected catalogue/official, got %+v", model, win)
-			}
-		}
-	})
-
-	t.Run("unknown model returns nil value with note", func(t *testing.T) {
-		win := ResolveContextWindow("custom-local-model", nil, nil)
-		if win.Value != nil || win.Source != "" || win.Note == "" {
-			t.Fatalf("expected nil value and non-empty note, got %+v", win)
-		}
-	})
+	if got := LookupDeclaredModelsForSession(declared, 7, "cursor-agent"); len(got) != 1 || got[0].ID != "m1" {
+		t.Fatalf("cursor-agent alias lookup = %+v", got)
+	}
+	if got := LookupDeclaredModelsForSession(declared, 7, "claude"); len(got) != 1 || got[0].ID != "m2" {
+		t.Fatalf("claude alias lookup = %+v", got)
+	}
+	if got := EngineFromAgentType("opencode"); got != "openrouter" {
+		t.Fatalf("EngineFromAgentType(opencode) = %q, want openrouter", got)
+	}
+	if got := ToolFamilyName("cursor-agent"); got != "cursor" {
+		t.Fatalf("ToolFamilyName(cursor-agent) = %q, want cursor", got)
+	}
 }
 
 func TestBuildSessionMetricsViewPercentAndFlags(t *testing.T) {

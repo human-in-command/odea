@@ -55,6 +55,12 @@ func TestSharedQuotaReadingCadenceAndSlots(t *testing.T) {
 	if got := effectiveQuotaInterval("OpenRouter", &low5h); got != 5*time.Minute {
 		t.Fatalf("openrouter low-5h interval = %v, want 5m", got)
 	}
+	if got := effectiveQuotaInterval("unknown-provider", &low5h); got != 15*time.Minute {
+		t.Fatalf("unknown provider low-5h interval = %v, want 15m", got)
+	}
+	if got := effectiveQuotaInterval("unknown-provider", &high5h); got != 5*time.Minute {
+		t.Fatalf("unknown provider high-5h interval = %v, want 5m", got)
+	}
 	if got := nextQuotaReading(&t0, nil, "openrouter", nil); got == nil || !got.Equal(t0.Add(5*time.Minute)) {
 		t.Fatalf("openrouter nextQuotaReading = %v, want %v", got, t0.Add(5*time.Minute))
 	}

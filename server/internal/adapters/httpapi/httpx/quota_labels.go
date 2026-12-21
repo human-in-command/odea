@@ -2,7 +2,6 @@ package httpx
 
 import (
 	"strings"
-	"unicode/utf8"
 
 	"odea/server/internal/domain"
 )
@@ -33,24 +32,5 @@ func QuotaUnit(window string) string {
 }
 
 func ProviderDisplayLabel(provider string) string {
-	switch strings.ToLower(strings.TrimSpace(provider)) {
-	case "anthropic":
-		return "Claude"
-	case "openai":
-		return "OpenAI"
-	case "google":
-		return "Google"
-	case "zai":
-		return "Z.AI"
-	case "openrouter":
-		return "OpenRouter"
-	case "cursor":
-		return "Cursor"
-	default:
-		if provider == "" {
-			return ""
-		}
-		first, size := utf8.DecodeRuneInString(provider)
-		return strings.ToUpper(string(first)) + provider[size:]
-	}
+	return domain.ProviderDisplayName(provider)
 }

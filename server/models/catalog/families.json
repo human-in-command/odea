@@ -1,5 +1,12 @@
 {
   "schema_version": 1,
+  "window_suffixes": {
+    "[1m]": {
+      "tokens": 1000000,
+      "reliability": "official",
+      "source": "1M context window suffix"
+    }
+  },
   "canonical_prefixes": [
     "claude-",
     "gemini-",

@@ -29,34 +29,7 @@ var DefaultSessionCapabilityKeys = []string{
 }
 
 func EngineFromAgentType(agentType string) string {
-	t := strings.ToLower(strings.TrimSpace(agentType))
-	switch {
-	case strings.HasPrefix(t, "claude"):
-		return "claude"
-	case strings.HasPrefix(t, "gemini"):
-		return "gemini"
-	case strings.HasPrefix(t, "codex"):
-		return "gpt"
-	case strings.HasPrefix(t, "zcode"):
-		return "glm"
-	case strings.HasPrefix(t, "cursor"):
-		return "cursor"
-	case strings.HasPrefix(t, "opencode"):
-		return "openrouter"
-	case strings.HasPrefix(t, "pi"):
-		return "openrouter"
-	case strings.HasPrefix(t, "dsh"):
-		return "openrouter"
-	case strings.HasPrefix(t, "vibe"):
-		return "mistral"
-	case strings.HasPrefix(t, "grok"):
-		return "xai"
-	default:
-		if t == "" {
-			return "?"
-		}
-		return t
-	}
+	return domain.ToolEngine(agentType)
 }
 
 const (
@@ -450,21 +423,7 @@ func NormalizeQuotaReliability(rel string) string {
 }
 
 func ToolFamilyName(tool string) string {
-	t := strings.ToLower(strings.TrimSpace(tool))
-	switch {
-	case strings.HasPrefix(t, "claude"):
-		return "claude"
-	case strings.HasPrefix(t, "codex"):
-		return "codex"
-	case strings.HasPrefix(t, "cursor"):
-		return "cursor"
-	case strings.HasPrefix(t, "gemini"):
-		return "gemini"
-	case strings.HasPrefix(t, "zcode"):
-		return "zcode"
-	default:
-		return t
-	}
+	return domain.ToolFamily(tool)
 }
 
 // ChoiceIndexKey: the lookup key of an inventory choice; path kinds go through
