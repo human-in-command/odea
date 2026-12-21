@@ -10,7 +10,7 @@
 
 import { $, $$, api, clear, h, HUMAN_TYPE, ifText } from './core/core.js';
 import { createGuard, POLL_DELAY_MS } from './core/core-pure.js';
-import { readActivity } from './activity.js';
+import { readActivity } from './activity/activity.js';
 import { linesToReread } from './decks-pure.js';
 import { readWorksRail, setDocuments } from './documents.js';
 import { ptData, ptDone, ptQuestion } from './for-you.js';

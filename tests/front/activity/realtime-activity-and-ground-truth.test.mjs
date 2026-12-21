@@ -2,10 +2,10 @@
 // arrives.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentState, sessionActivityState, stateLine } from '../../web/js/activity-pure.js';
-import { createIgnition, ELECTRONS, IMPACT_LEAD_MS, recordDeliveryImpact, workingSynced } from '../../web/js/network-pure.js';
+import { agentState, sessionActivityState, stateLine } from '../../../web/js/activity/activity-pure.js';
+import { createIgnition, ELECTRONS, IMPACT_LEAD_MS, recordDeliveryImpact, workingSynced } from '../../../web/js/network-pure.js';
 
-test('etatSessionActivite et ligneEtat alignent Participants et Réseau sur en_tour quand activite est inconnu', () => {
+test('sessionActivityState and stateLine align Participants and Network on in_turn when activity is unknown', () => {
   const sInconnueEnTour = { id: 42, in_turn: true, activity: { state: 'unknown' } };
   assert.equal(sessionActivityState(sInconnueEnTour), 'working');
   assert.deepEqual(stateLine(sInconnueEnTour, Date.now()), {
@@ -21,7 +21,7 @@ test('etatSessionActivite et ligneEtat alignent Participants et Réseau sur en_t
   assert.equal(sessionActivityState(sInactive), 'idle');
 });
 
-test('vérité terrain stricte — jamais d’allumage si le modèle ne travaille pas réellement (ex. crédit épuisé)', () => {
+test('strict ground truth: never light up if the model is not actually working (e.g. exhausted credit)', () => {
   const allumage = createIgnition();
   const t0 = 10_000;
   recordDeliveryImpact(allumage, 's:nexus#sans-credit', t0, ELECTRONS.dureeMs, { dejaAuTravail: false });
@@ -33,7 +33,7 @@ test('vérité terrain stricte — jamais d’allumage si le modèle ne travaill
   assert.equal(workingSynced(allumage, 's:nexus#sans-credit', false, t0 + ELECTRONS.dureeMs + 1500), false);
 });
 
-test('si le modèle travaille réellement, la colonne attend la fin du vol de l’électron puis s’allume sur confirmation réelle', () => {
+test('if the model is actually working, the column waits for electron flight end then lights up on real confirmation', () => {
   const allumage = createIgnition();
   const t0 = 20_000;
   recordDeliveryImpact(allumage, 's:nexus#nx01', t0, ELECTRONS.dureeMs, { dejaAuTravail: false });

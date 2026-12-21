@@ -23,8 +23,8 @@ import { tn, tp } from './i18n/i18n-pure.js';
 import { compareKeys, threadSignature, RESTARTS, questionAuthor as questionCardAuthor,
   readableExcerpt, forYouThreadWorking, forYouThreadBackgroundJob,
   forYouThreadTakesPart } from './for-you-pure.js';
-import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBackgroundJobState } from './activity.js';
-import { workingDiamondLabel, backgroundJobLabel } from './activity-pure.js';
+import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBackgroundJobState } from './activity/activity.js';
+import { workingDiamondLabel, backgroundJobLabel } from './activity/activity-pure.js';
 import { forYouPill } from './wakeups-display.js';
 import { t } from './i18n/i18n.js';
 import { stickAfterThreadResponse, pendingQuestionBelow } from './question-bubble-pure.js';

@@ -163,7 +163,7 @@ await egalAsync('légende : astérisque orphelin et chaîne vide ne lèvent pas'
 // -- decimal mark of the short numbers ---------------------------------------------
 
 const A = await import(fileURLToPath(
-  new URL('../../web/js/activity-pure.js', import.meta.url)));
+  new URL('../../web/js/activity/activity-pure.js', import.meta.url)));
 const S = await import(fileURLToPath(
   new URL('../../web/js/sessions-pure.js', import.meta.url)));
 const F = await import(fileURLToPath(

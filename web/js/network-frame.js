@@ -8,7 +8,7 @@
  */
 
 import { FRAMING, framingBox, framingCorrection } from './network-pure.js';
-import { duration } from './activity-pure.js';
+import { duration } from './activity/activity-pure.js';
 import { envelopes } from './network-envelopes.js';
 import { graph } from './network-graph.js';
 import { h } from './core/core.js';

@@ -9,7 +9,7 @@ import { tn, tp, currentAppLanguage } from './i18n/i18n-pure.js';
 import { normalizePermissions, permissionLabel } from './gateway-pure.js';
 import { contextAlerts } from './sessions-pure.js';
 import { permissionSignature } from './permission-pure.js';
-import { threadWorkingInfo, threadBackgroundJobInfo } from './activity-pure.js';
+import { threadWorkingInfo, threadBackgroundJobInfo } from './activity/activity-pure.js';
 
 /** Put `id` "later": it goes last. */
 export function later(tard, id) {

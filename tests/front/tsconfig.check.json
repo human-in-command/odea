@@ -17,7 +17,7 @@
   "files": [
     "../../web/js/access-pure.js",
     "../../web/js/account-quota-pure.js",
-    "../../web/js/activity-pure.js",
+    "../../web/js/activity/activity-pure.js",
     "../../web/js/admin-commands-pure.js",
     "../../web/js/admin-conduct-pure.js",
     "../../web/js/admin-console-pure.js",

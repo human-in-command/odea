@@ -17,7 +17,7 @@
     ]
   },
   "files": [
-    "../../web/js/activity.js",
+    "../../web/js/activity/activity.js",
     "../../web/js/admin-console.js",
     "../../web/js/admin-logins.js",
     "../../web/js/admin.js",

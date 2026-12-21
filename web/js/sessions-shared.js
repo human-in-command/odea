@@ -19,8 +19,8 @@ import { hibernatedContextView, isHibernatedSession } from './warm-hibernate-pur
 import { sessionInitials } from './machines-pure.js';
 import { blockedText } from './core/core-pure.js';
 import { repoBase, createTints, LIGHT_BACKGROUNDS, DARK_BACKGROUNDS, sessionFold } from './core/tints-pure.js';
-import { activitySession } from './activity.js';
-import { duration, timePart } from './activity-pure.js';
+import { activitySession } from './activity/activity.js';
+import { duration, timePart } from './activity/activity-pure.js';
 import { toggleSelection, shownState, selectionState, endException, shortenedThreads,
   contextTooLarge, ALERT_THRESHOLD, contextGauge, workGauge, ringLevel, maxText } from './sessions-pure.js';
 

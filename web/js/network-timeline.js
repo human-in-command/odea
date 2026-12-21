@@ -16,7 +16,7 @@ import {
   replayByStroke, timelineSeries, tokensTitle, tokensBySlice, heatAt, liveHeat,
   recency, recencyAt, liveliness,
 } from './network-pure.js';
-import { kTokens } from './activity-pure.js';
+import { kTokens } from './activity/activity-pure.js';
 
 let replayRun = null;   // replayed slice; null: live
 let reading = null;     // playback timer

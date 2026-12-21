@@ -16,7 +16,7 @@ import { getSceneCtx, graph } from './network-graph.js';
 import { linkShown } from './network-sieve.js';
 import { mix } from './network-render-kit.js';
 import { nodeWorks } from './network-session-state.js';
-import { readActivity } from './activity.js';
+import { readActivity } from './activity/activity.js';
 import { threadLinks } from './share-pure.js';
 import { tracking } from './network-tracking.js';
 import { usesVaultArc } from './network-links.js';

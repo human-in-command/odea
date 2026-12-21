@@ -29,7 +29,7 @@ test('Options stays in the header without responsive DOM relocation', () => {
 
 test('header widgets redraw on language changes', () => {
   assert.match(read('web/js/auto-handoff.js'), /addEventListener\('odea:lang',[\s\S]{0,100}render\(true\)/);
-  const activity = read('web/js/activity.js');
+  const activity = read('web/js/activity/activity.js');
   assert.match(activity, /addEventListener\('odea:lang',[\s\S]{0,100}if \(lastTop\) renderTop\(\)/);
   assert.match(activity, /if \(!pop\.hidden\) fillPop\(pop/);
 });
