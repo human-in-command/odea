@@ -10,7 +10,7 @@ import { sceneSource } from './network-scene-source.mjs';
 import { fileURLToPath } from 'node:url';
 
 import { isLocalAccount, shownAccounts } from '../../web/js/machines-pure.js';
-import { formatAgentAddress } from '../../web/js/agent-address-pure.js';
+import { formatAgentAddress } from '../../web/js/participants/agent-address-pure.js';
 import { setAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));

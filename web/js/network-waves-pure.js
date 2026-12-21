@@ -6,7 +6,7 @@
 
 // @ts-check
 
-import { sessionLevelInfo } from './model-pure.js';
+import { sessionLevelInfo } from './participants/model-pure.js';
 
 /**
  * @typedef {object} WaveStrengthState

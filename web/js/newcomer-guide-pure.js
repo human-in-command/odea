@@ -7,7 +7,7 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { launchRefusalText } from './spawn-refusal-pure.js';
+import { launchRefusalText } from './participants/spawn-refusal-pure.js';
 
 /**
  * @typedef {{id: string, state: string}} GuideStep

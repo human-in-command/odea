@@ -337,7 +337,7 @@ test('the tables recognizing server sentences are gone', () => {
 });
 
 test('MODEL_SELECTION_ROLES and RESTARTS follow active language', async () => {
-  const M = await import(STATIC + 'js/model-selection-pure.js');
+  const M = await import(STATIC + 'js/participants/model-selection-pure.js');
   const F = await import(STATIC + 'js/for-you-pure.js');
   try {
     I.setAppLanguage('fr');

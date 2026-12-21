@@ -4,12 +4,12 @@
  * Native ES module, no build tool; wired through the shared context object.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { api, h } from './core/core.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { api, h } from '../core/core.js';
 import {
   connectedMachines, initialMachine, machineForRepo, machineRepos, offersWithoutModel, repoIndex, threadContext,
   withoutBlockedTools,
-} from './machines-pure.js';
+} from '../machines-pure.js';
 import { readArbitration, readQuotas } from './participant-picker-models.js';
 
 export function applyOffersUpdate(ctx, data) {

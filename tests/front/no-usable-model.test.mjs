@@ -15,7 +15,7 @@ test('only a tool that needs a model and declares none is blocked', () => {
   assert.deepEqual(tools.get('b'), ['opencode']);
 });
 
-import { failureReason, formatSpawnRefusalHeadline, launchRefusalText } from '../../web/js/spawn-refusal-pure.js';
+import { failureReason, formatSpawnRefusalHeadline, launchRefusalText } from '../../web/js/participants/spawn-refusal-pure.js';
 
 test('repository approval refusals read in the interface language, with the remedy (#1039)', () => {
   const err = { status: 409, body: {

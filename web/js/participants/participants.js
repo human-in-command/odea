@@ -8,23 +8,23 @@
  */
 
 import { $, $$, sessionAddress, api, modelBadge, h, HUMAN_TYPE, identText, doSessionName,
-  textPresence, when } from './core/core.js';
+  textPresence, when } from '../core/core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
-import { noticeText, tp } from './i18n/i18n-pure.js';
+import { noticeText, tp } from '../i18n/i18n-pure.js';
 import { presenceLine, guestsSig, isGatewayParticipant } from './guest-presence-pure.js';
 import { humanPresenceLine, humanLastMessageText } from './human-presence-pure.js';
-import { hibernatedBadge, showsHibernatedBadge } from './warm-hibernate-pure.js';
-import { sessionAnswerLine } from './session-answer-pure.js';
-import { getCurrentUser } from './shell/state.js';
-import { authorName } from './messages/messages.js';
+import { hibernatedBadge, showsHibernatedBadge } from '../warm-hibernate-pure.js';
+import { sessionAnswerLine } from '../session-answer-pure.js';
+import { getCurrentUser } from '../shell/state.js';
+import { authorName } from '../messages/messages.js';
 import { cognitiveTierForSession } from './model-selection-pure.js';
 import { effortLevel } from './model-pure.js';
 import { updateOffersOpen } from './participant-picker.js';
-import { teamParticipantTitle, participantOwnerLabel, groupTeamParticipants } from './core/layout-pure.js';
-import { menuButton, closeMenu, humanItems, doOpenMenu } from './session-actions.js';
-import { canRemoveParticipant, isMyLine } from './session-actions-pure.js';
-import { participantMarkEl } from './activity/activity.js';
-import { t as tr } from './i18n/i18n.js';
+import { teamParticipantTitle, participantOwnerLabel, groupTeamParticipants } from '../core/layout-pure.js';
+import { menuButton, closeMenu, humanItems, doOpenMenu } from '../session-actions.js';
+import { canRemoveParticipant, isMyLine } from '../session-actions-pure.js';
+import { participantMarkEl } from '../activity/activity.js';
+import { t as tr } from '../i18n/i18n.js';
 import { gauge, measuresText, toolIcon } from './participants-gauge.js';
 import { addButton, attachThreadStrip, leaveStrip, participantActions, readLaunch,
   setStrip } from './participants-actions.js';

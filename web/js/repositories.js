@@ -29,7 +29,7 @@ import {
   repoBadges,
   sheetlessId,
 } from './repositories-pure.js';
-import { openNewThread } from './participants.js';
+import { openNewThread } from './participants/participants.js';
 import { badgeLabel, pill, renderHostChip, renderMandatePill } from './repositories-shared.js';
 import { createRepositoriesCatalog } from './repositories-catalog.js';
 import { createRepositoriesCards } from './repositories-cards.js';

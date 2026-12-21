@@ -10,7 +10,7 @@ import { appendAll, clear, h } from './core/core.js';
 import { graph } from './network-graph.js';
 import { guestTag, humLabel, threadTag } from './network-names.js';
 import { humKey, sessKey } from './network-facts.js';
-import { humanPresenceLine } from './human-presence-pure.js';
+import { humanPresenceLine } from './participants/human-presence-pure.js';
 import { markGraph } from './activity/activity.js';
 import { sessionTag } from './network-tags.js';
 

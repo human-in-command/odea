@@ -16,7 +16,7 @@ const DIRECTION = { listen: 'disp.dir_listen', open: 'disp.dir_open', both: 'dis
 
 import { tp } from '../i18n/i18n-pure.js';
 import { parisParts } from './formats-pure.js';
-import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '../agent-name-pure.js';
+import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '../participants/agent-name-pure.js';
 
 export function directionLabel(direction) { return tp(DIRECTION[direction] || DIRECTION.listen); }
 

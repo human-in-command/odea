@@ -15,7 +15,7 @@ import { getWindowHours, sceneWindow, threadLiveliness } from './network-view-st
 import { temperature } from './network-timeline.js';
 import { graph } from './network-graph.js';
 import { humKey, sessKey } from './network-facts.js';
-import { humanThreadIdsByUser } from './human-presence-pure.js';
+import { humanThreadIdsByUser } from './participants/human-presence-pure.js';
 import { rendered } from './network-renders.js';
 import { updateCaption } from './network-caption.js';
 

@@ -40,7 +40,7 @@
  * @property {string} [author_ref]
  */
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 
 const TOOL_LABELS = Object.freeze({
   'claude-code': 'Claude Code',

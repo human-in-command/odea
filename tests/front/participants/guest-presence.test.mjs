@@ -1,20 +1,20 @@
 // the presence of a guest in words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { presenceLine, guestsSig } from '../../web/js/guest-presence-pure.js';
+import { presenceLine, guestsSig } from '../../../web/js/participants/guest-presence-pure.js';
 
-test('présence de l\'invité', () => {
+test('guest presence', () => {
   assert.equal(presenceLine({ etat: 'active', presence: { etat: 'ecoute', rythme_s: 50, lu_jusqu: 99 } }).texte,
     'en écoute · relève toutes les ~50 s · a lu jusqu\'au msg 99');
   assert.equal(presenceLine({ etat: 'active', presence: { etat: 'muet', depuis_s: 3900 } }).texte, 'Dernier appel il y a 1 h 05');
   assert.equal(presenceLine({ state: 'a_activer' }).texte, 'code pas encore utilisé');
 });
 
-test('un rythme sous 5 s ne se dit pas', () => {
+test('a polling rate under 5 s is not shown', () => {
   assert.equal(presenceLine({ etat: 'active', presence: { etat: 'actif', rythme_s: 0 } }).texte, 'Actif');
 });
 
-test('sigInvites détecte le réveil d’un invité muet et son avance de lecture sans trembler entre deux ticks', () => {
+test('guestsSig detects a mute guest waking up and read cursor progress without flickering between ticks', () => {
   assert.equal(guestsSig([]), '');
   assert.equal(guestsSig(null), '');
 

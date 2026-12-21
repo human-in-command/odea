@@ -11,7 +11,7 @@ import { bindMenu, hasOpenMenu } from './core/menu.js';
 import { accessAction, accessBody } from './access-pure.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { openLabel } from './one-to-one-thread-pure.js';
-import { orphelinesEndPropose } from './participants.js';
+import { orphelinesEndPropose } from './participants/participants.js';
 import { ic, iTakePart } from './thread-prefs.js';
 import { agentInline, closeRail, openRail, sheetInRail } from './thread-rail.js';
 

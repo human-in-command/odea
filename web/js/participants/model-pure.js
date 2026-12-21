@@ -43,7 +43,7 @@
  * @property {string} titre
  */
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 
 /**
  * The identifier of a model without its effort level: the connector sometimes returns

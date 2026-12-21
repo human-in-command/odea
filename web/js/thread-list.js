@@ -12,7 +12,7 @@ import { threadId } from './shell/state.js';
 import { sectionHeader, unreadThread, iTakePart, waitingLine, loadThread, jumpToMessage, scopePill, pin,
   foldedSection } from './thread.js';
 import { anchorFromHash } from './core/anchor-pure.js';
-import { openNewThread } from './participants.js';
+import { openNewThread } from './participants/participants.js';
 import { accessLabel, accessTooltip } from './access-pure.js';
 import { isHidden, fileUnderAnnouncement } from './one-to-one-thread-pure.js';
 import { classifyThreads, brandOf } from './thread-sections-pure.js';

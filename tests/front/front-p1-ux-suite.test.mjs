@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { stableSnapshot } from '../../web/js/account-quota-pure.js';
-import { briefLabel } from '../../web/js/model-pure.js';
+import { briefLabel } from '../../web/js/participants/model-pure.js';
 import { modelName } from '../../web/js/levels-panel-pure.js';
 import { DICT } from '../../web/js/i18n/i18n-pure.js';
 

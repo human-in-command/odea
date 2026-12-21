@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
 const I = await import(js('i18n/i18n-pure.js'));
-const P = await import(js('human-presence-pure.js'));
+const P = await import(js('participants/human-presence-pure.js'));
 const G = await import(js('network-g5-pure.js'));
 const S = await import(js('share-pure.js'));
 
@@ -100,7 +100,7 @@ test('network scene wires golden thread links, compass feed and presence', () =>
   assert.match(src, /existing\.teamThreadIds =/);
   assert.match(src, /presenceHaloOpacity\(v\.n\.presence/);
   assert.match(src, /humanPresenceLine\(n\.presence\)/);
-  const part = readFileSync(js('participants.js'), 'utf8');
+  const part = readFileSync(js('participants/participants.js'), 'utf8');
   assert.match(part, /humanPresenceLine\(p\.presence\)/);
 });
 

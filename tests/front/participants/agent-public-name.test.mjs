@@ -2,12 +2,12 @@
 // team views, and Network view (GH #16).
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/agent-public-name.test.mjs
+//   node --test tests/front/participants/agent-public-name.test.mjs
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import {
   externalAgentAddress,
   externalAgentDisplayName,
@@ -15,11 +15,11 @@ import {
   localizedPublicName,
   neutralAgentLabel,
   shouldAppendOwner,
-} from '../../web/js/agent-name-pure.js';
-import { readableName } from '../../web/js/events/events-pure.js';
-import { who } from '../../web/js/share-pure.js';
-import { teamAgentOptions } from '../../web/js/core/layout-pure.js';
-import { cardAuthor, questionAuthor, requestAuthor } from '../../web/js/for-you-pure.js';
+} from '../../../web/js/participants/agent-name-pure.js';
+import { readableName } from '../../../web/js/events/events-pure.js';
+import { who } from '../../../web/js/share-pure.js';
+import { teamAgentOptions } from '../../../web/js/core/layout-pure.js';
+import { cardAuthor, questionAuthor, requestAuthor } from '../../../web/js/for-you-pure.js';
 
 test('neutralAgentLabel localizes in French and English', () => {
   setAppLanguage('fr');

@@ -1,7 +1,7 @@
 // Pure unit tests for the single canonical agent-address formatter:
 // `machine · tool · subscription · model` + session identifier.
 //
-// COMMAND (from the repository root): node --test tests/front/agent-address.test.mjs
+// COMMAND (from the repository root): node --test tests/front/participants/agent-address.test.mjs
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,9 +13,9 @@ import {
   formatAgentAddress,
   formatLaunchAddress,
   offerModelSubscription,
-} from '../../web/js/agent-address-pure.js';
+} from '../../../web/js/participants/agent-address-pure.js';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 
 test('formatAgentAddress composes machine · tool · subscription · model · #code', () => {
   const session = {
@@ -180,11 +180,11 @@ test('all aligned UI surfaces import formatAgentAddress or formatLaunchAddress f
     'js/network-tips.js',   // the scene's cards and tooltips (cut out of network-scene.js)
     'js/network-curves.js',
     'js/network-monitor.js',
-    'js/participants.js',
+    'js/participants/participants.js',
     'js/messages/messages-card.js',
-    'js/participant-picker-launch-ui.js',
-    'js/participant-picker-models.js',
-    'js/participant-picker-catalog.js',
+    'js/participants/participant-picker-launch-ui.js',
+    'js/participants/participant-picker-models.js',
+    'js/participants/participant-picker-catalog.js',
     'js/session-actions-strips.js',
   ];
   for (const rel of files) {
