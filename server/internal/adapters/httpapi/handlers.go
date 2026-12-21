@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	authhttp "odea/server/internal/adapters/httpapi/auth"
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
@@ -329,40 +329,25 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		clk = ports.RealClock{}
 	}
 	d := uihttp.Deps{
-		Version:              rt.deps.Version,
-		Clock:                clk,
-		Location:             rt.deps.Location,
-		Logger:               rt.deps.Logger,
-		Metrics:              rt.deps.Metrics,
-		Telemetry:            rt.telemetry,
-		Presence:             rt.presence,
-		DBReady:              rt.deps.DBReady,
-		HasProjects:          rt.deps.Projects != nil,
-		HasOrchestration:     rt.deps.Orchestration != nil,
-		SSEHeartbeatInterval: rt.deps.SSEHeartbeatInterval,
-		BinariesDir:          rt.deps.BinariesDir,
-		PasskeyRPID:          rt.deps.PasskeyRPID,
-		UI:                   rt.deps.UI,
-		Ephemeral:            rt.deps.Ephemeral,
-		EventBus:             rt.deps.EventBus,
-		Reads:                rt.reads(),
-		PasskeysAvailable: func(r *http.Request) bool {
-			return authhttp.PasskeysAvailable(r, rt.deps.PasskeyRPID)
-		},
-		EffectivePasskeyRPID: func(r *http.Request) string {
-			return authhttp.EffectivePasskeyRPID(r, rt.deps.PasskeyRPID)
-		},
-		ReadOnboardingManifest: func(binariesDir string) (*httpx.OnboardingManifest, error) {
-			m, err := authhttp.ReadOnboardingManifestFromDir(binariesDir)
-			if err != nil || m == nil {
-				return nil, err
-			}
-			return &httpx.OnboardingManifest{
-				PublicKey: m.PublicKey,
-				Version:   m.Version,
-				Machines:  m.Machines,
-			}, nil
-		},
+		Version:               rt.deps.Version,
+		Clock:                 clk,
+		Location:              rt.deps.Location,
+		Logger:                rt.deps.Logger,
+		Metrics:               rt.deps.Metrics,
+		Telemetry:             rt.telemetry,
+		Presence:              rt.presence,
+		ThumbCache:            rt.thumbCache,
+		DBReady:               rt.deps.DBReady,
+		HasProjects:           rt.deps.Projects != nil,
+		HasOrchestration:      rt.deps.Orchestration != nil,
+		HasMessaging:          rt.deps.Messaging != nil,
+		SSEHeartbeatInterval:  rt.deps.SSEHeartbeatInterval,
+		BinariesDir:           rt.deps.BinariesDir,
+		PasskeyRPID:           rt.deps.PasskeyRPID,
+		UI:                    rt.deps.UI,
+		Ephemeral:             rt.deps.Ephemeral,
+		EventBus:              rt.deps.EventBus,
+		Reads:                 rt.reads(),
 		StaticAssetVersion:    rt.staticAssetVersion,
 		ListStaticStylesheets: rt.listStaticStylesheets,
 		ListStaticModules:     rt.listStaticModules,
@@ -373,42 +358,24 @@ func (rt *Router) uiDeps() uihttp.Deps {
 			}
 			return projectshttp.LoadForYouProjectAlerts(ctx, rt.deps.Projects, lookup, actor, toProjectsUIAlerts(fallback))
 		},
-		RequestedSessionLevels: rt.requestedSessionLevels,
+		RequestedSessionLevels:  rt.requestedSessionLevels,
+		LookupDeckActor:         rt.lookupDeckActor,
+		LoadThreadForDeckAction: rt.loadThreadForDeckAction,
 	}
 	if rt.deps.Content != nil {
-		d.Content = uiContentAdapter{svc: rt.deps.Content}
+		adapter := uiContentAdapter{svc: rt.deps.Content}
+		d.Content = adapter
+		d.ContentActions = adapter
 	}
-	if rt.deps.Auth != nil {
-		d.AuthLogout = rt.deps.Auth.Logout
-		d.AuthSessionState = func(ctx context.Context, cookieVal string) (httpx.AuthSessionState, error) {
-			st, err := rt.deps.Auth.SessionState(ctx, cookieVal)
-			if err != nil {
-				return httpx.AuthSessionState{}, err
-			}
-			out := httpx.AuthSessionState{
-				Authenticated: st.Authenticated,
-				SetupRequired: st.SetupRequired,
-				CodeDefined:   st.CodeDefined,
-				LoginRequired: st.LoginRequired,
-				ShortCode:     st.ShortCode,
-			}
-			if st.User != nil {
-				out.User = &httpx.AuthSessionUser{
-					Login:         st.User.Login,
-					DisplayName:   st.User.DisplayName,
-					Email:         st.User.Email,
-					PlatformAdmin: st.User.PlatformAdmin,
-				}
-			}
-			return out, nil
-		}
-		d.CheckLoginLock = rt.deps.Auth.CheckLoginLock
-	}
+	rt.wireUIAuthDeps(&d)
+	rt.wireUIMessagingDeps(&d)
+	rt.wireUIOrchestrationDeps(&d)
 	if rt.machinesHandler != nil {
 		d.LoadForYouUnapprovedRepositories = rt.machinesHandler.LoadForYouUnapprovedRepositories
 	}
 	if rt.messagingHandler != nil {
 		d.ComputeThreadsWorkingState = rt.messagingHandler.ComputeThreadsWorkingState
+		d.BuildAnnouncementMap = rt.messagingHandler.BuildAnnouncementMap
 	}
 	if rt.deps.Sessions != nil {
 		d.GetOwnerAccountUsageSummary = func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary {
@@ -427,25 +394,65 @@ func (rt *Router) ui() *uihttp.Handler {
 
 func (rt *Router) registerUIRoutes() {
 	rt.uiHandler = uihttp.Register(rt.mux, rt.uiDeps())
-	rt.mux.HandleFunc("GET /api/v3/admin/presets", rt.handleAdminListPresets)
-	rt.mux.HandleFunc("POST /api/v3/admin/presets", rt.handleAdminCreatePreset)
-	rt.mux.HandleFunc("PATCH /api/v3/admin/presets/{preset_id}", rt.handleAdminPatchPreset)
-	rt.mux.HandleFunc("DELETE /api/v3/admin/presets/{preset_id}", rt.handleAdminDeletePreset)
-	rt.mux.HandleFunc("POST /api/v3/ui/documents/file", rt.handleUIFileDocuments)
-	rt.mux.HandleFunc("POST /api/v3/ui/documents/unfile", rt.handleUIUnfileDocuments)
-	rt.mux.HandleFunc("POST /api/v3/ui/documents/new", rt.handleUINewDocuments)
-	rt.mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/visit", rt.handleUIVisitDeck)
-	rt.mux.HandleFunc("GET /api/v3/ui/forge-aliases", rt.handleUIForgeAliases)
-	rt.mux.HandleFunc("POST /api/v3/ui/forge-aliases", rt.handleUICreateForgeAlias)
-	rt.mux.HandleFunc("DELETE /api/v3/ui/forge-aliases/{alias_id}", rt.handleUIDeleteForgeAlias)
+	rt.mux.HandleFunc("POST /api/v3/ui/message", rt.messagingHandler.HandleUIPostMessage)
+	rt.mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id}", rt.contentHandler.HandleArchiveDocument)
+	rt.mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}", rt.contentHandler.HandleArchiveAttachment)
+}
+
+// registerObjectActionRoutes wires the cross-domain CLI/UI object actions handled
+// by the messaging and content handlers.
+func (rt *Router) registerObjectActionRoutes() {
+	rt.mux.HandleFunc("GET /api/v3/requests/{message_id}", rt.messagingHandler.HandleGetRequest)
+	rt.mux.HandleFunc("GET /api/v3/ui/requests/{message_id}", rt.messagingHandler.HandleGetRequest)
+
+	for _, prefix := range []string{"/api/v3/threads", "/api/v3/ui/threads"} {
+		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}", rt.messagingHandler.HandleRenameThread)
+		rt.mux.HandleFunc("PUT "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
+		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
+		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}/goal", rt.messagingHandler.HandleSetThreadGoal)
+		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/goal/confirm", rt.messagingHandler.HandleConfirmThreadGoal)
+		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/decisions", rt.messagingHandler.HandleCreateDecision)
+
+		rt.mux.HandleFunc("DELETE "+prefix+"/{thread_id}/messages/{message_id}", rt.messagingHandler.HandleDeleteOrHideMessage)
+		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/messages/{message_id}/hide", rt.messagingHandler.HandleHideMessage)
+		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/messages/{message_id}/unhide", rt.messagingHandler.HandleUnhideMessage)
+
+		rt.mux.HandleFunc("GET "+prefix+"/{thread_id}/blocks/{block_id}", rt.contentHandler.HandleGetBlock)
+		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}/blocks/{block_id}", rt.contentHandler.HandlePatchBlock)
+
+		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/attachments/{attachment_id}/archive", rt.contentHandler.HandleArchiveAttachment)
+		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/attachments/{attachment_id}/restore", rt.contentHandler.HandleRestoreAttachment)
+	}
+
+	rt.mux.HandleFunc("PUT /api/v3/threads/{thread_id}/access", rt.messagingHandler.HandleSetThreadAccess)
 }
 
 func (rt *Router) requireUIOperator(r *http.Request) (domain.Actor, error) {
 	return httpx.RequireUIOperator(r)
 }
 
-func (rt *Router) ensureUIService(w http.ResponseWriter, r *http.Request) bool {
-	return rt.ui().EnsureUIService(w, r)
+func (rt *Router) ensureHumanAgent(ctx context.Context, actor domain.Actor) (int64, string, error) {
+	return rt.ui().EnsureHumanAgent(ctx, actor)
+}
+
+func (rt *Router) lookupDeckActor(ctx context.Context, actor domain.Actor) (int64, *int64, string, error) {
+	return contenthttp.LookupDeckActor(ctx, actor, rt.ensureHumanAgent, rt.lookupHumanDisplayName)
+}
+
+func (rt *Router) loadThreadForDeckAction(ctx context.Context, actor domain.Actor, threadID int64, requireOpen bool) (domain.ThreadSummary, error) {
+	return contenthttp.LoadThreadForDeckAction(ctx, actor, threadID, requireOpen, rt.loadVisibleThreadForContent, rt.deps.Content)
+}
+
+func (rt *Router) loadVisibleThread(ctx context.Context, userID, threadID int64) (uihttp.ThreadMeta, error) {
+	return rt.ui().LoadVisibleThread(ctx, userID, threadID)
+}
+
+func (rt *Router) wakeHibernatedThread(ctx context.Context, threadID int64) {
+	rt.ui().WakeHibernatedThread(ctx, threadID)
+}
+
+func (rt *Router) publishThreadMessageWakeup(ctx context.Context, threadID, messageID int64, kind string) {
+	rt.ui().PublishThreadMessageWakeup(ctx, threadID, messageID, kind)
 }
 
 func (rt *Router) publishedPublicKey() string { return rt.ui().PublishedPublicKey() }
@@ -472,34 +479,4 @@ func (rt *Router) publishSessionTeamUIEventAsync(ctx context.Context, sids []int
 }
 func (rt *Router) publishUIEvent(ctx context.Context, ev string, tid int64, payload any) {
 	rt.ui().PublishUIEvent(ctx, ev, tid, payload)
-}
-func (rt *Router) ownedMachineFromPath(r *http.Request, actor domain.Actor) (domain.Machine, error) {
-	return rt.ui().OwnedMachineFromPath(r, actor)
-}
-func (rt *Router) wakeOwnerDeliveries(ctx context.Context, uid int64) {
-	rt.ui().WakeOwnerDeliveries(ctx, uid)
-}
-func (rt *Router) handleListBreadcrumbs(w http.ResponseWriter, r *http.Request) {
-	rt.ui().HandleListBreadcrumbs(w, r)
-}
-func (rt *Router) handleUISetToolAccountMarks(w http.ResponseWriter, r *http.Request) {
-	rt.ui().HandleUISetToolAccountMarks(w, r)
-}
-func (rt *Router) loadAvailabilityViewByID(ctx context.Context, uid, aid int64, now time.Time) (uihttp.AvailabilityItemJSON, error) {
-	return rt.ui().LoadAvailabilityViewByID(ctx, uid, aid, now)
-}
-func (rt *Router) loadDeckInboxItems(ctx context.Context, uid int64, now time.Time, tid *int64, ids []int64) ([]uihttp.DeckInboxItem, error) {
-	return rt.ui().LoadDeckInboxItems(ctx, uid, now, tid, ids)
-}
-func (rt *Router) loadDeckNewsBulk(ctx context.Context, uid int64, ids []int64, self map[int64]struct{}) (map[int64]uihttp.DeckNews, error) {
-	return rt.ui().LoadDeckNewsBulk(ctx, uid, ids, self)
-}
-func (rt *Router) loadHumanSelfAgentIDs(ctx context.Context, uid int64) (map[int64]struct{}, error) {
-	return rt.ui().LoadHumanSelfAgentIDs(ctx, uid)
-}
-func (rt *Router) loadOpenPermissionWaitCards(ctx context.Context, uid int64) []uiports.PermissionWaitCard {
-	return rt.ui().LoadOpenPermissionWaitCards(ctx, uid)
-}
-func (rt *Router) loadThreadActivityPermissionWaits(ctx context.Context, uid, tid int64, now time.Time) []uiports.PermissionWaitCard {
-	return rt.ui().LoadThreadActivityPermissionWaits(ctx, uid, tid, now)
 }

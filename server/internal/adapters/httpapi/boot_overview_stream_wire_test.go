@@ -275,7 +275,7 @@ func TestUIForgeAliasesWireUnchanged(t *testing.T) {
 
 	assertBootSameWire(t, "forge_aliases_empty",
 		map[string]any{"items": []map[string]any{}},
-		uiForgeAliasesResponse{Items: make([]uiForgeAliasItem, 0)},
+		uihttp.ForgeAliasesResponse{Items: make([]uihttp.ForgeAliasItem, 0)},
 	)
 	assertBootSameWire(t, "forge_alias_item",
 		map[string]any{
@@ -285,7 +285,7 @@ func TestUIForgeAliasesWireUnchanged(t *testing.T) {
 			"created_at":     now.UTC().Format(time.RFC3339Nano),
 			"created_by":     "alice",
 		},
-		uiForgeAliasItem{
+		uihttp.ForgeAliasItem{
 			ID:            3,
 			AliasHost:     "git.example.test",
 			CanonicalHost: "github.com",
@@ -295,7 +295,7 @@ func TestUIForgeAliasesWireUnchanged(t *testing.T) {
 	)
 	assertBootSameWire(t, "forge_alias_delete",
 		map[string]any{"ok": true, "id": int64(3), "removed": int64(3)},
-		uiForgeAliasDeleteResponse{OK: true, ID: 3, Removed: 3},
+		uihttp.ForgeAliasDeleteResponse{OK: true, ID: 3, Removed: 3},
 	)
 }
 

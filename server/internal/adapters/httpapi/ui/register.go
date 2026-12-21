@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
@@ -25,6 +26,117 @@ type ContentBridge interface {
 	GetDeckBlocks(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) ([]httpx.BlockResponse, bool)
 }
 
+// FileDeckSystemMessage holds a pre-built review-exit system message payload.
+type FileDeckSystemMessage struct {
+	Thread        domain.ThreadSummary
+	CausedByAgent int64
+	Content       string
+	EventData     json.RawMessage
+}
+
+// FileDocumentItem describes one deck to file inside ContentActionsBridge.FileUIDocuments.
+type FileDocumentItem struct {
+	DeckID             int64
+	ThreadID           int64
+	AlreadyFiled       bool
+	NotifyImmediate    bool
+	RecordNotification bool
+	SystemMessage      *FileDeckSystemMessage
+}
+
+// FileDocumentNotification records a post-commit wakeup/end-of-review target.
+type FileDocumentNotification struct {
+	ThreadID int64
+	DeckID   int64
+	MsgID    int64
+}
+
+// FileDocumentsResult reports which decks were filed, already filed, and notified.
+type FileDocumentsResult struct {
+	Filed         []int64
+	Already       []int64
+	Notifications []FileDocumentNotification
+}
+
+// TakeOutDocumentItem describes one deck to unfile or reset to new.
+type TakeOutDocumentItem struct {
+	DeckID int64
+	State  string
+}
+
+// TakeOutDocumentsResult reports which decks were updated or already in the target state.
+type TakeOutDocumentsResult struct {
+	Done    []int64
+	Already []int64
+}
+
+// ContentActionsBridge exposes the content mutation and wakeup operations
+// invoked by UI action and erase handlers without importing httpapi/content or app/content.
+type ContentActionsBridge interface {
+	DeleteObject(ctx context.Context, objectKey string) error
+	CollectThreadWakeupChannels(ctx context.Context, threadID int64) []string
+	IsDeckVisibleInThread(ctx context.Context, userID, documentID, threadID int64) (bool, error)
+	RecordUIDeckVisit(ctx context.Context, userID, documentID int64, hasNews bool, now time.Time) (bool, error)
+	GetDeck(ctx context.Context, actor domain.Actor, threadID, deckID int64, archived bool) (domain.Deck, error)
+	LoadOperatorHumanAgentIDs(ctx context.Context, userID, primaryAgentID int64) []int64
+	LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error)
+	BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool)
+	FileUIDocuments(ctx context.Context, userID int64, now time.Time, items []FileDocumentItem) (FileDocumentsResult, error)
+	TakeOutUIDocuments(ctx context.Context, userID int64, now time.Time, resetToNew bool, items []TakeOutDocumentItem) (TakeOutDocumentsResult, error)
+	WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error)
+}
+
+// ThreadMeta summarizes thread visibility metadata returned by messaging.
+type ThreadMeta struct {
+	ID             int64
+	Subject        string
+	Goal           *string
+	State          string
+	Scope          string
+	OwnerUserID    *int64
+	TeamID         *int64
+	TeamVisibility string
+	Access         string
+	CreatedBy      int64
+}
+
+// LaunchSessionInput describes a UI-initiated session launch or liaison spawn.
+type LaunchSessionInput struct {
+	ThreadID         int64
+	Machine          string
+	Tool             string
+	Repo             string
+	CWD              string
+	Role             string
+	Brief            string
+	Model            string
+	Level            string
+	Reasoning        string
+	Isolation        string
+	AvailabilityID   *int64
+	ConfirmExhausted bool
+	ConfirmRunning   bool
+}
+
+// LaunchSessionResult summarizes an orchestrated session launch for UI handlers.
+type LaunchSessionResult struct {
+	ActionID     int64
+	ActionType   string
+	ActionState  string
+	RequestedAt  time.Time
+	LaunchResult httpx.LaunchResultJSON
+}
+
+// PendingInviteDecideResult summarizes a pending team invite decision.
+type PendingInviteDecideResult struct {
+	InviteID    int64
+	ThreadID    int64
+	State       domain.PendingInviteState
+	Action      string
+	Direction   string
+	Participant *httpx.ParticipantJSON
+}
+
 // Deps groups all services, infrastructure hooks, and cross-domain callbacks
 // needed by the UI HTTP handlers.
 type Deps struct {
@@ -35,22 +147,26 @@ type Deps struct {
 	Metrics              *httpx.Metrics
 	Telemetry            *httpx.UiTelemetryCollector
 	Presence             *httpx.UserPresenceTracker
+	ThumbCache           *httpx.ThumbnailCache
 	DBReady              bool
 	HasProjects          bool
 	HasOrchestration     bool
+	HasMessaging         bool
 	SSEHeartbeatInterval time.Duration
 	BinariesDir          string
 	PasskeyRPID          string
 
-	UI        *uiapp.Service
-	Ephemeral ports.EphemeralStore
-	EventBus  ports.EventBus
-	Reads     *httpx.ReadModel
-	Content   ContentBridge
+	UI             *uiapp.Service
+	Ephemeral      ports.EphemeralStore
+	EventBus       ports.EventBus
+	Reads          *httpx.ReadModel
+	Content        ContentBridge
+	ContentActions ContentActionsBridge
 
 	AuthLogout                       func(ctx context.Context, cookieVal string) error
 	AuthSessionState                 func(ctx context.Context, cookieVal string) (httpx.AuthSessionState, error)
 	CheckLoginLock                   func(ctx context.Context, ip, login string) int
+	ResolveActor                     func(ctx context.Context, creds httpx.AuthCredentials) (domain.Actor, error)
 	PasskeysAvailable                func(r *http.Request) bool
 	EffectivePasskeyRPID             func(r *http.Request) string
 	ReadOnboardingManifest           func(binariesDir string) (*httpx.OnboardingManifest, error)
@@ -62,9 +178,26 @@ type Deps struct {
 	ComputeThreadsWorkingState       func(ctx context.Context, userID int64, threadIDs []int64, includeAllOpen bool) map[int64]httpx.ThreadWorkingState
 	GetOwnerAccountUsageSummary      func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary
 	RequestedSessionLevels           func(ctx context.Context, sessionIDs []int64) map[int64]string
+
+	NotifyMachineConfigChanged      func(ctx context.Context, machineID int64)
+	DecidePendingInvite             func(ctx context.Context, actor domain.Actor, inviteID int64, action, direction string) (PendingInviteDecideResult, error)
+	SetThreadGoal                   func(ctx context.Context, actor domain.Actor, threadID int64, goal string, admin bool) (httpx.ThreadGoalResultResponse, error)
+	ConfirmThreadGoal               func(ctx context.Context, actor domain.Actor, threadID int64, admin bool) (httpx.ThreadGoalResultResponse, error)
+	BuildAnnouncementMap            func(ctx context.Context, actor domain.Actor, requestIDs []int64) map[int64]httpx.AnnouncementResponse
+	LoadVisibleThread               func(ctx context.Context, userID, threadID int64) (ThreadMeta, error)
+	WakeHibernatedHandoffsForThread func(ctx context.Context, threadID int64) error
+	LaunchSession                   func(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error)
+	PublishReconnectWake            func(ctx context.Context, machineID int64, eventType, streamID, step, tool string)
+	PasteReconnectCode              func(ctx context.Context, actor domain.Actor, streamID, code string) (domain.ReconnectStream, error)
+	CancelReconnectStream           func(ctx context.Context, actor domain.Actor, streamID string) (domain.ReconnectStream, error)
+	TerminateSession                func(ctx context.Context, actor domain.Actor, sessionID int64, comment string) (domain.Action, error)
+	RequestHandoff                  func(ctx context.Context, actor domain.Actor, sessionID int64) (domain.Handoff, error)
+	SetSessionEffort                func(ctx context.Context, actor domain.Actor, sessionID int64, reasoning string) (domain.Action, error)
+	LookupDeckActor                 func(ctx context.Context, actor domain.Actor) (int64, *int64, string, error)
+	LoadThreadForDeckAction         func(ctx context.Context, actor domain.Actor, threadID int64, requireOpen bool) (domain.ThreadSummary, error)
 }
 
-// Handler serves the UI view, ForYou, overview, SSE, and read endpoints.
+// Handler serves the UI view, ForYou, overview, SSE, and action endpoints.
 type Handler struct {
 	deps Deps
 }
@@ -74,7 +207,7 @@ func NewHandler(deps Deps) *Handler {
 	return &Handler{deps: deps}
 }
 
-// Register mounts the UI view HTTP routes on mux and returns the Handler.
+// Register mounts the UI HTTP routes on mux and returns the Handler.
 func Register(mux *http.ServeMux, deps Deps) *Handler {
 	h := NewHandler(deps)
 	h.registerRoutes(mux)

@@ -11,7 +11,7 @@ import (
 
 func TestSrvAnyBatch1WireParity(t *testing.T) {
 	t.Run("presets and enrollments next_cursor null", func(t *testing.T) {
-		gotPresets, err := json.Marshal(uiPresetsListResponse{Items: []uiPreset{}, Total: 0, HasMore: false, NextCursor: nil})
+		gotPresets, err := json.Marshal(uihttp.PresetsListResponse{Items: []uihttp.Preset{}, Total: 0, HasMore: false, NextCursor: nil})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -31,9 +31,9 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 	})
 
 	t.Run("threadPinJSON null and non-null note with escaping", func(t *testing.T) {
-		gotNull, err := json.Marshal(threadPinJSON{
+		gotNull, err := json.Marshal(uihttp.ThreadPinJSON{
 			ThreadID: 12, Pinned: true, Already: false,
-			Mark: threadPinMarkJSON{Kind: "pin", Note: nil, Since: "2026-12-19T10:00:00Z"},
+			Mark: uihttp.ThreadPinMarkJSON{Kind: "pin", Note: nil, Since: "2026-12-19T10:00:00Z"},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -43,9 +43,9 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", gotNull, wantNull)
 		}
 
-		gotNote, err := json.Marshal(threadPinSetJSON{
+		gotNote, err := json.Marshal(uihttp.ThreadPinSetJSON{
 			ThreadID: 12, Pinned: true,
-			Mark: threadPinMarkJSON{Kind: "pin", Note: httpx.PtrOf("a < b & c"), Since: "2026-12-19T10:00:00Z"},
+			Mark: uihttp.ThreadPinMarkJSON{Kind: "pin", Note: httpx.PtrOf("a < b & c"), Since: "2026-12-19T10:00:00Z"},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -57,7 +57,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 	})
 
 	t.Run("invitationCreatedJSON nullable label and email", func(t *testing.T) {
-		got, err := json.Marshal(invitationCreatedJSON{
+		got, err := json.Marshal(uihttp.InvitationCreatedJSON{
 			ID: 5, Code: "INV-1", Role: "member", TeamID: nil, Label: nil, Email: httpx.PtrOf("u@example.com"), ExpiresAt: "2026-12-20T00:00:00Z",
 		})
 		if err != nil {
@@ -70,7 +70,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 	})
 
 	t.Run("requestActionJSON nil and non-nil announcement", func(t *testing.T) {
-		gotNil, err := json.Marshal(requestActionJSON{OK: true, RequestID: 7, ThreadID: 3, Taken: false, Announcement: nil})
+		gotNil, err := json.Marshal(uihttp.RequestActionJSON{OK: true, RequestID: 7, ThreadID: 3, Taken: false, Announcement: nil})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,7 +79,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", gotNil, wantNil)
 		}
 
-		gotAnn, err := json.Marshal(requestActionJSON{
+		gotAnn, err := json.Marshal(uihttp.RequestActionJSON{
 			OK: true, RequestID: 7, ThreadID: 3, Taken: true,
 			Announcement: &httpx.AnnouncementResponse{
 				Mine: true, State: "taken", TakenAt: httpx.PtrOf("2026-12-19T10:00:00Z"),
@@ -98,8 +98,8 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 	})
 
 	t.Run("launchOffersResponseJSON empty unavailable", func(t *testing.T) {
-		got, err := json.Marshal(launchOffersResponseJSON{
-			Active: true, Offers: []launchOfferJSON{}, Unavailable: []launchUnavailableOfferJSON{}, HasThread: false,
+		got, err := json.Marshal(uihttp.LaunchOffersResponseJSON{
+			Active: true, Offers: []uihttp.LaunchOfferJSON{}, Unavailable: []uihttp.LaunchUnavailableOfferJSON{}, HasThread: false,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -134,7 +134,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 	})
 
 	t.Run("eraseMessageJSON and compactRequestJSON", func(t *testing.T) {
-		gotErase, err := json.Marshal(eraseMessageJSON{
+		gotErase, err := json.Marshal(uihttp.EraseMessageJSON{
 			ID: 1, ThreadID: 2, Kind: "note", Content: "", Summary: nil, ReplyTo: httpx.PtrOf(int64(9)),
 			CreatedAt: "2026-12-19T10:00:00Z", Deleted: true, DeletedAt: httpx.PtrOf("2026-12-19T10:01:00Z"),
 			DeletedBy: httpx.PtrOf("alice"), DeletedReason: nil, Hidden: false, HiddenAt: nil, HiddenBy: nil, AlreadyDeleted: false,
@@ -147,7 +147,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", gotErase, wantErase)
 		}
 
-		gotCompact, err := json.Marshal(compactRequestJSON{
+		gotCompact, err := json.Marshal(uihttp.CompactRequestJSON{
 			ID: 10, Type: "session_compact", State: "requested", SessionID: 20,
 			Lane: httpx.PtrOf("human"), Reason: httpx.PtrOf("full"), HumanLine: httpx.PtrOf("75%"), Percentage: httpx.PtrOf(75),
 			RequestedAt: "2026-12-19T10:00:00Z", FinishedAt: nil, Result: nil,

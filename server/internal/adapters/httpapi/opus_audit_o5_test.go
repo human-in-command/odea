@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
@@ -74,12 +75,12 @@ func TestExtractLaunchOfferModelsAndRepos(t *testing.T) {
 		"models":       json.RawMessage(`["claude-sonnet-4-6", {"id": "claude-opus-4-6", "label": "Opus", "default": true}]`),
 		"repositories": json.RawMessage(`[{"name": "agora", "path": "/home/dev/agora"}, {"name": "secret-repo", "path": "/home/dev/secret-repo"}]`),
 	}
-	models := extractLaunchOfferModels(caps)
+	models := uihttp.ExtractLaunchOfferModels(caps)
 	if len(models) != 2 {
 		t.Fatalf("expected 2 models, got %d (%v)", len(models), models)
 	}
 	excluded := map[string]bool{domain.RepoPathKey("/home/dev/secret-repo"): true}
-	repos := extractLaunchOfferRepos(caps, []string{"/home/dev/extra-repo"}, excluded)
+	repos := uihttp.ExtractLaunchOfferRepos(caps, []string{"/home/dev/extra-repo"}, excluded)
 	if len(repos) != 2 {
 		t.Fatalf("expected 2 non-excluded repos, got %d (%v)", len(repos), repos)
 	}

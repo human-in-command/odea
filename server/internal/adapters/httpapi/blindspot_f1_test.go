@@ -124,7 +124,7 @@ func TestHandleUISetSessionEffort_DelegatesToOrchestrationService(t *testing.T) 
 	}))
 
 	rec := httptest.NewRecorder()
-	rt.handleUISetSessionEffort(rec, req)
+	rt.ui().HandleUISetSessionEffort(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected status 200, got %d: %s", rec.Code, rec.Body.String())

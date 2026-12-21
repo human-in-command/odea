@@ -110,7 +110,7 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 		}
 		assertRawParity(t, "uiAvailabilityActivityItemJSON", avail, oldAvail)
 
-		org := orgAccountStateJSON{Login: "u", State: domain.OrgAccountState("legacy_org")}
+		org := uihttp.OrgAccountStateJSON{Login: "u", State: domain.OrgAccountState("legacy_org")}
 		assertRawParity(t, "orgAccountStateJSON", org, map[string]any{"login": "u", "state": "legacy_org"})
 
 		wq := domain.WelcomeRepoQuestion{Kind: domain.WelcomeRepoQuestionKind("legacy_wq"), Text: "q"}
