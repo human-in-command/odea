@@ -185,24 +185,3 @@ func milliers(s string) string {
 	}
 	return sign + b.String()
 }
-
-// DumpsAscii: the Python's `json.dumps(v)`, `ensure_ascii` by default: like
-// Dumps(v, -1), then every character outside printable ASCII (and DEL) as
-// lowercase `\uXXXX`, a surrogate pair beyond the basic plane. Dumps'
-// escapes are already ASCII: nothing else changes.
-func DumpsAscii(v any) string {
-	s := Dumps(v, -1)
-	var b strings.Builder
-	for _, r := range s {
-		switch {
-		case r < 0x7f:
-			b.WriteRune(r)
-		case r > 0xffff:
-			r -= 0x10000
-			fmt.Fprintf(&b, `\u%04x\u%04x`, 0xd800+(r>>10), 0xdc00+(r&0x3ff))
-		default:
-			fmt.Fprintf(&b, `\u%04x`, r)
-		}
-	}
-	return b.String()
-}

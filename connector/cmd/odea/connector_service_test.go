@@ -151,3 +151,97 @@ func TestIncidentSignalHandlerSocketMap(t *testing.T) {
 		t.Fatalf("unexpected details: %+v", got.Details)
 	}
 }
+
+func TestNewUsageCollectorPayloadShape(t *testing.T) {
+	var bodies []string
+	before := api.Transport
+	tr := &http.Transport{}
+	tr.RegisterProtocol("memory", usageRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read body: %v", err)
+		}
+		bodies = append(bodies, string(raw))
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"accepted":2}`)),
+		}, nil
+	}))
+	api.Transport = tr
+	t.Cleanup(func() { api.Transport = before })
+
+	c := connector.New(&config.MachineConfig{URL: "memory://odea.invalid"}, "tok", machine.LocalePath(), func(string) {})
+	col := newUsageCollector(c)
+	if err := col.Send([]cmdusage.Total{
+		{Key: cmdusage.Key{Session: 0, Command: "threads", Outcome: "ok", Error: "", LeMS: 0}, Uses: 1},
+		{Key: cmdusage.Key{Session: 42, Command: "write", Outcome: "refused", Error: "conflict", LeMS: 250}, Uses: 3},
+	}); err != nil {
+		t.Fatalf("Send non-empty: %v", err)
+	}
+	if err := col.Send([]cmdusage.Total{}); err != nil {
+		t.Fatalf("Send empty: %v", err)
+	}
+	if len(bodies) != 2 {
+		t.Fatalf("got %d requests, want 2", len(bodies))
+	}
+	wantFirst := `{"totals":[{"session_id":0,"command":"threads","outcome":"ok","error":"","le_ms":0,"uses":1},{"session_id":42,"command":"write","outcome":"refused","error":"conflict","le_ms":250,"uses":3}]}`
+	if got := strings.TrimSuffix(bodies[0], "\n"); got != wantFirst {
+		t.Fatalf("first body = %q, want %q", bodies[0], wantFirst)
+	}
+	wantEmpty := `{"totals":[]}`
+	if got := strings.TrimSuffix(bodies[1], "\n"); got != wantEmpty {
+		t.Fatalf("empty body = %q, want %q", bodies[1], wantEmpty)
+	}
+}
+
+func TestDecodeSignalFieldsWireCompatibility(t *testing.T) {
+	if got := decodeSignalFields(nil); got != (socketSignalFields{}) {
+		t.Fatalf("nil = %+v, want zero", got)
+	}
+	fromMap := decodeSignalFields(map[string]any{
+		"reason":     "update 0.2.0",
+		"key":        "k1",
+		"name":       "n1",
+		"source":     "src",
+		"repository": "/repo",
+		"cwd":        "/repo/sub",
+		"unknown":    123,
+	})
+	fromPy := decodeSignalFields(pyjson.O(
+		"reason", "update 0.2.0",
+		"key", "k1",
+		"name", "n1",
+		"source", "src",
+		"repository", "/repo",
+		"cwd", "/repo/sub",
+		"unknown", true,
+	))
+	want := socketSignalFields{
+		Reason:     "update 0.2.0",
+		Key:        "k1",
+		Name:       "n1",
+		Source:     "src",
+		Repository: "/repo",
+		Cwd:        "/repo/sub",
+	}
+	if fromMap != want || fromPy != want {
+		t.Fatalf("map=%+v py=%+v want=%+v", fromMap, fromPy, want)
+	}
+	partial := decodeSignalFields(map[string]any{"reason": 999, "key": "k2"})
+	if partial.Reason != "" || partial.Key != "k2" {
+		t.Fatalf("partial non-string = %+v", partial)
+	}
+	var gotReq contract.SignalRequest
+	adapted := adaptSignalFunc(func(req contract.SignalRequest) (contract.SignalReply, error) {
+		gotReq = req
+		return contract.SignalReply{Code: 0, Output: "ok"}, nil
+	})
+	if _, err := adapted(pyjson.O("key", "k3", "name", "n3", "source", "s3", "repository", "/r", "cwd", "/c"), 9, true); err != nil {
+		t.Fatalf("adaptSignalFunc pyjson: %v", err)
+	}
+	if gotReq.Signal.Key != "k3" || gotReq.Signal.Name != "n3" || gotReq.Signal.Source != "s3" ||
+		gotReq.Signal.Repository != "/r" || gotReq.Signal.Cwd != "/c" || gotReq.PeerPID != 9 || !gotReq.HasPID {
+		t.Fatalf("unexpected SignalRequest from pyjson: %+v", gotReq)
+	}
+}

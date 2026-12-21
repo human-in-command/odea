@@ -57,11 +57,11 @@ in the middle of a turn (injectSteps)
 The hook's input (JSON) is read on the standard input. No token is read.
 `
 
-// localAddress, envoyerSignal: delegated to `internal/shim` (shared with
+// localAddress, sendSignal: delegated to `internal/shim` (shared with
 // `odea wait`, `odea off`, `odea state`, `command`).
 func localAddress(m contract.Machine) string { return shim.LocalAddress(m) }
 
-func envoyerSignal(m contract.Machine, name string, sig map[string]any, timeout time.Duration, restart bool) local.Response {
+func sendSignal(m contract.Machine, name string, sig map[string]any, timeout time.Duration, restart bool) local.Response {
 	rep := shim.SendSignal(m, name, sig, timeout, restart)
 	if rep == nil {
 		return nil

@@ -16,6 +16,8 @@ package main
 // usage.
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -26,7 +28,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools"
 )
@@ -118,6 +119,19 @@ func runOn(m contract.Machine, argv []string, output io.Writer) int {
 	return runOff(m, append([]string{"--on"}, argv...), output)
 }
 
+type offSocketReply struct {
+	Delivery           *string `json:"delivery"`
+	Detachment         string  `json:"detachment"`
+	SessionKey         string  `json:"session_key"`
+	RepositoryQuestion string  `json:"repository_question"`
+}
+
+type offMarkRecord struct {
+	SessionKey string `json:"session_key"`
+	By         string `json:"by"`
+	When       string `json:"when"`
+}
+
 func runOff(m contract.Machine, argv []string, output io.Writer) int {
 	for _, a := range argv {
 		if a == "-h" || a == "--help" {
@@ -149,7 +163,7 @@ func runOff(m contract.Machine, argv []string, output io.Writer) int {
 	case key != "":
 		sig["session_key"] = key
 	default:
-		ind := map[string]any{}
+		ind := map[string]string{}
 		if g, _ := grammar.Embedded(); g != nil {
 			for _, k := range g.Hints {
 				if v := os.Getenv(k); v != "" {
@@ -159,7 +173,7 @@ func runOff(m contract.Machine, argv []string, output io.Writer) int {
 		}
 		sig["hints"] = ind
 	}
-	rep := envoyerSignal(m, contract.SignalOff, sig, 30*time.Second, false)
+	rep := sendSignal(m, contract.SignalOff, sig, 30*time.Second, false)
 	if rep == nil {
 		if key != "" {
 			setMark(key, output)
@@ -167,39 +181,70 @@ func runOff(m contract.Machine, argv []string, output io.Writer) int {
 		_, _ = fmt.Fprintln(output, "connector unreachable: the session is not detached — run odea off again when it is back.")
 		return grammar.REFUSAL
 	}
-	line := func(k string) string { s, _ := rep[k].(string); return s }
-	if _, ok := rep["delivery"]; !ok {
+	var reply offSocketReply
+	if rawReply, err := json.Marshal(rep); err == nil {
+		_ = json.Unmarshal(rawReply, &reply)
+	}
+	if reply.Delivery == nil {
 		if s := rep.Output(); s != "" {
 			fmt.Fprintln(output, s)
 		}
 		return rep.Code(grammar.REFUSAL)
 	}
-	if l := line("delivery"); l != "" {
-		fmt.Fprintln(output, l)
+	if *reply.Delivery != "" {
+		_, _ = fmt.Fprintln(output, *reply.Delivery)
 	}
-	if k := line("session_key"); k != "" {
-		setMark(k, output)
+	if reply.SessionKey != "" {
+		setMark(reply.SessionKey, output)
 	} else {
-		fmt.Fprintln(output, "unknown session key: the unsubscription is not recorded — if this "+
+		_, _ = fmt.Fprintln(output, "unknown session key: the unsubscription is not recorded — if this "+
 			"conversation resumes, it will subscribe again.")
 	}
-	if l := line("detachment"); l != "" {
-		fmt.Fprintln(output, l)
+	if reply.Detachment != "" {
+		_, _ = fmt.Fprintln(output, reply.Detachment)
 	}
-	if l := line("repository_question"); l != "" {
-		fmt.Fprintln(output, "Project sheet: "+l)
+	if reply.RepositoryQuestion != "" {
+		_, _ = fmt.Fprintln(output, "Project sheet: "+reply.RepositoryQuestion)
 	}
 	return rep.Code(grammar.REFUSAL)
+}
+
+func encodeOffMark(rec offMarkRecord) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(rec); err != nil {
+		return nil, err
+	}
+	raw := strings.TrimSuffix(buf.String(), "\n")
+	var ascii strings.Builder
+	for _, r := range raw {
+		switch {
+		case r < 0x7f:
+			ascii.WriteRune(r)
+		case r > 0xffff:
+			r -= 0x10000
+			fmt.Fprintf(&ascii, `\u%04x\u%04x`, 0xd800+(r>>10), 0xdc00+(r&0x3ff))
+		default:
+			fmt.Fprintf(&ascii, `\u%04x`, r)
+		}
+	}
+	return []byte(ascii.String()), nil
 }
 
 func setMark(key string, output io.Writer) {
 	d := state.OffDir()
 	p := filepath.Join(d, state.Safe(key))
-	body := pyjson.DumpsAscii(pyjson.O("session_key", key, "by", "odea off",
-		"when", time.Now().UTC().Format("2006-01-02T15:04:05Z")))
-	err := os.MkdirAll(d, 0o700)
+	body, err := encodeOffMark(offMarkRecord{
+		SessionKey: key,
+		By:         "odea off",
+		When:       time.Now().UTC().Format("2006-01-02T15:04:05Z"),
+	})
 	if err == nil {
-		err = os.WriteFile(p, []byte(body), 0o600)
+		err = os.MkdirAll(d, 0o700)
+	}
+	if err == nil {
+		err = os.WriteFile(p, body, 0o600)
 	}
 	if err != nil {
 		fmt.Fprintf(output, "the unsubscription mark is not set (%s: %v): a resumption "+
