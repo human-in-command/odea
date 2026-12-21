@@ -265,44 +265,6 @@ func TestSweepHandoffNoteReminders_IdleFallback(t *testing.T) {
 	}
 }
 
-// fakeReminderRescuer records the call order between the reminder sweep and
-// the expired-manual rescue inside one worker sweep.
-type fakeReminderRescuer struct {
-	events []string
-	sent   int
-}
-
-func (f *fakeReminderRescuer) RescueExpiredHandoff(_ context.Context, handoffID int64) (bool, error) {
-	f.events = append(f.events, fmt.Sprintf("rescue:%d", handoffID))
-	return true, nil
-}
-
-func (f *fakeReminderRescuer) SweepHandoffNoteReminders(_ context.Context) (int, error) {
-	f.events = append(f.events, "sweep")
-	return f.sent, nil
-}
-
-func TestSweepHandoffs_RemindsBeforeExpiryHandling(t *testing.T) {
-	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
-	svc, repo := rescueSweepService(t, []ports.WorkerActiveHandoff{expiredNoteHandoff(9, domain.HandoffTriggerManual)})
-	rescuer := &fakeReminderRescuer{sent: 1}
-	svc.SetExpiredHandoffRescuer(rescuer)
-
-	n, _, err := svc.sweepHandoffs(context.Background(), now)
-	if err != nil {
-		t.Fatalf("sweepHandoffs: %v", err)
-	}
-	if len(rescuer.events) != 2 || rescuer.events[0] != "sweep" || rescuer.events[1] != "rescue:9" {
-		t.Fatalf("call order = %v, want reminder sweep before rescue", rescuer.events)
-	}
-	if n != 2 {
-		t.Fatalf("sweep counted %d, want 1 reminder + 1 rescue", n)
-	}
-	if len(repo.abandon) != 0 {
-		t.Fatalf("rescued handoff must not be abandoned, got %v", repo.abandon)
-	}
-}
-
 // TestHandoffNoteReminderPostgres exercises the real PostgreSQL chain:
 // RequestHandoff records the signal breadcrumb id, the connector cursor ack
 // stamps note_signal_acked_at once, concurrent triggers claim exactly one

@@ -11,12 +11,14 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	workerports "odea/server/internal/ports/worker"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testworker"
 	"odea/shared/apiv3"
 )
 
@@ -58,9 +60,9 @@ func TestWarmHibernateLifecycleAndAtomicWakePG17(t *testing.T) {
 	orchSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)
 
-	workerCfg := app.DefaultWorkerConfig()
+	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC
-	workerSvc := app.NewWorkerService(tx, workerRepo, bus, eph, clk, logger, workerCfg)
+	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
 	workerSvc.SetWarmHibernateOrchestrator(orchSvc)
 
 	// 1. Seed owner with warm_hibernate_enabled = TRUE, machine, tool account, installation, and approved repo.
@@ -541,9 +543,9 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 	orchSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)
 
-	workerCfg := app.DefaultWorkerConfig()
+	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC
-	workerSvc := app.NewWorkerService(tx, workerRepo, bus, eph, clk, logger, workerCfg)
+	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
 	workerSvc.SetWarmHibernateOrchestrator(orchSvc)
 
 	var ownerID, machineID, humanAgentID, agentID, toolAccountID, instID int64
@@ -696,7 +698,7 @@ func TestWarmHibernateCloseAndExpiryPreserveParticipationAndPreventSelfWakePG17(
 	if _, err := sessRepo.CloseSession(ctx, sessID, apiv3.SessionEndSessionLeft, baseNow); err != nil {
 		t.Fatalf("CloseSession(session_left): %v", err)
 	}
-	expiredRemoved, err := workerRepo.RemoveExpiredSessionFromThreads(ctx, ports.WorkerExpiredSession{
+	expiredRemoved, err := workerRepo.RemoveExpiredSessionFromThreads(ctx, workerports.ExpiredSession{
 		SessionID:   sessID,
 		AgentID:     agentID,
 		AgentName:   "hib-guard-worker",
@@ -860,9 +862,9 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	orchSvc.SetLogger(logger)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)
 
-	workerCfg := app.DefaultWorkerConfig()
+	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC
-	workerSvc := app.NewWorkerService(tx, workerRepo, bus, eph, clk, logger, workerCfg)
+	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
 	workerSvc.SetWarmHibernateOrchestrator(orchSvc)
 
 	var ownerID, machineID, humanAgentID, agentID, observerAgentID, observerSessID, toolAccountID, instID int64
@@ -984,8 +986,8 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunWarmHibernateTick #1: %v", err)
 	}
-	if n1 != app.DefaultWarmHibernateBatchLimit {
-		t.Fatalf("tick #1 triggered = %d, want %d", n1, app.DefaultWarmHibernateBatchLimit)
+	if n1 != workerapp.DefaultWarmHibernateBatchLimit {
+		t.Fatalf("tick #1 triggered = %d, want %d", n1, workerapp.DefaultWarmHibernateBatchLimit)
 	}
 
 	// Tick 2: picks up the remaining 2 idle sessions.
@@ -1127,9 +1129,9 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
 
-	workerCfg := app.DefaultWorkerConfig()
+	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = time.UTC
-	workerSvc := app.NewWorkerService(tx, workerRepo, bus, eph, clk, logger, workerCfg)
+	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerCfg)
 	workerSvc.SetWarmHibernateOrchestrator(orchSvc)
 
 	var ownerID, machineID, humanAgentID, agentID, toolAccountID, instID int64

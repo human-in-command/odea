@@ -16,10 +16,11 @@ import (
 	"go.uber.org/goleak"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testworker"
 )
 
 // fakeEventBus captures published events for assertions in worker tests.
@@ -135,12 +136,12 @@ func TestWorkerServiceIntegration(t *testing.T) {
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
 	discardLogger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
-	cfg := app.DefaultWorkerConfig()
+	cfg := workerapp.DefaultConfig()
 	cfg.StaggerLoops = false
 	cfg.FastInterval = 40 * time.Millisecond
 	cfg.SweeperInterval = 80 * time.Millisecond
 
-	svc := app.NewWorkerService(txMgr, workerRepo, bus, ephemeral, clk, discardLogger, cfg)
+	svc := testworker.New(txMgr, workerRepo, bus, ephemeral, clk, discardLogger, cfg)
 	fx := seedWorkerFixture(t, ctx, pool, baseNow)
 
 	// 1. One-shot wakeup due -> posts message, transitions to done, notifies EventBus.
@@ -466,7 +467,7 @@ func TestWorkerServiceIntegration(t *testing.T) {
 
 	// 7. Multi-instance concurrency: two worker instances ticking simultaneously fire a due wakeup only once.
 	t.Run("MultiInstanceWakeupFiresOnce", func(t *testing.T) {
-		svc2 := app.NewWorkerService(txMgr, workerRepo, bus, ephemeral, clk, discardLogger, cfg)
+		svc2 := testworker.New(txMgr, workerRepo, bus, ephemeral, clk, discardLogger, cfg)
 		dueAt := baseNow.Add(-30 * time.Second)
 		var wakeupID int64
 		if err := pool.QueryRow(ctx, `

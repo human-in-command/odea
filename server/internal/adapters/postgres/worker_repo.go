@@ -11,20 +11,25 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	workerports "odea/server/internal/ports/worker"
 )
 
 // Worker repository core: locking, system messages, breadcrumbs,
 // wakeups, guest gateways and encrypted secret expiry.
 
-// WorkerRepo implements ports.WorkerRepository backed by PostgreSQL.
+// WorkerRepo implements the worker domain persistence contracts backed by PostgreSQL.
 type WorkerRepo struct {
 	pool    *pgxpool.Pool
 	lockSem chan struct{}
 }
 
-var _ ports.WorkerRepository = (*WorkerRepo)(nil)
-var _ ports.CreditAntiCascadeRepository = (*WorkerRepo)(nil)
+var (
+	_ workerports.LockRepository         = (*WorkerRepo)(nil)
+	_ workerports.ThreadOutputRepository = (*WorkerRepo)(nil)
+	_ workerports.WakeupRepository       = (*WorkerRepo)(nil)
+	_ workerports.GatewayRepository      = (*WorkerRepo)(nil)
+	_ workerports.SecretRepository       = (*WorkerRepo)(nil)
+)
 
 // NewWorkerRepo creates a WorkerRepo bound to pool.
 func NewWorkerRepo(pool *pgxpool.Pool) *WorkerRepo {
@@ -169,9 +174,9 @@ func insertSystemMessage(
 
 // GetThreadAudience loads the thread owner, team, and distinct participant
 // machines and users for EventBus fan-out.
-func (r *WorkerRepo) GetThreadAudience(ctx context.Context, threadID int64) (ports.WorkerThreadAudience, error) {
+func (r *WorkerRepo) GetThreadAudience(ctx context.Context, threadID int64) (workerports.ThreadAudience, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	out := ports.WorkerThreadAudience{ThreadID: threadID}
+	out := workerports.ThreadAudience{ThreadID: threadID}
 	err := q.QueryRow(ctx, `
 		SELECT owner_user_id,
 		       CASE WHEN COALESCE(team_visibility, 'team') = 'team' THEN team_id ELSE NULL END
@@ -248,7 +253,7 @@ func (r *WorkerRepo) InsertBreadcrumb(
 }
 
 // --- 1. Wakeups ---
-func (r *WorkerRepo) ListWakeupsOnClosedThreads(ctx context.Context) ([]ports.WorkerWakeupRow, error) {
+func (r *WorkerRepo) ListWakeupsOnClosedThreads(ctx context.Context) ([]workerports.WakeupRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT w.id, w.thread_id, w.number, w.body, w.first_fire_at,
@@ -270,7 +275,7 @@ func (r *WorkerRepo) ListWakeupsOnClosedThreads(ctx context.Context) ([]ports.Wo
 	return scanWorkerWakeupRows(rows)
 }
 
-func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit int) ([]ports.WorkerWakeupRow, error) {
+func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit int) ([]workerports.WakeupRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	if limit <= 0 {
 		limit = 100
@@ -300,10 +305,10 @@ func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit i
 	return scanWorkerWakeupRows(rows)
 }
 
-func scanWorkerWakeupRows(rows pgx.Rows) ([]ports.WorkerWakeupRow, error) {
-	var out []ports.WorkerWakeupRow
+func scanWorkerWakeupRows(rows pgx.Rows) ([]workerports.WakeupRow, error) {
+	var out []workerports.WakeupRow
 	for rows.Next() {
-		var w ports.WorkerWakeupRow
+		var w workerports.WakeupRow
 		if err := rows.Scan(
 			&w.ID, &w.ThreadID, &w.Number, &w.Body, &w.FirstFireAt,
 			&w.IntervalSeconds, &w.Days, &w.EndsAt, &w.NextFireAt,
@@ -404,7 +409,7 @@ func (r *WorkerRepo) StopWakeup(ctx context.Context, id int64, state, endReason 
 }
 
 // --- 2. Gateways ---
-func (r *WorkerRepo) ListGatewaysToWatch(ctx context.Context, horizon, since time.Time) ([]ports.WorkerGatewayRow, error) {
+func (r *WorkerRepo) ListGatewaysToWatch(ctx context.Context, horizon, since time.Time) ([]workerports.GatewayRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT g.id, g.thread_id, g.name, g.agent_id,
@@ -423,9 +428,9 @@ func (r *WorkerRepo) ListGatewaysToWatch(ctx context.Context, horizon, since tim
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerGatewayRow
+	var out []workerports.GatewayRow
 	for rows.Next() {
-		var g ports.WorkerGatewayRow
+		var g workerports.GatewayRow
 		if err := rows.Scan(
 			&g.ID, &g.ThreadID, &g.Name, &g.AgentID,
 			&g.CreatedAt, &g.ExpiresAt, &g.ActivatedAt,
@@ -466,7 +471,7 @@ func (r *WorkerRepo) GatewayNoticeAlreadyPosted(ctx context.Context, threadID, g
 }
 
 // --- 3. Secrets ---
-func (r *WorkerRepo) ListPendingSecrets(ctx context.Context) ([]ports.WorkerSecretCandidate, error) {
+func (r *WorkerRepo) ListPendingSecrets(ctx context.Context) ([]workerports.SecretCandidate, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT s.id, s.message_id, s.thread_id, s.expires_at,
@@ -487,9 +492,9 @@ func (r *WorkerRepo) ListPendingSecrets(ctx context.Context) ([]ports.WorkerSecr
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerSecretCandidate
+	var out []workerports.SecretCandidate
 	for rows.Next() {
-		var c ports.WorkerSecretCandidate
+		var c workerports.SecretCandidate
 		if err := rows.Scan(
 			&c.ID, &c.MessageID, &c.ThreadID, &c.ExpiresAt,
 			&c.MessageDeleted, &c.TotalCount, &c.ReceivedCount, &c.OpenPending,

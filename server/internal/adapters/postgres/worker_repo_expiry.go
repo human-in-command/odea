@@ -6,8 +6,10 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	workerports "odea/server/internal/ports/worker"
 )
+
+var _ workerports.SessionExpiryRepository = (*WorkerRepo)(nil)
 
 // Session expiry repository: idle-session expiration and thread removal.
 
@@ -17,7 +19,7 @@ func (r *WorkerRepo) ExpireIdleSessions(
 	defaultCutoff time.Time,
 	byAdapter map[string]time.Time,
 	now time.Time,
-) ([]ports.WorkerExpiredSession, error) {
+) ([]workerports.ExpiredSession, error) {
 	q := QuerierFromContext(ctx, r.pool)
 
 	// Load candidate open sessions whose last_seen_at is older than the most
@@ -44,7 +46,7 @@ func (r *WorkerRepo) ExpireIdleSessions(
 	}
 
 	type candidate struct {
-		sess       ports.WorkerExpiredSession
+		sess       workerports.ExpiredSession
 		adapter    string
 		lastSeenAt time.Time
 	}
@@ -66,7 +68,7 @@ func (r *WorkerRepo) ExpireIdleSessions(
 		return nil, err
 	}
 
-	var expired []ports.WorkerExpiredSession
+	var expired []workerports.ExpiredSession
 	for _, c := range cands {
 		cutoff := defaultCutoff
 		if custom, ok := byAdapter[c.adapter]; ok {
@@ -90,7 +92,7 @@ func (r *WorkerRepo) ExpireIdleSessions(
 	return expired, nil
 }
 
-func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess ports.WorkerExpiredSession, now time.Time) ([]int64, error) {
+func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess workerports.ExpiredSession, now time.Time) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var hibernated bool
 	if err := q.QueryRow(ctx, `

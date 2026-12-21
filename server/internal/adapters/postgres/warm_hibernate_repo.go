@@ -10,21 +10,16 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
+	workerports "odea/server/internal/ports/worker"
 )
 
 var (
-	_ ports.WarmHibernateWorkerRepository               = (*WorkerRepo)(nil)
+	_ workerports.WarmHibernateRepository               = (*WorkerRepo)(nil)
 	_ orchestrationports.WarmHibernateHandoffRepository = (*OrchestrationRepo)(nil)
 )
 
-// ListWarmHibernateCandidates returns all open non-human sessions belonging to
-// owners with warm_hibernate_enabled = TRUE along with their activity and
-// metric snapshot for pure domain evaluation.
-func (r *WorkerRepo) ListWarmHibernateCandidates(ctx context.Context) ([]ports.WarmHibernateCandidateRow, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
+const listWarmHibernateCandidatesSQL = `
 		SELECT s.id,
 		       u.id,
 		       u.login,
@@ -128,15 +123,22 @@ func (r *WorkerRepo) ListWarmHibernateCandidates(ctx context.Context) ([]ports.W
 		  AND ag.agent_type <> 'human'
 		  AND u.warm_hibernate_enabled = TRUE
 		ORDER BY s.id ASC
-	`)
+	`
+
+// ListWarmHibernateCandidates returns all open non-human sessions belonging to
+// owners with warm_hibernate_enabled = TRUE along with their activity and
+// metric snapshot for pure domain evaluation.
+func (r *WorkerRepo) ListWarmHibernateCandidates(ctx context.Context) ([]workerports.WarmHibernateCandidateRow, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, listWarmHibernateCandidatesSQL)
 	if err != nil {
 		return nil, fmt.Errorf("list warm hibernate candidates: %w", err)
 	}
 	defer rows.Close()
 
-	out := make([]ports.WarmHibernateCandidateRow, 0)
+	out := make([]workerports.WarmHibernateCandidateRow, 0)
 	for rows.Next() {
-		var row ports.WarmHibernateCandidateRow
+		var row workerports.WarmHibernateCandidateRow
 		if err := rows.Scan(
 			&row.SessionID,
 			&row.OwnerUserID,

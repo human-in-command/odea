@@ -18,11 +18,14 @@ import (
 	orchestrationapp "odea/server/internal/app/orchestration"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/app/shared"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
+	workerports "odea/server/internal/ports/worker"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testworker"
 )
 
 func startAuditTestPostgres(t *testing.T) *pgxpool.Pool {
@@ -91,11 +94,14 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 	// (2026-03-29 02:00 CET -> 03:00 CEST).
 	firstFri := time.Date(2026, 3, 27, 9, 0, 0, 0, paris).UTC() // 08:00 UTC (CET)
 	endsAt := time.Date(2026, 4, 10, 23, 59, 0, 0, paris).UTC()
-	row := ports.WorkerWakeupRow{
+	row := workerports.WakeupRow{
 		ID:          1,
 		FirstFireAt: firstFri,
 		Days:        "1,2,3,4,5",
 		EndsAt:      endsAt,
+	}
+	computeNextWakeupFire := func(w workerports.WakeupRow, now time.Time, loc *time.Location) *time.Time {
+		return domain.ComputeNextWakeupFire(w.FirstFireAt, w.IntervalSeconds, w.Days, w.EndsAt, now, loc)
 	}
 	next := computeNextWakeupFire(row, firstFri, paris)
 	if next == nil {
@@ -116,7 +122,7 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 	}
 
 	// 3. computeNextWakeupFire with ISO day 7 fires on Sunday.
-	sunRow := ports.WorkerWakeupRow{
+	sunRow := workerports.WakeupRow{
 		ID:          2,
 		FirstFireAt: time.Date(2026, 3, 22, 10, 0, 0, 0, paris).UTC(),
 		Days:        "7",
@@ -133,7 +139,7 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 
 	// 4. Fall-back DST transition (2026-10-25 CEST -> CET): Friday 09:00 CEST -> Monday 09:00 CET.
 	fallFri := time.Date(2026, 10, 23, 9, 0, 0, 0, paris).UTC() // 07:00 UTC (CEST)
-	fallRow := ports.WorkerWakeupRow{
+	fallRow := workerports.WakeupRow{
 		ID:          3,
 		FirstFireAt: fallFri,
 		Days:        "1,2,3,4,5",
@@ -150,7 +156,7 @@ func TestWakeupISOWeekdaysAndEuropeParisDST(t *testing.T) {
 }
 
 func TestDefaultSessionExpiry720Hours(t *testing.T) {
-	cfg := DefaultWorkerConfig()
+	cfg := workerapp.DefaultConfig()
 	if cfg.SessionExpireAfter != 720*time.Hour {
 		t.Fatalf("SessionExpireAfter = %s, want 720h", cfg.SessionExpireAfter)
 	}
@@ -420,7 +426,7 @@ func TestWithoutThreadWarnedAtSeparateFromEndPromptAtPostgres(t *testing.T) {
 	workerRepo := postgres.NewWorkerRepo(pool)
 	bus := &auditBus{}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	workerSvc := NewWorkerService(txMgr, workerRepo, bus, nil, clk, logger, DefaultWorkerConfig())
+	workerSvc := testworker.New(txMgr, workerRepo, bus, nil, clk, logger, workerapp.DefaultConfig())
 
 	var userID, machineID, agentID, sessionID, threadID int64
 	if err := pool.QueryRow(ctx, `

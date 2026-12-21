@@ -11,8 +11,10 @@ import (
 	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	sessionapp "odea/server/internal/app/session"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testworker"
 )
 
 func TestReadsFromPreservesHistoryWhileReceiptsPreventReplayPostgres(t *testing.T) {
@@ -637,7 +639,7 @@ func TestSweepAbandonsDoneLaunchWithoutSessionPostgres(t *testing.T) {
 	txMgr := postgres.NewTxManager(pool)
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	workerRepo := postgres.NewWorkerRepo(pool)
-	svc := NewWorkerService(txMgr, workerRepo, nil, nil, clk, nil, DefaultWorkerConfig())
+	svc := testworker.New(txMgr, workerRepo, nil, nil, clk, nil, workerapp.DefaultConfig())
 
 	// Two automatic relays whose launch action ends done without a session,
 	// with a declaration deadline far in the future: only the new rule can
@@ -670,7 +672,7 @@ func TestSweepAbandonsDoneLaunchWithoutSessionPostgres(t *testing.T) {
 			t.Fatalf("create auto handoff #%d: %v", i, err)
 		}
 
-		n, _, err := svc.sweepHandoffs(ctx, clk.Now())
+		n, err := svc.SweepHandoffs(ctx, clk.Now())
 		if err != nil {
 			t.Fatalf("sweep handoffs #%d: %v", i, err)
 		}

@@ -25,6 +25,7 @@ import (
 	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
 	sessionapp "odea/server/internal/app/session"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -37,7 +38,7 @@ type buildInfo struct {
 
 // buildHandler wires the HTTP handler and, when a database is configured,
 // the worker service. Without a database it only serves the health routes.
-func buildHandler(ctx, runCtx context.Context, cfg config, clk ports.Clock, logger *slog.Logger, cleanups *cleanupStack, build buildInfo) (http.Handler, *app.WorkerService, error) {
+func buildHandler(ctx, runCtx context.Context, cfg config, clk ports.Clock, logger *slog.Logger, cleanups *cleanupStack, build buildInfo) (http.Handler, *workerapp.Service, error) {
 	if cfg.DatabaseURL == "" {
 		return httpapi.NewRouter(httpapi.Dependencies{
 			Version:       build.version,
@@ -384,8 +385,8 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 
 // newWorkerConfig applies the configured overrides to the default worker
 // configuration.
-func newWorkerConfig(cfg config) app.WorkerConfig {
-	workerCfg := app.DefaultWorkerConfig()
+func newWorkerConfig(cfg config) workerapp.Config {
+	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = cfg.Location
 	if cfg.WorkerFastInterval > 0 {
 		workerCfg.FastInterval = cfg.WorkerFastInterval
@@ -404,16 +405,38 @@ func newWorkerConfig(cfg config) app.WorkerConfig {
 
 // workerParts groups the worker service with what the router also needs.
 type workerParts struct {
-	svc       *app.WorkerService
+	svc       *workerapp.Service
 	metrics   *httpx.Metrics
 	incidents *incidentsapp.Service
 }
 
 func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.Pool, repos repositories, svcs services, st stores) workerParts {
 	workerCfg := newWorkerConfig(cfg)
-	workerSvc := app.NewWorkerService(repos.txMgr, repos.worker, st.eventBus, st.ephemeral, clk, logger, workerCfg)
+	workerSvc := workerapp.NewService(repos.txMgr, workerapp.Stores{
+		Locks:              repos.worker,
+		ThreadOutputs:      repos.worker,
+		Wakeups:            repos.worker,
+		Gateways:           repos.worker,
+		Secrets:            repos.worker,
+		Actions:            repos.worker,
+		CreditRead:         repos.worker,
+		CreditArbitration:  repos.worker,
+		CreditRescue:       repos.worker,
+		ThreadlessSessions: repos.worker,
+		SilentLaunches:     repos.worker,
+		DeckFilings:        repos.worker,
+		WarmHibernate:      repos.worker,
+		ThreadFreshness:    repos.worker,
+		SessionExpiry:      repos.worker,
+		HandoffSweep:       repos.worker,
+		Cleanup:            repos.worker,
+		StuckSessions:      repos.worker,
+		ProjectMarks:       repos.worker,
+		ThreadZDR:          repos.worker,
+	}, st.eventBus, st.ephemeral, clk, logger, workerCfg)
 	workerSvc.SetWarmHibernateOrchestrator(svcs.orchestration)
 	workerSvc.SetExpiredHandoffRescuer(svcs.orchestration)
+	workerSvc.SetHandoffNoteReminderSweeper(svcs.orchestration)
 
 	metrics := httpx.NewMetrics(func() httpx.DBPoolStats {
 		if pool == nil {
@@ -429,14 +452,14 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 
 	incidentSvc := incidentsapp.NewService(repos.incident, clk, logger, metrics)
 	svcs.orchestration.SetIncidentService(incidentSvc)
-	stuckDetector := app.NewStuckSessionDetector(
+	stuckDetector := workerapp.NewStuckSessionDetector(
 		repos.worker,
 		repos.incident,
 		st.ephemeral,
 		clk,
 		logger,
 		metrics,
-		app.StuckSessionConfig{
+		workerapp.StuckSessionConfig{
 			Threshold: workerCfg.StuckSessionThreshold,
 		},
 	)
@@ -446,7 +469,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 
 // buildDatabaseHandler wires every dependency on the configured database and
 // returns the full API handler with the worker service.
-func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clock, logger *slog.Logger, cleanups *cleanupStack, build buildInfo) (http.Handler, *app.WorkerService, error) {
+func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clock, logger *slog.Logger, cleanups *cleanupStack, build buildInfo) (http.Handler, *workerapp.Service, error) {
 	pool, err := connectDatabase(ctx, cfg, logger, cleanups)
 	if err != nil {
 		return nil, nil, err

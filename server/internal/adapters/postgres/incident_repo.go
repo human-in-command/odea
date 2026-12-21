@@ -13,6 +13,7 @@ import (
 
 	"odea/server/internal/domain"
 	incidentports "odea/server/internal/ports/incidents"
+	workerports "odea/server/internal/ports/worker"
 )
 
 // IncidentRepo implements incidentports.IncidentRepository backed by PostgreSQL.
@@ -23,6 +24,7 @@ type IncidentRepo struct {
 var (
 	_ incidentports.IncidentRepository              = (*IncidentRepo)(nil)
 	_ incidentports.SessionScopedIncidentRepository = (*IncidentRepo)(nil)
+	_ workerports.IncidentStore                     = (*IncidentRepo)(nil)
 )
 
 // NewIncidentRepo constructs an IncidentRepo bound to pool.

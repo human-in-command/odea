@@ -22,9 +22,11 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testworker"
 )
 
 // hookBus runs a hook around each Subscribe, so that a test acts at a known
@@ -56,7 +58,7 @@ type w3Harness struct {
 	ownerUserID int64
 	machineID   int64
 	orch        *orchestrationapp.Service
-	worker      *app.WorkerService
+	worker      *workerapp.Service
 	eph         ports.EphemeralStore
 	bus         *hookBus
 }
@@ -116,7 +118,7 @@ func setupW3Harness(t *testing.T) *w3Harness {
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.SetSecretKeys(ring)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	workerSvc := app.NewWorkerService(tx, workerRepo, bus, eph, clk, logger, app.DefaultWorkerConfig())
+	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerapp.DefaultConfig())
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Version:          "test-w3",

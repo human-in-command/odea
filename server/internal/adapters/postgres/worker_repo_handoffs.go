@@ -9,14 +9,16 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	workerports "odea/server/internal/ports/worker"
 )
+
+var _ workerports.HandoffSweepRepository = (*WorkerRepo)(nil)
 
 // Handoff repository: orphan actions, live and abandoned handoffs, pending
 // ends and successor inventory.
 
 // --- 10. Sweeper: Orphan Actions ---
-func (r *WorkerRepo) ListOpenActions(ctx context.Context) ([]ports.WorkerOrphanAction, error) {
+func (r *WorkerRepo) ListOpenActions(ctx context.Context) ([]workerports.OrphanAction, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT a.id, a.type, a.state, a.target_session_id, a.target_installation_id,
@@ -38,9 +40,9 @@ func (r *WorkerRepo) ListOpenActions(ctx context.Context) ([]ports.WorkerOrphanA
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerOrphanAction
+	var out []workerports.OrphanAction
 	for rows.Next() {
-		var a ports.WorkerOrphanAction
+		var a workerports.OrphanAction
 		if err := rows.Scan(
 			&a.ID, &a.Type, &a.State, &a.TargetSessionID, &a.TargetInstallationID,
 			&a.OriginThreadID, &a.MachineName, &a.Parameters, &a.Result, &a.RequestedAt,
@@ -111,7 +113,7 @@ func (r *WorkerRepo) MarkHandoffEndFailedByAction(ctx context.Context, actionID 
 }
 
 // --- 11. Sweeper: Handoffs Expiration & Gentle End ---
-func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]ports.WorkerActiveHandoff, error) {
+func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]workerports.ActiveHandoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT h.id, h.session_id, h.agent_id, h.state,
@@ -129,9 +131,9 @@ func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]ports.WorkerActi
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerActiveHandoff
+	var out []workerports.ActiveHandoff
 	for rows.Next() {
-		var h ports.WorkerActiveHandoff
+		var h workerports.ActiveHandoff
 		if err := rows.Scan(
 			&h.ID, &h.SessionID, &h.AgentID, &h.State,
 			&h.ActionID, &h.ActionState, &h.ActionResult,
@@ -337,7 +339,7 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 	return nil
 }
 
-func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]ports.WorkerPendingHandoffEnd, error) {
+func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.PendingHandoffEnd, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT h.id, h.session_id, h.agent_id, a.machine_id,
@@ -423,9 +425,9 @@ func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]ports.Worker
 	}
 	defer rows.Close()
 
-	var out []ports.WorkerPendingHandoffEnd
+	var out []workerports.PendingHandoffEnd
 	for rows.Next() {
-		var p ports.WorkerPendingHandoffEnd
+		var p workerports.PendingHandoffEnd
 		if err := rows.Scan(
 			&p.ID, &p.SessionID, &p.AgentID, &p.MachineID,
 			&p.Adapter, &p.AgentType, &p.SessionKey,

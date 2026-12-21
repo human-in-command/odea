@@ -11,11 +11,12 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testworker"
 )
 
 type creditPauseEventBus struct {
@@ -213,12 +214,12 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 	// 2. System pause line deduplicated once per (thread_id, provider, reset_cycle)
 	// across multiple sessions and across WorkerService restarts (DB-backed via event_data).
 	clk.Set(now.Add(2 * time.Minute))
-	worker1 := app.NewWorkerService(txMgr, workerRepo, bus, nil, clk, logger, app.DefaultWorkerConfig())
+	worker1 := testworker.New(txMgr, workerRepo, bus, nil, clk, logger, workerapp.DefaultConfig())
 	if _, err := worker1.RunCreditFailoverTick(ctx); err != nil {
 		t.Fatalf("worker1.RunCreditFailoverTick: %v", err)
 	}
 	// Fresh WorkerService simulates a restart with empty in-memory state.
-	worker2 := app.NewWorkerService(txMgr, workerRepo, bus, nil, clk, logger, app.DefaultWorkerConfig())
+	worker2 := testworker.New(txMgr, workerRepo, bus, nil, clk, logger, workerapp.DefaultConfig())
 	if _, err := worker2.RunCreditFailoverTick(ctx); err != nil {
 		t.Fatalf("worker2.RunCreditFailoverTick: %v", err)
 	}
@@ -326,7 +327,7 @@ func TestCreditPauseResumeAndAntiCascadePG17(t *testing.T) {
 	}
 
 	bus.reset()
-	worker3 := app.NewWorkerService(txMgr, workerRepo, bus, nil, clk, logger, app.DefaultWorkerConfig())
+	worker3 := testworker.New(txMgr, workerRepo, bus, nil, clk, logger, workerapp.DefaultConfig())
 	clk.Set(reset2.Add(10 * time.Second))
 	if _, err := worker3.RunCreditFailoverTick(ctx); err != nil {
 		t.Fatalf("RunCreditFailoverTick (+10s): %v", err)
