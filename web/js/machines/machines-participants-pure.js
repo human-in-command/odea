@@ -16,7 +16,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 // (repository, tool, role and brief) and a sentence saying what will happen; "In the
 // thread": the chosen ones as chips. Here the grouping, the filter, the index of spawnable
 // repositories, the sentence and the footer summary; the labelling (names, tools) stays with
-// the window. Tests: tests/front/fenetre-673.test.mjs.
+// the window. Tests: tests/front/machines/participants-modal-doors.test.mjs.
 
 /** "3 sessions": the agreeing count (`tn`), in the interface language. */
 const s = (base, n) => tn(base, n);

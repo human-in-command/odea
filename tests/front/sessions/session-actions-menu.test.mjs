@@ -212,7 +212,7 @@ test('hibernated session: cause says "hibernée", never "terminée"', () => {
     handoff: { id: 3, state: 'hibernated' } }), tous);
   assert.match(item(veille, 'Ouvrir').aide, /hibernée, réveillée par un message/);
   assert.doesNotMatch(item(veille, 'Ouvrir').aide, /session terminée/);
-  // une session vraiment finie garde ses mots
+  // a truly ended session keeps its wording
   const finie = P.sessionItems(session({ ended_at: '2026-12-17T09:00:00Z' }), tous);
   assert.match(item(finie, 'Ouvrir').aide, /session terminée/);
 });
