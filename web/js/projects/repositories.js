@@ -17,8 +17,7 @@
 import { $, api, clear, errorBox, h } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel, unfilteredPath } from '../core/context-filter-pure.js';
-import { refreshSpaces } from '../core/context-filter.js';
-import { currentSpaces } from '../core/context-filter.js';
+import { currentSpaces, refreshSpaces } from '../core/context-filter.js';
 import {
   cardHeading,
   cardMachines,
@@ -230,6 +229,7 @@ async function setContextTags(repo, clickedKey) {
       inList.all_spaces = nextAll;
     }
     setFeedback('');
+    render();
     // Refresh header spaces and local counts from the server without optimistic state.
     await refreshSpaces();
     const refreshed = currentSpaces();
