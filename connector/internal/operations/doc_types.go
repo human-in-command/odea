@@ -3,34 +3,12 @@ package operations
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"strconv"
 	"strings"
+
+	"odea/shared/apiv3"
 )
-
-// laxString decodes JSON strings and numbers into a string, ignoring null or
-// unexpected types so a malformed sibling field never fails a read.
-type laxString string
-
-func (l *laxString) UnmarshalJSON(data []byte) error {
-	b := bytes.TrimSpace(data)
-	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
-		*l = ""
-		return nil
-	}
-	if b[0] == '"' {
-		var s string
-		if json.Unmarshal(b, &s) == nil {
-			*l = laxString(s)
-		}
-		return nil
-	}
-	if b[0] == '-' || (b[0] >= '0' && b[0] <= '9') {
-		*l = laxString(b)
-	}
-	return nil
-}
-
-func (l laxString) String() string { return string(l) }
 
 // strictInt decodes a strict JSON integer (no floats, booleans, or quoted
 // strings) without failing the enclosing struct on null or mismatched types.
@@ -40,26 +18,8 @@ type strictInt struct {
 }
 
 func (n *strictInt) UnmarshalJSON(data []byte) error {
-	b := bytes.TrimSpace(data)
-	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
-		n.val, n.ok = 0, false
-		return nil
-	}
-	if b[0] != '-' && (b[0] < '0' || b[0] > '9') {
-		n.val, n.ok = 0, false
-		return nil
-	}
-	raw := string(b)
-	if strings.ContainsAny(raw, ".eE") {
-		n.val, n.ok = 0, false
-		return nil
-	}
-	v, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil {
-		n.val, n.ok = 0, false
-		return nil
-	}
-	n.val, n.ok = v, true
+	v, ok := parseStrictInt(bytes.TrimSpace(data))
+	n.val, n.ok = v, ok
 	return nil
 }
 
@@ -79,28 +39,29 @@ func (n strictInt) String() string {
 	return strconv.FormatInt(n.val, 10)
 }
 
+// laxString decodes JSON strings and numbers into a string, ignoring null or
+// unexpected types so a malformed sibling field never fails a read.
+type laxString string
+
+func (l *laxString) UnmarshalJSON(data []byte) error {
+	if s, ok := unmarshalLaxString(bytes.TrimSpace(data)); ok {
+		*l = laxString(s)
+		return nil
+	}
+	b := bytes.TrimSpace(data)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
+		*l = ""
+	}
+	return nil
+}
+
+func (l laxString) String() string { return string(l) }
+
 // laxBool decodes a JSON boolean without failing on null or unexpected types.
 type laxBool bool
 
 func (b *laxBool) UnmarshalJSON(data []byte) error {
-	trimmed := bytes.TrimSpace(data)
-	if bytes.Equal(trimmed, []byte("true")) {
-		*b = true
-		return nil
-	}
-	*b = false
-	return nil
-}
-
-// presenceBool distinguishes an absent JSON field from a present false/null.
-type presenceBool struct {
-	set bool
-	val bool
-}
-
-func (b *presenceBool) UnmarshalJSON(data []byte) error {
-	b.set = true
-	b.val = bytes.Equal(bytes.TrimSpace(data), []byte("true"))
+	*b = laxBool(bytes.Equal(bytes.TrimSpace(data), []byte("true")))
 	return nil
 }
 
@@ -138,48 +99,240 @@ func (s *laxSlice[T]) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func unmarshalObjectOrAbsent[T any](data []byte, dst *T, absent *bool) error {
-	b := bytes.TrimSpace(data)
-	if len(b) == 0 || bytes.Equal(b, []byte("null")) || b[0] != '{' {
-		*absent = true
+func parseStrictInt(b []byte) (int64, bool) {
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
+		return 0, false
+	}
+	if b[0] != '-' && (b[0] < '0' || b[0] > '9') {
+		return 0, false
+	}
+	raw := string(b)
+	if strings.ContainsAny(raw, ".eE") {
+		return 0, false
+	}
+	v, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return v, true
+}
+
+func unmarshalLaxString(b []byte) (string, bool) {
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
+		return "", false
+	}
+	if b[0] == '"' {
+		var s string
+		if json.Unmarshal(b, &s) == nil {
+			return s, true
+		}
+		return "", false
+	}
+	if b[0] == '-' || (b[0] >= '0' && b[0] <= '9') {
+		return string(b), true
+	}
+	return "", false
+}
+
+var (
+	rawMsgType       = reflect.TypeFor[json.RawMessage]()
+	optionalTextType = reflect.TypeFor[apiv3.OptionalNull[string]]()
+)
+
+func decodeContentValue(r any, dst any) error {
+	if r == nil {
 		return nil
 	}
-	if json.Unmarshal(b, dst) != nil {
-		*absent = true
+	b := rawJSONBytes(r)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) || bytes.Equal(b, []byte("false")) ||
+		bytes.Equal(b, []byte("0")) || bytes.Equal(b, []byte(`""`)) || bytes.Equal(b, []byte("[]")) {
 		return nil
 	}
+	if b[0] != '{' {
+		return &OperationError{"AttributeError"}
+	}
+	if dst == nil {
+		return nil
+	}
+	if !hasNullArrayElement(b) && json.Unmarshal(b, dst) == nil {
+		return nil
+	}
+	rv := reflect.ValueOf(dst)
+	if rv.Kind() != reflect.Pointer || rv.IsNil() {
+		return nil
+	}
+	decodeContentField(b, rv.Elem())
 	return nil
 }
 
-type wireWho struct {
-	absent      bool
-	Handle      laxString `json:"handle"`
-	Name        laxString `json:"name"`
-	SessionCode laxString `json:"session_code"`
-	SessionRole laxString `json:"session_role"`
+func decodeContentField(trimmed []byte, rv reflect.Value) {
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		if rv.Type() == optionalTextType {
+			rv.Set(reflect.ValueOf(apiv3.OptNull[string]()))
+		}
+		return
+	}
+	switch rv.Type() {
+	case rawMsgType:
+		cp := make([]byte, len(trimmed))
+		copy(cp, trimmed)
+		rv.SetBytes(cp)
+		return
+	case optionalTextType:
+		if s, ok := unmarshalLaxString(trimmed); ok {
+			rv.Set(reflect.ValueOf(apiv3.OptValue(s)))
+		}
+		return
+	}
+	switch rv.Kind() {
+	case reflect.Pointer:
+		decodeContentPointer(trimmed, rv)
+	case reflect.Struct:
+		decodeContentStruct(trimmed, rv)
+	case reflect.Slice:
+		decodeContentSlice(trimmed, rv)
+	case reflect.Int, reflect.Int64:
+		if v, ok := parseStrictInt(trimmed); ok {
+			rv.SetInt(v)
+		}
+	case reflect.Bool:
+		rv.SetBool(bytes.Equal(trimmed, []byte("true")))
+	case reflect.String:
+		if s, ok := unmarshalLaxString(trimmed); ok {
+			rv.SetString(s)
+		}
+	}
 }
 
-func (w *wireWho) UnmarshalJSON(data []byte) error {
-	type rawWireWho wireWho
-	return unmarshalObjectOrAbsent(data, (*rawWireWho)(w), &w.absent)
+func decodeContentPointer(trimmed []byte, rv reflect.Value) {
+	elemType := rv.Type().Elem()
+	switch elemType.Kind() {
+	case reflect.Struct:
+		if elemType != optionalTextType && trimmed[0] != '{' {
+			return
+		}
+	case reflect.Int, reflect.Int64:
+		if _, ok := parseStrictInt(trimmed); !ok {
+			return
+		}
+	case reflect.Bool:
+		if !bytes.Equal(trimmed, []byte("true")) && !bytes.Equal(trimmed, []byte("false")) {
+			return
+		}
+	case reflect.String:
+		if _, ok := unmarshalLaxString(trimmed); !ok {
+			return
+		}
+	}
+	elem := reflect.New(elemType)
+	decodeContentField(trimmed, elem.Elem())
+	rv.Set(elem)
 }
 
-func formatWho(w *wireWho) string {
-	if w == nil || w.absent {
+func decodeContentStruct(trimmed []byte, rv reflect.Value) {
+	if trimmed[0] != '{' {
+		return
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(trimmed, &obj) != nil {
+		return
+	}
+	decodeContentStructMap(obj, rv)
+}
+
+func decodeContentStructMap(obj map[string]json.RawMessage, rv reflect.Value) {
+	rt := rv.Type()
+	for i := 0; i < rt.NumField(); i++ {
+		sf := rt.Field(i)
+		name := strings.Split(sf.Tag.Get("json"), ",")[0]
+		if sf.Anonymous && name == "" && sf.Type.Kind() == reflect.Struct {
+			decodeContentStructMap(obj, rv.Field(i))
+			continue
+		}
+		if name != "" && name != "-" {
+			if rawField, ok := obj[name]; ok {
+				decodeContentField(bytes.TrimSpace(rawField), rv.Field(i))
+			}
+		}
+	}
+}
+
+func decodeContentSlice(trimmed []byte, rv reflect.Value) {
+	if trimmed[0] != '[' {
+		return
+	}
+	var elems []json.RawMessage
+	if json.Unmarshal(trimmed, &elems) != nil {
+		return
+	}
+	elemType := rv.Type().Elem()
+	isStruct := elemType.Kind() == reflect.Struct
+	isInt := elemType.Kind() == reflect.Int || elemType.Kind() == reflect.Int64
+	slice := reflect.MakeSlice(rv.Type(), 0, len(elems))
+	for _, el := range elems {
+		elTrim := bytes.TrimSpace(el)
+		if len(elTrim) == 0 || bytes.Equal(elTrim, []byte("null")) {
+			continue
+		}
+		if isStruct && elTrim[0] != '{' {
+			continue
+		}
+		if isInt {
+			if _, ok := parseStrictInt(elTrim); !ok {
+				continue
+			}
+		}
+		elemVal := reflect.New(elemType).Elem()
+		decodeContentField(elTrim, elemVal)
+		slice = reflect.Append(slice, elemVal)
+	}
+	rv.Set(slice)
+}
+
+func decodeFieldFromRaw[T any](raw any, key string) T {
+	var zero T
+	b := rawJSONBytes(raw)
+	if len(b) == 0 || b[0] != '{' {
+		return zero
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(b, &obj) != nil {
+		return zero
+	}
+	rawField, ok := obj[key]
+	if !ok {
+		return zero
+	}
+	valTrim := bytes.TrimSpace(rawField)
+	if len(valTrim) == 0 || bytes.Equal(valTrim, []byte("null")) {
+		return zero
+	}
+	var dst T
+	rv := reflect.ValueOf(&dst).Elem()
+	decodeContentField(valTrim, rv)
+	return dst
+}
+
+func actorPresent(a apiv3.ActorIdentity) bool {
+	return a.Name != "" || derefStr(a.Handle) != "" || derefStr(a.SessionCode) != "" || a.SessionRole != ""
+}
+
+func formatWho(w apiv3.ActorIdentity) string {
+	if !actorPresent(w) {
 		return "Odea"
 	}
-	h := w.Handle.String()
+	h := derefStr(w.Handle)
 	if h == "" {
-		h = w.Name.String()
+		h = w.Name
 	}
 	if h == "" {
 		h = "?"
 	}
-	if code := w.SessionCode.String(); code != "" {
+	if code := derefStr(w.SessionCode); code != "" {
 		h += "#" + code
 	}
-	if role := w.SessionRole.String(); role != "" {
-		return h + " \"" + role + "\""
+	if w.SessionRole != "" {
+		return h + " \"" + w.SessionRole + "\""
 	}
 	return h
 }
@@ -221,226 +374,29 @@ func marshalChoicesWire(choices []docChoice) string {
 	return b.String()
 }
 
-type docChoiceResp struct {
-	Key    laxString `json:"key"`
-	Label  laxString `json:"label"`
-	Resume laxBool   `json:"resume"`
-}
-
-type attachmentInfo struct {
-	absent  bool
-	ID      strictInt `json:"id"`
-	Name    laxString `json:"name"`
-	Type    laxString `json:"type"`
-	Size    strictInt `json:"size"`
-	Deleted laxBool   `json:"deleted"`
-}
-
-func (a *attachmentInfo) present() bool { return a != nil && !a.absent }
-
-func (a *attachmentInfo) UnmarshalJSON(data []byte) error {
-	type rawAttachmentInfo attachmentInfo
-	return unmarshalObjectOrAbsent(data, (*rawAttachmentInfo)(a), &a.absent)
-}
-
-type remarkItem struct {
-	absent      bool
-	ID          strictInt       `json:"id"`
-	By          *wireWho        `json:"by"`
-	At          laxString       `json:"at"`
-	ResolvedAt  json.RawMessage `json:"resolved_at"`
-	Anchor      json.RawMessage `json:"anchor"`
-	AnchorState laxString       `json:"anchor_state"`
-	Body        laxString       `json:"body"`
-}
-
-func (r *remarkItem) present() bool { return r != nil && !r.absent }
-
-func (r *remarkItem) UnmarshalJSON(data []byte) error {
-	type rawRemarkItem remarkItem
-	return unmarshalObjectOrAbsent(data, (*rawRemarkItem)(r), &r.absent)
-}
-
 type remarkAnchor struct {
-	Quote laxString `json:"quote"`
+	Quote string `json:"quote"`
 }
 
-type blockPayload struct {
-	absent        bool
-	ID            strictInt               `json:"id"`
-	DocumentID    strictInt               `json:"document_id"`
-	Position      strictInt               `json:"position"`
-	Version       strictInt               `json:"version"`
-	Type          laxString               `json:"type"`
-	Heading       laxString               `json:"heading"`
-	Description   laxString               `json:"description"`
-	Content       laxString               `json:"content"`
-	Caption       laxString               `json:"caption"`
-	Status        laxString               `json:"status"`
-	Archived      laxBool                 `json:"archived"`
-	HeadingOnly   laxBool                 `json:"heading_only"`
-	Beside        laxBool                 `json:"beside"`
-	Panel         json.RawMessage         `json:"panel"`
-	Owner         *wireWho                `json:"owner"`
-	ModifiedBy    *wireWho                `json:"modified_by"`
-	ModifiedAt    laxString               `json:"modified_at"`
-	Attachment    *attachmentInfo         `json:"attachment"`
-	Choices       laxSlice[docChoiceResp] `json:"choices"`
-	Remarks       laxSlice[remarkItem]    `json:"remarks"`
-	OpenProposals laxSlice[strictInt]     `json:"open_proposals"`
-	Round         strictInt               `json:"round"`
+// legacyRemarkExtras captures fields emitted only by older servers on remark
+// creation responses (scalar woken string or reminder object).
+type legacyRemarkExtras struct {
+	woken    string
+	reminder string
+	already  bool
 }
 
-func (b *blockPayload) present() bool { return b != nil && !b.absent }
-
-func (b *blockPayload) UnmarshalJSON(data []byte) error {
-	type rawBlockPayload blockPayload
-	return unmarshalObjectOrAbsent(data, (*rawBlockPayload)(b), &b.absent)
-}
-
-type attachedThreadItem struct {
-	ThreadID      strictInt `json:"thread_id"`
-	ThreadSubject laxString `json:"thread_subject"`
-	AccessMode    laxString `json:"access_mode"`
-}
-
-type deckPayload struct {
-	ID                  strictInt                    `json:"id"`
-	Title               laxString                    `json:"title"`
-	State               laxString                    `json:"state"`
-	Nature              laxString                    `json:"nature"`
-	Round               strictInt                    `json:"round"`
-	BlockCount          strictInt                    `json:"block_count"`
-	Owner               *wireWho                     `json:"owner"`
-	ArchivedAt          laxString                    `json:"archived_at"`
-	ArchivedBy          laxString                    `json:"archived_by"`
-	PinnedAt            laxString                    `json:"pinned_at"`
-	ModifiedAt          laxString                    `json:"modified_at"`
-	Display             laxString                    `json:"display"`
-	Audience            laxString                    `json:"audience,omitempty"`
-	AudienceHuman       laxString                    `json:"audience_human,omitempty"`
-	AudienceReason      laxString                    `json:"audience_reason,omitempty"`
-	HumanState          json.RawMessage              `json:"human_state,omitempty"`
-	IsOrigin            presenceBool                 `json:"is_origin"`
-	OriginThreadID      strictInt                    `json:"origin_thread_id"`
-	OriginThreadSubject laxString                    `json:"origin_thread_subject"`
-	AccessMode          laxString                    `json:"access_mode"`
-	EffectiveAccessMode laxString                    `json:"effective_access_mode"`
-	AttachedCount       strictInt                    `json:"attached_count"`
-	AttachedThreads     laxSlice[attachedThreadItem] `json:"attached_threads"`
-	GlobalRemarks       laxSlice[remarkItem]         `json:"global_remarks"`
-	Blocks              laxSlice[blockPayload]       `json:"blocks"`
-	LegacyDocumentID    strictInt                    `json:"legacy_document_id"`
-}
-
-type deckListResp struct {
-	Items laxSlice[deckPayload] `json:"items"`
-}
-
-type documentItem struct {
-	ID             strictInt       `json:"id"`
-	Title          laxString       `json:"title"`
-	Author         *wireWho        `json:"author"`
-	CreatedAt      laxString       `json:"created_at"`
-	Version        strictInt       `json:"version"`
-	Content        laxString       `json:"content"`
-	Display        laxString       `json:"display"`
-	ArchivedAt     laxString       `json:"archived_at"`
-	PinnedAt       laxString       `json:"pinned_at"`
-	Unchanged      laxBool         `json:"unchanged"`
-	Audience       laxString       `json:"audience,omitempty"`
-	AudienceHuman  laxString       `json:"audience_human,omitempty"`
-	AudienceReason laxString       `json:"audience_reason,omitempty"`
-	HumanState     json.RawMessage `json:"human_state,omitempty"`
-}
-
-type documentListResp struct {
-	Items laxSlice[documentItem] `json:"items"`
-}
-
-type docAttachResp struct {
-	DocumentID          strictInt `json:"document_id"`
-	DeckID              strictInt `json:"deck_id"`
-	Title               laxString `json:"title"`
-	Already             laxBool   `json:"already"`
-	OriginThreadID      strictInt `json:"origin_thread_id"`
-	AccessMode          laxString `json:"access_mode"`
-	EffectiveAccessMode laxString `json:"effective_access_mode"`
-}
-
-type docReadyResp struct {
-	Round strictInt `json:"round"`
-}
-
-type blockRemarkReminder struct {
-	absent bool
-	Text   laxString `json:"text"`
-}
-
-func (r *blockRemarkReminder) present() bool { return r != nil && !r.absent }
-
-func (r *blockRemarkReminder) UnmarshalJSON(data []byte) error {
-	type rawBlockRemarkReminder blockRemarkReminder
-	return unmarshalObjectOrAbsent(data, (*rawBlockRemarkReminder)(r), &r.absent)
-}
-
-type blockRemarkResp struct {
-	Remark        *remarkItem          `json:"remark"`
-	BlockID       strictInt            `json:"block_id"`
-	AnchorResumed laxBool              `json:"anchor_resumed"`
-	Woken         laxString            `json:"woken"`
-	Reminder      *blockRemarkReminder `json:"reminder"`
-	Already       laxBool              `json:"already"`
-}
-
-type blockFileLine struct {
-	absent  bool
-	ID      strictInt `json:"id"`
-	Grouped laxBool   `json:"grouped"`
-}
-
-func (l *blockFileLine) present() bool { return l != nil && !l.absent }
-
-func (l *blockFileLine) UnmarshalJSON(data []byte) error {
-	type rawBlockFileLine blockFileLine
-	return unmarshalObjectOrAbsent(data, (*rawBlockFileLine)(l), &l.absent)
-}
-
-type blockFileResp struct {
-	Round strictInt      `json:"round"`
-	Block *blockPayload  `json:"block"`
-	Line  *blockFileLine `json:"line"`
-}
-
-type blockVersionItem struct {
-	Version    strictInt `json:"version"`
-	Operation  laxString `json:"operation"`
-	By         *wireWho  `json:"by"`
-	At         laxString `json:"at"`
-	Position   strictInt `json:"position"`
-	Archived   laxBool   `json:"archived"`
-	Status     laxString `json:"status"`
-	Proposal   strictInt `json:"proposal"`
-	Content    laxString `json:"content"`
-	Attachment strictInt `json:"attachment"`
-	PieceID    strictInt `json:"piece_id"`
-	Caption    laxString `json:"caption"`
-}
-
-type blockVersionsResp struct {
-	Block    *blockPayload              `json:"block"`
-	Versions laxSlice[blockVersionItem] `json:"versions"`
-	Items    laxSlice[blockVersionItem] `json:"items"`
-}
-
-type uploadAttachmentResp struct {
-	Attachment *attachmentInfo `json:"attachment"`
-	ID         strictInt       `json:"id"`
-}
-
-type fileActionResp struct {
-	Already laxBool   `json:"already"`
-	Name    laxString `json:"name"`
+func decodeLegacyRemarkExtras(raw any) legacyRemarkExtras {
+	var out legacyRemarkExtras
+	out.woken = decodeFieldFromRaw[string](raw, "woken")
+	out.already = decodeFieldFromRaw[bool](raw, "already")
+	type reminderObj struct {
+		Text string `json:"text"`
+	}
+	if rem := decodeFieldFromRaw[*reminderObj](raw, "reminder"); rem != nil {
+		out.reminder = rem.Text
+	}
+	return out
 }
 
 type versionRequest struct {

@@ -6,19 +6,10 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// attachmentArchiveResponse is an attachment after an archive or restore call.
-// Fields follow the sorted JSON names, the order the former map encoder used.
-type attachmentArchiveResponse struct {
-	Already    bool    `json:"already"`
-	Archived   bool    `json:"archived"`
-	ArchivedAt *string `json:"archived_at"`
-	ArchivedBy *string `json:"archived_by"`
-	ID         int64   `json:"id"`
-	Name       string  `json:"name"`
-	ThreadID   int64   `json:"thread_id"`
-}
+type attachmentArchiveResponse = apiv3.AttachmentArchiveResponse
 
 func (h *Handler) HandleArchiveAttachment(w http.ResponseWriter, r *http.Request) {
 	h.handleAttachmentArchiveToggle(w, r, true)

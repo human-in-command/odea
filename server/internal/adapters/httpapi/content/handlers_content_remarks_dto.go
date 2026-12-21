@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // Wire shapes of the remark routes. Fields follow the sorted JSON names, the
@@ -71,21 +72,9 @@ type globalRemarkCreatedResponse struct {
 	Woken      []string             `json:"woken"`
 }
 
-// blockRemarkCreatedResponse is POST .../blocks/{id}/remarks. anchor_resumed and
-// replies_to are present only on a reply.
-type blockRemarkCreatedResponse struct {
-	AnchorResumed *bool          `json:"anchor_resumed,omitempty"`
-	BlockID       int64          `json:"block_id"`
-	Remark        remarkResponse `json:"remark"`
-	RepliesTo     *int64         `json:"replies_to,omitempty"`
-	Woken         []string       `json:"woken"`
-}
+type blockRemarkCreatedResponse = apiv3.BlockRemarkCreatedResponse
 
-// remarkResolutionResponse is POST .../remarks/{id}/resolve and /reopen.
-type remarkResolutionResponse struct {
-	Already bool           `json:"already"`
-	Remark  remarkResponse `json:"remark"`
-}
+type remarkResolutionResponse = apiv3.RemarkResolutionResponse
 
 func remarkToJSON(rm domain.BlockRemark) remarkResponse {
 	return remarkToJSONWithBlockContext(rm, 0, "")

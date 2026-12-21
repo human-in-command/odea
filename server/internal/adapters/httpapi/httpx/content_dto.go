@@ -1,113 +1,29 @@
 package httpx
 
 import (
-	"encoding/json"
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// DeckChoiceResponse is one choice offered by a panel of the deck.
-type DeckChoiceResponse struct {
-	Key    string `json:"key"`
-	Label  string `json:"label"`
-	Resume bool   `json:"resume"`
-}
+// DeckChoiceResponse aliases apiv3.DeckChoice.
+type DeckChoiceResponse = apiv3.DeckChoice
 
-// BlockAttachmentResponse is the attachment object of a block. A block whose
-// attachment row is gone keeps the id with a deleted placeholder.
-type BlockAttachmentResponse struct {
-	Deleted bool   `json:"deleted"`
-	ID      int64  `json:"id"`
-	Name    string `json:"name"`
-	Size    int64  `json:"size"`
-	Type    string `json:"type"`
-}
+// BlockAttachmentResponse aliases apiv3.BlockAttachment.
+type BlockAttachmentResponse = apiv3.BlockAttachment
 
-// BlockPreviousVerdictResponse is the verdict a superseded version carried,
-// surfaced while the current version is still undecided.
-type BlockPreviousVerdictResponse struct {
-	// exception: previous verdict status is a deck-authored choice key (open list).
-	Status  string `json:"status"`
-	Version int    `json:"version"`
-}
+// BlockPreviousVerdictResponse aliases apiv3.BlockPreviousVerdict.
+type BlockPreviousVerdictResponse = apiv3.BlockPreviousVerdict
 
-// RemarkResponse is the remark wire shape, on a deck and inside a block.
-// anchor is the remark's own JSON, returned as stored (storedJSON).
-// secret_like is always empty: remarks are not scanned for secrets.
-type RemarkResponse struct {
-	Anchor        json.RawMessage           `json:"anchor"`
-	AnchorState   *domain.RemarkAnchorState `json:"anchor_state"`
-	AnchorVersion *int                      `json:"anchor_version"`
-	At            string                    `json:"at"`
-	Author        ActorIdentityResponse     `json:"author"`
-	Block         *int64                    `json:"block"`
-	BlockID       *int64                    `json:"block_id"`
-	Body          string                    `json:"body"`
-	By            ActorIdentityResponse     `json:"by"`
-	CreatedAt     string                    `json:"created_at"`
-	ID            int64                     `json:"id"`
-	ReplyTo       *int64                    `json:"reply_to"`
-	ResolvedAt    *string                   `json:"resolved_at"`
-	ResolvedBy    *string                   `json:"resolved_by"`
-	Round         int                       `json:"round"`
-	SecretLike    []string                  `json:"secret_like"`
-}
+// RemarkResponse aliases apiv3.RemarkResponse.
+type RemarkResponse = apiv3.RemarkResponse
 
-// BlockResponse is the block wire shape, shared by the deck, the block
-// handlers and the UI. Fields are declared in the order of their JSON names,
-// which is the order encoding/json gave the former map (keys sorted).
-// previous_content and previous_verdict are set afterwards by
-// EnrichBlocksWithPreviousVerdicts, and only when a superseded version exists.
-// secret_like is always empty: blocks are not scanned for secrets.
-type BlockResponse struct {
-	Archived        bool                          `json:"archived"`
-	ArchivedAt      *string                       `json:"archived_at"`
-	Attachment      *BlockAttachmentResponse      `json:"attachment"`
-	Author          ActorIdentityResponse         `json:"author"`
-	Beside          *bool                         `json:"beside"`
-	Caption         *string                       `json:"caption"`
-	Choices         []DeckChoiceResponse          `json:"choices"`
-	Content         *string                       `json:"content"`
-	CreatedAt       string                        `json:"created_at"`
-	DeckID          int64                         `json:"deck_id"`
-	Description     *string                       `json:"description"`
-	DocumentID      int64                         `json:"document_id"`
-	Heading         *string                       `json:"heading"`
-	HeadingOnly     bool                          `json:"heading_only"`
-	ID              int64                         `json:"id"`
-	ModifiedAt      string                        `json:"modified_at"`
-	ModifiedBy      ActorIdentityResponse         `json:"modified_by"`
-	OpenProposals   []int64                       `json:"open_proposals"`
-	Owner           ActorIdentityResponse         `json:"owner"`
-	Panel           *int64                        `json:"panel"`
-	Position        int                           `json:"position"`
-	PreviousContent *string                       `json:"previous_content,omitempty"`
-	PreviousVerdict *BlockPreviousVerdictResponse `json:"previous_verdict,omitempty"`
-	Remarks         []RemarkResponse              `json:"remarks"`
-	Round           int                           `json:"round"`
-	SecretLike      []string                      `json:"secret_like"`
-	Section         *int64                        `json:"section"`
-	// exception: block status is a deck-authored choice key (open list), not a closed list.
-	Status   *string          `json:"status"`
-	ThreadID int64            `json:"thread_id"`
-	Title    *string          `json:"title"`
-	Type     domain.BlockType `json:"type"`
-	Version  int              `json:"version"`
-}
+// BlockResponse aliases apiv3.BlockResponse.
+type BlockResponse = apiv3.BlockResponse
 
-// DeckThreadLinkResponse is one thread the deck is attached to, besides its origin.
-type DeckThreadLinkResponse struct {
-	ThreadID      int64                 `json:"thread_id"`
-	ThreadSubject string                `json:"thread_subject"`
-	ThreadState   domain.ThreadState    `json:"thread_state"`
-	IsOrigin      bool                  `json:"is_origin"`
-	AccessMode    domain.DeckAccessMode `json:"access_mode"`
-	Pinned        bool                  `json:"pinned"`
-	PinnedAt      *string               `json:"pinned_at"`
-	PinnedBy      *string               `json:"pinned_by"`
-	AttachedAt    string                `json:"attached_at"`
-}
+// DeckThreadLinkResponse aliases apiv3.DeckThreadLinkResponse.
+type DeckThreadLinkResponse = apiv3.DeckThreadLinkResponse
 
 // DeckThreadLinkToJSON converts a deck thread link to its wire DTO.
 func DeckThreadLinkToJSON(l domain.DeckThreadLink) DeckThreadLinkResponse {

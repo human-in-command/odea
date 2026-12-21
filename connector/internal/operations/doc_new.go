@@ -3,8 +3,11 @@ package operations
 import (
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode"
+
+	"odea/shared/apiv3"
 )
 
 // -- choice parsing --
@@ -161,12 +164,12 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 		state = "ready"
 	}
 	body := createDeckRequest{Title: title, State: state, Audience: audience}
-	var r deckPayload
+	var r apiv3.DeckResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	docID := r.ID.String()
+	docID := strconv.FormatInt(r.ID, 10)
 	added, err := g.depositPanels(thread, docID, panel)
 	if err != nil {
 		return Output{}, err
@@ -179,7 +182,7 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 		}
 		state = "ready"
 	}
-	line := "ok doc #" + docID + " \"" + OneLine(r.Title.String(), 100) + "\" · " + state
+	line := "ok doc #" + docID + " \"" + OneLine(r.Title, 100) + "\" · " + state
 	if len(added.labels) > 0 {
 		line += " · added " + strings.Join(added.labels, ", ")
 	}

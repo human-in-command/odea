@@ -34,7 +34,7 @@ func (g *Operations) documents(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	var r documentListResp
+	var r apiv3.DocumentListResponse
 	raw, err := g.getTyped("/api/v3/threads/"+a.String("thread")+"/documents"+Q(Param{"limit", 200}, Param{"archived", zeroArchives(a)}), &r)
 	if err != nil {
 		return Output{}, err
@@ -42,13 +42,15 @@ func (g *Operations) documents(a A, _ *string) (Output, error) {
 	var pins, others []string
 	for i := range r.Items {
 		d := &r.Items[i]
-		pyD := toPyJSONObject(d)
-		if !audienceGuard(pyD, filter) {
+		aud := audienceFromDocListItem(d)
+		if !audienceGuard(aud, filter) {
 			continue
 		}
-		line := "#" + d.ID.String() + " \"" + OneLine(d.Title.String(), 100) + "\"" + archiveMarkText(d.ArchivedAt.String()) + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) + " · " +
-			formatWho(d.Author) + " · " + HM(d.CreatedAt.String()) + versionMarkVal(d.Version, 2) + audienceMark(pyD) + humanStateMark(pyD)
-		if d.ArchivedAt.String() == "" && d.PinnedAt.String() != "" {
+		archivedAt := derefStr(d.ArchivedAt)
+		pinnedAt := derefStr(d.PinnedAt)
+		line := "#" + strconv.FormatInt(d.ID, 10) + " \"" + OneLine(d.Title, 100) + "\"" + archiveMarkText(archivedAt) + pinMarkText(archivedAt, pinnedAt) + " · " +
+			formatWho(d.Author) + " · " + HM(d.CreatedAt) + versionMarkVal(d.Version, 2) + audienceMark(aud) + humanStateMark(&d.HumanState)
+		if archivedAt == "" && pinnedAt != "" {
 			pins = append(pins, line)
 		} else {
 			others = append(others, line)
@@ -63,21 +65,21 @@ func (g *Operations) documents(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) resolveLegacyDocumentDeck(thread, legacyDocID string) (string, error) {
-	var r deckListResp
+	var r apiv3.DeckListResponse
 	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", 200}), &r); err != nil {
 		return "", err
 	}
 	for i := range r.Items {
 		d := &r.Items[i]
-		if d.LegacyDocumentID.String() != "" && d.LegacyDocumentID.String() == legacyDocID {
-			return d.ID.String(), nil
+		if d.LegacyDocumentID != nil && strconv.FormatInt(*d.LegacyDocumentID, 10) == legacyDocID {
+			return strconv.FormatInt(d.ID, 10), nil
 		}
 	}
 	return "", nil
 }
 
 func (g *Operations) document(a A, _ *string) (Output, error) {
-	var d documentItem
+	var d apiv3.DocumentDetailResponse
 	raw, err := g.getTyped("/api/v3/threads/"+a.String("thread")+"/documents/"+a.String("d"), &d)
 	if err != nil {
 		var ra *api.Refusal
@@ -88,9 +90,14 @@ func (g *Operations) document(a A, _ *string) (Output, error) {
 		}
 		return Output{}, err
 	}
-	pyD := toPyJSONObject(&d)
-	return Output{Text: "# " + d.Title.String() + " (document #" + d.ID.String() + versionMarkVal(d.Version, 1) + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) + " · " + formatWho(d.Author) + " · " +
-		HM(d.CreatedAt.String()) + audienceMark(pyD) + humanStateMark(pyD) + ")\n" + d.Content.String(), Raw: raw}, nil
+	archivedAt := derefStr(d.ArchivedAt)
+	pinnedAt := derefStr(d.PinnedAt)
+	var hs *apiv3.DocumentHumanState
+	if d.HumanState.State != "" {
+		hs = &d.HumanState
+	}
+	return Output{Text: "# " + d.Title + " (document #" + strconv.FormatInt(d.ID, 10) + versionMarkVal(d.Version, 1) + pinMarkText(archivedAt, pinnedAt) + " · " + formatWho(d.Author) + " · " +
+		HM(d.CreatedAt) + audienceMark(audienceFromDoc(&d.DocumentResponse, raw)) + humanStateMark(hs) + ")\n" + derefStr(d.Content), Raw: raw}, nil
 }
 
 func (g *Operations) deposit(a A, text *string) (Output, error) {
@@ -123,13 +130,14 @@ func (g *Operations) deposit(a A, text *string) (Output, error) {
 	if a.Bool("pin") {
 		body.Pinned = true
 	}
-	var r documentItem
+	var r apiv3.DocumentResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.String("thread")+"/documents"+Q(Param{"allow_secret_like", p}), body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok document #" + r.ID.String() + " \"" + OneLine(r.Title.String(), 100) + "\"" +
-		large(r.Display.String()) + pinMarkText(r.ArchivedAt.String(), r.PinnedAt.String()) + " · thread " + a.String("thread") + afterChoices(toPyJSONObject(&r)), Raw: raw}, nil
+	disp := decodeFieldFromRaw[string](raw, "display")
+	return Output{Text: "ok document #" + strconv.FormatInt(r.ID, 10) + " \"" + OneLine(r.Title, 100) + "\"" +
+		large(disp) + pinMarkText(derefStr(r.ArchivedAt), derefStr(r.PinnedAt)) + " · thread " + a.String("thread") + afterChoices(audienceFromDoc(&r, raw)), Raw: raw}, nil
 }
 
 // replace: odea deposit --replaces <d> — a new version of document <d>,
@@ -154,7 +162,7 @@ func (g *Operations) replace(a A, text *string) (Output, error) {
 	if a.Bool("pin") {
 		body.Pinned = true
 	}
-	var r documentItem
+	var r apiv3.DocumentReplaceResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.String("thread")+"/documents/"+a.String("replaces")+"/version", body, &r)
 	if err != nil {
 		var ra *api.Refusal
@@ -165,14 +173,14 @@ func (g *Operations) replace(a A, text *string) (Output, error) {
 		}
 		return Output{}, err
 	}
-	output := "ok document #" + r.ID.String() + " v" + r.Version.String() + pinMarkText(r.ArchivedAt.String(), r.PinnedAt.String()) + " · thread " + a.String("thread")
+	output := "ok document #" + strconv.FormatInt(r.ID, 10) + " v" + strconv.Itoa(r.Version) + pinMarkText(derefStr(r.ArchivedAt), derefStr(r.PinnedAt)) + " · thread " + a.String("thread")
 	if r.Unchanged {
 		return Output{Text: output + " · unchanged (same title, same text: nothing written)", Raw: raw}, nil
 	}
-	switch r.Audience.String() {
-	case "human":
-		output += " (" + humanName(toPyJSONObject(&r)) + " will see it modified)"
-	case "agents":
+	switch r.Audience {
+	case apiv3.DocumentAudienceHuman:
+		output += " (" + humanName(audienceFromDoc(&r.DocumentResponse, raw)) + " will see it modified)"
+	case apiv3.DocumentAudienceAgents:
 		output += " (agent note)"
 	}
 	return Output{Text: output, Raw: raw}, nil
@@ -181,12 +189,11 @@ func (g *Operations) replace(a A, text *string) (Output, error) {
 // versionMarkVal: "· v3" when the document is at version `since` or later (a
 // list does not say v1, reading a document does); nothing without a version
 // (an older server).
-func versionMarkVal(v strictInt, since int) string {
-	n, ok := v.Int()
-	if !ok || n < since {
+func versionMarkVal(v int, since int) string {
+	if v < since {
 		return ""
 	}
-	return " · v" + strconv.Itoa(n)
+	return " · v" + strconv.Itoa(v)
 }
 
 // -- display --
@@ -257,17 +264,17 @@ func (g *Operations) restoreDoc(a A, _ *string) (Output, error) {
 
 func (g *Operations) setArchive(a A, action string) (Output, error) {
 	path := archivePath(a)
-	var before documentItem
+	var before apiv3.DocumentResponse
 	if _, err := g.getTyped(path, &before); err != nil {
 		return Output{}, err
 	}
-	already := before.ArchivedAt.String() != ""
-	var r documentItem
+	already := derefStr(before.ArchivedAt) != ""
+	var r apiv3.DocumentResponse
 	raw, err := g.sendTyped("POST", path+"/"+routeAction[action], nil, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	title := OneLine(r.Title.String(), 100)
+	title := OneLine(r.Title, 100)
 	switch {
 	case action == "archiver" && already:
 		return Output{Text: "already archived", Raw: raw}, nil
@@ -304,17 +311,17 @@ func (g *Operations) unpinDoc(a A, _ *string) (Output, error) {
 
 func (g *Operations) setPin(a A, action string) (Output, error) {
 	path := archivePath(a)
-	var before documentItem
+	var before apiv3.DocumentResponse
 	if _, err := g.getTyped(path, &before); err != nil {
 		return Output{}, err
 	}
-	already := before.PinnedAt.String() != ""
-	var r documentItem
+	already := derefStr(before.PinnedAt) != ""
+	var r apiv3.DocumentResponse
 	raw, err := g.sendTyped("POST", path+"/"+routeAction[action], nil, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	title := OneLine(r.Title.String(), 100)
+	title := OneLine(r.Title, 100)
 	switch {
 	case action == "epingler" && already:
 		return Output{Text: "already pinned", Raw: raw}, nil

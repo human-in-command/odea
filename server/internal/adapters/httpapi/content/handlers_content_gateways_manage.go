@@ -59,7 +59,7 @@ func (h *Handler) handleCreateGateway(w http.ResponseWriter, r *http.Request) {
 // gatewayWithCodeJSON renders a freshly created gateway with its one-time code,
 // the entry link, the ready-to-send message, and the Markdown API guide.
 func (h *Handler) gatewayWithCodeJSON(r *http.Request, res contentapp.CreateGatewayResult) gatewayResponse {
-	return h.gatewayToJSON(res.Gateway, h.deps.Clock.Now().UTC()).withEntryLink(res.Code, h.entryBaseURL(r))
+	return gatewayWithEntryLink(h.gatewayToJSON(res.Gateway, h.deps.Clock.Now().UTC()), res.Code, h.entryBaseURL(r))
 }
 
 // gatewayProposalToJSON renders a proposal. It never carries a code: none

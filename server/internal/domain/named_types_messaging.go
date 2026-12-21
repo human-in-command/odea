@@ -7,16 +7,12 @@ import "odea/shared/apiv3"
 // while they are moved to the type one layer at a time. A value read from the
 // database converts with X(s) and is never rejected: Valid is for input only.
 
-// ThreadState is the lifecycle state of a thread (threads.state).
-type ThreadState string
+// ThreadState aliases apiv3.ThreadState so domain and httpapi share the closed
+// list defined once in shared/apiv3.
+type ThreadState = apiv3.ThreadState
 
 // AllThreadStates returns every thread state.
-func AllThreadStates() []ThreadState {
-	return []ThreadState{ThreadStateOpen, ThreadStateClosed, ThreadStateArchived}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s ThreadState) Valid() bool { return inList(s, AllThreadStates()) }
+func AllThreadStates() []ThreadState { return apiv3.AllThreadStates() }
 
 // ThreadAccess is the access policy of a thread (threads.access).
 type ThreadAccess string

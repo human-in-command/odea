@@ -5,44 +5,16 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// attachmentResponse is the wire shape of one attachment, shared by the upload,
-// list and deck-block reads. DeckID and DocumentTitle are only set by the list
-// endpoint, which joins the deck that carries the attachment.
-type attachmentResponse struct {
-	ID            int64                       `json:"id"`
-	ThreadID      int64                       `json:"thread_id"`
-	MessageID     *int64                      `json:"message_id"`
-	Name          string                      `json:"name"`
-	Type          string                      `json:"type"`
-	ContentType   string                      `json:"content_type"`
-	Size          int64                       `json:"size"`
-	SHA256        string                      `json:"sha256"`
-	Author        httpx.ActorIdentityResponse `json:"author"`
-	CreatedAt     string                      `json:"created_at"`
-	ArchivedAt    *string                     `json:"archived_at"`
-	ArchivedBy    *string                     `json:"archived_by"`
-	DeckID        int64                       `json:"deck_id,omitempty"`
-	DocumentTitle string                      `json:"document_title,omitempty"`
-}
+type attachmentResponse = apiv3.AttachmentResponse
 
-type attachmentUploadResponse struct {
-	Attachment attachmentResponse       `json:"attachment"`
-	Message    *attachmentUploadMessage `json:"message,omitempty"`
-}
+type attachmentUploadResponse = apiv3.AttachmentUploadResponse
 
-type attachmentUploadMessage struct {
-	ID      int64                 `json:"id"`
-	Display domain.MessageDisplay `json:"display,omitempty"`
-}
+type attachmentUploadMessage = apiv3.AttachmentUploadMessage
 
-type attachmentListResponse struct {
-	Items      []attachmentResponse `json:"items"`
-	Total      int                  `json:"total"`
-	HasMore    bool                 `json:"has_more"`
-	NextCursor *string              `json:"next_cursor"`
-}
+type attachmentListResponse = apiv3.AttachmentListResponse
 
 type attachmentTokenResponse struct {
 	Token      string `json:"token"`

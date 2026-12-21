@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 // panelSummaryMax bounds the summary printed after a write.
@@ -124,22 +126,21 @@ type depositedPanels struct {
 func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (depositedPanels, error) {
 	var d depositedPanels
 	base := "/api/v3/threads/" + thread + "/decks/" + docID
-	note := func(round strictInt) {
-		if rv, ok := round.Int64(); ok && rv > 0 {
-			d.round = rv
+	note := func(round int) {
+		if round > 0 {
+			d.round = int64(round)
 		}
 	}
-	remember := func(b *blockPayload, content string) string {
+	remember := func(b *apiv3.BlockResponse, content string) string {
 		pos := blockNumber(b, 0)
-		d.lastID = b.ID.String()
+		d.lastID = strconv.FormatInt(b.ID, 10)
 		if g.blockCache != nil {
-			ver, _ := b.Version.Int64()
-			g.blockCache.RememberBlock(g.sid, thread, docID, pos, d.lastID, ver, content)
+			g.blockCache.RememberBlock(g.sid, thread, docID, pos, d.lastID, int64(b.Version), content)
 		}
 		return docID + "." + pos
 	}
 	if p.section != "" {
-		var br blockPayload
+		var br apiv3.BlockCreatedResponse
 		raw, err := g.sendTyped("POST", base+"/blocks", blockAddRequest{Type: "section", Content: "## " + p.section}, &br)
 		if err != nil {
 			return d, err
@@ -156,14 +157,24 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 			Choices: p.choices,
 			Beside:  p.beside,
 		}
-		var br blockPayload
+		var br apiv3.BlockCreatedResponse
 		raw, err := g.sendTyped("POST", base+"/blocks", body, &br)
 		if err != nil {
 			return d, err
 		}
 		d.raw = raw
 		note(br.Round)
-		d.labels = append(d.labels, remember(&br, p.text))
+		blk := br.Block
+		if blk.ID == 0 {
+			_ = decodeContentValue(raw, &blk)
+			if blk.ID == 0 {
+				blk.ID = br.ID
+				blk.Version = br.Version
+				blk.Position = br.Position
+				blk.Round = br.Round
+			}
+		}
+		d.labels = append(d.labels, remember(&blk, p.text))
 		opening = d.lastID
 	}
 	var choices any
@@ -189,13 +200,13 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 			return d, err
 		}
 		d.raw = raw
-		var o blockFileResp
-		if err := decodeJSONValue(raw, &o); err != nil {
+		var o apiv3.DeckFileResponse
+		if err := decodeContentValue(raw, &o); err != nil {
 			continue
 		}
 		note(o.Round)
-		if o.Block.present() {
-			d.labels = append(d.labels, remember(o.Block, "")+" ("+f.name+")")
+		if o.Block.ID > 0 {
+			d.labels = append(d.labels, remember(&o.Block, "")+" ("+f.name+")")
 			if !p.each && opening == "" {
 				opening = d.lastID
 			}
@@ -217,7 +228,7 @@ func (g *Operations) rememberOnlyBlock(thread, docID string, d depositedPanels) 
 // seenByHuman appends to the line of a write what the human will see of the
 // deck. The write is already done: a failed reading only says where to look.
 func (g *Operations) seenByHuman(line, thread, docID string, full bool) string {
-	var d deckPayload
+	var d apiv3.DeckResponse
 	_, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+docID, &d)
 	if err != nil || d.Blocks == nil {
 		return line + "\nWhat the human will see: odea doc " + thread + " " + docID
@@ -232,28 +243,29 @@ func (g *Operations) seenByHuman(line, thread, docID string, full bool) string {
 // panelSummary: what the human will see of a deck, panel by panel: what each
 // one holds (a "+" line for each content beyond the first), its choices and its place,
 // and how many decisions the deck asks. Beyond `limit` lines (0: no limit), the last ones.
-func panelSummary(d *deckPayload, thread string, limit int) []string {
-	docID := d.ID.String()
+func panelSummary(d *apiv3.DeckResponse, thread string, limit int) []string {
+	docID := strconv.FormatInt(d.ID, 10)
 	var lines []string
 	decisions := 0
 	previous := "" // the panel before, "" at the top of a deck or a chapter
-	for i := range d.Blocks {
-		b := &d.Blocks[i]
+	blocks := deckBlocks(d)
+	for i := range blocks {
+		b := &blocks[i]
 		if b.Archived {
 			continue
 		}
-		if b.Type.String() == "section" {
-			lines = append(lines, "  "+OneLine(b.Heading.String(), 80))
+		if b.Type == apiv3.BlockTypeSection {
+			lines = append(lines, "  "+OneLine(derefStr(b.Heading), 80))
 			previous = ""
 			continue
 		}
 		if b.HeadingOnly {
-			lines = append(lines, "  "+OneLine(firstLine(b.Content.String()), 80))
+			lines = append(lines, "  "+OneLine(firstLine(derefStr(b.Content)), 80))
 			previous = ""
 			continue
 		}
 		label := docID + "." + blockNumber(b, i)
-		if hasRawValue(b.Panel) {
+		if b.Panel != nil {
 			lines = append(lines, "    + "+label+"  "+panelContent(b))
 			continue
 		}
@@ -263,11 +275,11 @@ func panelSummary(d *deckPayload, thread string, limit int) []string {
 		} else {
 			decisions++
 			line += " · choices: " + choiceList(b.Choices)
-			if st := b.Status.String(); st != "" && st != "to_review" {
+			if st := derefStr(b.Status); st != "" && st != "to_review" {
 				line += " · decided: " + decidedLabel(b, st)
 			}
 		}
-		if previous != "" && b.Beside {
+		if previous != "" && b.Beside != nil && *b.Beside {
 			line += " · beside " + previous
 		}
 		previous = label
@@ -284,12 +296,12 @@ func panelSummary(d *deckPayload, thread string, limit int) []string {
 	return append([]string{head}, lines...)
 }
 
-func panelSummaryHeader(d *deckPayload, decisions int) string {
+func panelSummaryHeader(d *apiv3.DeckResponse, decisions int) string {
 	head := "What the human will see"
-	if d.Audience.String() == "agents" {
+	if d.Audience == apiv3.DocumentAudienceAgents {
 		head = "For agents, not for the human"
 	}
-	head += " · \"" + OneLine(d.Title.String(), 80) + "\" · "
+	head += " · \"" + OneLine(d.Title, 80) + "\" · "
 	if docStateLabel(d) == "draft" {
 		head += "draft, not delivered"
 	} else {
@@ -313,14 +325,14 @@ func firstLine(text string) string {
 }
 
 // panelContent: `text "first words…"`, `image a.png "caption"`, `file a.pdf`.
-func panelContent(b *blockPayload) string {
-	if b.Type.String() != "attachment" {
-		return "text \"" + OneLine(firstLine(b.Content.String()), 60) + "\""
+func panelContent(b *apiv3.BlockResponse) string {
+	if b.Type != apiv3.BlockTypeAttachment {
+		return "text \"" + OneLine(firstLine(derefStr(b.Content)), 60) + "\""
 	}
 	var name, attType string
-	if b.Attachment.present() {
-		name = b.Attachment.Name.String()
-		attType = b.Attachment.Type.String()
+	if b.Attachment != nil {
+		name = b.Attachment.Name
+		attType = b.Attachment.Type
 	}
 	if name == "" {
 		name = "?"
@@ -330,17 +342,17 @@ func panelContent(b *blockPayload) string {
 		kind = "image"
 	}
 	out := kind + " " + filepath.Base(name)
-	if c := OneLine(b.Caption.String(), 60); c != "" {
+	if c := OneLine(derefStr(b.Caption), 60); c != "" {
 		out += " \"" + c + "\""
 	}
 	return out
 }
 
 // choiceList: "Keep | Redo*", as --choices takes them.
-func choiceList(choices []docChoiceResp) string {
+func choiceList(choices []apiv3.DeckChoice) string {
 	var l []string
 	for _, c := range choices {
-		label := c.Label.String()
+		label := c.Label
 		if c.Resume {
 			label += "*"
 		}
@@ -349,10 +361,10 @@ func choiceList(choices []docChoiceResp) string {
 	return strings.Join(l, " | ")
 }
 
-func decidedLabel(b *blockPayload, status string) string {
+func decidedLabel(b *apiv3.BlockResponse, status string) string {
 	for _, c := range b.Choices {
-		if c.Key.String() == status {
-			return c.Label.String()
+		if c.Key == status {
+			return c.Label
 		}
 	}
 	return status
@@ -360,7 +372,7 @@ func decidedLabel(b *blockPayload, status string) string {
 
 // choicesMark: " · choices: Keep | Redo*" on the line of a block, nothing
 // without choices.
-func choicesMark(b *blockPayload) string {
+func choicesMark(b *apiv3.BlockResponse) string {
 	if len(b.Choices) > 0 {
 		return " · choices: " + choiceList(b.Choices)
 	}
@@ -368,11 +380,11 @@ func choicesMark(b *blockPayload) string {
 }
 
 // placeMark: where a block stands: in the panel above it, or beside it.
-func placeMark(b *blockPayload) string {
-	if hasRawValue(b.Panel) {
+func placeMark(b *apiv3.BlockResponse) string {
+	if b.Panel != nil {
 		return " · in the panel above"
 	}
-	if b.Beside {
+	if b.Beside != nil && *b.Beside {
 		return " · beside"
 	}
 	return ""
@@ -380,10 +392,10 @@ func placeMark(b *blockPayload) string {
 
 // choiceLabels: the key of each choice of a block to its label, in lowercase
 // like the earlier statuses ("kept").
-func choiceLabels(b *blockPayload) map[string]string {
+func choiceLabels(b *apiv3.BlockResponse) map[string]string {
 	m := map[string]string{}
 	for _, c := range b.Choices {
-		m[c.Key.String()] = strings.ToLower(c.Label.String())
+		m[c.Key] = strings.ToLower(c.Label)
 	}
 	return m
 }

@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/local"
+	"odea/shared/apiv3"
 )
 
 // -- doc edit --
@@ -31,19 +33,20 @@ func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (block
 			return bid, p, entry.Version, "", nil
 		}
 	}
-	var d deckPayload
+	var d apiv3.DeckResponse
 	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+deckID, &d); err != nil {
 		return "", "", 0, "", err
 	}
 	g.cacheDeckBlocks(thread, deckID, &d)
-	var b *blockPayload
+	blocks := deckBlocks(&d)
+	var b *apiv3.BlockResponse
 	if blockRef == "" {
-		b, pos, err = resolveSingleBlock(d.Blocks, deckID)
+		b, pos, err = resolveSingleBlock(blocks, deckID)
 		if err != nil {
 			return "", "", 0, "", err
 		}
 	} else {
-		b, pos = matchDeckBlock(d.Blocks, blockRef)
+		b, pos = matchDeckBlock(blocks, blockRef)
 		if b == nil {
 			return "", "", 0, "", &local.LocalRefusal{
 				Code:     "not_found",
@@ -52,15 +55,15 @@ func (g *Operations) resolveBlockForEdit(thread, deckID, blockRef string) (block
 			}
 		}
 	}
-	ver, _ = b.Version.Int64()
+	ver = int64(b.Version)
 	who := b.ModifiedBy
-	if who == nil || who.absent {
+	if !actorPresent(who) {
 		who = b.Owner
 	}
 	by := formatWho(who)
-	at := HM(b.ModifiedAt.String())
+	at := HM(b.ModifiedAt)
 	notice := fmt.Sprintf("replacing v%d (%s, %s)", ver, by, at)
-	return b.ID.String(), pos, ver, notice, nil
+	return strconv.FormatInt(b.ID, 10), pos, ver, notice, nil
 }
 
 func firstTwoDiffLines(current, proposed string) []string {
@@ -114,17 +117,17 @@ func (g *Operations) docEdit(a A, rest []string, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	newVer, _ := r.Version.Int64()
+	newVer := int64(r.Version)
 	if g.blockCache != nil && newVer > 0 {
-		newContent := r.Content.String()
+		newContent := derefStr(r.Content)
 		if req.hasText && newContent == "" {
 			newContent = *req.text
 		}
 		g.blockCache.RememberBlock(g.sid, thread, deckID, pos, blockID, newVer, newContent)
 	}
-	out := "ok doc #" + deckID + "." + pos + " v" + r.Version.String()
-	if rv, ok := r.Round.Int64(); ok && rv > 0 {
-		out += fmt.Sprintf(" · round %d", rv)
+	out := "ok doc #" + deckID + "." + pos + " v" + strconv.Itoa(r.Version)
+	if r.Round > 0 {
+		out += fmt.Sprintf(" · round %d", r.Round)
 	}
 	out += " · thread " + thread
 	if replaceNotice != "" {
@@ -201,16 +204,15 @@ func (g *Operations) uploadEditFile(thread, path string) (*int64, error) {
 	if err != nil {
 		return nil, err
 	}
-	var resp uploadAttachmentResp
-	if err := decodeJSONValue(ur, &resp); err != nil {
+	var resp apiv3.AttachmentUploadResponse
+	if err := decodeContentValue(ur, &resp); err != nil {
 		return nil, err
 	}
-	if resp.Attachment.present() {
-		if id, ok := resp.Attachment.ID.Int64(); ok {
-			return &id, nil
-		}
+	if resp.Attachment.ID > 0 {
+		id := resp.Attachment.ID
+		return &id, nil
 	}
-	if id, ok := resp.ID.Int64(); ok {
+	if id := decodeFieldFromRaw[int64](ur, "id"); id > 0 {
 		return &id, nil
 	}
 	return nil, nil
@@ -239,9 +241,9 @@ func (req *docEditRequest) body(v int64, attachmentID *int64) blockEditRequest {
 
 // patchBlock: sends the edit; on a stale version, retries once with the fresh one
 // under --force, otherwise refuses with the diff.
-func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver int64, attachmentID *int64) (blockPayload, any, error) {
+func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver int64, attachmentID *int64) (apiv3.BlockResponse, any, error) {
 	path := "/api/v3/threads/" + req.thread + "/blocks/" + blockID
-	var r blockPayload
+	var r apiv3.BlockResponse
 	raw, err := g.sendTyped("PATCH", path, req.body(ver, attachmentID), &r)
 	if err == nil {
 		return r, raw, nil
@@ -250,13 +252,13 @@ func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver in
 	if !errors.As(err, &ra) || ra.ErrorName != "stale_version" {
 		return r, raw, err
 	}
-	var curBlock blockPayload
+	var curBlock apiv3.BlockResponse
 	_, getErr := g.getTyped(path, &curBlock)
 	if a.Bool("force") {
 		if getErr == nil {
-			if freshVer, ok := curBlock.Version.Int64(); ok && freshVer > 0 {
-				var retried blockPayload
-				retryRaw, retryErr := g.sendTyped("PATCH", path, req.body(freshVer, attachmentID), &retried)
+			if curBlock.Version > 0 {
+				var retried apiv3.BlockResponse
+				retryRaw, retryErr := g.sendTyped("PATCH", path, req.body(int64(curBlock.Version), attachmentID), &retried)
 				return retried, retryRaw, retryErr
 			}
 		}
@@ -268,11 +270,11 @@ func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver in
 	}
 	why = "NOT WRITTEN — " + why
 	if getErr == nil && req.hasText {
-		if diff := firstTwoDiffLines(curBlock.Content.String(), *req.text); len(diff) > 0 {
+		if diff := firstTwoDiffLines(derefStr(curBlock.Content), *req.text); len(diff) > 0 {
 			why += "\nDiff (server vs your edit, NOT applied):\n" + strings.Join(diff, "\n")
 		}
 	}
-	return blockPayload{}, nil, &local.LocalRefusal{
+	return apiv3.BlockResponse{}, nil, &local.LocalRefusal{
 		Code:     "stale_version",
 		Why:      why,
 		WhatToDo: "nothing was saved; re-read with odea doc " + req.thread + " " + req.deckID + ", or retry with --force",

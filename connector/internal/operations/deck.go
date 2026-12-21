@@ -1,25 +1,5 @@
 // Review decks, made of blocks: assemblage (`travail`, its old name, remains
-// as a hidden alias), bloc. A block is designated by its thread and its
-// number; it is written without depositing the document again, with the
-// version read (--version), mandatory. Remarks on a block (`bloc remarque`,
-// text on standard input), and reading shows the block's status (decided by
-// the human) and its remarks. `bloc ajouter --fichier <chemin>` drops a file
-// directly in the document, without a message in the thread. Sections
-// (`bloc ajouter --section`, "══ section #n · Title" at reading, `travail
-// lire --section`), `bloc deplacer --avec-blocs` and `bloc restaurer`.
-// `bloc ajouter --choix "Oui|Non*"`: the choices of this block. `bloc proposer` (the
-// change of another's block); the `proposition` command is in
-// proposals.go. `travail lire` shows at the top the document's global
-// remarks. `bloc remarque --citation "…"` targets a passage of the block;
-// reading shows the quote of each remark ("sur « … »"), and `travail lire`
-// shows the remarks of each block under its text. "Resolved": `bloc
-// resoudre|rouvrir <fil> <remarque>`, and reading marks "(résolue)" on the
-// header of a resolved remark. `bloc remarque --repond <n>` answers remark n
-// of this block; the server copies its anchor. The output says the answer,
-// or that the target had no passage, and the server's neutral reminder if
-// there is one; reading says "sur le même passage que #n". `bloc ajouter
-// --section "Titre" --fichier x.png` — the context image carried by the
-// section, displayed next to its text.
+// as a hidden alias), bloc.
 package operations
 
 import (
@@ -28,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 type deckOpenRequest struct {
@@ -90,12 +72,12 @@ func (g *Operations) workOpen(a A, thread string) (Output, error) {
 			readyOnes = append(readyOnes, readyAttachment{name: filepath.Base(path), bytesList: bytesList})
 		}
 	}
-	var r deckPayload
+	var r apiv3.DeckResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks"+secretOk(a), body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	docID := r.ID.String()
+	docID := strconv.FormatInt(r.ID, 10)
 	var secret any
 	if a.Bool("secret_ok") {
 		secret = "true"
@@ -106,17 +88,18 @@ func (g *Operations) workOpen(a A, thread string) (Output, error) {
 			return Output{}, err
 		}
 	}
-	t := "ok deck #" + docID + " \"" + OneLine(r.Title.String(), 100) + "\""
+	t := "ok deck #" + docID + " \"" + OneLine(r.Title, 100) + "\""
 	if len(readyOnes) == 1 {
 		t += " · 1 file deposited"
 	} else if len(readyOnes) > 1 {
 		t += " · " + strconv.Itoa(len(readyOnes)) + " files deposited"
 	}
-	return Output{Text: t + large(r.Display.String()) + pinMarkText(r.ArchivedAt.String(), r.PinnedAt.String()) + " · thread " + thread + afterChoices(toPyJSONObject(&r)), Raw: raw}, nil
+	disp := decodeFieldFromRaw[string](raw, "display")
+	return Output{Text: t + large(disp) + pinMarkText(derefStr(r.ArchivedAt), derefStr(r.PinnedAt)) + " · thread " + thread + afterChoices(audienceFromDeck(&r, raw)), Raw: raw}, nil
 }
 
 func (g *Operations) workList(a A, thread string) (Output, error) {
-	var r deckListResp
+	var r apiv3.DeckListResponse
 	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", 200}, Param{"archived", zeroArchives(a)}), &r)
 	if err != nil {
 		return Output{}, err
@@ -124,10 +107,11 @@ func (g *Operations) workList(a A, thread string) (Output, error) {
 	var pins, others []string
 	for i := range r.Items {
 		d := &r.Items[i]
-		pyD := toPyJSONObject(d)
-		line := "#" + d.ID.String() + " \"" + OneLine(d.Title.String(), 100) + "\"" + archiveMarkText(d.ArchivedAt.String()) + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) + " · " +
-			formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + " · " + HM(d.ModifiedAt.String()) + audienceMark(pyD) + humanStateMark(pyD)
-		if d.ArchivedAt.String() == "" && d.PinnedAt.String() != "" {
+		archivedAt := derefStr(d.ArchivedAt)
+		pinnedAt := derefStr(d.PinnedAt)
+		line := "#" + strconv.FormatInt(d.ID, 10) + " \"" + OneLine(d.Title, 100) + "\"" + archiveMarkText(archivedAt) + pinMarkText(archivedAt, pinnedAt) + " · " +
+			formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + " · " + HM(d.ModifiedAt) + audienceMark(audienceFromDeckListItem(d)) + humanStateMark(&d.HumanState)
+		if archivedAt == "" && pinnedAt != "" {
 			pins = append(pins, line)
 		} else {
 			others = append(others, line)
@@ -148,36 +132,43 @@ func (g *Operations) workRead(a A, thread string) (Output, error) {
 	if a.Bool("archived") {
 		archives = "true"
 	}
-	var d deckPayload
+	var d apiv3.DeckDetailResponse
 	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+a.String("d")+
 		Q(Param{"archived", archives}, Param{"section", a.Any("section")}), &d)
 	if err != nil {
 		return Output{}, err
 	}
-	pyD := toPyJSONObject(&d)
-	lines := []string{"# " + d.Title.String() + " (deck #" + d.ID.String() + pinMarkText(d.ArchivedAt.String(), d.PinnedAt.String()) + " · " +
-		formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + audienceMark(pyD) + humanStateMark(pyD) + ")"}
+	archivedAt := derefStr(d.ArchivedAt)
+	pinnedAt := derefStr(d.PinnedAt)
+	deckIDStr := strconv.FormatInt(d.ID, 10)
+	var hs *apiv3.DocumentHumanState
+	if d.HumanState.State != "" {
+		hs = &d.HumanState
+	}
+	lines := []string{"# " + d.Title + " (deck #" + deckIDStr + pinMarkText(archivedAt, pinnedAt) + " · " +
+		formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + audienceMark(audienceFromDeck(&d.DeckResponse, raw)) + humanStateMark(hs) + ")"}
 	// archived (the human's "I'm done" included), it says so at the top
-	if d.ArchivedAt.String() != "" {
+	if archivedAt != "" {
 		by := ""
-		if p := d.ArchivedBy.String(); p != "" {
+		if p := derefStr(d.ArchivedBy); p != "" {
 			by = " by " + p
 		}
-		lines = append(lines, "archived"+by+" · "+HM(d.ArchivedAt.String())+
-			" — read-only; to reopen: odea restore-file "+thread+" deck "+d.ID.String())
+		lines = append(lines, "archived"+by+" · "+HM(archivedAt)+
+			" — read-only; to reopen: odea restore-file "+thread+" deck "+deckIDStr)
 	}
 	if globals := remarkLines(d.GlobalRemarks); len(globals) > 0 {
 		lines = append(append(lines, "", "deck remarks:"), globals...)
 	}
-	for i := range d.Blocks {
-		b := &d.Blocks[i]
-		if b.Type.String() == "section" {
+	blocks := deckBlocks(&d.DeckResponse)
+	for i := range blocks {
+		b := &blocks[i]
+		if b.Type == apiv3.BlockTypeSection {
 			lines = append(lines, "", sectionHeader(b))
-			if desc := b.Description.String(); desc != "" {
+			if desc := derefStr(b.Description); desc != "" {
 				lines = append(lines, desc)
 			}
 			// the attachment the section carries (the context image)
-			if b.Attachment.present() {
+			if b.Attachment != nil {
 				lines = append(lines, readAttachment(b))
 			}
 			lines = append(lines, blockRemarks(b)...)
@@ -190,23 +181,20 @@ func (g *Operations) workRead(a A, thread string) (Output, error) {
 
 // sectionHeader: "══ section #409 · Title · v2 · owner", marked if it is
 // archived, with its remarks counted as for a block.
-func sectionHeader(b *blockPayload) string {
-	t := "══ section #" + b.ID.String() + " · " + b.Heading.String() + " · v" +
-		b.Version.String() + " · " + formatWho(b.Owner)
+func sectionHeader(b *apiv3.BlockResponse) string {
+	t := "══ section #" + strconv.FormatInt(b.ID, 10) + " · " + derefStr(b.Heading) + " · v" +
+		strconv.Itoa(b.Version) + " · " + formatWho(b.Owner)
 	if b.Archived {
 		t += " · archived"
 	}
 	return t + nRemarks(b) + nPropositions(b)
 }
 
-func nBlocks(n strictInt) string {
-	if v, ok := n.Int64(); ok {
-		if v == 1 {
-			return "1 block"
-		}
-		return strconv.FormatInt(v, 10) + " blocks"
+func nBlocks(n int) string {
+	if n == 1 {
+		return "1 block"
 	}
-	return "0 blocks"
+	return strconv.Itoa(n) + " blocks"
 }
 
 func secretOk(a A) string {
@@ -219,21 +207,21 @@ func secretOk(a A) string {
 
 // blockHeader: "── block #412 · v3 · to review · owner · HH:MM", marked if it
 // is archived, with the number of its remarks (read by odea block read).
-func blockHeader(b *blockPayload) string {
-	t := "── block #" + b.ID.String() + " · v" + b.Version.String() + blockStatus(b.Status.String(), choiceLabels(b)) + " · " +
-		formatWho(b.Owner) + " · " + HM(b.ModifiedAt.String()) + choicesMark(b) + placeMark(b)
+func blockHeader(b *apiv3.BlockResponse) string {
+	t := "── block #" + strconv.FormatInt(b.ID, 10) + " · v" + strconv.Itoa(b.Version) + blockStatus(derefStr(b.Status), choiceLabels(b)) + " · " +
+		formatWho(b.Owner) + " · " + HM(b.ModifiedAt) + choicesMark(b) + placeMark(b)
 	if b.Archived {
 		t += " · archived"
 	}
 	return t + nRemarks(b) + nPropositions(b)
 }
 
-func nRemarks(b *blockPayload) string {
+func nRemarks(b *apiv3.BlockResponse) string {
 	return account(len(b.Remarks), "remark")
 }
 
 // nPropositions: the block's open proposals, counted.
-func nPropositions(b *blockPayload) string {
+func nPropositions(b *apiv3.BlockResponse) string {
 	return account(len(b.OpenProposals), "proposal")
 }
 
@@ -269,10 +257,10 @@ func blockStatus(st string, labels map[string]string) string {
 
 // blockProposals: "open proposals: #15, #16", and how to read them; nothing
 // if there are none.
-func blockProposals(b *blockPayload, thread string) []string {
+func blockProposals(b *apiv3.BlockResponse, thread string) []string {
 	var ids []string
 	for _, x := range b.OpenProposals {
-		ids = append(ids, "#"+x.String())
+		ids = append(ids, "#"+strconv.FormatInt(x, 10))
 	}
 	if len(ids) == 0 {
 		return nil
@@ -281,7 +269,7 @@ func blockProposals(b *blockPayload, thread string) []string {
 		" (odea proposal read " + thread + " <n>)"}
 }
 
-func blockRemarks(b *blockPayload) []string {
+func blockRemarks(b *apiv3.BlockResponse) []string {
 	return remarkLines(b.Remarks)
 }
 
@@ -290,13 +278,14 @@ func blockRemarks(b *blockPayload) []string {
 // of a block or those of the document. A remark on the same passage as an
 // earlier one (same anchor: a reply by --reply-to) says so, "· on the same
 // passage as #403".
-func remarkLines(remarks []remarkItem) []string {
+func remarkLines(remarks []apiv3.RemarkResponse) []string {
 	var lines []string
 	firstOne := map[string]string{}
 	for i := range remarks {
 		r := &remarks[i]
-		head := "── remark #" + r.ID.String() + " · " + formatWho(r.By) + " · " + HM(r.At.String())
-		if hasRawValue(r.ResolvedAt) {
+		rID := strconv.FormatInt(r.ID, 10)
+		head := "── remark #" + rID + " · " + formatWho(r.By) + " · " + HM(r.At)
+		if derefStr(r.ResolvedAt) != "" {
 			head += " (resolved)"
 		}
 		lines = append(lines, "", head)
@@ -309,11 +298,11 @@ func remarkLines(remarks []remarkItem) []string {
 			if n, ok := firstOne[key]; ok {
 				c += " · on the same passage as #" + n
 			} else {
-				firstOne[key] = r.ID.String()
+				firstOne[key] = rID
 			}
 			lines = append(lines, c)
 		}
-		lines = append(lines, r.Body.String())
+		lines = append(lines, r.Body)
 	}
 	return lines
 }
@@ -321,7 +310,7 @@ func remarkLines(remarks []remarkItem) []string {
 // remarkQuote: "on \"the passage\"", followed by "· passage modified" if the
 // block has changed and the passage can no longer be found there; nothing
 // without an anchor.
-func remarkQuote(r *remarkItem) string {
+func remarkQuote(r *apiv3.RemarkResponse) string {
 	if r == nil || !hasRawValue(r.Anchor) {
 		return ""
 	}
@@ -329,8 +318,8 @@ func remarkQuote(r *remarkItem) string {
 	if json.Unmarshal(r.Anchor, &anchor) != nil {
 		return ""
 	}
-	t := "on \"" + OneLine(anchor.Quote.String(), 1000) + "\""
-	if r.AnchorState.String() == "modified" {
+	t := "on \"" + OneLine(anchor.Quote, 1000) + "\""
+	if r.AnchorState != nil && *r.AnchorState == apiv3.RemarkAnchorStateModified {
 		t += " · passage modified"
 	}
 	return t
@@ -338,34 +327,34 @@ func remarkQuote(r *remarkItem) string {
 
 // blockBody: the text of a text block; "[attachment #43 · name · type] caption"
 // for an attachment.
-func blockBody(b *blockPayload) string {
-	if b.Type.String() != "attachment" {
-		return b.Content.String()
+func blockBody(b *apiv3.BlockResponse) string {
+	if b.Type != apiv3.BlockTypeAttachment {
+		return derefStr(b.Content)
 	}
 	return readAttachment(b)
 }
 
 // readAttachment: "[attachment #43 · name · type] caption" — that of an
 // attachment block, or the one a section carries.
-func readAttachment(b *blockPayload) string {
+func readAttachment(b *apiv3.BlockResponse) string {
 	p := b.Attachment
 	t := "[attachment"
-	if p.present() {
-		name := p.Name.String()
+	if p != nil {
+		name := p.Name
 		if name == "" {
 			name = "?"
 		}
-		typ := p.Type.String()
+		typ := p.Type
 		if typ == "" {
 			typ = "?"
 		}
-		t += " #" + p.ID.String() + " · " + name + " · " + typ
+		t += " #" + strconv.FormatInt(p.ID, 10) + " · " + name + " · " + typ
 		if p.Deleted {
 			t += " · deleted"
 		}
 	}
 	t += "]"
-	if l := b.Caption.String(); l != "" {
+	if l := derefStr(b.Caption); l != "" {
 		t += " " + l
 	}
 	return t

@@ -7,37 +7,20 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// TextRefsResponse is the refs object of a response: the visible targets named
-// in its texts, by kind, keyed by id (a deck also by "thread/id"). A kind with
-// no target is absent; the object itself is absent when nothing resolved.
-type TextRefsResponse struct {
-	Decks     map[string]TextRefDocument `json:"decks,omitempty"`
-	Documents map[string]TextRefDocument `json:"documents,omitempty"`
-	Messages  map[string]TextRefMessage  `json:"messages,omitempty"`
-	Threads   map[string]TextRefThread   `json:"threads,omitempty"`
-}
+// TextRefsResponse aliases apiv3.TextRefsResponse.
+type TextRefsResponse = apiv3.TextRefsResponse
 
-// TextRefThread is a referenced thread.
-type TextRefThread struct {
-	Title string `json:"title"`
-}
+// TextRefThread aliases apiv3.TextRefThread.
+type TextRefThread = apiv3.TextRefThread
 
-// TextRefMessage is a referenced message; created_at is absent when unknown.
-type TextRefMessage struct {
-	Author      string  `json:"author"`
-	CreatedAt   *string `json:"created_at,omitempty"`
-	ThreadID    int64   `json:"thread_id"`
-	ThreadTitle string  `json:"thread_title"`
-}
+// TextRefMessage aliases apiv3.TextRefMessage.
+type TextRefMessage = apiv3.TextRefMessage
 
-// TextRefDocument is a referenced document or deck.
-type TextRefDocument struct {
-	ThreadID    int64  `json:"thread_id"`
-	ThreadTitle string `json:"thread_title"`
-	Title       string `json:"title"`
-}
+// TextRefDocument aliases apiv3.TextRefDocument.
+type TextRefDocument = apiv3.TextRefDocument
 
 // ResolveTextRefs scans rendered texts for candidate Odea references and resolves
 // all visible targets in a single batched SQL query scoped by userSeesThreadSQL on
@@ -77,7 +60,7 @@ func (rd *ReadModel) ResolveTextRefs(ctx context.Context, actor domain.Actor, te
 
 	refs := NewTextRefs()
 	for _, f := range found {
-		refs.Add(actor.UserID, TextRefRow{
+		AddTextRef(refs, actor.UserID, TextRefRow{
 			Kind: f.Kind, Title: f.Title, ThreadTitle: f.ThreadTitle, authorName: f.AuthorName,
 			agentType: f.AgentType, ownerDisplayName: f.OwnerDisplayName,
 			Id: f.ID, ThreadID: f.ThreadID, ownerUserID: f.OwnerUserID, createdAt: f.CreatedAt,
@@ -96,23 +79,13 @@ type TextRefRow struct {
 	createdAt                                                         *time.Time
 }
 
-func NewTextRefs() *TextRefsResponse {
-	return &TextRefsResponse{
-		Threads:   map[string]TextRefThread{},
-		Messages:  map[string]TextRefMessage{},
-		Documents: map[string]TextRefDocument{},
-		Decks:     map[string]TextRefDocument{},
-	}
-}
+// NewTextRefs allocates an empty TextRefsResponse with initialized maps.
+var NewTextRefs = apiv3.NewTextRefs
 
-func (refs *TextRefsResponse) Empty() bool {
-	return len(refs.Threads) == 0 && len(refs.Messages) == 0 && len(refs.Documents) == 0 && len(refs.Decks) == 0
-}
-
-// Add files one resolved target under its kind. A message by another owner's
-// agent shows the public agent name. A deck is keyed by its thread-scoped key
-// and by its id, which its origin thread wins.
-func (refs *TextRefsResponse) Add(viewerUserID int64, row TextRefRow) {
+// AddTextRef files one resolved target under its kind. A message by another
+// owner's agent shows the public agent name. A deck is keyed by its
+// thread-scoped key and by its id, which its origin thread wins.
+func AddTextRef(refs *TextRefsResponse, viewerUserID int64, row TextRefRow) {
 	key := strconv.FormatInt(row.Id, 10)
 	switch row.Kind {
 	case "thread":

@@ -2,13 +2,13 @@
 package operations
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 func isPositiveInt(v string) bool {
@@ -87,28 +87,6 @@ func rawOrEmpty(r any) any {
 	return r
 }
 
-func decodeJSONValue(r any, dst any) error {
-	if r == nil {
-		return nil
-	}
-	raw, err := json.Marshal(r)
-	if err != nil {
-		return &OperationError{"AttributeError"}
-	}
-	b := bytes.TrimSpace(raw)
-	if len(b) == 0 || bytes.Equal(b, []byte("null")) || bytes.Equal(b, []byte("false")) ||
-		bytes.Equal(b, []byte("0")) || bytes.Equal(b, []byte(`""`)) || bytes.Equal(b, []byte("[]")) {
-		return nil
-	}
-	if b[0] != '{' {
-		return &OperationError{"AttributeError"}
-	}
-	if dst == nil {
-		return nil
-	}
-	return json.Unmarshal(b, dst)
-}
-
 // toPyJSON converts a typed request struct to *pyjson.Object at the boundary
 // with Operations.call / v3fake until the remaining operations packages are typed.
 func toPyJSON(v any) (any, error) {
@@ -122,20 +100,12 @@ func toPyJSON(v any) (any, error) {
 	return pyjson.Load(raw)
 }
 
-func toPyJSONObject(v any) *pyjson.Object {
-	loaded, err := toPyJSON(v)
-	if err != nil {
-		return nil
-	}
-	return pyjson.Obj(loaded)
-}
-
 func (g *Operations) getTyped(path string, dst any) (any, error) {
 	r, err := g.call("GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
-	if err := decodeJSONValue(r, dst); err != nil {
+	if err := decodeContentValue(r, dst); err != nil {
 		return nil, err
 	}
 	return rawOrEmpty(r), nil
@@ -150,7 +120,7 @@ func (g *Operations) sendTyped(method, path string, body any, dst any) (any, err
 	if err != nil {
 		return nil, err
 	}
-	if err := decodeJSONValue(r, dst); err != nil {
+	if err := decodeContentValue(r, dst); err != nil {
 		return nil, err
 	}
 	return rawOrEmpty(r), nil
@@ -235,32 +205,30 @@ func (g *Operations) doc(a A, text *string) (Output, error) {
 	}
 }
 
-func docStateLabel(d *deckPayload) string {
+func docStateLabel(d *apiv3.DeckResponse) string {
 	if d == nil {
 		return "ready"
 	}
-	if st := d.State.String(); st != "" {
+	if st := string(d.State); st != "" {
 		return st
 	}
 	return "ready"
 }
 
-func docNatureLabel(d *deckPayload) string {
-	if d != nil && d.Nature.String() == "read" {
+func docNatureLabel(d *apiv3.DeckResponse) string {
+	if d != nil && d.Nature == apiv3.DeckNatureRead {
 		return "to read"
 	}
 	return "to decide"
 }
 
-func docRoundLabel(d *deckPayload) string {
-	var r int64
-	if d != nil {
-		if v, ok := d.Round.Int64(); ok && v >= 1 {
-			r = v
-		}
+func docRoundLabel(d *apiv3.DeckResponse) string {
+	var r int
+	if d != nil && d.Round >= 1 {
+		r = d.Round
 	}
 	if r < 1 {
 		r = 1
 	}
-	return "round " + strconv.FormatInt(r, 10)
+	return "round " + strconv.Itoa(r)
 }

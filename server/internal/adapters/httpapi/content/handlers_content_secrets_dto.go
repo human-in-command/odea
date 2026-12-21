@@ -5,23 +5,14 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // Wire shapes for secret entrustment, human secret management, secret claim,
 // and secret/wakeup EventBus notifications. Fields follow the sorted JSON
 // names, the order the former map encoder used.
 
-// entrustHumanSecretResponse is returned when entrusting a secret for a human.
-// All fields are always present.
-type entrustHumanSecretResponse struct {
-	ExpiresAt  string `json:"expires_at"`
-	ForHuman   bool   `json:"for_human"`
-	ID         int64  `json:"id"`
-	Label      string `json:"label"`
-	MessageID  int64  `json:"message_id"`
-	ThreadID   int64  `json:"thread_id"`
-	TTLMinutes int    `json:"ttl_minutes"`
-}
+type entrustHumanSecretResponse = apiv3.EntrustHumanSecretResponse
 
 // entrustSecretResponse is returned when entrusting a secret for agent sessions.
 // note is null when no note was provided.

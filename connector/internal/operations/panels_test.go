@@ -10,25 +10,34 @@ import (
 	"testing"
 
 	"odea/connector/internal/grammar"
+	"odea/shared/apiv3"
 )
 
-func keepRedoResp() []docChoiceResp {
-	return []docChoiceResp{
+func keepRedoResp() []apiv3.DeckChoice {
+	return []apiv3.DeckChoice{
 		{Key: "keep", Label: "Keep", Resume: false},
 		{Key: "redo", Label: "Redo", Resume: true},
 	}
 }
 
-func imagePanel(id, position int64, name, caption string, choices []docChoiceResp) blockPayload {
-	return blockPayload{
-		ID:       strictInt{val: id, ok: true},
-		Position: strictInt{val: position, ok: true},
-		Type:     "attachment",
-		Caption:  laxString(caption),
+func strValPtr(s string) *string { return &s }
+
+func int64ValPtr(v int64) *int64 { return &v }
+
+func imagePanel(id, position int64, name, caption string, choices []apiv3.DeckChoice) apiv3.BlockResponse {
+	var capPtr *string
+	if caption != "" {
+		capPtr = &caption
+	}
+	return apiv3.BlockResponse{
+		ID:       id,
+		Position: int(position),
+		Type:     apiv3.BlockTypeAttachment,
+		Caption:  capPtr,
 		Choices:  choices,
-		Attachment: &attachmentInfo{
-			ID:   strictInt{val: id + 500, ok: true},
-			Name: laxString(name),
+		Attachment: &apiv3.BlockAttachment{
+			ID:   id + 500,
+			Name: name,
 			Type: "image/png",
 		},
 	}
@@ -36,26 +45,27 @@ func imagePanel(id, position int64, name, caption string, choices []docChoiceRes
 
 func TestPanelSummary(t *testing.T) {
 	decided := imagePanel(14, 5, "c.png", "", keepRedoResp())
-	decided.Status = "redo"
+	decided.Status = strValPtr("redo")
 	b17 := imagePanel(17, 8, "c1.png", "", nil)
-	b17.Panel = []byte("16")
+	b17.Panel = int64ValPtr(16)
 	b18 := imagePanel(18, 9, "c2.png", "", nil)
-	b18.Panel = []byte("16")
-	d := &deckPayload{
-		ID:    strictInt{val: 1700, ok: true},
-		Title: "Winter theme",
-		State: "draft",
-		Blocks: []blockPayload{
-			{ID: strictInt{val: 10, ok: true}, Position: strictInt{val: 1, ok: true}, Type: "section", Heading: "Palettes"},
-			{ID: strictInt{val: 11, ok: true}, Position: strictInt{val: 2, ok: true}, Type: "text", Content: "## Two palettes\nsame screen"},
-			imagePanel(12, 3, "a.png", "A", keepRedoResp()),
-			{ID: strictInt{val: 13, ok: true}, Position: strictInt{val: 4, ok: true}, Type: "attachment", Attachment: &attachmentInfo{ID: strictInt{val: 9, ok: true}, Name: "notes.pdf", Type: "application/pdf"}},
-			decided,
-			{ID: strictInt{val: 15, ok: true}, Position: strictInt{val: 6, ok: true}, Type: "text", Content: "gone", Archived: true, Choices: keepRedoResp()},
-			{ID: strictInt{val: 16, ok: true}, Position: strictInt{val: 7, ok: true}, Type: "text", Content: "## C", Choices: keepRedoResp()},
-			b17,
-			b18,
-		},
+	b18.Panel = int64ValPtr(16)
+	blocks := []apiv3.BlockResponse{
+		{ID: 10, Position: 1, Type: apiv3.BlockTypeSection, Heading: strValPtr("Palettes")},
+		{ID: 11, Position: 2, Type: apiv3.BlockTypeText, Content: strValPtr("## Two palettes\nsame screen")},
+		imagePanel(12, 3, "a.png", "A", keepRedoResp()),
+		{ID: 13, Position: 4, Type: apiv3.BlockTypeAttachment, Attachment: &apiv3.BlockAttachment{ID: 9, Name: "notes.pdf", Type: "application/pdf"}},
+		decided,
+		{ID: 15, Position: 6, Type: apiv3.BlockTypeText, Content: strValPtr("gone"), Archived: true, Choices: keepRedoResp()},
+		{ID: 16, Position: 7, Type: apiv3.BlockTypeText, Content: strValPtr("## C"), Choices: keepRedoResp()},
+		b17,
+		b18,
+	}
+	d := &apiv3.DeckResponse{
+		ID:     1700,
+		Title:  "Winter theme",
+		State:  apiv3.DeckStateDraft,
+		Blocks: &blocks,
 	}
 	want := strings.Join([]string{
 		`What the human will see · "Winter theme" · draft, not delivered · 3 decisions`,
@@ -74,23 +84,24 @@ func TestPanelSummary(t *testing.T) {
 }
 
 func TestPanelSummaryWithoutDecisionNorPanel(t *testing.T) {
-	d := &deckPayload{ID: strictInt{val: 7, ok: true}, Title: "T", State: "ready", Blocks: []blockPayload{}}
+	empty := []apiv3.BlockResponse{}
+	d := &apiv3.DeckResponse{ID: 7, Title: "T", State: apiv3.DeckStateReady, Blocks: &empty}
 	if got := attached(panelSummary(d, "88", panelSummaryMax)); got !=
 		"What the human will see · \"T\" · delivered · no decision asked\n  (no panel yet)" {
 		t.Errorf("got %q", got)
 	}
-	d.Audience = "agents"
+	d.Audience = apiv3.DocumentAudienceAgents
 	if got := panelSummary(d, "88", panelSummaryMax)[0]; !strings.HasPrefix(got, "For agents, not for the human") {
 		t.Errorf("got %q", got)
 	}
 }
 
 func TestPanelSummaryKeepsTheLastPanels(t *testing.T) {
-	var blocks []blockPayload
+	var blocks []apiv3.BlockResponse
 	for i := int64(1); i <= 40; i++ {
 		blocks = append(blocks, imagePanel(i, i, "p.png", "", keepRedoResp()))
 	}
-	d := &deckPayload{ID: strictInt{val: 7, ok: true}, Title: "T", State: "draft", Blocks: blocks}
+	d := &apiv3.DeckResponse{ID: 7, Title: "T", State: apiv3.DeckStateDraft, Blocks: &blocks}
 	lines := panelSummary(d, "88", 30)
 	if len(lines) != 32 || !strings.Contains(lines[0], "40 decisions") || lines[1] != "  … 10 more above (odea doc 88 7)" ||
 		!strings.Contains(lines[31], "7.40  image") {
