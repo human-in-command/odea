@@ -68,6 +68,9 @@ func decodeAccountObject(obj map[string]json.RawMessage) *AccountConfig {
 	}
 	a := &AccountConfig{Extra: copyExtra(obj, known)}
 	decodeAccountStrings(a, obj)
+	_, english := obj["key_file"]
+	_, legacy := obj["cle_fichier"]
+	a.legacyKeyFile = legacy && !english
 	if v, ok := pickKey(obj, "tools", "outils"); ok {
 		a.Tools, _ = decodeScalarSlice(v)
 	}

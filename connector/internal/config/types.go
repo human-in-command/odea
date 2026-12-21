@@ -35,11 +35,16 @@ func (c *MachineConfig) ToolSection(name string) *ToolConfig {
 }
 
 // AccountSection returns the configuration for provider when present, or nil.
+// A bare `true` names no setting and reads as absent.
 func (c *MachineConfig) AccountSection(name string) *AccountConfig {
 	if c == nil || c.Accounts == nil {
 		return nil
 	}
-	return c.Accounts[name]
+	a := c.Accounts[name]
+	if a != nil && a.boolTrue && !accountHasObjectFields(a) {
+		return nil
+	}
+	return a
 }
 
 // GlobalMCPs returns the configured allowed_global_mcps list pointer, or nil.
@@ -161,8 +166,18 @@ type AccountConfig struct {
 	Endpoints        []*AccountConfig           `json:"endpoints,omitempty"`
 	Extra            map[string]json.RawMessage `json:"-"`
 
-	boolTrue  bool
-	sliceForm bool
+	boolTrue      bool
+	sliceForm     bool
+	legacyKeyFile bool
+}
+
+// keyFileName is the name the key file setting was read under: an older binary
+// reads only `cle_fichier` for some providers, so it is written back as it was.
+func (a *AccountConfig) keyFileName() string {
+	if a.legacyKeyFile {
+		return "cle_fichier"
+	}
+	return "key_file"
 }
 
 // LocalEndpoints returns the configured local endpoints regardless of whether

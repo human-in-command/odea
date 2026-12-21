@@ -18,6 +18,8 @@ package installation
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -62,12 +64,13 @@ func ExplicitRepositories(conf *config.MachineConfig, retained map[string]bool) 
 	if conf == nil {
 		return out
 	}
-	for name, tc := range conf.Tools {
+	for _, name := range slices.Sorted(maps.Keys(conf.Tools)) {
+		tc := conf.Tools[name]
 		if !retained[name] || tc == nil {
 			continue
 		}
-		for _, p := range tc.Repositories {
-			real := machine.RealPath(machine.Expand(p))
+		for _, repo := range slices.Sorted(maps.Keys(tc.Repositories)) {
+			real := machine.RealPath(machine.Expand(tc.Repositories[repo]))
 			if machine.IsDir(real) && !seenSet[real] {
 				seenSet[real] = true
 				out = append(out, real)

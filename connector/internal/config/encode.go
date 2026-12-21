@@ -121,6 +121,8 @@ func marshalMachineScalars(obj map[string]json.RawMessage, cfg *MachineConfig) e
 	return nil
 }
 
+// The period and the hidden folder setting keep the names `toutes_les_s` and
+// `caches`: an older binary reads no other, so a rollback keeps them.
 func marshalDiscovery(d *DiscoveryConfig) (json.RawMessage, error) {
 	if d.Disabled {
 		return json.Marshal(false)
@@ -141,7 +143,7 @@ func marshalDiscovery(d *DiscoveryConfig) (json.RawMessage, error) {
 		}
 	}
 	if d.EveryS != nil {
-		if err := setJSONField(obj, "every_s", *d.EveryS); err != nil {
+		if err := setJSONField(obj, "toutes_les_s", *d.EveryS); err != nil {
 			return nil, err
 		}
 	}
@@ -151,7 +153,7 @@ func marshalDiscovery(d *DiscoveryConfig) (json.RawMessage, error) {
 		}
 	}
 	if d.Hidden != nil {
-		if err := setJSONField(obj, "hidden", *d.Hidden); err != nil {
+		if err := setJSONField(obj, "caches", *d.Hidden); err != nil {
 			return nil, err
 		}
 	}
@@ -336,7 +338,7 @@ func marshalAccountFields(obj map[string]json.RawMessage, a *AccountConfig) erro
 		stringField("config", a.Config),
 		stringField("url", a.URL),
 		stringField("quota_url", a.QuotaURL),
-		stringField("key_file", a.KeyFile),
+		stringField(a.keyFileName(), a.KeyFile),
 		stringField("token_file", a.TokenFile),
 		stringField("env_var", a.EnvVar),
 		stringField("env_file", a.EnvFile),
