@@ -8,7 +8,7 @@
 import { localizedPublicName } from '../agent-name-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { chainRefusalList } from '../spawn-refusal-pure.js';
-import { dateTime } from '../wakeups-display-pure.js';
+import { dateTime } from '../wakeups/wakeups-display-pure.js';
 
 /**
  * The data of the event named K, as the server serves it (one shape per event name).

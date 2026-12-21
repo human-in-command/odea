@@ -3,25 +3,25 @@
 // in plain words — wakeups-pure.js (no import, neither DOM nor network).
 //
 // COMMAND (from the repository root):
-//   node tests/front/reveils-521.test.mjs
+//   node tests/front/wakeups/wakeup-presets-and-preview.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/';
 let P; let C;
 try {
-  P = await import(fileURLToPath(new URL(dossier + 'wakeups-pure.js', import.meta.url)));
+  P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.js', import.meta.url)));
   C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.js', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+} catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
+let n = 0; let failures = 0;
+function cas(name, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { failures += 1; console.error(`FAILURE: ${name}\n  ${e.message}`); }
 }
 
-cas('les jours : ordre de la semaine, liste pour le serveur', () => {
+cas('days: week order, list for the server', () => {
   assert.deepEqual(P.DAYS.map((j) => j.id), ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim']);
   assert.equal(P.daysCsv(['jeu', 'lun']), 'lun,jeu');
   assert.equal(P.daysCsv(['dim']), 'dim');
@@ -29,7 +29,7 @@ cas('les jours : ordre de la semaine, liste pour le serveur', () => {
   assert.equal(P.daysCsv(['foo', 'mer']), 'mer');
 });
 
-cas('le résumé en clair avant de valider', () => {
+cas('plain-word summary before confirming', () => {
   const rep = { summary: 'chaque lundi à 09:00, de 12/10 09:00 à 30/11 23:59 (8 fois au plus)',
     first: '12/10 09:00', end_label: '30/11 23:59', count: 8, cadence: 'x' };
   assert.equal(P.previewSummary(rep),
@@ -40,7 +40,7 @@ cas('le résumé en clair avant de valider', () => {
   assert.equal(P.previewSummary({}), '');
 });
 
-cas('le texte vient d’un preset de l’utilisateur', () => {
+cas('the text comes from a user preset', () => {
   const presets = [{ id: 3, title: 'Où ça en est ?', content: 'Fais le point.' },
     { id: 5, title: 'Revue', content: 'a\nb' }];
   assert.equal(P.presetText(presets, '5'), 'a\nb');
@@ -52,10 +52,10 @@ cas('le texte vient d’un preset de l’utilisateur', () => {
   assert.deepEqual(P.presetOptions(null), []);
 });
 
-cas('l’aperçu ne change rien : aucun geste signalé, la pose si', () => {
+cas('preview changes nothing: no action signaled, scheduling does', () => {
   assert.equal(C.actionScope('POST', '/api/v3/ui/threads/88/wakeups/preview', {}), null);
   assert.ok(C.actionScope('POST', '/api/v3/ui/threads/88/wakeups', {}));
 });
 
-console.log(`${n - echecs}/${n} cas`);
-if (echecs) process.exit(1);
+console.log(`${n - failures}/${n} cases`);
+if (failures) process.exit(1);

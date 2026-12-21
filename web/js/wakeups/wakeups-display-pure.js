@@ -7,7 +7,7 @@
  * and time elsewhere.
  *
  * Pure logic (neither DOM nor network; imports only wakeups-pure.js, also pure, and the
- * translation): unit tests in tests/front/reveils-affiche-648.test.mjs.
+ * translation): unit tests in tests/front/wakeups/wakeup-display-and-tooltip.test.mjs.
  * Active wake-ups always carry `prochain_a` (the server requires it); missing or unreadable,
  * the wake-up never wins the "nearest" and the date stays silent.
  */
@@ -42,7 +42,7 @@
  */
 
 import { parisOf } from './wakeups-pure.js';
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 
 /**
  * The instant of a server date (ISO UTC), in ms; Infinity if missing or unreadable.

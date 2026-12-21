@@ -25,7 +25,7 @@ import { compareKeys, threadSignature, RESTARTS, questionAuthor as questionCardA
   forYouThreadTakesPart } from './for-you-pure.js';
 import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBackgroundJobState } from './activity/activity.js';
 import { workingDiamondLabel, backgroundJobLabel } from './activity/activity-pure.js';
-import { forYouPill } from './wakeups-display.js';
+import { forYouPill } from './wakeups/wakeups-display.js';
 import { t } from './i18n/i18n.js';
 import { stickAfterThreadResponse, pendingQuestionBelow } from './question-bubble-pure.js';
 import {

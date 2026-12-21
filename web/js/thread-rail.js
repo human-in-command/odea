@@ -14,10 +14,10 @@ import { canConfirmGoal, goalStaleLine } from './goal-pure.js';
 import { t as tr } from './i18n/i18n.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { guestsLabel, isHidden, splitThreadDecisions, visibilityLine } from './one-to-one-thread-pure.js';
-import { clockIcon, threadPill, wakeupsBanner } from './wakeups-display.js';
-import { dateTime, sortActiveWakeups } from './wakeups-display-pure.js';
-import { cardSummary, setBy, terminatedLine, wakeupLine, wakeupsSig } from './wakeups-pure.js';
-import { formWakeup } from './wakeups-ui.js';
+import { clockIcon, threadPill, wakeupsBanner } from './wakeups/wakeups-display.js';
+import { dateTime, sortActiveWakeups } from './wakeups/wakeups-display-pure.js';
+import { cardSummary, setBy, terminatedLine, wakeupLine, wakeupsSig } from './wakeups/wakeups-pure.js';
+import { formWakeup } from './wakeups/wakeups-ui.js';
 import { ic, isTeamThread, teamScopeLabel, threadEssence, threadTagsHead } from './thread-prefs.js';
 
 const SHEET_IN_RAIL = '(max-width: 1199px)';

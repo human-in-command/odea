@@ -4,25 +4,25 @@
 // change-pure.js.
 //
 // COMMAND (from the repository root):
-//   node tests/front/reveils-carte.test.mjs
+//   node tests/front/wakeups/wakeup-card-summary-and-ended.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
+const dossier = '../../../web/js/';
 let P; let C;
 try {
-  P = await import(fileURLToPath(new URL(dossier + 'wakeups-pure.js', import.meta.url)));
+  P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.js', import.meta.url)));
   C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.js', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+} catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
+let n = 0; let failures = 0;
+function cas(name, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { failures += 1; console.error(`FAILURE: ${name}\n  ${e.message}`); }
 }
 
-cas('le titre de la carte : vide, actifs, terminés', () => {
+cas('the card title: empty, active, finished', () => {
   assert.equal(P.cardSummary([], []), 'Aucun réveil');
   assert.equal(P.cardSummary(undefined, undefined), 'Aucun réveil');
   assert.equal(P.cardSummary([{}], []), '1 actif');
@@ -34,14 +34,14 @@ cas('le titre de la carte : vide, actifs, terminés', () => {
 const fini = { number: 2, body: 'appeler', end_label: 'terminé', finished_label: '16:01', times: 1,
   set_by: 'emma@host', set_by_session: null };
 
-cas('la ligne d’un réveil terminé : comment et quand', () => {
+cas('the line of a finished wake-up: how and when', () => {
   assert.equal(P.terminatedLine(fini), 'terminé 16:01 · 1 fois');
   assert.equal(P.terminatedLine({ ...fini, end_label: 'retiré', times: 0 }), 'retiré 16:01');
   assert.equal(P.terminatedLine({ ...fini, end_label: 'arrêté : fil fermé', times: 3 }),
     'arrêté : fil fermé 16:01 · 3 fois');
 });
 
-cas('l’empreinte compte aussi les terminés', () => {
+cas('the signature also counts finished ones', () => {
   const r = { number: 1, body: 'a', next_label: '20:40', cadence: 'c', times: 0, set_by: 'x' };
   assert.equal(P.wakeupsSig([r], [fini]), P.wakeupsSig([r], [{ ...fini, fin_a: 'autre' }]));
   assert.notEqual(P.wakeupsSig([r], [fini]), P.wakeupsSig([r], []));
@@ -49,11 +49,11 @@ cas('l’empreinte compte aussi les terminés', () => {
   assert.equal(P.wakeupsSig(undefined, undefined), P.wakeupsSig([], []));
 });
 
-cas('créer un réveil depuis la fiche : ce fil et la colonne des fils se relisent', () => {
+cas('creating a wake-up from the sheet: this thread and the thread list re-read', () => {
   const x = C.actionScope('POST', '/api/v3/ui/threads/88/wakeups');
   assert.ok(x);
   assert.deepEqual([x.fils, x.fil, x.pourtoi, x.sessions], [true, 88, false, false]);
 });
 
-console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+console.log(`${n - failures}/${n} cases`);
+process.exit(failures ? 1 : 0);

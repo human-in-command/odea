@@ -15,8 +15,8 @@ import {
 } from './core/core.js';
 import { t as tr } from './i18n/i18n.js';
 import { formatAgentAddress } from './agent-address-pure.js';
-import { networkWakeupPictogram } from './wakeups-display.js';
-import { dateOrTime } from './wakeups-display-pure.js';
+import { networkWakeupPictogram } from './wakeups/wakeups-display.js';
+import { dateOrTime } from './wakeups/wakeups-display-pure.js';
 import {
   shortAge, pulsePath, classifyThreads, lastSlice, live, mainThread, initials, barLevel,
   heatLevel, actorOrder, axisMarkers, actorSeries, timelineSeries, listedSessions,
