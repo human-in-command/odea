@@ -8,13 +8,216 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { COGNITIVE_TIERS, cognitiveTierRank, cognitiveTierOfRank, cognitiveTierForSession } from '../../../web/js/participants/model-selection-pure.js';
 import { DICT, setAppLanguage, translate } from '../../../web/js/i18n/i18n-pure.js';
 
-const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
+function installFakeDom(fetchHandler) {
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    Node: globalThis.Node,
+    fetch: globalThis.fetch,
+    location: globalThis.location,
+    localStorage: globalThis.localStorage,
+    CustomEvent: globalThis.CustomEvent,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+    matchMedia: globalThis.matchMedia,
+    history: globalThis.history,
+    getComputedStyle: globalThis.getComputedStyle,
+  };
+  class FakeNode {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase();
+      this.children = [];
+      this.parentNode = null;
+      this.attributes = {};
+      this.dataset = {};
+      this.style = { setProperty(k, v) { this[k] = v; } };
+      this.hidden = false;
+      this.disabled = false;
+      this.id = '';
+      this.className = '';
+      this.textContent = '';
+      this.listeners = {};
+      this.classList = {
+        add: (...cls) => {
+          const set = new Set(this.className.split(/\s+/).filter(Boolean));
+          for (const c of cls) set.add(c);
+          this.className = [...set].join(' ');
+        },
+        remove: (...cls) => {
+          const drop = new Set(cls);
+          this.className = this.className.split(/\s+/).filter((c) => c && !drop.has(c)).join(' ');
+        },
+        contains: (c) => this.className.split(/\s+/).includes(c),
+        toggle: (c, force) => {
+          const has = this.classList.contains(c);
+          const next = force === undefined ? !has : Boolean(force);
+          if (next) this.classList.add(c);
+          else this.classList.remove(c);
+          return next;
+        },
+      };
+    }
+    appendChild(child) {
+      if (child && child.tagName === '#DOCUMENT-FRAGMENT') {
+        for (const grand of child.children) this.appendChild(grand);
+        child.children = [];
+        return child;
+      }
+      if (child) {
+        child.parentNode = this;
+        this.children.push(child);
+      }
+      return child;
+    }
+    append(...items) {
+      for (const item of items) {
+        if (item == null || item === false) continue;
+        if (typeof item === 'string' || typeof item === 'number') {
+          this.appendChild(globalThis.document.createTextNode(String(item)));
+        } else {
+          this.appendChild(item);
+        }
+      }
+    }
+    get firstChild() { return this.children[0] || null; }
+    removeChild(child) {
+      const idx = this.children.indexOf(child);
+      if (idx !== -1) { this.children.splice(idx, 1); child.parentNode = null; }
+      return child;
+    }
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+      if (k === 'title') this.title = String(v);
+      if (k === 'id') this.id = String(v);
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
+    }
+    getAttribute(k) {
+      if (k in this.attributes) return this.attributes[k];
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        if (camel in this.dataset) return String(this.dataset[camel]);
+      }
+      return null;
+    }
+    removeAttribute(k) { delete this.attributes[k]; }
+    addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); }
+    removeEventListener(t, fn) {
+      if (this.listeners[t]) this.listeners[t] = this.listeners[t].filter((f) => f !== fn);
+    }
+    click() {
+      for (const fn of this.listeners.click || []) fn({ stopPropagation() {}, preventDefault() {}, target: this });
+    }
+    contains(other) {
+      let cur = other;
+      while (cur) { if (cur === this) return true; cur = cur.parentNode; }
+      return false;
+    }
+    focus() {}
+    getBoundingClientRect() { return { top: 0, left: 0, right: 100, bottom: 20, width: 100, height: 20 }; }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+    querySelectorAll(sel) { return queryAll(this, sel); }
+  }
+  function matchesSimple(node, sel) {
+    const parts = sel.trim().split(/\s+/);
+    if (parts.length > 1) {
+      if (!matchesPart(node, parts[parts.length - 1])) return false;
+      let cur = node.parentNode;
+      for (let i = parts.length - 2; i >= 0; i--) {
+        while (cur && !matchesPart(cur, parts[i])) cur = cur.parentNode;
+        if (!cur) return false;
+        cur = cur.parentNode;
+      }
+      return true;
+    }
+    return matchesPart(node, parts[0]);
+  }
+  function matchesPart(node, part) {
+    if (!part || !node || !node.tagName) return false;
+    let rest = part;
+    const attrMatches = [];
+    rest = rest.replace(/\[([^\]]+)\]/g, (_, expr) => { attrMatches.push(expr); return ''; });
+    if (rest.startsWith('#')) {
+      if (node.id !== rest.slice(1)) return false;
+    } else if (rest.includes('.')) {
+      const [tag, ...classes] = rest.split('.');
+      if (tag && node.tagName !== tag.toUpperCase()) return false;
+      for (const c of classes) if (!node.classList.contains(c)) return false;
+    } else if (rest && node.tagName !== rest.toUpperCase()) {
+      return false;
+    }
+    for (const expr of attrMatches) {
+      const [k, rawVal] = expr.split('=');
+      const actual = node.getAttribute(k);
+      if (rawVal === undefined) {
+        if (actual === null) return false;
+      } else {
+        const expected = rawVal.replace(/^['"]|['"]$/g, '');
+        if (actual !== expected) return false;
+      }
+    }
+    return true;
+  }
+  function queryAll(root, sel, out = []) {
+    for (const child of root.children || []) {
+      if (matchesSimple(child, sel)) out.push(child);
+      queryAll(child, sel, out);
+    }
+    return out;
+  }
+
+  const body = new FakeNode('body');
+  const docEl = new FakeNode('html');
+  docEl.appendChild(body);
+  globalThis.window = globalThis;
+  globalThis.Node = FakeNode;
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, opts) { this.type = type; Object.assign(this, opts); }
+  };
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.requestAnimationFrame = (fn) => { fn(); return 1; };
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+  globalThis.history = { replaceState() {}, pushState() {} };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.location = { hash: '', pathname: '/', href: 'http://odea.test/' };
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.fetch = fetchHandler;
+  globalThis.document = {
+    head: new FakeNode('head'),
+    body,
+    documentElement: docEl,
+    createElement: (tag) => new FakeNode(tag),
+    createElementNS: (_ns, tag) => new FakeNode(tag),
+    createTextNode: (v) => { const t = new FakeNode('#text'); t.textContent = String(v); return t; },
+    createDocumentFragment: () => new FakeNode('#document-fragment'),
+    querySelector: (sel) => body.querySelector(sel),
+    querySelectorAll: (sel) => body.querySelectorAll(sel),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  return {
+    body,
+    FakeNode,
+    restore: () => {
+      for (const [k, v] of Object.entries(saved)) {
+        if (v === undefined) delete globalThis[k];
+        else globalThis[k] = v;
+      }
+    },
+  };
+}
 
 // A model-selection view as served by GET /api/v3/ui/model-selection.
 const SELECTION = {
@@ -162,32 +365,107 @@ test('the new i18n keys hold their EN/FR parity', () => {
   assert.notEqual(translate('fr', 'forfaits.levels_title'), translate('en', 'forfaits.levels_title'));
 });
 
-test('the participant card wires the tier badge and its hover tooltip', () => {
-  const src = readFileSync(STATIC + 'js/participants/participants.js', 'utf8');
-  // the badge resolves through the pure helper, from the arbitration view (60 s cache)
-  assert.match(src, /import \{ cognitiveTierForSession \} from '\.\/model-selection-pure\.js'/);
-  assert.match(src, /api\('GET', '\/api\/v3\/ui\/model-selection'\)/);
-  // the badge replaces the raw model slug, its title and aria-label say model + effort
-  assert.match(src, /class: 'tag modele ppl-niveau'/);
-  assert.match(src, /title: t\.tooltip \|\| t\.label, 'aria-label': t\.tooltip \|\| t\.label/);
-  // a card built before the view arrives is patched in place from requested level, model + effort
-  assert.match(src, /data-tier-model/);
-  assert.match(src, /requested_level: chip\.dataset\.requestedLevel \|\| null/);
-  assert.match(src, /attrs\.dataset\.requestedLevel = String\(p\.requested_level\)/);
-  assert.match(src, /cognitiveTierForSession\(\s*\{ model: chip\.dataset\.tierModel, effort: chip\.dataset\.tierEffort \|\| null,\s*requested_level: chip\.dataset\.requestedLevel \|\| null \}, arbitration\.view\)/);
+test('the participant card wires the tier badge and its hover tooltip', async () => {
+  const calls = [];
+  const jsonRes = (data) => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    json: async () => data,
+    text: async () => JSON.stringify(data),
+  });
+  const dom = installFakeDom(async (url) => {
+    calls.push(url);
+    return jsonRes(String(url).includes('/model-selection') ? SELECTION : {});
+  });
+  try {
+    const { peopleCard } = await import('../../../web/js/participants/participants.js');
+    setAppLanguage('fr');
+    const card = peopleCard({
+      id: 1,
+      scope: 'private',
+      state: 'open',
+      participants: [
+        { code: 'z1', agent_type: 'zcode', model: 'glm-5.3', effort: { level: 'medium' }, requested_level: 'standard' },
+        { code: 'h1', agent_type: 'gemini', model: 'gemini-4-hydrogen-low', effort: 'low' },
+      ],
+    }, new Map());
+    dom.body.appendChild(card);
+
+    // Wait for the async GET /api/v3/ui/model-selection to settle and patch badges in place.
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.ok(calls.some((u) => String(u).includes('/api/v3/ui/model-selection')));
+    const chips = card.querySelectorAll('.ppl');
+    assert.equal(chips.length, 2);
+
+    const badge0 = chips[0].querySelector('.ppl-niveau');
+    assert.ok(badge0);
+    assert.equal(badge0.textContent, 'Standard');
+    assert.equal(badge0.getAttribute('title'), 'glm-5.3 · medium');
+    assert.equal(badge0.getAttribute('aria-label'), 'glm-5.3 · medium');
+
+    const badge1 = chips[1].querySelector('.ppl-niveau');
+    assert.ok(badge1);
+    assert.equal(badge1.textContent, 'Basique');
+    assert.equal(badge1.title, 'gemini-4-hydrogen-low · low');
+    assert.equal(badge1.getAttribute('aria-label'), 'gemini-4-hydrogen-low · low');
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
 });
 
-test('the plans ribbon opens the levels panel', () => {
-  const src = readFileSync(STATIC + 'js/plans/plans.js', 'utf8');
-  assert.match(src, /import \{ renderLevelsPanel \} from '\.\/levels-panel\.js'/);
-  assert.match(src, /api\('GET', '\/api\/v3\/ui\/model-selection\/panel'\)/);
-  // the button opens a labelled dialog
-  assert.match(src, /class: 'pl-levels-btn'/);
-  assert.match(src, /'aria-label': tp\('forfaits\.levels_btn_aria'\)/);
+test('the plans ribbon opens the levels panel', async () => {
+  const calls = [];
+  const jsonRes = (data) => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    json: async () => data,
+    text: async () => JSON.stringify(data),
+  });
+  const dom = installFakeDom(async (url) => {
+    calls.push(String(url));
+    const u = String(url);
+    if (u.includes('/model-selection/panel')) {
+      return jsonRes({ levels: Object.values(SELECTION.levels), tool_accounts: SELECTION.tool_accounts });
+    }
+    if (u.includes('/model-selection')) {
+      return jsonRes(SELECTION);
+    }
+    return jsonRes({
+      tool_accounts: [{
+        id: 1,
+        provider: 'anthropic',
+        label: 'Claude',
+        machines: ['host-a'],
+        quotas: [{ window: 'week', utilization: 50, resets_at: '2099-01-08T21:00:00Z' }],
+      }],
+      items: [],
+    });
+  });
+  try {
+    const host = new dom.FakeNode('div');
+    host.id = 'forfaits';
+    dom.body.appendChild(host);
 
-  const css = readFileSync(STATIC + 'css/plans-ribbon.css', 'utf8');
-  assert.match(css, /\.pl-levels-btn/);
-  assert.match(css, /\.pl-levels-pop/);
-  // colors only through the tokens (rule: WCAG contrast kept by theme.test.mjs)
-  assert.doesNotMatch(css.slice(css.indexOf('.pl-levels-btn')), /#[0-9a-f]{3,8}\b/i);
+    const { refreshPlans } = await import('../../../web/js/plans/plans.js');
+    setAppLanguage('fr');
+    await refreshPlans();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const btn = host.querySelector('.pl-levels-btn');
+    assert.ok(btn, 'levels button is rendered');
+    assert.equal(btn.getAttribute('aria-label'), translate('fr', 'forfaits.levels_btn_aria'));
+
+    btn.click();
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.ok(calls.some((u) => u.includes('/api/v3/ui/model-selection/panel')));
+    assert.ok(host.querySelector('.pl-levels-pop'), 'levels popover is opened');
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
 });

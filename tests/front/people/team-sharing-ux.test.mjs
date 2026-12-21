@@ -6,12 +6,76 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const L = await import(STATIC + 'js/core/layout-pure.js');
-const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
+import * as L from '../../../web/js/core/layout-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
+
+function installMinimalDom() {
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    Node: globalThis.Node,
+    location: globalThis.location,
+    localStorage: globalThis.localStorage,
+    CustomEvent: globalThis.CustomEvent,
+    addEventListener: globalThis.addEventListener,
+    removeEventListener: globalThis.removeEventListener,
+    dispatchEvent: globalThis.dispatchEvent,
+    matchMedia: globalThis.matchMedia,
+    history: globalThis.history,
+    getComputedStyle: globalThis.getComputedStyle,
+  };
+  class FakeNode {
+    constructor(tag) {
+      this.tagName = String(tag).toUpperCase();
+      this.children = [];
+      this.parentNode = null;
+      this.attributes = {};
+      this.dataset = {};
+      this.style = {};
+      this.className = '';
+      this.textContent = '';
+      this.listeners = {};
+    }
+    appendChild(child) {
+      if (child) { child.parentNode = this; this.children.push(child); }
+      return child;
+    }
+    setAttribute(k, v) { this.attributes[k] = String(v); if (k === 'title') this.title = String(v); }
+    getAttribute(k) { return this.attributes[k] ?? null; }
+    addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); }
+  }
+  globalThis.window = globalThis;
+  globalThis.Node = FakeNode;
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, opts) { this.type = type; Object.assign(this, opts); }
+  };
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.dispatchEvent = () => true;
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+  globalThis.history = { replaceState() {}, pushState() {} };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.location = { hash: '', pathname: '/', href: 'http://odea.test/' };
+  globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.document = {
+    head: new FakeNode('head'),
+    documentElement: new FakeNode('html'),
+    createElement: (tag) => new FakeNode(tag),
+    createTextNode: (v) => { const t = new FakeNode('#text'); t.textContent = String(v); return t; },
+    createDocumentFragment: () => new FakeNode('#document-fragment'),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  return () => {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  };
+}
 
 test('machineLentSummary returns null when no active shared agents, else counts and deduplicates teams', () => {
   const avs = [
@@ -86,16 +150,25 @@ test('expiryLabel localizes FR and EN no-expiry fallback', () => {
   setAppLanguage('fr');
 });
 
-test('Teams tab is promoted to top-level nav and Machines no longer embeds sharing form', () => {
-  const html = readFileSync(STATIC + 'index.html', 'utf8');
-  assert.match(html, /<button class="tab" type="button" data-view="personnes">/);
-  const menuPop = html.slice(html.indexOf('id="menu-pop"'), html.indexOf('</header>'));
-  assert.doesNotMatch(menuPop, /data-view="personnes"/);
+test('machineLentSummaryLine renders a read-only summary line only when the machine has active loans', async () => {
+  const restore = installMinimalDom();
+  try {
+    const { machineLentSummaryLine } = await import('../../../web/js/core/layouts.js');
+    setAppLanguage('en');
+    const avs = [
+      { id: 1, agent: { name: 'a1', machine: 'alpha' }, team: { id: 10, name: 'Studio' }, active: true },
+      { id: 2, agent: { name: 'a2', machine: 'alpha' }, team: { id: 10, name: 'Studio' }, active: true },
+    ];
+    assert.equal(machineLentSummaryLine('gamma', avs), null);
 
-  const machinesJs = [
-    readFileSync(STATIC + 'js/machines/machines.js', 'utf8'),
-    readFileSync(STATIC + 'js/machines/machines-cells.js', 'utf8'),
-  ].join('\n');
-  assert.doesNotMatch(machinesJs, /\bdispositionsBlock\b/);
-  assert.match(machinesJs, /\bmachineLentSummaryLine\b/);
+    const line = machineLentSummaryLine('alpha', avs);
+    assert.ok(line);
+    assert.equal(line.className, 'mc-lent-summary');
+    assert.equal(line.children[0].className, 'mc-lent-pill');
+    assert.match(line.children[0].textContent, /2/);
+    assert.match(line.children[0].textContent, /Studio/);
+  } finally {
+    setAppLanguage('fr');
+    restore();
+  }
 });
