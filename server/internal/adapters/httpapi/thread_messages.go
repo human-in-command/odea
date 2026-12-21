@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -34,8 +35,8 @@ type messageExtra struct {
 // messagesPageData is everything loaded around a page of messages that the
 // items are rendered from.
 type messagesPageData struct {
-	agentsMap          map[int64]agentIdentityRow
-	sessMap            map[int64]sessionRuntimeRow
+	agentsMap          map[int64]httpx.AgentIdentityRow
+	sessMap            map[int64]httpx.SessionRuntimeRow
 	extras             map[int64]messageExtra
 	attachmentsByMsg   map[int64]messageAttachmentResponse
 	filesByMsg         map[int64][]messageFileResponse
@@ -104,27 +105,27 @@ func (ids *messagePageIDs) addMessage(m domain.Message) {
 }
 
 func (rt *Router) buildMessagesPageJSON(ctx context.Context, actor domain.Actor, threadID int64, page app.MessagePage) messagesPageResponse {
-	timer := stageTimerFromContext(ctx)
+	timer := httpx.StageTimerFromContext(ctx)
 	ids := collectMessagePageIDs(page.Items)
 	msgIDs := ids.msgIDs
 	agentIDSet := ids.agents
 	if len(ids.sysHandles) > 0 || len(ids.sysBareNames) > 0 {
-		for _, id := range rt.resolveThreadAgentIDsByRefs(ctx, threadID, ids.sysHandles, ids.sysBareNames) {
+		for _, id := range rt.reads().ResolveThreadAgentIDsByRefs(ctx, threadID, ids.sysHandles, ids.sysBareNames) {
 			agentIDSet[id] = struct{}{}
 		}
 	}
-	timer.mark("system_refs")
+	timer.Mark("system_refs")
 	msgThreadTeamID := rt.loadMessageThreadAgents(ctx, threadID, agentIDSet)
 	agentIDs := int64Keys(agentIDSet)
 	sessionIDs := int64Keys(ids.sessions)
-	timer.mark("thread_agents")
-	agentsMap, sessMap := rt.lookupAgentIdentities(ctx, actor.UserID, agentIDs, sessionIDs)
-	timer.mark("agent_identities")
+	timer.Mark("thread_agents")
+	agentsMap, sessMap := rt.reads().LookupAgentIdentities(ctx, actor.UserID, agentIDs, sessionIDs)
+	timer.Mark("agent_identities")
 	if msgThreadTeamID > 0 {
 		rt.applyAvailabilityRefs(ctx, msgThreadTeamID, agentIDs, agentsMap)
 	}
 
-	timer.mark("availability_refs")
+	timer.Mark("availability_refs")
 
 	d := &messagesPageData{
 		agentsMap:          agentsMap,
@@ -137,24 +138,24 @@ func (rt *Router) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 		announcementsByMsg: rt.buildAnnouncementMap(ctx, actor, msgIDs),
 		delivery:           make(map[string]messageDeliveryResponse),
 	}
-	timer.mark("announcements")
+	timer.Mark("announcements")
 
-	if rt.deps.DB != nil && len(msgIDs) > 0 {
+	if rt.deps.DBReady && len(msgIDs) > 0 {
 		rt.loadMessageAttachments(ctx, msgIDs, d)
-		timer.mark("attachments")
+		timer.Mark("attachments")
 		rt.loadMessageFiles(ctx, msgIDs, d)
-		timer.mark("message_files")
+		timer.Mark("message_files")
 		rt.loadMessageExtras(ctx, actor, threadID, msgIDs, d)
-		timer.mark("message_extras")
+		timer.Mark("message_extras")
 		rt.loadMessageSecrets(ctx, threadID, d)
-		timer.mark("secrets")
+		timer.Mark("secrets")
 		rt.loadMessageDelivery(ctx, actor, threadID, page, d)
 	}
 
-	timer.mark("delivery")
+	timer.Mark("delivery")
 	d.threadTeamName = rt.loadMessageThreadTeamName(ctx, threadID)
 
-	timer.mark("team_name")
+	timer.Mark("team_name")
 	items := make([]messageItemResponse, 0, len(page.Items))
 	reactionsMap := make(map[string][]reactionGroupJSON)
 	sessionRefs := map[string]string{}
@@ -176,34 +177,34 @@ func (rt *Router) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 			if err != nil {
 				continue
 			}
-			items[i].EventData = servedEventData(canonicalRawJSON(b))
+			items[i].EventData = httpx.ServedEventData(httpx.CanonicalRawJSON(b))
 		}
 	}
 
-	timer.mark("build_items")
+	timer.Mark("build_items")
 	rt.loadThreadReactions(ctx, actor, threadID, agentsMap, reactionsMap)
 
-	timer.mark("thread_reactions")
+	timer.Mark("thread_reactions")
 	resp := messagesPageResponse{
 		HasMore:    page.HasMore,
 		Items:      items,
-		NextCursor: nullableStrPtr(page.NextCursor),
+		NextCursor: httpx.NullableStrPtr(page.NextCursor),
 		Reactions:  reactionsMap,
 		ReadsFrom:  page.ReadsFrom,
 		Total:      page.Total,
 	}
 	if actor.Kind == domain.ActorSession && page.ReceivedUpto > 0 {
-		resp.ReceivedUpto = ptrOf(page.ReceivedUpto)
+		resp.ReceivedUpto = httpx.PtrOf(page.ReceivedUpto)
 	}
 	if actor.Kind != domain.ActorSession {
 		resp.Delivery = &d.delivery
 		if len(d.secretsMap) > 0 {
 			resp.Secrets = d.secretsMap
 		}
-		if refs := rt.resolveTextRefs(ctx, actor, messageRefTexts(items)...); refs != nil {
+		if refs := rt.reads().ResolveTextRefs(ctx, actor, messageRefTexts(items)...); refs != nil {
 			resp.Refs = refs
 		}
-		timer.mark("refs")
+		timer.Mark("refs")
 	}
 	return resp
 }
@@ -219,15 +220,15 @@ func messageRefTexts(items []messageItemResponse) []string {
 		if it.Summary != nil && *it.Summary != "" {
 			refTexts = append(refTexts, *it.Summary)
 		}
-		refTexts = appendOptionRefTexts(refTexts, it.Options)
+		refTexts = httpx.AppendOptionRefTexts(refTexts, it.Options)
 	}
 	return refTexts
 }
 
 // applyAvailabilityRefs gives the agents of a team the public reference of
 // their availability.
-func (rt *Router) applyAvailabilityRefs(ctx context.Context, teamID int64, agentIDs []int64, agentsMap map[int64]agentIdentityRow) {
-	for id, ref := range rt.lookupAgentAvailabilityRefs(ctx, teamID, agentIDs) {
+func (rt *Router) applyAvailabilityRefs(ctx context.Context, teamID int64, agentIDs []int64, agentsMap map[int64]httpx.AgentIdentityRow) {
+	for id, ref := range rt.reads().LookupAgentAvailabilityRefs(ctx, teamID, agentIDs) {
 		if row, ok := agentsMap[id]; ok {
 			row.PublicRef = ref
 			agentsMap[id] = row

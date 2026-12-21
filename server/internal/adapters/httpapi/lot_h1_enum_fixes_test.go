@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -50,7 +51,7 @@ func TestLotH1EnumFixes(t *testing.T) {
 		b := &detailParticipantsBuilder{
 			actor: domain.Actor{Kind: domain.ActorOperator, UserID: 1},
 			now:   now,
-			agentsMap: map[int64]agentIdentityRow{
+			agentsMap: map[int64]httpx.AgentIdentityRow{
 				2: {
 					AgentID:     2,
 					Name:        "claude",
@@ -60,13 +61,13 @@ func TestLotH1EnumFixes(t *testing.T) {
 					Handle:      "claude@pc",
 				},
 			},
-			sessMap: map[int64]sessionRuntimeRow{
+			sessMap: map[int64]httpx.SessionRuntimeRow{
 				sid: {
-					code:        "s20",
-					agentType:   "claude",
-					deliverer:   &deliverer,
-					heartbeatAt: &now,
-					lastSeenAt:  now,
+					Code:        "s20",
+					AgentType:   "claude",
+					Deliverer:   &deliverer,
+					HeartbeatAt: &now,
+					LastSeenAt:  now,
 				},
 			},
 			deliveryStates: map[int64]domain.DeliverySessionState{

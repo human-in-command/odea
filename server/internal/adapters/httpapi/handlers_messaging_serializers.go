@@ -6,12 +6,13 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
-func (rt *Router) lookupMessageIdentities(ctx context.Context, viewerUserID int64, msgs []domain.Message) (map[int64]agentIdentityRow, map[int64]sessionRuntimeRow) {
+func (rt *Router) lookupMessageIdentities(ctx context.Context, viewerUserID int64, msgs []domain.Message) (map[int64]httpx.AgentIdentityRow, map[int64]httpx.SessionRuntimeRow) {
 	if len(msgs) == 0 {
 		return nil, nil
 	}
@@ -25,7 +26,7 @@ func (rt *Router) lookupMessageIdentities(ctx context.Context, viewerUserID int6
 	for id := range sessSet {
 		sessIDs = append(sessIDs, id)
 	}
-	return rt.lookupAgentIdentities(ctx, viewerUserID, agentIDs, sessIDs)
+	return rt.reads().LookupAgentIdentities(ctx, viewerUserID, agentIDs, sessIDs)
 }
 
 func collectMessageIdentityIDs(msgs []domain.Message) (map[int64]struct{}, map[int64]struct{}, map[int64][]string, map[int64][]string) {
@@ -95,7 +96,7 @@ func (rt *Router) addSystemMessageRefAgents(ctx context.Context, handlesByThread
 		tidsSeen[tid] = struct{}{}
 	}
 	for tid := range tidsSeen {
-		for _, id := range rt.resolveThreadAgentIDsByRefs(ctx, tid, handlesByThread[tid], bareByThread[tid]) {
+		for _, id := range rt.reads().ResolveThreadAgentIDsByRefs(ctx, tid, handlesByThread[tid], bareByThread[tid]) {
 			agentSet[id] = struct{}{}
 		}
 	}
@@ -105,14 +106,14 @@ func messageToJSON(m domain.Message, actor domain.Actor) messageJSON {
 	return messageToJSONForViewer(m, actor, nil, nil, "")
 }
 
-func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, sessMap map[int64]sessionRuntimeRow, threadTeamName string) messageJSON {
+func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]httpx.AgentIdentityRow, sessMap map[int64]httpx.SessionRuntimeRow, threadTeamName string) messageJSON {
 	authorObj, externalMark, deletedBy := messageAuthorForViewer(m, actor, agentsMap, sessMap, threadTeamName)
-	parsedOpts := canonicalRawJSON(m.Options)
+	parsedOpts := httpx.CanonicalRawJSON(m.Options)
 	msgContent := m.Content
 	if m.Kind == domain.MessageKindSystem {
 		msgContent = domain.SanitizeSystemText(m.Content, masksForSystemMessage(m, nil, actor.UserID, agentsMap, sessMap))
 	}
-	maskedRx := maskReactionsForViewer(m.Reactions, actor.UserID, agentsMap)
+	maskedRx := httpx.MaskReactionsForViewer(m.Reactions, actor.UserID, agentsMap)
 	out := messageJSON{
 		ID:               m.ID,
 		ThreadID:         m.ThreadID,
@@ -121,7 +122,7 @@ func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 		AuthorAgent:      m.AuthorAgent,
 		AuthorSession:    m.AuthorSession,
 		Content:          msgContent,
-		Summary:          nullableStrPtr(m.Summary),
+		Summary:          httpx.NullableStrPtr(m.Summary),
 		ReplyTo:          m.ReplyTo,
 		ReplyToDefaulted: m.ReplyToDefaulted,
 		Options:          parsedOpts,
@@ -130,12 +131,12 @@ func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 		Files:            messageFilesToJSON(m.Files),
 		CreatedAt:        m.CreatedAt.UTC().Format(time.RFC3339Nano),
 		Deleted:          m.DeletedAt != nil,
-		DeletedAt:        nullableTimeStr(m.DeletedAt),
-		DeletedBy:        nullableStrPtr(deletedBy),
-		DeletedReason:    nullableStrPtr(m.DeletedReason),
+		DeletedAt:        httpx.NullableTimeStr(m.DeletedAt),
+		DeletedBy:        httpx.NullableStrPtr(deletedBy),
+		DeletedReason:    httpx.NullableStrPtr(m.DeletedReason),
 		Hidden:           m.ArchivedAt != nil,
-		HiddenAt:         nullableTimeStr(m.ArchivedAt),
-		HiddenBy:         nullableStrPtr(maskFromRows(actor.UserID, agentsMap)(m.ArchivedBy)),
+		HiddenAt:         httpx.NullableTimeStr(m.ArchivedAt),
+		HiddenBy:         httpx.NullableStrPtr(httpx.MaskFromRows(actor.UserID, agentsMap)(m.ArchivedBy)),
 		Reactions:        reactionGroupsToJSON(domain.GroupReactions(maskedRx, actor)),
 	}
 	if externalMark != nil {
@@ -145,21 +146,21 @@ func messageToJSONForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 	return out
 }
 
-func messageAuthorForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, sessMap map[int64]sessionRuntimeRow, threadTeamName string) (messageAuthor, *externalMarkJSON, string) {
+func messageAuthorForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]httpx.AgentIdentityRow, sessMap map[int64]httpx.SessionRuntimeRow, threadTeamName string) (messageAuthor, *externalMarkJSON, string) {
 	var authorObj messageAuthor
 	var externalMark *externalMarkJSON
 	deletedBy := m.DeletedBy
 	if m.AuthorAgent != nil {
 		if ident, ok := agentsMap[*m.AuthorAgent]; ok {
 			applyAuthorSessionIdentity(&ident, m, sessMap)
-			authorObj = ident.toJSONForViewer(actor.UserID)
-			isForeign := isForeignOwner(actor.UserID, ident.OwnerUserID)
-			isGuest := isGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle)
+			authorObj = agentIdentityToJSONForViewer(ident, actor.UserID)
+			isForeign := httpx.IsForeignOwner(actor.UserID, ident.OwnerUserID)
+			isGuest := httpx.IsGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle)
 			if isForeign && deletedBy != "" {
-				if !isHumanAgentType(ident.AgentType) && !isGuest {
-					deletedBy = ident.publicNameForForeign()
+				if !httpx.IsHumanAgentType(ident.AgentType) && !isGuest {
+					deletedBy = ident.PublicNameForForeign()
 				} else {
-					deletedBy = maskSignatureForViewer(deletedBy, false)
+					deletedBy = httpx.MaskSignatureForViewer(deletedBy, false)
 				}
 			}
 			if isForeign || isGuest {
@@ -178,7 +179,7 @@ func messageAuthorForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 				AgentType:   "",
 				Repo:        "aucun",
 				SessionID:   m.AuthorSession,
-				SessionCode: nullableStrPtr(m.AuthorCode),
+				SessionCode: httpx.NullableStrPtr(m.AuthorCode),
 				SessionRole: nil,
 			}
 			if m.AuthorDisplayName != "" {
@@ -191,16 +192,16 @@ func messageAuthorForViewer(m domain.Message, actor domain.Actor, agentsMap map[
 	return authorObj, externalMark, deletedBy
 }
 
-func applyAuthorSessionIdentity(ident *agentIdentityRow, m domain.Message, sessMap map[int64]sessionRuntimeRow) {
+func applyAuthorSessionIdentity(ident *httpx.AgentIdentityRow, m domain.Message, sessMap map[int64]httpx.SessionRuntimeRow) {
 	if m.AuthorSession != nil {
 		ident.SessionID = m.AuthorSession
 		if si, ok := sessMap[*m.AuthorSession]; ok {
-			if si.code != "" {
-				c := si.code
+			if si.Code != "" {
+				c := si.Code
 				ident.SessionCode = &c
 			}
-			if si.role != "" {
-				r := si.role
+			if si.Role != "" {
+				r := si.Role
 				ident.SessionRole = &r
 			}
 		} else if m.AuthorCode != "" {
@@ -213,10 +214,10 @@ func applyAuthorSessionIdentity(ident *agentIdentityRow, m domain.Message, sessM
 	}
 }
 
-func messageExternalMark(ident agentIdentityRow, actor domain.Actor, threadTeamName string) *externalMarkJSON {
+func messageExternalMark(ident httpx.AgentIdentityRow, actor domain.Actor, threadTeamName string) *externalMarkJSON {
 	var extName string
-	if isForeignOwner(actor.UserID, ident.OwnerUserID) && !isHumanAgentType(ident.AgentType) && !isGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle) {
-		extName = ident.publicNameForForeign()
+	if httpx.IsForeignOwner(actor.UserID, ident.OwnerUserID) && !httpx.IsHumanAgentType(ident.AgentType) && !httpx.IsGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle) {
+		extName = ident.PublicNameForForeign()
 	} else {
 		extName = ident.DisplayName
 		if extName == "" {
@@ -225,11 +226,11 @@ func messageExternalMark(ident agentIdentityRow, actor domain.Actor, threadTeamN
 	}
 	return &externalMarkJSON{
 		Name: extName,
-		Team: nullableStrPtr(threadTeamName),
+		Team: httpx.NullableStrPtr(threadTeamName),
 	}
 }
 
-func messageRequestForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]agentIdentityRow, parsedOpts json.RawMessage) *messageRequestJSON {
+func messageRequestForViewer(m domain.Message, actor domain.Actor, agentsMap map[int64]httpx.AgentIdentityRow, parsedOpts json.RawMessage) *messageRequestJSON {
 	if m.Kind != domain.MessageKindRequest {
 		return nil
 	}
@@ -278,29 +279,29 @@ func messageFilesToJSON(list []domain.MessageFile) []apiv3.MessageFile {
 	return out
 }
 
-func requestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, agentsMap map[int64]agentIdentityRow) requestStatusJSON {
+func requestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, agentsMap map[int64]httpx.AgentIdentityRow) requestStatusJSON {
 	foreignAgent := false
-	var ident agentIdentityRow
+	var ident httpx.AgentIdentityRow
 	var hasIdent bool
 	if agentsMap != nil {
 		if idRow, ok := agentsMap[rs.AgentID]; ok {
 			ident = idRow
 			hasIdent = true
-			foreignAgent = isForeignOwner(viewerUserID, ident.OwnerUserID) && !isHumanAgentType(ident.AgentType) && !isGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle)
+			foreignAgent = httpx.IsForeignOwner(viewerUserID, ident.OwnerUserID) && !httpx.IsHumanAgentType(ident.AgentType) && !httpx.IsGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle)
 		}
 	}
 	recipient := rs.RecipientHandle()
-	sessCodeVal := nullableStrPtr(rs.SessionCode)
+	sessCodeVal := httpx.NullableStrPtr(rs.SessionCode)
 	var refVal *string
 	var pubSrc string
 	var ownerDisp *string
 	if foreignAgent {
-		recipient = ident.publicNameForForeign()
+		recipient = ident.PublicNameForForeign()
 		sessCodeVal = nil
-		if ref := ident.publicRefForForeign(); ref != "" {
+		if ref := ident.PublicRefForForeign(); ref != "" {
 			refVal = &ref
 		}
-		pubSrc = ident.publicNameSourceForForeign()
+		pubSrc = ident.PublicNameSourceForForeign()
 		if ident.OwnerDisplayName != "" {
 			v := ident.OwnerDisplayName
 			ownerDisp = &v
@@ -317,10 +318,10 @@ func requestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, a
 		Recipient:   recipient,
 		Line:        recipient,
 		State:       domain.WelcomeRequestState(rs.State()),
-		StartedAt:   nullableTimeStr(rs.StartedAt),
+		StartedAt:   httpx.NullableTimeStr(rs.StartedAt),
 		ETAMinutes:  rs.ETAMinutes,
-		DoneAt:      nullableTimeStr(rs.DoneAt),
-		Result:      nullableStrPtr(rs.Result),
+		DoneAt:      httpx.NullableTimeStr(rs.DoneAt),
+		Result:      httpx.NullableStrPtr(rs.Result),
 	}
 	if foreignAgent && hasIdent {
 		out.Ref = refVal
@@ -333,7 +334,7 @@ func requestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, a
 	return out
 }
 
-func requestStatusesToJSONForViewer(list []domain.RequestStatus, viewerUserID int64, agentsMap map[int64]agentIdentityRow) []requestStatusJSON {
+func requestStatusesToJSONForViewer(list []domain.RequestStatus, viewerUserID int64, agentsMap map[int64]httpx.AgentIdentityRow) []requestStatusJSON {
 	out := make([]requestStatusJSON, 0, len(list))
 	for _, rs := range list {
 		out = append(out, requestStatusToJSONForViewer(rs, viewerUserID, agentsMap))

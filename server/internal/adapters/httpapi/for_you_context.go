@@ -1,6 +1,9 @@
 package httpapi
 
-import "odea/server/internal/domain"
+import (
+	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+)
 
 // projectAlertSpaceSet reads a typed project alert's derived `spaces` and
 // `all_spaces`. Both nil means untagged, which `domain.SpaceSetVisible` keeps
@@ -28,39 +31,39 @@ func filterForYouByContext(payload *forYouPayloadJSON, mode string) {
 	removed := 0
 	var dropped int
 
-	payload.Questions, dropped = keepVisibleCards(payload.Questions, mode)
+	payload.Questions, dropped = httpx.KeepVisibleCards(payload.Questions, mode)
 	removed += dropped
 
-	payload.Permissions, dropped = keepVisibleCards(payload.Permissions, mode)
+	payload.Permissions, dropped = httpx.KeepVisibleCards(payload.Permissions, mode)
 	removed += dropped
 
-	payload.JoinRequests, dropped = keepVisibleCards(payload.JoinRequests, mode)
+	payload.JoinRequests, dropped = httpx.KeepVisibleCards(payload.JoinRequests, mode)
 	removed += dropped
 
-	payload.PendingAgentInvites, dropped = keepVisibleCards(payload.PendingAgentInvites, mode)
+	payload.PendingAgentInvites, dropped = httpx.KeepVisibleCards(payload.PendingAgentInvites, mode)
 	removed += dropped
 
-	payload.GatewayProposals, dropped = keepVisibleCards(payload.GatewayProposals, mode)
+	payload.GatewayProposals, dropped = httpx.KeepVisibleCards(payload.GatewayProposals, mode)
 	removed += dropped
 
-	payload.UnapprovedRepositories, dropped = keepVisibleCards(payload.UnapprovedRepositories, mode)
+	payload.UnapprovedRepositories, dropped = httpx.KeepVisibleCards(payload.UnapprovedRepositories, mode)
 	removed += dropped
 
-	payload.Decks, dropped = keepVisibleCards(payload.Decks, mode)
+	payload.Decks, dropped = httpx.KeepVisibleCards(payload.Decks, mode)
 	removed += dropped
 
-	payload.Compactions, dropped = keepVisibleCards(payload.Compactions, mode)
+	payload.Compactions, dropped = httpx.KeepVisibleCards(payload.Compactions, mode)
 	removed += dropped
 
-	payload.AbandonedHandoffs, dropped = keepVisibleCards(payload.AbandonedHandoffs, mode)
+	payload.AbandonedHandoffs, dropped = httpx.KeepVisibleCards(payload.AbandonedHandoffs, mode)
 	removed += dropped
 
 	payload.ProjectAlerts, dropped = filterProjectAlertsBySpace(payload.ProjectAlerts, mode)
 	removed += dropped
 
-	payload.Documents, _ = keepVisibleCards(payload.Documents, mode)
-	payload.ContextSessions, _ = keepVisibleCards(payload.ContextSessions, mode)
-	payload.Threads, _ = keepVisibleCards(payload.Threads, mode)
+	payload.Documents, _ = httpx.KeepVisibleCards(payload.Documents, mode)
+	payload.ContextSessions, _ = httpx.KeepVisibleCards(payload.ContextSessions, mode)
+	payload.Threads, _ = httpx.KeepVisibleCards(payload.Threads, mode)
 
 	payload.Badge -= removed
 	if payload.Badge < 0 {
@@ -87,10 +90,10 @@ func filterSilentThreadsByContext(threads []silentThreadJSON, mode string) ([]si
 	filtered := mode != "" && mode != domain.SpaceKeyAll
 	for _, th := range threads {
 		if filtered {
-			if !domain.SpaceSetVisible(th.spaceSet(), mode) {
+			if !domain.SpaceSetVisible(th.SpaceSet(), mode) {
 				continue
 			}
-			visible, _ := keepVisibleCards(th.Sessions, mode)
+			visible, _ := httpx.KeepVisibleCards(th.Sessions, mode)
 			if len(th.Sessions) > 0 && len(visible) == 0 {
 				continue
 			}
@@ -104,10 +107,10 @@ func filterSilentThreadsByContext(threads []silentThreadJSON, mode string) ([]si
 
 // keepContextItems returns the items visible under the space filter
 // (`domain.SpaceSetVisible` on each item's spaces); the list itself without a filter.
-func keepContextItems[T spaceScoped](items []T, mode string) []T {
+func keepContextItems[T httpx.SpaceScoped](items []T, mode string) []T {
 	if mode == "" || mode == domain.SpaceKeyAll {
 		return items
 	}
-	kept, _ := keepVisibleCards(items, mode)
+	kept, _ := httpx.KeepVisibleCards(items, mode)
 	return kept
 }

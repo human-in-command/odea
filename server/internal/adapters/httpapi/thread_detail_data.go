@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -49,12 +50,12 @@ func (rt *Router) loadThreadGuests(ctx context.Context, threadID int64, now time
 	}
 	for _, r := range rows {
 		g := threadGuestResponse{
-			ActivatedAt: nullableTimeStr(r.ActivatedAt),
+			ActivatedAt: httpx.NullableTimeStr(r.ActivatedAt),
 			ExpiresOn:   r.ExpiresAt.UTC().Format(time.RFC3339Nano),
 			History:     r.Hist,
 			Name:        r.Name,
 			Permissions: r.Perms,
-			SeenAt:      nullableTimeStr(r.SeenAt),
+			SeenAt:      httpx.NullableTimeStr(r.SeenAt),
 			State:       domain.GatewayState(r.State),
 		}
 		if r.ActivatedAt != nil {

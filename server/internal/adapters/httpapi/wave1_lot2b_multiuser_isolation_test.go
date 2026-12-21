@@ -15,6 +15,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
 )
@@ -56,7 +57,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 		Version:       "test-w1-2b",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,
@@ -118,7 +119,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at)
 			VALUES ($1, $2, $3, $4)
-		`, app.SHA256Hex(rawTok), uid, now, now.Add(24*time.Hour)); err != nil {
+		`, shared.SHA256Hex(rawTok), uid, now, now.Add(24*time.Hour)); err != nil {
 			t.Fatalf("seed ui_session %s: %v", login, err)
 		}
 		return uid, map[string]string{
@@ -181,7 +182,7 @@ func TestWave1Lot2B_MultiUserIsolationPG17(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 			VALUES ($1, $2, $3, 'bootstrap')
-		`, mID, app.SHA256Hex(rawTok), now); err != nil {
+		`, mID, shared.SHA256Hex(rawTok), now); err != nil {
 			t.Fatalf("seed machine token %s: %v", machName, err)
 		}
 		if err := pool.QueryRow(ctx, `

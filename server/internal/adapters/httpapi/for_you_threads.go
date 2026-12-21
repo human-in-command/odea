@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -11,7 +12,7 @@ import (
 // forYouThreadJSON is an open thread of the viewer in For You. Fields follow
 // the sorted JSON names, the order the former map encoder used.
 type forYouThreadJSON struct {
-	forYouThreadContext
+	httpx.ForYouThreadContext
 	BackgroundJobAgents  []string            `json:"background_job_agents"`
 	Excerpts             []forYouExcerpt     `json:"excerpts"`
 	Goal                 *string             `json:"goal"`
@@ -119,7 +120,7 @@ func (rt *Router) loadThreadCardData(ctx context.Context, actor domain.Actor, id
 func threadCardOf(row ports.UIForYouOpenThreadRow, d threadCardData) forYouThreadJSON {
 	card := forYouThreadJSON{
 		Excerpts:             d.excerpts[row.ID],
-		Goal:                 optionalString(row.Goal),
+		Goal:                 httpx.OptionalString(row.Goal),
 		LastActivityAt:       row.LastActivity.UTC().Format(time.RFC3339Nano),
 		LastMessageID:        row.LastMessageID,
 		LastVisibleMessageID: row.LastMessageID,
@@ -147,9 +148,9 @@ func threadCardOf(row ports.UIForYouOpenThreadRow, d threadCardData) forYouThrea
 	}
 	w := d.working[row.ID]
 	card.HasWorkingAgent = w.HasWorkingAgent
-	card.WorkingVia = optionalString(w.Via)
-	card.WorkingAgents = nonNilStrings(w.WorkingAgents)
+	card.WorkingVia = httpx.OptionalString(w.Via)
+	card.WorkingAgents = httpx.NonNilStrings(w.WorkingAgents)
 	card.HasBackgroundJob = w.HasBackgroundJob
-	card.BackgroundJobAgents = nonNilStrings(w.BackgroundJobAgents)
+	card.BackgroundJobAgents = httpx.NonNilStrings(w.BackgroundJobAgents)
 	return card
 }

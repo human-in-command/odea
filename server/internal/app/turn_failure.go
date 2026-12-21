@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -151,7 +152,7 @@ func (s *OrchestrationService) ReportTurnFailure(ctx context.Context, actor doma
 				}
 				if retry != nil && known {
 					// End the failed session on the connector and in Odea with reason failed.
-					termParams, txErr := marshalTerminateActionParams(terminatePayloadInput{
+					termParams, txErr := shared.MarshalTerminateActionParams(shared.TerminatePayloadInput{
 						MachineID: sess.MachineID, SessionID: sess.ID, Tool: sess.Adapter,
 						SessionKey: sess.SessionKey, Code: sess.Code, PID: sess.PID, CWD: sess.CWD,
 						Reason: "retried on another subscription (launch chain)", EndReason: apiv3.SessionEndFailed, SpawnAct: &act,

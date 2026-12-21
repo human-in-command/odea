@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -100,27 +101,27 @@ type compactRequestJSON struct {
 func (rt *Router) handleUIThreadPermissions(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadVisibleThread(r.Context(), actor.UserID, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]permissionCard, 0)
 	inThread := map[int64]struct{}{}
-	if rt.deps.DB != nil {
+	if rt.deps.DBReady {
 		if !rt.ensureUIService(w, r) {
 			return
 		}
 		rows, threadSessions, err := rt.deps.UI.ListThreadPermissionsSnapshot(r.Context(), actor, threadID)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		for _, row := range rows {
@@ -138,7 +139,7 @@ func (rt *Router) handleUIThreadPermissions(w http.ResponseWriter, r *http.Reque
 		activityCards = append(activityCards, permissionCard{wait: buildPermissionWaitCard(c, "activity")})
 	}
 	items = mergeThreadPermissionWaits(items, waitCards, activityCards, inThread)
-	WriteJSON(w, http.StatusOK, threadPermissionsJSON{
+	httpx.WriteJSON(w, http.StatusOK, threadPermissionsJSON{
 		ThreadID: threadID,
 		Items:    items,
 	})
@@ -184,7 +185,7 @@ func parseReconnectCard(raw json.RawMessage) (cardID int64, machineID *int64, to
 func (rt *Router) handleUIStartReconnect(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -192,13 +193,13 @@ func (rt *Router) handleUIStartReconnect(w http.ResponseWriter, r *http.Request)
 		MachineID *int64          `json:"machine_id"`
 		Tool      string          `json:"tool"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	cardID, cardMachID, cardTool, err := parseReconnectCard(body.Card)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	machineID := body.MachineID
@@ -214,14 +215,14 @@ func (rt *Router) handleUIStartReconnect(w http.ResponseWriter, r *http.Request)
 	}
 	res, err := rt.deps.UI.StartReconnect(r.Context(), actor, machineID, cardID, tool)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if machineID != nil && rt.deps.Orchestration != nil {
 		rt.deps.Orchestration.PublishReconnectWake(r.Context(), *machineID, "reconnect.requested", res.ID, res.Step, res.Tool)
 	}
 	expStr := res.ExpiresAt.Format(time.RFC3339Nano)
-	WriteJSON(w, http.StatusOK, reconnectStartedJSON{
+	httpx.WriteJSON(w, http.StatusOK, reconnectStartedJSON{
 		ID:           res.ID,
 		Tool:         res.Tool,
 		Step:         res.Step,
@@ -237,7 +238,7 @@ func (rt *Router) handleUIStartReconnect(w http.ResponseWriter, r *http.Request)
 func (rt *Router) handleUIGetReconnect(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	streamID := strings.TrimSpace(r.PathValue("stream_id"))
@@ -246,10 +247,10 @@ func (rt *Router) handleUIGetReconnect(w http.ResponseWriter, r *http.Request) {
 	}
 	view, err := rt.deps.UI.GetReconnect(r.Context(), actor, streamID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, reconnectViewJSON{
+	httpx.WriteJSON(w, http.StatusOK, reconnectViewJSON{
 		ID:           view.ID,
 		Tool:         view.Tool,
 		Step:         view.Step,
@@ -264,48 +265,48 @@ func (rt *Router) handleUIGetReconnect(w http.ResponseWriter, r *http.Request) {
 func (rt *Router) handleUIPasteReconnectCode(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	streamID := strings.TrimSpace(r.PathValue("stream_id"))
 	var body struct {
 		Code string `json:"code"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
 	if err := rt.deps.UI.EnsureReconnectTable(r.Context()); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Orchestration == nil {
-		WriteError(w, r, rt.deps.Logger, errors.New("orchestration service is unavailable"))
+		httpx.WriteError(w, r, rt.deps.Logger, errors.New("orchestration service is unavailable"))
 		return
 	}
 	updated, err := rt.deps.Orchestration.PasteReconnectCode(r.Context(), actor, streamID, body.Code)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, reconnectPasteJSON{
+	httpx.WriteJSON(w, http.StatusOK, reconnectPasteJSON{
 		ID:           updated.ID,
 		Tool:         updated.Tool,
 		Step:         updated.Step,
-		URL:          nullableStrPtr(updated.URL),
-		UserCode:     nullableStrPtr(updated.UserCode),
+		URL:          httpx.NullableStrPtr(updated.URL),
+		UserCode:     httpx.NullableStrPtr(updated.UserCode),
 		AwaitingCode: updated.AwaitingCode,
-		Message:      nullableStrPtr(updated.Message),
+		Message:      httpx.NullableStrPtr(updated.Message),
 	})
 }
 
 func (rt *Router) handleUICancelReconnect(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	streamID := strings.TrimSpace(r.PathValue("stream_id"))
@@ -313,36 +314,36 @@ func (rt *Router) handleUICancelReconnect(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err := rt.deps.UI.EnsureReconnectTable(r.Context()); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Orchestration == nil {
-		WriteError(w, r, rt.deps.Logger, errors.New("orchestration service is unavailable"))
+		httpx.WriteError(w, r, rt.deps.Logger, errors.New("orchestration service is unavailable"))
 		return
 	}
 	updated, err := rt.deps.Orchestration.CancelReconnectStream(r.Context(), actor, streamID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, reconnectCancelJSON{
+	httpx.WriteJSON(w, http.StatusOK, reconnectCancelJSON{
 		ID:           updated.ID,
 		Tool:         updated.Tool,
 		Step:         updated.Step,
 		AwaitingCode: updated.AwaitingCode,
-		Message:      nullableStrPtr(updated.Message),
+		Message:      httpx.NullableStrPtr(updated.Message),
 	})
 }
 
 func (rt *Router) handleUIRequestCompact(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	sessionID, err := strconv.ParseInt(r.PathValue("session_id"), 10, 64)
 	if err != nil || sessionID <= 0 {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid session_id.", "Pass a numeric session ID."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid session_id.", "Pass a numeric session ID."))
 		return
 	}
 	var body struct {
@@ -350,21 +351,21 @@ func (rt *Router) handleUIRequestCompact(w http.ResponseWriter, r *http.Request)
 		Reason   string `json:"reason"`
 	}
 	if r.Body != nil {
-		_ = DecodeJSON(w, r, &body, defaultMaxJSONBytes)
+		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
 	res, err := rt.deps.UI.RequestSessionCompact(r.Context(), actor, sessionID, body.ThreadID, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	status := http.StatusOK
 	if res.Created {
 		status = http.StatusCreated
 	}
-	WriteJSON(w, status, compactRequestJSON{
+	httpx.WriteJSON(w, status, compactRequestJSON{
 		ID:          res.ID,
 		Type:        res.Type,
 		State:       domain.ActionState(res.State),

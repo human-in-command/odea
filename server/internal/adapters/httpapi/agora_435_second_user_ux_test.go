@@ -63,7 +63,7 @@ func TestSecondUserDisplayNameLiveActivityAndOverviewIsolationPG17(t *testing.T)
 		Version:              "test",
 		Clock:                clk,
 		Logger:               logger,
-		DB:                   pool,
+		DBReady:              true,
 		EventBus:             bus,
 		Ephemeral:            ephemeral,
 		Auth:                 authSvc,

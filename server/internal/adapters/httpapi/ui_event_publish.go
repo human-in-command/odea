@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/ports"
 )
 
@@ -48,10 +49,10 @@ func (rt *Router) publishUIEvent(ctx context.Context, eventType string, threadID
 	// human users, and wake up participating machine connectors.
 	if ownerUserID, teamID, err := rt.deps.UI.GetThreadEventTargets(ctx, threadID); err == nil {
 		if ownerUserID != nil && *ownerUserID > 0 {
-			publishOnce(UIUserEventChannel(*ownerUserID))
+			publishOnce(httpx.UIUserEventChannel(*ownerUserID))
 		}
 		if teamID != nil && *teamID > 0 {
-			publishOnce(UITeamEventChannel(*teamID))
+			publishOnce(httpx.UITeamEventChannel(*teamID))
 		}
 	}
 
@@ -73,7 +74,7 @@ func (rt *Router) publishThreadParticipantChannels(ctx context.Context, threadID
 			publishOnce(fmt.Sprintf("machine_%d", *t.MachineID))
 		}
 		if t.UserID != nil && *t.UserID > 0 {
-			publishOnce(UIUserEventChannel(*t.UserID))
+			publishOnce(httpx.UIUserEventChannel(*t.UserID))
 		}
 	}
 }

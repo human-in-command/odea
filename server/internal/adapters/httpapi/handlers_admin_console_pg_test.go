@@ -49,7 +49,7 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 		Commit:     "testcommit",
 		Clock:      clk,
 		Logger:     logger,
-		DB:         pool,
+		DBReady:    true,
 		EventBus:   bus,
 		Ephemeral:  ephemeral,
 		Auth:       authSvc,

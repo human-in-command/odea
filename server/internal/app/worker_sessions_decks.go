@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -215,10 +216,10 @@ func (s *WorkerService) requestThreadlessTermination(ctx context.Context, c port
 		spawnCopy := spawnAct
 		spawnActPtr = &spawnCopy
 	}
-	params, err := marshalTerminateActionParams(terminatePayloadInput{
+	params, err := shared.MarshalTerminateActionParams(shared.TerminatePayloadInput{
 		MachineID:  c.MachineID,
 		SessionID:  c.SessionID,
-		Tool:       inferSessionTool(c.Adapter, c.AgentType),
+		Tool:       domain.InferSessionTool(c.Adapter, c.AgentType),
 		SessionKey: c.SessionKey,
 		Code:       c.Code,
 		PID:        c.PID,

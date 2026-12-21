@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -50,7 +51,7 @@ func quotaAccountCaps(capsRaw []byte) quotaCaps {
 
 // newQuotaAccountEntry builds the response entry of one scanned account row.
 func newQuotaAccountEntry(s ports.UIQuotaAccountRow, caps quotaCaps) *uiQuotaAccountItem {
-	provLabel := providerDisplayLabel(s.Provider)
+	provLabel := httpx.ProviderDisplayLabel(s.Provider)
 	if pl := caps.ProviderLabel; strings.TrimSpace(pl) != "" {
 		provLabel = pl
 	} else if pl := caps.ProviderLabelAlt; strings.TrimSpace(pl) != "" {
@@ -79,7 +80,7 @@ func newQuotaAccountEntry(s ports.UIQuotaAccountRow, caps quotaCaps) *uiQuotaAcc
 		ManualOnly:            s.ManualOnly,
 		Suspended:             s.Suspended,
 		AutoPick:              domain.EffectiveAutoPick(s.AutoPickState, effectiveTier),
-		Machines:              extractAccountMachinesJSON(caps.Raw),
+		Machines:              httpx.ExtractAccountMachinesJSON(caps.Raw),
 		Quotas:                make([]uiQuotaWindowItem, 0),
 		Windows:               make([]uiQuotaWindowItem, 0),
 	}
@@ -110,8 +111,8 @@ func (rt *Router) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 // quotaWindowCandidate builds the dedup candidate of one scanned quota row.
 func quotaWindowCandidate(scope, windowName, source, rel string, util *float64, resetsAt *time.Time, measuredAt time.Time, machine *string) (string, quotaDedupEntry) {
 	normScope := strings.ToLower(strings.TrimSpace(scope))
-	normWin := normalizeQuotaWindow(windowName)
-	normRel := normalizeReliability(rel)
+	normWin := httpx.NormalizeQuotaWindow(windowName)
+	normRel := httpx.NormalizeReliability(rel)
 	var uVal float64
 	hasUtil := util != nil
 	if hasUtil {
@@ -125,13 +126,13 @@ func quotaWindowCandidate(scope, windowName, source, rel string, util *float64, 
 			Scope:       normScope,
 			Window:      normWin,
 			Utilization: util,
-			Unit:        domain.QuotaUnit(quotaUnit(normWin)),
+			Unit:        domain.QuotaUnit(httpx.QuotaUnit(normWin)),
 			Official:    normRel == "official",
 			ResetsAt:    usageTimeStrPtr(resetsAt),
 			MeasuredAt:  measuredAt.UTC().Format(time.RFC3339Nano),
 			Source:      source,
 			Reliability: domain.QuotaReliability(normRel),
-			Machine:     derefStrPtr(machine),
+			Machine:     httpx.DerefStrPtr(machine),
 		},
 	}
 }
@@ -208,7 +209,7 @@ func (rt *Router) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 		}
 		entry.Quotas = wins
 		entry.Windows = wins
-		entry.QuotaReadable = buildQuotaReadableJSON(anyToRawMap(acc.caps.Raw), latestMeasured, now)
+		entry.QuotaReadable = httpx.BuildQuotaReadableJSON(httpx.AnyToRawMap(acc.caps.Raw), latestMeasured, now)
 		marks := accountMarksMap[id]
 		entry.ZDR = domain.ZDRMark(marks.ZDR.Wire())
 		entry.Supervised = marks.Supervised
@@ -221,7 +222,7 @@ func (rt *Router) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 func (rt *Router) handleUIQuotas(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -231,7 +232,7 @@ func (rt *Router) handleUIQuotas(w http.ResponseWriter, r *http.Request) {
 
 	accountsIn, err := rt.loadQuotaAccounts(r.Context(), actor.UserID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	known := make(map[int64]struct{}, len(accountsIn))
@@ -240,7 +241,7 @@ func (rt *Router) handleUIQuotas(w http.ResponseWriter, r *http.Request) {
 	}
 	dedupByAcc, dedupOrder, err := rt.loadQuotaWindows(r.Context(), actor.UserID, now, known)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var usageSummary ports.OwnerAccountUsageSummary
@@ -248,7 +249,7 @@ func (rt *Router) handleUIQuotas(w http.ResponseWriter, r *http.Request) {
 		usageSummary = rt.deps.Sessions.GetOwnerAccountUsageSummary(r.Context(), actor.UserID, now)
 	}
 	accounts := rt.assembleQuotaAccounts(r.Context(), actor.UserID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary)
-	WriteJSON(w, http.StatusOK, uiQuotasResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiQuotasResponse{
 		Now:          now.Format(time.RFC3339Nano),
 		ToolAccounts: accounts,
 	})
@@ -257,13 +258,13 @@ func (rt *Router) handleUIQuotas(w http.ResponseWriter, r *http.Request) {
 func (rt *Router) handleUIQuotasHistory(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
-	sinceMin := queryInt(r, "since", 120)
+	sinceMin := httpx.QueryInt(r, "since", 120)
 	if sinceMin < 1 {
 		sinceMin = 120
 	}
@@ -274,7 +275,7 @@ func (rt *Router) handleUIQuotasHistory(w http.ResponseWriter, r *http.Request) 
 	since := now.Add(-time.Duration(sinceMin) * time.Minute)
 	rows, err := rt.deps.UI.ListUIQuotaHistory(r.Context(), actor.UserID, since)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	points := make([]uiQuotaHistoryPoint, 0, len(rows))
@@ -283,14 +284,14 @@ func (rt *Router) handleUIQuotasHistory(w http.ResponseWriter, r *http.Request) 
 			AccountID:     row.ToolAccountID,
 			ToolAccountID: row.ToolAccountID,
 			Scope:         row.Scope,
-			Window:        normalizeQuotaWindow(row.WindowName),
+			Window:        httpx.NormalizeQuotaWindow(row.WindowName),
 			Utilization:   row.Utilization,
-			ResetsAt:      nullableTimeStr(row.ResetsAt),
+			ResetsAt:      httpx.NullableTimeStr(row.ResetsAt),
 			MeasuredAt:    row.MeasuredAt.UTC().Format(time.RFC3339Nano),
 		})
 	}
 
-	WriteJSON(w, http.StatusOK, uiQuotaHistoryResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiQuotaHistoryResponse{
 		Now:          now.Format(time.RFC3339Nano),
 		SinceMin:     sinceMin,
 		Measurements: points,

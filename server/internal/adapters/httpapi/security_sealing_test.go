@@ -17,6 +17,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
@@ -141,7 +142,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		Logger:        logger,
 		Clock:         clk,
 		Version:       "test-sec-seal",
-		DB:            pool,
+		DBReady:       true,
 		Ephemeral:     ephem,
 		EventBus:      bus,
 		Auth:          authSvc,
@@ -235,7 +236,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at)
 		VALUES ($1, $2, $3, $4)
-	`, app.SHA256Hex(rawCookieB), userBID, now, now.Add(24*time.Hour)); err != nil {
+	`, shared.SHA256Hex(rawCookieB), userBID, now, now.Add(24*time.Hour)); err != nil {
 		t.Fatalf("insert ui_session B: %v", err)
 	}
 	cookieB := &http.Cookie{Name: "odea_interface", Value: rawCookieB}
@@ -338,7 +339,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 
 	// Token for machine B so agent B can call agent API routes (/threads/{id}/requests, /me/requests).
 	rawTokB := "sec-seal-mach-b-token"
-	hashTokB := app.SHA256Hex(rawTokB)
+	hashTokB := shared.SHA256Hex(rawTokB)
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 		VALUES ($1, $2, $3, 'bootstrap')

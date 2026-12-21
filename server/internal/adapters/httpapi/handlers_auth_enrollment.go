@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -14,7 +15,7 @@ import (
 )
 
 func (rt *Router) checkIPRateLimit(ctx context.Context, prefix string, r *http.Request, maxReq int, window time.Duration, why, whatToDo string) error {
-	ip := strings.TrimSpace(clientIP(r))
+	ip := strings.TrimSpace(httpx.ClientIP(r))
 	if ip == "" {
 		return nil
 	}
@@ -131,7 +132,7 @@ type uiSetupResponseJSON struct {
 
 func (rt *Router) handleUISetup(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(r.Header.Get("X-Odea-Interface")) != "1" {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeInterfaceHeaderMiss,
 			"The X-Odea-Interface: 1 header is required for setup.",
 			"Send X-Odea-Interface: 1 when calling POST /api/v3/ui/setup.",
@@ -147,7 +148,7 @@ func (rt *Router) handleUISetup(w http.ResponseWriter, r *http.Request) {
 		"Too many setup requests from this IP address.",
 		"Wait a minute before trying again.",
 	); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -157,8 +158,8 @@ func (rt *Router) handleUISetup(w http.ResponseWriter, r *http.Request) {
 		OrganizationName string `json:"organization_name"`
 		PersonalCode     string `json:"personal_code"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Auth.Setup(r.Context(), app.SetupInput{
@@ -167,16 +168,16 @@ func (rt *Router) handleUISetup(w http.ResponseWriter, r *http.Request) {
 		DisplayName:      body.DisplayName,
 		OrganizationName: body.OrganizationName,
 		PersonalCode:     body.PersonalCode,
-		RemoteIP:         clientIP(r),
+		RemoteIP:         httpx.ClientIP(r),
 		UserAgent:        r.UserAgent(),
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
-	setInterfaceCookie(w, r, res.CookieToken, res.ExpiresAt)
-	WriteJSON(w, http.StatusCreated, uiSetupResponseJSON{
+	httpx.SetInterfaceCookie(w, r, res.CookieToken, res.ExpiresAt)
+	httpx.WriteJSON(w, http.StatusCreated, uiSetupResponseJSON{
 		User: uiUserJSON{
 			ID:            res.User.ID,
 			Login:         res.User.Login,
@@ -197,7 +198,7 @@ type uiLoginResponseJSON struct {
 
 func (rt *Router) handleUILogin(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(r.Header.Get("X-Odea-Interface")) != "1" {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeInterfaceHeaderMiss,
 			"The X-Odea-Interface: 1 header is required for login.",
 			"Send X-Odea-Interface: 1 when calling POST /api/v3/ui/login.",
@@ -208,22 +209,22 @@ func (rt *Router) handleUILogin(w http.ResponseWriter, r *http.Request) {
 		Login string `json:"login"`
 		Code  string `json:"code"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Auth.Login(r.Context(), app.LoginInput{
 		Login:     body.Login,
 		Code:      body.Code,
-		RemoteIP:  clientIP(r),
+		RemoteIP:  httpx.ClientIP(r),
 		UserAgent: r.UserAgent(),
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	setInterfaceCookie(w, r, res.CookieToken, res.ExpiresAt)
-	WriteJSON(w, http.StatusOK, uiLoginResponseJSON{
+	httpx.SetInterfaceCookie(w, r, res.CookieToken, res.ExpiresAt)
+	httpx.WriteJSON(w, http.StatusOK, uiLoginResponseJSON{
 		User: uiUserJSON{
 			ID:            res.User.ID,
 			Login:         res.User.Login,
@@ -244,7 +245,7 @@ func (rt *Router) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		"Too many enrollment requests from this IP address.",
 		"Wait a minute before retrying.",
 	); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -252,21 +253,21 @@ func (rt *Router) handleEnroll(w http.ResponseWriter, r *http.Request) {
 		Account string `json:"account"`
 		Kind    string `json:"kind"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Enrollment.RequestEnrollment(r.Context(), app.RequestEnrollmentInput{
 		Machine:     body.Machine,
 		Account:     body.Account,
 		Kind:        body.Kind,
-		RequestedIP: clientIP(r),
+		RequestedIP: httpx.ClientIP(r),
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, apiv3.EnrollResponse{
+	httpx.WriteJSON(w, http.StatusCreated, apiv3.EnrollResponse{
 		UserCode:     res.Enrollment.UserCode,
 		DeviceCode:   res.DeviceCode,
 		Machine:      res.Enrollment.MachineName,
@@ -279,9 +280,9 @@ func (rt *Router) handleEnroll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleGetEnrollment(w http.ResponseWriter, r *http.Request) {
-	actor, ok := ActorFromContext(r.Context())
+	actor, ok := httpx.ActorFromContext(r.Context())
 	if !ok || !actor.CanAdmin() {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeNotOperator,
 			"Operator privileges are required to inspect enrollments.",
 			"Authenticate as a platform operator and retry.",
@@ -291,22 +292,22 @@ func (rt *Router) handleGetEnrollment(w http.ResponseWriter, r *http.Request) {
 	code := r.PathValue("code")
 	enr, err := rt.deps.Enrollment.GetEnrollmentByCode(r.Context(), code)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, enrollmentToJSON(enr, rt.deps.Clock.Now().UTC()))
+	httpx.WriteJSON(w, http.StatusOK, enrollmentToJSON(enr, rt.deps.Clock.Now().UTC()))
 }
 
 func (rt *Router) handleApproveEnrollment(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	userCode := r.PathValue("user_code")
 	var body struct {
 		Machine string `json:"machine"`
 		Replace bool   `json:"replace"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
@@ -315,28 +316,28 @@ func (rt *Router) handleApproveEnrollment(w http.ResponseWriter, r *http.Request
 		Replace: body.Replace,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, enrollmentToJSON(enr, rt.deps.Clock.Now().UTC()))
+	httpx.WriteJSON(w, http.StatusOK, enrollmentToJSON(enr, rt.deps.Clock.Now().UTC()))
 }
 
 func (rt *Router) handleDenyEnrollment(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	userCode := r.PathValue("user_code")
 	var body struct {
 		Reason string `json:"reason"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	enr, err := rt.deps.Enrollment.DenyEnrollment(r.Context(), actor, userCode, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, enrollmentToJSON(enr, rt.deps.Clock.Now().UTC()))
+	httpx.WriteJSON(w, http.StatusOK, enrollmentToJSON(enr, rt.deps.Clock.Now().UTC()))
 }
 
 func (rt *Router) handleEnrollToken(w http.ResponseWriter, r *http.Request) {
@@ -350,22 +351,22 @@ func (rt *Router) handleEnrollToken(w http.ResponseWriter, r *http.Request) {
 		"Too many enrollment token polls from this IP address.",
 		"Wait a minute before retrying.",
 	); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		DeviceCode string `json:"device_code"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Enrollment.ExchangeToken(r.Context(), body.DeviceCode)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.EnrollTokenResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.EnrollTokenResponse{
 		Token:    res.Token,
 		Machine:  res.Machine,
 		Kind:     apiv3.EnrollmentKind(res.Kind),

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -101,7 +102,7 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	var logBuf bytes.Buffer
 	rt := &Router{
 		deps: Dependencies{
-			DB:        pool,
+			DBReady:   true,
 			UI:        uiSvc,
 			Content:   contentSvc,
 			Messaging: msgSvc,
@@ -129,7 +130,7 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 		rec := httptest.NewRecorder()
 		rt.mux.ServeHTTP(rec, req)
 		return rec
@@ -138,7 +139,7 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	postRawFile := func(path string, actor domain.Actor, content string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(content))
 		req.Header.Set("Content-Type", "text/plain")
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 		rec := httptest.NewRecorder()
 		rt.mux.ServeHTTP(rec, req)
 		return rec

@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -57,10 +58,11 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		EventBus:      bus,
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
@@ -141,7 +143,7 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at)
 			VALUES ($1, $2, FALSE, $3, $4)
-		`, app.SHA256Hex(pair.tok), pair.uid, now, now.Add(24*time.Hour)); err != nil {
+		`, shared.SHA256Hex(pair.tok), pair.uid, now, now.Add(24*time.Hour)); err != nil {
 			t.Fatalf("seed ui_session: %v", err)
 		}
 	}
@@ -198,7 +200,7 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 		VALUES ($1, $2, $3, 'enrollment')
-	`, mach1ID, app.SHA256Hex(mach1Tok), now); err != nil {
+	`, mach1ID, shared.SHA256Hex(mach1Tok), now); err != nil {
 		t.Fatalf("seed machine1 token: %v", err)
 	}
 
@@ -213,7 +215,7 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 		VALUES ($1, $2, $3, 'enrollment')
-	`, mach2ID, app.SHA256Hex(mach2Tok), now); err != nil {
+	`, mach2ID, shared.SHA256Hex(mach2Tok), now); err != nil {
 		t.Fatalf("seed machine2 token: %v", err)
 	}
 

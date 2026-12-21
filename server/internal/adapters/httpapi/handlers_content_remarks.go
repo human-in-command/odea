@@ -10,29 +10,30 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleListDeckRemarks(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deck, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, true)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	limit := queryInt(r, "limit", apiv3.PageLimitDefault)
+	limit := httpx.QueryInt(r, "limit", apiv3.PageLimitDefault)
 	if limit <= 0 || limit > 200 {
 		limit = 200
 	}
@@ -44,13 +45,13 @@ func (rt *Router) handleListDeckRemarks(w http.ResponseWriter, r *http.Request) 
 	}
 	items, total, err := rt.loadDeckRemarkPage(r.Context(), actor, threadID, deck.ID, afterID, limit)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	resp := deckRemarkListResponse{Items: items, Total: total, HasMore: len(items) > limit}
 	if resp.HasMore {
 		resp.Items = items[:limit]
-		resp.NextCursor = ptrOf(strconv.FormatInt(resp.Items[len(resp.Items)-1].ID, 10))
+		resp.NextCursor = httpx.PtrOf(strconv.FormatInt(resp.Items[len(resp.Items)-1].ID, 10))
 	}
 	if len(resp.Items) > 0 {
 		refTexts := make([]string, 0, len(resp.Items))
@@ -59,9 +60,9 @@ func (rt *Router) handleListDeckRemarks(w http.ResponseWriter, r *http.Request) 
 				refTexts = append(refTexts, it.Body)
 			}
 		}
-		resp.Refs = rt.resolveTextRefs(r.Context(), actor, refTexts...)
+		resp.Refs = rt.reads().ResolveTextRefs(r.Context(), actor, refTexts...)
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 // loadDeckRemarkPage reads one page of the remarks of a deck, in id order, from the
@@ -88,7 +89,7 @@ func (rt *Router) loadDeckRemarkPage(ctx context.Context, actor domain.Actor, th
 			Anchor:        anchor,
 			AnchorVersion: rm.AnchorVersion,
 			AnchorState:   anchorState,
-			ResolvedAt:    timeTextOrNil(rm.ResolvedAt),
+			ResolvedAt:    httpx.TimeTextOrNil(rm.ResolvedAt),
 			ResolvedBy:    rm.ResolvedBy,
 		})
 	}
@@ -96,23 +97,23 @@ func (rt *Router) loadDeckRemarkPage(ctx context.Context, actor domain.Actor, th
 }
 
 func (rt *Router) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Body string `json:"body"`
 		Text string `json:"text"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	text := strings.TrimSpace(body.Body)
@@ -120,17 +121,17 @@ func (rt *Router) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 		text = strings.TrimSpace(body.Text)
 	}
 	if text == "" || utf8.RuneCountInString(text) > domain.RemarkBodyMaxLen {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body."))
 		return
 	}
 	deck, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deckID = deck.ID
 	if deck.ArchivedAt != nil {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "Cannot remark on an archived document.", "Restore the document first."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "Cannot remark on an archived document.", "Restore the document first."))
 		return
 	}
 	var (
@@ -141,7 +142,7 @@ func (rt *Router) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 	case domain.ActorOperator:
 		agentID, _, err := rt.ensureHumanAgent(r.Context(), actor)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		byAgent = agentID
@@ -150,17 +151,17 @@ func (rt *Router) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 		sid := actor.SessionID
 		bySession = &sid
 	default:
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(apiv3.CodeAccessDenied, "Only a session or human operator can post a deck remark.", "Authenticate with a session or UI cookie."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(apiv3.CodeAccessDenied, "Only a session or human operator can post a deck remark.", "Authenticate with a session or UI cookie."))
 		return
 	}
 
 	res, err := rt.deps.Content.AddDeckGlobalRemark(r.Context(), deckID, threadID, text, byAgent, bySession)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	at := res.At.Format(time.RFC3339Nano)
-	WriteJSON(w, http.StatusCreated, globalRemarkCreatedResponse{
+	httpx.WriteJSON(w, http.StatusCreated, globalRemarkCreatedResponse{
 		DocumentID: deckID,
 		Remark: globalRemarkResponse{
 			ID:        res.RemarkID,
@@ -193,15 +194,15 @@ func (rt *Router) warnDeckOwnerOfRemark(ctx context.Context, actor domain.Actor,
 }
 
 func (rt *Router) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	blockID, err := parsePositiveID(r.PathValue("block_id"), "block_id")
+	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -211,8 +212,8 @@ func (rt *Router) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 		ReplyTo       *int64          `json:"reply_to"`
 		ReplyRef      *int64          `json:"reply_ref"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var anchorBytes []byte
@@ -224,7 +225,7 @@ func (rt *Router) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 		replyTo = body.ReplyRef
 	}
 	if body.ReplyRef != nil && len(anchorBytes) > 0 {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Cannot provide both 'anchor' and 'reply_ref'.",
 			"Omit 'anchor' when replying to an existing remark.",
@@ -244,7 +245,7 @@ func (rt *Router) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 		ReplyTo:       replyTo,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	woken := []string{}
@@ -258,7 +259,7 @@ func (rt *Router) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 		resp.RepliesTo = replyTo
 		resp.AnchorResumed = &anchorResumed
 	}
-	WriteJSON(w, http.StatusCreated, resp)
+	httpx.WriteJSON(w, http.StatusCreated, resp)
 }
 
 func (rt *Router) loadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
@@ -274,22 +275,22 @@ func (rt *Router) handleReopenRemark(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleRemarkResolution(w http.ResponseWriter, r *http.Request, resolve bool) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	remarkID, err := parsePositiveID(r.PathValue("remark_id"), "remark_id")
+	remarkID, err := httpx.ParsePositiveID(r.PathValue("remark_id"), "remark_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rm, already, err := rt.resolveRemark(r.Context(), actor, threadID, remarkID, resolve)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.maskActorIdentitiesForViewer(r.Context(), actor.UserID, &rm.Author)
-	WriteJSON(w, http.StatusOK, remarkResolutionResponse{Remark: remarkToJSON(rm), Already: already})
+	httpx.WriteJSON(w, http.StatusOK, remarkResolutionResponse{Remark: remarkToJSON(rm), Already: already})
 }

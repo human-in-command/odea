@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -38,7 +39,7 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		gotBytes, err := json.Marshal(canonicalRawJSON(raw))
+		gotBytes, err := json.Marshal(httpx.CanonicalRawJSON(raw))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +47,7 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 			t.Fatalf("canonicalRawJSON = %s, want %s", gotBytes, wantBytes)
 		}
 
-		gotInvalid, err := json.Marshal(canonicalRawJSON([]byte(`{bad`)))
+		gotInvalid, err := json.Marshal(httpx.CanonicalRawJSON([]byte(`{bad`)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +115,7 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 		}
 
 		caps := map[string]capabilityEntryJSON{
-			"rewritten": {State: domain.CapabilityAnswerNo, Kind: "unavailable", Reason: ptrOf("offline"), ReasonCode: ptrOf(string(domain.NoticeNoActiveConnector)), Level: domain.CapabilityLevelSession},
+			"rewritten": {State: domain.CapabilityAnswerNo, Kind: "unavailable", Reason: httpx.PtrOf("offline"), ReasonCode: httpx.PtrOf(string(domain.NoticeNoActiveConnector)), Level: domain.CapabilityLevelSession},
 			"untouched": {State: domain.CapabilityAnswerYes, Kind: "available", Level: domain.CapabilityLevelMachine},
 		}
 		wantBytes, err := json.Marshal(legacyRewrite(caps))

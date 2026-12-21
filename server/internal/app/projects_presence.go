@@ -43,7 +43,7 @@ func (s *ProjectsService) WritePresence(ctx context.Context, actor domain.Actor,
 		Path:         cleanPath,
 		Role:         strings.TrimSpace(role),
 		UpdatedAt:    s.clock.Now().UTC(),
-		UpdatedBy:    actorAuthorLabel(actor),
+		UpdatedBy:    domain.ActorAuthorLabel(actor),
 	}); err != nil {
 		return ProjectView{}, err
 	}
@@ -464,7 +464,7 @@ func (s *ProjectsService) SetThreadSheetVisibility(ctx context.Context, actor do
 		OwnerUserID:  actor.UserID,
 		State:        state,
 		DecidedAt:    s.clock.Now().UTC(),
-		DecidedBy:    actorAuthorLabel(actor),
+		DecidedBy:    domain.ActorAuthorLabel(actor),
 	})
 }
 

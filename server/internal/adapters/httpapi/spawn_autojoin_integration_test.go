@@ -101,7 +101,7 @@ func TestSpawnAutoJoinBriefDeliveryAndSilentLaunchIntegration(t *testing.T) {
 		Version:       "test-spawn",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

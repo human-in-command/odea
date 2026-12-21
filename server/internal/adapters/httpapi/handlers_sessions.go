@@ -1,13 +1,14 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -51,24 +52,24 @@ type listUIMachinesResponseJSON struct {
 func (rt *Router) handleListUIMachines(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	includeRetired := r.URL.Query().Get("retired") == "true" || r.URL.Query().Get("retired") == "1"
 	list, err := rt.deps.Machines.ListMachines(r.Context(), actor, includeRetired)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]machineRecordJSON, 0, len(list))
 	for _, m := range list {
 		items = append(items, machineToJSON(m))
 	}
-	WriteJSON(w, http.StatusOK, listUIMachinesResponseJSON{Machines: items, Items: items})
+	httpx.WriteJSON(w, http.StatusOK, listUIMachinesResponseJSON{Machines: items, Items: items})
 }
 
 func (rt *Router) handleCapabilities(w http.ResponseWriter, _ *http.Request) {
-	WriteJSON(w, http.StatusOK, rt.deps.Sessions.Capabilities())
+	httpx.WriteJSON(w, http.StatusOK, rt.deps.Sessions.Capabilities())
 }
 
 type declareSessionIdentityJSON struct {
@@ -95,7 +96,7 @@ type declareSessionResponseJSON struct {
 }
 
 func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		AgentType      string `json:"agent_type"`
 		Adapter        string `json:"adapter"`
@@ -112,8 +113,8 @@ func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 		ActionID       *int64 `json:"action_id"`
 		LaunchActionID *int64 `json:"launch_action_id"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var launchActionID *int64
@@ -139,7 +140,7 @@ func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 		ActionID:   launchActionID,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	resp := declareSessionResponseJSON{
@@ -151,7 +152,7 @@ func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 		Role:           res.Session.Role,
 		RelaunchState:  domain.RelaunchState(res.Session.RelaunchState),
 		RelaunchOf:     res.RelaunchOf,
-		RelaunchOfCode: nullableStrPtr(res.RelaunchOfCode),
+		RelaunchOfCode: httpx.NullableStrPtr(res.RelaunchOfCode),
 		RepositoryID:   res.RepositoryID,
 		Identity: declareSessionIdentityJSON{
 			Handle:    res.Session.Handle(),
@@ -165,7 +166,7 @@ func (rt *Router) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 		ignored := res.Ignored
 		resp.Ignored = &ignored
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 type listSessionsResponseJSON struct {
@@ -173,13 +174,13 @@ type listSessionsResponseJSON struct {
 }
 
 func (rt *Router) handleListSessions(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	list, err := rt.deps.Sessions.ListSessions(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, listSessionsResponseJSON{Sessions: sessionsToJSON(list)})
+	httpx.WriteJSON(w, http.StatusOK, listSessionsResponseJSON{Sessions: sessionsToJSON(list)})
 }
 
 type listUISessionsResponseJSON struct {
@@ -188,9 +189,9 @@ type listUISessionsResponseJSON struct {
 }
 
 func (rt *Router) handleGetSessionMe(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if actor.SessionID <= 0 {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeSessionRequired,
 			"An active session header is required for /api/v3/sessions/me.",
 			"Provide X-Odea-Session alongside X-Odea-Token.",
@@ -199,25 +200,25 @@ func (rt *Router) handleGetSessionMe(w http.ResponseWriter, r *http.Request) {
 	}
 	detail, err := rt.deps.Sessions.GetSession(r.Context(), actor, actor.SessionID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, sessionToJSON(detail))
+	httpx.WriteJSON(w, http.StatusOK, sessionToJSON(detail))
 }
 
 func (rt *Router) handleGetSession(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	detail, err := rt.deps.Sessions.GetSession(r.Context(), actor, sessionID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, sessionToJSON(detail))
+	httpx.WriteJSON(w, http.StatusOK, sessionToJSON(detail))
 }
 
 func (rt *Router) decodePatchSessionStringField(w http.ResponseWriter, r *http.Request, raw map[string]json.RawMessage, field, why, whatToDo string, dst *string) (present, ok bool) {
@@ -230,7 +231,7 @@ func (rt *Router) decodePatchSessionStringField(w http.ResponseWriter, r *http.R
 	}
 	var s string
 	if err := json.Unmarshal(rawVal, &s); err != nil {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			why,
 			whatToDo,
@@ -247,15 +248,15 @@ type patchSessionPresenceEventJSON struct {
 }
 
 func (rt *Router) handlePatchSession(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var raw map[string]json.RawMessage
-	if err := DecodeJSON(w, r, &raw, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &raw, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var in app.PatchSessionInput
@@ -277,20 +278,20 @@ func (rt *Router) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := rt.deps.Sessions.PatchSession(r.Context(), actor, sessionID, in)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	resp := sessionToJSON(updated)
 	if rt.deps.Orchestration != nil {
-		presMap := rt.deps.Orchestration.GetSessionPresences(r.Context(), []int64{updated.ID})
+		presMap := httpx.GetSessionPresences(r.Context(), rt.deps.Ephemeral, []int64{updated.ID})
 		if p, ok := presMap[updated.ID]; ok {
 			if p.Presence != "" {
-				resp.Presence = optValue(domain.PresenceState(p.Presence))
+				resp.Presence = httpx.OptValue(domain.PresenceState(p.Presence))
 			} else {
-				resp.Presence = optNull[domain.PresenceState]()
+				resp.Presence = httpx.OptNull[domain.PresenceState]()
 			}
-			resp.PresenceNote = optPtr(nullableStrPtr(p.PresenceNote))
-			resp.PresenceAt = optPtr(nullableTimeStr(p.PresenceAt))
+			resp.PresenceNote = httpx.OptPtr(httpx.NullableStrPtr(p.PresenceNote))
+			resp.PresenceAt = httpx.OptPtr(httpx.NullableTimeStr(p.PresenceAt))
 		}
 	}
 	if rt.deps.EventBus != nil && (in.HasPresence || in.HasPresenceNote || in.HasRole) {
@@ -301,13 +302,13 @@ func (rt *Router) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 			OccurredAt: rt.deps.Clock.Now().UTC(),
 		}
 		if updated.OwnerUserID > 0 {
-			ch := UIUserEventChannel(updated.OwnerUserID)
+			ch := httpx.UIUserEventChannel(updated.OwnerUserID)
 			ev.Channel = ch
 			_ = rt.deps.EventBus.Publish(r.Context(), ch, ev)
 		}
 		rt.publishSessionTeamUIEventAsync(r.Context(), []int64{updated.ID}, "session.presence")
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 type deleteSessionResponseJSON struct {
@@ -325,91 +326,38 @@ func nullableSessionEndReason(r apiv3.SessionEndReason) *apiv3.SessionEndReason 
 }
 
 func (rt *Router) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Reason string `json:"reason"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	closed, err := rt.deps.Sessions.CloseSession(r.Context(), actor, sessionID, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, deleteSessionResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, deleteSessionResponseJSON{
 		SessionID: closed.ID,
-		EndedAt:   nullableTimeStr(closed.EndedAt),
+		EndedAt:   httpx.NullableTimeStr(closed.EndedAt),
 		EndReason: nullableSessionEndReason(closed.EndReason),
-		Reason:    nullableStrPtr(strings.TrimSpace(body.Reason)),
+		Reason:    httpx.NullableStrPtr(strings.TrimSpace(body.Reason)),
 	})
-}
-
-func isHTTPSRequest(r *http.Request) bool {
-	return r != nil && (r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https"))
-}
-
-func setInterfaceCookie(w http.ResponseWriter, r *http.Request, token string, expires time.Time) {
-	if isHTTPSRequest(r) {
-		http.SetCookie(w, &http.Cookie{
-			Name:     "__Host-odea_interface",
-			Value:    token,
-			Path:     "/",
-			Expires:  expires,
-			HttpOnly: true,
-			Secure:   true,
-			SameSite: http.SameSiteLaxMode,
-		})
-		return
-	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     "odea_interface",
-		Value:    token,
-		Path:     "/",
-		Expires:  expires,
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-	})
-}
-
-func parsePositiveID(raw, field string) (int64, error) {
-	id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
-	if err != nil || id <= 0 {
-		return 0, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Identifier must be a positive integer.",
-			"Provide a valid positive integer identifier.",
-			apiv3.FieldProblem{Name: field, Problem: "must be a positive integer"},
-		)
-	}
-	return id, nil
-}
-
-func parsePositiveInt(raw, field string) (int, error) {
-	id, err := strconv.Atoi(strings.TrimSpace(raw))
-	if err != nil || id <= 0 {
-		return 0, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Identifier must be a positive integer.",
-			"Provide a valid positive integer identifier.",
-			apiv3.FieldProblem{Name: field, Problem: "must be a positive integer"},
-		)
-	}
-	return id, nil
 }
 
 func (rt *Router) parseAdminWriteRefusalFilters(w http.ResponseWriter, r *http.Request) (string, *time.Time, bool) {
 	codeFilter := strings.TrimSpace(r.URL.Query().Get("code"))
 	if len(codeFilter) > 60 {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"code filter must be at most 60 characters.",
 			"Provide a valid refusal code.",
@@ -423,7 +371,7 @@ func (rt *Router) parseAdminWriteRefusalFilters(w http.ResponseWriter, r *http.R
 			parsed, err = time.Parse(time.RFC3339, rawSince)
 		}
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 				apiv3.CodeInvalidField,
 				fmt.Sprintf("since: unreadable timestamp (%q).", rawSince),
 				"Provide an ISO 8601 timestamp, e.g. 2026-10-01T00:00:00Z.",
@@ -463,4 +411,116 @@ func assembleAdminMachines(list []domain.Machine, activeTokens map[int64]*adminM
 		items = append(items, obj)
 	}
 	return items
+}
+
+// uiEventChannels lists the event channels the actor's stream subscribes to:
+// their own and their teams', or their machine's.
+func (rt *Router) uiEventChannels(ctx context.Context, actor domain.Actor) []string {
+	channels := make([]string, 0, 4)
+	if actor.UserID <= 0 {
+		if actor.MachineID > 0 {
+			channels = append(channels, fmt.Sprintf("machine_%d", actor.MachineID))
+		}
+		return channels
+	}
+	channels = append(channels, httpx.UIUserEventChannel(actor.UserID))
+	if rt.deps.UI == nil {
+		return channels
+	}
+	teamIDs, err := rt.deps.UI.ListUserTeamIDs(ctx, actor.UserID)
+	if err != nil {
+		return channels
+	}
+	for _, tid := range teamIDs {
+		if tid > 0 {
+			channels = append(channels, httpx.UITeamEventChannel(tid))
+		}
+	}
+	return channels
+}
+
+func (rt *Router) handleUIEvents(w http.ResponseWriter, r *http.Request) {
+	actor, _ := httpx.ActorFromContext(r.Context())
+	if !actor.IsAuthenticated() {
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
+			apiv3.CodeMissingToken,
+			"Authentication is required for /api/v3/ui/events.",
+			"Sign in via POST /api/v3/ui/login.",
+		))
+		return
+	}
+	if actor.Kind != domain.ActorOperator {
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+			apiv3.CodeNotOperator,
+			"Human interface authentication is required for /api/v3/ui/events.",
+			"Authenticate with an interface session cookie.",
+		))
+		return
+	}
+	if rt.deps.EventBus == nil {
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+			http.StatusServiceUnavailable,
+			apiv3.CodeHTTPError,
+			"Real-time event bus is not configured on this server.",
+			"Fall back to periodic polling or enable the event bus.",
+		))
+		return
+	}
+
+	channels := rt.uiEventChannels(r.Context(), actor)
+	if len(channels) == 0 {
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+			apiv3.CodeNotOperator,
+			"An authenticated user identity is required for /api/v3/ui/events.",
+			"Sign in via POST /api/v3/ui/login and retry.",
+		))
+		return
+	}
+
+	sub, err := rt.deps.EventBus.Subscribe(r.Context(), channels...)
+	if err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("subscribe ui sse channels: %w", err))
+		return
+	}
+	defer func() {
+		// Best-effort unsubscribe on stream exit; context is already done or
+		// the connection is closing.
+		_ = sub.Close()
+	}()
+
+	if actor.Kind == domain.ActorOperator && actor.UserID > 0 {
+		rt.presence.StreamOpened(actor.UserID, rt.deps.Clock.Now().UTC())
+		defer func(uid int64) { rt.presence.StreamClosed(uid, rt.deps.Clock.Now().UTC()) }(actor.UserID)
+	}
+	rt.deps.Metrics.IncSSEStreams()
+	defer rt.deps.Metrics.DecSSEStreams()
+
+	// Exempt this long-lived SSE stream from the HTTP server's WriteTimeout.
+	_ = httpx.DisableWriteDeadline(w)
+
+	rc := http.NewResponseController(w)
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-cache")
+	h.Set("Connection", "keep-alive")
+	h.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+
+	connectedPayload, err := json.Marshal(httpx.SseConnectedPayload{
+		UserID:     actor.UserID,
+		Channels:   channels,
+		ServerTime: rt.deps.Clock.Now().UTC().Format(time.RFC3339Nano),
+	})
+	if err != nil {
+		return
+	}
+	if !httpx.WriteSSEFrame(w, rc, "connected", connectedPayload) {
+		return
+	}
+
+	heartbeatInterval := rt.deps.SSEHeartbeatInterval
+	if heartbeatInterval <= 0 {
+		heartbeatInterval = httpx.DefaultSSEHeartbeatInterval
+	}
+	httpx.RelaySSE(r.Context(), w, rc, sub.Events(), heartbeatInterval)
 }

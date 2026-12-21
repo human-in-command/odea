@@ -125,7 +125,7 @@ func TestBlindspotParityGapsIntegration(t *testing.T) {
 		Version:       "test-f2",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,

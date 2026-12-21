@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -19,20 +20,20 @@ func (rt *Router) handleUICorrectBlock(
 ) {
 	propID, err := rt.correctBlock(r.Context(), actor, threadID, blockID, operation, version, content, caption, reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	propJSON, err := rt.loadProposalJSON(r.Context(), actor, threadID, propID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blkJSON, err := rt.loadBlockJSON(r.Context(), actor, threadID, blockID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, blockCorrectedResponse{
+	httpx.WriteJSON(w, http.StatusCreated, blockCorrectedResponse{
 		Proposal: propJSON,
 		Block:    blkJSON,
 		Woken: rt.warnBlockAuthor(r.Context(), actor, threadID, blockID, func(who string, bid int64, subject string) string {

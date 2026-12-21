@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -57,7 +58,7 @@ type threadDecisionRow struct {
 	SaidByMachine *string
 }
 
-func decisionAuthorHandle(r threadDecisionRow, name agentNamer) *string {
+func decisionAuthorHandle(r threadDecisionRow, name httpx.AgentNamer) *string {
 	if r.AuthorName == nil || *r.AuthorName == "" {
 		return nil
 	}
@@ -72,7 +73,7 @@ func decisionAuthorHandle(r threadDecisionRow, name agentNamer) *string {
 	return &h
 }
 
-func decisionSaidBy(r threadDecisionRow, name agentNamer) *decisionSaidByResponse {
+func decisionSaidBy(r threadDecisionRow, name httpx.AgentNamer) *decisionSaidByResponse {
 	if r.SaidByName == nil || *r.SaidByName == "" {
 		return nil
 	}
@@ -87,7 +88,7 @@ func decisionSaidBy(r threadDecisionRow, name agentNamer) *decisionSaidByRespons
 	return sb
 }
 
-func threadDecisionToJSON(r threadDecisionRow, name agentNamer) threadDecisionResponse {
+func threadDecisionToJSON(r threadDecisionRow, name httpx.AgentNamer) threadDecisionResponse {
 	return threadDecisionResponse{
 		Author:      decisionAuthorHandle(r, name),
 		CreatedAt:   r.CreatedAt.UTC().Format(time.RFC3339Nano),
@@ -146,7 +147,7 @@ func (rt *Router) queryThreadDecisionsPage(ctx context.Context, viewerUserID, th
 		})
 		ids = append(ids, r.AuthorID, r.SaidByID)
 	}
-	name := rt.agentNamerFor(ctx, viewerUserID, ids...)
+	name := rt.reads().AgentNamerFor(ctx, viewerUserID, ids...)
 	for _, r := range loaded {
 		items = append(items, threadDecisionToJSON(r, name))
 	}
@@ -158,19 +159,19 @@ func (rt *Router) queryThreadDecisionsPage(ctx context.Context, viewerUserID, th
 }
 
 func (rt *Router) handleListThreadDecisions(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.deps.Messaging.GetThread(r.Context(), actor, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	limit, err := parseOptionalInt(r.URL.Query().Get("limit"), "limit")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if limit <= 0 {
@@ -182,9 +183,9 @@ func (rt *Router) handleListThreadDecisions(w http.ResponseWriter, r *http.Reque
 	}
 	var afterID int64
 	if rawCursor != "" {
-		afterID, err = parsePositiveID(rawCursor, "after")
+		afterID, err = httpx.ParsePositiveID(rawCursor, "after")
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
@@ -194,7 +195,7 @@ func (rt *Router) handleListThreadDecisions(w http.ResponseWriter, r *http.Reque
 		c := strconv.FormatInt(items[len(items)-1].ID, 10)
 		nextCursor = &c
 	}
-	WriteJSON(w, http.StatusOK, threadDecisionListResponse{
+	httpx.WriteJSON(w, http.StatusOK, threadDecisionListResponse{
 		HasMore:    hasMore,
 		Items:      items,
 		NextCursor: nextCursor,

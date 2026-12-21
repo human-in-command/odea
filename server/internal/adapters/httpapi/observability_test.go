@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -55,7 +56,7 @@ func TestRouteFamilyBounded(t *testing.T) {
 		"health": true, "other": true,
 	}
 	for _, tc := range cases {
-		got := RouteFamily(tc.path)
+		got := httpx.RouteFamily(tc.path)
 		if got != tc.want {
 			t.Errorf("RouteFamily(%q) = %q, want %q", tc.path, got, tc.want)
 		}
@@ -69,8 +70,8 @@ func TestHealthzAndEnrichedMetrics(t *testing.T) {
 	t.Parallel()
 
 	clk := ports.NewFakeClock(time.Date(2026, 12, 7, 13, 30, 0, 0, time.UTC))
-	metrics := NewMetrics(func() DBPoolStats {
-		return DBPoolStats{AcquiredConns: 2, IdleConns: 4, TotalConns: 6}
+	metrics := httpx.NewMetrics(func() httpx.DBPoolStats {
+		return httpx.DBPoolStats{AcquiredConns: 2, IdleConns: 4, TotalConns: 6}
 	})
 	handler := NewRouter(Dependencies{
 		Version: "0.9.5",
@@ -161,7 +162,7 @@ func TestSSEActiveStreamsGaugeLifecycle(t *testing.T) {
 	t.Parallel()
 
 	clk := ports.NewFakeClock(time.Date(2026, 12, 7, 13, 35, 0, 0, time.UTC))
-	metrics := NewMetrics(nil)
+	metrics := httpx.NewMetrics(nil)
 	bus := &fakeEventBus{subscribed: make(chan struct{}, 1)}
 	rt := &Router{
 		deps: Dependencies{
@@ -181,7 +182,7 @@ func TestSSEActiveStreamsGaugeLifecycle(t *testing.T) {
 		PlatformAdmin: true,
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/events", nil).
-		WithContext(context.WithValue(ctx, actorContextKey{}, actor))
+		WithContext(context.WithValue(ctx, httpx.ActorContextKey{}, actor))
 	rec := httptest.NewRecorder()
 
 	done := make(chan struct{})
@@ -199,10 +200,10 @@ func TestSSEActiveStreamsGaugeLifecycle(t *testing.T) {
 
 	// Poll briefly until IncSSEStreams executes right after Subscribe returns.
 	deadline := time.Now().Add(2 * time.Second)
-	for metrics.sseActiveStreams.Load() != 1 && time.Now().Before(deadline) {
+	for metrics.SseActiveStreams.Load() != 1 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if got := metrics.sseActiveStreams.Load(); got != 1 {
+	if got := metrics.SseActiveStreams.Load(); got != 1 {
 		cancel()
 		t.Fatalf("odea_sse_active_streams while open = %d, want 1", got)
 	}
@@ -214,7 +215,7 @@ func TestSSEActiveStreamsGaugeLifecycle(t *testing.T) {
 		t.Fatal("timed out waiting for SSE handler exit")
 	}
 
-	if got := metrics.sseActiveStreams.Load(); got != 0 {
+	if got := metrics.SseActiveStreams.Load(); got != 0 {
 		t.Fatalf("odea_sse_active_streams after close = %d, want 0", got)
 	}
 }
@@ -223,7 +224,7 @@ func TestUITelemetryJSErrorIngestionAndMetrics(t *testing.T) {
 	t.Parallel()
 
 	clk := ports.NewFakeClock(time.Date(2026, 12, 7, 13, 40, 0, 0, time.UTC))
-	metrics := NewMetrics(nil)
+	metrics := httpx.NewMetrics(nil)
 	var logBuf bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
 	rt := &Router{
@@ -234,7 +235,7 @@ func TestUITelemetryJSErrorIngestionAndMetrics(t *testing.T) {
 			Logger:  logger,
 			Metrics: metrics,
 		},
-		telemetry: newUITelemetryCollector(clk.Now().UTC()),
+		telemetry: httpx.NewUITelemetryCollector(clk.Now().UTC()),
 	}
 
 	longMsg := strings.Repeat("x", 650)
@@ -262,7 +263,7 @@ func TestUITelemetryJSErrorIngestionAndMetrics(t *testing.T) {
 		PlatformAdmin: true,
 	}
 	req := httptest.NewRequest(http.MethodPost, "/api/v3/ui/telemetry", bytes.NewReader(raw)).
-		WithContext(context.WithValue(context.Background(), actorContextKey{}, actor))
+		WithContext(context.WithValue(context.Background(), httpx.ActorContextKey{}, actor))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Odea-Interface", "1")
 	rec := httptest.NewRecorder()

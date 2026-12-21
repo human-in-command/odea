@@ -20,6 +20,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
@@ -118,6 +119,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     eph,
 		Version:       "test-runtime",
 		Clock:         clk,
 		Logger:        logger,
@@ -842,7 +844,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		}
 		otherCookie := "other-ui-cookie-token-value-1234567890"
 		if err := authRepo.CreateUISession(ctx, domain.UISession{
-			TokenHash: app.SHA256Hex(otherCookie),
+			TokenHash: shared.SHA256Hex(otherCookie),
 			UserID:    otherUser.ID,
 			CreatedAt: time.Now().UTC(),
 			ExpiresAt: time.Now().UTC().Add(time.Hour),
@@ -907,7 +909,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		client.mustJSON(http.MethodGet, "/api/v3/connector/config", map[string]string{"X-Odea-Token": newToken}, nil, http.StatusOK)
 
 		// Once the grace window has elapsed, the old rotated token must be rejected (401).
-		if _, err := pool.Exec(ctx, `UPDATE machine_tokens SET revoked_at = now() - interval '6 minutes' WHERE token_hash = $1`, app.SHA256Hex(machToken)); err != nil {
+		if _, err := pool.Exec(ctx, `UPDATE machine_tokens SET revoked_at = now() - interval '6 minutes' WHERE token_hash = $1`, shared.SHA256Hex(machToken)); err != nil {
 			t.Fatalf("age rotated token: %v", err)
 		}
 		oldCode, _ := client.doJSON(http.MethodGet, "/api/v3/connector/config", machHeaders, nil)

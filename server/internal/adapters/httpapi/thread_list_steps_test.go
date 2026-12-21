@@ -3,6 +3,7 @@ package httpapi
 import (
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -10,8 +11,8 @@ import (
 func TestAnnouncementToJSONSteps(t *testing.T) {
 	agent, sess, other := int64(5), int64(9), int64(10)
 	actor := domain.Actor{UserID: 1, AgentID: agent, SessionID: sess}
-	human := agentIdentityRow{AgentID: agent, OwnerUserID: 1, AgentType: "human", Handle: "louis@odea"}
-	known := map[int64]agentIdentityRow{agent: human}
+	human := httpx.AgentIdentityRow{AgentID: agent, OwnerUserID: 1, AgentType: "human", Handle: "louis@odea"}
+	known := map[int64]httpx.AgentIdentityRow{agent: human}
 
 	open := announcementToJSON(actor, ports.AnnouncementRow{MsgID: 1, TeamID: 2}, known, nil)
 	if open.State != "open" || open.TakenBy != nil || open.Mine {

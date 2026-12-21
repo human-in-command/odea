@@ -50,7 +50,7 @@ func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 		Version:       "test",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Ephemeral:     ephemeral,
 		Auth:          app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk),
 		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk),

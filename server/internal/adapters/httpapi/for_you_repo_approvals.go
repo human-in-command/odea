@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -125,7 +126,7 @@ type forYouUnapprovedRepoJSON struct {
 	Tools       []string `json:"tools"`
 }
 
-func (r forYouUnapprovedRepoJSON) spaceSet() domain.SpaceSet {
+func (r forYouUnapprovedRepoJSON) SpaceSet() domain.SpaceSet {
 	return domain.SpaceSet{Keys: r.Spaces, AllSpaces: r.AllSpaces}
 }
 
@@ -211,7 +212,7 @@ func (rt *Router) recordRepositoryApprovalRefusal(
 			Tool:        res.Tool,
 			RequestedAt: res.RequestedAt.Format(time.RFC3339Nano),
 		})
-		ch := UIUserEventChannel(res.OwnerUserID)
+		ch := httpx.UIUserEventChannel(res.OwnerUserID)
 		_ = rt.deps.EventBus.Publish(ctx, ch, ports.Event{
 			Type:       "repository.approval_requested",
 			Channel:    ch,
@@ -259,7 +260,7 @@ func (rt *Router) loadForYouUnapprovedRepositories(ctx context.Context, ownerUse
 func unapprovedRepoToJSON(c app.UnapprovedRepoCandidate, spaceSet domain.SpaceSet) forYouUnapprovedRepoJSON {
 	var reqAt *string
 	if c.RequestedAt != nil && !c.RequestedAt.IsZero() {
-		reqAt = nullableTimeStr(c.RequestedAt)
+		reqAt = httpx.NullableTimeStr(c.RequestedAt)
 	}
 	return forYouUnapprovedRepoJSON{
 		AllSpaces:   spaceSet.AllSpaces,
@@ -269,7 +270,7 @@ func unapprovedRepoToJSON(c app.UnapprovedRepoCandidate, spaceSet domain.SpaceSe
 		Name:        c.Name,
 		Path:        c.Path,
 		RequestedAt: reqAt,
-		Spaces:      nonNilStrings(spaceSet.Keys),
-		Tools:       nonNilStrings(c.Tools),
+		Spaces:      httpx.NonNilStrings(spaceSet.Keys),
+		Tools:       httpx.NonNilStrings(c.Tools),
 	}
 }

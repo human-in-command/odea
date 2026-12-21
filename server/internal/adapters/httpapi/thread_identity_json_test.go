@@ -3,6 +3,8 @@ package httpapi
 import (
 	"encoding/json"
 	"testing"
+
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 // TestAgentIdentityJSONWireShape pins how an agent shows to its owner, to
@@ -11,7 +13,7 @@ import (
 func TestAgentIdentityJSONWireShape(t *testing.T) {
 	s := func(v string) *string { return &v }
 	i := func(v int64) *int64 { return &v }
-	rows := map[string]agentIdentityRow{
+	rows := map[string]httpx.AgentIdentityRow{
 		"own":         {AgentID: 1, Handle: "a@m1", Name: "a", Machine: "m1", AgentType: "claude", Repo: "odea", OwnerUserID: 1, SessionID: i(5), SessionCode: s("k3"), SessionRole: s("lead"), Model: s(" opus "), ToolAccountID: i(4), AccountProvider: "anthropic", AccountLabel: " Pro "},
 		"own_display": {AgentID: 1, Handle: "a@m1", Name: "a", DisplayName: "Alpha", Machine: "m1", AgentType: "claude", Repo: "odea", OwnerUserID: 1},
 		"own_bare":    {Handle: "a@m1", Name: "a", Machine: "m1", Repo: "aucun"},
@@ -24,8 +26,8 @@ func TestAgentIdentityJSONWireShape(t *testing.T) {
 	}
 	got := map[string]*agentIdentityResponse{"bare": bareIdentity("h")}
 	for n, r := range rows {
-		got[n+"_v0"] = r.toJSONForViewer(0)
-		got[n+"_v1"] = r.toJSONForViewer(1)
+		got[n+"_v0"] = agentIdentityToJSONForViewer(r, 0)
+		got[n+"_v1"] = agentIdentityToJSONForViewer(r, 1)
 	}
 	want := map[string]string{
 		"bare":           "{\"agent_type\":\"\",\"handle\":\"h\",\"machine\":\"\",\"name\":\"h\",\"repo\":\"aucun\",\"session_code\":null,\"session_id\":null,\"session_role\":null}",

@@ -14,6 +14,7 @@ import (
 	"go.uber.org/goleak"
 
 	"odea/server/internal/adapters/httpapi"
+	"odea/server/internal/app/shared"
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
@@ -66,10 +67,11 @@ func TestProjectsParity5BPG17(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,
 		Machines:      machineSvc,
@@ -145,7 +147,7 @@ func TestProjectsParity5BPG17(t *testing.T) {
 	_, err = pool.Exec(ctx, `
 		INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at)
 		VALUES ($1, $2, $3, $4)
-	`, app.SHA256Hex(ownerCookie), ownerID, now, now.Add(24*time.Hour))
+	`, shared.SHA256Hex(ownerCookie), ownerID, now, now.Add(24*time.Hour))
 	must("owner ui session", err)
 
 	var ownerMachineID, otherMachineID int64
@@ -162,7 +164,7 @@ func TestProjectsParity5BPG17(t *testing.T) {
 	_, err = pool.Exec(ctx, `
 		INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 		VALUES ($1, $2, $3, 'bootstrap')
-	`, ownerMachineID, app.SHA256Hex(ownerTok), now)
+	`, ownerMachineID, shared.SHA256Hex(ownerTok), now)
 	must("owner machine token", err)
 
 	var ownerAgentID, liaisonAgentID int64

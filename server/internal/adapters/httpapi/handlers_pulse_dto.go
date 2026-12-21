@@ -3,6 +3,7 @@ package httpapi
 import (
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -85,7 +86,7 @@ func pulseAnswerFrom(a domain.SessionAnswer) *pulseAnswerJSON {
 	if a.WillAnswer() || strings.TrimSpace(a.Reason) == "" {
 		return nil
 	}
-	return &pulseAnswerJSON{Reason: a.Reason, Until: nullableTimeStr(a.Until)}
+	return &pulseAnswerJSON{Reason: a.Reason, Until: httpx.NullableTimeStr(a.Until)}
 }
 
 type pulseSessionJSON struct {
@@ -115,7 +116,7 @@ type pulseSessionJSON struct {
 	Presence        *domain.PresenceState     `json:"presence"`
 	PresenceNote    *string                   `json:"presence_note"`
 	PresenceAt      *string                   `json:"presence_at"`
-	Metrics         *sessionMetricsView       `json:"metrics"`
+	Metrics         *httpx.SessionMetricsView `json:"metrics"`
 	End             *string                   `json:"end"`
 	Disconnection   *pulseDisconnectionJSON   `json:"disconnection"`
 	DeliveryBlocked *pulseDeliveryBlockedJSON `json:"delivery_blocked"`

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -65,7 +66,7 @@ type pendingInviteDecidedJSON struct {
 
 func (rt *Router) handleUIPreviewInvitation(w http.ResponseWriter, r *http.Request) {
 	if err := requireInterfaceHeader(r); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -75,16 +76,16 @@ func (rt *Router) handleUIPreviewInvitation(w http.ResponseWriter, r *http.Reque
 		Code string `json:"code"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.UI.PreviewInvitation(r.Context(), body.Code)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	WriteJSON(w, http.StatusOK, invitationPreviewJSON{
+	httpx.WriteJSON(w, http.StatusOK, invitationPreviewJSON{
 		Organization: res.OrganizationName,
 		Role:         res.Role,
 		Email:        res.Email,
@@ -94,7 +95,7 @@ func (rt *Router) handleUIPreviewInvitation(w http.ResponseWriter, r *http.Reque
 
 func (rt *Router) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Request) {
 	if err := requireInterfaceHeader(r); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -109,13 +110,13 @@ func (rt *Router) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 		PersonalCode  *string `json:"personal_code"`
 	}
 	if err := decodeJSONBody(r, &body); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	var currentUserID int64
 	if body.AsCurrentUser {
-		actor, _ := ActorFromContext(r.Context())
+		actor, _ := httpx.ActorFromContext(r.Context())
 		if !actor.IsAuthenticated() && rt.deps.Auth != nil {
 			if resolved, rErr := rt.deps.Auth.ResolveActor(r.Context(), extractCredentials(r)); rErr == nil {
 				actor = resolved
@@ -134,12 +135,12 @@ func (rt *Router) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 		DisplayName:   body.DisplayName,
 		Email:         body.Email,
 		PersonalCode:  body.PersonalCode,
-		IsHTTPS:       isHTTPSRequest(r),
-		ClientIP:      clientIP(r),
+		IsHTTPS:       httpx.IsHTTPSRequest(r),
+		ClientIP:      httpx.ClientIP(r),
 		UserAgent:     r.UserAgent(),
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -158,40 +159,40 @@ func (rt *Router) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 		},
 	}
 	if res.NewUser {
-		setInterfaceCookie(w, r, res.RawSessionToken, res.SessionExpiresAt)
+		httpx.SetInterfaceCookie(w, r, res.RawSessionToken, res.SessionExpiresAt)
 		authenticated := true
 		resp.Authenticated = &authenticated
 		expiresInS := res.SessionTTLSeconds
 		resp.ExpiresInS = &expiresInS
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 func (rt *Router) handleUIDecidePendingInvite(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() {
-		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
 	if actor.Kind != domain.ActorOperator || actor.UserID <= 0 {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeAccessDenied,
 			"Only the human owner of the agent can decide a pending invitation.",
 			"Sign in to the web interface as the agent owner to approve or refuse.",
 		))
 		return
 	}
-	inviteID, err := parsePositiveID(r.PathValue("invite_id"), "invite_id")
+	inviteID, err := httpx.ParsePositiveID(r.PathValue("invite_id"), "invite_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Action    string `json:"action"`
 		Direction string `json:"direction"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.DecidePendingInvite(r.Context(), actor, app.DecidePendingInviteInput{
@@ -200,10 +201,10 @@ func (rt *Router) handleUIDecidePendingInvite(w http.ResponseWriter, r *http.Req
 		Direction: strings.TrimSpace(body.Direction),
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, pendingInviteDecidedToJSON(res))
+	httpx.WriteJSON(w, http.StatusOK, pendingInviteDecidedToJSON(res))
 }
 
 func pendingInviteDecidedToJSON(res app.DecidePendingInviteResult) pendingInviteDecidedJSON {

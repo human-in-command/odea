@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -127,8 +128,8 @@ func TestConnectorConfigAccountsWireBytes(t *testing.T) {
 				Provider:   "anthropic",
 				Label:      "Claude",
 				Quotas:     []apiv3.QuotaWindow{qw},
-				NextReadAt: nullableTimeStr(&resetAt),
-				Error:      nullableStrPtr(""),
+				NextReadAt: httpx.NullableTimeStr(&resetAt),
+				Error:      httpx.NullableStrPtr(""),
 			}},
 		})
 		if err != nil {

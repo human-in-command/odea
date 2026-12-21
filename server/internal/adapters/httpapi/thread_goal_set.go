@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -31,7 +32,7 @@ func threadGoalResultJSON(res domain.ThreadGoalResult, includeHint bool) threadG
 		Goal:            res.Goal,
 		GoalDate:        domain.GoalShortDate(&reviewedAt),
 		GoalReviewedAt:  reviewedAt.Format(time.RFC3339Nano),
-		GoalReviewedBy:  optionalString(res.ReviewedBy),
+		GoalReviewedBy:  httpx.OptionalString(res.ReviewedBy),
 		ID:              res.ThreadID,
 		State:           domain.ThreadState(res.State),
 		Subject:         res.Subject,
@@ -44,54 +45,54 @@ func threadGoalResultJSON(res domain.ThreadGoalResult, includeHint bool) threadG
 }
 
 func (rt *Router) handleSetThreadGoal(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
 	if rt.deps.Messaging == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("messaging service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("messaging service not configured"))
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Goal string `json:"goal"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.SetThreadGoal(r.Context(), actor, threadID, body.Goal, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, threadGoalResultJSON(res, true))
+	httpx.WriteJSON(w, http.StatusOK, threadGoalResultJSON(res, true))
 }
 
 func (rt *Router) handleConfirmThreadGoal(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(w, r, rt.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
 	if rt.deps.Messaging == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("messaging service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("messaging service not configured"))
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.ConfirmThreadGoal(r.Context(), actor, threadID, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, threadGoalResultJSON(res, false))
+	httpx.WriteJSON(w, http.StatusOK, threadGoalResultJSON(res, false))
 }

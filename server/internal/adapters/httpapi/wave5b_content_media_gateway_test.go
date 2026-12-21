@@ -26,6 +26,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
@@ -340,7 +341,8 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := NewRouter(Dependencies{
-		Version: "test", Logger: logger, Clock: clk, DB: pool, EventBus: bus,
+		Ephemeral: ephemeral,
+		Version:   "test", Logger: logger, Clock: clk, DBReady: true, EventBus: bus,
 		Auth: authSvc, Enrollment: enrollSvc, Machines: machineSvc, Sessions: sessionSvc,
 		Messaging: messagingSvc, Content: contentSvc, Orchestration: orchSvc,
 		Projects: projectsSvc, UI: uiSvc,
@@ -360,7 +362,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		VALUES ('w5bother', 'W5BOther', 'w5bother@example.test', FALSE, $1) RETURNING id`, now).Scan(&otherUserID))
 	cookie := "tok-w5b"
 	_, err = pool.Exec(ctx, `INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at) VALUES ($1, $2, $3, $4)`,
-		app.SHA256Hex(cookie), userID, now, now.Add(24*time.Hour))
+		shared.SHA256Hex(cookie), userID, now, now.Add(24*time.Hour))
 	must("ui session", err)
 
 	must("machine", pool.QueryRow(ctx, `INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface, created_at)

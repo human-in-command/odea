@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -23,23 +24,23 @@ func (rt *Router) handleOnboardingBinary(w http.ResponseWriter, r *http.Request)
 	)
 
 	if !onboardingAllowedTargets[target] || !onboardingVersionRe.MatchString(version) {
-		WriteError(w, r, rt.deps.Logger, unknownErr)
+		httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
 		return
 	}
 	if strings.TrimSpace(rt.deps.BinariesDir) == "" {
-		WriteError(w, r, rt.deps.Logger, unknownErr)
+		httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
 		return
 	}
 
 	versionDir := filepath.Join(rt.deps.BinariesDir, version)
 	m, err := readOnboardingManifestFromDir(versionDir)
 	if err != nil || m == nil || m.Version != version {
-		WriteError(w, r, rt.deps.Logger, unknownErr)
+		httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
 		return
 	}
 	entry, ok := m.Targets[target]
 	if !ok {
-		WriteError(w, r, rt.deps.Logger, unknownErr)
+		httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
 		return
 	}
 
@@ -56,7 +57,7 @@ func (rt *Router) handleOnboardingDownloadByFilename(w http.ResponseWriter, r *h
 
 	m, err := readOnboardingManifestFromDir(rt.deps.BinariesDir)
 	if err != nil || m == nil {
-		WriteError(w, r, rt.deps.Logger, unknownErr)
+		httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
 		return
 	}
 	for targetName, entry := range m.Targets {
@@ -66,14 +67,14 @@ func (rt *Router) handleOnboardingDownloadByFilename(w http.ResponseWriter, r *h
 			return
 		}
 	}
-	WriteError(w, r, rt.deps.Logger, unknownErr)
+	httpx.WriteError(w, r, rt.deps.Logger, unknownErr)
 }
 
 func (rt *Router) serveOnboardingBinaryFile(w http.ResponseWriter, r *http.Request, versionDir, version, target string, entry onboardingTarget) {
 	fullPath := filepath.Join(versionDir, entry.File)
 	f, err := os.Open(fullPath)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusServiceUnavailable,
 			apiv3.CodeCorruptBinary,
 			fmt.Sprintf("The binary %s %s does not match its manifest.", target, version),
@@ -85,7 +86,7 @@ func (rt *Router) serveOnboardingBinaryFile(w http.ResponseWriter, r *http.Reque
 
 	info, err := f.Stat()
 	if err != nil || info.IsDir() || info.Size() != entry.Size {
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusServiceUnavailable,
 			apiv3.CodeCorruptBinary,
 			fmt.Sprintf("The binary %s %s does not match its manifest.", target, version),

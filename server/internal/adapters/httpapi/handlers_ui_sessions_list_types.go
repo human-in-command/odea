@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -126,32 +127,32 @@ type uiSessionItem struct {
 	Effort      *uiSessionEffort       `json:"effort"`
 	Level       *domain.CognitiveLevel `json:"level"`
 	// Cognitive level explicitly requested when this session was spawned; absent or null when no level was requested.
-	RequestedLevel      *string                 `json:"requested_level"`
-	HotEffort           bool                    `json:"hot_effort"`
-	RequestedEffort     *uiSessionActionRef     `json:"requested_effort"`
-	Origin              uiSessionOrigin         `json:"origin"`
-	Threads             uiSessionThreads        `json:"threads"`
-	NoOpenThread        bool                    `json:"no_open_thread"`
-	LastActivity        uiSessionLastActivity   `json:"last_activity"`
-	LastSeenAt          string                  `json:"last_seen_at"`
-	LastPulseAt         *string                 `json:"last_pulse_at"`
-	WaitingUntil        *string                 `json:"waiting_until"`
-	State               domain.SessionState     `json:"state"`
-	Answer              *uiSessionAnswer        `json:"answer"`
-	DeliveryBlocked     *string                 `json:"delivery_blocked"`
-	StartedAt           string                  `json:"started_at"`
-	EndedAt             *string                 `json:"ended_at"`
-	EndReason           *apiv3.SessionEndReason `json:"end_reason"`
-	End                 uiSessionEndPolicy      `json:"end"`
-	RequestedEnd        *uiSessionActionRef     `json:"requested_end"`
-	Resume              *uiSessionResume        `json:"resume"`
-	Metrics             *sessionMetricsView     `json:"metrics"`
-	CompactionRequested *uiSessionActionRef     `json:"compaction_requested"`
-	Presence            *domain.PresenceState   `json:"presence"`
-	PresenceNote        *string                 `json:"presence_note"`
-	PresenceAt          *string                 `json:"presence_at"`
-	Handoff             *uiSessionHandoff       `json:"handoff"`
-	TakeoverOf          *uiSessionTakeoverOf    `json:"takeover_of"`
+	RequestedLevel      *string                   `json:"requested_level"`
+	HotEffort           bool                      `json:"hot_effort"`
+	RequestedEffort     *uiSessionActionRef       `json:"requested_effort"`
+	Origin              uiSessionOrigin           `json:"origin"`
+	Threads             uiSessionThreads          `json:"threads"`
+	NoOpenThread        bool                      `json:"no_open_thread"`
+	LastActivity        uiSessionLastActivity     `json:"last_activity"`
+	LastSeenAt          string                    `json:"last_seen_at"`
+	LastPulseAt         *string                   `json:"last_pulse_at"`
+	WaitingUntil        *string                   `json:"waiting_until"`
+	State               domain.SessionState       `json:"state"`
+	Answer              *uiSessionAnswer          `json:"answer"`
+	DeliveryBlocked     *string                   `json:"delivery_blocked"`
+	StartedAt           string                    `json:"started_at"`
+	EndedAt             *string                   `json:"ended_at"`
+	EndReason           *apiv3.SessionEndReason   `json:"end_reason"`
+	End                 uiSessionEndPolicy        `json:"end"`
+	RequestedEnd        *uiSessionActionRef       `json:"requested_end"`
+	Resume              *uiSessionResume          `json:"resume"`
+	Metrics             *httpx.SessionMetricsView `json:"metrics"`
+	CompactionRequested *uiSessionActionRef       `json:"compaction_requested"`
+	Presence            *domain.PresenceState     `json:"presence"`
+	PresenceNote        *string                   `json:"presence_note"`
+	PresenceAt          *string                   `json:"presence_at"`
+	Handoff             *uiSessionHandoff         `json:"handoff"`
+	TakeoverOf          *uiSessionTakeoverOf      `json:"takeover_of"`
 }
 
 // uiSessionResume describes how a stopped session can be resumed.

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -54,11 +55,11 @@ type deckRemarkItem struct {
 // deckRemarkListResponse is GET .../decks/{id}/remarks. next_cursor is null on
 // the last page; refs is present only when a body names a visible target.
 type deckRemarkListResponse struct {
-	HasMore    bool              `json:"has_more"`
-	Items      []deckRemarkItem  `json:"items"`
-	NextCursor *string           `json:"next_cursor"`
-	Refs       *textRefsResponse `json:"refs,omitempty"`
-	Total      int               `json:"total"`
+	HasMore    bool                    `json:"has_more"`
+	Items      []deckRemarkItem        `json:"items"`
+	NextCursor *string                 `json:"next_cursor"`
+	Refs       *httpx.TextRefsResponse `json:"refs,omitempty"`
+	Total      int                     `json:"total"`
 }
 
 // globalRemarkResponse is a remark on the whole deck, just written: no block, no
@@ -108,7 +109,7 @@ func remarkToJSON(rm domain.BlockRemark) remarkResponse {
 }
 
 func remarkToJSONWithBlockContext(rm domain.BlockRemark, blockVersion int, blockText string) remarkResponse {
-	anchor := storedJSON(rm.Anchor)
+	anchor := httpx.StoredJSON(rm.Anchor)
 	var anchorState *domain.RemarkAnchorState
 	if anchor != nil {
 		quote := domain.ExtractAnchorQuote(rm.Anchor)
@@ -120,7 +121,7 @@ func remarkToJSONWithBlockContext(rm domain.BlockRemark, blockVersion int, block
 		} else {
 			state = domain.AnchorStateIntact
 		}
-		anchorState = ptrOf(domain.RemarkAnchorState(state))
+		anchorState = httpx.PtrOf(domain.RemarkAnchorState(state))
 	}
 	at := rm.At.UTC().Format(time.RFC3339Nano)
 	return remarkResponse{
@@ -137,8 +138,8 @@ func remarkToJSONWithBlockContext(rm domain.BlockRemark, blockVersion int, block
 		Anchor:        anchor,
 		AnchorVersion: rm.AnchorVersion,
 		AnchorState:   anchorState,
-		ResolvedAt:    optionalTimeString(rm.ResolvedAt),
-		ResolvedBy:    optionalString(rm.ResolvedBy),
+		ResolvedAt:    httpx.OptionalTimeString(rm.ResolvedAt),
+		ResolvedBy:    httpx.OptionalString(rm.ResolvedBy),
 		SecretLike:    []string{},
 	}
 }
@@ -156,5 +157,5 @@ func deckRemarkAnchor(anchorRaw []byte, anchorVer, blockVersion *int) (json.RawM
 	if anchorVer != nil && blockVersion != nil && *anchorVer != *blockVersion {
 		state = domain.AnchorStateModified
 	}
-	return storedJSON(anchorRaw), &state
+	return httpx.StoredJSON(anchorRaw), &state
 }

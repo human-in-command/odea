@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
@@ -22,7 +24,7 @@ import (
 	"odea/server/internal/ports"
 )
 
-func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(string, string, any, map[string]string) (*http.Response, map[string]any), *postgres.AuthRepo, *app.AuthService, *postgres.EphemeralStore, *httpapi.Dependencies) {
+func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(string, string, any, map[string]string) (*http.Response, map[string]any), *postgres.AuthRepo, *app.AuthService, *postgres.EphemeralStore, *httpapi.Dependencies, *pgxpool.Pool) {
 	t.Helper()
 	pool := startParityPG(t)
 	clk := ports.NewFakeClock(time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC))
@@ -62,7 +64,7 @@ func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(strin
 		Version:       "test",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		EventBus:      bus,
 		Ephemeral:     ephemeral,
 		Auth:          authSvc,
@@ -112,11 +114,11 @@ func newP2BTestEnv(t *testing.T) (*httptest.Server, *ports.FakeClock, func(strin
 		return resp, parsed
 	}
 
-	return srv, clk, doJSON, authRepo, authSvc, ephemeral, deps
+	return srv, clk, doJSON, authRepo, authSvc, ephemeral, deps, pool
 }
 
 func TestPublicLoginLockoutDoesNotBlockLAN(t *testing.T) {
-	_, _, doJSON, _, _, _, _ := newP2BTestEnv(t)
+	_, _, doJSON, _, _, _, _, _ := newP2BTestEnv(t)
 
 	// Bootstrap initial platform admin with a personal code.
 	setupResp, setupBody := doJSON(http.MethodPost, "/api/v3/ui/setup", map[string]any{
@@ -210,9 +212,8 @@ func TestPublicLoginLockoutDoesNotBlockLAN(t *testing.T) {
 }
 
 func TestUIGuestTeamMemberIsolation(t *testing.T) {
-	_, clk, doJSON, _, _, _, deps := newP2BTestEnv(t)
+	_, clk, doJSON, _, _, _, _, pool := newP2BTestEnv(t)
 	ctx := context.Background()
-	pool := deps.DB
 	now := clk.Now().UTC()
 
 	// Seed owner and guest user in the same organization and team_members,
@@ -428,9 +429,8 @@ func TestUIGuestTeamMemberIsolation(t *testing.T) {
 }
 
 func TestEnrollInstallationRejectsInterfaceMachines(t *testing.T) {
-	_, clk, doJSON, _, _, _, deps := newP2BTestEnv(t)
+	_, clk, doJSON, _, _, _, _, pool := newP2BTestEnv(t)
 	ctx := context.Background()
-	pool := deps.DB
 	now := clk.Now().UTC()
 
 	// Seed an owner user and two interface machines ('agora' and 'web-console').

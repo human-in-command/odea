@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -18,7 +19,7 @@ func decodeDeckFeedbackRequest(w http.ResponseWriter, r *http.Request) (string, 
 		SinceRemarkID    *int64 `json:"since_remark_id"`
 		LegacySinceRemID *int64 `json:"depuis_remarque_id"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		return "", nil, err
 	}
 	action := strings.ToLower(strings.TrimSpace(body.Action))
@@ -45,58 +46,58 @@ func decodeDeckFeedbackRequest(w http.ResponseWriter, r *http.Request) (string, 
 func (rt *Router) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Content == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	action, sinceRemID, err := decodeDeckFeedbackRequest(w, r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	th, err := rt.loadThreadForDeckAction(r.Context(), actor, threadID, true)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deck, err := rt.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	deckID = deck.ID
 	if deck.ArchivedAt != nil {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first."))
 		return
 	}
 	if err := rt.deps.Content.CanEditDeck(r.Context(), actor, deck.OwnerAgent); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	humanAgentID, _, whoName, err := rt.lookupDeckActor(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	humanIDs := rt.loadOperatorHumanAgentIDs(r.Context(), actor.UserID, humanAgentID)
 	myRemarks, rErr := rt.loadOpenHumanDeckRemarks(r.Context(), deck.ID, threadID, humanIDs, sinceRemID)
 	if rErr != nil {
-		WriteError(w, r, rt.deps.Logger, rErr)
+		httpx.WriteError(w, r, rt.deps.Logger, rErr)
 		return
 	}
 	effectiveMode := domain.EffectiveDeckAccessMode(deck.IsOrigin, deck.AccessMode, deck.OriginHasActiveGateway)
@@ -113,7 +114,7 @@ func (rt *Router) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 			r.Context(), actor.UserID, th, threadID, deck, humanAgentID, content, eventData, effectiveMode,
 		)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	} else {
@@ -125,7 +126,7 @@ func (rt *Router) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 			r.Context(), actor.UserID, th, deck, humanAgentID, content, eventData, emit, effectiveMode,
 		)
 		if exitErr != nil {
-			WriteError(w, r, rt.deps.Logger, exitErr)
+			httpx.WriteError(w, r, rt.deps.Logger, exitErr)
 			return
 		}
 	}
@@ -135,7 +136,7 @@ func (rt *Router) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	}
 	woken := rt.warnDeckFeedbackReaders(r.Context(), actor, threadID, deck, action, msgIDPtr != nil)
 	rt.wakeHibernatedThread(r.Context(), threadID)
-	WriteJSON(w, http.StatusOK, deckFeedbackActionToJSON(action, deckID, threadID, msgIDPtr, comment, woken))
+	httpx.WriteJSON(w, http.StatusOK, deckFeedbackActionToJSON(action, deckID, threadID, msgIDPtr, comment, woken))
 }
 
 // buildDeckFeedbackMessage builds the thread system message of a human sending

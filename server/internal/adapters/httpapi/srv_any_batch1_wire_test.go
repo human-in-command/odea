@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/shared/apiv3"
 )
 
@@ -43,7 +44,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 
 		gotNote, err := json.Marshal(threadPinSetJSON{
 			ThreadID: 12, Pinned: true,
-			Mark: threadPinMarkJSON{Kind: "pin", Note: ptrOf("a < b & c"), Since: "2026-12-19T10:00:00Z"},
+			Mark: threadPinMarkJSON{Kind: "pin", Note: httpx.PtrOf("a < b & c"), Since: "2026-12-19T10:00:00Z"},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -56,7 +57,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 
 	t.Run("invitationCreatedJSON nullable label and email", func(t *testing.T) {
 		got, err := json.Marshal(invitationCreatedJSON{
-			ID: 5, Code: "INV-1", Role: "member", TeamID: nil, Label: nil, Email: ptrOf("u@example.com"), ExpiresAt: "2026-12-20T00:00:00Z",
+			ID: 5, Code: "INV-1", Role: "member", TeamID: nil, Label: nil, Email: httpx.PtrOf("u@example.com"), ExpiresAt: "2026-12-20T00:00:00Z",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -80,11 +81,11 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 		gotAnn, err := json.Marshal(requestActionJSON{
 			OK: true, RequestID: 7, ThreadID: 3, Taken: true,
 			Announcement: &announcementResponse{
-				Mine: true, State: "taken", TakenAt: ptrOf("2026-12-19T10:00:00Z"),
-				TakenBy: announcementTakenBySession{SessionID: ptrOf(int64(99))},
+				Mine: true, State: "taken", TakenAt: httpx.PtrOf("2026-12-19T10:00:00Z"),
+				TakenBy: announcementTakenBySession{SessionID: httpx.PtrOf(int64(99))},
 				Team:    announcementTeamJSON{ID: 2, Name: "Core"}, TeamID: 2,
 			},
-			TakeID: ptrOf(int64(11)),
+			TakeID: httpx.PtrOf(int64(11)),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -118,7 +119,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", gotMach, wantMach)
 		}
 
-		gotVer, err := json.Marshal(apiv3.InstallationVerifyResponse{State: "merged", MergedInto: ptrOf("m2")})
+		gotVer, err := json.Marshal(apiv3.InstallationVerifyResponse{State: "merged", MergedInto: httpx.PtrOf("m2")})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -137,7 +138,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 		}
 
 		gotWork, err := json.Marshal(workingThreadStateJSON{
-			HasWorkingAgent: true, Direct: false, Via: ptrOf("sub"), WorkingAgents: []string{"a@m1"},
+			HasWorkingAgent: true, Direct: false, Via: httpx.PtrOf("sub"), WorkingAgents: []string{"a@m1"},
 			HasBackgroundJob: false, BackgroundJobAgents: []string{},
 		})
 		if err != nil {
@@ -151,9 +152,9 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 
 	t.Run("eraseMessageJSON and compactRequestJSON", func(t *testing.T) {
 		gotErase, err := json.Marshal(eraseMessageJSON{
-			ID: 1, ThreadID: 2, Kind: "note", Content: "", Summary: nil, ReplyTo: ptrOf(int64(9)),
-			CreatedAt: "2026-12-19T10:00:00Z", Deleted: true, DeletedAt: ptrOf("2026-12-19T10:01:00Z"),
-			DeletedBy: ptrOf("alice"), DeletedReason: nil, Hidden: false, HiddenAt: nil, HiddenBy: nil, AlreadyDeleted: false,
+			ID: 1, ThreadID: 2, Kind: "note", Content: "", Summary: nil, ReplyTo: httpx.PtrOf(int64(9)),
+			CreatedAt: "2026-12-19T10:00:00Z", Deleted: true, DeletedAt: httpx.PtrOf("2026-12-19T10:01:00Z"),
+			DeletedBy: httpx.PtrOf("alice"), DeletedReason: nil, Hidden: false, HiddenAt: nil, HiddenBy: nil, AlreadyDeleted: false,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -165,7 +166,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 
 		gotCompact, err := json.Marshal(compactRequestJSON{
 			ID: 10, Type: "session_compact", State: "requested", SessionID: 20,
-			Lane: ptrOf("human"), Reason: ptrOf("full"), HumanLine: ptrOf("75%"), Percentage: ptrOf(75),
+			Lane: httpx.PtrOf("human"), Reason: httpx.PtrOf("full"), HumanLine: httpx.PtrOf("75%"), Percentage: httpx.PtrOf(75),
 			RequestedAt: "2026-12-19T10:00:00Z", FinishedAt: nil, Result: nil,
 		})
 		if err != nil {

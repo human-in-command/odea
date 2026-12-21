@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -37,18 +38,18 @@ type threadListRawLastMessage struct {
 // isForeignAgent tells whether the author is an agent of another owner, whose
 // name the viewer must not see.
 func (r threadListRawLastMessage) isForeignAgent(viewerUserID int64) bool {
-	return r.agentID != nil && *r.agentID > 0 && isForeignOwner(viewerUserID, r.ownerID) && !isHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType)
+	return r.agentID != nil && *r.agentID > 0 && httpx.IsForeignOwner(viewerUserID, r.ownerID) && !httpx.IsHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType)
 }
 
 // visibleAuthor is the author as the viewer may see it: a foreign agent shows
 // its public name.
-func (r threadListRawLastMessage) visibleAuthor(viewerUserID int64, agentsMap map[int64]agentIdentityRow, extraPub map[int64]domain.PublicAgentName) *string {
+func (r threadListRawLastMessage) visibleAuthor(viewerUserID int64, agentsMap map[int64]httpx.AgentIdentityRow, extraPub map[int64]domain.PublicAgentName) *string {
 	if !r.isForeignAgent(viewerUserID) {
 		return r.author
 	}
 	var pub string
 	if ident, ok := agentsMap[*r.agentID]; ok {
-		pub = ident.publicNameForForeign()
+		pub = ident.PublicNameForForeign()
 	} else if pn, ok := extraPub[*r.agentID]; ok {
 		pub = pn.Name
 	} else {
@@ -116,7 +117,7 @@ func (rt *Router) loadThreadListOpenRequests(ctx context.Context, threadIDs []in
 
 // loadThreadListLastMessages loads the last visible message per thread with a
 // backward index scan per thread.
-func (rt *Router) loadThreadListLastMessages(ctx context.Context, viewerUserID int64, threadIDs []int64, agentsMap map[int64]agentIdentityRow) map[int64]threadListLastMessage {
+func (rt *Router) loadThreadListLastMessages(ctx context.Context, viewerUserID int64, threadIDs []int64, agentsMap map[int64]httpx.AgentIdentityRow) map[int64]threadListLastMessage {
 	lastMsgInfo := make(map[int64]threadListLastMessage)
 	if rt.deps.Messaging == nil {
 		return lastMsgInfo
@@ -141,7 +142,7 @@ func (rt *Router) loadThreadListLastMessages(ctx context.Context, viewerUserID i
 			}
 			rawLast = append(rawLast, r)
 		}
-		extraPub := rt.resolvePublicAgentNames(ctx, foreignLastIDs, nil)
+		extraPub := rt.reads().ResolvePublicAgentNames(ctx, foreignLastIDs, nil)
 		for _, r := range rawLast {
 			lastMsgInfo[r.tid] = threadListLastMessage{id: r.mid, kind: r.kind, author: r.visibleAuthor(viewerUserID, agentsMap, extraPub)}
 		}

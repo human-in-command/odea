@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -43,12 +44,12 @@ func TestPublishUIEventSkipsTeamChannelWhenNil(t *testing.T) {
 		EventBus: bus,
 	}}
 
-	subTeam, err := bus.Subscribe(context.Background(), UITeamEventChannel(9))
+	subTeam, err := bus.Subscribe(context.Background(), httpx.UITeamEventChannel(9))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = subTeam.Close() }()
-	subUser, err := bus.Subscribe(context.Background(), UIUserEventChannel(3))
+	subUser, err := bus.Subscribe(context.Background(), httpx.UIUserEventChannel(3))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +170,7 @@ func TestHandleRemarkResolutionMasksForeignAuthor(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/v3/ui/threads/10/remarks/5/resolve", nil)
 	req.SetPathValue("thread_id", "10")
 	req.SetPathValue("remark_id", "5")
-	req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, op))
+	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, op))
 	rec := httptest.NewRecorder()
 	rt.handleResolveRemark(rec, req)
 
@@ -214,7 +215,7 @@ func TestAuthMiddlewareSignedAttachmentDownloadRespectsExplicitHeaders(t *testin
 		reached = append(reached, r.URL.String())
 		w.WriteHeader(http.StatusOK)
 	})
-	wrapped := authMiddleware(authSvc, logger)(inner)
+	wrapped := authenticate(authSvc, logger)(inner)
 
 	// 1. Cookie-only signed attachment request skips cookie resolution in authMiddleware so the handler checks ?token=...
 	reqCookieOnly := httptest.NewRequest(http.MethodGet, "/api/v3/ui/threads/1/attachments/2/thumbnail?token=signed", nil)

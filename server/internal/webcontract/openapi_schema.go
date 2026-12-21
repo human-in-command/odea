@@ -366,10 +366,12 @@ func sealedInterfaceMembers(n *types.Named, iface *types.Interface) []*types.Nam
 			continue
 		}
 		if named, ok := tn.Type().(*types.Named); ok && types.Implements(types.NewPointer(tn.Type()), iface) {
-			out = append(out, named)
+			if wire, ok := wireMember(named).(*types.Named); ok {
+				out = append(out, wire)
+			}
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Obj().Name() < out[j].Obj().Name() })
+	sort.Slice(out, func(i, j int) bool { return upperFirst(out[i].Obj().Name()) < upperFirst(out[j].Obj().Name()) })
 	return out
 }
 

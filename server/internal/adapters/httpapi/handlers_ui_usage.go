@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -42,24 +43,24 @@ type usageAccumulation struct {
 }
 
 func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
-	ctx, timer := newStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
+	ctx, timer := httpx.NewStageTimer(reqcache.WithProjectIndexes(withPublicNameCache(r.Context())))
 	r = r.WithContext(ctx)
-	defer func() { timer.logRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/usage", uiUsageSlowThreshold) }()
+	defer func() { timer.LogRouteIfSlow(rt.deps.Logger, "GET /api/v3/ui/usage", httpx.UiUsageSlowThreshold) }()
 
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	contextMode, err := rt.contextModeParam(r)
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
 	win, customRange, filters, err := rt.parseUsageQueryFilters(r, now)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -99,7 +100,7 @@ func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 	rhythmOut := view.screen.Rhythm
 	compareOut := view.screen.Compare
 
-	WriteJSON(w, http.StatusOK, uiUsageResponse{
+	httpx.WriteJSON(w, http.StatusOK, uiUsageResponse{
 		Totals: uiUsageTotals{
 			Sessions:          len(acc.sessionsOut),
 			Open:              acc.openCount,
@@ -135,7 +136,7 @@ func (rt *Router) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		Rhythm:          &rhythmOut,
 		Compare:         &compareOut,
 	})
-	timer.mark("write_json")
+	timer.Mark("write_json")
 }
 
 func (rt *Router) resolveUsageRange(r *http.Request, now time.Time) (since, until time.Time, win domain.UsageWindow, custom bool, err error) {
@@ -245,12 +246,12 @@ func resolveUsageSessionLevelOnly(
 	levelOverrides []domain.UserLevelOverride,
 ) string {
 	if li, ok := snap.Launches[r.ID]; ok {
-		if lvl := parseActionLaunchLevel(li.ParametersRaw); lvl != "" {
+		if lvl := httpx.ParseActionLaunchLevel(li.ParametersRaw); lvl != "" {
 			return lvl
 		}
 	}
-	rawReasoning := effortStringFromVal(r.Reasoning)
-	if v := resolvedSessionLevelPtr(r.Adapter, r.Model, rawReasoning, levelChoices, levelOverrides); v != nil {
+	rawReasoning := httpx.EffortStringFromVal(r.Reasoning)
+	if v := httpx.ResolvedSessionLevelPtr(r.Adapter, r.Model, rawReasoning, levelChoices, levelOverrides); v != nil {
 		return *v
 	}
 	return ""
@@ -330,7 +331,7 @@ func accumulateUsageSessions(
 			acc.reqReported = true
 		}
 		tok := r.InTok + r.OutTok + r.CRTok + cw
-		eng := engineFromAgentType(r.Adapter)
+		eng := httpx.EngineFromAgentType(r.Adapter)
 		acc.sumTokens += tok
 		acc.sumIn += r.InTok
 		acc.sumOut += r.OutTok
@@ -344,7 +345,7 @@ func accumulateUsageSessions(
 		if r.Model != nil {
 			modelStr = strings.TrimSpace(*r.Model)
 		}
-		rawReasoning := effortStringFromVal(r.Reasoning)
+		rawReasoning := httpx.EffortStringFromVal(r.Reasoning)
 		sessReasoning := domain.EffectiveMinuteReasoning("", rawReasoning, modelStr)
 		sessSlices := domain.BuildSessionReasoningSlices(snap.Samples[r.ID], rawReasoning, modelStr)
 		sessBars := domain.MergeUsageBars(snap.Samples[r.ID])
@@ -402,7 +403,7 @@ func buildUsageSessionItem(
 	// usage screen measures context against it instead of a fixed threshold (#1039).
 	contextMax := r.ContextMax
 	if contextMax == nil {
-		contextMax = resolveContextWindow(modelStr, nil, nil).Value
+		contextMax = httpx.ResolveContextWindow(modelStr, nil, nil).Value
 	}
 
 	var levelCog *domain.CognitiveLevel
@@ -420,7 +421,7 @@ func buildUsageSessionItem(
 		Tool:              r.AgentType,
 		Machine:           r.Machine,
 		Repository:        r.Repo,
-		Spaces:            nonNilStrings(sessionSpaces[r.ID].Keys),
+		Spaces:            httpx.NonNilStrings(sessionSpaces[r.ID].Keys),
 		AllSpaces:         sessionSpaces[r.ID].AllSpaces,
 		Model:             r.Model,
 		Reasoning:         usageStrPtr(sessReasoning),
@@ -481,13 +482,13 @@ func resolveUsageSessionLaunch(
 			}
 			addUsageThreadAgg(acc.threadAgg, tid, tok, req, r.RequestsReported)
 		}
-		if lvl := parseActionLaunchLevel(li.ParametersRaw); lvl != "" {
+		if lvl := httpx.ParseActionLaunchLevel(li.ParametersRaw); lvl != "" {
 			levelVal = &lvl
 		}
 	}
 	if levelVal == nil {
-		rawReasoning := effortStringFromVal(r.Reasoning)
-		levelVal = resolvedSessionLevelPtr(r.Adapter, r.Model, rawReasoning, levelChoices, levelOverrides)
+		rawReasoning := httpx.EffortStringFromVal(r.Reasoning)
+		levelVal = httpx.ResolvedSessionLevelPtr(r.Adapter, r.Model, rawReasoning, levelChoices, levelOverrides)
 	}
 	return launcherVal, threadIDVal, threadSubjVal, levelVal
 }

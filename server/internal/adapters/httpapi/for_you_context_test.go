@@ -3,12 +3,13 @@ package httpapi
 import (
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
-func testSpaces(keys ...string) forYouSpaces {
-	var sp forYouSpaces
-	sp.setSpaces(domain.SpaceSet{Keys: keys})
+func testSpaces(keys ...string) httpx.ForYouSpaces {
+	var sp httpx.ForYouSpaces
+	sp.SetSpaces(domain.SpaceSet{Keys: keys})
 	return sp
 }
 
@@ -16,31 +17,31 @@ func TestFilterForYouByContext(t *testing.T) {
 	t.Parallel()
 	deckWithSpaces := func(id int64, keys ...string) deckInboxItemJSON {
 		d := deckInboxItemJSON{ID: id}
-		d.setSpaces(domain.SpaceSet{Keys: keys})
+		d.SetSpaces(domain.SpaceSet{Keys: keys})
 		return d
 	}
 	permSp := testSpaces("work")
 	build := func() *forYouPayloadJSON {
 		return &forYouPayloadJSON{
 			Questions: []forYouQuestionJSON{
-				{forYouSpaces: testSpaces("work"), RequestID: 1},
-				{forYouSpaces: testSpaces("personal"), RequestID: 2},
-				{forYouSpaces: testSpaces("personal", "work"), RequestID: 3},
-				{forYouSpaces: testSpaces(), RequestID: 4},
+				{ForYouSpaces: testSpaces("work"), RequestID: 1},
+				{ForYouSpaces: testSpaces("personal"), RequestID: 2},
+				{ForYouSpaces: testSpaces("personal", "work"), RequestID: 3},
+				{ForYouSpaces: testSpaces(), RequestID: 4},
 			},
 			Decks: []deckInboxItemJSON{
 				deckWithSpaces(5, "personal"),
 			},
 			Threads: []forYouThreadJSON{
-				{forYouThreadContext: forYouThreadContext{forYouSpaces: testSpaces("personal")}, ThreadID: 6},
-				{forYouThreadContext: forYouThreadContext{forYouSpaces: testSpaces("work")}, ThreadID: 7},
+				{ForYouThreadContext: httpx.ForYouThreadContext{ForYouSpaces: testSpaces("personal")}, ThreadID: 6},
+				{ForYouThreadContext: httpx.ForYouThreadContext{ForYouSpaces: testSpaces("work")}, ThreadID: 7},
 			},
 			NewLogins: []forYouLoginJSON{{ID: 8}},
 			Badge:     6, // 4 questions + 1 deck + 1 new login
 			ShortCode: false,
 			Documents: []deckInboxItemJSON{},
 			Permissions: []permissionCard{
-				{request: &permissionRequestCard{forYouSpaces: &permSp, RequestID: "9"}},
+				{request: &permissionRequestCard{ForYouSpaces: &permSp, RequestID: "9"}},
 			},
 		}
 	}
@@ -140,19 +141,19 @@ func TestFilterForYouByContextProjectAlerts(t *testing.T) {
 
 func TestFilterSilentThreadsByContext(t *testing.T) {
 	t.Parallel()
-	spaced := func(keys ...string) forYouSpaces {
-		var sp forYouSpaces
-		sp.setSpaces(domain.SpaceSet{Keys: keys})
+	spaced := func(keys ...string) httpx.ForYouSpaces {
+		var sp httpx.ForYouSpaces
+		sp.SetSpaces(domain.SpaceSet{Keys: keys})
 		return sp
 	}
 	session := func(id int64, keys ...string) silentSessionJSON {
-		return silentSessionJSON{forYouSpaces: spaced(keys...), SessionID: id}
+		return silentSessionJSON{ForYouSpaces: spaced(keys...), SessionID: id}
 	}
 	thread := func(id int64, keys []string, sessions ...silentSessionJSON) silentThreadJSON {
 		if sessions == nil {
 			sessions = []silentSessionJSON{}
 		}
-		return silentThreadJSON{forYouSpaces: spaced(keys...), Sessions: sessions, ThreadID: id}
+		return silentThreadJSON{ForYouSpaces: spaced(keys...), Sessions: sessions, ThreadID: id}
 	}
 	build := func() []silentThreadJSON {
 		return []silentThreadJSON{

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -43,9 +44,9 @@ func (rt *Router) registerPasskeyRoutes() {
 
 func (rt *Router) ensureAuthService(w http.ResponseWriter, r *http.Request) bool {
 	if rt.deps.Auth == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusServiceUnavailable,
-			codeServiceUnavailable,
+			httpx.CodeServiceUnavailable,
 			"Auth service is unavailable.",
 			"Retry when the database is available.",
 		))
@@ -77,7 +78,7 @@ func (rt *Router) effectivePasskeyOrigin(r *http.Request) string {
 }
 
 func (rt *Router) passkeysAvailable(r *http.Request) bool {
-	https := isHTTPSRequest(r)
+	https := httpx.IsHTTPSRequest(r)
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
@@ -102,13 +103,13 @@ func (rt *Router) passkeysAvailable(r *http.Request) bool {
 
 func (rt *Router) handlePasskeyLoginOptions(w http.ResponseWriter, r *http.Request) {
 	if !rt.passkeysAvailable(r) {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
 	ceremonyID, challenge, err := rt.passkeys.open(r.Context(), ceremonyAuthentication, now, 0, "")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("open passkey login ceremony: %w", err))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("open passkey login ceremony: %w", err))
 		return
 	}
 	rpID := rt.effectivePasskeyRPID(r)
@@ -119,7 +120,7 @@ func (rt *Router) handlePasskeyLoginOptions(w http.ResponseWriter, r *http.Reque
 		UserVerification: "required",
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	WriteJSON(w, http.StatusOK, passkeyLoginOptionsResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, passkeyLoginOptionsResponseJSON{
 		Ceremony: ceremonyID,
 		Options:  opts,
 	})
@@ -128,7 +129,7 @@ func (rt *Router) handlePasskeyLoginOptions(w http.ResponseWriter, r *http.Reque
 func (rt *Router) writePasskeyLoginFailure(w http.ResponseWriter, r *http.Request, ip, ua, lockPrefix string, fallback error) {
 	if rt.deps.Auth != nil {
 		if lockSec := rt.deps.Auth.RecordPasskeyLoginFailure(r.Context(), nil, "", ip, ua); lockSec > 0 {
-			WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 				http.StatusTooManyRequests,
 				apiv3.CodeLocked,
 				fmt.Sprintf("%s Too many failed attempts: UI locked for %d s.", lockPrefix, lockSec),
@@ -137,7 +138,7 @@ func (rt *Router) writePasskeyLoginFailure(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
-	WriteError(w, r, rt.deps.Logger, fallback)
+	httpx.WriteError(w, r, rt.deps.Logger, fallback)
 }
 
 func (rt *Router) verifyStoredPasskeyAssertion(r *http.Request, cred webauthnCredential, challenge, rawData []byte) ([]byte, bool, error) {
@@ -164,22 +165,22 @@ func (rt *Router) verifyStoredPasskeyAssertion(r *http.Request, cred webauthnCre
 
 func (rt *Router) handlePasskeyLoginVerify(w http.ResponseWriter, r *http.Request) {
 	if !rt.passkeysAvailable(r) {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
 		return
 	}
 	var body struct {
 		Ceremony   string             `json:"ceremony"`
 		Credential webauthnCredential `json:"credential"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	ip := clientIP(r)
+	ip := httpx.ClientIP(r)
 	ua := r.UserAgent()
 	if rt.deps.Auth != nil {
 		if lockSec := rt.deps.Auth.CheckLoginLock(r.Context(), ip, ""); lockSec > 0 {
-			WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 				http.StatusTooManyRequests,
 				apiv3.CodeLocked,
 				fmt.Sprintf("Too many failed attempts: UI locked for %d s.", lockSec),
@@ -207,12 +208,12 @@ func (rt *Router) handlePasskeyLoginVerify(w http.ResponseWriter, r *http.Reques
 		return rt.verifyStoredPasskeyAssertion(r, body.Credential, c.Challenge, rawData)
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
-	setInterfaceCookie(w, r, res.Session.CookieToken, res.Session.ExpiresAt)
-	WriteJSON(w, http.StatusOK, passkeyLoginResultJSON{
+	httpx.SetInterfaceCookie(w, r, res.Session.CookieToken, res.Session.ExpiresAt)
+	httpx.WriteJSON(w, http.StatusOK, passkeyLoginResultJSON{
 		Authenticated: true,
 		ExpiresInS:    int(res.Session.ExpiresAt.Sub(now).Seconds()),
 		User: passkeyLoginUserJSON{
@@ -229,19 +230,19 @@ func (rt *Router) handlePasskeyLoginVerify(w http.ResponseWriter, r *http.Reques
 func (rt *Router) handlePasskeyRegisterOptions(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.passkeysAvailable(r) {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
 		return
 	}
 	var body struct {
 		Code  string `json:"code"`
 		Label string `json:"label"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -249,8 +250,8 @@ func (rt *Router) handlePasskeyRegisterOptions(w http.ResponseWriter, r *http.Re
 	displayName := actor.UserLogin
 	exclude := make([]passkeyExcludeCredentialJSON, 0)
 	if rt.deps.Auth != nil {
-		if err := rt.deps.Auth.VerifyUserCode(r.Context(), actor.UserID, actor.UserLogin, body.Code, clientIP(r), r.UserAgent()); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := rt.deps.Auth.VerifyUserCode(r.Context(), actor.UserID, actor.UserLogin, body.Code, httpx.ClientIP(r), r.UserAgent()); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		prof := rt.deps.Auth.LoadPasskeyRegistrationProfile(r.Context(), actor.UserID, actor.UserLogin)
@@ -270,7 +271,7 @@ func (rt *Router) handlePasskeyRegisterOptions(w http.ResponseWriter, r *http.Re
 	now := rt.deps.Clock.Now().UTC()
 	ceremonyID, challenge, err := rt.passkeys.open(r.Context(), ceremonyRegistration, now, actor.UserID, label)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("open passkey registration ceremony: %w", err))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("open passkey registration ceremony: %w", err))
 		return
 	}
 
@@ -303,7 +304,7 @@ func (rt *Router) handlePasskeyRegisterOptions(w http.ResponseWriter, r *http.Re
 	}
 
 	w.Header().Set("Cache-Control", "no-store")
-	WriteJSON(w, http.StatusOK, passkeyRegisterOptionsResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, passkeyRegisterOptionsResponseJSON{
 		Ceremony: ceremonyID,
 		Options:  opts,
 	})
@@ -312,25 +313,25 @@ func (rt *Router) handlePasskeyRegisterOptions(w http.ResponseWriter, r *http.Re
 func (rt *Router) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.passkeysAvailable(r) {
-		WriteError(w, r, rt.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Conflict("passkeys_unavailable", "Passkeys are not available on this origin.", "Access Odea over HTTPS."))
 		return
 	}
 	var body struct {
 		Ceremony   string             `json:"ceremony"`
 		Credential webauthnCredential `json:"credential"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
 	c, ok := rt.passkeys.take(r.Context(), strings.TrimSpace(body.Ceremony), ceremonyRegistration, now)
 	if !ok || c.UserID != actor.UserID {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput("unknown_ceremony", "Passkey registration ceremony is unknown or expired.", "Restart passkey registration."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput("unknown_ceremony", "Passkey registration ceremony is unknown or expired.", "Restart passkey registration."))
 		return
 	}
 
@@ -341,7 +342,7 @@ func (rt *Router) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) 
 		rt.effectivePasskeyOrigin(r),
 	)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput("passkey_rejected", "Passkey registration response is invalid.", "Try registering the passkey again.").WithCause(err))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput("passkey_rejected", "Passkey registration response is invalid.", "Try registering the passkey again.").WithCause(err))
 		return
 	}
 	if !rt.ensureAuthService(w, r) {
@@ -362,15 +363,15 @@ func (rt *Router) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) 
 		StoredData:   storedJSON,
 		Label:        c.Label,
 		CredentialID: credIDB64,
-		IP:           clientIP(r),
+		IP:           httpx.ClientIP(r),
 		UserAgent:    r.UserAgent(),
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
-	WriteJSON(w, http.StatusCreated, passkeyIDLabelJSON{
+	httpx.WriteJSON(w, http.StatusCreated, passkeyIDLabelJSON{
 		ID:    factorID,
 		Label: c.Label,
 	})
@@ -379,19 +380,19 @@ func (rt *Router) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) 
 func (rt *Router) handlePasskeyRename(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	factorID, err := parsePositiveID(r.PathValue("factor_id"), "factor_id")
+	factorID, err := httpx.ParsePositiveID(r.PathValue("factor_id"), "factor_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Label string `json:"label"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureAuthService(w, r) {
@@ -399,10 +400,10 @@ func (rt *Router) handlePasskeyRename(w http.ResponseWriter, r *http.Request) {
 	}
 	label, err := rt.deps.Auth.RenamePasskey(r.Context(), actor.UserID, factorID, body.Label)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, passkeyIDLabelJSON{
+	httpx.WriteJSON(w, http.StatusOK, passkeyIDLabelJSON{
 		ID:    factorID,
 		Label: label,
 	})
@@ -411,19 +412,19 @@ func (rt *Router) handlePasskeyRename(w http.ResponseWriter, r *http.Request) {
 func (rt *Router) handlePasskeyWithdraw(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	factorID, err := parsePositiveID(r.PathValue("factor_id"), "factor_id")
+	factorID, err := httpx.ParsePositiveID(r.PathValue("factor_id"), "factor_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Code string `json:"code"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureAuthService(w, r) {
@@ -434,13 +435,13 @@ func (rt *Router) handlePasskeyWithdraw(w http.ResponseWriter, r *http.Request) 
 		UserLogin: actor.UserLogin,
 		FactorID:  factorID,
 		Code:      body.Code,
-		IP:        clientIP(r),
+		IP:        httpx.ClientIP(r),
 		UserAgent: r.UserAgent(),
 	}); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, passkeyWithdrawJSON{
+	httpx.WriteJSON(w, http.StatusOK, passkeyWithdrawJSON{
 		ID:        factorID,
 		Withdrawn: true,
 	})
@@ -449,20 +450,20 @@ func (rt *Router) handlePasskeyWithdraw(w http.ResponseWriter, r *http.Request) 
 func (rt *Router) handleAuthFactorAlertSeen(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	alertID, err := parsePositiveID(r.PathValue("alert_id"), "alert_id")
+	alertID, err := httpx.ParsePositiveID(r.PathValue("alert_id"), "alert_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureAuthService(w, r) {
 		return
 	}
 	if err := rt.deps.Auth.MarkAuthFactorAlertSeen(r.Context(), actor.UserID, alertID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, passkeyAlertSeenJSON{OK: true, ID: alertID})
+	httpx.WriteJSON(w, http.StatusOK, passkeyAlertSeenJSON{OK: true, ID: alertID})
 }

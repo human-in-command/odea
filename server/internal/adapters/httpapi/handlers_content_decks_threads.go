@@ -4,21 +4,22 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleAttachDeck(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	docID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	docID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -29,8 +30,8 @@ func (rt *Router) handleAttachDeck(w http.ResponseWriter, r *http.Request) {
 		Audience       string `json:"audience"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
@@ -38,7 +39,7 @@ func (rt *Router) handleAttachDeck(w http.ResponseWriter, r *http.Request) {
 	if body.TargetThreadID != nil && *body.TargetThreadID > 0 {
 		resolvedID, err := rt.deps.Content.ResolveDeckIDInThread(r.Context(), actor, threadID, docID)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		docID = resolvedID
@@ -54,7 +55,7 @@ func (rt *Router) handleAttachDeck(w http.ResponseWriter, r *http.Request) {
 		Audience:   body.Audience,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if res.MessageID > 0 {
@@ -66,7 +67,7 @@ func (rt *Router) handleAttachDeck(w http.ResponseWriter, r *http.Request) {
 	if res.AlreadyAttached {
 		status = http.StatusOK
 	}
-	WriteJSON(w, status, deckAttachResponse{
+	httpx.WriteJSON(w, status, deckAttachResponse{
 		DocumentID:          res.DeckID,
 		DeckID:              res.DeckID,
 		Title:               res.Title,
@@ -83,23 +84,23 @@ func (rt *Router) handleAttachDeck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleDetachDeck(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	docID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	docID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		TargetThreadID *int64 `json:"target_thread_id"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
@@ -107,7 +108,7 @@ func (rt *Router) handleDetachDeck(w http.ResponseWriter, r *http.Request) {
 	if body.TargetThreadID != nil && *body.TargetThreadID > 0 {
 		resolvedID, err := rt.deps.Content.ResolveDeckIDInThread(r.Context(), actor, threadID, docID)
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		docID = resolvedID
@@ -115,13 +116,13 @@ func (rt *Router) handleDetachDeck(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := rt.deps.Content.DetachDeck(r.Context(), actor, targetThreadID, docID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if res.MessageID > 0 {
 		rt.publishThreadMessageWakeup(r.Context(), targetThreadID, res.MessageID, domain.MessageKindSystem)
 	}
-	WriteJSON(w, http.StatusOK, deckDetachResponse{
+	httpx.WriteJSON(w, http.StatusOK, deckDetachResponse{
 		DocumentID:     res.DeckID,
 		DeckID:         res.DeckID,
 		Title:          res.Title,
@@ -133,20 +134,20 @@ func (rt *Router) handleDetachDeck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleListDeckThreads(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	docID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	docID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	links, err := rt.deps.Content.ListDeckThreads(r.Context(), actor, threadID, docID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	allJSON := make([]deckThreadLinkResponse, 0, len(links))
@@ -164,7 +165,7 @@ func (rt *Router) handleListDeckThreads(w http.ResponseWriter, r *http.Request) 
 		resolvedDeckID = docID
 	}
 	attachedJSON, attachedCount := deckThreadLinksToJSON(links)
-	WriteJSON(w, http.StatusOK, deckThreadsResponse{
+	httpx.WriteJSON(w, http.StatusOK, deckThreadsResponse{
 		DocumentID:      resolvedDeckID,
 		OriginThreadID:  originThreadID,
 		Threads:         allJSON,
@@ -174,28 +175,28 @@ func (rt *Router) handleListDeckThreads(w http.ResponseWriter, r *http.Request) 
 }
 
 func (rt *Router) handleSetDeckAttachmentAccessMode(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	docID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	docID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	targetThreadID, err := parsePositiveID(r.PathValue("target_thread_id"), "target_thread_id")
+	targetThreadID, err := httpx.ParsePositiveID(r.PathValue("target_thread_id"), "target_thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		AccessMode string `json:"access_mode"`
 		ReadOnly   *bool  `json:"readonly"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	accessMode := strings.TrimSpace(body.AccessMode)
@@ -207,7 +208,7 @@ func (rt *Router) handleSetDeckAttachmentAccessMode(w http.ResponseWriter, r *ht
 		}
 	}
 	if accessMode == "" {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Field 'access_mode' is required.",
 			"Provide access_mode ('edit' or 'read') or readonly (boolean).",
@@ -217,13 +218,13 @@ func (rt *Router) handleSetDeckAttachmentAccessMode(w http.ResponseWriter, r *ht
 	}
 	res, err := rt.deps.Content.SetDeckAttachmentAccessMode(r.Context(), actor, threadID, docID, targetThreadID, accessMode)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if res.MessageID > 0 {
 		rt.publishThreadMessageWakeup(r.Context(), targetThreadID, res.MessageID, domain.MessageKindSystem)
 	}
-	WriteJSON(w, http.StatusOK, deckAccessModeResponse{
+	httpx.WriteJSON(w, http.StatusOK, deckAccessModeResponse{
 		DocumentID:          res.DeckID,
 		DeckID:              res.DeckID,
 		Title:               res.Title,

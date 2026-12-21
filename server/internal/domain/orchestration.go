@@ -30,6 +30,11 @@ const (
 	ActionTypeSessionPermission = "odea/session.permission"
 )
 
+// IsTerminateActionType reports whether an action type represents a session termination.
+func IsTerminateActionType(t string) bool {
+	return t == ActionTypeSessionTerminate || t == "terminate"
+}
+
 // HandoffState enumerates durable handoff lifecycle states.
 const (
 	HandoffStateNote       = "handoff_note"

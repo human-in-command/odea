@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -31,7 +32,7 @@ func (rt *Router) applyForeignDeckAuthors(ctx context.Context, userID int64, raw
 	deckRows := make([]deckInboxRow, 0, len(raw))
 	for i, r := range raw {
 		deckRows = append(deckRows, deckInboxRowFromPort(r))
-		if r.OwnerAgent > 0 && isForeignOwner(userID, r.OwnerUserID) && !domain.IsHumanAgentType(r.OwnerAgentType) && !domain.IsGuestAgentType(r.OwnerAgentType) {
+		if r.OwnerAgent > 0 && httpx.IsForeignOwner(userID, r.OwnerUserID) && !domain.IsHumanAgentType(r.OwnerAgentType) && !domain.IsGuestAgentType(r.OwnerAgentType) {
 			foreignDecks = append(foreignDecks, foreignDeckOwner{
 				idx:       i,
 				agentID:   r.OwnerAgent,
@@ -42,7 +43,7 @@ func (rt *Router) applyForeignDeckAuthors(ctx context.Context, userID int64, raw
 		}
 	}
 	if len(foreignDecks) > 0 {
-		pubNames := rt.resolvePublicAgentNames(ctx, foreignDeckAgentIDs, nil)
+		pubNames := rt.reads().ResolvePublicAgentNames(ctx, foreignDeckAgentIDs, nil)
 		for _, fd := range foreignDecks {
 			if pn, ok := pubNames[fd.agentID]; ok {
 				deckRows[fd.idx].Author = pn.Name
@@ -262,7 +263,7 @@ func (rt *Router) parseUIListDocumentsQuery(r *http.Request) (uiListDocumentsQue
 	if err != nil {
 		return uiListDocumentsQuery{}, err
 	}
-	limit := queryInt(r, "limit", 50)
+	limit := httpx.QueryInt(r, "limit", 50)
 	if limit <= 0 {
 		limit = 50
 	}
@@ -271,13 +272,13 @@ func (rt *Router) parseUIListDocumentsQuery(r *http.Request) (uiListDocumentsQue
 	}
 	var threadFilter *int64
 	if rawTID := strings.TrimSpace(q.Get("thread_id")); rawTID != "" {
-		tid, err := parsePositiveID(rawTID, "thread_id")
+		tid, err := httpx.ParsePositiveID(rawTID, "thread_id")
 		if err != nil {
 			return uiListDocumentsQuery{}, err
 		}
 		threadFilter = &tid
 	}
-	contextMode, err := rt.contextModeParam(r)
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
 		return uiListDocumentsQuery{}, err
 	}
@@ -287,9 +288,9 @@ func (rt *Router) parseUIListDocumentsQuery(r *http.Request) (uiListDocumentsQue
 		limit:        limit,
 		threadFilter: threadFilter,
 		contextMode:  contextMode,
-		toDecide:     queryBool(r, "to_decide"),
-		modified:     queryBool(r, "modified"),
-		yesterday:    queryBool(r, "yesterday"),
+		toDecide:     httpx.QueryBool(r, "to_decide"),
+		modified:     httpx.QueryBool(r, "modified"),
+		yesterday:    httpx.QueryBool(r, "yesterday"),
 	}, nil
 }
 
@@ -299,7 +300,7 @@ func (rt *Router) filterDeckItemsByContext(
 	allItems []deckInboxItem,
 	contextMode string,
 	threadFilter *int64,
-) ([]deckInboxItem, map[int64]threadContext) {
+) ([]deckInboxItem, map[int64]httpx.ThreadContext) {
 	// The work/personal context filter: a document carries the derived context of its thread
 	// and leaves the list, its counts and its total when that context is the other one. A read
 	// limited to one thread (`thread_id`, the documents panel of an open thread) is not a list:
@@ -315,10 +316,10 @@ func (rt *Router) filterDeckItemsByContext(
 			threadIDs = append(threadIDs, it.row.ThreadID)
 		}
 	}
-	contexts := rt.loadThreadContexts(ctx, userID, threadIDs)
+	contexts := rt.reads().LoadThreadContexts(ctx, userID, threadIDs)
 	kept := allItems[:0]
 	for _, it := range allItems {
-		if domain.SpaceSetVisible(contexts[it.row.ThreadID].spaces, contextMode) {
+		if domain.SpaceSetVisible(contexts[it.row.ThreadID].Spaces, contextMode) {
 			kept = append(kept, it)
 		}
 	}
@@ -337,7 +338,7 @@ func (rt *Router) renderDeckInboxPage(
 	ctx context.Context,
 	userID int64,
 	allItems []deckInboxItem,
-	contexts map[int64]threadContext,
+	contexts map[int64]httpx.ThreadContext,
 	params uiListDocumentsQuery,
 	now time.Time,
 ) (deckInboxPageJSON, error) {
@@ -379,20 +380,20 @@ func (rt *Router) renderDeckInboxPage(
 				pageThreadIDs = append(pageThreadIDs, it.row.ThreadID)
 			}
 		}
-		contexts = rt.loadThreadContexts(ctx, userID, pageThreadIDs)
+		contexts = rt.reads().LoadThreadContexts(ctx, userID, pageThreadIDs)
 	}
 
 	outItems := make([]deckInboxItemJSON, 0, len(pageSlice))
 	for _, it := range pageSlice {
 		m := it.toJSON()
 		applyDeckPreviewToItemJSON(&m, previewsByDeck[it.row.ID])
-		projects := contexts[it.row.ThreadID].projects
+		projects := contexts[it.row.ThreadID].Projects
 		if projects == nil {
 			projects = []string{}
 		}
-		spaces := nonNilStrings(contexts[it.row.ThreadID].spaces.Keys)
+		spaces := httpx.NonNilStrings(contexts[it.row.ThreadID].Spaces.Keys)
 		m.Spaces = &spaces
-		allSpaces := contexts[it.row.ThreadID].spaces.AllSpaces
+		allSpaces := contexts[it.row.ThreadID].Spaces.AllSpaces
 		m.AllSpaces = &allSpaces
 		m.ContextProjects = &projects
 		outItems = append(outItems, m)
@@ -410,16 +411,16 @@ func (rt *Router) renderDeckInboxPage(
 func (rt *Router) handleUIListDocumentsParity(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	params, err := rt.parseUIListDocumentsQuery(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Content == nil {
-		WriteJSON(w, http.StatusOK, deckInboxPageJSON{
+		httpx.WriteJSON(w, http.StatusOK, deckInboxPageJSON{
 			Items:      []deckInboxItemJSON{},
 			Total:      0,
 			HasMore:    false,
@@ -432,16 +433,16 @@ func (rt *Router) handleUIListDocumentsParity(w http.ResponseWriter, r *http.Req
 	now := rt.deps.Clock.Now().UTC()
 	allItems, err := rt.loadDeckInboxItems(r.Context(), actor.UserID, now, params.threadFilter, nil)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	filteredByContext, contexts := rt.filterDeckItemsByContext(r.Context(), actor.UserID, allItems, params.contextMode, params.threadFilter)
 	payload, err := rt.renderDeckInboxPage(r.Context(), actor.UserID, filteredByContext, contexts, params, now)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, payload)
+	httpx.WriteJSON(w, http.StatusOK, payload)
 }
 
 // forYouDocumentsMax and forYouDecksMax bound the number of deck items surfaced in For You.

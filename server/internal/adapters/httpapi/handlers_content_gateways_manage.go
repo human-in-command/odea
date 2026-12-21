@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -17,10 +18,10 @@ import (
 // --- Gateways ---
 
 func (rt *Router) handleCreateGateway(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -30,8 +31,8 @@ func (rt *Router) handleCreateGateway(w http.ResponseWriter, r *http.Request) {
 		Permissions string `json:"permissions"`
 		Mode        string `json:"mode"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	perms := body.Permissions
@@ -45,14 +46,14 @@ func (rt *Router) handleCreateGateway(w http.ResponseWriter, r *http.Request) {
 		Permissions:    perms,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if res.Proposal != nil {
-		WriteJSON(w, http.StatusAccepted, gatewayProposalToJSON(*res.Proposal))
+		httpx.WriteJSON(w, http.StatusAccepted, gatewayProposalToJSON(*res.Proposal))
 		return
 	}
-	WriteJSON(w, http.StatusCreated, rt.gatewayWithCodeJSON(r, res))
+	httpx.WriteJSON(w, http.StatusCreated, rt.gatewayWithCodeJSON(r, res))
 }
 
 // gatewayWithCodeJSON renders a freshly created gateway with its one-time code,
@@ -99,17 +100,17 @@ func gatewayProposalToJSON(p domain.GatewayProposal) gatewayProposalResponse {
 func (rt *Router) handleApproveGatewayProposal(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	id, err := parsePositiveID(r.PathValue("id"), "id")
+	id, err := httpx.ParsePositiveID(r.PathValue("id"), "id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Content.ApproveGatewayProposal(r.Context(), actor, id)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var gwOut gatewayResponse
@@ -121,7 +122,7 @@ func (rt *Router) handleApproveGatewayProposal(w http.ResponseWriter, r *http.Re
 	default:
 		gwOut = rt.gatewayWithCodeJSON(r, res)
 	}
-	WriteJSON(w, http.StatusOK, approveGatewayProposalResponse{
+	httpx.WriteJSON(w, http.StatusOK, approveGatewayProposalResponse{
 		Action:  domain.GatewayProposalAction(res.Action),
 		Gateway: gwOut,
 	})
@@ -130,29 +131,29 @@ func (rt *Router) handleApproveGatewayProposal(w http.ResponseWriter, r *http.Re
 func (rt *Router) handleRejectGatewayProposal(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	id, err := parsePositiveID(r.PathValue("id"), "id")
+	id, err := httpx.ParsePositiveID(r.PathValue("id"), "id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Reason string `json:"reason"`
 	}
 	if r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	prop, err := rt.deps.Content.RejectGatewayProposal(r.Context(), actor, id, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, rejectGatewayProposalResponse{Proposal: gatewayProposalToJSON(prop)})
+	httpx.WriteJSON(w, http.StatusOK, rejectGatewayProposalResponse{Proposal: gatewayProposalToJSON(prop)})
 }
 
 func isPersonalAgentSession(actor domain.Actor) bool {
@@ -173,15 +174,15 @@ func (rt *Router) lookupThreadOwnerUserID(ctx context.Context, threadID int64) *
 }
 
 func (rt *Router) handleListGateways(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	list, err := rt.deps.Content.ListGateways(r.Context(), actor, threadID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
@@ -208,76 +209,76 @@ func (rt *Router) handleListGateways(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, gatewayListItem(gw, now, baseURL, code, hasCode))
 	}
-	WriteJSON(w, http.StatusOK, gatewayListResponse{Gateways: items})
+	httpx.WriteJSON(w, http.StatusOK, gatewayListResponse{Gateways: items})
 }
 
 func (rt *Router) handleRevokeGateway(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	gwID, err := parsePositiveID(r.PathValue("pid"), "pid")
+	gwID, err := httpx.ParsePositiveID(r.PathValue("pid"), "pid")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Content.RevokeGateway(r.Context(), actor, threadID, gwID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if res.Proposal != nil {
-		WriteJSON(w, http.StatusAccepted, gatewayProposalToJSON(*res.Proposal))
+		httpx.WriteJSON(w, http.StatusAccepted, gatewayProposalToJSON(*res.Proposal))
 		return
 	}
-	WriteJSON(w, http.StatusOK, gatewayToJSON(res.Gateway, rt.deps.Clock.Now().UTC()))
+	httpx.WriteJSON(w, http.StatusOK, gatewayToJSON(res.Gateway, rt.deps.Clock.Now().UTC()))
 }
 
 func (rt *Router) handleExtendGateway(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	gwID, err := parsePositiveID(r.PathValue("pid"), "pid")
+	gwID, err := httpx.ParsePositiveID(r.PathValue("pid"), "pid")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		DurationHours int `json:"duration_h"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	res, err := rt.deps.Content.ExtendGateway(r.Context(), actor, threadID, gwID, body.DurationHours)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if res.Proposal != nil {
-		WriteJSON(w, http.StatusAccepted, gatewayProposalToJSON(*res.Proposal))
+		httpx.WriteJSON(w, http.StatusAccepted, gatewayProposalToJSON(*res.Proposal))
 		return
 	}
-	WriteJSON(w, http.StatusOK, gatewayToJSON(res.Gateway, rt.deps.Clock.Now().UTC()))
+	httpx.WriteJSON(w, http.StatusOK, gatewayToJSON(res.Gateway, rt.deps.Clock.Now().UTC()))
 }
 
 func (rt *Router) handleRearmGateway(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	gwID, err := parsePositiveID(r.PathValue("pid"), "pid")
+	gwID, err := httpx.ParsePositiveID(r.PathValue("pid"), "pid")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -285,40 +286,40 @@ func (rt *Router) handleRearmGateway(w http.ResponseWriter, r *http.Request) {
 		History       *bool `json:"history"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	res, err := rt.deps.Content.RearmGateway(r.Context(), actor, threadID, gwID, body.DurationHours, body.History)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if res.Proposal != nil {
-		WriteJSON(w, http.StatusAccepted, gatewayProposalToJSON(*res.Proposal))
+		httpx.WriteJSON(w, http.StatusAccepted, gatewayProposalToJSON(*res.Proposal))
 		return
 	}
-	WriteJSON(w, http.StatusOK, rt.gatewayWithCodeJSON(r, res))
+	httpx.WriteJSON(w, http.StatusOK, rt.gatewayWithCodeJSON(r, res))
 }
 
 func (rt *Router) handleGetGatewayDocument(w http.ResponseWriter, r *http.Request) {
 	if err := checkGatewayHTTPS(r); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	actor, _ := ActorFromContext(r.Context())
-	docID, err := parsePositiveID(r.PathValue("doc_id"), "doc_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	docID, err := httpx.ParsePositiveID(r.PathValue("doc_id"), "doc_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	doc, err := rt.deps.Content.GetGatewayDocument(r.Context(), actor, docID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, gatewayDocumentResponse{
+	httpx.WriteJSON(w, http.StatusOK, gatewayDocumentResponse{
 		ID:      doc.ID,
 		Title:   doc.Title,
 		Content: doc.Content,
@@ -343,7 +344,7 @@ func checkGatewayHTTPS(r *http.Request) error {
 	if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {
 		return nil
 	}
-	ipStr := strings.TrimSpace(clientIP(r))
+	ipStr := strings.TrimSpace(httpx.ClientIP(r))
 	if ipStr == "" {
 		return nil
 	}

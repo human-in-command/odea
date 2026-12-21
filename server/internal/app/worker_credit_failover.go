@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -193,7 +194,7 @@ func (s *WorkerService) collectCreditBlockedSessions(ctx context.Context, ownerI
 // classifyCreditBlockedSession reports whether one open session is blocked by
 // an unavailable subscription while something awaits it.
 func (s *WorkerService) classifyCreditBlockedSession(ctx context.Context, sess ports.WorkerCreditSession, ownerID int64, inputs *creditFailoverInputs, now time.Time) (creditBlockedSession, bool) {
-	tool := inferSessionTool(sess.Adapter, sess.AgentType)
+	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	prov := resolveSessionCreditProvider(sess, tool, inputs.installations, inputs.accounts, inputs.accountByID)
 	if prov == "" {
 		return creditBlockedSession{}, false
@@ -406,7 +407,7 @@ func (s *WorkerService) selectCreditFailoverTarget(ctx context.Context, c credit
 	// As for a launch, a model of the grid takes the exact ID its tool declares:
 	// the host connector refuses any other.
 	sessCatalog := domain.FilterModelsForTried(
-		resolveArbitrableModelsForAccounts(onMachine, inputs.accounts, inputs.choices, inputs.overrides), inputs.accounts, onMachine, c.tried)
+		shared.ResolveArbitrableModelsForAccounts(onMachine, inputs.accounts, inputs.choices, inputs.overrides), inputs.accounts, onMachine, c.tried)
 	if domain.AllKnownInstallationsSuspended(knownOnMachine, inputs.accounts) {
 		sessCatalog = nil
 	}

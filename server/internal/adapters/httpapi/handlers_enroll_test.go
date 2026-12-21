@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -25,7 +26,7 @@ func TestEnrollRequestRateLimitedPerIP(t *testing.T) {
 		deps: Dependencies{
 			Clock:   clk,
 			Logger:  logger,
-			Metrics: NewMetrics(nil),
+			Metrics: httpx.NewMetrics(nil),
 		},
 		mux:              http.NewServeMux(),
 		installMemLimits: make(map[string]ports.RateLimitState),
@@ -87,7 +88,7 @@ func TestAdminListEnrollmentsHidesExpired(t *testing.T) {
 		deps: Dependencies{
 			Clock:   clk,
 			Logger:  logger,
-			Metrics: NewMetrics(nil),
+			Metrics: httpx.NewMetrics(nil),
 			UI:      app.NewUIService(repo, clk, "test"),
 		},
 		mux: http.NewServeMux(),

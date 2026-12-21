@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -210,34 +211,34 @@ type visitDeckResponseJSON struct {
 func (rt *Router) handleUIFileDocuments(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	wanted, err := parseUniqueDocumentIDs(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if rt.deps.DB == nil || rt.deps.Content == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is visible.", "Use IDs returned by GET /api/v3/ui/documents."))
+	if !rt.deps.DBReady || rt.deps.Content == nil {
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is visible.", "Use IDs returned by GET /api/v3/ui/documents."))
 		return
 	}
 
 	now := rt.deps.Clock.Now().UTC()
 	items, err := rt.loadDeckInboxItems(r.Context(), actor.UserID, now, nil, wanted)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if len(items) == 0 {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is in a thread you can see.", "Use IDs returned by GET /api/v3/ui/documents."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is in a thread you can see.", "Use IDs returned by GET /api/v3/ui/documents."))
 		return
 	}
 
 	orderedKnown, unknown := orderKnownDeckItems(wanted, items)
 	fileItems, err := rt.prepareUIFileDocumentInputs(r.Context(), actor, orderedKnown)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Content.FileUIDocuments(r.Context(), app.FileUIDocumentsInput{
@@ -246,12 +247,12 @@ func (rt *Router) handleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 		Items:  fileItems,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	woken := rt.dispatchFiledDeckNotifications(r.Context(), actor, res.Notifications)
-	WriteJSON(w, http.StatusOK, fileDocumentsResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, fileDocumentsResponseJSON{
 		Filed:   res.Filed,
 		Already: res.Already,
 		Unknown: unknown,
@@ -271,27 +272,27 @@ func (rt *Router) handleUINewDocuments(w http.ResponseWriter, r *http.Request) {
 func (rt *Router) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Request, resetToNew bool) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	wanted, err := parseUniqueDocumentIDs(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if rt.deps.DB == nil || rt.deps.Content == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is visible.", "Use IDs returned by GET /api/v3/ui/documents."))
+	if !rt.deps.DBReady || rt.deps.Content == nil {
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is visible.", "Use IDs returned by GET /api/v3/ui/documents."))
 		return
 	}
 
 	now := rt.deps.Clock.Now().UTC()
 	items, err := rt.loadDeckInboxItems(r.Context(), actor.UserID, now, nil, wanted)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if len(items) == 0 {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is in a thread you can see.", "Use IDs returned by GET /api/v3/ui/documents."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "None of these documents is in a thread you can see.", "Use IDs returned by GET /api/v3/ui/documents."))
 		return
 	}
 
@@ -310,11 +311,11 @@ func (rt *Router) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Reques
 		Items:      takeOutItems,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
-	WriteJSON(w, http.StatusOK, takeOutDocumentsResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, takeOutDocumentsResponseJSON{
 		Done:    res.Done,
 		Already: res.Already,
 		Unknown: unknown,
@@ -325,54 +326,54 @@ func (rt *Router) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Reques
 func (rt *Router) handleUIVisitDeck(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	documentID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	documentID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	if rt.deps.DB == nil || rt.deps.Content == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the thread and document IDs."))
+	if !rt.deps.DBReady || rt.deps.Content == nil {
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the thread and document IDs."))
 		return
 	}
 
 	exists, err := rt.deps.Content.IsDeckVisibleInThread(r.Context(), actor.UserID, documentID, threadID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !exists {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the thread and document IDs."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the thread and document IDs."))
 		return
 	}
 
 	selfIDs, err := rt.loadHumanSelfAgentIDs(r.Context(), actor.UserID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	newsByDeck, err := rt.loadDeckNewsBulk(r.Context(), actor.UserID, []int64{documentID}, selfIDs)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	news := newsByDeck[documentID]
 
 	now := rt.deps.Clock.Now().UTC()
 	if _, err := rt.deps.Content.RecordUIDeckVisit(r.Context(), actor.UserID, documentID, news.hasAny(), now); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	nowISO := now.Format(time.RFC3339Nano)
-	WriteJSON(w, http.StatusOK, visitDeckResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, visitDeckResponseJSON{
 		DocumentID: documentID,
 		ThreadID:   threadID,
 		SeenAt:     nowISO,

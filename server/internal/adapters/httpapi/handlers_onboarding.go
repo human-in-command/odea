@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -320,11 +321,11 @@ func (rt *Router) currentOnboardingManifest() (*onboardingManifest, error) {
 func (rt *Router) publishedManifest(w http.ResponseWriter, r *http.Request) (*onboardingManifest, string, bool) {
 	m, err := rt.currentOnboardingManifest()
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return nil, "", false
 	}
 	if m == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(
 			apiv3.CodeNoVersion,
 			"No host client version is published.",
 			"Publish connector binaries and configure ODEA_BINARIES_DIR.",
@@ -333,7 +334,7 @@ func (rt *Router) publishedManifest(w http.ResponseWriter, r *http.Request) (*on
 	}
 	base, err := onboardingBaseURL(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return nil, "", false
 	}
 	return m, base, true
@@ -394,7 +395,7 @@ func (rt *Router) handleOnboardingVersions(w http.ResponseWriter, r *http.Reques
 	if machines := rt.manifestMachines(r, m); len(machines) > 0 {
 		resp.Machines = &machines
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 type onboardingFormerTargetJSON struct {
@@ -440,7 +441,7 @@ func (rt *Router) handleFormerOnboardingVersions(w http.ResponseWriter, r *http.
 	if machines := rt.manifestMachines(r, m); len(machines) > 0 {
 		resp.Machines = &machines
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 func (rt *Router) handleInstallerScript(w http.ResponseWriter, r *http.Request) {
@@ -449,7 +450,7 @@ func (rt *Router) handleInstallerScript(w http.ResponseWriter, r *http.Request) 
 		osParam = "unix"
 	}
 	if osParam != "unix" && osParam != "windows" {
-		WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Unsupported installer target OS.",
 			"Use os=unix or os=windows.",
@@ -459,7 +460,7 @@ func (rt *Router) handleInstallerScript(w http.ResponseWriter, r *http.Request) 
 	}
 	base, err := onboardingBaseURL(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	m, _ := readOnboardingManifestFromDir(rt.deps.BinariesDir)

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -106,13 +107,13 @@ func (s *ContentService) RecomputeGatewayCode(gw domain.GatewayRecord, now time.
 	if gw.State(now) != domain.GatewayStateToActivate {
 		return "", false
 	}
-	if code, ok := s.DeriveGatewayCode(gw.Salt); ok && SHA256Hex(code) == gw.CodeHash {
+	if code, ok := s.DeriveGatewayCode(gw.Salt); ok && shared.SHA256Hex(code) == gw.CodeHash {
 		return code, true
 	}
 	s.pendingCodesMu.RLock()
 	cached, ok := s.pendingCodes[gw.ID]
 	s.pendingCodesMu.RUnlock()
-	if ok && SHA256Hex(cached) == gw.CodeHash {
+	if ok && shared.SHA256Hex(cached) == gw.CodeHash {
 		return cached, true
 	}
 	return "", false
@@ -282,10 +283,6 @@ func (s *ContentService) requireGatewayActor(ctx context.Context, actor domain.A
 		return domain.GatewayRecord{}, domain.Unauthorized(apiv3.CodeExpiredToken, "Gateway has expired.", "Request a new gateway invitation.")
 	}
 	return gw, nil
-}
-
-func secretAAD(threadID int64) []byte {
-	return []byte(fmt.Sprintf("odea:secret:thread:%d", threadID))
 }
 
 func clampLimit(limit int) int {

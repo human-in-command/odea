@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -268,7 +269,7 @@ func TestAutoArbitrationSkipsOutOfCatalogAndEmptyCatalogTools(t *testing.T) {
 		},
 	}
 
-	models := resolveArbitrableModels(installations)
+	models := shared.ResolveArbitrableModels(installations)
 	for _, m := range models {
 		if strings.EqualFold(m.Tool, "codex") {
 			t.Fatalf("expected codex (without declared models) to be excluded when another tool declares models, got %+v", m)
@@ -330,7 +331,7 @@ func TestAutoArbitrationSkipsOutOfCatalogAndEmptyCatalogTools(t *testing.T) {
 	legacyInstallations := []domain.Installation{
 		{ID: 1, MachineID: 10, Tool: "claude-code"},
 	}
-	legacyModels := resolveArbitrableModels(legacyInstallations)
+	legacyModels := shared.ResolveArbitrableModels(legacyInstallations)
 	if len(legacyModels) == 0 {
 		t.Fatal("expected legacy installations without any declared catalog to retain builtin models")
 	}

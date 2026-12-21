@@ -4,16 +4,17 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleDepositDocument(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -23,8 +24,8 @@ func (rt *Router) handleDepositDocument(w http.ResponseWriter, r *http.Request) 
 		Display  string `json:"display"`
 		Pinned   bool   `json:"pinned"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	doc, err := rt.deps.Content.DepositDocument(r.Context(), actor, threadID, app.DepositDocumentInput{
@@ -35,25 +36,25 @@ func (rt *Router) handleDepositDocument(w http.ResponseWriter, r *http.Request) 
 		Pinned:   body.Pinned,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.publishThreadMessageWakeup(r.Context(), threadID, 0, domain.MessageKindSystem)
-	WriteJSON(w, http.StatusCreated, documentToJSON(doc, true))
+	httpx.WriteJSON(w, http.StatusCreated, documentToJSON(doc, true))
 }
 
 func (rt *Router) handleListDocuments(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	includeArchived := queryBool(r, "archived")
-	limit := queryInt(r, "limit", apiv3.PageLimitDefault)
+	includeArchived := httpx.QueryBool(r, "archived")
+	limit := httpx.QueryInt(r, "limit", apiv3.PageLimitDefault)
 	docs, err := rt.deps.Content.ListDocuments(r.Context(), actor, threadID, includeArchived, limit)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("order")), "recent") {
@@ -70,7 +71,7 @@ func (rt *Router) handleListDocuments(w http.ResponseWriter, r *http.Request) {
 	}
 	previewsByDeck, err := rt.loadDeckPreviewsBulk(r.Context(), deckIDs)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.maskDocumentsForViewer(r.Context(), actor.UserID, docs)
@@ -78,7 +79,7 @@ func (rt *Router) handleListDocuments(w http.ResponseWriter, r *http.Request) {
 	for _, d := range docs {
 		item := documentListItemResponse{
 			documentResponse: documentToJSON(d, false),
-			AudienceHuman:    optionalString(humanName),
+			AudienceHuman:    httpx.OptionalString(humanName),
 			HumanState:       documentHumanStateJSON(humanName),
 		}
 		var preview deckPreview
@@ -92,7 +93,7 @@ func (rt *Router) handleListDocuments(w http.ResponseWriter, r *http.Request) {
 		applyDocumentPreview(&item, preview)
 		items = append(items, item)
 	}
-	WriteJSON(w, http.StatusOK, documentListResponse{
+	httpx.WriteJSON(w, http.StatusOK, documentListResponse{
 		Items:      items,
 		Total:      len(items),
 		HasMore:    false,
@@ -101,20 +102,20 @@ func (rt *Router) handleListDocuments(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleGetDocument(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	docID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	docID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	doc, err := rt.deps.Content.GetDocument(r.Context(), actor, threadID, docID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.maskDocumentForViewer(r.Context(), actor.UserID, &doc)
@@ -123,22 +124,22 @@ func (rt *Router) handleGetDocument(w http.ResponseWriter, r *http.Request) {
 		documentResponse: documentToJSON(doc, true),
 		HumanState:       documentHumanStateJSON(humanName),
 	}
-	if refs := rt.resolveTextRefs(r.Context(), actor, doc.Content); refs != nil {
+	if refs := rt.reads().ResolveTextRefs(r.Context(), actor, doc.Content); refs != nil {
 		out.Refs = refs
 	}
-	WriteJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func (rt *Router) handleReplaceDocumentVersion(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	docID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	docID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -146,8 +147,8 @@ func (rt *Router) handleReplaceDocumentVersion(w http.ResponseWriter, r *http.Re
 		Content string  `json:"content"`
 		Pinned  *bool   `json:"pinned"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Content.ReplaceDocumentVersion(r.Context(), actor, threadID, docID, app.ReplaceDocumentInput{
@@ -156,7 +157,7 @@ func (rt *Router) handleReplaceDocumentVersion(w http.ResponseWriter, r *http.Re
 		Pinned:  body.Pinned,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !res.Unchanged {
@@ -173,5 +174,5 @@ func (rt *Router) handleReplaceDocumentVersion(w http.ResponseWriter, r *http.Re
 	if res.MessageID != nil {
 		payload.Line = &documentMessageLine{ID: *res.MessageID}
 	}
-	WriteJSON(w, http.StatusOK, payload)
+	httpx.WriteJSON(w, http.StatusOK, payload)
 }

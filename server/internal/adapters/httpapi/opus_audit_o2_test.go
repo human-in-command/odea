@@ -134,10 +134,11 @@ func TestOpusAuditO2Integration(t *testing.T) {
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     ephemeral,
 		Version:       "test",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		EventBus:      bus,
 		Auth:          authSvc,
 		Enrollment:    enrollSvc,

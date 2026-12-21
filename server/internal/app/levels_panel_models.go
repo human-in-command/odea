@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -36,7 +37,7 @@ func (b *arbitrationBoard) panelModels(installations []domain.Installation) []Le
 	}
 
 	// The model each subscription gives at each level.
-	offered := resolveDeclaredModelsForAccounts(installations, b.toolAccounts, b.choices, b.overrides)
+	offered := shared.ResolveDeclaredModelsForAccounts(installations, b.toolAccounts, b.choices, b.overrides)
 	byProvider := make(map[string][]domain.AvailableModel)
 	servedByKey := make(map[string]domain.LevelsServed, len(offered))
 	for _, m := range offered {
@@ -97,7 +98,7 @@ func (b *arbitrationBoard) panelModels(installations []domain.Installation) []Le
 
 	// The resolved models are those of the grid, in its order, less those no machine
 	// offers; the identifier of the settings is the grid's.
-	resolved := resolveDeclaredModelsForAccounts(installations, b.toolAccounts, nil, nil)
+	resolved := shared.ResolveDeclaredModelsForAccounts(installations, b.toolAccounts, nil, nil)
 	for _, m := range domain.ExpandLocalGridModels(domain.ModelsFor(installations), b.toolAccounts) {
 		if len(resolved) == 0 {
 			break
@@ -123,7 +124,7 @@ func (b *arbitrationBoard) panelModels(installations []domain.Installation) []Le
 				if prov == "" {
 					continue
 				}
-				for _, id := range extractDeclaredModelIDsFromArray(ia.Models) {
+				for _, id := range domain.ExtractDeclaredModelIDsFromArray(ia.Models) {
 					if domain.IsToolOwnPick(id) || ids[key(tool, prov, id, "")] {
 						continue
 					}
@@ -136,7 +137,7 @@ func (b *arbitrationBoard) panelModels(installations []domain.Installation) []Le
 		if prov == "" {
 			continue
 		}
-		for _, id := range extractDeclaredModelIDs(inst.Capabilities) {
+		for _, id := range domain.ExtractDeclaredModelIDs(inst.Capabilities) {
 			if domain.IsToolOwnPick(id) || ids[key(tool, prov, id, "")] {
 				continue
 			}

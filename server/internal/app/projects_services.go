@@ -114,7 +114,7 @@ func (s *ProjectsService) CreateServiceDraft(ctx context.Context, actor domain.A
 		AudienceTarget: target,
 		State:          "draft",
 		CreatedAt:      s.clock.Now().UTC(),
-		CreatedBy:      actorAuthorLabel(actor),
+		CreatedBy:      domain.ActorAuthorLabel(actor),
 	})
 }
 
@@ -171,13 +171,13 @@ func (s *ProjectsService) PublishService(ctx context.Context, actor domain.Actor
 	case "publish":
 		svc.State = "published"
 		svc.PublishedAt = &now
-		svc.PublishedBy = actorAuthorLabel(actor)
+		svc.PublishedBy = domain.ActorAuthorLabel(actor)
 		svc.WithdrawnAt = nil
 		svc.WithdrawnBy = ""
 	case "withdraw":
 		svc.State = "withdrawn"
 		svc.WithdrawnAt = &now
-		svc.WithdrawnBy = actorAuthorLabel(actor)
+		svc.WithdrawnBy = domain.ActorAuthorLabel(actor)
 	}
 	svc.ExposureAudit = domain.AuditServiceExposure(svc.Exposure, svc.AudienceKind, svc.AudienceTarget)
 	return s.repo.UpdatePublishedServiceState(ctx, svc)

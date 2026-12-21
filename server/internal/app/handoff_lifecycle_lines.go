@@ -22,7 +22,7 @@ func (s *OrchestrationService) handoffEventData(ctx context.Context, h domain.Ha
 	}
 	var before domain.HandoffSetup
 	if old.ID > 0 {
-		before.Tool = inferSessionTool(old.Adapter, old.AgentType)
+		before.Tool = domain.InferSessionTool(old.Adapter, old.AgentType)
 	}
 	if m, r, _, err := s.repo.GetSessionHandoffMetadata(ctx, h.SessionID); err == nil {
 		before.Model, before.Effort = m, r

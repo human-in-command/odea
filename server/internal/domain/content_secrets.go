@@ -150,6 +150,11 @@ func (r *SecretKeyRing) AddKey(keyID string, key []byte, makeActive bool) error 
 	return nil
 }
 
+// SecretAAD returns the AES-GCM additional authenticated data binding a secret to its thread.
+func SecretAAD(threadID int64) []byte {
+	return []byte(fmt.Sprintf("odea:secret:thread:%d", threadID))
+}
+
 // SealSecret encrypts plaintext with AES-256-GCM using the ring's active key
 // and binds the ciphertext to the provided additional authenticated data (aad).
 func SealSecret(ring SecretKeyRing, aad, plaintext []byte) (SecretEnvelope, error) {

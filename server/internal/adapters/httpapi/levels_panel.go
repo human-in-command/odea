@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 )
@@ -13,15 +14,15 @@ import (
 // launches and handoffs obey the context filter; the levels and subscriptions
 // are the same whatever the filter.
 func (rt *Router) handleGetUILevelsPanel(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	contextMode, err := rt.contextModeParam(r)
+	actor, _ := httpx.ActorFromContext(r.Context())
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	view, err := rt.deps.Orchestration.GetLevelsPanel(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	visible := func(*int64) bool { return true }
@@ -29,7 +30,7 @@ func (rt *Router) handleGetUILevelsPanel(w http.ResponseWriter, r *http.Request)
 		spaces := rt.loadSessionSpaces(r.Context(), actor.UserID, levelsPanelSessionIDs(view))
 		visible = func(id *int64) bool { return id == nil || domain.SpaceSetVisible(spaces[*id], contextMode) }
 	}
-	WriteJSON(w, http.StatusOK, levelsPanelToJSON(view, visible))
+	httpx.WriteJSON(w, http.StatusOK, levelsPanelToJSON(view, visible))
 }
 
 func levelsPanelSessionIDs(view app.LevelsPanelView) []int64 {
@@ -229,9 +230,9 @@ func levelsPanelLevelsJSON(view app.LevelsPanelView) []levelsPanelLevelJSON {
 				Reason:       c.Reason,
 				Filling:      c.Filling,
 				Pace:         c.Pace,
-				RetryAt:      nullableTimeStr(c.RetryAt),
+				RetryAt:      httpx.NullableTimeStr(c.RetryAt),
 				RetryAttempt: c.RetryAttempt,
-				RetryReason:  nullableStrPtr(c.RetryReason),
+				RetryReason:  httpx.NullableStrPtr(c.RetryReason),
 			})
 		}
 		levels = append(levels, levelsPanelLevelJSON{
@@ -266,10 +267,10 @@ func levelsPanelAccountsJSON(view app.LevelsPanelView) []levelsPanelAccountJSON 
 			Trend24h:     a.Trend24h,
 			History:      a.History,
 			Used:         a.Used,
-			ResetsAt:     nullableTimeStr(a.ResetsAt),
-			RetryAt:      nullableTimeStr(a.RetryAt),
+			ResetsAt:     httpx.NullableTimeStr(a.ResetsAt),
+			RetryAt:      httpx.NullableTimeStr(a.RetryAt),
 			RetryAttempt: a.RetryAttempt,
-			RetryReason:  nullableStrPtr(a.RetryReason),
+			RetryReason:  httpx.NullableStrPtr(a.RetryReason),
 		})
 	}
 	return accounts
@@ -323,7 +324,7 @@ func levelsPanelSessionsJSON(view app.LevelsPanelView, visible func(sessionID *i
 		if !visible(&s.ID) {
 			continue
 		}
-		levelVal := resolvedSessionLevelPtr(s.Tool, &s.Model, s.Effort, view.Choices, view.Overrides)
+		levelVal := httpx.ResolvedSessionLevelPtr(s.Tool, &s.Model, s.Effort, view.Choices, view.Overrides)
 		var levelPtr *domain.CognitiveLevel
 		if levelVal != nil {
 			lvl := domain.CognitiveLevel(*levelVal)
@@ -336,7 +337,7 @@ func levelsPanelSessionsJSON(view app.LevelsPanelView, visible func(sessionID *i
 			Model:          s.Model,
 			Effort:         s.Effort,
 			Level:          levelPtr,
-			RequestedLevel: nullableStrPtr(s.RequestedLevel),
+			RequestedLevel: httpx.NullableStrPtr(s.RequestedLevel),
 		})
 	}
 	return sessions

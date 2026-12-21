@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -125,7 +126,7 @@ func callRouterHandler(t *testing.T, fn http.HandlerFunc, actor domain.Actor, ta
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, target, nil)
 	if actor.Kind != "" {
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 	}
 	rec := httptest.NewRecorder()
 	fn(rec, req)
@@ -505,7 +506,7 @@ func callMinutes(t *testing.T, rt *Router, actor domain.Actor, id, query string)
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/usage/sessions/"+id+"/minutes"+query, nil)
 	req.SetPathValue("id", id)
 	if actor.Kind != "" {
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 	}
 	rec := httptest.NewRecorder()
 	rt.handleUsageSessionMinutes(rec, req)

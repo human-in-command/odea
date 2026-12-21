@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -82,16 +83,16 @@ type breadcrumbCreatedEventJSON struct {
 func (rt *Router) handleUIPinThread(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadVisibleThread(r.Context(), actor.UserID, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -99,10 +100,10 @@ func (rt *Router) handleUIPinThread(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := rt.deps.UI.PinThread(r.Context(), actor, threadID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, threadPinJSON{
+	httpx.WriteJSON(w, http.StatusOK, threadPinJSON{
 		ThreadID: res.ThreadID,
 		Pinned:   res.Pinned,
 		Already:  res.Already,
@@ -117,24 +118,24 @@ func (rt *Router) handleUIPinThread(w http.ResponseWriter, r *http.Request) {
 func (rt *Router) handleUISetThreadPin(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadVisibleThread(r.Context(), actor.UserID, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Kind string  `json:"kind"`
 		Note *string `json:"note"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -142,10 +143,10 @@ func (rt *Router) handleUISetThreadPin(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := rt.deps.UI.SetThreadPinMark(r.Context(), actor, threadID, body.Kind, body.Note)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, threadPinSetJSON{
+	httpx.WriteJSON(w, http.StatusOK, threadPinSetJSON{
 		ThreadID: res.ThreadID,
 		Pinned:   res.Pinned,
 		Mark: threadPinMarkJSON{
@@ -159,26 +160,26 @@ func (rt *Router) handleUISetThreadPin(w http.ResponseWriter, r *http.Request) {
 func (rt *Router) handleUIUnpinThread(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadVisibleThread(r.Context(), actor.UserID, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
 	if err := rt.deps.UI.UnpinThread(r.Context(), actor, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, threadUnpinnedJSON{
+	httpx.WriteJSON(w, http.StatusOK, threadUnpinnedJSON{
 		ThreadID: threadID,
 		Pinned:   false,
 	})
@@ -187,16 +188,16 @@ func (rt *Router) handleUIUnpinThread(w http.ResponseWriter, r *http.Request) {
 func (rt *Router) handleUIWakeupPreview(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadVisibleThread(r.Context(), actor.UserID, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -212,8 +213,8 @@ func (rt *Router) handleUIWakeupPreview(w http.ResponseWriter, r *http.Request) 
 		Times           *int    `json:"times"`
 		Days            *string `json:"days"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	now := rt.deps.Clock.Now().UTC()
@@ -259,11 +260,11 @@ func (rt *Router) handleUIWakeupPreview(w http.ResponseWriter, r *http.Request) 
 		Location:      rt.deps.Location,
 	}, now)
 	if ref != nil {
-		WriteError(w, r, rt.deps.Logger, ref)
+		httpx.WriteError(w, r, rt.deps.Logger, ref)
 		return
 	}
 	summary := fmt.Sprintf("Scheduled at %s (%d time(s))", sched.FirstFireAt.Format("2006-01-02 15:04 UTC"), sched.Count)
-	WriteJSON(w, http.StatusOK, wakeupPreviewJSON{
+	httpx.WriteJSON(w, http.StatusOK, wakeupPreviewJSON{
 		Summary: summary,
 		First:   sched.FirstFireAt.Format(time.RFC3339Nano),
 		End:     sched.EndsAt.Format(time.RFC3339Nano),
@@ -274,77 +275,77 @@ func (rt *Router) handleUIWakeupPreview(w http.ResponseWriter, r *http.Request) 
 func (rt *Router) handleAdminSetThreadGoal(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Messaging == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("messaging service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("messaging service not configured"))
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Goal string `json:"goal"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.SetThreadGoal(r.Context(), actor, threadID, body.Goal, true)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, threadGoalResultJSON(res, true))
+	httpx.WriteJSON(w, http.StatusOK, threadGoalResultJSON(res, true))
 }
 
 func (rt *Router) handleAdminConfirmThreadGoal(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Messaging == nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("messaging service not configured"))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("messaging service not configured"))
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	res, err := rt.deps.Messaging.ConfirmThreadGoal(r.Context(), actor, threadID, true)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, threadGoalResultJSON(res, false))
+	httpx.WriteJSON(w, http.StatusOK, threadGoalResultJSON(res, false))
 }
 
 func (rt *Router) handleUISetThreadAccess(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Access string `json:"access"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	t, err := rt.loadVisibleThread(r.Context(), actor.UserID, threadID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -352,10 +353,10 @@ func (rt *Router) handleUISetThreadAccess(w http.ResponseWriter, r *http.Request
 	}
 	res, err := rt.deps.UI.SetThreadAccess(r.Context(), actor, threadID, t.State, t.Scope, t.Access, body.Access)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, threadAccessJSON{
+	httpx.WriteJSON(w, http.StatusOK, threadAccessJSON{
 		ID:      res.ID,
 		Access:  domain.ThreadAccess(res.Access),
 		Changed: res.Changed,
@@ -365,16 +366,16 @@ func (rt *Router) handleUISetThreadAccess(w http.ResponseWriter, r *http.Request
 func (rt *Router) handleUIOpenThreadToTeam(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	rt.openThreadToTeam(w, r, actor)
 }
 
 func (rt *Router) handleAgentOpenThreadToTeam(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || (actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator) {
-		WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
 			apiv3.CodeSessionRequired,
 			"An authenticated agent session or UI operator is required.",
 			"Provide X-Odea-Session alongside X-Odea-Token.",
@@ -385,31 +386,31 @@ func (rt *Router) handleAgentOpenThreadToTeam(w http.ResponseWriter, r *http.Req
 }
 
 func (rt *Router) openThreadToTeam(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Confirm bool `json:"confirm"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	t, err := rt.loadVisibleThread(r.Context(), actor.UserID, threadID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
 	if err := rt.deps.UI.OpenThreadToTeam(r.Context(), actor, threadID, t.Scope, body.Confirm); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, openThreadToTeamJSON{
+	httpx.WriteJSON(w, http.StatusOK, openThreadToTeamJSON{
 		ID:             threadID,
 		TeamVisibility: "team",
 		OK:             true,
@@ -419,7 +420,7 @@ func (rt *Router) openThreadToTeam(w http.ResponseWriter, r *http.Request, actor
 func (rt *Router) handleUISetNetworkColor(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -427,8 +428,8 @@ func (rt *Router) handleUISetNetworkColor(w http.ResponseWriter, r *http.Request
 		Slot  *int    `json:"slot"`
 		Color *string `json:"color"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
@@ -436,10 +437,10 @@ func (rt *Router) handleUISetNetworkColor(w http.ResponseWriter, r *http.Request
 	}
 	res, err := rt.deps.UI.SetNetworkColor(r.Context(), actor, body.Repo, body.Slot, body.Color)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, networkColorJSON{
+	httpx.WriteJSON(w, http.StatusOK, networkColorJSON{
 		Repo:  res.Repo,
 		Slot:  res.Slot,
 		Color: res.Color,
@@ -449,47 +450,47 @@ func (rt *Router) handleUISetNetworkColor(w http.ResponseWriter, r *http.Request
 func (rt *Router) handleUIDismissJoinRequest(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	reqID, err := parsePositiveID(r.PathValue("request_id"), "request_id")
+	reqID, err := httpx.ParsePositiveID(r.PathValue("request_id"), "request_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
 	if err := rt.deps.UI.DismissJoinRequest(r.Context(), actor, reqID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, joinRequestDismissedJSON{OK: true, RequestID: reqID, Dismissed: true})
+	httpx.WriteJSON(w, http.StatusOK, joinRequestDismissedJSON{OK: true, RequestID: reqID, Dismissed: true})
 }
 
 func (rt *Router) handleUIRejectJoinRequest(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	reqID, err := parsePositiveID(r.PathValue("request_id"), "request_id")
+	reqID, err := httpx.ParsePositiveID(r.PathValue("request_id"), "request_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Reason string `json:"reason"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		_ = DecodeJSON(w, r, &body, defaultMaxJSONBytes)
+		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
 	if !rt.ensureUIService(w, r) {
 		return
 	}
 	res, err := rt.deps.UI.RejectJoinRequest(r.Context(), actor, reqID, body.Reason)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.EventBus != nil && res.MachineID > 0 {
@@ -507,5 +508,5 @@ func (rt *Router) handleUIRejectJoinRequest(w http.ResponseWriter, r *http.Reque
 			})
 		}
 	}
-	WriteJSON(w, http.StatusOK, joinRequestRejectedJSON{OK: true, RequestID: reqID, Rejected: true})
+	httpx.WriteJSON(w, http.StatusOK, joinRequestRejectedJSON{OK: true, RequestID: reqID, Rejected: true})
 }

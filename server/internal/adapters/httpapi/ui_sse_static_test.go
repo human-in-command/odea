@@ -20,6 +20,7 @@ import (
 
 	"go.uber.org/goleak"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -1189,7 +1190,7 @@ func TestUIEventsSSEIntegration(t *testing.T) {
 
 	// 3. Publish a change event on the user's EventBus channel and verify delivery.
 	pubPayload := []byte(`{"thread_id":10,"message_id":102}`)
-	if err := bus.Publish(context.Background(), UIUserEventChannel(42), ports.Event{
+	if err := bus.Publish(context.Background(), httpx.UIUserEventChannel(42), ports.Event{
 		Type:       "message.created",
 		Payload:    pubPayload,
 		OccurredAt: time.Date(2026, 12, 1, 16, 1, 0, 0, time.UTC),

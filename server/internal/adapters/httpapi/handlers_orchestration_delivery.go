@@ -7,24 +7,25 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleConnectorActions(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	waitDur, err := parseWaitSeconds(r.URL.Query().Get("wait"), 25*time.Second)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	// Long-poll endpoint: exempt from the server's default HTTP write deadline.
-	_ = DisableWriteDeadline(w)
+	_ = httpx.DisableWriteDeadline(w)
 
 	res, err := rt.deps.Orchestration.WaitConnectorActions(r.Context(), actor, r.URL.Query().Get("configuration"), waitDur)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]apiv3.Action, 0, len(res.Actions))
@@ -45,7 +46,7 @@ func (rt *Router) handleConnectorActions(w http.ResponseWriter, r *http.Request)
 	if sv := rt.servedVersionForMachine(actor.MachineName); sv != "" {
 		resp.ServedVersion = &sv
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 type connectorWaitResponseJSON struct {
@@ -59,7 +60,7 @@ type connectorWaitResponseJSON struct {
 }
 
 func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
 		Wait     *float64 `json:"wait"`
 		TimeoutS *float64 `json:"timeout_s"`
@@ -72,8 +73,8 @@ func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 			Blocked   *string `json:"blocked"`
 		} `json:"sessions"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	waitSec := body.Wait
@@ -83,7 +84,7 @@ func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 	waitDur := 25 * time.Second
 	if waitSec != nil {
 		if *waitSec < 0 || *waitSec > 55 {
-			WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
 				apiv3.CodeInvalidField,
 				"Wait duration must be between 0 and 55 seconds.",
 				"Specify a wait duration between 0 and 55.",
@@ -93,7 +94,7 @@ func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 		}
 		waitDur = time.Duration(*waitSec * float64(time.Second))
 	}
-	_ = DisableWriteDeadline(w)
+	_ = httpx.DisableWriteDeadline(w)
 
 	sessionsIn := make([]app.ConnectorWaitSessionInput, 0, len(body.Sessions))
 	for _, s := range body.Sessions {
@@ -116,7 +117,7 @@ func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 		Sessions: sessionsIn,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -159,7 +160,7 @@ func (rt *Router) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 	if sv := rt.servedVersionForMachine(actor.MachineName); sv != "" {
 		resp.ServedVersion = &sv
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 func deliveryAuthorRef(it domain.DeliveryItem) *string {
@@ -172,7 +173,7 @@ func deliveryAuthorRef(it domain.DeliveryItem) *string {
 func deliveryBreadcrumbItem(it domain.DeliveryItem) apiv3.DeliveryItem {
 	var from apiv3.DeliveryBreadcrumbFrom
 	if it.AuthorExternal {
-		from.Handle = optNull[string]()
+		from.Handle = httpx.OptNull[string]()
 		external := true
 		from.External = &external
 		if it.AuthorPublicNameSource != "" {
@@ -183,7 +184,7 @@ func deliveryBreadcrumbItem(it domain.DeliveryItem) apiv3.DeliveryItem {
 		}
 		from.Ref = deliveryAuthorRef(it)
 	} else if it.AuthorHandle != "" {
-		from.Handle = optValue(it.AuthorHandle)
+		from.Handle = httpx.OptValue(it.AuthorHandle)
 	}
 	if it.AuthorName != "" {
 		from.Name = &it.AuthorName
@@ -294,10 +295,10 @@ func deliveryItemToJSON(it domain.DeliveryItem) apiv3.DeliveryItem {
 }
 
 func (rt *Router) handleConnectorActionResult(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	actionID, err := parsePositiveID(r.PathValue("action_id"), "action_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	actionID, err := httpx.ParsePositiveID(r.PathValue("action_id"), "action_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -308,8 +309,8 @@ func (rt *Router) handleConnectorActionResult(w http.ResponseWriter, r *http.Req
 		Error  string          `json:"error"`
 		Detail string          `json:"detail"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	state := strings.TrimSpace(body.State)
@@ -330,23 +331,23 @@ func (rt *Router) handleConnectorActionResult(w http.ResponseWriter, r *http.Req
 	}
 	if len(rawResult) > 0 && string(rawResult) != "null" {
 		if err := json.Unmarshal(rawResult, &input.Result); err != nil {
-			WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
+			httpx.WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
 			return
 		}
 	}
 	if len(body.Data) > 0 && string(body.Data) != "null" {
 		var probe map[string]json.RawMessage
 		if err := json.Unmarshal(body.Data, &probe); err != nil {
-			WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
+			httpx.WriteError(w, r, rt.deps.Logger, invalidRawJSONBodyError(err))
 			return
 		}
 	}
 	updated, err := rt.deps.Orchestration.ReportActionResult(r.Context(), actor, actionID, input)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.ConnectorActionResultResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorActionResultResponse{
 		Action: actionToJSON(updated),
 	})
 }
@@ -357,17 +358,17 @@ type listUIHandoffsResponseJSON struct {
 }
 
 func (rt *Router) handleListUIHandoffs(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	q := r.URL.Query()
 	includeSeen := q.Get("all") == "true" || q.Get("all") == "1" || q.Get("include_seen") == "true"
 	limit, err := parseOptionalInt(q.Get("limit"), "limit")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	list, err := rt.deps.Orchestration.ListUIHandoffs(r.Context(), actor, includeSeen, limit)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]handoffJSON, 0, len(list))
@@ -380,7 +381,7 @@ func (rt *Router) handleListUIHandoffs(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, handoffToJSON(h, retStatus))
 	}
-	WriteJSON(w, http.StatusOK, listUIHandoffsResponseJSON{Handoffs: items, Items: items})
+	httpx.WriteJSON(w, http.StatusOK, listUIHandoffsResponseJSON{Handoffs: items, Items: items})
 }
 
 type markHandoffSeenResponseJSON struct {
@@ -389,15 +390,15 @@ type markHandoffSeenResponseJSON struct {
 }
 
 func (rt *Router) handleMarkHandoffSeen(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	handoffID, err := parsePositiveID(r.PathValue("handoff_id"), "handoff_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	handoffID, err := httpx.ParsePositiveID(r.PathValue("handoff_id"), "handoff_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	h, err := rt.deps.Orchestration.MarkHandoffSeen(r.Context(), actor, handoffID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var retStatus *domain.HandoffReturnStatus
@@ -406,7 +407,7 @@ func (rt *Router) handleMarkHandoffSeen(w http.ResponseWriter, r *http.Request) 
 			retStatus = st
 		}
 	}
-	WriteJSON(w, http.StatusOK, markHandoffSeenResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, markHandoffSeenResponseJSON{
 		Handoff: handoffToJSON(h, retStatus),
 		Seen:    true,
 	})

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi"
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 )
@@ -46,7 +47,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 		Version:       "test-repo-approvals",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,
@@ -257,7 +258,7 @@ func TestForYouRepoApprovals(t *testing.T) {
 
 	// 3. Subscribe to owner's UI EventBus channel and trigger an agent spawn refusal
 	//    (403 repository_not_approved) -> must immediately emit a UI wake and stamp requested_at.
-	sub, err := bus.Subscribe(ctx, httpapi.UIUserEventChannel(ownerUserID))
+	sub, err := bus.Subscribe(ctx, httpx.UIUserEventChannel(ownerUserID))
 	if err != nil {
 		t.Fatalf("subscribe user channel: %v", err)
 	}

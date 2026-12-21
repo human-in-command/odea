@@ -1,14 +1,5 @@
 package httpapi
 
-// A thread line written today (typed JSON, #1163) and the line the same event used
-// to be (flat legacy JSON) are served to the screens as the same typed event. The
-// corpus scripts replay old rows only; this test builds, for each event the
-// writers emit, the typed row and the legacy row of the same event and normalizes
-// both the way the messages endpoint does. The server half is this file; the
-// screen half is tests/front/typed-rows.test.mjs, which renders the fixture
-// written here and compares each sentence with the one the screens showed before.
-// No database is opened.
-
 import (
 	"bytes"
 	"encoding/json"
@@ -17,8 +8,18 @@ import (
 	"runtime"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
+
+// A thread line written today (typed JSON, #1163) and the line the same event used
+// to be (flat legacy JSON) are served to the screens as the same typed event. The
+// corpus scripts replay old rows only; this test builds, for each event the
+// writers emit, the typed row and the legacy row of the same event and normalizes
+// both the way the messages endpoint does. The server half is this file; the
+// screen half is tests/front/typed-rows.test.mjs, which renders the fixture
+// written here and compares each sentence with the one the screens showed before.
+// No database is opened.
 
 type renderCase struct {
 	name     string
@@ -178,7 +179,7 @@ func wireRow(t *testing.T, event string, raw []byte, content, causedBy string) m
 	if stored != nil {
 		in = stored
 	}
-	ev, data := normalizeSystemEvent(event, in, content, causedBy)
+	ev, data := httpx.NormalizeSystemEvent(event, in, content, causedBy)
 	row := map[string]any{"event": ev, "content": content}
 	if data != nil {
 		row["event_data"] = data
@@ -250,7 +251,7 @@ func TestSharedHandoffLineKeepsTheKeysOfATypedRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, data := normalizeSystemEvent("invited", mustMap(t, raw), "", "")
+	_, data := httpx.NormalizeSystemEvent("invited", mustMap(t, raw), "", "")
 	content, shared := domain.SharedHandoffLine(data)
 	sharedRaw, err := json.Marshal(shared)
 	if err != nil {

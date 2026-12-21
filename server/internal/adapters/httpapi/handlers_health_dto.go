@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -18,10 +19,10 @@ type Router struct {
 	deps              Dependencies
 	mux               *http.ServeMux
 	passkeys          *passkeyCeremonyStore
-	telemetry         *uiTelemetryCollector
-	functionalMetrics *functionalMetricsTracker
+	telemetry         *httpx.UiTelemetryCollector
+	functionalMetrics *httpx.FunctionalMetricsTracker
 	thumbCache        *thumbnailCache
-	presence          *UserPresenceTracker
+	presence          *httpx.UserPresenceTracker
 	installLimitMu    sync.Mutex
 	installMemLimits  map[string]ports.RateLimitState
 	healthWriteMu     sync.Mutex
@@ -37,7 +38,7 @@ func NewRouter(deps Dependencies) http.Handler {
 		deps.Clock = ports.RealClock{}
 	}
 	if deps.Metrics == nil {
-		deps.Metrics = NewMetrics(nil)
+		deps.Metrics = httpx.NewMetrics(nil)
 	}
 	deps.Metrics.SetBuildInfo(deps.Version, deps.Commit)
 	if deps.Sessions != nil && deps.Orchestration != nil {
@@ -76,17 +77,17 @@ func NewRouter(deps Dependencies) http.Handler {
 		deps:              deps,
 		mux:               http.NewServeMux(),
 		passkeys:          newPasskeyCeremonyStore(deps.Ephemeral),
-		telemetry:         newUITelemetryCollector(deps.Clock.Now().UTC()),
-		functionalMetrics: newFunctionalMetricsTracker(),
+		telemetry:         httpx.NewUITelemetryCollector(deps.Clock.Now().UTC()),
+		functionalMetrics: httpx.NewFunctionalMetricsTracker(),
 		thumbCache:        newThumbnailCache(defaultThumbCacheMaxBytes, defaultThumbCacheMaxEntries),
-		presence:          NewUserPresenceTracker(),
+		presence:          httpx.NewUserPresenceTracker(),
 		installMemLimits:  make(map[string]ports.RateLimitState),
 	}
 	r.registerRoutes()
 
 	var h http.Handler = http.HandlerFunc(r.serveMuxWithJSONErrors)
-	h = presenceMiddleware(r, h)
-	authed := authMiddleware(deps.Auth, deps.Logger)(h)
+	h = httpx.PresenceMiddleware(r.presence, r.deps.Clock, h)
+	authed := authenticate(deps.Auth, deps.Logger)(h)
 	h = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if (req.Method == http.MethodGet || req.Method == http.MethodHead) && req.URL.Path == "/api/v3/onboarding" {
 			r.handleOnboardingText(w, req)
@@ -94,11 +95,11 @@ func NewRouter(deps Dependencies) http.Handler {
 		}
 		authed.ServeHTTP(w, req)
 	})
-	h = compressMiddleware(h)
-	h = observabilityMiddleware(deps.Logger, deps.Metrics, r.telemetry, r.functionalMetrics)(h)
-	h = requestIDMiddleware(h)
-	h = shutdownContextMiddleware(deps.ShutdownCtx)(h)
-	h = recoverMiddleware(deps.Logger)(h)
+	h = httpx.CompressMiddleware(h)
+	h = httpx.ObservabilityMiddleware(deps.Logger, deps.Metrics, r.telemetry, r.functionalMetrics)(h)
+	h = httpx.RequestIDMiddleware(h)
+	h = httpx.ShutdownContextMiddleware(deps.ShutdownCtx)(h)
+	h = httpx.RecoverMiddleware(deps.Logger)(h)
 	return h
 }
 
@@ -116,7 +117,7 @@ func (p *probeResponseWriter) WriteHeader(code int) { p.status = code }
 func (rt *Router) serveMuxWithJSONErrors(w http.ResponseWriter, r *http.Request) {
 	h, pattern := rt.mux.Handler(r)
 	if pattern != "" {
-		recordRoutePattern(w, pattern)
+		httpx.RecordRoutePattern(w, pattern)
 		rt.mux.ServeHTTP(w, r)
 		return
 	}
@@ -126,7 +127,7 @@ func (rt *Router) serveMuxWithJSONErrors(w http.ResponseWriter, r *http.Request)
 		if allow := probe.header.Get("Allow"); allow != "" {
 			w.Header().Set("Allow", allow)
 		}
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusMethodNotAllowed,
 			apiv3.CodeMethodNotAllowed,
 			"HTTP method is not allowed for this endpoint.",
@@ -212,7 +213,7 @@ func (rt *Router) handleHealthz(w http.ResponseWriter, _ *http.Request) {
 	if commit == "" {
 		commit = "dev"
 	}
-	WriteJSON(w, http.StatusOK, healthzResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, healthzResponseJSON{
 		Status:  "ok",
 		Version: ver,
 		Commit:  commit,
@@ -226,13 +227,13 @@ type readyzResponseJSON struct {
 func (rt *Router) handleReadyz(w http.ResponseWriter, r *http.Request) {
 	if rt.deps.ReadyCheck != nil {
 		if err := rt.deps.ReadyCheck(r.Context()); err != nil {
-			WriteJSON(w, http.StatusServiceUnavailable, readyzResponseJSON{
+			httpx.WriteJSON(w, http.StatusServiceUnavailable, readyzResponseJSON{
 				Status: "degraded",
 			})
 			return
 		}
 	}
-	WriteJSON(w, http.StatusOK, readyzResponseJSON{Status: "ok"})
+	httpx.WriteJSON(w, http.StatusOK, readyzResponseJSON{Status: "ok"})
 }
 
 type apiHealthResponseJSON struct {
@@ -251,11 +252,11 @@ func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
 	if deep && rt.deps.Auth != nil {
 		actor, err := rt.deps.Auth.ResolveActor(r.Context(), extractCredentials(r))
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		if !actor.IsAuthenticated() {
-			WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.Unauthorized(
 				apiv3.CodeMissingToken,
 				"Operator authentication is required for deep health probes.",
 				"Sign in as the platform administrator.",
@@ -263,7 +264,7 @@ func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !actor.CanAdmin() {
-			WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 				apiv3.CodeNotOperator,
 				"Operator privileges are required for deep health probes.",
 				"Authenticate as a platform operator and retry.",
@@ -297,10 +298,10 @@ func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
 		if writeErrStr != "" {
 			writeErr = &writeErrStr
 		} else {
-			writeErr = ptrOf("readiness check failed")
+			writeErr = httpx.PtrOf("readiness check failed")
 		}
 	}
-	WriteJSON(w, httpStatus, apiHealthResponseJSON{
+	httpx.WriteJSON(w, httpStatus, apiHealthResponseJSON{
 		Status:         status,
 		ServerTime:     nowStr,
 		Version:        ver,
@@ -318,7 +319,7 @@ func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleAPINotFound(w http.ResponseWriter, r *http.Request) {
-	WriteError(w, r, rt.deps.Logger, domain.NotFound(
+	httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(
 		apiv3.CodeNotFound,
 		"The requested API route or resource was not found.",
 		"Verify the endpoint path and resource identifier.",
@@ -352,12 +353,12 @@ func enrollmentToJSON(e domain.Enrollment, now time.Time) enrollmentJSON {
 		Account:      e.Account,
 		Kind:         domain.EnrollmentKind(e.Kind),
 		State:        domain.EnrollmentState(e.State),
-		RequestedIP:  nullableStrPtr(e.RequestedIP),
+		RequestedIP:  httpx.NullableStrPtr(e.RequestedIP),
 		RequestedAt:  e.RequestedAt.UTC().Format(time.RFC3339Nano),
 		ExpiresAt:    e.ExpiresAt.UTC().Format(time.RFC3339Nano),
 		ExpiresInS:   expiresIn,
 		PollsCount:   e.PollsCount,
-		DecidedAt:    nullableTimeStr(e.DecidedAt),
+		DecidedAt:    httpx.NullableTimeStr(e.DecidedAt),
 		DecidedBy:    e.DecidedBy,
 		DecisionNote: e.DecisionNote,
 	}
@@ -391,7 +392,7 @@ func machineToJSON(m domain.Machine) machineRecordJSON {
 		ActiveSessions: m.ActiveSession,
 		CreatedAt:      m.CreatedAt.UTC().Format(time.RFC3339Nano),
 		Retired:        m.RetiredAt != nil,
-		RetiredAt:      nullableTimeStr(m.RetiredAt),
+		RetiredAt:      httpx.NullableTimeStr(m.RetiredAt),
 		ActiveToken:    nil,
 		Identities:     []adminMachineIdentityJSON{},
 		MergedInto:     nil,
@@ -407,7 +408,7 @@ func sessionToJSON(s domain.SessionDetail) apiv3.Session {
 		Name:          s.AgentName,
 		AgentType:     s.AgentType,
 		Adapter:       s.Adapter,
-		SessionKey:    nullableStrPtr(s.SessionKey),
+		SessionKey:    httpx.NullableStrPtr(s.SessionKey),
 		PID:           s.PID,
 		Machine:       s.MachineName,
 		Repo:          s.Repo,

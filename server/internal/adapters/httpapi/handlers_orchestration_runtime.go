@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -17,26 +18,26 @@ func (rt *Router) handleConnectorReconnect(w http.ResponseWriter, r *http.Reques
 	}
 	waitDur, err := parseWaitSeconds(r.URL.Query().Get("wait"), 0)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if waitDur > 25*time.Second {
 		waitDur = 25 * time.Second
 	}
-	_ = DisableWriteDeadline(w)
+	_ = httpx.DisableWriteDeadline(w)
 
 	known := strings.TrimSpace(r.URL.Query().Get("known"))
 	flow, err := rt.deps.Orchestration.WaitConnectorReconnect(r.Context(), actor, known, waitDur)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if flow == nil {
-		WriteJSON(w, http.StatusOK, apiv3.ReconnectFlowResponse{Flow: nil})
+		httpx.WriteJSON(w, http.StatusOK, apiv3.ReconnectFlowResponse{Flow: nil})
 		return
 	}
 	stream := reconnectStreamToJSON(*flow)
-	WriteJSON(w, http.StatusOK, apiv3.ReconnectFlowResponse{Flow: &stream})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ReconnectFlowResponse{Flow: &stream})
 }
 
 func (rt *Router) handleConnectorReconnectStep(w http.ResponseWriter, r *http.Request) {
@@ -52,8 +53,8 @@ func (rt *Router) handleConnectorReconnectStep(w http.ResponseWriter, r *http.Re
 		AwaitingCode *bool  `json:"awaiting_code"`
 		Message      string `json:"message"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	updated, err := rt.deps.Orchestration.ReportConnectorReconnectStep(r.Context(), actor, streamID, app.ReconnectStepInput{
@@ -64,10 +65,10 @@ func (rt *Router) handleConnectorReconnectStep(w http.ResponseWriter, r *http.Re
 		Message:      body.Message,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.ReconnectStepResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ReconnectStepResponse{
 		OK:   true,
 		Flow: reconnectStreamToJSON(updated),
 	})
@@ -84,8 +85,8 @@ func (rt *Router) handleConnectorAcks(w http.ResponseWriter, r *http.Request) {
 			UpTo      string `json:"up_to"`
 		} `json:"acks"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	in := make([]app.ConnectorAckInput, 0, len(body.Acks))
@@ -97,7 +98,7 @@ func (rt *Router) handleConnectorAcks(w http.ResponseWriter, r *http.Request) {
 	}
 	results, err := rt.deps.Orchestration.AckConnectorDelivery(r.Context(), actor, in)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	ack := make([]apiv3.ConnectorAckEntry, 0, len(results))
@@ -117,7 +118,7 @@ func (rt *Router) handleConnectorAcks(w http.ResponseWriter, r *http.Request) {
 		}
 		ack = append(ack, entry)
 	}
-	WriteJSON(w, http.StatusOK, apiv3.ConnectorAcksResponse{Acks: ack})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorAcksResponse{Acks: ack})
 }
 
 func (rt *Router) handleConnectorClaimDelivery(w http.ResponseWriter, r *http.Request) {
@@ -125,26 +126,26 @@ func (rt *Router) handleConnectorClaimDelivery(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Deliverer string `json:"deliverer"`
 	}
 	if r.Body != nil && r.ContentLength != 0 {
-		if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 	}
 	claimed, err := rt.deps.Orchestration.ClaimSessionDelivery(r.Context(), actor, sessionID, body.Deliverer)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.ClaimDeliveryResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ClaimDeliveryResponse{
 		OK:        true,
 		SessionID: claimed.SessionID,
 		Deliverer: domain.Deliverer(claimed.Deliverer),
@@ -157,13 +158,13 @@ func (rt *Router) handleConnectorReleaseDelivery(w http.ResponseWriter, r *http.
 	if !ok {
 		return
 	}
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.deps.Orchestration.ReleaseSessionDelivery(r.Context(), actor, sessionID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -174,22 +175,22 @@ func (rt *Router) handleConnectorPending(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		MessageIDs []int64 `json:"message_ids"`
 		Since      string  `json:"since"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	sincePtr, err := parseOptionalTimestamp(body.Since, "since")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var since time.Time
@@ -198,10 +199,10 @@ func (rt *Router) handleConnectorPending(w http.ResponseWriter, r *http.Request)
 	}
 	lineID, err := rt.deps.Orchestration.AnnounceTurnWait(r.Context(), actor, sessionID, body.MessageIDs, since)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.PendingLineResponse{LineID: lineID})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.PendingLineResponse{LineID: lineID})
 }
 
 func (rt *Router) handleConnectorPendingDelivered(w http.ResponseWriter, r *http.Request) {
@@ -209,22 +210,22 @@ func (rt *Router) handleConnectorPendingDelivered(w http.ResponseWriter, r *http
 	if !ok {
 		return
 	}
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	lineID, err := parsePositiveID(r.PathValue("line_id"), "line_id")
+	lineID, err := httpx.ParsePositiveID(r.PathValue("line_id"), "line_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	placed, err := rt.deps.Orchestration.MarkTurnWaitDelivered(r.Context(), actor, sessionID, lineID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.PendingDeliveredResponse{OK: true, Placed: placed})
+	httpx.WriteJSON(w, http.StatusOK, apiv3.PendingDeliveredResponse{OK: true, Placed: placed})
 }
 
 func (rt *Router) handlePutServedWelcome(w http.ResponseWriter, r *http.Request) {
@@ -232,9 +233,9 @@ func (rt *Router) handlePutServedWelcome(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -247,8 +248,8 @@ func (rt *Router) handlePutServedWelcome(w http.ResponseWriter, r *http.Request)
 		MaxBytes      int    `json:"max_bytes"`
 		Short         bool   `json:"short"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	saved, err := rt.deps.Orchestration.SaveServedWelcome(r.Context(), actor, sessionID, app.ServedWelcomeInput{
@@ -262,10 +263,10 @@ func (rt *Router) handlePutServedWelcome(w http.ResponseWriter, r *http.Request)
 		Short:         body.Short,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, apiv3.ServedWelcomeResponse{
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ServedWelcomeResponse{
 		SessionID:     saved.SessionID,
 		Tool:          saved.Tool,
 		Source:        saved.Source,
@@ -300,8 +301,8 @@ func (rt *Router) handleConnectorChoices(w http.ResponseWriter, r *http.Request)
 		Repositories map[string]string `json:"repositories"`
 		TrustedRoots map[string]string `json:"trusted_roots"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	cfg, err := rt.deps.Orchestration.PutConnectorChoices(r.Context(), actor, app.ConnectorChoicesInput{
@@ -312,10 +313,10 @@ func (rt *Router) handleConnectorChoices(w http.ResponseWriter, r *http.Request)
 		TrustedRoots: body.TrustedRoots,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, connectorChoicesResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, connectorChoicesResponseJSON{
 		OK:           true,
 		Version:      cfg.Version,
 		Tools:        cfg.Tools,
@@ -360,20 +361,20 @@ func (rt *Router) handleConnectorToolConnections(w http.ResponseWriter, r *http.
 			Pending   *int   `json:"pending"`
 		} `json:"tool_connections"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]app.ConnectorToolConnectionInput, 0, len(body.ToolConnections))
 	for _, tc := range body.ToolConnections {
 		since, err := parseOptionalTimestamp(tc.Since, "since")
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		expiresOn, err := parseOptionalTimestamp(tc.ExpiresOn, "expires_on")
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		items = append(items, app.ConnectorToolConnectionInput{
@@ -389,7 +390,7 @@ func (rt *Router) handleConnectorToolConnections(w http.ResponseWriter, r *http.
 	}
 	saved, err := rt.deps.Orchestration.PutConnectorToolConnections(r.Context(), actor, items)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	out := make([]toolConnectionSavedJSON, 0, len(saved))
@@ -397,14 +398,14 @@ func (rt *Router) handleConnectorToolConnections(w http.ResponseWriter, r *http.
 		out = append(out, toolConnectionSavedJSON{
 			Tool:      tc.Tool,
 			State:     domain.ToolConnectionState(tc.State),
-			Since:     nullableTimeStr(tc.Since),
-			ExpiresOn: nullableTimeStr(tc.ExpiresOn),
+			Since:     httpx.NullableTimeStr(tc.Since),
+			ExpiresOn: httpx.NullableTimeStr(tc.ExpiresOn),
 			Reconnect: tc.Reconnect,
-			Reason:    nullableStrPtr(tc.Reason),
-			Source:    nullableStrPtr(tc.Source),
+			Reason:    httpx.NullableStrPtr(tc.Reason),
+			Source:    httpx.NullableStrPtr(tc.Source),
 			Pending:   tc.Pending,
 			UpdatedAt: tc.UpdatedAt.UTC().Format(time.RFC3339Nano),
 		})
 	}
-	WriteJSON(w, http.StatusOK, putToolConnectionsResponseJSON{OK: true, ToolConnections: out})
+	httpx.WriteJSON(w, http.StatusOK, putToolConnectionsResponseJSON{OK: true, ToolConnections: out})
 }

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -125,7 +126,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 	var logBuf bytes.Buffer
 	rt := &Router{
 		deps: Dependencies{
-			DB:       pool,
+			DBReady:  true,
 			Content:  contentSvc,
 			EventBus: bus,
 			Clock:    clk,
@@ -146,7 +147,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 		rec := httptest.NewRecorder()
 		rt.mux.ServeHTTP(rec, req)
 		return rec

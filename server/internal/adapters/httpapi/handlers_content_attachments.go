@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -17,22 +18,22 @@ import (
 
 func (rt *Router) handleUploadAttachment(w http.ResponseWriter, r *http.Request) {
 	clearWriteDeadline(w)
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	in, err := extractAttachmentUpload(w, r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	defer in.Close()
 	att, err := rt.deps.Content.UploadAttachment(r.Context(), actor, threadID, in)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if att.MessageID != nil {
@@ -46,7 +47,7 @@ func (rt *Router) handleUploadAttachment(w http.ResponseWriter, r *http.Request)
 		}
 		resp.Message = &msg
 	}
-	WriteJSON(w, http.StatusCreated, resp)
+	httpx.WriteJSON(w, http.StatusCreated, resp)
 }
 
 func extractAttachmentUpload(w http.ResponseWriter, r *http.Request) (app.UploadAttachmentInput, error) {
@@ -139,7 +140,7 @@ func extractJSONAttachment(w http.ResponseWriter, r *http.Request) (app.UploadAt
 		Data          string `json:"data"`
 		Carrier       *bool  `json:"carrier"`
 	}
-	if err := DecodeJSON(w, r, &body, apiv3.AttachmentMaxBytes+1<<20); err != nil {
+	if err := httpx.DecodeJSON(w, r, &body, apiv3.AttachmentMaxBytes+1<<20); err != nil {
 		return app.UploadAttachmentInput{}, err
 	}
 	encoded := body.DataBase64
@@ -260,17 +261,17 @@ func resolveAttachmentContentType(name, rawCT string, data []byte) string {
 }
 
 func (rt *Router) handleListAttachments(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	includeArchived := queryBool(r, "archived")
-	limit := queryInt(r, "limit", apiv3.PageLimitDefault)
+	includeArchived := httpx.QueryBool(r, "archived")
+	limit := httpx.QueryInt(r, "limit", apiv3.PageLimitDefault)
 	list, err := rt.deps.Content.ListAttachments(r.Context(), actor, threadID, includeArchived, limit)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("order")), "recent") {
@@ -284,7 +285,7 @@ func (rt *Router) handleListAttachments(w http.ResponseWriter, r *http.Request) 
 	}
 	decksByAtt, err := rt.loadAttachmentDecksBulk(r.Context(), attIDs)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	items := make([]attachmentResponse, 0, len(list))
@@ -296,7 +297,7 @@ func (rt *Router) handleListAttachments(w http.ResponseWriter, r *http.Request) 
 		}
 		items = append(items, item)
 	}
-	WriteJSON(w, http.StatusOK, attachmentListResponse{
+	httpx.WriteJSON(w, http.StatusOK, attachmentListResponse{
 		Items:      items,
 		Total:      len(items),
 		HasMore:    false,

@@ -8,40 +8,41 @@ import (
 	"net/http"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
 func (rt *Router) handleListBlockVersions(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	blockID, err := parsePositiveID(r.PathValue("block_id"), "block_id")
+	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	// Verify thread readability via ListDecks/GetDeck-equivalent check.
 	if _, err := rt.deps.Content.ListDecks(r.Context(), actor, threadID, true, 1); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blk, err := rt.loadBlockJSON(r.Context(), actor, threadID, blockID)
 	if err != nil {
-		if isNoRows(err) || errors.Is(err, domain.ErrNotFound) {
-			WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Block not found.", "Verify the block ID and thread ID."))
+		if errors.Is(err, domain.ErrNotFound) {
+			httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Block not found.", "Verify the block ID and thread ID."))
 			return
 		}
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("load block %d: %w", blockID, err))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("load block %d: %w", blockID, err))
 		return
 	}
 	versions, err := rt.deps.Content.ListBlockVersions(r.Context(), blockID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, fmt.Errorf("list block versions %d: %w", blockID, err))
+		httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("list block versions %d: %w", blockID, err))
 		return
 	}
 	items := make([]blockVersionItem, 0, len(versions))
@@ -61,19 +62,19 @@ func (rt *Router) handleListBlockVersions(w http.ResponseWriter, r *http.Request
 			At:         v.At.UTC().Format(time.RFC3339Nano),
 		})
 	}
-	WriteJSON(w, http.StatusOK, blockVersionsResponse{Block: blk, Versions: items, Items: items, Total: len(items)})
+	httpx.WriteJSON(w, http.StatusOK, blockVersionsResponse{Block: blk, Versions: items, Items: items, Total: len(items)})
 }
 
 func (rt *Router) handleAddBlock(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -87,13 +88,13 @@ func (rt *Router) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 		After      *int64            `json:"after"`
 		Confirm    bool              `json:"confirm"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	choices, err := decodeDeckChoices(body.Choices)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blk, err := rt.deps.Content.AddBlock(r.Context(), actor, threadID, deckID, app.AddBlockInput{
@@ -108,12 +109,12 @@ func (rt *Router) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 		Confirm:      body.Confirm,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blocks := []blockResponse{blockToJSON(blk)}
 	rt.enrichBlocksWithPreviousVerdicts(r.Context(), blocks)
-	WriteJSON(w, http.StatusCreated, blockCreatedResponse{
+	httpx.WriteJSON(w, http.StatusCreated, blockCreatedResponse{
 		ID:         blk.ID,
 		DocumentID: blk.DeckID,
 		Type:       domain.BlockType(blk.Type),
@@ -125,23 +126,23 @@ func (rt *Router) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Router) handleSetBlockStatus(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	blockID, err := parsePositiveID(r.PathValue("block_id"), "block_id")
+	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Status  *string `json:"status"`
 		Version int     `json:"version"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	blk, err := rt.deps.Content.SetBlockStatus(r.Context(), actor, threadID, blockID, app.SetBlockStatusInput{
@@ -149,7 +150,7 @@ func (rt *Router) handleSetBlockStatus(w http.ResponseWriter, r *http.Request) {
 		Version: body.Version,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	statusLabel := ""
@@ -162,7 +163,7 @@ func (rt *Router) handleSetBlockStatus(w http.ResponseWriter, r *http.Request) {
 			return domain.LineBlockStatus(who, bid, statusLabel, threadID, subject)
 		})
 	}
-	WriteJSON(w, http.StatusOK, blockChangedResponse{Block: blockToJSON(blk), Woken: woken})
+	httpx.WriteJSON(w, http.StatusOK, blockChangedResponse{Block: blockToJSON(blk), Woken: woken})
 }
 
 func (rt *Router) loadBlockJSON(ctx context.Context, actor domain.Actor, threadID, blockID int64) (blockResponse, error) {

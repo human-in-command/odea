@@ -15,6 +15,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -149,10 +150,11 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
+		Ephemeral:     eph,
 		Version:       "test-lot2a",
 		Clock:         clk,
 		Logger:        logger,
-		DB:            pool,
+		DBReady:       true,
 		Auth:          authSvc,
 		Enrollment:    enrSvc,
 		Machines:      machSvc,
@@ -217,7 +219,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 	}
 	rawCookieB := "owner-b-ui-cookie-token-1234567890"
 	if err := authRepo.CreateUISession(ctx, domain.UISession{
-		TokenHash: app.SHA256Hex(rawCookieB),
+		TokenHash: shared.SHA256Hex(rawCookieB),
 		UserID:    userB.ID,
 		CreatedAt: time.Now().UTC(),
 		ExpiresAt: time.Now().UTC().Add(time.Hour),
@@ -263,7 +265,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 	tokB := "agora2-test-host-b-token-0123456789abcdef0123456789abcdef01234567"
 	if _, err := machRepo.CreateMachineToken(ctx, domain.MachineToken{
 		MachineID: machBID,
-		TokenHash: app.SHA256Hex(tokB),
+		TokenHash: shared.SHA256Hex(tokB),
 		IssuedAt:  time.Now().UTC(),
 		IssuedVia: "enrollment",
 	}); err != nil {
@@ -291,8 +293,8 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 
 	// 1. Permission request hardening.
 	t.Run("PermissionRequest_Hardening", func(t *testing.T) {
-		sha1 := app.SHA256Hex(`{"command":"ls -la"}`)
-		sha2 := app.SHA256Hex(`{"command":"rm -rf /"}`)
+		sha1 := shared.SHA256Hex(`{"command":"ls -la"}`)
+		sha2 := shared.SHA256Hex(`{"command":"rm -rf /"}`)
 		reqID := "perm-lot2a-001"
 		expires := time.Now().UTC().Add(5 * time.Minute).Format(time.RFC3339)
 
@@ -717,10 +719,10 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		// Verify DB state: T1 revoked_by='rotation', revoked_reason='rotation:<T2.id>'.
 		var t1ID, t2ID int64
 		var t1RevBy, t1RevRsn string
-		if err := pool.QueryRow(ctx, `SELECT id, revoked_by, revoked_reason FROM machine_tokens WHERE token_hash = $1`, app.SHA256Hex(tokA)).Scan(&t1ID, &t1RevBy, &t1RevRsn); err != nil {
+		if err := pool.QueryRow(ctx, `SELECT id, revoked_by, revoked_reason FROM machine_tokens WHERE token_hash = $1`, shared.SHA256Hex(tokA)).Scan(&t1ID, &t1RevBy, &t1RevRsn); err != nil {
 			t.Fatalf("lookup T1: %v", err)
 		}
-		if err := pool.QueryRow(ctx, `SELECT id FROM machine_tokens WHERE token_hash = $1 AND revoked_at IS NULL`, app.SHA256Hex(tok2)).Scan(&t2ID); err != nil {
+		if err := pool.QueryRow(ctx, `SELECT id FROM machine_tokens WHERE token_hash = $1 AND revoked_at IS NULL`, shared.SHA256Hex(tok2)).Scan(&t2ID); err != nil {
 			t.Fatalf("lookup T2: %v", err)
 		}
 		if t1RevBy != domain.RotationRevokedBy || t1RevRsn != domain.RotationReason(t2ID) {
@@ -750,7 +752,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		if t2RevBy != domain.RotationAbandonedBy {
 			t.Fatalf("T2 revoked_by = %q, want %q", t2RevBy, domain.RotationAbandonedBy)
 		}
-		if err := pool.QueryRow(ctx, `SELECT id FROM machine_tokens WHERE token_hash = $1 AND revoked_at IS NULL`, app.SHA256Hex(tok3)).Scan(&t3ID); err != nil {
+		if err := pool.QueryRow(ctx, `SELECT id FROM machine_tokens WHERE token_hash = $1 AND revoked_at IS NULL`, shared.SHA256Hex(tok3)).Scan(&t3ID); err != nil {
 			t.Fatalf("lookup active T3: %v", err)
 		}
 		if err := pool.QueryRow(ctx, `SELECT revoked_reason FROM machine_tokens WHERE id = $1`, t1ID).Scan(&t1RevRsn); err != nil {

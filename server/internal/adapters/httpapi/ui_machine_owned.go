@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"net/http"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
 // ownedMachineFromPath reads the {id} of the route and returns that machine.
 func (rt *Router) ownedMachineFromPath(r *http.Request, actor domain.Actor) (domain.Machine, error) {
-	id, err := parsePositiveID(r.PathValue("id"), "id")
+	id, err := httpx.ParsePositiveID(r.PathValue("id"), "id")
 	if err != nil {
 		return domain.Machine{}, err
 	}

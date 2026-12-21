@@ -38919,7 +38919,7 @@ components:
               - $ref: '#/components/schemas/ExternalServiceJSON'
               - $ref: '#/components/schemas/OwnServiceJSON'
     SessionActivityView:
-      description: sessionActivityView is the measured activity state of a session. age_s, detail, reliability and since are null when unset.
+      description: SessionActivityView is the measured activity state of a session. age_s, detail, reliability and since are null when unset.
       type: object
       required:
         - age_s
@@ -38955,7 +38955,7 @@ components:
             - waiting
             - working
     SessionAnswerView:
-      description: 'sessionAnswerView is why a session will not answer for now (#895): one state, one reason, and the end of it or its start when the readings carry one. until is null when no pause end time was recorded.'
+      description: 'SessionAnswerView is why a session will not answer for now (#895): one state, one reason, and the end of it or its start when the readings carry one. until is null when no pause end time was recorded.'
       type: object
       required:
         - reason
@@ -39169,7 +39169,7 @@ components:
         state:
           type: string
     SessionMetricsMeasured:
-      description: 'sessionMetricsMeasured is the measured shape: every key is always present, the nullable ones as null.'
+      description: 'SessionMetricsMeasured is the measured shape: every key is always present, the nullable ones as null.'
       type: object
       required:
         - age_s
@@ -39962,7 +39962,7 @@ components:
         session_id:
           type: integer
     TextRefDocument:
-      description: textRefDocument is a referenced document or deck.
+      description: TextRefDocument is a referenced document or deck.
       type: object
       required:
         - thread_id
@@ -39976,7 +39976,7 @@ components:
         title:
           type: string
     TextRefMessage:
-      description: textRefMessage is a referenced message; created_at is absent when unknown.
+      description: TextRefMessage is a referenced message; created_at is absent when unknown.
       type: object
       required:
         - author
@@ -39992,7 +39992,7 @@ components:
         thread_title:
           type: string
     TextRefThread:
-      description: textRefThread is a referenced thread.
+      description: TextRefThread is a referenced thread.
       type: object
       required:
         - title
@@ -40000,7 +40000,7 @@ components:
         title:
           type: string
     TextRefsResponse:
-      description: 'textRefsResponse is the refs object of a response: the visible targets named in its texts, by kind, keyed by id (a deck also by "thread/id"). A kind with no target is absent; the object itself is absent when nothing resolved.'
+      description: 'TextRefsResponse is the refs object of a response: the visible targets named in its texts, by kind, keyed by id (a deck also by "thread/id"). A kind with no target is absent; the object itself is absent when nothing resolved.'
       type: object
       properties:
         decks:
@@ -44560,7 +44560,7 @@ components:
         since_min:
           type: integer
     UiQuotaMachineItem:
-      description: uiQuotaMachineItem is one declared machine of an account's capabilities.
+      description: UiQuotaMachineItem is one declared machine of an account's capabilities.
       type: object
       required:
         - attached
@@ -44599,7 +44599,7 @@ components:
             - excluded
         tools: {description: Forwarded from the connector declaration.}
     UiQuotaReadable:
-      description: uiQuotaReadable is the structured "quota_readable" verdict of an account.
+      description: UiQuotaReadable is the structured "quota_readable" verdict of an account.
       type: object
       required:
         - code
@@ -46411,7 +46411,7 @@ components:
         platform_admin:
           type: boolean
     UiUserPresence:
-      description: 'uiUserPresence is the public presence object of a human user: all four keys are always on the wire, the nullable ones as null.'
+      description: 'UiUserPresence is the public presence object of a human user: all four keys are always on the wire, the nullable ones as null.'
       type: object
       required:
         - last_seen_at

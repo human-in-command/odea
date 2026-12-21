@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
@@ -253,7 +254,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	var logBuf bytes.Buffer
 	rt := &Router{
 		deps: Dependencies{
-			DB:            pool,
+			DBReady:       true,
 			Messaging:     msgSvc,
 			Content:       contentSvc,
 			Orchestration: orchSvc,
@@ -279,7 +280,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		if contentType != "" {
 			req.Header.Set("Content-Type", contentType)
 		}
-		req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, actor))
+		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 		rec := httptest.NewRecorder()
 		rt.mux.ServeHTTP(rec, req)
 		return rec
@@ -414,7 +415,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		for _, s := range samples {
 			attID := uploadedIDs[s.filename]
 			req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/attachments/%d", threadID, attID), nil)
-			req = req.WithContext(context.WithValue(req.Context(), actorContextKey{}, opActor))
+			req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, opActor))
 			att, rc, err := rt.downloadAttachmentForRequest(req, opActor, threadID, attID)
 			if err != nil {
 				t.Fatalf("downloadAttachmentForRequest(%s): %v", s.filename, err)

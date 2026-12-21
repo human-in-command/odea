@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -78,9 +79,9 @@ func (rt *Router) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, defaultMaxJSONBytes+1))
+	body, err := io.ReadAll(io.LimitReader(r.Body, httpx.DefaultMaxJSONBytes+1))
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusBadRequest,
 			apiv3.CodeInvalidField,
 			"Failed to read request body.",
@@ -88,8 +89,8 @@ func (rt *Router) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 		))
 		return
 	}
-	if int64(len(body)) > defaultMaxJSONBytes {
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+	if int64(len(body)) > httpx.DefaultMaxJSONBytes {
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusRequestEntityTooLarge,
 			apiv3.CodeInvalidField,
 			"Incident payload exceeds the maximum allowed size.",
@@ -99,7 +100,7 @@ func (rt *Router) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 	}
 	trimmed := bytes.TrimSpace(body)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusBadRequest,
 			apiv3.CodeInvalidField,
 			"Expected a JSON object or {\"incidents\": [...]} envelope.",
@@ -110,7 +111,7 @@ func (rt *Router) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 
 	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(trimmed, &envelope); err != nil {
-		WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 			http.StatusBadRequest,
 			apiv3.CodeInvalidField,
 			"Malformed JSON payload.",
@@ -122,7 +123,7 @@ func (rt *Router) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 	var rawItems []incidentPayload
 	if batchRaw, hasBatch := envelope["incidents"]; hasBatch {
 		if err := json.Unmarshal(batchRaw, &rawItems); err != nil {
-			WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 				http.StatusBadRequest,
 				apiv3.CodeInvalidField,
 				"Field 'incidents' must be a JSON array of incident objects.",
@@ -133,7 +134,7 @@ func (rt *Router) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 	} else {
 		var single incidentPayload
 		if err := json.Unmarshal(trimmed, &single); err != nil {
-			WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 				http.StatusBadRequest,
 				apiv3.CodeInvalidField,
 				"Malformed incident object.",
@@ -142,7 +143,7 @@ func (rt *Router) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 			return
 		}
 		if strings.TrimSpace(single.Kind) == "" && strings.TrimSpace(single.Message) == "" {
-			WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 				http.StatusBadRequest,
 				apiv3.CodeInvalidField,
 				"Incident must include at least 'kind' or 'message'.",
@@ -157,7 +158,7 @@ func (rt *Router) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 	for _, item := range rawItems {
 		inc, err := item.toDomain()
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		inputs = append(inputs, inc)
@@ -165,19 +166,19 @@ func (rt *Router) handlePostConnectorIncidents(w http.ResponseWriter, r *http.Re
 
 	saved, err := rt.deps.Incidents.Ingest(r.Context(), actor, inputs)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, incidentsAcceptedJSON{
+	httpx.WriteJSON(w, http.StatusCreated, incidentsAcceptedJSON{
 		Accepted:  len(saved),
 		Incidents: saved,
 	})
 }
 
 func (rt *Router) handleListConnectorIncidents(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || (actor.MachineName == "" && actor.Kind != domain.ActorOperator) {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeAccessDenied,
 			"Machine or operator authentication is required to read connector incidents.",
 			"Authenticate with X-Odea-Token or an interface session.",
@@ -188,9 +189,9 @@ func (rt *Router) handleListConnectorIncidents(w http.ResponseWriter, r *http.Re
 }
 
 func (rt *Router) handleListUIIncidents(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || actor.Kind != domain.ActorOperator {
-		WriteError(w, r, rt.deps.Logger, domain.Forbidden(
+		httpx.WriteError(w, r, rt.deps.Logger, domain.Forbidden(
 			apiv3.CodeAccessDenied,
 			"Operator UI authentication is required for this endpoint.",
 			"Sign in through the web interface and include X-Odea-Interface: 1.",
@@ -215,7 +216,7 @@ func (rt *Router) serveListIncidents(w http.ResponseWriter, r *http.Request, act
 	if rawSince := strings.TrimSpace(q.Get("since")); rawSince != "" {
 		parsedSince, err := parseSinceParam(rawSince, rt.deps.Clock.Now().UTC())
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
 		filter.Since = &parsedSince
@@ -224,7 +225,7 @@ func (rt *Router) serveListIncidents(w http.ResponseWriter, r *http.Request, act
 	if rawLimit := strings.TrimSpace(q.Get("limit")); rawLimit != "" {
 		n, err := strconv.Atoi(rawLimit)
 		if err != nil || n < 1 {
-			WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
+			httpx.WriteError(w, r, rt.deps.Logger, domain.NewRefusal(
 				http.StatusBadRequest,
 				apiv3.CodeInvalidField,
 				"Query parameter 'limit' must be a positive integer.",
@@ -237,13 +238,13 @@ func (rt *Router) serveListIncidents(w http.ResponseWriter, r *http.Request, act
 
 	list, err := rt.deps.Incidents.List(r.Context(), filter)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if list == nil {
 		list = []domain.ConnectorIncident{}
 	}
-	WriteJSON(w, http.StatusOK, incidentsListJSON{
+	httpx.WriteJSON(w, http.StatusOK, incidentsListJSON{
 		Incidents: list,
 	})
 }

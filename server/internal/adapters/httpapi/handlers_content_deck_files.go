@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -53,54 +54,54 @@ func (rt *Router) loadDeckForFileDeposit(ctx context.Context, actor domain.Actor
 }
 
 func (rt *Router) handleDepositDeckFile(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	if rt.deps.Content == nil {
-		WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
+		httpx.WriteError(w, r, rt.deps.Logger, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later."))
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	deckID, err := parsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	th, deck, err := rt.loadDeckForFileDeposit(r.Context(), actor, threadID, deckID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	actorAgentID, actorSessionID, whoName, err := rt.lookupDeckActor(r.Context(), actor)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	// Settled before the upload: a refused panel leaves no orphan file behind.
 	req, err := parseDeckFileRequest(r, deck)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
 	uploadIn, err := extractAttachmentUpload(w, r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	uploadIn.SkipCarrierMessage = true
 	defer uploadIn.Close()
 	att, err := rt.deps.Content.UploadAttachment(r.Context(), actor, threadID, uploadIn)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	caption, err := queryDeckFileCaption(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 
@@ -121,11 +122,11 @@ func (rt *Router) handleDepositDeckFile(w http.ResponseWriter, r *http.Request) 
 		Caption:       caption,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if err := rt.deps.Content.RefreshDeckNature(r.Context(), deck.ID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if placed.MsgID > 0 {
@@ -134,8 +135,8 @@ func (rt *Router) handleDepositDeckFile(w http.ResponseWriter, r *http.Request) 
 
 	blkJSON, err := rt.loadBlockJSON(r.Context(), actor, threadID, placed.BlockID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusCreated, deckFileToJSON(blkJSON, placed.Round, placed.MsgID, placed.Grouped))
+	httpx.WriteJSON(w, http.StatusCreated, deckFileToJSON(blkJSON, placed.Round, placed.MsgID, placed.Grouped))
 }

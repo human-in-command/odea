@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -25,27 +26,27 @@ func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRef
 		Content:          m.Content,
 		CreatedAt:        m.CreatedAt.UTC().Format(time.RFC3339Nano),
 		Deleted:          ex.deletedAt != nil,
-		DeletedAt:        nullableTimeStr(ex.deletedAt),
+		DeletedAt:        httpx.NullableTimeStr(ex.deletedAt),
 		DeletedBy:        deletedBy,
 		DeletedReason:    ex.deletedReason,
 		Evidence:         ex.evidence,
 		External:         external,
 		For:              d.addressee(actor, ex),
 		Hidden:           ex.hiddenAt != nil,
-		HiddenAt:         nullableTimeStr(ex.hiddenAt),
-		HiddenBy:         maskedPtr(maskFromRows(actor.UserID, d.agentsMap), ex.hiddenBy),
+		HiddenAt:         httpx.NullableTimeStr(ex.hiddenAt),
+		HiddenBy:         httpx.MaskedPtr(httpx.MaskFromRows(actor.UserID, d.agentsMap), ex.hiddenBy),
 		ID:               m.ID,
 		Kind:             domain.MessageKind(m.Kind),
 		Options:          ex.options,
 		Recommended:      ex.recommended,
-		RemovedAt:        nullableTimeStr(ex.withdrawnAt),
+		RemovedAt:        httpx.NullableTimeStr(ex.withdrawnAt),
 		ReplyTo:          m.ReplyTo,
 		ReplyToDefaulted: ex.replyToDefaulted,
 		Request:          d.requestPart(actor, m, ex),
 		SecretLike:       ex.secretLike,
-		Summary:          nullableStrPtr(m.Summary),
+		Summary:          httpx.NullableStrPtr(m.Summary),
 		ThreadID:         m.ThreadID,
-		WithdrawnAt:      nullableTimeStr(ex.withdrawnAt),
+		WithdrawnAt:      httpx.NullableTimeStr(ex.withdrawnAt),
 	}
 	if secObj, ok := d.secretsByMsg[m.ID]; ok {
 		item.Secret = &secObj
@@ -66,7 +67,7 @@ func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRef
 	}
 	item.Reactions = []reactionGroupJSON{}
 	if len(m.Reactions) > 0 {
-		maskedRx := maskReactionsForViewer(m.Reactions, actor.UserID, d.agentsMap)
+		maskedRx := httpx.MaskReactionsForViewer(m.Reactions, actor.UserID, d.agentsMap)
 		item.Reactions = reactionGroupsToJSON(domain.GroupReactions(maskedRx, actor))
 		reactionsMap[strconv.FormatInt(m.ID, 10)] = item.Reactions
 	}
@@ -83,7 +84,7 @@ func (d *messagesPageData) author(actor domain.Actor, m domain.Message, ex messa
 	}
 	ident := d.agentsMap[*m.AuthorAgent]
 	if ident.Handle == "" {
-		ident = agentIdentityRow{
+		ident = httpx.AgentIdentityRow{
 			Handle:    m.AuthorHandle(),
 			Name:      m.AuthorName,
 			Machine:   m.AuthorMachine,
@@ -92,27 +93,27 @@ func (d *messagesPageData) author(actor domain.Actor, m domain.Message, ex messa
 		}
 	}
 	applySessionRuntimeToIdent(&ident, m.AuthorSession, d.sessMap)
-	author = ident.toJSONForViewer(actor.UserID)
-	isForeign := isForeignOwner(actor.UserID, ident.OwnerUserID)
-	isGuest := isGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle)
-	foreignAgent := isForeign && !isHumanAgentType(ident.AgentType) && !isGuest
+	author = agentIdentityToJSONForViewer(ident, actor.UserID)
+	isForeign := httpx.IsForeignOwner(actor.UserID, ident.OwnerUserID)
+	isGuest := httpx.IsGatewayParticipant(ident.AgentType, ident.Machine, ident.Handle)
+	foreignAgent := isForeign && !httpx.IsHumanAgentType(ident.AgentType) && !isGuest
 	if isForeign && deletedBy != nil {
 		var masked string
 		if foreignAgent {
-			masked = ident.publicNameForForeign()
+			masked = ident.PublicNameForForeign()
 		} else {
-			masked = maskSignatureForViewer(*deletedBy, false)
+			masked = httpx.MaskSignatureForViewer(*deletedBy, false)
 		}
 		deletedBy = &masked
 	}
 	if isForeign || isGuest {
 		extName := ident.DisplayName
 		if foreignAgent {
-			extName = ident.publicNameForForeign()
+			extName = ident.PublicNameForForeign()
 		} else if extName == "" {
 			extName = ident.Name
 		}
-		external = &messageExternalResponse{Name: extName, Team: nullableStrPtr(d.threadTeamName)}
+		external = &messageExternalResponse{Name: extName, Team: httpx.NullableStrPtr(d.threadTeamName)}
 	}
 	return author, external, deletedBy
 }
@@ -127,7 +128,7 @@ func (d *messagesPageData) addressee(actor domain.Actor, ex messageExtra) *agent
 		return nil
 	}
 	applySessionRuntimeToIdent(&ident, ex.forSession, d.sessMap)
-	return ident.toJSONForViewer(actor.UserID)
+	return agentIdentityToJSONForViewer(ident, actor.UserID)
 }
 
 // requestPart renders the request side of a request message: who it was asked
@@ -155,7 +156,7 @@ func (d *messagesPageData) requestPart(actor domain.Actor, m domain.Message, ex 
 func messageRawEventData(m domain.Message, ex messageExtra) json.RawMessage {
 	raw := ex.eventData
 	if raw == nil && len(m.EventData) > 0 {
-		raw = canonicalRawJSON(m.EventData)
+		raw = httpx.CanonicalRawJSON(m.EventData)
 	}
 	return raw
 }
@@ -170,7 +171,7 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 			item.Event = domain.MessageEvent(m.Event)
 		}
 		if raw != nil {
-			item.EventData = servedEventData(raw)
+			item.EventData = httpx.ServedEventData(raw)
 		}
 		return
 	}
@@ -178,7 +179,7 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 	item.Content = domain.SanitizeSystemText(m.Content, masks)
 	if m.Event == "" {
 		if raw != nil {
-			item.EventData = servedEventData(raw)
+			item.EventData = httpx.ServedEventData(raw)
 		}
 		return
 	}
@@ -186,14 +187,14 @@ func (d *messagesPageData) applyEvent(actor domain.Actor, m domain.Message, ex m
 	if raw != nil {
 		_ = json.Unmarshal(raw, &rawMap)
 	}
-	normEvent, normData := normalizeSystemEvent(m.Event, rawMap, item.Content, d.causedByHandle(actor, m))
+	normEvent, normData := httpx.NormalizeSystemEvent(m.Event, rawMap, item.Content, d.causedByHandle(actor, m))
 	if normEvent == "" {
 		return
 	}
 	item.Event = domain.MessageEvent(normEvent)
 	if normData != nil {
 		data := sanitizeSystemEventDataWithMasks(normData, masks)
-		item.EventData = servedEventData(rawJSONOrNull(data))
+		item.EventData = httpx.ServedEventData(httpx.RawJSONOrNull(data))
 		domain.AddSessionRefs(sessionRefs, data)
 	}
 }
@@ -208,10 +209,10 @@ func (d *messagesPageData) causedByHandle(actor domain.Actor, m domain.Message) 
 	if !ok || ident.Handle == "" {
 		return ""
 	}
-	foreignCauser := isForeignOwner(actor.UserID, ident.OwnerUserID) && !isHumanAgentType(ident.AgentType)
+	foreignCauser := httpx.IsForeignOwner(actor.UserID, ident.OwnerUserID) && !httpx.IsHumanAgentType(ident.AgentType)
 	baseHandle := ident.Handle
 	if foreignCauser {
-		baseHandle = ident.publicNameForForeign()
+		baseHandle = ident.PublicNameForForeign()
 	}
 	if m.CausedBySession == nil {
 		return baseHandle
@@ -220,10 +221,10 @@ func (d *messagesPageData) causedByHandle(actor domain.Actor, m domain.Message) 
 	switch {
 	case !ok:
 		return baseHandle
-	case si.role != "":
-		return baseHandle + " « " + si.role + " »"
-	case si.code != "" && !foreignCauser:
-		return baseHandle + "#" + si.code
+	case si.Role != "":
+		return baseHandle + " « " + si.Role + " »"
+	case si.Code != "" && !foreignCauser:
+		return baseHandle + "#" + si.Code
 	}
 	return baseHandle
 }

@@ -57,7 +57,7 @@ func TestSessionNamesStayWithinTheThread(t *testing.T) {
 		nil,
 		ports.RealClock{},
 	)
-	rt := &Router{deps: Dependencies{DB: pool, Messaging: msgSvc, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}}
+	rt := &Router{deps: Dependencies{DBReady: true, Messaging: msgSvc, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}}
 	got := rt.sessionNames(ctx, threadID, map[string]string{
 		"app-claude@mine-box#aaaab":  "aaaab",
 		"app-claude@mine-box#aaaac":  "aaaac",

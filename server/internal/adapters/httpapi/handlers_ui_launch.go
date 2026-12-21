@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -72,7 +73,7 @@ type launchActionJSON struct {
 
 func (rt *Router) queryLaunchOffers(ctx context.Context, userID int64) ([]launchOfferJSON, []launchMachineBlockerJSON, bool, error) {
 	offers := make([]launchOfferJSON, 0)
-	if rt.deps.DB == nil || rt.deps.UI == nil {
+	if !rt.deps.DBReady || rt.deps.UI == nil {
 		return offers, nil, false, nil
 	}
 
@@ -102,8 +103,8 @@ func (rt *Router) queryLaunchOffers(ctx context.Context, userID int64) ([]launch
 			InstallationID:    inst.ID,
 			Machine:           inst.MachineName,
 			Tool:              inst.Tool,
-			Version:           derefStrPtr(entry.Version),
-			Capabilities:      canonicalRawMap(caps),
+			Version:           httpx.DerefStrPtr(entry.Version),
+			Capabilities:      httpx.CanonicalRawMap(caps),
 			Models:            models,
 			RequiresModel:     domain.RequiresKnownModel(inst.Tool),
 			Repositories:      repos,
@@ -148,8 +149,8 @@ func buildLaunchInventoryFilters(choices []ports.LaunchInventoryChoice) (map[int
 	excludedRepos := make(map[int64]map[string]bool)
 	confirmedRepos := make(map[int64][]string)
 	for _, c := range choices {
-		nk := normalizeInventoryKind(c.Kind)
-		ns := normalizeInventoryState(c.State)
+		nk := httpx.NormalizeInventoryKind(c.Kind)
+		ns := httpx.NormalizeInventoryState(c.State)
 		switch nk {
 		case "tool":
 			toolChoices[c.MachineID] = append(toolChoices[c.MachineID], domain.InventoryChoice{Kind: c.Kind, Key: c.Key, State: c.State})
@@ -186,7 +187,7 @@ func attachLaunchRepoSpaces(repos []launchRepoJSON, idx *domain.ProjectIndex, ma
 				AllSpaces: p.AllSpaces,
 			}
 		}
-		repos[i].Spaces = nonNilStrings(set.Keys)
+		repos[i].Spaces = httpx.NonNilStrings(set.Keys)
 		repos[i].AllSpaces = set.AllSpaces
 	}
 }
@@ -204,9 +205,9 @@ func (launchModelJSON) WebContractType() string { return "string | Record<string
 
 func (m launchModelJSON) MarshalJSON() ([]byte, error) {
 	if m.object != nil {
-		return unescapedJSON(m.object), nil
+		return httpx.UnescapedJSON(m.object), nil
 	}
-	return unescapedJSON(m.name), nil
+	return httpx.UnescapedJSON(m.name), nil
 }
 
 func extractLaunchOfferModels(caps map[string]json.RawMessage) []launchModelJSON {
@@ -214,9 +215,9 @@ func extractLaunchOfferModels(caps map[string]json.RawMessage) []launchModelJSON
 	if caps == nil {
 		return out
 	}
-	raw, ok := rawMessageList(caps, "models")
+	raw, ok := httpx.RawMessageList(caps, "models")
 	if !ok {
-		raw, _ = rawMessageList(caps, "modeles")
+		raw, _ = httpx.RawMessageList(caps, "modeles")
 	}
 	for _, item := range raw {
 		var s string
@@ -226,12 +227,12 @@ func extractLaunchOfferModels(caps map[string]json.RawMessage) []launchModelJSON
 			}
 			continue
 		}
-		m := anyToRawMap(item)
+		m := httpx.AnyToRawMap(item)
 		if m == nil {
 			continue
 		}
-		if stringFromRawMap(m, "id") != "" {
-			out = append(out, launchModelJSON{object: canonicalRawMap(m)})
+		if httpx.StringFromRawMap(m, "id") != "" {
+			out = append(out, launchModelJSON{object: httpx.CanonicalRawMap(m)})
 		}
 	}
 	return out
@@ -254,7 +255,7 @@ func extractLaunchOfferRepos(caps map[string]json.RawMessage, confirmed []string
 		}
 		seen[key] = true
 		if name == "" {
-			name = repoBaseName(path)
+			name = httpx.RepoBaseName(path)
 		}
 		if path == "" {
 			path = name
@@ -262,48 +263,48 @@ func extractLaunchOfferRepos(caps map[string]json.RawMessage, confirmed []string
 		out = append(out, launchRepoJSON{Name: name, Path: path})
 	}
 	if caps != nil {
-		raw, ok := rawMessageList(caps, "repositories")
+		raw, ok := httpx.RawMessageList(caps, "repositories")
 		if !ok {
-			raw, _ = rawMessageList(caps, "depots")
+			raw, _ = httpx.RawMessageList(caps, "depots")
 		}
 		for _, item := range raw {
 			var s string
 			if json.Unmarshal(item, &s) == nil {
-				addRepo(repoBaseName(s), s)
+				addRepo(httpx.RepoBaseName(s), s)
 				continue
 			}
-			m := anyToRawMap(item)
+			m := httpx.AnyToRawMap(item)
 			if m == nil {
 				continue
 			}
-			rPath := stringFromRawMap(m, "path", "chemin")
-			rName := stringFromRawMap(m, "name", "nom")
+			rPath := httpx.StringFromRawMap(m, "path", "chemin")
+			rName := httpx.StringFromRawMap(m, "name", "nom")
 			addRepo(rName, rPath)
 		}
 	}
 	for _, p := range confirmed {
-		addRepo(repoBaseName(p), p)
+		addRepo(httpx.RepoBaseName(p), p)
 	}
 	return out
 }
 func (rt *Router) handleUIGetLaunchOffers(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	contextMode, err := rt.contextModeParam(r)
+	contextMode, err := rt.reads().ContextModeParam(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	offers, withoutOffer, hasThread, err := rt.queryLaunchOffers(r.Context(), actor.UserID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	filterLaunchOffersByContext(offers, contextMode, strings.TrimSpace(r.URL.Query().Get("keep_repo")))
-	WriteJSON(w, http.StatusOK, launchOffersResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, launchOffersResponseJSON{
 		Active:               true,
 		Offers:               offers,
 		Unavailable:          []launchUnavailableOfferJSON{},
@@ -315,24 +316,24 @@ func (rt *Router) handleUIGetLaunchOffers(w http.ResponseWriter, r *http.Request
 func (rt *Router) handleUIGetThreadLaunch(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadVisibleThread(r.Context(), actor.UserID, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	offers, withoutOffer, hasThread, err := rt.queryLaunchOffers(r.Context(), actor.UserID)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, launchOffersResponseJSON{
+	httpx.WriteJSON(w, http.StatusOK, launchOffersResponseJSON{
 		Active:               true,
 		Offers:               offers,
 		Unavailable:          []launchUnavailableOfferJSON{},
@@ -344,16 +345,16 @@ func (rt *Router) handleUIGetThreadLaunch(w http.ResponseWriter, r *http.Request
 func (rt *Router) handleUILaunchInThread(w http.ResponseWriter, r *http.Request) {
 	actor, err := rt.requireUIOperator(r)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	threadID, err := parsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if _, err := rt.loadVisibleThread(r.Context(), actor.UserID, threadID); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -375,8 +376,8 @@ func (rt *Router) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 		// still alive for the same thread and role (#1007 C).
 		ConfirmRunning bool `json:"confirm_running"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	if rt.deps.Orchestration != nil {
@@ -390,16 +391,16 @@ func (rt *Router) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 			Brief:            body.Brief,
 			Model:            body.Model,
 			Level:            body.Level,
-			Reasoning:        firstNonEmpty(body.Reasoning, body.Effort),
+			Reasoning:        httpx.FirstNonEmpty(body.Reasoning, body.Effort),
 			Isolation:        body.Isolation,
 			ConfirmExhausted: body.ConfirmExhausted,
 			ConfirmRunning:   body.ConfirmRunning,
 		})
 		if err != nil {
-			WriteError(w, r, rt.deps.Logger, err)
+			httpx.WriteError(w, r, rt.deps.Logger, err)
 			return
 		}
-		WriteJSON(w, http.StatusCreated, launchActionJSON{
+		httpx.WriteJSON(w, http.StatusCreated, launchActionJSON{
 			ID:          res.Action.ID,
 			ActionID:    res.Action.ID,
 			Type:        res.Action.Type,
@@ -409,5 +410,5 @@ func (rt *Router) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 		})
 		return
 	}
-	WriteError(w, r, rt.deps.Logger, fmt.Errorf("orchestration service not configured"))
+	httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("orchestration service not configured"))
 }

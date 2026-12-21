@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -23,22 +24,22 @@ type handoffRequestResponseJSON struct {
 }
 
 func (rt *Router) handleDepositHandoffNote(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
-	sessionID, err := parsePositiveID(r.PathValue("session_id"), "session_id")
+	actor, _ := httpx.ActorFromContext(r.Context())
+	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
 		Note string `json:"note"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	h, act, err := rt.deps.Orchestration.DepositHandoffNote(r.Context(), actor, sessionID, body.Note)
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	line := "Handoff note deposited; successor launch queued."
@@ -53,14 +54,14 @@ func (rt *Router) handleDepositHandoffNote(w http.ResponseWriter, r *http.Reques
 		actJSON := actionToJSON(act)
 		resp.Action = &actJSON
 	}
-	WriteJSON(w, http.StatusOK, resp)
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 func (rt *Router) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
-	actor, _ := ActorFromContext(r.Context())
+	actor, _ := httpx.ActorFromContext(r.Context())
 	sessionID, err := rt.resolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	var body struct {
@@ -79,8 +80,8 @@ func (rt *Router) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
 		TriggerKind      string `json:"trigger_kind"`
 		ApprovedBy       int64  `json:"approved_by"`
 	}
-	if err := DecodeJSON(w, r, &body, defaultMaxJSONBytes); err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	reasoning := strings.TrimSpace(body.Reasoning)
@@ -101,7 +102,7 @@ func (rt *Router) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
 		ApprovedBy:       body.ApprovedBy,
 	})
 	if err != nil {
-		WriteError(w, r, rt.deps.Logger, err)
+		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
 	line := "handoff requested"
@@ -123,5 +124,5 @@ func (rt *Router) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
 		fallbackJSON := levelFallbackToJSON(fallback)
 		out.LevelFallback = &fallbackJSON
 	}
-	WriteJSON(w, http.StatusCreated, out)
+	httpx.WriteJSON(w, http.StatusCreated, out)
 }

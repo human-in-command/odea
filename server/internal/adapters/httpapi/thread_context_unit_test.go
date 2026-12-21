@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -29,25 +30,25 @@ func TestContextModeParamChecksSpaceExistence(t *testing.T) {
 
 	makeReq := func(raw string) *http.Request {
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/threads"+raw, nil)
-		return req.WithContext(context.WithValue(req.Context(), actorContextKey{}, domain.Actor{
+		return req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, domain.Actor{
 			Kind:   domain.ActorOperator,
 			UserID: 42,
 		}))
 	}
 
-	mode, err := rt.contextModeParam(makeReq("?context=work"))
+	mode, err := rt.reads().ContextModeParam(makeReq("?context=work"))
 	if err != nil || mode != "work" {
 		t.Fatalf("contextModeParam(work) = (%q, %v), want (%q, nil)", mode, err, "work")
 	}
 
 	repo.spaceExists = false
-	if _, err := rt.contextModeParam(makeReq("?context=missing")); err == nil {
+	if _, err := rt.reads().ContextModeParam(makeReq("?context=missing")); err == nil {
 		t.Fatalf("expected invalid_field error for missing space")
 	}
 
 	boom := errors.New("boom")
 	repo.spaceExistsErr = boom
-	if _, err := rt.contextModeParam(makeReq("?context=work")); !errors.Is(err, boom) {
+	if _, err := rt.reads().ContextModeParam(makeReq("?context=work")); !errors.Is(err, boom) {
 		t.Fatalf("expected wrapped error %v, got %v", boom, err)
 	}
 }

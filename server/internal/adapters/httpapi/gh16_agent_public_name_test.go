@@ -15,6 +15,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
@@ -60,7 +61,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		Version:          "test-gh16",
 		Clock:            clk,
 		Logger:           slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		DB:               pool,
+		DBReady:          true,
 		Auth:             authSvc,
 		Enrollment:       enrSvc,
 		Machines:         machSvc,
@@ -122,7 +123,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO ui_sessions (token_hash, user_id, created_at, expires_at)
 			VALUES ($1, $2, $3, $4)
-		`, app.SHA256Hex(rawTok), uid, now, now.Add(24*time.Hour)); err != nil {
+		`, shared.SHA256Hex(rawTok), uid, now, now.Add(24*time.Hour)); err != nil {
 			t.Fatalf("seed ui_session %s: %v", login, err)
 		}
 		return uid, map[string]string{
@@ -161,7 +162,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO machine_tokens (machine_id, token_hash, issued_at, issued_via)
 			VALUES ($1, $2, $3, 'bootstrap')
-		`, mid, app.SHA256Hex(rawTok), now); err != nil {
+		`, mid, shared.SHA256Hex(rawTok), now); err != nil {
 			t.Fatalf("seed token %s: %v", name, err)
 		}
 		return mid

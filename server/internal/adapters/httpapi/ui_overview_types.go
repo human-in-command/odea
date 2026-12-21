@@ -3,6 +3,7 @@ package httpapi
 import (
 	"strings"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
@@ -76,7 +77,7 @@ type uiOverviewSession struct {
 	Name             string                     `json:"name"`
 	Presence         *string                    `json:"presence"`
 	PresenceNote     *string                    `json:"presence_note"`
-	Metrics          sessionMetricsView         `json:"metrics"`
+	Metrics          httpx.SessionMetricsView   `json:"metrics"`
 	Model            *string                    `json:"model"`
 	Effort           *string                    `json:"effort"`
 	Level            *domain.CognitiveLevel     `json:"level"`
@@ -93,7 +94,7 @@ type uiOverviewSession struct {
 	ColorHex         *string                    `json:"color_hex"`
 	Liaisons         []uiOverviewSessionLiaison `json:"liaisons"`
 	State            domain.SessionState        `json:"state"`
-	Answer           *sessionAnswerView         `json:"answer"`
+	Answer           *httpx.SessionAnswerView   `json:"answer"`
 	Hibernated       bool                       `json:"hibernated"`
 	HibernatedAt     *string                    `json:"hibernated_at"`
 	DeliveryBlocked  *string                    `json:"delivery_blocked"`
@@ -198,12 +199,12 @@ type uiOverviewHumanMemberRef struct {
 
 // uiOverviewHumanParticipant is one of `threads[].human_participants`.
 type uiOverviewHumanParticipant struct {
-	UserID      int64           `json:"user_id"`
-	AgentType   string          `json:"agent_type"`
-	DisplayName string          `json:"display_name"`
-	IsMe        bool            `json:"is_me"`
-	Messages    int             `json:"messages"`
-	Presence    *uiUserPresence `json:"presence"`
+	UserID      int64                 `json:"user_id"`
+	AgentType   string                `json:"agent_type"`
+	DisplayName string                `json:"display_name"`
+	IsMe        bool                  `json:"is_me"`
+	Messages    int                   `json:"messages"`
+	Presence    *httpx.UiUserPresence `json:"presence"`
 }
 
 // uiOverviewThreadSharing is the `sharing` block of a team thread (null otherwise).
@@ -367,13 +368,13 @@ type uiOverviewTeamAgent struct {
 
 // uiOverviewTeamMember is one of `teams[].members`.
 type uiOverviewTeamMember struct {
-	UserID            int64           `json:"user_id"`
-	DisplayName       string          `json:"display_name"`
-	HasMachine        bool            `json:"has_machine"`
-	IsMe              bool            `json:"is_me"`
-	Presence          *uiUserPresence `json:"presence"`
-	LastMessageAt     *string         `json:"last_message_at"`
-	LastMessageSinceS *int64          `json:"last_message_since_s"`
+	UserID            int64                 `json:"user_id"`
+	DisplayName       string                `json:"display_name"`
+	HasMachine        bool                  `json:"has_machine"`
+	IsMe              bool                  `json:"is_me"`
+	Presence          *httpx.UiUserPresence `json:"presence"`
+	LastMessageAt     *string               `json:"last_message_at"`
+	LastMessageSinceS *int64                `json:"last_message_since_s"`
 }
 
 // uiOverviewSharedThread is one of `teams[].shared_threads`.

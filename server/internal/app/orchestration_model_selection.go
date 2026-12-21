@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -94,7 +95,7 @@ func (s *OrchestrationService) modelSelectionSessionCounts(ctx context.Context, 
 	}
 	presences := s.GetSessionPresences(ctx, ids)
 	for _, os := range openSessions {
-		tool := inferSessionTool(os.Adapter, os.AgentType)
+		tool := domain.InferSessionTool(os.Adapter, os.AgentType)
 		prov := domain.ToolInstallationsProviderOnMachine(tool, os.MachineID, installations, accounts)
 		if prov == "" {
 			prov = domain.ProviderOfTool(tool)
@@ -178,7 +179,7 @@ func declaredModelCatalogFunc(installations []domain.Installation) func(tool, mo
 		if len(declared) == 0 {
 			return false
 		}
-		_, ok := matchDeclaredModel(declared, modelID)
+		_, ok := shared.MatchDeclaredModel(declared, modelID)
 		return ok
 	}
 }

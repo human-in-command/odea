@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -53,7 +54,7 @@ func (rt *Router) loadRecentHumanMessages(ctx context.Context, threadID, userID 
 
 // appendPageHumanMessages adds the messages of the page written by a human
 // agent that the recent messages did not already hold.
-func appendPageHumanMessages(humanMsgs []ports.HumanMessageRef, items []domain.Message, agentsMap map[int64]agentIdentityRow) []ports.HumanMessageRef {
+func appendPageHumanMessages(humanMsgs []ports.HumanMessageRef, items []domain.Message, agentsMap map[int64]httpx.AgentIdentityRow) []ports.HumanMessageRef {
 	seen := make(map[int64]struct{}, len(humanMsgs))
 	for _, hm := range humanMsgs {
 		seen[hm.ID] = struct{}{}
@@ -107,10 +108,10 @@ func (rt *Router) loadRecipientBoxes(ctx context.Context, threadID, authorID int
 	for i, br := range boxes {
 		sids[i] = br.sessionID
 	}
-	presences := rt.deps.Orchestration.GetSessionPresences(ctx, sids)
+	presences := httpx.GetSessionPresences(ctx, rt.deps.Ephemeral, sids)
 	for i := range boxes {
 		if p, ok := presences[boxes[i].sessionID]; ok {
-			_, boxes[i].busy = buildSessionActivityView(time.Now().UTC(), nil, &p, nil)
+			_, boxes[i].busy = httpx.BuildSessionActivityView(time.Now().UTC(), nil, &p, nil)
 		}
 	}
 	return boxes
