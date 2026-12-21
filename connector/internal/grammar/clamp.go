@@ -8,7 +8,7 @@ import "fmt"
 // and the warning says so. The lengths are those of the text as sent, never
 // shorter than those Odea measures after trimming: the check is never wider
 // than its own.
-func clamp(cmd *Command, args map[string]argValue) ([]string, error) {
+func clamp(cmd *Command, args Args) ([]string, error) {
 	excess := func(shows string, max, n int) error {
 		return usage(cmd.Name, "%s: %d characters at most (got %d)", shows, max, n)
 	}
@@ -40,7 +40,7 @@ func clamp(cmd *Command, args map[string]argValue) ([]string, error) {
 			return nil, excess(o.last(), o.Max, pyLen(v.str))
 		}
 		origLen := pyLen(v.str)
-		args[o.Name] = argValue{kind: kindString, str: string([]rune(v.str)[:o.Max-1]) + "…"}
+		args[o.Name] = ArgValue{kind: kindString, str: string([]rune(v.str)[:o.Max-1]) + "…"}
 		warn = append(warn, fmt.Sprintf("%s cut to %d characters (got %d); the detail stays in the text",
 			o.last(), o.Max, origLen))
 	}

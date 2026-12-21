@@ -623,7 +623,7 @@ func TestTypedRequestBodyPresence(t *testing.T) {
 			return pyjson.O("id", int64(7), "title", "Note"), nil
 		}
 	}, &local.Identification{SessionID: 42}, nil)
-	if _, err := gDirect.deposit(A{"thread": "42", "title": "Note"}, nil); err != nil {
+	if _, err := gDirect.deposit(A{"thread": grammar.Str("42"), "title": grammar.Str("Note")}, nil); err != nil {
 		t.Fatalf("deposit failed: %v", err)
 	}
 	depBody := (*seen)[0].Body
@@ -634,7 +634,7 @@ func TestTypedRequestBodyPresence(t *testing.T) {
 		t.Errorf("expected display omitted when unset, got %+v", depBody)
 	}
 
-	if _, err := gDirect.docEdit(A{"choices": "none", "caption": []any{""}}, []string{"42", "7"}, nil); err != nil {
+	if _, err := gDirect.docEdit(A{"choices": grammar.Str("none"), "caption": grammar.StrList("")}, []string{"42", "7"}, nil); err != nil {
 		t.Fatalf("doc edit failed: %v", err)
 	}
 	var patchBody map[string]any

@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"testing"
 
 	"odea/connector/internal/pyjson"
@@ -16,10 +17,9 @@ func TestRejectEntry(t *testing.T) {
 	)
 	g, seenSet := fakeOperations(rep, nil)
 	out, err := Table["reject-join"](g, A{
-		"thread": int64(42),
-		"target": "assistant-gemini@host",
-		"reason": "Fil perso de Emma",
-	}, nil)
+		"thread": grammar.Int64(42),
+		"target": grammar.Str("assistant-gemini@host"),
+		"reason": grammar.Str("Fil perso de Emma")}, nil)
 	if err != nil {
 		t.Fatalf("erreur inattendue : %v", err)
 	}

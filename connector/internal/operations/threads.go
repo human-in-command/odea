@@ -19,43 +19,43 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 	// the text received on input becomes the first message of the thread —
 	// except "for others": without participation, the server would refuse it
 	// (403 non_participant); better say so before opening.
-	if a.b("without_me") && text != nil && local.StripPy(*text) != "" {
+	if a.Bool("without_me") && text != nil && local.StripPy(*text) != "" {
 		return Output{}, usage("--without-me opens the thread without entering it: the text cannot be posted there",
 			"open without the text, then ask to enter: odea request-join <thread> <reason>")
 	}
 	body := threadOpenRequest{
 		Type:         "closed",
-		Subject:      a.s("subject"),
-		Participants: extractArgStringList(a.v("with")),
-		WithoutMe:    a.b("without_me"),
+		Subject:      a.String("subject"),
+		Participants: extractArgStringList(a.Any("with")),
+		WithoutMe:    a.Bool("without_me"),
 	}
-	if a.b("goal") {
-		goal := a.s("goal")
+	if a.Bool("goal") {
+		goal := a.String("goal")
 		body.Goal = &goal
 	}
 	// Without --acces, the server decides (open).
-	if a.b("access") {
-		acc := a.s("access")
+	if a.Bool("access") {
+		acc := a.String("access")
 		body.Access = &acc
 	}
-	docIDs, err := parseDocIDList(a.v("doc"))
+	docIDs, err := parseDocIDList(a.Any("doc"))
 	if err != nil {
 		return Output{}, err
 	}
-	if a.b("readonly") && len(docIDs) == 0 {
+	if a.Bool("readonly") && len(docIDs) == 0 {
 		return Output{}, usage("--readonly requires at least one --doc",
 			"odea open \"<subject>\" --with <address> --doc <id> --readonly")
 	}
 	if len(docIDs) > 0 {
 		body.DocIDs = docIDs
-		body.DocReadonly = a.b("readonly")
+		body.DocReadonly = a.Bool("readonly")
 	}
 	t, raw, err := sendingTyped[threadOpenResponse](g, "POST", "/api/v3/threads", body)
 	if err != nil {
 		return Output{}, err
 	}
 	lines := []string{"ok thread " + threadRef(t.ID.String(), t.Subject.Val)}
-	if a.b("without_me") {
+	if a.Bool("without_me") {
 		lines = append(lines, "  opened for others: you are not in it; you keep the right to close it (odea close "+t.ID.String()+" <conclusion>)")
 	}
 	if t.Hint.Val != "" {
@@ -91,17 +91,17 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 func (g *Operations) invite(a A, _ *string) (Output, error) {
 	// Why you bring them in: the line names the inviter and says the reason.
 	// An agent must give one; a person never has to.
-	because := a.s("because")
+	because := a.String("because")
 	if g.sid > 0 && because == "" {
 		return Output{}, usage("a reason is required: say in one line why you bring someone into this thread",
-			"odea invite "+a.s("thread")+" <addresses> --because \"why you bring them in, 200 characters at most\"")
+			"odea invite "+a.String("thread")+" <addresses> --because \"why you bring them in, 200 characters at most\"")
 	}
 	var lines []string
 	raws := []any{}
 	code := grammar.OK
-	for _, address := range extractArgStringList(a.v("addresses")) {
-		rawResp, err := g.callTyped("POST", "/api/v3/threads/"+a.s("thread")+"/participants",
-			inviteRequest{Agent: address, History: !a.b("no_history"), Reason: because})
+	for _, address := range extractArgStringList(a.Any("addresses")) {
+		rawResp, err := g.callTyped("POST", "/api/v3/threads/"+a.String("thread")+"/participants",
+			inviteRequest{Agent: address, History: !a.Bool("no_history"), Reason: because})
 		if err != nil {
 			if refusal, ok := err.(*api.Refusal); ok {
 				lines = append(lines, address+" : "+AgoraRefusal(refusal))
@@ -124,15 +124,15 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 				name = got
 			}
 		}
-		line := "ok " + name + " joins thread " + a.s("thread")
+		line := "ok " + name + " joins thread " + a.String("thread")
 		pending := r.PendingInvitation.Val || r.Pending.Val
 		// The server answers added=false (HTTP 200, not 201) when the
 		// participant is already in the thread. A pending offline invitation
 		// also carries added=false, so it keeps the waiting wording below.
 		if r.Added.Set && !r.Added.Val && !pending {
-			line = "ok " + name + " is already in thread " + a.s("thread")
+			line = "ok " + name + " is already in thread " + a.String("thread")
 		} else {
-			if a.b("no_history") {
+			if a.Bool("no_history") {
 				line += " (without the history)"
 			}
 			if pending {
@@ -148,46 +148,46 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) remove(a A, _ *string) (Output, error) {
-	r, raw, err := sendingTyped[removeResponse](g, "POST", "/api/v3/threads/"+a.s("thread")+"/participants/removal", removeRequest{Agent: a.s("address")})
+	r, raw, err := sendingTyped[removeResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/participants/removal", removeRequest{Agent: a.String("address")})
 	if err != nil {
 		return Output{}, err
 	}
 	removed := r.Removed.Val
 	if removed == "" {
-		removed = a.s("address")
+		removed = a.String("address")
 	}
-	return Output{Text: "ok " + removed + " removed from thread " + a.s("thread"), Raw: raw}, nil
+	return Output{Text: "ok " + removed + " removed from thread " + a.String("thread"), Raw: raw}, nil
 }
 
 // join: enter a free thread, saying why — the reason shows in the thread, on
 // the line that says you came on your own. An agent must give one; a person
 // never has to.
 func (g *Operations) join(a A, _ *string) (Output, error) {
-	reason := a.s("reason")
+	reason := a.String("reason")
 	if g.sid > 0 && reason == "" {
 		return Output{}, usage("a reason is required: say in one line why you enter",
-			"odea join "+a.s("thread")+" \"why you enter, 200 characters at most\"")
+			"odea join "+a.String("thread")+" \"why you enter, 200 characters at most\"")
 	}
-	_, raw, err := sendingTyped[struct{}](g, "POST", "/api/v3/threads/"+a.s("thread")+"/join", reasonRequest{Reason: reason})
+	_, raw, err := sendingTyped[struct{}](g, "POST", "/api/v3/threads/"+a.String("thread")+"/join", reasonRequest{Reason: reason})
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok thread " + a.s("thread") + " joined (with the history)", Raw: raw}, nil
+	return Output{Text: "ok thread " + a.String("thread") + " joined (with the history)", Raw: raw}, nil
 }
 
 func (g *Operations) askEntry(a A, _ *string) (Output, error) {
-	r, raw, err := sendingTyped[askEntryResponse](g, "POST", "/api/v3/threads/"+a.s("thread")+"/join-requests", reasonRequest{Reason: a.s("reason")})
+	r, raw, err := sendingTyped[askEntryResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/join-requests", reasonRequest{Reason: a.String("reason")})
 	if err != nil {
 		return Output{}, err
 	}
 	// An open thread has no entry request, one joins it.
 	if r.Free.Val {
-		return Output{Text: "ok thread " + a.s("thread") + " is open: no request to make, join it directly: odea join " + a.s("thread") + " \"why you enter\"", Raw: raw}, nil
+		return Output{Text: "ok thread " + a.String("thread") + " is open: no request to make, join it directly: odea join " + a.String("thread") + " \"why you enter\"", Raw: raw}, nil
 	}
 	// The request goes to the creator alone (`channel`); an older server
 	// notified the participants.
 	if r.Channel.Val != "" {
-		t := "ok entry request for thread " + a.s("thread") + ": "
+		t := "ok entry request for thread " + a.String("thread") + ": "
 		var names jsonStrList
 		_ = json.Unmarshal(r.Warned, &names)
 		who := "its creator"
@@ -201,7 +201,7 @@ func (g *Operations) askEntry(a A, _ *string) (Output, error) {
 		}
 		return Output{Text: t + " ; they invite you or not", Raw: raw}, nil
 	}
-	t := "ok entry request for thread " + a.s("thread")
+	t := "ok entry request for thread " + a.String("thread")
 	if count := warnedCountText(r.Warned); count != "" {
 		t += ": " + count + " participant(s) notified"
 	}
@@ -228,14 +228,14 @@ func warnedCountText(raw json.RawMessage) string {
 
 func (g *Operations) rejectEntry(a A, _ *string) (Output, error) {
 	body := rejectEntryRequest{
-		Target: a.s("target"),
-		Reason: a.s("reason"),
+		Target: a.String("target"),
+		Reason: a.String("reason"),
 	}
-	r, raw, err := sendingTyped[rejectEntryResponse](g, "POST", "/api/v3/threads/"+a.s("thread")+"/reject-join", body)
+	r, raw, err := sendingTyped[rejectEntryResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/reject-join", body)
 	if err != nil {
 		return Output{}, err
 	}
-	t := "ok entry request rejected · thread " + a.s("thread")
+	t := "ok entry request rejected · thread " + a.String("thread")
 	if r.Warned.Val != "" {
 		t += " · " + r.Warned.Val + " notified"
 	}
@@ -243,8 +243,8 @@ func (g *Operations) rejectEntry(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) shut(a A, _ *string) (Output, error) {
-	rawResp, err := g.callTyped("POST", "/api/v3/threads/"+a.s("thread")+"/close",
-		closeThreadRequest{Conclusion: a.s("conclusion"), Confirm: a.b("confirm")})
+	rawResp, err := g.callTyped("POST", "/api/v3/threads/"+a.String("thread")+"/close",
+		closeThreadRequest{Conclusion: a.String("conclusion"), Confirm: a.Bool("confirm")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -252,43 +252,43 @@ func (g *Operations) shut(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok thread " + threadRef(a.s("thread"), r.Subject.Val) + " closed", Raw: raw}, nil
+	return Output{Text: "ok thread " + threadRef(a.String("thread"), r.Subject.Val) + " closed", Raw: raw}, nil
 }
 
 func (g *Operations) reopen(a A, _ *string) (Output, error) {
-	r, raw, err := sendingTyped[threadSubjectResponse](g, "POST", "/api/v3/threads/"+a.s("thread")+"/reopen", reasonRequest{Reason: a.s("reason")})
+	r, raw, err := sendingTyped[threadSubjectResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/reopen", reasonRequest{Reason: a.String("reason")})
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok thread " + threadRef(a.s("thread"), r.Subject.Val) + " reopened", Raw: raw}, nil
+	return Output{Text: "ok thread " + threadRef(a.String("thread"), r.Subject.Val) + " reopened", Raw: raw}, nil
 }
 
 func (g *Operations) rename(a A, _ *string) (Output, error) {
-	r, raw, err := sendingTyped[threadSubjectResponse](g, "PATCH", "/api/v3/threads/"+a.s("thread"), renameThreadRequest{Subject: a.s("subject")})
+	r, raw, err := sendingTyped[threadSubjectResponse](g, "PATCH", "/api/v3/threads/"+a.String("thread"), renameThreadRequest{Subject: a.String("subject")})
 	if err != nil {
 		return Output{}, err
 	}
 	subj := r.Subject.Val
 	if subj == "" {
-		subj = a.s("subject")
+		subj = a.String("subject")
 	}
-	return Output{Text: "ok thread " + threadRef(a.s("thread"), subj), Raw: raw}, nil
+	return Output{Text: "ok thread " + threadRef(a.String("thread"), subj), Raw: raw}, nil
 }
 
 // access: set the access of a thread, open or invitation — the creator; a
 // line of the thread says it.
 func (g *Operations) access(a A, _ *string) (Output, error) {
-	r, raw, err := sendingTyped[accessThreadResponse](g, "PUT", "/api/v3/threads/"+a.s("thread")+"/access", accessThreadRequest{Access: a.s("access")})
+	r, raw, err := sendingTyped[accessThreadResponse](g, "PUT", "/api/v3/threads/"+a.String("thread")+"/access", accessThreadRequest{Access: a.String("access")})
 	if err != nil {
 		return Output{}, err
 	}
 	if !r.Changed.Val {
-		return Output{Text: "ok thread " + a.s("thread") + ": already " + a.s("access"), Raw: raw}, nil
+		return Output{Text: "ok thread " + a.String("thread") + ": already " + a.String("access"), Raw: raw}, nil
 	}
-	if a.s("access") == "free" {
-		return Output{Text: "ok thread " + a.s("thread") + " set open: any agent of the account can join it (odea join " + a.s("thread") + " \"why you enter\")", Raw: raw}, nil
+	if a.String("access") == "free" {
+		return Output{Text: "ok thread " + a.String("thread") + " set open: any agent of the account can join it (odea join " + a.String("thread") + " \"why you enter\")", Raw: raw}, nil
 	}
-	return Output{Text: "ok thread " + a.s("thread") + " set to invitation", Raw: raw}, nil
+	return Output{Text: "ok thread " + a.String("thread") + " set to invitation", Raw: raw}, nil
 }
 
 // leave: leave a thread (mute is removed) — the session (it alone, not the
@@ -297,11 +297,11 @@ func (g *Operations) access(a A, _ *string) (Output, error) {
 // creation. The reason is mandatory (the grammar requires it), it is
 // displayed in the thread.
 func (g *Operations) leave(a A, _ *string) (Output, error) {
-	r, raw, err := sendingTyped[leaveThreadResponse](g, "POST", "/api/v3/threads/"+a.s("thread")+"/leave", reasonRequest{Reason: a.s("reason")})
+	r, raw, err := sendingTyped[leaveThreadResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/leave", reasonRequest{Reason: a.String("reason")})
 	if err != nil {
 		return Output{}, err
 	}
-	t := "ok thread " + a.s("thread") + " left (you can be invited again)"
+	t := "ok thread " + a.String("thread") + " left (you can be invited again)"
 	// The line of your agent (before v15) left with you: the other sessions
 	// that participated through it leave too.
 	if len(r.CarriedAway) > 0 {
@@ -324,7 +324,7 @@ func (g *Operations) leave(a A, _ *string) (Output, error) {
 // object any more. It no longer leaves the thread in place of `quitter`,
 // which asks for a reason it does not have — it refers to it.
 func (g *Operations) mute(a A, _ *string) (Output, error) {
-	if a.b("lift") {
+	if a.Bool("lift") {
 		return Output{}, usage("mute no longer exists, there is nothing to lift",
 			"to come back into a thread you left, be invited again: odea request-join <thread> <reason>")
 	}
@@ -333,12 +333,12 @@ func (g *Operations) mute(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) goal(a A, _ *string) (Output, error) {
-	if a.b("confirm") {
-		if a.b("goal") {
+	if a.Bool("confirm") {
+		if a.Bool("goal") {
 			return Output{}, usage("cannot combine <goal> with --confirm",
 				"odea goal <thread> --confirm  OR  odea goal <thread> \"<goal>\"")
 		}
-		rawResp, err := g.call("POST", "/api/v3/threads/"+a.s("thread")+"/goal/confirm", nil)
+		rawResp, err := g.call("POST", "/api/v3/threads/"+a.String("thread")+"/goal/confirm", nil)
 		if err != nil {
 			return Output{}, err
 		}
@@ -346,30 +346,30 @@ func (g *Operations) goal(a A, _ *string) (Output, error) {
 		if err != nil {
 			return Output{}, err
 		}
-		line := "ok goal of thread " + threadRef(a.s("thread"), r.Subject.Val) + " confirmed"
+		line := "ok goal of thread " + threadRef(a.String("thread"), r.Subject.Val) + " confirmed"
 		if r.Goal.Val != "" {
 			line += ": \"" + OneLine(r.Goal.Val, 200) + "\""
 		}
 		return Output{Text: line, Raw: raw}, nil
 	}
-	if !a.b("goal") {
+	if !a.Bool("goal") {
 		return Output{}, usage("<goal> is missing (or pass --confirm to confirm the current goal)",
 			"odea goal <thread> \"<goal>\"  OR  odea goal <thread> --confirm")
 	}
-	r, raw, err := sendingTyped[goalResponse](g, "PUT", "/api/v3/threads/"+a.s("thread")+"/goal", goalSetRequest{Goal: a.s("goal")})
+	r, raw, err := sendingTyped[goalResponse](g, "PUT", "/api/v3/threads/"+a.String("thread")+"/goal", goalSetRequest{Goal: a.String("goal")})
 	if err != nil {
 		return Output{}, err
 	}
 	shownText := r.Goal.Val
 	if shownText == "" {
-		shownText = a.s("goal")
+		shownText = a.String("goal")
 	}
 	shown := OneLine(shownText, 200)
 	var lines []string
 	if r.Confirmed.Val {
-		lines = []string{"ok goal of thread " + threadRef(a.s("thread"), r.Subject.Val) + " confirmed: \"" + shown + "\""}
+		lines = []string{"ok goal of thread " + threadRef(a.String("thread"), r.Subject.Val) + " confirmed: \"" + shown + "\""}
 	} else {
-		lines = []string{"ok goal of thread " + threadRef(a.s("thread"), r.Subject.Val) + ": \"" + shown + "\""}
+		lines = []string{"ok goal of thread " + threadRef(a.String("thread"), r.Subject.Val) + ": \"" + shown + "\""}
 	}
 	if r.Hint.Val != "" {
 		lines = append(lines, "  hint: "+OneLine(r.Hint.Val, 300))
@@ -378,7 +378,7 @@ func (g *Operations) goal(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) decisions(a A, _ *string) (Output, error) {
-	rawResp, err := g.call("GET", "/api/v3/threads/"+a.s("thread")+"/decisions"+Q(Param{"limit", 200}), nil)
+	rawResp, err := g.call("GET", "/api/v3/threads/"+a.String("thread")+"/decisions"+Q(Param{"limit", 200}), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -412,28 +412,28 @@ func (g *Operations) decisions(a A, _ *string) (Output, error) {
 
 func (g *Operations) decide(a A, _ *string) (Output, error) {
 	body := decideRequest{
-		Text:        a.s("text"),
-		SaidByHuman: a.b("said_by_human"),
+		Text:        a.String("text"),
+		SaidByHuman: a.Bool("said_by_human"),
 	}
 	// The human named by their address (it counts as "dit par l'humain").
-	if a.v("said_by") != nil {
-		sb := a.s("said_by")
+	if a.Any("said_by") != nil {
+		sb := a.String("said_by")
 		body.SaidBy = &sb
 		body.SaidByHuman = true
 	}
-	if a.v("message") != nil {
-		body.MessageID = strictArgInt64Ptr(a.v("message"))
+	if a.Any("message") != nil {
+		body.MessageID = strictArgInt64Ptr(a.Any("message"))
 	}
-	r, raw, err := sendingTyped[idResponse](g, "POST", "/api/v3/threads/"+a.s("thread")+"/decisions", body)
+	r, raw, err := sendingTyped[idResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/decisions", body)
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok decision #" + r.ID.String() + " · thread " + a.s("thread"), Raw: raw}, nil
+	return Output{Text: "ok decision #" + r.ID.String() + " · thread " + a.String("thread"), Raw: raw}, nil
 }
 
 func (g *Operations) mandate(a A, _ *string) (Output, error) {
-	rawResp, err := g.callTyped("POST", "/api/v3/threads/"+a.s("thread")+"/mandate",
-		mandateRequest{HumanSpokeAt: HumanTime(a.s("human")), Line: a.s("line")})
+	rawResp, err := g.callTyped("POST", "/api/v3/threads/"+a.String("thread")+"/mandate",
+		mandateRequest{HumanSpokeAt: HumanTime(a.String("human")), Line: a.String("line")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -441,7 +441,7 @@ func (g *Operations) mandate(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok mandate of thread " + a.s("thread") + " taken", Raw: raw}, nil
+	return Output{Text: "ok mandate of thread " + a.String("thread") + " taken", Raw: raw}, nil
 }
 
 // -- wake-ups --
@@ -451,60 +451,60 @@ func (g *Operations) mandate(a A, _ *string) (Output, error) {
 // field) — the connector reads none of them. Checked here before sending: one first due time and only one, and
 // the end of a periodic wake-up.
 func (g *Operations) wakeup(a A, _ *string) (Output, error) {
-	body := wakeupCreateRequest{Body: a.s("text")}
-	every := a.s("each") != ""
+	body := wakeupCreateRequest{Body: a.String("text")}
+	every := a.String("each") != ""
 	n := 0
-	if v := a.s("in"); v != "" {
+	if v := a.String("in"); v != "" {
 		body.In = v
 		n++
 	}
-	if v := a.s("to"); v != "" {
+	if v := a.String("to"); v != "" {
 		body.To = v
 		n++
 	}
-	if v := a.s("at"); v != "" {
+	if v := a.String("at"); v != "" {
 		body.At = v
 		n++
 	}
 	if every {
 		// "each <days>" is said with the time, --to, and nothing else for the
 		// first due time.
-		if a.s("to") == "" || n != 1 {
+		if a.String("to") == "" || n != 1 {
 			return Output{}, usage("\"each\" goes with the time: --to 09:00, without --in nor --at",
 				"--each lun,jeu --to 09:00 --times 8 (Paris time)")
 		}
-		if a.s("every") != "" {
+		if a.String("every") != "" {
 			return Output{}, usage("--every and --each exclude each other",
 				"every N minutes or hours, or each day of the week at a time")
 		}
-		body.Every = a.s("each")
+		body.Every = a.String("each")
 	} else if n != 1 {
 		return Output{}, usage("a first due time is needed, and only one",
 			"--in 30m, --to 14:00 or --at \"09/10 14:00\" (Paris time)")
 	}
-	repeated := every || a.s("every") != ""
-	if a.s("every") != "" {
-		body.EveryInterval = a.s("every")
+	repeated := every || a.String("every") != ""
+	if a.String("every") != "" {
+		body.EveryInterval = a.String("every")
 	}
-	if a.s("until") != "" && a.v("times") != nil {
+	if a.String("until") != "" && a.Any("times") != nil {
 		return Output{}, usage("one end, not two: --until or --times",
 			"--until 18:00 (a date) or --times 8 (a number of occurrences)")
 	}
-	if repeated && a.s("until") == "" && a.v("times") == nil {
+	if repeated && a.String("until") == "" && a.Any("times") == nil {
 		return Output{}, usage("a periodic wake-up has an end",
 			"--until 18:00, 09/10, 3h or 2d, or --times 8: as far as needed")
 	}
-	if !repeated && a.v("times") != nil {
+	if !repeated && a.Any("times") != nil {
 		return Output{}, usage("--times asks for a repetition",
 			"add --every 20m or --each lun --to 09:00, or remove --times")
 	}
-	if a.s("until") != "" {
-		body.Until = a.s("until")
+	if a.String("until") != "" {
+		body.Until = a.String("until")
 	}
-	if a.v("times") != nil {
-		body.Times = strictArgInt64Ptr(a.v("times"))
+	if a.Any("times") != nil {
+		body.Times = strictArgInt64Ptr(a.Any("times"))
 	}
-	r, raw, err := sendingTyped[wakeupCreateResponse](g, "POST", "/api/v3/threads/"+a.s("thread")+"/wakeups", body)
+	r, raw, err := sendingTyped[wakeupCreateResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/wakeups", body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -530,8 +530,8 @@ func WakeupLine(r wakeupItem) string {
 }
 
 func (g *Operations) wakes(a A, _ *string) (Output, error) {
-	path := "/api/v3/threads/" + a.s("thread") + "/wakeups"
-	if a.b("all") {
+	path := "/api/v3/threads/" + a.String("thread") + "/wakeups"
+	if a.Bool("all") {
 		path += Q(Param{"all", "true"})
 	}
 	r, raw, err := getTyped[wakesListResponse](g, path)
@@ -544,13 +544,13 @@ func (g *Operations) wakes(a A, _ *string) (Output, error) {
 	}
 	t := attached(lines)
 	if t == "" {
-		t = "no active wake-up in thread " + a.s("thread")
+		t = "no active wake-up in thread " + a.String("thread")
 	}
 	return Output{Text: t, Raw: raw}, nil
 }
 
 func (g *Operations) removeWake(a A, _ *string) (Output, error) {
-	rawResp, err := g.call("DELETE", "/api/v3/threads/"+a.s("thread")+"/wakeups/"+a.s("n"), nil)
+	rawResp, err := g.call("DELETE", "/api/v3/threads/"+a.String("thread")+"/wakeups/"+a.String("n"), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -558,5 +558,5 @@ func (g *Operations) removeWake(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: "ok wake-up " + a.s("n") + " of thread " + a.s("thread") + " removed", Raw: raw}, nil
+	return Output{Text: "ok wake-up " + a.String("n") + " of thread " + a.String("thread") + " removed", Raw: raw}, nil
 }

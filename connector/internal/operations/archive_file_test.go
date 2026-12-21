@@ -13,7 +13,7 @@ import (
 
 func TestArchiveFileAttachment(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "nom", "rapport.docx", "deja", false), nil)
-	output, err := g.archiveFile(A{"thread": int64(88), "kind": "attachment", "n": int64(13)}, nil)
+	output, err := g.archiveFile(A{"thread": grammar.Int64(88), "kind": grammar.Str("attachment"), "n": grammar.Int64(13)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestArchiveFileAttachment(t *testing.T) {
 
 func TestRestoreFileAttachmentAlready(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "nom", "rapport.docx", "deja", true), nil)
-	output, err := g.restoreFile(A{"thread": int64(88), "kind": "attachment", "n": int64(13)}, nil)
+	output, err := g.restoreFile(A{"thread": grammar.Int64(88), "kind": grammar.Str("attachment"), "n": grammar.Int64(13)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestRestoreFileAttachmentAlready(t *testing.T) {
 
 func TestArchiveFileDocument(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("id", int64(41), "title", "Compte rendu"), nil)
-	output, err := g.archiveFile(A{"thread": int64(88), "kind": "document", "n": int64(41)}, nil)
+	output, err := g.archiveFile(A{"thread": grammar.Int64(88), "kind": grammar.Str("document"), "n": grammar.Int64(41)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestArchiveFileDocument(t *testing.T) {
 
 func TestDeleteFileArchived(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "nom", "rapport.docx"), nil)
-	if _, err := Table["delete-file"](g, A{"thread": int64(88), "kind": "attachment", "n": int64(13)}, nil); err != nil {
+	if _, err := Table["delete-file"](g, A{"thread": grammar.Int64(88), "kind": grammar.Str("attachment"), "n": grammar.Int64(13)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, v := range *seenSet {
@@ -70,7 +70,7 @@ func TestDeleteFileArchived(t *testing.T) {
 
 func TestArchiveFileServerRefusal(t *testing.T) {
 	g, _ := fakeOperations(nil, errTest("pas_deposant"))
-	if _, err := g.archiveFile(A{"thread": int64(1), "kind": "attachment", "n": int64(2)}, nil); err == nil {
+	if _, err := g.archiveFile(A{"thread": grammar.Int64(1), "kind": grammar.Str("attachment"), "n": grammar.Int64(2)}, nil); err == nil {
 		t.Error("le refus du serveur doit remonter")
 	}
 }
@@ -82,7 +82,7 @@ func TestHideAndUnhide(t *testing.T) {
 		{"demasquer", "/v2/threads/88/messages/7741/demasquer", "ok #7741 unhidden · thread 88"},
 	} {
 		g, seenSet := fakeOperations(pyjson.O("id", int64(7741), "deja", false), nil)
-		output, err := Table[grammar.ResolveName(c.name)](g, A{"thread": int64(88), "message": int64(7741), "reason": "r"}, nil)
+		output, err := Table[grammar.ResolveName(c.name)](g, A{"thread": grammar.Int64(88), "message": grammar.Int64(7741), "reason": grammar.Str("r")}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +94,7 @@ func TestHideAndUnhide(t *testing.T) {
 		}
 	}
 	g, _ := fakeOperations(pyjson.O("id", int64(7741), "deja", true), nil)
-	if output, _ := g.hide(A{"thread": int64(88), "message": int64(7741)}, nil); output.Text != "ok #7741 hidden (already done) · thread 88" {
+	if output, _ := g.hide(A{"thread": grammar.Int64(88), "message": grammar.Int64(7741)}, nil); output.Text != "ok #7741 hidden (already done) · thread 88" {
 		t.Errorf("déjà : %q", output.Text)
 	}
 }

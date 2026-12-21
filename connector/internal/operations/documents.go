@@ -34,7 +34,7 @@ func (g *Operations) documents(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	var r documentListResp
-	raw, err := g.getTyped("/api/v3/threads/"+a.s("thread")+"/documents"+Q(Param{"limit", 200}, Param{"archived", zeroArchives(a)}), &r)
+	raw, err := g.getTyped("/api/v3/threads/"+a.String("thread")+"/documents"+Q(Param{"limit", 200}, Param{"archived", zeroArchives(a)}), &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -77,12 +77,12 @@ func (g *Operations) resolveLegacyDocumentDeck(thread, legacyDocID string) (stri
 
 func (g *Operations) document(a A, _ *string) (Output, error) {
 	var d documentItem
-	raw, err := g.getTyped("/api/v3/threads/"+a.s("thread")+"/documents/"+a.s("d"), &d)
+	raw, err := g.getTyped("/api/v3/threads/"+a.String("thread")+"/documents/"+a.String("d"), &d)
 	if err != nil {
 		var ra *api.Refusal
 		if errors.As(err, &ra) && ra.Code == 404 {
-			if deckID, rerr := g.resolveLegacyDocumentDeck(a.s("thread"), a.s("d")); rerr == nil && deckID != "" {
-				return g.docRead(a.s("thread"), deckID)
+			if deckID, rerr := g.resolveLegacyDocumentDeck(a.String("thread"), a.String("d")); rerr == nil && deckID != "" {
+				return g.docRead(a.String("thread"), deckID)
 			}
 		}
 		return Output{}, err
@@ -93,15 +93,15 @@ func (g *Operations) document(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) deposit(a A, text *string) (Output, error) {
-	if a.v("replaces") != nil {
+	if a.Any("replaces") != nil {
 		return g.replace(a, text)
 	}
-	if a.v("title") == nil {
+	if a.Any("title") == nil {
 		return Output{}, usage("--title is missing",
 			"odea deposit: --title is required for a new document; --replaces <d> deposits a new version without a title")
 	}
 	var p any
-	if a.b("secret_ok") {
+	if a.Bool("secret_ok") {
 		p = "true"
 	}
 	dest, err := askedAudience(a, "odea deposit")
@@ -109,26 +109,26 @@ func (g *Operations) deposit(a A, text *string) (Output, error) {
 		return Output{}, err
 	}
 	body := documentDepositRequest{
-		Title:   a.s("title"),
+		Title:   a.String("title"),
 		Content: text,
 	}
-	if a.v("display") != nil {
-		d := a.s("display")
+	if a.Any("display") != nil {
+		d := a.String("display")
 		body.Display = &d
 	}
 	if ds, ok := dest.(string); ok {
 		body.Audience = ds
 	}
-	if a.b("pin") {
+	if a.Bool("pin") {
 		body.Pinned = true
 	}
 	var r documentItem
-	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.s("thread")+"/documents"+Q(Param{"allow_secret_like", p}), body, &r)
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.String("thread")+"/documents"+Q(Param{"allow_secret_like", p}), body, &r)
 	if err != nil {
 		return Output{}, err
 	}
 	return Output{Text: "ok document #" + r.ID.String() + " \"" + OneLine(r.Title.String(), 100) + "\"" +
-		large(r.Display.String()) + pinMarkText(r.ArchivedAt.String(), r.PinnedAt.String()) + " · thread " + a.s("thread") + afterChoices(toPyJSONObject(&r)), Raw: raw}, nil
+		large(r.Display.String()) + pinMarkText(r.ArchivedAt.String(), r.PinnedAt.String()) + " · thread " + a.String("thread") + afterChoices(toPyJSONObject(&r)), Raw: raw}, nil
 }
 
 // replace: odea deposit --replaces <d> — a new version of document <d>,
@@ -139,32 +139,32 @@ func (g *Operations) replace(a A, text *string) (Output, error) {
 	for _, o := range []struct{ name, flag string }{
 		{"note", "--note"}, {"for_human", "--for-human"}, {"display", "--display"},
 	} {
-		if a.b(o.name) || (o.name == "display" && a.v("display") != nil) {
+		if a.Bool(o.name) || (o.name == "display" && a.Any("display") != nil) {
 			return Output{}, usage(o.flag+" cannot be used with --replaces",
 				"odea deposit --replaces: a version keeps the document's audience and display; "+
 					o.flag+" is set when depositing a new document")
 		}
 	}
 	body := documentReplaceRequest{Content: text}
-	if a.v("title") != nil {
-		t := a.s("title")
+	if a.Any("title") != nil {
+		t := a.String("title")
 		body.Title = &t
 	}
-	if a.b("pin") {
+	if a.Bool("pin") {
 		body.Pinned = true
 	}
 	var r documentItem
-	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.s("thread")+"/documents/"+a.s("replaces")+"/version", body, &r)
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.String("thread")+"/documents/"+a.String("replaces")+"/version", body, &r)
 	if err != nil {
 		var ra *api.Refusal
 		if errors.As(err, &ra) && ra.Code == 404 {
-			if deckID, rerr := g.resolveLegacyDocumentDeck(a.s("thread"), a.s("replaces")); rerr == nil && deckID != "" {
-				return g.docEdit(A{}, []string{a.s("thread"), deckID}, text)
+			if deckID, rerr := g.resolveLegacyDocumentDeck(a.String("thread"), a.String("replaces")); rerr == nil && deckID != "" {
+				return g.docEdit(A{}, []string{a.String("thread"), deckID}, text)
 			}
 		}
 		return Output{}, err
 	}
-	output := "ok document #" + r.ID.String() + " v" + r.Version.String() + pinMarkText(r.ArchivedAt.String(), r.PinnedAt.String()) + " · thread " + a.s("thread")
+	output := "ok document #" + r.ID.String() + " v" + r.Version.String() + pinMarkText(r.ArchivedAt.String(), r.PinnedAt.String()) + " · thread " + a.String("thread")
 	if r.Unchanged {
 		return Output{Text: output + " · unchanged (same title, same text: nothing written)", Raw: raw}, nil
 	}
@@ -201,7 +201,7 @@ func large(v any) string {
 
 // display: the agent's default, read (without a value) or set.
 func (g *Operations) display(a A, _ *string) (Output, error) {
-	if a.v("value") == nil {
+	if a.Any("value") == nil {
 		var r displayResp
 		raw, err := g.getTyped("/api/v3/me/display", &r)
 		if err != nil {
@@ -210,7 +210,7 @@ func (g *Operations) display(a A, _ *string) (Output, error) {
 		return Output{Text: "default display: " + r.Display.String(), Raw: raw}, nil
 	}
 	var r displayResp
-	raw, err := g.sendTyped("PUT", "/api/v3/me/display", displayRequest{Display: a.s("value")}, &r)
+	raw, err := g.sendTyped("PUT", "/api/v3/me/display", displayRequest{Display: a.String("value")}, &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -236,7 +236,7 @@ func pinMarkText(archivedAt, pinnedAt string) string {
 // zeroArchives: `?archived=0` when --no-archived is set, nothing
 // otherwise.
 func zeroArchives(a A) any {
-	if a.b("no_archived") {
+	if a.Bool("no_archived") {
 		return "0"
 	}
 	return nil
@@ -281,10 +281,10 @@ func (g *Operations) setArchive(a A, action string) (Output, error) {
 
 func archivePath(a A) string {
 	kind := "documents"
-	if a.s("kind") == "deck" {
+	if a.String("kind") == "deck" {
 		kind = "decks"
 	}
-	return "/api/v3/threads/" + a.s("thread") + "/" + kind + "/" + a.s("n")
+	return "/api/v3/threads/" + a.String("thread") + "/" + kind + "/" + a.String("n")
 }
 
 // routeAction: the path segment of each archive and pin action.

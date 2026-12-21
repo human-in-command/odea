@@ -92,10 +92,10 @@ func (sv *Service) versionsCache() *BlockVersionCache {
 // legacyAliasInfo returns the X-Odea-Alias header value and stderr hint line
 // for retired document/file commands.
 func legacyAliasInfo(name string, args A) (aliasName, hint string) {
-	op := args.s("operation")
+	op := args.String("operation")
 	switch name {
 	case "deposit":
-		if args["replaces"] != nil {
+		if args.Has("replaces") {
 			return "deposit", "→ new name: odea doc edit <thread> <n>"
 		}
 		return "deposit", "→ new name: odea doc new <thread> \"<title>\" --ready"
@@ -219,7 +219,7 @@ func (sv *Service) Identifier(pid int, aPID bool, hints map[string]string, expli
 // command. The thread without a goal is no longer a refusal on Odea's side
 // (a reminder, printed by Reminders): only the unread messages remain.
 func Hint(e *api.Refusal, args A) string {
-	thread := args.s("thread")
+	thread := args.String("thread")
 	if thread == "" {
 		return ""
 	}
@@ -258,20 +258,6 @@ type handleRequest struct {
 	Session laxString                 `json:"session"`
 	Tmp     laxString                 `json:"tmp"`
 	JSON    laxBool                   `json:"json"`
-}
-
-func decodeHandleNumberOrString(raw json.RawMessage) any {
-	b := bytes.TrimSpace(raw)
-	if len(b) == 0 || bytes.Equal(b, []byte("null")) {
-		return nil
-	}
-	var out any
-	dec := json.NewDecoder(bytes.NewReader(b))
-	dec.UseNumber()
-	if dec.Decode(&out) != nil {
-		return nil
-	}
-	return out
 }
 
 func extractHandleHints(rawHints map[string]json.RawMessage, allowed []string) map[string]string {
@@ -421,12 +407,12 @@ func (sv *Service) handle(raw []byte, pid int, aPID bool, u *use) ([]byte, int) 
 		shownName = cmdStr.String()
 	}
 	u.command = commandName(g, name)
-	args, err := g.Validate(shownName, decodeHandleNumberOrString(r.Args))
+	args, err := g.Validate(shownName, r.Args)
 	if err != nil {
 		return sv.repBytes(grammar.USAGE, usageLine(err), nil), grammar.USAGE
 	}
 	if u.command == "projects" {
-		u.command = projectsUsage(A(args).s("operation"))
+		u.command = projectsUsage(args.String("operation"))
 	}
 	cmd := g.Command(name)
 	recordFrenchWords(sv.FrenchUse, r.French)
@@ -447,7 +433,7 @@ func (sv *Service) handle(raw []byte, pid int, aPID bool, u *use) ([]byte, int) 
 		c, msg := sv.handleIdentifyError(name, pid, aPID, err)
 		return sv.repBytes(c, msg, nil), c
 	}
-	c, msg, notes := sv.executeIdentified(name, ident, A(args), text, r.Tmp.String(), bool(r.JSON), u)
+	c, msg, notes := sv.executeIdentified(name, ident, args, text, r.Tmp.String(), bool(r.JSON), u)
 	return sv.repBytes(c, msg, notes), c
 }
 
@@ -473,7 +459,7 @@ func (sv *Service) executeIdentified(name string, ident *local.Identification, a
 	}
 	gs := sv.buildOperations(ident, aliasName)
 	if tmp != "" && (name == "attachment" || name == "file") {
-		args[TempKey] = tmp
+		args.SetString(TempKey, tmp)
 	}
 	f := Table[name]
 	if f == nil {

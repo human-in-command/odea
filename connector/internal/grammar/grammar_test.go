@@ -186,7 +186,7 @@ func TestRewriteWitnesses(t *testing.T) {
 		root.Help[name] = text
 	}
 	for i := range root.Validate {
-		_, err := g.Validate(root.Validate[i].Name, decode(t, root.Validate[i].Args))
+		_, err := g.Validate(root.Validate[i].Name, root.Validate[i].Args)
 		root.Validate[i].Usage = usageOf(err)
 	}
 	var out bytes.Buffer
@@ -205,7 +205,7 @@ func TestValidateLikePython(t *testing.T) {
 	g := testGrammar(t)
 	tm := readWitnesses(t)
 	for _, c := range tm.Validate {
-		r, err := g.Validate(c.Name, decode(t, c.Args))
+		r, err := g.Validate(c.Name, c.Args)
 		if c.Usage != nil {
 			var had *UsageError
 			if !errors.As(err, &had) || had.Line() != *c.Usage {
@@ -269,11 +269,11 @@ func TestRetiredNamedAliases(t *testing.T) {
 		t.Error("--dit-par-emma lu")
 	}
 	r, err := g.Parse([]string{"mandat", "35", "x", "--humain-a", "10:12"})
-	if err != nil || r.Args["human"] != "10:12" {
+	if err != nil || r.Args.String("human") != "10:12" {
 		t.Errorf("mandat --humain-a : %+v / %v", r, err)
 	}
 	r, err = g.Parse([]string{"decider", "35", "go", "--dit-par-humain"})
-	if err != nil || r.Args["said_by_human"] != true {
+	if err != nil || !r.Args.Bool("said_by_human") {
 		t.Errorf("decider --dit-par-humain : %+v / %v", r, err)
 	}
 }
@@ -303,7 +303,7 @@ func TestLeaveRequiresReason(t *testing.T) {
 		t.Error("quitter 35 sans raison : accepté")
 	}
 	r, err := g.Parse([]string{"quitter", "35", "ma", "part", "est", "faite"})
-	if err != nil || r.Command != "leave" || r.Args["reason"] != "ma part est faite" {
+	if err != nil || r.Command != "leave" || r.Args.String("reason") != "ma part est faite" {
 		t.Errorf("quitter 35 ma part est faite : %+v / %v", r, err)
 	}
 	if _, err := g.Parse([]string{"quitter", "35", strings.Repeat("x", 201)}); err == nil {
@@ -319,7 +319,7 @@ func TestAttach(t *testing.T) {
 	if err != nil || r.Command != "attach" {
 		t.Fatalf("%+v / %v", r, err)
 	}
-	if r.Args["path"] != "rapport final.docx" || r.Args["name"] != "Rapport.docx" || r.Args["secret_ok"] != true {
+	if r.Args.String("path") != "rapport final.docx" || r.Args.String("name") != "Rapport.docx" || !r.Args.Bool("secret_ok") {
 		t.Errorf("%+v", r.Args)
 	}
 	if _, err := g.Parse([]string{"joindre", "88"}); err == nil {
@@ -344,7 +344,8 @@ func TestArchiveFileAndHide(t *testing.T) {
 	g := testGrammar(t)
 	for _, name := range []string{"archiver-depot", "restaurer-depot", "supprimer-depot"} {
 		r, err := g.Parse([]string{name, "88", "piece", "13"})
-		if err != nil || r.Command != g.Resolve(name) || r.Args["kind"] != "attachment" || r.Args["n"] != int64(13) {
+		n, ok := r.Args.Int64("n")
+		if err != nil || r.Command != g.Resolve(name) || r.Args.String("kind") != "attachment" || !ok || n != 13 {
 			t.Fatalf("%s : %+v / %v", name, r, err)
 		}
 		if _, err := g.Parse([]string{name, "88", "message", "13"}); err == nil {
@@ -356,7 +357,8 @@ func TestArchiveFileAndHide(t *testing.T) {
 	}
 	for _, name := range []string{"masquer", "demasquer", "supprimer"} {
 		r, err := g.Parse([]string{name, "88", "7741"})
-		if err != nil || r.Command != g.Resolve(name) || r.Args["message"] != int64(7741) {
+		msg, ok := r.Args.Int64("message")
+		if err != nil || r.Command != g.Resolve(name) || !ok || msg != 7741 {
 			t.Fatalf("%s : %+v / %v", name, r, err)
 		}
 		if c := g.Command(name); c == nil || !c.Writes || c.Family != g.Command("write").Family {
@@ -386,11 +388,11 @@ func TestArchiveDocument(t *testing.T) {
 	if err != nil || r.Command != "archive-document" {
 		t.Fatalf("%+v / %v", r, err)
 	}
-	if r.Args["kind"] != "deck" || r.Args["n"] != int64(7) {
+	if n, ok := r.Args.Int64("n"); r.Args.String("kind") != "deck" || !ok || n != 7 {
 		t.Errorf("%+v", r.Args)
 	}
 	// The old kind `travail` is still understood.
-	if r, err := g.Parse([]string{"restaurer-document", "88", "travail", "7"}); err != nil || r.Args["kind"] != "deck" {
+	if r, err := g.Parse([]string{"restaurer-document", "88", "travail", "7"}); err != nil || r.Args.String("kind") != "deck" {
 		t.Errorf("travail, ancien genre : %+v / %v", r, err)
 	}
 	if _, err := g.Parse([]string{"archiver-document", "88", "piece", "7"}); err == nil {
@@ -409,11 +411,11 @@ func TestArchiveDocument(t *testing.T) {
 		}
 	}
 	docs, err := g.Parse([]string{"documents", "88", "--sans-archives"})
-	if err != nil || docs.Args["no_archived"] != true {
+	if err != nil || !docs.Args.Bool("no_archived") {
 		t.Fatalf("documents --sans-archives : %+v / %v", docs, err)
 	}
 	list, err := g.Parse([]string{"assemblage", "liste", "88", "--sans-archives"})
-	if err != nil || list.Args["no_archived"] != true {
+	if err != nil || !list.Args.Bool("no_archived") {
 		t.Fatalf("assemblage liste --sans-archives : %+v / %v", list, err)
 	}
 	help, _ := g.Help("")
@@ -458,11 +460,12 @@ func TestDeckAndItsOldName(t *testing.T) {
 func TestReact(t *testing.T) {
 	g := testGrammar(t)
 	r, err := g.Parse([]string{"reagir", "253", "14366", "👀"})
-	if err != nil || r.Command != "react" || r.Args["message"] != int64(14366) || r.Args["reaction"] != "👀" || r.Args["remove"] != false {
+	msgID, ok := r.Args.Int64("message")
+	if err != nil || r.Command != "react" || !ok || msgID != 14366 || r.Args.String("reaction") != "👀" || r.Args.Bool("remove") {
 		t.Fatalf("%+v / %v", r, err)
 	}
 	r, err = g.Parse([]string{"reagir", "253", "14366", "valide", "--retirer"})
-	if err != nil || r.Args["reaction"] != "valide" || r.Args["remove"] != true {
+	if err != nil || r.Args.String("reaction") != "valide" || !r.Args.Bool("remove") {
 		t.Fatalf("--retirer : %+v / %v", r, err)
 	}
 	if _, err := g.Parse([]string{"reagir", "253", "14366"}); err == nil {
@@ -639,9 +642,9 @@ func TestProjectsProposeParseAndWriteGesture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if req.Command != "projects" || req.Args["operation"] != "propose" ||
-		req.Args["target"] != "/home/dev/deep/folder" || req.Args["machine"] != "box1" ||
-		req.Args["name"] != "Deep Folder" {
+	if req.Command != "projects" || req.Args.String("operation") != "propose" ||
+		req.Args.String("target") != "/home/dev/deep/folder" || req.Args.String("machine") != "box1" ||
+		req.Args.String("name") != "Deep Folder" {
 		t.Fatalf("unexpected parsed request: %+v", req)
 	}
 	if !g.Writing("projects", []string{"propose", "/home/dev/deep/folder"}) {

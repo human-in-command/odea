@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"strings"
 	"testing"
 
@@ -14,8 +15,8 @@ import (
 func TestBlockRemarkReplies(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("remarque", pyjson.O("id", int64(9)), "bloc_id", int64(412),
 		"reveille", nil, "repond_a", int64(7), "ancre_reprise", true, "rappel", nil), nil)
-	output, err := g.block(A{"operation": "remark", "thread": int64(98), "n": int64(412),
-		"reply_to": int64(7)}, txt("Allongé à cinq jours."))
+	output, err := g.block(A{"operation": grammar.Str("remark"), "thread": grammar.Int64(98), "n": grammar.Int64(412),
+		"reply_to": grammar.Int64(7)}, txt("Allongé à cinq jours."))
 	if err != nil || output.Text != "ok remark #9 on block #412 (reply to #7, on its passage) · thread 98" {
 		t.Fatalf("%q / %v", output.Text, err)
 	}
@@ -28,8 +29,8 @@ func TestBlockRemarkReplyWithoutAnchorAndReminder(t *testing.T) {
 	g, _ := fakeOperations(pyjson.O("remarque", pyjson.O("id", int64(9)), "bloc_id", int64(412),
 		"reveille", nil, "repond_a", int64(8), "ancre_reprise", false,
 		"rappel", pyjson.O("texte", "l'humain attend une réponse sur son passage : #7")), nil)
-	output, err := g.block(A{"operation": "remark", "thread": int64(98), "n": int64(412),
-		"reply_to": int64(8)}, txt("Vu."))
+	output, err := g.block(A{"operation": grammar.Str("remark"), "thread": grammar.Int64(98), "n": grammar.Int64(412),
+		"reply_to": grammar.Int64(8)}, txt("Vu."))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestBlockReadSamePassage(t *testing.T) {
 	response.Set("texte", "Allongé.")
 	b.Set("remarques", []any{anchoredRemark("intact"), response})
 	g, _ := fakeOperations(b, nil)
-	output, err := g.block(A{"operation": "read", "thread": int64(98), "n": int64(412)}, nil)
+	output, err := g.block(A{"operation": grammar.Str("read"), "thread": grammar.Int64(98), "n": grammar.Int64(412)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@ package operations
 
 import (
 	"errors"
+	"odea/connector/internal/grammar"
 	"strings"
 	"testing"
 
@@ -10,7 +11,7 @@ import (
 
 func TestBlockProposeRetired(t *testing.T) {
 	g, seenSet := fakeOperations(nil, nil)
-	_, err := g.block(A{"operation": "propose", "thread": int64(88), "n": int64(412), "version": int64(3)}, txt("new text"))
+	_, err := g.block(A{"operation": grammar.Str("propose"), "thread": grammar.Int64(88), "n": grammar.Int64(412), "version": grammar.Int64(3)}, txt("new text"))
 	var rl *local.LocalRefusal
 	if !errors.As(err, &rl) {
 		t.Fatalf("expected LocalRefusal, got %v", err)
@@ -26,7 +27,7 @@ func TestBlockProposeRetired(t *testing.T) {
 func TestProposalRetired(t *testing.T) {
 	for _, op := range []string{"read", "accept", "reject", "withdraw"} {
 		g, seenSet := fakeOperations(nil, nil)
-		_, err := g.proposal(A{"operation": op, "thread": int64(88), "proposal": int64(15)}, nil)
+		_, err := g.proposal(A{"operation": grammar.Str(op), "thread": grammar.Int64(88), "proposal": grammar.Int64(15)}, nil)
 		var rl *local.LocalRefusal
 		if !errors.As(err, &rl) {
 			t.Fatalf("%s: expected LocalRefusal, got %v", op, err)

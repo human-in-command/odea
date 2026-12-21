@@ -29,16 +29,16 @@ func (g *Operations) secret(a A, text *string) (Output, error) {
 		)
 	}
 	ttlMinutes := int64(15)
-	if n, ok := strictArgInt64(a.v("ttl")); ok {
+	if n, ok := strictArgInt64(a.Any("ttl")); ok {
 		ttlMinutes = n
 	}
 	body := secretCreateRequest{
-		Label:      a.s("label"),
+		Label:      a.String("label"),
 		Value:      val,
 		ForHuman:   true,
 		TTLMinutes: ttlMinutes,
 	}
-	r, err := g.callTyped("POST", "/api/v3/threads/"+a.s("thread")+"/secrets", body)
+	r, err := g.callTyped("POST", "/api/v3/threads/"+a.String("thread")+"/secrets", body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -48,12 +48,12 @@ func (g *Operations) secret(a A, text *string) (Output, error) {
 	}
 	label := res.Label.Val
 	if label == "" {
-		label = a.s("label")
+		label = a.String("label")
 	}
 	ttl := res.TTLMinutes.String()
 	if ttl == "" {
 		ttl = "15"
 	}
-	line := fmt.Sprintf("ok secret #%s %q entrusted for human · thread %s · expires in %s min", res.ID.String(), label, a.s("thread"), ttl)
+	line := fmt.Sprintf("ok secret #%s %q entrusted for human · thread %s · expires in %s min", res.ID.String(), label, a.String("thread"), ttl)
 	return Output{Text: line, Raw: raw}, nil
 }

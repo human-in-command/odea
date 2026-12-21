@@ -69,7 +69,7 @@ func TestProjectsListShowCheckAndWhoHandles(t *testing.T) {
 		}
 	})
 
-	out, err := ops.projects(A{"operation": "alpha"}, nil)
+	out, err := ops.projects(A{"operation": grammar.Str("alpha")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestProjectsListShowCheckAndWhoHandles(t *testing.T) {
 		t.Fatalf("unexpected list output: %s", out.Text)
 	}
 
-	out, err = ops.projects(A{"operation": "show", "target": "personal/alpha"}, nil)
+	out, err = ops.projects(A{"operation": grammar.Str("show"), "target": grammar.Str("personal/alpha")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestProjectsListShowCheckAndWhoHandles(t *testing.T) {
 		}
 	}
 
-	out, err = ops.projects(A{"operation": "check", "target": "personal/alpha", "mission": "On Box1"}, nil)
+	out, err = ops.projects(A{"operation": grammar.Str("check"), "target": grammar.Str("personal/alpha"), "mission": grammar.Str("On Box1")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestProjectsListShowCheckAndWhoHandles(t *testing.T) {
 		t.Fatalf("unexpected check output: %s", out.Text)
 	}
 
-	out, err = ops.projects(A{"operation": "verify", "target": "personal/alpha"}, nil)
+	out, err = ops.projects(A{"operation": grammar.Str("verify"), "target": grammar.Str("personal/alpha")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestProjectsListShowCheckAndWhoHandles(t *testing.T) {
 		t.Fatalf("unexpected verify output: %s", out.Text)
 	}
 
-	out, err = ops.whoHandles(A{"topic": "reverse proxy"}, nil)
+	out, err = ops.whoHandles(A{"topic": grammar.Str("reverse proxy")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestProjectsEditRenames(t *testing.T) {
 		t.Fatalf("unexpected call: %s %s", method, path)
 		return nil, nil
 	})
-	out, err := ops.projects(A{"operation": "edit", "target": "tools/alpha", "name": " tools/beta "}, nil)
+	out, err := ops.projects(A{"operation": grammar.Str("edit"), "target": grammar.Str("tools/alpha"), "name": grammar.Str(" tools/beta ")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,8 +138,8 @@ func TestProjectsEditRenames(t *testing.T) {
 	}
 	sent = nil
 	for _, a := range []A{
-		{"operation": "show", "target": "tools/alpha", "name": "x"},
-		{"operation": "edit", "target": "tools/alpha", "name": " "},
+		{"operation": grammar.Str("show"), "target": grammar.Str("tools/alpha"), "name": grammar.Str("x")},
+		{"operation": grammar.Str("edit"), "target": grammar.Str("tools/alpha"), "name": grammar.Str(" ")},
 	} {
 		if _, err := ops.projects(a, nil); err == nil || sent != nil {
 			t.Fatalf("%v must be refused before any call", a)
@@ -234,7 +234,7 @@ func TestProjectsDisputeSameAndUnmerge(t *testing.T) {
 		}
 	})
 
-	out, err := ops.projects(A{"operation": "dispute", "target": "personal/alpha", "reason": "Does not handle TLS"}, nil)
+	out, err := ops.projects(A{"operation": grammar.Str("dispute"), "target": grammar.Str("personal/alpha"), "reason": grammar.Str("Does not handle TLS")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestProjectsDisputeSameAndUnmerge(t *testing.T) {
 		t.Fatalf("unexpected dispute output: %s", out.Text)
 	}
 
-	out, err = ops.projects(A{"operation": "same", "target": "personal/alpha personal/alpha-old"}, nil)
+	out, err = ops.projects(A{"operation": grammar.Str("same"), "target": grammar.Str("personal/alpha personal/alpha-old")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +250,7 @@ func TestProjectsDisputeSameAndUnmerge(t *testing.T) {
 		t.Fatalf("unexpected same output: %s", out.Text)
 	}
 
-	out, err = ops.projects(A{"operation": "unmerge", "target": "9"}, nil)
+	out, err = ops.projects(A{"operation": grammar.Str("unmerge"), "target": grammar.Str("9")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +332,7 @@ func TestProjectsMachinePresenceFormatting(t *testing.T) {
 		t.Fatalf("archived presence must not appear in list output: %s", listOut.Text)
 	}
 
-	showOut, err := ops.projects(A{"operation": "show", "target": "1"}, nil)
+	showOut, err := ops.projects(A{"operation": grammar.Str("show"), "target": grammar.Str("1")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +342,7 @@ func TestProjectsMachinePresenceFormatting(t *testing.T) {
 		}
 	}
 
-	whOut, err := ops.whoHandles(A{"topic": "deploy"}, nil)
+	whOut, err := ops.whoHandles(A{"topic": grammar.Str("deploy")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func TestProjectsShowDisplaysActiveMandate(t *testing.T) {
 		}
 	})
 
-	out, err := ops.projects(A{"operation": "show", "target": "1"}, nil)
+	out, err := ops.projects(A{"operation": grammar.Str("show"), "target": grammar.Str("1")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestProjectsShowDisplaysActiveMandate(t *testing.T) {
 		}
 	}
 
-	out2, err := ops.projects(A{"operation": "show", "target": "2"}, nil)
+	out2, err := ops.projects(A{"operation": grammar.Str("show"), "target": grammar.Str("2")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +461,7 @@ func TestProjectsConfidentialityNoticeDisplay(t *testing.T) {
 		t.Fatalf("expected confidentiality notice on projects list, got:\n%s", outList.Text)
 	}
 
-	outShow, err := ops.projects(A{"operation": "show", "target": "1"}, nil)
+	outShow, err := ops.projects(A{"operation": grammar.Str("show"), "target": grammar.Str("1")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,7 +469,7 @@ func TestProjectsConfidentialityNoticeDisplay(t *testing.T) {
 		t.Fatalf("expected confidentiality notice on projects show, got:\n%s", outShow.Text)
 	}
 
-	outWH, err := ops.whoHandles(A{"topic": "billing"}, nil)
+	outWH, err := ops.whoHandles(A{"topic": grammar.Str("billing")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +477,7 @@ func TestProjectsConfidentialityNoticeDisplay(t *testing.T) {
 		t.Fatalf("expected confidentiality notice on who-handles, got:\n%s", outWH.Text)
 	}
 
-	outWHEmpty, err := ops.whoHandles(A{"topic": "unknown"}, nil)
+	outWHEmpty, err := ops.whoHandles(A{"topic": grammar.Str("unknown")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -511,11 +511,10 @@ func TestProjectsDescribePassesRemoteOnExistingProject(t *testing.T) {
 	})
 
 	out, err := ops.projects(A{
-		"operation": "describe",
-		"target":    "7",
-		"remote":    "https://github.com/acme/product-name.git",
-		"title":     "Product Name",
-	}, nil)
+		"operation": grammar.Str("describe"),
+		"target":    grammar.Str("7"),
+		"remote":    grammar.Str("https://github.com/acme/product-name.git"),
+		"title":     grammar.Str("Product Name")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -560,7 +559,7 @@ func TestProjectsProposeRequestAndOutput(t *testing.T) {
 		), nil
 	})
 
-	out, err := ops.projects(A{"operation": "propose", "target": "/home/dev/deep/notes", "machine": "box1", "name": "Deep Notes"}, nil)
+	out, err := ops.projects(A{"operation": grammar.Str("propose"), "target": grammar.Str("/home/dev/deep/notes"), "machine": grammar.Str("box1"), "name": grammar.Str("Deep Notes")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -571,7 +570,7 @@ func TestProjectsProposeRequestAndOutput(t *testing.T) {
 		t.Fatalf("unexpected pending output: %q", out.Text)
 	}
 
-	out, err = ops.projects(A{"operation": "propose", "target": "/home/dev/deep/repo"}, nil)
+	out, err = ops.projects(A{"operation": grammar.Str("propose"), "target": grammar.Str("/home/dev/deep/repo")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -593,17 +592,17 @@ func TestProjectsProposeUsageErrorsAndNoFrenchAlias(t *testing.T) {
 		return pyjson.O("items", []any{}), nil
 	})
 
-	if _, err := ops.projects(A{"operation": "propose"}, nil); err == nil {
+	if _, err := ops.projects(A{"operation": grammar.Str("propose")}, nil); err == nil {
 		t.Fatal("expected usage error when path is missing")
 	}
-	if _, err := ops.projects(A{"operation": "propose", "target": "/tmp/x", "name": "   "}, nil); err == nil {
+	if _, err := ops.projects(A{"operation": grammar.Str("propose"), "target": grammar.Str("/tmp/x"), "name": grammar.Str("   ")}, nil); err == nil {
 		t.Fatal("expected usage error when --name is empty")
 	}
-	if _, err := ops.projects(A{"operation": "show", "target": "x", "name": "y"}, nil); err == nil {
+	if _, err := ops.projects(A{"operation": grammar.Str("show"), "target": grammar.Str("x"), "name": grammar.Str("y")}, nil); err == nil {
 		t.Fatal("expected usage error when --name is passed to show")
 	}
 	// French alias `proposer` must NOT route to propose; it falls back to list search.
-	if _, err := ops.projects(A{"operation": "proposer", "target": "/tmp/x"}, nil); err != nil {
+	if _, err := ops.projects(A{"operation": grammar.Str("proposer"), "target": grammar.Str("/tmp/x")}, nil); err != nil {
 		t.Fatalf("expected proposer to fall back to list query, got err: %v", err)
 	}
 	if len(calledPaths) != 1 || !strings.HasPrefix(calledPaths[0], "GET /api/v3/projects?q=") {

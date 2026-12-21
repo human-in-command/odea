@@ -40,8 +40,8 @@ type deckOpenRequest struct {
 // -- review deck --
 
 func (g *Operations) work(a A, _ *string) (Output, error) {
-	thread := a.s("thread")
-	switch a.s("operation") {
+	thread := a.String("thread")
+	switch a.String("operation") {
 	case "open":
 		return g.workOpen(a, thread)
 	case "list":
@@ -52,10 +52,10 @@ func (g *Operations) work(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) workOpen(a A, thread string) (Output, error) {
-	if a.s("title") == "" {
+	if a.String("title") == "" {
 		return Output{}, usage("open requires a title", "odea deck open "+thread+" --title \"Test plan\"")
 	}
-	body := deckOpenRequest{Title: a.s("title")}
+	body := deckOpenRequest{Title: a.String("title")}
 	dest, err := askedAudience(a, "odea deck open")
 	if err != nil {
 		return Output{}, err
@@ -63,16 +63,16 @@ func (g *Operations) workOpen(a A, thread string) (Output, error) {
 	if ds, ok := dest.(string); ok {
 		body.Audience = ds
 	}
-	if a.v("display") != nil {
-		d := a.s("display")
+	if a.Any("display") != nil {
+		d := a.String("display")
 		body.Display = &d
 	}
-	if a.b("pin") {
+	if a.Bool("pin") {
 		body.Pinned = true
 	}
 	// pre-read the requested files at opening so as to fail before
 	// creating an empty review deck if a path is invalid.
-	files := stringSliceArg(a.v("file"))
+	files := stringSliceArg(a.Any("file"))
 	type readyAttachment struct {
 		name      string
 		bytesList []byte
@@ -97,7 +97,7 @@ func (g *Operations) workOpen(a A, thread string) (Output, error) {
 	}
 	docID := r.ID.String()
 	var secret any
-	if a.b("secret_ok") {
+	if a.Bool("secret_ok") {
 		secret = "true"
 	}
 	for _, p := range readyOnes {
@@ -141,16 +141,16 @@ func (g *Operations) workList(a A, thread string) (Output, error) {
 }
 
 func (g *Operations) workRead(a A, thread string) (Output, error) {
-	if a.v("d") == nil {
+	if a.Any("d") == nil {
 		return Output{}, usage("read requires the deck number", "odea deck read "+thread+" <n> (list: odea deck list "+thread+")")
 	}
 	var archives any
-	if a.b("archived") {
+	if a.Bool("archived") {
 		archives = "true"
 	}
 	var d deckPayload
-	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+a.s("d")+
-		Q(Param{"archived", archives}, Param{"section", a.v("section")}), &d)
+	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+a.String("d")+
+		Q(Param{"archived", archives}, Param{"section", a.Any("section")}), &d)
 	if err != nil {
 		return Output{}, err
 	}
@@ -211,7 +211,7 @@ func nBlocks(n strictInt) string {
 
 func secretOk(a A) string {
 	var p any
-	if a.b("secret_ok") {
+	if a.Bool("secret_ok") {
 		p = "true"
 	}
 	return Q(Param{"allow_secret_like", p})

@@ -105,11 +105,11 @@ type createDeckRequest struct {
 }
 
 func preReadDocFiles(a A) ([]preReadFile, error) {
-	files := stringSliceArg(a.v("file"))
+	files := stringSliceArg(a.Any("file"))
 	if len(files) == 0 {
 		return nil, nil
 	}
-	captions := stringSliceArg(a.v("caption"))
+	captions := stringSliceArg(a.Any("caption"))
 	out := make([]preReadFile, 0, len(files))
 	for i, path := range files {
 		data, err := ReadFile(path, MaxAttachment)
@@ -143,12 +143,12 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 		return Output{}, usage("--beside: the first panel of a document has no panel to stand beside",
 			"drop --beside, then place the next panel beside this one")
 	}
-	audience := a.s("for")
+	audience := a.String("for")
 	if audience == "agents" && panel.choices != nil {
 		return Output{}, usage("--choices on a document for agents: only the human takes decisions",
 			"drop --choices, or drop --for agents")
 	}
-	deliver := a.b("ready") && audience != "agents"
+	deliver := a.Bool("ready") && audience != "agents"
 	if deliver && panel.empty() {
 		return Output{}, usage("--ready delivers the document: it has no panel yet",
 			"add its panels with odea doc add, then odea doc ready "+thread+" <n>")

@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"strings"
 	"testing"
 
@@ -51,12 +52,11 @@ func TestSpawnShowsResolvedAccountAndModelWhenPresent(t *testing.T) {
 		"action", pyjson.O("id", int64(91), "state", "pending"),
 	), nil)
 	out, err := g.launch(A{
-		"thread":  int64(42),
-		"machine": "workstation",
-		"tool":    "opencode",
-		"role":    "Builder",
-		"repo":    "demo",
-	}, nil)
+		"thread":  grammar.Int64(42),
+		"machine": grammar.Str("workstation"),
+		"tool":    grammar.Str("opencode"),
+		"role":    grammar.Str("Builder"),
+		"repo":    grammar.Str("demo")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

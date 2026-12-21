@@ -111,11 +111,11 @@ func sessionQuadruplet(ag *pulseAgent, se *pulseSession) string {
 }
 
 func (g *Operations) pulse(a A, _ *string) (Output, error) {
-	params := []Param{{"machine", a.v("machine")}, {"agent", a.v("agent")}, {"limit", 200}}
-	if p := strings.TrimSpace(a.s("project")); p != "" {
+	params := []Param{{"machine", a.Any("machine")}, {"agent", a.Any("agent")}, {"limit", 200}}
+	if p := strings.TrimSpace(a.String("project")); p != "" {
 		params = append(params, Param{"project", p})
 	}
-	if a.b("all") {
+	if a.Bool("all") {
 		params = append(params, Param{"all", "true"})
 	}
 	var resp pulseResponse
@@ -298,15 +298,15 @@ func (g *Operations) sign(a A, _ *string) (Output, error) {
 		To       any `json:"to"`
 		ThreadID any `json:"thread_id"`
 		Line     any `json:"line"`
-	}{To: a.v("address"), ThreadID: a.v("thread"), Line: a.v("line")}, &r)
+	}{To: a.Any("address"), ThreadID: a.Any("thread"), Line: a.Any("line")}, &r)
 	if err != nil {
 		return Output{}, err
 	}
 	to := r.To.String()
 	if to == "" {
-		to = a.s("address")
+		to = a.String("address")
 	}
-	return Output{Text: "ok signaled " + to + " · thread " + a.s("thread"), Raw: raw}, nil
+	return Output{Text: "ok signaled " + to + " · thread " + a.String("thread"), Raw: raw}, nil
 }
 
 func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
@@ -314,13 +314,13 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 	var rawItems []json.RawMessage
 	more := 0
 	var tail string
-	if a.v("since") != nil {
+	if a.Any("since") != nil {
 		var r struct {
 			Items      laxSlice[json.RawMessage] `json:"items"`
 			HasMore    laxBool                   `json:"has_more"`
 			NextCursor laxString                 `json:"next_cursor"`
 		}
-		if _, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", a.v("since")}, Param{"limit", 50}), &r); err != nil {
+		if _, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", a.Any("since")}, Param{"limit", 50}), &r); err != nil {
 			return Output{}, err
 		}
 		for _, rawIt := range r.Items {

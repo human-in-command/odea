@@ -19,7 +19,7 @@ func TestRequestedEffort(t *testing.T) {
 	g, seenSet := fakeOperations(pyjson.O("id", int64(71), "type", "odea/session.effort.set",
 		"etat", "demandee", "session_id", int64(625)), nil)
 	g.sid = 625
-	output, err := g.effort(A{"level": "max"}, nil)
+	output, err := g.effort(A{"level": grammar.Str("max")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestEffortFamilyRefusalSurfaces(t *testing.T) {
 	refusal.PyBody = body
 	g, seenSet := fakeOperations(nil, refusal)
 	g.sid = 625
-	_, err := g.effort(A{"level": "high"}, nil)
+	_, err := g.effort(A{"level": grammar.Str("high")}, nil)
 	if err == nil {
 		t.Fatal("refus attendu")
 	}
@@ -109,11 +109,11 @@ func TestEffortGrammar(t *testing.T) {
 	}
 	// Without argument: the usage says what is missing and points to the
 	// command's help.
-	if _, err := g.Validate("effort", map[string]any{}); err == nil ||
+	if _, err := g.Validate("effort", []byte(`{}`)); err == nil ||
 		!strings.Contains(err.Error(), "<"+c.Args[0].Name+"> is missing") {
 		t.Errorf("without a level: %v", err)
 	}
-	if _, err := g.Validate("effort", map[string]any{"level": "max"}); err != nil {
+	if _, err := g.Validate("effort", []byte(`{"level":"max"}`)); err != nil {
 		t.Errorf("with a level: %v", err)
 	}
 }

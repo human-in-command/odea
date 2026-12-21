@@ -13,16 +13,16 @@ import (
 )
 
 func (g *Operations) projects(a A, text *string) (Output, error) {
-	op := strings.TrimSpace(a.s("operation"))
-	target := strings.TrimSpace(a.s("target"))
-	if a.v("name") != nil {
+	op := strings.TrimSpace(a.String("operation"))
+	target := strings.TrimSpace(a.String("target"))
+	if a.Any("name") != nil {
 		switch strings.ToLower(op) {
 		case "edit", "corriger":
-			if strings.TrimSpace(a.s("name")) == "" {
+			if strings.TrimSpace(a.String("name")) == "" {
 				return Output{}, usage("the new name is empty", "odea projects edit <display_name|id> --name <new name>")
 			}
 		case "propose":
-			if strings.TrimSpace(a.s("name")) == "" {
+			if strings.TrimSpace(a.String("name")) == "" {
 				return Output{}, usage("the proposed name is empty", "odea projects propose <path> [--machine <machine>] [--name <name>]")
 			}
 		default:
@@ -32,7 +32,7 @@ func (g *Operations) projects(a A, text *string) (Output, error) {
 	}
 	switch strings.ToLower(op) {
 	case "", "list", "liste":
-		return g.reposList(target, a.s("status"))
+		return g.reposList(target, a.String("status"))
 	case "show", "voir":
 		if target == "" {
 			return Output{}, usage("project name or id is missing",
@@ -95,7 +95,7 @@ func (g *Operations) projects(a A, text *string) (Output, error) {
 		if target != "" {
 			query += " " + target
 		}
-		return g.reposList(query, a.s("status"))
+		return g.reposList(query, a.String("status"))
 	}
 }
 
@@ -459,25 +459,25 @@ func seedSheetBody(body *orderedSheetBody, text *string, existing *projectItem) 
 }
 
 func applySheetFlagValues(body *orderedSheetBody, a A) {
-	if v := a.s("title"); v != "" {
+	if v := a.String("title"); v != "" {
 		body.set("title", v)
 	}
-	if v := a.s("mission"); v != "" {
+	if v := a.String("mission"); v != "" {
 		body.set("mission", v)
 	}
-	if v := a.s("purpose"); v != "" {
+	if v := a.String("purpose"); v != "" {
 		body.set("purpose", v)
 	}
-	if asks := stringListFromAny(a.v("ask")); len(asks) > 0 {
+	if asks := stringListFromAny(a.Any("ask")); len(asks) > 0 {
 		body.set("what_to_ask", asks)
 	}
-	if v := a.s("responsibilities"); v != "" {
+	if v := a.String("responsibilities"); v != "" {
 		body.set("responsibilities", v)
 	}
-	if oos := stringListFromAny(a.v("out-of-scope")); len(oos) > 0 {
+	if oos := stringListFromAny(a.Any("out-of-scope")); len(oos) > 0 {
 		body.set("out_of_scope", oos)
 	}
-	if refsRaw := stringListFromAny(a.v("ref")); len(refsRaw) > 0 {
+	if refsRaw := stringListFromAny(a.Any("ref")); len(refsRaw) > 0 {
 		type refBody struct {
 			Topic             string `json:"topic"`
 			TargetDisplayName string `json:"target_display_name,omitempty"`
@@ -493,13 +493,13 @@ func applySheetFlagValues(body *orderedSheetBody, a A) {
 		}
 		body.set("references", refs)
 	}
-	if v := a.s("project"); v != "" {
+	if v := a.String("project"); v != "" {
 		body.set("project_key", v)
 	}
-	if st := normalizeStatusFlag(a.s("status")); st != "" {
+	if st := normalizeStatusFlag(a.String("status")); st != "" {
 		body.set("status", st)
 	}
-	if v := a.s("reason"); v != "" {
+	if v := a.String("reason"); v != "" {
 		body.set("reason", v)
 	}
 }
@@ -510,8 +510,8 @@ func buildSheetBody(a A, text *string, existing *projectItem) (*orderedSheetBody
 		return nil, err
 	}
 	applySheetFlagValues(body, a)
-	if a.v("version") != nil {
-		body.set("base_version", a.v("version"))
+	if a.Any("version") != nil {
+		body.set("base_version", a.Any("version"))
 	} else if !body.has("base_version") && existing != nil {
 		ver, ok := existing.CurrentVersion.Int64()
 		if !ok {

@@ -8,5 +8,5 @@ package operations
 // and role, refused with 409 launch_chain_running otherwise, #1007 C). The
 // flags are separate: confirming one never confirms the other.
 func confirmFlags(a A) (confirm, confirmExhausted, confirmRunning bool) {
-	return a.b("confirm"), a.b("confirm_exhausted"), a.b("confirm_running")
+	return a.Bool("confirm"), a.Bool("confirm_exhausted"), a.Bool("confirm_running")
 }

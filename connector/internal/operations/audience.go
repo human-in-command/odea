@@ -35,14 +35,14 @@ func decodeAudience(o *pyjson.Object) (audienceFields, bool) {
 // --for-human (human); nil when the agent says nothing. Both together are
 // refused before any send.
 func askedAudience(a A, command string) (any, error) {
-	if a.b("note") && a.b("for_human") {
+	if a.Bool("note") && a.Bool("for_human") {
 		return nil, usage("--note and --for-human contradict each other",
 			command+": --note (a note between agents) or --for-human (the human will read it), not both")
 	}
 	switch {
-	case a.b("note"):
+	case a.Bool("note"):
 		return "agents", nil
-	case a.b("for_human"):
+	case a.Bool("for_human"):
 		return "human", nil
 	}
 	return nil, nil
@@ -124,14 +124,14 @@ func audienceMark(d *pyjson.Object) string {
 // audienceFilter: the --notes / --for-human filter of a list. Without
 // a filter, everything passes; both together are refused.
 func audienceFilter(a A, command string) (string, error) {
-	if a.b("notes") && a.b("for_human") {
+	if a.Bool("notes") && a.Bool("for_human") {
 		return "", usage("--notes and --for-human contradict each other",
 			command+": --notes (notes between agents) or --for-human (what the human will read), not both")
 	}
 	switch {
-	case a.b("notes"):
+	case a.Bool("notes"):
 		return "agents", nil
-	case a.b("for_human"):
+	case a.Bool("for_human"):
 		return "human", nil
 	}
 	return "", nil

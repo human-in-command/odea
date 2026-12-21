@@ -1,19 +1,21 @@
 package operations
 
+import "odea/connector/internal/grammar"
+
 // -- file command (`odea file` / `agora fichier`) --
 
 func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
-	target := a.s("target")
+	target := a.String("target")
 	rest := stringArgs(a)
 	if isPositiveInt(target) {
 		if len(rest) != 1 || !isPositiveInt(rest[0]) {
 			return Output{}, usage("file download requires <thread> <n>", "odea file <thread> <n> [--to <path>]")
 		}
 		dlArgs := A{
-			"thread": target,
-			"n":      rest[0],
-			"to":     a.v("to"),
-			TempKey:  a.v(TempKey),
+			"thread": grammar.Str(target),
+			"n":      grammar.Str(rest[0]),
+			"to":     a["to"],
+			TempKey:  a[TempKey],
 		}
 		return g.attachment(dlArgs, nil)
 	}

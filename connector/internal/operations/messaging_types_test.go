@@ -2,6 +2,7 @@ package operations
 
 import (
 	"encoding/json"
+	"odea/connector/internal/grammar"
 	"strings"
 	"testing"
 	"time"
@@ -76,7 +77,7 @@ func TestTolerantDecodeReadAndListsSkipBadSiblingsAndNestedObjects(t *testing.T)
 	g := testOps(t, func(method, path string, body any) (any, error) {
 		return payload, nil
 	})
-	out, err := g.read(A{"thread": int64(5)}, nil)
+	out, err := g.read(A{"thread": grammar.Int64(5)}, nil)
 	if err != nil {
 		t.Fatalf("read failed on malformed siblings/nested fields: %v", err)
 	}
@@ -111,7 +112,7 @@ func TestTolerantDecodeThreadAndGatewayAndRequests(t *testing.T) {
 	g := testOps(t, func(method, path string, body any) (any, error) {
 		return payload, nil
 	})
-	out, err := g.thread(A{"thread": int64(77)}, nil)
+	out, err := g.thread(A{"thread": grammar.Int64(77)}, nil)
 	if err != nil {
 		t.Fatalf("thread failed: %v", err)
 	}

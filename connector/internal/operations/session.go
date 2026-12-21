@@ -307,13 +307,13 @@ func (g *Operations) settle(body any, dst any) (any, error) {
 }
 
 func (g *Operations) role(a A, _ *string) (Output, error) {
-	if a.b("clear") == a.b("role") {
+	if a.Bool("clear") == a.Bool("role") {
 		return Output{}, usage("give a role, or --clear", `odea role "<role>"`)
 	}
 	body := struct {
 		Role any `json:"role"`
-	}{Role: a.v("role")}
-	if a.b("clear") {
+	}{Role: a.Any("role")}
+	if a.Bool("clear") {
 		body.Role = nil
 	}
 	var resp sessionPatchResponse
@@ -321,19 +321,19 @@ func (g *Operations) role(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	if a.b("clear") {
+	if a.Bool("clear") {
 		return Output{Text: "ok role cleared", Raw: raw}, nil
 	}
 	roleName := resp.Role.String()
 	if roleName == "" {
-		roleName = a.s("role")
+		roleName = a.String("role")
 	}
 	return Output{Text: "ok role \"" + roleName + "\"", Raw: raw}, nil
 }
 
 func (g *Operations) presence(a A, _ *string) (Output, error) {
-	if a.s("state") == "clear" {
-		if a.b("note") {
+	if a.String("state") == "clear" {
+		if a.Bool("note") {
 			return Output{}, usage("--note with clear", "odea presence clear")
 		}
 		raw, err := g.settle(struct {
@@ -347,31 +347,31 @@ func (g *Operations) presence(a A, _ *string) (Output, error) {
 	body := struct {
 		Presence     any `json:"presence"`
 		PresenceNote any `json:"presence_note,omitempty"`
-	}{Presence: a.v("state")}
-	if a.b("note") {
-		body.PresenceNote = a.v("note")
+	}{Presence: a.Any("state")}
+	if a.Bool("note") {
+		body.PresenceNote = a.Any("note")
 	}
 	raw, err := g.settle(body, nil)
 	if err != nil {
 		return Output{}, err
 	}
-	t := "ok presence: " + a.s("state")
-	if a.b("note") {
-		t += " (" + a.s("note") + ")"
+	t := "ok presence: " + a.String("state")
+	if a.Bool("note") {
+		t += " (" + a.String("note") + ")"
 	}
 	return Output{Text: t, Raw: raw}, nil
 }
 
 func (g *Operations) sheet(a A, _ *string) (Output, error) {
-	if a.b("served") {
-		if a.b("full") {
+	if a.Bool("served") {
+		if a.Bool("full") {
 			return Output{}, usage("--served and --full exclude each other",
 				"odea welcome --served  or  odea welcome --full")
 		}
 		return g.servedSheet()
 	}
 	var short any = "true"
-	if a.b("full") {
+	if a.Bool("full") {
 		short = nil
 	}
 	var resp apiv3.SessionWelcomeResponse

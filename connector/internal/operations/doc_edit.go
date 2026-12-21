@@ -157,9 +157,9 @@ func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
 		return nil, err
 	}
 	req.hasText = text != nil && *text != ""
-	req.captions = stringSliceArg(a.v("caption"))
+	req.captions = stringSliceArg(a.Any("caption"))
 	req.hasCaption = len(req.captions) > 0
-	req.files = stringSliceArg(a.v("file"))
+	req.files = stringSliceArg(a.Any("file"))
 	req.hasFile = len(req.files) > 0
 	req.choices, req.hasChoices, err = panelChoices(a)
 	if err != nil {
@@ -168,8 +168,8 @@ func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
 	if req.choices == nil {
 		req.choices = []docChoice{}
 	}
-	req.beside, req.below = a.b("beside"), a.b("below")
-	if a.s("title") != "" {
+	req.beside, req.below = a.Bool("beside"), a.Bool("below")
+	if a.String("title") != "" {
 		return nil, usage("--title goes with doc add: once there, the title is the first line of the panel's text",
 			"odea doc edit "+req.thread+" "+rest[1]+" <<'EOF' … EOF, the text starting with ## <title>")
 	}
@@ -252,7 +252,7 @@ func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver in
 	}
 	var curBlock blockPayload
 	_, getErr := g.getTyped(path, &curBlock)
-	if a.b("force") {
+	if a.Bool("force") {
 		if getErr == nil {
 			if freshVer, ok := curBlock.Version.Int64(); ok && freshVer > 0 {
 				var retried blockPayload

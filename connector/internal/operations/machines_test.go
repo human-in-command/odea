@@ -20,7 +20,7 @@ func TestTerminateEscapesPath(t *testing.T) {
 		path = c
 		return nil, nil
 	})}
-	if _, err := g.finish(A{"session": "essai lancement 307"}, nil); err != nil {
+	if _, err := g.finish(A{"session": grammar.Str("essai lancement 307")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	const want = "/v2/sessions/essai%20lancement%20307/terminer"
@@ -30,7 +30,7 @@ func TestTerminateEscapesPath(t *testing.T) {
 
 	// An accented role: the UTF-8 bytes of the accent must also be
 	// percent-escaped (never left raw in the URL).
-	if _, err := g.finish(A{"session": "testé"}, nil); err != nil {
+	if _, err := g.finish(A{"session": grammar.Str("testé")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	const wantAccent = "/v2/sessions/test%C3%A9/terminer"
@@ -50,7 +50,7 @@ func TestTerminateByAction(t *testing.T) {
 		calls++
 		return pyjson.O("id", int64(140), "etat", "demandee"), nil
 	})}
-	s, err := g.finish(A{"action": int64(135)}, nil)
+	s, err := g.finish(A{"action": grammar.Int64(135)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestTerminateByAction(t *testing.T) {
 	// proof by the negative: no call when the designation is ambiguous
 	calls = 0
 	for name, a := range map[string]A{
-		"les deux": {"session": "12", "action": int64(135)},
+		"les deux": {"session": grammar.Str("12"), "action": grammar.Int64(135)},
 		"aucune":   {},
 	} {
 		if _, err := g.finish(a, nil); err == nil {
@@ -76,7 +76,7 @@ func TestTerminateByAction(t *testing.T) {
 	}
 
 	// the call by session does not change
-	if _, err := g.finish(A{"session": "12"}, nil); err != nil || path != "/v2/sessions/12/terminer" {
+	if _, err := g.finish(A{"session": grammar.Str("12")}, nil); err != nil || path != "/v2/sessions/12/terminer" {
 		t.Errorf("session : %v %s", err, path)
 	}
 }
@@ -89,8 +89,8 @@ func TestLaunchModelWithoutMode(t *testing.T) {
 		body, _ = x.(*pyjson.Object)
 		return pyjson.O("id", int64(9), "etat", "demandee"), nil
 	})}
-	a := A{"thread": int64(3), "machine": "host", "tool": "cursor-agent", "repo": "ws", "role": "r",
-		"model": "gpt-5.3-codex"}
+	a := A{"thread": grammar.Int64(3), "machine": grammar.Str("host"), "tool": grammar.Str("cursor-agent"), "repo": grammar.Str("ws"), "role": grammar.Str("r"),
+		"model": grammar.Str("gpt-5.3-codex")}
 	if _, err := g.launch(a, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestLaunchModelWithoutMode(t *testing.T) {
 func TestLaunchQuotesBrief(t *testing.T) {
 	rendered := pyjson.O("id", int64(9), "etat", "demandee", "fil", int64(3), "brief_msg", int64(812))
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) { return rendered, nil })}
-	a := A{"thread": int64(3), "machine": "host", "tool": "claude-code", "repo": "ws", "role": "r"}
+	a := A{"thread": grammar.Int64(3), "machine": grammar.Str("host"), "tool": grammar.Str("claude-code"), "repo": grammar.Str("ws"), "role": grammar.Str("r")}
 	brief := "Relis le diff."
 	s, err := g.launch(a, &brief)
 	if err != nil {
@@ -143,8 +143,8 @@ func TestLaunchNewThread(t *testing.T) {
 		calls++
 		return pyjson.O("id", int64(9), "etat", "demandee", "fil", int64(42)), nil
 	})}
-	a := A{"machine": "host", "tool": "cursor-agent", "repo": "ws", "role": "Lot 602",
-		"new_thread": "Lot 602", "goal": "le fil du lot"}
+	a := A{"machine": grammar.Str("host"), "tool": grammar.Str("cursor-agent"), "repo": grammar.Str("ws"), "role": grammar.Str("Lot 602"),
+		"new_thread": grammar.Str("Lot 602"), "goal": grammar.Str("le fil du lot")}
 	s, err := g.launch(a, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -165,10 +165,10 @@ func TestLaunchNewThread(t *testing.T) {
 
 	calls = 0
 	for name, cases := range map[string]A{
-		"les deux": {"thread": int64(35), "new_thread": "Lot 602", "machine": "s", "tool": "o",
-			"repo": "d", "role": "r"},
-		"aucun":    {"machine": "s", "tool": "o", "repo": "d", "role": "r"},
-		"but seul": {"thread": int64(35), "goal": "x", "machine": "s", "tool": "o", "repo": "d", "role": "r"},
+		"les deux": {"thread": grammar.Int64(35), "new_thread": grammar.Str("Lot 602"), "machine": grammar.Str("s"), "tool": grammar.Str("o"),
+			"repo": grammar.Str("d"), "role": grammar.Str("r")},
+		"aucun":    {"machine": grammar.Str("s"), "tool": grammar.Str("o"), "repo": grammar.Str("d"), "role": grammar.Str("r")},
+		"but seul": {"thread": grammar.Int64(35), "goal": grammar.Str("x"), "machine": grammar.Str("s"), "tool": grammar.Str("o"), "repo": grammar.Str("d"), "role": grammar.Str("r")},
 	} {
 		if _, err := g.launch(cases, nil); err == nil {
 			t.Errorf("%s : accepté", name)
@@ -240,7 +240,7 @@ func TestMachinesModelCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) { return v, nil })}
-	s, err := g.machines(A{"models": true}, nil)
+	s, err := g.machines(A{"models": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

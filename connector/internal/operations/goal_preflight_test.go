@@ -29,7 +29,7 @@ func TestThreadsAndThreadShowGoalAndAge(t *testing.T) {
 		}`),
 	)
 
-	sFils, err := g.threads(A{"all": false, "visible": false}, nil)
+	sFils, err := g.threads(A{"all": grammar.Bool(false), "visible": grammar.Bool(false)}, nil)
 	if err != nil || sFils.Code != grammar.OK {
 		t.Fatalf("fils : err=%v code=%d sortie=%s", err, sFils.Code, sFils.Text)
 	}
@@ -40,7 +40,7 @@ func TestThreadsAndThreadShowGoalAndAge(t *testing.T) {
 		t.Errorf("but ancien manquant dans fils :\n%s", sFils.Text)
 	}
 
-	sFil, err := g.thread(A{"thread": int64(259)}, nil)
+	sFil, err := g.thread(A{"thread": grammar.Int64(259)}, nil)
 	if err != nil || sFil.Code != grammar.OK {
 		t.Fatalf("fil : err=%v code=%d sortie=%s", err, sFil.Code, sFil.Text)
 	}
@@ -58,7 +58,7 @@ func TestGoalAndOpenDisplayHintWhenReturned(t *testing.T) {
 			"goal", "In progress: ABC-12, ABC-13",
 			"hint", sampleHint,
 		))
-		out, err := g.goal(A{"thread": int64(42), "goal": "In progress: ABC-12, ABC-13"}, nil)
+		out, err := g.goal(A{"thread": grammar.Int64(42), "goal": grammar.Str("In progress: ABC-12, ABC-13")}, nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("goal: err=%v code=%d out=%s", err, out.Code, out.Text)
 		}
@@ -75,7 +75,7 @@ func TestGoalAndOpenDisplayHintWhenReturned(t *testing.T) {
 			"id", int64(42),
 			"goal", "Implement login flow",
 		))
-		out, err := g.goal(A{"thread": int64(42), "goal": "Implement login flow"}, nil)
+		out, err := g.goal(A{"thread": grammar.Int64(42), "goal": grammar.Str("Implement login flow")}, nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("goal: err=%v code=%d out=%s", err, out.Code, out.Text)
 		}
@@ -91,7 +91,7 @@ func TestGoalAndOpenDisplayHintWhenReturned(t *testing.T) {
 			"goal", "Done: auth; next: billing",
 			"hint", sampleHint,
 		))
-		out, err := g.open(A{"subject": "Release tracking", "goal": "Done: auth; next: billing", "with": []any{}}, nil)
+		out, err := g.open(A{"subject": grammar.Str("Release tracking"), "goal": grammar.Str("Done: auth; next: billing"), "with": grammar.List()}, nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("open: err=%v code=%d out=%s", err, out.Code, out.Text)
 		}
@@ -113,7 +113,7 @@ func TestLaunchConfirm(t *testing.T) {
 		"lancer", "--nouveau-fil", "Mission", "--poste", "host",
 		"--niveau", "standard", "--depot", "agora", "--role", "Ouvrier", "--confirmer",
 	})
-	if err != nil || req.Args["confirm"] != true {
+	if err != nil || !req.Args.Bool("confirm") {
 		t.Fatalf("analyse --confirmer : %+v / %v", req, err)
 	}
 
@@ -139,7 +139,7 @@ func TestGoalConfirmFlag(t *testing.T) {
 		if err != nil {
 			t.Fatalf("parse goal --confirm: %v", err)
 		}
-		if req.Args["confirm"] != true || req.Args["goal"] != nil {
+		if !req.Args.Bool("confirm") || req.Args.Has("goal") {
 			t.Fatalf("unexpected parsed args: %+v", req.Args)
 		}
 		var calls []recordedCall
@@ -169,7 +169,7 @@ func TestGoalConfirmFlag(t *testing.T) {
 		if err != nil {
 			t.Fatalf("parse but --confirmer: %v", err)
 		}
-		if req.Command != "goal" || req.Args["confirm"] != true {
+		if req.Command != "goal" || !req.Args.Bool("confirm") {
 			t.Fatalf("unexpected parsed request: %+v", req)
 		}
 	})
@@ -212,7 +212,7 @@ func TestGoalConfirmFlag(t *testing.T) {
 				"confirmed", true,
 			), nil
 		}}
-		out, err := g.goal(A{"thread": int64(42), "goal": "Deliver stable release"}, nil)
+		out, err := g.goal(A{"thread": grammar.Int64(42), "goal": grammar.Str("Deliver stable release")}, nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("goal same: err=%v code=%d out=%s", err, out.Code, out.Text)
 		}

@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"odea/connector/internal/v3fake"
 	"strings"
 	"testing"
@@ -20,8 +21,8 @@ func section(id int64) *pyjson.Object {
 
 func TestBlockAddSection(t *testing.T) {
 	g, seenSet := fakeOperations(section(414), nil)
-	output, err := g.block(A{"operation": "add", "thread": int64(88), "n": int64(7), "section": "Contexte",
-		"after": int64(0)}, txt("Avant de trancher.\n"))
+	output, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("Contexte"),
+		"after": grammar.Int64(0)}, txt("Avant de trancher.\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +36,7 @@ func TestBlockAddSection(t *testing.T) {
 
 func TestBlockAddSectionWithoutDescription(t *testing.T) {
 	g, seenSet := fakeOperations(section(414), nil)
-	if _, err := g.block(A{"operation": "add", "thread": int64(88), "n": int64(7), "section": "Contexte"}, nil); err != nil {
+	if _, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("Contexte")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := jsonBody((*seenSet)[0].body); got != `{"type": "section", "contenu": "## Contexte"}` {
@@ -47,8 +48,8 @@ func TestBlockAddSectionRefusal(t *testing.T) {
 	g, seenSet := fakeOperations(nil, nil)
 	// --section carries an attachment (--fichier or --piece), not both.
 	for _, a := range []A{
-		{"operation": "add", "thread": int64(88), "n": int64(7), "section": "T", "file": "x.png", "attachment": int64(43)},
-		{"operation": "add", "thread": int64(88), "n": int64(7), "file": "x.png", "attachment": int64(43)},
+		{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "file": grammar.Str("x.png"), "attachment": grammar.Int64(43)},
+		{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "file": grammar.Str("x.png"), "attachment": grammar.Int64(43)},
 	} {
 		if _, err := g.block(a, nil); err == nil {
 			t.Errorf("%v accepté", a)
@@ -64,8 +65,8 @@ func TestBlockAddSectionRefusal(t *testing.T) {
 // thread (same route as odea joindre), then the section embeds it.
 func TestBlockAddSectionAttachment(t *testing.T) {
 	g, seenSet := fakeOperations(section(415), nil)
-	output, err := g.block(A{"operation": "add", "thread": int64(88), "n": int64(7), "section": "Contexte",
-		"attachment": int64(90), "caption": "L'écran avant"}, txt("Ce qui encadre le choix.\n"))
+	output, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("Contexte"),
+		"attachment": grammar.Int64(90), "caption": grammar.Str("L'écran avant")}, txt("Ce qui encadre le choix.\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,8 +97,8 @@ func TestBlockAddSectionFile(t *testing.T) {
 		}),
 	}
 	path := testFilePath(t, "avant.png", "\x89PNG\r\n\x1a\nxx")
-	output, err := g.block(A{"operation": "add", "thread": int64(88), "n": int64(7), "section": "Contexte",
-		"file": path, "caption": "L'écran avant"}, nil)
+	output, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("Contexte"),
+		"file": grammar.Str(path), "caption": grammar.Str("L'écran avant")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +129,7 @@ func TestDeckReadSectionAttachment(t *testing.T) {
 	rep := pyjson.O("id", int64(9), "title", "Thème", "proprietaire", pyjson.O("handle", "nexus@host"),
 		"nb_blocs", int64(1), "blocs", []any{sec})
 	g, _ := fakeOperations(rep, nil)
-	output, err := g.work(A{"operation": "read", "thread": int64(88), "d": int64(9)}, nil)
+	output, err := g.work(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "d": grammar.Int64(9)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,8 +140,8 @@ func TestDeckReadSectionAttachment(t *testing.T) {
 
 func TestBlockMoveWithBlocks(t *testing.T) {
 	g, seenSet := fakeOperations(section(414), nil)
-	if _, err := g.block(A{"operation": "move", "thread": int64(88), "n": int64(414), "version": int64(1),
-		"after": int64(420), "with_blocks": true}, nil); err != nil {
+	if _, err := g.block(A{"operation": grammar.Str("move"), "thread": grammar.Int64(88), "n": grammar.Int64(414), "version": grammar.Int64(1),
+		"after": grammar.Int64(420), "with_blocks": grammar.Bool(true)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	v := (*seenSet)[0]
@@ -152,7 +153,7 @@ func TestBlockMoveWithBlocks(t *testing.T) {
 
 func TestBlockRestore(t *testing.T) {
 	g, seenSet := fakeOperations(block(412, 7), nil)
-	output, err := g.block(A{"operation": "restore", "thread": int64(88), "n": int64(412), "version": int64(6)}, nil)
+	output, err := g.block(A{"operation": grammar.Str("restore"), "thread": grammar.Int64(88), "n": grammar.Int64(412), "version": grammar.Int64(6)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestBlockRestore(t *testing.T) {
 		jsonBody(v.body) != `{"version": 6}` {
 		t.Errorf("appel : %+v %s", v, jsonBody(v.body))
 	}
-	if _, err := g.block(A{"operation": "restore", "thread": int64(88), "n": int64(412)}, nil); err == nil ||
+	if _, err := g.block(A{"operation": grammar.Str("restore"), "thread": grammar.Int64(88), "n": grammar.Int64(412)}, nil); err == nil ||
 		!strings.Contains(err.Error(), "version") {
 		t.Errorf("restaurer sans --version : %v", err)
 	}
@@ -179,7 +180,7 @@ func TestDeckReadSections(t *testing.T) {
 	rep := pyjson.O("id", int64(9), "title", "Thème", "proprietaire", pyjson.O("handle", "nexus@host"),
 		"nb_blocs", int64(2), "blocs", []any{section(414), b})
 	g, seenSet := fakeOperations(rep, nil)
-	output, err := g.work(A{"operation": "read", "thread": int64(88), "d": int64(9), "section": int64(414)}, nil)
+	output, err := g.work(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "d": grammar.Int64(9), "section": grammar.Int64(414)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -28,11 +28,11 @@ func (g *Operations) reposDescribe(target string, a A, text *string) (Output, er
 		}
 		createBody := createProjectBody{
 			DisplayName: target,
-			Remote:      a.s("remote"),
-			Path:        a.s("path"),
-			Role:        a.s("role"),
-			Machine:     a.s("machine"),
-			Status:      normalizeStatusFlag(a.s("status")),
+			Remote:      a.String("remote"),
+			Path:        a.String("path"),
+			Role:        a.String("role"),
+			Machine:     a.String("machine"),
+			Status:      normalizeStatusFlag(a.String("status")),
 		}
 		var created projectItem
 		_, err = g.sendRuntime("POST", "/api/v3/projects", createBody, &created)
@@ -55,7 +55,7 @@ func sheetWriteBodyForDescribe(a A, text *string, existing *projectItem, display
 	if err != nil {
 		return nil, err
 	}
-	if v := strings.TrimSpace(a.s("remote")); v != "" {
+	if v := strings.TrimSpace(a.String("remote")); v != "" {
 		body.set("remote", v)
 	}
 	if displayName != "" {
@@ -89,7 +89,7 @@ func (g *Operations) reposEdit(target string, a A, text *string) (Output, error)
 	if err != nil {
 		return Output{}, err
 	}
-	if v := strings.TrimSpace(a.s("name")); v != "" {
+	if v := strings.TrimSpace(a.String("name")); v != "" {
 		body.set("display_name", v)
 	}
 	var r projectItem
@@ -144,7 +144,7 @@ func (g *Operations) reposVerify(target string) (Output, error) {
 }
 
 func (g *Operations) reposDispute(target string, a A, text *string) (Output, error) {
-	reason := strings.TrimSpace(a.s("reason"))
+	reason := strings.TrimSpace(a.String("reason"))
 	if reason == "" && text != nil {
 		reason = strings.TrimSpace(*text)
 	}
@@ -228,7 +228,7 @@ func (g *Operations) reposUnmerge(target string) (Output, error) {
 }
 
 func (g *Operations) reposPresence(target string, a A) (Output, error) {
-	pathVal := strings.TrimSpace(a.s("path"))
+	pathVal := strings.TrimSpace(a.String("path"))
 	if pathVal == "" {
 		return Output{}, usage("--path is required",
 			"odea projects presence <display_name|id> --path <path> [--role <role>] [--machine <name>]")
@@ -237,7 +237,7 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	machineName := strings.TrimSpace(a.s("machine"))
+	machineName := strings.TrimSpace(a.String("machine"))
 	if machineName == "" {
 		var me meResponse
 		if _, err := g.getRuntime("/api/v3/me", &me); err == nil {
@@ -251,7 +251,7 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 	body := struct {
 		Path string `json:"path"`
 		Role string `json:"role"`
-	}{Path: pathVal, Role: strings.TrimSpace(a.s("role"))}
+	}{Path: pathVal, Role: strings.TrimSpace(a.String("role"))}
 	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+repo.ID.String()+"/presences/"+url.PathEscape(machineName), body, nil)
 	if err != nil {
 		return Output{}, err
@@ -268,9 +268,9 @@ func (g *Operations) reposPropose(pathVal string, a A) (Output, error) {
 		return Output{}, usage("folder path is missing",
 			"odea projects propose <path> [--machine <machine>] [--name <name>]")
 	}
-	machineName := strings.TrimSpace(a.s("machine"))
-	nameVal := strings.TrimSpace(a.s("name"))
-	if a.v("name") != nil && nameVal == "" {
+	machineName := strings.TrimSpace(a.String("machine"))
+	nameVal := strings.TrimSpace(a.String("name"))
+	if a.Any("name") != nil && nameVal == "" {
 		return Output{}, usage("the proposed name is empty",
 			"odea projects propose <path> [--machine <machine>] [--name <name>]")
 	}
@@ -307,7 +307,7 @@ func (g *Operations) reposPropose(pathVal string, a A) (Output, error) {
 }
 
 func (g *Operations) whoHandles(a A, _ *string) (Output, error) {
-	topic := strings.TrimSpace(a.s("topic"))
+	topic := strings.TrimSpace(a.String("topic"))
 	if topic == "" {
 		return Output{}, usage("topic is missing", "odea who-handles <topic>")
 	}

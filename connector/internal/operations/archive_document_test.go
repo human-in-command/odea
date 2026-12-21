@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"odea/connector/internal/v3fake"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ func archivedDoc(title string, archive string) *pyjson.Object {
 
 func TestArchiveDocument(t *testing.T) {
 	g, seenSet := responses(archivedDoc("Compte rendu", ""), archivedDoc("Compte rendu", "2026-10-09T22:00:00Z"))
-	output, err := g.archiveDoc(A{"thread": int64(88), "kind": "document", "n": int64(41)}, nil)
+	output, err := g.archiveDoc(A{"thread": grammar.Int64(88), "kind": grammar.Str("document"), "n": grammar.Int64(41)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +57,7 @@ func TestArchiveDocument(t *testing.T) {
 func TestArchiveDocumentAlready(t *testing.T) {
 	le := "2026-10-09T22:00:00Z"
 	g, seenSet := responses(archivedDoc("Compte rendu", le), archivedDoc("Compte rendu", le))
-	output, err := g.archiveDoc(A{"thread": int64(88), "kind": "document", "n": int64(41)}, nil)
+	output, err := g.archiveDoc(A{"thread": grammar.Int64(88), "kind": grammar.Str("document"), "n": grammar.Int64(41)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestArchiveDocumentAlready(t *testing.T) {
 
 func TestArchiveDeck(t *testing.T) {
 	g, seenSet := responses(archivedDoc("Plan", ""), archivedDoc("Plan", "2026-10-09T22:00:00Z"))
-	output, err := g.archiveDoc(A{"thread": int64(88), "kind": "deck", "n": int64(7)}, nil)
+	output, err := g.archiveDoc(A{"thread": grammar.Int64(88), "kind": grammar.Str("deck"), "n": grammar.Int64(7)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +85,7 @@ func TestArchiveDeck(t *testing.T) {
 
 func TestRestoreDocument(t *testing.T) {
 	g, seenSet := responses(archivedDoc("Compte rendu", "2026-10-09T22:00:00Z"), archivedDoc("Compte rendu", ""))
-	output, err := g.restoreDoc(A{"thread": int64(88), "kind": "document", "n": int64(41)}, nil)
+	output, err := g.restoreDoc(A{"thread": grammar.Int64(88), "kind": grammar.Str("document"), "n": grammar.Int64(41)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,7 @@ func TestRestoreDocument(t *testing.T) {
 
 func TestRestoreDocumentAlready(t *testing.T) {
 	g, _ := responses(archivedDoc("Compte rendu", ""), archivedDoc("Compte rendu", ""))
-	output, err := g.restoreDoc(A{"thread": int64(88), "kind": "deck", "n": int64(7)}, nil)
+	output, err := g.restoreDoc(A{"thread": grammar.Int64(88), "kind": grammar.Str("deck"), "n": grammar.Int64(7)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,7 @@ func TestRestoreDocumentAlready(t *testing.T) {
 
 func TestArchiveRefusalBeforeSend(t *testing.T) {
 	g, seenSet := responses(errTest("inconnu"))
-	if _, err := g.archiveDoc(A{"thread": int64(88), "kind": "document", "n": int64(41)}, nil); err == nil {
+	if _, err := g.archiveDoc(A{"thread": grammar.Int64(88), "kind": grammar.Str("document"), "n": grammar.Int64(41)}, nil); err == nil {
 		t.Fatal("le refus de la lecture doit remonter")
 	}
 	if len(*seenSet) != 1 {
@@ -125,7 +126,7 @@ func TestDocumentsArchiveMark(t *testing.T) {
 			"created_at", "2026-10-09T18:06:00Z", "archive_le", nil),
 	})
 	g, seenSet := fakeOperations(items, nil)
-	output, err := g.documents(A{"thread": int64(88), "no_archived": true}, nil)
+	output, err := g.documents(A{"thread": grammar.Int64(88), "no_archived": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +145,7 @@ func TestDeckListArchived(t *testing.T) {
 			"nb_blocs", int64(3), "modifie_le", "2026-10-09T18:05:00Z", "archive_le", "2026-10-09T22:00:00Z"),
 	})
 	g, seenSet := fakeOperations(items, nil)
-	output, err := g.work(A{"operation": "list", "thread": int64(88), "no_archived": true}, nil)
+	output, err := g.work(A{"operation": grammar.Str("list"), "thread": grammar.Int64(88), "no_archived": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -130,16 +130,16 @@ func withDoc(p gatewayItem) string {
 }
 
 func (g *Operations) gateway(a A, _ *string) (Output, error) {
-	base := "/api/v3/threads/" + a.s("thread") + "/gateways"
-	duration := strictArgInt64Ptr(a.v("duration"))
+	base := "/api/v3/threads/" + a.String("thread") + "/gateways"
+	duration := strictArgInt64Ptr(a.Any("duration"))
 	switch {
-	case a.s("create") != "":
+	case a.String("create") != "":
 		body := gatewayCreateRequest{
-			Name:        a.s("create"),
+			Name:        a.String("create"),
 			DurationH:   duration,
-			Permissions: a.s("mode"),
+			Permissions: a.String("mode"),
 			// the whole history, or since they entered (Odea's default, the safest).
-			History: a.s("history") == "all",
+			History: a.String("history") == "all",
 		}
 		rawResp, err := g.callTyped("POST", base, body)
 		if err != nil {
@@ -155,8 +155,8 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 			return Output{Text: "ok gateway proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(r), Raw: raw}, nil
 		}
 		return Output{Text: "ok gateway created — share through another channel (single use)\n" + withSend(r), Raw: raw}, nil
-	case a.s("revoke") != "":
-		rawResp, err := g.call("POST", base+"/"+a.s("revoke")+"/revoke", nil)
+	case a.String("revoke") != "":
+		rawResp, err := g.call("POST", base+"/"+a.String("revoke")+"/revoke", nil)
 		if err != nil {
 			return Output{}, err
 		}
@@ -168,8 +168,8 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 			return Output{Text: "ok gateway revocation proposed — waiting for operator approval\n" + proposalLine(r), Raw: raw}, nil
 		}
 		return Output{Text: "ok revoked\n" + gatewayLine(r), Raw: raw}, nil
-	case a.s("extend") != "":
-		rawResp, err := g.callTyped("POST", base+"/"+a.s("extend")+"/extend", gatewayExtendRequest{DurationH: duration})
+	case a.String("extend") != "":
+		rawResp, err := g.callTyped("POST", base+"/"+a.String("extend")+"/extend", gatewayExtendRequest{DurationH: duration})
 		if err != nil {
 			return Output{}, err
 		}
@@ -181,13 +181,13 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 			return Output{Text: "ok gateway extension proposed — waiting for operator approval\n" + proposalLine(r), Raw: raw}, nil
 		}
 		return Output{Text: "ok access extended (same code, same token)\n" + gatewayLine(r), Raw: raw}, nil
-	case a.s("rearm") != "":
+	case a.String("rearm") != "":
 		body := gatewayRearmRequest{DurationH: duration}
-		if h := a.s("history"); h != "" {
+		if h := a.String("history"); h != "" {
 			hist := h == "all" || h == "tout"
 			body.History = &hist
 		}
-		rawResp, err := g.callTyped("POST", base+"/"+a.s("rearm")+"/rearm", body)
+		rawResp, err := g.callTyped("POST", base+"/"+a.String("rearm")+"/rearm", body)
 		if err != nil {
 			return Output{}, err
 		}
@@ -208,16 +208,16 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	if a.s("doc") != "" {
+	if a.String("doc") != "" {
 		for _, p := range r.Gateways {
-			if p.ID.String() == a.s("doc") {
+			if p.ID.String() == a.String("doc") {
 				return Output{Text: withDoc(p), Raw: raw}, nil
 			}
 		}
-		return Output{Text: "no gateway " + a.s("doc") + " in thread " + a.s("thread"), Raw: raw, Code: 1}, nil
+		return Output{Text: "no gateway " + a.String("doc") + " in thread " + a.String("thread"), Raw: raw, Code: 1}, nil
 	}
 	if len(r.Gateways) == 0 {
-		return Output{Text: "no gateway on thread " + a.s("thread") + " — create one: odea gateway " + a.s("thread") + " --create <name>", Raw: raw}, nil
+		return Output{Text: "no gateway on thread " + a.String("thread") + " — create one: odea gateway " + a.String("thread") + " --create <name>", Raw: raw}, nil
 	}
 	lines := make([]string, 0, len(r.Gateways))
 	for _, p := range r.Gateways {

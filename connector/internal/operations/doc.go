@@ -78,7 +78,7 @@ func int64Arg(v any) (int64, bool) {
 	}
 }
 
-func stringArgs(a A) []string { return stringSliceArg(a.v("args")) }
+func stringArgs(a A) []string { return stringSliceArg(a.Any("args")) }
 
 func rawOrEmpty(r any) any {
 	if r == nil {
@@ -200,7 +200,7 @@ func docActionName(raw string) string {
 }
 
 func (g *Operations) doc(a A, text *string) (Output, error) {
-	target := a.s("target")
+	target := a.String("target")
 	rest := stringArgs(a)
 	if isPositiveInt(target) {
 		if len(rest) == 0 {

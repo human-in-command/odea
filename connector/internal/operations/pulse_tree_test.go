@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"odea/connector/internal/grammar"
 	"strings"
 	"testing"
 
@@ -66,7 +67,7 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 			return payload, nil
 		}, &local.Identification{SessionID: 1}, nil)
 
-		out, err := g.pulse(A{"project": "odea", "all": true}, nil)
+		out, err := g.pulse(A{"project": grammar.Str("odea"), "all": grammar.Bool(true)}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

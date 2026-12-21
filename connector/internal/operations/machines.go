@@ -16,7 +16,7 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	withModels := a.b("models")
+	withModels := a.Bool("models")
 	// The served version, to say "en retard" of a machine when it has no
 	// binary for its platform. Asked at the first machine: without a
 	// machine, no alert is possible (and the Python witness of the empty
@@ -93,16 +93,16 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 func (g *Operations) launch(a A, text *string) (Output, error) {
 	// <thread> or --new-thread, not both, not neither. --goal only goes with
 	// the new thread.
-	fresh, hasThread := a.b("new_thread"), a.b("thread")
+	fresh, hasThread := a.Bool("new_thread"), a.Bool("thread")
 	if fresh == hasThread {
 		return Output{}, usage("a <thread> or --new-thread (one of the two)",
 			"odea spawn <thread> …; or odea spawn --new-thread \"<subject>\" …")
 	}
-	if a.b("goal") && !fresh {
+	if a.Bool("goal") && !fresh {
 		return Output{}, usage("--goal goes with --new-thread",
 			"odea spawn --new-thread \"<subject>\" --goal \"<sentence>\" …")
 	}
-	if a.b("repo") == a.b("folder") {
+	if a.Bool("repo") == a.Bool("folder") {
 		return Output{}, usage("--project or --folder (one of the two)", "odea machines: allowed projects on each machine")
 	}
 	body, path, hasOutputSchema, err := buildLaunchRequest(a, text, fresh)
@@ -118,23 +118,23 @@ func (g *Operations) launch(a A, text *string) (Output, error) {
 }
 
 func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string, bool, error) {
-	docIDs, err := parseDocIDList(a.v("doc"))
+	docIDs, err := parseDocIDList(a.Any("doc"))
 	if err != nil {
 		return "", false, err
 	}
-	if a.b("readonly") && len(docIDs) == 0 {
+	if a.Bool("readonly") && len(docIDs) == 0 {
 		return "", false, usage("--readonly requires at least one --doc",
 			"odea spawn <thread> --machine <m> --project <p> --role <r> --doc <id> --readonly")
 	}
 	if len(docIDs) > 0 {
 		body.DocIDs = docIDs
-		if a.b("readonly") {
+		if a.Bool("readonly") {
 			body.DocReadonly = true
 		}
 	}
-	hasOutputSchema := a.b("output_schema")
+	hasOutputSchema := a.Bool("output_schema")
 	if hasOutputSchema {
-		schemaObj, _, err := ResolveOutputSchema(a.s("output_schema"), "")
+		schemaObj, _, err := ResolveOutputSchema(a.String("output_schema"), "")
 		if err != nil {
 			return "", false, err
 		}
@@ -142,11 +142,11 @@ func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string,
 			body.OutputSchema = rawSchema
 		}
 	}
-	path := "/api/v3/threads/" + a.s("thread") + "/sessions"
+	path := "/api/v3/threads/" + a.String("thread") + "/sessions"
 	if fresh {
-		nf := &newThreadBody{Subject: a.v("new_thread")}
-		if a.b("goal") {
-			nf.Goal = a.v("goal")
+		nf := &newThreadBody{Subject: a.Any("new_thread")}
+		if a.Bool("goal") {
+			nf.Goal = a.Any("goal")
 		}
 		body.NewThread = nf
 		if hasOutputSchema {
@@ -155,7 +155,7 @@ func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string,
 			path = "/api/v3/sessions/launch"
 		}
 	} else if hasOutputSchema {
-		body.ThreadID = a.v("thread")
+		body.ThreadID = a.Any("thread")
 		path = "/api/v3/sessions/spawn"
 	}
 	return path, hasOutputSchema, nil
@@ -164,42 +164,42 @@ func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string,
 func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, string, bool, error) {
 	confirm, confirmExhausted, confirmRunning := confirmFlags(a)
 	body := launchRequestBody{
-		Machine:          a.v("machine"),
-		Role:             a.v("role"),
+		Machine:          a.Any("machine"),
+		Role:             a.Any("role"),
 		Confirm:          confirm,
 		ConfirmExhausted: confirmExhausted,
 		ConfirmRunning:   confirmRunning,
 	}
-	if a.b("tool") {
-		body.Tool = a.v("tool")
+	if a.Bool("tool") {
+		body.Tool = a.Any("tool")
 	}
-	if a.b("level") {
-		body.Level = a.v("level")
+	if a.Bool("level") {
+		body.Level = a.Any("level")
 	}
-	if a.b("repo") {
-		body.Repository = a.v("repo")
+	if a.Bool("repo") {
+		body.Repository = a.Any("repo")
 	}
-	if a.b("folder") {
-		body.Folder = a.v("folder")
+	if a.Bool("folder") {
+		body.Folder = a.Any("folder")
 	}
 	// The model, checked by Odea against what the machine declares (no more
 	// mode). The model leaves as soon as it is given, `--model ""` included
 	// — the tool's default, when absence means Odea's.
-	if a.v("model") != nil {
-		m := a.s("model")
+	if a.Any("model") != nil {
+		m := a.String("model")
 		body.Model = &m
 	}
-	if a.b("effort") {
-		body.Reasoning = a.v("effort")
+	if a.Bool("effort") {
+		body.Reasoning = a.Any("effort")
 	}
-	if a.b("isolation") {
-		body.Isolation = a.v("isolation")
+	if a.Bool("isolation") {
+		body.Isolation = a.Any("isolation")
 	}
-	if a.b("approved_by") {
-		body.ApprovedBy = a.v("approved_by")
+	if a.Bool("approved_by") {
+		body.ApprovedBy = a.Any("approved_by")
 	}
-	if a.b("because") {
-		body.Because = a.v("because")
+	if a.Bool("because") {
+		body.Because = a.Any("because")
 	}
 	if text != nil && trimPySpace(*text) != "" {
 		body.Brief = *text
@@ -271,7 +271,7 @@ func formatSpawnOutput(a A, r *spawnResponse, fresh, hasOutputSchema bool) strin
 		params = r.Action.Parameters
 		paramsFr = r.Action.ParamsFr
 	}
-	thread := a.s("thread")
+	thread := a.String("thread")
 	if fresh && threadID != "" {
 		thread = threadID
 	}
@@ -298,19 +298,19 @@ func formatSpawnOutput(a A, r *spawnResponse, fresh, hasOutputSchema bool) strin
 	if hasOutputSchema {
 		end = "next: ephemeral task worker — once done, it will deliver structured JSON via odea deliver and terminate automatically"
 	}
-	displayedTool := resolveSpawnTool(a.s("tool"), r, actTool, params, paramsFr)
+	displayedTool := resolveSpawnTool(a.String("tool"), r, actTool, params, paramsFr)
 	if r.LevelFallback != nil && !r.LevelFallback.absent && r.LevelFallback.Line.String() != "" {
 		tail += "\n" + r.LevelFallback.Line.String()
 	}
 	if r.Warning.String() != "" {
 		tail += "\n" + r.Warning.String()
 	}
-	targetDesc := displayedTool + " on " + a.s("machine")
+	targetDesc := displayedTool + " on " + a.String("machine")
 	if quadExtra := formatSpawnQuadExtra(r, params); len(quadExtra) > 0 {
 		targetDesc += " (" + strings.Join(quadExtra, " · ") + ")"
 	}
 	return "ok spawn requested (action " + idStr + ", " + state + "): " +
-		targetDesc + ", role \"" + a.s("role") + "\"; " + tail + "\n" + end
+		targetDesc + ", role \"" + a.String("role") + "\"; " + tail + "\n" + end
 }
 
 func actionIDAndState(r *spawnResponse) (string, string) {
@@ -331,29 +331,29 @@ func actionIDAndState(r *spawnResponse) (string, string) {
 
 func (g *Operations) finish(a A, _ *string) (Output, error) {
 	// a session OR the action of a never declared spawn.
-	if a.b("session") == a.b("action") {
+	if a.Bool("session") == a.Bool("action") {
 		return Output{}, usage("a session or --action (one of the two)", "a declared session: odea terminate <session>; a never-declared spawn: odea terminate --action <spawn action #>")
 	}
-	if a.b("action") {
+	if a.Bool("action") {
 		var resp spawnResponse
-		raw, err := g.sendRuntime("POST", "/api/v3/actions/"+a.s("action")+"/terminate", nil, &resp)
+		raw, err := g.sendRuntime("POST", "/api/v3/actions/"+a.String("action")+"/terminate", nil, &resp)
 		if err != nil {
 			return Output{}, err
 		}
 		id, state := actionIDAndState(&resp)
-		return Output{Text: "ok stop of spawn action " + a.s("action") + " requested (action " + id + ", " +
+		return Output{Text: "ok stop of spawn action " + a.String("action") + " requested (action " + id + ", " +
 			state + ")", Raw: raw}, nil
 	}
 	// `session` can be a role (spaces, accents) — a path segment, not a
 	// query string: `url.PathEscape`, not `QueryEscape` (`Q`, format.go),
 	// which would encode the space as `+`.
 	var resp spawnResponse
-	raw, err := g.sendRuntime("POST", "/api/v3/sessions/"+url.PathEscape(a.s("session"))+"/terminate", nil, &resp)
+	raw, err := g.sendRuntime("POST", "/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/terminate", nil, &resp)
 	if err != nil {
 		return Output{}, err
 	}
 	id, state := actionIDAndState(&resp)
-	return Output{Text: "ok termination of session " + a.s("session") + " requested (action " + id + ", " +
+	return Output{Text: "ok termination of session " + a.String("session") + " requested (action " + id + ", " +
 		state + ")", Raw: raw}, nil
 }
 
@@ -378,7 +378,7 @@ func HandoffLine(r *handoffResponse) string {
 // approval of a max successor (approved_by), only when
 // provided (`--model ""` selects the tool default); returns nil when none are set.
 func HandoffBody(a A) *handoffRequestBody {
-	if !a.b("reason") && !a.b("tool") && a.v("model") == nil && !a.b("effort") && !a.b("level") && !a.b("confirm") && !a.b("confirm_exhausted") && !a.b("approved_by") {
+	if !a.Bool("reason") && !a.Bool("tool") && a.Any("model") == nil && !a.Bool("effort") && !a.Bool("level") && !a.Bool("confirm") && !a.Bool("confirm_exhausted") && !a.Bool("approved_by") {
 		return nil
 	}
 	confirm, confirmExhausted, confirmRunning := confirmFlags(a)
@@ -387,24 +387,24 @@ func HandoffBody(a A) *handoffRequestBody {
 		ConfirmExhausted: confirmExhausted,
 		ConfirmRunning:   confirmRunning,
 	}
-	if a.b("reason") {
-		body.Reason = a.v("reason")
+	if a.Bool("reason") {
+		body.Reason = a.Any("reason")
 	}
-	if a.b("tool") {
-		body.Tool = a.v("tool")
+	if a.Bool("tool") {
+		body.Tool = a.Any("tool")
 	}
-	if a.v("model") != nil {
-		m := a.s("model")
+	if a.Any("model") != nil {
+		m := a.String("model")
 		body.Model = &m
 	}
-	if a.b("effort") {
-		body.Reasoning = a.v("effort")
+	if a.Bool("effort") {
+		body.Reasoning = a.Any("effort")
 	}
-	if a.b("level") {
-		body.Level = a.v("level")
+	if a.Bool("level") {
+		body.Level = a.Any("level")
 	}
-	if a.b("approved_by") {
-		body.ApprovedBy = a.v("approved_by")
+	if a.Bool("approved_by") {
+		body.ApprovedBy = a.Any("approved_by")
 	}
 	return body
 }
@@ -416,7 +416,7 @@ func (g *Operations) handoff(a A, _ *string) (Output, error) {
 		body = c
 	}
 	var resp handoffResponse
-	raw, err := g.sendRuntime("POST", "/api/v3/sessions/"+url.PathEscape(a.s("session"))+"/handoffs", body, &resp)
+	raw, err := g.sendRuntime("POST", "/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/handoffs", body, &resp)
 	if err != nil {
 		return Output{}, err
 	}

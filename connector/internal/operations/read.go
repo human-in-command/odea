@@ -93,11 +93,11 @@ type messagesListResponse struct {
 
 func (g *Operations) threads(a A, _ *string) (Output, error) {
 	var currentState any = "open"
-	if a.b("all") {
+	if a.Bool("all") {
 		currentState = nil
 	}
-	if a.b("visible") {
-		return g.directory(currentState, a.b("all"))
+	if a.Bool("visible") {
+		return g.directory(currentState, a.Bool("all"))
 	}
 	r, err := g.call("GET", "/api/v3/threads"+Q(Param{"state", currentState}, Param{"limit", 200}), nil)
 	if err != nil {
@@ -149,7 +149,7 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	}
 	t := attached(lines)
 	if t == "" {
-		if a.b("all") {
+		if a.Bool("all") {
 			t = "no thread"
 		} else {
 			t = "no open thread"
@@ -219,7 +219,7 @@ func (g *Operations) directory(currentState any, all bool) (Output, error) {
 }
 
 func (g *Operations) thread(a A, _ *string) (Output, error) {
-	rawResp, err := g.call("GET", "/api/v3/threads/"+a.s("thread"), nil)
+	rawResp, err := g.call("GET", "/api/v3/threads/"+a.String("thread"), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -338,15 +338,15 @@ func numberOr(v any, fallback int) any {
 }
 
 func (g *Operations) read(a A, _ *string) (Output, error) {
-	thread := a.s("thread")
+	thread := a.String("thread")
 	var q string
 	switch {
-	case a.v("since") != nil:
-		q = Q(Param{"after", a.v("since")}, Param{"limit", numberOr(a.v("count"), g.g.Constant("lire_suite"))})
-	case a.b("new"):
-		q = Q(Param{"limit", numberOr(a.v("count"), g.g.Constant("lire_suite"))})
+	case a.Any("since") != nil:
+		q = Q(Param{"after", a.Any("since")}, Param{"limit", numberOr(a.Any("count"), g.g.Constant("lire_suite"))})
+	case a.Bool("new"):
+		q = Q(Param{"limit", numberOr(a.Any("count"), g.g.Constant("lire_suite"))})
 	default:
-		q = Q(Param{"before", Huge}, Param{"limit", numberOr(a.v("count"), g.g.Constant("lire_defaut"))})
+		q = Q(Param{"before", Huge}, Param{"limit", numberOr(a.Any("count"), g.g.Constant("lire_defaut"))})
 	}
 	rawResp, err := g.call("GET", "/api/v3/threads/"+thread+"/messages"+q, nil)
 	if err != nil {
@@ -366,7 +366,7 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 			note = "no message"
 		}
 		lines = append(lines, note)
-	} else if r.HasMore.Val && (a.v("since") != nil || a.b("new")) {
+	} else if r.HasMore.Val && (a.Any("since") != nil || a.Bool("new")) {
 		lines = append(lines, "(more: odea read "+thread+" --since "+r.Items[len(r.Items)-1].ID.String()+")")
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil

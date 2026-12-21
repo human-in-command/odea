@@ -53,8 +53,8 @@ func (g *Operations) post(thread string, body any, secretOK bool) (postMessageRe
 }
 
 func (g *Operations) write(a A, text *string) (Output, error) {
-	thread := a.s("thread")
-	files := extractArgStringList(a.v("file"))
+	thread := a.String("thread")
+	files := extractArgStringList(a.Any("file"))
 
 	var fileIDs []json.RawMessage
 	if len(files) > 0 {
@@ -75,7 +75,7 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 			pending = append(pending, pendingFile{name: filepath.Base(path), data: data})
 		}
 		var secret any
-		if a.b("secret_ok") {
+		if a.Bool("secret_ok") {
 			secret = "true"
 		}
 		for _, p := range pending {
@@ -100,14 +100,14 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 		Content: text,
 		Files:   fileIDs,
 	}
-	if a.b("summary") {
-		sum := a.s("summary")
+	if a.Bool("summary") {
+		sum := a.String("summary")
 		body.Summary = &sum
 	}
-	if a.v("reply_to") != nil {
-		body.ReplyTo = strictArgInt64Ptr(a.v("reply_to"))
+	if a.Any("reply_to") != nil {
+		body.ReplyTo = strictArgInt64Ptr(a.Any("reply_to"))
 	}
-	r, raw, err := g.post(thread, body, a.b("secret_ok"))
+	r, raw, err := g.post(thread, body, a.Bool("secret_ok"))
 	if err != nil {
 		return Output{}, err
 	}
@@ -139,7 +139,7 @@ func (g *Operations) unhide(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) setHidden(a A, action, done string) (Output, error) {
-	rawResp, err := g.call("POST", "/api/v3/threads/"+a.s("thread")+"/messages/"+a.s("message")+"/"+action, nil)
+	rawResp, err := g.call("POST", "/api/v3/threads/"+a.String("thread")+"/messages/"+a.String("message")+"/"+action, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -151,7 +151,7 @@ func (g *Operations) setHidden(a A, action, done string) (Output, error) {
 	if r.Already.Val {
 		already = " (already done)"
 	}
-	return Output{Text: "ok #" + a.s("message") + " " + done + already + " · thread " + a.s("thread"), Raw: raw}, nil
+	return Output{Text: "ok #" + a.String("message") + " " + done + already + " · thread " + a.String("thread"), Raw: raw}, nil
 }
 
 // react: the session's reaction on a message, PUT to set it, DELETE to
@@ -160,10 +160,10 @@ func (g *Operations) setHidden(a A, action, done string) (Output, error) {
 // label.
 func (g *Operations) react(a A, _ *string) (Output, error) {
 	method := "PUT"
-	if a.b("remove") {
+	if a.Bool("remove") {
 		method = "DELETE"
 	}
-	path := "/api/v3/threads/" + a.s("thread") + "/messages/" + a.s("message") + "/reactions/" + url.PathEscape(a.s("reaction"))
+	path := "/api/v3/threads/" + a.String("thread") + "/messages/" + a.String("message") + "/reactions/" + url.PathEscape(a.String("reaction"))
 	rawResp, err := g.call(method, path, nil)
 	if err != nil {
 		return Output{}, err
@@ -172,21 +172,21 @@ func (g *Operations) react(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	head := "ok #" + a.s("message") + " " + r.Emoji.Val
+	head := "ok #" + a.String("message") + " " + r.Emoji.Val
 	change := r.Change.Val
 	var text string
-	if a.b("remove") {
+	if a.Bool("remove") {
 		text = head + " removed"
 		if !change {
 			text += " (not set)"
 		}
-		text += " · thread " + a.s("thread")
+		text += " · thread " + a.String("thread")
 	} else {
 		text = head + " " + r.Label.Val
 		if !change {
 			text += " (already set)"
 		}
-		text += " · thread " + a.s("thread")
+		text += " · thread " + a.String("thread")
 		if r.Notified.Val {
 			text += " · author notified"
 		}

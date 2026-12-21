@@ -23,11 +23,10 @@ func TestFeedbackSubmitWithDetailAndOptions(t *testing.T) {
 	})
 	detail := "Hit a confusing error when spawning with an unknown model."
 	out, err := Table["feedback"](g, A{
-		"category": "friction",
-		"title":    "Clarify spawn refusal",
-		"command":  "odea spawn",
-		"thread":   int64(42),
-	}, &detail)
+		"category": grammar.Str("friction"),
+		"title":    grammar.Str("Clarify spawn refusal"),
+		"command":  grammar.Str("odea spawn"),
+		"thread":   grammar.Int64(42)}, &detail)
 	if err != nil {
 		t.Fatalf("feedback operation failed: %v", err)
 	}
@@ -62,9 +61,8 @@ func TestFeedbackSubmitMinimalWithoutStdin(t *testing.T) {
 		), nil
 	})
 	out, err := Table["feedback"](g, A{
-		"category": "bug",
-		"title":    "Short title",
-	}, nil)
+		"category": grammar.Str("bug"),
+		"title":    grammar.Str("Short title")}, nil)
 	if err != nil {
 		t.Fatalf("feedback operation failed: %v", err)
 	}
@@ -82,7 +80,7 @@ func TestFeedbackEmptyTitleRefused(t *testing.T) {
 		called = true
 		return pyjson.O(), nil
 	})
-	if _, err := Table["feedback"](g, A{"category": "ux", "title": "   "}, nil); err == nil {
+	if _, err := Table["feedback"](g, A{"category": grammar.Str("ux"), "title": grammar.Str("   ")}, nil); err == nil {
 		t.Fatal("expected usage error for blank title")
 	}
 	if called {
@@ -105,11 +103,11 @@ func TestFeedbackGrammarParsing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse feedback: %v", err)
 	}
-	if res.Command != "feedback" ||
-		res.Args["category"] != "missing" ||
-		res.Args["title"] != "Add batch export" ||
-		res.Args["command"] != "odea doc" ||
-		res.Args["thread"] != int64(123) {
+	if thread, ok := res.Args.Int64("thread"); res.Command != "feedback" ||
+		res.Args.String("category") != "missing" ||
+		res.Args.String("title") != "Add batch export" ||
+		res.Args.String("command") != "odea doc" ||
+		!ok || thread != 123 {
 		t.Fatalf("unexpected parsed args: %+v", res)
 	}
 	if _, err := g.Parse([]string{"feedback", "--category", "invalid", "--title", "Bad cat"}); err == nil {
