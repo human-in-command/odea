@@ -5,7 +5,7 @@
  * Markdown, /threads/<id>/files), and the breadcrumb "← thread › document" leads back to the
  * thread. This module: the address and the reference of the layer, the address of each of
  * its entries, and the count of the remarks of each document. Neither DOM nor network:
- * testable by node alone (tests/front/docs-fil-598.test.mjs).
+ * testable by node alone (tests/front/documents/thread-documents-layer.test.mjs).
  *
  * The server serves the page for any screen path (fallback of app.py,
  * chemins.est_chemin_ecran): /threads/<id>/doc/… works on direct reload, with no route to add.

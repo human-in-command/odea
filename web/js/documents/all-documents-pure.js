@@ -2,7 +2,7 @@
 /*
  * Odea v2 — all-documents-pure.js: the Documents view of all threads. Labels, chips and
  * filters, grouping, signs, selection and keyboard. Neither DOM nor network: testable by
- * node alone (tests/front/documents-tous.test.mjs).
+ * node alone (tests/front/documents/all-documents.test.mjs).
  *
  * Five exclusive chips, each with its count (`counts` of GET /api/v3/ui/documents?view=);
  * within a chip, a search, a period, the filters of the shared bar (content type, project,
