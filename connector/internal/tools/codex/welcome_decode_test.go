@@ -88,3 +88,25 @@ func TestCodexStartWelcomeDecodeTolerance(t *testing.T) {
 		}
 	})
 }
+
+func TestCodexDecodeMissingFields(t *testing.T) {
+	for _, raw := range []string{`{"session_id":80}`, `{"session_id":80,"identity":null}`} {
+		decl, err := pyjson.Load([]byte(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, _, _, _, ident := decodeDeclareSession(decl)
+		if ident.Has("name") || ident.Has("handle") || ident.Has("machine") {
+			t.Fatalf("raw %s: identity rebuilt: %s", raw, pyjson.Dumps(ident, -1))
+		}
+	}
+	for _, raw := range []any{nil, pyjson.New()} {
+		_, _, code, role, name, _ := decodeDeclareSession(raw)
+		if code != "" || role != "" || name != "" {
+			t.Fatalf("missing fields read as %q", []string{code, role, name})
+		}
+		if got := decodeWelcomeText(raw); got != "" {
+			t.Fatalf("missing welcome sheet read as %q", got)
+		}
+	}
+}

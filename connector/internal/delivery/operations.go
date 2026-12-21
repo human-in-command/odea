@@ -27,6 +27,7 @@ type decodedDeclareSession struct {
 
 func decodeDeclareSession(raw []byte, rep any) decodedDeclareSession {
 	ro := pyjson.Obj(rep)
+	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
 	if len(raw) > 0 {
 		var resp apiv3.DeclareSessionResponse
 		if json.Unmarshal(raw, &resp) == nil && resp.SessionID > 0 {
@@ -40,16 +41,6 @@ func decodeDeclareSession(raw []byte, rep any) decodedDeclareSession {
 				if json.Unmarshal(raw, &probe) == nil && probe.WakeMode != nil {
 					wake = *probe.WakeMode
 				}
-			}
-			ident := pyjson.Obj(ro.Get("identity"))
-			if ident == nil {
-				ident = pyjson.O(
-					"handle", resp.Identity.Handle,
-					"name", resp.Identity.Name,
-					"machine", resp.Identity.Machine,
-					"agent_type", resp.Identity.AgentType,
-					"repo", resp.Identity.Repo,
-				)
 			}
 			return decodedDeclareSession{
 				sid:    resp.SessionID,
@@ -67,7 +58,6 @@ func decodeDeclareSession(raw []byte, rep any) decodedDeclareSession {
 	}
 	sid, ok := pyjson.Int(ro.Get("session_id"))
 	_, isBool := ro.Get("session_id").(bool)
-	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
 	return decodedDeclareSession{
 		sid:    sid,
 		hasSID: ok && !isBool,

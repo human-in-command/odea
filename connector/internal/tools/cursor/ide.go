@@ -278,21 +278,22 @@ func commandLine(name string) string {
 		"conversations, and an inherited ODEA_SESSION_* would target another session)."
 }
 
+// textField reads a text of a loosely typed response: empty when absent.
+func textField(o *pyjson.Object, key string) string {
+	return pyjson.Str(pyjson.Or(o.Get(key), ""))
+}
+
 func decodeCursorDeclareSession(r any) (sid int64, ok bool, code, role, name string, ident *pyjson.Object) {
 	ro := pyjson.Obj(r)
+	identObj := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
 	if r != nil {
 		var resp apiv3.DeclareSessionResponse
 		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil && resp.SessionID > 0 {
-			identObj := pyjson.Obj(ro.Get("identity"))
-			if identObj == nil {
-				identObj = pyjson.O("name", resp.Identity.Name, "handle", resp.Identity.Handle)
-			}
 			return resp.SessionID, true, resp.Code, resp.Role, resp.Identity.Name, identObj
 		}
 	}
 	sidVal, sidOK := pyjson.Int(ro.Get("session_id"))
-	identObj := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
-	return sidVal, sidOK && sidVal > 0, pyjson.Str(ro.Get("code")), pyjson.Str(ro.Get("role")), pyjson.Str(identObj.Get("name")), identObj
+	return sidVal, sidOK && sidVal > 0, textField(ro, "code"), textField(ro, "role"), textField(identObj, "name"), identObj
 }
 
 func decodeCursorWelcomeText(r any) string {
@@ -302,7 +303,7 @@ func decodeCursorWelcomeText(r any) string {
 			return strings.TrimRight(resp.Text, "\n")
 		}
 	}
-	return strings.TrimRight(pyjson.Str(pyjson.Obj(r).Get("text")), "\n")
+	return strings.TrimRight(textField(pyjson.Obj(r), "text"), "\n")
 }
 
 // StartWelcome: contract.CustomWelcome — declaration, welcome sheet,

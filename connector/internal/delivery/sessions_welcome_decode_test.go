@@ -215,3 +215,16 @@ func TestDeclareSessionEndToEndCallRaw(t *testing.T) {
 		t.Fatalf("expected recorded baseline for session 88, got %+v", b)
 	}
 }
+
+func TestDeliveryDecodeMissingIdentity(t *testing.T) {
+	for _, raw := range []string{`{"session_id":80}`, `{"session_id":80,"identity":null}`} {
+		decl, err := pyjson.Load([]byte(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ident := decodeDeclareSession([]byte(raw), decl).ident
+		if ident.Has("name") || ident.Has("handle") || ident.Has("machine") {
+			t.Fatalf("raw %s: identity rebuilt: %s", raw, pyjson.Dumps(ident, -1))
+		}
+	}
+}

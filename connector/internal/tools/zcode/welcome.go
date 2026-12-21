@@ -231,15 +231,17 @@ type decodedZCodeDeclare struct {
 	raw     *pyjson.Object
 }
 
+// textField reads a text of a loosely typed response: empty when absent.
+func textField(o *pyjson.Object, key string) string {
+	return pyjson.Str(pyjson.Or(o.Get(key), ""))
+}
+
 func decodeDeclareSession(r any) decodedZCodeDeclare {
 	ro := pyjson.Obj(r)
+	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
 	if r != nil {
 		var resp apiv3.DeclareSessionResponse
 		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil && resp.SessionID > 0 {
-			ident := pyjson.Obj(ro.Get("identity"))
-			if ident == nil {
-				ident = pyjson.O("name", resp.Identity.Name, "handle", resp.Identity.Handle)
-			}
 			return decodedZCodeDeclare{
 				sid:     resp.SessionID,
 				ok:      true,
@@ -252,13 +254,12 @@ func decodeDeclareSession(r any) decodedZCodeDeclare {
 		}
 	}
 	sid, ok := pyjson.Int(ro.Get("session_id"))
-	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
 	return decodedZCodeDeclare{
 		sid:   sid,
 		ok:    ok,
-		code:  pyjson.Str(ro.Get("code")),
-		role:  pyjson.Str(ro.Get("role")),
-		name:  pyjson.Str(ident.Get("name")),
+		code:  textField(ro, "code"),
+		role:  textField(ro, "role"),
+		name:  textField(ident, "name"),
 		ident: ident,
 		raw:   ro,
 	}
@@ -271,7 +272,7 @@ func decodeWelcomeText(r any) string {
 			return strings.TrimRight(resp.Text, "\n")
 		}
 	}
-	return strings.TrimRight(pyjson.Str(pyjson.Obj(r).Get("text")), "\n")
+	return strings.TrimRight(textField(pyjson.Obj(r), "text"), "\n")
 }
 
 // unsetRoles: the roles announced at declaration that the server did not set
