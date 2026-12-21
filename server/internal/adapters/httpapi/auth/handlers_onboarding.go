@@ -433,17 +433,17 @@ func (h *handler) handleOnboardingVersions(w http.ResponseWriter, r *http.Reques
 type onboardingFormerTargetJSON struct {
 	URL       string `json:"url"`
 	SHA256    string `json:"sha256"`
-	Taille    int64  `json:"taille"`
+	Size      int64  `json:"taille"`
 	Signature string `json:"signature"`
 }
 
 type onboardingFormerVersionsResponseJSON struct {
-	Format   int                                   `json:"format"`
-	Version  string                                `json:"version"`
-	PublieLe string                                `json:"publie_le"`
-	Cle      string                                `json:"cle"`
-	Machines *[]string                             `json:"machines,omitempty"`
-	Cibles   map[string]onboardingFormerTargetJSON `json:"cibles"`
+	Format      int                                   `json:"format"`
+	Version     string                                `json:"version"`
+	PublishedAt string                                `json:"publie_le"`
+	KeyID       string                                `json:"cle"`
+	Machines    *[]string                             `json:"machines,omitempty"`
+	Targets     map[string]onboardingFormerTargetJSON `json:"cibles"`
 }
 
 // handleFormerOnboardingVersions serves the same manifest to a connector older
@@ -459,16 +459,16 @@ func (h *handler) handleFormerOnboardingVersions(w http.ResponseWriter, r *http.
 		targets[targetName] = onboardingFormerTargetJSON{
 			URL:       onboardingBinaryURL(base, m.Version, targetName),
 			SHA256:    t.SHA256,
-			Taille:    t.Size,
+			Size:      t.Size,
 			Signature: t.Signature,
 		}
 	}
 	resp := onboardingFormerVersionsResponseJSON{
-		Format:   m.Format,
-		Version:  m.Version,
-		PublieLe: m.PublishedAt,
-		Cle:      m.KeyID,
-		Cibles:   targets,
+		Format:      m.Format,
+		Version:     m.Version,
+		PublishedAt: m.PublishedAt,
+		KeyID:       m.KeyID,
+		Targets:     targets,
 	}
 	if machines := h.manifestMachines(r, m); len(machines) > 0 {
 		resp.Machines = &machines

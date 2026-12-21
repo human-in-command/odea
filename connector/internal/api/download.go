@@ -99,7 +99,7 @@ func (c *Client) Deposit(path, session string, bytesRead []byte, typ string) (an
 	if timeout == 0 {
 		timeout = 60 * time.Second
 	}
-	statut, raw, err := Request("POST", strings.TrimRight(c.URL, "/")+path, bytes.NewReader(bytesRead), headers, timeout, c.Http)
+	status, raw, err := Request("POST", strings.TrimRight(c.URL, "/")+path, bytes.NewReader(bytesRead), headers, timeout, c.Http)
 	if err != nil {
 		if errors.Is(err, ErrUnreadableAddress) {
 			return nil, &Unreachable{Reason: "unreadable Odea URL"}
@@ -107,7 +107,7 @@ func (c *Client) Deposit(path, session string, bytesRead []byte, typ string) (an
 		return nil, unreachable(err)
 	}
 	if c.Ordered {
-		return InterpretOrdered(statut, raw)
+		return InterpretOrdered(status, raw)
 	}
-	return Interpret(statut, raw)
+	return Interpret(status, raw)
 }

@@ -303,25 +303,25 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 }
 
 func buildOverviewToolAccountMachines(ta machinesports.OverviewToolAccountRow, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, aliasMachines map[string]bool) ([]toolAccountMachineEntryJSON, *string) {
-	postesMap := httpx.RawSubMap(decl, "postes")
-	if postesMap == nil {
-		postesMap = httpx.RawSubMap(decl, "machines")
+	machinesMap := httpx.RawSubMap(decl, "postes")
+	if machinesMap == nil {
+		machinesMap = httpx.RawSubMap(decl, "machines")
 	}
 	mainName := httpx.StringFromRawMap(decl, "principale", "main")
 	if mainName != "" {
-		if _, ok := postesMap[mainName]; !ok {
+		if _, ok := machinesMap[mainName]; !ok {
 			mainName = ""
 		} else {
 			var probe map[string]json.RawMessage
-			if err := json.Unmarshal(postesMap[mainName], &probe); err != nil || probe == nil {
+			if err := json.Unmarshal(machinesMap[mainName], &probe); err != nil || probe == nil {
 				mainName = ""
 			}
 		}
 	}
 	mainVal := httpx.NullableStrPtr(mainName)
 
-	mNames := make([]string, 0, len(postesMap))
-	for mn := range postesMap {
+	mNames := make([]string, 0, len(machinesMap))
+	for mn := range machinesMap {
 		mNames = append(mNames, mn)
 	}
 	sort.Strings(mNames)
@@ -329,7 +329,7 @@ func buildOverviewToolAccountMachines(ta machinesports.OverviewToolAccountRow, d
 	accMachines := make([]toolAccountMachineEntryJSON, 0, len(mNames))
 	for _, mn := range mNames {
 		var pm map[string]json.RawMessage
-		if err := json.Unmarshal(postesMap[mn], &pm); err != nil || pm == nil {
+		if err := json.Unmarshal(machinesMap[mn], &pm); err != nil || pm == nil {
 			continue
 		}
 		entry, st := buildToolAccountMachineEntry(ta, mn, pm, decl, idx, aliasMachines[mn])
