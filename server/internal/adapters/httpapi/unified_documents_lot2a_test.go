@@ -59,7 +59,7 @@ func TestUnifiedDocumentsLot2AIntegration(t *testing.T) {
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	projectsSvc := app.NewProjectsService(txMgr, projectsRepo, clk)
+	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 	workerSvc := app.NewWorkerService(txMgr, workerRepo, nil, ephemeral, clk, logger, app.DefaultWorkerConfig())
 

@@ -5,14 +5,13 @@ import (
 	"strings"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
 const maxForgeAliasHostLen = 255
 
 // ListUIForgeAliases returns the forge host aliases owned by the signed-in UI operator.
-func (s *UIService) ListUIForgeAliases(ctx context.Context, actor domain.Actor) ([]ports.ForgeAliasRow, error) {
+func (s *UIService) ListUIForgeAliases(ctx context.Context, actor domain.Actor) ([]domain.ForgeAliasRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
 		return nil, err
@@ -21,15 +20,15 @@ func (s *UIService) ListUIForgeAliases(ctx context.Context, actor domain.Actor) 
 }
 
 // UpsertUIForgeAlias validates and persists a forge host alias for the signed-in UI operator.
-func (s *UIService) UpsertUIForgeAlias(ctx context.Context, actor domain.Actor, rawAlias, rawCanonical string) (ports.ForgeAliasRow, error) {
+func (s *UIService) UpsertUIForgeAlias(ctx context.Context, actor domain.Actor, rawAlias, rawCanonical string) (domain.ForgeAliasRow, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
-		return ports.ForgeAliasRow{}, err
+		return domain.ForgeAliasRow{}, err
 	}
 	aliasHost := strings.ToLower(strings.TrimSpace(rawAlias))
 	canonHost := strings.ToLower(strings.TrimSpace(rawCanonical))
 	if aliasHost == "" || len(aliasHost) > maxForgeAliasHostLen || canonHost == "" || len(canonHost) > maxForgeAliasHostLen {
-		return ports.ForgeAliasRow{}, domain.InvalidInput(
+		return domain.ForgeAliasRow{}, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Both alias_host and canonical_host are required (1..255 characters).",
 			"Provide valid hostnames.",
@@ -41,9 +40,9 @@ func (s *UIService) UpsertUIForgeAlias(ctx context.Context, actor domain.Actor, 
 	}
 	id, createdAt, err := s.repo.UpsertUIForgeAlias(ctx, userID, aliasHost, canonHost, createdBy)
 	if err != nil {
-		return ports.ForgeAliasRow{}, err
+		return domain.ForgeAliasRow{}, err
 	}
-	return ports.ForgeAliasRow{
+	return domain.ForgeAliasRow{
 		ID:            id,
 		AliasHost:     aliasHost,
 		CanonicalHost: canonHost,

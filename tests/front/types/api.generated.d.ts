@@ -8,7 +8,7 @@
 /** A value the server sends without a Go type yet (any, map[string]any, json.RawMessage). */
 export type Untyped = any;
 
-/** Go: odea/server/internal/adapters/httpapi.activeAgentJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ActiveAgentJSON */
 export interface ActiveAgentJSON {
   agent_id: number;
   name: string;
@@ -303,7 +303,7 @@ export interface AgentIdentityResponse {
   tool_account_id?: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.alertJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.AlertJSON */
 export interface AlertJSON {
   id: number;
   repository_id: number;
@@ -2197,7 +2197,7 @@ export interface CapabilityEntryJSON {
   modes?: Untyped;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.checkSheetPayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.CheckSheetPayload */
 export interface CheckSheetPayload {
   ok: boolean;
   issues: DomainPreflightIssue[] | null;
@@ -2709,7 +2709,7 @@ export interface DeckViewCountsJSON {
   new: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.declareSamePayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.DeclareSamePayload */
 export interface DeclareSamePayload {
   merge_id: number;
   target_repository: ProjectViewJSON;
@@ -4003,7 +4003,7 @@ export interface DomainZDRDetail {
 /** Go: odea/server/internal/domain.ZDRMark */
 export type DomainZDRMark = 'no' | 'yes';
 
-/** Go: odea/server/internal/adapters/httpapi.driftJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.DriftJSON */
 export interface DriftJSON {
   id: number;
   repository_id: number;
@@ -4020,7 +4020,7 @@ export interface DriftJSON {
   resolution: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.driftPushItemJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.DriftPushItemJSON */
 export interface DriftPushItemJSON {
   id: number;
   repository_id: number;
@@ -4040,7 +4040,7 @@ export interface DriftPushItemJSON {
   status: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.driftPushNoDriftJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.DriftPushNoDriftJSON */
 export interface DriftPushNoDriftJSON {
   repository_id: number | null;
   drift_id: number | null;
@@ -4173,7 +4173,7 @@ export interface ExternalMarkJSON {
   team: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.externalServiceJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ExternalServiceJSON */
 export interface ExternalServiceJSON {
   id: number;
   public_name: string;
@@ -4392,7 +4392,7 @@ export interface ForYouPayloadJSON {
   unapproved_repositories: ForYouUnapprovedRepoJSON[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.forYouProjectAlertJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ForYouProjectAlertJSON */
 export interface ForYouProjectAlertJSON {
   id: number;
   repository_id: number;
@@ -4496,7 +4496,7 @@ export interface ForYouUnapprovedRepoJSON {
   tools: string[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.forgeAliasJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ForgeAliasJSON */
 export interface ForgeAliasJSON {
   id: number;
   alias_host: string;
@@ -4505,7 +4505,7 @@ export interface ForgeAliasJSON {
   created_by: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.forgeAliasesPayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ForgeAliasesPayload */
 export interface ForgeAliasesPayload {
   items: ForgeAliasJSON[] | null;
 }
@@ -5236,7 +5236,7 @@ export interface ListUIToolAccountsResponseJSON {
   items: ToolAccountViewJSON[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.listVersionsPayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ListVersionsPayload */
 export interface ListVersionsPayload {
   repository_id: number;
   versions: SheetVersionJSON[] | null;
@@ -5330,7 +5330,7 @@ export interface MachineInventoryJSON {
   tool_accounts: InventoryAccountJSON[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.machineJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.MachineJSON */
 export interface MachineJSON {
   id: number;
   name: string;
@@ -5483,7 +5483,7 @@ export interface MachinesOverviewResponseJSON {
   tool_accounts: OverviewToolAccountJSON[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.mandateHistoryJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.MandateHistoryJSON */
 export interface MandateHistoryJSON {
   id: number;
   scope: string;
@@ -5495,7 +5495,7 @@ export interface MandateHistoryJSON {
   revoked_by: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.mandateJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.MandateJSON */
 export interface MandateJSON {
   id: number;
   scope: string;
@@ -5513,7 +5513,7 @@ export interface MarkHandoffSeenResponseJSON {
   seen: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.mergedRepositoryJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.MergedRepositoryJSON */
 export interface MergedRepositoryJSON {
   id: number;
   merge_id: number;
@@ -5936,7 +5936,7 @@ export interface OverviewToolAccountJSON {
   declaration: Record<string, Untyped> | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.ownServiceJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.OwnServiceJSON */
 export interface OwnServiceJSON {
   id: number;
   repository_id: number;
@@ -6122,7 +6122,7 @@ export interface PostMessagePayload {
   unwoken_note?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.presenceJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.PresenceJSON */
 export interface PresenceJSON {
   id: number;
   repository_id: number;
@@ -6137,7 +6137,7 @@ export interface PresenceJSON {
   machine_online: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.projectListPayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ProjectListPayload */
 export interface ProjectListPayload {
   items: ProjectViewJSON[] | null;
   count: number;
@@ -6147,7 +6147,7 @@ export interface ProjectListPayload {
   confidentiality_notice?: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.projectListSummaryJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ProjectListSummaryJSON */
 export interface ProjectListSummaryJSON {
   total: number;
   active: number;
@@ -6158,7 +6158,7 @@ export interface ProjectListSummaryJSON {
   stale: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.projectSummaryJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ProjectSummaryJSON */
 export interface ProjectSummaryJSON {
   id: number;
   canonical_key: string;
@@ -6179,7 +6179,7 @@ export interface ProjectSummaryJSON {
   presences: PresenceJSON[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.projectViewJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ProjectViewJSON */
 export interface ProjectViewJSON {
   id: number;
   canonical_key: string;
@@ -6216,7 +6216,7 @@ export interface ProjectViewJSON {
   merged_repositories?: MergedRepositoryJSON[];
 }
 
-/** Go: odea/server/internal/adapters/httpapi.projectsSummaryPayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ProjectsSummaryPayload */
 export interface ProjectsSummaryPayload {
   items: ProjectSummaryJSON[] | null;
   count: number;
@@ -6423,10 +6423,10 @@ export interface PulseZCodeSessionLimitsJSON {
   expire_after_h: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.pushDriftsItem */
+/** Go: odea/server/internal/adapters/httpapi/httpx.PushDriftsItem */
 export type PushDriftsItem = DriftPushItemJSON | DriftPushNoDriftJSON;
 
-/** Go: odea/server/internal/adapters/httpapi.pushDriftsPayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.PushDriftsPayload */
 export interface PushDriftsPayload {
   machine: string;
   created: number;
@@ -6760,10 +6760,10 @@ export interface ServedWelcomeJSON {
   served_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.serviceItemJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ServiceItemJSON */
 export type ServiceItemJSON = ExternalServiceJSON | OwnServiceJSON;
 
-/** Go: odea/server/internal/adapters/httpapi.servicesPayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ServicesPayload */
 export interface ServicesPayload {
   items: ServiceItemJSON[] | null;
   count: number;
@@ -6917,14 +6917,14 @@ export interface SetSessionEffortResponseJSON {
   reasoning: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.sheetDiffEntryJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.SheetDiffEntryJSON */
 export interface SheetDiffEntryJSON {
   field: string;
   before: string | string[] | { topic: string; target_display_name: string; note: string }[] | null;
   after: string | string[] | { topic: string; target_display_name: string; note: string }[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.sheetVersionJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.SheetVersionJSON */
 export interface SheetVersionJSON {
   id: number;
   repository_id: number;
@@ -6981,12 +6981,12 @@ export interface SilentThreadJSON {
   thread_id: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.spaceDeletedJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.SpaceDeletedJSON */
 export interface SpaceDeletedJSON {
   deleted: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.spaceJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.SpaceJSON */
 export interface SpaceJSON {
   key: string;
   label: string;
@@ -6994,7 +6994,7 @@ export interface SpaceJSON {
   project_count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.spacesListJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.SpacesListJSON */
 export interface SpacesListJSON {
   items: SpaceJSON[] | null;
 }
@@ -7473,7 +7473,7 @@ export interface ThreadRequestsPayload {
   next_cursor: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.threadSheetItemJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ThreadSheetItemJSON */
 export interface ThreadSheetItemJSON {
   repository_id: number;
   display_name: string;
@@ -7486,7 +7486,7 @@ export interface ThreadSheetItemJSON {
   sheet: DomainShowableSheet;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.threadSheetVisibilityPayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ThreadSheetVisibilityPayload */
 export interface ThreadSheetVisibilityPayload {
   thread_id: number;
   repository_id: number;
@@ -7495,7 +7495,7 @@ export interface ThreadSheetVisibilityPayload {
   decided_by: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.threadSheetsPayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ThreadSheetsPayload */
 export interface ThreadSheetsPayload {
   thread_id: number;
   items: DomainShowableSheet[] | null;
@@ -9028,7 +9028,7 @@ export interface UiTerminateBatchResult {
   action_id?: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiThreadSheetsPayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.UiThreadSheetsPayload */
 export interface UiThreadSheetsPayload {
   thread_id: number;
   items: ThreadSheetItemJSON[] | null;
@@ -9183,7 +9183,7 @@ export interface UiVersionResponse {
   version: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.unmergePayload */
+/** Go: odea/server/internal/adapters/httpapi/httpx.UnmergePayload */
 export interface UnmergePayload {
   merge_id: number;
   reverted: boolean;

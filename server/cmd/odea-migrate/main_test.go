@@ -24,6 +24,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
 )
@@ -805,7 +806,16 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, ring)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
-	projSvc := app.NewProjectsService(txMgr, projRepo, clk)
+	projSvc := projectsapp.NewService(txMgr, projectsapp.Stores{
+		Projects:     projRepo,
+		Repositories: projRepo,
+		Sheets:       projRepo,
+		Presence:     projRepo,
+		Governance:   projRepo,
+		Services:     projRepo,
+		Spaces:       projRepo,
+		Views:        projRepo,
+	}, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-migrate")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

@@ -6,8 +6,8 @@
  */
 
 import { tp } from './i18n/i18n-pure.js';
-import { prevails } from './plan-metering.js';
-import { quotaGaugeClass } from './account-quota-pure.js';
+import { prevails } from './plans/plan-metering.js';
+import { quotaGaugeClass } from './plans/account-quota-pure.js';
 
 // -- order of tools and default choice
 // --------------------------------------------------------

@@ -134,7 +134,7 @@ func TestRouteParityFixesIntegration(t *testing.T) {
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
-	projSvc := app.NewProjectsService(txMgr, projRepo, clk)
+	projSvc := newTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{

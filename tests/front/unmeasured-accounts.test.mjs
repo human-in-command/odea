@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import { quotaUnmeasured, shownAccounts } from '../../web/js/machines-pure.js';
 import { bareSuspendedEntry, bareUnmeasuredEntry, orderProvidersByImportance,
-  ribbonKeepsAccount } from '../../web/js/plan-metering.js';
+  ribbonKeepsAccount } from '../../web/js/plans/plan-metering.js';
 import { DICT, translate } from '../../web/js/i18n/i18n-pure.js';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
@@ -182,9 +182,9 @@ test('orderProvidersByImportance: unmeasured accounts sit in their Free/Paid tie
 });
 
 test('the ribbon draws the unmeasured account with the one card of #911, opening the same popover', () => {
-  const plans = readFileSync(STATIC + 'js/plans.js', 'utf8');
-  const plansTiles = readFileSync(STATIC + 'js/plans-tiles.js', 'utf8');
-  const popover = readFileSync(STATIC + 'js/plans-popover.js', 'utf8');
+  const plans = readFileSync(STATIC + 'js/plans/plans.js', 'utf8');
+  const plansTiles = readFileSync(STATIC + 'js/plans/plans-tiles.js', 'utf8');
+  const popover = readFileSync(STATIC + 'js/plans/plans-popover.js', 'utf8');
   // a provider without a window: struck through when suspended, else the sober entry
   assert.match(plans, /import \{[^}]*\bbareUnmeasuredEntry\b[^}]*\} from '\.\/plan-metering\.js'/);
   assert.match(plans, /bareSuspendedEntry\(cs, displayName\(cs\[0\]\)\)/);
@@ -200,7 +200,7 @@ test('the ribbon draws the unmeasured account with the one card of #911, opening
 });
 
 test('the ribbon places unmeasured accounts inside their tier/group marks, every kind opening the popover', () => {
-  const plans = readFileSync(STATIC + 'js/plans.js', 'utf8');
+  const plans = readFileSync(STATIC + 'js/plans/plans.js', 'utf8');
   const ribbon = plans.slice(plans.indexOf('function renderRibbon('));
   // Unmeasured manual-only accounts sort into the manual group after non-manual ones.
   const orderedManual = orderProvidersByImportance([

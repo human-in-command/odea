@@ -15,7 +15,7 @@ import (
 
 type stubUIForgeAliasesRepo struct {
 	ports.UIRepository
-	items         []ports.ForgeAliasRow
+	items         []domain.ForgeAliasRow
 	listErr       error
 	upsertID      int64
 	upsertAt      time.Time
@@ -30,7 +30,7 @@ type stubUIForgeAliasesRepo struct {
 	gotDeleteUser int64
 }
 
-func (s *stubUIForgeAliasesRepo) ListUIForgeAliases(_ context.Context, ownerUserID int64) ([]ports.ForgeAliasRow, error) {
+func (s *stubUIForgeAliasesRepo) ListUIForgeAliases(_ context.Context, ownerUserID int64) ([]domain.ForgeAliasRow, error) {
 	s.gotUserID = ownerUserID
 	return s.items, s.listErr
 }

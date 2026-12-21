@@ -17,7 +17,7 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 			&domain.RepositorySheetVersion{Title: "Old", WhatToAsk: []string{"a"}},
 			&domain.RepositorySheetVersion{Title: "New", WhatToAsk: []string{"a", "b"}},
 		)
-		got, err := json.Marshal(sheetDiffEntriesJSON(diffs))
+		got, err := json.Marshal(httpx.SheetDiffEntriesJSON(diffs))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +48,7 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 		if err := json.Unmarshal(rawStored, &newEntries); err != nil {
 			t.Fatal(err)
 		}
-		gotStored, err := json.Marshal(sheetDiffEntriesJSON(newEntries))
+		gotStored, err := json.Marshal(httpx.SheetDiffEntriesJSON(newEntries))
 		if err != nil {
 			t.Fatal(err)
 		}

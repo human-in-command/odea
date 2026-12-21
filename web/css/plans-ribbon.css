@@ -18,7 +18,7 @@
 .pl-host.is-folded .pl-track { align-items: center; gap: 6px; }
 
 /* Scroll strip: the wrap carries the overflow marks (a fade on each overflowing edge) and
-   the discreet scroll buttons; plans.js syncs the data attributes from the real scroll
+   the discreet scroll buttons; plans/plans.js syncs the data attributes from the real scroll
    position, so the hidden tail is never cut blind. */
 .pl-track-wrap { position: relative; display: flex; align-items: stretch; flex: 0 1 auto; min-width: 0; }
 .pl-track-wrap .pl-track { flex: 1 1 auto; }
