@@ -1,6 +1,6 @@
 -- Allow pending repository approval proposals ('detected') on inventory_choices,
 -- recording when the approval was requested and an optional proposed display name.
--- Additive migration: single-transaction safe, idempotent, no CONCURRENTLY.
+-- Additive migration: single-transaction safe and idempotent.
 
 ALTER TABLE inventory_choices
     DROP CONSTRAINT IF EXISTS inventory_choices_state_check;
