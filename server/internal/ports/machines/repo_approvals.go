@@ -57,9 +57,7 @@ type ProposedRepoUpsertResult struct {
 	RequestedName *string
 }
 
-// RepoApprovals manages machine, installation, and inventory queries
-// required to record repository approval refusals, handle repository proposals,
-// and list unapproved repositories.
+// RepoApprovals records repository approval refusals.
 type RepoApprovals interface {
 	GetMachineOwnerUserID(ctx context.Context, machineID int64) (int64, error)
 	FindActiveMachineForApproval(ctx context.Context, ownerUserID int64, machineName string, fallbackMachineID int64) (MachineOwnerTarget, error)
@@ -67,10 +65,18 @@ type RepoApprovals interface {
 	ListIgnoredRepoKeysForMachine(ctx context.Context, machineID int64) ([]string, error)
 	FindInstallationForRepoApproval(ctx context.Context, machineID int64, tool string) (MachineInstallationCapsRow, error)
 	UpdateInstallationCapabilities(ctx context.Context, installationID int64, rawCaps []byte) error
+}
+
+// RepoInventory lists the inventory needed to report unapproved repositories.
+type RepoInventory interface {
 	ListOwnedActiveMachineNames(ctx context.Context, ownerUserID int64) ([]OwnedMachineNameRow, error)
 	ListInventoryChoicesForMachines(ctx context.Context, machineIDs []int64) ([]RepoApprovalInventoryChoiceRow, error)
 	ListIgnoredReposForMachines(ctx context.Context, machineIDs []int64) ([]MachineIgnoredRepoRow, error)
 	ListInstallationsCapsForMachines(ctx context.Context, machineIDs []int64) ([]MachineInstallationCapsRow, error)
+}
+
+// RepoProposals handles repository proposals.
+type RepoProposals interface {
 	IsLiaisonSession(ctx context.Context, sessionID int64) (bool, error)
 	FindMachineByOwnerAndNameForProposal(ctx context.Context, ownerUserID int64, machineName string) (ProposalMachineTarget, error)
 	UpsertProposedRepositoryChoice(ctx context.Context, machineID int64, canonicalKey string, requestedName *string, now time.Time, decidedBy string) (ProposedRepoUpsertResult, error)

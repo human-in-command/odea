@@ -96,7 +96,7 @@ func TestGetMachinesOverviewSnapshotEmptyMachinesStillLoadsToolAccounts(t *testi
 		aliases:        []machinesports.OverviewAccountAliasRow{{ToolAccountID: 7, Machine: "workstation", SetByUser: "alice"}},
 		accounts:       []machinesports.OverviewToolAccountRow{{ID: 7, Provider: "anthropic", Label: "Alice Pro"}},
 	}
-	svc := NewService(Stores{Overview: repo})
+	svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
 
 	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), false, 1)
 	if err != nil {
@@ -134,7 +134,7 @@ func TestGetMachinesOverviewSnapshotFullAggregation(t *testing.T) {
 			10: {{SessionID: 42, Code: "ab12c", AgentName: "codex-1", Handle: "codex-1@devbox", AgentType: "codex"}},
 		},
 	}
-	svc := NewService(Stores{Overview: repo})
+	svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
 
 	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), true, 1)
 	if err != nil {
@@ -168,7 +168,7 @@ func TestGetMachinesOverviewSnapshotBestEffortErrors(t *testing.T) {
 		instsErr:    boom,
 		sessionsErr: boom,
 	}
-	svc := NewService(Stores{Overview: repo})
+	svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
 
 	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), false, 2)
 	if err != nil {

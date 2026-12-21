@@ -13,7 +13,8 @@ import (
 	sessionports "odea/server/internal/ports/session"
 )
 
-var _ sessionports.WelcomeRepository = (*SessionRepo)(nil)
+var _ sessionports.WelcomeContextRepository = (*SessionRepo)(nil)
+var _ sessionports.WelcomeInboxRepository = (*SessionRepo)(nil)
 
 func (r *SessionRepo) GetWelcomeSessionExtras(ctx context.Context, sessionID int64) (sessionports.WelcomeSessionExtras, error) {
 	q := QuerierFromContext(ctx, r.pool)

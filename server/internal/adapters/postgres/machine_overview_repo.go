@@ -8,6 +8,8 @@ import (
 )
 
 var _ machinesports.Overview = (*MachineRepo)(nil)
+var _ machinesports.OverviewInventory = (*MachineRepo)(nil)
+var _ machinesports.OverviewAccounts = (*MachineRepo)(nil)
 
 // ListOverviewMachines lists active non-operator machines visible to the caller.
 func (r *MachineRepo) ListOverviewMachines(ctx context.Context, platformAdmin bool, userID int64) ([]machinesports.OverviewMachineRow, error) {

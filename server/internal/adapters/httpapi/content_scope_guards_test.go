@@ -269,13 +269,8 @@ func TestAuthMiddlewareSignedAttachmentDownloadRespectsExplicitHeaders(t *testin
 	machRepo := &signedAttachmentStubMachRepo{}
 	fakeAuth := &fakeAuthRepo{}
 	authSvc := authapp.NewService(noopTxManager{}, authapp.Stores{
-		Users:          fakeAuth,
-		Sessions:       fakeAuth,
-		EmailAuth:      fakeAuth,
-		Passkeys:       fakeAuth,
-		AdminTelemetry: fakeAuth,
-		AdminRefusals:  fakeAuth,
-		Machines:       machRepo,
+		Sessions: fakeAuth,
+		Machines: machRepo,
 	}, clk)
 
 	var reached []string

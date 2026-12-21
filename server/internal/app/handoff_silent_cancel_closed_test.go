@@ -51,19 +51,24 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 	uiRepo := postgres.NewUIRepo(pool)
 
 	sessSvc := sessionapp.NewService(tx, sessionapp.Stores{
-		Lifecycle:    sessRepo,
-		Queries:      sessRepo,
-		News:         sessRepo,
-		Welcome:      sessRepo,
-		Activity:     sessRepo,
-		Capabilities: sessRepo,
-		Pulse:        sessRepo,
-		Support:      sessRepo,
-		UIList:       sessRepo,
-		Usage:        sessRepo,
-		UsageBatch:   sessRepo,
-		AdminMeta:    sessRepo,
-		ThreadZDR:    sessRepo,
+		Lifecycle:      sessRepo,
+		Bindings:       sessRepo,
+		Queries:        sessRepo,
+		News:           sessRepo,
+		WelcomeContext: sessRepo,
+		WelcomeInbox:   sessRepo,
+		Activity:       sessRepo,
+		Capabilities:   sessRepo,
+		Pulse:          sessRepo,
+		Support:        sessRepo,
+		Candidates:     sessRepo,
+		UIList:         sessRepo,
+		Usage:          sessRepo,
+		LaunchUsage:    sessRepo,
+		AccountUsage:   sessRepo,
+		UsageBatch:     sessRepo,
+		AdminMeta:      sessRepo,
+		ThreadZDR:      sessRepo,
 	}, eph, clk, "test")
 	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)

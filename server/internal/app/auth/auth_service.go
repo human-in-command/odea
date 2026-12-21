@@ -92,22 +92,26 @@ type SetupResult struct {
 
 // Stores groups the auth domain repository ports used by Service.
 type Stores struct {
-	Users          authports.Users
-	Sessions       authports.Sessions
-	EmailAuth      authports.EmailAuth
-	Passkeys       authports.Passkeys
-	AdminTelemetry authports.AdminTelemetry
-	AdminRefusals  authports.AdminRefusals
-	Machines       authports.MachineTokenStore
-	SessionsLookup authports.SessionLookup
-	Gateways       authports.GatewayLookup
+	Users           authports.Users
+	Provisioning    authports.UserProvisioning
+	Sessions        authports.Sessions
+	EmailAuth       authports.EmailAuth
+	Passkeys        authports.Passkeys
+	PasskeySecurity authports.PasskeySecurity
+	AdminTelemetry  authports.AdminTelemetry
+	Feedback        authports.AgentFeedback
+	Console         authports.AdminConsole
+	AdminRefusals   authports.AdminRefusals
+	Machines        authports.MachineTokenStore
+	SessionsLookup  authports.SessionLookup
+	Gateways        authports.GatewayLookup
 }
 
 // Service resolves request actors and handles initial setup, UI login, passkeys, and admin telemetry.
 type Service struct {
 	tx        ports.TxManager
 	stores    Stores
-	ephemeral ports.EphemeralStore
+	ephemeral ports.RateLimitStore
 	clock     ports.Clock
 
 	touchMu     sync.Mutex
@@ -134,7 +138,7 @@ func NewService(
 
 // SetEphemeralStore attaches an optional EphemeralStore for distributed login
 // brute-force lockout tracking. When unset, an in-memory fallback is used.
-func (s *Service) SetEphemeralStore(ephemeral ports.EphemeralStore) {
+func (s *Service) SetEphemeralStore(ephemeral ports.RateLimitStore) {
 	s.ephemeral = ephemeral
 }
 
@@ -487,7 +491,7 @@ func (s *Service) setupInitialAdminInTx(txCtx context.Context, in SetupInput, lo
 			"Sign in with an existing administrator account instead.",
 		)
 	}
-	user, err := s.stores.Users.CreateUser(txCtx, domain.User{
+	user, err := s.stores.Provisioning.CreateUser(txCtx, domain.User{
 		Login:         login,
 		DisplayName:   displayName,
 		Email:         email,
@@ -497,18 +501,18 @@ func (s *Service) setupInitialAdminInTx(txCtx context.Context, in SetupInput, lo
 	if err != nil {
 		return SetupResult{}, err
 	}
-	org, err := s.stores.Users.CreateOrganization(txCtx, orgName)
+	org, err := s.stores.Provisioning.CreateOrganization(txCtx, orgName)
 	if err != nil {
 		return SetupResult{}, err
 	}
-	if err := s.stores.Users.CreateMembership(txCtx, org.ID, user.ID, "owner"); err != nil {
+	if err := s.stores.Provisioning.CreateMembership(txCtx, org.ID, user.ID, "owner"); err != nil {
 		return SetupResult{}, err
 	}
-	team, err := s.stores.Users.CreateTeam(txCtx, org.ID, "General", true)
+	team, err := s.stores.Provisioning.CreateTeam(txCtx, org.ID, "General", true)
 	if err != nil {
 		return SetupResult{}, err
 	}
-	if err := s.stores.Users.AddTeamMember(txCtx, team.ID, user.ID); err != nil {
+	if err := s.stores.Provisioning.AddTeamMember(txCtx, team.ID, user.ID); err != nil {
 		return SetupResult{}, err
 	}
 	if err := s.stores.Sessions.UpsertCodeAuthFactor(txCtx, user.ID, codeFactor); err != nil {

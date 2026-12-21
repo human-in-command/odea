@@ -247,7 +247,7 @@ func PresenceMiddleware(tracker *UserPresenceTracker, clock ports.Clock, next ht
 
 // GetSessionPresences reads the live presence of sessions; nil without a store
 // or on a failed read.
-func GetSessionPresences(ctx context.Context, ephemeral ports.EphemeralStore, sessionIDs []int64) map[int64]ports.SessionPresence {
+func GetSessionPresences(ctx context.Context, ephemeral ports.PresenceStore, sessionIDs []int64) map[int64]ports.SessionPresence {
 	if ephemeral == nil || len(sessionIDs) == 0 {
 		return nil
 	}

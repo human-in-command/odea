@@ -188,24 +188,38 @@ type SessionMinuteDetail struct {
 	Events  []SessionHandoffEventRow
 }
 
-// SessionUsageRepository loads the durable state required by the UI usage
-// and quotas/subscriptions endpoints.
+// SessionUsageRepository loads the session activity shown by the UI usage screen.
 type SessionUsageRepository interface {
 	ListOwnerRepoColors(ctx context.Context, ownerUserID int64) (map[string]int, error)
-	ListUsageSessions(ctx context.Context, ownerUserID int64, since, until time.Time) ([]UsageSessionRow, error)
-	ListSessionSpawnActions(ctx context.Context, sessionIDs []int64) ([]SessionSpawnActionRow, error)
-	ListThreadSubjectsByIDs(ctx context.Context, threadIDs []int64) (map[int64]string, error)
 	GetOldestActivityMinute(ctx context.Context) (*time.Time, error)
-	ListUsageMinuteSamples(ctx context.Context, sessionIDs []int64, since, until time.Time, stepSeconds float64, maxBar int64) (map[int64][]domain.UsageMinuteSample, error)
-	ListUsageCacheMinutes(ctx context.Context, sessionIDs []int64, since, until time.Time) (map[int64][]domain.UsageCacheMinute, error)
 	ListSessionMessageCounts(ctx context.Context, sessionIDs []int64, since, until time.Time) (map[int64]SessionMessageCounts, error)
-	ListOwnerQuotaHistoryInRange(ctx context.Context, ownerUserID int64, since, until time.Time) ([]domain.QuotaHistorySample, error)
-	ListOwnerAccountUsageSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerAccountUsageSummary, error)
-	ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]UsageAccountRow, error)
-	ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []AccountCycleQuery) ([]domain.UsageCycleVolume, error)
+	ListOwnerHandoffUsage(ctx context.Context, ownerUserID int64, since, until time.Time) ([]HandoffUsageRow, error)
 	ListSessionLineage(ctx context.Context, ownerUserID int64, sessionIDs []int64) (SessionLineageData, error)
 	GetSessionMinuteDetail(ctx context.Context, ownerUserID, sessionID int64, from, to time.Time) (SessionMinuteDetail, error)
-	ListOwnerHandoffUsage(ctx context.Context, ownerUserID int64, since, until time.Time) ([]HandoffUsageRow, error)
+}
+
+// SessionLaunchUsageRepository resolves the launch actions and threads
+// behind usage sessions.
+type SessionLaunchUsageRepository interface {
+	ListSessionSpawnActions(ctx context.Context, sessionIDs []int64) ([]SessionSpawnActionRow, error)
+	ListThreadSubjectsByIDs(ctx context.Context, threadIDs []int64) (map[int64]string, error)
+}
+
+// AccountUsageRepository loads the consumption of tool accounts for the
+// usage and quotas/subscriptions endpoints.
+type AccountUsageRepository interface {
+	ListOwnerQuotaHistoryInRange(ctx context.Context, ownerUserID int64, since, until time.Time) ([]domain.QuotaHistorySample, error)
+	ListOwnerAccountUsageSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerAccountUsageSummary, error)
+	ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []AccountCycleQuery) ([]domain.UsageCycleVolume, error)
+}
+
+// SessionUsageLegacyRepository keeps the per-table reads superseded by
+// SessionUsageBatchRepository.
+type SessionUsageLegacyRepository interface {
+	ListUsageSessions(ctx context.Context, ownerUserID int64, since, until time.Time) ([]UsageSessionRow, error)
+	ListUsageMinuteSamples(ctx context.Context, sessionIDs []int64, since, until time.Time, stepSeconds float64, maxBar int64) (map[int64][]domain.UsageMinuteSample, error)
+	ListUsageCacheMinutes(ctx context.Context, sessionIDs []int64, since, until time.Time) (map[int64][]domain.UsageCacheMinute, error)
+	ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]UsageAccountRow, error)
 }
 
 // UsageWindowBundle holds the sessions, minute-bucketed samples, and
@@ -226,7 +240,7 @@ type OwnerUsageAccountsAndSummary struct {
 
 // SessionUsageBatchRepository provides single-scan consolidated reads for
 // the UI usage screen while preserving individual methods on
-// SessionUsageRepository.
+// SessionUsageLegacyRepository.
 type SessionUsageBatchRepository interface {
 	LoadUsageWindowBundle(ctx context.Context, ownerUserID int64, since, until time.Time, stepSeconds float64, maxBar int64, includeCacheMinutes bool) (UsageWindowBundle, error)
 	LoadOwnerUsageAccountsAndSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerUsageAccountsAndSummary, error)

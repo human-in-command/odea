@@ -172,7 +172,7 @@ func TestVerifyWebAuthnAssertion_SignCountRollbackToZeroRejected(t *testing.T) {
 }
 
 type stubEphemeralKVStore struct {
-	ports.EphemeralStore
+	ports.KVStore
 	kv map[string][]byte
 }
 

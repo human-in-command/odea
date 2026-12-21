@@ -155,7 +155,7 @@ func (s *Service) patchSessionRoleTx(ctx context.Context, detail domain.SessionD
 
 func (s *Service) patchSessionRoleInTx(txCtx context.Context, detail domain.SessionDetail, sessionID int64, rolePtr *string, clearRole bool, now time.Time) (domain.SessionDetail, error) {
 	if rolePtr != nil {
-		holder, hErr := s.stores.Lifecycle.FindRoleHolder(txCtx, detail.AgentID, *rolePtr, sessionID)
+		holder, hErr := s.stores.Bindings.FindRoleHolder(txCtx, detail.AgentID, *rolePtr, sessionID)
 		if hErr != nil {
 			return domain.SessionDetail{}, hErr
 		}
@@ -227,7 +227,7 @@ func (s *Service) CloseSession(ctx context.Context, actor domain.Actor, sessionI
 	now := s.clock.Now().UTC()
 	var closed domain.SessionDetail
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		openAct, findErr := s.stores.Lifecycle.FindOpenTerminateAction(txCtx, sessionID)
+		openAct, findErr := s.stores.Bindings.FindOpenTerminateAction(txCtx, sessionID)
 		if findErr != nil {
 			return findErr
 		}

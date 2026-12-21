@@ -107,7 +107,7 @@ func TestHandleProposeRepository_AuthAndLifecycle(t *testing.T) {
 
 	newMux := func(repo *proposalHTTPStubRepo, bus ports.EventBus) (*http.ServeMux, *Handler) {
 		mux := http.NewServeMux()
-		svc := machinesapp.NewService(machinesapp.Stores{RepoApprovals: repo})
+		svc := machinesapp.NewService(machinesapp.Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 		h := Register(mux, Deps{
 			Clock:    clk,
 			Logger:   logger,

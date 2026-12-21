@@ -41,24 +41,30 @@ type Lease interface {
 	Release(ctx context.Context) error
 }
 
-// EphemeralStore manages volatile, TTL-scoped operational state.
-type EphemeralStore interface {
-	// Session presence & live activity
+// PresenceStore manages volatile, TTL-scoped session presence and live activity.
+type PresenceStore interface {
 	UpsertPresence(ctx context.Context, p SessionPresence, ttl time.Duration) error
 	GetPresence(ctx context.Context, sessionID int64) (*SessionPresence, error)
 	GetPresences(ctx context.Context, sessionIDs []int64) (map[int64]SessionPresence, error)
 	DeletePresence(ctx context.Context, sessionID int64) error
+}
 
-	// Login / auth rate limits
+// RateLimitStore manages volatile, TTL-scoped login and auth throttling state.
+type RateLimitStore interface {
 	GetRateLimit(ctx context.Context, key string) (*RateLimitState, error)
 	SetRateLimit(ctx context.Context, key string, state RateLimitState, ttl time.Duration) error
 	DeleteRateLimit(ctx context.Context, key string) error
+}
 
-	// Generic short-lived key-value entries (e.g., WebAuthn challenges, one-time nonces)
+// KVStore manages volatile, short-lived key-value entries such as WebAuthn
+// challenges and one-time nonces.
+type KVStore interface {
 	SetKV(ctx context.Context, key string, value []byte, ttl time.Duration) error
 	GetKV(ctx context.Context, key string) ([]byte, bool, error)
 	GetAndDeleteKV(ctx context.Context, key string) ([]byte, bool, error)
+}
 
-	// Distributed mutual exclusion (e.g., wakeup scheduler tick, handoff timeout sweep)
+// LockStore manages volatile distributed mutual exclusion leases.
+type LockStore interface {
 	TryLock(ctx context.Context, name string, ttl time.Duration) (Lease, bool, error)
 }

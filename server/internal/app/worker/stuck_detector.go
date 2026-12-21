@@ -80,7 +80,7 @@ type messageNotReceivedDetails struct {
 type StuckSessionDetector struct {
 	workerRepo   workerports.StuckSessionRepository
 	incidentRepo workerports.IncidentStore
-	ephemeral    ports.EphemeralStore
+	ephemeral    ports.PresenceStore
 	clock        ports.Clock
 	logger       *slog.Logger
 	metrics      workerports.IncidentMetrics
@@ -95,7 +95,7 @@ type StuckSessionDetector struct {
 func NewStuckSessionDetector(
 	workerRepo workerports.StuckSessionRepository,
 	incidentRepo workerports.IncidentStore,
-	ephemeral ports.EphemeralStore,
+	ephemeral ports.PresenceStore,
 	clk ports.Clock,
 	logger *slog.Logger,
 	metrics workerports.IncidentMetrics,

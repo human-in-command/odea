@@ -83,7 +83,7 @@ type Service struct {
 	content         *contentapp.Service
 	conductRepo     ports.ConductRepository
 	hibernatedWaker HibernatedHandoffWaker
-	ephemeral       ports.EphemeralStore
+	ephemeral       ports.PresenceStore
 	logger          *slog.Logger
 	location        *time.Location
 }

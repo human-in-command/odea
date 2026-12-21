@@ -99,7 +99,7 @@ func (s *Service) CreateAgentFeedback(ctx context.Context, in CreateAgentFeedbac
 	if in.ThreadID != nil && *in.ThreadID <= 0 {
 		return authports.AgentFeedbackRow{}, invalidField("Field 'thread_id' must be a positive integer when provided.", "Pass a valid thread_id or omit the field.")
 	}
-	return s.stores.AdminTelemetry.CreateAgentFeedback(ctx, authports.CreateAgentFeedbackParams{
+	return s.stores.Feedback.CreateAgentFeedback(ctx, authports.CreateAgentFeedbackParams{
 		OwnerUserID: in.OwnerUserID, SessionID: in.SessionID, ActorHandle: in.ActorHandle,
 		Category: category, Title: title, Detail: detail, Command: command, ThreadID: in.ThreadID,
 	})
@@ -122,7 +122,7 @@ func (s *Service) ListAgentFeedback(ctx context.Context, statusFilter, rawLimit 
 		}
 		limit = parsed
 	}
-	return s.stores.AdminTelemetry.ListAgentFeedback(ctx, status, limit)
+	return s.stores.Feedback.ListAgentFeedback(ctx, status, limit)
 }
 
 // UpdateAgentFeedback validates and applies status/triage_note updates to a
@@ -150,7 +150,7 @@ func (s *Service) UpdateAgentFeedback(ctx context.Context, in UpdateAgentFeedbac
 		}
 		nextNote = &note
 	}
-	row, err := s.stores.AdminTelemetry.UpdateAgentFeedback(ctx, in.ID, nextStatus, nextNote)
+	row, err := s.stores.Feedback.UpdateAgentFeedback(ctx, in.ID, nextStatus, nextNote)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return authports.AgentFeedbackRow{}, domain.NotFound(apiv3.CodeNotFound, "Feedback entry not found.", "Verify the feedback ID and retry.")
@@ -243,17 +243,17 @@ func (s *Service) GetAdminConsoleOverview(ctx context.Context, now, pulseCutoff 
 		Organizations: make([]authports.AdminConsoleOrgRow, 0),
 		Machines:      make([]authports.AdminConsoleMachineRow, 0),
 	}
-	if s.stores.AdminTelemetry == nil {
+	if s.stores.Console == nil {
 		return out
 	}
-	out.System = s.stores.AdminTelemetry.GetAdminConsoleSystemStats(ctx, now)
-	if users, err := s.stores.AdminTelemetry.ListAdminConsoleUsers(ctx); err == nil && users != nil {
+	out.System = s.stores.Console.GetAdminConsoleSystemStats(ctx, now)
+	if users, err := s.stores.Console.ListAdminConsoleUsers(ctx); err == nil && users != nil {
 		out.Users = users
 	}
-	if orgs, err := s.stores.AdminTelemetry.ListAdminConsoleOrganizations(ctx); err == nil && orgs != nil {
+	if orgs, err := s.stores.Console.ListAdminConsoleOrganizations(ctx); err == nil && orgs != nil {
 		out.Organizations = orgs
 	}
-	if machines, err := s.stores.AdminTelemetry.ListAdminConsoleMachines(ctx, pulseCutoff); err == nil && machines != nil {
+	if machines, err := s.stores.Console.ListAdminConsoleMachines(ctx, pulseCutoff); err == nil && machines != nil {
 		out.Machines = machines
 	}
 	return out

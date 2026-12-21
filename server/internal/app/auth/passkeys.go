@@ -113,7 +113,7 @@ func (s *Service) LoadPasskeyRegistrationProfile(ctx context.Context, userID int
 		UserName:    fallbackLogin,
 		DisplayName: fallbackLogin,
 	}
-	if email, dname, err := s.stores.Passkeys.GetUserPasskeyIdentity(ctx, userID); err == nil {
+	if email, dname, err := s.stores.PasskeySecurity.GetUserPasskeyIdentity(ctx, userID); err == nil {
 		if email != "" {
 			profile.UserName = email
 		}
@@ -121,7 +121,7 @@ func (s *Service) LoadPasskeyRegistrationProfile(ctx context.Context, userID int
 			profile.DisplayName = dname
 		}
 	}
-	if ids, err := s.stores.Passkeys.ListUserPasskeyCredentialIDs(ctx, userID); err == nil {
+	if ids, err := s.stores.PasskeySecurity.ListUserPasskeyCredentialIDs(ctx, userID); err == nil {
 		profile.ExcludeCredentialIDs = ids
 	}
 	return profile
@@ -162,7 +162,7 @@ func (s *Service) WithdrawPasskey(ctx context.Context, p WithdrawPasskeyParams) 
 	if err := s.VerifyUserCode(ctx, p.UserID, p.UserLogin, p.Code, p.IP, p.UserAgent); err != nil {
 		return err
 	}
-	totalFactors, err := s.stores.Passkeys.CountUserAuthFactors(ctx, p.UserID)
+	totalFactors, err := s.stores.PasskeySecurity.CountUserAuthFactors(ctx, p.UserID)
 	if err != nil {
 		return fmt.Errorf("count auth factors: %w", err)
 	}
@@ -182,7 +182,7 @@ func (s *Service) WithdrawPasskey(ctx context.Context, p WithdrawPasskeyParams) 
 
 // MarkAuthFactorAlertSeen marks a user-owned factor alert as acknowledged.
 func (s *Service) MarkAuthFactorAlertSeen(ctx context.Context, userID, alertID int64) error {
-	found, err := s.stores.Passkeys.MarkAuthFactorAlertSeen(ctx, alertID, userID, s.clock.Now().UTC())
+	found, err := s.stores.PasskeySecurity.MarkAuthFactorAlertSeen(ctx, alertID, userID, s.clock.Now().UTC())
 	if err != nil {
 		return fmt.Errorf("mark alert seen %d: %w", alertID, err)
 	}
@@ -206,7 +206,7 @@ func (s *Service) passkeyFailureRefusal(ctx context.Context, userID *int64, logi
 
 func (s *Service) recordPasskeyAlert(ctx context.Context, userID int64, at time.Time, action string, label *string, rawIP, rawUA string) {
 	// Best-effort audit alert; passkey mutation has already succeeded.
-	_ = s.stores.Passkeys.InsertAuthFactorAlert(ctx, authports.AuthFactorAlertParams{
+	_ = s.stores.PasskeySecurity.InsertAuthFactorAlert(ctx, authports.AuthFactorAlertParams{
 		UserID:  userID,
 		At:      at,
 		Action:  action,

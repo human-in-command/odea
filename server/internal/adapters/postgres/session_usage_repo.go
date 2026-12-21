@@ -10,6 +10,9 @@ import (
 )
 
 var _ sessionports.SessionUsageRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionLaunchUsageRepository = (*SessionRepo)(nil)
+var _ sessionports.AccountUsageRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionUsageLegacyRepository = (*SessionRepo)(nil)
 
 // ListOwnerRepoColors returns the repository color slot assignments for ownerUserID.
 func (r *SessionRepo) ListOwnerRepoColors(ctx context.Context, ownerUserID int64) (map[string]int, error) {

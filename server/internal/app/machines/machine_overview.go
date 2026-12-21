@@ -43,24 +43,24 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, platformAdmin
 		for _, mr := range snap.Machines {
 			mIDs = append(mIDs, mr.ID)
 		}
-		if choices, err := s.stores.Overview.ListMachineInventoryChoices(ctx, mIDs); err == nil {
+		if choices, err := s.stores.OverviewInventory.ListMachineInventoryChoices(ctx, mIDs); err == nil {
 			snap.Choices = choices
 		}
-		if ignored, err := s.stores.Overview.ListMachineIgnoredRepos(ctx, mIDs); err == nil {
+		if ignored, err := s.stores.OverviewInventory.ListMachineIgnoredRepos(ctx, mIDs); err == nil {
 			snap.IgnoredRepos = ignored
 		}
 	}
 
-	if accChoices, err := s.stores.Overview.ListOverviewToolAccountChoices(ctx, platformAdmin, userID); err == nil {
+	if accChoices, err := s.stores.OverviewAccounts.ListOverviewToolAccountChoices(ctx, platformAdmin, userID); err == nil {
 		snap.AccountChoices = accChoices
 	}
-	if quotas, err := s.stores.Overview.ListOverviewQuotas(ctx, platformAdmin, userID); err == nil {
+	if quotas, err := s.stores.OverviewAccounts.ListOverviewQuotas(ctx, platformAdmin, userID); err == nil {
 		snap.Quotas = quotas
 	}
-	if aliases, err := s.stores.Overview.ListOverviewToolAccountAliases(ctx, platformAdmin, userID); err == nil {
+	if aliases, err := s.stores.OverviewAccounts.ListOverviewToolAccountAliases(ctx, platformAdmin, userID); err == nil {
 		snap.AccountAliases = aliases
 	}
-	if accounts, err := s.stores.Overview.ListOverviewToolAccounts(ctx, platformAdmin, userID); err == nil {
+	if accounts, err := s.stores.OverviewAccounts.ListOverviewToolAccounts(ctx, platformAdmin, userID); err == nil {
 		snap.ToolAccounts = accounts
 	}
 

@@ -39,21 +39,35 @@ type ConnectorSelfRevokeMachine struct {
 	IsInterface bool
 }
 
-// InstallationEnrollment manages installation code verification,
-// installation enrollment, and connector self-revocation persistence.
-type InstallationEnrollment interface {
+// InstallationCodes reads, locks and consumes installation codes.
+type InstallationCodes interface {
 	GetInstallationCodeByHash(ctx context.Context, codeHash string) (InstallationCodeRecord, error)
 	LockInstallationCodeByHash(ctx context.Context, codeHash string) (InstallationCodeRecord, error)
-	GetBoundMachineReturnInfo(ctx context.Context, machineID int64) (InstallationBoundMachine, error)
+	MarkInstallationCodeUsed(ctx context.Context, codeID int64, usedAt time.Time, machineName, usedIP string, tokenID int64) error
+}
+
+// InstallationNameChecks detects conflicts on the machine name requested
+// by an installation enrollment.
+type InstallationNameChecks interface {
 	IsOwnerOperatorMachineName(ctx context.Context, ownerUserID int64, name string) (bool, error)
 	FindRetiredMachineMergedTarget(ctx context.Context, ownerUserID int64, name string) (mergedInto string, found bool, err error)
 	CountActiveTokensForOwnerMachineName(ctx context.Context, ownerUserID int64, name string) (int, error)
-	GetBoundMachineForEnroll(ctx context.Context, machineID int64) (InstallationBoundMachine, error)
 	HasInterfaceMachineNameCollision(ctx context.Context, name string) (bool, error)
+}
+
+// InstallationMachines resolves and creates the machine behind an
+// installation code or a connector self-revocation.
+type InstallationMachines interface {
+	GetBoundMachineReturnInfo(ctx context.Context, machineID int64) (InstallationBoundMachine, error)
+	GetBoundMachineForEnroll(ctx context.Context, machineID int64) (InstallationBoundMachine, error)
 	FindUnboundMachineForEnroll(ctx context.Context, ownerUserID *int64, name string) (InstallationUnboundMachine, error)
 	CreateEnrolledMachine(ctx context.Context, ownerUserID *int64, name string, now time.Time) (int64, error)
+	GetMachineKindAndInterface(ctx context.Context, machineID int64) (ConnectorSelfRevokeMachine, error)
+}
+
+// InstallationTokens revokes and issues machine tokens during installation
+// enrollment and connector self-revocation.
+type InstallationTokens interface {
 	RevokeActiveMachineTokensCount(ctx context.Context, machineID int64, revokedBy, reason string, now time.Time) (int64, error)
 	InsertEnrollmentMachineToken(ctx context.Context, machineID int64, tokenHash string, issuedAt time.Time) (int64, error)
-	MarkInstallationCodeUsed(ctx context.Context, codeID int64, usedAt time.Time, machineName, usedIP string, tokenID int64) error
-	GetMachineKindAndInterface(ctx context.Context, machineID int64) (ConnectorSelfRevokeMachine, error)
 }

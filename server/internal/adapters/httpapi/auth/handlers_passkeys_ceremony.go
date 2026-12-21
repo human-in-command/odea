@@ -24,13 +24,13 @@ type passkeyCeremony struct {
 // falling back to a process-local map only when EphemeralStore is nil
 // (lightweight unit tests).
 type PasskeyCeremonyStore struct {
-	ephemeral ports.EphemeralStore
+	ephemeral ports.KVStore
 	mu        sync.Mutex
 	items     map[string]passkeyCeremony
 }
 
 // NewPasskeyCeremonyStore constructs a PasskeyCeremonyStore backed by ephemeral when non-nil.
-func NewPasskeyCeremonyStore(ephemeral ports.EphemeralStore) *PasskeyCeremonyStore {
+func NewPasskeyCeremonyStore(ephemeral ports.KVStore) *PasskeyCeremonyStore {
 	return &PasskeyCeremonyStore{
 		ephemeral: ephemeral,
 		items:     make(map[string]passkeyCeremony),

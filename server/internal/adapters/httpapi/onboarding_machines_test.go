@@ -24,15 +24,19 @@ func TestManifestMachinesByReader(t *testing.T) {
 	dir := t.TempDir()
 	authRepo := postgres.NewAuthRepo(h.pool)
 	auth := authapp.NewService(postgres.NewTxManager(h.pool), authapp.Stores{
-		Users:          authRepo,
-		Sessions:       authRepo,
-		EmailAuth:      authRepo,
-		Passkeys:       authRepo,
-		AdminTelemetry: authRepo,
-		AdminRefusals:  authRepo,
-		Machines:       postgres.NewMachineRepo(h.pool),
-		SessionsLookup: postgres.NewSessionRepo(h.pool),
-		Gateways:       postgres.NewGatewayRepo(h.pool),
+		Users:           authRepo,
+		Provisioning:    authRepo,
+		Sessions:        authRepo,
+		EmailAuth:       authRepo,
+		Passkeys:        authRepo,
+		PasskeySecurity: authRepo,
+		AdminTelemetry:  authRepo,
+		Feedback:        authRepo,
+		Console:         authRepo,
+		AdminRefusals:   authRepo,
+		Machines:        postgres.NewMachineRepo(h.pool),
+		SessionsLookup:  postgres.NewSessionRepo(h.pool),
+		Gateways:        postgres.NewGatewayRepo(h.pool),
 	}, h.clk)
 	handler := httpapi.NewRouter(httpapi.Dependencies{Auth: auth, Clock: h.clk, BinariesDir: dir})
 

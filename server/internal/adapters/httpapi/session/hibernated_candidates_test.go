@@ -11,7 +11,7 @@ import (
 )
 
 type candidateSessionsStub struct {
-	sessionports.SessionSupportRepository
+	sessionports.SessionCandidatesRepository
 	rows []sessionports.CandidateOpenSessionRow
 }
 
@@ -26,7 +26,7 @@ func TestHibernatedCandidateHasNoWarning(t *testing.T) {
 	liveSid := int64(102)
 
 	t.Run("candidates", func(t *testing.T) {
-		svc := sessionapp.NewService(nil, sessionapp.Stores{Support: &candidateSessionsStub{
+		svc := sessionapp.NewService(nil, sessionapp.Stores{Candidates: &candidateSessionsStub{
 			rows: []sessionports.CandidateOpenSessionRow{
 				{ID: hibSid, Code: "hib1", AgentName: "a", MachineName: "m", AgentType: "claude", Hibernated: true},
 				{ID: liveSid, Code: "liv1", AgentName: "b", MachineName: "m", AgentType: "claude", Hibernated: false},

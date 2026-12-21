@@ -198,7 +198,7 @@ func (s *Service) ListUnapprovedRepositories(
 	if ownerUserID <= 0 {
 		return UnapprovedReposResult{}
 	}
-	machines, err := s.stores.RepoApprovals.ListOwnedActiveMachineNames(ctx, ownerUserID)
+	machines, err := s.stores.RepoInventory.ListOwnedActiveMachineNames(ctx, ownerUserID)
 	if err != nil || len(machines) == 0 {
 		return UnapprovedReposResult{}
 	}
@@ -215,9 +215,9 @@ func (s *Service) ListUnapprovedRepositories(
 		return UnapprovedReposResult{}
 	}
 
-	choices, _ := s.stores.RepoApprovals.ListInventoryChoicesForMachines(ctx, machineIDs)
-	ignored, _ := s.stores.RepoApprovals.ListIgnoredReposForMachines(ctx, machineIDs)
-	installs, _ := s.stores.RepoApprovals.ListInstallationsCapsForMachines(ctx, machineIDs)
+	choices, _ := s.stores.RepoInventory.ListInventoryChoicesForMachines(ctx, machineIDs)
+	ignored, _ := s.stores.RepoInventory.ListIgnoredReposForMachines(ctx, machineIDs)
+	installs, _ := s.stores.RepoInventory.ListInstallationsCapsForMachines(ctx, machineIDs)
 
 	inv := classifyMachineInventoryChoices(choices)
 	ignoredRepos := buildIgnoredReposMap(ignored)

@@ -362,19 +362,24 @@ func TestAvailabilityLiaisonAttachedOnDeclareSessionPostgres(t *testing.T) {
 	sessRepo := postgres.NewSessionRepo(pool)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
-		Lifecycle:    sessRepo,
-		Queries:      sessRepo,
-		News:         sessRepo,
-		Welcome:      sessRepo,
-		Activity:     sessRepo,
-		Capabilities: sessRepo,
-		Pulse:        sessRepo,
-		Support:      sessRepo,
-		UIList:       sessRepo,
-		Usage:        sessRepo,
-		UsageBatch:   sessRepo,
-		AdminMeta:    sessRepo,
-		ThreadZDR:    sessRepo,
+		Lifecycle:      sessRepo,
+		Bindings:       sessRepo,
+		Queries:        sessRepo,
+		News:           sessRepo,
+		WelcomeContext: sessRepo,
+		WelcomeInbox:   sessRepo,
+		Activity:       sessRepo,
+		Capabilities:   sessRepo,
+		Pulse:          sessRepo,
+		Support:        sessRepo,
+		Candidates:     sessRepo,
+		UIList:         sessRepo,
+		Usage:          sessRepo,
+		LaunchUsage:    sessRepo,
+		AccountUsage:   sessRepo,
+		UsageBatch:     sessRepo,
+		AdminMeta:      sessRepo,
+		ThreadZDR:      sessRepo,
 	}, nil, clk, "test")
 	sessSvc.SetSpawnAttacher(orchSvc)
 

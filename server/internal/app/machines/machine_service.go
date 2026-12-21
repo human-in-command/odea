@@ -10,10 +10,14 @@ import (
 
 // Stores groups the machine repositories used by Service.
 type Stores struct {
-	Machines      machinesports.Machines
-	Overview      machinesports.Overview
-	RepoApprovals machinesports.RepoApprovals
-	AdminDetails  machinesports.AdminDetails
+	Machines          machinesports.Machines
+	Overview          machinesports.Overview
+	OverviewInventory machinesports.OverviewInventory
+	OverviewAccounts  machinesports.OverviewAccounts
+	RepoApprovals     machinesports.RepoApprovals
+	RepoInventory     machinesports.RepoInventory
+	RepoProposals     machinesports.RepoProposals
+	AdminDetails      machinesports.AdminDetails
 }
 
 // Service provides machine directory queries for agents and operators.

@@ -57,7 +57,8 @@ func TestBuildQuotaAccountPreservesScopedSaturation(t *testing.T) {
 }
 
 type fakeKVEphemeral struct {
-	ports.EphemeralStore
+	ports.PresenceStore
+	ports.KVStore
 	kv map[string][]byte
 }
 

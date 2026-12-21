@@ -29,15 +29,19 @@ func TestWarmHibernateOperatorSettingsAPI_PG17(t *testing.T) {
 	eph := postgres.NewEphemeralStore(pool, clk)
 
 	authSvc := authapp.NewService(tx, authapp.Stores{
-		Users:          authRepo,
-		Sessions:       authRepo,
-		EmailAuth:      authRepo,
-		Passkeys:       authRepo,
-		AdminTelemetry: authRepo,
-		AdminRefusals:  authRepo,
-		Machines:       machRepo,
-		SessionsLookup: sessRepo,
-		Gateways:       gwRepo,
+		Users:           authRepo,
+		Provisioning:    authRepo,
+		Sessions:        authRepo,
+		EmailAuth:       authRepo,
+		Passkeys:        authRepo,
+		PasskeySecurity: authRepo,
+		AdminTelemetry:  authRepo,
+		Feedback:        authRepo,
+		Console:         authRepo,
+		AdminRefusals:   authRepo,
+		Machines:        machRepo,
+		SessionsLookup:  sessRepo,
+		Gateways:        gwRepo,
 	}, clk)
 	uiSvc := testui.New(uiRepo, clk, "test-warm-hibernate")
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))

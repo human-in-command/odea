@@ -21,11 +21,12 @@ type AuthRepo struct {
 }
 
 var (
-	_ authports.Users           = (*AuthRepo)(nil)
-	_ authports.Sessions        = (*AuthRepo)(nil)
-	_ authports.EmailAuth       = (*AuthRepo)(nil)
-	_ machinesports.UserLookup  = (*AuthRepo)(nil)
-	_ messagingports.UserLookup = (*AuthRepo)(nil)
+	_ authports.Users            = (*AuthRepo)(nil)
+	_ authports.UserProvisioning = (*AuthRepo)(nil)
+	_ authports.Sessions         = (*AuthRepo)(nil)
+	_ authports.EmailAuth        = (*AuthRepo)(nil)
+	_ machinesports.UserLookup   = (*AuthRepo)(nil)
+	_ messagingports.UserLookup  = (*AuthRepo)(nil)
 )
 
 // NewAuthRepo creates an AuthRepo bound to pool.

@@ -123,7 +123,7 @@ func TestRecordRepositoryApprovalRefusal_SkipsConfirmedExcludedAndIgnored(t *tes
 			activeTarget: machinesports.MachineOwnerTarget{MachineID: 10, MachineName: "devbox", OwnerUserID: 1},
 			choiceState:  state,
 		}
-		svc := NewService(Stores{RepoApprovals: repo})
+		svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 		res, err := svc.RecordRepositoryApprovalRefusal(context.Background(), RepoApprovalRefusalInput{
 			ActorUserID: 1,
 			MachineName: "devbox",
@@ -141,7 +141,7 @@ func TestRecordRepositoryApprovalRefusal_SkipsConfirmedExcludedAndIgnored(t *tes
 		choiceStateErr: domain.ErrNotFound,
 		ignoredKeys:    []string{"/srv/repos/ignored"},
 	}
-	svc := NewService(Stores{RepoApprovals: repoIgnored})
+	svc := NewService(Stores{RepoApprovals: repoIgnored, RepoInventory: repoIgnored, RepoProposals: repoIgnored})
 	res, err := svc.RecordRepositoryApprovalRefusal(context.Background(), RepoApprovalRefusalInput{
 		ActorUserID: 1,
 		MachineName: "devbox",
@@ -167,7 +167,7 @@ func TestRecordRepositoryApprovalRefusal_PersistsRequestedAtAndReturnsRecorded(t
 			Capabilities: []byte(`{"repositories":[{"name":"other","path":"/srv/other"}]}`),
 		},
 	}
-	svc := NewService(Stores{RepoApprovals: repo})
+	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 	res, err := svc.RecordRepositoryApprovalRefusal(context.Background(), RepoApprovalRefusalInput{
 		ActorMachineID: 10,
 		Tool:           "codex",
@@ -233,7 +233,7 @@ func TestListUnapprovedRepositories_MergesFiltersAndSorts(t *testing.T) {
 			},
 		},
 	}
-	svc := NewService(Stores{RepoApprovals: repo})
+	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 	res := svc.ListUnapprovedRepositories(context.Background(), 1, []PendingRefusedRepo{
 		{MachineID: 20, Key: "/srv/refused", Path: "/srv/refused", Name: "refused", Tool: "claude", RequestedAt: tNew},
 		{MachineID: 10, Key: "/srv/confirmed", Path: "/srv/confirmed", Name: "confirmed", Tool: "codex", RequestedAt: tNew},
@@ -280,7 +280,7 @@ func TestListUnapprovedRepositories_TrustedRootAndRequestedName(t *testing.T) {
 			},
 		},
 	}
-	svc := NewService(Stores{RepoApprovals: repo})
+	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 	res := svc.ListUnapprovedRepositories(context.Background(), 1, nil)
 	if len(res.Candidates) != 1 {
 		t.Fatalf("expected 1 candidate (requested under trusted_root only), got %d: %+v", len(res.Candidates), res.Candidates)

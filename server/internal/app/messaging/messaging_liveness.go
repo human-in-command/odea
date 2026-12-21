@@ -8,7 +8,7 @@ import (
 )
 
 // SetEphemeralStore attaches the volatile presence store used to enrich session liveness.
-func (s *Service) SetEphemeralStore(e ports.EphemeralStore) {
+func (s *Service) SetEphemeralStore(e ports.PresenceStore) {
 	s.ephemeral = e
 }
 

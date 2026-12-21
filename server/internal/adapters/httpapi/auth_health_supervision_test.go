@@ -55,21 +55,29 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
 
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
-		Users:          authRepo,
-		Sessions:       authRepo,
-		EmailAuth:      authRepo,
-		Passkeys:       authRepo,
-		AdminTelemetry: authRepo,
-		AdminRefusals:  authRepo,
-		Machines:       machineRepo,
-		SessionsLookup: sessionRepo,
+		Users:           authRepo,
+		Provisioning:    authRepo,
+		Sessions:        authRepo,
+		EmailAuth:       authRepo,
+		Passkeys:        authRepo,
+		PasskeySecurity: authRepo,
+		AdminTelemetry:  authRepo,
+		Feedback:        authRepo,
+		Console:         authRepo,
+		AdminRefusals:   authRepo,
+		Machines:        machineRepo,
+		SessionsLookup:  sessionRepo,
 	}, clk)
 	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
-		Machines:      machineRepo,
-		Tokens:        machineRepo,
-		Lifecycle:     machineRepo,
-		Enrollments:   machineRepo,
-		Installations: machineRepo,
+		Machines:           machineRepo,
+		Tokens:             machineRepo,
+		Lifecycle:          machineRepo,
+		Enrollments:        machineRepo,
+		Decisions:          machineRepo,
+		Codes:              machineRepo,
+		NameChecks:         machineRepo,
+		Installed:          machineRepo,
+		InstallationTokens: machineRepo,
 	}, clk)
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "0.2.0-test")
 

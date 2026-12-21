@@ -79,7 +79,7 @@ func WithClock(clock ports.Clock) EphemeralStoreOption {
 	}
 }
 
-// EphemeralStore implements ports.EphemeralStore for the Cluster profile using
+// EphemeralStore implements the volatile state ports for the Cluster profile using
 // Valkey hashes, GETDEL strings, atomic Lua scripts, and SET NX PX locks.
 type EphemeralStore struct {
 	client vk.Client
@@ -87,8 +87,13 @@ type EphemeralStore struct {
 	clock  ports.Clock
 }
 
-// Compile-time check that *EphemeralStore implements ports.EphemeralStore.
-var _ ports.EphemeralStore = (*EphemeralStore)(nil)
+// Compile-time check that *EphemeralStore implements the volatile state ports.
+var (
+	_ ports.PresenceStore  = (*EphemeralStore)(nil)
+	_ ports.RateLimitStore = (*EphemeralStore)(nil)
+	_ ports.KVStore        = (*EphemeralStore)(nil)
+	_ ports.LockStore      = (*EphemeralStore)(nil)
+)
 
 // NewEphemeralStore creates a Valkey-backed EphemeralStore.
 func NewEphemeralStore(client vk.Client, opts ...EphemeralStoreOption) *EphemeralStore {

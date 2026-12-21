@@ -14,14 +14,14 @@ import (
 // IPRateLimiter enforces per-IP fixed-window rate limits backed by EphemeralStore
 // when configured, falling back to a bounded in-memory map otherwise.
 type IPRateLimiter struct {
-	ephemeral ports.EphemeralStore
+	ephemeral ports.RateLimitStore
 	clock     ports.Clock
 	mu        sync.Mutex
 	memLimits map[string]ports.RateLimitState
 }
 
 // NewIPRateLimiter constructs a shared IPRateLimiter.
-func NewIPRateLimiter(ephemeral ports.EphemeralStore, clk ports.Clock) *IPRateLimiter {
+func NewIPRateLimiter(ephemeral ports.RateLimitStore, clk ports.Clock) *IPRateLimiter {
 	if clk == nil {
 		clk = ports.RealClock{}
 	}

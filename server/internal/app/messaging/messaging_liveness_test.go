@@ -29,7 +29,7 @@ func (r *stubLivenessRepo) GetSessionLiveness(_ context.Context, _ int64) (domai
 }
 
 type stubLivenessEphemeral struct {
-	ports.EphemeralStore
+	ports.PresenceStore
 	pres   *ports.SessionPresence
 	err    error
 	called bool

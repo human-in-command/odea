@@ -27,6 +27,7 @@ type SessionRepo struct {
 
 var (
 	_ sessionports.Lifecycle                  = (*SessionRepo)(nil)
+	_ sessionports.SessionBindings            = (*SessionRepo)(nil)
 	_ sessionports.Queries                    = (*SessionRepo)(nil)
 	_ authports.SessionLookup                 = (*SessionRepo)(nil)
 	_ orchestrationports.SessionStore         = (*SessionRepo)(nil)

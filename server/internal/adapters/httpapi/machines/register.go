@@ -21,7 +21,7 @@ type AccountMarks struct {
 type Deps struct {
 	Clock              ports.Clock
 	Logger             *slog.Logger
-	Ephemeral          ports.EphemeralStore
+	Ephemeral          ports.PresenceStore
 	EventBus           ports.EventBus
 	DBReady            bool
 	Machines           *machinesapp.Service

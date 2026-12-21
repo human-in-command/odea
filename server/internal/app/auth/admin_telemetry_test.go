@@ -15,6 +15,8 @@ import (
 
 type adminTelemetryFakeRepo struct {
 	authports.AdminTelemetry
+	authports.AgentFeedback
+	authports.AdminConsole
 	createdFeedback authports.AgentFeedbackRow
 	createErr       error
 	listFeedback    []authports.AgentFeedbackRow
@@ -108,8 +110,14 @@ func assertAdminTelemetryRefusal(t *testing.T, err error, wantStatus int, wantCo
 	}
 }
 
-func newAdminTelemetryTestService(repo authports.AdminTelemetry) *Service {
-	return NewService(nil, Stores{AdminTelemetry: repo}, ports.NewFakeClock(time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)))
+type adminTelemetryStores interface {
+	authports.AdminTelemetry
+	authports.AgentFeedback
+	authports.AdminConsole
+}
+
+func newAdminTelemetryTestService(repo adminTelemetryStores) *Service {
+	return NewService(nil, Stores{AdminTelemetry: repo, Feedback: repo, Console: repo}, ports.NewFakeClock(time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)))
 }
 
 func TestAdminTelemetry_FeedbackValidationAndLifecycle(t *testing.T) {
@@ -217,6 +225,10 @@ func TestAdminTelemetry_GracefulDefaultsAndHappyPaths(t *testing.T) {
 		consoleOrgs:     []authports.AdminConsoleOrgRow{{ID: 1, Name: "Acme"}},
 	}
 	svc := newAdminTelemetryTestService(repo)
+	nilConsoleSvc := NewService(nil, Stores{AdminTelemetry: repo}, ports.NewFakeClock(now))
+	if ov := nilConsoleSvc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second)); ov.Users == nil || ov.Organizations == nil || ov.Machines == nil {
+		t.Fatalf("unexpected nil-console overview: %+v", ov)
+	}
 	if h := svc.GetHandoffsTelemetry(ctx, 20); h.AvgCompletionS != 12.35 || h.Recent == nil {
 		t.Fatalf("unexpected handoffs: %+v", h)
 	}

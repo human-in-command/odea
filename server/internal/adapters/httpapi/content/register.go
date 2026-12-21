@@ -31,7 +31,7 @@ type Deps struct {
 	Clock     ports.Clock
 	Logger    *slog.Logger
 	DBReady   bool
-	Ephemeral ports.EphemeralStore
+	Ephemeral ports.RateLimitStore
 	EventBus  ports.EventBus
 	PublicURL string
 

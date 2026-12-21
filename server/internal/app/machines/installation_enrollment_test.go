@@ -154,9 +154,12 @@ func TestVerifyInstallationCode(t *testing.T) {
 
 	svc := func(st *installMachineStub) *EnrollmentService {
 		return NewEnrollmentService(installFakeTx{}, nil, EnrollmentStores{
-			Tokens:        st,
-			Lifecycle:     st,
-			Installations: st,
+			Tokens:             st,
+			Lifecycle:          st,
+			Codes:              st,
+			NameChecks:         st,
+			Installed:          st,
+			InstallationTokens: st,
 		}, installFakeClock{now: now})
 	}
 
@@ -245,9 +248,12 @@ func TestEnrollInstallation(t *testing.T) {
 
 	svc := func(st *installMachineStub) *EnrollmentService {
 		return NewEnrollmentService(installFakeTx{}, nil, EnrollmentStores{
-			Tokens:        st,
-			Lifecycle:     st,
-			Installations: st,
+			Tokens:             st,
+			Lifecycle:          st,
+			Codes:              st,
+			NameChecks:         st,
+			Installed:          st,
+			InstallationTokens: st,
 		}, installFakeClock{now: now})
 	}
 
@@ -317,9 +323,12 @@ func TestRevokeConnectorSelf(t *testing.T) {
 	actor := domain.Actor{Kind: domain.ActorMachine, MachineID: 7, MachineName: "workstation"}
 	svc := func(st *installMachineStub) *EnrollmentService {
 		return NewEnrollmentService(installFakeTx{}, nil, EnrollmentStores{
-			Tokens:        st,
-			Lifecycle:     st,
-			Installations: st,
+			Tokens:             st,
+			Lifecycle:          st,
+			Codes:              st,
+			NameChecks:         st,
+			Installed:          st,
+			InstallationTokens: st,
 		}, installFakeClock{now: now})
 	}
 

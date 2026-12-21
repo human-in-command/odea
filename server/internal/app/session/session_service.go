@@ -53,26 +53,31 @@ type DeclareSessionResult struct {
 
 // Stores groups the persistence ports used by Service.
 type Stores struct {
-	Lifecycle    sessionports.Lifecycle
-	Queries      sessionports.Queries
-	News         sessionports.AgentNewsRepository
-	Welcome      sessionports.WelcomeRepository
-	Activity     sessionports.SessionActivityRepository
-	Capabilities sessionports.SessionCapabilitiesRepository
-	Pulse        sessionports.SessionPulseRepository
-	Support      sessionports.SessionSupportRepository
-	UIList       sessionports.SessionUIListRepository
-	Usage        sessionports.SessionUsageRepository
-	UsageBatch   sessionports.SessionUsageBatchRepository
-	AdminMeta    sessionports.ConnectorSessionMetaRepository
-	ThreadZDR    ports.ThreadZDRRepository
+	Lifecycle      sessionports.Lifecycle
+	Bindings       sessionports.SessionBindings
+	Queries        sessionports.Queries
+	News           sessionports.AgentNewsRepository
+	WelcomeContext sessionports.WelcomeContextRepository
+	WelcomeInbox   sessionports.WelcomeInboxRepository
+	Activity       sessionports.SessionActivityRepository
+	Capabilities   sessionports.SessionCapabilitiesRepository
+	Pulse          sessionports.SessionPulseRepository
+	Support        sessionports.SessionSupportRepository
+	Candidates     sessionports.SessionCandidatesRepository
+	UIList         sessionports.SessionUIListRepository
+	Usage          sessionports.SessionUsageRepository
+	LaunchUsage    sessionports.SessionLaunchUsageRepository
+	AccountUsage   sessionports.AccountUsageRepository
+	UsageBatch     sessionports.SessionUsageBatchRepository
+	AdminMeta      sessionports.ConnectorSessionMetaRepository
+	ThreadZDR      ports.ThreadZDRRepository
 }
 
 // Service manages session declaration, listing, and welcome sheets.
 type Service struct {
 	tx            ports.TxManager
 	stores        Stores
-	ephemeral     ports.EphemeralStore
+	ephemeral     ports.PresenceStore
 	clock         ports.Clock
 	version       string
 	spawnAttacher SpawnAttacher
@@ -94,7 +99,7 @@ func (s *Service) SetSpawnAttacher(attacher SpawnAttacher) {
 func NewService(
 	tx ports.TxManager,
 	stores Stores,
-	ephemeral ports.EphemeralStore,
+	ephemeral ports.PresenceStore,
 	clk ports.Clock,
 	version string,
 ) *Service {
@@ -267,7 +272,7 @@ func (s *Service) attachExistingDeclaredSessionInTx(txCtx context.Context, actor
 	var ignored []domain.SessionIgnoredField
 	var fillRole *string
 	if existing.Role == "" && idn.role != "" {
-		holder, hErr := s.stores.Lifecycle.FindRoleHolder(txCtx, existing.AgentID, idn.role, existing.ID)
+		holder, hErr := s.stores.Bindings.FindRoleHolder(txCtx, existing.AgentID, idn.role, existing.ID)
 		if hErr != nil {
 			return DeclareSessionResult{}, false, hErr
 		}
@@ -292,7 +297,7 @@ func (s *Service) attachExistingDeclaredSessionInTx(txCtx context.Context, actor
 	if err != nil {
 		return DeclareSessionResult{}, false, err
 	}
-	repoID, err := s.stores.Lifecycle.ResolveAndLinkRepository(txCtx, actor.UserID, attached.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD)
+	repoID, err := s.stores.Bindings.ResolveAndLinkRepository(txCtx, actor.UserID, attached.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD)
 	if err != nil {
 		return DeclareSessionResult{}, false, err
 	}
@@ -305,14 +310,14 @@ func (s *Service) attachExistingDeclaredSessionInTx(txCtx context.Context, actor
 }
 
 func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.Actor, in DeclareSessionInput, idn declareSessionIdentity, now time.Time) (DeclareSessionResult, error) {
-	agent, err := s.stores.Lifecycle.GetOrCreateAgent(txCtx, actor.MachineID, idn.agentType, idn.name, idn.repo, now)
+	agent, err := s.stores.Bindings.GetOrCreateAgent(txCtx, actor.MachineID, idn.agentType, idn.name, idn.repo, now)
 	if err != nil {
 		return DeclareSessionResult{}, err
 	}
 	var ignored []domain.SessionIgnoredField
 	roleToCreate := idn.role
 	if roleToCreate != "" {
-		holder, hErr := s.stores.Lifecycle.FindRoleHolder(txCtx, agent.ID, roleToCreate, 0)
+		holder, hErr := s.stores.Bindings.FindRoleHolder(txCtx, agent.ID, roleToCreate, 0)
 		if hErr != nil {
 			return DeclareSessionResult{}, hErr
 		}
@@ -339,10 +344,10 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 	if err != nil {
 		return DeclareSessionResult{}, err
 	}
-	if _, err := s.stores.Lifecycle.AcceptPendingInvitations(txCtx, agent.ID, created.ID, now); err != nil {
+	if _, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, agent.ID, created.ID, now); err != nil {
 		return DeclareSessionResult{}, err
 	}
-	repoID, err := s.stores.Lifecycle.ResolveAndLinkRepository(txCtx, actor.UserID, created.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD)
+	repoID, err := s.stores.Bindings.ResolveAndLinkRepository(txCtx, actor.UserID, created.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD)
 	if err != nil {
 		return DeclareSessionResult{}, err
 	}

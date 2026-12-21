@@ -18,7 +18,7 @@ type Deps struct {
 	Logger    *slog.Logger
 	Location  *time.Location
 	DBReady   bool
-	Ephemeral ports.EphemeralStore
+	Ephemeral ports.PresenceStore
 
 	Messaging *messagingapp.Service
 	Conduct   ports.ConductRepository

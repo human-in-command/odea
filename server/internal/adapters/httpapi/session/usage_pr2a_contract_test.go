@@ -121,7 +121,7 @@ func newUsageTestRouter(repo *pr2aStubUsageRepo, now time.Time, spaces map[int64
 	return NewHandler(Deps{
 		Clock:    clk,
 		Reads:    &httpx.ReadModel{Clock: clk},
-		Sessions: sessionapp.NewService(nil, sessionapp.Stores{Usage: repo, UsageBatch: repo}, nil, nil, "test"),
+		Sessions: sessionapp.NewService(nil, sessionapp.Stores{Usage: repo, LaunchUsage: repo, AccountUsage: repo, UsageBatch: repo}, nil, nil, "test"),
 		ResolveSessionSpacesForUsage: func(context.Context, int64, []int64) map[int64]domain.SpaceSet {
 			return spaces
 		},

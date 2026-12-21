@@ -128,16 +128,23 @@ type AdminConsoleMachineRow struct {
 	LastSeenAt *time.Time
 }
 
-// AdminTelemetry manages agent feedback persistence and admin
-// telemetry/console queries.
-type AdminTelemetry interface {
+// AgentFeedback manages agent_feedback persistence.
+type AgentFeedback interface {
 	CreateAgentFeedback(ctx context.Context, p CreateAgentFeedbackParams) (AgentFeedbackRow, error)
 	ListAgentFeedback(ctx context.Context, statusFilter string, limit int) ([]AgentFeedbackRow, error)
 	UpdateAgentFeedback(ctx context.Context, id int64, status, triageNote *string) (AgentFeedbackRow, error)
+}
+
+// AdminTelemetry queries aggregate telemetry summaries for the admin endpoints.
+type AdminTelemetry interface {
 	GetHandoffsTelemetry(ctx context.Context, recentLimit int) (AdminHandoffsTelemetryRow, error)
 	GetArbitrationTelemetry(ctx context.Context, recentLimit int) (AdminArbitrationTelemetryRow, error)
 	GetFeedbackTelemetry(ctx context.Context, recentLimit int) (AdminFeedbackTelemetryRow, error)
 	GetTechnicalDBTelemetry(ctx context.Context) (dbOK bool, incidents24h int64)
+}
+
+// AdminConsole queries live system stats and fleet listings for /admin.
+type AdminConsole interface {
 	GetAdminConsoleSystemStats(ctx context.Context, now time.Time) AdminConsoleSystemStatsRow
 	ListAdminConsoleUsers(ctx context.Context) ([]AdminConsoleUserRow, error)
 	ListAdminConsoleOrganizations(ctx context.Context) ([]AdminConsoleOrgRow, error)

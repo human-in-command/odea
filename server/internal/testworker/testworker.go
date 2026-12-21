@@ -14,7 +14,10 @@ func New(
 	tx ports.TxManager,
 	repo *postgres.WorkerRepo,
 	bus ports.EventBus,
-	ephemeral ports.EphemeralStore,
+	ephemeral interface {
+		ports.PresenceStore
+		ports.KVStore
+	},
 	clk ports.Clock,
 	logger *slog.Logger,
 	cfg workerapp.Config,

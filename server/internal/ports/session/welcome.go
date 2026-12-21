@@ -53,18 +53,23 @@ type WelcomeOpenThreadRow struct {
 	HolderOwnerID  int64
 }
 
-// WelcomeRepository defines the persistence operations required to build a
-// full welcome sheet.
-type WelcomeRepository interface {
+// WelcomeContextRepository loads the session, machine, launch and owner
+// context of a welcome sheet.
+type WelcomeContextRepository interface {
 	GetWelcomeSessionExtras(ctx context.Context, sessionID int64) (WelcomeSessionExtras, error)
 	GetInstallationCapabilities(ctx context.Context, machineID int64, tool string) ([]byte, error)
 	GetAttachedLaunchAction(ctx context.Context, sessionID, agentID int64) (*WelcomeLaunchAction, error)
+	GetOwnerHuman(ctx context.Context, ownerUserID int64) (domain.WelcomeAskHuman, error)
+	GetWelcomeRepositoryInput(ctx context.Context, ownerUserID, machineID int64, repositoryID *int64, repoName, cwd string) (*domain.WelcomeRepoInput, error)
+}
+
+// WelcomeInboxRepository loads the invitations, threads and pending inbox
+// items of a welcome sheet.
+type WelcomeInboxRepository interface {
 	ListAcceptedInvitations(ctx context.Context, sessionID int64) ([]domain.WelcomeInvitation, error)
 	ListWelcomeOpenThreads(ctx context.Context, agentID, sessionID int64, limit int, briefExclude map[int64]int64) ([]WelcomeOpenThreadRow, error)
 	ListAndMarkWelcomeRequests(ctx context.Context, agentID, sessionID int64, limit int, effectiveMode domain.WakeMode, now time.Time) ([]domain.WelcomeRequestItem, int, error)
 	ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID, sessionID int64, limit int, effectiveMode domain.WakeMode, now time.Time) ([]domain.WelcomeBreadcrumbItem, int, error)
 	CountInboxPending(ctx context.Context, agentID, sessionID int64, startedAt time.Time) (int, error)
-	GetOwnerHuman(ctx context.Context, ownerUserID int64) (domain.WelcomeAskHuman, error)
-	GetWelcomeRepositoryInput(ctx context.Context, ownerUserID, machineID int64, repositoryID *int64, repoName, cwd string) (*domain.WelcomeRepoInput, error)
 	ListSharedExternalThreads(ctx context.Context, agentID, sessionID, ownerUserID int64, now time.Time) ([]int64, error)
 }

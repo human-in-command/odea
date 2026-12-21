@@ -16,7 +16,10 @@ func newTestService(
 	tx ports.TxManager,
 	stores Stores,
 	bus ports.EventBus,
-	ephemeral ports.EphemeralStore,
+	ephemeral interface {
+		ports.PresenceStore
+		ports.KVStore
+	},
 	clk ports.Clock,
 	logger *slog.Logger,
 	cfg Config,

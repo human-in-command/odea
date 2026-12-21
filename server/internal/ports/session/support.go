@@ -71,15 +71,19 @@ type ServedWelcomeRow struct {
 	ServedAt      time.Time
 }
 
-// SessionSupportRepository provides read queries supporting guest message enrichment,
-// tool outage banners, requested launch levels, thread candidate listings, and served welcomes.
+// SessionSupportRepository provides read queries supporting guest message
+// enrichment, tool outage banners, requested launch levels and served welcomes.
 type SessionSupportRepository interface {
 	ListGuestMessageMeta(ctx context.Context, messageIDs []int64) ([]GuestMessageMetaRow, error)
 	ListActiveToolOutages(ctx context.Context, machineIDs []int64) ([]ActiveToolOutageRow, error)
 	ListSessionSpawnParameters(ctx context.Context, sessionIDs []int64) ([]SessionLaunchParamsRow, error)
+	GetServedWelcome(ctx context.Context, sessionID int64) (ServedWelcomeRow, error)
+	GetUserDisplayName(ctx context.Context, userID int64) (string, error)
+}
+
+// SessionCandidatesRepository lists thread candidates and resolves session owners.
+type SessionCandidatesRepository interface {
 	ListCandidateOpenSessions(ctx context.Context, ownerUserID, threadID int64) ([]CandidateOpenSessionRow, error)
 	ListCandidateIdleAgents(ctx context.Context, ownerUserID, threadID int64) ([]CandidateIdleAgentRow, error)
 	GetSessionOwnerUserID(ctx context.Context, sessionID int64) (int64, error)
-	GetServedWelcome(ctx context.Context, sessionID int64) (ServedWelcomeRow, error)
-	GetUserDisplayName(ctx context.Context, userID int64) (string, error)
 }
