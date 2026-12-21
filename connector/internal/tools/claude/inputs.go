@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -48,12 +47,9 @@ func (c *Claude) takeEntered(key string) []string {
 }
 
 // messageIdent: the Odea identifier of a delivered message ("": a notice).
-func messageIdent(msg map[string]any) string {
-	if msg == nil {
-		return ""
-	}
-	if v, ok := msg["id"]; ok && pyjson.Truthy(v) {
-		return pyjson.Str(v)
+func messageIdent(id any) string {
+	if anyTruthy(id) {
+		return anyStr(id)
 	}
 	return ""
 }

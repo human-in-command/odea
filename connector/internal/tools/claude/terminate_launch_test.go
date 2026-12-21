@@ -175,7 +175,11 @@ func inRegistry(b *bench, pid int, key string) {
 	if err := os.MkdirAll(filepath.Join(c.root, "sessions"), 0o700); err != nil {
 		b.t.Fatal(err)
 	}
-	bytesList, _ := json.Marshal(map[string]any{"pid": pid, "sessionId": key, "kind": "interactive"})
+	bytesList, _ := json.Marshal(struct {
+		PID       int    `json:"pid"`
+		SessionID string `json:"sessionId"`
+		Kind      string `json:"kind"`
+	}{PID: pid, SessionID: key, Kind: "interactive"})
 	if err := os.WriteFile(filepath.Join(c.root, "sessions", strconv.Itoa(pid)+".json"),
 		bytesList, 0o600); err != nil {
 		b.t.Fatal(err)

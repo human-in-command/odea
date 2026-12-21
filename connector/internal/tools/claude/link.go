@@ -7,7 +7,6 @@ import (
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // resumeMode: the permission mode of the resume turn — the hook shim's
@@ -73,10 +72,10 @@ func (c *Claude) processOf(key string) map[int]string {
 		return out
 	}
 	for _, e := range c.Registry() {
-		if pyjson.Str(e.Get("sessionId")) != key {
+		if rawStr(e.SessionID) != key {
 			continue
 		}
-		if pid, ok := pidOf(e.Get("pid")); ok {
+		if pid, ok := pidOf(e.PID); ok {
 			out[pid] = RegistryStart(e)
 		}
 	}

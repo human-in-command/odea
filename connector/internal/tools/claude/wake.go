@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -99,15 +98,9 @@ func move(de, toPath string) error {
 // the table): it waits for the resume turn on the machine, as in the ZCode box.
 // Returns false if the conversation is not wakeable — the channel error then
 // goes back up to Deliver.
-func (c *Claude) depositPending(key, text string, msg map[string]any) (bool, error) {
+func (c *Claude) depositPending(key, text, ident string) (bool, error) {
 	if !c.WokenByConnector(key) {
 		return false, nil
-	}
-	ident := ""
-	if msg != nil {
-		if v, ok := msg["id"]; ok && pyjson.Truthy(v) {
-			ident = pyjson.Str(v)
-		}
 	}
 	if ident == "" {
 		h := sha1.Sum([]byte(text))
@@ -125,7 +118,12 @@ func (c *Claude) depositPending(key, text string, msg map[string]any) (bool, err
 	}
 	name := fmt.Sprintf("%013d-agora-%s.json", time.Now().UnixMilli(), ident)
 	tmp := filepath.Join(d, "tmp-"+name)
-	body := pyjson.Dumps(pyjson.O("content", text), -1)
+	body, err := compactJSON(struct {
+		Content string `json:"content"`
+	}{Content: text})
+	if err != nil {
+		return true, err
+	}
 	if err := os.WriteFile(tmp, []byte(body), 0o600); err != nil {
 		return true, err
 	}
