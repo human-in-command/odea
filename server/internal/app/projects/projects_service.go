@@ -15,14 +15,25 @@ import (
 
 // Stores groups the project domain repository ports used by Service.
 type Stores struct {
-	Projects     projectports.Projects
-	Repositories projectports.Repositories
-	Sheets       projectports.Sheets
-	Presence     projectports.Presence
-	Governance   projectports.Governance
-	Services     projectports.Services
-	Spaces       projectports.Spaces
-	Views        projectports.Views
+	Projects          projectports.Projects
+	ProjectMarks      projectports.ProjectMarks
+	Repositories      projectports.Repositories
+	RepositoryLookups projectports.RepositoryLookups
+	RepositoryKeys    projectports.RepositoryKeys
+	Sheets            projectports.Sheets
+	ThreadSheets      projectports.ThreadSheets
+	Presence          projectports.Presence
+	PresenceActivity  projectports.PresenceActivity
+	Drifts            projectports.Drifts
+	Alerts            projectports.Alerts
+	AlertResolution   projectports.AlertResolution
+	Governance        projectports.Governance
+	Services          projectports.Services
+	ServiceAudiences  projectports.ServiceAudiences
+	Spaces            projectports.Spaces
+	SpaceMutations    projectports.SpaceMutations
+	Views             projectports.Views
+	ViewLookups       projectports.ViewLookups
 }
 
 // Service implements all project directory, sheet, drift, service,
@@ -293,7 +304,7 @@ func (s *Service) sessionContextCWDs(ctx context.Context, sessionID, repoID int6
 
 func (s *Service) hydrateSingle(ctx context.Context, repo domain.Repository, includeVersions bool) (ProjectView, error) {
 	now := s.clock.Now().UTC()
-	aliases, err := s.stores.Repositories.ListKeyAliasesForRepo(ctx, repo.ID)
+	aliases, err := s.stores.RepositoryLookups.ListKeyAliasesForRepo(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -301,11 +312,11 @@ func (s *Service) hydrateSingle(ctx context.Context, repo domain.Repository, inc
 	if err != nil {
 		return ProjectView{}, err
 	}
-	alerts, err := s.stores.Governance.ListOpenAlertsForRepo(ctx, repo.ID)
+	alerts, err := s.stores.Alerts.ListOpenAlertsForRepo(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
-	drifts, err := s.stores.Presence.ListOpenDriftsForRepo(ctx, repo.ID)
+	drifts, err := s.stores.Drifts.ListOpenDriftsForRepo(ctx, repo.ID)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -318,11 +329,11 @@ func (s *Service) hydrateSingle(ctx context.Context, repo domain.Repository, inc
 		return ProjectView{}, err
 	}
 	since := now.Add(-time.Duration(domain.ProjectActiveWindowDays) * 24 * time.Hour)
-	actRows, err := s.stores.Presence.ListOwnerAgentActivity(ctx, repo.OwnerUserID, since)
+	actRows, err := s.stores.PresenceActivity.ListOwnerAgentActivity(ctx, repo.OwnerUserID, since)
 	if err != nil {
 		return ProjectView{}, err
 	}
-	actThreads, err := s.stores.Presence.ListOwnerAgentThreads(ctx, repo.OwnerUserID, since)
+	actThreads, err := s.stores.PresenceActivity.ListOwnerAgentThreads(ctx, repo.OwnerUserID, since)
 	if err != nil {
 		return ProjectView{}, err
 	}
@@ -382,15 +393,15 @@ func (s *Service) preflightOptions(ctx context.Context, ownerUserID int64, ownRe
 	if err != nil {
 		return domain.PreflightOptions{}, err
 	}
-	machines, err := s.stores.Presence.ListOwnerMachines(ctx, ownerUserID)
+	machines, err := s.stores.PresenceActivity.ListOwnerMachines(ctx, ownerUserID)
 	if err != nil {
 		return domain.PreflightOptions{}, err
 	}
-	aliasesMap, err := s.stores.Repositories.ListKeyAliasesForOwner(ctx, ownerUserID)
+	aliasesMap, err := s.stores.RepositoryLookups.ListKeyAliasesForOwner(ctx, ownerUserID)
 	if err != nil {
 		return domain.PreflightOptions{}, err
 	}
-	forgeAliases, err := s.stores.Repositories.ListForgeAliases(ctx, ownerUserID)
+	forgeAliases, err := s.stores.RepositoryLookups.ListForgeAliases(ctx, ownerUserID)
 	if err != nil {
 		return domain.PreflightOptions{}, err
 	}
@@ -403,7 +414,7 @@ func (s *Service) preflightOptions(ctx context.Context, ownerUserID int64, ownRe
 
 // markPresencesOnline sets MachineOnline on each presence from the owner's machine liveness.
 func (s *Service) markPresencesOnline(ctx context.Context, ownerUserID int64, now time.Time, groups ...[]domain.RepositoryPresence) error {
-	live, err := s.stores.Presence.ListOwnerMachineLiveness(ctx, ownerUserID)
+	live, err := s.stores.PresenceActivity.ListOwnerMachineLiveness(ctx, ownerUserID)
 	if err != nil {
 		return err
 	}
@@ -444,7 +455,7 @@ func repoActivity(repo domain.Repository, presences []domain.RepositoryPresence,
 
 // ForgeAliasMap returns the owner's forge host aliases as alias -> canonical host.
 func (s *Service) ForgeAliasMap(ctx context.Context, ownerUserID int64) (map[string]string, error) {
-	rows, err := s.stores.Repositories.ListForgeAliases(ctx, ownerUserID)
+	rows, err := s.stores.RepositoryLookups.ListForgeAliases(ctx, ownerUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -475,7 +486,7 @@ func (s *Service) resolveActiveRepository(ctx context.Context, repo domain.Repos
 // escalateOverdueDisputes lazily raises a dispute_unanswered alert for every sheet that has
 // stayed disputed for ProjectDisputeEscalationDays or more (once per dispute timestamp).
 func (s *Service) escalateOverdueDisputes(ctx context.Context, ownerUserID int64, now time.Time) error {
-	repos, err := s.stores.Repositories.ListDisputedRepositories(ctx, ownerUserID)
+	repos, err := s.stores.RepositoryLookups.ListDisputedRepositories(ctx, ownerUserID)
 	if err != nil {
 		return err
 	}
@@ -483,7 +494,7 @@ func (s *Service) escalateOverdueDisputes(ctx context.Context, ownerUserID int64
 		if !domain.IsDisputeOverdue(r.Mark, r.MarkAt, now) {
 			continue
 		}
-		exists, err := s.stores.Governance.HasDisputeAlertFor(ctx, r.ID, *r.MarkAt)
+		exists, err := s.stores.AlertResolution.HasDisputeAlertFor(ctx, r.ID, *r.MarkAt)
 		if err != nil {
 			return err
 		}
@@ -496,7 +507,7 @@ func (s *Service) escalateOverdueDisputes(ctx context.Context, ownerUserID int64
 			base = &v
 		}
 		at := *r.MarkAt
-		if _, err := s.stores.Governance.CreateAlert(ctx, domain.RepositoryAlert{
+		if _, err := s.stores.Alerts.CreateAlert(ctx, domain.RepositoryAlert{
 			OwnerUserID:  ownerUserID,
 			RepositoryID: r.ID,
 			Kind:         "dispute_unanswered",
@@ -532,7 +543,7 @@ func (s *Service) ForYouAlerts(ctx context.Context, userID int64) ([]ForYouAlert
 	if err := s.escalateOverdueDisputes(ctx, userID, now); err != nil {
 		return nil, err
 	}
-	rows, err := s.stores.Views.ListForYouOpenAlerts(ctx, userID)
+	rows, err := s.stores.ViewLookups.ListForYouOpenAlerts(ctx, userID)
 	if err != nil {
 		return nil, err
 	}

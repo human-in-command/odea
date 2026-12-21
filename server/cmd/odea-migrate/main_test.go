@@ -878,14 +878,25 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 	}, objStore, clk, ring)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
 	projSvc := projectsapp.NewService(txMgr, projectsapp.Stores{
-		Projects:     projRepo,
-		Repositories: projRepo,
-		Sheets:       projRepo,
-		Presence:     projRepo,
-		Governance:   projRepo,
-		Services:     projRepo,
-		Spaces:       projRepo,
-		Views:        projRepo,
+		Projects:          projRepo,
+		ProjectMarks:      projRepo,
+		Repositories:      projRepo,
+		RepositoryLookups: projRepo,
+		RepositoryKeys:    projRepo,
+		Sheets:            projRepo,
+		ThreadSheets:      projRepo,
+		Presence:          projRepo,
+		PresenceActivity:  projRepo,
+		Drifts:            projRepo,
+		Alerts:            projRepo,
+		AlertResolution:   projRepo,
+		Governance:        projRepo,
+		Services:          projRepo,
+		ServiceAudiences:  projRepo,
+		Spaces:            projRepo,
+		SpaceMutations:    projRepo,
+		Views:             projRepo,
+		ViewLookups:       projRepo,
 	}, clk)
 	uiSvc := testui.New(uiRepo, clk, "test-migrate")
 

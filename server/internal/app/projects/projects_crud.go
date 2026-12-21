@@ -40,26 +40,26 @@ func (s *Service) loadProjectListState(ctx context.Context, ownerUserID int64, n
 	if st.presences, err = s.stores.Presence.ListPresencesForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.aliases, err = s.stores.Repositories.ListKeyAliasesForOwner(ctx, ownerUserID); err != nil {
+	if st.aliases, err = s.stores.RepositoryLookups.ListKeyAliasesForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.alerts, err = s.stores.Governance.ListOpenAlertsForOwner(ctx, ownerUserID); err != nil {
+	if st.alerts, err = s.stores.Alerts.ListOpenAlertsForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.drifts, err = s.stores.Presence.ListOpenDriftsForOwner(ctx, ownerUserID); err != nil {
+	if st.drifts, err = s.stores.Drifts.ListOpenDriftsForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
 	if st.mandates, err = s.stores.Governance.ListActiveMandatesForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
 	since := now.Add(-time.Duration(domain.ProjectActiveWindowDays) * 24 * time.Hour)
-	if st.activity, err = s.stores.Presence.ListOwnerAgentActivity(ctx, ownerUserID, since); err != nil {
+	if st.activity, err = s.stores.PresenceActivity.ListOwnerAgentActivity(ctx, ownerUserID, since); err != nil {
 		return st, err
 	}
-	if st.threads, err = s.stores.Presence.ListOwnerAgentThreads(ctx, ownerUserID, since); err != nil {
+	if st.threads, err = s.stores.PresenceActivity.ListOwnerAgentThreads(ctx, ownerUserID, since); err != nil {
 		return st, err
 	}
-	if st.liveness, err = s.stores.Presence.ListOwnerMachineLiveness(ctx, ownerUserID); err != nil {
+	if st.liveness, err = s.stores.PresenceActivity.ListOwnerMachineLiveness(ctx, ownerUserID); err != nil {
 		return st, err
 	}
 	return st, nil
@@ -297,7 +297,7 @@ func (s *Service) createProjectInTx(ctx context.Context, actor domain.Actor, in 
 			return err
 		}
 		if strings.TrimSpace(in.Path) != "" && machineName != "" {
-			if m, err := s.stores.Presence.FindMachineByName(txCtx, actor.UserID, machineName); err == nil {
+			if m, err := s.stores.PresenceActivity.FindMachineByName(txCtx, actor.UserID, machineName); err == nil {
 				_, err = s.stores.Presence.UpsertPresence(txCtx, domain.RepositoryPresence{
 					RepositoryID: created.ID,
 					MachineID:    m.ID,

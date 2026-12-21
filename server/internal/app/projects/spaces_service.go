@@ -50,7 +50,7 @@ func (s *Service) CreateSpace(ctx context.Context, actor domain.Actor, label str
 			return err
 		}
 		var err error
-		created, err = s.stores.Spaces.CreateSpace(txCtx, actor.UserID, key, cleanLabel, false, now)
+		created, err = s.stores.SpaceMutations.CreateSpace(txCtx, actor.UserID, key, cleanLabel, false, now)
 		if errors.Is(err, domain.ErrConflict) {
 			return domain.Conflict(
 				apiv3.CodeSpaceKeyTaken,
@@ -86,7 +86,7 @@ func (s *Service) RenameSpace(ctx context.Context, actor domain.Actor, rawKey, l
 	var updated domain.Space
 	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
-		updated, err = s.stores.Spaces.RenameSpace(txCtx, actor.UserID, key, cleanLabel, s.clock.Now().UTC())
+		updated, err = s.stores.SpaceMutations.RenameSpace(txCtx, actor.UserID, key, cleanLabel, s.clock.Now().UTC())
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.NotFound(
 				apiv3.CodeNotFound,
@@ -130,7 +130,7 @@ func (s *Service) DeleteSpace(ctx context.Context, actor domain.Actor, rawKey st
 		if err != nil {
 			return err
 		}
-		affected, err := s.stores.Spaces.ListSpaceProjects(txCtx, actor.UserID, sp.ID)
+		affected, err := s.stores.SpaceMutations.ListSpaceProjects(txCtx, actor.UserID, sp.ID)
 		if err != nil {
 			return err
 		}
@@ -141,6 +141,6 @@ func (s *Service) DeleteSpace(ctx context.Context, actor domain.Actor, rawKey st
 		if err != nil {
 			return err
 		}
-		return s.stores.Spaces.DeleteSpaceAndReassignOrphans(txCtx, actor.UserID, sp.ID, defSpace.ID, now)
+		return s.stores.SpaceMutations.DeleteSpaceAndReassignOrphans(txCtx, actor.UserID, sp.ID, defSpace.ID, now)
 	})
 }

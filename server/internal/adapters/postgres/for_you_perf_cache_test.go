@@ -156,7 +156,28 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 		($5, $8, 'human_version_modified', NULL, NULL, 'other', 'other owner should hide', $7)
 	`, owner, repo1, repo2, repoMerged, other, now.Add(-2*time.Minute), now.Add(-time.Minute), repoOther)
 
-	projSvc := projectsapp.NewService(postgres.NewTxManager(pool), projectsapp.Stores{Projects: postgres.NewProjectsRepo(pool), Repositories: postgres.NewProjectsRepo(pool), Sheets: postgres.NewProjectsRepo(pool), Presence: postgres.NewProjectsRepo(pool), Governance: postgres.NewProjectsRepo(pool), Services: postgres.NewProjectsRepo(pool), Spaces: postgres.NewProjectsRepo(pool), Views: postgres.NewProjectsRepo(pool)}, ports.NewFakeClock(now))
+	projRepo := postgres.NewProjectsRepo(pool)
+	projSvc := projectsapp.NewService(postgres.NewTxManager(pool), projectsapp.Stores{
+		Projects:          projRepo,
+		ProjectMarks:      projRepo,
+		Repositories:      projRepo,
+		RepositoryLookups: projRepo,
+		RepositoryKeys:    projRepo,
+		Sheets:            projRepo,
+		ThreadSheets:      projRepo,
+		Presence:          projRepo,
+		PresenceActivity:  projRepo,
+		Drifts:            projRepo,
+		Alerts:            projRepo,
+		AlertResolution:   projRepo,
+		Governance:        projRepo,
+		Services:          projRepo,
+		ServiceAudiences:  projRepo,
+		Spaces:            projRepo,
+		SpaceMutations:    projRepo,
+		Views:             projRepo,
+		ViewLookups:       projRepo,
+	}, ports.NewFakeClock(now))
 	alertCtx, alertCounter := dbtrace.WithCounter(ctx)
 	alerts, err := projSvc.ForYouAlerts(alertCtx, owner)
 	if err != nil {

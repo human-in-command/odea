@@ -15,11 +15,11 @@ import (
 // liaisonPublishedServices lists the published services visible to one liaison
 // session through its team and link audiences.
 func (s *Service) liaisonPublishedServices(ctx context.Context, sessionID int64, now time.Time) ([]domain.PublishedService, error) {
-	teamTargets, linkTargets, err := s.stores.Services.ListLiaisonAudiences(ctx, sessionID, now)
+	teamTargets, linkTargets, err := s.stores.ServiceAudiences.ListLiaisonAudiences(ctx, sessionID, now)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.stores.Services.ListPublishedServicesForAudiences(ctx, teamTargets, linkTargets, 0)
+	rows, err := s.stores.ServiceAudiences.ListPublishedServicesForAudiences(ctx, teamTargets, linkTargets, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -32,7 +32,7 @@ func (s *Service) liaisonPublishedServices(ctx context.Context, sessionID int64,
 
 // teamAudienceTargets lists the id and name audience targets of the owner's teams.
 func (s *Service) teamAudienceTargets(ctx context.Context, ownerUserID int64) ([]string, error) {
-	teams, err := s.stores.Services.ListUserTeams(ctx, ownerUserID)
+	teams, err := s.stores.ServiceAudiences.ListUserTeams(ctx, ownerUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func (s *Service) ListServices(ctx context.Context, actor domain.Actor, repoID *
 		if err != nil {
 			return nil, err
 		}
-		ext, err := s.stores.Services.ListPublishedServicesForAudiences(ctx, targets, nil, actor.UserID)
+		ext, err := s.stores.ServiceAudiences.ListPublishedServicesForAudiences(ctx, targets, nil, actor.UserID)
 		if err != nil {
 			return nil, err
 		}

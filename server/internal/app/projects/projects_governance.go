@@ -28,7 +28,7 @@ func (s *Service) UpdateKeys(ctx context.Context, actor domain.Actor, repoID int
 		nextDisplayCandidates = domain.NextDisplayNameCandidatesForRemoteChange(repo.DisplayName, repo.CanonicalKey, cleanKey)
 	}
 	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.stores.Repositories.UpdateRepositoryKeys(txCtx, repo.OwnerUserID, repo.ID, cleanKey, aliases, now); err != nil {
+		if err := s.stores.RepositoryKeys.UpdateRepositoryKeys(txCtx, repo.OwnerUserID, repo.ID, cleanKey, aliases, now); err != nil {
 			if errors.Is(err, domain.ErrConflict) {
 				return domain.Conflict(
 					apiv3.CodeRepositoryExists,
@@ -39,7 +39,7 @@ func (s *Service) UpdateKeys(ctx context.Context, actor domain.Actor, repoID int
 			return err
 		}
 		if len(nextDisplayCandidates) > 0 {
-			if _, _, err := s.stores.Repositories.UpdateRepositoryDisplayNameIfAvailable(txCtx, repo.OwnerUserID, repo.ID, nextDisplayCandidates, now); err != nil {
+			if _, _, err := s.stores.RepositoryKeys.UpdateRepositoryDisplayNameIfAvailable(txCtx, repo.OwnerUserID, repo.ID, nextDisplayCandidates, now); err != nil {
 				return err
 			}
 		}
@@ -133,7 +133,7 @@ func (s *Service) ResolveAlert(ctx context.Context, actor domain.Actor, alertID 
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can resolve sheet alerts.", "Use the web interface to resolve alerts."); ref != nil {
 		return domain.RepositoryAlert{}, ref
 	}
-	alert, err := s.stores.Governance.GetAlert(ctx, alertID)
+	alert, err := s.stores.Alerts.GetAlert(ctx, alertID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.RepositoryAlert{}, domain.NotFound(apiv3.CodeNotFound, "Alert not found.", "Check the alert identifier.")
@@ -172,12 +172,12 @@ func (s *Service) ResolveAlert(ctx context.Context, actor domain.Actor, alertID 
 		if _, err := s.restoreVersion(ctx, actor, alert.RepositoryID, *alert.BaseVersion, note, false); err != nil {
 			return domain.RepositoryAlert{}, err
 		}
-		return s.stores.Governance.ResolveAlert(ctx, alert.ID, domain.ActorAuthorLabel(actor), resolution, now)
+		return s.stores.AlertResolution.ResolveAlert(ctx, alert.ID, domain.ActorAuthorLabel(actor), resolution, now)
 	}
 	var resolved domain.RepositoryAlert
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
-		resolved, err = s.stores.Governance.ResolveAlert(txCtx, alert.ID, domain.ActorAuthorLabel(actor), resolution, now)
+		resolved, err = s.stores.AlertResolution.ResolveAlert(txCtx, alert.ID, domain.ActorAuthorLabel(actor), resolution, now)
 		if err != nil {
 			return err
 		}
@@ -187,7 +187,7 @@ func (s *Service) ResolveAlert(ctx context.Context, actor domain.Actor, alertID 
 				return err
 			}
 			if repo.Mark == "disputed" {
-				return s.stores.Projects.ClearRepositoryMark(txCtx, repo.ID, now)
+				return s.stores.ProjectMarks.ClearRepositoryMark(txCtx, repo.ID, now)
 			}
 		}
 		return nil
@@ -237,10 +237,10 @@ func (s *Service) DeclareSame(ctx context.Context, actor domain.Actor, firstID, 
 		}
 		// The absorbed repository no longer owns review items: close them with the merge.
 		label := domain.ActorAuthorLabel(actor)
-		if _, err := s.stores.Governance.ResolveOpenAlertsForRepo(txCtx, source.ID, label, "superseded", nil, now); err != nil {
+		if _, err := s.stores.AlertResolution.ResolveOpenAlertsForRepo(txCtx, source.ID, label, "superseded", nil, now); err != nil {
 			return err
 		}
-		_, err = s.stores.Presence.ResolveOpenDriftsForRepo(txCtx, source.ID, label, "superseded", now)
+		_, err = s.stores.Drifts.ResolveOpenDriftsForRepo(txCtx, source.ID, label, "superseded", now)
 		return err
 	})
 	if err != nil {

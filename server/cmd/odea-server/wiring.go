@@ -412,17 +412,8 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		messaging:     messagingSvc,
 		content:       contentSvc,
 		orchestration: orchestrationSvc,
-		projects: projectsapp.NewService(repos.txMgr, projectsapp.Stores{
-			Projects:     repos.projects,
-			Repositories: repos.projects,
-			Sheets:       repos.projects,
-			Presence:     repos.projects,
-			Governance:   repos.projects,
-			Services:     repos.projects,
-			Spaces:       repos.projects,
-			Views:        repos.projects,
-		}, clk),
-		ui: uiSvc,
+		projects:      newProjectsService(repos.txMgr, repos.projects, clk),
+		ui:            uiSvc,
 	}
 }
 

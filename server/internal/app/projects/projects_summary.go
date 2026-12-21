@@ -20,13 +20,13 @@ func (s *Service) loadSummaryState(ctx context.Context, ownerUserID int64, now t
 	if st.presences, err = s.stores.Presence.ListPresencesForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.aliases, err = s.stores.Repositories.ListKeyAliasesForOwner(ctx, ownerUserID); err != nil {
+	if st.aliases, err = s.stores.RepositoryLookups.ListKeyAliasesForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.drifts, err = s.stores.Presence.ListOpenDriftsForOwner(ctx, ownerUserID); err != nil {
+	if st.drifts, err = s.stores.Drifts.ListOpenDriftsForOwner(ctx, ownerUserID); err != nil {
 		return st, err
 	}
-	if st.liveness, err = s.stores.Presence.ListOwnerMachineLiveness(ctx, ownerUserID); err != nil {
+	if st.liveness, err = s.stores.PresenceActivity.ListOwnerMachineLiveness(ctx, ownerUserID); err != nil {
 		return st, err
 	}
 	return st, nil

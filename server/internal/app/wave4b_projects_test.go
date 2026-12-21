@@ -42,7 +42,27 @@ func newWave4bEnv(t *testing.T) *wave4bEnv {
 	tx := postgres.NewTxManager(pool)
 	repo := postgres.NewProjectsRepo(pool)
 	e.projRepo = repo
-	e.projects = projectsapp.NewService(tx, projectsapp.Stores{Projects: repo, Repositories: repo, Sheets: repo, Presence: repo, Governance: repo, Services: repo, Spaces: repo, Views: repo}, e.clk)
+	e.projects = projectsapp.NewService(tx, projectsapp.Stores{
+		Projects:          repo,
+		ProjectMarks:      repo,
+		Repositories:      repo,
+		RepositoryLookups: repo,
+		RepositoryKeys:    repo,
+		Sheets:            repo,
+		ThreadSheets:      repo,
+		Presence:          repo,
+		PresenceActivity:  repo,
+		Drifts:            repo,
+		Alerts:            repo,
+		AlertResolution:   repo,
+		Governance:        repo,
+		Services:          repo,
+		ServiceAudiences:  repo,
+		Spaces:            repo,
+		SpaceMutations:    repo,
+		Views:             repo,
+		ViewLookups:       repo,
+	}, e.clk)
 	e.orch = testorchestration.New(tx, postgres.NewOrchestrationRepo(pool), nil, nil, nil, &auditBus{}, e.clk)
 	e.userID = e.insertUser("owner")
 	e.machineName = "box-" + e.suf
