@@ -253,7 +253,7 @@ func (rt *Router) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 		OutputSchema:     body.OutputSchema,
 	})
 	if err != nil {
-		rt.recordRepositoryApprovalRefusal(r.Context(), actor, body.Machine, body.Tool, reqRepo, reqCWD, err)
+		rt.machinesHandler.RecordRepositoryApprovalRefusal(r.Context(), actor, body.Machine, body.Tool, reqRepo, reqCWD, err)
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
@@ -365,7 +365,7 @@ func (rt *Router) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 		OutputSchema:     body.OutputSchema,
 	})
 	if err != nil {
-		rt.recordRepositoryApprovalRefusal(r.Context(), actor, body.Machine, body.Tool, reqRepo, reqCWD, err)
+		rt.machinesHandler.RecordRepositoryApprovalRefusal(r.Context(), actor, body.Machine, body.Tool, reqRepo, reqCWD, err)
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}

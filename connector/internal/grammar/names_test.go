@@ -7,7 +7,7 @@ import (
 )
 
 // jsonShaped: the arguments as the service reads them off the socket.
-func jsonShaped(t *testing.T, args map[string]any) any {
+func jsonShaped(t *testing.T, args any) any {
 	t.Helper()
 	raw, err := json.Marshal(args)
 	if err != nil {

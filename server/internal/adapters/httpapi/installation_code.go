@@ -6,24 +6,18 @@ import (
 	"strings"
 
 	authhttp "odea/server/internal/adapters/httpapi/auth"
-)
-
-// installCodeAlphabet matches the connector's unambiguous 30-character alphabet
-// (digits 2-9 and uppercase letters without O, I, L, or U).
-const (
-	installCodeAlphabet = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
-	installCodeLength   = 8
+	"odea/server/internal/adapters/httpapi/httpx"
 )
 
 func generateInstallationCode() (displayCode, normalizedCode string, err error) {
-	maxIdx := big.NewInt(int64(len(installCodeAlphabet)))
-	buf := make([]byte, installCodeLength)
+	maxIdx := big.NewInt(int64(len(httpx.InstallCodeAlphabet)))
+	buf := make([]byte, httpx.InstallCodeLength)
 	for i := range buf {
 		n, randErr := rand.Int(rand.Reader, maxIdx)
 		if randErr != nil {
 			return "", "", randErr
 		}
-		buf[i] = installCodeAlphabet[n.Int64()]
+		buf[i] = httpx.InstallCodeAlphabet[n.Int64()]
 	}
 	normalized := string(buf)
 	return normalized[:4] + "-" + normalized[4:], normalized, nil

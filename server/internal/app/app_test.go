@@ -3,6 +3,7 @@ package app
 import (
 	"testing"
 
+	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
@@ -32,7 +33,7 @@ func TestSHA256AndCodes(t *testing.T) {
 	if len(h) != 64 {
 		t.Fatalf("SHA256Hex len = %d, want 64", len(h))
 	}
-	code, err := shared.RandomFromAlphabet(userCodeAlphabet, 6)
+	code, err := shared.RandomFromAlphabet(machinesapp.UserCodeAlphabet, 6)
 	if err != nil {
 		t.Fatalf("randomFromAlphabet: %v", err)
 	}

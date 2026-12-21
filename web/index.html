@@ -157,7 +157,7 @@
       <!-- Subscriptions: the tool accounts and their plans (js/subscriptions/subscriptions.js); the credits
            ribbon above leads there. -->
       <button class="tab" type="button" data-view="abonnements">Abonnements</button>
-      <!-- The platform administration console (js/admin-console.js): shown only to the
+      <!-- The platform administration console (js/admin/admin-console.js): shown only to the
            platform administrator, and hidden again by the "Standard user view" switch
            (js/app.js then applies the session flag and the stored view mode). -->
       <button class="tab" type="button" data-view="admin" hidden>Admin</button>
@@ -219,7 +219,7 @@
       <div class="menu-pop" id="menu-pop" role="menu" hidden>
         <div class="menu-sep" role="separator"></div>
         <!-- Way back to the /admin console once the "Standard user view" switch has hidden
-             the admin chrome: visible to the platform administrator only (js/admin-console.js
+             the admin chrome: visible to the platform administrator only (js/admin/admin-console.js
              carries the label in both languages). -->
         <button class="menu-item" type="button" data-view="admin" role="menuitem" hidden>
           <span class="menu-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V7z"/></svg></span>
@@ -241,7 +241,7 @@
 
   <main>
     <!-- "For You": the main face and home screen. All the questions agents ask the user,
-         grouped by thread, plus the threads the user takes part in. Rendered by js/for-you.js
+         grouped by thread, plus the threads the user takes part in. Rendered by js/for-you/for-you.js
          (the data lives in /api/v3/ui/for-you, refreshed every 5 s). -->
     <section class="view" id="view-pourtoi" aria-label="Pour toi"></section>
 
@@ -328,7 +328,7 @@
     <!-- "Subscriptions": rendered by js/subscriptions/subscriptions.js. -->
     <section class="view" id="view-abonnements" aria-label="Abonnements"></section>
 
-    <!-- "Administration": the cloisonned platform console (js/admin-console.js) — system
+    <!-- "Administration": the cloisonned platform console (js/admin/admin-console.js) — system
          health, accounts and organizations, machines and enrollments, telemetry. Strictly
          for the platform administrator; the tab appears only for that account. -->
     <section class="view" id="view-admin" aria-label="Administration"></section>

@@ -3,41 +3,41 @@ package app
 import (
 	"context"
 
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 var (
-	_ ports.MachineOverviewRepository = (*lot1aMachineRepo)(nil)
-	_ ports.MachineOverviewRepository = (*spawnCatalogTestMachineRepo)(nil)
+	_ machinesports.Overview = (*lot1aMachineRepo)(nil)
+	_ machinesports.Overview = (*spawnCatalogTestMachineRepo)(nil)
 )
 
 // --- *lot1aMachineRepo ---
 
-func (r *lot1aMachineRepo) ListOverviewMachines(context.Context, bool, int64) ([]ports.OverviewMachineRow, error) {
+func (r *lot1aMachineRepo) ListOverviewMachines(context.Context, bool, int64) ([]machinesports.OverviewMachineRow, error) {
 	return nil, nil
 }
 
-func (r *lot1aMachineRepo) ListMachineInventoryChoices(context.Context, []int64) ([]ports.MachineInventoryChoiceRow, error) {
+func (r *lot1aMachineRepo) ListMachineInventoryChoices(context.Context, []int64) ([]machinesports.MachineInventoryChoiceRow, error) {
 	return nil, nil
 }
 
-func (r *lot1aMachineRepo) ListMachineIgnoredRepos(context.Context, []int64) ([]ports.MachineIgnoredRepoRow, error) {
+func (r *lot1aMachineRepo) ListMachineIgnoredRepos(context.Context, []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	return nil, nil
 }
 
-func (r *lot1aMachineRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]ports.OverviewToolAccountChoiceRow, error) {
+func (r *lot1aMachineRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
 	return nil, nil
 }
 
-func (r *lot1aMachineRepo) ListOverviewQuotas(context.Context, bool, int64) ([]ports.OverviewQuotaRow, error) {
+func (r *lot1aMachineRepo) ListOverviewQuotas(context.Context, bool, int64) ([]machinesports.OverviewQuotaRow, error) {
 	return nil, nil
 }
 
-func (r *lot1aMachineRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]ports.OverviewAccountAliasRow, error) {
+func (r *lot1aMachineRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]machinesports.OverviewAccountAliasRow, error) {
 	return nil, nil
 }
 
-func (r *lot1aMachineRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]ports.OverviewToolAccountRow, error) {
+func (r *lot1aMachineRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]machinesports.OverviewToolAccountRow, error) {
 	return nil, nil
 }
 
@@ -45,45 +45,45 @@ func (r *lot1aMachineRepo) ListMachineConfirmedRoots(context.Context, int64) ([]
 	return nil, nil
 }
 
-func (r *lot1aMachineRepo) GetMachineTokenActivity(context.Context, int64) (ports.MachineTokenActivityRow, error) {
-	return ports.MachineTokenActivityRow{}, nil
+func (r *lot1aMachineRepo) GetMachineTokenActivity(context.Context, int64) (machinesports.MachineTokenActivityRow, error) {
+	return machinesports.MachineTokenActivityRow{}, nil
 }
 
-func (r *lot1aMachineRepo) ListMachineOverviewInstallations(context.Context, int64) ([]ports.OverviewInstallationRow, error) {
+func (r *lot1aMachineRepo) ListMachineOverviewInstallations(context.Context, int64) ([]machinesports.OverviewInstallationRow, error) {
 	return nil, nil
 }
 
-func (r *lot1aMachineRepo) ListMachineOpenSessions(context.Context, int64, string) ([]ports.OverviewMachineSessionRow, error) {
+func (r *lot1aMachineRepo) ListMachineOpenSessions(context.Context, int64, string) ([]machinesports.OverviewMachineSessionRow, error) {
 	return nil, nil
 }
 
 // --- *spawnCatalogTestMachineRepo ---
 
-func (r *spawnCatalogTestMachineRepo) ListOverviewMachines(context.Context, bool, int64) ([]ports.OverviewMachineRow, error) {
+func (r *spawnCatalogTestMachineRepo) ListOverviewMachines(context.Context, bool, int64) ([]machinesports.OverviewMachineRow, error) {
 	return nil, nil
 }
 
-func (r *spawnCatalogTestMachineRepo) ListMachineInventoryChoices(context.Context, []int64) ([]ports.MachineInventoryChoiceRow, error) {
+func (r *spawnCatalogTestMachineRepo) ListMachineInventoryChoices(context.Context, []int64) ([]machinesports.MachineInventoryChoiceRow, error) {
 	return nil, nil
 }
 
-func (r *spawnCatalogTestMachineRepo) ListMachineIgnoredRepos(context.Context, []int64) ([]ports.MachineIgnoredRepoRow, error) {
+func (r *spawnCatalogTestMachineRepo) ListMachineIgnoredRepos(context.Context, []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	return nil, nil
 }
 
-func (r *spawnCatalogTestMachineRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]ports.OverviewToolAccountChoiceRow, error) {
+func (r *spawnCatalogTestMachineRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
 	return nil, nil
 }
 
-func (r *spawnCatalogTestMachineRepo) ListOverviewQuotas(context.Context, bool, int64) ([]ports.OverviewQuotaRow, error) {
+func (r *spawnCatalogTestMachineRepo) ListOverviewQuotas(context.Context, bool, int64) ([]machinesports.OverviewQuotaRow, error) {
 	return nil, nil
 }
 
-func (r *spawnCatalogTestMachineRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]ports.OverviewAccountAliasRow, error) {
+func (r *spawnCatalogTestMachineRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]machinesports.OverviewAccountAliasRow, error) {
 	return nil, nil
 }
 
-func (r *spawnCatalogTestMachineRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]ports.OverviewToolAccountRow, error) {
+func (r *spawnCatalogTestMachineRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]machinesports.OverviewToolAccountRow, error) {
 	return nil, nil
 }
 
@@ -91,14 +91,14 @@ func (r *spawnCatalogTestMachineRepo) ListMachineConfirmedRoots(context.Context,
 	return nil, nil
 }
 
-func (r *spawnCatalogTestMachineRepo) GetMachineTokenActivity(context.Context, int64) (ports.MachineTokenActivityRow, error) {
-	return ports.MachineTokenActivityRow{}, nil
+func (r *spawnCatalogTestMachineRepo) GetMachineTokenActivity(context.Context, int64) (machinesports.MachineTokenActivityRow, error) {
+	return machinesports.MachineTokenActivityRow{}, nil
 }
 
-func (r *spawnCatalogTestMachineRepo) ListMachineOverviewInstallations(context.Context, int64) ([]ports.OverviewInstallationRow, error) {
+func (r *spawnCatalogTestMachineRepo) ListMachineOverviewInstallations(context.Context, int64) ([]machinesports.OverviewInstallationRow, error) {
 	return nil, nil
 }
 
-func (r *spawnCatalogTestMachineRepo) ListMachineOpenSessions(context.Context, int64, string) ([]ports.OverviewMachineSessionRow, error) {
+func (r *spawnCatalogTestMachineRepo) ListMachineOpenSessions(context.Context, int64, string) ([]machinesports.OverviewMachineSessionRow, error) {
 	return nil, nil
 }

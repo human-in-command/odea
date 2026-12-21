@@ -36,14 +36,15 @@ func RunHelper(folder, helper string) (map[string]string, error) {
 	if output.excess {
 		return nil, errors.New("output too large")
 	}
-	var raw map[string]any
-	if json.Unmarshal(bytes.TrimSpace(output.b.Bytes()), &raw) != nil {
+	trimmed := bytes.TrimSpace(output.b.Bytes())
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(trimmed, &raw) != nil || raw == nil {
 		return nil, errors.New("non-JSON output")
 	}
 	out := make(map[string]string, len(raw))
 	for k, v := range raw {
-		s, ok := v.(string)
-		if !ok {
+		var s string
+		if json.Unmarshal(v, &s) != nil {
 			return nil, errors.New("output is not a headers object")
 		}
 		out[k] = s

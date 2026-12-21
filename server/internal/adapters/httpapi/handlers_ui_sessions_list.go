@@ -35,7 +35,7 @@ func supportsHotEffort(installationCaps, sessionCaps []byte) bool {
 	const key = "odea/session.effort.set"
 	hot := false
 	for _, raw := range [][]byte{installationCaps, sessionCaps} {
-		_, present, missing := extractDeclarationMaps(raw)
+		_, present, missing := httpx.ExtractDeclarationMaps(raw)
 		if _, ok := present[key]; ok {
 			hot = true
 		}
@@ -256,7 +256,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr ports.UISessionListRow) u
 		ToolAccountID:   sr.ToolAccountID,
 		Provider:        usageStrPtr(sr.AccountProvider),
 		AccountLabel:    usageStrPtr(sr.AccountLabel),
-		BillingTier:     sessionBillingTierPtr(sr.BillingTier),
+		BillingTier:     httpx.SessionBillingTierPtr(sr.BillingTier),
 		Model:           sr.Model,
 		Effort:          effort,
 		Level:           levelPtr,

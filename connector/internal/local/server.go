@@ -53,6 +53,9 @@ type Server struct {
 	// LongSlots: by command name, the requests that hold their connection.
 	LongSlots map[string]LongCommand
 
+	rawHandle    func(raw []byte, pid int, aPID bool) []byte
+	rawLongSlots map[string]func(raw []byte, pid int, aPID bool, c net.Conn) []byte
+
 	listener net.Listener
 	places   chan struct{}
 	mu       sync.Mutex
@@ -163,13 +166,36 @@ func (s *Server) loop() {
 	}
 }
 
+type busyReply struct {
+	V            int      `json:"v"`
+	Code         int      `json:"code"`
+	Notes        []string `json:"notes"`
+	Output       string   `json:"output"`
+	LegacyOutput string   `json:"sortie"`
+}
+
 func (s *Server) busy(c net.Conn) {
 	defer c.Close()
-	rep := pyjson.O("v", s.Protocol, "code", 1, "notes", []any{},
-		"output", fmt.Sprintf("refusal busy: %d commands in progress → retry in a few seconds", Concurrency))
-	// The request is not read yet: an older caller must be able to read this too.
-	rep.Set("sortie", rep.Get("output"))
-	_ = writeFrame(c, []byte(pyjson.Dumps(rep, -1)))
+	msg := fmt.Sprintf("refusal busy: %d commands in progress → retry in a few seconds", Concurrency)
+	b, err := encode(busyReply{V: s.Protocol, Code: 1, Notes: []string{}, Output: msg, LegacyOutput: msg})
+	if err == nil {
+		_ = writeFrame(c, b)
+	}
+}
+
+type requestHeader struct {
+	V       json.RawMessage `json:"v"`
+	Command string          `json:"command"`
+}
+
+func decodeRequestValue(raw []byte) any {
+	var req any
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	if d.Decode(&req) != nil || d.More() {
+		return nil
+	}
+	return req
 }
 
 func (s *Server) serve(c net.Conn) {
@@ -201,39 +227,70 @@ func (s *Server) serve(c net.Conn) {
 		s.journal("local socket: exchange interrupted (" + name + ")")
 		return
 	}
-	var req any
-	d := json.NewDecoder(bytes.NewReader(raw))
-	d.UseNumber()
-	if !validUTF8(raw) || d.Decode(&req) != nil || d.More() {
-		req = nil
-	}
 	if !aPID {
 		pid = 0
 	}
+	valid := validUTF8(raw) && decodeRequestValue(raw) != nil
 	older := false
-	if m, ok := req.(map[string]any); ok {
-		req, older = newerRequest(m, s.Protocol)
+	if valid {
+		raw, older = newerRequestBytes(raw, s.Protocol)
 	}
-	answer := func(rep *pyjson.Object) error {
+	answer := func(rep []byte) error {
 		if older {
-			rep = toOlderResponse(rep)
+			rep = toOlderResponseBytes(rep)
 		}
-		return writeFrame(c, []byte(pyjson.Dumps(rep, -1)))
+		return writeFrame(c, rep)
 	}
-	if m, ok := req.(map[string]any); ok && s.LongSlots != nil {
-		name, _ := m["command"].(string)
-		if f, ok := s.LongSlots[name]; ok && pyjson.Equal(m["v"], int64(s.Protocol)) {
-			// Outside the limit: a watch holds its connection for hours.
-			place = false
-			<-s.places
-			_ = c.SetReadDeadline(time.Time{})
-			if rep := f(m, pid, aPID, c); rep != nil {
-				_ = answer(rep)
+	if valid {
+		var hdr requestHeader
+		if json.Unmarshal(raw, &hdr) == nil {
+			if v, ok := jsonInt64Value(hdr.V); ok && v == int64(s.Protocol) {
+				if f, ok := s.rawLongSlots[hdr.Command]; ok {
+					place = false
+					<-s.places
+					_ = c.SetReadDeadline(time.Time{})
+					if rep := f(raw, pid, aPID, c); rep != nil {
+						_ = answer(rep)
+					}
+					return
+				}
+				if f, ok := s.LongSlots[hdr.Command]; ok {
+					if m, ok := decodeRequestValue(raw).(map[string]any); ok {
+						// Outside the limit: a watch holds its connection for hours.
+						place = false
+						<-s.places
+						_ = c.SetReadDeadline(time.Time{})
+						if rep := f(m, pid, aPID, c); rep != nil {
+							if b, err := json.Marshal(rep); err == nil {
+								_ = answer(b)
+							}
+						}
+						return
+					}
+				}
 			}
+		}
+	}
+	var repBytes []byte
+	if s.rawHandle != nil {
+		var reqBytes []byte
+		if valid {
+			reqBytes = raw
+		}
+		repBytes = s.rawHandle(reqBytes, pid, aPID)
+	} else {
+		var req any
+		if valid {
+			req = decodeRequestValue(raw)
+		}
+		b, err := json.Marshal(s.Handle(req, pid, aPID))
+		if err != nil {
+			s.journal("local socket: exchange interrupted (" + pyErrorName(s.Machine, err) + ")")
 			return
 		}
+		repBytes = b
 	}
-	if err := answer(s.Handle(req, pid, aPID)); err != nil {
+	if err := answer(repBytes); err != nil {
 		s.journal("local socket: exchange interrupted (" + pyErrorName(s.Machine, err) + ")")
 	}
 }

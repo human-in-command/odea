@@ -9,7 +9,7 @@
  */
 
 import { ago, api, clear, errorBox, h, navigate, sessionState, toolName, when } from '../core/core.js';
-import { enrollCard, machineAdmin } from '../admin.js';
+import { enrollCard, machineAdmin } from '../admin/admin.js';
 import { toggleReconnect } from './machine-connect.js';
 import { canReconnect } from './machine-connect-pure.js';
 import { connectableTools, OUTILS, providerName } from '../core/outils.js';

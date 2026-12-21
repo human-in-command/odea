@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
 const P = await import(js('permission-pure.js'));
-const PT = await import(js('for-you-pure.js'));
+const PT = await import(js('for-you/for-you-pure.js'));
 
 const ENTREE = JSON.stringify({ command: 'rm -rf /tmp/essai', description: 'Lister (inoffensif)' });
 const demande = (x = {}) => ({

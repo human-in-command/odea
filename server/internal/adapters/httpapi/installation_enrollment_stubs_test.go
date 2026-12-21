@@ -5,21 +5,21 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
-var _ ports.InstallationEnrollmentRepository = (*fakeMachineRepo)(nil)
+var _ machinesports.InstallationEnrollment = (*fakeMachineRepo)(nil)
 
-func (f *fakeMachineRepo) GetInstallationCodeByHash(context.Context, string) (ports.InstallationCodeRecord, error) {
-	return ports.InstallationCodeRecord{}, domain.ErrNotFound
+func (f *fakeMachineRepo) GetInstallationCodeByHash(context.Context, string) (machinesports.InstallationCodeRecord, error) {
+	return machinesports.InstallationCodeRecord{}, domain.ErrNotFound
 }
 
-func (f *fakeMachineRepo) LockInstallationCodeByHash(context.Context, string) (ports.InstallationCodeRecord, error) {
-	return ports.InstallationCodeRecord{}, domain.ErrNotFound
+func (f *fakeMachineRepo) LockInstallationCodeByHash(context.Context, string) (machinesports.InstallationCodeRecord, error) {
+	return machinesports.InstallationCodeRecord{}, domain.ErrNotFound
 }
 
-func (f *fakeMachineRepo) GetBoundMachineReturnInfo(context.Context, int64) (ports.InstallationBoundMachine, error) {
-	return ports.InstallationBoundMachine{}, domain.ErrNotFound
+func (f *fakeMachineRepo) GetBoundMachineReturnInfo(context.Context, int64) (machinesports.InstallationBoundMachine, error) {
+	return machinesports.InstallationBoundMachine{}, domain.ErrNotFound
 }
 
 func (f *fakeMachineRepo) IsOwnerOperatorMachineName(context.Context, int64, string) (bool, error) {
@@ -34,16 +34,16 @@ func (f *fakeMachineRepo) CountActiveTokensForOwnerMachineName(context.Context, 
 	return 0, nil
 }
 
-func (f *fakeMachineRepo) GetBoundMachineForEnroll(context.Context, int64) (ports.InstallationBoundMachine, error) {
-	return ports.InstallationBoundMachine{}, domain.ErrNotFound
+func (f *fakeMachineRepo) GetBoundMachineForEnroll(context.Context, int64) (machinesports.InstallationBoundMachine, error) {
+	return machinesports.InstallationBoundMachine{}, domain.ErrNotFound
 }
 
 func (f *fakeMachineRepo) HasInterfaceMachineNameCollision(context.Context, string) (bool, error) {
 	return false, nil
 }
 
-func (f *fakeMachineRepo) FindUnboundMachineForEnroll(context.Context, *int64, string) (ports.InstallationUnboundMachine, error) {
-	return ports.InstallationUnboundMachine{}, domain.ErrNotFound
+func (f *fakeMachineRepo) FindUnboundMachineForEnroll(context.Context, *int64, string) (machinesports.InstallationUnboundMachine, error) {
+	return machinesports.InstallationUnboundMachine{}, domain.ErrNotFound
 }
 
 func (f *fakeMachineRepo) CreateEnrolledMachine(context.Context, *int64, string, time.Time) (int64, error) {
@@ -62,6 +62,6 @@ func (f *fakeMachineRepo) MarkInstallationCodeUsed(context.Context, int64, time.
 	return nil
 }
 
-func (f *fakeMachineRepo) GetMachineKindAndInterface(context.Context, int64) (ports.ConnectorSelfRevokeMachine, error) {
-	return ports.ConnectorSelfRevokeMachine{}, domain.ErrNotFound
+func (f *fakeMachineRepo) GetMachineKindAndInterface(context.Context, int64) (machinesports.ConnectorSelfRevokeMachine, error) {
+	return machinesports.ConnectorSelfRevokeMachine{}, domain.ErrNotFound
 }

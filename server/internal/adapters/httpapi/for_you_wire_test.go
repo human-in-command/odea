@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/server/internal/domain"
 )
 
@@ -227,7 +228,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		"badge":                   0,
 		"new_logins":              []forYouLoginJSON{},
 		"short_code":              false,
-		"enrollments":             []enrollmentJSON{},
+		"enrollments":             []machineshttp.EnrollmentJSON{},
 		"factor_changes":          []forYouFactorChangeJSON{},
 		"pending_agent_invites":   []forYouAgentInviteJSON{},
 		"gateway_proposals":       []forYouGatewayProposalJSON{},
@@ -242,7 +243,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		Decks:                  []deckInboxItemJSON{},
 		Disconnections:         []forYouDisconnectionJSON{},
 		Documents:              []deckInboxItemJSON{},
-		Enrollments:            []enrollmentJSON{},
+		Enrollments:            []machineshttp.EnrollmentJSON{},
 		FactorChanges:          []forYouFactorChangeJSON{},
 		GatewayProposals:       []forYouGatewayProposalJSON{},
 		Guide:                  nil,
@@ -255,7 +256,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		Refs:                   nil,
 		ShortCode:              false,
 		Threads:                []forYouThreadJSON{},
-		UnapprovedRepositories: []forYouUnapprovedRepoJSON{},
+		UnapprovedRepositories: []machineshttp.ForYouUnapprovedRepoJSON{},
 	}
 	assertSameWire(t, "empty_for_you", beforeEmpty, afterEmpty)
 
@@ -276,7 +277,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 			"tools":        []string{"claude"},
 		},
 	}
-	unapprovedAfter := []forYouUnapprovedRepoJSON{
+	unapprovedAfter := []machineshttp.ForYouUnapprovedRepoJSON{
 		{
 			AllSpaces: false,
 			Key:       "/srv/work/repo",
@@ -304,7 +305,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		"badge":                   2,
 		"new_logins":              []forYouLoginJSON{},
 		"short_code":              false,
-		"enrollments":             []enrollmentJSON{},
+		"enrollments":             []machineshttp.EnrollmentJSON{},
 		"factor_changes":          []forYouFactorChangeJSON{},
 		"pending_agent_invites":   []forYouAgentInviteJSON{},
 		"gateway_proposals":       []forYouGatewayProposalJSON{},
@@ -369,7 +370,7 @@ func TestFilterForYouByContextUnapprovedRepositories(t *testing.T) {
 	t.Parallel()
 	payload := &forYouPayloadJSON{
 		Badge: 2,
-		UnapprovedRepositories: []forYouUnapprovedRepoJSON{
+		UnapprovedRepositories: []machineshttp.ForYouUnapprovedRepoJSON{
 			{Name: "work-repo", Spaces: []string{"work"}, AllSpaces: false},
 			{Name: "personal-repo", Spaces: []string{"personal"}, AllSpaces: false},
 		},
@@ -377,5 +378,25 @@ func TestFilterForYouByContextUnapprovedRepositories(t *testing.T) {
 	filterForYouByContext(payload, "work")
 	if len(payload.UnapprovedRepositories) != 1 || payload.Badge != 1 {
 		t.Fatalf("work filter: got %d repos and badge %d, want 1 and 1", len(payload.UnapprovedRepositories), payload.Badge)
+	}
+}
+
+func TestFilterForYouByContextUnapprovedRepos(t *testing.T) {
+	t.Parallel()
+	payload := &forYouPayloadJSON{
+		UnapprovedRepositories: []machineshttp.ForYouUnapprovedRepoJSON{
+			{MachineID: 1, Key: "/w", Spaces: []string{"work"}},
+			{MachineID: 2, Key: "/p", Spaces: []string{"personal"}},
+			{MachineID: 3, Key: "/u", Spaces: []string{}},
+		},
+		Badge: 3,
+	}
+	filterForYouByContext(payload, "work")
+	kept := payload.UnapprovedRepositories
+	if len(kept) != 2 || kept[0].Key != "/w" || kept[1].Key != "/u" {
+		t.Fatalf("kept = %+v, want /w and /u", kept)
+	}
+	if payload.Badge != 2 {
+		t.Fatalf("badge = %v, want 2", payload.Badge)
 	}
 }

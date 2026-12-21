@@ -1,0 +1,66 @@
+package machines
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+
+	"odea/server/internal/adapters/httpapi/httpx"
+	machinesapp "odea/server/internal/app/machines"
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+)
+
+// Deps groups the dependencies required by the machines and enrollment HTTP handlers.
+type Deps struct {
+	Clock              ports.Clock
+	Logger             *slog.Logger
+	Ephemeral          ports.EphemeralStore
+	EventBus           ports.EventBus
+	DBReady            bool
+	Machines           *machinesapp.Service
+	Enrollment         *machinesapp.EnrollmentService
+	Reads              *httpx.ReadModel
+	RateLimiter        *httpx.IPRateLimiter
+	PublishedPublicKey func() string
+	LoadAccountMarks   func(ctx context.Context, ownerUserID int64, all bool) (map[int64]ports.AccountMarks, error)
+	LoadProjectIndex   func(ctx context.Context, userID int64) *domain.ProjectIndex
+	LoadSessionSpaces  func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
+	HasOrchestration   bool
+}
+
+// Handler serves machines and enrollment HTTP endpoints and retains the
+// per-router refused-repository store shared with orchestration launch and For You.
+type Handler struct {
+	deps         Deps
+	refusedRepos *refusedRepoStore
+}
+
+// Register mounts the machine enrollment, installation enrollment, connector
+// self-revocation, and machine inventory routes on mux and returns the Handler.
+func Register(mux *http.ServeMux, deps Deps) *Handler {
+	h := &Handler{
+		deps:         deps,
+		refusedRepos: newRefusedRepoStore(),
+	}
+
+	// Machine enrollment device flow
+	mux.HandleFunc("POST /api/v3/enroll", h.handleEnroll)
+	mux.HandleFunc("GET /api/v3/enroll/{code}", h.handleGetEnrollment)
+	mux.HandleFunc("POST /api/v3/enroll/token", h.handleEnrollToken)
+	mux.HandleFunc("POST /api/v3/admin/enrollments/{user_code}/approve", h.handleApproveEnrollment)
+	mux.HandleFunc("POST /api/v3/admin/enrollments/{user_code}/deny", h.handleDenyEnrollment)
+	mux.HandleFunc("POST /api/v3/ui/enroll/{user_code}/approve", h.handleApproveEnrollment)
+
+	// Enrollment installation code verification, exchange, and connector self-revocation
+	mux.HandleFunc("POST /api/v3/enroll/installation", h.handleEnrollInstallation)
+	mux.HandleFunc("POST /api/v3/enroll/installation/verify", h.handleVerifyEnrollInstallation)
+	mux.HandleFunc("POST /api/v3/connector/revoke", h.handleConnectorRevoke)
+
+	// Machines views
+	mux.HandleFunc("GET /api/v3/machines", h.handleMachinesParity)
+	mux.HandleFunc("GET /api/v3/ui/machines", h.handleListUIMachines)
+	mux.HandleFunc("GET /api/v3/admin/machines", h.handleListAdminMachines)
+
+	return h
+}

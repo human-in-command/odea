@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -122,7 +123,7 @@ func TestUISessionsListJSONContract(t *testing.T) {
 		t.Fatalf("plain end policy: %s", rawP)
 	}
 	// Billing tier: empty serializes as null.
-	if sessionBillingTierPtr("") != nil {
+	if httpx.SessionBillingTierPtr("") != nil {
 		t.Fatal("empty billing tier must be nil")
 	}
 }

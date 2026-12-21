@@ -3,36 +3,36 @@ package httpapi
 import (
 	"context"
 
-	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
-var _ ports.MachineOverviewRepository = (*fakeMachineRepo)(nil)
+var _ machinesports.Overview = (*fakeMachineRepo)(nil)
 
-func (f *fakeMachineRepo) ListOverviewMachines(context.Context, bool, int64) ([]ports.OverviewMachineRow, error) {
+func (f *fakeMachineRepo) ListOverviewMachines(context.Context, bool, int64) ([]machinesports.OverviewMachineRow, error) {
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) ListMachineInventoryChoices(context.Context, []int64) ([]ports.MachineInventoryChoiceRow, error) {
+func (f *fakeMachineRepo) ListMachineInventoryChoices(context.Context, []int64) ([]machinesports.MachineInventoryChoiceRow, error) {
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) ListMachineIgnoredRepos(context.Context, []int64) ([]ports.MachineIgnoredRepoRow, error) {
+func (f *fakeMachineRepo) ListMachineIgnoredRepos(context.Context, []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]ports.OverviewToolAccountChoiceRow, error) {
+func (f *fakeMachineRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) ListOverviewQuotas(context.Context, bool, int64) ([]ports.OverviewQuotaRow, error) {
+func (f *fakeMachineRepo) ListOverviewQuotas(context.Context, bool, int64) ([]machinesports.OverviewQuotaRow, error) {
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]ports.OverviewAccountAliasRow, error) {
+func (f *fakeMachineRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]machinesports.OverviewAccountAliasRow, error) {
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]ports.OverviewToolAccountRow, error) {
+func (f *fakeMachineRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]machinesports.OverviewToolAccountRow, error) {
 	return nil, nil
 }
 
@@ -40,14 +40,14 @@ func (f *fakeMachineRepo) ListMachineConfirmedRoots(context.Context, int64) ([]s
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) GetMachineTokenActivity(context.Context, int64) (ports.MachineTokenActivityRow, error) {
-	return ports.MachineTokenActivityRow{}, nil
+func (f *fakeMachineRepo) GetMachineTokenActivity(context.Context, int64) (machinesports.MachineTokenActivityRow, error) {
+	return machinesports.MachineTokenActivityRow{}, nil
 }
 
-func (f *fakeMachineRepo) ListMachineOverviewInstallations(context.Context, int64) ([]ports.OverviewInstallationRow, error) {
+func (f *fakeMachineRepo) ListMachineOverviewInstallations(context.Context, int64) ([]machinesports.OverviewInstallationRow, error) {
 	return nil, nil
 }
 
-func (f *fakeMachineRepo) ListMachineOpenSessions(context.Context, int64, string) ([]ports.OverviewMachineSessionRow, error) {
+func (f *fakeMachineRepo) ListMachineOpenSessions(context.Context, int64, string) ([]machinesports.OverviewMachineSessionRow, error) {
 	return nil, nil
 }

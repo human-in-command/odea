@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
-const FY = await import(STATIC + 'js/for-you-pure.js');
+const FY = await import(STATIC + 'js/for-you/for-you-pure.js');
 const EV = await import(STATIC + 'js/events/events-pure.js');
 const L = await import(STATIC + 'js/core/layout-pure.js');
 const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.js');
@@ -166,7 +166,7 @@ test('groupTeamParticipants and pendingInviteMeta build the 3rd Pending group cl
 });
 
 test('UI modules wire pending-invites decide endpoint, participants pending group, and /for-you links', () => {
-  const forYouJs = ['js/for-you.js', 'js/for-you-governance.js']
+  const forYouJs = ['js/for-you/for-you.js', 'js/for-you/for-you-governance.js']
     .map((rel) => readFileSync(STATIC + rel, 'utf8')).join('\n');
   assert.match(forYouJs, /\/api\/v3\/ui\/pending-invites\/\$\{inv\.id\}\/decide/);
   assert.match(forYouJs, /action:\s*'thread_only'/);

@@ -227,7 +227,7 @@ func (rt *Router) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 		AccountID:             res.AccountID,
 		BillingTier:           res.EffectiveTier,
 		DetectedBillingTier:   res.DetectedTier,
-		BillingTierOverride:   sessionBillingTierPtr(res.Override),
+		BillingTierOverride:   httpx.SessionBillingTierPtr(res.Override),
 		EffectiveBillingTier:  res.EffectiveTier,
 		BillingTierOverrideAt: usageTimeStrPtr(res.OverrideAt),
 	})

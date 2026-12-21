@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	"odea/server/internal/domain"
 )
 
@@ -24,7 +25,7 @@ func TestSrvAnyBatch2WireParity(t *testing.T) {
 			t.Fatalf("health = %s, want %s", gotHealth, wantHealth)
 		}
 
-		gotMach := machineToJSON(domain.Machine{
+		gotMach := machineshttp.MachineToJSON(domain.Machine{
 			ID: 1, Name: "m1", Kind: "host", CreatedAt: time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC),
 		})
 		rawMach, err := json.Marshal(gotMach)
