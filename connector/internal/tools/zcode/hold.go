@@ -27,6 +27,7 @@ package zcode
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -40,11 +41,54 @@ import (
 // EngineHold: what the holding asks of an engine (the client satisfies it; tests
 // build a fake).
 type EngineHold interface {
-	Call(ctx context.Context, method string, params map[string]any) (map[string]any, error)
+	Call(ctx context.Context, method string, params any) (json.RawMessage, error)
 	Events() <-chan Event
 	LastError() string
 	Close()
 	Alive() bool
+}
+
+type sessionIDParams struct {
+	SessionID string `json:"sessionId"`
+}
+
+type sessionModeParams struct {
+	SessionID string `json:"sessionId"`
+	Mode      string `json:"mode"`
+}
+
+type sessionWorkspace struct {
+	WorkspaceKey  string `json:"workspaceKey"`
+	WorkspacePath string `json:"workspacePath"`
+}
+
+type sessionCreateParams struct {
+	Workspace sessionWorkspace `json:"workspace"`
+	Mode      string           `json:"mode"`
+}
+
+type sessionCreateResult struct {
+	Session struct {
+		SessionID string `json:"sessionId"`
+	} `json:"session"`
+	Settings engineSettings `json:"settings"`
+}
+
+type sessionSubscribeParams struct {
+	SessionID    string `json:"sessionId"`
+	DeliveryKind string `json:"deliveryKind"`
+}
+
+type sessionSetModelParams struct {
+	SessionID                  string                `json:"sessionId"`
+	Model                      modelSelectionPayload `json:"model"`
+	PersistAsWorkspaceLastUsed bool                  `json:"persistAsWorkspaceLastUsed"`
+}
+
+type sessionSetThoughtLevelParams struct {
+	SessionID                  string `json:"sessionId"`
+	ThoughtLevel               string `json:"thoughtLevel"`
+	PersistAsWorkspaceLastUsed bool   `json:"persistAsWorkspaceLastUsed"`
 }
 
 // engineMaker: start an engine (injected for tests).
@@ -98,44 +142,45 @@ func (z *ZCode) startHold(r *launchedConversation) (*heldEngine, string, error) 
 	mode := r.Mode
 	if r.Key != "" {
 		if _, err := m.Call(context.Background(), "session/resume",
-			map[string]any{"sessionId": r.Key}); err != nil {
+			sessionIDParams{SessionID: r.Key}); err != nil {
 			return nil, "resume", err
 		}
 		if mode != "" {
 			if _, err := m.Call(context.Background(), "session/setMode",
-				map[string]any{"sessionId": r.Key, "mode": mode}); err != nil {
+				sessionModeParams{SessionID: r.Key, Mode: mode}); err != nil {
 				return nil, "mode", err
 			}
 		}
 	} else {
 		mode = ModeOf(mode)
-		creation := map[string]any{
-			"workspace": map[string]any{"workspaceKey": r.Folder, "workspacePath": r.Folder},
-			"mode":      mode}
+		creation := sessionCreateParams{
+			Workspace: sessionWorkspace{WorkspaceKey: r.Folder, WorkspacePath: r.Folder},
+			Mode:      mode,
+		}
 		// the model requested at spawn, at creation ONLY — a resumed session keeps its own
 		// (changing it during its life is another action). It no longer goes into
 		// session/create — the engine requires a reasoning level there ("Reasoning level is
 		// required", observed on a spawn) and loses the options —, but through
 		// session/setModel right after, with its level (reasoning.go).
-		resp, err := m.Call(context.Background(), "session/create", creation)
+		rawResp, err := m.Call(context.Background(), "session/create", creation)
 		if err != nil {
 			return nil, "creation", err
 		}
-		s, _ := resp["session"].(map[string]any)
-		key := str(s["sessionId"])
-		if key == "" {
+		var resp sessionCreateResult
+		if json.Unmarshal(rawResp, &resp) != nil || resp.Session.SessionID == "" {
 			return nil, "creation", errors.New("session without ID")
 		}
-		if err := z.setModel(m, key, object(resp["settings"]), r.Model, r.Reasoning); err != nil {
-			_, _ = m.Call(context.Background(), "session/close", map[string]any{"sessionId": key})
+		key := resp.Session.SessionID
+		if err := z.setModel(m, key, resp.Settings, r.Model, r.Reasoning); err != nil {
+			_, _ = m.Call(context.Background(), "session/close", sessionIDParams{SessionID: key})
 			return nil, "model", err
 		}
 		z.lmu.Lock()
 		r.Key = key
 		z.lmu.Unlock()
 	}
-	if _, err := m.Call(context.Background(), "session/subscribe", map[string]any{
-		"sessionId": r.Key, "deliveryKind": "desktop-continuous"}); err != nil {
+	if _, err := m.Call(context.Background(), "session/subscribe", sessionSubscribeParams{
+		SessionID: r.Key, DeliveryKind: "desktop-continuous"}); err != nil {
 		return nil, "abonnement", err
 	}
 	z.lmu.Lock()
@@ -149,7 +194,7 @@ func (z *ZCode) startHold(r *launchedConversation) (*heldEngine, string, error) 
 // setModel: the requested model and its reasoning level, on a session just created.
 // Nothing requested: no call. `persistAsWorkspaceLastUsed` false: the choice of a
 // spawn does not become that of the workspace.
-func (z *ZCode) setModel(m EngineHold, key string, settings map[string]any, model, reasoning string) error {
+func (z *ZCode) setModel(m EngineHold, key string, settings engineSettings, model, reasoning string) error {
 	if model != "" {
 		sel, fb, err := modelSelection(settings, model, reasoning)
 		if err != nil {
@@ -159,8 +204,8 @@ func (z *ZCode) setModel(m EngineHold, key string, settings map[string]any, mode
 			z.journal("conversation %s: reasoning level %q not offered by %s (allowed: %s) — falling back to %q (%s)",
 				key, fb.Requested, model, strings.Join(fb.Allowed, ", "), fb.Chosen, fb.Reason)
 		}
-		_, err = m.Call(context.Background(), "session/setModel", map[string]any{
-			"sessionId": key, "model": sel, "persistAsWorkspaceLastUsed": false})
+		_, err = m.Call(context.Background(), "session/setModel", sessionSetModelParams{
+			SessionID: key, Model: sel, PersistAsWorkspaceLastUsed: false})
 		return err
 	}
 	level, fb := levelOnly(settings, reasoning)
@@ -179,8 +224,8 @@ func (z *ZCode) setModel(m EngineHold, key string, settings map[string]any, mode
 // live session changes between two turns). The engine validates the level against
 // the served model: its error goes up as is.
 func setLevel(m EngineHold, key, level string) error {
-	_, err := m.Call(context.Background(), "session/setThoughtLevel", map[string]any{
-		"sessionId": key, "thoughtLevel": level, "persistAsWorkspaceLastUsed": false})
+	_, err := m.Call(context.Background(), "session/setThoughtLevel", sessionSetThoughtLevelParams{
+		SessionID: key, ThoughtLevel: level, PersistAsWorkspaceLastUsed: false})
 	return err
 }
 
@@ -224,9 +269,7 @@ func (z *ZCode) engineOf(folder string) (*heldEngine, error) {
 	// The account push, built — never replayed.
 	p, err := BuildPush(builtin, defaultVault)
 	if err == nil {
-		_, err = m.Call(context.Background(), "provider/updateAccountConfig", map[string]any{
-			"revision": p.Revision, "basedOnZCodeBuiltinRevision": p.BasedOnZCodeBuiltinRevision,
-			"providers": p.Providers, "states": p.States})
+		_, err = m.Call(context.Background(), "provider/updateAccountConfig", p)
 	}
 	if err != nil {
 		m.Close()

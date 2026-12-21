@@ -9,39 +9,38 @@ import (
 	"testing"
 )
 
-func levels(vs ...string) []any {
-	out := []any{}
+func levels(vs ...string) []reasoningLevelOption {
+	var out []reasoningLevelOption
 	for _, v := range vs {
-		out = append(out, map[string]any{"value": v, "label": v})
+		out = append(out, reasoningLevelOption{Value: v, Label: v})
 	}
 	return out
 }
 
-func fakeSettings() map[string]any {
-	return map[string]any{
-		"model": map[string]any{
-			"current": map[string]any{"providerId": "account:zai-individual-coding-plan", "modelId": "GLM-5.3",
-				"options": map[string]any{"reasoningLevel": "max"}},
-			"available": []any{
-				map[string]any{"ref": map[string]any{"providerId": "account:zai-individual-coding-plan",
-					"modelId": "GLM-5.3"}, "label": "GLM-5.3",
-					"reasoning": map[string]any{"levels": levels("low", "high", "max"), "defaultLevel": "max"}},
-				map[string]any{"ref": map[string]any{"providerId": "account:zai-individual-coding-plan",
-					"modelId": "GLM-5.3-Flash"}, "label": "GLM-5.3-Flash",
-					"reasoning": map[string]any{"levels": levels("disabled", "enabled")}},
-				map[string]any{"ref": map[string]any{"providerId": "account:zai-start-plan",
-					"modelId": "GLM-5.3-Flash"}, "label": "GLM-5.3-Flash",
-					"reasoning": map[string]any{"levels": levels("low", "high")}},
-				map[string]any{"ref": map[string]any{"providerId": "account:zai-individual-coding-plan",
-					"modelId": "GLM-5.4"}, "label": "GLM-5.4",
-					"reasoning": map[string]any{"levels": levels("low", "high", "max"), "defaultLevel": "high"}},
-				map[string]any{"ref": map[string]any{"providerId": "local", "modelId": "sans-raisonnement"},
-					"label": "x"},
-			},
-		},
-		"thoughtLevel": map[string]any{"enabled": true, "current": "max", "defaultLevel": "max",
-			"available": levels("low", "high", "max")},
+func fakeSettings() engineSettings {
+	var s engineSettings
+	s.Model.Current = &modelSelectionPayload{
+		ProviderID: "account:zai-individual-coding-plan",
+		ModelID:    "GLM-5.3",
+		Options:    &modelSelectionOptions{ReasoningLevel: "max"},
 	}
+	m1 := availableModel{Ref: modelRef{ProviderID: "account:zai-individual-coding-plan", ModelID: "GLM-5.3"}, Label: "GLM-5.3"}
+	m1.Reasoning.Levels = levels("low", "high", "max")
+	m1.Reasoning.DefaultLevel = "max"
+	m2 := availableModel{Ref: modelRef{ProviderID: "account:zai-individual-coding-plan", ModelID: "GLM-5.3-Flash"}, Label: "GLM-5.3-Flash"}
+	m2.Reasoning.Levels = levels("disabled", "enabled")
+	m3 := availableModel{Ref: modelRef{ProviderID: "account:zai-start-plan", ModelID: "GLM-5.3-Flash"}, Label: "GLM-5.3-Flash"}
+	m3.Reasoning.Levels = levels("low", "high")
+	m4 := availableModel{Ref: modelRef{ProviderID: "account:zai-individual-coding-plan", ModelID: "GLM-5.4"}, Label: "GLM-5.4"}
+	m4.Reasoning.Levels = levels("low", "high", "max")
+	m4.Reasoning.DefaultLevel = "high"
+	m5 := availableModel{Ref: modelRef{ProviderID: "local", ModelID: "sans-raisonnement"}, Label: "x"}
+	s.Model.Available = []availableModel{m1, m2, m3, m4, m5}
+	s.ThoughtLevel.Enabled = true
+	s.ThoughtLevel.Current = "max"
+	s.ThoughtLevel.DefaultLevel = "max"
+	s.ThoughtLevel.Available = levels("low", "high", "max")
+	return s
 }
 
 func TestSelectionAllowedRequestedLevel(t *testing.T) {
@@ -52,10 +51,10 @@ func TestSelectionAllowedRequestedLevel(t *testing.T) {
 	if fb != nil {
 		t.Fatalf("allowed level must not trigger a fallback: %+v", fb)
 	}
-	expected := map[string]any{"providerId": "account:zai-individual-coding-plan", "modelId": "GLM-5.3",
-		"options": map[string]any{"reasoningLevel": "high"}}
+	expected := modelSelectionPayload{ProviderID: "account:zai-individual-coding-plan", ModelID: "GLM-5.3",
+		Options: &modelSelectionOptions{ReasoningLevel: "high"}}
 	if !reflect.DeepEqual(s, expected) {
-		t.Fatalf("allowed requested level should go with the model: %v", s)
+		t.Fatalf("allowed requested level should go with the model: %+v", s)
 	}
 }
 
@@ -68,8 +67,8 @@ func TestSelectionWithoutLevelEngineDefault(t *testing.T) {
 	if fb != nil {
 		t.Fatalf("empty request must not trigger a fallback: %+v", fb)
 	}
-	if o, _ := s["options"].(map[string]any); o == nil || o["reasoningLevel"] != "max" {
-		t.Fatalf("without requested level, expected engine default (max): %v", s)
+	if s.Options == nil || s.Options.ReasoningLevel != "max" {
+		t.Fatalf("without requested level, expected engine default (max): %+v", s)
 	}
 }
 
@@ -82,8 +81,8 @@ func TestSelectionDefaultLastLevel(t *testing.T) {
 	if fb != nil {
 		t.Fatalf("empty request must not trigger a fallback: %+v", fb)
 	}
-	if o, _ := s["options"].(map[string]any); o == nil || o["reasoningLevel"] != "enabled" {
-		t.Fatalf("without default or requested level, expected last level (enabled): %v", s)
+	if s.Options == nil || s.Options.ReasoningLevel != "enabled" {
+		t.Fatalf("without default or requested level, expected last level (enabled): %+v", s)
 	}
 }
 
@@ -106,8 +105,8 @@ func TestSelectionNonEscalatingFallback(t *testing.T) {
 		if err != nil {
 			t.Fatalf("requested %q: unexpected error: %v", tc.requested, err)
 		}
-		if o, _ := s["options"].(map[string]any); o == nil || o["reasoningLevel"] != tc.want {
-			t.Fatalf("requested %q: got %v, want %q", tc.requested, s, tc.want)
+		if s.Options == nil || s.Options.ReasoningLevel != tc.want {
+			t.Fatalf("requested %q: got %+v, want %q", tc.requested, s, tc.want)
 		}
 		if fb == nil || fb.Requested != tc.requested || fb.Chosen != tc.want || fb.Reason == "" {
 			t.Fatalf("requested %q: expected fallback metadata with reason, got %+v", tc.requested, fb)
@@ -138,8 +137,8 @@ func TestSelectionBinaryModelFallback(t *testing.T) {
 		if err != nil {
 			t.Fatalf("requested %q: unexpected error: %v", tc.requested, err)
 		}
-		if o, _ := s["options"].(map[string]any); o == nil || o["reasoningLevel"] != tc.want {
-			t.Fatalf("requested %q: got %v, want %q", tc.requested, s, tc.want)
+		if s.Options == nil || s.Options.ReasoningLevel != tc.want {
+			t.Fatalf("requested %q: got %+v, want %q", tc.requested, s, tc.want)
 		}
 		if (fb != nil) != tc.wantFallback {
 			t.Fatalf("requested %q: fallback=%v, wantFallback=%v (%+v)", tc.requested, fb != nil, tc.wantFallback, fb)
@@ -248,8 +247,8 @@ func TestSelectionModelWithoutReasoning(t *testing.T) {
 	if fb != nil {
 		t.Fatalf("model without reasoning levels must not report a fallback: %+v", fb)
 	}
-	if !reflect.DeepEqual(s, map[string]any{"providerId": "local", "modelId": "sans-raisonnement"}) {
-		t.Fatalf("no options expected for a model without levels: %v", s)
+	if !reflect.DeepEqual(s, modelSelectionPayload{ProviderID: "local", ModelID: "sans-raisonnement"}) {
+		t.Fatalf("no options expected for a model without levels: %+v", s)
 	}
 }
 
@@ -257,8 +256,8 @@ func TestSelectionModelWithoutReasoning(t *testing.T) {
 // (two plans): refusal, never a random choice.
 func TestSelectionWithoutProvider(t *testing.T) {
 	s, _, err := modelSelection(fakeSettings(), "GLM-5.3", "")
-	if err != nil || s["providerId"] != "account:zai-individual-coding-plan" {
-		t.Fatalf("single GLM-5.3 should be selected: %v %v", s, err)
+	if err != nil || s.ProviderID != "account:zai-individual-coding-plan" {
+		t.Fatalf("single GLM-5.3 should be selected: %+v %v", s, err)
 	}
 	if _, _, err := modelSelection(fakeSettings(), "GLM-5.3-Flash", ""); err == nil {
 		t.Fatal("two GLM-5.3-Flash (two plans) must be refused as ambiguous")
@@ -290,8 +289,8 @@ func TestSelectionModelIDVariants(t *testing.T) {
 		if err != nil {
 			t.Fatalf("requested %q: unexpected error: %v", tc.requested, err)
 		}
-		if s["providerId"] != tc.provider || s["modelId"] != tc.model {
-			t.Fatalf("requested %q: got (%v, %v), want (%s, %s)", tc.requested, s["providerId"], s["modelId"], tc.provider, tc.model)
+		if s.ProviderID != tc.provider || s.ModelID != tc.model {
+			t.Fatalf("requested %q: got (%v, %v), want (%s, %s)", tc.requested, s.ProviderID, s.ModelID, tc.provider, tc.model)
 		}
 	}
 	for _, ambiguous := range []string{"glm-5.3-flash", "GLM-5-3-FLASH"} {
@@ -310,7 +309,7 @@ func TestSelectionModelUnknownToEngine(t *testing.T) {
 	if _, _, err := modelSelection(fakeSettings(), "zai/GLM-9", ""); err == nil {
 		t.Fatal("model absent from engine settings must be refused")
 	}
-	if _, _, err := modelSelection(map[string]any{}, "zai/GLM-5.3", ""); err == nil {
+	if _, _, err := modelSelection(engineSettings{}, "zai/GLM-5.3", ""); err == nil {
 		t.Fatal("settings without model list must be refused")
 	}
 }
@@ -335,7 +334,7 @@ func TestLevelOnly(t *testing.T) {
 	}
 	// When the fallback resolves to the current level, no setThoughtLevel is needed
 	// but the fallback is still reported so the connector can log it.
-	r["thoughtLevel"].(map[string]any)["current"] = "high"
+	r.ThoughtLevel.Current = "high"
 	if n, fb := levelOnly(r, "xhigh"); n != "" || fb == nil || fb.Chosen != "high" {
 		t.Fatalf("fallback matching current level: expected (\"\", fallback->high), got (%q, %+v)", n, fb)
 	}

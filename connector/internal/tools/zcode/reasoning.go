@@ -23,22 +23,54 @@ import (
 	"strings"
 )
 
-func object(v any) map[string]any {
-	m, _ := v.(map[string]any)
-	return m
+type reasoningLevelOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
 }
 
-func list(v any) []any {
-	l, _ := v.([]any)
-	return l
+type modelRef struct {
+	ProviderID string `json:"providerId"`
+	ModelID    string `json:"modelId"`
+}
+
+type availableModel struct {
+	Ref       modelRef `json:"ref"`
+	Label     string   `json:"label"`
+	Reasoning struct {
+		Levels       []reasoningLevelOption `json:"levels"`
+		DefaultLevel string                 `json:"defaultLevel"`
+	} `json:"reasoning"`
+}
+
+type engineSettings struct {
+	Model struct {
+		Current   *modelSelectionPayload `json:"current,omitempty"`
+		Available []availableModel       `json:"available"`
+	} `json:"model"`
+	ThoughtLevel struct {
+		Enabled      bool                   `json:"enabled"`
+		Current      string                 `json:"current"`
+		DefaultLevel string                 `json:"defaultLevel"`
+		Available    []reasoningLevelOption `json:"available"`
+	} `json:"thoughtLevel"`
+}
+
+type modelSelectionPayload struct {
+	ProviderID string                 `json:"providerId"`
+	ModelID    string                 `json:"modelId"`
+	Options    *modelSelectionOptions `json:"options,omitempty"`
+}
+
+type modelSelectionOptions struct {
+	ReasoningLevel string `json:"reasoningLevel"`
 }
 
 // levelValues: the values of a list of levels ({value, label}).
-func levelValues(v any) []string {
+func levelValues(levels []reasoningLevelOption) []string {
 	var out []string
-	for _, n := range list(v) {
-		if s := str(object(n)["value"]); s != "" {
-			out = append(out, s)
+	for _, n := range levels {
+		if n.Value != "" {
+			out = append(out, n.Value)
 		}
 	}
 	return out
@@ -210,7 +242,7 @@ func normalizeModelID(s string) string {
 // dot/dash-normalized — "glm-5.3", "glm-5-3", "provider/glm-5.3" all resolve), the
 // best-scoring match wins, and the engine's canonical ref is sent back.
 // Error: model absent from the settings, or ambiguous name.
-func modelSelection(settings map[string]any, model, reasoning string) (map[string]any, *reasoningFallback, error) {
+func modelSelection(settings engineSettings, model, reasoning string) (modelSelectionPayload, *reasoningFallback, error) {
 	model = strings.TrimSpace(model)
 	pid, mid, withProvider := strings.Cut(model, "/")
 	pid, mid = strings.TrimSpace(pid), strings.TrimSpace(mid)
@@ -218,16 +250,15 @@ func modelSelection(settings map[string]any, model, reasoning string) (map[strin
 		pid, mid = "", model
 	}
 	bestScore := 0
-	var foundSet []map[string]any
-	for _, e := range list(object(settings["model"])["available"]) {
-		ref := object(object(e)["ref"])
-		modelTier := modelMatchTier(mid, str(ref["modelId"]))
+	var foundSet []availableModel
+	for _, e := range settings.Model.Available {
+		modelTier := modelMatchTier(mid, e.Ref.ModelID)
 		if modelTier == 0 {
 			continue
 		}
 		providerTier := 0
 		if withProvider && pid != "" {
-			providerTier = modelMatchTier(pid, str(ref["providerId"]))
+			providerTier = modelMatchTier(pid, e.Ref.ProviderID)
 			if providerTier == 0 {
 				continue
 			}
@@ -235,26 +266,25 @@ func modelSelection(settings map[string]any, model, reasoning string) (map[strin
 		score := modelTier*4 + providerTier
 		if score > bestScore {
 			bestScore = score
-			foundSet = []map[string]any{object(e)}
+			foundSet = []availableModel{e}
 		} else if score == bestScore {
-			foundSet = append(foundSet, object(e))
+			foundSet = append(foundSet, e)
 		}
 	}
 	switch {
 	case len(foundSet) == 0:
-		return nil, nil, fmt.Errorf("model %s not found in engine", model)
+		return modelSelectionPayload{}, nil, fmt.Errorf("model %s not found in engine", model)
 	case len(foundSet) > 1:
-		return nil, nil, fmt.Errorf("model %s ambiguous: served by multiple providers", model)
+		return modelSelectionPayload{}, nil, fmt.Errorf("model %s ambiguous: served by multiple providers", model)
 	}
-	ref := object(foundSet[0]["ref"])
-	sel := map[string]any{"providerId": str(ref["providerId"]), "modelId": str(ref["modelId"])}
-	r := object(foundSet[0]["reasoning"])
-	allowed := levelValues(r["levels"])
+	chosen := foundSet[0]
+	sel := modelSelectionPayload{ProviderID: chosen.Ref.ProviderID, ModelID: chosen.Ref.ModelID}
+	allowed := levelValues(chosen.Reasoning.Levels)
 	if len(allowed) == 0 {
 		return sel, nil, nil
 	}
-	level, fb := chooseReasoningLevel(allowed, str(r["defaultLevel"]), reasoning)
-	sel["options"] = map[string]any{"reasoningLevel": level}
+	level, fb := chooseReasoningLevel(allowed, chosen.Reasoning.DefaultLevel, reasoning)
+	sel.Options = &modelSelectionOptions{ReasoningLevel: level}
 	return sel, fb, nil
 }
 
@@ -262,17 +292,17 @@ func modelSelection(settings map[string]any, model, reasoning string) (map[strin
 // session/setThoughtLevel — resolved with the same non-escalating fallback as
 // modelSelection; "": nothing to set (empty request, no available levels, or the
 // resolved level already equals the current one).
-func levelOnly(settings map[string]any, reasoning string) (string, *reasoningFallback) {
+func levelOnly(settings engineSettings, reasoning string) (string, *reasoningFallback) {
 	if reasoning == "" {
 		return "", nil
 	}
-	t := object(settings["thoughtLevel"])
-	allowed := levelValues(t["available"])
+	t := settings.ThoughtLevel
+	allowed := levelValues(t.Available)
 	if len(allowed) == 0 {
 		return "", nil
 	}
-	chosen, fb := chooseReasoningLevel(allowed, str(t["defaultLevel"]), reasoning)
-	if chosen == "" || chosen == str(t["current"]) {
+	chosen, fb := chooseReasoningLevel(allowed, t.DefaultLevel, reasoning)
+	if chosen == "" || chosen == t.Current {
 		return "", fb
 	}
 	return chosen, fb

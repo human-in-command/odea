@@ -20,8 +20,8 @@ type fakeEmptyTurnEngine struct {
 	events chan Event
 }
 
-func (f *fakeEmptyTurnEngine) Call(_ context.Context, _ string, _ map[string]any) (map[string]any, error) {
-	return map[string]any{}, nil
+func (f *fakeEmptyTurnEngine) Call(_ context.Context, _ string, _ any) (json.RawMessage, error) {
+	return json.RawMessage(`{}`), nil
 }
 func (f *fakeEmptyTurnEngine) Events() <-chan Event { return f.events }
 func (f *fakeEmptyTurnEngine) LastError() string    { return "" }
@@ -60,7 +60,7 @@ func TestEmptyTurnReportsIncident(t *testing.T) {
 	evCh <- Event{
 		Type:      "turn.completed",
 		SessionID: "sess_empty_1",
-		Payload:   map[string]any{"response": "", "tokenCount": 0},
+		Payload:   json.RawMessage(`{"response": "", "tokenCount": 0}`),
 	}
 	close(evCh)
 
