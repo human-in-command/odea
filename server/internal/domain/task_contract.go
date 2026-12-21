@@ -18,8 +18,9 @@ const (
 	CodeDeliveryContractViolation apiv3.RefusalCode = "delivery_contract_violation"
 )
 
-// TaskDeliveryStatus is the status of an ephemeral task delivery.
-type TaskDeliveryStatus string
+// TaskDeliveryStatus aliases apiv3.TaskDeliveryStatus so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type TaskDeliveryStatus = apiv3.TaskDeliveryStatus
 
 // Task contract and delivery bounds and constants.
 const (
@@ -28,18 +29,10 @@ const (
 	TaskDeliveryBlockedMaxRunes = 8000
 	TaskDeliverySummaryMaxRunes = 200
 
-	TaskDeliveryStatusDelivered TaskDeliveryStatus = "delivered"
-	TaskDeliveryStatusBlocked   TaskDeliveryStatus = "blocked"
-	TaskDeliveryEventKind                          = "task_delivery"
+	TaskDeliveryStatusDelivered = apiv3.TaskDeliveryStatusDelivered
+	TaskDeliveryStatusBlocked   = apiv3.TaskDeliveryStatusBlocked
+	TaskDeliveryEventKind       = "task_delivery"
 )
-
-// AllTaskDeliveryStatuses returns every task delivery status.
-func AllTaskDeliveryStatuses() []TaskDeliveryStatus {
-	return []TaskDeliveryStatus{TaskDeliveryStatusDelivered, TaskDeliveryStatusBlocked}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s TaskDeliveryStatus) Valid() bool { return inList(s, AllTaskDeliveryStatuses()) }
 
 // TaskContract aliases apiv3.TaskContract so domain, httpapi, and shared
 // action DTOs use a single definition.

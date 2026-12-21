@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"odea/shared/apiv3"
 )
 
 // NoAgentCloseAfter: how long an open thread may have no live agent before it
@@ -14,8 +16,8 @@ const NoAgentCloseAfter = 24 * time.Hour
 
 // Thread close reasons and events written by the server on its own.
 const (
-	ThreadClosedReasonCold    ThreadClosedReason = "cold"
-	ThreadClosedReasonNoAgent ThreadClosedReason = "no_agent"
+	ThreadClosedReasonCold    = apiv3.ThreadClosedReasonCold
+	ThreadClosedReasonNoAgent = apiv3.ThreadClosedReasonNoAgent
 
 	ThreadEventClosedCold    = "closed_cold"
 	ThreadEventClosedNoAgent = "closed_no_agent"

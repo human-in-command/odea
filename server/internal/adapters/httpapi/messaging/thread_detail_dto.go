@@ -3,6 +3,7 @@ package messaging
 import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // threadDetailResponse is a thread on the wire. Fields follow the sorted JSON
@@ -131,34 +132,7 @@ type threadDetailParticipantResponse struct {
 	WarningCode      *string                `json:"warning_code"`
 }
 
-// threadWakeupResponse is one wakeup set on a thread.
-type threadWakeupResponse struct {
-	Body               string             `json:"body"`
-	Cadence            string             `json:"cadence"`
-	Days               *string            `json:"days"`
-	EndLabel           string             `json:"end_label"`
-	EndReason          *string            `json:"end_reason"`
-	EndsAt             string             `json:"ends_at"`
-	FinishedAt         *string            `json:"finished_at"`
-	FinishedLabel      *string            `json:"finished_label"`
-	FireCount          int                `json:"fire_count"`
-	FirstAtTime        string             `json:"first_at_time"`
-	IntervalSeconds    *int               `json:"interval_seconds"`
-	LastAtTime         *string            `json:"last_at_time"`
-	LastDeliveredAt    *string            `json:"last_delivered_at"`
-	LastDeliveredCount *int               `json:"last_delivered_count"`
-	MaxFires           int                `json:"max_fires"`
-	MaxTimes           int                `json:"max_times"`
-	NextAt             *string            `json:"next_at"`
-	NextLabel          *string            `json:"next_label"`
-	Number             int64              `json:"number"`
-	SetBy              *string            `json:"set_by"`
-	SetBySession       *string            `json:"set_by_session"`
-	SetOn              string             `json:"set_on"`
-	State              domain.WakeupState `json:"state"`
-	ThreadID           int64              `json:"thread_id"`
-	Times              int                `json:"times"`
-}
+type threadWakeupResponse = apiv3.ThreadWakeup
 
 // threadGuestResponse is a guest (gateway) on a thread; presence is null until it is activated.
 type threadGuestResponse struct {
@@ -172,23 +146,7 @@ type threadGuestResponse struct {
 	State       domain.GatewayState      `json:"state"`
 }
 
-// pendingInviteResponse is an invitation awaiting an answer: an agent invite
-// the owner decides on (owner_name to requester_handle, can_decide, a null
-// expires_at) or a pending invitation (state, an expiry).
-type pendingInviteResponse struct {
-	Agent            string                    `json:"agent"`
-	CanDecide        *bool                     `json:"can_decide,omitempty"`
-	CreatedAt        string                    `json:"created_at"`
-	ExpiresAt        *string                   `json:"expires_at"`
-	ID               int64                     `json:"id"`
-	OwnerName        *string                   `json:"owner_name,omitempty"`
-	OwnerUserID      *int64                    `json:"owner_user_id,omitempty"`
-	PublicNameSource *string                   `json:"public_name_source,omitempty"`
-	RequesterHandle  *string                   `json:"requester_handle,omitempty"`
-	State            domain.InvitePendingState `json:"state,omitempty"`
-	TargetAgentID    int64                     `json:"target_agent_id"`
-	TargetAgentName  string                    `json:"target_agent_name"`
-}
+type pendingInviteResponse = apiv3.PendingInvite
 
 // threadHandoffResponse is the hibernation handoff of a session; a foreign
 // agent only shows its state.
@@ -199,24 +157,8 @@ type threadHandoffResponse struct {
 	Trigger *string             `json:"trigger,omitempty"`
 }
 
-// threadCallerResponse says whether the caller takes part in the thread, as
-// which role and from which message.
-type threadCallerResponse struct {
-	Participant bool                    `json:"participant"`
-	ReadsFrom   *int64                  `json:"reads_from"`
-	Role        *domain.ParticipantRole `json:"role"`
-}
+type threadCallerResponse = apiv3.ThreadCaller
 
-// threadDetailMandateResponse is the mandate of a thread.
-type threadDetailMandateResponse struct {
-	Holder *httpx.AgentIdentityResponse `json:"holder"`
-	Mode   domain.ThreadMandateMode     `json:"mode"`
-	Since  *string                      `json:"since"`
-}
+type threadDetailMandateResponse = apiv3.ThreadDetailMandate
 
-// threadTintsResponse is the colour slots of the repos of a thread; takeovers is always empty.
-type threadTintsResponse struct {
-	Colors    map[string]string   `json:"colors"`
-	Slots     map[string]int      `json:"slots"`
-	Takeovers map[string]struct{} `json:"takeovers"`
-}
+type threadTintsResponse = apiv3.ThreadTints

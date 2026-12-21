@@ -9,38 +9,14 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// threadDecisionResponse is one decision on the wire. Fields follow the
-// sorted JSON names, the order the former map encoder used. author is the
-// handle of the author or null; said_by is null unless a speaker was recorded.
-type threadDecisionResponse struct {
-	Author      *string                 `json:"author"`
-	CreatedAt   string                  `json:"created_at"`
-	ID          int64                   `json:"id"`
-	Kind        domain.DecisionKind     `json:"kind"`
-	MessageID   *int64                  `json:"message_id"`
-	SaidBy      *decisionSaidByResponse `json:"said_by"`
-	SaidByHuman bool                    `json:"said_by_human"`
-	Text        string                  `json:"text"`
-	ThreadID    int64                   `json:"thread_id"`
-}
+type threadDecisionResponse = apiv3.ThreadDecision
 
-// decisionSaidByResponse names who said a decision; machine and handle are
-// absent when the speaker has no machine.
-type decisionSaidByResponse struct {
-	Handle  string `json:"handle,omitempty"`
-	Machine string `json:"machine,omitempty"`
-	Name    string `json:"name"`
-}
+type decisionSaidByResponse = apiv3.DecisionSaidBy
 
-// threadDecisionListResponse is the envelope of GET /threads/{id}/decisions.
-type threadDecisionListResponse struct {
-	HasMore    bool                     `json:"has_more"`
-	Items      []threadDecisionResponse `json:"items"`
-	NextCursor *string                  `json:"next_cursor"`
-	Total      int                      `json:"total"`
-}
+type threadDecisionListResponse = apiv3.ThreadDecisionListResponse
 
 // threadDecisionRow is one decision joined with the names the wire shape needs.
 type threadDecisionRow struct {

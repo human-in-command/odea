@@ -342,7 +342,7 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	lines := append([]string{line + " ; message #" + rm.Message.Val.ID.String()}, formatReminders(rm.Reminders)...)
+	lines := append([]string{line + " ; message #" + fmt.Sprintf("%d", rm.Message.ID)}, formatReminders(rm.Reminders)...)
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
 

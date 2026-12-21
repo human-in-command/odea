@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 var reactionAliases = map[string]string{
@@ -445,50 +446,10 @@ func wakeupDaysCadence(firstAt, endsAt time.Time, daysTrim string, loc *time.Loc
 	return cadence, maxTimes
 }
 
-type wakeupJSON struct {
-	ID              int64              `json:"id"`
-	ThreadID        int64              `json:"thread_id"`
-	Number          int                `json:"number"`
-	Body            string             `json:"body"`
-	FirstFireAt     string             `json:"first_fire_at"`
-	FirstAtTime     string             `json:"first_at_time"`
-	IntervalSeconds *int               `json:"interval_seconds"`
-	Days            *string            `json:"days"`
-	EndsAt          string             `json:"ends_at"`
-	NextFireAt      *string            `json:"next_fire_at"`
-	NextAt          *string            `json:"next_at"`
-	NextLabel       *string            `json:"next_label"`
-	FireCount       int                `json:"fire_count"`
-	Times           int                `json:"times"`
-	MaxTimes        int                `json:"max_times"`
-	MaxFires        int                `json:"max_fires"`
-	Cadence         string             `json:"cadence"`
-	EndLabel        string             `json:"end_label"`
-	FinishedLabel   *string            `json:"finished_label"`
-	LastFiredAt     *string            `json:"last_fired_at"`
-	LastAtTime      *string            `json:"last_at_time"`
-	SetBy           *string            `json:"set_by"`
-	SetAt           string             `json:"set_at"`
-	SetOn           string             `json:"set_on"`
-	State           domain.WakeupState `json:"state"`
-	EndReason       *string            `json:"end_reason"`
-	FinishedAt      *string            `json:"finished_at"`
-}
+type wakeupJSON = apiv3.Wakeup
 
-type createWakeupPayload struct {
-	Wakeup          wakeupJSON `json:"wakeup"`
-	SystemMessageID int64      `json:"system_message_id"`
-	Line            string     `json:"line"`
-}
+type createWakeupPayload = apiv3.CreateWakeupResponse
 
-type listWakeupsPayload struct {
-	ThreadID int64        `json:"thread_id"`
-	Items    []wakeupJSON `json:"items"`
-}
+type listWakeupsPayload = apiv3.ListWakeupsResponse
 
-type deleteWakeupPayload struct {
-	ThreadID        int64 `json:"thread_id"`
-	Number          int   `json:"number"`
-	Removed         bool  `json:"removed"`
-	SystemMessageID int64 `json:"system_message_id"`
-}
+type deleteWakeupPayload = apiv3.DeleteWakeupResponse

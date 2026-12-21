@@ -7,23 +7,19 @@ import "odea/shared/apiv3"
 // while they are moved to the type one layer at a time. A value read from the
 // database converts with X(s) and is never rejected: Valid is for input only.
 
-// ThreadState aliases apiv3.ThreadState so domain and httpapi share the closed
-// list defined once in shared/apiv3.
+// ThreadState aliases apiv3.ThreadState so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
 type ThreadState = apiv3.ThreadState
 
 // AllThreadStates returns every thread state.
 func AllThreadStates() []ThreadState { return apiv3.AllThreadStates() }
 
-// ThreadAccess is the access policy of a thread (threads.access).
-type ThreadAccess string
+// ThreadAccess aliases apiv3.ThreadAccess so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type ThreadAccess = apiv3.ThreadAccess
 
 // AllThreadAccesses returns every thread access policy.
-func AllThreadAccesses() []ThreadAccess {
-	return []ThreadAccess{ThreadAccessFree, ThreadAccessInvitation}
-}
-
-// Valid reports whether a is one of the closed list.
-func (a ThreadAccess) Valid() bool { return inList(a, AllThreadAccesses()) }
+func AllThreadAccesses() []ThreadAccess { return apiv3.AllThreadAccesses() }
 
 // WakeMode aliases apiv3.WakeMode so domain and httpapi share the closed list
 // defined once in shared/apiv3.
@@ -74,29 +70,20 @@ func AllTeamRequestStates() []TeamRequestState {
 // Valid reports whether s is one of the closed list.
 func (s TeamRequestState) Valid() bool { return inList(s, AllTeamRequestStates()) }
 
-// AnnouncementState is the state of a thread announcement.
-type AnnouncementState string
+// AnnouncementState aliases apiv3.AnnouncementState so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type AnnouncementState = apiv3.AnnouncementState
 
 // Announcement states.
 const (
-	AnnouncementStateActive    AnnouncementState = "active"
-	AnnouncementStateDone      AnnouncementState = "done"
-	AnnouncementStateStopped   AnnouncementState = "stopped"
-	AnnouncementStateWithdrawn AnnouncementState = "withdrawn"
+	AnnouncementStateActive    = apiv3.AnnouncementStateActive
+	AnnouncementStateDone      = apiv3.AnnouncementStateDone
+	AnnouncementStateStopped   = apiv3.AnnouncementStateStopped
+	AnnouncementStateWithdrawn = apiv3.AnnouncementStateWithdrawn
 )
 
 // AllAnnouncementStates returns every announcement state.
-func AllAnnouncementStates() []AnnouncementState {
-	return []AnnouncementState{
-		AnnouncementStateActive,
-		AnnouncementStateDone,
-		AnnouncementStateStopped,
-		AnnouncementStateWithdrawn,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s AnnouncementState) Valid() bool { return inList(s, AllAnnouncementStates()) }
+func AllAnnouncementStates() []AnnouncementState { return apiv3.AllAnnouncementStates() }
 
 // WelcomeRequestState aliases apiv3.WelcomeRequestState so domain, httpapi,
 // and connector share the closed list defined once in shared/apiv3.
@@ -114,31 +101,18 @@ const (
 // share the closed list defined once in shared/apiv3.
 type BreadcrumbKind = apiv3.BreadcrumbKind
 
-// DecisionKind is the kind of an entry in a thread's decision log.
-type DecisionKind string
+// DecisionKind aliases apiv3.DecisionKind so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type DecisionKind = apiv3.DecisionKind
 
 // Decision kinds.
 const (
-	DecisionKindClose    DecisionKind = "close"
-	DecisionKindDecision DecisionKind = "decision"
-	DecisionKindMandate  DecisionKind = "mandate"
-	DecisionKindRename   DecisionKind = "rename"
-	DecisionKindReopen   DecisionKind = "reopen"
+	DecisionKindClose    = apiv3.DecisionKindClose
+	DecisionKindDecision = apiv3.DecisionKindDecision
+	DecisionKindMandate  = apiv3.DecisionKindMandate
+	DecisionKindRename   = apiv3.DecisionKindRename
+	DecisionKindReopen   = apiv3.DecisionKindReopen
 )
-
-// AllDecisionKinds returns every decision kind.
-func AllDecisionKinds() []DecisionKind {
-	return []DecisionKind{
-		DecisionKindClose,
-		DecisionKindDecision,
-		DecisionKindMandate,
-		DecisionKindRename,
-		DecisionKindReopen,
-	}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k DecisionKind) Valid() bool { return inList(k, AllDecisionKinds()) }
 
 // MessageDisplay is the display size hint of a thread message.
 type MessageDisplay = apiv3.MessageDisplay
@@ -149,91 +123,51 @@ const (
 	MessageDisplayLarge  = apiv3.MessageDisplayLarge
 )
 
-// ThreadClosedReason is why a thread was closed.
-type ThreadClosedReason string
+// ThreadClosedReason aliases apiv3.ThreadClosedReason so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type ThreadClosedReason = apiv3.ThreadClosedReason
 
-// Thread closed reasons beyond the untyped cold/no_agent constants in thread_no_agent_close.go.
+// Thread closed reasons beyond the cold/no_agent constants in thread_no_agent_close.go.
 const (
-	ThreadClosedReasonOperator  ThreadClosedReason = "operator"
-	ThreadClosedReasonVoluntary ThreadClosedReason = "voluntary"
+	ThreadClosedReasonOperator  = apiv3.ThreadClosedReasonOperator
+	ThreadClosedReasonVoluntary = apiv3.ThreadClosedReasonVoluntary
 )
 
 // AllThreadClosedReasons returns every thread closed reason.
-func AllThreadClosedReasons() []ThreadClosedReason {
-	return []ThreadClosedReason{
-		ThreadClosedReasonCold,
-		ThreadClosedReasonNoAgent,
-		ThreadClosedReasonOperator,
-		ThreadClosedReasonVoluntary,
-	}
-}
+func AllThreadClosedReasons() []ThreadClosedReason { return apiv3.AllThreadClosedReasons() }
 
-// Valid reports whether r is one of the closed list.
-func (r ThreadClosedReason) Valid() bool { return inList(r, AllThreadClosedReasons()) }
-
-// ThreadTier is the recency tier of a thread in list views.
-type ThreadTier string
+// ThreadTier aliases apiv3.ThreadTier so domain, httpapi, and connector share
+// the closed list defined once in shared/apiv3.
+type ThreadTier = apiv3.ThreadTier
 
 // Thread tiers.
 const (
-	ThreadTierArchived ThreadTier = "archived"
-	ThreadTierCold     ThreadTier = "cold"
-	ThreadTierFresh    ThreadTier = "fresh"
-	ThreadTierWarm     ThreadTier = "warm"
+	ThreadTierArchived = apiv3.ThreadTierArchived
+	ThreadTierCold     = apiv3.ThreadTierCold
+	ThreadTierFresh    = apiv3.ThreadTierFresh
+	ThreadTierWarm     = apiv3.ThreadTierWarm
 )
 
-// AllThreadTiers returns every thread tier.
-func AllThreadTiers() []ThreadTier {
-	return []ThreadTier{
-		ThreadTierArchived,
-		ThreadTierCold,
-		ThreadTierFresh,
-		ThreadTierWarm,
-	}
-}
-
-// Valid reports whether t is one of the closed list.
-func (t ThreadTier) Valid() bool { return inList(t, AllThreadTiers()) }
-
-// ThreadType is the structural type of a thread ("closed" when closed, "" when open).
-type ThreadType string
+// ThreadType aliases apiv3.ThreadType so domain, httpapi, and connector share
+// the closed list defined once in shared/apiv3.
+type ThreadType = apiv3.ThreadType
 
 // Thread types.
 const (
-	ThreadTypeClosed ThreadType = "closed"
+	ThreadTypeClosed = apiv3.ThreadTypeClosed
 )
 
-// AllThreadTypes returns every non-empty thread type.
-func AllThreadTypes() []ThreadType {
-	return []ThreadType{ThreadTypeClosed}
-}
-
-// Valid reports whether t is one of the closed list.
-func (t ThreadType) Valid() bool { return inList(t, AllThreadTypes()) }
-
-// ThreadEntry is how a caller can enter a thread in the list view.
-type ThreadEntry string
+// ThreadEntry aliases apiv3.ThreadEntry so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type ThreadEntry = apiv3.ThreadEntry
 
 // Thread entry modes.
 const (
-	ThreadEntryAvailability ThreadEntry = "availability"
-	ThreadEntryFree         ThreadEntry = "free"
-	ThreadEntryParticipant  ThreadEntry = "participant"
-	ThreadEntryRequest      ThreadEntry = "request"
+	ThreadEntryAvailability = apiv3.ThreadEntryAvailability
+	ThreadEntryFree         = apiv3.ThreadEntryFree
+	ThreadEntryParticipant  = apiv3.ThreadEntryParticipant
+	ThreadEntryRequest      = apiv3.ThreadEntryRequest
 )
-
-// AllThreadEntries returns every thread entry mode.
-func AllThreadEntries() []ThreadEntry {
-	return []ThreadEntry{
-		ThreadEntryAvailability,
-		ThreadEntryFree,
-		ThreadEntryParticipant,
-		ThreadEntryRequest,
-	}
-}
-
-// Valid reports whether e is one of the closed list.
-func (e ThreadEntry) Valid() bool { return inList(e, AllThreadEntries()) }
 
 // ThreadMandateMode aliases apiv3.ThreadMandateMode so domain, httpapi, and
 // connector share the closed list defined once in shared/apiv3.
@@ -245,27 +179,13 @@ const (
 	ThreadMandateModeFloating = apiv3.ThreadMandateModeFloating
 )
 
-// ParticipantRole is the role of a participant in a thread.
-type ParticipantRole string
+// ParticipantRole aliases apiv3.ParticipantRole so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type ParticipantRole = apiv3.ParticipantRole
 
-// AllParticipantRoles returns every thread participant role.
-func AllParticipantRoles() []ParticipantRole {
-	return []ParticipantRole{ParticipantRoleCreator, ParticipantRoleMember}
-}
-
-// Valid reports whether r is one of the closed list.
-func (r ParticipantRole) Valid() bool { return inList(r, AllParticipantRoles()) }
-
-// WakeupState is the lifecycle state of a thread wakeup.
-type WakeupState string
-
-// AllWakeupStates returns every wakeup lifecycle state.
-func AllWakeupStates() []WakeupState {
-	return []WakeupState{WakeupStateActive, WakeupStateDone, WakeupStateWithdrawn, WakeupStateStopped}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s WakeupState) Valid() bool { return inList(s, AllWakeupStates()) }
+// WakeupState aliases apiv3.WakeupState so domain, httpapi, and connector share
+// the closed list defined once in shared/apiv3.
+type WakeupState = apiv3.WakeupState
 
 // MessageEvent is the kind of a system event carried by a thread message.
 type MessageEvent string
@@ -352,23 +272,16 @@ func AllPresetPlaces() []PresetPlace {
 // Valid reports whether p is one of the closed list.
 func (p PresetPlace) Valid() bool { return inList(p, AllPresetPlaces()) }
 
-// ThreadMarkKind is the kind of mark a viewer puts on a thread (thread_pins.kind).
-type ThreadMarkKind string
+// ThreadMarkKind aliases apiv3.ThreadMarkKind so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type ThreadMarkKind = apiv3.ThreadMarkKind
 
 // Thread mark kinds.
 const (
-	ThreadMarkKindPin        ThreadMarkKind = "pin"
-	ThreadMarkKindWaiting    ThreadMarkKind = "waiting"
-	ThreadMarkKindBackground ThreadMarkKind = "background"
+	ThreadMarkKindPin        = apiv3.ThreadMarkKindPin
+	ThreadMarkKindWaiting    = apiv3.ThreadMarkKindWaiting
+	ThreadMarkKindBackground = apiv3.ThreadMarkKindBackground
 )
-
-// AllThreadMarkKinds returns every thread mark kind.
-func AllThreadMarkKinds() []ThreadMarkKind {
-	return []ThreadMarkKind{ThreadMarkKindPin, ThreadMarkKindWaiting, ThreadMarkKindBackground}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k ThreadMarkKind) Valid() bool { return inList(k, AllThreadMarkKinds()) }
 
 // AuthFactorKind is the kind of an authentication factor change alert.
 type AuthFactorKind string
@@ -387,39 +300,25 @@ func AllAuthFactorKinds() []AuthFactorKind {
 // Valid reports whether k is one of the closed list.
 func (k AuthFactorKind) Valid() bool { return inList(k, AllAuthFactorKinds()) }
 
-// InviteStatus is the status of a participant invitation outcome.
-type InviteStatus string
+// InviteStatus aliases apiv3.InviteStatus so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type InviteStatus = apiv3.InviteStatus
 
 // Invite statuses.
 const (
-	InviteStatusPendingOwnerApproval InviteStatus = "pending_owner_approval"
-	InviteStatusWaitingForSession    InviteStatus = "waiting_for_session"
+	InviteStatusPendingOwnerApproval = apiv3.InviteStatusPendingOwnerApproval
+	InviteStatusWaitingForSession    = apiv3.InviteStatusWaitingForSession
 )
 
-// AllInviteStatuses returns every invite status.
-func AllInviteStatuses() []InviteStatus {
-	return []InviteStatus{InviteStatusPendingOwnerApproval, InviteStatusWaitingForSession}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s InviteStatus) Valid() bool { return inList(s, AllInviteStatuses()) }
-
-// AnnouncementWireState is the take state of an announcement on the wire.
-type AnnouncementWireState string
+// AnnouncementWireState aliases apiv3.AnnouncementWireState so domain, httpapi,
+// and connector share the closed list defined once in shared/apiv3.
+type AnnouncementWireState = apiv3.AnnouncementWireState
 
 // Announcement take states.
 const (
-	AnnouncementWireStateOpen  AnnouncementWireState = "open"
-	AnnouncementWireStateTaken AnnouncementWireState = "taken"
+	AnnouncementWireStateOpen  = apiv3.AnnouncementWireStateOpen
+	AnnouncementWireStateTaken = apiv3.AnnouncementWireStateTaken
 )
-
-// AllAnnouncementWireStates returns every announcement take state.
-func AllAnnouncementWireStates() []AnnouncementWireState {
-	return []AnnouncementWireState{AnnouncementWireStateOpen, AnnouncementWireStateTaken}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s AnnouncementWireState) Valid() bool { return inList(s, AllAnnouncementWireStates()) }
 
 // GatewayPresenceState is the presence state of a code gateway.
 type GatewayPresenceState string

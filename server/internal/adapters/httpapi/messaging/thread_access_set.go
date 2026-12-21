@@ -6,15 +6,10 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
-// threadAccessSetResponse is a thread after an access change. Fields follow
-// the sorted JSON names, the order the former map encoder used.
-type threadAccessSetResponse struct {
-	Access  domain.ThreadAccess `json:"access"`
-	Changed bool                `json:"changed"`
-	ID      int64               `json:"id"`
-}
+type threadAccessSetResponse = apiv3.ThreadAccessSetResponse
 
 func (h *Handler) HandleSetThreadAccess(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())

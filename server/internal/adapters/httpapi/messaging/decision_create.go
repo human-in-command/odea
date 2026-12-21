@@ -12,26 +12,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// decisionCreatedResponse is a decision just recorded. Fields follow the
-// sorted JSON names, the order the former map encoder used.
-type decisionCreatedResponse struct {
-	Author      string                `json:"author"`
-	CreatedAt   string                `json:"created_at"`
-	ID          int64                 `json:"id"`
-	Kind        domain.DecisionKind   `json:"kind"`
-	MessageID   *int64                `json:"message_id"`
-	SaidBy      *decisionHumanSpeaker `json:"said_by"`
-	SaidByHuman bool                  `json:"said_by_human"`
-	Text        string                `json:"text"`
-	ThreadID    int64                 `json:"thread_id"`
-}
+type decisionCreatedResponse = apiv3.DecisionCreatedResponse
 
-// decisionHumanSpeaker is the human a decision is attributed to.
-type decisionHumanSpeaker struct {
-	Handle string `json:"handle"`
-	ID     int64  `json:"id"`
-	Name   string `json:"name"`
-}
+type decisionHumanSpeaker = apiv3.DecisionHumanSpeaker
 
 // decisionRequest is the body of a decision creation call.
 type decisionRequest struct {

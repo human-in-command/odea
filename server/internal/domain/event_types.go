@@ -3,6 +3,8 @@ package domain
 import (
 	"errors"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 var (
@@ -288,22 +290,19 @@ func AllGatewaySteps() []GatewayStep {
 // Valid reports whether s is in the closed GatewayStep list.
 func (s GatewayStep) Valid() bool { return inList(s, AllGatewaySteps()) }
 
-// InvitePendingState is the closed list of pending invitation states on an invited event.
-type InvitePendingState string
+// InvitePendingState aliases apiv3.InvitePendingState so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type InvitePendingState = apiv3.InvitePendingState
 
+// Pending invitation states.
 const (
-	InvitePendingStatePending  InvitePendingState = "pending"
-	InvitePendingStateExpired  InvitePendingState = "expired"
-	InvitePendingStateAccepted InvitePendingState = "accepted"
+	InvitePendingStatePending  = apiv3.InvitePendingStatePending
+	InvitePendingStateExpired  = apiv3.InvitePendingStateExpired
+	InvitePendingStateAccepted = apiv3.InvitePendingStateAccepted
 )
 
 // AllInvitePendingStates returns every pending invitation state.
-func AllInvitePendingStates() []InvitePendingState {
-	return []InvitePendingState{InvitePendingStatePending, InvitePendingStateExpired, InvitePendingStateAccepted}
-}
-
-// Valid reports whether s is in the closed InvitePendingState list.
-func (s InvitePendingState) Valid() bool { return inList(s, AllInvitePendingStates()) }
+func AllInvitePendingStates() []InvitePendingState { return apiv3.AllInvitePendingStates() }
 
 // InviteApprovalAction is the closed list of invite approval actions.
 type InviteApprovalAction string

@@ -6,6 +6,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (h *Handler) requireMessagingService(w http.ResponseWriter, r *http.Request) bool {
@@ -21,29 +22,11 @@ func (h *Handler) requireMessagingService(w http.ResponseWriter, r *http.Request
 	return false
 }
 
-type joinRequestFreeJSON struct {
-	ThreadID int64    `json:"thread_id"`
-	Free     bool     `json:"free"`
-	Warned   []string `json:"warned"`
-}
+type joinRequestFreeJSON = apiv3.JoinRequestFreeResponse
 
-type joinRequestCreatedJSON struct {
-	ID        int64    `json:"id"`
-	ThreadID  int64    `json:"thread_id"`
-	Free      bool     `json:"free"`
-	Channel   string   `json:"channel"`
-	Warned    []string `json:"warned"`
-	Reason    string   `json:"reason"`
-	CreatedAt string   `json:"created_at"`
-}
+type joinRequestCreatedJSON = apiv3.JoinRequestCreatedResponse
 
-type threadJoinRejectedJSON struct {
-	OK         bool    `json:"ok"`
-	ThreadID   int64   `json:"thread_id"`
-	RejectedID int64   `json:"rejected_id"`
-	Warned     string  `json:"warned"`
-	Reason     *string `json:"reason"`
-}
+type threadJoinRejectedJSON = apiv3.ThreadJoinRejectedResponse
 
 func (h *Handler) handleCreateJoinRequest(w http.ResponseWriter, r *http.Request) {
 	if !h.requireMessagingService(w, r) {

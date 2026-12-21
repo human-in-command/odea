@@ -108,7 +108,7 @@ func TestHiddenByIsMasked(t *testing.T) {
 	}
 }
 
-func fixtureRequestDetail() (requestRow, requestStatusesResponse) {
+func fixtureRequestDetail() (requestRow, requestStatusesResponse, []int64) {
 	s := func(v string) *string { return &v }
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	q := requestRow{
@@ -116,26 +116,26 @@ func fixtureRequestDetail() (requestRow, requestStatusesResponse) {
 		authorName: s("x"), authorMach: s("m9"), authorType: s("codex"), authorCode: s("k3"), authorRole: s("lead"), authorID: foreignID,
 		answeredByName: s("x"), answeredByMach: s("m9"), answeredByType: s("codex"), answeredByCode: s("k4"), answeredByRole: s("dev"), answeredByID: foreignID,
 	}
-	st := requestStatusResponse{Recipient: "x@m9#k5", State: "done", Result: s("ok"), agentID: foreignID}
+	st := requestStatusResponse{Recipient: "x@m9#k5", State: "done", Result: s("ok")}
 	st.Line = httpx.FormatRequestStatusLine(st.Recipient, string(st.State), nil, st.Result)
-	own := requestStatusResponse{Recipient: "a@m1#k1", State: "pending", agentID: ownID}
+	own := requestStatusResponse{Recipient: "a@m1#k1", State: "pending"}
 	own.Line = httpx.FormatRequestStatusLine(own.Recipient, string(own.State), nil, nil)
 	statuses := requestStatusesResponse{Statuses: []requestStatusResponse{st, own}}
 	statuses.Recipients = statuses.Statuses
 	statuses.Text = st.Line + "\n" + own.Line
-	return q, statuses
+	return q, statuses, []int64{foreignID, ownID}
 }
 
 func maskedRequest() requestDetailResponse {
-	q, st := fixtureRequestDetail()
-	return maskRequestDetail(buildRequestDetail(1, q, st), httpx.NamerFromRows(1, maskRows()))
+	q, st, statusAgentIDs := fixtureRequestDetail()
+	return maskRequestDetail(buildRequestDetail(1, q, st), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, maskRows()))
 }
 
 // A read that fails shows no machine anywhere in the request.
 func TestRequestDetailShowsNoMachineWhenTheOwnerIsUnknown(t *testing.T) {
 	t.Parallel()
-	q, st := fixtureRequestDetail()
-	d := maskRequestDetail(buildRequestDetail(1, q, st), httpx.NamerFromRows(1, nil))
+	q, st, statusAgentIDs := fixtureRequestDetail()
+	d := maskRequestDetail(buildRequestDetail(1, q, st), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, nil))
 	if d.Author.Handle != "x" || d.Answer.AnsweredBy.Handle != "x" || strings.Contains(d.Request.Text, "m9") {
 		t.Fatalf("%+v %+v %q", d.Author, d.Answer.AnsweredBy, d.Request.Text)
 	}

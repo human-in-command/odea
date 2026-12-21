@@ -3,32 +3,15 @@
 package operations
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 // -- requests --
-
-type announcementTeam struct {
-	Name jsonStr `json:"name"`
-}
-
-type announcementObj struct {
-	Team jsonObj[announcementTeam] `json:"team"`
-	Line jsonStr                   `json:"line"`
-}
-
-type recipientLineObj struct {
-	Line jsonStr `json:"line"`
-}
-
-type requestMetaObj struct {
-	Recipients   jsonObjList[recipientLineObj] `json:"recipients"`
-	Announcement jsonObj[announcementObj]      `json:"announcement"`
-	Open         jsonInt                       `json:"open"`
-	Text         jsonStr                       `json:"text"`
-}
 
 type requestCreatePayload struct {
 	Question     bool     `json:"question,omitempty"`
@@ -47,87 +30,24 @@ type requestCreateBody struct {
 	Summary *string              `json:"summary,omitempty"`
 }
 
-type requestThreadRef struct {
-	ID      jsonID  `json:"id"`
-	Subject jsonStr `json:"subject"`
-}
-
-type requestMineObj struct {
-	State jsonStr `json:"state"`
-}
-
-type requestListItem struct {
-	ID        jsonID                    `json:"id"`
-	ThreadID  jsonID                    `json:"thread_id"`
-	CreatedAt jsonStr                   `json:"created_at"`
-	Summary   jsonStr                   `json:"summary"`
-	Content   jsonStr                   `json:"content"`
-	Author    jsonObj[whoInfo]          `json:"author"`
-	Thread    jsonObj[requestThreadRef] `json:"thread"`
-	Mine      jsonObj[requestMineObj]   `json:"mine"`
-	Request   jsonObj[requestMetaObj]   `json:"request"`
-}
-
-type requestsListResponse struct {
-	Items jsonObjList[requestListItem] `json:"items"`
-	Total jsonInt                      `json:"total"`
-}
-
-type requestAnswerObj struct {
-	Options    jsonStrList      `json:"options"`
-	Body       jsonStr          `json:"body"`
-	AnsweredBy jsonObj[whoInfo] `json:"answered_by"`
-	AnsweredAt jsonStr          `json:"answered_at"`
-}
-
-type requestRemovalObj struct {
-	RemovedAt jsonStr `json:"removed_at"`
-	Reason    jsonStr `json:"reason"`
-}
-
-type requestDetailResponse struct {
-	ID          jsonID                     `json:"id"`
-	Content     jsonStr                    `json:"content"`
-	CreatedAt   jsonStr                    `json:"created_at"`
-	Thread      jsonObj[requestThreadRef]  `json:"thread"`
-	Author      jsonObj[whoInfo]           `json:"author"`
-	Options     jsonStrList                `json:"options"`
-	Recommended jsonInt                    `json:"recommended"`
-	Request     jsonObj[requestMetaObj]    `json:"request"`
-	Answer      jsonObj[requestAnswerObj]  `json:"answer"`
-	Removal     jsonObj[requestRemovalObj] `json:"removal"`
-}
-
 type statusRequest struct {
 	State      string  `json:"state"`
 	EtaMinutes *int64  `json:"eta_minutes,omitempty"`
 	Result     *string `json:"result,omitempty"`
 }
 
-type statusDetail struct {
-	Line jsonStr `json:"line"`
-}
-
-type statusResponse struct {
-	Status jsonObj[statusDetail] `json:"status"`
-}
-
 type withdrawRequestBody struct {
 	Reason string `json:"reason"`
 }
 
-type withdrawResponse struct {
-	ThreadID jsonID `json:"thread_id"`
-}
-
-type takeResponse struct {
-	ThreadID        jsonID                   `json:"thread_id"`
-	LiaisonThreadID jsonID                   `json:"liaison_thread_id"`
-	Announcement    jsonObj[announcementObj] `json:"announcement"`
-}
-
-type releaseResponse struct {
-	Announcement jsonObj[announcementObj] `json:"announcement"`
+func rawAnnouncementFromNested(rawObj json.RawMessage) (teamName, line string, has bool) {
+	ann := msgRawNestedObject(rawObj, "announcement")
+	if len(ann) == 0 {
+		return "", "", false
+	}
+	teamName = msgRawObjectFieldString(ann, "team", "name")
+	line = msgRawString(ann, "line")
+	return teamName, line, true
 }
 
 func (g *Operations) commonRequest(a A, text *string, recipients []string, question bool) (Output, error) {
@@ -182,22 +102,30 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 	if err != nil {
 		return Output{}, err
 	}
-	m := r.Message.Val
-	lines := []string{"ok request #" + m.ID.String() + " · thread " + a.String("thread")}
-	req := m.Request.Val
-	var dest []string
-	for _, xo := range req.Recipients {
-		dest = append(dest, OneLine(xo.Line.Val, 120))
+	m := r.Message
+	lines := []string{"ok request #" + strconv.FormatInt(m.ID, 10) + " · thread " + a.String("thread")}
+	if m.Request != nil {
+		var dest []string
+		for _, xo := range m.Request.Recipients {
+			dest = append(dest, OneLine(xo.Line, 120))
+		}
+		if len(dest) > 0 {
+			lines = append(lines, "to: "+strings.Join(dest, " · "))
+		}
 	}
-	if len(dest) > 0 {
-		lines = append(lines, "to: "+strings.Join(dest, " · "))
-	}
-	if req.Announcement.Set {
-		lines = append(lines, AnnouncementLine(req.Announcement.Val))
+	if msgRaw := msgRawNestedObject(raw, "message"); len(msgRaw) > 0 {
+		if reqRaw := msgRawNestedObject(msgRaw, "request"); len(reqRaw) > 0 {
+			if teamName, annLine, hasAnn := rawAnnouncementFromNested(reqRaw); hasAnn {
+				if annLine == "" && m.Request != nil && m.Request.Announcement != nil {
+					annLine = string(m.Request.Announcement.State)
+				}
+				lines = append(lines, AnnouncementLine(teamName, annLine))
+			}
+		}
 	}
 	lines = append(lines, formatReminders(r.Reminders)...)
-	if r.UnwokenNote.Val != "" {
-		lines = append(lines, OneLine(r.UnwokenNote.Val, 400))
+	if r.UnwokenNote != "" {
+		lines = append(lines, OneLine(r.UnwokenNote, 400))
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
@@ -249,48 +177,65 @@ func (g *Operations) requests(a A, _ *string) (Output, error) {
 	if a.Any("thread") != nil {
 		path = "/api/v3/threads/" + a.String("thread") + "/requests"
 	}
-	rawResp, err := g.call("GET", path+Q(Param{"state", currentState}, Param{"limit", 200}), nil)
+	r, raw, err := getMessagingTyped[apiv3.MyRequestsResponse](g, path+Q(Param{"state", currentState}, Param{"limit", 200}))
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := decodeReply[requestsListResponse](rawResp)
-	if err != nil {
-		return Output{}, err
-	}
+	rawItems := rawArrayObjects(raw, "items")
 	var lines []string
-	for _, d := range r.Items {
+	for i, d := range r.Items {
+		var rawItem json.RawMessage
+		if i < len(rawItems) {
+			rawItem = rawItems[i]
+		}
 		var threadLabel string
-		if d.Thread.Set && (d.Thread.Val.ID.Set || d.Thread.Val.Subject.Set) {
-			threadLabel = "thread " + d.Thread.Val.ID.String() + " \"" + OneLine(d.Thread.Val.Subject.Val, 50) + "\""
-		} else {
-			tid := "None"
-			if d.ThreadID.Set {
-				tid = d.ThreadID.String()
-			}
-			threadLabel = "thread " + tid
+		hasThread := d.Thread.ID != 0 || d.Thread.Subject != "" ||
+			msgRawObjectFieldString(rawItem, "thread", "subject") != ""
+		if !hasThread {
+			_, hasThread = msgRawObjectFieldID(rawItem, "thread", "id")
 		}
-		mine := d.Mine.Val.State.Val
-		req := d.Request.Val
+		if hasThread {
+			threadLabel = "thread " + strconv.FormatInt(d.Thread.ID, 10) + " \"" + OneLine(d.Thread.Subject, 50) + "\""
+		} else if tid, ok := msgRawFieldID(rawItem, "thread_id"); ok {
+			threadLabel = "thread " + strconv.FormatInt(tid, 10)
+		} else {
+			threadLabel = "thread None"
+		}
+		var mine string
+		if d.Mine != nil {
+			mine = string(d.Mine.State)
+		}
 		var e string
-		if req.Announcement.Set {
-			e = AnnouncementLine(req.Announcement.Val)
-		} else if mine != "" {
-			e = "me: " + mine
-		} else {
-			o := "?"
-			if req.Open.Set {
-				o = strconv.FormatInt(req.Open.Val, 10)
+		if reqRaw := msgRawNestedObject(rawItem, "request"); len(reqRaw) > 0 {
+			if teamName, annLine, hasAnn := rawAnnouncementFromNested(reqRaw); hasAnn {
+				if annLine == "" {
+					annLine = msgRawObjectFieldString(reqRaw, "announcement", "state")
+				}
+				e = AnnouncementLine(teamName, annLine)
 			}
-			e = o + " open"
 		}
-		summaryOrContent := d.Summary.Val
+		if e == "" {
+			if mine != "" {
+				e = "me: " + mine
+			} else {
+				o := "?"
+				if _, openVal, validOpen := msgRawObjectFieldStrictInt(rawItem, "request", "open"); validOpen {
+					o = strconv.FormatInt(openVal, 10)
+				}
+				e = o + " open"
+			}
+		}
+		summaryOrContent := ""
+		if d.Summary != nil {
+			summaryOrContent = *d.Summary
+		}
 		if summaryOrContent == "" {
-			summaryOrContent = d.Content.Val
+			summaryOrContent = d.Content
 		}
-		lines = append(lines, "#"+d.ID.String()+" "+threadLabel+" · from "+whoText(d.Author)+" "+
-			HM(d.CreatedAt.Val)+" · "+e+" — "+OneLine(summaryOrContent, 100))
+		lines = append(lines, "#"+strconv.FormatInt(d.ID, 10)+" "+threadLabel+" · from "+formatMessageAuthor(d.Author)+" "+
+			HM(d.CreatedAt)+" · "+e+" — "+OneLine(summaryOrContent, 100))
 	}
-	if rest := r.Total.Val - int64(len(r.Items)); rest > 0 {
+	if rest := int64(r.Total) - int64(len(r.Items)); rest > 0 {
 		lines = append(lines, fmt.Sprintf("+%d more", rest))
 	}
 	t := attached(lines)
@@ -300,41 +245,50 @@ func (g *Operations) requests(a A, _ *string) (Output, error) {
 	return Output{Text: t, Raw: raw}, nil
 }
 
-func whoText(a jsonObj[whoInfo]) string {
-	if !a.Set {
-		return "Odea"
+func answerOptionsStrings(opts []int, raw any) []string {
+	if len(opts) > 0 {
+		out := make([]string, len(opts))
+		for i, o := range opts {
+			out[i] = strconv.Itoa(o)
+		}
+		return out
 	}
-	return formatWhoInfo(a.Val)
+	ansRaw := msgRawNestedObject(raw, "answer")
+	if len(ansRaw) == 0 {
+		return nil
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(ansRaw, &obj) != nil {
+		return nil
+	}
+	return decodeStrictStringList(obj["options"])
 }
 
 func (g *Operations) requested(a A, _ *string) (Output, error) {
-	rawResp, err := g.call("GET", "/api/v3/requests/"+a.String("message"), nil)
+	d, raw, err := getMessagingTyped[apiv3.RequestDetailResponse](g, "/api/v3/requests/"+a.String("message"))
 	if err != nil {
 		return Output{}, err
 	}
-	d, raw, err := decodeReply[requestDetailResponse](rawResp)
-	if err != nil {
-		return Output{}, err
-	}
-	lines := []string{"request #" + d.ID.String() + " · thread " + d.Thread.Val.ID.String() + " \"" + OneLine(d.Thread.Val.Subject.Val, 60) + "\" " +
-		"· from " + whoText(d.Author) + " " + HM(d.CreatedAt.Val),
-		d.Content.Val}
+	lines := []string{"request #" + strconv.FormatInt(d.ID, 10) + " · thread " + strconv.FormatInt(d.Thread.ID, 10) + " \"" + OneLine(d.Thread.Subject, 60) + "\" " +
+		"· from " + Who(d.Author) + " " + HM(d.CreatedAt),
+		d.Content}
 	lines = append(lines, Options(d.Options, d.Recommended)...)
-	for _, l := range SplitLines(d.Request.Val.Text.Val) {
+	for _, l := range SplitLines(d.Request.Text) {
 		lines = append(lines, "  → "+l)
 	}
-	if d.Answer.Set {
-		rep := d.Answer.Val
-		body := strings.Join(rep.Options, ", ")
-		if len(rep.Options) > 0 && rep.Body.Val != "" {
+	if d.Answer != nil {
+		rep := d.Answer
+		ansOpts := answerOptionsStrings(rep.Options, raw)
+		body := strings.Join(ansOpts, ", ")
+		if len(ansOpts) > 0 && rep.Body != "" {
 			body += " — "
 		}
-		body += rep.Body.Val
-		lines = append(lines, "answer from "+whoText(rep.AnsweredBy)+" "+HM(rep.AnsweredAt.Val)+": "+OneLine(body, 400))
+		body += rep.Body
+		lines = append(lines, "answer from "+Who(rep.AnsweredBy)+" "+HM(rep.AnsweredAt)+": "+OneLine(body, 400))
 	}
-	if d.Removal.Set {
-		ret := d.Removal.Val
-		lines = append(lines, "withdrawn "+HM(ret.RemovedAt.Val)+": "+OneLine(ret.Reason.Val, 120))
+	if d.Removal != nil {
+		ret := d.Removal
+		lines = append(lines, "withdrawn "+HM(ret.RemovedAt)+": "+OneLine(ret.Reason, 120))
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
@@ -348,15 +302,11 @@ func (g *Operations) status(a A, _ *string) (Output, error) {
 		res := a.String("result")
 		body.Result = &res
 	}
-	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.String("message")+"/status", body)
+	r, raw, err := sendingMessagingTyped[apiv3.UpdateRequestStatusResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/status", body)
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := decodeReply[statusResponse](rawResp)
-	if err != nil {
-		return Output{}, err
-	}
-	line := r.Status.Val.Line.Val
+	line := r.Status.Line
 	if line == "" {
 		line = a.String("state")
 	}
@@ -364,64 +314,68 @@ func (g *Operations) status(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) withdrawRequest(a A, _ *string) (Output, error) {
-	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.String("message")+"/withdraw", withdrawRequestBody{Reason: a.String("reason")})
+	r, raw, err := sendingMessagingTyped[apiv3.WithdrawRequestResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/withdraw", withdrawRequestBody{Reason: a.String("reason")})
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := decodeReply[withdrawResponse](rawResp)
-	if err != nil {
-		return Output{}, err
-	}
-	return Output{Text: "ok request #" + a.String("message") + " withdrawn · thread " + r.ThreadID.String(), Raw: raw}, nil
+	return Output{Text: "ok request #" + a.String("message") + " withdrawn · thread " + strconv.FormatInt(r.ThreadID, 10), Raw: raw}, nil
 }
 
 // AnnouncementLine: "team announcement <team> — available" or "… — taken by
 // <name>".
-func AnnouncementLine(an announcementObj) string {
-	teamName := an.Team.Val.Name.Val
+func AnnouncementLine(teamName, line string) string {
 	if teamName == "" {
 		teamName = "?"
 	}
-	line := an.Line.Val
 	if line == "" {
 		line = "?"
 	}
 	return "team announcement " + teamName + " — " + line
 }
 
+func announcementLineFromRawOrState(raw any, state, takenBy string) string {
+	if line := msgRawObjectFieldString(raw, "announcement", "line"); line != "" {
+		return line
+	}
+	if takenBy != "" {
+		return "taken by " + takenBy
+	}
+	if state == string(apiv3.AnnouncementStateActive) || state == string(apiv3.AnnouncementWireStateOpen) {
+		return "available"
+	}
+	return state
+}
+
 // take: volunteer for an announcement.
 func (g *Operations) take(a A, _ *string) (Output, error) {
-	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.String("message")+"/take", struct{}{})
+	r, raw, err := sendingMessagingTyped[apiv3.TakeAnnouncementResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/take", struct{}{})
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := decodeReply[takeResponse](rawResp)
-	if err != nil {
-		return Output{}, err
-	}
-	return Output{Text: TakenLine(a.String("message"), r), Raw: raw}, nil
+	line := announcementLineFromRawOrState(raw, string(r.Announcement.State), r.Announcement.TakenBy)
+	return Output{Text: TakenLine(a.String("message"), r, line), Raw: raw}, nil
 }
 
 // TakenLine: the output of `odea take` — the announcement, its thread
 // and, if the taking opened it, the 1-1 thread with the announcer.
-func TakenLine(m string, r takeResponse) string {
-	line := "ok announcement #" + m + " · " + AnnouncementLine(r.Announcement.Val) +
-		" · thread " + r.ThreadID.String()
-	if r.LiaisonThreadID.Truthy() {
-		line += " · 1-1 thread #" + r.LiaisonThreadID.String()
+func TakenLine(m string, r apiv3.TakeAnnouncementResponse, announcementLine string) string {
+	if announcementLine == "" {
+		announcementLine = announcementLineFromRawOrState(nil, string(r.Announcement.State), r.Announcement.TakenBy)
+	}
+	line := "ok announcement #" + m + " · " + AnnouncementLine(r.Announcement.Team.Name, announcementLine) +
+		" · thread " + strconv.FormatInt(r.ThreadID, 10)
+	if r.LiaisonThreadID != nil && *r.LiaisonThreadID != 0 {
+		line += " · 1-1 thread #" + strconv.FormatInt(*r.LiaisonThreadID, 10)
 	}
 	return line
 }
 
 // release: give back a taken announcement; it becomes available again.
 func (g *Operations) release(a A, _ *string) (Output, error) {
-	rawResp, err := g.callTyped("POST", "/api/v3/requests/"+a.String("message")+"/release", struct{}{})
+	r, raw, err := sendingMessagingTyped[apiv3.ReleaseAnnouncementResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/release", struct{}{})
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := decodeReply[releaseResponse](rawResp)
-	if err != nil {
-		return Output{}, err
-	}
-	return Output{Text: "ok announcement #" + a.String("message") + " released · " + AnnouncementLine(r.Announcement.Val), Raw: raw}, nil
+	annLine := announcementLineFromRawOrState(raw, string(r.Announcement.State), "")
+	return Output{Text: "ok announcement #" + a.String("message") + " released · " + AnnouncementLine(r.Announcement.Team.Name, annLine), Raw: raw}, nil
 }
