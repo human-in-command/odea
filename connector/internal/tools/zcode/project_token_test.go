@@ -82,4 +82,20 @@ func TestProjectTokenExchangeToleratesWrongTypedUnrelatedFields(t *testing.T) {
 	if err != nil || tok.Token != "tok-1" {
 		t.Fatalf("parseAccessToken = %+v, %v", tok, err)
 	}
+
+	locNull, err := parseCustomerInfo([]byte(`{"organizations":[
+		null,
+		{"organizationId":"org-2","organizationName":"other","projects":[
+			null,
+			{"projectId":"proj-2","projectName":"other"}
+		]}
+	]}`))
+	if err != nil || locNull.Organization != "org-2" || locNull.Project != "proj-2" {
+		t.Fatalf("parseCustomerInfo null entries = %+v, %v", locNull, err)
+	}
+
+	tokNullEnable, err := parseAccessToken([]byte(`{"enable":null,"accessToken":"tok-2"}`))
+	if err != nil || tokNullEnable.Token != "tok-2" {
+		t.Fatalf("parseAccessToken enable=null = %+v, %v", tokNullEnable, err)
+	}
 }

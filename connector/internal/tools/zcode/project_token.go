@@ -288,13 +288,12 @@ func parseCustomerInfo(data json.RawMessage) (projectLocation, error) {
 	}
 	var chosenOrg *orgEntry
 	for _, rawOrg := range info.Organizations {
-		var o orgEntry
-		if json.Unmarshal(rawOrg, &o) != nil {
+		var o *orgEntry
+		if json.Unmarshal(rawOrg, &o) != nil || o == nil {
 			continue
 		}
 		if chosenOrg == nil || strings.Contains(jsonString(o.OrganizationName), "默认机构") {
-			copyOrg := o
-			chosenOrg = &copyOrg
+			chosenOrg = o
 		}
 	}
 	if chosenOrg == nil {
@@ -302,13 +301,12 @@ func parseCustomerInfo(data json.RawMessage) (projectLocation, error) {
 	}
 	var chosenProj *projectEntry
 	for _, rawProj := range chosenOrg.Projects {
-		var p projectEntry
-		if json.Unmarshal(rawProj, &p) != nil {
+		var p *projectEntry
+		if json.Unmarshal(rawProj, &p) != nil || p == nil {
 			continue
 		}
 		if chosenProj == nil || strings.Contains(jsonString(p.ProjectName), "默认项目") {
-			copyProj := p
-			chosenProj = &copyProj
+			chosenProj = p
 		}
 	}
 	if chosenProj == nil {
@@ -419,8 +417,8 @@ func parseAccessToken(data json.RawMessage) (projectToken, error) {
 	if json.Unmarshal(data, &obj) != nil {
 		return projectToken{}, errors.New("access_tokens exchange: unexpected data")
 	}
-	var active bool
-	if json.Unmarshal(obj.Enable, &active) == nil && !active {
+	var active *bool
+	if json.Unmarshal(obj.Enable, &active) == nil && active != nil && !*active {
 		return projectToken{}, errors.New("project_token_disabled")
 	}
 	token := jsonString(obj.AccessToken)
