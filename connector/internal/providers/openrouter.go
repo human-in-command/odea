@@ -26,9 +26,9 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -47,7 +47,7 @@ var reFileRef = regexp.MustCompile(`^\{file:([^}]+)\}$`)
 
 // OpenRouter: the machine's OpenRouter account (OpenCode).
 type OpenRouter struct {
-	conf *pyjson.Object
+	conf *config.AccountConfig
 	home string
 	// fetch: the body of GET /api/v1/key (replaceable by tests).
 	fetch func(key string) ([]byte, error)
@@ -58,7 +58,7 @@ type OpenRouter struct {
 	err    error
 }
 
-func newOpenRouter(conf *pyjson.Object) *OpenRouter {
+func newOpenRouter(conf *config.AccountConfig) *OpenRouter {
 	return &OpenRouter{conf: conf, home: machine.PersonalFolder(), fetch: fetchOpenRouterKey}
 }
 
@@ -74,8 +74,8 @@ func (*OpenRouter) AllMeans() map[string]contract.Means {
 
 // keyFile: where the key lives ("": nowhere known).
 func (o *OpenRouter) keyFile() string {
-	if v := o.conf.Get("cle_fichier"); pyjson.Truthy(v) {
-		return machine.Expand(pyjson.Str(v))
+	if o.conf != nil && !o.conf.Disabled && o.conf.KeyFile != "" {
+		return machine.Expand(o.conf.KeyFile)
 	}
 	for _, name := range []string{"opencode.json", "opencode.jsonc"} {
 		b, err := os.ReadFile(filepath.Join(o.home, ".config", "opencode", name))

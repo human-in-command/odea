@@ -14,8 +14,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"odea/connector/internal/pyjson"
 )
 
 const (
@@ -61,25 +59,14 @@ type ProjectRead struct {
 // connector or tool configuration object, deduplicated and sorted.
 //
 // Opt-in semantics:
-//   - Key absent (or conf nil) -> returns nil (global MCP auditing disabled).
+//   - Key absent (nil pointer) -> returns nil (global MCP auditing disabled).
 //   - Key present, including empty `[]` -> returns a non-nil slice (global MCP
 //     auditing enabled; empty `[]` refuses every active global MCP server).
-func ReadAllowedGlobals(conf *pyjson.Object) []string {
-	if conf == nil || !conf.Has("allowed_global_mcps") {
+func ReadAllowedGlobals(allowed *[]string) []string {
+	if allowed == nil {
 		return nil
 	}
-	raw := pyjson.List(conf.Get("allowed_global_mcps"))
-	return MergeAllowedGlobals(toStrings(raw), []string{})
-}
-
-func toStrings(list []any) []string {
-	out := make([]string, 0, len(list))
-	for _, x := range list {
-		if s, ok := x.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
+	return MergeAllowedGlobals(*allowed, []string{})
 }
 
 // CloneAllowedGlobals copies an allowlist while preserving nil (opt-in

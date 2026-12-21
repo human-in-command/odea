@@ -22,7 +22,6 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/incidents"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/shim"
 	"odea/connector/internal/tools"
 )
@@ -72,7 +71,7 @@ func envoyerSignal(m contract.Machine, name string, sig map[string]any, timeout 
 
 // toolByName: the adapter whose ShortName() is `name` ("claude", "zcode"…).
 func toolByName(m contract.Machine, name string) contract.Tool {
-	for _, o := range tools.All(m, pyjson.New(), nil) {
+	for _, o := range tools.All(m, nil, nil) {
 		if o.ShortName() == name {
 			return o
 		}

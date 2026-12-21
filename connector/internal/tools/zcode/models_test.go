@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // The catalog only keeps the entitled providers, sorted, each with its models in
@@ -173,14 +173,14 @@ func TestModelsCatalogDefaultAndConf(t *testing.T) {
 		`{"account-provider:coding-plan:account:zai-individual-coding-plan:account:405a:api-key": "enc:v1:x.y.z"}`)
 	write(t, filepath.Join(home, ".zcode", "cli", "config.json"),
 		`{"model": "account:zai-individual-coding-plan/GLM-5.3"}`)
-	z := &ZCode{conf: pyjson.New()}
+	z := &ZCode{conf: &config.ToolConfig{}}
 	l := z.CatalogModels()
 	// the fake built-in (push_test.go) only carries GLM-5.3 on individual
 	if len(l) != 1 || l[0].ID != "account:zai-individual-coding-plan/GLM-5.3" || !l[0].Default {
 		t.Fatalf("défaut de la CLI marqué : %v", l)
 	}
 	// the tool config replaces everything
-	z.conf = pyjson.O("modeles", []any{"account:zai-team-coding-plan/GLM-5.3"})
+	z.conf = &config.ToolConfig{Models: []config.ModelConfig{{ID: "account:zai-team-coding-plan/GLM-5.3", Bare: true}}}
 	l = z.CatalogModels()
 	if len(l) != 1 || l[0].ID != "account:zai-team-coding-plan/GLM-5.3" || l[0].Default {
 		t.Fatalf("la config posée remplace le built-in : %v", l)

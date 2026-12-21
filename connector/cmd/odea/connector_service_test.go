@@ -8,9 +8,9 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/cmdusage"
+	"odea/connector/internal/config"
 	"odea/connector/internal/connector"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 type usageRoundTripFunc func(*http.Request) (*http.Response, error)
@@ -44,7 +44,7 @@ func TestCommandUsageAcceptedDecodeTolerance(t *testing.T) {
 	api.Transport = tr
 	defer func() { api.Transport = before }()
 
-	c := connector.New(pyjson.O("url", "memory://odea.invalid"), "tok", machine.LocalePath(), func(string) {})
+	c := connector.New(&config.MachineConfig{URL: "memory://odea.invalid"}, "tok", machine.LocalePath(), func(string) {})
 	col := newUsageCollector(c)
 	if err := col.Send([]cmdusage.Total{{Session: 1, Command: "threads", Outcome: "ok", Uses: 1}}); err != nil {
 		t.Fatalf("newUsageCollector Send: %v", err)

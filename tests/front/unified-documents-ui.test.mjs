@@ -27,7 +27,7 @@ import {
   isDefaultChoiceSet,
   viewerChoiceShortcut,
   viewerKeyStroke,
-} from '../../web/js/viewer-pure.js';
+} from '../../web/js/viewer/viewer-pure.js';
 import {
   DOC_FILTERS,
   CONTENT_TYPES,

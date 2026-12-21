@@ -4792,13 +4792,13 @@ export interface HumanSecretListResponse {
   items: HumanSecretListItem[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.incidentsAcceptedJSON */
+/** Go: odea/server/internal/adapters/httpapi/incidents.acceptedJSON */
 export interface IncidentsAcceptedJSON {
   accepted: number;
   incidents: DomainConnectorIncident[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.incidentsListJSON */
+/** Go: odea/server/internal/adapters/httpapi/incidents.listJSON */
 export interface IncidentsListJSON {
   incidents: DomainConnectorIncident[] | null;
 }

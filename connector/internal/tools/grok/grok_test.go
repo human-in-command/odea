@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -340,7 +340,7 @@ func (f *fakeTurn) Stop() error {
 // starter set per test (LaunchFile nil: Start is used).
 func newTestAgent() *Agent {
 	a := &Agent{
-		Core:       turnspine.NewCore[*conversation](Tool, nil, pyjson.New(), nil),
+		Core:       turnspine.NewCore[*conversation](Tool, nil, &config.ToolConfig{}, nil),
 		genUUID:    func() string { return testUUID },
 		readModels: readCLIModels,
 	}
@@ -731,7 +731,7 @@ func TestCatalogModelsCacheDroppedWhenHomeFilesChange(t *testing.T) {
 		name: "configured config.toml edited",
 		setup: func(t *testing.T, r *catalogRig) {
 			shared := filepath.Join(r.agent.Home, "shared-config.toml")
-			r.agent.Conf = pyjson.O("config", shared)
+			r.agent.Conf = &config.ToolConfig{Config: shared}
 			writeFileAt(t, shared, catalogConfigTOML, pinned)
 		},
 		change: func(t *testing.T, r *catalogRig) {

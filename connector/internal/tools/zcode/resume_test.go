@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // processMachine: the simulated machine, which states the identities it is
@@ -60,7 +60,7 @@ func resumeBench(t *testing.T) (*ZCode, *processMachine, string) {
 	}
 	z := &ZCode{gitRoot: fakeRepo, machine: mach, base: filepath.Join(d, "absente.sqlite"),
 		mailboxes: filepath.Join(d, "mailbox"), stateDir: filepath.Join(d, "etat"),
-		conf: pyjson.New(), metrics: map[string]datedMetric{},
+		conf: &config.ToolConfig{}, metrics: map[string]datedMetric{},
 		launchedList: map[string]*launchedConversation{}, Journal: func(string) {},
 		holding: holding{byFolder: map[string]*heldEngine{}}}
 	// A re-adopted turn monitor writes the state until its last line, sometimes after
@@ -128,7 +128,7 @@ func TestSetEngineRelayWithoutScope(t *testing.T) {
 // built here: its holding must know how to leave the service group.
 func TestNewPlugsOutsideService(t *testing.T) {
 	outsideDevMachine(t)
-	z := New(machine.LocalePath(), pyjson.New(), nil)
+	z := New(machine.LocalePath(), &config.ToolConfig{}, nil)
 	if z.holding.offService == nil {
 		t.Fatal("Nouveau branche machine.HorsDuService : sans lui, le relais " +
 			"ne se pose jamais (repli silencieux en tuyaux directs)")

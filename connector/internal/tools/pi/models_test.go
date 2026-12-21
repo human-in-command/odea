@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/config"
 	"odea/connector/internal/tools/opencode"
 	"odea/connector/internal/tools/turnspine"
 )
@@ -80,7 +80,7 @@ func TestParseModelsRecord(t *testing.T) {
 func testAgent(t *testing.T) *Agent {
 	t.Helper()
 	a := &Agent{
-		Core:        turnspine.NewCore[*conversation](Tool, nil, pyjson.New(), func(string) {}),
+		Core:        turnspine.NewCore[*conversation](Tool, nil, &config.ToolConfig{}, func(string) {}),
 		sessionsDir: t.TempDir(),
 	}
 	a.wire()

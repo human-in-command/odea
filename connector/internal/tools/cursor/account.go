@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
@@ -189,10 +190,10 @@ func outputPlain(bin, sub string) ([]byte, error) {
 
 // AccountBinary: the CLI resolved like that of the `cursor-agent` adapter
 // (`binaire` configuration, its known locations, the PATH); "" if absent.
-func AccountBinary(conf *pyjson.Object) string {
+func AccountBinary(conf *config.ToolConfig) string {
 	a := &Agent{Conf: conf, Goos: machine.LocalePath().Name(), Home: machine.PersonalFolder()}
 	if a.Conf == nil {
-		a.Conf = pyjson.New()
+		a.Conf = &config.ToolConfig{}
 	}
 	a.Candidates = func() []string {
 		c := agentCandidates(a.Goos, os.Getenv("LOCALAPPDATA"), a.Home)

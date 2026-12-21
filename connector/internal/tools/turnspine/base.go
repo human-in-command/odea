@@ -18,7 +18,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -114,10 +113,8 @@ func Convs[C Conv](m map[string]C) []C {
 // Binary: the tool's binary — the configured one (expanded) when it is a
 // regular file, else the first candidate that is one, "" if none.
 func Binary[C BaseConv](c *Core[C], configured string) string {
-	if configured == "" {
-		if v := c.Conf.Get("binaire"); pyjson.Truthy(v) {
-			configured = pyjson.Str(v)
-		}
+	if configured == "" && c.Conf != nil && !c.Conf.Disabled {
+		configured = c.Conf.Binary
 	}
 	if configured != "" {
 		return FirstFile([]string{machine.Expand(configured)})
@@ -128,22 +125,20 @@ func Binary[C BaseConv](c *Core[C], configured string) string {
 // ConfEnv: the machine configuration's `env` object as a map.
 func ConfEnv[C BaseConv](c *Core[C]) map[string]string {
 	out := map[string]string{}
-	eo := pyjson.Obj(c.Conf.Get("env"))
-	for _, k := range eo.Keys() {
-		out[k] = pyjson.Str(eo.Get(k))
+	if c.Conf != nil && !c.Conf.Disabled {
+		for k, v := range c.Conf.Env {
+			out[k] = v
+		}
 	}
 	return out
 }
 
 // ConfArgs: the machine configuration's `args` list.
 func ConfArgs[C BaseConv](c *Core[C]) []string {
-	var out []string
-	for _, x := range pyjson.List(c.Conf.Get("args")) {
-		if s, ok := x.(string); ok {
-			out = append(out, s)
-		}
+	if c.Conf == nil || c.Conf.Disabled || len(c.Conf.Args) == 0 {
+		return nil
 	}
-	return out
+	return append([]string(nil), c.Conf.Args...)
 }
 
 // TurnEnv: the turn's environment — the connector's, minus the discarded

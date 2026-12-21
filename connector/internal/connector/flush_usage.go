@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
 )
@@ -125,10 +126,14 @@ func servedSessions(raw []byte, r any) []ServedSession {
 // terminateAfterFlush stops a spawned session's process once its final usage
 // has been said (#675): after Terminate the conversation is ended and the
 // periodic round will not say the last turn's tokens.
-func (c *Connector) terminateAfterFlush(name string, t contract.Terminates, p, oc *pyjson.Object) (string, error) {
+func (c *Connector) terminateAfterFlush(name string, t contract.Terminates, p *pyjson.Object, oc *config.ToolConfig) (string, error) {
 	if key, sid, ok := flushTarget(p); ok {
 		c.FlushSessionUsage(name, key, sid)
 	}
-	return t.Terminate(map[string]any{"job": p.Get("job"), "binaire": oc.Get("binaire"),
+	var binary any // nil when no binary is configured
+	if oc.Binary != "" {
+		binary = oc.Binary
+	}
+	return t.Terminate(map[string]any{"job": p.Get("job"), "binaire": binary,
 		"session_key": p.Get("session_key"), "sans_session": p.Get("without_session")})
 }

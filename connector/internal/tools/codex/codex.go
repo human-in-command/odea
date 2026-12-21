@@ -34,10 +34,10 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/shared/toolcompat"
 )
@@ -61,7 +61,7 @@ type Codex struct {
 	contract.TurnReporter
 
 	machine   contract.Machine
-	conf      *pyjson.Object
+	conf      *config.ToolConfig
 	journal   func(string)
 	home      string // CODEX_HOME
 	mailboxes string // <etat>/codex
@@ -109,9 +109,9 @@ type Codex struct {
 
 // New: the adapter; `conf`: the `outils.codex` section of the machine
 // configuration (`binaire`, `home`), nil: nothing.
-func New(m contract.Machine, conf *pyjson.Object, journal func(string)) *Codex {
+func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Codex {
 	if conf == nil {
-		conf = pyjson.New()
+		conf = &config.ToolConfig{}
 	}
 	c := &Codex{machine: m, conf: conf, journal: journal, home: CodexFolder(conf),
 		mailboxes: filepath.Join(machine.Expand(state.StateDir()), "codex"), now: time.Now, pause: time.Sleep}
@@ -122,11 +122,9 @@ func New(m contract.Machine, conf *pyjson.Object, journal func(string)) *Codex {
 
 // CodexFolder: `home` from the configuration, otherwise CODEX_HOME, otherwise
 // ~/.codex.
-func CodexFolder(conf *pyjson.Object) string {
-	if conf != nil {
-		if v := conf.Get("home"); pyjson.Truthy(v) {
-			return machine.Expand(pyjson.Str(v))
-		}
+func CodexFolder(conf *config.ToolConfig) string {
+	if conf != nil && conf.Home != "" {
+		return machine.Expand(conf.Home)
 	}
 	if v := strings.TrimSpace(os.Getenv("CODEX_HOME")); v != "" {
 		return machine.Expand(v)
@@ -184,8 +182,8 @@ func (*Codex) IsProcess(argv []string) bool { return IsCodex(argv) }
 // Binary: `binaire` from the configuration, otherwise `codex` in the PATH
 // or at the known locations.
 func (c *Codex) Binary() string {
-	if b := c.conf.Get("binaire"); pyjson.Truthy(b) {
-		p := machine.Expand(pyjson.Str(b))
+	if c.conf.OrEmpty().Binary != "" {
+		p := machine.Expand(c.conf.OrEmpty().Binary)
 		if machine.IsRegularFile(p) {
 			return p
 		}

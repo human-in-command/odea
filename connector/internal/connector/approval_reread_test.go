@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"odea/connector/internal/api"
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
@@ -66,7 +67,7 @@ func approvalBench(t *testing.T, served func(folder string) any) (*Connector, *a
 	}
 	reads := servingConfig(t, func() any { return served(folder) })
 	o := &approvalTool{}
-	c := &Connector{Conf: pyjson.New(), Machine: machine.LocalePath(), Tools: []contract.Tool{o},
+	c := &Connector{Conf: &config.MachineConfig{}, Machine: machine.LocalePath(), Tools: []contract.Tool{o},
 		Journal: func(string) {}, token: "t", URL: "memory://odea.invalid",
 		choices:       ReadChoices(nil),
 		states:        map[string]string{o.Name(): "confirmed"},

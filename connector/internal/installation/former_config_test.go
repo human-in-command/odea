@@ -3,10 +3,10 @@ package installation
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"odea/connector/internal/config"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/update"
 )
 
@@ -18,28 +18,44 @@ const formerConfig = `{"url": "https://a", "outils": {"claude-code": {"binaire":
 
 const englishConfig = `{"url": "https://a", "tools": {"claude-code": {"binary": "/b", "repositories": {"depot": "/d"}, "models": [{"id": "m", "label": "M", "default": true, "window": 5}], "env": {"binaire": "kept"}}}, "accounts": {"zai": {"label": "Z", "zcode_credentials": "/v", "tools": ["zcode"]}}, "discovery": {"roots": ["/r"], "depth": 2}, "metrics": {"every_s": 60}, "delivery": false, "publication_key": "k", "quotas_every_s": 900}`
 
-func parsed(t *testing.T, raw string) *pyjson.Object {
-	v, err := pyjson.Load([]byte(raw))
+func TestConfigFileForms(t *testing.T) {
+	fromFormer, err := config.DecodeConfig([]byte(formerConfig))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pyjson.Obj(v)
-}
-
-func TestConfigFileForms(t *testing.T) {
-	former := pyjson.Dumps(parsed(t, formerConfig), -1)
-	if got := pyjson.Dumps(config.Internal(parsed(t, formerConfig)), -1); got != former {
-		t.Errorf("former file: %s", got)
+	fromEnglish, err := config.DecodeConfig([]byte(englishConfig))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := pyjson.Dumps(config.Internal(parsed(t, englishConfig)), -1); got != former {
-		t.Errorf("English file: %s", got)
+	if fromFormer.URL != fromEnglish.URL ||
+		fromFormer.PublicationKey != fromEnglish.PublicationKey ||
+		!reflect.DeepEqual(fromFormer.QuotasEveryS, fromEnglish.QuotasEveryS) ||
+		!reflect.DeepEqual(fromFormer.Delivery, fromEnglish.Delivery) ||
+		!reflect.DeepEqual(fromFormer.Discovery, fromEnglish.Discovery) ||
+		!reflect.DeepEqual(fromFormer.Metrics, fromEnglish.Metrics) ||
+		!reflect.DeepEqual(fromFormer.Tools, fromEnglish.Tools) ||
+		!reflect.DeepEqual(fromFormer.Accounts, fromEnglish.Accounts) {
+		t.Errorf("former and English configs decoded differently:\nformer:  %+v\nenglish: %+v", fromFormer, fromEnglish)
 	}
-	if got := pyjson.Dumps(config.FileForm(parsed(t, formerConfig)), -1); got != englishConfig {
-		t.Errorf("written: %s", got)
+	// Mutate URL to trigger canonical English encode, then verify English form.
+	fromFormer.URL = "https://b"
+	encoded, err := config.EncodeConfig(fromFormer)
+	if err != nil {
+		t.Fatal(err)
 	}
-	both := config.Internal(parsed(t, `{"outils": {"old": {}}, "tools": {"new": {}}}`))
-	if got := pyjson.Dumps(both, -1); got != `{"outils": {"new": {}}}` {
-		t.Errorf("both: %s", got)
+	re, err := config.DecodeConfig(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if re.ToolSection("claude-code").Env["binaire"] != "kept" {
+		t.Errorf("env key must not be translated: %+v", re.ToolSection("claude-code").Env)
+	}
+	both, err := config.DecodeConfig([]byte(`{"outils": {"old": {}}, "tools": {"new": {}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if both.ToolSection("old") != nil || both.ToolSection("new") == nil {
+		t.Errorf("both: %+v", both.Tools)
 	}
 }
 
@@ -53,7 +69,7 @@ func TestFormerConfigNotRewritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	conf, err := readConf(path)
-	if err != nil || !conf.Has("outils") {
+	if err != nil || conf.Tools == nil {
 		t.Fatalf("%v %v", conf, err)
 	}
 	if _, ok := update.KeysFromConfig(path)[""]; ok {

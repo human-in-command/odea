@@ -3,7 +3,7 @@ package contract
 import (
 	"strings"
 
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/config"
 )
 
 // SubCapabilities: optional, the sub-capabilities (`modes`) an adapter holds
@@ -62,33 +62,35 @@ func ToolSupportsParallelAccounts(t Tool) bool {
 const MaxModelWindow = 100_000_000
 
 // ConfModels: the catalogue set in the machine's configuration (the
-// tool's section, key "modeles") — the static fallback wanted by the user
-// ("at worst we will set it statically"): a bare string or a described entry
-// `{id, libelle?, defaut?, fenetre?}`, like the declaration on the server
+// tool's section, key "models" / "modeles") — the static fallback wanted by the
+// user ("at worst we will set it statically"): a bare string or a described
+// entry `{id, label?, default?, window?}`, like the declaration on the server
 // side (the window of the fallback can be set by hand). nil: nothing set
 // (the dynamic catalogue serves).
-func ConfModels(conf *pyjson.Object) []CatalogModel {
-	l := pyjson.List(conf.Get("modeles"))
-	if len(l) == 0 {
+func ConfModels(conf *config.ToolConfig) []CatalogModel {
+	if conf == nil || len(conf.Models) == 0 {
 		return nil
 	}
 	var out []CatalogModel
-	for _, x := range l {
-		if o := pyjson.Obj(x); o != nil {
-			if id := cleanModel(pyjson.Str(o.Get("id"))); id != "" {
-				window := 0
-				if n, ok := pyjson.Int(o.Get("fenetre")); ok && n >= 1 && n <= MaxModelWindow {
-					window = int(n)
-				}
-				out = append(out, CatalogModel{ID: id,
-					Label:   strings.TrimSpace(Truncate(pyjson.Str(o.Get("libelle")), MaxModelLabel)),
-					Default: pyjson.Truthy(o.Get("defaut")), Window: window})
-			}
+	for _, m := range conf.Models {
+		id := cleanModel(m.ID)
+		if id == "" {
 			continue
 		}
-		if id := cleanModel(pyjson.Str(x)); id != "" {
+		if m.Bare {
 			out = append(out, CatalogModel{ID: id})
+			continue
 		}
+		window := 0
+		if m.Window >= 1 && m.Window <= MaxModelWindow {
+			window = m.Window
+		}
+		out = append(out, CatalogModel{
+			ID:      id,
+			Label:   strings.TrimSpace(Truncate(m.Label, MaxModelLabel)),
+			Default: m.Default,
+			Window:  window,
+		})
 	}
 	return out
 }

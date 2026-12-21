@@ -15,7 +15,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // PrivacyRule describes a single required TOML setting in Grok Build's config.
@@ -103,8 +102,8 @@ func (a *Agent) grokHome() string {
 
 // configPath resolves the path to Grok Build's `config.toml` without writing it.
 func (a *Agent) configPath() string {
-	if v := a.Conf.Get("config"); pyjson.Truthy(v) {
-		return machine.Expand(pyjson.Str(v))
+	if a.Conf.Config != "" {
+		return machine.Expand(a.Conf.Config)
 	}
 	if home := a.grokHome(); home != "" {
 		return filepath.Join(home, "config.toml")

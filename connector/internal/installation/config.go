@@ -8,31 +8,31 @@ package installation
 import (
 	"errors"
 	"os"
+	"slices"
 	"strings"
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
-func readConf(path string) (*pyjson.Object, error) {
+func readConf(path string) (*config.MachineConfig, error) {
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return pyjson.New(), nil
+		return &config.MachineConfig{}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	v, err := pyjson.Load(b)
-	if err != nil || pyjson.Obj(v) == nil {
-		return nil, errors.New("JSON object expected")
-	}
-	return config.Internal(pyjson.Obj(v)), nil
+	return config.DecodeConfig(b)
 }
 
-func writeConf(path string, conf *pyjson.Object) error {
-	return machine.WriteAtomic(path, config.Encode(conf), 0o600)
+func writeConf(path string, conf *config.MachineConfig) error {
+	b, err := config.EncodeConfig(conf)
+	if err != nil {
+		return err
+	}
+	return machine.WriteAtomic(path, b, 0o600)
 }
 
 // SaveEnrollConfig persists the Odea server URL (and machine name when
@@ -46,12 +46,12 @@ func SaveEnrollConfig(configPath, url, machineName string) error {
 		return err
 	}
 	changed := false
-	if u := strings.TrimRight(strings.TrimSpace(url), "/"); u != "" && pyjson.Str(conf.Get("url")) != u {
-		conf.Set("url", u)
+	if u := strings.TrimRight(strings.TrimSpace(url), "/"); u != "" && conf.URL != u {
+		conf.URL = u
 		changed = true
 	}
-	if m := strings.TrimSpace(machineName); m != "" && pyjson.Str(conf.Get("machine")) != m {
-		conf.Set("machine", m)
+	if m := strings.TrimSpace(machineName); m != "" && conf.Machine != m {
+		conf.Machine = m
 		changed = true
 	}
 	if !changed && machine.IsRegularFile(configPath) {
@@ -60,44 +60,34 @@ func SaveEnrollConfig(configPath, url, machineName string) error {
 	return writeConf(configPath, conf)
 }
 
-// AddExclusions: `decouverte.exclusions` completed with the given paths
+// AddExclusions: `discovery.exclusions` completed with the given paths
 // (the default exclusions kept if the configuration had none). Returns true
 // if the configuration changed.
-func AddExclusions(conf *pyjson.Object, paths []string) bool {
-	if len(paths) == 0 {
+func AddExclusions(conf *config.MachineConfig, paths []string) bool {
+	if len(paths) == 0 || conf == nil {
 		return false
 	}
-	d := pyjson.Obj(conf.Get("decouverte"))
-	if b, ok := conf.Get("decouverte").(bool); ok && !b {
+	if conf.Discovery != nil && conf.Discovery.Disabled {
 		return false // discovery turned off: nothing to exclude
 	}
-	if d == nil {
-		d = pyjson.New()
+	if conf.Discovery == nil {
+		conf.Discovery = &config.DiscoveryConfig{}
 	}
-	var current []any
-	if l := pyjson.List(d.Get("exclusions")); d.Get("exclusions") != nil {
-		current = append(current, l...)
+	var current []string
+	if conf.Discovery.Exclusions != nil {
+		current = append(current, *conf.Discovery.Exclusions...)
 	} else {
-		for _, e := range machine.Exclusions {
-			current = append(current, e)
-		}
+		current = append(current, machine.Exclusions...)
 	}
 	change := false
 	for _, c := range paths {
-		already := false
-		for _, a := range current {
-			if s, _ := a.(string); s == c {
-				already = true
-			}
-		}
-		if !already {
+		if !slices.Contains(current, c) {
 			current = append(current, c)
 			change = true
 		}
 	}
 	if change {
-		d.Set("exclusions", current)
-		conf.Set("decouverte", d)
+		conf.Discovery.Exclusions = &current
 	}
 	return change
 }

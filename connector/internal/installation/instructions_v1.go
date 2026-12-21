@@ -18,13 +18,15 @@ package installation
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/connector"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/stale"
 )
 
@@ -53,20 +55,22 @@ func ListInstructions(repos []string, home string) []string {
 }
 
 // ExplicitRepositories: the repositories declared by hand
-// (`outils.<outil>.depots` of config.json) of the selected tools, existing,
-// real paths, without duplicate. They are the only ones a Windows machine
-// knows.
-func ExplicitRepositories(conf *pyjson.Object, retained map[string]bool) []string {
+// (`tools.<tool>.repositories` / `outils.<outil>.depots` of config.json) of the
+// selected tools, existing, real paths, without duplicate. They are the only
+// ones a Windows machine knows.
+func ExplicitRepositories(conf *config.MachineConfig, retained map[string]bool) []string {
 	var out []string
 	seenSet := map[string]bool{}
-	tools := pyjson.Obj(conf.Get("outils"))
-	for _, name := range tools.Keys() {
-		if !retained[name] {
+	if conf == nil {
+		return out
+	}
+	for _, name := range slices.Sorted(maps.Keys(conf.Tools)) {
+		tc := conf.Tools[name]
+		if !retained[name] || tc == nil {
 			continue
 		}
-		dep := pyjson.Obj(pyjson.Obj(tools.Get(name)).Get("depots"))
-		for _, k := range dep.Keys() {
-			real := machine.RealPath(machine.Expand(pyjson.Str(dep.Get(k))))
+		for _, repo := range slices.Sorted(maps.Keys(tc.Repositories)) {
+			real := machine.RealPath(machine.Expand(tc.Repositories[repo]))
 			if machine.IsDir(real) && !seenSet[real] {
 				seenSet[real] = true
 				out = append(out, real)

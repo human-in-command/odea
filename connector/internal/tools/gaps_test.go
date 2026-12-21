@@ -4,9 +4,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // all: the adapters, in a throwaway home directory (their state is never the
@@ -16,7 +16,7 @@ func all(t *testing.T) []contract.Tool {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_STATE_HOME", "")
-	return All(machine.LocalePath(), pyjson.New(), nil)
+	return All(machine.LocalePath(), &config.MachineConfig{}, nil)
 }
 
 // Each adapter that spawns declares what its tool says differently from Odea;

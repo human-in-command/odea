@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // recordedCall: one request the recording fake daemon received.
@@ -237,7 +237,7 @@ func TestCatalogFallsBackToLocalCache(t *testing.T) {
 		t.Fatalf("from the local cache:\n got %+v\nwant %+v", got, want)
 	}
 
-	c.conf = pyjson.O("modeles", []any{"conf-model"})
+	c.conf = &config.ToolConfig{Models: []config.ModelConfig{{ID: "conf-model", Bare: true}}}
 	got = c.CatalogModels()
 	want = []contract.CatalogModel{{ID: "conf-model"}}
 	if !reflect.DeepEqual(got, want) {
@@ -419,7 +419,7 @@ func TestEffortOnEveryTurn(t *testing.T) {
 	if err := os.WriteFile(exe, []byte("not run"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c.conf = pyjson.O("binaire", exe)
+	c.conf = &config.ToolConfig{Binary: exe}
 	c.WireApproval(func(string) bool { return true })
 	d := joinRecording(t, c, &calls, answer)
 

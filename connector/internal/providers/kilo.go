@@ -43,9 +43,9 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -59,7 +59,7 @@ const (
 
 // Kilo detects and optionally reads quotas for Kilo Gateway free accounts.
 type Kilo struct {
-	conf          *pyjson.Object
+	conf          *config.AccountConfig
 	home          string
 	dataHome      string
 	now           func() time.Time
@@ -81,7 +81,7 @@ type Kilo struct {
 	err    error
 }
 
-func newKilo(conf *pyjson.Object) *Kilo {
+func newKilo(conf *config.AccountConfig) *Kilo {
 	return &Kilo{
 		conf:          conf,
 		home:          machine.PersonalFolder(),
@@ -115,42 +115,34 @@ func (k *Kilo) clock() time.Time {
 }
 
 func (k *Kilo) disabled() bool {
-	if k.conf == nil || !k.conf.Has("enabled") {
+	if k.conf == nil {
 		return false
 	}
-	return !pyjson.Truthy(k.conf.Get("enabled"))
+	if k.conf.Disabled {
+		return true
+	}
+	return k.conf.Enabled != nil && !*k.conf.Enabled
 }
 
 func (k *Kilo) quotaURL() string {
-	if k.conf == nil {
+	if k.conf == nil || k.conf.Disabled {
 		return ""
 	}
-	if v := k.conf.Get("quota_url"); pyjson.Truthy(v) {
-		return strings.TrimSpace(pyjson.Str(v))
-	}
-	return ""
+	return strings.TrimSpace(k.conf.QuotaURL)
 }
 
 func (k *Kilo) label() string {
-	if k.conf != nil {
-		for _, key := range []string{"label", "libelle"} {
-			if v := k.conf.Get(key); pyjson.Truthy(v) {
-				if s := strings.TrimSpace(pyjson.Str(v)); s != "" {
-					return contract.Truncate(s, 100)
-				}
-			}
+	if k.conf != nil && !k.conf.Disabled {
+		if s := strings.TrimSpace(k.conf.Label); s != "" {
+			return contract.Truncate(s, 100)
 		}
 	}
 	return "Kilo Gateway"
 }
 
 func (k *Kilo) tools() []string {
-	if k.conf != nil {
-		for _, key := range []string{"tools", "outils"} {
-			if t := texts(k.conf.Get(key)); len(t) > 0 {
-				return t
-			}
-		}
+	if k.conf != nil && !k.conf.Disabled && len(k.conf.Tools) > 0 {
+		return append([]string(nil), k.conf.Tools...)
 	}
 	return []string{"opencode"}
 }
@@ -158,10 +150,10 @@ func (k *Kilo) tools() []string {
 // authPaths returns candidate locations of OpenCode's auth.json.
 func (k *Kilo) authPaths() []string {
 	var paths []string
-	if k.conf != nil {
-		for _, key := range []string{"auth_file", "identifiants"} {
-			if v := k.conf.Get(key); pyjson.Truthy(v) {
-				paths = append(paths, machine.Expand(pyjson.Str(v)))
+	if k.conf != nil && !k.conf.Disabled {
+		for _, s := range []string{k.conf.AuthFile, k.conf.Credentials} {
+			if s != "" {
+				paths = append(paths, machine.Expand(s))
 			}
 		}
 	}
@@ -180,10 +172,10 @@ func (k *Kilo) authPaths() []string {
 // keyFile returns the path to a key file configured in connector config or
 // OpenCode's config (`provider.kilo.options.apiKey: "{file:...}"`).
 func (k *Kilo) keyFile() string {
-	if k.conf != nil {
-		for _, key := range []string{"key_file", "cle_fichier", "token_file"} {
-			if v := k.conf.Get(key); pyjson.Truthy(v) {
-				return machine.Expand(pyjson.Str(v))
+	if k.conf != nil && !k.conf.Disabled {
+		for _, s := range []string{k.conf.KeyFile, k.conf.TokenFile} {
+			if s != "" {
+				return machine.Expand(s)
 			}
 		}
 	}
@@ -205,11 +197,9 @@ func (k *Kilo) keyFile() string {
 // readToken reads an optional Kilo API/OAuth token in memory without ever
 // logging or storing it in Conf.
 func (k *Kilo) readToken() string {
-	if k.conf != nil {
-		if v := k.conf.Get("env_var"); pyjson.Truthy(v) {
-			if key := cleanSecret(os.Getenv(strings.TrimSpace(pyjson.Str(v))), kiloMaxKeyLen); key != "" {
-				return key
-			}
+	if k.conf != nil && !k.conf.Disabled && k.conf.EnvVar != "" {
+		if key := cleanSecret(os.Getenv(strings.TrimSpace(k.conf.EnvVar)), kiloMaxKeyLen); key != "" {
+			return key
 		}
 	}
 	if p := k.keyFile(); p != "" {
@@ -315,7 +305,7 @@ func (k *Kilo) MachineAccounts() ([]contract.LocalAccount, error) {
 		return nil, nil
 	}
 	token := k.readToken()
-	configured := k.conf != nil
+	configured := k.conf != nil && !k.conf.Disabled
 	detected := configured || token != "" || k.authMentionsKilo() || k.configMentionsKilo() || k.cliHasFreeModels()
 	if !detected {
 		return nil, nil
@@ -337,17 +327,12 @@ func (k *Kilo) MachineAccounts() ([]contract.LocalAccount, error) {
 }
 
 func (k *Kilo) accountKey(token string) string {
-	if k.conf != nil {
-		for _, key := range []string{"account_key", "key"} {
-			if v := k.conf.Get(key); pyjson.Truthy(v) {
-				s := strings.TrimSpace(pyjson.Str(v))
-				if s != "" {
-					if !strings.Contains(s, ":") {
-						return kiloProvider + ":" + s
-					}
-					return s
-				}
+	if k.conf != nil && !k.conf.Disabled {
+		if s := strings.TrimSpace(k.conf.AccountKey); s != "" {
+			if !strings.Contains(s, ":") {
+				return kiloProvider + ":" + s
 			}
+			return s
 		}
 	}
 	if token != "" {

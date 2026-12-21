@@ -18,7 +18,7 @@ const D = await import(js('documents-pure.js'));
 const P = await import(js('attachments/attachments-pure.js'));
 const PT = await import(js('for-you-pure.js'));
 const T = await import(js('decks-pure.js'));
-const V = await import(js('viewer-pure.js'));
+const V = await import(js('viewer/viewer-pure.js'));
 
 const doc = (id, created_at, title = `doc ${id}`) => ({ id, title, created_at, author: { name: 'a' } });
 const pj = (id, created_at, type = 'image/png', nom = `p${id}.png`) => ({

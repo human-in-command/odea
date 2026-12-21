@@ -26,9 +26,9 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -41,7 +41,7 @@ var reInstallation = regexp.MustCompile(`^[0-9a-fA-F-]{8,64}$`)
 
 // Google: the machine's Antigravity account.
 type Google struct {
-	conf *pyjson.Object
+	conf *config.AccountConfig
 	home string
 	// fetchUsage: the output of `agy -p /usage` (replaceable by trials).
 	fetchUsage func(bin string) (string, error)
@@ -52,7 +52,7 @@ type Google struct {
 	err    error
 }
 
-func newGoogle(conf *pyjson.Object) *Google {
+func newGoogle(conf *config.AccountConfig) *Google {
 	return &Google{conf: conf, home: machine.PersonalFolder(), fetchUsage: agyUsage}
 }
 
@@ -68,11 +68,11 @@ func (*Google) AllMeans() map[string]contract.Means {
 
 func (g *Google) folder() string { return filepath.Join(g.home, ".gemini", "antigravity-cli") }
 
-// binary: the section's `binaire`, otherwise `~/.local/bin/agy`, otherwise
-// the PATH or the known locations.
+// binary: the section's `binary` / `binaire`, otherwise `~/.local/bin/agy`,
+// otherwise the PATH or the known locations.
 func (g *Google) binary() string {
-	if v := g.conf.Get("binaire"); pyjson.Truthy(v) {
-		if p := machine.Expand(pyjson.Str(v)); machine.IsRegularFile(p) {
+	if g.conf != nil && !g.conf.Disabled && g.conf.Binary != "" {
+		if p := machine.Expand(g.conf.Binary); machine.IsRegularFile(p) {
 			return p
 		}
 		return ""

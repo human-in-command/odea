@@ -56,7 +56,7 @@ const ServiceWait = 15 * time.Second
 // outils: the registered tool adapters (installation no longer names
 // `claude`/`zcode` — it loops over the registry and the optional
 // capabilities of each tool, `contrat.Hooks` first).
-func theTools(m contract.Machine) []contract.Tool { return tools.All(m, pyjson.New(), nil) }
+func theTools(m contract.Machine) []contract.Tool { return tools.All(m, nil, nil) }
 
 // installation: the state of a pass.
 type installation struct {
@@ -218,7 +218,7 @@ func (in *installation) address() string {
 		return strings.TrimRight(in.o.URL, "/")
 	}
 	if conf, err := readConf(in.c.Config); err == nil {
-		if u := pyjson.Str(conf.Get("url")); conf.Get("url") != nil && u != "" {
+		if u := strings.TrimSpace(conf.URL); u != "" {
 			return strings.TrimRight(u, "/")
 		}
 	}
@@ -262,11 +262,11 @@ func (in *installation) findToken() (string, *pyjson.Object, error) {
 }
 
 // localConf: config.json, otherwise empty.
-func (in *installation) localConf() *pyjson.Object {
+func (in *installation) localConf() *config.MachineConfig {
 	if machine.IsRegularFile(in.c.Config) {
 		if conf, err := readConf(in.c.Config); err == nil {
 			return conf
 		}
 	}
-	return pyjson.New()
+	return &config.MachineConfig{}
 }

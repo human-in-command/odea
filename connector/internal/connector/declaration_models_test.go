@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
@@ -56,7 +57,7 @@ func modelsBench(t *testing.T) *Connector {
 	writeBuiltin(t, filepath.Join(d, ".zcode", "cli", "config.json"),
 		`{"model": "account:zai-individual-coding-plan/GLM-5.3"}`)
 	m := machine.LocalePath()
-	c := &Connector{Conf: pyjson.New(), Machine: m,
+	c := &Connector{Conf: &config.MachineConfig{}, Machine: m,
 		Tools:   []contract.Tool{claude.New(m, nil, nil), zcode.New(m, nil, nil)},
 		Journal: func(string) {},
 		states:  map[string]string{claude.Tool: "confirmed", zcode.Tool: "confirmed"},

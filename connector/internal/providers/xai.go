@@ -28,9 +28,9 @@ import (
 	"slices"
 	"strings"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 const xaiMaxKeyLen = 256
@@ -39,12 +39,12 @@ var reXAISegment = regexp.MustCompile(`^[A-Za-z0-9._-]{1,80}$`)
 
 // XAI: the machine's xAI account (Grok Build).
 type XAI struct {
-	conf   *pyjson.Object
+	conf   *config.AccountConfig
 	home   string
 	getenv func(string) string
 }
 
-func newXAI(conf *pyjson.Object) *XAI {
+func newXAI(conf *config.AccountConfig) *XAI {
 	return &XAI{conf: conf, home: machine.PersonalFolder(), getenv: os.Getenv}
 }
 
@@ -60,10 +60,10 @@ func (*XAI) WhyNot() map[string]string {
 func (*XAI) AllMeans() map[string]contract.Means { return nil }
 
 // authPath: where Grok Build stores its OAuth/login credentials (`~/.grok/auth.json`,
-// `$GROK_HOME/auth.json`, or the section's `identifiants`).
+// `$GROK_HOME/auth.json`, or the section's `credentials` / `identifiants`).
 func (x *XAI) authPath() string {
-	if v := x.conf.Get("identifiants"); pyjson.Truthy(v) {
-		return machine.Expand(pyjson.Str(v))
+	if x.conf != nil && !x.conf.Disabled && x.conf.Credentials != "" {
+		return machine.Expand(x.conf.Credentials)
 	}
 	if x.getenv != nil {
 		if gh := strings.TrimSpace(x.getenv("GROK_HOME")); gh != "" {
@@ -76,10 +76,10 @@ func (x *XAI) authPath() string {
 	return filepath.Join(x.home, ".grok", "auth.json")
 }
 
-// keyFilePath: an optional file holding an xAI API key (`cle_fichier`).
+// keyFilePath: an optional file holding an xAI API key (`key_file` / `cle_fichier`).
 func (x *XAI) keyFilePath() string {
-	if v := x.conf.Get("cle_fichier"); pyjson.Truthy(v) {
-		return machine.Expand(pyjson.Str(v))
+	if x.conf != nil && !x.conf.Disabled && x.conf.KeyFile != "" {
+		return machine.Expand(x.conf.KeyFile)
 	}
 	return ""
 }
@@ -279,12 +279,12 @@ func (x *XAI) MachineAccounts() ([]contract.LocalAccount, error) {
 		return nil, nil
 	}
 	label := "xAI (Grok Build)"
-	if v := x.conf.Get("libelle"); pyjson.Truthy(v) {
-		label = contract.Truncate(pyjson.Str(v), 100)
+	if x.conf != nil && !x.conf.Disabled && x.conf.Label != "" {
+		label = contract.Truncate(x.conf.Label, 100)
 	}
 	tools := []string{"grok"}
-	if t := texts(x.conf.Get("outils")); len(t) > 0 {
-		tools = t
+	if x.conf != nil && !x.conf.Disabled && len(x.conf.Tools) > 0 {
+		tools = append([]string(nil), x.conf.Tools...)
 	}
 	return []contract.LocalAccount{{
 		Provider: "xai",

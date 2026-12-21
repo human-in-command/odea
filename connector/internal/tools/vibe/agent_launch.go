@@ -3,14 +3,15 @@ package vibe
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -30,28 +31,16 @@ func (a *Agent) chosenRepo(folder string) (mainTree, work string, err error) {
 
 func (a *Agent) confEnv() map[string]string {
 	out := map[string]string{}
-	eo := pyjson.Obj(a.conf.Get("env"))
-	for _, k := range eo.Keys() {
-		out[k] = pyjson.Str(eo.Get(k))
-	}
+	maps.Copy(out, a.conf.OrEmpty().Env)
 	return out
 }
 
 func (a *Agent) confArgs() []string {
-	var out []string
-	for _, x := range pyjson.List(a.conf.Get("args")) {
-		if s, ok := x.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
+	return slices.Clone(a.conf.OrEmpty().Args)
 }
 
 func (a *Agent) confMaxPrice() string {
-	if v := a.conf.Get("max_price"); pyjson.Truthy(v) {
-		return strings.TrimSpace(pyjson.Str(v))
-	}
-	return ""
+	return strings.TrimSpace(a.conf.OrEmpty().MaxPrice)
 }
 
 func (a *Agent) turnEnv(extra map[string]string, role string, sup [][2]string) []string {

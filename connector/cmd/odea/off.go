@@ -36,7 +36,7 @@ import (
 // otherwise. Serves as a fallback for `odea off`/`odea on` without
 // --session-key (formerly `$CLAUDE_CODE_SESSION_ID` hardcoded).
 func envHintKey(m contract.Machine) string {
-	for _, o := range tools.All(m, pyjson.New(), nil) {
+	for _, o := range tools.All(m, nil, nil) {
 		io, ok := o.(contract.IdentificationHints)
 		if !ok {
 			continue

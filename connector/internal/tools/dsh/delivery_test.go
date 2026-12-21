@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -22,10 +21,10 @@ func TestRunBatchSecondTurnRunsTheCheckedEnv(t *testing.T) {
 		t.Helper()
 		a, _ := newTestAgent(t)
 		a.WireAccountProvider(account)
-		confEnv := pyjson.New()
-		confEnv.Set("DEEPSEEK_BASE_URL", "http://local-endpoint/v1")
-		confEnv.Set("DEEPSEEK_API_KEY", "set")
-		a.Conf.Set("env", confEnv)
+		a.Conf.Env = map[string]string{
+			"DEEPSEEK_BASE_URL": "http://local-endpoint/v1",
+			"DEEPSEEK_API_KEY":  "set",
+		}
 		key := "dsh-1766000000-21"
 		repo := filepath.Join(a.Home, "repo")
 		c := testConv(key, repo)

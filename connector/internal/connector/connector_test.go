@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
@@ -68,15 +69,15 @@ func TestChoicesAndRules(t *testing.T) {
 	if Hide("anthropic:6bc3abcd:14a8efgh") != "anthropic:6bc3…:14a8…" || Hide("") != nil {
 		t.Error("masquer")
 	}
-	conf, _ := pyjson.Load([]byte(`{"outils": {"zcode": false}, "mesures": {"toutes_les_s": 2}}`))
-	if l := IgnoredSettings(pyjson.Obj(conf)); len(l) != 1 {
+	conf, _ := config.DecodeConfig([]byte(`{"outils": {"zcode": false}, "mesures": {"toutes_les_s": 2}}`))
+	if l := IgnoredSettings(conf); len(l) != 1 {
 		t.Errorf("%v", l)
 	}
-	if m := MetricsConf(pyjson.Obj(conf)); m == nil || *m != MinMetricsTickS {
+	if m := MetricsConf(conf); m == nil || *m != MinMetricsTickS {
 		t.Errorf("%v", m)
 	}
-	cut, _ := pyjson.Load([]byte(`{"mesures": false}`))
-	if MetricsConf(pyjson.Obj(cut)) != nil {
+	cut, _ := config.DecodeConfig([]byte(`{"mesures": false}`))
+	if MetricsConf(cut) != nil {
 		t.Error("mesures coupées")
 	}
 }
@@ -156,7 +157,7 @@ func TestLocalDetectionUsesEnglishKeys(t *testing.T) {
 		inst: &contract.Installation{Tool: "claude-code", Binary: "/usr/bin/claude", Version: "2.1.250"},
 	}
 	c := &Connector{
-		Conf:          pyjson.New(),
+		Conf:          &config.MachineConfig{},
 		Machine:       machine.LocalePath(),
 		Tools:         []contract.Tool{tool},
 		Providers:     []contract.Provider{keyedProvider{"k:1", "claude-code"}},

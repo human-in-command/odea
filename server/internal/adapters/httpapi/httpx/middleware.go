@@ -447,3 +447,18 @@ func normalizedRouteLabel(path string) string {
 		return "/*"
 	}
 }
+
+// RequireConnectorMachine extracts the authenticated machine actor from r, or
+// writes a 403 refusal and returns false.
+func RequireConnectorMachine(w http.ResponseWriter, r *http.Request, logger *slog.Logger) (domain.Actor, bool) {
+	actor, _ := ActorFromContext(r.Context())
+	if !actor.IsAuthenticated() || actor.MachineName == "" {
+		WriteError(w, r, logger, domain.Forbidden(
+			apiv3.CodeAccessDenied,
+			"A machine token is required for connector endpoints.",
+			"Authenticate with X-Odea-Token.",
+		))
+		return domain.Actor{}, false
+	}
+	return actor, true
+}

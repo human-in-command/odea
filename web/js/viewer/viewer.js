@@ -8,9 +8,9 @@
  * given to it.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { h, doSessionName, when } from './core/core.js';
-import { openDialog } from './core/dialog.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { h, doSessionName, when } from '../core/core.js';
+import { openDialog } from '../core/dialog.js';
 import { toggleZoom, counter, deckCounter, decision, distance, doubleTap, isInImage,
   mergeImages, indexById, caption, limitTo, margins, middle, pinch, answerPossible, sizeWithMargins,
   imageTitle, neighbor, wheelZoom, zoomAround, viewerKeyStroke } from './viewer-pure.js';

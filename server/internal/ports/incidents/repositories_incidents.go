@@ -1,4 +1,4 @@
-package ports
+package incidents
 
 import (
 	"context"

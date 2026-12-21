@@ -5,10 +5,10 @@
  * point (wheel, pinch, double tap), panning limited to the image, the decision of a swipe
  * gesture. Point coordinates are relative to the center of the view, except `isInImage`
  * (relative to its top-left corner). Image state: { z, x, y }, zoom and offset of its center
- * from the center of the view. Testable by node alone (tests/front/visionneuse.test.mjs).
+ * from the center of the view. Testable by node alone (tests/front/viewer/image-viewer-navigation-and-zoom.test.mjs).
  */
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 export const ZOOM_MAX = 6;
 /** The zoom of a double tap (or double click). */
 export const ZOOM_DOUBLE = 2.5;

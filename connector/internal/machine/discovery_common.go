@@ -1,81 +1,13 @@
 package machine
 
-// What repository discovery has in common between Unix (discovery.go) and
-// Windows (discovery_windows_pure.go): reading the configuration values, the
-// Python way, and naming repositories.
+// Naming repositories, shared between Unix (discovery.go) and Windows
+// (discovery_windows_pure.go).
 
 import (
-	"encoding/json"
 	"fmt"
-	"math"
 	"regexp"
-	"strconv"
 	"strings"
-
-	"odea/connector/internal/pyjson"
 )
-
-// iterate: `[str(x) for x in v]` (a list, or the characters of a text).
-func iterate(v any) []string {
-	switch x := v.(type) {
-	case []any:
-		out := make([]string, len(x))
-		for i, e := range x {
-			out[i] = pyjson.Str(e)
-		}
-		return out
-	case string:
-		out := []string{}
-		for _, r := range x {
-			out = append(out, string(r))
-		}
-		return out
-	case *pyjson.Object:
-		return x.Keys()
-	}
-	return nil
-}
-
-// pyInt follows `int(v)`: integer, truncated float, integer text, boolean.
-func pyInt(v any) (int, bool) {
-	switch x := v.(type) {
-	case bool:
-		if x {
-			return 1, true
-		}
-		return 0, true
-	case json.Number:
-		if n, err := strconv.Atoi(string(x)); err == nil {
-			return n, true
-		}
-		if f, err := x.Float64(); err == nil && !math.IsInf(f, 0) && !math.IsNaN(f) {
-			return int(f), true
-		}
-	case string:
-		if n, err := strconv.Atoi(strings.TrimSpace(strings.ReplaceAll(x, "_", ""))); err == nil {
-			return n, true
-		}
-	}
-	return 0, false
-}
-
-// pyFloat follows `float(v)`.
-func pyFloat(v any) (float64, bool) {
-	switch x := v.(type) {
-	case bool:
-		if x {
-			return 1, true
-		}
-		return 0, true
-	case json.Number:
-		f, err := x.Float64()
-		return f, err == nil
-	case string:
-		f, err := strconv.ParseFloat(strings.TrimSpace(x), 64)
-		return f, err == nil
-	}
-	return 0, false
-}
 
 var reUnclean = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 

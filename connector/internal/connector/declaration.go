@@ -4,6 +4,7 @@
 package connector
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -318,7 +319,7 @@ func (c *Connector) DeclarationBody() *pyjson.Object {
 			// sheet of one of its sessions shows (texts of the adapter).
 			gapList = gapsView(t)
 		}
-		perm := pyjson.Or(oc.Get("permission"), "bypassPermissions")
+		perm := cmp.Or(oc.Permission, "bypassPermissions")
 		entry := pyjson.O("tool", name, "version", v, "state", textOrNone(currentState),
 			"present", p, "missing", a)
 		if mk != nil && len(mk.Keys()) > 0 {

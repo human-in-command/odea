@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // Core: the shared agent core, embedded by an adapter's Agent.
@@ -31,7 +31,7 @@ type Core[C BaseConv] struct {
 	Number int
 
 	Machine     contract.Machine
-	Conf        *pyjson.Object
+	Conf        *config.ToolConfig
 	Goos        string
 	Home        string
 	TurnsFolder string
@@ -77,9 +77,9 @@ type Core[C BaseConv] struct {
 }
 
 // NewCore: a core with the maps and standard plumbing wired.
-func NewCore[C BaseConv](tool string, m contract.Machine, conf *pyjson.Object, journal func(string)) Core[C] {
+func NewCore[C BaseConv](tool string, m contract.Machine, conf *config.ToolConfig, journal func(string)) Core[C] {
 	if conf == nil {
-		conf = pyjson.New()
+		conf = &config.ToolConfig{}
 	}
 	goos := ""
 	if m != nil {

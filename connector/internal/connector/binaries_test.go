@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/config"
 )
 
 // A dummy home directory — Claude installed by nvm (a beta test case),
@@ -18,7 +18,7 @@ func testTools() []ExecutableTool {
 
 func TestRepairBinaryNotFound(t *testing.T) {
 	h := t.TempDir()
-	conf := pyjson.O("outils", pyjson.O("claude-code", pyjson.O("binaire", "/nulle/part/claude")))
+	conf := claudeBinary("/nulle/part/claude")
 	lines, change := RepairBinaries(conf, testTools(), h, func(string) string { return "" })
 	if change || len(lines) != 1 || !strings.Contains(lines[0], "not found") {
 		t.Fatalf("%v %v", lines, change)
@@ -59,13 +59,13 @@ func TestRepairWindowsBinaryNoFalseMissing(t *testing.T) {
 	if err := os.WriteFile(p, []byte("MZ"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	conf := pyjson.O("outils", pyjson.O("claude-code", pyjson.O("binaire", p)))
+	conf := claudeBinary(p)
 	if l, c := reparerBinaires(conf, testTools(), h, func(string) string { return p }, "windows"); c || len(l) != 0 {
 		t.Fatalf("existant : %v %v", l, c)
 	}
 	// The PATH returns the same path, spelled differently: not "disparu".
 	missing := filepath.Join(h, "Programs", "claude.exe")
-	conf = pyjson.O("outils", pyjson.O("claude-code", pyjson.O("binaire", missing)))
+	conf = claudeBinary(missing)
 	other := strings.ToUpper(missing)
 	if l, c := reparerBinaires(conf, testTools(), t.TempDir(), func(string) string { return other }, "windows"); c || len(l) != 0 {
 		t.Fatalf("même chemin par le PATH : %v %v", l, c)
@@ -75,4 +75,8 @@ func TestRepairWindowsBinaryNoFalseMissing(t *testing.T) {
 		!strings.Contains(l[0], "found in PATH at "+p) {
 		t.Fatalf("autre chemin : %v %v", l, c)
 	}
+}
+
+func claudeBinary(path string) *config.MachineConfig {
+	return &config.MachineConfig{Tools: map[string]*config.ToolConfig{"claude-code": {Binary: path}}}
 }

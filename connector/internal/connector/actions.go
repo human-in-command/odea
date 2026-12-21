@@ -6,11 +6,14 @@ package connector
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/incidents"
 	"odea/connector/internal/machine"
@@ -311,29 +314,17 @@ func (c *Connector) runBrowseAction(o contract.Tool, name string, p *pyjson.Obje
 	return res, nil
 }
 
-func launchOptionsFromConf(oc *pyjson.Object) (env map[string]string, args []string, rc bool, bin string, errRes *pyjson.Object) {
+func launchOptionsFromConf(oc *config.ToolConfig) (env map[string]string, args []string, rc bool, bin string, errRes *pyjson.Object) {
+	if oc.ArgsRejected() {
+		return nil, nil, false, "", result("rejected", "args: expected a list of strings")
+	}
 	env = map[string]string{}
-	eo := pyjson.Obj(oc.Get("env"))
-	for _, k := range eo.Keys() {
-		env[k] = pyjson.Str(eo.Get(k))
-	}
-	for _, x := range pyjson.List(oc.Get("args")) {
-		s, ok := x.(string)
-		if !ok {
-			return nil, nil, false, "", result("rejected", "args: expected a list of strings")
-		}
-		args = append(args, s)
-	}
+	maps.Copy(env, oc.Env)
 	// Remote Control is a choice of the machine (`remote_control` true
 	// in its configuration), no longer a default: it notifies the user's
 	// phone, and the wake-up does not need it.
-	if oc.Has("remote_control") {
-		rc = pyjson.Truthy(oc.Get("remote_control"))
-	}
-	if v := oc.Get("binaire"); v != nil {
-		bin = pyjson.Str(v)
-	}
-	return env, args, rc, bin, nil
+	rc = oc.RemoteControl != nil && *oc.RemoteControl
+	return env, slices.Clone(oc.Args), rc, oc.Binary, nil
 }
 
 func (c *Connector) validateLaunchModel(idStr, name, provider, model string, o contract.Tool) *pyjson.Object {
@@ -357,7 +348,7 @@ func (c *Connector) validateLaunchModel(idStr, name, provider, model string, o c
 	return nil
 }
 
-func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name string, e contract.State, oc *pyjson.Object, o contract.Tool, p *pyjson.Object) (*pyjson.Object, error) {
+func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p *pyjson.Object) (*pyjson.Object, error) {
 	path, refusal, err := c.launchFolder(name, e, p)
 	if refusal != nil || err != nil {
 		return refusal, err
@@ -470,7 +461,7 @@ func runEffortAction(name string, o contract.Tool, p *pyjson.Object) (*pyjson.Ob
 	return result("done", "effort "+level+" set on "+key+" (effective on next turn)"), nil
 }
 
-func (c *Connector) runTerminateAction(d decodedAction, idStr, name string, e contract.State, oc *pyjson.Object, o contract.Tool, p *pyjson.Object) (*pyjson.Object, error) {
+func (c *Connector) runTerminateAction(d decodedAction, idStr, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p *pyjson.Object) (*pyjson.Object, error) {
 	if pyjson.Str(p.Get("mode")) == ModeOutsideLaunch {
 		yes, _ := e.(contract.Yes)
 		return c.terminateOutsideLaunch(d.pyObject(), p, name, o, yes)

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"odea/connector/internal/api"
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
@@ -155,7 +156,7 @@ func TestHandleDecodedActionAndReportActionRoundTrip(t *testing.T) {
 		}, nil
 	}))
 	c := &Connector{
-		Conf:          pyjson.New(),
+		Conf:          &config.MachineConfig{},
 		Machine:       machine.LocalePath(),
 		Tools:         []contract.Tool{o},
 		Journal:       func(string) {},

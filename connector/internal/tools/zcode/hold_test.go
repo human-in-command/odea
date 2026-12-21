@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/config"
 )
 
 // fakeEngine: answers everything, emits the end of turn on send, counts everything.
@@ -160,7 +160,7 @@ func holdBench(t *testing.T, fake *fakeEngine) (*ZCode, *zcodeDelivery, *launche
 	t.Helper()
 	outsideDevMachine(t)
 	d := t.TempDir()
-	conf := pyjson.New()
+	conf := &config.ToolConfig{}
 	z := &ZCode{gitRoot: fakeRepo, checked: tickedProject, machine: &simulatedMachine{},
 		base: filepath.Join(d, "absente.sqlite"), mailboxes: filepath.Join(d, "mailbox"),
 		stateDir: filepath.Join(d, "etat"), conf: conf, metrics: map[string]datedMetric{},
@@ -313,7 +313,7 @@ func TestHoldEngineThatDoesNotStart(t *testing.T) {
 	startups := 0
 	z := &ZCode{gitRoot: fakeRepo, machine: &simulatedMachine{}, base: filepath.Join(d, "absente.sqlite"),
 		mailboxes: filepath.Join(d, "mailbox"), stateDir: filepath.Join(d, "etat"),
-		conf: pyjson.New(), metrics: map[string]datedMetric{},
+		conf: &config.ToolConfig{}, metrics: map[string]datedMetric{},
 		launchedList: map[string]*launchedConversation{}, Journal: j.write,
 		holding: holding{byFolder: map[string]*heldEngine{},
 			build: func(SentinelConfig) (EngineHold, error) {

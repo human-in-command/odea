@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/mcpconf"
-	"odea/connector/internal/pyjson"
 )
 
 // fakeKey: a test header value. It must never end up in `.cursor/mcp.json`,
@@ -142,7 +142,7 @@ func TestCursorLaunchRefusesUnauthorizedGlobalMCPAndHelperFailure(t *testing.T) 
 	declared := false
 	a := &Agent{
 		Machine:      &fakeMachine{name: "linux"},
-		Conf:         pyjson.New(),
+		Conf:         &config.ToolConfig{},
 		Goos:         "linux",
 		Home:         home,
 		cursorFolder: cursorDir,
@@ -231,7 +231,7 @@ func TestCursorResumeTurnFailsVisiblyOnHelperFailure(t *testing.T) {
 	started := false
 	a := &Agent{
 		Machine:      &fakeMachine{name: "linux"},
-		Conf:         pyjson.New(),
+		Conf:         &config.ToolConfig{},
 		Goos:         "linux",
 		Home:         home,
 		cursorFolder: cursorDir,

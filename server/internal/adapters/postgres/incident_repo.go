@@ -12,17 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	incidentports "odea/server/internal/ports/incidents"
 )
 
-// IncidentRepo implements ports.IncidentRepository backed by PostgreSQL.
+// IncidentRepo implements incidentports.IncidentRepository backed by PostgreSQL.
 type IncidentRepo struct {
 	pool *pgxpool.Pool
 }
 
 var (
-	_ ports.IncidentRepository              = (*IncidentRepo)(nil)
-	_ ports.SessionScopedIncidentRepository = (*IncidentRepo)(nil)
+	_ incidentports.IncidentRepository              = (*IncidentRepo)(nil)
+	_ incidentports.SessionScopedIncidentRepository = (*IncidentRepo)(nil)
 )
 
 // NewIncidentRepo constructs an IncidentRepo bound to pool.

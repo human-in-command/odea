@@ -4,15 +4,14 @@ package machine
 // disk, no git): compiled and tested everywhere.
 
 import (
-	"encoding/json"
 	"errors"
 	"reflect"
 	"sort"
 	"strings"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 const testProfile = `C:\Users\emma`
@@ -56,7 +55,7 @@ func TestUnderWindowsRoot(t *testing.T) {
 }
 
 func testRules() *contract.Rules {
-	return WindowsDiscoveryConf(pyjson.New(), testEnv(nil))
+	return WindowsDiscoveryConf(&config.MachineConfig{}, testEnv(nil))
 }
 
 func testEnv(exists map[string]bool) WindowsEnv {
@@ -106,18 +105,20 @@ func TestWindowsDiscoveryConfDefaults(t *testing.T) {
 		t.Errorf("exclusions : %v", r.Exclusions)
 	}
 	// C:\Sources missing: the profile alone.
-	r = WindowsDiscoveryConf(pyjson.New(), testEnv(map[string]bool{WindowsKey(testProfile): true}))
+	r = WindowsDiscoveryConf(&config.MachineConfig{}, testEnv(map[string]bool{WindowsKey(testProfile): true}))
 	if !reflect.DeepEqual(r.Roots, []string{testProfile}) {
 		t.Errorf("sans C:\\Sources : %v", r.Roots)
 	}
-	if WindowsDiscoveryConf(pyjson.O("decouverte", false), testEnv(nil)) != nil {
+	if WindowsDiscoveryConf(&config.MachineConfig{Discovery: &config.DiscoveryConfig{Disabled: true}}, testEnv(nil)) != nil {
 		t.Error(`"decouverte": false`)
 	}
 }
 
 func TestWindowsDiscoveryConfExtraRoots(t *testing.T) {
-	conf := pyjson.O("decouverte", pyjson.O("racines", []any{`D:\`, "E:/", `G:\`, `c:\sources`, "relatif", `~\Projets`},
-		"profondeur", json.Number("3")))
+	conf, err := config.DecodeConfig([]byte(`{"decouverte":{"racines":["D:\\","E:/","G:\\","c:\\sources","relatif","~\\Projets"],"profondeur":3}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
 	r := WindowsDiscoveryConf(conf, testEnv(nil))
 	expected := []string{testProfile, `C:\Sources`, `D:\`, `E:\`, testProfile + `\Projets`}
 	if !reflect.DeepEqual(r.Roots, expected) || r.DefaultRoots || r.Depth != 3 {

@@ -22,30 +22,27 @@ import (
 	"sort"
 	"strings"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
-// DiscoveryConf follows `conf_decouverte`: the `decouverte` section of the
-// configuration, completed with its defaults; nil if `"decouverte": false`.
-func DiscoveryConf(conf *pyjson.Object) *contract.Rules {
-	var raw any = pyjson.New()
-	if conf.Has("decouverte") {
-		raw = conf.Get("decouverte")
+// DiscoveryConf follows `conf_decouverte`: the `discovery` / `decouverte`
+// section of the configuration, completed with its defaults; nil if disabled.
+func DiscoveryConf(conf *config.MachineConfig) *contract.Rules {
+	var d *config.DiscoveryConfig
+	if conf != nil {
+		d = conf.Discovery
 	}
-	if b, ok := raw.(bool); ok && !b {
+	if d != nil && d.Disabled {
 		return nil
 	}
-	d := pyjson.Obj(raw)
 	if d == nil {
-		d = pyjson.New()
+		d = &config.DiscoveryConfig{}
 	}
-	fallback := !pyjson.Truthy(d.Get("racines"))
-	var sources []string
+	fallback := len(d.Roots) == 0
+	sources := d.Roots
 	if fallback {
 		sources = []string{PersonalFolder()}
-	} else {
-		sources = iterate(d.Get("racines"))
 	}
 	roots := []string{}
 	for _, r := range sources {
@@ -55,31 +52,28 @@ func DiscoveryConf(conf *pyjson.Object) *contract.Rules {
 		}
 	}
 	prof := Depth
-	if d.Has("profondeur") {
-		if n, ok := pyInt(d.Get("profondeur")); ok {
-			prof = n
-		}
+	if d.Depth != nil {
+		prof = *d.Depth
 	}
 	period := DiscoveryS
-	if v := d.Get("toutes_les_s"); pyjson.Truthy(v) {
-		if f, ok := pyFloat(v); ok {
-			period = f
-		}
+	if d.EveryS != nil && *d.EveryS != 0 {
+		period = *d.EveryS
 	}
 	excl := Exclusions
-	if d.Get("exclusions") != nil {
-		excl = iterate(d.Get("exclusions"))
+	if d.Exclusions != nil {
+		excl = *d.Exclusions
 	}
 	sessions := true
-	if d.Has("sessions") {
-		sessions = pyjson.Truthy(d.Get("sessions"))
+	if d.Sessions != nil {
+		sessions = *d.Sessions
 	}
+	hidden := d.Hidden != nil && *d.Hidden
 	return &contract.Rules{
 		Roots:        roots,
 		DefaultRoots: fallback,
 		Depth:        max(0, min(MaxDepth, prof)),
 		Exclusions:   append([]string(nil), excl...),
-		Hidden:       pyjson.Truthy(d.Get("caches")),
+		Hidden:       hidden,
 		Sessions:     sessions,
 		EveryS:       math.Max(MinDiscoveryS, period),
 	}

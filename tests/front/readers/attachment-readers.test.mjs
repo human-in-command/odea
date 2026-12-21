@@ -4,21 +4,21 @@
 // for OOXML .pptx and OpenDocument .odt/.odp). Without DOM or network.
 //
 // COMMAND (from the repository root):
-//   node tests/front/lecteurs-314.test.mjs
+//   node tests/front/readers/attachment-readers.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const dossier = '../../web/js/';
-const L = await import(fileURLToPath(new URL(dossier + 'readers-pure.js', import.meta.url)));
+const dir = '../../../web/js/readers/';
+const L = await import(fileURLToPath(new URL(dir + 'readers-pure.js', import.meta.url)));
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
+let n = 0; let failures = 0;
+function cas(name, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { failures += 1; console.error(`FAIL: ${name}\n  ${e.message}`); }
 }
 
-cas('détection des formats de pièces : bureautique, PDF, données, code, SVG et archives', () => {
+cas('attachment format detection: office, PDF, data, code, SVG, and archives', () => {
   assert.equal(L.detectAttachmentReader({ nom: 'spec.pdf', type: 'application/pdf' }).mode, 'pdf');
   assert.equal(L.detectAttachmentReader({ nom: 'contrat.docx', type: 'application/zip' }).mode, 'docx');
   assert.equal(L.detectAttachmentReader({ nom: 'budget.xlsx', type: 'application/zip' }).mode, 'tableur');
@@ -43,7 +43,7 @@ cas('détection des formats de pièces : bureautique, PDF, données, code, SVG e
   assert.equal(L.detectAttachmentReader({ nom: 'voix.mp3', type: 'audio/mpeg' }), null);
 });
 
-cas('tableur : lettres de colonnes, normalisation, filtrage et tri numérique français', () => {
+cas('spreadsheet: column letters, normalization, filtering, and French numeric sorting', () => {
   assert.equal(L.spreadsheetColumnName(0), 'A');
   assert.equal(L.spreadsheetColumnName(25), 'Z');
   assert.equal(L.spreadsheetColumnName(26), 'AA');
@@ -62,7 +62,7 @@ cas('tableur : lettres de colonnes, normalisation, filtrage et tri numérique fr
   assert.deepEqual(filtres.map((l) => l.cellules[0]), ['Caddy']);
 });
 
-cas('diff unifié : découpage par fichier, compteurs ajouts/retraits et numéros de lignes', () => {
+cas('unified diff: splitting by file, addition/deletion counts, and line numbers', () => {
   const patch = [
     'diff --git a/app.py b/app.py',
     '--- a/app.py',
@@ -80,7 +80,7 @@ cas('diff unifié : découpage par fichier, compteurs ajouts/retraits et numéro
   assert.equal(fs[0].retraits, 1);
 });
 
-cas('PowerPoint OOXML : ordre des slides, coordonnées EMU → %, paragraphes, images et notes', () => {
+cas('PowerPoint OOXML: slide order, EMU to % coordinates, paragraphs, images, and notes', () => {
   const presXml = `
     <p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
                     xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
@@ -123,7 +123,7 @@ cas('PowerPoint OOXML : ordre des slides, coordonnées EMU → %, paragraphes, i
   assert.equal(d.notes, 'Penser à citer Host');
 });
 
-cas('OpenDocument (.odt et .odp) : extraction des titres, paragraphes, listes et diapositives', () => {
+cas('OpenDocument (.odt and .odp): extracting headings, paragraphs, lists, and slides', () => {
   const odt = L.extractOdfModel('<office:document-content><office:body><office:text><text:h text:outline-level="1">Titre ODT</text:h><text:p>Bonjour Odea</text:p></office:text></office:body></office:document-content>');
   assert.equal(odt.type, 'texte');
   assert.equal(odt.blocs.length, 2);
@@ -134,5 +134,5 @@ cas('OpenDocument (.odt et .odp) : extraction des titres, paragraphes, listes et
   assert.equal(odp.pages[0].titre, 'Intro');
 });
 
-console.log(`${n - echecs}/${n} cas`);
-if (echecs) process.exit(1);
+console.log(`${n - failures}/${n} cases`);
+if (failures) process.exit(1);

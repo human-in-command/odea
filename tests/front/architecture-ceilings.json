@@ -71,7 +71,7 @@
     "people.js": 143,
     "plans-popover.js": 173,
     "plans.js": 146,
-    "readers-office.js": 183,
+    "readers/readers-office.js": 183,
     "repositories-cards.js": 308,
     "repositories-catalog.js": 392,
     "repositories-forms.js": 369,
@@ -86,8 +86,8 @@
     "thread-live.js": 325,
     "thread.js": 176,
     "tool-sheet.js": 134,
-    "viewer-deck-pane.js": 220,
-    "viewer.js": 379,
+    "viewer/viewer-deck-pane.js": 220,
+    "viewer/viewer.js": 379,
     "wakeups-ui.js": 353
   }
 }

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"odea/connector/internal/api"
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
@@ -47,51 +48,25 @@ var (
 )
 
 // All: the registered providers, in the order of the Python; `conf`: the
-// `comptes` section of the machine's configuration. `zcodeCredentials`:
+// machine configuration (accounts / comptes section). `zcodeCredentials`:
 // contract.CredentialsPath of the ZCode tool, resolved by the caller (this
 // avoids importing the ZCode adapter, and its whole SQLite dependency, for
 // this single constant); "" if the tool is not registered.
-func All(conf *pyjson.Object, zcodeCredentials string) []contract.Provider {
+func All(conf *config.MachineConfig, zcodeCredentials string) []contract.Provider {
 	return []contract.Provider{
-		&Anthropic{conf: section(conf, "anthropic")},
-		&Zai{conf: section(conf, "zai"), zcodeCredentials: zcodeCredentials},
-		newCursor(section(conf, "cursor")),
-		newGoogle(section(conf, "google")),
-		newOpenCodeZen(section(conf, "opencode")),
-		newOpenRouter(section(conf, "openrouter")),
-		newKilo(section(conf, "kilo")),
-		newRequesty(section(conf, "requesty")),
-		newLocalOpenAI(conf.Get("local")),
-		newMistral(section(conf, "mistral")),
-		newXAI(section(conf, "xai")),
-		newOpenAI(section(conf, "openai")),
+		&Anthropic{conf: conf.AccountSection("anthropic")},
+		&Zai{conf: conf.AccountSection("zai"), zcodeCredentials: zcodeCredentials},
+		newCursor(conf.AccountSection("cursor")),
+		newGoogle(conf.AccountSection("google")),
+		newOpenCodeZen(conf.AccountSection("opencode")),
+		newOpenRouter(conf.AccountSection("openrouter")),
+		newKilo(conf.AccountSection("kilo")),
+		newRequesty(conf.AccountSection("requesty")),
+		newLocalOpenAI(conf.AccountSection("local")),
+		newMistral(conf.AccountSection("mistral")),
+		newXAI(conf.AccountSection("xai")),
+		newOpenAI(conf.AccountSection("openai")),
 	}
-}
-
-// section follows `conf_fournisseur`: the account's section if it is an
-// object, otherwise nil (detection).
-func section(conf *pyjson.Object, name string) *pyjson.Object {
-	return pyjson.Obj(conf.Get(name))
-}
-
-// complete follows `_section`: the defaults, completed by the section.
-func complete(conf *pyjson.Object, fallbacks *pyjson.Object) *pyjson.Object {
-	out := pyjson.New()
-	for _, k := range fallbacks.Keys() {
-		out.Set(k, fallbacks.Get(k))
-	}
-	for _, k := range conf.Keys() {
-		out.Set(k, conf.Get(k))
-	}
-	return out
-}
-
-func texts(v any) []string {
-	var out []string
-	for _, x := range pyjson.List(v) {
-		out = append(out, pyjson.Str(x))
-	}
-	return out
 }
 
 // ZaiAccountID follows `id_compte_zai`: the key NAMES of ZCode's credentials
@@ -368,7 +343,7 @@ func confString(c contract.LocalAccount, key, fallback string) string {
 
 // Anthropic: the Claude subscription.
 type Anthropic struct {
-	conf *pyjson.Object
+	conf *config.AccountConfig
 	// SessionQuotas: optional status-line rate_limits source from the Claude
 	// adapter, used when DisableStoredLoginQuota is true.
 	SessionQuotas func() *contract.Quotas
@@ -396,24 +371,40 @@ func (a *Anthropic) AllMeans() map[string]contract.Means {
 		Via: "GET api.anthropic.com/api/oauth/usage (internal endpoint, 5h and 7d windows)", Reliability: contract.Observed}}
 }
 
-func (a *Anthropic) fallbacks() *pyjson.Object {
-	return pyjson.O("libelle", "Claude", "outils", []any{"claude-code"},
-		"identifiants", claude.Credentials, "config", claude.ConfigJSON)
-}
-
 // MachineAccounts: the subscription's account if Claude Code's credentials
 // file exists (its presence only), or if the configuration names it. When
 // DisableStoredLoginQuota is true, an identifiable ~/.claude.json account or a
 // recent status-line snapshot also surfaces the account.
 func (a *Anthropic) MachineAccounts() ([]contract.LocalAccount, error) {
-	cc := complete(a.conf, a.fallbacks())
-	configured := a.conf != nil
-	acc := contract.LocalAccount{
-		Provider: "anthropic", Label: contract.Truncate(pyjson.Str(cc.Get("libelle")), 100), Type: "subscription",
-		Tools: texts(cc.Get("outils")),
-		Conf:  map[string]any{"identifiants": cc.Get("identifiants"), "config": cc.Get("config"), "url": cc.Get("url")},
+	label, tools, creds, cfg, usageURL := "Claude", []string{"claude-code"}, claude.Credentials, claude.ConfigJSON, ""
+	configured := a.conf != nil && !a.conf.Disabled
+	if configured {
+		if a.conf.Label != "" {
+			label = a.conf.Label
+		}
+		if len(a.conf.Tools) > 0 {
+			tools = append([]string(nil), a.conf.Tools...)
+		}
+		if a.conf.Credentials != "" {
+			creds = a.conf.Credentials
+		}
+		if a.conf.Config != "" {
+			cfg = a.conf.Config
+		}
+		if a.conf.URL != "" {
+			usageURL = a.conf.URL
+		}
 	}
-	if !configured && !machine.IsRegularFile(machine.Expand(pyjson.Str(cc.Get("identifiants")))) {
+	accConf := map[string]any{"identifiants": creds, "config": cfg}
+	if usageURL != "" {
+		accConf["url"] = usageURL
+	}
+	acc := contract.LocalAccount{
+		Provider: "anthropic", Label: contract.Truncate(label, 100), Type: "subscription",
+		Tools: tools,
+		Conf:  accConf,
+	}
+	if !configured && !machine.IsRegularFile(machine.Expand(creds)) {
 		if !a.DisableStoredLoginQuota || (a.Identifier(acc) == "" && (a.SessionQuotas == nil || a.SessionQuotas() == nil)) {
 			return nil, nil
 		}

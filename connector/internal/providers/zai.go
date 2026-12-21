@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"odea/connector/internal/api"
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
@@ -18,10 +19,9 @@ import (
 // -- Z.ai -----------------------------------------------------------------
 
 // Zai: the GLM Coding Plan. `zcodeCredentials`: the default of
-// `identifiants_zcode` (ZCode's contract.CredentialsPath, resolved by
-// `All`).
+// `zcode_credentials` (ZCode's contract.CredentialsPath, resolved by `All`).
 type Zai struct {
-	conf             *pyjson.Object
+	conf             *config.AccountConfig
 	zcodeCredentials string
 }
 
@@ -36,24 +36,32 @@ func (*Zai) AllMeans() map[string]contract.Means {
 		Reliability: contract.Observed}}
 }
 
-func (z *Zai) fallbacks() *pyjson.Object {
-	return pyjson.O("libelle", "GLM Coding Plan", "outils", []any{"zcode"},
-		"identifiants_zcode", z.zcodeCredentials, "quota_url", ZaiQuota)
-}
-
 // MachineAccounts: the plan if ZCode's vault exists, or if the configuration
 // names it.
 func (z *Zai) MachineAccounts() ([]contract.LocalAccount, error) {
-	cc := complete(z.conf, z.fallbacks())
-	configured := z.conf != nil
-	vault := pyjson.Str(cc.Get("identifiants_zcode"))
+	label, tools, vault, quotaURL := "GLM Coding Plan", []string{"zcode"}, z.zcodeCredentials, ZaiQuota
+	configured := z.conf != nil && !z.conf.Disabled
+	if configured {
+		if z.conf.Label != "" {
+			label = z.conf.Label
+		}
+		if len(z.conf.Tools) > 0 {
+			tools = append([]string(nil), z.conf.Tools...)
+		}
+		if z.conf.ZCodeCredentials != "" {
+			vault = z.conf.ZCodeCredentials
+		}
+		if z.conf.QuotaURL != "" {
+			quotaURL = z.conf.QuotaURL
+		}
+	}
 	if _, err := os.Stat(machine.Expand(vault)); !configured && (vault == "" || err != nil) {
 		return nil, nil
 	}
 	return []contract.LocalAccount{{
-		Provider: "zai", Label: contract.Truncate(pyjson.Str(cc.Get("libelle")), 100), Type: "subscription",
-		Tools: texts(cc.Get("outils")),
-		Conf:  map[string]any{"identifiants_zcode": cc.Get("identifiants_zcode"), "quota_url": cc.Get("quota_url")},
+		Provider: "zai", Label: contract.Truncate(label, 100), Type: "subscription",
+		Tools: tools,
+		Conf:  map[string]any{"identifiants_zcode": vault, "quota_url": quotaURL},
 	}}, nil
 }
 

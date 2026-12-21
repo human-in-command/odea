@@ -12,9 +12,9 @@ import (
 	"os"
 	"path/filepath"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/toolcompat"
@@ -47,7 +47,7 @@ type Agent struct {
 }
 
 // New: creates the dsh adapter.
-func New(m contract.Machine, conf *pyjson.Object, journal func(string)) *Agent {
+func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
 	st := state.StateDir()
 	a := &Agent{
 		Core:        turnspine.NewCore[*conversation](Tool, m, conf, journal),

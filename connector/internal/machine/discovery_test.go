@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"testing"
 
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // Expected values recorded once with agora_machine.py.
@@ -60,8 +60,11 @@ func TestRealPathAndDiscovery(t *testing.T) {
 	if got := RealPath(filepath.Join(d, "projets/absent/../a/x")); got != filepath.Join(d, "projets/a/x") {
 		t.Errorf("non strict : %s", got)
 	}
-	conf, _ := pyjson.Load([]byte(`{"decouverte": {"racines": ["` + filepath.Join(d, "projets") + `", "/n/existe/pas"], "profondeur": "3"}}`))
-	r := DiscoveryConf(pyjson.Obj(conf))
+	conf, err := config.DecodeConfig([]byte(`{"decouverte": {"racines": ["` + filepath.Join(d, "projets") + `", "/n/existe/pas"], "profondeur": "3"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := DiscoveryConf(conf)
 	if r == nil || len(r.Roots) != 1 || r.Depth != 3 || r.DefaultRoots || r.EveryS != 60 || !r.Sessions {
 		t.Fatalf("%+v", r)
 	}
@@ -100,12 +103,19 @@ func TestRealPathAndDiscovery(t *testing.T) {
 	if _, err := ListDir("/etc", r, nil); err == nil {
 		t.Error("hors racines : refus attendu")
 	}
-	if DiscoveryConf(pyjson.Obj(mustCharger(`{"decouverte": false}`))) != nil {
+	if DiscoveryConf(mustDecodeConfig(t, `{"decouverte": false}`)) != nil {
 		t.Error("decouverte false")
 	}
 }
 
-func mustCharger(s string) any { v, _ := pyjson.Load([]byte(s)); return v }
+func mustDecodeConfig(t *testing.T, s string) *config.MachineConfig {
+	t.Helper()
+	cfg, err := config.DecodeConfig([]byte(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
 
 func TestExclusiveLock(t *testing.T) {
 	if runtime.GOOS != "linux" {
