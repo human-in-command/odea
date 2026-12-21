@@ -89,7 +89,7 @@ func builtinCatalog(builtinFile string, vault VaultPath) []contract.CatalogModel
 		vault = defaultVault
 	}
 	if raw, err := os.ReadFile(vault()); err == nil {
-		var vaultMap map[string]any
+		var vaultMap map[string]json.RawMessage
 		if json.Unmarshal(raw, &vaultMap) == nil {
 			for k := range vaultMap {
 				keys[k] = true
@@ -128,10 +128,11 @@ func settingsModel() string {
 	if err != nil {
 		return ""
 	}
-	var r map[string]any
+	var r struct {
+		Model string `json:"model"`
+	}
 	if json.Unmarshal(raw, &r) != nil {
 		return ""
 	}
-	m, _ := r["model"].(string)
-	return m
+	return r.Model
 }

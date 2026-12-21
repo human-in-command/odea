@@ -27,8 +27,6 @@ func (rt *Router) registerUIActionRoutes() {
 	rt.mux.HandleFunc("GET /api/v3/ui/launch", rt.handleUIGetLaunchOffers)
 	rt.mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/launch", rt.handleUIGetThreadLaunch)
 	rt.mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/launch", rt.handleUILaunchInThread)
-	rt.mux.HandleFunc("GET /api/v3/ui/candidates", rt.handleUICandidatesParity)
-	rt.mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/candidates", rt.handleUICandidatesParity)
 	rt.mux.HandleFunc("POST /api/v3/ui/sessions/terminate", rt.handleUITerminateSessionsBatch)
 	rt.mux.HandleFunc("POST /api/v3/ui/sessions/handoffs", rt.handleUIHandoffsBatch)
 	rt.mux.HandleFunc("GET /api/v3/ui/handoffs/{handoff_id}/handoff-note", rt.handleUIGetHandoffNote)

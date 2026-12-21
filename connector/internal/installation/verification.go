@@ -13,9 +13,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-
-	"odea/connector/internal/api"
-	"odea/shared/apiv3"
 )
 
 // The states of a checked name.
@@ -57,13 +54,6 @@ func NameOfRetired(name, merged string) string {
 // refused: whether this name cannot be enrolled with this code.
 func (v *NameCheck) refused() bool { return v.State == NameExists || v.State == NameRetired }
 
-func derefStr(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
 func buildNameCheck(name, servedMachine, state, mergedInto, linked string) (*NameCheck, bool) {
 	v := &NameCheck{Machine: name, State: NameUnverifiable}
 	if servedMachine != "" {
@@ -91,39 +81,37 @@ func buildNameCheck(name, servedMachine, state, mergedInto, linked string) (*Nam
 }
 
 // readVerification: the route's response, in words (pure).
-func readVerification(name string, status int, rep map[string]any) *NameCheck {
-	return readVerificationWithRefusal(name, status, rep, nil)
+func readVerification(name string, status int, raw []byte) *NameCheck {
+	return readVerificationReply(name, status, decodePostReply(status, raw))
 }
 
 func readVerificationReply(name string, status int, rep postReply) *NameCheck {
-	if status == http.StatusOK && len(rep.raw) > 0 {
-		var resp apiv3.InstallationVerifyResponse
-		if json.Unmarshal(rep.raw, &resp) == nil {
-			if checked, ok := buildNameCheck(name, field(rep.body, "machine"), string(resp.State), derefStr(resp.MergedInto), derefStr(resp.Linked)); ok {
-				return checked
-			}
-		}
+	var r struct {
+		Machine    json.RawMessage `json:"machine"`
+		State      json.RawMessage `json:"state"`
+		Linked     json.RawMessage `json:"linked"`
+		MergedInto json.RawMessage `json:"merged_into"`
+		Why        json.RawMessage `json:"why"`
+		WhatToDo   json.RawMessage `json:"what_to_do"`
 	}
-	return readVerificationWithRefusal(name, status, rep.body, rep.refusal)
-}
-
-func readVerificationWithRefusal(name string, status int, rep map[string]any, refusal *api.Refusal) *NameCheck {
-	v := &NameCheck{Machine: name, State: NameUnverifiable}
-	if m := field(rep, "machine"); m != "" {
-		v.Machine = m
-	}
+	_ = json.Unmarshal(rep.raw, &r)
+	servedMachine := decodeRawString(r.Machine)
 	if status == http.StatusOK {
-		if checked, ok := buildNameCheck(name, field(rep, "machine"), field(rep, "state"), field(rep, "merged_into"), field(rep, "linked")); ok {
+		if checked, ok := buildNameCheck(name, servedMachine, decodeRawString(r.State), decodeRawString(r.MergedInto), decodeRawString(r.Linked)); ok {
 			return checked
 		}
 	}
+	v := &NameCheck{Machine: name, State: NameUnverifiable}
+	if servedMachine != "" {
+		v.Machine = servedMachine
+	}
 	if status >= 400 && status < 500 && status != http.StatusNotFound {
-		w, q := field(rep, "why"), field(rep, "what_to_do")
-		if refusal != nil {
-			if rw := refusal.Why(); rw != "" {
+		w, q := decodeRawString(r.Why), decodeRawString(r.WhatToDo)
+		if rep.refusal != nil {
+			if rw := rep.refusal.Why(); rw != "" {
 				w = rw
 			}
-			if rq := refusal.WhatToDo(); rq != "" {
+			if rq := rep.refusal.WhatToDo(); rq != "" {
 				q = rq
 			}
 		}
@@ -139,14 +127,13 @@ func readVerificationWithRefusal(name string, status int, rep map[string]any, re
 	return v
 }
 
-func readVerificationRaw(name string, status int, raw []byte, rep map[string]any) *NameCheck {
-	return readVerificationReply(name, status, postReply{raw: raw, body: rep})
-}
-
 // CheckName: `POST /api/v3/enroll/installation/verify` (without a token,
 // nothing is consumed).
 func CheckName(url, code, name string) *NameCheck {
-	st, rep, err := post(url, "/api/v3/enroll/installation/verify", map[string]any{"code": code, "machine": name})
+	st, rep, err := post(url, "/api/v3/enroll/installation/verify", struct {
+		Code    string `json:"code"`
+		Machine string `json:"machine"`
+	}{Code: code, Machine: name})
 	if err != nil {
 		return &NameCheck{Machine: name, State: NameUnverifiable,
 			Message: "name cannot be checked: " + err.Error()}

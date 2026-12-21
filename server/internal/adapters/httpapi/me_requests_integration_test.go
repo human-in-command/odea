@@ -54,7 +54,7 @@ func TestMeRequestsIntegration(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-requests")
+	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-requests")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))

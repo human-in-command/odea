@@ -21,6 +21,7 @@ import (
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -175,7 +176,7 @@ type services struct {
 	auth          *authapp.Service
 	enrollment    *machinesapp.EnrollmentService
 	machines      *machinesapp.Service
-	sessions      *app.SessionService
+	sessions      *sessionapp.Service
 	messaging     *app.MessagingService
 	content       *app.ContentService
 	orchestration *app.OrchestrationService
@@ -216,7 +217,21 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		RepoApprovals: repos.machine,
 		AdminDetails:  repos.machine,
 	})
-	sessionSvc := app.NewSessionService(repos.txMgr, repos.session, st.ephemeral, clk, ServerVersion)
+	sessionSvc := sessionapp.NewService(repos.txMgr, sessionapp.Stores{
+		Lifecycle:    repos.session,
+		Queries:      repos.session,
+		News:         repos.session,
+		Welcome:      repos.session,
+		Activity:     repos.session,
+		Capabilities: repos.session,
+		Pulse:        repos.session,
+		Support:      repos.session,
+		UIList:       repos.session,
+		Usage:        repos.session,
+		UsageBatch:   repos.session,
+		AdminMeta:    repos.session,
+		ThreadZDR:    repos.session,
+	}, st.ephemeral, clk, ServerVersion)
 	messagingSvc := app.NewMessagingService(repos.txMgr, repos.messaging, repos.auth, st.eventBus, clk)
 	messagingSvc.SetConductRepository(repos.conduct)
 	messagingSvc.SetLogger(logger)

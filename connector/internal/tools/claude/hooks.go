@@ -110,20 +110,19 @@ func readStatusLine(path string) (hasField bool, cmd string, ok bool) {
 	if err != nil {
 		return false, "", false
 	}
-	v, err := pyjson.Load(b)
+	v, err := parseOrderedJSON(b)
 	if err != nil {
 		return false, "", false
 	}
-	r := pyjson.Obj(v)
-	if r == nil {
+	r, isObj := v.(*orderedObj)
+	if !isObj || r == nil {
 		return false, "", false
 	}
-	raw := r.Get("statusLine")
-	if raw == nil {
+	if !r.Has("statusLine") || r.Get("statusLine") == nil {
 		return false, "", true
 	}
-	cur := pyjson.Obj(raw)
-	if cur == nil {
+	cur, isCurObj := r.Get("statusLine").(*orderedObj)
+	if !isCurObj || cur == nil {
 		return true, "", true
 	}
 	c, _ := cur.Get("command").(string)
@@ -151,16 +150,16 @@ func syncStatusLine(path, wantCmd, backups string) error {
 	if err != nil {
 		return nil
 	}
-	v, err := pyjson.Load(b)
+	v, err := parseOrderedJSON(b)
 	if err != nil {
 		return nil
 	}
-	r := pyjson.Obj(v)
-	if r == nil {
+	r, isObj := v.(*orderedObj)
+	if !isObj || r == nil {
 		return nil
 	}
-	before := pyjson.Dumps(r, 2)
-	cur := pyjson.Obj(r.Get("statusLine"))
+	before := ClaudeJSON(r)
+	cur, _ := r.Get("statusLine").(*orderedObj)
 	if wantCmd == "" {
 		if cur != nil {
 			if cmd, _ := cur.Get("command").(string); hooks.IsOurs(cmd) {
@@ -168,11 +167,15 @@ func syncStatusLine(path, wantCmd, backups string) error {
 			}
 		}
 	} else {
-		if r.Get("statusLine") == nil || (cur != nil && hooks.IsOurs(pyjson.Str(cur.Get("command")))) {
-			r.Set("statusLine", pyjson.O("type", "command", "command", wantCmd))
+		curCmd, _ := cur.Get("command").(string)
+		if !r.Has("statusLine") || r.Get("statusLine") == nil || (cur != nil && hooks.IsOurs(curCmd)) {
+			sl := newOrderedObj()
+			sl.Set("type", "command")
+			sl.Set("command", wantCmd)
+			r.Set("statusLine", sl)
 		}
 	}
-	after := pyjson.Dumps(r, 2)
+	after := ClaudeJSON(r)
 	if after == before {
 		return nil
 	}

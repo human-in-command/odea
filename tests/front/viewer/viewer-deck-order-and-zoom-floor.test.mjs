@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 let T, V;
 try {
-  T = await import(js('decks-pure.js'));
+  T = await import(js('decks/decks-pure.js'));
   V = await import(js('viewer/viewer-pure.js'));
 } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 

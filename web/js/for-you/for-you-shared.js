@@ -48,6 +48,8 @@ export const ptState = {
   callbacks: {},        // wired by for-you.js to avoid cyclic imports across sub-modules
 };
 
+export const ptDone = ptState.done;
+
 /** Space badge for scoped "For You" cards (3B): resolved label or dashed "Tous"/"All". */
 export function forYouSpaceBadge(item) {
   const badge = spaceBadgeView(item, 'for-you', currentSpaces());

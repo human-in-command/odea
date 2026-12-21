@@ -2,6 +2,9 @@
 package operations
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -16,12 +19,141 @@ func isPositiveInt(v string) bool {
 	return err == nil && n >= 0
 }
 
-func stringArgs(a A) []string {
-	var out []string
-	for _, x := range pyjson.List(a.v("args")) {
-		out = append(out, s(x))
+func stringSliceArg(raw any) []string {
+	switch xs := raw.(type) {
+	case nil:
+		return nil
+	case []string:
+		out := make([]string, len(xs))
+		copy(out, xs)
+		return out
+	case []any:
+		out := make([]string, 0, len(xs))
+		for _, x := range xs {
+			out = append(out, argString(x))
+		}
+		return out
+	default:
+		return nil
 	}
-	return out
+}
+
+func argString(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return "None"
+	case string:
+		return x
+	case bool:
+		if x {
+			return "True"
+		}
+		return "False"
+	case int:
+		return strconv.Itoa(x)
+	case int64:
+		return strconv.FormatInt(x, 10)
+	case json.Number:
+		return string(x)
+	default:
+		return fmt.Sprint(x)
+	}
+}
+
+func int64Arg(v any) (int64, bool) {
+	switch x := v.(type) {
+	case int64:
+		return x, true
+	case int:
+		return int64(x), true
+	case json.Number:
+		raw := string(x)
+		if strings.ContainsAny(raw, ".eE") {
+			return 0, false
+		}
+		n, err := strconv.ParseInt(raw, 10, 64)
+		return n, err == nil
+	default:
+		return 0, false
+	}
+}
+
+func stringArgs(a A) []string { return stringSliceArg(a.v("args")) }
+
+func rawOrEmpty(r any) any {
+	if r == nil {
+		return json.RawMessage("{}")
+	}
+	return r
+}
+
+func decodeJSONValue(r any, dst any) error {
+	if r == nil {
+		return nil
+	}
+	raw, err := json.Marshal(r)
+	if err != nil {
+		return &OperationError{"AttributeError"}
+	}
+	b := bytes.TrimSpace(raw)
+	if len(b) == 0 || bytes.Equal(b, []byte("null")) || bytes.Equal(b, []byte("false")) ||
+		bytes.Equal(b, []byte("0")) || bytes.Equal(b, []byte(`""`)) || bytes.Equal(b, []byte("[]")) {
+		return nil
+	}
+	if b[0] != '{' {
+		return &OperationError{"AttributeError"}
+	}
+	if dst == nil {
+		return nil
+	}
+	return json.Unmarshal(b, dst)
+}
+
+// toPyJSON converts a typed request struct to *pyjson.Object at the boundary
+// with Operations.call / v3fake until the remaining operations packages are typed.
+func toPyJSON(v any) (any, error) {
+	if v == nil {
+		return nil, nil
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	return pyjson.Load(raw)
+}
+
+func toPyJSONObject(v any) *pyjson.Object {
+	loaded, err := toPyJSON(v)
+	if err != nil {
+		return nil
+	}
+	return pyjson.Obj(loaded)
+}
+
+func (g *Operations) getTyped(path string, dst any) (any, error) {
+	r, err := g.call("GET", path, nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := decodeJSONValue(r, dst); err != nil {
+		return nil, err
+	}
+	return rawOrEmpty(r), nil
+}
+
+func (g *Operations) sendTyped(method, path string, body any, dst any) (any, error) {
+	wireBody, err := toPyJSON(body)
+	if err != nil {
+		return nil, err
+	}
+	r, err := g.call(method, path, wireBody)
+	if err != nil {
+		return nil, err
+	}
+	if err := decodeJSONValue(r, dst); err != nil {
+		return nil, err
+	}
+	return rawOrEmpty(r), nil
 }
 
 func parseDocTarget(raw string) (deckID, blockRef string, err error) {
@@ -103,24 +235,31 @@ func (g *Operations) doc(a A, text *string) (Output, error) {
 	}
 }
 
-func docStateLabel(d *pyjson.Object) string {
-	st := s(pyjson.Or(d.Get("state"), ""))
-	if st == "" {
+func docStateLabel(d *deckPayload) string {
+	if d == nil {
 		return "ready"
 	}
-	return st
+	if st := d.State.String(); st != "" {
+		return st
+	}
+	return "ready"
 }
 
-func docNatureLabel(d *pyjson.Object) string {
-	if s(pyjson.Or(d.Get("nature"), "")) == "read" {
+func docNatureLabel(d *deckPayload) string {
+	if d != nil && d.Nature.String() == "read" {
 		return "to read"
 	}
 	return "to decide"
 }
 
-func docRoundLabel(d *pyjson.Object) string {
-	r, ok := pyjson.Int(d.Get("round"))
-	if !ok || r < 1 {
+func docRoundLabel(d *deckPayload) string {
+	var r int64
+	if d != nil {
+		if v, ok := d.Round.Int64(); ok && v >= 1 {
+			r = v
+		}
+	}
+	if r < 1 {
 		r = 1
 	}
 	return "round " + strconv.FormatInt(r, 10)

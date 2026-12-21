@@ -20,6 +20,18 @@ type OrchestrationMachineLookup interface {
 	ListMachines(ctx context.Context, ownerUserID int64, includeRetired bool) ([]domain.Machine, error)
 }
 
+// OrchestrationSessionStore is the narrow session persistence contract
+// owned by OrchestrationService.
+type OrchestrationSessionStore interface {
+	GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error)
+	FindActiveSessionByKey(ctx context.Context, machineID int64, sessionKey string) (domain.SessionDetail, error)
+	CloseSession(ctx context.Context, sessionID int64, reason domain.SessionEndReason, now time.Time) (domain.SessionDetail, error)
+	ReplaceHibernatedEndReason(ctx context.Context, sessionID int64, reason domain.SessionEndReason) error
+	PatchSession(ctx context.Context, sessionID int64, role *string, clearRole bool, now time.Time) (domain.SessionDetail, error)
+	UpdateSessionReasoning(ctx context.Context, sessionID int64, reasoning string, now time.Time) error
+	SetSessionTaskContract(ctx context.Context, sessionID int64, contractJSON []byte) error
+}
+
 // OrchestrationService implements use cases for session launches, connector
 // event-driven action delivery, handoffs, installations, quotas, credit
 // failover reporting, and model selection arbitration.
@@ -27,7 +39,7 @@ type OrchestrationService struct {
 	tx          ports.TxManager
 	repo        ports.OrchestrationRepository
 	machines    OrchestrationMachineLookup
-	sessions    ports.SessionRepository
+	sessions    OrchestrationSessionStore
 	messaging   *MessagingService
 	content     *ContentService
 	bus         ports.EventBus
@@ -100,7 +112,7 @@ func NewOrchestrationService(
 	tx ports.TxManager,
 	repo ports.OrchestrationRepository,
 	machines OrchestrationMachineLookup,
-	sessions ports.SessionRepository,
+	sessions OrchestrationSessionStore,
 	messaging *MessagingService,
 	bus ports.EventBus,
 	clk ports.Clock,

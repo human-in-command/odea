@@ -122,9 +122,9 @@ async function cas(nom, f) {
   try { await f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
 }
 
-const FICHIERS = ['/static/js/app.js', '/static/js/core/core.js', '/static/js/thread.js',
-  '/static/js/for-you/for-you.js', '/static/js/composer/composer.js', '/static/js/network.js',
-  '/static/js/documents.js', '/static/js/messages/messages.js', '/static/js/shell/theme.js',
+const FICHIERS = ['/static/js/app.js', '/static/js/core/core.js', '/static/js/threads/thread.js',
+  '/static/js/for-you/for-you.js', '/static/js/composer/composer.js', '/static/js/network/network.js',
+  '/static/js/documents/documents.js', '/static/js/messages/messages.js', '/static/js/shell/theme.js',
   '/static/js/messages/reactions.js'];
 const corpsNeufs = (suffixe) => Object.fromEntries(FICHIERS.map((c) => [c, c + ' ' + suffixe]));
 const cachePlein = (suffixe) => new Map(FICHIERS.map((c) => [c, reponse(c + ' ' + suffixe)]));

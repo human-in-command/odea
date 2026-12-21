@@ -16,9 +16,9 @@
 import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, navigate, doSessionName,
   now } from '../core/core.js';
 import { appEl, current, getCurrentUser } from '../shell/state.js';
-import { welcomeName } from '../newcomer-guide-pure.js';
+import { welcomeName } from '../threads/newcomer-guide-pure.js';
 import { createRereadGate } from '../core/change-pure.js';
-import { tracked } from '../thread.js';
+import { tracked } from '../threads/thread-cards.js';
 import { contextAlerts, ALERT_THRESHOLD } from '../sessions/sessions-pure.js';
 import { rememberRefs } from '../messages/messages.js';
 import { alertText } from '../admin/logins-pure.js';
@@ -31,12 +31,13 @@ import { t } from '../i18n/i18n.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
 import {
-  PT_STORE, ptState, ptRemaining, ptParts, updateForYouBadge, doIcon,
+  PT_STORE, ptState, ptDone, ptRemaining, ptParts, updateForYouBadge, doIcon,
   measuredSessionName, ageQuestion, shortAge, excerptAge, doQuestionAuthor, excerptAuthor,
   forYouTitle, heroSentence,
 } from './for-you-shared.js';
-import { newcomerGuide } from '../newcomer-guide.js';
-import { PROGRESS_CHECK, ptPost, ptQuestion, ptThreadsReplies } from './for-you-questions.js';
+import { ptPost } from './for-you-post.js';
+import { newcomerGuide } from '../threads/newcomer-guide.js';
+import { PROGRESS_CHECK, ptQuestion, ptThreadsReplies } from './for-you-questions.js';
 import { afterStack, drawStack } from './for-you-stack.js';
 import {
   ptAlertsContext, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
@@ -48,8 +49,7 @@ import {
 } from './for-you-governance.js';
 
 export let ptData = null;        // last successful read {questions, threads, badge}
-export let ptDone = ptState.done; // request_ids answered or closed here: no longer displayed in this session
-export { PROGRESS_CHECK, ptPost, ptQuestion, sessionsSilent };
+export { PROGRESS_CHECK, ptDone, ptPost, ptQuestion, sessionsSilent };
 
 /** Updates rendered space badges when /api/v3/ui/spaces finishes loading or language changes. */
 function refreshForYouSpaceBadges() {

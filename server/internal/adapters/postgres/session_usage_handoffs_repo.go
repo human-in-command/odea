@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
 // ListOwnerHandoffUsage lists the handoffs an owner requested in [since, until),
@@ -14,7 +14,7 @@ func (r *SessionRepo) ListOwnerHandoffUsage(
 	ctx context.Context,
 	ownerUserID int64,
 	since, until time.Time,
-) ([]ports.HandoffUsageRow, error) {
+) ([]sessionports.HandoffUsageRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT trigger_kind, state, COALESCE(end_mode, ''), requested_at, done_at
@@ -28,9 +28,9 @@ func (r *SessionRepo) ListOwnerHandoffUsage(
 		return nil, fmt.Errorf("list owner handoff usage: %w", err)
 	}
 	defer rows.Close()
-	out := make([]ports.HandoffUsageRow, 0)
+	out := make([]sessionports.HandoffUsageRow, 0)
 	for rows.Next() {
-		var row ports.HandoffUsageRow
+		var row sessionports.HandoffUsageRow
 		if err := rows.Scan(&row.TriggerKind, &row.State, &row.EndMode, &row.RequestedAt, &row.DoneAt); err != nil {
 			return nil, fmt.Errorf("scan owner handoff usage: %w", err)
 		}
@@ -45,7 +45,7 @@ func (r *SessionRepo) ListOwnerHandoffUsage(
 
 // ListOwnerUsageAccounts lists the owner's tool accounts with the last minute
 // of activity recorded on each, nil when it never worked.
-func (r *SessionRepo) ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]ports.UsageAccountRow, error) {
+func (r *SessionRepo) ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]sessionports.UsageAccountRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT ta.id, ta.provider, ta.label, ta.type,
@@ -67,9 +67,9 @@ func (r *SessionRepo) ListOwnerUsageAccounts(ctx context.Context, ownerUserID in
 		return nil, fmt.Errorf("list owner usage accounts: %w", err)
 	}
 	defer rows.Close()
-	out := make([]ports.UsageAccountRow, 0)
+	out := make([]sessionports.UsageAccountRow, 0)
 	for rows.Next() {
-		var row ports.UsageAccountRow
+		var row sessionports.UsageAccountRow
 		if err := rows.Scan(&row.ID, &row.Provider, &row.Label, &row.Type, &row.BillingTier, &row.BillingTierOverride, &row.LastActivityAt, &row.ActiveSeconds7d); err != nil {
 			return nil, fmt.Errorf("scan owner usage account: %w", err)
 		}

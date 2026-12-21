@@ -165,7 +165,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-lot2a")
+	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-lot2a")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)

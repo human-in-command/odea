@@ -23,7 +23,6 @@ import (
 	"odea/connector/internal/connector"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools"
 	"odea/connector/internal/version"
@@ -81,7 +80,7 @@ func (in *installation) legacyEnv() *LegacyEnv {
 			cfg, err := Configuration(in.url, token)
 			switch {
 			case err == nil:
-				return pyjson.Str(cfg.Get("machine")), TokenValid
+				return cfg.Machine, TokenValid
 			case TokenRefused(err):
 				return "", TokenRejected
 			}
@@ -89,7 +88,9 @@ func (in *installation) legacyEnv() *LegacyEnv {
 		},
 		Revoke: func(token string) error {
 			_, err := api.New(in.url, token).Do("POST", "/api/v3/connector/revoke",
-				map[string]any{"reason": "legacy installation removed by odea install"}, "")
+				struct {
+					Reason string `json:"reason"`
+				}{Reason: "legacy installation removed by odea install"}, "")
 			return err
 		}}
 	for _, o := range theTools(in.o.Computer) {
@@ -148,10 +149,10 @@ func Install(o Options) int {
 	}
 	in.token = token
 	if cfg != nil {
-		in.name = pyjson.Str(cfg.Get("machine"))
-		in.choices = connector.ReadChoices(cfg)
-		if key, _ := cfg.Get("publication_key").(string); strings.TrimSpace(key) != "" {
-			in.publicationKey = strings.TrimSpace(key)
+		in.name = cfg.Machine
+		in.choices = connector.ReadChoices(&cfg.ConnectorConfigResponse)
+		if key := strings.TrimSpace(cfg.PublicationKey); key != "" {
+			in.publicationKey = key
 		}
 	}
 
@@ -240,7 +241,7 @@ func (in *installation) account() string {
 
 // findToken: the token of ~/.odea/token (or legacy ~/.odea/jeton) if it is valid, and the
 // configuration Odea serves with it.
-func (in *installation) findToken() (string, *pyjson.Object, error) {
+func (in *installation) findToken() (string, *ConfigView, error) {
 	tokPath := in.c.ExistingToken()
 	j := ReadToken(tokPath)
 	if j == "" {

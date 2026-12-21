@@ -10,14 +10,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.WelcomeRepository = (*SessionRepo)(nil)
+var _ sessionports.WelcomeRepository = (*SessionRepo)(nil)
 
-func (r *SessionRepo) GetWelcomeSessionExtras(ctx context.Context, sessionID int64) (ports.WelcomeSessionExtras, error) {
+func (r *SessionRepo) GetWelcomeSessionExtras(ctx context.Context, sessionID int64) (sessionports.WelcomeSessionExtras, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.WelcomeSessionExtras
+	var out sessionports.WelcomeSessionExtras
 	err := q.QueryRow(ctx, `
 		SELECT s.relaunch_of,
 		       prev.code,
@@ -57,9 +57,9 @@ func (r *SessionRepo) GetWelcomeSessionExtras(ctx context.Context, sessionID int
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.WelcomeSessionExtras{}, domain.ErrNotFound
+			return sessionports.WelcomeSessionExtras{}, domain.ErrNotFound
 		}
-		return ports.WelcomeSessionExtras{}, fmt.Errorf("welcome session extras %d: %w", sessionID, err)
+		return sessionports.WelcomeSessionExtras{}, fmt.Errorf("welcome session extras %d: %w", sessionID, err)
 	}
 	return out, nil
 }
@@ -84,10 +84,10 @@ func (r *SessionRepo) GetInstallationCapabilities(ctx context.Context, machineID
 	return raw, nil
 }
 
-func (r *SessionRepo) GetAttachedLaunchAction(ctx context.Context, sessionID, agentID int64) (*ports.WelcomeLaunchAction, error) {
+func (r *SessionRepo) GetAttachedLaunchAction(ctx context.Context, sessionID, agentID int64) (*sessionports.WelcomeLaunchAction, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
-		out           ports.WelcomeLaunchAction
+		out           sessionports.WelcomeLaunchAction
 		originSubject *string
 	)
 	err := q.QueryRow(ctx, `
@@ -159,7 +159,7 @@ func (r *SessionRepo) ListAcceptedInvitations(ctx context.Context, sessionID int
 	return out, nil
 }
 
-func (r *SessionRepo) ListWelcomeOpenThreads(ctx context.Context, agentID, sessionID int64, limit int, briefExclude map[int64]int64) ([]ports.WelcomeOpenThreadRow, error) {
+func (r *SessionRepo) ListWelcomeOpenThreads(ctx context.Context, agentID, sessionID int64, limit int, briefExclude map[int64]int64) ([]sessionports.WelcomeOpenThreadRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	if limit <= 0 {
 		limit = domain.WelcomeScanThreads
@@ -222,7 +222,7 @@ func (r *SessionRepo) ListWelcomeOpenThreads(ctx context.Context, agentID, sessi
 	defer rows.Close()
 
 	type threadMeta struct {
-		row            ports.WelcomeOpenThreadRow
+		row            sessionports.WelcomeOpenThreadRow
 		goalReviewedAt *time.Time
 		createdAt      time.Time
 		readsFrom      int64
@@ -246,7 +246,7 @@ func (r *SessionRepo) ListWelcomeOpenThreads(ctx context.Context, agentID, sessi
 		return nil, fmt.Errorf("iterate welcome open threads: %w", err)
 	}
 
-	out := make([]ports.WelcomeOpenThreadRow, 0, len(list))
+	out := make([]sessionports.WelcomeOpenThreadRow, 0, len(list))
 	for _, m := range list {
 		var excludeID *int64
 		if briefExclude != nil {

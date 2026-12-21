@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 
 	"github.com/jackc/pgx/v5"
 )
 
-var _ ports.AgentNewsRepository = (*SessionRepo)(nil)
+var _ sessionports.AgentNewsRepository = (*SessionRepo)(nil)
 
 // ClaimAgentNews: the row is locked only when something is pending; of two
 // concurrent calls, the second finds the condition false once it gets the lock.

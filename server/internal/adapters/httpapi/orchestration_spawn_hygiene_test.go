@@ -60,7 +60,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(tx, sessRepo, eph, clk, "test-2d")
+	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-2d")
 	msgSvc := app.NewMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := app.NewOrchestrationService(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)

@@ -71,7 +71,7 @@ func TestInvitationWithoutEmailFlow(t *testing.T) {
 		RepoApprovals: machineRepo,
 		AdminDetails:  machineRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
@@ -325,7 +325,7 @@ func TestTeamExplicitInvitationAndSafeDeletion(t *testing.T) {
 		RepoApprovals: machineRepo,
 		AdminDetails:  machineRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
+	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)

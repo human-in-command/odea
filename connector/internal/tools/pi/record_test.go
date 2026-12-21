@@ -30,7 +30,7 @@ func TestOldStateFileRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var before, after []map[string]any
+	var before, after []conversation
 	if err := json.Unmarshal(raw, &before); err != nil {
 		t.Fatal(err)
 	}

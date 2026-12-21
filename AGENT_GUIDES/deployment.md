@@ -73,7 +73,7 @@ Five things must work after every upgrade, whatever else is broken:
 | Step | Code that carries it |
 |---|---|
 | 1. The person opens Odea and signs in | `web/index.html`, `web/pwa/sw.js`, `web/js/app-auth.js`; `server/internal/app/auth_*.go`, `passkeys.go` |
-| 2. They write in a thread, the agent receives it, and its answer is displayed | `server/internal/app/messaging_*.go`, `server/internal/adapters/httpapi/httpx/sse.go`, `handleUIEvents` in `server/internal/adapters/httpapi/handlers_sessions.go`; `connector/internal/delivery/`, `tools/*/delivery.go`; `web/js/thread*.js` |
+| 2. They write in a thread, the agent receives it, and its answer is displayed | `server/internal/app/messaging_*.go`, `server/internal/adapters/httpapi/httpx/sse.go`, `handleUIEvents` in `server/internal/adapters/httpapi/ui_event_publish.go`; `connector/internal/delivery/`, `tools/*/delivery.go`; `web/js/threads/thread*.js` |
 | 3. An agent asks a question, the person answers, the agent receives the choice | the same, plus `server/internal/adapters/httpapi/for_you_*.go` and `web/js/for-you*.js` |
 | 4. A session starts in a repository at the requested level, reads its brief and answers | `server/internal/app/orchestration_*.go`, `connector/internal/connector/`, `connector/internal/tools/*/launch.go` |
 | 5. An idle session wakes up, and a handoff keeps its threads | `server/internal/app/handoff_*.go`, `messaging_wakeups.go`; `connector/internal/delivery/wakeup.go` |

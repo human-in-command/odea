@@ -239,7 +239,7 @@ func (r *lot1aMsgRepo) CreateMessage(_ context.Context, m domain.Message) (domai
 }
 
 type lot1aSessionRepo struct {
-	ports.SessionRepository
+	OrchestrationSessionStore
 	sessions map[int64]domain.SessionDetail
 	closed   map[int64]apiv3.SessionEndReason
 }

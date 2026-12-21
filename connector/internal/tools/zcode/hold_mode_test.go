@@ -5,6 +5,7 @@ package zcode
 // FAKE engine.
 
 import (
+	"encoding/json"
 	"testing"
 )
 
@@ -18,8 +19,13 @@ func TestResumeSetsConversationMode(t *testing.T) {
 	fake.mu.Lock()
 	sm := fake.params["session/setMode"]
 	fake.mu.Unlock()
-	if len(sm) != 1 || sm[0]["sessionId"] != "sess_tenue" || sm[0]["mode"] != "yolo" {
+	if len(sm) != 1 {
 		t.Fatalf("la reprise repose le mode : %v", sm)
+	}
+	var got sessionModeParams
+	_ = json.Unmarshal(sm[0], &got)
+	if got.SessionID != "sess_tenue" || got.Mode != "yolo" {
+		t.Fatalf("la reprise repose le mode : %+v", got)
 	}
 }
 

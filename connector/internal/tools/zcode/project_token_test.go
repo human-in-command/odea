@@ -36,9 +36,9 @@ func TestVaultAccountAuthenticationPlanKey(t *testing.T) {
 	if err := os.WriteFile(path, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	auth, err := vaultAccountAuthentication(path, "https://injoignable.test", map[string]any{})
-	if err != nil || auth["apiKey"] != "cle-plan-factice" || len(auth) != 1 {
-		t.Fatalf("clé de plan : %v %v", auth, err)
+	auth, err := vaultAccountAuthentication(path, "https://injoignable.test", authRequestParams{})
+	if err != nil || auth.APIKey != "cle-plan-factice" || auth.APIKeyID != "" || auth.AccountScope != "" {
+		t.Fatalf("clé de plan : %+v %v", auth, err)
 	}
 }
 
@@ -48,12 +48,54 @@ func TestVaultAccountAuthenticationEmpty(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := vaultAccountAuthentication(path, "https://injoignable.test", map[string]any{
-		"providerId": "account:zai-individual-coding-plan"})
+	_, err := vaultAccountAuthentication(path, "https://injoignable.test", authRequestParams{
+		ProviderID: "account:zai-individual-coding-plan"})
 	if !errors.Is(err, zcodevault.ErrNoPlanKey) || !errors.Is(err, zcodevault.ErrNoEntry) {
 		t.Fatalf("coffre vide : les deux absences doivent se voir, %v", err)
 	}
 	if !strings.Contains(err.Error(), "no Z.ai plan key or OAuth entry") {
 		t.Fatalf("message distinct attendu, %v", err)
+	}
+}
+
+func TestProjectTokenExchangeToleratesWrongTypedUnrelatedFields(t *testing.T) {
+	loc, err := parseCustomerInfo([]byte(`{"organizations":[
+		{"organizationId":123,"organizationName":456,"projects":[]},
+		{"organizationId":"org-1","organizationName":"默认机构","projects":[
+			{"projectId":99,"projectName":77},
+			{"projectId":"proj-1","projectName":"默认项目"}
+		]}
+	]}`))
+	if err != nil || loc.Organization != "org-1" || loc.Project != "proj-1" {
+		t.Fatalf("parseCustomerInfo = %+v, %v", loc, err)
+	}
+
+	keyID, found, err := findProjectAPIKey([]byte(`[
+		{"name":123,"apiKey":456},
+		{"name":"zcode-api-key","apiKey":"key-1"}
+	]`))
+	if err != nil || !found || keyID != "key-1" {
+		t.Fatalf("findProjectAPIKey = %q, %v, %v", keyID, found, err)
+	}
+
+	tok, err := parseAccessToken([]byte(`{"enable":true,"accessToken":"tok-1","expiresIn":"not-a-number","expiresAt":null}`))
+	if err != nil || tok.Token != "tok-1" {
+		t.Fatalf("parseAccessToken = %+v, %v", tok, err)
+	}
+
+	locNull, err := parseCustomerInfo([]byte(`{"organizations":[
+		null,
+		{"organizationId":"org-2","organizationName":"other","projects":[
+			null,
+			{"projectId":"proj-2","projectName":"other"}
+		]}
+	]}`))
+	if err != nil || locNull.Organization != "org-2" || locNull.Project != "proj-2" {
+		t.Fatalf("parseCustomerInfo null entries = %+v, %v", locNull, err)
+	}
+
+	tokNullEnable, err := parseAccessToken([]byte(`{"enable":null,"accessToken":"tok-2"}`))
+	if err != nil || tokNullEnable.Token != "tok-2" {
+		t.Fatalf("parseAccessToken enable=null = %+v, %v", tokNullEnable, err)
 	}
 }

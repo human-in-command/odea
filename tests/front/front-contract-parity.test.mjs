@@ -68,7 +68,7 @@ test('reactions.js matches both evt-waiting_turn and evt-attente_tour system pil
 
 test('the Network scene handles both guest and invite agent types', () => {
   // the electrons (cut out of network-scene.js) hold the guest agent type test
-  const src = ['network-scene.js', 'network-electrons.js']
+  const src = ['network/network-scene.js', 'network/network-electrons.js']
     .map((rel) => fs.readFileSync(path.join(STATIC_JS, rel), 'utf8')).join('\n');
   assert.match(src, /t === 'guest' \|\| t === 'invite'/);
 });

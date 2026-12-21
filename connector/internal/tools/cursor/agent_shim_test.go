@@ -1,6 +1,7 @@
 package cursor
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -8,7 +9,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -161,7 +161,7 @@ func TestAgentShim(t *testing.T) {
 		return strings.TrimSpace(output.String())
 	}
 	svc := &fakeService{response: map[string]any{"messages": "hello", "hand": "h1"}}
-	if out := run(svc, turnKeyVar+"=cursor-1-1"); pyjson.Str(mustObject(t, out).Get("additional_context")) != "hello" {
+	if out := run(svc, turnKeyVar+"=cursor-1-1"); mustAgentHookOutput(t, out).AdditionalContext != "hello" {
 		t.Fatalf("output %q", out)
 	}
 	if len(svc.sentOnes) != 2 || svc.sentOnes[0].Name != "" || svc.sentOnes[1].Name != "h1" || svc.commands[0] != contract.SignalCursorShim || svc.sentOnes[0].Key != "cursor-1-1" ||
@@ -182,13 +182,13 @@ func TestAgentShim(t *testing.T) {
 	}
 }
 
-func mustObject(t *testing.T, s string) *pyjson.Object {
+func mustAgentHookOutput(t *testing.T, s string) agentHookOutput {
 	t.Helper()
-	v, err := pyjson.Load([]byte(s))
-	if err != nil || pyjson.Obj(v) == nil {
-		t.Fatalf("%q is not an object (%v)", s, err)
+	var out agentHookOutput
+	if err := json.Unmarshal([]byte(s), &out); err != nil {
+		t.Fatalf("%q is not valid JSON (%v)", s, err)
 	}
-	return pyjson.Obj(v)
+	return out
 }
 
 // The two tools share one file: confirming or removing one leaves the other's

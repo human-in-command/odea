@@ -12,7 +12,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
 )
 
@@ -51,7 +51,6 @@ func (rt *Router) registerOrchestrationRoutes() {
 	rt.mux.HandleFunc("DELETE /api/v3/connector/sessions/{session_id}/delivery", rt.handleConnectorReleaseDelivery)
 	rt.mux.HandleFunc("POST /api/v3/connector/sessions/{session_id}/pending", rt.handleConnectorPending)
 	rt.mux.HandleFunc("POST /api/v3/connector/sessions/{session_id}/pending/{line_id}/delivered", rt.handleConnectorPendingDelivered)
-	rt.mux.HandleFunc("GET /api/v3/connector/sessions/{session_id}/welcome", rt.handleSessionWelcome)
 	rt.mux.HandleFunc("PUT /api/v3/connector/sessions/{session_id}/welcome", rt.handlePutServedWelcome)
 	rt.mux.HandleFunc("PUT /api/v3/connector/choices", rt.handleConnectorChoices)
 	rt.mux.HandleFunc("POST /api/v3/ui/permissions/{id}/answer", rt.handleDecidePermission)
@@ -460,7 +459,7 @@ func (rt *Router) fullInstruction(ctx context.Context, a domain.Action, params m
 }
 
 // launchInstruction rebuilds the whole brief of the launch a session answers.
-func (rt *Router) launchInstruction(ctx context.Context, l ports.WelcomeLaunchAction) string {
+func (rt *Router) launchInstruction(ctx context.Context, l sessionports.WelcomeLaunchAction) string {
 	params, ok := decodeJSONObjectMap(l.Parameters)
 	if !ok {
 		return ""

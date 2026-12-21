@@ -87,8 +87,14 @@ func newEndBench(t *testing.T) *endBench {
 // session: a registry entry (procStart = registryStart) and the process alive
 // at this pid (start realStart).
 func (b *endBench) session(pid int, key, cwd, registryStart, realStart, entrypoint string) {
-	e := map[string]any{"pid": pid, "sessionId": key, "cwd": cwd, "procStart": registryStart,
-		"entrypoint": entrypoint, "kind": "interactive"}
+	e := struct {
+		PID        int    `json:"pid"`
+		SessionID  string `json:"sessionId"`
+		Cwd        string `json:"cwd"`
+		ProcStart  string `json:"procStart"`
+		Entrypoint string `json:"entrypoint"`
+		Kind       string `json:"kind"`
+	}{PID: pid, SessionID: key, Cwd: cwd, ProcStart: registryStart, Entrypoint: entrypoint, Kind: "interactive"}
 	bytesList, _ := json.Marshal(e)
 	if err := os.WriteFile(filepath.Join(b.c.root, "sessions", strconv.Itoa(pid)+".json"), bytesList, 0o600); err != nil {
 		b.t.Fatal(err)

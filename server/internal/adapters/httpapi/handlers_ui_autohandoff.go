@@ -9,7 +9,7 @@ import (
 	"odea/server/internal/ports"
 )
 
-func (rt *Router) buildAutoHandoffPayload(ctx context.Context, userID int64) (*autoHandoffSettingsResponse, error) {
+func (rt *Router) buildAutoHandoffPayload(ctx context.Context, userID int64) (*httpx.AutoHandoffSettingsResponse, error) {
 	active := false
 	threshold := domain.DefaultAutoSuccessorThreshold
 	onUnavailable := false
@@ -38,7 +38,7 @@ func (rt *Router) buildAutoHandoffPayload(ctx context.Context, userID int64) (*a
 		todayCount = st.Today
 	}
 
-	return &autoHandoffSettingsResponse{
+	return &httpx.AutoHandoffSettingsResponse{
 		Active:                        active,
 		Threshold:                     threshold,
 		OnUnavailable:                 onUnavailable,

@@ -97,5 +97,5 @@ node tests/front/theme.test.mjs
 node tests/front/theme.test.mjs --rapport
 
 # Cohérence des jetons --scene-* avec le repli de la vue Réseau :
-node tests/front/reseau-palette.test.mjs
+node tests/front/network/network-palette.test.mjs
 ```
