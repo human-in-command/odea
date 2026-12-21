@@ -248,8 +248,7 @@ export function ptQuestion(q, settings = {}) {
 }
 
 // A single subscriber for all cards (they are often replaced): a created, set or deleted
-// preset redraws those on screen. Set at the first card, never at load: this module is in an
-// import loop with composer.js.
+// preset redraws those on screen. Set lazily at the first card rather than at module load.
 let trackedPresets = false;
 function followPresets() {
   if (trackedPresets) return;
