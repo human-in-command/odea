@@ -47,7 +47,8 @@ function environnement({ version, contenus = {}, horsLigne = false, feuilles = [
 
   async function fetch(entree) {
     const brut = typeof entree === 'string' ? entree : entree.url;
-    const chemin = brut.startsWith(ORIGINE) ? brut.slice(ORIGINE.length) : brut;
+    const url = new URL(brut, ORIGINE);
+    const chemin = url.origin === ORIGINE ? `${url.pathname}${url.search}${url.hash}` : brut;
     if (chemin === '/api/v3/ui/version') {
       if (coupe) throw new Error('réseau indisponible');
       versionsLues.push(versionCourante);

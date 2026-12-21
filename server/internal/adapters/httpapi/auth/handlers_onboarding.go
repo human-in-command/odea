@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -78,25 +79,44 @@ func onboardingTargetFilenameWithPrefix(prefix, target string) string {
 	return prefix + target
 }
 
-func onboardingBaseURL(r *http.Request) (string, error) {
+func firstForwardedValue(raw string) string {
+	v := strings.TrimSpace(raw)
+	if first, _, ok := strings.Cut(v, ","); ok {
+		return strings.TrimSpace(first)
+	}
+	return v
+}
+
+func onboardingFallbackBase(r *http.Request) string {
+	if r != nil && r.TLS != nil {
+		return "https://localhost"
+	}
+	if httpx.IsTrustedProxyPeer(r) && strings.EqualFold(firstForwardedValue(r.Header.Get("X-Forwarded-Proto")), "https") {
+		return "https://localhost"
+	}
+	return "http://localhost"
+}
+
+func resolveOnboardingBaseURL(publicURL string, r *http.Request) (string, error) {
+	if origin, ok := domain.PublicOrigin(publicURL); ok && !strings.ContainsAny(origin, "'\"<>\\") {
+		return html.EscapeString(origin), nil
+	}
 	scheme := "http"
-	if r.TLS != nil {
+	if r != nil && r.TLS != nil {
 		scheme = "https"
 	}
-	if xfp := strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")); xfp != "" {
-		if first, _, ok := strings.Cut(xfp, ","); ok {
-			xfp = strings.TrimSpace(first)
-		}
-		if xfp == "http" || xfp == "https" {
-			scheme = xfp
-		}
+	host := ""
+	if r != nil {
+		host = strings.TrimSpace(r.Host)
 	}
-	host := strings.TrimSpace(r.Host)
-	if xfh := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); xfh != "" {
-		if first, _, ok := strings.Cut(xfh, ","); ok {
-			xfh = strings.TrimSpace(first)
+	if httpx.IsTrustedProxyPeer(r) {
+		xfp := firstForwardedValue(r.Header.Get("X-Forwarded-Proto"))
+		if strings.EqualFold(xfp, "https") {
+			scheme = "https"
+		} else if strings.EqualFold(xfp, "http") {
+			scheme = "http"
 		}
-		if xfh != "" {
+		if xfh := firstForwardedValue(r.Header.Get("X-Forwarded-Host")); xfh != "" {
 			host = xfh
 		}
 	}
@@ -105,11 +125,15 @@ func onboardingBaseURL(r *http.Request) (string, error) {
 		return "", domain.NewRefusal(
 			http.StatusBadRequest,
 			apiv3.CodeUnreadableAddress,
-			fmt.Sprintf("The instance address (%q) cannot be used in a script.", base),
+			"The instance address cannot be used in a script.",
 			"Reach Odea by its hostname or IP address, e.g. https://odea.example.com or http://localhost:7820.",
 		)
 	}
-	return base, nil
+	return html.EscapeString(base), nil
+}
+
+func (h *handler) onboardingBaseURL(r *http.Request) (string, error) {
+	return resolveOnboardingBaseURL(h.deps.PublicURL, r)
 }
 
 // ReadOnboardingManifestFromDir loads and validates manifest.json or manifeste.json from dir.
@@ -335,7 +359,7 @@ func (h *handler) publishedManifest(w http.ResponseWriter, r *http.Request) (*On
 		))
 		return nil, "", false
 	}
-	base, err := onboardingBaseURL(r)
+	base, err := h.onboardingBaseURL(r)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return nil, "", false
@@ -469,7 +493,7 @@ func (h *handler) handleInstallerScript(w http.ResponseWriter, r *http.Request) 
 		))
 		return
 	}
-	base, err := onboardingBaseURL(r)
+	base, err := h.onboardingBaseURL(r)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

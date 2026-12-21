@@ -23,8 +23,10 @@ test('sanitizeErrorText bounds length and redacts tokens and credentials', () =>
   assert.ok(!clean.includes('abc.def.ghi'), `bearer token leaked: ${clean}`);
   assert.ok(!clean.includes('xyz987'), `token kv leaked: ${clean}`);
   assert.ok(!clean.includes('k1234'), `api_key leaked: ${clean}`);
-  assert.ok(clean.includes('https://example.com/api'));
-  assert.ok(clean.includes('Bearer [redacted]'));
+  assert.equal(
+    clean,
+    'Failed fetch https://example.com/api Bearer [redacted] token=[redacted] api_key:[redacted]',
+  );
 });
 
 test('sanitizeErrorFilename strips origin credentials, query strings, and hashes', () => {

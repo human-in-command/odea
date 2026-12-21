@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -312,4 +313,145 @@ func TestSelfUpdateInterfaceNeverBreaks(t *testing.T) {
 			t.Errorf("GET %s = %d, want 404", path, rec.Code)
 		}
 	}
+}
+
+func TestOnboardingBaseURLAndForwardingTrust(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	versionDir := filepath.Join(dir, "1.4.2")
+	if err := os.MkdirAll(versionDir, 0o755); err != nil {
+		t.Fatalf("mkdir version dir: %v", err)
+	}
+	bin := []byte("odea-linux-amd64")
+	sum := sha256.Sum256(bin)
+	sha := hex.EncodeToString(sum[:])
+	raw, err := json.Marshal(map[string]any{
+		"format": 1, "version": "1.4.2", "published_at": "2026-12-01T10:00:00Z", "key_id": "0123456789abcdef",
+		"targets": map[string]any{"linux-amd64": map[string]any{
+			"file": "odea-linux-amd64", "sha256": sha, "size": len(bin), "signature": "c2lnbmF0dXJl"}},
+	})
+	if err != nil {
+		t.Fatalf("marshal manifest: %v", err)
+	}
+	for _, d := range []string{dir, versionDir} {
+		if err := os.WriteFile(filepath.Join(d, "manifest.json"), raw, 0o600); err != nil {
+			t.Fatalf("write manifest: %v", err)
+		}
+	}
+
+	router := httpapi.NewRouter(httpapi.Dependencies{BinariesDir: dir})
+
+	t.Run("untrusted peer forwarding headers are ignored", func(t *testing.T) {
+		t.Parallel()
+		for _, path := range []string{"/api/v3/installer", "/api/v3/onboarding/agora/versions", "/v2/onboarding/agora/versions", "/api/v3/onboarding"} {
+			req := httptest.NewRequest(http.MethodGet, "https://odea.example.com"+path, nil)
+			req.RemoteAddr = "198.51.100.55:1234"
+			req.Header.Set("X-Forwarded-Proto", "http")
+			req.Header.Set("X-Forwarded-Host", "untrusted.example.net")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET %s status = %d, want 200 (%s)", path, rec.Code, rec.Body.String())
+			}
+			body := rec.Body.String()
+			if strings.Contains(body, "untrusted.example.net") || !strings.Contains(body, "https://odea.example.com") {
+				t.Fatalf("GET %s unexpected base URL in body:\n%s", path, body)
+			}
+		}
+	})
+
+	t.Run("invalid host returns 400 without reflecting raw value", func(t *testing.T) {
+		t.Parallel()
+		badHost := "bad.example/<script>alert(1)</script>"
+		for _, path := range []string{"/api/v3/installer", "/api/v3/onboarding/agora/versions", "/v2/onboarding/agora/versions"} {
+			req := httptest.NewRequest(http.MethodGet, "https://odea.example.com"+path, nil)
+			req.Host = badHost
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("GET %s status = %d, want 400 (%s)", path, rec.Code, rec.Body.String())
+			}
+			body := rec.Body.String()
+			if strings.Contains(body, "<script>") || strings.Contains(body, "bad.example") {
+				t.Fatalf("GET %s reflected invalid host in 400 body: %s", path, body)
+			}
+			var envelope map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+				t.Fatalf("GET %s unmarshal error: %v", path, err)
+			}
+			if envelope["error"] != "unreadable_address" || envelope["why"] != "The instance address cannot be used in a script." {
+				t.Fatalf("GET %s unexpected error envelope: %+v", path, envelope)
+			}
+		}
+
+		// Plain-text guide falls back cleanly instead of reflecting an invalid Host.
+		reqText := httptest.NewRequest(http.MethodGet, "http://odea.example.com/api/v3/onboarding", nil)
+		reqText.Host = badHost
+		recText := httptest.NewRecorder()
+		router.ServeHTTP(recText, reqText)
+		if recText.Code != http.StatusOK {
+			t.Fatalf("GET /api/v3/onboarding status = %d, want 200", recText.Code)
+		}
+		textBody := recText.Body.String()
+		if strings.Contains(textBody, "<script>") || strings.Contains(textBody, "bad.example") || !strings.Contains(textBody, "http://localhost/api/v3/installer") {
+			t.Fatalf("GET /api/v3/onboarding unexpected body:\n%s", textBody)
+		}
+	})
+
+	t.Run("trusted proxy peers accept valid forwarding headers and reject invalid forwarded host", func(t *testing.T) {
+		t.Parallel()
+		dockerPeer := netip.AddrFrom4([4]byte{172, 18, 0, 2}).String() + ":41234"
+		lanPeer := netip.AddrFrom4([4]byte{192, 168, 10, 2}).String() + ":41234"
+		for _, peer := range []string{"127.0.0.1:41234", "[::1]:41234", dockerPeer, lanPeer} {
+			for _, path := range []string{"/api/v3/installer", "/api/v3/onboarding/agora/versions", "/api/v3/onboarding"} {
+				req := httptest.NewRequest(http.MethodGet, "http://internal-api:8080"+path, nil)
+				req.RemoteAddr = peer
+				req.Header.Set("X-Forwarded-Proto", "https, http")
+				req.Header.Set("X-Forwarded-Host", "proxy.odea.example, other.example")
+				rec := httptest.NewRecorder()
+				router.ServeHTTP(rec, req)
+				if rec.Code != http.StatusOK {
+					t.Fatalf("peer %s GET %s status = %d, want 200 (%s)", peer, path, rec.Code, rec.Body.String())
+				}
+				if !strings.Contains(rec.Body.String(), "https://proxy.odea.example") {
+					t.Fatalf("peer %s GET %s missing forwarded origin:\n%s", peer, path, rec.Body.String())
+				}
+			}
+		}
+
+		badReq := httptest.NewRequest(http.MethodGet, "http://internal-api:8080/api/v3/installer", nil)
+		badReq.RemoteAddr = "127.0.0.1:41234"
+		badReq.Header.Set("X-Forwarded-Host", "bad.example/<script>")
+		badRec := httptest.NewRecorder()
+		router.ServeHTTP(badRec, badReq)
+		if badRec.Code != http.StatusBadRequest {
+			t.Fatalf("invalid X-Forwarded-Host status = %d, want 400", badRec.Code)
+		}
+		if strings.Contains(badRec.Body.String(), "<script>") || strings.Contains(badRec.Body.String(), "bad.example") {
+			t.Fatalf("invalid X-Forwarded-Host reflected in 400 body: %s", badRec.Body.String())
+		}
+	})
+
+	t.Run("configured PublicURL takes precedence over request and forwarding headers", func(t *testing.T) {
+		t.Parallel()
+		pubRouter := httpapi.NewRouter(httpapi.Dependencies{
+			BinariesDir: dir,
+			PublicURL:   "https://public.odea.example/",
+		})
+		for _, path := range []string{"/api/v3/installer", "/api/v3/onboarding/agora/versions", "/v2/onboarding/agora/versions", "/api/v3/onboarding"} {
+			req := httptest.NewRequest(http.MethodGet, "http://internal-api:8080"+path, nil)
+			req.RemoteAddr = "127.0.0.1:41234"
+			req.Header.Set("X-Forwarded-Proto", "http")
+			req.Header.Set("X-Forwarded-Host", "other.example.net")
+			rec := httptest.NewRecorder()
+			pubRouter.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET %s status = %d, want 200 (%s)", path, rec.Code, rec.Body.String())
+			}
+			body := rec.Body.String()
+			if strings.Contains(body, "other.example.net") || strings.Contains(body, "internal-api") || !strings.Contains(body, "https://public.odea.example") {
+				t.Fatalf("GET %s did not prefer PublicURL:\n%s", path, body)
+			}
+		}
+	})
 }
