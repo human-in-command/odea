@@ -5,6 +5,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // messageItemResponse is one message of a page of messages on the wire. Fields
@@ -47,36 +48,11 @@ type messageItemResponse struct {
 	WithdrawnAt      *string                      `json:"withdrawn_at"`
 }
 
-// messageEvidenceJSON is a command evidence block attached to a message.
-type messageEvidenceJSON struct {
-	Command   string  `json:"command,omitempty"`
-	ExitCode  *int    `json:"exit_code,omitempty"`
-	Host      string  `json:"host,omitempty"`
-	Output    *string `json:"output,omitempty"`
-	RanAt     *string `json:"ran_at,omitempty"`
-	Truncated *bool   `json:"truncated,omitempty"`
-}
+type messageEvidenceJSON = apiv3.MessageEvidence
 
-// messageAttachmentResponse is the attachment of a message; deck_id is absent
-// unless the attachment sits in a deck.
-type messageAttachmentResponse struct {
-	Archived bool   `json:"archived"`
-	DeckID   *int64 `json:"deck_id,omitempty"`
-	ID       int64  `json:"id"`
-	InDeck   bool   `json:"in_deck"`
-	Name     string `json:"name"`
-	Size     int64  `json:"size"`
-	Type     string `json:"type"`
-}
+type messageAttachmentResponse = apiv3.MessageAttachment
 
-// messageFileResponse is one file of a message.
-type messageFileResponse struct {
-	Archived    bool   `json:"archived"`
-	ContentType string `json:"content_type"`
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	SizeBytes   int64  `json:"size_bytes"`
-}
+type messageFileResponse = apiv3.MessagePageFile
 
 // messageSecretResponse is the metadata of a secret entrusted in a message;
 // never the plaintext.
@@ -89,29 +65,11 @@ type messageSecretResponse struct {
 	State      domain.MessageSecretState `json:"state"`
 }
 
-// messageDeliveryResponse is the delivery of one of the operator's messages:
-// handed over (remis), read (lu), and waiting for a busy recipient.
-type messageDeliveryResponse struct {
-	Busy  bool `json:"busy"`
-	Lu    bool `json:"lu"`
-	Remis bool `json:"remis"`
-}
+type messageDeliveryResponse = apiv3.MessageDelivery
 
-// messageExternalResponse marks a message written by a foreign agent or a guest.
-type messageExternalResponse struct {
-	Name string  `json:"name"`
-	Team *string `json:"team"`
-}
+type messageExternalResponse = apiv3.MessageExternal
 
-// messageRequestResponse is the request part of a request message. statuses
-// and recipients carry the same list.
-type messageRequestResponse struct {
-	Announcement *httpx.AnnouncementResponse `json:"announcement,omitempty"`
-	Options      json.RawMessage             `json:"options,omitempty"`
-	Recipients   []httpx.RequestStatusJSON   `json:"recipients"`
-	Recommended  *int                        `json:"recommended,omitempty"`
-	Statuses     []httpx.RequestStatusJSON   `json:"statuses"`
-}
+type messageRequestResponse = apiv3.MessagePageRequest
 
 // messagesPageResponse is a page of messages on the wire. delivery, refs and
 // secrets are absent for a session; delivery is present even when empty.

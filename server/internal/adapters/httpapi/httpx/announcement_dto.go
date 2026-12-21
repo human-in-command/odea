@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // AnnouncementRow is an announcement read from storage with its current taker.
@@ -16,38 +17,17 @@ type AnnouncementRow struct {
 	TakenAt        *time.Time
 }
 
-// AnnouncementTeamJSON identifies the team owning an announcement.
-type AnnouncementTeamJSON struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-}
+// AnnouncementTeamJSON aliases apiv3.AnnouncementTeam.
+type AnnouncementTeamJSON = apiv3.AnnouncementTeam
 
-// AnnouncementTakenBy is the taker of an announcement: either the full
-// *AgentIdentityResponse or AnnouncementTakenBySession when the agent is unknown.
-type AnnouncementTakenBy interface {
-	isAnnouncementTakenBy()
-}
+// AnnouncementTakenBy aliases apiv3.AnnouncementTakenBy.
+type AnnouncementTakenBy = apiv3.AnnouncementTakenBy
 
-// AnnouncementResponse is the announcement of a message: who took it, if
-// anyone. taken_by is the taker's identity object, or only their session id
-// when the agent is unknown; null while the announcement is open.
-type AnnouncementResponse struct {
-	Mine           bool                         `json:"mine"`
-	State          domain.AnnouncementWireState `json:"state"`
-	TakenAt        *string                      `json:"taken_at"`
-	TakenBy        AnnouncementTakenBy          `json:"taken_by"`
-	TakenByAgent   *int64                       `json:"taken_by_agent"`
-	TakenBySession *int64                       `json:"taken_by_session"`
-	Team           AnnouncementTeamJSON         `json:"team"`
-	TeamID         int64                        `json:"team_id"`
-}
+// AnnouncementResponse aliases apiv3.Announcement.
+type AnnouncementResponse = apiv3.Announcement
 
-// AnnouncementTakenBySession is taken_by when the taking agent could not be loaded.
-type AnnouncementTakenBySession struct {
-	SessionID *int64 `json:"session_id"`
-}
-
-func (AnnouncementTakenBySession) isAnnouncementTakenBy() {}
+// AnnouncementTakenBySession aliases apiv3.AnnouncementTakenBySession.
+type AnnouncementTakenBySession = apiv3.AnnouncementTakenBySession
 
 // AnnouncementToJSON renders an announcement for the viewer: open, or taken by
 // an agent and whether that taker is the viewer.

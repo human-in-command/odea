@@ -254,171 +254,42 @@ func reactionResultToJSON(res messagingapp.ReactionResult) reactionResultJSON {
 	}
 }
 
-type threadJSON struct {
-	ID                int64                      `json:"id"`
-	Type              domain.ThreadType          `json:"type"`
-	Subject           string                     `json:"subject"`
-	Goal              *string                    `json:"goal"`
-	GoalStale         bool                       `json:"goal_stale"`
-	GoalDate          *string                    `json:"goal_date"`
-	GoalReviewedAt    *string                    `json:"goal_reviewed_at"`
-	GoalReviewedBy    *string                    `json:"goal_reviewed_by"`
-	GoalMessagesSince int                        `json:"goal_messages_since"`
-	State             domain.ThreadState         `json:"state"`
-	Scope             string                     `json:"scope"`
-	Access            domain.ThreadAccess        `json:"access"`
-	TeamVisibility    string                     `json:"team_visibility"`
-	CreatedBy         string                     `json:"created_by"`
-	CreatedAt         string                     `json:"created_at"`
-	LastMessageID     *int64                     `json:"last_message_id"`
-	LastActivityAt    string                     `json:"last_activity_at"`
-	ClosedAt          *string                    `json:"closed_at"`
-	ClosedBy          *string                    `json:"closed_by"`
-	ClosedReason      *domain.ThreadClosedReason `json:"closed_reason"`
-	Conclusion        *string                    `json:"conclusion"`
-	ReopenedAt        *string                    `json:"reopened_at"`
-	ArchivedAt        *string                    `json:"archived_at"`
-	RefersTo          *int64                     `json:"refers_to"`
-	Participants      []httpx.ParticipantJSON    `json:"participants"`
-	Hint              *string                    `json:"hint,omitempty"`
-}
+type threadJSON = apiv3.Thread
 
-type recipientStatusJSON struct {
-	Handle            string              `json:"handle"`
-	SessionCode       *string             `json:"session_code"`
-	State             domain.SessionState `json:"state"`
-	Live              bool                `json:"live"`
-	Line              string              `json:"line"`
-	SessionsOpen      int                 `json:"sessions_open"`
-	SessionsListening int                 `json:"sessions_listening"`
-	LastSeenAt        *string             `json:"last_seen_at"`
-}
+type recipientStatusJSON = apiv3.RecipientStatus
 
-type conductReminderJSON struct {
-	Rule string `json:"rule"`
-	Line string `json:"line"`
-}
+type conductReminderJSON = apiv3.ConductReminder
 
-type reactionResultJSON struct {
-	ThreadID  int64                     `json:"thread_id"`
-	MessageID int64                     `json:"message_id"`
-	Emoji     string                    `json:"emoji"`
-	Label     string                    `json:"label"`
-	Set       bool                      `json:"set"`
-	Change    bool                      `json:"change"`
-	Changed   bool                      `json:"changed"`
-	Action    string                    `json:"action"`
-	Notified  bool                      `json:"notified"`
-	Reactions []httpx.ReactionGroupJSON `json:"reactions"`
-}
+type reactionResultJSON = apiv3.ReactionResult
 
-type joinThreadPayload struct {
-	OK          bool                  `json:"ok"`
-	ThreadID    int64                 `json:"thread_id"`
-	Added       bool                  `json:"added"`
-	Participant httpx.ParticipantJSON `json:"participant"`
-}
+type joinThreadPayload = apiv3.JoinThreadResponse
 
-type leaveThreadPayload struct {
-	ThreadID        int64   `json:"thread_id"`
-	Removed         string  `json:"removed"`
-	Reason          *string `json:"reason"`
-	SystemMessageID int64   `json:"system_message_id"`
-}
+type leaveThreadPayload = apiv3.LeaveThreadResponse
 
-type removeParticipantPayload struct {
-	ThreadID        int64  `json:"thread_id"`
-	Removed         string `json:"removed"`
-	SystemMessageID int64  `json:"system_message_id"`
-}
+type removeParticipantPayload = apiv3.RemoveParticipantResponse
 
 type sendBreadcrumbPayload = apiv3.SendBreadcrumbResponse
 
-type withdrawalJSON struct {
-	Reason      string `json:"reason"`
-	WithdrawnAt string `json:"withdrawn_at"`
-	WithdrawnBy string `json:"withdrawn_by"`
-}
+type withdrawalJSON = apiv3.Withdrawal
 
-type withdrawPayload struct {
-	RequestID       int64          `json:"request_id"`
-	ThreadID        int64          `json:"thread_id"`
-	Withdrawal      withdrawalJSON `json:"withdrawal"`
-	SystemMessageID int64          `json:"system_message_id"`
-}
+type withdrawPayload = apiv3.WithdrawRequestResponse
 
-type announcementTakenJSON struct {
-	State     domain.AnnouncementState   `json:"state"`
-	TakenBy   string                     `json:"taken_by"`
-	TakenAt   string                     `json:"taken_at"`
-	Team      httpx.AnnouncementTeamJSON `json:"team"`
-	SessionID *int64                     `json:"session_id"`
-	Mine      bool                       `json:"mine"`
-}
+type announcementTakenJSON = apiv3.AnnouncementTaken
 
-type takeAnnouncementPayload struct {
-	RequestID       int64                 `json:"request_id"`
-	ThreadID        int64                 `json:"thread_id"`
-	LiaisonThreadID *int64                `json:"liaison_thread_id"`
-	Announcement    announcementTakenJSON `json:"announcement"`
-}
+type takeAnnouncementPayload = apiv3.TakeAnnouncementResponse
 
-type announcementReleasedJSON struct {
-	State      domain.AnnouncementState   `json:"state"`
-	ReleasedAt *string                    `json:"released_at"`
-	Team       httpx.AnnouncementTeamJSON `json:"team"`
-	Mine       bool                       `json:"mine"`
-}
+type announcementReleasedJSON = apiv3.AnnouncementReleased
 
-type releaseAnnouncementPayload struct {
-	RequestID    int64                    `json:"request_id"`
-	ThreadID     int64                    `json:"thread_id"`
-	Announcement announcementReleasedJSON `json:"announcement"`
-}
+type releaseAnnouncementPayload = apiv3.ReleaseAnnouncementResponse
 
-type listThreadsPayload struct {
-	Items      []threadListItemResponse `json:"items"`
-	Total      *int                     `json:"total"`
-	HasMore    bool                     `json:"has_more"`
-	NextCursor *string                  `json:"next_cursor"`
-	Thresholds threadThresholdsJSON     `json:"thresholds"`
-}
+type listThreadsPayload = apiv3.ThreadListResponse
 
-type threadThresholdsJSON struct {
-	ThreadActiveMin int `json:"thread_active_min"`
-	ThreadIdleMin   int `json:"thread_idle_min"`
-}
+type threadThresholdsJSON = apiv3.ThreadThresholds
 
-type pendingParticipantJSON struct {
-	Name             string  `json:"name"`
-	PublicNameSource *string `json:"public_name_source,omitempty"`
-}
+type pendingParticipantJSON = apiv3.PendingParticipant
 
-type invitePendingPayload struct {
-	Pending           bool                   `json:"pending"`
-	PendingInvitation bool                   `json:"pending_invitation"`
-	Status            domain.InviteStatus    `json:"status"`
-	InviteID          int64                  `json:"invite_id"`
-	ThreadID          int64                  `json:"thread_id"`
-	Participant       pendingParticipantJSON `json:"participant"`
-	Message           string                 `json:"message"`
-}
+type invitePendingPayload = apiv3.InvitePendingResponse
 
-type inviteOfflinePayload struct {
-	Added             bool                `json:"added"`
-	PendingInvitation bool                `json:"pending_invitation"`
-	Status            domain.InviteStatus `json:"status"`
-	InvitationID      int64               `json:"invitation_id"`
-	ThreadID          int64               `json:"thread_id"`
-	ExpiresAt         string              `json:"expires_at"`
-	Warning           string              `json:"warning"`
-	Thread            threadJSON          `json:"thread"`
-}
+type inviteOfflinePayload = apiv3.InviteOfflineResponse
 
-type inviteAddedPayload struct {
-	Added       bool                  `json:"added"`
-	ThreadID    int64                 `json:"thread_id"`
-	Participant httpx.ParticipantJSON `json:"participant"`
-	Thread      threadJSON            `json:"thread"`
-	Warning     string                `json:"warning,omitempty"`
-}
+type inviteAddedPayload = apiv3.InviteAddedResponse

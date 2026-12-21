@@ -14,71 +14,19 @@ import (
 	"odea/shared/apiv3"
 )
 
-// requestDetailResponse is one request with its recipients and answer. Fields
-// follow the sorted JSON names, the order the former map encoder used.
-type requestDetailResponse struct {
-	Answer      *requestAnswerResponse   `json:"answer"`
-	Author      *requestIdentityResponse `json:"author"`
-	Content     string                   `json:"content"`
-	CreatedAt   string                   `json:"created_at"`
-	ID          int64                    `json:"id"`
-	Options     []string                 `json:"options"`
-	Recommended *int                     `json:"recommended"`
-	Removal     *requestRemovalResponse  `json:"removal"`
-	Request     requestStatusesResponse  `json:"request"`
-	Summary     *string                  `json:"summary"`
-	Text        string                   `json:"text"`
-	Thread      requestThreadResponse    `json:"thread"`
-	ThreadID    int64                    `json:"thread_id"`
-}
+type requestDetailResponse = apiv3.RequestDetailResponse
 
-type requestThreadResponse struct {
-	ID      int64  `json:"id"`
-	Subject string `json:"subject"`
-}
+type requestThreadResponse = apiv3.RequestThread
 
-// requestIdentityResponse is an agent identity as a request shows it.
-type requestIdentityResponse struct {
-	AgentType   *string `json:"agent_type,omitempty"`
-	Handle      string  `json:"handle"`
-	Name        string  `json:"name"`
-	SessionCode *string `json:"session_code"`
-	SessionRole *string `json:"session_role"`
-	agentID     int64
-}
+type requestIdentityResponse = apiv3.RequestIdentity
 
-type requestAnswerResponse struct {
-	AnsweredAt string                   `json:"answered_at"`
-	AnsweredBy *requestIdentityResponse `json:"answered_by"`
-	Body       string                   `json:"body"`
-	Options    []int                    `json:"options"`
-}
+type requestAnswerResponse = apiv3.RequestAnswer
 
-type requestRemovalResponse struct {
-	Reason    string `json:"reason"`
-	RemovedAt string `json:"removed_at"`
-}
+type requestRemovalResponse = apiv3.RequestRemoval
 
-// requestStatusesResponse lists the recipients twice, as statuses and as
-// recipients, for older and newer readers.
-type requestStatusesResponse struct {
-	Open       int                     `json:"open"`
-	Recipients []requestStatusResponse `json:"recipients"`
-	Statuses   []requestStatusResponse `json:"statuses"`
-	Text       string                  `json:"text"`
-}
+type requestStatusesResponse = apiv3.RequestStatuses
 
-type requestStatusResponse struct {
-	DoneAt     *string                    `json:"done_at"`
-	EtaMinutes *int                       `json:"eta_minutes"`
-	Line       string                     `json:"line"`
-	ReceivedAt *string                    `json:"received_at"`
-	Recipient  string                     `json:"recipient"`
-	Result     *string                    `json:"result"`
-	StartedAt  *string                    `json:"started_at"`
-	State      domain.WelcomeRequestState `json:"state"`
-	agentID    int64
-}
+type requestStatusResponse = apiv3.RequestDetailStatus
 
 // requestRow is the stored request and the identities around it.
 type requestRow struct {
@@ -140,14 +88,14 @@ func (h *Handler) HandleGetRequest(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	statuses, err := h.loadRequestStatuses(r.Context(), messageID)
+	statuses, statusAgentIDs, err := h.loadRequestStatuses(r.Context(), messageID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 	detail := buildRequestDetail(messageID, row, statuses)
-	namer := h.reads().AgentNamerFor(r.Context(), actor.UserID, requestAgentIDs(detail)...)
-	httpx.WriteJSON(w, http.StatusOK, maskRequestDetail(detail, namer))
+	namer := h.reads().AgentNamerFor(r.Context(), actor.UserID, requestAgentIDs(row, statusAgentIDs)...)
+	httpx.WriteJSON(w, http.StatusOK, maskRequestDetail(detail, row.authorID, row.answeredByID, statusAgentIDs, namer))
 }
 
 func requestNotFound(messageID int64) error {
@@ -210,13 +158,14 @@ func (h *Handler) checkRequestReadable(ctx context.Context, actor domain.Actor, 
 	return nil
 }
 
-func (h *Handler) loadRequestStatuses(ctx context.Context, messageID int64) (requestStatusesResponse, error) {
+func (h *Handler) loadRequestStatuses(ctx context.Context, messageID int64) (requestStatusesResponse, []int64, error) {
 	out := requestStatusesResponse{Statuses: []requestStatusResponse{}}
 	rows, err := h.deps.Messaging.ListRequestStatusRows(ctx, messageID)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	lines := make([]string, 0, len(rows))
+	agentIDs := make([]int64, 0, len(rows))
 	for _, r := range rows {
 		state := requestRecipientState(r.ReceivedAt, r.StartedAt, r.DoneAt)
 		if state != "done" {
@@ -237,12 +186,12 @@ func (h *Handler) loadRequestStatuses(ctx context.Context, messageID int64) (req
 			Result:     r.Result,
 			StartedAt:  httpx.OptionalTimeString(r.StartedAt),
 			State:      state,
-			agentID:    r.AgentID,
 		})
+		agentIDs = append(agentIDs, r.AgentID)
 	}
 	out.Recipients = out.Statuses
 	out.Text = strings.Join(lines, "\n")
-	return out, nil
+	return out, agentIDs, nil
 }
 
 func requestRecipientState(receivedAt, startedAt, doneAt *time.Time) domain.WelcomeRequestState {
@@ -260,7 +209,7 @@ func requestRecipientState(receivedAt, startedAt, doneAt *time.Time) domain.Welc
 func buildRequestDetail(messageID int64, q requestRow, statuses requestStatusesResponse) requestDetailResponse {
 	return requestDetailResponse{
 		Answer:      buildRequestAnswer(q),
-		Author:      withAgentID(requestIdentity(q.authorName, q.authorMach, q.authorType, q.authorCode, q.authorRole), q.authorID),
+		Author:      requestIdentity(q.authorName, q.authorMach, q.authorType, q.authorCode, q.authorRole),
 		Content:     q.content,
 		CreatedAt:   q.createdAt.UTC().Format(time.RFC3339Nano),
 		ID:          messageID,
@@ -307,7 +256,7 @@ func buildRequestAnswer(q requestRow) *requestAnswerResponse {
 	}
 	ans := &requestAnswerResponse{
 		AnsweredAt: q.answeredAt.UTC().Format(time.RFC3339Nano),
-		AnsweredBy: withAgentID(requestIdentity(q.answeredByName, q.answeredByMach, q.answeredByType, q.answeredByCode, q.answeredByRole), q.answeredByID),
+		AnsweredBy: requestIdentity(q.answeredByName, q.answeredByMach, q.answeredByType, q.answeredByCode, q.answeredByRole),
 		Options:    opts,
 	}
 	if q.answerText != nil {
@@ -351,47 +300,37 @@ func requestIdentity(name, machine, agentType, code, role *string) *requestIdent
 	return out
 }
 
-func withAgentID(id *requestIdentityResponse, agentID int64) *requestIdentityResponse {
-	if id != nil {
-		id.agentID = agentID
-	}
-	return id
-}
-
 // requestAgentIDs: the agents a request detail names.
-func requestAgentIDs(d requestDetailResponse) []int64 {
-	var out []int64
-	if d.Author != nil {
-		out = append(out, d.Author.agentID)
+func requestAgentIDs(q requestRow, statusAgentIDs []int64) []int64 {
+	out := make([]int64, 0, len(statusAgentIDs)+2)
+	if q.authorID > 0 {
+		out = append(out, q.authorID)
 	}
-	if d.Answer != nil && d.Answer.AnsweredBy != nil {
-		out = append(out, d.Answer.AnsweredBy.agentID)
+	if q.answeredByID > 0 {
+		out = append(out, q.answeredByID)
 	}
-	for _, s := range d.Request.Statuses {
-		out = append(out, s.agentID)
-	}
-	return out
+	return append(out, statusAgentIDs...)
 }
 
 // maskRequestDetail (pure): the request as the viewer may read it — the author, the
 // recipients and the author of the answer shown by their public name when they belong to
 // someone else (no machine, no session).
-func maskRequestDetail(d requestDetailResponse, name httpx.AgentNamer) requestDetailResponse {
-	d.Author = maskRequestIdentity(d.Author, name)
+func maskRequestDetail(d requestDetailResponse, authorID, answeredByID int64, statusAgentIDs []int64, name httpx.AgentNamer) requestDetailResponse {
+	d.Author = maskRequestIdentity(d.Author, authorID, name)
 	if d.Answer != nil {
 		a := *d.Answer
-		a.AnsweredBy = maskRequestIdentity(a.AnsweredBy, name)
+		a.AnsweredBy = maskRequestIdentity(a.AnsweredBy, answeredByID, name)
 		d.Answer = &a
 	}
-	d.Request = maskRequestStatuses(d.Request, name)
+	d.Request = maskRequestStatuses(d.Request, statusAgentIDs, name)
 	return d
 }
 
-func maskRequestIdentity(id *requestIdentityResponse, name httpx.AgentNamer) *requestIdentityResponse {
+func maskRequestIdentity(id *requestIdentityResponse, agentID int64, name httpx.AgentNamer) *requestIdentityResponse {
 	if id == nil {
 		return nil
 	}
-	shown := name(id.agentID, id.Handle)
+	shown := name(agentID, id.Handle)
 	if shown == id.Handle {
 		return id
 	}
@@ -400,11 +339,15 @@ func maskRequestIdentity(id *requestIdentityResponse, name httpx.AgentNamer) *re
 	return &out
 }
 
-func maskRequestStatuses(s requestStatusesResponse, name httpx.AgentNamer) requestStatusesResponse {
+func maskRequestStatuses(s requestStatusesResponse, statusAgentIDs []int64, name httpx.AgentNamer) requestStatusesResponse {
 	masked := make([]requestStatusResponse, len(s.Statuses))
 	lines := make([]string, len(s.Statuses))
 	for i, st := range s.Statuses {
-		if shown := name(st.agentID, st.Recipient); shown != st.Recipient {
+		var aid int64
+		if i < len(statusAgentIDs) {
+			aid = statusAgentIDs[i]
+		}
+		if shown := name(aid, st.Recipient); shown != st.Recipient {
 			st.Recipient = shown
 			st.Line = httpx.FormatRequestStatusLine(shown, string(st.State), st.EtaMinutes, st.Result)
 		}

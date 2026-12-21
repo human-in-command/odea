@@ -6,23 +6,12 @@ import (
 	"fmt"
 	"net/url"
 	"path/filepath"
+	"strconv"
 
 	"odea/shared/apiv3"
 )
 
 // -- write --
-
-type postedMessageDetail struct {
-	ID      jsonID                  `json:"id"`
-	Request jsonObj[requestMetaObj] `json:"request"`
-}
-
-type postMessageResponse struct {
-	Message             jsonObj[postedMessageDetail] `json:"message"`
-	Reminders           jsonObjList[reminderItem]    `json:"reminders"`
-	PendingDeliveryNote jsonStr                      `json:"pending_delivery_note"`
-	UnwokenNote         jsonStr                      `json:"unwoken_note"`
-}
 
 type writeRequest struct {
 	Content *string           `json:"content"`
@@ -31,27 +20,16 @@ type writeRequest struct {
 	ReplyTo *int64            `json:"reply_to,omitempty"`
 }
 
-type hideResponse struct {
-	Already jsonBool `json:"already"`
-}
-
-type reactResponse struct {
-	Emoji    jsonStr  `json:"emoji"`
-	Label    jsonStr  `json:"label"`
-	Change   jsonBool `json:"change"`
-	Notified jsonBool `json:"notified"`
-}
-
-func (g *Operations) post(thread string, body any, secretOK bool) (postMessageResponse, any, error) {
+func (g *Operations) post(thread string, body any, secretOK bool) (apiv3.PostMessageResponse, any, error) {
 	var p any
 	if secretOK {
 		p = "true"
 	}
 	rawResp, err := g.callTyped("POST", "/api/v3/threads/"+thread+"/messages"+Q(Param{"allow_secret_like", p}), body)
 	if err != nil {
-		return postMessageResponse{}, nil, err
+		return apiv3.PostMessageResponse{}, nil, err
 	}
-	return decodeReply[postMessageResponse](rawResp)
+	return decodeMessagingReply[apiv3.PostMessageResponse](rawResp)
 }
 
 func (g *Operations) write(a A, text *string) (Output, error) {
@@ -117,7 +95,7 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	head := "ok #" + r.Message.Val.ID.String()
+	head := "ok #" + strconv.FormatInt(r.Message.ID, 10)
 	if len(fileIDs) == 1 {
 		head += " · 1 file"
 	} else if len(fileIDs) > 1 {
@@ -125,11 +103,11 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 	}
 	head += " · thread " + thread
 	lines := append([]string{head}, formatReminders(r.Reminders)...)
-	if r.PendingDeliveryNote.Val != "" {
-		lines = append(lines, OneLine(r.PendingDeliveryNote.Val, 300))
+	if r.PendingDeliveryNote != "" {
+		lines = append(lines, OneLine(r.PendingDeliveryNote, 300))
 	}
-	if r.UnwokenNote.Val != "" {
-		lines = append(lines, OneLine(r.UnwokenNote.Val, 400))
+	if r.UnwokenNote != "" {
+		lines = append(lines, OneLine(r.UnwokenNote, 400))
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
@@ -149,12 +127,12 @@ func (g *Operations) setHidden(a A, action, done string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := decodeReply[hideResponse](rawResp)
+	r, raw, err := decodeMessagingReply[apiv3.MessageHiddenResponse](rawResp)
 	if err != nil {
 		return Output{}, err
 	}
 	already := ""
-	if r.Already.Val {
+	if r.Already {
 		already = " (already done)"
 	}
 	return Output{Text: "ok #" + a.String("message") + " " + done + already + " · thread " + a.String("thread"), Raw: raw}, nil
@@ -174,12 +152,12 @@ func (g *Operations) react(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := decodeReply[reactResponse](rawResp)
+	r, raw, err := decodeMessagingReply[apiv3.ReactionResult](rawResp)
 	if err != nil {
 		return Output{}, err
 	}
-	head := "ok #" + a.String("message") + " " + r.Emoji.Val
-	change := r.Change.Val
+	head := "ok #" + a.String("message") + " " + r.Emoji
+	change := r.Change
 	var text string
 	if a.Bool("remove") {
 		text = head + " removed"
@@ -188,12 +166,12 @@ func (g *Operations) react(a A, _ *string) (Output, error) {
 		}
 		text += " · thread " + a.String("thread")
 	} else {
-		text = head + " " + r.Label.Val
+		text = head + " " + r.Label
 		if !change {
 			text += " (already set)"
 		}
 		text += " · thread " + a.String("thread")
-		if r.Notified.Val {
+		if r.Notified {
 			text += " · author notified"
 		}
 	}

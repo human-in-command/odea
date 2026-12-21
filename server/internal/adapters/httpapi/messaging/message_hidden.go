@@ -8,27 +8,10 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
+	"odea/shared/apiv3"
 )
 
-// messageHiddenResponse is a message after a hide, unhide or delete call.
-// Fields follow the sorted JSON names, the order the former map encoder used.
-type messageHiddenResponse struct {
-	Already    bool                         `json:"already"`
-	ArchivedAt *string                      `json:"archived_at"`
-	ArchivedBy *string                      `json:"archived_by"`
-	Author     *httpx.AgentIdentityResponse `json:"author"`
-	Content    string                       `json:"content"`
-	CreatedAt  string                       `json:"created_at"`
-	Deleted    bool                         `json:"deleted"`
-	Hidden     bool                         `json:"hidden"`
-	HiddenAt   *string                      `json:"hidden_at"`
-	HiddenBy   *string                      `json:"hidden_by"`
-	ID         int64                        `json:"id"`
-	Kind       domain.MessageKind           `json:"kind"`
-	ReplyTo    *int64                       `json:"reply_to"`
-	Summary    *string                      `json:"summary"`
-	ThreadID   int64                        `json:"thread_id"`
-}
+type messageHiddenResponse = apiv3.MessageHiddenResponse
 
 func (h *Handler) HandleDeleteOrHideMessage(w http.ResponseWriter, r *http.Request) {
 	h.handleSetMessageHidden(w, r, true)

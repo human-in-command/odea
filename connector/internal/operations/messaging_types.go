@@ -136,64 +136,6 @@ func (id jsonID) Raw() json.RawMessage {
 	return json.RawMessage(b)
 }
 
-// jsonObj decodes a nested JSON object tolerantly: null or any non-object value
-// reads as absent (Set: false) without failing the parent struct.
-type jsonObj[T any] struct {
-	Val T
-	Set bool
-}
-
-func (o *jsonObj[T]) UnmarshalJSON(data []byte) error {
-	b := bytes.TrimSpace(data)
-	if len(b) == 0 || bytes.Equal(b, []byte("null")) || b[0] != '{' {
-		var zero T
-		o.Val = zero
-		o.Set = false
-		return nil
-	}
-	var v T
-	if err := json.Unmarshal(b, &v); err != nil {
-		var zero T
-		o.Val = zero
-		o.Set = false
-		return nil
-	}
-	o.Val = v
-	o.Set = true
-	return nil
-}
-
-// jsonObjList decodes a JSON array of objects tolerantly: non-array values read
-// as nil, and non-object entries are skipped without creating phantom entries.
-type jsonObjList[T any] []T
-
-func (l *jsonObjList[T]) UnmarshalJSON(data []byte) error {
-	b := bytes.TrimSpace(data)
-	if len(b) == 0 || bytes.Equal(b, []byte("null")) || b[0] != '[' {
-		*l = nil
-		return nil
-	}
-	var raw []json.RawMessage
-	if err := json.Unmarshal(b, &raw); err != nil {
-		*l = nil
-		return nil
-	}
-	out := make([]T, 0, len(raw))
-	for _, elem := range raw {
-		eb := bytes.TrimSpace(elem)
-		if len(eb) == 0 || eb[0] != '{' {
-			continue
-		}
-		var item T
-		if err := json.Unmarshal(eb, &item); err != nil {
-			continue
-		}
-		out = append(out, item)
-	}
-	*l = out
-	return nil
-}
-
 // jsonStrList decodes a JSON array of strings tolerantly: non-array values read
 // as nil, and non-string entries are skipped without failing the parent decode.
 type jsonStrList []string
@@ -223,51 +165,6 @@ func (l *jsonStrList) UnmarshalJSON(data []byte) error {
 	}
 	*l = out
 	return nil
-}
-
-// decodeReply converts an API response value (such as *pyjson.Object, nil, or
-// json.RawMessage) into a typed struct T, preserving the raw value for --json.
-// Falsy non-object values (nil, false, 0, "", []) decode as an empty object;
-// any other non-object value returns OperationError{"AttributeError"}.
-func decodeReply[T any](r any) (T, any, error) {
-	var zero T
-	if r == nil {
-		return zero, json.RawMessage("{}"), nil
-	}
-	b, err := json.Marshal(r)
-	if err != nil {
-		return zero, nil, &OperationError{"AttributeError"}
-	}
-	b = bytes.TrimSpace(b)
-	if isFalsyJSON(b) {
-		return zero, json.RawMessage("{}"), nil
-	}
-	if len(b) == 0 || b[0] != '{' {
-		return zero, nil, &OperationError{"AttributeError"}
-	}
-	var out T
-	if err := json.Unmarshal(b, &out); err != nil {
-		return zero, nil, err
-	}
-	return out, r, nil
-}
-
-func getTyped[T any](g *Operations, path string) (T, any, error) {
-	var zero T
-	r, err := g.call("GET", path, nil)
-	if err != nil {
-		return zero, nil, err
-	}
-	return decodeReply[T](r)
-}
-
-func sendingTyped[T any](g *Operations, method, path string, body any) (T, any, error) {
-	var zero T
-	r, err := g.callTyped(method, path, body)
-	if err != nil {
-		return zero, nil, err
-	}
-	return decodeReply[T](r)
 }
 
 func isFalsyJSON(b []byte) bool {
@@ -362,13 +259,6 @@ type threadOpenRequest struct {
 	DocReadonly  bool     `json:"doc_readonly,omitempty"`
 }
 
-type threadOpenResponse struct {
-	ID        jsonID                    `json:"id"`
-	Subject   jsonStr                   `json:"subject"`
-	Hint      jsonStr                   `json:"hint"`
-	Reminders jsonObjList[reminderItem] `json:"reminders"`
-}
-
 type threadMessagePairRaw struct {
 	Thread  any `json:"fil"`
 	Message any `json:"message"`
@@ -380,30 +270,12 @@ type inviteRequest struct {
 	Reason  string `json:"reason"`
 }
 
-type inviteResponse struct {
-	Participant       jsonObj[whoInfo] `json:"participant"`
-	PendingInvitation jsonBool         `json:"pending_invitation"`
-	Pending           jsonBool         `json:"pending"`
-	Added             jsonBool         `json:"added"`
-	Warning           jsonStr          `json:"warning"`
-}
-
 type removeRequest struct {
 	Agent string `json:"agent"`
 }
 
-type removeResponse struct {
-	Removed jsonStr `json:"removed"`
-}
-
 type reasonRequest struct {
 	Reason string `json:"reason"`
-}
-
-type askEntryResponse struct {
-	Free    jsonBool        `json:"free"`
-	Channel jsonStr         `json:"channel"`
-	Warned  json.RawMessage `json:"warned"`
 }
 
 type rejectEntryRequest struct {
@@ -411,17 +283,9 @@ type rejectEntryRequest struct {
 	Reason string `json:"reason,omitempty"`
 }
 
-type rejectEntryResponse struct {
-	Warned jsonStr `json:"warned"`
-}
-
 type closeThreadRequest struct {
 	Conclusion string `json:"conclusion"`
 	Confirm    bool   `json:"confirm"`
-}
-
-type threadSubjectResponse struct {
-	Subject jsonStr `json:"subject"`
 }
 
 type renameThreadRequest struct {
@@ -432,42 +296,8 @@ type accessThreadRequest struct {
 	Access string `json:"access"`
 }
 
-type accessThreadResponse struct {
-	Changed jsonBool `json:"changed"`
-}
-
-type leaveThreadResponse struct {
-	CarriedAway     jsonStrList `json:"carried_away"`
-	CreatorPassedTo jsonStr     `json:"creator_passed_to"`
-	MandateLifted   jsonBool    `json:"mandate_lifted"`
-}
-
 type goalSetRequest struct {
 	Goal string `json:"goal"`
-}
-
-type goalResponse struct {
-	Subject   jsonStr  `json:"subject"`
-	Goal      jsonStr  `json:"goal"`
-	Confirmed jsonBool `json:"confirmed"`
-	Hint      jsonStr  `json:"hint"`
-}
-
-type decisionSaidBy struct {
-	Name jsonStr `json:"name"`
-}
-
-type decisionItem struct {
-	ID          jsonID                  `json:"id"`
-	CreatedAt   jsonStr                 `json:"created_at"`
-	Author      jsonStr                 `json:"author"`
-	SaidByHuman jsonBool                `json:"said_by_human"`
-	SaidBy      jsonObj[decisionSaidBy] `json:"said_by"`
-	Text        jsonStr                 `json:"text"`
-}
-
-type decisionsListResponse struct {
-	Items jsonObjList[decisionItem] `json:"items"`
 }
 
 type decideRequest struct {
@@ -475,10 +305,6 @@ type decideRequest struct {
 	SaidByHuman bool    `json:"said_by_human"`
 	SaidBy      *string `json:"said_by,omitempty"`
 	MessageID   *int64  `json:"message_id,omitempty"`
-}
-
-type idResponse struct {
-	ID jsonID `json:"id"`
 }
 
 type mandateRequest struct {
@@ -495,24 +321,4 @@ type wakeupCreateRequest struct {
 	EveryInterval string `json:"every_interval,omitempty"`
 	Until         string `json:"until,omitempty"`
 	Times         *int64 `json:"times,omitempty"`
-}
-
-type wakeupCreateResponse struct {
-	Line jsonStr `json:"line"`
-}
-
-type wakeupItem struct {
-	Number    jsonID  `json:"number"`
-	State     jsonStr `json:"state"`
-	NextLabel jsonStr `json:"next_label"`
-	EndReason jsonStr `json:"end_reason"`
-	Cadence   jsonStr `json:"cadence"`
-	Times     jsonID  `json:"times"`
-	MaxTimes  jsonID  `json:"max_times"`
-	SetBy     jsonStr `json:"set_by"`
-	Body      jsonStr `json:"body"`
-}
-
-type wakesListResponse struct {
-	Items jsonObjList[wakeupItem] `json:"items"`
 }

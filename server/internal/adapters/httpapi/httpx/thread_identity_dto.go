@@ -6,28 +6,21 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AgentIdentityResponse wraps apiv3.AgentIdentity to satisfy the local
-// messageAuthor and announcementTakenBy marker interfaces.
-type AgentIdentityResponse struct {
-	apiv3.AgentIdentity
-}
-
-func (*AgentIdentityResponse) isMessageAuthor()       {}
-func (*AgentIdentityResponse) isAnnouncementTakenBy() {}
+// AgentIdentityResponse aliases apiv3.AgentIdentity so shared/ and httpapi/
+// share the exact wire shape.
+type AgentIdentityResponse = apiv3.AgentIdentity
 
 // AgentIdentityToResponse is the agent as its own owner sees it.
 func AgentIdentityToResponse(a AgentIdentityRow) *AgentIdentityResponse {
 	out := &AgentIdentityResponse{
-		AgentIdentity: apiv3.AgentIdentity{
-			AgentType:   a.AgentType,
-			Handle:      PtrOf(a.Handle),
-			Machine:     PtrOf(a.Machine),
-			Name:        a.Name,
-			Repo:        PtrOf(a.Repo),
-			SessionCode: a.SessionCode,
-			SessionID:   a.SessionID,
-			SessionRole: a.SessionRole,
-		},
+		AgentType:   a.AgentType,
+		Handle:      PtrOf(a.Handle),
+		Machine:     PtrOf(a.Machine),
+		Name:        a.Name,
+		Repo:        PtrOf(a.Repo),
+		SessionCode: a.SessionCode,
+		SessionID:   a.SessionID,
+		SessionRole: a.SessionRole,
 	}
 	if a.DisplayName != "" {
 		out.DisplayName = PtrOf(a.DisplayName)
@@ -52,7 +45,7 @@ func AgentIdentityToJSONForViewer(a AgentIdentityRow, viewerUserID int64) *Agent
 	case isGuest:
 		out.External = true
 	default:
-		out.setOwnedAccount(a)
+		setOwnedAccount(out, a)
 	}
 	return out
 }
@@ -76,7 +69,7 @@ func maskForeignIdentity(a AgentIdentityRow, out *AgentIdentityResponse) {
 
 // setOwnedAccount adds the account of the session of an own agent, each key
 // only when set.
-func (out *AgentIdentityResponse) setOwnedAccount(a AgentIdentityRow) {
+func setOwnedAccount(out *AgentIdentityResponse, a AgentIdentityRow) {
 	if a.ToolAccountID != nil && *a.ToolAccountID > 0 {
 		out.ToolAccountID = PtrOf(*a.ToolAccountID)
 	}
@@ -96,5 +89,5 @@ func (out *AgentIdentityResponse) setOwnedAccount(a AgentIdentityRow) {
 // BareIdentity is the identity of an agent the page does not know, built from
 // the handle it was signed with.
 func BareIdentity(handle string) *AgentIdentityResponse {
-	return &AgentIdentityResponse{AgentIdentity: apiv3.AgentIdentity{Handle: PtrOf(handle), Machine: PtrOf(""), Name: handle, Repo: PtrOf("aucun")}}
+	return &AgentIdentityResponse{Handle: PtrOf(handle), Machine: PtrOf(""), Name: handle, Repo: PtrOf("aucun")}
 }

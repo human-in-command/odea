@@ -2,93 +2,35 @@
 package operations
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 // -- read --
 
-type threadListItem struct {
-	ID                jsonID               `json:"id"`
-	Subject           jsonStr              `json:"subject"`
-	Tier              jsonStr              `json:"tier"`
-	State             jsonStr              `json:"state"`
-	ParticipantsCount jsonInt              `json:"participants_count"`
-	OpenRequests      jsonInt              `json:"open_requests"`
-	Goal              jsonStr              `json:"goal"`
-	GoalStale         jsonBool             `json:"goal_stale"`
-	GoalDate          jsonStr              `json:"goal_date"`
-	Participants      jsonObjList[whoInfo] `json:"participants"`
-	CreatedBy         jsonObj[whoInfo]     `json:"created_by"`
-	Entry             jsonStr              `json:"entry"`
-}
-
-type threadsListResponse struct {
-	Items jsonObjList[threadListItem] `json:"items"`
-	Total jsonInt                     `json:"total"`
-}
-
-type threadMandate struct {
-	Holder jsonObj[whoInfo] `json:"holder"`
-	Mode   jsonStr          `json:"mode"`
-}
-
-type threadStep struct {
+type legacyThreadStep struct {
 	ID     jsonID  `json:"id"`
 	Status jsonStr `json:"statut"`
 	Text   jsonStr `json:"texte"`
 }
 
-type threadParticipant struct {
-	Handle         jsonStr `json:"handle"`
-	Name           jsonStr `json:"name"`
-	SessionCode    jsonID  `json:"session_code"`
-	SessionRole    jsonStr `json:"session_role"`
-	Presence       jsonStr `json:"presence"`
-	SessionEndedAt jsonStr `json:"session_ended_at"`
-}
-
-type threadInvitation struct {
-	Agent           jsonStr `json:"agent"`
-	TargetAgentName jsonStr `json:"target_agent_name"`
-	ExpiresAt       jsonStr `json:"expires_at"`
-	ExpireLe        jsonStr `json:"expire_le"`
-}
-
-type threadDecision struct {
-	CreatedAt jsonStr `json:"created_at"`
-	Text      jsonStr `json:"text"`
-}
-
-type threadMe struct {
-	Participant jsonBool `json:"participant"`
-}
-
-type threadDetailResponse struct {
-	ID                 jsonID                         `json:"id"`
-	Subject            jsonStr                        `json:"subject"`
-	State              jsonStr                        `json:"state"`
-	Tier               jsonStr                        `json:"tier"`
-	CreatedBy          jsonObj[whoInfo]               `json:"created_by"`
-	CreatedAt          jsonStr                        `json:"created_at"`
-	Mandate            jsonObj[threadMandate]         `json:"mandate"`
-	Conclusion         jsonStr                        `json:"conclusion"`
-	Goal               jsonStr                        `json:"goal"`
-	GoalStale          jsonBool                       `json:"goal_stale"`
-	GoalDate           jsonStr                        `json:"goal_date"`
-	Steps              jsonObjList[threadStep]        `json:"steps"`
-	Participants       jsonObjList[threadParticipant] `json:"participants"`
-	PendingInvitations jsonObjList[threadInvitation]  `json:"pending_invitations"`
-	Decisions          jsonObjList[threadDecision]    `json:"decisions"`
-	DecisionsTotal     jsonInt                        `json:"decisions_total"`
-	Me                 jsonObj[threadMe]              `json:"me"`
-}
-
-type messagesListResponse struct {
-	Items   jsonObjList[messageItem] `json:"items"`
-	Note    jsonStr                  `json:"note"`
-	HasMore jsonBool                 `json:"has_more"`
+func decodeLegacyThreadSteps(raw any) []legacyThreadStep {
+	rawSteps := rawArrayObjects(raw, "steps")
+	if len(rawSteps) == 0 {
+		return nil
+	}
+	steps := make([]legacyThreadStep, 0, len(rawSteps))
+	for _, rawStep := range rawSteps {
+		var st legacyThreadStep
+		if json.Unmarshal(rawStep, &st) == nil {
+			steps = append(steps, st)
+		}
+	}
+	return steps
 }
 
 func (g *Operations) threads(a A, _ *string) (Output, error) {
@@ -99,53 +41,58 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	if a.Bool("visible") {
 		return g.directory(currentState, a.Bool("all"))
 	}
-	r, err := g.call("GET", "/api/v3/threads"+Q(Param{"state", currentState}, Param{"limit", 200}), nil)
+	ro, raw, err := getMessagingTyped[apiv3.ThreadListResponse](g, "/api/v3/threads"+Q(Param{"state", currentState}, Param{"limit", 200}))
 	if err != nil {
 		return Output{}, err
 	}
-	ro, raw, err := decodeReply[threadsListResponse](r)
-	if err != nil {
-		return Output{}, err
-	}
+	rawItems := rawArrayObjects(raw, "items")
 	var lines []string
-	for _, t := range ro.Items {
-		ref := "\"" + OneLine(t.Subject.Val, 80) + "\" (#" + t.ID.String() + ")"
-		state := t.Tier.Val
+	for i, t := range ro.Items {
+		idStr := strconv.FormatInt(t.ID, 10)
+		ref := "\"" + OneLine(t.Subject, 80) + "\" (#" + idStr + ")"
+		state := string(t.Tier)
 		if state == "" {
-			state = t.State.Val
+			state = string(t.State)
 		}
 		if state != "" {
 			ref += " " + state
 		}
 		bits := []string{ref}
-		if t.State.Val != "" && t.State.Val != "open" {
-			bits = append(bits, t.State.Val)
+		if t.State != "" && t.State != apiv3.ThreadStateOpen {
+			bits = append(bits, string(t.State))
 		}
 		pc := "?"
-		if t.ParticipantsCount.Set {
-			pc = strconv.FormatInt(t.ParticipantsCount.Val, 10)
-		} else if t.ParticipantsCount.Null {
-			pc = "None"
+		if i < len(rawItems) {
+			isNull, val, validInt := msgRawFieldNullOrStrictInt(rawItems[i], "participants_count")
+			if validInt {
+				pc = strconv.FormatInt(val, 10)
+			} else if isNull {
+				pc = "None"
+			}
+		} else if t.ParticipantsCount != 0 {
+			pc = strconv.Itoa(t.ParticipantsCount)
 		}
 		bits = append(bits, pc+" part.")
-		if t.OpenRequests.Val != 0 {
-			bits = append(bits, strconv.FormatInt(t.OpenRequests.Val, 10)+" open request(s)")
+		if t.OpenRequests != 0 {
+			bits = append(bits, strconv.Itoa(t.OpenRequests)+" open request(s)")
 		}
 		lines = append(lines, strings.Join(bits, " · "))
-		if t.Goal.Val != "" {
+		if t.Goal != nil && *t.Goal != "" {
 			tag := "  goal"
-			if t.GoalStale.Val {
+			if t.GoalStale {
 				when := ""
-				if t.GoalDate.Val != "" {
-					when = " on " + t.GoalDate.Val
+				if t.GoalDate != nil && *t.GoalDate != "" {
+					when = " on " + *t.GoalDate
 				}
-				tag += " (set" + when + " — scope changed? odea goal " + t.ID.String() + " \"…\" or --confirm)"
+				tag += " (set" + when + " — scope changed? odea goal " + idStr + " \"…\" or --confirm)"
 			}
-			lines = append(lines, tag+" : "+OneLine(t.Goal.Val, 160))
+			lines = append(lines, tag+" : "+OneLine(*t.Goal, 160))
 		}
 	}
-	if rest := ro.Total.Val - int64(len(ro.Items)); rest > 0 {
-		lines = append(lines, fmt.Sprintf("+%d more", rest))
+	if ro.Total != nil {
+		if rest := int64(*ro.Total) - int64(len(ro.Items)); rest > 0 {
+			lines = append(lines, fmt.Sprintf("+%d more", rest))
+		}
 	}
 	t := attached(lines)
 	if t == "" {
@@ -163,49 +110,48 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 // already in, join alone (open thread), ask the creator, or through an
 // availability only (team thread).
 func (g *Operations) directory(currentState any, all bool) (Output, error) {
-	r, err := g.call("GET", "/api/v3/threads"+Q(Param{"state", currentState}, Param{"view", "owner"}, Param{"limit", 200}), nil)
-	if err != nil {
-		return Output{}, err
-	}
-	ro, raw, err := decodeReply[threadsListResponse](r)
+	ro, raw, err := getMessagingTyped[apiv3.ThreadListResponse](g, "/api/v3/threads"+Q(Param{"state", currentState}, Param{"view", "owner"}, Param{"limit", 200}))
 	if err != nil {
 		return Output{}, err
 	}
 	var lines []string
 	for _, t := range ro.Items {
-		ref := "\"" + OneLine(t.Subject.Val, 80) + "\" (#" + t.ID.String() + ")"
-		state := t.Tier.Val
+		idStr := strconv.FormatInt(t.ID, 10)
+		ref := "\"" + OneLine(t.Subject, 80) + "\" (#" + idStr + ")"
+		state := string(t.Tier)
 		if state == "" {
-			state = t.State.Val
+			state = string(t.State)
 		}
 		if state != "" {
 			ref += " " + state
 		}
 		bits := []string{ref}
-		if t.State.Val != "" && t.State.Val != "open" {
-			bits = append(bits, t.State.Val)
+		if t.State != "" && t.State != apiv3.ThreadStateOpen {
+			bits = append(bits, string(t.State))
 		}
 		bits = append(bits, fmt.Sprintf("%d part.", len(t.Participants)))
-		if t.CreatedBy.Set && t.CreatedBy.Val.nonEmpty() {
-			bits = append(bits, "created by "+formatWhoInfo(t.CreatedBy.Val))
+		if identityNonEmpty(t.CreatedBy) {
+			bits = append(bits, "created by "+formatAgentIdentity(t.CreatedBy))
 		}
-		switch t.Entry.Val {
-		case "participant":
+		switch t.Entry {
+		case apiv3.ThreadEntryParticipant:
 			bits = append(bits, "you are in")
-		case "free":
-			bits = append(bits, "open: odea join "+t.ID.String()+" \"why you enter\"")
-		case "request":
-			bits = append(bits, "odea request-join "+t.ID.String()+" <reason>")
+		case apiv3.ThreadEntryFree:
+			bits = append(bits, "open: odea join "+idStr+" \"why you enter\"")
+		case apiv3.ThreadEntryRequest:
+			bits = append(bits, "odea request-join "+idStr+" <reason>")
 		default:
 			bits = append(bits, "team thread: through your link only")
 		}
 		lines = append(lines, strings.Join(bits, " · "))
-		if t.Goal.Val != "" {
-			lines = append(lines, "  goal: "+OneLine(t.Goal.Val, 160))
+		if t.Goal != nil && *t.Goal != "" {
+			lines = append(lines, "  goal: "+OneLine(*t.Goal, 160))
 		}
 	}
-	if rest := ro.Total.Val - int64(len(ro.Items)); rest > 0 {
-		lines = append(lines, fmt.Sprintf("+%d more", rest))
+	if ro.Total != nil {
+		if rest := int64(*ro.Total) - int64(len(ro.Items)); rest > 0 {
+			lines = append(lines, fmt.Sprintf("+%d more", rest))
+		}
 	}
 	t := attached(lines)
 	if t == "" {
@@ -219,88 +165,94 @@ func (g *Operations) directory(currentState any, all bool) (Output, error) {
 }
 
 func (g *Operations) thread(a A, _ *string) (Output, error) {
-	rawResp, err := g.call("GET", "/api/v3/threads/"+a.String("thread"), nil)
+	t, raw, err := getMessagingTyped[apiv3.ThreadDetail](g, "/api/v3/threads/"+a.String("thread"))
 	if err != nil {
 		return Output{}, err
 	}
-	t, raw, err := decodeReply[threadDetailResponse](rawResp)
-	if err != nil {
-		return Output{}, err
-	}
+	idStr := strconv.FormatInt(t.ID, 10)
 	subj := "None"
-	if t.Subject.Set {
-		subj = t.Subject.Val
+	if t.Subject != "" || msgRawHasStringField(raw, "subject") {
+		subj = t.Subject
 	}
 	state := "None"
-	if t.State.Set {
-		state = t.State.Val
+	if t.State != "" || msgRawHasStringField(raw, "state") {
+		state = string(t.State)
 	}
-	head := "\"" + subj + "\" (#" + t.ID.String() + ") — " + state
-	if t.Tier.Val != "" {
-		head += " (" + t.Tier.Val + ")"
+	head := "\"" + subj + "\" (#" + idStr + ") — " + state
+	if t.Tier != "" {
+		head += " (" + string(t.Tier) + ")"
 	}
 	createdBy := "Odea"
-	if t.CreatedBy.Set {
-		createdBy = formatWhoInfo(t.CreatedBy.Val)
+	if t.CreatedBy != nil {
+		createdBy = formatAgentIdentity(t.CreatedBy)
 	}
-	head += ", opened by " + createdBy + " on " + HM(t.CreatedAt.Val)
-	if t.Mandate.Set && t.Mandate.Val.Holder.Set && t.Mandate.Val.Holder.Val.nonEmpty() {
-		head += " ; mandate: " + formatWhoInfo(t.Mandate.Val.Holder.Val) + " (" + t.Mandate.Val.Mode.Val + ")"
+	head += ", opened by " + createdBy + " on " + HM(t.CreatedAt)
+	if t.Mandate.Holder != nil && identityNonEmpty(t.Mandate.Holder) {
+		head += " ; mandate: " + formatAgentIdentity(t.Mandate.Holder) + " (" + string(t.Mandate.Mode) + ")"
 	}
 	lines := []string{head}
-	if t.Conclusion.Val != "" {
-		lines = append(lines, "Conclusion: "+t.Conclusion.Val)
+	if t.Conclusion != nil && *t.Conclusion != "" {
+		lines = append(lines, "Conclusion: "+*t.Conclusion)
 	}
-	if t.Goal.Val != "" {
+	if t.Goal != nil && *t.Goal != "" {
 		tag := "Goal"
-		if t.GoalStale.Val {
+		if t.GoalStale {
 			when := ""
-			if t.GoalDate.Val != "" {
-				when = " on " + t.GoalDate.Val
+			if t.GoalDate != nil && *t.GoalDate != "" {
+				when = " on " + *t.GoalDate
 			}
-			tag += " (set" + when + " — scope changed? odea goal " + t.ID.String() + " \"…\" or --confirm)"
+			tag += " (set" + when + " — scope changed? odea goal " + idStr + " \"…\" or --confirm)"
 		}
-		lines = append(lines, tag+" : "+t.Goal.Val)
+		lines = append(lines, tag+" : "+*t.Goal)
 	} else {
-		lines = append(lines, "Goal: none — odea goal "+t.ID.String()+" <sentence>")
+		lines = append(lines, "Goal: none — odea goal "+idStr+" <sentence>")
 	}
-	if len(t.Steps) > 0 {
-		e := make([]string, 0, len(t.Steps))
-		for _, st := range t.Steps {
+	if steps := decodeLegacyThreadSteps(raw); len(steps) > 0 {
+		e := make([]string, 0, len(steps))
+		for _, st := range steps {
 			e = append(e, st.ID.String()+" ["+st.Status.Val+"] "+OneLine(st.Text.Val, 80))
 		}
 		lines = append(lines, "Steps: "+strings.Join(e, " · "))
 	}
 	names := make([]string, 0, len(t.Participants))
 	for _, p := range t.Participants {
-		n := formatWhoInfo(whoInfo{
-			Handle:      p.Handle,
-			Name:        p.Name,
-			SessionCode: p.SessionCode,
-			SessionRole: p.SessionRole,
-		})
-		if p.Presence.Val != "" {
-			n += " (" + p.Presence.Val + ")"
+		var handle, code, role string
+		if p.Handle != nil {
+			handle = *p.Handle
 		}
-		if p.SessionEndedAt.Val != "" {
+		if p.SessionCode != nil {
+			code = *p.SessionCode
+		}
+		if p.SessionRole != nil {
+			role = *p.SessionRole
+		}
+		n := formatWhoIdentity(handle, p.Name, code, role)
+		if p.Presence != nil && *p.Presence != "" {
+			n += " (" + *p.Presence + ")"
+		}
+		if p.SessionEndedAt != nil && *p.SessionEndedAt != "" {
 			n += " (closed)"
 		}
 		names = append(names, n)
 	}
 	lines = append(lines, fmt.Sprintf("Participants (%d): ", len(t.Participants))+strings.Join(names, ", "))
 	if len(t.PendingInvitations) > 0 {
+		rawInvites := rawArrayObjects(raw, "pending_invitations")
 		l := make([]string, 0, len(t.PendingInvitations))
-		for _, xo := range t.PendingInvitations {
-			who := xo.Agent.Val
+		for i, xo := range t.PendingInvitations {
+			who := xo.Agent
 			if who == "" {
-				who = xo.TargetAgentName.Val
+				who = xo.TargetAgentName
 			}
 			if who == "" {
 				who = "?"
 			}
-			exp := xo.ExpiresAt.Val
-			if exp == "" {
-				exp = xo.ExpireLe.Val
+			exp := ""
+			if xo.ExpiresAt != nil {
+				exp = *xo.ExpiresAt
+			}
+			if exp == "" && i < len(rawInvites) {
+				exp = msgRawString(rawInvites[i], "expire_le")
 			}
 			if exp != "" {
 				l = append(l, who+" (until "+HM(exp)+")")
@@ -312,17 +264,17 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	if len(t.Decisions) > 0 {
 		total := int64(len(t.Decisions))
-		if t.DecisionsTotal.Set {
-			total = t.DecisionsTotal.Val
+		if _, val, validInt := msgRawFieldNullOrStrictInt(raw, "decisions_total"); validInt {
+			total = val
 		}
 		start := max(0, len(t.Decisions)-3)
 		var l []string
 		for _, d := range t.Decisions[start:] {
-			l = append(l, HM(d.CreatedAt.Val)+" "+OneLine(d.Text.Val, 100))
+			l = append(l, HM(d.CreatedAt)+" "+OneLine(d.Text, 100))
 		}
 		lines = append(lines, "Decisions ("+strconv.FormatInt(total, 10)+", latest): "+strings.Join(l, " · "))
 	}
-	if t.Me.Val.Participant.Val {
+	if t.Me.Participant {
 		lines = append(lines, "Me: participant")
 	} else {
 		lines = append(lines, "Me: not a participant")
@@ -348,26 +300,29 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 	default:
 		q = Q(Param{"before", Huge}, Param{"limit", numberOr(a.Any("count"), g.g.Constant("lire_defaut"))})
 	}
-	rawResp, err := g.call("GET", "/api/v3/threads/"+thread+"/messages"+q, nil)
+	r, raw, err := getMessagingTyped[apiv3.MessagesPageResponse](g, "/api/v3/threads/"+thread+"/messages"+q)
 	if err != nil {
 		return Output{}, err
 	}
-	r, raw, err := decodeReply[messagesListResponse](rawResp)
-	if err != nil {
-		return Output{}, err
-	}
+	rawItems := rawArrayObjects(raw, "items")
 	var lines []string
-	for _, m := range r.Items {
-		lines = append(lines, Message(m))
+	for i, m := range r.Items {
+		var forMe bool
+		var reqText string
+		if i < len(rawItems) {
+			forMe = msgRawObjectFieldBool(rawItems[i], "for", "for_me")
+			reqText = msgRawObjectFieldString(rawItems[i], "request", "text")
+		}
+		lines = append(lines, MessageWithLegacy(m, forMe, reqText))
 	}
 	if len(r.Items) == 0 {
-		note := r.Note.Val
+		note := msgRawString(raw, "note")
 		if note == "" {
 			note = "no message"
 		}
 		lines = append(lines, note)
-	} else if r.HasMore.Val && (a.Any("since") != nil || a.Bool("new")) {
-		lines = append(lines, "(more: odea read "+thread+" --since "+r.Items[len(r.Items)-1].ID.String()+")")
+	} else if r.HasMore && (a.Any("since") != nil || a.Bool("new")) {
+		lines = append(lines, "(more: odea read "+thread+" --since "+strconv.FormatInt(r.Items[len(r.Items)-1].ID, 10)+")")
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }

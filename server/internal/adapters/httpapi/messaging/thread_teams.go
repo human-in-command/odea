@@ -5,6 +5,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	messagingports "odea/server/internal/ports/messaging"
+	"odea/shared/apiv3"
 )
 
 type threadTeamMeta = messagingports.ThreadTeamMeta
@@ -32,16 +33,8 @@ func (h *Handler) lookupThreadTeams(ctx context.Context, teamIDs []int64) map[in
 	return teams
 }
 
-// threadTeamResponse is the team of a team-scoped thread. When the team could
-// not be loaded only its id and an empty tag list are known.
-type threadTeamResponse struct {
-	ContextTags  []string `json:"context_tags"`
-	ID           int64    `json:"id"`
-	Name         *string  `json:"name"`
-	OrgID        *int64   `json:"org_id"`
-	OrgName      *string  `json:"org_name"`
-	Organization *string  `json:"organization"`
-}
+// threadTeamResponse aliases apiv3.ThreadTeam.
+type threadTeamResponse = apiv3.ThreadTeam
 
 func threadTeamJSON(scope string, teamID *int64, teamsMap map[int64]threadTeamMeta) *threadTeamResponse {
 	if scope != "team" || teamID == nil || *teamID <= 0 {

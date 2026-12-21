@@ -9,10 +9,11 @@
 package operations
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"reflect"
+	"strconv"
 	"strings"
 	"time"
 	_ "time/tzdata" // Paris time everywhere, Windows included
@@ -20,6 +21,7 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // Paris: the user's time zone.
@@ -103,32 +105,66 @@ func OneLine(text any, n int) string {
 	return string(r[:n-1]) + "…"
 }
 
-type whoInfo struct {
-	Handle      jsonStr `json:"handle"`
-	Name        jsonStr `json:"name"`
-	SessionCode jsonID  `json:"session_code"`
-	SessionRole jsonStr `json:"session_role"`
-}
-
-func (w whoInfo) nonEmpty() bool {
-	return w.Handle.Set || w.Name.Set || w.SessionCode.Set || w.SessionRole.Set
-}
-
-func formatWhoInfo(w whoInfo) string {
-	h := w.Handle.Val
+func formatWhoIdentity(handle, name, sessionCode, sessionRole string) string {
+	h := handle
 	if h == "" {
-		h = w.Name.Val
+		h = name
 	}
 	if h == "" {
 		h = "?"
 	}
-	if w.SessionCode.Truthy() {
-		h += "#" + w.SessionCode.String()
+	if sessionCode != "" && sessionCode != "0" {
+		h += "#" + sessionCode
 	}
-	if w.SessionRole.Val != "" {
-		return h + " \"" + w.SessionRole.Val + "\""
+	if sessionRole != "" {
+		return h + " \"" + sessionRole + "\""
 	}
 	return h
+}
+
+func formatAgentIdentity(a *apiv3.AgentIdentity) string {
+	if a == nil {
+		return "Odea"
+	}
+	var handle, code, role string
+	if a.Handle != nil {
+		handle = *a.Handle
+	}
+	if a.SessionCode != nil {
+		code = *a.SessionCode
+	}
+	if a.SessionRole != nil {
+		role = *a.SessionRole
+	}
+	return formatWhoIdentity(handle, a.Name, code, role)
+}
+
+func formatMessageAuthor(a apiv3.MessageAuthor) string {
+	switch v := a.(type) {
+	case *apiv3.AgentIdentity:
+		return formatAgentIdentity(v)
+	case apiv3.MessageAuthorFallback:
+		var code, role string
+		if v.SessionCode != nil {
+			code = *v.SessionCode
+		}
+		if v.SessionRole != nil {
+			role = *v.SessionRole
+		}
+		return formatWhoIdentity(v.Handle, v.Name, code, role)
+	default:
+		return "Odea"
+	}
+}
+
+func identityNonEmpty(a *apiv3.AgentIdentity) bool {
+	if a == nil {
+		return false
+	}
+	return (a.Handle != nil && *a.Handle != "") ||
+		a.Name != "" ||
+		(a.SessionCode != nil && *a.SessionCode != "") ||
+		(a.SessionRole != nil && *a.SessionRole != "")
 }
 
 // Who formats an identity as `handle#<code> "<role>"` when a session code is
@@ -139,27 +175,74 @@ func Who(ident any) string {
 		return "Odea"
 	}
 	switch w := ident.(type) {
-	case whoInfo:
-		return formatWhoInfo(w)
-	case *whoInfo:
+	case apiv3.AgentIdentity:
+		return formatAgentIdentity(&w)
+	case *apiv3.AgentIdentity:
+		return formatAgentIdentity(w)
+	case apiv3.ActorIdentity:
+		var handle, code string
+		if w.Handle != nil {
+			handle = *w.Handle
+		}
+		if w.SessionCode != nil {
+			code = *w.SessionCode
+		}
+		return formatWhoIdentity(handle, w.Name, code, w.SessionRole)
+	case *apiv3.ActorIdentity:
 		if w == nil {
 			return "Odea"
 		}
-		return formatWhoInfo(*w)
+		var handle, code string
+		if w.Handle != nil {
+			handle = *w.Handle
+		}
+		if w.SessionCode != nil {
+			code = *w.SessionCode
+		}
+		return formatWhoIdentity(handle, w.Name, code, w.SessionRole)
+	case apiv3.Participant:
+		var handle, code, role string
+		if w.Handle != nil {
+			handle = *w.Handle
+		}
+		if w.SessionCode != nil {
+			code = *w.SessionCode
+		}
+		if w.SessionRole != nil {
+			role = *w.SessionRole
+		}
+		return formatWhoIdentity(handle, w.Name, code, role)
+	case apiv3.RequestIdentity:
+		var code, role string
+		if w.SessionCode != nil {
+			code = *w.SessionCode
+		}
+		if w.SessionRole != nil {
+			role = *w.SessionRole
+		}
+		return formatWhoIdentity(w.Handle, w.Name, code, role)
+	case *apiv3.RequestIdentity:
+		if w == nil {
+			return "Odea"
+		}
+		var code, role string
+		if w.SessionCode != nil {
+			code = *w.SessionCode
+		}
+		if w.SessionRole != nil {
+			role = *w.SessionRole
+		}
+		return formatWhoIdentity(w.Handle, w.Name, code, role)
 	}
-	b, err := json.Marshal(ident)
-	if err != nil {
-		return "Odea"
-	}
-	b = bytes.TrimSpace(b)
+	b := rawJSONBytes(ident)
 	if len(b) == 0 || b[0] != '{' {
 		return "Odea"
 	}
-	var w whoInfo
-	if err := json.Unmarshal(b, &w); err != nil {
+	var w apiv3.AgentIdentity
+	if !decodeMessagingValue(b, reflect.ValueOf(&w).Elem()) {
 		return "Odea"
 	}
-	return formatWhoInfo(w)
+	return formatAgentIdentity(&w)
 }
 
 // threadRef names a thread the way a human reads it — `"Release checklist"
@@ -187,114 +270,102 @@ func AgoraRefusal(e *api.Refusal) string {
 	return l
 }
 
-type messageFileItem struct {
-	ID       jsonID   `json:"id"`
-	Name     jsonStr  `json:"name"`
-	Archived jsonBool `json:"archived"`
-}
-
-type messageForItem struct {
-	ForMe       jsonBool `json:"for_me"`
-	Handle      jsonStr  `json:"handle"`
-	Name        jsonStr  `json:"name"`
-	SessionCode jsonID   `json:"session_code"`
-	SessionRole jsonStr  `json:"session_role"`
-}
-
-type messageRequestItem struct {
-	Text jsonStr `json:"text"`
-}
-
-type messageItem struct {
-	ID               jsonID                       `json:"id"`
-	ThreadID         jsonID                       `json:"thread_id"`
-	CreatedAt        jsonStr                      `json:"created_at"`
-	Kind             jsonStr                      `json:"kind"`
-	Content          jsonStr                      `json:"content"`
-	Deleted          jsonBool                     `json:"deleted"`
-	DeletedBy        jsonStr                      `json:"deleted_by"`
-	DeletedReason    jsonStr                      `json:"deleted_reason"`
-	ReplyTo          jsonID                       `json:"reply_to"`
-	ReplyToDefaulted jsonBool                     `json:"reply_to_defaulted"`
-	Author           jsonObj[whoInfo]             `json:"author"`
-	For              jsonObj[messageForItem]      `json:"for"`
-	Files            jsonObjList[messageFileItem] `json:"files"`
-	Options          jsonStrList                  `json:"options"`
-	Recommended      jsonInt                      `json:"recommended"`
-	Request          jsonObj[messageRequestItem]  `json:"request"`
-}
-
-func messageAuthorText(a jsonObj[whoInfo]) string {
-	if !a.Set {
-		return "Odea"
-	}
-	return formatWhoInfo(a.Val)
-}
-
 // Message follows `message`: `[#2750 10:42] author « role »`, then the text.
-func Message(m messageItem) string {
-	head := "[#" + m.ID.String() + " " + HM(m.CreatedAt.Val) + "]"
-	if m.Kind.Val == "system" {
-		return head + " · " + OneLine(m.Content.Val, 300)
+func Message(m apiv3.MessagePageItem) string {
+	return MessageWithForMe(m, false)
+}
+
+// MessageWithForMe formats a message page item, honoring the legacy `for.for_me`
+// boolean when talking to an older server.
+func MessageWithForMe(m apiv3.MessagePageItem, forMe bool) string {
+	return MessageWithLegacy(m, forMe, "")
+}
+
+// MessageWithLegacy formats a message page item while honoring legacy `for.for_me`
+// and `request.text` fields from older servers.
+func MessageWithLegacy(m apiv3.MessagePageItem, forMe bool, legacyRequestText string) string {
+	head := "[#" + strconv.FormatInt(m.ID, 10) + " " + HM(m.CreatedAt) + "]"
+	if m.Kind == apiv3.MessageKindSystem {
+		return head + " · " + OneLine(m.Content, 300)
 	}
-	if m.Deleted.Val {
-		deletedBy := m.DeletedBy.Val
-		if deletedBy == "" {
-			deletedBy = "?"
+	if m.Deleted {
+		deletedBy := "?"
+		if m.DeletedBy != nil && *m.DeletedBy != "" {
+			deletedBy = *m.DeletedBy
 		}
-		l := head + " " + messageAuthorText(m.Author) + " — deleted by " + deletedBy
-		if m.DeletedReason.Val != "" {
-			l += " (" + OneLine(m.DeletedReason.Val, 120) + ")"
+		l := head + " " + formatAgentIdentity(m.Author) + " — deleted by " + deletedBy
+		if m.DeletedReason != nil && *m.DeletedReason != "" {
+			l += " (" + OneLine(*m.DeletedReason, 120) + ")"
 		}
 		return l
 	}
 	var extra []string
-	if m.ReplyTo.Truthy() && !m.ReplyToDefaulted.Val {
-		extra = append(extra, "reply to #"+m.ReplyTo.String())
+	if m.ReplyTo != nil && *m.ReplyTo != 0 && !m.ReplyToDefaulted {
+		extra = append(extra, "reply to #"+strconv.FormatInt(*m.ReplyTo, 10))
 	}
-	if m.Kind.Val == "request" {
+	if m.Kind == apiv3.MessageKindRequest {
 		extra = append(extra, "request")
 	}
-	if m.For.Set {
-		if m.For.Val.ForMe.Val {
-			extra = append(extra, "for you")
-		} else {
-			extra = append(extra, "for "+formatWhoInfo(whoInfo{
-				Handle:      m.For.Val.Handle,
-				Name:        m.For.Val.Name,
-				SessionCode: m.For.Val.SessionCode,
-				SessionRole: m.For.Val.SessionRole,
-			}))
-		}
+	if forMe {
+		extra = append(extra, "for you")
+	} else if m.For != nil {
+		extra = append(extra, "for "+formatAgentIdentity(m.For))
 	}
-	firstOne := head + " " + messageAuthorText(m.Author)
+	firstOne := head + " " + formatAgentIdentity(m.Author)
 	if len(extra) > 0 {
 		firstOne += " · " + strings.Join(extra, " · ")
 	}
 	lines := []string{firstOne}
 	files := fileLines(m)
-	if m.Content.Val != "" || len(files) == 0 {
-		lines = append(lines, m.Content.Val)
+	if m.Content != "" || len(files) == 0 {
+		lines = append(lines, m.Content)
 	}
 	lines = append(lines, files...)
-	lines = append(lines, Options(m.Options, m.Recommended)...)
-	if m.Request.Set && m.Request.Val.Text.Val != "" {
-		for _, l := range SplitLines(m.Request.Val.Text.Val) {
+	lines = append(lines, Options(decodeStrictStringList(m.Options), m.Recommended)...)
+	var reqText string
+	if m.Request != nil {
+		reqText = requestStatusText(m.Request.Statuses, m.Request.Recipients)
+	}
+	if reqText == "" {
+		reqText = legacyRequestText
+	}
+	if reqText != "" {
+		for _, l := range SplitLines(reqText) {
 			lines = append(lines, "  → "+l)
 		}
 	}
 	return strings.Join(lines, "\n")
 }
 
+func requestStatusText(statuses, recipients []apiv3.RequestStatus) string {
+	list := statuses
+	if len(list) == 0 {
+		list = recipients
+	}
+	if len(list) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(list))
+	for _, st := range list {
+		if st.Line != "" {
+			parts = append(parts, st.Line)
+		} else if st.Recipient != "" {
+			parts = append(parts, st.Recipient+": "+string(st.State))
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
 // fileLines: one line per file of a message, with the command that reads it.
-func fileLines(m messageItem) []string {
+func fileLines(m apiv3.MessagePageItem) []string {
 	var out []string
+	tid := strconv.FormatInt(m.ThreadID, 10)
 	for _, f := range m.Files {
-		if f.Archived.Val {
+		if f.Archived {
 			continue
 		}
-		n := f.ID.String()
-		out = append(out, "File \""+OneLine(f.Name.Val, 120)+"\" (#"+n+") — to read it: odea file "+m.ThreadID.String()+" "+n)
+		n := strconv.FormatInt(f.ID, 10)
+		out = append(out, "File \""+OneLine(f.Name, 120)+"\" (#"+n+") — to read it: odea file "+tid+" "+n)
 	}
 	return out
 }
@@ -341,11 +412,11 @@ func SplitLines(s string) []string {
 }
 
 // Options follows `_options`.
-func Options(opts []string, reco jsonInt) []string {
+func Options(opts []string, reco *int) []string {
 	var out []string
 	for i, o := range opts {
 		l := fmt.Sprintf("  %d. %s", i+1, o)
-		if reco.Set && reco.Val == int64(i) {
+		if reco != nil && *reco == i {
 			l += " (recommended)"
 		}
 		out = append(out, l)
@@ -353,15 +424,10 @@ func Options(opts []string, reco jsonInt) []string {
 	return out
 }
 
-type reminderItem struct {
-	Rule jsonStr `json:"rule"`
-	Line jsonStr `json:"line"`
-}
-
-func formatReminders(items []reminderItem) []string {
+func formatReminders(items []apiv3.ConductReminder) []string {
 	var out []string
 	for _, xo := range items {
-		out = append(out, "reminder "+xo.Rule.Val+": "+OneLine(xo.Line.Val, 400))
+		out = append(out, "reminder "+xo.Rule+": "+OneLine(xo.Line, 400))
 	}
 	return out
 }

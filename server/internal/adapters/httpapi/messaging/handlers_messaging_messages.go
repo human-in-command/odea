@@ -437,36 +437,12 @@ func (h *Handler) handleUpdateRequestStatus(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-type postMessagePayload struct {
-	Message             httpx.MessageJSON     `json:"message"`
-	RecipientsStatus    []recipientStatusJSON `json:"recipients_status"`
-	Reminders           []conductReminderJSON `json:"reminders"`
-	PendingDelivery     []string              `json:"pending_delivery"`
-	PendingDeliveryNote string                `json:"pending_delivery_note,omitempty"`
-	UnwokenNote         string                `json:"unwoken_note,omitempty"`
-}
+type postMessagePayload = apiv3.PostMessageResponse
 
-type createRequestPayload struct {
-	Message          httpx.MessageJSON     `json:"message"`
-	RecipientsStatus []recipientStatusJSON `json:"recipients_status"`
-	Reminders        []conductReminderJSON `json:"reminders"`
-	UnwokenNote      string                `json:"unwoken_note,omitempty"`
-}
+type createRequestPayload = apiv3.CreateRequestResponse
 
-type threadRequestsPayload struct {
-	Items      []httpx.MessageJSON `json:"items"`
-	Total      int                 `json:"total"`
-	HasMore    bool                `json:"has_more"`
-	NextCursor *string             `json:"next_cursor"`
-}
+type threadRequestsPayload = apiv3.ThreadRequestsResponse
 
-type updateRequestStatusRequestJSON struct {
-	Statuses []httpx.RequestStatusJSON `json:"statuses"`
-}
+type updateRequestStatusRequestJSON = apiv3.UpdateRequestStatusInner
 
-type updateRequestStatusPayload struct {
-	RequestID int64                          `json:"request_id"`
-	ThreadID  int64                          `json:"thread_id"`
-	Status    httpx.RequestStatusJSON        `json:"status"`
-	Request   updateRequestStatusRequestJSON `json:"request"`
-}
+type updateRequestStatusPayload = apiv3.UpdateRequestStatusResponse
