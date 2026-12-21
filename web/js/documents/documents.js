@@ -19,7 +19,7 @@ import {
 } from './documents-pure.js';
 import { icon, pinIcon } from '../attachments/attachments.js';
 import { recordImages } from '../viewer/viewer.js';
-import { lineDocument } from '../decks-pure.js';
+import { lineDocument } from '../decks/decks-pure.js';
 import { authorName, refreshPillsDocuments } from '../messages/messages.js';
 
 export {

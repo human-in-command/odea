@@ -8,7 +8,7 @@
 
 import { $$, api, clear, doSessionName, errorBox, h, timeDateWhen, when } from '../core/core.js';
 import { thumbnail } from '../attachments/attachments.js';
-import { isDeckLine } from '../decks-pure.js';
+import { isDeckLine } from '../decks/decks-pure.js';
 import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadLineDocumentStatus,
   threadLineSign } from '../documents/documents-pure.js';
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
