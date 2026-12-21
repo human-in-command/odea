@@ -1,199 +1,233 @@
 package operations
 
 import (
+	"bytes"
 	"encoding/json"
+	"reflect"
+	"strconv"
+	"strings"
 )
 
 // -- repositories / projects --
 
-type projectListResponse struct {
-	Items                 laxSlice[projectItem] `json:"items"`
-	ConfidentialityNotice laxString             `json:"confidentiality_notice"`
-}
-
-type projectItem struct {
-	absent                bool
-	ID                    strictInt                    `json:"id"`
-	DisplayName           laxString                    `json:"display_name"`
-	Status                laxString                    `json:"status"`
-	CurrentVersion        strictInt                    `json:"current_version"`
-	Mark                  laxString                    `json:"mark"`
-	MarkReason            laxString                    `json:"mark_reason"`
-	MarkBy                laxString                    `json:"mark_by"`
-	Stale                 laxBool                      `json:"stale"`
-	CanonicalKey          laxString                    `json:"canonical_key"`
-	ClientZDR             json.RawMessage              `json:"client_zdr"`
-	Sheet                 *projectSheet                `json:"sheet"`
-	SheetRaw              *orderedMap[json.RawMessage] `json:"-"`
-	Mandate               *projectMandate              `json:"mandate"`
-	ActiveAgents          laxSlice[projectActiveAgent] `json:"active_agents"`
-	Presences             laxSlice[projectPresence]    `json:"presences"`
-	ConfidentialityNotice laxString                    `json:"confidentiality_notice"`
-}
-
-func (p *projectItem) UnmarshalJSON(data []byte) error {
-	type rawProject projectItem
-	if err := unmarshalObjectOrAbsent(data, (*rawProject)(p), &p.absent); err != nil {
-		return err
+func extractProjectSheetRaw(raw any) *orderedMap[json.RawMessage] {
+	var wrapper struct {
+		Sheet json.RawMessage `json:"sheet"`
 	}
-	if !p.absent {
-		var wrapper struct {
-			Sheet json.RawMessage `json:"sheet"`
-		}
-		if json.Unmarshal(data, &wrapper) == nil && isJSONObjectRaw(wrapper.Sheet) {
-			var om orderedMap[json.RawMessage]
-			if json.Unmarshal(wrapper.Sheet, &om) == nil {
-				p.SheetRaw = &om
-			}
+	if decodeRawJSON(raw, &wrapper) == nil && isJSONObjectRaw(wrapper.Sheet) {
+		var om orderedMap[json.RawMessage]
+		if json.Unmarshal(wrapper.Sheet, &om) == nil {
+			return &om
 		}
 	}
 	return nil
 }
 
-func (p *projectItem) present() bool { return !p.absent }
-
-type projectSheet struct {
-	absent           bool
-	Title            laxString                  `json:"title"`
-	Mission          laxString                  `json:"mission"`
-	Purpose          laxString                  `json:"purpose"`
-	WhatToAsk        laxSlice[laxString]        `json:"what_to_ask"`
-	Responsibilities laxString                  `json:"responsibilities"`
-	OutOfScope       laxSlice[laxString]        `json:"out_of_scope"`
-	References       laxSlice[projectReference] `json:"references"`
-	ProjectKey       laxString                  `json:"project_key"`
-	Status           laxString                  `json:"status"`
+func rawJSONBytes(raw any) []byte {
+	if raw == nil {
+		return nil
+	}
+	switch v := raw.(type) {
+	case json.RawMessage:
+		return bytes.TrimSpace(v)
+	case []byte:
+		return bytes.TrimSpace(v)
+	default:
+		b, err := json.Marshal(v)
+		if err != nil {
+			return nil
+		}
+		return bytes.TrimSpace(b)
+	}
 }
 
-func (s *projectSheet) UnmarshalJSON(data []byte) error {
-	type rawSheet projectSheet
-	return unmarshalObjectOrAbsent(data, (*rawSheet)(s), &s.absent)
+func rawHasNonNullField(raw any, key string) bool {
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+		return false
+	}
+	val := bytes.TrimSpace(obj[key])
+	return len(val) > 0 && !bytes.Equal(val, []byte("null"))
 }
 
-type projectReference struct {
-	absent            bool
-	Topic             laxString `json:"topic"`
-	TargetDisplayName laxString `json:"target_display_name"`
+func rawArrayObjects(raw any, arrayKey string) []json.RawMessage {
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+		return nil
+	}
+	var elems []json.RawMessage
+	if json.Unmarshal(obj[arrayKey], &elems) != nil {
+		return nil
+	}
+	out := make([]json.RawMessage, 0, len(elems))
+	for _, el := range elems {
+		if trimmed := bytes.TrimSpace(el); len(trimmed) > 0 && trimmed[0] == '{' {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
 
-func (r *projectReference) UnmarshalJSON(data []byte) error {
-	type rawRef projectReference
-	return unmarshalObjectOrAbsent(data, (*rawRef)(r), &r.absent)
+func rawArrayFieldFlags(raw any, arrayKey, fieldKey string) []bool {
+	objs := rawArrayObjects(raw, arrayKey)
+	flags := make([]bool, len(objs))
+	for i, el := range objs {
+		flags[i] = rawHasNonNullField(el, fieldKey)
+	}
+	return flags
 }
 
-func (r *projectReference) present() bool { return !r.absent }
-
-type projectMandate struct {
-	absent     bool
-	Active     laxBool   `json:"active"`
-	Scope      laxString `json:"scope"`
-	Exceptions laxString `json:"exceptions"`
-	GrantedBy  laxString `json:"granted_by"`
-	GrantedAt  laxString `json:"granted_at"`
+// decodeProjectReply decodes a project/repository API reply into dst (an
+// apiv3.* struct), falling back to field-wise tolerant decoding when an older
+// server emits a scalar or false/null with a mismatched JSON type.
+func decodeProjectReply(raw any, dst any) {
+	trimmed := rawJSONBytes(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) || bytes.Equal(trimmed, []byte("false")) || dst == nil {
+		return
+	}
+	if !hasNullArrayElement(trimmed) && json.Unmarshal(trimmed, dst) == nil {
+		return
+	}
+	rv := reflect.ValueOf(dst)
+	if rv.Kind() != reflect.Pointer || rv.IsNil() {
+		return
+	}
+	decodeTolerantField(trimmed, rv.Elem())
 }
 
-func (m *projectMandate) UnmarshalJSON(data []byte) error {
-	type rawMandate projectMandate
-	return unmarshalObjectOrAbsent(data, (*rawMandate)(m), &m.absent)
+func hasNullArrayElement(trimmed []byte) bool {
+	dec := json.NewDecoder(bytes.NewReader(trimmed))
+	var stack []json.Delim
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		switch v := tok.(type) {
+		case json.Delim:
+			if v == '[' || v == '{' {
+				stack = append(stack, v)
+			} else if len(stack) > 0 {
+				stack = stack[:len(stack)-1]
+			}
+		case nil:
+			if len(stack) > 0 && stack[len(stack)-1] == '[' {
+				return true
+			}
+		}
+	}
 }
 
-type projectActiveAgent struct {
-	absent bool
-	Handle laxString `json:"handle"`
+func decodeTolerantField(trimmed []byte, rv reflect.Value) {
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return
+	}
+	switch rv.Kind() {
+	case reflect.Pointer:
+		if rv.Type().Elem().Kind() == reflect.Struct && trimmed[0] != '{' {
+			return
+		}
+		elem := reflect.New(rv.Type().Elem())
+		decodeTolerantField(trimmed, elem.Elem())
+		rv.Set(elem)
+	case reflect.Struct:
+		decodeTolerantStruct(trimmed, rv)
+	case reflect.Slice:
+		decodeTolerantSlice(trimmed, rv)
+	case reflect.Int, reflect.Int64:
+		decodeTolerantInt(trimmed, rv)
+	case reflect.Bool:
+		decodeTolerantBool(trimmed, rv)
+	case reflect.String:
+		if s := unmarshalScalarString(trimmed); s != "" {
+			rv.SetString(s)
+		}
+	}
 }
 
-func (a *projectActiveAgent) UnmarshalJSON(data []byte) error {
-	type rawAgent projectActiveAgent
-	return unmarshalObjectOrAbsent(data, (*rawAgent)(a), &a.absent)
+func decodeTolerantStruct(trimmed []byte, rv reflect.Value) {
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(trimmed, &obj) != nil {
+		return
+	}
+	rt := rv.Type()
+	for i := 0; i < rt.NumField(); i++ {
+		name := strings.Split(rt.Field(i).Tag.Get("json"), ",")[0]
+		if name != "" && name != "-" {
+			if rawField, ok := obj[name]; ok {
+				decodeTolerantField(bytes.TrimSpace(rawField), rv.Field(i))
+			}
+		}
+	}
 }
 
-func (a *projectActiveAgent) present() bool { return !a.absent }
-
-type projectPresence struct {
-	absent        bool
-	Machine       laxString       `json:"machine"`
-	Path          laxString       `json:"path"`
-	Role          laxString       `json:"role"`
-	ArchivedAt    laxString       `json:"archived_at"`
-	MachineOnline json.RawMessage `json:"machine_online"`
-	Online        json.RawMessage `json:"online"`
+func decodeTolerantSlice(trimmed []byte, rv reflect.Value) {
+	var elems []json.RawMessage
+	if json.Unmarshal(trimmed, &elems) != nil {
+		return
+	}
+	isStructSlice := rv.Type().Elem().Kind() == reflect.Struct
+	slice := reflect.MakeSlice(rv.Type(), 0, len(elems))
+	for _, el := range elems {
+		elTrim := bytes.TrimSpace(el)
+		if len(elTrim) == 0 || bytes.Equal(elTrim, []byte("null")) {
+			continue
+		}
+		if isStructSlice && elTrim[0] != '{' {
+			continue
+		}
+		elemVal := reflect.New(rv.Type().Elem()).Elem()
+		decodeTolerantField(elTrim, elemVal)
+		slice = reflect.Append(slice, elemVal)
+	}
+	rv.Set(slice)
 }
 
-func (p *projectPresence) UnmarshalJSON(data []byte) error {
-	type rawPresence projectPresence
-	return unmarshalObjectOrAbsent(data, (*rawPresence)(p), &p.absent)
+func decodeTolerantInt(trimmed []byte, rv reflect.Value) {
+	var v int64
+	if json.Unmarshal(trimmed, &v) == nil {
+		rv.SetInt(v)
+		return
+	}
+	if s := unmarshalScalarString(trimmed); s != "" {
+		if parsed, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64); err == nil {
+			rv.SetInt(parsed)
+		}
+	}
 }
 
-func (p *projectPresence) present() bool { return !p.absent }
-
-type sheetCheckResponse struct {
-	OK     laxBool                   `json:"ok"`
-	Issues laxSlice[sheetCheckIssue] `json:"issues"`
+func decodeTolerantBool(trimmed []byte, rv reflect.Value) {
+	var b bool
+	if json.Unmarshal(trimmed, &b) == nil {
+		rv.SetBool(b)
+		return
+	}
+	var n float64
+	if json.Unmarshal(trimmed, &n) == nil {
+		rv.SetBool(n != 0)
+		return
+	}
+	if s := strings.ToLower(strings.TrimSpace(unmarshalScalarString(trimmed))); s == "true" || s == "1" || s == "yes" {
+		rv.SetBool(true)
+	}
 }
 
-type sheetCheckIssue struct {
-	absent     bool
-	Field      laxString `json:"field"`
-	Message    laxString `json:"message"`
-	Suggestion laxString `json:"suggestion"`
-}
-
-func (i *sheetCheckIssue) UnmarshalJSON(data []byte) error {
-	type rawIssue sheetCheckIssue
-	return unmarshalObjectOrAbsent(data, (*rawIssue)(i), &i.absent)
-}
-
-func (i *sheetCheckIssue) present() bool { return !i.absent }
-
-type projectSameResponse struct {
-	AbsorbedID          laxString    `json:"absorbed_id"`
-	AbsorbedDisplayName laxString    `json:"absorbed_display_name"`
-	Kept                *projectKept `json:"kept"`
-}
-
-type projectKept struct {
-	absent      bool
-	ID          laxString `json:"id"`
-	DisplayName laxString `json:"display_name"`
-}
-
-func (k *projectKept) UnmarshalJSON(data []byte) error {
-	type rawKept projectKept
-	return unmarshalObjectOrAbsent(data, (*rawKept)(k), &k.absent)
-}
-
-type projectUnmergeResponse struct {
-	Restored *projectKept `json:"restored"`
-}
-
-type whoHandlesResponse struct {
-	Results               laxSlice[whoHandlesHit] `json:"results"`
-	ConfidentialityNotice laxString               `json:"confidentiality_notice"`
-	Hint                  laxString               `json:"hint"`
-}
-
-type whoHandlesHit struct {
-	absent      bool
-	MatchKind   laxString                 `json:"match_kind"`
-	DisplayName laxString                 `json:"display_name"`
-	Mission     laxString                 `json:"mission"`
-	Machines    laxSlice[projectPresence] `json:"machines"`
-}
-
-func (h *whoHandlesHit) UnmarshalJSON(data []byte) error {
-	type rawHit whoHandlesHit
-	return unmarshalObjectOrAbsent(data, (*rawHit)(h), &h.absent)
-}
-
-func (h *whoHandlesHit) present() bool { return !h.absent }
-
-type projectProposeResponse struct {
-	Status      laxString `json:"status"`
-	MachineID   strictInt `json:"machine_id"`
-	Machine     laxString `json:"machine"`
-	Key         laxString `json:"key"`
-	Path        laxString `json:"path"`
-	Name        laxString `json:"name"`
-	State       laxString `json:"state"`
-	RequestedAt laxString `json:"requested_at"`
+func unmarshalScalarString(trimmed []byte) string {
+	var s string
+	if json.Unmarshal(trimmed, &s) == nil {
+		return s
+	}
+	var n int64
+	if json.Unmarshal(trimmed, &n) == nil {
+		return strconv.FormatInt(n, 10)
+	}
+	var f float64
+	if json.Unmarshal(trimmed, &f) == nil {
+		return formatPyFloat(f)
+	}
+	var b bool
+	if json.Unmarshal(trimmed, &b) == nil {
+		return strconv.FormatBool(b)
+	}
+	return ""
 }

@@ -2,6 +2,7 @@ package operations
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -20,11 +21,11 @@ type createProjectBody struct {
 }
 
 func (g *Operations) reposDescribe(target string, a A, text *string) (Output, error) {
-	repo, _, err := g.resolveRepo(target)
+	repo, sheetRaw, _, err := g.resolveRepo(target)
 	if err != nil {
 		// Refuse before creating: an unknown field must not leave a
 		// half-created project behind.
-		body, err := sheetWriteBodyForDescribe(a, text, nil, target)
+		body, err := sheetWriteBodyForDescribe(a, text, nil, nil, target)
 		if err != nil {
 			return Output{}, err
 		}
@@ -36,14 +37,15 @@ func (g *Operations) reposDescribe(target string, a A, text *string) (Output, er
 			Machine:     a.String("machine"),
 			Status:      normalizeStatusFlag(a.String("status")),
 		}
-		var created projectItem
-		_, err = g.sendRuntime("POST", "/api/v3/projects", createBody, &created)
+		rawCreated, err := g.sendRuntime("POST", "/api/v3/projects", createBody, nil)
 		if err != nil {
 			return Output{}, err
 		}
+		var created apiv3.ProjectView
+		decodeProjectReply(rawCreated, &created)
 		return g.putSheet(&created, body)
 	}
-	body, err := sheetWriteBodyForDescribe(a, text, repo, "")
+	body, err := sheetWriteBodyForDescribe(a, text, repo, sheetRaw, "")
 	if err != nil {
 		return Output{}, err
 	}
@@ -52,8 +54,8 @@ func (g *Operations) reposDescribe(target string, a A, text *string) (Output, er
 
 // sheetWriteBodyForDescribe builds the sheet body of a describe, adding the
 // remote, the display name and base_version 0 when they are not set.
-func sheetWriteBodyForDescribe(a A, text *string, existing *projectItem, displayName string) (*orderedSheetBody, error) {
-	body, err := buildSheetBody(a, text, existing)
+func sheetWriteBodyForDescribe(a A, text *string, existing *apiv3.ProjectView, existingSheetRaw *orderedMap[json.RawMessage], displayName string) (*orderedSheetBody, error) {
+	body, err := buildSheetBody(a, text, existing, existingSheetRaw)
 	if err != nil {
 		return nil, err
 	}
@@ -70,77 +72,81 @@ func sheetWriteBodyForDescribe(a A, text *string, existing *projectItem, display
 }
 
 // putSheet writes a sheet and returns the standard success line.
-func (g *Operations) putSheet(repo *projectItem, body *orderedSheetBody) (Output, error) {
-	var r projectItem
-	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+repo.ID.String()+"/sheet", body, &r)
+func (g *Operations) putSheet(repo *apiv3.ProjectView, body *orderedSheetBody) (Output, error) {
+	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body, nil)
 	if err != nil {
 		return Output{}, err
 	}
+	var r apiv3.ProjectView
+	decodeProjectReply(raw, &r)
 	return Output{
-		Text: fmt.Sprintf("ok project #%s %s · v%s", r.ID.String(), r.DisplayName.String(), r.CurrentVersion.String()),
+		Text: fmt.Sprintf("ok project #%d %s · v%d", r.ID, r.DisplayName, r.CurrentVersion),
 		Raw:  raw,
 	}, nil
 }
 
 func (g *Operations) reposEdit(target string, a A, text *string) (Output, error) {
-	repo, _, err := g.resolveRepo(target)
+	repo, sheetRaw, _, err := g.resolveRepo(target)
 	if err != nil {
 		return Output{}, err
 	}
-	body, err := buildSheetBody(a, text, repo)
+	body, err := buildSheetBody(a, text, repo, sheetRaw)
 	if err != nil {
 		return Output{}, err
 	}
 	if v := strings.TrimSpace(a.String("name")); v != "" {
 		body.set("display_name", v)
 	}
-	var r projectItem
-	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+repo.ID.String()+"/sheet", body, &r)
+	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body, nil)
 	if err != nil {
 		return Output{}, err
 	}
+	var r apiv3.ProjectView
+	decodeProjectReply(raw, &r)
 	return Output{
-		Text: fmt.Sprintf("ok project #%s %s · v%s", r.ID.String(), r.DisplayName.String(), r.CurrentVersion.String()),
+		Text: fmt.Sprintf("ok project #%d %s · v%d", r.ID, r.DisplayName, r.CurrentVersion),
 		Raw:  raw,
 	}, nil
 }
 
 func (g *Operations) reposCheck(target string, a A, text *string) (Output, error) {
-	repo, _, err := g.resolveRepo(target)
+	repo, sheetRaw, _, err := g.resolveRepo(target)
 	if err != nil {
 		return Output{}, err
 	}
-	body, err := buildSheetBody(a, text, repo)
+	body, err := buildSheetBody(a, text, repo, sheetRaw)
 	if err != nil {
 		return Output{}, err
 	}
-	var r sheetCheckResponse
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+repo.ID.String()+"/sheet/check", body, &r)
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet/check", body, nil)
 	if err != nil {
 		return Output{}, err
 	}
+	var r apiv3.CheckSheetResponse
+	decodeProjectReply(raw, &r)
 	if r.OK {
 		return Output{Text: "ok pre-flight passed (0 issues)", Raw: raw}, nil
 	}
 	lines := []string{"pre-flight refused:"}
 	for _, it := range r.Issues {
-		lines = append(lines, "  - "+it.Field.String()+": "+it.Message.String()+" -> "+it.Suggestion.String())
+		lines = append(lines, "  - "+it.Field+": "+it.Message+" -> "+it.Suggestion)
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
 func (g *Operations) reposVerify(target string) (Output, error) {
-	repo, _, err := g.resolveRepo(target)
+	repo, _, _, err := g.resolveRepo(target)
 	if err != nil {
 		return Output{}, err
 	}
-	var r projectItem
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+repo.ID.String()+"/verify", struct{}{}, &r)
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/verify", struct{}{}, nil)
 	if err != nil {
 		return Output{}, err
 	}
+	var r apiv3.ProjectView
+	decodeProjectReply(raw, &r)
 	return Output{
-		Text: fmt.Sprintf("ok verified %s (v%s)", r.DisplayName.String(), r.CurrentVersion.String()),
+		Text: fmt.Sprintf("ok verified %s (v%d)", r.DisplayName, r.CurrentVersion),
 		Raw:  raw,
 	}, nil
 }
@@ -154,19 +160,20 @@ func (g *Operations) reposDispute(target string, a A, text *string) (Output, err
 		return Output{}, usage("--reason is required",
 			"odea projects dispute <display_name|id> --reason <reason>")
 	}
-	repo, _, err := g.resolveRepo(target)
+	repo, _, _, err := g.resolveRepo(target)
 	if err != nil {
 		return Output{}, err
 	}
-	var r projectItem
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+repo.ID.String()+"/dispute", struct {
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/dispute", struct {
 		Reason string `json:"reason"`
-	}{Reason: reason}, &r)
+	}{Reason: reason}, nil)
 	if err != nil {
 		return Output{}, err
 	}
+	var r apiv3.ProjectView
+	decodeProjectReply(raw, &r)
 	return Output{
-		Text: fmt.Sprintf("ok disputed #%s %s: %s", r.ID.String(), r.DisplayName.String(), reason),
+		Text: fmt.Sprintf("ok disputed #%d %s: %s", r.ID, r.DisplayName, reason),
 		Raw:  raw,
 	}, nil
 }
@@ -177,33 +184,33 @@ func (g *Operations) reposSame(target string) (Output, error) {
 		return Output{}, usage("two project names or ids are required",
 			"odea projects same <first> <second>")
 	}
-	first, _, err := g.resolveRepo(parts[0])
+	first, _, _, err := g.resolveRepo(parts[0])
 	if err != nil {
 		return Output{}, err
 	}
-	second, _, err := g.resolveRepo(parts[1])
+	second, _, _, err := g.resolveRepo(parts[1])
 	if err != nil {
 		return Output{}, err
 	}
-	firstID, _ := first.ID.Int64()
-	secondID, _ := second.ID.Int64()
 	body := struct {
 		FirstRepositoryID  int64 `json:"first_repository_id"`
 		SecondRepositoryID int64 `json:"second_repository_id"`
-	}{FirstRepositoryID: firstID, SecondRepositoryID: secondID}
-	var r projectSameResponse
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/same", body, &r)
+	}{FirstRepositoryID: first.ID, SecondRepositoryID: second.ID}
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/same", body, nil)
 	if err != nil {
 		return Output{}, err
 	}
+	var r apiv3.DeclareSameResponse
+	decodeProjectReply(raw, &r)
 	keptID, keptName := "", ""
-	if r.Kept != nil && !r.Kept.absent {
-		keptID = r.Kept.ID.String()
-		keptName = r.Kept.DisplayName.String()
+	if r.Kept.ID > 0 {
+		keptID = strconv.FormatInt(r.Kept.ID, 10)
 	}
+	keptName = r.Kept.DisplayName
+	absorbedID := strconv.FormatInt(r.AbsorbedID, 10)
 	return Output{
 		Text: fmt.Sprintf("ok merged #%s %s into #%s %s (reversible: odea projects unmerge %s)",
-			r.AbsorbedID.String(), r.AbsorbedDisplayName.String(), keptID, keptName, r.AbsorbedID.String()),
+			absorbedID, r.AbsorbedDisplayName, keptID, keptName, absorbedID),
 		Raw: raw,
 	}, nil
 }
@@ -214,17 +221,14 @@ func (g *Operations) reposUnmerge(target string) (Output, error) {
 		return Output{}, usage("unmerge requires the numeric id of the absorbed project",
 			"odea projects unmerge <id>")
 	}
-	var r projectUnmergeResponse
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+id+"/unmerge", struct{}{}, &r)
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+id+"/unmerge", struct{}{}, nil)
 	if err != nil {
 		return Output{}, err
 	}
-	name := ""
-	if r.Restored != nil && !r.Restored.absent {
-		name = r.Restored.DisplayName.String()
-	}
+	var r apiv3.UnmergeResponse
+	decodeProjectReply(raw, &r)
 	return Output{
-		Text: fmt.Sprintf("ok unmerged #%s %s", id, name),
+		Text: fmt.Sprintf("ok unmerged #%s %s", id, r.Restored.DisplayName),
 		Raw:  raw,
 	}, nil
 }
@@ -235,7 +239,7 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 		return Output{}, usage("--path is required",
 			"odea projects presence <display_name|id> --path <path> [--role <role>] [--machine <name>]")
 	}
-	repo, _, err := g.resolveRepo(target)
+	repo, _, _, err := g.resolveRepo(target)
 	if err != nil {
 		return Output{}, err
 	}
@@ -254,12 +258,12 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 		Path string `json:"path"`
 		Role string `json:"role"`
 	}{Path: pathVal, Role: strings.TrimSpace(a.String("role"))}
-	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+repo.ID.String()+"/presences/"+url.PathEscape(machineName), body, nil)
+	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/presences/"+url.PathEscape(machineName), body, nil)
 	if err != nil {
 		return Output{}, err
 	}
 	return Output{
-		Text: fmt.Sprintf("ok presence %s on %s: %s", repo.DisplayName.String(), machineName, pathVal),
+		Text: fmt.Sprintf("ok presence %s on %s: %s", repo.DisplayName, machineName, pathVal),
 		Raw:  raw,
 	}, nil
 }
@@ -285,18 +289,19 @@ func (g *Operations) reposPropose(pathVal string, a A) (Output, error) {
 		Machine: machineName,
 		Name:    nameVal,
 	}
-	var r projectProposeResponse
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/propose", body, &r)
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/propose", body, nil)
 	if err != nil {
 		return Output{}, err
 	}
-	displayPath := cmp.Or(r.Path.String(), pathVal)
-	displayMachine := cmp.Or(r.Machine.String(), machineName)
+	var r apiv3.ProposeRepositoryResponse
+	decodeProjectReply(raw, &r)
+	displayPath := cmp.Or(r.Path, pathVal)
+	displayMachine := cmp.Or(r.Machine, machineName)
 	where := ""
 	if displayMachine != "" {
 		where = " on " + displayMachine
 	}
-	if r.Status.String() == "already_confirmed" {
+	if r.Status == apiv3.RepoProposalStatusAlreadyConfirmed {
 		return Output{
 			Text: fmt.Sprintf("ok already confirmed%s: %s", where, displayPath),
 			Raw:  raw,
@@ -313,24 +318,30 @@ func (g *Operations) whoHandles(a A, _ *string) (Output, error) {
 	if topic == "" {
 		return Output{}, usage("topic is missing", "odea who-handles <topic>")
 	}
-	var r whoHandlesResponse
-	raw, err := g.getRuntime("/api/v3/projects/who-handles?topic="+url.QueryEscape(topic), &r)
+	raw, err := g.getRuntime("/api/v3/projects/who-handles?topic="+url.QueryEscape(topic), nil)
 	if err != nil {
 		return Output{}, err
 	}
+	var r apiv3.WhoHandlesResponse
+	decodeProjectReply(raw, &r)
+	rawResults := rawArrayObjects(raw, "results")
 	var lines []string
-	for _, hit := range r.Results {
-		line := "[" + hit.MatchKind.String() + "] " + hit.DisplayName.String()
-		line += formatMachinePresences(hit.Machines, true)
-		if mission := OneLine(hit.Mission.String(), 100); mission != "" {
+	for i, hit := range r.Results {
+		line := "[" + hit.MatchKind + "] " + hit.DisplayName
+		var onlineKnown []bool
+		if i < len(rawResults) {
+			onlineKnown = rawArrayFieldFlags(rawResults[i], "machines", "online")
+		}
+		line += formatWhoHandlesMachines(hit.Machines, onlineKnown)
+		if mission := OneLine(hit.Mission, 100); mission != "" {
 			line += " — " + mission
 		}
 		lines = append(lines, line)
 	}
-	notice := r.ConfidentialityNotice.String()
+	notice := r.ConfidentialityNotice
 	if len(lines) == 0 {
 		t := "no matching project"
-		if hint := r.Hint.String(); hint != "" {
+		if hint := derefStr(r.Hint); hint != "" {
 			t = "no matching project (" + hint + ")"
 		}
 		return Output{Text: prependConfidentialityNotice(t, notice), Raw: raw}, nil

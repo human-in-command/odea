@@ -19,125 +19,31 @@ func WriteAPINotFound(w http.ResponseWriter, r *http.Request, logger *slog.Logge
 	))
 }
 
-// ProjectViewJSON is the wire DTO for a project view.
-type ProjectViewJSON struct {
-	ID                    int64                   `json:"id"`
-	CanonicalKey          string                  `json:"canonical_key"`
-	KeyAliases            []string                `json:"key_aliases"`
-	Spaces                []string                `json:"spaces"`
-	AllSpaces             bool                    `json:"all_spaces"`
-	ClientZDR             bool                    `json:"client_zdr"`
-	NoSupervised          bool                    `json:"no_supervised"`
-	DisplayName           string                  `json:"display_name"`
-	Status                domain.ProjectStatus    `json:"status"`
-	CurrentVersion        int                     `json:"current_version"`
-	ModifiedAt            *string                 `json:"modified_at"`
-	VerifiedAt            *string                 `json:"verified_at"`
-	VerifiedBy            *string                 `json:"verified_by"`
-	Mark                  *string                 `json:"mark"`
-	MarkReason            *string                 `json:"mark_reason"`
-	MarkAt                *string                 `json:"mark_at"`
-	MarkBy                *string                 `json:"mark_by"`
-	MergedIntoID          *int64                  `json:"merged_into_id"`
-	CreatedAt             string                  `json:"created_at"`
-	UpdatedAt             string                  `json:"updated_at"`
-	Sheet                 *SheetVersionJSON       `json:"sheet"`
-	ActiveAgents          []ActiveAgentJSON       `json:"active_agents"`
-	Presences             []PresenceJSON          `json:"presences"`
-	Drifts                []DriftJSON             `json:"drifts"`
-	Mandate               *MandateJSON            `json:"mandate"`
-	Activity              domain.ProjectActivity  `json:"activity"`
-	ActivityScore         int                     `json:"activity_score"`
-	Stale                 bool                    `json:"stale"`
-	ShowableOutside       bool                    `json:"showable_outside"`
-	Versions              []SheetVersionJSON      `json:"versions,omitempty"`
-	ConfidentialityNotice string                  `json:"confidentiality_notice,omitempty"`
-	MandateHistory        *[]MandateHistoryJSON   `json:"mandate_history,omitempty"`
-	MergedRepositories    *[]MergedRepositoryJSON `json:"merged_repositories,omitempty"`
-}
+// ProjectViewJSON aliases apiv3.ProjectView.
+type ProjectViewJSON = apiv3.ProjectView
 
-// SheetVersionJSON is the wire DTO for a repository sheet version.
-type SheetVersionJSON struct {
-	ID               int64                   `json:"id"`
-	RepositoryID     int64                   `json:"repository_id"`
-	Version          int                     `json:"version"`
-	Title            string                  `json:"title"`
-	Mission          string                  `json:"mission"`
-	Purpose          string                  `json:"purpose"`
-	WhatToAsk        []string                `json:"what_to_ask"`
-	Responsibilities string                  `json:"responsibilities"`
-	OutOfScope       []string                `json:"out_of_scope"`
-	Status           domain.ProjectStatus    `json:"status"`
-	References       []domain.ReferenceEntry `json:"references"`
-	ProjectKey       *string                 `json:"project_key"`
-	AuthorKind       domain.SheetAuthorKind  `json:"author_kind"`
-	AuthorLabel      string                  `json:"author_label"`
-	Reason           string                  `json:"reason"`
-	PreflightOK      bool                    `json:"preflight_ok"`
-	PreflightIssues  []domain.PreflightIssue `json:"preflight_issues"`
-	RestoredFrom     *int                    `json:"restored_from"`
-	CreatedAt        string                  `json:"created_at"`
-	// Author attribution fields are added only by enrichment; raw JSON keeps
-	// present-as-null semantics for unset authors.
-	AuthorAgentID   *int64  `json:"author_agent_id,omitempty"`
-	AuthorSessionID *int64  `json:"author_session_id,omitempty"`
-	AuthorMachine   *string `json:"author_machine,omitempty"`
-}
+// SheetVersionJSON aliases apiv3.SheetVersion.
+type SheetVersionJSON = apiv3.SheetVersion
 
-// ActiveAgentJSON is the wire DTO for an active agent on a project.
-type ActiveAgentJSON struct {
-	AgentID      int64  `json:"agent_id"`
-	Name         string `json:"name"`
-	Handle       string `json:"handle"`
-	Machine      string `json:"machine"`
-	AgentType    string `json:"agent_type"`
-	SessionCount int    `json:"session_count"`
-	LastSeenAt   string `json:"last_seen_at"`
-}
+// ActiveAgentJSON aliases apiv3.ActiveAgent.
+type ActiveAgentJSON = apiv3.ActiveAgent
 
-// MandateHistoryJSON is the wire DTO for a repository mandate history entry.
-type MandateHistoryJSON struct {
-	ID         int64   `json:"id"`
-	Scope      string  `json:"scope"`
-	Exceptions string  `json:"exceptions"`
-	Active     bool    `json:"active"`
-	GrantedAt  string  `json:"granted_at"`
-	GrantedBy  string  `json:"granted_by"`
-	RevokedAt  *string `json:"revoked_at"`
-	RevokedBy  *string `json:"revoked_by"`
-}
+// MandateHistoryJSON aliases apiv3.MandateHistory.
+type MandateHistoryJSON = apiv3.MandateHistory
 
-// MergedRepositoryJSON is the wire DTO for a merged source repository entry.
-type MergedRepositoryJSON struct {
-	ID           int64  `json:"id"`
-	MergeID      int64  `json:"merge_id"`
-	DisplayName  string `json:"display_name"`
-	CanonicalKey string `json:"canonical_key"`
-	MergedAt     string `json:"merged_at"`
-	MergedBy     string `json:"merged_by"`
-}
+// MergedRepositoryJSON aliases apiv3.MergedRepository.
+type MergedRepositoryJSON = apiv3.MergedRepository
 
-// ForgeAliasJSON is the wire DTO for a forge host alias.
-type ForgeAliasJSON struct {
-	ID            int64  `json:"id"`
-	AliasHost     string `json:"alias_host"`
-	CanonicalHost string `json:"canonical_host"`
-	CreatedAt     string `json:"created_at"`
-	CreatedBy     string `json:"created_by"`
-}
+// ForgeAliasJSON aliases apiv3.ForgeAlias.
+type ForgeAliasJSON = apiv3.ForgeAlias
 
 // ForgeAliasesPayload is the wire DTO for the forge aliases list response.
 type ForgeAliasesPayload struct {
 	Items []ForgeAliasJSON `json:"items"`
 }
 
-// MachineJSON is the wire DTO for a project machine summary.
-type MachineJSON struct {
-	ID     int64              `json:"id"`
-	Name   string             `json:"name"`
-	Kind   domain.MachineKind `json:"kind"`
-	Online bool               `json:"online"`
-}
+// MachineJSON aliases apiv3.ProjectMachine.
+type MachineJSON = apiv3.ProjectMachine
 
 // SheetDiffValueJSON wraps domain.SheetDiffValue in httpx so webcontract
 // can read its TypeScript union without crossing package ASTs.
@@ -199,26 +105,11 @@ type ForYouProjectAlertJSON struct {
 	CreatedAt      string                     `json:"created_at"`
 }
 
-// ProjectListSummaryJSON is the wire DTO for project list summary counters.
-type ProjectListSummaryJSON struct {
-	Total        int `json:"total"`
-	Active       int `json:"active"`
-	Archived     int `json:"archived"`
-	WithoutSheet int `json:"without_sheet"`
-	ToReview     int `json:"to_review"`
-	Disputed     int `json:"disputed"`
-	Stale        int `json:"stale"`
-}
+// ProjectListSummaryJSON aliases apiv3.ProjectListSummary.
+type ProjectListSummaryJSON = apiv3.ProjectListSummary
 
-// ProjectListPayload is the wire DTO for GET /api/v3/projects and /ui/projects.
-type ProjectListPayload struct {
-	Items                 []ProjectViewJSON       `json:"items"`
-	Count                 int                     `json:"count"`
-	Summary               *ProjectListSummaryJSON `json:"summary,omitempty"`
-	ForgeAliases          *[]ForgeAliasJSON       `json:"forge_aliases,omitempty"`
-	Machines              *[]MachineJSON          `json:"machines,omitempty"`
-	ConfidentialityNotice string                  `json:"confidentiality_notice,omitempty"`
-}
+// ProjectListPayload aliases apiv3.ProjectListResponse.
+type ProjectListPayload = apiv3.ProjectListResponse
 
 // ProjectSummaryJSON is the wire DTO for a single project summary item.
 type ProjectSummaryJSON struct {
@@ -247,49 +138,14 @@ type ProjectsSummaryPayload struct {
 	Count int                  `json:"count"`
 }
 
-// PresenceJSON is the wire DTO for a repository presence.
-type PresenceJSON struct {
-	ID            int64                    `json:"id"`
-	RepositoryID  int64                    `json:"repository_id"`
-	MachineID     int64                    `json:"machine_id"`
-	Machine       string                   `json:"machine"`
-	Path          string                   `json:"path"`
-	Role          string                   `json:"role"`
-	ArchivedAt    *string                  `json:"archived_at"`
-	UpdatedAt     string                   `json:"updated_at"`
-	UpdatedBy     string                   `json:"updated_by"`
-	Measured      *domain.MeasuredPresence `json:"measured"`
-	MachineOnline bool                     `json:"machine_online"`
-}
+// PresenceJSON aliases apiv3.Presence.
+type PresenceJSON = apiv3.Presence
 
-// DriftJSON is the wire DTO for a repository drift.
-type DriftJSON struct {
-	ID           int64            `json:"id"`
-	RepositoryID int64            `json:"repository_id"`
-	MachineID    int64            `json:"machine_id"`
-	Machine      string           `json:"machine"`
-	Fingerprint  string           `json:"fingerprint"`
-	Kind         domain.DriftKind `json:"kind"`
-	Subject      string           `json:"subject"`
-	Summary      string           `json:"summary"`
-	Details      json.RawMessage  `json:"details"`
-	DetectedAt   string           `json:"detected_at"`
-	ResolvedAt   *string          `json:"resolved_at"`
-	ResolvedBy   *string          `json:"resolved_by"`
-	Resolution   *string          `json:"resolution"`
-}
+// DriftJSON aliases apiv3.Drift.
+type DriftJSON = apiv3.Drift
 
-// MandateJSON is the wire DTO for a repository mandate.
-type MandateJSON struct {
-	ID         int64   `json:"id"`
-	Scope      string  `json:"scope"`
-	Exceptions string  `json:"exceptions"`
-	GrantedAt  string  `json:"granted_at"`
-	GrantedBy  string  `json:"granted_by"`
-	RevokedAt  *string `json:"revoked_at"`
-	RevokedBy  *string `json:"revoked_by"`
-	Active     bool    `json:"active"`
-}
+// MandateJSON aliases apiv3.Mandate.
+type MandateJSON = apiv3.Mandate
 
 // PushDriftsItem is a sealed union member of PushDriftsPayload.Items.
 type PushDriftsItem interface {
@@ -393,31 +249,14 @@ type AlertJSON struct {
 	Resolution   *string                    `json:"resolution"`
 }
 
-// CheckSheetPayload is the wire DTO for POST /api/v3/projects/{repo_id}/sheet/check.
-type CheckSheetPayload struct {
-	OK     bool                    `json:"ok"`
-	Issues []domain.PreflightIssue `json:"issues"`
-}
+// CheckSheetPayload aliases apiv3.CheckSheetResponse.
+type CheckSheetPayload = apiv3.CheckSheetResponse
 
-// DeclareSamePayload is the wire DTO for POST /api/v3/projects/same.
-type DeclareSamePayload struct {
-	MergeID             int64           `json:"merge_id"`
-	TargetRepository    ProjectViewJSON `json:"target_repository"`
-	SourceRepository    ProjectViewJSON `json:"source_repository"`
-	Kept                ProjectViewJSON `json:"kept"`
-	AbsorbedID          int64           `json:"absorbed_id"`
-	AbsorbedDisplayName string          `json:"absorbed_display_name"`
-	TransferredAliases  []string        `json:"transferred_aliases"`
-}
+// DeclareSamePayload aliases apiv3.DeclareSameResponse.
+type DeclareSamePayload = apiv3.DeclareSameResponse
 
-// UnmergePayload is the wire DTO for POST /api/v3/projects/{repo_id}/unmerge.
-type UnmergePayload struct {
-	MergeID          int64           `json:"merge_id"`
-	Reverted         bool            `json:"reverted"`
-	TargetRepository ProjectViewJSON `json:"target_repository"`
-	SourceRepository ProjectViewJSON `json:"source_repository"`
-	Restored         ProjectViewJSON `json:"restored"`
-}
+// UnmergePayload aliases apiv3.UnmergeResponse.
+type UnmergePayload = apiv3.UnmergeResponse
 
 // ListVersionsPayload is the wire DTO for GET /api/v3/projects/{repo_id}/versions.
 type ListVersionsPayload struct {

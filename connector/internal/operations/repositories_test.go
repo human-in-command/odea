@@ -609,3 +609,94 @@ func TestProjectsProposeUsageErrorsAndNoFrenchAlias(t *testing.T) {
 		t.Fatalf("expected proposer to hit list search, got calls: %v", calledPaths)
 	}
 }
+
+func TestProjectsTolerantLegacyServerDecoding(t *testing.T) {
+	ops := testOps(t, func(method, path string, body any) (any, error) {
+		switch {
+		case method == "GET" && path == "/api/v3/projects":
+			return pyjson.O("items", []any{
+				nil,
+				"bad-item",
+				pyjson.O(
+					"id", "7",
+					"display_name", "personal/alpha",
+					"status", "active",
+					"current_version", "2",
+					"stale", "true",
+					"sheet", false,
+					"presences", []any{
+						nil,
+						"bad-presence",
+						pyjson.O("machine", "box1", "path", "/srv/alpha", "machine_online", 1),
+					},
+				),
+			}), nil
+		case method == "GET" && path == "/api/v3/projects/7":
+			return pyjson.O(
+				"id", "7",
+				"display_name", "personal/alpha",
+				"status", "active",
+				"current_version", "2",
+				"client_zdr", nil,
+				"sheet", pyjson.O(
+					"title", "Alpha",
+					"what_to_ask", []any{nil, "fix a bug"},
+					"references", []any{nil, "bad-ref", pyjson.O("topic", "net", "target_display_name", "infra/net")},
+				),
+				"active_agents", []any{nil, 42, pyjson.O("handle", "alpha-claude@box1")},
+				"presences", []any{
+					nil,
+					pyjson.O("machine", "box1", "path", "/srv/alpha", "role", "primary"),
+				},
+			), nil
+		case method == "GET" && path == "/api/v3/projects/who-handles?topic=proxy":
+			return pyjson.O("topic", "proxy", "results", []any{
+				nil,
+				"bad-hit",
+				pyjson.O(
+					"display_name", "infra/proxy",
+					"match_kind", "handles",
+					"mission", "Routes HTTPS.",
+					"machines", []any{nil, pyjson.O("machine", "box1")},
+				),
+			}), nil
+		default:
+			t.Fatalf("unexpected call: %s %s", method, path)
+			return nil, nil
+		}
+	})
+
+	out, err := ops.projects(A{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.Text, "#7 personal/alpha [stale] [box1] — (no sheet)") || strings.Contains(out.Text, "#0 ") {
+		t.Fatalf("unexpected tolerant list output: %s", out.Text)
+	}
+
+	showOut, err := ops.projects(A{"operation": grammar.Str("show"), "target": grammar.Str("7")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(showOut.Text, "client_zdr:") {
+		t.Fatalf("absent/null client_zdr must not be displayed:\n%s", showOut.Text)
+	}
+	if strings.Contains(showOut.Text, "[offline]") || strings.Contains(showOut.Text, "[online]") {
+		t.Fatalf("absent machine_online must not add online/offline badge:\n%s", showOut.Text)
+	}
+	if !strings.Contains(showOut.Text, "box1: /srv/alpha (primary)") ||
+		!strings.Contains(showOut.Text, "  - fix a bug") ||
+		strings.Contains(showOut.Text, "  - \n") ||
+		!strings.Contains(showOut.Text, "net -> infra/net") ||
+		!strings.Contains(showOut.Text, "alpha-claude@box1") {
+		t.Fatalf("missing expected lines in show output:\n%s", showOut.Text)
+	}
+
+	whOut, err := ops.whoHandles(A{"topic": grammar.Str("proxy")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(whOut.Text, "[handles] infra/proxy [box1] — Routes HTTPS.") || strings.Contains(whOut.Text, "[]") {
+		t.Fatalf("unexpected tolerant who-handles output:\n%s", whOut.Text)
+	}
+}

@@ -15,29 +15,18 @@ const (
 	ProjectStatusArchived = apiv3.ProjectStatusArchived
 )
 
-// DriftKind is the kind of a collector-reported repository drift.
-type DriftKind string
+// DriftKind aliases apiv3.DriftKind.
+type DriftKind = apiv3.DriftKind
 
 // Drift kinds.
 const (
-	DriftKindSystemdUnit  DriftKind = "systemd_unit"
-	DriftKindTimer        DriftKind = "timer"
-	DriftKindK3sNamespace DriftKind = "k3s_namespace"
-	DriftKindPort         DriftKind = "port"
-	DriftKindDomain       DriftKind = "domain"
-	DriftKindOther        DriftKind = "other"
+	DriftKindSystemdUnit  = apiv3.DriftKindSystemdUnit
+	DriftKindTimer        = apiv3.DriftKindTimer
+	DriftKindK3sNamespace = apiv3.DriftKindK3sNamespace
+	DriftKindPort         = apiv3.DriftKindPort
+	DriftKindDomain       = apiv3.DriftKindDomain
+	DriftKindOther        = apiv3.DriftKindOther
 )
-
-// AllDriftKinds returns every drift kind.
-func AllDriftKinds() []DriftKind {
-	return []DriftKind{
-		DriftKindSystemdUnit, DriftKindTimer, DriftKindK3sNamespace,
-		DriftKindPort, DriftKindDomain, DriftKindOther,
-	}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k DriftKind) Valid() bool { return inList(k, AllDriftKinds()) }
 
 // RepositoryAlertKind is the kind of a repository sheet review alert.
 type RepositoryAlertKind string
@@ -61,69 +50,43 @@ func AllRepositoryAlertKinds() []RepositoryAlertKind {
 // Valid reports whether k is one of the closed list.
 func (k RepositoryAlertKind) Valid() bool { return inList(k, AllRepositoryAlertKinds()) }
 
-// PreflightIssueKind is the kind of a sheet pre-flight issue.
-type PreflightIssueKind string
+// PreflightIssueKind aliases apiv3.PreflightIssueKind.
+type PreflightIssueKind = apiv3.PreflightIssueKind
 
 // Pre-flight issue kinds.
 const (
-	PreflightIssueKindAgentHandle     PreflightIssueKind = "agent_handle"
-	PreflightIssueKindOtherRepository PreflightIssueKind = "other_repository"
-	PreflightIssueKindRepositoryKey   PreflightIssueKind = "repository_key"
-	PreflightIssueKindForgeHost       PreflightIssueKind = "forge_host"
-	PreflightIssueKindMachineName     PreflightIssueKind = "machine_name"
-	PreflightIssueKindIPAddress       PreflightIssueKind = "ip_address"
-	PreflightIssueKindPort            PreflightIssueKind = "port"
-	PreflightIssueKindPath            PreflightIssueKind = "path"
-	PreflightIssueKindDomain          PreflightIssueKind = "domain"
+	PreflightIssueKindAgentHandle     = apiv3.PreflightIssueKindAgentHandle
+	PreflightIssueKindOtherRepository = apiv3.PreflightIssueKindOtherRepository
+	PreflightIssueKindRepositoryKey   = apiv3.PreflightIssueKindRepositoryKey
+	PreflightIssueKindForgeHost       = apiv3.PreflightIssueKindForgeHost
+	PreflightIssueKindMachineName     = apiv3.PreflightIssueKindMachineName
+	PreflightIssueKindIPAddress       = apiv3.PreflightIssueKindIPAddress
+	PreflightIssueKindPort            = apiv3.PreflightIssueKindPort
+	PreflightIssueKindPath            = apiv3.PreflightIssueKindPath
+	PreflightIssueKindDomain          = apiv3.PreflightIssueKindDomain
 )
 
-// AllPreflightIssueKinds returns every pre-flight issue kind.
-func AllPreflightIssueKinds() []PreflightIssueKind {
-	return []PreflightIssueKind{
-		PreflightIssueKindAgentHandle, PreflightIssueKindOtherRepository,
-		PreflightIssueKindRepositoryKey, PreflightIssueKindForgeHost,
-		PreflightIssueKindMachineName, PreflightIssueKindIPAddress,
-		PreflightIssueKindPort, PreflightIssueKindPath, PreflightIssueKindDomain,
-	}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k PreflightIssueKind) Valid() bool { return inList(k, AllPreflightIssueKinds()) }
-
-// MachineKind is the kind of a machine (machines.kind).
-type MachineKind string
+// MachineKind aliases apiv3.MachineKind.
+type MachineKind = apiv3.MachineKind
 
 // Machine kinds.
 const (
-	MachineKindMachine     MachineKind = "machine"
-	MachineKindApplication MachineKind = "application"
+	MachineKindMachine     = apiv3.MachineKindMachine
+	MachineKindApplication = apiv3.MachineKindApplication
 )
 
 // AllMachineKinds returns every machine kind.
-func AllMachineKinds() []MachineKind {
-	return []MachineKind{MachineKindMachine, MachineKindApplication}
-}
+func AllMachineKinds() []MachineKind { return apiv3.AllMachineKinds() }
 
-// Valid reports whether k is one of the closed list.
-func (k MachineKind) Valid() bool { return inList(k, AllMachineKinds()) }
-
-// SheetAuthorKind is the author kind of a repository sheet version.
-type SheetAuthorKind string
+// SheetAuthorKind aliases apiv3.SheetAuthorKind.
+type SheetAuthorKind = apiv3.SheetAuthorKind
 
 // Sheet author kinds.
 const (
-	SheetAuthorKindHuman  SheetAuthorKind = "human"
-	SheetAuthorKindAgent  SheetAuthorKind = "agent"
-	SheetAuthorKindImport SheetAuthorKind = "import"
+	SheetAuthorKindHuman  = apiv3.SheetAuthorKindHuman
+	SheetAuthorKindAgent  = apiv3.SheetAuthorKindAgent
+	SheetAuthorKindImport = apiv3.SheetAuthorKindImport
 )
-
-// AllSheetAuthorKinds returns every sheet author kind.
-func AllSheetAuthorKinds() []SheetAuthorKind {
-	return []SheetAuthorKind{SheetAuthorKindHuman, SheetAuthorKindAgent, SheetAuthorKindImport}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k SheetAuthorKind) Valid() bool { return inList(k, AllSheetAuthorKinds()) }
 
 // ThreadSheetState is the state of a repository sheet within a thread.
 type ThreadSheetState string

@@ -124,19 +124,27 @@ func normalizeStatusFlag(raw string) string {
 	}
 }
 
-func (g *Operations) resolveRepo(target string) (*projectItem, any, error) {
-	var item projectItem
+func (g *Operations) resolveRepo(target string) (*apiv3.ProjectView, *orderedMap[json.RawMessage], any, error) {
 	var raw any
 	var err error
 	if _, convErr := strconv.Atoi(target); convErr == nil {
-		raw, err = g.getRuntime("/api/v3/projects/"+target, &item)
+		raw, err = g.getRuntime("/api/v3/projects/"+target, nil)
 	} else {
-		raw, err = g.getRuntime("/api/v3/projects/by-name?name="+url.QueryEscape(target), &item)
+		raw, err = g.getRuntime("/api/v3/projects/by-name?name="+url.QueryEscape(target), nil)
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return &item, raw, nil
+	var item apiv3.ProjectView
+	decodeProjectReply(raw, &item)
+	return &item, extractProjectSheetRaw(raw), raw, nil
+}
+
+func derefStr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }
 
 func prependConfidentialityNotice(text string, notice string) string {
@@ -147,31 +155,39 @@ func prependConfidentialityNotice(text string, notice string) string {
 	return "note: " + notice + "\n" + text
 }
 
-func formatMachinePresences(presences []projectPresence, useOnlineField bool) string {
+func formatMachinePresences(presences []apiv3.Presence, onlineKnown []bool) string {
 	var parts []string
 	seen := make(map[string]bool)
-	for _, obj := range presences {
-		if obj.ArchivedAt.String() != "" {
+	for i, obj := range presences {
+		if derefStr(obj.ArchivedAt) != "" || obj.Machine == "" || seen[obj.Machine] {
 			continue
 		}
-		name := obj.Machine.String()
-		if name == "" || seen[name] {
+		seen[obj.Machine] = true
+		if i < len(onlineKnown) && onlineKnown[i] && !obj.MachineOnline {
+			parts = append(parts, obj.Machine+" (offline)")
 			continue
 		}
-		seen[name] = true
-		rawOnline := obj.MachineOnline
-		if useOnlineField {
-			rawOnline = obj.Online
+		parts = append(parts, obj.Machine)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " [" + strings.Join(parts, ", ") + "]"
+}
+
+func formatWhoHandlesMachines(machines []apiv3.RepoMachineSummary, onlineKnown []bool) string {
+	var parts []string
+	seen := make(map[string]bool)
+	for i, m := range machines {
+		if m.Machine == "" || seen[m.Machine] {
+			continue
 		}
-		if len(bytes.TrimSpace(rawOnline)) > 0 {
-			var online laxBool
-			_ = json.Unmarshal(rawOnline, &online)
-			if !online {
-				parts = append(parts, name+" (offline)")
-				continue
-			}
+		seen[m.Machine] = true
+		if i < len(onlineKnown) && onlineKnown[i] && !m.Online {
+			parts = append(parts, m.Machine+" (offline)")
+			continue
 		}
-		parts = append(parts, name)
+		parts = append(parts, m.Machine)
 	}
 	if len(parts) == 0 {
 		return ""
@@ -187,26 +203,32 @@ func (g *Operations) reposList(query, status string) (Output, error) {
 	if st := normalizeStatusFlag(status); st != "" {
 		params = append(params, Param{"status", st})
 	}
-	var resp projectListResponse
-	raw, err := g.getRuntime("/api/v3/projects"+Q(params...), &resp)
+	raw, err := g.getRuntime("/api/v3/projects"+Q(params...), nil)
 	if err != nil {
 		return Output{}, err
 	}
+	var resp apiv3.ProjectListResponse
+	decodeProjectReply(raw, &resp)
+	rawItems := rawArrayObjects(raw, "items")
 	var lines []string
-	for _, repo := range resp.Items {
-		line := "#" + repo.ID.String() + " " + repo.DisplayName.String()
-		if st := repo.Status.String(); st != "" && st != "active" {
+	for i, repo := range resp.Items {
+		line := "#" + strconv.FormatInt(repo.ID, 10) + " " + repo.DisplayName
+		if st := string(repo.Status); st != "" && st != "active" {
 			line += " [" + st + "]"
 		}
-		if m := repo.Mark.String(); m != "" {
+		if m := derefStr(repo.Mark); m != "" {
 			line += " [" + m + "]"
 		}
-		if repo.Stale && repo.CurrentVersion.String() != "" && repo.CurrentVersion.String() != "0" {
+		if repo.Stale && repo.CurrentVersion > 0 {
 			line += " [stale]"
 		}
-		line += formatMachinePresences(repo.Presences, false)
-		if repo.Sheet != nil && !repo.Sheet.absent {
-			if mission := OneLine(repo.Sheet.Mission.String(), 120); mission != "" {
+		var onlineKnown []bool
+		if i < len(rawItems) {
+			onlineKnown = rawArrayFieldFlags(rawItems[i], "presences", "machine_online")
+		}
+		line += formatMachinePresences(repo.Presences, onlineKnown)
+		if repo.Sheet != nil {
+			if mission := OneLine(repo.Sheet.Mission, 120); mission != "" {
 				line += " — " + mission
 			}
 		} else {
@@ -218,68 +240,68 @@ func (g *Operations) reposList(query, status string) (Output, error) {
 	if t == "" {
 		t = "no projects"
 	}
-	t = prependConfidentialityNotice(t, resp.ConfidentialityNotice.String())
+	t = prependConfidentialityNotice(t, resp.ConfidentialityNotice)
 	return Output{Text: t, Raw: raw}, nil
 }
 
-func appendRepoSheetLines(lines []string, sh *projectSheet) []string {
-	if sh == nil || sh.absent {
+func appendRepoSheetLines(lines []string, sh *apiv3.SheetVersion) []string {
+	if sh == nil {
 		return append(lines, "(no sheet yet)")
 	}
-	if title := sh.Title.String(); title != "" {
-		lines = append(lines, "title: "+title)
+	if sh.Title != "" {
+		lines = append(lines, "title: "+sh.Title)
 	}
-	if mission := sh.Mission.String(); mission != "" {
-		lines = append(lines, "mission: "+mission)
+	if sh.Mission != "" {
+		lines = append(lines, "mission: "+sh.Mission)
 	}
-	if purpose := strings.TrimSpace(sh.Purpose.String()); purpose != "" {
+	if purpose := strings.TrimSpace(sh.Purpose); purpose != "" {
 		lines = append(lines, "purpose: "+purpose)
 	}
 	if len(sh.WhatToAsk) > 0 {
 		lines = append(lines, "what to ask:")
 		for _, it := range sh.WhatToAsk {
-			lines = append(lines, "  - "+it.String())
+			lines = append(lines, "  - "+it)
 		}
 	}
-	if resp := strings.TrimSpace(sh.Responsibilities.String()); resp != "" {
+	if resp := strings.TrimSpace(sh.Responsibilities); resp != "" {
 		lines = append(lines, "responsibilities: "+resp)
 	}
 	if len(sh.OutOfScope) > 0 {
 		lines = append(lines, "out of scope:")
 		for _, it := range sh.OutOfScope {
-			lines = append(lines, "  - "+it.String())
+			lines = append(lines, "  - "+it)
 		}
 	}
 	if len(sh.References) > 0 {
 		lines = append(lines, "references (internal):")
 		for _, ref := range sh.References {
-			lines = append(lines, "  - "+ref.Topic.String()+" -> "+ref.TargetDisplayName.String())
+			lines = append(lines, "  - "+ref.Topic+" -> "+ref.TargetDisplayName)
 		}
 	}
-	if pk := sh.ProjectKey.String(); pk != "" {
+	if pk := derefStr(sh.ProjectKey); pk != "" {
 		lines = append(lines, "project: "+pk)
 	}
 	return lines
 }
 
-func appendRepoMandateLines(lines []string, mnd *projectMandate) []string {
-	if mnd == nil || mnd.absent || !bool(mnd.Active) {
+func appendRepoMandateLines(lines []string, mnd *apiv3.Mandate) []string {
+	if mnd == nil || !mnd.Active {
 		return lines
 	}
-	scope := strings.TrimSpace(mnd.Scope.String())
+	scope := strings.TrimSpace(mnd.Scope)
 	if scope == "" {
 		return lines
 	}
 	lines = append(lines, "mandate (internal): "+scope)
-	if exc := strings.TrimSpace(mnd.Exceptions.String()); exc != "" {
+	if exc := strings.TrimSpace(mnd.Exceptions); exc != "" {
 		lines = append(lines, "  exceptions: "+exc)
 	}
 	var meta []string
-	if by := mnd.GrantedBy.String(); by != "" {
-		meta = append(meta, "by "+by)
+	if mnd.GrantedBy != "" {
+		meta = append(meta, "by "+mnd.GrantedBy)
 	}
-	if at := mnd.GrantedAt.String(); at != "" {
-		meta = append(meta, at)
+	if mnd.GrantedAt != "" {
+		meta = append(meta, mnd.GrantedAt)
 	}
 	if len(meta) > 0 {
 		lines = append(lines, "  granted: "+strings.Join(meta, " · "))
@@ -287,20 +309,18 @@ func appendRepoMandateLines(lines []string, mnd *projectMandate) []string {
 	return lines
 }
 
-func appendRepoPresenceLines(lines []string, presences []projectPresence) []string {
+func appendRepoPresenceLines(lines []string, presences []apiv3.Presence, onlineKnown []bool) []string {
 	if len(presences) == 0 {
 		return lines
 	}
 	lines = append(lines, "presences:")
-	for _, p := range presences {
-		pl := "  - " + p.Machine.String() + ": " + p.Path.String()
-		if role := p.Role.String(); role != "" {
-			pl += " (" + role + ")"
+	for i, p := range presences {
+		pl := "  - " + p.Machine + ": " + p.Path
+		if p.Role != "" {
+			pl += " (" + p.Role + ")"
 		}
-		if len(bytes.TrimSpace(p.MachineOnline)) > 0 {
-			var online laxBool
-			_ = json.Unmarshal(p.MachineOnline, &online)
-			if online {
+		if i < len(onlineKnown) && onlineKnown[i] {
+			if p.MachineOnline {
 				pl += " [online]"
 			} else {
 				pl += " [offline]"
@@ -311,61 +331,59 @@ func appendRepoPresenceLines(lines []string, presences []projectPresence) []stri
 	return lines
 }
 
-func appendRepoMetaLines(lines []string, repo *projectItem) []string {
+func appendRepoMetaLines(lines []string, repo *apiv3.ProjectView, onlineKnown []bool) []string {
 	lines = appendRepoMandateLines(lines, repo.Mandate)
 	if len(repo.ActiveAgents) > 0 {
 		var handles []string
 		for _, ag := range repo.ActiveAgents {
-			if h := ag.Handle.String(); h != "" {
-				handles = append(handles, h)
+			if ag.Handle != "" {
+				handles = append(handles, ag.Handle)
 			}
 		}
 		if len(handles) > 0 {
 			lines = append(lines, "active agents (30d): "+strings.Join(handles, ", "))
 		}
 	}
-	return appendRepoPresenceLines(lines, repo.Presences)
+	return appendRepoPresenceLines(lines, repo.Presences, onlineKnown)
 }
 
 func (g *Operations) reposShow(target string) (Output, error) {
-	repo, raw, err := g.resolveRepo(target)
+	repo, _, raw, err := g.resolveRepo(target)
 	if err != nil {
 		return Output{}, err
 	}
 	var lines []string
-	header := "#" + repo.ID.String() + " " + repo.DisplayName.String() + " (" + repo.Status.String() + ")"
-	if ver := repo.CurrentVersion.String(); ver != "" && ver != "0" {
-		header += " · v" + ver
+	header := "#" + strconv.FormatInt(repo.ID, 10) + " " + repo.DisplayName + " (" + string(repo.Status) + ")"
+	if repo.CurrentVersion > 0 {
+		header += " · v" + strconv.Itoa(repo.CurrentVersion)
 	}
-	if m := repo.Mark.String(); m != "" {
+	if m := derefStr(repo.Mark); m != "" {
 		header += " · " + m
 	}
 	if repo.Stale {
 		header += " · stale"
 	}
 	lines = append(lines, header)
-	if key := repo.CanonicalKey.String(); key != "" {
-		lines = append(lines, "key: "+key)
+	if repo.CanonicalKey != "" {
+		lines = append(lines, "key: "+repo.CanonicalKey)
 	}
-	if len(bytes.TrimSpace(repo.ClientZDR)) > 0 {
-		var zdr laxBool
-		_ = json.Unmarshal(repo.ClientZDR, &zdr)
-		if zdr {
+	if rawHasNonNullField(raw, "client_zdr") {
+		if repo.ClientZDR {
 			lines = append(lines, "client_zdr: true")
 		} else {
 			lines = append(lines, "client_zdr: false")
 		}
 	}
-	if mr := repo.MarkReason.String(); mr != "" {
-		markLine := "mark: " + repo.Mark.String() + " — " + mr
-		if mb := repo.MarkBy.String(); mb != "" {
+	if mr := derefStr(repo.MarkReason); mr != "" {
+		markLine := "mark: " + derefStr(repo.Mark) + " — " + mr
+		if mb := derefStr(repo.MarkBy); mb != "" {
 			markLine += " (by " + mb + ")"
 		}
 		lines = append(lines, markLine)
 	}
 	lines = appendRepoSheetLines(lines, repo.Sheet)
-	lines = appendRepoMetaLines(lines, repo)
-	t := prependConfidentialityNotice(attached(lines), repo.ConfidentialityNotice.String())
+	lines = appendRepoMetaLines(lines, repo, rawArrayFieldFlags(raw, "presences", "machine_online"))
+	t := prependConfidentialityNotice(attached(lines), repo.ConfidentialityNotice)
 	return Output{Text: t, Raw: raw}, nil
 }
 
@@ -429,7 +447,7 @@ func stringListFromAny(v any) []string {
 	return out
 }
 
-func seedSheetBody(body *orderedSheetBody, text *string, existing *projectItem) error {
+func seedSheetBody(body *orderedSheetBody, text *string, existingSheetRaw *orderedMap[json.RawMessage]) error {
 	if text != nil && strings.TrimSpace(*text) != "" {
 		rawText := strings.TrimSpace(*text)
 		var check any
@@ -445,11 +463,11 @@ func seedSheetBody(body *orderedSheetBody, text *string, existing *projectItem) 
 		}
 	}
 	// Seed missing fields from existing sheet when editing with partial flags.
-	if existing != nil && existing.SheetRaw != nil {
+	if existingSheetRaw != nil {
 		for _, k := range []string{"title", "mission", "purpose", "what_to_ask", "responsibilities",
 			"out_of_scope", "status", "references", "project_key"} {
 			if !body.has(k) {
-				if rawVal, ok := existing.SheetRaw.byKey[k]; ok && hasRawValue(rawVal) {
+				if rawVal, ok := existingSheetRaw.byKey[k]; ok && hasRawValue(rawVal) {
 					body.set(k, rawVal)
 				}
 			}
@@ -504,20 +522,16 @@ func applySheetFlagValues(body *orderedSheetBody, a A) {
 	}
 }
 
-func buildSheetBody(a A, text *string, existing *projectItem) (*orderedSheetBody, error) {
+func buildSheetBody(a A, text *string, existing *apiv3.ProjectView, existingSheetRaw *orderedMap[json.RawMessage]) (*orderedSheetBody, error) {
 	body := newOrderedSheetBody()
-	if err := seedSheetBody(body, text, existing); err != nil {
+	if err := seedSheetBody(body, text, existingSheetRaw); err != nil {
 		return nil, err
 	}
 	applySheetFlagValues(body, a)
 	if a.Any("version") != nil {
 		body.set("base_version", a.Any("version"))
 	} else if !body.has("base_version") && existing != nil {
-		ver, ok := existing.CurrentVersion.Int64()
-		if !ok {
-			ver = 0
-		}
-		body.set("base_version", ver)
+		body.set("base_version", int64(existing.CurrentVersion))
 	}
 	if unknown := apiv3.SheetWriteUnknownFields(body.keys); len(unknown) > 0 {
 		why, whatToDo, _ := apiv3.SheetWriteRefusal(unknown)

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"regexp"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // Project sheet domain: repositories, sheets, presence, drifts, services and
@@ -83,13 +85,8 @@ type Repository struct {
 	UpdatedAt          time.Time
 }
 
-// ReferenceEntry is an internal cross-reference from one sheet to another project.
-type ReferenceEntry struct {
-	Topic              string `json:"topic"`
-	TargetRepositoryID *int64 `json:"target_repository_id"`
-	TargetDisplayName  string `json:"target_display_name"`
-	Note               string `json:"note"`
-}
+// ReferenceEntry aliases apiv3.ReferenceEntry.
+type ReferenceEntry = apiv3.ReferenceEntry
 
 // ShowableSheet holds the externally showable fields of a repository sheet.
 type ShowableSheet struct {
@@ -102,14 +99,8 @@ type ShowableSheet struct {
 	Status           ProjectStatus `json:"status,omitempty"`
 }
 
-// PreflightIssue describes one violation detected by the anti-leak pre-flight check.
-type PreflightIssue struct {
-	Field      string             `json:"field"`
-	Kind       PreflightIssueKind `json:"kind"`
-	Matched    string             `json:"matched"`
-	Message    string             `json:"message"`
-	Suggestion string             `json:"suggestion"`
-}
+// PreflightIssue aliases apiv3.PreflightIssue.
+type PreflightIssue = apiv3.PreflightIssue
 
 // RepositorySheetVersion is a versioned snapshot of a repository sheet.
 type RepositorySheetVersion struct {
@@ -137,14 +128,8 @@ type RepositorySheetVersion struct {
 	CreatedAt        time.Time
 }
 
-// MeasuredPresence holds collector-measured host metadata for a repository.
-type MeasuredPresence struct {
-	SystemdUnits  []string `json:"systemd_units"`
-	Timers        []string `json:"timers"`
-	K3sNamespaces []string `json:"k3s_namespaces"`
-	Ports         []string `json:"ports"`
-	Domains       []string `json:"domains"`
-}
+// MeasuredPresence aliases apiv3.MeasuredPresence.
+type MeasuredPresence = apiv3.MeasuredPresence
 
 // RepositoryPresence links a repository to a local path on a specific machine.
 type RepositoryPresence struct {
@@ -365,21 +350,11 @@ type ProjectThreadActivity struct {
 	LastActivityAt time.Time
 }
 
-// ProjectActivity summarizes computed activity for a repository.
-type ProjectActivity struct {
-	Score          int        `json:"score"`
-	LiveSessions   int        `json:"live_sessions"`
-	RecentSessions int        `json:"recent_sessions"`
-	OpenThreads    int        `json:"open_threads"`
-	RecentThreads  int        `json:"recent_threads"`
-	LastActivityAt *time.Time `json:"last_activity_at"`
-}
+// ProjectActivity aliases apiv3.ProjectActivity.
+type ProjectActivity = apiv3.ProjectActivity
 
-// RepoMachineSummary is a compact machine presence entry for who-handles results.
-type RepoMachineSummary struct {
-	Machine string `json:"machine"`
-	Online  bool   `json:"online"`
-}
+// RepoMachineSummary aliases apiv3.RepoMachineSummary.
+type RepoMachineSummary = apiv3.RepoMachineSummary
 
 // RepoSearchEntry is the input projection for who-handles ranking.
 type RepoSearchEntry struct {
@@ -397,26 +372,11 @@ type RepoSearchEntry struct {
 	Machines         []RepoMachineSummary
 }
 
-// WhoHandlesResult is a single ranked match from RankWhoHandles.
-type WhoHandlesResult struct {
-	RepositoryID  int64                `json:"repository_id"`
-	DisplayName   string               `json:"display_name"`
-	Title         string               `json:"title"`
-	Mission       string               `json:"mission"`
-	MatchKind     string               `json:"match_kind"`
-	Score         int                  `json:"score"`
-	ActivityScore int                  `json:"activity_score"`
-	Machines      []RepoMachineSummary `json:"machines"`
-	ReferredBy    []string             `json:"referred_by"`
-}
+// WhoHandlesResult aliases apiv3.WhoHandlesResult.
+type WhoHandlesResult = apiv3.WhoHandlesResult
 
-// WhoHandlesResponse is the complete result of a who-handles lookup.
-type WhoHandlesResponse struct {
-	Topic                 string             `json:"topic"`
-	Results               []WhoHandlesResult `json:"results"`
-	Hint                  *string            `json:"hint"`
-	ConfidentialityNotice string             `json:"confidentiality_notice,omitempty"`
-}
+// WhoHandlesResponse aliases apiv3.WhoHandlesResponse.
+type WhoHandlesResponse = apiv3.WhoHandlesResponse
 
 // PreflightOptions provides owner-universe context for CheckSheetPreflight.
 type PreflightOptions struct {
