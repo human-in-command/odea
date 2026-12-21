@@ -234,6 +234,10 @@ code mark.trv-pas, td mark.trv-pas, th mark.trv-pas { padding: 0; }
 .trv-tiles.size-s { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .trv-tiles.size-m { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .trv-tiles.size-l { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 720px) {
+  .trv-tiles.size-s,
+  .trv-tiles.size-m { grid-template-columns: minmax(0, 1fr); }
+}
 .trv-card-full { grid-column: 1 / -1; }
 .trv-card.is-tile { display: flex; flex-direction: column; min-width: 0; }
 .trv-card.is-tile .trv-img img { width: 100%; max-height: clamp(240px, 40dvh, 560px); object-fit: contain; display: block; border-radius: 8px; }

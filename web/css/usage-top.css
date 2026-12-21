@@ -139,6 +139,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow-x: auto;
 }
 .ut-qrow {
   padding: 6px 0;
@@ -350,7 +351,7 @@
 .ut-bucket-calls { color: var(--faint); text-align: right; }
 
 /* ---- Mobile single-column layout ---- */
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   .ut-split { grid-template-columns: 1fr; }
   .ut-qhead { display: none; }
   .ut-qrow { grid-template-columns: 1fr; gap: 4px; }
