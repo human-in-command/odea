@@ -4,8 +4,7 @@ import (
 	"io"
 	"time"
 	"unicode/utf16"
-
-	"odea/connector/internal/pyjson"
+	"unicode/utf8"
 )
 
 // Watch: optional, the tool's idle watch, held by the session itself
@@ -46,7 +45,7 @@ type WelcomeContext interface {
 	// spec), which its hook cut: it received nothing.
 	WelcomeSheetPath(sid int64, source string) string
 	// IdentityLine: the displayed label of the declared identity.
-	IdentityLine(ident *pyjson.Object, sid int64, code, role string) string
+	IdentityLine(ident WelcomeIdentity, sid int64, code, role string) string
 	// Record: the log of the welcome.
 	Record(message string)
 	// ValidateSignal: validates again an already built Signal, like a signal
@@ -91,7 +90,40 @@ func MeasureWelcome(text string) (characters, bytesRead int) {
 	for _, r := range text {
 		characters += utf16.RuneLen(r)
 	}
-	return characters, len(pyjson.Dumps(text, -1))
+	return characters, jsonStringLen(text)
+}
+
+// jsonStringLen returns the byte length of s encoded as a JSON string with
+// ensure_ascii=False (matching pyjson.Dumps(s, -1)): quotes plus escaped
+// `"`, `\`, and ASCII control characters below 0x20.
+func jsonStringLen(s string) int {
+	n := 2
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		i += size
+		switch r {
+		case '"', '\\', '\n', '\r', '\t', '\b', '\f':
+			n += 2
+		default:
+			if r < 0x20 {
+				n += 6
+			} else {
+				n += size
+			}
+		}
+	}
+	return n
+}
+
+// WelcomeIdentity holds the session identity fields returned by Odea when
+// declaring a session, used to format the fallback identity line when the
+// welcome sheet is unavailable.
+type WelcomeIdentity struct {
+	Machine   string
+	Repo      string
+	AgentType string
+	Handle    string
+	Name      string
 }
 
 // DelivererWelcome: optional for WelcomeContext (nil if "livraison": false),
@@ -106,8 +138,8 @@ type DelivererWelcome interface {
 }
 
 // RenderedWelcome: the response of a custom welcome, same shape as the generic
-// response of `livraison.Welcome.Start` — named rather than set by hand
-// in a `*pyjson.Object`; the edge (`delivery`) serializes it. SessionID:
+// response of `livraison.Welcome.Start` — named rather than built as an
+// untyped JSON object; the edge (`delivery`) serializes it. SessionID:
 // known only if WithSessionID (early returns, before the declaration, have
 // none).
 type RenderedWelcome struct {

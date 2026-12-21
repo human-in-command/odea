@@ -179,13 +179,12 @@ func (a *Agent) Signals(_ contract.RepositoryChecker, _ []contract.Tool) map[str
 	}
 }
 
-func (a *Agent) shimSignal(raw any, _ int, _ bool) (*pyjson.Object, error) {
-	m, _ := raw.(map[string]any)
-	key := strings.TrimSpace(pyjson.Str(m["key"]))
-	evt := strings.TrimSpace(pyjson.Str(m["name"]))
-	conv := strings.TrimSpace(pyjson.Str(m["source"]))
+func (a *Agent) shimSignal(req contract.SignalRequest) (contract.SignalReply, error) {
+	key := strings.TrimSpace(req.Signal.Key)
+	evt := strings.TrimSpace(req.Signal.Name)
+	conv := strings.TrimSpace(req.Signal.Source)
 	if key == "" || !ConversationRe.MatchString(conv) {
-		return pyjson.O("code", grammar.OK, "output", ""), nil
+		return contract.SignalReply{Code: grammar.OK}, nil
 	}
 	a.mu.Lock()
 	c := a.byJob[key]
@@ -194,7 +193,7 @@ func (a *Agent) shimSignal(raw any, _ int, _ bool) (*pyjson.Object, error) {
 	}
 	if c == nil || c.Terminated {
 		a.mu.Unlock()
-		return pyjson.O("code", grammar.OK, "output", ""), nil
+		return contract.SignalReply{Code: grammar.OK}, nil
 	}
 	currentOne := c.Conversation
 	var turnIDs []string
@@ -210,15 +209,15 @@ func (a *Agent) shimSignal(raw any, _ int, _ bool) (*pyjson.Object, error) {
 
 	subagent := currentOne != "" && conv != currentOne
 	if evt == contract.GeminiBeforeTool {
-		return pyjson.O("code", grammar.OK, "output", "", "subagent", subagent), nil
+		return contract.SignalReply{Code: grammar.OK, Subagent: &subagent}, nil
 	}
 	if evt != contract.GeminiAfterInvocation || subagent {
-		return pyjson.O("code", grammar.OK, "output", "", "subagent", subagent), nil
+		return contract.SignalReply{Code: grammar.OK, Subagent: &subagent}, nil
 	}
 
 	la, _ := a.deliveries.ByKey(c.Key).(*agentDelivery)
 	if la == nil {
-		return pyjson.O("code", grammar.OK, "output", ""), nil
+		return contract.SignalReply{Code: grammar.OK}, nil
 	}
 	// From the first PostInvocation of a resume turn, the initial prompt of the turn
 	// has already entered and been processed by the model: it is acknowledged without
@@ -227,7 +226,7 @@ func (a *Agent) shimSignal(raw any, _ int, _ bool) (*pyjson.Object, error) {
 		la.markEntered(turnIDs)
 	}
 	msg := la.takeInTurn(c)
-	return pyjson.O("code", grammar.OK, "output", "", "messages", msg), nil
+	return contract.SignalReply{Code: grammar.OK, Messages: msg, WithMessages: true}, nil
 }
 
 var (

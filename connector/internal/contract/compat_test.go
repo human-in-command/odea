@@ -1,9 +1,9 @@
 package contract
 
 import (
+	"encoding/json"
 	"testing"
 
-	"odea/connector/internal/pyjson"
 	"odea/shared/toolcompat"
 )
 
@@ -82,19 +82,26 @@ func TestEvaluateCompatibilityAndView(t *testing.T) {
 			view := got.View()
 			if tc.wantNil {
 				if view != nil {
-					t.Fatalf("View() = %s, want nil", pyjson.Dumps(view, -1))
+					t.Fatalf("View() = %+v, want nil", view)
 				}
 				return
 			}
 			if view == nil {
-				t.Fatal("View() = nil, want object")
+				t.Fatal("View() = nil, want *Compatibility")
 			}
-			if pyjson.Str(view.Get("status")) != string(tc.wantStatus) {
-				t.Errorf("view status = %q, want %q", pyjson.Str(view.Get("status")), tc.wantStatus)
+			if view.Status != tc.wantStatus {
+				t.Errorf("view status = %q, want %q", view.Status, tc.wantStatus)
 			}
-			tr := pyjson.Obj(view.Get("tested_range"))
-			if pyjson.Str(tr.Get("min")) != "1.0.0" || pyjson.Str(tr.Get("max")) != "1.9.9" {
-				t.Errorf("unexpected tested_range: %s", pyjson.Dumps(tr, -1))
+			if view.TestedRange.Min != "1.0.0" || view.TestedRange.Max != "1.9.9" {
+				t.Errorf("unexpected tested_range: %+v", view.TestedRange)
+			}
+			raw, err := json.Marshal(view)
+			if err != nil {
+				t.Fatalf("json.Marshal(view): %v", err)
+			}
+			wantJSON := `{"status":"` + string(tc.wantStatus) + `","tested_range":{"min":"1.0.0","max":"1.9.9"}}`
+			if string(raw) != wantJSON {
+				t.Errorf("json = %s, want %s", raw, wantJSON)
 			}
 		})
 	}

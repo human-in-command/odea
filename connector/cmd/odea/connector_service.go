@@ -244,7 +244,7 @@ func registerDrainSignals(service *operations.Service, c *connector.Connector, d
 		}
 		reason := "update asked at the socket"
 		if s, ok := sig.(map[string]any); ok {
-			if r := pyjson.Str(s["reason"]); r != "" {
+			if r, _ := s["reason"].(string); r != "" {
 				reason = r
 			}
 		}
@@ -275,7 +275,7 @@ func registerToolSignals(service *operations.Service, c *connector.Connector, lo
 	for _, o := range c.Tools {
 		if s, ok := o.(contract.ExtraSignals); ok {
 			for name, f := range s.Signals(c, c.Tools) {
-				service.Signals[name] = operations.Signal(f)
+				service.Signals[name] = adaptSignalFunc(f)
 			}
 		}
 	}
@@ -356,6 +356,52 @@ func startServiceLoops(c *connector.Connector, ch state.Paths, shut func(), log 
 	}
 }
 
+func adaptSignalFunc(f contract.SignalFunc) operations.Signal {
+	return func(raw any, pid int, hasPID bool) (*pyjson.Object, error) {
+		var sig contract.Signal
+		if s, ok := raw.(contract.Signal); ok {
+			sig = s
+		} else if obj := pyjson.Obj(raw); obj != nil {
+			str := func(k string) string {
+				v, _ := obj.Get(k).(string)
+				return v
+			}
+			sig = contract.Signal{
+				Key:        str("key"),
+				Name:       str("name"),
+				Source:     str("source"),
+				Repository: str("repository"),
+				Cwd:        str("cwd"),
+			}
+		}
+		reply, err := f(contract.SignalRequest{Signal: sig, PeerPID: pid, HasPID: hasPID})
+		if err != nil {
+			return nil, err
+		}
+		out := pyjson.O("code", reply.Code, "output", reply.Output)
+		if reply.IncludeAllowed {
+			if reply.Allowed != nil {
+				out.Set("allowed", *reply.Allowed)
+			} else {
+				out.Set("allowed", nil)
+			}
+		}
+		if reply.Reason != "" {
+			out.Set("reason", reply.Reason)
+		}
+		if reply.Subagent != nil {
+			out.Set("subagent", *reply.Subagent)
+		}
+		if reply.WithMessages {
+			out.Set("messages", reply.Messages)
+		}
+		if reply.WithHand {
+			out.Set("hand", reply.Hand)
+		}
+		return out, nil
+	}
+}
+
 // signalOf: a hook shim signal (`accueil.Start`), in the
 // format of the operations.
 func signalOf(f func(any, int, bool) *pyjson.Object) operations.Signal {
@@ -378,13 +424,17 @@ func incidentSignalHandler() operations.Signal {
 	return func(sig any, _ int, _ bool) (*pyjson.Object, error) {
 		obj := pyjson.Obj(sig)
 		if obj != nil {
+			str := func(k string) string {
+				s, _ := obj.Get(k).(string)
+				return s
+			}
 			inc := incidents.Incident{
-				Kind:        pyjson.Str(obj.Get("kind")),
-				Severity:    pyjson.Str(obj.Get("severity")),
-				SessionCode: pyjson.Str(obj.Get("session_code")),
-				Agent:       pyjson.Str(obj.Get("agent")),
-				Tool:        pyjson.Str(obj.Get("tool")),
-				Message:     pyjson.Str(obj.Get("message")),
+				Kind:        str("kind"),
+				Severity:    str("severity"),
+				SessionCode: str("session_code"),
+				Agent:       str("agent"),
+				Tool:        str("tool"),
+				Message:     str("message"),
 			}
 			if rawDetails := pyjson.Obj(obj.Get("details")); rawDetails != nil {
 				details := make(map[string]any, len(rawDetails.Keys()))

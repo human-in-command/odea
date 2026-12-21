@@ -23,19 +23,21 @@ func (s *fakeShimService) Send(command string, sig contract.Signal, _ time.Durat
 	if command != ShimSignal || s.agent == nil {
 		return nil
 	}
-	obj, err := s.agent.shimSignal(sig.View(), 0, false)
-	if err != nil || obj == nil {
+	reply, err := s.agent.shimSignal(contract.SignalRequest{Signal: sig})
+	if err != nil {
 		return nil
 	}
-	v, _ := pyjson.Load([]byte(pyjson.Dumps(obj, -1)))
-	if o := pyjson.Obj(v); o != nil {
-		out := map[string]any{}
-		for _, k := range o.Keys() {
-			out[k] = o.Get(k)
-		}
-		return out
+	out := map[string]any{
+		"code":   reply.Code,
+		"output": reply.Output,
 	}
-	return nil
+	if reply.Subagent != nil {
+		out["subagent"] = *reply.Subagent
+	}
+	if reply.WithMessages {
+		out["messages"] = reply.Messages
+	}
+	return out
 }
 
 func (*fakeShimService) Unsubscribed(string) bool { return false }

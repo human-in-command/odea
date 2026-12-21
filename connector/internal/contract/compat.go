@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 
-	"odea/connector/internal/pyjson"
 	"odea/shared/toolcompat"
 )
 
@@ -31,21 +30,14 @@ type Compatibility struct {
 	TestedRange TestedRangePayload `json:"tested_range"`
 }
 
-// View returns the ordered JSON object form of the compatibility evaluation
-// for local diagnostics and future /api/v3/ installation payloads, or nil when
-// no compatibility evaluation was performed.
-func (c Compatibility) View() *pyjson.Object {
+// View returns the compatibility evaluation for local diagnostics and future
+// /api/v3/ installation payloads, or nil when no compatibility evaluation was
+// performed.
+func (c Compatibility) View() *Compatibility {
 	if c.Status == "" {
 		return nil
 	}
-	r := pyjson.New()
-	if c.TestedRange.Min != "" {
-		r.Set("min", c.TestedRange.Min)
-	}
-	if c.TestedRange.Max != "" {
-		r.Set("max", c.TestedRange.Max)
-	}
-	return pyjson.O("status", string(c.Status), "tested_range", r)
+	return &c
 }
 
 var calVerRe = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)

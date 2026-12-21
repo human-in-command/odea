@@ -57,7 +57,7 @@ func TestMessagesEnterBetweenTwoTools(t *testing.T) {
 	if e := strings.Join(l.Entered(), ","); e != "40" {
 		t.Fatalf("entered %q", e)
 	}
-	a.shimSignal(map[string]any{"key": "cursor-1-1", "source": agentKey, "name": hand}, 0, false)
+	_, _ = a.shimSignal(contract.SignalRequest{Signal: contract.Signal{Key: "cursor-1-1", Source: agentKey, Name: hand}})
 	if e := strings.Join(l.Entered(), ","); e != "41,42" {
 		t.Fatalf("confirmed %q", e)
 	}
