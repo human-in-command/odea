@@ -118,7 +118,7 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 			goalReviewedAt = &reviewedNow
 			goalReviewedBy = creator.handle
 		}
-		thread, err := s.stores.Threads.CreateThread(txCtx, domain.Thread{
+		thread, err := s.stores.ThreadWrites.CreateThread(txCtx, domain.Thread{
 			Type:           "closed",
 			Subject:        subject,
 			CreatedBy:      creator.agentID,
@@ -154,7 +154,7 @@ func (s *Service) createThreadInTx(ctx context.Context, actor domain.Actor, in C
 		if err != nil {
 			return err
 		}
-		parts, err := s.stores.Participants.ListParticipants(txCtx, thread.ID)
+		parts, err := s.stores.ParticipantReads.ListParticipants(txCtx, thread.ID)
 		if err != nil {
 			return err
 		}
@@ -197,7 +197,7 @@ func (s *Service) finishCreateThreadInTx(txCtx context.Context, actor domain.Act
 // resolveCreatedThreadScope resolves the tenant scope of a new thread.
 func (s *Service) resolveCreatedThreadScope(txCtx context.Context, actor domain.Actor, in CreateThreadInput, creator resolvedActorIdentity) (string, *int64, *int64, error) {
 	if in.TeamID != nil && *in.TeamID > 0 {
-		isMember, err := s.stores.TeamScope.IsTeamMember(txCtx, *in.TeamID, actor.UserID)
+		isMember, err := s.stores.TeamMembership.IsTeamMember(txCtx, *in.TeamID, actor.UserID)
 		if err != nil {
 			return "", nil, nil, err
 		}
@@ -264,7 +264,7 @@ func (s *Service) resolveCreateThreadTargets(txCtx context.Context, actor domain
 // addCreateThreadParticipants adds the creator (as creator) and the invited
 // targets (as members, with an invitation breadcrumb each).
 func (s *Service) addCreateThreadParticipants(txCtx context.Context, thread domain.Thread, creator resolvedActorIdentity, targets []resolvedTarget, now time.Time) error {
-	if _, _, err := s.stores.Participants.AddParticipant(txCtx, domain.ThreadParticipant{
+	if _, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  thread.ID,
 		AgentID:   creator.agentID,
 		SessionID: creator.sessionID,
@@ -276,7 +276,7 @@ func (s *Service) addCreateThreadParticipants(txCtx context.Context, thread doma
 		return err
 	}
 	for _, t := range targets {
-		if _, _, err := s.stores.Participants.AddParticipant(txCtx, domain.ThreadParticipant{
+		if _, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 			ThreadID:  thread.ID,
 			AgentID:   t.agentID,
 			SessionID: t.sessionID,
@@ -309,7 +309,7 @@ func (s *Service) openCreateThreadSystemMessage(txCtx context.Context, thread do
 	if err != nil {
 		return domain.Message{}, err
 	}
-	sysMsg, err := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+	sysMsg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:        thread.ID,
 		OwnerUserID:     thread.OwnerUserID,
 		TeamID:          thread.TeamID,
@@ -324,7 +324,7 @@ func (s *Service) openCreateThreadSystemMessage(txCtx context.Context, thread do
 	if err != nil {
 		return domain.Message{}, err
 	}
-	if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, thread.ID, &sysMsg.ID, now); err != nil {
+	if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, thread.ID, &sysMsg.ID, now); err != nil {
 		return domain.Message{}, err
 	}
 	return sysMsg, nil
@@ -387,7 +387,7 @@ func (s *Service) threadListFilter(ctx context.Context, actor domain.Actor, in L
 	var teamIDs []int64
 	if actor.UserID > 0 {
 		var err error
-		teamIDs, err = s.stores.TeamScope.ListUserTeamIDs(ctx, actor.UserID)
+		teamIDs, err = s.stores.TeamMembership.ListUserTeamIDs(ctx, actor.UserID)
 		if err != nil {
 			return domain.ThreadFilter{}, err
 		}
@@ -416,7 +416,7 @@ func (s *Service) ListThreadIDs(ctx context.Context, actor domain.Actor, in List
 	if err != nil {
 		return nil, err
 	}
-	return s.stores.Threads.ListThreadIDs(ctx, filter)
+	return s.stores.ThreadQueries.ListThreadIDs(ctx, filter)
 }
 
 // ListThreads lists threads visible to the authenticated actor.
@@ -427,7 +427,7 @@ func (s *Service) ListThreads(ctx context.Context, actor domain.Actor, in ListTh
 	}
 	limit := domain.ClampPageLimit(in.Limit)
 	filter.Limit = limit + 1
-	threads, total, err := s.stores.Threads.ListThreads(ctx, filter)
+	threads, total, err := s.stores.ThreadQueries.ListThreads(ctx, filter)
 	if err != nil {
 		return ThreadPage{}, err
 	}
@@ -477,11 +477,11 @@ func (s *Service) buildThreadListItems(ctx context.Context, threads []domain.Thr
 			addAgent(*th.ClosedBy)
 		}
 	}
-	partsByThread, err := s.stores.Participants.ListParticipantsByThreads(ctx, threadIDs)
+	partsByThread, err := s.stores.ParticipantReads.ListParticipantsByThreads(ctx, threadIDs)
 	if err != nil {
 		return nil, err
 	}
-	handlesByAgent, err := s.stores.Agents.GetAgentHandles(ctx, agentIDs)
+	handlesByAgent, err := s.stores.AgentIdentity.GetAgentHandles(ctx, agentIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -510,7 +510,7 @@ func (s *Service) GetThread(ctx context.Context, actor domain.Actor, threadID in
 	if err != nil {
 		return domain.ThreadDetail{}, err
 	}
-	parts, err := s.stores.Participants.ListParticipants(ctx, thread.ID)
+	parts, err := s.stores.ParticipantReads.ListParticipants(ctx, thread.ID)
 	if err != nil {
 		return domain.ThreadDetail{}, err
 	}
@@ -518,13 +518,13 @@ func (s *Service) GetThread(ctx context.Context, actor domain.Actor, threadID in
 }
 
 func (s *Service) buildThreadDetail(ctx context.Context, th domain.Thread, parts []domain.ThreadParticipant) (domain.ThreadDetail, error) {
-	createdByHandle, err := s.stores.Agents.GetAgentHandle(ctx, th.CreatedBy)
+	createdByHandle, err := s.stores.AgentIdentity.GetAgentHandle(ctx, th.CreatedBy)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
 		return domain.ThreadDetail{}, err
 	}
 	var closedByHandle string
 	if th.ClosedBy != nil {
-		closedByHandle, err = s.stores.Agents.GetAgentHandle(ctx, *th.ClosedBy)
+		closedByHandle, err = s.stores.AgentIdentity.GetAgentHandle(ctx, *th.ClosedBy)
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return domain.ThreadDetail{}, err
 		}

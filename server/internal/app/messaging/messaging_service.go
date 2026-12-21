@@ -26,34 +26,49 @@ type HibernatedHandoffWaker interface {
 
 // Stores groups the messaging persistence contracts used by Service.
 type Stores struct {
-	TeamScope          messagingports.TeamScopeRepository
-	Availability       messagingports.AvailabilityRepository
-	Agents             messagingports.AgentLookupRepository
-	Invitations        messagingports.InvitationRepository
-	Threads            messagingports.ThreadRepository
-	Participants       messagingports.ParticipantRepository
-	Messages           messagingports.MessageRepository
-	Requests           messagingports.RequestRepository
-	Announcements      messagingports.AnnouncementRepository
-	Reactions          messagingports.ReactionRepository
-	Wakeups            messagingports.WakeupRepository
-	Receipts           messagingports.ReceiptDeliveryRepository
-	Conduct            messagingports.GovernanceConductRepository
-	Decisions          messagingports.DecisionRepository
-	RequestDetail      messagingports.RequestDetailRepository
-	ThreadDecisions    messagingports.ThreadDecisionsRepository
-	ThreadActions      messagingports.ThreadActionsRepository
-	ThreadActivity     messagingports.ThreadActivityRepository
-	ThreadDetailList   messagingports.ThreadDetailListRepository
-	ThreadEntryMandate messagingports.ThreadEntryMandateRepository
-	ThreadIdentities   messagingports.ThreadIdentityLookupRepository
-	ThreadInvites      messagingports.ThreadInvitesDeliveryRepository
-	ThreadMessages     messagingports.ThreadMessagesDataRepository
-	ThreadRead         messagingports.ThreadReadRepository
-	ThreadView         messagingports.ThreadViewRepository
-	UIMessagePost      messagingports.UIMessagePostRepository
-	PublicAgentNames   ports.PublicAgentNameResolver
-	ThreadZDR          ports.ThreadZDRRepository
+	TeamMembership        messagingports.TeamMembershipRepository
+	ThreadGrants          messagingports.ThreadGrantRepository
+	Availability          messagingports.AvailabilityRepository
+	AgentResolution       messagingports.AgentResolutionRepository
+	AgentIdentity         messagingports.AgentIdentityRepository
+	PendingInvites        messagingports.PendingAgentInviteRepository
+	OfflineInvitations    messagingports.OfflineInvitationRepository
+	ThreadQueries         messagingports.ThreadQueryRepository
+	ThreadWrites          messagingports.ThreadWriteRepository
+	ThreadLifecycle       messagingports.ThreadLifecycleRepository
+	ParticipantReads      messagingports.ParticipantReadRepository
+	ParticipantWrites     messagingports.ParticipantWriteRepository
+	MessageReads          messagingports.MessageReadRepository
+	MessageWrites         messagingports.MessageWriteRepository
+	Requests              messagingports.RequestRepository
+	Announcements         messagingports.AnnouncementRepository
+	Reactions             messagingports.ReactionRepository
+	Wakeups               messagingports.WakeupRepository
+	Receipts              messagingports.ReceiptRepository
+	MessageDelivery       messagingports.MessageDeliveryRepository
+	Conduct               messagingports.GovernanceConductRepository
+	Decisions             messagingports.DecisionRepository
+	RequestDetail         messagingports.RequestDetailRepository
+	ThreadDecisions       messagingports.ThreadDecisionsRepository
+	ThreadMetadataActions messagingports.ThreadMetadataActionsRepository
+	MessageHide           messagingports.MessageHideRepository
+	ThreadActivity        messagingports.ThreadActivityRepository
+	ThreadDetailData      messagingports.ThreadDetailDataRepository
+	ThreadListViewer      messagingports.ThreadListViewerRepository
+	ThreadListStats       messagingports.ThreadListStatsRepository
+	ThreadEntry           messagingports.ThreadEntryRepository
+	ThreadEntryRequests   messagingports.ThreadEntryRequestsRepository
+	ThreadMandate         messagingports.ThreadMandateRepository
+	ThreadIdentities      messagingports.ThreadIdentityLookupRepository
+	ThreadInvites         messagingports.ThreadInvitesDeliveryRepository
+	ThreadMessagesContext messagingports.ThreadMessagesContextRepository
+	MessagePayloadData    messagingports.MessagePayloadDataRepository
+	ThreadRead            messagingports.ThreadReadRepository
+	ThreadView            messagingports.ThreadViewRepository
+	UIPostRecipient       messagingports.UIPostRecipientRepository
+	UIPostContext         messagingports.UIPostContextRepository
+	PublicAgentNames      ports.PublicAgentNameResolver
+	ThreadZDR             ports.ThreadZDRRepository
 }
 
 // Service implements use cases for threads, participants, messages,
@@ -337,11 +352,11 @@ func (s *Service) PublishThreadWakeup(
 	if s == nil || s.bus == nil || threadID <= 0 {
 		return
 	}
-	th, err := s.stores.Threads.GetThread(ctx, threadID)
+	th, err := s.stores.ThreadQueries.GetThread(ctx, threadID)
 	if err != nil {
 		return
 	}
-	parts, err := s.stores.Participants.ListParticipants(ctx, threadID)
+	parts, err := s.stores.ParticipantReads.ListParticipants(ctx, threadID)
 	if err != nil {
 		parts = nil
 	}

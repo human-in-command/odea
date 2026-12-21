@@ -78,7 +78,7 @@ func (s *Service) mutateReactionInTx(ctx context.Context, actor domain.Actor, in
 		if err != nil {
 			return err
 		}
-		parts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+		parts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		if err != nil {
 			return err
 		}
@@ -99,7 +99,7 @@ func (s *Service) loadReactionTarget(txCtx context.Context, actor domain.Actor, 
 	if err != nil {
 		return domain.Thread{}, domain.Message{}, resolvedActorIdentity{}, err
 	}
-	msg, err := s.stores.Messages.GetMessage(txCtx, in.MessageID)
+	msg, err := s.stores.MessageReads.GetMessage(txCtx, in.MessageID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Thread{}, domain.Message{}, resolvedActorIdentity{}, domain.NotFound(

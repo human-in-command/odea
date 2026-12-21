@@ -198,7 +198,7 @@ func (s *Service) keptPostConduct(txCtx context.Context, actor domain.Actor, th 
 // (human interface posts), before the message audience is computed. An existing
 // participation is kept as is.
 func (s *Service) addPostAuthorParticipant(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, now time.Time) error {
-	_, _, err := s.stores.Participants.AddParticipant(txCtx, domain.ThreadParticipant{
+	_, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  th.ID,
 		AgentID:   author.agentID,
 		Role:      "member",
@@ -213,12 +213,12 @@ func (s *Service) finalizePostMessage(txCtx context.Context, actor domain.Actor,
 	if err := s.applyPostMessageReplaces(txCtx, actor, th, author, msg.ID, in, now); err != nil {
 		return msg, nil, nil, err
 	}
-	if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &msg.ID, now); err != nil {
+	if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &msg.ID, now); err != nil {
 		return msg, nil, nil, err
 	}
 	// Do not advance thread_receipts on PostMessage: a write must never
 	// silently acknowledge unreceived messages from other participants.
-	parts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+	parts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 	if err != nil {
 		return msg, nil, nil, err
 	}
@@ -288,7 +288,7 @@ func (s *Service) resolvePostReplyTo(txCtx context.Context, th domain.Thread, au
 			receivedUpto = ru
 		}
 	}
-	if defID, defErr := s.stores.Receipts.GetDefaultReplyTo(txCtx, th.ID, author.agentID, readsFrom, receivedUpto); defErr == nil && defID != nil {
+	if defID, defErr := s.stores.MessageDelivery.GetDefaultReplyTo(txCtx, th.ID, author.agentID, readsFrom, receivedUpto); defErr == nil && defID != nil {
 		return defID, true, nil
 	}
 	return nil, false, nil
@@ -305,7 +305,7 @@ func postReplyToNotFound(replyToID, threadID int64) error {
 
 // validatePostReplyTo checks that a reply parent is readable in the thread.
 func (s *Service) validatePostReplyTo(txCtx context.Context, th domain.Thread, readsFrom, replyToID int64) error {
-	parent, err := s.stores.Messages.GetMessage(txCtx, replyToID)
+	parent, err := s.stores.MessageReads.GetMessage(txCtx, replyToID)
 	if err != nil || parent.ThreadID != th.ID || replyToID < readsFrom {
 		return postReplyToNotFound(replyToID, th.ID)
 	}
@@ -349,7 +349,7 @@ func (l *lazyPostParts) load(txCtx context.Context) ([]domain.ThreadParticipant,
 	if l.loaded {
 		return l.parts, nil
 	}
-	parts, err := l.service.stores.Participants.ListParticipants(txCtx, l.threadID)
+	parts, err := l.service.stores.ParticipantReads.ListParticipants(txCtx, l.threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +375,7 @@ func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain
 				apiv3.FieldProblem{Name: "request.recipients", Problem: "must target a human when question is true"},
 			)
 		}
-		_, isPart, err := s.stores.Participants.FindParticipant(txCtx, th.ID, t.agentID, t.sessionID)
+		_, isPart, err := s.stores.ParticipantReads.FindParticipant(txCtx, th.ID, t.agentID, t.sessionID)
 		if err != nil {
 			return nil, err
 		}
@@ -429,7 +429,7 @@ func (s *Service) matchHumanPostParticipant(txCtx context.Context, th domain.Thr
 		}
 	}
 	if th.OwnerUserID != nil && t.ownerUserID > 0 && *th.OwnerUserID == t.ownerUserID {
-		if _, _, addErr := s.stores.Participants.AddParticipant(txCtx, domain.ThreadParticipant{
+		if _, _, addErr := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 			ThreadID:  th.ID,
 			AgentID:   t.agentID,
 			Role:      "member",
@@ -480,8 +480,8 @@ func (s *Service) resolveQuestionPostRecipient(txCtx context.Context, th domain.
 	}
 	if len(humans) == 0 && th.OwnerUserID != nil && *th.OwnerUserID > 0 {
 		if ownerUser, uErr := s.auth.GetUserByID(txCtx, *th.OwnerUserID); uErr == nil && ownerUser.State == "active" {
-			if humanAgent, hErr := s.stores.Agents.EnsureHumanAgent(txCtx, ownerUser, now); hErr == nil {
-				p, _, addErr := s.stores.Participants.AddParticipant(txCtx, domain.ThreadParticipant{
+			if humanAgent, hErr := s.stores.AgentIdentity.EnsureHumanAgent(txCtx, ownerUser, now); hErr == nil {
+				p, _, addErr := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 					ThreadID:  th.ID,
 					AgentID:   humanAgent.ID,
 					Role:      "member",

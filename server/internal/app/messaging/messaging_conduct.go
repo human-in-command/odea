@@ -17,7 +17,7 @@ func (s *Service) evaluateLongReminder(
 	contentLen int,
 	hasSummary bool,
 ) (*domain.ConductReminder, bool, error) {
-	parts, err := s.stores.Participants.ListParticipants(ctx, threadID)
+	parts, err := s.stores.ParticipantReads.ListParticipants(ctx, threadID)
 	if err != nil {
 		return nil, false, err
 	}

@@ -54,7 +54,7 @@ func (s *Service) CreateJoinRequest(ctx context.Context, actor domain.Actor, thr
 		return CreateJoinRequestResult{}, err
 	}
 
-	meta, err := s.stores.ThreadEntryMandate.GetThreadEntryMeta(ctx, threadID)
+	meta, err := s.stores.ThreadEntry.GetThreadEntryMeta(ctx, threadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return CreateJoinRequestResult{}, domain.NotFound(
@@ -76,7 +76,7 @@ func (s *Service) CreateJoinRequest(ctx context.Context, actor domain.Actor, thr
 		)
 	}
 
-	already, err := s.stores.ThreadEntryMandate.IsSessionThreadParticipant(ctx, threadID, actor.AgentID, actor.SessionID)
+	already, err := s.stores.ThreadEntry.IsSessionThreadParticipant(ctx, threadID, actor.AgentID, actor.SessionID)
 	if err != nil {
 		return CreateJoinRequestResult{}, err
 	}
@@ -97,7 +97,7 @@ func (s *Service) CreateJoinRequest(ctx context.Context, actor domain.Actor, thr
 	}
 
 	now := s.clock.Now().UTC()
-	recentCount, err := s.stores.ThreadEntryMandate.CountRecentEntryRequests(ctx, threadID, actor.SessionID, now.Add(-1*time.Hour))
+	recentCount, err := s.stores.ThreadEntry.CountRecentEntryRequests(ctx, threadID, actor.SessionID, now.Add(-1*time.Hour))
 	if err != nil {
 		return CreateJoinRequestResult{}, err
 	}
@@ -110,7 +110,7 @@ func (s *Service) CreateJoinRequest(ctx context.Context, actor domain.Actor, thr
 		)
 	}
 
-	reqID, err := s.stores.ThreadEntryMandate.CreateEntryRequest(ctx, threadID, actor.AgentID, actor.SessionID, reason, now)
+	reqID, err := s.stores.ThreadEntry.CreateEntryRequest(ctx, threadID, actor.AgentID, actor.SessionID, reason, now)
 	if err != nil {
 		return CreateJoinRequestResult{}, err
 	}
@@ -151,7 +151,7 @@ func (s *Service) checkJoinThreadVisibility(ctx context.Context, actor domain.Ac
 		var isMember bool
 		if meta.TeamID != nil {
 			var err error
-			isMember, err = s.stores.ThreadEntryMandate.IsNonGuestTeamMember(ctx, *meta.TeamID, actor.UserID)
+			isMember, err = s.stores.ThreadEntry.IsNonGuestTeamMember(ctx, *meta.TeamID, actor.UserID)
 			if err != nil {
 				return err
 			}
@@ -184,7 +184,7 @@ func (s *Service) notifyJoinRequestCreator(
 	reason string,
 	now time.Time,
 ) (string, []string) {
-	creator, err := s.stores.ThreadEntryMandate.GetAgentIdentityByID(ctx, meta.CreatedBy)
+	creator, err := s.stores.ThreadEntryRequests.GetAgentIdentityByID(ctx, meta.CreatedBy)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) && s.logger != nil {
 		s.logger.Warn("load thread creator identity for join request", "thread_id", threadID, "error", err)
 	}
@@ -216,12 +216,12 @@ func (s *Service) notifyJoinRequestCreator(
 
 	var toSess *int64
 	if meta.CreatedSessionID != nil && *meta.CreatedSessionID > 0 {
-		if open, err := s.stores.ThreadEntryMandate.IsSessionOpen(ctx, *meta.CreatedSessionID); err == nil && open {
+		if open, err := s.stores.ThreadEntryRequests.IsSessionOpen(ctx, *meta.CreatedSessionID); err == nil && open {
 			toSess = meta.CreatedSessionID
 		}
 	}
 	fromAgent := actor.AgentID
-	if err := s.stores.ThreadEntryMandate.InsertSignalBreadcrumb(ctx, meta.CreatedBy, threadID, line, &fromAgent, now, toSess); err != nil && s.logger != nil {
+	if err := s.stores.ThreadEntryRequests.InsertSignalBreadcrumb(ctx, meta.CreatedBy, threadID, line, &fromAgent, now, toSess); err != nil && s.logger != nil {
 		s.logger.Warn("insert join request signal breadcrumb", "thread_id", threadID, "error", err)
 	}
 	return "breadcrumb", warned
@@ -232,7 +232,7 @@ func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, thr
 	if _, err := s.GetThread(ctx, actor, threadID); err != nil {
 		return RejectJoinRequestResult{}, err
 	}
-	pending, err := s.stores.ThreadEntryMandate.ListPendingEntryRequests(ctx, threadID)
+	pending, err := s.stores.ThreadEntryRequests.ListPendingEntryRequests(ctx, threadID)
 	if err != nil {
 		return RejectJoinRequestResult{}, err
 	}
@@ -248,7 +248,7 @@ func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, thr
 	if err != nil {
 		return RejectJoinRequestResult{}, err
 	}
-	if err := s.stores.ThreadEntryMandate.DeleteEntryRequest(ctx, chosen.ID); err != nil {
+	if err := s.stores.ThreadEntryRequests.DeleteEntryRequest(ctx, chosen.ID); err != nil {
 		return RejectJoinRequestResult{}, err
 	}
 
@@ -266,7 +266,7 @@ func (s *Service) RejectJoinRequest(ctx context.Context, actor domain.Actor, thr
 		fromAgent = &aid
 	}
 	toSess := chosen.SessionID
-	if err := s.stores.ThreadEntryMandate.InsertSignalBreadcrumb(ctx, chosen.AgentID, threadID, line, fromAgent, now, &toSess); err != nil && s.logger != nil {
+	if err := s.stores.ThreadEntryRequests.InsertSignalBreadcrumb(ctx, chosen.AgentID, threadID, line, fromAgent, now, &toSess); err != nil && s.logger != nil {
 		s.logger.Warn("insert reject-join signal breadcrumb", "thread_id", threadID, "error", err)
 	}
 
@@ -389,7 +389,7 @@ func (s *Service) TakeThreadMandate(ctx context.Context, actor domain.Actor, thr
 		Now:            now,
 	}
 
-	sysMsgID, err := s.stores.ThreadEntryMandate.TakeThreadMandateTx(ctx, params, func(row messagingports.ThreadMandateLockRow) error {
+	sysMsgID, err := s.stores.ThreadMandate.TakeThreadMandateTx(ctx, params, func(row messagingports.ThreadMandateLockRow) error {
 		return checkMandateAllowed(actor, threadID, row)
 	})
 	if err != nil {

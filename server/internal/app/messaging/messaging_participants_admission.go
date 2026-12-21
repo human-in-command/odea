@@ -48,7 +48,7 @@ func (s *Service) verifyTeamParticipantAdmission(ctx context.Context, threadID i
 				"Only members of the team can participate in a team thread.",
 			)
 		}
-		isMember, err := s.stores.TeamScope.IsTeamMember(ctx, *teamID, target.ownerUserID)
+		isMember, err := s.stores.TeamMembership.IsTeamMember(ctx, *teamID, target.ownerUserID)
 		if err != nil {
 			return err
 		}
@@ -96,7 +96,7 @@ func (s *Service) teamAgentAvailability(ctx context.Context, threadID int64, tea
 	}
 	if !available && threadID > 0 {
 		var err error
-		available, err = s.stores.TeamScope.HasActiveThreadAgentGrant(ctx, threadID, target.agentID)
+		available, err = s.stores.ThreadGrants.HasActiveThreadAgentGrant(ctx, threadID, target.agentID)
 		if err != nil {
 			return false, err
 		}

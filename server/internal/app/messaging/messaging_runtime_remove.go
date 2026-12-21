@@ -33,7 +33,7 @@ func (s *Service) RemoveParticipant(ctx context.Context, actor domain.Actor, thr
 			apiv3.FieldProblem{Name: "agent", Problem: "required"},
 		)
 	}
-	currentParts, err := s.stores.Participants.ListParticipants(ctx, threadID)
+	currentParts, err := s.stores.ParticipantReads.ListParticipants(ctx, threadID)
 	if err != nil {
 		return RemoveParticipantResult{}, err
 	}
@@ -158,7 +158,7 @@ func (s *Service) resolveRemoveTargetByCode(ctx context.Context, actor domain.Ac
 			ownerUserID: p.OwnerUserID,
 		}, nil
 	}
-	sess, err := s.stores.Agents.ResolveSessionByCode(ctx, actor.UserID, code)
+	sess, err := s.stores.AgentResolution.ResolveSessionByCode(ctx, actor.UserID, code)
 	if err != nil {
 		return removeParticipantTarget{}, domain.NotFound(
 			apiv3.CodeUnknownSession,
@@ -218,7 +218,7 @@ func (s *Service) resolveRemoveTargetByAddress(ctx context.Context, actor domain
 		}
 		return target, nil
 	}
-	ag, machName, err := s.stores.Agents.ResolveAgentByHandle(ctx, actor.UserID, agentName, machineName)
+	ag, machName, err := s.stores.AgentResolution.ResolveAgentByHandle(ctx, actor.UserID, agentName, machineName)
 	if err != nil {
 		return removeParticipantTarget{}, domain.NotFound(
 			apiv3.CodeNoRecipient,
@@ -325,7 +325,7 @@ func (s *Service) removeTargetCreatorOwner(ctx context.Context, th domain.Thread
 			return p.OwnerUserID
 		}
 	}
-	if ownerID, ownerErr := s.stores.Agents.GetAgentOwnerUserID(ctx, th.CreatedBy); ownerErr == nil {
+	if ownerID, ownerErr := s.stores.AgentIdentity.GetAgentOwnerUserID(ctx, th.CreatedBy); ownerErr == nil {
 		return ownerID
 	}
 	return creatorOwnerUserID
@@ -347,10 +347,10 @@ func (s *Service) removeParticipantTx(ctx context.Context, actor domain.Actor, t
 }
 
 func (s *Service) removeParticipantInTx(txCtx context.Context, actor domain.Actor, th domain.Thread, threadID int64, target removeParticipantTarget, now time.Time) (domain.Message, []domain.ThreadParticipant, error) {
-	if err := s.stores.Threads.LockThread(txCtx, threadID); err != nil {
+	if err := s.stores.ThreadWrites.LockThread(txCtx, threadID); err != nil {
 		return domain.Message{}, nil, err
 	}
-	count, err := s.stores.Participants.CountThreadParticipants(txCtx, threadID)
+	count, err := s.stores.ParticipantReads.CountThreadParticipants(txCtx, threadID)
 	if err != nil {
 		return domain.Message{}, nil, err
 	}
@@ -361,7 +361,7 @@ func (s *Service) removeParticipantInTx(txCtx context.Context, actor domain.Acto
 			"Close the thread instead.",
 		)
 	}
-	removed, err := s.stores.Participants.RemoveParticipant(txCtx, threadID, target.agentID, target.sessionID)
+	removed, err := s.stores.ParticipantWrites.RemoveParticipant(txCtx, threadID, target.agentID, target.sessionID)
 	if err != nil {
 		return domain.Message{}, nil, err
 	}
@@ -392,7 +392,7 @@ func (s *Service) removeParticipantInTx(txCtx context.Context, actor domain.Acto
 	if err != nil {
 		return domain.Message{}, nil, err
 	}
-	sysMsg, txErr := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+	sysMsg, txErr := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:        threadID,
 		OwnerUserID:     th.OwnerUserID,
 		TeamID:          th.TeamID,
@@ -407,10 +407,10 @@ func (s *Service) removeParticipantInTx(txCtx context.Context, actor domain.Acto
 	if txErr != nil {
 		return domain.Message{}, nil, txErr
 	}
-	if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, threadID, &sysMsg.ID, now); err != nil {
+	if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, threadID, &sysMsg.ID, now); err != nil {
 		return domain.Message{}, nil, err
 	}
-	remainingParts, txErr := s.stores.Participants.ListParticipants(txCtx, threadID)
+	remainingParts, txErr := s.stores.ParticipantReads.ListParticipants(txCtx, threadID)
 	if txErr != nil {
 		return domain.Message{}, nil, txErr
 	}

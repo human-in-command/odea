@@ -24,16 +24,24 @@ type ApplyThreadGoalInput struct {
 	BumpLastActivity bool
 }
 
-// ThreadRepository persists thread records and lifecycle transitions.
-type ThreadRepository interface {
-	CreateThread(ctx context.Context, t domain.Thread) (domain.Thread, error)
+// ThreadQueryRepository queries thread records and thread listings.
+type ThreadQueryRepository interface {
 	GetThread(ctx context.Context, threadID int64) (domain.Thread, error)
-	LockThread(ctx context.Context, threadID int64) error
 	ListThreads(ctx context.Context, filter domain.ThreadFilter) ([]domain.Thread, int, error)
 	// ListThreadIDs returns the IDs of every thread ListThreads would list (limit and
 	// cursors ignored), in the same order.
 	ListThreadIDs(ctx context.Context, filter domain.ThreadFilter) ([]int64, error)
+}
+
+// ThreadWriteRepository creates threads, locks threads, and updates thread activity.
+type ThreadWriteRepository interface {
+	CreateThread(ctx context.Context, t domain.Thread) (domain.Thread, error)
+	LockThread(ctx context.Context, threadID int64) error
 	UpdateThreadLastActivity(ctx context.Context, threadID int64, lastMessageID *int64, at time.Time) error
+}
+
+// ThreadLifecycleRepository persists thread state, goal, creator, and mandate transitions.
+type ThreadLifecycleRepository interface {
 	CloseThread(ctx context.Context, threadID int64, closedByAgentID int64, reason, conclusion string, at time.Time) (domain.Thread, error)
 	ReopenThread(ctx context.Context, threadID int64, at time.Time) (domain.Thread, error)
 	ApplyThreadGoal(ctx context.Context, in ApplyThreadGoalInput) (int64, error)

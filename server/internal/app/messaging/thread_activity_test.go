@@ -9,7 +9,6 @@ import (
 )
 
 type stubThreadActivityRepo struct {
-	testAllMessagingPorts
 	openSessions  []messagingports.OpenActivitySessionRow
 	edges         []messagingports.SpawnActionEdgeRow
 	nodes         []messagingports.RelevantThreadNodeRow
@@ -42,7 +41,7 @@ func TestThreadActivityDelegationsParity(t *testing.T) {
 		nodes:        []messagingports.RelevantThreadNodeRow{{ThreadID: 5}},
 		visibleIDs:   []int64{5},
 	}
-	svc := newTestService(nil, repo, nil, nil, nil)
+	svc := NewService(nil, Stores{ThreadActivity: repo}, nil, nil, nil)
 
 	if got, err := svc.ListSpawnActionEdges(ctx, nil); err != nil || got != nil || repo.edgesCalled {
 		t.Fatalf("empty session IDs should short-circuit: got=%v err=%v called=%v", got, err, repo.edgesCalled)

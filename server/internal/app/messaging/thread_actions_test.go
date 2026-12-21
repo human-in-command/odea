@@ -13,7 +13,6 @@ import (
 )
 
 type stubThreadActionsRepo struct {
-	testAllMessagingPorts
 	renameInfo  messagingports.ThreadRenameInfo
 	renameErr   error
 	renamedTo   string
@@ -62,7 +61,7 @@ func TestRenameThreadParity(t *testing.T) {
 
 	t.Run("rejects non-creator non-mandate session", func(t *testing.T) {
 		repo := &stubThreadActionsRepo{renameInfo: messagingports.ThreadRenameInfo{CreatedBy: 99}}
-		svc := newTestService(nil, repo, nil, nil, clk)
+		svc := NewService(nil, Stores{ThreadMetadataActions: repo, MessageHide: repo}, nil, nil, clk)
 		sess := domain.Actor{Kind: domain.ActorSession, AgentID: 5}
 		_, err := svc.RenameThreadParity(context.Background(), sess, th, 10, "New Subject")
 		if !errors.Is(err, domain.ErrForbidden) {
@@ -72,7 +71,7 @@ func TestRenameThreadParity(t *testing.T) {
 
 	t.Run("renames when creator acts and emits system message", func(t *testing.T) {
 		repo := &stubThreadActionsRepo{renameInfo: messagingports.ThreadRenameInfo{Goal: "Ship", CreatedBy: 5}, sysMsgID: 77}
-		svc := newTestService(nil, repo, nil, nil, clk)
+		svc := NewService(nil, Stores{ThreadMetadataActions: repo, MessageHide: repo}, nil, nil, clk)
 		sess := domain.Actor{Kind: domain.ActorSession, AgentID: 5, AgentName: "claude", MachineName: "m"}
 		res, err := svc.RenameThreadParity(context.Background(), sess, th, 10, "New Subject")
 		if err != nil {
@@ -96,7 +95,7 @@ func TestSetThreadAccessParity(t *testing.T) {
 	}
 
 	repo := &stubThreadActionsRepo{accessInfo: messagingports.ThreadAccessInfo{Scope: "team", Access: "invitation", State: "open", CreatedBy: 5}}
-	svc := newTestService(nil, repo, nil, nil, clk)
+	svc := NewService(nil, Stores{ThreadMetadataActions: repo, MessageHide: repo}, nil, nil, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 	th := domain.ThreadSummary{ID: 10, State: domain.ThreadStateOpen}
 
@@ -119,7 +118,7 @@ func TestSetMessageHiddenParity(t *testing.T) {
 
 	t.Run("refuses system lines", func(t *testing.T) {
 		repo := &stubThreadActionsRepo{hideTarget: messagingports.MessageHideTarget{Kind: "system"}}
-		svc := newTestService(nil, repo, nil, nil, clk)
+		svc := NewService(nil, Stores{ThreadMetadataActions: repo, MessageHide: repo}, nil, nil, clk)
 		op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 		_, err := svc.SetMessageHiddenParity(context.Background(), op, th, 10, 50, true)
 		var ref *domain.Refusal
@@ -131,7 +130,7 @@ func TestSetMessageHiddenParity(t *testing.T) {
 	t.Run("hides and stays idempotent", func(t *testing.T) {
 		ag := int64(9)
 		repo := &stubThreadActionsRepo{hideTarget: messagingports.MessageHideTarget{Kind: "message", AuthorAgent: &ag}}
-		svc := newTestService(nil, repo, nil, nil, clk)
+		svc := NewService(nil, Stores{ThreadMetadataActions: repo, MessageHide: repo}, nil, nil, clk)
 		op := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "louis"}
 		res, err := svc.SetMessageHiddenParity(context.Background(), op, th, 10, 50, true)
 		if err != nil || !res.Changed || !repo.updatedHide || res.Target.ArchivedAt == nil {

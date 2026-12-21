@@ -9,7 +9,6 @@ import (
 )
 
 type stubThreadViewRepo struct {
-	testAllMessagingPorts
 	names map[string]string
 	codes []string
 }
@@ -36,7 +35,7 @@ func TestListThreadSessionNamesParity(t *testing.T) {
 			"b@m#code2": "Ignored ref",
 		},
 	}
-	svc := newTestService(nil, repo, nil, nil, nil)
+	svc := NewService(nil, Stores{ThreadView: repo}, nil, nil, nil)
 	got, err := svc.ListThreadSessionNames(context.Background(), 42, map[string]string{
 		"a@m#code1": "code1",
 	})

@@ -32,7 +32,7 @@ func TestPublishThreadEventRespectsTeamVisibility(t *testing.T) {
 	t.Run("participants-only thread omits team channel", func(t *testing.T) {
 		t.Parallel()
 		bus := &teamEventBusRecorder{}
-		svc := newTestService(nil, nil, nil, bus, nil)
+		svc := NewService(nil, Stores{}, nil, bus, nil)
 		th := domain.Thread{ID: 42, OwnerUserID: &owner, TeamID: &team, TeamVisibility: "participants"}
 		svc.publishThreadEvent(context.Background(), th, []int64{11}, []int64{3}, "message.created", map[string]any{"thread_id": 42}, now)
 
@@ -47,7 +47,7 @@ func TestPublishThreadEventRespectsTeamVisibility(t *testing.T) {
 	t.Run("team-visible thread includes team channel", func(t *testing.T) {
 		t.Parallel()
 		bus := &teamEventBusRecorder{}
-		svc := newTestService(nil, nil, nil, bus, nil)
+		svc := NewService(nil, Stores{}, nil, bus, nil)
 		th := domain.Thread{ID: 42, OwnerUserID: &owner, TeamID: &team, TeamVisibility: "team"}
 		svc.publishThreadEvent(context.Background(), th, nil, nil, "message.created", map[string]any{"thread_id": 42}, now)
 

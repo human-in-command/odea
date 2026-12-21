@@ -192,10 +192,11 @@ func (r *lot1aMachineRepo) ListMachines(_ context.Context, _ int64, _ bool) ([]d
 }
 
 type lot1aMsgRepo struct {
-	messagingports.ThreadRepository
-	messagingports.TeamScopeRepository
-	messagingports.MessageRepository
-	messagingports.ParticipantRepository
+	messagingports.ThreadQueryRepository
+	messagingports.TeamMembershipRepository
+	messagingports.MessageReadRepository
+	messagingports.MessageWriteRepository
+	messagingports.ParticipantReadRepository
 	threads      map[int64]domain.Thread
 	messages     map[int64]domain.Message
 	participants map[[3]int64]bool

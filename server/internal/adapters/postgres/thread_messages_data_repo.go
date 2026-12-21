@@ -7,7 +7,10 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-var _ messagingports.ThreadMessagesDataRepository = (*MessagingRepo)(nil)
+var (
+	_ messagingports.ThreadMessagesContextRepository = (*MessagingRepo)(nil)
+	_ messagingports.MessagePayloadDataRepository    = (*MessagingRepo)(nil)
+)
 
 func (r *MessagingRepo) GetThreadTeamID(ctx context.Context, threadID int64) (*int64, error) {
 	var tidPtr *int64

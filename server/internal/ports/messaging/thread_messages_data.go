@@ -58,14 +58,18 @@ type MessageSecretMetaRaw struct {
 	ExpiresAt    time.Time
 }
 
-// ThreadMessagesDataRepository loads attachments, files, extras, secrets, and reactions for thread messages.
-type ThreadMessagesDataRepository interface {
+// ThreadMessagesContextRepository loads thread-scoped metadata for message listings.
+type ThreadMessagesContextRepository interface {
 	GetThreadTeamID(ctx context.Context, threadID int64) (*int64, error)
 	ListThreadInvolvedAgentIDs(ctx context.Context, threadID int64) ([]int64, error)
 	GetTeamThreadTeamName(ctx context.Context, threadID int64) (string, error)
+	ListThreadSecretMeta(ctx context.Context, threadID int64) ([]MessageSecretMetaRaw, error)
+	ListThreadReactionsRaw(ctx context.Context, threadID int64) ([]domain.Reaction, error)
+}
+
+// MessagePayloadDataRepository loads attachment, file, and extra metadata rows by message IDs.
+type MessagePayloadDataRepository interface {
 	ListMessageAttachmentsRaw(ctx context.Context, msgIDs []int64) ([]MessageAttachmentRaw, error)
 	ListMessageFilesRaw(ctx context.Context, msgIDs []int64) ([]MessageFileRaw, error)
 	ListMessageExtrasRaw(ctx context.Context, msgIDs []int64) ([]MessageExtraRaw, error)
-	ListThreadSecretMeta(ctx context.Context, threadID int64) ([]MessageSecretMetaRaw, error)
-	ListThreadReactionsRaw(ctx context.Context, threadID int64) ([]domain.Reaction, error)
 }

@@ -27,7 +27,20 @@ type stubFixedClock struct {
 func (c stubFixedClock) Now() time.Time { return c.now }
 
 type stubLifecycleLeaveRepo struct {
-	testAllMessagingPorts
+	messagingports.ThreadQueryRepository
+	messagingports.ThreadWriteRepository
+	messagingports.ThreadLifecycleRepository
+	messagingports.ParticipantReadRepository
+	messagingports.ParticipantWriteRepository
+	messagingports.MessageWriteRepository
+	messagingports.RequestRepository
+	messagingports.PendingAgentInviteRepository
+	messagingports.WakeupRepository
+	messagingports.ThreadGrantRepository
+	messagingports.GovernanceConductRepository
+	messagingports.ThreadViewRepository
+	messagingports.ThreadMessagesContextRepository
+	messagingports.AgentIdentityRepository
 	thread           domain.Thread
 	participants     []domain.ThreadParticipant
 	stoppedWakeups   []int
@@ -122,6 +135,25 @@ func (r *stubLifecycleLeaveRepo) GetAgentHandles(context.Context, []int64) (map[
 	return map[int64]string{}, nil
 }
 
+func newLifecycleLeaveTestService(repo *stubLifecycleLeaveRepo, now time.Time) *Service {
+	return NewService(stubInlineTx{}, Stores{
+		ThreadQueries:         repo,
+		ThreadWrites:          repo,
+		ThreadLifecycle:       repo,
+		ParticipantReads:      repo,
+		ParticipantWrites:     repo,
+		MessageWrites:         repo,
+		Requests:              repo,
+		PendingInvites:        repo,
+		Wakeups:               repo,
+		ThreadGrants:          repo,
+		Conduct:               repo,
+		ThreadView:            repo,
+		ThreadMessagesContext: repo,
+		AgentIdentity:         repo,
+	}, nil, nil, stubFixedClock{now: now})
+}
+
 func TestCloseThreadStopsActiveWakeupsViaWakeupPort(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
@@ -141,7 +173,7 @@ func TestCloseThreadStopsActiveWakeupsViaWakeupPort(t *testing.T) {
 		},
 		stoppedWakeups: []int{1, 3},
 	}
-	svc := newTestService(stubInlineTx{}, repo, nil, nil, stubFixedClock{now: now})
+	svc := newLifecycleLeaveTestService(repo, now)
 	actor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: 11, SessionID: sessID, AgentName: "a", MachineName: "m", SessionCode: "c1"}
 
 	if _, err := svc.CloseThread(context.Background(), actor, CloseThreadInput{ThreadID: 100, Conclusion: "Done cleanly"}); err != nil {
@@ -179,7 +211,7 @@ func TestLeaveThreadTransfersCreatorAndClearsMandateViaThreadPort(t *testing.T) 
 			{ID: 2, ThreadID: 200, AgentID: 22, SessionID: &succSess, Role: string(domain.ParticipantRoleMember), OwnerUserID: ownerID, AgentName: "a2", MachineName: "m", SessionCode: "c2"},
 		},
 	}
-	svc := newTestService(stubInlineTx{}, repo, nil, nil, stubFixedClock{now: now})
+	svc := newLifecycleLeaveTestService(repo, now)
 	actor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: 11, SessionID: leavingSess, AgentName: "a1", MachineName: "m", SessionCode: "c1"}
 
 	res, err := svc.LeaveThread(context.Background(), actor, 200, "handing over")

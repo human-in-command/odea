@@ -74,19 +74,27 @@ type ThreadNextWakeupRaw struct {
 	Recurring  bool
 }
 
-// ThreadDetailListRepository loads viewer, thread detail, and thread list read-model rows.
-type ThreadDetailListRepository interface {
+// ThreadDetailDataRepository loads viewer and thread detail metadata rows.
+type ThreadDetailDataRepository interface {
 	GetUserDisplayNameOrLogin(ctx context.Context, userID int64) (string, error)
 	GetDetailHumanAgentID(ctx context.Context, userID int64) (int64, error)
-	GetHumanAgentIDForUser(ctx context.Context, userID int64) (int64, error)
 	ListRepoColors(ctx context.Context, userID int64) ([]RepoColorRow, error)
 	ListThreadGuestsRaw(ctx context.Context, threadID int64) ([]ThreadGuestRaw, error)
 	ListHibernatedHandoffs(ctx context.Context, sessionIDs []int64) ([]HibernatedHandoffRaw, error)
 	ListThreadVisibleToNames(ctx context.Context, threadID int64) ([]string, error)
+}
+
+// ThreadListViewerRepository loads viewer-scoped thread list metadata rows.
+type ThreadListViewerRepository interface {
+	GetHumanAgentIDForUser(ctx context.Context, userID int64) (int64, error)
 	ListThreadPinsForUser(ctx context.Context, userID int64, threadIDs []int64) ([]ThreadPinRow, error)
+	ListThreadLastMessagesRaw(ctx context.Context, threadIDs []int64, viewerUserID int64) ([]ThreadLastMessageRaw, error)
+}
+
+// ThreadListStatsRepository loads per-thread aggregate counts and next wakeups.
+type ThreadListStatsRepository interface {
 	ListThreadMessageCounts(ctx context.Context, threadIDs []int64) ([]ThreadMessageCountRow, error)
 	ListThreadOpenRequestCounts(ctx context.Context, threadIDs []int64) ([]ThreadCountRow, error)
-	ListThreadLastMessagesRaw(ctx context.Context, threadIDs []int64, viewerUserID int64) ([]ThreadLastMessageRaw, error)
 	ListThreadGoalMessageCounts(ctx context.Context, threadIDs []int64, sinceAts []time.Time) ([]ThreadCountRow, error)
 	ListThreadNextWakeupsRaw(ctx context.Context, threadIDs []int64) ([]ThreadNextWakeupRaw, error)
 }

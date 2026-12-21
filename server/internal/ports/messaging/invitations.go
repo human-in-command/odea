@@ -21,12 +21,16 @@ type OfflineInvitationInput struct {
 	ExpiresAt      time.Time
 }
 
-// InvitationRepository manages pending team agent invites and offline agent invitations.
-type InvitationRepository interface {
+// PendingAgentInviteRepository manages pending team agent invitations.
+type PendingAgentInviteRepository interface {
 	CreateOrReusePendingAgentInvite(ctx context.Context, inv domain.PendingAgentInvite) (domain.PendingAgentInvite, bool, error)
 	GetPendingAgentInvite(ctx context.Context, inviteID int64) (domain.PendingAgentInvite, error)
 	DecidePendingAgentInvite(ctx context.Context, inviteID int64, newState string, decidedBy int64, at time.Time) (bool, error)
 	CancelPendingAgentInvitesForThread(ctx context.Context, threadID int64, at time.Time) error
+}
+
+// OfflineInvitationRepository manages invitations waiting for an agent's next session.
+type OfflineInvitationRepository interface {
 	AgentHasLiveSession(ctx context.Context, agentID int64) (bool, error)
 	CreateOfflineInvitation(ctx context.Context, in OfflineInvitationInput) (id int64, created bool, err error)
 	SetOfflineInvitationMessage(ctx context.Context, id, messageID int64) error

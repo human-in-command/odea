@@ -11,7 +11,6 @@ import (
 )
 
 type stubPR5DataRepo struct {
-	testAllMessagingPorts
 	reqDetail       messagingports.RequestDetailRow
 	readsFrom       int64
 	reqStatuses     []messagingports.RequestStatusRaw
@@ -165,7 +164,15 @@ func TestPR5ThreadDataDelegationsParity(t *testing.T) {
 		secrets:        []messagingports.MessageSecretMetaRaw{{MsgID: 20, RecCnt: 1}},
 		reactions:      []domain.Reaction{{ID: 40, Emoji: "👍"}},
 	}
-	svc := newTestService(nil, repo, nil, nil, nil)
+	svc := NewService(nil, Stores{
+		RequestDetail:         repo,
+		ThreadDecisions:       repo,
+		ThreadDetailData:      repo,
+		ThreadListViewer:      repo,
+		ThreadListStats:       repo,
+		ThreadMessagesContext: repo,
+		MessagePayloadData:    repo,
+	}, nil, nil, nil)
 
 	// Empty/non-positive inputs short-circuit without hitting repo.
 	if _, _ = svc.GetUserDisplayNameOrLogin(ctx, 0); repo.repoCalledCount != 0 {

@@ -94,7 +94,7 @@ func (s *Service) applyThreadGoal(
 		if err != nil {
 			return err
 		}
-		sysMsgID, err := s.stores.Threads.ApplyThreadGoal(txCtx, messagingports.ApplyThreadGoalInput{
+		sysMsgID, err := s.stores.ThreadLifecycle.ApplyThreadGoal(txCtx, messagingports.ApplyThreadGoalInput{
 			ThreadID:         loaded.ID,
 			OwnerUserID:      loaded.OwnerUserID,
 			TeamID:           loaded.TeamID,
@@ -111,7 +111,7 @@ func (s *Service) applyThreadGoal(
 		if err != nil {
 			return err
 		}
-		parts, err := s.stores.Participants.ListParticipants(txCtx, loaded.ID)
+		parts, err := s.stores.ParticipantReads.ListParticipants(txCtx, loaded.ID)
 		if err != nil {
 			return err
 		}
@@ -150,7 +150,7 @@ func (s *Service) applyThreadGoal(
 // lockAuthorizedThreadForGoal locks and loads a thread for a goal update,
 // enforcing operability and rejecting archived threads.
 func (s *Service) lockAuthorizedThreadForGoal(txCtx context.Context, actor domain.Actor, threadID int64, requireOperable bool) (domain.Thread, error) {
-	if err := s.stores.Threads.LockThread(txCtx, threadID); err != nil {
+	if err := s.stores.ThreadWrites.LockThread(txCtx, threadID); err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Thread{}, domain.NotFound(
 				apiv3.CodeNotFound,
@@ -171,7 +171,7 @@ func (s *Service) lockAuthorizedThreadForGoal(txCtx context.Context, actor domai
 			operable = loaded.OwnerUserID != nil && *loaded.OwnerUserID == actor.UserID
 		case domain.ThreadScopeTeam:
 			if loaded.TeamID != nil && *loaded.TeamID > 0 {
-				isMember, mErr := s.stores.TeamScope.IsTeamMember(txCtx, *loaded.TeamID, actor.UserID)
+				isMember, mErr := s.stores.TeamMembership.IsTeamMember(txCtx, *loaded.TeamID, actor.UserID)
 				if mErr != nil {
 					return domain.Thread{}, mErr
 				}
@@ -249,7 +249,7 @@ func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in Cl
 		threadOwnerID *int64
 	)
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.stores.Threads.LockThread(txCtx, in.ThreadID); err != nil {
+		if err := s.stores.ThreadWrites.LockThread(txCtx, in.ThreadID); err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.NotFound(
 					apiv3.CodeNotFound,
@@ -280,7 +280,7 @@ func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in Cl
 		if actor.Kind == domain.ActorOperator {
 			reason = "operator"
 		}
-		updated, err := s.stores.Threads.CloseThread(txCtx, th.ID, ident.agentID, reason, conclusion, now)
+		updated, err := s.stores.ThreadLifecycle.CloseThread(txCtx, th.ID, ident.agentID, reason, conclusion, now)
 		if err != nil {
 			return err
 		}
@@ -293,7 +293,7 @@ func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in Cl
 		if err != nil {
 			return err
 		}
-		allParts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+		allParts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		if err != nil {
 			return err
 		}
@@ -311,10 +311,10 @@ func (s *Service) closeThreadInTx(ctx context.Context, actor domain.Actor, in Cl
 // recordThreadClose revokes grants, cancels invites, stops wakeups and
 // records the close message and decision.
 func (s *Service) recordThreadClose(txCtx context.Context, th domain.Thread, updated domain.Thread, ident resolvedActorIdentity, actor domain.Actor, revokedBy *int64, conclusion string, now time.Time) (domain.Thread, error) {
-	if err := s.stores.TeamScope.RevokeThreadAgentGrants(txCtx, th.ID, revokedBy, now); err != nil {
+	if err := s.stores.ThreadGrants.RevokeThreadAgentGrants(txCtx, th.ID, revokedBy, now); err != nil {
 		return updated, err
 	}
-	if err := s.stores.Invitations.CancelPendingAgentInvitesForThread(txCtx, th.ID, now); err != nil {
+	if err := s.stores.PendingInvites.CancelPendingAgentInvitesForThread(txCtx, th.ID, now); err != nil {
 		return updated, err
 	}
 	if err := s.stopWakeupsOnThreadClose(txCtx, th, ident, now); err != nil {
@@ -327,7 +327,7 @@ func (s *Service) recordThreadClose(txCtx context.Context, th domain.Thread, upd
 	if err != nil {
 		return updated, err
 	}
-	sysMsg, err := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+	sysMsg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,
 		TeamID:          th.TeamID,
@@ -342,7 +342,7 @@ func (s *Service) recordThreadClose(txCtx context.Context, th domain.Thread, upd
 	if err != nil {
 		return updated, err
 	}
-	if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
+	if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 		return updated, err
 	}
 	updated.LastMessageID = &sysMsg.ID
@@ -380,7 +380,7 @@ func (s *Service) stopWakeupsOnThreadClose(txCtx context.Context, th domain.Thre
 		if err != nil {
 			return err
 		}
-		if _, err := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+		if _, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
 			TeamID:          th.TeamID,
@@ -424,7 +424,7 @@ func (s *Service) reopenThreadInTx(ctx context.Context, actor domain.Actor, in R
 		notifyUsers []int64
 	)
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.stores.Threads.LockThread(txCtx, in.ThreadID); err != nil {
+		if err := s.stores.ThreadWrites.LockThread(txCtx, in.ThreadID); err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.NotFound(
 					apiv3.CodeNotFound,
@@ -446,7 +446,7 @@ func (s *Service) reopenThreadInTx(ctx context.Context, actor domain.Actor, in R
 		if err != nil {
 			return err
 		}
-		updated, err := s.stores.Threads.ReopenThread(txCtx, th.ID, now)
+		updated, err := s.stores.ThreadLifecycle.ReopenThread(txCtx, th.ID, now)
 		if err != nil {
 			return err
 		}
@@ -454,7 +454,7 @@ func (s *Service) reopenThreadInTx(ctx context.Context, actor domain.Actor, in R
 		if err != nil {
 			return err
 		}
-		allParts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+		allParts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 		if err != nil {
 			return err
 		}
@@ -479,7 +479,7 @@ func (s *Service) postReopenThreadMessage(txCtx context.Context, th domain.Threa
 	if err != nil {
 		return updated, err
 	}
-	sysMsg, err := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+	sysMsg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:        th.ID,
 		OwnerUserID:     th.OwnerUserID,
 		TeamID:          th.TeamID,
@@ -494,7 +494,7 @@ func (s *Service) postReopenThreadMessage(txCtx context.Context, th domain.Threa
 	if err != nil {
 		return updated, err
 	}
-	if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
+	if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 		return updated, err
 	}
 	updated.LastMessageID = &sysMsg.ID

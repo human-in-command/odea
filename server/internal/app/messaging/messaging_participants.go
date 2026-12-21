@@ -113,7 +113,7 @@ func (s *Service) resolveInviteTarget(txCtx context.Context, actor domain.Actor,
 		var refusal *domain.Refusal
 		if errors.As(err, &refusal) && refusal.Code == apiv3.CodeUnknownAgent {
 			if parsed, ref := domain.ParseAgentTarget(in.AgentRef); ref == nil && parsed.SessionCode == "" {
-				if tmAgent, tmMach, tmErr := s.stores.Agents.ResolveTeamMemberAgentByHandle(txCtx, *th.TeamID, parsed.AgentName, parsed.MachineName); tmErr == nil {
+				if tmAgent, tmMach, tmErr := s.stores.AgentResolution.ResolveTeamMemberAgentByHandle(txCtx, *th.TeamID, parsed.AgentName, parsed.MachineName); tmErr == nil {
 					var resolvedOwnerID int64
 					if tmAgent.UserID != nil {
 						resolvedOwnerID = *tmAgent.UserID
@@ -172,14 +172,14 @@ func (s *Service) tryGrantTeamOperatorInviteAdmission(txCtx context.Context, th 
 		target.ownerUserID != actor.UserID {
 		return false, nil
 	}
-	isMember, memErr := s.stores.TeamScope.IsTeamMember(txCtx, *th.TeamID, actor.UserID)
+	isMember, memErr := s.stores.TeamMembership.IsTeamMember(txCtx, *th.TeamID, actor.UserID)
 	if memErr != nil {
 		return false, memErr
 	}
 	if !isMember && !actor.PlatformAdmin {
 		return false, nil
 	}
-	if err := s.stores.TeamScope.GrantThreadAgent(txCtx, th.ID, target.agentID, actor.UserID, now); err != nil {
+	if err := s.stores.ThreadGrants.GrantThreadAgent(txCtx, th.ID, target.agentID, actor.UserID, now); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -198,7 +198,7 @@ func (s *Service) tryQueueTeamPendingInvite(txCtx context.Context, th domain.Thr
 		target.ownerUserID <= 0 {
 		return false, nil
 	}
-	isOwnerMember, memErr := s.stores.TeamScope.IsTeamMember(txCtx, *th.TeamID, target.ownerUserID)
+	isOwnerMember, memErr := s.stores.TeamMembership.IsTeamMember(txCtx, *th.TeamID, target.ownerUserID)
 	if memErr != nil {
 		return false, memErr
 	}
@@ -206,7 +206,7 @@ func (s *Service) tryQueueTeamPendingInvite(txCtx context.Context, th domain.Thr
 		return false, nil
 	}
 	reqAgentID := inviter.agentID
-	inv, created, invErr := s.stores.Invitations.CreateOrReusePendingAgentInvite(txCtx, domain.PendingAgentInvite{
+	inv, created, invErr := s.stores.PendingInvites.CreateOrReusePendingAgentInvite(txCtx, domain.PendingAgentInvite{
 		ThreadID:           th.ID,
 		TeamID:             *th.TeamID,
 		TargetAgentID:      target.agentID,
@@ -235,7 +235,7 @@ func (s *Service) tryQueueTeamPendingInvite(txCtx context.Context, th domain.Thr
 		if evErr != nil {
 			return false, evErr
 		}
-		sysMsg, msgErr := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+		sysMsg, msgErr := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
 			TeamID:          th.TeamID,
@@ -250,13 +250,13 @@ func (s *Service) tryQueueTeamPendingInvite(txCtx context.Context, th domain.Thr
 		if msgErr != nil {
 			return false, msgErr
 		}
-		if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
+		if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 			return false, err
 		}
 		th.LastMessageID = &sysMsg.ID
 		th.LastActivityAt = now
 	}
-	allParts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+	allParts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 	if err != nil {
 		return false, err
 	}
@@ -277,7 +277,7 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 	if isHumanAgentType(target.agentType) || target.sessionID != nil {
 		return false, nil
 	}
-	live, liveErr := s.stores.Invitations.AgentHasLiveSession(txCtx, target.agentID)
+	live, liveErr := s.stores.OfflineInvitations.AgentHasLiveSession(txCtx, target.agentID)
 	if liveErr != nil {
 		return false, liveErr
 	}
@@ -289,7 +289,7 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 		kind = "operator"
 	}
 	expires := now.Add(offlineInvitationTTL)
-	invID, created, cErr := s.stores.Invitations.CreateOfflineInvitation(txCtx, messagingports.OfflineInvitationInput{
+	invID, created, cErr := s.stores.OfflineInvitations.CreateOfflineInvitation(txCtx, messagingports.OfflineInvitationInput{
 		ThreadID:       th.ID,
 		AgentID:        target.agentID,
 		InvitedBy:      &inviter.agentID,
@@ -320,7 +320,7 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 		if evErr != nil {
 			return false, evErr
 		}
-		sysMsg, msgErr := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+		sysMsg, msgErr := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
 			TeamID:          th.TeamID,
@@ -335,16 +335,16 @@ func (s *Service) tryCreateOfflineInvite(txCtx context.Context, actor domain.Act
 		if msgErr != nil {
 			return false, msgErr
 		}
-		if err := s.stores.Invitations.SetOfflineInvitationMessage(txCtx, invID, sysMsg.ID); err != nil {
+		if err := s.stores.OfflineInvitations.SetOfflineInvitationMessage(txCtx, invID, sysMsg.ID); err != nil {
 			return false, err
 		}
-		if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
+		if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 			return false, err
 		}
 		th.LastMessageID = &sysMsg.ID
 		th.LastActivityAt = now
 	}
-	allParts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+	allParts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 	if err != nil {
 		return false, err
 	}
@@ -363,7 +363,7 @@ func (s *Service) finalizeDirectInvite(txCtx context.Context, th domain.Thread, 
 	if err != nil {
 		return err
 	}
-	allParts, err := s.stores.Participants.ListParticipants(txCtx, th.ID)
+	allParts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 	if err != nil {
 		return err
 	}
@@ -378,7 +378,7 @@ func (s *Service) finalizeDirectInvite(txCtx context.Context, th domain.Thread, 
 // addInviteParticipant adds the target directly and posts the arrival line,
 // which names the inviter and says why (#943).
 func (s *Service) addInviteParticipant(txCtx context.Context, th domain.Thread, target resolvedTarget, inviter resolvedActorIdentity, readsFrom int64, reason string, now time.Time) (domain.ThreadParticipant, bool, domain.Thread, error) {
-	p, wasAdded, err := s.stores.Participants.AddParticipant(txCtx, domain.ThreadParticipant{
+	p, wasAdded, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
 		ThreadID:  th.ID,
 		AgentID:   target.agentID,
 		SessionID: target.sessionID,
@@ -407,7 +407,7 @@ func (s *Service) addInviteParticipant(txCtx context.Context, th domain.Thread, 
 		if err != nil {
 			return domain.ThreadParticipant{}, false, th, err
 		}
-		sysMsg, err := s.stores.Messages.CreateMessage(txCtx, domain.Message{
+		sysMsg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 			ThreadID:        th.ID,
 			OwnerUserID:     th.OwnerUserID,
 			TeamID:          th.TeamID,
@@ -422,7 +422,7 @@ func (s *Service) addInviteParticipant(txCtx context.Context, th domain.Thread, 
 		if err != nil {
 			return domain.ThreadParticipant{}, false, th, err
 		}
-		if err := s.stores.Threads.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
+		if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &sysMsg.ID, now); err != nil {
 			return domain.ThreadParticipant{}, false, th, err
 		}
 		th.LastMessageID = &sysMsg.ID

@@ -196,44 +196,6 @@ type stores struct {
 	secretKeys domain.SecretKeyRing
 }
 
-// newMessagingService wires the messaging use cases onto the messaging repository.
-func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) *messagingapp.Service {
-	messagingSvc := messagingapp.NewService(repos.txMgr, messagingapp.Stores{
-		TeamScope:          repos.messaging,
-		Availability:       repos.messaging,
-		Agents:             repos.messaging,
-		Invitations:        repos.messaging,
-		Threads:            repos.messaging,
-		Participants:       repos.messaging,
-		Messages:           repos.messaging,
-		Requests:           repos.messaging,
-		Announcements:      repos.messaging,
-		Reactions:          repos.messaging,
-		Wakeups:            repos.messaging,
-		Receipts:           repos.messaging,
-		Conduct:            repos.messaging,
-		Decisions:          repos.messaging,
-		RequestDetail:      repos.messaging,
-		ThreadDecisions:    repos.messaging,
-		ThreadActions:      repos.messaging,
-		ThreadActivity:     repos.messaging,
-		ThreadDetailList:   repos.messaging,
-		ThreadEntryMandate: repos.messaging,
-		ThreadIdentities:   repos.messaging,
-		ThreadInvites:      repos.messaging,
-		ThreadMessages:     repos.messaging,
-		ThreadRead:         repos.messaging,
-		ThreadView:         repos.messaging,
-		UIMessagePost:      repos.messaging,
-		PublicAgentNames:   repos.messaging,
-		ThreadZDR:          repos.messaging,
-	}, repos.auth, st.eventBus, clk)
-	messagingSvc.SetConductRepository(repos.conduct)
-	messagingSvc.SetLogger(logger)
-	messagingSvc.SetLocation(cfg.Location)
-	return messagingSvc
-}
-
 func newOrchestrationService(
 	logger *slog.Logger,
 	clk ports.Clock,

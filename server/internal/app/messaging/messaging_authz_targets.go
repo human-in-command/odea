@@ -44,7 +44,7 @@ func (s *Service) resolvePublicAgentRefTarget(ctx context.Context, raw, base str
 			"Use agent:<id> only for a participant of the current thread, or dispo:<n> for a team availability.",
 		)
 	}
-	parts, err := s.stores.Participants.ListParticipants(ctx, threadID)
+	parts, err := s.stores.ParticipantReads.ListParticipants(ctx, threadID)
 	if err != nil {
 		return resolvedTarget{}, true, err
 	}
@@ -165,7 +165,7 @@ func (s *Service) resolveTarget(ctx context.Context, actor domain.Actor, raw str
 	if parsed.SessionCode != "" {
 		return s.resolveTargetBySessionCode(ctx, actor, parsed)
 	}
-	agent, machineName, err := s.stores.Agents.ResolveAgentByHandle(ctx, actor.UserID, parsed.AgentName, parsed.MachineName)
+	agent, machineName, err := s.stores.AgentResolution.ResolveAgentByHandle(ctx, actor.UserID, parsed.AgentName, parsed.MachineName)
 	if err != nil {
 		if target, handled := s.resolveHumanAgentTarget(ctx, actor, parsed, err); handled {
 			return target, nil
@@ -198,7 +198,7 @@ func (s *Service) resolveTarget(ctx context.Context, actor domain.Actor, raw str
 
 // resolveTargetBySessionCode resolves a target addressed by session code.
 func (s *Service) resolveTargetBySessionCode(ctx context.Context, actor domain.Actor, parsed domain.AgentTarget) (resolvedTarget, error) {
-	sess, err := s.stores.Agents.ResolveSessionByCode(ctx, actor.UserID, parsed.SessionCode)
+	sess, err := s.stores.AgentResolution.ResolveSessionByCode(ctx, actor.UserID, parsed.SessionCode)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return resolvedTarget{}, domain.NotFound(
@@ -221,7 +221,7 @@ func (s *Service) resolveTargetBySessionCode(ctx context.Context, actor domain.A
 		if actor.Kind == domain.ActorOperator {
 			hint = "Pick an active session of this agent."
 		}
-		if live, lErr := s.stores.Agents.ListLiveSessionsByAgent(ctx, actor.UserID, sess.AgentID); lErr == nil && len(live) > 0 {
+		if live, lErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, sess.AgentID); lErr == nil && len(live) > 0 {
 			hint = "Live sessions of this agent: " + formatSessionList(live) + "."
 		}
 		return resolvedTarget{}, domain.Conflict(
@@ -255,14 +255,14 @@ func (s *Service) resolveHumanAgentTarget(ctx context.Context, actor domain.Acto
 	}
 	allowed := user.ID == actor.UserID
 	if !allowed && actor.UserID > 0 {
-		if shared, sErr := s.stores.TeamScope.UsersShareTeam(ctx, actor.UserID, user.ID); sErr == nil && shared {
+		if shared, sErr := s.stores.TeamMembership.UsersShareTeam(ctx, actor.UserID, user.ID); sErr == nil && shared {
 			allowed = true
 		}
 	}
 	if !allowed {
 		return resolvedTarget{}, false
 	}
-	hAgent, hErr := s.stores.Agents.EnsureHumanAgent(ctx, user, s.clock.Now().UTC())
+	hAgent, hErr := s.stores.AgentIdentity.EnsureHumanAgent(ctx, user, s.clock.Now().UTC())
 	if hErr != nil {
 		return resolvedTarget{}, false
 	}
@@ -282,7 +282,7 @@ func (s *Service) resolveAgentLiveSessionTarget(ctx context.Context, actor domai
 	if isHumanAgentType(agent.AgentType) {
 		return resolvedTarget{}, false, nil
 	}
-	live, lErr := s.stores.Agents.ListLiveSessionsByAgent(ctx, actor.UserID, agent.ID)
+	live, lErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, agent.ID)
 	if lErr != nil {
 		return resolvedTarget{}, false, lErr
 	}
@@ -329,7 +329,7 @@ func (s *Service) verifyRefersToVisible(ctx context.Context, actor domain.Actor,
 		fmt.Sprintf("Referenced thread %d was not found.", refThreadID),
 		"Specify a thread ID within your scope or omit refers_to.",
 	)
-	refTh, err := s.stores.Threads.GetThread(ctx, refThreadID)
+	refTh, err := s.stores.ThreadQueries.GetThread(ctx, refThreadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return notFoundErr
@@ -341,7 +341,7 @@ func (s *Service) verifyRefersToVisible(ctx context.Context, actor domain.Actor,
 	}
 	var isPart bool
 	if creator.agentID > 0 {
-		_, isPart, _ = s.stores.Participants.FindParticipant(ctx, refTh.ID, creator.agentID, creator.sessionID)
+		_, isPart, _ = s.stores.ParticipantReads.FindParticipant(ctx, refTh.ID, creator.agentID, creator.sessionID)
 	}
 	switch {
 	case refTh.Scope == domain.ThreadScopePersonal:
@@ -362,15 +362,15 @@ func (s *Service) refersToVisibleInPersonalThread(ctx context.Context, actor dom
 		return nil
 	}
 	if actor.Kind == domain.ActorOperator && actor.UserID > 0 {
-		if ok, _ := s.stores.TeamScope.UserHasAdmittedAgentInThread(ctx, refTh.ID, actor.UserID); ok {
+		if ok, _ := s.stores.ThreadGrants.UserHasAdmittedAgentInThread(ctx, refTh.ID, actor.UserID); ok {
 			return nil
 		}
-		if ok, _ := s.stores.TeamScope.UserIsHumanParticipantInThread(ctx, refTh.ID, actor.UserID); ok {
+		if ok, _ := s.stores.ThreadGrants.UserIsHumanParticipantInThread(ctx, refTh.ID, actor.UserID); ok {
 			return nil
 		}
 	}
 	if actor.Kind == domain.ActorSession && creator.agentID > 0 {
-		if ok, _ := s.stores.TeamScope.HasActiveThreadAgentGrant(ctx, refTh.ID, creator.agentID); ok {
+		if ok, _ := s.stores.ThreadGrants.HasActiveThreadAgentGrant(ctx, refTh.ID, creator.agentID); ok {
 			return nil
 		}
 	}
@@ -386,10 +386,10 @@ func (s *Service) refersToVisibleInParticipantsTeamThread(ctx context.Context, a
 		return notFoundErr
 	}
 	if actor.UserID > 0 {
-		if ok, _ := s.stores.TeamScope.UserHasAdmittedAgentInThread(ctx, refTh.ID, actor.UserID); ok {
+		if ok, _ := s.stores.ThreadGrants.UserHasAdmittedAgentInThread(ctx, refTh.ID, actor.UserID); ok {
 			return nil
 		}
-		if ok, _ := s.stores.TeamScope.UserIsHumanParticipantInThread(ctx, refTh.ID, actor.UserID); ok {
+		if ok, _ := s.stores.ThreadGrants.UserIsHumanParticipantInThread(ctx, refTh.ID, actor.UserID); ok {
 			return nil
 		}
 	}
@@ -407,21 +407,21 @@ func (s *Service) refersToVisibleInOpenTeamThread(ctx context.Context, actor dom
 				return nil
 			}
 		}
-		if ok, _ := s.stores.TeamScope.HasActiveThreadAgentGrant(ctx, refTh.ID, creator.agentID); ok {
+		if ok, _ := s.stores.ThreadGrants.HasActiveThreadAgentGrant(ctx, refTh.ID, creator.agentID); ok {
 			return nil
 		}
 		return notFoundErr
 	}
 	if actor.UserID > 0 {
 		if refTh.TeamID != nil && *refTh.TeamID > 0 {
-			if ok, _ := s.stores.TeamScope.IsTeamMember(ctx, *refTh.TeamID, actor.UserID); ok {
+			if ok, _ := s.stores.TeamMembership.IsTeamMember(ctx, *refTh.TeamID, actor.UserID); ok {
 				return nil
 			}
 		}
-		if ok, _ := s.stores.TeamScope.UserHasAdmittedAgentInThread(ctx, refTh.ID, actor.UserID); ok {
+		if ok, _ := s.stores.ThreadGrants.UserHasAdmittedAgentInThread(ctx, refTh.ID, actor.UserID); ok {
 			return nil
 		}
-		if ok, _ := s.stores.TeamScope.UserIsHumanParticipantInThread(ctx, refTh.ID, actor.UserID); ok {
+		if ok, _ := s.stores.ThreadGrants.UserIsHumanParticipantInThread(ctx, refTh.ID, actor.UserID); ok {
 			return nil
 		}
 	}

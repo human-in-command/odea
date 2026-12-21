@@ -59,17 +59,25 @@ type TakeThreadMandateTxParams struct {
 	Now            time.Time
 }
 
-// ThreadEntryMandateRepository manages thread join requests and mandate transfers.
-type ThreadEntryMandateRepository interface {
+// ThreadEntryRepository evaluates and records thread join requests.
+type ThreadEntryRepository interface {
 	GetThreadEntryMeta(ctx context.Context, threadID int64) (ThreadEntryMeta, error)
 	IsNonGuestTeamMember(ctx context.Context, teamID, userID int64) (bool, error)
 	IsSessionThreadParticipant(ctx context.Context, threadID, agentID, sessionID int64) (bool, error)
 	CountRecentEntryRequests(ctx context.Context, threadID, sessionID int64, since time.Time) (int, error)
 	CreateEntryRequest(ctx context.Context, threadID, agentID, sessionID int64, reason string, now time.Time) (int64, error)
+}
+
+// ThreadEntryRequestsRepository manages pending join requests and creator/requester notifications.
+type ThreadEntryRequestsRepository interface {
 	GetAgentIdentityByID(ctx context.Context, agentID int64) (ThreadCreatorInfo, error)
 	IsSessionOpen(ctx context.Context, sessionID int64) (bool, error)
 	InsertSignalBreadcrumb(ctx context.Context, toAgent, threadID int64, line string, fromAgent *int64, now time.Time, toSession *int64) error
 	ListPendingEntryRequests(ctx context.Context, threadID int64) ([]PendingEntryRequestRow, error)
 	DeleteEntryRequest(ctx context.Context, requestID int64) error
+}
+
+// ThreadMandateRepository persists atomic thread mandate transfers.
+type ThreadMandateRepository interface {
 	TakeThreadMandateTx(ctx context.Context, p TakeThreadMandateTxParams, checkAllowed func(ThreadMandateLockRow) error) (int64, error)
 }
