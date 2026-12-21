@@ -179,9 +179,12 @@ func (q *Queue[C]) appendEnteredLocked(id string) {
 }
 
 // Deliver: contract.Delivery — queue one message (deduplicated by id).
-func (q *Queue[C]) Deliver(text string, msg map[string]any) error {
-	id := TruthyString(msg["id"])
-	thread := TruthyString(msg["fil"])
+func (q *Queue[C]) Deliver(text string, msg *contract.DeliveryMessage) error {
+	var id, thread string
+	if msg != nil {
+		id = msg.ID
+		thread = msg.Thread
+	}
 	if id != "" && AlreadyAcked(q.hooks, q.key, id) {
 		q.mu.Lock()
 		if q.acked == nil {

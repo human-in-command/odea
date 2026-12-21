@@ -363,8 +363,8 @@ func TestColdStartMarginAnd503ShortBackoffDistinctFrom429(t *testing.T) {
 	a.PrepareTurn = func(string, []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
 		return turnspine.TurnPrep[*conversation]{}, turnspine.TurnWaiting, false
 	}
-	_ = q.Deliver("the brief", map[string]any{"id": "197746"})
-	_ = q.Deliver("joined", map[string]any{"id": "197749"})
+	_ = q.Deliver("the brief", &contract.DeliveryMessage{ID: "197746"})
+	_ = q.Deliver("joined", &contract.DeliveryMessage{ID: "197749"})
 	if q.Pending() != 1 {
 		t.Fatalf("the brief is dropped, joined waits: pending=%d", q.Pending())
 	}

@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"odea/connector/internal/contract"
 )
 
 // A message waiting on the machine only enters (the acknowledgement only goes
@@ -14,7 +16,7 @@ func TestInputsAtTurnEnd(t *testing.T) {
 	key := "cse_270EnTrEe"
 	b.known("job1", key, t.TempDir())
 	l := b.delivery(key, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("premier", map[string]any{"id": 42}); err != nil {
+	if err := l.Deliver("premier", &contract.DeliveryMessage{ID: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	if e := l.Entered(); len(e) != 0 {
@@ -27,7 +29,7 @@ func TestInputsAtTurnEnd(t *testing.T) {
 	if _, _, ok := l.CurrentTurn(); !ok {
 		t.Fatal("tour de reprise vivant non vu")
 	}
-	if err := l.Deliver("second", map[string]any{"id": 43}); err != nil {
+	if err := l.Deliver("second", &contract.DeliveryMessage{ID: "43"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l) // live turn: nothing moves

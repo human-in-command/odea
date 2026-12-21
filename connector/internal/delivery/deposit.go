@@ -97,7 +97,7 @@ func (l *Deliverer) deliverOne(s *Served, msg Message, ack, footer bool, access 
 		s.noteDeposited(msg.ID, deposited{thread: thread, le: l.Clock(), message: msg.Kind == "message" && !msg.System})
 		l.mu.Unlock()
 	}
-	if err := s.Delivery.Deliver(text, map[string]any{"id": msg.ID, "fil": thread}); err != nil {
+	if err := s.Delivery.Deliver(text, &contract.DeliveryMessage{ID: msg.ID, Thread: thread}); err != nil {
 		if ack {
 			l.mu.Lock()
 			delete(s.entries, msg.ID)

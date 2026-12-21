@@ -85,7 +85,7 @@ func TestDepositAfterSocketGoneIsSessionEnded(t *testing.T) {
 	b := newBench(t)
 	l := b.delivery("cse_gone", filepath.Join(t.TempDir(), "gone.sock"))
 	l.mode = "bypass"
-	err := l.Deliver("a plain ascii message from agora", map[string]any{"id": 7})
+	err := l.Deliver("a plain ascii message from agora", &contract.DeliveryMessage{ID: "7"})
 	if !errors.Is(err, contract.SessionEndedRefusal) {
 		t.Fatalf("socket gone: %v (%T), want a session-ended refusal", err, err)
 	}

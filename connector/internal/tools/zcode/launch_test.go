@@ -124,7 +124,7 @@ func TestDesktopConversationUnchanged(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_ = l.Deliver("message", map[string]any{"id": 1})
+	_ = l.Deliver("message", &contract.DeliveryMessage{ID: "1"})
 	z.drive(l)
 	if account(l.unread) != 1 || z.WokenByConnector("sess_bureau") {
 		t.Errorf("conversation du bureau touchée : %d non lus", account(l.unread))
@@ -159,5 +159,28 @@ func TestTableSurvivesRestart(t *testing.T) {
 	}
 	if !z2.WokenByConnector("sess_x") {
 		t.Fatal("la conversation reste lancée par le connecteur")
+	}
+}
+
+func TestZCodeDeliverNoticeNilAndEmptyID(t *testing.T) {
+	z, _ := outageBench(t)
+	box := filepath.Join(z.mailboxes, "sess_notice")
+	l := &zcodeDelivery{tool: z, key: "sess_notice", unread: filepath.Join(box, "unread"),
+		read: filepath.Join(box, "read"), tmp: filepath.Join(box, "tmp"), clock: now,
+		expectedSet: map[string]bool{}, entered: map[string]bool{}, renderedSet: map[string]bool{},
+		stop: make(chan struct{})}
+	for _, d := range []string{l.unread, l.read, l.tmp} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := l.Deliver("notice nil", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Deliver("notice empty", &contract.DeliveryMessage{Thread: "12"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := account(l.unread); got != 2 {
+		t.Fatalf("unread notices = %d, want 2", got)
 	}
 }

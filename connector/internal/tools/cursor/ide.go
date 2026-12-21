@@ -27,7 +27,6 @@ import (
 	"odea/connector/internal/deliveries"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/state"
-	"odea/connector/internal/tools/turnspine"
 	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
 )
@@ -455,8 +454,11 @@ type ideDelivery struct {
 	purgedAt    time.Time
 }
 
-func (l *ideDelivery) Deliver(text string, msg map[string]any) error {
-	ident := turnspine.TruthyString(msg["id"])
+func (l *ideDelivery) Deliver(text string, msg *contract.DeliveryMessage) error {
+	var ident string
+	if msg != nil {
+		ident = msg.ID
+	}
 	if ident == "" { // a connector notice: delivered, never acknowledged
 		h := sha1.Sum([]byte(text))
 		ident = fmt.Sprintf("avis-%s-%d", hex.EncodeToString(h[:])[:12], time.Now().UnixMilli())

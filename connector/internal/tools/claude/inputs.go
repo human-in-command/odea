@@ -46,14 +46,6 @@ func (c *Claude) takeEntered(key string) []string {
 	return out
 }
 
-// messageIdent: the Odea identifier of a delivered message ("": a notice).
-func messageIdent(id any) string {
-	if anyTruthy(id) {
-		return anyStr(id)
-	}
-	return ""
-}
-
 // noteDelivered: `id` went into the channel (direct) or waits on the machine.
 func (l *claudeDelivery) noteDelivered(id string, direct bool) {
 	if id == "" {

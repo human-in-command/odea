@@ -32,7 +32,7 @@ func TestDeliveryAcksAcrossRestart(t *testing.T) {
 	}
 	q := a.deliveries.ByKey("vibe-1766000000-1").(*turnspine.Queue[*conversation])
 	// not twice: re-delivering the acknowledged id queues nothing
-	if err := del.Deliver("again", map[string]any{"id": "17", "fil": "42"}); err != nil {
+	if err := del.Deliver("again", &contract.DeliveryMessage{ID: "17", Thread: "42"}); err != nil {
 		t.Fatal(err)
 	}
 	if q.Pending() != 0 {

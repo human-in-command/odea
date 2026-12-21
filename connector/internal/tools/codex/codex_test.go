@@ -322,10 +322,10 @@ func TestTurnEndFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer liv.Close()
-	if err := liv.Deliver("Message 55 de quelqu'un", map[string]any{"id": 55}); err != nil {
+	if err := liv.Deliver("Message 55 de quelqu'un", &contract.DeliveryMessage{ID: "55"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := liv.Deliver("Message 55 de quelqu'un", map[string]any{"id": 55}); err != nil {
+	if err := liv.Deliver("Message 55 de quelqu'un", &contract.DeliveryMessage{ID: "55"}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(liv.Detail(), "turn end") {
@@ -426,5 +426,25 @@ func TestVerifyDoesNotStartDaemon(t *testing.T) {
 	c.Join()
 	if c.daemonIfStarted() == nil {
 		t.Fatal("Rejoindre n'a pas lancé le client du démon")
+	}
+}
+
+func TestCodexDeliverNoticeNilAndEmptyID(t *testing.T) {
+	c := trialCodex(t, nil)
+	s := &contract.LocalSession{Tool: Tool, Key: trialThread}
+	liv, err := c.OpenDelivery(s, contract.Signal{SessionID: 7, WithSessionID: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer liv.Close()
+	if err := liv.Deliver("notice nil", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := liv.Deliver("notice empty", &contract.DeliveryMessage{Thread: "12"}); err != nil {
+		t.Fatal(err)
+	}
+	letters := collectLetters(mailboxOf(c.mailboxes, trialThread))
+	if len(letters) != 2 {
+		t.Fatalf("collected letters = %d, want 2", len(letters))
 	}
 }

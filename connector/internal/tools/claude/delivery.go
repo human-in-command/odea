@@ -190,8 +190,11 @@ func (l *claudeDelivery) effectiveToken() string {
 	return ReadPeerKey(PeerKeyFile(l.tool.root, l.pid, l.socket))
 }
 
-func (l *claudeDelivery) Deliver(text string, msg map[string]any) error {
-	ident := messageIdent(msg["id"])
+func (l *claudeDelivery) Deliver(text string, msg *contract.DeliveryMessage) error {
+	var ident string
+	if msg != nil {
+		ident = msg.ID
+	}
 	err := l.writeToChannel(text)
 	if err == nil {
 		l.noteDelivered(ident, true) // entered

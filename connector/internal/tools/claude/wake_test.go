@@ -148,7 +148,7 @@ func TestPureCommands(t *testing.T) {
 func TestConversationOutsideTable(t *testing.T) {
 	b := newBench(t)
 	l := b.delivery("cse_bureau", filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("message", map[string]any{"id": 1}); err == nil {
+	if err := l.Deliver("message", &contract.DeliveryMessage{ID: "1"}); err == nil {
 		t.Error("un message hors table est pris en charge")
 	}
 	b.c.drive(l)
@@ -245,7 +245,7 @@ func TestWakeFailureBackoff(t *testing.T) {
 	key := "cse_backoff"
 	b.known("job1", key, t.TempDir())
 	l := b.delivery(key, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("msg 1", map[string]any{"id": 1}); err != nil {
+	if err := l.Deliver("msg 1", &contract.DeliveryMessage{ID: "1"}); err != nil {
 		t.Fatal(err)
 	}
 	expected := []time.Duration{
@@ -281,7 +281,7 @@ func TestWakeFailureBackoff(t *testing.T) {
 	if wf != 0 {
 		t.Fatalf("after success: wakeFailures = %d, want 0", wf)
 	}
-	if err := l.Deliver("msg 2", map[string]any{"id": 2}); err != nil {
+	if err := l.Deliver("msg 2", &contract.DeliveryMessage{ID: "2"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
@@ -314,7 +314,7 @@ func TestResumeTurnReportsExhaustedPlan(t *testing.T) {
 	})
 
 	l := b.delivery(key, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("msg 1", map[string]any{"id": 10}); err != nil {
+	if err := l.Deliver("msg 1", &contract.DeliveryMessage{ID: "10"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)

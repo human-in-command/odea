@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -156,7 +157,7 @@ func TestUnconfirmedHandGoesBackAtTheEndOfTheTurn(t *testing.T) {
 	a.PrepareTurn = func(string, []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
 		return turnspine.TurnPrep[*conversation]{}, turnspine.TurnWaiting, false
 	}
-	_ = q.Deliver("hello", map[string]any{"id": "5"})
+	_ = q.Deliver("hello", &contract.DeliveryMessage{ID: "5"})
 	_, hand := q.TakeInTurn(time.Hour)
 	if hand == "" || q.Pending() != 0 {
 		t.Fatalf("the message is handed: hand=%q pending=%d", hand, q.Pending())
@@ -186,7 +187,7 @@ func TestHandSeenOnlyInTheFinalRecordIsEntered(t *testing.T) {
 	a.PrepareTurn = func(string, []turnspine.Entry) (turnspine.TurnPrep[*conversation], int, bool) {
 		return turnspine.TurnPrep[*conversation]{}, turnspine.TurnWaiting, false
 	}
-	_ = q.Deliver("hello", map[string]any{"id": "5"})
+	_ = q.Deliver("hello", &contract.DeliveryMessage{ID: "5"})
 	_, hand := q.TakeInTurn(time.Hour)
 	msgs := []sessionMessage{{ID: messageIDFor(hand), Role: "user", Text: turnspine.HandMarker(hand, []string{"5"}) + "\n\nhello"}, {ID: "msg_z", Role: "assistant", ParentID: messageIDFor(hand), Done: true}}
 	out := strings.Join(enteredLines("ses_x", msgs), "\n") + "\n" + `{"type":"odea_entered_done"}`

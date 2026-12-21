@@ -40,7 +40,7 @@ func agentInTurn(t *testing.T) (*Agent, *conversation, *turnspine.Queue[*convers
 func TestMessagesEnterBetweenTwoTools(t *testing.T) {
 	a, _, l := agentInTurn(t)
 	for _, m := range []string{"41", "42"} {
-		if err := l.Deliver("[msg "+m+"] emma", map[string]any{"id": m, "fil": "3"}); err != nil {
+		if err := l.Deliver("[msg "+m+"] emma", &contract.DeliveryMessage{ID: m, Thread: "3"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -84,7 +84,7 @@ func TestUnconfirmedMessagesDeliveredAgain(t *testing.T) {
 		return nil
 	})
 	for _, m := range []string{"41", "42"} {
-		if err := l.Deliver("[msg "+m+"] emma", map[string]any{"id": m, "fil": "3"}); err != nil {
+		if err := l.Deliver("[msg "+m+"] emma", &contract.DeliveryMessage{ID: m, Thread: "3"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -114,7 +114,7 @@ func TestUnconfirmedMessagesDeliveredAgain(t *testing.T) {
 func TestUnknownConversationAttachesNothing(t *testing.T) {
 	a, c, l := agentInTurn(t)
 	c.Conversation = ""
-	l.Deliver("x", map[string]any{"id": "41"})
+	l.Deliver("x", &contract.DeliveryMessage{ID: "41"})
 	if text, _ := a.betweenTools("cursor-1-1", agentKey); text != "" || c.Conversation != "" || len(l.Entered()) != 0 {
 		t.Fatalf("text %q, conversation %q", text, c.Conversation)
 	}
@@ -129,7 +129,7 @@ func TestUnknownConversationAttachesNothing(t *testing.T) {
 func TestNothingSlippedOutsideTheTurn(t *testing.T) {
 	const other = "ffffffff-aaaa-4bbb-8ccc-0123456789ab"
 	a, c, l := agentInTurn(t)
-	l.Deliver("x", map[string]any{"id": "41"})
+	l.Deliver("x", &contract.DeliveryMessage{ID: "41"})
 	for name, x := range map[string][2]string{
 		"another conversation (a subagent)": {"cursor-1-1", other},
 		"unknown session":                   {"cursor-9-9", agentKey},

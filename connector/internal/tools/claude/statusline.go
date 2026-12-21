@@ -188,11 +188,9 @@ const statusLineSignalTimeout = 200 * time.Millisecond
 
 func (c *Claude) shimStatusLine(data claudeHookInput, svc contract.ShimService) int {
 	if svc != nil && len(ParseStatusLineRateLimits(data.RateLimits)) > 0 {
-		var rl map[string]any
-		_ = json.Unmarshal(data.RateLimits, &rl)
 		svc.Send(contract.SignalRateLimits, contract.Signal{
 			Tool:       Tool,
-			RateLimits: rl,
+			RateLimits: data.RateLimits,
 		}, statusLineSignalTimeout, false)
 	}
 	return 0

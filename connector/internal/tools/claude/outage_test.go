@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"odea/connector/internal/contract"
 )
 
 // When the connector restarts (an earlier version detached a session without
@@ -48,7 +50,7 @@ func TestVanishedFolderSaid(t *testing.T) {
 	departed := filepath.Join(t.TempDir(), "worktree-retire")
 	b.known("job1", key, departed)
 	l := b.delivery(key, filepath.Join(t.TempDir(), "morte.sock"))
-	if err := l.Deliver("un message pour une session sans dossier", map[string]any{"id": 9}); err != nil {
+	if err := l.Deliver("un message pour une session sans dossier", &contract.DeliveryMessage{ID: "9"}); err != nil {
 		t.Fatal(err)
 	}
 	b.c.drive(l)

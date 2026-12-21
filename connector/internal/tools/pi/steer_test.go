@@ -2,6 +2,7 @@ package pi
 
 import (
 	"encoding/json"
+	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
 	"strings"
 	"testing"
@@ -173,7 +174,7 @@ func TestWatcherIsWired(t *testing.T) {
 func TestSteeredStateSurvivesARestart(t *testing.T) {
 	a, srv, turn, q, _ := steerBench(t, "")
 	defer func() { srv.hangUp(); <-turn.Finished() }()
-	if err := q.Deliver("hello there", map[string]any{"id": "191977"}); err != nil {
+	if err := q.Deliver("hello there", &contract.DeliveryMessage{ID: "191977"}); err != nil {
 		t.Fatal(err)
 	}
 	srv.next(t)
@@ -192,7 +193,7 @@ func TestSteeredStateSurvivesARestart(t *testing.T) {
 		t.Fatalf("pending ids: %v", ids)
 	}
 	// Odea delivers it again after a restart: it must not be steered a second time.
-	if err := q.Deliver("hello there", map[string]any{"id": "191977"}); err != nil {
+	if err := q.Deliver("hello there", &contract.DeliveryMessage{ID: "191977"}); err != nil {
 		t.Fatal(err)
 	}
 	if q.Pending() != 0 {

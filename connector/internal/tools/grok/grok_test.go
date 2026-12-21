@@ -531,7 +531,7 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 		t.Fatal(err)
 	}
 	ad := del.(*turnspine.Queue[*conversation])
-	if err := del.Deliver("next task", map[string]any{"id": "101", "fil": "9"}); err != nil {
+	if err := del.Deliver("next task", &contract.DeliveryMessage{ID: "101", Thread: "9"}); err != nil {
 		t.Fatal(err)
 	}
 	a.Jobs.Wait()
@@ -552,7 +552,7 @@ func TestAgentLifecycleLaunchDeliverRateLimitTerminate(t *testing.T) {
 	}
 
 	// Next delivery hits 429 -> triggers OnPlanExhausted("xai", "week", ...) and does NOT ack msg 102.
-	if err := del.Deliver("another task", map[string]any{"id": "102", "fil": "9"}); err != nil {
+	if err := del.Deliver("another task", &contract.DeliveryMessage{ID: "102", Thread: "9"}); err != nil {
 		t.Fatal(err)
 	}
 	a.Jobs.Wait()

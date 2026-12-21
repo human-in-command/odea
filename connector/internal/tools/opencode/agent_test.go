@@ -95,7 +95,7 @@ func TestLaunchBriefNotDeliveredTwiceWhenStreamRacesDeclareAndEntries(t *testing
 	// Entries loop ticks after Launch (draining q.entered) before the stream delivers the brief.
 	q.Entered()
 	// Stream delivers the brief after Declare and Entries tick.
-	if err := q.Deliver("brief text", map[string]any{"id": "197746", "fil": "5224"}); err != nil {
+	if err := q.Deliver("brief text", &contract.DeliveryMessage{ID: "197746", Thread: "5224"}); err != nil {
 		t.Fatal(err)
 	}
 	a.Jobs.Wait()
