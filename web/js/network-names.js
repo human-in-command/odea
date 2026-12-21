@@ -11,7 +11,7 @@ import { $, h } from './core/core.js';
 import { armedWakeup } from './network-pure.js';
 import { clockIcon } from './wakeups/wakeups-display.js';
 import { dateOrTime, wakeupTip } from './wakeups/wakeups-display-pure.js';
-import { presenceLine } from './guest-presence-pure.js';
+import { presenceLine } from './participants/guest-presence-pure.js';
 import { t as tr } from './i18n/i18n.js';
 
 /**

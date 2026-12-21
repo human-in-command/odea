@@ -8,7 +8,7 @@
  */
 
 import { $, api, h, tag, when } from './core/core.js';
-import { humanPresenceLine } from './human-presence-pure.js';
+import { humanPresenceLine } from './participants/human-presence-pure.js';
 import { bindMenu, fillMenuItems } from './core/menu.js';
 import {
   availableInviteRoles,

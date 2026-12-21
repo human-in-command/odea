@@ -11,11 +11,11 @@ import { armedWakeup, livelinessState, sessionFactsText } from './network-pure.j
 import { clockIcon } from './wakeups/wakeups-display.js';
 import { periodLabel, threadLiveliness } from './network-view-state.js';
 import { fmtNum } from './network-palette.js';
-import { formatAgentAddress } from './agent-address-pure.js';
+import { formatAgentAddress } from './participants/agent-address-pure.js';
 import { graph } from './network-graph.js';
 import { humLabel } from './network-names.js';
 import { humanDrawnThreads, recentMin, relayedText, sessionDrawnThreads } from './network-facts.js';
-import { humanLastMessageText, humanPresenceLine } from './human-presence-pure.js';
+import { humanLastMessageText, humanPresenceLine } from './participants/human-presence-pure.js';
 import { noticeText, tn, tp } from './i18n/i18n-pure.js';
 import { sessionAnswerLine } from './session-answer-pure.js';
 import { teamLabel, who } from './share-pure.js';

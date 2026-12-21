@@ -173,7 +173,7 @@ test('UI modules wire pending-invites decide endpoint, participants pending grou
   assert.match(forYouJs, /action:\s*'lend_team',\s*direction:\s*'both'/);
   assert.match(forYouJs, /action:\s*'refuse'/);
 
-  const participantsJs = readFileSync(STATIC + 'js/participants.js', 'utf8');
+  const participantsJs = readFileSync(STATIC + 'js/participants/participants.js', 'utf8');
   assert.match(participantsJs, /ppl-group-pending/);
   assert.match(participantsJs, /href:\s*'\/for-you'/);
 

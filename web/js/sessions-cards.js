@@ -8,7 +8,7 @@
 
 import { tn, tp } from './i18n/i18n-pure.js';
 import { ago, modelBadge, h, doSessionName, svgIcon, viewText } from './core/core.js';
-import { formatAgentAddress } from './agent-address-pure.js';
+import { formatAgentAddress } from './participants/agent-address-pure.js';
 import { threadAAddStrip, terminateStrip, menuButton, endEffect, openThreadWith } from './session-actions.js';
 import { blockedText } from './core/core-pure.js';
 import { sessionAnswerLine } from './session-answer-pure.js';

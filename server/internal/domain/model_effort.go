@@ -1,8 +1,9 @@
 package domain
 
 import (
-	"fmt"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 // effortOrder ranks the reasoning efforts from the lightest to the heaviest.
@@ -76,13 +77,9 @@ func SuccessorRank(named int, launchLevel, tool, modelID, effort string, choices
 	return ContinuationRank(tool, modelID, effort, choices, legacy)
 }
 
-// LevelFallback states that a launch did not get the level it asked for.
-// Obtained is "" when the model that will run has no level.
-type LevelFallback struct {
-	Requested string `json:"requested"`
-	Obtained  string `json:"obtained"`
-	Reason    string `json:"reason"`
-}
+// LevelFallback aliases apiv3.LevelFallback so domain, httpapi, and shared
+// welcome DTOs use a single definition.
+type LevelFallback = apiv3.LevelFallback
 
 // NewLevelFallback compares the level requested with the one the resolved
 // (tool, model, effort) gives under the owner's per-level choices; nil when
@@ -112,18 +109,6 @@ func NewLevelFallback(requestedRank int, tool, modelID, effort string, choices [
 		reason = "no model of this level is available"
 	}
 	return &LevelFallback{Requested: requested, Obtained: obtained, Reason: reason}
-}
-
-// Line says the fallback in one sentence; "" for none.
-func (f *LevelFallback) Line() string {
-	if f == nil || f.Requested == "" {
-		return ""
-	}
-	obtained := f.Obtained
-	if obtained == "" {
-		obtained = "an unranked model"
-	}
-	return fmt.Sprintf("Level %s requested, %s obtained: %s.", f.Requested, obtained, f.Reason)
 }
 
 var unavailableReasonWords = map[string]string{

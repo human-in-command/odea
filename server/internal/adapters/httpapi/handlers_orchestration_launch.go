@@ -13,23 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-type repositoryEndCheckNoAskJSON struct {
-	Ask      bool    `json:"ask"`
-	Reason   string  `json:"reason"`
-	Question *string `json:"question"`
-}
-
-type repositoryEndCheckAskJSON struct {
-	Ask            bool   `json:"ask"`
-	Question       string `json:"question"`
-	RepositoryID   int64  `json:"repository_id"`
-	DisplayName    string `json:"display_name"`
-	CurrentVersion int    `json:"current_version"`
-	Describe       string `json:"describe"`
-	Edit           string `json:"edit"`
-	Verify         string `json:"verify"`
-}
-
 func (rt *Router) handleRepositoryEndCheck(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
@@ -58,19 +41,21 @@ func (rt *Router) handleRepositoryEndCheck(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if !res.Ask {
-		httpx.WriteJSON(w, http.StatusOK, repositoryEndCheckNoAskJSON{
+		httpx.WriteJSON(w, http.StatusOK, apiv3.RepositoryEndCheckResponse{
 			Ask:      false,
 			Reason:   res.Reason,
 			Question: nil,
 		})
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, repositoryEndCheckAskJSON{
+	question := res.Question
+	currentVersion := res.CurrentVersion
+	httpx.WriteJSON(w, http.StatusOK, apiv3.RepositoryEndCheckResponse{
 		Ask:            true,
-		Question:       res.Question,
+		Question:       &question,
 		RepositoryID:   res.RepositoryID,
 		DisplayName:    res.DisplayName,
-		CurrentVersion: res.CurrentVersion,
+		CurrentVersion: &currentVersion,
 		Describe:       res.Describe,
 		Edit:           res.Edit,
 		Verify:         res.Verify,

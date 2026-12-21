@@ -20,7 +20,7 @@ import { tp } from './i18n/i18n-pure.js';
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
   rememberMessagePageRefs, renderMermaid } from './messages/messages.js';
 import { whoLabel } from './one-to-one-thread-pure.js';
-import { peopleCard, readListening, updateGuestsOfThread, updateMarksListening } from './participants.js';
+import { peopleCard, readListening, updateGuestsOfThread, updateMarksListening } from './participants/participants.js';
 import { bubbleLabel, questionBubbles, stickAfterNewMessages } from './question-bubble-pure.js';
 import { followReactions } from './messages/reactions.js';
 import { readHumanSecretsThread, setHumanSecretsThread, stateSecretEl } from './messages/secret.js';

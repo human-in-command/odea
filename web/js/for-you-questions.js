@@ -17,7 +17,7 @@ import { PROGRESS_CHECK, placePresets } from './composer/shortcuts-pure.js';
 import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, markRead, newPill, pin,
   foldedSection } from './thread.js';
 import { classifyThreads } from './thread-sections-pure.js';
-import { openNewThread } from './participants.js';
+import { openNewThread } from './participants/participants.js';
 import { refNodes, rememberRefs, renderText } from './messages/messages.js';
 import { tn, tp } from './i18n/i18n-pure.js';
 import { compareKeys, threadSignature, RESTARTS, questionAuthor as questionCardAuthor,

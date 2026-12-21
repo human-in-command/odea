@@ -13,14 +13,14 @@ import {
   ORDER_STATE, SESSION_STATE, sessionState, h, lifeAgeS, now, navigate, identText,
   doSessionName, statePill, statePoint, textPresence, THREAD_STATE, toolName, when,
 } from './core/core.js';
-import { measuresText } from './participants.js';
+import { measuresText } from './participants/participants.js';
 import { networkWakeupPictogram } from './wakeups/wakeups-display.js';
 import { wakeupTip } from './wakeups/wakeups-display-pure.js';
 import { blockedText } from './core/core-pure.js';
 import { hasActiveSharing, sharedThreadsList, teamLabel, who } from './share-pure.js';
 import { cockpitHandleSummary, selectCockpitTab, toggleCockpit, writeCockpitTab } from './network-cockpit-pure.js';
 import { livelinessState, listedSessions, replaySlice } from './network-pure.js';
-import { formatAgentAddress } from './agent-address-pure.js';
+import { formatAgentAddress } from './participants/agent-address-pure.js';
 import {
   threadAAddStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip, menuButton,
   canEndEffect, endEffect, openThreads, sessionItems, readSessions, forgetSessions, endText,

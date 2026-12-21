@@ -8,6 +8,7 @@ package codex
 // TUI) is indeed in the hook shim's ancestry, and that it is a Codex.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // WelcomeCap: contract.WelcomeCap — the SessionStart hook carries
@@ -55,6 +57,35 @@ func refusalText(rf *api.Refusal) string {
 	return strings.TrimSpace(rf.ErrorName + ": " + strings.TrimSpace(rf.Why()) + " " + strings.TrimSpace(rf.WhatToDo()))
 }
 
+// textField reads a text of a loosely typed response: empty when absent.
+func textField(o *pyjson.Object, key string) string {
+	return pyjson.Str(pyjson.Or(o.Get(key), ""))
+}
+
+func decodeDeclareSession(r any) (sid int64, ok bool, code, role, name string, ident *pyjson.Object) {
+	ro := pyjson.Obj(r)
+	identObj := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
+	if r != nil {
+		var resp apiv3.DeclareSessionResponse
+		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil && resp.SessionID > 0 {
+			return resp.SessionID, true, resp.Code, resp.Role, resp.Identity.Name, identObj
+		}
+	}
+	sidVal, sidOK := pyjson.Int(ro.Get("session_id"))
+	_, isBool := ro.Get("session_id").(bool)
+	return sidVal, sidOK && !isBool && sidVal > 0, textField(ro, "code"), textField(ro, "role"), textField(identObj, "name"), identObj
+}
+
+func decodeWelcomeText(r any) string {
+	if r != nil {
+		var resp apiv3.SessionWelcomeResponse
+		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil {
+			return strings.TrimRight(resp.Text, "\n")
+		}
+	}
+	return strings.TrimRight(textField(pyjson.Obj(r), "text"), "\n")
+}
+
 // StartWelcome: contract.CustomWelcome.
 func (c *Codex) StartWelcome(a contract.WelcomeContext, sig contract.Signal, peerPID int, aPID bool, _ bool) contract.RenderedWelcome {
 	quietTime := func(l string) contract.RenderedWelcome {
@@ -69,17 +100,10 @@ func (c *Codex) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 		}
 		return quietTime(fmt.Sprintf("unreachable (%s: %s).", a.AgoraAddress(), err))
 	}
-	ro := pyjson.Obj(r)
-	if ro == nil {
-		ro = pyjson.New()
-	}
-	sid, ok := pyjson.Int(ro.Get("session_id"))
-	if _, b := ro.Get("session_id").(bool); !ok || b || sid <= 0 {
+	sid, ok, code, role, name, ident := decodeDeclareSession(r)
+	if !ok {
 		return quietTime(fmt.Sprintf("unexpected response from %s on declaration.", a.AgoraAddress()))
 	}
-	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
-	code, role := pyjson.Str(pyjson.Or(ro.Get("code"), "")), pyjson.Str(pyjson.Or(ro.Get("role"), ""))
-	name := pyjson.Str(pyjson.Or(ident.Get("name"), ""))
 	identStr := func(k string) string { v, _ := ident.Get(k).(string); return v }
 	identity := a.IdentityLine(contract.WelcomeIdentity{
 		Machine: identStr("machine"), Repo: identStr("repo"), AgentType: identStr("agent_type"), Handle: identStr("handle"), Name: name,
@@ -88,7 +112,7 @@ func (c *Codex) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	var sheet string
 	received := false
 	if r, err := a.Do("GET", a.WelcomeSheetPath(sid, sig.Source), nil, 10*time.Second, sid); err == nil {
-		sheet = strings.TrimRight(pyjson.Str(pyjson.Or(pyjson.Obj(pyjson.Or(r, pyjson.New())).Get("text"), "")), "\n")
+		sheet = decodeWelcomeText(r)
 		received = sheet != ""
 	} else {
 		var rf *api.Refusal

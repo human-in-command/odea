@@ -6,11 +6,13 @@ package delivery
 // branch, asks Odea's at-most-once `/api/v3/sessions/{id}/repository-end-check`.
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 type sessionBaseline struct {
@@ -106,12 +108,37 @@ func (a *Welcome) markBaselinePrompted(sid int64) {
 	}
 }
 
+func decodeRepositoryEndCheck(raw []byte, rep any) (bool, string) {
+	if len(raw) > 0 {
+		var resp apiv3.RepositoryEndCheckResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			if !resp.Ask || resp.Question == nil {
+				return false, ""
+			}
+			question := strings.TrimSpace(*resp.Question)
+			if question == "" {
+				return false, ""
+			}
+			return true, question
+		}
+	}
+	ro := pyjson.Obj(rep)
+	if ro == nil || !pyjson.Truthy(ro.Get("ask")) {
+		return false, ""
+	}
+	question := strings.TrimSpace(pyjson.Str(pyjson.Or(ro.Get("question"), "")))
+	if question == "" {
+		return false, ""
+	}
+	return true, question
+}
+
 // EndCheckForSession checks whether work was merged into the session's main
 // branch since startup and, if so, asks Odea once whether to prompt the agent.
 // Returns `(false, "")` immediately without any HTTP call if no baseline exists,
 // the session was already checked, or the main branch has not advanced.
 func (a *Welcome) EndCheckForSession(sid int64, key string) (bool, string) {
-	if a.Merged == nil || a.Call == nil {
+	if a.Merged == nil || (a.Call == nil && a.CallRaw == nil) {
 		return false, ""
 	}
 	b := a.lookupBaseline(sid, key)
@@ -128,20 +155,12 @@ func (a *Welcome) EndCheckForSession(sid int64, key string) (bool, string) {
 		"commits_count", commits,
 		"command_access", true,
 	)
-	r, err := a.Call("POST", fmt.Sprintf("/api/v3/sessions/%d/repository-end-check", b.SessionID), body, 5*time.Second, b.SessionID)
+	raw, r, err := a.callRaw("POST", fmt.Sprintf("/api/v3/sessions/%d/repository-end-check", b.SessionID), body, 5*time.Second, b.SessionID)
 	if err != nil {
 		return false, ""
 	}
 	a.markBaselinePrompted(b.SessionID)
-	ro := pyjson.Obj(r)
-	if ro == nil || !pyjson.Truthy(ro.Get("ask")) {
-		return false, ""
-	}
-	question := strings.TrimSpace(pyjson.Str(pyjson.Or(ro.Get("question"), "")))
-	if question == "" {
-		return false, ""
-	}
-	return true, question
+	return decodeRepositoryEndCheck(raw, r)
 }
 
 // EndCheck handles the local `end_check` socket signal sent by tool Stop hooks.

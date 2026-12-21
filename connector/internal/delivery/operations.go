@@ -2,6 +2,7 @@
 package delivery
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -11,7 +12,62 @@ import (
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
+
+type decodedDeclareSession struct {
+	sid    int64
+	hasSID bool
+	code   string
+	role   string
+	name   string
+	wake   any
+	ident  *pyjson.Object
+}
+
+func decodeDeclareSession(raw []byte, rep any) decodedDeclareSession {
+	ro := pyjson.Obj(rep)
+	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
+	if len(raw) > 0 {
+		var resp apiv3.DeclareSessionResponse
+		if json.Unmarshal(raw, &resp) == nil && resp.SessionID > 0 {
+			var wake any
+			if resp.WakeMode != "" {
+				wake = string(resp.WakeMode)
+			} else {
+				var probe struct {
+					WakeMode *string `json:"wake_mode"`
+				}
+				if json.Unmarshal(raw, &probe) == nil && probe.WakeMode != nil {
+					wake = *probe.WakeMode
+				}
+			}
+			return decodedDeclareSession{
+				sid:    resp.SessionID,
+				hasSID: true,
+				code:   resp.Code,
+				role:   resp.Role,
+				name:   resp.Identity.Name,
+				wake:   wake,
+				ident:  ident,
+			}
+		}
+	}
+	if ro == nil {
+		ro = pyjson.New()
+	}
+	sid, ok := pyjson.Int(ro.Get("session_id"))
+	_, isBool := ro.Get("session_id").(bool)
+	return decodedDeclareSession{
+		sid:    sid,
+		hasSID: ok && !isBool,
+		code:   pyjson.Str(pyjson.Or(ro.Get("code"), "")),
+		role:   pyjson.Str(pyjson.Or(ro.Get("role"), "")),
+		name:   pyjson.Str(pyjson.Or(ident.Get("name"), "")),
+		wake:   ro.Get("wake_mode"),
+		ident:  ident,
+	}
+}
 
 // receive follows `_recevoir`: (signal valid and coming from the session,
 // nil) or (nil, refusal response).
@@ -78,7 +134,7 @@ func (a *Welcome) Start(raw any, peerPID int, aPID bool) *pyjson.Object {
 		return o
 	}
 	repo := machine.EffectiveRepository(sig.Cwd, sig.Repository, a.projectRoot)
-	r, err := a.Declare(*sig, repo)
+	rawDecl, r, err := a.declareRaw(*sig, repo)
 	if err != nil {
 		var inj *api.Unreachable
 		var rf *api.Refusal
@@ -104,28 +160,22 @@ func (a *Welcome) Start(raw any, peerPID int, aPID bool) *pyjson.Object {
 		}
 		return pyjson.O("code", 0, "served", false, "output", fmt.Sprintf("Odea — connector error (%T).", err))
 	}
-	ro := pyjson.Obj(r)
-	if ro == nil {
-		ro = pyjson.New()
-	}
-	sid, ok := pyjson.Int(ro.Get("session_id"))
-	if _, b := ro.Get("session_id").(bool); !ok || b {
+	dec := decodeDeclareSession(rawDecl, r)
+	if !dec.hasSID {
 		return pyjson.O("code", 0, "served", false, "output", "Odea — unexpected response from Odea on declaration.")
 	}
-	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
-	code, role := pyjson.Str(pyjson.Or(ro.Get("code"), "")), pyjson.Str(pyjson.Or(ro.Get("role"), ""))
+	sid, code, role := dec.sid, dec.code, dec.role
 	text, err := a.readSheet(sid, sig.Source != "startup")
 	sheet := sheetText(sid, text, err)
 	// a single identity line, that of the welcome sheet (the server puts the
 	// session number and the tool there); the connector's one only precedes
 	// what is not a sheet (refused, unreachable).
-	identity := a.IdentityLine(welcomeIdentityFromObject(ident), sid, code, role)
+	identity := a.IdentityLine(welcomeIdentityFromObject(dec.ident), sid, code, role)
 	var before []string
 	if err != nil || text == "" {
 		before = []string{identity}
 	}
-	name := pyjson.Str(pyjson.Or(ident.Get("name"), ""))
-	served, wakeup := a.Deliver(*sig, sid, name, repo, ro.Get("wake_mode"), peerPID, aPID, false)
+	served, wakeup := a.Deliver(*sig, sid, dec.name, repo, dec.wake, peerPID, aPID, false)
 	// bounded to the tool's cap (short welcome sheet, then a line), then
 	// pushed to Odea without waiting. The "Réveil" line, and that of
 	// permissions if the mode is known.
@@ -140,8 +190,13 @@ func (a *Welcome) Start(raw any, peerPID int, aPID bool) *pyjson.Object {
 
 // Declare: `POST /api/v3/sessions` with the machine's token.
 func (a *Welcome) Declare(sig contract.Signal, repo string) (any, error) {
+	_, r, err := a.declareRaw(sig, repo)
+	return r, err
+}
+
+func (a *Welcome) declareRaw(sig contract.Signal, repo string) ([]byte, any, error) {
 	if repo == "" {
-		return nil, api.NewRefusal(409, map[string]any{"error": "outside_project",
+		return nil, nil, api.NewRefusal(409, map[string]any{"error": "outside_project",
 			"why":        "this folder is not inside a project approved on this machine",
 			"what_to_do": "approve the folder in the Machines view (odea install --review), then start the session again"})
 	}
@@ -166,23 +221,22 @@ func (a *Welcome) Declare(sig contract.Signal, repo string) (any, error) {
 			}
 		}
 	}
-	r, err := a.Call("POST", "/api/v3/sessions", DeclarationBody(sig, repo, sy, a.tool(sig.Tool)), 10*time.Second, 0)
+	raw, r, err := a.callRaw("POST", "/api/v3/sessions", DeclarationBody(sig, repo, sy, a.tool(sig.Tool)), 10*time.Second, 0)
 	if err == nil {
 		if r == nil {
 			r = pyjson.New()
 		}
 		if repoRoot != "" {
-			if ro := pyjson.Obj(r); ro != nil {
-				if sid, ok := pyjson.Int(ro.Get("session_id")); ok && sid > 0 {
-					a.recordBaseline(sid, sig.Key, repoRoot)
-				}
+			dec := decodeDeclareSession(raw, r)
+			if dec.hasSID && dec.sid > 0 {
+				a.recordBaseline(dec.sid, sig.Key, repoRoot)
 			}
 		}
 		if a.OnDeclaration != nil {
 			a.OnDeclaration()
 		}
 	}
-	return r, err
+	return raw, r, err
 }
 
 // Deliver follows `Welcome.livrer`: hands the session over to the deliverer;
@@ -227,25 +281,20 @@ func (a *Welcome) Deliver(sig contract.Signal, sid int64, name, repo string, wak
 func (a *Welcome) DeclareLaunched(sig contract.Signal) (contract.Declared, error) {
 	var d contract.Declared
 	repo := machine.EffectiveRepository(sig.Cwd, sig.Repository, a.projectRoot)
-	r, err := a.Declare(sig, repo)
+	rawDecl, r, err := a.declareRaw(sig, repo)
 	if err != nil {
 		return d, err
 	}
-	ro := pyjson.Obj(r)
-	if ro == nil {
-		ro = pyjson.New()
-	}
-	sid, ok := pyjson.Int(ro.Get("session_id"))
-	if _, b := ro.Get("session_id").(bool); !ok || b || sid <= 0 {
+	dec := decodeDeclareSession(rawDecl, r)
+	if !dec.hasSID || dec.sid <= 0 {
 		return d, fmt.Errorf("unexpected response from Odea on declaration")
 	}
-	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
-	code, role := pyjson.Str(pyjson.Or(ro.Get("code"), "")), pyjson.Str(pyjson.Or(ro.Get("role"), ""))
+	sid, code, role := dec.sid, dec.code, dec.role
 	d.SessionID, d.Code = sid, code
 	sheet, err := a.readSheet(sid, false)
 	// the connector's identity line only without a welcome sheet — the
 	// server's one opens the sheet.
-	identity := a.IdentityLine(welcomeIdentityFromObject(ident), sid, code, role)
+	identity := a.IdentityLine(welcomeIdentityFromObject(dec.ident), sid, code, role)
 	var before []string
 	if err != nil || sheet == "" {
 		before = []string{identity}
@@ -259,7 +308,7 @@ func (a *Welcome) DeclareLaunched(sig contract.Signal) (contract.Declared, error
 	// cursor-agent did not receive them: they only went to the log
 	// (d.Wakeup), and the agent did not know whether it would be woken
 	// (found in an onboarding trial).
-	served, reason := a.serveLaunched(sig, sid, pyjson.Str(pyjson.Or(ident.Get("name"), "")), repo)
+	served, reason := a.serveLaunched(sig, sid, dec.name, repo)
 	wakeup := a.WakeupLines(sig, sid, served, reason)
 	d.Served, d.Wakeup = served, wakeup[0]
 	// bounded to the tool's cap if it has one (cursor-agent: not here), and

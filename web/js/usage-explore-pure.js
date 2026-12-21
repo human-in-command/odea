@@ -71,7 +71,7 @@
 
 import { currentAppLanguage, translate } from './i18n/i18n-pure.js';
 import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, parisParts } from './core/formats-pure.js';
-import { sessionLevelInfo } from './model-pure.js';
+import { sessionLevelInfo } from './participants/model-pure.js';
 import { toolDisplayName } from './core/outils.js';
 
 /** @type {readonly Apiv3UsageWindowName[]} */

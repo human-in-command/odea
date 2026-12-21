@@ -9,9 +9,9 @@
 
 import { api, clear, doSessionName, errorBox, h, HUMAN_TYPE, identText, sessionAddress,
   sessionStyle, tag, when } from '../core/core.js';
-import { formatAgentAddress } from '../agent-address-pure.js';
+import { formatAgentAddress } from '../participants/agent-address-pure.js';
 import { working } from '../activity/activity.js';
-import { isExternalAgent, shouldAppendOwner } from '../agent-name-pure.js';
+import { isExternalAgent, shouldAppendOwner } from '../participants/agent-name-pure.js';
 import { attachmentEl, enlargeImage, icon as attachmentIcon, lineEl, thumbnail } from '../attachments/attachments.js';
 import { attachmentPath, displayOf, isStandaloneCarrier, lineKind, messageFiles, noCarrierText,
   readableSize, rendered as attachmentRendered, tokenPath } from '../attachments/attachments-pure.js';

@@ -1,24 +1,19 @@
 package domain
 
+import "odea/shared/apiv3"
+
 // Closed lists of the project objects: sheets, drifts, alerts, pre-flight
 // checks, machines and sheet authors.
 
-// ProjectStatus is the lifecycle status of a project (repositories.status).
-type ProjectStatus string
+// ProjectStatus aliases apiv3.ProjectStatus so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type ProjectStatus = apiv3.ProjectStatus
 
 // Project statuses.
 const (
-	ProjectStatusActive   ProjectStatus = "active"
-	ProjectStatusArchived ProjectStatus = "archived"
+	ProjectStatusActive   = apiv3.ProjectStatusActive
+	ProjectStatusArchived = apiv3.ProjectStatusArchived
 )
-
-// AllProjectStatuses returns every project status.
-func AllProjectStatuses() []ProjectStatus {
-	return []ProjectStatus{ProjectStatusActive, ProjectStatusArchived}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s ProjectStatus) Valid() bool { return inList(s, AllProjectStatuses()) }
 
 // DriftKind is the kind of a collector-reported repository drift.
 type DriftKind string
