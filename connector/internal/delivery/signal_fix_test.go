@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 type fakeFixingTool struct {
@@ -26,7 +25,9 @@ func declaredRole(t *testing.T, j *[][]any) string {
 	if len(*j) != 1 {
 		t.Fatalf("%d déclarations", len(*j))
 	}
-	return pyjson.Str(pyjson.Or(pyjson.Obj((*j)[0][2]).Get("role"), ""))
+	body, _ := (*j)[0][2].(map[string]any)
+	r, _ := body["role"].(string)
+	return r
 }
 
 func TestDeclarationFixedRole(t *testing.T) {

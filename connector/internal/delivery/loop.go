@@ -9,7 +9,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // Retry follows `reessayer`: one try of each pending declaration.
@@ -41,12 +40,11 @@ func (a *Welcome) Retry() []int64 {
 			case errors.As(err, &rf):
 				a.journal(fmt.Sprintf("pending declaration refused (%s…: %s)", contract.Prefix(x.sig.Key, 8), rf.ErrorName))
 			case err == nil:
-				ro := pyjson.Obj(r)
-				if sid, ok := pyjson.Int(ro.Get("session_id")); ok {
-					name := pyjson.Str(pyjson.Or(pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New())).Get("name"), ""))
-					_, lines := a.Deliver(x.sig, sid, name, x.repo, ro.Get("wake_mode"), 0, false, true)
-					a.journal(fmt.Sprintf("session %d declared on Odea reconnect; %s", sid, strings.Join(lines, " ")))
-					doneList = append(doneList, sid)
+				dec := decodeDeclareSession(nil, r)
+				if dec.hasSID {
+					_, lines := a.Deliver(x.sig, dec.sid, dec.name, x.repo, dec.wake, 0, false, true)
+					a.journal(fmt.Sprintf("session %d declared on Odea reconnect; %s", dec.sid, strings.Join(lines, " ")))
+					doneList = append(doneList, dec.sid)
 				}
 			}
 		}

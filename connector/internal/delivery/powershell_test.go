@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // Under PowerShell, the suggested reply goes through --fichier; a pipe turns
@@ -33,11 +32,11 @@ func TestDeclarationShellWithoutPID(t *testing.T) {
 	}}
 	body := DeclarationBody(contract.Signal{Tool: "cursor-agent", Key: "cursor-1", Cwd: "C:/d"}, "d",
 		contract.System{OS: "windows"}, o)
-	if body.Has("pid") {
-		t.Errorf("pid envoyé : %v", body.Get("pid"))
+	if body.PID != 0 {
+		t.Errorf("pid envoyé : %v", body.PID)
 	}
-	if sy := pyjson.Obj(body.Get("system")); sy == nil || sy.Get("shell") != "powershell" {
-		t.Errorf("systeme : %v", body.Get("system"))
+	if body.System == nil || body.System.Shell != "powershell" {
+		t.Errorf("systeme : %+v", body.System)
 	}
 }
 
@@ -107,7 +106,7 @@ func TestGatewayGuestReminder(t *testing.T) {
 // Normalize + FormatFor still delivers a human message even when AuthorType is
 // unrecognized or omitted (simulating an older connector reading @odea).
 func TestHumanDeliveryPreservedWithoutTypeMatch(t *testing.T) {
-	raw, err := pyjson.Load([]byte(`{
+	m, err := Normalize([]byte(`{
 		"kind": "message",
 		"cursor": "201.0",
 		"message": {
@@ -119,10 +118,6 @@ func TestHumanDeliveryPreservedWithoutTypeMatch(t *testing.T) {
 			"created_at": "2026-12-20T10:00:00Z"
 		}
 	}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := Normalize(pyjson.Obj(raw))
 	if err != nil {
 		t.Fatal(err)
 	}

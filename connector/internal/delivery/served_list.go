@@ -13,7 +13,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -85,7 +84,7 @@ type Deliverer struct {
 	backoff    float64
 	// the sessions to be resumed (Odea unreachable at restart), not yet
 	// validated (ReadSignal does it at each try)
-	toResume  []map[string]any
+	toResume  []persistedEntry
 	resumedAt float64
 	// suspended: delivery is suspended (the drain of a redeployment) — see
 	// suspension.go.
@@ -97,6 +96,14 @@ type Deliverer struct {
 type outage struct {
 	kind  string
 	start float64
+}
+
+type claimDeliveryRequest struct {
+	Deliverer apiv3.Deliverer `json:"deliverer"`
+}
+
+type detachSessionRequest struct {
+	Reason string `json:"reason"`
 }
 
 // NewDeliverer: with the Python's defaults.
@@ -172,7 +179,7 @@ func (l *Deliverer) list() []*Served {
 	return out
 }
 
-// Served: the served session of this number (nil otherwise).
+// ServedOf: the served session of this number (nil otherwise).
 func (l *Deliverer) ServedOf(sid int64) *Served {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -318,7 +325,7 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 		fresh = true
 	}
 	raw, r, err := l.callRaw("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", sid),
-		pyjson.O("deliverer", "connector"), 5*time.Second, 0)
+		claimDeliveryRequest{Deliverer: apiv3.DelivererConnector}, 5*time.Second, 0)
 	if err != nil {
 		if !isAgora(err) {
 			return "", err
@@ -354,13 +361,24 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 }
 
 func decodeClaimDeliverer(raw []byte, rep any) bool {
-	if len(raw) > 0 {
-		var resp apiv3.ClaimDeliveryResponse
-		if json.Unmarshal(raw, &resp) == nil {
-			return resp.Deliverer == apiv3.DelivererConnector
-		}
+	if len(raw) == 0 && rep != nil {
+		raw, _ = encodeJSON(rep)
 	}
-	return pyjson.Equal(pyjson.Obj(rep).Get("deliverer"), string(apiv3.DelivererConnector))
+	if len(raw) == 0 {
+		return false
+	}
+	var resp apiv3.ClaimDeliveryResponse
+	if json.Unmarshal(raw, &resp) == nil {
+		return resp.Deliverer == apiv3.DelivererConnector
+	}
+	var probe struct {
+		Deliverer json.RawMessage `json:"deliverer"`
+	}
+	if json.Unmarshal(raw, &probe) != nil {
+		return false
+	}
+	d, ok := jsonStringStrict(probe.Deliverer)
+	return ok && d == string(apiv3.DelivererConnector)
 }
 
 func (l *Deliverer) commitServed(already *Served, delivered contract.Delivers, session *contract.LocalSession, liv contract.Delivery, sig contract.Signal) (contract.Delivery, error) {
@@ -423,7 +441,7 @@ func (l *Deliverer) shut(s *Served, why string, detach bool) {
 	l.mu.Unlock()
 	if detach {
 		_, err := l.Call("DELETE", fmt.Sprintf("/api/v3/sessions/%d", s.SessionID),
-			pyjson.O("reason", detachReason(why)), 5*time.Second, s.SessionID)
+			detachSessionRequest{Reason: detachReason(why)}, 5*time.Second, s.SessionID)
 		if err == nil {
 			l.journal(fmt.Sprintf("session %d detached: %s", s.SessionID, why))
 		} else {

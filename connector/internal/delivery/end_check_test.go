@@ -5,8 +5,13 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
+
+type endCheckTestReply struct {
+	Code     int    `json:"code"`
+	Ask      bool   `json:"ask"`
+	Question string `json:"question"`
+}
 
 func TestDeclarationBodyRemoteAndWorktreeRoot(t *testing.T) {
 	// Worktree path differs from main repo root: both normalized remote and repo_root are sent.
@@ -18,11 +23,11 @@ func TestDeclarationBodyRemoteAndWorktreeRoot(t *testing.T) {
 		Remote:   "https://alice:secret@forge.example.org:8443/team/alpha.git",
 	}
 	body := DeclarationBody(sig, "alpha", contract.System{}, nil)
-	if got := pyjson.Str(body.Get("remote")); got != "forge.example.org/team/alpha" {
-		t.Fatalf("remote = %q, want normalized without credentials/port", got)
+	if body.Remote != "forge.example.org/team/alpha" {
+		t.Fatalf("remote = %q, want normalized without credentials/port", body.Remote)
 	}
-	if got := pyjson.Str(body.Get("repo_root")); got != "/home/dev/alpha" {
-		t.Fatalf("repo_root = %q, want /home/dev/alpha", got)
+	if body.RepoRoot != "/home/dev/alpha" {
+		t.Fatalf("repo_root = %q, want /home/dev/alpha", body.RepoRoot)
 	}
 
 	// Main repository root equals cwd: repo_root is omitted as redundant, remote stays.
@@ -34,10 +39,10 @@ func TestDeclarationBodyRemoteAndWorktreeRoot(t *testing.T) {
 		Remote:   "git@forge.example.org:team/alpha.git",
 	}
 	mainBody := DeclarationBody(mainSig, "alpha", contract.System{}, nil)
-	if got := pyjson.Str(mainBody.Get("remote")); got != "forge.example.org/team/alpha" {
-		t.Fatalf("main remote = %q", got)
+	if mainBody.Remote != "forge.example.org/team/alpha" {
+		t.Fatalf("main remote = %q", mainBody.Remote)
 	}
-	if mainBody.Has("repo_root") {
+	if mainBody.RepoRoot != "" {
 		t.Fatalf("expected repo_root omitted when equal to cwd")
 	}
 }
@@ -51,9 +56,9 @@ func TestDeclareRecordsBaselineAndEndCheckFiresOnce(t *testing.T) {
 		calls = append(calls, recordedCall{method, path, body, session})
 		switch path {
 		case "/api/v3/sessions":
-			return pyjson.O("session_id", 77, "code", "nefar", "wake_mode", "push"), nil
+			return map[string]any{"session_id": 77, "code": "nefar", "wake_mode": "push"}, nil
 		case "/api/v3/sessions/77/repository-end-check":
-			return pyjson.O("ask", true, "question", "Does your work change what this repository does?"), nil
+			return map[string]any{"ask": true, "question": "Does your work change what this repository does?"}, nil
 		default:
 			t.Fatalf("unexpected call: %s %s", method, path)
 			return nil, nil
@@ -88,26 +93,28 @@ func TestDeclareRecordsBaselineAndEndCheckFiresOnce(t *testing.T) {
 	if headCalls != 1 {
 		t.Fatalf("Head called %d times, want 1", headCalls)
 	}
-	declBody := pyjson.Obj(calls[0].body)
-	if pyjson.Str(declBody.Get("remote")) != "forge.example.org/team/alpha" {
-		t.Fatalf("declared remote = %v", declBody.Get("remote"))
+	declBody, _ := calls[0].body.(DeclarationPayload)
+	if declBody.Remote != "forge.example.org/team/alpha" {
+		t.Fatalf("declared remote = %q", declBody.Remote)
 	}
-	if pyjson.Str(declBody.Get("repo_root")) != "/home/dev/alpha" {
-		t.Fatalf("declared repo_root = %v", declBody.Get("repo_root"))
+	if declBody.RepoRoot != "/home/dev/alpha" {
+		t.Fatalf("declared repo_root = %q", declBody.RepoRoot)
 	}
 
 	// Before merge: EndCheck makes zero HTTP calls.
 	before := len(calls)
-	rep := w.EndCheck(map[string]any{"key": "k-77"}, 0, false)
-	if pyjson.Truthy(rep.Get("ask")) || len(calls) != before {
-		t.Fatalf("before merge: rep=%s calls=%d->%d", pyjson.Dumps(rep, -1), before, len(calls))
+	var rep endCheckTestReply
+	decodeTestJSON(t, w.EndCheck(map[string]any{"key": "k-77"}, 0, false), &rep)
+	if rep.Ask || len(calls) != before {
+		t.Fatalf("before merge: rep=%+v calls=%d->%d", rep, before, len(calls))
 	}
 
 	// After merge on main: EndCheck calls repository-end-check once and returns the question.
 	mergedNow = true
-	rep = w.EndCheck(map[string]any{"key": "k-77"}, 0, false)
-	if !pyjson.Truthy(rep.Get("ask")) || pyjson.Str(rep.Get("question")) == "" {
-		t.Fatalf("after merge: rep=%s", pyjson.Dumps(rep, -1))
+	var repAfter endCheckTestReply
+	decodeTestJSON(t, w.EndCheck(map[string]any{"key": "k-77"}, 0, false), &repAfter)
+	if !repAfter.Ask || repAfter.Question == "" {
+		t.Fatalf("after merge: rep=%+v", repAfter)
 	}
 	if len(calls) != before+1 || calls[len(calls)-1].path != "/api/v3/sessions/77/repository-end-check" {
 		t.Fatalf("expected one end-check HTTP call, got %+v", calls[before:])
@@ -115,8 +122,9 @@ func TestDeclareRecordsBaselineAndEndCheckFiresOnce(t *testing.T) {
 
 	// Second EndCheck for the same session makes zero HTTP calls (at most once).
 	afterFirst := len(calls)
-	rep2 := w.EndCheck(map[string]any{"key": "k-77"}, 0, false)
-	if pyjson.Truthy(rep2.Get("ask")) || len(calls) != afterFirst {
-		t.Fatalf("second end-check must be a no-op: rep=%s", pyjson.Dumps(rep2, -1))
+	var rep2 endCheckTestReply
+	decodeTestJSON(t, w.EndCheck(map[string]any{"key": "k-77"}, 0, false), &rep2)
+	if rep2.Ask || len(calls) != afterFirst {
+		t.Fatalf("second end-check must be a no-op: rep=%+v", rep2)
 	}
 }

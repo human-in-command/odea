@@ -7,22 +7,16 @@ package delivery
 import (
 	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 func announcementItem(t *testing.T, currentState, line string) Message {
 	t.Helper()
-	v, err := pyjson.Load([]byte(`{"kind": "message", "cursor": "9.0", "message": {"id": 9,
+	m, err := Normalize([]byte(`{"kind": "message", "cursor": "9.0", "message": {"id": 9,
 		"kind": "demande", "thread": {"id": 4, "subject": "Recette"},
 		"author": {"handle": "demo-ops-claude@host"}, "content": "Qui connaît le schéma ?",
 		"created_at": "2026-10-07T20:00:00Z", "request": {"recipients": [], "for_me": false,
 		"announcement": {"team": {"id": 7, "name": "Recette"}, "state": "` + currentState + `",
 		"line": "` + line + `"}}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := Normalize(pyjson.Obj(v))
 	if err != nil {
 		t.Fatal(err)
 	}

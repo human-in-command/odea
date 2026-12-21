@@ -6,14 +6,12 @@ package delivery
 // (refusal, unreachable).
 
 import (
-	"odea/connector/internal/v3fake"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 const serverSheet = "Odea — tu es demo-ops-claude (Claude Code, dépôt demo-ops), " +
@@ -23,18 +21,27 @@ const serverSheet = "Odea — tu es demo-ops-claude (Claude Code, dépôt demo-o
 // `err`).
 func welcomeSheetOf(t *testing.T, sheet string, err error) *Welcome {
 	t.Helper()
-	a := NewWelcome(v3fake.TimedCall(t, func(m, ch string, _ any, _ time.Duration, _ int64) (any, error) {
+	a := NewWelcome(v3TimedCall(t, func(m, ch string, _ any, _ time.Duration, _ int64) (any, error) {
 		switch {
 		case m == "POST" && ch == "/v2/sessions":
-			return pyjson.O("session_id", 61, "code", "dalor", "role", "pilote", "identity",
-				pyjson.O("machine", "host", "repo", "demo-ops", "agent_type", "claude-code",
-					"handle", "demo-ops-claude", "name", "demo-ops-claude"),
-				"wake_mode", "poussee"), nil
+			return map[string]any{
+				"session_id": 61,
+				"code":       "dalor",
+				"role":       "pilote",
+				"identity": map[string]any{
+					"machine":    "host",
+					"repo":       "demo-ops",
+					"agent_type": "claude-code",
+					"handle":     "demo-ops-claude",
+					"name":       "demo-ops-claude",
+				},
+				"wake_mode": "poussee",
+			}, nil
 		case m == "GET":
 			if err != nil {
 				return nil, err
 			}
-			return pyjson.O("text", sheet), nil
+			return map[string]any{"text": sheet}, nil
 		}
 		t.Fatalf("appel inattendu %s %s", m, ch)
 		return nil, nil
@@ -59,7 +66,9 @@ func agoraLines(output string) (server, connector int) {
 }
 
 func TestHookSingleIdentityLine(t *testing.T) {
-	output := pyjson.Str(welcomeSheetOf(t, serverSheet, nil).Start(startSignal(), 999, true).Get("output"))
+	var rep testStartReply
+	decodeTestJSON(t, welcomeSheetOf(t, serverSheet, nil).Start(startSignal(), 999, true), &rep)
+	output := rep.Output
 	if s, c := agoraLines(output); s != 1 || c != 0 {
 		t.Fatalf("serveur %d, connecteur %d :\n%s", s, c, output)
 	}
@@ -84,7 +93,9 @@ func TestHookWithoutSheetKeepsConnectorIdentity(t *testing.T) {
 		"refusée":     &api.Refusal{Code: 403, ErrorName: "autre_session"},
 		"injoignable": &api.Unreachable{},
 	} {
-		output := pyjson.Str(welcomeSheetOf(t, "", err).Start(startSignal(), 999, true).Get("output"))
+		var rep testStartReply
+		decodeTestJSON(t, welcomeSheetOf(t, "", err).Start(startSignal(), 999, true), &rep)
+		output := rep.Output
 		if s, c := agoraLines(output); s != 0 || c != 1 {
 			t.Errorf("%s : serveur %d, connecteur %d :\n%s", name, s, c, output)
 		}
