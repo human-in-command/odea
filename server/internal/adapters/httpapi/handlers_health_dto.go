@@ -189,6 +189,8 @@ func (rt *Router) registerRoutes() {
 	if rt.deps.Orchestration != nil {
 		getOwnerCreditStates = rt.deps.Orchestration.GetOwnerCreditAndSuspensionStates
 	}
+	// Before the session routes: they take a method value of the messaging handler.
+	rt.registerMessagingRoutes()
 	sessionhttp.Register(rt.mux, sessionhttp.Deps{
 		Clock:                             rt.deps.Clock,
 		Logger:                            rt.deps.Logger,
@@ -230,7 +232,6 @@ func (rt *Router) registerRoutes() {
 		PasskeyOrigin:     rt.deps.PasskeyOrigin,
 		QueryCommandUsage: rt.queryCommandUsage,
 	})
-	rt.registerMessagingRoutes()
 	rt.contentHandler = contenthttp.Register(rt.mux, contenthttp.Deps{
 		Clock:                      rt.deps.Clock,
 		Logger:                     rt.deps.Logger,
