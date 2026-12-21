@@ -7,6 +7,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (h *Handler) threadToJSONForViewer(ctx context.Context, d domain.ThreadDetail, viewerUserID int64) threadJSON {
@@ -331,14 +332,7 @@ type removeParticipantPayload struct {
 	SystemMessageID int64  `json:"system_message_id"`
 }
 
-type sendBreadcrumbPayload struct {
-	ID        int64                 `json:"id"`
-	Kind      domain.BreadcrumbKind `json:"kind"`
-	Line      string                `json:"line"`
-	ThreadID  *int64                `json:"thread_id"`
-	To        string                `json:"to"`
-	CreatedAt string                `json:"created_at"`
-}
+type sendBreadcrumbPayload = apiv3.SendBreadcrumbResponse
 
 type withdrawalJSON struct {
 	Reason      string `json:"reason"`

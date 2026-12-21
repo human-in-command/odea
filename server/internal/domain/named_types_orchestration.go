@@ -6,45 +6,26 @@ import "odea/shared/apiv3"
 // share the closed list defined once in shared/apiv3.
 type ActionState = apiv3.ActionState
 
-// HandoffState is the state of a session handoff (handoffs.state).
-type HandoffState string
+// HandoffState aliases apiv3.HandoffState so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type HandoffState = apiv3.HandoffState
 
 // AllHandoffStates returns every handoff state.
-func AllHandoffStates() []HandoffState {
-	return []HandoffState{
-		HandoffStateNote, HandoffStateLaunch, HandoffStateHibernated,
-		HandoffStateDone, HandoffStateAbandoned,
-	}
-}
+func AllHandoffStates() []HandoffState { return apiv3.AllHandoffStates() }
 
-// Valid reports whether s is one of the closed list.
-func (s HandoffState) Valid() bool { return inList(s, AllHandoffStates()) }
-
-// HandoffTrigger is what started a handoff (handoffs.trigger_kind).
-type HandoffTrigger string
+// HandoffTrigger aliases apiv3.HandoffTrigger so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type HandoffTrigger = apiv3.HandoffTrigger
 
 // AllHandoffTriggers returns every handoff trigger.
-func AllHandoffTriggers() []HandoffTrigger {
-	return []HandoffTrigger{HandoffTriggerManual, HandoffTriggerAuto, HandoffTriggerHibernate}
-}
+func AllHandoffTriggers() []HandoffTrigger { return apiv3.AllHandoffTriggers() }
 
-// Valid reports whether t is one of the closed list.
-func (t HandoffTrigger) Valid() bool { return inList(t, AllHandoffTriggers()) }
-
-// HandoffReturnState is the successor return state of a completed handoff.
-type HandoffReturnState string
+// HandoffReturnState aliases apiv3.HandoffReturnState so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type HandoffReturnState = apiv3.HandoffReturnState
 
 // AllHandoffReturnStates returns every handoff return state.
-func AllHandoffReturnStates() []HandoffReturnState {
-	return []HandoffReturnState{
-		HandoffReturnReturned,
-		HandoffReturnExpected,
-		HandoffReturnSilent,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s HandoffReturnState) Valid() bool { return inList(s, AllHandoffReturnStates()) }
+func AllHandoffReturnStates() []HandoffReturnState { return apiv3.AllHandoffReturnStates() }
 
 // PermissionRequestState aliases apiv3.PermissionRequestState so domain,
 // httpapi, and connector share the closed list defined once in shared/apiv3.
@@ -61,22 +42,18 @@ const (
 	PermissionRequestStateCancelled         = apiv3.PermissionRequestStateCancelled
 )
 
-// PulseState is the live activity state reported by a connector pulse.
-type PulseState string
+// PulseState aliases apiv3.PulseState so domain, httpapi, and connector share
+// the closed list defined once in shared/apiv3.
+type PulseState = apiv3.PulseState
 
 // Pulse states.
 const (
-	PulseStateAliveIdle PulseState = "alive_idle"
-	PulseStateAliveBusy PulseState = "alive_busy"
+	PulseStateAliveIdle = apiv3.PulseStateAliveIdle
+	PulseStateAliveBusy = apiv3.PulseStateAliveBusy
 )
 
 // AllPulseStates returns every connector pulse state.
-func AllPulseStates() []PulseState {
-	return []PulseState{PulseStateAliveIdle, PulseStateAliveBusy}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s PulseState) Valid() bool { return inList(s, AllPulseStates()) }
+func AllPulseStates() []PulseState { return apiv3.AllPulseStates() }
 
 // CompatStatus aliases apiv3.CompatStatus so domain, httpapi, and connector
 // share the closed list defined once in shared/apiv3.

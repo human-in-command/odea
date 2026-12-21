@@ -223,27 +223,16 @@ const (
 	DeliveryItemKindMessage    = apiv3.DeliveryItemKindMessage
 )
 
-// EffectiveWakeMode is how a session is effectively woken: push or poll, or
-// on_message when it sleeps in a handoff. It extends WakeMode, it does not
-// replace the stored WakeMode (push/poll only).
-type EffectiveWakeMode string
+// EffectiveWakeMode aliases apiv3.EffectiveWakeMode so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type EffectiveWakeMode = apiv3.EffectiveWakeMode
 
 // Effective wake modes.
 const (
-	EffectiveWakeModePush      EffectiveWakeMode = "push"
-	EffectiveWakeModePoll      EffectiveWakeMode = "poll"
-	EffectiveWakeModeOnMessage EffectiveWakeMode = "on_message"
+	EffectiveWakeModePush      = apiv3.EffectiveWakeModePush
+	EffectiveWakeModePoll      = apiv3.EffectiveWakeModePoll
+	EffectiveWakeModeOnMessage = apiv3.EffectiveWakeModeOnMessage
 )
-
-// AllEffectiveWakeModes returns every effective wake mode.
-func AllEffectiveWakeModes() []EffectiveWakeMode {
-	return []EffectiveWakeMode{
-		EffectiveWakeModePush, EffectiveWakeModePoll, EffectiveWakeModeOnMessage,
-	}
-}
-
-// Valid reports whether m is one of the closed list.
-func (m EffectiveWakeMode) Valid() bool { return inList(m, AllEffectiveWakeModes()) }
 
 // ToolConnectionState is the state of a connector tool connection
 // (tool_connections.state CHECK).
@@ -280,29 +269,17 @@ const (
 	EnrollmentKindApplication = apiv3.EnrollmentKindApplication
 )
 
-// AgentFeedbackStatus is the triage status of an agent feedback item.
-type AgentFeedbackStatus string
+// AgentFeedbackStatus aliases apiv3.AgentFeedbackStatus so domain, httpapi,
+// and connector share the closed list defined once in shared/apiv3.
+type AgentFeedbackStatus = apiv3.AgentFeedbackStatus
 
 // Agent feedback statuses.
 const (
-	AgentFeedbackStatusOpen     AgentFeedbackStatus = "open"
-	AgentFeedbackStatusTriaged  AgentFeedbackStatus = "triaged"
-	AgentFeedbackStatusResolved AgentFeedbackStatus = "resolved"
-	AgentFeedbackStatusWontfix  AgentFeedbackStatus = "wontfix"
+	AgentFeedbackStatusOpen     = apiv3.AgentFeedbackStatusOpen
+	AgentFeedbackStatusTriaged  = apiv3.AgentFeedbackStatusTriaged
+	AgentFeedbackStatusResolved = apiv3.AgentFeedbackStatusResolved
+	AgentFeedbackStatusWontfix  = apiv3.AgentFeedbackStatusWontfix
 )
-
-// AllAgentFeedbackStatuses returns every agent feedback status.
-func AllAgentFeedbackStatuses() []AgentFeedbackStatus {
-	return []AgentFeedbackStatus{
-		AgentFeedbackStatusOpen,
-		AgentFeedbackStatusTriaged,
-		AgentFeedbackStatusResolved,
-		AgentFeedbackStatusWontfix,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s AgentFeedbackStatus) Valid() bool { return inList(s, AllAgentFeedbackStatuses()) }
 
 // ArbitrationKind is the trigger kind of an automatic model arbitration entry.
 type ArbitrationKind string

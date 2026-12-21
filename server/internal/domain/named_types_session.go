@@ -71,29 +71,20 @@ const (
 // AllEnrollRepoStates returns every enrollment repository state.
 func AllEnrollRepoStates() []EnrollRepoState { return apiv3.AllEnrollRepoStates() }
 
-// ToolAccountState is the choice state of a tool account.
-type ToolAccountState string
+// ToolAccountState aliases apiv3.ToolAccountState so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type ToolAccountState = apiv3.ToolAccountState
 
 // Tool account states.
 const (
-	ToolAccountStateDetected  ToolAccountState = "detected"
-	ToolAccountStateConfirmed ToolAccountState = "confirmed"
-	ToolAccountStateExcluded  ToolAccountState = "excluded"
-	ToolAccountStateAbsent    ToolAccountState = "absent"
+	ToolAccountStateDetected  = apiv3.ToolAccountStateDetected
+	ToolAccountStateConfirmed = apiv3.ToolAccountStateConfirmed
+	ToolAccountStateExcluded  = apiv3.ToolAccountStateExcluded
+	ToolAccountStateAbsent    = apiv3.ToolAccountStateAbsent
 )
 
 // AllToolAccountStates returns every tool account state.
-func AllToolAccountStates() []ToolAccountState {
-	return []ToolAccountState{
-		ToolAccountStateDetected,
-		ToolAccountStateConfirmed,
-		ToolAccountStateExcluded,
-		ToolAccountStateAbsent,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s ToolAccountState) Valid() bool { return inList(s, AllToolAccountStates()) }
+func AllToolAccountStates() []ToolAccountState { return apiv3.AllToolAccountStates() }
 
 // ToolAccountMode is the operational mode of a tool account.
 type ToolAccountMode string
@@ -117,22 +108,18 @@ func AllToolAccountModes() []ToolAccountMode {
 // Valid reports whether m is one of the closed list.
 func (m ToolAccountMode) Valid() bool { return inList(m, AllToolAccountModes()) }
 
-// CapabilityAnswerState is the yes/no state of a capability answer.
-type CapabilityAnswerState string
+// CapabilityAnswerState aliases apiv3.CapabilityAnswerState so domain, httpapi,
+// and connector share the closed list defined once in shared/apiv3.
+type CapabilityAnswerState = apiv3.CapabilityAnswerState
 
 // Capability answer states.
 const (
-	CapabilityAnswerYes CapabilityAnswerState = "yes"
-	CapabilityAnswerNo  CapabilityAnswerState = "no"
+	CapabilityAnswerYes = apiv3.CapabilityAnswerYes
+	CapabilityAnswerNo  = apiv3.CapabilityAnswerNo
 )
 
 // AllCapabilityAnswerStates returns every capability answer state.
-func AllCapabilityAnswerStates() []CapabilityAnswerState {
-	return []CapabilityAnswerState{CapabilityAnswerYes, CapabilityAnswerNo}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s CapabilityAnswerState) Valid() bool { return inList(s, AllCapabilityAnswerStates()) }
+func AllCapabilityAnswerStates() []CapabilityAnswerState { return apiv3.AllCapabilityAnswerStates() }
 
 // ConnectorHealthState is the connection health state of a machine connector.
 type ConnectorHealthState string
@@ -256,102 +243,63 @@ const (
 	WelcomeAccessCommand = apiv3.WelcomeAccessCommand
 )
 
-// WakeupSource is where a session's wakeup status comes from.
-type WakeupSource string
+// WakeupSource aliases apiv3.WakeupSource so domain, httpapi, and connector
+// share the closed list defined once in shared/apiv3.
+type WakeupSource = apiv3.WakeupSource
 
 // Wakeup sources.
 const (
-	WakeupSourceConnector   WakeupSource = "connector"
-	WakeupSourceDeclaration WakeupSource = "declaration"
-	WakeupSourceEnded       WakeupSource = "ended"
+	WakeupSourceConnector   = apiv3.WakeupSourceConnector
+	WakeupSourceDeclaration = apiv3.WakeupSourceDeclaration
+	WakeupSourceEnded       = apiv3.WakeupSourceEnded
 )
 
-// AllWakeupSources returns every wakeup source.
-func AllWakeupSources() []WakeupSource {
-	return []WakeupSource{
-		WakeupSourceConnector,
-		WakeupSourceDeclaration,
-		WakeupSourceEnded,
-	}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s WakeupSource) Valid() bool { return inList(s, AllWakeupSources()) }
-
-// QuotaUnit is the measurement unit of a quota window.
-type QuotaUnit string
+// QuotaUnit aliases apiv3.QuotaUnit so domain, httpapi, and connector share
+// the closed list defined once in shared/apiv3.
+type QuotaUnit = apiv3.QuotaUnit
 
 // Quota units.
 const (
-	QuotaUnitAmount  QuotaUnit = "amount"
-	QuotaUnitPercent QuotaUnit = "percent"
+	QuotaUnitAmount  = apiv3.QuotaUnitAmount
+	QuotaUnitPercent = apiv3.QuotaUnitPercent
 )
 
-// AllQuotaUnits returns every quota unit.
-func AllQuotaUnits() []QuotaUnit {
-	return []QuotaUnit{QuotaUnitAmount, QuotaUnitPercent}
-}
-
-// Valid reports whether u is one of the closed list.
-func (u QuotaUnit) Valid() bool { return inList(u, AllQuotaUnits()) }
-
-// CapabilitiesSource is where a session's capability declaration originates.
-type CapabilitiesSource string
+// CapabilitiesSource aliases apiv3.CapabilitiesSource so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type CapabilitiesSource = apiv3.CapabilitiesSource
 
 // Capabilities sources.
 const (
-	CapabilitiesSourceConnector CapabilitiesSource = "connector"
+	CapabilitiesSourceConnector = apiv3.CapabilitiesSourceConnector
 )
 
-// AllCapabilitiesSources returns every capabilities source.
-func AllCapabilitiesSources() []CapabilitiesSource {
-	return []CapabilitiesSource{CapabilitiesSourceConnector}
-}
-
-// Valid reports whether s is one of the closed list.
-func (s CapabilitiesSource) Valid() bool { return inList(s, AllCapabilitiesSources()) }
-
-// CapabilityLevel is the scope level at which a capability is declared.
-type CapabilityLevel string
+// CapabilityLevel aliases apiv3.CapabilityLevel so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type CapabilityLevel = apiv3.CapabilityLevel
 
 // Capability levels.
 const (
-	CapabilityLevelSession      CapabilityLevel = "session"
-	CapabilityLevelInstallation CapabilityLevel = "installation"
-	CapabilityLevelTool         CapabilityLevel = "tool"
-	CapabilityLevelToolAccount  CapabilityLevel = "tool_account"
-	CapabilityLevelProvider     CapabilityLevel = "provider"
-	CapabilityLevelMachine      CapabilityLevel = "machine"
+	CapabilityLevelSession      = apiv3.CapabilityLevelSession
+	CapabilityLevelInstallation = apiv3.CapabilityLevelInstallation
+	CapabilityLevelTool         = apiv3.CapabilityLevelTool
+	CapabilityLevelToolAccount  = apiv3.CapabilityLevelToolAccount
+	CapabilityLevelProvider     = apiv3.CapabilityLevelProvider
+	CapabilityLevelMachine      = apiv3.CapabilityLevelMachine
 )
 
 // AllCapabilityLevels returns every capability level.
-func AllCapabilityLevels() []CapabilityLevel {
-	return []CapabilityLevel{
-		CapabilityLevelSession, CapabilityLevelInstallation, CapabilityLevelTool,
-		CapabilityLevelToolAccount, CapabilityLevelProvider, CapabilityLevelMachine,
-	}
-}
+func AllCapabilityLevels() []CapabilityLevel { return apiv3.AllCapabilityLevels() }
 
-// Valid reports whether l is one of the closed list.
-func (l CapabilityLevel) Valid() bool { return inList(l, AllCapabilityLevels()) }
-
-// ToolAccountType is the billing/auth kind of a tool account.
-type ToolAccountType string
+// ToolAccountType aliases apiv3.ToolAccountType so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type ToolAccountType = apiv3.ToolAccountType
 
 // Tool account types.
 const (
-	ToolAccountTypeAPI          ToolAccountType = "api"
-	ToolAccountTypeSubscription ToolAccountType = "subscription"
-	ToolAccountTypeLocal        ToolAccountType = "local"
+	ToolAccountTypeAPI          = apiv3.ToolAccountTypeAPI
+	ToolAccountTypeSubscription = apiv3.ToolAccountTypeSubscription
+	ToolAccountTypeLocal        = apiv3.ToolAccountTypeLocal
 )
-
-// AllToolAccountTypes returns every tool account type.
-func AllToolAccountTypes() []ToolAccountType {
-	return []ToolAccountType{ToolAccountTypeAPI, ToolAccountTypeSubscription, ToolAccountTypeLocal}
-}
-
-// Valid reports whether t is one of the closed list.
-func (t ToolAccountType) Valid() bool { return inList(t, AllToolAccountTypes()) }
 
 // WelcomeBirthKind aliases apiv3.WelcomeBirthKind so domain, httpapi, and
 // connector share the closed list defined once in shared/apiv3.
@@ -462,28 +410,17 @@ func AllCapabilityScopes() []CapabilityScope {
 // Valid reports whether s is one of the closed list.
 func (s CapabilityScope) Valid() bool { return inList(s, AllCapabilityScopes()) }
 
-// CapabilityEntryKind is the kind of a capability answer: "yes" when declared,
-// otherwise the absence kind the server normalized (shared/apiv3).
-type CapabilityEntryKind string
+// CapabilityEntryKind aliases apiv3.CapabilityEntryKind so domain, httpapi,
+// and connector share the closed list defined once in shared/apiv3.
+type CapabilityEntryKind = apiv3.CapabilityEntryKind
 
 // Capability entry kinds.
 const (
-	CapabilityEntryKindYes           CapabilityEntryKind = "yes"
-	CapabilityEntryKindUnsupported   CapabilityEntryKind = "unsupported"
-	CapabilityEntryKindUnavailable   CapabilityEntryKind = "unavailable"
-	CapabilityEntryKindNotApplicable CapabilityEntryKind = "not_applicable"
+	CapabilityEntryKindYes           = apiv3.CapabilityEntryKindYes
+	CapabilityEntryKindUnsupported   = apiv3.CapabilityEntryKindUnsupported
+	CapabilityEntryKindUnavailable   = apiv3.CapabilityEntryKindUnavailable
+	CapabilityEntryKindNotApplicable = apiv3.CapabilityEntryKindNotApplicable
 )
-
-// AllCapabilityEntryKinds returns every capability entry kind.
-func AllCapabilityEntryKinds() []CapabilityEntryKind {
-	return []CapabilityEntryKind{
-		CapabilityEntryKindYes, CapabilityEntryKindUnsupported,
-		CapabilityEntryKindUnavailable, CapabilityEntryKindNotApplicable,
-	}
-}
-
-// Valid reports whether k is one of the closed list.
-func (k CapabilityEntryKind) Valid() bool { return inList(k, AllCapabilityEntryKinds()) }
 
 // EffortLevel is a reasoning effort slug a session reports or an effort action
 // asks for. A tool may report another slug; it is kept as-is when read.

@@ -162,7 +162,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationTerminateLaunchActionResponseJSON'
+                $ref: '#/components/schemas/Apiv3TerminateLaunchActionResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -429,7 +429,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthAgentFeedbackItem'
+                $ref: '#/components/schemas/Apiv3AgentFeedback'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1105,7 +1105,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiBreadcrumbsPageResponse'
+                $ref: '#/components/schemas/Apiv3BreadcrumbsPageResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1132,7 +1132,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessagingSendBreadcrumbPayload'
+                $ref: '#/components/schemas/Apiv3SendBreadcrumbResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2261,7 +2261,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthAgentFeedbackItem'
+                $ref: '#/components/schemas/Apiv3AgentFeedback'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2587,7 +2587,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachinesMachinesOverviewResponseJSON'
+                $ref: '#/components/schemas/Apiv3MachinesOverviewResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3542,7 +3542,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionPulseResponseJSON'
+                $ref: '#/components/schemas/Apiv3PulseResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3995,7 +3995,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/Apiv3LaunchResult'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4023,7 +4023,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/Apiv3LaunchResult'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4211,7 +4211,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionSessionCapabilitiesResponse'
+                $ref: '#/components/schemas/Apiv3SessionCapabilitiesResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4246,7 +4246,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationSetSessionEffortResponseJSON'
+                $ref: '#/components/schemas/Apiv3SetSessionEffortResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4272,7 +4272,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationHandoffRequestResponseJSON'
+                $ref: '#/components/schemas/Apiv3HandoffRequestResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4307,7 +4307,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationHandoffDepositResponseJSON'
+                $ref: '#/components/schemas/Apiv3HandoffDepositResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4371,7 +4371,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SessionServedWelcomeJSON'
+                $ref: '#/components/schemas/Apiv3SessionServedWelcomeResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4476,7 +4476,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationHandoffRequestResponseJSON'
+                $ref: '#/components/schemas/Apiv3HandoffRequestResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -4505,7 +4505,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationTerminateSessionResponseJSON'
+                $ref: '#/components/schemas/Apiv3TerminateSessionResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -7153,7 +7153,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/Apiv3LaunchResult'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8237,7 +8237,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/Apiv3LaunchResult'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11751,7 +11751,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/Apiv3LaunchResult'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11773,7 +11773,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/Apiv3LaunchResult'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11909,7 +11909,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationHandoffRequestResponseJSON'
+                $ref: '#/components/schemas/Apiv3HandoffRequestResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11979,7 +11979,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationTerminateSessionResponseJSON'
+                $ref: '#/components/schemas/Apiv3TerminateSessionResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -15844,7 +15844,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LaunchResultJSON'
+                $ref: '#/components/schemas/Apiv3LaunchResult'
         4XX:
           description: Domain or validation refusal
           content:
@@ -21361,6 +21361,51 @@ components:
             - 'null'
         session_role:
           type: string
+    Apiv3AgentFeedback:
+      type: object
+      required:
+        - actor_handle
+        - category
+        - command
+        - created_at
+        - detail
+        - id
+        - status
+        - title
+        - triage_note
+        - updated_at
+      properties:
+        actor_handle:
+          type: string
+        category:
+          type: string
+        command:
+          type: string
+        created_at:
+          type: string
+        detail:
+          type: string
+        id:
+          type: integer
+        owner_user_id:
+          type: integer
+        session_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - open
+            - resolved
+            - triaged
+            - wontfix
+        thread_id:
+          type: integer
+        title:
+          type: string
+        triage_note:
+          type: string
+        updated_at:
+          type: string
     Apiv3AttachedDocSummary:
       type: object
       required:
@@ -21377,6 +21422,57 @@ components:
           type: integer
         title:
           type: string
+    Apiv3BreadcrumbItem:
+      type: object
+      required:
+        - created_at
+        - from
+        - id
+        - kind
+        - line
+        - thread_id
+      properties:
+        created_at:
+          type: string
+        from:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - invitation
+            - life_sign
+            - reaction
+            - restart
+            - signal
+        line:
+          type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+    Apiv3BreadcrumbsPageResponse:
+      type: object
+      required:
+        - has_more
+        - items
+        - next_cursor
+      properties:
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3BreadcrumbItem'
+        next_cursor:
+          type:
+            - integer
+            - 'null'
     Apiv3CallerMeResponse:
       type: object
       required:
@@ -21416,6 +21512,76 @@ components:
           type: integer
         user_id:
           type: integer
+    Apiv3CapabilityDeclaration:
+      type: object
+      required:
+        - contract
+        - declared_at
+        - tool
+        - version
+      properties:
+        contract: {}
+        declared_at:
+          type:
+            - string
+            - 'null'
+        tool:
+          type:
+            - string
+            - 'null'
+        version:
+          type:
+            - string
+            - 'null'
+    Apiv3CapabilityEntry:
+      type: object
+      required:
+        - kind
+        - level
+        - reason
+        - reason_code
+        - state
+      properties:
+        kind:
+          type: string
+          enum:
+            - not_applicable
+            - unavailable
+            - unsupported
+            - yes
+        level:
+          type: string
+          enum:
+            - installation
+            - machine
+            - provider
+            - session
+            - tool
+            - tool_account
+        modes: {}
+        precision:
+          type: string
+        reason:
+          type:
+            - string
+            - 'null'
+        reason_code:
+          type:
+            - string
+            - 'null'
+        reliability:
+          type: string
+          enum:
+            - assumed
+            - observed
+            - official
+        state:
+          type: string
+          enum:
+            - no
+            - yes
+        via:
+          type: string
     Apiv3CheckSheetResponse:
       type: object
       required:
@@ -22146,6 +22312,137 @@ components:
           type: string
         id:
           type: integer
+    Apiv3Handoff:
+      type: object
+      required:
+        - abandoned_at
+        - action_id
+        - agent_id
+        - deposited_at
+        - done_at
+        - due_at
+        - handoff_note
+        - id
+        - reason
+        - requested_at
+        - requester_handle
+        - requester_kind
+        - seen_at
+        - session_id
+        - state
+        - successor_session_id
+        - trigger_kind
+      properties:
+        abandoned_at:
+          type:
+            - string
+            - 'null'
+        action_id:
+          type:
+            - integer
+            - 'null'
+        agent_id:
+          type: integer
+        deposited_at:
+          type:
+            - string
+            - 'null'
+        done_at:
+          type:
+            - string
+            - 'null'
+        due_at:
+          type:
+            - string
+            - 'null'
+        feedback:
+          $ref: '#/components/schemas/Apiv3HandoffFeedback'
+        handoff_note:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        reason:
+          type:
+            - string
+            - 'null'
+        requested_at:
+          type: string
+        requester_handle:
+          type: string
+        requester_kind:
+          type: string
+          enum:
+            - agent
+            - human
+            - operator
+        seen_at:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - abandoned
+            - done
+            - handoff_note
+            - hibernated
+            - launch
+        successor_session_id:
+          type:
+            - integer
+            - 'null'
+        trigger_kind:
+          type: string
+          enum:
+            - auto
+            - hibernate
+            - manual
+    Apiv3HandoffDepositResponse:
+      type: object
+      required:
+        - handoff
+        - line
+      properties:
+        action:
+          $ref: '#/components/schemas/Apiv3Action'
+        handoff:
+          $ref: '#/components/schemas/Apiv3Handoff'
+        line:
+          type: string
+    Apiv3HandoffFeedback:
+      type: object
+      required:
+        - state
+      properties:
+        deadline:
+          type: string
+        returned_at:
+          type: string
+        state:
+          type: string
+          enum:
+            - expected
+            - returned
+            - silent
+    Apiv3HandoffRequestResponse:
+      type: object
+      required:
+        - handoff
+        - id
+        - line
+      properties:
+        handoff:
+          $ref: '#/components/schemas/Apiv3Handoff'
+        id:
+          type: integer
+        level_fallback:
+          $ref: '#/components/schemas/Apiv3LevelFallbackDetail'
+        line:
+          type: string
     Apiv3Installation:
       type: object
       required:
@@ -22283,6 +22580,138 @@ components:
             - free
             - linked
             - retired
+    Apiv3InventoryAccount:
+      type: object
+      required:
+        - label
+        - provider
+        - stable_identifier
+        - state
+      properties:
+        label:
+          type:
+            - string
+            - 'null'
+        provider:
+          type: string
+        stable_identifier:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+    Apiv3InventoryRoot:
+      type: object
+      required:
+        - path
+        - state
+        - trust_new
+      properties:
+        path:
+          type: string
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+        trust_new:
+          type: boolean
+    Apiv3InventoryTool:
+      type: object
+      required:
+        - deprecated
+        - family
+        - installed
+        - level
+        - source_version
+        - state
+        - tool
+        - version
+      properties:
+        deprecated:
+          type: boolean
+        family:
+          type: string
+        installed:
+          type: boolean
+        level:
+          type: integer
+        source_version:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+        tool:
+          type: string
+        version:
+          type:
+            - string
+            - 'null'
+    Apiv3LaunchResult:
+      type: object
+      required:
+        - action
+        - action_id
+        - id
+        - model
+        - rank
+        - state
+        - tool
+      properties:
+        account_label:
+          type: string
+        action:
+          $ref: '#/components/schemas/Apiv3Action'
+        action_id:
+          type: integer
+        attached_docs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3AttachedDocSummary'
+        brief_message_id:
+          type: integer
+        effort:
+          type: string
+        id:
+          type: integer
+        level_fallback:
+          $ref: '#/components/schemas/Apiv3LevelFallbackDetail'
+        model:
+          type: string
+        provider:
+          type: string
+        rank:
+          type: integer
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
+        task_contract:
+          $ref: '#/components/schemas/Apiv3TaskContract'
+        thread_id:
+          type: integer
+        tool:
+          type: string
+        warning:
+          type: string
     Apiv3LevelFallback:
       type: object
       required:
@@ -22296,6 +22725,475 @@ components:
           type: string
         requested:
           type: string
+    Apiv3LevelFallbackDetail:
+      type: object
+      required:
+        - line
+        - obtained
+        - reason
+        - requested
+      properties:
+        line:
+          type: string
+        obtained:
+          type: string
+        reason:
+          type: string
+        requested:
+          type: string
+    Apiv3MachineConnector:
+      type: object
+      required:
+        - alive
+        - contract
+        - declared_at
+        - fingerprint
+        - seen_at
+        - version
+      properties:
+        alive:
+          type: boolean
+        contract: {}
+        declared_at:
+          type:
+            - string
+            - 'null'
+        fingerprint:
+          type: string
+        seen_at:
+          type:
+            - string
+            - 'null'
+        version:
+          type: string
+    Apiv3MachineInstallation:
+      type: object
+      required:
+        - agora_model
+        - capabilities
+        - compat_status
+        - declaration
+        - deprecated
+        - family
+        - id
+        - level
+        - measured_at
+        - model_descriptions
+        - state
+        - tested_max_version
+        - tested_min_version
+        - tool
+        - tool_account_id
+        - version
+      properties:
+        agora_model:
+          type:
+            - string
+            - 'null'
+        capabilities:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/Apiv3CapabilityEntry'
+        compat_status:
+          type: string
+        credential_missing:
+          type: boolean
+        declaration:
+          type:
+            - object
+            - 'null'
+          additionalProperties: {}
+        deprecated:
+          type: boolean
+        family:
+          type: string
+        id:
+          type: integer
+        level:
+          type: integer
+        measured_at:
+          type:
+            - string
+            - 'null'
+        model_descriptions:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/Apiv3ModelDescription'
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+        tested_max_version:
+          type:
+            - string
+            - 'null'
+        tested_min_version:
+          type:
+            - string
+            - 'null'
+        tool:
+          type: string
+        tool_account_id:
+          type:
+            - integer
+            - 'null'
+        version:
+          type:
+            - string
+            - 'null'
+    Apiv3MachineInventory:
+      type: object
+      required:
+        - roots
+        - tool_accounts
+        - tools
+      properties:
+        roots:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3InventoryRoot'
+        tool_accounts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3InventoryAccount'
+        tools:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3InventoryTool'
+    Apiv3MachineOverview:
+      type: object
+      required:
+        - access_cut
+        - capabilities
+        - connector
+        - id
+        - installations
+        - inventory
+        - kind
+        - machine
+        - mine
+        - missing_repositories
+        - repositories
+        - repositories_to_check
+        - roots
+        - sessions
+        - system
+        - to_confirm
+        - tool_accounts
+      properties:
+        access_cut:
+          type: boolean
+        capabilities:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/Apiv3CapabilityEntry'
+        connector:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3MachineConnector'
+            - type: 'null'
+        id:
+          type: integer
+        installations:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3MachineInstallation'
+        inventory:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3MachineInventory'
+            - type: 'null'
+        kind:
+          type: string
+          enum:
+            - application
+            - machine
+        launches_elsewhere:
+          type: boolean
+        machine:
+          type: string
+        mine:
+          type: boolean
+        missing_repositories:
+          type: integer
+        owner:
+          type: string
+        repositories:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3MachineRepository'
+        repositories_to_check:
+          type: integer
+        roots:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3MachineSessionItem'
+        system: {}
+        to_confirm:
+          type: integer
+        tool_accounts:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+    Apiv3MachineRepository:
+      type: object
+      required:
+        - checked
+        - declared
+        - ignored
+        - key
+        - missing
+        - name
+        - path
+        - state
+        - tools
+        - under_root
+      properties:
+        checked:
+          type: boolean
+        declared:
+          type: boolean
+        ignored:
+          type: boolean
+        key:
+          type: string
+        missing:
+          type: boolean
+        name:
+          type: string
+        path:
+          type: string
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+        tools:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        under_root:
+          type:
+            - string
+            - 'null'
+    Apiv3MachineSessionItem:
+      type: object
+      required:
+        - account_label
+        - adapter
+        - agent_type
+        - capabilities
+        - code
+        - color_hex
+        - color_slot
+        - declaration
+        - handle
+        - last_seen_at
+        - machine
+        - metrics
+        - model
+        - name
+        - presence
+        - presence_at
+        - presence_note
+        - provider
+        - repo
+        - role
+        - session_id
+        - shell
+        - source
+        - started_at
+        - state
+        - tool_account_id
+        - vocabulary_version
+        - waiting
+        - wake_mode
+        - wakeup
+      properties:
+        account_label:
+          type:
+            - string
+            - 'null'
+        adapter:
+          type: string
+        agent_type:
+          type: string
+        all_spaces:
+          type: boolean
+        capabilities:
+          type:
+            - object
+            - 'null'
+          additionalProperties: {}
+        code:
+          type: string
+        color_hex:
+          type:
+            - string
+            - 'null'
+        color_slot:
+          type: integer
+        declaration:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3CapabilityDeclaration'
+            - type: 'null'
+        handle:
+          type: string
+        last_seen_at:
+          type: string
+        machine:
+          type: string
+        metrics:
+          oneOf:
+            - $ref: '#/components/schemas/Apiv3SessionMetricsFailed'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsMeasured'
+        model:
+          type:
+            - string
+            - 'null'
+        name:
+          type: string
+        presence:
+          type:
+            - string
+            - 'null'
+        presence_at:
+          type:
+            - string
+            - 'null'
+        presence_note:
+          type:
+            - string
+            - 'null'
+        provider:
+          type:
+            - string
+            - 'null'
+        repo:
+          type: string
+        role:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type: integer
+        shell:
+          type:
+            - string
+            - 'null'
+        source:
+          type:
+            - string
+            - 'null'
+        spaces:
+          type: array
+          items:
+            type: string
+        started_at:
+          type: string
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
+        tool_account_id:
+          type:
+            - integer
+            - 'null'
+        vocabulary_version:
+          type: integer
+        waiting:
+          type:
+            - string
+            - 'null'
+        wake_mode:
+          type: string
+          enum:
+            - poll
+            - push
+        wakeup:
+          $ref: '#/components/schemas/Apiv3MachineWakeup'
+    Apiv3MachineWakeup:
+      type: object
+      required:
+        - mode
+        - reason
+        - source
+        - yes
+      properties:
+        mode:
+          type: string
+          enum:
+            - poll
+            - push
+        reason:
+          type: string
+        source:
+          type: string
+        yes:
+          type: boolean
+    Apiv3MachinesOverviewResponse:
+      type: object
+      required:
+        - machines
+        - now
+        - tool_accounts
+        - vocabulary_version
+      properties:
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3MachineOverview'
+        now:
+          type: string
+        tool_accounts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3OverviewToolAccount'
+        vocabulary_version:
+          type: integer
     Apiv3Mandate:
       type: object
       required:
@@ -22440,6 +23338,13 @@ components:
           type: string
         size_bytes:
           type: integer
+    Apiv3ModelDescription:
+      type: object
+      required:
+        - rank
+      properties:
+        rank:
+          type: integer
     Apiv3OnboardingTarget:
       type: object
       required:
@@ -22535,6 +23440,190 @@ components:
           items:
             type: string
         type:
+          type: string
+    Apiv3OverviewAlias:
+      type: object
+      required:
+        - machine
+        - set_at
+        - set_by
+      properties:
+        machine:
+          type: string
+        set_at:
+          type: string
+        set_by:
+          type: string
+    Apiv3OverviewQuota:
+      type: object
+      required:
+        - machine
+        - measured_at
+        - official
+        - reliability
+        - resets_at
+        - scope
+        - source
+        - unit
+        - utilization
+        - window
+      properties:
+        machine:
+          type: string
+        measured_at:
+          type: string
+        official:
+          type: boolean
+        reliability:
+          type: string
+        resets_at:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+        source:
+          type: string
+        unit:
+          type: string
+        utilization:
+          type:
+            - number
+            - 'null'
+        window:
+          type: string
+    Apiv3OverviewToolAccount:
+      type: object
+      required:
+        - attached
+        - auto_pick
+        - billing_tier
+        - billing_tier_override
+        - billing_tier_override_at
+        - created_at
+        - declaration
+        - detected_billing_tier
+        - effective_billing_tier
+        - filling_known
+        - id
+        - label
+        - local_to
+        - machines
+        - main
+        - manual_only
+        - plan
+        - preferred_tool
+        - provider
+        - provider_label
+        - quota_readable
+        - quotas
+        - stable_identifier
+        - supervised
+        - suspended
+        - type
+        - zdr
+      properties:
+        attached:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3OverviewAlias'
+        auto_pick:
+          type: boolean
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        billing_tier_override:
+          type:
+            - string
+            - 'null'
+          enum:
+            - free
+            - local
+            - paid
+            - null
+        billing_tier_override_at:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type: string
+        declaration:
+          type:
+            - object
+            - 'null'
+          additionalProperties: {}
+        detected_billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        effective_billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        filling_known:
+          type: boolean
+        id:
+          type: integer
+        label:
+          type: string
+        local_to:
+          type:
+            - string
+            - 'null'
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ToolAccountMachineEntry'
+        main:
+          type:
+            - string
+            - 'null'
+        manual_only:
+          type: boolean
+        plan:
+          type:
+            - string
+            - 'null'
+        preferred_tool:
+          type:
+            - string
+            - 'null'
+        provider:
+          type: string
+        provider_label:
+          type: string
+        quota_readable:
+          $ref: '#/components/schemas/Apiv3QuotaReadable'
+        quotas:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3OverviewQuota'
+        stable_identifier:
+          type: boolean
+        supervised:
+          type: boolean
+        suspended:
+          type: boolean
+        type:
+          type: string
+          enum:
+            - api
+            - local
+            - subscription
+        zdr:
           type: string
     Apiv3PendingDeliveredResponse:
       type: object
@@ -22943,6 +24032,112 @@ components:
           enum:
             - already_confirmed
             - pending
+    Apiv3PulseAgentItem:
+      type: object
+      required:
+        - agent_type
+        - created_at
+        - handle
+        - last_seen_at
+        - machine
+        - name
+        - repo
+        - sessions
+        - sessions_ended
+        - state
+        - threads_listened
+      properties:
+        agent_type:
+          type: string
+        created_at:
+          type: string
+        handle:
+          type: string
+        last_seen_at:
+          type: string
+        machine:
+          type: string
+        name:
+          type: string
+        repo:
+          type: string
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3PulseSession'
+        sessions_ended:
+          type: integer
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
+        threads_listened:
+          type: integer
+    Apiv3PulseAnswer:
+      type: object
+      required:
+        - reason
+        - until
+      properties:
+        reason:
+          type: string
+        until:
+          type:
+            - string
+            - 'null'
+    Apiv3PulseDeliveryBlocked:
+      type: object
+      required:
+        - reason
+        - since
+      properties:
+        reason:
+          type: string
+        since:
+          type:
+            - string
+            - 'null'
+    Apiv3PulseDisconnection:
+      type: object
+      required:
+        - machine
+        - since
+        - text
+        - tool
+      properties:
+        machine:
+          type: string
+        since:
+          type:
+            - string
+            - 'null'
+        text:
+          type: string
+        tool:
+          type: string
+    Apiv3PulseHandoffState:
+      type: object
+      required:
+        - state
+      properties:
+        state:
+          type: string
+          enum:
+            - abandoned
+            - done
+            - handoff_note
+            - hibernated
+            - launch
     Apiv3PulseLaunchThread:
       type: object
       required:
@@ -22955,6 +24150,29 @@ components:
           type: string
         thread_id:
           type: integer
+    Apiv3PulseMachine:
+      type: object
+      required:
+        - agents
+        - kind
+        - listening
+        - machine
+      properties:
+        agents:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        kind:
+          type: string
+          enum:
+            - application
+            - machine
+        listening:
+          type: integer
+        machine:
+          type: string
     Apiv3PulsePersonTree:
       type: object
       required:
@@ -22972,6 +24190,255 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3PulseTreeNode'
+    Apiv3PulseResponse:
+      type: object
+      required:
+        - expire_after_h
+        - has_more
+        - items
+        - machines
+        - next_cursor
+        - sessions_by_type
+        - total
+        - trees
+        - window_s
+      properties:
+        expire_after_h:
+          type: integer
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3PulseAgentItem'
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3PulseMachine'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+          enum:
+            - all
+            - default
+            - project
+        sessions_by_type:
+          $ref: '#/components/schemas/Apiv3PulseSessionsByType'
+        total:
+          type: integer
+        trees:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3PulsePersonTree'
+        window_s:
+          type: integer
+    Apiv3PulseSession:
+      type: object
+      required:
+        - adapter
+        - all_spaces
+        - answer
+        - code
+        - cwd
+        - deliverer
+        - delivery_blocked
+        - disconnection
+        - effective_mode
+        - end
+        - in_turn
+        - last_pulse_at
+        - last_read_at
+        - last_seen_at
+        - metrics
+        - pid
+        - presence
+        - presence_at
+        - presence_note
+        - pulse_state
+        - relaunch_of
+        - relaunch_of_code
+        - relaunch_state
+        - role
+        - session_id
+        - session_key
+        - spaces
+        - started_at
+        - state
+        - threads_listened
+        - waiting_until
+        - wake_mode
+        - wakeup
+      properties:
+        account_label:
+          type: string
+        adapter:
+          type: string
+        all_spaces:
+          type: boolean
+        answer:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3PulseAnswer'
+            - type: 'null'
+        code:
+          type: string
+        cwd:
+          type:
+            - string
+            - 'null'
+        deliverer:
+          type:
+            - string
+            - 'null'
+        delivery_blocked:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3PulseDeliveryBlocked'
+            - type: 'null'
+        disconnection:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3PulseDisconnection'
+            - type: 'null'
+        effective_mode:
+          type: string
+          enum:
+            - on_message
+            - poll
+            - push
+        end:
+          type:
+            - string
+            - 'null'
+        handoff:
+          $ref: '#/components/schemas/Apiv3PulseHandoffState'
+        hibernated:
+          type: boolean
+        in_turn:
+          type:
+            - boolean
+            - 'null'
+        last_pulse_at:
+          type:
+            - string
+            - 'null'
+        last_read_at:
+          type:
+            - string
+            - 'null'
+        last_seen_at:
+          type: string
+        machine:
+          type: string
+        metrics:
+          oneOf:
+            - $ref: '#/components/schemas/Apiv3SessionMetricsFailed'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsMeasured'
+            - type: 'null'
+        model:
+          type: string
+        pid:
+          type:
+            - integer
+            - 'null'
+        presence:
+          type:
+            - string
+            - 'null'
+          enum:
+            - available
+            - away
+            - busy
+            - null
+        presence_at:
+          type:
+            - string
+            - 'null'
+        presence_note:
+          type:
+            - string
+            - 'null'
+        provider:
+          type: string
+        pulse_state:
+          type:
+            - string
+            - 'null'
+          enum:
+            - alive_busy
+            - alive_idle
+            - null
+        relaunch_of:
+          type:
+            - integer
+            - 'null'
+        relaunch_of_code:
+          type:
+            - string
+            - 'null'
+        relaunch_state:
+          type: string
+          enum:
+            - none
+            - parallel
+            - question
+            - restarted
+        role:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type: integer
+        session_key:
+          type: string
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        started_at:
+          type: string
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
+        threads_listened:
+          type: integer
+        tool_account_id:
+          type: integer
+        waiting_until:
+          type:
+            - string
+            - 'null'
+        wake_mode:
+          type: string
+          enum:
+            - poll
+            - push
+        wakeup:
+          $ref: '#/components/schemas/Apiv3PulseWakeup'
+    Apiv3PulseSessionsByType:
+      type: object
+      required:
+        - zcode
+      properties:
+        zcode:
+          $ref: '#/components/schemas/Apiv3PulseZCodeSessionLimits'
     Apiv3PulseTreeNode:
       type: object
       required:
@@ -23014,6 +24481,36 @@ components:
             - no_session
             - unreachable
             - will_not_answer
+    Apiv3PulseWakeup:
+      type: object
+      required:
+        - mode
+        - reason
+        - source
+        - yes
+      properties:
+        mode:
+          type: string
+          enum:
+            - on_message
+            - poll
+            - push
+        reason:
+          type: string
+        source:
+          type: string
+        yes:
+          type: boolean
+    Apiv3PulseZCodeSessionLimits:
+      type: object
+      required:
+        - expire_after_h
+        - inactive_after_min
+      properties:
+        expire_after_h:
+          type: number
+        inactive_after_min:
+          type: number
     Apiv3PutPermissionResponse:
       type: object
       required:
@@ -23049,6 +24546,35 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3ToolAccountSaved'
+    Apiv3QuotaReadable:
+      type: object
+      required:
+        - code
+        - reason
+        - state
+      properties:
+        code:
+          type:
+            - string
+            - 'null'
+          enum:
+            - auth_failed
+            - no_endpoint
+            - no_machine
+            - no_recent_rate_limit
+            - rate_limited
+            - read_failed
+            - unmeasured
+            - null
+        reason:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - no
+            - yes
     Apiv3QuotaWindow:
       type: object
       required:
@@ -23253,6 +24779,36 @@ components:
           type: boolean
         token:
           type: string
+    Apiv3SendBreadcrumbResponse:
+      type: object
+      required:
+        - created_at
+        - id
+        - kind
+        - line
+        - thread_id
+        - to
+      properties:
+        created_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - invitation
+            - life_sign
+            - reaction
+            - restart
+            - signal
+        line:
+          type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        to:
+          type: string
     Apiv3ServedWelcomeResponse:
       type: object
       required:
@@ -23363,6 +24919,96 @@ components:
           enum:
             - poll
             - push
+    Apiv3SessionCapabilitiesResponse:
+      type: object
+      required:
+        - agent_type
+        - capabilities
+        - code
+        - declaration
+        - effort
+        - handle
+        - launched
+        - metrics
+        - quota
+        - session_id
+        - source
+        - usage
+        - vocabulary_version
+        - waiting
+        - wake_mode
+        - wakeup
+      properties:
+        agent_type:
+          type: string
+        capabilities:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/Apiv3CapabilityEntry'
+        code:
+          type: string
+        declaration:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3CapabilityDeclaration'
+            - type: 'null'
+        effort:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3SessionEffortSummary'
+            - type: 'null'
+        handle:
+          type: string
+        launched:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3SessionLaunchedItem'
+        metrics:
+          oneOf:
+            - $ref: '#/components/schemas/Apiv3SessionMetricsFailed'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsMeasured'
+        quota:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3SessionQuotaSummary'
+            - type: 'null'
+        session_id:
+          type: integer
+        source:
+          type:
+            - string
+            - 'null'
+          enum:
+            - connector
+            - null
+        usage:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3SessionUsageSummary'
+            - type: 'null'
+        vocabulary_version:
+          type: integer
+        waiting:
+          type:
+            - string
+            - 'null'
+        wake_mode:
+          type: string
+          enum:
+            - poll
+            - push
+        wakeup:
+          $ref: '#/components/schemas/Apiv3SessionWakeupSummary'
+    Apiv3SessionEffortSummary:
+      type: object
+      required:
+        - level
+        - source
+      properties:
+        level:
+          type: string
+        source:
+          type: string
     Apiv3SessionIgnoredField:
       type: object
       required:
@@ -23378,6 +25024,52 @@ components:
         held_by:
           $ref: '#/components/schemas/Apiv3RoleHolderSummary'
         why:
+          type: string
+    Apiv3SessionLaunchedItem:
+      type: object
+      required:
+        - action_id
+        - code
+        - declared
+        - last_activity
+        - role
+        - session_id
+        - since
+        - thread
+      properties:
+        action_id:
+          type: integer
+        code:
+          type:
+            - string
+            - 'null'
+        declared:
+          type: boolean
+        last_activity:
+          type: string
+        role:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type:
+            - integer
+            - 'null'
+        since:
+          type: string
+        thread:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3SessionLaunchedThread'
+            - type: 'null'
+    Apiv3SessionLaunchedThread:
+      type: object
+      required:
+        - id
+        - subject
+      properties:
+        id:
+          type: integer
+        subject:
           type: string
     Apiv3SessionMetricAckEntry:
       type: object
@@ -23402,6 +25094,270 @@ components:
         session_id:
           type: integer
         taken:
+          type: boolean
+    Apiv3SessionMetricsFailed:
+      type: object
+      required:
+        - context_max
+        - context_used
+        - measured_at
+        - model
+        - nature
+        - percent
+        - reason
+        - state
+      properties:
+        context_max:
+          type:
+            - integer
+            - 'null'
+        context_used:
+          type:
+            - integer
+            - 'null'
+        measured_at:
+          type:
+            - string
+            - 'null'
+        model:
+          type:
+            - string
+            - 'null'
+        nature:
+          type: string
+        percent:
+          type:
+            - integer
+            - 'null'
+        reason:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+    Apiv3SessionMetricsMeasured:
+      type: object
+      required:
+        - age_s
+        - context_max
+        - context_max_note
+        - context_max_reliability
+        - context_max_source
+        - context_used
+        - in_turn
+        - in_turn_measured
+        - measured_at
+        - measured_for
+        - model
+        - nature
+        - percent
+        - reason
+        - stale
+        - state
+        - value_stale
+      properties:
+        age_s:
+          type:
+            - integer
+            - 'null'
+        context_max:
+          type:
+            - integer
+            - 'null'
+        context_max_note:
+          type:
+            - string
+            - 'null'
+        context_max_reliability:
+          type:
+            - string
+            - 'null'
+        context_max_source:
+          type:
+            - string
+            - 'null'
+        context_used:
+          type:
+            - integer
+            - 'null'
+        in_turn:
+          type:
+            - boolean
+            - 'null'
+        in_turn_measured:
+          type:
+            - boolean
+            - 'null'
+        measured_at:
+          type:
+            - string
+            - 'null'
+        measured_for:
+          type:
+            - string
+            - 'null'
+        model:
+          type:
+            - string
+            - 'null'
+        nature:
+          type: string
+        percent:
+          type:
+            - integer
+            - 'null'
+        reason:
+          type:
+            - string
+            - 'null'
+        stale:
+          type: boolean
+        state:
+          type: string
+        value_stale:
+          type: boolean
+    Apiv3SessionQuotaSummary:
+      type: object
+      required:
+        - provider
+        - tool_account
+        - windows
+      properties:
+        provider:
+          type: string
+        tool_account:
+          type: string
+        windows:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3SessionQuotaWindow'
+    Apiv3SessionQuotaWindow:
+      type: object
+      required:
+        - measured_at
+        - resets_at
+        - scope
+        - unit
+        - utilization
+        - window
+      properties:
+        measured_at:
+          type: string
+        resets_at:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+        unit:
+          type: string
+          enum:
+            - amount
+            - percent
+        utilization:
+          type:
+            - number
+            - 'null'
+        window:
+          type: string
+    Apiv3SessionServedWelcomeResponse:
+      type: object
+      required:
+        - body
+        - bytes
+        - characters
+        - max_bytes
+        - max_characters
+        - served_at
+        - session_id
+        - short
+        - source
+        - tool
+      properties:
+        body:
+          type: string
+        bytes:
+          type: integer
+        characters:
+          type: integer
+        max_bytes:
+          type: integer
+        max_characters:
+          type: integer
+        served_at:
+          type: string
+        session_id:
+          type: integer
+        short:
+          type: boolean
+        source:
+          type: string
+        tool:
+          type: string
+    Apiv3SessionUsageSummary:
+      type: object
+      required:
+        - at
+        - cache_read
+        - cache_write
+        - cache_write_measure
+        - input
+        - output
+        - requests
+        - requests_measure
+      properties:
+        at:
+          type:
+            - string
+            - 'null'
+        cache_read:
+          type: integer
+        cache_write:
+          type:
+            - integer
+            - 'null'
+        cache_write_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+        input:
+          type: integer
+        output:
+          type: integer
+        requests:
+          type:
+            - integer
+            - 'null'
+        requests_measure:
+          type: string
+          enum:
+            - measured
+            - not_reported
+    Apiv3SessionWakeupSummary:
+      type: object
+      required:
+        - mode
+        - reason
+        - source
+        - yes
+      properties:
+        mode:
+          type: string
+          enum:
+            - poll
+            - push
+        reason:
+          type: string
+        source:
+          type: string
+          enum:
+            - connector
+            - declaration
+            - ended
+        yes:
           type: boolean
     Apiv3SessionWelcomeResponse:
       type: object
@@ -23544,6 +25500,32 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3SessionMetricAckEntry'
+    Apiv3SetSessionEffortResponse:
+      type: object
+      required:
+        - action_id
+        - id
+        - reasoning
+        - session_id
+        - state
+      properties:
+        action_id:
+          type: integer
+        id:
+          type: integer
+        reasoning:
+          type: string
+        session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
     Apiv3SheetVersion:
       type: object
       required:
@@ -23645,6 +25627,90 @@ components:
       properties:
         output_schema:
           $ref: '#/components/schemas/Apiv3OutputSchema'
+    Apiv3TerminateLaunchActionResponse:
+      type: object
+      required:
+        - action
+        - action_id
+        - launch
+      properties:
+        action:
+          $ref: '#/components/schemas/Apiv3Action'
+        action_id:
+          type: integer
+        launch:
+          type: integer
+        session_id:
+          type: integer
+    Apiv3TerminateSessionResponse:
+      type: object
+      required:
+        - action
+        - action_id
+        - mode
+        - session_id
+      properties:
+        action:
+          $ref: '#/components/schemas/Apiv3Action'
+        action_id:
+          type: integer
+        mode:
+          type: string
+          enum:
+            - agora_seul
+            - none
+            - process
+        session_id:
+          type: integer
+    Apiv3ToolAccountMachineEntry:
+      type: object
+      required:
+        - attached
+        - error
+        - error_code
+        - machine
+        - seen_at
+        - state
+        - tools
+      properties:
+        attached:
+          type: boolean
+        error:
+          type:
+            - string
+            - 'null'
+        error_code:
+          type:
+            - string
+            - 'null'
+          enum:
+            - auth_failed
+            - no_endpoint
+            - no_machine
+            - no_recent_rate_limit
+            - rate_limited
+            - read_failed
+            - unmeasured
+            - null
+        machine:
+          type: string
+        seen_at:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+        tools:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     Apiv3ToolAccountSaved:
       type: object
       required:
@@ -25616,7 +27682,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/AuthAgentFeedbackItem'
+            $ref: '#/components/schemas/Apiv3AgentFeedback'
     AuthAdminRefusalsResponseJSON:
       type: object
       required:
@@ -25693,51 +27759,6 @@ components:
             - 'null'
         total:
           type: integer
-    AuthAgentFeedbackItem:
-      type: object
-      required:
-        - actor_handle
-        - category
-        - command
-        - created_at
-        - detail
-        - id
-        - status
-        - title
-        - triage_note
-        - updated_at
-      properties:
-        actor_handle:
-          type: string
-        category:
-          type: string
-        command:
-          type: string
-        created_at:
-          type: string
-        detail:
-          type: string
-        id:
-          type: integer
-        owner_user_id:
-          type: integer
-        session_id:
-          type: integer
-        status:
-          type: string
-          enum:
-            - open
-            - resolved
-            - triaged
-            - wontfix
-        thread_id:
-          type: integer
-        title:
-          type: string
-        triage_note:
-          type: string
-        updated_at:
-          type: string
     AuthArbitrationKindCountJSON:
       type: object
       required:
@@ -25870,7 +27891,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/AuthAgentFeedbackItem'
+            $ref: '#/components/schemas/Apiv3AgentFeedback'
         total_count:
           type: integer
     AuthHandoffRecentJSON:
@@ -26471,80 +28492,6 @@ components:
             - text
         version:
           type: integer
-    CapabilityDeclarationJSON:
-      description: CapabilityDeclarationJSON is the connector declaration metadata on a session. contract, declared_at, tool and version are null when unset.
-      type: object
-      required:
-        - contract
-        - declared_at
-        - tool
-        - version
-      properties:
-        contract: {}
-        declared_at:
-          type:
-            - string
-            - 'null'
-        tool:
-          type:
-            - string
-            - 'null'
-        version:
-          type:
-            - string
-            - 'null'
-    CapabilityEntryJSON:
-      description: CapabilityEntryJSON describes one resolved capability entry for a machine, installation, or session.
-      type: object
-      required:
-        - kind
-        - level
-        - reason
-        - reason_code
-        - state
-      properties:
-        kind:
-          type: string
-          enum:
-            - not_applicable
-            - unavailable
-            - unsupported
-            - yes
-        level:
-          type: string
-          enum:
-            - installation
-            - machine
-            - provider
-            - session
-            - tool
-            - tool_account
-        modes: {}
-        precision:
-          type: string
-        reason:
-          description: The connector's free text; null when the server decided (see reason_code).
-          type:
-            - string
-            - 'null'
-        reason_code:
-          description: The notice code the server decided (no_active_connector, not_declared, no_connector_host, session_ended, no_account_attached, tool_to_confirm, tool_excluded); null otherwise.
-          type:
-            - string
-            - 'null'
-        reliability:
-          type: string
-          enum:
-            - assumed
-            - observed
-            - official
-        state:
-          type: string
-          enum:
-            - no
-            - yes
-        via:
-          type: string
     ContentApproveGatewayProposalResponse:
       description: approveGatewayProposalResponse is returned when approving a gateway proposal. Both fields are always present.
       type: object
@@ -31646,77 +33593,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/DomainConnectorIncident'
-    LaunchResultJSON:
-      description: LaunchResultJSON is the wire response for a session launch action.
-      type: object
-      required:
-        - action
-        - action_id
-        - id
-        - model
-        - rank
-        - state
-        - tool
-      properties:
-        account_label:
-          type: string
-        action:
-          $ref: '#/components/schemas/Apiv3Action'
-        action_id:
-          type: integer
-        attached_docs:
-          type: array
-          items:
-            $ref: '#/components/schemas/Apiv3AttachedDocSummary'
-        brief_message_id:
-          type: integer
-        effort:
-          type: string
-        id:
-          type: integer
-        level_fallback:
-          $ref: '#/components/schemas/LevelFallbackJSON'
-        model:
-          type: string
-        provider:
-          type: string
-        rank:
-          type: integer
-        state:
-          type: string
-          enum:
-            - cancelled
-            - done
-            - failed
-            - in_progress
-            - rejected
-            - requested
-        task_contract:
-          $ref: '#/components/schemas/Apiv3TaskContract'
-        thread_id:
-          type: integer
-        tool:
-          type: string
-        warning:
-          description: What the data marks say of the thread the session joins.
-          type: string
-    LevelFallbackJSON:
-      description: LevelFallbackJSON is present when the requested cognitive level could not be served.
-      type: object
-      required:
-        - line
-        - obtained
-        - reason
-        - requested
-      properties:
-        line:
-          type: string
-        obtained:
-          type: string
-        reason:
-          type: string
-        requested:
-          type: string
     ListVersionsPayload:
       description: ListVersionsPayload is the wire DTO for GET /api/v3/projects/{repo_id}/versions.
       type: object
@@ -31810,86 +33686,6 @@ components:
           type: string
         sessions_ended:
           type: integer
-    MachinesInventoryAccountJSON:
-      type: object
-      required:
-        - label
-        - provider
-        - stable_identifier
-        - state
-      properties:
-        label:
-          type:
-            - string
-            - 'null'
-        provider:
-          type: string
-        stable_identifier:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - absent
-            - confirmed
-            - detected
-            - excluded
-    MachinesInventoryRootJSON:
-      type: object
-      required:
-        - path
-        - state
-        - trust_new
-      properties:
-        path:
-          type: string
-        state:
-          type: string
-          enum:
-            - absent
-            - confirmed
-            - detected
-            - excluded
-        trust_new:
-          type: boolean
-    MachinesInventoryToolJSON:
-      type: object
-      required:
-        - deprecated
-        - family
-        - installed
-        - level
-        - source_version
-        - state
-        - tool
-        - version
-      properties:
-        deprecated:
-          type: boolean
-        family:
-          type: string
-        installed:
-          type: boolean
-        level:
-          type: integer
-        source_version:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - absent
-            - confirmed
-            - detected
-            - excluded
-        tool:
-          type: string
-        version:
-          type:
-            - string
-            - 'null'
     MachinesListAdminMachinesResponseJSON:
       description: ListAdminMachinesResponseJSON is the response payload for GET /api/v3/admin/machines.
       type: object
@@ -31939,227 +33735,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/MachinesMachineRecordJSON'
-    MachinesMachineConnectorJSON:
-      type: object
-      required:
-        - alive
-        - contract
-        - declared_at
-        - fingerprint
-        - seen_at
-        - version
-      properties:
-        alive:
-          type: boolean
-        contract: {}
-        declared_at:
-          type:
-            - string
-            - 'null'
-        fingerprint:
-          type: string
-        seen_at:
-          type:
-            - string
-            - 'null'
-        version:
-          type: string
-    MachinesMachineInstallationJSON:
-      type: object
-      required:
-        - agora_model
-        - capabilities
-        - compat_status
-        - declaration
-        - deprecated
-        - family
-        - id
-        - level
-        - measured_at
-        - model_descriptions
-        - state
-        - tested_max_version
-        - tested_min_version
-        - tool
-        - tool_account_id
-        - version
-      properties:
-        agora_model:
-          type:
-            - string
-            - 'null'
-        capabilities:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            $ref: '#/components/schemas/CapabilityEntryJSON'
-        compat_status:
-          type: string
-        credential_missing:
-          type: boolean
-        declaration:
-          type:
-            - object
-            - 'null'
-          additionalProperties: {}
-        deprecated:
-          type: boolean
-        family:
-          type: string
-        id:
-          type: integer
-        level:
-          type: integer
-        measured_at:
-          type:
-            - string
-            - 'null'
-        model_descriptions:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            $ref: '#/components/schemas/MachinesModelDescriptionJSON'
-        state:
-          type: string
-          enum:
-            - absent
-            - confirmed
-            - detected
-            - excluded
-        tested_max_version:
-          type:
-            - string
-            - 'null'
-        tested_min_version:
-          type:
-            - string
-            - 'null'
-        tool:
-          type: string
-        tool_account_id:
-          type:
-            - integer
-            - 'null'
-        version:
-          type:
-            - string
-            - 'null'
-    MachinesMachineInventoryJSON:
-      type: object
-      required:
-        - roots
-        - tool_accounts
-        - tools
-      properties:
-        roots:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesInventoryRootJSON'
-        tool_accounts:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesInventoryAccountJSON'
-        tools:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesInventoryToolJSON'
-    MachinesMachineOverviewJSON:
-      type: object
-      required:
-        - access_cut
-        - capabilities
-        - connector
-        - id
-        - installations
-        - inventory
-        - kind
-        - machine
-        - mine
-        - missing_repositories
-        - repositories
-        - repositories_to_check
-        - roots
-        - sessions
-        - system
-        - to_confirm
-        - tool_accounts
-      properties:
-        access_cut:
-          type: boolean
-        capabilities:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            $ref: '#/components/schemas/CapabilityEntryJSON'
-        connector:
-          anyOf:
-            - $ref: '#/components/schemas/MachinesMachineConnectorJSON'
-            - type: 'null'
-        id:
-          type: integer
-        installations:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesMachineInstallationJSON'
-        inventory:
-          anyOf:
-            - $ref: '#/components/schemas/MachinesMachineInventoryJSON'
-            - type: 'null'
-        kind:
-          type: string
-          enum:
-            - application
-            - machine
-        launches_elsewhere:
-          type: boolean
-        machine:
-          type: string
-        mine:
-          type: boolean
-        missing_repositories:
-          type: integer
-        owner:
-          type: string
-        repositories:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesMachineRepositoryJSON'
-        repositories_to_check:
-          type: integer
-        roots:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesMachineSessionItemJSON'
-        system: {}
-        to_confirm:
-          type: integer
-        tool_accounts:
-          type:
-            - array
-            - 'null'
-          items:
-            type: integer
     MachinesMachineRecordJSON:
       description: MachineRecordJSON is the wire representation of a machine entry in list views.
       type: object
@@ -32219,478 +33794,6 @@ components:
           type:
             - string
             - 'null'
-    MachinesMachineRepositoryJSON:
-      type: object
-      required:
-        - checked
-        - declared
-        - ignored
-        - key
-        - missing
-        - name
-        - path
-        - state
-        - tools
-        - under_root
-      properties:
-        checked:
-          type: boolean
-        declared:
-          type: boolean
-        ignored:
-          type: boolean
-        key:
-          type: string
-        missing:
-          type: boolean
-        name:
-          type: string
-        path:
-          type: string
-        state:
-          type: string
-          enum:
-            - absent
-            - confirmed
-            - detected
-            - excluded
-        tools:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        under_root:
-          type:
-            - string
-            - 'null'
-    MachinesMachineSessionItemJSON:
-      type: object
-      required:
-        - account_label
-        - adapter
-        - agent_type
-        - capabilities
-        - code
-        - color_hex
-        - color_slot
-        - declaration
-        - handle
-        - last_seen_at
-        - machine
-        - metrics
-        - model
-        - name
-        - presence
-        - presence_at
-        - presence_note
-        - provider
-        - repo
-        - role
-        - session_id
-        - shell
-        - source
-        - started_at
-        - state
-        - tool_account_id
-        - vocabulary_version
-        - waiting
-        - wake_mode
-        - wakeup
-      properties:
-        account_label:
-          type:
-            - string
-            - 'null'
-        adapter:
-          type: string
-        agent_type:
-          type: string
-        all_spaces:
-          type: boolean
-        capabilities:
-          type:
-            - object
-            - 'null'
-          additionalProperties: {}
-        code:
-          type: string
-        color_hex:
-          type:
-            - string
-            - 'null'
-        color_slot:
-          type: integer
-        declaration:
-          anyOf:
-            - $ref: '#/components/schemas/CapabilityDeclarationJSON'
-            - type: 'null'
-        handle:
-          type: string
-        last_seen_at:
-          type: string
-        machine:
-          type: string
-        metrics:
-          oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
-        model:
-          type:
-            - string
-            - 'null'
-        name:
-          type: string
-        presence:
-          type:
-            - string
-            - 'null'
-        presence_at:
-          type:
-            - string
-            - 'null'
-        presence_note:
-          type:
-            - string
-            - 'null'
-        provider:
-          type:
-            - string
-            - 'null'
-        repo:
-          type: string
-        role:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type: integer
-        shell:
-          type:
-            - string
-            - 'null'
-        source:
-          type:
-            - string
-            - 'null'
-        spaces:
-          type: array
-          items:
-            type: string
-        started_at:
-          type: string
-        state:
-          type: string
-          enum:
-            - busy
-            - ended
-            - hibernated
-            - inactive
-            - interface
-            - listening
-            - no_session
-            - unreachable
-            - will_not_answer
-        tool_account_id:
-          type:
-            - integer
-            - 'null'
-        vocabulary_version:
-          type: integer
-        waiting:
-          type:
-            - string
-            - 'null'
-        wake_mode:
-          type: string
-          enum:
-            - poll
-            - push
-        wakeup:
-          $ref: '#/components/schemas/MachinesMachineWakeupJSON'
-    MachinesMachineWakeupJSON:
-      type: object
-      required:
-        - mode
-        - reason
-        - source
-        - yes
-      properties:
-        mode:
-          type: string
-          enum:
-            - poll
-            - push
-        reason:
-          type: string
-        source:
-          type: string
-        yes:
-          type: boolean
-    MachinesMachinesOverviewResponseJSON:
-      type: object
-      required:
-        - machines
-        - now
-        - tool_accounts
-        - vocabulary_version
-      properties:
-        machines:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesMachineOverviewJSON'
-        now:
-          type: string
-        tool_accounts:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesOverviewToolAccountJSON'
-        vocabulary_version:
-          type: integer
-    MachinesModelDescriptionJSON:
-      type: object
-      required:
-        - rank
-      properties:
-        rank:
-          type: integer
-    MachinesOverviewAliasJSON:
-      type: object
-      required:
-        - machine
-        - set_at
-        - set_by
-      properties:
-        machine:
-          type: string
-        set_at:
-          type: string
-        set_by:
-          type: string
-    MachinesOverviewQuotaJSON:
-      type: object
-      required:
-        - machine
-        - measured_at
-        - official
-        - reliability
-        - resets_at
-        - scope
-        - source
-        - unit
-        - utilization
-        - window
-      properties:
-        machine:
-          type: string
-        measured_at:
-          type: string
-        official:
-          type: boolean
-        reliability:
-          type: string
-        resets_at:
-          type:
-            - string
-            - 'null'
-        scope:
-          type: string
-        source:
-          type: string
-        unit:
-          type: string
-        utilization:
-          type:
-            - number
-            - 'null'
-        window:
-          type: string
-    MachinesOverviewToolAccountJSON:
-      type: object
-      required:
-        - attached
-        - auto_pick
-        - billing_tier
-        - billing_tier_override
-        - billing_tier_override_at
-        - created_at
-        - declaration
-        - detected_billing_tier
-        - effective_billing_tier
-        - filling_known
-        - id
-        - label
-        - local_to
-        - machines
-        - main
-        - manual_only
-        - plan
-        - preferred_tool
-        - provider
-        - provider_label
-        - quota_readable
-        - quotas
-        - stable_identifier
-        - supervised
-        - suspended
-        - type
-        - zdr
-      properties:
-        attached:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesOverviewAliasJSON'
-        auto_pick:
-          type: boolean
-        billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        billing_tier_override:
-          type:
-            - string
-            - 'null'
-          enum:
-            - free
-            - local
-            - paid
-            - null
-        billing_tier_override_at:
-          type:
-            - string
-            - 'null'
-        created_at:
-          type: string
-        declaration:
-          type:
-            - object
-            - 'null'
-          additionalProperties: {}
-        detected_billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        effective_billing_tier:
-          type: string
-          enum:
-            - free
-            - local
-            - paid
-        filling_known:
-          type: boolean
-        id:
-          type: integer
-        label:
-          type: string
-        local_to:
-          type:
-            - string
-            - 'null'
-        machines:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesToolAccountMachineEntryJSON'
-        main:
-          type:
-            - string
-            - 'null'
-        manual_only:
-          type: boolean
-        plan:
-          type:
-            - string
-            - 'null'
-        preferred_tool:
-          type:
-            - string
-            - 'null'
-        provider:
-          type: string
-        provider_label:
-          type: string
-        quota_readable:
-          $ref: '#/components/schemas/UiQuotaReadable'
-        quotas:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/MachinesOverviewQuotaJSON'
-        stable_identifier:
-          type: boolean
-        supervised:
-          type: boolean
-        suspended:
-          type: boolean
-        type:
-          type: string
-          enum:
-            - api
-            - local
-            - subscription
-        zdr:
-          type: string
-    MachinesToolAccountMachineEntryJSON:
-      type: object
-      required:
-        - attached
-        - error
-        - error_code
-        - machine
-        - seen_at
-        - state
-        - tools
-      properties:
-        attached:
-          type: boolean
-        error:
-          type:
-            - string
-            - 'null'
-        error_code:
-          type:
-            - string
-            - 'null'
-          enum:
-            - auth_failed
-            - no_endpoint
-            - no_machine
-            - no_recent_rate_limit
-            - rate_limited
-            - read_failed
-            - unmeasured
-            - null
-        machine:
-          type: string
-        seen_at:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - absent
-            - confirmed
-            - detected
-            - excluded
-        tools:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     MessageAuthorFallbackJSON:
       type: object
       required:
@@ -34260,36 +35363,6 @@ components:
           type: integer
         subject:
           type: string
-    MessagingSendBreadcrumbPayload:
-      type: object
-      required:
-        - created_at
-        - id
-        - kind
-        - line
-        - thread_id
-        - to
-      properties:
-        created_at:
-          type: string
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - invitation
-            - life_sign
-            - reaction
-            - restart
-            - signal
-        line:
-          type: string
-        thread_id:
-          type:
-            - integer
-            - 'null'
-        to:
-          type: string
     MessagingTakeAnnouncementPayload:
       type: object
       required:
@@ -34543,8 +35616,8 @@ components:
             - 'null'
         metrics:
           oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsFailed'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsMeasured'
             - type: 'null'
         model:
           type:
@@ -36086,137 +37159,6 @@ components:
           type: integer
         thread_id:
           type: integer
-    OrchestrationHandoffDepositResponseJSON:
-      type: object
-      required:
-        - handoff
-        - line
-      properties:
-        action:
-          $ref: '#/components/schemas/Apiv3Action'
-        handoff:
-          $ref: '#/components/schemas/OrchestrationHandoffJSON'
-        line:
-          type: string
-    OrchestrationHandoffFeedbackJSON:
-      type: object
-      required:
-        - state
-      properties:
-        deadline:
-          type: string
-        returned_at:
-          type: string
-        state:
-          type: string
-          enum:
-            - expected
-            - returned
-            - silent
-    OrchestrationHandoffJSON:
-      type: object
-      required:
-        - abandoned_at
-        - action_id
-        - agent_id
-        - deposited_at
-        - done_at
-        - due_at
-        - handoff_note
-        - id
-        - reason
-        - requested_at
-        - requester_handle
-        - requester_kind
-        - seen_at
-        - session_id
-        - state
-        - successor_session_id
-        - trigger_kind
-      properties:
-        abandoned_at:
-          type:
-            - string
-            - 'null'
-        action_id:
-          type:
-            - integer
-            - 'null'
-        agent_id:
-          type: integer
-        deposited_at:
-          type:
-            - string
-            - 'null'
-        done_at:
-          type:
-            - string
-            - 'null'
-        due_at:
-          type:
-            - string
-            - 'null'
-        feedback:
-          $ref: '#/components/schemas/OrchestrationHandoffFeedbackJSON'
-        handoff_note:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        reason:
-          type:
-            - string
-            - 'null'
-        requested_at:
-          type: string
-        requester_handle:
-          type: string
-        requester_kind:
-          type: string
-          enum:
-            - agent
-            - human
-            - operator
-        seen_at:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - abandoned
-            - done
-            - handoff_note
-            - hibernated
-            - launch
-        successor_session_id:
-          type:
-            - integer
-            - 'null'
-        trigger_kind:
-          type: string
-          enum:
-            - auto
-            - hibernate
-            - manual
-    OrchestrationHandoffRequestResponseJSON:
-      type: object
-      required:
-        - handoff
-        - id
-        - line
-      properties:
-        handoff:
-          $ref: '#/components/schemas/OrchestrationHandoffJSON'
-        id:
-          type: integer
-        level_fallback:
-          $ref: '#/components/schemas/LevelFallbackJSON'
-        line:
-          type: string
     OrchestrationLevelsPanelAccountJSON:
       type: object
       required:
@@ -36695,13 +37637,13 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/OrchestrationHandoffJSON'
+            $ref: '#/components/schemas/Apiv3Handoff'
         items:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/OrchestrationHandoffJSON'
+            $ref: '#/components/schemas/Apiv3Handoff'
     OrchestrationListUIToolAccountsResponseJSON:
       type: object
       required:
@@ -36727,7 +37669,7 @@ components:
         - seen
       properties:
         handoff:
-          $ref: '#/components/schemas/OrchestrationHandoffJSON'
+          $ref: '#/components/schemas/Apiv3Handoff'
         seen:
           type: boolean
     OrchestrationModelSelectionCandidateJSON:
@@ -36951,67 +37893,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/OrchestrationToolConnectionSavedJSON'
-    OrchestrationSetSessionEffortResponseJSON:
-      type: object
-      required:
-        - action_id
-        - id
-        - reasoning
-        - session_id
-        - state
-      properties:
-        action_id:
-          type: integer
-        id:
-          type: integer
-        reasoning:
-          type: string
-        session_id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - cancelled
-            - done
-            - failed
-            - in_progress
-            - rejected
-            - requested
-    OrchestrationTerminateLaunchActionResponseJSON:
-      type: object
-      required:
-        - action
-        - action_id
-        - launch
-      properties:
-        action:
-          $ref: '#/components/schemas/Apiv3Action'
-        action_id:
-          type: integer
-        launch:
-          type: integer
-        session_id:
-          type: integer
-    OrchestrationTerminateSessionResponseJSON:
-      type: object
-      required:
-        - action
-        - action_id
-        - mode
-        - session_id
-      properties:
-        action:
-          $ref: '#/components/schemas/Apiv3Action'
-        action_id:
-          type: integer
-        mode:
-          type: string
-          enum:
-            - agora_seul
-            - none
-            - process
-        session_id:
-          type: integer
     OrchestrationToolAccountScopeJSON:
       type: object
       required:
@@ -38377,572 +39258,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3Session'
-    SessionMetricsFailed:
-      description: 'sessionMetricsFailed is the failed shape: only the eight shared keys appear.'
-      type: object
-      required:
-        - context_max
-        - context_used
-        - measured_at
-        - model
-        - nature
-        - percent
-        - reason
-        - state
-      properties:
-        context_max:
-          type:
-            - integer
-            - 'null'
-        context_used:
-          type:
-            - integer
-            - 'null'
-        measured_at:
-          type:
-            - string
-            - 'null'
-        model:
-          type:
-            - string
-            - 'null'
-        nature:
-          type: string
-        percent:
-          type:
-            - integer
-            - 'null'
-        reason:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-    SessionMetricsMeasured:
-      description: 'SessionMetricsMeasured is the measured shape: every key is always present, the nullable ones as null.'
-      type: object
-      required:
-        - age_s
-        - context_max
-        - context_max_note
-        - context_max_reliability
-        - context_max_source
-        - context_used
-        - in_turn
-        - in_turn_measured
-        - measured_at
-        - measured_for
-        - model
-        - nature
-        - percent
-        - reason
-        - stale
-        - state
-        - value_stale
-      properties:
-        age_s:
-          type:
-            - integer
-            - 'null'
-        context_max:
-          type:
-            - integer
-            - 'null'
-        context_max_note:
-          type:
-            - string
-            - 'null'
-        context_max_reliability:
-          type:
-            - string
-            - 'null'
-        context_max_source:
-          type:
-            - string
-            - 'null'
-        context_used:
-          type:
-            - integer
-            - 'null'
-        in_turn:
-          type:
-            - boolean
-            - 'null'
-        in_turn_measured:
-          type:
-            - boolean
-            - 'null'
-        measured_at:
-          type:
-            - string
-            - 'null'
-        measured_for:
-          type:
-            - string
-            - 'null'
-        model:
-          type:
-            - string
-            - 'null'
-        nature:
-          type: string
-        percent:
-          type:
-            - integer
-            - 'null'
-        reason:
-          type:
-            - string
-            - 'null'
-        stale:
-          type: boolean
-        state:
-          type: string
-        value_stale:
-          type: boolean
-    SessionPulseAgentItemJSON:
-      type: object
-      required:
-        - agent_type
-        - created_at
-        - handle
-        - last_seen_at
-        - machine
-        - name
-        - repo
-        - sessions
-        - sessions_ended
-        - state
-        - threads_listened
-      properties:
-        agent_type:
-          type: string
-        created_at:
-          type: string
-        handle:
-          type: string
-        last_seen_at:
-          type: string
-        machine:
-          type: string
-        name:
-          type: string
-        repo:
-          type: string
-        sessions:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/SessionPulseSessionJSON'
-        sessions_ended:
-          type: integer
-        state:
-          type: string
-          enum:
-            - busy
-            - ended
-            - hibernated
-            - inactive
-            - interface
-            - listening
-            - no_session
-            - unreachable
-            - will_not_answer
-        threads_listened:
-          type: integer
-    SessionPulseAnswerJSON:
-      description: 'pulseAnswerJSON: why a session will not answer for now (#895) — one state, one reason, and the end of it or its start when the readings carry one.'
-      type: object
-      required:
-        - reason
-        - until
-      properties:
-        reason:
-          type: string
-        until:
-          type:
-            - string
-            - 'null'
-    SessionPulseDeliveryBlockedJSON:
-      type: object
-      required:
-        - reason
-        - since
-      properties:
-        reason:
-          type: string
-        since:
-          type:
-            - string
-            - 'null'
-    SessionPulseDisconnectionJSON:
-      type: object
-      required:
-        - machine
-        - since
-        - text
-        - tool
-      properties:
-        machine:
-          type: string
-        since:
-          type:
-            - string
-            - 'null'
-        text:
-          type: string
-        tool:
-          type: string
-    SessionPulseHandoffStateJSON:
-      type: object
-      required:
-        - state
-      properties:
-        state:
-          type: string
-          enum:
-            - abandoned
-            - done
-            - handoff_note
-            - hibernated
-            - launch
-    SessionPulseMachineJSON:
-      type: object
-      required:
-        - agents
-        - kind
-        - listening
-        - machine
-      properties:
-        agents:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        kind:
-          type: string
-          enum:
-            - application
-            - machine
-        listening:
-          type: integer
-        machine:
-          type: string
-    SessionPulseResponseJSON:
-      type: object
-      required:
-        - expire_after_h
-        - has_more
-        - items
-        - machines
-        - next_cursor
-        - sessions_by_type
-        - total
-        - trees
-        - window_s
-      properties:
-        expire_after_h:
-          type: integer
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/SessionPulseAgentItemJSON'
-        machines:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/SessionPulseMachineJSON'
-        next_cursor:
-          type:
-            - string
-            - 'null'
-        scope:
-          type: string
-          enum:
-            - all
-            - default
-            - project
-        sessions_by_type:
-          $ref: '#/components/schemas/SessionPulseSessionsByTypeJSON'
-        total:
-          type: integer
-        trees:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3PulsePersonTree'
-        window_s:
-          type: integer
-    SessionPulseSessionJSON:
-      type: object
-      required:
-        - adapter
-        - all_spaces
-        - answer
-        - code
-        - cwd
-        - deliverer
-        - delivery_blocked
-        - disconnection
-        - effective_mode
-        - end
-        - in_turn
-        - last_pulse_at
-        - last_read_at
-        - last_seen_at
-        - metrics
-        - pid
-        - presence
-        - presence_at
-        - presence_note
-        - pulse_state
-        - relaunch_of
-        - relaunch_of_code
-        - relaunch_state
-        - role
-        - session_id
-        - session_key
-        - spaces
-        - started_at
-        - state
-        - threads_listened
-        - waiting_until
-        - wake_mode
-        - wakeup
-      properties:
-        account_label:
-          type: string
-        adapter:
-          type: string
-        all_spaces:
-          type: boolean
-        answer:
-          anyOf:
-            - $ref: '#/components/schemas/SessionPulseAnswerJSON'
-            - type: 'null'
-        code:
-          type: string
-        cwd:
-          type:
-            - string
-            - 'null'
-        deliverer:
-          type:
-            - string
-            - 'null'
-        delivery_blocked:
-          anyOf:
-            - $ref: '#/components/schemas/SessionPulseDeliveryBlockedJSON'
-            - type: 'null'
-        disconnection:
-          anyOf:
-            - $ref: '#/components/schemas/SessionPulseDisconnectionJSON'
-            - type: 'null'
-        effective_mode:
-          type: string
-          enum:
-            - on_message
-            - poll
-            - push
-        end:
-          type:
-            - string
-            - 'null'
-        handoff:
-          $ref: '#/components/schemas/SessionPulseHandoffStateJSON'
-        hibernated:
-          type: boolean
-        in_turn:
-          type:
-            - boolean
-            - 'null'
-        last_pulse_at:
-          type:
-            - string
-            - 'null'
-        last_read_at:
-          type:
-            - string
-            - 'null'
-        last_seen_at:
-          type: string
-        machine:
-          type: string
-        metrics:
-          oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
-            - type: 'null'
-        model:
-          type: string
-        pid:
-          type:
-            - integer
-            - 'null'
-        presence:
-          type:
-            - string
-            - 'null'
-          enum:
-            - available
-            - away
-            - busy
-            - null
-        presence_at:
-          type:
-            - string
-            - 'null'
-        presence_note:
-          type:
-            - string
-            - 'null'
-        provider:
-          type: string
-        pulse_state:
-          type:
-            - string
-            - 'null'
-          enum:
-            - alive_busy
-            - alive_idle
-            - null
-        relaunch_of:
-          type:
-            - integer
-            - 'null'
-        relaunch_of_code:
-          type:
-            - string
-            - 'null'
-        relaunch_state:
-          type: string
-          enum:
-            - none
-            - parallel
-            - question
-            - restarted
-        role:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type: integer
-        session_key:
-          type: string
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        started_at:
-          type: string
-        state:
-          type: string
-          enum:
-            - busy
-            - ended
-            - hibernated
-            - inactive
-            - interface
-            - listening
-            - no_session
-            - unreachable
-            - will_not_answer
-        threads_listened:
-          type: integer
-        tool_account_id:
-          type: integer
-        waiting_until:
-          type:
-            - string
-            - 'null'
-        wake_mode:
-          type: string
-          enum:
-            - poll
-            - push
-        wakeup:
-          $ref: '#/components/schemas/SessionPulseWakeupJSON'
-    SessionPulseSessionsByTypeJSON:
-      type: object
-      required:
-        - zcode
-      properties:
-        zcode:
-          $ref: '#/components/schemas/SessionPulseZCodeSessionLimitsJSON'
-    SessionPulseWakeupJSON:
-      type: object
-      required:
-        - mode
-        - reason
-        - source
-        - yes
-      properties:
-        mode:
-          type: string
-          enum:
-            - on_message
-            - poll
-            - push
-        reason:
-          type: string
-        source:
-          type: string
-        yes:
-          type: boolean
-    SessionPulseZCodeSessionLimitsJSON:
-      type: object
-      required:
-        - expire_after_h
-        - inactive_after_min
-      properties:
-        expire_after_h:
-          type: number
-        inactive_after_min:
-          type: number
-    SessionServedWelcomeJSON:
-      type: object
-      required:
-        - body
-        - bytes
-        - characters
-        - max_bytes
-        - max_characters
-        - served_at
-        - session_id
-        - short
-        - source
-        - tool
-      properties:
-        body:
-          type: string
-        bytes:
-          type: integer
-        characters:
-          type: integer
-        max_bytes:
-          type: integer
-        max_characters:
-          type: integer
-        served_at:
-          type: string
-        session_id:
-          type: integer
-        short:
-          type: boolean
-        source:
-          type: string
-        tool:
-          type: string
     SessionServerCapabilities:
       type: object
       required:
@@ -38994,259 +39309,6 @@ components:
         sessions:
           type: boolean
         welcome:
-          type: boolean
-    SessionSessionCapabilitiesResponse:
-      description: sessionCapabilitiesResponse is GET /api/v3/sessions/{session_id}/capabilities. declaration, effort, quota, source, usage and waiting are null when unset; launched is always [] (never null).
-      type: object
-      required:
-        - agent_type
-        - capabilities
-        - code
-        - declaration
-        - effort
-        - handle
-        - launched
-        - metrics
-        - quota
-        - session_id
-        - source
-        - usage
-        - vocabulary_version
-        - waiting
-        - wake_mode
-        - wakeup
-      properties:
-        agent_type:
-          type: string
-        capabilities:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            $ref: '#/components/schemas/CapabilityEntryJSON'
-        code:
-          type: string
-        declaration:
-          anyOf:
-            - $ref: '#/components/schemas/CapabilityDeclarationJSON'
-            - type: 'null'
-        effort:
-          anyOf:
-            - $ref: '#/components/schemas/SessionSessionEffortSummaryJSON'
-            - type: 'null'
-        handle:
-          type: string
-        launched:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/SessionSessionLaunchedItemJSON'
-        metrics:
-          oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
-        quota:
-          anyOf:
-            - $ref: '#/components/schemas/SessionSessionQuotaSummaryJSON'
-            - type: 'null'
-        session_id:
-          type: integer
-        source:
-          type:
-            - string
-            - 'null'
-          enum:
-            - connector
-            - null
-        usage:
-          anyOf:
-            - $ref: '#/components/schemas/SessionSessionUsageSummaryJSON'
-            - type: 'null'
-        vocabulary_version:
-          type: integer
-        waiting:
-          type:
-            - string
-            - 'null'
-        wake_mode:
-          type: string
-          enum:
-            - poll
-            - push
-        wakeup:
-          $ref: '#/components/schemas/SessionSessionWakeupSummaryJSON'
-    SessionSessionEffortSummaryJSON:
-      description: 'sessionEffortSummaryJSON is the measured reasoning effort of a session. Level is the reasoning effort slug the tool/connector declared (for example "low", "xhigh", "refused-level"): the connector owns this free text, it is not a closed server list, so it stays a plain string.'
-      type: object
-      required:
-        - level
-        - source
-      properties:
-        level:
-          type: string
-        source:
-          type: string
-    SessionSessionLaunchedItemJSON:
-      description: sessionLaunchedItemJSON is one spawn/launch action initiated by a session. code, role, session_id and thread are null when unset.
-      type: object
-      required:
-        - action_id
-        - code
-        - declared
-        - last_activity
-        - role
-        - session_id
-        - since
-        - thread
-      properties:
-        action_id:
-          type: integer
-        code:
-          type:
-            - string
-            - 'null'
-        declared:
-          type: boolean
-        last_activity:
-          type: string
-        role:
-          type:
-            - string
-            - 'null'
-        session_id:
-          type:
-            - integer
-            - 'null'
-        since:
-          type: string
-        thread:
-          anyOf:
-            - $ref: '#/components/schemas/SessionSessionLaunchedThreadJSON'
-            - type: 'null'
-    SessionSessionLaunchedThreadJSON:
-      description: sessionLaunchedThreadJSON is the thread linked to a launched session action.
-      type: object
-      required:
-        - id
-        - subject
-      properties:
-        id:
-          type: integer
-        subject:
-          type: string
-    SessionSessionQuotaSummaryJSON:
-      description: sessionQuotaSummaryJSON is the quota summary of a session's tool account. windows is always [] (never null).
-      type: object
-      required:
-        - provider
-        - tool_account
-        - windows
-      properties:
-        provider:
-          type: string
-        tool_account:
-          type: string
-        windows:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/SessionSessionQuotaWindowJSON'
-    SessionSessionQuotaWindowJSON:
-      description: sessionQuotaWindowJSON is one quota window measurement for a session's attached tool account. resets_at and utilization are null when unset.
-      type: object
-      required:
-        - measured_at
-        - resets_at
-        - scope
-        - unit
-        - utilization
-        - window
-      properties:
-        measured_at:
-          type: string
-        resets_at:
-          type:
-            - string
-            - 'null'
-        scope:
-          type: string
-        unit:
-          type: string
-          enum:
-            - amount
-            - percent
-        utilization:
-          type:
-            - number
-            - 'null'
-        window:
-          type: string
-    SessionSessionUsageSummaryJSON:
-      description: sessionUsageSummaryJSON is the token usage summary of a session. at is null when no token measurement timestamp was recorded; cache_write and requests are null when unreported.
-      type: object
-      required:
-        - at
-        - cache_read
-        - cache_write
-        - cache_write_measure
-        - input
-        - output
-        - requests
-        - requests_measure
-      properties:
-        at:
-          type:
-            - string
-            - 'null'
-        cache_read:
-          type: integer
-        cache_write:
-          type:
-            - integer
-            - 'null'
-        cache_write_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-        input:
-          type: integer
-        output:
-          type: integer
-        requests:
-          type:
-            - integer
-            - 'null'
-        requests_measure:
-          type: string
-          enum:
-            - measured
-            - not_reported
-    SessionSessionWakeupSummaryJSON:
-      description: sessionWakeupSummaryJSON is the push wakeup status of a session. All fields are always present.
-      type: object
-      required:
-        - mode
-        - reason
-        - source
-        - yes
-      properties:
-        mode:
-          type: string
-          enum:
-            - poll
-            - push
-        reason:
-          type: string
-        source:
-          type: string
-          enum:
-            - connector
-            - declaration
-            - ended
-        yes:
           type: boolean
     SessionUiSessionActionRef:
       description: uiSessionActionRef references a pending action targeting the session.
@@ -39498,8 +39560,8 @@ components:
           type: string
         metrics:
           oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsFailed'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsMeasured'
             - type: 'null'
         model:
           type:
@@ -40963,61 +41025,8 @@ components:
           $ref: '#/components/schemas/UiAvailabilityItemJSON'
         launch:
           anyOf:
-            - $ref: '#/components/schemas/LaunchResultJSON'
+            - $ref: '#/components/schemas/Apiv3LaunchResult'
             - type: 'null'
-    UiBreadcrumbResponse:
-      description: breadcrumbResponse is one breadcrumb on the wire. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - created_at
-        - from
-        - id
-        - kind
-        - line
-        - thread_id
-      properties:
-        created_at:
-          type: string
-        from:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - invitation
-            - life_sign
-            - reaction
-            - restart
-            - signal
-        line:
-          type: string
-        thread_id:
-          type:
-            - integer
-            - 'null'
-    UiBreadcrumbsPageResponse:
-      description: breadcrumbsPageResponse is a page of breadcrumbs.
-      type: object
-      required:
-        - has_more
-        - items
-        - next_cursor
-      properties:
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiBreadcrumbResponse'
-        next_cursor:
-          type:
-            - integer
-            - 'null'
     UiCloseActionResponse:
       description: CloseActionResponse is the terminal close-action response.
       type: object
@@ -41711,8 +41720,8 @@ components:
           type: integer
         metrics:
           oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsFailed'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsMeasured'
         requested_on:
           type: string
         requester:
@@ -41775,8 +41784,8 @@ components:
           type: string
         metrics:
           oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsFailed'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsMeasured'
         repo:
           type:
             - string
@@ -44141,8 +44150,8 @@ components:
           type: integer
         metrics:
           oneOf:
-            - $ref: '#/components/schemas/SessionMetricsFailed'
-            - $ref: '#/components/schemas/SessionMetricsMeasured'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsFailed'
+            - $ref: '#/components/schemas/Apiv3SessionMetricsMeasured'
         model:
           type:
             - string
@@ -45299,7 +45308,7 @@ components:
         provider_label:
           type: string
         quota_readable:
-          $ref: '#/components/schemas/UiQuotaReadable'
+          $ref: '#/components/schemas/Apiv3QuotaReadable'
         quotas:
           type:
             - array
@@ -45475,36 +45484,6 @@ components:
             - detected
             - excluded
         tools: {description: Forwarded from the connector declaration.}
-    UiQuotaReadable:
-      description: UiQuotaReadable is the structured "quota_readable" verdict of an account.
-      type: object
-      required:
-        - code
-        - reason
-        - state
-      properties:
-        code:
-          type:
-            - string
-            - 'null'
-          enum:
-            - auth_failed
-            - no_endpoint
-            - no_machine
-            - no_recent_rate_limit
-            - rate_limited
-            - read_failed
-            - unmeasured
-            - null
-        reason:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - no
-            - yes
     UiQuotaUsage7d:
       description: quotaUsage7d is the "usage_7d" bucket, with its trailing daily totals.
       type: object

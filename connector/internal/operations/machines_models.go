@@ -14,13 +14,13 @@ import (
 // system mixes vocabularies (the arch of a Linux comes from uname: "x86_64",
 // "aarch64"; the targets and Windows say "amd64", "arm64"): we bring it back
 // to GOOS-GOARCH, like the connector's machine.BuildTarget.
-func TargetOf(sy *machineSystem) string {
-	if sy == nil || sy.absent || sy.OS.String() == "" || sy.Arch.String() == "" {
+func TargetOf(sy *apiv3.MachineSystem) string {
+	if sy == nil || sy.OS == "" || sy.Arch == "" {
 		return ""
 	}
-	osName := strings.ToLower(sy.OS.String())
+	osName := strings.ToLower(sy.OS)
 	arch := ""
-	switch strings.ToLower(sy.Arch.String()) {
+	switch strings.ToLower(sy.Arch) {
 	case "amd64", "x86_64":
 		arch = "amd64"
 	case "arm64", "aarch64":
@@ -80,28 +80,39 @@ func Late(served *apiv3.OnboardingVersions, target, machine string) string {
 	return "no " + target + " binary in " + v
 }
 
+func parseInstallationModels(i *apiv3.MachineInstallation) []apiv3.InstallationModel {
+	if i == nil || i.Declaration == nil {
+		return nil
+	}
+	rawModels, ok := i.Declaration["models"]
+	if !ok || len(bytes.TrimSpace(rawModels)) == 0 {
+		return nil
+	}
+	var models []apiv3.InstallationModel
+	_ = decodeRuntimeJSON(rawModels, &models)
+	return models
+}
+
 // ModelLine: the model that leaves without --model on an installation
 // that spawns — `agora_model` (Odea's default, set by the server if it is
 // in the catalogue), otherwise the `default` entry of the declared catalogue
 // (the tool's default). "": the installation does not spawn.
-func ModelLine(i *machineInstallation) string {
-	if i == nil || i.absent || i.Capabilities == nil || i.Capabilities.absent {
+func ModelLine(i *apiv3.MachineInstallation) string {
+	if i == nil || i.Capabilities == nil {
 		return ""
 	}
-	launch := i.Capabilities.Spawn
-	if launch == nil || launch.absent || launch.State.String() != "yes" {
+	launch, ok := i.Capabilities["odea/host.session.spawn"]
+	if !ok || launch.State != apiv3.CapabilityAnswerYes {
 		return ""
 	}
 	tool := "not declared"
-	if i.Declaration != nil && !i.Declaration.absent {
-		for _, e := range i.Declaration.Models {
-			if e.Default && e.ID.String() != "" {
-				tool = e.ID.String()
-				break
-			}
+	for _, e := range parseInstallationModels(i) {
+		if e.Default != nil && *e.Default && e.ID != "" {
+			tool = e.ID
+			break
 		}
 	}
-	if am := i.AgoraModel.String(); am != "" {
+	if am := derefStr(i.AgoraModel); am != "" {
 		return "model without --model: " + am + " (Odea default); tool default: " + tool
 	}
 	return "model without --model: " + tool + " (tool default)"
@@ -166,25 +177,28 @@ func splitModelEffort(id string) (string, string) {
 	return id, ""
 }
 
-func resolveModelDesc(descriptions map[string]*modelDescription, id, key, agoraDefault string) *modelDescription {
+func resolveModelDescKey(descriptions map[string]apiv3.ModelDescription, id, key, agoraDefault string) (string, bool) {
 	if descriptions == nil {
-		return nil
+		return "", false
 	}
-	f := descriptions[id]
+	chosen, ok := id, false
+	if _, exists := descriptions[id]; exists {
+		ok = true
+	}
 	if key == id {
-		return f
+		return chosen, ok
 	}
 	if agoraDefault != "" {
 		if bAg, _ := splitModelEffort(agoraDefault); bAg == key {
-			if fAg := descriptions[agoraDefault]; fAg != nil && !fAg.absent {
-				f = fAg
+			if _, exists := descriptions[agoraDefault]; exists {
+				chosen, ok = agoraDefault, true
 			}
 		}
 	}
-	if fMed := descriptions[key+"-medium"]; fMed != nil && !fMed.absent && (agoraDefault == "" || !strings.HasPrefix(strings.ToLower(agoraDefault), key+"-")) {
-		f = fMed
+	if _, exists := descriptions[key+"-medium"]; exists && (agoraDefault == "" || !strings.HasPrefix(strings.ToLower(agoraDefault), key+"-")) {
+		chosen, ok = key+"-medium", true
 	}
-	return f
+	return chosen, ok
 }
 
 func sortModelCatalogGroups(list []*modelCatalogGroup) {
@@ -199,36 +213,47 @@ func sortModelCatalogGroups(list []*modelCatalogGroup) {
 	}
 }
 
-func newModelCatalogGroup(i *machineInstallation, e declaredModel, key, id, agoraDefault string, order int) *modelCatalogGroup {
+func newModelCatalogGroup(i *apiv3.MachineInstallation, rawDescs json.RawMessage, e apiv3.InstallationModel, key, id, agoraDefault string, order int) *modelCatalogGroup {
 	g := &modelCatalogGroup{base: key, rank: 90, order: order}
-	if f := resolveModelDesc(i.ModelDescriptions, id, key, agoraDefault); f != nil && !f.absent {
-		if r, ok := f.Rank.Int64(); ok {
+	if descKey, ok := resolveModelDescKey(i.ModelDescriptions, id, key, agoraDefault); ok {
+		if d := i.ModelDescriptions[descKey]; d.Rank != 0 {
+			g.rank = int64(d.Rank)
+		} else if r, ok := rawIntField(rawDescs, descKey, "rank"); ok {
 			g.rank = r
 		}
-		g.cost = f.Cost.String()
-		g.marker = f.Benchmark.String()
-		g.desc = f.Description.String()
+		// Legacy servers also served cost/benchmark/description alongside rank.
+		g.cost = rawStringField(rawDescs, descKey, "cost")
+		g.marker = rawStringField(rawDescs, descKey, "benchmark")
+		g.desc = rawStringField(rawDescs, descKey, "description")
 	}
-	if w, ok := e.Window.Int64(); ok && w > 0 {
-		g.window = w
+	if len(bytes.TrimSpace(e.Window)) > 0 {
+		var w strictInt
+		if json.Unmarshal(e.Window, &w) == nil {
+			if val, ok := w.Int64(); ok && val > 0 {
+				g.window = val
+			}
+		}
 	}
 	return g
 }
 
-// ModelCatalogLines: for `agora postes --modeles`, details the tool's
+// ModelCatalogLines: for `odea machines --models`, details the tool's
 // models sorted from the lightest to the strongest according to the server's
-// `descriptions_modeles`, grouping the effort variants of a same base model
+// model_descriptions, grouping the effort variants of a same base model
 // to stay concise and readable by agents.
-func ModelCatalogLines(i *machineInstallation) []string {
-	if i == nil || i.absent || i.Declaration == nil || i.Declaration.absent {
+//
+// rawDescs carries the raw model_descriptions of the installation, so a
+// legacy server's loosely typed descriptions still reach the catalog.
+func ModelCatalogLines(i *apiv3.MachineInstallation, rawDescs json.RawMessage) []string {
+	raws := parseInstallationModels(i)
+	if len(raws) == 0 {
 		return nil
 	}
-	agoraDefault := i.AgoraModel.String()
-	raws := i.Declaration.Models
+	agoraDefault := derefStr(i.AgoraModel)
 	baseAccount := map[string]int{}
 	for _, e := range raws {
-		if id := e.ID.String(); id != "" {
-			if b, ef := splitModelEffort(id); ef != "" {
+		if e.ID != "" {
+			if b, ef := splitModelEffort(e.ID); ef != "" {
 				baseAccount[b]++
 			}
 		}
@@ -236,7 +261,7 @@ func ModelCatalogLines(i *machineInstallation) []string {
 	byKey := map[string]*modelCatalogGroup{}
 	var list []*modelCatalogGroup
 	for _, e := range raws {
-		id := e.ID.String()
+		id := e.ID
 		if id == "" {
 			continue
 		}
@@ -247,7 +272,7 @@ func ModelCatalogLines(i *machineInstallation) []string {
 		}
 		g := byKey[key]
 		if g == nil {
-			g = newModelCatalogGroup(i, e, key, id, agoraDefault, len(list))
+			g = newModelCatalogGroup(i, rawDescs, e, key, id, agoraDefault, len(list))
 			byKey[key] = g
 			list = append(list, g)
 		}
@@ -255,7 +280,7 @@ func ModelCatalogLines(i *machineInstallation) []string {
 		if ef != "" && baseAccount[b] >= 2 {
 			g.efforts = append(g.efforts, ef)
 		}
-		if e.Default {
+		if e.Default != nil && *e.Default {
 			g.fallback = true
 		}
 		if agoraDefault != "" && id == agoraDefault {

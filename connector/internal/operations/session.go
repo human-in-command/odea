@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,27 +33,49 @@ type selfRawOutput struct {
 	Launched  json.RawMessage `json:"lancees,omitempty"`
 }
 
-func metricToRaw(m *sessionMetric) any {
-	if m == nil || m.absent {
+func metricFieldsOf(m apiv3.SessionMetricsView) (state, reason, nature, model string, used, maxWin, pct, age *int, inTurn *bool, stale, ok bool) {
+	switch v := m.(type) {
+	case apiv3.SessionMetricsMeasured:
+		return v.State, derefStr(v.Reason), v.Nature, derefStr(v.Model), v.ContextUsed, v.ContextMax, v.Percent, v.AgeS, v.InTurn, v.Stale, true
+	case *apiv3.SessionMetricsMeasured:
+		if v == nil {
+			return "", "", "", "", nil, nil, nil, nil, nil, false, false
+		}
+		return v.State, derefStr(v.Reason), v.Nature, derefStr(v.Model), v.ContextUsed, v.ContextMax, v.Percent, v.AgeS, v.InTurn, v.Stale, true
+	case apiv3.SessionMetricsFailed:
+		return v.State, derefStr(v.Reason), v.Nature, derefStr(v.Model), v.ContextUsed, v.ContextMax, v.Percent, nil, nil, false, true
+	case *apiv3.SessionMetricsFailed:
+		if v == nil {
+			return "", "", "", "", nil, nil, nil, nil, nil, false, false
+		}
+		return v.State, derefStr(v.Reason), v.Nature, derefStr(v.Model), v.ContextUsed, v.ContextMax, v.Percent, nil, nil, false, true
+	default:
+		return "", "", "", "", nil, nil, nil, nil, nil, false, false
+	}
+}
+
+func metricToRaw(m apiv3.SessionMetricsView) any {
+	state, reason, nature, model, used, maxWin, pct, _, _, _, ok := metricFieldsOf(m)
+	if !ok {
 		return nil
 	}
 	out := sessionMetricRaw{
-		State:  m.State.String(),
-		Reason: m.Reason.String(),
-		Nature: m.Nature.String(),
-		Model:  m.Model.String(),
+		State:  state,
+		Reason: reason,
+		Nature: nature,
+		Model:  model,
 	}
-	if u, ok := m.ContextUsed.Int64(); ok {
+	if used != nil {
+		u := int64(*used)
 		out.ContextUsed = &u
 	}
-	if mx, ok := m.ContextMax.Int64(); ok {
+	if maxWin != nil {
+		mx := int64(*maxWin)
 		out.ContextMax = &mx
 	}
-	if m.Percent != nil {
-		if p, ok := m.Percent.Float64(); ok {
-			v := int64(p)
-			out.Percent = &v
-		}
+	if pct != nil {
+		p := int64(*pct)
+		out.Percent = &p
 	}
 	return out
 }
@@ -80,14 +103,13 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 	// the share of context of the calling session, read at Odea's — the
 	// identity never waits for it (timingMeasure bounds the call). The same
 	// response carries its spawned sessions that are still alive.
-	self, rawMetrics, err := g.selfOf()
-	var m *sessionMetric
+	self, rawBody, err := g.selfOf()
+	var m apiv3.SessionMetricsView
 	if self != nil {
 		m = self.Metrics
-		if m != nil && m.absent {
-			m = nil
-		}
 	}
+	rawMetrics, _ := rawObjectField(rawBody, "metrics")
+	rawLaunched, _ := rawObjectField(rawBody, "launched")
 	canMeasure := sessionCanMeasureContext(self)
 	var mesuresRaw any = rawMetrics
 	if err == nil && !contextMetricPresent(m) && g.localMetric != nil {
@@ -100,9 +122,9 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 			mesuresRaw = metricToRaw(mLocal)
 		}
 	}
-	var launchedList laxSlice[launchedSessionInfo]
-	if self != nil && len(bytes.TrimSpace(self.Launched)) > 0 {
-		_ = json.Unmarshal(self.Launched, &launchedList)
+	var launchedList []apiv3.SessionLaunchedItem
+	if self != nil {
+		launchedList = self.Launched
 	}
 	raw := selfRawOutput{
 		SessionID: i.SessionID,
@@ -112,10 +134,10 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 		Detail:    i.Detail,
 		Metrics:   mesuresRaw,
 	}
-	if self != nil && len(bytes.TrimSpace(self.Launched)) > 0 {
-		raw.Launched = self.Launched
+	if len(bytes.TrimSpace(rawLaunched)) > 0 {
+		raw.Launched = rawLaunched
 	}
-	return Output{Text: l + "\n" + contextLineFor(m, err, canMeasure) + launchedLines(launchedList), Raw: raw}, nil
+	return Output{Text: l + "\n" + contextLineFor(m, err, canMeasure) + launchedLinesWithRaw(launchedList, rawLaunched), Raw: raw}, nil
 }
 
 // sourceWord: how the session was recognized, as the identity line says
@@ -127,56 +149,83 @@ func sourceWord(source string) string {
 	return source
 }
 
-func contextMetricPresent(m *sessionMetric) bool {
-	if m == nil || m.absent {
+func contextMetricPresent(m apiv3.SessionMetricsView) bool {
+	state, _, _, _, used, _, _, _, _, _, ok := metricFieldsOf(m)
+	if !ok {
 		return false
 	}
-	if m.State.String() == "failed" {
+	if state == "failed" {
 		return true
 	}
-	_, ok := m.ContextUsed.Int64()
-	return ok
+	return used != nil
 }
 
-func sessionCanMeasureContext(self *sessionCapabilitiesResponse) bool {
+func sessionCanMeasureContext(self *apiv3.SessionCapabilitiesResponse) bool {
 	if self == nil || self.Capabilities == nil {
 		return false
 	}
-	c := self.Capabilities.byKey["odea/session.context.read"]
-	return c != nil && !c.absent && c.State.String() == "yes"
+	c, ok := self.Capabilities["odea/session.context.read"]
+	return ok && c.State == apiv3.CapabilityAnswerYes
 }
 
-// launchedLines: the sessions this one (or the lineage it succeeds) spawned
-// and that are still alive — action number, role, code, thread, since when,
-// last activity; the command to terminate them. Nothing when there are none:
-// `odea moi` stays short.
-func launchedLines(launchedList []launchedSessionInfo) string {
+func elapsedSecondsFromRFC3339(raw string) (int64, bool) {
+	if strings.TrimSpace(raw) == "" {
+		return 0, false
+	}
+	t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(raw))
+	if err != nil {
+		return 0, false
+	}
+	sec := int64(Now().Sub(t).Seconds())
+	if sec < 0 {
+		sec = 0
+	}
+	return sec, true
+}
+
+// launchedLinesWithRaw: the sessions this one (or the lineage it succeeds)
+// spawned and that are still alive — action number, role, code, thread, since
+// when, last activity; the command to terminate them. Nothing when there are
+// none: `odea whoami` stays short.
+func launchedLinesWithRaw(launchedList []apiv3.SessionLaunchedItem, rawLaunched json.RawMessage) string {
 	if len(launchedList) == 0 {
 		return ""
 	}
+	rawItems := rawJSONObjects(rawLaunched)
 	var b strings.Builder
 	fmt.Fprintf(&b, "\nsessions spawned, still alive (%d) — to terminate when their lot is delivered"+
 		": odea terminate --action <n>", len(launchedList))
-	for _, o := range launchedList {
-		l := "\n  #" + o.ActionID.String()
-		if hasRawValue(o.Role) {
-			var rStr laxString
-			if json.Unmarshal(o.Role, &rStr) == nil {
-				l += " \"" + OneLine(rStr.String(), 60) + "\""
-			}
+	for idx, o := range launchedList {
+		var rawItem json.RawMessage
+		if idx < len(rawItems) {
+			rawItem = rawItems[idx]
 		}
-		if c := o.Code.String(); c != "" {
+		l := "\n  #" + strconv.FormatInt(o.ActionID, 10)
+		if o.Role != nil {
+			l += " \"" + OneLine(*o.Role, 60) + "\""
+		}
+		if c := derefStr(o.Code); c != "" {
 			l += " (#" + c + ")"
 		}
-		if o.Thread != nil && !o.Thread.absent {
-			l += " · thread " + o.Thread.ID.String()
+		if o.Thread != nil {
+			l += " · thread " + strconv.FormatInt(o.Thread.ID, 10)
 		}
-		if d, ok := o.SinceS.Int64(); ok {
+		if d, ok := rawIntField(rawItem, "depuis_s"); ok {
+			l += " · spawned " + ago(d)
+		} else if d, ok := elapsedSecondsFromRFC3339(o.Since); ok {
 			l += " · spawned " + ago(d)
 		}
-		if !o.Declared {
+		declared := o.Declared
+		if !declared {
+			if legacyDec, ok := rawBoolField(rawItem, "declaree"); ok && legacyDec {
+				declared = true
+			}
+		}
+		if !declared {
 			l += " · not declared yet"
-		} else if a, ok := o.ActivityS.Int64(); ok {
+		} else if a, ok := rawIntField(rawItem, "activite_s"); ok {
+			l += " · active " + ago(a)
+		} else if a, ok := elapsedSecondsFromRFC3339(o.LastActivity); ok {
 			l += " · active " + ago(a)
 		}
 		b.WriteString(l)
@@ -206,28 +255,24 @@ var timingMeasure = 2500 * time.Millisecond
 var errMeasureTimeout = errors.New("measurement not received in time")
 
 // selfOf: what Odea knows of ITS session (GET /api/v3/sessions/{id}/capabilities,
-// the route of `odea contexte`) — its `mesures` view, its `lancees` —
+// the route of `odea context`) — its `metrics` view, its `launched` —
 // without ever waiting more than timingMeasure. A nil object: Odea did not
 // answer (err), or nothing to read.
-func (g *Operations) selfOf() (*sessionCapabilitiesResponse, json.RawMessage, error) {
+func (g *Operations) selfOf() (*apiv3.SessionCapabilitiesResponse, json.RawMessage, error) {
 	type rep struct {
-		m   *sessionCapabilitiesResponse
+		m   *apiv3.SessionCapabilitiesResponse
 		raw json.RawMessage
 		err error
 	}
 	c := make(chan rep, 1)
 	go func() {
-		var resp sessionCapabilitiesResponse
+		var resp apiv3.SessionCapabilitiesResponse
 		raw, err := g.getRuntime(fmt.Sprintf("/api/v3/sessions/%d/capabilities", g.sid), &resp)
 		if err != nil {
 			c <- rep{err: err}
 			return
 		}
-		var wrapper struct {
-			Metrics json.RawMessage `json:"metrics"`
-		}
-		_ = decodeRawJSON(raw, &wrapper)
-		c <- rep{m: &resp, raw: wrapper.Metrics}
+		c <- rep{m: &resp, raw: rawBytesOf(raw)}
 	}()
 	select {
 	case r := <-c:
@@ -243,11 +288,11 @@ func (g *Operations) selfOf() (*sessionCapabilitiesResponse, json.RawMessage, er
 // give it)". The contract held: a cumulative total is never compared to a
 // window, a failure says its reason. `err`: Odea did not answer (or not in
 // time) — said, never silent.
-func contextLine(m *sessionMetric, err error) string {
+func contextLine(m apiv3.SessionMetricsView, err error) string {
 	return contextLineFor(m, err, false)
 }
 
-func contextLineFor(m *sessionMetric, err error, canMeasure bool) string {
+func contextLineFor(m apiv3.SessionMetricsView, err error, canMeasure bool) string {
 	if err != nil {
 		return "context: unknown (Odea did not answer)"
 	}
@@ -255,51 +300,45 @@ func contextLineFor(m *sessionMetric, err error, canMeasure bool) string {
 	if canMeasure {
 		withoutMetric = "context: not measured yet (first reading pending)"
 	}
-	if m == nil || m.absent {
+	state, reason, nature, _, used, maxWin, pct, age, _, _, ok := metricFieldsOf(m)
+	if !ok {
 		return withoutMetric
 	}
-	if m.State.String() == "failed" {
-		reason := m.Reason.String()
+	if state == "failed" {
 		if reason == "" {
 			reason = "unknown reason"
 		}
 		return "context: measurement failed (" +
-			OneLine(reason, 80) + ")" + metricAge(m)
+			OneLine(reason, 80) + ")" + metricAge(age)
 	}
-	u, ok := m.ContextUsed.Int64()
-	if !ok {
+	if used == nil {
 		return withoutMetric
 	}
+	u := int64(*used)
 	var l string
-	mx, mxOk := m.ContextMax.Int64()
 	switch {
-	case m.Nature.String() == "cumulative":
+	case nature == "cumulative":
 		l = "context: " + CompactSize(u) + " (cumulative)"
-	case m.Percent != nil:
-		if p, ok := m.Percent.Float64(); ok {
-			l = "context: " + fmt.Sprintf("%.0f", p) + "%"
-		} else {
-			l = "context: %"
+	case pct != nil:
+		l = "context: " + strconv.Itoa(*pct) + "%"
+		if maxWin != nil {
+			l += " (" + CompactSize(u) + " / " + CompactSize(int64(*maxWin)) + ")"
 		}
-		if mxOk {
-			l += " (" + CompactSize(u) + " / " + CompactSize(mx) + ")"
-		}
-	case mxOk:
-		l = "context: " + CompactSize(u) + " / " + CompactSize(mx)
+	case maxWin != nil:
+		l = "context: " + CompactSize(u) + " / " + CompactSize(int64(*maxWin))
 	default:
 		l = "context: " + CompactSize(u) + " (window unknown)"
 	}
-	return l + metricAge(m)
+	return l + metricAge(age)
 }
 
 // metricAge: the age of the value when it is more than a few minutes old —
 // "· measured 12 min ago"; a fresh value does not say it.
-func metricAge(m *sessionMetric) string {
-	a, ok := m.AgeS.Int64()
-	if !ok || a < 300 {
+func metricAge(age *int) string {
+	if age == nil || *age < 300 {
 		return ""
 	}
-	return " · measured " + HumanDuration(a) + " ago"
+	return " · measured " + HumanDuration(int64(*age)) + " ago"
 }
 
 func (g *Operations) settle(body any, dst any) (any, error) {
@@ -382,11 +421,8 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 	}
 	text := strings.TrimRight(resp.Text, "\n")
 	if text == "" {
-		var fb struct {
-			Text laxString `json:"text"`
-		}
-		if decodeRawJSON(raw, &fb) == nil && fb.Text.String() != "" {
-			text = strings.TrimRight(fb.Text.String(), "\n")
+		if fb := rawStringField(raw, "text"); fb != "" {
+			text = strings.TrimRight(fb, "\n")
 		}
 	}
 	// the wake-up line comes from the connector, which knows whether it
@@ -404,19 +440,23 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 // text the connector served and pushed to Odea), then a line: when, by
 // which tool, its size against the tool's cap.
 func (g *Operations) servedSheet() (Output, error) {
-	var r servedWelcomeResponse
+	var r apiv3.SessionServedWelcomeResponse
 	raw, err := g.getRuntime(fmt.Sprintf("/api/v3/sessions/%d/served-welcome", g.sid), &r)
 	if err != nil {
 		return Output{}, err
 	}
 	ceiling := "cap unknown"
-	if p, ok := r.MaxCharacters.Int64(); ok && p > 0 {
-		ceiling = fmt.Sprintf("cap %d", p)
+	if r.MaxCharacters > 0 {
+		ceiling = fmt.Sprintf("cap %d", r.MaxCharacters)
 	}
-	line := fmt.Sprintf("served at %s by %s: %s char. / %s", HM(r.ServedAt.String()), r.Tool.String(),
-		r.Characters.String(), ceiling)
+	chars := ""
+	if _, hasChars := rawObjectField(raw, "characters"); hasChars {
+		chars = strconv.Itoa(r.Characters)
+	}
+	line := fmt.Sprintf("served at %s by %s: %s char. / %s", HM(r.ServedAt), r.Tool,
+		chars, ceiling)
 	if r.Short {
 		line += " — short sheet, for lack of room (odea welcome --full)"
 	}
-	return Output{Text: r.Body.String() + "\n" + line, Raw: raw}, nil
+	return Output{Text: r.Body + "\n" + line, Raw: raw}, nil
 }
