@@ -13,9 +13,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -67,13 +69,68 @@ func NewRefusal(code int, body map[string]any) *Refusal {
 	if body == nil {
 		body = map[string]any{}
 	}
-	r := &Refusal{Code: code, Body: body, PyBody: pyjson.New()}
-	if e, ok := body["error"]; ok && pyjson.Truthy(e) {
-		r.ErrorName = pyjson.Str(e)
-	} else {
-		r.ErrorName = "http_" + strconv.Itoa(code)
+	return &Refusal{
+		Code:      code,
+		Body:      body,
+		ErrorName: refusalErrorName(code, body["error"]),
+		PyBody:    pyjson.New(),
 	}
-	return r
+}
+
+func refusalErrorName(code int, e any) string {
+	if e == nil {
+		return "http_" + strconv.Itoa(code)
+	}
+	switch x := e.(type) {
+	case string:
+		if x != "" {
+			return x
+		}
+	case bool:
+		if x {
+			return "True"
+		}
+	case int:
+		if x != 0 {
+			return strconv.Itoa(x)
+		}
+	case int64:
+		if x != 0 {
+			return strconv.FormatInt(x, 10)
+		}
+	case float64:
+		if s := formatFloatErrorName(x); s != "" {
+			return s
+		}
+	case json.Number:
+		if f, err := x.Float64(); err != nil || f != 0 {
+			return string(x)
+		}
+	default:
+		rv := reflect.ValueOf(e)
+		if (rv.Kind() == reflect.Slice || rv.Kind() == reflect.Map) && rv.Len() == 0 {
+			return "http_" + strconv.Itoa(code)
+		}
+		return fmt.Sprint(x)
+	}
+	return "http_" + strconv.Itoa(code)
+}
+
+func formatFloatErrorName(x float64) string {
+	switch {
+	case x == 0:
+		return ""
+	case math.IsNaN(x):
+		return "nan"
+	case math.IsInf(x, 1):
+		return "inf"
+	case math.IsInf(x, -1):
+		return "-inf"
+	case x == math.Trunc(x) && math.Abs(x) < 1e16:
+		return strconv.FormatFloat(x, 'f', 1, 64)
+	default:
+		return strconv.FormatFloat(x, 'g', -1, 64)
+	}
 }
 
 // DecodeRefusal decodes an HTTP error response into a *Refusal. It attempts a

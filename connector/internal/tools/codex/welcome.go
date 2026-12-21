@@ -104,7 +104,10 @@ func (c *Codex) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	if !ok {
 		return quietTime(fmt.Sprintf("unexpected response from %s on declaration.", a.AgoraAddress()))
 	}
-	identity := a.IdentityLine(ident, sid, code, role)
+	identStr := func(k string) string { v, _ := ident.Get(k).(string); return v }
+	identity := a.IdentityLine(contract.WelcomeIdentity{
+		Machine: identStr("machine"), Repo: identStr("repo"), AgentType: identStr("agent_type"), Handle: identStr("handle"), Name: name,
+	}, sid, code, role)
 
 	var sheet string
 	received := false

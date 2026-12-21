@@ -164,7 +164,7 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 		sheet = fmt.Sprintf("Resumed (%s) — welcome sheet omitted (served at startup "+
 			"only): GET /api/v3/sessions/%d/welcome.", source, sid)
 	}
-	identity := a.IdentityLine(ident, sid, code, role)
+	identity := a.IdentityLine(zcodeWelcomeIdentity(ident.Get, name), sid, code, role)
 	if !received {
 		before = append([]string{identity}, before...)
 	}
@@ -218,6 +218,17 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	lines = append(lines, watchLineText)
 	output, short := a.BoundWelcome("zcode", source, sid, identity, before, sheet, lines)
 	return contract.RenderedWelcome{Code: 0, Output: output, SessionID: sid, WithSessionID: true, Served: served, Short: short}
+}
+
+func zcodeWelcomeIdentity(get func(string) any, name string) contract.WelcomeIdentity {
+	str := func(k string) string { v, _ := get(k).(string); return v }
+	return contract.WelcomeIdentity{
+		Machine:   str("machine"),
+		Repo:      str("repo"),
+		AgentType: str("agent_type"),
+		Handle:    str("handle"),
+		Name:      name,
+	}
 }
 
 type decodedZCodeDeclare struct {

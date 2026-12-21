@@ -67,8 +67,8 @@ func (a trialWelcomeContext) Do(method, path string, body any, _ time.Duration, 
 	}
 	return pyjson.New(), nil
 }
-func (trialWelcomeContext) IdentityLine(ident *pyjson.Object, sid int64, code, role string) string {
-	return fmt.Sprintf("identité %s (session %d)", pyjson.Str(ident.Get("name")), sid)
+func (trialWelcomeContext) IdentityLine(ident contract.WelcomeIdentity, sid int64, code, role string) string {
+	return fmt.Sprintf("identité %s (session %d)", ident.Name, sid)
 }
 
 // WelcomeSheetPath: the form of `delivery.WelcomeSheetPath` (which this package does not

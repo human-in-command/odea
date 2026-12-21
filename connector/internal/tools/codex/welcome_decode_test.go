@@ -24,8 +24,8 @@ func (a codexTrialWelcomeContext) Do(string, string, any, time.Duration, int64) 
 func (codexTrialWelcomeContext) WelcomeSheetPath(sid int64, source string) string {
 	return "/api/v3/sessions/80/welcome"
 }
-func (codexTrialWelcomeContext) IdentityLine(ident *pyjson.Object, sid int64, code, role string) string {
-	return "identity " + pyjson.Str(ident.Get("name"))
+func (codexTrialWelcomeContext) IdentityLine(ident contract.WelcomeIdentity, sid int64, code, role string) string {
+	return "identity " + ident.Name
 }
 func (codexTrialWelcomeContext) Record(string) {}
 func (codexTrialWelcomeContext) ValidateSignal(sig contract.Signal) (contract.Signal, error) {

@@ -123,7 +123,7 @@ type DirEntry struct {
 }
 
 // Tree: the result of Browse (odea/host.fs.browse), named rather than
-// set by hand in a `*pyjson.Object`; the edge (`connector`) serializes it.
+// built as an untyped JSON object; the edge (`connector`) serializes it.
 // Path "": the roots (no current folder); Parent "": none (already at a
 // root, or at the roots). ToApprove only makes sense if WithToApprove (an
 // approval judge was given to Browse AND there is a current folder;

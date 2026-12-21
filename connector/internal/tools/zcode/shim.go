@@ -145,9 +145,8 @@ func repoAllowed(repo, cwd string, pid int, env map[string]string, svc contract.
 // adds to the service (it replaces the "zcode" name hardcoded in
 // `cmd/agora/connecteur.go`, which now iterates generically over all tools).
 func (*ZCode) Signals(v contract.RepositoryChecker, _ []contract.Tool) map[string]contract.SignalFunc {
-	f := RepositorySignal(v)
 	return map[string]contract.SignalFunc{
-		contract.SignalZCodeRepository: func(raw any, pid int, aPID bool) (*pyjson.Object, error) { return f(raw, pid, aPID), nil },
+		contract.SignalZCodeRepository: RepositorySignal(v),
 	}
 }
 
@@ -156,20 +155,26 @@ func (*ZCode) Signals(v contract.RepositoryChecker, _ []contract.Tool) map[strin
 // "zcode_repository" signal the hook shim asks the service for — is the conversation's
 // repository allowed? `v`: the connector (its RepositoryAllowed method is enough).
 // Called by Signals, above (contract.ExtraSignals).
-func RepositorySignal(v contract.RepositoryChecker) func(any, int, bool) *pyjson.Object {
-	return func(raw any, _ int, _ bool) *pyjson.Object {
-		m, _ := raw.(map[string]any)
-		repo, _ := m["repository"].(string)
-		cwd, _ := m["cwd"].(string)
-		allowed, known := v.RepositoryAllowed("zcode", repo, cwd)
+func RepositorySignal(v contract.RepositoryChecker) contract.SignalFunc {
+	return func(req contract.SignalRequest) (contract.SignalReply, error) {
+		allowed, known := v.RepositoryAllowed("zcode", req.Signal.Repository, req.Signal.Cwd)
 		if !known {
-			return pyjson.O("code", 0, "output", "", "allowed", nil, "reason", "connector does not have a project list for ZCode yet")
+			return contract.SignalReply{
+				Code:           0,
+				IncludeAllowed: true,
+				Reason:         "connector does not have a project list for ZCode yet",
+			}, nil
 		}
 		reason := "ZCode project on this machine"
 		if !allowed {
 			reason = "outside ZCode projects on this machine (confirmed roots in the Machines view)"
 		}
-		return pyjson.O("code", 0, "output", "", "allowed", allowed, "reason", reason)
+		return contract.SignalReply{
+			Code:           0,
+			Allowed:        &allowed,
+			IncludeAllowed: true,
+			Reason:         reason,
+		}, nil
 	}
 }
 

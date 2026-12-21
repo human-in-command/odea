@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"io"
 	"time"
-
-	"odea/connector/internal/pyjson"
 )
 
 // Means: by what and with which reliability a held capability is held.
@@ -65,10 +63,31 @@ type RepositoryChecker interface {
 	RepositoryAllowed(tool, repo, cwd string) (allowed, known bool)
 }
 
-// SignalFunc: the shape of a hook shim signal the service processes (that of
-// `operations.Signal`, taken here without importing `operations` — `contract` is
-// below it in the import chain).
-type SignalFunc func(signal any, pid int, aPID bool) (*pyjson.Object, error)
+// SignalRequest is the typed input passed to a tool's SignalFunc.
+type SignalRequest struct {
+	Signal  Signal
+	PeerPID int
+	HasPID  bool
+}
+
+// SignalReply is the typed response returned by a tool's SignalFunc.
+type SignalReply struct {
+	Code           int
+	Output         string
+	Allowed        *bool
+	IncludeAllowed bool
+	Reason         string
+	Subagent       *bool
+	Messages       string
+	WithMessages   bool
+	Hand           string
+	WithHand       bool
+}
+
+// SignalFunc: the shape of a hook shim signal the service processes (adapted
+// at the edge to `operations.Signal` without importing `operations` —
+// `contract` is below it in the import chain).
+type SignalFunc func(req SignalRequest) (SignalReply, error)
 
 // ExtraSignals: optional, the signals the tool itself adds to the
 // machine's service (ZCode: "zcode_depot", which its hook shim asks to know

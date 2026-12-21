@@ -158,22 +158,43 @@ func DeclarationBody(sig contract.Signal, repo string, system contract.System, o
 	return body
 }
 
+// welcomeIdentityFromObject extracts typed WelcomeIdentity fields from an
+// untyped *pyjson.Object declaration payload.
+func welcomeIdentityFromObject(ident *pyjson.Object) contract.WelcomeIdentity {
+	if ident == nil {
+		return contract.WelcomeIdentity{}
+	}
+	str := func(k string) string {
+		s, _ := ident.Get(k).(string)
+		return s
+	}
+	return contract.WelcomeIdentity{
+		Machine:   str("machine"),
+		Repo:      str("repo"),
+		AgentType: str("agent_type"),
+		Handle:    str("handle"),
+		Name:      str("name"),
+	}
+}
+
 // IdentityLine follows `ligne_identite`. The displayed label of the tool
 // ("Claude Code", "ZCode"…) comes from its adapter (Label()), looked up in
 // the welcome's registry; "?" or the raw name if unknown locally (for
 // example the identity comes from Odea, not from this machine).
-func (a *Welcome) IdentityLine(ident *pyjson.Object, sid int64, code, role string) string {
-	repo := pyjson.Str(pyjson.Or(ident.Get("repo"), "none"))
-	at := ident.Get("agent_type")
-	tool := pyjson.Str(pyjson.Or(at, "?"))
-	if at != nil {
-		if o := a.tool(pyjson.Str(at)); o != nil {
-			tool = o.Label()
-		}
+func (a *Welcome) IdentityLine(ident contract.WelcomeIdentity, sid int64, code, role string) string {
+	repo := ident.Repo
+	if repo == "" {
+		repo = "none"
 	}
-	handle := "?"
-	if ident.Has("handle") {
-		handle = pyjson.Str(ident.Get("handle"))
+	tool := ident.AgentType
+	if tool == "" {
+		tool = "?"
+	} else if o := a.tool(ident.AgentType); o != nil {
+		tool = o.Label()
+	}
+	handle := ident.Handle
+	if handle == "" {
+		handle = "?"
 	}
 	var sess, end string
 	if code != "" {
@@ -185,9 +206,9 @@ func (a *Welcome) IdentityLine(ident *pyjson.Object, sid int64, code, role strin
 	} else {
 		sess, end = fmt.Sprintf("session #%d", sid), " (handle "+handle+")"
 	}
-	machine := "?"
-	if ident.Has("machine") {
-		machine = pyjson.Str(ident.Get("machine"))
+	machine := ident.Machine
+	if machine == "" {
+		machine = "?"
 	}
 	if repo == "aucun" || repo == "none" {
 		repo = "no repository"

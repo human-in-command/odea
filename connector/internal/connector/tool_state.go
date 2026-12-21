@@ -143,7 +143,7 @@ func ToolLines(view []any, terminal func(exe string) string) []string {
 		} else {
 			out = append(out, "  "+capabilityLine("spawn", launch, tool), "  "+capabilityLine("terminate", finish, tool))
 		}
-		if comp := pyjson.Obj(o.Get("compatibility")); comp != nil {
+		if comp := compatibilityFromAny(o.Get("compatibility")); comp != nil {
 			ver := ""
 			if v := o.Get("version"); pyjson.Truthy(v) {
 				ver = pyjson.Str(v)
@@ -169,16 +169,40 @@ func ToolLines(view []any, terminal func(exe string) string) []string {
 // when an installed tool version falls outside its adapter's tested SemVer
 // range or cannot be parsed against it. Returns "" when supported or when no
 // range is declared.
-func compatibilityWarning(comp *pyjson.Object, version string) string {
-	var status toolcompat.Status
-	if v := comp.Get("status"); pyjson.Truthy(v) {
-		status = toolcompat.Status(pyjson.Str(v))
+func compatibilityFromAny(v any) *contract.Compatibility {
+	if c, ok := v.(*contract.Compatibility); ok {
+		return c
 	}
-	bounds := formatTestedRange(pyjson.Obj(comp.Get("tested_range")))
+	o := pyjson.Obj(v)
+	if o == nil {
+		return nil
+	}
+	str := func(obj *pyjson.Object, k string) string {
+		if obj == nil {
+			return ""
+		}
+		s, _ := obj.Get(k).(string)
+		return s
+	}
+	tr := pyjson.Obj(o.Get("tested_range"))
+	return &contract.Compatibility{
+		Status: toolcompat.Status(str(o, "status")),
+		TestedRange: contract.TestedRangePayload{
+			Min: str(tr, "min"),
+			Max: str(tr, "max"),
+		},
+	}
+}
+
+func compatibilityWarning(comp *contract.Compatibility, version string) string {
+	if comp == nil {
+		return ""
+	}
+	bounds := formatTestedRange(comp.TestedRange)
 	if bounds == "" {
 		return ""
 	}
-	switch status {
+	switch comp.Status {
 	case toolcompat.StatusBelowMin:
 		return fmt.Sprintf("warning: version %s is below tested range (%s) — execution is not blocked", version, bounds)
 	case toolcompat.StatusAboveMax:
@@ -193,24 +217,14 @@ func compatibilityWarning(comp *pyjson.Object, version string) string {
 	}
 }
 
-func formatTestedRange(r *pyjson.Object) string {
-	if r == nil {
-		return ""
-	}
-	var minV, maxV string
-	if v := r.Get("min"); pyjson.Truthy(v) {
-		minV = pyjson.Str(v)
-	}
-	if v := r.Get("max"); pyjson.Truthy(v) {
-		maxV = pyjson.Str(v)
-	}
+func formatTestedRange(r contract.TestedRangePayload) string {
 	switch {
-	case minV != "" && maxV != "":
-		return minV + ".." + maxV
-	case minV != "":
-		return ">=" + minV
-	case maxV != "":
-		return "<=" + maxV
+	case r.Min != "" && r.Max != "":
+		return r.Min + ".." + r.Max
+	case r.Min != "":
+		return ">=" + r.Min
+	case r.Max != "":
+		return "<=" + r.Max
 	default:
 		return ""
 	}

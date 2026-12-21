@@ -185,3 +185,28 @@ func TestDecodeRefusalTolerant(t *testing.T) {
 		}
 	})
 }
+
+func TestNewRefusalErrorNameAndFields(t *testing.T) {
+	cases := []struct {
+		name string
+		code int
+		body map[string]any
+		want string
+	}{
+		{name: "nil body", code: 502, body: nil, want: "http_502"},
+		{name: "empty error string", code: 400, body: map[string]any{"error": ""}, want: "http_400"},
+		{name: "string error", code: 403, body: map[string]any{"error": "forbidden", "why": "denied", "what_to_do": "check token"}, want: "forbidden"},
+		{name: "numeric float error", code: 422, body: map[string]any{"error": float64(42)}, want: "42.0"},
+		{name: "zero float error", code: 422, body: map[string]any{"error": float64(0)}, want: "http_422"},
+		{name: "false bool error", code: 422, body: map[string]any{"error": false}, want: "http_422"},
+		{name: "true bool error", code: 422, body: map[string]any{"error": true}, want: "True"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := NewRefusal(tc.code, tc.body)
+			if r.ErrorName != tc.want {
+				t.Fatalf("ErrorName = %q, want %q", r.ErrorName, tc.want)
+			}
+		})
+	}
+}
