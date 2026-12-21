@@ -18,6 +18,7 @@ import { $, api, clear, errorBox, h } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel, unfilteredPath } from '../core/context-filter-pure.js';
 import { refreshSpaces } from '../core/context-filter.js';
+import { currentSpaces } from '../core/context-filter.js';
 import {
   cardHeading,
   cardMachines,
@@ -229,13 +230,12 @@ async function setContextTags(repo, clickedKey) {
       inList.all_spaces = nextAll;
     }
     setFeedback('');
-    // Refresh space counts in the background without optimistic state.
-    api('GET', unfilteredPath('/api/v3/ui/spaces')).then((res) => {
-      if (res && Array.isArray(res.items)) {
-        spacesList = res.items;
-        render();
-      }
-    }).catch(() => {});
+    // Refresh header spaces and local counts from the server without optimistic state.
+    await refreshSpaces();
+    const refreshed = currentSpaces();
+    if (Array.isArray(refreshed) && refreshed.length) {
+      spacesList = refreshed;
+    }
   } catch (e) {
     setFeedback((e.body && e.body.why) || e.message, 'bad');
   }
