@@ -4,12 +4,12 @@ package installation
 // never the machine's cli-config.json.
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 const fakeSecret = "jeton-factice-593"
@@ -62,22 +62,23 @@ func TestCLIPermission(t *testing.T) {
 	if keys := root.Keys(); keys[0] != "authInfo" || keys[1] != "approvalMode" || keys[2] != "permissions" || keys[3] != "version" {
 		t.Fatalf("ordre des champs : %v", keys)
 	}
-	perm := pyjson.Obj(root.Get("permissions"))
+	perm := decodeOrderedObject(t, root.Get("permissions"))
 	if pc := perm.Keys(); pc[0] != "deny" || pc[1] != "allow" {
 		t.Fatalf("ordre dans permissions : %v", pc)
 	}
-	allow := pyjson.List(perm.Get("allow"))
-	if len(allow) != 4 || allow[0] != "Shell(ls)" || allow[3] != agoraShellPermission {
+	allow := decodeRawList(t, perm.Get("allow"))
+	if len(allow) != 4 || mustDecodeString(t, allow[0]) != "Shell(ls)" || mustDecodeString(t, allow[3]) != agoraShellPermission {
 		t.Fatalf("allow : %v", allow)
 	}
-	if pyjson.Obj(allow[1]) == nil || pyjson.Obj(allow[1]).Get("commande") != "x" {
+	cmdEntry := decodeOrderedObject(t, allow[1])
+	if mustDecodeString(t, cmdEntry.Get("commande")) != "x" {
 		t.Fatal("entrée non texte perdue")
 	}
-	auth := pyjson.Dumps(root.Get("authInfo"), -1)
+	auth := compactJSON(t, root.Get("authInfo"))
 	if !strings.Contains(auth, fakeSecret) || !strings.Contains(auth, "9007199254740993") {
 		t.Fatalf("authInfo modifié : %s", auth)
 	}
-	if pyjson.Dumps(perm.Get("deny"), -1) != `["Shell(rm)"]` || root.Get("approvalMode") != "allowlist" || pyjson.Dumps(root.Get("version"), -1) != "1" {
+	if compactJSON(t, perm.Get("deny")) != `["Shell(rm)"]` || mustDecodeString(t, root.Get("approvalMode")) != "allowlist" || compactJSON(t, root.Get("version")) != "1" {
 		t.Fatal("un autre champ a changé")
 	}
 	if n := backupCount(t, saved); n != 1 {
@@ -134,14 +135,14 @@ func TestCLIPermission(t *testing.T) {
 		t.Fatalf("ligne : %s", lr)
 	}
 	root = loadConfig(t, path)
-	allow = pyjson.List(pyjson.Obj(root.Get("permissions")).Get("allow"))
-	if len(allow) != 3 || allow[0] != "Shell(ls)" || allow[2] != "Shell(agora-autre)" {
+	allow = decodeRawList(t, decodeOrderedObject(t, root.Get("permissions")).Get("allow"))
+	if len(allow) != 3 || mustDecodeString(t, allow[0]) != "Shell(ls)" || mustDecodeString(t, allow[2]) != "Shell(agora-autre)" {
 		t.Fatalf("après retrait : %v", allow)
 	}
-	if pyjson.Dumps(root.Get("authInfo"), -1) != pyjson.Dumps(secretAuthInfo(t), -1) {
+	if compactJSON(t, root.Get("authInfo")) != compactJSON(t, secretAuthInfo(t)) {
 		t.Fatal("authInfo changé au retrait")
 	}
-	if root.Keys()[0] != "authInfo" || pyjson.Dumps(root.Get("version"), -1) != "1" {
+	if root.Keys()[0] != "authInfo" || compactJSON(t, root.Get("version")) != "1" {
 		t.Fatal("ordre ou version perdu au retrait")
 	}
 	if st, _ := os.Stat(path); st.Mode().Perm() != 0o640 {
@@ -163,8 +164,8 @@ func TestCLIPermission(t *testing.T) {
 	if _, err := RemoveCLIPermission(path, saved); err != nil {
 		t.Fatal(err)
 	}
-	allow = pyjson.List(pyjson.Obj(loadConfig(t, path).Get("permissions")).Get("allow"))
-	if len(allow) != 1 || allow[0] != "Shell(ls)" {
+	allow = decodeRawList(t, decodeOrderedObject(t, loadConfig(t, path).Get("permissions")).Get("allow"))
+	if len(allow) != 1 || mustDecodeString(t, allow[0]) != "Shell(ls)" {
 		t.Fatalf("doublons : %v", allow)
 	}
 }
@@ -196,8 +197,8 @@ func TestCLIPermissionCreationAndRefusal(t *testing.T) {
 	if root.Len() != 1 || !root.Has("permissions") {
 		t.Fatalf("fichier créé : %v", root.Keys())
 	}
-	allow := pyjson.List(pyjson.Obj(root.Get("permissions")).Get("allow"))
-	if len(allow) != 1 || allow[0] != agoraShellPermission {
+	allow := decodeRawList(t, decodeOrderedObject(t, root.Get("permissions")).Get("allow"))
+	if len(allow) != 1 || mustDecodeString(t, allow[0]) != agoraShellPermission {
 		t.Fatalf("allow créé : %v", allow)
 	}
 	if _, err := MergeCLIPermission(path, saved); err != nil {
@@ -208,7 +209,7 @@ func TestCLIPermissionCreationAndRefusal(t *testing.T) {
 	if _, err := RemoveCLIPermission(path, saved); err != nil {
 		t.Fatal(err)
 	}
-	allow = pyjson.List(pyjson.Obj(loadConfig(t, path).Get("permissions")).Get("allow"))
+	allow = decodeRawList(t, decodeOrderedObject(t, loadConfig(t, path).Get("permissions")).Get("allow"))
 	if len(allow) != 0 {
 		t.Fatalf("allow après retrait total : %v", allow)
 	}
@@ -282,13 +283,49 @@ func readRaw(t *testing.T, path string) string {
 	return string(b)
 }
 
-func loadConfig(t *testing.T, path string) *pyjson.Object {
+func loadConfig(t *testing.T, path string) *orderedObject {
 	t.Helper()
-	v, err := pyjson.Load([]byte(readRaw(t, path)))
-	if err != nil {
+	obj := newOrderedObject()
+	if err := json.Unmarshal([]byte(readRaw(t, path)), obj); err != nil {
 		t.Fatal(err)
 	}
-	return pyjson.Obj(v)
+	return obj
+}
+
+func decodeOrderedObject(t *testing.T, raw json.RawMessage) *orderedObject {
+	t.Helper()
+	obj := newOrderedObject()
+	if err := json.Unmarshal(raw, obj); err != nil {
+		t.Fatal(err)
+	}
+	return obj
+}
+
+func decodeRawList(t *testing.T, raw json.RawMessage) []json.RawMessage {
+	t.Helper()
+	var list []json.RawMessage
+	if err := json.Unmarshal(raw, &list); err != nil {
+		t.Fatal(err)
+	}
+	return list
+}
+
+func mustDecodeString(t *testing.T, raw json.RawMessage) string {
+	t.Helper()
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func compactJSON(t *testing.T, raw json.RawMessage) string {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := json.Compact(&buf, raw); err != nil {
+		t.Fatal(err)
+	}
+	return buf.String()
 }
 
 func backupCount(t *testing.T, dir string) int {
@@ -309,11 +346,11 @@ func firstBackup(t *testing.T, dir string) string {
 	return filepath.Join(dir, l[0].Name())
 }
 
-func secretAuthInfo(t *testing.T) any {
+func secretAuthInfo(t *testing.T) json.RawMessage {
 	t.Helper()
-	v, err := pyjson.Load([]byte(configWithSecret))
-	if err != nil {
+	obj := newOrderedObject()
+	if err := json.Unmarshal([]byte(configWithSecret), obj); err != nil {
 		t.Fatal(err)
 	}
-	return pyjson.Obj(v).Get("authInfo")
+	return obj.Get("authInfo")
 }
