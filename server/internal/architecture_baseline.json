@@ -18,7 +18,7 @@
     "server/internal/app/worker_service.go": 0
   },
   "app_ports_assertions_total": 0,
-  "connector_pyjson_total": 129,
+  "connector_pyjson_total": 127,
   "connector_pyjson_uses": {
     "connector/cmd/odea/connector.go": 0,
     "connector/cmd/odea/connector_service.go": 17,
@@ -71,7 +71,7 @@
     "connector/internal/installation/enroll.go": 0,
     "connector/internal/installation/install.go": 0,
     "connector/internal/local/identification.go": 0,
-    "connector/internal/local/server.go": 2,
+    "connector/internal/local/server.go": 0,
     "connector/internal/machine/system.go": 2,
     "connector/internal/operations/attachments.go": 0,
     "connector/internal/operations/audience.go": 6,
@@ -132,7 +132,7 @@
     "connector/internal/installation/uninstall.go": 0,
     "connector/internal/installation/verification.go": 0,
     "connector/internal/local/local.go": 1,
-    "connector/internal/local/server.go": 2,
+    "connector/internal/local/server.go": 0,
     "connector/internal/mcpconf/files.go": 2,
     "connector/internal/mcpconf/mcpconf.go": 1,
     "connector/internal/mcpconf/translate.go": 8,
@@ -179,7 +179,7 @@
     "connector/internal/tools/zcode/turns.go": 1,
     "connector/internal/v3fake/v3fake.go": 9
   },
-  "connector_untyped_maps_total": 126,
+  "connector_untyped_maps_total": 124,
   "flat_app_files": 96,
   "flat_httpapi_files": 104,
   "flat_ports_files": 42,
