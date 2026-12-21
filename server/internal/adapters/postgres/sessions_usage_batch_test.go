@@ -102,7 +102,7 @@ func TestUsageWindowBundleMatchesLegacyAndBoundsQueries(t *testing.T) {
 	legacyQueries := legacyCounter.Count()
 
 	bundleCtx, bundleCounter := dbtrace.WithCounter(ctx)
-	bundle, err := repo.LoadUsageWindowBundle(bundleCtx, userID, since, until, stepSec, maxBar)
+	bundle, err := repo.LoadUsageWindowBundle(bundleCtx, userID, since, until, stepSec, maxBar, true)
 	if err != nil {
 		t.Fatalf("LoadUsageWindowBundle: %v", err)
 	}

@@ -22,6 +22,10 @@ func TestParseActionLaunchLevel(t *testing.T) {
 		{name: "unknown level and zero rank", raw: `{"level":"unknown","rank":0}`, want: ""},
 		{name: "unknown level falls through to rank", raw: `{"level":"unknown","rank":20}`, want: "standard"},
 		{name: "rank between tiers names no level", raw: `{"rank":25}`, want: ""},
+		{name: "sql projection with level and rank only", raw: `{"rank":30,"level":"advanced"}`, want: "advanced"},
+		{name: "sql projection rank only after jsonb_strip_nulls", raw: `{"rank":40}`, want: "expert"},
+		{name: "sql projection level only after jsonb_strip_nulls", raw: `{"level":"expert"}`, want: "expert"},
+		{name: "sql projection empty object after jsonb_strip_nulls", raw: `{}`, want: ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

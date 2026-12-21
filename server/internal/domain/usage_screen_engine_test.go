@@ -715,3 +715,76 @@ func TestUsageQuotaReserveReadsTheRunningOrPreviousCycle(t *testing.T) {
 		t.Fatalf("no activity = %+v, want measured zeros", rz)
 	}
 }
+
+func TestBuildUsageScreenFilterOptionsPreFacetAndNonNil(t *testing.T) {
+	t.Parallel()
+
+	win := ParseUsageWindow("1h")
+	since := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	until := since.Add(win.Span)
+
+	empty := BuildUsageScreen(win, UsageQueryFilters{
+		Window: apiv3.UsageWindow1h, Since: since, Until: until,
+		Metric: apiv3.UsageMetricCalls, GroupBy: apiv3.UsageGroupByLevel,
+	}, nil, nil)
+	if empty.FilterOptions.Accounts == nil || empty.FilterOptions.Projects == nil || empty.FilterOptions.Tools == nil {
+		t.Fatalf("empty FilterOptions slices must be non-nil: %+v", empty.FilterOptions)
+	}
+	if len(empty.FilterOptions.Accounts) != 0 || len(empty.FilterOptions.Projects) != 0 || len(empty.FilterOptions.Tools) != 0 {
+		t.Fatalf("expected empty FilterOptions, got %+v", empty.FilterOptions)
+	}
+
+	acc1 := int64(10)
+	acc2 := int64(20)
+	acc3 := int64(30)
+	inputs := []UsageScreenSessionInput{
+		{
+			ID: 1, Tool: "Claude", Repository: "zeta", ToolAccountID: &acc1, AccountLabel: "Work Claude", Provider: "anthropic",
+			BillingTier: tierp(apiv3.BillingTierPaid), Level: lvlp(apiv3.CognitiveLevelExpert),
+			Samples: []UsageMinuteSample{{Bar: 2, Input: 100}},
+		},
+		{
+			ID: 2, Tool: "gemini", Repository: " alpha ", ToolAccountID: &acc2, AccountLabel: "", Provider: "google",
+			BillingTier: tierp(apiv3.BillingTierFree), Level: lvlp(apiv3.CognitiveLevelStandard),
+			Samples: []UsageMinuteSample{{Bar: 10, Input: 200}},
+		},
+		{
+			ID: 3, Tool: "codex", Repository: "alpha", ToolAccountID: &acc3, AccountLabel: "", Provider: "",
+			BillingTier: tierp(apiv3.BillingTierLocal), Level: lvlp(apiv3.CognitiveLevelBasic),
+			Samples: []UsageMinuteSample{{Bar: 10, Input: 300}},
+		},
+	}
+
+	// Narrow to a single session via facet filters and a slice excluding the others.
+	sliceFrom := since.Add(4 * time.Minute)
+	sliceTo := since.Add(6 * time.Minute)
+	res := BuildUsageScreen(win, UsageQueryFilters{
+		Window: apiv3.UsageWindow1h, Since: since, Until: until,
+		SliceFrom: &sliceFrom, SliceTo: &sliceTo,
+		BillingTier: tierp(apiv3.BillingTierPaid), Tool: strp("claude"), Project: strp("zeta"),
+		Metric: apiv3.UsageMetricCalls, GroupBy: apiv3.UsageGroupByLevel,
+	}, inputs, nil)
+
+	if len(res.Sessions) != 1 || res.Sessions[0].Item.ID != 1 {
+		t.Fatalf("expected only session 1 after filters, got %+v", res.Sessions)
+	}
+	wantAccounts := []apiv3.UsageFilterAccountOption{
+		{ID: 30, Label: "#30"},
+		{ID: 20, Label: "google"},
+		{ID: 10, Label: "Work Claude"},
+	}
+	if len(res.FilterOptions.Accounts) != len(wantAccounts) {
+		t.Fatalf("FilterOptions.Accounts = %+v, want %+v", res.FilterOptions.Accounts, wantAccounts)
+	}
+	for i := range wantAccounts {
+		if res.FilterOptions.Accounts[i] != wantAccounts[i] {
+			t.Fatalf("FilterOptions.Accounts[%d] = %+v, want %+v", i, res.FilterOptions.Accounts[i], wantAccounts[i])
+		}
+	}
+	if len(res.FilterOptions.Projects) != 2 || res.FilterOptions.Projects[0] != "alpha" || res.FilterOptions.Projects[1] != "zeta" {
+		t.Fatalf("FilterOptions.Projects = %+v, want [alpha zeta]", res.FilterOptions.Projects)
+	}
+	if len(res.FilterOptions.Tools) != 3 || res.FilterOptions.Tools[0] != "claude" || res.FilterOptions.Tools[1] != "codex" || res.FilterOptions.Tools[2] != "gemini" {
+		t.Fatalf("FilterOptions.Tools = %+v, want [claude codex gemini]", res.FilterOptions.Tools)
+	}
+}

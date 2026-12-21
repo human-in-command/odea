@@ -255,6 +255,13 @@ func (h *Handler) resolveInitialUsageSpaces(
 	return out, checked
 }
 
+type usageViewOptions struct {
+	IncludeSubscriptions bool
+	IncludeCacheMinutes  bool
+	IncludeMessageCounts bool
+	IncludeLineage       bool
+}
+
 func (h *Handler) computeUsageView(
 	ctx context.Context,
 	actor domain.Actor,
@@ -262,7 +269,7 @@ func (h *Handler) computeUsageView(
 	win domain.UsageWindow,
 	filters domain.UsageQueryFilters,
 	now time.Time,
-	includeSubscriptions bool,
+	opts usageViewOptions,
 	timer *httpx.StageTimer,
 ) usageComputedView {
 	view := usageComputedView{
@@ -274,7 +281,11 @@ func (h *Handler) computeUsageView(
 	if h.deps.Sessions == nil {
 		view.loadErr = errors.New("usage snapshot unavailable: sessions service not configured")
 	} else {
-		snap, subData, err := h.deps.Sessions.GetUIUsageViewData(ctx, actor.UserID, filters.Since, filters.Until, win, now, includeSubscriptions)
+		snap, subData, err := h.deps.Sessions.GetUIUsageViewData(ctx, actor.UserID, filters.Since, filters.Until, win, now, sessionapp.UIUsageViewOptions{
+			IncludeSubscriptions: opts.IncludeSubscriptions,
+			IncludeCacheMinutes:  opts.IncludeCacheMinutes,
+			IncludeMessageCounts: opts.IncludeMessageCounts,
+		})
 		timer.Mark("snapshot")
 		if err != nil {
 			view.loadErr = fmt.Errorf("load usage snapshot: %w", err)
@@ -310,8 +321,10 @@ func (h *Handler) computeUsageView(
 		hs := domain.BuildUsageHandoffs(usageHandoffInputs(view.snap.Handoffs), filters.Since, filters.Until)
 		view.handoffs = &hs
 	}
-	h.attachUsageLineage(ctx, actor, contextMode, &view)
-	timer.Mark("lineage")
+	if opts.IncludeLineage {
+		h.attachUsageLineage(ctx, actor, contextMode, &view)
+		timer.Mark("lineage")
+	}
 	if view.loadErr == nil {
 		items := make([]apiv3.UsageSessionItem, 0, len(view.screen.Sessions))
 		for _, sess := range view.screen.Sessions {
@@ -440,7 +453,12 @@ func (h *Handler) handleUsage(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	view := h.computeUsageView(r.Context(), actor, contextMode, win, filters, now, actor.Kind != domain.ActorSession, timer)
+	view := h.computeUsageView(r.Context(), actor, contextMode, win, filters, now, usageViewOptions{
+		IncludeSubscriptions: actor.Kind != domain.ActorSession,
+		IncludeCacheMinutes:  false,
+		IncludeMessageCounts: false,
+		IncludeLineage:       true,
+	}, timer)
 	if view.loadErr != nil {
 		httpx.WriteError(w, r, h.deps.Logger, view.loadErr)
 		return

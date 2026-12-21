@@ -918,6 +918,19 @@ export interface Apiv3UsageContextCostSummary {
   buckets: Apiv3UsageContextCostBucket[] | null;
 }
 
+/** Go: odea/shared/apiv3.UsageFilterAccountOption */
+export interface Apiv3UsageFilterAccountOption {
+  id: number;
+  label: string;
+}
+
+/** Go: odea/shared/apiv3.UsageFilterOptions */
+export interface Apiv3UsageFilterOptions {
+  accounts: Apiv3UsageFilterAccountOption[] | null;
+  projects: string[] | null;
+  tools: string[] | null;
+}
+
 /** Go: odea/shared/apiv3.UsageFilterState */
 export interface Apiv3UsageFilterState {
   window: Apiv3UsageWindowName;
@@ -7703,6 +7716,7 @@ export interface SessionUiUsageResponse {
   measured_since: string | null;
   cache_efficiency: DomainToolCacheEfficiency[] | null;
   filter?: Apiv3UsageFilterState;
+  filter_options?: Apiv3UsageFilterOptions;
   headline?: Apiv3UsageHeadline;
   subscriptions?: Apiv3UsageSubscriptionsSummary;
   handoffs?: Apiv3UsageHandoffsSummary;

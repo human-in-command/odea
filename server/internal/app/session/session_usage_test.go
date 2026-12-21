@@ -32,11 +32,12 @@ type sessionUsageStubRepo struct {
 	summaryErr      error
 	accounts        []sessionports.UsageAccountRow
 
-	spawnCalled     bool
-	spawnQueryIDs   []int64
-	threadsCalled   bool
-	samplesCalled   bool
-	msgCountsCalled bool
+	spawnCalled       bool
+	spawnQueryIDs     []int64
+	threadsCalled     bool
+	samplesCalled     bool
+	msgCountsCalled   bool
+	bundleCacheCalled []bool
 }
 
 func (r *sessionUsageStubRepo) ListOwnerRepoColors(context.Context, int64) (map[string]int, error) {
@@ -250,7 +251,8 @@ func (r *sessionUsageStubRepo) ListUsageCacheMinutes(context.Context, []int64, t
 	return nil, nil
 }
 
-func (r *sessionUsageStubRepo) LoadUsageWindowBundle(context.Context, int64, time.Time, time.Time, float64, int64) (sessionports.UsageWindowBundle, error) {
+func (r *sessionUsageStubRepo) LoadUsageWindowBundle(_ context.Context, _ int64, _, _ time.Time, _ float64, _ int64, includeCacheMinutes bool) (sessionports.UsageWindowBundle, error) {
+	r.bundleCacheCalled = append(r.bundleCacheCalled, includeCacheMinutes)
 	if r.sessionsErr != nil {
 		return sessionports.UsageWindowBundle{}, r.sessionsErr
 	}
@@ -293,7 +295,7 @@ func TestFilterQuotaHistoryRangeExactBoundariesAndUnion(t *testing.T) {
 	repo := &sessionUsageStubRepo{quotaHistory: samples}
 	svc := NewService(nil, Stores{Usage: repo, UsageBatch: repo}, nil, nil, "test")
 
-	snap, sub, err := svc.GetUIUsageViewData(context.Background(), 7, since, until, domain.ParseUsageWindow("30d"), now, true)
+	snap, sub, err := svc.GetUIUsageViewData(context.Background(), 7, since, until, domain.ParseUsageWindow("30d"), now, UIUsageViewOptions{IncludeSubscriptions: true})
 	if err != nil {
 		t.Fatalf("GetUIUsageViewData: %v", err)
 	}
@@ -399,5 +401,36 @@ func TestQuotaHistoryRangesOverlap(t *testing.T) {
 	}
 	if !quotaHistoryRangesOverlap(now.Add(-40*24*time.Hour), now.Add(-30*24*time.Hour), now.Add(-35*24*time.Hour), now) {
 		t.Fatal("overlapping ranges expected")
+	}
+}
+
+func TestGetUIUsageViewDataRespectsOptionalReadFlags(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	since := now.Add(-24 * time.Hour)
+	repo := &sessionUsageStubRepo{
+		sessions: []sessionports.UsageSessionRow{{ID: 101, Agent: "a1"}},
+		msgCounts: map[int64]sessionports.SessionMessageCounts{
+			101: {InWindow: 5, Total: 9},
+		},
+	}
+	svc := NewService(nil, Stores{Usage: repo, UsageBatch: repo}, nil, nil, "test")
+
+	snap, _, err := svc.GetUIUsageViewData(context.Background(), 7, since, now, domain.ParseUsageWindow("24h"), now, UIUsageViewOptions{
+		IncludeSubscriptions: false,
+		IncludeCacheMinutes:  false,
+		IncludeMessageCounts: false,
+	})
+	if err != nil {
+		t.Fatalf("GetUIUsageViewData: %v", err)
+	}
+	if repo.msgCountsCalled {
+		t.Fatal("expected ListSessionMessageCounts skipped when IncludeMessageCounts=false")
+	}
+	if len(snap.MessageCounts) != 0 {
+		t.Fatalf("expected empty MessageCounts, got %+v", snap.MessageCounts)
+	}
+	if len(repo.bundleCacheCalled) != 1 || repo.bundleCacheCalled[0] {
+		t.Fatalf("expected LoadUsageWindowBundle(includeCacheMinutes=false), got %v", repo.bundleCacheCalled)
 	}
 }

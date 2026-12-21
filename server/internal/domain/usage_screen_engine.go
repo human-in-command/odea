@@ -68,10 +68,11 @@ type UsageScreenSession struct {
 // UsageScreenResult is the pure domain output shared by GET /api/v3/usage and
 // GET /api/v3/ui/usage for filters, rhythm, compare, and sessions.
 type UsageScreenResult struct {
-	Filter   apiv3.UsageFilterState
-	Rhythm   apiv3.UsageRhythm
-	Compare  apiv3.UsageCompare
-	Sessions []UsageScreenSession
+	Filter        apiv3.UsageFilterState
+	FilterOptions apiv3.UsageFilterOptions
+	Rhythm        apiv3.UsageRhythm
+	Compare       apiv3.UsageCompare
+	Sessions      []UsageScreenSession
 }
 
 type usageGroupMeta struct {
@@ -97,6 +98,7 @@ func BuildUsageScreen(
 	inputs []UsageScreenSessionInput,
 	repoSlots map[string]int,
 ) UsageScreenResult {
+	filterOptions := buildUsageFilterOptions(inputs)
 	filtered := make([]indexedUsageInput, 0, len(inputs))
 	for i, in := range inputs {
 		if matchesUsageFilters(in, filters) {
@@ -189,6 +191,7 @@ func BuildUsageScreen(
 			Metric:        filters.Metric,
 			GroupBy:       filters.GroupBy,
 		},
+		FilterOptions: filterOptions,
 		Rhythm: apiv3.UsageRhythm{
 			StepS:    int(win.Step.Seconds()),
 			BarCount: barCount,

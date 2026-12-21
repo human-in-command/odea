@@ -38,6 +38,13 @@ type UIUsageSnapshot struct {
 	HandoffsLoaded bool
 }
 
+// UIUsageViewOptions controls which optional secondary reads GetUIUsageViewData performs.
+type UIUsageViewOptions struct {
+	IncludeSubscriptions bool
+	IncludeCacheMinutes  bool
+	IncludeMessageCounts bool
+}
+
 // GetUIUsageSnapshot loads repository colors, usage sessions, spawn metadata,
 // origin thread subjects, minute-bucketed usage samples, non-system message
 // counts, and quota_history readings using best-effort reads.
@@ -47,12 +54,15 @@ func (s *Service) GetUIUsageSnapshot(
 	since, until time.Time,
 	win domain.UsageWindow,
 ) (UIUsageSnapshot, error) {
-	snap, _, err := s.GetUIUsageViewData(ctx, ownerUserID, since, until, win, until, false)
+	snap, _, err := s.GetUIUsageViewData(ctx, ownerUserID, since, until, win, until, UIUsageViewOptions{
+		IncludeCacheMinutes:  true,
+		IncludeMessageCounts: true,
+	})
 	return snap, err
 }
 
 // GetUIUsageViewData loads both the window snapshot and (when
-// includeSubscriptions is true) the owner's subscriptions data in one pass,
+// opts.IncludeSubscriptions is true) the owner's subscriptions data in one pass,
 // sharing the quota_history read across both ranges.
 func (s *Service) GetUIUsageViewData(
 	ctx context.Context,
@@ -60,7 +70,7 @@ func (s *Service) GetUIUsageViewData(
 	since, until time.Time,
 	win domain.UsageWindow,
 	now time.Time,
-	includeSubscriptions bool,
+	opts UIUsageViewOptions,
 ) (UIUsageSnapshot, *UsageSubscriptionsData, error) {
 	snap := UIUsageSnapshot{
 		RepoSlots:      make(map[string]int),
@@ -75,7 +85,7 @@ func (s *Service) GetUIUsageViewData(
 		snap.RepoSlots = rc
 	}
 
-	if bundle, err := s.stores.UsageBatch.LoadUsageWindowBundle(ctx, ownerUserID, since, until, win.Step.Seconds(), int64(win.Bars()-1)); err == nil {
+	if bundle, err := s.stores.UsageBatch.LoadUsageWindowBundle(ctx, ownerUserID, since, until, win.Step.Seconds(), int64(win.Bars()-1), opts.IncludeCacheMinutes); err == nil {
 		snap.Sessions = bundle.Sessions
 		if bundle.Samples != nil {
 			snap.Samples = bundle.Samples
@@ -90,7 +100,12 @@ func (s *Service) GetUIUsageViewData(
 	}
 
 	if len(snap.SessionIDs) > 0 {
-		s.populateUsageSessionMetadata(ctx, &snap, since, until)
+		s.populateUsageSessionMetadata(ctx, &snap)
+		if opts.IncludeMessageCounts {
+			if msgs, err := s.stores.Usage.ListSessionMessageCounts(ctx, snap.SessionIDs, since, until); err == nil && msgs != nil {
+				snap.MessageCounts = msgs
+			}
+		}
 	}
 
 	if oldest, err := s.stores.Usage.GetOldestActivityMinute(ctx); err == nil {
@@ -102,11 +117,11 @@ func (s *Service) GetUIUsageViewData(
 		snap.HandoffsLoaded = true
 	}
 
-	subData := s.loadUsageQuotaAndSubscriptions(ctx, ownerUserID, since, until, now, includeSubscriptions, &snap)
+	subData := s.loadUsageQuotaAndSubscriptions(ctx, ownerUserID, since, until, now, opts.IncludeSubscriptions, &snap)
 	return snap, subData, nil
 }
 
-func (s *Service) populateUsageSessionMetadata(ctx context.Context, snap *UIUsageSnapshot, since, until time.Time) {
+func (s *Service) populateUsageSessionMetadata(ctx context.Context, snap *UIUsageSnapshot) {
 	tidSet := make(map[int64]struct{})
 	var nullSpawnIDs []int64
 	for _, r := range snap.Sessions {
@@ -126,28 +141,37 @@ func (s *Service) populateUsageSessionMetadata(ctx context.Context, snap *UIUsag
 			tidSet[*r.SpawnOriginThreadID] = struct{}{}
 		}
 	}
-	if len(nullSpawnIDs) > 0 {
-		if actions, err := s.stores.Usage.ListSessionSpawnActions(ctx, nullSpawnIDs); err == nil {
-			fbLaunches, fbTIDs := parseUsageSpawnLaunches(actions)
-			for sid, meta := range fbLaunches {
-				snap.Launches[sid] = meta
-			}
-			for _, tid := range fbTIDs {
-				tidSet[tid] = struct{}{}
-			}
-		}
+	s.loadNullSpawnLaunches(ctx, snap, nullSpawnIDs, tidSet)
+	s.loadUsageThreadSubjects(ctx, snap, tidSet)
+}
+
+func (s *Service) loadNullSpawnLaunches(ctx context.Context, snap *UIUsageSnapshot, nullSpawnIDs []int64, tidSet map[int64]struct{}) {
+	if len(nullSpawnIDs) == 0 {
+		return
 	}
-	if len(tidSet) > 0 {
-		tids := make([]int64, 0, len(tidSet))
-		for tid := range tidSet {
-			tids = append(tids, tid)
-		}
-		if subjs, err := s.stores.Usage.ListThreadSubjectsByIDs(ctx, tids); err == nil && subjs != nil {
-			snap.ThreadSubjects = subjs
-		}
+	actions, err := s.stores.Usage.ListSessionSpawnActions(ctx, nullSpawnIDs)
+	if err != nil {
+		return
 	}
-	if msgs, err := s.stores.Usage.ListSessionMessageCounts(ctx, snap.SessionIDs, since, until); err == nil && msgs != nil {
-		snap.MessageCounts = msgs
+	fbLaunches, fbTIDs := parseUsageSpawnLaunches(actions)
+	for sid, meta := range fbLaunches {
+		snap.Launches[sid] = meta
+	}
+	for _, tid := range fbTIDs {
+		tidSet[tid] = struct{}{}
+	}
+}
+
+func (s *Service) loadUsageThreadSubjects(ctx context.Context, snap *UIUsageSnapshot, tidSet map[int64]struct{}) {
+	if len(tidSet) == 0 {
+		return
+	}
+	tids := make([]int64, 0, len(tidSet))
+	for tid := range tidSet {
+		tids = append(tids, tid)
+	}
+	if subjs, err := s.stores.Usage.ListThreadSubjectsByIDs(ctx, tids); err == nil && subjs != nil {
+		snap.ThreadSubjects = subjs
 	}
 }
 
