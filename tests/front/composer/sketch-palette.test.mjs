@@ -9,11 +9,11 @@ import {
   TONES, STROKE_WIDTHS, toneColor, strokeWidthPx,
   normalizeScene, touchObject, containedInBox,
   crc32, injectPngChunk, extractPngChunk,
-} from '../../web/js/sketch-pure.js';
+} from '../../../web/js/composer/sketch-pure.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const sketchCss = fs.readFileSync(path.join(root, 'web/css/sketch.css'), 'utf8');
-const sketchJs = fs.readFileSync(path.join(root, 'web/js/sketch.js'), 'utf8');
+const sketchJs = fs.readFileSync(path.join(root, 'web/js/composer/sketch.js'), 'utf8');
 
 function minimalPng() {
   const sig = [137, 80, 78, 71, 13, 10, 26, 10];

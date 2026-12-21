@@ -9,7 +9,7 @@
 /** @typedef {ReturnType<typeof modelSelectionRoleCards>[number] & { effort?: string, explication?: string }} LevelCard */
 import { tp } from './i18n/i18n-pure.js';
 import { h } from './core/core.js';
-import { lengthWarning } from './composer.js';
+import { lengthWarning } from './composer/composer.js';
 import {
   completeDraft, connectedMachines, defaultToolChoice, folderApproval, machineForRepo, machineForTool,
   machineRepos, offeredTools, toolOrder,

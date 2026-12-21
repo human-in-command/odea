@@ -5,15 +5,15 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { tp } from './i18n/i18n-pure.js';
-import { formatInteger } from './core/formats-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
+import { formatInteger } from '../core/formats-pure.js';
 import { MESSAGE_MAX, messageLength } from './message-length-pure.js';
-import { all, api, clear, h, HUMAN_TYPE, humanAgent, doSessionName } from './core/core.js';
-import { bindDialog } from './core/dialog.js';
+import { all, api, clear, h, HUMAN_TYPE, humanAgent, doSessionName } from '../core/core.js';
+import { bindDialog } from '../core/dialog.js';
 import { presetBus } from './shortcuts-pure.js';
-import { insertAtCursor } from './reactions-pure.js';
-import { emojisPickerEl } from './reactions.js';
-import { t as tr } from './i18n/i18n.js';
+import { insertAtCursor } from '../reactions-pure.js';
+import { emojisPickerEl } from '../reactions.js';
+import { t as tr } from '../i18n/i18n.js';
 
 // A human message: the cap comes from the server (`apiv3.MessageMaxLen` in
 // shared/apiv3/bounds.go, enforced by `domain.ValidateMessageContent`; the front-end
