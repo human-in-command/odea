@@ -1,5 +1,7 @@
 package contract
 
+import "encoding/json"
+
 // Names of the signals of the local protocol (hook shim, watch and system
 // commands → service of the machine).
 const (
@@ -39,13 +41,13 @@ var LegacySignalKeys = map[string]string{
 	"acces": "access", "boite": "mailbox", "signe_le": "signalled_at", "veille_vivante": "live_watch",
 }
 
-// Renamed returns a copy of m with its legacy keys renamed. A key already
+// RenamedRaw returns a copy of m with its legacy keys renamed. A key already
 // present under its new name wins over the legacy one.
-func Renamed(m map[string]any, names map[string]string) map[string]any {
+func RenamedRaw(m map[string]json.RawMessage, names map[string]string) map[string]json.RawMessage {
 	if m == nil {
 		return nil
 	}
-	out := make(map[string]any, len(m))
+	out := make(map[string]json.RawMessage, len(m))
 	for k, v := range m {
 		if _, legacy := names[k]; !legacy {
 			out[k] = v

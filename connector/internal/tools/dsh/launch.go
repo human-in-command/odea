@@ -203,6 +203,6 @@ func (a *Agent) noteSession(c *conversation, info Projection, ok bool, requests 
 }
 
 // Terminate: contract.Terminates — the shared base, under the dsh name.
-func (a *Agent) Terminate(launched map[string]any) (string, error) {
-	return turnspine.Terminate(&a.Core, launched)
+func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
+	return turnspine.Terminate(&a.Core, target)
 }

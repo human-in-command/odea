@@ -2,7 +2,6 @@ package vibe
 
 import (
 	"odea/connector/internal/contract"
-	"odea/connector/internal/tools/turnspine"
 )
 
 // -- end ---------------------------------------------------------------------------------
@@ -17,9 +16,9 @@ func done(t currentTurn) bool {
 }
 
 // Terminate: contract.Terminates.
-func (a *Agent) Terminate(launched map[string]any) (string, error) {
-	job, _ := launched["job"].(string)
-	key, _ := launched["session_key"].(string)
+func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
+	job := target.Job
+	key := target.SessionKey
 	a.mu.Lock()
 	c := a.byJob[job]
 	if c == nil && key != "" {
@@ -31,7 +30,7 @@ func (a *Agent) Terminate(launched map[string]any) (string, error) {
 			a.retain(&conversation{Key: key, Terminated: true})
 			return "conversation " + key + ": no turn in progress, will not resume", nil
 		}
-		return "", contract.NewRefusal("spawn %s unknown to this connector", turnspine.AnyString(launched["job"]))
+		return "", contract.NewRefusal("spawn %s unknown to this connector", job)
 	}
 	name := c.Key
 	if c.Terminated {

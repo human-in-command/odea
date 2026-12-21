@@ -57,15 +57,26 @@ func Contains(l []string, s string) bool {
 	return false
 }
 
+// YesView is the declared JSON form of a Yes capability.
+type YesView struct {
+	Via         string   `json:"via"`
+	Reliability string   `json:"reliability"`
+	Precision   string   `json:"precision,omitempty"`
+	Modes       []string `json:"modes,omitempty"`
+}
+
 // View: the declared form of a Yes (`Yes.vue`): `via`, `reliability` (texts),
 // `precision` (text, if given), `modes` ([]string, if given).
-func (o Yes) View() map[string]any {
-	v := map[string]any{"via": Truncate(o.Via, MaxText), "reliability": o.Reliability}
+func (o Yes) View() YesView {
+	v := YesView{
+		Via:         Truncate(o.Via, MaxText),
+		Reliability: o.Reliability,
+	}
 	if o.Detail != "" {
-		v["precision"] = Truncate(o.Detail, MaxText)
+		v.Precision = Truncate(o.Detail, MaxText)
 	}
 	if len(o.Modes) > 0 {
-		v["modes"] = append([]string(nil), o.Modes...)
+		v.Modes = append([]string(nil), o.Modes...)
 	}
 	return v
 }
@@ -76,14 +87,14 @@ func (o Yes) HasMode(m string) bool { return Contains(o.Modes, m) }
 // Declaration: the form sent to Odea, `{present: {id: {via, reliability,
 // precision?, modes?}}, missing: {id: reason}, missing_kinds?: {id: kind}}`.
 type Declaration struct {
-	Present      map[string]map[string]any `json:"present"`
-	Missing      map[string]string         `json:"missing"`
-	MissingKinds map[string]string         `json:"missing_kinds,omitempty"`
+	Present      map[string]YesView `json:"present"`
+	Missing      map[string]string  `json:"missing"`
+	MissingKinds map[string]string  `json:"missing_kinds,omitempty"`
 }
 
 // ToDeclaration follows `agora_contrat.en_declaration`.
 func ToDeclaration(states map[string]State) Declaration {
-	d := Declaration{Present: map[string]map[string]any{}, Missing: map[string]string{}}
+	d := Declaration{Present: map[string]YesView{}, Missing: map[string]string{}}
 	for id, e := range states {
 		switch x := e.(type) {
 		case Yes:

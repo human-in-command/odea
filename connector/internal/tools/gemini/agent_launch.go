@@ -190,9 +190,9 @@ func (a *Agent) conversationOf(c *conversation) string {
 // -- end ---------------------------------------------------------------------------------
 
 // Terminate: contract.Terminates — by the spawn job or the session key.
-func (a *Agent) Terminate(launched map[string]any) (string, error) {
-	job, _ := launched["job"].(string)
-	key, _ := launched["session_key"].(string)
+func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
+	job := target.Job
+	key := target.SessionKey
 	a.mu.Lock()
 	c := a.byJob[job]
 	if c == nil && key != "" {
@@ -204,7 +204,7 @@ func (a *Agent) Terminate(launched map[string]any) (string, error) {
 			a.retain(&conversation{Key: key, Terminated: true})
 			return "conversation " + key + ": no turn in progress, will not resume", nil
 		}
-		return "", contract.NewRefusal("spawn %s unknown to this connector", msgValue(launched["job"]))
+		return "", contract.NewRefusal("spawn %s unknown to this connector", job)
 	}
 	name := c.Key
 	if name == "" {

@@ -135,8 +135,8 @@ func (a *Agent) noteSession(c *conversation, info SessionInfo) {
 }
 
 // Terminate: contract.Terminates — the shared base, under the pi name.
-func (a *Agent) Terminate(launched map[string]any) (string, error) {
-	return turnspine.Terminate(&a.Core, launched)
+func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
+	return turnspine.Terminate(&a.Core, target)
 }
 
 // launchVia: how the first turn runs, for the spawn's report.

@@ -472,18 +472,14 @@ func ToOrderedDeclarationWithKinds(states map[string]contract.State) (present *O
 	d := contract.ToDeclaration(states)
 	for _, c := range contract.Vocabulary {
 		if v, ok := d.Present[c.ID]; ok {
-			via, _ := v["via"].(string)
-			rel, _ := v["reliability"].(string)
 			entry := PresentCapability{
-				Via:         via,
-				Reliability: rel,
-			}
-			if p, ok := v["precision"].(string); ok {
-				entry.Precision = p
+				Via:         v.Via,
+				Reliability: v.Reliability,
+				Precision:   v.Precision,
 			}
 			// the sub-capabilities, in the entry itself.
-			if m, ok := v["modes"].([]string); ok && len(m) > 0 {
-				entry.Modes = append([]string(nil), m...)
+			if len(v.Modes) > 0 {
+				entry.Modes = append([]string(nil), v.Modes...)
 			}
 			present.Set(c.ID, entry)
 		}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"odea/connector/internal/api"
+	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
@@ -244,5 +245,80 @@ func TestFlushSessionUsageInterleavedWithSessionsRound(t *testing.T) {
 	}
 	if !strings.Contains(secondBody, `"input":150`) && !strings.Contains(secondBody, `"input": 150`) {
 		t.Fatalf("expected updated tokens (150), got %s", secondBody)
+	}
+}
+
+type stubTerminateTool struct {
+	stubActivityTool
+	got contract.TerminateTarget
+}
+
+func (s *stubTerminateTool) Terminate(target contract.TerminateTarget) (string, error) {
+	s.got = target
+	return "stopped", nil
+}
+
+func (s *stubTerminateTool) TerminateCondition(*contract.Installation) string { return "" }
+
+func TestTerminateAfterFlushTolerance(t *testing.T) {
+	cases := []struct {
+		name   string
+		params ActionParameters
+		binary string
+		want   contract.TerminateTarget
+	}{
+		{
+			name: "bool true without_session and strings",
+			params: ActionParameters{
+				Job:            json.RawMessage(`"job-1"`),
+				SessionKey:     json.RawMessage(`"sess-1"`),
+				WithoutSession: json.RawMessage(`true`),
+			},
+			binary: "/usr/bin/tool",
+			want:   contract.TerminateTarget{Job: "job-1", Binary: "/usr/bin/tool", SessionKey: "sess-1", WithoutSession: true},
+		},
+		{
+			name: "numeric 1 without_session",
+			params: ActionParameters{
+				Job:            json.RawMessage(`"job-2"`),
+				WithoutSession: json.RawMessage(`1`),
+			},
+			want: contract.TerminateTarget{Job: "job-2", WithoutSession: true},
+		},
+		{
+			name: "string 1 without_session",
+			params: ActionParameters{
+				Job:            json.RawMessage(`"job-3"`),
+				WithoutSession: json.RawMessage(`"1"`),
+			},
+			want: contract.TerminateTarget{Job: "job-3", WithoutSession: true},
+		},
+		{
+			name: "null and non-string job/session_key ignored",
+			params: ActionParameters{
+				Job:            json.RawMessage(`123`),
+				SessionKey:     json.RawMessage(`null`),
+				WithoutSession: json.RawMessage(`0`),
+			},
+			want: contract.TerminateTarget{},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tool := &stubTerminateTool{}
+			c := &Connector{
+				Journal: func(string) {},
+				Tools:   []contract.Tool{tool},
+			}
+			oc := &config.ToolConfig{Binary: tc.binary}
+			res, err := c.terminateAfterFlush(tool.Name(), tool, tc.params, oc)
+			if err != nil || res != "stopped" {
+				t.Fatalf("terminateAfterFlush = (%q, %v), want (\"stopped\", nil)", res, err)
+			}
+			if tool.got != tc.want {
+				t.Fatalf("got %+v, want %+v", tool.got, tc.want)
+			}
+		})
 	}
 }

@@ -39,7 +39,7 @@ func bench510(t *testing.T) (*Claude, *cliStop) {
 func TestTerminateUndeclaredLaunch(t *testing.T) {
 	c, cli := bench510(t)
 	c.launchedList["abcdef12"] = &launchedConversation{Job: "abcdef12", Key: "k1", Folder: "/d", Binary: "/bin/claude"}
-	r, err := c.Terminate(map[string]any{"job": "abcdef12", "binaire": "/bin/claude", "sans_session": true})
+	r, err := c.Terminate(contract.TerminateTarget{Job: "abcdef12", Binary: "/bin/claude", WithoutSession: true})
 	if err != nil || r != "claude stop abcdef12" {
 		t.Fatalf("%q %v", r, err)
 	}
@@ -67,7 +67,7 @@ func TestTerminateLaunchRefusal(t *testing.T) {
 		{"../etc", "missing job ID"},
 	}
 	for _, x := range cases {
-		_, err := c.Terminate(map[string]any{"job": x.job, "sans_session": true})
+		_, err := c.Terminate(contract.TerminateTarget{Job: x.job, WithoutSession: true})
 		if !isRefusal(err) || !strings.Contains(err.Error(), x.pattern) {
 			t.Errorf("job %q : %v (refus attendu, « %s »)", x.job, err, x.pattern)
 		}
@@ -81,7 +81,7 @@ func TestTerminateLaunchRefusal(t *testing.T) {
 // outside the table is stopped as before.
 func TestTerminateDeclaredSessionUnchanged(t *testing.T) {
 	c, cli := bench510(t)
-	r, err := c.Terminate(map[string]any{"job": "0123456789", "binaire": "/bin/claude"})
+	r, err := c.Terminate(contract.TerminateTarget{Job: "0123456789", Binary: "/bin/claude"})
 	if err != nil || r != "claude stop 0123456789" || len(cli.cmds) != 1 {
 		t.Fatalf("%q %v %v", r, err, cli.cmds)
 	}
@@ -97,7 +97,7 @@ func TestTerminateLaunchStopFailure(t *testing.T) {
 	c := b.c
 	c.launchedList["abcdef12"] = &launchedConversation{Job: "abcdef12", Key: "k1"}
 	inRegistry(b, 4242, "k1")
-	if _, err := c.Terminate(map[string]any{"job": "abcdef12", "sans_session": true}); err == nil {
+	if _, err := c.Terminate(contract.TerminateTarget{Job: "abcdef12", WithoutSession: true}); err == nil {
 		t.Fatal("échec de claude stop avalé")
 	}
 	if c.launchedList["abcdef12"].Terminated {
@@ -119,8 +119,8 @@ func TestTerminateLaunchVanishedJob(t *testing.T) {
 	c := b.c
 	c.launchedList["ac049fc2"] = &launchedConversation{Job: "ac049fc2",
 		Key: "ac049fc2-7919-412b-a91a-02330a6e4b3d", Folder: "/d", Binary: "/bin/claude"}
-	r, err := c.Terminate(map[string]any{"job": "ac049fc2", "binaire": "/bin/claude",
-		"sans_session": true, "session_key": "ac049fc2-7919-412b-a91a-02330a6e4b3d"})
+	r, err := c.Terminate(contract.TerminateTarget{Job: "ac049fc2", Binary: "/bin/claude",
+		WithoutSession: true, SessionKey: "ac049fc2-7919-412b-a91a-02330a6e4b3d"})
 	if err != nil {
 		t.Fatalf("fin en échec malgré un job disparu : %v", err)
 	}
@@ -140,7 +140,7 @@ func TestTerminateLaunchVanishedJobTableKey(t *testing.T) {
 	b.c.runCmd = cli.execute
 	c := b.c
 	c.launchedList["abcdef12"] = &launchedConversation{Job: "abcdef12", Key: "k1"}
-	r, err := c.Terminate(map[string]any{"job": "abcdef12", "sans_session": true})
+	r, err := c.Terminate(contract.TerminateTarget{Job: "abcdef12", WithoutSession: true})
 	if err != nil {
 		t.Fatalf("fin en échec malgré un job disparu : %v", err)
 	}
@@ -159,8 +159,8 @@ func TestTerminateLaunchVanishedJobWithoutPrimitive(t *testing.T) {
 	cli := &cliStop{code: 1, err: "no such job"}
 	c.runCmd = cli.execute
 	c.launchedList["abcdef12"] = &launchedConversation{Job: "abcdef12", Key: "k1"}
-	if _, err := c.Terminate(map[string]any{"job": "abcdef12", "session_key": "k1",
-		"sans_session": true}); err == nil {
+	if _, err := c.Terminate(contract.TerminateTarget{Job: "abcdef12", SessionKey: "k1",
+		WithoutSession: true}); err == nil {
 		t.Fatal("sans primitive, un échec de claude stop reste un échec")
 	}
 	if c.launchedList["abcdef12"].Terminated {

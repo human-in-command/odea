@@ -336,8 +336,8 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 }
 
 // Terminate: contract.Terminates — the shared base, under the grok name.
-func (a *Agent) Terminate(launched map[string]any) (string, error) {
-	return turnspine.Terminate(&a.Core, launched)
+func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
+	return turnspine.Terminate(&a.Core, target)
 }
 
 // attach: the Grok session of the conversation, persisted.

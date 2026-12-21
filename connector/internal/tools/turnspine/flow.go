@@ -196,17 +196,6 @@ func RenderReadopted[C BaseConv](c *Core[C], cv C, ev *Persisted, output, errs s
 }
 
 // Done: the turn process has finished.
-// AnyString formats a loosely typed boundary value as a string ("" for nil).
-func AnyString(v any) string {
-	if v == nil {
-		return ""
-	}
-	if s, ok := v.(string); ok {
-		return s
-	}
-	return fmt.Sprint(v)
-}
-
 // TruthyString formats a truthy scalar boundary value as a string ("" for nil/false/0).
 func TruthyString(v any) string {
 	if v == nil {
@@ -251,9 +240,9 @@ func Done(t Turn) bool {
 }
 
 // Terminate: contract.Terminates — the shared body.
-func Terminate[C BaseConv](c *Core[C], launched map[string]any) (string, error) {
-	job, _ := launched["job"].(string)
-	key, _ := launched["session_key"].(string)
+func Terminate[C BaseConv](c *Core[C], target contract.TerminateTarget) (string, error) {
+	job := target.Job
+	key := target.SessionKey
 	c.Mu.Lock()
 	cv, ok := c.ByJob[job]
 	if !ok && key != "" {
@@ -267,7 +256,7 @@ func Terminate[C BaseConv](c *Core[C], launched map[string]any) (string, error) 
 			Retain(c, ended)
 			return "conversation " + key + ": no turn in progress, will not resume", nil
 		}
-		return "", contract.NewRefusal("spawn %s unknown to this connector", AnyString(launched["job"]))
+		return "", contract.NewRefusal("spawn %s unknown to this connector", job)
 	}
 	name := cv.SpineKey()
 	if cv.SpineTerminated() {

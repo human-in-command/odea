@@ -550,7 +550,7 @@ func TestFullACPCycleLaunchMidTurnDeliveryAndTermination(t *testing.T) {
 	}
 
 	// 4. Finish cuts the ACP server and forbids any resume.
-	resTerm, err := a.Terminate(map[string]any{"job": sl.Job})
+	resTerm, err := a.Terminate(contract.TerminateTarget{Job: sl.Job})
 	if err != nil || !strings.Contains(resTerm, "agy acp server stopped") {
 		t.Fatalf("Terminer : %q %v", resTerm, err)
 	}

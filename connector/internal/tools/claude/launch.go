@@ -300,37 +300,28 @@ func (c *Claude) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 
 func (c *Claude) LaunchCondition(i *contract.Installation) string { return binaryCondition(i) }
 
-// Terminate: `claude stop <job>`. `sans_session` (the server designates a spawn
-// that never declared itself, by its action) only trusts the connector's spawn
-// table: job known and not already stopped, otherwise refusal — before any
+// Terminate: `claude stop <job>`. `WithoutSession` (the server designates a
+// spawn that never declared itself, by its action) only trusts the connector's
+// spawn table: job known and not already stopped, otherwise refusal — before any
 // command.
-func (c *Claude) Terminate(launched map[string]any) (string, error) {
-	job := ""
-	if v := launched["job"]; anyTruthy(v) {
-		job = anyStr(v)
-	}
+func (c *Claude) Terminate(target contract.TerminateTarget) (string, error) {
+	job := target.Job
 	if !jobRe.MatchString(job) {
 		return "", contract.NewRefusal("missing job ID: session not spawned via --bg?")
 	}
-	if anyTruthy(launched["sans_session"]) {
+	if target.WithoutSession {
 		if err := c.stoppableLaunched(job); err != nil {
 			return "", err
 		}
 	}
-	binary := ""
-	if v := launched["binaire"]; anyTruthy(v) {
-		binary = anyStr(v)
-	}
+	binary := target.Binary
 	if binary == "" {
 		binary = c.Binary()
 	}
 	if binary == "" {
 		binary = "claude"
 	}
-	sessionKey := ""
-	if v := launched["session_key"]; anyTruthy(v) {
-		sessionKey = anyStr(v)
-	}
+	sessionKey := target.SessionKey
 	// The end is decided BEFORE `claude stop`, as outside a spawn (decideEnd): a
 	// wake-up that arrives during the stop sees it. Observed on a real session: the
 	// table only recorded it when the stop returned; the wake-up, already past its

@@ -123,6 +123,21 @@ func servedSessions(raw []byte, r any) []ServedSession {
 	return decodeConnectorSessions(raw, r)
 }
 
+func terminateTarget(p ActionParameters, oc *config.ToolConfig) contract.TerminateTarget {
+	job, _ := rawString(p.Job)
+	key, _ := rawString(p.SessionKey)
+	var binary string
+	if oc != nil {
+		binary = oc.Binary
+	}
+	return contract.TerminateTarget{
+		Job:            job,
+		Binary:         binary,
+		SessionKey:     key,
+		WithoutSession: rawTruthy(p.WithoutSession),
+	}
+}
+
 // terminateAfterFlush stops a spawned session's process once its final usage
 // has been said (#675): after Terminate the conversation is ended and the
 // periodic round will not say the last turn's tokens.
@@ -130,14 +145,5 @@ func (c *Connector) terminateAfterFlush(name string, t contract.Terminates, p Ac
 	if key, sid, ok := flushTarget(p); ok {
 		c.FlushSessionUsage(name, key, sid)
 	}
-	var binary any // nil when no binary is configured
-	if oc.Binary != "" {
-		binary = oc.Binary
-	}
-	return t.Terminate(map[string]any{
-		"job":          rawAny(p.Job),
-		"binaire":      binary,
-		"session_key":  rawAny(p.SessionKey),
-		"sans_session": rawAny(p.WithoutSession),
-	})
+	return t.Terminate(terminateTarget(p, oc))
 }
