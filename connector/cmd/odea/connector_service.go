@@ -243,10 +243,8 @@ func registerDrainSignals(service *operations.Service, c *connector.Connector, d
 			return pyjson.O("code", grammar.OK, "output", "no delivery on this service"), nil
 		}
 		reason := "update asked at the socket"
-		if s, ok := sig.(map[string]any); ok {
-			if r, _ := s["reason"].(string); r != "" {
-				reason = r
-			}
+		if r := stringField(sig, "reason"); r != "" {
+			reason = r
 		}
 		deliverer.Suspend(reason)
 		return pyjson.O("code", grammar.OK, "output", "delivery suspended"), nil
@@ -356,22 +354,32 @@ func startServiceLoops(c *connector.Connector, ch state.Paths, shut func(), log 
 	}
 }
 
+func stringField(raw any, key string) string {
+	switch v := raw.(type) {
+	case map[string]any:
+		s, _ := v[key].(string)
+		return s
+	default:
+		if obj := pyjson.Obj(raw); obj != nil {
+			s, _ := obj.Get(key).(string)
+			return s
+		}
+	}
+	return ""
+}
+
 func adaptSignalFunc(f contract.SignalFunc) operations.Signal {
 	return func(raw any, pid int, hasPID bool) (*pyjson.Object, error) {
 		var sig contract.Signal
 		if s, ok := raw.(contract.Signal); ok {
 			sig = s
-		} else if obj := pyjson.Obj(raw); obj != nil {
-			str := func(k string) string {
-				v, _ := obj.Get(k).(string)
-				return v
-			}
+		} else {
 			sig = contract.Signal{
-				Key:        str("key"),
-				Name:       str("name"),
-				Source:     str("source"),
-				Repository: str("repository"),
-				Cwd:        str("cwd"),
+				Key:        stringField(raw, "key"),
+				Name:       stringField(raw, "name"),
+				Source:     stringField(raw, "source"),
+				Repository: stringField(raw, "repository"),
+				Cwd:        stringField(raw, "cwd"),
 			}
 		}
 		reply, err := f(contract.SignalRequest{Signal: sig, PeerPID: pid, HasPID: hasPID})
