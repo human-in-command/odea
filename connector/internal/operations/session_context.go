@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -69,9 +70,7 @@ func metricLine(m *sessionMetric, effort *sessionEffort, said bool) string {
 			c += " / " + formatThousands(mx)
 		}
 		if m.Percent != nil {
-			if p, ok := m.Percent.Float64(); ok {
-				c += " (" + formatPyFloat(p) + "%)"
-			}
+			c += percentText(m.Percent)
 		}
 		bits = append(bits, c)
 	}
@@ -95,6 +94,19 @@ func metricLine(m *sessionMetric, effort *sessionEffort, said bool) string {
 		}
 	}
 	return strings.Join(guard, " · ")
+}
+
+// percentText: the percentage suffix for the context line, printed as an
+// integer when whole, with its decimal otherwise (the old pyjson s(…) behavior).
+func percentText(p *laxFloat) string {
+	v, ok := p.Float64()
+	if !ok {
+		return ""
+	}
+	if v == float64(int64(v)) {
+		return fmt.Sprintf(" (%d%%)", int64(v))
+	}
+	return fmt.Sprintf(" (%s%%)", strconv.FormatFloat(v, 'f', -1, 64))
 }
 
 // tokensLine: the session's tokens since its start.

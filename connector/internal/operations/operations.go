@@ -129,6 +129,12 @@ func (g *Operations) sendRuntime(method, path string, body any, dst any) (any, e
 	if err != nil {
 		return nil, err
 	}
+	if isFalsyJSONRaw(r) {
+		if dst != nil {
+			_ = decodeRawJSON(json.RawMessage("{}"), dst)
+		}
+		return json.RawMessage("{}"), nil
+	}
 	if r != nil && !isJSONObjectRaw(r) {
 		return nil, &OperationError{"AttributeError"}
 	}

@@ -449,16 +449,20 @@ func seedSheetBody(body *orderedSheetBody, text *string, existing *projectItem) 
 }
 
 func applySheetFlagValues(body *orderedSheetBody, a A) {
-	for _, pair := range [][2]string{
-		{"title", "title"}, {"mission", "mission"}, {"purpose", "purpose"},
-		{"responsibilities", "responsibilities"}, {"project", "project_key"}, {"reason", "reason"},
-	} {
-		if v := a.s(pair[0]); v != "" {
-			body.set(pair[1], v)
-		}
+	if v := a.s("title"); v != "" {
+		body.set("title", v)
+	}
+	if v := a.s("mission"); v != "" {
+		body.set("mission", v)
+	}
+	if v := a.s("purpose"); v != "" {
+		body.set("purpose", v)
 	}
 	if asks := stringListFromAny(a.v("ask")); len(asks) > 0 {
 		body.set("what_to_ask", asks)
+	}
+	if v := a.s("responsibilities"); v != "" {
+		body.set("responsibilities", v)
 	}
 	if oos := stringListFromAny(a.v("out-of-scope")); len(oos) > 0 {
 		body.set("out_of_scope", oos)
@@ -479,8 +483,14 @@ func applySheetFlagValues(body *orderedSheetBody, a A) {
 		}
 		body.set("references", refs)
 	}
+	if v := a.s("project"); v != "" {
+		body.set("project_key", v)
+	}
 	if st := normalizeStatusFlag(a.s("status")); st != "" {
 		body.set("status", st)
+	}
+	if v := a.s("reason"); v != "" {
+		body.set("reason", v)
 	}
 }
 

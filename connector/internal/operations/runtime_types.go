@@ -70,6 +70,12 @@ func (g *Operations) getRuntime(path string, dst any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if isFalsyJSONRaw(r) {
+		if dst != nil {
+			_ = decodeRawJSON(json.RawMessage("{}"), dst)
+		}
+		return json.RawMessage("{}"), nil
+	}
 	if r != nil && !isJSONObjectRaw(r) {
 		return nil, &OperationError{"AttributeError"}
 	}
@@ -77,6 +83,26 @@ func (g *Operations) getRuntime(path string, dst any) (any, error) {
 		_ = decodeRawJSON(r, dst)
 	}
 	return orElseRaw(r), nil
+}
+
+func isFalsyJSONRaw(raw any) bool {
+	if raw == nil {
+		return true
+	}
+	var data []byte
+	switch v := raw.(type) {
+	case json.RawMessage:
+		data = v
+	case []byte:
+		data = v
+	default:
+		var err error
+		data, err = json.Marshal(v)
+		if err != nil {
+			return true
+		}
+	}
+	return isFalsyJSON(bytes.TrimSpace(data))
 }
 
 // laxFloat decodes a strict JSON number (int or float, never bool or string).

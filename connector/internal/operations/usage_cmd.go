@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -28,9 +29,17 @@ func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	var payload apiv3.UsageResponse
-	raw, err := g.getRuntime("/api/v3/usage"+Q(params...), &payload)
+	raw, err := g.call("GET", "/api/v3/usage"+Q(params...), nil)
 	if err != nil {
 		return Output{}, err
+	}
+	if isFalsyJSONRaw(raw) {
+		raw = json.RawMessage("{}")
+	} else if raw != nil && !isJSONObjectRaw(raw) {
+		return Output{}, &OperationError{"AttributeError"}
+	}
+	if err := decodeRawJSON(raw, &payload); err != nil {
+		return Output{}, fmt.Errorf("decode usage %s response: %w", "/api/v3/usage", err)
 	}
 	return Output{
 		Text: renderUsageText(&payload, a.b("handoffs")),
@@ -49,9 +58,17 @@ func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
 	}
 	path := "/api/v3/usage/sessions/" + url.PathEscape(strconv.Itoa(sid)) + "/minutes" + Q(params...)
 	var payload apiv3.UsageSessionMinutesResponse
-	raw, err := g.getRuntime(path, &payload)
+	raw, err := g.call("GET", path, nil)
 	if err != nil {
 		return Output{}, err
+	}
+	if isFalsyJSONRaw(raw) {
+		raw = json.RawMessage("{}")
+	} else if raw != nil && !isJSONObjectRaw(raw) {
+		return Output{}, &OperationError{"AttributeError"}
+	}
+	if err := decodeRawJSON(raw, &payload); err != nil {
+		return Output{}, fmt.Errorf("decode usage %s response: %w", path, err)
 	}
 	return Output{
 		Text: renderUsageSessionText(&payload, a.b("minutes")),

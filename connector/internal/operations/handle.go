@@ -252,17 +252,17 @@ func (sv *Service) Handle(req any, pid int, aPID bool) (out *pyjson.Object) {
 }
 
 type handleRequest struct {
-	V       strictInt                  `json:"v"`
-	RawV    json.RawMessage            `json:"-"`
-	Command json.RawMessage            `json:"command"`
-	Signal  json.RawMessage            `json:"signal"`
-	Args    json.RawMessage            `json:"args"`
-	French  laxSlice[json.RawMessage]  `json:"french"`
-	Body    json.RawMessage            `json:"body"`
-	Hints   map[string]json.RawMessage `json:"hints"`
-	Session laxString                  `json:"session"`
-	Tmp     laxString                  `json:"tmp"`
-	JSON    laxBool                    `json:"json"`
+	V       strictInt                 `json:"v"`
+	RawV    json.RawMessage           `json:"-"`
+	Command json.RawMessage           `json:"command"`
+	Signal  json.RawMessage           `json:"signal"`
+	Args    json.RawMessage           `json:"args"`
+	French  laxSlice[json.RawMessage] `json:"french"`
+	Body    json.RawMessage           `json:"body"`
+	Hints   json.RawMessage           `json:"hints"`
+	Session laxString                 `json:"session"`
+	Tmp     laxString                 `json:"tmp"`
+	JSON    laxBool                   `json:"json"`
 }
 
 func decodeHandleNumberOrString(raw json.RawMessage) any {
@@ -461,7 +461,9 @@ func (sv *Service) handle(req any, pid int, aPID bool, u *use) (*pyjson.Object, 
 	if cmd.Text == "requis" && (text == nil || local.StripPy(*text) == "") {
 		return sv.rep(grammar.USAGE, "usage: "+cmd.NameText+" expected on standard input → odea "+cmd.Name+" … <<'EOF' … EOF", nil), grammar.USAGE
 	}
-	ident, err := sv.Identifier(pid, aPID, extractHandleHints(r.Hints, g.Hints), r.Session.String())
+	var hints map[string]json.RawMessage
+	_ = decodeRawJSON(r.Hints, &hints)
+	ident, err := sv.Identifier(pid, aPID, extractHandleHints(hints, g.Hints), r.Session.String())
 	if err != nil {
 		u.err = err
 		c, msg := sv.handleIdentifyError(name, pid, aPID, err)
