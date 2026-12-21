@@ -96,8 +96,8 @@ func TestShimStatusLineSendsSignalOnlyWithRateLimits(t *testing.T) {
 	if string(svc.payload.RateLimits) != wantRL {
 		t.Fatalf("RateLimits = %s, want %s", svc.payload.RateLimits, wantRL)
 	}
-	if gotView, ok := svc.payload.View()["rate_limits"].(json.RawMessage); !ok || string(gotView) != wantRL {
-		t.Fatalf("View()[rate_limits] = %#v, want %s", svc.payload.View()["rate_limits"], wantRL)
+	if gotView := svc.payload.View().RateLimits; string(gotView) != wantRL {
+		t.Fatalf("View().RateLimits = %s, want %s", gotView, wantRL)
 	}
 	if svc.timeout != statusLineSignalTimeout || svc.timeout > 300*time.Millisecond {
 		t.Fatalf("expected short non-blocking statusLine timeout (%v), got %v", statusLineSignalTimeout, svc.timeout)

@@ -15,8 +15,8 @@ import (
 // and the connector in place was terminated instead of stopping on request.
 func TestStopSignalPayloadRoundTrip(t *testing.T) {
 	payload := stopPayload("0.2.0")
-	if payload["for"] != "0.2.0" || payload["pour"] != "0.2.0" || len(payload) != 2 {
-		t.Fatalf("the payload is %v", payload)
+	if payload.For != "0.2.0" || payload.Pour != "0.2.0" {
+		t.Fatalf("the payload is %+v", payload)
 	}
 	payloadRaw, err := json.Marshal(payload)
 	if err != nil {

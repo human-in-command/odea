@@ -361,7 +361,7 @@ func shimBeforeTool(data claudeHookInput, stdin []byte, output io.Writer) int {
 		}
 		return g.Writing(name, argv)
 	}
-	if reason := shim.SubagentRefusal(shim.JSONInput(stdin), isWrite); reason != "" {
+	if reason := shim.SubagentRefusalBytes(stdin, isWrite); reason != "" {
 		if s, err := compactJSON(preToolOutput{
 			HookSpecificOutput: preToolSpecificOutput{
 				HookEventName:            "PreToolUse",

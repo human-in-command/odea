@@ -8,7 +8,6 @@ package shim
 // `tools/<tool>`.
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -108,11 +107,11 @@ func unknown(rep local.Response) bool {
 }
 
 // SendSignal follows `envoyer_signal`: silent and `relancer`: the service
-// is started once, then a second try. nil: unavailable. `signal` is already
-// a JSON value (map): it is the serialization edge of the local protocol
-// (hook shim ↔ service) — a contrat.Signal goes through Signal.View()
-// (EnvoyerContrat), an ad hoc signal (for example `odea off`) directly.
-func SendSignal(m contract.Machine, name string, signal map[string]any, timeout time.Duration, relaunch bool) map[string]any {
+// is started once, then a second try. nil: unavailable. `signal` is any
+// JSON-serializable value (typed struct or view): it is the serialization edge
+// of the local protocol (hook shim ↔ service) — a contract.Signal goes through
+// Signal.View() (Send), an ad hoc signal (for example `odea off`) directly.
+func SendSignal(m contract.Machine, name string, signal any, timeout time.Duration, relaunch bool) local.Response {
 	req := signalRequest{V: Protocol(), Command: name, Signal: signal}
 	for attempt := 1; attempt <= 2; attempt++ {
 		rep, err := send(m, req, bounds(timeout))
@@ -197,24 +196,8 @@ func Ancestors(m contract.Machine, start int, f func(argv []string) (string, boo
 	return "", false
 }
 
-// -- the hook input
+// -- the hook output
 // -----------------------------------------------------------------
-
-// JSONInput follows `entree_json`: an object, otherwise empty. A UTF-8 byte
-// order mark at the head (a file written on Windows) is ignored (found with
-// an input replayed by hand on a Windows machine).
-func JSONInput(b []byte) map[string]any {
-	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
-	if strings.TrimSpace(string(b)) != "" {
-		d := json.NewDecoder(bytes.NewReader(b))
-		d.UseNumber()
-		var m map[string]any
-		if d.Decode(&m) == nil && m != nil {
-			return m
-		}
-	}
-	return map[string]any{}
-}
 
 func Say(w io.Writer, row string) { io.WriteString(w, row+"\n") }
 

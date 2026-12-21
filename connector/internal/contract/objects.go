@@ -246,55 +246,106 @@ type PermissionRequest struct {
 	ExpiresAt      string
 }
 
+// PermissionRequestView is the typed wire payload of PermissionRequest passed
+// over the local socket.
+type PermissionRequestView struct {
+	Tool           string   `json:"tool"`
+	Key            string   `json:"key"`
+	RequestID      string   `json:"request_id"`
+	ToolName       string   `json:"tool_name"`
+	Input          string   `json:"input"`
+	InputTruncated bool     `json:"input_truncated"`
+	InputSHA256    string   `json:"input_sha256"`
+	Options        []string `json:"options"`
+	Since          string   `json:"since"`
+	ExpiresAt      string   `json:"expires_on"`
+}
+
 // View: the JSON form passed over the local socket.
-func (d PermissionRequest) View() map[string]any {
-	opts := make([]any, len(d.Options))
-	for i, o := range d.Options {
-		opts[i] = o
+func (d PermissionRequest) View() PermissionRequestView {
+	opts := make([]string, len(d.Options))
+	copy(opts, d.Options)
+	return PermissionRequestView{
+		Tool:           d.Tool,
+		Key:            d.Key,
+		RequestID:      d.RequestID,
+		ToolName:       d.ToolName,
+		Input:          d.Input,
+		InputTruncated: d.InputTruncated,
+		InputSHA256:    d.InputSHA256,
+		Options:        opts,
+		Since:          d.Since,
+		ExpiresAt:      d.ExpiresAt,
 	}
-	return map[string]any{"tool": d.Tool, "key": d.Key, "request_id": d.RequestID,
-		"tool_name": d.ToolName, "input": d.Input, "input_truncated": d.InputTruncated,
-		"input_sha256": d.InputSHA256, "options": opts, "since": d.Since, "expires_on": d.ExpiresAt}
+}
+
+// SignalView is the typed wire payload of Signal passed over the local socket,
+// omitting optional fields when unset.
+type SignalView struct {
+	Tool        string          `json:"tool"`
+	Key         string          `json:"key"`
+	SessionID   *int64          `json:"session_id,omitempty"`
+	PID         *int            `json:"pid,omitempty"`
+	Socket      string          `json:"socket,omitempty"`
+	Token       string          `json:"token,omitempty"`
+	Mode        string          `json:"mode,omitempty"`
+	Name        string          `json:"name,omitempty"`
+	Repository  string          `json:"repository,omitempty"`
+	Cwd         string          `json:"cwd,omitempty"`
+	Access      string          `json:"access,omitempty"`
+	Source      string          `json:"source,omitempty"`
+	Role        string          `json:"role,omitempty"`
+	Shell       string          `json:"shell,omitempty"`
+	Inbox       *bool           `json:"mailbox,omitempty"`
+	SignalledAt *float64        `json:"signalled_at,omitempty"`
+	LiveWatch   bool            `json:"live_watch,omitempty"`
+	Action      int64           `json:"action,omitempty"`
+	Job         string          `json:"job,omitempty"`
+	RateLimits  json.RawMessage `json:"rate_limits,omitempty"`
 }
 
 // View: the JSON form of the signal, optional fields omitted when they are
 // not transmitted (as the original map only carried the set keys).
-func (s Signal) View() map[string]any {
-	o := map[string]any{"tool": s.Tool, "key": s.Key}
+func (s Signal) View() SignalView {
+	v := SignalView{
+		Tool:       s.Tool,
+		Key:        s.Key,
+		Socket:     s.Socket,
+		Token:      s.Token,
+		Mode:       s.Mode,
+		Name:       s.Name,
+		Repository: s.Repository,
+		Cwd:        s.Cwd,
+		Access:     AccessToWire(s.Access),
+		Source:     s.Source,
+		Role:       s.Role,
+		Shell:      s.Shell,
+		LiveWatch:  s.LiveWatch,
+		Job:        s.Job,
+	}
 	if s.WithSessionID {
-		o["session_id"] = s.SessionID
+		id := s.SessionID
+		v.SessionID = &id
 	}
 	if s.WithPID {
-		o["pid"] = s.PID
-	}
-	for _, kv := range []struct{ k, v string }{
-		{"socket", s.Socket}, {"token", s.Token}, {"mode", s.Mode}, {"name", s.Name},
-		{"repository", s.Repository}, {"cwd", s.Cwd}, {"access", AccessToWire(s.Access)}, {"source", s.Source},
-		{"role", s.Role}, {"shell", s.Shell},
-	} {
-		if kv.v != "" {
-			o[kv.k] = kv.v
-		}
+		pid := s.PID
+		v.PID = &pid
 	}
 	if s.WithInbox {
-		o["mailbox"] = s.Inbox
+		inbox := s.Inbox
+		v.Inbox = &inbox
 	}
 	if s.WithSignalledAt {
-		o["signalled_at"] = s.SignalledAt
-	}
-	if s.LiveWatch {
-		o["live_watch"] = s.LiveWatch
+		at := s.SignalledAt
+		v.SignalledAt = &at
 	}
 	if s.Action > 0 {
-		o["action"] = s.Action
-	}
-	if s.Job != "" {
-		o["job"] = s.Job
+		v.Action = s.Action
 	}
 	if len(s.RateLimits) > 0 {
-		o["rate_limits"] = s.RateLimits
+		v.RateLimits = s.RateLimits
 	}
-	return o
+	return v
 }
 
 // DeliveryMessage carries the Odea identifiers of a delivered message (`nil`

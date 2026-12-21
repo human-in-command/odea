@@ -5,6 +5,7 @@ package shim
 // the other analyzes the structure of the script).
 
 import (
+	"bytes"
 	"encoding/json"
 	"regexp"
 	"strings"
@@ -150,16 +151,14 @@ func subagentRefusal(in subagentInput, isWrite func(argv []string, name string) 
 	return ""
 }
 
-// SubagentRefusal follows `refus_sous_agent`: the reason for the refusal if a
-// SUB-AGENT (`agent_id` in the input) runs a writing `odea` command; ""
-// otherwise. `isWrite(argv, nom)` judges the whole call (`odea bloc
-// lire` reads, `odea bloc ajouter` writes).
-func SubagentRefusal(data map[string]any, isWrite func(argv []string, name string) bool) string {
-	if data == nil {
-		return ""
-	}
-	raw, err := json.Marshal(data)
-	if err != nil {
+// SubagentRefusalBytes follows `refus_sous_agent`: the reason for the refusal if
+// a SUB-AGENT (`agent_id` in the raw hook JSON) runs a writing `odea` command;
+// "" otherwise. `isWrite(argv, nom)` judges the whole call (`odea bloc
+// lire` reads, `odea bloc ajouter` writes). A UTF-8 byte order mark at the head
+// (a file written on Windows) is ignored.
+func SubagentRefusalBytes(raw []byte, isWrite func(argv []string, name string) bool) string {
+	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
+	if len(bytes.TrimSpace(raw)) == 0 {
 		return ""
 	}
 	var in subagentInput

@@ -61,12 +61,8 @@ The hook's input (JSON) is read on the standard input. No token is read.
 // `odea wait`, `odea off`, `odea state`, `command`).
 func localAddress(m contract.Machine) string { return shim.LocalAddress(m) }
 
-func sendSignal(m contract.Machine, name string, sig map[string]any, timeout time.Duration, restart bool) local.Response {
-	rep := shim.SendSignal(m, name, sig, timeout, restart)
-	if rep == nil {
-		return nil
-	}
-	return local.Response(rep)
+func sendSignal(m contract.Machine, name string, sig any, timeout time.Duration, restart bool) local.Response {
+	return shim.SendSignal(m, name, sig, timeout, restart)
 }
 
 // toolByName: the adapter whose ShortName() is `name` ("claude", "zcode"…).
@@ -87,20 +83,16 @@ func reportShimIncident(m contract.Machine, inc incidents.Incident) {
 	if m == nil {
 		return
 	}
-	sig := map[string]any{
-		"kind":     inc.Kind,
-		"severity": inc.Severity,
-		"tool":     inc.Tool,
-		"message":  inc.Message,
-	}
-	if inc.SessionCode != "" {
-		sig["session_code"] = inc.SessionCode
-	}
-	if inc.Agent != "" {
-		sig["agent"] = inc.Agent
+	sig := shimIncidentSignal{
+		Kind:        inc.Kind,
+		Severity:    inc.Severity,
+		Tool:        inc.Tool,
+		Message:     inc.Message,
+		SessionCode: inc.SessionCode,
+		Agent:       inc.Agent,
 	}
 	if len(inc.Details) > 0 {
-		sig["details"] = inc.Details
+		sig.Details = inc.Details
 	}
 	// Best-effort local socket relay to the daemon with short timeout and no auto-restart.
 	_ = shim.SendSignal(m, "incident", sig, 500*time.Millisecond, false)

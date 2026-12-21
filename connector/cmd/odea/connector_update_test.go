@@ -10,8 +10,8 @@ import (
 
 func TestStopPurposeEdgeCases(t *testing.T) {
 	payload := stopPayload("0.3.0")
-	if payload["for"] != "0.3.0" || payload["pour"] != "0.3.0" || len(payload) != 2 {
-		t.Fatalf("stopPayload = %v", payload)
+	if payload.For != "0.3.0" || payload.Pour != "0.3.0" {
+		t.Fatalf("stopPayload = %+v", payload)
 	}
 	for _, tc := range []struct {
 		name string

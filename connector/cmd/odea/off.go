@@ -156,12 +156,12 @@ func runOff(m contract.Machine, argv []string, output io.Writer) int {
 		}
 		return removeMark(key, output)
 	}
-	sig := map[string]any{}
+	var sig offSignal
 	switch {
 	case o.sid != 0:
-		sig["session_id"] = o.sid
+		sig.SessionID = o.sid
 	case key != "":
-		sig["session_key"] = key
+		sig.SessionKey = key
 	default:
 		ind := map[string]string{}
 		if g, _ := grammar.Embedded(); g != nil {
@@ -171,7 +171,7 @@ func runOff(m contract.Machine, argv []string, output io.Writer) int {
 				}
 			}
 		}
-		sig["hints"] = ind
+		sig.Hints = &ind
 	}
 	rep := sendSignal(m, contract.SignalOff, sig, 30*time.Second, false)
 	if rep == nil {
