@@ -285,6 +285,7 @@ func decodeWelcomeText(r any) string {
 	}
 	return strings.TrimRight(textField(pyjson.Obj(r), "text"), "\n")
 }
+
 // unsetRoles: the roles announced at declaration that the server did not set
 // (the `ignored` block of the response: a role already carried by an open session
 // of the same agent is not applied, and the declaration does not fail for all
