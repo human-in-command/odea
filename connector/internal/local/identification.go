@@ -5,7 +5,10 @@ package local
 // (`agora_livraison.verifier_ascendance`), ported as they are.
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
@@ -143,51 +146,119 @@ func toolVariable(tool string, tools []contract.Tool, indices map[string]string)
 	return ""
 }
 
-func sid(s *pyjson.Object) (int64, bool) {
-	if _, b := s.Get("session_id").(bool); b {
-		return 0, false
-	}
-	return pyjson.Int(s.Get("session_id"))
+type sessionEntry struct {
+	SessionID  int64  `json:"session_id"`
+	Code       string `json:"code"`
+	Handle     string `json:"handle"`
+	AgentType  string `json:"agent_type"`
+	SessionKey string `json:"session_key"`
+	HasKey     bool   `json:"-"`
+	PID        int64  `json:"pid"`
+	HasPID     bool   `json:"-"`
 }
 
-func designates(s *pyjson.Object, value string) bool {
+func (s *sessionEntry) UnmarshalJSON(b []byte) error {
+	type rawSession struct {
+		SessionID  json.RawMessage `json:"session_id"`
+		Code       json.RawMessage `json:"code"`
+		Handle     json.RawMessage `json:"handle"`
+		AgentType  json.RawMessage `json:"agent_type"`
+		SessionKey json.RawMessage `json:"session_key"`
+		PID        json.RawMessage `json:"pid"`
+	}
+	var r rawSession
+	if err := json.Unmarshal(b, &r); err != nil {
+		return err
+	}
+	id, ok := jsonInt64Value(r.SessionID)
+	if !ok {
+		return fmt.Errorf("missing session_id")
+	}
+	s.SessionID = id
+	s.Code = jsonScalarString(r.Code)
+	s.Handle = jsonScalarString(r.Handle)
+	_ = json.Unmarshal(r.AgentType, &s.AgentType)
+	var key string
+	if json.Unmarshal(r.SessionKey, &key) == nil && len(bytes.TrimSpace(r.SessionKey)) > 0 && r.SessionKey[0] == '"' {
+		s.SessionKey = key
+		s.HasKey = true
+	}
+	if pid, ok := jsonInt64Value(r.PID); ok {
+		s.PID = pid
+		s.HasPID = true
+	}
+	return nil
+}
+
+func jsonScalarString(raw json.RawMessage) string {
+	t := bytes.TrimSpace(raw)
+	if len(t) == 0 || bytes.Equal(t, []byte("null")) {
+		return ""
+	}
+	var s string
+	if json.Unmarshal(t, &s) == nil {
+		return s
+	}
+	var b bool
+	if json.Unmarshal(t, &b) == nil {
+		if b {
+			return "True"
+		}
+		return "False"
+	}
+	return string(t)
+}
+
+func sessionFromPy(o *pyjson.Object) (sessionEntry, bool) {
+	if o == nil {
+		return sessionEntry{}, false
+	}
+	b, err := json.Marshal(o)
+	if err != nil {
+		return sessionEntry{}, false
+	}
+	var entry sessionEntry
+	if json.Unmarshal(b, &entry) != nil {
+		return sessionEntry{}, false
+	}
+	return entry, true
+}
+
+func (s sessionEntry) designates(value string) bool {
 	v := stripPy(value)
 	if v == "" {
 		return false
 	}
-	return v == pyjson.Str(s.Get("session_id")) || v == pyjson.Str(pyjson.Or(s.Get("code"), ""))
+	return v == strconv.FormatInt(s.SessionID, 10) || v == s.Code
 }
 
-func newer(cands []*pyjson.Object) *pyjson.Object {
+func newerEntry(cands []sessionEntry) sessionEntry {
 	best := cands[0]
-	bn, _ := sid(best)
 	for _, c := range cands[1:] {
-		if n, _ := sid(c); n > bn {
-			best, bn = c, n
+		if c.SessionID > best.SessionID {
+			best = c
 		}
 	}
 	return best
 }
 
-func nameOf(s *pyjson.Object) string {
-	if pyjson.Truthy(s.Get("code")) {
-		return "\"" + pyjson.Str(s.Get("code")) + "\""
+func (s sessionEntry) nameOf() string {
+	if s.Code != "" {
+		return "\"" + s.Code + "\""
 	}
-	return "#" + pyjson.Str(s.Get("session_id"))
+	return "#" + strconv.FormatInt(s.SessionID, 10)
 }
 
-func identOf(s *pyjson.Object, source, detail string, notes []string) *Identification {
-	n, _ := sid(s)
-	code, _ := s.Get("code").(string)
-	if s.Get("code") != nil && code == "" {
-		code = pyjson.Str(s.Get("code"))
+func (s sessionEntry) ident(source, detail string, notes []string) *Identification {
+	return &Identification{
+		SessionID: s.SessionID,
+		Code:      s.Code,
+		Handle:    s.Handle,
+		AgentType: s.AgentType,
+		Source:    source,
+		Detail:    detail,
+		Notes:     notes,
 	}
-	handle, _ := s.Get("handle").(string)
-	if s.Get("handle") != nil && handle == "" {
-		handle = pyjson.Str(s.Get("handle"))
-	}
-	at, _ := s.Get("agent_type").(string)
-	return &Identification{SessionID: n, Code: code, Handle: handle, AgentType: at, Source: source, Detail: detail, Notes: notes}
 }
 
 // Pick follows `choisir` (pure): ancestry is authoritative; otherwise
@@ -198,88 +269,84 @@ func identOf(s *pyjson.Object, source, detail string, notes []string) *Identific
 // between `-s` and ODEA_SESSION_ID/CODE.
 func Pick(asc []int, process map[int][2]string, sessions []*pyjson.Object,
 	tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
-	var opened []*pyjson.Object
+	opened := make([]sessionEntry, 0, len(sessions))
 	for _, s := range sessions {
-		if s == nil {
-			continue
-		}
-		if _, ok := sid(s); ok {
-			opened = append(opened, s)
+		if entry, ok := sessionFromPy(s); ok {
+			opened = append(opened, entry)
 		}
 	}
-	filter := func(f func(*pyjson.Object) bool) []*pyjson.Object {
-		var out []*pyjson.Object
-		for _, s := range opened {
-			if f(s) {
-				out = append(out, s)
-			}
+	return pickTyped(asc, process, opened, tools, indices, explicit)
+}
+
+func filterSessions(opened []sessionEntry, f func(sessionEntry) bool) []sessionEntry {
+	var out []sessionEntry
+	for _, s := range opened {
+		if f(s) {
+			out = append(out, s)
 		}
-		return out
 	}
-	var found *pyjson.Object
-	detail := ""
+	return out
+}
+
+func pickByAncestry(asc []int, process map[int][2]string, opened []sessionEntry,
+	tools []contract.Tool, indices map[string]string) (sessionEntry, string, bool, error) {
 	for _, pid := range asc {
 		if gate, ok := process[pid]; ok {
-			tool, key := gate[0], gate[1]
-			multi := multiSessionTool(tool, tools)
-			// A multi-session process (zcode app-server) sets the exact
-			// session key in the environment of each child shell
-			// (ZCODE_SESSION_ID). When it is present, it prevails over the
-			// key guessed by the shared engine (this prevents a sister
-			// session in an autonomous wake-up, or an internal sub-agent,
-			// from borrowing an identity).
-			if multi {
-				if v := toolVariable(tool, tools, indices); v != "" {
-					key = v
-				}
-			}
-			cands := filter(func(s *pyjson.Object) bool {
-				return pyjson.Equal(s.Get("agent_type"), tool) && pyjson.Equal(s.Get("session_key"), key)
-			})
-			if len(cands) == 0 && !multi {
-				cands = filter(func(s *pyjson.Object) bool {
-					return pyjson.Equal(s.Get("agent_type"), tool) && pyjson.Equal(s.Get("pid"), int64(pid))
-				})
-			}
-			if len(cands) == 0 {
-				who := " " + tool
-				if tool == "" {
-					who = " of a tool"
-				}
-				return nil, &LocalRefusal{"undeclared_session",
-					fmt.Sprintf("this shell belongs to a session%s (process %d) "+
-						"that is not declared on Odea (ODEA_OFF, odea off, startup hook "+
-						"ignored, or declaration failed)", who, pid),
-					UndeclaredRemedy(tool, tools)}
-			}
-			found, detail = newer(cands), fmt.Sprintf("process %s %d", tool, pid)
-			break
+			return pickByGateProcess(pid, gate[0], gate[1], opened, tools, indices)
 		}
-		cands := filter(func(s *pyjson.Object) bool { return pyjson.Equal(s.Get("pid"), int64(pid)) })
+		cands := filterSessions(opened, func(s sessionEntry) bool {
+			return s.HasPID && s.PID == int64(pid)
+		})
 		if len(cands) > 0 {
-			found, detail = newer(cands), fmt.Sprintf("process %d declared by the session", pid)
-			break
+			return newerEntry(cands), fmt.Sprintf("process %d declared by the session", pid), true, nil
 		}
 	}
-	if found != nil {
-		var notes []string
-		if explicit != "" && !designates(found, explicit) {
-			notes = append(notes, "-s "+explicit+" ignored: this shell belongs to session "+nameOf(found))
+	return sessionEntry{}, "", false, nil
+}
+
+func pickByGateProcess(pid int, tool, key string, opened []sessionEntry,
+	tools []contract.Tool, indices map[string]string) (sessionEntry, string, bool, error) {
+	multi := multiSessionTool(tool, tools)
+	// A multi-session process (zcode app-server) sets the exact
+	// session key in the environment of each child shell
+	// (ZCODE_SESSION_ID). When it is present, it prevails over the
+	// key guessed by the shared engine (this prevents a sister
+	// session in an autonomous wake-up, or an internal sub-agent,
+	// from borrowing an identity).
+	if multi {
+		if v := toolVariable(tool, tools, indices); v != "" {
+			key = v
 		}
-		for _, v := range []string{"ODEA_SESSION_ID", "ODEA_SESSION_CODE"} {
-			if x := indices[v]; x != "" && !designates(found, x) {
-				notes = append(notes, "variable "+v+"="+x+" stale, ignored")
-				break
-			}
-		}
-		return identOf(found, "ascendance", detail, notes), nil
 	}
+	cands := filterSessions(opened, func(s sessionEntry) bool {
+		return s.AgentType == tool && s.HasKey && s.SessionKey == key
+	})
+	if len(cands) == 0 && !multi {
+		cands = filterSessions(opened, func(s sessionEntry) bool {
+			return s.AgentType == tool && s.HasPID && s.PID == int64(pid)
+		})
+	}
+	if len(cands) == 0 {
+		who := " " + tool
+		if tool == "" {
+			who = " of a tool"
+		}
+		return sessionEntry{}, "", false, &LocalRefusal{"undeclared_session",
+			fmt.Sprintf("this shell belongs to a session%s (process %d) "+
+				"that is not declared on Odea (ODEA_OFF, odea off, startup hook "+
+				"ignored, or declaration failed)", who, pid),
+			UndeclaredRemedy(tool, tools)}
+	}
+	return newerEntry(cands), fmt.Sprintf("process %s %d", tool, pid), true, nil
+}
+
+func pickByTrials(opened []sessionEntry, tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
 	type trial struct {
 		source, value string
-		test          func(*pyjson.Object) bool
+		test          func(sessionEntry) bool
 	}
 	trials := []trial{
-		{"code", explicit, func(s *pyjson.Object) bool { return designates(s, explicit) }},
+		{"code", explicit, func(s sessionEntry) bool { return s.designates(explicit) }},
 	}
 	for _, o := range tools {
 		io, ok := o.(contract.IdentificationHints)
@@ -289,29 +356,29 @@ func Pick(asc []int, process map[int][2]string, sessions []*pyjson.Object,
 		toolName := o.Name()
 		for _, v := range io.IdentificationVariables() {
 			v := v
-			trials = append(trials, trial{"variable " + v, indices[v], func(s *pyjson.Object) bool {
-				return pyjson.Equal(s.Get("agent_type"), toolName) && pyjson.Equal(s.Get("session_key"), indices[v])
+			trials = append(trials, trial{"variable " + v, indices[v], func(s sessionEntry) bool {
+				return s.AgentType == toolName && s.HasKey && s.SessionKey == indices[v]
 			}})
 		}
 	}
 	trials = append(trials,
-		trial{"variable ODEA_SESSION_ID", indices["ODEA_SESSION_ID"], func(s *pyjson.Object) bool {
-			return designates(s, indices["ODEA_SESSION_ID"])
+		trial{"variable ODEA_SESSION_ID", indices["ODEA_SESSION_ID"], func(s sessionEntry) bool {
+			return s.designates(indices["ODEA_SESSION_ID"])
 		}},
-		trial{"variable ODEA_SESSION_CODE", indices["ODEA_SESSION_CODE"], func(s *pyjson.Object) bool {
-			return designates(s, indices["ODEA_SESSION_CODE"])
+		trial{"variable ODEA_SESSION_CODE", indices["ODEA_SESSION_CODE"], func(s sessionEntry) bool {
+			return s.designates(indices["ODEA_SESSION_CODE"])
 		}},
 	)
 	for _, e := range trials {
 		if e.value == "" {
 			continue
 		}
-		if cands := filter(e.test); len(cands) > 0 {
-			s := newer(cands)
+		if cands := filterSessions(opened, e.test); len(cands) > 0 {
+			s := newerEntry(cands)
 			if e.source == "code" {
-				return identOf(s, "code", "-s", nil), nil
+				return s.ident("code", "-s", nil), nil
 			}
-			return identOf(s, "variable", e.source[len("variable "):], nil), nil
+			return s.ident("variable", e.source[len("variable "):], nil), nil
 		}
 		if e.source == "code" {
 			return nil, &LocalRefusal{"unknown_session",
@@ -323,6 +390,28 @@ func Pick(asc []int, process map[int][2]string, sessions []*pyjson.Object,
 		"this shell belongs to no Odea session of this machine (no session " +
 			"process among its ancestors, no session variable)",
 		NoSession}
+}
+
+func pickTyped(asc []int, process map[int][2]string, opened []sessionEntry,
+	tools []contract.Tool, indices map[string]string, explicit string) (*Identification, error) {
+	found, detail, ok, err := pickByAncestry(asc, process, opened, tools, indices)
+	if err != nil {
+		return nil, err
+	}
+	if ok {
+		var notes []string
+		if explicit != "" && !found.designates(explicit) {
+			notes = append(notes, "-s "+explicit+" ignored: this shell belongs to session "+found.nameOf())
+		}
+		for _, v := range []string{"ODEA_SESSION_ID", "ODEA_SESSION_CODE"} {
+			if x := indices[v]; x != "" && !found.designates(x) {
+				notes = append(notes, "variable "+v+"="+x+" stale, ignored")
+				break
+			}
+		}
+		return found.ident("ascendance", detail, notes), nil
+	}
+	return pickByTrials(opened, tools, indices, explicit)
 }
 
 // DeliveryRefusal: the connector does not take the session (code, why) — an

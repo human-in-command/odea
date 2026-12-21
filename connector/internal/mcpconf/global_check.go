@@ -1,6 +1,7 @@
 package mcpconf
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,18 +41,18 @@ func ReadGlobalJSONServerNames(path string, keyPath ...string) ([]string, error)
 	if len(b) > MaxFileSize {
 		return nil, fmt.Errorf("global MCP config %s exceeds %d bytes", path, MaxFileSize)
 	}
-	var doc map[string]any
+	var doc map[string]json.RawMessage
 	if json.Unmarshal(b, &doc) != nil || doc == nil {
 		return nil, fmt.Errorf("global MCP config %s is not valid JSON", path)
 	}
 	cur := doc
 	for i, k := range keyPath {
 		next, ok := cur[k]
-		if !ok || next == nil {
+		if !ok || isJSONNull(next) {
 			return nil, nil
 		}
-		m, ok := next.(map[string]any)
-		if !ok {
+		var m map[string]json.RawMessage
+		if json.Unmarshal(next, &m) != nil || m == nil {
 			if i == len(keyPath)-1 {
 				return nil, fmt.Errorf("global MCP config %s has non-object %q", path, strings.Join(keyPath, "."))
 			}
@@ -61,15 +62,21 @@ func ReadGlobalJSONServerNames(path string, keyPath ...string) ([]string, error)
 	}
 	var names []string
 	for name, val := range cur {
-		if m, ok := val.(map[string]any); ok {
-			if disabled, ok := m["disabled"].(bool); ok && disabled {
-				continue
-			}
+		var entry struct {
+			Disabled bool `json:"disabled"`
+		}
+		if json.Unmarshal(val, &entry) == nil && entry.Disabled {
+			continue
 		}
 		names = append(names, name)
 	}
 	slices.Sort(names)
 	return names, nil
+}
+
+func isJSONNull(raw json.RawMessage) bool {
+	t := bytes.TrimSpace(raw)
+	return len(t) == 0 || bytes.Equal(t, []byte("null"))
 }
 
 // CheckGlobalServers verifies that every server in activeNames is listed in
