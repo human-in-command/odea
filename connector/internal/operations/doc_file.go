@@ -1,9 +1,5 @@
 package operations
 
-import (
-	"odea/connector/internal/pyjson"
-)
-
 // -- file command (`odea file` / `agora fichier`) --
 
 func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
@@ -33,7 +29,8 @@ func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
 	if len(rest) != 2 || !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {
 		return Output{}, usage("file "+act+" requires <thread> <n>", "odea file "+act+" <thread> <n>")
 	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+rest[0]+"/attachments/"+rest[1]+"/"+act, nil)
+	var r fileActionResp
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+rest[0]+"/attachments/"+rest[1]+"/"+act, nil, &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -41,8 +38,8 @@ func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
 	if act == "restore" {
 		done = "restored"
 	}
-	if pyjson.Truthy(r.Get("already")) {
+	if r.Already {
 		return Output{Text: "already " + done, Raw: raw}, nil
 	}
-	return Output{Text: "file \"" + OneLine(r.Get("name"), 100) + "\" " + done, Raw: raw}, nil
+	return Output{Text: "file \"" + OneLine(r.Name.String(), 100) + "\" " + done, Raw: raw}, nil
 }

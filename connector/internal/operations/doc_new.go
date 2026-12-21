@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
-
-	"odea/connector/internal/pyjson"
 )
 
 // -- choice parsing --
@@ -60,14 +58,14 @@ func slugifyChoiceKey(label string) string {
 
 // parseDocChoices parses `--choices "A|B*|C"` into canonical choice objects
 // `[{"key","label","resume"}]`, enforcing 2..4 distinct entries.
-func parseDocChoices(raw string) ([]any, error) {
+func parseDocChoices(raw string) ([]docChoice, error) {
 	parts := strings.Split(raw, "|")
 	if len(parts) < 2 || len(parts) > 4 {
 		return nil, usage("--choices requires 2 to 4 entries separated by |",
 			"--choices \"Keep|Redo*|Discard\" (the * marks a choice that sends the panel back to you)")
 	}
 	seen := map[string]bool{}
-	out := make([]any, 0, len(parts))
+	out := make([]docChoice, 0, len(parts))
 	for _, p := range parts {
 		label := strings.TrimSpace(p)
 		resume := false
@@ -87,7 +85,7 @@ func parseDocChoices(raw string) ([]any, error) {
 			return nil, usage("duplicate choice key "+key, "every choice must have a distinct key")
 		}
 		seen[key] = true
-		out = append(out, pyjson.O("key", key, "label", label, "resume", resume))
+		out = append(out, docChoice{Key: key, Label: label, Resume: resume})
 	}
 	return out, nil
 }
@@ -100,22 +98,27 @@ type preReadFile struct {
 	data    []byte
 }
 
+type createDeckRequest struct {
+	Title    string `json:"title"`
+	State    string `json:"state"`
+	Audience string `json:"audience,omitempty"`
+}
+
 func preReadDocFiles(a A) ([]preReadFile, error) {
-	files := pyjson.List(a.v("file"))
+	files := stringSliceArg(a.v("file"))
 	if len(files) == 0 {
 		return nil, nil
 	}
-	captions := pyjson.List(a.v("caption"))
+	captions := stringSliceArg(a.v("caption"))
 	out := make([]preReadFile, 0, len(files))
-	for i, f := range files {
-		path := s(f)
+	for i, path := range files {
 		data, err := ReadFile(path, MaxAttachment)
 		if err != nil {
 			return nil, err
 		}
 		capText := ""
 		if i < len(captions) {
-			capText = s(captions[i])
+			capText = captions[i]
 		}
 		out = append(out, preReadFile{name: filepath.Base(path), caption: capText, data: data})
 	}
@@ -157,28 +160,26 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 	if audience == "agents" {
 		state = "ready"
 	}
-	body := pyjson.O("title", title, "state", state)
-	if audience != "" {
-		body.Set("audience", audience)
-	}
-	r, raw, err := g.sending("POST", "/api/v3/threads/"+thread+"/decks", body)
+	body := createDeckRequest{Title: title, State: state, Audience: audience}
+	var r deckPayload
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks", body, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	docID := s(r.Get("id"))
+	docID := r.ID.String()
 	added, err := g.depositPanels(thread, docID, panel)
 	if err != nil {
 		return Output{}, err
 	}
 	if deliver {
 		// delivered once its panels are there: the thread announces what it really asks.
-		if _, _, err := g.sending("POST", "/api/v3/threads/"+thread+"/decks/"+docID+"/ready",
-			pyjson.O("withdraw", false)); err != nil {
+		if _, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+docID+"/ready",
+			docReadyRequest{Withdraw: false}, nil); err != nil {
 			return Output{}, err
 		}
 		state = "ready"
 	}
-	line := "ok doc #" + docID + " \"" + OneLine(r.Get("title"), 100) + "\" · " + state
+	line := "ok doc #" + docID + " \"" + OneLine(r.Title.String(), 100) + "\" · " + state
 	if len(added.labels) > 0 {
 		line += " · added " + strings.Join(added.labels, ", ")
 	}

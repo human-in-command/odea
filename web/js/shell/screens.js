@@ -39,7 +39,7 @@ export function setProjectsTarget(target) {
 
 /** Lazy-loads the 3D network scene and its pure activity reader. */
 function loadSceneMod() {
-  return sceneP || (sceneP = Promise.all([import('../network-scene.js'), import('../network-pure.js')]).then(
+  return sceneP || (sceneP = Promise.all([import('../network/network-scene.js'), import('../network/network-pure.js')]).then(
     ([s, p]) => {
       netPureMod = p;
       networkReading = networkReading || p.createReading();
@@ -167,7 +167,7 @@ function loadProjects(opts) {
 export const SCREEN_LOADERS = {
   pourtoi: ({ full, opts, ready }) => refreshForYou(full, opts, ready),
   documents: ({ full, opts }) => loadDocuments(full, opts),
-  reseau: ({ opts }) => import('../network.js').then((m) => m.loadNetwork(opts)),
+  reseau: ({ opts }) => import('../network/network.js').then((m) => m.loadNetwork(opts)),
   threads: ({ full, opts }) => (full ? loadThreads() : refreshThreads(opts)),
   admin: ({ opts }) => loadAdminMod().then((m) => m.loadAdminConsole(opts)),
   postes: ({ opts }) => loadMachineScreen(opts),

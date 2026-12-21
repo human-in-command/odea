@@ -77,10 +77,26 @@ type builtinFilePath struct {
 
 // AccountPush: the parameters ready for provider/updateAccountConfig.
 type AccountPush struct {
-	Revision                    string
-	BasedOnZCodeBuiltinRevision string
-	Providers                   map[string]map[string]any
-	States                      map[string]map[string]any
+	Revision                    string                       `json:"revision"`
+	BasedOnZCodeBuiltinRevision string                       `json:"basedOnZCodeBuiltinRevision"`
+	Providers                   map[string]pushProviderEntry `json:"providers"`
+	States                      map[string]pushProviderState `json:"states"`
+}
+
+type pushProviderAccess struct {
+	Type     string `json:"type"`
+	Entitled bool   `json:"entitled"`
+}
+
+type pushProviderEntry struct {
+	Access          pushProviderAccess `json:"access"`
+	BuiltinModelIDs []string           `json:"builtinModelIds,omitempty"`
+}
+
+type pushProviderState struct {
+	Availability string `json:"availability"`
+	Entitled     bool   `json:"entitled"`
+	Current      bool   `json:"current"`
 }
 
 // BuildPush: reads the built-in and the vault, returns the push. A provider
@@ -114,7 +130,7 @@ func BuildPush(builtinFile string, vault VaultPath) (*AccountPush, error) {
 	}
 	keys := map[string]bool{}
 	if raw, err := os.ReadFile(vault()); err == nil {
-		var vaultMap map[string]any
+		var vaultMap map[string]json.RawMessage
 		if json.Unmarshal(raw, &vaultMap) == nil {
 			for k := range vaultMap {
 				keys[k] = true
@@ -123,17 +139,18 @@ func BuildPush(builtinFile string, vault VaultPath) (*AccountPush, error) {
 	}
 	composite := fmt.Sprintf("zcode-builtin:%d:%x", f.Revision, sha256.Sum256([]byte(abs)))
 	p := &AccountPush{Revision: composite, BasedOnZCodeBuiltinRevision: composite,
-		Providers: map[string]map[string]any{}, States: map[string]map[string]any{}}
+		Providers: map[string]pushProviderEntry{}, States: map[string]pushProviderState{}}
 	withKey := []string{}
 	for _, r := range f.Config.ProviderConfigRules.ProviderRules {
 		if r.ProviderID == "" || r.Config.Access.Type == "" {
 			continue
 		}
 		entitled := entitleProvider(keys, r.ProviderID)
-		entry := map[string]any{
-			"access": map[string]any{"type": r.Config.Access.Type, "entitled": entitled}}
+		entry := pushProviderEntry{
+			Access: pushProviderAccess{Type: r.Config.Access.Type, Entitled: entitled},
+		}
 		if len(r.Config.BuiltinModelIDs) > 0 {
-			entry["builtinModelIds"] = r.Config.BuiltinModelIDs
+			entry.BuiltinModelIDs = r.Config.BuiltinModelIDs
 		}
 		p.Providers[r.ProviderID] = entry
 		available := "unavailable"
@@ -141,12 +158,14 @@ func BuildPush(builtinFile string, vault VaultPath) (*AccountPush, error) {
 			available = "available"
 			withKey = append(withKey, r.ProviderID)
 		}
-		p.States[r.ProviderID] = map[string]any{
-			"availability": available, "entitled": entitled, "current": false}
+		p.States[r.ProviderID] = pushProviderState{
+			Availability: available, Entitled: entitled, Current: false}
 	}
 	sort.Strings(withKey)
 	if len(withKey) > 0 {
-		p.States[withKey[0]]["current"] = true
+		st := p.States[withKey[0]]
+		st.Current = true
+		p.States[withKey[0]] = st
 	}
 	return p, nil
 }

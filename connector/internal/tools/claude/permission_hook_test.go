@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,10 +37,35 @@ func (s *trialPermissionService) RequestPermission(d contract.PermissionRequest,
 
 var trialNow = time.Date(2026, 11, 12, 14, 0, 0, 0, time.UTC)
 
-func hookInput() map[string]any {
-	return map[string]any{"session_id": "cle-1", "hook_event_name": "PermissionRequest", "tool_name": "Bash",
-		"tool_input":             map[string]any{"command": "rm -rf /tmp/x", "description": "Lister <inoffensif>"},
-		"permission_suggestions": []any{map[string]any{"type": "setMode", "mode": "acceptEdits"}}}
+func hookInput() claudeHookInput {
+	return claudeHookInput{
+		Present:   true,
+		SessionID: "cle-1",
+		ToolName:  "Bash",
+		ToolInput: mustJSON(struct {
+			Command     string `json:"command"`
+			Description string `json:"description"`
+		}{Command: "rm -rf /tmp/x", Description: "Lister <inoffensif>"}),
+	}
+}
+
+func hookInputJSON() []byte {
+	return mustJSON(struct {
+		SessionID             string   `json:"session_id"`
+		HookEventName         string   `json:"hook_event_name"`
+		ToolName              string   `json:"tool_name"`
+		ToolInput             any      `json:"tool_input"`
+		PermissionSuggestions []string `json:"permission_suggestions"`
+	}{
+		SessionID:     "cle-1",
+		HookEventName: "PermissionRequest",
+		ToolName:      "Bash",
+		ToolInput: struct {
+			Command     string `json:"command"`
+			Description string `json:"description"`
+		}{Command: "rm -rf /tmp/x", Description: "Lister <inoffensif>"},
+		PermissionSuggestions: []string{`{"type":"setMode","mode":"acceptEdits"}`},
+	})
 }
 
 func TestRequestFromHook(t *testing.T) {
@@ -69,7 +93,7 @@ func TestRequestFromHook(t *testing.T) {
 	if strings.Join(d.Options, ",") != "allow,deny" {
 		t.Errorf("options %v", d.Options)
 	}
-	if _, err := RequestFromHook(map[string]any{"session_id": "c"}, trialNow, "x"); err == nil {
+	if _, err := RequestFromHook(claudeHookInput{Present: true, SessionID: "c"}, trialNow, "x"); err == nil {
 		t.Error("sans tool_name : refusée")
 	}
 }
@@ -77,16 +101,20 @@ func TestRequestFromHook(t *testing.T) {
 func TestRequestInputCut(t *testing.T) {
 	e := hookInput()
 	// 20,000 bytes pass whole (the limit was 8 KiB).
-	e["tool_input"] = map[string]any{"command": strings.Repeat("é", 10000)}
+	e.ToolInput = mustJSON(struct {
+		Command string `json:"command"`
+	}{Command: strings.Repeat("é", 10000)})
 	if d, err := RequestFromHook(e, trialNow, "abcdefghijklmnopqrstuv"); err != nil || d.InputTruncated {
 		t.Fatalf("20 000 octets : coupée %v, %v", d.InputTruncated, err)
 	}
-	e["tool_input"] = map[string]any{"command": strings.Repeat("é", 40000)} // 80,000 bytes
+	e.ToolInput = mustJSON(struct {
+		Command string `json:"command"`
+	}{Command: strings.Repeat("é", 40000)}) // 80,000 bytes
 	d, err := RequestFromHook(e, trialNow, "abcdefghijklmnopqrstuv")
 	if err != nil {
 		t.Fatal(err)
 	}
-	wholeOne, _ := textInput(e["tool_input"])
+	wholeOne, _ := textInput(e.ToolInput)
 	s := sha256.Sum256([]byte(wholeOne))
 	if !d.InputTruncated || len(d.Input) > PermissionInputMax || d.InputSHA256 != hex.EncodeToString(s[:]) {
 		t.Errorf("coupée %v, %d octets", d.InputTruncated, len(d.Input))
@@ -99,33 +127,30 @@ func TestRequestInputCut(t *testing.T) {
 func TestPermissionOutput(t *testing.T) {
 	c := &Claude{}
 	d, _ := RequestFromHook(hookInput(), trialNow, "abcdefghijklmnopqrstuv")
-	resp := func(kv ...any) map[string]any {
-		m := map[string]any{"input_sha256": d.InputSHA256}
-		for i := 0; i+1 < len(kv); i += 2 {
-			m[kv[i].(string)] = kv[i+1]
-		}
-		return m
+	resp := func(decision, reason string) permissionServiceResponse {
+		return permissionServiceResponse{InputSHA256: flexString(d.InputSHA256), Decision: flexString(decision), Reason: flexString(reason)}
 	}
-	if b := PermissionOutput(c, d, resp("decision", "allow")); string(b) !=
-		`{"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}`+"\n" {
+	if b := PermissionOutput(c, d, resp("allow", "")); string(b) !=
+		`{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}`+"\n" {
 		t.Errorf("autoriser : %s", b)
 	}
-	b := PermissionOutput(c, d, resp("decision", "deny", "reason", "pas ici"))
-	if !strings.Contains(string(b), `"behavior": "deny"`) || !strings.Contains(string(b), "pas ici") {
+	b := PermissionOutput(c, d, resp("deny", "pas ici"))
+	if !strings.Contains(string(b), `"behavior":"deny"`) || !strings.Contains(string(b), "pas ici") {
 		t.Errorf("refuser : %s", b)
 	}
 	// Never a permanent rule nor a mode change.
-	for _, s := range []string{string(PermissionOutput(c, d, resp("decision", "allow"))), string(b)} {
+	for _, s := range []string{string(PermissionOutput(c, d, resp("allow", ""))), string(b)} {
 		if strings.Contains(s, "updatedPermissions") || strings.Contains(s, "updatedInput") || strings.Contains(s, "setMode") {
 			t.Errorf("sortie %s", s)
 		}
 	}
 	// Nothing: silent service, no decision, unknown decision, another input.
-	for name, r := range map[string]map[string]any{
-		"muet": nil, "ouverte": resp("state", "open"), "expiree": resp("state", "expired"),
-		"toujours":       resp("decision", "toujours"),
-		"autre entrée":   {"decision": "allow", "input_sha256": strings.Repeat("0", 64)},
-		"sans empreinte": {"decision": "allow"},
+	for name, r := range map[string]permissionServiceResponse{
+		"muet":           {},
+		"ouverte":        resp("", ""),
+		"toujours":       resp("toujours", ""),
+		"autre entrée":   {Decision: "allow", InputSHA256: flexString(strings.Repeat("0", 64))},
+		"sans empreinte": {Decision: "allow"},
 	} {
 		if b := PermissionOutput(c, d, r); b != nil {
 			t.Errorf("%s : %s", name, b)
@@ -134,10 +159,10 @@ func TestPermissionOutput(t *testing.T) {
 	// Cut input: never "allow"; "deny" passes.
 	dc := d
 	dc.InputTruncated = true
-	if b := PermissionOutput(c, dc, resp("decision", "allow")); b != nil {
+	if b := PermissionOutput(c, dc, resp("allow", "")); b != nil {
 		t.Errorf("coupée autorisée : %s", b)
 	}
-	if b := PermissionOutput(c, dc, resp("decision", "deny")); b == nil {
+	if b := PermissionOutput(c, dc, resp("deny", "")); b == nil {
 		t.Error("coupée : refuser doit passer")
 	}
 }
@@ -149,7 +174,7 @@ func TestShimPermission(t *testing.T) {
 	}
 	var output bytes.Buffer
 	svc := &trialPermissionService{resp: allowed}
-	if code := c.Run("permission", mustJSON(hookInput()), nil, svc, &output, &bytes.Buffer{}); code != 0 {
+	if code := c.Run("permission", hookInputJSON(), nil, svc, &output, &bytes.Buffer{}); code != 0 {
 		t.Fatalf("code %d", code)
 	}
 	if len(svc.requests) != 1 || !strings.Contains(output.String(), `"allow"`) {
@@ -162,38 +187,36 @@ func TestShimPermission(t *testing.T) {
 	// service without the command, silent service.
 	cases := map[string]struct {
 		env  []string
-		data map[string]any
+		data []byte
 		svc  contract.ShimService
 	}{
-		"ODEA_OFF":      {[]string{"ODEA_OFF=1"}, hookInput(), &trialPermissionService{resp: allowed}},
-		"désabonnée":    {nil, hookInput(), &trialPermissionService{trialService: trialService{unsubscribe: true}, resp: allowed}},
-		"sans session":  {nil, map[string]any{"tool_name": "Bash"}, &trialPermissionService{resp: allowed}},
-		"vieux service": {nil, hookInput(), &trialService{}},
-		"muet":          {nil, hookInput(), &trialPermissionService{}},
+		"ODEA_OFF":      {[]string{"ODEA_OFF=1"}, hookInputJSON(), &trialPermissionService{resp: allowed}},
+		"désabonnée":    {nil, hookInputJSON(), &trialPermissionService{trialService: trialService{unsubscribe: true}, resp: allowed}},
+		"sans session":  {nil, []byte(`{"tool_name":"Bash"}`), &trialPermissionService{resp: allowed}},
+		"vieux service": {nil, hookInputJSON(), &trialService{}},
+		"muet":          {nil, hookInputJSON(), &trialPermissionService{}},
 	}
 	for name, x := range cases {
 		var s bytes.Buffer
-		if code := c.Run("permission", mustJSON(x.data), x.env, x.svc, &s, &bytes.Buffer{}); code != 0 || s.Len() != 0 {
+		if code := c.Run("permission", x.data, x.env, x.svc, &s, &bytes.Buffer{}); code != 0 || s.Len() != 0 {
 			t.Errorf("%s : code %d, sortie %q", name, code, s.String())
 		}
 	}
 	// Run by Cursor (Claude's hooks for compatibility): nothing.
-	e := hookInput()
-	e["cursor_version"] = "1.0"
 	svc = &trialPermissionService{resp: allowed}
 	var s bytes.Buffer
-	c.Run("permission", mustJSON(e), nil, svc, &s, &bytes.Buffer{})
+	c.Run("permission", []byte(`{"session_id":"cle-1","tool_name":"Bash","cursor_version":"1.0"}`), nil, svc, &s, &bytes.Buffer{})
 	if len(svc.requests) != 0 || s.Len() != 0 {
 		t.Errorf("cursor : %d demandes", len(svc.requests))
 	}
 }
 
 func mustJSON(v any) []byte {
-	b, err := json.Marshal(v)
+	s, err := compactJSON(v)
 	if err != nil {
 		panic(err)
 	}
-	return b
+	return []byte(s)
 }
 
 func TestPermissionHookPlaced(t *testing.T) {
@@ -230,5 +253,21 @@ func TestPermissionHookPlaced(t *testing.T) {
 	}
 	if _, ok := any(c).(contract.AnswersPermission); !ok {
 		t.Error("Claude n'implémente pas contrat.RepondPermission")
+	}
+}
+
+func TestRequestFromHookNormalizesEscapesAndKeyOrder(t *testing.T) {
+	in := claudeHookInput{
+		Present:   true,
+		SessionID: "cle-1",
+		ToolName:  "Bash",
+		ToolInput: []byte(`{"z":"a\u00e9","a":1}`),
+	}
+	d, err := RequestFromHook(in, trialNow, "abcdefghijklmnopqrstuv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Input != `{"a":1,"z":"aé"}` {
+		t.Fatalf("normalized input = %q, want sorted keys and decoded escape", d.Input)
 	}
 }

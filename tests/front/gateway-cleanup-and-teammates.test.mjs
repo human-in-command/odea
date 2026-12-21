@@ -15,7 +15,7 @@ const GW = await import(staticPath('js/threads/gateway-pure.js'));
 const GP = await import(staticPath('js/participants/guest-presence-pure.js'));
 const HP = await import(staticPath('js/participants/human-presence-pure.js'));
 const S = await import(staticPath('js/threads/share-pure.js'));
-const G5 = await import(staticPath('js/network-g5-pure.js'));
+const G5 = await import(staticPath('js/network/network-g5-pure.js'));
 
 test('FR/EN i18n parity for new gateway history and human last-message keys', () => {
   const keys = [

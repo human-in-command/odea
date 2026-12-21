@@ -1,6 +1,8 @@
 package claude
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -8,7 +10,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/hooks"
-	"odea/connector/internal/pyjson"
 )
 
 type recordingShimService struct {
@@ -39,12 +40,10 @@ func TestStatusLineRateLimitsParsingAndFreshness(t *testing.T) {
 
 	reset5h := now.Add(10 * time.Minute).Unix()
 	resetWeek := now.Add(48 * time.Hour).Unix()
-	c.RecordRateLimits(map[string]any{
-		"rate_limits": map[string]any{
-			"five_hour": map[string]any{"used_percentage": 23.5, "resets_at": reset5h},
-			"seven_day": map[string]any{"used_percentage": 105.0, "resets_at": resetWeek},
-		},
-	}, now)
+	c.RecordRateLimits(json.RawMessage(fmt.Sprintf(
+		`{"rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":%d},"seven_day":{"used_percentage":105.0,"resets_at":%d}}}`,
+		reset5h, resetWeek,
+	)), now)
 
 	got := c.ReadSessionQuotas()
 	if got == nil || len(got.Windows) != 2 {
@@ -77,17 +76,16 @@ func TestStatusLineRateLimitsParsingAndFreshness(t *testing.T) {
 func TestShimStatusLineSendsSignalOnlyWithRateLimits(t *testing.T) {
 	c := claudeBench(t, nil)
 	svc := &recordingShimService{}
-	if code := c.shimStatusLine(map[string]any{"session_id": "s1"}, svc); code != 0 {
+	if code := c.shimStatusLine(claudeHookInput{Present: true, SessionID: "s1"}, svc); code != 0 {
 		t.Fatalf("code = %d, want 0", code)
 	}
 	if len(svc.signals) != 0 {
 		t.Fatalf("expected no signal without rate_limits, got %v", svc.signals)
 	}
 
-	if code := c.shimStatusLine(map[string]any{
-		"rate_limits": map[string]any{
-			"five_hour": map[string]any{"used_percentage": 12.0},
-		},
+	if code := c.shimStatusLine(claudeHookInput{
+		Present:    true,
+		RateLimits: json.RawMessage(`{"five_hour":{"used_percentage":12.0}}`),
 	}, svc); code != 0 {
 		t.Fatalf("code = %d, want 0", code)
 	}
@@ -96,6 +94,11 @@ func TestShimStatusLineSendsSignalOnlyWithRateLimits(t *testing.T) {
 	}
 	if svc.timeout != statusLineSignalTimeout || svc.timeout > 300*time.Millisecond {
 		t.Fatalf("expected short non-blocking statusLine timeout (%v), got %v", statusLineSignalTimeout, svc.timeout)
+	}
+
+	snaps := ParseStatusLineRateLimits(json.RawMessage(`{"five_hour":{"used_percentage":12.0,"resets_at":true}}`))
+	if len(snaps) != 1 || snaps[0].resetsAt != nil {
+		t.Fatalf("expected boolean resets_at to be ignored, got %+v", snaps)
 	}
 }
 
@@ -154,8 +157,11 @@ func TestSyncStatusLineRespectsForeignCommand(t *testing.T) {
 		t.Fatal("statusLineNeedsRemoval should be false after removal")
 	}
 	raw, _ := os.ReadFile(path)
-	v, _ := pyjson.Load(raw)
-	if pyjson.Obj(v).Get("statusLine") != nil {
+	var doc struct {
+		StatusLine json.RawMessage `json:"statusLine"`
+	}
+	_ = json.Unmarshal(raw, &doc)
+	if len(doc.StatusLine) > 0 && string(doc.StatusLine) != "null" {
 		t.Fatalf("expected statusLine removed, got %s", string(raw))
 	}
 

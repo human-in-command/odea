@@ -5,7 +5,7 @@
  * lent to a team, who may open the Manage drawer), the request bodies of the edit, the
  * conversion of a Paris time, the confirmation of withdrawal, and the selectors of a
  * team thread. No imports of the DOM or the network: tested by
- * tests/front/disposition.test.mjs and tests/front/team-sharing-ux.test.mjs.
+ * tests/front/core/layout-modes.test.mjs and tests/front/people/team-sharing-ux.test.mjs.
  *
  * An availability carries the direction and an optional expiry, nothing else: no budget,
  * time window or threshold field.

@@ -1,0 +1,142 @@
+// pure logic of the unified "Nouveau fil / Ajouter" modal — context inherited from
+// the thread, project → deduced machine, grouping of effort variants, optional auto
+// role, direct embedding of the draft without the tricky double click "Ajouter au
+// fil", sorting of sessions/threads by repository, and summary of the plans per tool.
+// Neither DOM nor network.
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const P = await import(fileURLToPath(new URL(
+  '../../../web/js/machines/machines-pure.js', import.meta.url)));
+
+const OFFRES = [
+  { machine: 'demo', tool: 'claude-code', repositories: ['demo-control', 'commun'] },
+  { machine: 'demo', tool: 'cursor-agent', repositories: ['demo-control'] },
+  { machine: 'host', tool: 'claude-code', repositories: ['agora', 'demo-ops', 'commun'] },
+  { machine: 'host', tool: 'gemini', repositories: ['agora', 'demo-ops'] },
+  { machine: 'host', tool: 'zcode', repositories: ['agora', 'demo-ops', 'commun'] },
+];
+
+test('threadContext: inherits repository and machine from the active session of the thread', () => {
+  const ctx = P.threadContext([
+    { agent_type: 'human', name: 'emma' },
+    { agent_type: 'gemini', repo: 'agora', machine: 'host', session_id: 3617, session_ended_at: null },
+  ], OFFRES);
+  assert.deepEqual(ctx, { depot: 'agora', machine: 'host' });
+});
+
+test('threadContext: prefers live sessions over ended ones', () => {
+  const ctx = P.threadContext([
+    { agent_type: 'claude-code', repo: 'demo-control', machine: 'demo', session_id: 10, session_ended_at: '2026-11-20T00:00:00Z' },
+    { agent_type: 'claude-code', repo: 'demo-control', machine: 'demo', session_id: 11, session_ended_at: '2026-11-20T00:00:00Z' },
+    { agent_type: 'zcode', repo: 'demo-ops', machine: 'host', session_id: 12, session_ended_at: null },
+  ], OFFRES);
+  assert.deepEqual(ctx, { depot: 'demo-ops', machine: 'host' });
+});
+
+test('machineForRepository: infers host alone for agora, and prefers best-equipped machine on shared repository', () => {
+  assert.equal(P.machineForRepo(OFFRES, 'agora'), 'host');
+  assert.equal(P.machineForRepo(OFFRES, 'demo-control'), 'demo');
+  // On `commun` (present on demo and host), host offers 2 tools vs 1 on demo:
+  assert.equal(P.machineForRepo(OFFRES, 'commun'), 'host');
+  // But keeps the explicit choice of the user if allowed:
+  assert.equal(P.machineForRepo(OFFRES, 'commun', 'demo'), 'demo');
+});
+
+test('orderedRepositories: places recent/active projects first without duplicates', () => {
+  const l = P.orderedRepos(OFFRES, ['agora', 'demo-ops', 'agora', 'inconnu']);
+  assert.deepEqual(l.map((d) => d.nom), ['agora', 'demo-ops', 'commun', 'demo-control']);
+  assert.equal(l[0].recent, true);
+  assert.equal(l[2].recent, false);
+});
+
+test('groupModelsByBase: collapses Gemini effort suffixes into one model + pills', () => {
+  const cat = [
+    { id: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon (Medium)', default: false },
+    { id: 'gemini-4-carbon-high', label: 'Gemini 4 Carbon (High)', default: false },
+    { id: 'gemini-4-carbon-low', label: 'Gemini 4 Carbon (Low)', default: false },
+    { id: 'gemini-4-argon-high', label: 'Gemini 4 Argon (High)', default: true },
+    { id: 'gemini-4-argon-low', label: 'Gemini 4 Argon (Low)', default: false },
+    { id: 'gemini-pro-orchestrator', label: 'Orchestrator (Carbon)', default: false },
+  ];
+  const g = P.regroupModelsByBase(cat);
+  assert.equal(g.length, 3);
+  assert.equal(g[0].libelle, 'Gemini 4 Carbon');
+  assert.deepEqual(g[0].efforts.map((e) => e.niveau), ['low', 'medium', 'high']);
+  assert.equal(g[0].idDefaut, 'gemini-4-carbon-medium');
+  assert.equal(g[1].defaut, true);
+  assert.equal(g[1].idDefaut, 'gemini-4-argon-high');
+  assert.deepEqual(g[2].efforts, []);
+});
+
+test('autoLaunchRole: keeps entered role, otherwise generates a clear name capped at 60 chars', () => {
+  assert.equal(P.autoLaunchRole({ role: '  Relecteur UX  ', outilLibelle: 'Gemini', depot: 'agora' }), 'Relecteur UX');
+  assert.equal(P.autoLaunchRole({ role: '', outilLibelle: 'Gemini', modeleLibelle: 'Gemini 4 Carbon (Medium)', depot: 'agora' }),
+    'Gemini 4 Carbon · agora');
+  const long = P.autoLaunchRole({ role: '', outilLibelle: 'Claude Code', depot: 'x'.repeat(80) });
+  assert.ok(long.length <= 60);
+});
+
+test('autoIncludeDraft: embeds full draft without double button, without trapping other tabs', () => {
+  const b = { machine: 'host', outil: 'gemini', depot: 'agora', dossier: null, role: '', brief: '', touche: false };
+  // Spawn tab, no chip: embedded directly!
+  assert.equal(P.includeAutoDraft({ porte: 'lancer', lignesCount: 0, brouillon: b, offres: OFFRES }), true);
+  // Sessions tab, draft untouched: does NOT add a parasite agent when inviting an existing session!
+  assert.equal(P.includeAutoDraft({ porte: 'sessions', lignesCount: 1, brouillon: b, offres: OFFRES }), false);
+  // Sessions tab, but the user had written a brief/role in the spawn tab: kept!
+  assert.equal(P.includeAutoDraft({ porte: 'sessions', lignesCount: 1, brouillon: { ...b, role: 'Renfort' }, offres: OFFRES }), true);
+});
+
+test('splitSessionsByRepository and sortThreadsByRepository: matching repository first', () => {
+  const sep = P.splitSessionsByRepo([
+    { ref: 'a#1', depot: 'bestiaire' },
+    { ref: 'b#2', depot: 'agora' },
+  ], 'agora');
+  assert.deepEqual(sep.duDepot.map((x) => x.ref), ['b#2']);
+  assert.deepEqual(sep.autres.map((x) => x.ref), ['a#1']);
+
+  const fils = P.sortThreadsByRepo([
+    { id: 1, sujet: 'Bestiaire chap 2', participants: [{ repo: 'bestiaire' }] },
+    { id: 2, sujet: 'Refonte UX', participants: [{ repo: 'agora' }] },
+  ], 'agora');
+  assert.equal(fils[0].fil.id, 2);
+  assert.equal(fils[0].memeDepot, true);
+  assert.equal(fils[1].memeDepot, false);
+});
+
+test('toolQuota: reads the gauge of the account associated with the tool', () => {
+  const comptes = [
+    { provider: 'anthropic', machines: [{ machine: 'host', state: 'confirmed', tools: ['claude-code'] }],
+      quotas: [{ window: 'week', utilization: 97, measured_at: '2026-11-21T23:00:00Z' }] },
+    { provider: 'google', machines: [{ machine: 'host', state: 'detected', tools: ['gemini'] }],
+      quotas: [{ window: 'week', utilization: 14, measured_at: '2026-11-21T23:39:00Z' }] },
+  ];
+  assert.deepEqual(P.toolQuota(comptes, 'claude-code', 'host'), { texte: 'sem. 97\u00a0%', niveau: 'haut' });
+  assert.deepEqual(P.toolQuota(comptes, 'gemini', 'host'), { texte: 'sem. 14\u00a0%', niveau: 'bas' });
+  assert.equal(P.toolQuota(comptes, 'inconnu', 'host'), null);
+});
+
+test('sorting from lightest to strongest and descriptive model summary', () => {
+  const cat = [
+    { id: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon (Medium)', default: false, window: 1048576 },
+    { id: 'gemini-4-carbon-high', label: 'Gemini 4 Carbon (High)', default: false, window: 1048576 },
+    { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon (Medium)', default: true, window: 1048576 },
+    { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)', default: false, window: 1048576 },
+    { id: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)', default: false, window: 1048576 },
+    { id: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen (Medium)', default: false, window: 1048576 },
+  ];
+  const descs = {
+    'gemini-4-hydrogen-medium': { rank: 10, cost: '€', benchmark: '≈ Haiku', media: '👁 📄', description: 'Rapide.' },
+    'gemini-4-neon-medium': { rank: 20, cost: '€€', benchmark: '≈ Sonnet', media: '👁 📄', description: 'Milieu équilibré.' },
+    'gemini-4-carbon-medium': { rank: 30, cost: '€€€', benchmark: '≈ Opus', media: '👁 📄', description: 'Sommet lourd.' },
+  };
+  const g = P.regroupModelsByBase(cat, 'gemini-4-neon-medium', descs);
+  assert.deepEqual(g.map((x) => x.base), ['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon']);
+  assert.equal(g[1].estAgora, true);
+  assert.equal(g[1].idDefaut, 'gemini-4-neon-medium');
+
+  const r = P.modelDescriptionSummary('', cat, 'gemini-4-neon-medium', descs);
+  assert.deepEqual(r, { badges: ['€€', '≈ Sonnet', '1 M', '👁 📄'], description: 'Milieu équilibré.' });
+});

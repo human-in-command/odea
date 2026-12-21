@@ -122,12 +122,12 @@ func TestFixSignalBirth(t *testing.T) {
 // judging it.
 func TestJobSessionSignal(t *testing.T) {
 	m := &simulatedMachine{liveOnes: map[int]bool{}}
-	sig := sessionSignal(map[string]any{"session_id": birthKey, "cwd": "/d", "source": "startup", "permission_mode": "default"},
+	sig := sessionSignal(claudeHookInput{Present: true, SessionID: birthKey, Cwd: "/d", Source: "startup", PermissionMode: "default"},
 		map[string]string{"CLAUDE_PID": "42", "CLAUDE_JOB_DIR": "/home/u/.claude/jobs/5ee8c8f2"}, m)
 	if sig.Job != birthJob || sig.View()["job"] != birthJob {
 		t.Errorf("%+v", sig)
 	}
-	sig = sessionSignal(map[string]any{"session_id": birthKey, "cwd": "/d", "permission_mode": "default"},
+	sig = sessionSignal(claudeHookInput{Present: true, SessionID: birthKey, Cwd: "/d", PermissionMode: "default"},
 		map[string]string{"CLAUDE_PID": "42"}, m)
 	if _, ok := sig.View()["job"]; ok || sig.Job != "" {
 		t.Errorf("%+v", sig)

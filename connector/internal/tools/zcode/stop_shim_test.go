@@ -44,12 +44,12 @@ func TestZCodeShimStopAsksRepositoryQuestionOnce(t *testing.T) {
 	if svc.called != 1 || svc.lastSig != contract.SignalEndCheck || svc.lastBody.Key != "sess_test_end_check_001" {
 		t.Fatalf("unexpected send: called=%d sig=%q key=%q", svc.called, svc.lastSig, svc.lastBody.Key)
 	}
-	var parsed map[string]any
+	var parsed blockDecisionOutput
 	if err := json.Unmarshal(out.Bytes(), &parsed); err != nil {
 		t.Fatalf("invalid JSON output %q: %v", out.String(), err)
 	}
-	if parsed["decision"] != "block" || parsed["reason"] != "Does your work change what this repository does?" {
-		t.Fatalf("unexpected stop output: %v", parsed)
+	if parsed.Decision != "block" || parsed.Reason != "Does your work change what this repository does?" {
+		t.Fatalf("unexpected stop output: %+v", parsed)
 	}
 
 	// stopHookActive must stay silent without calling the service.

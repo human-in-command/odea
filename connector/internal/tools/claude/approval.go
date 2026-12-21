@@ -24,7 +24,6 @@
 package claude
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -38,7 +37,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // staleLock: the default `stale` of proper-lockfile. lockWait: how long
@@ -170,7 +168,7 @@ func ApproveFolder(file, folder string) (key string, written bool, err error) {
 	if err != nil {
 		return key, false, fmt.Errorf("%s : %v", file, err)
 	}
-	if IsApproved(key, pyjson.Obj(root.Get("projects"))) { // set by a Claude process in the meantime
+	if IsApproved(key, projectsFromOrdered(root.Get("projects"))) { // set by a Claude process in the meantime
 		return key, false, nil
 	}
 	if err := placeApproval(root, key); err != nil {
@@ -180,7 +178,7 @@ func ApproveFolder(file, folder string) (key string, written bool, err error) {
 		return key, false, fmt.Errorf("%s : %v", file, err)
 	}
 	writing := []byte(ClaudeJSON(root))
-	if reread, err := pyjson.Load(writing); err != nil || !sameContents(reread, expected) {
+	if reread, err := parseOrderedJSON(writing); err != nil || !sameOrderedContents(reread, expected) {
 		return key, false, fmt.Errorf("%s: planned write does not match original content plus approval: nothing written", file)
 	}
 	if err := replace(target, writing, st.Mode().Perm()); err != nil {
@@ -190,10 +188,26 @@ func ApproveFolder(file, folder string) (key string, written bool, err error) {
 	if err != nil {
 		return key, false, fmt.Errorf("%s re-read after write: %w", file, err)
 	}
-	if v, err := pyjson.Load(after); err != nil || !sameContents(v, expected) || !IsApproved(key, Projects(target)) {
+	if v, err := parseOrderedJSON(after); err != nil || !sameOrderedContents(v, expected) || !IsApproved(key, Projects(target)) {
 		return key, false, fmt.Errorf("%s re-read after write: approval for %s is missing, or content changed", file, key)
 	}
 	return key, true, nil
+}
+
+func projectsFromOrdered(v any) map[string]projectTrust {
+	po, ok := v.(*orderedObj)
+	if !ok || po == nil {
+		return nil
+	}
+	out := make(map[string]projectTrust, po.Len())
+	for _, k := range po.Keys() {
+		if eo, ok := po.Get(k).(*orderedObj); ok && eo != nil {
+			if b, ok := eo.Get("hasTrustDialogAccepted").(bool); ok && b {
+				out[k] = projectTrust{HasTrustDialogAccepted: true}
+			}
+		}
+	}
+	return out
 }
 
 // readRoot: the file read twice, into two independent objects (one is
@@ -201,13 +215,14 @@ func ApproveFolder(file, folder string) (key string, written bool, err error) {
 // not a JSON object, and what a rewrite would alter: bytes that are not UTF-8, a
 // \uD800-\uDFFF surrogate without its pair (the decoder replaces them with U+FFFD
 // without saying anything).
-func readRoot(raw []byte) (root, copied *pyjson.Object, err error) {
+func readRoot(raw []byte) (root, copied *orderedObj, err error) {
 	if !lossless(raw) {
 		return nil, nil, errors.New("contains invalid UTF-8 or lone \\u surrogate: nothing written")
 	}
-	v, e1 := pyjson.Load(raw)
-	w, e2 := pyjson.Load(raw)
-	root, copied = pyjson.Obj(v), pyjson.Obj(w)
+	v, e1 := parseOrderedJSON(raw)
+	w, e2 := parseOrderedJSON(raw)
+	root, _ = v.(*orderedObj)
+	copied, _ = w.(*orderedObj)
 	if e1 != nil || e2 != nil || root == nil || copied == nil {
 		return nil, nil, errors.New("unreadable (not a JSON object)")
 	}
@@ -216,70 +231,27 @@ func readRoot(raw []byte) (root, copied *pyjson.Object, err error) {
 
 // placeApproval: `projects[cle].hasTrustDialogAccepted = true`, absent keys
 // are created at the end of the object.
-func placeApproval(root *pyjson.Object, key string) error {
+func placeApproval(root *orderedObj, key string) error {
 	projects := root.Get("projects")
 	if projects == nil {
-		projects = pyjson.New()
+		projects = newOrderedObj()
 		root.Set("projects", projects)
 	}
-	po := pyjson.Obj(projects)
-	if po == nil {
+	po, ok := projects.(*orderedObj)
+	if !ok || po == nil {
 		return errors.New("\"projects\" is not an object")
 	}
 	entry := po.Get(key)
 	if entry == nil {
-		entry = pyjson.New()
+		entry = newOrderedObj()
 		po.Set(key, entry)
 	}
-	eo := pyjson.Obj(entry)
-	if eo == nil {
+	eo, ok := entry.(*orderedObj)
+	if !ok || eo == nil {
 		return fmt.Errorf("entry %s is not an object", key)
 	}
 	eo.Set("hasTrustDialogAccepted", true)
 	return nil
-}
-
-// sameContents: do two values read by pyjson.Load have the same content?
-// Exact: numbers compared on their text, keys in the same order, distinct types
-// are never equal (no 1 == 1.0 == true).
-func sameContents(a, b any) bool {
-	switch x := a.(type) {
-	case nil:
-		return b == nil
-	case bool:
-		y, ok := b.(bool)
-		return ok && x == y
-	case json.Number:
-		y, ok := b.(json.Number)
-		return ok && x == y
-	case string:
-		y, ok := b.(string)
-		return ok && x == y
-	case []any:
-		y, ok := b.([]any)
-		if !ok || len(x) != len(y) {
-			return false
-		}
-		for i := range x {
-			if !sameContents(x[i], y[i]) {
-				return false
-			}
-		}
-		return true
-	case *pyjson.Object:
-		y, ok := b.(*pyjson.Object)
-		if !ok || x.Len() != y.Len() {
-			return false
-		}
-		cx, cy := x.Keys(), y.Keys()
-		for i, k := range cx {
-			if k != cy[i] || !sameContents(x.Get(k), y.Get(k)) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
 }
 
 // lossless: is the JSON valid UTF-8, with each \uD800-\uDBFF followed by its
@@ -356,100 +328,6 @@ func replace(target string, contents []byte, mode fs.FileMode) error {
 	}
 	ok = true
 	return nil
-}
-
-// ClaudeJSON: Claude Code's `JSON.stringify(v, null, 2)`, for values read by
-// pyjson.Load (numbers rendered as they were read).
-func ClaudeJSON(v any) string {
-	var b strings.Builder
-	jsJSON(&b, v, 0)
-	return b.String()
-}
-
-func jsJSON(b *strings.Builder, v any, level int) {
-	nl := func(n int) {
-		b.WriteByte('\n')
-		b.WriteString(strings.Repeat("  ", n))
-	}
-	switch x := v.(type) {
-	case nil:
-		b.WriteString("null")
-	case bool:
-		if x {
-			b.WriteString("true")
-		} else {
-			b.WriteString("false")
-		}
-	case json.Number:
-		b.WriteString(string(x))
-	case string:
-		jsString(b, x)
-	case []any:
-		if len(x) == 0 {
-			b.WriteString("[]")
-			return
-		}
-		b.WriteByte('[')
-		for i, e := range x {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			nl(level + 1)
-			jsJSON(b, e, level+1)
-		}
-		nl(level)
-		b.WriteByte(']')
-	case *pyjson.Object:
-		if x.Len() == 0 {
-			b.WriteString("{}")
-			return
-		}
-		b.WriteByte('{')
-		for i, k := range x.Keys() {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			nl(level + 1)
-			jsString(b, k)
-			b.WriteString(": ")
-			jsJSON(b, x.Get(k), level+1)
-		}
-		nl(level)
-		b.WriteByte('}')
-	default:
-		// outside the values of pyjson.Load: never produced here
-		b.WriteString(pyjson.Dumps(x, 2))
-	}
-}
-
-// jsString: a string as JSON.stringify writes it (controls as lowercase \u00xx).
-func jsString(b *strings.Builder, s string) {
-	b.WriteByte('"')
-	for _, r := range s {
-		switch r {
-		case '"':
-			b.WriteString(`\"`)
-		case '\\':
-			b.WriteString(`\\`)
-		case '\b':
-			b.WriteString(`\b`)
-		case '\f':
-			b.WriteString(`\f`)
-		case '\n':
-			b.WriteString(`\n`)
-		case '\r':
-			b.WriteString(`\r`)
-		case '\t':
-			b.WriteString(`\t`)
-		default:
-			if r < 0x20 {
-				fmt.Fprintf(b, `\u%04x`, r)
-			} else {
-				b.WriteRune(r)
-			}
-		}
-	}
-	b.WriteByte('"')
 }
 
 // approveForLaunch: the approval at spawn time, with the file chosen from

@@ -12,19 +12,21 @@ package zcode
 //     conversation is not dead (Verdict, recomputed at most every 30 s).
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -35,11 +37,30 @@ const (
 	signsS     = 30.0                   // the "dead conversation" verdict is recomputed at most this often
 )
 
+type zcodeEnvelope struct {
+	Version       int    `json:"version"`
+	MessageID     string `json:"messageId"`
+	FromSessionID string `json:"fromSessionId"`
+	ToSessionID   string `json:"toSessionId"`
+	Content       string `json:"content"`
+	CreatedAt     string `json:"createdAt"`
+}
+
 // Envelope follows `enveloppe`: the one ZCode 0.16.9 validates strictly (version
-// 1, five fields), in `json.dumps(…, ensure_ascii=False)`.
+// 1, five fields), encoded as compact Go JSON without HTML escaping.
 func Envelope(ident, sessionID, text string, when time.Time) string {
-	return pyjson.Dumps(pyjson.O("version", 1, "messageId", "agora-"+ident, "fromSessionId", "agora",
-		"toSessionId", sessionID, "content", text, "createdAt", when.UTC().Format("2006-01-02T15:04:05Z")), -1)
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(zcodeEnvelope{
+		Version:       1,
+		MessageID:     "agora-" + ident,
+		FromSessionID: "agora",
+		ToSessionID:   sessionID,
+		Content:       text,
+		CreatedAt:     when.UTC().Format("2006-01-02T15:04:05Z"),
+	})
+	return strings.TrimSuffix(buf.String(), "\n")
 }
 
 func now() float64 { return float64(time.Now().UnixNano()) / 1e9 }
@@ -131,8 +152,21 @@ func newDelivery(z *ZCode, s *contract.LocalSession, v contract.Lock, deadS floa
 func (l *zcodeDelivery) Deliver(text string, msg map[string]any) error {
 	ident := ""
 	if msg != nil {
-		if v, ok := msg["id"]; ok && pyjson.Truthy(v) {
-			ident = pyjson.Str(v)
+		switch v := msg["id"].(type) {
+		case string:
+			ident = v
+		case int:
+			if v != 0 {
+				ident = strconv.Itoa(v)
+			}
+		case int64:
+			if v != 0 {
+				ident = strconv.FormatInt(v, 10)
+			}
+		case float64:
+			if v != 0 {
+				ident = strconv.FormatFloat(v, 'f', -1, 64)
+			}
 		}
 	}
 	if ident == "" {
@@ -404,7 +438,7 @@ func (*ZCode) MultipleSessionsPerProcess() bool { return true }
 // deliverer lock is free. Error: *contract.Refusal.
 func (z *ZCode) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	if !ReSession.MatchString(s.Key) {
-		return nil, contract.NewRefusal("invalid ZCode session (%s): expected sess_… id", pyjson.ReprString(s.Key))
+		return nil, contract.NewRefusal("invalid ZCode session (%s): expected sess_… id", strconv.Quote(s.Key))
 	}
 	v, err := z.machine.Lock(filepath.Join(z.stateDir, "zcode_"+state.Safe(s.Key)+".deliver.lock"))
 	if err != nil {

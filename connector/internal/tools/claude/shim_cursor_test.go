@@ -83,19 +83,21 @@ func TestCursorShimEnvAloneNotEnough(t *testing.T) {
 }
 
 func TestLaunchedByCursor(t *testing.T) {
-	no := []map[string]any{
-		{}, {"session_id": "s", "cwd": "/d", "source": "startup", "permission_mode": "default", "agent_id": "a"},
-		{"session_id": "s", "conversation_id": ""}, {"session_id": "s", "cursor_version": ""},
+	no := []claudeHookInput{
+		{},
+		{Present: true, SessionID: "s", Cwd: "/d", Source: "startup", PermissionMode: "default", AgentID: []byte(`"a"`)},
+		{Present: true, SessionID: "s", ConversationID: ""},
+		{Present: true, SessionID: "s", CursorVersion: ""},
 	}
-	yes := []map[string]any{{"cursor_version": "3.19.7"}, {"conversation_id": "c"}}
+	yes := []claudeHookInput{{Present: true, CursorVersion: "3.19.7"}, {Present: true, ConversationID: "c"}}
 	for _, d := range yes {
 		if !launchedByCursor(d) {
-			t.Errorf("%v pas pris pour Cursor", d)
+			t.Errorf("%+v pas pris pour Cursor", d)
 		}
 	}
 	for _, d := range no {
 		if launchedByCursor(d) {
-			t.Errorf("%v pris pour Cursor", d)
+			t.Errorf("%+v pris pour Cursor", d)
 		}
 	}
 }

@@ -22,11 +22,11 @@ OUTILS.factice = { famille: 'fac', nom: 'Fac', icone: 'codex', compte: 'glm',
 FAMILLES.fac = { outil_effort: 'factice' };
 `);
 const imp = (n) => import(pathToFileURL(join(dossier, n)).href);
-const R = await imp('network-pure.js');
+const R = await imp('network/network-pure.js');
 const A = await imp('activity/activity-pure.js');
 const G = await imp('sessions/session-actions-pure.js');
 const F = await imp('plans/plan-metering.js');
-const I = await imp('network-icons.js');
+const I = await imp('network/network-icons.js');
 const O = await imp('core/outils.js');
 
 test('outil factice : scène, activité, effort, forfaits', () => {

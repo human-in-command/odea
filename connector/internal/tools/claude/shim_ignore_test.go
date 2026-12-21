@@ -39,19 +39,19 @@ func (s *trialService) Unsubscribed(string) bool { return s.unsubscribe }
 func (s *trialService) Log(l string)             { s.journal = append(s.journal, l) }
 
 func TestShimStartIgnoreIsLogged(t *testing.T) {
-	entry := map[string]any{"session_id": "cle-1", "cwd": "/d"}
+	entry := claudeHookInput{Present: true, SessionID: "cle-1", Cwd: "/d"}
 	pid := map[string]string{"CLAUDE_PID": "4242"}
 	cases := []struct {
 		name   string
-		data   map[string]any
+		data   claudeHookInput
 		env    map[string]string
 		svc    *trialService
 		reason string
 	}{
-		{"entrée vide", map[string]any{}, pid, &trialService{}, "hook input empty or unreadable"},
-		{"sous-agent", map[string]any{"session_id": "c", "agent_id": "a1"}, pid, &trialService{}, "subagent"},
+		{"entrée vide", claudeHookInput{}, pid, &trialService{}, "hook input empty or unreadable"},
+		{"sous-agent", claudeHookInput{Present: true, SessionID: "c", AgentID: []byte(`"a1"`)}, pid, &trialService{}, "subagent"},
 		{"ODEA_OFF", entry, map[string]string{"CLAUDE_PID": "4242", "ODEA_OFF": "1"}, &trialService{}, "ODEA_OFF=1"},
-		{"sans session_id", map[string]any{"cwd": "/d"}, pid, &trialService{}, "missing session_id"},
+		{"sans session_id", claudeHookInput{Present: true, Cwd: "/d"}, pid, &trialService{}, "missing session_id"},
 		{"désabonnée", entry, pid, &trialService{unsubscribe: true}, "odea off"},
 		{"sans CLAUDE_PID", entry, map[string]string{}, &trialService{}, "CLAUDE_PID missing"},
 		{"connecteur arrêté", entry, pid, &trialService{}, "connector unreachable"},
@@ -71,7 +71,7 @@ func TestShimStartIgnoreIsLogged(t *testing.T) {
 func TestShimStartDeclaredWithoutIgnoreLine(t *testing.T) {
 	svc := &trialService{response: map[string]any{"code": 0, "output": "Odea — fiche"}}
 	var output bytes.Buffer
-	shimStart(map[string]any{"session_id": "cle-1", "cwd": "/hors/depot"}, map[string]string{"CLAUDE_PID": "4242"},
+	shimStart(claudeHookInput{Present: true, SessionID: "cle-1", Cwd: "/hors/depot"}, map[string]string{"CLAUDE_PID": "4242"},
 		svc, &output, machineWithoutAncestry{})
 	if len(svc.sentOnes) != 1 || len(svc.journal) != 0 {
 		t.Fatalf("envoyés %d, journal %q", len(svc.sentOnes), svc.journal)
@@ -89,7 +89,7 @@ func TestShimStartDeclaredWithoutIgnoreLine(t *testing.T) {
 func TestShimStartServiceRefusalIsLogged(t *testing.T) {
 	svc := &trialService{response: map[string]any{"code": 0, "refusal": "outil_exclu", "output": "Odea — exclu"}}
 	var output bytes.Buffer
-	shimStart(map[string]any{"session_id": "cle-1"}, map[string]string{"CLAUDE_PID": "4242"}, svc, &output, machineWithoutAncestry{})
+	shimStart(claudeHookInput{Present: true, SessionID: "cle-1"}, map[string]string{"CLAUDE_PID": "4242"}, svc, &output, machineWithoutAncestry{})
 	if len(svc.journal) != 1 || !strings.Contains(svc.journal[0], "hook ignored: refused by machine service (outil_exclu)") {
 		t.Fatalf("journal %q", svc.journal)
 	}
@@ -97,11 +97,19 @@ func TestShimStartServiceRefusalIsLogged(t *testing.T) {
 
 func TestShimAgoraOffNoLongerPointsToSkill(t *testing.T) {
 	var output bytes.Buffer
-	shimStart(map[string]any{"session_id": "c"}, map[string]string{"ODEA_OFF": "1"}, &trialService{}, &output, machineWithoutAncestry{})
+	shimStart(claudeHookInput{Present: true, SessionID: "c"}, map[string]string{"ODEA_OFF": "1"}, &trialService{}, &output, machineWithoutAncestry{})
 	if !strings.Contains(output.String(), "odea help") {
 		t.Errorf("expected odea help reference in output: %q", output.String())
 	}
 	if strings.Contains(output.String(), "skill ") {
 		t.Errorf("ODEA_OFF output must not reference a legacy skill: %q", output.String())
+	}
+}
+
+func TestParseClaudeHookInputWithUTF8BOM(t *testing.T) {
+	bom := []byte("\xef\xbb\xbf" + `{"session_id":"cle-bom","agent_id":"sub-1"}`)
+	in := parseClaudeHookInput(bom)
+	if !in.Present || string(in.SessionID) != "cle-bom" || !rawTruthy(in.AgentID) {
+		t.Fatalf("BOM-prefixed hook input not decoded: %+v", in)
 	}
 }

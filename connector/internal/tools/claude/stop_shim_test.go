@@ -44,12 +44,12 @@ func TestClaudeShimStopBlocksOnceWhenMerged(t *testing.T) {
 	if svc.called != 1 || svc.lastSig != contract.SignalEndCheck || svc.lastBody.Key != "abc-123" {
 		t.Fatalf("unexpected send: called=%d sig=%q key=%q", svc.called, svc.lastSig, svc.lastBody.Key)
 	}
-	var parsed map[string]any
+	var parsed stopBlockOutput
 	if err := json.Unmarshal(out.Bytes(), &parsed); err != nil {
 		t.Fatalf("invalid JSON output %q: %v", out.String(), err)
 	}
-	if parsed["decision"] != "block" || parsed["reason"] != "Does your work change what this repository does?" {
-		t.Fatalf("unexpected stop output: %v", parsed)
+	if parsed.Decision != "block" || parsed.Reason != "Does your work change what this repository does?" {
+		t.Fatalf("unexpected stop output: %+v", parsed)
 	}
 
 	// stop_hook_active, subagent, ODEA_OFF=1, and unsubscribed must all be silent no-ops.

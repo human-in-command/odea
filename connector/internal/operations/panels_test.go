@@ -10,38 +10,52 @@ import (
 	"testing"
 
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
 )
 
-func keepRedo() []any {
-	return []any{
-		pyjson.O("key", "keep", "label", "Keep", "resume", false),
-		pyjson.O("key", "redo", "label", "Redo", "resume", true),
+func keepRedoResp() []docChoiceResp {
+	return []docChoiceResp{
+		{Key: "keep", Label: "Keep", Resume: false},
+		{Key: "redo", Label: "Redo", Resume: true},
 	}
 }
 
-func imagePanel(id, position int64, name, caption string, choices []any) *pyjson.Object {
-	return pyjson.O("id", id, "position", position, "type", "attachment", "caption", caption, "choices", choices,
-		"attachment", pyjson.O("id", id+500, "name", name, "type", "image/png"))
+func imagePanel(id, position int64, name, caption string, choices []docChoiceResp) blockPayload {
+	return blockPayload{
+		ID:       strictInt{val: id, ok: true},
+		Position: strictInt{val: position, ok: true},
+		Type:     "attachment",
+		Caption:  laxString(caption),
+		Choices:  choices,
+		Attachment: &attachmentInfo{
+			ID:   strictInt{val: id + 500, ok: true},
+			Name: laxString(name),
+			Type: "image/png",
+		},
+	}
 }
 
 func TestPanelSummary(t *testing.T) {
-	decided := imagePanel(14, 5, "c.png", "", keepRedo())
-	decided.Set("status", "redo")
-	d := pyjson.O("id", int64(1700), "title", "Winter theme", "state", "draft", "blocks", []any{
-		pyjson.O("id", int64(10), "position", int64(1), "type", "section", "heading", "Palettes"),
-		pyjson.O("id", int64(11), "position", int64(2), "type", "text", "content", "## Two palettes\nsame screen", "choices", []any{}),
-		imagePanel(12, 3, "a.png", "A", keepRedo()),
-		pyjson.O("id", int64(13), "position", int64(4), "type", "attachment",
-			"attachment", pyjson.O("id", int64(9), "name", "notes.pdf", "type", "application/pdf")),
-		decided,
-		pyjson.O("id", int64(15), "position", int64(6), "type", "text", "content", "gone", "archived", true, "choices", keepRedo()),
-		pyjson.O("id", int64(16), "position", int64(7), "type", "text", "content", "## C", "choices", keepRedo()),
-		imagePanel(17, 8, "c1.png", "", []any{}),
-		imagePanel(18, 9, "c2.png", "", []any{}),
-	})
-	for _, x := range iterable(d.Get("blocks"))[7:] {
-		pyjson.Obj(x).Set("panel", int64(16))
+	decided := imagePanel(14, 5, "c.png", "", keepRedoResp())
+	decided.Status = "redo"
+	b17 := imagePanel(17, 8, "c1.png", "", nil)
+	b17.Panel = []byte("16")
+	b18 := imagePanel(18, 9, "c2.png", "", nil)
+	b18.Panel = []byte("16")
+	d := &deckPayload{
+		ID:    strictInt{val: 1700, ok: true},
+		Title: "Winter theme",
+		State: "draft",
+		Blocks: []blockPayload{
+			{ID: strictInt{val: 10, ok: true}, Position: strictInt{val: 1, ok: true}, Type: "section", Heading: "Palettes"},
+			{ID: strictInt{val: 11, ok: true}, Position: strictInt{val: 2, ok: true}, Type: "text", Content: "## Two palettes\nsame screen"},
+			imagePanel(12, 3, "a.png", "A", keepRedoResp()),
+			{ID: strictInt{val: 13, ok: true}, Position: strictInt{val: 4, ok: true}, Type: "attachment", Attachment: &attachmentInfo{ID: strictInt{val: 9, ok: true}, Name: "notes.pdf", Type: "application/pdf"}},
+			decided,
+			{ID: strictInt{val: 15, ok: true}, Position: strictInt{val: 6, ok: true}, Type: "text", Content: "gone", Archived: true, Choices: keepRedoResp()},
+			{ID: strictInt{val: 16, ok: true}, Position: strictInt{val: 7, ok: true}, Type: "text", Content: "## C", Choices: keepRedoResp()},
+			b17,
+			b18,
+		},
 	}
 	want := strings.Join([]string{
 		`What the human will see · "Winter theme" · draft, not delivered · 3 decisions`,
@@ -60,23 +74,23 @@ func TestPanelSummary(t *testing.T) {
 }
 
 func TestPanelSummaryWithoutDecisionNorPanel(t *testing.T) {
-	d := pyjson.O("id", int64(7), "title", "T", "state", "ready", "blocks", []any{})
+	d := &deckPayload{ID: strictInt{val: 7, ok: true}, Title: "T", State: "ready", Blocks: []blockPayload{}}
 	if got := attached(panelSummary(d, "88", panelSummaryMax)); got !=
 		"What the human will see · \"T\" · delivered · no decision asked\n  (no panel yet)" {
 		t.Errorf("got %q", got)
 	}
-	d.Set("audience", "agents")
+	d.Audience = "agents"
 	if got := panelSummary(d, "88", panelSummaryMax)[0]; !strings.HasPrefix(got, "For agents, not for the human") {
 		t.Errorf("got %q", got)
 	}
 }
 
 func TestPanelSummaryKeepsTheLastPanels(t *testing.T) {
-	var blocks []any
+	var blocks []blockPayload
 	for i := int64(1); i <= 40; i++ {
-		blocks = append(blocks, imagePanel(i, i, "p.png", "", keepRedo()))
+		blocks = append(blocks, imagePanel(i, i, "p.png", "", keepRedoResp()))
 	}
-	d := pyjson.O("id", int64(7), "title", "T", "state", "draft", "blocks", blocks)
+	d := &deckPayload{ID: strictInt{val: 7, ok: true}, Title: "T", State: "draft", Blocks: blocks}
 	lines := panelSummary(d, "88", 30)
 	if len(lines) != 32 || !strings.Contains(lines[0], "40 decisions") || lines[1] != "  … 10 more above (odea doc 88 7)" ||
 		!strings.Contains(lines[31], "7.40  image") {
@@ -170,7 +184,7 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 		t.Helper()
 		*seen = nil
 		r := runCLI(t, sv, argv, text)
-		if code, _ := pyjson.Int(r.Get("code")); code != grammar.OK {
+		if code, _ := int64Arg(r.Get("code")); code != grammar.OK {
 			t.Fatalf("%v: %s", argv, r.Get("output"))
 		}
 		return s(r.Get("output"))

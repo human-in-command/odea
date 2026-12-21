@@ -36,7 +36,7 @@ func TestPermissionContainerAndOtherTools(t *testing.T) {
 		t.Fatalf("edit : (%q, %q)", o, d)
 	}
 	mcp := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"m1","name":"mcp__x__y","input":{"a":1}}]}}`
-	if o, d, _ := TranscriptPermission(mcp); o != "mcp__x__y" || d != `{"a": 1}` {
+	if o, d, _ := TranscriptPermission(mcp); o != "mcp__x__y" || d != `{"a":1}` {
 		t.Fatalf("mcp : (%q, %q)", o, d)
 	}
 }

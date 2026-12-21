@@ -20,15 +20,20 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf16"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
 func attestable(m string) bool { return m == "bypass" || m == "prompting" }
+
+func pySpace(r rune) bool {
+	return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f)
+}
 
 // escapeEnvelope: `re.sub(r"<(?!\\)(?=/?\s*cross-session-message)",
 // r"<\\\\", texte, flags=re.I)`: a `<` that would open an envelope tag in the
@@ -46,7 +51,7 @@ func escapeEnvelope(text string) string {
 			continue
 		}
 		r := strings.TrimPrefix(rest, "/")
-		r = strings.TrimLeftFunc(r, pyjson.PySpace)
+		r = strings.TrimLeftFunc(r, pySpace)
 		if len(r) >= len(Envelope) && strings.EqualFold(r[:len(Envelope)], Envelope) {
 			b.WriteString(`\\`)
 		}
@@ -61,6 +66,43 @@ func Wrap(text, mode string) string {
 		`">` + "\n" + escapeEnvelope(text) + "\n</" + Envelope + ">"
 }
 
+func dumpsASCIIString(s string) string {
+	var b strings.Builder
+	b.Grow(len(s) + 2)
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			b.WriteString(`\"`)
+		case '\\':
+			b.WriteString(`\\`)
+		case '\b':
+			b.WriteString(`\b`)
+		case '\f':
+			b.WriteString(`\f`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		default:
+			if r < 0x20 || r >= 0x7f {
+				if r <= 0xffff {
+					fmt.Fprintf(&b, `\u%04x`, r)
+				} else {
+					r1, r2 := utf16.EncodeRune(r)
+					fmt.Fprintf(&b, `\u%04x\u%04x`, r1, r2)
+				}
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
 // DeliveryLines follows `lignes_de_livraison`: what goes onto the messaging
 // socket (the authentication if a token is known, then the message), in Python's
 // `json.dumps` (ASCII).
@@ -70,9 +112,9 @@ func DeliveryLines(text, token, mode string) []byte {
 	}
 	var b strings.Builder
 	if token != "" {
-		b.WriteString(pyjson.DumpsAscii(pyjson.O("type", "auth", "token", token)) + "\n")
+		b.WriteString(`{"type": "auth", "token": ` + dumpsASCIIString(token) + "}\n")
 	}
-	b.WriteString(pyjson.DumpsAscii(pyjson.O("type", "user", "message", pyjson.O("role", "user", "content", text))) + "\n")
+	b.WriteString(`{"type": "user", "message": {"role": "user", "content": ` + dumpsASCIIString(text) + "}}\n")
 	return []byte(b.String())
 }
 
@@ -149,9 +191,10 @@ func (l *claudeDelivery) effectiveToken() string {
 }
 
 func (l *claudeDelivery) Deliver(text string, msg map[string]any) error {
+	ident := messageIdent(msg["id"])
 	err := l.writeToChannel(text)
 	if err == nil {
-		l.noteDelivered(messageIdent(msg), true) // entered
+		l.noteDelivered(ident, true) // entered
 		return nil
 	}
 	// A refused attestation or an unconfirmed delivery are not a dead channel — the
@@ -167,7 +210,7 @@ func (l *claudeDelivery) Deliver(text string, msg map[string]any) error {
 	// (the acknowledgement goes out: the connector has taken it over). Outside the
 	// table (desktop, remote driving from elsewhere): the failure propagates as
 	// before.
-	taken, derr := l.tool.depositPending(l.key, text, msg)
+	taken, derr := l.tool.depositPending(l.key, text, ident)
 	if !taken {
 		name := socketErrorName(l.tool.machine, err)
 		if errors.Is(err, fs.ErrNotExist) || name == "FileNotFoundError" {
@@ -180,7 +223,7 @@ func (l *claudeDelivery) Deliver(text string, msg map[string]any) error {
 	if derr != nil {
 		return contract.NewFailure("waiting for resume: %s", ErrorName(derr))
 	}
-	l.noteDelivered(messageIdent(msg), false) // delivered, not read
+	l.noteDelivered(ident, false) // delivered, not read
 	return nil
 }
 

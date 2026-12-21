@@ -26,20 +26,20 @@ type fakeEngine struct {
 	calls          []string
 	closed         bool
 	sends          []string
-	params         map[string][]map[string]any // the received parameters, per method
+	params         map[string][]json.RawMessage // the received parameters, per method
 	events         chan Event
 	sendFailure    bool
-	busy           int            // the next n session/send are refused "prompt already running"
-	turnFailure    string         // non-empty: the turn ends in turn.failed, with this cause as payload
-	failurePayload map[string]any // non nil: the exact payload of turn.failed (the "retryable")
-	stderr         string         // the engine's standard error (LastError)
-	retain         chan struct{}  // non nil: the end of a successful turn waits until it is closed (turn in flight)
-	key            string         // non-empty: the identifier returned by session/create (otherwise the directory)
-	settings       map[string]any // the settings returned by session/create (nil: none)
+	busy           int             // the next n session/send are refused "prompt already running"
+	turnFailure    string          // non-empty: the turn ends in turn.failed, with this cause as payload
+	failurePayload json.RawMessage // non nil: the exact payload of turn.failed (the "retryable")
+	stderr         string          // the engine's standard error (LastError)
+	retain         chan struct{}   // non nil: the end of a successful turn waits until it is closed (turn in flight)
+	key            string          // non-empty: the identifier returned by session/create (otherwise the directory)
+	settings       *engineSettings // the settings returned by session/create (nil: none)
 	// session/setThoughtLevel fails (the engine refuses the level for the served model).
 	setLevelFailure bool
 	// non nil: the exact payload of a successful turn.completed (nil: empty payload).
-	completedPayload map[string]any
+	completedPayload json.RawMessage
 }
 
 func newFakeEngine() *fakeEngine {
@@ -47,33 +47,38 @@ func newFakeEngine() *fakeEngine {
 	return f
 }
 
-func (f *fakeEngine) Call(_ context.Context, method string, params map[string]any) (map[string]any, error) {
+func (f *fakeEngine) Call(_ context.Context, method string, params any) (json.RawMessage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, method)
 	if f.params == nil {
-		f.params = map[string][]map[string]any{}
+		f.params = map[string][]json.RawMessage{}
 	}
-	f.params[method] = append(f.params[method], params)
+	rawParams, _ := json.Marshal(params)
+	f.params[method] = append(f.params[method], rawParams)
 	switch method {
 	case "session/resume", "session/subscribe", "session/close", "session/setMode",
 		"provider/updateAccountConfig":
-		return map[string]any{}, nil
+		return json.RawMessage(`{}`), nil
 	case "session/setThoughtLevel":
 		if f.setLevelFailure {
 			return nil, fmt.Errorf("Reasoning level not supported (test)")
 		}
-		return map[string]any{}, nil
+		return json.RawMessage(`{}`), nil
 	case "session/create":
-		id := any(f.key)
-		if f.key == "" {
-			id = params["workspace"].(map[string]any)["workspacePath"]
+		var cp sessionCreateParams
+		_ = json.Unmarshal(rawParams, &cp)
+		id := f.key
+		if id == "" {
+			id = cp.Workspace.WorkspacePath
 		}
-		resp := map[string]any{"session": map[string]any{"sessionId": id}}
+		var resp sessionCreateResult
+		resp.Session.SessionID = id
 		if f.settings != nil {
-			resp["settings"] = f.settings
+			resp.Settings = *f.settings
 		}
-		return resp, nil
+		b, _ := json.Marshal(resp)
+		return b, nil
 	case "session/send":
 		if f.busy > 0 {
 			f.busy--
@@ -82,35 +87,39 @@ func (f *fakeEngine) Call(_ context.Context, method string, params map[string]an
 		if f.sendFailure {
 			return nil, fmt.Errorf("envoi refusé (test)")
 		}
+		var sp sessionSendParams
+		_ = json.Unmarshal(rawParams, &sp)
 		if f.turnFailure != "" {
 			cause := f.turnFailure
 			f.stderr += "\n" + cause
 			payload := f.failurePayload
-			if payload == nil {
-				payload = map[string]any{"error": cause}
+			if len(payload) == 0 {
+				payload, _ = json.Marshal(struct {
+					Error string `json:"error"`
+				}{Error: cause})
 			}
 			go func() {
 				f.events <- Event{Type: "turn.failed",
-					SessionID: params["sessionId"].(string), Payload: payload}
+					SessionID: sp.SessionID, Payload: payload}
 			}()
-			return map[string]any{"accepted": true}, nil
+			return json.RawMessage(`{"accepted":true}`), nil
 		}
-		f.sends = append(f.sends, params["content"].(string))
+		f.sends = append(f.sends, sp.Content)
 		retain := f.retain
 		done := f.completedPayload
-		if done == nil {
-			done = map[string]any{}
+		if len(done) == 0 {
+			done = json.RawMessage(`{}`)
 		}
 		go func() {
 			if retain != nil {
 				<-retain
 			}
 			f.events <- Event{Type: "turn.completed",
-				SessionID: params["sessionId"].(string), Payload: done}
+				SessionID: sp.SessionID, Payload: done}
 		}()
-		return map[string]any{"accepted": true}, nil
+		return json.RawMessage(`{"accepted":true}`), nil
 	}
-	return map[string]any{}, nil
+	return json.RawMessage(`{}`), nil
 }
 
 func (f *fakeEngine) Events() <-chan Event { return f.events }
@@ -181,9 +190,7 @@ func holdBench(t *testing.T, fake *fakeEngine) (*ZCode, *zcodeDelivery, *launche
 func depositMessage(t *testing.T, unread, contents string) string {
 	t.Helper()
 	p := filepath.Join(unread, fmt.Sprintf("%013d-agora-test.json", time.Now().UnixNano()))
-	env := map[string]any{"version": 1, "messageId": "agora-test", "fromSessionId": "agora",
-		"toSessionId": "x", "content": contents, "createdAt": "2026-10-05T19:00:00Z"}
-	b, _ := json.Marshal(env)
+	b := []byte(Envelope("test", "x", contents, time.Date(2026, 10, 5, 19, 0, 0, 0, time.UTC)))
 	if err := os.WriteFile(p, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
