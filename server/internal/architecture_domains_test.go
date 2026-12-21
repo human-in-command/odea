@@ -15,7 +15,7 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-const maxPortInterfaceMethods = 15
+const maxPortInterfaceMethods = 6
 
 // domainAllowedDeps is the single source of truth for the intra-app domain DAG.
 // Keys define the closed set of known domains; values list the other app
@@ -452,15 +452,15 @@ func checkDomainArchitecture(root string, base baseline) []string {
 		allowed, known := base.PortsOversizedInterfaces[name]
 		failures = append(failures, checkRatchetCount(
 			"server/internal/ports/"+name, current, allowed, known,
-			"ports interface", "effective methods (>15 limit)",
-			"interfaces in server/internal/ports/... must stay at most 15 effective methods",
-			"split the interface into focused capability contracts of at most 15 methods",
+			"ports interface", "effective methods (>6 limit)",
+			"interfaces in server/internal/ports/... must stay at most 6 effective methods",
+			"split the interface into focused capability contracts of at most 6 methods",
 			"AGENT_GUIDES/server.md",
 		)...)
 	}
 	failures = append(failures, checkScalarRatchet(
 		"server/internal/ports (ports_oversized_interfaces_count)", len(oversized), base.PortsOversizedInterfacesCount,
-		"count of oversized (>15-method) ports interfaces must only decrease toward zero",
+		"count of oversized (>6-method) ports interfaces must only decrease toward zero",
 		"dissolve an oversized ports interface and lower ports_oversized_interfaces_count",
 		"AGENT_GUIDES/server.md",
 	)...)
@@ -714,16 +714,16 @@ func TestDomainArchitectureRules(t *testing.T) {
 		t.Parallel()
 		root, base := seedDomainTree(t)
 		writeSource(t, root, "server/internal/ports/incidents/sub.go",
-			"package incidents\ntype Sub interface {\n\tA()\n\tB()\n\tC()\n\tD()\n\tE()\n\tF()\n\tG()\n\tH()\n}\n")
+			"package incidents\ntype Sub interface {\n\tA()\n\tB()\n\tC()\n\tD()\n}\n")
 		writeSource(t, root, "server/internal/ports/incidents/big.go",
-			"package incidents\ntype Big interface {\n\tSub\n\tI()\n\tJ()\n\tK()\n\tL()\n\tM()\n\tN()\n\tO()\n\tP()\n}\n")
-		expectFailure(t, checkDomainArchitecture(root, base), "contains 16 effective methods")
+			"package incidents\ntype Big interface {\n\tSub\n\tE()\n\tF()\n\tG()\n}\n")
+		expectFailure(t, checkDomainArchitecture(root, base), "contains 7 effective methods")
 
-		base.PortsOversizedInterfaces["incidents.Big"] = 16
+		base.PortsOversizedInterfaces["incidents.Big"] = 7
 		base.PortsOversizedInterfacesCount = 1
 		expectPass(t, checkDomainArchitecture(root, base))
 
-		base.PortsOversizedInterfaces["incidents.Big"] = 17
+		base.PortsOversizedInterfaces["incidents.Big"] = 8
 		expectFailure(t, checkDomainArchitecture(root, base), "lower the ceiling")
 	})
 }
