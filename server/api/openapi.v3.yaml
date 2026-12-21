@@ -2854,7 +2854,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectListPayload'
+                $ref: '#/components/schemas/Apiv3ProjectListResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2883,7 +2883,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2916,7 +2916,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2971,7 +2971,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MachinesProposeRepositoryResponseJSON'
+                $ref: '#/components/schemas/Apiv3ProposeRepositoryResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3001,7 +3001,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeclareSamePayload'
+                $ref: '#/components/schemas/Apiv3DeclareSameResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3073,7 +3073,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DomainWhoHandlesResponse'
+                $ref: '#/components/schemas/Apiv3WhoHandlesResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3104,7 +3104,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3141,7 +3141,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3184,7 +3184,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3224,7 +3224,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3261,7 +3261,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3298,7 +3298,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CheckSheetPayload'
+                $ref: '#/components/schemas/Apiv3CheckSheetResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3329,7 +3329,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UnmergePayload'
+                $ref: '#/components/schemas/Apiv3UnmergeResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3360,7 +3360,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3428,7 +3428,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SheetVersionJSON'
+                $ref: '#/components/schemas/Apiv3SheetVersion'
         4XX:
           description: Domain or validation refusal
           content:
@@ -3461,7 +3461,7 @@ paths:
               schema:
                 oneOf:
                   - $ref: '#/components/schemas/ListVersionsPayload'
-                  - $ref: '#/components/schemas/ProjectViewJSON'
+                  - $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10592,7 +10592,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectListPayload'
+                $ref: '#/components/schemas/Apiv3ProjectListResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10620,7 +10620,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10684,7 +10684,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DeclareSamePayload'
+                $ref: '#/components/schemas/Apiv3DeclareSameResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10714,7 +10714,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10750,7 +10750,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10785,7 +10785,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10819,7 +10819,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10846,7 +10846,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10888,7 +10888,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10924,7 +10924,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10960,7 +10960,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CheckSheetPayload'
+                $ref: '#/components/schemas/Apiv3CheckSheetResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11001,7 +11001,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11029,7 +11029,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11059,7 +11059,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UnmergePayload'
+                $ref: '#/components/schemas/Apiv3UnmergeResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11089,7 +11089,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -16415,7 +16415,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -16451,7 +16451,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProjectViewJSON'
+                $ref: '#/components/schemas/Apiv3ProjectView'
         4XX:
           description: Domain or validation refusal
           content:
@@ -20960,32 +20960,6 @@ components:
           enum:
             - human
           description: Pass "human" to atomically promote an agents-only document to audience="human" during attach.
-    ActiveAgentJSON:
-      description: ActiveAgentJSON is the wire DTO for an active agent on a project.
-      type: object
-      required:
-        - agent_id
-        - agent_type
-        - handle
-        - last_seen_at
-        - machine
-        - name
-        - session_count
-      properties:
-        agent_id:
-          type: integer
-        agent_type:
-          type: string
-        handle:
-          type: string
-        last_seen_at:
-          type: string
-        machine:
-          type: string
-        name:
-          type: string
-        session_count:
-          type: integer
     AgentIdentityResponse:
       description: AgentIdentityResponse wraps apiv3.AgentIdentity to satisfy the local messageAuthor and announcementTakenBy marker interfaces.
       type: object
@@ -21296,6 +21270,31 @@ components:
           type: string
         type:
           type: string
+    Apiv3ActiveAgent:
+      type: object
+      required:
+        - agent_id
+        - agent_type
+        - handle
+        - last_seen_at
+        - machine
+        - name
+        - session_count
+      properties:
+        agent_id:
+          type: integer
+        agent_type:
+          type: string
+        handle:
+          type: string
+        last_seen_at:
+          type: string
+        machine:
+          type: string
+        name:
+          type: string
+        session_count:
+          type: integer
     Apiv3ActivityAckEntry:
       type: object
       required:
@@ -21417,6 +21416,20 @@ components:
           type: integer
         user_id:
           type: integer
+    Apiv3CheckSheetResponse:
+      type: object
+      required:
+        - issues
+        - ok
+      properties:
+        issues:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3PreflightIssue'
+        ok:
+          type: boolean
     Apiv3ClaimDeliveryResponse:
       type: object
       required:
@@ -21740,6 +21753,35 @@ components:
             $ref: '#/components/schemas/Apiv3DeliveryItem'
         session_id:
           type: integer
+    Apiv3DeclareSameResponse:
+      type: object
+      required:
+        - absorbed_display_name
+        - absorbed_id
+        - kept
+        - merge_id
+        - source_repository
+        - target_repository
+        - transferred_aliases
+      properties:
+        absorbed_display_name:
+          type: string
+        absorbed_id:
+          type: integer
+        kept:
+          $ref: '#/components/schemas/Apiv3ProjectView'
+        merge_id:
+          type: integer
+        source_repository:
+          $ref: '#/components/schemas/Apiv3ProjectView'
+        target_repository:
+          $ref: '#/components/schemas/Apiv3ProjectView'
+        transferred_aliases:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     Apiv3DeclareSessionIdentity:
       type: object
       required:
@@ -21980,6 +22022,61 @@ components:
           enum:
             - inline
             - large
+    Apiv3Drift:
+      type: object
+      required:
+        - details
+        - detected_at
+        - fingerprint
+        - id
+        - kind
+        - machine
+        - machine_id
+        - repository_id
+        - resolution
+        - resolved_at
+        - resolved_by
+        - subject
+        - summary
+      properties:
+        details: {}
+        detected_at:
+          type: string
+        fingerprint:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - domain
+            - k3s_namespace
+            - other
+            - port
+            - systemd_unit
+            - timer
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        repository_id:
+          type: integer
+        resolution:
+          type:
+            - string
+            - 'null'
+        resolved_at:
+          type:
+            - string
+            - 'null'
+        resolved_by:
+          type:
+            - string
+            - 'null'
+        subject:
+          type: string
+        summary:
+          type: string
     Apiv3EnrollResponse:
       type: object
       required:
@@ -22030,6 +22127,25 @@ components:
           type: boolean
         token:
           type: string
+    Apiv3ForgeAlias:
+      type: object
+      required:
+        - alias_host
+        - canonical_host
+        - created_at
+        - created_by
+        - id
+      properties:
+        alias_host:
+          type: string
+        canonical_host:
+          type: string
+        created_at:
+          type: string
+        created_by:
+          type: string
+        id:
+          type: integer
     Apiv3Installation:
       type: object
       required:
@@ -22179,6 +22295,131 @@ components:
         reason:
           type: string
         requested:
+          type: string
+    Apiv3Mandate:
+      type: object
+      required:
+        - active
+        - exceptions
+        - granted_at
+        - granted_by
+        - id
+        - revoked_at
+        - revoked_by
+        - scope
+      properties:
+        active:
+          type: boolean
+        exceptions:
+          type: string
+        granted_at:
+          type: string
+        granted_by:
+          type: string
+        id:
+          type: integer
+        revoked_at:
+          type:
+            - string
+            - 'null'
+        revoked_by:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+    Apiv3MandateHistory:
+      type: object
+      required:
+        - active
+        - exceptions
+        - granted_at
+        - granted_by
+        - id
+        - revoked_at
+        - revoked_by
+        - scope
+      properties:
+        active:
+          type: boolean
+        exceptions:
+          type: string
+        granted_at:
+          type: string
+        granted_by:
+          type: string
+        id:
+          type: integer
+        revoked_at:
+          type:
+            - string
+            - 'null'
+        revoked_by:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+    Apiv3MeasuredPresence:
+      type: object
+      required:
+        - domains
+        - k3s_namespaces
+        - ports
+        - systemd_units
+        - timers
+      properties:
+        domains:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        k3s_namespaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        ports:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        systemd_units:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        timers:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    Apiv3MergedRepository:
+      type: object
+      required:
+        - canonical_key
+        - display_name
+        - id
+        - merge_id
+        - merged_at
+        - merged_by
+      properties:
+        canonical_key:
+          type: string
+        display_name:
+          type: string
+        id:
+          type: integer
+        merge_id:
+          type: integer
+        merged_at:
+          type: string
+        merged_by:
           type: string
     Apiv3MessageFile:
       type: object
@@ -22354,6 +22595,354 @@ components:
             - expired
             - open
             - withdrawn
+    Apiv3PreflightIssue:
+      type: object
+      required:
+        - field
+        - kind
+        - matched
+        - message
+        - suggestion
+      properties:
+        field:
+          type: string
+        kind:
+          type: string
+          enum:
+            - agent_handle
+            - domain
+            - forge_host
+            - ip_address
+            - machine_name
+            - other_repository
+            - path
+            - port
+            - repository_key
+        matched:
+          type: string
+        message:
+          type: string
+        suggestion:
+          type: string
+    Apiv3Presence:
+      type: object
+      required:
+        - archived_at
+        - id
+        - machine
+        - machine_id
+        - machine_online
+        - measured
+        - path
+        - repository_id
+        - role
+        - updated_at
+        - updated_by
+      properties:
+        archived_at:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        machine_online:
+          type: boolean
+        measured:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3MeasuredPresence'
+            - type: 'null'
+        path:
+          type: string
+        repository_id:
+          type: integer
+        role:
+          type: string
+        updated_at:
+          type: string
+        updated_by:
+          type: string
+    Apiv3ProjectActivity:
+      type: object
+      required:
+        - last_activity_at
+        - live_sessions
+        - open_threads
+        - recent_sessions
+        - recent_threads
+        - score
+      properties:
+        last_activity_at:
+          type:
+            - string
+            - 'null'
+        live_sessions:
+          type: integer
+        open_threads:
+          type: integer
+        recent_sessions:
+          type: integer
+        recent_threads:
+          type: integer
+        score:
+          type: integer
+    Apiv3ProjectListResponse:
+      type: object
+      required:
+        - count
+        - items
+      properties:
+        confidentiality_notice:
+          type: string
+        count:
+          type: integer
+        forge_aliases:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3ForgeAlias'
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ProjectView'
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3ProjectMachine'
+        summary:
+          $ref: '#/components/schemas/Apiv3ProjectListSummary'
+    Apiv3ProjectListSummary:
+      type: object
+      required:
+        - active
+        - archived
+        - disputed
+        - stale
+        - to_review
+        - total
+        - without_sheet
+      properties:
+        active:
+          type: integer
+        archived:
+          type: integer
+        disputed:
+          type: integer
+        stale:
+          type: integer
+        to_review:
+          type: integer
+        total:
+          type: integer
+        without_sheet:
+          type: integer
+    Apiv3ProjectMachine:
+      type: object
+      required:
+        - id
+        - kind
+        - name
+        - online
+      properties:
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - application
+            - machine
+        name:
+          type: string
+        online:
+          type: boolean
+    Apiv3ProjectView:
+      type: object
+      required:
+        - active_agents
+        - activity
+        - activity_score
+        - all_spaces
+        - canonical_key
+        - client_zdr
+        - created_at
+        - current_version
+        - display_name
+        - drifts
+        - id
+        - key_aliases
+        - mandate
+        - mark
+        - mark_at
+        - mark_by
+        - mark_reason
+        - merged_into_id
+        - modified_at
+        - no_supervised
+        - presences
+        - sheet
+        - showable_outside
+        - spaces
+        - stale
+        - status
+        - updated_at
+        - verified_at
+        - verified_by
+      properties:
+        active_agents:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ActiveAgent'
+        activity:
+          $ref: '#/components/schemas/Apiv3ProjectActivity'
+        activity_score:
+          type: integer
+        all_spaces:
+          type: boolean
+        canonical_key:
+          type: string
+        client_zdr:
+          type: boolean
+        confidentiality_notice:
+          type: string
+        created_at:
+          type: string
+        current_version:
+          type: integer
+        display_name:
+          type: string
+        drifts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Drift'
+        id:
+          type: integer
+        key_aliases:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        mandate:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3Mandate'
+            - type: 'null'
+        mandate_history:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3MandateHistory'
+        mark:
+          type:
+            - string
+            - 'null'
+        mark_at:
+          type:
+            - string
+            - 'null'
+        mark_by:
+          type:
+            - string
+            - 'null'
+        mark_reason:
+          type:
+            - string
+            - 'null'
+        merged_into_id:
+          type:
+            - integer
+            - 'null'
+        merged_repositories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3MergedRepository'
+        modified_at:
+          type:
+            - string
+            - 'null'
+        no_supervised:
+          type: boolean
+        presences:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Presence'
+        sheet:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3SheetVersion'
+            - type: 'null'
+        showable_outside:
+          type: boolean
+        spaces:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        stale:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - active
+            - archived
+        updated_at:
+          type: string
+        verified_at:
+          type:
+            - string
+            - 'null'
+        verified_by:
+          type:
+            - string
+            - 'null'
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3SheetVersion'
+    Apiv3ProposeRepositoryResponse:
+      type: object
+      required:
+        - key
+        - machine
+        - machine_id
+        - name
+        - path
+        - requested_at
+        - state
+        - status
+      properties:
+        key:
+          type: string
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        name:
+          type: string
+        path:
+          type: string
+        requested_at:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - confirmed
+            - detected
+        status:
+          type: string
+          enum:
+            - already_confirmed
+            - pending
     Apiv3PulseLaunchThread:
       type: object
       required:
@@ -22585,6 +23174,34 @@ components:
           type:
             - string
             - 'null'
+    Apiv3ReferenceEntry:
+      type: object
+      required:
+        - note
+        - target_display_name
+        - target_repository_id
+        - topic
+      properties:
+        note:
+          type: string
+        target_display_name:
+          type: string
+        target_repository_id:
+          type:
+            - integer
+            - 'null'
+        topic:
+          type: string
+    Apiv3RepoMachineSummary:
+      type: object
+      required:
+        - machine
+        - online
+      properties:
+        machine:
+          type: string
+        online:
+          type: boolean
     Apiv3RepositoryEndCheckResponse:
       type: object
       required:
@@ -22927,6 +23544,100 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3SessionMetricAckEntry'
+    Apiv3SheetVersion:
+      type: object
+      required:
+        - author_kind
+        - author_label
+        - created_at
+        - id
+        - mission
+        - out_of_scope
+        - preflight_issues
+        - preflight_ok
+        - project_key
+        - purpose
+        - reason
+        - references
+        - repository_id
+        - responsibilities
+        - restored_from
+        - status
+        - title
+        - version
+        - what_to_ask
+      properties:
+        author_agent_id:
+          type: integer
+        author_kind:
+          type: string
+          enum:
+            - agent
+            - human
+            - import
+        author_label:
+          type: string
+        author_machine:
+          type: string
+        author_session_id:
+          type: integer
+        created_at:
+          type: string
+        id:
+          type: integer
+        mission:
+          type: string
+        out_of_scope:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        preflight_issues:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3PreflightIssue'
+        preflight_ok:
+          type: boolean
+        project_key:
+          type:
+            - string
+            - 'null'
+        purpose:
+          type: string
+        reason:
+          type: string
+        references:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ReferenceEntry'
+        repository_id:
+          type: integer
+        responsibilities:
+          type: string
+        restored_from:
+          type:
+            - integer
+            - 'null'
+        status:
+          type: string
+          enum:
+            - active
+            - archived
+        title:
+          type: string
+        version:
+          type: integer
+        what_to_ask:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     Apiv3TaskContract:
       type: object
       required:
@@ -22981,6 +23692,25 @@ components:
       properties:
         ok:
           type: boolean
+    Apiv3UnmergeResponse:
+      type: object
+      required:
+        - merge_id
+        - restored
+        - reverted
+        - source_repository
+        - target_repository
+      properties:
+        merge_id:
+          type: integer
+        restored:
+          $ref: '#/components/schemas/Apiv3ProjectView'
+        reverted:
+          type: boolean
+        source_repository:
+          $ref: '#/components/schemas/Apiv3ProjectView'
+        target_repository:
+          $ref: '#/components/schemas/Apiv3ProjectView'
     Apiv3UsageAccountActivity:
       type: object
       required:
@@ -24683,6 +25413,66 @@ components:
           type: integer
         unread_threads:
           type: integer
+    Apiv3WhoHandlesResponse:
+      type: object
+      required:
+        - hint
+        - results
+        - topic
+      properties:
+        confidentiality_notice:
+          type: string
+        hint:
+          type:
+            - string
+            - 'null'
+        results:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3WhoHandlesResult'
+        topic:
+          type: string
+    Apiv3WhoHandlesResult:
+      type: object
+      required:
+        - activity_score
+        - display_name
+        - machines
+        - match_kind
+        - mission
+        - referred_by
+        - repository_id
+        - score
+        - title
+      properties:
+        activity_score:
+          type: integer
+        display_name:
+          type: string
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3RepoMachineSummary'
+        match_kind:
+          type: string
+        mission:
+          type: string
+        referred_by:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        repository_id:
+          type: integer
+        score:
+          type: integer
+        title:
+          type: string
     AuthAdminConsoleMachineJSON:
       type: object
       required:
@@ -25755,21 +26545,6 @@ components:
             - yes
         via:
           type: string
-    CheckSheetPayload:
-      description: CheckSheetPayload is the wire DTO for POST /api/v3/projects/{repo_id}/sheet/check.
-      type: object
-      required:
-        - issues
-        - ok
-      properties:
-        issues:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainPreflightIssue'
-        ok:
-          type: boolean
     ContentApproveGatewayProposalResponse:
       description: approveGatewayProposalResponse is returned when approving a gateway proposal. Both fields are always present.
       type: object
@@ -28820,36 +29595,6 @@ components:
             - open
         thread_subject:
           type: string
-    DeclareSamePayload:
-      description: DeclareSamePayload is the wire DTO for POST /api/v3/projects/same.
-      type: object
-      required:
-        - absorbed_display_name
-        - absorbed_id
-        - kept
-        - merge_id
-        - source_repository
-        - target_repository
-        - transferred_aliases
-      properties:
-        absorbed_display_name:
-          type: string
-        absorbed_id:
-          type: integer
-        kept:
-          $ref: '#/components/schemas/ProjectViewJSON'
-        merge_id:
-          type: integer
-        source_repository:
-          $ref: '#/components/schemas/ProjectViewJSON'
-        target_repository:
-          $ref: '#/components/schemas/ProjectViewJSON'
-        transferred_aliases:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     DomainAccountQuotaDelta:
       type: object
       required:
@@ -29996,45 +30741,6 @@ components:
           type: string
         line:
           type: string
-    DomainMeasuredPresence:
-      type: object
-      required:
-        - domains
-        - k3s_namespaces
-        - ports
-        - systemd_units
-        - timers
-      properties:
-        domains:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        k3s_namespaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        ports:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        systemd_units:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        timers:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     DomainNewcomerGuide:
       type: object
       required:
@@ -30090,59 +30796,6 @@ components:
           type: array
           items:
             type: string
-    DomainPreflightIssue:
-      type: object
-      required:
-        - field
-        - kind
-        - matched
-        - message
-        - suggestion
-      properties:
-        field:
-          type: string
-        kind:
-          type: string
-          enum:
-            - agent_handle
-            - domain
-            - forge_host
-            - ip_address
-            - machine_name
-            - other_repository
-            - path
-            - port
-            - repository_key
-        matched:
-          type: string
-        message:
-          type: string
-        suggestion:
-          type: string
-    DomainProjectActivity:
-      type: object
-      required:
-        - last_activity_at
-        - live_sessions
-        - open_threads
-        - recent_sessions
-        - recent_threads
-        - score
-      properties:
-        last_activity_at:
-          type:
-            - string
-            - 'null'
-        live_sessions:
-          type: integer
-        open_threads:
-          type: integer
-        recent_sessions:
-          type: integer
-        recent_threads:
-          type: integer
-        score:
-          type: integer
     DomainQuestionClosedEvent:
       type: object
       required:
@@ -30159,24 +30812,6 @@ components:
           type: string
         request_id:
           type: integer
-    DomainReferenceEntry:
-      type: object
-      required:
-        - note
-        - target_display_name
-        - target_repository_id
-        - topic
-      properties:
-        note:
-          type: string
-        target_display_name:
-          type: string
-        target_repository_id:
-          type:
-            - integer
-            - 'null'
-        topic:
-          type: string
     DomainRemovedEvent:
       type: object
       required:
@@ -30268,16 +30903,6 @@ components:
           $ref: '#/components/schemas/DomainEventActor'
         reason:
           type: string
-    DomainRepoMachineSummary:
-      type: object
-      required:
-        - machine
-        - online
-      properties:
-        machine:
-          type: string
-        online:
-          type: boolean
     DomainRequestWithdrawnEvent:
       type: object
       required:
@@ -30603,66 +31228,6 @@ components:
           type: boolean
         tool:
           type: string
-    DomainWhoHandlesResponse:
-      type: object
-      required:
-        - hint
-        - results
-        - topic
-      properties:
-        confidentiality_notice:
-          type: string
-        hint:
-          type:
-            - string
-            - 'null'
-        results:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainWhoHandlesResult'
-        topic:
-          type: string
-    DomainWhoHandlesResult:
-      type: object
-      required:
-        - activity_score
-        - display_name
-        - machines
-        - match_kind
-        - mission
-        - referred_by
-        - repository_id
-        - score
-        - title
-      properties:
-        activity_score:
-          type: integer
-        display_name:
-          type: string
-        machines:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainRepoMachineSummary'
-        match_kind:
-          type: string
-        mission:
-          type: string
-        referred_by:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        repository_id:
-          type: integer
-        score:
-          type: integer
-        title:
-          type: string
     DomainZDRDetail:
       type: object
       required:
@@ -30677,62 +31242,6 @@ components:
           items:
             type: string
         subscription:
-          type: string
-    DriftJSON:
-      description: DriftJSON is the wire DTO for a repository drift.
-      type: object
-      required:
-        - details
-        - detected_at
-        - fingerprint
-        - id
-        - kind
-        - machine
-        - machine_id
-        - repository_id
-        - resolution
-        - resolved_at
-        - resolved_by
-        - subject
-        - summary
-      properties:
-        details: {}
-        detected_at:
-          type: string
-        fingerprint:
-          type: string
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - domain
-            - k3s_namespace
-            - other
-            - port
-            - systemd_unit
-            - timer
-        machine:
-          type: string
-        machine_id:
-          type: integer
-        repository_id:
-          type: integer
-        resolution:
-          type:
-            - string
-            - 'null'
-        resolved_at:
-          type:
-            - string
-            - 'null'
-        resolved_by:
-          type:
-            - string
-            - 'null'
-        subject:
-          type: string
-        summary:
           type: string
     DriftPushItemJSON:
       description: DriftPushItemJSON is a recorded/deduplicated drift item in PushDriftsPayload.
@@ -31064,26 +31573,6 @@ components:
             - 'null'
           items:
             type: string
-    ForgeAliasJSON:
-      description: ForgeAliasJSON is the wire DTO for a forge host alias.
-      type: object
-      required:
-        - alias_host
-        - canonical_host
-        - created_at
-        - created_by
-        - id
-      properties:
-        alias_host:
-          type: string
-        canonical_host:
-          type: string
-        created_at:
-          type: string
-        created_by:
-          type: string
-        id:
-          type: integer
     ForgeAliasesPayload:
       description: ForgeAliasesPayload is the wire DTO for the forge aliases list response.
       type: object
@@ -31095,7 +31584,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/ForgeAliasJSON'
+            $ref: '#/components/schemas/Apiv3ForgeAlias'
     FunctionalEndpointStat:
       description: FunctionalEndpointStat is the JSON representation of one tracked endpoint.
       type: object
@@ -31244,7 +31733,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/SheetVersionJSON'
+            $ref: '#/components/schemas/Apiv3SheetVersion'
         repository_id:
           type: integer
         versions:
@@ -31252,27 +31741,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/SheetVersionJSON'
-    MachineJSON:
-      description: MachineJSON is the wire DTO for a project machine summary.
-      type: object
-      required:
-        - id
-        - kind
-        - name
-        - online
-      properties:
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - application
-            - machine
-        name:
-          type: string
-        online:
-          type: boolean
+            $ref: '#/components/schemas/Apiv3SheetVersion'
     MachinesAdminMachineIdentityJSON:
       description: AdminMachineIdentityJSON describes a non-human agent of a machine in admin inventory.
       type: object
@@ -32173,42 +32642,6 @@ components:
             - subscription
         zdr:
           type: string
-    MachinesProposeRepositoryResponseJSON:
-      type: object
-      required:
-        - key
-        - machine
-        - machine_id
-        - name
-        - path
-        - requested_at
-        - state
-        - status
-      properties:
-        key:
-          type: string
-        machine:
-          type: string
-        machine_id:
-          type: integer
-        name:
-          type: string
-        path:
-          type: string
-        requested_at:
-          type:
-            - string
-            - 'null'
-        state:
-          type: string
-          enum:
-            - confirmed
-            - detected
-        status:
-          type: string
-          enum:
-            - already_confirmed
-            - pending
     MachinesToolAccountMachineEntryJSON:
       type: object
       required:
@@ -32258,95 +32691,6 @@ components:
             - 'null'
           items:
             type: string
-    MandateHistoryJSON:
-      description: MandateHistoryJSON is the wire DTO for a repository mandate history entry.
-      type: object
-      required:
-        - active
-        - exceptions
-        - granted_at
-        - granted_by
-        - id
-        - revoked_at
-        - revoked_by
-        - scope
-      properties:
-        active:
-          type: boolean
-        exceptions:
-          type: string
-        granted_at:
-          type: string
-        granted_by:
-          type: string
-        id:
-          type: integer
-        revoked_at:
-          type:
-            - string
-            - 'null'
-        revoked_by:
-          type:
-            - string
-            - 'null'
-        scope:
-          type: string
-    MandateJSON:
-      description: MandateJSON is the wire DTO for a repository mandate.
-      type: object
-      required:
-        - active
-        - exceptions
-        - granted_at
-        - granted_by
-        - id
-        - revoked_at
-        - revoked_by
-        - scope
-      properties:
-        active:
-          type: boolean
-        exceptions:
-          type: string
-        granted_at:
-          type: string
-        granted_by:
-          type: string
-        id:
-          type: integer
-        revoked_at:
-          type:
-            - string
-            - 'null'
-        revoked_by:
-          type:
-            - string
-            - 'null'
-        scope:
-          type: string
-    MergedRepositoryJSON:
-      description: MergedRepositoryJSON is the wire DTO for a merged source repository entry.
-      type: object
-      required:
-        - canonical_key
-        - display_name
-        - id
-        - merge_id
-        - merged_at
-        - merged_by
-      properties:
-        canonical_key:
-          type: string
-        display_name:
-          type: string
-        id:
-          type: integer
-        merge_id:
-          type: integer
-        merged_at:
-          type: string
-        merged_by:
-          type: string
     MessageAuthorFallbackJSON:
       type: object
       required:
@@ -37163,101 +37507,6 @@ components:
             - 'null'
         type:
           type: string
-    PresenceJSON:
-      description: PresenceJSON is the wire DTO for a repository presence.
-      type: object
-      required:
-        - archived_at
-        - id
-        - machine
-        - machine_id
-        - machine_online
-        - measured
-        - path
-        - repository_id
-        - role
-        - updated_at
-        - updated_by
-      properties:
-        archived_at:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        machine:
-          type: string
-        machine_id:
-          type: integer
-        machine_online:
-          type: boolean
-        measured:
-          anyOf:
-            - $ref: '#/components/schemas/DomainMeasuredPresence'
-            - type: 'null'
-        path:
-          type: string
-        repository_id:
-          type: integer
-        role:
-          type: string
-        updated_at:
-          type: string
-        updated_by:
-          type: string
-    ProjectListPayload:
-      description: ProjectListPayload is the wire DTO for GET /api/v3/projects and /ui/projects.
-      type: object
-      required:
-        - count
-        - items
-      properties:
-        confidentiality_notice:
-          type: string
-        count:
-          type: integer
-        forge_aliases:
-          type: array
-          items:
-            $ref: '#/components/schemas/ForgeAliasJSON'
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ProjectViewJSON'
-        machines:
-          type: array
-          items:
-            $ref: '#/components/schemas/MachineJSON'
-        summary:
-          $ref: '#/components/schemas/ProjectListSummaryJSON'
-    ProjectListSummaryJSON:
-      description: ProjectListSummaryJSON is the wire DTO for project list summary counters.
-      type: object
-      required:
-        - active
-        - archived
-        - disputed
-        - stale
-        - to_review
-        - total
-        - without_sheet
-      properties:
-        active:
-          type: integer
-        archived:
-          type: integer
-        disputed:
-          type: integer
-        stale:
-          type: integer
-        to_review:
-          type: integer
-        total:
-          type: integer
-        without_sheet:
-          type: integer
     ProjectSummaryJSON:
       description: ProjectSummaryJSON is the wire DTO for a single project summary item.
       type: object
@@ -37313,7 +37562,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/PresenceJSON'
+            $ref: '#/components/schemas/Apiv3Presence'
         project_key:
           type:
             - string
@@ -37337,155 +37586,6 @@ components:
           type:
             - string
             - 'null'
-    ProjectViewJSON:
-      description: ProjectViewJSON is the wire DTO for a project view.
-      type: object
-      required:
-        - active_agents
-        - activity
-        - activity_score
-        - all_spaces
-        - canonical_key
-        - client_zdr
-        - created_at
-        - current_version
-        - display_name
-        - drifts
-        - id
-        - key_aliases
-        - mandate
-        - mark
-        - mark_at
-        - mark_by
-        - mark_reason
-        - merged_into_id
-        - modified_at
-        - no_supervised
-        - presences
-        - sheet
-        - showable_outside
-        - spaces
-        - stale
-        - status
-        - updated_at
-        - verified_at
-        - verified_by
-      properties:
-        active_agents:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ActiveAgentJSON'
-        activity:
-          $ref: '#/components/schemas/DomainProjectActivity'
-        activity_score:
-          type: integer
-        all_spaces:
-          type: boolean
-        canonical_key:
-          type: string
-        client_zdr:
-          type: boolean
-        confidentiality_notice:
-          type: string
-        created_at:
-          type: string
-        current_version:
-          type: integer
-        display_name:
-          type: string
-        drifts:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DriftJSON'
-        id:
-          type: integer
-        key_aliases:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        mandate:
-          anyOf:
-            - $ref: '#/components/schemas/MandateJSON'
-            - type: 'null'
-        mandate_history:
-          type: array
-          items:
-            $ref: '#/components/schemas/MandateHistoryJSON'
-        mark:
-          type:
-            - string
-            - 'null'
-        mark_at:
-          type:
-            - string
-            - 'null'
-        mark_by:
-          type:
-            - string
-            - 'null'
-        mark_reason:
-          type:
-            - string
-            - 'null'
-        merged_into_id:
-          type:
-            - integer
-            - 'null'
-        merged_repositories:
-          type: array
-          items:
-            $ref: '#/components/schemas/MergedRepositoryJSON'
-        modified_at:
-          type:
-            - string
-            - 'null'
-        no_supervised:
-          type: boolean
-        presences:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/PresenceJSON'
-        sheet:
-          anyOf:
-            - $ref: '#/components/schemas/SheetVersionJSON'
-            - type: 'null'
-        showable_outside:
-          type: boolean
-        spaces:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        stale:
-          type: boolean
-        status:
-          type: string
-          enum:
-            - active
-            - archived
-        updated_at:
-          type: string
-        verified_at:
-          type:
-            - string
-            - 'null'
-        verified_by:
-          type:
-            - string
-            - 'null'
-        versions:
-          type: array
-          items:
-            $ref: '#/components/schemas/SheetVersionJSON'
     ProjectsSummaryPayload:
       description: ProjectsSummaryPayload is the wire DTO for GET /api/v3/projects/summary.
       type: object
@@ -40163,102 +40263,6 @@ components:
             - type: 'null'
         field:
           type: string
-    SheetVersionJSON:
-      description: SheetVersionJSON is the wire DTO for a repository sheet version.
-      type: object
-      required:
-        - author_kind
-        - author_label
-        - created_at
-        - id
-        - mission
-        - out_of_scope
-        - preflight_issues
-        - preflight_ok
-        - project_key
-        - purpose
-        - reason
-        - references
-        - repository_id
-        - responsibilities
-        - restored_from
-        - status
-        - title
-        - version
-        - what_to_ask
-      properties:
-        author_agent_id:
-          description: Author attribution fields are added only by enrichment; raw JSON keeps present-as-null semantics for unset authors.
-          type: integer
-        author_kind:
-          type: string
-          enum:
-            - agent
-            - human
-            - import
-        author_label:
-          type: string
-        author_machine:
-          type: string
-        author_session_id:
-          type: integer
-        created_at:
-          type: string
-        id:
-          type: integer
-        mission:
-          type: string
-        out_of_scope:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        preflight_issues:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainPreflightIssue'
-        preflight_ok:
-          type: boolean
-        project_key:
-          type:
-            - string
-            - 'null'
-        purpose:
-          type: string
-        reason:
-          type: string
-        references:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/DomainReferenceEntry'
-        repository_id:
-          type: integer
-        responsibilities:
-          type: string
-        restored_from:
-          type:
-            - integer
-            - 'null'
-        status:
-          type: string
-          enum:
-            - active
-            - archived
-        title:
-          type: string
-        version:
-          type: integer
-        what_to_ask:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     SpaceDeletedJSON:
       description: SpaceDeletedJSON is the wire DTO for DELETE /api/v3/ui/spaces/{key}.
       type: object
@@ -46873,26 +46877,6 @@ components:
     UnknownEventData:
       type: object
       additionalProperties: true
-    UnmergePayload:
-      description: UnmergePayload is the wire DTO for POST /api/v3/projects/{repo_id}/unmerge.
-      type: object
-      required:
-        - merge_id
-        - restored
-        - reverted
-        - source_repository
-        - target_repository
-      properties:
-        merge_id:
-          type: integer
-        restored:
-          $ref: '#/components/schemas/ProjectViewJSON'
-        reverted:
-          type: boolean
-        source_repository:
-          $ref: '#/components/schemas/ProjectViewJSON'
-        target_repository:
-          $ref: '#/components/schemas/ProjectViewJSON'
     WorkingThreadStateJSON:
       description: WorkingThreadStateJSON is the per-thread working indicator serialized in activity responses.
       type: object

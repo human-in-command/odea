@@ -11,39 +11,29 @@ import (
 
 const statusBadRequest = 400
 
-// RepoProposalStatus describes the outcome status of POST /api/v3/projects/propose.
-type RepoProposalStatus string
+// RepoProposalStatus aliases apiv3.RepoProposalStatus.
+type RepoProposalStatus = apiv3.RepoProposalStatus
 
 // Repository proposal outcome statuses.
 const (
-	RepoProposalStatusPending          RepoProposalStatus = "pending"
-	RepoProposalStatusAlreadyConfirmed RepoProposalStatus = "already_confirmed"
+	RepoProposalStatusPending          = apiv3.RepoProposalStatusPending
+	RepoProposalStatusAlreadyConfirmed = apiv3.RepoProposalStatusAlreadyConfirmed
 )
 
 // AllRepoProposalStatuses returns every valid repository proposal status.
-func AllRepoProposalStatuses() []RepoProposalStatus {
-	return []RepoProposalStatus{RepoProposalStatusPending, RepoProposalStatusAlreadyConfirmed}
-}
+func AllRepoProposalStatuses() []RepoProposalStatus { return apiv3.AllRepoProposalStatuses() }
 
-// Valid reports whether s is a defined repository proposal status.
-func (s RepoProposalStatus) Valid() bool { return inList(s, AllRepoProposalStatuses()) }
-
-// RepoProposalState describes the persisted inventory state of a proposed repository.
-type RepoProposalState string
+// RepoProposalState aliases apiv3.RepoProposalState.
+type RepoProposalState = apiv3.RepoProposalState
 
 // Repository proposal inventory states.
 const (
-	RepoProposalStateDetected  RepoProposalState = "detected"
-	RepoProposalStateConfirmed RepoProposalState = "confirmed"
+	RepoProposalStateDetected  = apiv3.RepoProposalStateDetected
+	RepoProposalStateConfirmed = apiv3.RepoProposalStateConfirmed
 )
 
 // AllRepoProposalStates returns every valid repository proposal state.
-func AllRepoProposalStates() []RepoProposalState {
-	return []RepoProposalState{RepoProposalStateDetected, RepoProposalStateConfirmed}
-}
-
-// Valid reports whether s is a defined repository proposal state.
-func (s RepoProposalState) Valid() bool { return inList(s, AllRepoProposalStates()) }
+func AllRepoProposalStates() []RepoProposalState { return apiv3.AllRepoProposalStates() }
 
 // ValidateProposeRepoActor enforces that only a personal agent session may
 // propose a repository for owner approval (no anonymous, gateway, machine-only,

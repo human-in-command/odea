@@ -7,6 +7,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 type proposeRepositoryRequestJSON struct {
@@ -15,16 +16,7 @@ type proposeRepositoryRequestJSON struct {
 	Name    string `json:"name,omitempty"`
 }
 
-type proposeRepositoryResponseJSON struct {
-	Status      domain.RepoProposalStatus `json:"status"`
-	MachineID   int64                     `json:"machine_id"`
-	Machine     string                    `json:"machine"`
-	Key         string                    `json:"key"`
-	Path        string                    `json:"path"`
-	Name        string                    `json:"name"`
-	State       domain.RepoProposalState  `json:"state"`
-	RequestedAt *string                   `json:"requested_at"`
-}
+type proposeRepositoryResponseJSON = apiv3.ProposeRepositoryResponse
 
 func (h *Handler) handleProposeRepository(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
