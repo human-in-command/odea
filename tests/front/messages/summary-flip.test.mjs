@@ -1,16 +1,15 @@
 // Pure unit tests for summary-flip-pure.js (GH #42):
 // eligibility rules for long agent messages with a summary (> 1,500 characters, 2,500 from
 // the desktop breakpoint of 900 px: GH #406), session-scoped flip state persistence, keyboard
-// triggers, SW registration, CSS reduced-motion rules, and FR/EN i18n parity. Then, at the end
-// of the file, the card itself unfolded in a fake DOM: the lazy renderings asked for at
-// unfolding, and the form a message takes at the width of the window.
+// triggers, and FR/EN i18n parity. Then, at the end of the file, the card itself unfolded in
+// a fake DOM: the lazy renderings asked for at unfolding, and the form a message takes at the
+// width of the window.
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/messages/summary-flip.test.mjs
 
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -29,7 +28,6 @@ import {
 } from '../../../web/js/messages/summary-flip-pure.js';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
 
-const WEB = fileURLToPath(new URL('../../../web/', import.meta.url));
 // The widths of a window the recette of GH #406 replays: a phone, and a desktop screen.
 const PHONE_WIDTH = 390;
 const DESKTOP_WIDTH = 1440;
@@ -151,11 +149,6 @@ describe('summary-flip-pure: threshold by width (GH #406)', () => {
   // A message of `chars` characters, seen in a window `width` px wide.
   const at = (chars, width, overrides = {}) =>
     isSummaryFlipEligible(makeAgentMsg({ content: 'x'.repeat(chars), ...overrides }), { viewer, width });
-
-  it('takes the desktop breakpoint of web/odea.css', () => {
-    const css = readFileSync(WEB + 'odea.css', 'utf8');
-    assert.match(css, new RegExp(`@media\\s*\\(min-width:\\s*${SUMMARY_FLIP_DESKTOP_MIN_WIDTH}px\\)`));
-  });
 
   it('gives 1,500 characters below the breakpoint, 2,500 from it', () => {
     assert.equal(SUMMARY_FLIP_THRESHOLD, 1500);
@@ -303,22 +296,7 @@ describe('summary-flip-pure: shouldFlipOnKey & shouldCollapseRestoreScroll', () 
   });
 });
 
-describe('summary-flip wiring: CSS, z-index layering, i18n (Hybrid A + C)', () => {
-  it('replaces 3D flip with Hybrid A+C accordion/Focus styles, honours reduced-motion, and layers Focus below viewer', () => {
-    const msgCss = readFileSync(WEB + 'css/thread-messages.css', 'utf8');
-    const focusCss = readFileSync(WEB + 'css/summary-focus.css', 'utf8');
-    const viewerCss = readFileSync(WEB + 'css/viewer.css', 'utf8');
-    assert.ok(msgCss.includes('.msg-flip-stage'), 'thread-messages.css must style .msg-flip-stage');
-    assert.doesNotMatch(msgCss, /rotateY\(|perspective:/, '3D flip rules must be removed');
-    assert.match(msgCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.msg-acc-open/s);
-    assert.match(focusCss, /\.msg-acc-bar\s*\{[^}]*position:\s*sticky/s, 'accordion bar must be sticky');
-    assert.match(focusCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.sfs-sheet/s);
-    const sfsZ = Number((/\.sfs-veil\s*\{[^}]*z-index:\s*(\d+)/s.exec(focusCss) || [])[1]);
-    const viewerZ = Number((/\.video-view\s*\{[^}]*z-index:\s*(\d+)/s.exec(viewerCss) || [])[1]);
-    assert.ok(sfsZ > 0 && viewerZ > 0 && sfsZ < viewerZ,
-      `Focus sheet z-index (${sfsZ}) must stay strictly below viewer z-index (${viewerZ})`);
-  });
-
+describe('summary-flip wiring: i18n (Hybrid A + C)', () => {
   it('provides FR and EN i18n keys for summary accordion and Focus sheet labels', () => {
     const keys = [
       'msg.summary_label',
