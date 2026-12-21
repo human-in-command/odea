@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIForgeAliasesRepository = (*UIRepo)(nil)
+var _ uiports.UIForgeAliasesRepository = (*UIRepo)(nil)
 
 // ListUIForgeAliases returns forge host aliases owned by ownerUserID ordered by alias host.
 func (r *UIRepo) ListUIForgeAliases(ctx context.Context, ownerUserID int64) ([]domain.ForgeAliasRow, error) {

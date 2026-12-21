@@ -10,10 +10,10 @@ import (
 
 	"odea/server/internal/adapters/machinereturn"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.MachineActionsRepository = (*UIRepo)(nil)
+var _ uiports.MachineActionsRepository = (*UIRepo)(nil)
 
 func (r *UIRepo) GetOwnedMachine(ctx context.Context, machineID, ownerUserID int64) (domain.Machine, error) {
 	var m domain.Machine

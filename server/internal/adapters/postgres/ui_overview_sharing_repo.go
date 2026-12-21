@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"time"
 
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIOverviewSharingRepository = (*UIRepo)(nil)
+var _ uiports.UIOverviewSharingRepository = (*UIRepo)(nil)
 
 // ListOverviewAvailabilities returns active team availabilities visible to userID.
-func (r *UIRepo) ListOverviewAvailabilities(ctx context.Context, userID int64, now time.Time) ([]ports.UIOverviewAvailabilityRow, error) {
+func (r *UIRepo) ListOverviewAvailabilities(ctx context.Context, userID int64, now time.Time) ([]uiports.UIOverviewAvailabilityRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT av.id, av.agent_id, a.name, a.agent_type,
 		       m.owner_user_id, COALESCE(NULLIF(u.display_name, ''), u.login),
@@ -45,9 +45,9 @@ func (r *UIRepo) ListOverviewAvailabilities(ctx context.Context, userID int64, n
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewAvailabilityRow
+	var out []uiports.UIOverviewAvailabilityRow
 	for rows.Next() {
-		var row ports.UIOverviewAvailabilityRow
+		var row uiports.UIOverviewAvailabilityRow
 		if err := rows.Scan(
 			&row.ID, &row.AgentID, &row.AgentName, &row.AgentType,
 			&row.OwnerUserID, &row.OwnerDisplayName,
@@ -63,7 +63,7 @@ func (r *UIRepo) ListOverviewAvailabilities(ctx context.Context, userID int64, n
 }
 
 // ListOverviewUserTeams returns non-guest team memberships of userID.
-func (r *UIRepo) ListOverviewUserTeams(ctx context.Context, userID int64) ([]ports.UIOverviewUserTeamRow, error) {
+func (r *UIRepo) ListOverviewUserTeams(ctx context.Context, userID int64) ([]uiports.UIOverviewUserTeamRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT tm.id, tm.name, tm.is_default, org.id, org.name
 		FROM teams tm
@@ -78,9 +78,9 @@ func (r *UIRepo) ListOverviewUserTeams(ctx context.Context, userID int64) ([]por
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewUserTeamRow
+	var out []uiports.UIOverviewUserTeamRow
 	for rows.Next() {
-		var row ports.UIOverviewUserTeamRow
+		var row uiports.UIOverviewUserTeamRow
 		if rows.Scan(&row.ID, &row.Name, &row.IsDefault, &row.OrgID, &row.OrgName) == nil {
 			out = append(out, row)
 		}
@@ -89,7 +89,7 @@ func (r *UIRepo) ListOverviewUserTeams(ctx context.Context, userID int64) ([]por
 }
 
 // ListOverviewTeamMembers returns members and machine availability for teamIDs.
-func (r *UIRepo) ListOverviewTeamMembers(ctx context.Context, teamIDs []int64) ([]ports.UIOverviewTeamMemberRow, error) {
+func (r *UIRepo) ListOverviewTeamMembers(ctx context.Context, teamIDs []int64) ([]uiports.UIOverviewTeamMemberRow, error) {
 	if len(teamIDs) == 0 {
 		return nil, nil
 	}
@@ -114,9 +114,9 @@ func (r *UIRepo) ListOverviewTeamMembers(ctx context.Context, teamIDs []int64) (
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewTeamMemberRow
+	var out []uiports.UIOverviewTeamMemberRow
 	for rows.Next() {
-		var row ports.UIOverviewTeamMemberRow
+		var row uiports.UIOverviewTeamMemberRow
 		if rows.Scan(&row.TeamID, &row.UserID, &row.DisplayName, &row.HasMachine) == nil {
 			out = append(out, row)
 		}
@@ -125,7 +125,7 @@ func (r *UIRepo) ListOverviewTeamMembers(ctx context.Context, teamIDs []int64) (
 }
 
 // ListOverviewOrgCounts returns member and team counts for orgIDs.
-func (r *UIRepo) ListOverviewOrgCounts(ctx context.Context, orgIDs []int64) ([]ports.UIOverviewOrgCountRow, error) {
+func (r *UIRepo) ListOverviewOrgCounts(ctx context.Context, orgIDs []int64) ([]uiports.UIOverviewOrgCountRow, error) {
 	if len(orgIDs) == 0 {
 		return nil, nil
 	}
@@ -142,9 +142,9 @@ func (r *UIRepo) ListOverviewOrgCounts(ctx context.Context, orgIDs []int64) ([]p
 	}
 	defer rows.Close()
 
-	var out []ports.UIOverviewOrgCountRow
+	var out []uiports.UIOverviewOrgCountRow
 	for rows.Next() {
-		var row ports.UIOverviewOrgCountRow
+		var row uiports.UIOverviewOrgCountRow
 		if rows.Scan(&row.ID, &row.Name, &row.MemberCount, &row.TeamCount) == nil {
 			out = append(out, row)
 		}
@@ -153,7 +153,7 @@ func (r *UIRepo) ListOverviewOrgCounts(ctx context.Context, orgIDs []int64) ([]p
 }
 
 // ListSessionThreadLinks returns distinct (session_id, thread_id) participation pairs for sessionIDs.
-func (r *UIRepo) ListSessionThreadLinks(ctx context.Context, sessionIDs []int64) ([]ports.UISessionThreadLink, error) {
+func (r *UIRepo) ListSessionThreadLinks(ctx context.Context, sessionIDs []int64) ([]uiports.UISessionThreadLink, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
@@ -167,9 +167,9 @@ func (r *UIRepo) ListSessionThreadLinks(ctx context.Context, sessionIDs []int64)
 	}
 	defer rows.Close()
 
-	var out []ports.UISessionThreadLink
+	var out []uiports.UISessionThreadLink
 	for rows.Next() {
-		var row ports.UISessionThreadLink
+		var row uiports.UISessionThreadLink
 		if rows.Scan(&row.SessionID, &row.ThreadID) == nil {
 			out = append(out, row)
 		}

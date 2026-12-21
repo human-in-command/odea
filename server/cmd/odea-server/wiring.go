@@ -16,7 +16,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/adapters/valkey"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
@@ -25,6 +24,7 @@ import (
 	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
 	sessionapp "odea/server/internal/app/session"
+	uiapp "odea/server/internal/app/ui"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -185,7 +185,7 @@ type services struct {
 	content       *contentapp.Service
 	orchestration *orchestrationapp.Service
 	projects      *projectsapp.Service
-	ui            *app.UIService
+	ui            *uiapp.Service
 }
 
 // stores groups the infrastructure the services are built on.
@@ -281,6 +281,49 @@ func newOrchestrationService(
 	return orchestrationSvc
 }
 
+func newUIService(clk ports.Clock, repos repositories) *uiapp.Service {
+	return uiapp.NewService(uiapp.Stores{
+		Views:               repos.ui,
+		TeamContexts:        repos.ui,
+		ToolAccountActions:  repos.ui,
+		MachineActions:      repos.ui,
+		Operations:          repos.ui,
+		ThreadSettings:      repos.ui,
+		Launch:              repos.ui,
+		Erase:               repos.ui,
+		Invitations:         repos.ui,
+		OrgAdmin:            repos.ui,
+		OrgMembers:          repos.ui,
+		AvailabilitiesRead:  repos.ui,
+		AvailabilitiesWrite: repos.ui,
+		Questions:           repos.ui,
+		QuestionReminders:   repos.ui,
+		ThreadAdmin:         repos.ui,
+		MessageThread:       repos.ui,
+		ForgeAliases:        repos.ui,
+		DataMarks:           repos.ui,
+		Boot:                repos.ui,
+		Actions:             repos.ui,
+		Events:              repos.ui,
+		Presets:             repos.ui,
+		Account:             repos.ui,
+		People:              repos.ui,
+		Machines:            repos.ui,
+		AutoHandoff:         repos.ui,
+		Quotas:              repos.ui,
+		Recent:              repos.ui,
+		ForYouSections:      repos.ui,
+		ForYouThreads:       repos.ui,
+		OverviewSessions:    repos.ui,
+		OverviewThreads:     repos.ui,
+		OverviewSharing:     repos.ui,
+		Browse:              repos.ui,
+		Visibility:          repos.ui,
+		ProjectIndex:        repos.ui,
+		ThreadContext:       repos.ui,
+	}, clk, ServerVersion)
+}
+
 func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) services {
 	authSvc := authapp.NewService(repos.txMgr, authapp.Stores{
 		Users:          repos.auth,
@@ -358,7 +401,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	messagingSvc.SetContentService(contentSvc)
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
 	orchestrationSvc := newOrchestrationService(logger, clk, repos, st, messagingSvc, contentSvc)
-	uiSvc := app.NewUIService(repos.ui, clk, ServerVersion)
+	uiSvc := newUIService(clk, repos)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(orchestrationSvc)
 	return services{

@@ -7,7 +7,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // permissionWaitInstruction tells where a blocked session's permission can be
@@ -16,7 +16,7 @@ const permissionWaitInstruction = "Reply in the session's tool."
 
 // buildPermissionWaitCard renders a permission wait card (or a wait read from
 // raw activity) for the UI.
-func buildPermissionWaitCard(c ports.PermissionWaitCard, source string) *permissionWaitCard {
+func buildPermissionWaitCard(c uiports.PermissionWaitCard, source string) *permissionWaitCard {
 	card := &permissionWaitCard{
 		AgentType:   httpx.NullableStrPtr(c.AgentType),
 		Description: httpx.NullableStrPtr(c.Description),
@@ -44,7 +44,7 @@ func buildPermissionWaitCard(c ports.PermissionWaitCard, source string) *permiss
 
 // loadOpenPermissionWaitCards returns the open permission wait cards (seen or
 // not) of the sessions owned by the user. Ended sessions are skipped.
-func (rt *Router) loadOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) []ports.PermissionWaitCard {
+func (rt *Router) loadOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) []uiports.PermissionWaitCard {
 	if rt.deps.UI == nil {
 		return nil
 	}
@@ -58,7 +58,7 @@ func (rt *Router) loadOpenPermissionWaitCards(ctx context.Context, ownerUserID i
 // loadThreadActivityPermissionWaits reads, from live activity alone, the
 // sessions of the thread owned by the user that are waiting for a permission
 // right now. Without a command: it is not known.
-func (rt *Router) loadThreadActivityPermissionWaits(ctx context.Context, ownerUserID, threadID int64, now time.Time) []ports.PermissionWaitCard {
+func (rt *Router) loadThreadActivityPermissionWaits(ctx context.Context, ownerUserID, threadID int64, now time.Time) []uiports.PermissionWaitCard {
 	if rt.deps.Ephemeral == nil || rt.deps.UI == nil {
 		return nil
 	}
@@ -66,7 +66,7 @@ func (rt *Router) loadThreadActivityPermissionWaits(ctx context.Context, ownerUs
 	if err != nil || len(list) == 0 {
 		return nil
 	}
-	cards := make(map[int64]ports.PermissionWaitCard, len(list))
+	cards := make(map[int64]uiports.PermissionWaitCard, len(list))
 	ids := make([]int64, 0, len(list))
 	for _, c := range list {
 		cards[c.SessionID] = c
@@ -76,7 +76,7 @@ func (rt *Router) loadThreadActivityPermissionWaits(ctx context.Context, ownerUs
 	if err != nil {
 		return nil
 	}
-	var out []ports.PermissionWaitCard
+	var out []uiports.PermissionWaitCard
 	for _, id := range ids {
 		p, ok := pres[id]
 		if !ok || httpx.IsPresenceActivityStale(now, &p) {

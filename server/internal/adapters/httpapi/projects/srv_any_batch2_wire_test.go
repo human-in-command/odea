@@ -7,7 +7,6 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 func TestSrvAnyBatch2ProjectsWireParity(t *testing.T) {
@@ -73,7 +72,7 @@ func TestSrvAnyBatch2ProjectsWireParity(t *testing.T) {
 
 	t.Run("forYouProjectAlertFallback empty diff", func(t *testing.T) {
 		ts := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
-		al := buildForYouProjectAlertFallback(ports.UIProjectAlert{
+		al := buildForYouProjectAlertFallback(UIProjectAlert{
 			ID: 3, RepositoryID: 4, RepositoryKey: "k", RepositoryName: "R",
 			Kind: "drift", ActorLabel: "sys", Reason: "changed", CreatedAt: ts,
 		}, nil)

@@ -6,7 +6,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // forYouDisconnectionJSON is a tool of the viewer's machines that lost its
@@ -66,7 +66,7 @@ type forYouGatewayProposalJSON struct {
 func (p *forYouGatewayProposalJSON) SpacedThreadID() int64 { return p.ThreadID }
 
 // mapForYouDisconnections maps the disconnected tools of the viewer's machines.
-func mapForYouDisconnections(rows []ports.UIForYouDisconnectionRow) []forYouDisconnectionJSON {
+func mapForYouDisconnections(rows []uiports.UIForYouDisconnectionRow) []forYouDisconnectionJSON {
 	out := make([]forYouDisconnectionJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouDisconnectionJSON{
@@ -85,7 +85,7 @@ func mapForYouDisconnections(rows []ports.UIForYouDisconnectionRow) []forYouDisc
 }
 
 // mapForYouAgentInvites maps pending team invitations that target agents the viewer owns.
-func mapForYouAgentInvites(rows []ports.UIForYouAgentInviteRow) []forYouAgentInviteJSON {
+func mapForYouAgentInvites(rows []uiports.UIForYouAgentInviteRow) []forYouAgentInviteJSON {
 	out := make([]forYouAgentInviteJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouAgentInviteJSON{
@@ -107,7 +107,7 @@ func mapForYouAgentInvites(rows []ports.UIForYouAgentInviteRow) []forYouAgentInv
 }
 
 // mapForYouGatewayProposals maps pending guest gateway proposals of threads the viewer sees.
-func mapForYouGatewayProposals(rows []ports.UIForYouGatewayProposalRow) []forYouGatewayProposalJSON {
+func mapForYouGatewayProposals(rows []uiports.UIForYouGatewayProposalRow) []forYouGatewayProposalJSON {
 	out := make([]forYouGatewayProposalJSON, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, forYouGatewayProposalJSON{

@@ -10,13 +10,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIAccountRepository = (*UIRepo)(nil)
+var _ uiports.UIAccountRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) GetUIDocument(ctx context.Context, docID, viewerUserID int64) (ports.UIDocumentDetailRow, error) {
-	var row ports.UIDocumentDetailRow
+func (r *UIRepo) GetUIDocument(ctx context.Context, docID, viewerUserID int64) (uiports.UIDocumentDetailRow, error) {
+	var row uiports.UIDocumentDetailRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT d.id, d.thread_id, t.subject, d.deck_id, d.title,
 		       COALESCE((SELECT b.content FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), d.content),
@@ -41,14 +41,14 @@ func (r *UIRepo) GetUIDocument(ctx context.Context, docID, viewerUserID int64) (
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIDocumentDetailRow{}, domain.ErrNotFound
+			return uiports.UIDocumentDetailRow{}, domain.ErrNotFound
 		}
-		return ports.UIDocumentDetailRow{}, fmt.Errorf("get ui document %d: %w", docID, err)
+		return uiports.UIDocumentDetailRow{}, fmt.Errorf("get ui document %d: %w", docID, err)
 	}
 	return row, nil
 }
 
-func (r *UIRepo) ListAuthFactors(ctx context.Context, userID int64) ([]ports.UIAuthFactorRow, error) {
+func (r *UIRepo) ListAuthFactors(ctx context.Context, userID int64) ([]uiports.UIAuthFactorRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 			SELECT id, kind, label, data, created_at, last_used_at
 			FROM auth_factors
@@ -59,9 +59,9 @@ func (r *UIRepo) ListAuthFactors(ctx context.Context, userID int64) ([]ports.UIA
 		return nil, fmt.Errorf("list auth factors: %w", err)
 	}
 	defer rows.Close()
-	items := make([]ports.UIAuthFactorRow, 0)
+	items := make([]uiports.UIAuthFactorRow, 0)
 	for rows.Next() {
-		var row ports.UIAuthFactorRow
+		var row uiports.UIAuthFactorRow
 		if err := rows.Scan(&row.ID, &row.Kind, &row.Label, &row.RawData, &row.CreatedAt, &row.LastUsedAt); err != nil {
 			return nil, fmt.Errorf("scan auth factor: %w", err)
 		}
@@ -100,7 +100,7 @@ func (r *UIRepo) ListAdminEnrollments(ctx context.Context, stateFilter string, l
 	return items, nil
 }
 
-func (r *UIRepo) ListUILogins(ctx context.Context, all bool, userID int64, limit int) ([]ports.UILoginRow, error) {
+func (r *UIRepo) ListUILogins(ctx context.Context, all bool, userID int64, limit int) ([]uiports.UILoginRow, error) {
 	var (
 		rows pgx.Rows
 		err  error
@@ -127,9 +127,9 @@ func (r *UIRepo) ListUILogins(ctx context.Context, all bool, userID int64, limit
 		return nil, fmt.Errorf("list ui logins: %w", err)
 	}
 	defer rows.Close()
-	items := make([]ports.UILoginRow, 0)
+	items := make([]uiports.UILoginRow, 0)
 	for rows.Next() {
-		var row ports.UILoginRow
+		var row uiports.UILoginRow
 		if err := rows.Scan(&row.ID, &row.At, &row.OK, &row.Login, &row.DisplayName, &row.IP, &row.Origin, &row.Browser, &row.NewIP, &row.Method, &row.SeenAt); err != nil {
 			return nil, fmt.Errorf("scan ui login: %w", err)
 		}
@@ -152,7 +152,7 @@ func (r *UIRepo) MarkUILoginSeen(ctx context.Context, loginID, userID int64, now
 	return tag.RowsAffected() > 0, nil
 }
 
-func (r *UIRepo) ListUIMachineChoices(ctx context.Context, ownerUserID int64) ([]ports.UIMachineChoiceRow, error) {
+func (r *UIRepo) ListUIMachineChoices(ctx context.Context, ownerUserID int64) ([]uiports.UIMachineChoiceRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT ic.id, m.name, ic.kind, ic.key, ic.state, ic.decided_at, ic.decided_by
 		FROM inventory_choices ic
@@ -164,10 +164,10 @@ func (r *UIRepo) ListUIMachineChoices(ctx context.Context, ownerUserID int64) ([
 		return nil, fmt.Errorf("list machine choices: %w", err)
 	}
 	defer rows.Close()
-	items := make([]ports.UIMachineChoiceRow, 0)
+	items := make([]uiports.UIMachineChoiceRow, 0)
 	for rows.Next() {
 		var (
-			row         ports.UIMachineChoiceRow
+			row         uiports.UIMachineChoiceRow
 			kind, state string
 		)
 		if err := rows.Scan(&row.ID, &row.MachineName, &kind, &row.Key, &state, &row.DecidedAt, &row.DecidedBy); err != nil {

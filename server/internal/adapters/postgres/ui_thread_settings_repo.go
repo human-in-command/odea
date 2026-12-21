@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIThreadSettingsRepository = (*UIRepo)(nil)
+var _ uiports.UIThreadSettingsRepository = (*UIRepo)(nil)
 
 func (r *UIRepo) PinThread(ctx context.Context, userID, threadID int64, now time.Time) (bool, error) {
 	var existed bool
@@ -146,8 +146,8 @@ func (r *UIRepo) DismissJoinRequest(ctx context.Context, requestID, viewerUserID
 	return tag.RowsAffected() > 0, nil
 }
 
-func (r *UIRepo) RejectJoinRequest(ctx context.Context, requestID, viewerUserID int64, line string) (ports.RejectedJoinRequest, error) {
-	var out ports.RejectedJoinRequest
+func (r *UIRepo) RejectJoinRequest(ctx context.Context, requestID, viewerUserID int64, line string) (uiports.RejectedJoinRequest, error) {
+	var out uiports.RejectedJoinRequest
 	err := r.q(ctx).QueryRow(ctx, `
 		DELETE FROM entry_requests er
 		USING threads t
@@ -157,9 +157,9 @@ func (r *UIRepo) RejectJoinRequest(ctx context.Context, requestID, viewerUserID 
 	`, viewerUserID, requestID).Scan(&out.ThreadID, &out.AgentID, &out.SessionID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.RejectedJoinRequest{}, domain.ErrNotFound
+			return uiports.RejectedJoinRequest{}, domain.ErrNotFound
 		}
-		return ports.RejectedJoinRequest{}, fmt.Errorf("reject join request %d: %w", requestID, err)
+		return uiports.RejectedJoinRequest{}, fmt.Errorf("reject join request %d: %w", requestID, err)
 	}
 	fullLine := fmt.Sprintf("Join request for thread #%d was declined.", out.ThreadID)
 	if trimmed := strings.TrimSpace(line); trimmed != "" {

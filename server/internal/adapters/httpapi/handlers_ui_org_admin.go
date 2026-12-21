@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	uiapp "odea/server/internal/app/ui"
 )
 
 type orgCreatedJSON struct {
@@ -131,7 +131,7 @@ func (rt *Router) handleUICreateInvitation(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	res, err := rt.deps.UI.CreateInvitation(r.Context(), app.UICreateInvitationInput{
+	res, err := rt.deps.UI.CreateInvitation(r.Context(), uiapp.UICreateInvitationInput{
 		ActorUserID: actor.UserID,
 		OrgID:       orgID,
 		Role:        body.Role,

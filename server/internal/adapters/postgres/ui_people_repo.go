@@ -3,13 +3,13 @@ package postgres
 import (
 	"context"
 
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIPeopleRepository = (*UIRepo)(nil)
+var _ uiports.UIPeopleRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) ListMyPeopleOrgs(ctx context.Context, userID int64) ([]ports.UIPeopleOrgSummary, error) {
-	var mine []ports.UIPeopleOrgSummary
+func (r *UIRepo) ListMyPeopleOrgs(ctx context.Context, userID int64) ([]uiports.UIPeopleOrgSummary, error) {
+	var mine []uiports.UIPeopleOrgSummary
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT o.id, o.name, o.state, mb.role
 		FROM memberships mb
@@ -21,7 +21,7 @@ func (r *UIRepo) ListMyPeopleOrgs(ctx context.Context, userID int64) ([]ports.UI
 		return nil, err
 	}
 	for rows.Next() {
-		var o ports.UIPeopleOrgSummary
+		var o uiports.UIPeopleOrgSummary
 		if err := rows.Scan(&o.ID, &o.Name, &o.State, &o.Role); err != nil {
 			rows.Close()
 			return nil, err
@@ -35,7 +35,7 @@ func (r *UIRepo) ListMyPeopleOrgs(ctx context.Context, userID int64) ([]ports.UI
 	return mine, nil
 }
 
-func (r *UIRepo) ListOrgMembers(ctx context.Context, orgID int64) ([]ports.UIPeopleMemberRow, error) {
+func (r *UIRepo) ListOrgMembers(ctx context.Context, orgID int64) ([]uiports.UIPeopleMemberRow, error) {
 	mRows, err := r.q(ctx).Query(ctx, `
 		SELECT u.id, u.login, u.display_name, u.email, u.state, m.role, m.created_at
 		FROM memberships m
@@ -46,9 +46,9 @@ func (r *UIRepo) ListOrgMembers(ctx context.Context, orgID int64) ([]ports.UIPeo
 	if err != nil {
 		return nil, err
 	}
-	members := make([]ports.UIPeopleMemberRow, 0)
+	members := make([]uiports.UIPeopleMemberRow, 0)
 	for mRows.Next() {
-		var row ports.UIPeopleMemberRow
+		var row uiports.UIPeopleMemberRow
 		if err := mRows.Scan(&row.UserID, &row.Login, &row.DisplayName, &row.Email, &row.State, &row.Role, &row.JoinedAt); err != nil {
 			mRows.Close()
 			return nil, err
@@ -62,7 +62,7 @@ func (r *UIRepo) ListOrgMembers(ctx context.Context, orgID int64) ([]ports.UIPeo
 	return members, nil
 }
 
-func (r *UIRepo) ListOrgTeams(ctx context.Context, orgID int64) ([]ports.UIPeopleTeamRow, error) {
+func (r *UIRepo) ListOrgTeams(ctx context.Context, orgID int64) ([]uiports.UIPeopleTeamRow, error) {
 	tRows, err := r.q(ctx).Query(ctx, `
 		SELECT t.id, t.name, t.is_default, t.created_at,
 		       (SELECT COUNT(*) FROM threads th WHERE th.team_id = t.id) AS thread_count
@@ -73,9 +73,9 @@ func (r *UIRepo) ListOrgTeams(ctx context.Context, orgID int64) ([]ports.UIPeopl
 	if err != nil {
 		return nil, err
 	}
-	teams := make([]ports.UIPeopleTeamRow, 0)
+	teams := make([]uiports.UIPeopleTeamRow, 0)
 	for tRows.Next() {
-		var row ports.UIPeopleTeamRow
+		var row uiports.UIPeopleTeamRow
 		if err := tRows.Scan(&row.ID, &row.Name, &row.IsDefault, &row.CreatedAt, &row.ThreadCount); err != nil {
 			tRows.Close()
 			return nil, err
@@ -89,7 +89,7 @@ func (r *UIRepo) ListOrgTeams(ctx context.Context, orgID int64) ([]ports.UIPeopl
 	return teams, nil
 }
 
-func (r *UIRepo) ListOrgTeamMembers(ctx context.Context, orgID int64) ([]ports.UIPeopleTeamMemberRow, error) {
+func (r *UIRepo) ListOrgTeamMembers(ctx context.Context, orgID int64) ([]uiports.UIPeopleTeamMemberRow, error) {
 	tmRows, err := r.q(ctx).Query(ctx, `
 		SELECT tm.team_id, u.login
 		FROM team_members tm
@@ -101,9 +101,9 @@ func (r *UIRepo) ListOrgTeamMembers(ctx context.Context, orgID int64) ([]ports.U
 	if err != nil {
 		return nil, err
 	}
-	out := make([]ports.UIPeopleTeamMemberRow, 0)
+	out := make([]uiports.UIPeopleTeamMemberRow, 0)
 	for tmRows.Next() {
-		var row ports.UIPeopleTeamMemberRow
+		var row uiports.UIPeopleTeamMemberRow
 		if err := tmRows.Scan(&row.TeamID, &row.Login); err != nil {
 			tmRows.Close()
 			return nil, err
@@ -114,7 +114,7 @@ func (r *UIRepo) ListOrgTeamMembers(ctx context.Context, orgID int64) ([]ports.U
 	return out, tmRows.Err()
 }
 
-func (r *UIRepo) ListOrgInvitations(ctx context.Context, orgID int64) ([]ports.UIPeopleInvitationRow, error) {
+func (r *UIRepo) ListOrgInvitations(ctx context.Context, orgID int64) ([]uiports.UIPeopleInvitationRow, error) {
 	iRows, err := r.q(ctx).Query(ctx, `
 		SELECT i.id, i.team_id, t.name, i.role, i.label, i.email, i.created_at, i.expires_at,
 		       i.used_at, i.revoked_at, cu.login, uu.login
@@ -128,9 +128,9 @@ func (r *UIRepo) ListOrgInvitations(ctx context.Context, orgID int64) ([]ports.U
 	if err != nil {
 		return nil, err
 	}
-	invitations := make([]ports.UIPeopleInvitationRow, 0)
+	invitations := make([]uiports.UIPeopleInvitationRow, 0)
 	for iRows.Next() {
-		var row ports.UIPeopleInvitationRow
+		var row uiports.UIPeopleInvitationRow
 		if err := iRows.Scan(&row.ID, &row.TeamID, &row.TeamName, &row.Role, &row.Label, &row.Email, &row.CreatedAt, &row.ExpiresAt,
 			&row.UsedAt, &row.RevokedAt, &row.CreatedBy, &row.UsedBy); err != nil {
 			iRows.Close()
@@ -145,7 +145,7 @@ func (r *UIRepo) ListOrgInvitations(ctx context.Context, orgID int64) ([]ports.U
 	return invitations, nil
 }
 
-func (r *UIRepo) ListOrgFormerMembers(ctx context.Context, orgID int64) ([]ports.UIPeopleFormerRow, error) {
+func (r *UIRepo) ListOrgFormerMembers(ctx context.Context, orgID int64) ([]uiports.UIPeopleFormerRow, error) {
 	fRows, err := r.q(ctx).Query(ctx, `
 		SELECT u.login, u.display_name, u.email, u.state,
 		       (SELECT COUNT(*) FROM memberships WHERE user_id = u.id) AS elsewhere
@@ -159,9 +159,9 @@ func (r *UIRepo) ListOrgFormerMembers(ctx context.Context, orgID int64) ([]ports
 	if err != nil {
 		return nil, err
 	}
-	former := make([]ports.UIPeopleFormerRow, 0)
+	former := make([]uiports.UIPeopleFormerRow, 0)
 	for fRows.Next() {
-		var row ports.UIPeopleFormerRow
+		var row uiports.UIPeopleFormerRow
 		if err := fRows.Scan(&row.Login, &row.DisplayName, &row.Email, &row.State, &row.Elsewhere); err != nil {
 			fRows.Close()
 			return nil, err
@@ -175,7 +175,7 @@ func (r *UIRepo) ListOrgFormerMembers(ctx context.Context, orgID int64) ([]ports
 	return former, nil
 }
 
-func (r *UIRepo) ListAllOrgsSummary(ctx context.Context) ([]ports.UIPeopleOtherOrgRow, error) {
+func (r *UIRepo) ListAllOrgsSummary(ctx context.Context) ([]uiports.UIPeopleOtherOrgRow, error) {
 	oRows, err := r.q(ctx).Query(ctx, `
 		SELECT o.id, o.name, o.state,
 		       (SELECT COUNT(*) FROM memberships mb WHERE mb.organization_id = o.id),
@@ -186,9 +186,9 @@ func (r *UIRepo) ListAllOrgsSummary(ctx context.Context) ([]ports.UIPeopleOtherO
 	if err != nil {
 		return nil, err
 	}
-	orgs := make([]ports.UIPeopleOtherOrgRow, 0)
+	orgs := make([]uiports.UIPeopleOtherOrgRow, 0)
 	for oRows.Next() {
-		var row ports.UIPeopleOtherOrgRow
+		var row uiports.UIPeopleOtherOrgRow
 		if err := oRows.Scan(&row.ID, &row.Name, &row.State, &row.MemberCount, &row.TeamCount); err != nil {
 			oRows.Close()
 			return nil, err

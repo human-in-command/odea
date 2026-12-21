@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	projectports "odea/server/internal/ports/projects"
 	sessionports "odea/server/internal/ports/session"
+	uiports "odea/server/internal/ports/ui"
 )
 
 type countingDeclaredModelsSessionRepo struct {
@@ -34,27 +34,30 @@ func (r *countingDeclaredModelsSessionRepo) ListInstallationsDeclaredModels(_ co
 }
 
 type stubForYouPerfUIRepo struct {
-	ports.UIRepository
-	compactions     []ports.UIForYouCompactionRow
-	contextSessions []ports.UIForYouContextSessionRow
-	joinRequests    []ports.UIForYouJoinRequestRow
+	uiports.ViewsRepository
+	uiports.UIForYouSectionsRepository
+	uiports.UIForYouThreadsRepository
+	uiports.UIVisibilityRepository
+	compactions     []uiports.UIForYouCompactionRow
+	contextSessions []uiports.UIForYouContextSessionRow
+	joinRequests    []uiports.UIForYouJoinRequestRow
 	availCalls      int
 	availTeams      []int64
 	availByTeam     map[int64]map[int64]string
-	projectAlerts   []ports.UIProjectAlert
+	projectAlerts   []uiports.UIProjectAlert
 }
 
-func (r *stubForYouPerfUIRepo) ListForYouProjectAlerts(context.Context, int64) ([]ports.UIProjectAlert, error) {
+func (r *stubForYouPerfUIRepo) ListForYouProjectAlerts(context.Context, int64) ([]uiports.UIProjectAlert, error) {
 	return r.projectAlerts, nil
 }
 
-func (r *stubForYouPerfUIRepo) ListForYouCompactions(context.Context, int64) ([]ports.UIForYouCompactionRow, error) {
+func (r *stubForYouPerfUIRepo) ListForYouCompactions(context.Context, int64) ([]uiports.UIForYouCompactionRow, error) {
 	return r.compactions, nil
 }
-func (r *stubForYouPerfUIRepo) ListForYouContextSessions(context.Context, int64) ([]ports.UIForYouContextSessionRow, error) {
+func (r *stubForYouPerfUIRepo) ListForYouContextSessions(context.Context, int64) ([]uiports.UIForYouContextSessionRow, error) {
 	return r.contextSessions, nil
 }
-func (r *stubForYouPerfUIRepo) ListForYouJoinRequests(context.Context, int64, time.Time) ([]ports.UIForYouJoinRequestRow, error) {
+func (r *stubForYouPerfUIRepo) ListForYouJoinRequests(context.Context, int64, time.Time) ([]uiports.UIForYouJoinRequestRow, error) {
 	return r.joinRequests, nil
 }
 func (r *stubForYouPerfUIRepo) ListAgentAvailabilityRefsByTeams(_ context.Context, teamIDs []int64, _ []int64, _ time.Time) map[int64]map[int64]string {
@@ -94,28 +97,28 @@ func TestForYouSessionCardsDeduplicatesDeclaredModels(t *testing.T) {
 	model := "claude-sonnet-4"
 
 	uiRepo := &stubForYouPerfUIRepo{
-		compactions: []ports.UIForYouCompactionRow{
+		compactions: []uiports.UIForYouCompactionRow{
 			{
 				ActionID: 1, SessionID: 10, ActionType: "compact", ActionState: domain.ActionStateRequested,
 				SessionCode: "cmp01", Handle: "c@box1", RequestedAt: now,
-				Measure: ports.UIForYouSessionMeasure{MachineID: 101, AgentType: "claude-code", Model: &model, LastSeenAt: now, ContextUsed: &ctxUsed, ContextMax: &ctxMax},
+				Measure: uiports.UIForYouSessionMeasure{MachineID: 101, AgentType: "claude-code", Model: &model, LastSeenAt: now, ContextUsed: &ctxUsed, ContextMax: &ctxMax},
 			},
 		},
-		contextSessions: []ports.UIForYouContextSessionRow{
+		contextSessions: []uiports.UIForYouContextSessionRow{
 			{
 				SessionID: 10, SessionCode: "cmp01", Handle: "c@box1", ContextUsed: ctxUsed,
-				Measure: ports.UIForYouSessionMeasure{MachineID: 101, AgentType: "claude-code", Model: &model, LastSeenAt: now, ContextUsed: &ctxUsed, ContextMax: &ctxMax},
+				Measure: uiports.UIForYouSessionMeasure{MachineID: 101, AgentType: "claude-code", Model: &model, LastSeenAt: now, ContextUsed: &ctxUsed, ContextMax: &ctxMax},
 			},
 			{
 				SessionID: 20, SessionCode: "ctx02", Handle: "g@box2", ContextUsed: ctxUsed,
-				Measure: ports.UIForYouSessionMeasure{MachineID: 102, AgentType: "gemini", Model: &model, LastSeenAt: now, ContextUsed: &ctxUsed, ContextMax: &ctxMax},
+				Measure: uiports.UIForYouSessionMeasure{MachineID: 102, AgentType: "gemini", Model: &model, LastSeenAt: now, ContextUsed: &ctxUsed, ContextMax: &ctxMax},
 			},
 		},
 	}
 	sessRepo := &countingDeclaredModelsSessionRepo{}
 	rt := &Router{deps: Dependencies{
 		Clock:    clk,
-		UI:       app.NewUIService(uiRepo, clk, "test"),
+		UI:       newTestUIService(uiRepo, clk, "test"),
 		Sessions: newTestSessionService(nil, sessRepo, nil, clk, "test"),
 	}}
 
@@ -142,7 +145,7 @@ func TestForYouJoinRequestsBatchesAvailabilityByTeams(t *testing.T) {
 	team1, team2 := int64(11), int64(12)
 
 	uiRepo := &stubForYouPerfUIRepo{
-		joinRequests: []ports.UIForYouJoinRequestRow{
+		joinRequests: []uiports.UIForYouJoinRequestRow{
 			{ID: 1, ThreadID: 501, Subject: "T1", TeamID: &team1, AgentID: 301, AgentName: "a1", AgentType: "claude-code", MachineName: "m1", OwnerUserID: &otherOwner, OwnerName: "Bob", CreatedAt: now},
 			{ID: 2, ThreadID: 502, Subject: "T2", TeamID: &team2, AgentID: 302, AgentName: "a2", AgentType: "gemini", MachineName: "m2", OwnerUserID: &otherOwner, OwnerName: "Bob", CreatedAt: now},
 			{ID: 3, ThreadID: 503, Subject: "T3", TeamID: &team1, AgentID: 303, AgentName: "a3", AgentType: "codex", MachineName: "m3", OwnerUserID: &otherOwner, OwnerName: "Bob", CreatedAt: now},
@@ -154,7 +157,7 @@ func TestForYouJoinRequestsBatchesAvailabilityByTeams(t *testing.T) {
 	}
 	rt := &Router{deps: Dependencies{
 		Clock: clk,
-		UI:    app.NewUIService(uiRepo, clk, "test"),
+		UI:    newTestUIService(uiRepo, clk, "test"),
 	}}
 
 	out := rt.loadForYouJoinRequests(context.Background(), 7, now)
@@ -184,7 +187,7 @@ func TestLoadForYouProjectAlertsUsesServiceRepositoryKey(t *testing.T) {
 		Projects: projectsapp.NewService(nil, projectsapp.Stores{Views: projRepo, Repositories: projRepo}, clk),
 	}}
 
-	got := rt.loadForYouProjectAlerts(context.Background(), domain.Actor{UserID: 7}, ports.UIForYouData{}, now)
+	got := rt.loadForYouProjectAlerts(context.Background(), domain.Actor{UserID: 7}, uiports.UIForYouData{}, now)
 	if projRepo.keysCalled {
 		t.Fatal("ListRepositoryKeysByIDs must not be called when ForYouAlerts provides RepositoryKey")
 	}
@@ -198,17 +201,17 @@ func TestLoadForYouProjectAlertsFallsBackToUIAlertsOnServiceError(t *testing.T) 
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
 	projRepo := &stubForYouPerfProjectsRepo{alertsErr: errors.New("transient")}
-	uiRepo := &stubForYouPerfUIRepo{projectAlerts: []ports.UIProjectAlert{
+	uiRepo := &stubForYouPerfUIRepo{projectAlerts: []uiports.UIProjectAlert{
 		{ID: 5, RepositoryID: 44, RepositoryKey: "git.example.test/org/repo44", RepositoryName: "Repo 44", Kind: "dispute_unanswered", CreatedAt: now},
 	}}
 	rt := &Router{deps: Dependencies{
 		Clock:    clk,
-		UI:       app.NewUIService(uiRepo, clk, "test"),
+		UI:       newTestUIService(uiRepo, clk, "test"),
 		Projects: projectsapp.NewService(nil, projectsapp.Stores{Views: projRepo, Repositories: projRepo}, clk),
 	}}
 
 	// The dashboard data was loaded without alerts (GetForYouWithoutAlerts).
-	got := rt.loadForYouProjectAlerts(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, ports.UIForYouData{}, now)
+	got := rt.loadForYouProjectAlerts(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, uiports.UIForYouData{}, now)
 	if len(got) != 1 || got[0].RepositoryKey != "git.example.test/org/repo44" {
 		t.Fatalf("expected the UI alerts as fallback, got %+v", got)
 	}

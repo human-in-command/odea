@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"time"
 
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-func computeRequestLate(q ports.UIPendingRequest, now time.Time, lateAfterMin int) *string {
+func computeRequestLate(q uiports.UIPendingRequest, now time.Time, lateAfterMin int) *string {
 	if q.CreatedAt.IsZero() {
 		return nil
 	}

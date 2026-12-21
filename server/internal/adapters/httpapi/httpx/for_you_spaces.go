@@ -2,8 +2,14 @@ package httpx
 
 import (
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
+
+// SessionProjectRow is what a session says about where it works, and who owns its machine.
+type SessionProjectRow struct {
+	SessionID    int64
+	Input        domain.SessionProjectInput
+	MachineOwner int64
+}
 
 // ForYouSpaces is the derived work/personal context of a For You card: the
 // spaces it belongs to, or all of them. The interface filters on it.
@@ -109,7 +115,7 @@ func ResolveSessionProject(userID int64, idx *domain.ProjectIndex, in domain.Ses
 
 // ResolveSessionSpacesFromRows resolves each session's SpaceSet using an
 // already-loaded ProjectIndex and session project rows.
-func ResolveSessionSpacesFromRows(userID int64, idx *domain.ProjectIndex, rows []ports.SessionProjectRow) map[int64]domain.SpaceSet {
+func ResolveSessionSpacesFromRows(userID int64, idx *domain.ProjectIndex, rows []SessionProjectRow) map[int64]domain.SpaceSet {
 	out := make(map[int64]domain.SpaceSet, len(rows))
 	for _, row := range rows {
 		if p, ok := ResolveSessionProject(userID, idx, row.Input, row.MachineOwner); ok {

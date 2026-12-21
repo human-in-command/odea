@@ -4,19 +4,19 @@ import (
 	"context"
 	"time"
 
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 var (
-	_ ports.UIBrowseRepository = (*fakeUIRepo)(nil)
-	_ ports.UIBrowseRepository = (*stubUIRepo)(nil)
+	_ uiports.UIBrowseRepository = (*fakeUIRepo)(nil)
+	_ uiports.UIBrowseRepository = (*stubUIRepo)(nil)
 )
 
-func (s *fakeUIRepo) GetBrowseMachine(context.Context, int64, string) (ports.UIBrowseMachine, error) {
-	return ports.UIBrowseMachine{}, nil
+func (s *fakeUIRepo) GetBrowseMachine(context.Context, int64, string) (uiports.UIBrowseMachine, error) {
+	return uiports.UIBrowseMachine{}, nil
 }
-func (s *fakeUIRepo) FindBrowseInstallation(context.Context, int64, string) (ports.UIBrowseInstallation, error) {
-	return ports.UIBrowseInstallation{}, nil
+func (s *fakeUIRepo) FindBrowseInstallation(context.Context, int64, string) (uiports.UIBrowseInstallation, error) {
+	return uiports.UIBrowseInstallation{}, nil
 }
 func (s *fakeUIRepo) CreateBrowseAction(context.Context, int64, string, string, []byte, time.Time) (int64, error) {
 	return 0, nil
@@ -28,11 +28,11 @@ func (s *fakeUIRepo) CancelRequestedBrowseAction(context.Context, int64, []byte,
 	return nil
 }
 
-func (s *stubUIRepo) GetBrowseMachine(context.Context, int64, string) (ports.UIBrowseMachine, error) {
-	return ports.UIBrowseMachine{}, nil
+func (s *stubUIRepo) GetBrowseMachine(context.Context, int64, string) (uiports.UIBrowseMachine, error) {
+	return uiports.UIBrowseMachine{}, nil
 }
-func (s *stubUIRepo) FindBrowseInstallation(context.Context, int64, string) (ports.UIBrowseInstallation, error) {
-	return ports.UIBrowseInstallation{}, nil
+func (s *stubUIRepo) FindBrowseInstallation(context.Context, int64, string) (uiports.UIBrowseInstallation, error) {
+	return uiports.UIBrowseInstallation{}, nil
 }
 func (s *stubUIRepo) CreateBrowseAction(context.Context, int64, string, string, []byte, time.Time) (int64, error) {
 	return 0, nil

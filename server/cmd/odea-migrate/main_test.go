@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,7 +26,6 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	contentapp "odea/server/internal/app/content"
 	machinesapp "odea/server/internal/app/machines"
@@ -887,7 +887,7 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		Spaces:       projRepo,
 		Views:        projRepo,
 	}, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-migrate")
+	uiSvc := testui.New(uiRepo, clk, "test-migrate")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "test-migrate",

@@ -11,20 +11,20 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 type stubUIRepo struct {
-	ports.UIRepository
-	forYou ports.UIForYouData
+	uiports.ViewsRepository
+	forYou uiports.UIForYouData
 }
 
-func (s *stubUIRepo) GetForYou(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
+func (s *stubUIRepo) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
 	return s.forYou, nil
 }
-func (s *stubUIRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
+func (s *stubUIRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
 	return s.forYou, nil
 }
 
@@ -34,7 +34,7 @@ func TestAdminListEnrollmentsHidesExpired(t *testing.T) {
 	now := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
 	clk := ports.NewFakeClock(now)
 	logger := slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))
-	repo := &stubUIRepo{forYou: ports.UIForYouData{
+	repo := &stubUIRepo{forYou: uiports.UIForYouData{
 		PendingEnrollments: []domain.Enrollment{
 			{UserCode: "a1b2c3", MachineName: "laptop", State: "pending", RequestedAt: now.Add(-time.Minute), ExpiresAt: now.Add(9 * time.Minute)},
 			{UserCode: "d4e5f6", MachineName: "desk", State: "pending", RequestedAt: now.Add(-20 * time.Minute), ExpiresAt: now.Add(-time.Minute)},
@@ -46,7 +46,7 @@ func TestAdminListEnrollmentsHidesExpired(t *testing.T) {
 			Clock:   clk,
 			Logger:  logger,
 			Metrics: httpx.NewMetrics(nil),
-			UI:      app.NewUIService(repo, clk, "test"),
+			UI:      newTestUIService(repo, clk, "test"),
 		},
 		mux: http.NewServeMux(),
 	}

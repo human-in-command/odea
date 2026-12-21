@@ -10,8 +10,8 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
-	"odea/server/internal/app"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -72,7 +72,7 @@ func (rt *Router) spawnAvailabilityLiaison(
 	ctx context.Context,
 	actor domain.Actor,
 	availabilityID int64,
-	prep *app.UILiaisonLaunchPrep,
+	prep *uiapp.UILiaisonLaunchPrep,
 ) (orchestrationapp.LaunchSessionResult, error) {
 	avID := availabilityID
 	return rt.deps.Orchestration.LaunchSession(ctx, actor, orchestrationapp.LaunchSessionInput{
@@ -125,7 +125,7 @@ func (rt *Router) handleUICreateAvailability(w http.ResponseWriter, r *http.Requ
 	if body.Model != nil {
 		modelStr = strings.TrimSpace(*body.Model)
 	}
-	res, err := rt.deps.UI.CreateAvailability(r.Context(), app.CreateAvailabilityInput{
+	res, err := rt.deps.UI.CreateAvailability(r.Context(), uiapp.CreateAvailabilityInput{
 		ActorUserID: actor.UserID, AgentRef: body.Agent, TeamID: body.TeamID,
 		Direction: body.Direction, ExpiresAt: body.ExpiresAt, LiaisonMode: body.Liaison,
 		SessionRef: parseFlexibleSessionRef(body.Session), Model: modelStr,
@@ -156,8 +156,8 @@ func (rt *Router) handleUICreateAvailability(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-func parsePatchAvailabilityInput(actorUserID, avID int64, rawBody map[string]json.RawMessage, orchEnabled bool) (app.PatchAvailabilityInput, error) {
-	in := app.PatchAvailabilityInput{
+func parsePatchAvailabilityInput(actorUserID, avID int64, rawBody map[string]json.RawMessage, orchEnabled bool) (uiapp.PatchAvailabilityInput, error) {
+	in := uiapp.PatchAvailabilityInput{
 		ActorUserID:          actorUserID,
 		AvailabilityID:       avID,
 		OrchestrationEnabled: orchEnabled,
@@ -165,7 +165,7 @@ func parsePatchAvailabilityInput(actorUserID, avID int64, rawBody map[string]jso
 	if rawDir, ok := rawBody["direction"]; ok && string(rawDir) != "null" {
 		var dirStr string
 		if err := json.Unmarshal(rawDir, &dirStr); err != nil {
-			return app.PatchAvailabilityInput{}, domain.InvalidInput(apiv3.CodeInvalidField, "Direction must be a string.", "Provide listen, open, or both.")
+			return uiapp.PatchAvailabilityInput{}, domain.InvalidInput(apiv3.CodeInvalidField, "Direction must be a string.", "Provide listen, open, or both.")
 		}
 		in.HasDirection = true
 		in.Direction = dirStr
@@ -175,7 +175,7 @@ func parsePatchAvailabilityInput(actorUserID, avID int64, rawBody map[string]jso
 		if string(rawExp) != "null" {
 			var expStr string
 			if err := json.Unmarshal(rawExp, &expStr); err != nil {
-				return app.PatchAvailabilityInput{}, domain.InvalidInput(apiv3.CodeInvalidField, "expires_at must be a timestamp or null.", "Provide an RFC3339 timestamp or null.")
+				return uiapp.PatchAvailabilityInput{}, domain.InvalidInput(apiv3.CodeInvalidField, "expires_at must be a timestamp or null.", "Provide an RFC3339 timestamp or null.")
 			}
 			in.ExpiresAt = &expStr
 		}
@@ -183,7 +183,7 @@ func parsePatchAvailabilityInput(actorUserID, avID int64, rawBody map[string]jso
 	if rawLiaison, ok := rawBody["liaison"]; ok && string(rawLiaison) != "null" {
 		var liaisonMode string
 		if err := json.Unmarshal(rawLiaison, &liaisonMode); err != nil {
-			return app.PatchAvailabilityInput{}, domain.InvalidInput(apiv3.CodeInvalidField, "liaison must be a string.", "Choose launch or designate.")
+			return uiapp.PatchAvailabilityInput{}, domain.InvalidInput(apiv3.CodeInvalidField, "liaison must be a string.", "Choose launch or designate.")
 		}
 		in.HasLiaison = true
 		in.LiaisonMode = liaisonMode

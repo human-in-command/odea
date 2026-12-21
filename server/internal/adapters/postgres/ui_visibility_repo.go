@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIVisibilityRepository = (*UIRepo)(nil)
+var _ uiports.UIVisibilityRepository = (*UIRepo)(nil)
 
 func (r *UIRepo) ListUserTeamIDs(ctx context.Context, userID int64) ([]int64, error) {
 	rows, err := r.q(ctx).Query(ctx, `
@@ -36,7 +36,7 @@ func (r *UIRepo) ListUserTeamIDs(ctx context.Context, userID int64) ([]int64, er
 	return out, nil
 }
 
-func (r *UIRepo) ListTeamThreadRefs(ctx context.Context, teamIDs []int64) ([]ports.UITeamThreadRef, error) {
+func (r *UIRepo) ListTeamThreadRefs(ctx context.Context, teamIDs []int64) ([]uiports.UITeamThreadRef, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT t.team_id, t.id
 		FROM threads t
@@ -46,9 +46,9 @@ func (r *UIRepo) ListTeamThreadRefs(ctx context.Context, teamIDs []int64) ([]por
 		return nil, fmt.Errorf("list team threads: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.UITeamThreadRef
+	var out []uiports.UITeamThreadRef
 	for rows.Next() {
-		var ref ports.UITeamThreadRef
+		var ref uiports.UITeamThreadRef
 		if rows.Scan(&ref.TeamID, &ref.ThreadID) == nil {
 			out = append(out, ref)
 		}
@@ -56,7 +56,7 @@ func (r *UIRepo) ListTeamThreadRefs(ctx context.Context, teamIDs []int64) ([]por
 	return out, nil
 }
 
-func (r *UIRepo) ListUserTeamAvailabilities(ctx context.Context, teamIDs []int64, userID int64) ([]ports.UITeamAvailabilityRef, error) {
+func (r *UIRepo) ListUserTeamAvailabilities(ctx context.Context, teamIDs []int64, userID int64) ([]uiports.UITeamAvailabilityRef, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT av.team_id, a.repo, a.machine_id
 		FROM availabilities av
@@ -68,9 +68,9 @@ func (r *UIRepo) ListUserTeamAvailabilities(ctx context.Context, teamIDs []int64
 		return nil, fmt.Errorf("list team availabilities: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.UITeamAvailabilityRef
+	var out []uiports.UITeamAvailabilityRef
 	for rows.Next() {
-		var ref ports.UITeamAvailabilityRef
+		var ref uiports.UITeamAvailabilityRef
 		if rows.Scan(&ref.TeamID, &ref.Repo, &ref.MachineID) == nil {
 			out = append(out, ref)
 		}
@@ -121,16 +121,16 @@ func (r *UIRepo) GetSessionThreadReceipt(ctx context.Context, sessionID, threadI
 	return receiptID, err
 }
 
-func (r *UIRepo) ListBreadcrumbs(ctx context.Context, q ports.UIBreadcrumbQuery) ([]ports.UIBreadcrumbRow, error) {
+func (r *UIRepo) ListBreadcrumbs(ctx context.Context, q uiports.UIBreadcrumbQuery) ([]uiports.UIBreadcrumbRow, error) {
 	query, args := breadcrumbsQuery(q)
 	rows, err := r.q(ctx).Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list breadcrumbs: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.UIBreadcrumbRow
+	var out []uiports.UIBreadcrumbRow
 	for rows.Next() {
-		var row ports.UIBreadcrumbRow
+		var row uiports.UIBreadcrumbRow
 		if err := rows.Scan(&row.ID, &row.Kind, &row.Line, &row.ThreadID, &row.CreatedAt, &row.FromName, &row.FromMachine); err != nil {
 			return nil, fmt.Errorf("scan breadcrumb: %w", err)
 		}
@@ -145,7 +145,7 @@ func (r *UIRepo) ListBreadcrumbs(ctx context.Context, q ports.UIBreadcrumbQuery)
 // breadcrumbsQuery returns the query listing the caller's breadcrumbs: a
 // session sees the ones addressed to its agent, anyone else the ones addressed
 // to their human agent.
-func breadcrumbsQuery(q ports.UIBreadcrumbQuery) (string, []any) {
+func breadcrumbsQuery(q uiports.UIBreadcrumbQuery) (string, []any) {
 	if q.ForSession {
 		return `
 			SELECT b.id, b.kind, b.line, b.thread_id, b.created_at,
@@ -175,7 +175,7 @@ func breadcrumbsQuery(q ports.UIBreadcrumbQuery) (string, []any) {
 	`, []any{q.UserID, q.AfterID, q.Limit + 1}
 }
 
-func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t ports.UITextRefTargets) ([]ports.UITextRefRow, error) {
+func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uiports.UITextRefTargets) ([]uiports.UITextRefRow, error) {
 	visSQL := uiUserSeesThreadSQLParam("$1")
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT 'thread' AS kind,
@@ -246,9 +246,9 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t port
 		return nil, fmt.Errorf("resolve text refs: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.UITextRefRow
+	var out []uiports.UITextRefRow
 	for rows.Next() {
-		var row ports.UITextRefRow
+		var row uiports.UITextRefRow
 		if err := rows.Scan(
 			&row.Kind, &row.ID, &row.ThreadID, &row.Title, &row.ThreadTitle,
 			&row.AuthorName, &row.AgentType, &row.OwnerUserID, &row.OwnerDisplayName, &row.CreatedAt,

@@ -17,9 +17,9 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 )
 
 type controllableDeckClock struct {
@@ -52,7 +52,7 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	objects := newMemObjectStore()
 	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	uiSvc := app.NewUIService(postgres.NewUIRepo(pool), clk, "test-deck-files")
+	uiSvc := testui.New(postgres.NewUIRepo(pool), clk, "test-deck-files")
 
 	var userID, machineID, agentID, sessionID, threadID int64
 	if err := pool.QueryRow(ctx, `

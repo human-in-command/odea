@@ -12,7 +12,6 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	machinesports "odea/server/internal/ports/machines"
 )
 
@@ -70,7 +69,7 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Actor, contextMode string, now time.Time, snap machinesapp.MachinesOverviewSnapshot, marksByAccount map[int64]ports.AccountMarks) ([]machineOverviewJSON, []overviewToolAccountJSON) {
+func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Actor, contextMode string, now time.Time, snap machinesapp.MachinesOverviewSnapshot, marksByAccount map[int64]AccountMarks) ([]machineOverviewJSON, []overviewToolAccountJSON) {
 	idx := buildOverviewMachineIndexes(snap)
 	allToolAccounts := buildOverviewToolAccounts(now, snap, idx, marksByAccount)
 
@@ -189,7 +188,7 @@ func buildOverviewAliases(rows []machinesports.OverviewAccountAliasRow) (map[int
 	return aliasesByAccount, aliasMachinesByAccount
 }
 
-func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewSnapshot, idx *machinesOverviewIndexes, marksByAccount map[int64]ports.AccountMarks) []overviewToolAccountJSON {
+func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewSnapshot, idx *machinesOverviewIndexes, marksByAccount map[int64]AccountMarks) []overviewToolAccountJSON {
 	manualOnlyIDs, suspendedIDs, autoPickStates := buildOverviewAccountChoices(snap.AccountChoices)
 	quotasByAccount, latestMeasuredByAccount, quotaWindows := buildOverviewQuotas(snap.Quotas)
 	aliasesByAccount, aliasMachinesByAccount := buildOverviewAliases(snap.AccountAliases)

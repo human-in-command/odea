@@ -16,13 +16,13 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 )
 
 func TestDeriveSessionLiveStateUsesBusy(t *testing.T) {
@@ -132,7 +132,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		AdminDetails:  machRepo,
 	})
 	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-o5")
-	uiSvc := app.NewUIService(uiRepo, clk, "test-o5")
+	uiSvc := testui.New(uiRepo, clk, "test-o5")
 
 	router := NewRouter(Dependencies{
 		Version:       "test-o5",

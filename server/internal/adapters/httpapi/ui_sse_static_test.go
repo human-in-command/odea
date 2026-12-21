@@ -21,10 +21,10 @@ import (
 	"go.uber.org/goleak"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
@@ -167,32 +167,32 @@ func (f *fakeMachineRepo) BringMachineBack(context.Context, int64, time.Time) er
 }
 
 type fakeUIRepo struct {
-	profile  ports.UIUserProfile
-	forYou   ports.UIForYouData
-	counts   ports.UIOverviewCounts
-	graph    ports.UINetworkGraph
-	activity []ports.UIActivityEntry
+	profile  uiports.UIUserProfile
+	forYou   uiports.UIForYouData
+	counts   uiports.UIOverviewCounts
+	graph    uiports.UINetworkGraph
+	activity []uiports.UIActivityEntry
 }
 
-func (f *fakeUIRepo) GetUserProfile(context.Context, int64) (ports.UIUserProfile, error) {
+func (f *fakeUIRepo) GetUserProfile(context.Context, int64) (uiports.UIUserProfile, error) {
 	return f.profile, nil
 }
-func (f *fakeUIRepo) GetForYou(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
+func (f *fakeUIRepo) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
 	return f.forYou, nil
 }
-func (f *fakeUIRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
+func (f *fakeUIRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
 	return f.forYou, nil
 }
-func (f *fakeUIRepo) ListForYouProjectAlerts(context.Context, int64) ([]ports.UIProjectAlert, error) {
+func (f *fakeUIRepo) ListForYouProjectAlerts(context.Context, int64) ([]uiports.UIProjectAlert, error) {
 	return f.forYou.ProjectAlerts, nil
 }
-func (f *fakeUIRepo) GetOverviewCounts(context.Context, int64, time.Time) (ports.UIOverviewCounts, error) {
+func (f *fakeUIRepo) GetOverviewCounts(context.Context, int64, time.Time) (uiports.UIOverviewCounts, error) {
 	return f.counts, nil
 }
-func (f *fakeUIRepo) GetNetworkGraph(context.Context, int64, time.Time, time.Time) (ports.UINetworkGraph, error) {
+func (f *fakeUIRepo) GetNetworkGraph(context.Context, int64, time.Time, time.Time) (uiports.UINetworkGraph, error) {
 	return f.graph, nil
 }
-func (f *fakeUIRepo) ListActivity(context.Context, int64, bool, ports.UIActivityFilter) ([]ports.UIActivityEntry, error) {
+func (f *fakeUIRepo) ListActivity(context.Context, int64, bool, uiports.UIActivityFilter) ([]uiports.UIActivityEntry, error) {
 	return f.activity, nil
 }
 func (f *fakeUIRepo) TeamContextTagsByIDs(context.Context, []int64) (map[int64][]string, error) {
@@ -204,7 +204,7 @@ func (f *fakeUIRepo) GetToolAccountKeyAndProvider(context.Context, int64, int64)
 func (f *fakeUIRepo) GetToolAccountProvider(context.Context, int64, int64) (string, error) {
 	return "", nil
 }
-func (f *fakeUIRepo) AttachToolAccountAlias(context.Context, ports.AttachToolAccountParams) (string, error) {
+func (f *fakeUIRepo) AttachToolAccountAlias(context.Context, uiports.AttachToolAccountParams) (string, error) {
 	return "ui", nil
 }
 func (f *fakeUIRepo) DetachToolAccountAlias(context.Context, int64, int64, string) error {
@@ -225,10 +225,10 @@ func (f *fakeUIRepo) ListParallelToolAccounts(context.Context, int64, int64, str
 func (f *fakeUIRepo) UpdateToolAccountPreferredTool(context.Context, int64, int64, string) error {
 	return nil
 }
-func (f *fakeUIRepo) SetToolAccountBillingTier(context.Context, ports.SetToolAccountBillingTierParams) (ports.SetToolAccountBillingTierResult, error) {
-	return ports.SetToolAccountBillingTierResult{}, nil
+func (f *fakeUIRepo) SetToolAccountBillingTier(context.Context, uiports.SetToolAccountBillingTierParams) (uiports.SetToolAccountBillingTierResult, error) {
+	return uiports.SetToolAccountBillingTierResult{}, nil
 }
-func (f *fakeUIRepo) SetProviderSuspendedChoice(context.Context, ports.SetProviderSuspendedParams) error {
+func (f *fakeUIRepo) SetProviderSuspendedChoice(context.Context, uiports.SetProviderSuspendedParams) error {
 	return nil
 }
 func (f *fakeUIRepo) GetOwnedMachine(context.Context, int64, int64) (domain.Machine, error) {
@@ -252,7 +252,7 @@ func (f *fakeUIRepo) UpsertInventoryChoice(context.Context, int64, string, strin
 func (f *fakeUIRepo) SetIgnoredRepository(context.Context, int64, string, bool, time.Time, string) error {
 	return nil
 }
-func (f *fakeUIRepo) ListOpenThreadPermissions(context.Context, int64, int64, time.Time) ([]ports.ThreadPermissionRow, error) {
+func (f *fakeUIRepo) ListOpenThreadPermissions(context.Context, int64, int64, time.Time) ([]uiports.ThreadPermissionRow, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) ListOpenThreadSessionIDs(context.Context, int64) (map[int64]struct{}, error) {
@@ -264,19 +264,19 @@ func (f *fakeUIRepo) EnsureReconnectTable(context.Context) error {
 func (f *fakeUIRepo) OwnedActiveMachineExists(context.Context, int64, int64) (bool, error) {
 	return false, nil
 }
-func (f *fakeUIRepo) CreateReconnectStream(context.Context, ports.CreateReconnectStreamParams) error {
+func (f *fakeUIRepo) CreateReconnectStream(context.Context, uiports.CreateReconnectStreamParams) error {
 	return nil
 }
-func (f *fakeUIRepo) GetReconnectStream(context.Context, string, int64) (ports.ReconnectStreamView, error) {
-	return ports.ReconnectStreamView{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetReconnectStream(context.Context, string, int64) (uiports.ReconnectStreamView, error) {
+	return uiports.ReconnectStreamView{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) GetSessionForCompact(context.Context, int64) (ports.CompactSessionRow, error) {
-	return ports.CompactSessionRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetSessionForCompact(context.Context, int64) (uiports.CompactSessionRow, error) {
+	return uiports.CompactSessionRow{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) FindOpenCompactAction(context.Context, int64) (*ports.CompactActionRow, error) {
+func (f *fakeUIRepo) FindOpenCompactAction(context.Context, int64) (*uiports.CompactActionRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) CreateCompactAction(context.Context, ports.CreateCompactActionParams) (int64, error) {
+func (f *fakeUIRepo) CreateCompactAction(context.Context, uiports.CreateCompactActionParams) (int64, error) {
 	return 0, nil
 }
 func (f *fakeUIRepo) PinThread(context.Context, int64, int64, time.Time) (bool, error) {
@@ -306,19 +306,19 @@ func (f *fakeUIRepo) SetRepoCustomColor(context.Context, int64, string, string, 
 func (f *fakeUIRepo) DismissJoinRequest(context.Context, int64, int64) (bool, error) {
 	return false, nil
 }
-func (f *fakeUIRepo) RejectJoinRequest(context.Context, int64, int64, string) (ports.RejectedJoinRequest, error) {
-	return ports.RejectedJoinRequest{}, domain.ErrNotFound
+func (f *fakeUIRepo) RejectJoinRequest(context.Context, int64, int64, string) (uiports.RejectedJoinRequest, error) {
+	return uiports.RejectedJoinRequest{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) ListLaunchInventoryChoices(context.Context, int64) ([]ports.LaunchInventoryChoice, error) {
+func (f *fakeUIRepo) ListLaunchInventoryChoices(context.Context, int64) ([]uiports.LaunchInventoryChoice, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) ListSuspendedProviders(context.Context, int64) (map[string]bool, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListLaunchInstallations(context.Context, int64) ([]ports.LaunchInstallationRow, error) {
+func (f *fakeUIRepo) ListLaunchInstallations(context.Context, int64) ([]uiports.LaunchInstallationRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListLaunchMachines(context.Context, int64) ([]ports.LaunchMachineRow, error) {
+func (f *fakeUIRepo) ListLaunchMachines(context.Context, int64) ([]uiports.LaunchMachineRow, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) UserHasAnyThread(context.Context, int64) (bool, error) {
@@ -328,67 +328,67 @@ func (f *fakeUIRepo) UserHasAnyThread(context.Context, int64) (bool, error) {
 func (f *fakeUIRepo) FindParticipatingHumanForErase(context.Context, int64, int64) (int64, string, error) {
 	return 0, "", nil
 }
-func (f *fakeUIRepo) EraseDocumentTx(context.Context, ports.EraseDocumentParams) (ports.EraseDocumentResult, error) {
-	return ports.EraseDocumentResult{}, nil
+func (f *fakeUIRepo) EraseDocumentTx(context.Context, uiports.EraseDocumentParams) (uiports.EraseDocumentResult, error) {
+	return uiports.EraseDocumentResult{}, nil
 }
-func (f *fakeUIRepo) LoadAttachmentForErase(context.Context, int64, int64) (ports.EraseAttachmentRow, error) {
-	return ports.EraseAttachmentRow{}, nil
+func (f *fakeUIRepo) LoadAttachmentForErase(context.Context, int64, int64) (uiports.EraseAttachmentRow, error) {
+	return uiports.EraseAttachmentRow{}, nil
 }
-func (f *fakeUIRepo) MarkAttachmentErasedTx(context.Context, ports.MarkAttachmentErasedParams) error {
+func (f *fakeUIRepo) MarkAttachmentErasedTx(context.Context, uiports.MarkAttachmentErasedParams) error {
 	return nil
 }
-func (f *fakeUIRepo) EraseMessageTx(context.Context, ports.EraseMessageParams) (ports.EraseMessageResult, error) {
-	return ports.EraseMessageResult{}, nil
+func (f *fakeUIRepo) EraseMessageTx(context.Context, uiports.EraseMessageParams) (uiports.EraseMessageResult, error) {
+	return uiports.EraseMessageResult{}, nil
 }
-func (f *fakeUIRepo) GetInvitationPreviewByHash(context.Context, string) (ports.InvitationPreviewRow, error) {
-	return ports.InvitationPreviewRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetInvitationPreviewByHash(context.Context, string) (uiports.InvitationPreviewRow, error) {
+	return uiports.InvitationPreviewRow{}, domain.ErrNotFound
 }
 func (f *fakeUIRepo) ListUserDisplayNames(context.Context) ([]string, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) GetInvitationStatusByHash(context.Context, string) (ports.InvitationStatusRow, error) {
-	return ports.InvitationStatusRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetInvitationStatusByHash(context.Context, string) (uiports.InvitationStatusRow, error) {
+	return uiports.InvitationStatusRow{}, domain.ErrNotFound
 }
 func (f *fakeUIRepo) AcceptInvitationTx(
 	context.Context,
-	ports.AcceptInvitationTxParams,
-	func(ports.LockedInvitationRow) error,
-	func(ports.LockedInvitationRow, func(string) (bool, error), func() ([]ports.ExistingUserIdentity, error)) (ports.ResolvedInvitationNewUser, error),
-) (ports.AcceptInvitationTxResult, error) {
-	return ports.AcceptInvitationTxResult{}, nil
+	uiports.AcceptInvitationTxParams,
+	func(uiports.LockedInvitationRow) error,
+	func(uiports.LockedInvitationRow, func(string) (bool, error), func() ([]uiports.ExistingUserIdentity, error)) (uiports.ResolvedInvitationNewUser, error),
+) (uiports.AcceptInvitationTxResult, error) {
+	return uiports.AcceptInvitationTxResult{}, nil
 }
-func (f *fakeUIRepo) GetOrgRights(context.Context, int64, int64) (ports.UIOrgRights, error) {
-	return ports.UIOrgRights{}, nil
+func (f *fakeUIRepo) GetOrgRights(context.Context, int64, int64) (uiports.UIOrgRights, error) {
+	return uiports.UIOrgRights{}, nil
 }
 func (f *fakeUIRepo) IsUserPlatformAdmin(context.Context, int64) (bool, error) {
 	return false, nil
 }
-func (f *fakeUIRepo) CreateOrganizationTx(context.Context, ports.CreateOrganizationTxParams) (ports.CreateOrganizationTxResult, error) {
-	return ports.CreateOrganizationTxResult{}, nil
+func (f *fakeUIRepo) CreateOrganizationTx(context.Context, uiports.CreateOrganizationTxParams) (uiports.CreateOrganizationTxResult, error) {
+	return uiports.CreateOrganizationTxResult{}, nil
 }
-func (f *fakeUIRepo) RenameOrganizationTx(context.Context, ports.RenameOrganizationTxParams) error {
+func (f *fakeUIRepo) RenameOrganizationTx(context.Context, uiports.RenameOrganizationTxParams) error {
 	return nil
 }
 func (f *fakeUIRepo) TeamBelongsToOrg(context.Context, int64, int64) (bool, error) {
 	return false, nil
 }
-func (f *fakeUIRepo) CreateInvitationTx(context.Context, ports.CreateInvitationTxParams) (int64, error) {
+func (f *fakeUIRepo) CreateInvitationTx(context.Context, uiports.CreateInvitationTxParams) (int64, error) {
 	return 0, nil
 }
-func (f *fakeUIRepo) RevokeInvitationTx(context.Context, int64, int64, int64, time.Time, func(ports.RevokeInvitationRow) error) error {
+func (f *fakeUIRepo) RevokeInvitationTx(context.Context, int64, int64, int64, time.Time, func(uiports.RevokeInvitationRow) error) error {
 	return nil
 }
-func (f *fakeUIRepo) CreateTeamTx(context.Context, ports.CreateTeamTxParams) (int64, error) {
+func (f *fakeUIRepo) CreateTeamTx(context.Context, uiports.CreateTeamTxParams) (int64, error) {
 	return 0, nil
 }
-func (f *fakeUIRepo) GetTeamSummary(context.Context, int64) (ports.UITeamSummary, error) {
-	return ports.UITeamSummary{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetTeamSummary(context.Context, int64) (uiports.UITeamSummary, error) {
+	return uiports.UITeamSummary{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) DeleteTeamTx(context.Context, int64, int64, int64, string, time.Time) (ports.DeleteTeamTxResult, error) {
-	return ports.DeleteTeamTxResult{}, nil
+func (f *fakeUIRepo) DeleteTeamTx(context.Context, int64, int64, int64, string, time.Time) (uiports.DeleteTeamTxResult, error) {
+	return uiports.DeleteTeamTxResult{}, nil
 }
-func (f *fakeUIRepo) GetOrgMemberByLogin(context.Context, int64, string) (ports.UIOrgMemberRow, error) {
-	return ports.UIOrgMemberRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetOrgMemberByLogin(context.Context, int64, string) (uiports.UIOrgMemberRow, error) {
+	return uiports.UIOrgMemberRow{}, domain.ErrNotFound
 }
 func (f *fakeUIRepo) GetUserLoginByID(context.Context, int64) (string, error) {
 	return "", nil
@@ -396,47 +396,47 @@ func (f *fakeUIRepo) GetUserLoginByID(context.Context, int64) (string, error) {
 func (f *fakeUIRepo) AddTeamMemberTx(context.Context, int64, int64, int64, string, time.Time) error {
 	return nil
 }
-func (f *fakeUIRepo) RemoveTeamMemberTx(context.Context, ports.RemoveTeamMemberTxParams) ([]int64, error) {
+func (f *fakeUIRepo) RemoveTeamMemberTx(context.Context, uiports.RemoveTeamMemberTxParams) ([]int64, error) {
 	return []int64{}, nil
 }
-func (f *fakeUIRepo) OrgDepartureTx(context.Context, ports.OrgDepartureTxParams) ([]int64, error) {
+func (f *fakeUIRepo) OrgDepartureTx(context.Context, uiports.OrgDepartureTxParams) ([]int64, error) {
 	return []int64{}, nil
 }
-func (f *fakeUIRepo) GetOrgAccountStateTarget(context.Context, int64, string) (ports.UIOrgAccountStateRow, error) {
-	return ports.UIOrgAccountStateRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetOrgAccountStateTarget(context.Context, int64, string) (uiports.UIOrgAccountStateRow, error) {
+	return uiports.UIOrgAccountStateRow{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) SetOrgAccountStateTx(context.Context, ports.SetOrgAccountStateTxParams) error {
+func (f *fakeUIRepo) SetOrgAccountStateTx(context.Context, uiports.SetOrgAccountStateTxParams) error {
 	return nil
 }
-func (f *fakeUIRepo) GetAvailabilityByID(context.Context, int64, int64) (ports.UIAvailabilityRow, error) {
-	return ports.UIAvailabilityRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetAvailabilityByID(context.Context, int64, int64) (uiports.UIAvailabilityRow, error) {
+	return uiports.UIAvailabilityRow{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) ListAvailabilitiesByUser(context.Context, int64) ([]ports.UIAvailabilityRow, error) {
-	return []ports.UIAvailabilityRow{}, nil
+func (f *fakeUIRepo) ListAvailabilitiesByUser(context.Context, int64) ([]uiports.UIAvailabilityRow, error) {
+	return []uiports.UIAvailabilityRow{}, nil
 }
-func (f *fakeUIRepo) GetAvailabilityActivityScope(context.Context, int64, int64) (ports.UIAvailabilityScopeRow, error) {
-	return ports.UIAvailabilityScopeRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetAvailabilityActivityScope(context.Context, int64, int64) (uiports.UIAvailabilityScopeRow, error) {
+	return uiports.UIAvailabilityScopeRow{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) ListTeamAnnouncementTakes(context.Context, int64) ([]ports.UIAnnouncementTakeRow, error) {
-	return []ports.UIAnnouncementTakeRow{}, nil
+func (f *fakeUIRepo) ListTeamAnnouncementTakes(context.Context, int64) ([]uiports.UIAnnouncementTakeRow, error) {
+	return []uiports.UIAnnouncementTakeRow{}, nil
 }
-func (f *fakeUIRepo) ListTeamAnnouncements(context.Context, int64) ([]ports.UIAnnouncementRow, error) {
-	return []ports.UIAnnouncementRow{}, nil
+func (f *fakeUIRepo) ListTeamAnnouncements(context.Context, int64) ([]uiports.UIAnnouncementRow, error) {
+	return []uiports.UIAnnouncementRow{}, nil
 }
-func (f *fakeUIRepo) GetTeamMembershipForAgents(context.Context, int64, int64) (ports.UITeamMembershipView, error) {
-	return ports.UITeamMembershipView{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetTeamMembershipForAgents(context.Context, int64, int64) (uiports.UITeamMembershipView, error) {
+	return uiports.UITeamMembershipView{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) ListActiveTeamAgents(context.Context, int64, time.Time) ([]ports.UITeamAgentRow, error) {
-	return []ports.UITeamAgentRow{}, nil
+func (f *fakeUIRepo) ListActiveTeamAgents(context.Context, int64, time.Time) ([]uiports.UITeamAgentRow, error) {
+	return []uiports.UITeamAgentRow{}, nil
 }
-func (f *fakeUIRepo) ResolveOwnedAgentByID(context.Context, int64, int64) (ports.UIOwnedAgentRow, error) {
-	return ports.UIOwnedAgentRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) ResolveOwnedAgentByID(context.Context, int64, int64) (uiports.UIOwnedAgentRow, error) {
+	return uiports.UIOwnedAgentRow{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) ResolveOwnedAgentByHandle(context.Context, int64, string, string) (ports.UIOwnedAgentRow, error) {
-	return ports.UIOwnedAgentRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) ResolveOwnedAgentByHandle(context.Context, int64, string, string) (uiports.UIOwnedAgentRow, error) {
+	return uiports.UIOwnedAgentRow{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) ListOpenSessionsForAgent(context.Context, int64) ([]ports.UIOpenAgentSessionRow, error) {
-	return []ports.UIOpenAgentSessionRow{}, nil
+func (f *fakeUIRepo) ListOpenSessionsForAgent(context.Context, int64) ([]uiports.UIOpenAgentSessionRow, error) {
+	return []uiports.UIOpenAgentSessionRow{}, nil
 }
 func (f *fakeUIRepo) IsLiaisonSessionConflicting(context.Context, int64, int64) (bool, error) {
 	return false, nil
@@ -444,19 +444,19 @@ func (f *fakeUIRepo) IsLiaisonSessionConflicting(context.Context, int64, int64) 
 func (f *fakeUIRepo) HasActiveAvailability(context.Context, int64, int64) (bool, error) {
 	return false, nil
 }
-func (f *fakeUIRepo) GetAvailabilityForMutation(context.Context, int64, int64) (ports.UIAvailabilityMutationRow, error) {
-	return ports.UIAvailabilityMutationRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetAvailabilityForMutation(context.Context, int64, int64) (uiports.UIAvailabilityMutationRow, error) {
+	return uiports.UIAvailabilityMutationRow{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) GetLiaisonLaunchContext(context.Context, int64, int64, int64) (ports.UILiaisonLaunchContextRow, error) {
-	return ports.UILiaisonLaunchContextRow{}, domain.ErrNotFound
+func (f *fakeUIRepo) GetLiaisonLaunchContext(context.Context, int64, int64, int64) (uiports.UILiaisonLaunchContextRow, error) {
+	return uiports.UILiaisonLaunchContextRow{}, domain.ErrNotFound
 }
-func (f *fakeUIRepo) CreateAvailabilityTx(context.Context, ports.CreateAvailabilityTxParams) (int64, error) {
+func (f *fakeUIRepo) CreateAvailabilityTx(context.Context, uiports.CreateAvailabilityTxParams) (int64, error) {
 	return 0, nil
 }
-func (f *fakeUIRepo) UpdateAvailabilityTx(context.Context, ports.UpdateAvailabilityTxParams) error {
+func (f *fakeUIRepo) UpdateAvailabilityTx(context.Context, uiports.UpdateAvailabilityTxParams) error {
 	return nil
 }
-func (f *fakeUIRepo) RevokeAvailabilityTx(context.Context, ports.RevokeAvailabilityTxParams) ([]int64, error) {
+func (f *fakeUIRepo) RevokeAvailabilityTx(context.Context, uiports.RevokeAvailabilityTxParams) ([]int64, error) {
 	return []int64{}, nil
 }
 func (f *fakeUIRepo) GetOpenSessionCode(context.Context, int64) (string, bool, error) {
@@ -489,8 +489,8 @@ func (f *fakeUIRepo) SetAgentDisplay(context.Context, int64, domain.MessageDispl
 func (f *fakeUIRepo) SetUserDisplay(context.Context, int64, domain.MessageDisplay) error {
 	return nil
 }
-func (f *fakeUIRepo) GetUIActionForClose(context.Context, int64, int64) (ports.UIActionCloseTarget, error) {
-	return ports.UIActionCloseTarget{}, nil
+func (f *fakeUIRepo) GetUIActionForClose(context.Context, int64, int64) (uiports.UIActionCloseTarget, error) {
+	return uiports.UIActionCloseTarget{}, nil
 }
 func (f *fakeUIRepo) MarkPermissionWaitActionSeen(context.Context, int64, string, time.Time) (bool, error) {
 	return false, nil
@@ -498,55 +498,55 @@ func (f *fakeUIRepo) MarkPermissionWaitActionSeen(context.Context, int64, string
 func (f *fakeUIRepo) CloseUIAction(context.Context, int64, domain.ActionState, time.Time, string) (bool, error) {
 	return false, nil
 }
-func (f *fakeUIRepo) ListOpenPermissionWaitCards(context.Context, int64) ([]ports.PermissionWaitCard, error) {
+func (f *fakeUIRepo) ListOpenPermissionWaitCards(context.Context, int64) ([]uiports.PermissionWaitCard, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOwnedThreadOpenSessionsForPermissionWaits(context.Context, int64, int64) ([]ports.PermissionWaitCard, error) {
+func (f *fakeUIRepo) ListOwnedThreadOpenSessionsForPermissionWaits(context.Context, int64, int64) ([]uiports.PermissionWaitCard, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) GetThreadEventTargets(context.Context, int64) (*int64, *int64, error) {
 	return nil, nil, nil
 }
-func (f *fakeUIRepo) ListThreadParticipantEventTargets(context.Context, int64) ([]ports.UIThreadParticipantEventTarget, error) {
+func (f *fakeUIRepo) ListThreadParticipantEventTargets(context.Context, int64) ([]uiports.UIThreadParticipantEventTarget, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) ListSessionAncestorTeamIDs(context.Context, []int64) ([]int64, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) GetAutoHandoffSettingsRow(context.Context, int64) (ports.UIAutoHandoffSettingsRow, error) {
-	return ports.UIAutoHandoffSettingsRow{}, nil
+func (f *fakeUIRepo) GetAutoHandoffSettingsRow(context.Context, int64) (uiports.UIAutoHandoffSettingsRow, error) {
+	return uiports.UIAutoHandoffSettingsRow{}, nil
 }
 func (f *fakeUIRepo) CountTodayAutoHandoffs(context.Context, int64, time.Time) (int64, error) {
 	return 0, nil
 }
-func (f *fakeUIRepo) UpdateAutoHandoffSettings(context.Context, int64, ports.UIAutoHandoffSettingsUpdate) error {
+func (f *fakeUIRepo) UpdateAutoHandoffSettings(context.Context, int64, uiports.UIAutoHandoffSettingsUpdate) error {
 	return nil
 }
-func (f *fakeUIRepo) UpdateAutoHandoffSettingsWithWakeupResumeTx(context.Context, int64, bool, ports.UIAutoHandoffSettingsUpdate, time.Time, func([]domain.PausedWakeup) []domain.WakeupResumeAction) error {
+func (f *fakeUIRepo) UpdateAutoHandoffSettingsWithWakeupResumeTx(context.Context, int64, bool, uiports.UIAutoHandoffSettingsUpdate, time.Time, func([]domain.PausedWakeup) []domain.WakeupResumeAction) error {
 	return nil
 }
-func (f *fakeUIRepo) ListUIQuotaAccounts(context.Context, int64) ([]ports.UIQuotaAccountRow, error) {
+func (f *fakeUIRepo) ListUIQuotaAccounts(context.Context, int64) ([]uiports.UIQuotaAccountRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListUIQuotaWindows(context.Context, int64) ([]ports.UIQuotaWindowRow, error) {
+func (f *fakeUIRepo) ListUIQuotaWindows(context.Context, int64) ([]uiports.UIQuotaWindowRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListUIQuotaHistory(context.Context, int64, time.Time) ([]ports.UIQuotaHistoryRow, error) {
+func (f *fakeUIRepo) ListUIQuotaHistory(context.Context, int64, time.Time) ([]uiports.UIQuotaHistoryRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListUIQuotaForecastSeries(context.Context, int64, time.Time, time.Duration) ([]ports.UIQuotaSeriesRow, error) {
+func (f *fakeUIRepo) ListUIQuotaForecastSeries(context.Context, int64, time.Time, time.Duration) ([]uiports.UIQuotaSeriesRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListSilentSessionCandidates(context.Context, int64) ([]ports.UISilentCandidateRow, error) {
+func (f *fakeUIRepo) ListSilentSessionCandidates(context.Context, int64) ([]uiports.UISilentCandidateRow, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) GetLastVisibleMessageID(context.Context, int64) (int64, error) {
 	return 0, nil
 }
-func (f *fakeUIRepo) ListRecentMessages(context.Context, int64, *time.Time, *int64) ([]ports.UIRecentMessageRow, error) {
+func (f *fakeUIRepo) ListRecentMessages(context.Context, int64, *time.Time, *int64) ([]uiports.UIRecentMessageRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListRecentDeliveries(context.Context, int64, time.Time) ([]ports.UIRecentDeliveryRow, error) {
+func (f *fakeUIRepo) ListRecentDeliveries(context.Context, int64, time.Time) ([]uiports.UIRecentDeliveryRow, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) ListOpenNonHumanSessionIDs(context.Context, int64) ([]int64, error) {
@@ -558,106 +558,106 @@ func (f *fakeUIRepo) ListPersistedUserActivity(context.Context, []int64) (map[in
 func (f *fakeUIRepo) ListLastHumanMessages(context.Context, int64, []int64, int64) (map[int64]time.Time, error) {
 	return map[int64]time.Time{}, nil
 }
-func (f *fakeUIRepo) ListForYouSimpleSections(context.Context, int64) (ports.UIForYouSimpleSections, error) {
-	return ports.UIForYouSimpleSections{}, nil
+func (f *fakeUIRepo) ListForYouSimpleSections(context.Context, int64) (uiports.UIForYouSimpleSections, error) {
+	return uiports.UIForYouSimpleSections{}, nil
 }
-func (f *fakeUIRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]ports.UIForYouHandoffMetaRow, error) {
-	return map[int64]ports.UIForYouHandoffMetaRow{}, nil
+func (f *fakeUIRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]uiports.UIForYouHandoffMetaRow, error) {
+	return map[int64]uiports.UIForYouHandoffMetaRow{}, nil
 }
-func (f *fakeUIRepo) ListForYouJoinRequests(context.Context, int64, time.Time) ([]ports.UIForYouJoinRequestRow, error) {
+func (f *fakeUIRepo) ListForYouJoinRequests(context.Context, int64, time.Time) ([]uiports.UIForYouJoinRequestRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListForYouOpenPermissions(context.Context, int64, time.Time) ([]ports.UIForYouPermissionRow, error) {
+func (f *fakeUIRepo) ListForYouOpenPermissions(context.Context, int64, time.Time) ([]uiports.UIForYouPermissionRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListForYouCompactions(context.Context, int64) ([]ports.UIForYouCompactionRow, error) {
+func (f *fakeUIRepo) ListForYouCompactions(context.Context, int64) ([]uiports.UIForYouCompactionRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListForYouContextSessions(context.Context, int64) ([]ports.UIForYouContextSessionRow, error) {
+func (f *fakeUIRepo) ListForYouContextSessions(context.Context, int64) ([]uiports.UIForYouContextSessionRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListForYouNextWakeups(context.Context, []int64) (map[int64]ports.UIForYouNextWakeupRow, error) {
-	return map[int64]ports.UIForYouNextWakeupRow{}, nil
+func (f *fakeUIRepo) ListForYouNextWakeups(context.Context, []int64) (map[int64]uiports.UIForYouNextWakeupRow, error) {
+	return map[int64]uiports.UIForYouNextWakeupRow{}, nil
 }
-func (f *fakeUIRepo) ListForYouLastVisibleMessages(context.Context, []int64) ([]ports.UIForYouLastVisibleRow, error) {
+func (f *fakeUIRepo) ListForYouLastVisibleMessages(context.Context, []int64) ([]uiports.UIForYouLastVisibleRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListForYouThreadExcerpts(context.Context, []int64) ([]ports.UIForYouExcerptRow, error) {
+func (f *fakeUIRepo) ListForYouThreadExcerpts(context.Context, []int64) ([]uiports.UIForYouExcerptRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListForYouOpenThreads(context.Context, int64) ([]ports.UIForYouOpenThreadRow, error) {
+func (f *fakeUIRepo) ListForYouOpenThreads(context.Context, int64) ([]uiports.UIForYouOpenThreadRow, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) GetOverviewFirstMessageAt(context.Context, int64) (*time.Time, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewWindowSeriesBuckets(context.Context, int64, time.Time, int, int) ([]ports.UIOverviewSeriesBucket, error) {
+func (f *fakeUIRepo) ListOverviewWindowSeriesBuckets(context.Context, int64, time.Time, int, int) ([]uiports.UIOverviewSeriesBucket, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListRepoColorSlots(context.Context, int64) ([]ports.UIRepoColorSlot, error) {
+func (f *fakeUIRepo) ListRepoColorSlots(context.Context, int64) ([]uiports.UIRepoColorSlot, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewSessions(context.Context, int64, time.Time, time.Time, time.Time, bool) ([]ports.UIOverviewSessionRow, error) {
+func (f *fakeUIRepo) ListOverviewSessions(context.Context, int64, time.Time, time.Time, time.Time, bool) ([]uiports.UIOverviewSessionRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewSessionAncestors(context.Context, []int64) ([]ports.UIOverviewSessionAncestor, error) {
+func (f *fakeUIRepo) ListOverviewSessionAncestors(context.Context, []int64) ([]uiports.UIOverviewSessionAncestor, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewSessionThreadCounts(context.Context, int64, []int64, time.Time, time.Time, bool) ([]ports.UIOverviewSessionThreadCountRow, error) {
+func (f *fakeUIRepo) ListOverviewSessionThreadCounts(context.Context, int64, []int64, time.Time, time.Time, bool) ([]uiports.UIOverviewSessionThreadCountRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewHumans(context.Context, int64) ([]ports.UIOverviewHumanRow, error) {
+func (f *fakeUIRepo) ListOverviewHumans(context.Context, int64) ([]uiports.UIOverviewHumanRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewHumanThreadCounts(context.Context, []int64, time.Time, time.Time) ([]ports.UIOverviewAgentThreadCountRow, error) {
+func (f *fakeUIRepo) ListOverviewHumanThreadCounts(context.Context, []int64, time.Time, time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewActiveGuests(context.Context, int64) ([]ports.UIOverviewGuestRow, error) {
+func (f *fakeUIRepo) ListOverviewActiveGuests(context.Context, int64) ([]uiports.UIOverviewGuestRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListHumanThreadParticipations(context.Context, []int64) ([]ports.UIHumanThreadParticipation, error) {
+func (f *fakeUIRepo) ListHumanThreadParticipations(context.Context, []int64) ([]uiports.UIHumanThreadParticipation, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewGuestVolumes(context.Context, []int64, []int64, time.Time, time.Time) ([]ports.UIOverviewAgentThreadCountRow, error) {
+func (f *fakeUIRepo) ListOverviewGuestVolumes(context.Context, []int64, []int64, time.Time, time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewThreads(context.Context, int64, time.Time, bool) ([]ports.UIOverviewThreadRow, error) {
+func (f *fakeUIRepo) ListOverviewThreads(context.Context, int64, time.Time, bool) ([]uiports.UIOverviewThreadRow, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) ListOverviewThreadTotals(context.Context, []int64) (map[int64]int, error) {
 	return map[int64]int{}, nil
 }
-func (f *fakeUIRepo) ListOverviewThreadMessages(context.Context, []int64, time.Time) ([]ports.UIOverviewThreadMessageRow, error) {
+func (f *fakeUIRepo) ListOverviewThreadMessages(context.Context, []int64, time.Time) ([]uiports.UIOverviewThreadMessageRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewThreadParticipants(context.Context, []int64) ([]ports.UIOverviewThreadParticipantRow, error) {
+func (f *fakeUIRepo) ListOverviewThreadParticipants(context.Context, []int64) ([]uiports.UIOverviewThreadParticipantRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewThreadHumanMembers(context.Context, []int64) ([]ports.UIOverviewHumanMemberRow, error) {
+func (f *fakeUIRepo) ListOverviewThreadHumanMembers(context.Context, []int64) ([]uiports.UIOverviewHumanMemberRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewThreadWakeups(context.Context, []int64) (map[int64]ports.UIOverviewThreadWakeupRow, error) {
-	return map[int64]ports.UIOverviewThreadWakeupRow{}, nil
+func (f *fakeUIRepo) ListOverviewThreadWakeups(context.Context, []int64) (map[int64]uiports.UIOverviewThreadWakeupRow, error) {
+	return map[int64]uiports.UIOverviewThreadWakeupRow{}, nil
 }
 func (f *fakeUIRepo) ListOverviewThreadGuestCounts(context.Context, []int64) (map[int64]int, error) {
 	return map[int64]int{}, nil
 }
-func (f *fakeUIRepo) ListOverviewThreadLast3(context.Context, []int64) ([]ports.UIOverviewLast3Row, error) {
+func (f *fakeUIRepo) ListOverviewThreadLast3(context.Context, []int64) ([]uiports.UIOverviewLast3Row, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewAvailabilities(context.Context, int64, time.Time) ([]ports.UIOverviewAvailabilityRow, error) {
+func (f *fakeUIRepo) ListOverviewAvailabilities(context.Context, int64, time.Time) ([]uiports.UIOverviewAvailabilityRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewUserTeams(context.Context, int64) ([]ports.UIOverviewUserTeamRow, error) {
+func (f *fakeUIRepo) ListOverviewUserTeams(context.Context, int64) ([]uiports.UIOverviewUserTeamRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewTeamMembers(context.Context, []int64) ([]ports.UIOverviewTeamMemberRow, error) {
+func (f *fakeUIRepo) ListOverviewTeamMembers(context.Context, []int64) ([]uiports.UIOverviewTeamMemberRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListOverviewOrgCounts(context.Context, []int64) ([]ports.UIOverviewOrgCountRow, error) {
+func (f *fakeUIRepo) ListOverviewOrgCounts(context.Context, []int64) ([]uiports.UIOverviewOrgCountRow, error) {
 	return nil, nil
 }
-func (f *fakeUIRepo) ListSessionThreadLinks(context.Context, []int64) ([]ports.UISessionThreadLink, error) {
+func (f *fakeUIRepo) ListSessionThreadLinks(context.Context, []int64) ([]uiports.UISessionThreadLink, error) {
 	return nil, nil
 }
 
@@ -797,19 +797,19 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 	newVer := 2
 	objID := int64(99)
 	uiRepo := &fakeUIRepo{
-		profile: ports.UIUserProfile{
+		profile: uiports.UIUserProfile{
 			User:                    operatorUser,
 			Display:                 "large",
 			AutoSuccessor:           true,
 			AutoSuccessorThreshold:  &threshold,
 			AutoSwitchOnUnavailable: false,
 			WakeupsPaused:           false,
-			Organizations: []ports.UIOrganizationMembership{
+			Organizations: []uiports.UIOrganizationMembership{
 				{ID: 1, Name: "Acme", Role: "owner", State: "active"},
 			},
 		},
-		forYou: ports.UIForYouData{
-			PendingRequests: []ports.UIPendingRequest{
+		forYou: uiports.UIForYouData{
+			PendingRequests: []uiports.UIPendingRequest{
 				{
 					MessageID:     101,
 					ThreadID:      10,
@@ -834,7 +834,7 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 					IntervalSeconds: 5,
 				},
 			},
-			ProjectAlerts: []ports.UIProjectAlert{
+			ProjectAlerts: []uiports.UIProjectAlert{
 				{
 					ID:             3,
 					RepositoryID:   8,
@@ -848,7 +848,7 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 					CreatedAt:      now.Add(-10 * time.Minute),
 				},
 			},
-			UnseenHandoffs: []ports.UIUnseenHandoff{
+			UnseenHandoffs: []uiports.UIUnseenHandoff{
 				{
 					ID:          12,
 					SessionID:   55,
@@ -859,7 +859,7 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 					RequestedAt: now.Add(-15 * time.Minute),
 				},
 			},
-			Drifts: []ports.UIProjectDrift{
+			Drifts: []uiports.UIProjectDrift{
 				{
 					ID:             14,
 					RepositoryID:   8,
@@ -874,29 +874,29 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 				},
 			},
 		},
-		counts: ports.UIOverviewCounts{
+		counts: uiports.UIOverviewCounts{
 			OpenThreads:    4,
 			ActiveSessions: 6,
 			OnlineMachines: 2,
 			OpenRequests:   1,
 			Projects:       3,
 		},
-		graph: ports.UINetworkGraph{
-			Machines: []ports.UINetworkMachine{
+		graph: uiports.UINetworkGraph{
+			Machines: []uiports.UINetworkMachine{
 				{ID: 7, Name: "worker-host", Kind: "machine", Online: true, ActiveSessions: 1},
 			},
-			Sessions: []ports.UINetworkSession{
+			Sessions: []uiports.UINetworkSession{
 				{ID: 55, Code: "abcde", Handle: "builder@worker-host", AgentName: "builder", AgentType: "codex", MachineID: 7, MachineName: "worker-host", Repo: "app", Role: "Builder", LastSeenAt: now},
 			},
-			Threads: []ports.UINetworkThread{
+			Threads: []uiports.UINetworkThread{
 				{ID: 10, Subject: "Release checklist", State: "open", MessageCount: 12, LastActivityAt: now},
 			},
-			Links: []ports.UINetworkLink{
+			Links: []uiports.UINetworkLink{
 				{SourceType: "machine", SourceID: 7, TargetType: "session", TargetID: 55, Kind: "runs", Weight: 1},
 				{SourceType: "session", SourceID: 55, TargetType: "thread", TargetID: 10, Kind: "participates", Weight: 5},
 			},
 		},
-		activity: []ports.UIActivityEntry{
+		activity: []uiports.UIActivityEntry{
 			{
 				ID:          1,
 				At:          now.Add(-1 * time.Minute),
@@ -920,7 +920,7 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 		AdminRefusals:  authRepo,
 		Machines:       machineRepo,
 	}, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-v3")
+	uiSvc := newTestUIService(uiRepo, clk, "test-v3")
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
 	handler := NewRouter(Dependencies{

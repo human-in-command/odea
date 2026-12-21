@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -92,7 +92,7 @@ func (rt *Router) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request)
 		answerText = *body.Text
 	}
 
-	res, err := rt.deps.UI.AnswerUIQuestion(r.Context(), actor, app.AnswerUIQuestionInput{
+	res, err := rt.deps.UI.AnswerUIQuestion(r.Context(), actor, uiapp.AnswerUIQuestionInput{
 		RequestID:  body.RequestID,
 		Options:    body.Options,
 		AnswerText: answerText,

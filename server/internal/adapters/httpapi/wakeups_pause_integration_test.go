@@ -12,10 +12,10 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
+	"odea/server/internal/testui"
 	"odea/server/internal/testworker"
 )
 
@@ -45,7 +45,7 @@ func TestWakeupsPauseSwitchAndBurstFreeResumePG17(t *testing.T) {
 		SessionsLookup: sessRepo,
 		Gateways:       gwRepo,
 	}, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-pause")
+	uiSvc := testui.New(uiRepo, clk, "test-pause")
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
 	workerCfg := workerapp.DefaultConfig()

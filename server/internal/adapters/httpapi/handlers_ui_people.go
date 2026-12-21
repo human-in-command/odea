@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 )
 
@@ -53,7 +53,7 @@ func (rt *Router) handleUIPeople(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func peopleOrgEntryToJSON(o app.UIPeopleOrgEntry) uiPeopleOrgEntry {
+func peopleOrgEntryToJSON(o uiapp.UIPeopleOrgEntry) uiPeopleOrgEntry {
 	if o.IsOwnSummary {
 		return uiPeopleOrgAdmin{
 			ID:          o.ID,
@@ -118,7 +118,7 @@ func peopleOrgEntryToJSON(o app.UIPeopleOrgEntry) uiPeopleOrgEntry {
 	}
 }
 
-func peopleFormerToJSON(rows []app.UIPeopleFormer) []uiPeopleFormer {
+func peopleFormerToJSON(rows []uiapp.UIPeopleFormer) []uiPeopleFormer {
 	out := make([]uiPeopleFormer, 0, len(rows))
 	for _, f := range rows {
 		out = append(out, uiPeopleFormer{

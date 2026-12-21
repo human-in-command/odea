@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -32,7 +32,7 @@ func (rt *Router) handleUIRecent(w http.ResponseWriter, r *http.Request) {
 type silentThreadGroup struct {
 	threadID int64
 	subject  string
-	sessions []app.UISilentCandidate
+	sessions []uiapp.UISilentCandidate
 }
 
 // clampSilentThreshold bounds the threshold_min parameter to [5, 1440].
@@ -48,16 +48,16 @@ func clampSilentThreshold(v int) int {
 
 // loadSilentCandidates runs the silent-sessions query and applies the
 // waiting-human skip and the silence threshold.
-func (rt *Router) loadSilentCandidates(ctx context.Context, userID int64, now time.Time, thresholdMin int) ([]app.UISilentCandidate, error) {
+func (rt *Router) loadSilentCandidates(ctx context.Context, userID int64, now time.Time, thresholdMin int) ([]uiapp.UISilentCandidate, error) {
 	if rt.deps.UI == nil {
-		return []app.UISilentCandidate{}, nil
+		return []uiapp.UISilentCandidate{}, nil
 	}
 	return rt.deps.UI.ListSilentCandidates(ctx, userID, now, thresholdMin)
 }
 
 // groupSilentByThread groups the candidates per thread, sessions sorted by
 // descending silence then id, groups by their most silent session then thread.
-func groupSilentByThread(candidates []app.UISilentCandidate) []*silentThreadGroup {
+func groupSilentByThread(candidates []uiapp.UISilentCandidate) []*silentThreadGroup {
 	byThread := make(map[int64]*silentThreadGroup)
 	for _, c := range candidates {
 		g, ok := byThread[c.ThreadID]
@@ -87,7 +87,7 @@ func groupSilentByThread(candidates []app.UISilentCandidate) []*silentThreadGrou
 }
 
 // silentSessionItem builds one session entry of a silent-thread group.
-func silentSessionItem(c app.UISilentCandidate, presMap map[int64]ports.SessionPresence, sessSpaces map[int64]domain.SpaceSet) silentSessionJSON {
+func silentSessionItem(c uiapp.UISilentCandidate, presMap map[int64]ports.SessionPresence, sessSpaces map[int64]domain.SpaceSet) silentSessionJSON {
 	var lastMsg *string
 	if c.LastMessageAt != nil {
 		lastMsg = httpx.PtrOf(c.LastMessageAt.UTC().Format(time.RFC3339Nano))

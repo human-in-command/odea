@@ -9,15 +9,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIThreadAdminRepository = (*UIRepo)(nil)
+var _ uiports.UIThreadAdminRepository = (*UIRepo)(nil)
 
 // GetUIThreadForAdmin loads a thread visible to userID for operator lifecycle
 // checks, or returns domain.ErrNotFound when missing or not visible.
-func (r *UIRepo) GetUIThreadForAdmin(ctx context.Context, userID, threadID int64) (ports.UIAdminThreadMeta, error) {
-	var m ports.UIAdminThreadMeta
+func (r *UIRepo) GetUIThreadForAdmin(ctx context.Context, userID, threadID int64) (uiports.UIAdminThreadMeta, error) {
+	var m uiports.UIAdminThreadMeta
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT t.id, t.subject, t.goal, t.state, t.scope, t.owner_user_id,
 		       t.team_id, t.team_visibility, t.access, t.created_by
@@ -31,9 +31,9 @@ func (r *UIRepo) GetUIThreadForAdmin(ctx context.Context, userID, threadID int64
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIAdminThreadMeta{}, domain.ErrNotFound
+			return uiports.UIAdminThreadMeta{}, domain.ErrNotFound
 		}
-		return ports.UIAdminThreadMeta{}, fmt.Errorf("load ui thread %d for admin: %w", threadID, err)
+		return uiports.UIAdminThreadMeta{}, fmt.Errorf("load ui thread %d for admin: %w", threadID, err)
 	}
 	return m, nil
 }
@@ -60,7 +60,7 @@ func (r *UIRepo) IsUIThreadTeamOperable(ctx context.Context, teamID, userID int6
 
 // ListUIThreadPendingRequests lists unresolved request recipients in threadID
 // ordered deterministically by message ID and recipient status ID.
-func (r *UIRepo) ListUIThreadPendingRequests(ctx context.Context, threadID int64) ([]ports.UIThreadPendingRecipientRow, error) {
+func (r *UIRepo) ListUIThreadPendingRequests(ctx context.Context, threadID int64) ([]uiports.UIThreadPendingRecipientRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id,
 		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || mach.name END,
@@ -82,9 +82,9 @@ func (r *UIRepo) ListUIThreadPendingRequests(ctx context.Context, threadID int64
 	}
 	defer rows.Close()
 
-	out := make([]ports.UIThreadPendingRecipientRow, 0)
+	out := make([]uiports.UIThreadPendingRecipientRow, 0)
 	for rows.Next() {
-		var row ports.UIThreadPendingRecipientRow
+		var row uiports.UIThreadPendingRecipientRow
 		if err := rows.Scan(&row.RequestID, &row.Handle, &row.SessionCode); err != nil {
 			return nil, fmt.Errorf("scan pending request for thread %d: %w", threadID, err)
 		}
@@ -99,7 +99,7 @@ func (r *UIRepo) ListUIThreadPendingRequests(ctx context.Context, threadID int64
 func insertUIAdminSystemMessage(
 	ctx context.Context,
 	q Querier,
-	th ports.UIAdminThreadMeta,
+	th uiports.UIAdminThreadMeta,
 	content, event string,
 	eventDataJSON []byte,
 	now time.Time,
@@ -136,7 +136,7 @@ func readUIThreadStateForLostTransition(ctx context.Context, q Querier, threadID
 
 // CloseUIThreadTx atomically closes an open thread, records its close system
 // message, and writes the corresponding close decision.
-func (r *UIRepo) CloseUIThreadTx(ctx context.Context, params ports.CloseUIThreadTxParams) (int64, string, bool, error) {
+func (r *UIRepo) CloseUIThreadTx(ctx context.Context, params uiports.CloseUIThreadTxParams) (int64, string, bool, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return 0, "", false, fmt.Errorf("begin close thread %d: %w", params.Thread.ID, err)
@@ -173,7 +173,7 @@ func (r *UIRepo) CloseUIThreadTx(ctx context.Context, params ports.CloseUIThread
 
 // ReopenUIThreadTx atomically reopens a closed thread and records its reopen
 // system message.
-func (r *UIRepo) ReopenUIThreadTx(ctx context.Context, params ports.ReopenUIThreadTxParams) (int64, string, bool, error) {
+func (r *UIRepo) ReopenUIThreadTx(ctx context.Context, params uiports.ReopenUIThreadTxParams) (int64, string, bool, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return 0, "", false, fmt.Errorf("begin reopen thread %d: %w", params.Thread.ID, err)
@@ -203,7 +203,7 @@ func (r *UIRepo) ReopenUIThreadTx(ctx context.Context, params ports.ReopenUIThre
 }
 
 // RenameUIThread updates the thread subject and inserts a renamed system message.
-func (r *UIRepo) RenameUIThread(ctx context.Context, params ports.RenameUIThreadParams) (int64, error) {
+func (r *UIRepo) RenameUIThread(ctx context.Context, params uiports.RenameUIThreadParams) (int64, error) {
 	if _, err := r.q(ctx).Exec(ctx, `UPDATE threads SET subject = $1 WHERE id = $2`, params.NewSubject, params.Thread.ID); err != nil {
 		return 0, fmt.Errorf("admin rename thread %d: %w", params.Thread.ID, err)
 	}

@@ -69,9 +69,30 @@ type identitySource interface {
 	ResolveThreadAgentIDsByRefs(ctx context.Context, threadID int64, handles []string, bareNames []string) []int64
 }
 
+// TextRefTargets are the ids a text mentions, to resolve in one batch.
+type TextRefTargets struct {
+	ThreadIDs   []int64
+	MessageIDs  []int64
+	DocumentIDs []int64
+}
+
+// TextRefQueryRow is one reference target the viewer may see.
+type TextRefQueryRow struct {
+	Kind             string
+	ID               int64
+	ThreadID         int64
+	Title            string
+	ThreadTitle      string
+	AuthorName       string
+	AgentType        string
+	OwnerUserID      int64
+	OwnerDisplayName string
+	CreatedAt        *time.Time
+}
+
 // viewSource is what the interface read models shared by several views come from.
 type viewSource interface {
-	ResolveTextRefs(ctx context.Context, viewerUserID int64, targets ports.UITextRefTargets) ([]ports.UITextRefRow, error)
+	ResolveTextRefs(ctx context.Context, viewerUserID int64, targets TextRefTargets) ([]TextRefQueryRow, error)
 	ListAgentAvailabilityRefs(ctx context.Context, teamID int64, agentIDs []int64, now time.Time) map[int64]string
 	ListAgentAvailabilityRefsByTeams(ctx context.Context, teamIDs []int64, agentIDs []int64, now time.Time) map[int64]map[int64]string
 	ListPersistedUserActivity(ctx context.Context, userIDs []int64) (map[int64]time.Time, error)

@@ -5,14 +5,14 @@ import (
 	"fmt"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UILaunchRepository = (*UIRepo)(nil)
+var _ uiports.UILaunchRepository = (*UIRepo)(nil)
 
 // ListLaunchInventoryChoices returns tool and repository inventory choices on
 // active machines owned by userID.
-func (r *UIRepo) ListLaunchInventoryChoices(ctx context.Context, userID int64) ([]ports.LaunchInventoryChoice, error) {
+func (r *UIRepo) ListLaunchInventoryChoices(ctx context.Context, userID int64) ([]uiports.LaunchInventoryChoice, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT ic.machine_id, ic.kind, ic.key, ic.state
 		FROM inventory_choices ic
@@ -25,9 +25,9 @@ func (r *UIRepo) ListLaunchInventoryChoices(ctx context.Context, userID int64) (
 	}
 	defer rows.Close()
 
-	choices := make([]ports.LaunchInventoryChoice, 0)
+	choices := make([]uiports.LaunchInventoryChoice, 0)
 	for rows.Next() {
-		var c ports.LaunchInventoryChoice
+		var c uiports.LaunchInventoryChoice
 		if err := rows.Scan(&c.MachineID, &c.Kind, &c.Key, &c.State); err != nil {
 			return nil, fmt.Errorf("scan launch inventory choice: %w", err)
 		}
@@ -90,7 +90,7 @@ func (r *UIRepo) UserHasAnyThread(ctx context.Context, userID int64) (bool, erro
 // ListLaunchMachines returns the user's active machines with their latest
 // connector activity (installations measured_at, tokens last_used_at) and
 // declared installation count (#1039).
-func (r *UIRepo) ListLaunchMachines(ctx context.Context, userID int64) ([]ports.LaunchMachineRow, error) {
+func (r *UIRepo) ListLaunchMachines(ctx context.Context, userID int64) ([]uiports.LaunchMachineRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id, m.name, m.kind,
 		       GREATEST(MAX(i.measured_at), MAX(mt.last_used_at)),
@@ -107,9 +107,9 @@ func (r *UIRepo) ListLaunchMachines(ctx context.Context, userID int64) ([]ports.
 	}
 	defer rows.Close()
 
-	out := make([]ports.LaunchMachineRow, 0)
+	out := make([]uiports.LaunchMachineRow, 0)
 	for rows.Next() {
-		var row ports.LaunchMachineRow
+		var row uiports.LaunchMachineRow
 		if err := rows.Scan(&row.MachineID, &row.Name, &row.Kind, &row.LastActivityAt, &row.Installations); err != nil {
 			return nil, fmt.Errorf("scan launch machine: %w", err)
 		}
@@ -124,7 +124,7 @@ func (r *UIRepo) ListLaunchMachines(ctx context.Context, userID int64) ([]ports.
 // ListLaunchInstallations returns active-machine installations and their
 // linked tool-account providers (including multi-account installation_accounts)
 // for userID.
-func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]ports.LaunchInstallationRow, error) {
+func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]uiports.LaunchInstallationRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id, m.name, i.id, i.tool, i.version, i.tool_account_id, i.capabilities, i.measured_at,
 		       COALESCE(lower(ta.provider), ''), COALESCE(ta.label, '')
@@ -139,10 +139,10 @@ func (r *UIRepo) ListLaunchInstallations(ctx context.Context, userID int64) ([]p
 	}
 	defer rows.Close()
 
-	out := make([]ports.LaunchInstallationRow, 0)
+	out := make([]uiports.LaunchInstallationRow, 0)
 	instIDs := make([]int64, 0)
 	for rows.Next() {
-		var row ports.LaunchInstallationRow
+		var row uiports.LaunchInstallationRow
 		if err := rows.Scan(
 			&row.Installation.MachineID,
 			&row.Installation.MachineName,

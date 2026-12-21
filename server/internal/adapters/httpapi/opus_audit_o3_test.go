@@ -17,12 +17,12 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 	"odea/shared/apiv3"
 )
 
@@ -131,7 +131,7 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		AdminDetails:  machRepo,
 	})
 	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-o3")
-	uiSvc := app.NewUIService(uiRepo, clk, "test-o3")
+	uiSvc := testui.New(uiRepo, clk, "test-o3")
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	router := NewRouter(Dependencies{

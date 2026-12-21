@@ -13,7 +13,6 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	"odea/server/internal/reqcache"
 	"odea/shared/apiv3"
 )
@@ -219,12 +218,12 @@ func (h *Handler) resolveInitialUsageSpaces(
 	if h.deps.LoadProjectIndex == nil || h.deps.LoadSessionSpaces == nil || actor.UserID <= 0 {
 		return out, checked
 	}
-	var projRows []ports.SessionProjectRow
+	var projRows []httpx.SessionProjectRow
 	var missingIDs []int64
 	for _, s := range sessions {
 		checked[s.ID] = true
 		if s.MachineID > 0 {
-			projRows = append(projRows, ports.SessionProjectRow{
+			projRows = append(projRows, httpx.SessionProjectRow{
 				SessionID:    s.ID,
 				MachineOwner: actor.UserID,
 				Input: domain.SessionProjectInput{

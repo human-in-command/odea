@@ -4,15 +4,15 @@ import (
 	"context"
 	"time"
 
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 var (
-	_ ports.UIDataMarksRepository = (*fakeUIRepo)(nil)
-	_ ports.UIDataMarksRepository = (*stubUIRepo)(nil)
+	_ uiports.UIDataMarksRepository = (*fakeUIRepo)(nil)
+	_ uiports.UIDataMarksRepository = (*stubUIRepo)(nil)
 )
 
-func (f *fakeUIRepo) LoadAccountMarks(context.Context, int64, bool) (map[int64]ports.AccountMarks, error) {
+func (f *fakeUIRepo) LoadAccountMarks(context.Context, int64, bool) (map[int64]uiports.AccountMarks, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) ToolAccountOwnedExists(context.Context, int64, int64) (bool, error) {
@@ -22,7 +22,7 @@ func (f *fakeUIRepo) ApplyToolAccountMarks(context.Context, int64, map[string]st
 	return nil
 }
 
-func (s *stubUIRepo) LoadAccountMarks(context.Context, int64, bool) (map[int64]ports.AccountMarks, error) {
+func (s *stubUIRepo) LoadAccountMarks(context.Context, int64, bool) (map[int64]uiports.AccountMarks, error) {
 	return nil, nil
 }
 func (s *stubUIRepo) ToolAccountOwnedExists(context.Context, int64, int64) (bool, error) {

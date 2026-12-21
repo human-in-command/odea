@@ -16,11 +16,11 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 // GH #3: GET /api/v3/machines says, per machine, whether the caller owns it (`mine`), and
@@ -71,7 +71,7 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	uiSvc := app.NewUIService(uiRepo, clk, "test")
+	uiSvc := testui.New(uiRepo, clk, "test")
 
 	srv := httptest.NewServer(httpapi.NewRouter(httpapi.Dependencies{
 		Version:       "test",

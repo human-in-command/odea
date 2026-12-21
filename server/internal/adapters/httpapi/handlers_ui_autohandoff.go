@@ -6,7 +6,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 func (rt *Router) buildAutoHandoffPayload(ctx context.Context, userID int64) (*httpx.AutoHandoffSettingsResponse, error) {
@@ -107,7 +107,7 @@ func (rt *Router) handleSetUIAutoHandoffSettings(w http.ResponseWriter, r *http.
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	update := ports.UIAutoHandoffSettingsUpdate{
+	update := uiports.UIAutoHandoffSettingsUpdate{
 		Active:                        body.activeValue(),
 		Threshold:                     body.Threshold,
 		OnUnavailable:                 body.OnUnavailable,

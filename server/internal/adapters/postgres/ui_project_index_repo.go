@@ -5,10 +5,10 @@ import (
 	"fmt"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIProjectIndexRepository = (*UIRepo)(nil)
+var _ uiports.UIProjectIndexRepository = (*UIRepo)(nil)
 
 // sessionProjectColumnsSQL / sessionProjectJoinsSQL select, for a session `s`, the project
 // fields of a session and the owner of its machine.
@@ -20,7 +20,7 @@ const sessionProjectJoinsSQL = `
 	JOIN agents spa ON spa.id = s.agent_id
 	JOIN machines spm ON spm.id = spa.machine_id`
 
-func (r *UIRepo) ListSessionProjectRows(ctx context.Context, sessionIDs []int64) ([]ports.SessionProjectRow, error) {
+func (r *UIRepo) ListSessionProjectRows(ctx context.Context, sessionIDs []int64) ([]uiports.SessionProjectRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.id, `+sessionProjectColumnsSQL+`
 		FROM sessions s
@@ -31,9 +31,9 @@ func (r *UIRepo) ListSessionProjectRows(ctx context.Context, sessionIDs []int64)
 		return nil, fmt.Errorf("list session project rows: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.SessionProjectRow
+	var out []uiports.SessionProjectRow
 	for rows.Next() {
-		var row ports.SessionProjectRow
+		var row uiports.SessionProjectRow
 		in := &row.Input
 		if rows.Scan(&row.SessionID, &in.RepositoryID, &in.Remote, &in.RepoRoot, &in.CWD,
 			&in.AgentRepo, &in.MachineID, &row.MachineOwner) != nil {

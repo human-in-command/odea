@@ -7,7 +7,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // forYouThreadJSON is an open thread of the viewer in For You. Fields follow
@@ -82,7 +82,7 @@ func (rt *Router) forYouThreads(ctx context.Context, actor domain.Actor) []forYo
 }
 
 // loadOpenThreadRows reads the viewer's open threads.
-func (rt *Router) loadOpenThreadRows(ctx context.Context, userID int64) []ports.UIForYouOpenThreadRow {
+func (rt *Router) loadOpenThreadRows(ctx context.Context, userID int64) []uiports.UIForYouOpenThreadRow {
 	if rt.deps.UI == nil {
 		return nil
 	}
@@ -118,7 +118,7 @@ func (rt *Router) loadThreadCardData(ctx context.Context, actor domain.Actor, id
 	return d
 }
 
-func threadCardOf(row ports.UIForYouOpenThreadRow, d threadCardData) forYouThreadJSON {
+func threadCardOf(row uiports.UIForYouOpenThreadRow, d threadCardData) forYouThreadJSON {
 	card := forYouThreadJSON{
 		Excerpts:             d.excerpts[row.ID],
 		Goal:                 httpx.OptionalString(row.Goal),

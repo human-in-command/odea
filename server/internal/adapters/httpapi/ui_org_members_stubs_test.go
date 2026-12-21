@@ -4,16 +4,16 @@ import (
 	"context"
 	"time"
 
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 var (
-	_ ports.UIOrgMembersRepository = (*fakeUIRepo)(nil)
-	_ ports.UIOrgMembersRepository = (*stubUIRepo)(nil)
+	_ uiports.UIOrgMembersRepository = (*fakeUIRepo)(nil)
+	_ uiports.UIOrgMembersRepository = (*stubUIRepo)(nil)
 )
 
-func (s *stubUIRepo) GetOrgMemberByLogin(context.Context, int64, string) (ports.UIOrgMemberRow, error) {
-	return ports.UIOrgMemberRow{}, nil
+func (s *stubUIRepo) GetOrgMemberByLogin(context.Context, int64, string) (uiports.UIOrgMemberRow, error) {
+	return uiports.UIOrgMemberRow{}, nil
 }
 
 func (s *stubUIRepo) GetUserLoginByID(context.Context, int64) (string, error) {
@@ -24,18 +24,18 @@ func (s *stubUIRepo) AddTeamMemberTx(context.Context, int64, int64, int64, strin
 	return nil
 }
 
-func (s *stubUIRepo) RemoveTeamMemberTx(context.Context, ports.RemoveTeamMemberTxParams) ([]int64, error) {
+func (s *stubUIRepo) RemoveTeamMemberTx(context.Context, uiports.RemoveTeamMemberTxParams) ([]int64, error) {
 	return []int64{}, nil
 }
 
-func (s *stubUIRepo) OrgDepartureTx(context.Context, ports.OrgDepartureTxParams) ([]int64, error) {
+func (s *stubUIRepo) OrgDepartureTx(context.Context, uiports.OrgDepartureTxParams) ([]int64, error) {
 	return []int64{}, nil
 }
 
-func (s *stubUIRepo) GetOrgAccountStateTarget(context.Context, int64, string) (ports.UIOrgAccountStateRow, error) {
-	return ports.UIOrgAccountStateRow{}, nil
+func (s *stubUIRepo) GetOrgAccountStateTarget(context.Context, int64, string) (uiports.UIOrgAccountStateRow, error) {
+	return uiports.UIOrgAccountStateRow{}, nil
 }
 
-func (s *stubUIRepo) SetOrgAccountStateTx(context.Context, ports.SetOrgAccountStateTxParams) error {
+func (s *stubUIRepo) SetOrgAccountStateTx(context.Context, uiports.SetOrgAccountStateTxParams) error {
 	return nil
 }

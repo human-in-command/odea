@@ -4,9 +4,9 @@ import (
 	"context"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // loadSessionSpaces derives, for each session, the SpaceSet of its project,
@@ -27,13 +27,25 @@ func (rt *Router) loadSessionSpaces(ctx context.Context, userID int64, sessionID
 	return resolveSessionSpacesFromRows(userID, idx, rows)
 }
 
-// resolveSessionSpacesFromRows resolves each session's SpaceSet using an
-// already-loaded ProjectIndex and session project rows.
-func resolveSessionSpacesFromRows(userID int64, idx *domain.ProjectIndex, rows []ports.SessionProjectRow) map[int64]domain.SpaceSet {
-	return httpx.ResolveSessionSpacesFromRows(userID, idx, rows)
+func toHTTPXSessionProjectRows(rows []uiports.SessionProjectRow) []httpx.SessionProjectRow {
+	out := make([]httpx.SessionProjectRow, len(rows))
+	for i, r := range rows {
+		out[i] = httpx.SessionProjectRow{
+			SessionID:    r.SessionID,
+			Input:        r.Input,
+			MachineOwner: r.MachineOwner,
+		}
+	}
+	return out
 }
 
-func threadContextsFromApp(in map[int64]app.ThreadContext) map[int64]httpx.ThreadContext {
+// resolveSessionSpacesFromRows resolves each session's SpaceSet using an
+// already-loaded ProjectIndex and session project rows.
+func resolveSessionSpacesFromRows(userID int64, idx *domain.ProjectIndex, rows []uiports.SessionProjectRow) map[int64]domain.SpaceSet {
+	return httpx.ResolveSessionSpacesFromRows(userID, idx, toHTTPXSessionProjectRows(rows))
+}
+
+func threadContextsFromApp(in map[int64]uiapp.ThreadContext) map[int64]httpx.ThreadContext {
 	out := make(map[int64]httpx.ThreadContext, len(in))
 	for tid, tc := range in {
 		out[tid] = httpx.ThreadContext{

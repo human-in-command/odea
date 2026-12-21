@@ -15,12 +15,12 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 // TestWarmHibernateUIWakeAndParticipantVisibilityPG17 verifies end-to-end on
@@ -77,7 +77,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	msgSvc.SetHibernatedHandoffWaker(orchSvc)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-hib-ui")
+	uiSvc := testui.New(uiRepo, clk, "test-hib-ui")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
@@ -356,7 +356,7 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	contentSvc := newTestContentService(tx, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-hib-file")
+	uiSvc := testui.New(uiRepo, clk, "test-hib-file")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{

@@ -10,11 +10,11 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
-func uiPermissionRowFromPort(row ports.ThreadPermissionRow) uiPermissionRow {
+func uiPermissionRowFromPort(row uiports.ThreadPermissionRow) uiPermissionRow {
 	return uiPermissionRow{
 		ID:             row.ID,
 		RequestID:      row.RequestID,

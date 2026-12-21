@@ -12,10 +12,10 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/ports"
+	"odea/server/internal/testui"
 )
 
 func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
@@ -43,7 +43,7 @@ func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
 		SessionsLookup: sessionRepo,
 		Gateways:       gatewayRepo,
 	}, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test")
+	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version: "test",

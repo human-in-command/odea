@@ -19,10 +19,10 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testui"
 )
 
 // uiPostRecordingBus records every published event so a test can count the
@@ -93,7 +93,7 @@ func TestUIPostMessageThroughMessagingServicePG17(t *testing.T) {
 		Gateways:       gatewayRepo,
 	}, clk)
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-ui-post")
+	uiSvc := testui.New(uiRepo, clk, "test-ui-post")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:   "test-ui-post",

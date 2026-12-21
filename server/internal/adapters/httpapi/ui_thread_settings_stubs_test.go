@@ -5,12 +5,12 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 var (
-	_ ports.UIThreadSettingsRepository = (*fakeUIRepo)(nil)
-	_ ports.UIThreadSettingsRepository = (*stubUIRepo)(nil)
+	_ uiports.UIThreadSettingsRepository = (*fakeUIRepo)(nil)
+	_ uiports.UIThreadSettingsRepository = (*stubUIRepo)(nil)
 )
 
 func (s *stubUIRepo) PinThread(context.Context, int64, int64, time.Time) (bool, error) {
@@ -49,6 +49,6 @@ func (s *stubUIRepo) DismissJoinRequest(context.Context, int64, int64) (bool, er
 	return false, nil
 }
 
-func (s *stubUIRepo) RejectJoinRequest(context.Context, int64, int64, string) (ports.RejectedJoinRequest, error) {
-	return ports.RejectedJoinRequest{}, domain.ErrNotFound
+func (s *stubUIRepo) RejectJoinRequest(context.Context, int64, int64, string) (uiports.RejectedJoinRequest, error) {
+	return uiports.RejectedJoinRequest{}, domain.ErrNotFound
 }

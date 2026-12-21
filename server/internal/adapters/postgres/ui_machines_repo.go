@@ -10,13 +10,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIMachinesRepository = (*UIRepo)(nil)
+var _ uiports.UIMachinesRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) LookupMachineForInstallCode(ctx context.Context, ownerUserID int64, machineName string) (ports.UIInstallMachineLookup, error) {
-	out := ports.UIInstallMachineLookup{
+func (r *UIRepo) LookupMachineForInstallCode(ctx context.Context, ownerUserID int64, machineName string) (uiports.UIInstallMachineLookup, error) {
+	out := uiports.UIInstallMachineLookup{
 		Return: domain.MachineReturn{Name: machineName},
 	}
 	// A retired machine too: its code brings it back.
@@ -28,9 +28,9 @@ func (r *UIRepo) LookupMachineForInstallCode(ctx context.Context, ownerUserID in
 		`, ownerUserID, machineName).Scan(&out.ID, &out.IsOperator, &out.Return.RetiredAt, &out.Return.MergedInto)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIInstallMachineLookup{}, domain.ErrNotFound
+			return uiports.UIInstallMachineLookup{}, domain.ErrNotFound
 		}
-		return ports.UIInstallMachineLookup{}, fmt.Errorf("lookup machine %q: %w", machineName, err)
+		return uiports.UIInstallMachineLookup{}, fmt.Errorf("lookup machine %q: %w", machineName, err)
 	}
 	return out, nil
 }
@@ -73,7 +73,7 @@ func (r *UIRepo) SetToolAccountLaunchWeight(ctx context.Context, accountID, owne
 	return provider, nil
 }
 
-func (r *UIRepo) ListUIReconnects(ctx context.Context, ownerUserID int64) ([]ports.UIReconnectRow, error) {
+func (r *UIRepo) ListUIReconnects(ctx context.Context, ownerUserID int64) ([]uiports.UIReconnectRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, machine_id, tool, step, url, user_code, awaiting_code, message, created_at, expires_at
 		FROM reconnect_streams
@@ -85,9 +85,9 @@ func (r *UIRepo) ListUIReconnects(ctx context.Context, ownerUserID int64) ([]por
 		return nil, fmt.Errorf("list reconnects: %w", err)
 	}
 	defer rows.Close()
-	items := make([]ports.UIReconnectRow, 0)
+	items := make([]uiports.UIReconnectRow, 0)
 	for rows.Next() {
-		var row ports.UIReconnectRow
+		var row uiports.UIReconnectRow
 		if err := rows.Scan(&row.ID, &row.MachineID, &row.Tool, &row.Step, &row.URL, &row.UserCode, &row.AwaitingCode, &row.Message, &row.CreatedAt, &row.ExpiresAt); err != nil {
 			return nil, fmt.Errorf("scan reconnect: %w", err)
 		}
@@ -121,9 +121,9 @@ func (r *UIRepo) ListOwnedHandoffIDs(ctx context.Context, handoffIDs []int64, vi
 	return own, nil
 }
 
-func (r *UIRepo) GetUIHandoffNote(ctx context.Context, handoffID, viewerUserID int64) (ports.UIHandoffNoteRow, error) {
+func (r *UIRepo) GetUIHandoffNote(ctx context.Context, handoffID, viewerUserID int64) (uiports.UIHandoffNoteRow, error) {
 	var (
-		row   ports.UIHandoffNoteRow
+		row   uiports.UIHandoffNoteRow
 		state string
 	)
 	err := r.q(ctx).QueryRow(ctx, `
@@ -136,9 +136,9 @@ func (r *UIRepo) GetUIHandoffNote(ctx context.Context, handoffID, viewerUserID i
 	`, handoffID, viewerUserID).Scan(&row.SessionID, &state, &row.Note, &row.DepositedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIHandoffNoteRow{}, domain.ErrNotFound
+			return uiports.UIHandoffNoteRow{}, domain.ErrNotFound
 		}
-		return ports.UIHandoffNoteRow{}, fmt.Errorf("read handoff note %d: %w", handoffID, err)
+		return uiports.UIHandoffNoteRow{}, fmt.Errorf("read handoff note %d: %w", handoffID, err)
 	}
 	row.State = domain.HandoffState(state)
 	return row, nil

@@ -9,12 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIPresetsRepository = (*UIRepo)(nil)
+var _ uiports.UIPresetsRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) ListUIPresets(ctx context.Context, ownerUserID int64) ([]ports.UIPresetRow, error) {
+func (r *UIRepo) ListUIPresets(ctx context.Context, ownerUserID int64) ([]uiports.UIPresetRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, title, content, place, created_at, updated_at
 		FROM presets
@@ -25,10 +25,10 @@ func (r *UIRepo) ListUIPresets(ctx context.Context, ownerUserID int64) ([]ports.
 		return nil, fmt.Errorf("list presets: %w", err)
 	}
 	defer rows.Close()
-	items := make([]ports.UIPresetRow, 0)
+	items := make([]uiports.UIPresetRow, 0)
 	for rows.Next() {
 		var (
-			row   ports.UIPresetRow
+			row   uiports.UIPresetRow
 			place string
 		)
 		if err := rows.Scan(&row.ID, &row.Title, &row.Content, &place, &row.CreatedAt, &row.UpdatedAt); err != nil {
@@ -43,8 +43,8 @@ func (r *UIRepo) ListUIPresets(ctx context.Context, ownerUserID int64) ([]ports.
 	return items, nil
 }
 
-func (r *UIRepo) CreateUIPreset(ctx context.Context, ownerUserID int64, title, content string, place domain.PresetPlace, now time.Time) (ports.UIPresetRow, error) {
-	row := ports.UIPresetRow{
+func (r *UIRepo) CreateUIPreset(ctx context.Context, ownerUserID int64, title, content string, place domain.PresetPlace, now time.Time) (uiports.UIPresetRow, error) {
+	row := uiports.UIPresetRow{
 		Title:   title,
 		Content: content,
 		Place:   place,
@@ -55,14 +55,14 @@ func (r *UIRepo) CreateUIPreset(ctx context.Context, ownerUserID int64, title, c
 		RETURNING id, created_at, updated_at
 	`, ownerUserID, title, content, string(place), now).Scan(&row.ID, &row.CreatedAt, &row.UpdatedAt)
 	if err != nil {
-		return ports.UIPresetRow{}, fmt.Errorf("create preset: %w", err)
+		return uiports.UIPresetRow{}, fmt.Errorf("create preset: %w", err)
 	}
 	return row, nil
 }
 
-func (r *UIRepo) GetUIPreset(ctx context.Context, presetID, ownerUserID int64) (ports.UIPresetRow, error) {
+func (r *UIRepo) GetUIPreset(ctx context.Context, presetID, ownerUserID int64) (uiports.UIPresetRow, error) {
 	var (
-		row   = ports.UIPresetRow{ID: presetID}
+		row   = uiports.UIPresetRow{ID: presetID}
 		place string
 	)
 	err := r.q(ctx).QueryRow(ctx, `
@@ -72,9 +72,9 @@ func (r *UIRepo) GetUIPreset(ctx context.Context, presetID, ownerUserID int64) (
 	`, presetID, ownerUserID).Scan(&row.Title, &row.Content, &place, &row.CreatedAt, &row.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIPresetRow{}, domain.ErrNotFound
+			return uiports.UIPresetRow{}, domain.ErrNotFound
 		}
-		return ports.UIPresetRow{}, fmt.Errorf("load preset %d: %w", presetID, err)
+		return uiports.UIPresetRow{}, fmt.Errorf("load preset %d: %w", presetID, err)
 	}
 	row.Place = domain.PresetPlace(place)
 	return row, nil

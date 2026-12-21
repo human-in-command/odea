@@ -9,12 +9,12 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"odea/server/internal/testmessaging"
+	"odea/server/internal/testui"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/testorchestration"
@@ -64,7 +64,7 @@ func TestConnectorActionsSignalConfigChange(t *testing.T) {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-config-signal")
+	uiSvc := testui.New(uiRepo, clk, "test-config-signal")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{

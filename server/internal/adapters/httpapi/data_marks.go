@@ -7,14 +7,14 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // The owner's data marks (domain/data_marks.go): what they say of a subscription and of
 // a project. Only the signed-in human sets or lifts one.
 
 // accountMarks is what the owner says of one of their subscriptions.
-type accountMarks = ports.AccountMarks
+type accountMarks = uiports.AccountMarks
 
 // toolAccountMarksResponse is the answer of POST /api/v3/ui/tool-accounts/{account_id}/marks.
 // Every field is always present; none are nullable or optional.

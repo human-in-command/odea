@@ -14,11 +14,11 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 // TestSpawnGoldenSourceLevelPropagationPG17 drives the real spawn and handoff
@@ -69,7 +69,7 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-golden")
+	uiSvc := testui.New(uiRepo, clk, "test-golden")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{

@@ -17,11 +17,11 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testui"
 )
 
 type secretTestEvent struct {
@@ -121,7 +121,7 @@ func TestAgentToHumanSecretsIntegration(t *testing.T) {
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-secrets")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, spyBus, clk)
 	contentSvc := newTestContentService(tx, contentRepo, nil, clk, secretRing)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-secrets")
+	uiSvc := testui.New(uiRepo, clk, "test-secrets")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{

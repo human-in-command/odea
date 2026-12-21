@@ -10,7 +10,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 	"odea/server/internal/reqcache"
 	"odea/shared/apiv3"
 )
@@ -107,7 +107,7 @@ func (rt *Router) handleUIForYou(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	var data ports.UIForYouData
+	var data uiports.UIForYouData
 	if rt.deps.Projects != nil && actor.UserID > 0 {
 		data, err = rt.deps.UI.GetForYouWithoutAlerts(r.Context(), actor)
 	} else {
@@ -244,7 +244,7 @@ func (rt *Router) handleUIActivity(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	q := r.URL.Query()
 
-	filter := ports.UIActivityFilter{
+	filter := uiports.UIActivityFilter{
 		Action:     strings.TrimSpace(q.Get("action")),
 		ObjectType: strings.TrimSpace(q.Get("object_type")),
 	}

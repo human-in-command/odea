@@ -6,7 +6,7 @@ import (
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 )
 
@@ -83,7 +83,7 @@ func (rt *Router) handleSelfDoc(w http.ResponseWriter, _ *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, rt.deps.UI.SelfDoc())
 		return
 	}
-	svc := app.NewUIService(nil, rt.deps.Clock, rt.deps.Version)
+	svc := uiapp.NewService(uiapp.Stores{}, rt.deps.Clock, rt.deps.Version)
 	httpx.WriteJSON(w, http.StatusOK, svc.SelfDoc())
 }
 

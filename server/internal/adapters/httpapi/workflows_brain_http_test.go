@@ -9,12 +9,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"odea/server/internal/testmessaging"
+	"odea/server/internal/testui"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/testorchestration"
@@ -63,7 +63,7 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-wf")
+	uiSvc := testui.New(uiRepo, clk, "test-wf")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{

@@ -10,14 +10,18 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-// UIRepo implements ports.UIRepository backed by PostgreSQL.
+// UIRepo implements uiports.ViewsRepository backed by PostgreSQL.
 type UIRepo struct {
 	pool *pgxpool.Pool
 }
 
-var _ ports.UIRepository = (*UIRepo)(nil)
+var (
+	_ uiports.ViewsRepository     = (*UIRepo)(nil)
+	_ ports.TeamContextRepository = (*UIRepo)(nil)
+)
 
 // NewUIRepo constructs a UIRepo bound to pool.
 func NewUIRepo(pool *pgxpool.Pool) *UIRepo {
@@ -28,9 +32,9 @@ func (r *UIRepo) q(ctx context.Context) Querier {
 	return QuerierFromContext(ctx, r.pool)
 }
 
-func (r *UIRepo) GetUserProfile(ctx context.Context, userID int64) (ports.UIUserProfile, error) {
+func (r *UIRepo) GetUserProfile(ctx context.Context, userID int64) (uiports.UIUserProfile, error) {
 	var (
-		profile ports.UIUserProfile
+		profile uiports.UIUserProfile
 		display *string
 	)
 	err := r.q(ctx).QueryRow(ctx, `
@@ -62,9 +66,9 @@ func (r *UIRepo) GetUserProfile(ctx context.Context, userID int64) (ports.UIUser
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIUserProfile{}, domain.ErrNotFound
+			return uiports.UIUserProfile{}, domain.ErrNotFound
 		}
-		return ports.UIUserProfile{}, fmt.Errorf("get ui user profile %d: %w", userID, err)
+		return uiports.UIUserProfile{}, fmt.Errorf("get ui user profile %d: %w", userID, err)
 	}
 	profile.Display = derefText(display)
 	if profile.AutoSuccessorThreshold == nil || *profile.AutoSuccessorThreshold <= 0 {
@@ -86,20 +90,20 @@ func (r *UIRepo) GetUserProfile(ctx context.Context, userID int64) (ports.UIUser
 		ORDER BY o.id ASC
 	`, userID)
 	if err != nil {
-		return ports.UIUserProfile{}, fmt.Errorf("list user organizations %d: %w", userID, err)
+		return uiports.UIUserProfile{}, fmt.Errorf("list user organizations %d: %w", userID, err)
 	}
 	defer rows.Close()
 
-	profile.Organizations = make([]ports.UIOrganizationMembership, 0)
+	profile.Organizations = make([]uiports.UIOrganizationMembership, 0)
 	for rows.Next() {
-		var org ports.UIOrganizationMembership
+		var org uiports.UIOrganizationMembership
 		if err := rows.Scan(&org.ID, &org.Name, &org.Role, &org.State); err != nil {
-			return ports.UIUserProfile{}, fmt.Errorf("scan user organization: %w", err)
+			return uiports.UIUserProfile{}, fmt.Errorf("scan user organization: %w", err)
 		}
 		profile.Organizations = append(profile.Organizations, org)
 	}
 	if err := rows.Err(); err != nil {
-		return ports.UIUserProfile{}, fmt.Errorf("iterate user organizations: %w", err)
+		return uiports.UIUserProfile{}, fmt.Errorf("iterate user organizations: %w", err)
 	}
 	return profile, nil
 }

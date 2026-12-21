@@ -20,11 +20,11 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 type wave4cEnv struct {
@@ -84,7 +84,7 @@ func newWave4CEnv(t *testing.T) *wave4cEnv {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
-	uiSvc := app.NewUIService(uiRepo, clk, "test-wave4c")
+	uiSvc := testui.New(uiRepo, clk, "test-wave4c")
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral:     eph,

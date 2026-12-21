@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
 	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -91,9 +90,8 @@ func (r *pulseTestContentRepo) IsThreadParticipant(_ context.Context, threadID, 
 }
 
 type pulseTestUIRepo struct {
-	ports.UIRepository
 	index *domain.ProjectIndex
-	rows  []ports.SessionProjectRow
+	rows  []httpx.SessionProjectRow
 }
 
 func (r *pulseTestUIRepo) LoadProjectIndex(context.Context, int64) *domain.ProjectIndex {
@@ -102,7 +100,7 @@ func (r *pulseTestUIRepo) LoadProjectIndex(context.Context, int64) *domain.Proje
 	}
 	return r.index
 }
-func (r *pulseTestUIRepo) ListSessionProjectRows(context.Context, []int64) ([]ports.SessionProjectRow, error) {
+func (r *pulseTestUIRepo) ListSessionProjectRows(context.Context, []int64) ([]httpx.SessionProjectRow, error) {
 	return r.rows, nil
 }
 
@@ -325,7 +323,7 @@ func TestHandlePulseTrees_FailClosedWhenContentNilAndSessionActorScope(t *testin
 				{ID: repoOdea, CanonicalKey: "github.com/org/odea", DisplayName: "Odea"},
 				{ID: repoOther, CanonicalKey: "github.com/org/other", DisplayName: "Other"},
 			}, nil, nil, nil),
-			rows: []ports.SessionProjectRow{
+			rows: []httpx.SessionProjectRow{
 				{SessionID: 100, Input: domain.SessionProjectInput{RepositoryID: &repoMeta}, MachineOwner: 1},
 				{SessionID: 101, Input: domain.SessionProjectInput{RepositoryID: &repoOdea}, MachineOwner: 1},
 				{SessionID: 102, Input: domain.SessionProjectInput{RepositoryID: &repoOther}, MachineOwner: 1},
@@ -335,7 +333,7 @@ func TestHandlePulseTrees_FailClosedWhenContentNilAndSessionActorScope(t *testin
 	clk := ports.NewFakeClock(now)
 	newRouter := func(withContent bool) *Handler {
 		h := newPulseTestHandler(clk, newSessionRepo())
-		ui := app.NewUIService(newUIRepo(), clk, "test")
+		ui := newUIRepo()
 		h.deps.LoadProjectIndex = ui.LoadProjectIndex
 		h.deps.ListSessionProjectRows = ui.ListSessionProjectRows
 		if withContent {

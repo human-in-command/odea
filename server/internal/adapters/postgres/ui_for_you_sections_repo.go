@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIForYouSectionsRepository = (*UIRepo)(nil)
+var _ uiports.UIForYouSectionsRepository = (*UIRepo)(nil)
 
 func forYouSimpleSectionsQuery() string {
 	return `
@@ -112,13 +112,13 @@ func forYouSimpleSectionsQuery() string {
 }
 
 // ListForYouSimpleSections loads the five bounded per-user non-thread sections in one query.
-func (r *UIRepo) ListForYouSimpleSections(ctx context.Context, userID int64) (ports.UIForYouSimpleSections, error) {
-	out := ports.UIForYouSimpleSections{
-		Disconnections:  make([]ports.UIForYouDisconnectionRow, 0),
-		PendingInvites:  make([]ports.UIForYouAgentInviteRow, 0),
-		GatewayProposal: make([]ports.UIForYouGatewayProposalRow, 0),
-		NewLogins:       make([]ports.UIForYouLoginRow, 0),
-		FactorChanges:   make([]ports.UIForYouFactorChangeRow, 0),
+func (r *UIRepo) ListForYouSimpleSections(ctx context.Context, userID int64) (uiports.UIForYouSimpleSections, error) {
+	out := uiports.UIForYouSimpleSections{
+		Disconnections:  make([]uiports.UIForYouDisconnectionRow, 0),
+		PendingInvites:  make([]uiports.UIForYouAgentInviteRow, 0),
+		GatewayProposal: make([]uiports.UIForYouGatewayProposalRow, 0),
+		NewLogins:       make([]uiports.UIForYouLoginRow, 0),
+		FactorChanges:   make([]uiports.UIForYouFactorChangeRow, 0),
 	}
 	rows, err := r.q(ctx).Query(ctx, forYouSimpleSectionsQuery(), userID)
 	if err != nil {
@@ -132,7 +132,7 @@ func (r *UIRepo) ListForYouSimpleSections(ctx context.Context, userID int64) (po
 	return out, nil
 }
 
-func appendForYouSimpleSectionRow(rows pgx.Rows, out *ports.UIForYouSimpleSections) {
+func appendForYouSimpleSectionRow(rows pgx.Rows, out *uiports.UIForYouSimpleSections) {
 	var (
 		section                   string
 		ord, id, ref1, ref2, ref3 int64
@@ -150,11 +150,11 @@ func appendForYouSimpleSectionRow(rows pgx.Rows, out *ports.UIForYouSimpleSectio
 	}
 	switch section {
 	case "disconnect":
-		out.Disconnections = append(out.Disconnections, ports.UIForYouDisconnectionRow{
+		out.Disconnections = append(out.Disconnections, uiports.UIForYouDisconnectionRow{
 			MachineID: id, Machine: s1, Tool: s2, Since: ts, Reason: s3, Reconnectable: b1,
 		})
 	case "invite":
-		out.PendingInvites = append(out.PendingInvites, ports.UIForYouAgentInviteRow{
+		out.PendingInvites = append(out.PendingInvites, uiports.UIForYouAgentInviteRow{
 			ID: id, ThreadID: ref1, ThreadSubject: s1, TeamID: ref2, TeamName: s2,
 			TargetAgentID: ref3, TargetAgentName: s4, TargetMachineName: s5, TargetSessionID: opt1,
 			RequesterHandle: s6, Reason: s3, CreatedAt: derefTime(ts),
@@ -165,17 +165,17 @@ func appendForYouSimpleSectionRow(rows pgx.Rows, out *ports.UIForYouSimpleSectio
 			v := ref2
 			targetGW = &v
 		}
-		out.GatewayProposal = append(out.GatewayProposal, ports.UIForYouGatewayProposalRow{
+		out.GatewayProposal = append(out.GatewayProposal, uiports.UIForYouGatewayProposalRow{
 			ID: id, ThreadID: ref1, ThreadSubject: s1, Name: s2, DurationH: intVal,
 			IncludeHistory: b1, Permissions: s3, RequesterHandle: s4, CreatedAt: derefTime(ts),
 			Action: s5, TargetGatewayID: targetGW, ReadUpTo: opt1,
 		})
 	case "login":
-		out.NewLogins = append(out.NewLogins, ports.UIForYouLoginRow{
+		out.NewLogins = append(out.NewLogins, uiports.UIForYouLoginRow{
 			ID: id, At: derefTime(ts), OK: b1, IP: s1, Origin: s2, Browser: s3, NewIP: b2, Method: s4,
 		})
 	case "factor":
-		out.FactorChanges = append(out.FactorChanges, ports.UIForYouFactorChangeRow{
+		out.FactorChanges = append(out.FactorChanges, uiports.UIForYouFactorChangeRow{
 			ID: id, At: derefTime(ts), Action: s4, Kind: domain.AuthFactorKind(s5),
 			Label: s6, IP: s1, Origin: s2, Browser: s3,
 		})
@@ -190,8 +190,8 @@ func derefTime(t *time.Time) time.Time {
 }
 
 // ListForYouHandoffMeta returns requester and session metadata keyed by handoff ID.
-func (r *UIRepo) ListForYouHandoffMeta(ctx context.Context, handoffIDs []int64) (map[int64]ports.UIForYouHandoffMetaRow, error) {
-	meta := make(map[int64]ports.UIForYouHandoffMetaRow)
+func (r *UIRepo) ListForYouHandoffMeta(ctx context.Context, handoffIDs []int64) (map[int64]uiports.UIForYouHandoffMetaRow, error) {
+	meta := make(map[int64]uiports.UIForYouHandoffMetaRow)
 	if len(handoffIDs) == 0 {
 		return meta, nil
 	}
@@ -214,7 +214,7 @@ func (r *UIRepo) ListForYouHandoffMeta(ctx context.Context, handoffIDs []int64) 
 	defer rows.Close()
 	for rows.Next() {
 		var id int64
-		var m ports.UIForYouHandoffMetaRow
+		var m uiports.UIForYouHandoffMetaRow
 		if rows.Scan(&id, &m.Requester, &m.PrevName, &m.SuccID, &m.SuccCode, &m.SuccName, &m.DoneAt, &m.AbandonedAt) == nil {
 			meta[id] = m
 		}
@@ -223,7 +223,7 @@ func (r *UIRepo) ListForYouHandoffMeta(ctx context.Context, handoffIDs []int64) 
 }
 
 // ListForYouJoinRequests returns up to 50 unresolved entry requests visible to userID since the given cutoff.
-func (r *UIRepo) ListForYouJoinRequests(ctx context.Context, userID int64, since time.Time) ([]ports.UIForYouJoinRequestRow, error) {
+func (r *UIRepo) ListForYouJoinRequests(ctx context.Context, userID int64, since time.Time) ([]uiports.UIForYouJoinRequestRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT DISTINCT ON (er.thread_id, COALESCE(er.session_id, 0), er.agent_id)
 		       er.id, er.thread_id, t.subject, t.team_id,
@@ -265,9 +265,9 @@ func (r *UIRepo) ListForYouJoinRequests(ctx context.Context, userID int64, since
 	}
 	defer rows.Close()
 
-	var out []ports.UIForYouJoinRequestRow
+	var out []uiports.UIForYouJoinRequestRow
 	for rows.Next() {
-		var row ports.UIForYouJoinRequestRow
+		var row uiports.UIForYouJoinRequestRow
 		if err := rows.Scan(
 			&row.ID, &row.ThreadID, &row.Subject, &row.TeamID, &row.AgentID, &row.AgentName, &row.AgentType,
 			&row.MachineName, &row.OwnerUserID, &row.OwnerName, &row.SessionCode, &row.SessionRole,
@@ -280,7 +280,7 @@ func (r *UIRepo) ListForYouJoinRequests(ctx context.Context, userID int64, since
 }
 
 // ListForYouOpenPermissions returns up to 50 open non-expired permission requests for userID's active sessions.
-func (r *UIRepo) ListForYouOpenPermissions(ctx context.Context, userID int64, now time.Time) ([]ports.UIForYouPermissionRow, error) {
+func (r *UIRepo) ListForYouOpenPermissions(ctx context.Context, userID int64, now time.Time) ([]uiports.UIForYouPermissionRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT pr.id, pr.request_id, pr.session_id, pr.kind, COALESCE(pr.tool, ''),
 		       pr.input, pr.input_truncated, COALESCE(pr.input_sha256, ''),
@@ -304,9 +304,9 @@ func (r *UIRepo) ListForYouOpenPermissions(ctx context.Context, userID int64, no
 	}
 	defer rows.Close()
 
-	var out []ports.UIForYouPermissionRow
+	var out []uiports.UIForYouPermissionRow
 	for rows.Next() {
-		var row ports.UIForYouPermissionRow
+		var row uiports.UIForYouPermissionRow
 		if err := rows.Scan(
 			&row.ID, &row.RequestID, &row.SessionID, &row.Kind, &row.Tool,
 			&row.InputRaw, &row.InputTruncated, &row.InputSHA256,

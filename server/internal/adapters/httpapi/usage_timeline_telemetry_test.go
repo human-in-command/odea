@@ -20,11 +20,11 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 )
 
 type mutableTestClock struct {
@@ -101,7 +101,7 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	projSvc := newTestProjectsService(txMgr, projRepo, clk)
-	uiSvc := app.NewUIService(uiRepo, clk, "test")
+	uiSvc := testui.New(uiRepo, clk, "test")
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral:     eph,

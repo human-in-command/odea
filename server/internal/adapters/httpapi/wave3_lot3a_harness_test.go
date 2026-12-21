@@ -18,7 +18,6 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	orchestrationapp "odea/server/internal/app/orchestration"
@@ -26,6 +25,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 	"odea/server/internal/testworker"
 )
 
@@ -80,7 +80,7 @@ func setupW3Harness(t *testing.T) *w3Harness {
 	workerRepo := postgres.NewWorkerRepo(pool)
 	conductRepo := postgres.NewConductRepo(pool)
 	eph := postgres.NewEphemeralStore(pool, clk)
-	uiSvc := app.NewUIService(postgres.NewUIRepo(pool), clk, "test-w3")
+	uiSvc := testui.New(postgres.NewUIRepo(pool), clk, "test-w3")
 
 	ring, err := domain.NewSecretKeyRing("w3-test", bytes.Repeat([]byte{0x41}, domain.SecretKeySizeBytes))
 	if err != nil {

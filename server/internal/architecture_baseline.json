@@ -1,7 +1,5 @@
 {
-  "app_ports_assertions": {
-    "server/internal/app/ui_service.go": 0
-  },
+  "app_ports_assertions": {},
   "app_ports_assertions_total": 0,
   "connector_pyjson_total": 126,
   "connector_pyjson_uses": {
@@ -165,9 +163,9 @@
     "connector/internal/v3fake/v3fake.go": 9
   },
   "connector_untyped_maps_total": 103,
-  "flat_app_files": 35,
+  "flat_app_files": 0,
   "flat_httpapi_files": 93,
-  "flat_ports_files": 34,
+  "flat_ports_files": 0,
   "forbidden_imports": {},
   "french_identifiers": {
     "connector/cmd/odea/connector_service.go": 0,
@@ -381,16 +379,14 @@
     "server/internal/app/machines/enrollment_service.go": 164,
     "server/internal/app/orchestration/config_drift.go": 122
   },
-  "ports_oversized_interfaces": {
-    "UIRepository": 228
-  },
-  "ports_oversized_interfaces_count": 1,
+  "ports_oversized_interfaces": {},
+  "ports_oversized_interfaces_count": 0,
   "server_regexp_calls": {
     "server/internal/adapters/httpapi/auth/handlers_onboarding.go": 4,
     "server/internal/adapters/httpapi/content/handlers_content_attachments_media.go": 2,
     "server/internal/adapters/httpapi/content/previews.go": 4,
     "server/internal/adapters/httpapi/httpx/metrics_catalog.go": 6,
-    "server/internal/app/ui_invitations.go": 4,
+    "server/internal/app/ui/invitations.go": 4,
     "server/internal/domain/anchors.go": 6,
     "server/internal/domain/command_usage.go": 1,
     "server/internal/domain/conduct.go": 11,

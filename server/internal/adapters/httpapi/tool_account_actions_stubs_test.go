@@ -5,12 +5,12 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 var (
-	_ ports.ToolAccountActionsRepository = (*fakeUIRepo)(nil)
-	_ ports.ToolAccountActionsRepository = (*stubUIRepo)(nil)
+	_ uiports.ToolAccountActionsRepository = (*fakeUIRepo)(nil)
+	_ uiports.ToolAccountActionsRepository = (*stubUIRepo)(nil)
 )
 
 func (s *stubUIRepo) GetToolAccountKeyAndProvider(context.Context, int64, int64) (string, string, error) {
@@ -21,7 +21,7 @@ func (s *stubUIRepo) GetToolAccountProvider(context.Context, int64, int64) (stri
 	return "", nil
 }
 
-func (s *stubUIRepo) AttachToolAccountAlias(context.Context, ports.AttachToolAccountParams) (string, error) {
+func (s *stubUIRepo) AttachToolAccountAlias(context.Context, uiports.AttachToolAccountParams) (string, error) {
 	return "ui", nil
 }
 
@@ -49,10 +49,10 @@ func (s *stubUIRepo) UpdateToolAccountPreferredTool(context.Context, int64, int6
 	return nil
 }
 
-func (s *stubUIRepo) SetToolAccountBillingTier(context.Context, ports.SetToolAccountBillingTierParams) (ports.SetToolAccountBillingTierResult, error) {
-	return ports.SetToolAccountBillingTierResult{}, nil
+func (s *stubUIRepo) SetToolAccountBillingTier(context.Context, uiports.SetToolAccountBillingTierParams) (uiports.SetToolAccountBillingTierResult, error) {
+	return uiports.SetToolAccountBillingTierResult{}, nil
 }
 
-func (s *stubUIRepo) SetProviderSuspendedChoice(context.Context, ports.SetProviderSuspendedParams) error {
+func (s *stubUIRepo) SetProviderSuspendedChoice(context.Context, uiports.SetProviderSuspendedParams) error {
 	return nil
 }

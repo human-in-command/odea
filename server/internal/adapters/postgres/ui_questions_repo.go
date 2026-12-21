@@ -9,15 +9,18 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIQuestionsRepository = (*UIRepo)(nil)
+var (
+	_ uiports.UIQuestionsRepository      = (*UIRepo)(nil)
+	_ uiports.QuestionReminderRepository = (*UIRepo)(nil)
+)
 
 // GetUIQuestionForAction loads a visible question message and its parent thread
 // metadata for answer/close validation.
-func (r *UIRepo) GetUIQuestionForAction(ctx context.Context, userID, requestID int64) (ports.UIQuestionActionRow, error) {
-	var row ports.UIQuestionActionRow
+func (r *UIRepo) GetUIQuestionForAction(ctx context.Context, userID, requestID int64) (uiports.UIQuestionActionRow, error) {
+	var row uiports.UIQuestionActionRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT m.thread_id, t.state, t.owner_user_id, t.team_id,
 		       m.kind, m.answered_at, m.withdrawn_at, m.options
@@ -39,9 +42,9 @@ func (r *UIRepo) GetUIQuestionForAction(ctx context.Context, userID, requestID i
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIQuestionActionRow{}, domain.ErrNotFound
+			return uiports.UIQuestionActionRow{}, domain.ErrNotFound
 		}
-		return ports.UIQuestionActionRow{}, fmt.Errorf("get ui question %d: %w", requestID, err)
+		return uiports.UIQuestionActionRow{}, fmt.Errorf("get ui question %d: %w", requestID, err)
 	}
 	return row, nil
 }
@@ -75,7 +78,7 @@ func (r *UIRepo) ResolveHumanRecipientForRequest(ctx context.Context, userID, re
 
 // AnswerUIQuestionTx atomically marks a question answered, resolves the human's
 // request status, inserts the reply message, and updates thread activity.
-func (r *UIRepo) AnswerUIQuestionTx(ctx context.Context, params ports.AnswerUIQuestionTxParams) (int64, bool, error) {
+func (r *UIRepo) AnswerUIQuestionTx(ctx context.Context, params uiports.AnswerUIQuestionTxParams) (int64, bool, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return 0, false, fmt.Errorf("begin answer ui question tx: %w", err)
@@ -128,7 +131,7 @@ func (r *UIRepo) AnswerUIQuestionTx(ctx context.Context, params ports.AnswerUIQu
 
 // CloseUIQuestionTx atomically withdraws a question, resolves the human's
 // request status, inserts a question_closed system message, and updates thread activity.
-func (r *UIRepo) CloseUIQuestionTx(ctx context.Context, params ports.CloseUIQuestionTxParams) (int64, bool, error) {
+func (r *UIRepo) CloseUIQuestionTx(ctx context.Context, params uiports.CloseUIQuestionTxParams) (int64, bool, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return 0, false, fmt.Errorf("begin close ui question tx: %w", err)
@@ -180,8 +183,8 @@ func (r *UIRepo) CloseUIQuestionTx(ctx context.Context, params ports.CloseUIQues
 }
 
 // GetUIAnnouncementActionTarget loads the team and thread metadata for an announcement request.
-func (r *UIRepo) GetUIAnnouncementActionTarget(ctx context.Context, requestID int64) (ports.UIAnnouncementActionTarget, error) {
-	var target ports.UIAnnouncementActionTarget
+func (r *UIRepo) GetUIAnnouncementActionTarget(ctx context.Context, requestID int64) (uiports.UIAnnouncementActionTarget, error) {
+	var target uiports.UIAnnouncementActionTarget
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT a.team_id, m.thread_id, t.owner_user_id
 		FROM announcements a
@@ -191,9 +194,9 @@ func (r *UIRepo) GetUIAnnouncementActionTarget(ctx context.Context, requestID in
 	`, requestID).Scan(&target.TeamID, &target.ThreadID, &target.OwnerUserID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIAnnouncementActionTarget{}, domain.ErrNotFound
+			return uiports.UIAnnouncementActionTarget{}, domain.ErrNotFound
 		}
-		return ports.UIAnnouncementActionTarget{}, fmt.Errorf("lookup announcement %d: %w", requestID, err)
+		return uiports.UIAnnouncementActionTarget{}, fmt.Errorf("lookup announcement %d: %w", requestID, err)
 	}
 	return target, nil
 }
@@ -241,7 +244,7 @@ func (r *UIRepo) ReleaseUIAnnouncement(ctx context.Context, requestID, agentID i
 
 // SetQuestionReminderTx upserts the person's reminder on a question and writes one
 // plain system line in the thread (kind 'system': never delivered to agents).
-func (r *UIRepo) SetQuestionReminderTx(ctx context.Context, p ports.SetQuestionReminderParams) (int64, error) {
+func (r *UIRepo) SetQuestionReminderTx(ctx context.Context, p uiports.SetQuestionReminderParams) (int64, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("begin set question reminder tx: %w", err)

@@ -7,7 +7,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // forYouQuestionJSON is a question waiting for the human in For You. Fields
@@ -40,7 +40,7 @@ type forYouQuestionJSON struct {
 func (q *forYouQuestionJSON) SpacedThreadID() int64 { return q.ThreadID }
 
 // forYouQuestions lists the pending requests as For You questions.
-func forYouQuestions(pending []ports.UIPendingRequest, now time.Time) []forYouQuestionJSON {
+func forYouQuestions(pending []uiports.UIPendingRequest, now time.Time) []forYouQuestionJSON {
 	out := make([]forYouQuestionJSON, 0, len(pending))
 	for _, q := range pending {
 		out = append(out, forYouQuestionOf(q, now))
@@ -48,7 +48,7 @@ func forYouQuestions(pending []ports.UIPendingRequest, now time.Time) []forYouQu
 	return out
 }
 
-func forYouQuestionOf(q ports.UIPendingRequest, now time.Time) forYouQuestionJSON {
+func forYouQuestionOf(q uiports.UIPendingRequest, now time.Time) forYouQuestionJSON {
 	opts := httpx.CanonicalRawJSON(q.Options)
 	content := strings.TrimSpace(q.Content)
 	if content == "" {

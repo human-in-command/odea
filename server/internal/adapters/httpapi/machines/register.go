@@ -11,6 +11,12 @@ import (
 	"odea/server/internal/ports"
 )
 
+// AccountMarks is what an owner declares for one of their tool accounts.
+type AccountMarks struct {
+	ZDR        domain.ZDRMark
+	Supervised bool
+}
+
 // Deps groups the dependencies required by the machines and enrollment HTTP handlers.
 type Deps struct {
 	Clock              ports.Clock
@@ -23,7 +29,7 @@ type Deps struct {
 	Reads              *httpx.ReadModel
 	RateLimiter        *httpx.IPRateLimiter
 	PublishedPublicKey func() string
-	LoadAccountMarks   func(ctx context.Context, ownerUserID int64, all bool) (map[int64]ports.AccountMarks, error)
+	LoadAccountMarks   func(ctx context.Context, ownerUserID int64, all bool) (map[int64]AccountMarks, error)
 	LoadProjectIndex   func(ctx context.Context, userID int64) *domain.ProjectIndex
 	LoadSessionSpaces  func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
 	HasOrchestration   bool

@@ -1,0 +1,130 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
+)
+
+type stubUIThreadContextRepo struct {
+	uiports.UIProjectIndexRepository
+	index           *domain.ProjectIndex
+	threadRows      []uiports.ThreadSessionProjectRow
+	threadRowsErr   error
+	awaitingIDs     []int64
+	awaitingErr     error
+	wakeupIDs       []int64
+	wakeupErr       error
+	spaceExists     bool
+	spaceExistsErr  error
+	overviewRows    []uiports.SessionProjectRow
+	overviewRowsErr error
+}
+
+func (s *stubUIThreadContextRepo) LoadProjectIndex(context.Context, int64) *domain.ProjectIndex {
+	if s.index != nil {
+		return s.index
+	}
+	return domain.NewProjectIndex(nil, nil, nil, nil)
+}
+func (s *stubUIThreadContextRepo) ListThreadSessionProjectRows(context.Context, []int64) ([]uiports.ThreadSessionProjectRow, error) {
+	return s.threadRows, s.threadRowsErr
+}
+func (s *stubUIThreadContextRepo) ListThreadsAwaitingUser(context.Context, []int64, int64) ([]int64, error) {
+	return s.awaitingIDs, s.awaitingErr
+}
+func (s *stubUIThreadContextRepo) ListThreadsWithUserWakeup(context.Context, []int64, int64) ([]int64, error) {
+	return s.wakeupIDs, s.wakeupErr
+}
+func (s *stubUIThreadContextRepo) UserSpaceExists(context.Context, int64, string) (bool, error) {
+	return s.spaceExists, s.spaceExistsErr
+}
+func (s *stubUIThreadContextRepo) ListOverviewSessionProjectRows(context.Context, []int64) ([]uiports.SessionProjectRow, error) {
+	return s.overviewRows, s.overviewRowsErr
+}
+
+func TestUIThreadContextLoadAndOverviewSpaces(t *testing.T) {
+	workID := int64(11)
+	persoID := int64(12)
+	idx := domain.NewProjectIndex([]domain.ProjectIndexRepo{
+		{ID: workID, CanonicalKey: "work-repo", DisplayName: "work-repo", Spaces: []string{"work"}},
+		{ID: persoID, CanonicalKey: "perso-repo", DisplayName: "perso-repo", Spaces: []string{"personal"}},
+	}, nil, nil, nil)
+
+	repo := &stubUIThreadContextRepo{
+		index: idx,
+		threadRows: []uiports.ThreadSessionProjectRow{
+			// Thread 10: active non-human session on own machine overrides ended history.
+			{ThreadID: 10, IsCurrent: false, IsHuman: false, Input: domain.SessionProjectInput{RepositoryID: &persoID}, MachineOwner: 7},
+			{ThreadID: 10, IsCurrent: true, IsHuman: false, Input: domain.SessionProjectInput{RepositoryID: &workID}, MachineOwner: 7},
+			// Thread 20: active human session does not set hasCurrent; historical non-human sessions decide.
+			{ThreadID: 20, IsCurrent: true, IsHuman: true, Input: domain.SessionProjectInput{}, MachineOwner: 7},
+			{ThreadID: 20, IsCurrent: false, IsHuman: false, Input: domain.SessionProjectInput{RepositoryID: &workID}, MachineOwner: 7},
+			{ThreadID: 20, IsCurrent: false, IsHuman: false, Input: domain.SessionProjectInput{RepositoryID: &persoID}, MachineOwner: 7},
+			// Thread 30: foreign machine unlinked session is ignored even if agent_repo matches.
+			{ThreadID: 30, IsCurrent: true, IsHuman: false, Input: domain.SessionProjectInput{AgentRepo: "work-repo"}, MachineOwner: 9},
+		},
+		awaitingIDs: []int64{20},
+		wakeupIDs:   []int64{30},
+		overviewRows: []uiports.SessionProjectRow{
+			{SessionID: 100, Input: domain.SessionProjectInput{RepositoryID: &workID}, MachineOwner: 7},
+			{SessionID: 101, Input: domain.SessionProjectInput{AgentRepo: "work-repo"}, MachineOwner: 9},
+		},
+	}
+
+	svc := NewService(Stores{ThreadContext: repo, ProjectIndex: repo}, ports.NewFakeClock(time.Unix(0, 0)), "test")
+	contexts := svc.LoadThreadContexts(context.Background(), 7, []int64{10, 20, 30})
+	if len(contexts) != 3 {
+		t.Fatalf("len(contexts) = %d, want 3", len(contexts))
+	}
+	if got := contexts[10]; len(got.Spaces.Keys) != 1 || got.Spaces.Keys[0] != "work" || got.AwaitsMe || got.MyWakeup {
+		t.Fatalf("thread 10 context = %+v, want spaces=[work]", got)
+	}
+	if got := contexts[20]; len(got.Spaces.Keys) != 2 || !got.AwaitsMe || got.MyWakeup {
+		t.Fatalf("thread 20 context = %+v, want 2 spaces and awaitsMe=true", got)
+	}
+	if got := contexts[30]; len(got.Spaces.Keys) != 0 || len(got.Projects) != 0 || got.AwaitsMe || !got.MyWakeup {
+		t.Fatalf("thread 30 context = %+v, want empty spaces and myWakeup=true", got)
+	}
+
+	spaces := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{100, 101})
+	if set, ok := spaces[100]; !ok || len(set.Keys) != 1 || set.Keys[0] != "work" {
+		t.Fatalf("session 100 spaces = %+v (present=%v), want [work]", set, ok)
+	}
+	if _, ok := spaces[101]; ok {
+		t.Fatalf("foreign unlinked session 101 classified: %+v", spaces[101])
+	}
+}
+
+func TestUIThreadContextBestEffortOnErrorsAndSpaceExists(t *testing.T) {
+	boom := errors.New("db unavailable")
+	repo := &stubUIThreadContextRepo{
+		threadRowsErr:   boom,
+		awaitingErr:     boom,
+		wakeupErr:       boom,
+		overviewRowsErr: boom,
+		spaceExists:     true,
+	}
+	svc := NewService(Stores{ThreadContext: repo, ProjectIndex: repo}, ports.NewFakeClock(time.Unix(0, 0)), "test")
+
+	contexts := svc.LoadThreadContexts(context.Background(), 7, []int64{1})
+	if len(contexts) != 1 || contexts[1].AwaitsMe || contexts[1].MyWakeup || len(contexts[1].Spaces.Keys) != 0 {
+		t.Fatalf("expected empty best-effort context on repo errors, got %+v", contexts)
+	}
+	if spaces := svc.LoadOverviewSessionSpaces(context.Background(), 7, []int64{1}); len(spaces) != 0 {
+		t.Fatalf("expected empty session spaces on repo error, got %+v", spaces)
+	}
+	ok, err := svc.UserSpaceExists(context.Background(), 7, "work")
+	if err != nil || !ok {
+		t.Fatalf("UserSpaceExists = (%v, %v), want (true, nil)", ok, err)
+	}
+	repo.spaceExistsErr = boom
+	if _, err := svc.UserSpaceExists(context.Background(), 7, "work"); !errors.Is(err, boom) {
+		t.Fatalf("UserSpaceExists error = %v, want %v", err, boom)
+	}
+}

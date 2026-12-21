@@ -6,7 +6,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
 // forYouJoinRequestJSON is an unresolved entry request shown in For You.
@@ -63,7 +63,7 @@ func (rt *Router) loadForYouJoinRequests(ctx context.Context, userID int64, now 
 
 func buildForYouJoinRequest(
 	userID int64,
-	r ports.UIForYouJoinRequestRow,
+	r uiports.UIForYouJoinRequestRow,
 	pubNames map[int64]domain.PublicAgentName,
 	availByTeam map[int64]map[int64]string,
 ) forYouJoinRequestJSON {

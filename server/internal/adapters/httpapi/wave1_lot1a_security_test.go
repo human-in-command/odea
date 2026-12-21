@@ -16,11 +16,11 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
+	"odea/server/internal/testui"
 	"odea/shared/apiv3"
 )
 
@@ -89,7 +89,7 @@ func setupLot1APGHarness(t *testing.T) *lot1aPGHarness {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
-		UI:            app.NewUIService(postgres.NewUIRepo(pool), clk, "test-lot1a"),
+		UI:            testui.New(postgres.NewUIRepo(pool), clk, "test-lot1a"),
 		EventBus:      bus,
 		Ephemeral:     eph,
 	})

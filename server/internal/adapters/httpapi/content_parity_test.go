@@ -26,10 +26,10 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
+	"odea/server/internal/testui"
 )
 
 func TestDeckChoiceUnmarshalLegacyAndCanonical(t *testing.T) {
@@ -382,7 +382,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 			DBReady:   true,
 			Content:   contentSvc,
 			Messaging: msgSvc,
-			UI:        app.NewUIService(postgres.NewUIRepo(pool), clk, "test"),
+			UI:        testui.New(postgres.NewUIRepo(pool), clk, "test"),
 			EventBus:  bus,
 			Clock:     clk,
 			Logger:    slog.New(slog.NewTextHandler(&logBuf, nil)),

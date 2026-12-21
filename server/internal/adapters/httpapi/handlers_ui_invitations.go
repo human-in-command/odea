@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -128,7 +128,7 @@ func (rt *Router) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	res, err := rt.deps.UI.AcceptInvitation(r.Context(), app.UIAcceptInvitationInput{
+	res, err := rt.deps.UI.AcceptInvitation(r.Context(), uiapp.UIAcceptInvitationInput{
 		Code:          body.Code,
 		AsCurrentUser: body.AsCurrentUser,
 		CurrentUserID: currentUserID,

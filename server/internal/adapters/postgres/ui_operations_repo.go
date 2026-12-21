@@ -9,12 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIOperationsRepository = (*UIRepo)(nil)
+var _ uiports.UIOperationsRepository = (*UIRepo)(nil)
 
-func (r *UIRepo) ListOpenThreadPermissions(ctx context.Context, threadID, ownerUserID int64, now time.Time) ([]ports.ThreadPermissionRow, error) {
+func (r *UIRepo) ListOpenThreadPermissions(ctx context.Context, threadID, ownerUserID int64, now time.Time) ([]uiports.ThreadPermissionRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT pr.id, pr.request_id, pr.session_id, pr.kind, COALESCE(pr.tool, ''),
 		       pr.input, pr.input_truncated, COALESCE(pr.input_sha256, ''),
@@ -43,9 +43,9 @@ func (r *UIRepo) ListOpenThreadPermissions(ctx context.Context, threadID, ownerU
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadPermissionRow
+	var out []uiports.ThreadPermissionRow
 	for rows.Next() {
-		var row ports.ThreadPermissionRow
+		var row uiports.ThreadPermissionRow
 		if err := rows.Scan(
 			&row.ID, &row.RequestID, &row.SessionID, &row.Kind, &row.Tool,
 			&row.InputRaw, &row.InputTruncated, &row.InputSHA256,
@@ -130,7 +130,7 @@ func (r *UIRepo) OwnedActiveMachineExists(ctx context.Context, machineID, ownerU
 	return owned, nil
 }
 
-func (r *UIRepo) CreateReconnectStream(ctx context.Context, params ports.CreateReconnectStreamParams) error {
+func (r *UIRepo) CreateReconnectStream(ctx context.Context, params uiports.CreateReconnectStreamParams) error {
 	_, err := r.q(ctx).Exec(ctx, `
 		INSERT INTO reconnect_streams (id, owner_user_id, machine_id, card_id, tool, step, created_at, updated_at, expires_at)
 		VALUES ($1, $2, $3, $4, $5, 'request', $6, $6, $7)
@@ -141,8 +141,8 @@ func (r *UIRepo) CreateReconnectStream(ctx context.Context, params ports.CreateR
 	return nil
 }
 
-func (r *UIRepo) GetReconnectStream(ctx context.Context, streamID string, ownerUserID int64) (ports.ReconnectStreamView, error) {
-	out := ports.ReconnectStreamView{ID: streamID}
+func (r *UIRepo) GetReconnectStream(ctx context.Context, streamID string, ownerUserID int64) (uiports.ReconnectStreamView, error) {
+	out := uiports.ReconnectStreamView{ID: streamID}
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT tool, step, url, user_code, awaiting_code, message, expires_at
 		FROM reconnect_streams
@@ -152,16 +152,16 @@ func (r *UIRepo) GetReconnectStream(ctx context.Context, streamID string, ownerU
 		&out.AwaitingCode, &out.Message, &out.ExpiresAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ports.ReconnectStreamView{}, domain.ErrNotFound
+		return uiports.ReconnectStreamView{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return ports.ReconnectStreamView{}, fmt.Errorf("get reconnect %q: %w", streamID, err)
+		return uiports.ReconnectStreamView{}, fmt.Errorf("get reconnect %q: %w", streamID, err)
 	}
 	return out, nil
 }
 
-func (r *UIRepo) GetSessionForCompact(ctx context.Context, sessionID int64) (ports.CompactSessionRow, error) {
-	var row ports.CompactSessionRow
+func (r *UIRepo) GetSessionForCompact(ctx context.Context, sessionID int64) (uiports.CompactSessionRow, error) {
+	var row uiports.CompactSessionRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT s.code, s.role, a.name, m.id, COALESCE(m.owner_user_id, 0), s.ended_at,
 		       sm.context_used, sm.context_max
@@ -175,16 +175,16 @@ func (r *UIRepo) GetSessionForCompact(ctx context.Context, sessionID int64) (por
 		&row.OwnerUserID, &row.EndedAt, &row.ContextUsed, &row.ContextMax,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ports.CompactSessionRow{}, domain.ErrNotFound
+		return uiports.CompactSessionRow{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return ports.CompactSessionRow{}, fmt.Errorf("load session for compact %d: %w", sessionID, err)
+		return uiports.CompactSessionRow{}, fmt.Errorf("load session for compact %d: %w", sessionID, err)
 	}
 	return row, nil
 }
 
-func (r *UIRepo) FindOpenCompactAction(ctx context.Context, sessionID int64) (*ports.CompactActionRow, error) {
-	var row ports.CompactActionRow
+func (r *UIRepo) FindOpenCompactAction(ctx context.Context, sessionID int64) (*uiports.CompactActionRow, error) {
+	var row uiports.CompactActionRow
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT id, type, state, requested_at, parameters
 		FROM actions
@@ -203,7 +203,7 @@ func (r *UIRepo) FindOpenCompactAction(ctx context.Context, sessionID int64) (*p
 	return &row, nil
 }
 
-func (r *UIRepo) CreateCompactAction(ctx context.Context, params ports.CreateCompactActionParams) (int64, error) {
+func (r *UIRepo) CreateCompactAction(ctx context.Context, params uiports.CreateCompactActionParams) (int64, error) {
 	var actID int64
 	err := r.q(ctx).QueryRow(ctx, `
 		INSERT INTO actions (

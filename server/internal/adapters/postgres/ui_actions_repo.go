@@ -9,13 +9,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	uiports "odea/server/internal/ports/ui"
 )
 
-var _ ports.UIActionsRepository = (*UIRepo)(nil)
+var _ uiports.UIActionsRepository = (*UIRepo)(nil)
 
 // GetUIActionForClose loads the action type and current state for an action owned by ownerUserID.
-func (r *UIRepo) GetUIActionForClose(ctx context.Context, actionID, ownerUserID int64) (ports.UIActionCloseTarget, error) {
+func (r *UIRepo) GetUIActionForClose(ctx context.Context, actionID, ownerUserID int64) (uiports.UIActionCloseTarget, error) {
 	var (
 		actionType   string
 		currentState string
@@ -30,11 +30,11 @@ func (r *UIRepo) GetUIActionForClose(ctx context.Context, actionID, ownerUserID 
 	`, actionID, ownerUserID).Scan(&actionType, &currentState)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.UIActionCloseTarget{}, domain.ErrNotFound
+			return uiports.UIActionCloseTarget{}, domain.ErrNotFound
 		}
-		return ports.UIActionCloseTarget{}, fmt.Errorf("load action %d: %w", actionID, err)
+		return uiports.UIActionCloseTarget{}, fmt.Errorf("load action %d: %w", actionID, err)
 	}
-	return ports.UIActionCloseTarget{
+	return uiports.UIActionCloseTarget{
 		Type:  actionType,
 		State: domain.ActionState(currentState),
 	}, nil
@@ -70,7 +70,7 @@ func (r *UIRepo) CloseUIAction(ctx context.Context, actionID int64, state domain
 }
 
 // ListOpenPermissionWaitCards returns the open permission wait cards (seen or not) of ownerUserID's live sessions.
-func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) ([]ports.PermissionWaitCard, error) {
+func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) ([]uiports.PermissionWaitCard, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT x.id, s.id, COALESCE(x.parameters->>'depuis', ''),
 		       COALESCE(x.parameters->>'tool', ''), COALESCE(x.parameters->>'description', ''),
@@ -89,9 +89,9 @@ func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID in
 		return nil, fmt.Errorf("list open permission wait cards: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.PermissionWaitCard
+	var out []uiports.PermissionWaitCard
 	for rows.Next() {
-		var c ports.PermissionWaitCard
+		var c uiports.PermissionWaitCard
 		if err := rows.Scan(&c.ID, &c.SessionID, &c.Key, &c.Tool, &c.Description, &c.Seen, &c.RequestedAt,
 			&c.Handle, &c.AgentType, &c.Repo, &c.Machine, &c.SessionCode, &c.SessionRole); err != nil {
 			return out, fmt.Errorf("scan permission wait card: %w", err)
@@ -102,7 +102,7 @@ func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID in
 }
 
 // ListOwnedThreadOpenSessionsForPermissionWaits lists open sessions owned by ownerUserID that participate in threadID.
-func (r *UIRepo) ListOwnedThreadOpenSessionsForPermissionWaits(ctx context.Context, threadID, ownerUserID int64) ([]ports.PermissionWaitCard, error) {
+func (r *UIRepo) ListOwnedThreadOpenSessionsForPermissionWaits(ctx context.Context, threadID, ownerUserID int64) ([]uiports.PermissionWaitCard, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.id, a.name || '@' || m.name, COALESCE(a.agent_type, ''), COALESCE(a.repo, ''), m.name,
 		       s.code, COALESCE(s.role, '')
@@ -120,9 +120,9 @@ func (r *UIRepo) ListOwnedThreadOpenSessionsForPermissionWaits(ctx context.Conte
 		return nil, fmt.Errorf("list thread open sessions for permission waits: %w", err)
 	}
 	defer rows.Close()
-	var out []ports.PermissionWaitCard
+	var out []uiports.PermissionWaitCard
 	for rows.Next() {
-		var c ports.PermissionWaitCard
+		var c uiports.PermissionWaitCard
 		if err := rows.Scan(&c.SessionID, &c.Handle, &c.AgentType, &c.Repo, &c.Machine, &c.SessionCode, &c.SessionRole); err == nil {
 			out = append(out, c)
 		}
