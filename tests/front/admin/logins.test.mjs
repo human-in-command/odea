@@ -3,25 +3,25 @@
 // (logins-pure.js — no import, neither DOM nor network).
 //
 // COMMAND (from the repository root):
-//   node tests/front/connexions.test.mjs
+//   node tests/front/admin/logins.test.mjs
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../web/js/admin/logins-pure.js', import.meta.url));
+  '../../../web/js/admin/logins-pure.js', import.meta.url));
 let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+try { P = await import(chemin); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
   n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+  try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
 }
 
 // -- the code rule (the same as domain/connexion.code_conforme) ------------------------------
 
-cas('code : 8 caractères au moins, texte libre, bords retirés', () => {
+cas('code: at least 8 characters, free text, trimmed', () => {
   for (const ok of ['12345678', 'abcdefgh', 'Mot de passe !', 'été 2026', 'x'.repeat(128)]) {
     assert.equal(P.codeMatches(ok), true, ok);
   }
@@ -30,7 +30,7 @@ cas('code : 8 caractères au moins, texte libre, bords retirés', () => {
   }
 });
 
-cas('code : accents composés comptés une fois (NFC)', () => {
+cas('code: composed accents counted once (NFC)', () => {
   assert.equal(P.codeMatches('e\u0301te\u0301 2026'), true);   // "été 2026": 8 characters
   // 9 code points typed, 7 characters once composed: refused
   assert.equal(P.codeMatches('e\u0301te\u0301 202'), false);
@@ -38,7 +38,7 @@ cas('code : accents composés comptés une fois (NFC)', () => {
 
 // -- the summarized browser -------------------------------------------------------------------
 
-cas('navigateur : nom et système, sinon le texte brut tronqué', () => {
+cas('browser: name and OS, otherwise truncated raw text', () => {
   assert.equal(P.browserSummary('Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0'),
     'Firefox 131 · Linux');
   assert.equal(P.browserSummary('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'),
@@ -56,7 +56,7 @@ cas('navigateur : nom et système, sinon le texte brut tronqué', () => {
 
 // -- a log line --------------------------------------------------------------------------------
 
-cas('ligne : réussie, échouée, IP nouvelle, compte inconnu', () => {
+cas('line: succeeded, failed, new IP, unknown account', () => {
   const base = { id: 1, at: '2026-10-08T18:00:00.000000Z', ok: true, ip: '82.64.10.1', origin: 'public',
     browser: 'curl/8.5.0', new_ip: false, login: 'emma', display_name: 'Emma' };
   assert.deepEqual(P.loginLine(base), {
@@ -70,10 +70,10 @@ cas('ligne : réussie, échouée, IP nouvelle, compte inconnu', () => {
   assert.equal(P.loginLine({ ...base, new_ip: true }).nouvelle, true);
 });
 
-cas('alerte : le texte de « Pour toi »', () => {
+cas('alert: the "For you" text', () => {
   assert.equal(P.alertText({ ip: '82.64.10.1', origin: 'public', browser: 'curl/8.5.0' }),
     'Connexion depuis une adresse jamais vue : 82.64.10.1 (Internet), curl/8.5.0.');
 });
 
-console.log(`${n - echecs}/${n} cas`);
+console.log(`${n - echecs}/${n} cases`);
 process.exit(echecs ? 1 : 0);

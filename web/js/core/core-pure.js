@@ -13,7 +13,7 @@
  *
  * Pure logic, no imports: `fetch`, recognizing unavailability and waiting for resumption are
  * injected, since Odea's DOM does not exist here. Unit tests in
- * tests/front/lot-e-60.test.mjs and lot-c-60.test.mjs.
+ * tests/front/core/etag-revalidation-and-clock.test.mjs.
  */
 
 /**

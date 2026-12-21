@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-const JS = fileURLToPath(new URL('../../web/js/', import.meta.url));
+const JS = fileURLToPath(new URL('../../../web/js/', import.meta.url));
 
 /** The arguments of a call, from just after its opening parenthesis. */
 function callArguments(src, from) {

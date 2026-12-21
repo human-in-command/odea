@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const DIR = fileURLToPath(new URL('../../connector/internal/installation/', import.meta.url));
+const DIR = fileURLToPath(new URL('../../../connector/internal/installation/', import.meta.url));
 await import(DIR + 'page/texts.js');
 const L = globalThis.AgoraTexts;
 

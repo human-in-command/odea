@@ -1,4 +1,4 @@
-// #943 follow-up — the arrival and departure lines read to the end: the reason is the point of
+// Arrival and departure lines read to the end: the reason is the point of
 // the line, so the sentence wraps instead of being cut. Every other event keeps one row with an
 // ellipsis. Pure: the stylesheet only, no browser.
 import test from 'node:test';
@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const TM = fs.readFileSync(path.join(ROOT, 'web/css/thread-messages.css'), 'utf8');
 
 test('an arrival or a departure wraps, so the reason is readable whole', () => {

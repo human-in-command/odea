@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G5, countCrossings, layoutG5, layoutG5Once } from '../../../web/js/network/network-g5-pure.js';
-import { CONFIGS, scene } from '../helpers-g5-scenes.mjs';
+import { CONFIGS, scene } from './network-g5-scenes.mjs';
 
 const SEEDS = [0, 100, 200];
 const windows = [];

@@ -3,16 +3,16 @@
 // Neither DOM nor network.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/backtick-object-links.test.mjs
+//   node --test tests/front/messages/backtick-object-links.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const R = await import(fileURLToPath(new URL('../../web/js/core/refs-pure.js', import.meta.url)));
-const M = await import(fileURLToPath(new URL('../../web/js/composer/markdown-pure.js', import.meta.url)));
-const I = await import(fileURLToPath(new URL('../../web/js/i18n/i18n-pure.js', import.meta.url)));
+const R = await import(fileURLToPath(new URL('../../../web/js/core/refs-pure.js', import.meta.url)));
+const M = await import(fileURLToPath(new URL('../../../web/js/composer/markdown-pure.js', import.meta.url)));
+const I = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
 
 const NOW = new Date(2026, 11, 8, 21, 30, 0);
 const SAME_DAY = new Date(2026, 11, 8, 14, 5, 0).toISOString();
@@ -199,7 +199,7 @@ test('fenced code blocks stay literal fence chunks and never enter inline link p
 });
 
 test('messages.js wires resolveInlineCodeRef for inline backticks, parseMarkdownChunks for fences, and renderText for .md attachments', () => {
-  const src = ['../../web/js/messages/messages.js', '../../web/js/messages/messages-markdown.js']
+  const src = ['../../../web/js/messages/messages.js', '../../../web/js/messages/messages-markdown.js']
     .map((rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')).join('\n');
   assert.match(src, /import\s*\{[^}]*\bresolveInlineCodeRef\b[^}]*\}\s*from\s*'\.\.\/core\/refs-pure\.js'/);
   assert.match(src, /import\s*\{[^}]*\bparseMarkdownChunks\b[^}]*\}\s*from\s*'\.\.\/composer\/markdown-pure\.js'/);

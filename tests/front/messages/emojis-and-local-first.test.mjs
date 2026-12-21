@@ -7,13 +7,13 @@ import {
   insertAtCursor,
   QUICK_SET,
   canReact,
-} from '../../web/js/messages/reactions-pure.js';
+} from '../../../web/js/messages/reactions-pure.js';
 import {
   classifyPollMessages,
   createLocalMessage,
-} from '../../web/js/composer/shortcuts-pure.js';
+} from '../../../web/js/composer/shortcuts-pure.js';
 
-test('JEU_RAPIDE inclut 😘, 😂 et 🔥, recherche bisou et accepte tout émoji Unicode collé', () => {
+test('QUICK_SET includes 😘, 😂 and 🔥, searches bisou and accepts any pasted Unicode emoji', () => {
   const rapides = QUICK_SET.map(([e]) => e);
   assert.ok(rapides.includes('😘'));
   assert.ok(rapides.includes('😂'));
@@ -40,7 +40,7 @@ test('JEU_RAPIDE inclut 😘, 😂 et 🔥, recherche bisou et accepte tout émo
   assert.equal(filterEmojis('zzzinexistantzzz').length, 0);
 });
 
-test('insererAuCurseur insère proprement au milieu ou remplace la sélection', () => {
+test('insertAtCursor inserts cleanly in the middle or replaces the selection', () => {
   const r1 = insertAtCursor('Salut monde', 6, 6, '😂 ');
   assert.equal(r1.valeur, 'Salut 😂 monde');
   assert.equal(r1.curseur, 9);
@@ -50,7 +50,7 @@ test('insererAuCurseur insère proprement au milieu ou remplace la sélection', 
   assert.equal(r2.curseur, 7);
 });
 
-test('creerMessageLocal génère une bulle non réagissable pendant le vol', () => {
+test('createLocalMessage builds a non-reactable bubble while in flight', () => {
   const m = createLocalMessage({
     localKey: 'local-1',
     threadId: 42,
@@ -62,7 +62,7 @@ test('creerMessageLocal génère une bulle non réagissable pendant le vol', () 
   assert.equal(canReact(m), false);
 });
 
-test('classerMessagesPoll évite tout doublon quand un message local-first a déjà reçu son id', () => {
+test('classifyPollMessages avoids duplicates once a local-first message has its id', () => {
   // Nominal case: the POST has already put #102 in the DOM while an agent wrote #101.
   // The next poll (?after=100) returns [#101, #102]:
   // - #101 is added as new;

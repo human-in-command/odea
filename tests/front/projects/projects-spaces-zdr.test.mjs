@@ -1,6 +1,6 @@
 // Wave 3b: the unused "Default" space is hidden, and project spaces are visually
 // separated from ZDR/compliance marks on the Projects screen.
-// COMMAND: node --test tests/front/projects-spaces-zdr.test.mjs
+// COMMAND: node --test tests/front/projects/projects-spaces-zdr.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -9,11 +9,11 @@ import {
   spacePills,
   spaceChoices,
   nextProjectSpaces,
-} from '../../web/js/core/context-filter-pure.js';
+} from '../../../web/js/core/context-filter-pure.js';
 
-const REPOS_JS = readFileSync(new URL('../../web/js/projects/repositories.js', import.meta.url), 'utf8');
-const REPOS_CSS = readFileSync(new URL('../../web/css/repositories.css', import.meta.url), 'utf8');
-const PURE_JS = readFileSync(new URL('../../web/js/core/context-filter-pure.js', import.meta.url), 'utf8');
+const REPOS_JS = readFileSync(new URL('../../../web/js/projects/repositories.js', import.meta.url), 'utf8');
+const REPOS_CSS = readFileSync(new URL('../../../web/css/repositories.css', import.meta.url), 'utf8');
+const PURE_JS = readFileSync(new URL('../../../web/js/core/context-filter-pure.js', import.meta.url), 'utf8');
 
 // Line count matching Python splitlines(): a trailing newline does not
 // produce an extra empty line (same rule as tests/front/architecture.test.mjs).
