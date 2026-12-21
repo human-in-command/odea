@@ -3,14 +3,14 @@
  * in words, for the Usage screen and the credits ribbon alike. The calculation is the
  * server's (server/internal/domain/quota_forecast.go); here only its wording, the choice of
  * the window to show, and the geometry of the curves. Pure, tested by
- * tests/front/quota-forecast.test.mjs.
+ * tests/front/plans/quota-forecast.test.mjs.
  */
 // @ts-check
 
 /**
  * Row/account shapes as served by /api/v3/ui/quotas and /api/v3/ui/quotas/forecast.
- * @typedef {import('../../tests/front/types/api.js').QuotaAccount} QuotaAccount
- * @typedef {import('../../tests/front/types/api.js').QuotaWindow} QuotaWindow
+ * @typedef {import('../../../tests/front/types/api.js').QuotaAccount} QuotaAccount
+ * @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow
  */
 
 /** The server's verdict on a window: when it runs out, and with how much certainty. */
@@ -39,9 +39,9 @@
 /** The forecast payload of GET /api/v3/ui/quotas/forecast. */
 /** @typedef {{quotas?: ForecastEntry[]}} ForecastData */
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatDayMonth, formatDecimal, formatHourMinute, formatPercent, formatShortDayTime,
-  parisDayKey } from './core/formats-pure.js';
+  parisDayKey } from '../core/formats-pure.js';
 import { BUCKETS_WEEK, normalizeScope } from './plan-metering.js';
 
 const HOUR = 3600e3;

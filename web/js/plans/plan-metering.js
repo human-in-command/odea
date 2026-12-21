@@ -3,12 +3,12 @@
  * Pure logic of the plan indicator: 24 h trend series, 7-day credit burn and token curves,
  * plus preserved public re-exports from `plan-metering-core-pure.js`,
  * `plan-metering-ribbon-pure.js` and `subscription-availability-pure.js` (tested alone by
- * `tests/front/forfaits-mesure.test.mjs`).
+ * `tests/front/plans/plan-metering-measurement.test.mjs`).
  *
  * Native ES module, no build tool.
  */
 
-import { OUTILS as SHEETS } from './core/outils.js';
+import { OUTILS as SHEETS } from '../core/outils.js';
 import {
   mainScope,
   normalizeScope,

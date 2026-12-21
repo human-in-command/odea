@@ -18,7 +18,7 @@
 // @ts-check
 
 import { OUTILS, providerName } from './core/outils.js';
-import { canonicalAccountName } from './account-quota-pure.js';
+import { canonicalAccountName } from './plans/account-quota-pure.js';
 import { machineOf } from './network-pure.js';
 
 /** The tint of a subscription, by provider key (`depot-<n>` slot, `compte-<x>`, else neutral). */

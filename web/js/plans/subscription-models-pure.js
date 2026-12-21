@@ -6,13 +6,13 @@
  * (PUT /api/v3/ui/model-selection/levels).
  *
  * The models come from GET /api/v3/ui/model-selection/panel (`models`). No DOM, no network:
- * tested under node --test (tests/front/subscription-models.test.mjs).
+ * tested under node --test (tests/front/plans/subscription-models.test.mjs).
  */
 
-import { tp } from './i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 import { modelName } from './levels-panel-pure.js';
-import { COGNITIVE_TIERS } from './participants/model-selection-pure.js';
-import { OUTILS, subscriptionToolPair, toolDisplayName } from './core/outils.js';
+import { COGNITIVE_TIERS } from '../participants/model-selection-pure.js';
+import { OUTILS, subscriptionToolPair, toolDisplayName } from '../core/outils.js';
 import { canonicalAccountName, isLocalAccount } from './account-quota-pure.js';
 
 export { subscriptionToolPair, toolDisplayName };

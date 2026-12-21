@@ -9,8 +9,8 @@ import {
   mainScope,
   partitionProviderQuotas,
   windowLengthRank,
-} from '../../web/js/plan-metering.js';
-import { DICT, translate } from '../../web/js/i18n/i18n-pure.js';
+} from '../../../web/js/plans/plan-metering.js';
+import { DICT, translate } from '../../../web/js/i18n/i18n-pure.js';
 
 const NOW = '2026-12-13T20:00:00Z';
 const q = (window, utilization, extra = {}) => ({
@@ -136,8 +136,8 @@ test('windowLengthRank orders 5h < day < week < cycle/month', () => {
 
 test('plans.js and plans-ribbon.css wire the unified ribbon card (#911) and the Primary/Secondary popover', () => {
   const plans = ['plans.js', 'plans-tiles.js', 'plans-popover.js']
-    .map((f) => readFileSync(new URL(`../../web/js/${f}`, import.meta.url), 'utf8')).join('\n');
-  const css = readFileSync(new URL('../../web/css/plans-ribbon.css', import.meta.url), 'utf8');
+    .map((f) => readFileSync(new URL(`../../../web/js/plans/${f}`, import.meta.url), 'utf8')).join('\n');
+  const css = readFileSync(new URL('../../../web/css/plans-ribbon.css', import.meta.url), 'utf8');
 
   assert.match(plans, /\bpartitionProviderQuotas\b/);
   assert.match(plans, /pl-sec-pill/);

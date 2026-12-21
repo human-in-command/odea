@@ -10,11 +10,11 @@
  * Native ES module, DOM-free pure logic, no build tool.
  */
 
-import { tn, tp } from './i18n/i18n-pure.js';
-import { formatDecimal, formatPercent } from './core/formats-pure.js';
-import { sessionLevelInfo } from './participants/model-pure.js';
-import { COGNITIVE_TIERS } from './participants/model-selection-pure.js';
-import { subscriptionToolPair } from './core/outils.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
+import { formatDecimal, formatPercent } from '../core/formats-pure.js';
+import { sessionLevelInfo } from '../participants/model-pure.js';
+import { COGNITIVE_TIERS } from '../participants/model-selection-pure.js';
+import { subscriptionToolPair } from '../core/outils.js';
 import { canonicalAccountName } from './account-quota-pure.js';
 import { accountName, modelName } from './levels-panel-pure.js';
 import {
@@ -23,7 +23,7 @@ import {
   providerBillingTier,
   retryCountdown,
 } from './plan-metering-ribbon-pure.js';
-import { accountIconKey } from './subscriptions-view-pure.js';
+import { accountIconKey } from '../subscriptions-view-pure.js';
 
 const LEVEL_DOT_SLOT = { 10: 4, 20: 3, 30: 2, 40: 1, 50: 5 };
 

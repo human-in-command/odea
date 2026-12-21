@@ -18,16 +18,16 @@ import {
   orderSubscriptionAccounts,
   QUOTA_WINDOW_KEYS,
   stableSnapshot,
-} from './account-quota-pure.js';
+} from './plans/account-quota-pure.js';
 import { isLocalAccount, quotaUnmeasured, shownAccounts, subscriptionsSubtitle } from './machines-pure.js';
-import { accountLiveUsage, compactTokens, isUnmeasuredConnected, quotaDisplay, scopeLabel } from './plan-metering.js';
-import { handoffLines, launchLines } from './levels-panel-pure.js';
+import { accountLiveUsage, compactTokens, isUnmeasuredConnected, quotaDisplay, scopeLabel } from './plans/plan-metering.js';
+import { handoffLines, launchLines } from './plans/levels-panel-pure.js';
 import {
   levelMatrix,
   mergeAccountDetails,
   subscriptionCardId,
   subscriptionShortName,
-} from './subscription-models-pure.js';
+} from './plans/subscription-models-pure.js';
 import { missedTick } from './core/core-pure.js';
 import { toolIcon } from './tool-icons.js';
 import {

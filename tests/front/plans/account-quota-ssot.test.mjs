@@ -10,10 +10,10 @@ import {
   QUOTA_LEVEL_THRESHOLDS,
   QUOTA_RELIABILITY_KEYS,
   QUOTA_WINDOW_KEYS,
-} from '../../web/js/account-quota-pure.js';
-import { accountFilling } from '../../web/js/levels-panel-pure.js';
-import { isManualOnlyProvider, blockState } from '../../web/js/plan-metering.js';
-import { DICT } from '../../web/js/i18n/i18n-pure.js';
+} from '../../../web/js/plans/account-quota-pure.js';
+import { accountFilling } from '../../../web/js/plans/levels-panel-pure.js';
+import { isManualOnlyProvider, blockState } from '../../../web/js/plans/plan-metering.js';
+import { DICT } from '../../../web/js/i18n/i18n-pure.js';
 
 test('local account detection and canonical names are shared', () => {
   assert.equal(isLocalAccount({ type: 'local' }), true);

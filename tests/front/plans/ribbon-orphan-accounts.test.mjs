@@ -3,16 +3,16 @@
 // applies (#515): a legacy row bound to no machine and no installation, even carrying a
 // stale `out_of_credit` quota window, must not drive a provider tile beside the real
 // machine-bound account. The drawing module needs a DOM: its wiring is checked at source
-// level, like ribbon-tiers-opencode-codex-482.test.mjs does.
+// level, like ribbon-tiers-and-labels.test.mjs does.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/ribbon-orphans-526.test.mjs
+//   node --test tests/front/plans/ribbon-orphan-accounts.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { ribbonAccounts, ribbonKeepsAccount } from '../../web/js/plan-metering.js';
+import { ribbonAccounts, ribbonKeepsAccount } from '../../../web/js/plans/plan-metering.js';
 
 // An account as GET /api/v3/machines or GET /api/v3/ui/quotas serves it (`tool_accounts[]`),
 // reduced to what decides its place in the ribbon.
@@ -76,7 +76,7 @@ test('ribbonAccounts: null or empty input stays empty', () => {
 });
 
 test('plans.js wires ribbonAccounts before the ribbonKeepsAccount grouping (#526)', () => {
-  const plans = readFileSync(new URL('../../web/js/plans.js', import.meta.url), 'utf8');
+  const plans = readFileSync(new URL('../../../web/js/plans/plans.js', import.meta.url), 'utf8');
   assert.match(plans, /import \{[^}]*\bribbonAccounts\b[^}]*\} from '\.\/plan-metering\.js'/);
   assert.match(plans, /const mergedAccounts = ribbonAccounts\(mergeAccountDetails\(accountsLast, detailAccountsLast\)\);/);
 });

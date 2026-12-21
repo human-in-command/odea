@@ -1,15 +1,15 @@
-// Unit tests for the pure logic of the "Levels" panel (web/js/levels-panel-pure.js): the name
+// Unit tests for the pure logic of the "Levels" panel (web/js/plans/levels-panel-pure.js): the name
 // of a model with its effort, the line of each level, how full a subscription is, the trend
 // line, the handoffs and launches.
 //
-// COMMAND (from the repository root): node --test tests/front/levels-panel.test.mjs
+// COMMAND (from the repository root): node --test tests/front/plans/levels-panel.test.mjs
 
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
 import { modelName, accountFilling, trendText, trendPaths, handoffLines, launchLines,
-         LIST_MAX } from '../../web/js/levels-panel-pure.js';
-import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
+         LIST_MAX } from '../../../web/js/plans/levels-panel-pure.js';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 const NAMES = new Map([['anthropic', 'Claude'], ['google', 'Google']]);
 
 // A view as served by GET /api/v3/ui/model-selection/panel.
