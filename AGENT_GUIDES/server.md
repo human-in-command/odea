@@ -30,8 +30,8 @@ server/
 
 ### Dependency rules
 - **`domain/`**: Standard library only. No `context.Context`, no `pgx`, no `net/http`, no `time.Now()` (receive `time.Time` as an argument). Every state transition and pre-flight guardrail lives here as a pure function.
-- **`ports/`**: Interfaces only plus small value types shared across adapters (`TxManager`, `EventBus`, `EphemeralStore`, `ObjectStore`, `Clock`, and aggregate repositories). No implementation imports.
-- **`app/`**: Depends only on `domain/` and `ports/`. Never imports `adapters/*` or `pgx`. Organize cohesive structs by capability and repositories by aggregate. Keep files at or below 600 lines, functions at or below 120 lines, and interfaces at or below 15 methods. New `httpapi/` handlers contain no SQL, and new `app/` code contains no `.(ports.` type assertions. Existing code above those limits is capped and must only go down.
+- **`ports/`**: Interfaces only plus small value types shared across adapters (`TxManager`, `EventBus`, `PresenceStore`, `RateLimitStore`, `KVStore`, `LockStore`, `ObjectStore`, `Clock`, and aggregate repositories). No implementation imports.
+- **`app/`**: Depends only on `domain/` and `ports/`. Never imports `adapters/*` or `pgx`. Organize cohesive structs by capability and repositories by aggregate. Keep files at or below 600 lines, functions at or below 120 lines, and interfaces at or below 6 methods. New `httpapi/` handlers contain no SQL, and new `app/` code contains no `.(ports.` type assertions. Existing code above those limits is capped and must only go down.
 - **`adapters/`**: Implement `ports/` and translate external protocols (HTTP, SQL, Valkey, S3) into `domain/` types.
 - **`cmd/odea-server/`**: The only place that wires concrete adapters to `app/` services.
 

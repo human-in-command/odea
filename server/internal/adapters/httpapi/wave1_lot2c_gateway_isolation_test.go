@@ -53,28 +53,40 @@ func TestWave1Lot2CGatewayIsolationIntegration(t *testing.T) {
 	}
 
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
-		Users:          authRepo,
-		Sessions:       authRepo,
-		EmailAuth:      authRepo,
-		Passkeys:       authRepo,
-		AdminTelemetry: authRepo,
-		AdminRefusals:  authRepo,
-		Machines:       machineRepo,
-		SessionsLookup: sessionRepo,
-		Gateways:       gatewayRepo,
+		Users:           authRepo,
+		Provisioning:    authRepo,
+		Sessions:        authRepo,
+		EmailAuth:       authRepo,
+		Passkeys:        authRepo,
+		PasskeySecurity: authRepo,
+		AdminTelemetry:  authRepo,
+		Feedback:        authRepo,
+		Console:         authRepo,
+		AdminRefusals:   authRepo,
+		Machines:        machineRepo,
+		SessionsLookup:  sessionRepo,
+		Gateways:        gatewayRepo,
 	}, clk)
 	enrollSvc := machinesapp.NewEnrollmentService(txMgr, authRepo, machinesapp.EnrollmentStores{
-		Machines:      machineRepo,
-		Tokens:        machineRepo,
-		Lifecycle:     machineRepo,
-		Enrollments:   machineRepo,
-		Installations: machineRepo,
+		Machines:           machineRepo,
+		Tokens:             machineRepo,
+		Lifecycle:          machineRepo,
+		Enrollments:        machineRepo,
+		Decisions:          machineRepo,
+		Codes:              machineRepo,
+		NameChecks:         machineRepo,
+		Installed:          machineRepo,
+		InstallationTokens: machineRepo,
 	}, clk)
 	machineSvc := machinesapp.NewService(machinesapp.Stores{
-		Machines:      machineRepo,
-		Overview:      machineRepo,
-		RepoApprovals: machineRepo,
-		AdminDetails:  machineRepo,
+		Machines:          machineRepo,
+		Overview:          machineRepo,
+		OverviewInventory: machineRepo,
+		OverviewAccounts:  machineRepo,
+		RepoApprovals:     machineRepo,
+		RepoInventory:     machineRepo,
+		RepoProposals:     machineRepo,
+		AdminDetails:      machineRepo,
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, bus, clk)

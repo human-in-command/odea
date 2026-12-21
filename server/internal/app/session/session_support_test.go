@@ -35,7 +35,10 @@ type sessionSupportStubRepo struct {
 	userDisplayNameCalled bool
 }
 
-var _ sessionports.SessionSupportRepository = (*sessionSupportStubRepo)(nil)
+var (
+	_ sessionports.SessionSupportRepository    = (*sessionSupportStubRepo)(nil)
+	_ sessionports.SessionCandidatesRepository = (*sessionSupportStubRepo)(nil)
+)
 
 func (r *sessionSupportStubRepo) GetSessionOwnerUserID(context.Context, int64) (int64, error) {
 	if r.ownerErr != nil {
@@ -100,7 +103,7 @@ func (r *sessionSupportStubRepo) ListCandidateIdleAgents(context.Context, int64,
 func TestSessionSupportEmptyInputsSkipRepo(t *testing.T) {
 	t.Parallel()
 	repo := &sessionSupportStubRepo{}
-	svc := NewService(nil, Stores{Support: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{Support: repo, Candidates: repo}, nil, nil, "test")
 	ctx := context.Background()
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
@@ -131,7 +134,7 @@ func TestListActiveToolOutagesNormalizationAndFallback(t *testing.T) {
 			{MachineID: 20, Tool: "CODEX", Since: nil, UpdatedAt: updatedAt, MachineName: "host-b"},
 		},
 	}
-	svc := NewService(nil, Stores{Support: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{Support: repo, Candidates: repo}, nil, nil, "test")
 
 	outages, err := svc.ListActiveToolOutages(context.Background(), []int64{10, 20}, now)
 	if err != nil {
@@ -160,7 +163,7 @@ func TestRequestedSessionLevelsParsesValidAndIgnoresInvalid(t *testing.T) {
 			{SessionID: 42, Parameters: []byte(`{"other":"value"}`)},
 		},
 	}
-	svc := NewService(nil, Stores{Support: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{Support: repo, Candidates: repo}, nil, nil, "test")
 
 	levels, err := svc.RequestedSessionLevels(context.Background(), []int64{10, 20, 42})
 	if err != nil {
@@ -181,7 +184,7 @@ func TestSessionSupportPassThroughAndErrors(t *testing.T) {
 		openSessions: []sessionports.CandidateOpenSessionRow{{ID: 20, Code: "abcde", AgentName: "dev"}},
 		idleAgents:   []sessionports.CandidateIdleAgentRow{{AgentName: "bot", MachineID: 42, LastSeenAt: now}},
 	}
-	svc := NewService(nil, Stores{Support: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{Support: repo, Candidates: repo}, nil, nil, "test")
 
 	if meta, err := svc.ListGuestMessageMeta(ctx, []int64{10}); err != nil || len(meta) != 1 {
 		t.Fatalf("unexpected guest meta: %v, %v", meta, err)
@@ -201,7 +204,7 @@ func TestSessionSupportPassThroughAndErrors(t *testing.T) {
 		openErr:        errBoom,
 		idleErr:        errBoom,
 	}
-	errSvc := NewService(nil, Stores{Support: errRepo}, nil, nil, "test")
+	errSvc := NewService(nil, Stores{Support: errRepo, Candidates: errRepo}, nil, nil, "test")
 	if _, err := errSvc.ListGuestMessageMeta(ctx, []int64{10}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected guest meta error, got %v", err)
 	}
@@ -235,7 +238,8 @@ func TestGetServedWelcomeAuthzAndSuccess(t *testing.T) {
 		}
 	}
 
-	svc := NewService(nil, Stores{Support: &sessionSupportStubRepo{ownerUserID: 10, servedWelcome: sessionports.ServedWelcomeRow{SessionID: 55, Tool: "codex", ServedAt: now}}}, nil, nil, "test")
+	svcRepo := &sessionSupportStubRepo{ownerUserID: 10, servedWelcome: sessionports.ServedWelcomeRow{SessionID: 55, Tool: "codex", ServedAt: now}}
+	svc := NewService(nil, Stores{Support: svcRepo, Candidates: svcRepo}, nil, nil, "test")
 
 	_, err := svc.GetServedWelcome(ctx, domain.Actor{Kind: domain.ActorSession, SessionID: 12}, 55)
 	assertRefusal(err, 403, "other_session")
@@ -243,11 +247,13 @@ func TestGetServedWelcomeAuthzAndSuccess(t *testing.T) {
 	_, err = svc.GetServedWelcome(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: 99}, 55)
 	assertRefusal(err, 403, apiv3.CodeAccessDenied)
 
-	notFoundOwnerSvc := NewService(nil, Stores{Support: &sessionSupportStubRepo{ownerErr: domain.ErrNotFound}}, nil, nil, "test")
+	notFoundOwnerSvcRepo := &sessionSupportStubRepo{ownerErr: domain.ErrNotFound}
+	notFoundOwnerSvc := NewService(nil, Stores{Support: notFoundOwnerSvcRepo, Candidates: notFoundOwnerSvcRepo}, nil, nil, "test")
 	_, err = notFoundOwnerSvc.GetServedWelcome(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: 10}, 55)
 	assertRefusal(err, 404, apiv3.CodeUnknownSession)
 
-	notServedSvc := NewService(nil, Stores{Support: &sessionSupportStubRepo{ownerUserID: 10, servedErr: domain.ErrNotFound}}, nil, nil, "test")
+	notServedSvcRepo := &sessionSupportStubRepo{ownerUserID: 10, servedErr: domain.ErrNotFound}
+	notServedSvc := NewService(nil, Stores{Support: notServedSvcRepo, Candidates: notServedSvcRepo}, nil, nil, "test")
 	_, err = notServedSvc.GetServedWelcome(ctx, domain.Actor{Kind: domain.ActorOperator, UserID: 10}, 55)
 	assertRefusal(err, 404, "welcome_not_served")
 
@@ -262,7 +268,7 @@ func TestGetUserDisplayNameGuardsAndPassThrough(t *testing.T) {
 	ctx := context.Background()
 
 	emptyRepo := &sessionSupportStubRepo{userDisplayName: "Alice"}
-	emptySvc := NewService(nil, Stores{Support: emptyRepo}, nil, nil, "test")
+	emptySvc := NewService(nil, Stores{Support: emptyRepo, Candidates: emptyRepo}, nil, nil, "test")
 	if name, err := emptySvc.GetUserDisplayName(ctx, 0); err != nil || name != "" || emptyRepo.userDisplayNameCalled {
 		t.Fatalf("expected userID<=0 to skip repo, got name=%q err=%v called=%v", name, err, emptyRepo.userDisplayNameCalled)
 	}

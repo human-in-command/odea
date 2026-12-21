@@ -24,7 +24,7 @@ func (s *stubUIForYouRepo) GetForYouWithoutAlerts(context.Context, int64, bool, 
 }
 
 type stubForYouEphemeral struct {
-	ports.EphemeralStore
+	ports.PresenceStore
 	presences map[int64]ports.SessionPresence
 	err       error
 }

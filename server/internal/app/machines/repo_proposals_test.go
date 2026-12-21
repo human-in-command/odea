@@ -17,7 +17,7 @@ func TestProposeRepository_AuthAndMachineValidation(t *testing.T) {
 
 	t.Run("rejects liaison session", func(t *testing.T) {
 		repo := &repoApprovalFakeRepo{isLiaison: true}
-		svc := NewService(Stores{RepoApprovals: repo})
+		svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 		_, err := svc.ProposeRepository(context.Background(), domain.Actor{
 			Kind:      domain.ActorSession,
 			UserID:    1,
@@ -32,7 +32,7 @@ func TestProposeRepository_AuthAndMachineValidation(t *testing.T) {
 
 	t.Run("unknown machine returns 404 no_machine", func(t *testing.T) {
 		repo := &repoApprovalFakeRepo{proposalTargetEr: domain.ErrNotFound}
-		svc := NewService(Stores{RepoApprovals: repo})
+		svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 		_, err := svc.ProposeRepository(context.Background(), domain.Actor{
 			Kind:        domain.ActorSession,
 			UserID:      1,
@@ -58,7 +58,7 @@ func TestProposeRepository_AuthAndMachineValidation(t *testing.T) {
 				RetiredAt:   &retiredAt,
 			},
 		}
-		svc := NewService(Stores{RepoApprovals: repo})
+		svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 		_, err := svc.ProposeRepository(context.Background(), domain.Actor{
 			Kind:        domain.ActorSession,
 			UserID:      1,
@@ -101,7 +101,7 @@ func TestProposeRepository_StatesAndTrustedRootNeverAutoApproved(t *testing.T) {
 				{MachineID: 10, Kind: "repository", Key: "/srv/work/app", State: "confirmed", DecidedAt: now},
 			},
 		}
-		svc := NewService(Stores{RepoApprovals: repo})
+		svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 		res, err := svc.ProposeRepository(context.Background(), actor, ProposeRepositoryInput{
 			Path: "/srv/work/app/",
 			Now:  now,
@@ -122,7 +122,7 @@ func TestProposeRepository_StatesAndTrustedRootNeverAutoApproved(t *testing.T) {
 				{MachineID: 10, Kind: "repository", Key: "/srv/work/secret", State: "excluded", DecidedAt: now},
 			},
 		}
-		svc := NewService(Stores{RepoApprovals: repo})
+		svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 		_, err := svc.ProposeRepository(context.Background(), actor, ProposeRepositoryInput{
 			Path: "/srv/work/secret",
 			Now:  now,
@@ -141,7 +141,7 @@ func TestProposeRepository_StatesAndTrustedRootNeverAutoApproved(t *testing.T) {
 				{MachineID: 10, Kind: "trusted_root", Key: "/srv/trusted", State: "confirmed", DecidedAt: now},
 			},
 		}
-		svc := NewService(Stores{RepoApprovals: repo})
+		svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 		res, err := svc.ProposeRepository(context.Background(), actor, ProposeRepositoryInput{
 			Path: "/srv/trusted/plain-folder/",
 			Name: "  Plain Folder  ",

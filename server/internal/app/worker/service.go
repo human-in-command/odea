@@ -215,11 +215,18 @@ type WarmHibernateOrchestrator interface {
 	EndSleepingSession(ctx context.Context, sessionID int64, reason string, now time.Time) (bool, error)
 }
 
+// livenessStore is the volatile state this service needs: session
+// presence and short-lived key-value entries.
+type livenessStore interface {
+	ports.PresenceStore
+	ports.KVStore
+}
+
 type Service struct {
 	tx                  ports.TxManager
 	stores              Stores
 	bus                 ports.EventBus
-	ephemeral           ports.EphemeralStore
+	ephemeral           livenessStore
 	clock               ports.Clock
 	logger              *slog.Logger
 	cfg                 Config
@@ -274,7 +281,7 @@ func NewService(
 	tx ports.TxManager,
 	stores Stores,
 	bus ports.EventBus,
-	ephemeral ports.EphemeralStore,
+	ephemeral livenessStore,
 	clk ports.Clock,
 	logger *slog.Logger,
 	cfg Config,

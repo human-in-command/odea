@@ -59,7 +59,7 @@ type w3Harness struct {
 	machineID   int64
 	orch        *orchestrationapp.Service
 	worker      *workerapp.Service
-	eph         ports.EphemeralStore
+	eph         httpapi.EphemeralStore
 	bus         *hookBus
 }
 
@@ -88,28 +88,40 @@ func setupW3Harness(t *testing.T) *w3Harness {
 	}
 
 	authSvc := authapp.NewService(tx, authapp.Stores{
-		Users:          authRepo,
-		Sessions:       authRepo,
-		EmailAuth:      authRepo,
-		Passkeys:       authRepo,
-		AdminTelemetry: authRepo,
-		AdminRefusals:  authRepo,
-		Machines:       machRepo,
-		SessionsLookup: sessRepo,
-		Gateways:       gwRepo,
+		Users:           authRepo,
+		Provisioning:    authRepo,
+		Sessions:        authRepo,
+		EmailAuth:       authRepo,
+		Passkeys:        authRepo,
+		PasskeySecurity: authRepo,
+		AdminTelemetry:  authRepo,
+		Feedback:        authRepo,
+		Console:         authRepo,
+		AdminRefusals:   authRepo,
+		Machines:        machRepo,
+		SessionsLookup:  sessRepo,
+		Gateways:        gwRepo,
 	}, clk)
 	enrSvc := machinesapp.NewEnrollmentService(tx, authRepo, machinesapp.EnrollmentStores{
-		Machines:      machRepo,
-		Tokens:        machRepo,
-		Lifecycle:     machRepo,
-		Enrollments:   machRepo,
-		Installations: machRepo,
+		Machines:           machRepo,
+		Tokens:             machRepo,
+		Lifecycle:          machRepo,
+		Enrollments:        machRepo,
+		Decisions:          machRepo,
+		Codes:              machRepo,
+		NameChecks:         machRepo,
+		Installed:          machRepo,
+		InstallationTokens: machRepo,
 	}, clk)
 	machSvc := machinesapp.NewService(machinesapp.Stores{
-		Machines:      machRepo,
-		Overview:      machRepo,
-		RepoApprovals: machRepo,
-		AdminDetails:  machRepo,
+		Machines:          machRepo,
+		Overview:          machRepo,
+		OverviewInventory: machRepo,
+		OverviewAccounts:  machRepo,
+		RepoApprovals:     machRepo,
+		RepoInventory:     machRepo,
+		RepoProposals:     machRepo,
+		AdminDetails:      machRepo,
 	})
 	sessSvc := newTestSessionService(tx, sessRepo, eph, clk, "test-w3")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)

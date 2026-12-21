@@ -14,7 +14,6 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
-	sessionports "odea/server/internal/ports/session"
 )
 
 type f1StubTxManager struct{}
@@ -48,12 +47,7 @@ func (b *f1RecordingBus) Subscribe(_ context.Context, _ ...string) (ports.Subscr
 }
 
 type f1StubSessionRepo struct {
-	sessionports.Lifecycle
-	sessionports.Queries
-	sessionports.AgentNewsRepository
-	sessionports.WelcomeRepository
-	sessionports.ConnectorSessionMetaRepository
-	sessionports.SessionUsageBatchRepository
+	orchestrationports.SessionStore
 	sess             domain.SessionDetail
 	updatedReasoning string
 }
@@ -76,6 +70,18 @@ func (r *f1StubSessionRepo) ReplaceHibernatedEndReason(context.Context, int64, d
 
 func (r *f1StubSessionRepo) SetSessionTaskContract(context.Context, int64, []byte) error {
 	return nil
+}
+
+func (r *f1StubSessionRepo) FindActiveSessionByKey(context.Context, int64, string) (domain.SessionDetail, error) {
+	return domain.SessionDetail{}, domain.ErrNotFound
+}
+
+func (r *f1StubSessionRepo) CloseSession(context.Context, int64, domain.SessionEndReason, time.Time) (domain.SessionDetail, error) {
+	return r.sess, nil
+}
+
+func (r *f1StubSessionRepo) PatchSession(context.Context, int64, *string, bool, time.Time) (domain.SessionDetail, error) {
+	return r.sess, nil
 }
 
 type f1StubOrchRepo struct {

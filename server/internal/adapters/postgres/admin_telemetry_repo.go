@@ -13,6 +13,8 @@ import (
 )
 
 var _ authports.AdminTelemetry = (*AuthRepo)(nil)
+var _ authports.AgentFeedback = (*AuthRepo)(nil)
+var _ authports.AdminConsole = (*AuthRepo)(nil)
 
 type feedbackRowScanner interface {
 	Scan(dest ...any) error

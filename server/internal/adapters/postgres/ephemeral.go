@@ -15,7 +15,7 @@ import (
 	"odea/server/internal/ports"
 )
 
-// EphemeralStore implements ports.EphemeralStore for the Solo profile using
+// EphemeralStore implements the volatile state ports for the Solo profile using
 // the four PostgreSQL UNLOGGED tables defined in 000002_ephemeral_solo.sql:
 // ephemeral_session_presence, ephemeral_rate_limits, ephemeral_kv, and
 // ephemeral_locks.
@@ -24,8 +24,13 @@ type EphemeralStore struct {
 	clock ports.Clock
 }
 
-// Compile-time check that *EphemeralStore implements ports.EphemeralStore.
-var _ ports.EphemeralStore = (*EphemeralStore)(nil)
+// Compile-time check that *EphemeralStore implements the volatile state ports.
+var (
+	_ ports.PresenceStore  = (*EphemeralStore)(nil)
+	_ ports.RateLimitStore = (*EphemeralStore)(nil)
+	_ ports.KVStore        = (*EphemeralStore)(nil)
+	_ ports.LockStore      = (*EphemeralStore)(nil)
+)
 
 // NewEphemeralStore creates a Solo-profile EphemeralStore backed by pool.
 // If clock is nil, ports.RealClock{} is used.

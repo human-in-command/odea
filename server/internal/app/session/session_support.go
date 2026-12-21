@@ -67,12 +67,12 @@ func (s *Service) RequestedSessionLevels(ctx context.Context, sessionIDs []int64
 
 // ListCandidateOpenSessions returns open sessions owned by ownerUserID eligible for threadID.
 func (s *Service) ListCandidateOpenSessions(ctx context.Context, ownerUserID, threadID int64) ([]sessionports.CandidateOpenSessionRow, error) {
-	return s.stores.Support.ListCandidateOpenSessions(ctx, ownerUserID, threadID)
+	return s.stores.Candidates.ListCandidateOpenSessions(ctx, ownerUserID, threadID)
 }
 
 // ListCandidateIdleAgents returns idle non-human agents owned by ownerUserID eligible for threadID.
 func (s *Service) ListCandidateIdleAgents(ctx context.Context, ownerUserID, threadID int64) ([]sessionports.CandidateIdleAgentRow, error) {
-	return s.stores.Support.ListCandidateIdleAgents(ctx, ownerUserID, threadID)
+	return s.stores.Candidates.ListCandidateIdleAgents(ctx, ownerUserID, threadID)
 }
 
 // GetServedWelcome returns the welcome sheet delivered to sessionID after checking caller access.
@@ -85,7 +85,7 @@ func (s *Service) GetServedWelcome(ctx context.Context, actor domain.Actor, sess
 		)
 	}
 	if actor.Kind != domain.ActorSession && !actor.CanAdmin() {
-		ownerID, err := s.stores.Support.GetSessionOwnerUserID(ctx, sessionID)
+		ownerID, err := s.stores.Candidates.GetSessionOwnerUserID(ctx, sessionID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return sessionports.ServedWelcomeRow{}, domain.NotFound(

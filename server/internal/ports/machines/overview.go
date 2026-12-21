@@ -127,17 +127,25 @@ type OverviewMachineSessionRow struct {
 	MeasuredFor     *time.Time
 }
 
-// Overview reads the machines overview projection.
+// Overview reads the machine rows of the overview projection.
 type Overview interface {
 	ListOverviewMachines(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewMachineRow, error)
-	ListMachineInventoryChoices(ctx context.Context, machineIDs []int64) ([]MachineInventoryChoiceRow, error)
-	ListMachineIgnoredRepos(ctx context.Context, machineIDs []int64) ([]MachineIgnoredRepoRow, error)
-	ListOverviewToolAccountChoices(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewToolAccountChoiceRow, error)
-	ListOverviewQuotas(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewQuotaRow, error)
-	ListOverviewToolAccountAliases(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewAccountAliasRow, error)
-	ListOverviewToolAccounts(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewToolAccountRow, error)
 	ListMachineConfirmedRoots(ctx context.Context, machineID int64) ([]string, error)
 	GetMachineTokenActivity(ctx context.Context, machineID int64) (MachineTokenActivityRow, error)
 	ListMachineOverviewInstallations(ctx context.Context, machineID int64) ([]OverviewInstallationRow, error)
 	ListMachineOpenSessions(ctx context.Context, machineID int64, machineName string) ([]OverviewMachineSessionRow, error)
+}
+
+// OverviewInventory reads the repository decisions of the overview projection.
+type OverviewInventory interface {
+	ListMachineInventoryChoices(ctx context.Context, machineIDs []int64) ([]MachineInventoryChoiceRow, error)
+	ListMachineIgnoredRepos(ctx context.Context, machineIDs []int64) ([]MachineIgnoredRepoRow, error)
+}
+
+// OverviewAccounts reads the tool accounts of the overview projection.
+type OverviewAccounts interface {
+	ListOverviewToolAccountChoices(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewToolAccountChoiceRow, error)
+	ListOverviewQuotas(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewQuotaRow, error)
+	ListOverviewToolAccountAliases(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewAccountAliasRow, error)
+	ListOverviewToolAccounts(ctx context.Context, platformAdmin bool, userID int64) ([]OverviewToolAccountRow, error)
 }

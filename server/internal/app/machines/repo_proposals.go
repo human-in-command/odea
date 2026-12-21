@@ -45,7 +45,7 @@ func (s *Service) ProposeRepository(
 	if ref := domain.ValidateProposeRepoActor(actor); ref != nil {
 		return ProposeRepositoryResult{}, ref
 	}
-	isLiaison, err := s.stores.RepoApprovals.IsLiaisonSession(ctx, actor.SessionID)
+	isLiaison, err := s.stores.RepoProposals.IsLiaisonSession(ctx, actor.SessionID)
 	if err != nil {
 		return ProposeRepositoryResult{}, err
 	}
@@ -64,7 +64,7 @@ func (s *Service) ProposeRepository(
 	if err != nil {
 		return ProposeRepositoryResult{}, err
 	}
-	choices, err := s.stores.RepoApprovals.ListInventoryChoicesForMachines(ctx, []int64{target.MachineID})
+	choices, err := s.stores.RepoInventory.ListInventoryChoicesForMachines(ctx, []int64{target.MachineID})
 	if err != nil {
 		return ProposeRepositoryResult{}, err
 	}
@@ -105,7 +105,7 @@ func (s *Service) resolveProposalTarget(
 			"Provide 'machine' or authenticate from an active machine session.",
 		)
 	}
-	target, err := s.stores.RepoApprovals.FindMachineByOwnerAndNameForProposal(ctx, ownerUserID, machineName)
+	target, err := s.stores.RepoProposals.FindMachineByOwnerAndNameForProposal(ctx, ownerUserID, machineName)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return machinesports.ProposalMachineTarget{}, domain.NotFound(
@@ -142,7 +142,7 @@ func (s *Service) persistProposalChoice(
 	now time.Time,
 ) (ProposeRepositoryResult, error) {
 	decidedBy := domain.TruncateRunes(domain.ActorAuthorLabel(actor), 100)
-	up, err := s.stores.RepoApprovals.UpsertProposedRepositoryChoice(ctx, target.MachineID, canon, reqNamePtr, now, decidedBy)
+	up, err := s.stores.RepoProposals.UpsertProposedRepositoryChoice(ctx, target.MachineID, canon, reqNamePtr, now, decidedBy)
 	if err != nil {
 		return ProposeRepositoryResult{}, err
 	}

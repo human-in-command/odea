@@ -149,7 +149,7 @@ func (s *Service) loadNullSpawnLaunches(ctx context.Context, snap *UIUsageSnapsh
 	if len(nullSpawnIDs) == 0 {
 		return
 	}
-	actions, err := s.stores.Usage.ListSessionSpawnActions(ctx, nullSpawnIDs)
+	actions, err := s.stores.LaunchUsage.ListSessionSpawnActions(ctx, nullSpawnIDs)
 	if err != nil {
 		return
 	}
@@ -170,7 +170,7 @@ func (s *Service) loadUsageThreadSubjects(ctx context.Context, snap *UIUsageSnap
 	for tid := range tidSet {
 		tids = append(tids, tid)
 	}
-	if subjs, err := s.stores.Usage.ListThreadSubjectsByIDs(ctx, tids); err == nil && subjs != nil {
+	if subjs, err := s.stores.LaunchUsage.ListThreadSubjectsByIDs(ctx, tids); err == nil && subjs != nil {
 		snap.ThreadSubjects = subjs
 	}
 }
@@ -183,7 +183,7 @@ func (s *Service) loadUsageQuotaAndSubscriptions(
 	snap *UIUsageSnapshot,
 ) *UsageSubscriptionsData {
 	if !includeSubscriptions {
-		if qh, err := s.stores.Usage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
+		if qh, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
 			snap.QuotaHistory = qh
 		}
 		return nil
@@ -193,17 +193,17 @@ func (s *Service) loadUsageQuotaAndSubscriptions(
 	var subQH []domain.QuotaHistorySample
 	if quotaHistoryRangesOverlap(since, until, subSince, subUntil) {
 		qhSince, qhUntil := QuotaHistoryUnionRange(since, until, subSince, subUntil)
-		allQH, err := s.stores.Usage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, qhSince, qhUntil)
+		allQH, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, qhSince, qhUntil)
 		if err != nil {
 			return nil
 		}
 		snap.QuotaHistory = FilterQuotaHistoryRange(allQH, since, until)
 		subQH = FilterQuotaHistoryRange(allQH, subSince, subUntil)
 	} else {
-		if qh, err := s.stores.Usage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
+		if qh, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, since, until); err == nil {
 			snap.QuotaHistory = qh
 		}
-		qh, err := s.stores.Usage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, subSince, subUntil)
+		qh, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, subSince, subUntil)
 		if err != nil {
 			return nil
 		}
@@ -267,7 +267,7 @@ func (s *Service) GetOwnerAccountUsageSummary(
 	ownerUserID int64,
 	now time.Time,
 ) sessionports.OwnerAccountUsageSummary {
-	sum, err := s.stores.Usage.ListOwnerAccountUsageSummary(ctx, ownerUserID, now)
+	sum, err := s.stores.AccountUsage.ListOwnerAccountUsageSummary(ctx, ownerUserID, now)
 	if err != nil {
 		return sessionports.OwnerAccountUsageSummary{
 			ByAccount:  make(map[int64]sessionports.AccountUsageSummary),
@@ -346,7 +346,7 @@ func (s *Service) GetUsageSubscriptionsData(ctx context.Context, ownerUserID int
 	if err != nil {
 		return UsageSubscriptionsData{}, err
 	}
-	history, err := s.stores.Usage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, now.Add(-usageQuotaHistorySpan), now)
+	history, err := s.stores.AccountUsage.ListOwnerQuotaHistoryInRange(ctx, ownerUserID, now.Add(-usageQuotaHistorySpan), now)
 	if err != nil {
 		return UsageSubscriptionsData{}, err
 	}
@@ -463,11 +463,11 @@ func (s *Service) GetUsageSessionMinutes(ctx context.Context, ownerUserID, sessi
 			Kind: apiv3.UsageMinuteEventKind(e.Kind), At: e.At, HandoffID: e.HandoffID, TargetSessionID: e.TargetSessionID,
 		})
 	}
-	if actions, err := s.stores.Usage.ListSessionSpawnActions(ctx, []int64{sessionID}); err == nil {
+	if actions, err := s.stores.LaunchUsage.ListSessionSpawnActions(ctx, []int64{sessionID}); err == nil {
 		launches, tids := parseUsageSpawnLaunches(actions)
 		if meta, ok := launches[sessionID]; ok && meta.ThreadID != nil {
 			out.ThreadID = meta.ThreadID
-			if subjects, err := s.stores.Usage.ListThreadSubjectsByIDs(ctx, tids); err == nil {
+			if subjects, err := s.stores.LaunchUsage.ListThreadSubjectsByIDs(ctx, tids); err == nil {
 				if subj, ok := subjects[*meta.ThreadID]; ok && subj != "" {
 					out.ThreadSubject = &subj
 				}
@@ -487,7 +487,7 @@ func (s *Service) usageCycleVolumes(ctx context.Context, ownerUserID int64, acco
 	for i, c := range cycles {
 		queries[i] = sessionports.AccountCycleQuery{AccountID: c.AccountID, From: c.From, To: c.To}
 	}
-	volumes, err := s.stores.Usage.ListOwnerAccountCycleVolumes(ctx, ownerUserID, queries)
+	volumes, err := s.stores.AccountUsage.ListOwnerAccountCycleVolumes(ctx, ownerUserID, queries)
 	if err != nil || len(volumes) != len(cycles) {
 		return nil
 	}

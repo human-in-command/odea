@@ -10,7 +10,10 @@ import (
 )
 
 type enrollVerifyMachineRepoStub struct {
-	machinesports.InstallationEnrollment
+	machinesports.InstallationCodes
+	machinesports.InstallationNameChecks
+	machinesports.InstallationMachines
+	machinesports.InstallationTokens
 	rec         machinesports.InstallationCodeRecord
 	bound       machinesports.InstallationBoundMachine
 	retiredInto string
@@ -87,7 +90,7 @@ func TestVerifyInstallationCodeStatesMatchClosedList(t *testing.T) {
 	}
 	seen := make(map[domain.EnrollRepoState]bool)
 	for _, tc := range cases {
-		svc := &EnrollmentService{stores: EnrollmentStores{Installations: tc.repo}, clock: enrollClockStub{now: now}}
+		svc := &EnrollmentService{stores: EnrollmentStores{Codes: tc.repo, NameChecks: tc.repo, Installed: tc.repo, InstallationTokens: tc.repo}, clock: enrollClockStub{now: now}}
 		res, err := svc.VerifyInstallationCode(context.Background(), "hash", tc.mach)
 		if err != nil {
 			t.Fatalf("%s: VerifyInstallationCode: %v", tc.name, err)

@@ -456,13 +456,9 @@ func newUITestSetup(t *testing.T, staticDir string, heartbeat time.Duration) (ht
 
 	bus := newMemEventBus()
 	authSvc := authapp.NewService(noopTxManager{}, authapp.Stores{
-		Users:          authRepo,
-		Sessions:       authRepo,
-		EmailAuth:      authRepo,
-		Passkeys:       authRepo,
-		AdminTelemetry: authRepo,
-		AdminRefusals:  authRepo,
-		Machines:       machineRepo,
+		Users:    authRepo,
+		Sessions: authRepo,
+		Machines: machineRepo,
 	}, clk)
 	uiSvc := uiapp.NewService(uiapp.Stores{
 		Views:          uiRepo,

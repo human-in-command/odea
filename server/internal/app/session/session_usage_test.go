@@ -133,7 +133,7 @@ func TestGetUIUsageSnapshotEmptySessionsSkipsSecondaryReads(t *testing.T) {
 	t.Parallel()
 	oldest := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	repo := &sessionUsageStubRepo{oldestMinute: &oldest}
-	svc := NewService(nil, Stores{Usage: repo, UsageBatch: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{Usage: repo, LaunchUsage: repo, AccountUsage: repo, UsageBatch: repo}, nil, nil, "test")
 
 	since := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
 	until := since.Add(24 * time.Hour)
@@ -183,7 +183,7 @@ func TestGetUIUsageSnapshotParsesSpawnActionsMessagesAndQuotaHistory(t *testing.
 			{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "week", Utilization: 40, MeasuredAt: until},
 		},
 	}
-	svc := NewService(nil, Stores{Usage: repo, UsageBatch: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{Usage: repo, LaunchUsage: repo, AccountUsage: repo, UsageBatch: repo}, nil, nil, "test")
 
 	snap, err := svc.GetUIUsageSnapshot(context.Background(), 7, since, until, domain.ParseUsageWindow("24h"))
 	if err != nil {
@@ -229,7 +229,7 @@ func TestGetUIUsageSnapshotBestEffortSecondaryErrors(t *testing.T) {
 		quotaHistoryErr: boom,
 		summaryErr:      boom,
 	}
-	svc := NewService(nil, Stores{Usage: repo, UsageBatch: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{Usage: repo, LaunchUsage: repo, AccountUsage: repo, UsageBatch: repo}, nil, nil, "test")
 
 	now := time.Now().UTC()
 	snap, err := svc.GetUIUsageSnapshot(context.Background(), 7, now.Add(-24*time.Hour), now, domain.ParseUsageWindow("24h"))
@@ -293,7 +293,7 @@ func TestFilterQuotaHistoryRangeExactBoundariesAndUnion(t *testing.T) {
 	}
 
 	repo := &sessionUsageStubRepo{quotaHistory: samples}
-	svc := NewService(nil, Stores{Usage: repo, UsageBatch: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{Usage: repo, LaunchUsage: repo, AccountUsage: repo, UsageBatch: repo}, nil, nil, "test")
 
 	snap, sub, err := svc.GetUIUsageViewData(context.Background(), 7, since, until, domain.ParseUsageWindow("30d"), now, UIUsageViewOptions{IncludeSubscriptions: true})
 	if err != nil {
@@ -333,7 +333,7 @@ func TestGetUIUsageSnapshotSpawnActionIDAndNullFallback(t *testing.T) {
 		},
 		threadSubjects: map[int64]string{51: "Golden thread"},
 	}
-	svcDirect := NewService(nil, Stores{Usage: repoDirect, UsageBatch: repoDirect}, nil, nil, "test")
+	svcDirect := NewService(nil, Stores{Usage: repoDirect, LaunchUsage: repoDirect, AccountUsage: repoDirect, UsageBatch: repoDirect}, nil, nil, "test")
 	snapDirect, err := svcDirect.GetUIUsageSnapshot(context.Background(), 7, since, now, domain.ParseUsageWindow("24h"))
 	if err != nil {
 		t.Fatalf("GetUIUsageSnapshot direct: %v", err)
@@ -356,7 +356,7 @@ func TestGetUIUsageSnapshotSpawnActionIDAndNullFallback(t *testing.T) {
 		},
 		threadSubjects: map[int64]string{52: "Legacy thread"},
 	}
-	svcMixed := NewService(nil, Stores{Usage: repoMixed, UsageBatch: repoMixed}, nil, nil, "test")
+	svcMixed := NewService(nil, Stores{Usage: repoMixed, LaunchUsage: repoMixed, AccountUsage: repoMixed, UsageBatch: repoMixed}, nil, nil, "test")
 	snapMixed, err := svcMixed.GetUIUsageSnapshot(context.Background(), 7, since, now, domain.ParseUsageWindow("24h"))
 	if err != nil {
 		t.Fatalf("GetUIUsageSnapshot mixed: %v", err)
@@ -384,7 +384,7 @@ func TestUsageSpawnActionTypeExcludesLaunch(t *testing.T) {
 	repo := &sessionUsageStubRepo{
 		sessions: []sessionports.UsageSessionRow{{ID: 101, Agent: "a1", SpawnActionID: &actID, SpawnActionType: "launch", SpawnRequesterHandle: "coord@box", SpawnOriginThreadID: &tid}},
 	}
-	snap, err := NewService(nil, Stores{Usage: repo, UsageBatch: repo}, nil, nil, "test").GetUIUsageSnapshot(context.Background(), 7, now.Add(-24*time.Hour), now, domain.ParseUsageWindow("24h"))
+	snap, err := NewService(nil, Stores{Usage: repo, LaunchUsage: repo, AccountUsage: repo, UsageBatch: repo}, nil, nil, "test").GetUIUsageSnapshot(context.Background(), 7, now.Add(-24*time.Hour), now, domain.ParseUsageWindow("24h"))
 	if err != nil {
 		t.Fatalf("GetUIUsageSnapshot: %v", err)
 	}
@@ -414,7 +414,7 @@ func TestGetUIUsageViewDataRespectsOptionalReadFlags(t *testing.T) {
 			101: {InWindow: 5, Total: 9},
 		},
 	}
-	svc := NewService(nil, Stores{Usage: repo, UsageBatch: repo}, nil, nil, "test")
+	svc := NewService(nil, Stores{Usage: repo, LaunchUsage: repo, AccountUsage: repo, UsageBatch: repo}, nil, nil, "test")
 
 	snap, _, err := svc.GetUIUsageViewData(context.Background(), 7, since, now, domain.ParseUsageWindow("24h"), now, UIUsageViewOptions{
 		IncludeSubscriptions: false,

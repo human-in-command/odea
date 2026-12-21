@@ -8,6 +8,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	projectsapp "odea/server/internal/app/projects"
+	sessionapp "odea/server/internal/app/session"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -17,12 +18,7 @@ import (
 )
 
 type countingDeclaredModelsSessionRepo struct {
-	sessionports.Lifecycle
-	sessionports.Queries
-	sessionports.AgentNewsRepository
-	sessionports.WelcomeRepository
 	sessionports.ConnectorSessionMetaRepository
-	sessionports.SessionUsageBatchRepository
 	calls      int
 	machineIDs []int64
 	rows       []sessionports.MachineDeclaredModelsRow
@@ -125,7 +121,7 @@ func TestForYouSessionCardsDeduplicatesDeclaredModels(t *testing.T) {
 			ForYouThreads:  uiRepo,
 			TeamVisibility: uiRepo,
 		}, clk, "test"),
-		Sessions: newTestSessionService(nil, sessRepo, nil, clk, "test"),
+		Sessions: sessionapp.NewService(nil, sessionapp.Stores{AdminMeta: sessRepo}, nil, clk, "test"),
 	}}
 
 	compactions, ctxSessions := rt.ui().ForYouSessionCards(context.Background(), 7, now)

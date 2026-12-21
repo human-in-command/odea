@@ -46,11 +46,15 @@ type ExchangeTokenResult struct {
 
 // EnrollmentStores groups the machine and enrollment repositories used by EnrollmentService.
 type EnrollmentStores struct {
-	Machines      machinesports.Machines
-	Tokens        machinesports.Tokens
-	Lifecycle     machinesports.Lifecycle
-	Enrollments   machinesports.Enrollments
-	Installations machinesports.InstallationEnrollment
+	Machines           machinesports.Machines
+	Tokens             machinesports.Tokens
+	Lifecycle          machinesports.Lifecycle
+	Enrollments        machinesports.Enrollments
+	Decisions          machinesports.EnrollmentDecisions
+	Codes              machinesports.InstallationCodes
+	NameChecks         machinesports.InstallationNameChecks
+	Installed          machinesports.InstallationMachines
+	InstallationTokens machinesports.InstallationTokens
 }
 
 // EnrollmentService manages the machine device-flow enrollment lifecycle.
@@ -318,7 +322,7 @@ func (s *EnrollmentService) ApproveEnrollmentWithOptions(ctx context.Context, ac
 		if decidedBy == "" {
 			decidedBy = actor.Handle()
 		}
-		updated, err = s.stores.Enrollments.ApproveEnrollmentWithOptions(txCtx, enr.ID, actor.UserID, targetMachine, opts.Replace, decidedBy, now)
+		updated, err = s.stores.Decisions.ApproveEnrollmentWithOptions(txCtx, enr.ID, actor.UserID, targetMachine, opts.Replace, decidedBy, now)
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.Conflict(
 				apiv3.CodeAlreadyDecided,
@@ -370,7 +374,7 @@ func (s *EnrollmentService) DenyEnrollment(ctx context.Context, actor domain.Act
 		if decidedBy == "" {
 			decidedBy = actor.Handle()
 		}
-		updated, err = s.stores.Enrollments.DenyEnrollment(txCtx, enr.ID, decidedBy, strings.TrimSpace(reason), now)
+		updated, err = s.stores.Decisions.DenyEnrollment(txCtx, enr.ID, decidedBy, strings.TrimSpace(reason), now)
 		return err
 	})
 	if err != nil {

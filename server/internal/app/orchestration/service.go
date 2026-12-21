@@ -63,6 +63,13 @@ type Stores struct {
 	ThreadZDR           ports.ThreadZDRRepository
 }
 
+// livenessStore is the volatile state this service needs: session
+// presence and short-lived key-value entries.
+type livenessStore interface {
+	ports.PresenceStore
+	ports.KVStore
+}
+
 // Service implements use cases for session launches, connector
 // event-driven action delivery, handoffs, installations, quotas, credit
 // failover reporting, and model selection arbitration.
@@ -74,7 +81,7 @@ type Service struct {
 	messaging   *messagingapp.Service
 	content     *contentapp.Service
 	bus         ports.EventBus
-	ephemeral   ports.EphemeralStore
+	ephemeral   livenessStore
 	clock       ports.Clock
 	quotaSlots  *quotaReadSlots
 	secretKeys  *domain.SecretKeyRing
@@ -99,7 +106,7 @@ func (s *Service) SetContentService(c *contentapp.Service) {
 }
 
 // SetEphemeralStore attaches an optional EphemeralStore for live session presence updates.
-func (s *Service) SetEphemeralStore(ephemeral ports.EphemeralStore) {
+func (s *Service) SetEphemeralStore(ephemeral livenessStore) {
 	s.ephemeral = ephemeral
 }
 

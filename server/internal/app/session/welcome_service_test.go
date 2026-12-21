@@ -160,7 +160,7 @@ func TestWelcomeServiceFullAssembly(t *testing.T) {
 		sharedThreads: []int64{55},
 	}
 
-	svc := NewService(nil, Stores{Queries: repo, Welcome: repo, News: repo, ThreadZDR: repo}, nil, welcomeTestClock{now: now}, "test")
+	svc := NewService(nil, Stores{Queries: repo, WelcomeContext: repo, WelcomeInbox: repo, News: repo, ThreadZDR: repo}, nil, welcomeTestClock{now: now}, "test")
 	actor := domain.Actor{
 		Kind:      domain.ActorSession,
 		SessionID: 7,

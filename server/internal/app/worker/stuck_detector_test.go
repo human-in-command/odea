@@ -34,7 +34,8 @@ func (f *fakeStuckWorkerRepo) PostMessageNotReceivedAlertLine(_ context.Context,
 }
 
 type fakeStuckEphemeral struct {
-	ports.EphemeralStore
+	ports.PresenceStore
+	ports.KVStore
 	presences map[int64]ports.SessionPresence
 }
 

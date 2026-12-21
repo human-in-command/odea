@@ -23,12 +23,13 @@ type MachineRepo struct {
 }
 
 var (
-	_ machinesports.Machines           = (*MachineRepo)(nil)
-	_ machinesports.Tokens             = (*MachineRepo)(nil)
-	_ machinesports.Lifecycle          = (*MachineRepo)(nil)
-	_ machinesports.Enrollments        = (*MachineRepo)(nil)
-	_ authports.MachineTokenStore      = (*MachineRepo)(nil)
-	_ orchestrationports.MachineLookup = (*MachineRepo)(nil)
+	_ machinesports.Machines            = (*MachineRepo)(nil)
+	_ machinesports.Tokens              = (*MachineRepo)(nil)
+	_ machinesports.Lifecycle           = (*MachineRepo)(nil)
+	_ machinesports.Enrollments         = (*MachineRepo)(nil)
+	_ machinesports.EnrollmentDecisions = (*MachineRepo)(nil)
+	_ authports.MachineTokenStore       = (*MachineRepo)(nil)
+	_ orchestrationports.MachineLookup  = (*MachineRepo)(nil)
 )
 
 // NewMachineRepo creates a MachineRepo bound to pool.

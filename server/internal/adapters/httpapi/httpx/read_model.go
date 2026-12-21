@@ -135,7 +135,7 @@ type PublicNames interface {
 // behind it is not wired: its readings are then empty.
 type ReadModel struct {
 	Clock            ports.Clock
-	Ephemeral        ports.EphemeralStore
+	Ephemeral        ports.PresenceStore
 	Messaging        identitySource
 	PublicAgentNames ports.PublicAgentNameResolver
 	UI               viewSource

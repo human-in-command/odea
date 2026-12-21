@@ -7,13 +7,17 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Users manages durable user accounts, organizations, memberships, and teams.
+// Users queries durable user account records.
 type Users interface {
 	CountUsers(ctx context.Context) (int64, error)
-	CreateUser(ctx context.Context, u domain.User) (domain.User, error)
 	GetUserByID(ctx context.Context, id int64) (domain.User, error)
 	GetUserByLogin(ctx context.Context, login string) (domain.User, error)
 	GetSoleActiveUser(ctx context.Context) (domain.User, error)
+}
+
+// UserProvisioning creates the initial user account, organization, membership, and team during setup.
+type UserProvisioning interface {
+	CreateUser(ctx context.Context, u domain.User) (domain.User, error)
 	CreateOrganization(ctx context.Context, name string) (domain.Organization, error)
 	CreateMembership(ctx context.Context, orgID, userID int64, role string) error
 	CreateTeam(ctx context.Context, orgID int64, name string, isDefault bool) (domain.Team, error)

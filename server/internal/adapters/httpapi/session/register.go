@@ -28,7 +28,7 @@ type Deps struct {
 	Clock            ports.Clock
 	Logger           *slog.Logger
 	DBReady          bool
-	Ephemeral        ports.EphemeralStore
+	Ephemeral        ports.PresenceStore
 	EventBus         ports.EventBus
 	HasOrchestration bool
 

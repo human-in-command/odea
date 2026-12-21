@@ -157,7 +157,7 @@ type Deps struct {
 	PasskeyRPID          string
 
 	UI             *uiapp.Service
-	Ephemeral      ports.EphemeralStore
+	Ephemeral      ports.PresenceStore
 	EventBus       ports.EventBus
 	Reads          *httpx.ReadModel
 	Content        ContentBridge

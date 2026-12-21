@@ -646,7 +646,8 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 }
 
 type handoffTestEphemeral struct {
-	ports.EphemeralStore
+	ports.PresenceStore
+	ports.KVStore
 	presences map[int64]ports.SessionPresence
 }
 

@@ -83,7 +83,7 @@ type Stores struct {
 // (/api/v3/ui/*) and /api/v3/selfdoc.
 type Service struct {
 	stores    Stores
-	ephemeral ports.EphemeralStore
+	ephemeral ports.PresenceStore
 	clock     ports.Clock
 	version   string
 }
@@ -105,7 +105,7 @@ func NewService(stores Stores, clk ports.Clock, version string) *Service {
 
 // SetEphemeralStore attaches the volatile presence store used to check whether
 // a handoff successor is currently working.
-func (s *Service) SetEphemeralStore(e ports.EphemeralStore) {
+func (s *Service) SetEphemeralStore(e ports.PresenceStore) {
 	s.ephemeral = e
 }
 
@@ -221,7 +221,7 @@ func (s *Service) getForYou(
 
 // FilterForYouHandoffs applies the pure domain For You handoff card rule to
 // unseen handoffs, enriched with live successor presence when available.
-func FilterForYouHandoffs(ctx context.Context, unseen []uiports.UIUnseenHandoff, eph ports.EphemeralStore, now time.Time) []uiports.UIUnseenHandoff {
+func FilterForYouHandoffs(ctx context.Context, unseen []uiports.UIUnseenHandoff, eph ports.PresenceStore, now time.Time) []uiports.UIUnseenHandoff {
 	var presences map[int64]ports.SessionPresence
 	if eph != nil {
 		succIDs := unseenHandoffSuccessorIDs(unseen)

@@ -32,16 +32,20 @@ type Lifecycle interface {
 	BringMachineBack(ctx context.Context, machineID int64, now time.Time) error
 }
 
-// Enrollments manages device-flow enrollment persistence.
+// Enrollments manages device-flow enrollment requests, polling and delivery.
 type Enrollments interface {
 	CreateEnrollment(ctx context.Context, e domain.Enrollment) (domain.Enrollment, error)
 	GetEnrollmentByUserCode(ctx context.Context, userCode string) (domain.Enrollment, error)
 	GetEnrollmentByDeviceCodeHash(ctx context.Context, deviceCodeHash string) (domain.Enrollment, error)
+	MarkEnrollmentDelivered(ctx context.Context, id int64, now time.Time) error
+	TouchEnrollmentPoll(ctx context.Context, id int64, now time.Time) error
+}
+
+// EnrollmentDecisions records the approval or denial of a device-flow enrollment.
+type EnrollmentDecisions interface {
 	ApproveEnrollment(ctx context.Context, id int64, ownerUserID int64, decidedBy string, now time.Time) (domain.Enrollment, error)
 	ApproveEnrollmentWithOptions(ctx context.Context, id, ownerUserID int64, machineName string, replaceActive bool, decidedBy string, now time.Time) (domain.Enrollment, error)
 	DenyEnrollment(ctx context.Context, id int64, decidedBy, note string, now time.Time) (domain.Enrollment, error)
-	MarkEnrollmentDelivered(ctx context.Context, id int64, now time.Time) error
-	TouchEnrollmentPoll(ctx context.Context, id int64, now time.Time) error
 }
 
 // UserLookup resolves user records by ID or login for enrollment authorization.

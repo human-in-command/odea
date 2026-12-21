@@ -76,7 +76,7 @@ func connectDatabase(ctx context.Context, cfg config, logger *slog.Logger, clean
 
 // openEventBackends builds the event bus and the ephemeral store of the
 // deployment profile: Valkey for the cluster profile, PostgreSQL otherwise.
-func openEventBackends(ctx context.Context, cfg config, pool *pgxpool.Pool, clk ports.Clock, cleanups *cleanupStack) (ports.EventBus, ports.EphemeralStore, error) {
+func openEventBackends(ctx context.Context, cfg config, pool *pgxpool.Pool, clk ports.Clock, cleanups *cleanupStack) (ports.EventBus, httpapi.EphemeralStore, error) {
 	switch cfg.Profile {
 	case profileCluster:
 		if cfg.ValkeyAddr == "" {
@@ -191,51 +191,16 @@ type services struct {
 // stores groups the infrastructure the services are built on.
 type stores struct {
 	eventBus   ports.EventBus
-	ephemeral  ports.EphemeralStore
+	ephemeral  httpapi.EphemeralStore
 	objStore   ports.ObjectStore
 	secretKeys domain.SecretKeyRing
 }
 
 func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) services {
-	authSvc := authapp.NewService(repos.txMgr, authapp.Stores{
-		Users:          repos.auth,
-		Sessions:       repos.auth,
-		EmailAuth:      repos.auth,
-		Passkeys:       repos.auth,
-		AdminTelemetry: repos.auth,
-		AdminRefusals:  repos.auth,
-		Machines:       repos.machine,
-		SessionsLookup: repos.session,
-		Gateways:       repos.gateway,
-	}, clk)
-	enrollSvc := machinesapp.NewEnrollmentService(repos.txMgr, repos.auth, machinesapp.EnrollmentStores{
-		Machines:      repos.machine,
-		Tokens:        repos.machine,
-		Lifecycle:     repos.machine,
-		Enrollments:   repos.machine,
-		Installations: repos.machine,
-	}, clk)
-	machineSvc := machinesapp.NewService(machinesapp.Stores{
-		Machines:      repos.machine,
-		Overview:      repos.machine,
-		RepoApprovals: repos.machine,
-		AdminDetails:  repos.machine,
-	})
-	sessionSvc := sessionapp.NewService(repos.txMgr, sessionapp.Stores{
-		Lifecycle:    repos.session,
-		Queries:      repos.session,
-		News:         repos.session,
-		Welcome:      repos.session,
-		Activity:     repos.session,
-		Capabilities: repos.session,
-		Pulse:        repos.session,
-		Support:      repos.session,
-		UIList:       repos.session,
-		Usage:        repos.session,
-		UsageBatch:   repos.session,
-		AdminMeta:    repos.session,
-		ThreadZDR:    repos.session,
-	}, st.ephemeral, clk, ServerVersion)
+	authSvc := newAuthService(clk, repos.txMgr, repos.auth, repos.machine, repos.session, repos.gateway)
+	enrollSvc := newEnrollmentService(clk, repos.txMgr, repos.auth, repos.machine)
+	machineSvc := newMachinesService(repos.machine)
+	sessionSvc := newSessionService(clk, repos.txMgr, repos.session, st.ephemeral)
 	messagingSvc := newMessagingService(cfg, logger, clk, repos, st)
 	sessionSvc.SetLocation(cfg.Location)
 	contentSvc := newContentService(clk, repos, st)

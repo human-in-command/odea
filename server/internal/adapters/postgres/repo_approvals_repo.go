@@ -13,6 +13,8 @@ import (
 )
 
 var _ machinesports.RepoApprovals = (*MachineRepo)(nil)
+var _ machinesports.RepoInventory = (*MachineRepo)(nil)
+var _ machinesports.RepoProposals = (*MachineRepo)(nil)
 
 // GetMachineOwnerUserID returns the owner_user_id for a machine, or domain.ErrNotFound.
 func (r *MachineRepo) GetMachineOwnerUserID(ctx context.Context, machineID int64) (int64, error) {

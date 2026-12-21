@@ -89,7 +89,7 @@ func generateEnrollmentMachineToken() (rawToken, tokenHash string, err error) {
 // reports the state of its linked or requested machine name.
 func (s *EnrollmentService) VerifyInstallationCode(ctx context.Context, codeHash, rawMachine string) (VerifyInstallationCodeResult, error) {
 	now := s.clock.Now().UTC()
-	rec, err := s.stores.Installations.GetInstallationCodeByHash(ctx, codeHash)
+	rec, err := s.stores.Codes.GetInstallationCodeByHash(ctx, codeHash)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return VerifyInstallationCodeResult{}, unknownInstallationCodeRefusal()
@@ -100,7 +100,7 @@ func (s *EnrollmentService) VerifyInstallationCode(ctx context.Context, codeHash
 		return VerifyInstallationCodeResult{}, err
 	}
 	if rec.MachineID != nil {
-		if bound, err := s.stores.Installations.GetBoundMachineReturnInfo(ctx, *rec.MachineID); err == nil {
+		if bound, err := s.stores.Installed.GetBoundMachineReturnInfo(ctx, *rec.MachineID); err == nil {
 			if bound.IsOperator {
 				return VerifyInstallationCodeResult{}, domain.OperatorEntryNotEnrollable()
 			}
@@ -129,14 +129,14 @@ func (s *EnrollmentService) VerifyInstallationCode(ctx context.Context, codeHash
 }
 
 func (s *EnrollmentService) verifyOwnerMachineState(ctx context.Context, ownerUserID int64, machineName string) (VerifyInstallationCodeResult, error) {
-	isOperator, err := s.stores.Installations.IsOwnerOperatorMachineName(ctx, ownerUserID, machineName)
+	isOperator, err := s.stores.NameChecks.IsOwnerOperatorMachineName(ctx, ownerUserID, machineName)
 	if err != nil {
 		return VerifyInstallationCodeResult{}, err
 	}
 	if isOperator {
 		return VerifyInstallationCodeResult{}, domain.OperatorEntryNotEnrollable()
 	}
-	mergedInto, found, err := s.stores.Installations.FindRetiredMachineMergedTarget(ctx, ownerUserID, machineName)
+	mergedInto, found, err := s.stores.NameChecks.FindRetiredMachineMergedTarget(ctx, ownerUserID, machineName)
 	if err != nil {
 		return VerifyInstallationCodeResult{}, err
 	}
@@ -146,7 +146,7 @@ func (s *EnrollmentService) verifyOwnerMachineState(ctx context.Context, ownerUs
 			MergedInto: mergedInto,
 		}, nil
 	}
-	activeCount, _ := s.stores.Installations.CountActiveTokensForOwnerMachineName(ctx, ownerUserID, machineName)
+	activeCount, _ := s.stores.NameChecks.CountActiveTokensForOwnerMachineName(ctx, ownerUserID, machineName)
 	if activeCount > 0 {
 		return VerifyInstallationCodeResult{State: domain.EnrollRepoStateExists}, nil
 	}
@@ -159,7 +159,7 @@ func (s *EnrollmentService) EnrollInstallation(ctx context.Context, codeHash, ra
 	var result EnrollInstallationResult
 
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		rec, err := s.stores.Installations.LockInstallationCodeByHash(txCtx, codeHash)
+		rec, err := s.stores.Codes.LockInstallationCodeByHash(txCtx, codeHash)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return unknownInstallationCodeRefusal()
@@ -188,11 +188,11 @@ func (s *EnrollmentService) EnrollInstallation(ctx context.Context, codeHash, ra
 		if err != nil {
 			return err
 		}
-		tokenID, err := s.stores.Installations.InsertEnrollmentMachineToken(txCtx, machineID, tokHash, now)
+		tokenID, err := s.stores.InstallationTokens.InsertEnrollmentMachineToken(txCtx, machineID, tokHash, now)
 		if err != nil {
 			return err
 		}
-		if err := s.stores.Installations.MarkInstallationCodeUsed(txCtx, rec.ID, now, machineName, clientIP, tokenID); err != nil {
+		if err := s.stores.Codes.MarkInstallationCodeUsed(txCtx, rec.ID, now, machineName, clientIP, tokenID); err != nil {
 			return err
 		}
 
@@ -211,7 +211,7 @@ func (s *EnrollmentService) EnrollInstallation(ctx context.Context, codeHash, ra
 }
 
 func (s *EnrollmentService) resolveBoundEnrollMachine(ctx context.Context, boundMachineID int64, codeCreatedAt, now time.Time) (int64, string, bool, error) {
-	bound, err := s.stores.Installations.GetBoundMachineForEnroll(ctx, boundMachineID)
+	bound, err := s.stores.Installed.GetBoundMachineForEnroll(ctx, boundMachineID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return 0, "", false, domain.NotFound(
@@ -244,7 +244,7 @@ func (s *EnrollmentService) resolveBoundEnrollMachine(ctx context.Context, bound
 			return 0, "", false, err
 		}
 	}
-	revokedCount, err := s.stores.Installations.RevokeActiveMachineTokensCount(ctx, bound.ID, bound.Name, "replaced by installation code", now)
+	revokedCount, err := s.stores.InstallationTokens.RevokeActiveMachineTokensCount(ctx, bound.ID, bound.Name, "replaced by installation code", now)
 	if err != nil {
 		return 0, "", false, err
 	}
@@ -256,7 +256,7 @@ func (s *EnrollmentService) resolveUnboundEnrollMachine(ctx context.Context, own
 	if err != nil {
 		return 0, "", err
 	}
-	collision, err := s.stores.Installations.HasInterfaceMachineNameCollision(ctx, machineName)
+	collision, err := s.stores.NameChecks.HasInterfaceMachineNameCollision(ctx, machineName)
 	if err != nil {
 		return 0, "", err
 	}
@@ -267,10 +267,10 @@ func (s *EnrollmentService) resolveUnboundEnrollMachine(ctx context.Context, own
 			"Choose a different machine name.",
 		)
 	}
-	existing, err := s.stores.Installations.FindUnboundMachineForEnroll(ctx, ownerUserID, machineName)
+	existing, err := s.stores.Installed.FindUnboundMachineForEnroll(ctx, ownerUserID, machineName)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			machineID, createErr := s.stores.Installations.CreateEnrolledMachine(ctx, ownerUserID, machineName, now)
+			machineID, createErr := s.stores.Installed.CreateEnrolledMachine(ctx, ownerUserID, machineName, now)
 			return machineID, machineName, createErr
 		}
 		return 0, "", err
@@ -298,7 +298,7 @@ func (s *EnrollmentService) resolveUnboundEnrollMachine(ctx context.Context, own
 // RevokeConnectorSelf revokes all active tokens and ends open sessions for the
 // calling connector machine.
 func (s *EnrollmentService) RevokeConnectorSelf(ctx context.Context, actor domain.Actor, rawReason string) (ConnectorSelfRevokeResult, error) {
-	info, err := s.stores.Installations.GetMachineKindAndInterface(ctx, actor.MachineID)
+	info, err := s.stores.Installed.GetMachineKindAndInterface(ctx, actor.MachineID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ConnectorSelfRevokeResult{}, domain.NotFound(
@@ -326,7 +326,7 @@ func (s *EnrollmentService) RevokeConnectorSelf(ctx context.Context, actor domai
 	)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var txErr error
-		revokedCount, txErr = s.stores.Installations.RevokeActiveMachineTokensCount(txCtx, actor.MachineID, actor.MachineName, reason, now)
+		revokedCount, txErr = s.stores.InstallationTokens.RevokeActiveMachineTokensCount(txCtx, actor.MachineID, actor.MachineName, reason, now)
 		if txErr != nil {
 			return txErr
 		}

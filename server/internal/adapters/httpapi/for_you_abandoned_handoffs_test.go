@@ -33,15 +33,19 @@ func TestUIForYouAbandonedHandoffsFiltering(t *testing.T) {
 	uiRepo := postgres.NewUIRepo(pool)
 
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
-		Users:          authRepo,
-		Sessions:       authRepo,
-		EmailAuth:      authRepo,
-		Passkeys:       authRepo,
-		AdminTelemetry: authRepo,
-		AdminRefusals:  authRepo,
-		Machines:       machineRepo,
-		SessionsLookup: sessionRepo,
-		Gateways:       gatewayRepo,
+		Users:           authRepo,
+		Provisioning:    authRepo,
+		Sessions:        authRepo,
+		EmailAuth:       authRepo,
+		Passkeys:        authRepo,
+		PasskeySecurity: authRepo,
+		AdminTelemetry:  authRepo,
+		Feedback:        authRepo,
+		Console:         authRepo,
+		AdminRefusals:   authRepo,
+		Machines:        machineRepo,
+		SessionsLookup:  sessionRepo,
+		Gateways:        gatewayRepo,
 	}, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 

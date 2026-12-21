@@ -12,6 +12,7 @@ import (
 )
 
 var _ sessionports.SessionSupportRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionCandidatesRepository = (*SessionRepo)(nil)
 
 // ListGuestMessageMeta returns authorship and event metadata for the given message IDs.
 func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int64) ([]sessionports.GuestMessageMetaRow, error) {

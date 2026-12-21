@@ -119,19 +119,24 @@ func TestDeleteObservedEndAndEndSleepingSessionPG(t *testing.T) {
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
 	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
-		Lifecycle:    sessRepo,
-		Queries:      sessRepo,
-		News:         sessRepo,
-		Welcome:      sessRepo,
-		Activity:     sessRepo,
-		Capabilities: sessRepo,
-		Pulse:        sessRepo,
-		Support:      sessRepo,
-		UIList:       sessRepo,
-		Usage:        sessRepo,
-		UsageBatch:   sessRepo,
-		AdminMeta:    sessRepo,
-		ThreadZDR:    sessRepo,
+		Lifecycle:      sessRepo,
+		Bindings:       sessRepo,
+		Queries:        sessRepo,
+		News:           sessRepo,
+		WelcomeContext: sessRepo,
+		WelcomeInbox:   sessRepo,
+		Activity:       sessRepo,
+		Capabilities:   sessRepo,
+		Pulse:          sessRepo,
+		Support:        sessRepo,
+		Candidates:     sessRepo,
+		UIList:         sessRepo,
+		Usage:          sessRepo,
+		LaunchUsage:    sessRepo,
+		AccountUsage:   sessRepo,
+		UsageBatch:     sessRepo,
+		AdminMeta:      sessRepo,
+		ThreadZDR:      sessRepo,
 	}, nil, fixedClock{now: now}, "test")
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, fixedClock{now: now})
 	actor := domain.Actor{Kind: domain.ActorMachine, UserID: userID, MachineID: machineID, MachineName: "del-m"}

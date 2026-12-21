@@ -1,0 +1,30 @@
+package main
+
+import (
+	"odea/server/internal/adapters/postgres"
+	sessionapp "odea/server/internal/app/session"
+	"odea/server/internal/ports"
+)
+
+func newSessionService(clk ports.Clock, txMgr ports.TxManager, repo *postgres.SessionRepo, presence ports.PresenceStore) *sessionapp.Service {
+	return sessionapp.NewService(txMgr, sessionapp.Stores{
+		Lifecycle:      repo,
+		Bindings:       repo,
+		Queries:        repo,
+		News:           repo,
+		WelcomeContext: repo,
+		WelcomeInbox:   repo,
+		Activity:       repo,
+		Capabilities:   repo,
+		Pulse:          repo,
+		Support:        repo,
+		Candidates:     repo,
+		UIList:         repo,
+		Usage:          repo,
+		LaunchUsage:    repo,
+		AccountUsage:   repo,
+		UsageBatch:     repo,
+		AdminMeta:      repo,
+		ThreadZDR:      repo,
+	}, presence, clk, ServerVersion)
+}

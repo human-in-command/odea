@@ -12,7 +12,10 @@ import (
 	machinesports "odea/server/internal/ports/machines"
 )
 
-var _ machinesports.InstallationEnrollment = (*MachineRepo)(nil)
+var _ machinesports.InstallationCodes = (*MachineRepo)(nil)
+var _ machinesports.InstallationNameChecks = (*MachineRepo)(nil)
+var _ machinesports.InstallationMachines = (*MachineRepo)(nil)
+var _ machinesports.InstallationTokens = (*MachineRepo)(nil)
 
 func (r *MachineRepo) GetInstallationCodeByHash(ctx context.Context, codeHash string) (machinesports.InstallationCodeRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)

@@ -13,6 +13,7 @@ import (
 )
 
 var _ authports.Passkeys = (*AuthRepo)(nil)
+var _ authports.PasskeySecurity = (*AuthRepo)(nil)
 
 func (r *AuthRepo) GetPasskeyFactorByCredentialID(ctx context.Context, credentialID string) (authports.PasskeyLoginFactor, error) {
 	q := QuerierFromContext(ctx, r.pool)

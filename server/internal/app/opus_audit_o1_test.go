@@ -181,19 +181,24 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 	msgSvc := newTestMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
-		Lifecycle:    sessRepo,
-		Queries:      sessRepo,
-		News:         sessRepo,
-		Welcome:      sessRepo,
-		Activity:     sessRepo,
-		Capabilities: sessRepo,
-		Pulse:        sessRepo,
-		Support:      sessRepo,
-		UIList:       sessRepo,
-		Usage:        sessRepo,
-		UsageBatch:   sessRepo,
-		AdminMeta:    sessRepo,
-		ThreadZDR:    sessRepo,
+		Lifecycle:      sessRepo,
+		Bindings:       sessRepo,
+		Queries:        sessRepo,
+		News:           sessRepo,
+		WelcomeContext: sessRepo,
+		WelcomeInbox:   sessRepo,
+		Activity:       sessRepo,
+		Capabilities:   sessRepo,
+		Pulse:          sessRepo,
+		Support:        sessRepo,
+		Candidates:     sessRepo,
+		UIList:         sessRepo,
+		Usage:          sessRepo,
+		LaunchUsage:    sessRepo,
+		AccountUsage:   sessRepo,
+		UsageBatch:     sessRepo,
+		AdminMeta:      sessRepo,
+		ThreadZDR:      sessRepo,
 	}, nil, clk, "test")
 	sessSvc.SetSpawnAttacher(orchSvc)
 
@@ -532,15 +537,19 @@ func TestAuthServiceRefreshesSessionLastSeenDebouncedPostgres(t *testing.T) {
 	sessRepo := postgres.NewSessionRepo(pool)
 	gwRepo := postgres.NewGatewayRepo(pool)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
-		Users:          authRepo,
-		Sessions:       authRepo,
-		EmailAuth:      authRepo,
-		Passkeys:       authRepo,
-		AdminTelemetry: authRepo,
-		AdminRefusals:  authRepo,
-		Machines:       machRepo,
-		SessionsLookup: sessRepo,
-		Gateways:       gwRepo,
+		Users:           authRepo,
+		Provisioning:    authRepo,
+		Sessions:        authRepo,
+		EmailAuth:       authRepo,
+		Passkeys:        authRepo,
+		PasskeySecurity: authRepo,
+		AdminTelemetry:  authRepo,
+		Feedback:        authRepo,
+		Console:         authRepo,
+		AdminRefusals:   authRepo,
+		Machines:        machRepo,
+		SessionsLookup:  sessRepo,
+		Gateways:        gwRepo,
 	}, clk)
 
 	var userID, machineID, agentID, sessionID int64

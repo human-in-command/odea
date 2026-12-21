@@ -32,7 +32,8 @@ type failoverStubClock struct {
 func (c *failoverStubClock) Now() time.Time { return c.now }
 
 type failoverStubEphemeral struct {
-	ports.EphemeralStore
+	ports.PresenceStore
+	ports.KVStore
 	presences map[int64]ports.SessionPresence
 	kv        map[string][]byte
 }

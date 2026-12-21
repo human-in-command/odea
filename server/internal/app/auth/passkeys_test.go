@@ -129,8 +129,9 @@ func assertPasskeyRefusal(t *testing.T, err error, wantStatus int, wantCode apiv
 
 func newPasskeyTestService(repo *passkeyFakeAuthRepo) *Service {
 	return NewService(passkeyFakeTx{}, Stores{
-		Sessions: repo,
-		Passkeys: repo,
+		Sessions:        repo,
+		Passkeys:        repo,
+		PasskeySecurity: repo,
 	}, passkeyFakeClock{now: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)})
 }
 

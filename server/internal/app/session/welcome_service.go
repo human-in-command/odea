@@ -43,13 +43,13 @@ func (s *Service) GetWelcomeWithOptions(ctx context.Context, actor domain.Actor,
 	now := s.clock.Now().UTC()
 	data := s.welcomeBaseData(detail, opts, access, baseURL)
 	s.applyWelcomeSessionPresence(ctx, detail.ID, &data)
-	extras, err := s.stores.Welcome.GetWelcomeSessionExtras(ctx, detail.ID)
+	extras, err := s.stores.WelcomeContext.GetWelcomeSessionExtras(ctx, detail.ID)
 	if err != nil {
 		return WelcomeSheet{}, err
 	}
 	s.applyWelcomeExtras(detail, extras, now, &data)
 	// Origin (_birth).
-	launchAct, err := s.stores.Welcome.GetAttachedLaunchAction(ctx, detail.ID, detail.AgentID)
+	launchAct, err := s.stores.WelcomeContext.GetAttachedLaunchAction(ctx, detail.ID, detail.AgentID)
 	if err != nil {
 		return WelcomeSheet{}, err
 	}
@@ -220,7 +220,7 @@ func (s *Service) applyWelcomeInstallationCapabilities(ctx context.Context, deta
 	// Tool & installation capabilities (gaps & stale files).
 	tool := ResolveSessionTool(extras.SessionCapabilities, detail.AgentType)
 	data.Gaps.Tool = tool
-	instCapsRaw, err := s.stores.Welcome.GetInstallationCapabilities(ctx, detail.MachineID, tool)
+	instCapsRaw, err := s.stores.WelcomeContext.GetInstallationCapabilities(ctx, detail.MachineID, tool)
 	if err != nil {
 		return err
 	}
@@ -236,7 +236,7 @@ func (s *Service) applyWelcomeInstallationCapabilities(ctx context.Context, deta
 
 func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, detail domain.SessionDetail, data *domain.WelcomeData, extras sessionports.WelcomeSessionExtras, now time.Time) error {
 	// Accepted pending invitations.
-	invitations, err := s.stores.Welcome.ListAcceptedInvitations(ctx, detail.ID)
+	invitations, err := s.stores.WelcomeInbox.ListAcceptedInvitations(ctx, detail.ID)
 	if err != nil {
 		return err
 	}
@@ -247,7 +247,7 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 	if data.Birth.Thread != nil && data.Birth.BriefMessageID != nil {
 		briefExclude = map[int64]int64{data.Birth.Thread.ID: *data.Birth.BriefMessageID}
 	}
-	threadRows, err := s.stores.Welcome.ListWelcomeOpenThreads(ctx, detail.AgentID, detail.ID, domain.WelcomeScanThreads, briefExclude)
+	threadRows, err := s.stores.WelcomeInbox.ListWelcomeOpenThreads(ctx, detail.AgentID, detail.ID, domain.WelcomeScanThreads, briefExclude)
 	if err != nil {
 		return err
 	}
@@ -255,7 +255,7 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 	effectiveMode := data.Session.EffectiveMode
 
 	// Waiting requests + mark-received side effect.
-	reqItems, reqTotal, err := s.stores.Welcome.ListAndMarkWelcomeRequests(ctx, detail.AgentID, detail.ID, domain.WelcomeShownMarks, effectiveMode, now)
+	reqItems, reqTotal, err := s.stores.WelcomeInbox.ListAndMarkWelcomeRequests(ctx, detail.AgentID, detail.ID, domain.WelcomeShownMarks, effectiveMode, now)
 	if err != nil {
 		return err
 	}
@@ -266,7 +266,7 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 	}
 
 	// Unreceived breadcrumbs + mark-received & inbox_bc_cursor advance side effect.
-	bcItems, bcTotal, err := s.stores.Welcome.ListAndMarkWelcomeBreadcrumbs(ctx, detail.AgentID, detail.ID, domain.WelcomeShownMarks, effectiveMode, now)
+	bcItems, bcTotal, err := s.stores.WelcomeInbox.ListAndMarkWelcomeBreadcrumbs(ctx, detail.AgentID, detail.ID, domain.WelcomeShownMarks, effectiveMode, now)
 	if err != nil {
 		return err
 	}
@@ -278,7 +278,7 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 
 	// Repository summary & prioritized question.
 	if !extras.IsLiaison {
-		repoIn, err := s.stores.Welcome.GetWelcomeRepositoryInput(ctx, detail.OwnerUserID, detail.MachineID, extras.RepositoryID, detail.Repo, detail.CWD)
+		repoIn, err := s.stores.WelcomeContext.GetWelcomeRepositoryInput(ctx, detail.OwnerUserID, detail.MachineID, extras.RepositoryID, detail.Repo, detail.CWD)
 		if err != nil {
 			return err
 		}
@@ -286,7 +286,7 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 	}
 
 	// Shared external threads confidentiality notice.
-	sharedIDs, err := s.stores.Welcome.ListSharedExternalThreads(ctx, detail.AgentID, detail.ID, detail.OwnerUserID, now)
+	sharedIDs, err := s.stores.WelcomeInbox.ListSharedExternalThreads(ctx, detail.AgentID, detail.ID, detail.OwnerUserID, now)
 	if err != nil {
 		return err
 	}
@@ -298,7 +298,7 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 	}
 
 	// Inbox pending count (read AFTER breadcrumb cursor advance).
-	inboxPending, err := s.stores.Welcome.CountInboxPending(ctx, detail.AgentID, detail.ID, detail.StartedAt)
+	inboxPending, err := s.stores.WelcomeInbox.CountInboxPending(ctx, detail.AgentID, detail.ID, detail.StartedAt)
 	if err != nil {
 		return err
 	}
@@ -311,7 +311,7 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 	}
 
 	// Designated human for the "Ask <human>" example.
-	askHuman, err := s.stores.Welcome.GetOwnerHuman(ctx, detail.OwnerUserID)
+	askHuman, err := s.stores.WelcomeContext.GetOwnerHuman(ctx, detail.OwnerUserID)
 	if err != nil {
 		return err
 	}

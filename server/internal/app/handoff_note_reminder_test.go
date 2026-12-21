@@ -89,7 +89,8 @@ func (r *reminderFakeRepo) ClaimHandoffNoteReminder(_ context.Context, handoffID
 }
 
 type reminderFakeEphemeral struct {
-	ports.EphemeralStore
+	ports.PresenceStore
+	ports.KVStore
 	mu       sync.Mutex
 	presence *ports.SessionPresence
 }

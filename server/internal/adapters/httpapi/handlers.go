@@ -26,6 +26,14 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
+// EphemeralStore is the volatile state the HTTP adapter and the services it
+// wires need.
+type EphemeralStore interface {
+	ports.PresenceStore
+	ports.RateLimitStore
+	ports.KVStore
+}
+
 // Dependencies groups all services and infrastructure hooks needed by the HTTP router.
 type Dependencies struct {
 	Version     string
@@ -53,7 +61,7 @@ type Dependencies struct {
 	PublicAgentNames ports.PublicAgentNameResolver
 	TeamContexts     ports.TeamContextRepository
 	EventBus         ports.EventBus
-	Ephemeral        ports.EphemeralStore
+	Ephemeral        EphemeralStore
 
 	SSEHeartbeatInterval time.Duration
 	StaticDir            string
