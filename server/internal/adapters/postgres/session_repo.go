@@ -26,10 +26,11 @@ type SessionRepo struct {
 }
 
 var (
-	_ sessionports.Lifecycle          = (*SessionRepo)(nil)
-	_ sessionports.Queries            = (*SessionRepo)(nil)
-	_ authports.SessionLookup         = (*SessionRepo)(nil)
-	_ orchestrationports.SessionStore = (*SessionRepo)(nil)
+	_ sessionports.Lifecycle                  = (*SessionRepo)(nil)
+	_ sessionports.Queries                    = (*SessionRepo)(nil)
+	_ authports.SessionLookup                 = (*SessionRepo)(nil)
+	_ orchestrationports.SessionStore         = (*SessionRepo)(nil)
+	_ orchestrationports.SessionMetadataStore = (*SessionRepo)(nil)
 )
 
 // NewSessionRepo creates a SessionRepo bound to pool.

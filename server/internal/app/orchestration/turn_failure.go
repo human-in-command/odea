@@ -90,7 +90,7 @@ func (s *Service) resolveTurnFailureTarget(ctx context.Context, actor domain.Act
 
 	firstTurn := in.FirstTurn
 	if firstTurn && out.known {
-		written, err := s.stores.Actions.SessionHasWritten(ctx, out.sess.ID)
+		written, err := s.stores.SpawnActions.SessionHasWritten(ctx, out.sess.ID)
 		if err != nil {
 			return turnFailureTarget{}, err
 		}
@@ -106,10 +106,10 @@ func (s *Service) resolveTurnFailureTarget(ctx context.Context, actor domain.Act
 	out.firstTurn = firstTurn
 	if firstTurn {
 		if out.known {
-			out.act, err = s.stores.Actions.FindSpawnActionForSession(ctx, out.sess.ID, actor.MachineID, key)
+			out.act, err = s.stores.SpawnActions.FindSpawnActionForSession(ctx, out.sess.ID, actor.MachineID, key)
 		} else {
 			// The tool died before it declared its session.
-			out.act, err = s.stores.Launches.FindUnattachedSpawnActionBySessionKey(ctx, actor.MachineID, key)
+			out.act, err = s.stores.SpawnAttach.FindUnattachedSpawnActionBySessionKey(ctx, actor.MachineID, key)
 		}
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return turnFailureTarget{}, err
@@ -167,7 +167,7 @@ func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in 
 	act := target.act
 	spawned := target.spawned
 	if !spawned && target.known {
-		act, err = s.stores.Actions.FindSpawnActionForSession(ctx, target.sess.ID, actor.MachineID, target.key)
+		act, err = s.stores.SpawnActions.FindSpawnActionForSession(ctx, target.sess.ID, actor.MachineID, target.key)
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return TurnFailureResult{}, err
 		}
@@ -191,7 +191,7 @@ func (s *Service) applyTurnFailureInTx(
 	// Record the persistent turn failure first so even sessions without a thread
 	// keep the state; omit the blockage line for non-first quota cuts handled by the relay.
 	if target.known && in.Kind != "" {
-		if err := s.stores.Delivery.SetTurnFailureBlockage(txCtx, target.sess.ID, blockageCause(target.cause, target.kind), string(target.kind), now); err != nil {
+		if err := s.stores.DeliveryState.SetTurnFailureBlockage(txCtx, target.sess.ID, blockageCause(target.cause, target.kind), string(target.kind), now); err != nil {
 			return "", nil, nil, err
 		}
 		if !target.firstTurn && target.kind == apiv3.TurnFailureQuota {
@@ -246,7 +246,7 @@ func (s *Service) applySpawnFailureInTx(
 	now time.Time,
 ) (string, domain.ThreadEvent, []int64, *domain.Action, *domain.Action, error) {
 	result, _ := json.Marshal(map[string]any{"detail": cause, "first_turn_failed": true})
-	failed, err := s.stores.Actions.FailSpawnAction(txCtx, act.ID, result, now)
+	failed, err := s.stores.SpawnActions.FailSpawnAction(txCtx, act.ID, result, now)
 	if err != nil || !failed {
 		return "", nil, nil, nil, nil, err
 	}
@@ -314,7 +314,7 @@ func (s *Service) buildWakeFailureInTx(
 	kind apiv3.TurnFailureKind,
 	signIn, gaveUp bool,
 ) (string, domain.ThreadEvent, []int64, error) {
-	threadID, err := s.stores.Actions.ThreadForWakeFailure(txCtx, sess.ID)
+	threadID, err := s.stores.SpawnActions.ThreadForWakeFailure(txCtx, sess.ID)
 	if err != nil {
 		return "", nil, nil, err
 	}
@@ -333,7 +333,7 @@ func (s *Service) buildWakeFailureInTx(
 	}
 	threadIDs := uniquePositiveThreadIDs(threadID)
 	if gaveUp {
-		if sact, err := s.stores.Actions.FindSpawnActionForSession(txCtx, sess.ID, actor.MachineID, key); err == nil {
+		if sact, err := s.stores.SpawnActions.FindSpawnActionForSession(txCtx, sess.ID, actor.MachineID, key); err == nil {
 			_, origin := extractSpawnActionThreads(sact)
 			threadIDs = uniquePositiveThreadIDs(append(threadIDs, origin)...)
 		}
@@ -446,7 +446,7 @@ func (s *Service) ReportTurnSuccess(ctx context.Context, actor domain.Actor, ses
 	if err != nil {
 		return err
 	}
-	if err := s.stores.Delivery.ClearTurnBlockage(ctx, sess.ID); err != nil {
+	if err := s.stores.DeliveryState.ClearTurnBlockage(ctx, sess.ID); err != nil {
 		return err
 	}
 	// The first successful turn of a session on a free account ends its pause (and

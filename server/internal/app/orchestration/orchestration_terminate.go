@@ -106,7 +106,7 @@ func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor,
 		)
 	}
 	if sess.EndedAt != nil {
-		hibernated, hErr := s.stores.WarmHibernate.HibernatedHandoffExists(ctx, sessionID)
+		hibernated, hErr := s.stores.WarmHibernateCancel.HibernatedHandoffExists(ctx, sessionID)
 		if hErr != nil {
 			return domain.SessionDetail{}, false, hErr
 		}
@@ -133,7 +133,7 @@ type terminationContext struct {
 
 func (s *Service) terminationContextFor(ctx context.Context, actor domain.Actor, sess domain.SessionDetail) terminationContext {
 	var termCtx terminationContext
-	if spawnAct, spawnErr := s.stores.Actions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey); spawnErr == nil {
+	if spawnAct, spawnErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey); spawnErr == nil {
 		pid := spawnAct.ID
 		termCtx.parentActionID = &pid
 		termCtx.originThreadID = spawnAct.OriginThreadID
@@ -191,7 +191,7 @@ func (s *Service) lineageLaunchRequesterIDs(ctx context.Context, targetLineage [
 				linKey = ancSess.SessionKey
 			}
 		}
-		if ancSpawn, ancErr := s.stores.Actions.FindSpawnActionForSession(ctx, linSID, linMachID, linKey); ancErr == nil {
+		if ancSpawn, ancErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, linSID, linMachID, linKey); ancErr == nil {
 			if ancSpawn.RequesterSessionID != nil && *ancSpawn.RequesterSessionID > 0 {
 				ids = append(ids, *ancSpawn.RequesterSessionID)
 			}
@@ -375,7 +375,7 @@ func (s *Service) endSleepingSession(ctx context.Context, in sleepingEndInput, n
 	var moved bool
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var aErr error
-		moved, aErr = s.stores.WarmHibernate.AbandonHibernatedHandoff(txCtx, in.SessionID, in.CancelReason, now)
+		moved, aErr = s.stores.WarmHibernateCancel.AbandonHibernatedHandoff(txCtx, in.SessionID, in.CancelReason, now)
 		if aErr != nil {
 			return aErr
 		}
@@ -434,7 +434,7 @@ func (s *Service) EndSleepingSession(ctx context.Context, sessionID int64, reaso
 		return false, err
 	}
 	var parentActionID, originThreadID *int64
-	if spawnAct, spawnErr := s.stores.Actions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey); spawnErr == nil {
+	if spawnAct, spawnErr := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey); spawnErr == nil {
 		parentActionID = &spawnAct.ID
 		originThreadID = spawnAct.OriginThreadID
 	}

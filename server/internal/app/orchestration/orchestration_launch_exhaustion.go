@@ -48,7 +48,7 @@ func (s *Service) checkLaunchNotExhausted(ctx context.Context, actor domain.Acto
 		return nil
 	}
 	var quotas []domain.QuotaWindow
-	if q, err := s.stores.ToolAccounts.ListQuotasByOwner(ctx, actor.UserID); err == nil {
+	if q, err := s.stores.Quotas.ListQuotasByOwner(ctx, actor.UserID); err == nil {
 		quotas = q
 	}
 	ref := domain.CheckAccountNotExhausted(*acc, sel.tool, sel.model, quotas, s.clock.Now().UTC())

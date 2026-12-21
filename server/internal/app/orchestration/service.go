@@ -20,32 +20,45 @@ import (
 // Stores groups the orchestration persistence contracts used by Service.
 type Stores struct {
 	ToolAccounts        orchestrationports.ToolAccountRepository
+	Quotas              orchestrationports.QuotaArbitrationRepository
 	Installations       orchestrationports.InstallationRepository
 	InstallAccounts     orchestrationports.InstallationAccountsRepository
 	Launches            orchestrationports.LaunchRepository
+	SpawnAttach         orchestrationports.SpawnAttachRepository
 	LaunchApprovals     orchestrationports.LaunchApprovalRepository
 	Actions             orchestrationports.ActionRepository
-	Handoffs            orchestrationports.HandoffRepository
+	SpawnActions        orchestrationports.SpawnActionRepository
+	HandoffInventory    orchestrationports.HandoffInventoryRepository
+	Handoffs            orchestrationports.HandoffLifecycleRepository
+	HandoffReturns      orchestrationports.HandoffReturnRepository
 	HandoffCore         orchestrationports.HandoffCoreRepository
+	HandoffRelay        orchestrationports.HandoffRelayRepository
 	HandoffContext      orchestrationports.HandoffContextRepository
 	HandoffReminders    orchestrationports.HandoffReminderRepository
 	WarmHibernate       orchestrationports.WarmHibernateHandoffRepository
+	WarmHibernateCancel orchestrationports.WarmHibernateCancellationRepository
 	ConnectorConfig     orchestrationports.ConnectorConfigRepository
+	ConnectorTelemetry  orchestrationports.ConnectorTelemetryRepository
 	ConnectorBatch      orchestrationports.ConnectorBatchRepository
 	Permissions         orchestrationports.PermissionRepository
 	PermissionWaits     orchestrationports.PermissionWaitRepository
 	PermissionLifecycle orchestrationports.PermissionRequestLifecycleRepository
+	ToolConnections     orchestrationports.ToolConnectionRepository
 	Reconnect           orchestrationports.ReconnectRepository
 	MachineTokens       orchestrationports.MachineTokenRepository
 	Delivery            orchestrationports.DeliveryRepository
+	DeliveryState       orchestrationports.DeliveryStateRepository
+	TurnWaits           orchestrationports.TurnWaitRepository
 	DeliveryParity      orchestrationports.ConnectorDeliveryParityRepository
 	Secrets             orchestrationports.SecretReceiptRepository
 	Compactions         orchestrationports.CompactionLifecycleRepository
+	LevelOverrides      orchestrationports.LevelOverrideRepository
 	Levels              orchestrationports.OrchestrationLevelRepository
 	LevelsPanel         orchestrationports.LevelsPanelRepository
 	Authz               orchestrationports.AuthzRepository
 	Routing             orchestrationports.RoutingRepository
 	AccountMerge        orchestrationports.AccountMergeRepository
+	SessionMetadata     orchestrationports.SessionMetadataStore
 	ProjectMarks        ports.ProjectMarksRepository
 	ThreadZDR           ports.ThreadZDRRepository
 }
@@ -430,12 +443,16 @@ func (s *Service) consumeMaxLevelApproval(ctx context.Context, actor domain.Acto
 // choices (#838) and the legacy rank-0 rows still read — empty when
 // unavailable.
 func (s *Service) levelConfigOf(ctx context.Context, ownerUserID int64) (choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride) {
-	if ownerUserID > 0 && s.stores.Levels != nil {
-		if ovs, err := s.stores.Levels.ListUserLevelOverrides(ctx, ownerUserID); err == nil {
-			legacy = ovs
+	if ownerUserID > 0 {
+		if s.stores.LevelOverrides != nil {
+			if ovs, err := s.stores.LevelOverrides.ListUserLevelOverrides(ctx, ownerUserID); err == nil {
+				legacy = ovs
+			}
 		}
-		if chs, err := s.stores.Levels.ListUserLevelModelChoices(ctx, ownerUserID); err == nil {
-			choices = chs
+		if s.stores.Levels != nil {
+			if chs, err := s.stores.Levels.ListUserLevelModelChoices(ctx, ownerUserID); err == nil {
+				choices = chs
+			}
 		}
 	}
 	return choices, legacy

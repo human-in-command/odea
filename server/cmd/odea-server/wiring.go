@@ -196,53 +196,6 @@ type stores struct {
 	secretKeys domain.SecretKeyRing
 }
 
-func newOrchestrationService(
-	logger *slog.Logger,
-	clk ports.Clock,
-	repos repositories,
-	st stores,
-	messagingSvc *messagingapp.Service,
-	contentSvc *contentapp.Service,
-) *orchestrationapp.Service {
-	orchestrationSvc := orchestrationapp.NewService(repos.txMgr, orchestrationapp.Stores{
-		ToolAccounts:        repos.orchestration,
-		Installations:       repos.orchestration,
-		InstallAccounts:     repos.orchestration,
-		Launches:            repos.orchestration,
-		LaunchApprovals:     repos.orchestration,
-		Actions:             repos.orchestration,
-		Handoffs:            repos.orchestration,
-		HandoffCore:         repos.orchestration,
-		HandoffContext:      repos.orchestration,
-		HandoffReminders:    repos.orchestration,
-		WarmHibernate:       repos.orchestration,
-		ConnectorConfig:     repos.orchestration,
-		ConnectorBatch:      repos.orchestration,
-		Permissions:         repos.orchestration,
-		PermissionWaits:     repos.orchestration,
-		PermissionLifecycle: repos.orchestration,
-		Reconnect:           repos.orchestration,
-		MachineTokens:       repos.orchestration,
-		Delivery:            repos.orchestration,
-		DeliveryParity:      repos.orchestration,
-		Secrets:             repos.orchestration,
-		Compactions:         repos.orchestration,
-		Levels:              repos.orchestration,
-		LevelsPanel:         repos.orchestration,
-		Authz:               repos.orchestration,
-		Routing:             repos.orchestration,
-		AccountMerge:        repos.orchestration,
-		ProjectMarks:        repos.orchestration,
-		ThreadZDR:           repos.orchestration,
-	}, repos.machine, repos.session, messagingSvc, st.eventBus, clk)
-	messagingSvc.SetHibernatedHandoffWaker(orchestrationSvc)
-	orchestrationSvc.SetContentService(contentSvc)
-	orchestrationSvc.SetSecretKeys(st.secretKeys)
-	orchestrationSvc.SetConductRepository(repos.conduct)
-	orchestrationSvc.SetLogger(logger)
-	return orchestrationSvc
-}
-
 func newUIService(clk ports.Clock, repos repositories) *uiapp.Service {
 	return uiapp.NewService(uiapp.Stores{
 		Views:               repos.ui,

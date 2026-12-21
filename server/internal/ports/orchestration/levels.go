@@ -15,14 +15,18 @@ type LevelChoiceKey struct {
 	Rank     int
 }
 
-// OrchestrationLevelRepository provides persistence for per-user cognitive tier
-// overrides (user_level_overrides), per-level model choices
-// (user_level_model_choices, #838) and automatic arbitration audit entries
-// (arbitration_audit_log).
-type OrchestrationLevelRepository interface {
+// LevelOverrideRepository provides persistence for per-user cognitive tier
+// overrides (user_level_overrides).
+type LevelOverrideRepository interface {
 	ListUserLevelOverrides(ctx context.Context, ownerUserID int64) ([]domain.UserLevelOverride, error)
 	ListUserLevelOverridesByOwners(ctx context.Context, ownerUserIDs []int64) (map[int64][]domain.UserLevelOverride, error)
 	UpsertUserLevelOverrides(ctx context.Context, ownerUserID int64, overrides []domain.UserLevelOverride, resetKeys [][3]string, now time.Time) error
+}
+
+// OrchestrationLevelRepository provides persistence for per-level model choices
+// (user_level_model_choices, #838) and automatic arbitration audit entries
+// (arbitration_audit_log).
+type OrchestrationLevelRepository interface {
 	ListUserLevelModelChoices(ctx context.Context, ownerUserID int64) ([]domain.LevelModelChoice, error)
 	ListUserLevelModelChoicesByOwners(ctx context.Context, ownerUserIDs []int64) (map[int64][]domain.LevelModelChoice, error)
 	UpsertUserLevelModelChoices(ctx context.Context, ownerUserID int64, choices []domain.LevelModelChoice, resetKeys []LevelChoiceKey, now time.Time) error

@@ -16,7 +16,7 @@ type loadedHandoffContext struct {
 
 func loadHandoffContext(
 	ctx context.Context,
-	handoffs orchestrationports.HandoffRepository,
+	handoffs orchestrationports.HandoffInventoryRepository,
 	sessionID, agentID int64,
 	now time.Time,
 ) loadedHandoffContext {
@@ -67,7 +67,7 @@ func (s *Service) buildSuccessorInstruction(
 	now time.Time,
 	automatic bool,
 ) string {
-	loaded := loadHandoffContext(ctx, s.stores.Handoffs, sess.ID, sess.AgentID, now)
+	loaded := loadHandoffContext(ctx, s.stores.HandoffInventory, sess.ID, sess.AgentID, now)
 	originalRole, originalBrief := s.resolveHandoffOriginalContext(ctx, sess)
 	brief := domain.BuildSuccessorInstruction(domain.HandoffInstructionInput{
 		Requester:      requesterLabel,

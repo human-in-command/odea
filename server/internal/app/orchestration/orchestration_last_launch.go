@@ -12,10 +12,10 @@ import (
 // without the read, or a failed one, keeps the order the turns would give with
 // no launches recorded.
 func (s *Service) lastLaunchByProvider(ctx context.Context, ownerUserID int64) map[string]time.Time {
-	if s.stores.ToolAccounts == nil {
+	if s.stores.Quotas == nil {
 		return nil
 	}
-	launches, err := s.stores.ToolAccounts.ListProviderLastLaunches(ctx, ownerUserID)
+	launches, err := s.stores.Quotas.ListProviderLastLaunches(ctx, ownerUserID)
 	if err != nil {
 		return nil
 	}

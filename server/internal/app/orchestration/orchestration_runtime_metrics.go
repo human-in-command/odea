@@ -57,7 +57,7 @@ func (s *Service) PutConnectorSessionMetrics(
 		)
 	}
 	now := s.clock.Now().UTC()
-	autoCfg, _ := s.stores.ConnectorConfig.GetUserAutoSuccessorConfig(ctx, actor.UserID)
+	autoCfg, _ := s.stores.ConnectorTelemetry.GetUserAutoSuccessorConfig(ctx, actor.UserID)
 	if autoCfg.Threshold <= 0 {
 		autoCfg.Threshold = domain.DefaultAutoSuccessorThreshold
 	}
@@ -236,7 +236,7 @@ func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Acto
 	if !aboveCap {
 		return false
 	}
-	guard, gErr := s.stores.HandoffCore.GetSessionAutoHandoffGuard(ctx, it.SessionID)
+	guard, gErr := s.stores.HandoffRelay.GetSessionAutoHandoffGuard(ctx, it.SessionID)
 	if gErr != nil || s.autoHandoffBlocked(ctx, it, guard, now) {
 		return false
 	}

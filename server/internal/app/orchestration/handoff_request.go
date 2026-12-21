@@ -393,7 +393,7 @@ func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain
 	if actErr != nil {
 		return domain.Handoff{}, nil, nil, actErr
 	}
-	updated, upErr := s.stores.HandoffCore.UpdateHandoffNoteAndLaunch(txCtx, h.ID, note, act.ID, c.now)
+	updated, upErr := s.stores.HandoffRelay.UpdateHandoffNoteAndLaunch(txCtx, h.ID, note, act.ID, c.now)
 	if upErr != nil {
 		return domain.Handoff{}, nil, nil, upErr
 	}
@@ -418,7 +418,7 @@ func (s *Service) notifyRequestedHandoffNote(txCtx context.Context, c requestHan
 	} else {
 		reqLine = domain.HandoffLineRequest(c.handle, float64(c.delayMin))
 	}
-	signalBCID, bErr := s.stores.HandoffCore.InsertSessionBreadcrumb(txCtx, c.sess.AgentID, &sid, domain.BreadcrumbKindSignal, reqLine, c.now)
+	signalBCID, bErr := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, c.sess.AgentID, &sid, domain.BreadcrumbKindSignal, reqLine, c.now)
 	if bErr != nil {
 		return 0, bErr
 	}
@@ -429,12 +429,12 @@ func (s *Service) notifyRequestedHandoffNote(txCtx context.Context, c requestHan
 	}
 	// Emit open-thread memory aid breadcrumbs so the outgoing session does not
 	// have to recall its threads from memory.
-	inv, invErr := s.stores.Handoffs.BuildSessionThreadInventory(txCtx, c.sess.ID, c.sess.AgentID, c.now)
+	inv, invErr := s.stores.HandoffInventory.BuildSessionThreadInventory(txCtx, c.sess.ID, c.sess.AgentID, c.now)
 	if invErr != nil {
 		return 0, invErr
 	}
 	for _, aidLine := range domain.HandoffMemoryAidLines(inv) {
-		if _, bErr := s.stores.HandoffCore.InsertSessionBreadcrumb(txCtx, c.sess.AgentID, &sid, domain.BreadcrumbKindSignal, aidLine, c.now); bErr != nil {
+		if _, bErr := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, c.sess.AgentID, &sid, domain.BreadcrumbKindSignal, aidLine, c.now); bErr != nil {
 			return 0, bErr
 		}
 	}

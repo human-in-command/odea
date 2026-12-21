@@ -80,7 +80,23 @@ func rescueTestService(t *testing.T, handoff domain.Handoff, conflict, sessionEn
 		sess.EndedAt = &ended
 	}
 	sessRepo := &stubSessionRepo{sessions: map[int64]domain.SessionDetail{handoff.SessionID: sess}}
-	svc := newTestOrchestrationService(stubTxManager{}, repo, nil, sessRepo, nil, &recordingEventBus{}, clk)
+	svc := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+		Actions:          repo,
+		Launches:         repo,
+		HandoffCore:      repo,
+		HandoffRelay:     repo,
+		HandoffInventory: repo,
+		Handoffs:         repo,
+		HandoffContext:   repo,
+		WarmHibernate:    repo,
+		Authz:            repo,
+		ToolAccounts:     repo,
+		Installations:    repo,
+		InstallAccounts:  repo,
+		ConnectorConfig:  repo,
+		LevelOverrides:   repo,
+		Levels:           repo,
+	}, nil, sessRepo, nil, &recordingEventBus{}, clk)
 	return svc, repo
 }
 

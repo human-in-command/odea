@@ -90,12 +90,12 @@ func (s *Service) resolveLaunchQuadruplet(
 	)
 	needQuotas, needLocalActive := needsAccountMarginInputs(inst, ownerAccounts)
 	if needQuotas && ownerUserID > 0 {
-		if q, err := s.stores.ToolAccounts.ListQuotasByOwner(ctx, ownerUserID); err == nil {
+		if q, err := s.stores.Quotas.ListQuotasByOwner(ctx, ownerUserID); err == nil {
 			quotas = q
 		}
 	}
 	if needLocalActive && ownerUserID > 0 {
-		if openSessions, err := s.stores.ToolAccounts.ListOpenSessionsForArbitration(ctx, ownerUserID); err == nil {
+		if openSessions, err := s.stores.Quotas.ListOpenSessionsForArbitration(ctx, ownerUserID); err == nil {
 			activeByAccount = domain.CountActiveSessionsByAccount(openSessions)
 		}
 	}

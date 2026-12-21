@@ -108,7 +108,7 @@ func parseConnectorAcks(acks []ConnectorAckInput) ([]ConnectorAckResult, []parse
 }
 
 func (s *Service) validateParsedAcks(ctx context.Context, actor domain.Actor, parsed []parsedConnectorAck, sessionIDs []int64, results []ConnectorAckResult) ([]parsedConnectorAck, error) {
-	states, err := s.stores.Delivery.GetDeliverySessionStates(ctx, sessionIDs)
+	states, err := s.stores.DeliveryState.GetDeliverySessionStates(ctx, sessionIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +179,7 @@ func (s *Service) advanceValidAcksTx(ctx context.Context, valid []parsedConnecto
 }
 
 func (s *Service) advanceParsedAckInTx(txCtx context.Context, p parsedConnectorAck, results []ConnectorAckResult, now time.Time) error {
-	newMsg, newBC, txErr := s.stores.Delivery.AdvanceDeliveryCursor(txCtx, p.sessionID, p.msgCur, p.bcCur, p.wakeMode, now)
+	newMsg, newBC, txErr := s.stores.TurnWaits.AdvanceDeliveryCursor(txCtx, p.sessionID, p.msgCur, p.bcCur, p.wakeMode, now)
 	if txErr != nil {
 		return txErr
 	}
@@ -390,7 +390,7 @@ func (s *Service) createAnnounceTurnWaitInTx(txCtx context.Context, sess domain.
 	if err != nil {
 		return 0, err
 	}
-	if _, err = s.stores.Delivery.CreateTurnWait(txCtx, sess.ID, th.ID, createdMsg.ID, messageIDs, since.UTC(), now); err != nil {
+	if _, err = s.stores.TurnWaits.CreateTurnWait(txCtx, sess.ID, th.ID, createdMsg.ID, messageIDs, since.UTC(), now); err != nil {
 		return 0, err
 	}
 	return createdMsg.ID, nil
@@ -423,7 +423,7 @@ func (s *Service) MarkTurnWaitDelivered(ctx context.Context, actor domain.Actor,
 			"Use the token of the owning machine.",
 		)
 	}
-	tw, err := s.stores.Delivery.GetTurnWait(ctx, sessionID, lineID)
+	tw, err := s.stores.TurnWaits.GetTurnWait(ctx, sessionID, lineID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return false, domain.NotFound(
@@ -438,7 +438,7 @@ func (s *Service) MarkTurnWaitDelivered(ctx context.Context, actor domain.Actor,
 	now := s.clock.Now().UTC()
 	var placed bool
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		marked, err := s.stores.Delivery.MarkTurnWaitDelivered(txCtx, sessionID, lineID, now)
+		marked, err := s.stores.TurnWaits.MarkTurnWaitDelivered(txCtx, sessionID, lineID, now)
 		if err != nil {
 			return err
 		}
@@ -519,7 +519,7 @@ func (s *Service) SaveServedWelcome(ctx context.Context, actor domain.Actor, ses
 	var saved domain.ServedWelcome
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var txErr error
-		saved, txErr = s.stores.ConnectorConfig.UpsertServedWelcome(txCtx, domain.ServedWelcome{
+		saved, txErr = s.stores.ConnectorTelemetry.UpsertServedWelcome(txCtx, domain.ServedWelcome{
 			SessionID:     sessionID,
 			Tool:          tool,
 			Source:        source,

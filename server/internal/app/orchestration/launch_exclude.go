@@ -48,11 +48,11 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 		}
 	}
 	b.toolAccounts = accounts
-	quotas, err := s.stores.ToolAccounts.ListQuotasByOwner(ctx, ownerUserID)
+	quotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, ownerUserID)
 	if err != nil {
 		return nil, err
 	}
-	if ovs, ovErr := s.stores.Levels.ListUserLevelOverrides(ctx, ownerUserID); ovErr == nil {
+	if ovs, ovErr := s.stores.LevelOverrides.ListUserLevelOverrides(ctx, ownerUserID); ovErr == nil {
 		b.overrides = ovs
 	}
 	if chs, chErr := s.stores.Levels.ListUserLevelModelChoices(ctx, ownerUserID); chErr == nil {
@@ -90,7 +90,7 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 		}
 	}
 	if hasLocal {
-		if openSessions, sessErr := s.stores.ToolAccounts.ListOpenSessionsForArbitration(ctx, ownerUserID); sessErr == nil {
+		if openSessions, sessErr := s.stores.Quotas.ListOpenSessionsForArbitration(ctx, ownerUserID); sessErr == nil {
 			activeByAccount = domain.CountActiveSessionsByAccount(openSessions)
 		}
 	}

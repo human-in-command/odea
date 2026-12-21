@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	orchestrationports "odea/server/internal/ports/orchestration"
 	sessionports "odea/server/internal/ports/session"
 )
 
@@ -77,7 +79,7 @@ func (r *f1StubSessionRepo) SetSessionTaskContract(context.Context, int64, []byt
 }
 
 type f1StubOrchRepo struct {
-	testAllOrchestrationPorts
+	orchestrationports.LaunchRepository
 	created []domain.Action
 }
 
@@ -106,7 +108,10 @@ func TestHandleUISetSessionEffort_DelegatesToOrchestrationService(t *testing.T) 
 		},
 	}
 	orchRepo := &f1StubOrchRepo{}
-	orchSvc := newTestOrchestrationService(f1StubTxManager{}, orchRepo, nil, sessRepo, nil, bus, f1StubClock{now: now})
+	orchSvc := orchestrationapp.NewService(f1StubTxManager{}, orchestrationapp.Stores{
+		Launches:        orchRepo,
+		SessionMetadata: sessRepo,
+	}, nil, sessRepo, nil, bus, f1StubClock{now: now})
 
 	rt := &Router{
 		deps: Dependencies{
@@ -173,8 +178,4 @@ func TestHandleUISetSessionEffort_DelegatesToOrchestrationService(t *testing.T) 
 	if !foundActionsWake || !foundConnectorWake {
 		t.Fatalf("expected machine wake events on actions_machine_6 and connector_machine_6, got %+v", bus.events)
 	}
-}
-
-func (*f1StubOrchRepo) GetActionByID(context.Context, int64) (domain.Action, error) {
-	return domain.Action{}, domain.ErrNotFound
 }

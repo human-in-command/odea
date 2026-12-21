@@ -11,7 +11,9 @@ import (
 )
 
 type ackCodesRepoStub struct {
-	testAllOrchestrationPorts
+	orchestrationports.DeliveryRepository
+	orchestrationports.DeliveryStateRepository
+	orchestrationports.ConnectorDeliveryParityRepository
 	states   map[int64]domain.DeliverySessionState
 	maxMsgID int64
 	maxBCID  int64
@@ -63,7 +65,7 @@ func TestRefuseConnectorItemCodesMatchClosedList(t *testing.T) {
 
 func TestAckConnectorDeliveryCodesMatchClosedList(t *testing.T) {
 	endedAt := time.Unix(1700000000, 0)
-	svc := newTestService(nil, &ackCodesRepoStub{
+	repo := &ackCodesRepoStub{
 		states: map[int64]domain.DeliverySessionState{
 			2: {SessionID: 2, MachineID: 99},
 			3: {SessionID: 3, MachineID: 10, EndedAt: &endedAt},
@@ -71,6 +73,11 @@ func TestAckConnectorDeliveryCodesMatchClosedList(t *testing.T) {
 		},
 		maxMsgID: 5,
 		maxBCID:  5,
+	}
+	svc := NewService(nil, Stores{
+		Delivery:       repo,
+		DeliveryState:  repo,
+		DeliveryParity: repo,
 	}, nil, nil, nil, nil, nil)
 	inputs := []ConnectorAckInput{
 		{SessionID: 10, UpTo: "bad-cursor"},
@@ -99,12 +106,17 @@ func TestAckConnectorDeliveryCodesMatchClosedList(t *testing.T) {
 
 func TestConnectorWaitRejectionCodesMatchClosedList(t *testing.T) {
 	endedAt := time.Unix(1700000000, 0)
-	svc := newTestService(nil, &ackCodesRepoStub{
+	repo := &ackCodesRepoStub{
 		states: map[int64]domain.DeliverySessionState{
 			2: {SessionID: 2, MachineID: 99, Deliverer: "connector"},
 			3: {SessionID: 3, MachineID: 10, EndedAt: &endedAt, Deliverer: "connector"},
 			4: {SessionID: 4, MachineID: 10, Deliverer: ""},
 		},
+	}
+	svc := NewService(nil, Stores{
+		Delivery:       repo,
+		DeliveryState:  repo,
+		DeliveryParity: repo,
 	}, nil, nil, nil, nil, nil)
 	seen := make(map[domain.WaitRejectedCode]bool)
 	for _, id := range []int64{1, 2, 3, 4} {
@@ -130,8 +142,4 @@ func TestConnectorWaitRejectionCodesMatchClosedList(t *testing.T) {
 			t.Fatalf("declared WaitRejectedCode %q was never produced", code)
 		}
 	}
-}
-
-func (*ackCodesRepoStub) GetActionByID(context.Context, int64) (domain.Action, error) {
-	return domain.Action{}, domain.ErrNotFound
 }

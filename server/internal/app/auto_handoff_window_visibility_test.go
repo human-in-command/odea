@@ -142,7 +142,10 @@ func TestAutoHandoffFailureLogsExplicitErrorPostgres(t *testing.T) {
 	var logBuf bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 
-	orchSvc := newTestOrchestrationService(txMgr, failRepo, machRepo, sessRepo, nil, nil, clk)
+	stores := testorchestration.Stores(baseOrchRepo)
+	stores.HandoffCore = failRepo
+	stores.SessionMetadata = sessRepo
+	orchSvc := orchestrationapp.NewService(txMgr, stores, machRepo, sessRepo, nil, nil, clk)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 	orchSvc.SetLogger(logger)
 

@@ -193,7 +193,7 @@ func findFreeAccountFromActionParams(raw []byte, accounts []domain.ToolAccount) 
 //  3. Otherwise, an unbound legacy/orphan account for that provider, or a newly
 //     created default account when none exists.
 func (s *Service) resolveOutOfCreditToolAccount(ctx context.Context, actor domain.Actor, prov, tool string) (domain.ToolAccount, error) {
-	if _, retired, err := s.stores.Reconnect.GetMachineOwnership(ctx, actor.MachineID); err == nil && !retired {
+	if _, retired, err := s.stores.ToolConnections.GetMachineOwnership(ctx, actor.MachineID); err == nil && !retired {
 		if insts, instErr := s.stores.Installations.ListInstallationsByMachine(ctx, actor.MachineID); instErr == nil && len(insts) > 0 {
 			if accounts, accErr := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, actor.UserID); accErr == nil && len(accounts) > 0 {
 				if acc, ok := pickMachineBoundToolAccount(insts, accounts, prov, tool); ok {
@@ -302,7 +302,7 @@ func (s *Service) claimLaunchTrialInTx(txCtx context.Context, input launchCreati
 // single trial, at the first successful turn of the session launched on it. A turn
 // clears unconditionally, so it needs no instant.
 func (s *Service) clearFreeAccountBackoffAfterTurn(ctx context.Context, sess domain.SessionDetail) {
-	act, err := s.stores.Actions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey)
+	act, err := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey)
 	if err != nil {
 		return
 	}

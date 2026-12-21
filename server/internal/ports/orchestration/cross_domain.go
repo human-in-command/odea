@@ -13,13 +13,18 @@ type MachineLookup interface {
 	ListMachines(ctx context.Context, ownerUserID int64, includeRetired bool) ([]domain.Machine, error)
 }
 
-// SessionStore is the narrow session persistence contract owned by the
-// orchestration service.
+// SessionStore is the narrow session read and termination contract owned by
+// the orchestration service.
 type SessionStore interface {
 	GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error)
 	FindActiveSessionByKey(ctx context.Context, machineID int64, sessionKey string) (domain.SessionDetail, error)
 	CloseSession(ctx context.Context, sessionID int64, reason domain.SessionEndReason, now time.Time) (domain.SessionDetail, error)
 	ReplaceHibernatedEndReason(ctx context.Context, sessionID int64, reason domain.SessionEndReason) error
+}
+
+// SessionMetadataStore persists session role, reasoning, and task contract
+// updates owned by the orchestration service.
+type SessionMetadataStore interface {
 	PatchSession(ctx context.Context, sessionID int64, role *string, clearRole bool, now time.Time) (domain.SessionDetail, error)
 	UpdateSessionReasoning(ctx context.Context, sessionID int64, reasoning string, now time.Time) error
 	SetSessionTaskContract(ctx context.Context, sessionID int64, contractJSON []byte) error

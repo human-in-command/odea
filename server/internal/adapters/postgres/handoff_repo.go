@@ -16,7 +16,11 @@ import (
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-var _ orchestrationports.HandoffRepository = (*OrchestrationRepo)(nil)
+var (
+	_ orchestrationports.HandoffInventoryRepository = (*OrchestrationRepo)(nil)
+	_ orchestrationports.HandoffLifecycleRepository = (*OrchestrationRepo)(nil)
+	_ orchestrationports.HandoffReturnRepository    = (*OrchestrationRepo)(nil)
+)
 
 // CompleteHandoffAttachment atomically transitions a pending handoff to done,
 // records successor_session_id and wait_ends_at for gentle predecessor shutdown,

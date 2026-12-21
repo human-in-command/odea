@@ -24,6 +24,8 @@ func (r *turnFailureSessions) FindActiveSessionByKey(_ context.Context, machineI
 
 type turnFailureRepo struct {
 	*spawnCatalogTestOrchRepo
+	orchestrationports.DeliveryStateRepository
+	orchestrationports.SpawnAttachRepository
 	spawn      domain.Action
 	wakeThread int64
 	written    bool
@@ -83,6 +85,15 @@ func (r *turnFailureRepo) ThreadForWakeFailure(context.Context, int64) (int64, e
 	return tid, nil
 }
 
+func turnFailureStores(repo *turnFailureRepo) Stores {
+	stores := spawnCatalogStores(repo.spawnCatalogTestOrchRepo)
+	stores.ProjectMarks = repo
+	stores.DeliveryState = repo
+	stores.SpawnActions = repo
+	stores.SpawnAttach = repo
+	return stores
+}
+
 func TestReportTurnFailure(t *testing.T) {
 	ctx := context.Background()
 	conn := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "workstation"}
@@ -100,7 +111,7 @@ func TestReportTurnFailure(t *testing.T) {
 				AgentName: "builder", MachineID: 10, MachineName: "workstation",
 			}
 		}
-		svc = newTestService(spawnCatalogTestTx{}, repo, svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
+		svc = NewService(spawnCatalogTestTx{}, turnFailureStores(repo), svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
 		return svc, repo
 	}
 
@@ -225,7 +236,7 @@ func TestReportTurnFailureSetsSessionState(t *testing.T) {
 				AgentName: "builder", MachineID: 10, MachineName: "workstation",
 			}
 		}
-		svc = newTestService(spawnCatalogTestTx{}, repo, svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
+		svc = NewService(spawnCatalogTestTx{}, turnFailureStores(repo), svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
 		return svc, repo
 	}
 
@@ -361,7 +372,7 @@ func TestReportTurnSuccessClearsOnlyTurnState(t *testing.T) {
 		Session:   domain.Session{ID: 5, Code: "abcde", SessionKey: "key", Adapter: "cursor-agent"},
 		AgentName: "builder", MachineID: 10, MachineName: "workstation",
 	}}
-	svc = newTestService(spawnCatalogTestTx{}, repo, svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
+	svc = NewService(spawnCatalogTestTx{}, turnFailureStores(repo), svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
 	if err := svc.ReportTurnSuccess(ctx, conn, "key"); err != nil {
 		t.Fatal(err)
 	}

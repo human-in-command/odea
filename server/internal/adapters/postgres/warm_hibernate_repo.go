@@ -15,8 +15,9 @@ import (
 )
 
 var (
-	_ workerports.WarmHibernateRepository               = (*WorkerRepo)(nil)
-	_ orchestrationports.WarmHibernateHandoffRepository = (*OrchestrationRepo)(nil)
+	_ workerports.WarmHibernateRepository                    = (*WorkerRepo)(nil)
+	_ orchestrationports.WarmHibernateHandoffRepository      = (*OrchestrationRepo)(nil)
+	_ orchestrationports.WarmHibernateCancellationRepository = (*OrchestrationRepo)(nil)
 )
 
 const listWarmHibernateCandidatesSQL = `

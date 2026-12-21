@@ -57,7 +57,7 @@ func (s *Service) upsertSessionMetricsMany(ctx context.Context, recs []domain.Se
 		return s.stores.ConnectorBatch.UpsertSessionMetricsBatch(ctx, recs)
 	}
 	for _, rec := range recs {
-		if err := s.stores.ConnectorConfig.UpsertSessionMetrics(ctx, rec); err != nil {
+		if err := s.stores.ConnectorTelemetry.UpsertSessionMetrics(ctx, rec); err != nil {
 			return err
 		}
 	}
@@ -85,7 +85,7 @@ func (s *Service) upsertActivityMinutesMany(ctx context.Context, recs []domain.A
 		return s.stores.ConnectorBatch.UpsertActivityMinutesBatch(ctx, recs)
 	}
 	for _, rec := range recs {
-		if err := s.stores.ConnectorConfig.UpsertActivityMinute(ctx, rec); err != nil {
+		if err := s.stores.ConnectorTelemetry.UpsertActivityMinute(ctx, rec); err != nil {
 			return err
 		}
 	}

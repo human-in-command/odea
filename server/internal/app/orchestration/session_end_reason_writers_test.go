@@ -41,7 +41,14 @@ func (s *endWritersSessionStub) ReplaceHibernatedEndReason(_ context.Context, _ 
 }
 
 type endWritersOrchStub struct {
-	testAllOrchestrationPorts
+	orchestrationports.ActionRepository
+	orchestrationports.SpawnActionRepository
+	orchestrationports.AuthzRepository
+	orchestrationports.WarmHibernateCancellationRepository
+	orchestrationports.HandoffLifecycleRepository
+	orchestrationports.HandoffInventoryRepository
+	orchestrationports.HandoffCoreRepository
+	orchestrationports.LaunchRepository
 	actions          map[int64]domain.Action
 	created          []domain.Action
 	nextID           int64
@@ -124,6 +131,19 @@ func (o *endWritersOrchStub) CompleteAction(_ context.Context, id int64, state s
 	return a, nil
 }
 
+func newEndWritersTestService(orchStub *endWritersOrchStub, sessStub orchestrationports.SessionStore, now time.Time) *Service {
+	return NewService(stubTxManager{}, Stores{
+		Actions:             orchStub,
+		SpawnActions:        orchStub,
+		Authz:               orchStub,
+		WarmHibernateCancel: orchStub,
+		Handoffs:            orchStub,
+		HandoffInventory:    orchStub,
+		HandoffCore:         orchStub,
+		Launches:            orchStub,
+	}, nil, sessStub, nil, &recordingEventBus{}, &stubClock{now: now})
+}
+
 func TestCloseTerminatedSessionAfterResult(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
@@ -147,7 +167,7 @@ func TestCloseTerminatedSessionAfterResult(t *testing.T) {
 				},
 			},
 		}
-		svc := newTestService(stubTxManager{}, orchStub, nil, sessStub, nil, &recordingEventBus{}, &stubClock{now: now})
+		svc := newEndWritersTestService(orchStub, sessStub, now)
 		if _, err := svc.ReportActionResult(ctx, actor, 10, ActionResultInput{State: "done"}); err != nil {
 			t.Fatalf("ReportActionResult: %v", err)
 		}
@@ -175,7 +195,7 @@ func TestCloseTerminatedSessionAfterResult(t *testing.T) {
 					},
 				},
 			}
-			svc := newTestService(stubTxManager{}, orchStub, nil, sessStub, nil, &recordingEventBus{}, &stubClock{now: now})
+			svc := newEndWritersTestService(orchStub, sessStub, now)
 			if _, err := svc.ReportActionResult(ctx, actor, 10, ActionResultInput{State: "done"}); err == nil {
 				t.Fatalf("ReportActionResult with %s succeeded, want error", params)
 			}
@@ -214,7 +234,7 @@ func TestTerminateCreatorsWriteClosedEndReason(t *testing.T) {
 			OwnerUserID: 1,
 		}
 		orchStub := &endWritersOrchStub{}
-		svc := newTestService(stubTxManager{}, orchStub, nil, &endWritersSessionStub{detail: liveSess}, nil, &recordingEventBus{}, &stubClock{now: now})
+		svc := newEndWritersTestService(orchStub, &endWritersSessionStub{detail: liveSess}, now)
 		act, err := svc.TerminateSession(ctx, op, 101, "operator stop")
 		if err != nil {
 			t.Fatalf("TerminateSession: %v", err)
@@ -235,7 +255,7 @@ func TestTerminateCreatorsWriteClosedEndReason(t *testing.T) {
 			},
 		}
 		orchStub := &endWritersOrchStub{hibernated: true, abandonMoved: true}
-		svc := newTestService(stubTxManager{}, orchStub, nil, sessStub, nil, &recordingEventBus{}, &stubClock{now: now})
+		svc := newEndWritersTestService(orchStub, sessStub, now)
 		act, moved, err := svc.endSleepingSession(ctx, sleepingEndInput{
 			SessionID:       102,
 			Reason:          "cancel sleep",
@@ -257,7 +277,7 @@ func TestTerminateCreatorsWriteClosedEndReason(t *testing.T) {
 
 	t.Run("finishOldSession writes handoff", func(t *testing.T) {
 		orchStub := &endWritersOrchStub{lastSpawn: &domain.Action{ID: 5}}
-		svc := newTestService(stubTxManager{}, orchStub, nil, nil, nil, &recordingEventBus{}, &stubClock{now: now})
+		svc := newEndWritersTestService(orchStub, nil, now)
 		svc.finishOldSession(ctx, domain.Handoff{ID: 9, RequesterKind: "operator", RequesterHandle: "Odea"}, domain.SessionDetail{
 			Session:   domain.Session{ID: 103, Code: "c103", SessionKey: "k103", Adapter: "gemini"},
 			MachineID: 5,

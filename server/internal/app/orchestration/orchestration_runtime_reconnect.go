@@ -291,7 +291,7 @@ func (s *Service) ReportConnectorReconnectStep(
 		// The connector verified the login: the tool is connected now, not at its next
 		// heartbeat, so the "cut-off tool" card does not come back after a success. A real
 		// later disconnection is still pushed by the connector and overrides this row.
-		_, txErr = s.stores.Reconnect.UpsertToolConnection(txCtx, domain.ToolConnection{
+		_, txErr = s.stores.ToolConnections.UpsertToolConnection(txCtx, domain.ToolConnection{
 			MachineID: actor.MachineID,
 			Tool:      existing.Tool,
 			State:     "connected",
@@ -462,7 +462,7 @@ func (s *Service) StartReconnectStream(ctx context.Context, actor domain.Actor, 
 			apiv3.FieldProblem{Name: "tool", Problem: "required"},
 		)
 	}
-	ownerUserID, retired, err := s.stores.Reconnect.GetMachineOwnership(ctx, machineID)
+	ownerUserID, retired, err := s.stores.ToolConnections.GetMachineOwnership(ctx, machineID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.ReconnectStream{}, domain.NotFound(

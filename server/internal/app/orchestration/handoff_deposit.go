@@ -103,15 +103,15 @@ func (s *Service) checkHandoffAttachmentGuard(txCtx context.Context, handoff dom
 	}
 	if abandoned && oldSess.EndedAt == nil {
 		oid := oldSess.ID
-		if _, bErr := s.stores.HandoffCore.InsertSessionBreadcrumb(txCtx, oldSess.AgentID, &oid, domain.BreadcrumbKindSignal, domain.HandoffLineAbandoned(reason), now); bErr != nil {
+		if _, bErr := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, oldSess.AgentID, &oid, domain.BreadcrumbKindSignal, domain.HandoffLineAbandoned(reason), now); bErr != nil {
 			return false, bErr
 		}
 	}
-	if err := s.stores.HandoffCore.SetAbandonedHandoffSuccessor(txCtx, handoff.ID, sess.ID); err != nil {
+	if err := s.stores.HandoffRelay.SetAbandonedHandoffSuccessor(txCtx, handoff.ID, sess.ID); err != nil {
 		return false, err
 	}
 	sid := sess.ID
-	if _, bErr := s.stores.HandoffCore.InsertSessionBreadcrumb(txCtx, sess.AgentID, &sid, domain.BreadcrumbKindSignal, domain.HandoffLineLateSuccessor(predLabel, hasOldSess && oldSess.EndedAt != nil), now); bErr != nil {
+	if _, bErr := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, sess.AgentID, &sid, domain.BreadcrumbKindSignal, domain.HandoffLineLateSuccessor(predLabel, hasOldSess && oldSess.EndedAt != nil), now); bErr != nil {
 		return false, bErr
 	}
 	return true, nil
@@ -129,7 +129,7 @@ func (s *Service) completeAttachedHandoff(txCtx context.Context, handoff domain.
 	if encErr != nil {
 		return false, nil, encErr
 	}
-	done, transferredThreads, txErr := s.stores.HandoffCore.CompleteHandoffAttachment(
+	done, transferredThreads, txErr := s.stores.HandoffRelay.CompleteHandoffAttachment(
 		txCtx, handoff.ID, handoff.SessionID, sess.AgentID, sess.ID, relayContent, relayEvData, now,
 	)
 	if txErr != nil {
@@ -140,12 +140,12 @@ func (s *Service) completeAttachedHandoff(txCtx context.Context, handoff domain.
 
 // noteLateSuccessorOnAbandoned links the successor to an abandoned handoff.
 func (s *Service) noteLateSuccessorOnAbandoned(txCtx context.Context, handoff domain.Handoff, sess domain.SessionDetail, predLabel string, now time.Time) error {
-	if err := s.stores.HandoffCore.SetAbandonedHandoffSuccessor(txCtx, handoff.ID, sess.ID); err != nil {
+	if err := s.stores.HandoffRelay.SetAbandonedHandoffSuccessor(txCtx, handoff.ID, sess.ID); err != nil {
 		return err
 	}
 	sid := sess.ID
 	line := domain.HandoffLineLateSuccessor(predLabel, s.predecessorEnded(txCtx, handoff))
-	if _, bErr := s.stores.HandoffCore.InsertSessionBreadcrumb(txCtx, sess.AgentID, &sid, domain.BreadcrumbKindSignal, line, now); bErr != nil {
+	if _, bErr := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, sess.AgentID, &sid, domain.BreadcrumbKindSignal, line, now); bErr != nil {
 		return bErr
 	}
 	return nil
@@ -521,7 +521,7 @@ func (s *Service) launchHandoffDeposit(ctx context.Context, actor domain.Actor, 
 		if txErr != nil {
 			return txErr
 		}
-		updatedHandoff, txErr = s.stores.HandoffCore.UpdateHandoffNoteAndLaunch(txCtx, handoff.ID, trimmed, launchAction.ID, now)
+		updatedHandoff, txErr = s.stores.HandoffRelay.UpdateHandoffNoteAndLaunch(txCtx, handoff.ID, trimmed, launchAction.ID, now)
 		if txErr != nil {
 			return txErr
 		}

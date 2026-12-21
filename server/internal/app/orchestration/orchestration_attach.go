@@ -42,7 +42,7 @@ func (s *Service) AttachDeclaredSession(
 	if key == "" {
 		return nil
 	}
-	act, err := s.stores.Launches.FindUnattachedSpawnActionBySessionKey(ctx, machineID, key)
+	act, err := s.stores.SpawnAttach.FindUnattachedSpawnActionBySessionKey(ctx, machineID, key)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil
@@ -121,13 +121,13 @@ func (s *Service) attachSpawnedSessionTx(ctx context.Context, act domain.Action,
 
 func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Action, sess domain.SessionDetail, params spawnAttachParams, availabilityID, threadID int64, now time.Time) (spawnAttachResult, error) {
 	var result spawnAttachResult
-	attached, txErr := s.stores.Launches.AttachSessionToSpawnAction(txCtx, act.ID, sess.ID)
+	attached, txErr := s.stores.SpawnAttach.AttachSessionToSpawnAction(txCtx, act.ID, sess.ID)
 	result.attached = attached
 	if txErr != nil || !attached {
 		return result, txErr
 	}
 	if availabilityID > 0 {
-		if txErr = s.stores.Actions.LinkAvailabilityLiaison(txCtx, availabilityID, sess.ID); txErr != nil {
+		if txErr = s.stores.SpawnActions.LinkAvailabilityLiaison(txCtx, availabilityID, sess.ID); txErr != nil {
 			return result, txErr
 		}
 	}
@@ -140,10 +140,10 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	}
 	spawnRole := strings.TrimSpace(params.Role)
 	if !result.handoffCompleted && sess.Role == "" && spawnRole != "" && !strings.ContainsAny(spawnRole, "\r\n") && len([]rune(spawnRole)) <= 60 && s.sessions != nil {
-		_, _ = s.sessions.PatchSession(txCtx, sess.ID, &spawnRole, false, now)
+		_, _ = s.stores.SessionMetadata.PatchSession(txCtx, sess.ID, &spawnRole, false, now)
 	}
 	if domain.HasJSONValue(params.TaskContract) && s.sessions != nil {
-		if txErr = s.sessions.SetSessionTaskContract(txCtx, sess.ID, params.TaskContract); txErr != nil {
+		if txErr = s.stores.SessionMetadata.SetSessionTaskContract(txCtx, sess.ID, params.TaskContract); txErr != nil {
 			return result, txErr
 		}
 	}
@@ -187,7 +187,7 @@ func (s *Service) joinSpawnedSessionThreadInTx(
 	if err != nil {
 		return threadID, false, 0, err
 	}
-	joined, msgID, err := s.stores.Launches.AutoJoinSpawnedSession(
+	joined, msgID, err := s.stores.SpawnAttach.AutoJoinSpawnedSession(
 		txCtx, threadID, sess.AgentID, sess.ID, act.RequesterAgentID, params.BriefMessageID, content, evData, now,
 	)
 	return threadID, joined, msgID, err

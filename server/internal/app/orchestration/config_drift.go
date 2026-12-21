@@ -49,7 +49,7 @@ func (s *Service) maybeRecordLaunchConfigDrift(
 	if err != nil {
 		return
 	}
-	act, err := s.stores.Actions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey)
+	act, err := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey)
 	if err != nil {
 		return
 	}

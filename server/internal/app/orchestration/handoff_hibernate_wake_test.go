@@ -157,7 +157,13 @@ func newWakeTestHarness(t *testing.T, model, reasoning string) *wakeTestHarness 
 	}
 	machines := &lot1aMachineRepo{machines: map[string]domain.Machine{"devbox": {ID: 10, OwnerUserID: 1, Name: "devbox"}}}
 	sessions := &lot1aSessionRepo{sessions: map[int64]domain.SessionDetail{sess.ID: sess}}
-	svc := newTestService(rollbackTxManager{repo: repo}, repo, machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
+	stores := lot1aStores(repo.lot1aOrchRepo)
+	stores.HandoffInventory = repo.levelChainRepo
+	stores.LevelOverrides = repo
+	stores.Levels = repo
+	stores.Actions = repo
+	stores.WarmHibernate = repo
+	svc := NewService(rollbackTxManager{repo: repo}, stores, machines, sessions, nil, &recordingEventBus{}, &stubClock{now: now})
 	return &wakeTestHarness{
 		ctx:     context.Background(),
 		now:     now,

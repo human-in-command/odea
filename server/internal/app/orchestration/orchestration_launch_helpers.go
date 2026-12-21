@@ -100,7 +100,7 @@ func (s *Service) launchPickTargetInstallation(ctx context.Context, rc launchRef
 		}
 	}
 	if sel.targetInstID == nil && len(usableInstallations) > 0 && sel.tool == "" {
-		quotas, err := s.stores.ToolAccounts.ListQuotasByOwner(ctx, ownerUserID)
+		quotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, ownerUserID)
 		if err != nil {
 			return sel, err
 		}
