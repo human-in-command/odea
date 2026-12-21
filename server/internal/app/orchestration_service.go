@@ -66,7 +66,7 @@ func (s *OrchestrationService) SetConductRepository(repo ports.ConductRepository
 	s.conductRepo = repo
 }
 
-// SetIncidentService attaches an optional IncidentService so session metrics
+// SetIncidentService attaches an optional incidents.Service so session metrics
 // can record launch config drift incidents.
 func (s *OrchestrationService) SetIncidentService(incidents *incidentsapp.Service) {
 	s.incidents = incidents
