@@ -9,6 +9,7 @@
 package delivery
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // TurnWaitS: the wait of a message, during a live turn, before the ⏳
@@ -123,18 +125,28 @@ func (l *Deliverer) AnnounceWaits() {
 	}
 }
 
+func decodePendingLineID(raw []byte, rep any) (int64, bool) {
+	if len(raw) > 0 {
+		var resp apiv3.PendingLineResponse
+		if json.Unmarshal(raw, &resp) == nil && resp.LineID > 0 {
+			return resp.LineID, true
+		}
+	}
+	return pyjson.Int(pyjson.Obj(rep).Get("line_id"))
+}
+
 func (l *Deliverer) announce(s *Served, thread string, ids []int64, since time.Time) {
 	body := make([]any, len(ids))
 	for i, n := range ids {
 		body[i] = n
 	}
-	r, err := l.Call("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/pending", s.SessionID),
+	raw, r, err := l.callRaw("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/pending", s.SessionID),
 		pyjson.O("message_ids", body, "since", since.UTC().Format(time.RFC3339)), 15*time.Second, 0)
 	if err != nil {
 		l.journal(fmt.Sprintf("⏳ line for session %d (thread %s) refused: %s", s.SessionID, thread, err))
 		return
 	}
-	line, ok := pyjson.Int(pyjson.Obj(r).Get("line_id"))
+	line, ok := decodePendingLineID(raw, r)
 	if !ok || line == 0 {
 		return // closed thread: nothing written
 	}

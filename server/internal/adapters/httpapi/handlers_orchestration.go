@@ -122,7 +122,7 @@ func (rt *Router) handleStartReconnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	flow := reconnectStreamToJSON(created)
-	WriteJSON(w, http.StatusCreated, reconnectFlowResponseJSON{Flow: &flow})
+	WriteJSON(w, http.StatusCreated, apiv3.ReconnectFlowResponse{Flow: &flow})
 }
 
 type sessionPathCandidate struct {
@@ -481,7 +481,7 @@ func (rt *Router) launchInstruction(ctx context.Context, l ports.WelcomeLaunchAc
 // connectorActionToJSON formats a claimed action for the host connector wire
 // protocol: resolves repository/folder mutual exclusion, wraps spawn briefs in
 // the standard instruction envelope, and assigns a slugified tool session name.
-func (rt *Router) connectorActionToJSON(ctx context.Context, a domain.Action) actionJSON {
+func (rt *Router) connectorActionToJSON(ctx context.Context, a domain.Action) apiv3.Action {
 	out := actionToJSON(a)
 	if a.Type != domain.ActionTypeSessionSpawn && a.Type != "launch" {
 		return out

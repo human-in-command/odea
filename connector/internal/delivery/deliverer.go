@@ -41,6 +41,9 @@ var SignalFields = []string{"tool", "session_id", "key", "pid", "socket", "token
 // *api.Unreachable). `session`: 0 for none.
 type Call func(method, path string, body any, timeout time.Duration, session int64) (any, error)
 
+// CallRaw: like Call, also returning the raw HTTP response bytes before decoding.
+type CallRaw func(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error)
+
 // DeliveryRefusal: the connector does not take the session.
 type DeliveryRefusal = local.DeliveryRefusal
 

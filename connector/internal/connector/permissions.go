@@ -15,6 +15,7 @@ package connector
 // and the service does not ask again before a minute.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -26,6 +27,7 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // Settings of the wait.
@@ -42,6 +44,8 @@ const (
 type Permissions struct {
 	// Call: a call to Odea with the machine's token.
 	Call func(method, path string, body any, timeout time.Duration) (any, error)
+	// CallRaw: like Call, also returning the raw HTTP response bytes.
+	CallRaw func(method, path string, body any, timeout time.Duration) ([]byte, any, error)
 	// Identifier: the Odea session (number, agent type) of process `pid`
 	// (ancestry is authoritative, as for any `odea` command).
 	Identifier func(pid int, aPID bool) (int64, string, error)
@@ -84,6 +88,64 @@ func refusalCode(err error) (int, string) {
 	return 0, ""
 }
 
+func (p *Permissions) callRaw(method, path string, body any, timeout time.Duration) ([]byte, any, error) {
+	if p.CallRaw != nil {
+		return p.CallRaw(method, path, body, timeout)
+	}
+	if p.Call != nil {
+		v, err := p.Call(method, path, body, timeout)
+		return nil, v, err
+	}
+	return nil, nil, fmt.Errorf("permissions call handler is nil")
+}
+
+func decodePutPermissionResponse(raw []byte) (apiv3.PutPermissionResponse, bool) {
+	if len(raw) == 0 {
+		return apiv3.PutPermissionResponse{}, false
+	}
+	var resp apiv3.PutPermissionResponse
+	if json.Unmarshal(raw, &resp) != nil || resp.RequestID == "" {
+		return apiv3.PutPermissionResponse{}, false
+	}
+	return resp, true
+}
+
+func decodePermissionAnswerResponse(raw []byte, rep any) (apiv3.PermissionRequestState, map[string]any) {
+	if len(raw) > 0 {
+		var resp apiv3.PermissionAnswerResponse
+		if json.Unmarshal(raw, &resp) == nil && resp.State != "" {
+			o := map[string]any{"state": string(resp.State)}
+			if resp.Decision != nil {
+				o["decision"] = string(*resp.Decision)
+			}
+			if resp.Reason != nil {
+				o["reason"] = *resp.Reason
+			}
+			if resp.InputSHA256 != nil {
+				o["input_sha256"] = *resp.InputSHA256
+			}
+			return resp.State, o
+		}
+	}
+	o, _ := rep.(map[string]any)
+	if o == nil {
+		if po := pyjson.Obj(rep); po != nil {
+			o = map[string]any{}
+			for _, k := range po.Keys() {
+				o[k] = po.Get(k)
+			}
+		}
+	}
+	if o == nil {
+		return "", nil
+	}
+	var st apiv3.PermissionRequestState
+	if s := pyjson.Str(pyjson.Or(o["state"], "")); s != "" {
+		st = apiv3.PermissionRequestState(s)
+	}
+	return st, o
+}
+
 // Long: the long command, for local.Server.LongSlots.
 func (p *Permissions) Long() local.LongCommand {
 	return func(req map[string]any, pid int, aPID bool, c net.Conn) *pyjson.Object {
@@ -121,7 +183,7 @@ func (p *Permissions) handle(req map[string]any, pid int, aPID bool, c net.Conn)
 		"tool": sig["tool_name"], "input": sig["input"], "input_truncated": pyjson.Truthy(sig["input_truncated"]),
 		"input_sha256": sig["input_sha256"], "options": sig["options"], "since": sig["since"],
 		"expires_on": sig["expires_on"]}
-	if _, err := p.Call("PUT", "/api/v3/connector/permissions", body, permissionPUTTimeout); err != nil {
+	if raw, _, err := p.callRaw("PUT", "/api/v3/connector/permissions", body, permissionPUTTimeout); err != nil {
 		if code, e := refusalCode(err); code == 403 && e == "permission_answers_disabled" {
 			p.mu.Lock()
 			p.truncated = p.now().Add(cutPermissionTTL)
@@ -130,17 +192,20 @@ func (p *Permissions) handle(req map[string]any, pid int, aPID bool, c net.Conn)
 		}
 		p.journal(fmt.Sprintf("permission %s for session %d not declared: %v", did, sid, err))
 		return nothing
+	} else {
+		_, _ = decodePutPermissionResponse(raw)
 	}
 	p.journal(fmt.Sprintf("permission %s for session %d declared to Odea", did, sid))
 	partie := make(chan struct{})
 	go func() { _, _ = io.Copy(io.Discard, c); close(partie) }()
 	path := "/api/v3/connector/permissions/" + url.PathEscape(did)
 	remove := func(reason string) {
-		if _, err := p.Call("DELETE", path+"?reason="+reason, nil, permissionPUTTimeout); err != nil {
+		if _, _, err := p.callRaw("DELETE", path+"?reason="+reason, nil, permissionPUTTimeout); err != nil {
 			p.journal(fmt.Sprintf("permission %s: withdrawal (%s) not reported to Odea: %v", did, reason, err))
 		}
 	}
 	type res struct {
+		raw []byte
 		v   any
 		err error
 	}
@@ -157,8 +222,8 @@ func (p *Permissions) handle(req map[string]any, pid int, aPID bool, c net.Conn)
 		}
 		ch := make(chan res, 1)
 		go func(t time.Duration) {
-			v, err := p.Call("GET", fmt.Sprintf("%s/answer?wait=%d", path, int(t.Seconds())), nil, t+10*time.Second)
-			ch <- res{v, err}
+			raw, v, err := p.callRaw("GET", fmt.Sprintf("%s/answer?wait=%d", path, int(t.Seconds())), nil, t+10*time.Second)
+			ch <- res{raw, v, err}
 		}(decided)
 		select {
 		case <-partie:
@@ -178,24 +243,19 @@ func (p *Permissions) handle(req map[string]any, pid int, aPID bool, c net.Conn)
 				}
 				continue
 			}
-			o, _ := r.v.(map[string]any)
-			if o == nil {
-				if po := pyjson.Obj(r.v); po != nil {
-					o = map[string]any{}
-					for _, k := range po.Keys() {
-						o[k] = po.Get(k)
-					}
-				}
-			}
-			switch pyjson.Str(pyjson.Or(o["state"], "")) {
-			case "open":
+			state, o := decodePermissionAnswerResponse(r.raw, r.v)
+			switch state {
+			case apiv3.PermissionRequestStateOpen:
 				continue
-			case "allowed", "denied":
-				p.journal(fmt.Sprintf("permission %s: %s by human in Odea", did,
-					pyjson.Str(o["state"])))
+			case apiv3.PermissionRequestStateAllowed, apiv3.PermissionRequestStateDenied:
+				p.journal(fmt.Sprintf("permission %s: %s by human in Odea", did, state))
 				return p.rep(o)
 			default:
-				return p.rep(map[string]any{"state": o["state"]})
+				var st any
+				if o != nil {
+					st = o["state"]
+				}
+				return p.rep(map[string]any{"state": st})
 			}
 		}
 	}

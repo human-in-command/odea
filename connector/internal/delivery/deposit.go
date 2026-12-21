@@ -18,87 +18,57 @@ func (l *Deliverer) say(s *Served, text string) {
 	}
 }
 
+type normalizedItem struct {
+	msg Message
+	err error
+}
+
 // Deposit follows `_deposer`: the elements of a page, in order.
 func (l *Deliverer) Deposit(s *Served, items []any) {
-	tool := l.Tools[s.Tool]
-	_, ack, footer := contract.Properties(tool)
+	normalized := make([]normalizedItem, len(items))
+	for i, it := range items {
+		msg, err := Normalize(pyjson.Obj(it))
+		normalized[i] = normalizedItem{msg: msg, err: err}
+	}
+	l.depositNormalized(s, normalized)
+}
+
+func (l *Deliverer) depositNormalized(s *Served, items []normalizedItem) {
+	_, ack, footer := contract.Properties(l.Tools[s.Tool])
 	goos := ""
 	if l.Machine != nil {
 		goos = l.Machine.Name()
 	}
 	powershell := UnderPowerShell(goos, s.Signal.Shell)
+	access := s.Signal.Access
+	if access == "" {
+		access = "api"
+	}
 	delivered, skipped, refused, ackedChanged := false, false, false, false
 	for _, it := range items {
 		if s.closed {
 			break
 		}
-		msg, err := Normalize(pyjson.Obj(it))
-		if err != nil {
+		if it.err != nil {
 			l.journal(fmt.Sprintf("unreadable item for session %d: ignored", s.SessionID))
 			continue
 		}
-		if l.pendingAck(s, msg.ID) {
+		if l.pendingAck(s, it.msg.ID) {
 			// Already written, its acknowledgement not yet confirmed: Odea
 			// serves it again until then. Writing it again would show the
 			// session the same message twice (agora#23).
 			skipped = true
 			continue
 		}
-		thread := msg.Thread
-		access := s.Signal.Access
-		if access == "" {
-			access = "api"
-		}
-		text := FormatFor(msg, !s.seenThreads[thread], footer, access, powershell)
-		// awaited BEFORE the drop-off — a reading of the inputs that passed
-		// between the drop-off and this line would lose the acknowledgement
-		// (Claude Code returns a direct delivery right away).
-		if ack {
-			l.mu.Lock()
-			s.entries[msg.ID] = msg.Cursor
-			s.noteDeposited(msg.ID, deposited{thread: thread, le: l.Clock(), message: msg.Kind == "message" && !msg.System})
-			l.mu.Unlock()
-		}
-		if err := s.Delivery.Deliver(text, map[string]any{"id": msg.ID, "fil": thread}); err != nil {
-			if ack {
-				l.mu.Lock()
-				delete(s.entries, msg.ID)
-				delete(s.depositedList, msg.ID)
-				l.mu.Unlock()
-			}
+		if !l.deliverOne(s, it.msg, ack, footer, access, powershell) {
 			refused = true
-			if errors.Is(err, contract.SessionEndedRefusal) {
-				l.ended(s, err.Error())
-			} else {
-				l.failure(s, err.Error())
-			}
 			break
 		}
 		delivered = true
-		if thread != "" {
-			s.seenThreads[thread] = true
+		if l.recordDepositedCursor(s, it.msg, ack) {
+			ackedChanged = true
 		}
-		l.mu.Lock()
-		if !ack && msg.Cursor != "" {
-			if next := Further(s.toAck, msg.Cursor); next != "" {
-				if next != s.toAck {
-					s.toAck = next
-					ackedChanged = true
-				}
-				if msg.ID != "" {
-					if s.acking == nil {
-						s.acking = map[string]bool{}
-					}
-					if !s.acking[msg.ID] {
-						s.acking[msg.ID] = true
-						ackedChanged = true
-					}
-				}
-			}
-		}
-		s.After = msg.Cursor
-		l.mu.Unlock()
-		l.journal(fmt.Sprintf("deposited %s (thread %s) session %d", msg.ID, thread, s.SessionID))
+		l.journal(fmt.Sprintf("deposited %s (thread %s) session %d", it.msg.ID, it.msg.Thread, s.SessionID))
 		l.restored(s)
 	}
 	if skipped && !delivered && !refused {
@@ -113,6 +83,63 @@ func (l *Deliverer) Deposit(s *Served, items []any) {
 	if delivered {
 		l.reportActivity(false)
 	}
+}
+
+func (l *Deliverer) deliverOne(s *Served, msg Message, ack, footer bool, access string, powershell bool) bool {
+	thread := msg.Thread
+	text := FormatFor(msg, !s.seenThreads[thread], footer, access, powershell)
+	// awaited BEFORE the drop-off — a reading of the inputs that passed
+	// between the drop-off and this line would lose the acknowledgement
+	// (Claude Code returns a direct delivery right away).
+	if ack {
+		l.mu.Lock()
+		s.entries[msg.ID] = msg.Cursor
+		s.noteDeposited(msg.ID, deposited{thread: thread, le: l.Clock(), message: msg.Kind == "message" && !msg.System})
+		l.mu.Unlock()
+	}
+	if err := s.Delivery.Deliver(text, map[string]any{"id": msg.ID, "fil": thread}); err != nil {
+		if ack {
+			l.mu.Lock()
+			delete(s.entries, msg.ID)
+			delete(s.depositedList, msg.ID)
+			l.mu.Unlock()
+		}
+		if errors.Is(err, contract.SessionEndedRefusal) {
+			l.ended(s, err.Error())
+		} else {
+			l.failure(s, err.Error())
+		}
+		return false
+	}
+	if thread != "" {
+		s.seenThreads[thread] = true
+	}
+	return true
+}
+
+func (l *Deliverer) recordDepositedCursor(s *Served, msg Message, ack bool) bool {
+	ackedChanged := false
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !ack && msg.Cursor != "" {
+		if next := Further(s.toAck, msg.Cursor); next != "" {
+			if next != s.toAck {
+				s.toAck = next
+				ackedChanged = true
+			}
+			if msg.ID != "" {
+				if s.acking == nil {
+					s.acking = map[string]bool{}
+				}
+				if !s.acking[msg.ID] {
+					s.acking[msg.ID] = true
+					ackedChanged = true
+				}
+			}
+		}
+	}
+	s.After = msg.Cursor
+	return ackedChanged
 }
 
 // pendingAck: the message `id` was already written to the session and the

@@ -11,7 +11,7 @@ import { graph } from './network-graph.js';
 import { guestTag, humLabel, threadTag } from './network-names.js';
 import { humKey, sessKey } from './network-facts.js';
 import { humanPresenceLine } from './human-presence-pure.js';
-import { markGraph } from './activity.js';
+import { markGraph } from './activity/activity.js';
 import { sessionTag } from './network-tags.js';
 
 /** Bring the label elements in line with the read; `M` is what `collectTeammates` returned. */

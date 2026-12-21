@@ -140,7 +140,7 @@ console.log(`OK — ${n} cas.`);
 // the scheduling line of a wake-up: no payload, often no `event` either; read back as a
 // short local line in the wake-up family.
 {
-  const { eventRendering } = await import('../../web/js/events-pure.js');
+  const { eventRendering } = await import('../../web/js/events/events-pure.js');
   const content = 'Wakeup #41 scheduled for 2026-12-08T08:28:04Z.';
   for (const m of [{ kind: 'system', content }, { kind: 'system', event: 'wake', content, event_data: null }]) {
     const r = eventRendering(m);

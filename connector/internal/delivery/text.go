@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // Message: a normalized mailbox element (`normaliser`). Missing fields are ""
@@ -166,17 +167,29 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 			where + "\n" + m.Content
 	}
 	requested := ""
-	notice := pyjson.Obj(pyjson.Obj(m.Request).Get("announcement"))
-	if pyjson.Truthy(m.Request) {
+	var notice *pyjson.Object
+	if req, ok := m.Request.(*apiv3.DeliveryRequest); ok && req != nil {
 		switch {
-		case notice != nil:
-			requested = AnnouncementLine(notice)
-		case !pyjson.Truthy(pyjson.Obj(m.Request).Get("for_me")):
+		case !req.ForMe:
 			requested = " · request"
 		case access == "commande":
 			requested = " · request (odea status " + m.ID + " in_progress|done)"
 		default:
 			requested = " · request (POST /api/v3/requests/" + m.ID + "/status)"
+		}
+	} else {
+		notice = pyjson.Obj(pyjson.Obj(m.Request).Get("announcement"))
+		if pyjson.Truthy(m.Request) {
+			switch {
+			case notice != nil:
+				requested = AnnouncementLine(notice)
+			case !pyjson.Truthy(pyjson.Obj(m.Request).Get("for_me")):
+				requested = " · request"
+			case access == "commande":
+				requested = " · request (odea status " + m.ID + " in_progress|done)"
+			default:
+				requested = " · request (POST /api/v3/requests/" + m.ID + "/status)"
+			}
 		}
 	}
 	sender := m.Author
@@ -231,9 +244,27 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 		withFiles(m, access) + response
 }
 
+func formatFileLine(thread, access, id, name string) string {
+	read := "GET /api/v3/threads/" + thread + "/attachments/" + id
+	if access == "commande" {
+		read = "odea file " + thread + " " + id
+	}
+	return "\nFile \"" + strings.Join(strings.Fields(name), " ") + "\" (#" + id + ") — to read it: " + read
+}
+
 // withFiles: the text of a message, then one line per file, with how to read
 // it. A message may hold nothing but files.
 func withFiles(m Message, access string) string {
+	if typed, ok := m.Files.([]apiv3.MessageFile); ok {
+		text := ""
+		if m.Content != "" || len(typed) == 0 {
+			text = "\n" + m.Content
+		}
+		for _, f := range typed {
+			text += formatFileLine(m.Thread, access, strconv.FormatInt(f.ID, 10), f.Name)
+		}
+		return text
+	}
 	text := ""
 	files := pyjson.List(m.Files)
 	if m.Content != "" || len(files) == 0 {
@@ -244,12 +275,7 @@ func withFiles(m Message, access string) string {
 		if f == nil {
 			continue
 		}
-		n := pyjson.Str(f.Get("id"))
-		read := "GET /api/v3/threads/" + m.Thread + "/attachments/" + n
-		if access == "commande" {
-			read = "odea file " + m.Thread + " " + n
-		}
-		text += "\nFile \"" + strings.Join(strings.Fields(pyjson.Str(f.Get("name"))), " ") + "\" (#" + n + ") — to read it: " + read
+		text += formatFileLine(m.Thread, access, pyjson.Str(f.Get("id")), pyjson.Str(f.Get("name")))
 	}
 	return text
 }

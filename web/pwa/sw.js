@@ -49,7 +49,7 @@ const MODULES = ['app.js', 'shell/app-auth.js', 'shell/app-chrome.js', 'shell/sc
   'core/anchor-pure.js', 'mounting-pure.js',
   'shell/theme-pure.js', 'shell/theme.js', 'theme-boot.js',
   'departure-pure.js', 'document-card.js', 'all-documents.js', 'all-documents-basics-pure.js', 'all-documents-pure.js', 'all-documents-groups-pure.js',
-  'events-pure.js', 'events-shared-pure.js', 'events-lifecycle-pure.js', 'events-documents-pure.js', 'events-notices-pure.js', 'handoff-events-pure.js', 'spawn-refusal-pure.js', 'question-bubble-pure.js', 'activity.js', 'activity-pure.js',  'reactions.js', 'reactions-pure.js', 'reactions-catalog-pure.js', 'access-pure.js', 'permission-pure.js', 'thread-permission.js', 'quote-pure.js',
+  'events/events-pure.js', 'events/events-shared-pure.js', 'events/events-lifecycle-pure.js', 'events/events-documents-pure.js', 'events/events-notices-pure.js', 'events/handoff-events-pure.js', 'spawn-refusal-pure.js', 'question-bubble-pure.js', 'activity/activity.js', 'activity/activity-pure.js',  'reactions.js', 'reactions-pure.js', 'reactions-catalog-pure.js', 'access-pure.js', 'permission-pure.js', 'thread-permission.js', 'quote-pure.js',
   'gateway-pure.js', 'thread-gateway.js', 'guest-presence-pure.js', 'sketch.js', 'sketch-render.js', 'sketch-pure.js',
   'readers.js', 'readers-shared.js', 'readers-office.js', 'readers-text-archives.js', 'readers-pure.js', 'model-selection-pure.js', 'core/telemetry.js', 'core/telemetry-pure.js',
   'repositories.js', 'repositories-shared.js', 'repositories-catalog.js', 'repositories-cards.js',

@@ -95,22 +95,22 @@ func (c *Connector) Loop() {
 			if pyjson.Truthy(vc) {
 				path += "&configuration=" + pyjson.Str(vc)
 			}
-			r, err := c.Call("GET", path, nil, (WaitS+15)*time.Second, 0)
+			raw, r, err := c.CallRaw("GET", path, nil, (WaitS+15)*time.Second, 0)
 			if err != nil {
 				return err
 			}
-			ro := pyjson.Obj(r)
-			if v := ro.Get("configuration"); pyjson.Truthy(v) && !pyjson.Equal(v, vc) {
+			cfgVersion, hasCfgVersion, servedVersion, actions := decodeConnectorActionsResponse(raw, r)
+			if hasCfgVersion && !pyjson.Equal(cfgVersion, vc) {
 				c.mu.Lock()
 				c.configToReread = true
 				c.mu.Unlock()
 			}
 			// the served version said by Odea wakes the update loop (once
 			// per version — said_update.go).
-			c.SayServedVersion(pyjson.Str(ro.Get("served_version")))
+			c.SayServedVersion(servedVersion)
 			pause = time.Second
-			for _, x := range pyjson.List(ro.Get("actions")) {
-				c.handleAction(pyjson.Obj(x))
+			for _, a := range actions {
+				c.handleDecodedAction(a)
 			}
 			return nil
 		}()

@@ -11,12 +11,14 @@ package connector
 //   - a failure (network, server, disk) keeps the old token, is said in the log, and the request is made again earlier (`RotationRetourS`).
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"odea/connector/internal/machine"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 var (
@@ -50,6 +52,26 @@ func (c *Connector) setToken(j string) {
 	c.tokenMu.Unlock()
 }
 
+func decodeRotationResponse(raw []byte, rep any) (bool, string) {
+	if len(raw) > 0 {
+		var resp apiv3.RotationResponse
+		if json.Unmarshal(raw, &resp) == nil {
+			if !resp.Renewed {
+				return false, ""
+			}
+			if resp.Token != nil {
+				return true, *resp.Token
+			}
+			return true, ""
+		}
+	}
+	o := pyjson.Obj(rep)
+	if o == nil || !pyjson.Truthy(o.Get("renewed")) {
+		return false, ""
+	}
+	return true, pyjson.Str(o.Get("token"))
+}
+
 // Renew asks for the renewal of the token; true if a new token was
 // written to disk and adopted. False without error: not time yet. On error,
 // the old token stays in place, file and memory.
@@ -57,15 +79,15 @@ func (c *Connector) Renew() (bool, error) {
 	if c.TokenPath == "" {
 		return false, fmt.Errorf("unknown token file path")
 	}
-	rep, err := c.Call("POST", "/api/v3/connector/rotation", pyjson.New(), 0, 0)
+	raw, rep, err := c.CallRaw("POST", "/api/v3/connector/rotation", pyjson.New(), 0, 0)
 	if err != nil {
 		return false, err
 	}
-	o := pyjson.Obj(rep)
-	if o == nil || !pyjson.Truthy(o.Get("renewed")) {
+	renewed, token := decodeRotationResponse(raw, rep)
+	if !renewed {
 		return false, nil
 	}
-	fresh := strings.TrimSpace(pyjson.Str(o.Get("token")))
+	fresh := strings.TrimSpace(token)
 	if !strings.HasPrefix(fresh, tokenPrefix) {
 		return false, fmt.Errorf("rotation response missing valid token")
 	}

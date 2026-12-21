@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // launchOfferAccountJSON is one linked tool account on a launch offer.
@@ -66,7 +67,7 @@ func applySessionRuntimeToIdent(ident *agentIdentityRow, sid *int64, sessMap map
 
 // copyLaunchAccountMeta copies provider and account_label from an action's
 // parameters to the top-level launch response when present.
-func copyLaunchAccountMeta(out *launchResultJSON, actObj *actionJSON) {
+func copyLaunchAccountMeta(out *launchResultJSON, actObj *apiv3.Action) {
 	if out == nil || actObj == nil {
 		return
 	}

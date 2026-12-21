@@ -12,7 +12,7 @@ import { isDeckLine } from './decks-pure.js';
 import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadLineDocumentStatus,
   threadLineSign } from './documents-pure.js';
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
-  isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from './events-pure.js';
+  isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from './events/events-pure.js';
 import { tp } from './i18n/i18n-pure.js';
 import { getCurrentUser } from './shell/state.js';
 import { delivery, receivedBy } from './wakeups-pure.js';

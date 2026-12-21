@@ -212,7 +212,7 @@ test('complete EN coverage of the 5 showcase screens (zero residual FR labels)',
   }
   // 2. None of the DOM modules of the 5 screens keeps a hardcoded FR literal on these visible controls
   const verifs = [
-    ['js/activity.js', /' travaillent'/],
+    ['js/activity/activity.js', /' travaillent'/],
     ['js/auto-handoff.js', /text:\s*'Relais auto'/],
     ['js/for-you.js', /pill\('À trancher'|text:\s*'✦ conseillé'|text:\s*'Envoyer'|text:\s*'clore la question'/],
     ['js/thread.js', /text:\s*'But du fil'|text:\s*'Réveils'|text:\s*'Détails & historique'|text:\s*'Raccourcis'/],
@@ -263,7 +263,7 @@ test('review deck default choice labels localize in FR and EN while preserving c
 });
 
 test('block_status events handle canonical English status keys and localize default labels', async () => {
-  const E = await import(STATIC + 'js/events-pure.js');
+  const E = await import(STATIC + 'js/events/events-pure.js');
   const mk = (statut, libelle) => ({
     kind: 'system', event: 'block_status',
     event_data: { actor: { name: 'Emma' }, excerpt: 'Intro', label: libelle, block_id: 1, document_id: 2, status: statut },

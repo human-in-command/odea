@@ -19,8 +19,8 @@ import { classifyThreads, brandOf } from './thread-sections-pure.js';
 import { missedTick } from './core/core-pure.js';
 import { t as tr } from './i18n/i18n.js';
 import { listClock } from './wakeups-display.js';
-import { threadHasWorking, threadHasBackgroundJob, threadBackgroundJobState, setKnownThreads } from './activity.js';
-import { backgroundJobLabel, threadBackgroundJobInfo } from './activity-pure.js';
+import { threadHasWorking, threadHasBackgroundJob, threadBackgroundJobState, setKnownThreads } from './activity/activity.js';
+import { backgroundJobLabel, threadBackgroundJobInfo } from './activity/activity-pure.js';
 import { currentSpaces } from './core/context-filter.js';
 import { spaceBadgeView } from './core/context-filter-pure.js';
 // -- threads

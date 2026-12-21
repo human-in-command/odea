@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { eventRendering } from '../../web/js/events-pure.js';
+import { eventRendering } from '../../web/js/events/events-pure.js';
 import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const cases = JSON.parse(readFileSync(new URL('./fixtures/typed-rows.json', import.meta.url), 'utf8'));

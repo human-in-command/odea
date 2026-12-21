@@ -8,13 +8,8 @@ import (
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
-
-type rotationResponseJSON struct {
-	Renewed bool    `json:"renewed"`
-	NextAt  string  `json:"next_at"`
-	Token   *string `json:"token,omitempty"`
-}
 
 func (rt *Router) handleConnectorRotation(w http.ResponseWriter, r *http.Request) {
 	actor, ok := rt.requireConnectorMachine(w, r)
@@ -40,7 +35,7 @@ func (rt *Router) handleConnectorRotation(w http.ResponseWriter, r *http.Request
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	payload := rotationResponseJSON{
+	payload := apiv3.RotationResponse{
 		Renewed: res.Renewed,
 		NextAt:  res.NextAt.UTC().Format(time.RFC3339Nano),
 	}
@@ -49,13 +44,6 @@ func (rt *Router) handleConnectorRotation(w http.ResponseWriter, r *http.Request
 		payload.Token = &token
 	}
 	WriteJSON(w, http.StatusOK, payload)
-}
-
-type putPermissionResponseJSON struct {
-	OK        bool                          `json:"ok"`
-	ID        int64                         `json:"id"`
-	RequestID string                        `json:"request_id"`
-	State     domain.PermissionRequestState `json:"state"`
 }
 
 func (rt *Router) handleConnectorPutPermissions(w http.ResponseWriter, r *http.Request) {
@@ -112,21 +100,12 @@ func (rt *Router) handleConnectorPutPermissions(w http.ResponseWriter, r *http.R
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, putPermissionResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.PutPermissionResponse{
 		OK:        true,
 		ID:        saved.ID,
 		RequestID: saved.RequestID,
-		State:     domain.PermissionRequestState(saved.State),
+		State:     apiv3.PermissionRequestState(saved.State),
 	})
-}
-
-type permissionAnswerResponseJSON struct {
-	RequestID   string                        `json:"request_id"`
-	State       domain.PermissionRequestState `json:"state"`
-	Decision    *domain.PermissionDecision    `json:"decision"`
-	Reason      *string                       `json:"reason"`
-	InputSHA256 *string                       `json:"input_sha256"`
-	DecidedAt   *string                       `json:"decided_at"`
 }
 
 func (rt *Router) handleConnectorPermissionAnswer(w http.ResponseWriter, r *http.Request) {
@@ -147,9 +126,9 @@ func (rt *Router) handleConnectorPermissionAnswer(w http.ResponseWriter, r *http
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, permissionAnswerResponseJSON{
+	WriteJSON(w, http.StatusOK, apiv3.PermissionAnswerResponse{
 		RequestID:   pr.RequestID,
-		State:       domain.PermissionRequestState(pr.State),
+		State:       apiv3.PermissionRequestState(pr.State),
 		Decision:    decisionPtr(pr.Decision),
 		Reason:      nullableStrPtr(pr.Reason),
 		InputSHA256: nullableStrPtr(pr.InputSHA256),

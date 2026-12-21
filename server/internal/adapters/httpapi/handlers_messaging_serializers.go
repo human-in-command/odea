@@ -8,6 +8,7 @@ import (
 
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (rt *Router) lookupMessageIdentities(ctx context.Context, viewerUserID int64, msgs []domain.Message) (map[int64]agentIdentityRow, map[int64]sessionRuntimeRow) {
@@ -263,10 +264,10 @@ func messageRequestForViewer(m domain.Message, actor domain.Actor, agentsMap map
 	return req
 }
 
-func messageFilesToJSON(list []domain.MessageFile) []messageFileJSON {
-	out := make([]messageFileJSON, 0, len(list))
+func messageFilesToJSON(list []domain.MessageFile) []apiv3.MessageFile {
+	out := make([]apiv3.MessageFile, 0, len(list))
 	for _, f := range list {
-		out = append(out, messageFileJSON{
+		out = append(out, apiv3.MessageFile{
 			ID:          f.ID,
 			Name:        f.Name,
 			ContentType: f.ContentType,
