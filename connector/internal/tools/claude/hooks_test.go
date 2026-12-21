@@ -5,18 +5,17 @@ import (
 	"testing"
 
 	"odea/connector/internal/hooks"
-	"odea/connector/internal/pyjson"
 )
 
 const bin = "/home/alice/.odea/bin/odea"
 
-func load(t *testing.T, s string) *pyjson.Object {
+func load(t *testing.T, s string) *hooks.Object {
 	t.Helper()
-	v, err := pyjson.Load([]byte(s))
+	o, err := hooks.ParseObject([]byte(s))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pyjson.Obj(v)
+	return o
 }
 
 // A settings.json with other hooks (another startup hook, another matcher) and
@@ -46,33 +45,51 @@ func TestClaudeMergeRoundTrip(t *testing.T) {
 	if err := hooks.Merge(ev, ClaudeHooks(bin), claudeEntry); err != nil {
 		t.Fatal(err)
 	}
-	ss := pyjson.List(ev.Get("SessionStart"))
-	first := pyjson.Obj(pyjson.List(pyjson.Obj(ss[0]).Get("hooks"))[0])
-	if first.Get("command") != bin+" shim claude start" || first.Get("async") != true || len(ss) != 2 {
-		t.Fatalf("SessionStart : la cale à sa place, ses réglages et l'autre hook gardés : %s", pyjson.Dumps(ss, -1))
+	ssNode, _ := ev.Get("SessionStart")
+	ss, _ := ssNode.AsArray()
+	firstHooksNode, _ := ss[0].AsObject().Get("hooks")
+	firstHooks, _ := firstHooksNode.AsArray()
+	first := firstHooks[0].AsObject()
+	cmdNode, _ := first.Get("command")
+	cmd, _ := cmdNode.AsString()
+	asyncNode, _ := first.Get("async")
+	async, _ := asyncNode.AsBool()
+	if cmd != bin+" shim claude start" || !async || len(ss) != 2 {
+		t.Fatalf("SessionStart : la cale à sa place, ses réglages et l'autre hook gardés : %s", ssNode.Dumps(-1))
 	}
-	ptu := pyjson.List(ev.Get("PreToolUse"))
-	h := pyjson.Obj(pyjson.List(pyjson.Obj(ptu[1]).Get("hooks"))[0])
-	if pyjson.Obj(ptu[1]).Get("matcher") != "Bash" || h.Get("command") != bin+" shim claude pre-tool" || pyjson.Str(h.Get("timeout")) != "10" {
-		t.Fatalf("PreToolUse : %s", pyjson.Dumps(ptu, -1))
+	ptuNode, _ := ev.Get("PreToolUse")
+	ptu, _ := ptuNode.AsArray()
+	ptu1 := ptu[1].AsObject()
+	mNode, _ := ptu1.Get("matcher")
+	mVal, _ := mNode.AsString()
+	hHooksNode, _ := ptu1.Get("hooks")
+	hHooks, _ := hHooksNode.AsArray()
+	h := hHooks[0].AsObject()
+	hCmdNode, _ := h.Get("command")
+	hCmd, _ := hCmdNode.AsString()
+	hTimeoutNode, _ := h.Get("timeout")
+	if mVal != "Bash" || hCmd != bin+" shim claude pre-tool" || hTimeoutNode.Dumps(-1) != "10" {
+		t.Fatalf("PreToolUse : %s", ptuNode.Dumps(-1))
 	}
-	if r.Keys()[0] != "cleanupPeriodDays" || r.Get("model") != "opus" || len(ptu) != 2 {
+	modelNode, _ := r.Get("model")
+	model, _ := modelNode.AsString()
+	if r.Keys()[0] != "cleanupPeriodDays" || model != "opus" || len(ptu) != 2 {
 		t.Fatal("les autres réglages doivent rester tels quels")
 	}
 	// The former PreCompact hook goes away.
-	if ev.Get("PreCompact") != nil {
-		t.Fatalf("PreCompact : %s", pyjson.Dumps(ev, -1))
+	if _, has := ev.Get("PreCompact"); has {
+		t.Fatalf("PreCompact : %s", ev.Dumps(-1))
 	}
 	// Idempotent: a second pass changes nothing.
-	after := pyjson.Dumps(r, 2)
-	if err := hooks.Merge(ev, ClaudeHooks(bin), claudeEntry); err != nil || pyjson.Dumps(r, 2) != after {
+	after := r.Dumps(2)
+	if err := hooks.Merge(ev, ClaudeHooks(bin), claudeEntry); err != nil || r.Dumps(2) != after {
 		t.Fatal("seconde passe : rien ne doit changer")
 	}
 	// Removal: only our hooks go, the others stay.
 	if err := hooks.Merge(ev, nil, claudeEntry); err != nil {
 		t.Fatal(err)
 	}
-	if d := pyjson.Dumps(r, 2); strings.Contains(d, "cale claude") || !strings.Contains(d, "hook-demarrage") || !strings.Contains(d, "autre-outil") {
+	if d := r.Dumps(2); strings.Contains(d, "cale claude") || !strings.Contains(d, "hook-demarrage") || !strings.Contains(d, "autre-outil") {
 		t.Fatalf("retrait : %s", d)
 	}
 }

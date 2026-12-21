@@ -19,7 +19,6 @@ package gemini
 // `hooks.json` if it contained nothing else.
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -28,7 +27,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/hooks"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -43,10 +41,12 @@ func GeminiHooks(bin string) []hooks.Hook {
 	}
 }
 
-func geminiEntry(h hooks.Hook) *pyjson.Object {
-	o := pyjson.O("type", "command", "command", h.Command)
+func geminiEntry(h hooks.Hook) *hooks.Object {
+	o := hooks.NewObject()
+	o.Set("type", hooks.StringNode("command"))
+	o.Set("command", hooks.StringNode(h.Command))
 	if h.Timeout > 0 {
-		o.Set("timeout", h.Timeout)
+		o.Set("timeout", hooks.IntNode(h.Timeout))
 	}
 	return o
 }
@@ -55,73 +55,11 @@ func isGeminiGroup(evt string) bool {
 	return evt == "PreToolUse" || evt == "PostToolUse"
 }
 
-// geminiFlatMerge: merge of flat-list events `[{type, command, timeout}]`.
-func geminiFlatMerge(ev *pyjson.Object, wanted []hooks.Hook, build func(hooks.Hook) *pyjson.Object) error {
-	byEvent := map[string]*hooks.Hook{}
-	for i := range wanted {
-		v := &wanted[i]
-		if x := ev.Get(v.Event); x != nil {
-			if _, ok := x.([]any); !ok {
-				return fmt.Errorf("`%s` is not a list", v.Event)
-			}
-		}
-		byEvent[v.Event] = v
-	}
-	placed := map[string]bool{}
-	for _, evt := range ev.Keys() {
-		l, ok := ev.Get(evt).([]any)
-		if !ok {
-			continue
-		}
-		var guard []any
-		touched := false
-		for _, x := range l {
-			o := pyjson.Obj(x)
-			cmd := ""
-			if o != nil {
-				cmd, _ = o.Get("command").(string)
-			}
-			if o == nil || !hooks.IsOurs(cmd) {
-				guard = append(guard, x)
-				continue
-			}
-			touched = true
-			if v := byEvent[evt]; v != nil && !placed[evt] {
-				n := build(*v)
-				for _, k := range o.Keys() {
-					if !n.Has(k) && k != "timeout" {
-						n.Set(k, o.Get(k))
-					}
-				}
-				guard = append(guard, n)
-				placed[evt] = true
-			}
-		}
-		if !touched {
-			continue
-		}
-		if len(guard) == 0 {
-			ev.Del(evt)
-			continue
-		}
-		ev.Set(evt, guard)
-	}
+func splitGeminiWanted(ev *hooks.Object, wanted []hooks.Hook) (groups, flats []hooks.Hook, err error) {
 	for _, v := range wanted {
-		if !placed[v.Event] {
-			ev.Set(v.Event, append(pyjson.List(ev.Get(v.Event)), build(v)))
-		}
-	}
-	return nil
-}
-
-// geminiMerge: agy's mixed merge (grouped on PreToolUse/PostToolUse, flat on the
-// invocation and stop events).
-func geminiMerge(ev *pyjson.Object, wanted []hooks.Hook, build func(hooks.Hook) *pyjson.Object) error {
-	var groups, flats []hooks.Hook
-	for _, v := range wanted {
-		if x := ev.Get(v.Event); x != nil {
-			if _, ok := x.([]any); !ok {
-				return fmt.Errorf("`%s` is not a list", v.Event)
+		if x, ok := ev.Get(v.Event); ok && !x.IsNull() {
+			if _, ok := x.AsArray(); !ok {
+				return nil, nil, fmt.Errorf("`%s` is not a list", v.Event)
 			}
 		}
 		if isGeminiGroup(v.Event) {
@@ -130,38 +68,54 @@ func geminiMerge(ev *pyjson.Object, wanted []hooks.Hook, build func(hooks.Hook) 
 			flats = append(flats, v)
 		}
 	}
-	evG, evP := pyjson.New(), pyjson.New()
-	for _, k := range ev.Keys() {
-		if isGeminiGroup(k) {
-			evG.Set(k, ev.Get(k))
-		} else {
-			evP.Set(k, ev.Get(k))
-		}
-	}
-	if err := hooks.Merge(evG, groups, build); err != nil {
-		return err
-	}
-	if err := geminiFlatMerge(evP, flats, build); err != nil {
-		return err
-	}
+	return groups, flats, nil
+}
+
+func syncGeminiEvents(ev, evG, evP *hooks.Object) {
 	for _, k := range ev.Keys() {
 		src := evP
 		if isGeminiGroup(k) {
 			src = evG
 		}
-		if src.Has(k) {
-			ev.Set(k, src.Get(k))
+		if val, ok := src.Get(k); ok {
+			ev.Set(k, val)
 		} else {
 			ev.Del(k)
 		}
 	}
-	for _, src := range []*pyjson.Object{evG, evP} {
+	for _, src := range []*hooks.Object{evG, evP} {
 		for _, k := range src.Keys() {
 			if !ev.Has(k) {
-				ev.Set(k, src.Get(k))
+				val, _ := src.Get(k)
+				ev.Set(k, val)
 			}
 		}
 	}
+}
+
+// geminiMerge: agy's mixed merge (grouped on PreToolUse/PostToolUse, flat on the
+// invocation and stop events).
+func geminiMerge(ev *hooks.Object, wanted []hooks.Hook, build func(hooks.Hook) *hooks.Object) error {
+	groups, flats, err := splitGeminiWanted(ev, wanted)
+	if err != nil {
+		return err
+	}
+	evG, evP := hooks.NewObject(), hooks.NewObject()
+	for _, k := range ev.Keys() {
+		val, _ := ev.Get(k)
+		if isGeminiGroup(k) {
+			evG.Set(k, val)
+		} else {
+			evP.Set(k, val)
+		}
+	}
+	if err := hooks.Merge(evG, groups, build); err != nil {
+		return err
+	}
+	if err := hooks.MergeFlat(evP, flats, build, hooks.IsOurs, "timeout"); err != nil {
+		return err
+	}
+	syncGeminiEvents(ev, evG, evP)
 	return nil
 }
 
@@ -172,7 +126,7 @@ func GeminiFile(configFolder string) hooks.ToolFile {
 		Path:    filepath.Join(configFolder, "hooks.json"),
 		Factory: geminiEntry,
 		Merge:   geminiMerge,
-		Events: func(r *pyjson.Object, create bool) (*pyjson.Object, error) {
+		Events: func(r *hooks.Object, create bool) (*hooks.Object, error) {
 			return hooks.SubObject(r, "odea", create, nil)
 		},
 	}
@@ -227,7 +181,7 @@ func legacyGeminiFile(path string) hooks.ToolFile {
 		Path:    path,
 		Factory: geminiEntry,
 		Merge:   geminiMerge,
-		Events: func(r *pyjson.Object, create bool) (*pyjson.Object, error) {
+		Events: func(r *hooks.Object, create bool) (*hooks.Object, error) {
 			return hooks.SubObject(r, "agora", false, nil)
 		},
 	}
@@ -254,34 +208,30 @@ func removeEmptyHookBatch(path, key string, deleteIfEmpty bool) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	var root map[string]json.RawMessage
-	if json.Unmarshal(b, &root) != nil || root == nil {
+	root, err := hooks.ParseObject(b)
+	if err != nil {
 		return false, nil
 	}
-	rawBatch, ok := root[key]
+	rawBatch, ok := root.Get(key)
 	if !ok {
 		return false, nil
 	}
-	var batch map[string]json.RawMessage
-	if json.Unmarshal(rawBatch, &batch) != nil || batch == nil || len(batch) > 0 {
+	batch := rawBatch.AsObject()
+	if batch == nil || batch.Len() > 0 {
 		return false, nil
 	}
-	delete(root, key)
-	if deleteIfEmpty && len(root) == 0 {
+	root.Del(key)
+	if deleteIfEmpty && root.Len() == 0 {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return false, err
 		}
 		return true, nil
 	}
-	out, err := json.MarshalIndent(root, "", "  ")
-	if err != nil {
-		return false, err
-	}
 	mode := os.FileMode(0o600)
 	if st, err := os.Stat(path); err == nil {
 		mode = st.Mode().Perm()
 	}
-	if err := machine.WriteAtomic(path, append(out, '\n'), mode); err != nil {
+	if err := machine.WriteAtomic(path, []byte(root.Dumps(2)+"\n"), mode); err != nil {
 		return false, err
 	}
 	return false, nil

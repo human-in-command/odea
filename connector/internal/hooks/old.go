@@ -26,26 +26,26 @@ func IsOldAgora(cmd string) bool {
 	return strings.Contains(strings.ToLower(cmd), "agora") && !reShim.MatchString(cmd) && !IsOurs(cmd)
 }
 
-// removeIfTyped: removes from `ev` (the events object, modified in place) the
+// removeIf: removes from `ev` (the events object, modified in place) the
 // entries whose command satisfies `match`; an emptied group disappears, an
 // emptied event too (like `Merge`). Returns the removed commands, in
 // file order.
-func removeIfTyped(ev *orderedObj, match func(string) bool) []string {
+func removeIf(ev *Object, match func(string) bool) []string {
 	var removedOnes []string
-	for _, evt := range ev.keys() {
+	for _, evt := range ev.Keys() {
 		removedOnes = append(removedOnes, removeFromEvent(ev, evt, match)...)
 	}
 	return removedOnes
 }
 
-func removeFromEvent(ev *orderedObj, evt string, match func(string) bool) []string {
-	evNode, _ := ev.get(evt)
-	groups, ok := evNode.asArray()
+func removeFromEvent(ev *Object, evt string, match func(string) bool) []string {
+	evNode, _ := ev.Get(evt)
+	groups, ok := evNode.AsArray()
 	if !ok {
 		return nil // not a list: not ours, left as is
 	}
 	var removedOnes []string
-	var guard []*jsonNode
+	var guard []*Node
 	touched := false
 	for _, gv := range groups {
 		removed, keep, changed := removeFromGroup(gv, match)
@@ -61,26 +61,26 @@ func removeFromEvent(ev *orderedObj, evt string, match func(string) bool) []stri
 		return removedOnes
 	}
 	if len(guard) == 0 {
-		ev.del(evt)
+		ev.Del(evt)
 		return removedOnes
 	}
-	ev.set(evt, arrayNode(guard))
+	ev.Set(evt, ArrayNode(guard))
 	return removedOnes
 }
 
-func removeFromGroup(gv *jsonNode, match func(string) bool) ([]string, bool, bool) {
-	g := gv.asObj()
-	hooksNode, _ := g.get("hooks")
-	hooksArr, hasHooks := hooksNode.asArray()
+func removeFromGroup(gv *Node, match func(string) bool) ([]string, bool, bool) {
+	g := gv.AsObject()
+	hooksNode, _ := g.Get("hooks")
+	hooksArr, hasHooks := hooksNode.AsArray()
 	if g == nil || !hasHooks {
 		return nil, true, false
 	}
 	var removedOnes []string
-	var remaining []*jsonNode
+	var remaining []*Node
 	for _, hv := range hooksArr {
-		h := hv.asObj()
-		cmdNode, _ := h.get("command")
-		cmd, _ := cmdNode.asString()
+		h := hv.AsObject()
+		cmdNode, _ := h.Get("command")
+		cmd, _ := cmdNode.AsString()
 		if h != nil && match(cmd) {
 			removedOnes = append(removedOnes, cmd)
 			continue
@@ -93,18 +93,14 @@ func removeFromGroup(gv *jsonNode, match func(string) bool) ([]string, bool, boo
 	if len(remaining) == 0 {
 		return removedOnes, false, true
 	}
-	g.set("hooks", arrayNode(remaining))
+	g.Set("hooks", ArrayNode(remaining))
 	return removedOnes, true, true
 }
 
-// Old: the commands of the hooks that satisfy `pred` (read only; missing
+// Old: the commands of the hooks that satisfy `match` (read only; missing
 // file: none).
 func (f ToolFile) Old(match func(string) bool) ([]string, error) {
-	return f.asTyped().old(match)
-}
-
-func (f toolFileTyped) old(match func(string) bool) ([]string, error) {
-	r, exists, err := readSettingsTyped(f.Path)
+	r, exists, err := readSettings(f.Path)
 	if err != nil || !exists {
 		return nil, err
 	}
@@ -112,18 +108,14 @@ func (f toolFileTyped) old(match func(string) bool) ([]string, error) {
 	if err != nil || ev == nil {
 		return nil, err
 	}
-	return removeIfTyped(ev, match), nil // on the copy that was read: nothing is written
+	return removeIf(ev, match), nil // on the copy that was read: nothing is written
 }
 
-// RemoveOld: removes from the file the hooks that satisfy `pred`, a
+// RemoveOld: removes from the file the hooks that satisfy `match`, a
 // backup before writing (file mode kept), nothing written if there is
 // nothing to remove. Returns what was done (one line).
 func (f ToolFile) RemoveOld(match func(string) bool, backups string) (string, error) {
-	return f.asTyped().removeOld(match, backups)
-}
-
-func (f toolFileTyped) removeOld(match func(string) bool, backups string) (string, error) {
-	r, exists, err := readSettingsTyped(f.Path)
+	r, exists, err := readSettings(f.Path)
 	if err != nil {
 		return "", err
 	}
@@ -136,7 +128,7 @@ func (f toolFileTyped) removeOld(match func(string) bool, backups string) (strin
 	}
 	var removedOnes []string
 	if ev != nil {
-		removedOnes = removeIfTyped(ev, match)
+		removedOnes = removeIf(ev, match)
 	}
 	if len(removedOnes) == 0 {
 		return fmt.Sprintf("hooks %s: nothing to remove (%s)", f.Name, f.Path), nil
@@ -149,7 +141,7 @@ func (f toolFileTyped) removeOld(match func(string) bool, backups string) (strin
 	if st, err := os.Stat(f.Path); err == nil {
 		mode = st.Mode().Perm()
 	}
-	if err := machine.WriteAtomic(f.Path, []byte(r.dumps(2)+"\n"), mode); err != nil {
+	if err := machine.WriteAtomic(f.Path, []byte(r.Dumps(2)+"\n"), mode); err != nil {
 		return "", err
 	}
 	return fmt.Sprintf("hooks %s: %d entry(ies) from previous installation removed from %s, backup %s",

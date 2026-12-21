@@ -11,7 +11,6 @@ import (
 
 	"odea/connector/internal/hooks"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -34,10 +33,13 @@ func zcodeHooksFor(bin, goos string) []hooks.Hook {
 	}
 }
 
-func zcodeEntry(h hooks.Hook) *pyjson.Object {
-	o := pyjson.O("type", "command", "command", h.Command, "enabled", true)
+func zcodeEntry(h hooks.Hook) *hooks.Object {
+	o := hooks.NewObject()
+	o.Set("type", hooks.StringNode("command"))
+	o.Set("command", hooks.StringNode(h.Command))
+	o.Set("enabled", hooks.BoolNode(true))
 	if h.Timeout > 0 {
-		o.Set("timeout", h.Timeout)
+		o.Set("timeout", hooks.IntNode(h.Timeout))
 	}
 	return o
 }
@@ -56,11 +58,11 @@ func isZCodeHook(cmd string) bool { return reZCodeHook.MatchString(cmd) || hooks
 // ZCodeFile: `<directory>/config.json`, `hooks.events`.
 func ZCodeFile(folder string) hooks.ToolFile {
 	return hooks.ToolFile{Name: "zcode", Path: filepath.Join(folder, "config.json"), Factory: zcodeEntry,
-		Merge: func(ev *pyjson.Object, wanted []hooks.Hook, build func(hooks.Hook) *pyjson.Object) error {
+		Merge: func(ev *hooks.Object, wanted []hooks.Hook, build func(hooks.Hook) *hooks.Object) error {
 			return hooks.MergeMatching(ev, wanted, build, isZCodeHook)
 		},
-		Events: func(r *pyjson.Object, create bool) (*pyjson.Object, error) {
-			h, err := hooks.SubObject(r, "hooks", create, func(o *pyjson.Object) { o.Set("enabled", true) })
+		Events: func(r *hooks.Object, create bool) (*hooks.Object, error) {
+			h, err := hooks.SubObject(r, "hooks", create, func(o *hooks.Object) { o.Set("enabled", hooks.BoolNode(true)) })
 			if err != nil || h == nil {
 				return nil, err
 			}

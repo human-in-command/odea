@@ -11,7 +11,6 @@ import (
 
 	"odea/connector/internal/hooks"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/state"
 )
 
@@ -32,10 +31,12 @@ func ClaudeHooks(bin string) []hooks.Hook {
 	}
 }
 
-func claudeEntry(h hooks.Hook) *pyjson.Object {
-	o := pyjson.O("type", "command", "command", h.Command)
+func claudeEntry(h hooks.Hook) *hooks.Object {
+	o := hooks.NewObject()
+	o.Set("type", hooks.StringNode("command"))
+	o.Set("command", hooks.StringNode(h.Command))
 	if h.Timeout > 0 {
-		o.Set("timeout", h.Timeout)
+		o.Set("timeout", hooks.IntNode(h.Timeout))
 	}
 	return o
 }
@@ -43,7 +44,7 @@ func claudeEntry(h hooks.Hook) *pyjson.Object {
 // ClaudeFile: `<directory>/settings.json`, `hooks`.
 func ClaudeFile(folder string) hooks.ToolFile {
 	return hooks.ToolFile{Name: "claude", Path: filepath.Join(folder, "settings.json"), Factory: claudeEntry,
-		Events: func(r *pyjson.Object, create bool) (*pyjson.Object, error) {
+		Events: func(r *hooks.Object, create bool) (*hooks.Object, error) {
 			return hooks.SubObject(r, "hooks", create, nil)
 		}}
 }

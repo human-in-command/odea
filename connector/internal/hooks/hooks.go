@@ -9,15 +9,14 @@ package hooks
 // form of its entry, its file) lives in `tools/<tool>`.
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // Hook: a wanted entry.
@@ -62,77 +61,23 @@ func QuoteFor(p, goos string, viaCmd bool) string {
 	return Quote(p)
 }
 
-func orderedFromPy(o *pyjson.Object) (*orderedObj, error) {
-	if o == nil {
-		return nil, nil
-	}
-	b, err := json.Marshal(o)
-	if err != nil {
-		return nil, err
-	}
-	return parseOrderedObj(b)
-}
-
-func pyFromOrdered(o *orderedObj) (*pyjson.Object, error) {
-	if o == nil {
-		return nil, nil
-	}
-	v, err := pyjson.Load([]byte(o.dumps(-1)))
-	if err != nil {
-		return nil, err
-	}
-	return pyjson.Obj(v), nil
-}
-
-func syncPyFromOrdered(dst *pyjson.Object, src *orderedObj) error {
-	if dst == nil || src == nil {
-		return nil
-	}
-	parsed, err := pyFromOrdered(src)
-	if err != nil || parsed == nil {
-		return err
-	}
-	for _, k := range dst.Keys() {
-		dst.Del(k)
-	}
-	for _, k := range parsed.Keys() {
-		dst.Set(k, parsed.Get(k))
-	}
-	return nil
-}
-
-func matcherOf(g *orderedObj) string {
-	n, _ := g.get("matcher")
-	s, _ := n.asString()
+func matcherOf(g *Object) string {
+	n, _ := g.Get("matcher")
+	s, _ := n.AsString()
 	return s
 }
 
-// Merge: puts the wanted hooks `voulus` into `ev` (the events object,
-// modified in place), removes our extra entries. Error if the shape does not
-// allow merging without breaking anything (nothing is then to be written).
-func Merge(ev *pyjson.Object, wanted []Hook, build func(Hook) *pyjson.Object) error {
+// Merge: puts the wanted hooks into `ev` (the events object, modified in
+// place), removes our extra entries. Error if the shape does not allow
+// merging without breaking anything (nothing is then to be written).
+func Merge(ev *Object, wanted []Hook, build func(Hook) *Object) error {
 	return MergeMatching(ev, wanted, build, IsOurs)
 }
 
 // MergeMatching: Merge with the caller's own notion of "our entry" — a tool whose
 // settings may hold our hooks installed from another binary path (or in the legacy
 // `cale` form) recognizes them all, so exactly one entry per event remains.
-func MergeMatching(ev *pyjson.Object, wanted []Hook, build func(Hook) *pyjson.Object, ours func(string) bool) error {
-	typedEv, err := orderedFromPy(ev)
-	if err != nil {
-		return err
-	}
-	typedBuild := func(h Hook) *orderedObj {
-		o, _ := orderedFromPy(build(h))
-		return o
-	}
-	if err := mergeMatchingTyped(typedEv, wanted, typedBuild, ours); err != nil {
-		return err
-	}
-	return syncPyFromOrdered(ev, typedEv)
-}
-
-func mergeMatchingTyped(ev *orderedObj, wanted []Hook, build func(Hook) *orderedObj, ours func(string) bool) error {
+func MergeMatching(ev *Object, wanted []Hook, build func(Hook) *Object, ours func(string) bool) error {
 	if err := validateEventLists(ev, wanted); err != nil {
 		return err
 	}
@@ -141,17 +86,85 @@ func mergeMatchingTyped(ev *orderedObj, wanted []Hook, build func(Hook) *ordered
 		byEvent[wanted[i].Event] = &wanted[i]
 	}
 	place := map[string]bool{}
-	for _, evt := range ev.keys() {
+	for _, evt := range ev.Keys() {
 		mergeEventGroups(ev, evt, byEvent[evt], place, build, ours)
 	}
 	appendMissingHooks(ev, wanted, place, build)
 	return nil
 }
 
-func validateEventLists(ev *orderedObj, wanted []Hook) error {
+// MergeFlat merges wanted hooks into a flat event-list object (`[{command, …}]`),
+// keeping foreign entries and extra keys intact (excluding keys in skipExtra).
+func MergeFlat(ev *Object, wanted []Hook, build func(Hook) *Object, ours func(string) bool, skipExtra ...string) error {
+	if err := validateEventLists(ev, wanted); err != nil {
+		return err
+	}
+	if ours == nil {
+		ours = IsOurs
+	}
+	byEvent := map[string]*Hook{}
+	for i := range wanted {
+		byEvent[wanted[i].Event] = &wanted[i]
+	}
+	placed := map[string]bool{}
+	for _, evt := range ev.Keys() {
+		mergeFlatEvent(ev, evt, byEvent[evt], placed, build, ours, skipExtra)
+	}
 	for _, v := range wanted {
-		if x, ok := ev.get(v.Event); ok && !x.isNull() {
-			if _, ok := x.asArray(); !ok {
+		if !placed[v.Event] {
+			var cur []*Node
+			if prev, ok := ev.Get(v.Event); ok {
+				cur, _ = prev.AsArray()
+			}
+			ev.Set(v.Event, ArrayNode(append(cur, ObjectNode(build(v)))))
+		}
+	}
+	return nil
+}
+
+func mergeFlatEvent(ev *Object, evt string, v *Hook, placed map[string]bool, build func(Hook) *Object, ours func(string) bool, skipExtra []string) {
+	evNode, _ := ev.Get(evt)
+	items, ok := evNode.AsArray()
+	if !ok {
+		return // not a list: not ours, left as is
+	}
+	var guard []*Node
+	touched := false
+	for _, x := range items {
+		o := x.AsObject()
+		cmdNode, _ := o.Get("command")
+		cmd, _ := cmdNode.AsString()
+		if o == nil || !ours(cmd) {
+			guard = append(guard, x)
+			continue
+		}
+		touched = true
+		if v != nil && !placed[evt] {
+			n := build(*v)
+			for _, k := range o.Keys() {
+				if !n.Has(k) && !slices.Contains(skipExtra, k) {
+					val, _ := o.Get(k)
+					n.Set(k, val)
+				}
+			}
+			guard = append(guard, ObjectNode(n))
+			placed[evt] = true
+		}
+	}
+	if !touched {
+		return
+	}
+	if len(guard) == 0 {
+		ev.Del(evt)
+		return
+	}
+	ev.Set(evt, ArrayNode(guard))
+}
+
+func validateEventLists(ev *Object, wanted []Hook) error {
+	for _, v := range wanted {
+		if x, ok := ev.Get(v.Event); ok && !x.IsNull() {
+			if _, ok := x.AsArray(); !ok {
 				return fmt.Errorf("`%s` is not a list", v.Event)
 			}
 		}
@@ -159,13 +172,13 @@ func validateEventLists(ev *orderedObj, wanted []Hook) error {
 	return nil
 }
 
-func mergeEventGroups(ev *orderedObj, evt string, v *Hook, place map[string]bool, build func(Hook) *orderedObj, ours func(string) bool) {
-	evNode, _ := ev.get(evt)
-	groups, ok := evNode.asArray()
+func mergeEventGroups(ev *Object, evt string, v *Hook, place map[string]bool, build func(Hook) *Object, ours func(string) bool) {
+	evNode, _ := ev.Get(evt)
+	groups, ok := evNode.AsArray()
 	if !ok {
 		return // not a list: not ours, left as is
 	}
-	var guard []*jsonNode
+	var guard []*Node
 	empty := false
 	for _, gv := range groups {
 		keep, emptied := mergeHookGroup(gv, v, evt, place, build, ours)
@@ -177,20 +190,20 @@ func mergeEventGroups(ev *orderedObj, evt string, v *Hook, place map[string]bool
 		}
 	}
 	if empty && len(guard) == 0 {
-		ev.del(evt)
+		ev.Del(evt)
 		return
 	}
-	ev.set(evt, arrayNode(guard))
+	ev.Set(evt, ArrayNode(guard))
 }
 
-func mergeHookGroup(gv *jsonNode, v *Hook, evt string, place map[string]bool, build func(Hook) *orderedObj, ours func(string) bool) (keep, emptied bool) {
-	g := gv.asObj()
-	hooksNode, _ := g.get("hooks")
-	hooksArr, hasHooks := hooksNode.asArray()
+func mergeHookGroup(gv *Node, v *Hook, evt string, place map[string]bool, build func(Hook) *Object, ours func(string) bool) (keep, emptied bool) {
+	g := gv.AsObject()
+	hooksNode, _ := g.Get("hooks")
+	hooksArr, hasHooks := hooksNode.AsArray()
 	if g == nil || !hasHooks {
 		return true, false
 	}
-	var hooksL []*jsonNode
+	var hooksL []*Node
 	touched := false
 	alone := len(hooksArr) == 1
 	for _, hv := range hooksArr {
@@ -208,14 +221,14 @@ func mergeHookGroup(gv *jsonNode, v *Hook, evt string, place map[string]bool, bu
 	if len(hooksL) == 0 {
 		return false, true
 	}
-	g.set("hooks", arrayNode(hooksL))
+	g.Set("hooks", ArrayNode(hooksL))
 	return true, false
 }
 
-func mergeHookEntry(hv *jsonNode, g *orderedObj, v *Hook, evt string, alone bool, place map[string]bool, build func(Hook) *orderedObj, ours func(string) bool) (*jsonNode, bool) {
-	h := hv.asObj()
-	cmdNode, _ := h.get("command")
-	cmd, _ := cmdNode.asString()
+func mergeHookEntry(hv *Node, g *Object, v *Hook, evt string, alone bool, place map[string]bool, build func(Hook) *Object, ours func(string) bool) (*Node, bool) {
+	h := hv.AsObject()
+	cmdNode, _ := h.Get("command")
+	cmd, _ := cmdNode.AsString()
 	if h == nil || !ours(cmd) {
 		return hv, false
 	}
@@ -228,39 +241,39 @@ func mergeHookEntry(hv *jsonNode, g *orderedObj, v *Hook, evt string, alone bool
 		setGroupMatcher(g, v.Matcher)
 	}
 	n := build(*v)
-	for _, k := range h.keys() { // our extra settings (async…) kept
-		if !n.has(k) && k != "timeout" {
-			val, _ := h.get(k)
-			n.set(k, val)
+	for _, k := range h.Keys() { // our extra settings (async…) kept
+		if !n.Has(k) && k != "timeout" {
+			val, _ := h.Get(k)
+			n.Set(k, val)
 		}
 	}
 	place[evt] = true
-	return objectNode(n), true
+	return ObjectNode(n), true
 }
 
-func setGroupMatcher(g *orderedObj, matcher string) {
+func setGroupMatcher(g *Object, matcher string) {
 	if matcher == "" {
-		g.del("matcher")
+		g.Del("matcher")
 		return
 	}
-	g.set("matcher", stringNode(matcher))
+	g.Set("matcher", StringNode(matcher))
 }
 
-func appendMissingHooks(ev *orderedObj, wanted []Hook, place map[string]bool, build func(Hook) *orderedObj) {
+func appendMissingHooks(ev *Object, wanted []Hook, place map[string]bool, build func(Hook) *Object) {
 	for _, v := range wanted {
 		if place[v.Event] {
 			continue
 		}
-		g := newOrderedObj()
+		g := NewObject()
 		if v.Matcher != "" {
-			g.set("matcher", stringNode(v.Matcher))
+			g.Set("matcher", StringNode(v.Matcher))
 		}
-		g.set("hooks", arrayNode([]*jsonNode{objectNode(build(v))}))
-		var cur []*jsonNode
-		if prev, ok := ev.get(v.Event); ok {
-			cur, _ = prev.asArray()
+		g.Set("hooks", ArrayNode([]*Node{ObjectNode(build(v))}))
+		var cur []*Node
+		if prev, ok := ev.Get(v.Event); ok {
+			cur, _ = prev.AsArray()
 		}
-		ev.set(v.Event, arrayNode(append(cur, objectNode(g))))
+		ev.Set(v.Event, ArrayNode(append(cur, ObjectNode(g))))
 	}
 }
 
@@ -271,72 +284,31 @@ func appendMissingHooks(ev *orderedObj, wanted []Hook, place map[string]bool, bu
 type ToolFile struct {
 	Name    string // claude, zcode
 	Path    string
-	Factory func(Hook) *pyjson.Object
+	Factory func(Hook) *Object
 	// Events: the events object in the root (created if missing); nil
 	// and an error if the shape is unexpected.
-	Events func(root *pyjson.Object, create bool) (*pyjson.Object, error)
+	Events func(root *Object, create bool) (*Object, error)
 	// Merge: the merge specific to the shape of the tool's events (Cursor:
 	// a flat list `[{command}]` per event); nil: Merge, the form
 	// `[{matcher?, hooks: […]}]`.
-	Merge func(ev *pyjson.Object, wanted []Hook, build func(Hook) *pyjson.Object) error
+	Merge func(ev *Object, wanted []Hook, build func(Hook) *Object) error
 }
 
-type toolFileTyped struct {
-	Name    string
-	Path    string
-	Factory func(Hook) *orderedObj
-	Events  func(root *orderedObj, create bool) (*orderedObj, error)
-	Merge   func(ev *orderedObj, wanted []Hook, build func(Hook) *orderedObj) error
-}
-
-// SubObject: `r[cle]`, created (empty, or with `init`) if `creer` and
-// missing.
-func SubObject(r *pyjson.Object, key string, create bool, init func(*pyjson.Object)) (*pyjson.Object, error) {
-	typedR, err := orderedFromPy(r)
-	if err != nil {
-		return nil, err
-	}
-	var typedInit func(*orderedObj)
-	if init != nil {
-		typedInit = func(o *orderedObj) {
-			po, _ := pyFromOrdered(o)
-			init(po)
-			if converted, err := orderedFromPy(po); err == nil && converted != nil {
-				o.fields = converted.fields
-			}
-		}
-	}
-	sub, err := subObjectTyped(typedR, key, create, typedInit)
-	if err != nil {
-		return nil, err
-	}
-	if err := syncPyFromOrdered(r, typedR); err != nil {
-		return nil, err
-	}
-	if sub == nil {
-		return nil, nil
-	}
-	// Return the live child object inside r so in-place mutations affect r.
-	if existing := pyjson.Obj(r.Get(key)); existing != nil {
-		return existing, nil
-	}
-	return pyFromOrdered(sub)
-}
-
-func subObjectTyped(r *orderedObj, key string, create bool, init func(*orderedObj)) (*orderedObj, error) {
-	v, ok := r.get(key)
-	if !ok || v.isNull() {
+// SubObject: `r[key]`, created (empty, or with `init`) if `create` and missing.
+func SubObject(r *Object, key string, create bool, init func(*Object)) (*Object, error) {
+	v, ok := r.Get(key)
+	if !ok || v.IsNull() {
 		if !create {
 			return nil, nil
 		}
-		o := newOrderedObj()
+		o := NewObject()
 		if init != nil {
 			init(o)
 		}
-		r.set(key, objectNode(o))
+		r.Set(key, ObjectNode(o))
 		return o, nil
 	}
-	o := v.asObj()
+	o := v.AsObject()
 	if o == nil {
 		return nil, fmt.Errorf("`%s` is not an object", key)
 	}
@@ -346,116 +318,36 @@ func subObjectTyped(r *orderedObj, key string, create bool, init func(*orderedOb
 // ErrUnreadable: a settings file that is not a JSON object.
 var ErrUnreadable = errors.New("unreadable settings")
 
-func readSettingsTyped(path string) (*orderedObj, bool, error) {
+func readSettings(path string) (*Object, bool, error) {
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return newOrderedObj(), false, nil
+		return NewObject(), false, nil
 	}
 	if err != nil {
 		return nil, false, err
 	}
 	if strings.TrimSpace(string(b)) == "" {
-		return newOrderedObj(), true, nil
+		return NewObject(), true, nil
 	}
-	o, err := parseOrderedObj(b)
+	o, err := ParseObject(b)
 	if err != nil || o == nil {
 		return nil, true, fmt.Errorf("%w: %s is not a valid JSON object, nothing written", ErrUnreadable, path)
 	}
 	return o, true, nil
 }
 
-func (f ToolFile) asTyped() toolFileTyped {
-	return toolFileTyped{
-		Name: f.Name,
-		Path: f.Path,
-		Factory: func(h Hook) *orderedObj {
-			if f.Factory == nil {
-				return nil
-			}
-			o, _ := orderedFromPy(f.Factory(h))
-			return o
-		},
-		Events: func(root *orderedObj, create bool) (*orderedObj, error) {
-			pyRoot, err := pyFromOrdered(root)
-			if err != nil {
-				return nil, err
-			}
-			pyEv, err := f.Events(pyRoot, create)
-			if err != nil {
-				return nil, err
-			}
-			updated, err := orderedFromPy(pyRoot)
-			if err != nil {
-				return nil, err
-			}
-			root.fields = updated.fields
-			if pyEv == nil {
-				return nil, nil
-			}
-			// If f.Events returned a child inside pyRoot, find the matching
-			// orderedObj node inside root, or convert directly.
-			if node, ok := findChildObj(root, pyRoot, pyEv); ok {
-				return node, nil
-			}
-			return orderedFromPy(pyEv)
-		},
-		Merge: func(ev *orderedObj, wanted []Hook, build func(Hook) *orderedObj) error {
-			if f.Merge == nil {
-				return mergeMatchingTyped(ev, wanted, build, IsOurs)
-			}
-			pyEv, err := pyFromOrdered(ev)
-			if err != nil {
-				return err
-			}
-			if err := f.Merge(pyEv, wanted, f.Factory); err != nil {
-				return err
-			}
-			updated, err := orderedFromPy(pyEv)
-			if err != nil {
-				return err
-			}
-			ev.fields = updated.fields
-			return nil
-		},
-	}
-}
-
-func findChildObj(root *orderedObj, pyRoot, target *pyjson.Object) (*orderedObj, bool) {
-	if pyRoot == target {
-		return root, true
-	}
-	for _, k := range pyRoot.Keys() {
-		child := pyjson.Obj(pyRoot.Get(k))
-		if child == nil {
-			continue
-		}
-		node, ok := root.get(k)
-		if !ok || node.asObj() == nil {
-			continue
-		}
-		if found, ok := findChildObj(node.asObj(), child, target); ok {
-			return found, true
-		}
-	}
-	return nil, false
-}
-
-// InstallHooks: merges `voulus` (empty: remove our hooks) into the file, a
+// InstallHooks: merges `wanted` (empty: remove our hooks) into the file, a
 // backup before any write, nothing written if nothing changes. Returns what
 // was done (one line).
 func (f ToolFile) InstallHooks(wanted []Hook, backups string) (string, error) {
-	return f.asTyped().installHooks(wanted, backups)
-}
-
-func (f toolFileTyped) installHooks(wanted []Hook, backups string) (string, error) {
-	r, exists, err := readSettingsTyped(f.Path)
+	r, exists, err := readSettings(f.Path)
 	if err != nil {
 		return "", err
 	}
 	if !exists && len(wanted) == 0 {
 		return fmt.Sprintf("hooks %s: nothing to remove (%s missing)", f.Name, f.Path), nil
 	}
-	before := r.dumps(2)
+	before := r.Dumps(2)
 	ev, err := f.Events(r, len(wanted) > 0)
 	if err != nil {
 		return "", fmt.Errorf("%s: %v; nothing written", f.Path, err)
@@ -464,13 +356,13 @@ func (f toolFileTyped) installHooks(wanted []Hook, backups string) (string, erro
 		if f.Merge != nil {
 			err = f.Merge(ev, wanted, f.Factory)
 		} else {
-			err = mergeMatchingTyped(ev, wanted, f.Factory, IsOurs)
+			err = Merge(ev, wanted, f.Factory)
 		}
 		if err != nil {
 			return "", fmt.Errorf("%s: %v; nothing written", f.Path, err)
 		}
 	}
-	after := r.dumps(2)
+	after := r.Dumps(2)
 	if after == before {
 		if len(wanted) == 0 {
 			return fmt.Sprintf("hooks %s: none, nothing to remove (%s)", f.Name, f.Path), nil
@@ -504,11 +396,7 @@ func (f toolFileTyped) installHooks(wanted []Hook, backups string) (string, erro
 // VerifyHooks: "" if the wanted hooks are all in place, otherwise what is
 // missing.
 func (f ToolFile) VerifyHooks(wanted []Hook) string {
-	return f.asTyped().verifyHooks(wanted)
-}
-
-func (f toolFileTyped) verifyHooks(wanted []Hook) string {
-	r, exists, err := readSettingsTyped(f.Path)
+	r, exists, err := readSettings(f.Path)
 	if err != nil {
 		return err.Error()
 	}
@@ -525,16 +413,16 @@ func (f toolFileTyped) verifyHooks(wanted []Hook) string {
 		}
 		return "no hooks in " + f.Path
 	}
-	copied := r.dumps(2)
+	copied := r.Dumps(2)
 	if f.Merge != nil {
 		err = f.Merge(ev, wanted, f.Factory)
 	} else {
-		err = mergeMatchingTyped(ev, wanted, f.Factory, IsOurs)
+		err = Merge(ev, wanted, f.Factory)
 	}
 	if err != nil {
 		return err.Error()
 	}
-	if r.dumps(2) != copied {
+	if r.Dumps(2) != copied {
 		return "hooks need to be reinstalled in " + f.Path
 	}
 	return ""

@@ -1,7 +1,7 @@
 {
   "app_ports_assertions": {},
   "app_ports_assertions_total": 0,
-  "connector_pyjson_total": 90,
+  "connector_pyjson_total": 30,
   "connector_pyjson_uses": {
     "connector/cmd/odea/connector.go": 0,
     "connector/cmd/odea/connector_service.go": 0,
@@ -49,7 +49,7 @@
     "connector/internal/delivery/text.go": 0,
     "connector/internal/delivery/waiting.go": 0,
     "connector/internal/delivery/watch.go": 0,
-    "connector/internal/hooks/hooks.go": 20,
+    "connector/internal/hooks/hooks.go": 0,
     "connector/internal/installation/cli_cursor.go": 0,
     "connector/internal/installation/enroll.go": 0,
     "connector/internal/installation/install.go": 0,
@@ -75,11 +75,11 @@
     "connector/internal/providers/cursor_quota.go": 0,
     "connector/internal/providers/providers.go": 0,
     "connector/internal/providers/zai.go": 0,
-    "connector/internal/tools/claude/hooks.go": 4,
-    "connector/internal/tools/codex/hooks.go": 4,
-    "connector/internal/tools/cursor/hooks.go": 10,
-    "connector/internal/tools/gemini/hooks.go": 15,
-    "connector/internal/tools/zcode/hooks.go": 7,
+    "connector/internal/tools/claude/hooks.go": 0,
+    "connector/internal/tools/codex/hooks.go": 0,
+    "connector/internal/tools/cursor/hooks.go": 0,
+    "connector/internal/tools/gemini/hooks.go": 0,
+    "connector/internal/tools/zcode/hooks.go": 0,
     "connector/internal/v3fake/v3fake.go": 9
   },
   "connector_untyped_maps": {

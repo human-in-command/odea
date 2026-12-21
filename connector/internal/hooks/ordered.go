@@ -19,23 +19,27 @@ const (
 
 type jsonField struct {
 	Key   string
-	Value *jsonNode
+	Value *Node
 }
 
-type orderedObj struct {
+// Object is a JSON object whose keys keep their insertion order.
+type Object struct {
 	fields []jsonField
 }
 
-type jsonNode struct {
+// Node represents a JSON value inside an ordered Object or array.
+type Node struct {
 	kind nodeKind
 	raw  json.RawMessage
-	arr  []*jsonNode
-	obj  *orderedObj
+	arr  []*Node
+	obj  *Object
 }
 
-func newOrderedObj() *orderedObj { return &orderedObj{} }
+// NewObject returns an empty ordered JSON object.
+func NewObject() *Object { return &Object{} }
 
-func (o *orderedObj) keys() []string {
+// Keys returns the object's keys in insertion order.
+func (o *Object) Keys() []string {
 	if o == nil {
 		return nil
 	}
@@ -46,7 +50,16 @@ func (o *orderedObj) keys() []string {
 	return out
 }
 
-func (o *orderedObj) has(k string) bool {
+// Len returns the number of fields in the object.
+func (o *Object) Len() int {
+	if o == nil {
+		return 0
+	}
+	return len(o.fields)
+}
+
+// Has reports whether key k is present in the object.
+func (o *Object) Has(k string) bool {
 	if o == nil {
 		return false
 	}
@@ -58,7 +71,8 @@ func (o *orderedObj) has(k string) bool {
 	return false
 }
 
-func (o *orderedObj) get(k string) (*jsonNode, bool) {
+// Get returns the node stored under key k and whether it was found.
+func (o *Object) Get(k string) (*Node, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -70,7 +84,8 @@ func (o *orderedObj) get(k string) (*jsonNode, bool) {
 	return nil, false
 }
 
-func (o *orderedObj) set(k string, v *jsonNode) {
+// Set updates key k in place if present, or appends it at the end.
+func (o *Object) Set(k string, v *Node) {
 	if v == nil {
 		v = rawNode([]byte("null"))
 	}
@@ -83,7 +98,11 @@ func (o *orderedObj) set(k string, v *jsonNode) {
 	o.fields = append(o.fields, jsonField{Key: k, Value: v})
 }
 
-func (o *orderedObj) del(k string) {
+// Del removes key k from the object while keeping the remaining keys' order.
+func (o *Object) Del(k string) {
+	if o == nil {
+		return
+	}
 	for i := range o.fields {
 		if o.fields[i].Key == k {
 			o.fields = append(o.fields[:i], o.fields[i+1:]...)
@@ -92,7 +111,8 @@ func (o *orderedObj) del(k string) {
 	}
 }
 
-func (o *orderedObj) dumps(indent int) string {
+// Dumps serializes the object with the requested space indentation (-1 for compact).
+func (o *Object) Dumps(indent int) string {
 	var b strings.Builder
 	if o == nil {
 		return "null"
@@ -101,39 +121,53 @@ func (o *orderedObj) dumps(indent int) string {
 	return b.String()
 }
 
-func rawNode(b []byte) *jsonNode {
-	return &jsonNode{kind: nodeRaw, raw: append(json.RawMessage(nil), bytes.TrimSpace(b)...)}
+func rawNode(b []byte) *Node {
+	return &Node{kind: nodeRaw, raw: append(json.RawMessage(nil), bytes.TrimSpace(b)...)}
 }
 
-func stringNode(s string) *jsonNode {
+// StringNode returns a JSON string node.
+func StringNode(s string) *Node {
 	var b strings.Builder
 	writeJSONString(&b, s)
-	return &jsonNode{kind: nodeRaw, raw: json.RawMessage(b.String())}
+	return &Node{kind: nodeRaw, raw: json.RawMessage(b.String())}
 }
 
-func intNode(v int) *jsonNode {
-	return &jsonNode{kind: nodeRaw, raw: json.RawMessage(fmt.Sprintf("%d", v))}
+// IntNode returns a JSON integer node.
+func IntNode(v int) *Node {
+	return &Node{kind: nodeRaw, raw: json.RawMessage(fmt.Sprintf("%d", v))}
 }
 
-func arrayNode(items []*jsonNode) *jsonNode {
-	if items == nil {
-		items = []*jsonNode{}
+// BoolNode returns a JSON boolean node.
+func BoolNode(v bool) *Node {
+	if v {
+		return rawNode([]byte("true"))
 	}
-	return &jsonNode{kind: nodeArray, arr: items}
+	return rawNode([]byte("false"))
 }
 
-func objectNode(o *orderedObj) *jsonNode {
+// ArrayNode returns a JSON array node.
+func ArrayNode(items []*Node) *Node {
+	if items == nil {
+		items = []*Node{}
+	}
+	return &Node{kind: nodeArray, arr: items}
+}
+
+// ObjectNode wraps an Object as a Node (or returns a null node if o is nil).
+func ObjectNode(o *Object) *Node {
 	if o == nil {
 		return rawNode([]byte("null"))
 	}
-	return &jsonNode{kind: nodeObject, obj: o}
+	return &Node{kind: nodeObject, obj: o}
 }
 
-func (n *jsonNode) isNull() bool {
+// IsNull reports whether the node is nil or JSON null.
+func (n *Node) IsNull() bool {
 	return n == nil || (n.kind == nodeRaw && bytes.Equal(bytes.TrimSpace(n.raw), []byte("null")))
 }
 
-func (n *jsonNode) asString() (string, bool) {
+// AsString returns the string value if the node is a JSON string.
+func (n *Node) AsString() (string, bool) {
 	if n == nil || n.kind != nodeRaw {
 		return "", false
 	}
@@ -144,7 +178,8 @@ func (n *jsonNode) asString() (string, bool) {
 	return s, true
 }
 
-func (n *jsonNode) asBool() (bool, bool) {
+// AsBool returns the boolean value if the node is a JSON boolean.
+func (n *Node) AsBool() (bool, bool) {
 	if n == nil || n.kind != nodeRaw {
 		return false, false
 	}
@@ -155,27 +190,31 @@ func (n *jsonNode) asBool() (bool, bool) {
 	return b, true
 }
 
-func (n *jsonNode) asObj() *orderedObj {
+// AsObject returns the underlying Object if the node is a JSON object.
+func (n *Node) AsObject() *Object {
 	if n == nil || n.kind != nodeObject {
 		return nil
 	}
 	return n.obj
 }
 
-func (n *jsonNode) asArray() ([]*jsonNode, bool) {
+// AsArray returns the elements if the node is a JSON array.
+func (n *Node) AsArray() ([]*Node, bool) {
 	if n == nil || n.kind != nodeArray {
 		return nil, false
 	}
 	return n.arr, true
 }
 
-func (n *jsonNode) dumps(indent int) string {
+// Dumps serializes the node with the requested space indentation (-1 for compact).
+func (n *Node) Dumps(indent int) string {
 	var b strings.Builder
 	writeNode(&b, n, indent, 0)
 	return b.String()
 }
 
-func parseOrderedObj(b []byte) (*orderedObj, error) {
+// ParseObject parses a JSON object while preserving field order and raw numbers.
+func ParseObject(b []byte) (*Object, error) {
 	n, err := parseJSONNode(b)
 	if err != nil {
 		return nil, err
@@ -186,7 +225,7 @@ func parseOrderedObj(b []byte) (*orderedObj, error) {
 	return n.obj, nil
 }
 
-func parseJSONNode(b []byte) (*jsonNode, error) {
+func parseJSONNode(b []byte) (*Node, error) {
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.UseNumber()
 	node, err := decodeNode(dec)
@@ -199,7 +238,7 @@ func parseJSONNode(b []byte) (*jsonNode, error) {
 	return node, nil
 }
 
-func decodeNode(dec *json.Decoder) (*jsonNode, error) {
+func decodeNode(dec *json.Decoder) (*Node, error) {
 	tok, err := dec.Token()
 	if err != nil {
 		return nil, err
@@ -210,7 +249,7 @@ func decodeNode(dec *json.Decoder) (*jsonNode, error) {
 	}
 	switch d {
 	case '{':
-		o := newOrderedObj()
+		o := NewObject()
 		for dec.More() {
 			ktok, err := dec.Token()
 			if err != nil {
@@ -224,14 +263,14 @@ func decodeNode(dec *json.Decoder) (*jsonNode, error) {
 			if err != nil {
 				return nil, err
 			}
-			o.set(k, val)
+			o.Set(k, val)
 		}
 		if _, err := dec.Token(); err != nil {
 			return nil, err
 		}
-		return objectNode(o), nil
+		return ObjectNode(o), nil
 	case '[':
-		var arr []*jsonNode
+		var arr []*Node
 		for dec.More() {
 			val, err := decodeNode(dec)
 			if err != nil {
@@ -242,23 +281,20 @@ func decodeNode(dec *json.Decoder) (*jsonNode, error) {
 		if _, err := dec.Token(); err != nil {
 			return nil, err
 		}
-		return arrayNode(arr), nil
+		return ArrayNode(arr), nil
 	default:
 		return nil, fmt.Errorf("unexpected delimiter %v", d)
 	}
 }
 
-func scalarNode(tok json.Token) (*jsonNode, error) {
+func scalarNode(tok json.Token) (*Node, error) {
 	switch v := tok.(type) {
 	case nil:
 		return rawNode([]byte("null")), nil
 	case bool:
-		if v {
-			return rawNode([]byte("true")), nil
-		}
-		return rawNode([]byte("false")), nil
+		return BoolNode(v), nil
 	case string:
-		return stringNode(v), nil
+		return StringNode(v), nil
 	case json.Number:
 		return rawNode([]byte(v.String())), nil
 	default:
@@ -266,7 +302,7 @@ func scalarNode(tok json.Token) (*jsonNode, error) {
 	}
 }
 
-func writeNode(b *strings.Builder, n *jsonNode, indent, level int) {
+func writeNode(b *strings.Builder, n *Node, indent, level int) {
 	if n == nil {
 		b.WriteString("null")
 		return
@@ -288,7 +324,7 @@ func writeSepNL(b *strings.Builder, indent, level int) {
 	}
 }
 
-func writeArr(b *strings.Builder, arr []*jsonNode, indent, level int) {
+func writeArr(b *strings.Builder, arr []*Node, indent, level int) {
 	if len(arr) == 0 {
 		b.WriteString("[]")
 		return
@@ -309,7 +345,7 @@ func writeArr(b *strings.Builder, arr []*jsonNode, indent, level int) {
 	b.WriteByte(']')
 }
 
-func writeObj(b *strings.Builder, o *orderedObj, indent, level int) {
+func writeObj(b *strings.Builder, o *Object, indent, level int) {
 	if o == nil {
 		b.WriteString("null")
 		return
