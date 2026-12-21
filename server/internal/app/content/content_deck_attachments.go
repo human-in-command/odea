@@ -149,7 +149,7 @@ func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targ
 		effectiveAudience = "human"
 	}
 	if requestedAudience == "human" && effectiveAudience != "human" {
-		if _, err := s.stores.DeckThreads.UpdateDeckAudience(txCtx, deckID, "human"); err != nil {
+		if _, err := s.stores.DeckThreadWrites.UpdateDeckAudience(txCtx, deckID, "human"); err != nil {
 			return AttachDeckResult{}, err
 		}
 		effectiveAudience = "human"
@@ -161,7 +161,7 @@ func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targ
 	}
 
 	effectiveMode := domain.EffectiveDeckAccessMode(false, accessMode, info.OriginThread.HasActiveGateway)
-	inserted, err := s.stores.DeckThreads.AttachDeckToThread(txCtx, domain.DeckThreadLink{
+	inserted, err := s.stores.DeckThreadWrites.AttachDeckToThread(txCtx, domain.DeckThreadLink{
 		DeckID:            deckID,
 		ThreadID:          targetThreadID,
 		IsOrigin:          false,
@@ -179,7 +179,7 @@ func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targ
 		return AttachDeckResult{}, err
 	}
 	if !inserted {
-		if existing, gErr := s.stores.DeckThreads.GetDeckThreadLink(txCtx, deckID, targetThreadID); gErr == nil {
+		if existing, gErr := s.stores.DeckThreadLinks.GetDeckThreadLink(txCtx, deckID, targetThreadID); gErr == nil {
 			accessMode = existing.AccessMode
 			effectiveMode = domain.EffectiveDeckAccessMode(existing.IsOrigin, existing.AccessMode, info.OriginThread.HasActiveGateway)
 		}
@@ -201,7 +201,7 @@ func (s *Service) AttachDeckInTx(txCtx context.Context, actor domain.Actor, targ
 // attachTargetPolicy loads the target thread's deck policy, refusing unknown or
 // out-of-scope targets uniformly as a missing thread.
 func (s *Service) attachTargetPolicy(ctx context.Context, actor domain.Actor, targetThreadID int64, now time.Time) (domain.ThreadDeckPolicy, error) {
-	targetPol, err := s.stores.DeckThreads.GetThreadDeckPolicy(ctx, targetThreadID, now)
+	targetPol, err := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, targetThreadID, now)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.ThreadDeckPolicy{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the target thread ID.")
@@ -220,14 +220,14 @@ func (s *Service) attachTargetPolicy(ctx context.Context, actor domain.Actor, ta
 
 // attachDeckPolicy resolves the deck and its policy info.
 func (s *Service) attachDeckPolicy(ctx context.Context, rawDocID int64, now time.Time) (int64, contentports.DeckPolicyInfo, error) {
-	deckID, err := s.stores.DeckThreads.ResolveDeckID(ctx, rawDocID)
+	deckID, err := s.stores.DeckThreadPolicies.ResolveDeckID(ctx, rawDocID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return 0, contentports.DeckPolicyInfo{}, domain.NotFound(apiv3.CodeNotFound, "Document not found.", "Verify the document ID.")
 		}
 		return 0, contentports.DeckPolicyInfo{}, err
 	}
-	info, err := s.stores.DeckThreads.GetDeckPolicyInfo(ctx, deckID, now)
+	info, err := s.stores.DeckThreadPolicies.GetDeckPolicyInfo(ctx, deckID, now)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return 0, contentports.DeckPolicyInfo{}, domain.NotFound(apiv3.CodeNotFound, "Document not found.", "Verify the document ID.")
@@ -285,7 +285,7 @@ func (s *Service) attachDeckActorIDs(ctx context.Context, actor domain.Actor, no
 		if actor.UserLogin != "" {
 			whoName = actor.UserLogin
 		}
-		aid, err := s.stores.Threads.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin, now)
+		aid, err := s.stores.ThreadAgents.EnsureHumanAgent(ctx, actor.UserID, actor.UserLogin, now)
 		if err != nil {
 			return nil, nil, "", "", err
 		}
@@ -332,7 +332,7 @@ func (s *Service) announceDeckAttachment(ctx context.Context, targetThreadID, de
 	if err != nil {
 		return 0, err
 	}
-	return s.stores.Threads.AppendThreadSystemMessage(
+	return s.stores.ThreadMessages.AppendThreadSystemMessage(
 		ctx, targetSummary, actorAgentID, actorSessionID, content, event, rawEventData, now,
 	)
 }
@@ -379,7 +379,7 @@ func (s *Service) announceDeckDetachment(ctx context.Context, actor domain.Actor
 	if err != nil {
 		return 0, err
 	}
-	return s.stores.Threads.AppendThreadSystemMessage(
+	return s.stores.ThreadMessages.AppendThreadSystemMessage(
 		ctx, targetSummary, actorAgentID, actorSessionID, content, event, rawEventData, now,
 	)
 }
@@ -403,7 +403,7 @@ func (s *Service) DetachDeck(ctx context.Context, actor domain.Actor, targetThre
 // detachDeckInTx runs the transactional part of a detachment: policy load,
 // permission decision, removal and the system announcement.
 func (s *Service) detachDeckInTx(ctx context.Context, actor domain.Actor, targetThreadID, rawDocID int64, now time.Time) (DetachDeckResult, error) {
-	targetPol, err := s.stores.DeckThreads.GetThreadDeckPolicy(ctx, targetThreadID, now)
+	targetPol, err := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, targetThreadID, now)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return DetachDeckResult{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Verify the thread ID.")
@@ -417,7 +417,7 @@ func (s *Service) detachDeckInTx(ctx context.Context, actor domain.Actor, target
 		}
 		return DetachDeckResult{}, err
 	}
-	info, err := s.stores.DeckThreads.GetDeckPolicyInfo(ctx, deckID, now)
+	info, err := s.stores.DeckThreadPolicies.GetDeckPolicyInfo(ctx, deckID, now)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return DetachDeckResult{}, domain.NotFound(apiv3.CodeNotFound, "Document not found.", "Verify the document ID.")
@@ -432,7 +432,7 @@ func (s *Service) detachDeckInTx(ctx context.Context, actor domain.Actor, target
 	if err != nil {
 		return DetachDeckResult{}, err
 	}
-	link, err := s.stores.DeckThreads.GetDeckThreadLink(ctx, deckID, targetThreadID)
+	link, err := s.stores.DeckThreadLinks.GetDeckThreadLink(ctx, deckID, targetThreadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return DetachDeckResult{}, domain.NotFound(apiv3.CodeNotFound, "Document is not attached to this thread.", "Verify the thread and document IDs.")
@@ -456,7 +456,7 @@ func (s *Service) detachDeckInTx(ctx context.Context, actor domain.Actor, target
 	}); ref != nil {
 		return DetachDeckResult{}, ref
 	}
-	removed, err := s.stores.DeckThreads.DetachDeckFromThread(ctx, deckID, targetThreadID)
+	removed, err := s.stores.DeckThreadWrites.DetachDeckFromThread(ctx, deckID, targetThreadID)
 	if err != nil {
 		return DetachDeckResult{}, err
 	}

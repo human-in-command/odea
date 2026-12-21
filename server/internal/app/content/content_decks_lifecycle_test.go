@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
 // deckLifecycleTx counts the transactions a deck gesture opens.
@@ -25,7 +26,10 @@ func (tx *deckLifecycleTx) WithinTxOptions(ctx context.Context, _ ports.TxOption
 }
 
 type deckLifecycleRepo struct {
-	testAllContentPorts
+	contentports.DeckMetadataRepository
+	contentports.DeckReadStateRepository
+	contentports.ThreadScopeRepository
+	contentports.ThreadMessageRepository
 
 	archiveCalls int
 	archiveAt    *time.Time
@@ -72,8 +76,13 @@ func (r *deckLifecycleRepo) RecordDeckVisit(_ context.Context, _, _, _ int64, _ 
 	return r.visitFound, r.visitErr
 }
 
-func newDeckLifecycleService(tx ports.TxManager, repo testAllContentPorts) *Service {
-	return newTestService(tx, repo, nil, nil, domain.SecretKeyRing{})
+func newDeckLifecycleService(tx ports.TxManager, repo *deckLifecycleRepo) *Service {
+	return NewService(tx, Stores{
+		DeckMetadata:   repo,
+		DeckReads:      repo,
+		Threads:        repo,
+		ThreadMessages: repo,
+	}, nil, nil, domain.SecretKeyRing{})
 }
 
 // Archiving a deck writes the markers and the system message in one transaction,

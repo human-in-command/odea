@@ -24,7 +24,7 @@ type AddDeckGlobalRemarkResult struct {
 // LoadDeckRemarkPage reads one page of the remarks of deckID in id order from
 // the threads actor can read, together with the total readable remark count.
 func (s *Service) LoadDeckRemarkPage(ctx context.Context, actor domain.Actor, threadID, deckID, afterID int64, limit int) ([]contentports.DeckRemarkRow, int, error) {
-	candidateTIDs, err := s.stores.Remarks.ListDeckRemarkThreadIDs(ctx, deckID)
+	candidateTIDs, err := s.stores.RemarkReads.ListDeckRemarkThreadIDs(ctx, deckID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -38,8 +38,8 @@ func (s *Service) LoadDeckRemarkPage(ctx context.Context, actor domain.Actor, th
 			readableTIDs = append(readableTIDs, tid)
 		}
 	}
-	total, _ := s.stores.Remarks.CountDeckRemarksByThreads(ctx, deckID, readableTIDs)
-	items, err := s.stores.Remarks.ListDeckRemarkItems(ctx, deckID, readableTIDs, afterID, limit+1)
+	total, _ := s.stores.RemarkReads.CountDeckRemarksByThreads(ctx, deckID, readableTIDs)
+	items, err := s.stores.RemarkReads.ListDeckRemarkItems(ctx, deckID, readableTIDs, afterID, limit+1)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -53,11 +53,11 @@ func (s *Service) AddDeckGlobalRemark(ctx context.Context, deckID, threadID int6
 		return AddDeckGlobalRemarkResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Remark body must be 1..200,000 characters.", "Provide a non-empty remark body.")
 	}
 	now := s.clock.Now().UTC()
-	remarkID, remarkRound, err := s.stores.Remarks.InsertDeckGlobalRemark(ctx, deckID, threadID, text, byAgent, bySession, now)
+	remarkID, remarkRound, err := s.stores.RemarkWrites.InsertDeckGlobalRemark(ctx, deckID, threadID, text, byAgent, bySession, now)
 	if err != nil {
 		return AddDeckGlobalRemarkResult{}, err
 	}
-	author, _ := s.stores.Remarks.GetAgentIdentity(ctx, byAgent)
+	author, _ := s.stores.RemarkWrites.GetAgentIdentity(ctx, byAgent)
 	author.SessionID = bySession
 	return AddDeckGlobalRemarkResult{
 		RemarkID: remarkID,
@@ -75,7 +75,7 @@ func (s *Service) ResolveParentRemarkAnchor(ctx context.Context, actor domain.Ac
 	if replyTo <= 0 {
 		return nil, anchorVersion, false
 	}
-	parentThreadID, anchor, parentVer, found, err := s.stores.Remarks.GetParentBlockRemarkAnchor(ctx, replyTo, blockID)
+	parentThreadID, anchor, parentVer, found, err := s.stores.RemarkReads.GetParentBlockRemarkAnchor(ctx, replyTo, blockID)
 	if err != nil || !found || parentThreadID <= 0 {
 		return nil, anchorVersion, false
 	}
@@ -100,7 +100,7 @@ func (s *Service) LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID
 	if len(humanAgentIDs) == 0 {
 		return nil, nil
 	}
-	allMyRemarks, err := s.stores.Remarks.ListOpenHumanDeckRemarks(ctx, deckID, threadID, humanAgentIDs)
+	allMyRemarks, err := s.stores.RemarkReads.ListOpenHumanDeckRemarks(ctx, deckID, threadID, humanAgentIDs)
 	if err != nil {
 		return nil, err
 	}

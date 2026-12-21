@@ -366,38 +366,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	}, st.ephemeral, clk, ServerVersion)
 	messagingSvc := newMessagingService(cfg, logger, clk, repos, st)
 	sessionSvc.SetLocation(cfg.Location)
-	contentSvc := contentapp.NewService(repos.txMgr, contentapp.Stores{
-		Threads:           repos.content,
-		Documents:         repos.content,
-		Attachments:       repos.content,
-		AttachmentArchive: repos.content,
-		Decks:             repos.content,
-		DeckReads:         repos.content,
-		Blocks:            repos.content,
-		BlockReads:        repos.content,
-		BlockMoves:        repos.content,
-		BlockPanels:       repos.content,
-		BlockArchives:     repos.content,
-		BlockCorrections:  repos.content,
-		ProposalAccepts:   repos.content,
-		BlockEdits:        repos.content,
-		DeckFileMessages:  repos.content,
-		DeckInserts:       repos.content,
-		DeckReviews:       repos.content,
-		DeckThreads:       repos.content,
-		Breadcrumbs:       repos.content,
-		Gateways:          repos.content,
-		GatewayProposals:  repos.content,
-		Proposals:         repos.content,
-		Remarks:           repos.content,
-		RemarkResolves:    repos.content,
-		Secrets:           repos.content,
-		Support:           repos.content,
-		Warnings:          repos.content,
-		UIDocActions:      repos.content,
-		UIDocReads:        repos.content,
-	}, st.objStore, clk, st.secretKeys)
-	contentSvc.SetEventBus(st.eventBus)
+	contentSvc := newContentService(clk, repos, st)
 	messagingSvc.SetContentService(contentSvc)
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
 	orchestrationSvc := newOrchestrationService(logger, clk, repos, st, messagingSvc, contentSvc)

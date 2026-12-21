@@ -12,7 +12,15 @@ import (
 )
 
 type contentRemarksStubRepo struct {
-	testAllContentPorts
+	contentports.ThreadScopeRepository
+	contentports.ThreadAgentRepository
+	contentports.DeckReadRepository
+	contentports.DeckThreadPolicyRepository
+	contentports.RemarkReadRepository
+	contentports.RemarkWriteRepository
+	contentports.BlockCoreRepository
+	contentports.BlockFeedbackRepository
+	contentports.GatewayRuntimeRepository
 	deck             domain.Deck
 	threadIDs        []int64
 	total            int
@@ -109,6 +117,20 @@ func (r *contentRemarksStubRepo) ListGateways(_ context.Context, _ int64) ([]dom
 	return r.activeGateways, nil
 }
 
+func newRemarksTestService(tx ports.TxManager, repo *contentRemarksStubRepo, clk ports.Clock) *Service {
+	return NewService(tx, Stores{
+		Threads:            repo,
+		ThreadAgents:       repo,
+		Decks:              repo,
+		DeckThreadPolicies: repo,
+		RemarkReads:        repo,
+		RemarkWrites:       repo,
+		Blocks:             repo,
+		BlockFeedback:      repo,
+		GatewayRuntime:     repo,
+	}, nil, clk, domain.SecretKeyRing{})
+}
+
 func TestLoadDeckRemarkPageFiltersReadableThreads(t *testing.T) {
 	t.Parallel()
 	repo := &contentRemarksStubRepo{
@@ -116,7 +138,7 @@ func TestLoadDeckRemarkPageFiltersReadableThreads(t *testing.T) {
 		total:     1,
 		rows:      []contentports.DeckRemarkRow{{Remark: domain.BlockRemark{ID: 5, ThreadID: 10, Body: "ok"}}},
 	}
-	svc := newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+	svc := newRemarksTestService(nil, repo, nil)
 	svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 		return tid == 10, nil
 	})
@@ -148,7 +170,7 @@ func TestAddDeckGlobalRemarkAndParentAnchor(t *testing.T) {
 		parentAnchorVer: &parentVer,
 		parentFound:     true,
 	}
-	svc := newTestService(nil, repo, nil, clk, domain.SecretKeyRing{})
+	svc := newRemarksTestService(nil, repo, clk)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
 	res, err := svc.AddDeckGlobalRemark(context.Background(), 9, 10, "  looks good  ", 77, nil)
@@ -200,7 +222,7 @@ func TestRemarkReplyScopeGuards(t *testing.T) {
 			6: {88, 10}, // another deck, readable thread 10
 		},
 	}
-	svc := newTestService(remarksStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+	svc := newRemarksTestService(remarksStubTx{}, repo, clk)
 	svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 		return tid == 10, nil
 	})
@@ -237,7 +259,7 @@ func TestLoadOpenHumanDeckRemarksFiltersSinceID(t *testing.T) {
 			{ID: 15, Body: "new"},
 		},
 	}
-	svc := newTestService(nil, repo, nil, clk, domain.SecretKeyRing{})
+	svc := newRemarksTestService(nil, repo, clk)
 	since := int64(12)
 	got, err := svc.LoadOpenHumanDeckRemarks(context.Background(), 9, 10, []int64{77}, &since)
 	if err != nil {

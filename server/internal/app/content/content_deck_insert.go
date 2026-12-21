@@ -21,7 +21,7 @@ func (s *Service) AddDeckSection(
 	now := s.clock.Now().UTC()
 	var blockID int64
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		lock, err := s.stores.DeckInserts.LockDeckAttachmentForSection(txCtx, deck.ID, threadID)
+		lock, err := s.stores.DeckSectionInserts.LockDeckAttachmentForSection(txCtx, deck.ID, threadID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.NotFound(apiv3.CodeNotFound, "Deck not found.", "Verify the deck ID.")
@@ -35,18 +35,18 @@ func (s *Service) AddDeckSection(
 		if err != nil {
 			return err
 		}
-		if err := s.stores.DeckInserts.ShiftDeckBlocksForSection(txCtx, deck.ID, pos); err != nil {
+		if err := s.stores.DeckSectionInserts.ShiftDeckBlocksForSection(txCtx, deck.ID, pos); err != nil {
 			return err
 		}
 		originThreadID := deck.OriginThreadID
 		if originThreadID <= 0 {
 			originThreadID = deck.ThreadID
 		}
-		id, err := s.stores.DeckInserts.InsertSectionBlock(txCtx, deck.ID, originThreadID, pos, content, humanAgentID, now)
+		id, err := s.stores.DeckSectionInserts.InsertSectionBlock(txCtx, deck.ID, originThreadID, pos, content, humanAgentID, now)
 		if err != nil {
 			return err
 		}
-		if err := s.stores.DeckInserts.InsertSectionBlockVersion(txCtx, id, content, pos, humanAgentID, now); err != nil {
+		if err := s.stores.DeckSectionInserts.InsertSectionBlockVersion(txCtx, id, content, pos, humanAgentID, now); err != nil {
 			return err
 		}
 		blockID = id
@@ -60,7 +60,7 @@ func (s *Service) AddDeckSection(
 
 func (s *Service) computeDeckInsertPosition(ctx context.Context, deckID int64, after *int64) (int, error) {
 	if after == nil {
-		maxPos, err := s.stores.DeckInserts.GetDeckMaxBlockPosition(ctx, deckID)
+		maxPos, err := s.stores.DeckSectionInserts.GetDeckMaxBlockPosition(ctx, deckID)
 		if err != nil {
 			return 0, err
 		}
@@ -69,7 +69,7 @@ func (s *Service) computeDeckInsertPosition(ctx context.Context, deckID int64, a
 	if *after == 0 {
 		return 1, nil
 	}
-	afterPos, err := s.stores.DeckInserts.GetDeckPanelMaxPositionAfter(ctx, deckID, *after)
+	afterPos, err := s.stores.DeckSectionInserts.GetDeckPanelMaxPositionAfter(ctx, deckID, *after)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return 0, domain.NotFound(apiv3.CodeNotFound, "Reference block not found in this deck.", "Verify the 'after' block ID.")

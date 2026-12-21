@@ -9,8 +9,6 @@ import (
 )
 
 type uiDocsReadTestRepo struct {
-	testAllContentPorts
-
 	selfIDsCalls      int
 	toReviewCalls     int
 	newsCalls         int
@@ -54,7 +52,7 @@ func (r *uiDocsReadTestRepo) ListAttachmentParentDecks(_ context.Context, _ []in
 
 func TestUIDocumentsReadEmptyGuards(t *testing.T) {
 	repo := &uiDocsReadTestRepo{}
-	svc := newTestService(uiDocsTestTx{}, repo, nil, nil, domain.SecretKeyRing{})
+	svc := NewService(uiDocsTestTx{}, Stores{UIDocReads: repo}, nil, nil, domain.SecretKeyRing{})
 	ctx := context.Background()
 
 	selfIDs, err := svc.ListHumanSelfAgentIDs(ctx, 0)
@@ -90,7 +88,7 @@ func TestListDeckInboxRowsNormalization(t *testing.T) {
 			{ID: 2, Nature: "other", Audience: "other", AccessMode: "invalid_mode"},
 		},
 	}
-	svc := newTestService(uiDocsTestTx{}, repo, nil, nil, domain.SecretKeyRing{})
+	svc := NewService(uiDocsTestTx{}, Stores{UIDocReads: repo}, nil, nil, domain.SecretKeyRing{})
 
 	rows, err := svc.ListDeckInboxRows(context.Background(), 7, nil, nil)
 	if err != nil {
@@ -143,7 +141,7 @@ func TestListDeckToReviewCounts(t *testing.T) {
 			},
 		},
 	}
-	svc := newTestService(uiDocsTestTx{}, repo, nil, nil, domain.SecretKeyRing{})
+	svc := NewService(uiDocsTestTx{}, Stores{UIDocReads: repo}, nil, nil, domain.SecretKeyRing{})
 
 	counts, err := svc.ListDeckToReviewCounts(context.Background(), []int64{10, 20})
 	if err != nil {
@@ -171,7 +169,7 @@ func TestLoadDeckNewsBulkDeduplicationAndActors(t *testing.T) {
 			{Kind: contentports.DeckNewsRemark, DeckID: 1, ActorAgentID: 6, IsHuman: false}, // agent reply
 		},
 	}
-	svc := newTestService(uiDocsTestTx{}, repo, nil, nil, domain.SecretKeyRing{})
+	svc := NewService(uiDocsTestTx{}, Stores{UIDocReads: repo}, nil, nil, domain.SecretKeyRing{})
 	selfIDs := map[int64]struct{}{10: {}}
 
 	news, err := svc.LoadDeckNewsBulk(context.Background(), 7, []int64{1}, selfIDs)

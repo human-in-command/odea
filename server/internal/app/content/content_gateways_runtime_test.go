@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
 type gatewayRuntimeStubTx struct{}
@@ -22,7 +23,10 @@ func (gatewayRuntimeStubTx) WithinTxOptions(ctx context.Context, _ ports.TxOptio
 }
 
 type gatewayRuntimeStubRepo struct {
-	testAllContentPorts
+	contentports.GatewayRuntimeRepository
+	contentports.ThreadScopeRepository
+	contentports.ThreadMessageRepository
+	contentports.GatewayMessageRepository
 	gw           domain.GatewayRecord
 	thread       domain.ThreadSummary
 	replyOK      bool
@@ -88,6 +92,15 @@ func (r *gatewayRuntimeStubRepo) TouchGateway(_ context.Context, _ int64, _ time
 	return nil
 }
 
+func newGatewayRuntimeTestService(repo *gatewayRuntimeStubRepo, clk ports.Clock) *Service {
+	return NewService(gatewayRuntimeStubTx{}, Stores{
+		GatewayRuntime:  repo,
+		Threads:         repo,
+		ThreadMessages:  repo,
+		GatewayMessages: repo,
+	}, nil, clk, domain.SecretKeyRing{})
+}
+
 func TestPostGatewayMessageReplyToGuards(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
@@ -111,7 +124,7 @@ func TestPostGatewayMessageReplyToGuards(t *testing.T) {
 				gw:     baseGW,
 				thread: domain.ThreadSummary{ID: 10, State: "open"},
 			}
-			svc := newTestService(gatewayRuntimeStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+			svc := newGatewayRuntimeTestService(repo, clk)
 			_, _, err := svc.PostGatewayMessage(context.Background(), gwActor, "hello", &badID)
 			var ref *domain.Refusal
 			if !errors.As(err, &ref) || ref.Status != 404 || ref.Code != "unknown_reply_to" || repo.inserted {
@@ -128,7 +141,7 @@ func TestPostGatewayMessageReplyToGuards(t *testing.T) {
 			thread:  domain.ThreadSummary{ID: 10, State: "open"},
 			replyOK: false,
 		}
-		svc := newTestService(gatewayRuntimeStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		svc := newGatewayRuntimeTestService(repo, clk)
 		_, _, err := svc.PostGatewayMessage(context.Background(), gwActor, "hello", &replyID)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 404 || ref.Code != "unknown_reply_to" || repo.inserted {
@@ -144,7 +157,7 @@ func TestPostGatewayMessageReplyToGuards(t *testing.T) {
 			thread:   domain.ThreadSummary{ID: 10, State: "open"},
 			replyErr: errors.New("db offline"),
 		}
-		svc := newTestService(gatewayRuntimeStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		svc := newGatewayRuntimeTestService(repo, clk)
 		_, _, err := svc.PostGatewayMessage(context.Background(), gwActor, "hello", &replyID)
 		if err == nil || repo.inserted {
 			t.Fatalf("expected error without insert, got err=%v inserted=%v", err, repo.inserted)
@@ -159,7 +172,7 @@ func TestPostGatewayMessageReplyToGuards(t *testing.T) {
 			thread:  domain.ThreadSummary{ID: 10, State: "open"},
 			replyOK: true,
 		}
-		svc := newTestService(gatewayRuntimeStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		svc := newGatewayRuntimeTestService(repo, clk)
 		id, _, err := svc.PostGatewayMessage(context.Background(), gwActor, "hello", &replyID)
 		if err != nil || id != 501 || !repo.inserted || repo.insertedWith == nil || *repo.insertedWith != 250 {
 			t.Fatalf("expected success with reply_to=250, got id=%d err=%v insertedWith=%v", id, err, repo.insertedWith)

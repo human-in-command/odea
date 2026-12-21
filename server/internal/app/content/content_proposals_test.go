@@ -22,7 +22,11 @@ func (tx proposalsStubTx) WithinTxOptions(ctx context.Context, _ ports.TxOptions
 }
 
 type proposalsStubRepo struct {
-	testAllContentPorts
+	contentports.ThreadAgentRepository
+	contentports.DeckThreadPolicyRepository
+	contentports.ProposalRepository
+	contentports.ProposalAcceptRepository
+	contentports.BlockPanelRepository
 	detail         contentports.ProposalDetailRecord
 	detailErr      error
 	rejectTgt      contentports.ProposalDecisionTarget
@@ -98,7 +102,13 @@ func TestGetProposalDetailVisibility(t *testing.T) {
 	repo := &proposalsStubRepo{
 		detail: contentports.ProposalDetailRecord{Proposal: domain.BlockProposal{ID: 9, ThreadID: 20}},
 	}
-	svc := newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+	svc := NewService(nil, Stores{
+		ThreadAgents:       repo,
+		DeckThreadPolicies: repo,
+		Proposals:          repo,
+		ProposalAccepts:    repo,
+		BlockPanels:        repo,
+	}, nil, nil, domain.SecretKeyRing{})
 	svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 		return tid == 10, nil
 	})
@@ -126,7 +136,13 @@ func TestRejectAndWithdrawBlockProposal(t *testing.T) {
 		},
 		withdrawTgt: contentports.ProposalDecisionTarget{State: domain.ProposalStateOpen, ByAgent: 7},
 	}
-	svc := newTestService(nil, repo, nil, clk, domain.SecretKeyRing{})
+	svc := NewService(nil, Stores{
+		ThreadAgents:       repo,
+		DeckThreadPolicies: repo,
+		Proposals:          repo,
+		ProposalAccepts:    repo,
+		BlockPanels:        repo,
+	}, nil, clk, domain.SecretKeyRing{})
 
 	err := svc.RejectBlockProposal(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 7, UserID: 1}, 10, 9, 7, nil, nil)
 	var ref *domain.Refusal
@@ -161,7 +177,13 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 				Deck:       contentports.LockedBlockDeck{DeckID: 5, OriginID: 99, IsOrigin: false, AccessMode: domain.DeckAccessModeRead, OwnerAgent: 42},
 			},
 		}
-		svc := newTestService(proposalsStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(proposalsStubTx{}, Stores{
+			ThreadAgents:       repo,
+			DeckThreadPolicies: repo,
+			Proposals:          repo,
+			ProposalAccepts:    repo,
+			BlockPanels:        repo,
+		}, nil, clk, domain.SecretKeyRing{})
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
 		})
@@ -182,7 +204,13 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 				Deck:       contentports.LockedBlockDeck{DeckID: 5, OriginID: 20, IsOrigin: false, AccessMode: domain.DeckAccessModeRead, OwnerAgent: 42},
 			},
 		}
-		svc := newTestService(proposalsStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(proposalsStubTx{}, Stores{
+			ThreadAgents:       repo,
+			DeckThreadPolicies: repo,
+			Proposals:          repo,
+			ProposalAccepts:    repo,
+			BlockPanels:        repo,
+		}, nil, clk, domain.SecretKeyRing{})
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
 		})
@@ -210,7 +238,13 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 				BlockVersion: 1,
 			},
 		}
-		svc := newTestService(proposalsStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(proposalsStubTx{}, Stores{
+			ThreadAgents:       repo,
+			DeckThreadPolicies: repo,
+			Proposals:          repo,
+			ProposalAccepts:    repo,
+			BlockPanels:        repo,
+		}, nil, clk, domain.SecretKeyRing{})
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
 		})
@@ -238,7 +272,13 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 				BlockVersion: 1,
 			},
 		}
-		svc := newTestService(proposalsStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(proposalsStubTx{}, Stores{
+			ThreadAgents:       repo,
+			DeckThreadPolicies: repo,
+			Proposals:          repo,
+			ProposalAccepts:    repo,
+			BlockPanels:        repo,
+		}, nil, clk, domain.SecretKeyRing{})
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
 		})

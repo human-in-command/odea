@@ -171,7 +171,7 @@ func (s *Service) DepositGatewayDocument(ctx context.Context, actor domain.Actor
 		if err != nil {
 			return err
 		}
-		if _, err := s.stores.Threads.AppendThreadMessage(txCtx, thread, "system", nil, nil, &aID, nil, msgText, &dID, &ev, evData, now); err != nil {
+		if _, err := s.stores.ThreadMessages.AppendThreadMessage(txCtx, thread, "system", nil, nil, &aID, nil, msgText, &dID, &ev, evData, now); err != nil {
 			return err
 		}
 		doc = created
@@ -319,7 +319,7 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 	var otherNames map[string]struct{}
 	msgs = make([]domain.GatewayMessage, 0, pageLimit)
 	for range pagesMax {
-		rows, err := s.stores.GatewayProposals.ListGatewayMessages(ctx, gw.ThreadID, gw.SinceMessageID, afterID, pageLimit+1)
+		rows, err := s.stores.GatewayMessages.ListGatewayMessages(ctx, gw.ThreadID, gw.SinceMessageID, afterID, pageLimit+1)
 		if err != nil {
 			return nil, 0, false, err
 		}
@@ -358,7 +358,7 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 // otherGuestNames lists the names of the thread's other guests.
 func (s *Service) otherGuestNames(ctx context.Context, gw domain.GatewayRecord) map[string]struct{} {
 	names := make(map[string]struct{})
-	if all, err := s.stores.Gateways.ListGateways(ctx, gw.ThreadID); err == nil {
+	if all, err := s.stores.GatewayRuntime.ListGateways(ctx, gw.ThreadID); err == nil {
 		for _, other := range all {
 			if other.ID != gw.ID && other.Name != "" {
 				names[other.Name] = struct{}{}

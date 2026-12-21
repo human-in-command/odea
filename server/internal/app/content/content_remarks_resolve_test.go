@@ -12,7 +12,8 @@ import (
 )
 
 type remarkResolveStubRepo struct {
-	testAllContentPorts
+	contentports.RemarkResolveRepository
+	contentports.DeckThreadPolicyRepository
 	target   contentports.RemarkResolutionTarget
 	resolved bool
 	reopened bool
@@ -50,7 +51,7 @@ func TestResolveRemark(t *testing.T) {
 				Deck:      contentports.LockedBlockDeck{DeckID: 1, OriginID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit, OwnerAgent: 6},
 			},
 		}
-		svc := newTestService(nil, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{RemarkResolves: repo, DeckThreadPolicies: repo}, nil, clk, domain.SecretKeyRing{})
 		_, _, err := svc.ResolveRemark(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 9}, 9, "other", 10, 3, true)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 403 {
@@ -68,7 +69,7 @@ func TestResolveRemark(t *testing.T) {
 				Deck:      contentports.LockedBlockDeck{DeckID: 1, OriginID: 99, IsOrigin: false, AccessMode: domain.DeckAccessModeEdit, OwnerAgent: 6},
 			},
 		}
-		svc := newTestService(nil, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{RemarkResolves: repo, DeckThreadPolicies: repo}, nil, clk, domain.SecretKeyRing{})
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
 		})
@@ -92,7 +93,7 @@ func TestResolveRemark(t *testing.T) {
 				Deck:      contentports.LockedBlockDeck{DeckID: 1, OriginID: 20, IsOrigin: false, AccessMode: domain.DeckAccessModeRead, OwnerAgent: 6},
 			},
 		}
-		svc := newTestService(nil, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{RemarkResolves: repo, DeckThreadPolicies: repo}, nil, clk, domain.SecretKeyRing{})
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
 		})
@@ -116,7 +117,7 @@ func TestResolveRemark(t *testing.T) {
 				Deck:      contentports.LockedBlockDeck{DeckID: 1, OriginID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit, OwnerAgent: 6},
 			},
 		}
-		svc := newTestService(nil, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(nil, Stores{RemarkResolves: repo, DeckThreadPolicies: repo}, nil, clk, domain.SecretKeyRing{})
 		rm, already, err := svc.ResolveRemark(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 1, "operator", 10, 3, true)
 		if err != nil || already || !repo.resolved || rm.ResolvedAt == nil || rm.ResolvedBy != "operator" {
 			t.Fatalf("unexpected resolve result: rm=%+v already=%v err=%v", rm, already, err)

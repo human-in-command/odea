@@ -133,7 +133,7 @@ func (s *Service) UploadAttachment(ctx context.Context, actor domain.Actor, thre
 		var msgIDPtr *int64
 		if !in.SkipCarrierMessage {
 			carrierText := fmt.Sprintf("1 attachment: %s (%d B, %s)", name, meta.SizeBytes, contentType)
-			msgID, err := s.stores.Threads.AppendThreadMessage(
+			msgID, err := s.stores.ThreadMessages.AppendThreadMessage(
 				txCtx, thread, domain.MessageKindMessage, &agentID, sessionID, nil, nil, carrierText, nil, nil, nil, now,
 			)
 			if err != nil {

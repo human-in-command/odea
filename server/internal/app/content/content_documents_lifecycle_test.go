@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
 // docLifecycleTx counts the transactions a document gesture opens.
@@ -25,7 +26,10 @@ func (tx *docLifecycleTx) WithinTxOptions(ctx context.Context, _ ports.TxOptions
 }
 
 type docLifecycleRepo struct {
-	testAllContentPorts
+	contentports.DocumentRepository
+	contentports.DeckMetadataRepository
+	contentports.ThreadScopeRepository
+	contentports.ThreadMessageRepository
 
 	archiveCalls int
 	archiveAt    *time.Time
@@ -63,8 +67,13 @@ func (r *docLifecycleRepo) SetDeckPinnedForThread(_ context.Context, _, _ int64,
 	return r.pinErr
 }
 
-func newDocLifecycleService(tx ports.TxManager, repo testAllContentPorts) *Service {
-	return newTestService(tx, repo, nil, nil, domain.SecretKeyRing{})
+func newDocLifecycleService(tx ports.TxManager, repo *docLifecycleRepo) *Service {
+	return NewService(tx, Stores{
+		Documents:      repo,
+		DeckMetadata:   repo,
+		Threads:        repo,
+		ThreadMessages: repo,
+	}, nil, nil, domain.SecretKeyRing{})
 }
 
 // A pin that fails in the repository must answer an error, not a document that

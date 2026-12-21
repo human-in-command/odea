@@ -89,7 +89,11 @@ func (blockStatusStubTx) WithinTxOptions(ctx context.Context, _ ports.TxOptions,
 }
 
 type blockStatusStubRepo struct {
-	testAllContentPorts
+	contentports.ThreadScopeRepository
+	contentports.ThreadAgentRepository
+	contentports.BlockCoreRepository
+	contentports.DeckReadRepository
+	contentports.DeckThreadPolicyRepository
 	thread         domain.ThreadSummary
 	block          domain.Block
 	deck           domain.Deck
@@ -141,7 +145,13 @@ func TestSetBlockStatusAttachedGuards(t *testing.T) {
 			block:  domain.Block{ID: 3, DeckID: 5, Type: "text", Version: 1, Choices: choices},
 			deck:   domain.Deck{ID: 5, ThreadID: 20, OriginThreadID: 20, IsOrigin: false, AccessMode: domain.DeckAccessModeRead},
 		}
-		svc := newTestService(blockStatusStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(blockStatusStubTx{}, Stores{
+			Threads:            repo,
+			ThreadAgents:       repo,
+			Blocks:             repo,
+			Decks:              repo,
+			DeckThreadPolicies: repo,
+		}, nil, clk, domain.SecretKeyRing{})
 		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != "deck_readonly" || repo.updated {
@@ -157,7 +167,13 @@ func TestSetBlockStatusAttachedGuards(t *testing.T) {
 			deck:           domain.Deck{ID: 5, ThreadID: 20, OriginThreadID: 20, IsOrigin: false, AccessMode: domain.DeckAccessModeEdit},
 			originHasGuest: true,
 		}
-		svc := newTestService(blockStatusStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(blockStatusStubTx{}, Stores{
+			Threads:            repo,
+			ThreadAgents:       repo,
+			Blocks:             repo,
+			Decks:              repo,
+			DeckThreadPolicies: repo,
+		}, nil, clk, domain.SecretKeyRing{})
 		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 403 || ref.Code != "origin_has_guest" || repo.updated {
@@ -172,7 +188,13 @@ func TestSetBlockStatusAttachedGuards(t *testing.T) {
 			block:  domain.Block{ID: 3, DeckID: 5, Type: "text", Version: 1, Choices: choices},
 			deck:   domain.Deck{ID: 5, ThreadID: 10, OriginThreadID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit},
 		}
-		svc := newTestService(blockStatusStubTx{}, repo, nil, clk, domain.SecretKeyRing{})
+		svc := NewService(blockStatusStubTx{}, Stores{
+			Threads:            repo,
+			ThreadAgents:       repo,
+			Blocks:             repo,
+			Decks:              repo,
+			DeckThreadPolicies: repo,
+		}, nil, clk, domain.SecretKeyRing{})
 		_, err := svc.SetBlockStatus(context.Background(), op, 10, 3, SetBlockStatusInput{Status: &kept, Version: 1})
 		if err != nil || !repo.updated {
 			t.Fatalf("expected verdict to succeed on origin deck, got err=%v updated=%v", err, repo.updated)

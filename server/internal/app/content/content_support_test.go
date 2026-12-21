@@ -11,7 +11,10 @@ import (
 )
 
 type contentSupportStubRepo struct {
-	testAllContentPorts
+	contentports.ThreadScopeRepository
+	contentports.SupportRepository
+	contentports.DeckReadRepository
+	contentports.DeckThreadLinkRepository
 	ownerUserID   *int64
 	wakeupTeamID  *int64
 	wakeupErr     error
@@ -65,6 +68,15 @@ func (r *contentSupportStubRepo) ListDeckBlocksModifiedAfter(_ context.Context, 
 	return r.modifiedIDs, nil
 }
 
+func newSupportTestService(repo *contentSupportStubRepo) *Service {
+	return NewService(nil, Stores{
+		Threads:         repo,
+		Support:         repo,
+		Decks:           repo,
+		DeckThreadLinks: repo,
+	}, nil, nil, domain.SecretKeyRing{})
+}
+
 func TestCollectThreadWakeupChannelsDeduplicates(t *testing.T) {
 	t.Parallel()
 	owner := int64(3)
@@ -78,7 +90,7 @@ func TestCollectThreadWakeupChannelsDeduplicates(t *testing.T) {
 			{MachineID: 12, UserID: 0},
 		},
 	}
-	svc := newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+	svc := newSupportTestService(repo)
 
 	got := svc.CollectThreadWakeupChannels(context.Background(), 42)
 	want := []string{"thread_42", "user_3", "team_8", "machine_11", "user_9", "machine_12"}
@@ -91,7 +103,7 @@ func TestCollectThreadWakeupChannelsDeduplicates(t *testing.T) {
 		wakeupTeamID: nil,
 		endpoints:    []contentports.ThreadParticipantEndpoint{{MachineID: 11, UserID: 3}},
 	}
-	svcNoTeam := newTestService(nil, repoNoTeam, nil, nil, domain.SecretKeyRing{})
+	svcNoTeam := newSupportTestService(repoNoTeam)
 	gotNoTeam := svcNoTeam.CollectThreadWakeupChannels(context.Background(), 42)
 	wantNoTeam := []string{"thread_42", "user_3", "machine_11"}
 	if !slices.Equal(gotNoTeam, wantNoTeam) {
@@ -113,7 +125,7 @@ func TestLookupDeckFeedbackAndThreadOwner(t *testing.T) {
 		feedbackFound: true,
 		modifiedIDs:   []int64{101, 102},
 	}
-	svc := newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+	svc := newSupportTestService(repo)
 	op := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 
 	if got := svc.GetThreadOwnerUserID(context.Background(), 42); got == nil || *got != 5 {

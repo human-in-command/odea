@@ -7,15 +7,23 @@ import (
 	"odea/server/internal/domain"
 )
 
-// DeckRepository manages review deck lifecycle, rounds, and pinning.
-type DeckRepository interface {
-	CreateDeck(ctx context.Context, deck domain.Deck, pinned bool, actorLabel string, now time.Time) (domain.Deck, error)
+// DeckReadRepository reads review decks and round summaries.
+type DeckReadRepository interface {
 	GetDeck(ctx context.Context, threadID, deckID int64, includeArchived bool) (domain.Deck, error)
 	GetDeckForRound(ctx context.Context, threadID, deckID int64, includeArchived bool, round int) (domain.Deck, []domain.DeckRoundSummary, error)
 	ListDecks(ctx context.Context, threadID int64, includeArchived bool, limit int) ([]domain.Deck, error)
+}
+
+// DeckLifecycleRepository creates decks and advances ready/round lifecycle states.
+type DeckLifecycleRepository interface {
+	CreateDeck(ctx context.Context, deck domain.Deck, pinned bool, actorLabel string, now time.Time) (domain.Deck, error)
 	AdvanceDeckToNextRound(ctx context.Context, deckID int64) (int, error)
 	MarkDeckReady(ctx context.Context, threadID, deckID int64, byAgent int64, bySession *int64, now time.Time) (domain.Deck, int, int, error)
 	WithdrawDeckReady(ctx context.Context, threadID, deckID int64) (domain.Deck, int, int, error)
+}
+
+// DeckMetadataRepository updates deck nature, archive, and thread pin markers.
+type DeckMetadataRepository interface {
 	// RefreshDeckNature sets a deck to decide or to read after the choices its blocks offer.
 	RefreshDeckNature(ctx context.Context, deckID int64) error
 	// SetDeckArchived writes the archive markers of a deck; nil timestamp and

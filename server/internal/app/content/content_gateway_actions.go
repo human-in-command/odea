@@ -28,7 +28,7 @@ func (s *Service) proposeGatewayAction(ctx context.Context, actor domain.Actor, 
 		if thread.State != "open" {
 			return domain.Conflict(apiv3.CodeThreadClosed, "Cannot propose a gateway action on a closed thread.", "Reopen the thread first.")
 		}
-		gw, err := s.stores.Gateways.GetGatewayByID(txCtx, gwID)
+		gw, err := s.stores.GatewayRuntime.GetGatewayByID(txCtx, gwID)
 		if err != nil {
 			if errors.Is(err, domain.ErrNotFound) {
 				return domain.NotFound(apiv3.CodeNotFound, "Gateway not found.", "Verify the gateway ID.")
@@ -84,7 +84,7 @@ func (s *Service) proposeGatewayAction(ctx context.Context, actor domain.Actor, 
 		if err != nil {
 			return err
 		}
-		_, err = s.stores.Threads.AppendThreadSystemMessage(txCtx, thread, &agentID, &sessionID, content, event, rawEventData, now)
+		_, err = s.stores.ThreadMessages.AppendThreadSystemMessage(txCtx, thread, &agentID, &sessionID, content, event, rawEventData, now)
 		return err
 	})
 	if err != nil {
@@ -116,7 +116,7 @@ func (s *Service) applyExtendGateway(ctx context.Context, actor domain.Actor, th
 	}
 	dur := gatewayDuration(durationHours)
 	now := s.clock.Now().UTC()
-	gw, err := s.stores.Gateways.ExtendGateway(ctx, threadID, gwID, now.Add(dur))
+	gw, err := s.stores.GatewayManage.ExtendGateway(ctx, threadID, gwID, now.Add(dur))
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return CreateGatewayResult{}, domain.NotFound(apiv3.CodeNotFound, "Gateway not found or already revoked.", "Verify the gateway ID.")
@@ -168,7 +168,7 @@ func (s *Service) applyRearmGateway(ctx context.Context, actor domain.Actor, thr
 		sinceMsgID = thread.LastMessageID
 	}
 
-	gw, err := s.stores.Gateways.RearmGateway(ctx, threadID, gwID, salt, codeHash, now.Add(dur), includeHistory, sinceMsgID)
+	gw, err := s.stores.GatewayManage.RearmGateway(ctx, threadID, gwID, salt, codeHash, now.Add(dur), includeHistory, sinceMsgID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return CreateGatewayResult{}, domain.NotFound(apiv3.CodeNotFound, "Gateway not found.", "Verify the gateway ID.")

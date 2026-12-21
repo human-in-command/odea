@@ -16,13 +16,17 @@ type GatewayMessageRow struct {
 	EventData map[string]any
 }
 
-// GatewayProposalRepository manages agent-requested gateway proposals and
-// guest-scoped thread message projections.
+// GatewayProposalRepository manages agent-requested gateway proposals.
 type GatewayProposalRepository interface {
 	CreateGatewayProposal(ctx context.Context, p domain.GatewayProposal, now time.Time) (domain.GatewayProposal, error)
 	// GetGatewayProposal locks the row for the surrounding transaction.
 	GetGatewayProposal(ctx context.Context, id int64) (domain.GatewayProposal, error)
 	DecideGatewayProposal(ctx context.Context, id int64, state, reason string, gatewayID *int64, decidedBy *int64, now time.Time) error
+}
+
+// GatewayMessageRepository handles guest-scoped thread message projections and
+// guest ask requests.
+type GatewayMessageRepository interface {
 	GatewayReplyTargetReadable(ctx context.Context, threadID, messageID int64, sinceMsgID *int64) (bool, error)
 	ListGatewayMessages(ctx context.Context, threadID int64, sinceMsgID *int64, afterID int64, limit int) ([]GatewayMessageRow, error)
 	// ResolveThreadHumanAgentIDs returns the human agent IDs that should receive a gateway ask request on threadID.

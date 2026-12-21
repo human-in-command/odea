@@ -11,7 +11,8 @@ import (
 )
 
 type blockSnapshotStubRepo struct {
-	testAllContentPorts
+	contentports.ThreadScopeRepository
+	contentports.BlockCoreRepository
 	rows     []contentports.BlockVersionSnapshot
 	versions []domain.BlockVersion
 	view     domain.Block
@@ -57,7 +58,7 @@ func TestListBlockVersionSnapshots(t *testing.T) {
 			{BlockID: 12, Version: 2},
 		},
 	}
-	svc := newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+	svc := NewService(nil, Stores{BlockReads: repo}, nil, nil, domain.SecretKeyRing{})
 
 	empty, err := svc.ListBlockVersionSnapshots(context.Background(), nil)
 	if err != nil || empty != nil || repo.called {
@@ -85,7 +86,7 @@ func TestListBlockVersionsAndGetBlockView(t *testing.T) {
 			HasContents: true,
 		},
 	}
-	svc := newTestService(nil, repo, nil, nil, domain.SecretKeyRing{})
+	svc := NewService(nil, Stores{Threads: repo, Blocks: repo, BlockReads: repo}, nil, nil, domain.SecretKeyRing{})
 
 	versions, err := svc.ListBlockVersions(context.Background(), 55)
 	if err != nil || len(versions) != 1 || versions[0].Version != 2 {

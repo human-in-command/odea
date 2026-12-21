@@ -24,7 +24,7 @@ func (tx *deckInsertStubTx) WithinTxOptions(ctx context.Context, _ ports.TxOptio
 }
 
 type deckInsertStubRepo struct {
-	testAllContentPorts
+	contentports.ThreadMessageRepository
 	lock              contentports.LockedBlockDeck
 	maxPos            int
 	afterPos          int
@@ -129,7 +129,7 @@ func TestAddDeckSection(t *testing.T) {
 		insertedSectionID: 88,
 	}
 	tx := &deckInsertStubTx{}
-	svc := newTestService(tx, repo, nil, clk, domain.SecretKeyRing{})
+	svc := NewService(tx, Stores{DeckSectionInserts: repo}, nil, clk, domain.SecretKeyRing{})
 
 	after := int64(3)
 	id, err := svc.AddDeckSection(
@@ -170,7 +170,12 @@ func TestDepositDeckFileAdvancesReviewedRoundAndGroupsMessage(t *testing.T) {
 		lastMsgAt:      now.Add(-2 * time.Minute),
 	}
 	tx := &deckInsertStubTx{}
-	svc := newTestService(tx, repo, nil, clk, domain.SecretKeyRing{})
+	svc := NewService(tx, Stores{
+		DeckSectionInserts: repo,
+		DeckFileInserts:    repo,
+		DeckFileMessages:   repo,
+		ThreadMessages:     repo,
+	}, nil, clk, domain.SecretKeyRing{})
 
 	res, err := svc.DepositDeckFile(context.Background(), DepositDeckFileInput{
 		Actor:        domain.Actor{Kind: domain.ActorOperator, UserID: 1},
@@ -193,7 +198,12 @@ func TestDepositDeckFileAdvancesReviewedRoundAndGroupsMessage(t *testing.T) {
 
 	repo.deckState = string(domain.DeckStateReviewed)
 	repo.lastMsgFound = false
-	res2, err := svc.DepositDeckFile(context.Background(), DepositDeckFileInput{
+	res2, err := NewService(tx, Stores{
+		DeckSectionInserts: repo,
+		DeckFileInserts:    repo,
+		DeckFileMessages:   repo,
+		ThreadMessages:     repo,
+	}, nil, clk, domain.SecretKeyRing{}).DepositDeckFile(context.Background(), DepositDeckFileInput{
 		Actor:        domain.Actor{Kind: domain.ActorOperator, UserID: 1},
 		Thread:       domain.ThreadSummary{ID: 10},
 		ThreadID:     10,
