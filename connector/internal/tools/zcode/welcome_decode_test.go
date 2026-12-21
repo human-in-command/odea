@@ -1,12 +1,12 @@
 package zcode
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 type zcodeDecodeCtx struct {
@@ -33,7 +33,7 @@ func TestZCodeWelcomeDecodeToleranceAndIgnoredRoles(t *testing.T) {
 	sig := contract.Signal{Tool: "zcode", Key: "sess_decode", PID: 4242, WithPID: true, Cwd: "/d/depot", Source: "startup"}
 
 	t.Run("typed_ignored_role_and_welcome_sheet", func(t *testing.T) {
-		decl, err := pyjson.Load([]byte(`{
+		decl := json.RawMessage(`{
 			"session_id": 90,
 			"code": "zc90",
 			"outcome": "created",
@@ -47,14 +47,8 @@ func TestZCodeWelcomeDecodeToleranceAndIgnoredRoles(t *testing.T) {
 				"why": "already taken"
 			}],
 			"extra": true
-		}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		sheet, err := pyjson.Load([]byte(`{"session_id":90,"text":"ZCode Sheet\n","access":"command"}`))
-		if err != nil {
-			t.Fatal(err)
-		}
+		}`)
+		sheet := json.RawMessage(`{"session_id":90,"text":"ZCode Sheet\n","access":"command"}`)
 		var records []string
 		ctx := zcodeDecodeCtx{
 			trialWelcomeContext: trialWelcomeContext{root: "/d/depot", deliverer: &trialDelivererWelcome{}},
@@ -77,20 +71,14 @@ func TestZCodeWelcomeDecodeToleranceAndIgnoredRoles(t *testing.T) {
 		}
 	})
 
-	t.Run("wrong_types_fall_back_to_pyjson", func(t *testing.T) {
-		decl, err := pyjson.Load([]byte(`{
+	t.Run("wrong_types_fall_back_to_tolerant_decode", func(t *testing.T) {
+		decl := json.RawMessage(`{
 			"session_id": 91,
 			"code": 123,
 			"identity": {"name": "d-zcode"},
 			"ignored": [{"field": "role", "announced": 77, "held_by": {"session_id": 12, "role": "dev"}}]
-		}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		sheet, err := pyjson.Load([]byte(`{"text": 456}`))
-		if err != nil {
-			t.Fatal(err)
-		}
+		}`)
+		sheet := json.RawMessage(`{"text": 456}`)
 		ctx := zcodeDecodeCtx{
 			trialWelcomeContext: trialWelcomeContext{root: "/d/depot", deliverer: &trialDelivererWelcome{}},
 			declareResp:         decl,
@@ -108,16 +96,12 @@ func TestZCodeWelcomeDecodeToleranceAndIgnoredRoles(t *testing.T) {
 
 func TestZCodeDecodeMissingFields(t *testing.T) {
 	for _, raw := range []string{`{"session_id":80}`, `{"session_id":80,"identity":null}`} {
-		decl, err := pyjson.Load([]byte(raw))
-		if err != nil {
-			t.Fatal(err)
-		}
-		ident := decodeDeclareSession(decl).ident
-		if ident.Has("name") || ident.Has("handle") || ident.Has("machine") {
-			t.Fatalf("raw %s: identity rebuilt: %s", raw, pyjson.Dumps(ident, -1))
+		ident := decodeDeclareSession(json.RawMessage(raw)).ident
+		if ident.Name != "" || ident.Handle != "" || ident.Machine != "" {
+			t.Fatalf("raw %s: identity rebuilt: %+v", raw, ident)
 		}
 	}
-	for _, raw := range []any{nil, pyjson.New()} {
+	for _, raw := range []any{nil, json.RawMessage(`{}`)} {
 		dec := decodeDeclareSession(raw)
 		if dec.code != "" || dec.role != "" || dec.name != "" {
 			t.Fatalf("missing fields read as %q", []string{dec.code, dec.role, dec.name})

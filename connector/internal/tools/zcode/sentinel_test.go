@@ -14,9 +14,9 @@ import (
 )
 
 type fake struct {
-	receivedOnes map[string]map[string]any // our answers to the callbacks, by id
+	receivedOnes map[string]rpcEnvelope // our answers to the callbacks, by id
 	receivedMu   chan struct{}
-	write        func(map[string]any)
+	write        func(any)
 	keyCalls     *int
 }
 
@@ -38,11 +38,11 @@ func plugClient(t *testing.T, headers Headers) (*Client, *fake) {
 		Binary: "faux", Folder: "/tmp", Builtin: "b", Personal: "p",
 		Headers: headers, Journal: func(string) {},
 		CallTimeout: 2 * time.Second,
-	}, calls: map[string]chan map[string]any{},
+	}, calls: map[string]chan rpcEnvelope{},
 		evReveil: make(chan struct{}, 1), done: make(chan struct{})}
 	c.stdin = wClient
-	f := &fake{receivedOnes: map[string]map[string]any{}, receivedMu: make(chan struct{}, 1)}
-	f.write = func(obj map[string]any) {
+	f := &fake{receivedOnes: map[string]rpcEnvelope{}, receivedMu: make(chan struct{}, 1)}
+	f.write = func(obj any) {
 		b, _ := json.Marshal(obj)
 		wMoteur.Write(append(b, '\n'))
 	}
@@ -55,19 +55,20 @@ func plugClient(t *testing.T, headers Headers) (*Client, *fake) {
 			if err != nil {
 				return
 			}
-			var d map[string]any
+			var d rpcEnvelope
 			if json.Unmarshal([]byte(line), &d) != nil {
 				continue
 			}
-			if id, ok := d["id"].(string); ok && d["method"] != nil {
+			if d.ID != "" && d.Method != "" {
 				// a request FROM the client: the fake answers an empty list.
-				f.write(map[string]any{"id": id, "result": map[string]any{
-					"sessions": []any{}}})
+				f.write(rpcResultMsg{ID: d.ID, Result: struct {
+					Sessions []any `json:"sessions"`
+				}{Sessions: []any{}}})
 				continue
 			}
-			if id, ok := d["id"].(string); ok {
+			if d.ID != "" {
 				f.receivedMu <- struct{}{}
-				f.receivedOnes[id] = d
+				f.receivedOnes[d.ID] = d
 				<-f.receivedMu
 			}
 		}
@@ -97,8 +98,11 @@ func TestNotificationRealShape(t *testing.T) {
 	if ev.Type != "turn.completed" || ev.SessionID != "sess_x" {
 		t.Fatalf("forme réelle mal lue : %+v", ev)
 	}
-	if ev.Payload == nil || ev.Payload["response"] != "PREMIER" {
-		t.Fatalf("payload à plat mal lu : %+v", ev.Payload)
+	var payload struct {
+		Response string `json:"response"`
+	}
+	if json.Unmarshal(ev.Payload, &payload) != nil || payload.Response != "PREMIER" {
+		t.Fatalf("payload à plat mal lu : %s", ev.Payload)
 	}
 }
 

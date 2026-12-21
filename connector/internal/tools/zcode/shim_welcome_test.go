@@ -55,7 +55,7 @@ func TestCutAtHookCeiling(t *testing.T) {
 func TestInputWithoutSessionOneLine(t *testing.T) {
 	var j []string
 	var w, e bytes.Buffer
-	code := welcomeShim(map[string]any{}, map[string]string{}, false, serviceJournal{&j}, &w, &e, &simulatedMachine{})
+	code := welcomeShim(zcodeHookInput{}, map[string]string{}, false, serviceJournal{&j}, &w, &e, &simulatedMachine{})
 	c := contextOf(t, strings.TrimSpace(w.String()))
 	if code != 0 || !strings.Contains(c, "provided no session") || strings.Count(c, "\n") != 0 {
 		t.Errorf("code %d, contexte %q", code, c)
@@ -68,7 +68,7 @@ func TestInputWithoutSessionOneLine(t *testing.T) {
 func TestSilentSubagent(t *testing.T) {
 	var j []string
 	var w, e bytes.Buffer
-	welcomeShim(map[string]any{"session_id": "sess_subagent_42"}, map[string]string{}, false,
+	welcomeShim(zcodeHookInput{SessionID: "sess_subagent_42"}, map[string]string{}, false,
 		serviceJournal{&j}, &w, &e, &simulatedMachine{})
 	if w.Len() != 0 {
 		t.Errorf("un sous-agent ne reçoit rien : %q", w.String())
@@ -78,7 +78,7 @@ func TestSilentSubagent(t *testing.T) {
 	}
 	// ODEA_OFF=1: silent too.
 	w.Reset()
-	welcomeShim(map[string]any{"session_id": "sess_x"}, map[string]string{"ODEA_OFF": "1"}, false,
+	welcomeShim(zcodeHookInput{SessionID: "sess_x"}, map[string]string{"ODEA_OFF": "1"}, false,
 		serviceJournal{&j}, &w, &e, &simulatedMachine{})
 	if w.Len() != 0 {
 		t.Errorf("ODEA_OFF : %q", w.String())

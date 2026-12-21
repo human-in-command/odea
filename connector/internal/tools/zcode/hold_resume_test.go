@@ -8,6 +8,7 @@ package zcode
 // simulated cuts.
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -16,15 +17,13 @@ import (
 func TestResumePossible(t *testing.T) {
 	yes := []error{
 		// the cut observed on a Windows machine: the engine says retryable
-		&errTurn{payload: map[string]any{"error": map[string]any{
-			"message": "other side closed", "retryable": true}}},
+		&errTurn{payload: json.RawMessage(`{"error":{"message":"other side closed","retryable":true}}`)},
 		errors.New("moteur parti en plein tour"),
 		errors.New("sentinelle : moteur parti pendant session/send"),
 		errors.New("envoi refusé (test)"), // without a hint: resumable, bounded
 	}
 	no := []error{
-		&errTurn{payload: map[string]any{"error": map[string]any{
-			"message": "bad credentials", "retryable": false}}},
+		&errTurn{payload: json.RawMessage(`{"error":{"message":"bad credentials","retryable":false}}`)},
 		errors.New("sentinelle : session/send → 401 Unauthorized"),
 		errors.New("account push: host: authentication unavailable (no key)"),
 		errors.New("sentinelle : session/setModel → unknown model: provider/inconnu"),

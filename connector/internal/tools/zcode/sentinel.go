@@ -42,10 +42,10 @@ type Headers func() (string, error)
 
 // ProviderAuth: the complete execution authentication of an
 // `interaction/requestProviderRuntimeHeaders` callback — the callback params as
-// input, the engine's `requestAuth` map as output (strict form: apiKey, apiKeyId,
-// accountScope, headers), or an error: it answers headersApplied:false with its
+// input, the engine's `requestAuth` as output (strict form: apiKey, apiKeyId,
+// accountScope), or an error: it answers headersApplied:false with its
 // message, in a few words.
-type ProviderAuth func(params map[string]any) (map[string]any, error)
+type ProviderAuth func(params authRequestParams) (authResponse, error)
 
 // SentinelConfig: what is needed to start an engine.
 type SentinelConfig struct {
@@ -66,7 +66,36 @@ type SentinelConfig struct {
 type Event struct {
 	Type      string
 	SessionID string
-	Payload   map[string]any
+	Payload   json.RawMessage
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+type rpcEnvelope struct {
+	ID     string          `json:"id,omitempty"`
+	Method string          `json:"method,omitempty"`
+	Params json.RawMessage `json:"params,omitempty"`
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  *rpcError       `json:"error,omitempty"`
+}
+
+type rpcRequest struct {
+	ID     string `json:"id"`
+	Method string `json:"method"`
+	Params any    `json:"params"`
+}
+
+type rpcResultMsg struct {
+	ID     string `json:"id"`
+	Result any    `json:"result"`
+}
+
+type rpcErrorMsg struct {
+	ID    string   `json:"id"`
+	Error rpcError `json:"error"`
 }
 
 // Client: the conversation with an engine — through pipes (Start) or through the
@@ -77,7 +106,7 @@ type Client struct {
 	stdin io.WriteCloser
 	mu    sync.Mutex
 	muW   sync.Mutex
-	calls map[string]chan map[string]any
+	calls map[string]chan rpcEnvelope
 
 	// unbounded event queue: nothing is thrown away (from an expert review — a lost end
 	// of turn leaves the session "in a turn" forever).
@@ -169,44 +198,50 @@ func (c *Client) read(r *bufio.Reader) {
 	}
 }
 
+type sessionEventParams struct {
+	SessionID string          `json:"sessionId"`
+	Type      string          `json:"type"`
+	Payload   json.RawMessage `json:"payload"`
+	Event     json.RawMessage `json:"event"`
+}
+
 func (c *Client) handle(line []byte) {
-	var d map[string]any
+	var d rpcEnvelope
 	if json.Unmarshal(line, &d) != nil {
 		return // rendering smudge: ignore
 	}
-	if _, ok := d["result"]; ok {
+	if len(d.Result) > 0 || d.Error != nil {
 		c.resolve(d)
 		return
 	}
-	if _, ok := d["error"]; ok {
-		c.resolve(d)
+	if d.Method == "" {
 		return
 	}
-	if d["method"] == nil {
+	if d.ID != "" { // a request FROM the server
+		c.reply(d.ID, d.Method, d.Params)
 		return
 	}
-	if id, ok := d["id"].(string); ok && id != "" { // a request FROM the server
-		c.reply(id, d)
-		return
-	}
-	if d["method"] == "session/event" {
-		p, _ := d["params"].(map[string]any)
-		if p == nil {
+	if d.Method == "session/event" {
+		var p sessionEventParams
+		if json.Unmarshal(d.Params, &p) != nil {
 			return
 		}
-		ev := Event{SessionID: str(p["sessionId"])}
+		ev := Event{SessionID: p.SessionID}
 		// Real form: type and payload FLAT in params. The "event" fallback covers a future
 		// variant without breaking the driver.
-		if t, ok := p["type"]; ok {
-			ev.Type = str(t)
-			ev.Payload, _ = p["payload"].(map[string]any)
-		} else if e, _ := p["event"].(map[string]any); e != nil {
-			ev.Type = str(e["type"])
-			ev.Payload = e
+		if p.Type != "" {
+			ev.Type = p.Type
+			ev.Payload = p.Payload
+		} else if len(p.Event) > 0 && string(p.Event) != "null" {
+			var nested struct {
+				Type string `json:"type"`
+			}
+			if json.Unmarshal(p.Event, &nested) != nil || nested.Type == "" {
+				return
+			}
+			ev.Type = nested.Type
+			ev.Payload = p.Event
 		} else {
-			return
-		}
-		if ev.Type == "" {
 			return
 		}
 		c.evMu.Lock()
@@ -260,71 +295,91 @@ func (c *Client) Events() <-chan Event {
 }
 
 // resolve: deliver a response to the waiting caller.
-func (c *Client) resolve(d map[string]any) {
-	id, ok := d["id"].(string)
-	if !ok {
+func (c *Client) resolve(d rpcEnvelope) {
+	if d.ID == "" {
 		return
 	}
 	c.mu.Lock()
-	ch := c.calls[id]
-	delete(c.calls, id)
+	ch := c.calls[d.ID]
+	delete(c.calls, d.ID)
 	c.mu.Unlock()
 	if ch != nil {
 		ch <- d
 	}
 }
 
+type runtimePreferencesResult struct {
+	NativeSearchEnhancementsEnabled      bool   `json:"nativeSearchEnhancementsEnabled"`
+	MemoryEnabled                        bool   `json:"memoryEnabled"`
+	AskUserQuestionAutoResolutionEnabled bool   `json:"askUserQuestionAutoResolutionEnabled"`
+	ModelContextBudgetStrategy           string `json:"modelContextBudgetStrategy"`
+}
+
+type providerHeadersResult struct {
+	HeadersApplied bool          `json:"headersApplied"`
+	ErrorMessage   string        `json:"errorMessage,omitempty"`
+	RequestAuth    *authResponse `json:"requestAuth,omitempty"`
+}
+
 // reply: the engine's callbacks — preferences, execution headers, the rest.
-func (c *Client) reply(id string, d map[string]any) {
-	method, _ := d["method"].(string)
+func (c *Client) reply(id, method string, rawParams json.RawMessage) {
 	switch method {
 	case "session/requestRuntimePreferences":
-		c.write(map[string]any{"id": id, "result": map[string]any{
-			"nativeSearchEnhancementsEnabled":      false,
-			"memoryEnabled":                        false,
-			"askUserQuestionAutoResolutionEnabled": true,
-			"modelContextBudgetStrategy":           "preflight-v1"}})
+		_ = c.write(rpcResultMsg{ID: id, Result: runtimePreferencesResult{
+			NativeSearchEnhancementsEnabled:      false,
+			MemoryEnabled:                        false,
+			AskUserQuestionAutoResolutionEnabled: true,
+			ModelContextBudgetStrategy:           "preflight-v1",
+		}})
 	case "interaction/requestProviderRuntimeHeaders":
-		params, _ := d["params"].(map[string]any)
+		var params authRequestParams
+		if len(rawParams) > 0 {
+			_ = json.Unmarshal(rawParams, &params)
+		}
 		if c.cfg.Auth != nil {
 			// the OAuth form (exchanged project token) or the plan key — re-read on EACH
 			// callback, rotation stays free.
 			auth, err := c.cfg.Auth(params)
-			if err != nil || len(auth) == 0 {
-				c.write(map[string]any{"id": id, "result": map[string]any{
-					"headersApplied": false,
-					"errorMessage":   "sentinel: authentication unavailable (" + errString(err) + ")"}})
+			if err != nil || auth.APIKey == "" {
+				_ = c.write(rpcResultMsg{ID: id, Result: providerHeadersResult{
+					HeadersApplied: false,
+					ErrorMessage:   "sentinel: authentication unavailable (" + errString(err) + ")",
+				}})
 				return
 			}
-			c.write(map[string]any{"id": id, "result": map[string]any{
-				"headersApplied": true,
-				"requestAuth":    auth}})
+			_ = c.write(rpcResultMsg{ID: id, Result: providerHeadersResult{
+				HeadersApplied: true,
+				RequestAuth:    &auth,
+			}})
 			return
 		}
 		if c.cfg.Headers == nil {
-			c.write(map[string]any{"id": id, "result": map[string]any{
-				"headersApplied": false,
-				"errorMessage":   "sentinel: key reader not wired"}})
+			_ = c.write(rpcResultMsg{ID: id, Result: providerHeadersResult{
+				HeadersApplied: false,
+				ErrorMessage:   "sentinel: key reader not wired",
+			}})
 			return
 		}
 		key, err := c.cfg.Headers() // re-read on EACH callback: free rotation
 		if err != nil || key == "" {
-			c.write(map[string]any{"id": id, "result": map[string]any{
-				"headersApplied": false,
-				"errorMessage":   "sentinel: key unavailable (" + errString(err) + ")"}})
+			_ = c.write(rpcResultMsg{ID: id, Result: providerHeadersResult{
+				HeadersApplied: false,
+				ErrorMessage:   "sentinel: key unavailable (" + errString(err) + ")",
+			}})
 			return
 		}
-		c.write(map[string]any{"id": id, "result": map[string]any{
-			"headersApplied": true,
-			"requestAuth":    map[string]any{"apiKey": key}}})
+		_ = c.write(rpcResultMsg{ID: id, Result: providerHeadersResult{
+			HeadersApplied: true,
+			RequestAuth:    &authResponse{APIKey: key},
+		}})
 	default:
-		c.write(map[string]any{"id": id, "error": map[string]any{
-			"code": -32601, "message": "sentinel: not implemented"}})
+		_ = c.write(rpcErrorMsg{ID: id, Error: rpcError{
+			Code: -32601, Message: "sentinel: not implemented"}})
 	}
 }
 
 // Call: a request to the engine, response expected.
-func (c *Client) Call(ctx context.Context, method string, params map[string]any) (map[string]any, error) {
+func (c *Client) Call(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	c.mu.Lock()
 	if c.closed {
 		c.mu.Unlock()
@@ -337,13 +392,13 @@ func (c *Client) Call(ctx context.Context, method string, params map[string]any)
 			break
 		}
 	}
-	ch := make(chan map[string]any, 1)
+	ch := make(chan rpcEnvelope, 1)
 	c.calls[id] = ch
 	c.mu.Unlock()
-	body := map[string]any{"id": id, "method": method, "params": params}
 	if params == nil {
-		body["params"] = map[string]any{}
+		params = struct{}{}
 	}
+	body := rpcRequest{ID: id, Method: method, Params: params}
 	if err := c.write(body); err != nil {
 		c.mu.Lock()
 		delete(c.calls, id)
@@ -358,11 +413,10 @@ func (c *Client) Call(ctx context.Context, method string, params map[string]any)
 	}
 	select {
 	case resp := <-ch:
-		if e, ok := resp["error"].(map[string]any); ok {
-			return nil, fmt.Errorf("sentinel: %s → %v", method, e["message"])
+		if resp.Error != nil {
+			return nil, fmt.Errorf("sentinel: %s → %s", method, resp.Error.Message)
 		}
-		r, _ := resp["result"].(map[string]any)
-		return r, nil
+		return resp.Result, nil
 	case <-time.After(timeout):
 		c.mu.Lock()
 		delete(c.calls, id)
@@ -450,7 +504,7 @@ func queueFile(path string, max int) string {
 	return string(b)
 }
 
-func (c *Client) write(obj map[string]any) error {
+func (c *Client) write(obj any) error {
 	b, err := json.Marshal(obj)
 	if err != nil {
 		return err
@@ -460,8 +514,6 @@ func (c *Client) write(obj map[string]any) error {
 	_, err = c.stdin.Write(append(b, '\n'))
 	return err
 }
-
-func str(v any) string { s, _ := v.(string); return s }
 
 func errString(err error) string {
 	if err == nil {

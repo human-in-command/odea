@@ -36,9 +36,9 @@ func TestVaultAccountAuthenticationPlanKey(t *testing.T) {
 	if err := os.WriteFile(path, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	auth, err := vaultAccountAuthentication(path, "https://injoignable.test", map[string]any{})
-	if err != nil || auth["apiKey"] != "cle-plan-factice" || len(auth) != 1 {
-		t.Fatalf("clé de plan : %v %v", auth, err)
+	auth, err := vaultAccountAuthentication(path, "https://injoignable.test", authRequestParams{})
+	if err != nil || auth.APIKey != "cle-plan-factice" || auth.APIKeyID != "" || auth.AccountScope != "" {
+		t.Fatalf("clé de plan : %+v %v", auth, err)
 	}
 }
 
@@ -48,8 +48,8 @@ func TestVaultAccountAuthenticationEmpty(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := vaultAccountAuthentication(path, "https://injoignable.test", map[string]any{
-		"providerId": "account:zai-individual-coding-plan"})
+	_, err := vaultAccountAuthentication(path, "https://injoignable.test", authRequestParams{
+		ProviderID: "account:zai-individual-coding-plan"})
 	if !errors.Is(err, zcodevault.ErrNoPlanKey) || !errors.Is(err, zcodevault.ErrNoEntry) {
 		t.Fatalf("coffre vide : les deux absences doivent se voir, %v", err)
 	}

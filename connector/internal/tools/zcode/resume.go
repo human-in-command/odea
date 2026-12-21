@@ -115,7 +115,7 @@ func (z *ZCode) adoptEngine(folder string, ev *persistedEngine) bool {
 	z.lmu.Unlock()
 	for _, r := range deadOnes {
 		if r.Key != "" {
-			_, _ = c.Call(context.Background(), "session/close", map[string]any{"sessionId": r.Key})
+			_, _ = c.Call(context.Background(), "session/close", sessionIDParams{SessionID: r.Key})
 		}
 	}
 	if len(aliveList) == 0 {
@@ -279,8 +279,7 @@ func (z *ZCode) followAdoptedTurn(r *launchedConversation, mt *heldEngine, ch ch
 			key, liveEngine, len(ongoing))
 		return
 	}
-	payload := map[string]any{}
-	_ = json.Unmarshal([]byte(strings.TrimPrefix(verdict, "echec ")), &payload)
+	payload := json.RawMessage(strings.TrimPrefix(verdict, "echec "))
 	if first {
 		// its welcome instruction lived in the memory of the vanished connector: it is no
 		// longer anywhere to drop again — the conversation waits for a message, logged.

@@ -17,13 +17,13 @@ package zcode
 import (
 	"fmt"
 	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // CommandLine: a plausible ZCode process line, so that the
@@ -52,7 +52,14 @@ func (a trialWelcomeContext) Declare(sig contract.Signal, repo string) (any, err
 	if a.declared != nil {
 		*a.declared = append(*a.declared, sig)
 	}
-	return pyjson.O("session_id", 80, "code", "abc", "identity", pyjson.O("name", "d-zcode", "handle", "d-zcode@m")), nil
+	return apiv3.DeclareSessionResponse{
+		SessionID: 80,
+		Code:      "abc",
+		Identity: apiv3.DeclareSessionIdentity{
+			Name:   "d-zcode",
+			Handle: "d-zcode@m",
+		},
+	}, nil
 }
 func (a trialWelcomeContext) Do(method, path string, body any, _ time.Duration, _ int64) (any, error) {
 	// fails on a call the server contract would not understand.
@@ -63,9 +70,9 @@ func (a trialWelcomeContext) Do(method, path string, body any, _ time.Duration, 
 		*a.paths = append(*a.paths, path)
 	}
 	if strings.Contains(path, "/welcome") {
-		return pyjson.O("text", "fiche"), nil
+		return apiv3.SessionWelcomeResponse{Text: "fiche"}, nil
 	}
-	return pyjson.New(), nil
+	return struct{}{}, nil
 }
 func (trialWelcomeContext) IdentityLine(ident contract.WelcomeIdentity, sid int64, code, role string) string {
 	return fmt.Sprintf("identité %s (session %d)", ident.Name, sid)

@@ -10,7 +10,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 var turnNumber atomic.Int64
@@ -91,13 +90,8 @@ func (z *ZCode) TerminateCondition(i *contract.Installation) string {
 // `session_key`. The session is closed in its engine if it is still alive, the engine
 // cut if it no longer serves ("zero orphan" criterion).
 func (z *ZCode) Terminate(launched map[string]any) (string, error) {
-	job, key := "", ""
-	if v := launched["job"]; pyjson.Truthy(v) {
-		job = pyjson.Str(v)
-	}
-	if v := launched["session_key"]; pyjson.Truthy(v) {
-		key = pyjson.Str(v)
-	}
+	job, _ := launched["job"].(string)
+	key, _ := launched["session_key"].(string)
 	z.lmu.Lock()
 	r := z.launchedList[job]
 	if r == nil {

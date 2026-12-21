@@ -1,22 +1,58 @@
 package zcode
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
-
-	"odea/connector/internal/hooks"
-	"odea/connector/internal/pyjson"
 )
 
 const bin = "/home/alice/.odea/bin/odea"
 
-func load(t *testing.T, s string) *pyjson.Object {
+type zcodeTestConfig struct {
+	Model string              `json:"model,omitempty"`
+	Hooks *zcodeTestHooksRoot `json:"hooks,omitempty"`
+}
+
+type zcodeTestHooksRoot struct {
+	Enabled bool                            `json:"enabled"`
+	Events  map[string][]zcodeTestHookGroup `json:"events"`
+}
+
+type zcodeTestHookGroup struct {
+	Hooks []zcodeTestHookEntry `json:"hooks"`
+}
+
+type zcodeTestHookEntry struct {
+	Type    string `json:"type"`
+	Command string `json:"command"`
+	Enabled bool   `json:"enabled"`
+	Timeout int    `json:"timeout,omitempty"`
+}
+
+func setupZCodeConfig(t *testing.T, content string) (string, string) {
 	t.Helper()
-	v, err := pyjson.Load([]byte(s))
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir, path
+}
+
+func readZCodeConfig(t *testing.T, path string) (zcodeTestConfig, string) {
+	t.Helper()
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return pyjson.Obj(v)
+	var cfg zcodeTestConfig
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	return cfg, string(raw)
 }
 
 const zcodeSentinel = `{
@@ -31,54 +67,74 @@ const zcodeSentinel = `{
 
 // sameSettings: same settings, same groups in each event (the order of event KEYS
 // means nothing to the tool: an event emptied then put back comes back last).
-func sameSettings(t *testing.T, a, b *pyjson.Object) {
+func sameSettings(t *testing.T, a, b zcodeTestConfig) {
 	t.Helper()
-	ea, eb := pyjson.Obj(a.Get("hooks")), pyjson.Obj(b.Get("hooks"))
-	if ea.Len() != eb.Len() {
-		t.Fatalf("événements : %v / %v", ea.Keys(), eb.Keys())
+	if a.Model != b.Model {
+		t.Fatalf("model changed: %q != %q", a.Model, b.Model)
 	}
-	for _, k := range eb.Keys() {
-		if pyjson.Dumps(ea.Get(k), -1) != pyjson.Dumps(eb.Get(k), -1) {
-			t.Fatalf("%s : %s\n≠ %s", k, pyjson.Dumps(ea.Get(k), -1), pyjson.Dumps(eb.Get(k), -1))
+	if a.Hooks == nil || b.Hooks == nil {
+		if a.Hooks != b.Hooks {
+			t.Fatalf("hooks nil mismatch: %v / %v", a.Hooks, b.Hooks)
 		}
+		return
 	}
-	for _, k := range b.Keys() {
-		if k != "hooks" && pyjson.Dumps(a.Get(k), -1) != pyjson.Dumps(b.Get(k), -1) {
-			t.Fatalf("réglage %s changé", k)
+	if len(a.Hooks.Events) != len(b.Hooks.Events) {
+		t.Fatalf("events count: %d / %d", len(a.Hooks.Events), len(b.Hooks.Events))
+	}
+	for k, vb := range b.Hooks.Events {
+		va, ok := a.Hooks.Events[k]
+		if !ok || !reflect.DeepEqual(va, vb) {
+			t.Fatalf("%s : %+v != %+v", k, va, vb)
 		}
 	}
 }
 
 func TestZCodeMergeUnchecked(t *testing.T) {
-	r := load(t, zcodeSentinel)
-	origin := pyjson.Dumps(r, 2)
-	f := ZCodeFile("/x")
-	ev, _ := f.Events(r, false)
+	dir, path := setupZCodeConfig(t, zcodeSentinel)
+	backups := t.TempDir()
+	f := ZCodeFile(dir)
 	// ZCode unticked: nothing to install, nothing changed.
-	if err := hooks.Merge(ev, nil, zcodeEntry); err != nil || pyjson.Dumps(r, 2) != origin {
-		t.Fatalf("décoché : %v %s", err, pyjson.Dumps(r, 2))
+	if _, err := f.InstallHooks(nil, backups); err != nil {
+		t.Fatalf("unchecked: %v", err)
+	}
+	_, afterUnchecked := readZCodeConfig(t, path)
+	if afterUnchecked != zcodeSentinel {
+		t.Fatalf("unchecked modified config: %s", afterUnchecked)
 	}
 	// Ticked: three events, enabled and timeout set; the other hook kept.
-	hooks.Merge(ev, ZCodeHooks(bin), zcodeEntry)
+	if _, err := f.InstallHooks(ZCodeHooks(bin), backups); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := readZCodeConfig(t, path)
 	for _, e := range []string{"SessionStart", "UserPromptSubmit"} {
-		g := pyjson.List(ev.Get(e))
-		if len(g) != 1 || !strings.Contains(pyjson.Dumps(g, -1), `"enabled": true`) {
-			t.Fatalf("%s : %s", e, pyjson.Dumps(g, -1))
+		g := cfg.Hooks.Events[e]
+		if len(g) != 1 || len(g[0].Hooks) != 1 || !g[0].Hooks[0].Enabled {
+			t.Fatalf("%s : %+v", e, g)
 		}
 	}
-	if g := pyjson.Dumps(ev.Get("Stop"), -1); !strings.Contains(g, "autre-hook") || !strings.Contains(g, "shim zcode stop") {
-		t.Fatalf("Stop : %s", g)
+	stopJSON, _ := json.Marshal(cfg.Hooks.Events["Stop"])
+	if !strings.Contains(string(stopJSON), "autre-hook") || !strings.Contains(string(stopJSON), "shim zcode stop") {
+		t.Fatalf("Stop : %s", string(stopJSON))
 	}
 	// Removed: the original.
-	hooks.Merge(ev, nil, zcodeEntry)
-	sameSettings(t, pyjson.Obj(r.Get("hooks")), pyjson.Obj(load(t, origin).Get("hooks")))
+	if _, err := f.InstallHooks(nil, backups); err != nil {
+		t.Fatal(err)
+	}
+	finalCfg, _ := readZCodeConfig(t, path)
+	var origCfg zcodeTestConfig
+	if err := json.Unmarshal([]byte(zcodeSentinel), &origCfg); err != nil {
+		t.Fatal(err)
+	}
+	sameSettings(t, finalCfg, origCfg)
 }
 
 func TestMergeCreatesZCodeHooks(t *testing.T) {
-	r := load(t, `{"model": "x"}`)
-	ev, _ := ZCodeFile("/x").Events(r, true)
-	hooks.Merge(ev, ZCodeHooks(bin), zcodeEntry)
-	if pyjson.Obj(r.Get("hooks")).Get("enabled") != true || pyjson.Obj(pyjson.Obj(r.Get("hooks")).Get("events")).Len() != 3 {
-		t.Fatalf("%s", pyjson.Dumps(r, -1))
+	dir, path := setupZCodeConfig(t, `{"model": "x"}`)
+	if _, err := ZCodeFile(dir).InstallHooks(ZCodeHooks(bin), t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	cfg, raw := readZCodeConfig(t, path)
+	if cfg.Hooks == nil || !cfg.Hooks.Enabled || len(cfg.Hooks.Events) != 3 {
+		t.Fatalf("%s", raw)
 	}
 }

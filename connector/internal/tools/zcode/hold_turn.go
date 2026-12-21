@@ -1,6 +1,7 @@
 package zcode
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,13 @@ func (z *ZCode) sendHold(r *launchedConversation, text string) error {
 	return mt.send(r.Key, text)
 }
 
+type emptyTurnErrorPayload struct {
+	Error struct {
+		Message   string `json:"message"`
+		Retryable bool   `json:"retryable"`
+	} `json:"error"`
+}
+
 // follow: route the turn ends to their senders.
 func (mt *heldEngine) follow() {
 	for ev := range mt.m.Events() {
@@ -32,8 +40,11 @@ func (mt *heldEngine) follow() {
 		if ev.Type == "turn.failed" {
 			// the payload of the failed turn often carries the cause (the exhausted plan): it
 			// follows the verdict.
-			b, _ := json.Marshal(ev.Payload)
-			verdict = "echec " + string(b)
+			if len(ev.Payload) > 0 {
+				verdict = "echec " + string(ev.Payload)
+			} else {
+				verdict = "echec {}"
+			}
 		}
 		if ev.Type == "turn.completed" && emptyTurn(ev.Payload) {
 			// The engine reported a clean end, but nothing was produced: no
@@ -48,41 +59,51 @@ func (mt *heldEngine) follow() {
 				Message:     msg,
 				Details:     map[string]any{"event": ev.Type},
 			})
-			b, _ := json.Marshal(map[string]any{"error": map[string]any{
-				"message":   msg,
-				"retryable": true}})
+			var p emptyTurnErrorPayload
+			p.Error.Message = msg
+			p.Error.Retryable = true
+			b, _ := json.Marshal(p)
 			verdict = "echec " + string(b)
 		}
 		mt.resolve(ev.SessionID, verdict)
 	}
 }
 
+type presentRawField struct {
+	Present bool
+	Raw     json.RawMessage
+}
+
+func (f *presentRawField) UnmarshalJSON(b []byte) error {
+	f.Present = true
+	f.Raw = append([]byte(nil), b...)
+	return nil
+}
+
+type turnCompletedPayload struct {
+	Response   presentRawField `json:"response"`
+	TokenCount *float64        `json:"tokenCount"`
+}
+
 // emptyTurn: does a turn.completed payload describe a turn that produced nothing?
 // Only an explicit empty "response" with a zero or missing "tokenCount" counts; a
 // payload without a "response" field says nothing and is never judged empty, and a
 // turn that consumed tokens (tool calls only, for instance) did work.
-func emptyTurn(payload map[string]any) bool {
-	resp, ok := payload["response"]
-	if !ok {
+func emptyTurn(raw json.RawMessage) bool {
+	if len(raw) == 0 {
 		return false
 	}
-	if s, isStr := resp.(string); resp != nil && (!isStr || strings.TrimSpace(s) != "") {
+	var p turnCompletedPayload
+	if json.Unmarshal(raw, &p) != nil || !p.Response.Present {
 		return false
 	}
-	switch n := payload["tokenCount"].(type) {
-	case nil:
-		return true
-	case float64:
-		return n == 0
-	case int:
-		return n == 0
-	case int64:
-		return n == 0
-	case json.Number:
-		f, err := n.Float64()
-		return err == nil && f == 0
+	if string(bytes.TrimSpace(p.Response.Raw)) != "null" {
+		var s string
+		if json.Unmarshal(p.Response.Raw, &s) != nil || strings.TrimSpace(s) != "" {
+			return false
+		}
 	}
-	return false
+	return p.TokenCount == nil || *p.TokenCount == 0
 }
 
 // send: a turn through the live engine, its end awaited by event. The watcher is
@@ -100,6 +121,11 @@ func (mt *heldEngine) send(session, text string) error {
 	return wait()
 }
 
+type sessionSendParams struct {
+	SessionID string `json:"sessionId"`
+	Content   string `json:"content"`
+}
+
 // setTurn: the turn set in the engine (watcher then session/send); returns what is
 // needed to wait for its end. The spawn only waits for the send to be accepted — the
 // end of the first turn (10 to 40 min) is awaited in the background, the action is
@@ -110,8 +136,8 @@ func (mt *heldEngine) setTurn(session, text string) (func() error, error) {
 	mt.mu.Lock()
 	mt.ends[session] = ch
 	mt.mu.Unlock()
-	if _, err := mt.m.Call(context.Background(), "session/send", map[string]any{
-		"sessionId": session, "content": text}); err != nil {
+	if _, err := mt.m.Call(context.Background(), "session/send", sessionSendParams{
+		SessionID: session, Content: text}); err != nil {
 		mt.mu.Lock()
 		delete(mt.ends, session)
 		mt.mu.Unlock()
@@ -122,8 +148,7 @@ func (mt *heldEngine) setTurn(session, text string) (func() error, error) {
 			select {
 			case v := <-ch:
 				if v != "ok" {
-					payload := map[string]any{}
-					_ = json.Unmarshal([]byte(strings.TrimPrefix(v, "echec ")), &payload)
+					payload := json.RawMessage(strings.TrimPrefix(v, "echec "))
 					return &errTurn{payload: payload,
 						stderr: newFrom(before, mt.m.LastError())}
 				}

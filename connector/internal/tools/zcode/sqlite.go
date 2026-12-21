@@ -21,7 +21,6 @@ import (
 	_ "modernc.org/sqlite" // the "sqlite" driver, pure Go
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // baseURI: the `file:` URI of the database, independent of the OS running it —
@@ -188,18 +187,20 @@ func readMetric(uri, sessionID string) (*Metric, error) {
 	if err != nil && err != sql.ErrNoRows {
 		return nil, err
 	}
-	if err == nil && pyjson.Truthy(column(model)) {
-		out.Model = pyjson.Str(column(model))
-		if pyjson.Truthy(column(entry)) {
-			out.Context, _ = integer(entry)
-		}
-		out.WithContext = true
-		nothing = false
-		if v, ok := text(variant); ok {
-			out.Reasoning = v
-		}
-		if n, ok := integer(start); ok && n > 0 {
-			out.At = ISODate(intToInstant(n))
+	if err == nil {
+		if modelStr, ok := text(model); ok && modelStr != "" {
+			out.Model = modelStr
+			if ctx, ok := integer(entry); ok && ctx != 0 {
+				out.Context = ctx
+			}
+			out.WithContext = true
+			nothing = false
+			if v, ok := text(variant); ok {
+				out.Reasoning = v
+			}
+			if n, ok := integer(start); ok && n > 0 {
+				out.At = ISODate(intToInstant(n))
+			}
 		}
 	}
 	// the turn state from the last message, more than from turn_usage.
@@ -315,19 +316,6 @@ func readTokens(db *sql.DB, sessionID string) (*contract.Tokens, error) {
 	t.CacheRead, _ = integer(read)
 	t.CacheWrite, _ = integer(written)
 	return t, nil
-}
-
-// column: a column value as a "Python" value for truthiness.
-func column(v any) any {
-	switch x := v.(type) {
-	case []byte:
-		return string(x)
-	case int64:
-		return x
-	case float64:
-		return x
-	}
-	return v
 }
 
 // intToInstant: an integer timestamp of the database, in milliseconds — or in

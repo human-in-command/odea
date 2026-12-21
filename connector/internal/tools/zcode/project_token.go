@@ -259,37 +259,44 @@ func locateProject(origin, login string) (projectLocation, error) {
 		}
 		return projectLocation{}, err
 	}
-	object, err := dataObject(data, "getCustomerInfo")
-	if err != nil {
-		return projectLocation{}, err
+	type customerInfoData struct {
+		Organizations []struct {
+			OrganizationID   string `json:"organizationId"`
+			OrganizationName string `json:"organizationName"`
+			Projects         []struct {
+				ProjectID   string `json:"projectId"`
+				ProjectName string `json:"projectName"`
+			} `json:"projects"`
+		} `json:"organizations"`
 	}
-	orgs, _ := object["organizations"].([]any)
-	var org, project map[string]any
-	for _, o := range orgs {
-		m, _ := o.(map[string]any)
-		if m == nil {
-			continue
-		}
-		if org == nil || strings.Contains(textOf(m["organizationName"]), "默认机构") {
-			org = m
+
+	var info customerInfoData
+	if json.Unmarshal(data, &info) != nil {
+		return projectLocation{}, errors.New("getCustomerInfo exchange: unexpected data")
+	}
+	orgIdx := -1
+	for i, o := range info.Organizations {
+		if orgIdx < 0 || strings.Contains(strings.TrimSpace(o.OrganizationName), "默认机构") {
+			orgIdx = i
 		}
 	}
-	if org == nil {
+	if orgIdx < 0 {
 		return projectLocation{}, errors.New("project_token_project_unavailable (no organization)")
 	}
-	for _, p := range listOf(org["projects"]) {
-		m, _ := p.(map[string]any)
-		if m == nil {
-			continue
-		}
-		if project == nil || strings.Contains(textOf(m["projectName"]), "默认项目") {
-			project = m
+	org := info.Organizations[orgIdx]
+	projIdx := -1
+	for i, p := range org.Projects {
+		if projIdx < 0 || strings.Contains(strings.TrimSpace(p.ProjectName), "默认项目") {
+			projIdx = i
 		}
 	}
-	if project == nil {
+	if projIdx < 0 {
 		return projectLocation{}, errors.New("project_token_project_unavailable (no project)")
 	}
-	loc := projectLocation{Organization: textOf(org["organizationId"]), Project: textOf(project["projectId"])}
+	loc := projectLocation{
+		Organization: strings.TrimSpace(org.OrganizationID),
+		Project:      strings.TrimSpace(org.Projects[projIdx].ProjectID),
+	}
 	if loc.Organization == "" || loc.Project == "" {
 		return projectLocation{}, errors.New("project_token_project_unavailable (identifiants absents)")
 	}
@@ -311,20 +318,25 @@ func projectAPIKey(origin, login string, loc projectLocation) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	list, err := dataListe(data, "api_keys")
-	if err != nil {
-		return "", err
+	var list []struct {
+		Name   string `json:"name"`
+		APIKey string `json:"apiKey"`
+	}
+	if json.Unmarshal(data, &list) != nil {
+		return "", errors.New("api_keys exchange: unexpected data")
 	}
 	for _, k := range list {
-		m, _ := k.(map[string]any)
-		if m != nil && textOf(m["name"]) == projectKeyName {
-			if id := textOf(m["apiKey"]); id != "" {
+		if strings.TrimSpace(k.Name) == projectKeyName {
+			if id := strings.TrimSpace(k.APIKey); id != "" {
 				return id, nil
 			}
 		}
 	}
 	status, raw, err = api.Request("POST", path,
-		jsonBody(map[string]any{"name": projectKeyName, "usageScene": 1}),
+		jsonBody(struct {
+			Name       string `json:"name"`
+			UsageScene int    `json:"usageScene"`
+		}{Name: projectKeyName, UsageScene: 1}),
 		headers, exchangeTimeout, nil)
 	if err != nil {
 		return "", errors.New("api_keys (create) exchange: API unreachable")
@@ -333,11 +345,13 @@ func projectAPIKey(origin, login string, loc projectLocation) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	object, err := dataObject(data, "api_keys (create)")
-	if err != nil {
-		return "", err
+	var created struct {
+		APIKey string `json:"apiKey"`
 	}
-	if id := textOf(object["apiKey"]); id != "" {
+	if json.Unmarshal(data, &created) != nil {
+		return "", errors.New("api_keys (create) exchange: unexpected data")
+	}
+	if id := strings.TrimSpace(created.APIKey); id != "" {
 		return id, nil
 	}
 	return "", errors.New("api_keys exchange: key without identifier")
@@ -358,25 +372,30 @@ func projectAccessToken(origin, login string, loc projectLocation) (projectToken
 	if err != nil {
 		return projectToken{}, err
 	}
-	object, err := dataObject(data, "access_tokens")
-	if err != nil {
-		return projectToken{}, err
+	var obj struct {
+		Enable      *bool   `json:"enable"`
+		AccessToken string  `json:"accessToken"`
+		ExpiresIn   float64 `json:"expiresIn"`
+		ExpiresAt   float64 `json:"expiresAt"`
 	}
-	if active, ok := object["enable"].(bool); ok && !active {
+	if json.Unmarshal(data, &obj) != nil {
+		return projectToken{}, errors.New("access_tokens exchange: unexpected data")
+	}
+	if obj.Enable != nil && !*obj.Enable {
 		return projectToken{}, errors.New("project_token_disabled")
 	}
-	token := textOf(object["accessToken"])
+	token := strings.TrimSpace(obj.AccessToken)
 	if token == "" {
 		return projectToken{}, errors.New("access_tokens exchange: missing token")
 	}
 	// the bound: the shorter of expiresIn and expiresAt; nothing known: the margin
 	// alone (after subtraction, the token is not cached).
 	bound := time.Time{}
-	if n, ok := numberOf(object["expiresIn"]); ok && n > 0 {
-		bound = time.Now().Add(time.Duration(n * float64(time.Second)))
+	if obj.ExpiresIn > 0 {
+		bound = time.Now().Add(time.Duration(obj.ExpiresIn * float64(time.Second)))
 	}
-	if ea, ok := numberOf(object["expiresAt"]); ok && ea > 0 {
-		if f := time.Unix(int64(ea), 0); bound.IsZero() || f.Before(bound) {
+	if obj.ExpiresAt > 0 {
+		if f := time.Unix(int64(obj.ExpiresAt), 0); bound.IsZero() || f.Before(bound) {
 			bound = f
 		}
 	}
@@ -415,23 +434,6 @@ func bizEnvelope(status int, raw []byte, step string) (json.RawMessage, error) {
 	return resp.Data, nil
 }
 
-// dataObject / dataListe: the envelope's data, according to its shape.
-func dataObject(raw json.RawMessage, step string) (map[string]any, error) {
-	var m map[string]any
-	if json.Unmarshal(raw, &m) != nil || m == nil {
-		return nil, fmt.Errorf("%s exchange: unexpected data", step)
-	}
-	return m, nil
-}
-
-func dataListe(raw json.RawMessage, step string) ([]any, error) {
-	var l []any
-	if json.Unmarshal(raw, &l) != nil {
-		return nil, fmt.Errorf("%s exchange: unexpected data", step)
-	}
-	return l, nil
-}
-
 // jsonBody: a serialized request body (marshal errors of a map of texts do not
 // happen; the null reader is then enough).
 func jsonBody(v any) io.Reader {
@@ -442,19 +444,19 @@ func jsonBody(v any) io.Reader {
 	return bytes.NewReader(b)
 }
 
-func textOf(v any) string {
-	s, _ := v.(string)
-	return strings.TrimSpace(s)
+type authRequestParams struct {
+	ProviderID                      string `json:"providerId"`
+	ExpectedAccountScope            string `json:"expectedAccountScope"`
+	RejectedProjectTokenFingerprint string `json:"rejectedProjectTokenFingerprint"`
+	AccountAccess                   *struct {
+		AccountType string `json:"accountType"`
+	} `json:"accountAccess"`
 }
 
-func numberOf(v any) (float64, bool) {
-	n, ok := v.(float64)
-	return n, ok
-}
-
-func listOf(v any) []any {
-	l, _ := v.([]any)
-	return l
+type authResponse struct {
+	APIKey       string `json:"apiKey,omitempty"`
+	APIKeyID     string `json:"apiKeyId,omitempty"`
+	AccountScope string `json:"accountScope,omitempty"`
 }
 
 // -- The callback: which form of authentication? ---------------------------------
@@ -463,16 +465,16 @@ func listOf(v any) []any {
 // callback — the vault's plan key when it exists (0.16.x engines, and an accepted
 // form of 0.17.0), otherwise the OAuth exchange of the 0.17.0 vault. No secret goes
 // up: an error is in a few words.
-func accountAuthentication(params map[string]any) (map[string]any, error) {
+func accountAuthentication(params authRequestParams) (authResponse, error) {
 	return vaultAccountAuthentication(defaultVault(), zaiOrigin, params)
 }
 
 // vaultAccountAuthentication: the same, with the vault path and the API origin
 // injected for tests.
-func vaultAccountAuthentication(path, origin string, params map[string]any) (map[string]any, error) {
+func vaultAccountAuthentication(path, origin string, params authRequestParams) (authResponse, error) {
 	key, errKey := zcodevault.AccountKey(path)
 	if errKey == nil && key != "" {
-		return map[string]any{"apiKey": key}, nil
+		return authResponse{APIKey: key}, nil
 	}
 	auth, errOAuth := oauthAuthentication(path, origin, params)
 	if errOAuth == nil {
@@ -483,11 +485,11 @@ func vaultAccountAuthentication(path, origin string, params map[string]any) (map
 	// (errors.Is).
 	switch {
 	case errors.Is(errKey, zcodevault.ErrNoPlanKey) && errors.Is(errOAuth, zcodevault.ErrNoEntry):
-		return nil, fmt.Errorf("no Z.ai plan key or OAuth entry in vault (%w; %w)", errKey, errOAuth)
+		return authResponse{}, fmt.Errorf("no Z.ai plan key or OAuth entry in vault (%w; %w)", errKey, errOAuth)
 	case errors.Is(errKey, zcodevault.ErrNoPlanKey):
-		return nil, errOAuth
+		return authResponse{}, errOAuth
 	default:
-		return nil, fmt.Errorf("unreadable plan key (%v); OAuth: %v", errKey, errOAuth)
+		return authResponse{}, fmt.Errorf("unreadable plan key (%w); OAuth: %w", errKey, errOAuth)
 	}
 }
 
@@ -496,40 +498,40 @@ func vaultAccountAuthentication(path, origin string, params map[string]any) (map
 // accountScope (required for the resume after a 401). Refusals expected by the
 // engine (CLI reference `_ui`): an expectedAccountScope that differs from ours, or
 // a rejected fingerprint without expectedAccountScope.
-func oauthAuthentication(path, origin string, params map[string]any) (map[string]any, error) {
-	pid := textOf(params["providerId"])
+func oauthAuthentication(path, origin string, params authRequestParams) (authResponse, error) {
+	pid := strings.TrimSpace(params.ProviderID)
 	if pid == "" {
-		return nil, errors.New("callback without providerId")
+		return authResponse{}, errors.New("callback without providerId")
 	}
 	accountType := string(familyOf(pid))
-	if aa, ok := params["accountAccess"].(map[string]any); ok {
-		if t := textOf(aa["accountType"]); t != "" {
+	if params.AccountAccess != nil {
+		if t := strings.TrimSpace(params.AccountAccess.AccountType); t != "" {
 			accountType = t
 		}
 	}
 	access, err := zcodevault.Entry(path, familyOf(pid).entreeAccessToken())
 	if err != nil {
-		return nil, err
+		return authResponse{}, err
 	}
 	identity, err := zcodevault.OAuthIdentity(path, pid)
 	if err != nil {
-		return nil, err
+		return authResponse{}, err
 	}
-	if access = textOf(access); access == "" {
-		return nil, errors.New("empty access_token in vault")
+	if access = strings.TrimSpace(access); access == "" {
+		return authResponse{}, errors.New("empty access_token in vault")
 	}
-	if identity = textOf(identity); identity == "" {
-		return nil, errors.New("empty account identity in vault")
+	if identity = strings.TrimSpace(identity); identity == "" {
+		return authResponse{}, errors.New("empty account identity in vault")
 	}
 	scope := accountScope(pid, accountType, identity, access)
-	esp, _ := params["expectedAccountScope"].(string)
-	rejection, _ := params["rejectedProjectTokenFingerprint"].(string)
+	esp := params.ExpectedAccountScope
+	rejection := params.RejectedProjectTokenFingerprint
 	if (esp != "" && esp != scope) || (rejection != "" && esp == "") {
-		return nil, errors.New("project_token_scope_invalidated")
+		return authResponse{}, errors.New("project_token_scope_invalidated")
 	}
 	jp, err := exchangeProjectToken(origin, access, rejection)
 	if err != nil {
-		return nil, err
+		return authResponse{}, err
 	}
-	return map[string]any{"apiKey": jp.Token, "apiKeyId": jp.ApiKeyId, "accountScope": scope}, nil
+	return authResponse{APIKey: jp.Token, APIKeyID: jp.ApiKeyId, AccountScope: scope}, nil
 }

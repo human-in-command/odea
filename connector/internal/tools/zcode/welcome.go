@@ -16,6 +16,7 @@ package zcode
 // welcome sheet carries the rules.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,7 +29,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -140,7 +140,7 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	// welcome sheet alone if the whole exceeds ZCode's ceiling. The connector's
 	// identity line only precedes what is not a welcome sheet (refusal, resume); the
 	// welcome sheet carries the server's.
-	before := unsetRoles(a, dec.ignored, dec.raw, sid)
+	before := unsetRoles(a, dec.ignored, sid)
 	var sheet string
 	received := false
 	switch source {
@@ -164,7 +164,7 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 		sheet = fmt.Sprintf("Resumed (%s) — welcome sheet omitted (served at startup "+
 			"only): GET /api/v3/sessions/%d/welcome.", source, sid)
 	}
-	identity := a.IdentityLine(zcodeWelcomeIdentity(ident.Get, name), sid, code, role)
+	identity := a.IdentityLine(ident, sid, code, role)
 	if !received {
 		before = append([]string{identity}, before...)
 	}
@@ -220,70 +220,172 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	return contract.RenderedWelcome{Code: 0, Output: output, SessionID: sid, WithSessionID: true, Served: served, Short: short}
 }
 
-func zcodeWelcomeIdentity(get func(string) any, name string) contract.WelcomeIdentity {
-	str := func(k string) string { v, _ := get(k).(string); return v }
-	return contract.WelcomeIdentity{
-		Machine:   str("machine"),
-		Repo:      str("repo"),
-		AgentType: str("agent_type"),
-		Handle:    str("handle"),
-		Name:      name,
-	}
-}
-
 type decodedZCodeDeclare struct {
 	sid     int64
 	ok      bool
 	code    string
 	role    string
 	name    string
-	ident   *pyjson.Object
-	ignored *[]apiv3.SessionIgnoredField
-	raw     *pyjson.Object
+	ident   contract.WelcomeIdentity
+	ignored []apiv3.SessionIgnoredField
 }
 
-// textField reads a text of a loosely typed response: empty when absent.
-func textField(o *pyjson.Object, key string) string {
-	return pyjson.Str(pyjson.Or(o.Get(key), ""))
+type flexString string
+
+func (f *flexString) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	if len(b) == 0 || string(b) == "null" {
+		*f = ""
+		return nil
+	}
+	var s string
+	if json.Unmarshal(b, &s) == nil {
+		*f = flexString(s)
+		return nil
+	}
+	*f = flexString(b)
+	return nil
+}
+
+type fallbackDeclare struct {
+	SessionID int64      `json:"session_id"`
+	Code      flexString `json:"code"`
+	Role      flexString `json:"role"`
+	Identity  struct {
+		Machine   flexString `json:"machine"`
+		Repo      flexString `json:"repo"`
+		AgentType flexString `json:"agent_type"`
+		Handle    flexString `json:"handle"`
+		Name      flexString `json:"name"`
+	} `json:"identity"`
+	Ignored []struct {
+		Field     flexString `json:"field"`
+		Announced flexString `json:"announced"`
+		HeldBy    *struct {
+			SessionID int64      `json:"session_id"`
+			Role      flexString `json:"role"`
+		} `json:"held_by"`
+	} `json:"ignored"`
+}
+
+func marshalAnyJSON(r any) ([]byte, bool) {
+	if r == nil {
+		return nil, false
+	}
+	switch v := r.(type) {
+	case json.RawMessage:
+		return v, len(v) > 0
+	case []byte:
+		return v, len(v) > 0
+	}
+	b, err := json.Marshal(r)
+	return b, err == nil
+}
+
+func decodedFromDeclareResp(resp apiv3.DeclareSessionResponse) decodedZCodeDeclare {
+	var ignored []apiv3.SessionIgnoredField
+	if resp.Ignored != nil {
+		ignored = *resp.Ignored
+	}
+	return decodedZCodeDeclare{
+		sid:  resp.SessionID,
+		ok:   resp.SessionID > 0,
+		code: resp.Code,
+		role: resp.Role,
+		name: resp.Identity.Name,
+		ident: contract.WelcomeIdentity{
+			Machine:   resp.Identity.Machine,
+			Repo:      resp.Identity.Repo,
+			AgentType: resp.Identity.AgentType,
+			Handle:    resp.Identity.Handle,
+			Name:      resp.Identity.Name,
+		},
+		ignored: ignored,
+	}
 }
 
 func decodeDeclareSession(r any) decodedZCodeDeclare {
-	ro := pyjson.Obj(r)
-	ident := pyjson.Obj(pyjson.Or(ro.Get("identity"), pyjson.New()))
-	if r != nil {
-		var resp apiv3.DeclareSessionResponse
-		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil && resp.SessionID > 0 {
-			return decodedZCodeDeclare{
-				sid:     resp.SessionID,
-				ok:      true,
-				code:    resp.Code,
-				role:    resp.Role,
-				name:    resp.Identity.Name,
-				ident:   ident,
-				ignored: resp.Ignored,
+	switch v := r.(type) {
+	case nil:
+		return decodedZCodeDeclare{}
+	case apiv3.DeclareSessionResponse:
+		return decodedFromDeclareResp(v)
+	case *apiv3.DeclareSessionResponse:
+		if v == nil {
+			return decodedZCodeDeclare{}
+		}
+		return decodedFromDeclareResp(*v)
+	}
+	b, ok := marshalAnyJSON(r)
+	if !ok {
+		return decodedZCodeDeclare{}
+	}
+	var resp apiv3.DeclareSessionResponse
+	if json.Unmarshal(b, &resp) == nil && resp.SessionID > 0 {
+		return decodedFromDeclareResp(resp)
+	}
+	var fb fallbackDeclare
+	if json.Unmarshal(b, &fb) != nil || fb.SessionID <= 0 {
+		return decodedZCodeDeclare{}
+	}
+	ignored := make([]apiv3.SessionIgnoredField, 0, len(fb.Ignored))
+	for _, ig := range fb.Ignored {
+		item := apiv3.SessionIgnoredField{
+			Field:     string(ig.Field),
+			Announced: string(ig.Announced),
+		}
+		if ig.HeldBy != nil {
+			item.HeldBy = &apiv3.RoleHolderSummary{
+				SessionID: ig.HeldBy.SessionID,
+				Role:      string(ig.HeldBy.Role),
 			}
 		}
+		ignored = append(ignored, item)
 	}
-	sid, ok := pyjson.Int(ro.Get("session_id"))
 	return decodedZCodeDeclare{
-		sid:   sid,
-		ok:    ok,
-		code:  textField(ro, "code"),
-		role:  textField(ro, "role"),
-		name:  textField(ident, "name"),
-		ident: ident,
-		raw:   ro,
+		sid:  fb.SessionID,
+		ok:   true,
+		code: string(fb.Code),
+		role: string(fb.Role),
+		name: string(fb.Identity.Name),
+		ident: contract.WelcomeIdentity{
+			Machine:   string(fb.Identity.Machine),
+			Repo:      string(fb.Identity.Repo),
+			AgentType: string(fb.Identity.AgentType),
+			Handle:    string(fb.Identity.Handle),
+			Name:      string(fb.Identity.Name),
+		},
+		ignored: ignored,
 	}
 }
 
 func decodeWelcomeText(r any) string {
-	if r != nil {
-		var resp apiv3.SessionWelcomeResponse
-		if json.Unmarshal([]byte(pyjson.Dumps(r, -1)), &resp) == nil {
-			return strings.TrimRight(resp.Text, "\n")
+	switch v := r.(type) {
+	case nil:
+		return ""
+	case apiv3.SessionWelcomeResponse:
+		return strings.TrimRight(v.Text, "\n")
+	case *apiv3.SessionWelcomeResponse:
+		if v == nil {
+			return ""
 		}
+		return strings.TrimRight(v.Text, "\n")
 	}
-	return strings.TrimRight(textField(pyjson.Obj(r), "text"), "\n")
+	b, ok := marshalAnyJSON(r)
+	if !ok {
+		return ""
+	}
+	var resp apiv3.SessionWelcomeResponse
+	if json.Unmarshal(b, &resp) == nil {
+		return strings.TrimRight(resp.Text, "\n")
+	}
+	var fb struct {
+		Text flexString `json:"text"`
+	}
+	if json.Unmarshal(b, &fb) == nil {
+		return strings.TrimRight(string(fb.Text), "\n")
+	}
+	return ""
 }
 
 // unsetRoles: the roles announced at declaration that the server did not set
@@ -311,36 +413,20 @@ func formatUnsetRoleLine(a contract.WelcomeContext, sid int64, notice, holderRol
 		fmt.Sprintf("becomes free: PATCH /api/v3/sessions/%d with {\"role\": \"…\"}.", sid)
 }
 
-func unsetRoles(a contract.WelcomeContext, ignored *[]apiv3.SessionIgnoredField, ro *pyjson.Object, sid int64) []string {
+func unsetRoles(a contract.WelcomeContext, ignored []apiv3.SessionIgnoredField, sid int64) []string {
 	var lines []string
-	if ignored != nil {
-		for _, ig := range *ignored {
-			if ig.Field != "role" {
-				continue
-			}
-			var holderSID int64
-			var holderRole string
-			hasHolder := ig.HeldBy != nil && ig.HeldBy.SessionID > 0
-			if hasHolder {
-				holderSID = ig.HeldBy.SessionID
-				holderRole = ig.HeldBy.Role
-			}
-			lines = append(lines, formatUnsetRoleLine(a, sid, ig.Announced, holderRole, holderSID, hasHolder))
-		}
-		return lines
-	}
-	for _, x := range pyjson.List(ro.Get("ignored")) {
-		o := pyjson.Obj(x)
-		if o == nil || pyjson.Str(o.Get("field")) != "role" {
+	for _, ig := range ignored {
+		if ig.Field != "role" {
 			continue
 		}
-		h := pyjson.Obj(o.Get("held_by"))
 		var holderSID int64
-		hasHolder := false
-		if h != nil {
-			holderSID, hasHolder = pyjson.Int(h.Get("session_id"))
+		var holderRole string
+		hasHolder := ig.HeldBy != nil && ig.HeldBy.SessionID > 0
+		if hasHolder {
+			holderSID = ig.HeldBy.SessionID
+			holderRole = ig.HeldBy.Role
 		}
-		lines = append(lines, formatUnsetRoleLine(a, sid, pyjson.Str(o.Get("announced")), pyjson.Str(h.Get("role")), holderSID, hasHolder))
+		lines = append(lines, formatUnsetRoleLine(a, sid, ig.Announced, holderRole, holderSID, hasHolder))
 	}
 	return lines
 }

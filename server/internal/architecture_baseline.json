@@ -24,7 +24,7 @@
     "server/internal/app/worker_service.go": 0
   },
   "app_ports_assertions_total": 0,
-  "connector_pyjson_total": 1502,
+  "connector_pyjson_total": 1455,
   "connector_pyjson_uses": {
     "connector/cmd/odea/connector.go": 0,
     "connector/cmd/odea/connector_service.go": 21,
@@ -151,13 +151,7 @@
     "connector/internal/tools/turnspine/flow.go": 1,
     "connector/internal/tools/turnspine/queue.go": 4,
     "connector/internal/tools/vibe/agent_end.go": 1,
-    "connector/internal/tools/zcode/delivery.go": 5,
     "connector/internal/tools/zcode/hooks.go": 7,
-    "connector/internal/tools/zcode/shim.go": 13,
-    "connector/internal/tools/zcode/sqlite.go": 3,
-    "connector/internal/tools/zcode/turns.go": 4,
-    "connector/internal/tools/zcode/watch.go": 1,
-    "connector/internal/tools/zcode/welcome.go": 21,
     "connector/internal/v3fake/v3fake.go": 9
   },
   "connector_untyped_maps": {
@@ -258,24 +252,11 @@
     "connector/internal/tools/turnspine/queue.go": 1,
     "connector/internal/tools/vibe/agent_end.go": 1,
     "connector/internal/tools/zcode/delivery.go": 1,
-    "connector/internal/tools/zcode/hold.go": 13,
-    "connector/internal/tools/zcode/hold_failure.go": 4,
-    "connector/internal/tools/zcode/hold_resume.go": 1,
-    "connector/internal/tools/zcode/hold_turn.go": 6,
-    "connector/internal/tools/zcode/models.go": 2,
-    "connector/internal/tools/zcode/project_token.go": 16,
-    "connector/internal/tools/zcode/push.go": 8,
-    "connector/internal/tools/zcode/reasoning.go": 9,
-    "connector/internal/tools/zcode/resume.go": 2,
-    "connector/internal/tools/zcode/sentinel.go": 34,
-    "connector/internal/tools/zcode/sentinel_start.go": 2,
-    "connector/internal/tools/zcode/shim.go": 5,
+    "connector/internal/tools/zcode/hold_turn.go": 1,
     "connector/internal/tools/zcode/turns.go": 1,
-    "connector/internal/tools/zcode/watch.go": 5,
-    "connector/internal/v3fake/v3fake.go": 9,
-    "connector/internal/zcodevault/completion.go": 3
+    "connector/internal/v3fake/v3fake.go": 9
   },
-  "connector_untyped_maps_total": 382,
+  "connector_untyped_maps_total": 273,
   "flat_app_files": 169,
   "flat_httpapi_files": 216,
   "flat_ports_files": 80,
@@ -291,7 +272,6 @@
     "connector/internal/providers/zai.go": 0,
     "connector/internal/tools/cursor/activity.go": 1,
     "connector/internal/tools/zcode/oauth.go": 1,
-    "connector/internal/tools/zcode/project_token.go": 1,
     "connector/internal/tools/zcode/sentinel.go": 1,
     "connector/internal/tools/zcode/sqlite.go": 1,
     "connector/internal/update/update.go": 1,
@@ -306,7 +286,7 @@
     "server/internal/adapters/httpapi/machines/handlers_machines.go": 1,
     "server/internal/domain/content_validation.go": 2
   },
-  "french_identifiers_total": 33,
+  "french_identifiers_total": 32,
   "httpapi_sql_calls": {
     "server/internal/adapters/httpapi/attachment_archive.go": 0,
     "server/internal/adapters/httpapi/block_patch.go": 0,
