@@ -847,60 +847,6 @@ func (r *turnFailureSessions) LoadThreadZDR(context.Context, int64, ports.Thread
 	return nil, nil
 }
 
-// --- *sessionRefStubRepo ---
-
-func (r *sessionRefStubRepo) ClaimAgentNews(context.Context, int64, int) (int, bool, error) {
-	return 0, false, nil
-}
-
-func (r *sessionRefStubRepo) GetWelcomeSessionExtras(context.Context, int64) (ports.WelcomeSessionExtras, error) {
-	return ports.WelcomeSessionExtras{}, nil
-}
-
-func (r *sessionRefStubRepo) GetInstallationCapabilities(context.Context, int64, string) ([]byte, error) {
-	return nil, nil
-}
-
-func (r *sessionRefStubRepo) GetAttachedLaunchAction(context.Context, int64, int64) (*ports.WelcomeLaunchAction, error) {
-	return nil, nil
-}
-
-func (r *sessionRefStubRepo) ListAcceptedInvitations(context.Context, int64) ([]domain.WelcomeInvitation, error) {
-	return nil, nil
-}
-
-func (r *sessionRefStubRepo) ListWelcomeOpenThreads(context.Context, int64, int64, int, map[int64]int64) ([]ports.WelcomeOpenThreadRow, error) {
-	return nil, nil
-}
-
-func (r *sessionRefStubRepo) ListAndMarkWelcomeRequests(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeRequestItem, int, error) {
-	return nil, 0, nil
-}
-
-func (r *sessionRefStubRepo) ListAndMarkWelcomeBreadcrumbs(context.Context, int64, int64, int, domain.WakeMode, time.Time) ([]domain.WelcomeBreadcrumbItem, int, error) {
-	return nil, 0, nil
-}
-
-func (r *sessionRefStubRepo) CountInboxPending(context.Context, int64, int64, time.Time) (int, error) {
-	return 0, nil
-}
-
-func (r *sessionRefStubRepo) GetOwnerHuman(context.Context, int64) (domain.WelcomeAskHuman, error) {
-	return domain.WelcomeAskHuman{}, nil
-}
-
-func (r *sessionRefStubRepo) GetWelcomeRepositoryInput(context.Context, int64, int64, *int64, string, string) (*domain.WelcomeRepoInput, error) {
-	return nil, nil
-}
-
-func (r *sessionRefStubRepo) ListSharedExternalThreads(context.Context, int64, int64, int64, time.Time) ([]int64, error) {
-	return nil, nil
-}
-
-func (r *sessionRefStubRepo) LoadThreadZDR(context.Context, int64, ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
-	return nil, nil
-}
-
 // --- Worker stubs (*stubWorkerRepo, *failoverStubWorkerRepo, *lockStubWorkerRepo, *fakeStuckWorkerRepo) ---
 
 func (r *stubWorkerRepo) LoadThreadZDR(context.Context, int64, ports.ThreadZDRScope) (*domain.ThreadZDR, error) {

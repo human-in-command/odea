@@ -11,7 +11,6 @@ import (
 var (
 	_ ports.SessionUsageRepository = (*welcomeMockSessionRepo)(nil)
 	_ ports.SessionUsageRepository = (*lot1aSessionRepo)(nil)
-	_ ports.SessionUsageRepository = (*sessionRefStubRepo)(nil)
 	_ ports.SessionUsageRepository = (*stubSessionRepo)(nil)
 	_ ports.SessionUsageRepository = (*turnFailureSessions)(nil)
 	_ ports.SessionUsageRepository = (*sessionCapsStubRepo)(nil)
@@ -115,56 +114,6 @@ func (r *lot1aSessionRepo) ListSessionLineage(context.Context, int64, []int64) (
 }
 
 func (r *lot1aSessionRepo) ListOwnerUsageAccounts(context.Context, int64, time.Time) ([]ports.UsageAccountRow, error) {
-	return nil, nil
-}
-
-// --- *sessionRefStubRepo ---
-
-func (r *sessionRefStubRepo) ListOwnerRepoColors(context.Context, int64) (map[string]int, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListUsageSessions(context.Context, int64, time.Time, time.Time) ([]ports.UsageSessionRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListSessionSpawnActions(context.Context, []int64) ([]ports.SessionSpawnActionRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListThreadSubjectsByIDs(context.Context, []int64) (map[int64]string, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) GetOldestActivityMinute(context.Context) (*time.Time, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListUsageMinuteSamples(context.Context, []int64, time.Time, time.Time, float64, int64) (map[int64][]domain.UsageMinuteSample, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListSessionMessageCounts(context.Context, []int64, time.Time, time.Time) (map[int64]ports.SessionMessageCounts, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListOwnerAccountCycleVolumes(context.Context, int64, []ports.AccountCycleQuery) ([]domain.UsageCycleVolume, error) {
-	return nil, nil
-}
-
-func (r *sessionRefStubRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListOwnerAccountUsageSummary(context.Context, int64, time.Time) (ports.OwnerAccountUsageSummary, error) {
-	return ports.OwnerAccountUsageSummary{}, nil
-}
-
-func (r *sessionRefStubRepo) ListOwnerHandoffUsage(context.Context, int64, time.Time, time.Time) ([]ports.HandoffUsageRow, error) {
-	return nil, nil
-}
-
-func (r *sessionRefStubRepo) GetSessionMinuteDetail(context.Context, int64, int64, time.Time, time.Time) (ports.SessionMinuteDetail, error) {
-	return ports.SessionMinuteDetail{}, nil
-}
-
-func (r *sessionRefStubRepo) ListSessionLineage(context.Context, int64, []int64) (ports.SessionLineageData, error) {
-	return ports.SessionLineageData{}, nil
-}
-
-func (r *sessionRefStubRepo) ListOwnerUsageAccounts(context.Context, int64, time.Time) ([]ports.UsageAccountRow, error) {
 	return nil, nil
 }
 
@@ -371,9 +320,6 @@ func (m *welcomeMockSessionRepo) ListUsageCacheMinutes(context.Context, []int64,
 	return nil, nil
 }
 func (r *lot1aSessionRepo) ListUsageCacheMinutes(context.Context, []int64, time.Time, time.Time) (map[int64][]domain.UsageCacheMinute, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListUsageCacheMinutes(context.Context, []int64, time.Time, time.Time) (map[int64][]domain.UsageCacheMinute, error) {
 	return nil, nil
 }
 func (r *stubSessionRepo) ListUsageCacheMinutes(context.Context, []int64, time.Time, time.Time) (map[int64][]domain.UsageCacheMinute, error) {

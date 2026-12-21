@@ -331,36 +331,6 @@ func (rt *Router) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (rt *Router) parseAdminWriteRefusalFilters(w http.ResponseWriter, r *http.Request) (string, *time.Time, bool) {
-	codeFilter := strings.TrimSpace(r.URL.Query().Get("code"))
-	if len(codeFilter) > 60 {
-		httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"code filter must be at most 60 characters.",
-			"Provide a valid refusal code.",
-		))
-		return "", nil, false
-	}
-	var sinceTime *time.Time
-	if rawSince := strings.TrimSpace(r.URL.Query().Get("since")); rawSince != "" {
-		parsed, err := time.Parse(time.RFC3339Nano, rawSince)
-		if err != nil {
-			parsed, err = time.Parse(time.RFC3339, rawSince)
-		}
-		if err != nil {
-			httpx.WriteError(w, r, rt.deps.Logger, domain.InvalidInput(
-				apiv3.CodeInvalidField,
-				fmt.Sprintf("since: unreadable timestamp (%q).", rawSince),
-				"Provide an ISO 8601 timestamp, e.g. 2026-10-01T00:00:00Z.",
-			))
-			return "", nil, false
-		}
-		utc := parsed.UTC()
-		sinceTime = &utc
-	}
-	return codeFilter, sinceTime, true
-}
-
 func assembleAdminMachines(list []domain.Machine, activeTokens map[int64]*adminMachineTokenJSON, mergedInto map[int64]string, identitiesByMachine map[int64][]adminMachineIdentityJSON, kind string, viewerUserID int64) []machineRecordJSON {
 	items := make([]machineRecordJSON, 0, len(list))
 	for _, m := range list {

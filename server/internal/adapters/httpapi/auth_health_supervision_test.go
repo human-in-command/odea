@@ -15,8 +15,10 @@ import (
 
 	"golang.org/x/crypto/scrypt"
 
+	authhttp "odea/server/internal/adapters/httpapi/auth"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
 )
@@ -50,7 +52,16 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 	uiRepo := postgres.NewUIRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
 
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, nil, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+	}, clk)
 	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "0.2.0-test")
 
@@ -361,7 +372,7 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 
 		setupIP := "198.51.100.92:7001"
 		var setup429 bool
-		for i := 0; i < setupIPRateLimitMax+2; i++ {
+		for i := 0; i < authhttp.SetupIPRateLimitMax+2; i++ {
 			sr := httptest.NewRequest(http.MethodPost, "/api/v3/ui/setup", bytes.NewBufferString(setupBody))
 			sr.RemoteAddr = setupIP
 			sr.Header.Set("X-Odea-Interface", "1")

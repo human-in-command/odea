@@ -401,7 +401,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminFeedbackListJSON'
+                $ref: '#/components/schemas/AuthAdminFeedbackListJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -429,7 +429,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AgentFeedbackItem'
+                $ref: '#/components/schemas/AuthAgentFeedbackItem'
         4XX:
           description: Domain or validation refusal
           content:
@@ -619,7 +619,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminConsoleOverviewJSON'
+                $ref: '#/components/schemas/AuthAdminConsoleOverviewJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -803,7 +803,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminRefusalsResponseJSON'
+                $ref: '#/components/schemas/AuthAdminRefusalsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -825,7 +825,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminTelemetryJSON'
+                $ref: '#/components/schemas/AuthAdminTelemetryJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1058,7 +1058,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdminWriteRefusalsResponseJSON'
+                $ref: '#/components/schemas/AuthAdminWriteRefusalsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2261,7 +2261,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AgentFeedbackItem'
+                $ref: '#/components/schemas/AuthAgentFeedbackItem'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2611,7 +2611,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CallerMeResponse'
+                $ref: '#/components/schemas/AuthCallerMeResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8738,7 +8738,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PasskeyAlertSeenJSON'
+                $ref: '#/components/schemas/AuthPasskeyAlertSeenJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9464,7 +9464,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiLoginResponseJSON'
+                $ref: '#/components/schemas/AuthUiLoginResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9484,7 +9484,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PasskeyLoginOptionsResponseJSON'
+                $ref: '#/components/schemas/AuthPasskeyLoginOptionsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -9510,7 +9510,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PasskeyLoginResultJSON'
+                $ref: '#/components/schemas/AuthPasskeyLoginResultJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10370,7 +10370,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PasskeyRegisterOptionsResponseJSON'
+                $ref: '#/components/schemas/AuthPasskeyRegisterOptionsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10398,7 +10398,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PasskeyIDLabelJSON'
+                $ref: '#/components/schemas/AuthPasskeyIDLabelJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10433,7 +10433,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PasskeyIDLabelJSON'
+                $ref: '#/components/schemas/AuthPasskeyIDLabelJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10468,7 +10468,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PasskeyWithdrawJSON'
+                $ref: '#/components/schemas/AuthPasskeyWithdrawJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12030,7 +12030,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiSetupResponseJSON'
+                $ref: '#/components/schemas/AuthUiSetupResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -21235,150 +21235,6 @@ components:
             - 'null'
         session_role:
           type: string
-    AdminConsoleMachineJSON:
-      type: object
-      required:
-        - last_seen_at
-        - name
-        - online
-        - owner_login
-        - owner_name
-        - retired
-      properties:
-        last_seen_at:
-          type:
-            - string
-            - 'null'
-        name:
-          type: string
-        online:
-          type: boolean
-        owner_login:
-          type: string
-        owner_name:
-          type: string
-        retired:
-          type: boolean
-    AdminConsoleOrganizationJSON:
-      type: object
-      required:
-        - id
-        - member_count
-        - name
-        - team_count
-      properties:
-        id:
-          type: integer
-        member_count:
-          type: integer
-        name:
-          type: string
-        team_count:
-          type: integer
-    AdminConsoleOverviewJSON:
-      type: object
-      required:
-        - generated_at
-        - machines
-        - organizations
-        - system
-        - total_machines
-        - total_users
-        - users
-      properties:
-        generated_at:
-          type: string
-        machines:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/AdminConsoleMachineJSON'
-        organizations:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/AdminConsoleOrganizationJSON'
-        system:
-          $ref: '#/components/schemas/AdminConsoleSystemJSON'
-        total_machines:
-          type: integer
-        total_users:
-          type: integer
-        users:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/AdminConsoleUserJSON'
-    AdminConsoleSystemJSON:
-      type: object
-      required:
-        - active_machines
-        - active_sessions
-        - commit
-        - db_ok
-        - pending_enrollments
-        - version
-      properties:
-        active_machines:
-          type: integer
-        active_sessions:
-          type: integer
-        commit:
-          type: string
-        db_ok:
-          type: boolean
-        pending_enrollments:
-          type: integer
-        version:
-          type: string
-    AdminConsoleUserJSON:
-      type: object
-      required:
-        - created_at
-        - display_name
-        - id
-        - login
-        - machine_count
-        - platform_admin
-        - session_count
-        - state
-      properties:
-        created_at:
-          type: string
-        display_name:
-          type: string
-        id:
-          type: integer
-        login:
-          type: string
-        machine_count:
-          type: integer
-        platform_admin:
-          type: boolean
-        session_count:
-          type: integer
-        state:
-          type: string
-          enum:
-            - active
-            - suspended
-    AdminFeedbackListJSON:
-      type: object
-      required:
-        - count
-        - items
-      properties:
-        count:
-          type: integer
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/AgentFeedbackItem'
     AdminMachineIdentityJSON:
       type: object
       required:
@@ -21426,60 +21282,6 @@ components:
             - 'null'
         uses_count:
           type: integer
-    AdminRefusalsResponseJSON:
-      type: object
-      required:
-        - has_more
-        - items
-        - next_cursor
-        - total
-      properties:
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/AuthRefusalEntryJSON'
-        next_cursor:
-          type:
-            - string
-            - 'null'
-        total:
-          type: integer
-    AdminTelemetryJSON:
-      type: object
-      required:
-        - arbitration
-        - commands
-        - conduct
-        - endpoints
-        - feedback
-        - handoffs
-        - server_time
-        - technical
-      properties:
-        arbitration:
-          $ref: '#/components/schemas/ArbitrationTelemetryJSON'
-        commands:
-          $ref: '#/components/schemas/DomainCommandUsageReport'
-        conduct:
-          $ref: '#/components/schemas/DomainConductTelemetryReport'
-        endpoints:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/FunctionalEndpointStat'
-        feedback:
-          $ref: '#/components/schemas/FeedbackTelemetryJSON'
-        handoffs:
-          $ref: '#/components/schemas/HandoffsTelemetryJSON'
-        server_time:
-          type: string
-        technical:
-          $ref: '#/components/schemas/TechnicalTelemetryJSON'
     AdminThreadClosedJSON:
       type: object
       required:
@@ -21576,73 +21378,6 @@ components:
           type: string
         system_message_id:
           type: integer
-    AdminWriteRefusalsResponseJSON:
-      type: object
-      required:
-        - has_more
-        - items
-        - next_cursor
-        - total
-      properties:
-        has_more:
-          type: boolean
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/WriteRefusalEntryJSON'
-        next_cursor:
-          type:
-            - string
-            - 'null'
-        total:
-          type: integer
-    AgentFeedbackItem:
-      type: object
-      required:
-        - actor_handle
-        - category
-        - command
-        - created_at
-        - detail
-        - id
-        - status
-        - title
-        - triage_note
-        - updated_at
-      properties:
-        actor_handle:
-          type: string
-        category:
-          type: string
-        command:
-          type: string
-        created_at:
-          type: string
-        detail:
-          type: string
-        id:
-          type: integer
-        owner_user_id:
-          type: integer
-        session_id:
-          type: integer
-        status:
-          type: string
-          enum:
-            - open
-            - resolved
-            - triaged
-            - wontfix
-        thread_id:
-          type: integer
-        title:
-          type: string
-        triage_note:
-          type: string
-        updated_at:
-          type: string
     AgentIdentityResponse:
       description: 'agentIdentityResponse is how an agent shows to a viewer: who they are, and, for their own agents, the account behind the session. Keys are in alphabetical order, the order the old map encoder wrote them in.'
       type: object
@@ -25384,102 +25119,6 @@ components:
             - revoke
         gateway:
           $ref: '#/components/schemas/GatewayResponse'
-    ArbitrationKindCountJSON:
-      type: object
-      required:
-        - count
-        - kind
-      properties:
-        count:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - handoff
-            - relaunch
-            - spawn
-    ArbitrationRecentJSON:
-      type: object
-      required:
-        - account_provider
-        - chosen_model
-        - chosen_tool
-        - created_at
-        - id
-        - kind
-        - owner_user_id
-        - quota_snapshot
-        - reason
-        - requested_level
-      properties:
-        account_provider:
-          type: string
-        chosen_model:
-          type: string
-        chosen_tool:
-          type: string
-        created_at:
-          type: string
-        id:
-          type: integer
-        kind:
-          type: string
-          enum:
-            - handoff
-            - relaunch
-            - spawn
-        owner_user_id:
-          type: integer
-        quota_snapshot: {}
-        reason:
-          type: string
-        requested_level:
-          type: string
-    ArbitrationSummaryJSON:
-      type: object
-      required:
-        - by_kind
-        - by_tool
-        - total
-      properties:
-        by_kind:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ArbitrationKindCountJSON'
-        by_tool:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ArbitrationToolCountJSON'
-        total:
-          type: integer
-    ArbitrationTelemetryJSON:
-      type: object
-      required:
-        - recent
-        - summary
-      properties:
-        recent:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ArbitrationRecentJSON'
-        summary:
-          $ref: '#/components/schemas/ArbitrationSummaryJSON'
-    ArbitrationToolCountJSON:
-      type: object
-      required:
-        - chosen_tool
-        - count
-      properties:
-        chosen_tool:
-          type: string
-        count:
-          type: integer
     AttachmentArchiveResponse:
       description: attachmentArchiveResponse is an attachment after an archive or restore call. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -25934,7 +25573,368 @@ components:
           $ref: '#/components/schemas/AttachmentResponse'
         message:
           $ref: '#/components/schemas/AttachmentUploadMessage'
-    AuthRefusalEntryJSON:
+    AuthAdminConsoleMachineJSON:
+      type: object
+      required:
+        - last_seen_at
+        - name
+        - online
+        - owner_login
+        - owner_name
+        - retired
+      properties:
+        last_seen_at:
+          type:
+            - string
+            - 'null'
+        name:
+          type: string
+        online:
+          type: boolean
+        owner_login:
+          type: string
+        owner_name:
+          type: string
+        retired:
+          type: boolean
+    AuthAdminConsoleOrganizationJSON:
+      type: object
+      required:
+        - id
+        - member_count
+        - name
+        - team_count
+      properties:
+        id:
+          type: integer
+        member_count:
+          type: integer
+        name:
+          type: string
+        team_count:
+          type: integer
+    AuthAdminConsoleOverviewJSON:
+      type: object
+      required:
+        - generated_at
+        - machines
+        - organizations
+        - system
+        - total_machines
+        - total_users
+        - users
+      properties:
+        generated_at:
+          type: string
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthAdminConsoleMachineJSON'
+        organizations:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthAdminConsoleOrganizationJSON'
+        system:
+          $ref: '#/components/schemas/AuthAdminConsoleSystemJSON'
+        total_machines:
+          type: integer
+        total_users:
+          type: integer
+        users:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthAdminConsoleUserJSON'
+    AuthAdminConsoleSystemJSON:
+      type: object
+      required:
+        - active_machines
+        - active_sessions
+        - commit
+        - db_ok
+        - pending_enrollments
+        - version
+      properties:
+        active_machines:
+          type: integer
+        active_sessions:
+          type: integer
+        commit:
+          type: string
+        db_ok:
+          type: boolean
+        pending_enrollments:
+          type: integer
+        version:
+          type: string
+    AuthAdminConsoleUserJSON:
+      type: object
+      required:
+        - created_at
+        - display_name
+        - id
+        - login
+        - machine_count
+        - platform_admin
+        - session_count
+        - state
+      properties:
+        created_at:
+          type: string
+        display_name:
+          type: string
+        id:
+          type: integer
+        login:
+          type: string
+        machine_count:
+          type: integer
+        platform_admin:
+          type: boolean
+        session_count:
+          type: integer
+        state:
+          type: string
+          enum:
+            - active
+            - suspended
+    AuthAdminFeedbackListJSON:
+      type: object
+      required:
+        - count
+        - items
+      properties:
+        count:
+          type: integer
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthAgentFeedbackItem'
+    AuthAdminRefusalsResponseJSON:
+      type: object
+      required:
+        - has_more
+        - items
+        - next_cursor
+        - total
+      properties:
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthAuthRefusalEntryJSON'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        total:
+          type: integer
+    AuthAdminTelemetryJSON:
+      type: object
+      required:
+        - arbitration
+        - commands
+        - conduct
+        - endpoints
+        - feedback
+        - handoffs
+        - server_time
+        - technical
+      properties:
+        arbitration:
+          $ref: '#/components/schemas/AuthArbitrationTelemetryJSON'
+        commands:
+          $ref: '#/components/schemas/DomainCommandUsageReport'
+        conduct:
+          $ref: '#/components/schemas/DomainConductTelemetryReport'
+        endpoints:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/FunctionalEndpointStat'
+        feedback:
+          $ref: '#/components/schemas/AuthFeedbackTelemetryJSON'
+        handoffs:
+          $ref: '#/components/schemas/AuthHandoffsTelemetryJSON'
+        server_time:
+          type: string
+        technical:
+          $ref: '#/components/schemas/AuthTechnicalTelemetryJSON'
+    AuthAdminWriteRefusalsResponseJSON:
+      type: object
+      required:
+        - has_more
+        - items
+        - next_cursor
+        - total
+      properties:
+        has_more:
+          type: boolean
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthWriteRefusalEntryJSON'
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        total:
+          type: integer
+    AuthAgentFeedbackItem:
+      type: object
+      required:
+        - actor_handle
+        - category
+        - command
+        - created_at
+        - detail
+        - id
+        - status
+        - title
+        - triage_note
+        - updated_at
+      properties:
+        actor_handle:
+          type: string
+        category:
+          type: string
+        command:
+          type: string
+        created_at:
+          type: string
+        detail:
+          type: string
+        id:
+          type: integer
+        owner_user_id:
+          type: integer
+        session_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - open
+            - resolved
+            - triaged
+            - wontfix
+        thread_id:
+          type: integer
+        title:
+          type: string
+        triage_note:
+          type: string
+        updated_at:
+          type: string
+    AuthArbitrationKindCountJSON:
+      type: object
+      required:
+        - count
+        - kind
+      properties:
+        count:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - handoff
+            - relaunch
+            - spawn
+    AuthArbitrationRecentJSON:
+      type: object
+      required:
+        - account_provider
+        - chosen_model
+        - chosen_tool
+        - created_at
+        - id
+        - kind
+        - owner_user_id
+        - quota_snapshot
+        - reason
+        - requested_level
+      properties:
+        account_provider:
+          type: string
+        chosen_model:
+          type: string
+        chosen_tool:
+          type: string
+        created_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - handoff
+            - relaunch
+            - spawn
+        owner_user_id:
+          type: integer
+        quota_snapshot: {}
+        reason:
+          type: string
+        requested_level:
+          type: string
+    AuthArbitrationSummaryJSON:
+      type: object
+      required:
+        - by_kind
+        - by_tool
+        - total
+      properties:
+        by_kind:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthArbitrationKindCountJSON'
+        by_tool:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthArbitrationToolCountJSON'
+        total:
+          type: integer
+    AuthArbitrationTelemetryJSON:
+      type: object
+      required:
+        - recent
+        - summary
+      properties:
+        recent:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthArbitrationRecentJSON'
+        summary:
+          $ref: '#/components/schemas/AuthArbitrationSummaryJSON'
+    AuthArbitrationToolCountJSON:
+      type: object
+      required:
+        - chosen_tool
+        - count
+      properties:
+        chosen_tool:
+          type: string
+        count:
+          type: integer
+    AuthAuthRefusalEntryJSON:
       type: object
       required:
         - count
@@ -25956,6 +25956,427 @@ components:
           type: string
         subject:
           type: string
+    AuthCallerMeResponse:
+      description: callerMeResponse is the caller's identity. Fields follow the sorted JSON names, the order the former map encoder used.
+      type: object
+      required:
+        - agent_id
+        - agent_name
+        - handle
+        - kind
+        - login
+        - machine
+        - machine_id
+        - session_id
+        - user_id
+      properties:
+        agent_id:
+          type: integer
+        agent_name:
+          type: string
+        code:
+          type: string
+        handle:
+          type: string
+        kind:
+          type: string
+          enum:
+            - anonymous
+            - gateway
+            - machine
+            - operator
+            - session
+        login:
+          type: string
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        session_id:
+          type: integer
+        user_id:
+          type: integer
+    AuthFeedbackTelemetryJSON:
+      type: object
+      required:
+        - open_count
+        - recent
+        - total_count
+      properties:
+        open_count:
+          type: integer
+        recent:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthAgentFeedbackItem'
+        total_count:
+          type: integer
+    AuthHandoffRecentJSON:
+      type: object
+      required:
+        - agent_id
+        - end_mode
+        - id
+        - reason
+        - requested_at
+        - requester_handle
+        - requester_kind
+        - session_id
+        - state
+      properties:
+        agent_id:
+          type: integer
+        deposited_at:
+          type: string
+        done_at:
+          type: string
+        end_mode:
+          type: string
+        id:
+          type: integer
+        reason:
+          type: string
+        requested_at:
+          type: string
+        requester_handle:
+          type: string
+        requester_kind:
+          type: string
+          enum:
+            - agent
+            - human
+            - operator
+        session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - abandoned
+            - done
+            - handoff_note
+            - hibernated
+            - launch
+        successor_session_id:
+          type: integer
+    AuthHandoffsTelemetryJSON:
+      type: object
+      required:
+        - abandoned
+        - avg_completion_s
+        - done
+        - pending
+        - recent
+        - total
+      properties:
+        abandoned:
+          type: integer
+        avg_completion_s:
+          type: number
+        done:
+          type: integer
+        pending:
+          type: integer
+        recent:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthHandoffRecentJSON'
+        total:
+          type: integer
+    AuthPasskeyAlertSeenJSON:
+      type: object
+      required:
+        - id
+        - ok
+      properties:
+        id:
+          type: integer
+        ok:
+          type: boolean
+    AuthPasskeyAuthenticatorSelectionJSON:
+      type: object
+      required:
+        - residentKey
+        - userVerification
+      properties:
+        residentKey:
+          type: string
+        userVerification:
+          type: string
+    AuthPasskeyCredParamJSON:
+      type: object
+      required:
+        - alg
+        - type
+      properties:
+        alg:
+          type: integer
+        type:
+          type: string
+    AuthPasskeyExcludeCredentialJSON:
+      type: object
+      required:
+        - id
+        - type
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+    AuthPasskeyIDLabelJSON:
+      type: object
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+    AuthPasskeyLoginOptionsJSON:
+      type: object
+      required:
+        - challenge
+        - rpId
+        - timeout
+        - userVerification
+      properties:
+        challenge:
+          type: string
+        rpId:
+          type: string
+        timeout:
+          type: integer
+        userVerification:
+          type: string
+    AuthPasskeyLoginOptionsResponseJSON:
+      type: object
+      required:
+        - ceremony
+        - options
+      properties:
+        ceremony:
+          type: string
+        options:
+          $ref: '#/components/schemas/AuthPasskeyLoginOptionsJSON'
+    AuthPasskeyLoginResultJSON:
+      type: object
+      required:
+        - authenticated
+        - expires_in_s
+        - user
+      properties:
+        authenticated:
+          type: boolean
+        expires_in_s:
+          type: integer
+        user:
+          $ref: '#/components/schemas/AuthPasskeyLoginUserJSON'
+    AuthPasskeyLoginUserJSON:
+      type: object
+      required:
+        - code_court
+        - display_name
+        - email
+        - id
+        - login
+        - platform_admin
+      properties:
+        code_court:
+          type: boolean
+        display_name:
+          type: string
+        email:
+          type: string
+        id:
+          type: integer
+        login:
+          type: string
+        platform_admin:
+          type: boolean
+    AuthPasskeyRPJSON:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    AuthPasskeyRegisterOptionsJSON:
+      type: object
+      required:
+        - attestation
+        - authenticatorSelection
+        - challenge
+        - excludeCredentials
+        - pubKeyCredParams
+        - rp
+        - timeout
+        - user
+      properties:
+        attestation:
+          type: string
+        authenticatorSelection:
+          $ref: '#/components/schemas/AuthPasskeyAuthenticatorSelectionJSON'
+        challenge:
+          type: string
+        excludeCredentials:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthPasskeyExcludeCredentialJSON'
+        pubKeyCredParams:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthPasskeyCredParamJSON'
+        rp:
+          $ref: '#/components/schemas/AuthPasskeyRPJSON'
+        timeout:
+          type: integer
+        user:
+          $ref: '#/components/schemas/AuthPasskeyUserJSON'
+    AuthPasskeyRegisterOptionsResponseJSON:
+      type: object
+      required:
+        - ceremony
+        - options
+      properties:
+        ceremony:
+          type: string
+        options:
+          $ref: '#/components/schemas/AuthPasskeyRegisterOptionsJSON'
+    AuthPasskeyUserJSON:
+      type: object
+      required:
+        - displayName
+        - id
+        - name
+      properties:
+        displayName:
+          type: string
+        id:
+          type: string
+        name:
+          type: string
+    AuthPasskeyWithdrawJSON:
+      type: object
+      required:
+        - id
+        - withdrawn
+      properties:
+        id:
+          type: integer
+        withdrawn:
+          type: boolean
+    AuthTechnicalTelemetryJSON:
+      type: object
+      required:
+        - active_sse_streams
+        - connector_incidents_24h
+        - db_ok
+        - ui_telemetry_24h
+      properties:
+        active_sse_streams:
+          type: integer
+        connector_incidents_24h:
+          type: integer
+        db_ok:
+          type: boolean
+        ui_telemetry_24h:
+          type: integer
+    AuthUiLoginResponseJSON:
+      type: object
+      required:
+        - user
+      properties:
+        user:
+          $ref: '#/components/schemas/AuthUiUserJSON'
+    AuthUiOrganizationJSON:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    AuthUiSetupResponseJSON:
+      type: object
+      required:
+        - organization
+        - user
+      properties:
+        organization:
+          $ref: '#/components/schemas/AuthUiOrganizationJSON'
+        user:
+          $ref: '#/components/schemas/AuthUiUserJSON'
+    AuthUiUserJSON:
+      type: object
+      required:
+        - display_name
+        - email
+        - id
+        - login
+        - platform_admin
+      properties:
+        display_name:
+          type: string
+        email:
+          type: string
+        id:
+          type: integer
+        login:
+          type: string
+        platform_admin:
+          type: boolean
+    AuthWriteRefusalEntryJSON:
+      type: object
+      required:
+        - agent_id
+        - at
+        - code
+        - id
+        - operation
+        - session_id
+        - status
+        - thread_id
+        - user_agent
+      properties:
+        agent_id:
+          type:
+            - integer
+            - 'null'
+        at:
+          type: string
+        code:
+          type: string
+        id:
+          type: integer
+        operation:
+          type: string
+        session_id:
+          type:
+            - integer
+            - 'null'
+        status:
+          type: integer
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        user_agent:
+          type:
+            - string
+            - 'null'
     AutoHandoffSettingsResponse:
       description: autoHandoffSettingsResponse is the payload of GET/PUT /api/v3/ui/settings/auto-handoff. Every key is always present, exactly as the former map[string]any did; the two warm_hibernate_fallback_* fields are pointers without omitempty, so an unset value still renders as null (never absent).
       type: object
@@ -26545,46 +26966,6 @@ components:
           type:
             - integer
             - 'null'
-    CallerMeResponse:
-      description: callerMeResponse is the caller's identity. Fields follow the sorted JSON names, the order the former map encoder used.
-      type: object
-      required:
-        - agent_id
-        - agent_name
-        - handle
-        - kind
-        - login
-        - machine
-        - machine_id
-        - session_id
-        - user_id
-      properties:
-        agent_id:
-          type: integer
-        agent_name:
-          type: string
-        code:
-          type: string
-        handle:
-          type: string
-        kind:
-          type: string
-          enum:
-            - anonymous
-            - gateway
-            - machine
-            - operator
-            - session
-        login:
-          type: string
-        machine:
-          type: string
-        machine_id:
-          type: integer
-        session_id:
-          type: integer
-        user_id:
-          type: integer
     CandidateAgentItem:
       description: 'candidateAgentItem is an agent with no open session that can join a thread. session_id and warning are null: it has neither.'
       type: object
@@ -31213,23 +31594,6 @@ components:
             - 'null'
         state:
           type: string
-    FeedbackTelemetryJSON:
-      type: object
-      required:
-        - open_count
-        - recent
-        - total_count
-      properties:
-        open_count:
-          type: integer
-        recent:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/AgentFeedbackItem'
-        total_count:
-          type: integer
     FileDocumentsResponseJSON:
       type: object
       required:
@@ -32972,53 +33336,6 @@ components:
             - auto
             - hibernate
             - manual
-    HandoffRecentJSON:
-      type: object
-      required:
-        - agent_id
-        - end_mode
-        - id
-        - reason
-        - requested_at
-        - requester_handle
-        - requester_kind
-        - session_id
-        - state
-      properties:
-        agent_id:
-          type: integer
-        deposited_at:
-          type: string
-        done_at:
-          type: string
-        end_mode:
-          type: string
-        id:
-          type: integer
-        reason:
-          type: string
-        requested_at:
-          type: string
-        requester_handle:
-          type: string
-        requester_kind:
-          type: string
-          enum:
-            - agent
-            - human
-            - operator
-        session_id:
-          type: integer
-        state:
-          type: string
-          enum:
-            - abandoned
-            - done
-            - handoff_note
-            - hibernated
-            - launch
-        successor_session_id:
-          type: integer
     HandoffRequestResponseJSON:
       type: object
       required:
@@ -33034,32 +33351,6 @@ components:
           $ref: '#/components/schemas/LevelFallbackJSON'
         line:
           type: string
-    HandoffsTelemetryJSON:
-      type: object
-      required:
-        - abandoned
-        - avg_completion_s
-        - done
-        - pending
-        - recent
-        - total
-      properties:
-        abandoned:
-          type: integer
-        avg_completion_s:
-          type: number
-        done:
-          type: integer
-        pending:
-          type: integer
-        recent:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/HandoffRecentJSON'
-        total:
-          type: integer
     HumanSecretListItem:
       description: humanSecretListItem is one entry in GET /api/v3/ui/threads/{thread_id}/secrets. author_role, consumed_at and destroyed_at are null when unset.
       type: object
@@ -36677,196 +36968,6 @@ components:
           type:
             - string
             - 'null'
-    PasskeyAlertSeenJSON:
-      type: object
-      required:
-        - id
-        - ok
-      properties:
-        id:
-          type: integer
-        ok:
-          type: boolean
-    PasskeyAuthenticatorSelectionJSON:
-      type: object
-      required:
-        - residentKey
-        - userVerification
-      properties:
-        residentKey:
-          type: string
-        userVerification:
-          type: string
-    PasskeyCredParamJSON:
-      type: object
-      required:
-        - alg
-        - type
-      properties:
-        alg:
-          type: integer
-        type:
-          type: string
-    PasskeyExcludeCredentialJSON:
-      type: object
-      required:
-        - id
-        - type
-      properties:
-        id:
-          type: string
-        type:
-          type: string
-    PasskeyIDLabelJSON:
-      type: object
-      required:
-        - id
-        - label
-      properties:
-        id:
-          type: integer
-        label:
-          type: string
-    PasskeyLoginOptionsJSON:
-      type: object
-      required:
-        - challenge
-        - rpId
-        - timeout
-        - userVerification
-      properties:
-        challenge:
-          type: string
-        rpId:
-          type: string
-        timeout:
-          type: integer
-        userVerification:
-          type: string
-    PasskeyLoginOptionsResponseJSON:
-      type: object
-      required:
-        - ceremony
-        - options
-      properties:
-        ceremony:
-          type: string
-        options:
-          $ref: '#/components/schemas/PasskeyLoginOptionsJSON'
-    PasskeyLoginResultJSON:
-      type: object
-      required:
-        - authenticated
-        - expires_in_s
-        - user
-      properties:
-        authenticated:
-          type: boolean
-        expires_in_s:
-          type: integer
-        user:
-          $ref: '#/components/schemas/PasskeyLoginUserJSON'
-    PasskeyLoginUserJSON:
-      type: object
-      required:
-        - code_court
-        - display_name
-        - email
-        - id
-        - login
-        - platform_admin
-      properties:
-        code_court:
-          type: boolean
-        display_name:
-          type: string
-        email:
-          type: string
-        id:
-          type: integer
-        login:
-          type: string
-        platform_admin:
-          type: boolean
-    PasskeyRPJSON:
-      type: object
-      required:
-        - id
-        - name
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-    PasskeyRegisterOptionsJSON:
-      type: object
-      required:
-        - attestation
-        - authenticatorSelection
-        - challenge
-        - excludeCredentials
-        - pubKeyCredParams
-        - rp
-        - timeout
-        - user
-      properties:
-        attestation:
-          type: string
-        authenticatorSelection:
-          $ref: '#/components/schemas/PasskeyAuthenticatorSelectionJSON'
-        challenge:
-          type: string
-        excludeCredentials:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/PasskeyExcludeCredentialJSON'
-        pubKeyCredParams:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/PasskeyCredParamJSON'
-        rp:
-          $ref: '#/components/schemas/PasskeyRPJSON'
-        timeout:
-          type: integer
-        user:
-          $ref: '#/components/schemas/PasskeyUserJSON'
-    PasskeyRegisterOptionsResponseJSON:
-      type: object
-      required:
-        - ceremony
-        - options
-      properties:
-        ceremony:
-          type: string
-        options:
-          $ref: '#/components/schemas/PasskeyRegisterOptionsJSON'
-    PasskeyUserJSON:
-      type: object
-      required:
-        - displayName
-        - id
-        - name
-      properties:
-        displayName:
-          type: string
-        id:
-          type: string
-        name:
-          type: string
-    PasskeyWithdrawJSON:
-      type: object
-      required:
-        - id
-        - withdrawn
-      properties:
-        id:
-          type: integer
-        withdrawn:
-          type: boolean
     PendingInviteDecidedJSON:
       type: object
       required:
@@ -39921,22 +40022,6 @@ components:
             - 'null'
           items:
             type: integer
-    TechnicalTelemetryJSON:
-      type: object
-      required:
-        - active_sse_streams
-        - connector_incidents_24h
-        - db_ok
-        - ui_telemetry_24h
-      properties:
-        active_sse_streams:
-          type: integer
-        connector_incidents_24h:
-          type: integer
-        db_ok:
-          type: boolean
-        ui_telemetry_24h:
-          type: integer
     TerminateLaunchActionResponseJSON:
       type: object
       required:
@@ -42508,13 +42593,6 @@ components:
           type:
             - string
             - 'null'
-    UiLoginResponseJSON:
-      type: object
-      required:
-        - user
-      properties:
-        user:
-          $ref: '#/components/schemas/UiUserJSON'
     UiLoginSeenResponse:
       description: uiLoginSeenResponse is POST /api/v3/ui/logins/{login_id}/seen. All fields are always present.
       type: object
@@ -42817,16 +42895,6 @@ components:
             - closed
             - open
         subject:
-          type: string
-    UiOrganizationJSON:
-      type: object
-      required:
-        - id
-        - name
-      properties:
-        id:
-          type: integer
-        name:
           type: string
     UiOverviewCounts:
       type: object
@@ -45694,16 +45762,6 @@ components:
           type: string
         suspended:
           type: boolean
-    UiSetupResponseJSON:
-      type: object
-      required:
-        - organization
-        - user
-      properties:
-        organization:
-          $ref: '#/components/schemas/UiOrganizationJSON'
-        user:
-          $ref: '#/components/schemas/UiUserJSON'
     UiTeamAgentItemJSON:
       type: object
       required:
@@ -46406,25 +46464,6 @@ components:
           type: integer
         tokens:
           type: integer
-    UiUserJSON:
-      type: object
-      required:
-        - display_name
-        - email
-        - id
-        - login
-        - platform_admin
-      properties:
-        display_name:
-          type: string
-        email:
-          type: string
-        id:
-          type: integer
-        login:
-          type: string
-        platform_admin:
-          type: boolean
     UiUserPresence:
       description: 'UiUserPresence is the public presence object of a human user: all four keys are always on the wire, the nullable ones as null.'
       type: object
@@ -46730,42 +46769,3 @@ components:
             - 'null'
           items:
             type: string
-    WriteRefusalEntryJSON:
-      type: object
-      required:
-        - agent_id
-        - at
-        - code
-        - id
-        - operation
-        - session_id
-        - status
-        - thread_id
-        - user_agent
-      properties:
-        agent_id:
-          type:
-            - integer
-            - 'null'
-        at:
-          type: string
-        code:
-          type: string
-        id:
-          type: integer
-        operation:
-          type: string
-        session_id:
-          type:
-            - integer
-            - 'null'
-        status:
-          type: integer
-        thread_id:
-          type:
-            - integer
-            - 'null'
-        user_agent:
-          type:
-            - string
-            - 'null'

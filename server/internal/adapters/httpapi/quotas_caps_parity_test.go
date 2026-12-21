@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
@@ -49,7 +50,17 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		t.Fatalf("secret key ring: %v", err)
 	}
 
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+		Gateways:       gatewayRepo,
+	}, clk)
 	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
 	machineSvc := app.NewMachineService(machineRepo)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
@@ -384,7 +395,17 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		t.Fatalf("secret key ring: %v", err)
 	}
 
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+		Gateways:       gatewayRepo,
+	}, clk)
 	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
 	machineSvc := app.NewMachineService(machineRepo)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
@@ -772,7 +793,17 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("secret key ring: %v", err)
 	}
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+		Gateways:       gatewayRepo,
+	}, clk)
 	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
 	machineSvc := app.NewMachineService(machineRepo)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
@@ -937,7 +968,17 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 		t.Fatalf("secret key ring: %v", err)
 	}
 
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+		Gateways:       gatewayRepo,
+	}, clk)
 	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
 	machineSvc := app.NewMachineService(machineRepo)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")

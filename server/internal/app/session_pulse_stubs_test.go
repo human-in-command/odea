@@ -9,7 +9,6 @@ import (
 var (
 	_ ports.SessionPulseRepository = (*welcomeMockSessionRepo)(nil)
 	_ ports.SessionPulseRepository = (*lot1aSessionRepo)(nil)
-	_ ports.SessionPulseRepository = (*sessionRefStubRepo)(nil)
 	_ ports.SessionPulseRepository = (*stubSessionRepo)(nil)
 	_ ports.SessionPulseRepository = (*turnFailureSessions)(nil)
 	_ ports.SessionPulseRepository = (*sessionCapsStubRepo)(nil)
@@ -56,27 +55,6 @@ func (r *lot1aSessionRepo) ListPulseSessionAncestors(context.Context, []int64, b
 	return nil, nil
 }
 func (r *lot1aSessionRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
-	return nil, nil
-}
-
-// --- *sessionRefStubRepo ---
-
-func (r *sessionRefStubRepo) ListPulseAgents(context.Context, bool, int64) ([]ports.PulseAgentRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListPulseAgentThreadPairs(context.Context, []int64, bool, int64) ([]ports.PulseAgentThreadPair, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListPulseEndedSessionPairs(context.Context, []int64, bool, int64) ([]ports.PulseAgentSessionPair, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
-	return nil, nil
-}
-func (r *sessionRefStubRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
 	return nil, nil
 }
 

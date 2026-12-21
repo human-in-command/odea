@@ -9,14 +9,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 )
 
-var _ ports.PasskeyRepository = (*AuthRepo)(nil)
+var _ authports.Passkeys = (*AuthRepo)(nil)
 
-func (r *AuthRepo) GetPasskeyFactorByCredentialID(ctx context.Context, credentialID string) (ports.PasskeyLoginFactor, error) {
+func (r *AuthRepo) GetPasskeyFactorByCredentialID(ctx context.Context, credentialID string) (authports.PasskeyLoginFactor, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.PasskeyLoginFactor
+	var out authports.PasskeyLoginFactor
 	err := q.QueryRow(ctx, `
 		SELECT af.id, af.data,
 		       u.id, u.login, u.display_name, u.email, u.platform_admin, u.state, u.created_at
@@ -30,9 +30,9 @@ func (r *AuthRepo) GetPasskeyFactorByCredentialID(ctx context.Context, credentia
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ports.PasskeyLoginFactor{}, domain.ErrNotFound
+			return authports.PasskeyLoginFactor{}, domain.ErrNotFound
 		}
-		return ports.PasskeyLoginFactor{}, fmt.Errorf("get passkey factor by credential id: %w", err)
+		return authports.PasskeyLoginFactor{}, fmt.Errorf("get passkey factor by credential id: %w", err)
 	}
 	return out, nil
 }
@@ -143,7 +143,7 @@ func (r *AuthRepo) DeletePasskeyFactor(ctx context.Context, factorID, userID int
 	return label, nil
 }
 
-func (r *AuthRepo) InsertAuthFactorAlert(ctx context.Context, p ports.AuthFactorAlertParams) error {
+func (r *AuthRepo) InsertAuthFactorAlert(ctx context.Context, p authports.AuthFactorAlertParams) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
 		INSERT INTO ui_factor_alerts (user_id, at, action, kind, label, ip, origin, browser)

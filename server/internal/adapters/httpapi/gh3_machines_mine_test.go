@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/ports"
 )
 
@@ -39,7 +40,17 @@ func TestMachinesMineAndOwnerPG17(t *testing.T) {
 	uiRepo := postgres.NewUIRepo(pool)
 	ephemeral := postgres.NewEphemeralStore(pool, clk)
 
-	authSvc := app.NewAuthService(txMgr, authRepo, machineRepo, sessionRepo, gatewayRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machineRepo,
+		SessionsLookup: sessionRepo,
+		Gateways:       gatewayRepo,
+	}, clk)
 	enrollSvc := app.NewEnrollmentService(txMgr, authRepo, machineRepo, clk)
 	machineSvc := app.NewMachineService(machineRepo)
 	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test")

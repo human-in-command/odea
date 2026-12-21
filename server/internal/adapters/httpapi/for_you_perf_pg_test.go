@@ -14,6 +14,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/dbtrace"
 	"odea/server/internal/domain"
@@ -51,7 +52,17 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version: "test", Clock: clk, Logger: logger, DBReady: true, Ephemeral: eph,
-		Auth:          app.NewAuthService(txMgr, authRepo, machRepo, sessRepo, gwRepo, clk),
+		Auth: authapp.NewService(txMgr, authapp.Stores{
+			Users:          authRepo,
+			Sessions:       authRepo,
+			EmailAuth:      authRepo,
+			Passkeys:       authRepo,
+			AdminTelemetry: authRepo,
+			AdminRefusals:  authRepo,
+			Machines:       machRepo,
+			SessionsLookup: sessRepo,
+			Gateways:       gwRepo,
+		}, clk),
 		Enrollment:    app.NewEnrollmentService(txMgr, authRepo, machRepo, clk),
 		Machines:      app.NewMachineService(machRepo),
 		Sessions:      app.NewSessionService(txMgr, sessRepo, eph, clk, "test"),

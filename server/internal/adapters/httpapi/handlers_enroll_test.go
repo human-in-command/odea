@@ -28,8 +28,8 @@ func TestEnrollRequestRateLimitedPerIP(t *testing.T) {
 			Logger:  logger,
 			Metrics: httpx.NewMetrics(nil),
 		},
-		mux:              http.NewServeMux(),
-		installMemLimits: make(map[string]ports.RateLimitState),
+		mux:       http.NewServeMux(),
+		ipLimiter: httpx.NewIPRateLimiter(nil, clk),
 	}
 	rt.registerRoutes()
 

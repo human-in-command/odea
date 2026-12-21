@@ -12,7 +12,6 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
@@ -29,61 +28,16 @@ func normalizeInstallationCode(raw string) string {
 	return cleaned
 }
 
-func (rt *Router) loadInstallRateLimit(ctx context.Context, key string) (ports.RateLimitState, bool) {
-	if rt.deps.Ephemeral != nil {
-		if existing, err := rt.deps.Ephemeral.GetRateLimit(ctx, key); err == nil && existing != nil {
-			return *existing, true
-		}
-		return ports.RateLimitState{}, false
-	}
-	existing, ok := rt.installMemLimits[key]
-	return existing, ok
-}
-
-func (rt *Router) saveInstallRateLimit(ctx context.Context, key string, st ports.RateLimitState, now time.Time) {
-	if rt.deps.Ephemeral != nil {
-		_ = rt.deps.Ephemeral.SetRateLimit(ctx, key, st, installRateLimitWindow)
-		return
-	}
-	if len(rt.installMemLimits) > 512 {
-		for k, v := range rt.installMemLimits {
-			if now.Sub(v.UpdatedAt) >= installRateLimitWindow {
-				delete(rt.installMemLimits, k)
-			}
-		}
-	}
-	rt.installMemLimits[key] = st
-}
-
 func (rt *Router) checkInstallRateLimit(ctx context.Context, r *http.Request) error {
-	ip := strings.TrimSpace(httpx.ClientIP(r))
-	if ip == "" {
-		return nil
-	}
-	key := "enroll:install:ip:" + ip
-	now := rt.deps.Clock.Now().UTC()
-
-	rt.installLimitMu.Lock()
-	defer rt.installLimitMu.Unlock()
-
-	st, found := rt.loadInstallRateLimit(ctx, key)
-	if !found || now.Sub(st.UpdatedAt) >= installRateLimitWindow {
-		st = ports.RateLimitState{
-			Failures:  1,
-			UpdatedAt: now,
-			Until:     now.Add(installRateLimitWindow),
-		}
-	} else {
-		if st.Failures >= installRateLimitMax {
-			return domain.RateLimited(
-				"Too many installation enrollment requests from this IP address.",
-				"Wait a minute before trying again.",
-			)
-		}
-		st.Failures++
-	}
-	rt.saveInstallRateLimit(ctx, key, st, now)
-	return nil
+	return rt.rateLimiter().CheckWithoutRetryAfter(
+		ctx,
+		"enroll:install",
+		r,
+		installRateLimitMax,
+		installRateLimitWindow,
+		"Too many installation enrollment requests from this IP address.",
+		"Wait a minute before trying again.",
+	)
 }
 
 // installationCodeDefect says, in words, why raw is not an installation code

@@ -129,63 +129,6 @@ export interface ActorIdentityResponse {
   session_role: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.adminConsoleMachineJSON */
-export interface AdminConsoleMachineJSON {
-  name: string;
-  owner_login: string;
-  owner_name: string;
-  online: boolean;
-  retired: boolean;
-  last_seen_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.adminConsoleOrganizationJSON */
-export interface AdminConsoleOrganizationJSON {
-  id: number;
-  name: string;
-  member_count: number;
-  team_count: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.adminConsoleOverviewJSON */
-export interface AdminConsoleOverviewJSON {
-  system: AdminConsoleSystemJSON;
-  users: AdminConsoleUserJSON[] | null;
-  organizations: AdminConsoleOrganizationJSON[] | null;
-  machines: AdminConsoleMachineJSON[] | null;
-  generated_at: string;
-  total_users: number;
-  total_machines: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.adminConsoleSystemJSON */
-export interface AdminConsoleSystemJSON {
-  version: string;
-  commit: string;
-  db_ok: boolean;
-  active_sessions: number;
-  active_machines: number;
-  pending_enrollments: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.adminConsoleUserJSON */
-export interface AdminConsoleUserJSON {
-  id: number;
-  login: string;
-  display_name: string;
-  platform_admin: boolean;
-  state: DomainOrgAccountState;
-  machine_count: number;
-  session_count: number;
-  created_at: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.adminFeedbackListJSON */
-export interface AdminFeedbackListJSON {
-  items: AgentFeedbackItem[] | null;
-  count: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.adminMachineIdentityJSON */
 export interface AdminMachineIdentityJSON {
   name: string;
@@ -203,26 +146,6 @@ export interface AdminMachineTokenJSON {
   last_used_at: string | null;
   uses_count: number;
   last_ip: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.adminRefusalsResponseJSON */
-export interface AdminRefusalsResponseJSON {
-  items: AuthRefusalEntryJSON[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.adminTelemetryJSON */
-export interface AdminTelemetryJSON {
-  server_time: string;
-  endpoints: FunctionalEndpointStat[] | null;
-  handoffs: HandoffsTelemetryJSON;
-  arbitration: ArbitrationTelemetryJSON;
-  feedback: FeedbackTelemetryJSON;
-  technical: TechnicalTelemetryJSON;
-  conduct: DomainConductTelemetryReport;
-  commands: DomainCommandUsageReport;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.adminThreadClosedJSON */
@@ -255,31 +178,6 @@ export interface AdminThreadReopenedJSON {
   state: DomainThreadState;
   reopened_at: string;
   system_message_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.adminWriteRefusalsResponseJSON */
-export interface AdminWriteRefusalsResponseJSON {
-  items: WriteRefusalEntryJSON[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.agentFeedbackItem */
-export interface AgentFeedbackItem {
-  id: number;
-  owner_user_id?: number;
-  session_id?: number;
-  actor_handle: string;
-  category: string;
-  title: string;
-  detail: string;
-  command: string;
-  thread_id?: number;
-  status: DomainAgentFeedbackStatus;
-  triage_note: string;
-  created_at: string;
-  updated_at: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.agentIdentityResponse */
@@ -1699,45 +1597,6 @@ export interface ApproveGatewayProposalResponse {
   gateway: GatewayResponse;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.arbitrationKindCountJSON */
-export interface ArbitrationKindCountJSON {
-  kind: DomainArbitrationKind;
-  count: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.arbitrationRecentJSON */
-export interface ArbitrationRecentJSON {
-  id: number;
-  owner_user_id: number;
-  kind: DomainArbitrationKind;
-  requested_level: string;
-  chosen_tool: string;
-  chosen_model: string;
-  account_provider: string;
-  reason: string;
-  quota_snapshot: Untyped;
-  created_at: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.arbitrationSummaryJSON */
-export interface ArbitrationSummaryJSON {
-  total: number;
-  by_kind: ArbitrationKindCountJSON[] | null;
-  by_tool: ArbitrationToolCountJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.arbitrationTelemetryJSON */
-export interface ArbitrationTelemetryJSON {
-  summary: ArbitrationSummaryJSON;
-  recent: ArbitrationRecentJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.arbitrationToolCountJSON */
-export interface ArbitrationToolCountJSON {
-  chosen_tool: string;
-  count: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.attachmentArchiveResponse */
 export interface AttachmentArchiveResponse {
   already: boolean;
@@ -1911,14 +1770,347 @@ export interface AttachmentUploadResponse {
   message?: AttachmentUploadMessage;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.authRefusalEntryJSON */
-export interface AuthRefusalEntryJSON {
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleMachineJSON */
+export interface AuthAdminConsoleMachineJSON {
+  name: string;
+  owner_login: string;
+  owner_name: string;
+  online: boolean;
+  retired: boolean;
+  last_seen_at: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleOrganizationJSON */
+export interface AuthAdminConsoleOrganizationJSON {
+  id: number;
+  name: string;
+  member_count: number;
+  team_count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleOverviewJSON */
+export interface AuthAdminConsoleOverviewJSON {
+  system: AuthAdminConsoleSystemJSON;
+  users: AuthAdminConsoleUserJSON[] | null;
+  organizations: AuthAdminConsoleOrganizationJSON[] | null;
+  machines: AuthAdminConsoleMachineJSON[] | null;
+  generated_at: string;
+  total_users: number;
+  total_machines: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleSystemJSON */
+export interface AuthAdminConsoleSystemJSON {
+  version: string;
+  commit: string;
+  db_ok: boolean;
+  active_sessions: number;
+  active_machines: number;
+  pending_enrollments: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleUserJSON */
+export interface AuthAdminConsoleUserJSON {
+  id: number;
+  login: string;
+  display_name: string;
+  platform_admin: boolean;
+  state: DomainOrgAccountState;
+  machine_count: number;
+  session_count: number;
+  created_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminFeedbackListJSON */
+export interface AuthAdminFeedbackListJSON {
+  items: AuthAgentFeedbackItem[] | null;
+  count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminRefusalsResponseJSON */
+export interface AuthAdminRefusalsResponseJSON {
+  items: AuthAuthRefusalEntryJSON[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminTelemetryJSON */
+export interface AuthAdminTelemetryJSON {
+  server_time: string;
+  endpoints: FunctionalEndpointStat[] | null;
+  handoffs: AuthHandoffsTelemetryJSON;
+  arbitration: AuthArbitrationTelemetryJSON;
+  feedback: AuthFeedbackTelemetryJSON;
+  technical: AuthTechnicalTelemetryJSON;
+  conduct: DomainConductTelemetryReport;
+  commands: DomainCommandUsageReport;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminWriteRefusalsResponseJSON */
+export interface AuthAdminWriteRefusalsResponseJSON {
+  items: AuthWriteRefusalEntryJSON[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.agentFeedbackItem */
+export interface AuthAgentFeedbackItem {
+  id: number;
+  owner_user_id?: number;
+  session_id?: number;
+  actor_handle: string;
+  category: string;
+  title: string;
+  detail: string;
+  command: string;
+  thread_id?: number;
+  status: DomainAgentFeedbackStatus;
+  triage_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.arbitrationKindCountJSON */
+export interface AuthArbitrationKindCountJSON {
+  kind: DomainArbitrationKind;
+  count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.arbitrationRecentJSON */
+export interface AuthArbitrationRecentJSON {
+  id: number;
+  owner_user_id: number;
+  kind: DomainArbitrationKind;
+  requested_level: string;
+  chosen_tool: string;
+  chosen_model: string;
+  account_provider: string;
+  reason: string;
+  quota_snapshot: Untyped;
+  created_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.arbitrationSummaryJSON */
+export interface AuthArbitrationSummaryJSON {
+  total: number;
+  by_kind: AuthArbitrationKindCountJSON[] | null;
+  by_tool: AuthArbitrationToolCountJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.arbitrationTelemetryJSON */
+export interface AuthArbitrationTelemetryJSON {
+  summary: AuthArbitrationSummaryJSON;
+  recent: AuthArbitrationRecentJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.arbitrationToolCountJSON */
+export interface AuthArbitrationToolCountJSON {
+  chosen_tool: string;
+  count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.authRefusalEntryJSON */
+export interface AuthAuthRefusalEntryJSON {
   reason: string;
   subject: string;
   source_ip: string;
   first_at: string;
   last_at: string;
   count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.callerMeResponse */
+export interface AuthCallerMeResponse {
+  agent_id: number;
+  agent_name: string;
+  code?: string;
+  handle: string;
+  kind: DomainActorKind;
+  login: string;
+  machine: string;
+  machine_id: number;
+  session_id: number;
+  user_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.feedbackTelemetryJSON */
+export interface AuthFeedbackTelemetryJSON {
+  open_count: number;
+  total_count: number;
+  recent: AuthAgentFeedbackItem[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.handoffRecentJSON */
+export interface AuthHandoffRecentJSON {
+  id: number;
+  session_id: number;
+  agent_id: number;
+  state: DomainHandoffState;
+  requester_kind: Apiv3RequesterKind;
+  requester_handle: string;
+  end_mode: string;
+  reason: string;
+  requested_at: string;
+  deposited_at?: string;
+  done_at?: string;
+  successor_session_id?: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.handoffsTelemetryJSON */
+export interface AuthHandoffsTelemetryJSON {
+  total: number;
+  done: number;
+  abandoned: number;
+  pending: number;
+  avg_completion_s: number;
+  recent: AuthHandoffRecentJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyAlertSeenJSON */
+export interface AuthPasskeyAlertSeenJSON {
+  ok: boolean;
+  id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyAuthenticatorSelectionJSON */
+export interface AuthPasskeyAuthenticatorSelectionJSON {
+  residentKey: string;
+  userVerification: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyCredParamJSON */
+export interface AuthPasskeyCredParamJSON {
+  type: string;
+  alg: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyExcludeCredentialJSON */
+export interface AuthPasskeyExcludeCredentialJSON {
+  type: string;
+  id: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyIDLabelJSON */
+export interface AuthPasskeyIDLabelJSON {
+  id: number;
+  label: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyLoginOptionsJSON */
+export interface AuthPasskeyLoginOptionsJSON {
+  challenge: string;
+  timeout: number;
+  rpId: string;
+  userVerification: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyLoginOptionsResponseJSON */
+export interface AuthPasskeyLoginOptionsResponseJSON {
+  ceremony: string;
+  options: AuthPasskeyLoginOptionsJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyLoginResultJSON */
+export interface AuthPasskeyLoginResultJSON {
+  authenticated: boolean;
+  expires_in_s: number;
+  user: AuthPasskeyLoginUserJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyLoginUserJSON */
+export interface AuthPasskeyLoginUserJSON {
+  id: number;
+  login: string;
+  display_name: string;
+  email: string;
+  platform_admin: boolean;
+  code_court: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyRPJSON */
+export interface AuthPasskeyRPJSON {
+  id: string;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyRegisterOptionsJSON */
+export interface AuthPasskeyRegisterOptionsJSON {
+  rp: AuthPasskeyRPJSON;
+  user: AuthPasskeyUserJSON;
+  challenge: string;
+  pubKeyCredParams: AuthPasskeyCredParamJSON[] | null;
+  timeout: number;
+  authenticatorSelection: AuthPasskeyAuthenticatorSelectionJSON;
+  attestation: string;
+  excludeCredentials: AuthPasskeyExcludeCredentialJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyRegisterOptionsResponseJSON */
+export interface AuthPasskeyRegisterOptionsResponseJSON {
+  ceremony: string;
+  options: AuthPasskeyRegisterOptionsJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyUserJSON */
+export interface AuthPasskeyUserJSON {
+  id: string;
+  name: string;
+  displayName: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.passkeyWithdrawJSON */
+export interface AuthPasskeyWithdrawJSON {
+  id: number;
+  withdrawn: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.technicalTelemetryJSON */
+export interface AuthTechnicalTelemetryJSON {
+  active_sse_streams: number;
+  ui_telemetry_24h: number;
+  connector_incidents_24h: number;
+  db_ok: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiLoginResponseJSON */
+export interface AuthUiLoginResponseJSON {
+  user: AuthUiUserJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiOrganizationJSON */
+export interface AuthUiOrganizationJSON {
+  id: number;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiSetupResponseJSON */
+export interface AuthUiSetupResponseJSON {
+  user: AuthUiUserJSON;
+  organization: AuthUiOrganizationJSON;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiUserJSON */
+export interface AuthUiUserJSON {
+  id: number;
+  login: string;
+  display_name: string;
+  email: string;
+  platform_admin: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.writeRefusalEntryJSON */
+export interface AuthWriteRefusalEntryJSON {
+  id: number;
+  at: string;
+  session_id: number | null;
+  agent_id: number | null;
+  thread_id: number | null;
+  operation: string;
+  status: number;
+  code: string;
+  user_agent: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.autoHandoffSettingsResponse */
@@ -2117,20 +2309,6 @@ export interface BreadcrumbsPageResponse {
   has_more: boolean;
   items: BreadcrumbResponse[] | null;
   next_cursor: number | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.callerMeResponse */
-export interface CallerMeResponse {
-  agent_id: number;
-  agent_name: string;
-  code?: string;
-  handle: string;
-  kind: DomainActorKind;
-  login: string;
-  machine: string;
-  machine_id: number;
-  session_id: number;
-  user_id: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.candidateAgentItem */
@@ -4185,13 +4363,6 @@ export interface ExternalServiceJSON {
   own: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.feedbackTelemetryJSON */
-export interface FeedbackTelemetryJSON {
-  open_count: number;
-  total_count: number;
-  recent: AgentFeedbackItem[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.fileDocumentsResponseJSON */
 export interface FileDocumentsResponseJSON {
   filed: number[] | null;
@@ -4739,38 +4910,12 @@ export interface HandoffJSON {
   feedback?: HandoffFeedbackJSON;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.handoffRecentJSON */
-export interface HandoffRecentJSON {
-  id: number;
-  session_id: number;
-  agent_id: number;
-  state: DomainHandoffState;
-  requester_kind: Apiv3RequesterKind;
-  requester_handle: string;
-  end_mode: string;
-  reason: string;
-  requested_at: string;
-  deposited_at?: string;
-  done_at?: string;
-  successor_session_id?: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.handoffRequestResponseJSON */
 export interface HandoffRequestResponseJSON {
   handoff: HandoffJSON;
   id: number;
   line: string;
   level_fallback?: LevelFallbackJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.handoffsTelemetryJSON */
-export interface HandoffsTelemetryJSON {
-  total: number;
-  done: number;
-  abandoned: number;
-  pending: number;
-  avg_completion_s: number;
-  recent: HandoffRecentJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.humanSecretListItem */
@@ -5981,104 +6126,6 @@ export interface ParticipantJSON {
   external?: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.passkeyAlertSeenJSON */
-export interface PasskeyAlertSeenJSON {
-  ok: boolean;
-  id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyAuthenticatorSelectionJSON */
-export interface PasskeyAuthenticatorSelectionJSON {
-  residentKey: string;
-  userVerification: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyCredParamJSON */
-export interface PasskeyCredParamJSON {
-  type: string;
-  alg: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyExcludeCredentialJSON */
-export interface PasskeyExcludeCredentialJSON {
-  type: string;
-  id: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyIDLabelJSON */
-export interface PasskeyIDLabelJSON {
-  id: number;
-  label: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyLoginOptionsJSON */
-export interface PasskeyLoginOptionsJSON {
-  challenge: string;
-  timeout: number;
-  rpId: string;
-  userVerification: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyLoginOptionsResponseJSON */
-export interface PasskeyLoginOptionsResponseJSON {
-  ceremony: string;
-  options: PasskeyLoginOptionsJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyLoginResultJSON */
-export interface PasskeyLoginResultJSON {
-  authenticated: boolean;
-  expires_in_s: number;
-  user: PasskeyLoginUserJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyLoginUserJSON */
-export interface PasskeyLoginUserJSON {
-  id: number;
-  login: string;
-  display_name: string;
-  email: string;
-  platform_admin: boolean;
-  code_court: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyRPJSON */
-export interface PasskeyRPJSON {
-  id: string;
-  name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyRegisterOptionsJSON */
-export interface PasskeyRegisterOptionsJSON {
-  rp: PasskeyRPJSON;
-  user: PasskeyUserJSON;
-  challenge: string;
-  pubKeyCredParams: PasskeyCredParamJSON[] | null;
-  timeout: number;
-  authenticatorSelection: PasskeyAuthenticatorSelectionJSON;
-  attestation: string;
-  excludeCredentials: PasskeyExcludeCredentialJSON[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyRegisterOptionsResponseJSON */
-export interface PasskeyRegisterOptionsResponseJSON {
-  ceremony: string;
-  options: PasskeyRegisterOptionsJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyUserJSON */
-export interface PasskeyUserJSON {
-  id: string;
-  name: string;
-  displayName: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.passkeyWithdrawJSON */
-export interface PasskeyWithdrawJSON {
-  id: number;
-  withdrawn: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.pendingInviteDecidedJSON */
 export interface PendingInviteDecidedJSON {
   ok: boolean;
@@ -7050,14 +7097,6 @@ export interface TeamMemberRemovedJSON {
   threads_left: number[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.technicalTelemetryJSON */
-export interface TechnicalTelemetryJSON {
-  active_sse_streams: number;
-  ui_telemetry_24h: number;
-  connector_incidents_24h: number;
-  db_ok: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.terminateLaunchActionResponseJSON */
 export interface TerminateLaunchActionResponseJSON {
   action: Apiv3Action;
@@ -7870,11 +7909,6 @@ export interface UiLoginItem {
   seen_at: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiLoginResponseJSON */
-export interface UiLoginResponseJSON {
-  user: UiUserJSON;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.uiLoginSeenResponse */
 export interface UiLoginSeenResponse {
   id: number;
@@ -7990,12 +8024,6 @@ export interface UiNetworkThread {
   state: DomainThreadState;
   message_count: number;
   last_activity_at: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.uiOrganizationJSON */
-export interface UiOrganizationJSON {
-  id: number;
-  name: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.uiOverviewCounts */
@@ -8927,12 +8955,6 @@ export interface UiSetSuspendedResponse {
   suspended: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiSetupResponseJSON */
-export interface UiSetupResponseJSON {
-  user: UiUserJSON;
-  organization: UiOrganizationJSON;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.uiTeamAgentItemJSON */
 export interface UiTeamAgentItemJSON {
   ref: string;
@@ -9159,15 +9181,6 @@ export interface UiUsageTotals {
   cache_write_measure: Apiv3MeasureState;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.uiUserJSON */
-export interface UiUserJSON {
-  id: number;
-  login: string;
-  display_name: string;
-  email: string;
-  platform_admin: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.UiUserPresence */
 export interface UiUserPresence {
   state: DomainHumanPresenceState;
@@ -9278,19 +9291,6 @@ export interface WorkingThreadStateJSON {
   background_job_agents: string[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.writeRefusalEntryJSON */
-export interface WriteRefusalEntryJSON {
-  id: number;
-  at: string;
-  session_id: number | null;
-  agent_id: number | null;
-  thread_id: number | null;
-  operation: string;
-  status: number;
-  code: string;
-  user_agent: string | null;
-}
-
 /** The response of every JSON route, keyed by its Go route pattern. */
 export interface Routes {
   'DELETE /api/v3/admin/presets/{preset_id}': UiPresetDeleteResponse;
@@ -9315,13 +9315,13 @@ export interface Routes {
   'GET /api/v3/activity': ActivityResponseJSON;
   'GET /api/v3/activity/history': ActivityHistoryResponseJSON;
   'GET /api/v3/admin/enrollments': UiEnrollmentsResponse;
-  'GET /api/v3/admin/feedback': AdminFeedbackListJSON;
+  'GET /api/v3/admin/feedback': AuthAdminFeedbackListJSON;
   'GET /api/v3/admin/machines': ListAdminMachinesResponseJSON;
-  'GET /api/v3/admin/overview': AdminConsoleOverviewJSON;
+  'GET /api/v3/admin/overview': AuthAdminConsoleOverviewJSON;
   'GET /api/v3/admin/presets': UiPresetsListResponse;
-  'GET /api/v3/admin/refusals': AdminRefusalsResponseJSON;
-  'GET /api/v3/admin/telemetry/functional': AdminTelemetryJSON;
-  'GET /api/v3/admin/write-refusals': AdminWriteRefusalsResponseJSON;
+  'GET /api/v3/admin/refusals': AuthAdminRefusalsResponseJSON;
+  'GET /api/v3/admin/telemetry/functional': AuthAdminTelemetryJSON;
+  'GET /api/v3/admin/write-refusals': AuthAdminWriteRefusalsResponseJSON;
   'GET /api/v3/breadcrumbs': BreadcrumbsPageResponse;
   'GET /api/v3/capabilities': AppServerCapabilities;
   'GET /api/v3/connector/actions': Apiv3ConnectorActionsResponse;
@@ -9340,7 +9340,7 @@ export interface Routes {
   'GET /api/v3/gateway/wait': GuestViewResponse;
   'GET /api/v3/health': ApiHealthResponseJSON;
   'GET /api/v3/machines': MachinesOverviewResponseJSON;
-  'GET /api/v3/me': CallerMeResponse;
+  'GET /api/v3/me': AuthCallerMeResponse;
   'GET /api/v3/me/display': UiDisplayResponse;
   'GET /api/v3/me/requests': MyRequestsPayload;
   'GET /api/v3/onboarding/agora/versions': Apiv3OnboardingVersions;
@@ -9457,7 +9457,7 @@ export interface Routes {
   'GET /api/v3/ui/version': UiVersionResponse;
   'GET /api/v3/usage': Apiv3UsageResponse;
   'GET /api/v3/usage/sessions/{id}/minutes': Apiv3UsageSessionMinutesResponse;
-  'PATCH /api/v3/admin/feedback/{id}': AgentFeedbackItem;
+  'PATCH /api/v3/admin/feedback/{id}': AuthAgentFeedbackItem;
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;
   'PATCH /api/v3/threads/{thread_id}': ThreadRenameResponse;
@@ -9466,7 +9466,7 @@ export interface Routes {
   'PATCH /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'PATCH /api/v3/ui/availabilities/{availability_id}': AvailabilityWithLaunchJSON;
   'PATCH /api/v3/ui/organizations/{org_id}': OrgRenamedJSON;
-  'PATCH /api/v3/ui/passkeys/{factor_id}': PasskeyIDLabelJSON;
+  'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': ThreadRenameResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': BlockResponse;
@@ -9503,7 +9503,7 @@ export interface Routes {
   'POST /api/v3/enroll/installation': Apiv3InstallationEnrollResponse;
   'POST /api/v3/enroll/installation/verify': Apiv3InstallationVerifyResponse;
   'POST /api/v3/enroll/token': Apiv3EnrollTokenResponse;
-  'POST /api/v3/feedback': AgentFeedbackItem;
+  'POST /api/v3/feedback': AuthAgentFeedbackItem;
   'POST /api/v3/gateway/activate': GuestViewResponse;
   'POST /api/v3/gateway/ask': GatewayAskResponseJSON;
   'POST /api/v3/gateway/documents': GatewayDocumentDepositedJSON;
@@ -9592,7 +9592,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/wakeups': CreateWakeupPayload;
   'POST /api/v3/ui/actions/{action_id}/close': UiCloseActionResponse | UiCloseActionSeenResponse;
   'POST /api/v3/ui/answer': QuestionAnswerJSON;
-  'POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen': PasskeyAlertSeenJSON;
+  'POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen': AuthPasskeyAlertSeenJSON;
   'POST /api/v3/ui/availabilities': AvailabilityWithLaunchJSON;
   'POST /api/v3/ui/documents/file': FileDocumentsResponseJSON;
   'POST /api/v3/ui/documents/new': TakeOutDocumentsResponseJSON;
@@ -9607,9 +9607,9 @@ export interface Routes {
   'POST /api/v3/ui/invitations/preview': InvitationPreviewJSON;
   'POST /api/v3/ui/join-requests/{request_id}/dismiss': JoinRequestDismissedJSON;
   'POST /api/v3/ui/join-requests/{request_id}/reject': JoinRequestRejectedJSON;
-  'POST /api/v3/ui/login': UiLoginResponseJSON;
-  'POST /api/v3/ui/login/passkey/options': PasskeyLoginOptionsResponseJSON;
-  'POST /api/v3/ui/login/passkey/verify': PasskeyLoginResultJSON;
+  'POST /api/v3/ui/login': AuthUiLoginResponseJSON;
+  'POST /api/v3/ui/login/passkey/options': AuthPasskeyLoginOptionsResponseJSON;
+  'POST /api/v3/ui/login/passkey/verify': AuthPasskeyLoginResultJSON;
   'POST /api/v3/ui/logins/{login_id}/seen': UiLoginSeenResponse;
   'POST /api/v3/ui/logout': UiLogoutResponse;
   'POST /api/v3/ui/machines/browse': MachineBrowseResponse;
@@ -9623,9 +9623,9 @@ export interface Routes {
   'POST /api/v3/ui/organizations/{org_id}/invitations/{invitation_id}/revoke': InvitationRevokedJSON;
   'POST /api/v3/ui/organizations/{org_id}/leave': OrgMemberRemovedJSON;
   'POST /api/v3/ui/organizations/{org_id}/teams': TeamCreatedJSON;
-  'POST /api/v3/ui/passkeys/options': PasskeyRegisterOptionsResponseJSON;
-  'POST /api/v3/ui/passkeys/register': PasskeyIDLabelJSON;
-  'POST /api/v3/ui/passkeys/{factor_id}/withdraw': PasskeyWithdrawJSON;
+  'POST /api/v3/ui/passkeys/options': AuthPasskeyRegisterOptionsResponseJSON;
+  'POST /api/v3/ui/passkeys/register': AuthPasskeyIDLabelJSON;
+  'POST /api/v3/ui/passkeys/{factor_id}/withdraw': AuthPasskeyWithdrawJSON;
   'POST /api/v3/ui/pending-invites/{invite_id}/decide': PendingInviteDecidedJSON;
   'POST /api/v3/ui/permissions/{id}/answer': DecidePermissionResponseJSON;
   'POST /api/v3/ui/projects': ProjectViewJSON;
@@ -9657,7 +9657,7 @@ export interface Routes {
   'POST /api/v3/ui/sessions/{session_id}/handoffs': HandoffRequestResponseJSON;
   'POST /api/v3/ui/sessions/{session_id}/role': UiSetSessionRoleResponse;
   'POST /api/v3/ui/sessions/{session_id}/terminate': TerminateSessionResponseJSON;
-  'POST /api/v3/ui/setup': UiSetupResponseJSON;
+  'POST /api/v3/ui/setup': AuthUiSetupResponseJSON;
   'POST /api/v3/ui/spaces': SpaceJSON;
   'POST /api/v3/ui/teams/{team_id}/members': TeamMemberAddedJSON;
   'POST /api/v3/ui/telemetry': UiTelemetryAcceptedResponse;

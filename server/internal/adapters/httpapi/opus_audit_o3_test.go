@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
 	"odea/shared/apiv3"
@@ -37,7 +38,7 @@ func TestOriginClassificationAndClientIP(t *testing.T) {
 		"::ffff:192.168.1.10",
 	}
 	for _, ip := range lanCases {
-		if got := app.ClassifyOrigin(ip); got != "lan" {
+		if got := authapp.ClassifyOrigin(ip); got != "lan" {
 			t.Errorf("ClassifyOrigin(%q) = %q, want lan", ip, got)
 		}
 	}
@@ -51,7 +52,7 @@ func TestOriginClassificationAndClientIP(t *testing.T) {
 		"not-an-ip",
 	}
 	for _, ip := range publicCases {
-		if got := app.ClassifyOrigin(ip); got != "public" {
+		if got := authapp.ClassifyOrigin(ip); got != "public" {
 			t.Errorf("ClassifyOrigin(%q) = %q, want public", ip, got)
 		}
 	}
@@ -102,7 +103,17 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
-	authSvc := app.NewAuthService(txMgr, authRepo, machRepo, sessRepo, gwRepo, clk)
+	authSvc := authapp.NewService(txMgr, authapp.Stores{
+		Users:          authRepo,
+		Sessions:       authRepo,
+		EmailAuth:      authRepo,
+		Passkeys:       authRepo,
+		AdminTelemetry: authRepo,
+		AdminRefusals:  authRepo,
+		Machines:       machRepo,
+		SessionsLookup: sessRepo,
+		Gateways:       gwRepo,
+	}, clk)
 	enrSvc := app.NewEnrollmentService(txMgr, authRepo, machRepo, clk)
 	machSvc := app.NewMachineService(machRepo)
 	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-o3")
