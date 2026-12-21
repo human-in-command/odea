@@ -1,23 +1,21 @@
 package httpapi
 
 import (
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
 )
 
 const (
-	deckAutoFileDays     = 3
-	deckBatchIDsMax      = 200
-	deckPreviewMaxImages = 6
-	deckPreviewMaxRunes  = 160
+	deckAutoFileDays = 3
+	deckBatchIDsMax  = 200
 )
 
 type deckNews struct {
@@ -31,8 +29,8 @@ func (n deckNews) hasAny() bool {
 	return n.Added > 0 || n.Modified > 0 || n.Remarks > 0 || n.Replies > 0
 }
 
-func (n deckNews) toJSON() deckNewsJSON {
-	return deckNewsJSON(n)
+func (n deckNews) toJSON() httpx.DeckNewsJSON {
+	return httpx.DeckNewsJSON(n)
 }
 
 type deckInboxRow struct {
@@ -73,7 +71,7 @@ type deckInboxRow struct {
 	RemarkAt            *time.Time
 }
 
-func deckInboxRowFromPort(r ports.DeckInboxQueryRow) deckInboxRow {
+func deckInboxRowFromPort(r contentports.DeckInboxQueryRow) deckInboxRow {
 	return deckInboxRow{
 		ID:                  r.ID,
 		ThreadID:            r.ThreadID,
@@ -326,7 +324,7 @@ func (it deckInboxItem) toJSON() deckInboxItemJSON {
 	if accessMode == "" {
 		accessMode = domain.DeckAccessModeEdit
 	}
-	attachedJSON, attachedCount := deckThreadLinksToJSON(it.attachedThreads)
+	attachedJSON, attachedCount := contenthttp.DeckThreadLinksToJSON(it.attachedThreads)
 	return deckInboxItemJSON{
 		ID:                  it.row.ID,
 		ThreadID:            it.row.ThreadID,
@@ -364,101 +362,7 @@ func (it deckInboxItem) toJSON() deckInboxItemJSON {
 	}
 }
 
-type deckPreview struct {
-	PreviewAttachmentIDs []int64
-	Excerpt              string
-	HasImages            bool
-	HasText              bool
-	HasFiles             bool
-}
-
-type attachmentDeckInfo struct {
-	DeckID        int64
-	DocumentTitle string
-}
-
-var (
-	deckMDLinkPattern             = regexp.MustCompile(`!?\[([^\]]*)\]\([^)]*\)`)
-	deckMDTableSepPattern         = regexp.MustCompile(`^(?:\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?|\|\s*:?-{3,}:?\s*\|)$`)
-	deckMDHRulePattern            = regexp.MustCompile(`^(?:[-*_]\s*){3,}$`)
-	deckMDItalicUnderscorePattern = regexp.MustCompile(`(^|[\s(\[{"'.,;:!?])_([^_\n]+?)_([\s)\]}"'.,;:!?]|$)`)
-)
-
-func stripLeadingMarkdownHeader(line string) string {
-	s := strings.TrimSpace(line)
-	if !strings.HasPrefix(s, "#") {
-		return s
-	}
-	trimmed := strings.TrimLeft(s, "#")
-	if trimmed == "" || trimmed[0] == ' ' || trimmed[0] == '\t' {
-		return strings.TrimSpace(trimmed)
-	}
-	return s
-}
-
-func stripInlineMarkdown(text string) string {
-	s := deckMDLinkPattern.ReplaceAllString(text, "$1")
-	s = strings.NewReplacer("`", "", "~~", "", "*", "", "__", "").Replace(s)
-	// Run twice so adjacent italic spans sharing a space (e.g. "_a_ _b_") both strip.
-	s = deckMDItalicUnderscorePattern.ReplaceAllString(s, "$1$2$3")
-	s = deckMDItalicUnderscorePattern.ReplaceAllString(s, "$1$2$3")
-	return strings.Join(strings.Fields(s), " ")
-}
-
-func cleanDeckExcerptTableLine(s string) string {
-	rawCells := strings.Split(s, "|")
-	cells := make([]string, 0, len(rawCells))
-	for _, cell := range rawCells {
-		if c := stripInlineMarkdown(cell); c != "" {
-			cells = append(cells, c)
-		}
-	}
-	return strings.Join(cells, " · ")
-}
-
-func cleanDeckExcerptLine(line string) string {
-	s := strings.TrimSpace(line)
-	if s == "" || strings.HasPrefix(s, "```") || strings.HasPrefix(s, "~~~") {
-		return ""
-	}
-	if deckMDHRulePattern.MatchString(s) || deckMDTableSepPattern.MatchString(s) {
-		return ""
-	}
-	for strings.HasPrefix(s, ">") {
-		s = strings.TrimLeft(s[1:], " \t")
-	}
-	s = stripLeadingMarkdownHeader(s)
-	if s == "" {
-		return ""
-	}
-	if strings.HasPrefix(s, "|") || strings.Contains(s, " | ") || (strings.Contains(s, "|") && strings.HasSuffix(s, "|")) {
-		return cleanDeckExcerptTableLine(s)
-	}
-	return stripInlineMarkdown(s)
-}
-
-func buildDeckExcerpt(content string) string {
-	normalized := strings.ReplaceAll(strings.ReplaceAll(content, "\r\n", "\n"), "\r", "\n")
-	lines := strings.Split(normalized, "\n")
-	parts := make([]string, 0, len(lines))
-	for _, line := range lines {
-		if cleaned := cleanDeckExcerptLine(line); cleaned != "" {
-			parts = append(parts, cleaned)
-		}
-	}
-	if len(parts) == 0 {
-		return ""
-	}
-	joined := strings.Join(strings.Fields(strings.Join(parts, " ")), " ")
-	runes := []rune(joined)
-	if len(runes) > deckPreviewMaxRunes {
-		truncated := strings.TrimRight(string(runes[:deckPreviewMaxRunes-1]), " \t\n\r")
-		return truncated + "…"
-	}
-	return joined
-}
-
-func applyDeckPreviewToItemJSON(item *deckInboxItemJSON, p deckPreview) {
+func applyDeckPreviewToItemJSON(item *deckInboxItemJSON, p contenthttp.DeckPreview) {
 	ids := p.PreviewAttachmentIDs
 	if ids == nil {
 		ids = []int64{}

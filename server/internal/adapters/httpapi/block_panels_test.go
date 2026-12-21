@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"odea/server/internal/app"
+	contentapp "odea/server/internal/app/content"
+
 	"odea/server/internal/domain"
 )
 
@@ -18,7 +19,7 @@ func TestPanelHoldsSeveralContents(t *testing.T) {
 	ctx := context.Background()
 	deckID := e.seedDeck(t, "Panels", "decide", "ready", "human")
 
-	add := func(in app.AddBlockInput) domain.Block {
+	add := func(in contentapp.AddBlockInput) domain.Block {
 		t.Helper()
 		in.Type = "text"
 		b, err := e.content.AddBlock(ctx, e.operator, e.threadID, deckID, in)
@@ -27,12 +28,12 @@ func TestPanelHoldsSeveralContents(t *testing.T) {
 		}
 		return b
 	}
-	opening := add(app.AddBlockInput{Content: "## C", Choices: domain.DefaultDeckChoices()})
-	first := add(app.AddBlockInput{Content: "First", Panel: &opening.ID})
-	next := add(app.AddBlockInput{Content: "Next panel"})
-	second := add(app.AddBlockInput{Content: "Second", Panel: &opening.ID}) // joins the panel, not the end of the deck
+	opening := add(contentapp.AddBlockInput{Content: "## C", Choices: domain.DefaultDeckChoices()})
+	first := add(contentapp.AddBlockInput{Content: "First", Panel: &opening.ID})
+	next := add(contentapp.AddBlockInput{Content: "Next panel"})
+	second := add(contentapp.AddBlockInput{Content: "Second", Panel: &opening.ID}) // joins the panel, not the end of the deck
 
-	if _, err := e.content.AddBlock(ctx, e.operator, e.threadID, deckID, app.AddBlockInput{
+	if _, err := e.content.AddBlock(ctx, e.operator, e.threadID, deckID, contentapp.AddBlockInput{
 		Type: "text", Content: "x", Panel: &opening.ID, Choices: domain.DefaultDeckChoices(),
 	}); err == nil {
 		t.Error("a content must not take choices of its own")

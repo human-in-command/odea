@@ -49,7 +49,7 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 	authRepo := postgres.NewAuthRepo(pool)
 	bus := &recordingEventBus{}
 	objects := newMemObjectStore()
-	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	uiSvc := app.NewUIService(postgres.NewUIRepo(pool), clk, "test-deck-files")
 
@@ -112,7 +112,7 @@ func TestDeckFileDepositNoCarrierAndGrouping(t *testing.T) {
 		},
 		mux: http.NewServeMux(),
 	}
-	rt.registerContentRoutes()
+	rt.registerTestContentRoutes()
 	rt.registerMessagingRoutes()
 	t.Cleanup(func() {
 		if t.Failed() && logBuf.Len() > 0 {

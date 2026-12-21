@@ -8,10 +8,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
-var _ ports.UIDocumentActionsRepository = (*ContentRepo)(nil)
+var _ contentports.UIDocumentActionsRepository = (*ContentRepo)(nil)
 
 const visibleDeckThreadSQL = `(
 	(t.scope = 'personal' AND t.owner_user_id = $1)

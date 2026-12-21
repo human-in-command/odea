@@ -9,13 +9,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
-func (r *ContentRepo) GetRemarkForResolution(ctx context.Context, threadID, remarkID int64) (ports.RemarkResolutionTarget, error) {
+func (r *ContentRepo) GetRemarkForResolution(ctx context.Context, threadID, remarkID int64) (contentports.RemarkResolutionTarget, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
-		out        ports.RemarkResolutionTarget
+		out        contentports.RemarkResolutionTarget
 		authorName string
 		authorType string
 	)

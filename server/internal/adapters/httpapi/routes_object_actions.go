@@ -29,12 +29,12 @@ func (rt *Router) registerObjectActionRoutes() {
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/messages/{message_id}/unhide", rt.handleUnhideMessage)
 
 		// Review deck block read and edit.
-		rt.mux.HandleFunc("GET "+prefix+"/{thread_id}/blocks/{block_id}", rt.handleGetBlock)
-		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}/blocks/{block_id}", rt.handlePatchBlock)
+		rt.mux.HandleFunc("GET "+prefix+"/{thread_id}/blocks/{block_id}", rt.contentHandler.HandleGetBlock)
+		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}/blocks/{block_id}", rt.contentHandler.HandlePatchBlock)
 
 		// Attachment archive and restore.
-		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/attachments/{attachment_id}/archive", rt.handleArchiveAttachment)
-		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/attachments/{attachment_id}/restore", rt.handleRestoreAttachment)
+		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/attachments/{attachment_id}/archive", rt.contentHandler.HandleArchiveAttachment)
+		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/attachments/{attachment_id}/restore", rt.contentHandler.HandleRestoreAttachment)
 	}
 
 	// Thread access (UI route is already registered in registerUIActionRoutes).

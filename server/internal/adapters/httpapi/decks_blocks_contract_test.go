@@ -12,9 +12,11 @@ import (
 	"strings"
 	"testing"
 
+	contenthttp "odea/server/internal/adapters/httpapi/content"
+	contentapp "odea/server/internal/app/content"
+
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
-	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testpg"
@@ -25,9 +27,9 @@ func TestDecodeDeckChoicesStringsAndObjects(t *testing.T) {
 	if err := json.Unmarshal([]byte(`["Yes", "No", "Redo*"]`), &raw); err != nil {
 		t.Fatalf("unmarshal raw choices: %v", err)
 	}
-	choices, err := decodeDeckChoices(raw)
+	choices, err := contenthttp.DecodeDeckChoices(raw)
 	if err != nil {
-		t.Fatalf("decodeDeckChoices: %v", err)
+		t.Fatalf("contenthttp.DecodeDeckChoices: %v", err)
 	}
 	if len(choices) != 3 {
 		t.Fatalf("expected 3 choices, got %d", len(choices))
@@ -51,9 +53,9 @@ func TestDecodeDeckChoicesStringsAndObjects(t *testing.T) {
 	if err := json.Unmarshal([]byte(`["Approve", {"label": "Revise", "resume": true}]`), &mixed); err != nil {
 		t.Fatalf("unmarshal mixed choices: %v", err)
 	}
-	mixedChoices, err := decodeDeckChoices(mixed)
+	mixedChoices, err := contenthttp.DecodeDeckChoices(mixed)
 	if err != nil {
-		t.Fatalf("decodeDeckChoices mixed: %v", err)
+		t.Fatalf("contenthttp.DecodeDeckChoices mixed: %v", err)
 	}
 	if len(mixedChoices) != 2 || mixedChoices[0].Label != "Approve" || mixedChoices[1].Label != "Revise" || !mixedChoices[1].Resume {
 		t.Fatalf("unexpected mixed choices: %+v", mixedChoices)
@@ -75,7 +77,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 	contentRepo := postgres.NewContentRepo(pool)
 	bus := &recordingEventBus{}
 	objects := newMemObjectStore()
-	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, keyRing)
+	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, keyRing)
 
 	var userID, machineID, agentID, sessionID, threadID int64
 	if err := pool.QueryRow(ctx, `
@@ -134,7 +136,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 		},
 		mux: http.NewServeMux(),
 	}
-	rt.registerContentRoutes()
+	rt.registerTestContentRoutes()
 	rt.registerObjectActionRoutes()
 
 	call := func(method, path string, actor domain.Actor, body any) *httptest.ResponseRecorder {
@@ -329,7 +331,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 	}
 
 	// 4. Upload two attachments, create attachment block, PATCH block with new attachment, and verify /versions contract.
-	att1, err := contentSvc.UploadAttachment(ctx, agentActor, threadID, app.UploadAttachmentInput{
+	att1, err := contentSvc.UploadAttachment(ctx, agentActor, threadID, contentapp.UploadAttachmentInput{
 		Name:               "v1.txt",
 		ContentType:        "text/plain",
 		Data:               []byte("first file"),
@@ -338,7 +340,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatalf("upload att1: %v", err)
 	}
-	att2, err := contentSvc.UploadAttachment(ctx, agentActor, threadID, app.UploadAttachmentInput{
+	att2, err := contentSvc.UploadAttachment(ctx, agentActor, threadID, contentapp.UploadAttachmentInput{
 		Name:               "v2.txt",
 		ContentType:        "text/plain",
 		Data:               []byte("second file"),
@@ -406,7 +408,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 	}
 
 	// 5. RearmGateway deterministic code persistence across simulated server restart.
-	gwCreated, err := contentSvc.CreateGateway(ctx, opActor, threadID, app.CreateGatewayInput{
+	gwCreated, err := contentSvc.CreateGateway(ctx, opActor, threadID, contentapp.CreateGatewayInput{
 		Name:          "Guest Reviewer",
 		DurationHours: 24,
 	})
@@ -426,7 +428,7 @@ func TestDecksBlocksAndRearmGatewayContractsPostgres(t *testing.T) {
 	}
 
 	// Simulate server restart: construct a fresh ContentService with empty pendingCodes cache.
-	restartedSvc := app.NewContentService(txMgr, contentRepo, objects, clk, keyRing)
+	restartedSvc := newTestContentService(txMgr, contentRepo, objects, clk, keyRing)
 	reloadedGW, err := contentRepo.GetGatewayByID(ctx, gwCreated.Gateway.ID)
 	if err != nil {
 		t.Fatalf("GetGatewayByID after restart: %v", err)

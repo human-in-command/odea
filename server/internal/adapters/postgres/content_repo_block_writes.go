@@ -9,12 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
-func (r *ContentRepo) LockBlockPanel(ctx context.Context, contentID int64) (ports.BlockPanel, error) {
+func (r *ContentRepo) LockBlockPanel(ctx context.Context, contentID int64) (contentports.BlockPanel, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var p ports.BlockPanel
+	var p contentports.BlockPanel
 	err := q.QueryRow(ctx, `
 		SELECT p.id, p.status, p.choices
 		FROM blocks c
@@ -85,9 +85,9 @@ func (r *ContentRepo) RestorePanelContents(ctx context.Context, panelID, agentID
 	return nil
 }
 
-func (r *ContentRepo) LockArchivedBlockDeck(ctx context.Context, threadID, blockID int64) (ports.LockedBlockDeck, error) {
+func (r *ContentRepo) LockArchivedBlockDeck(ctx context.Context, threadID, blockID int64) (contentports.LockedBlockDeck, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.LockedBlockDeck
+	var out contentports.LockedBlockDeck
 	err := q.QueryRow(ctx, `
 		SELECT dt.deck_id, d.thread_id, dt.is_origin, dt.access_mode, d.owner_agent
 		FROM blocks b
@@ -105,9 +105,9 @@ func (r *ContentRepo) LockArchivedBlockDeck(ctx context.Context, threadID, block
 	return out, nil
 }
 
-func (r *ContentRepo) LoadBlockArchiveState(ctx context.Context, blockID int64) (ports.BlockArchiveState, error) {
+func (r *ContentRepo) LoadBlockArchiveState(ctx context.Context, blockID int64) (contentports.BlockArchiveState, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var st ports.BlockArchiveState
+	var st contentports.BlockArchiveState
 	err := q.QueryRow(ctx, `
 		SELECT b.version, b.position, b.archived_at, d.archived_at,
 		       EXISTS (SELECT 1 FROM blocks p WHERE p.id = b.panel_id AND p.archived_at IS NOT NULL),
@@ -139,7 +139,7 @@ func (r *ContentRepo) UpdateBlockArchiveState(ctx context.Context, blockID int64
 	return nil
 }
 
-func (r *ContentRepo) InsertBlockArchiveVersion(ctx context.Context, blockID int64, version, round int, operation string, st ports.BlockArchiveState, archive bool, agentID int64, sessionID *int64, now time.Time) error {
+func (r *ContentRepo) InsertBlockArchiveVersion(ctx context.Context, blockID int64, version, round int, operation string, st contentports.BlockArchiveState, archive bool, agentID int64, sessionID *int64, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		INSERT INTO block_versions (block_id, version, round, operation, content, attachment_id, caption, position, archived, status, by_agent, by_session, at)
@@ -150,9 +150,9 @@ func (r *ContentRepo) InsertBlockArchiveVersion(ctx context.Context, blockID int
 	return nil
 }
 
-func (r *ContentRepo) LockCorrectionBlockDeck(ctx context.Context, threadID, blockID int64) (ports.LockedBlockDeck, error) {
+func (r *ContentRepo) LockCorrectionBlockDeck(ctx context.Context, threadID, blockID int64) (contentports.LockedBlockDeck, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.LockedBlockDeck
+	var out contentports.LockedBlockDeck
 	err := q.QueryRow(ctx, `
 		SELECT dt.deck_id, d.thread_id, dt.is_origin, dt.access_mode, d.owner_agent
 		FROM blocks b
@@ -170,9 +170,9 @@ func (r *ContentRepo) LockCorrectionBlockDeck(ctx context.Context, threadID, blo
 	return out, nil
 }
 
-func (r *ContentRepo) LoadBlockCorrectionState(ctx context.Context, blockID int64) (ports.BlockCorrectionState, error) {
+func (r *ContentRepo) LoadBlockCorrectionState(ctx context.Context, blockID int64) (contentports.BlockCorrectionState, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var st ports.BlockCorrectionState
+	var st contentports.BlockCorrectionState
 	err := q.QueryRow(ctx, `
 		SELECT b.type, b.version, b.position, b.archived_at, d.archived_at,
 		       b.content, b.attachment_id, b.caption, b.status
@@ -190,7 +190,7 @@ func (r *ContentRepo) LoadBlockCorrectionState(ctx context.Context, blockID int6
 	return st, nil
 }
 
-func (r *ContentRepo) InsertAcceptedCorrectionProposal(ctx context.Context, p ports.BlockCorrectionProposal) (int64, error) {
+func (r *ContentRepo) InsertAcceptedCorrectionProposal(ctx context.Context, p contentports.BlockCorrectionProposal) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var propID int64
 	err := q.QueryRow(ctx, `
@@ -207,7 +207,7 @@ func (r *ContentRepo) InsertAcceptedCorrectionProposal(ctx context.Context, p po
 	return propID, nil
 }
 
-func (r *ContentRepo) ApplyBlockCorrection(ctx context.Context, w ports.BlockCorrectionWrite) error {
+func (r *ContentRepo) ApplyBlockCorrection(ctx context.Context, w contentports.BlockCorrectionWrite) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		UPDATE blocks
@@ -220,7 +220,7 @@ func (r *ContentRepo) ApplyBlockCorrection(ctx context.Context, w ports.BlockCor
 	return nil
 }
 
-func (r *ContentRepo) InsertCorrectionBlockVersion(ctx context.Context, v ports.BlockCorrectionVersion) error {
+func (r *ContentRepo) InsertCorrectionBlockVersion(ctx context.Context, v contentports.BlockCorrectionVersion) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		INSERT INTO block_versions (block_id, version, operation, content, attachment_id, caption, position, archived, status, proposal_id, by_agent, at)
@@ -231,9 +231,9 @@ func (r *ContentRepo) InsertCorrectionBlockVersion(ctx context.Context, v ports.
 	return nil
 }
 
-func (r *ContentRepo) LockProposalDeck(ctx context.Context, threadID, proposalID int64) (ports.LockedBlockDeck, error) {
+func (r *ContentRepo) LockProposalDeck(ctx context.Context, threadID, proposalID int64) (contentports.LockedBlockDeck, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.LockedBlockDeck
+	var out contentports.LockedBlockDeck
 	err := q.QueryRow(ctx, `
 		SELECT dt.deck_id, d.thread_id, dt.is_origin, dt.access_mode, d.owner_agent
 		FROM block_proposals p
@@ -251,9 +251,9 @@ func (r *ContentRepo) LockProposalDeck(ctx context.Context, threadID, proposalID
 	return out, nil
 }
 
-func (r *ContentRepo) LoadProposalAcceptTarget(ctx context.Context, proposalID int64) (ports.ProposalAcceptTarget, error) {
+func (r *ContentRepo) LoadProposalAcceptTarget(ctx context.Context, proposalID int64) (contentports.ProposalAcceptTarget, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var t ports.ProposalAcceptTarget
+	var t contentports.ProposalAcceptTarget
 	err := q.QueryRow(ctx, `
 		SELECT p.block_id, p.thread_id, p.operation, p.content, p.caption, p.version_base, p.state,
 		       b.owner_agent, b.type, b.version, b.position, b.content, b.attachment_id,
@@ -277,7 +277,7 @@ func (r *ContentRepo) LoadProposalAcceptTarget(ctx context.Context, proposalID i
 	return t, nil
 }
 
-func (r *ContentRepo) ApplyAcceptedProposalToBlock(ctx context.Context, w ports.AcceptedBlockWrite) error {
+func (r *ContentRepo) ApplyAcceptedProposalToBlock(ctx context.Context, w contentports.AcceptedBlockWrite) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		UPDATE blocks
@@ -290,7 +290,7 @@ func (r *ContentRepo) ApplyAcceptedProposalToBlock(ctx context.Context, w ports.
 	return nil
 }
 
-func (r *ContentRepo) InsertAcceptedProposalVersion(ctx context.Context, w ports.AcceptedBlockWrite, t ports.ProposalAcceptTarget, proposalID int64) error {
+func (r *ContentRepo) InsertAcceptedProposalVersion(ctx context.Context, w contentports.AcceptedBlockWrite, t contentports.ProposalAcceptTarget, proposalID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		INSERT INTO block_versions (block_id, version, operation, content, attachment_id, caption, position, archived, status, proposal_id, by_agent, by_session, at)
@@ -301,7 +301,7 @@ func (r *ContentRepo) InsertAcceptedProposalVersion(ctx context.Context, w ports
 	return nil
 }
 
-func (r *ContentRepo) MarkProposalAccepted(ctx context.Context, proposalID int64, w ports.AcceptedBlockWrite) error {
+func (r *ContentRepo) MarkProposalAccepted(ctx context.Context, proposalID int64, w contentports.AcceptedBlockWrite) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		UPDATE block_proposals
@@ -313,9 +313,9 @@ func (r *ContentRepo) MarkProposalAccepted(ctx context.Context, proposalID int64
 	return nil
 }
 
-func (r *ContentRepo) LockBlockDeckForEdit(ctx context.Context, threadID, blockID int64) (ports.LockedBlockDeck, error) {
+func (r *ContentRepo) LockBlockDeckForEdit(ctx context.Context, threadID, blockID int64) (contentports.LockedBlockDeck, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.LockedBlockDeck
+	var out contentports.LockedBlockDeck
 	err := q.QueryRow(ctx, `
 		SELECT dt.deck_id, d.thread_id, dt.is_origin, dt.access_mode, d.owner_agent
 		FROM blocks b
@@ -333,9 +333,9 @@ func (r *ContentRepo) LockBlockDeckForEdit(ctx context.Context, threadID, blockI
 	return out, nil
 }
 
-func (r *ContentRepo) LoadBlockEditRow(ctx context.Context, blockID int64) (ports.BlockEditRow, error) {
+func (r *ContentRepo) LoadBlockEditRow(ctx context.Context, blockID int64) (contentports.BlockEditRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var e ports.BlockEditRow
+	var e contentports.BlockEditRow
 	err := q.QueryRow(ctx, `
 		SELECT d.state, d.round, d.nature,
 		       b.type, b.version, b.position, b.archived_at, d.archived_at,
@@ -396,7 +396,7 @@ func (r *ContentRepo) AdvanceDeckRoundOnBlockEdit(ctx context.Context, deckID in
 	return nil
 }
 
-func (r *ContentRepo) UpdateBlockEdit(ctx context.Context, u ports.BlockEditUpdate) error {
+func (r *ContentRepo) UpdateBlockEdit(ctx context.Context, u contentports.BlockEditUpdate) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		UPDATE blocks
@@ -409,7 +409,7 @@ func (r *ContentRepo) UpdateBlockEdit(ctx context.Context, u ports.BlockEditUpda
 	return nil
 }
 
-func (r *ContentRepo) InsertBlockEditVersion(ctx context.Context, u ports.BlockEditUpdate, round, position int, archived bool) error {
+func (r *ContentRepo) InsertBlockEditVersion(ctx context.Context, u contentports.BlockEditUpdate, round, position int, archived bool) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
 		INSERT INTO block_versions (

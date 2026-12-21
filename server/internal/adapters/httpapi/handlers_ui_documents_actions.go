@@ -7,8 +7,9 @@ import (
 	"net/http"
 	"time"
 
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/app"
+	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -90,12 +91,12 @@ func (rt *Router) loadFileRemarkPreps(
 	if err != nil {
 		return 0, "", remarkPreps, nil
 	}
-	humanIDs := rt.loadOperatorHumanAgentIDs(ctx, actor.UserID, humanAgentID)
+	humanIDs := contenthttp.LoadOperatorHumanAgentIDs(ctx, rt.deps.Content, actor.UserID, humanAgentID)
 	for _, it := range orderedKnown {
 		if it.state == "filed" || it.row.Audience != "human" || it.row.ArchivedAt != nil || it.row.ThreadState != "open" {
 			continue
 		}
-		remarks, rErr := rt.loadOpenHumanDeckRemarks(ctx, it.row.ID, it.row.ThreadID, humanIDs, nil)
+		remarks, rErr := contenthttp.LoadOpenHumanDeckRemarks(ctx, rt.deps.Content, it.row.ID, it.row.ThreadID, humanIDs, nil)
 		if rErr != nil {
 			return 0, "", nil, rErr
 		}
@@ -123,15 +124,15 @@ func (rt *Router) prepareUIFileDocumentInputs(
 	ctx context.Context,
 	actor domain.Actor,
 	orderedKnown []deckInboxItem,
-) ([]app.UIFileDocumentItem, error) {
+) ([]contentapp.UIFileDocumentItem, error) {
 	humanAgentID, whoName, remarkPreps, err := rt.loadFileRemarkPreps(ctx, actor, orderedKnown)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]app.UIFileDocumentItem, 0, len(orderedKnown))
+	out := make([]contentapp.UIFileDocumentItem, 0, len(orderedKnown))
 	for _, it := range orderedKnown {
 		notifyImmediate := it.row.Audience == "human" && it.row.ArchivedAt == nil && it.row.ThreadState == "open" && rt.deps.Content != nil
-		item := app.UIFileDocumentItem{
+		item := contentapp.UIFileDocumentItem{
 			DeckID:          it.row.ID,
 			ThreadID:        it.row.ThreadID,
 			AlreadyFiled:    it.state == "filed",
@@ -140,13 +141,13 @@ func (rt *Router) prepareUIFileDocumentInputs(
 		if !item.AlreadyFiled {
 			if prep, ok := remarkPreps[it.row.ID]; ok {
 				item.RecordNotification = true
-				content, eventData, emit := buildDeckReviewExitMessage(prep.thread.ID, prep.deck, whoName, prep.remarks)
+				content, eventData, emit := contenthttp.BuildDeckReviewExitMessage(prep.thread.ID, prep.deck, whoName, prep.remarks)
 				if emit {
 					_, rawEventData, err := domain.EncodeEventFields(eventData)
 					if err != nil {
 						return nil, fmt.Errorf("encode review exit event: %w", err)
 					}
-					item.SystemMessage = &app.UIDeckSystemMessage{
+					item.SystemMessage = &contentapp.UIDeckSystemMessage{
 						Thread:        prep.thread,
 						CausedByAgent: humanAgentID,
 						Content:       content,
@@ -165,7 +166,7 @@ func (rt *Router) prepareUIFileDocumentInputs(
 func (rt *Router) dispatchFiledDeckNotifications(
 	ctx context.Context,
 	actor domain.Actor,
-	notifications []app.UIFileDocumentNotification,
+	notifications []contentapp.UIFileDocumentNotification,
 ) []string {
 	woken := make([]string, 0)
 	for _, n := range notifications {
@@ -201,11 +202,11 @@ type takeOutDocumentsResponseJSON struct {
 }
 
 type visitDeckResponseJSON struct {
-	DocumentID int64        `json:"document_id"`
-	ThreadID   int64        `json:"thread_id"`
-	SeenAt     string       `json:"seen_at"`
-	OpenedAt   string       `json:"opened_at"`
-	News       deckNewsJSON `json:"news"`
+	DocumentID int64              `json:"document_id"`
+	ThreadID   int64              `json:"thread_id"`
+	SeenAt     string             `json:"seen_at"`
+	OpenedAt   string             `json:"opened_at"`
+	News       httpx.DeckNewsJSON `json:"news"`
 }
 
 func (rt *Router) handleUIFileDocuments(w http.ResponseWriter, r *http.Request) {
@@ -241,7 +242,7 @@ func (rt *Router) handleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	res, err := rt.deps.Content.FileUIDocuments(r.Context(), app.FileUIDocumentsInput{
+	res, err := rt.deps.Content.FileUIDocuments(r.Context(), contentapp.FileUIDocumentsInput{
 		UserID: actor.UserID,
 		Now:    now,
 		Items:  fileItems,
@@ -297,14 +298,14 @@ func (rt *Router) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Reques
 	}
 
 	orderedKnown, unknown := orderKnownDeckItems(wanted, items)
-	takeOutItems := make([]app.UITakeOutDocumentItem, 0, len(orderedKnown))
+	takeOutItems := make([]contentapp.UITakeOutDocumentItem, 0, len(orderedKnown))
 	for _, it := range orderedKnown {
-		takeOutItems = append(takeOutItems, app.UITakeOutDocumentItem{
+		takeOutItems = append(takeOutItems, contentapp.UITakeOutDocumentItem{
 			DeckID: it.row.ID,
 			State:  it.state,
 		})
 	}
-	res, err := rt.deps.Content.TakeOutUIDocuments(r.Context(), app.TakeOutUIDocumentsInput{
+	res, err := rt.deps.Content.TakeOutUIDocuments(r.Context(), contentapp.TakeOutUIDocumentsInput{
 		UserID:     actor.UserID,
 		Now:        now,
 		ResetToNew: resetToNew,

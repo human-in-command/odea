@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
 func (r *ContentRepo) ListDeckRemarkThreadIDs(ctx context.Context, deckID int64) ([]int64, error) {
@@ -44,7 +44,7 @@ func (r *ContentRepo) CountDeckRemarksByThreads(ctx context.Context, deckID int6
 	return total, nil
 }
 
-func (r *ContentRepo) ListDeckRemarkItems(ctx context.Context, deckID int64, threadIDs []int64, afterID int64, limit int) ([]ports.DeckRemarkRow, error) {
+func (r *ContentRepo) ListDeckRemarkItems(ctx context.Context, deckID int64, threadIDs []int64, afterID int64, limit int) ([]contentports.DeckRemarkRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT
@@ -67,10 +67,10 @@ func (r *ContentRepo) ListDeckRemarkItems(ctx context.Context, deckID int64, thr
 	}
 	defer rows.Close()
 
-	items := make([]ports.DeckRemarkRow, 0)
+	items := make([]contentports.DeckRemarkRow, 0)
 	for rows.Next() {
 		var (
-			row         ports.DeckRemarkRow
+			row         contentports.DeckRemarkRow
 			resolvedBy  *string
 			sessionCode *string
 			sessionRole *string

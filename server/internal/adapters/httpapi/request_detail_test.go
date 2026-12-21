@@ -15,6 +15,7 @@ import (
 	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
 type requestDetailStubMsgRepo struct {
@@ -58,7 +59,7 @@ func (r *requestDetailStubMsgRepo) ListAgentIdentityRows(_ context.Context, _ []
 }
 
 type requestDetailStubContentRepo struct {
-	ports.ContentRepository
+	contentports.ThreadScopeRepository
 	threads map[int64]domain.ThreadSummary
 	members map[int64]bool
 }
@@ -108,7 +109,7 @@ func TestHandleGetRequestUniform404AndFailClosed(t *testing.T) {
 		Logger:    logger,
 		Clock:     clk,
 		Messaging: app.NewMessagingService(nil, msgRepo, nil, nil, clk),
-		Content:   app.NewContentService(nil, contentRepo, nil, clk, domain.SecretKeyRing{}),
+		Content:   newTestContentService(nil, contentRepo, nil, clk, domain.SecretKeyRing{}),
 	}}
 
 	callAs := func(actor domain.Actor, msgID string) (int, map[string]any) {

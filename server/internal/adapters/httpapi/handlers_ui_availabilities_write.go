@@ -16,9 +16,9 @@ import (
 
 func (rt *Router) registerUIOrgAndAvailabilityRoutes(mux *http.ServeMux) {
 	// UI delete (archives) and permanent erase routes for documents, attachments, and messages.
-	mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id}", rt.handleArchiveDocument)
+	mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id}", rt.contentHandler.HandleArchiveDocument)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/erase", rt.handleUIEraseDocument)
-	mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}", rt.handleArchiveAttachment)
+	mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}", rt.contentHandler.HandleArchiveAttachment)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase", rt.handleUIEraseAttachment)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase", rt.handleUIEraseMessage)
 

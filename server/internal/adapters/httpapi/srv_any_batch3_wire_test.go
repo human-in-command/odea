@@ -3,6 +3,8 @@ package httpapi
 import (
 	"encoding/json"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -11,9 +13,9 @@ import (
 )
 
 func TestSrvAnyBatch3WireParity(t *testing.T) {
-	t.Run("guestAccessResponse and guestMessageResponse null fields", func(t *testing.T) {
-		got, err := json.Marshal(guestMessageResponse{
-			Access: &guestAccessResponse{
+	t.Run("contenthttp.GuestAccessResponse and contenthttp.GuestMessageResponse null fields", func(t *testing.T) {
+		got, err := json.Marshal(contenthttp.GuestMessageResponse{
+			Access: &contenthttp.GuestAccessResponse{
 				By: "alice", ExpiresOn: json.RawMessage(`"2026-12-20T00:00:00Z"`), In: nil, Step: "active", UpTo: nil,
 			},
 			At: "2026-12-19T10:00:00Z", Author: "Alice", AuthorHandle: "alice@odea",

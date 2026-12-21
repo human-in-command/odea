@@ -2,20 +2,10 @@ package httpapi
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 
 	"odea/server/internal/domain"
 )
-
-// --- Helpers ---
-
-func (rt *Router) requireDB() error {
-	if !rt.deps.DBReady {
-		return fmt.Errorf("database pool not configured")
-	}
-	return nil
-}
 
 // --- 1. Messaging & For You ---
 

@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -11,7 +13,7 @@ import (
 
 // The tests in this file prove that the typed session view helpers and
 // responses write the exact same JSON bytes as the maps they replaced.
-// Free JSON by nature: guestAccessResponse.ExpiresOn (forwarded from the
+// Free JSON by nature: contenthttp.GuestAccessResponse.ExpiresOn (forwarded from the
 // gateway event payload's expire_le / deadline field).
 
 func TestSessionAnswerJSONWire(t *testing.T) {
@@ -101,10 +103,10 @@ func TestBuildLaunchOfferAccountsWire(t *testing.T) {
 
 func TestGuestGatewayAccessWire(t *testing.T) {
 	t.Parallel()
-	if got := guestGatewayAccess("invited", nil); got != nil {
+	if got := contenthttp.GuestGatewayAccess("invited", nil); got != nil {
 		t.Fatalf("nil = %+v", got)
 	}
-	if got := guestGatewayAccess("invited", []byte(`{"par":"humain","qui":"Alice","invite":"Bob"}`)); got != nil {
+	if got := contenthttp.GuestGatewayAccess("invited", []byte(`{"par":"humain","qui":"Alice","invite":"Bob"}`)); got != nil {
 		t.Fatalf("non-gateway = %+v", got)
 	}
 	// A row stored with the French keys, with the typed keys, and the oldest
@@ -123,7 +125,7 @@ func TestGuestGatewayAccessWire(t *testing.T) {
 			map[string]any{"by": "Bob & Co", "expires_on": "2026-12-31 <midnight>", "in": nil, "step": "revoked", "up_to": nil}},
 	}
 	for _, tc := range cases {
-		assertSameWire(t, tc.name, tc.want, guestGatewayAccess(tc.event, []byte(tc.raw)))
+		assertSameWire(t, tc.name, tc.want, contenthttp.GuestGatewayAccess(tc.event, []byte(tc.raw)))
 	}
 }
 
