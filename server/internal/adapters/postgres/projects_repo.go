@@ -21,14 +21,25 @@ type ProjectsRepo struct {
 }
 
 var (
-	_ projectports.Projects     = (*ProjectsRepo)(nil)
-	_ projectports.Repositories = (*ProjectsRepo)(nil)
-	_ projectports.Sheets       = (*ProjectsRepo)(nil)
-	_ projectports.Presence     = (*ProjectsRepo)(nil)
-	_ projectports.Governance   = (*ProjectsRepo)(nil)
-	_ projectports.Services     = (*ProjectsRepo)(nil)
-	_ projectports.Spaces       = (*ProjectsRepo)(nil)
-	_ projectports.Views        = (*ProjectsRepo)(nil)
+	_ projectports.Projects          = (*ProjectsRepo)(nil)
+	_ projectports.ProjectMarks      = (*ProjectsRepo)(nil)
+	_ projectports.Repositories      = (*ProjectsRepo)(nil)
+	_ projectports.RepositoryLookups = (*ProjectsRepo)(nil)
+	_ projectports.RepositoryKeys    = (*ProjectsRepo)(nil)
+	_ projectports.Sheets            = (*ProjectsRepo)(nil)
+	_ projectports.ThreadSheets      = (*ProjectsRepo)(nil)
+	_ projectports.Presence          = (*ProjectsRepo)(nil)
+	_ projectports.PresenceActivity  = (*ProjectsRepo)(nil)
+	_ projectports.Drifts            = (*ProjectsRepo)(nil)
+	_ projectports.Alerts            = (*ProjectsRepo)(nil)
+	_ projectports.AlertResolution   = (*ProjectsRepo)(nil)
+	_ projectports.Governance        = (*ProjectsRepo)(nil)
+	_ projectports.Services          = (*ProjectsRepo)(nil)
+	_ projectports.ServiceAudiences  = (*ProjectsRepo)(nil)
+	_ projectports.Spaces            = (*ProjectsRepo)(nil)
+	_ projectports.SpaceMutations    = (*ProjectsRepo)(nil)
+	_ projectports.Views             = (*ProjectsRepo)(nil)
+	_ projectports.ViewLookups       = (*ProjectsRepo)(nil)
 )
 
 // NewProjectsRepo constructs a ProjectsRepo bound to pool.

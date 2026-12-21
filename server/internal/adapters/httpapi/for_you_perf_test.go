@@ -67,8 +67,8 @@ func (r *stubForYouPerfUIRepo) ListAgentAvailabilityRefsByTeams(_ context.Contex
 }
 
 type stubForYouPerfProjectsRepo struct {
-	projectports.Views
-	projectports.Repositories
+	projectports.ViewLookups
+	projectports.RepositoryLookups
 	alerts     []projectports.ForYouOpenAlertRow
 	alertsErr  error
 	keysCalled bool
@@ -184,7 +184,7 @@ func TestLoadForYouProjectAlertsUsesServiceRepositoryKey(t *testing.T) {
 	}
 	rt := &Router{deps: Dependencies{
 		Clock:    clk,
-		Projects: projectsapp.NewService(nil, projectsapp.Stores{Views: projRepo, Repositories: projRepo}, clk),
+		Projects: projectsapp.NewService(nil, projectsapp.Stores{ViewLookups: projRepo, RepositoryLookups: projRepo}, clk),
 	}}
 
 	got := rt.ui().LoadForYouProjectAlerts(context.Background(), domain.Actor{UserID: 7}, uiports.UIForYouData{}, now)
@@ -207,7 +207,7 @@ func TestLoadForYouProjectAlertsFallsBackToUIAlertsOnServiceError(t *testing.T) 
 	rt := &Router{deps: Dependencies{
 		Clock:    clk,
 		UI:       newTestUIService(uiRepo, clk, "test"),
-		Projects: projectsapp.NewService(nil, projectsapp.Stores{Views: projRepo, Repositories: projRepo}, clk),
+		Projects: projectsapp.NewService(nil, projectsapp.Stores{ViewLookups: projRepo, RepositoryLookups: projRepo}, clk),
 	}}
 
 	// The dashboard data was loaded without alerts (GetForYouWithoutAlerts).
@@ -223,13 +223,24 @@ func (r *stubForYouPerfProjectsRepo) ListRepositoryAlertDiffs(context.Context, [
 
 func newTestProjectsService(tx ports.TxManager, repo *postgres.ProjectsRepo, clk ports.Clock) *projectsapp.Service {
 	return projectsapp.NewService(tx, projectsapp.Stores{
-		Projects:     repo,
-		Repositories: repo,
-		Sheets:       repo,
-		Presence:     repo,
-		Governance:   repo,
-		Services:     repo,
-		Spaces:       repo,
-		Views:        repo,
+		Projects:          repo,
+		ProjectMarks:      repo,
+		Repositories:      repo,
+		RepositoryLookups: repo,
+		RepositoryKeys:    repo,
+		Sheets:            repo,
+		ThreadSheets:      repo,
+		Presence:          repo,
+		PresenceActivity:  repo,
+		Drifts:            repo,
+		Alerts:            repo,
+		AlertResolution:   repo,
+		Governance:        repo,
+		Services:          repo,
+		ServiceAudiences:  repo,
+		Spaces:            repo,
+		SpaceMutations:    repo,
+		Views:             repo,
+		ViewLookups:       repo,
 	}, clk)
 }

@@ -123,7 +123,7 @@ func (s *Service) promoteSheetKey(ctx context.Context, repo domain.Repository, n
 	if newCanonicalKey == "" {
 		return nil
 	}
-	if err := s.stores.Repositories.PromoteRepositoryCanonicalKey(ctx, repo.OwnerUserID, repo.ID, newCanonicalKey, repo.CanonicalKey, now); err != nil {
+	if err := s.stores.RepositoryKeys.PromoteRepositoryCanonicalKey(ctx, repo.OwnerUserID, repo.ID, newCanonicalKey, repo.CanonicalKey, now); err != nil {
 		if errors.Is(err, domain.ErrConflict) {
 			return domain.Conflict(
 				apiv3.CodeRepositoryExists,
@@ -134,7 +134,7 @@ func (s *Service) promoteSheetKey(ctx context.Context, repo domain.Repository, n
 		return err
 	}
 	if len(nextDisplayCandidates) > 0 {
-		if _, _, err := s.stores.Repositories.UpdateRepositoryDisplayNameIfAvailable(ctx, repo.OwnerUserID, repo.ID, nextDisplayCandidates, now); err != nil {
+		if _, _, err := s.stores.RepositoryKeys.UpdateRepositoryDisplayNameIfAvailable(ctx, repo.OwnerUserID, repo.ID, nextDisplayCandidates, now); err != nil {
 			return err
 		}
 	}
@@ -147,7 +147,7 @@ func (s *Service) renameSheetRepo(ctx context.Context, repo domain.Repository, n
 	if newName == "" || newName == repo.DisplayName {
 		return nil
 	}
-	_, renamed, err := s.stores.Repositories.UpdateRepositoryDisplayNameIfAvailable(ctx, repo.OwnerUserID, repo.ID, []string{newName}, now)
+	_, renamed, err := s.stores.RepositoryKeys.UpdateRepositoryDisplayNameIfAvailable(ctx, repo.OwnerUserID, repo.ID, []string{newName}, now)
 	if err != nil && !errors.Is(err, domain.ErrConflict) {
 		return err
 	}
@@ -196,22 +196,22 @@ func (s *Service) writeSheetVersion(ctx context.Context, actor domain.Actor, rep
 	if err != nil {
 		return err
 	}
-	if err := s.stores.Projects.UpdateRepositorySheetMeta(ctx, repo.ID, nextVersion, status, true, now); err != nil {
+	if err := s.stores.ProjectMarks.UpdateRepositorySheetMeta(ctx, repo.ID, nextVersion, status, true, now); err != nil {
 		return err
 	}
 	var supersede []string // nil resolves every open alert (a human edit settles them all)
 	if authorKind != "human" {
 		supersede = []string{"dispute_unanswered"}
 	}
-	if _, err := s.stores.Governance.ResolveOpenAlertsForRepo(ctx, repo.ID, domain.ActorAuthorLabel(actor), "superseded", supersede, now); err != nil {
+	if _, err := s.stores.AlertResolution.ResolveOpenAlertsForRepo(ctx, repo.ID, domain.ActorAuthorLabel(actor), "superseded", supersede, now); err != nil {
 		return err
 	}
-	if _, err := s.stores.Presence.ResolveOpenDriftsForRepo(ctx, repo.ID, domain.ActorAuthorLabel(actor), "sheet_updated", now); err != nil {
+	if _, err := s.stores.Drifts.ResolveOpenDriftsForRepo(ctx, repo.ID, domain.ActorAuthorLabel(actor), "sheet_updated", now); err != nil {
 		return err
 	}
 	if alert := domain.DetectEditAlert(prev, created, now); alert != nil {
 		alert.OwnerUserID = repo.OwnerUserID
-		if _, err := s.stores.Governance.CreateAlert(ctx, *alert); err != nil {
+		if _, err := s.stores.Alerts.CreateAlert(ctx, *alert); err != nil {
 			return err
 		}
 	}
@@ -315,10 +315,10 @@ func (s *Service) VerifySheet(ctx context.Context, actor domain.Actor, repoID in
 	now := s.clock.Now().UTC()
 	label := domain.ActorAuthorLabel(actor)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if err := s.stores.Projects.VerifyRepository(txCtx, repo.ID, label, now); err != nil {
+		if err := s.stores.ProjectMarks.VerifyRepository(txCtx, repo.ID, label, now); err != nil {
 			return err
 		}
-		_, err := s.stores.Presence.ResolveOpenDriftsForRepo(txCtx, repo.ID, label, "verified", now)
+		_, err := s.stores.Drifts.ResolveOpenDriftsForRepo(txCtx, repo.ID, label, "verified", now)
 		return err
 	})
 	if err != nil {
@@ -347,7 +347,7 @@ func (s *Service) DisputeSheet(ctx context.Context, actor domain.Actor, repoID i
 		)
 	}
 	now := s.clock.Now().UTC()
-	if err := s.stores.Projects.MarkRepository(ctx, repo.ID, "disputed", cleanReason, domain.ActorAuthorLabel(actor), now); err != nil {
+	if err := s.stores.ProjectMarks.MarkRepository(ctx, repo.ID, "disputed", cleanReason, domain.ActorAuthorLabel(actor), now); err != nil {
 		return ProjectView{}, err
 	}
 	updated, err := s.stores.Repositories.GetRepository(ctx, repo.ID)
@@ -446,21 +446,21 @@ func (s *Service) restoreVersion(ctx context.Context, actor domain.Actor, repoID
 		}); err != nil {
 			return err
 		}
-		if err := s.stores.Projects.UpdateRepositorySheetMeta(txCtx, repo.ID, nextVer, oldVer.Status, true, now); err != nil {
+		if err := s.stores.ProjectMarks.UpdateRepositorySheetMeta(txCtx, repo.ID, nextVer, oldVer.Status, true, now); err != nil {
 			return err
 		}
 		if !preflightOK {
 			markReason := fmt.Sprintf("Restored from v%d with %d pre-flight issue(s) or empty title", version, len(issues))
-			if err := s.stores.Projects.MarkRepository(txCtx, repo.ID, "to_review", markReason, label, now); err != nil {
+			if err := s.stores.ProjectMarks.MarkRepository(txCtx, repo.ID, "to_review", markReason, label, now); err != nil {
 				return err
 			}
 		}
 		if resolveAlerts {
-			if _, err := s.stores.Governance.ResolveOpenAlertsForRepo(txCtx, repo.ID, label, "superseded", nil, now); err != nil {
+			if _, err := s.stores.AlertResolution.ResolveOpenAlertsForRepo(txCtx, repo.ID, label, "superseded", nil, now); err != nil {
 				return err
 			}
 		}
-		_, err := s.stores.Presence.ResolveOpenDriftsForRepo(txCtx, repo.ID, label, "sheet_updated", now)
+		_, err := s.stores.Drifts.ResolveOpenDriftsForRepo(txCtx, repo.ID, label, "sheet_updated", now)
 		return err
 	})
 	if err != nil {

@@ -60,12 +60,12 @@ func (s *Service) ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64
 	if ownerUserID <= 0 {
 		return []domain.ForgeAliasRow{}, nil
 	}
-	return s.stores.Views.ListForgeAliasesByOwner(ctx, ownerUserID)
+	return s.stores.ViewLookups.ListForgeAliasesByOwner(ctx, ownerUserID)
 }
 
 // ListProjectMachines returns non-retired machines with their liveness evaluated at the current time.
 func (s *Service) ListProjectMachines(ctx context.Context, platformAdmin bool, ownerUserID int64) ([]ProjectMachineItem, error) {
-	rows, err := s.stores.Views.ListProjectMachines(ctx, platformAdmin, ownerUserID)
+	rows, err := s.stores.ViewLookups.ListProjectMachines(ctx, platformAdmin, ownerUserID)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func (s *Service) ListRepositoryKeysByIDs(ctx context.Context, repositoryIDs []i
 	if len(repositoryIDs) == 0 {
 		return map[int64]string{}, nil
 	}
-	return s.stores.Views.ListRepositoryKeysByIDs(ctx, repositoryIDs)
+	return s.stores.ViewLookups.ListRepositoryKeysByIDs(ctx, repositoryIDs)
 }
 
 // ListRepositoryAlertDiffs returns raw JSON diff bytes indexed by alert ID.
@@ -95,5 +95,5 @@ func (s *Service) ListRepositoryAlertDiffs(ctx context.Context, alertIDs []int64
 	if len(alertIDs) == 0 {
 		return map[int64][]byte{}, nil
 	}
-	return s.stores.Views.ListRepositoryAlertDiffs(ctx, alertIDs)
+	return s.stores.ViewLookups.ListRepositoryAlertDiffs(ctx, alertIDs)
 }

@@ -15,8 +15,7 @@ type projectsViewTestClock struct{ now time.Time }
 func (c projectsViewTestClock) Now() time.Time { return c.now }
 
 type projectsViewStubRepo struct {
-	projectports.Views
-	projectports.Repositories
+	projectports.RepositoryLookups
 
 	liaison, liaisonCalled bool
 	liaisonErr             error
@@ -95,7 +94,7 @@ func (r *projectsViewStubRepo) ListForYouOpenAlerts(context.Context, int64) ([]p
 func TestProjectsViewsEmptyGuardsSkipRepo(t *testing.T) {
 	t.Parallel()
 	repo := &projectsViewStubRepo{}
-	svc := NewService(nil, Stores{Views: repo, Repositories: repo}, projectsViewTestClock{now: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)})
+	svc := NewService(nil, Stores{Views: repo, ViewLookups: repo, RepositoryLookups: repo}, projectsViewTestClock{now: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)})
 	ctx := context.Background()
 
 	if ok, err := svc.IsSessionLiaison(ctx, 0); err != nil || ok || repo.liaisonCalled {
@@ -137,7 +136,7 @@ func TestListProjectMachinesComputesOnlineLiveness(t *testing.T) {
 			{ID: 3, Name: "host-c", Kind: "machine", Live: domain.MachineLiveness{SessionSeenAt: &freshSess}},
 		},
 	}
-	svc := NewService(nil, Stores{Views: repo, Repositories: repo}, projectsViewTestClock{now: now})
+	svc := NewService(nil, Stores{Views: repo, ViewLookups: repo, RepositoryLookups: repo}, projectsViewTestClock{now: now})
 
 	items, err := svc.ListProjectMachines(context.Background(), false, 7)
 	if err != nil {
@@ -167,7 +166,7 @@ func TestProjectsViewsPassThroughAndErrors(t *testing.T) {
 		keysErr:         errBoom,
 		diffsErr:        errBoom,
 	}
-	errSvc := NewService(nil, Stores{Views: errRepo, Repositories: errRepo}, projectsViewTestClock{now: time.Now().UTC()})
+	errSvc := NewService(nil, Stores{Views: errRepo, ViewLookups: errRepo, RepositoryLookups: errRepo}, projectsViewTestClock{now: time.Now().UTC()})
 	if _, err := errSvc.IsSessionLiaison(ctx, 1); !errors.Is(err, errBoom) {
 		t.Fatalf("expected liaison error, got %v", err)
 	}
@@ -221,7 +220,7 @@ func TestForYouAlertsBatchedAndSorted(t *testing.T) {
 			},
 		},
 	}
-	svc := NewService(nil, Stores{Views: repo, Repositories: repo}, projectsViewTestClock{now: now})
+	svc := NewService(nil, Stores{Views: repo, ViewLookups: repo, RepositoryLookups: repo}, projectsViewTestClock{now: now})
 	got, err := svc.ForYouAlerts(context.Background(), 7)
 	if err != nil {
 		t.Fatalf("ForYouAlerts: %v", err)

@@ -30,7 +30,7 @@ func (s *Service) WritePresence(ctx context.Context, actor domain.Actor, repoID 
 	if cleanPath == "" || len(cleanPath) > domain.ProjectPathMax {
 		return ProjectView{}, domain.InvalidInput(apiv3.CodeInvalidField, "path is required.", "Provide a valid filesystem path.")
 	}
-	m, err := s.stores.Presence.FindMachineByName(ctx, repo.OwnerUserID, machineName)
+	m, err := s.stores.PresenceActivity.FindMachineByName(ctx, repo.OwnerUserID, machineName)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ProjectView{}, domain.NotFound(apiv3.CodeNoMachine, fmt.Sprintf("Unknown machine `%s`.", machineName), "Verify the machine name.")
@@ -66,7 +66,7 @@ func (s *Service) WriteMeasuredPresence(ctx context.Context, actor domain.Actor,
 			fmt.Sprintf("Push measured presence using the token of `%s`.", machineName),
 		)
 	}
-	m, err := s.stores.Presence.FindMachineByName(ctx, repo.OwnerUserID, machineName)
+	m, err := s.stores.PresenceActivity.FindMachineByName(ctx, repo.OwnerUserID, machineName)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ProjectView{}, domain.NotFound(apiv3.CodeNoMachine, fmt.Sprintf("Unknown machine `%s`.", machineName), "Verify the machine name.")
@@ -125,7 +125,7 @@ func (s *Service) pushDriftOne(ctx context.Context, actor domain.Actor, m domain
 	norm.RepositoryID = repo.ID
 	norm.MachineID = m.ID
 	norm.CreatedAt = now
-	saved, isNew, err := s.stores.Presence.InsertDriftIfNew(ctx, norm)
+	saved, isNew, err := s.stores.Drifts.InsertDriftIfNew(ctx, norm)
 	if err != nil {
 		return err
 	}
@@ -159,7 +159,7 @@ func (s *Service) PushDrifts(ctx context.Context, actor domain.Actor, in PushDri
 			"Push drifts from the machine itself.",
 		)
 	}
-	m, err := s.stores.Presence.FindMachineByName(ctx, actor.UserID, targetMachine)
+	m, err := s.stores.PresenceActivity.FindMachineByName(ctx, actor.UserID, targetMachine)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return PushDriftsResult{}, domain.NotFound(apiv3.CodeNoMachine, fmt.Sprintf("Unknown machine `%s`.", targetMachine), "Verify the machine name.")
@@ -244,7 +244,7 @@ func (s *Service) resolveCollectorTarget(ctx context.Context, ownerID, machineID
 		}
 	}
 	if path := strings.TrimSpace(item.Path); path != "" {
-		if repo, ok, err := s.stores.Repositories.GetRepositoryByPresencePath(ctx, ownerID, machineID, path); err != nil {
+		if repo, ok, err := s.stores.RepositoryLookups.GetRepositoryByPresencePath(ctx, ownerID, machineID, path); err != nil {
 			return domain.Repository{}, false, err
 		} else if ok {
 			return active(repo)
@@ -364,7 +364,7 @@ func (s *Service) ListThreadSheets(ctx context.Context, actor domain.Actor, thre
 	if actor.Kind == domain.ActorGateway || actor.UserID <= 0 {
 		return ThreadSheetsView{ThreadID: threadID, Items: []ThreadSheetItem{}, Count: 0}, nil
 	}
-	scope, err := s.stores.Sheets.GetThreadScope(ctx, threadID)
+	scope, err := s.stores.ThreadSheets.GetThreadScope(ctx, threadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return ThreadSheetsView{}, domain.NotFound(apiv3.CodeNotFound, fmt.Sprintf("Thread %d was not found.", threadID), "Check the thread identifier.")
@@ -385,15 +385,15 @@ func (s *Service) ListThreadSheets(ctx context.Context, actor domain.Actor, thre
 	}
 
 	now := s.clock.Now().UTC()
-	participants, err := s.stores.Sheets.ListThreadParticipantInfo(ctx, threadID)
+	participants, err := s.stores.ThreadSheets.ListThreadParticipantInfo(ctx, threadID)
 	if err != nil {
 		return ThreadSheetsView{}, err
 	}
-	activeGateways, err := s.stores.Sheets.ListActiveGatewaysForThread(ctx, threadID, now)
+	activeGateways, err := s.stores.ThreadSheets.ListActiveGatewaysForThread(ctx, threadID, now)
 	if err != nil {
 		return ThreadSheetsView{}, err
 	}
-	visMap, err := s.stores.Sheets.ListThreadSheetVisibility(ctx, threadID)
+	visMap, err := s.stores.ThreadSheets.ListThreadSheetVisibility(ctx, threadID)
 	if err != nil {
 		return ThreadSheetsView{}, err
 	}
@@ -444,7 +444,7 @@ func (s *Service) SetThreadSheetVisibility(ctx context.Context, actor domain.Act
 	if ref != nil {
 		return domain.ThreadSheetVisibility{}, ref
 	}
-	scope, err := s.stores.Sheets.GetThreadScope(ctx, threadID)
+	scope, err := s.stores.ThreadSheets.GetThreadScope(ctx, threadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.ThreadSheetVisibility{}, domain.NotFound(apiv3.CodeNotFound, "Thread not found.", "Check the thread identifier.")
@@ -458,7 +458,7 @@ func (s *Service) SetThreadSheetVisibility(ctx context.Context, actor domain.Act
 	if err != nil {
 		return domain.ThreadSheetVisibility{}, err
 	}
-	return s.stores.Sheets.UpsertThreadSheetVisibility(ctx, domain.ThreadSheetVisibility{
+	return s.stores.ThreadSheets.UpsertThreadSheetVisibility(ctx, domain.ThreadSheetVisibility{
 		ThreadID:     threadID,
 		RepositoryID: repo.ID,
 		OwnerUserID:  actor.UserID,
@@ -502,7 +502,7 @@ func (s *Service) participantRepoByPaths(ctx context.Context, p projectports.Thr
 		}
 		cwds = append(cwds, c)
 		if p.MachineID > 0 {
-			if repo, ok, err := s.stores.Repositories.GetRepositoryByPresencePath(ctx, ownerID, p.MachineID, c); err != nil {
+			if repo, ok, err := s.stores.RepositoryLookups.GetRepositoryByPresencePath(ctx, ownerID, p.MachineID, c); err != nil {
 				return nil, err
 			} else if ok {
 				return &repo, nil

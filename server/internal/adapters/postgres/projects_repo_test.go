@@ -86,7 +86,27 @@ func TestProjectsDirectoryEndToEndPostgresAndHTTP(t *testing.T) {
 		ThreadZDR:    sessionRepo,
 	}, eph, clk, "test")
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
-	projSvc := projectsapp.NewService(txMgr, projectsapp.Stores{Projects: projRepo, Repositories: projRepo, Sheets: projRepo, Presence: projRepo, Governance: projRepo, Services: projRepo, Spaces: projRepo, Views: projRepo}, clk)
+	projSvc := projectsapp.NewService(txMgr, projectsapp.Stores{
+		Projects:          projRepo,
+		ProjectMarks:      projRepo,
+		Repositories:      projRepo,
+		RepositoryLookups: projRepo,
+		RepositoryKeys:    projRepo,
+		Sheets:            projRepo,
+		ThreadSheets:      projRepo,
+		Presence:          projRepo,
+		PresenceActivity:  projRepo,
+		Drifts:            projRepo,
+		Alerts:            projRepo,
+		AlertResolution:   projRepo,
+		Governance:        projRepo,
+		Services:          projRepo,
+		ServiceAudiences:  projRepo,
+		Spaces:            projRepo,
+		SpaceMutations:    projRepo,
+		Views:             projRepo,
+		ViewLookups:       projRepo,
+	}, clk)
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Version:    "test",
