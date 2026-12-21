@@ -2,15 +2,15 @@
 // 3D Network view: i18n parity, formatting, thread links and compass orientation.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/human-presence-teammate.test.mjs
+//   node --test tests/front/network/human-presence-teammate.test.mjs
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { sceneSource } from './network/network-scene-source.mjs';
+import { sceneSource } from './network-scene-source.mjs';
 import { fileURLToPath } from 'node:url';
 
-const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
+const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 const I = await import(js('i18n/i18n-pure.js'));
 const P = await import(js('participants/human-presence-pure.js'));
 const G = await import(js('network/network-g5-pure.js'));

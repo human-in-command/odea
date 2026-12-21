@@ -1,5 +1,5 @@
 // Tests of the dynamic Spaces filter (pure logic, no DOM).
-// COMMAND: node --test tests/front/context-filter.test.mjs
+// COMMAND: node --test tests/front/for-you/context-filter.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -25,8 +25,8 @@ import {
   filterAppliesTo,
   unfilteredPath,
   withContextParam,
-} from '../../web/js/core/context-filter-pure.js';
-import { forYouParts } from '../../web/js/for-you/for-you-pure.js';
+} from '../../../web/js/core/context-filter-pure.js';
+import { forYouParts } from '../../../web/js/for-you/for-you-pure.js';
 
 const memory = (init = {}) => {
   const m = { ...init };
@@ -285,8 +285,8 @@ test('unfilteredPath: a state or action read is never filtered, whatever the sel
   assert.equal(withContextParam(unfilteredPath('/api/v3/ui/sessions'), clients), '/api/v3/ui/sessions?context=all');
 });
 
-test('the pure module filters no list: the server does (agora#111)', async () => {
-  const M = await import('../../web/js/core/context-filter-pure.js');
+test('the pure module filters no list: the server does', async () => {
+  const M = await import('../../../web/js/core/context-filter-pure.js');
   for (const gone of ['matchesContextFilter', 'filterByContext', 'threadVisible', 'filterThreads',
     'filterDocuments', 'hiddenContextNote', 'otherContextMode', 'threadAwaitsHuman']) {
     assert.equal(M[gone], undefined, gone);

@@ -1,14 +1,14 @@
-// Pure unit tests: global "Pause wake-ups" switch and discreet header indicator (#413).
+// Pure unit tests: global "Pause wake-ups" switch and discreet header indicator.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/wakeups-pause-413.test.mjs
+//   node --test tests/front/wakeups/wakeups-pause.test.mjs
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const web = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));
+const web = (rel) => fileURLToPath(new URL(`../../../web/${rel}`, import.meta.url));
 const P = await import(web('js/sessions/auto-handoff-pure.js'));
 const I = await import(web('js/i18n/i18n-pure.js'));
 

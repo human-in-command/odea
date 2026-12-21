@@ -3,14 +3,14 @@
 // and team thread Participants "Pending" group helpers.
 //
 // COMMAND (from the repository root):
-//   node --test tests/front/pending-team-invites.test.mjs
+//   node --test tests/front/for-you/pending-team-invites.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
+const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const FY = await import(STATIC + 'js/for-you/for-you-pure.js');
 const EV = await import(STATIC + 'js/events/events-pure.js');
 const L = await import(STATIC + 'js/core/layout-pure.js');
