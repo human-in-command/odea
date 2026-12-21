@@ -412,3 +412,30 @@ func (rt *Router) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 	}
 	httpx.WriteError(w, r, rt.deps.Logger, fmt.Errorf("orchestration service not configured"))
 }
+
+// filterLaunchOffersByContext drops from launch offers the repositories of the other
+// context's projects (`repositories` and `repository_details`, which share their items).
+// `keepRepo`: a repository the caller already chose (prefilled from a project), kept under any
+// filter. A thread's own launch read (/ui/threads/{id}/launch) is never filtered. No-op
+// without a filter.
+func filterLaunchOffersByContext(offers []launchOfferJSON, mode, keepRepo string) {
+	if mode == "" || mode == domain.SpaceKeyAll {
+		return
+	}
+	keep := func(repo launchRepoJSON) bool {
+		if keepRepo != "" && repo.Name == keepRepo {
+			return true
+		}
+		return domain.SpaceSetVisible(domain.SpaceSet{Keys: repo.Spaces, AllSpaces: repo.AllSpaces}, mode)
+	}
+	for i := range offers {
+		kept := make([]launchRepoJSON, 0, len(offers[i].Repositories))
+		for _, repo := range offers[i].Repositories {
+			if keep(repo) {
+				kept = append(kept, repo)
+			}
+		}
+		offers[i].Repositories = kept
+		offers[i].RepositoryDetails = kept
+	}
+}

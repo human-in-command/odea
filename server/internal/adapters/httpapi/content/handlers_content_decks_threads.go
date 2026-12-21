@@ -159,7 +159,7 @@ func (h *Handler) handleListDeckThreads(w http.ResponseWriter, r *http.Request) 
 		if l.IsOrigin {
 			originThreadID = l.ThreadID
 		}
-		allJSON = append(allJSON, deckThreadLinkToJSON(l))
+		allJSON = append(allJSON, httpx.DeckThreadLinkToJSON(l))
 	}
 	if resolvedDeckID == 0 {
 		resolvedDeckID = docID

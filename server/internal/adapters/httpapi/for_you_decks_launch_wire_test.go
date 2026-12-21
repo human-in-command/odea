@@ -7,6 +7,7 @@ import (
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 )
 
@@ -14,7 +15,7 @@ import (
 // the typed launch offers, write the same JSON as the decoded maps they
 // replaced. The former values are produced the way the former helpers did.
 
-func formerDeckInboxItemsToMaps(items []deckInboxItemJSON) []map[string]any {
+func formerDeckInboxItemsToMaps(items []uihttp.DeckInboxItemJSON) []map[string]any {
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
 		m := rawMapToDecoded(httpx.AnyToRawMap(item))
@@ -39,7 +40,7 @@ func rawMapToDecoded(m map[string]json.RawMessage) (out map[string]any) {
 func TestForYouDeckItemsWire(t *testing.T) {
 	t.Parallel()
 	seen := "2026-12-05T10:00:00Z"
-	items := []deckInboxItemJSON{
+	items := []uihttp.DeckInboxItemJSON{
 		{ID: 1, ThreadID: 10, Title: "A <b> & é", AttachedThreads: []contenthttp.DeckThreadLinkResponse{{ThreadID: 10, ThreadSubject: "x"}}, SeenAt: &seen, PreviewAttachmentIDs: []int64{}},
 		{ID: 2, ThreadID: 11, PreviewAttachmentIDs: []int64{4, 5}, HasText: true},
 	}

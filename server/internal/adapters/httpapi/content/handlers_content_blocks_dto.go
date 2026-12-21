@@ -14,59 +14,9 @@ import (
 // previous_content and previous_verdict are set afterwards by
 // EnrichBlocksWithPreviousVerdicts, and only when a superseded version exists.
 // secret_like is always empty: blocks are not scanned for secrets.
-type BlockResponse struct {
-	Archived        bool                          `json:"archived"`
-	ArchivedAt      *string                       `json:"archived_at"`
-	Attachment      *blockAttachmentResponse      `json:"attachment"`
-	Author          httpx.ActorIdentityResponse   `json:"author"`
-	Beside          *bool                         `json:"beside"`
-	Caption         *string                       `json:"caption"`
-	Choices         []deckChoiceResponse          `json:"choices"`
-	Content         *string                       `json:"content"`
-	CreatedAt       string                        `json:"created_at"`
-	DeckID          int64                         `json:"deck_id"`
-	Description     *string                       `json:"description"`
-	DocumentID      int64                         `json:"document_id"`
-	Heading         *string                       `json:"heading"`
-	HeadingOnly     bool                          `json:"heading_only"`
-	ID              int64                         `json:"id"`
-	ModifiedAt      string                        `json:"modified_at"`
-	ModifiedBy      httpx.ActorIdentityResponse   `json:"modified_by"`
-	OpenProposals   []int64                       `json:"open_proposals"`
-	Owner           httpx.ActorIdentityResponse   `json:"owner"`
-	Panel           *int64                        `json:"panel"`
-	Position        int                           `json:"position"`
-	PreviousContent *string                       `json:"previous_content,omitempty"`
-	PreviousVerdict *blockPreviousVerdictResponse `json:"previous_verdict,omitempty"`
-	Remarks         []remarkResponse              `json:"remarks"`
-	Round           int                           `json:"round"`
-	SecretLike      []string                      `json:"secret_like"`
-	Section         *int64                        `json:"section"`
-	// exception: block status is a deck-authored choice key (open list), not a closed list.
-	Status   *string          `json:"status"`
-	ThreadID int64            `json:"thread_id"`
-	Title    *string          `json:"title"`
-	Type     domain.BlockType `json:"type"`
-	Version  int              `json:"version"`
-}
-
-// blockAttachmentResponse is the attachment object of a block. A block whose
-// attachment row is gone keeps the id with a deleted placeholder.
-type blockAttachmentResponse struct {
-	Deleted bool   `json:"deleted"`
-	ID      int64  `json:"id"`
-	Name    string `json:"name"`
-	Size    int64  `json:"size"`
-	Type    string `json:"type"`
-}
-
-// blockPreviousVerdictResponse is the verdict a superseded version carried,
-// surfaced while the current version is still undecided.
-type blockPreviousVerdictResponse struct {
-	// exception: previous verdict status is a deck-authored choice key (open list).
-	Status  string `json:"status"`
-	Version int    `json:"version"`
-}
+type BlockResponse = httpx.BlockResponse
+type blockAttachmentResponse = httpx.BlockAttachmentResponse
+type blockPreviousVerdictResponse = httpx.BlockPreviousVerdictResponse
 
 func BlockToJSON(b domain.Block) BlockResponse {
 	blockText := ""

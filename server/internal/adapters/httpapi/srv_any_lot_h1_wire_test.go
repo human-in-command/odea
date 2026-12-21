@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 	"testing"
@@ -46,7 +47,7 @@ func TestSrvAnyLotH1WireParity(t *testing.T) {
 	})
 
 	t.Run("uiOverviewSession preserves state and wake_mode including empty and unknown", func(t *testing.T) {
-		base := uiOverviewSession{
+		base := uihttp.OverviewSession{
 			SessionID: 10,
 			Code:      "s10",
 			State:     domain.SessionStateWillNotAnswer,
@@ -82,14 +83,14 @@ func TestSrvAnyLotH1WireParity(t *testing.T) {
 			Kind: apiv3.EnrollmentKind("legacy_kind"),
 		}, `{"token":"","machine":"","kind":"legacy_kind","replaced":false,"publication_key":""}`)
 
-		assertFrozenWire(t, "network_machine", uiNetworkMachine{
+		assertFrozenWire(t, "network_machine", uihttp.NetworkMachine{
 			ID:     1,
 			Name:   "pc",
 			Kind:   domain.MachineKindMachine,
 			Online: true,
 		}, `{"id":1,"name":"pc","kind":"machine","online":true,"active_sessions":0}`)
 
-		assertFrozenWire(t, "network_machine_unknown", uiNetworkMachine{
+		assertFrozenWire(t, "network_machine_unknown", uihttp.NetworkMachine{
 			ID:   1,
 			Name: "pc",
 			Kind: domain.MachineKind("legacy_kind"),

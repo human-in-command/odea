@@ -31,7 +31,7 @@ func TestHandleUILogout_CSRFAndSecureHostCookieClear(t *testing.T) {
 	// Missing X-Odea-Interface header must be rejected with 403.
 	recNoHdr := httptest.NewRecorder()
 	reqNoHdr := httptest.NewRequest(http.MethodPost, "https://odea.example.com/api/v3/ui/logout", nil)
-	rt.handleUILogout(recNoHdr, reqNoHdr)
+	rt.ui().HandleUILogout(recNoHdr, reqNoHdr)
 	if recNoHdr.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 without X-Odea-Interface header, got %d", recNoHdr.Code)
 	}
@@ -40,7 +40,7 @@ func TestHandleUILogout_CSRFAndSecureHostCookieClear(t *testing.T) {
 	recOK := httptest.NewRecorder()
 	reqOK := httptest.NewRequest(http.MethodPost, "https://odea.example.com/api/v3/ui/logout", nil)
 	reqOK.Header.Set("X-Odea-Interface", "1")
-	rt.handleUILogout(recOK, reqOK)
+	rt.ui().HandleUILogout(recOK, reqOK)
 	if recOK.Code != http.StatusOK {
 		t.Fatalf("expected 200 on logout, got %d", recOK.Code)
 	}

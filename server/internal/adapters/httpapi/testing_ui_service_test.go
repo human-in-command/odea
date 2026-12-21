@@ -1,10 +1,33 @@
 package httpapi
 
 import (
+	"context"
+	"testing"
+	"time"
+
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
 )
+
+func TestNewTestUIServiceWiresStubUIRepo(t *testing.T) {
+	t.Parallel()
+	if svc := newTestUIService(&stubUIRepo{}, ports.NewFakeClock(time.Unix(0, 0)), "test"); svc == nil {
+		t.Fatal("expected non-nil ui service")
+	}
+}
+
+type stubUIRepo struct {
+	uiports.ViewsRepository
+	forYou uiports.UIForYouData
+}
+
+func (s *stubUIRepo) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+	return s.forYou, nil
+}
+func (s *stubUIRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+	return s.forYou, nil
+}
 
 func newTestUIService(repo any, clk ports.Clock, version string) *uiapp.Service {
 	var stores uiapp.Stores

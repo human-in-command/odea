@@ -10,6 +10,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
@@ -24,13 +25,11 @@ func (rt *Router) registerUIOrgAndAvailabilityRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase", rt.handleUIEraseAttachment)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/erase", rt.handleUIEraseMessage)
 
-	// UI availabilities, pending team invites, and team agents.
+	// UI availabilities and pending team invites.
 	mux.HandleFunc("POST /api/v3/ui/availabilities", rt.handleUICreateAvailability)
 	mux.HandleFunc("PATCH /api/v3/ui/availabilities/{availability_id}", rt.handleUIPatchAvailability)
 	mux.HandleFunc("DELETE /api/v3/ui/availabilities/{availability_id}", rt.handleUIDeleteAvailability)
-	mux.HandleFunc("GET /api/v3/ui/availabilities/{availability_id}/activity", rt.handleUIAvailabilityActivity)
 	mux.HandleFunc("POST /api/v3/ui/pending-invites/{invite_id}/decide", rt.handleUIDecidePendingInvite)
-	mux.HandleFunc("GET /api/v3/ui/teams/{team_id}/agents", rt.handleUITeamAgents)
 
 	// UI organizations, teams, memberships, accounts, and invitations.
 	mux.HandleFunc("POST /api/v3/ui/organizations", rt.handleUICreateOrganization)
@@ -82,7 +81,7 @@ func (rt *Router) spawnAvailabilityLiaison(
 }
 
 type availabilityWithLaunchJSON struct {
-	Availability availabilityItemJSON                `json:"availability"`
+	Availability uihttp.AvailabilityItemJSON         `json:"availability"`
 	Launch       *orchestrationhttp.LaunchResultJSON `json:"launch"`
 }
 

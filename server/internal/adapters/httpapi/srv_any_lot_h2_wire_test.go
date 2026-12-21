@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"odea/server/internal/adapters/httpapi/httpx"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 	"testing"
 	"time"
@@ -29,7 +30,7 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 
 	t.Run("ThreadMarkKind AuthFactorKind InviteStatus AnnouncementWireState GatewayPresenceState", func(t *testing.T) {
 		empty := ""
-		mark := forYouThreadMark{Kind: domain.ThreadMarkKind("legacy_mark"), Note: &empty, Since: "2026-12-20T00:00:00Z"}
+		mark := uihttp.ForYouThreadMark{Kind: domain.ThreadMarkKind("legacy_mark"), Note: &empty, Since: "2026-12-20T00:00:00Z"}
 		oldMark := struct {
 			Kind  string  `json:"kind"`
 			Note  *string `json:"note"`
@@ -37,7 +38,7 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 		}{Kind: "legacy_mark", Note: &empty, Since: "2026-12-20T00:00:00Z"}
 		assertRawParity(t, "forYouThreadMark", mark, oldMark)
 
-		factor := forYouFactorChangeJSON{
+		factor := uihttp.ForYouFactorChangeJSON{
 			Action: "added", At: "2026-12-20T00:00:00Z", Browser: nil, ID: 9, IP: &empty,
 			Kind: domain.AuthFactorKind("legacy_factor"), Label: nil, Origin: nil, Text: "t",
 		}
@@ -88,21 +89,21 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 	})
 
 	t.Run("AvailabilityActivityState OrgAccountState WelcomeRepoQuestionKind GatewayAllowedAction", func(t *testing.T) {
-		avail := uiAvailabilityActivityItemJSON{
+		avail := uihttp.AvailabilityActivityItemJSON{
 			MessageID: 1, Role: domain.AvailabilityActivityRole("announcer"),
 			State: domain.AvailabilityActivityState("legacy_avail"), At: "2026-12-20T00:00:00Z",
 			Subject: "s", Excerpt: "e", Taker: nil, ThreadID: 2,
 		}
 		oldAvail := struct {
-			MessageID int64                `json:"message_id"`
-			Role      string               `json:"role"`
-			State     string               `json:"state"`
-			At        string               `json:"at"`
-			Subject   string               `json:"subject"`
-			Excerpt   string               `json:"excerpt"`
-			Author    uiActivityPartyJSON  `json:"author"`
-			Taker     *uiActivityPartyJSON `json:"taker"`
-			ThreadID  int64                `json:"thread_id"`
+			MessageID int64                     `json:"message_id"`
+			Role      string                    `json:"role"`
+			State     string                    `json:"state"`
+			At        string                    `json:"at"`
+			Subject   string                    `json:"subject"`
+			Excerpt   string                    `json:"excerpt"`
+			Author    uihttp.ActivityPartyJSON  `json:"author"`
+			Taker     *uihttp.ActivityPartyJSON `json:"taker"`
+			ThreadID  int64                     `json:"thread_id"`
 		}{
 			MessageID: 1, Role: "announcer", State: "legacy_avail", At: "2026-12-20T00:00:00Z",
 			Subject: "s", Excerpt: "e", Taker: nil, ThreadID: 2,
@@ -188,7 +189,7 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 		}
 		assertRawParity(t, "driftJSON", drift, oldDrift)
 
-		alert := forYouProjectAlertJSON{
+		alert := httpx.ForYouProjectAlertJSON{
 			ID: 1, RepositoryID: 2, RepositoryKey: "k", RepositoryName: "n", DisplayName: "d",
 			Kind: domain.RepositoryAlertKind("legacy_alert"), Diff: []httpx.SheetDiffEntryJSON{},
 			ActorLabel: "a", Reason: "r", CreatedAt: "2026-12-20T00:00:00Z",

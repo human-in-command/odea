@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 )
 
@@ -38,11 +39,11 @@ func TestSrvAnyBatch2WireParity(t *testing.T) {
 		}
 
 		gotAv, err := json.Marshal(availabilityWithLaunchJSON{
-			Availability: availabilityItemJSON{
-				ID: 7, Agent: availabilityAgentJSON{ID: 1, Name: "a", Machine: "m1"},
-				Team:      availabilityTeamJSON{ID: 2, Name: "Core", Organization: "Org"},
+			Availability: uihttp.AvailabilityItemJSON{
+				ID: 7, Agent: uihttp.AvailabilityAgentJSON{ID: 1, Name: "a", Machine: "m1"},
+				Team:      uihttp.AvailabilityTeamJSON{ID: 2, Name: "Core", Organization: "Org"},
 				Direction: "out", ExpiresAt: nil, Active: true, GrantedAt: "2026-12-19T10:00:00Z",
-				UpdatedAt: nil, Liaison: &availabilityLiaisonJSON{SessionID: 9, Code: nil, Role: httpx.PtrOf("helper"), Open: true},
+				UpdatedAt: nil, Liaison: &uihttp.AvailabilityLiaisonJSON{SessionID: 9, Code: nil, Role: httpx.PtrOf("helper"), Open: true},
 			},
 			Launch: nil,
 		})

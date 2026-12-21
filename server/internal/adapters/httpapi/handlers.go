@@ -4,10 +4,13 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	"time"
 
+	authhttp "odea/server/internal/adapters/httpapi/auth"
 	"odea/server/internal/adapters/httpapi/httpx"
+	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
+	projectshttp "odea/server/internal/adapters/httpapi/projects"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	authapp "odea/server/internal/app/auth"
 	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
@@ -203,10 +206,10 @@ func (rt *Router) reads() *httpx.ReadModel {
 	if ui := rt.deps.UI; ui != nil {
 		rd.UI = uiReadAdapter{ui}
 		rd.LoadContexts = func(ctx context.Context, userID int64, threadIDs []int64) map[int64]httpx.ThreadContext {
-			return threadContextsFromApp(ui.LoadThreadContexts(ctx, userID, threadIDs))
+			return uihttp.ThreadContextsFromApp(ui.LoadThreadContexts(ctx, userID, threadIDs))
 		}
 		rd.LoadContextsWith = func(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex) map[int64]httpx.ThreadContext {
-			return threadContextsFromApp(ui.LoadThreadContextsWith(ctx, userID, threadIDs, idx))
+			return uihttp.ThreadContextsFromApp(ui.LoadThreadContextsWith(ctx, userID, threadIDs, idx))
 		}
 	}
 	if rt.deps.Sessions != nil {
@@ -318,4 +321,185 @@ func (rt *Router) listThreadTeamNames(ctx context.Context, threadIDs []int64) (m
 		return map[int64]string{}, nil
 	}
 	return rt.deps.UI.ListThreadTeamNames(ctx, threadIDs)
+}
+
+func (rt *Router) uiDeps() uihttp.Deps {
+	clk := rt.deps.Clock
+	if clk == nil {
+		clk = ports.RealClock{}
+	}
+	d := uihttp.Deps{
+		Version:              rt.deps.Version,
+		Clock:                clk,
+		Location:             rt.deps.Location,
+		Logger:               rt.deps.Logger,
+		Metrics:              rt.deps.Metrics,
+		Telemetry:            rt.telemetry,
+		Presence:             rt.presence,
+		DBReady:              rt.deps.DBReady,
+		HasProjects:          rt.deps.Projects != nil,
+		HasOrchestration:     rt.deps.Orchestration != nil,
+		SSEHeartbeatInterval: rt.deps.SSEHeartbeatInterval,
+		BinariesDir:          rt.deps.BinariesDir,
+		PasskeyRPID:          rt.deps.PasskeyRPID,
+		UI:                   rt.deps.UI,
+		Ephemeral:            rt.deps.Ephemeral,
+		EventBus:             rt.deps.EventBus,
+		Reads:                rt.reads(),
+		PasskeysAvailable: func(r *http.Request) bool {
+			return authhttp.PasskeysAvailable(r, rt.deps.PasskeyRPID)
+		},
+		EffectivePasskeyRPID: func(r *http.Request) string {
+			return authhttp.EffectivePasskeyRPID(r, rt.deps.PasskeyRPID)
+		},
+		ReadOnboardingManifest: func(binariesDir string) (*httpx.OnboardingManifest, error) {
+			m, err := authhttp.ReadOnboardingManifestFromDir(binariesDir)
+			if err != nil || m == nil {
+				return nil, err
+			}
+			return &httpx.OnboardingManifest{
+				PublicKey: m.PublicKey,
+				Version:   m.Version,
+				Machines:  m.Machines,
+			}, nil
+		},
+		StaticAssetVersion:    rt.staticAssetVersion,
+		ListStaticStylesheets: rt.listStaticStylesheets,
+		ListStaticModules:     rt.listStaticModules,
+		LoadForYouProjectAlerts: func(ctx context.Context, actor domain.Actor, fallback []uiports.UIProjectAlert) []httpx.ForYouProjectAlertJSON {
+			var lookup projectshttp.UIForYouAlertsLookup
+			if rt.deps.UI != nil {
+				lookup = uiProjectAlertsAdapter{svc: rt.deps.UI}
+			}
+			return projectshttp.LoadForYouProjectAlerts(ctx, rt.deps.Projects, lookup, actor, toProjectsUIAlerts(fallback))
+		},
+		RequestedSessionLevels: rt.requestedSessionLevels,
+	}
+	if rt.deps.Content != nil {
+		d.Content = uiContentAdapter{svc: rt.deps.Content}
+	}
+	if rt.deps.Auth != nil {
+		d.AuthLogout = rt.deps.Auth.Logout
+		d.AuthSessionState = func(ctx context.Context, cookieVal string) (httpx.AuthSessionState, error) {
+			st, err := rt.deps.Auth.SessionState(ctx, cookieVal)
+			if err != nil {
+				return httpx.AuthSessionState{}, err
+			}
+			out := httpx.AuthSessionState{
+				Authenticated: st.Authenticated,
+				SetupRequired: st.SetupRequired,
+				CodeDefined:   st.CodeDefined,
+				LoginRequired: st.LoginRequired,
+				ShortCode:     st.ShortCode,
+			}
+			if st.User != nil {
+				out.User = &httpx.AuthSessionUser{
+					Login:         st.User.Login,
+					DisplayName:   st.User.DisplayName,
+					Email:         st.User.Email,
+					PlatformAdmin: st.User.PlatformAdmin,
+				}
+			}
+			return out, nil
+		}
+		d.CheckLoginLock = rt.deps.Auth.CheckLoginLock
+	}
+	if rt.machinesHandler != nil {
+		d.LoadForYouUnapprovedRepositories = rt.machinesHandler.LoadForYouUnapprovedRepositories
+	}
+	if rt.messagingHandler != nil {
+		d.ComputeThreadsWorkingState = rt.messagingHandler.ComputeThreadsWorkingState
+	}
+	if rt.deps.Sessions != nil {
+		d.GetOwnerAccountUsageSummary = func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary {
+			return toHTTPXUsageSummary(rt.deps.Sessions.GetOwnerAccountUsageSummary(ctx, ownerUserID, now))
+		}
+	}
+	return d
+}
+
+func (rt *Router) ui() *uihttp.Handler {
+	if rt.uiHandler != nil {
+		return rt.uiHandler
+	}
+	return uihttp.NewHandler(rt.uiDeps())
+}
+
+func (rt *Router) registerUIRoutes() {
+	rt.uiHandler = uihttp.Register(rt.mux, rt.uiDeps())
+	rt.mux.HandleFunc("GET /api/v3/admin/presets", rt.handleAdminListPresets)
+	rt.mux.HandleFunc("POST /api/v3/admin/presets", rt.handleAdminCreatePreset)
+	rt.mux.HandleFunc("PATCH /api/v3/admin/presets/{preset_id}", rt.handleAdminPatchPreset)
+	rt.mux.HandleFunc("DELETE /api/v3/admin/presets/{preset_id}", rt.handleAdminDeletePreset)
+	rt.mux.HandleFunc("POST /api/v3/ui/documents/file", rt.handleUIFileDocuments)
+	rt.mux.HandleFunc("POST /api/v3/ui/documents/unfile", rt.handleUIUnfileDocuments)
+	rt.mux.HandleFunc("POST /api/v3/ui/documents/new", rt.handleUINewDocuments)
+	rt.mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/visit", rt.handleUIVisitDeck)
+	rt.mux.HandleFunc("GET /api/v3/ui/forge-aliases", rt.handleUIForgeAliases)
+	rt.mux.HandleFunc("POST /api/v3/ui/forge-aliases", rt.handleUICreateForgeAlias)
+	rt.mux.HandleFunc("DELETE /api/v3/ui/forge-aliases/{alias_id}", rt.handleUIDeleteForgeAlias)
+}
+
+func (rt *Router) requireUIOperator(r *http.Request) (domain.Actor, error) {
+	return httpx.RequireUIOperator(r)
+}
+
+func (rt *Router) ensureUIService(w http.ResponseWriter, r *http.Request) bool {
+	return rt.ui().EnsureUIService(w, r)
+}
+
+func (rt *Router) publishedPublicKey() string { return rt.ui().PublishedPublicKey() }
+func (rt *Router) servedVersionForMachine(name string) string {
+	return rt.ui().ServedVersionForMachine(name)
+}
+func (rt *Router) loadAccountMarks(ctx context.Context, uid int64, all bool) (map[int64]uiports.AccountMarks, error) {
+	return rt.ui().LoadAccountMarks(ctx, uid, all)
+}
+func (rt *Router) loadProjectIndex(ctx context.Context, uid int64) *domain.ProjectIndex {
+	return rt.ui().LoadProjectIndex(ctx, uid)
+}
+func (rt *Router) loadSessionSpaces(ctx context.Context, uid int64, sids []int64) map[int64]domain.SpaceSet {
+	return rt.ui().LoadSessionSpaces(ctx, uid, sids)
+}
+func (rt *Router) pulseForeignSessionsVisible(ctx context.Context, uid int64, sids []int64, mode string) map[int64]bool {
+	return rt.ui().PulseForeignSessionsVisible(ctx, uid, sids, mode)
+}
+func (rt *Router) buildAutoHandoffPayload(ctx context.Context, uid int64) (*httpx.AutoHandoffSettingsResponse, error) {
+	return rt.ui().BuildAutoHandoffPayload(ctx, uid)
+}
+func (rt *Router) publishSessionTeamUIEventAsync(ctx context.Context, sids []int64, ev string) {
+	rt.ui().PublishSessionTeamUIEventAsync(ctx, sids, ev)
+}
+func (rt *Router) publishUIEvent(ctx context.Context, ev string, tid int64, payload any) {
+	rt.ui().PublishUIEvent(ctx, ev, tid, payload)
+}
+func (rt *Router) ownedMachineFromPath(r *http.Request, actor domain.Actor) (domain.Machine, error) {
+	return rt.ui().OwnedMachineFromPath(r, actor)
+}
+func (rt *Router) wakeOwnerDeliveries(ctx context.Context, uid int64) {
+	rt.ui().WakeOwnerDeliveries(ctx, uid)
+}
+func (rt *Router) handleListBreadcrumbs(w http.ResponseWriter, r *http.Request) {
+	rt.ui().HandleListBreadcrumbs(w, r)
+}
+func (rt *Router) handleUISetToolAccountMarks(w http.ResponseWriter, r *http.Request) {
+	rt.ui().HandleUISetToolAccountMarks(w, r)
+}
+func (rt *Router) loadAvailabilityViewByID(ctx context.Context, uid, aid int64, now time.Time) (uihttp.AvailabilityItemJSON, error) {
+	return rt.ui().LoadAvailabilityViewByID(ctx, uid, aid, now)
+}
+func (rt *Router) loadDeckInboxItems(ctx context.Context, uid int64, now time.Time, tid *int64, ids []int64) ([]uihttp.DeckInboxItem, error) {
+	return rt.ui().LoadDeckInboxItems(ctx, uid, now, tid, ids)
+}
+func (rt *Router) loadDeckNewsBulk(ctx context.Context, uid int64, ids []int64, self map[int64]struct{}) (map[int64]uihttp.DeckNews, error) {
+	return rt.ui().LoadDeckNewsBulk(ctx, uid, ids, self)
+}
+func (rt *Router) loadHumanSelfAgentIDs(ctx context.Context, uid int64) (map[int64]struct{}, error) {
+	return rt.ui().LoadHumanSelfAgentIDs(ctx, uid)
+}
+func (rt *Router) loadOpenPermissionWaitCards(ctx context.Context, uid int64) []uiports.PermissionWaitCard {
+	return rt.ui().LoadOpenPermissionWaitCards(ctx, uid)
+}
+func (rt *Router) loadThreadActivityPermissionWaits(ctx context.Context, uid, tid int64, now time.Time) []uiports.PermissionWaitCard {
+	return rt.ui().LoadThreadActivityPermissionWaits(ctx, uid, tid, now)
 }

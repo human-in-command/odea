@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -43,7 +44,7 @@ func TestUIBootResponsesWireUnchanged(t *testing.T) {
 			"passkeys":       false,
 			"user":           nil,
 		},
-		uiSessionResponse{
+		uihttp.SessionResponse{
 			Authenticated: false,
 			SetupRequired: true,
 			Lang:          "en",
@@ -72,7 +73,7 @@ func TestUIBootResponsesWireUnchanged(t *testing.T) {
 				"short_code":     false,
 			},
 		},
-		uiSessionResponse{
+		uihttp.SessionResponse{
 			Authenticated: true,
 			SetupRequired: false,
 			Lang:          "fr",
@@ -80,7 +81,7 @@ func TestUIBootResponsesWireUnchanged(t *testing.T) {
 			LoginRequired: false,
 			LockedForS:    0,
 			Passkeys:      true,
-			User: &uiSessionUser{
+			User: &uihttp.SessionUser{
 				Login:         "alice",
 				DisplayName:   "Alice",
 				Email:         "alice@example.test",
@@ -92,7 +93,7 @@ func TestUIBootResponsesWireUnchanged(t *testing.T) {
 
 	assertBootSameWire(t, "ui_display",
 		map[string]any{"display": "inline"},
-		uiDisplayResponse{Display: "inline"},
+		uihttp.DisplayResponse{Display: "inline"},
 	)
 
 	assertBootSameWire(t, "ui_version",
@@ -101,7 +102,7 @@ func TestUIBootResponsesWireUnchanged(t *testing.T) {
 			"stylesheets": []string{"/static/odea.css"},
 			"modules":     []string{},
 		},
-		uiVersionResponse{
+		uihttp.VersionResponse{
 			Version:     "dev",
 			Stylesheets: []string{"/static/odea.css"},
 			Modules:     []string{},
@@ -138,7 +139,7 @@ func TestUIDocumentDetailWireUnchanged(t *testing.T) {
 		"archived_by": "",
 		"secret_like": []any{},
 	}
-	afterOwn := uiDocumentDetailResponse{
+	afterOwn := uihttp.DocumentDetailResponse{
 		ID:            10,
 		ThreadID:      20,
 		ThreadSubject: "Subject",
@@ -150,7 +151,7 @@ func TestUIDocumentDetailWireUnchanged(t *testing.T) {
 		Pinned:        false,
 		PinnedAt:      nil,
 		PinnedBy:      "",
-		Author: uiDocumentAuthor{
+		Author: uihttp.DocumentAuthor{
 			Handle:    &handle,
 			Name:      "agent",
 			Machine:   &machine,
@@ -192,7 +193,7 @@ func TestUIDocumentDetailWireUnchanged(t *testing.T) {
 	deckID := int64(30)
 	pinnedAt := created.UTC().Format(time.RFC3339Nano)
 	emptyBlocks := make([]contenthttp.BlockResponse, 0)
-	afterForeign := uiDocumentDetailResponse{
+	afterForeign := uihttp.DocumentDetailResponse{
 		ID:            10,
 		ThreadID:      20,
 		ThreadSubject: "Subject",
@@ -204,7 +205,7 @@ func TestUIDocumentDetailWireUnchanged(t *testing.T) {
 		Pinned:        true,
 		PinnedAt:      &pinnedAt,
 		PinnedBy:      "alice",
-		Author: uiDocumentAuthor{
+		Author: uihttp.DocumentAuthor{
 			Handle:    nil,
 			Name:      "agent",
 			Machine:   nil,

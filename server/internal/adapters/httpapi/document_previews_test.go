@@ -183,7 +183,7 @@ func TestDocumentPreviewsAndAttachmentParentBadges(t *testing.T) {
 		mux: http.NewServeMux(),
 	}
 	rt.registerTestContentRoutes()
-	rt.mux.HandleFunc("GET /api/v3/ui/documents", rt.handleUIListDocumentsParity)
+	rt.mux.HandleFunc("GET /api/v3/ui/documents", rt.ui().HandleUIListDocumentsParity)
 	t.Cleanup(func() {
 		if t.Failed() && logBuf.Len() > 0 {
 			t.Logf("server logs:\n%s", logBuf.String())

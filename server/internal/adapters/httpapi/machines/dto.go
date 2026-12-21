@@ -8,44 +8,10 @@ import (
 )
 
 // EnrollmentJSON is the wire representation of a device-flow enrollment request.
-type EnrollmentJSON struct {
-	UserCode     string                 `json:"user_code"`
-	Machine      string                 `json:"machine"`
-	Account      string                 `json:"account"`
-	Kind         domain.EnrollmentKind  `json:"kind"`
-	State        domain.EnrollmentState `json:"state"`
-	RequestedIP  *string                `json:"requested_ip"`
-	RequestedAt  string                 `json:"requested_at"`
-	ExpiresAt    string                 `json:"expires_at"`
-	ExpiresInS   int                    `json:"expires_in_s"`
-	PollsCount   int                    `json:"polls_count"`
-	DecidedAt    *string                `json:"decided_at"`
-	DecidedBy    string                 `json:"decided_by"`
-	DecisionNote string                 `json:"decision_note"`
-}
+type EnrollmentJSON = httpx.EnrollmentJSON
 
 // EnrollmentToJSON converts a domain.Enrollment to its wire DTO.
-func EnrollmentToJSON(e domain.Enrollment, now time.Time) EnrollmentJSON {
-	expiresIn := int(e.ExpiresAt.Sub(now).Seconds())
-	if expiresIn < 0 {
-		expiresIn = 0
-	}
-	return EnrollmentJSON{
-		UserCode:     e.UserCode,
-		Machine:      e.MachineName,
-		Account:      e.Account,
-		Kind:         domain.EnrollmentKind(e.Kind),
-		State:        domain.EnrollmentState(e.State),
-		RequestedIP:  httpx.NullableStrPtr(e.RequestedIP),
-		RequestedAt:  e.RequestedAt.UTC().Format(time.RFC3339Nano),
-		ExpiresAt:    e.ExpiresAt.UTC().Format(time.RFC3339Nano),
-		ExpiresInS:   expiresIn,
-		PollsCount:   e.PollsCount,
-		DecidedAt:    httpx.NullableTimeStr(e.DecidedAt),
-		DecidedBy:    e.DecidedBy,
-		DecisionNote: e.DecisionNote,
-	}
-}
+var EnrollmentToJSON = httpx.EnrollmentToJSON
 
 // MachineRecordJSON is the wire representation of a machine entry in list views.
 type MachineRecordJSON struct {

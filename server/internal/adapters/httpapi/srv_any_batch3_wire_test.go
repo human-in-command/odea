@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	uihttp "odea/server/internal/adapters/httpapi/ui"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
 )
@@ -60,7 +61,7 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 
 	t.Run("forYouQuestionOf canonical options and exact-key refs_resolve", func(t *testing.T) {
 		ts := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
-		q := forYouQuestionOf(uiports.UIPendingRequest{
+		q := uihttp.ForYouQuestionOf(uiports.UIPendingRequest{
 			AuthorHandle: "a@m1", Content: "Pick", CreatedAt: ts, MessageID: 5,
 			Options: []byte(`["opt1",{"label":"[[thread:9]]","description":"d"},{"Label":"[[thread:99]]"}]`), ThreadID: 2, ThreadSubject: "Sub",
 		}, ts)
@@ -72,7 +73,7 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 		if string(got) != want {
 			t.Fatalf("options = %s, want %s", got, want)
 		}
-		texts := forYouQuestionRefTexts([]forYouQuestionJSON{q})
+		texts := uihttp.ForYouQuestionRefTexts([]uihttp.ForYouQuestionJSON{q})
 		if len(texts) != 3 || texts[1] != "opt1" || texts[2] != "[[thread:9]]" {
 			t.Fatalf("unexpected ref texts: %#v", texts)
 		}
@@ -140,7 +141,7 @@ func TestSrvAnyBatch3WireParity(t *testing.T) {
 	})
 
 	t.Run("uiQuotaHistoryPoint", func(t *testing.T) {
-		gotPt, err := json.Marshal(uiQuotaHistoryPoint{
+		gotPt, err := json.Marshal(uihttp.QuotaHistoryPoint{
 			AccountID: 1, ToolAccountID: 1, Scope: "all", Window: "5h",
 			Utilization: nil, ResetsAt: nil, MeasuredAt: "2026-12-19T10:00:00Z",
 		})
