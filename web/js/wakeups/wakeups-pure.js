@@ -6,7 +6,7 @@
  * thread.
  *
  * Pure logic (neither DOM nor network; imports only the translation, `tp` / `tn` of
- * i18n-pure.js): unit tests in tests/front/reveils.test.mjs. Times arrive already readable
+ * i18n-pure.js): unit tests in tests/front/wakeups/wakeup-delivery-and-card.test.mjs. Times arrive already readable
  * from the server (`prochain`, `cadence`: Paris time).
  */
 
