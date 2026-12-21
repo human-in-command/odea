@@ -24,6 +24,9 @@ var timestampFormat = func() string { return time.Now().Format("20060102-150405"
 // temporary file in the same folder, then renames (never a half written
 // file).
 func WriteAtomic(path string, body []byte, mode os.FileMode) error {
+	if strings.TrimSpace(path) == "" || filepath.Clean(path) == "." {
+		return fmt.Errorf("atomic write: invalid path %q", path)
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -53,7 +56,11 @@ func WriteAtomic(path string, body []byte, mode os.FileMode) error {
 		os.Remove(tmp)
 		return err
 	}
-	return os.Rename(tmp, path)
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // Copy: copies a file (mode kept), atomically.

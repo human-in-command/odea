@@ -73,6 +73,9 @@ func Load[C BaseConv](c *Core[C]) {
 
 // Persist: writes the adapter's conversations (atomic).
 func Persist[C BaseConv](c *Core[C]) {
+	if c.FileState == "" {
+		return
+	}
 	c.Mu.Lock()
 	l := make([]C, 0, len(c.Convs))
 	for _, cv := range c.Convs {

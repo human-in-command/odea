@@ -1089,3 +1089,22 @@ func TestReadTokensUnknownRequestsNotZero(t *testing.T) {
 		t.Fatalf("expected Requests=2 WithRequests=true CacheWrite=5 WithCacheWrite=true, got %+v err=%v", tok2, err)
 	}
 }
+
+func TestNoteResultWithoutFileStateLeavesNoTempFiles(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+
+	a := newTestAgent()
+	c := &conversation{Record: turnspine.Record{Key: "grok-nostate-1", Job: "grok-nostate-1", Folder: dir}}
+	a.Convs[c.SpineKey()] = c
+
+	a.noteResult(c, ParseOutput(`{"type":"usage","usage":{"input_tokens":10,"output_tokens":5}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n"))
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("expected no files written outside state file, found %v", entries)
+	}
+}
