@@ -76,43 +76,63 @@ func (o *OpenAI) authPath() string {
 	return filepath.Join(o.home, ".codex", "auth.json")
 }
 
+type openAIAuthDoc struct {
+	Tokens *struct {
+		AccessToken  jsonString `json:"access_token"`
+		RefreshToken jsonString `json:"refresh_token"`
+		IDToken      jsonString `json:"id_token"`
+		AccountID    jsonString `json:"account_id"`
+	} `json:"tokens"`
+}
+
+type openAIAuthClaim struct {
+	ChatGPTPlanType  jsonString `json:"chatgpt_plan_type"`
+	ChatGPTAccountID jsonString `json:"chatgpt_account_id"`
+}
+
+type openAIClaimsDoc struct {
+	Email jsonString      `json:"email"`
+	Auth  json.RawMessage `json:"https://api.openai.com/auth"`
+}
+
 // OpenAIAuthInfo (pure): the secret-free identifier and the plan read from the
 // contents of Codex's `auth.json` ("" and "" if there is no ChatGPT login or
 // no stable identifier). Neither tokens nor keys nor raw email addresses are
 // returned.
 func OpenAIAuthInfo(raw []byte) (ident, plan string) {
-	var doc map[string]any
-	if json.Unmarshal(raw, &doc) != nil || len(doc) == 0 {
+	var doc openAIAuthDoc
+	if json.Unmarshal(raw, &doc) != nil || doc.Tokens == nil {
 		return "", ""
 	}
-	tokens, _ := doc["tokens"].(map[string]any)
-	if tokens == nil {
+	if firstNonEmpty(doc.Tokens.AccessToken, doc.Tokens.RefreshToken) == "" {
 		return "", ""
 	}
-	if firstString(tokens, "access_token", "refresh_token") == "" {
-		return "", ""
+	claims := openAIClaims(strings.TrimSpace(string(doc.Tokens.IDToken)))
+	var auth openAIAuthClaim
+	if claims != nil && len(claims.Auth) > 0 {
+		_ = json.Unmarshal(claims.Auth, &auth)
 	}
-	claims := openAIClaims(firstString(tokens, "id_token"))
-	auth, _ := claims["https://api.openai.com/auth"].(map[string]any)
 
-	plan = sanitizeSegment(firstString(auth, "chatgpt_plan_type"))
-	account := sanitizeSegment(firstString(tokens, "account_id"))
+	plan = sanitizeSegment(string(auth.ChatGPTPlanType))
+	account := sanitizeSegment(string(doc.Tokens.AccountID))
 	if account == "" {
-		account = sanitizeSegment(firstString(auth, "chatgpt_account_id"))
+		account = sanitizeSegment(string(auth.ChatGPTAccountID))
 	}
 	if account != "" {
 		return "openai:account:" + account, plan
 	}
-	email := strings.ToLower(strings.TrimSpace(firstString(claims, "email")))
-	if email != "" && strings.Contains(email, "@") {
-		sum := sha256.Sum256([]byte(email))
-		return "openai:user:" + hex.EncodeToString(sum[:8]), plan
+	if claims != nil {
+		email := strings.ToLower(strings.TrimSpace(string(claims.Email)))
+		if email != "" && strings.Contains(email, "@") {
+			sum := sha256.Sum256([]byte(email))
+			return "openai:user:" + hex.EncodeToString(sum[:8]), plan
+		}
 	}
 	return "", ""
 }
 
 // openAIClaims decodes a JWT payload without verifying it; nil if malformed.
-func openAIClaims(tok string) map[string]any {
+func openAIClaims(tok string) *openAIClaimsDoc {
 	parts := strings.Split(tok, ".")
 	if len(parts) != 3 || parts[1] == "" {
 		return nil
@@ -121,11 +141,11 @@ func openAIClaims(tok string) map[string]any {
 	if err != nil {
 		return nil
 	}
-	var claims map[string]any
+	var claims openAIClaimsDoc
 	if json.Unmarshal(payload, &claims) != nil {
 		return nil
 	}
-	return claims
+	return &claims
 }
 
 func (o *OpenAI) detect() (ident, plan string) {

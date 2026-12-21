@@ -171,3 +171,21 @@ func TestOpenAIReadQuotas(t *testing.T) {
 		t.Fatalf("window 0: %+v", got.Windows[0])
 	}
 }
+
+func TestOpenAIAuthInfoEdgeCases(t *testing.T) {
+	// Legacy-typed or null fields must not break valid sibling fields.
+	raw := []byte(`{
+		"OPENAI_API_KEY": null,
+		"tokens": {
+			"access_token": "tok",
+			"refresh_token": 123,
+			"id_token": null,
+			"account_id": "acct-99"
+		},
+		"extra": true
+	}`)
+	ident, plan := OpenAIAuthInfo(raw)
+	if ident != "openai:account:acct-99" || plan != "" {
+		t.Fatalf("got (%q, %q), want (openai:account:acct-99, \"\")", ident, plan)
+	}
+}

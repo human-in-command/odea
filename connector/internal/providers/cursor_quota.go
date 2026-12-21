@@ -8,6 +8,7 @@ package providers
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -22,7 +23,6 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -64,6 +64,10 @@ func accountAuthPath(c contract.LocalAccount) string {
 	return cursorAuthPath()
 }
 
+type cursorAuthDoc struct {
+	AccessToken jsonString `json:"accessToken"`
+}
+
 // cursorToken only returns the access token. All errors are fixed: neither
 // the content, nor a decoding error likely to quote it comes out.
 func cursorToken(path string) (string, error) {
@@ -71,12 +75,13 @@ func cursorToken(path string) (string, error) {
 	if err != nil {
 		return "", errors.New("cursor-agent authentication missing or unreadable")
 	}
-	v, err := pyjson.Load(b)
+	var doc cursorAuthDoc
+	err = json.Unmarshal(b, &doc)
 	b = nil
 	if err != nil {
 		return "", errors.New("cursor-agent authentication unreadable")
 	}
-	token, _ := pyjson.Obj(v).Get("accessToken").(string)
+	token := string(doc.AccessToken)
 	if strings.TrimSpace(token) == "" {
 		return "", errors.New("cursor-agent is not signed in")
 	}
@@ -102,12 +107,12 @@ func cursorUsageClient() *http.Client {
 // callCursorUsage makes a single GET. A redirect is only followed if it
 // stays in HTTPS on the exact host cursor.com: the cookie never goes to
 // another host.
-func callCursorUsage(address, session string, client *http.Client) (any, error) {
+func callCursorUsage(address, session string, client *http.Client) ([]byte, error) {
 	u, err := url.Parse(address)
 	if err != nil || !cursorUsageDestination(u) {
 		return nil, &contract.Failure{Reason: "Cursor quota unavailable (destination refused)", Code: apiv3.QuotaReadReadFailed}
 	}
-	statut, raw, _, err := api.RequestHeaders("GET", address, nil, map[string]string{
+	status, raw, _, err := api.RequestHeaders("GET", address, nil, map[string]string{
 		"Cookie":     "WorkosCursorSessionToken=" + session,
 		"User-Agent": Agent,
 	}, HTTPTimeout, client)
@@ -119,27 +124,22 @@ func callCursorUsage(address, session string, client *http.Client) (any, error) 
 		return nil, &contract.Failure{Reason: "Cursor quota unavailable (network or redirect error)", Code: apiv3.QuotaReadReadFailed}
 	}
 	switch {
-	case statut == 401 || statut == 403:
+	case status == 401 || status == 403:
 		return nil, &contract.Failure{Reason: "cursor-agent is not signed in or its token was refused", Code: apiv3.QuotaReadAuthFailed}
-	case statut == 429:
-		return nil, &contract.Failure{Reason: fmt.Sprintf("quota Cursor non mesurable (HTTP %d)", statut), Code: apiv3.QuotaReadRateLimited}
-	case statut >= 400:
-		return nil, &contract.Failure{Reason: fmt.Sprintf("quota Cursor non mesurable (HTTP %d)", statut), Code: apiv3.QuotaReadReadFailed}
+	case status == 429:
+		return nil, &contract.Failure{Reason: fmt.Sprintf("quota Cursor non mesurable (HTTP %d)", status), Code: apiv3.QuotaReadRateLimited}
+	case status >= 400:
+		return nil, &contract.Failure{Reason: fmt.Sprintf("quota Cursor non mesurable (HTTP %d)", status), Code: apiv3.QuotaReadReadFailed}
 	}
-	v, err := pyjson.Load(raw)
-	raw = nil
-	if err != nil {
+	if !json.Valid(raw) {
+		raw = nil
 		return nil, &contract.Failure{Reason: "Cursor quota unavailable (unreadable response)", Code: apiv3.QuotaReadReadFailed}
 	}
-	return v, nil
+	return raw, nil
 }
 
-func cursorNumber(v any) (float64, bool) {
-	if _, ok := v.(bool); ok {
-		return 0, false
-	}
-	n, ok := pyjson.Number(v)
-	return n, ok && n >= 0
+type cursorJWTPayload struct {
+	Sub jsonString `json:"sub"`
 }
 
 // cursorSession builds the encoded value of the dashboard cookie: `<JWT
@@ -154,27 +154,41 @@ func cursorSession(token string) (string, error) {
 	if err != nil {
 		return "", errors.New("unreadable cursor-agent token")
 	}
-	v, err := pyjson.Load(payload)
+	var claims cursorJWTPayload
+	err = json.Unmarshal(payload, &claims)
 	payload = nil
 	if err != nil {
 		return "", errors.New("unreadable cursor-agent token")
 	}
-	topic, _ := pyjson.Obj(v).Get("sub").(string)
+	topic := string(claims.Sub)
 	if topic == "" || strings.ContainsAny(topic, "\";,\\\r\n") {
 		return "", errors.New("unreadable cursor-agent token")
 	}
 	return url.QueryEscape(topic + "::" + token), nil
 }
 
+type cursorUsageResponse struct {
+	IsUnlimited     bool       `json:"isUnlimited"`
+	MembershipType  jsonString `json:"membershipType"`
+	BillingCycleEnd jsonString `json:"billingCycleEnd"`
+	IndividualUsage *struct {
+		Overall *struct {
+			Enabled   bool      `json:"enabled"`
+			Used      jsonFloat `json:"used"`
+			Limit     jsonFloat `json:"limit"`
+			Remaining jsonFloat `json:"remaining"`
+		} `json:"overall"`
+	} `json:"individualUsage"`
+}
+
 // cursorPlan: the subscription, that of `cursor-agent about` first,
 // otherwise the `membershipType` of the response; "" if it is unknown or
 // longer than what Odea accepts (otherwise the whole push of accounts would
 // be refused).
-func cursorPlan(subscription string, root *pyjson.Object) string {
+func cursorPlan(subscription string, resp *cursorUsageResponse) string {
 	p := strings.TrimSpace(subscription)
-	if p == "" {
-		p, _ = root.Get("membershipType").(string)
-		p = strings.TrimSpace(p)
+	if p == "" && resp != nil {
+		p = strings.TrimSpace(string(resp.MembershipType))
 	}
 	if utf8.RuneCountInString(p) > cursorPlanMax {
 		return ""
@@ -185,21 +199,23 @@ func cursorPlan(subscription string, root *pyjson.Object) string {
 // cursorQuotas reads the shape measured on the owner's Enterprise account.
 // Only the used/limit percentage is returned: the unit of the counters is
 // not documented, they are neither stored nor displayed.
-func cursorQuotas(body any, subscription string) (*contract.Quotas, error) {
-	root := pyjson.Obj(body)
-	if root == nil {
+func cursorQuotas(raw []byte, subscription string) (*contract.Quotas, error) {
+	var resp cursorUsageResponse
+	if len(raw) == 0 || json.Unmarshal(raw, &resp) != nil {
 		return nil, &contract.Failure{Reason: "Cursor quota unavailable (unexpected response)", Code: apiv3.QuotaReadReadFailed}
 	}
-	if unlimited, _ := root.Get("isUnlimited").(bool); unlimited {
+	if resp.IsUnlimited {
 		return nil, &contract.Failure{Reason: "Cursor quota unavailable (unlimited account)", Code: apiv3.QuotaReadReadFailed}
 	}
-	overall := pyjson.Obj(pyjson.Obj(root.Get("individualUsage")).Get("overall"))
-	active, _ := overall.Get("enabled").(bool)
-	used, okUsed := cursorNumber(overall.Get("used"))
-	limit, okLimit := cursorNumber(overall.Get("limit"))
-	_, okRemaining := cursorNumber(overall.Get("remaining"))
-	end, _ := root.Get("billingCycleEnd").(string)
-	if _, err := time.Parse(time.RFC3339Nano, end); !active || !okUsed || !okLimit ||
+	if resp.IndividualUsage == nil || resp.IndividualUsage.Overall == nil {
+		return nil, &contract.Failure{Reason: "Cursor quota unavailable (unexpected response)", Code: apiv3.QuotaReadReadFailed}
+	}
+	overall := resp.IndividualUsage.Overall
+	used, okUsed := overall.Used.nonNeg()
+	limit, okLimit := overall.Limit.nonNeg()
+	_, okRemaining := overall.Remaining.nonNeg()
+	end := string(resp.BillingCycleEnd)
+	if _, err := time.Parse(time.RFC3339Nano, end); !overall.Enabled || !okUsed || !okLimit ||
 		!okRemaining || limit <= 0 || err != nil {
 		return nil, &contract.Failure{Reason: "Cursor quota unavailable (unexpected response)", Code: apiv3.QuotaReadReadFailed}
 	}
@@ -207,7 +223,7 @@ func cursorQuotas(body any, subscription string) (*contract.Quotas, error) {
 		Windows: []contract.Window{{
 			Window: cursorUsageName, Utilization: used / limit * 100, ResetAt: end,
 		}},
-		Plan: cursorPlan(subscription, root),
+		Plan: cursorPlan(subscription, &resp),
 	}, nil
 }
 

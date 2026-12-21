@@ -99,3 +99,35 @@ func TestZaiOAuthIdentifier(t *testing.T) {
 		t.Fatalf("deux identités : identifiant attendu vide, %q", id)
 	}
 }
+
+func TestZaiSnapshotEdgeCases(t *testing.T) {
+	// Legacy-typed/null/zero fields in one limit must not break valid sibling limits,
+	// and absent/null/zero/string nextResetTime must yield empty ResetAt.
+	raw := []byte(`{
+		"code": 200,
+		"success": false,
+		"extra": "ignored",
+		"data": {
+			"level": null,
+			"limits": [
+				{"unit": 3, "number": 5, "usage": "1000", "currentValue": 250, "nextResetTime": 1792500000000},
+				{"unit": 6, "number": 1, "usage": 4000, "currentValue": 0, "nextResetTime": null}
+			]
+		}
+	}`)
+	snap := ZaiSnapshot(200, raw)
+	fen, fiab := ZaiWindows(snap)
+	if len(fen) != 1 || fen[0].Window != "week" || fen[0].Utilization != 0 || fen[0].ResetAt != "" || fiab != "" {
+		t.Fatalf("unexpected windows: %+v fiab=%q", fen, fiab)
+	}
+	if snap.Level != "" {
+		t.Fatalf("expected empty level for null, got %q", snap.Level)
+	}
+
+	// success: true without code: 200 is still accepted; string nextResetTime yields empty ResetAt.
+	raw2 := []byte(`{"code":0,"success":true,"data":{"limits":[{"unit":3,"number":5,"usage":100,"currentValue":50,"nextResetTime":"1792500000000"}]}}`)
+	fen2, _ := ZaiWindows(ZaiSnapshot(200, raw2))
+	if len(fen2) != 1 || fen2[0].Window != "5h" || fen2[0].Utilization != 50 || fen2[0].ResetAt != "" {
+		t.Fatalf("unexpected windows for success=true: %+v", fen2)
+	}
+}

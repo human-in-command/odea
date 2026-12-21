@@ -1,6 +1,7 @@
 package providers
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -10,7 +11,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 const (
@@ -18,13 +18,13 @@ const (
 	fakeCursorSession = "auth0%7Cuser-test%3A%3A" + fakeCursorToken
 )
 
-func cursorJSON(t *testing.T, s string) any {
+func cursorResp(t *testing.T, s string) *cursorUsageResponse {
 	t.Helper()
-	v, err := pyjson.Load([]byte(s))
-	if err != nil {
+	var r cursorUsageResponse
+	if err := json.Unmarshal([]byte(s), &r); err != nil {
 		t.Fatal(err)
 	}
-	return v
+	return &r
 }
 
 func TestCursorAuthPaths(t *testing.T) {
@@ -81,7 +81,7 @@ const cursorEnterpriseResponse = `{
 }`
 
 func TestCursorEnterpriseQuotasMeasured(t *testing.T) {
-	q, err := cursorQuotas(cursorJSON(t, cursorEnterpriseResponse), "Enterprise")
+	q, err := cursorQuotas([]byte(cursorEnterpriseResponse), "Enterprise")
 	if err != nil || len(q.Windows) != 1 {
 		t.Fatal(q, err)
 	}
@@ -105,7 +105,7 @@ func TestCursorPlanIsTheSubscription(t *testing.T) {
 		{"", strings.Replace(cursorEnterpriseResponse, `"membershipType":"enterprise",`, "", 1), ""},
 		{strings.Repeat("x", 41), `{"membershipType":"enterprise"}`, ""},
 	} {
-		if got := cursorPlan(tt.subscription, pyjson.Obj(cursorJSON(t, tt.body))); got != tt.expected {
+		if got := cursorPlan(tt.subscription, cursorResp(t, tt.body)); got != tt.expected {
 			t.Errorf("abonnement %q : plan %q, attendu %q", tt.subscription, got, tt.expected)
 		}
 	}
@@ -119,11 +119,24 @@ func TestCursorQuotasNotMeasurable(t *testing.T) {
 		`{"billingCycleEnd":"2026-11-01T00:00:00Z","individualUsage":{"overall":{"enabled":true,"used":1,"limit":0,"remaining":0}}}`,
 		`{"billingCycleEnd":"pas-une-date","individualUsage":{"overall":{"enabled":true,"used":1,"limit":2,"remaining":1}}}`,
 		`{"billingCycleEnd":"2026-11-01T00:00:00Z","individualUsage":{"overall":{"enabled":true,"used":"secret","limit":2,"remaining":1}}}`,
+		`{"billingCycleEnd":"2026-11-01T00:00:00Z","individualUsage":{"overall":{"enabled":true,"used":true,"limit":2,"remaining":1}}}`,
+		`{"billingCycleEnd":"2026-11-01T00:00:00Z","individualUsage":{"overall":{"enabled":true,"used":null,"limit":2,"remaining":1}}}`,
+		`{"billingCycleEnd":"2026-11-01T00:00:00Z","individualUsage":{"overall":{"enabled":true,"used":1,"limit":"2","remaining":1}}}`,
+		`{"billingCycleEnd":"2026-11-01T00:00:00Z","individualUsage":{"overall":{"enabled":true,"used":1,"limit":2,"remaining":null}}}`,
 	}
 	for _, body := range tests {
-		if q, err := cursorQuotas(cursorJSON(t, body), "Enterprise"); q != nil || err == nil {
+		if q, err := cursorQuotas([]byte(body), "Enterprise"); q != nil || err == nil {
 			t.Errorf("réponse acceptée : %s -> %+v, %v", body, q, err)
 		}
+	}
+}
+
+func TestCursorQuotasEdgeCases(t *testing.T) {
+	// Zero used, null isUnlimited, null membershipType, and unknown fields are accepted.
+	raw := `{"billingCycleEnd":"2026-11-01T00:00:00Z","isUnlimited":null,"membershipType":null,"extra":{"nested":1},"individualUsage":{"overall":{"enabled":true,"used":0,"limit":100,"remaining":100}}}`
+	q, err := cursorQuotas([]byte(raw), "")
+	if err != nil || len(q.Windows) != 1 || q.Windows[0].Utilization != 0 || q.Plan != "" {
+		t.Fatalf("unexpected quotas: %+v err=%v", q, err)
 	}
 }
 

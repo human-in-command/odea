@@ -277,3 +277,19 @@ func TestXAIMachineAccountsAndNoSecrets(t *testing.T) {
 		t.Fatalf("key file mismatch: accs=%+v err=%v want=%q", accs, err, id)
 	}
 }
+
+func TestXAIAuthIdentifierEdgeCases(t *testing.T) {
+	// Legacy-typed, null, or unknown fields must not prevent reading valid sibling fields.
+	raw := []byte(`{
+		"version": 2,
+		"user": "not-an-object",
+		"email": 12345,
+		"team_id": null,
+		"access_token": "tok",
+		"account": {"user_id": "User-42"},
+		"unknown": {"nested": true}
+	}`)
+	if got := XAIAuthIdentifier(raw); got != "xai:account:user-42" {
+		t.Fatalf("got %q, want xai:account:user-42", got)
+	}
+}

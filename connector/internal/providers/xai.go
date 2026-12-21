@@ -119,6 +119,78 @@ func (x *XAI) envKey() string {
 	return ""
 }
 
+type xaiRecordFields struct {
+	AccessToken    jsonString `json:"access_token"`
+	AccessTokenCC  jsonString `json:"accessToken"`
+	RefreshToken   jsonString `json:"refresh_token"`
+	RefreshTokenCC jsonString `json:"refreshToken"`
+	Token          jsonString `json:"token"`
+	SessionToken   jsonString `json:"session_token"`
+	SessionTokenCC jsonString `json:"sessionToken"`
+	APIKey         jsonString `json:"api_key"`
+	APIKeyCC       jsonString `json:"apiKey"`
+	IDToken        jsonString `json:"id_token"`
+	IDTokenCC      jsonString `json:"idToken"`
+	Key            jsonString `json:"key"`
+	TeamID         jsonString `json:"team_id"`
+	TeamIDCC       jsonString `json:"teamId"`
+	OrgID          jsonString `json:"org_id"`
+	OrgIDCC        jsonString `json:"orgId"`
+	OrganizationID jsonString `json:"organization_id"`
+	OrganizationCC jsonString `json:"organizationId"`
+	Org            jsonString `json:"org"`
+	UserID         jsonString `json:"user_id"`
+	UserIDCC       jsonString `json:"userId"`
+	AccountID      jsonString `json:"account_id"`
+	AccountIDCC    jsonString `json:"accountId"`
+	Email          jsonString `json:"email"`
+	UserEmail      jsonString `json:"user_email"`
+	UserEmailCC    jsonString `json:"userEmail"`
+}
+
+type xaiSubRecord struct {
+	fields *xaiRecordFields
+}
+
+func (s *xaiSubRecord) UnmarshalJSON(data []byte) error {
+	var f xaiRecordFields
+	if json.Unmarshal(data, &f) == nil {
+		s.fields = &f
+	}
+	return nil
+}
+
+type xaiRecord struct {
+	xaiRecordFields
+	User        xaiSubRecord `json:"user"`
+	Account     xaiSubRecord `json:"account"`
+	OAuth       xaiSubRecord `json:"oauth"`
+	Auth        xaiSubRecord `json:"auth"`
+	Credentials xaiSubRecord `json:"credentials"`
+}
+
+func (r *xaiRecord) first(getters ...func(*xaiRecordFields) jsonString) string {
+	scopes := []*xaiRecordFields{
+		&r.xaiRecordFields,
+		r.User.fields,
+		r.Account.fields,
+		r.OAuth.fields,
+		r.Auth.fields,
+		r.Credentials.fields,
+	}
+	for _, get := range getters {
+		for _, sc := range scopes {
+			if sc == nil {
+				continue
+			}
+			if s := strings.TrimSpace(string(get(sc))); s != "" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
 // XAIAuthIdentifier (pure): derives a stable, secret-free account identifier
 // from the contents of Grok Build's `auth.json` ("" if no active credential or
 // no stable identifier is present). Neither tokens nor keys nor raw email
@@ -130,16 +202,20 @@ func (x *XAI) envKey() string {
 // that cannot be listed in advance. Records are visited in key order, so the
 // result of a file never depends on the order its keys were written in.
 func XAIAuthIdentifier(raw []byte) string {
-	var doc map[string]any
-	if json.Unmarshal(raw, &doc) != nil || len(doc) == 0 {
+	var root xaiRecord
+	if json.Unmarshal(raw, &root) == nil {
+		if id := xaiRecordIdentifier(&root); id != "" {
+			return id
+		}
+	}
+	var dynamic map[string]json.RawMessage
+	if json.Unmarshal(raw, &dynamic) != nil || len(dynamic) == 0 {
 		return ""
 	}
-	if id := xaiRecordIdentifier(doc); id != "" {
-		return id
-	}
-	for _, k := range slices.Sorted(maps.Keys(doc)) {
-		if record, ok := doc[k].(map[string]any); ok {
-			if id := xaiRecordIdentifier(record); id != "" {
+	for _, k := range slices.Sorted(maps.Keys(dynamic)) {
+		var record xaiRecord
+		if json.Unmarshal(dynamic[k], &record) == nil {
+			if id := xaiRecordIdentifier(&record); id != "" {
 				return id
 			}
 		}
@@ -150,20 +226,39 @@ func XAIAuthIdentifier(raw []byte) string {
 // xaiRecordIdentifier: the identifier of one credential record, read at its
 // root and inside its common nested objects; "" without an active credential
 // or without a stable identifier.
-func xaiRecordIdentifier(doc map[string]any) string {
-	hasCred := false
-	for _, k := range []string{"access_token", "accessToken", "refresh_token", "refreshToken",
-		"token", "session_token", "sessionToken", "api_key", "apiKey", "id_token", "idToken", "key"} {
-		if s := nestedString(doc, k); s != "" {
-			hasCred = true
-			break
-		}
+func xaiRecordIdentifier(doc *xaiRecord) string {
+	credGetters := []func(*xaiRecordFields) jsonString{
+		func(f *xaiRecordFields) jsonString { return f.AccessToken },
+		func(f *xaiRecordFields) jsonString { return f.AccessTokenCC },
+		func(f *xaiRecordFields) jsonString { return f.RefreshToken },
+		func(f *xaiRecordFields) jsonString { return f.RefreshTokenCC },
+		func(f *xaiRecordFields) jsonString { return f.Token },
+		func(f *xaiRecordFields) jsonString { return f.SessionToken },
+		func(f *xaiRecordFields) jsonString { return f.SessionTokenCC },
+		func(f *xaiRecordFields) jsonString { return f.APIKey },
+		func(f *xaiRecordFields) jsonString { return f.APIKeyCC },
+		func(f *xaiRecordFields) jsonString { return f.IDToken },
+		func(f *xaiRecordFields) jsonString { return f.IDTokenCC },
+		func(f *xaiRecordFields) jsonString { return f.Key },
 	}
-	if !hasCred {
+	if doc.first(credGetters...) == "" {
 		return ""
 	}
-	team := sanitizeSegment(firstString(doc, "team_id", "teamId", "org_id", "orgId", "organization_id", "organizationId", "org"))
-	user := sanitizeSegment(firstString(doc, "user_id", "userId", "account_id", "accountId"))
+	team := sanitizeSegment(doc.first(
+		func(f *xaiRecordFields) jsonString { return f.TeamID },
+		func(f *xaiRecordFields) jsonString { return f.TeamIDCC },
+		func(f *xaiRecordFields) jsonString { return f.OrgID },
+		func(f *xaiRecordFields) jsonString { return f.OrgIDCC },
+		func(f *xaiRecordFields) jsonString { return f.OrganizationID },
+		func(f *xaiRecordFields) jsonString { return f.OrganizationCC },
+		func(f *xaiRecordFields) jsonString { return f.Org },
+	))
+	user := sanitizeSegment(doc.first(
+		func(f *xaiRecordFields) jsonString { return f.UserID },
+		func(f *xaiRecordFields) jsonString { return f.UserIDCC },
+		func(f *xaiRecordFields) jsonString { return f.AccountID },
+		func(f *xaiRecordFields) jsonString { return f.AccountIDCC },
+	))
 	if team != "" && user != "" {
 		return "xai:account:" + team + ":" + user
 	}
@@ -176,19 +271,34 @@ func xaiRecordIdentifier(doc map[string]any) string {
 	// `key` is the JWT of a record stored under a dynamic key. It is never
 	// digested as an API key: a JWT that yields no subject rotates at each
 	// refresh, so the record is refused rather than declared unstable.
-	for _, tkField := range []string{"id_token", "idToken", "access_token", "accessToken", "token", "key"} {
-		if sub, org := jwtSubject(nestedString(doc, tkField)); sub != "" {
+	for _, tkGet := range []func(*xaiRecordFields) jsonString{
+		func(f *xaiRecordFields) jsonString { return f.IDToken },
+		func(f *xaiRecordFields) jsonString { return f.IDTokenCC },
+		func(f *xaiRecordFields) jsonString { return f.AccessToken },
+		func(f *xaiRecordFields) jsonString { return f.AccessTokenCC },
+		func(f *xaiRecordFields) jsonString { return f.Token },
+		func(f *xaiRecordFields) jsonString { return f.Key },
+	} {
+		if sub, org := jwtSubject(doc.first(tkGet)); sub != "" {
 			if org != "" {
 				return "xai:account:" + org + ":" + sub
 			}
 			return "xai:account:" + sub
 		}
 	}
-	if email := strings.ToLower(strings.TrimSpace(firstString(doc, "email", "user_email", "userEmail"))); email != "" && strings.Contains(email, "@") {
+	email := strings.ToLower(doc.first(
+		func(f *xaiRecordFields) jsonString { return f.Email },
+		func(f *xaiRecordFields) jsonString { return f.UserEmail },
+		func(f *xaiRecordFields) jsonString { return f.UserEmailCC },
+	))
+	if email != "" && strings.Contains(email, "@") {
 		sum := sha256.Sum256([]byte(email))
 		return "xai:user:" + hex.EncodeToString(sum[:8])
 	}
-	if apiKey := validXAIKey(firstString(doc, "api_key", "apiKey")); apiKey != "" {
+	if apiKey := validXAIKey(doc.first(
+		func(f *xaiRecordFields) jsonString { return f.APIKey },
+		func(f *xaiRecordFields) jsonString { return f.APIKeyCC },
+	)); apiKey != "" {
 		return xaiKeyDigest(apiKey)
 	}
 	return ""
@@ -207,29 +317,22 @@ func sanitizeSegment(s string) string {
 	return s
 }
 
-func firstString(doc map[string]any, keys ...string) string {
-	for _, k := range keys {
-		if s := nestedString(doc, k); s != "" {
+func firstNonEmpty(vals ...jsonString) string {
+	for _, v := range vals {
+		if s := strings.TrimSpace(string(v)); s != "" {
 			return s
 		}
 	}
 	return ""
 }
 
-// nestedString looks up a string field at the top level or inside common nested
-// objects (`user`, `account`, `oauth`, `auth`, `credentials`).
-func nestedString(doc map[string]any, key string) string {
-	if s, ok := doc[key].(string); ok && strings.TrimSpace(s) != "" {
-		return strings.TrimSpace(s)
-	}
-	for _, parent := range []string{"user", "account", "oauth", "auth", "credentials"} {
-		if sub, ok := doc[parent].(map[string]any); ok {
-			if s, ok := sub[key].(string); ok && strings.TrimSpace(s) != "" {
-				return strings.TrimSpace(s)
-			}
-		}
-	}
-	return ""
+type xaiJWTClaims struct {
+	Sub       jsonString `json:"sub"`
+	UserID    jsonString `json:"user_id"`
+	AccountID jsonString `json:"account_id"`
+	TeamID    jsonString `json:"team_id"`
+	OrgID     jsonString `json:"org_id"`
+	Org       jsonString `json:"org"`
 }
 
 // jwtSubject extracts sanitized `sub` and optional `org_id`/`team_id` claims
@@ -243,12 +346,12 @@ func jwtSubject(tok string) (sub, org string) {
 	if err != nil {
 		return "", ""
 	}
-	var claims map[string]any
+	var claims xaiJWTClaims
 	if json.Unmarshal(payload, &claims) != nil {
 		return "", ""
 	}
-	sub = sanitizeSegment(firstString(claims, "sub", "user_id", "account_id"))
-	org = sanitizeSegment(firstString(claims, "team_id", "org_id", "org"))
+	sub = sanitizeSegment(firstNonEmpty(claims.Sub, claims.UserID, claims.AccountID))
+	org = sanitizeSegment(firstNonEmpty(claims.TeamID, claims.OrgID, claims.Org))
 	return sub, org
 }
 
