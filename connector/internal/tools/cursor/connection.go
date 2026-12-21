@@ -19,13 +19,23 @@ package cursor
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"time"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/loginpilot"
-	"odea/connector/internal/pyjson"
 )
+
+type cursorStatusResponse struct {
+	IsAuthenticated *bool `json:"isAuthenticated"`
+	UserInfo        *struct {
+		TeamName string          `json:"teamName"`
+		Email    string          `json:"email"`
+		TeamID   json.RawMessage `json:"teamId"`
+		UserID   json.RawMessage `json:"userId"`
+	} `json:"userInfo"`
+}
 
 // The paces of the `status` reads (variables: tests shorten them).
 var (
@@ -39,15 +49,11 @@ func StatusState(output []byte) string {
 	if bytes.Contains(output, []byte("Authentication required")) {
 		return contract.Disconnected
 	}
-	v, err := pyjson.Load(output)
-	s := pyjson.Obj(v)
-	if err != nil || s == nil {
+	var s cursorStatusResponse
+	if !isJSONObject(output) || json.Unmarshal(output, &s) != nil || s.IsAuthenticated == nil {
 		return contract.Unknown
 	}
-	switch co, ok := s.Get("isAuthenticated").(bool); {
-	case !ok:
-		return contract.Unknown
-	case co:
+	if *s.IsAuthenticated {
 		return contract.Connected
 	}
 	return contract.Disconnected
@@ -57,16 +63,14 @@ func StatusState(output []byte) string {
 // as soon as tokens exist, expired ones included (it then prints "Logged in (unable to fetch
 // user details)"), so this is no proof: `models` is asked. Pure.
 func statusNeedsProof(output []byte) bool {
-	v, err := pyjson.Load(output)
-	s := pyjson.Obj(v)
-	if err != nil || s == nil {
+	var s struct {
+		IsAuthenticated bool                       `json:"isAuthenticated"`
+		UserInfo        map[string]json.RawMessage `json:"userInfo"`
+	}
+	if !isJSONObject(output) || json.Unmarshal(output, &s) != nil || !s.IsAuthenticated {
 		return false
 	}
-	if co, _ := s.Get("isAuthenticated").(bool); !co {
-		return false
-	}
-	u := pyjson.Obj(s.Get("userInfo"))
-	return u == nil || len(u.Keys()) == 0
+	return len(s.UserInfo) == 0
 }
 
 // ModelsState: what `cursor-agent models` adds when `status` could not tell. "Authentication

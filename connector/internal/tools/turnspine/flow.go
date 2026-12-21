@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -197,6 +196,51 @@ func RenderReadopted[C BaseConv](c *Core[C], cv C, ev *Persisted, output, errs s
 }
 
 // Done: the turn process has finished.
+// AnyString formats a loosely typed boundary value as a string ("" for nil).
+func AnyString(v any) string {
+	if v == nil {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return fmt.Sprint(v)
+}
+
+// TruthyString formats a truthy scalar boundary value as a string ("" for nil/false/0).
+func TruthyString(v any) string {
+	if v == nil {
+		return ""
+	}
+	switch x := v.(type) {
+	case string:
+		return x
+	case bool:
+		if !x {
+			return ""
+		}
+		return "true"
+	case int:
+		if x == 0 {
+			return ""
+		}
+		return fmt.Sprint(x)
+	case int64:
+		if x == 0 {
+			return ""
+		}
+		return fmt.Sprint(x)
+	case float64:
+		if x == 0 {
+			return ""
+		}
+		return fmt.Sprint(x)
+	default:
+		return fmt.Sprint(x)
+	}
+}
+
+// Done: whether a turn has finished.
 func Done(t Turn) bool {
 	select {
 	case <-t.Finished():
@@ -223,7 +267,7 @@ func Terminate[C BaseConv](c *Core[C], launched map[string]any) (string, error) 
 			Retain(c, ended)
 			return "conversation " + key + ": no turn in progress, will not resume", nil
 		}
-		return "", contract.NewRefusal("spawn %s unknown to this connector", pyjson.Str(launched["job"]))
+		return "", contract.NewRefusal("spawn %s unknown to this connector", AnyString(launched["job"]))
 	}
 	name := cv.SpineKey()
 	if cv.SpineTerminated() {
