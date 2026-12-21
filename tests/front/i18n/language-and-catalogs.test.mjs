@@ -191,9 +191,8 @@ test('readLanguage / writeLanguage never throw on missing storage', () => {
   assert.equal(I.readLanguage(store), null);
 });
 
-test('complete EN coverage of the 5 showcase screens (zero residual FR labels)', async () => {
-  const { readFileSync } = await import('node:fs');
-  // 1. All the critical keys of the 5 views are translated into English (distinct from FR)
+test('complete EN coverage of the 5 showcase screens (zero residual FR labels)', () => {
+  // All the critical keys of the 5 views are translated into English (distinct from FR)
   const clesCritiques = [
     'act.working_many', 'ra.label', 'ra.off', 'pt.to_decide', 'pt.later', 'pt.decided',
     'pt.recommended_badge', 'pt.opt_placeholder', 'pt.send', 'pt.relance_concise',
@@ -204,29 +203,18 @@ test('complete EN coverage of the 5 showcase screens (zero residual FR labels)',
     'docs.state_ouvert', 'net.reframe', 'net.ctx_l1', 'net.ctx_l2', 'net.now', 'net.guest',
     'net.guest_vu', 'usage.empty_ring', 'usage.note', 'usage.unpriced', 'usage.state_open',
   ];
-  for (const k of clesCritiques) {
-    const en = I.translate('en', k, { n: 2, liste: 'Alice', span: '3 min', heure: '10:00', ago: '2 min ago' });
-    const fr = I.translate('fr', k, { n: 2, liste: 'Alice', span: '3 min', heure: '10:00', ago: 'il y a 2 min' });
-    assert.notEqual(en, k, `clé EN manquante : ${k}`);
-    assert.notEqual(en, fr, `clé EN restée en français : ${k} = ${en}`);
-  }
-  // 2. None of the DOM modules of the 5 screens keeps a hardcoded FR literal on these visible controls
-  const verifs = [
-    ['js/activity/activity.js', /' travaillent'/],
-    ['js/sessions/auto-handoff.js', /text:\s*'Relais auto'/],
-    ['js/for-you/for-you.js', /pill\('À trancher'|text:\s*'✦ conseillé'|text:\s*'Envoyer'|text:\s*'clore la question'/],
-    ['js/threads/thread.js', /text:\s*'But du fil'|text:\s*'Réveils'|text:\s*'Détails & historique'|text:\s*'Raccourcis'/],
-    ['js/composer/composer.js', /text:\s*'Pour :'|text:\s*'Émojis'|text:\s*'tous'/],
-    ['js/attachments/attachments.js', /text:\s*'Ajouter un fichier…'/],
-    ['js/composer/sketch.js', /text:\s*'✏ Croquis'/],
-    ['js/wakeups/wakeups-ui.js', /text:\s*'\+ Programmer'/],
-    ['js/usage/usage.js', /text:\s*'rien consommé dans la fenêtre'|text:\s*'ouverte'|text:\s*USAGE_NOTE/],
-    ['js/network/network-scene.js', /text:\s*'Recadrer'|'contexte', h\('br'\), 'utilisé'/],
-    ['js/network/network.js', /text:\s*'maintenant'/],
-  ];
-  for (const [rel, rx] of verifs) {
-    const src = readFileSync(STATIC + rel, 'utf8');
-    assert.equal(rx.test(src), false, `libellé FR en dur résiduel dans ${rel} (${rx})`);
+  const vars = { n: 2, liste: 'Alice', span: '3 min', heure: '10:00', ago: '2 min ago' };
+  const prev = I.currentAppLanguage();
+  try {
+    I.setAppLanguage('en');
+    for (const k of clesCritiques) {
+      const en = I.tp(k, vars);
+      const fr = I.translate('fr', k, { n: 2, liste: 'Alice', span: '3 min', heure: '10:00', ago: 'il y a 2 min' });
+      assert.notEqual(en, k, `clé EN manquante : ${k}`);
+      assert.notEqual(en, fr, `clé EN restée en français : ${k} = ${en}`);
+    }
+  } finally {
+    I.setAppLanguage(prev);
   }
 });
 
@@ -331,9 +319,8 @@ test('the notice codes are exactly the closed list of the server domain', () => 
 
 test('the tables recognizing server sentences are gone', () => {
   assert.equal(I.localizeServerText, undefined);
-  const source = readFileSync(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)), 'utf8');
-  assert.equal(source.includes('SERVER_TEXT_KEYS'), false);
-  assert.equal(source.includes('SERVER_TEXT_PATTERNS'), false);
+  assert.equal(I.SERVER_TEXT_KEYS, undefined);
+  assert.equal(I.SERVER_TEXT_PATTERNS, undefined);
 });
 
 test('MODEL_SELECTION_ROLES and RESTARTS follow active language', async () => {

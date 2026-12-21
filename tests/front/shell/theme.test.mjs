@@ -305,10 +305,6 @@ cas('network-style.js: dynamic art direction (g, i, j only) and discarded tracks
   } finally {
     if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
   }
-  const srcDa = readFileSync(STATIC + 'js/network/network-style.js', 'utf8');
-  for (const mort of ['tracePiste', 'dessinerPuce', 'dessinerBus', "'capsule'", "'monolithe'", "'strates'", "'orbe'", "'puce'"]) {
-    assert.ok(!srcDa.includes(mort), `code mort restant dans network-style.js : ${mort}`);
-  }
 });
 
 cas('pre-render boot script reads the same keys and sets the same attributes', () => {

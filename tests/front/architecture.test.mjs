@@ -1243,3 +1243,84 @@ test('guardrail 14: all CSS stylesheets have balanced braces', () => {
     ),
   );
 });
+
+// ---- Guardrail 15: tests/front/ filesystem access ratchet ----
+
+function testFsAccessCount(src) {
+  const noComments = stripComments(src);
+  const codeOnly = stripCommentsStrings(src);
+  const specRe = /['"](?:node:)?fs(?:\/promises)?['"]/g;
+  const callRe = /\b(?:createRequire|getBuiltinModule|readFileSync|readFile|readdirSync|readdir|existsSync|statSync|lstatSync|accessSync|openSync|createReadStream|cpSync|mkdtempSync|writeFileSync|rmSync)\b/g;
+  return [...noComments.matchAll(specRe)].length + [...codeOnly.matchAll(callRe)].length;
+}
+
+test('unit: testFsAccessCount detects all fs import forms, createRequire and fs calls while ignoring comments', () => {
+  const modFs = `'${'node:'}fs'`;
+  const modPromises = `'${'node:'}fs/promises'`;
+  const modBare = `'${'f'}s'`;
+  const reqFn = `create${'Require'}`;
+  const readFn = `read${'FileSync'}`;
+  const sample = [
+    `// import fs from ${modFs}; ${readFn}('x');`,
+    `/* await import(${modPromises}); */`,
+    `import fs from ${modFs};`,
+    `import * as fsp from ${modPromises};`,
+    `import ${modBare};`,
+    `const p = import(${modFs});`,
+    `const req = ${reqFn}(import.meta.url);`,
+    `req(${modBare}).${readFn}('x');`,
+  ].join('\n');
+  assert.equal(testFsAccessCount(sample), 7);
+});
+
+const FROZEN_TEST_FS_ACCESS = {
+  'tests/front/architecture.test.mjs': 8,
+  'tests/front/attachments/capsule-attachment.test.mjs': 3,
+  'tests/front/core/null-text.test.mjs': 5,
+  'tests/front/core/tool-catalog-propagation.test.mjs': 11,
+  'tests/front/decks/decks-screen-source.mjs': 3,
+  'tests/front/front-typecheck-config.test.mjs': 13,
+  'tests/front/helper-imports.test.mjs': 6,
+  'tests/front/i18n/language-and-catalogs.test.mjs': 12,
+  'tests/front/network/network-g5-golden.test.mjs': 5,
+  'tests/front/plans/subscription-models.test.mjs': 3,
+  'tests/front/shell/install-page.test.mjs': 7,
+  'tests/front/shell/lazy-screen-routes.test.mjs': 3,
+  'tests/front/shell/screens.test.mjs': 7,
+  'tests/front/shell/service-worker-shell-cache.test.mjs': 3,
+  'tests/front/shell/theme.test.mjs': 25,
+  'tests/front/typed-rows.test.mjs': 4,
+  'tests/front/wakeups/wakeup-scheduling-rules.test.mjs': 3,
+  'tests/front/web-contract.test.mjs': 7,
+};
+
+test('guardrail 15: tests/front/ files never read source text beyond the frozen fs-access table', () => {
+  assert.deepEqual(
+    Object.keys(FROZEN_TEST_FS_ACCESS),
+    [...Object.keys(FROZEN_TEST_FS_ACCESS)].sort(),
+    'FROZEN_TEST_FS_ACCESS keys must stay sorted',
+  );
+  const testFiles = [
+    ...walkWithExt(TEST_DIR, '.mjs'),
+    ...walkWithExt(TEST_DIR, '.js'),
+  ].sort();
+  const violations = [];
+  for (const f of testFiles) {
+    const rel = `tests/front/${f}`;
+    const count = testFsAccessCount(readText(path.join(TEST_DIR, f)));
+    const limit = FROZEN_TEST_FS_ACCESS[rel] ?? 0;
+    if (!withinFrozenCap(count, limit)) {
+      violations.push(`${rel}: ${count} > frozen ${limit}`);
+    }
+  }
+  assert.deepEqual(
+    violations,
+    [],
+    formatArchFailure(
+      violations.join('; '),
+      'front tests must test imported behavior rather than reading source files with node:fs',
+      'import the module under test and assert on its behavior instead of adding fs reads',
+      'AGENT_GUIDES/testing.md',
+    ),
+  );
+});
