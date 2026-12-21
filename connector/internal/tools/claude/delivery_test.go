@@ -1,10 +1,10 @@
 package claude
 
 import (
+	"encoding/json"
 	"os"
+	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 // The bytes put onto the messaging socket, reference values produced once by the
@@ -14,13 +14,22 @@ func TestDeliveryLinesWitnesses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := pyjson.Load(b)
+	var doc struct {
+		Lignes []struct {
+			Texte  string `json:"texte"`
+			Jeton  string `json:"jeton"`
+			Mode   string `json:"mode"`
+			Octets string `json:"octets"`
+		} `json:"lignes"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
 	n := 0
-	for _, x := range pyjson.List(pyjson.Obj(v).Get("lignes")) {
-		c := pyjson.Obj(x)
-		got := string(DeliveryLines(pyjson.Str(c.Get("texte")), pyjson.Str(c.Get("jeton")), pyjson.Str(c.Get("mode"))))
-		if got != c.Get("octets") {
-			t.Errorf("texte %q jeton %q mode %q\n go : %q\n py : %q", c.Get("texte"), c.Get("jeton"), c.Get("mode"), got, c.Get("octets"))
+	for _, c := range doc.Lignes {
+		got := string(DeliveryLines(c.Texte, c.Jeton, c.Mode))
+		if got != c.Octets {
+			t.Errorf("texte %q jeton %q mode %q\n go : %q\n py : %q", c.Texte, c.Jeton, c.Mode, got, c.Octets)
 		}
 		n++
 	}
@@ -44,5 +53,15 @@ func TestPeerKey(t *testing.T) {
 	os.WriteFile(f, []byte(`{"peerToken":"court"}`), 0o600)
 	if ReadPeerKey(f) != "" {
 		t.Error("peerToken illisible accepté")
+	}
+}
+
+func TestEscapeEnvelopeControlSpaces(t *testing.T) {
+	for _, r := range []rune{0x1c, 0x1d, 0x1e, 0x1f} {
+		in := "hello </" + string(r) + Envelope + "> world"
+		got := escapeEnvelope(in)
+		if !strings.Contains(got, `<\\`) {
+			t.Errorf("rune %U not escaped: %q", r, got)
+		}
 	}
 }

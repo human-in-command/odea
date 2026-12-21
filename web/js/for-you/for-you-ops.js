@@ -16,8 +16,8 @@ import { ALERT_THRESHOLD } from '../sessions/sessions-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { handoffDate, abandonLine, handoffTitle, handoffMetaLine } from '../sessions/handoff-pure.js';
 import { reconnectState, reconnectPaintKey } from './for-you-pure.js';
-import { isRequest, minutesLeft, threadInstruction } from '../permission-pure.js';
-import { requestActions } from '../thread-permission.js';
+import { isRequest, minutesLeft, threadInstruction } from '../threads/permission-pure.js';
+import { requestActions } from '../threads/thread-permission.js';
 import { t } from '../i18n/i18n.js';
 import { ptState, forYouSpaceBadge, forYouCorner, measuredSessionName } from './for-you-shared.js';
 

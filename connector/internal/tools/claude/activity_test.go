@@ -1,22 +1,22 @@
 package claude
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
-func entry(t *testing.T, j string) *pyjson.Object {
+func entry(t *testing.T, j string) *RegistryEntry {
 	t.Helper()
-	v, err := pyjson.Load([]byte(j))
-	if err != nil {
+	var e RegistryEntry
+	if err := json.Unmarshal([]byte(j), &e); err != nil {
 		t.Fatal(err)
 	}
-	return pyjson.Obj(v)
+	return &e
 }
 
 // shell is a turn, waiting is not one.

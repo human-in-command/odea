@@ -215,14 +215,14 @@ test('complete EN coverage of the 5 showcase screens (zero residual FR labels)',
     ['js/activity/activity.js', /' travaillent'/],
     ['js/sessions/auto-handoff.js', /text:\s*'Relais auto'/],
     ['js/for-you/for-you.js', /pill\('À trancher'|text:\s*'✦ conseillé'|text:\s*'Envoyer'|text:\s*'clore la question'/],
-    ['js/thread.js', /text:\s*'But du fil'|text:\s*'Réveils'|text:\s*'Détails & historique'|text:\s*'Raccourcis'/],
+    ['js/threads/thread.js', /text:\s*'But du fil'|text:\s*'Réveils'|text:\s*'Détails & historique'|text:\s*'Raccourcis'/],
     ['js/composer/composer.js', /text:\s*'Pour :'|text:\s*'Émojis'|text:\s*'tous'/],
     ['js/attachments/attachments.js', /text:\s*'Ajouter un fichier…'/],
     ['js/composer/sketch.js', /text:\s*'✏ Croquis'/],
     ['js/wakeups/wakeups-ui.js', /text:\s*'\+ Programmer'/],
     ['js/usage/usage.js', /text:\s*'rien consommé dans la fenêtre'|text:\s*'ouverte'|text:\s*USAGE_NOTE/],
-    ['js/network-scene.js', /text:\s*'Recadrer'|'contexte', h\('br'\), 'utilisé'/],
-    ['js/network.js', /text:\s*'maintenant'/],
+    ['js/network/network-scene.js', /text:\s*'Recadrer'|'contexte', h\('br'\), 'utilisé'/],
+    ['js/network/network.js', /text:\s*'maintenant'/],
   ];
   for (const [rel, rx] of verifs) {
     const src = readFileSync(STATIC + rel, 'utf8');
@@ -231,7 +231,7 @@ test('complete EN coverage of the 5 showcase screens (zero residual FR labels)',
 });
 
 test('review deck default choice labels localize in FR and EN while preserving custom labels', async () => {
-  const D = await import(STATIC + 'js/decks-pure.js');
+  const D = await import(STATIC + 'js/decks/decks-pure.js');
   const enServerChoices = [
     { key: 'kept', label: 'Retained', resume: false },
     { key: 'to_redo', label: 'To redo', resume: true },

@@ -129,7 +129,7 @@ func TestSrvAnyBatch1WireParity(t *testing.T) {
 			t.Fatalf("got %s, want %s", gotRej, wantRej)
 		}
 
-		gotWork, err := json.Marshal(workingThreadStateJSON{
+		gotWork, err := json.Marshal(httpx.WorkingThreadStateJSON{
 			HasWorkingAgent: true, Direct: false, Via: httpx.PtrOf("sub"), WorkingAgents: []string{"a@m1"},
 			HasBackgroundJob: false, BackgroundJobAgents: []string{},
 		})

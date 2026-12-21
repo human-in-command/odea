@@ -32,7 +32,7 @@ type detailParticipantsBuilder struct {
 type detailSessionFields struct {
 	code, role     *string
 	endedAt        *string
-	capabilities   *sessionCapabilitiesSummaryJSON
+	capabilities   *httpx.SessionCapabilitiesSummaryJSON
 	metrics        httpx.SessionMetricsView
 	model, effort  *string
 	level          *string
@@ -281,7 +281,7 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 	_, hibernated := b.hibernatedBySession[*p.SessionID]
 	si, ok := b.sessMap[*p.SessionID]
 	if !ok {
-		summary := parseSessionCapabilitiesSummary(nil, false)
+		summary := httpx.ParseSessionCapabilitiesSummary(nil, false)
 		f.capabilities = &summary
 		f.warningCode = httpx.SessionWarningCodePtr(domain.SessionWarningInput{
 			Owned:      true,
@@ -341,9 +341,9 @@ func (b *detailParticipantsBuilder) sessionFields(p domain.ThreadParticipant, id
 		for _, k := range httpx.DefaultSessionCapabilityKeys {
 			noMap[k] = "session has ended"
 		}
-		f.capabilities = &sessionCapabilitiesSummaryJSON{No: noMap, Yes: []string{}}
+		f.capabilities = &httpx.SessionCapabilitiesSummaryJSON{No: noMap, Yes: []string{}}
 	} else {
-		summary := parseSessionCapabilitiesSummary(si.Caps, hasDeliverer)
+		summary := httpx.ParseSessionCapabilitiesSummary(si.Caps, hasDeliverer)
 		f.capabilities = &summary
 	}
 	f.warningCode = httpx.SessionWarningCodePtr(domain.SessionWarningInput{

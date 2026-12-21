@@ -5,14 +5,14 @@ import (
 	"fmt"
 	"time"
 
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.SessionUIListRepository = (*SessionRepo)(nil)
+var _ sessionports.SessionUIListRepository = (*SessionRepo)(nil)
 
 // ListUISessions returns active and recently ended (or hibernated) sessions
 // owned by ownerUserID ordered by open status then session ID.
-func (r *SessionRepo) ListUISessions(ctx context.Context, ownerUserID int64) ([]ports.UISessionListRow, error) {
+func (r *SessionRepo) ListUISessions(ctx context.Context, ownerUserID int64) ([]sessionports.UISessionListRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, uiSessionsListQuery(), ownerUserID)
 	if err != nil {
@@ -20,9 +20,9 @@ func (r *SessionRepo) ListUISessions(ctx context.Context, ownerUserID int64) ([]
 	}
 	defer rows.Close()
 
-	var out []ports.UISessionListRow
+	var out []sessionports.UISessionListRow
 	for rows.Next() {
-		var sr ports.UISessionListRow
+		var sr sessionports.UISessionListRow
 		if err := rows.Scan(
 			&sr.ID, &sr.AgentID, &sr.MachineID, &sr.InstallationID,
 			&sr.RepositoryID, &sr.RepoRemote, &sr.RepoRoot, &sr.AgentRepo,
@@ -47,7 +47,7 @@ func (r *SessionRepo) ListUISessions(ctx context.Context, ownerUserID int64) ([]
 }
 
 // ListAgentThreadParticipations returns thread participations for the given agentIDs.
-func (r *SessionRepo) ListAgentThreadParticipations(ctx context.Context, agentIDs []int64) ([]ports.AgentThreadParticipationRow, error) {
+func (r *SessionRepo) ListAgentThreadParticipations(ctx context.Context, agentIDs []int64) ([]sessionports.AgentThreadParticipationRow, error) {
 	if len(agentIDs) == 0 {
 		return nil, nil
 	}
@@ -64,9 +64,9 @@ func (r *SessionRepo) ListAgentThreadParticipations(ctx context.Context, agentID
 	}
 	defer rows.Close()
 
-	var out []ports.AgentThreadParticipationRow
+	var out []sessionports.AgentThreadParticipationRow
 	for rows.Next() {
-		var row ports.AgentThreadParticipationRow
+		var row sessionports.AgentThreadParticipationRow
 		if err := rows.Scan(&row.AgentID, &row.ThreadID, &row.Subject, &row.State, &row.SessionID); err != nil {
 			return nil, fmt.Errorf("scan agent thread participation: %w", err)
 		}
@@ -113,7 +113,7 @@ func (r *SessionRepo) ListUISessionLastMessages(ctx context.Context, sessionIDs 
 // ListUISessionActions returns unfinished actions targeting sessionIDs ordered
 // newest first, plus any spawn actions targeting legacySpawnSessionIDs (for
 // legacy sessions where sessions.spawn_action_id is NULL).
-func (r *SessionRepo) ListUISessionActions(ctx context.Context, sessionIDs, legacySpawnSessionIDs []int64) ([]ports.SessionOpenActionRow, error) {
+func (r *SessionRepo) ListUISessionActions(ctx context.Context, sessionIDs, legacySpawnSessionIDs []int64) ([]sessionports.SessionOpenActionRow, error) {
 	if len(sessionIDs) == 0 && len(legacySpawnSessionIDs) == 0 {
 		return nil, nil
 	}
@@ -142,9 +142,9 @@ func (r *SessionRepo) ListUISessionActions(ctx context.Context, sessionIDs, lega
 	}
 	defer rows.Close()
 
-	var out []ports.SessionOpenActionRow
+	var out []sessionports.SessionOpenActionRow
 	for rows.Next() {
-		var row ports.SessionOpenActionRow
+		var row sessionports.SessionOpenActionRow
 		if err := rows.Scan(&row.TargetSessionID, &row.ID, &row.Type, &row.State, &row.Parameters, &row.RequestedAt, &row.IsFinished); err != nil {
 			return nil, fmt.Errorf("scan ui session action: %w", err)
 		}
@@ -157,7 +157,7 @@ func (r *SessionRepo) ListUISessionActions(ctx context.Context, sessionIDs, lega
 }
 
 // ListSessionTakeoverSources returns handoff predecessor metadata for successor sessionIDs.
-func (r *SessionRepo) ListSessionTakeoverSources(ctx context.Context, sessionIDs []int64) ([]ports.SessionTakeoverRow, error) {
+func (r *SessionRepo) ListSessionTakeoverSources(ctx context.Context, sessionIDs []int64) ([]sessionports.SessionTakeoverRow, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
@@ -174,9 +174,9 @@ func (r *SessionRepo) ListSessionTakeoverSources(ctx context.Context, sessionIDs
 	}
 	defer rows.Close()
 
-	var out []ports.SessionTakeoverRow
+	var out []sessionports.SessionTakeoverRow
 	for rows.Next() {
-		var row ports.SessionTakeoverRow
+		var row sessionports.SessionTakeoverRow
 		if err := rows.Scan(&row.SuccessorSessionID, &row.PrevID, &row.PrevCode, &row.PrevName); err != nil {
 			return nil, fmt.Errorf("scan session takeover source: %w", err)
 		}
@@ -190,7 +190,7 @@ func (r *SessionRepo) ListSessionTakeoverSources(ctx context.Context, sessionIDs
 
 // ListUIInstallations returns installation capabilities and linked account
 // providers for machineIDs in deterministic ID order.
-func (r *SessionRepo) ListUIInstallations(ctx context.Context, machineIDs []int64) ([]ports.UIInstallationRow, error) {
+func (r *SessionRepo) ListUIInstallations(ctx context.Context, machineIDs []int64) ([]sessionports.UIInstallationRow, error) {
 	if len(machineIDs) == 0 {
 		return nil, nil
 	}
@@ -207,9 +207,9 @@ func (r *SessionRepo) ListUIInstallations(ctx context.Context, machineIDs []int6
 	}
 	defer rows.Close()
 
-	var out []ports.UIInstallationRow
+	var out []sessionports.UIInstallationRow
 	for rows.Next() {
-		var row ports.UIInstallationRow
+		var row sessionports.UIInstallationRow
 		if err := rows.Scan(&row.ID, &row.MachineID, &row.Tool, &row.Capabilities, &row.AccountProvider); err != nil {
 			return nil, fmt.Errorf("scan ui installation: %w", err)
 		}

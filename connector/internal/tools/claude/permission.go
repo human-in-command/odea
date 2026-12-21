@@ -10,11 +10,11 @@
 package claude
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // containers: the tools that stay without a result as long as their work lasts
@@ -31,19 +31,33 @@ var readableFields = map[string]string{
 // CallDescription: what a tool call would do, in one readable line — the
 // command of a Bash, the file of an Edit, the URL of a WebFetch, otherwise the
 // input as compact JSON.
-func CallDescription(tool string, entry *pyjson.Object) string {
-	if entry == nil {
+func CallDescription(tool string, entry json.RawMessage) string {
+	var fields map[string]json.RawMessage
+	if !unmarshalObject(entry, &fields) || len(fields) == 0 {
 		return ""
 	}
 	if k, ok := readableFields[tool]; ok {
-		if v, ok := entry.Get(k).(string); ok && strings.TrimSpace(v) != "" {
+		if v, ok := rawString(fields[k]); ok && strings.TrimSpace(v) != "" {
 			return strings.TrimSpace(v)
 		}
 	}
-	if entry.Len() == 0 {
+	var target any = entry
+	if v, ok := decodeAnyWithNumbers(entry); ok {
+		target = v
+	}
+	s, err := compactJSON(target)
+	if err != nil {
 		return ""
 	}
-	return pyjson.Dumps(entry, -1)
+	return s
+}
+
+type transcriptContentItem struct {
+	Type      flexString      `json:"type"`
+	ID        flexString      `json:"id"`
+	Name      flexString      `json:"name"`
+	Input     json.RawMessage `json:"input"`
+	ToolUseID flexString      `json:"tool_use_id"`
 }
 
 // TranscriptPermission: (tool, description) of the last tool call of the main
@@ -52,7 +66,7 @@ func CallDescription(tool string, entry *pyjson.Object) string {
 func TranscriptPermission(text string) (tool, description string, ok bool) {
 	type call struct {
 		id, name string
-		entry    *pyjson.Object
+		entry    json.RawMessage
 	}
 	var calls []call
 	answered := map[string]bool{}
@@ -60,24 +74,30 @@ func TranscriptPermission(text string) (tool, description string, ok bool) {
 		if !strings.Contains(l, `"tool_use"`) && !strings.Contains(l, `"tool_result"`) {
 			continue
 		}
-		v, err := pyjson.Load([]byte(strings.TrimRight(l, "\r")))
-		if err != nil {
+		var d transcriptLine
+		if !unmarshalObject([]byte(strings.TrimRight(l, "\r")), &d) {
 			continue // the first line of a file tail is often cut
 		}
-		d := pyjson.Obj(v)
-		if d == nil || pyjson.Truthy(d.Get("isSidechain")) {
+		if bool(d.IsSidechain) {
 			continue
 		}
-		t, _ := d.Get("type").(string)
-		for _, x := range pyjson.List(pyjson.Obj(d.Get("message")).Get("content")) {
-			xo := pyjson.Obj(x)
-			switch xt, _ := xo.Get("type").(string); {
-			case t == "assistant" && xt == "tool_use":
-				id, _ := xo.Get("id").(string)
-				name, _ := xo.Get("name").(string)
-				calls = append(calls, call{id, name, pyjson.Obj(xo.Get("input"))})
-			case xt == "tool_result":
-				if id, _ := xo.Get("tool_use_id").(string); id != "" {
+		var m transcriptMessage
+		if !unmarshalObject(d.Message, &m) {
+			continue
+		}
+		t := string(d.Type)
+		for _, rawItem := range unmarshalArray(m.Content) {
+			var xo transcriptContentItem
+			if !unmarshalObject(rawItem, &xo) {
+				continue
+			}
+			switch string(xo.Type) {
+			case "tool_use":
+				if t == "assistant" {
+					calls = append(calls, call{string(xo.ID), string(xo.Name), xo.Input})
+				}
+			case "tool_result":
+				if id := string(xo.ToolUseID); id != "" {
 					answered[id] = true
 				}
 			}

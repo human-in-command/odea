@@ -84,26 +84,26 @@ func (threadDetailUserPresence) isThreadDetailPresence() {}
 // an agent with a display name), account_label, provider and tool_account_id
 // for an own session, and user_id and the last message fields for a human.
 type threadDetailParticipantResponse struct {
-	AccountLabel      string                          `json:"account_label,omitempty"`
-	Activity          *httpx.SessionActivityView      `json:"activity"`
-	AddedBy           *string                         `json:"added_by"`
-	AgentType         string                          `json:"agent_type"`
-	Answer            *httpx.SessionAnswerView        `json:"answer"`
-	Capabilities      *sessionCapabilitiesSummaryJSON `json:"capabilities"`
-	DisplayName       *string                         `json:"display_name,omitempty"`
-	Effort            *string                         `json:"effort"`
-	External          bool                            `json:"external,omitempty"`
-	Handle            *string                         `json:"handle"`
-	Handoff           *threadHandoffResponse          `json:"handoff"`
-	Hibernated        bool                            `json:"hibernated"`
-	InTurn            *bool                           `json:"in_turn"`
-	IsMine            bool                            `json:"is_mine"`
-	JoinedAt          string                          `json:"joined_at"`
-	LastMessageAt     *string                         `json:"last_message_at,omitempty"`
-	LastMessageSinceS *int64                          `json:"last_message_since_s,omitempty"`
-	Launch            *string                         `json:"launch"`
-	Level             *domain.CognitiveLevel          `json:"level"`
-	Machine           *string                         `json:"machine"`
+	AccountLabel      string                                `json:"account_label,omitempty"`
+	Activity          *httpx.SessionActivityView            `json:"activity"`
+	AddedBy           *string                               `json:"added_by"`
+	AgentType         string                                `json:"agent_type"`
+	Answer            *httpx.SessionAnswerView              `json:"answer"`
+	Capabilities      *httpx.SessionCapabilitiesSummaryJSON `json:"capabilities"`
+	DisplayName       *string                               `json:"display_name,omitempty"`
+	Effort            *string                               `json:"effort"`
+	External          bool                                  `json:"external,omitempty"`
+	Handle            *string                               `json:"handle"`
+	Handoff           *threadHandoffResponse                `json:"handoff"`
+	Hibernated        bool                                  `json:"hibernated"`
+	InTurn            *bool                                 `json:"in_turn"`
+	IsMine            bool                                  `json:"is_mine"`
+	JoinedAt          string                                `json:"joined_at"`
+	LastMessageAt     *string                               `json:"last_message_at,omitempty"`
+	LastMessageSinceS *int64                                `json:"last_message_since_s,omitempty"`
+	Launch            *string                               `json:"launch"`
+	Level             *domain.CognitiveLevel                `json:"level"`
+	Machine           *string                               `json:"machine"`
 	// null: nil when the participant has no active session.
 	Metrics          httpx.SessionMetricsView `json:"metrics"`
 	Model            *string                  `json:"model"`

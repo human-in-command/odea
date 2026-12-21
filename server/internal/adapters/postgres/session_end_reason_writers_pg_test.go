@@ -11,6 +11,7 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/app"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -117,7 +118,21 @@ func TestDeleteObservedEndAndEndSleepingSessionPG(t *testing.T) {
 	sessRepo := postgres.NewSessionRepo(pool)
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	machRepo := postgres.NewMachineRepo(pool)
-	sessSvc := app.NewSessionService(txMgr, sessRepo, nil, fixedClock{now: now}, "test")
+	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
+		Lifecycle:    sessRepo,
+		Queries:      sessRepo,
+		News:         sessRepo,
+		Welcome:      sessRepo,
+		Activity:     sessRepo,
+		Capabilities: sessRepo,
+		Pulse:        sessRepo,
+		Support:      sessRepo,
+		UIList:       sessRepo,
+		Usage:        sessRepo,
+		UsageBatch:   sessRepo,
+		AdminMeta:    sessRepo,
+		ThreadZDR:    sessRepo,
+	}, nil, fixedClock{now: now}, "test")
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, nil, nil, fixedClock{now: now})
 	actor := domain.Actor{Kind: domain.ActorMachine, UserID: userID, MachineID: machineID, MachineName: "del-m"}
 

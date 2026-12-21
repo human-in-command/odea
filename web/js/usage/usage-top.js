@@ -6,7 +6,8 @@
  */
 // @ts-check
 
-/** @typedef {import('../../../tests/front/types/api.generated.js').UiUsageResponse} UiUsageResponse */
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {Reply<'GET /api/v3/ui/usage'>} UiUsageResponse */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary} Apiv3UsageSubscriptionsSummary */
 
 import { clear, h } from '../core/core.js';

@@ -27,6 +27,7 @@ import (
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/testpg"
 )
@@ -825,7 +826,21 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		RepoApprovals: machineRepo,
 		AdminDetails:  machineRepo,
 	})
-	sessionSvc := app.NewSessionService(txMgr, sessionRepo, ephemeral, clk, "test-migrate")
+	sessionSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
+		Lifecycle:    sessionRepo,
+		Queries:      sessionRepo,
+		News:         sessionRepo,
+		Welcome:      sessionRepo,
+		Activity:     sessionRepo,
+		Capabilities: sessionRepo,
+		Pulse:        sessionRepo,
+		Support:      sessionRepo,
+		UIList:       sessionRepo,
+		Usage:        sessionRepo,
+		UsageBatch:   sessionRepo,
+		AdminMeta:    sessionRepo,
+		ThreadZDR:    sessionRepo,
+	}, ephemeral, clk, "test-migrate")
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, ring)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)

@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"sync"
@@ -13,6 +12,8 @@ import (
 	incidentshttp "odea/server/internal/adapters/httpapi/incidents"
 	machineshttp "odea/server/internal/adapters/httpapi/machines"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
+	sessionhttp "odea/server/internal/adapters/httpapi/session"
+	"odea/server/internal/app"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -33,7 +34,6 @@ type Router struct {
 	healthWriteAt     time.Time
 	healthWriteOK     bool
 	healthWriteErr    string
-	usageSpacesFn     func(context.Context, int64, []int64) map[int64]domain.SpaceSet
 }
 
 // NewRouter constructs the /api/v3/ HTTP handler with its middleware chain.
@@ -173,20 +173,40 @@ func (rt *Router) registerRoutes() {
 		HasOrchestration:   rt.deps.Orchestration != nil,
 	})
 
-	// Capabilities
-	rt.mux.HandleFunc("GET /api/v3/capabilities", rt.handleCapabilities)
-
-	// Sessions and welcome sheet
-	rt.mux.HandleFunc("POST /api/v3/sessions", rt.handleDeclareSession)
-	rt.mux.HandleFunc("GET /api/v3/sessions", rt.handleListSessions)
-	rt.mux.HandleFunc("GET /api/v3/sessions/me", rt.handleGetSessionMe)
-	rt.mux.HandleFunc("GET /api/v3/sessions/{session_id}", rt.handleGetSession)
-	rt.mux.HandleFunc("GET /api/v3/sessions/{session_id}/capabilities", rt.handleGetSessionCapabilities)
-	rt.mux.HandleFunc("PATCH /api/v3/sessions/{session_id}", rt.handlePatchSession)
-	rt.mux.HandleFunc("DELETE /api/v3/sessions/{session_id}", rt.handleDeleteSession)
-	rt.mux.HandleFunc("GET /api/v3/sessions/{session_id}/welcome", rt.handleSessionWelcome)
-	rt.mux.HandleFunc("GET /api/v3/connector/sessions", rt.handleListConnectorSessions)
-	rt.mux.HandleFunc("GET /api/v3/ui/sessions", rt.handleUIListSessionsParity)
+	var filterReadable func(ctx context.Context, actor domain.Actor, minID int64, threadIDs []int64) (map[int64]bool, error)
+	if rt.deps.Content != nil {
+		filterReadable = rt.deps.Content.FilterReadableThreadIDs
+	}
+	var listSessionProjectRows func(ctx context.Context, sessionIDs []int64) ([]ports.SessionProjectRow, error)
+	if rt.deps.UI != nil {
+		listSessionProjectRows = rt.deps.UI.ListSessionProjectRows
+	}
+	var getOwnerCreditStates func(ctx context.Context, ownerUserID int64, inputs []ports.DeliverySessionCreditInput, instProvByMachineTool map[int64]map[string]string) (map[int64]domain.DeliverySessionState, error)
+	if rt.deps.Orchestration != nil {
+		getOwnerCreditStates = rt.deps.Orchestration.GetOwnerCreditAndSuspensionStates
+	}
+	sessionhttp.Register(rt.mux, sessionhttp.Deps{
+		Clock:                             rt.deps.Clock,
+		Logger:                            rt.deps.Logger,
+		DBReady:                           rt.deps.DBReady,
+		Ephemeral:                         rt.deps.Ephemeral,
+		EventBus:                          rt.deps.EventBus,
+		HasOrchestration:                  rt.deps.Orchestration != nil,
+		Sessions:                          rt.deps.Sessions,
+		Reads:                             rt.reads(),
+		PublishSessionTeamUIEventAsync:    rt.publishSessionTeamUIEventAsync,
+		LaunchInstruction:                 rt.launchInstruction,
+		ResolveSessionPathID:              rt.resolveSessionPathID,
+		LoadProjectIndex:                  rt.loadProjectIndex,
+		LoadSessionSpaces:                 rt.loadSessionSpaces,
+		ListSessionProjectRows:            listSessionProjectRows,
+		FilterReadableThreadIDs:           filterReadable,
+		CanSpawnToolOnMachine:             rt.canSpawnToolOnMachine,
+		VisibleWorkingThreads:             rt.visibleWorkingThreadsJSON,
+		BuildAutoHandoffPayload:           rt.buildAutoHandoffPayload,
+		GetOwnerCreditAndSuspensionStates: getOwnerCreditStates,
+		PulseForeignSessionsVisible:       rt.pulseForeignSessionsVisible,
+	})
 
 	authhttp.Register(rt.mux, authhttp.Deps{
 		Version:           rt.deps.Version,
@@ -341,42 +361,19 @@ func (rt *Router) handleAPIHealth(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (rt *Router) canSpawnToolOnMachine(ctx context.Context, ownerUserID int64) func(machineID int64, agentType string) bool {
+	if rt.deps.Orchestration == nil {
+		return func(int64, string) bool { return false }
+	}
+	spawnableByMachine, sErr := rt.deps.Orchestration.SpawnableInstallationsByOwner(ctx, ownerUserID)
+	if sErr != nil && rt.deps.Logger != nil {
+		rt.deps.Logger.ErrorContext(ctx, "load spawnable installations for candidates failed", "error", sErr, "user_id", ownerUserID)
+	}
+	return func(machineID int64, agentType string) bool {
+		return app.CanSpawnToolOnMachine(agentType, spawnableByMachine[machineID])
+	}
+}
+
 func (rt *Router) handleAPINotFound(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteAPINotFound(w, r, rt.deps.Logger)
-}
-
-func sessionToJSON(s domain.SessionDetail) apiv3.Session {
-	out := apiv3.Session{
-		ID:            s.ID,
-		SessionID:     s.ID,
-		Code:          s.Code,
-		Handle:        s.Handle(),
-		Name:          s.AgentName,
-		AgentType:     s.AgentType,
-		Adapter:       s.Adapter,
-		SessionKey:    httpx.NullableStrPtr(s.SessionKey),
-		PID:           s.PID,
-		Machine:       s.MachineName,
-		Repo:          s.Repo,
-		Role:          s.Role,
-		WakeMode:      s.WakeMode,
-		RelaunchState: apiv3.RelaunchState(s.RelaunchState),
-		StartedAt:     s.StartedAt.UTC().Format(time.RFC3339Nano),
-		LastSeenAt:    s.LastSeenAt.UTC().Format(time.RFC3339Nano),
-	}
-	if domain.HasJSONValue(s.TaskContract) {
-		var parsed any
-		if json.Unmarshal(s.TaskContract, &parsed) == nil && parsed != nil {
-			out.TaskContract = json.RawMessage(s.TaskContract)
-		}
-	}
-	return out
-}
-
-func sessionsToJSON(list []domain.SessionDetail) []apiv3.Session {
-	out := make([]apiv3.Session, 0, len(list))
-	for _, s := range list {
-		out = append(out, sessionToJSON(s))
-	}
-	return out
 }

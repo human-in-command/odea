@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 // Approval of a directory at spawn time. Throwaway HOME and configuration
@@ -265,7 +264,7 @@ func TestApprovalRefusedLossyOrUnreadable(t *testing.T) {
 // types.
 func TestSameContents(t *testing.T) {
 	load := func(s string) any {
-		v, err := pyjson.Load([]byte(s))
+		v, err := parseOrderedJSON([]byte(s))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -276,7 +275,7 @@ func TestSameContents(t *testing.T) {
 		{`{}`, "{ \n}"},
 	}
 	for _, p := range equalOnes {
-		if !sameContents(load(p[0]), load(p[1])) {
+		if !sameOrderedContents(load(p[0]), load(p[1])) {
 			t.Errorf("devraient être égaux : %s / %s", p[0], p[1])
 		}
 	}
@@ -291,7 +290,7 @@ func TestSameContents(t *testing.T) {
 		{`{"a": {}}`, `{"a": []}`},
 	}
 	for _, p := range different {
-		if sameContents(load(p[0]), load(p[1])) {
+		if sameOrderedContents(load(p[0]), load(p[1])) {
 			t.Errorf("devraient différer : %s / %s", p[0], p[1])
 		}
 	}

@@ -157,7 +157,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(txMgr, sessRepo, ephem, clk, "test-sec-seal")
+	sessSvc := newTestSessionService(txMgr, sessRepo, ephem, clk, "test-sec-seal")
 	projSvc := newTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := app.NewUIService(uiRepo, clk, "test-sec-seal")
 

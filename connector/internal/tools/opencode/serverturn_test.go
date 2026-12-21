@@ -65,13 +65,12 @@ func TestServerLogsReachTheErrorOutput(t *testing.T) {
 
 func TestPromptBody(t *testing.T) {
 	t.Parallel()
-	var b map[string]any
+	var b promptPayload
 	if err := json.Unmarshal(promptBody("msg_odea_1-2", "hi", "openrouter/x/y", "high"), &b); err != nil {
 		t.Fatal(err)
 	}
-	m, _ := b["model"].(map[string]any)
-	if b["messageID"] != "msg_odea_1-2" || m["providerID"] != "openrouter" || m["modelID"] != "x/y" || b["variant"] != "high" {
-		t.Fatalf("%v", b)
+	if b.MessageID != "msg_odea_1-2" || b.Model == nil || b.Model.ProviderID != "openrouter" || b.Model.ModelID != "x/y" || b.Variant != "high" {
+		t.Fatalf("%+v", b)
 	}
 }
 

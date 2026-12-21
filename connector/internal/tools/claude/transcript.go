@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 type reading struct {
@@ -35,6 +34,26 @@ type usage struct {
 	at    string // when the value was taken (ISO)
 }
 
+type transcriptLine struct {
+	Type           flexString      `json:"type"`
+	IsSidechain    flexBool        `json:"isSidechain"`
+	Timestamp      flexString      `json:"timestamp"`
+	PermissionMode flexString      `json:"permissionMode"`
+	Message        json.RawMessage `json:"message"`
+}
+
+type transcriptMessage struct {
+	Model   json.RawMessage `json:"model"`
+	Usage   json.RawMessage `json:"usage"`
+	Content json.RawMessage `json:"content"`
+}
+
+type transcriptUsage struct {
+	InputTokens              json.RawMessage `json:"input_tokens"`
+	CacheReadInputTokens     json.RawMessage `json:"cache_read_input_tokens"`
+	CacheCreationInputTokens json.RawMessage `json:"cache_creation_input_tokens"`
+}
+
 // TranscriptUsage follows `usage_du_transcript`: (model, context, date) of
 // the LAST assistant message of a transcript tail; ok false otherwise.
 func TranscriptUsage(text string) (string, int64, string, bool) {
@@ -44,28 +63,36 @@ func TranscriptUsage(text string) (string, int64, string, bool) {
 		if !strings.Contains(l, `"assistant"`) || !strings.Contains(l, `"usage"`) {
 			continue
 		}
-		v, err := pyjson.Load([]byte(l))
-		if err != nil {
+		var d transcriptLine
+		if json.Unmarshal([]byte(l), &d) != nil {
 			continue
 		}
-		d := pyjson.Obj(v)
-		if t, _ := d.Get("type").(string); d == nil || t != "assistant" || pyjson.Truthy(d.Get("isSidechain")) {
+		if d.Type != "assistant" || bool(d.IsSidechain) {
 			continue
 		}
-		m := pyjson.Obj(d.Get("message"))
-		u := pyjson.Obj(m.Get("usage"))
-		model, ok := m.Get("model").(string)
-		if !ok || strings.HasPrefix(model, "<") || u.Len() == 0 {
+		var m transcriptMessage
+		if !unmarshalObject(d.Message, &m) {
+			continue
+		}
+		model, ok := rawString(m.Model)
+		if !ok || strings.HasPrefix(model, "<") {
+			continue
+		}
+		var uMap map[string]json.RawMessage
+		if !unmarshalObject(m.Usage, &uMap) || len(uMap) == 0 {
+			continue
+		}
+		var u transcriptUsage
+		if !unmarshalObject(m.Usage, &u) {
 			continue
 		}
 		var total int64
 		good := true
-		for _, k := range []string{"input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"} {
-			x := u.Get(k)
-			if !pyjson.Truthy(x) {
+		for _, x := range []json.RawMessage{u.InputTokens, u.CacheReadInputTokens, u.CacheCreationInputTokens} {
+			if !rawTruthy(x) {
 				continue
 			}
-			n, ok := pyInt(x)
+			n, ok := rawInt64(x)
 			if !ok {
 				good = false
 				break
@@ -77,56 +104,9 @@ func TranscriptUsage(text string) (string, int64, string, bool) {
 		}
 		// the value is that of THIS message — its timestamp is its own (after a
 		// compaction, it is what dates the figure).
-		at, _ := d.Get("timestamp").(string)
-		return model, total, at, true
+		return model, total, string(d.Timestamp), true
 	}
 	return "", 0, "", false
-}
-
-// pyInt: `int(v)` on a JSON value (integer, truncated float, text).
-func pyInt(v any) (int64, bool) {
-	switch x := v.(type) {
-	case bool:
-		if x {
-			return 1, true
-		}
-		return 0, true
-	case json.Number:
-		if n, err := strconv.ParseInt(string(x), 10, 64); err == nil {
-			return n, true
-		}
-		if f, err := x.Float64(); err == nil {
-			return int64(f), true
-		}
-	case string:
-		if n, err := strconv.ParseInt(strings.TrimSpace(x), 10, 64); err == nil {
-			return n, true
-		}
-	}
-	return 0, false
-}
-
-// pyIntValue: like pyInt, narrowed to platform int via strconv.Atoi.
-func pyIntValue(v any) (int, bool) {
-	switch x := v.(type) {
-	case bool:
-		if x {
-			return 1, true
-		}
-		return 0, true
-	case json.Number:
-		if n, err := strconv.Atoi(string(x)); err == nil {
-			return n, true
-		}
-		if f, err := x.Float64(); err == nil {
-			return int(f), true
-		}
-	case string:
-		if n, err := strconv.Atoi(strings.TrimSpace(x)); err == nil {
-			return n, true
-		}
-	}
-	return 0, false
 }
 
 // RegistryInTurn follows `en_tour_du_registre`: busy → true; idle, waiting
@@ -134,9 +114,11 @@ func pyIntValue(v any) (int, bool) {
 // Code also writes `shell` and `waiting`. `shell` is not a turn — the turn is
 // over, a job runs in the background (a foreground command leaves `busy`,
 // checked).
-func RegistryInTurn(e *pyjson.Object) (bool, bool) {
-	st, _ := e.Get("status").(string)
-	switch st {
+func RegistryInTurn(e *RegistryEntry) (bool, bool) {
+	if e == nil {
+		return false, false
+	}
+	switch string(e.Status) {
 	case "busy":
 		return true, true
 	case "idle", "waiting", "shell":
@@ -154,17 +136,19 @@ var waitingRe = regexp.MustCompile(`^[a-z][a-z ]{0,38}[a-z]$`)
 // ("tour"), shell → inactive ("job de fond": turn over, a job runs in the
 // background), waiting → waiting (its `waitingFor` if it is a plain label), idle
 // → inactive; otherwise unknown. Since: `statusUpdatedAt`, in milliseconds.
-func RegistryActivity(e *pyjson.Object) (contract.Activity, bool) {
-	st, _ := e.Get("status").(string)
+func RegistryActivity(e *RegistryEntry) (contract.Activity, bool) {
+	if e == nil {
+		return contract.Activity{}, false
+	}
 	var a contract.Activity
-	switch st {
+	switch string(e.Status) {
 	case "busy":
 		a = contract.Activity{State: contract.ActivityWorking, Detail: "tour"}
 	case "shell":
 		a = contract.Activity{State: contract.ActivityIdle, Detail: "job de fond"}
 	case "waiting":
 		a = contract.Activity{State: contract.ActivityWaiting}
-		if w, _ := e.Get("waitingFor").(string); waitingRe.MatchString(w) {
+		if w := string(e.WaitingFor); waitingRe.MatchString(w) {
 			a.Detail = w
 		}
 	case "idle":
@@ -172,7 +156,7 @@ func RegistryActivity(e *pyjson.Object) (contract.Activity, bool) {
 	default:
 		return contract.Activity{}, false
 	}
-	if ms, ok := pyInt(e.Get("statusUpdatedAt")); ok && ms > 0 {
+	if ms, ok := rawInt64(e.StatusUpdatedAt); ok && ms > 0 {
 		a.Since = ISODate(time.UnixMilli(ms))
 	}
 	return a, true
@@ -205,17 +189,31 @@ func placedHook(root, evt string, re *regexp.Regexp) bool {
 	if err != nil {
 		return false
 	}
-	v, err := pyjson.Load(b)
-	if err != nil {
+	var top struct {
+		Hooks json.RawMessage `json:"hooks"`
+	}
+	if !unmarshalObject(b, &top) {
 		return false
 	}
-	for _, g := range pyjson.List(pyjson.Obj(pyjson.Obj(v).Get("hooks")).Get(evt)) {
-		for _, h := range pyjson.List(pyjson.Obj(g).Get("hooks")) {
-			cmd, ok := pyjson.Obj(h).Get("command").(string)
-			if !ok {
+	var events map[string]json.RawMessage
+	if !unmarshalObject(top.Hooks, &events) {
+		return false
+	}
+	for _, rawGroup := range unmarshalArray(events[evt]) {
+		var grp struct {
+			Hooks json.RawMessage `json:"hooks"`
+		}
+		if !unmarshalObject(rawGroup, &grp) {
+			continue
+		}
+		for _, rawItem := range unmarshalArray(grp.Hooks) {
+			var item struct {
+				Command flexString `json:"command"`
+			}
+			if !unmarshalObject(rawItem, &item) {
 				continue
 			}
-			if re.MatchString(cmd) {
+			if item.Command != "" && re.MatchString(string(item.Command)) {
 				return true
 			}
 		}
@@ -223,21 +221,30 @@ func placedHook(root, evt string, re *regexp.Regexp) bool {
 	return false
 }
 
+type projectTrust struct {
+	HasTrustDialogAccepted strictBool `json:"hasTrustDialogAccepted"`
+}
+
 // Projects follows `projets`: `~/.claude.json` `projects` key, only READ.
-func Projects(path string) *pyjson.Object {
+func Projects(path string) map[string]projectTrust {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return pyjson.New()
+		return nil
 	}
-	v, err := pyjson.Load(b)
-	if err != nil {
-		return pyjson.New()
+	var f struct {
+		Projects map[string]json.RawMessage `json:"projects"`
 	}
-	p := pyjson.Obj(pyjson.Obj(v).Get("projects"))
-	if p == nil {
-		return pyjson.New()
+	if !unmarshalObject(b, &f) || len(f.Projects) == 0 {
+		return nil
 	}
-	return p
+	out := make(map[string]projectTrust, len(f.Projects))
+	for k, raw := range f.Projects {
+		var t projectTrust
+		if unmarshalObject(raw, &t) {
+			out[k] = t
+		}
+	}
+	return out
 }
 
 // IsApproved: the directory ITSELF has `hasTrustDialogAccepted: true` in
@@ -246,13 +253,13 @@ func Projects(path string) *pyjson.Object {
 // ~/projects while ~/projects is approved) — no more inheritance from an
 // ancestor. The path is compared as is, cleaned (trailing separator), and with
 // forward slashes (Claude Code's keys on Windows: "C:/Users/…").
-func IsApproved(path string, projects *pyjson.Object) bool {
-	if path == "" {
+func IsApproved(path string, projects map[string]projectTrust) bool {
+	if path == "" || len(projects) == 0 {
 		return false
 	}
 	clean := filepath.Clean(path)
 	for _, d := range []string{path, clean, filepath.ToSlash(clean)} {
-		if b, ok := pyjson.Obj(projects.Get(d)).Get("hasTrustDialogAccepted").(bool); ok && b {
+		if projects[d].HasTrustDialogAccepted {
 			return true
 		}
 	}
@@ -387,16 +394,16 @@ func (c *Claude) ReadModelCondition(s *contract.LocalSession) string {
 }
 
 // registryEntry: `~/.claude/sessions/<pid>.json`, nil if unreadable.
-func (c *Claude) registryEntry(s *contract.LocalSession) *pyjson.Object {
+func (c *Claude) registryEntry(s *contract.LocalSession) *RegistryEntry {
 	b, err := os.ReadFile(filepath.Join(c.root, "sessions", strconv.Itoa(s.PID)+".json"))
 	if err != nil {
 		return nil
 	}
-	v, err := pyjson.Load(b)
-	if err != nil {
+	var e RegistryEntry
+	if !unmarshalObject(b, &e) {
 		return nil
 	}
-	return pyjson.Obj(v)
+	return &e
 }
 
 // ReadTurnState: `status` from the registry.

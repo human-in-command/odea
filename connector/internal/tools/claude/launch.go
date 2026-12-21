@@ -4,6 +4,7 @@ package claude
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -16,7 +17,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // LaunchModeFor: contract.LaunchMode — `--permission-mode` as is
@@ -247,14 +247,22 @@ func (c *Claude) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 			if text == "" {
 				text = "[]"
 			}
-			if v, err := pyjson.Load([]byte(text)); err == nil {
-				for _, x := range pyjson.List(v) {
-					o := pyjson.Obj(x)
-					if pyjson.Str(o.Get("id")) == job && o.Get("id") != nil && pyjson.Truthy(o.Get("sessionId")) {
-						key = pyjson.Str(o.Get("sessionId"))
+			var entries []json.RawMessage
+			if json.Unmarshal([]byte(text), &entries) == nil {
+				for _, rawEntry := range entries {
+					var o struct {
+						ID        json.RawMessage `json:"id"`
+						SessionID json.RawMessage `json:"sessionId"`
+						PID       json.RawMessage `json:"pid"`
+					}
+					if !unmarshalObject(rawEntry, &o) {
+						continue
+					}
+					if rawIsPresent(o.ID) && rawStr(o.ID) == job && rawTruthy(o.SessionID) {
+						key = rawStr(o.SessionID)
 						pid = 0
-						if pyjson.Truthy(o.Get("pid")) {
-							pid, _ = pyIntValue(o.Get("pid"))
+						if rawTruthy(o.PID) {
+							pid, _ = rawInt(o.PID)
 						}
 					}
 				}
@@ -268,11 +276,10 @@ func (c *Claude) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 		end = time.Now().Add(20 * time.Second)
 		for time.Now().Before(end) {
 			if b, err := os.ReadFile(filepath.Join(c.root, "sessions", strconv.Itoa(pid)+".json")); err == nil {
-				if v, err := pyjson.Load(b); err == nil {
-					if br := pyjson.Obj(v).Get("bridgeSessionId"); pyjson.Truthy(br) {
-						url = "https://claude.ai/code/" + pyjson.Str(br)
-						break
-					}
+				var e RegistryEntry
+				if unmarshalObject(b, &e) && rawTruthy(e.BridgeSessionID) {
+					url = "https://claude.ai/code/" + rawStr(e.BridgeSessionID)
+					break
 				}
 			}
 			time.Sleep(time.Second)
@@ -299,26 +306,30 @@ func (c *Claude) LaunchCondition(i *contract.Installation) string { return binar
 // command.
 func (c *Claude) Terminate(launched map[string]any) (string, error) {
 	job := ""
-	if v := launched["job"]; pyjson.Truthy(v) {
-		job = pyjson.Str(v)
+	if v := launched["job"]; anyTruthy(v) {
+		job = anyStr(v)
 	}
 	if !jobRe.MatchString(job) {
 		return "", contract.NewRefusal("missing job ID: session not spawned via --bg?")
 	}
-	if pyjson.Truthy(launched["sans_session"]) {
+	if anyTruthy(launched["sans_session"]) {
 		if err := c.stoppableLaunched(job); err != nil {
 			return "", err
 		}
 	}
 	binary := ""
-	if v := launched["binaire"]; pyjson.Truthy(v) {
-		binary = pyjson.Str(v)
+	if v := launched["binaire"]; anyTruthy(v) {
+		binary = anyStr(v)
 	}
 	if binary == "" {
 		binary = c.Binary()
 	}
 	if binary == "" {
 		binary = "claude"
+	}
+	sessionKey := ""
+	if v := launched["session_key"]; anyTruthy(v) {
+		sessionKey = anyStr(v)
 	}
 	// The end is decided BEFORE `claude stop`, as outside a spawn (decideEnd): a
 	// wake-up that arrives during the stop sees it. Observed on a real session: the
@@ -342,7 +353,7 @@ func (c *Claude) Terminate(launched map[string]any) (string, error) {
 		// carries it in the registry, the end succeeds anyway: the conversation leaves
 		// the wake-ups, the connector stops waking it. A live process carries it? A real
 		// failure, the end will be requested again.
-		if key := c.keyOf(launched, job); key != "" && c.hasPrimitive() && !c.aliveInRegistry(key) {
+		if key := c.keyOf(sessionKey, job); key != "" && c.hasPrimitive() && !c.aliveInRegistry(key) {
 			if fresh {
 				c.terminateConversation(job)
 			}
@@ -364,9 +375,9 @@ func (c *Claude) TerminateCondition(i *contract.Installation) string { return bi
 
 // keyOf: the session key targeted by an end — that of the action parameters,
 // otherwise that of the wake-up table for this job.
-func (c *Claude) keyOf(launched map[string]any, job string) string {
-	if v := launched["session_key"]; pyjson.Truthy(v) {
-		return pyjson.Str(v)
+func (c *Claude) keyOf(sessionKey, job string) string {
+	if sessionKey != "" {
+		return sessionKey
 	}
 	c.lmu.Lock()
 	defer c.lmu.Unlock()

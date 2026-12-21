@@ -97,5 +97,5 @@ node tests/front/theme.test.mjs
 node tests/front/theme.test.mjs --rapport
 
 # Consistency of the --scene-* tokens with the Network view fallback:
-node tests/front/reseau-palette.test.mjs
+node tests/front/network/network-palette.test.mjs
 ```

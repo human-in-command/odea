@@ -199,6 +199,17 @@ func threadClosedByCreator(th domain.ThreadDetail, agentsMap map[int64]httpx.Age
 	return httpx.PtrOf(strings.EqualFold(th.ClosedByHandle, creatorHandle))
 }
 
+func (rt *Router) requestedSessionLevels(ctx context.Context, sessionIDs []int64) map[int64]string {
+	if rt.deps.Sessions == nil || len(sessionIDs) == 0 {
+		return make(map[int64]string)
+	}
+	out, err := rt.deps.Sessions.RequestedSessionLevels(ctx, sessionIDs)
+	if err != nil {
+		return make(map[int64]string)
+	}
+	return out
+}
+
 // threadClosedByForViewer is who closed the thread; a foreign agent shows its public name.
 func threadClosedByForViewer(viewerUserID int64, th domain.ThreadDetail, agentsMap map[int64]httpx.AgentIdentityRow) string {
 	closedBy := th.ClosedByHandle

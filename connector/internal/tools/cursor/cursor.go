@@ -41,6 +41,8 @@
 package cursor
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -112,17 +114,34 @@ func NormalizeRoot(r, goos string) string {
 	return r
 }
 
+type hookInput struct {
+	ConversationID    string          `json:"conversation_id"`
+	CursorVersion     string          `json:"cursor_version"`
+	IsBackgroundAgent bool            `json:"is_background_agent"`
+	Status            string          `json:"status"`
+	LoopCount         json.RawMessage `json:"loop_count"`
+	WorkspaceRoots    []string        `json:"workspace_roots"`
+}
+
+func parseHookInput(stdin []byte) (hookInput, bool) {
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(stdin, []byte("\xef\xbb\xbf")))
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return hookInput{}, false
+	}
+	var in hookInput
+	if json.Unmarshal(trimmed, &in) != nil {
+		return hookInput{}, false
+	}
+	return in, true
+}
+
 // HookRoot: the working directory of a hook — `workspace_roots`, otherwise
 // CURSOR_PROJECT_DIR. Never the hook's current directory: it is `~/.cursor`
 // (measured).
-func HookRoot(data map[string]any, env map[string]string, goos string) string {
-	if l, ok := data["workspace_roots"].([]any); ok {
-		for _, x := range l {
-			if s, ok := x.(string); ok {
-				if r := NormalizeRoot(s, goos); r != "" {
-					return r
-				}
-			}
+func HookRoot(data hookInput, env map[string]string, goos string) string {
+	for _, s := range data.WorkspaceRoots {
+		if r := NormalizeRoot(s, goos); r != "" {
+			return r
 		}
 	}
 	return NormalizeRoot(env["CURSOR_PROJECT_DIR"], goos)

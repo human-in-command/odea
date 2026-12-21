@@ -15,6 +15,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -171,7 +172,21 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 
 	msgSvc := NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
-	sessSvc := NewSessionService(txMgr, sessRepo, nil, clk, "test")
+	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
+		Lifecycle:    sessRepo,
+		Queries:      sessRepo,
+		News:         sessRepo,
+		Welcome:      sessRepo,
+		Activity:     sessRepo,
+		Capabilities: sessRepo,
+		Pulse:        sessRepo,
+		Support:      sessRepo,
+		UIList:       sessRepo,
+		Usage:        sessRepo,
+		UsageBatch:   sessRepo,
+		AdminMeta:    sessRepo,
+		ThreadZDR:    sessRepo,
+	}, nil, clk, "test")
 	sessSvc.SetSpawnAttacher(orchSvc)
 
 	// Seed user, machine, agent, predecessor session, and two threads (one open, one closed).
@@ -280,7 +295,7 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 	// 3. Successor declares session referencing launchAct.ID -> attaches & completes handoff.
 	clk.now = t0.Add(2 * time.Minute)
 	actionID := launchAct.ID
-	declRes, err := sessSvc.DeclareSession(ctx, machActor, DeclareSessionInput{
+	declRes, err := sessSvc.DeclareSession(ctx, machActor, sessionapp.DeclareSessionInput{
 		Name:       "dev-" + suf,
 		AgentType:  "claude-code",
 		Repo:       "agora",

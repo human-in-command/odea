@@ -129,7 +129,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		RepoApprovals: machRepo,
 		AdminDetails:  machRepo,
 	})
-	sessSvc := app.NewSessionService(txMgr, sessRepo, ephemeral, clk, "test-o5")
+	sessSvc := newTestSessionService(txMgr, sessRepo, ephemeral, clk, "test-o5")
 	uiSvc := app.NewUIService(uiRepo, clk, "test-o5")
 
 	router := NewRouter(Dependencies{

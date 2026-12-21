@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyEvent, eventRendering } from '../../../web/js/events/events-pure.js';
-import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents-pure.js';
+import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.js';
 import { parisDateTime } from '../../../web/js/core/core-pure.js';
 
 const sys = (event, event_data = {}) => ({ id: 1, kind: 'system', event, event_data, content: '' });

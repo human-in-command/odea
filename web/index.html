@@ -247,7 +247,7 @@
 
     <!-- Documents of all threads: five exclusive chips (For me, To decide, Agent notes, Filed,
          Archived) and filters by shape / author / thread / period. Rendered by
-         js/all-documents.js (GET /api/v3/ui/documents). -->
+         js/documents/all-documents.js (GET /api/v3/ui/documents). -->
     <section class="view" id="view-documents" aria-label="Documents"></section>
 
     <section class="view" id="view-reseau" aria-label="Vue d'ensemble">
@@ -309,7 +309,7 @@
     </section>
 
     <!-- The page of a document disappeared along with its view: every document now opens in
-         the layer of its thread (/fils/<id>/doc/…, js/documents-screen.js); the old address
+         the layer of its thread (/fils/<id>/doc/…, js/documents/documents-screen.js); the old address
          /document/<thread>/<doc> redirects there (app.js). -->
 
     <!-- On a phone, the plan gauges leave the header and are read here, at the top of the
@@ -336,7 +336,7 @@
 </div>
 
 <!-- The 3D bundle (three.js, 3d-force-graph…) is no longer loaded here: "For You" is the home
-     screen and 3D is a secondary tab. js/network-scene.js injects it the first time the Network
+     screen and 3D is a secondary tab. js/network/network-scene.js injects it the first time the Network
      view is opened (same-origin script, CSP script-src 'self', one week of server-side cache). -->
 <!-- KaTeX is no longer preloaded here: js/messages/messages.js injects it at the first message that
      carries math, so the module is no longer delayed by its download, the formula waiting as

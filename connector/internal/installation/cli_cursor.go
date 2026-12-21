@@ -18,6 +18,7 @@ package installation
 // On Windows the file is `%USERPROFILE%\.cursor\cli-config.json`.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -26,7 +27,6 @@ import (
 	"strings"
 
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/connector/internal/tools/cursor"
 )
 
@@ -145,10 +145,11 @@ func editCLIPermission(path, backups string, put bool) (string, error) {
 	existingPerm := root.Has("permissions")
 	permOthersBefore := ""
 	if existingPerm {
-		if pyjson.Obj(root.Get("permissions")) == nil {
+		perm := newOrderedObject()
+		if err := json.Unmarshal(root.Get("permissions"), perm); err != nil {
 			return "", fmt.Errorf("%s : %w", path, errPermissionsNotObject)
 		}
-		permOthersBefore = fingerprintExcept(pyjson.Obj(root.Get("permissions")), "allow")
+		permOthersBefore = fingerprintExcept(perm, "allow")
 	}
 	change, err := decidePermission(root, put)
 	if err != nil {
@@ -189,31 +190,33 @@ func editCLIPermission(path, backups string, put bool) (string, error) {
 	return l, nil
 }
 
-// decidePermission modifies `racine` in memory. `change` is false when the
+// decidePermission modifies `root` in memory. `change` is false when the
 // entry is already in the wanted state: the caller then writes nothing.
-func decidePermission(root *pyjson.Object, put bool) (bool, error) {
+func decidePermission(root *orderedObject, put bool) (bool, error) {
 	missingPerm := !root.Has("permissions")
-	var perm *pyjson.Object
+	var perm *orderedObject
 	if !missingPerm {
-		perm = pyjson.Obj(root.Get("permissions"))
-		if perm == nil {
+		perm = newOrderedObject()
+		if err := json.Unmarshal(root.Get("permissions"), perm); err != nil {
 			return false, errPermissionsNotObject
 		}
 	}
-	var allow []any
+	var allow []json.RawMessage
 	allowAbsent := missingPerm || !perm.Has("allow")
 	if !allowAbsent {
-		l, ok := perm.Get("allow").([]any)
-		if !ok {
+		if err := json.Unmarshal(perm.Get("allow"), &allow); err != nil || allow == nil {
 			return false, errAllowNotList
 		}
-		allow = l
 	}
 	if put {
 		if isIn(allow) {
 			return false, nil
 		}
-		allow = append(append([]any{}, allow...), agoraShellPermission)
+		encoded, err := encodeNoEscapeJSON(agoraShellPermission)
+		if err != nil {
+			return false, err
+		}
+		allow = append(append([]json.RawMessage(nil), allow...), encoded)
 	} else {
 		guard, found := removeFrom(allow)
 		if !found {
@@ -222,56 +225,75 @@ func decidePermission(root *pyjson.Object, put bool) (bool, error) {
 		allow = guard
 	}
 	if missingPerm {
-		perm = pyjson.New()
-		root.Set("permissions", perm)
+		perm = newOrderedObject()
 	}
 	if allow == nil {
-		allow = []any{}
+		allow = []json.RawMessage{}
 	}
-	perm.Set("allow", allow)
+	rawAllow, err := encodeNoEscapeJSON(allow)
+	if err != nil {
+		return false, err
+	}
+	perm.Set("allow", rawAllow)
+	rawPerm, err := encodeNoEscapeJSON(perm)
+	if err != nil {
+		return false, err
+	}
+	root.Set("permissions", rawPerm)
 	return true, nil
 }
 
-func hasPermission(root *pyjson.Object) bool {
-	perm := pyjson.Obj(root.Get("permissions"))
-	if perm == nil {
+func hasPermission(root *orderedObject) bool {
+	if !root.Has("permissions") {
 		return false
 	}
-	l, ok := perm.Get("allow").([]any)
-	return ok && isIn(l)
+	perm := newOrderedObject()
+	if err := json.Unmarshal(root.Get("permissions"), perm); err != nil || !perm.Has("allow") {
+		return false
+	}
+	var l []json.RawMessage
+	if err := json.Unmarshal(perm.Get("allow"), &l); err != nil {
+		return false
+	}
+	return isIn(l)
 }
 
-func isIn(allow []any) bool {
+func isIn(allow []json.RawMessage) bool {
 	for _, x := range allow {
-		if s, ok := x.(string); ok && s == agoraShellPermission {
+		var s string
+		if json.Unmarshal(x, &s) == nil && s == agoraShellPermission {
 			return true
 		}
 	}
 	return false
 }
 
-func removeFrom(allow []any) ([]any, bool) {
-	var guard []any
+func removeFrom(allow []json.RawMessage) ([]json.RawMessage, bool) {
+	var guard []json.RawMessage
 	found := false
 	for _, x := range allow {
-		if s, ok := x.(string); ok && s == agoraShellPermission {
+		var s string
+		if json.Unmarshal(x, &s) == nil && s == agoraShellPermission {
 			found = true
 			continue
 		}
 		guard = append(guard, x)
 	}
 	if guard == nil {
-		guard = []any{}
+		guard = []json.RawMessage{}
 	}
 	return guard, found
 }
 
-func restIsIntact(root *pyjson.Object, othersBefore, permOthersBefore string, existingPerm bool) error {
+func restIsIntact(root *orderedObject, othersBefore, permOthersBefore string, existingPerm bool) error {
 	if fingerprintExcept(root, "permissions") != othersBefore {
 		return errRestNotIntact
 	}
-	perm := pyjson.Obj(root.Get("permissions"))
-	if perm == nil {
+	if !root.Has("permissions") {
+		return errRestNotIntact
+	}
+	perm := newOrderedObject()
+	if err := json.Unmarshal(root.Get("permissions"), perm); err != nil {
 		return errRestNotIntact
 	}
 	if existingPerm {
@@ -303,27 +325,30 @@ func rereadPermission(path, othersBefore, permOthersBefore string, existingPerm,
 	return nil
 }
 
-func readCLIConfig(path string) (*pyjson.Object, bool, error) {
+func readCLIConfig(path string) (*orderedObject, bool, error) {
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return pyjson.New(), false, nil
+		return newOrderedObject(), false, nil
 	}
 	if err != nil {
 		return nil, false, fmt.Errorf("%s : %w", path, err)
 	}
 	if strings.TrimSpace(string(b)) == "" {
-		return pyjson.New(), true, nil
+		return newOrderedObject(), true, nil
 	}
-	v, err := pyjson.Load(b)
-	if err != nil || pyjson.Obj(v) == nil {
+	obj := newOrderedObject()
+	if err := json.Unmarshal(b, obj); err != nil {
 		// The parse error can quote the file: we do not return it.
 		return nil, true, fmt.Errorf("%s unreadable, nothing written", path)
 	}
-	return pyjson.Obj(v), true, nil
+	return obj, true, nil
 }
 
-func writeCLIConfig(path, backups string, exists bool, root *pyjson.Object, mode os.FileMode) (string, error) {
-	body := []byte(pyjson.Dumps(root, 2) + "\n")
+func writeCLIConfig(path, backups string, exists bool, root *orderedObject, mode os.FileMode) (string, error) {
+	body, err := encodeIndentedNoEscapeJSON(root)
+	if err != nil {
+		return "", err
+	}
 	saved := ""
 	if exists {
 		var err error
@@ -338,10 +363,10 @@ func writeCLIConfig(path, backups string, exists bool, root *pyjson.Object, mode
 	return saved, nil
 }
 
-// fingerprintExcept: the fields other than `sauf`, in their order. Used to check
+// fingerprintExcept: the fields other than `except`, in their order. Used to check
 // that only `allow` is rewritten, without ever being displayed.
-func fingerprintExcept(o *pyjson.Object, except string) string {
-	n := pyjson.New()
+func fingerprintExcept(o *orderedObject, except string) string {
+	n := newOrderedObject()
 	if o != nil {
 		for _, k := range o.Keys() {
 			if k != except {
@@ -349,5 +374,6 @@ func fingerprintExcept(o *pyjson.Object, except string) string {
 			}
 		}
 	}
-	return pyjson.Dumps(n, -1)
+	b, _ := encodeNoEscapeJSON(n)
+	return string(b)
 }

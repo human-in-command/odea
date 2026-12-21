@@ -28,7 +28,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // stopTimeout: SIGTERM, then SIGKILL beyond it (like a zcode turn).
@@ -64,10 +63,13 @@ type endTarget struct {
 	entrypoint string
 }
 
-func targetOf(e *pyjson.Object) endTarget {
-	pid, _ := pidOf(e.Get("pid"))
-	ep, _ := e.Get("entrypoint").(string)
-	return endTarget{pid: pid, start: RegistryStart(e), key: pyjson.Str(pyjson.Or(e.Get("sessionId"), "")), entrypoint: ep}
+func targetOf(e *RegistryEntry) endTarget {
+	pid, _ := pidOf(e.PID)
+	key := ""
+	if rawIsPresent(e.SessionID) {
+		key = rawStr(e.SessionID)
+	}
+	return endTarget{pid: pid, start: RegistryStart(e), key: key, entrypoint: string(e.Entrypoint)}
 }
 
 // TerminateOutsideLaunch: contract.TerminatesOutsideLaunch.
@@ -84,7 +86,7 @@ func (c *Claude) TerminateOutsideLaunch(f contract.EndOutsideLaunch) (*contract.
 			return nil, contract.NewRefusal("termination by key without session key")
 		}
 		for _, e := range registry {
-			if pyjson.Equal(e.Get("sessionId"), key) {
+			if rawEqualString(e.SessionID, key) {
 				targets = append(targets, targetOf(e))
 			}
 		}
@@ -93,7 +95,7 @@ func (c *Claude) TerminateOutsideLaunch(f contract.EndOutsideLaunch) (*contract.
 			return nil, contract.NewRefusal("terminate by pid without valid pid")
 		}
 		for _, e := range registry {
-			if !pyjson.Equal(e.Get("pid"), f.PID) {
+			if !rawEqualInt(e.PID, f.PID) {
 				continue
 			}
 			x := targetOf(e)
@@ -104,7 +106,7 @@ func (c *Claude) TerminateOutsideLaunch(f contract.EndOutsideLaunch) (*contract.
 			case key == "" && f.Cwd == "":
 				return nil, contract.NewRefusal("neither key nor folder to verify that process %d belongs to this session: nothing stopped", f.PID)
 			case key == "":
-				folder, _ := e.Get("cwd").(string)
+				folder := string(e.Cwd)
 				if folder != f.Cwd {
 					return nil, contract.NewRefusal("process %d runs in another folder (%s, expected %s): different session, nothing stopped",
 						f.PID, folder, f.Cwd)

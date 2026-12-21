@@ -3,26 +3,26 @@ package httpapi
 import (
 	"context"
 
-	"odea/server/internal/ports"
+	sessionports "odea/server/internal/ports/session"
 )
 
-var _ ports.SessionPulseRepository = (*f1StubSessionRepo)(nil)
+var _ sessionports.SessionPulseRepository = (*f1StubSessionRepo)(nil)
 
-func (r *f1StubSessionRepo) ListPulseAgents(context.Context, bool, int64) ([]ports.PulseAgentRow, error) {
+func (r *f1StubSessionRepo) ListPulseAgents(context.Context, bool, int64) ([]sessionports.PulseAgentRow, error) {
 	return nil, nil
 }
-func (r *f1StubSessionRepo) ListPulseAgentThreadPairs(context.Context, []int64, bool, int64) ([]ports.PulseAgentThreadPair, error) {
+func (r *f1StubSessionRepo) ListPulseAgentThreadPairs(context.Context, []int64, bool, int64) ([]sessionports.PulseAgentThreadPair, error) {
 	return nil, nil
 }
-func (r *f1StubSessionRepo) ListPulseEndedSessionPairs(context.Context, []int64, bool, int64) ([]ports.PulseAgentSessionPair, error) {
+func (r *f1StubSessionRepo) ListPulseEndedSessionPairs(context.Context, []int64, bool, int64) ([]sessionports.PulseAgentSessionPair, error) {
 	return nil, nil
 }
-func (r *f1StubSessionRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]ports.PulseOpenSessionRow, error) {
+func (r *f1StubSessionRepo) ListPulseOpenSessions(context.Context, []int64, bool, int64) ([]sessionports.PulseOpenSessionRow, error) {
 	return nil, nil
 }
-func (r *f1StubSessionRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]ports.PulseSessionAncestorRow, error) {
+func (r *f1StubSessionRepo) ListPulseSessionAncestors(context.Context, []int64, bool, int64) ([]sessionports.PulseSessionAncestorRow, error) {
 	return nil, nil
 }
-func (r *f1StubSessionRepo) ListPulseLaunchThreads(context.Context, []int64) ([]ports.PulseLaunchThreadRow, error) {
+func (r *f1StubSessionRepo) ListPulseLaunchThreads(context.Context, []int64) ([]sessionports.PulseLaunchThreadRow, error) {
 	return nil, nil
 }

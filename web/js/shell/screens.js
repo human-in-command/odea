@@ -10,10 +10,10 @@
 import { $, api, clear, h } from '../core/core.js';
 import { POLL_DELAY_MS } from '../core/core-pure.js';
 import { current } from './state.js';
-import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../all-documents-pure.js';
+import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../documents/all-documents-pure.js';
 import { tn } from '../i18n/i18n-pure.js';
 import { refreshForYou } from '../for-you/for-you.js';
-import { loadThreads, refreshThreads } from '../thread-list.js';
+import { loadThreads, refreshThreads } from '../threads/thread-list.js';
 import { loadMachineScreen } from '../machines/machines.js';
 import { loadSubscriptions } from '../subscriptions/subscriptions.js';
 import { measureRenderedView } from '../core/telemetry.js';
@@ -39,7 +39,7 @@ export function setProjectsTarget(target) {
 
 /** Lazy-loads the 3D network scene and its pure activity reader. */
 function loadSceneMod() {
-  return sceneP || (sceneP = Promise.all([import('../network-scene.js'), import('../network-pure.js')]).then(
+  return sceneP || (sceneP = Promise.all([import('../network/network-scene.js'), import('../network/network-pure.js')]).then(
     ([s, p]) => {
       netPureMod = p;
       networkReading = networkReading || p.createReading();
@@ -51,7 +51,7 @@ function loadSceneMod() {
 
 /** Lazy-loads the thread document layer module. */
 function loadDocsMod() {
-  return docsP || (docsP = import('../documents-screen.js').then(
+  return docsP || (docsP = import('../documents/documents-screen.js').then(
     (m) => (docsMod = m),
     (e) => { docsP = null; throw e; },
   ));
@@ -137,7 +137,7 @@ function loadDocuments(full, opts) {
   if (!el) return;
   if (!documentsView) {
     if (!documentsP) {
-      documentsP = import('../all-documents.js').then((m) => {
+      documentsP = import('../documents/all-documents.js').then((m) => {
         clear(el);
         documentsView = m.mount(el, {
           lire: (filePath, options) => api('GET', filePath, undefined, options),
@@ -167,7 +167,7 @@ function loadProjects(opts) {
 export const SCREEN_LOADERS = {
   pourtoi: ({ full, opts, ready }) => refreshForYou(full, opts, ready),
   documents: ({ full, opts }) => loadDocuments(full, opts),
-  reseau: ({ opts }) => import('../network.js').then((m) => m.loadNetwork(opts)),
+  reseau: ({ opts }) => import('../network/network.js').then((m) => m.loadNetwork(opts)),
   threads: ({ full, opts }) => (full ? loadThreads() : refreshThreads(opts)),
   admin: ({ opts }) => loadAdminMod().then((m) => m.loadAdminConsole(opts)),
   postes: ({ opts }) => loadMachineScreen(opts),

@@ -139,18 +139,33 @@ func messageIDFor(hand string) string {
 
 func (p *serverPort) messageID(hand string) string { return messageIDFor(hand) }
 
+type promptPart struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+type promptModel struct {
+	ProviderID string `json:"providerID"`
+	ModelID    string `json:"modelID"`
+}
+
+type promptPayload struct {
+	MessageID string       `json:"messageID"`
+	Parts     []promptPart `json:"parts"`
+	Model     *promptModel `json:"model,omitempty"`
+	Variant   string       `json:"variant,omitempty"`
+}
+
 // promptBody (pure): the body of `prompt_async` — the message id, the text, and the model and
 // reasoning level of the conversation (without them the server would pick its own default).
 func promptBody(messageID, text, model, variant string) []byte {
-	body := map[string]any{
-		"messageID": messageID,
-		"parts":     []map[string]string{{"type": "text", "text": text}},
+	body := promptPayload{
+		MessageID: messageID,
+		Parts:     []promptPart{{Type: "text", Text: text}},
+		Variant:   variant,
 	}
 	if prov, id, ok := strings.Cut(model, "/"); ok && prov != "" && id != "" {
-		body["model"] = map[string]string{"providerID": prov, "modelID": id}
-	}
-	if variant != "" {
-		body["variant"] = variant
+		body.Model = &promptModel{ProviderID: prov, ModelID: id}
 	}
 	b, _ := json.Marshal(body)
 	return b

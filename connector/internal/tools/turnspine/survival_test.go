@@ -45,7 +45,7 @@ func TestPersistedJSONFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var back map[string]any
+	var back map[string]json.RawMessage
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatal(err)
 	}

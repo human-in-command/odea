@@ -11,11 +11,11 @@ import { fileURLToPath } from 'node:url';
 
 const staticPath = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));
 const I = await import(staticPath('js/i18n/i18n-pure.js'));
-const GW = await import(staticPath('js/gateway-pure.js'));
+const GW = await import(staticPath('js/threads/gateway-pure.js'));
 const GP = await import(staticPath('js/participants/guest-presence-pure.js'));
 const HP = await import(staticPath('js/participants/human-presence-pure.js'));
-const S = await import(staticPath('js/share-pure.js'));
-const G5 = await import(staticPath('js/network-g5-pure.js'));
+const S = await import(staticPath('js/threads/share-pure.js'));
+const G5 = await import(staticPath('js/network/network-g5-pure.js'));
 
 test('FR/EN i18n parity for new gateway history and human last-message keys', () => {
   const keys = [

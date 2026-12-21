@@ -3,6 +3,7 @@
 package claude
 
 import (
+	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,8 +13,23 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
+
+// RegistryEntry represents a session file in ~/.claude/sessions/<pid>.json.
+type RegistryEntry struct {
+	PID                 json.RawMessage `json:"pid"`
+	SessionID           json.RawMessage `json:"sessionId"`
+	ProcStart           json.RawMessage `json:"procStart"`
+	ProcStartFt         flexString      `json:"procStartFt"`
+	Cwd                 flexString      `json:"cwd"`
+	Version             flexString      `json:"version"`
+	MessagingSocketPath json.RawMessage `json:"messagingSocketPath"`
+	Status              flexString      `json:"status"`
+	WaitingFor          flexString      `json:"waitingFor"`
+	StatusUpdatedAt     json.RawMessage `json:"statusUpdatedAt"`
+	Entrypoint          flexString      `json:"entrypoint"`
+	BridgeSessionID     json.RawMessage `json:"bridgeSessionId"`
+}
 
 // Binary: the configuration (`binaire`, executable), otherwise `claude` in the
 // PATH or at the known locations.
@@ -72,30 +88,26 @@ func (c *Claude) DetectInstallation() (*contract.Installation, error) {
 
 // Registry: the registry entries whose process is alive (and is the same one:
 // `procStart`). An unreadable entry is ignored.
-func (c *Claude) Registry() []*pyjson.Object {
+func (c *Claude) Registry() []*RegistryEntry {
 	files, _ := filepath.Glob(filepath.Join(escapedGlob(c.root, c.machine.Name()), "sessions", "*.json"))
 	sort.Strings(files)
-	var out []*pyjson.Object
+	var out []*RegistryEntry
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			continue
 		}
-		v, err := pyjson.Load(b)
-		if err != nil {
+		var e RegistryEntry
+		if !unmarshalObject(b, &e) {
 			continue
 		}
-		e := pyjson.Obj(v)
-		if e == nil {
-			continue
-		}
-		pid, ok := pidOf(e.Get("pid"))
+		pid, ok := pidOf(e.PID)
 		if !ok {
 			continue
 		}
-		alive, err := c.machine.ProcessAlive(pid, RegistryStart(e))
+		alive, err := c.machine.ProcessAlive(pid, RegistryStart(&e))
 		if err == nil && alive {
-			out = append(out, e)
+			out = append(out, &e)
 		}
 	}
 	return out
@@ -105,26 +117,22 @@ func (c *Claude) Registry() []*pyjson.Object {
 // registry: `procStart` (Linux: /proc/<pid>/stat, field 22), otherwise
 // `procStartFt` (Windows: FILETIME of GetProcessTimes, in decimal; read in the
 // 2.1.286 binary), the form of machine.ProcessStart on each system. "" if none.
-func RegistryStart(e *pyjson.Object) string {
-	if d := e.Get("procStart"); d != nil {
-		return pyjson.Str(d)
+func RegistryStart(e *RegistryEntry) string {
+	if e == nil {
+		return ""
 	}
-	if d, ok := e.Get("procStartFt").(string); ok {
-		return d
+	if rawIsPresent(e.ProcStart) {
+		return rawStr(e.ProcStart)
 	}
-	return ""
+	return string(e.ProcStartFt)
 }
 
 // pidOf: `int(pid)` as MachineLinux.processus_vivant accepts it.
-func pidOf(v any) (int, bool) {
-	if v == nil {
+func pidOf(raw json.RawMessage) (int, bool) {
+	if !rawIsPresent(raw) {
 		return 0, false
 	}
-	if _, ok := v.(bool); ok {
-		n, _ := pyIntValue(v)
-		return n, true
-	}
-	return pyIntValue(v)
+	return rawInt(raw)
 }
 
 func escapedGlob(p, goos string) string {
@@ -141,25 +149,21 @@ func WindowsEscapedGlob(p string) string {
 	return strings.NewReplacer(`*`, `[*]`, `?`, `[?]`, `[`, `[[]`).Replace(p)
 }
 
-func (c *Claude) session(e *pyjson.Object, ref contract.SessionRef) *contract.LocalSession {
+func (c *Claude) session(e *RegistryEntry, ref contract.SessionRef) *contract.LocalSession {
 	s := &contract.LocalSession{Tool: Tool, Key: ""}
-	if k := e.Get("sessionId"); pyjson.Truthy(k) {
-		s.Key = pyjson.Str(k)
+	if rawTruthy(e.SessionID) {
+		s.Key = rawStr(e.SessionID)
 	}
-	s.PID, _ = pidOf(e.Get("pid"))
+	s.PID, _ = pidOf(e.PID)
 	s.Start = RegistryStart(e)
-	if d, ok := e.Get("cwd").(string); ok {
-		s.Folder = d
-	}
-	if v, ok := e.Get("version").(string); ok && VersionRe.MatchString(v) {
+	s.Folder = string(e.Cwd)
+	if v := string(e.Version); VersionRe.MatchString(v) {
 		s.Version = v
 	}
-	if so := e.Get("messagingSocketPath"); pyjson.Truthy(so) {
-		s.Socket = pyjson.Str(so)
+	if rawTruthy(e.MessagingSocketPath) {
+		s.Socket = rawStr(e.MessagingSocketPath)
 	}
-	if st, ok := e.Get("status").(string); ok {
-		s.Status = st
-	}
+	s.Status = string(e.Status)
 	if ref.SessionID != nil {
 		s.SessionID, s.WithSessionID = *ref.SessionID, true
 	}
@@ -184,7 +188,7 @@ func (c *Claude) OpenRegistry() contract.Registry { return c.Registry() }
 // in the registry already opened by OpenRegistry (nil or of another type:
 // re-read).
 func (c *Claude) LocalSessionWithRegistry(ref contract.SessionRef, registry contract.Registry) (*contract.LocalSession, *contract.No) {
-	r, _ := registry.([]*pyjson.Object)
+	r, _ := registry.([]*RegistryEntry)
 	return c.LocalSessionIn(ref, r)
 }
 
@@ -192,8 +196,26 @@ func (c *Claude) LocalSessionWithRegistry(ref contract.SessionRef, registry cont
 // session: the pid designates it.
 func (c *Claude) KeyWithPID() bool { return true }
 
+func findRegistryEntry(registry []*RegistryEntry, pid *int, key string) *RegistryEntry {
+	if pid != nil {
+		for _, x := range registry {
+			if rawEqualInt(x.PID, *pid) {
+				return x
+			}
+		}
+	}
+	if key != "" {
+		for _, x := range registry {
+			if rawEqualString(x.SessionID, key) {
+				return x
+			}
+		}
+	}
+	return nil
+}
+
 // LocalSessionIn: same, in an already read registry (nil: re-read).
-func (c *Claude) LocalSessionIn(ref contract.SessionRef, registry []*pyjson.Object) (*contract.LocalSession, *contract.No) {
+func (c *Claude) LocalSessionIn(ref contract.SessionRef, registry []*RegistryEntry) (*contract.LocalSession, *contract.No) {
 	if !c.hasPrimitive() {
 		return nil, &contract.No{Reason: "machine adapter " + c.machine.Name() + " cannot tell whether a " +
 			"process is alive: sessions registry unreadable"}
@@ -201,48 +223,39 @@ func (c *Claude) LocalSessionIn(ref contract.SessionRef, registry []*pyjson.Obje
 	if registry == nil {
 		registry = c.Registry()
 	}
-	pid, key := ref.PID, ref.SessionKey
-	var e *pyjson.Object
-	if pid != nil {
-		for _, x := range registry {
-			if pyjson.Equal(x.Get("pid"), *pid) {
-				e = x
-				break
-			}
+	if e := findRegistryEntry(registry, ref.PID, ref.SessionKey); e != nil {
+		return c.session(e, ref), nil
+	}
+	// A conversation the connector knows through its own table (spawned by it, or
+	// linked by a hook shim) stays resolvable without a live process: dead, the
+	// connector wakes it (claude --resume). The "process not found" refusal stays for
+	// the others (desktop, remote driving from another machine) — distinct from this
+	// case.
+	if ref.SessionKey != "" {
+		if s := c.launchedSessionFallback(ref); s != nil {
+			return s, nil
 		}
 	}
-	if e == nil && pyjson.Truthy(key) {
-		for _, x := range registry {
-			if pyjson.Equal(x.Get("sessionId"), key) {
-				e = x
-				break
-			}
-		}
+	return nil, &contract.No{Reason: "session not found in local registry ~/.claude/sessions " +
+		"(process not found)"}
+}
+
+func (c *Claude) launchedSessionFallback(ref contract.SessionRef) *contract.LocalSession {
+	r := c.launchedByKey(ref.SessionKey)
+	if r == nil {
+		return nil
 	}
-	if e == nil {
-		// A conversation the connector knows through its own table (spawned by it, or
-		// linked by a hook shim) stays resolvable without a live process: dead, the
-		// connector wakes it (claude --resume). The "process not found" refusal stays for
-		// the others (desktop, remote driving from another machine) — distinct from this
-		// case.
-		if pyjson.Truthy(key) {
-			if r := c.launchedByKey(pyjson.Str(key)); r != nil {
-				c.lmu.Lock()
-				folder, finished := r.Folder, r.Terminated
-				c.lmu.Unlock()
-				if !finished {
-					s := &contract.LocalSession{Tool: Tool, Key: pyjson.Str(key), Folder: folder}
-					if ref.SessionID != nil {
-						s.SessionID, s.WithSessionID = *ref.SessionID, true
-					}
-					return s, nil
-				}
-			}
-		}
-		return nil, &contract.No{Reason: "session not found in local registry ~/.claude/sessions " +
-			"(process not found)"}
+	c.lmu.Lock()
+	folder, finished := r.Folder, r.Terminated
+	c.lmu.Unlock()
+	if finished {
+		return nil
 	}
-	return c.session(e, ref), nil
+	s := &contract.LocalSession{Tool: Tool, Key: ref.SessionKey, Folder: folder}
+	if ref.SessionID != nil {
+		s.SessionID, s.WithSessionID = *ref.SessionID, true
+	}
+	return s
 }
 
 // Version: that of the session, otherwise that of the installation.
@@ -261,9 +274,9 @@ func (c *Claude) Version(s *contract.LocalSession) string {
 func (c *Claude) ProcessSessions() map[int]string {
 	out := map[int]string{}
 	for _, e := range c.Registry() {
-		n, ok := pyjson.IntValue(e.Get("pid"))
-		if ok && pyjson.Truthy(e.Get("sessionId")) {
-			out[n] = pyjson.Str(e.Get("sessionId"))
+		n, ok := rawStrictInt(e.PID)
+		if ok && rawTruthy(e.SessionID) {
+			out[n] = rawStr(e.SessionID)
 		}
 	}
 	return out

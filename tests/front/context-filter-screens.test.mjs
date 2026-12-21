@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { topSummary } from '../../web/js/activity/activity-pure.js';
-import { pruneDocumentFilters } from '../../web/js/all-documents-pure.js';
+import { pruneDocumentFilters } from '../../web/js/documents/all-documents-pure.js';
 import { pruneFilters } from '../../web/js/core/filter-bar-pure.js';
 import { repoIndex } from '../../web/js/machines/machines-pure.js';
 
