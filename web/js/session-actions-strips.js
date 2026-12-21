@@ -11,7 +11,7 @@ import { formatLaunchAddress, offerModelSubscription } from './agent-address-pur
 import { unfilteredPath } from './context-filter-pure.js';
 import { openNewThread } from './participant-picker.js';
 import { EFFORT_MAX, sortThreadsByRepo, modelCatalog, effortField } from './machines-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { renderText } from './messages.js';
 import { handoffBodyUI, handoffEffect, shortHandoffEffect, batchHandoffEffect, sessionHandoffOffers,
   handoffBatch, handoffResult, handoffNoteThreadsText } from './handoff-pure.js';

@@ -10,7 +10,7 @@
 
 import { $$, clear, h } from './core.js';
 import { wireMarkdown } from './attachments.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { createRefsStore, mergeRefs } from './refs-pure.js';
 import { createSummaryFlipStore } from './summary-flip-pure.js';
 import { MERMAID_TOKENS, mermaidVariables } from './theme-pure.js';

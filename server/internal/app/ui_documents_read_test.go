@@ -13,16 +13,12 @@ type uiDocsReadTestRepo struct {
 
 	selfIDsCalls      int
 	toReviewCalls     int
-	addedCalls        int
-	modifiedCalls     int
-	remarksCalls      int
+	newsCalls         int
 	previewCalls      int
 	attParentCalls    int
 	inboxRows         []ports.DeckInboxQueryRow
 	toReviewBlocks    []ports.DeckToReviewBlockRow
-	addedRefs         []ports.DeckBlockAuthorRef
-	modifiedRefs      []ports.DeckBlockAuthorRef
-	remarkRefs        []ports.DeckRemarkNewsRef
+	newsRefs          []ports.DeckNewsRef
 	previewBlocks     []ports.DeckPreviewBlockRow
 	attachmentParents map[int64]ports.AttachmentDeckInfo
 }
@@ -41,19 +37,9 @@ func (r *uiDocsReadTestRepo) ListDeckToReviewBlocks(_ context.Context, _ []int64
 	return r.toReviewBlocks, nil
 }
 
-func (r *uiDocsReadTestRepo) ListAddedDeckBlockRefs(_ context.Context, _ int64, _ []int64) ([]ports.DeckBlockAuthorRef, error) {
-	r.addedCalls++
-	return r.addedRefs, nil
-}
-
-func (r *uiDocsReadTestRepo) ListModifiedDeckVersionRefs(_ context.Context, _ int64, _ []int64) ([]ports.DeckBlockAuthorRef, error) {
-	r.modifiedCalls++
-	return r.modifiedRefs, nil
-}
-
-func (r *uiDocsReadTestRepo) ListNewDeckRemarkRefs(_ context.Context, _ int64, _ []int64) ([]ports.DeckRemarkNewsRef, error) {
-	r.remarksCalls++
-	return r.remarkRefs, nil
+func (r *uiDocsReadTestRepo) ListDeckNewsRefs(_ context.Context, _ int64, _ []int64) ([]ports.DeckNewsRef, error) {
+	r.newsCalls++
+	return r.newsRefs, nil
 }
 
 func (r *uiDocsReadTestRepo) ListDeckPreviewBlocks(_ context.Context, _ []int64) ([]ports.DeckPreviewBlockRow, error) {
@@ -82,8 +68,8 @@ func TestUIDocumentsReadEmptyGuards(t *testing.T) {
 	}
 
 	news, err := svc.LoadDeckNewsBulk(ctx, 1, nil, nil)
-	if err != nil || len(news) != 0 || repo.addedCalls != 0 || repo.modifiedCalls != 0 || repo.remarksCalls != 0 {
-		t.Fatalf("expected empty news without repo calls, got %v err=%v", news, err)
+	if err != nil || len(news) != 0 || repo.newsCalls != 0 {
+		t.Fatalf("expected empty news without repo calls, got %v err=%v calls=%d", news, err, repo.newsCalls)
 	}
 
 	previews, err := svc.ListDeckPreviewBlocks(ctx, nil)
@@ -173,20 +159,16 @@ func TestListDeckToReviewCounts(t *testing.T) {
 
 func TestLoadDeckNewsBulkDeduplicationAndActors(t *testing.T) {
 	repo := &uiDocsReadTestRepo{
-		addedRefs: []ports.DeckBlockAuthorRef{
-			{BlockID: 100, DeckID: 1, ActorAgentID: 2},  // counted as added
-			{BlockID: 101, DeckID: 1, ActorAgentID: 10}, // self-agent: ignored
-		},
-		modifiedRefs: []ports.DeckBlockAuthorRef{
-			{BlockID: 100, DeckID: 1, ActorAgentID: 2},  // already added in same window: not double-counted
-			{BlockID: 102, DeckID: 1, ActorAgentID: 3},  // counted as modified
-			{BlockID: 103, DeckID: 1, ActorAgentID: 10}, // self-agent: ignored
-		},
-		remarkRefs: []ports.DeckRemarkNewsRef{
-			{DeckID: 1, ByAgent: 10, IsHuman: true}, // self-agent: ignored
-			{DeckID: 1, ByAgent: 4, IsHuman: true},  // human remark
-			{DeckID: 1, ByAgent: 5, IsHuman: false}, // agent reply
-			{DeckID: 1, ByAgent: 6, IsHuman: false}, // agent reply
+		newsRefs: []ports.DeckNewsRef{
+			{Kind: ports.DeckNewsAdd, BlockID: 100, DeckID: 1, ActorAgentID: 2},      // counted as added
+			{Kind: ports.DeckNewsAdd, BlockID: 101, DeckID: 1, ActorAgentID: 10},     // self-agent: ignored
+			{Kind: ports.DeckNewsMod, BlockID: 100, DeckID: 1, ActorAgentID: 2},      // already added in same window: not double-counted
+			{Kind: ports.DeckNewsMod, BlockID: 102, DeckID: 1, ActorAgentID: 3},      // counted as modified
+			{Kind: ports.DeckNewsMod, BlockID: 103, DeckID: 1, ActorAgentID: 10},     // self-agent: ignored
+			{Kind: ports.DeckNewsRemark, DeckID: 1, ActorAgentID: 10, IsHuman: true}, // self-agent: ignored
+			{Kind: ports.DeckNewsRemark, DeckID: 1, ActorAgentID: 4, IsHuman: true},  // human remark
+			{Kind: ports.DeckNewsRemark, DeckID: 1, ActorAgentID: 5, IsHuman: false}, // agent reply
+			{Kind: ports.DeckNewsRemark, DeckID: 1, ActorAgentID: 6, IsHuman: false}, // agent reply
 		},
 	}
 	svc := NewContentService(uiDocsTestTx{}, repo, nil, nil, domain.SecretKeyRing{})
@@ -195,6 +177,9 @@ func TestLoadDeckNewsBulkDeduplicationAndActors(t *testing.T) {
 	news, err := svc.LoadDeckNewsBulk(context.Background(), 7, []int64{1}, selfIDs)
 	if err != nil {
 		t.Fatalf("LoadDeckNewsBulk failed: %v", err)
+	}
+	if repo.newsCalls != 1 {
+		t.Fatalf("expected 1 consolidated ListDeckNewsRefs call, got %d", repo.newsCalls)
 	}
 	got := news[1]
 	if got.Added != 1 || got.Modified != 1 || got.Remarks != 1 || got.Replies != 2 {

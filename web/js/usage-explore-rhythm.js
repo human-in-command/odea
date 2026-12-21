@@ -16,8 +16,8 @@
 /** @typedef {import('./usage-explore-chart-pure.js').RhythmViewModel} RhythmViewModel */
 
 import { formatInteger, formatPercent } from './formats-pure.js';
-import { tp } from './i18n-pure.js';
-import { t as tr } from './i18n.js';
+import { tp } from './i18n/i18n-pure.js';
+import { t as tr } from './i18n/i18n.js';
 import { h } from './core.js';
 import {
   EXPLORE_GROUP_BYS,

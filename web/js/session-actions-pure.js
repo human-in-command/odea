@@ -99,7 +99,7 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  * @property {string} [display_name]
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { handoffNoteItem, handoffItem } from './handoff-pure.js';
 import { FAMILLES as FAMILIES, OUTILS as TOOLS } from './outils.js';
 

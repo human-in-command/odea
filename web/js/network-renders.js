@@ -10,7 +10,7 @@
 import { HOLO } from './network-render-holo.js';
 import { PLAIN } from './network-render-plain.js';
 import { backgroundTexture } from './network-textures.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 // the hologram is THE rendering; the selector serves performance, and tomorrow other A/B
 // trials. Two modes, the same representation: "Advanced" (animations, glow, mist) and

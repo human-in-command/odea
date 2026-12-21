@@ -4,7 +4,7 @@
  * composer extracted from decks-margin.js.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { api, clear, h, sessionStyle, when } from './core.js';
 import { authorName, renderText } from './messages.js';
 import { initials } from './one-to-one-thread-pure.js';

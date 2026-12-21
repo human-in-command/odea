@@ -10,7 +10,7 @@
 import { $, h } from './core.js';
 import { current } from './state.js';
 import { graph } from './network-graph.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 
 // The 3D bundle, lazy: "For You" is the home, 3D a secondary tab; the vendor (~1.6 MB, one
 // week of server cache) only arrives at the first opening of the view. Injection of a

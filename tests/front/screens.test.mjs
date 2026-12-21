@@ -23,7 +23,7 @@ import {
   screenByRoute,
   viewForPathHead,
 } from '../../web/js/screens-pure.js';
-import { DICT } from '../../web/js/i18n-pure.js';
+import { DICT } from '../../web/js/i18n/i18n-pure.js';
 
 const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(TEST_DIR, '..', '..');

@@ -13,7 +13,7 @@
  * No imports, neither DOM nor network: 100% testable in Node.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 const EXT_DOCX = new Set(['docx', 'docm', 'dotx', 'dotm']);
 const EXT_SPREADSHEET = new Set(['xlsx', 'xlsm', 'xlsb', 'xltx', 'xltm', 'xls', 'ods', 'fods', 'numbers', 'csv', 'tsv']);
 const EXT_PPTX = new Set(['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm']);

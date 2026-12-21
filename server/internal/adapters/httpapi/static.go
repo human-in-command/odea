@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"io/fs"
 	"mime"
 	"net/http"
 	"os"
@@ -253,23 +254,38 @@ func (rt *Router) registerStaticRoutes() {
 	}
 }
 
-// listStaticModules returns the sorted /static/js/*.js paths currently present
-// under StaticDir so the service worker precaches the live module set across
-// deployments that add, rename, or remove ES modules.
+// listStaticModules returns the sorted /static/js/<relpath> POSIX paths currently
+// present under StaticDir so the service worker precaches the live module set
+// across deployments that add, rename, or remove ES modules.
 func (rt *Router) listStaticModules() []string {
 	dir := strings.TrimSpace(rt.deps.StaticDir)
 	if dir == "" {
 		return []string{}
 	}
-	entries, err := os.ReadDir(filepath.Join(dir, "js"))
-	if err != nil {
+	jsDir := filepath.Join(dir, "js")
+	info, err := os.Stat(jsDir)
+	if err != nil || !info.IsDir() {
 		return []string{}
 	}
-	out := make([]string, 0, len(entries))
-	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".js") {
-			out = append(out, "/static/js/"+e.Name())
+	var out []string
+	if err := filepath.WalkDir(jsDir, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
 		}
+		if d.IsDir() || !strings.HasSuffix(d.Name(), ".js") {
+			return nil
+		}
+		rel, relErr := filepath.Rel(jsDir, p)
+		if relErr != nil {
+			return relErr
+		}
+		out = append(out, "/static/js/"+filepath.ToSlash(rel))
+		return nil
+	}); err != nil {
+		return []string{}
+	}
+	if out == nil {
+		return []string{}
 	}
 	sort.Strings(out)
 	return out

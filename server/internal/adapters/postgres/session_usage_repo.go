@@ -94,20 +94,22 @@ func (r *SessionRepo) ListUsageSessions(ctx context.Context, ownerUserID int64, 
 	return out, nil
 }
 
-// ListSessionSpawnActions returns spawn actions whose result.session_id matches
-// any ID in sessionIDs.
+// ListSessionSpawnActions returns spawn action metadata for sessionIDs by
+// joining through sessions.spawn_action_id (with a target_session_id fallback
+// for legacy sessions whose spawn_action_id is NULL).
 func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []int64) ([]ports.SessionSpawnActionRow, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT result, requester_handle, origin_thread_id, parameters
-		FROM actions
-		WHERE type IN ('odea/host.session.spawn', 'spawn')
-		  AND result IS NOT NULL
-		  AND (result->>'session_id') ~ '^[0-9]+$'
-		  AND (result->>'session_id')::bigint = ANY($1::bigint[])
+		SELECT s.id, a.result, a.requester_handle, a.origin_thread_id, a.parameters
+		FROM sessions s
+		JOIN actions a ON a.id = s.spawn_action_id
+		               OR (s.spawn_action_id IS NULL AND a.target_session_id = s.id)
+		WHERE s.id = ANY($1::bigint[])
+		  AND a.type IN ('odea/host.session.spawn', 'spawn')
+		ORDER BY s.id ASC, a.id ASC
 	`, sessionIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list session spawn actions: %w", err)
@@ -117,7 +119,7 @@ func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []
 	var out []ports.SessionSpawnActionRow
 	for rows.Next() {
 		var row ports.SessionSpawnActionRow
-		if err := rows.Scan(&row.ResultRaw, &row.RequesterHandle, &row.OriginThreadID, &row.ParametersRaw); err != nil {
+		if err := rows.Scan(&row.SessionID, &row.ResultRaw, &row.RequesterHandle, &row.OriginThreadID, &row.ParametersRaw); err != nil {
 			return nil, fmt.Errorf("scan session spawn action: %w", err)
 		}
 		out = append(out, row)

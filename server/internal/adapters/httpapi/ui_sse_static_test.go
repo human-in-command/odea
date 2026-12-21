@@ -175,6 +175,12 @@ func (f *fakeUIRepo) GetUserProfile(context.Context, int64) (ports.UIUserProfile
 func (f *fakeUIRepo) GetForYou(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
 	return f.forYou, nil
 }
+func (f *fakeUIRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (ports.UIForYouData, error) {
+	return f.forYou, nil
+}
+func (f *fakeUIRepo) ListForYouProjectAlerts(context.Context, int64) ([]ports.UIProjectAlert, error) {
+	return f.forYou.ProjectAlerts, nil
+}
 func (f *fakeUIRepo) GetOverviewCounts(context.Context, int64, time.Time) (ports.UIOverviewCounts, error) {
 	return f.counts, nil
 }
@@ -547,25 +553,13 @@ func (f *fakeUIRepo) ListPersistedUserActivity(context.Context, []int64) (map[in
 func (f *fakeUIRepo) ListLastHumanMessages(context.Context, int64, []int64, int64) (map[int64]time.Time, error) {
 	return map[int64]time.Time{}, nil
 }
-func (f *fakeUIRepo) ListForYouDisconnections(context.Context, int64) ([]ports.UIForYouDisconnectionRow, error) {
-	return nil, nil
-}
-func (f *fakeUIRepo) ListForYouPendingAgentInvites(context.Context, int64) ([]ports.UIForYouAgentInviteRow, error) {
-	return nil, nil
-}
-func (f *fakeUIRepo) ListForYouGatewayProposals(context.Context, int64) ([]ports.UIForYouGatewayProposalRow, error) {
-	return nil, nil
+func (f *fakeUIRepo) ListForYouSimpleSections(context.Context, int64) (ports.UIForYouSimpleSections, error) {
+	return ports.UIForYouSimpleSections{}, nil
 }
 func (f *fakeUIRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]ports.UIForYouHandoffMetaRow, error) {
 	return map[int64]ports.UIForYouHandoffMetaRow{}, nil
 }
 func (f *fakeUIRepo) ListForYouJoinRequests(context.Context, int64, time.Time) ([]ports.UIForYouJoinRequestRow, error) {
-	return nil, nil
-}
-func (f *fakeUIRepo) ListForYouNewLogins(context.Context, int64) ([]ports.UIForYouLoginRow, error) {
-	return nil, nil
-}
-func (f *fakeUIRepo) ListForYouFactorChanges(context.Context, int64) ([]ports.UIForYouFactorChangeRow, error) {
 	return nil, nil
 }
 func (f *fakeUIRepo) ListForYouOpenPermissions(context.Context, int64, time.Time) ([]ports.UIForYouPermissionRow, error) {
@@ -1242,11 +1236,14 @@ func TestStaticFileServingAndAPI404Preservation(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><title>Odea</title>"), 0o600); err != nil {
 		t.Fatalf("write index.html: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "js"), 0o700); err != nil {
-		t.Fatalf("mkdir js: %v", err)
+	if err := os.MkdirAll(filepath.Join(dir, "js", "shell"), 0o700); err != nil {
+		t.Fatalf("mkdir js/shell: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "js", "app.js"), []byte("console.log('agora');"), 0o600); err != nil {
 		t.Fatalf("write app.js: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "js", "shell", "screens.js"), []byte("export const SCREENS = [];"), 0o600); err != nil {
+		t.Fatalf("write shell/screens.js: %v", err)
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "pwa"), 0o700); err != nil {
 		t.Fatalf("mkdir pwa: %v", err)
@@ -1329,12 +1326,19 @@ func TestStaticFileServingAndAPI404Preservation(t *testing.T) {
 		}
 	})
 
-	t.Run("serves /static/js/app.js and /sw.js", func(t *testing.T) {
+	t.Run("serves /static/js/app.js, nested modules, and /sw.js", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/static/js/app.js", nil)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "agora") {
 			t.Fatalf("GET /static/js/app.js = %d %q", rec.Code, rec.Body.String())
+		}
+
+		nestedReq := httptest.NewRequest(http.MethodGet, "/static/js/shell/screens.js", nil)
+		nestedRec := httptest.NewRecorder()
+		handler.ServeHTTP(nestedRec, nestedReq)
+		if nestedRec.Code != http.StatusOK || !strings.Contains(nestedRec.Body.String(), "SCREENS") {
+			t.Fatalf("GET /static/js/shell/screens.js = %d %q", nestedRec.Code, nestedRec.Body.String())
 		}
 
 		swReq := httptest.NewRequest(http.MethodGet, "/sw.js", nil)
@@ -1345,29 +1349,43 @@ func TestStaticFileServingAndAPI404Preservation(t *testing.T) {
 		}
 	})
 
-	t.Run("serves /api/v3/ui/version with modules and stylesheets", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/version", nil)
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("GET /api/v3/ui/version = %d %q", rec.Code, rec.Body.String())
+	t.Run("serves /api/v3/ui/version with sorted nested modules and updates version on nested change", func(t *testing.T) {
+		readVersion := func() (string, []string) {
+			req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/version", nil)
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET /api/v3/ui/version = %d %q", rec.Code, rec.Body.String())
+			}
+			if rec.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("Cache-Control = %q, want no-store", rec.Header().Get("Cache-Control"))
+			}
+			var payload struct {
+				Version     string   `json:"version"`
+				Stylesheets []string `json:"stylesheets"`
+				Modules     []string `json:"modules"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+				t.Fatalf("decode ui/version: %v", err)
+			}
+			return payload.Version, payload.Modules
 		}
-		if rec.Header().Get("Cache-Control") != "no-store" {
-			t.Fatalf("Cache-Control = %q, want no-store", rec.Header().Get("Cache-Control"))
-		}
-		var payload struct {
-			Version     string   `json:"version"`
-			Stylesheets []string `json:"stylesheets"`
-			Modules     []string `json:"modules"`
-		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
-			t.Fatalf("decode ui/version: %v", err)
-		}
-		if payload.Version == "" {
+
+		v1, mods1 := readVersion()
+		if v1 == "" {
 			t.Fatal("expected non-empty ui version")
 		}
-		if len(payload.Modules) != 1 || payload.Modules[0] != "/static/js/app.js" {
-			t.Fatalf("modules = %v, want [/static/js/app.js]", payload.Modules)
+		wantMods := []string{"/static/js/app.js", "/static/js/shell/screens.js"}
+		if len(mods1) != len(wantMods) || mods1[0] != wantMods[0] || mods1[1] != wantMods[1] {
+			t.Fatalf("modules = %v, want %v", mods1, wantMods)
+		}
+
+		if err := os.WriteFile(filepath.Join(dir, "js", "shell", "screens.js"), []byte("export const SCREENS = ['updated'];"), 0o600); err != nil {
+			t.Fatalf("rewrite nested module: %v", err)
+		}
+		v2, _ := readVersion()
+		if v2 == "" || v2 == v1 {
+			t.Fatalf("version did not change after nested module edit: v1=%q v2=%q", v1, v2)
 		}
 	})
 

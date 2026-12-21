@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { eventRendering, mergeEvents } from '../../web/js/events-pure.js';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 describe('the arrival line of a launched session shows why its launcher imposed a choice', () => {
   const joined = (extra = {}) => ({

@@ -89,52 +89,12 @@ type handoffJSON struct {
 
 // installationAccountStatusPtr converts an installation account status string to a typed pointer,
 // returning nil for empty values.
-func installationAccountStatusPtr(s string) *domain.InstallationAccountStatus {
+func installationAccountStatusPtr(s string) *apiv3.InstallationAccountStatus {
 	if strings.TrimSpace(s) == "" {
 		return nil
 	}
-	status := domain.InstallationAccountStatus(s)
+	status := apiv3.InstallationAccountStatus(s)
 	return &status
-}
-
-type installationAccountJSON struct {
-	ToolAccountID  int64                             `json:"tool_account_id"`
-	Models         json.RawMessage                   `json:"models"`
-	MaxSlots       *int                              `json:"max_slots"`
-	AvailableSlots *int                              `json:"available_slots"`
-	Available      *bool                             `json:"available"`
-	Status         *domain.InstallationAccountStatus `json:"status"`
-	Warm           *bool                             `json:"warm"`
-	MeasuredAt     *string                           `json:"measured_at"`
-}
-
-type installationJSON struct {
-	ID               int64                      `json:"id"`
-	MachineID        int64                      `json:"machine_id"`
-	Machine          string                     `json:"machine"`
-	Tool             string                     `json:"tool"`
-	Version          *string                    `json:"version"`
-	ToolAccountID    *int64                     `json:"tool_account_id"`
-	Capabilities     json.RawMessage            `json:"capabilities"`
-	MeasuredAt       *string                    `json:"measured_at"`
-	TestedMinVersion *string                    `json:"tested_min_version"`
-	TestedMaxVersion *string                    `json:"tested_max_version"`
-	CompatStatus     domain.CompatStatus        `json:"compat_status"`
-	Accounts         *[]installationAccountJSON `json:"accounts,omitempty"`
-}
-
-type quotaWindowJSON struct {
-	ID            int64                   `json:"id"`
-	ToolAccountID int64                   `json:"tool_account_id"`
-	Scope         string                  `json:"scope"`
-	Window        string                  `json:"window"`
-	WindowName    string                  `json:"window_name"`
-	Utilization   *float64                `json:"utilization"`
-	ResetsAt      *string                 `json:"resets_at"`
-	MeasuredAt    string                  `json:"measured_at"`
-	Source        string                  `json:"source"`
-	Reliability   domain.QuotaReliability `json:"reliability"`
-	Machine       *string                 `json:"machine"`
 }
 
 type toolAccountScopeJSON struct {
@@ -163,9 +123,9 @@ type toolAccountViewJSON struct {
 	IdleSessions          int                             `json:"idle_sessions"`
 	Scopes                map[string]toolAccountScopeJSON `json:"scopes"`
 	State                 domain.AccountCreditState       `json:"state"`
-	Windows               []quotaWindowJSON               `json:"windows"`
-	Quotas                []quotaWindowJSON               `json:"quotas"`
-	Installations         []installationJSON              `json:"installations"`
+	Windows               []apiv3.QuotaWindow             `json:"windows"`
+	Quotas                []apiv3.QuotaWindow             `json:"quotas"`
+	Installations         []apiv3.Installation            `json:"installations"`
 }
 
 func rawJSONValue(b []byte) json.RawMessage {
@@ -345,8 +305,8 @@ func handoffToJSON(h domain.Handoff, ret ...*domain.HandoffReturnStatus) handoff
 	return out
 }
 
-func installationToJSON(inst domain.Installation) installationJSON {
-	out := installationJSON{
+func installationToJSON(inst domain.Installation) apiv3.Installation {
+	out := apiv3.Installation{
 		ID:               inst.ID,
 		MachineID:        inst.MachineID,
 		Machine:          inst.MachineName,
@@ -357,12 +317,12 @@ func installationToJSON(inst domain.Installation) installationJSON {
 		MeasuredAt:       nullableTimeStr(inst.MeasuredAt),
 		TestedMinVersion: nullableStrPtr(inst.TestedMinVersion),
 		TestedMaxVersion: nullableStrPtr(inst.TestedMaxVersion),
-		CompatStatus:     domain.CompatStatus(inst.CompatStatus),
+		CompatStatus:     apiv3.CompatStatus(inst.CompatStatus),
 	}
 	if len(inst.Accounts) > 0 {
-		accs := make([]installationAccountJSON, 0, len(inst.Accounts))
+		accs := make([]apiv3.InstallationAccount, 0, len(inst.Accounts))
 		for _, ia := range inst.Accounts {
-			accs = append(accs, installationAccountJSON{
+			accs = append(accs, apiv3.InstallationAccount{
 				ToolAccountID:  ia.ToolAccountID,
 				Models:         rawJSONValue(ia.Models),
 				MaxSlots:       ia.MaxSlots,
@@ -378,8 +338,8 @@ func installationToJSON(inst domain.Installation) installationJSON {
 	return out
 }
 
-func quotaWindowToJSON(q domain.QuotaWindow) quotaWindowJSON {
-	return quotaWindowJSON{
+func quotaWindowToJSON(q domain.QuotaWindow) apiv3.QuotaWindow {
+	return apiv3.QuotaWindow{
 		ID:            q.ID,
 		ToolAccountID: q.ToolAccountID,
 		Scope:         q.Scope,
@@ -389,7 +349,7 @@ func quotaWindowToJSON(q domain.QuotaWindow) quotaWindowJSON {
 		ResetsAt:      nullableTimeStr(q.ResetsAt),
 		MeasuredAt:    q.MeasuredAt.UTC().Format(time.RFC3339Nano),
 		Source:        q.Source,
-		Reliability:   domain.QuotaReliability(q.Reliability),
+		Reliability:   apiv3.QuotaReliability(q.Reliability),
 		Machine:       nullableStrPtr(q.Machine),
 	}
 }
@@ -403,11 +363,11 @@ func invalidRawJSONBodyError(err error) error {
 }
 
 func toolAccountViewToJSON(v app.ToolAccountView) toolAccountViewJSON {
-	quotas := make([]quotaWindowJSON, 0, len(v.Quotas))
+	quotas := make([]apiv3.QuotaWindow, 0, len(v.Quotas))
 	for _, q := range v.Quotas {
 		quotas = append(quotas, quotaWindowToJSON(q))
 	}
-	insts := make([]installationJSON, 0, len(v.Installations))
+	insts := make([]apiv3.Installation, 0, len(v.Installations))
 	for _, inst := range v.Installations {
 		insts = append(insts, installationToJSON(inst))
 	}

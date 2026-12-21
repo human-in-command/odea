@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Per-file error ceilings for the JSDoc typecheck of web/js modules.
 
-`tests/front/tsconfig.screens.json` typechecks every non-pure `web/js/*.js` module with the DOM
+`tests/front/tsconfig.screens.json` typechecks every non-pure `web/js/**/*.js` module with the DOM
 lib. Errors are compared against line 1 (`// typecheck-ceiling: N`, absent = 0).
 
 In addition, both `tests/front/tsconfig.check.json` (`*-pure.js`) and
@@ -25,7 +25,8 @@ JS_DIR = ROOT / "web/js"
 STRICT_CEILINGS_PATH = ROOT / "tests/front/screens-strict-ceilings.json"
 CEILING_LINE = re.compile(r"^// typecheck-ceiling: (\d+)$")
 CEILING_PREFIX = "// typecheck-ceiling:"
-ERROR_LINE = re.compile(r"^(web/js/[\w.-]+\.js)\(\d+,\d+\): error TS\d+")
+ERROR_LINE = re.compile(r"^(web/js/(?:[\w.-]+/)*[\w.-]+\.js)\(\d+,\d+\): error TS\d+")
+VALID_MODULE_KEY = re.compile(r"^(?:[\w.-]+/)*[\w.-]+\.js$")
 
 
 def count_errors(tsconfig="tests/front/tsconfig.screens.json", strict=False, pure_only=False):
@@ -64,7 +65,11 @@ def parse_ceiling(first_line):
 
 
 def display_modules():
-    return sorted(p.name for p in JS_DIR.glob("*.js") if not p.name.endswith("-pure.js"))
+    return sorted(
+        p.relative_to(JS_DIR).as_posix()
+        for p in JS_DIR.rglob("*.js")
+        if not p.name.endswith("-pure.js")
+    )
 
 
 def read_ceilings():
@@ -100,6 +105,12 @@ def compare(counts, ceilings):
     return problems
 
 
+def is_valid_module_key(name):
+    if not isinstance(name, str) or not VALID_MODULE_KEY.match(name):
+        return False
+    return all(part not in ("", ".", "..") for part in name.split("/"))
+
+
 def read_strict_ceilings(path=STRICT_CEILINGS_PATH):
     """Load per-file strict ceilings from JSON; absent entries mean 0."""
     if not path.exists():
@@ -109,10 +120,10 @@ def read_strict_ceilings(path=STRICT_CEILINGS_PATH):
     except (OSError, json.JSONDecodeError) as err:
         return {}, [f"{path.name}: {err}"]
     if not isinstance(data, dict):
-        return {}, [f"{path.name}: expected a JSON object mapping filename to positive integer"]
+        return {}, [f"{path.name}: expected a JSON object mapping module path to positive integer"]
     ceilings, problems = {}, []
     for name, cap in data.items():
-        if not isinstance(name, str) or not name.endswith(".js") or "/" in name:
+        if not is_valid_module_key(name):
             problems.append(f"{path.name}: invalid module key {name!r}")
             continue
         if isinstance(cap, bool) or not isinstance(cap, int) or cap <= 0:

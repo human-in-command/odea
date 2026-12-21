@@ -8,7 +8,7 @@
 import { api, appendAll, clear, h } from './core.js';
 import { bindMenu } from './menu.js';
 import { summary, deckRoundTabs, isCard } from './decks-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { threadReopenPath, reviewBarLabels, reviewBarPrimaryLabel, reviewBarEndActions } from './decks-pure.js';
 
 /** @param {{ d: any, state: any, local: any, isPastRound: () => boolean, openThread: () => boolean, reopenThread: (btn?: HTMLElement | null) => void, read: () => void, archiveAction: (action: string) => void, listAction: (action: string) => void }} ctx */

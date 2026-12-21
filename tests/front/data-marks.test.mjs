@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 import { classifyEvent, eventRendering } from '../../web/js/events-pure.js';
 import { accountMarkToggles } from '../../web/js/machines-pure.js';
-import { DICT, setAppLanguage } from '../../web/js/i18n-pure.js';
+import { DICT, setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const WEB_JS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'web', 'js');
 
@@ -52,8 +52,18 @@ test('a mark in place stays a strict 2-state choice; supervised keeps toggling',
   assert.match(m.zdr[0].ariaLabel, /Team/);
 });
 
+function walkJs(dir, prefix = '') {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...walkJs(path.join(dir, entry.name), rel));
+    else if (entry.name.endsWith('.js')) out.push(rel);
+  }
+  return out.sort();
+}
+
 test('legacy repository_zdr and zdr_required callers are completely removed from web/js/', () => {
-  for (const file of readdirSync(WEB_JS_DIR).filter((f) => f.endsWith('.js'))) {
+  for (const file of walkJs(WEB_JS_DIR)) {
     const src = readFileSync(path.join(WEB_JS_DIR, file), 'utf8');
     assert.equal(/\brepository_zdr\b/.test(src), false, `${file} must not reference removed repository_zdr`);
     assert.equal(/\bzdr_required\b/.test(src), false, `${file} must not reference removed zdr_required`);

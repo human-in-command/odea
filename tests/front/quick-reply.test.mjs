@@ -9,7 +9,7 @@ import {
   resolveReplyTarget,
   quickReplyState,
 } from '../../web/js/quote-pure.js';
-import { setAppLanguage, currentAppLanguage, tp } from '../../web/js/i18n-pure.js';
+import { setAppLanguage, currentAppLanguage, tp } from '../../web/js/i18n/i18n-pure.js';
 
 const staticPath = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));
 

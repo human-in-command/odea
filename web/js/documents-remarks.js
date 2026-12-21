@@ -14,7 +14,7 @@ import { forPicker, lengthWarning } from './composer.js';
 import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal } from './documents-pure.js';
 import { markdownFileName } from './download-pure.js';
 import { ptPost } from './for-you.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { adjustScale, hiddenParam, messageEl, renderMermaid } from './messages.js';
 
 /**

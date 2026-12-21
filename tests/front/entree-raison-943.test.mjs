@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eventRendering } from '../../web/js/events-pure.js';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 
 const sys = (event, event_data = {}) => ({ id: 1, kind: 'system', event, event_data, content: '' });
 const line = (event, data) => eventRendering(sys(event, data)).texte;

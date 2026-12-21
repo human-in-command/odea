@@ -33,8 +33,8 @@ import {
   orgSummaryStats,
   teamThreadCount,
 } from './people-pure.js';
-import { tn, tp } from './i18n-pure.js';
-import { t } from './i18n.js';
+import { tn, tp } from './i18n/i18n-pure.js';
+import { t } from './i18n/i18n.js';
 import { ROLE, state, say, confirm, codeCard, platformView, linkCode, openInvitation } from './people-ui.js';
 import { readDispositions, lentAgentsBlock } from './layouts.js';
 import { canOpenTeamManage, hasLoansInTeams, lentAgentLines } from './layout-pure.js';

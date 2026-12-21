@@ -6,7 +6,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { keyStroke } from './decks-choices-pure.js';
 
 // -- commenting a document along the text. The anchor of a remark is the passage as

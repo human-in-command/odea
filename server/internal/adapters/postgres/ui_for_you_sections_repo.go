@@ -5,107 +5,188 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
 var _ ports.UIForYouSectionsRepository = (*UIRepo)(nil)
 
-// ListForYouDisconnections returns up to 50 disconnected tool rows for machines owned by userID.
-func (r *UIRepo) ListForYouDisconnections(ctx context.Context, userID int64) ([]ports.UIForYouDisconnectionRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT tc.machine_id, m.name, tc.tool, COALESCE(tc.since, tc.updated_at), COALESCE(tc.reason, ''), tc.reconnect
-		FROM tool_connections tc
-		JOIN machines m ON m.id = tc.machine_id
-		WHERE tc.state NOT IN ('connected', 'connecte', 'ok')
-		  AND m.owner_user_id = $1
-		ORDER BY COALESCE(tc.since, tc.updated_at) ASC, tc.machine_id ASC
-		LIMIT 50
-	`, userID)
+func forYouSimpleSectionsQuery() string {
+	return `
+		SELECT section, ord, id, ref1, ref2, ref3, opt1, int_val, ts, b1, b2, s1, s2, s3, s4, s5, s6
+		FROM (
+			SELECT 'disconnect'::text AS section,
+			       row_number() OVER (ORDER BY COALESCE(tc.since, tc.updated_at) ASC, tc.machine_id ASC) AS ord,
+			       tc.machine_id AS id,
+			       0::bigint AS ref1, 0::bigint AS ref2, 0::bigint AS ref3,
+			       NULL::bigint AS opt1, 0 AS int_val,
+			       COALESCE(tc.since, tc.updated_at) AS ts,
+			       tc.reconnect AS b1, FALSE AS b2,
+			       m.name AS s1, tc.tool AS s2, COALESCE(tc.reason, '') AS s3,
+			       '' AS s4, '' AS s5, '' AS s6
+			FROM tool_connections tc
+			JOIN machines m ON m.id = tc.machine_id
+			WHERE tc.state NOT IN ('connected', 'connecte', 'ok')
+			  AND m.owner_user_id = $1
+			ORDER BY COALESCE(tc.since, tc.updated_at) ASC, tc.machine_id ASC
+			LIMIT 50
+		) AS disconn
+		UNION ALL
+		SELECT section, ord, id, ref1, ref2, ref3, opt1, int_val, ts, b1, b2, s1, s2, s3, s4, s5, s6
+		FROM (
+			SELECT 'invite'::text AS section,
+			       row_number() OVER (ORDER BY p.created_at DESC, p.id DESC) AS ord,
+			       p.id, p.thread_id AS ref1, p.team_id AS ref2, p.target_agent_id AS ref3,
+			       p.target_session_id AS opt1, 0 AS int_val,
+			       p.created_at AS ts,
+			       FALSE AS b1, FALSE AS b2,
+			       th.subject AS s1, tm.name AS s2, p.reason AS s3,
+			       a.name AS s4, m.name AS s5, p.requester_handle AS s6
+			FROM pending_agent_invites p
+			JOIN threads th ON th.id = p.thread_id
+			JOIN teams tm ON tm.id = p.team_id
+			JOIN agents a ON a.id = p.target_agent_id
+			JOIN machines m ON m.id = a.machine_id
+			WHERE p.owner_user_id = $1
+			  AND p.state = 'pending'
+			  AND th.state NOT IN ('archived', 'archive')
+			ORDER BY p.created_at DESC, p.id DESC
+			LIMIT 50
+		) AS invites
+		UNION ALL
+		SELECT section, ord, id, ref1, ref2, ref3, opt1, int_val, ts, b1, b2, s1, s2, s3, s4, s5, s6
+		FROM (
+			SELECT 'gateway'::text AS section,
+			       row_number() OVER (ORDER BY g.created_at DESC, g.id DESC) AS ord,
+			       g.id, g.thread_id AS ref1, COALESCE(g.target_gateway_id, 0) AS ref2, 0::bigint AS ref3,
+			       gw.read_up_to AS opt1, g.duration_h AS int_val,
+			       g.created_at AS ts,
+			       g.include_history AS b1, (g.target_gateway_id IS NOT NULL) AS b2,
+			       th.subject AS s1, g.name AS s2, g.permissions AS s3,
+			       g.requester_handle AS s4, g.action AS s5, '' AS s6
+			FROM gateway_proposals g
+			JOIN threads th ON th.id = g.thread_id
+			LEFT JOIN gateways gw ON gw.id = g.target_gateway_id
+			WHERE g.state = 'pending'
+			  AND th.state NOT IN ('archived', 'archive')
+			  AND ` + uiUserSeesThreadAliasSQL("th") + `
+			ORDER BY g.created_at DESC, g.id DESC
+			LIMIT 50
+		) AS gateways
+		UNION ALL
+		SELECT section, ord, id, ref1, ref2, ref3, opt1, int_val, ts, b1, b2, s1, s2, s3, s4, s5, s6
+		FROM (
+			SELECT 'login'::text AS section,
+			       row_number() OVER (ORDER BY at DESC, id DESC) AS ord,
+			       id, 0::bigint AS ref1, 0::bigint AS ref2, 0::bigint AS ref3,
+			       NULL::bigint AS opt1, 0 AS int_val,
+			       at AS ts,
+			       ok AS b1, new_ip AS b2,
+			       COALESCE(ip, '') AS s1, COALESCE(origin, '') AS s2, COALESCE(browser, '') AS s3,
+			       COALESCE(method, '') AS s4, '' AS s5, '' AS s6
+			FROM ui_logins
+			WHERE user_id = $1 AND ok = TRUE AND new_ip = TRUE AND seen_at IS NULL
+			ORDER BY at DESC, id DESC
+			LIMIT 20
+		) AS logins
+		UNION ALL
+		SELECT section, ord, id, ref1, ref2, ref3, opt1, int_val, ts, b1, b2, s1, s2, s3, s4, s5, s6
+		FROM (
+			SELECT 'factor'::text AS section,
+			       row_number() OVER (ORDER BY at DESC, id DESC) AS ord,
+			       id, 0::bigint AS ref1, 0::bigint AS ref2, 0::bigint AS ref3,
+			       NULL::bigint AS opt1, 0 AS int_val,
+			       at AS ts,
+			       FALSE AS b1, FALSE AS b2,
+			       COALESCE(ip, '') AS s1, COALESCE(origin, '') AS s2, COALESCE(browser, '') AS s3,
+			       action AS s4, kind AS s5, COALESCE(label, '') AS s6
+			FROM ui_factor_alerts
+			WHERE user_id = $1 AND seen_at IS NULL
+			ORDER BY at DESC, id DESC
+			LIMIT 20
+		) AS factors
+		ORDER BY section ASC, ord ASC
+	`
+}
+
+// ListForYouSimpleSections loads the five bounded per-user non-thread sections in one query.
+func (r *UIRepo) ListForYouSimpleSections(ctx context.Context, userID int64) (ports.UIForYouSimpleSections, error) {
+	out := ports.UIForYouSimpleSections{
+		Disconnections:  make([]ports.UIForYouDisconnectionRow, 0),
+		PendingInvites:  make([]ports.UIForYouAgentInviteRow, 0),
+		GatewayProposal: make([]ports.UIForYouGatewayProposalRow, 0),
+		NewLogins:       make([]ports.UIForYouLoginRow, 0),
+		FactorChanges:   make([]ports.UIForYouFactorChangeRow, 0),
+	}
+	rows, err := r.q(ctx).Query(ctx, forYouSimpleSectionsQuery(), userID)
 	if err != nil {
-		return nil, fmt.Errorf("list for-you disconnections: %w", err)
+		return out, fmt.Errorf("list for-you simple sections: %w", err)
 	}
 	defer rows.Close()
 
-	out := make([]ports.UIForYouDisconnectionRow, 0)
 	for rows.Next() {
-		var row ports.UIForYouDisconnectionRow
-		if err := rows.Scan(&row.MachineID, &row.Machine, &row.Tool, &row.Since, &row.Reason, &row.Reconnectable); err != nil {
-			continue
-		}
-		out = append(out, row)
+		appendForYouSimpleSectionRow(rows, &out)
 	}
 	return out, nil
 }
 
-// ListForYouPendingAgentInvites returns up to 50 pending team invitations targeting agents owned by userID.
-func (r *UIRepo) ListForYouPendingAgentInvites(ctx context.Context, userID int64) ([]ports.UIForYouAgentInviteRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT p.id, p.thread_id, th.subject, p.team_id, tm.name,
-		       p.target_agent_id, a.name, m.name, p.target_session_id,
-		       p.requester_handle, p.reason, p.created_at
-		FROM pending_agent_invites p
-		JOIN threads th ON th.id = p.thread_id
-		JOIN teams tm ON tm.id = p.team_id
-		JOIN agents a ON a.id = p.target_agent_id
-		JOIN machines m ON m.id = a.machine_id
-		WHERE p.owner_user_id = $1
-		  AND p.state = 'pending'
-		  AND th.state NOT IN ('archived', 'archive')
-		ORDER BY p.created_at DESC, p.id DESC
-		LIMIT 50
-	`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list for-you pending agent invites: %w", err)
+func appendForYouSimpleSectionRow(rows pgx.Rows, out *ports.UIForYouSimpleSections) {
+	var (
+		section                   string
+		ord, id, ref1, ref2, ref3 int64
+		opt1                      *int64
+		intVal                    int
+		ts                        *time.Time
+		b1, b2                    bool
+		s1, s2, s3, s4, s5, s6    string
+	)
+	if err := rows.Scan(
+		&section, &ord, &id, &ref1, &ref2, &ref3, &opt1, &intVal, &ts, &b1, &b2,
+		&s1, &s2, &s3, &s4, &s5, &s6,
+	); err != nil {
+		return
 	}
-	defer rows.Close()
-
-	out := make([]ports.UIForYouAgentInviteRow, 0)
-	for rows.Next() {
-		var row ports.UIForYouAgentInviteRow
-		if err := rows.Scan(
-			&row.ID, &row.ThreadID, &row.ThreadSubject, &row.TeamID, &row.TeamName,
-			&row.TargetAgentID, &row.TargetAgentName, &row.TargetMachineName, &row.TargetSessionID,
-			&row.RequesterHandle, &row.Reason, &row.CreatedAt,
-		); err != nil {
-			continue
+	switch section {
+	case "disconnect":
+		out.Disconnections = append(out.Disconnections, ports.UIForYouDisconnectionRow{
+			MachineID: id, Machine: s1, Tool: s2, Since: ts, Reason: s3, Reconnectable: b1,
+		})
+	case "invite":
+		out.PendingInvites = append(out.PendingInvites, ports.UIForYouAgentInviteRow{
+			ID: id, ThreadID: ref1, ThreadSubject: s1, TeamID: ref2, TeamName: s2,
+			TargetAgentID: ref3, TargetAgentName: s4, TargetMachineName: s5, TargetSessionID: opt1,
+			RequesterHandle: s6, Reason: s3, CreatedAt: derefTime(ts),
+		})
+	case "gateway":
+		var targetGW *int64
+		if b2 {
+			v := ref2
+			targetGW = &v
 		}
-		out = append(out, row)
+		out.GatewayProposal = append(out.GatewayProposal, ports.UIForYouGatewayProposalRow{
+			ID: id, ThreadID: ref1, ThreadSubject: s1, Name: s2, DurationH: intVal,
+			IncludeHistory: b1, Permissions: s3, RequesterHandle: s4, CreatedAt: derefTime(ts),
+			Action: s5, TargetGatewayID: targetGW, ReadUpTo: opt1,
+		})
+	case "login":
+		out.NewLogins = append(out.NewLogins, ports.UIForYouLoginRow{
+			ID: id, At: derefTime(ts), OK: b1, IP: s1, Origin: s2, Browser: s3, NewIP: b2, Method: s4,
+		})
+	case "factor":
+		out.FactorChanges = append(out.FactorChanges, ports.UIForYouFactorChangeRow{
+			ID: id, At: derefTime(ts), Action: s4, Kind: domain.AuthFactorKind(s5),
+			Label: s6, IP: s1, Origin: s2, Browser: s3,
+		})
 	}
-	return out, nil
 }
 
-// ListForYouGatewayProposals returns up to 50 pending guest gateway proposals in threads visible to userID.
-func (r *UIRepo) ListForYouGatewayProposals(ctx context.Context, userID int64) ([]ports.UIForYouGatewayProposalRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT g.id, g.thread_id, th.subject, g.name, g.duration_h, g.include_history, g.permissions,
-		       g.requester_handle, g.created_at, g.action, g.target_gateway_id, gw.read_up_to
-		FROM gateway_proposals g
-		JOIN threads th ON th.id = g.thread_id
-		LEFT JOIN gateways gw ON gw.id = g.target_gateway_id
-		WHERE g.state = 'pending'
-		  AND th.state NOT IN ('archived', 'archive')
-		  AND `+uiUserSeesThreadAliasSQL("th")+`
-		ORDER BY g.created_at DESC, g.id DESC
-		LIMIT 50
-	`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list for-you gateway proposals: %w", err)
+func derefTime(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
 	}
-	defer rows.Close()
-
-	out := make([]ports.UIForYouGatewayProposalRow, 0)
-	for rows.Next() {
-		var row ports.UIForYouGatewayProposalRow
-		if err := rows.Scan(
-			&row.ID, &row.ThreadID, &row.ThreadSubject, &row.Name, &row.DurationH, &row.IncludeHistory,
-			&row.Permissions, &row.RequesterHandle, &row.CreatedAt, &row.Action, &row.TargetGatewayID, &row.ReadUpTo,
-		); err != nil {
-			continue
-		}
-		out = append(out, row)
-	}
-	return out, nil
+	return *t
 }
 
 // ListForYouHandoffMeta returns requester and session metadata keyed by handoff ID.
@@ -194,60 +275,6 @@ func (r *UIRepo) ListForYouJoinRequests(ctx context.Context, userID int64, since
 		); err == nil {
 			out = append(out, row)
 		}
-	}
-	return out, nil
-}
-
-// ListForYouNewLogins returns up to 20 unseen new-IP logins for userID.
-func (r *UIRepo) ListForYouNewLogins(ctx context.Context, userID int64) ([]ports.UIForYouLoginRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT id, at, ok, COALESCE(ip, ''), COALESCE(origin, ''), COALESCE(browser, ''), new_ip, COALESCE(method, '')
-		FROM ui_logins
-		WHERE user_id = $1 AND ok = TRUE AND new_ip = TRUE AND seen_at IS NULL
-		ORDER BY at DESC, id DESC
-		LIMIT 20
-	`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list for-you new logins: %w", err)
-	}
-	defer rows.Close()
-
-	out := make([]ports.UIForYouLoginRow, 0)
-	for rows.Next() {
-		var row ports.UIForYouLoginRow
-		if err := rows.Scan(&row.ID, &row.At, &row.OK, &row.IP, &row.Origin, &row.Browser, &row.NewIP, &row.Method); err != nil {
-			continue
-		}
-		out = append(out, row)
-	}
-	return out, nil
-}
-
-// ListForYouFactorChanges returns up to 20 unseen auth factor change alerts for userID.
-func (r *UIRepo) ListForYouFactorChanges(ctx context.Context, userID int64) ([]ports.UIForYouFactorChangeRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT id, at, action, kind, COALESCE(label, ''), COALESCE(ip, ''), COALESCE(origin, ''), COALESCE(browser, '')
-		FROM ui_factor_alerts
-		WHERE user_id = $1 AND seen_at IS NULL
-		ORDER BY at DESC, id DESC
-		LIMIT 20
-	`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("list for-you factor changes: %w", err)
-	}
-	defer rows.Close()
-
-	out := make([]ports.UIForYouFactorChangeRow, 0)
-	for rows.Next() {
-		var (
-			row  ports.UIForYouFactorChangeRow
-			kind string
-		)
-		if err := rows.Scan(&row.ID, &row.At, &row.Action, &kind, &row.Label, &row.IP, &row.Origin, &row.Browser); err != nil {
-			continue
-		}
-		row.Kind = domain.AuthFactorKind(kind)
-		out = append(out, row)
 	}
 	return out, nil
 }

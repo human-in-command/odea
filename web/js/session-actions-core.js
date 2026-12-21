@@ -9,7 +9,7 @@
 import { $, api, clear, h, doSessionName } from './core.js';
 import { formatApiError } from './core-pure.js';
 import { unfilteredPath } from './context-filter-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { toTerminate, endEffect, endText } from './session-actions-pure.js';
 
 // -- the server's "Sessions" view, shared and briefly cached ------------------------------

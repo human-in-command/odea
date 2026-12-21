@@ -10,7 +10,7 @@
  * Native ES module, DOM-free pure logic, no build tool.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { formatDecimal, formatPercent } from './formats-pure.js';
 import { sessionLevelInfo } from './model-pure.js';
 import { COGNITIVE_TIERS } from './model-selection-pure.js';

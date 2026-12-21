@@ -6,7 +6,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { WORDS } from './documents-pure.js';
 import { DEFAULT_CHOICE, statusLabel } from './decks-choices-pure.js';
 import { lines } from './decks-blocks-pure.js';

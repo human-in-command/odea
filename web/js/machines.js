@@ -20,7 +20,7 @@ import { isPlatformAdmin, setBadge } from './state.js';
 import { freshAnnouncement, readAdminMachines, readEnrollments,
   removedBlock } from './admin.js';
 import { connectButton, connectPanel, reconnectButton, reconnectPanel } from './machine-connect.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { contextMode } from './context-filter-pure.js';
 import { currentContextFilter } from './context-filter.js';
 import { readDispositions } from './layouts.js';

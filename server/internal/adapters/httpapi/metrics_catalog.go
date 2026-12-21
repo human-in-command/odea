@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"odea/server/internal/ports"
 )
 
 const (
@@ -467,6 +469,16 @@ func (rt *Router) loadInstallationDeclaredModels(ctx context.Context, machineIDs
 	}
 	for _, row := range rt.deps.Sessions.ListInstallationsDeclaredModels(ctx, machineIDs) {
 		if parsed := parseDeclaredModelsJSON(row.ModelsRaw); len(parsed) > 0 {
+			out[machineToolKey{machineID: row.MachineID, tool: row.Tool}] = parsed
+		}
+	}
+	return out
+}
+
+func declaredModelsFromInstallations(rows []ports.UIInstallationRow) map[machineToolKey][]DeclaredModelWindow {
+	out := make(map[machineToolKey][]DeclaredModelWindow)
+	for _, row := range rows {
+		if parsed := parseInstallationModelsFromCaps(row.Capabilities); len(parsed) > 0 {
 			out[machineToolKey{machineID: row.MachineID, tool: row.Tool}] = parsed
 		}
 	}

@@ -15,7 +15,7 @@ import { accessLabel } from './access-pure.js';
 import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from './anchor-pure.js';
 import { loadDocuments } from './documents.js';
 import { goalCardSig } from './goal-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { clearMsgsById, loadMessages, msgsById, recordParticipation, renderMermaid } from './messages.js';
 import { atBottom, isHidden, newOnesLabel, visibilityLine, whoLabel } from './one-to-one-thread-pure.js';
 import { peopleCard, readListening } from './participants.js';

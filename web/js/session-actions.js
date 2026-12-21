@@ -9,7 +9,7 @@
 
 import { h } from './core.js';
 import { openDialog } from './dialog.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { openFloatingMenu, positionFloatingMenu } from './menu.js';
 import { sessionItems as pureSessionItems } from './session-actions-pure.js';
 import { forgetSessions } from './session-actions-core.js';

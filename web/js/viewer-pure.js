@@ -8,7 +8,7 @@
  * from the center of the view. Testable by node alone (tests/front/visionneuse.test.mjs).
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 export const ZOOM_MAX = 6;
 /** The zoom of a double tap (or double click). */
 export const ZOOM_DOUBLE = 2.5;

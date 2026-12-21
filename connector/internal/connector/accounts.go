@@ -3,6 +3,7 @@
 package connector
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -224,6 +225,45 @@ func (c *Connector) PushAccounts() error {
 	return c.sendAccounts(items, keys, false)
 }
 
+func (c *Connector) noteNextStr(key string, next *string) {
+	if next == nil {
+		c.noteNext(key, nil)
+		return
+	}
+	c.noteNext(key, *next)
+}
+
+func decodePutToolAccounts(raw []byte, rep any) ([]apiv3.ToolAccountSaved, bool) {
+	if len(raw) == 0 {
+		return nil, false
+	}
+	var resp apiv3.PutToolAccountsResponse
+	if json.Unmarshal(raw, &resp) != nil {
+		return nil, false
+	}
+	if ro := pyjson.Obj(rep); ro != nil {
+		for _, x := range pyjson.List(ro.Get("tool_accounts")) {
+			if o := pyjson.Obj(x); o != nil && o.Has("ignored") {
+				return nil, false
+			}
+		}
+	}
+	for _, acc := range resp.ToolAccounts {
+		if acc.Provider == "" {
+			return nil, false
+		}
+	}
+	return resp.ToolAccounts, true
+}
+
+func (c *Connector) logAccountsSummary(b []string) {
+	if len(b) == 0 {
+		c.Journal("accounts: none")
+	} else {
+		c.Journal("accounts: " + strings.Join(b, ", "))
+	}
+}
+
 // sendAccounts: the push and the reading of the response; a probe writes
 // nothing to the log (the push that reads follows at once).
 func (c *Connector) sendAccounts(items []*pyjson.Object, keys []string, probe bool) error {
@@ -231,9 +271,38 @@ func (c *Connector) sendAccounts(items []*pyjson.Object, keys []string, probe bo
 	for i, x := range items {
 		l[i] = x
 	}
-	r, err := c.call("PUT", "/api/v3/connector/tool-accounts", pyjson.O("tool_accounts", l))
+	raw, r, err := c.callRaw("PUT", "/api/v3/connector/tool-accounts", pyjson.O("tool_accounts", l))
 	if err != nil {
 		return err
+	}
+	if typed, ok := decodePutToolAccounts(raw, r); ok {
+		if len(typed) == len(keys) {
+			// when to read each account again (an older Odea: nothing).
+			for i, acc := range typed {
+				if keys[i] != "" {
+					c.noteNextStr(keys[i], acc.NextReadAt)
+				}
+			}
+		}
+		if probe {
+			return nil
+		}
+		if len(typed) > 0 {
+			var b []string
+			for i, acc := range typed {
+				switch {
+				case i < len(items) && pyjson.Truthy(items[i].Get("deferred")):
+					b = append(b, acc.Provider+" deferred (read recently, or shared backoff)")
+				case acc.Error != nil && *acc.Error != "":
+					b = append(b, accountErrorText(acc.Provider, *acc.Error, c.alreadyProbed(acc.Provider)))
+				default:
+					c.alreadyProbed(acc.Provider)
+					b = append(b, fmt.Sprintf("%s %d window(s)", acc.Provider, len(acc.Quotas)))
+				}
+			}
+			c.logAccountsSummary(b)
+			return nil
+		}
 	}
 	rep := pyjson.List(pyjson.Obj(r).Get("tool_accounts"))
 	if len(rep) == len(keys) {
@@ -266,11 +335,7 @@ func (c *Connector) sendAccounts(items []*pyjson.Object, keys []string, probe bo
 			b = append(b, fmt.Sprintf("%s %d window(s)", pyjson.Str(o.Get("provider")), len(pyjson.List(o.Get("quotas")))))
 		}
 	}
-	if len(b) == 0 {
-		c.Journal("accounts: none")
-	} else {
-		c.Journal("accounts: " + strings.Join(b, ", "))
-	}
+	c.logAccountsSummary(b)
 	return nil
 }
 
@@ -324,6 +389,17 @@ func (c *Connector) DetectedAccounts(machineName string) []DetectedAccount {
 	return out
 }
 
+func decodeOutOfCreditResponse(raw []byte) (apiv3.OutOfCreditResponse, bool) {
+	if len(raw) == 0 {
+		return apiv3.OutOfCreditResponse{}, false
+	}
+	var resp apiv3.OutOfCreditResponse
+	if json.Unmarshal(raw, &resp) != nil {
+		return apiv3.OutOfCreditResponse{}, false
+	}
+	return resp, true
+}
+
 // ReportOutOfCredit: called by an adapter (zcode, claude, gemini) as soon
 // as a 429 / exhausted plan is observed directly. Deduplicates by provider
 // (at most one call every 2 min) and warns the server (`POST
@@ -358,10 +434,12 @@ func (c *Connector) ReportOutOfCredit(provider, window string, resumed time.Time
 		body.Set("detail", contract.Prefix(detail, 200))
 	}
 	go func() {
-		if _, err := c.call("POST", "/api/v3/connector/out-of-credit", body); err != nil {
+		raw, _, err := c.callRaw("POST", "/api/v3/connector/out-of-credit", body)
+		if err != nil {
 			c.Journal(fmt.Sprintf("%s credit exhausted: report to Odea refused (%v)", provider, err))
 			return
 		}
+		_, _ = decodeOutOfCreditResponse(raw)
 		c.Journal(fmt.Sprintf("%s credit exhausted (%s) reported to Odea", provider, window))
 	}()
 }

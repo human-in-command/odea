@@ -13,7 +13,7 @@
 
 // @ts-check
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import {
   SET, LABELS, QUICK_SET, CATEGORIES_EMOJIS, ALL_LABELS, LABEL_KEYS, CATEGORY_KEYS,
 } from './reactions-catalog-pure.js';

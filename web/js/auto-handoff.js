@@ -18,8 +18,8 @@
 import { $, api, appendAll, clear, h } from './core.js';
 import { bindDialog } from './dialog.js';
 import { registerPoll } from './poll.js';
-import { t as tr } from './i18n.js';
-import { tp } from './i18n-pure.js';
+import { t as tr } from './i18n/i18n.js';
+import { tp } from './i18n/i18n-pure.js';
 import { button, counter, explanation, k, thresholds, wakeupsPauseIndicator, wakeupsPauseSwitch } from './auto-handoff-pure.js';
 import {
   WARM_HIBERNATE_BOUNDS,

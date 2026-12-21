@@ -13,7 +13,7 @@ import { formatAgentAddress } from './agent-address-pure.js';
 import { graph } from './network-graph.js';
 import { periodLabel } from './network-view-state.js';
 import { recentMin, relayedText, sessionDrawnThreads } from './network-facts.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { unfilteredPath } from './context-filter-pure.js';
 
 

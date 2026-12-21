@@ -9,7 +9,7 @@
  * Pure logic, no DOM: unit tests in tests/front/session-answer.test.mjs.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { formatDateTime, formatHourMinute, parisDayKey } from './formats-pure.js';
 
 /**

@@ -18,7 +18,7 @@
  * @typedef {import('../../tests/front/types/api.js').ConductTotals} ConductTotals
  */
 
-import { currentAppLanguage } from './i18n-pure.js';
+import { currentAppLanguage } from './i18n/i18n-pure.js';
 
 const CONDUCT_LABELS = {
   en: {

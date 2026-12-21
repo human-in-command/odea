@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const staticPath = (rel) => fileURLToPath(new URL(`../../web/${rel}`, import.meta.url));
-const I = await import(staticPath('js/i18n-pure.js'));
+const I = await import(staticPath('js/i18n/i18n-pure.js'));
 const GW = await import(staticPath('js/gateway-pure.js'));
 const GP = await import(staticPath('js/guest-presence-pure.js'));
 const HP = await import(staticPath('js/human-presence-pure.js'));

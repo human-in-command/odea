@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -265,6 +266,69 @@ func (r *ProjectsRepo) ListRepositoryAlertDiffs(ctx context.Context, alertIDs []
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate repository alert diffs: %w", err)
+	}
+	return out, nil
+}
+
+// ListForYouOpenAlerts returns open alerts owned by ownerUserID on unmerged repositories,
+// joined with repository keys/names and base/new sheet version author labels.
+func (r *ProjectsRepo) ListForYouOpenAlerts(ctx context.Context, ownerUserID int64) ([]ports.ForYouOpenAlertRow, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT a.id, a.owner_user_id, a.repository_id, a.kind, a.base_version, a.new_version,
+		       a.actor_label, a.reason, a.diff, a.dispute_at, a.created_at, a.resolved_at, a.resolved_by, a.resolution,
+		       r.canonical_key, r.display_name,
+		       bv.author_label, nv.author_label
+		FROM repository_alerts a
+		JOIN repositories r ON r.id = a.repository_id
+		LEFT JOIN repository_sheet_versions bv
+		       ON bv.repository_id = a.repository_id AND bv.version = a.base_version
+		LEFT JOIN repository_sheet_versions nv
+		       ON nv.repository_id = a.repository_id AND nv.version = a.new_version
+		WHERE a.owner_user_id = $1
+		  AND a.resolved_at IS NULL
+		  AND r.merged_into_id IS NULL
+		ORDER BY a.created_at DESC, a.id DESC
+	`, ownerUserID)
+	if err != nil {
+		return nil, fmt.Errorf("list for-you open alerts: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]ports.ForYouOpenAlertRow, 0)
+	for rows.Next() {
+		row, err := scanForYouOpenAlertRow(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan for-you open alert: %w", err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate for-you open alerts: %w", err)
+	}
+	return out, nil
+}
+
+func scanForYouOpenAlertRow(row pgx.Row) (ports.ForYouOpenAlertRow, error) {
+	var (
+		out        ports.ForYouOpenAlertRow
+		diffRaw    []byte
+		resolvedBy *string
+		resolution *string
+	)
+	err := row.Scan(
+		&out.Alert.ID, &out.Alert.OwnerUserID, &out.Alert.RepositoryID, &out.Alert.Kind,
+		&out.Alert.BaseVersion, &out.Alert.NewVersion, &out.Alert.ActorLabel, &out.Alert.Reason,
+		&diffRaw, &out.Alert.DisputeAt, &out.Alert.CreatedAt, &out.Alert.ResolvedAt, &resolvedBy, &resolution,
+		&out.RepositoryKey, &out.DisplayName, &out.BaseAuthor, &out.NewAuthor,
+	)
+	if err != nil {
+		return ports.ForYouOpenAlertRow{}, err
+	}
+	out.Alert.ResolvedBy = derefText(resolvedBy)
+	out.Alert.Resolution = derefText(resolution)
+	if len(diffRaw) > 0 {
+		_ = json.Unmarshal(diffRaw, &out.Alert.Diff)
 	}
 	return out, nil
 }

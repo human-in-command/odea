@@ -10,7 +10,7 @@
  * Native ES module, DOM-free pure logic, no build tool.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { formatInteger } from './formats-pure.js';
 import { accountArbitrationMode, isLocalAccount, quotaLevelTier } from './account-quota-pure.js';
 import { machineReadFailed, quotaUnmeasured } from './machines-pure.js';

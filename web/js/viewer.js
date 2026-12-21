@@ -8,7 +8,7 @@
  * given to it.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { h, doSessionName, when } from './core.js';
 import { openDialog } from './dialog.js';
 import { toggleZoom, counter, deckCounter, decision, distance, doubleTap, isInImage,

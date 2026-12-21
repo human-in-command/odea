@@ -7,7 +7,7 @@ import { clear, h, when } from './core.js';
 import { authorName, renderMermaid } from './messages.js';
 import { icon, thumbnail } from './attachments.js';
 import { rendered } from './attachments-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import {
   summary, attachmentKey, accounts, isSection, filterId, summaryLabel, accountLabel,
   remarksLabel, blockSign, filteredView, fileOf, proposalsLabel, openOnesOf,

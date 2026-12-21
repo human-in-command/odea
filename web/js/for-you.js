@@ -22,12 +22,12 @@ import { tracked } from './thread.js';
 import { contextAlerts, ALERT_THRESHOLD } from './sessions-pure.js';
 import { rememberRefs } from './messages.js';
 import { alertText } from './logins-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import {
   enrollmentReminder, enrollmentText, remainderSummary, forYouBadgeCount,
   newQuestionsToNotify,
 } from './for-you-pure.js';
-import { t } from './i18n.js';
+import { t } from './i18n/i18n.js';
 import { currentSpaces } from './context-filter.js';
 import { spaceBadgeView } from './context-filter-pure.js';
 import {

@@ -11,7 +11,7 @@ import { sceneSource } from './network-scene-source.mjs';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../web/js/${f}`, import.meta.url));
-const I = await import(js('i18n-pure.js'));
+const I = await import(js('i18n/i18n-pure.js'));
 const P = await import(js('human-presence-pure.js'));
 const G = await import(js('network-g5-pure.js'));
 const S = await import(js('share-pure.js'));

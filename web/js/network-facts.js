@@ -11,7 +11,7 @@ import { $, h } from './core.js';
 import { drawnHumanThreadCount, drawnSessionThreadCount } from './network-pure.js';
 import { graph } from './network-graph.js';
 import { replayCut } from './network-timeline.js';
-import { tn } from './i18n-pure.js';
+import { tn } from './i18n/i18n-pure.js';
 
 /** Drawn threads currently linked to session `s` in the active scene. */
 export function sessionDrawnThreads(s) {

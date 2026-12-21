@@ -25,8 +25,17 @@ function readText(filePath) {
   return readFileSync(filePath, 'utf8');
 }
 
-function listWithExt(dir, ext) {
-  return readdirSync(dir).filter((f) => f.endsWith(ext)).sort();
+function walkWithExt(dir, ext, prefix = '') {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      out.push(...walkWithExt(path.join(dir, entry.name), ext, rel));
+    } else if (entry.name.endsWith(ext)) {
+      out.push(rel);
+    }
+  }
+  return out.sort();
 }
 
 // Line count matching Python splitlines(): a trailing newline does not
@@ -240,8 +249,8 @@ function browserGlobalHits(stripped) {
   return hits;
 }
 
-const JS_FILES = listWithExt(JS_DIR, '.js');
-const CSS_FILES = listWithExt(CSS_DIR, '.css');
+const JS_FILES = walkWithExt(JS_DIR, '.js');
+const CSS_FILES = walkWithExt(CSS_DIR, '.css');
 const INDEX_HTML = readText(INDEX_PATH);
 
 function formatArchFailure(location, rule, whatToDo, guide) {
@@ -326,7 +335,7 @@ test('unit: withinFrozenCap is one-directional (shrinking passes, growing fails)
 
 // ---- Guardrail 1: Service Worker parity ----
 
-test('guardrail 1: sw.js MODULES is exactly web/js/*.js (no missing, ghost or duplicate)', () => {
+test('guardrail 1: sw.js MODULES is exactly web/js/**/*.js (no missing, ghost or duplicate)', () => {
   const swText = readText(SW_PATH);
   const m = swText.match(/const MODULES\s*=\s*\[(.*?)\];/s);
   assert.ok(m, formatArchFailure('web/pwa/sw.js:1', 'sw.js must declare const MODULES = [...]', 'restore const MODULES = [...] in web/pwa/sw.js', 'AGENT_GUIDES/screens.md'));
@@ -337,7 +346,7 @@ test('guardrail 1: sw.js MODULES is exactly web/js/*.js (no missing, ghost or du
   const diskSet = new Set(JS_FILES);
   const missing = JS_FILES.filter((f) => !modSet.has(f));
   const ghost = modules.filter((f) => !diskSet.has(f));
-  assert.deepEqual(missing, [], formatArchFailure(`web/pwa/sw.js (${missing.join(', ')})`, 'every web/js/*.js module must be registered in sw.js MODULES', 'add the missing module path(s) to MODULES in web/pwa/sw.js', 'AGENT_GUIDES/screens.md'));
+  assert.deepEqual(missing, [], formatArchFailure(`web/pwa/sw.js (${missing.join(', ')})`, 'every web/js/**/*.js module must be registered in sw.js MODULES', 'add the missing module path(s) to MODULES in web/pwa/sw.js', 'AGENT_GUIDES/screens.md'));
   assert.deepEqual(ghost, [], formatArchFailure(`web/pwa/sw.js (${ghost.join(', ')})`, 'sw.js MODULES must not reference deleted files', 'remove the ghost entry(ies) from MODULES in web/pwa/sw.js', 'AGENT_GUIDES/screens.md'));
 });
 
@@ -357,7 +366,7 @@ test('guardrail 2: index.html /static/css links are exactly web/css/*.css', () =
 
 // ---- Guardrail 3: zero bundler, no bare or unresolved import, no dead module ----
 
-test('guardrail 3a: every import in web/js/*.js is relative and resolves to an existing file', () => {
+test('guardrail 3a: every import in web/js/**/*.js is relative and resolves to an existing file', () => {
   const bare = [];
   const unresolved = [];
   for (const f of JS_FILES) {
@@ -375,7 +384,7 @@ test('guardrail 3a: every import in web/js/*.js is relative and resolves to an e
   assert.deepEqual(unresolved, [], formatArchFailure(unresolved.join('; '), 'every ES module import must resolve to an existing file', 'fix the import path or restore the target file', 'AGENT_GUIDES/screens.md'));
 });
 
-test('guardrail 3b: every web/js/*.js is referenced by index.html or another web/js/*.js', () => {
+test('guardrail 3b: every web/js/**/*.js is referenced by index.html or another web/js/**/*.js', () => {
   const referenced = new Set(
     [...INDEX_HTML.matchAll(/src="\/static\/js\/([^"]+)"/g)].map((x) => x[1]),
   );
@@ -384,12 +393,12 @@ test('guardrail 3b: every web/js/*.js is referenced by index.html or another web
     for (const spec of extractSpecifiers(readText(abs))) {
       const resolved = resolveSpecifier(abs, spec);
       if (resolved !== null && resolved.startsWith(JS_DIR + path.sep)) {
-        referenced.add(path.basename(resolved));
+        referenced.add(path.relative(JS_DIR, resolved).split(path.sep).join('/'));
       }
     }
   }
   const dead = JS_FILES.filter((f) => !referenced.has(f));
-  assert.deepEqual(dead, [], formatArchFailure(dead.join(', '), 'every web/js/*.js module must be reachable from index.html', 'import the module where it is used or delete the dead file', 'AGENT_GUIDES/screens.md'));
+  assert.deepEqual(dead, [], formatArchFailure(dead.join(', '), 'every web/js/**/*.js module must be reachable from index.html', 'import the module where it is used or delete the dead file', 'AGENT_GUIDES/screens.md'));
 });
 
 // ---- Guardrail 4: *-pure.js boundary ----
@@ -406,13 +415,23 @@ test('guardrail 4a: *-pure.js files access no browser global after stripping com
 });
 
 test('guardrail 4b: *-pure.js files only import *-pure.js or the frozen allow-list', () => {
-  const allowList = new Set(['outils.js', 'plan-metering.js', 'api-prices.js']);
+  const allowList = new Set([
+    'outils.js',
+    'core/outils.js',
+    'plan-metering.js',
+    'plans/plan-metering.js',
+    'api-prices.js',
+    'plans/api-prices.js',
+  ]);
   const bad = [];
   for (const f of JS_FILES.filter((x) => x.endsWith('-pure.js'))) {
     const abs = path.join(JS_DIR, f);
     for (const spec of extractSpecifiers(readText(abs))) {
-      const base = spec.split('/').pop();
-      if (!(base.endsWith('-pure.js') || allowList.has(base))) {
+      const resolved = resolveSpecifier(abs, spec);
+      const rel = resolved !== null && resolved.startsWith(JS_DIR + path.sep)
+        ? path.relative(JS_DIR, resolved).split(path.sep).join('/')
+        : null;
+      if (rel === null || !(rel.endsWith('-pure.js') || allowList.has(rel))) {
         bad.push(`${f} -> ${spec}`);
       }
     }
@@ -501,7 +520,7 @@ test('guardrail 6: size caps for new files, frozen tables for pre-existing over-
 
   const jsViolations = [];
   for (const f of JS_FILES) {
-    if (f === 'i18n-pure.js') continue; // bilingual catalogue, explicitly exempt
+    if (f === 'i18n-pure.js' || f === 'i18n/i18n-pure.js') continue; // bilingual catalogue, explicitly exempt
     const n = lineCount(readText(path.join(JS_DIR, f)));
     const limit = FROZEN_JS_OVER_CAP[f] ?? JS_CAP;
     if (!withinFrozenCap(n, limit)) {
@@ -600,7 +619,7 @@ test('guardrail 7: :free/-free suffix parsing never exceeds the frozen counts', 
   );
 });
 
-test('guardrail 8: every web/js/*-pure.js module is typechecked under tsconfig.check.json', () => {
+test('guardrail 8: every web/js/**/*-pure.js module is typechecked under tsconfig.check.json', () => {
   const tsconfig = JSON.parse(readText(path.join(TEST_DIR, 'tsconfig.check.json')));
   const listed = new Set(tsconfig.files);
   const pureFiles = JS_FILES.filter((f) => f.endsWith('-pure.js'));
@@ -621,7 +640,7 @@ test('guardrail 8: every web/js/*-pure.js module is typechecked under tsconfig.c
   assert.deepEqual(
     jsEntries,
     sortedCopy,
-    'the ../../web/js/*.js entries of tsconfig.check.json must stay sorted',
+    'the ../../web/js/**/*.js entries of tsconfig.check.json must stay sorted',
   );
   assert.equal(tsconfig.files[tsconfig.files.length - 1], './types/api.d.ts', './types/api.d.ts must stay last');
   const dead = tsconfig.files.filter((f) => f.endsWith('.js') && !existsSync(path.resolve(TEST_DIR, f)));
@@ -633,10 +652,19 @@ test('guardrail 9: no import cycle between *-pure.js modules', () => {
   // descends into the module both sides read (or a small third one), never a
   // pair of modules importing each other. No exception is declared.
   const pureFiles = JS_FILES.filter((f) => f.endsWith('-pure.js'));
-  const importsOf = (f) =>
-    [...readText(path.join(JS_DIR, f)).matchAll(/from '\.\/([\w.-]+\.js)'/g)]
-      .map((m) => m[1])
-      .filter((d) => d.endsWith('-pure.js') && pureFiles.includes(d));
+  const pureSet = new Set(pureFiles);
+  const importsOf = (f) => {
+    const abs = path.join(JS_DIR, f);
+    const deps = new Set();
+    for (const spec of extractSpecifiers(readText(abs))) {
+      const resolved = resolveSpecifier(abs, spec);
+      if (resolved !== null && resolved.startsWith(JS_DIR + path.sep)) {
+        const rel = path.relative(JS_DIR, resolved).split(path.sep).join('/');
+        if (rel.endsWith('-pure.js') && pureSet.has(rel)) deps.add(rel);
+      }
+    }
+    return [...deps].sort();
+  };
   const graph = new Map(pureFiles.map((f) => [f, importsOf(f)]));
   const cycles = [];
   const walk = (node, trail) => {
@@ -1054,8 +1082,8 @@ test('guardrail 11: JS import cycles never exceed the per-file frozen intra-cycl
     for (const spec of extractSpecifiers(readText(abs))) {
       const resolved = resolveSpecifier(abs, spec);
       if (resolved !== null && resolved.startsWith(JS_DIR + path.sep)) {
-        const base = path.basename(resolved);
-        if (jsSet.has(base)) deps.add(base);
+        const rel = path.relative(JS_DIR, resolved).split(path.sep).join('/');
+        if (jsSet.has(rel)) deps.add(rel);
       }
     }
     graph.set(f, [...deps].sort());

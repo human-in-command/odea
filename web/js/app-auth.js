@@ -9,8 +9,8 @@
 import { $, call, navigate } from './core.js';
 import { appEl, registerLockHandler, setCurrent } from './state.js';
 import { forgetForYou } from './for-you.js';
-import { applyLanguageDom, t } from './i18n.js';
-import { tp } from './i18n-pure.js';
+import { applyLanguageDom, t } from './i18n/i18n.js';
+import { tp } from './i18n/i18n-pure.js';
 import { isPrefilled, suggestShortLogin } from './logins-pure.js';
 import { browserMessage, credentialJson, requestOptions } from './passkeys-pure.js';
 

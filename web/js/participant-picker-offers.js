@@ -4,7 +4,7 @@
  * Native ES module, no build tool; wired through the shared context object.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { api, h } from './core.js';
 import {
   connectedMachines, initialMachine, machineForRepo, machineRepos, offersWithoutModel, repoIndex, threadContext,

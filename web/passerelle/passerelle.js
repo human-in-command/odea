@@ -4,7 +4,7 @@
 // activation is kept in this browser (localStorage); long polling keeps the thread up to
 // date.
 
-import { effectiveLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n-pure.js';
+import { effectiveLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n/i18n-pure.js';
 
 const API = '/api/v3/gateway';
 const HEADER = 'X-Odea-Gateway';

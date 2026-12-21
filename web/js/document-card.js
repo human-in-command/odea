@@ -8,7 +8,7 @@
  * badges, progress bar, metadata line, and view-specific leading/trailing actions.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { svgIcon } from './core.js';
 import { thumbnail } from './attachments.js';
 

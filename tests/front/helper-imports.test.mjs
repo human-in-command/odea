@@ -5,14 +5,27 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const dir = new URL('../../web/js/', import.meta.url);
-const helperSrc = readFileSync(new URL('warm-hibernate-pure.js', dir), 'utf8');
+
+function walkJs(base, prefix = '') {
+  const out = [];
+  for (const entry of readdirSync(base, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...walkJs(new URL(`${entry.name}/`, base), rel));
+    else if (entry.name.endsWith('.js')) out.push(rel);
+  }
+  return out.sort();
+}
+
+const files = walkJs(dir);
+const helperFile = files.find((f) => f === 'warm-hibernate-pure.js' || f.endsWith('/warm-hibernate-pure.js'));
+const helperSrc = readFileSync(new URL(helperFile, dir), 'utf8');
 const names = [...helperSrc.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map((m) => m[1]);
 
 test('warm-hibernate helpers called in a module are imported or declared there', () => {
   assert.ok(names.length > 0);
   const problems = [];
-  for (const f of readdirSync(dir).filter((n) => n.endsWith('.js'))) {
-    if (f === 'warm-hibernate-pure.js') continue;
+  for (const f of files) {
+    if (f === helperFile) continue;
     const src = readFileSync(new URL(f, dir), 'utf8');
     for (const n of names) {
       if (!new RegExp(`(^|[^\\w.$])${n}\\(`).test(src)) continue;

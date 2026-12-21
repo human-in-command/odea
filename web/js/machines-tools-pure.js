@@ -5,7 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { prevails } from './plan-metering.js';
 import { quotaGaugeClass } from './account-quota-pure.js';
 

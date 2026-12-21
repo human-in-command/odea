@@ -1349,7 +1349,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorConfigResponseJSON'
+                $ref: '#/components/schemas/Apiv3ConnectorConfigResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1439,7 +1439,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConnectorInstallationsResponseJSON'
+                $ref: '#/components/schemas/Apiv3ConnectorInstallationsResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1466,7 +1466,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OutOfCreditResponseJSON'
+                $ref: '#/components/schemas/Apiv3OutOfCreditResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -1514,7 +1514,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TurnFailureResponseJSON'
+                $ref: '#/components/schemas/Apiv3TurnFailureResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2010,7 +2010,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PutToolAccountsResponseJSON'
+                $ref: '#/components/schemas/Apiv3PutToolAccountsResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2058,7 +2058,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TurnSuccessResponseJSON'
+                $ref: '#/components/schemas/Apiv3TurnSuccessResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -2079,7 +2079,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CommandUsageAcceptedJSON'
+                $ref: '#/components/schemas/Apiv3CommandUsageAcceptedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -22040,6 +22040,13 @@ components:
           type: boolean
         session_id:
           type: integer
+    Apiv3CommandUsageAcceptedResponse:
+      type: object
+      required:
+        - accepted
+      properties:
+        accepted:
+          type: integer
     Apiv3ConnectorAckEntry:
       type: object
       required:
@@ -22083,6 +22090,149 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3ActivityAckEntry'
+    Apiv3ConnectorChoices:
+      type: object
+      required:
+        - repositories
+        - roots
+        - tool_accounts
+        - tools
+        - trusted_roots
+      properties:
+        repositories:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
+        roots:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
+        tool_accounts:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
+        tools:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
+        trusted_roots:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
+    Apiv3ConnectorConfigResponse:
+      type: object
+      required:
+        - account
+        - choices
+        - confirmed
+        - folders
+        - installations
+        - machine
+        - publication_key
+        - repositories
+        - roots
+        - served_version
+        - tool_accounts
+        - tools
+        - trusted_roots
+        - version
+      properties:
+        account:
+          type: string
+        choices:
+          $ref: '#/components/schemas/Apiv3ConnectorChoices'
+        confirmed:
+          type: boolean
+        folders:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        installations:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Installation'
+        machine:
+          type: string
+        publication_key:
+          type: string
+        repositories:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
+        roots:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
+        served_version:
+          type: string
+        tool_accounts:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
+        tools:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
+        trusted_roots:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
+        version:
+          type: string
     Apiv3ConnectorFoldersResponse:
       type: object
       required:
@@ -22097,6 +22247,24 @@ components:
             type: string
         machine:
           type: string
+    Apiv3ConnectorInstallationsResponse:
+      type: object
+      required:
+        - installations
+        - items
+      properties:
+        installations:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Installation'
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Installation'
     Apiv3ConnectorSessionsResponse:
       type: object
       required:
@@ -22347,6 +22515,105 @@ components:
           type: boolean
         token:
           type: string
+    Apiv3Installation:
+      type: object
+      required:
+        - capabilities
+        - compat_status
+        - id
+        - machine
+        - machine_id
+        - measured_at
+        - tested_max_version
+        - tested_min_version
+        - tool
+        - tool_account_id
+        - version
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3InstallationAccount'
+        capabilities: {}
+        compat_status:
+          type: string
+          enum:
+            - supported
+            - unknown
+            - unsupported_older
+            - untested_newer
+        id:
+          type: integer
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        measured_at:
+          type:
+            - string
+            - 'null'
+        tested_max_version:
+          type:
+            - string
+            - 'null'
+        tested_min_version:
+          type:
+            - string
+            - 'null'
+        tool:
+          type: string
+        tool_account_id:
+          type:
+            - integer
+            - 'null'
+        version:
+          type:
+            - string
+            - 'null'
+    Apiv3InstallationAccount:
+      type: object
+      required:
+        - available
+        - available_slots
+        - max_slots
+        - measured_at
+        - models
+        - status
+        - tool_account_id
+        - warm
+      properties:
+        available:
+          type:
+            - boolean
+            - 'null'
+        available_slots:
+          type:
+            - integer
+            - 'null'
+        max_slots:
+          type:
+            - integer
+            - 'null'
+        measured_at:
+          type:
+            - string
+            - 'null'
+        models: {}
+        status:
+          type:
+            - string
+            - 'null'
+          enum:
+            - busy
+            - offline
+            - ready
+            - null
+        tool_account_id:
+          type: integer
+        warm:
+          type:
+            - boolean
+            - 'null'
     Apiv3InstallationEnrollResponse:
       type: object
       required:
@@ -22449,6 +22716,33 @@ components:
             $ref: '#/components/schemas/Apiv3OnboardingTarget'
         version:
           type: string
+    Apiv3OutOfCreditResponse:
+      type: object
+      required:
+        - auto_switch_on_unavailable
+        - failover_eligible
+        - provider
+        - recorded
+        - scope
+        - session_id
+        - window
+      properties:
+        auto_switch_on_unavailable:
+          type: boolean
+        failover_eligible:
+          type: boolean
+        provider:
+          type: string
+        recorded:
+          type: boolean
+        scope:
+          type: string
+        session_id:
+          type:
+            - integer
+            - 'null'
+        window:
+          type: string
     Apiv3PendingDeliveredResponse:
       type: object
       required:
@@ -22537,6 +22831,64 @@ components:
             - no_session
             - unreachable
             - will_not_answer
+    Apiv3PutToolAccountsResponse:
+      type: object
+      required:
+        - tool_accounts
+      properties:
+        tool_accounts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ToolAccountSaved'
+    Apiv3QuotaWindow:
+      type: object
+      required:
+        - id
+        - machine
+        - measured_at
+        - reliability
+        - resets_at
+        - scope
+        - source
+        - tool_account_id
+        - utilization
+        - window
+        - window_name
+      properties:
+        id:
+          type: integer
+        machine:
+          type:
+            - string
+            - 'null'
+        measured_at:
+          type: string
+        reliability:
+          type: string
+          enum:
+            - assumed
+            - observed
+            - official
+        resets_at:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+        source:
+          type: string
+        tool_account_id:
+          type: integer
+        utilization:
+          type:
+            - number
+            - 'null'
+        window:
+          type: string
+        window_name:
+          type: string
     Apiv3ServedWelcomeResponse:
       type: object
       required:
@@ -22682,6 +23034,53 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3SessionMetricAckEntry'
+    Apiv3ToolAccountSaved:
+      type: object
+      required:
+        - error
+        - id
+        - label
+        - next_read_at
+        - provider
+        - quotas
+      properties:
+        error:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        label:
+          type: string
+        next_read_at:
+          type:
+            - string
+            - 'null'
+        provider:
+          type: string
+        quotas:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
+    Apiv3TurnFailureResponse:
+      type: object
+      required:
+        - said
+        - wait
+      properties:
+        said:
+          type: boolean
+        wait:
+          type: boolean
+    Apiv3TurnSuccessResponse:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean
     Apiv3UsageAccountActivity:
       type: object
       required:
@@ -25337,14 +25736,6 @@ components:
             - 'null'
         secret:
           type: string
-    CommandUsageAcceptedJSON:
-      description: 'handlePostCommandUsage receives a connector''s totals of the commands run on its machine. The day is the server''s: no machine clock is trusted.'
-      type: object
-      required:
-        - accepted
-      properties:
-        accepted:
-          type: integer
     CompactRequestJSON:
       type: object
       required:
@@ -25443,60 +25834,6 @@ components:
           type: string
         server_time:
           type: string
-    ConnectorChoicesNestedJSON:
-      type: object
-      required:
-        - repositories
-        - roots
-        - tool_accounts
-        - tools
-        - trusted_roots
-      properties:
-        repositories:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-            enum:
-              - confirmed
-              - excluded
-        roots:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-            enum:
-              - confirmed
-              - excluded
-        tool_accounts:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-            enum:
-              - confirmed
-              - excluded
-        tools:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-            enum:
-              - confirmed
-              - excluded
-        trusted_roots:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-            enum:
-              - confirmed
-              - excluded
     ConnectorChoicesResponseJSON:
       type: object
       required:
@@ -25542,113 +25879,6 @@ components:
             type: string
         version:
           type: string
-    ConnectorConfigResponseJSON:
-      type: object
-      required:
-        - account
-        - choices
-        - confirmed
-        - folders
-        - installations
-        - machine
-        - publication_key
-        - repositories
-        - roots
-        - served_version
-        - tool_accounts
-        - tools
-        - trusted_roots
-        - version
-      properties:
-        account:
-          type: string
-        choices:
-          $ref: '#/components/schemas/ConnectorChoicesNestedJSON'
-        confirmed:
-          type: boolean
-        folders:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        installations:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/InstallationJSON'
-        machine:
-          type: string
-        publication_key:
-          type: string
-        repositories:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-            enum:
-              - confirmed
-              - excluded
-        roots:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-            enum:
-              - confirmed
-              - excluded
-        served_version:
-          type: string
-        tool_accounts:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-            enum:
-              - confirmed
-              - excluded
-        tools:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-            enum:
-              - confirmed
-              - excluded
-        trusted_roots:
-          type:
-            - object
-            - 'null'
-          additionalProperties:
-            type: string
-            enum:
-              - confirmed
-              - excluded
-        version:
-          type: string
-    ConnectorInstallationsResponseJSON:
-      type: object
-      required:
-        - installations
-        - items
-      properties:
-        installations:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/InstallationJSON'
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/InstallationJSON'
     ConnectorQuotasResponseJSON:
       type: object
       required:
@@ -25660,13 +25890,13 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/QuotaWindowJSON'
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
         quotas:
           type:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/QuotaWindowJSON'
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
     ConnectorRevokeResponseJSON:
       type: object
       required:
@@ -32592,105 +32822,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/DomainConnectorIncident'
-    InstallationAccountJSON:
-      type: object
-      required:
-        - available
-        - available_slots
-        - max_slots
-        - measured_at
-        - models
-        - status
-        - tool_account_id
-        - warm
-      properties:
-        available:
-          type:
-            - boolean
-            - 'null'
-        available_slots:
-          type:
-            - integer
-            - 'null'
-        max_slots:
-          type:
-            - integer
-            - 'null'
-        measured_at:
-          type:
-            - string
-            - 'null'
-        models: {}
-        status:
-          type:
-            - string
-            - 'null'
-          enum:
-            - busy
-            - offline
-            - ready
-            - null
-        tool_account_id:
-          type: integer
-        warm:
-          type:
-            - boolean
-            - 'null'
-    InstallationJSON:
-      type: object
-      required:
-        - capabilities
-        - compat_status
-        - id
-        - machine
-        - machine_id
-        - measured_at
-        - tested_max_version
-        - tested_min_version
-        - tool
-        - tool_account_id
-        - version
-      properties:
-        accounts:
-          type: array
-          items:
-            $ref: '#/components/schemas/InstallationAccountJSON'
-        capabilities: {}
-        compat_status:
-          type: string
-          enum:
-            - supported
-            - unknown
-            - unsupported_older
-            - untested_newer
-        id:
-          type: integer
-        machine:
-          type: string
-        machine_id:
-          type: integer
-        measured_at:
-          type:
-            - string
-            - 'null'
-        tested_max_version:
-          type:
-            - string
-            - 'null'
-        tested_min_version:
-          type:
-            - string
-            - 'null'
-        tool:
-          type: string
-        tool_account_id:
-          type:
-            - integer
-            - 'null'
-        version:
-          type:
-            - string
-            - 'null'
     InventoryAccountJSON:
       type: object
       required:
@@ -35889,33 +36020,6 @@ components:
           type: integer
         name:
           type: string
-    OutOfCreditResponseJSON:
-      type: object
-      required:
-        - auto_switch_on_unavailable
-        - failover_eligible
-        - provider
-        - recorded
-        - scope
-        - session_id
-        - window
-      properties:
-        auto_switch_on_unavailable:
-          type: boolean
-        failover_eligible:
-          type: boolean
-        provider:
-          type: string
-        recorded:
-          type: boolean
-        scope:
-          type: string
-        session_id:
-          type:
-            - integer
-            - 'null'
-        window:
-          type: string
     OverviewAliasJSON:
       type: object
       required:
@@ -37801,17 +37905,6 @@ components:
             - expired
             - open
             - withdrawn
-    PutToolAccountsResponseJSON:
-      type: object
-      required:
-        - tool_accounts
-      properties:
-        tool_accounts:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/ToolAccountSavedJSON'
     PutToolConnectionsResponseJSON:
       type: object
       required:
@@ -37935,53 +38028,6 @@ components:
         withdrawn_at:
           type: string
         withdrawn_by:
-          type: string
-    QuotaWindowJSON:
-      type: object
-      required:
-        - id
-        - machine
-        - measured_at
-        - reliability
-        - resets_at
-        - scope
-        - source
-        - tool_account_id
-        - utilization
-        - window
-        - window_name
-      properties:
-        id:
-          type: integer
-        machine:
-          type:
-            - string
-            - 'null'
-        measured_at:
-          type: string
-        reliability:
-          type: string
-          enum:
-            - assumed
-            - observed
-            - official
-        resets_at:
-          type:
-            - string
-            - 'null'
-        scope:
-          type: string
-        source:
-          type: string
-        tool_account_id:
-          type: integer
-        utilization:
-          type:
-            - number
-            - 'null'
-        window:
-          type: string
-        window_name:
           type: string
     ReactionGroupJSON:
       type: object
@@ -41623,36 +41669,6 @@ components:
           enum:
             - no
             - yes
-    ToolAccountSavedJSON:
-      type: object
-      required:
-        - error
-        - id
-        - label
-        - next_read_at
-        - provider
-        - quotas
-      properties:
-        error:
-          type:
-            - string
-            - 'null'
-        id:
-          type: integer
-        label:
-          type: string
-        next_read_at:
-          type:
-            - string
-            - 'null'
-        provider:
-          type: string
-        quotas:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/QuotaWindowJSON'
     ToolAccountScopeJSON:
       type: object
       required:
@@ -41740,7 +41756,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/InstallationJSON'
+            $ref: '#/components/schemas/Apiv3Installation'
         key:
           type: string
         label:
@@ -41758,7 +41774,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/QuotaWindowJSON'
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
         saturated:
           type: boolean
         scopes:
@@ -41782,7 +41798,7 @@ components:
             - array
             - 'null'
           items:
-            $ref: '#/components/schemas/QuotaWindowJSON'
+            $ref: '#/components/schemas/Apiv3QuotaWindow'
     ToolAccountWeightResponse:
       description: toolAccountWeightResponse is the updated launch weight of an account's provider.
       type: object
@@ -41847,25 +41863,6 @@ components:
           type: string
         updated_at:
           type: string
-    TurnFailureResponseJSON:
-      type: object
-      required:
-        - said
-        - wait
-      properties:
-        said:
-          description: Whether a line was written in a thread
-          type: boolean
-        wait:
-          description: The session had worked, report again if its wake-ups fail too
-          type: boolean
-    TurnSuccessResponseJSON:
-      type: object
-      required:
-        - ok
-      properties:
-        ok:
-          type: boolean
     UiActivityEntry:
       description: 'uiActivityEntry is one entry of GET /api/v3/ui/activity; Details stays any (json.Unmarshal of a dynamic JSONB column: null when empty).'
       type: object

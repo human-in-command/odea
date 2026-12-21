@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "providers": {
+    "anthropic": {
+      "display_name": "Claude",
+      "caution_factor": 1.3,
+      "quota_read_interval_s": 1800,
+      "primary_quota_window": {
+        "window": "week",
+        "scope": "",
+        "default_uncertainty_pct": 20
+      },
+      "scope_order": ["", "fable", "opus", "sonnet"],
+      "max_guard_policy": "fail_closed_max",
+      "max_guard_prefixes": ["claude-", "fable"],
+      "max_guard_vendor_tokens": ["anthropic"],
+      "below_max_families": [
+        "claude-opus",
+        "claude-sonnet",
+        "claude-haiku",
+        "opus",
+        "sonnet",
+        "haiku"
+      ],
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "google": {
+      "display_name": "Google",
+      "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "primary_quota_window": {
+        "window": "week",
+        "scope": "gemini",
+        "default_uncertainty_pct": 20
+      },
+      "scope_order": ["", "gemini", "claude-gpt"],
+      "default_scope": "gemini",
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "openai": {
+      "display_name": "OpenAI",
+      "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "primary_quota_window": {
+        "window": "month",
+        "scope": "",
+        "default_uncertainty_pct": 30
+      },
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "zai": {
+      "display_name": "Z.AI",
+      "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "primary_quota_window": {
+        "window": "week",
+        "scope": "",
+        "default_uncertainty_pct": 15
+      },
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "cursor": {
+      "display_name": "Cursor",
+      "caution_factor": 1.0,
+      "quota_read_interval_s": 900,
+      "primary_quota_window": {
+        "window": "cycle",
+        "scope": "",
+        "default_uncertainty_pct": 25
+      },
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "openrouter": {
+      "display_name": "OpenRouter",
+      "caution_factor": 1.0,
+      "quota_read_interval_s": 300,
+      "primary_quota_window": {
+        "window": "day",
+        "scope": "",
+        "default_uncertainty_pct": 25
+      },
+      "offer_policy": {
+        "mode": "free_suffix_or_router",
+        "free_suffix": ":free",
+        "free_router": "openrouter/openrouter/free"
+      }
+    },
+    "kilo": {
+      "display_name": "Kilo Gateway",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "free_suffix_or_router",
+        "required_prefix": "kilo/",
+        "free_suffix": ":free",
+        "free_router": "kilo/kilo-auto/free"
+      }
+    },
+    "requesty": {
+      "display_name": "Requesty",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "whitelist",
+        "whitelist": [
+          "requesty/google/gemma-4-31b-it",
+          "requesty/nvidia/nemotron-3-ultra-550b-a55b",
+          "requesty/nvidia/nemotron-3.5-lightning-30b-a3b",
+          "requesty/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+        ]
+      }
+    },
+    "opencode": {
+      "display_name": "OpenCode Zen",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "require_provider_prefix",
+        "required_prefix": "opencode/"
+      }
+    },
+    "mistral": {
+      "display_name": "Mistral",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "xai": {
+      "display_name": "xAI",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "deepseek": {
+      "display_name": "DeepSeek",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "groq": {
+      "display_name": "Groq",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "local": {
+      "display_name": "Local",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "require_endpoint_prefix"
+      }
+    },
+    "ollama": {
+      "display_name": "Ollama",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "lmstudio": {
+      "display_name": "LM Studio",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "any"
+      }
+    },
+    "vllm": {
+      "display_name": "vLLM",
+      "caution_factor": 1.0,
+      "offer_policy": {
+        "mode": "any"
+      }
+    }
+  }
+}

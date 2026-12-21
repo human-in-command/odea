@@ -8,7 +8,7 @@
 
 import { $, $$, all, api, SESSION_STATE, sessionState, h, navigate, agoView, HUMAN_TYPE,
   doSessionName } from './core.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { blockedText, POLL_DELAY_MS } from './core-pure.js';
 import { sessionAnswerLine } from './session-answer-pure.js';
 import { unfilteredPath } from './context-filter-pure.js';
@@ -19,7 +19,7 @@ import { strip, orphelinesStrip, handoffNoteStrip, handoffStrip, renameStrip, te
   threadSessionItems, readSessions, forgetSessions } from './session-actions.js';
 import { canRemoveParticipant, orphanSessions } from './session-actions-pure.js';
 import { reasonCounter, validCause, CAUSE_MAX } from './departure-pure.js';
-import { t as tr } from './i18n.js';
+import { t as tr } from './i18n/i18n.js';
 
 export { openNewThread };
 

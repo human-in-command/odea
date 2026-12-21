@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (rt *Router) registerCommandUsageRoutes() {
@@ -29,10 +30,6 @@ type commandUsagePayload struct {
 
 // handlePostCommandUsage receives a connector's totals of the commands run on
 // its machine. The day is the server's: no machine clock is trusted.
-type commandUsageAcceptedJSON struct {
-	Accepted int `json:"accepted"`
-}
-
 func (rt *Router) handlePostCommandUsage(w http.ResponseWriter, r *http.Request) {
 	actor, ok := rt.requireConnectorMachine(w, r)
 	if !ok {
@@ -54,7 +51,7 @@ func (rt *Router) handlePostCommandUsage(w http.ResponseWriter, r *http.Request)
 		WriteError(w, r, rt.deps.Logger, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, commandUsageAcceptedJSON{Accepted: len(totals)})
+	WriteJSON(w, http.StatusOK, apiv3.CommandUsageAcceptedResponse{Accepted: len(totals)})
 }
 
 func (rt *Router) queryCommandUsage(ctx context.Context, viewerUserID int64, now time.Time) domain.CommandUsageReport {

@@ -11,8 +11,8 @@ import { $, ago, all, api, clear, DECISION_KIND, errorBox, h, humanAgent, naviga
   sessionNameEl, tag, when } from './core.js';
 import { accessLabel } from './access-pure.js';
 import { canConfirmGoal, goalStaleLine } from './goal-pure.js';
-import { t as tr } from './i18n.js';
-import { tn, tp } from './i18n-pure.js';
+import { t as tr } from './i18n/i18n.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { guestsLabel, isHidden, splitThreadDecisions, visibilityLine } from './one-to-one-thread-pure.js';
 import { clockIcon, threadPill, wakeupsBanner } from './wakeups-display.js';
 import { dateTime, sortActiveWakeups } from './wakeups-display-pure.js';

@@ -10,7 +10,7 @@ import { authorName, renderInline, renderMermaid } from './messages.js';
 import { imageFrame, fileCard, videoReader, audioReader } from './attachments.js';
 import { rendered } from './attachments-pure.js';
 import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, documentImages, remarksLabel, choiceShortcut, imageRank, blockSign, cardTitle, fileOf, classifyDeckAttachment } from './decks-pure.js';
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle } from './decks-pure.js';
 import { STATUS_ICON, IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 

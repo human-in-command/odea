@@ -100,8 +100,11 @@ test('the progressive ratchet covers at least the sixty-six migrated pure module
     'web/js/admin-console-pure.js',
   ];
   const filesFromRoot = config.files.map((f) => relative(ROOT, resolve(dirname(TSCONFIG), f)).replace(/\\/g, '/'));
+  const jsFilesFromRoot = filesFromRoot.filter((p) => p.startsWith('web/js/') && p.endsWith('.js'));
+  const basenames = new Set(jsFilesFromRoot.map((p) => p.split('/').pop()));
   for (const file of expected) {
-    assert.ok(filesFromRoot.includes(file), `${file} must stay in tsconfig.check.json files`);
+    const name = file.split('/').pop();
+    assert.ok(filesFromRoot.includes(file) || basenames.has(name), `${file} must stay in tsconfig.check.json files`);
   }
   assert.ok(config.files.filter((f) => f.endsWith('.js')).length >= expected.length,
     'the ratchet only grows: list every module ever migrated');

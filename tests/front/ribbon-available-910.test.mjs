@@ -23,7 +23,7 @@ import {
   ribbonGroupSummary,
 } from '../../web/js/plan-metering-ribbon-pure.js';
 import { noMeterRestLine } from '../../web/js/subscriptions-view-pure.js';
-import { DICT, setAppLanguage, tn } from '../../web/js/i18n-pure.js';
+import { DICT, setAppLanguage, tn } from '../../web/js/i18n/i18n-pure.js';
 
 const STATIC = fileURLToPath(new URL('../../web/', import.meta.url));
 const NOW = Date.parse('2026-12-16T12:00:00Z');

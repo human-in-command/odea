@@ -71,11 +71,13 @@ The host connector polls `GET /v1/status` and reports the resulting binding (`av
 
 ## On your instance
 
-Put your files in a directory, set `ODEA_MODELS_DIR` to it, and restart the server. Give only the lines you want to change:
+Put your files in a directory, set `ODEA_MODELS_DIR` to it, and restart the server. Give only the entries or lines you want to change:
 
-- a line for the same model and effort replaces the shipped one;
-- any other line is added, before the shipped ones;
-- no line removes a shipped one: turn that model off in the level settings.
+- root `<tool>.json` or `<tool>__<provider>.json` files override level grids line by line:
+  - a line for the same model and effort replaces the shipped one;
+  - any other line is added, before the shipped ones;
+  - no line removes a shipped one: turn that model off in the level settings.
+- optional `catalog/providers.json`, `catalog/tools.json`, `catalog/families.json`, and `catalog/models.json` files merge over the shipped catalog (`server/models/catalog/`), adding or replacing entries by key (or disabling an entry with `"disabled": true`).
 
 With Docker Compose, the `/data` volume is a convenient place:
 
@@ -90,7 +92,7 @@ The server logs `instance model files loaded` with the tools it read. A file it 
 
 ## In Odea itself
 
-**A new model**: add its line to `server/models/<tool>.json`. Often there is nothing to do: a `{version}` line already covers the new version of a known family. A shipped file that cannot be read stops the server, and `TestShippedModelFiles` catches it first.
+**A new model**: add its metadata to `server/models/catalog/models.json` (and its level line to `server/models/<tool>.json` when no `{version}` line already covers its family). A shipped file that cannot be read stops the server, and `TestShippedModelFiles` and `TestShippedCatalogValid` catch it first.
 
 **A new tool**:
 

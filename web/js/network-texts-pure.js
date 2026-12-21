@@ -5,7 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-import { tn } from './i18n-pure.js';
+import { tn } from './i18n/i18n-pure.js';
 import { histogram } from './network-strip-pure.js';
 
 /**

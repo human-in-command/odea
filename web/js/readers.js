@@ -8,7 +8,7 @@
  * script loaders and strict DOM sanitization live in `readers-shared.js`.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { clear, errorBox, h, readFile, doSessionName, when } from './core.js';
 import { openDialog } from './dialog.js';
 import { attachmentPath, readableSize } from './attachments-pure.js';

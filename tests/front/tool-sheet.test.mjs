@@ -159,7 +159,7 @@ test('compareRows: every tool against every visible ability, differs, hasMissing
 });
 
 test('every ability and subject has its words', async () => {
-  const { DICT } = await import(STATIC + 'js/i18n-pure.js');
+  const { DICT } = await import(STATIC + 'js/i18n/i18n-pure.js');
   const has = (key) => assert.ok(DICT.fr[key] && DICT.en[key], key);
   for (const [id] of T.KNOW_HOW) for (const end of ['', '_yes', '_no']) has(`machines.know_${id}${end}`);
   for (const s of T.SUBJECTS) has(`machines.subject_${s}`);

@@ -6,7 +6,7 @@
  * Native ES module, no build tool; imported by sessions.js.
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { ago, modelBadge, h, doSessionName, svgIcon, viewText } from './core.js';
 import { formatAgentAddress } from './agent-address-pure.js';
 import { threadAAddStrip, terminateStrip, menuButton, endEffect, openThreadWith } from './session-actions.js';

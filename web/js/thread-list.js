@@ -7,7 +7,7 @@
 
 import { $, $$, sessionAddress, ago, all, api, afterAction, clear, errorBox, h, navigate, HUMAN_TYPE, doSessionName, parse, now } from './core.js';
 import { createRereadGate } from './change-pure.js';
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import { threadId } from './state.js';
 import { sectionHeader, unreadThread, iTakePart, waitingLine, loadThread, jumpToMessage, scopePill, pin,
   foldedSection } from './thread.js';
@@ -17,7 +17,7 @@ import { accessLabel, accessTooltip } from './access-pure.js';
 import { isHidden, fileUnderAnnouncement } from './one-to-one-thread-pure.js';
 import { classifyThreads, brandOf } from './thread-sections-pure.js';
 import { missedTick } from './core-pure.js';
-import { t as tr } from './i18n.js';
+import { t as tr } from './i18n/i18n.js';
 import { listClock } from './wakeups-display.js';
 import { threadHasWorking, threadHasBackgroundJob, threadBackgroundJobState, setKnownThreads } from './activity.js';
 import { backgroundJobLabel, threadBackgroundJobInfo } from './activity-pure.js';

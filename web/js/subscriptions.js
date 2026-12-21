@@ -11,7 +11,7 @@
 
 import { $, ago, api, clear, errorBox, h, parse, span, when } from './core.js';
 import { stamp } from './state.js';
-import { currentAppLanguage, tp } from './i18n-pure.js';
+import { currentAppLanguage, tp } from './i18n/i18n-pure.js';
 import { formatInteger } from './formats-pure.js';
 import {
   accountArbitrationMode,

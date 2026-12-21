@@ -13,7 +13,7 @@ import {
 } from '../../web/js/account-quota-pure.js';
 import { accountFilling } from '../../web/js/levels-panel-pure.js';
 import { isManualOnlyProvider, blockState } from '../../web/js/plan-metering.js';
-import { DICT } from '../../web/js/i18n-pure.js';
+import { DICT } from '../../web/js/i18n/i18n-pure.js';
 
 test('local account detection and canonical names are shared', () => {
   assert.equal(isLocalAccount({ type: 'local' }), true);

@@ -9,7 +9,7 @@ import { beforeEach, test } from 'node:test';
 
 import { modelName, accountFilling, trendText, trendPaths, handoffLines, launchLines,
          LIST_MAX } from '../../web/js/levels-panel-pure.js';
-import { setAppLanguage } from '../../web/js/i18n-pure.js';
+import { setAppLanguage } from '../../web/js/i18n/i18n-pure.js';
 const NAMES = new Map([['anthropic', 'Claude'], ['google', 'Google']]);
 
 // A view as served by GET /api/v3/ui/model-selection/panel.

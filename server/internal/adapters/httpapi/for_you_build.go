@@ -96,15 +96,24 @@ func (rt *Router) loadForYouDatabaseSections(ctx context.Context, actor domain.A
 	timer.mark("documents_decks")
 	s.joinRequests = rt.loadForYouJoinRequests(ctx, actor.UserID, now)
 	timer.mark("join_requests")
-	s.newLogins = rt.forYouNewLogins(ctx, actor.UserID)
-	s.factorChanges = rt.forYouFactorChanges(ctx, actor.UserID)
-	var bySession map[int64]int64
-	s.compactions, bySession = rt.forYouCompactions(ctx, actor.UserID, now)
-	s.contextSessions = rt.forYouContextSessions(ctx, actor.UserID, now, bySession)
+	rt.loadForYouSimpleSections(ctx, actor.UserID, s)
+	s.compactions, s.contextSessions = rt.forYouSessionCards(ctx, actor.UserID, now)
 	s.permissions = rt.forYouPermissions(ctx, actor.UserID, now)
-	s.disconnections = rt.forYouDisconnections(ctx, actor.UserID)
-	s.pendingInvites = rt.forYouAgentInvites(ctx, actor.UserID)
-	s.gatewayProposals = rt.forYouGatewayProposals(ctx, actor.UserID)
+}
+
+func (rt *Router) loadForYouSimpleSections(ctx context.Context, userID int64, s *forYouSections) {
+	if rt.deps.UI == nil {
+		return
+	}
+	raw, err := rt.deps.UI.ListForYouSimpleSections(ctx, userID)
+	if err != nil {
+		return
+	}
+	s.newLogins = mapForYouNewLogins(raw.NewLogins)
+	s.factorChanges = mapForYouFactorChanges(raw.FactorChanges)
+	s.disconnections = mapForYouDisconnections(raw.Disconnections)
+	s.pendingInvites = mapForYouAgentInvites(raw.PendingInvites)
+	s.gatewayProposals = mapForYouGatewayProposals(raw.GatewayProposal)
 }
 
 // forYouPayload assembles the For You payload: the lists, their badge count,

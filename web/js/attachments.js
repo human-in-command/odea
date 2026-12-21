@@ -9,7 +9,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { tp } from './i18n-pure.js';
+import { tp } from './i18n/i18n-pure.js';
 import { clear, h } from './core.js';
 import { recordImages } from './viewer.js';
 import { detectAttachmentReader } from './readers-pure.js';

@@ -185,98 +185,48 @@ func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int6
 	return out, nil
 }
 
-func (r *ContentRepo) ListAddedDeckBlockRefs(ctx context.Context, userID int64, deckIDs []int64) ([]ports.DeckBlockAuthorRef, error) {
+func (r *ContentRepo) ListDeckNewsRefs(ctx context.Context, userID int64, deckIDs []int64) ([]ports.DeckNewsRef, error) {
 	if len(deckIDs) == 0 {
 		return nil, nil
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT b.id, b.deck_id, b.created_by
+		SELECT $3::text AS kind, b.id AS block_id, b.deck_id, b.created_by AS actor_agent_id, FALSE AS is_human
 		FROM blocks b
 		LEFT JOIN deck_reads dr ON dr.deck_id = b.deck_id AND dr.user_id = $1
 		WHERE b.deck_id = ANY($2::bigint[])
 		  AND b.id > COALESCE(dr.max_block_id, 0)
-	`, userID, deckIDs)
-	if err != nil {
-		return nil, fmt.Errorf("query added deck blocks: %w", err)
-	}
-	defer rows.Close()
-
-	out := make([]ports.DeckBlockAuthorRef, 0)
-	for rows.Next() {
-		var ref ports.DeckBlockAuthorRef
-		if err := rows.Scan(&ref.BlockID, &ref.DeckID, &ref.ActorAgentID); err != nil {
-			return nil, fmt.Errorf("scan added deck block: %w", err)
-		}
-		out = append(out, ref)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate added deck blocks: %w", err)
-	}
-	return out, nil
-}
-
-func (r *ContentRepo) ListModifiedDeckVersionRefs(ctx context.Context, userID int64, deckIDs []int64) ([]ports.DeckBlockAuthorRef, error) {
-	if len(deckIDs) == 0 {
-		return nil, nil
-	}
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT v.block_id, b.deck_id, v.by_agent
+		UNION ALL
+		SELECT $4::text AS kind, v.block_id, b.deck_id, v.by_agent AS actor_agent_id, FALSE AS is_human
 		FROM block_versions v
 		JOIN blocks b ON b.id = v.block_id
 		LEFT JOIN deck_reads dr ON dr.deck_id = b.deck_id AND dr.user_id = $1
 		WHERE b.deck_id = ANY($2::bigint[])
 		  AND v.id > COALESCE(dr.max_version_id, 0)
 		  AND v.operation <> 'add'
-	`, userID, deckIDs)
-	if err != nil {
-		return nil, fmt.Errorf("query modified deck versions: %w", err)
-	}
-	defer rows.Close()
-
-	out := make([]ports.DeckBlockAuthorRef, 0)
-	for rows.Next() {
-		var ref ports.DeckBlockAuthorRef
-		if err := rows.Scan(&ref.BlockID, &ref.DeckID, &ref.ActorAgentID); err != nil {
-			return nil, fmt.Errorf("scan modified deck version: %w", err)
-		}
-		out = append(out, ref)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate modified deck versions: %w", err)
-	}
-	return out, nil
-}
-
-func (r *ContentRepo) ListNewDeckRemarkRefs(ctx context.Context, userID int64, deckIDs []int64) ([]ports.DeckRemarkNewsRef, error) {
-	if len(deckIDs) == 0 {
-		return nil, nil
-	}
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT r.deck_id, r.by_agent, (a.agent_type = 'human') AS is_human
+		UNION ALL
+		SELECT $5::text AS kind, 0::bigint AS block_id, r.deck_id, r.by_agent AS actor_agent_id, (a.agent_type = 'human') AS is_human
 		FROM block_remarks r
 		JOIN agents a ON a.id = r.by_agent
 		LEFT JOIN deck_reads dr ON dr.deck_id = r.deck_id AND dr.user_id = $1
 		WHERE r.deck_id = ANY($2::bigint[])
 		  AND r.id > COALESCE(dr.max_remark_id, 0)
-	`, userID, deckIDs)
+	`, userID, deckIDs, string(ports.DeckNewsAdd), string(ports.DeckNewsMod), string(ports.DeckNewsRemark))
 	if err != nil {
-		return nil, fmt.Errorf("query deck remarks news: %w", err)
+		return nil, fmt.Errorf("query deck news refs: %w", err)
 	}
 	defer rows.Close()
 
-	out := make([]ports.DeckRemarkNewsRef, 0)
+	out := make([]ports.DeckNewsRef, 0)
 	for rows.Next() {
-		var ref ports.DeckRemarkNewsRef
-		if err := rows.Scan(&ref.DeckID, &ref.ByAgent, &ref.IsHuman); err != nil {
-			return nil, fmt.Errorf("scan deck remark news: %w", err)
+		var ref ports.DeckNewsRef
+		if err := rows.Scan(&ref.Kind, &ref.BlockID, &ref.DeckID, &ref.ActorAgentID, &ref.IsHuman); err != nil {
+			return nil, fmt.Errorf("scan deck news ref: %w", err)
 		}
 		out = append(out, ref)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate deck remarks news: %w", err)
+		return nil, fmt.Errorf("iterate deck news refs: %w", err)
 	}
 	return out, nil
 }

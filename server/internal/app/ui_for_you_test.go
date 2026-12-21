@@ -11,42 +11,26 @@ import (
 
 type stubUIForYouSectionsRepo struct {
 	ports.UIRepository
-	disconnections []ports.UIForYouDisconnectionRow
-	invites        []ports.UIForYouAgentInviteRow
-	proposals      []ports.UIForYouGatewayProposalRow
-	handoffMeta    map[int64]ports.UIForYouHandoffMetaRow
-	joinRequests   []ports.UIForYouJoinRequestRow
-	logins         []ports.UIForYouLoginRow
-	factorChanges  []ports.UIForYouFactorChangeRow
-	permissions    []ports.UIForYouPermissionRow
-	compactions    []ports.UIForYouCompactionRow
-	contextSess    []ports.UIForYouContextSessionRow
-	nextWakeups    map[int64]ports.UIForYouNextWakeupRow
-	lastVisible    []ports.UIForYouLastVisibleRow
-	excerpts       []ports.UIForYouExcerptRow
-	openThreads    []ports.UIForYouOpenThreadRow
+	simple       ports.UIForYouSimpleSections
+	handoffMeta  map[int64]ports.UIForYouHandoffMetaRow
+	joinRequests []ports.UIForYouJoinRequestRow
+	permissions  []ports.UIForYouPermissionRow
+	compactions  []ports.UIForYouCompactionRow
+	contextSess  []ports.UIForYouContextSessionRow
+	nextWakeups  map[int64]ports.UIForYouNextWakeupRow
+	lastVisible  []ports.UIForYouLastVisibleRow
+	excerpts     []ports.UIForYouExcerptRow
+	openThreads  []ports.UIForYouOpenThreadRow
 }
 
-func (s *stubUIForYouSectionsRepo) ListForYouDisconnections(context.Context, int64) ([]ports.UIForYouDisconnectionRow, error) {
-	return s.disconnections, nil
-}
-func (s *stubUIForYouSectionsRepo) ListForYouPendingAgentInvites(context.Context, int64) ([]ports.UIForYouAgentInviteRow, error) {
-	return s.invites, nil
-}
-func (s *stubUIForYouSectionsRepo) ListForYouGatewayProposals(context.Context, int64) ([]ports.UIForYouGatewayProposalRow, error) {
-	return s.proposals, nil
+func (s *stubUIForYouSectionsRepo) ListForYouSimpleSections(context.Context, int64) (ports.UIForYouSimpleSections, error) {
+	return s.simple, nil
 }
 func (s *stubUIForYouSectionsRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]ports.UIForYouHandoffMetaRow, error) {
 	return s.handoffMeta, nil
 }
 func (s *stubUIForYouSectionsRepo) ListForYouJoinRequests(context.Context, int64, time.Time) ([]ports.UIForYouJoinRequestRow, error) {
 	return s.joinRequests, nil
-}
-func (s *stubUIForYouSectionsRepo) ListForYouNewLogins(context.Context, int64) ([]ports.UIForYouLoginRow, error) {
-	return s.logins, nil
-}
-func (s *stubUIForYouSectionsRepo) ListForYouFactorChanges(context.Context, int64) ([]ports.UIForYouFactorChangeRow, error) {
-	return s.factorChanges, nil
 }
 func (s *stubUIForYouSectionsRepo) ListForYouOpenPermissions(context.Context, int64, time.Time) ([]ports.UIForYouPermissionRow, error) {
 	return s.permissions, nil
@@ -74,43 +58,35 @@ func TestUIForYouService(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	repo := &stubUIForYouSectionsRepo{
-		disconnections: []ports.UIForYouDisconnectionRow{{MachineID: 1, Tool: "claude"}},
-		invites:        []ports.UIForYouAgentInviteRow{{ID: 2}},
-		proposals:      []ports.UIForYouGatewayProposalRow{{ID: 3}},
-		handoffMeta:    map[int64]ports.UIForYouHandoffMetaRow{4: {Requester: "op"}},
-		joinRequests:   []ports.UIForYouJoinRequestRow{{ID: 5}},
-		logins:         []ports.UIForYouLoginRow{{ID: 6}},
-		factorChanges:  []ports.UIForYouFactorChangeRow{{ID: 7, Kind: domain.AuthFactorKindPasskey}},
-		permissions:    []ports.UIForYouPermissionRow{{ID: 8}},
-		compactions:    []ports.UIForYouCompactionRow{{ActionID: 9, ActionState: domain.ActionStateRequested}},
-		contextSess:    []ports.UIForYouContextSessionRow{{SessionID: 10}},
-		nextWakeups:    map[int64]ports.UIForYouNextWakeupRow{11: {Body: "ping"}},
-		lastVisible:    []ports.UIForYouLastVisibleRow{{ThreadID: 11, MessageID: 12, Kind: domain.MessageKindMessage}},
-		excerpts:       []ports.UIForYouExcerptRow{{ThreadID: 11, Excerpt: "hi"}},
-		openThreads:    []ports.UIForYouOpenThreadRow{{ID: 11, State: domain.ThreadStateOpen}},
+		simple: ports.UIForYouSimpleSections{
+			Disconnections:  []ports.UIForYouDisconnectionRow{{MachineID: 1, Tool: "claude"}},
+			PendingInvites:  []ports.UIForYouAgentInviteRow{{ID: 2}},
+			GatewayProposal: []ports.UIForYouGatewayProposalRow{{ID: 3}},
+			NewLogins:       []ports.UIForYouLoginRow{{ID: 6}},
+			FactorChanges:   []ports.UIForYouFactorChangeRow{{ID: 7, Kind: domain.AuthFactorKindPasskey}},
+		},
+		handoffMeta:  map[int64]ports.UIForYouHandoffMetaRow{4: {Requester: "op"}},
+		joinRequests: []ports.UIForYouJoinRequestRow{{ID: 5}},
+		permissions:  []ports.UIForYouPermissionRow{{ID: 8}},
+		compactions:  []ports.UIForYouCompactionRow{{ActionID: 9, ActionState: domain.ActionStateRequested}},
+		contextSess:  []ports.UIForYouContextSessionRow{{SessionID: 10}},
+		nextWakeups:  map[int64]ports.UIForYouNextWakeupRow{11: {Body: "ping"}},
+		lastVisible:  []ports.UIForYouLastVisibleRow{{ThreadID: 11, MessageID: 12, Kind: domain.MessageKindMessage}},
+		excerpts:     []ports.UIForYouExcerptRow{{ThreadID: 11, Excerpt: "hi"}},
+		openThreads:  []ports.UIForYouOpenThreadRow{{ID: 11, State: domain.ThreadStateOpen}},
 	}
 	svc := NewUIService(repo, ports.NewFakeClock(now), "test")
 
-	if d, err := svc.ListForYouDisconnections(context.Background(), 1); err != nil || len(d) != 1 {
-		t.Fatalf("disconnections = (%+v, %v)", d, err)
-	}
-	if inv, err := svc.ListForYouPendingAgentInvites(context.Background(), 1); err != nil || len(inv) != 1 {
-		t.Fatalf("invites = (%+v, %v)", inv, err)
-	}
-	if p, err := svc.ListForYouGatewayProposals(context.Background(), 1); err != nil || len(p) != 1 {
-		t.Fatalf("proposals = (%+v, %v)", p, err)
+	simple, err := svc.ListForYouSimpleSections(context.Background(), 1)
+	if err != nil || len(simple.Disconnections) != 1 || len(simple.PendingInvites) != 1 ||
+		len(simple.GatewayProposal) != 1 || len(simple.NewLogins) != 1 || len(simple.FactorChanges) != 1 {
+		t.Fatalf("simpleSections = (%+v, %v)", simple, err)
 	}
 	if hm, err := svc.ListForYouHandoffMeta(context.Background(), []int64{4}); err != nil || hm[4].Requester != "op" {
 		t.Fatalf("handoffMeta = (%+v, %v)", hm, err)
 	}
 	if jr, err := svc.ListForYouJoinRequests(context.Background(), 1, now.Add(-time.Hour)); err != nil || len(jr) != 1 {
 		t.Fatalf("joinRequests = (%+v, %v)", jr, err)
-	}
-	if nl, err := svc.ListForYouNewLogins(context.Background(), 1); err != nil || len(nl) != 1 {
-		t.Fatalf("newLogins = (%+v, %v)", nl, err)
-	}
-	if fc, err := svc.ListForYouFactorChanges(context.Background(), 1); err != nil || len(fc) != 1 {
-		t.Fatalf("factorChanges = (%+v, %v)", fc, err)
 	}
 	if op, err := svc.ListForYouOpenPermissions(context.Background(), 1, now); err != nil || len(op) != 1 {
 		t.Fatalf("openPermissions = (%+v, %v)", op, err)

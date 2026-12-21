@@ -11,7 +11,7 @@
  * keeps its node, a reread never goes back through "Chargement…".
  */
 
-import { tn, tp } from './i18n-pure.js';
+import { tn, tp } from './i18n/i18n-pure.js';
 import {
   UNDO_MS, GROUPS, PERIODS, VIEWS, lineHelp, cancellation, actionTargets, documentDims,
   viewPath, viewCount, nextCursor, moveItem, viewState, filterBy, fileAllLabel, activeFilter, batchActions, swiped,
@@ -22,7 +22,7 @@ import {
 import { missedTick } from './core-pure.js';
 import { buildDocumentCard, cardIcon } from './document-card.js';
 import { choiceChips, createFilterBar } from './filter-bar.js';
-import { t } from './i18n.js';
+import { t } from './i18n/i18n.js';
 
 const MEMORY_KEY = 'odea.documents.vue';
 const PAGES_MAX = 20;
