@@ -3,8 +3,6 @@ package delivery
 import (
 	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 // A line of etat/livraisons.json written with the former keys is read as one of
@@ -19,9 +17,13 @@ func TestFormerDeliveryLine(t *testing.T) {
 		sig.Access != "commande" || !sig.Inbox || sig.SignalledAt != 12.5 {
 		t.Fatalf("%+v", sig)
 	}
-	line := pyjson.Dumps(stateLine(sig, true), -1)
-	want := `{"tool": "claude-code", "session_id": 61, "key": "k1", "pid": 42, "token": "t", "name": "n", ` +
-		`"repository": "r", "cwd": "/d", "access": "command", "mailbox": true, "signalled_at": 12.5}`
+	lineBytes, err := encodeJSON(stateLine(sig, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := string(lineBytes)
+	want := `{"tool":"claude-code","session_id":61,"key":"k1","pid":42,"token":"t","name":"n",` +
+		`"repository":"r","cwd":"/d","access":"command","mailbox":true,"signalled_at":12.5}`
 	if line != want {
 		t.Errorf("%s", line)
 	}

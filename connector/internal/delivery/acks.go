@@ -9,9 +9,17 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
+
+type ackRequestItem struct {
+	SessionID int64  `json:"session_id"`
+	UpTo      string `json:"up_to"`
+}
+
+type acksRequest struct {
+	Acks []ackRequestItem `json:"acks"`
+}
 
 type decodedAckEntry struct {
 	sessionID int64
@@ -36,40 +44,49 @@ func strPtrOrNone(s *string) string {
 }
 
 func decodeConnectorAcks(raw []byte, rep any) []decodedAckEntry {
-	if len(raw) > 0 {
-		var resp apiv3.ConnectorAcksResponse
-		if json.Unmarshal(raw, &resp) == nil {
-			out := make([]decodedAckEntry, 0, len(resp.Acks))
-			valid := true
-			for _, a := range resp.Acks {
-				if a.SessionID <= 0 {
-					valid = false
-					break
-				}
-				out = append(out, decodedAckEntry{
-					sessionID: a.SessionID,
-					idLabel:   strconv.FormatInt(a.SessionID, 10),
-					taken:     a.Taken,
-					code:      deliveryAckCodeOrNone(a.Code),
-					cause:     strPtrOrNone(a.Cause),
-				})
+	if len(raw) == 0 && rep != nil {
+		raw, _ = encodeJSON(rep)
+	}
+	if len(raw) == 0 {
+		return nil
+	}
+	var resp apiv3.ConnectorAcksResponse
+	if json.Unmarshal(raw, &resp) == nil {
+		out := make([]decodedAckEntry, 0, len(resp.Acks))
+		valid := true
+		for _, a := range resp.Acks {
+			if a.SessionID <= 0 {
+				valid = false
+				break
 			}
-			if valid {
-				return out
-			}
+			out = append(out, decodedAckEntry{
+				sessionID: a.SessionID,
+				idLabel:   strconv.FormatInt(a.SessionID, 10),
+				taken:     a.Taken,
+				code:      deliveryAckCodeOrNone(a.Code),
+				cause:     strPtrOrNone(a.Cause),
+			})
+		}
+		if valid {
+			return out
 		}
 	}
-	list := pyjson.List(pyjson.Obj(rep).Get("acks"))
-	out := make([]decodedAckEntry, 0, len(list))
-	for _, x := range list {
-		xo := pyjson.Obj(x)
-		sid, _ := pyjson.Int(xo.Get("session_id"))
+	var probe struct {
+		Acks []json.RawMessage `json:"acks"`
+	}
+	if json.Unmarshal(raw, &probe) != nil {
+		return nil
+	}
+	out := make([]decodedAckEntry, 0, len(probe.Acks))
+	for _, elem := range probe.Acks {
+		xo, _ := rawObjectMap(elem)
+		sid, _ := jsonInt(xo["session_id"])
 		out = append(out, decodedAckEntry{
 			sessionID: sid,
-			idLabel:   pyjson.Str(xo.Get("session_id")),
-			taken:     pyjson.Truthy(xo.Get("taken")),
-			code:      pyjson.Str(xo.Get("code")),
-			cause:     pyjson.Str(xo.Get("cause")),
+			idLabel:   jsonPyStr(xo["session_id"]),
+			taken:     jsonTruthy(xo["taken"]),
+			code:      jsonPyStr(xo["code"]),
+			cause:     jsonPyStr(xo["cause"]),
 		})
 	}
 	return out
@@ -100,15 +117,15 @@ func (l *Deliverer) SendAcks() {
 	if len(batch) == 0 {
 		return
 	}
-	body := make([]any, len(batch))
+	body := make([]ackRequestItem, len(batch))
 	bySid := map[int64]string{}
 	idsOf := map[int64][]string{}
 	for i, a := range batch {
-		body[i] = pyjson.O("session_id", a.sid, "up_to", a.upTo)
+		body[i] = ackRequestItem{SessionID: a.sid, UpTo: a.upTo}
 		bySid[a.sid] = a.upTo
 		idsOf[a.sid] = a.ids
 	}
-	raw, r, err := l.callRaw("POST", "/api/v3/connector/acks", pyjson.O("acks", body), 15*time.Second, 0)
+	raw, r, err := l.callRaw("POST", "/api/v3/connector/acks", acksRequest{Acks: body}, 15*time.Second, 0)
 	if err != nil {
 		l.journal(fmt.Sprintf("acks deferred (%s)", err))
 		return

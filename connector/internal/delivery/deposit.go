@@ -2,12 +2,12 @@
 package delivery
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/incidents"
-	"odea/connector/internal/pyjson"
 )
 
 // -- drop off --------------------------------------------------------------
@@ -24,10 +24,10 @@ type normalizedItem struct {
 }
 
 // Deposit follows `_deposer`: the elements of a page, in order.
-func (l *Deliverer) Deposit(s *Served, items []any) {
+func (l *Deliverer) Deposit(s *Served, items []json.RawMessage) {
 	normalized := make([]normalizedItem, len(items))
 	for i, it := range items {
-		msg, err := Normalize(pyjson.Obj(it))
+		msg, err := Normalize(it)
 		normalized[i] = normalizedItem{msg: msg, err: err}
 	}
 	l.depositNormalized(s, normalized)

@@ -44,41 +44,43 @@ func (v *Watches) change(k string, d int) {
 	}
 }
 
-// Wait: the long `wait` request of the local socket. Refusal (a
-// response): unreadable session, not delivered here, or a watch that is not
-// the session's (the served ZCode process is not in its ancestry).
-// Otherwise, no response: the connection is held until the watch leaves.
+func (v *Watches) validateWatch(l *Deliverer, rawSignal any, pid int, aPID bool) (*Served, string, int, string) {
+	sig, _ := rawObjectMap(rawSignal)
+	key, _ := jsonStringStrict(sig["key"])
+	if !reKey.MatchString(key) {
+		return nil, "", 2, "usage: watch without a session (--session sess_…)"
+	}
+	// "zcode" by default (compatibility, an older watch does not send it
+	// yet); another tool could one day hold its own idle watch the same
+	// way.
+	tool, _ := jsonStringStrict(sig["tool"])
+	if tool == "" {
+		tool = "zcode"
+	}
+	s := l.ServedByKey(tool, key)
+	if s == nil {
+		return nil, "", 1, "refusal not_served: the session " + key + " is not delivered by the connector of this machine"
+	}
+	if p, ok := pidOf(s.Signal); ok {
+		pair := pid
+		if !aPID {
+			pair = 0
+		}
+		if err := local.VerifyAncestry(tool, p, true, pair, l.Machine); err != nil {
+			return nil, "", 1, "refusal " + err.Error()
+		}
+	}
+	return s, watchKey(tool, key), 0, ""
+}
+
+// Wait: the long `wait` request of the local socket. Preserves the
+// local.LongCommand (*pyjson.Object) boundary required by cmd/odea/connector_service.go.
 func (v *Watches) Wait(l *Deliverer, protocol int) local.LongCommand {
 	return func(req map[string]any, pid int, aPID bool, c net.Conn) *pyjson.Object {
-		rep := func(code int, output string) *pyjson.Object {
+		s, k, code, output := v.validateWatch(l, req["signal"], pid, aPID)
+		if s == nil {
 			return pyjson.O("v", protocol, "code", code, "output", output, "notes", []any{})
 		}
-		sig := asMap(req["signal"])
-		key, _ := sig["key"].(string)
-		if !reKey.MatchString(key) {
-			return rep(2, "usage: watch without a session (--session sess_…)")
-		}
-		// "zcode" by default (compatibility, an older watch does not send it
-		// yet); another tool could one day hold its own idle watch the same
-		// way.
-		tool, _ := sig["tool"].(string)
-		if tool == "" {
-			tool = "zcode"
-		}
-		s := l.ServedByKey(tool, key)
-		if s == nil {
-			return rep(1, "refusal not_served: the session "+key+" is not delivered by the connector of this machine")
-		}
-		if p, ok := pidOf(s.Signal); ok {
-			pair := pid
-			if !aPID {
-				pair = 0
-			}
-			if err := local.VerifyAncestry(tool, p, true, pair, l.Machine); err != nil {
-				return rep(1, "refusal "+err.Error())
-			}
-		}
-		k := watchKey(tool, key)
 		v.change(k, 1)
 		l.journal(fmt.Sprintf("watch for session %d listening", s.SessionID))
 		defer func() {

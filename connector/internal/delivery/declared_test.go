@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 func TestDeclareLaunched(t *testing.T) {
@@ -30,13 +29,16 @@ func TestDeclareLaunched(t *testing.T) {
 	if len(*j) != 1 {
 		t.Fatalf("%d déclarations", len(*j))
 	}
-	c := pyjson.Obj((*j)[0][2])
-	if c.Get("agent_type") != "cursor-agent" || c.Get("session_key") != "3c5d7e9f-aaaa-4bbb-8ccc-0123456789ab" ||
-		c.Get("repo") != "demo-ops" || c.Get("role") != "relecteur" || c.Has("push_paused") {
-		t.Fatalf("corps %s", pyjson.Dumps(c, -1))
+	c, _ := (*j)[0][2].(map[string]any)
+	if c["agent_type"] != "cursor-agent" || c["session_key"] != "3c5d7e9f-aaaa-4bbb-8ccc-0123456789ab" ||
+		c["repo"] != "demo-ops" || c["role"] != "relecteur" {
+		t.Fatalf("corps %#v", c)
 	}
-	if c.Has("action") {
-		t.Fatalf("action sans lancement : %s", pyjson.Dumps(c, -1))
+	if _, hasPaused := c["push_paused"]; hasPaused {
+		t.Fatalf("corps %#v", c)
+	}
+	if _, hasAction := c["action"]; hasAction {
+		t.Fatalf("action sans lancement : %#v", c)
 	}
 }
 
@@ -48,8 +50,10 @@ func TestDeclareLaunchedAction(t *testing.T) {
 		Cwd: "/home/alice/demo-ops", Source: "startup", Action: 1050}); err != nil {
 		t.Fatal(err)
 	}
-	if n, ok := pyjson.Int(pyjson.Obj((*j)[0][2]).Get("action")); !ok || n != 1050 {
-		t.Fatalf("corps %s", pyjson.Dumps((*j)[0][2], -1))
+	b, _ := encodeJSON((*j)[0][2])
+	m, _ := rawObjectMap(b)
+	if n, ok := jsonInt(m["action"]); !ok || n != 1050 {
+		t.Fatalf("corps %s", string(b))
 	}
 }
 
@@ -75,7 +79,7 @@ func TestReadWelcomeAction(t *testing.T) {
 		}
 	}
 	s.Action = 0
-	if DeclarationBody(s, "d", contract.System{}, nil).Has("action") {
+	if DeclarationBody(s, "d", contract.System{}, nil).Action != 0 {
 		t.Error("action nulle dans la déclaration")
 	}
 }

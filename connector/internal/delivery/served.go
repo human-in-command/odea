@@ -17,7 +17,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -28,6 +27,17 @@ const (
 	// maxServedText: the text kept by Odea, at most (`accueils_servis`).
 	maxServedText = 64000
 )
+
+type servedWelcomeRequest struct {
+	Tool          string `json:"tool"`
+	Source        string `json:"source"`
+	Body          string `json:"body"`
+	Characters    int    `json:"characters"`
+	Bytes         int    `json:"bytes"`
+	MaxCharacters int    `json:"max_characters"`
+	MaxBytes      int    `json:"max_bytes"`
+	Short         bool   `json:"short"`
+}
 
 func (a *Welcome) callRaw(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
 	if a.CallRaw != nil {
@@ -41,13 +51,23 @@ func (a *Welcome) callRaw(method, path string, body any, timeout time.Duration, 
 }
 
 func decodeSessionWelcomeText(raw []byte, rep any) string {
-	if len(raw) > 0 {
-		var resp apiv3.SessionWelcomeResponse
-		if json.Unmarshal(raw, &resp) == nil {
-			return strings.TrimRight(resp.Text, "\n")
-		}
+	if len(raw) == 0 && rep != nil {
+		raw, _ = encodeJSON(rep)
 	}
-	return strings.TrimRight(pyjson.Str(pyjson.Or(pyjson.Obj(pyjson.Or(rep, pyjson.New())).Get("text"), "")), "\n")
+	if len(raw) == 0 {
+		return ""
+	}
+	var resp apiv3.SessionWelcomeResponse
+	if json.Unmarshal(raw, &resp) == nil {
+		return strings.TrimRight(resp.Text, "\n")
+	}
+	var probe struct {
+		Text json.RawMessage `json:"text"`
+	}
+	if json.Unmarshal(raw, &probe) != nil {
+		return ""
+	}
+	return strings.TrimRight(jsonPyStrOr(probe.Text, ""), "\n")
 }
 
 // readSheet: the text of the session's welcome sheet, without its trailing
@@ -168,8 +188,16 @@ func (a *Welcome) pushServed(tool, source string, sid int64, text string, short 
 	if source == "" {
 		source = "startup"
 	}
-	body := pyjson.O("tool", tool, "source", source, "body", text, "characters", car, "bytes", oct,
-		"max_characters", pc, "max_bytes", po, "short", short)
+	body := servedWelcomeRequest{
+		Tool:          tool,
+		Source:        source,
+		Body:          text,
+		Characters:    car,
+		Bytes:         oct,
+		MaxCharacters: pc,
+		MaxBytes:      po,
+		Short:         short,
+	}
 	go func() {
 		if _, err := a.Call("PUT", fmt.Sprintf("/api/v3/connector/sessions/%d/welcome", sid), body, servedPushTimeout, 0); err != nil {
 			a.journal(fmt.Sprintf("session %d: served welcome not pushed to Odea (%v)", sid, err))

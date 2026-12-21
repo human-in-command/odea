@@ -6,22 +6,16 @@ package delivery
 // another's carries the "externe" mark.
 
 import (
+	"encoding/json"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
-func load(t *testing.T, raw string) *pyjson.Object {
-	t.Helper()
-	v, err := pyjson.Load([]byte(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return wireItem(pyjson.Obj(v))
+func load(raw string) json.RawMessage {
+	return wireItem([]byte(raw))
 }
 
 func TestOthersAuthorByName(t *testing.T) {
-	got := header(t, load(t, `{"kind": "message", "cursor": "9.0", "message": {"id": 9,
+	got := header(t, load(`{"kind": "message", "cursor": "9.0", "message": {"id": 9,
 		"thread": {"id": 4, "subject": "Recette"},
 		"author": {"handle": null, "name": "essai-claude", "machine": null, "external": true},
 		"content": "bonjour", "created_at": "2026-10-07T20:00:00Z",
@@ -33,7 +27,7 @@ func TestOthersAuthorByName(t *testing.T) {
 }
 
 func TestOthersBreadcrumbExternal(t *testing.T) {
-	got := header(t, load(t, `{"kind": "ariane", "cursor": "0.3", "ariane": {"id": 3,
+	got := header(t, load(`{"kind": "ariane", "cursor": "0.3", "ariane": {"id": 3,
 		"thread": {"id": 4, "subject": "Recette"}, "kind": "signe", "line": "regarde",
 		"from": {"handle": null, "name": "essai-claude"}, "created_at": "x",
 		"external": {"name": "Camille", "team": "Data"}}}`))
@@ -44,7 +38,7 @@ func TestOthersBreadcrumbExternal(t *testing.T) {
 }
 
 func TestOwnBreadcrumbUnchanged(t *testing.T) {
-	got := header(t, load(t, `{"kind": "ariane", "cursor": "0.3", "ariane": {"id": 3,
+	got := header(t, load(`{"kind": "ariane", "cursor": "0.3", "ariane": {"id": 3,
 		"thread": {"id": 4, "subject": "Recette"}, "kind": "signe", "line": "regarde",
 		"from": {"handle": "liaison@host", "name": "liaison"}, "created_at": "x"}}`))
 	want := "[Odea · Ariane thread] life sign — liaison@host — \"Recette\" (thread 4)"

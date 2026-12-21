@@ -3,12 +3,10 @@ package delivery
 import (
 	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 func TestReplyMarker_AnsweredCard(t *testing.T) {
-	v, err := pyjson.Load([]byte(`{
+	m, err := Normalize([]byte(`{
 		"kind": "message",
 		"cursor": "101.0",
 		"message": {
@@ -25,10 +23,6 @@ func TestReplyMarker_AnsweredCard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := Normalize(pyjson.Obj(v))
-	if err != nil {
-		t.Fatal(err)
-	}
 	if m.ReplyTo != 100 || !m.AnsweredRequest {
 		t.Fatalf("Normalize() got ReplyTo=%d AnsweredRequest=%v, want 100 true", m.ReplyTo, m.AnsweredRequest)
 	}
@@ -40,20 +34,19 @@ func TestReplyMarker_AnsweredCard(t *testing.T) {
 }
 
 func TestReplyMarker_PlainReply(t *testing.T) {
-	item := pyjson.O(
-		"kind", "message",
-		"cursor", "102.0",
-		"message", pyjson.O(
-			"id", int64(102),
-			"kind", "message",
-			"thread", pyjson.O("id", int64(7), "subject", "Review"),
-			"author", pyjson.O("handle", "bob@box", "agent_type", "codex"),
-			"content", "Noted.",
-			"created_at", "2026-12-13T10:01:00Z",
-			"reply_to", int64(100),
-		),
-	)
-	m, err := Normalize(item)
+	m, err := Normalize([]byte(`{
+		"kind": "message",
+		"cursor": "102.0",
+		"message": {
+			"id": 102,
+			"kind": "message",
+			"thread": {"id": 7, "subject": "Review"},
+			"author": {"handle": "bob@box", "agent_type": "codex"},
+			"content": "Noted.",
+			"created_at": "2026-12-13T10:01:00Z",
+			"reply_to": 100
+		}
+	}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +65,7 @@ func TestReplyMarker_PlainReply(t *testing.T) {
 
 func TestReplyMarker_PlainFreeMessageUnchanged(t *testing.T) {
 	for _, extra := range []string{"", `, "reply_to": null`, `, "reply_to": 0, "answered_request": false`} {
-		v, err := pyjson.Load([]byte(`{
+		m, err := Normalize([]byte(`{
 			"kind": "message",
 			"cursor": "103.0",
 			"message": {
@@ -84,10 +77,6 @@ func TestReplyMarker_PlainFreeMessageUnchanged(t *testing.T) {
 				"created_at": "2026-12-13T10:02:00Z"` + extra + `
 			}
 		}`))
-		if err != nil {
-			t.Fatalf("extra=%q: %v", extra, err)
-		}
-		m, err := Normalize(pyjson.Obj(v))
 		if err != nil {
 			t.Fatalf("extra=%q: %v", extra, err)
 		}
