@@ -9,12 +9,12 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
-func (r *ContentRepo) LockBlockDeckAttachment(ctx context.Context, threadID, blockID int64) (ports.LockedBlockDeck, error) {
+func (r *ContentRepo) LockBlockDeckAttachment(ctx context.Context, threadID, blockID int64) (contentports.LockedBlockDeck, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.LockedBlockDeck
+	var out contentports.LockedBlockDeck
 	err := q.QueryRow(ctx, `
 		SELECT dt.deck_id, d.thread_id, dt.is_origin, dt.access_mode, d.owner_agent
 		FROM blocks b
@@ -32,9 +32,9 @@ func (r *ContentRepo) LockBlockDeckAttachment(ctx context.Context, threadID, blo
 	return out, nil
 }
 
-func (r *ContentRepo) LoadBlockForMove(ctx context.Context, blockID int64) (ports.BlockMoveTarget, error) {
+func (r *ContentRepo) LoadBlockForMove(ctx context.Context, blockID int64) (contentports.BlockMoveTarget, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out ports.BlockMoveTarget
+	var out contentports.BlockMoveTarget
 	err := q.QueryRow(ctx, `
 		SELECT b.type, b.version, b.archived_at, d.archived_at,
 		       b.content, b.attachment_id, b.caption, b.status
@@ -52,7 +52,7 @@ func (r *ContentRepo) LoadBlockForMove(ctx context.Context, blockID int64) (port
 	return out, nil
 }
 
-func (r *ContentRepo) ListDeckBlockOrder(ctx context.Context, deckID int64) ([]ports.BlockOrderRow, error) {
+func (r *ContentRepo) ListDeckBlockOrder(ctx context.Context, deckID int64) ([]contentports.BlockOrderRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, COALESCE(panel_id, id), type, archived_at IS NOT NULL
@@ -65,9 +65,9 @@ func (r *ContentRepo) ListDeckBlockOrder(ctx context.Context, deckID int64) ([]p
 	}
 	defer rows.Close()
 
-	ordered := make([]ports.BlockOrderRow, 0)
+	ordered := make([]contentports.BlockOrderRow, 0)
 	for rows.Next() {
-		var row ports.BlockOrderRow
+		var row contentports.BlockOrderRow
 		if rows.Scan(&row.ID, &row.PanelID, &row.BlkType, &row.Archived) == nil {
 			ordered = append(ordered, row)
 		}

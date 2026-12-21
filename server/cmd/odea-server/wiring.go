@@ -18,6 +18,7 @@ import (
 	"odea/server/internal/adapters/valkey"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
@@ -178,7 +179,7 @@ type services struct {
 	machines      *machinesapp.Service
 	sessions      *sessionapp.Service
 	messaging     *app.MessagingService
-	content       *app.ContentService
+	content       *contentapp.Service
 	orchestration *app.OrchestrationService
 	projects      *projectsapp.Service
 	ui            *app.UIService
@@ -237,7 +238,37 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	messagingSvc.SetLogger(logger)
 	messagingSvc.SetLocation(cfg.Location)
 	sessionSvc.SetLocation(cfg.Location)
-	contentSvc := app.NewContentService(repos.txMgr, repos.content, st.objStore, clk, st.secretKeys)
+	contentSvc := contentapp.NewService(repos.txMgr, contentapp.Stores{
+		Threads:           repos.content,
+		Documents:         repos.content,
+		Attachments:       repos.content,
+		AttachmentArchive: repos.content,
+		Decks:             repos.content,
+		DeckReads:         repos.content,
+		Blocks:            repos.content,
+		BlockReads:        repos.content,
+		BlockMoves:        repos.content,
+		BlockPanels:       repos.content,
+		BlockArchives:     repos.content,
+		BlockCorrections:  repos.content,
+		ProposalAccepts:   repos.content,
+		BlockEdits:        repos.content,
+		DeckFileMessages:  repos.content,
+		DeckInserts:       repos.content,
+		DeckReviews:       repos.content,
+		DeckThreads:       repos.content,
+		Breadcrumbs:       repos.content,
+		Gateways:          repos.content,
+		GatewayProposals:  repos.content,
+		Proposals:         repos.content,
+		Remarks:           repos.content,
+		RemarkResolves:    repos.content,
+		Secrets:           repos.content,
+		Support:           repos.content,
+		Warnings:          repos.content,
+		UIDocActions:      repos.content,
+		UIDocReads:        repos.content,
+	}, st.objStore, clk, st.secretKeys)
 	contentSvc.SetEventBus(st.eventBus)
 	messagingSvc.SetContentService(contentSvc)
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)

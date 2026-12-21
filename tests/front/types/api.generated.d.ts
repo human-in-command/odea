@@ -19,7 +19,7 @@ export interface ActiveAgentJSON {
   last_seen_at: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.actorIdentityResponse */
+/** Go: odea/server/internal/adapters/httpapi/httpx.ActorIdentityResponse */
 export interface ActorIdentityResponse {
   agent_type: string;
   display_name?: string;
@@ -1450,185 +1450,6 @@ export interface AppUISelfDoc {
   routes: Record<string, string> | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.approveGatewayProposalResponse */
-export interface ApproveGatewayProposalResponse {
-  action: DomainGatewayProposalAction;
-  gateway: GatewayResponse;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentArchiveResponse */
-export interface AttachmentArchiveResponse {
-  already: boolean;
-  archived: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  id: number;
-  name: string;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentListResponse */
-export interface AttachmentListResponse {
-  items: AttachmentResponse[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewFallbackResponse */
-export interface AttachmentPreviewFallbackResponse {
-  id: number;
-  state: DomainAttachmentPreviewState;
-  reason: string;
-  content_type: string;
-  size: number;
-  name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewImageResponse */
-export interface AttachmentPreviewImageResponse {
-  id: number;
-  state: DomainAttachmentPreviewState;
-  image: AttachmentPreviewSize;
-  kind: DomainAttachmentPreviewKind;
-  format: string;
-  width: number;
-  height: number;
-  animated: boolean;
-  content_type: string;
-  size: number;
-  name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewPDF */
-export interface AttachmentPreviewPDF {
-  pages: number;
-  format_pt: [number, number] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewPDFResponse */
-export interface AttachmentPreviewPDFResponse {
-  id: number;
-  state: DomainAttachmentPreviewState;
-  pdf: AttachmentPreviewPDF;
-  kind: DomainAttachmentPreviewKind;
-  content_type: string;
-  size: number;
-  name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewRefusalResponse */
-export interface AttachmentPreviewRefusalResponse {
-  id: number;
-  state: DomainAttachmentPreviewState;
-  reason: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewSize */
-export interface AttachmentPreviewSize {
-  width: number;
-  height: number;
-  animated: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewUnavailableKindResponse */
-export interface AttachmentPreviewUnavailableKindResponse {
-  id: number;
-  state: DomainAttachmentPreviewState;
-  reason: string;
-  kind: DomainAttachmentPreviewKind;
-  content_type: string;
-  size: number;
-  name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewVideo */
-export interface AttachmentPreviewVideo {
-  width: number;
-  height: number;
-  duration_s: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewVideoResponse */
-export interface AttachmentPreviewVideoResponse {
-  id: number;
-  state: DomainAttachmentPreviewState;
-  video: AttachmentPreviewVideo;
-  kind: DomainAttachmentPreviewKind;
-  content_type: string;
-  size: number;
-  name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewZip */
-export interface AttachmentPreviewZip {
-  entries: number;
-  list: AttachmentPreviewZipEntry[] | null;
-  truncated: boolean;
-  office: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewZipEntry */
-export interface AttachmentPreviewZipEntry {
-  name: string;
-  size: number;
-  compressed_size: number;
-  is_dir: boolean;
-  directory: boolean;
-  encrypted: boolean;
-  suspect_path: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentPreviewZipResponse */
-export interface AttachmentPreviewZipResponse {
-  id: number;
-  state: DomainAttachmentPreviewState;
-  zip: AttachmentPreviewZip;
-  kind: DomainAttachmentPreviewKind;
-  entries: AttachmentPreviewZipEntry[] | null;
-  count: number;
-  content_type: string;
-  size: number;
-  name: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentResponse */
-export interface AttachmentResponse {
-  id: number;
-  thread_id: number;
-  message_id: number | null;
-  name: string;
-  type: string;
-  content_type: string;
-  size: number;
-  sha256: string;
-  author: ActorIdentityResponse;
-  created_at: string;
-  archived_at: string | null;
-  archived_by: string | null;
-  deck_id?: number;
-  document_title?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentTokenResponse */
-export interface AttachmentTokenResponse {
-  token: string;
-  expires_at: string;
-  expires_in_s: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentUploadMessage */
-export interface AttachmentUploadMessage {
-  id: number;
-  display?: DomainMessageDisplay;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.attachmentUploadResponse */
-export interface AttachmentUploadResponse {
-  attachment: AttachmentResponse;
-  message?: AttachmentUploadMessage;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleMachineJSON */
 export interface AuthAdminConsoleMachineJSON {
   name: string;
@@ -2045,114 +1866,6 @@ export interface AvailabilityWithLaunchJSON {
   launch: LaunchResultJSON | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.blockAttachmentResponse */
-export interface BlockAttachmentResponse {
-  deleted: boolean;
-  id: number;
-  name: string;
-  size: number;
-  type: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.blockChangedResponse */
-export interface BlockChangedResponse {
-  block: BlockResponse;
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.blockCorrectedResponse */
-export interface BlockCorrectedResponse {
-  block: BlockResponse;
-  proposal: ProposalDetailResponse;
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.blockCreatedResponse */
-export interface BlockCreatedResponse {
-  block: BlockResponse;
-  document_id: number;
-  id: number;
-  position: number;
-  round: number;
-  type: DomainBlockType;
-  version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.blockPreviousVerdictResponse */
-export interface BlockPreviousVerdictResponse {
-  status: string;
-  version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.blockRemarkCreatedResponse */
-export interface BlockRemarkCreatedResponse {
-  anchor_resumed?: boolean;
-  block_id: number;
-  remark: RemarkResponse;
-  replies_to?: number;
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.blockResponse */
-export interface BlockResponse {
-  archived: boolean;
-  archived_at: string | null;
-  attachment: BlockAttachmentResponse | null;
-  author: ActorIdentityResponse;
-  beside: boolean | null;
-  caption: string | null;
-  choices: DeckChoiceResponse[] | null;
-  content: string | null;
-  created_at: string;
-  deck_id: number;
-  description: string | null;
-  document_id: number;
-  heading: string | null;
-  heading_only: boolean;
-  id: number;
-  modified_at: string;
-  modified_by: ActorIdentityResponse;
-  open_proposals: number[] | null;
-  owner: ActorIdentityResponse;
-  panel: number | null;
-  position: number;
-  previous_content?: string;
-  previous_verdict?: BlockPreviousVerdictResponse;
-  remarks: RemarkResponse[] | null;
-  round: number;
-  secret_like: string[] | null;
-  section: number | null;
-  status: string | null;
-  thread_id: number;
-  title: string | null;
-  type: DomainBlockType;
-  version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.blockVersionItem */
-export interface BlockVersionItem {
-  archived: boolean;
-  at: string;
-  attachment: number | null;
-  by: ActorIdentityResponse;
-  caption: string | null;
-  content: string | null;
-  operation: DomainBlockVersionOperation;
-  piece_id: number | null;
-  position: number;
-  proposal: number | null;
-  status: string | null;
-  version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.blockVersionsResponse */
-export interface BlockVersionsResponse {
-  block: BlockResponse;
-  items: BlockVersionItem[] | null;
-  total: number;
-  versions: BlockVersionItem[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.breadcrumbResponse */
 export interface BreadcrumbResponse {
   created_at: string;
@@ -2195,14 +1908,6 @@ export interface CapabilityEntryJSON {
 export interface CheckSheetPayload {
   ok: boolean;
   issues: DomainPreflightIssue[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.claimSecretResponse */
-export interface ClaimSecretResponse {
-  erased: boolean;
-  id: number;
-  note: string | null;
-  secret: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.compactRequestJSON */
@@ -2252,6 +1957,1072 @@ export interface ConnectorWaitResponseJSON {
   to_reread: boolean;
   server_time: string;
   served_version?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.approveGatewayProposalResponse */
+export interface ContentApproveGatewayProposalResponse {
+  action: DomainGatewayProposalAction;
+  gateway: ContentGatewayResponse;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentArchiveResponse */
+export interface ContentAttachmentArchiveResponse {
+  already: boolean;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  id: number;
+  name: string;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentListResponse */
+export interface ContentAttachmentListResponse {
+  items: ContentAttachmentResponse[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewFallbackResponse */
+export interface ContentAttachmentPreviewFallbackResponse {
+  id: number;
+  state: DomainAttachmentPreviewState;
+  reason: string;
+  content_type: string;
+  size: number;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.AttachmentPreviewImageResponse */
+export interface ContentAttachmentPreviewImageResponse {
+  id: number;
+  state: DomainAttachmentPreviewState;
+  image: ContentAttachmentPreviewSize;
+  kind: DomainAttachmentPreviewKind;
+  format: string;
+  width: number;
+  height: number;
+  animated: boolean;
+  content_type: string;
+  size: number;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.AttachmentPreviewPDF */
+export interface ContentAttachmentPreviewPDF {
+  pages: number;
+  format_pt: [number, number] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewPDFResponse */
+export interface ContentAttachmentPreviewPDFResponse {
+  id: number;
+  state: DomainAttachmentPreviewState;
+  pdf: ContentAttachmentPreviewPDF;
+  kind: DomainAttachmentPreviewKind;
+  content_type: string;
+  size: number;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewRefusalResponse */
+export interface ContentAttachmentPreviewRefusalResponse {
+  id: number;
+  state: DomainAttachmentPreviewState;
+  reason: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.AttachmentPreviewSize */
+export interface ContentAttachmentPreviewSize {
+  width: number;
+  height: number;
+  animated: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewUnavailableKindResponse */
+export interface ContentAttachmentPreviewUnavailableKindResponse {
+  id: number;
+  state: DomainAttachmentPreviewState;
+  reason: string;
+  kind: DomainAttachmentPreviewKind;
+  content_type: string;
+  size: number;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewVideo */
+export interface ContentAttachmentPreviewVideo {
+  width: number;
+  height: number;
+  duration_s: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewVideoResponse */
+export interface ContentAttachmentPreviewVideoResponse {
+  id: number;
+  state: DomainAttachmentPreviewState;
+  video: ContentAttachmentPreviewVideo;
+  kind: DomainAttachmentPreviewKind;
+  content_type: string;
+  size: number;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewZip */
+export interface ContentAttachmentPreviewZip {
+  entries: number;
+  list: ContentAttachmentPreviewZipEntry[] | null;
+  truncated: boolean;
+  office: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewZipEntry */
+export interface ContentAttachmentPreviewZipEntry {
+  name: string;
+  size: number;
+  compressed_size: number;
+  is_dir: boolean;
+  directory: boolean;
+  encrypted: boolean;
+  suspect_path: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentPreviewZipResponse */
+export interface ContentAttachmentPreviewZipResponse {
+  id: number;
+  state: DomainAttachmentPreviewState;
+  zip: ContentAttachmentPreviewZip;
+  kind: DomainAttachmentPreviewKind;
+  entries: ContentAttachmentPreviewZipEntry[] | null;
+  count: number;
+  content_type: string;
+  size: number;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentResponse */
+export interface ContentAttachmentResponse {
+  id: number;
+  thread_id: number;
+  message_id: number | null;
+  name: string;
+  type: string;
+  content_type: string;
+  size: number;
+  sha256: string;
+  author: ActorIdentityResponse;
+  created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  deck_id?: number;
+  document_title?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentTokenResponse */
+export interface ContentAttachmentTokenResponse {
+  token: string;
+  expires_at: string;
+  expires_in_s: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentUploadMessage */
+export interface ContentAttachmentUploadMessage {
+  id: number;
+  display?: DomainMessageDisplay;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.attachmentUploadResponse */
+export interface ContentAttachmentUploadResponse {
+  attachment: ContentAttachmentResponse;
+  message?: ContentAttachmentUploadMessage;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.blockAttachmentResponse */
+export interface ContentBlockAttachmentResponse {
+  deleted: boolean;
+  id: number;
+  name: string;
+  size: number;
+  type: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.blockChangedResponse */
+export interface ContentBlockChangedResponse {
+  block: ContentBlockResponse;
+  woken: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.blockCorrectedResponse */
+export interface ContentBlockCorrectedResponse {
+  block: ContentBlockResponse;
+  proposal: ContentProposalDetailResponse;
+  woken: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.blockCreatedResponse */
+export interface ContentBlockCreatedResponse {
+  block: ContentBlockResponse;
+  document_id: number;
+  id: number;
+  position: number;
+  round: number;
+  type: DomainBlockType;
+  version: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.blockPreviousVerdictResponse */
+export interface ContentBlockPreviousVerdictResponse {
+  status: string;
+  version: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.blockRemarkCreatedResponse */
+export interface ContentBlockRemarkCreatedResponse {
+  anchor_resumed?: boolean;
+  block_id: number;
+  remark: ContentRemarkResponse;
+  replies_to?: number;
+  woken: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.BlockResponse */
+export interface ContentBlockResponse {
+  archived: boolean;
+  archived_at: string | null;
+  attachment: ContentBlockAttachmentResponse | null;
+  author: ActorIdentityResponse;
+  beside: boolean | null;
+  caption: string | null;
+  choices: ContentDeckChoiceResponse[] | null;
+  content: string | null;
+  created_at: string;
+  deck_id: number;
+  description: string | null;
+  document_id: number;
+  heading: string | null;
+  heading_only: boolean;
+  id: number;
+  modified_at: string;
+  modified_by: ActorIdentityResponse;
+  open_proposals: number[] | null;
+  owner: ActorIdentityResponse;
+  panel: number | null;
+  position: number;
+  previous_content?: string;
+  previous_verdict?: ContentBlockPreviousVerdictResponse;
+  remarks: ContentRemarkResponse[] | null;
+  round: number;
+  secret_like: string[] | null;
+  section: number | null;
+  status: string | null;
+  thread_id: number;
+  title: string | null;
+  type: DomainBlockType;
+  version: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.blockVersionItem */
+export interface ContentBlockVersionItem {
+  archived: boolean;
+  at: string;
+  attachment: number | null;
+  by: ActorIdentityResponse;
+  caption: string | null;
+  content: string | null;
+  operation: DomainBlockVersionOperation;
+  piece_id: number | null;
+  position: number;
+  proposal: number | null;
+  status: string | null;
+  version: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.blockVersionsResponse */
+export interface ContentBlockVersionsResponse {
+  block: ContentBlockResponse;
+  items: ContentBlockVersionItem[] | null;
+  total: number;
+  versions: ContentBlockVersionItem[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.claimSecretResponse */
+export interface ContentClaimSecretResponse {
+  erased: boolean;
+  id: number;
+  note: string | null;
+  secret: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckAccessModeResponse */
+export interface ContentDeckAccessModeResponse {
+  document_id: number;
+  deck_id: number;
+  title: string;
+  origin_thread_id: number;
+  target_thread_id: number;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  changed: boolean;
+  message_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckAttachResponse */
+export interface ContentDeckAttachResponse {
+  document_id: number;
+  deck_id: number;
+  title: string;
+  origin_thread_id: number;
+  target_thread_id: number;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  audience: DomainDocumentAudience;
+  already: boolean;
+  message_id: number;
+  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckChoiceResponse */
+export interface ContentDeckChoiceResponse {
+  key: string;
+  label: string;
+  resume: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckDetachResponse */
+export interface ContentDeckDetachResponse {
+  document_id: number;
+  deck_id: number;
+  title: string;
+  origin_thread_id: number;
+  target_thread_id: number;
+  detached: boolean;
+  message_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckDetailResponse */
+export interface ContentDeckDetailResponse {
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: DomainDeckNature;
+  choices: ContentDeckChoiceResponse[] | null;
+  laid_out: boolean;
+  audience: DomainDocumentAudience;
+  state: DomainDeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: ActorIdentityResponse;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: ContentBlockResponse[];
+  rounds?: ContentDeckRoundResponse[];
+  modified_at: string;
+  global_remarks: ContentRemarkResponse[] | null;
+  open_proposals: number;
+  to_review: number;
+  human_state: ContentDeckHumanState;
+  feedback?: ContentDeckFeedbackLookup;
+  refs?: TextRefsResponse;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckFeedbackActionResponse */
+export interface ContentDeckFeedbackActionResponse {
+  action: DomainDeckFeedbackAction;
+  comment: DomainDeckFeedbackComment;
+  document_id: number;
+  message_id: number | null;
+  resuming: boolean;
+  state: DomainDeckFeedbackState;
+  thread_id: number;
+  woken: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckFeedbackLookup */
+export interface ContentDeckFeedbackLookup {
+  at: string;
+  new: number[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckFileLineResponse */
+export interface ContentDeckFileLineResponse {
+  grouped: boolean;
+  id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckFileResponse */
+export interface ContentDeckFileResponse {
+  block: ContentBlockResponse;
+  line?: ContentDeckFileLineResponse;
+  round: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckHumanState */
+export interface ContentDeckHumanState {
+  human: string | null;
+  state: DomainHumanReadState;
+  comment: string | null;
+  opened_at: string | null;
+  filed_at: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckLifecycleResponse */
+export interface ContentDeckLifecycleResponse {
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: DomainDeckNature;
+  choices: ContentDeckChoiceResponse[] | null;
+  laid_out: boolean;
+  audience: DomainDocumentAudience;
+  state: DomainDeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: ActorIdentityResponse;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: ContentBlockResponse[];
+  rounds?: ContentDeckRoundResponse[];
+  woken: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckListItemResponse */
+export interface ContentDeckListItemResponse {
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: DomainDeckNature;
+  choices: ContentDeckChoiceResponse[] | null;
+  laid_out: boolean;
+  audience: DomainDocumentAudience;
+  state: DomainDeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: ActorIdentityResponse;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: ContentBlockResponse[];
+  rounds?: ContentDeckRoundResponse[];
+  audience_human: string | null;
+  modified_at: string;
+  remarks: number;
+  to_review: number;
+  version_max: number;
+  human_state: ContentDeckHumanState;
+  preview_attachment_ids: number[] | null;
+  excerpt: string;
+  has_images: boolean;
+  has_text: boolean;
+  has_files: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckListResponse */
+export interface ContentDeckListResponse {
+  items: ContentDeckListItemResponse[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckReadyResponse */
+export interface ContentDeckReadyResponse {
+  deck: ContentDeckResponse;
+  round: number;
+  blocks: number;
+  files: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckRemarkItem */
+export interface ContentDeckRemarkItem {
+  anchor: Untyped;
+  anchor_state: DomainRemarkAnchorState | null;
+  anchor_version: number | null;
+  author: ActorIdentityResponse;
+  block: number | null;
+  block_id: number | null;
+  body: string;
+  created_at: string;
+  id: number;
+  resolved_at: string | null;
+  resolved_by: string;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckRemarkListResponse */
+export interface ContentDeckRemarkListResponse {
+  has_more: boolean;
+  items: ContentDeckRemarkItem[] | null;
+  next_cursor: string | null;
+  refs?: TextRefsResponse;
+  total: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.DeckResponse */
+export interface ContentDeckResponse {
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: DomainDeckNature;
+  choices: ContentDeckChoiceResponse[] | null;
+  laid_out: boolean;
+  audience: DomainDocumentAudience;
+  state: DomainDeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: ActorIdentityResponse;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: ContentBlockResponse[];
+  rounds?: ContentDeckRoundResponse[];
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckRoundResponse */
+export interface ContentDeckRoundResponse {
+  n: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.DeckThreadLinkResponse */
+export interface ContentDeckThreadLinkResponse {
+  thread_id: number;
+  thread_subject: string;
+  thread_state: DomainThreadState;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  attached_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.deckThreadsResponse */
+export interface ContentDeckThreadsResponse {
+  document_id: number;
+  origin_thread_id: number;
+  threads: ContentDeckThreadLinkResponse[] | null;
+  attached_threads: ContentDeckThreadLinkResponse[] | null;
+  attached_count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.destroyHumanSecretResponse */
+export interface ContentDestroyHumanSecretResponse {
+  destroyed: boolean;
+  id: number;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.documentDetailResponse */
+export interface ContentDocumentDetailResponse {
+  id: number;
+  thread_id: number;
+  deck_id: number | null;
+  title: string;
+  version: number;
+  author: ActorIdentityResponse;
+  audience: DomainDocumentAudience;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  secret_like: string[] | null;
+  content?: string;
+  human_state: ContentDocumentHumanState;
+  refs?: TextRefsResponse;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.DocumentHumanState */
+export interface ContentDocumentHumanState {
+  human: string | null;
+  state: DomainHumanReadState;
+  comment: string | null;
+  opened_at: string | null;
+  filed_at: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.documentListItemResponse */
+export interface ContentDocumentListItemResponse {
+  id: number;
+  thread_id: number;
+  deck_id: number | null;
+  title: string;
+  version: number;
+  author: ActorIdentityResponse;
+  audience: DomainDocumentAudience;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  secret_like: string[] | null;
+  content?: string;
+  audience_human: string | null;
+  remarks: number;
+  human_state: ContentDocumentHumanState;
+  preview_attachment_ids: number[] | null;
+  excerpt: string;
+  has_images: boolean;
+  has_text: boolean;
+  has_files: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.documentListResponse */
+export interface ContentDocumentListResponse {
+  items: ContentDocumentListItemResponse[] | null;
+  total: number;
+  has_more: boolean;
+  next_cursor: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.documentMessageLine */
+export interface ContentDocumentMessageLine {
+  id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.documentReplaceResponse */
+export interface ContentDocumentReplaceResponse {
+  id: number;
+  thread_id: number;
+  deck_id: number | null;
+  title: string;
+  version: number;
+  author: ActorIdentityResponse;
+  audience: DomainDocumentAudience;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  secret_like: string[] | null;
+  content?: string;
+  unchanged: boolean;
+  line?: ContentDocumentMessageLine;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.DocumentResponse */
+export interface ContentDocumentResponse {
+  id: number;
+  thread_id: number;
+  deck_id: number | null;
+  title: string;
+  version: number;
+  author: ActorIdentityResponse;
+  audience: DomainDocumentAudience;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  created_at: string;
+  archived_at: string | null;
+  archived_by: string | null;
+  secret_like: string[] | null;
+  content?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.entrustHumanSecretResponse */
+export interface ContentEntrustHumanSecretResponse {
+  expires_at: string;
+  for_human: boolean;
+  id: number;
+  label: string;
+  message_id: number;
+  thread_id: number;
+  ttl_minutes: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.entrustSecretResponse */
+export interface ContentEntrustSecretResponse {
+  expires_at: string;
+  id: number;
+  key_id: string;
+  message_id: number;
+  note: string | null;
+  recipient_count: number;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.gatewayAskResponseJSON */
+export interface ContentGatewayAskResponseJSON {
+  ok: boolean;
+  message_id: number;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.gatewayDocumentDepositedJSON */
+export interface ContentGatewayDocumentDepositedJSON {
+  id: number;
+  title: string;
+  version: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.gatewayDocumentResponse */
+export interface ContentGatewayDocumentResponse {
+  at: string;
+  author: string;
+  content: string;
+  id: number;
+  title: string;
+  version: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.gatewayListResponse */
+export interface ContentGatewayListResponse {
+  gateways: ContentGatewayResponse[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.gatewayMeJSON */
+export interface ContentGatewayMeJSON {
+  id: number;
+  name: string;
+  thread_id: number;
+  permissions: string;
+  expires_on: string;
+  created_at: string;
+  active: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.gatewayMessagePostedJSON */
+export interface ContentGatewayMessagePostedJSON {
+  id: number;
+  thread_id: number;
+  author: string;
+  content: string;
+  reply_to?: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.gatewayProposalResponse */
+export interface ContentGatewayProposalResponse {
+  action: DomainGatewayProposalAction;
+  created_at: string;
+  duration_h: number;
+  history_scope: DomainGatewayHistoryScope;
+  id: number;
+  message: string;
+  name: string;
+  permissions: DomainGatewayPermission;
+  requester_handle: string;
+  state: DomainGatewayProposalWireState;
+  target_gateway_id: number | null;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.gatewayResponse */
+export interface ContentGatewayResponse {
+  activated_at: string | null;
+  code?: string | null;
+  created_at: string;
+  created_by: string;
+  doc?: string | null;
+  doc_link?: string | null;
+  expires_on: string;
+  history_scope: DomainGatewayHistoryScope;
+  id: number;
+  link?: string | null;
+  listening: boolean;
+  name: string;
+  permissions: DomainGatewayPermission;
+  read_up_to: number | null;
+  revoked_by: string | null;
+  revoked_on: string | null;
+  seen_on: string | null;
+  state: DomainGatewayState;
+  thread_id: number;
+  to_send?: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.globalRemarkCreatedResponse */
+export interface ContentGlobalRemarkCreatedResponse {
+  document_id: number;
+  remark: ContentGlobalRemarkResponse;
+  woken: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.globalRemarkResponse */
+export interface ContentGlobalRemarkResponse {
+  anchor: Untyped;
+  anchor_state: DomainRemarkAnchorState | null;
+  anchor_version: number | null;
+  at: string;
+  author: ActorIdentityResponse;
+  block: number | null;
+  block_id: number | null;
+  body: string;
+  by: ActorIdentityResponse;
+  created_at: string;
+  id: number;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  round: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.GuestAccessResponse */
+export interface ContentGuestAccessResponse {
+  by: string;
+  expires_on: Untyped;
+  in: string | null;
+  step: string;
+  up_to: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.guestDocumentResponse */
+export interface ContentGuestDocumentResponse {
+  at: string;
+  author: string;
+  id: number;
+  title: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.guestMessageAttachmentJSON */
+export interface ContentGuestMessageAttachmentJSON {
+  name?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.guestMessageDocumentJSON */
+export interface ContentGuestMessageDocumentJSON {
+  id?: number;
+  title?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.guestMessageResponse */
+export interface ContentGuestMessageResponse {
+  access: ContentGuestAccessResponse | null;
+  answer_to: number | null;
+  at: string;
+  attachment: ContentGuestMessageAttachmentJSON | null;
+  author: string;
+  author_handle: string;
+  content: string;
+  document: ContentGuestMessageDocumentJSON | null;
+  id: number;
+  kind: DomainGuestMessageAuthorKind;
+  type: Apiv3MessageKind;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.guestViewResponse */
+export interface ContentGuestViewResponse {
+  allowed: DomainGatewayAllowedAction[] | null;
+  closed: boolean;
+  documents: ContentGuestDocumentResponse[] | null;
+  documents_total: number;
+  documents_cut?: boolean;
+  expires_on: string;
+  gateway: number;
+  header?: string;
+  help: string;
+  history_scope: DomainGatewayHistoryScope;
+  last: number;
+  messages: ContentGuestMessageResponse[] | null;
+  more_remaining: boolean;
+  name: string;
+  older: boolean;
+  permissions: DomainGatewayPermission;
+  subject: string;
+  thread: number;
+  token?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.humanSecretListItem */
+export interface ContentHumanSecretListItem {
+  author_handle: string;
+  author_role: string | null;
+  consumed_at: string | null;
+  created_at: string;
+  destroyed_at: string | null;
+  expires_at: string;
+  id: number;
+  label: string;
+  status: DomainHumanSecretState;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.humanSecretListResponse */
+export interface ContentHumanSecretListResponse {
+  items: ContentHumanSecretListItem[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.proposalAcceptResponse */
+export interface ContentProposalAcceptResponse {
+  block: ContentBlockResponse;
+  proposal: ContentProposalDetailResponse;
+  woken: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.proposalCreateResponse */
+export interface ContentProposalCreateResponse {
+  proposal: ContentProposalResponse;
+  woken: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.proposalDecisionResponse */
+export interface ContentProposalDecisionResponse {
+  proposal: ContentProposalDetailResponse;
+  woken: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.proposalDetailResponse */
+export interface ContentProposalDetailResponse {
+  at: string;
+  author: ActorIdentityResponse;
+  base_version: number;
+  block_id: number;
+  block_version: number;
+  caption: string | null;
+  content: string | null;
+  decided_at: string | null;
+  decided_by?: string;
+  decision_reason: string | null;
+  diff: string | null;
+  document_id: number;
+  id: number;
+  operation: DomainProposalOperation;
+  reason: string | null;
+  result_version: number | null;
+  secret_like: string[] | null;
+  stale: boolean;
+  state: DomainProposalState;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.proposalListResponse */
+export interface ContentProposalListResponse {
+  has_more: boolean;
+  items: ContentProposalResponse[] | null;
+  next_cursor: string | null;
+  total: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.ProposalResponse */
+export interface ContentProposalResponse {
+  at: string;
+  author: ActorIdentityResponse;
+  base_version: number;
+  block_id: number;
+  caption: string | null;
+  content: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+  document_id: number;
+  id: number;
+  operation: DomainProposalOperation;
+  reason: string | null;
+  result_version: number | null;
+  secret_like: string[] | null;
+  state: DomainProposalState;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.proposalWithdrawResponse */
+export interface ContentProposalWithdrawResponse {
+  proposal: ContentProposalDetailResponse;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.rejectGatewayProposalResponse */
+export interface ContentRejectGatewayProposalResponse {
+  proposal: ContentGatewayProposalResponse;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.remarkResolutionResponse */
+export interface ContentRemarkResolutionResponse {
+  already: boolean;
+  remark: ContentRemarkResponse;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.remarkResponse */
+export interface ContentRemarkResponse {
+  anchor: Untyped;
+  anchor_state: DomainRemarkAnchorState | null;
+  anchor_version: number | null;
+  at: string;
+  author: ActorIdentityResponse;
+  block: number | null;
+  block_id: number | null;
+  body: string;
+  by: ActorIdentityResponse;
+  created_at: string;
+  id: number;
+  reply_to: number | null;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  round: number;
+  secret_like: string[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.revealHumanSecretResponse */
+export interface ContentRevealHumanSecretResponse {
+  consumed: boolean;
+  id: number;
+  label: string;
+  revealed_at: string;
+  thread_id: number;
+  value: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.createRequestPayload */
@@ -2306,135 +3077,6 @@ export interface DecisionSaidByResponse {
   name: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.deckAccessModeResponse */
-export interface DeckAccessModeResponse {
-  document_id: number;
-  deck_id: number;
-  title: string;
-  origin_thread_id: number;
-  target_thread_id: number;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  changed: boolean;
-  message_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckAttachResponse */
-export interface DeckAttachResponse {
-  document_id: number;
-  deck_id: number;
-  title: string;
-  origin_thread_id: number;
-  target_thread_id: number;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  audience: DomainDocumentAudience;
-  already: boolean;
-  message_id: number;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckChoiceResponse */
-export interface DeckChoiceResponse {
-  key: string;
-  label: string;
-  resume: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckDetachResponse */
-export interface DeckDetachResponse {
-  document_id: number;
-  deck_id: number;
-  title: string;
-  origin_thread_id: number;
-  target_thread_id: number;
-  detached: boolean;
-  message_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckDetailResponse */
-export interface DeckDetailResponse {
-  id: number;
-  thread_id: number;
-  origin_thread_id: number;
-  origin_thread_subject: string;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  origin_has_active_gateway: boolean;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
-  title: string;
-  nature: DomainDeckNature;
-  choices: DeckChoiceResponse[] | null;
-  laid_out: boolean;
-  audience: DomainDocumentAudience;
-  state: DomainDeckState;
-  round: number;
-  ready_at: string | null;
-  reviewed_at: string | null;
-  legacy_document_id: number | null;
-  owner: ActorIdentityResponse;
-  created_at: string;
-  archived: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  block_count: number;
-  blocks?: BlockResponse[];
-  rounds?: DeckRoundResponse[];
-  modified_at: string;
-  global_remarks: RemarkResponse[] | null;
-  open_proposals: number;
-  to_review: number;
-  human_state: DeckHumanState;
-  feedback?: DeckFeedbackLookup;
-  refs?: TextRefsResponse;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckFeedbackActionResponse */
-export interface DeckFeedbackActionResponse {
-  action: DomainDeckFeedbackAction;
-  comment: DomainDeckFeedbackComment;
-  document_id: number;
-  message_id: number | null;
-  resuming: boolean;
-  state: DomainDeckFeedbackState;
-  thread_id: number;
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckFeedbackLookup */
-export interface DeckFeedbackLookup {
-  at: string;
-  new: number[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckFileLineResponse */
-export interface DeckFileLineResponse {
-  grouped: boolean;
-  id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckFileResponse */
-export interface DeckFileResponse {
-  block: BlockResponse;
-  line?: DeckFileLineResponse;
-  round: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckHumanState */
-export interface DeckHumanState {
-  human: string | null;
-  state: DomainHumanReadState;
-  comment: string | null;
-  opened_at: string | null;
-  filed_at: string | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.deckInboxItemJSON */
 export interface DeckInboxItemJSON {
   id: number;
@@ -2444,7 +3086,7 @@ export interface DeckInboxItemJSON {
   origin_thread_subject: string;
   is_origin: boolean;
   access_mode: Apiv3DeckAccessMode;
-  attached_threads: DeckThreadLinkResponse[] | null;
+  attached_threads: ContentDeckThreadLinkResponse[] | null;
   attached_count: number;
   title: string;
   nature: DomainDeckNature;
@@ -2489,199 +3131,12 @@ export interface DeckInboxPageJSON {
   counts: DeckViewCountsJSON;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.deckLifecycleResponse */
-export interface DeckLifecycleResponse {
-  id: number;
-  thread_id: number;
-  origin_thread_id: number;
-  origin_thread_subject: string;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  origin_has_active_gateway: boolean;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
-  title: string;
-  nature: DomainDeckNature;
-  choices: DeckChoiceResponse[] | null;
-  laid_out: boolean;
-  audience: DomainDocumentAudience;
-  state: DomainDeckState;
-  round: number;
-  ready_at: string | null;
-  reviewed_at: string | null;
-  legacy_document_id: number | null;
-  owner: ActorIdentityResponse;
-  created_at: string;
-  archived: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  block_count: number;
-  blocks?: BlockResponse[];
-  rounds?: DeckRoundResponse[];
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckListItemResponse */
-export interface DeckListItemResponse {
-  id: number;
-  thread_id: number;
-  origin_thread_id: number;
-  origin_thread_subject: string;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  origin_has_active_gateway: boolean;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
-  title: string;
-  nature: DomainDeckNature;
-  choices: DeckChoiceResponse[] | null;
-  laid_out: boolean;
-  audience: DomainDocumentAudience;
-  state: DomainDeckState;
-  round: number;
-  ready_at: string | null;
-  reviewed_at: string | null;
-  legacy_document_id: number | null;
-  owner: ActorIdentityResponse;
-  created_at: string;
-  archived: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  block_count: number;
-  blocks?: BlockResponse[];
-  rounds?: DeckRoundResponse[];
-  audience_human: string | null;
-  modified_at: string;
-  remarks: number;
-  to_review: number;
-  version_max: number;
-  human_state: DeckHumanState;
-  preview_attachment_ids: number[] | null;
-  excerpt: string;
-  has_images: boolean;
-  has_text: boolean;
-  has_files: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckListResponse */
-export interface DeckListResponse {
-  items: DeckListItemResponse[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckNewsJSON */
+/** Go: odea/server/internal/adapters/httpapi/httpx.DeckNewsJSON */
 export interface DeckNewsJSON {
   added: number;
   modified: number;
   remarks: number;
   replies: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckReadyResponse */
-export interface DeckReadyResponse {
-  deck: DeckResponse;
-  round: number;
-  blocks: number;
-  files: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckRemarkItem */
-export interface DeckRemarkItem {
-  anchor: Untyped;
-  anchor_state: DomainRemarkAnchorState | null;
-  anchor_version: number | null;
-  author: ActorIdentityResponse;
-  block: number | null;
-  block_id: number | null;
-  body: string;
-  created_at: string;
-  id: number;
-  resolved_at: string | null;
-  resolved_by: string;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckRemarkListResponse */
-export interface DeckRemarkListResponse {
-  has_more: boolean;
-  items: DeckRemarkItem[] | null;
-  next_cursor: string | null;
-  refs?: TextRefsResponse;
-  total: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckResponse */
-export interface DeckResponse {
-  id: number;
-  thread_id: number;
-  origin_thread_id: number;
-  origin_thread_subject: string;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  effective_access_mode: Apiv3DeckAccessMode;
-  origin_has_active_gateway: boolean;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
-  title: string;
-  nature: DomainDeckNature;
-  choices: DeckChoiceResponse[] | null;
-  laid_out: boolean;
-  audience: DomainDocumentAudience;
-  state: DomainDeckState;
-  round: number;
-  ready_at: string | null;
-  reviewed_at: string | null;
-  legacy_document_id: number | null;
-  owner: ActorIdentityResponse;
-  created_at: string;
-  archived: boolean;
-  archived_at: string | null;
-  archived_by: string | null;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  block_count: number;
-  blocks?: BlockResponse[];
-  rounds?: DeckRoundResponse[];
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckRoundResponse */
-export interface DeckRoundResponse {
-  n: number;
-  ready_at: string | null;
-  reviewed_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckThreadLinkResponse */
-export interface DeckThreadLinkResponse {
-  thread_id: number;
-  thread_subject: string;
-  thread_state: DomainThreadState;
-  is_origin: boolean;
-  access_mode: Apiv3DeckAccessMode;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  attached_at: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.deckThreadsResponse */
-export interface DeckThreadsResponse {
-  document_id: number;
-  origin_thread_id: number;
-  threads: DeckThreadLinkResponse[] | null;
-  attached_threads: DeckThreadLinkResponse[] | null;
-  attached_count: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.deckViewCountsJSON */
@@ -2721,123 +3176,6 @@ export interface DeliverTaskResponseJSON {
   message: MessageJSON;
   termination?: Apiv3Action;
   termination_action_id?: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.destroyHumanSecretResponse */
-export interface DestroyHumanSecretResponse {
-  destroyed: boolean;
-  id: number;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.documentDetailResponse */
-export interface DocumentDetailResponse {
-  id: number;
-  thread_id: number;
-  deck_id: number | null;
-  title: string;
-  version: number;
-  author: ActorIdentityResponse;
-  audience: DomainDocumentAudience;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  created_at: string;
-  archived_at: string | null;
-  archived_by: string | null;
-  secret_like: string[] | null;
-  content?: string;
-  human_state: DocumentHumanState;
-  refs?: TextRefsResponse;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.documentHumanState */
-export interface DocumentHumanState {
-  human: string | null;
-  state: DomainHumanReadState;
-  comment: string | null;
-  opened_at: string | null;
-  filed_at: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.documentListItemResponse */
-export interface DocumentListItemResponse {
-  id: number;
-  thread_id: number;
-  deck_id: number | null;
-  title: string;
-  version: number;
-  author: ActorIdentityResponse;
-  audience: DomainDocumentAudience;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  created_at: string;
-  archived_at: string | null;
-  archived_by: string | null;
-  secret_like: string[] | null;
-  content?: string;
-  audience_human: string | null;
-  remarks: number;
-  human_state: DocumentHumanState;
-  preview_attachment_ids: number[] | null;
-  excerpt: string;
-  has_images: boolean;
-  has_text: boolean;
-  has_files: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.documentListResponse */
-export interface DocumentListResponse {
-  items: DocumentListItemResponse[] | null;
-  total: number;
-  has_more: boolean;
-  next_cursor: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.documentMessageLine */
-export interface DocumentMessageLine {
-  id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.documentReplaceResponse */
-export interface DocumentReplaceResponse {
-  id: number;
-  thread_id: number;
-  deck_id: number | null;
-  title: string;
-  version: number;
-  author: ActorIdentityResponse;
-  audience: DomainDocumentAudience;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  created_at: string;
-  archived_at: string | null;
-  archived_by: string | null;
-  secret_like: string[] | null;
-  content?: string;
-  unchanged: boolean;
-  line?: DocumentMessageLine;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.documentResponse */
-export interface DocumentResponse {
-  id: number;
-  thread_id: number;
-  deck_id: number | null;
-  title: string;
-  version: number;
-  author: ActorIdentityResponse;
-  audience: DomainDocumentAudience;
-  pinned: boolean;
-  pinned_at: string | null;
-  pinned_by: string | null;
-  created_at: string;
-  archived_at: string | null;
-  archived_by: string | null;
-  secret_like: string[] | null;
-  content?: string;
 }
 
 /** Go: odea/server/internal/domain.AccountCreditState */
@@ -4025,28 +4363,6 @@ export interface DriftPushNoDriftJSON {
   status: string;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.entrustHumanSecretResponse */
-export interface EntrustHumanSecretResponse {
-  expires_at: string;
-  for_human: boolean;
-  id: number;
-  label: string;
-  message_id: number;
-  thread_id: number;
-  ttl_minutes: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.entrustSecretResponse */
-export interface EntrustSecretResponse {
-  expires_at: string;
-  id: number;
-  key_id: string;
-  message_id: number;
-  note: string | null;
-  recipient_count: number;
-  thread_id: number;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.eraseAttachmentJSON */
 export interface EraseAttachmentJSON {
   id: number;
@@ -4463,186 +4779,6 @@ export interface FunctionalEndpointStat {
   top_refusals: RefusalCount[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.gatewayAskResponseJSON */
-export interface GatewayAskResponseJSON {
-  ok: boolean;
-  message_id: number;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.gatewayDocumentDepositedJSON */
-export interface GatewayDocumentDepositedJSON {
-  id: number;
-  title: string;
-  version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.gatewayDocumentResponse */
-export interface GatewayDocumentResponse {
-  at: string;
-  author: string;
-  content: string;
-  id: number;
-  title: string;
-  version: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.gatewayListResponse */
-export interface GatewayListResponse {
-  gateways: GatewayResponse[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.gatewayMeJSON */
-export interface GatewayMeJSON {
-  id: number;
-  name: string;
-  thread_id: number;
-  permissions: string;
-  expires_on: string;
-  created_at: string;
-  active: boolean;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.gatewayMessagePostedJSON */
-export interface GatewayMessagePostedJSON {
-  id: number;
-  thread_id: number;
-  author: string;
-  content: string;
-  reply_to?: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.gatewayProposalResponse */
-export interface GatewayProposalResponse {
-  action: DomainGatewayProposalAction;
-  created_at: string;
-  duration_h: number;
-  history_scope: DomainGatewayHistoryScope;
-  id: number;
-  message: string;
-  name: string;
-  permissions: DomainGatewayPermission;
-  requester_handle: string;
-  state: DomainGatewayProposalWireState;
-  target_gateway_id: number | null;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.gatewayResponse */
-export interface GatewayResponse {
-  activated_at: string | null;
-  code?: string | null;
-  created_at: string;
-  created_by: string;
-  doc?: string | null;
-  doc_link?: string | null;
-  expires_on: string;
-  history_scope: DomainGatewayHistoryScope;
-  id: number;
-  link?: string | null;
-  listening: boolean;
-  name: string;
-  permissions: DomainGatewayPermission;
-  read_up_to: number | null;
-  revoked_by: string | null;
-  revoked_on: string | null;
-  seen_on: string | null;
-  state: DomainGatewayState;
-  thread_id: number;
-  to_send?: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.globalRemarkCreatedResponse */
-export interface GlobalRemarkCreatedResponse {
-  document_id: number;
-  remark: GlobalRemarkResponse;
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.globalRemarkResponse */
-export interface GlobalRemarkResponse {
-  anchor: Untyped;
-  anchor_state: DomainRemarkAnchorState | null;
-  anchor_version: number | null;
-  at: string;
-  author: ActorIdentityResponse;
-  block: number | null;
-  block_id: number | null;
-  body: string;
-  by: ActorIdentityResponse;
-  created_at: string;
-  id: number;
-  resolved_at: string | null;
-  resolved_by: string | null;
-  round: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.guestAccessResponse */
-export interface GuestAccessResponse {
-  by: string;
-  expires_on: Untyped;
-  in: string | null;
-  step: string;
-  up_to: string | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.guestDocumentResponse */
-export interface GuestDocumentResponse {
-  at: string;
-  author: string;
-  id: number;
-  title: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.guestMessageAttachmentJSON */
-export interface GuestMessageAttachmentJSON {
-  name?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.guestMessageDocumentJSON */
-export interface GuestMessageDocumentJSON {
-  id?: number;
-  title?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.guestMessageResponse */
-export interface GuestMessageResponse {
-  access: GuestAccessResponse | null;
-  answer_to: number | null;
-  at: string;
-  attachment: GuestMessageAttachmentJSON | null;
-  author: string;
-  author_handle: string;
-  content: string;
-  document: GuestMessageDocumentJSON | null;
-  id: number;
-  kind: DomainGuestMessageAuthorKind;
-  type: Apiv3MessageKind;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.guestViewResponse */
-export interface GuestViewResponse {
-  allowed: DomainGatewayAllowedAction[] | null;
-  closed: boolean;
-  documents: GuestDocumentResponse[] | null;
-  documents_total: number;
-  documents_cut?: boolean;
-  expires_on: string;
-  gateway: number;
-  header?: string;
-  help: string;
-  history_scope: DomainGatewayHistoryScope;
-  last: number;
-  messages: GuestMessageResponse[] | null;
-  more_remaining: boolean;
-  name: string;
-  older: boolean;
-  permissions: DomainGatewayPermission;
-  subject: string;
-  thread: number;
-  token?: string;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.handoffDepositResponseJSON */
 export interface HandoffDepositResponseJSON {
   handoff: HandoffJSON;
@@ -4685,25 +4821,6 @@ export interface HandoffRequestResponseJSON {
   id: number;
   line: string;
   level_fallback?: LevelFallbackJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.humanSecretListItem */
-export interface HumanSecretListItem {
-  author_handle: string;
-  author_role: string | null;
-  consumed_at: string | null;
-  created_at: string;
-  destroyed_at: string | null;
-  expires_at: string;
-  id: number;
-  label: string;
-  status: DomainHumanSecretState;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.humanSecretListResponse */
-export interface HumanSecretListResponse {
-  items: HumanSecretListItem[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/incidents.acceptedJSON */
@@ -6102,82 +6219,6 @@ export interface ProjectsSummaryPayload {
   count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.proposalAcceptResponse */
-export interface ProposalAcceptResponse {
-  block: BlockResponse;
-  proposal: ProposalDetailResponse;
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.proposalCreateResponse */
-export interface ProposalCreateResponse {
-  proposal: ProposalResponse;
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.proposalDecisionResponse */
-export interface ProposalDecisionResponse {
-  proposal: ProposalDetailResponse;
-  woken: string[] | null;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.proposalDetailResponse */
-export interface ProposalDetailResponse {
-  at: string;
-  author: ActorIdentityResponse;
-  base_version: number;
-  block_id: number;
-  block_version: number;
-  caption: string | null;
-  content: string | null;
-  decided_at: string | null;
-  decided_by?: string;
-  decision_reason: string | null;
-  diff: string | null;
-  document_id: number;
-  id: number;
-  operation: DomainProposalOperation;
-  reason: string | null;
-  result_version: number | null;
-  secret_like: string[] | null;
-  stale: boolean;
-  state: DomainProposalState;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.proposalListResponse */
-export interface ProposalListResponse {
-  has_more: boolean;
-  items: ProposalResponse[] | null;
-  next_cursor: string | null;
-  total: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.proposalResponse */
-export interface ProposalResponse {
-  at: string;
-  author: ActorIdentityResponse;
-  base_version: number;
-  block_id: number;
-  caption: string | null;
-  content: string | null;
-  decided_at: string | null;
-  decision_reason: string | null;
-  document_id: number;
-  id: number;
-  operation: DomainProposalOperation;
-  reason: string | null;
-  result_version: number | null;
-  secret_like: string[] | null;
-  state: DomainProposalState;
-  thread_id: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.proposalWithdrawResponse */
-export interface ProposalWithdrawResponse {
-  proposal: ProposalDetailResponse;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/httpx.PushDriftsItem */
 export type PushDriftsItem = DriftPushItemJSON | DriftPushNoDriftJSON;
 
@@ -6340,42 +6381,11 @@ export interface RefusalCount {
   count: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi.rejectGatewayProposalResponse */
-export interface RejectGatewayProposalResponse {
-  proposal: GatewayProposalResponse;
-}
-
 /** Go: odea/server/internal/adapters/httpapi.releaseAnnouncementPayload */
 export interface ReleaseAnnouncementPayload {
   request_id: number;
   thread_id: number;
   announcement: AnnouncementReleasedJSON;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.remarkResolutionResponse */
-export interface RemarkResolutionResponse {
-  already: boolean;
-  remark: RemarkResponse;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.remarkResponse */
-export interface RemarkResponse {
-  anchor: Untyped;
-  anchor_state: DomainRemarkAnchorState | null;
-  anchor_version: number | null;
-  at: string;
-  author: ActorIdentityResponse;
-  block: number | null;
-  block_id: number | null;
-  body: string;
-  by: ActorIdentityResponse;
-  created_at: string;
-  id: number;
-  reply_to: number | null;
-  resolved_at: string | null;
-  resolved_by: string | null;
-  round: number;
-  secret_like: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.removeParticipantPayload */
@@ -6479,16 +6489,6 @@ export interface RequestStatusesResponse {
 export interface RequestThreadResponse {
   id: number;
   subject: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi.revealHumanSecretResponse */
-export interface RevealHumanSecretResponse {
-  consumed: boolean;
-  id: number;
-  label: string;
-  revealed_at: string;
-  thread_id: number;
-  value: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi.sendBreadcrumbPayload */
@@ -8076,7 +8076,7 @@ export interface UiDocumentDetailResponse {
   archived_by: string;
   audience: string;
   author: UiDocumentAuthor;
-  blocks?: BlockResponse[];
+  blocks?: ContentBlockResponse[];
   content: string;
   created_at: string;
   deck_id: number | null;
@@ -9305,12 +9305,12 @@ export interface Routes {
   'DELETE /api/v3/ui/spaces/{key}': SpaceDeletedJSON;
   'DELETE /api/v3/ui/teams/{team_id}': TeamDeletedJSON;
   'DELETE /api/v3/ui/teams/{team_id}/members/{login}': TeamMemberRemovedJSON;
-  'DELETE /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}': AttachmentArchiveResponse;
-  'DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id}': DocumentResponse;
+  'DELETE /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}': ContentAttachmentArchiveResponse;
+  'DELETE /api/v3/ui/threads/{thread_id}/documents/{document_id}': ContentDocumentResponse;
   'DELETE /api/v3/ui/threads/{thread_id}/messages/{message_id}': MessageHiddenResponse;
   'DELETE /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': ReactionResultJSON;
   'DELETE /api/v3/ui/threads/{thread_id}/pin': ThreadUnpinnedJSON;
-  'DELETE /api/v3/ui/threads/{thread_id}/secrets/{secret_id}': DestroyHumanSecretResponse;
+  'DELETE /api/v3/ui/threads/{thread_id}/secrets/{secret_id}': ContentDestroyHumanSecretResponse;
   'DELETE /api/v3/ui/threads/{thread_id}/wakeups/{number}': DeleteWakeupPayload;
   'GET /api/v3/activity': SessionActivityResponseJSON;
   'GET /api/v3/activity/history': SessionActivityHistoryResponseJSON;
@@ -9334,10 +9334,10 @@ export interface Routes {
   'GET /api/v3/connector/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
   'GET /api/v3/enroll/{code}': MachinesEnrollmentJSON;
   'GET /api/v3/forge-aliases': ForgeAliasesPayload;
-  'GET /api/v3/gateway/documents/{doc_id}': GatewayDocumentResponse;
-  'GET /api/v3/gateway/me': GatewayMeJSON;
-  'GET /api/v3/gateway/thread': GuestViewResponse;
-  'GET /api/v3/gateway/wait': GuestViewResponse;
+  'GET /api/v3/gateway/documents/{doc_id}': ContentGatewayDocumentResponse;
+  'GET /api/v3/gateway/me': ContentGatewayMeJSON;
+  'GET /api/v3/gateway/thread': ContentGuestViewResponse;
+  'GET /api/v3/gateway/wait': ContentGuestViewResponse;
   'GET /api/v3/health': ApiHealthResponseJSON;
   'GET /api/v3/machines': MachinesMachinesOverviewResponseJSON;
   'GET /api/v3/me': AuthCallerMeResponse;
@@ -9364,24 +9364,24 @@ export interface Routes {
   'GET /api/v3/sessions/{session_id}/welcome': Apiv3SessionWelcomeResponse;
   'GET /api/v3/threads': ListThreadsPayload;
   'GET /api/v3/threads/{thread_id}': ThreadDetailResponse;
-  'GET /api/v3/threads/{thread_id}/attachments': AttachmentListResponse;
-  'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview': AttachmentPreviewFallbackResponse | AttachmentPreviewImageResponse | AttachmentPreviewPDFResponse | AttachmentPreviewRefusalResponse | AttachmentPreviewUnavailableKindResponse | AttachmentPreviewVideoResponse | AttachmentPreviewZipResponse;
-  'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/token': AttachmentTokenResponse;
-  'GET /api/v3/threads/{thread_id}/blocks/{block_id}': BlockResponse;
-  'GET /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ProposalListResponse;
-  'GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions': BlockVersionsResponse;
+  'GET /api/v3/threads/{thread_id}/attachments': ContentAttachmentListResponse;
+  'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
+  'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/token': ContentAttachmentTokenResponse;
+  'GET /api/v3/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
+  'GET /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentProposalListResponse;
+  'GET /api/v3/threads/{thread_id}/blocks/{block_id}/versions': ContentBlockVersionsResponse;
   'GET /api/v3/threads/{thread_id}/decisions': ThreadDecisionListResponse;
-  'GET /api/v3/threads/{thread_id}/decks': DeckListResponse;
-  'GET /api/v3/threads/{thread_id}/decks/{document_id}': DeckDetailResponse;
-  'GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks': DeckRemarkListResponse;
-  'GET /api/v3/threads/{thread_id}/decks/{document_id}/threads': DeckThreadsResponse;
-  'GET /api/v3/threads/{thread_id}/documents': DocumentListResponse;
-  'GET /api/v3/threads/{thread_id}/documents/{document_id}': DocumentDetailResponse;
-  'GET /api/v3/threads/{thread_id}/gateways': GatewayListResponse;
+  'GET /api/v3/threads/{thread_id}/decks': ContentDeckListResponse;
+  'GET /api/v3/threads/{thread_id}/decks/{document_id}': ContentDeckDetailResponse;
+  'GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks': ContentDeckRemarkListResponse;
+  'GET /api/v3/threads/{thread_id}/decks/{document_id}/threads': ContentDeckThreadsResponse;
+  'GET /api/v3/threads/{thread_id}/documents': ContentDocumentListResponse;
+  'GET /api/v3/threads/{thread_id}/documents/{document_id}': ContentDocumentDetailResponse;
+  'GET /api/v3/threads/{thread_id}/gateways': ContentGatewayListResponse;
   'GET /api/v3/threads/{thread_id}/messages': MessagesPageResponse;
-  'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}': ProposalDetailResponse;
+  'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}': ContentProposalDetailResponse;
   'GET /api/v3/threads/{thread_id}/requests': ThreadRequestsPayload;
-  'GET /api/v3/threads/{thread_id}/secrets/{secret_id}': ClaimSecretResponse;
+  'GET /api/v3/threads/{thread_id}/secrets/{secret_id}': ContentClaimSecretResponse;
   'GET /api/v3/threads/{thread_id}/sheets': ThreadSheetsPayload;
   'GET /api/v3/threads/{thread_id}/wakeups': ListWakeupsPayload;
   'GET /api/v3/ui/activity': UiActivityListResponse;
@@ -9430,26 +9430,26 @@ export interface Routes {
   'GET /api/v3/ui/telemetry': UiTelemetrySnapshot;
   'GET /api/v3/ui/threads': ListThreadsPayload;
   'GET /api/v3/ui/threads/{thread_id}': ThreadDetailResponse;
-  'GET /api/v3/ui/threads/{thread_id}/attachments': AttachmentListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/preview': AttachmentPreviewFallbackResponse | AttachmentPreviewImageResponse | AttachmentPreviewPDFResponse | AttachmentPreviewRefusalResponse | AttachmentPreviewUnavailableKindResponse | AttachmentPreviewVideoResponse | AttachmentPreviewZipResponse;
-  'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/token': AttachmentTokenResponse;
-  'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}': BlockResponse;
-  'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions': BlockVersionsResponse;
+  'GET /api/v3/ui/threads/{thread_id}/attachments': ContentAttachmentListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/preview': ContentAttachmentPreviewImageResponse | ContentAttachmentPreviewFallbackResponse | ContentAttachmentPreviewPDFResponse | ContentAttachmentPreviewRefusalResponse | ContentAttachmentPreviewUnavailableKindResponse | ContentAttachmentPreviewVideoResponse | ContentAttachmentPreviewZipResponse;
+  'GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/token': ContentAttachmentTokenResponse;
+  'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
+  'GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions': ContentBlockVersionsResponse;
   'GET /api/v3/ui/threads/{thread_id}/candidates': SessionCandidatesResponse;
   'GET /api/v3/ui/threads/{thread_id}/decisions': ThreadDecisionListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/decks': DeckListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}': DeckDetailResponse;
-  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': DeckRemarkListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads': DeckThreadsResponse;
-  'GET /api/v3/ui/threads/{thread_id}/documents': DocumentListResponse;
-  'GET /api/v3/ui/threads/{thread_id}/documents/{document_id}': DocumentDetailResponse;
-  'GET /api/v3/ui/threads/{thread_id}/gateways': GatewayListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/decks': ContentDeckListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}': ContentDeckDetailResponse;
+  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': ContentDeckRemarkListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads': ContentDeckThreadsResponse;
+  'GET /api/v3/ui/threads/{thread_id}/documents': ContentDocumentListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/documents/{document_id}': ContentDocumentDetailResponse;
+  'GET /api/v3/ui/threads/{thread_id}/gateways': ContentGatewayListResponse;
   'GET /api/v3/ui/threads/{thread_id}/launch': LaunchOffersResponseJSON;
   'GET /api/v3/ui/threads/{thread_id}/messages': MessagesPageResponse;
   'GET /api/v3/ui/threads/{thread_id}/permissions': ThreadPermissionsJSON;
-  'GET /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}': ProposalDetailResponse;
+  'GET /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}': ContentProposalDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/requests': ThreadRequestsPayload;
-  'GET /api/v3/ui/threads/{thread_id}/secrets': HumanSecretListResponse;
+  'GET /api/v3/ui/threads/{thread_id}/secrets': ContentHumanSecretListResponse;
   'GET /api/v3/ui/threads/{thread_id}/sheets': UiThreadSheetsPayload;
   'GET /api/v3/ui/threads/{thread_id}/wakeups': ListWakeupsPayload;
   'GET /api/v3/ui/tool-accounts': ListUIToolAccountsResponseJSON;
@@ -9461,16 +9461,16 @@ export interface Routes {
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;
   'PATCH /api/v3/threads/{thread_id}': ThreadRenameResponse;
-  'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': BlockResponse;
-  'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': DeckAccessModeResponse;
+  'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
+  'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': ContentDeckAccessModeResponse;
   'PATCH /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'PATCH /api/v3/ui/availabilities/{availability_id}': AvailabilityWithLaunchJSON;
   'PATCH /api/v3/ui/organizations/{org_id}': OrgRenamedJSON;
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': ThreadRenameResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': BlockResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': DeckAccessModeResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': ContentBlockResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': ContentDeckAccessModeResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': TerminateLaunchActionResponseJSON;
   'POST /api/v3/admin/enrollments/{user_code}/approve': MachinesEnrollmentJSON;
@@ -9504,10 +9504,10 @@ export interface Routes {
   'POST /api/v3/enroll/installation/verify': Apiv3InstallationVerifyResponse;
   'POST /api/v3/enroll/token': Apiv3EnrollTokenResponse;
   'POST /api/v3/feedback': AuthAgentFeedbackItem;
-  'POST /api/v3/gateway/activate': GuestViewResponse;
-  'POST /api/v3/gateway/ask': GatewayAskResponseJSON;
-  'POST /api/v3/gateway/documents': GatewayDocumentDepositedJSON;
-  'POST /api/v3/gateway/messages': GatewayMessagePostedJSON;
+  'POST /api/v3/gateway/activate': ContentGuestViewResponse;
+  'POST /api/v3/gateway/ask': ContentGatewayAskResponseJSON;
+  'POST /api/v3/gateway/documents': ContentGatewayDocumentDepositedJSON;
+  'POST /api/v3/gateway/messages': ContentGatewayMessagePostedJSON;
   'POST /api/v3/projects': ProjectViewJSON;
   'POST /api/v3/projects/drifts': PushDriftsPayload;
   'POST /api/v3/projects/same': DeclareSamePayload;
@@ -9531,39 +9531,39 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/repository-end-check': Apiv3RepositoryEndCheckResponse;
   'POST /api/v3/sessions/{session_id}/terminate': TerminateSessionResponseJSON;
   'POST /api/v3/threads': ThreadJSON;
-  'POST /api/v3/threads/{thread_id}/attachments': AttachmentUploadResponse;
-  'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': AttachmentArchiveResponse;
-  'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': AttachmentArchiveResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': BlockResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': BlockResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': BlockCorrectedResponse | ProposalCreateResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks': BlockRemarkCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': BlockResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/status': BlockChangedResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict': BlockChangedResponse;
+  'POST /api/v3/threads/{thread_id}/attachments': ContentAttachmentUploadResponse;
+  'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': ContentAttachmentArchiveResponse;
+  'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': ContentAttachmentArchiveResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': ContentBlockResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': ContentBlockResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks': ContentBlockRemarkCreatedResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': ContentBlockResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/status': ContentBlockChangedResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict': ContentBlockChangedResponse;
   'POST /api/v3/threads/{thread_id}/close': ThreadJSON;
   'POST /api/v3/threads/{thread_id}/decisions': DecisionCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/decks': DeckResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': DeckLifecycleResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': DeckAttachResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks': BlockCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/detach': DeckDetachResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/files': DeckFileResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/pin': DeckResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/ready': DeckReadyResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks': GlobalRemarkCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/restore': DeckResponse;
-  'POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin': DeckResponse;
-  'POST /api/v3/threads/{thread_id}/documents': DocumentResponse;
-  'POST /api/v3/threads/{thread_id}/documents/{document_id}/archive': DocumentResponse;
-  'POST /api/v3/threads/{thread_id}/documents/{document_id}/pin': DocumentResponse;
-  'POST /api/v3/threads/{thread_id}/documents/{document_id}/restore': DocumentResponse;
-  'POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin': DocumentResponse;
-  'POST /api/v3/threads/{thread_id}/documents/{document_id}/version': DocumentReplaceResponse;
-  'POST /api/v3/threads/{thread_id}/gateways': GatewayProposalResponse | GatewayResponse;
-  'POST /api/v3/threads/{thread_id}/gateways/{pid}/extend': GatewayProposalResponse | GatewayResponse;
-  'POST /api/v3/threads/{thread_id}/gateways/{pid}/rearm': GatewayProposalResponse | GatewayResponse;
-  'POST /api/v3/threads/{thread_id}/gateways/{pid}/revoke': GatewayProposalResponse | GatewayResponse;
+  'POST /api/v3/threads/{thread_id}/decks': ContentDeckResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': ContentDeckLifecycleResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': ContentDeckAttachResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks': ContentBlockCreatedResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/detach': ContentDeckDetachResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/files': ContentDeckFileResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/pin': ContentDeckResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/ready': ContentDeckReadyResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks': ContentGlobalRemarkCreatedResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/restore': ContentDeckResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/unpin': ContentDeckResponse;
+  'POST /api/v3/threads/{thread_id}/documents': ContentDocumentResponse;
+  'POST /api/v3/threads/{thread_id}/documents/{document_id}/archive': ContentDocumentResponse;
+  'POST /api/v3/threads/{thread_id}/documents/{document_id}/pin': ContentDocumentResponse;
+  'POST /api/v3/threads/{thread_id}/documents/{document_id}/restore': ContentDocumentResponse;
+  'POST /api/v3/threads/{thread_id}/documents/{document_id}/unpin': ContentDocumentResponse;
+  'POST /api/v3/threads/{thread_id}/documents/{document_id}/version': ContentDocumentReplaceResponse;
+  'POST /api/v3/threads/{thread_id}/gateways': ContentGatewayProposalResponse | ContentGatewayResponse;
+  'POST /api/v3/threads/{thread_id}/gateways/{pid}/extend': ContentGatewayProposalResponse | ContentGatewayResponse;
+  'POST /api/v3/threads/{thread_id}/gateways/{pid}/rearm': ContentGatewayProposalResponse | ContentGatewayResponse;
+  'POST /api/v3/threads/{thread_id}/gateways/{pid}/revoke': ContentGatewayProposalResponse | ContentGatewayResponse;
   'POST /api/v3/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'POST /api/v3/threads/{thread_id}/goal/confirm': ThreadGoalResultResponse;
   'POST /api/v3/threads/{thread_id}/join': JoinThreadPayload;
@@ -9578,16 +9578,16 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/open-to-team': OpenThreadToTeamJSON;
   'POST /api/v3/threads/{thread_id}/participants': InviteAddedPayload | InviteOfflinePayload | InvitePendingPayload;
   'POST /api/v3/threads/{thread_id}/participants/removal': RemoveParticipantPayload;
-  'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept': ProposalAcceptResponse;
-  'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject': ProposalDecisionResponse;
-  'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw': ProposalWithdrawResponse;
+  'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept': ContentProposalAcceptResponse;
+  'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject': ContentProposalDecisionResponse;
+  'POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw': ContentProposalWithdrawResponse;
   'POST /api/v3/threads/{thread_id}/reject-join': ThreadJoinRejectedJSON;
-  'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen': RemarkResolutionResponse;
-  'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve': RemarkResolutionResponse;
+  'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen': ContentRemarkResolutionResponse;
+  'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve': ContentRemarkResolutionResponse;
   'POST /api/v3/threads/{thread_id}/reopen': ThreadJSON;
   'POST /api/v3/threads/{thread_id}/requests': CreateRequestPayload;
-  'POST /api/v3/threads/{thread_id}/secrets': EntrustHumanSecretResponse | EntrustSecretResponse;
-  'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ClaimSecretResponse;
+  'POST /api/v3/threads/{thread_id}/secrets': ContentEntrustHumanSecretResponse | ContentEntrustSecretResponse;
+  'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': LaunchResultJSON;
   'POST /api/v3/threads/{thread_id}/wakeups': CreateWakeupPayload;
   'POST /api/v3/ui/actions/{action_id}/close': UiCloseActionResponse | UiCloseActionSeenResponse;
@@ -9599,8 +9599,8 @@ export interface Routes {
   'POST /api/v3/ui/documents/unfile': TakeOutDocumentsResponseJSON;
   'POST /api/v3/ui/enroll/{user_code}/approve': MachinesEnrollmentJSON;
   'POST /api/v3/ui/forge-aliases': UiForgeAliasItem;
-  'POST /api/v3/ui/gateway-proposals/{id}/approve': ApproveGatewayProposalResponse;
-  'POST /api/v3/ui/gateway-proposals/{id}/reject': RejectGatewayProposalResponse;
+  'POST /api/v3/ui/gateway-proposals/{id}/approve': ContentApproveGatewayProposalResponse;
+  'POST /api/v3/ui/gateway-proposals/{id}/reject': ContentRejectGatewayProposalResponse;
   'POST /api/v3/ui/handoffs/{handoff_id}/seen': MarkHandoffSeenResponseJSON;
   'POST /api/v3/ui/installations': UiInstallationCodeResponse;
   'POST /api/v3/ui/invitations/accept': InvitationAcceptJSON;
@@ -9663,41 +9663,41 @@ export interface Routes {
   'POST /api/v3/ui/telemetry': UiTelemetryAcceptedResponse;
   'POST /api/v3/ui/telemetry/reset': UiTelemetrySnapshot;
   'POST /api/v3/ui/threads': ThreadJSON;
-  'POST /api/v3/ui/threads/{thread_id}/attachments': AttachmentUploadResponse;
-  'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/archive': AttachmentArchiveResponse;
+  'POST /api/v3/ui/threads/{thread_id}/attachments': ContentAttachmentUploadResponse;
+  'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/archive': ContentAttachmentArchiveResponse;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase': EraseAttachmentJSON;
-  'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': AttachmentArchiveResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': BlockResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': BlockResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals': BlockCorrectedResponse | ProposalCreateResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': BlockRemarkCreatedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': BlockResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': BlockChangedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict': BlockChangedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': ContentAttachmentArchiveResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': ContentBlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': ContentBlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': ContentBlockRemarkCreatedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': ContentBlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': ContentBlockChangedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict': ContentBlockChangedResponse;
   'POST /api/v3/ui/threads/{thread_id}/close': ThreadJSON;
   'POST /api/v3/ui/threads/{thread_id}/decisions': DecisionCreatedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive': DeckLifecycleResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/attach': DeckAttachResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience': DeckLifecycleResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/detach': DeckDetachResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/feedback': DeckFeedbackActionResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files': DeckFileResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin': DeckResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready': DeckReadyResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': GlobalRemarkCreatedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore': DeckResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections': BlockResponse;
-  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin': DeckResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive': ContentDeckLifecycleResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/attach': ContentDeckAttachResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience': ContentDeckLifecycleResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/detach': ContentDeckDetachResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/feedback': ContentDeckFeedbackActionResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files': ContentDeckFileResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin': ContentDeckResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready': ContentDeckReadyResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks': ContentGlobalRemarkCreatedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/restore': ContentDeckResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections': ContentBlockResponse;
+  'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/unpin': ContentDeckResponse;
   'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/visit': VisitDeckResponseJSON;
-  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive': DocumentResponse;
+  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/archive': ContentDocumentResponse;
   'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/erase': EraseDocumentJSON;
-  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin': DocumentResponse;
-  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore': DocumentResponse;
-  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin': DocumentResponse;
-  'POST /api/v3/ui/threads/{thread_id}/gateways': GatewayProposalResponse | GatewayResponse;
-  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/extend': GatewayProposalResponse | GatewayResponse;
-  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm': GatewayProposalResponse | GatewayResponse;
-  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/revoke': GatewayProposalResponse | GatewayResponse;
+  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/pin': ContentDocumentResponse;
+  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/restore': ContentDocumentResponse;
+  'POST /api/v3/ui/threads/{thread_id}/documents/{document_id}/unpin': ContentDocumentResponse;
+  'POST /api/v3/ui/threads/{thread_id}/gateways': ContentGatewayProposalResponse | ContentGatewayResponse;
+  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/extend': ContentGatewayProposalResponse | ContentGatewayResponse;
+  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm': ContentGatewayProposalResponse | ContentGatewayResponse;
+  'POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/revoke': ContentGatewayProposalResponse | ContentGatewayResponse;
   'POST /api/v3/ui/threads/{thread_id}/goal': ThreadGoalResultResponse;
   'POST /api/v3/ui/threads/{thread_id}/goal/confirm': ThreadGoalResultResponse;
   'POST /api/v3/ui/threads/{thread_id}/join': JoinThreadPayload;
@@ -9714,15 +9714,15 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/participants': InviteAddedPayload | InviteOfflinePayload | InvitePendingPayload;
   'POST /api/v3/ui/threads/{thread_id}/participants/removal': RemoveParticipantPayload;
   'POST /api/v3/ui/threads/{thread_id}/pin': ThreadPinJSON;
-  'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept': ProposalAcceptResponse;
-  'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject': ProposalDecisionResponse;
+  'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept': ContentProposalAcceptResponse;
+  'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject': ContentProposalDecisionResponse;
   'POST /api/v3/ui/threads/{thread_id}/reject-join': ThreadJoinRejectedJSON;
-  'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen': RemarkResolutionResponse;
-  'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve': RemarkResolutionResponse;
+  'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen': ContentRemarkResolutionResponse;
+  'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve': ContentRemarkResolutionResponse;
   'POST /api/v3/ui/threads/{thread_id}/reopen': ThreadJSON;
   'POST /api/v3/ui/threads/{thread_id}/requests': CreateRequestPayload;
-  'POST /api/v3/ui/threads/{thread_id}/secrets': EntrustHumanSecretResponse | EntrustSecretResponse;
-  'POST /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal': RevealHumanSecretResponse;
+  'POST /api/v3/ui/threads/{thread_id}/secrets': ContentEntrustHumanSecretResponse | ContentEntrustSecretResponse;
+  'POST /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal': ContentRevealHumanSecretResponse;
   'POST /api/v3/ui/threads/{thread_id}/sessions': LaunchResultJSON;
   'POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}': ThreadSheetVisibilityPayload;
   'POST /api/v3/ui/threads/{thread_id}/wakeups': CreateWakeupPayload;

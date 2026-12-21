@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"time"
 
+	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -37,7 +38,7 @@ type MessagingService struct {
 	bus             ports.EventBus
 	clock           ports.Clock
 	conduct         domain.ConductConfig
-	content         *ContentService
+	content         *contentapp.Service
 	conductRepo     ports.ConductRepository
 	hibernatedWaker HibernatedHandoffWaker
 	ephemeral       ports.EphemeralStore
@@ -61,9 +62,9 @@ func (s *MessagingService) SetLogger(logger *slog.Logger) {
 	s.logger = logger
 }
 
-// SetContentService wires an optional ContentService so CreateThread can attach
+// SetContentService wires an optional contentapp.Service so CreateThread can attach
 // existing documents (--doc) atomically inside the thread-creation transaction.
-func (s *MessagingService) SetContentService(c *ContentService) {
+func (s *MessagingService) SetContentService(c *contentapp.Service) {
 	s.content = c
 }
 

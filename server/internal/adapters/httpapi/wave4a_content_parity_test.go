@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	contentapp "odea/server/internal/app/content"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,7 +32,7 @@ import (
 type wave4aEnv struct {
 	pool     *pgxpool.Pool
 	router   http.Handler
-	content  *app.ContentService
+	content  *contentapp.Service
 	objects  *s3.MemoryObjectStore
 	now      time.Time
 	cookie   string
@@ -94,7 +96,7 @@ func newWave4aEnv(t *testing.T) *wave4aEnv {
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, nil, clk)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
 	projectsSvc := newTestProjectsService(txMgr, projectsRepo, clk)
@@ -206,7 +208,7 @@ func TestWave4AAddBlockWithChoicesAppearsForYou(t *testing.T) {
 	ctx := context.Background()
 	deckID := e.seedDeck(t, "Text deck", "read", "ready", "human")
 
-	text, err := e.content.AddBlock(ctx, e.operator, e.threadID, deckID, app.AddBlockInput{
+	text, err := e.content.AddBlock(ctx, e.operator, e.threadID, deckID, contentapp.AddBlockInput{
 		Type: "text", Content: "Please decide on this.", Choices: domain.DefaultDeckChoices(),
 	})
 	if err != nil {
@@ -215,7 +217,7 @@ func TestWave4AAddBlockWithChoicesAppearsForYou(t *testing.T) {
 	if text.Status == nil || *text.Status != "to_review" {
 		t.Fatalf("text block status = %v, want to_review", text.Status)
 	}
-	section, err := e.content.AddBlock(ctx, e.operator, e.threadID, deckID, app.AddBlockInput{Type: "section", Content: "A section"})
+	section, err := e.content.AddBlock(ctx, e.operator, e.threadID, deckID, contentapp.AddBlockInput{Type: "section", Content: "A section"})
 	if err != nil {
 		t.Fatalf("AddBlock section: %v", err)
 	}
@@ -549,7 +551,7 @@ func TestWave4AStreamedUploadAndCeiling(t *testing.T) {
 	png := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0x42}, 4096)...)
 
 	// Streamed body: the type is sniffed from the header, never trusted from the caller.
-	att, err := e.content.UploadAttachment(ctx, e.operator, e.threadID, app.UploadAttachmentInput{
+	att, err := e.content.UploadAttachment(ctx, e.operator, e.threadID, contentapp.UploadAttachmentInput{
 		Name: "shot.png", ContentType: "text/html", Body: bytes.NewReader(png), Size: int64(len(png)), SkipCarrierMessage: true,
 	})
 	if err != nil {
@@ -570,7 +572,7 @@ func TestWave4AStreamedUploadAndCeiling(t *testing.T) {
 
 	// A declared size above the ceiling is refused without reading the body.
 	src := &countingReader{r: bytes.NewReader(png)}
-	_, err = e.content.UploadAttachment(ctx, e.operator, e.threadID, app.UploadAttachmentInput{
+	_, err = e.content.UploadAttachment(ctx, e.operator, e.threadID, contentapp.UploadAttachmentInput{
 		Name: "huge.bin", Body: src, Size: 101 << 20, SkipCarrierMessage: true,
 	})
 	var ref *domain.Refusal
@@ -582,7 +584,7 @@ func TestWave4AStreamedUploadAndCeiling(t *testing.T) {
 	}
 
 	// An empty stream is refused.
-	if _, err := e.content.UploadAttachment(ctx, e.operator, e.threadID, app.UploadAttachmentInput{
+	if _, err := e.content.UploadAttachment(ctx, e.operator, e.threadID, contentapp.UploadAttachmentInput{
 		Name: "empty.bin", Body: bytes.NewReader(nil), Size: 0, SkipCarrierMessage: true,
 	}); err == nil {
 		t.Fatal("empty streamed upload must be refused")

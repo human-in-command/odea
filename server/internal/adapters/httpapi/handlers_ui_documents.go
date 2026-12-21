@@ -7,9 +7,10 @@ import (
 	"strings"
 	"time"
 
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
 )
 
@@ -20,7 +21,7 @@ func (rt *Router) loadHumanSelfAgentIDs(ctx context.Context, userID int64) (map[
 	return rt.deps.Content.ListHumanSelfAgentIDs(ctx, userID)
 }
 
-func (rt *Router) applyForeignDeckAuthors(ctx context.Context, userID int64, raw []ports.DeckInboxQueryRow) []deckInboxRow {
+func (rt *Router) applyForeignDeckAuthors(ctx context.Context, userID int64, raw []contentports.DeckInboxQueryRow) []deckInboxRow {
 	type foreignDeckOwner struct {
 		idx       int
 		agentID   int64
@@ -116,7 +117,7 @@ func (rt *Router) loadDeckInboxItems(
 		deckIDs = append(deckIDs, r.ID)
 	}
 
-	toReviewByDeck, err := rt.loadDeckToReviewCounts(ctx, deckIDs)
+	toReviewByDeck, err := contenthttp.LoadDeckToReviewCounts(ctx, rt.deps.Content, deckIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -139,13 +140,6 @@ func (rt *Router) loadDeckAttachedThreadsBulk(ctx context.Context, userID int64,
 	return rt.deps.Content.ListVisibleDeckThreadsBulk(ctx, userID, deckIDs)
 }
 
-func (rt *Router) loadDeckToReviewCounts(ctx context.Context, deckIDs []int64) (map[int64]int, error) {
-	if rt.deps.Content == nil || len(deckIDs) == 0 {
-		return make(map[int64]int), nil
-	}
-	return rt.deps.Content.ListDeckToReviewCounts(ctx, deckIDs)
-}
-
 func (rt *Router) loadDeckNewsBulk(
 	ctx context.Context,
 	userID int64,
@@ -166,73 +160,6 @@ func (rt *Router) loadDeckNewsBulk(
 			Modified: n.Modified,
 			Remarks:  n.Remarks,
 			Replies:  n.Replies,
-		}
-	}
-	return out, nil
-}
-
-func appendUniquePreviewImageID(p *deckPreview, attID int64) {
-	if len(p.PreviewAttachmentIDs) >= deckPreviewMaxImages {
-		return
-	}
-	for _, existing := range p.PreviewAttachmentIDs {
-		if existing == attID {
-			return
-		}
-	}
-	p.PreviewAttachmentIDs = append(p.PreviewAttachmentIDs, attID)
-	p.HasImages = len(p.PreviewAttachmentIDs) > 0
-}
-
-func applyDeckPreviewBlock(p *deckPreview, blk ports.DeckPreviewBlockRow) {
-	if blk.AttachmentID != nil && *blk.AttachmentID > 0 {
-		p.HasFiles = true
-		ct := resolveAttachmentContentType(blk.AttachmentName, blk.AttachmentContentType, nil)
-		if strings.HasPrefix(ct, "image/") {
-			appendUniquePreviewImageID(p, *blk.AttachmentID)
-		}
-	}
-	if blk.BlockType == "text" && strings.TrimSpace(blk.Content) != "" {
-		p.HasText = true
-		if p.Excerpt == "" {
-			p.Excerpt = buildDeckExcerpt(blk.Content)
-		}
-	}
-}
-
-func (rt *Router) loadDeckPreviewsBulk(ctx context.Context, deckIDs []int64) (map[int64]deckPreview, error) {
-	out := make(map[int64]deckPreview, len(deckIDs))
-	if rt.deps.Content == nil || len(deckIDs) == 0 {
-		return out, nil
-	}
-	blocks, err := rt.deps.Content.ListDeckPreviewBlocks(ctx, deckIDs)
-	if err != nil {
-		return nil, err
-	}
-	for _, blk := range blocks {
-		p, exists := out[blk.DeckID]
-		if !exists {
-			p = deckPreview{PreviewAttachmentIDs: make([]int64, 0)}
-		}
-		applyDeckPreviewBlock(&p, blk)
-		out[blk.DeckID] = p
-	}
-	return out, nil
-}
-
-func (rt *Router) loadAttachmentDecksBulk(ctx context.Context, attachmentIDs []int64) (map[int64]attachmentDeckInfo, error) {
-	out := make(map[int64]attachmentDeckInfo, len(attachmentIDs))
-	if rt.deps.Content == nil || len(attachmentIDs) == 0 {
-		return out, nil
-	}
-	raw, err := rt.deps.Content.ListAttachmentParentDecks(ctx, attachmentIDs)
-	if err != nil {
-		return nil, err
-	}
-	for attID, info := range raw {
-		out[attID] = attachmentDeckInfo{
-			DeckID:        info.DeckID,
-			DocumentTitle: info.DocumentTitle,
 		}
 	}
 	return out, nil
@@ -366,7 +293,7 @@ func (rt *Router) renderDeckInboxPage(
 	for _, it := range pageSlice {
 		pageDeckIDs = append(pageDeckIDs, it.row.ID)
 	}
-	previewsByDeck, err := rt.loadDeckPreviewsBulk(ctx, pageDeckIDs)
+	previewsByDeck, err := contenthttp.LoadDeckPreviewsBulk(ctx, rt.deps.Content, pageDeckIDs)
 	if err != nil {
 		return deckInboxPageJSON{}, err
 	}
@@ -473,7 +400,7 @@ func selectForYouDeckItems(items []deckInboxItem) ([]deckInboxItem, []deckInboxI
 	return docItems, deckItems
 }
 
-func marshalForYouDeckItems(items []deckInboxItem, previews map[int64]deckPreview) []deckInboxItemJSON {
+func marshalForYouDeckItems(items []deckInboxItem, previews map[int64]contenthttp.DeckPreview) []deckInboxItemJSON {
 	out := make([]deckInboxItemJSON, 0, len(items))
 	for _, it := range items {
 		m := it.toJSON()
@@ -504,9 +431,9 @@ func (rt *Router) loadForYouDocumentsAndDecks(ctx context.Context, userID int64,
 	for _, it := range deckItems {
 		ids = append(ids, it.row.ID)
 	}
-	previews := map[int64]deckPreview{}
+	previews := map[int64]contenthttp.DeckPreview{}
 	if len(ids) > 0 {
-		if p, perr := rt.loadDeckPreviewsBulk(ctx, ids); perr == nil {
+		if p, perr := contenthttp.LoadDeckPreviewsBulk(ctx, rt.deps.Content, ids); perr == nil {
 			previews = p
 		}
 	}

@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -54,7 +56,7 @@ func TestDeckChoiceUnmarshalLegacyAndCanonical(t *testing.T) {
 		t.Fatalf("unexpected canonical choices: %+v", canonical)
 	}
 
-	deckJSON := deckToJSON(domain.Deck{
+	deckJSON := contenthttp.DeckToJSON(domain.Deck{
 		ID:        1,
 		ThreadID:  2,
 		Title:     "Review",
@@ -64,7 +66,7 @@ func TestDeckChoiceUnmarshalLegacyAndCanonical(t *testing.T) {
 	}, true)
 	choicesOut := deckJSON.Choices
 	if choicesOut[1].Key != "a_reprendre" || choicesOut[1].Resume != true {
-		t.Fatalf("expected deckToJSON to preserve resume flag, got %+v", choicesOut[1])
+		t.Fatalf("expected contenthttp.DeckToJSON to preserve resume flag, got %+v", choicesOut[1])
 	}
 }
 
@@ -76,7 +78,7 @@ func TestBlockToJSONHydratesAttachmentAndSection(t *testing.T) {
 	secContent := "Overview\nDetailed section description"
 	now := time.Unix(1700000000, 0).UTC()
 
-	secBlock := blockToJSON(domain.Block{
+	secBlock := contenthttp.BlockToJSON(domain.Block{
 		ID:        secID,
 		DeckID:    5,
 		ThreadID:  3,
@@ -87,11 +89,11 @@ func TestBlockToJSONHydratesAttachmentAndSection(t *testing.T) {
 		CreatedAt: now,
 		UpdatedAt: now,
 	})
-	if derefStr(secBlock.Title) != "Overview" || derefStr(secBlock.Description) != "Detailed section description" {
-		t.Fatalf("unexpected section title/description: title=%v desc=%v", derefStr(secBlock.Title), derefStr(secBlock.Description))
+	if httpx.DerefStrPtr(secBlock.Title) != "Overview" || httpx.DerefStrPtr(secBlock.Description) != "Detailed section description" {
+		t.Fatalf("unexpected section title/description: title=%v desc=%v", httpx.DerefStrPtr(secBlock.Title), httpx.DerefStrPtr(secBlock.Description))
 	}
 
-	attBlock := blockToJSON(domain.Block{
+	attBlock := contenthttp.BlockToJSON(domain.Block{
 		ID:           11,
 		DeckID:       5,
 		ThreadID:     3,
@@ -140,9 +142,9 @@ func TestProbeImageHeaderPNGAndWebP(t *testing.T) {
 	if err := png.Encode(&pngBuf, img); err != nil {
 		t.Fatalf("encode png: %v", err)
 	}
-	w, h, anim, format, ok := probeImageHeader("image/png", pngBuf.Bytes())
+	w, h, anim, format, ok := contenthttp.ProbeImageHeader("image/png", pngBuf.Bytes())
 	if !ok || w != 8 || h != 6 || anim || format != "png" {
-		t.Fatalf("probeImageHeader(png) = (%d, %d, %v, %q, %v)", w, h, anim, format, ok)
+		t.Fatalf("contenthttp.ProbeImageHeader(png) = (%d, %d, %v, %q, %v)", w, h, anim, format, ok)
 	}
 
 	// Minimal WebP VP8X header (640x480, animated flag set)
@@ -162,21 +164,21 @@ func TestProbeImageHeaderPNGAndWebP(t *testing.T) {
 	webp[28] = 0x01
 	webp[29] = 0x00
 
-	w, h, anim, format, ok = probeImageHeader("image/webp", webp)
+	w, h, anim, format, ok = contenthttp.ProbeImageHeader("image/webp", webp)
 	if !ok || w != 640 || h != 480 || !anim || format != "webp" {
-		t.Fatalf("probeImageHeader(webp) = (%d, %d, %v, %q, %v)", w, h, anim, format, ok)
+		t.Fatalf("contenthttp.ProbeImageHeader(webp) = (%d, %d, %v, %q, %v)", w, h, anim, format, ok)
 	}
 }
 
 func TestEstimatePDFPagesAndOfficeArchiveDetection(t *testing.T) {
 	samplePDF := []byte("%PDF-1.4\n1 0 obj\n<< /Type /Pages /Count 7 /Kids [] >>\nendobj\n")
-	if got := estimatePDFPages(samplePDF); got != 7 {
-		t.Fatalf("estimatePDFPages = %d, want 7", got)
+	if got := contenthttp.EstimatePDFPages(samplePDF); got != 7 {
+		t.Fatalf("contenthttp.EstimatePDFPages = %d, want 7", got)
 	}
-	if !isOfficeArchiveName("report.docx") || !isOfficeArchiveName("deck.PPTX") {
+	if !contenthttp.IsOfficeArchiveName("report.docx") || !contenthttp.IsOfficeArchiveName("deck.PPTX") {
 		t.Fatalf("expected office extensions to be detected")
 	}
-	if isOfficeArchiveName("bundle.zip") {
+	if contenthttp.IsOfficeArchiveName("bundle.zip") {
 		t.Fatalf("plain .zip must not be classified as office archive")
 	}
 
@@ -217,7 +219,7 @@ func TestBuildFeedbackSummariesAndUnifiedDiff(t *testing.T) {
 		{ID: 56, BlockID: nil, Body: "Overall looks promising"},
 	}
 
-	shortSum, detail := buildFeedbackSummaries(deck, blocks, remarks)
+	shortSum, detail := contenthttp.BuildFeedbackSummaries(deck, blocks, remarks)
 	if !strings.Contains(shortSum, "1 garder") || !strings.Contains(shortSum, "1 reprendre") || !strings.Contains(shortSum, "2 remarks") {
 		t.Fatalf("unexpected short summary: %q", shortSum)
 	}
@@ -225,7 +227,7 @@ func TestBuildFeedbackSummariesAndUnifiedDiff(t *testing.T) {
 		t.Fatalf("unexpected detail summary:\n%s", detail)
 	}
 
-	diff := buildSimpleUnifiedDiff("line1\nold\nline3", "line1\nnew\nline3")
+	diff := contenthttp.BuildSimpleUnifiedDiff("line1\nold\nline3", "line1\nnew\nline3")
 	if !strings.Contains(diff, "-old\n") || !strings.Contains(diff, "+new\n") {
 		t.Fatalf("unexpected unified diff:\n%s", diff)
 	}
@@ -323,7 +325,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 	authRepo := postgres.NewAuthRepo(pool)
 	bus := &recordingEventBus{}
 	objects := newMemObjectStore()
-	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 
 	// Seed user, machine, agent, session, thread, and participant.
@@ -386,7 +388,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		},
 		mux: http.NewServeMux(),
 	}
-	rt.registerContentRoutes()
+	rt.registerTestContentRoutes()
 	t.Cleanup(func() {
 		if t.Failed() && logBuf.Len() > 0 {
 			t.Logf("server logs:\n%s", logBuf.String())

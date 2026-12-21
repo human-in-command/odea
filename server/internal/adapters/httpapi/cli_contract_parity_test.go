@@ -3,6 +3,8 @@ package httpapi
 import (
 	"encoding/json"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -25,15 +27,15 @@ func TestCLIContractSectionHeadingAndTitle(t *testing.T) {
 		CreatedAt: time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC),
 		UpdatedAt: time.Date(2026, 12, 7, 10, 5, 0, 0, time.UTC),
 	}
-	got := blockToJSON(blk)
-	if derefStr(got.Heading) != "Architecture Overview" {
-		t.Fatalf("heading=%v, want %q", derefStr(got.Heading), "Architecture Overview")
+	got := contenthttp.BlockToJSON(blk)
+	if httpx.DerefStrPtr(got.Heading) != "Architecture Overview" {
+		t.Fatalf("heading=%v, want %q", httpx.DerefStrPtr(got.Heading), "Architecture Overview")
 	}
-	if derefStr(got.Title) != "Architecture Overview" {
-		t.Fatalf("title=%v, want %q", derefStr(got.Title), "Architecture Overview")
+	if httpx.DerefStrPtr(got.Title) != "Architecture Overview" {
+		t.Fatalf("title=%v, want %q", httpx.DerefStrPtr(got.Title), "Architecture Overview")
 	}
-	if derefStr(got.Description) != "Short summary paragraph." {
-		t.Fatalf("description=%v, want %q", derefStr(got.Description), "Short summary paragraph.")
+	if httpx.DerefStrPtr(got.Description) != "Short summary paragraph." {
+		t.Fatalf("description=%v, want %q", httpx.DerefStrPtr(got.Description), "Short summary paragraph.")
 	}
 }
 

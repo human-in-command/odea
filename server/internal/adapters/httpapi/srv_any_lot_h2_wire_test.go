@@ -3,6 +3,8 @@ package httpapi
 import (
 	"encoding/json"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -29,61 +31,61 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 	}
 
 	t.Run("AttachmentPreviewState and AttachmentPreviewKind preserve unknown and pointer forms", func(t *testing.T) {
-		newResp := attachmentPreviewImageResponse{
+		newResp := contenthttp.AttachmentPreviewImageResponse{
 			ID: 7, State: domain.AttachmentPreviewState("legacy_state"),
-			Image:  attachmentPreviewSize{Width: 10, Height: 20, Animated: false},
+			Image:  contenthttp.AttachmentPreviewSize{Width: 10, Height: 20, Animated: false},
 			Kind:   domain.AttachmentPreviewKind("legacy_kind"),
 			Format: "png", Width: 10, Height: 20, ContentType: "image/png", Size: 123, Name: "a.png",
 		}
 		oldResp := struct {
-			ID          int64                 `json:"id"`
-			State       string                `json:"state"`
-			Image       attachmentPreviewSize `json:"image"`
-			Kind        string                `json:"kind"`
-			Format      string                `json:"format"`
-			Width       int                   `json:"width"`
-			Height      int                   `json:"height"`
-			Animated    bool                  `json:"animated"`
-			ContentType string                `json:"content_type"`
-			Size        int64                 `json:"size"`
-			Name        string                `json:"name"`
+			ID          int64                             `json:"id"`
+			State       string                            `json:"state"`
+			Image       contenthttp.AttachmentPreviewSize `json:"image"`
+			Kind        string                            `json:"kind"`
+			Format      string                            `json:"format"`
+			Width       int                               `json:"width"`
+			Height      int                               `json:"height"`
+			Animated    bool                              `json:"animated"`
+			ContentType string                            `json:"content_type"`
+			Size        int64                             `json:"size"`
+			Name        string                            `json:"name"`
 		}{
 			ID: 7, State: "legacy_state",
-			Image: attachmentPreviewSize{Width: 10, Height: 20, Animated: false},
+			Image: contenthttp.AttachmentPreviewSize{Width: 10, Height: 20, Animated: false},
 			Kind:  "legacy_kind", Format: "png", Width: 10, Height: 20,
 			ContentType: "image/png", Size: 123, Name: "a.png",
 		}
-		assertRawParity(t, "attachmentPreviewImageResponse", newResp, oldResp)
+		assertRawParity(t, "contenthttp.AttachmentPreviewImageResponse", newResp, oldResp)
 
 		// Pointer field FormatPt on PDF preview: nil -> null.
-		pdfNull := attachmentPreviewPDF{Pages: 3, FormatPt: nil}
+		pdfNull := contenthttp.AttachmentPreviewPDF{Pages: 3, FormatPt: nil}
 		oldPDFNull := struct {
 			Pages    int     `json:"pages"`
 			FormatPt *[2]int `json:"format_pt"`
 		}{Pages: 3, FormatPt: nil}
-		assertRawParity(t, "attachmentPreviewPDF null", pdfNull, oldPDFNull)
+		assertRawParity(t, "contenthttp.AttachmentPreviewPDF null", pdfNull, oldPDFNull)
 	})
 
 	t.Run("DeckState and HumanReadState preserve unknown and empty/null/absent pointers", func(t *testing.T) {
-		deck := deckToJSON(domain.Deck{
+		deck := contenthttp.DeckToJSON(domain.Deck{
 			ID: 1, ThreadID: 2, OriginThreadID: 2, Title: "D",
 			Nature: "read", Audience: "human",
 			State: "legacy_deck_state", Round: 1,
 		}, false)
 		if deck.State != domain.DeckState("legacy_deck_state") {
-			t.Fatalf("deckToJSON altered unknown state: got %q", deck.State)
+			t.Fatalf("contenthttp.DeckToJSON altered unknown state: got %q", deck.State)
 		}
-		reviewed := deckToJSON(domain.Deck{
+		reviewed := contenthttp.DeckToJSON(domain.Deck{
 			ID: 2, ThreadID: 2, OriginThreadID: 2, Title: "D2",
 			Nature: "read", Audience: "human",
 			State: string(domain.DeckStateReviewed), Round: 1,
 		}, false)
 		if reviewed.State != domain.DeckStateReviewed {
-			t.Fatalf("deckToJSON reviewed state: got %q", reviewed.State)
+			t.Fatalf("contenthttp.DeckToJSON reviewed state: got %q", reviewed.State)
 		}
 
 		empty := ""
-		docStateNull := documentHumanState{
+		docStateNull := contenthttp.DocumentHumanState{
 			Human: nil, State: domain.HumanReadState("legacy_read"), Comment: &empty, OpenedAt: nil, FiledAt: nil,
 		}
 		oldDocStateNull := struct {
@@ -95,11 +97,11 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 		}{
 			Human: nil, State: "legacy_read", Comment: &empty, OpenedAt: nil, FiledAt: nil,
 		}
-		assertRawParity(t, "documentHumanState", docStateNull, oldDocStateNull)
+		assertRawParity(t, "contenthttp.DocumentHumanState", docStateNull, oldDocStateNull)
 
 		// Content *string with omitempty: absent when nil, present when &"".
-		docAbsent := documentResponse{ID: 1, SecretLike: []string{}}
-		docEmpty := documentResponse{ID: 1, SecretLike: []string{}, Content: &empty}
+		docAbsent := contenthttp.DocumentResponse{ID: 1, SecretLike: []string{}}
+		docEmpty := contenthttp.DocumentResponse{ID: 1, SecretLike: []string{}, Content: &empty}
 		bAbs, _ := json.Marshal(docAbsent)
 		bEmp, _ := json.Marshal(docEmpty)
 		var mAbs, mEmp map[string]any

@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -25,7 +27,7 @@ func TestTypedDocumentEventsReachTheWire(t *testing.T) {
 			map[string]any{"pin_action": "unpin", "document_id": float64(9)}},
 		{"review exit", domain.DocumentEvent{Actor: human, ArchiveAction: domain.DocumentArchiveActionArchive, Deck: true, DocumentID: 9, Done: true, Feedback: true, Filed: true, Round: 2, Summary: "1 remark", ThreadID: 5, Title: "Plan"},
 			map[string]any{"done": true, "filed": true, "feedback": true, "round": float64(2), "summary": "1 remark", "archive_action": "archive"}},
-		{"files added", deckFilesEvent(deckFileGroupInput{by: "agent", whoName: "Zed", title: "Plan", deckID: 9, threadID: 5}, []int64{3, 4}, 2, timeForTest()),
+		{"files added", contenthttp.DeckFilesEvent(contenthttp.DeckFileGroupInput{By: "agent", WhoName: "Zed", Title: "Plan", DeckID: 9, ThreadID: 5}, []int64{3, 4}, 2, timeForTest()),
 			map[string]any{"files": float64(2), "deck": true, "document_id": float64(9)}},
 	}
 	for _, c := range cases {

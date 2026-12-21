@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	contentapp "odea/server/internal/app/content"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -65,7 +67,7 @@ func (b *docNotifyTestBus) take() []docNotifyBusEvent {
 type docNotifyEnv struct {
 	pool      *pgxpool.Pool
 	router    http.Handler
-	content   *app.ContentService
+	content   *contentapp.Service
 	bus       *docNotifyTestBus
 	now       time.Time
 	cookie    string
@@ -129,7 +131,7 @@ func newDocNotifyEnv(t *testing.T) *docNotifyEnv {
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	contentSvc.SetEventBus(bus)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)

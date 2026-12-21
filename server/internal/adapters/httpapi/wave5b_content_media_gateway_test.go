@@ -19,6 +19,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
+	"odea/server/internal/adapters/httpapi/httpx"
+	contentapp "odea/server/internal/app/content"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -63,33 +67,33 @@ func TestWave5BThumbnailCacheNegativeAndDiskPersistence(t *testing.T) {
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	diskDir := t.TempDir()
 
-	cache1 := newThumbnailCache(1<<20, 32)
+	cache1 := httpx.NewThumbnailCache(1<<20, 32)
 	cache1.SetDiskDir(diskDir)
-	cache1.nowFn = func() time.Time { return now }
+	cache1.NowFn = func() time.Time { return now }
 
 	// 1. Permanent failure (404) is negative-cached for TTL.
 	builds := 0
 	permErr := domain.NotFound("thumbnail_unavailable", "corrupt image", "download")
-	_, err := cache1.GetOrBuild("sha1:m", func() (cachedThumbnail, error) {
+	_, err := cache1.GetOrBuild("sha1:m", func() (httpx.CachedThumbnail, error) {
 		builds++
-		return cachedThumbnail{}, permErr
+		return httpx.CachedThumbnail{}, permErr
 	})
 	if err == nil {
 		t.Fatal("expected permanent error")
 	}
-	_, err = cache1.GetOrBuild("sha1:m", func() (cachedThumbnail, error) {
+	_, err = cache1.GetOrBuild("sha1:m", func() (httpx.CachedThumbnail, error) {
 		builds++
-		return cachedThumbnail{}, permErr
+		return httpx.CachedThumbnail{}, permErr
 	})
 	if err == nil || builds != 1 {
 		t.Fatalf("expected negative cache hit with builds=1, got builds=%d err=%v", builds, err)
 	}
 
 	// After TTL expires, build runs again.
-	now = now.Add(defaultThumbNegCacheTTL + time.Second)
-	_, _ = cache1.GetOrBuild("sha1:m", func() (cachedThumbnail, error) {
+	now = now.Add(httpx.DefaultThumbNegCacheTTL + time.Second)
+	_, _ = cache1.GetOrBuild("sha1:m", func() (httpx.CachedThumbnail, error) {
 		builds++
-		return cachedThumbnail{}, permErr
+		return httpx.CachedThumbnail{}, permErr
 	})
 	if builds != 2 {
 		t.Fatalf("expected rebuild after negative TTL expiry, got builds=%d", builds)
@@ -97,11 +101,11 @@ func TestWave5BThumbnailCacheNegativeAndDiskPersistence(t *testing.T) {
 
 	// 2. Transient / non-cacheable error is NOT negative-cached.
 	transientBuilds := 0
-	transientErr := nonCacheableThumbError{err: domain.NotFound("thumbnail_unavailable", "tool missing", "download")}
+	transientErr := httpx.NonCacheableThumbError{Err: domain.NotFound("thumbnail_unavailable", "tool missing", "download")}
 	for i := 0; i < 2; i++ {
-		_, _ = cache1.GetOrBuild("sha2:m", func() (cachedThumbnail, error) {
+		_, _ = cache1.GetOrBuild("sha2:m", func() (httpx.CachedThumbnail, error) {
 			transientBuilds++
-			return cachedThumbnail{}, transientErr
+			return httpx.CachedThumbnail{}, transientErr
 		})
 	}
 	if transientBuilds != 2 {
@@ -109,17 +113,17 @@ func TestWave5BThumbnailCacheNegativeAndDiskPersistence(t *testing.T) {
 	}
 
 	// 3. Successful build persists to disk and survives a fresh cache instance.
-	val, err := cache1.GetOrBuild("sha3:m-p1", func() (cachedThumbnail, error) {
-		return cachedThumbnail{contentType: "image/jpeg", data: []byte("fake-jpeg-bytes")}, nil
+	val, err := cache1.GetOrBuild("sha3:m-p1", func() (httpx.CachedThumbnail, error) {
+		return httpx.CachedThumbnail{ContentType: "image/jpeg", Data: []byte("fake-jpeg-bytes")}, nil
 	})
-	if err != nil || string(val.data) != "fake-jpeg-bytes" {
+	if err != nil || string(val.Data) != "fake-jpeg-bytes" {
 		t.Fatalf("build failed: val=%+v err=%v", val, err)
 	}
 
-	cache2 := newThumbnailCache(1<<20, 32)
+	cache2 := httpx.NewThumbnailCache(1<<20, 32)
 	cache2.SetDiskDir(diskDir)
 	got, ok := cache2.Get("sha3:m-p1")
-	if !ok || got.contentType != "image/jpeg" || string(got.data) != "fake-jpeg-bytes" {
+	if !ok || got.ContentType != "image/jpeg" || string(got.Data) != "fake-jpeg-bytes" {
 		t.Fatalf("disk cache reload failed: ok=%v got=%+v", ok, got)
 	}
 
@@ -127,7 +131,7 @@ func TestWave5BThumbnailCacheNegativeAndDiskPersistence(t *testing.T) {
 	cache1.PurgePrefix("sha3:")
 	if _, ok := cache2.Get("sha3:m-p1"); ok {
 		// cache2 still had RAM copy; verify disk file was removed with a fresh cache3.
-		cache3 := newThumbnailCache(1<<20, 32)
+		cache3 := httpx.NewThumbnailCache(1<<20, 32)
 		cache3.SetDiskDir(diskDir)
 		if _, diskHit := cache3.Get("sha3:m-p1"); diskHit {
 			t.Fatal("PurgePrefix must delete matching files on disk")
@@ -139,7 +143,7 @@ func TestWave5BCheckGatewayHTTPS(t *testing.T) {
 	// Bare public HTTP is rejected with 403 https_required.
 	pubReq := httptest.NewRequest(http.MethodGet, "http://odea.example.com/api/v3/gateway/me", nil)
 	pubReq.RemoteAddr = "203.0.113.42:54321"
-	if err := checkGatewayHTTPS(pubReq); err == nil {
+	if err := contenthttp.CheckGatewayHTTPS(pubReq); err == nil {
 		t.Fatal("expected 403 for bare public HTTP")
 	}
 
@@ -147,7 +151,7 @@ func TestWave5BCheckGatewayHTTPS(t *testing.T) {
 	proxied := httptest.NewRequest(http.MethodGet, "http://odea.example.com/api/v3/gateway/me", nil)
 	proxied.RemoteAddr = "203.0.113.42:54321"
 	proxied.Header.Set("X-Forwarded-Proto", "https")
-	if err := checkGatewayHTTPS(proxied); err != nil {
+	if err := contenthttp.CheckGatewayHTTPS(proxied); err != nil {
 		t.Fatalf("expected X-Forwarded-Proto: https to pass, got %v", err)
 	}
 
@@ -155,7 +159,7 @@ func TestWave5BCheckGatewayHTTPS(t *testing.T) {
 	for _, addr := range []string{"127.0.0.1:1234", "[::1]:1234", "192.168.1.50:1234", "10.0.0.5:1234"} {
 		req := httptest.NewRequest(http.MethodGet, "http://localhost/api/v3/gateway/me", nil)
 		req.RemoteAddr = addr
-		if err := checkGatewayHTTPS(req); err != nil {
+		if err := contenthttp.CheckGatewayHTTPS(req); err != nil {
 			t.Fatalf("expected %s to pass, got %v", addr, err)
 		}
 	}
@@ -164,27 +168,28 @@ func TestWave5BCheckGatewayHTTPS(t *testing.T) {
 func TestWave5BGatewayWaitLoopGuardAndListeningPresence(t *testing.T) {
 	const gwID int64 = 999881
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	h := contenthttp.NewHandler(contenthttp.Deps{})
 
 	// Guest presence toggling.
-	if isGuestListening(gwID) {
+	if h.IsGuestListening(gwID) {
 		t.Fatal("guest should not be listening initially")
 	}
-	leave := enterGuestListening(gwID)
-	if !isGuestListening(gwID) {
+	leave := h.EnterGuestListening(gwID)
+	if !h.IsGuestListening(gwID) {
 		t.Fatal("guest should be listening while wait is active")
 	}
 	leave()
-	if isGuestListening(gwID) {
+	if h.IsGuestListening(gwID) {
 		t.Fatal("guest should not be listening after leave")
 	}
 
 	// Tight-loop guard: 5 stale hits allowed, 6th triggers 429 stale_after.
-	for i := 1; i <= gatewayLoopMax; i++ {
-		if err := checkGatewayWaitLoop(gwID, 10, 15, now); err != nil {
+	for i := 1; i <= contenthttp.GatewayLoopMax; i++ {
+		if err := h.CheckGatewayWaitLoop(gwID, 10, 15, now); err != nil {
 			t.Fatalf("hit %d unexpectedly failed: %v", i, err)
 		}
 	}
-	err := checkGatewayWaitLoop(gwID, 10, 15, now)
+	err := h.CheckGatewayWaitLoop(gwID, 10, 15, now)
 	if err == nil {
 		t.Fatal("expected 429 on 6th tight-loop hit with stale after")
 	}
@@ -203,13 +208,13 @@ func TestWave5BGatewayWaitLoopGuardAndListeningPresence(t *testing.T) {
 	}
 
 	// Advancing after resets the guard.
-	if err := checkGatewayWaitLoop(gwID, 15, 15, now); err != nil {
+	if err := h.CheckGatewayWaitLoop(gwID, 15, 15, now); err != nil {
 		t.Fatalf("expected reset when after catches up, got %v", err)
 	}
 }
 
 func TestWave5BPDFInfoParserAndMediaRenderers(t *testing.T) {
-	parsed := parsePDFInfoOutput("Title: Sample\nPages:          4\nPage size:      595.28 x 841.89 pts (A4)\n")
+	parsed := contenthttp.ParsePDFInfoOutput("Title: Sample\nPages:          4\nPage size:      595.28 x 841.89 pts (A4)\n")
 	if parsed.Pages != 4 || !parsed.HasFormat || parsed.FormatPt != [2]int{595, 842} {
 		t.Fatalf("parsePDFInfoOutput = %+v, want pages=4 format=[595 842]", parsed)
 	}
@@ -241,16 +246,16 @@ func TestWave5BPDFInfoParserAndMediaRenderers(t *testing.T) {
 				t.Fatalf("read sample video: %v", rerr)
 			}
 			if _, fpErr := exec.LookPath("ffprobe"); fpErr == nil {
-				vmeta, ok := probeVideoMetadata(context.Background(), bytes.NewReader(vidBytes))
+				vmeta, ok := contenthttp.ProbeVideoMetadata(context.Background(), bytes.NewReader(vidBytes))
 				if !ok || vmeta.Width != 320 || vmeta.Height != 240 || vmeta.DurationS <= 0 {
 					t.Fatalf("probeVideoMetadata = (%+v, %v), want 320x240 duration>0", vmeta, ok)
 				}
 			}
-			poster, terr := renderVideoThumbnail(context.Background(), bytes.NewReader(vidBytes), 240)
-			if terr != nil || poster.contentType != "image/jpeg" || len(poster.data) == 0 {
-				t.Fatalf("renderVideoThumbnail = (%s, %d bytes, %v)", poster.contentType, len(poster.data), terr)
+			poster, terr := contenthttp.RenderVideoThumbnail(context.Background(), bytes.NewReader(vidBytes), 240)
+			if terr != nil || poster.ContentType != "image/jpeg" || len(poster.Data) == 0 {
+				t.Fatalf("renderVideoThumbnail = (%s, %d bytes, %v)", poster.ContentType, len(poster.Data), terr)
 			}
-			cfg, _, derr := image.DecodeConfig(bytes.NewReader(poster.data))
+			cfg, _, derr := image.DecodeConfig(bytes.NewReader(poster.Data))
 			if derr != nil || cfg.Width > 240 || cfg.Height > 240 {
 				t.Fatalf("poster dimensions = %dx%d err=%v, want <=240", cfg.Width, cfg.Height, derr)
 			}
@@ -263,16 +268,16 @@ func TestWave5BPDFInfoParserAndMediaRenderers(t *testing.T) {
 	if _, err := exec.LookPath("pdftoppm"); err == nil {
 		minimalPDF := minimalValidSinglePagePDF()
 		if _, piErr := exec.LookPath("pdfinfo"); piErr == nil {
-			meta := probePDFMetadata(context.Background(), bytes.NewReader(minimalPDF))
+			meta := contenthttp.ProbePDFMetadata(context.Background(), bytes.NewReader(minimalPDF))
 			if meta.Protected || meta.Pages != 1 || !meta.HasFormat || meta.FormatPt != [2]int{612, 792} {
 				t.Fatalf("probePDFMetadata = %+v, want pages=1 format=[612 792]", meta)
 			}
 		}
-		thumb, terr := renderPDFThumbnail(context.Background(), bytes.NewReader(minimalPDF), 240, 1)
-		if terr != nil || thumb.contentType != "image/jpeg" || len(thumb.data) == 0 {
-			t.Fatalf("renderPDFThumbnail = (%s, %d bytes, %v)", thumb.contentType, len(thumb.data), terr)
+		thumb, terr := contenthttp.RenderPDFThumbnail(context.Background(), bytes.NewReader(minimalPDF), 240, 1)
+		if terr != nil || thumb.ContentType != "image/jpeg" || len(thumb.Data) == 0 {
+			t.Fatalf("renderPDFThumbnail = (%s, %d bytes, %v)", thumb.ContentType, len(thumb.Data), terr)
 		}
-		cfg, _, derr := image.DecodeConfig(bytes.NewReader(thumb.data))
+		cfg, _, derr := image.DecodeConfig(bytes.NewReader(thumb.Data))
 		if derr != nil || cfg.Width > 240 || cfg.Height > 240 {
 			t.Fatalf("pdf thumb dimensions = %dx%d err=%v, want <=240", cfg.Width, cfg.Height, derr)
 		}
@@ -356,7 +361,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 	})
 	sessionSvc := newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test")
 	messagingSvc := app.NewMessagingService(txMgr, messagingRepo, authRepo, bus, clk)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objStore, clk, secretKeys)
+	contentSvc := newTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	contentSvc.SetEventBus(bus)
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
@@ -596,7 +601,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 	// --- P1-09: PDF thumbnail ?page=1 on non-PDF returns 422 ---
 	imgBytes := []byte("\x89PNG\r\n\x1a\n" + strings.Repeat("x", 32))
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "w5buser", PlatformAdmin: true}
-	att, err := contentSvc.UploadAttachment(ctx, opActor, threadID, app.UploadAttachmentInput{
+	att, err := contentSvc.UploadAttachment(ctx, opActor, threadID, contentapp.UploadAttachmentInput{
 		Name:        "pic.png",
 		ContentType: "image/png",
 		Body:        bytes.NewReader(imgBytes),

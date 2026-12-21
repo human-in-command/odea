@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"odea/server/internal/ports"
+	contentports "odea/server/internal/ports/content"
 )
 
 func (r *ContentRepo) GetThreadOwnerUserID(ctx context.Context, threadID int64) (*int64, error) {
@@ -37,7 +37,7 @@ func (r *ContentRepo) GetThreadWakeupOwnerAndTeam(ctx context.Context, threadID 
 	return ownerUserID, teamID, nil
 }
 
-func (r *ContentRepo) ListThreadParticipantEndpoints(ctx context.Context, threadID int64) ([]ports.ThreadParticipantEndpoint, error) {
+func (r *ContentRepo) ListThreadParticipantEndpoints(ctx context.Context, threadID int64) ([]contentports.ThreadParticipantEndpoint, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT COALESCE(a.machine_id, 0), COALESCE(a.user_id, 0)
@@ -50,9 +50,9 @@ func (r *ContentRepo) ListThreadParticipantEndpoints(ctx context.Context, thread
 	}
 	defer rows.Close()
 
-	var out []ports.ThreadParticipantEndpoint
+	var out []contentports.ThreadParticipantEndpoint
 	for rows.Next() {
-		var ep ports.ThreadParticipantEndpoint
+		var ep contentports.ThreadParticipantEndpoint
 		if rows.Scan(&ep.MachineID, &ep.UserID) == nil {
 			out = append(out, ep)
 		}

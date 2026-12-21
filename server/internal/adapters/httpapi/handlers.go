@@ -9,6 +9,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/app"
 	authapp "odea/server/internal/app/auth"
+	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
 	projectsapp "odea/server/internal/app/projects"
@@ -35,7 +36,7 @@ type Dependencies struct {
 	Machines         *machinesapp.Service
 	Sessions         *sessionapp.Service
 	Messaging        *app.MessagingService
-	Content          *app.ContentService
+	Content          *contentapp.Service
 	Orchestration    *app.OrchestrationService
 	Projects         *projectsapp.Service
 	UI               *app.UIService

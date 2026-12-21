@@ -79,7 +79,7 @@ func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 		}),
 		Sessions:      newTestSessionService(txMgr, sessionRepo, ephemeral, clk, "test"),
 		Messaging:     messagingSvc,
-		Content:       app.NewContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
+		Content:       newTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
 		Projects:      newTestProjectsService(txMgr, projectsRepo, clk),
 		UI:            app.NewUIService(uiRepo, clk, "test"),

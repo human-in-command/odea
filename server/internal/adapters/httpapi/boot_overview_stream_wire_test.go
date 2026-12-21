@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+
+	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -185,11 +187,11 @@ func TestUIDocumentDetailWireUnchanged(t *testing.T) {
 		"archived_at": nil,
 		"archived_by": "",
 		"secret_like": []any{},
-		"blocks":      []blockResponse{},
+		"blocks":      []contenthttp.BlockResponse{},
 	}
 	deckID := int64(30)
 	pinnedAt := created.UTC().Format(time.RFC3339Nano)
-	emptyBlocks := make([]blockResponse, 0)
+	emptyBlocks := make([]contenthttp.BlockResponse, 0)
 	afterForeign := uiDocumentDetailResponse{
 		ID:            10,
 		ThreadID:      20,

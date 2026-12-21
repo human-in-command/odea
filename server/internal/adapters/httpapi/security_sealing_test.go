@@ -129,7 +129,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	msgSvc := app.NewMessagingService(txMgr, msgRepo, authRepo, bus, clk)
-	contentSvc := app.NewContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
+	contentSvc := newTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := app.NewOrchestrationService(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephem)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{

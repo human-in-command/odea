@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -41,7 +42,7 @@ type OrchestrationService struct {
 	machines    OrchestrationMachineLookup
 	sessions    OrchestrationSessionStore
 	messaging   *MessagingService
-	content     *ContentService
+	content     *contentapp.Service
 	bus         ports.EventBus
 	ephemeral   ports.EphemeralStore
 	clock       ports.Clock
@@ -61,9 +62,9 @@ type OrchestrationService struct {
 	reconnectCodes  map[string]string
 }
 
-// SetContentService attaches an optional ContentService so LaunchSession can
+// SetContentService attaches an optional contentapp.Service so LaunchSession can
 // attach existing documents (--doc) to the target or newly created thread.
-func (s *OrchestrationService) SetContentService(c *ContentService) {
+func (s *OrchestrationService) SetContentService(c *contentapp.Service) {
 	s.content = c
 }
 
