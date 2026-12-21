@@ -143,7 +143,7 @@ func runCLI(t *testing.T, sv *Service, argv []string, body *string) *pyjson.Obje
 		"session": "sess-101",
 		"hints":   map[string]any{},
 	}
-	return sv.Handle(payload, 0, false)
+	return callHandle(t, sv, payload, 0, false)
 }
 
 func TestDocLifecycleDraftAddFileReady(t *testing.T) {

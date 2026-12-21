@@ -113,7 +113,7 @@ func TestUnknownSessionLogsParentComm(t *testing.T) {
 		"args":    map[string]any{},
 		"hints":   map[string]any{},
 	}
-	resp := sv.Handle(req, myPID, true)
+	resp := callHandle(t, sv, req, myPID, true)
 	if code, _ := pyjson.Int(resp.Get("code")); code != grammar.REFUSAL {
 		t.Fatalf("Handle code = %d, want refusal (%d)", code, grammar.REFUSAL)
 	}

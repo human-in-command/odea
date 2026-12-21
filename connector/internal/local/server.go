@@ -4,7 +4,7 @@ package local
 // ported as is): a Unix socket (folder 0700, socket 0600), the peer's uid
 // checked (SO_PEERCRED), at most Concurrency commands served at once, one
 // thread (goroutine) per command. The handling of a request is injected
-// (`Handler`): the operations live in their package.
+// (`RawHandler`): the operations live in their package.
 
 import (
 	"bytes"
@@ -22,7 +22,6 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 )
 
 // Server settings (agora_local.py).
@@ -31,30 +30,24 @@ const (
 	RequestWaitS = 10 * time.Second
 )
 
-// Handler: a decoded request (nil if unreadable), the peer's pid (aPID
-// false: unknown) → the response `{v, code, output, notes, …}`. Does not
-// panic.
-type Handler func(req any, pid int, aPID bool) *pyjson.Object
+// RawHandler handles a raw JSON request (nil if unreadable) and peer PID,
+// returning the encoded JSON response bytes. Does not panic.
+type RawHandler func(raw []byte, pid int, aPID bool) []byte
 
-// LongCommand: a request that holds its connection (the `attendre` watch): it is
-// served outside the Concurrency limit, and returns the response to write
-// (nil: nothing, the connection is closed). `c`: the connection, to know
-// when the caller leaves.
-type LongCommand func(req map[string]any, pid int, aPID bool, c net.Conn) *pyjson.Object
+// RawLongCommand handles a raw JSON request that holds its connection outside
+// the Concurrency limit, returning the encoded JSON response bytes (nil: nothing).
+type RawLongCommand func(raw []byte, pid int, aPID bool, c net.Conn) []byte
 
 // Server: the connector's local socket.
 type Server struct {
 	Address    string
 	Machine    contract.Machine
-	Handle     Handler
+	RawHandle  RawHandler
 	Journal    func(string)
 	MaxRequest int
 	Protocol   int
-	// LongSlots: by command name, the requests that hold their connection.
-	LongSlots map[string]LongCommand
-
-	rawHandle    func(raw []byte, pid int, aPID bool) []byte
-	rawLongSlots map[string]func(raw []byte, pid int, aPID bool, c net.Conn) []byte
+	// RawLongSlots: by command name, the requests that hold their connection.
+	RawLongSlots map[string]RawLongCommand
 
 	listener net.Listener
 	places   chan struct{}
@@ -245,7 +238,8 @@ func (s *Server) serve(c net.Conn) {
 		var hdr requestHeader
 		if json.Unmarshal(raw, &hdr) == nil {
 			if v, ok := jsonInt64Value(hdr.V); ok && v == int64(s.Protocol) {
-				if f, ok := s.rawLongSlots[hdr.Command]; ok {
+				if f, ok := s.RawLongSlots[hdr.Command]; ok {
+					// Outside the limit: a watch holds its connection for hours.
 					place = false
 					<-s.places
 					_ = c.SetReadDeadline(time.Time{})
@@ -254,42 +248,18 @@ func (s *Server) serve(c net.Conn) {
 					}
 					return
 				}
-				if f, ok := s.LongSlots[hdr.Command]; ok {
-					if m, ok := decodeRequestValue(raw).(map[string]any); ok {
-						// Outside the limit: a watch holds its connection for hours.
-						place = false
-						<-s.places
-						_ = c.SetReadDeadline(time.Time{})
-						if rep := f(m, pid, aPID, c); rep != nil {
-							if b, err := json.Marshal(rep); err == nil {
-								_ = answer(b)
-							}
-						}
-						return
-					}
-				}
 			}
 		}
 	}
-	var repBytes []byte
-	if s.rawHandle != nil {
-		var reqBytes []byte
-		if valid {
-			reqBytes = raw
-		}
-		repBytes = s.rawHandle(reqBytes, pid, aPID)
-	} else {
-		var req any
-		if valid {
-			req = decodeRequestValue(raw)
-		}
-		b, err := json.Marshal(s.Handle(req, pid, aPID))
-		if err != nil {
-			s.journal("local socket: exchange interrupted (" + pyErrorName(s.Machine, err) + ")")
-			return
-		}
-		repBytes = b
+	var reqBytes []byte
+	if valid {
+		reqBytes = raw
 	}
+	if s.RawHandle == nil {
+		s.journal("local socket: exchange interrupted (missing RawHandle)")
+		return
+	}
+	repBytes := s.RawHandle(reqBytes, pid, aPID)
 	if err := answer(repBytes); err != nil {
 		s.journal("local socket: exchange interrupted (" + pyErrorName(s.Machine, err) + ")")
 	}

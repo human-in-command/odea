@@ -76,14 +76,6 @@ func Number(v any) (float64, bool) {
 	return 0, false
 }
 
-// Or: the Python's `a or b`.
-func Or(a, b any) any {
-	if Truthy(a) {
-		return a
-	}
-	return b
-}
-
 // Truthy: the Python's `bool(v)`.
 func Truthy(v any) bool {
 	switch x := v.(type) {

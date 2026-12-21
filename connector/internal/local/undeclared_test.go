@@ -9,7 +9,7 @@ import (
 // The undeclared_session refusal names ODEA_REPO=aucun and a remedy an
 // agent can apply on its own (not "resume the conversation").
 func TestUndeclaredRefusalReachableRemedy(t *testing.T) {
-	_, err := pickTyped([]int{4242, 3000}, map[int][2]string{3000: {"claude-code", "cle-off"}},
+	_, err := Pick([]int{4242, 3000}, map[int][2]string{3000: {"claude-code", "cle-off"}},
 		testSessions(t), testTools, nil, "")
 	var rl *LocalRefusal
 	if !errors.As(err, &rl) || rl.Code != "undeclared_session" {
@@ -26,7 +26,7 @@ func TestUndeclaredRefusalReachableRemedy(t *testing.T) {
 		t.Errorf("remède hors de portée d'un agent : %s", l)
 	}
 	// A tool without an identification variable: the key to give is named.
-	_, err = pickTyped([]int{4242, 3000}, map[int][2]string{3000: {"cursor", "c"}}, testSessions(t), testTools, nil, "")
+	_, err = Pick([]int{4242, 3000}, map[int][2]string{3000: {"cursor", "c"}}, testSessions(t), testTools, nil, "")
 	if !errors.As(err, &rl) || !strings.Contains(rl.Line(), "odea shim cursor demarrer") ||
 		!strings.Contains(rl.Line(), "<session key>") {
 		t.Errorf("%v", err)

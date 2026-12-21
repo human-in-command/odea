@@ -26,7 +26,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -53,7 +52,7 @@ type PermissionSignalPayload struct {
 	ExpiresOn      json.RawMessage `json:"expires_on"`
 }
 
-// PermissionRequest is the typed request payload received from local.Server.LongSlots.
+// PermissionRequest is the typed request payload received from local.Server.RawLongSlots.
 type PermissionRequest struct {
 	Signal *PermissionSignalPayload `json:"signal"`
 }
@@ -215,13 +214,9 @@ func rawOrNull(raw json.RawMessage) json.RawMessage {
 	return raw
 }
 
-// Long: the long command, for local.Server.LongSlots.
-func (p *Permissions) Long() local.LongCommand {
-	return func(req map[string]any, pid int, aPID bool, c net.Conn) *pyjson.Object {
-		raw, err := json.Marshal(req)
-		if err != nil {
-			return nil
-		}
+// Long returns the long command handler for local.Server.RawLongSlots.
+func (p *Permissions) Long() local.RawLongCommand {
+	return func(raw []byte, pid int, aPID bool, c net.Conn) []byte {
 		var typed PermissionRequest
 		if json.Unmarshal(raw, &typed) != nil {
 			typed = PermissionRequest{}
@@ -234,11 +229,7 @@ func (p *Permissions) Long() local.LongCommand {
 		if err != nil {
 			return nil
 		}
-		obj, err := pyjson.Load(outBytes)
-		if err != nil {
-			return nil
-		}
-		return pyjson.Obj(obj)
+		return outBytes
 	}
 }
 

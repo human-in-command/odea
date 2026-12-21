@@ -115,7 +115,7 @@ type watchSignal struct {
 func trialServer(watched chan watchSignal) *Server {
 	return &Server{Machine: pipeMachine{}, Protocol: 2, MaxRequest: 1 << 20,
 		places: make(chan struct{}, Concurrency),
-		rawHandle: func(raw []byte, _ int, _ bool) []byte {
+		RawHandle: func(raw []byte, _ int, _ bool) []byte {
 			var hdr struct {
 				V int64 `json:"v"`
 			}
@@ -139,7 +139,7 @@ func trialServer(watched chan watchSignal) *Server {
 			}{2, 0, "pong", []string{}, "1", []string{contract.SignalStart, contract.SignalStop}})
 			return b
 		},
-		rawLongSlots: map[string]func([]byte, int, bool, net.Conn) []byte{
+		RawLongSlots: map[string]RawLongCommand{
 			contract.SignalWait: func(raw []byte, _ int, _ bool, c net.Conn) []byte {
 				var req struct {
 					Signal watchSignal `json:"signal"`

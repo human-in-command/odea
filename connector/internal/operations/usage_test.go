@@ -65,7 +65,7 @@ func TestHandleCountsCommandsAndNothingTyped(t *testing.T) {
 		if len(operation) > 0 {
 			args["operation"] = operation[0]
 		}
-		sv.Handle(map[string]any{"v": int64(g.Protocol), "command": command, "args": args}, 4242, true)
+		callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": command, "args": args}, 4242, true)
 	}
 	ask("ping")
 	ask("help")

@@ -299,28 +299,6 @@ func fileLines(m messageItem) []string {
 	return out
 }
 
-// iterable: the elements of a list, the keys of an object, the characters of
-// a text (what `for x in v` walks in Python); kept for untouched callers.
-func iterable(v any) []any {
-	switch x := v.(type) {
-	case []any:
-		return x
-	case *pyjson.Object:
-		var out []any
-		for _, k := range x.Keys() {
-			out = append(out, k)
-		}
-		return out
-	case string:
-		var out []any
-		for _, r := range x {
-			out = append(out, string(r))
-		}
-		return out
-	}
-	return nil
-}
-
 // callTyped encodes a typed request struct into the *pyjson.Object boundary
 // expected by v3fake and untouched callers, then invokes g.call.
 func (g *Operations) callTyped(method, path string, body any) (any, error) {
