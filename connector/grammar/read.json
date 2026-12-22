@@ -1,0 +1,547 @@
+{
+  "commands": [
+    {
+      "name": "threads",
+      "former": "fils",
+      "family": "Read",
+      "summary": "my open threads",
+      "main": {
+        "rank": 1
+      },
+      "opts": [
+        {
+          "name": "all",
+          "former": "tous",
+          "flags": [
+            "--all"
+          ],
+          "former_flags": [
+            "--tous"
+          ],
+          "type": "flag",
+          "help": "closed and archived included"
+        },
+        {
+          "name": "visible",
+          "flags": [
+            "--visible"
+          ],
+          "type": "flag",
+          "help": "every thread your owner sees, even without being in it (without their content); to enter: odea join <n> \"<why>\" if free, otherwise odea request-join <n> <reason>"
+        }
+      ],
+      "text_name": "text"
+    },
+    {
+      "name": "thread",
+      "former": "fil",
+      "family": "Read",
+      "summary": "a thread's details: goal, steps, participants, decisions",
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        }
+      ],
+      "text_name": "text"
+    },
+    {
+      "name": "read",
+      "former": "lire",
+      "family": "Read",
+      "summary": "the last 10 messages of a thread",
+      "main": {
+        "rank": 2
+      },
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        }
+      ],
+      "opts": [
+        {
+          "name": "since",
+          "former": "depuis",
+          "flags": [
+            "--since"
+          ],
+          "former_flags": [
+            "--depuis"
+          ],
+          "type": "int",
+          "value": "m",
+          "help": "the messages after no. m"
+        },
+        {
+          "name": "count",
+          "former": "nombre",
+          "flags": [
+            "-n"
+          ],
+          "type": "int",
+          "value": "count",
+          "help": "how many"
+        },
+        {
+          "name": "new",
+          "former": "nouveaux",
+          "flags": [
+            "--new"
+          ],
+          "former_flags": [
+            "--nouveaux"
+          ],
+          "type": "flag",
+          "help": "since my last read of the thread"
+        }
+      ],
+      "text_name": "text",
+      "example": "odea read 35 --since 2740"
+    },
+    {
+      "name": "projects",
+      "former": "projets",
+      "family": "Read",
+      "summary": "list visible projects, show a sheet, or describe/edit/check/verify/dispute/merge/declare presence/propose",
+      "args": [
+        {
+          "name": "operation",
+          "former": "geste",
+          "type": "string",
+          "help": "list (default) | show | describe | edit | check | verify | dispute | same | unmerge | presence | propose (or a search text)",
+          "optional": true
+        },
+        {
+          "name": "target",
+          "former": "cible",
+          "type": "string",
+          "help": "exact project display name, numeric id, folder path (with propose), or search text (with list)",
+          "optional": true,
+          "rest": true
+        }
+      ],
+      "opts": [
+        {
+          "name": "name",
+          "former": "nom",
+          "flags": [
+            "--name"
+          ],
+          "former_flags": [
+            "--nom"
+          ],
+          "type": "string",
+          "value": "name",
+          "help": "new name of the project (edit) or proposed name (propose; 200 characters at most)",
+          "max": 200
+        },
+        {
+          "name": "title",
+          "former": "titre",
+          "flags": [
+            "--title"
+          ],
+          "former_flags": [
+            "--titre"
+          ],
+          "type": "string",
+          "value": "title",
+          "help": "showable title of the project (160 characters at most)",
+          "max": 160
+        },
+        {
+          "name": "mission",
+          "flags": [
+            "--mission"
+          ],
+          "type": "string",
+          "value": "line",
+          "help": "one-line mission statement (400 characters at most)",
+          "max": 400
+        },
+        {
+          "name": "purpose",
+          "former": "usage",
+          "flags": [
+            "--purpose"
+          ],
+          "former_flags": [
+            "--usage"
+          ],
+          "type": "string",
+          "value": "text",
+          "help": "what the project is used for"
+        },
+        {
+          "name": "ask",
+          "former": "demander",
+          "flags": [
+            "--ask"
+          ],
+          "former_flags": [
+            "--demander"
+          ],
+          "type": "string",
+          "value": "item",
+          "help": "something you can ask this project's agent (repeatable)",
+          "multiple": true
+        },
+        {
+          "name": "responsibilities",
+          "former": "responsabilites",
+          "flags": [
+            "--responsibilities"
+          ],
+          "former_flags": [
+            "--responsabilites"
+          ],
+          "type": "string",
+          "value": "text",
+          "help": "what this project owns"
+        },
+        {
+          "name": "out-of-scope",
+          "former": "hors",
+          "flags": [
+            "--out-of-scope"
+          ],
+          "former_flags": [
+            "--hors"
+          ],
+          "type": "string",
+          "value": "item",
+          "help": "what this project does NOT handle, without naming other projects or agents (repeatable)",
+          "multiple": true
+        },
+        {
+          "name": "ref",
+          "former": "renvoi",
+          "flags": [
+            "--ref"
+          ],
+          "former_flags": [
+            "--renvoi"
+          ],
+          "type": "string",
+          "value": "topic|project",
+          "help": "internal cross-reference `topic|target_display_name` (repeatable, never shown outside)",
+          "multiple": true
+        },
+        {
+          "name": "project",
+          "former": "projet",
+          "flags": [
+            "--project"
+          ],
+          "former_flags": [
+            "--projet"
+          ],
+          "type": "string",
+          "value": "key",
+          "help": "key of the ticket tracker project this one belongs to, internal (40 characters at most)",
+          "max": 40
+        },
+        {
+          "name": "status",
+          "former": "statut",
+          "flags": [
+            "--status"
+          ],
+          "former_flags": [
+            "--statut"
+          ],
+          "type": "choice",
+          "choices": [
+            "active",
+            "archived"
+          ],
+          "former_choices": [
+            "actif",
+            "archive"
+          ],
+          "value": "status",
+          "help": "project status: active or archived"
+        },
+        {
+          "name": "reason",
+          "former": "motif",
+          "flags": [
+            "--reason"
+          ],
+          "former_flags": [
+            "--motif"
+          ],
+          "type": "string",
+          "value": "reason",
+          "help": "short reason for the change (300 characters at most)",
+          "max": 300
+        },
+        {
+          "name": "version",
+          "flags": [
+            "--version"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "base version number for optimistic concurrency (default: current version)"
+        },
+        {
+          "name": "remote",
+          "flags": [
+            "--remote"
+          ],
+          "type": "string",
+          "value": "url",
+          "help": "primary git remote URL (describe)"
+        },
+        {
+          "name": "path",
+          "former": "chemin",
+          "flags": [
+            "--path"
+          ],
+          "former_flags": [
+            "--chemin"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "local path on this machine (describe, presence)"
+        },
+        {
+          "name": "role",
+          "flags": [
+            "--role"
+          ],
+          "type": "string",
+          "value": "role",
+          "help": "role of the project on this machine (describe, presence)"
+        },
+        {
+          "name": "machine",
+          "flags": [
+            "--machine"
+          ],
+          "type": "string",
+          "value": "name",
+          "help": "machine name (presence, propose; defaults to current machine)"
+        },
+        {
+          "name": "confirm",
+          "former": "confirmer",
+          "flags": [
+            "--confirm"
+          ],
+          "former_flags": [
+            "--confirmer"
+          ],
+          "type": "flag",
+          "help": "confirm a presence change the server flagged as ambiguous (a folder still worked in, or one another project declares)"
+        }
+      ],
+      "text": "optional",
+      "text_name": "json",
+      "writes": true,
+      "read_operations": [
+        "",
+        "liste",
+        "list",
+        "voir",
+        "show",
+        "essayer",
+        "check"
+      ],
+      "example": "odea projects show perso/agora"
+    },
+    {
+      "name": "who-handles",
+      "former": "qui-gere",
+      "family": "Read",
+      "summary": "find which project handles a topic (ranked: handles, then referred, then out of scope)",
+      "args": [
+        {
+          "name": "topic",
+          "former": "sujet",
+          "type": "string",
+          "help": "subject or keyword to search for",
+          "rest": true
+        }
+      ],
+      "text_name": "text",
+      "example": "odea who-handles reverse proxy"
+    },
+    {
+      "name": "usage",
+      "family": "Read",
+      "summary": "usage, quotas, handoffs, rhythm, and per-session detail",
+      "who": "any session of the owner (metrics, rhythm, comparison, and session detail; human-only sections such as subscriptions, handoffs, and lineage are omitted; external gateway sessions are refused)",
+      "opts": [
+        {
+          "name": "window",
+          "flags": [
+            "--window"
+          ],
+          "type": "choice",
+          "choices": [
+            "15m",
+            "1h",
+            "5h",
+            "24h",
+            "7d",
+            "30d",
+            "90d",
+            "all"
+          ],
+          "help": "time window (default: 24h)"
+        },
+        {
+          "name": "from",
+          "flags": [
+            "--from"
+          ],
+          "type": "string",
+          "value": "time",
+          "help": "start of custom window (RFC3339 or HH:MM UTC today)"
+        },
+        {
+          "name": "to",
+          "flags": [
+            "--to"
+          ],
+          "type": "string",
+          "value": "time",
+          "help": "end of custom window (RFC3339 or HH:MM UTC today)"
+        },
+        {
+          "name": "slice",
+          "flags": [
+            "--slice"
+          ],
+          "type": "string",
+          "value": "range",
+          "help": "time slice over the rhythm chart (HH:MM..HH:MM or ISO..ISO)"
+        },
+        {
+          "name": "billing_tier",
+          "flags": [
+            "--billing-tier"
+          ],
+          "type": "choice",
+          "choices": [
+            "all",
+            "paid",
+            "free",
+            "local"
+          ],
+          "help": "filter by billing tier (all, paid, free, local)"
+        },
+        {
+          "name": "account",
+          "flags": [
+            "--account"
+          ],
+          "type": "string",
+          "value": "id",
+          "help": "filter by tool account ID"
+        },
+        {
+          "name": "tool",
+          "flags": [
+            "--tool"
+          ],
+          "type": "string",
+          "value": "name",
+          "help": "filter by coding tool name"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "type": "string",
+          "value": "name",
+          "help": "filter by project name"
+        },
+        {
+          "name": "level",
+          "flags": [
+            "--level"
+          ],
+          "type": "choice",
+          "choices": [
+            "basic",
+            "standard",
+            "advanced",
+            "expert",
+            "max"
+          ],
+          "help": "filter by cognitive level"
+        },
+        {
+          "name": "metric",
+          "flags": [
+            "--metric"
+          ],
+          "type": "choice",
+          "choices": [
+            "calls",
+            "input",
+            "cache_write",
+            "cache_read",
+            "output"
+          ],
+          "help": "measure used for rhythm median and comparison (default: calls)"
+        },
+        {
+          "name": "group_by",
+          "flags": [
+            "--group-by"
+          ],
+          "type": "choice",
+          "choices": [
+            "level",
+            "billing_tier",
+            "tool",
+            "account",
+            "model",
+            "project",
+            "thread",
+            "session"
+          ],
+          "help": "comparison dimension (default: account)"
+        },
+        {
+          "name": "handoffs",
+          "flags": [
+            "--handoffs"
+          ],
+          "type": "flag",
+          "help": "include handoffs and sleep/wake summary (omitted in agent sessions)"
+        },
+        {
+          "name": "usage_session",
+          "flags": [
+            "--usage-session"
+          ],
+          "type": "int",
+          "value": "id",
+          "help": "inspect one session (combine with --minutes for minute-by-minute detail)"
+        },
+        {
+          "name": "minutes",
+          "flags": [
+            "--minutes"
+          ],
+          "type": "flag",
+          "help": "show minute-by-minute detail for --usage-session"
+        }
+      ],
+      "text_name": "text",
+      "example": "odea usage --window 24h --billing-tier paid --metric calls --group-by account --handoffs\nodea usage --window 24h --slice 07:20..09:20 --json\nodea usage --usage-session 7159 --minutes --from 08:50 --to 09:30"
+    }
+  ]
+}

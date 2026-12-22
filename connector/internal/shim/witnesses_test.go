@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"testing"
 
-	"odea/connector"
 	"odea/connector/internal/grammar"
 )
 
@@ -28,7 +27,7 @@ func TestWitnessesBeforeTool(t *testing.T) {
 	if err := json.Unmarshal(b, &doc); err != nil {
 		t.Fatal(err)
 	}
-	g, err := grammar.Load(poste.Grammaire)
+	g, err := grammar.Embedded()
 	if err != nil {
 		t.Fatal(err)
 	}

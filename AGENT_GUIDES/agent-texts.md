@@ -8,7 +8,7 @@ Texts written for a model: the welcome sheet, the launch brief, command help, re
 |---|---|
 | Welcome sheet | `server/internal/domain/welcome_sheet*.go` |
 | Launch brief | `server/internal/domain/launch_brief.go` |
-| Commands and their help | `connector/grammaire.json` |
+| Commands and their help | `connector/grammar/*.json` |
 | Refusals (`code`, `why`, `what_to_do`) | `server/internal/domain/errors.go`, `shared/apiv3/refusals.go` |
 | News for open sessions | `server/internal/domain/agent_news.go` |
 

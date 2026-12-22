@@ -2,9 +2,9 @@
 // commands (an embedded JSON datum), the parsing of arguments, the
 // revalidation on the service side and the help.
 //
-// The table comes from `connector/grammaire.json`, embedded by the root package
-// of the module (`poste.Grammar`) and also read by the server for the
-// welcome sheet: a single file is authoritative.
+// The table comes from the files of `connector/grammar/`, embedded by the
+// package `grammardata`: one file per family of commands and `shared.json`,
+// assembled in a fixed order.
 package grammar
 
 import (
@@ -13,11 +13,9 @@ import (
 	"sort"
 	"sync"
 
-	"odea/connector"
+	grammardata "odea/connector/grammar"
 	"odea/shared/apiv3"
 )
-
-var embeddedGrammar = poste.Grammaire
 
 // Exit codes of the command.
 const (
@@ -29,142 +27,150 @@ const (
 
 // Argument and option types.
 const (
-	TypeString = "texte"
-	TypeInt    = "entier"
-	TypeChoice = "choix"
-	TypeFlag   = "drapeau"
+	TypeString = "string"
+	TypeInt    = "int"
+	TypeChoice = "choice"
+	TypeFlag   = "flag"
+)
+
+// Text of a command: the standard input is required or optional.
+const (
+	TextRequired = "required"
+	TextOptional = "optional"
 )
 
 // Every command, argument, option and choice has a canonical English name, the
 // one the binary dispatches on, puts on the local socket, and prints in the
 // help and the usage messages. The French name it had before stays accepted,
-// nothing more. In the JSON, `nom`, `drapeaux` and `choix` hold the French
-// form; `en`, `en_drapeaux` and `en_choix` the English one, when it differs.
-// Load swaps them into the fields below.
+// nothing more. In the JSON, `name`, `flags` and `choices` hold the English
+// form; `former`, `former_flags` and `former_choices` the French one, when it
+// differs. Load copies the current value into the French field when absent.
 
 // Arg is a positional. `Rest`: it takes all remaining words, joined by
 // spaces; `Multiple`: a list (the remaining positionals).
 type Arg struct {
-	French         string   `json:"-"`
-	English        string   `json:"en"`
-	FrenchChoices  []string `json:"-"`
-	EnglishChoices []string `json:"en_choix"`
-	Name           string   `json:"nom"`
-	Type           string   `json:"type"`
-	Choices        []string `json:"choix"`
-	Help           string   `json:"aide"`
-	Optional       bool     `json:"facultatif"`
-	Multiple       bool     `json:"multiple"`
-	Rest           bool     `json:"reste"`
+	French        string   `json:"former"`
+	FrenchChoices []string `json:"former_choices"`
+	Name          string   `json:"name"`
+	Type          string   `json:"type"`
+	Choices       []string `json:"choices"`
+	Help          string   `json:"help"`
+	Optional      bool     `json:"optional"`
+	Multiple      bool     `json:"multiple"`
+	Rest          bool     `json:"rest"`
 	// Max: maximum length, in characters; 0: none.
 	Max int `json:"max"`
 }
 
-// Opt is an option. Type `drapeau`: without a value; `Multiple`: repeatable.
+// Opt is an option. Type `flag`: without a value; `Multiple`: repeatable.
 type Opt struct {
-	French         string   `json:"-"`
-	English        string   `json:"en"`
-	FrenchFlags    []string `json:"-"`
-	EnglishFlags   []string `json:"en_drapeaux"`
-	FrenchChoices  []string `json:"-"`
-	EnglishChoices []string `json:"en_choix"`
-	Name           string   `json:"nom"`
-	Flags          []string `json:"drapeaux"`
-	Type           string   `json:"type"`
-	Choices        []string `json:"choix"`
-	Value          string   `json:"valeur"`
-	Help           string   `json:"aide"`
-	Required       bool     `json:"requis"`
-	Multiple       bool     `json:"multiple"`
+	French        string   `json:"former"`
+	FrenchFlags   []string `json:"former_flags"`
+	FrenchChoices []string `json:"former_choices"`
+	Name          string   `json:"name"`
+	Flags         []string `json:"flags"`
+	Type          string   `json:"type"`
+	Choices       []string `json:"choices"`
+	Value         string   `json:"value"`
+	Help          string   `json:"help"`
+	Required      bool     `json:"required"`
+	Multiple      bool     `json:"multiple"`
 	// Max, maximum length of each value (0: none); MaxCount, maximum number
 	// of values of a repeatable option; Truncates, the value that is too long
 	// is cut, with a warning, instead of being refused (the summary only,
 	// the owner's decision).
 	Max       int  `json:"max"`
-	MaxCount  int  `json:"nombre_max"`
-	Truncates bool `json:"tronquer"`
+	MaxCount  int  `json:"max_count"`
+	Truncates bool `json:"truncates"`
 }
 
 // Command is an entry of the table.
 type Command struct {
-	French   string            `json:"-"`
-	English  string            `json:"en"`
-	Name     string            `json:"nom"`
-	Family   string            `json:"famille"`
-	Summary  string            `json:"resume"`
-	Args     []Arg             `json:"args"`
-	Opts     []Opt             `json:"opts"`
-	Text     string            `json:"texte"` // "" | "requis" | "facultatif"
-	NameText string            `json:"texte_nom"`
-	Writes   bool              `json:"ecrit"`
-	Example  string            `json:"exemple"`
-	Alias    map[string]string `json:"alias"`
-	// Hidden: a command absent from the list of `odea aide`; its detailed
+	French   string `json:"former"`
+	Name     string `json:"name"`
+	Family   string `json:"family"`
+	Summary  string `json:"summary"`
+	Args     []Arg  `json:"args"`
+	Opts     []Opt  `json:"opts"`
+	Text     string `json:"text"` // "" | "required" | "optional"
+	NameText string `json:"text_name"`
+	Writes   bool   `json:"writes"`
+	Example  string `json:"example"`
+	// FormerAliases: French words typed in place of a choice, and the French
+	// choice they stand for; Load keeps them in `Alias`.
+	FormerAliases []FormerAlias     `json:"former_aliases"`
+	Alias         map[string]string `json:"-"`
+	// Hidden: a command absent from the list of `odea help`; its detailed
 	// help remains.
-	Hidden bool `json:"cachee"`
-	// ReadOperations: for a writing command whose `geste` positional also
-	// selects reads (travail, bloc), the operations that only read. Empty:
+	Hidden bool `json:"hidden"`
+	// ReadOperations: for a writing command whose `operation` positional also
+	// selects reads (work, block), the operations that only read. Empty:
 	// the whole command decides.
-	ReadOperations []string `json:"gestes_lecture"`
+	ReadOperations []string `json:"read_operations"`
 	// MainCommand: nil, the command is not a main one; otherwise its rank at
 	// the head of `odea help` ("Getting started:") and in the welcome
 	// sheet, and the options kept in its short form.
-	MainCommand *MainCommand `json:"principale"`
+	MainCommand *MainCommand `json:"main"`
 	// Who: who can use the command and within which limits, a line drawn
 	// from the server's guard; `odea help <command>` shows it under the
 	// summary. Empty: nothing more to say.
-	Who string `json:"qui"`
-	// See: a cross-reference line (`odea help rendering: …`), shown by `agora
+	Who string `json:"who"`
+	// See: a cross-reference line (`odea help rendering: …`), shown by `odea
 	// help <command>` after standard input. Empty: no reference.
-	See string `json:"voir"`
+	See string `json:"see"`
+}
+
+// FormerAlias: the French word `From` stands for the French choice `To`.
+type FormerAlias struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // Topic: a help topic that is not a command (`odea help rendering`); the
-// list of `odea help` announces it. `en` holds its English name when it
-// differs from `nom`; the French one stays accepted.
+// list of `odea help` announces it. `former` holds its French name, which stays
+// accepted.
 type Topic struct {
-	French  string   `json:"-"`
-	English string   `json:"en"`
-	Name    string   `json:"nom"`
-	Summary string   `json:"resume"`
-	Lines   []string `json:"lignes"`
+	French  string   `json:"former"`
+	Name    string   `json:"name"`
+	Summary string   `json:"summary"`
+	Lines   []string `json:"lines"`
 }
 
 // MainCommand: the rank (1, 2, …) and the options the short form keeps
 // besides the required ones (`ShortSynopsis`).
 type MainCommand struct {
-	Rank int      `json:"rang"`
-	Keep []string `json:"garder"`
+	Rank int      `json:"rank"`
+	Keep []string `json:"keep"`
 }
 
 // Limits taken from the local protocol.
 type Limits struct {
-	MaxText    int     `json:"texte_max"`
-	MaxRequest int     `json:"requete_max"`
-	MaxReply   int     `json:"reponse_max"`
-	DelayS     float64 `json:"delai_s"`
+	MaxText    int     `json:"max_text"`
+	MaxRequest int     `json:"max_request"`
+	MaxReply   int     `json:"max_reply"`
+	DelayS     float64 `json:"delay_s"`
 }
 
 // Texts of the general help (the three header lines).
 type Texts struct {
-	Heading       string `json:"titre"`
-	StandardInput string `json:"entree_standard"`
-	Common        string `json:"communes"`
+	Heading       string `json:"heading"`
+	StandardInput string `json:"standard_input"`
+	Common        string `json:"common"`
 }
 
 // Grammar is the whole table.
 type Grammar struct {
 	Format   int            `json:"format"`
-	Protocol int            `json:"protocole"`
-	Limits   Limits         `json:"limites"`
+	Protocol int            `json:"protocol"`
+	Limits   Limits         `json:"limits"`
 	Codes    map[string]int `json:"codes"`
-	Hints    []string       `json:"indices"`
-	Texts    Texts          `json:"textes"`
-	Topics   []Topic        `json:"sujets"`
-	Global   []Opt          `json:"globales"`
-	Commands []Command      `json:"commandes"`
-	// Constants: `lire_defaut`, `lire_suite`.
-	Constants map[string]int `json:"constantes"`
+	Hints    []string       `json:"hints"`
+	Texts    Texts          `json:"texts"`
+	Topics   []Topic        `json:"topics"`
+	Global   []Opt          `json:"global"`
+	Commands []Command      `json:"commands"`
+	// Constants: `read_default`, `read_next`.
+	Constants map[string]int `json:"constants"`
 
 	byName   map[string]*Command
 	byFrench map[string]*Command
@@ -174,30 +180,72 @@ type Grammar struct {
 // KnownFormat is the version of the JSON format this binary can read.
 const KnownFormat = 1
 
-// Load reads a JSON grammar and checks it.
-func Load(data []byte) (*Grammar, error) {
+// family is the shape of a file of commands.
+type family struct {
+	Commands []Command `json:"commands"`
+}
+
+// Load assembles the grammar from its files, in the order given, and checks
+// it. The first file is the shared one (everything but the commands); each
+// other file adds its commands. A command declared twice is refused, naming
+// both files.
+func Load(files []grammardata.File) (*Grammar, error) {
+	if len(files) == 0 {
+		return nil, fmt.Errorf("grammar without a file")
+	}
 	var g Grammar
-	if err := json.Unmarshal(data, &g); err != nil {
-		return nil, fmt.Errorf("unreadable grammar: %w", err)
+	if err := json.Unmarshal(files[0].Data, &g); err != nil {
+		return nil, fmt.Errorf("unreadable grammar file %s: %w", files[0].Name, err)
 	}
 	if g.Format != KnownFormat {
 		return nil, fmt.Errorf("grammar at format %d, this binary reads %d", g.Format, KnownFormat)
 	}
-	if len(g.Commands) == 0 {
-		return nil, fmt.Errorf("grammar without a command")
+	if err := g.gather(files); err != nil {
+		return nil, err
 	}
+	if err := g.index(); err != nil {
+		return nil, err
+	}
+	if err := g.checkTopicsAndGlobals(); err != nil {
+		return nil, err
+	}
+	return &g, nil
+}
+
+// gather appends the commands of every file, refusing a command declared in
+// two files.
+func (g *Grammar) gather(files []grammardata.File) error {
+	declared := map[string]string{}
+	for _, f := range files {
+		var part family
+		if err := json.Unmarshal(f.Data, &part); err != nil {
+			return fmt.Errorf("unreadable grammar file %s: %w", f.Name, err)
+		}
+		for _, c := range part.Commands {
+			if first, ok := declared[c.Name]; ok {
+				return fmt.Errorf("command %q declared in %s and in %s", c.Name, first, f.Name)
+			}
+			declared[c.Name] = f.Name
+		}
+		g.Commands = append(g.Commands, part.Commands...)
+	}
+	if len(g.Commands) == 0 {
+		return fmt.Errorf("grammar without a command")
+	}
+	return nil
+}
+
+// index canonicalizes the commands and builds the lookup tables.
+func (g *Grammar) index() error {
 	g.byName = make(map[string]*Command, len(g.Commands))
 	g.byFrench = make(map[string]*Command, len(g.Commands))
 	views := map[string]bool{}
 	for i := range g.Commands {
 		c := &g.Commands[i]
 		if c.Name == "" {
-			return nil, fmt.Errorf("command #%d without a name", i)
+			return fmt.Errorf("command #%d without a name", i)
 		}
 		c.canonicalize()
-		if _, already := g.byName[c.Name]; already {
-			return nil, fmt.Errorf("command %q twice", c.Name)
-		}
 		g.byName[c.Name] = c
 		g.byFrench[c.French] = c
 		if !views[c.Family] {
@@ -206,74 +254,67 @@ func Load(data []byte) (*Grammar, error) {
 		}
 		for _, o := range c.Opts {
 			if len(o.Flags) == 0 {
-				return nil, fmt.Errorf("option %q of %q without a flag", o.Name, c.Name)
+				return fmt.Errorf("option %q of %q without a flag", o.Name, c.Name)
 			}
 		}
 	}
+	return nil
+}
+
+// checkTopicsAndGlobals canonicalizes the help topics and the common options.
+func (g *Grammar) checkTopicsAndGlobals() error {
 	for i := range g.Topics {
 		su := &g.Topics[i]
-		su.French = swap(&su.Name, su.English)
+		su.French = formerOr(su.French, su.Name)
 		if su.Name == "" || g.byName[su.Name] != nil || g.byName[su.French] != nil {
-			return nil, fmt.Errorf("help topic %q without a name, or homonym of a command", su.Name)
+			return fmt.Errorf("help topic %q without a name, or homonym of a command", su.Name)
 		}
 	}
 	for i := range g.Global {
 		g.Global[i].canonicalize()
 		if o := g.Global[i]; len(o.Flags) == 0 {
-			return nil, fmt.Errorf("common option %q without a flag", o.Name)
+			return fmt.Errorf("common option %q without a flag", o.Name)
 		}
 	}
-	return &g, nil
+	return nil
 }
 
-// swap puts the English value, when there is one, in place of the French one,
-// and returns the French one.
-func swap(value *string, english string) (french string) {
-	french = *value
-	if english != "" {
-		*value = english
+// formerOr returns the former value, or the current one when the file gives
+// no former (the name did not change).
+func formerOr(former, current string) string {
+	if former != "" {
+		return former
 	}
-	return french
+	return current
 }
 
-func swapList(values *[]string, english []string) (french []string) {
-	french = *values
-	if len(english) > 0 {
-		*values = english
+func formerListOr(former, current []string) []string {
+	if len(former) > 0 {
+		return former
 	}
-	return french
+	return current
 }
 
 func (o *Opt) canonicalize() {
-	o.French = swap(&o.Name, o.English)
-	o.FrenchFlags = swapList(&o.Flags, o.EnglishFlags)
-	o.FrenchChoices = swapList(&o.Choices, o.EnglishChoices)
+	o.French = formerOr(o.French, o.Name)
+	o.FrenchFlags = formerListOr(o.FrenchFlags, o.Flags)
+	o.FrenchChoices = formerListOr(o.FrenchChoices, o.Choices)
 }
 
 func (c *Command) canonicalize() {
-	c.French = swap(&c.Name, c.English)
+	c.French = formerOr(c.French, c.Name)
 	for i := range c.Args {
 		a := &c.Args[i]
-		a.French = swap(&a.Name, a.English)
-		a.FrenchChoices = swapList(&a.Choices, a.EnglishChoices)
-		for k, read := range c.ReadOperations {
-			for j, french := range a.FrenchChoices {
-				if french == read {
-					c.ReadOperations[k] = a.Choices[j]
-				}
-			}
-		}
+		a.French = formerOr(a.French, a.Name)
+		a.FrenchChoices = formerListOr(a.FrenchChoices, a.Choices)
 	}
 	for i := range c.Opts {
 		c.Opts[i].canonicalize()
 	}
-	if c.MainCommand != nil {
-		for k, kept := range c.MainCommand.Keep {
-			for _, o := range c.Opts {
-				if o.French == kept {
-					c.MainCommand.Keep[k] = o.Name
-				}
-			}
+	if len(c.FormerAliases) > 0 {
+		c.Alias = make(map[string]string, len(c.FormerAliases))
+		for _, p := range c.FormerAliases {
+			c.Alias[p.From] = p.To
 		}
 	}
 }
@@ -286,17 +327,24 @@ var (
 
 // Embedded returns the grammar embedded in the binary.
 func Embedded() (*Grammar, error) {
-	one.Do(func() { fallback, errDeft = Load(embeddedGrammar) })
+	one.Do(func() {
+		files, err := grammardata.Files()
+		if err != nil {
+			errDeft = err
+			return
+		}
+		fallback, errDeft = Load(files)
+	})
 	return fallback, errDeft
 }
 
 // Constant: a constant of the grammar, otherwise its default value
-// (`lire_defaut` = 10, `lire_suite` = 50).
+// (`read_default` = 10, `read_next` = 50).
 func (g *Grammar) Constant(name string) int {
 	if v, ok := g.Constants[name]; ok {
 		return v
 	}
-	return map[string]int{"lire_defaut": 10, "lire_suite": 50}[name]
+	return map[string]int{"read_default": 10, "read_next": 50}[name]
 }
 
 // MainCommands returns the main commands, by rank.
@@ -334,9 +382,9 @@ func (g *Grammar) Resolve(name string) string {
 }
 
 // Writing says whether the call `argv` (the words after `odea`, command
-// `nom` included) writes to Odea: the command is marked `ecrit`, unless its
+// `name` included) writes to Odea: the command is marked `writes`, unless its
 // operation, read through the full parsing of the arguments (never from the
-// first word found), is one of its `gestes_lecture`. An unreadable call is
+// first word found), is one of its `read_operations`. An unreadable call is
 // judged like the command (fail closed).
 func (g *Grammar) Writing(name string, argv []string) bool {
 	canon := g.Resolve(name)

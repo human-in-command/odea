@@ -294,11 +294,11 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 	var q string
 	switch {
 	case a.Any("since") != nil:
-		q = Q(Param{"after", a.Any("since")}, Param{"limit", numberOr(a.Any("count"), g.g.Constant("lire_suite"))})
+		q = Q(Param{"after", a.Any("since")}, Param{"limit", numberOr(a.Any("count"), g.g.Constant("read_next"))})
 	case a.Bool("new"):
-		q = Q(Param{"limit", numberOr(a.Any("count"), g.g.Constant("lire_suite"))})
+		q = Q(Param{"limit", numberOr(a.Any("count"), g.g.Constant("read_next"))})
 	default:
-		q = Q(Param{"before", Huge}, Param{"limit", numberOr(a.Any("count"), g.g.Constant("lire_defaut"))})
+		q = Q(Param{"before", Huge}, Param{"limit", numberOr(a.Any("count"), g.g.Constant("read_default"))})
 	}
 	r, raw, err := getMessagingTyped[apiv3.MessagesPageResponse](g, "/api/v3/threads/"+thread+"/messages"+q)
 	if err != nil {
