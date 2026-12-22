@@ -86,7 +86,7 @@ func (f ToolFile) RenameFormer(renames map[string]string, backups string) (int, 
 		return 0, nil
 	}
 	if _, err := machine.Backup(f.Path, backups); err != nil {
-		return 0, fmt.Errorf("cannot back up %s (%v): nothing written", f.Path, err)
+		return 0, fmt.Errorf("cannot back up %s (%w): nothing written", f.Path, err)
 	}
 	mode := os.FileMode(0o600)
 	if st, err := os.Stat(f.Path); err == nil {
