@@ -17,22 +17,92 @@ import { canonicalAccountName, isLocalAccount } from './account-quota-pure.js';
 
 export { subscriptionToolPair, toolDisplayName };
 
+/** @typedef {import('./account-quota-pure.js').SubscriptionAccount} SubscriptionAccount */
+
+/**
+ * One binding of a local account to a tool: the server's live readiness of that endpoint.
+ * @typedef {object} Binding
+ * @property {number|null} [tool_account_id]
+ * @property {number|null} [max_slots]
+ * @property {number|null} [available_slots]
+ * @property {string|null} [status]
+ * @property {boolean} [available]
+ * @property {boolean} [warm]
+ */
+
+/**
+ * An installation of a tool on a machine, with the accounts it is bound to.
+ * @typedef {object} Installation
+ * @property {number|null} [id]
+ * @property {string|null} [tool]
+ * @property {number|null} [tool_account_id]
+ * @property {Binding[]} [accounts]
+ */
+
+/**
+ * A model of the model-selection panel (`models`), as the owner's levels see it.
+ * @typedef {object} PanelModel
+ * @property {string} provider
+ * @property {string} tool
+ * @property {string} model
+ * @property {string} [effort]
+ * @property {number} [rank]
+ * @property {number|null} [up_to_rank]
+ * @property {number|null} [default_rank]
+ * @property {number[]|null} [serves_ranks]
+ * @property {boolean} [current]
+ * @property {boolean} [warm]
+ */
+
+/**
+ * A stored level choice of the owner (`PUT /api/v3/ui/model-selection/levels`).
+ * @typedef {object} LevelChoice
+ * @property {string} [tool]
+ * @property {string} [provider]
+ * @property {number} rank
+ * @property {string|null} [model_id]
+ */
+
+/**
+ * A model of a provider with its display key and name.
+ * @typedef {PanelModel & {key: string, name: string}} NamedModel
+ */
+
+/**
+ * @param {PanelModel} m
+ * @returns {string}
+ */
 const keyOf = (m) => `${m.tool}|${m.model}`;
 const EM_DASH = '—';
 
-/** Whether a model serves a level: from serves_ranks (#838), else its rank/up_to range. */
+/**
+ * Whether a model serves a level: from serves_ranks (#838), else its rank/up_to range.
+ * @param {PanelModel} m
+ * @param {number} rank
+ * @returns {boolean}
+ */
 const servesLevel = (m, rank) => Array.isArray(m.serves_ranks)
   ? m.serves_ranks.includes(rank)
-  : (m.rank === rank || (m.rank > 0 && rank > m.rank && m.up_to_rank >= rank && m.up_to_rank < 50));
+  : (m.rank === rank || ((m.rank ?? 0) > 0 && rank > (m.rank ?? 0) && (m.up_to_rank ?? 0) >= rank && (m.up_to_rank ?? 0) < 50));
 
-/** Whether a model serves anything at all. */
+/**
+ * Whether a model serves anything at all.
+ * @param {PanelModel} m
+ * @returns {boolean}
+ */
 const servesAny = (m) => Array.isArray(m.serves_ranks) ? m.serves_ranks.length > 0 : !!(m.default_rank || m.rank);
 
 /**
  * The stored per-level choice for one (provider, tool, level): an exact provider
  * wins over the wildcard (provider ""). Null when the level has no choice.
+ * @param {LevelChoice[]|null|undefined} choices
+ * @param {string|undefined} provider
+ * @param {string|undefined} tool
+ * @param {number} rank
+ * @returns {LevelChoice|null}
  */
 function choiceAt(choices, provider, tool, rank) {
+  /** @type {LevelChoice|null} */
   let wild = null;
   for (const c of choices || []) {
     if (!c || c.rank !== rank) continue;
@@ -43,10 +113,19 @@ function choiceAt(choices, provider, tool, rank) {
   return wild;
 }
 
-/** DOM id of an account card on the Subscriptions screen. */
+/**
+ * DOM id of an account card on the Subscriptions screen.
+ * @param {number|string} id
+ * @returns {string}
+ */
 export const subscriptionCardId = (id) => `sp-account-${id}`;
 
-/** Short display name of a subscription, disambiguated with its label when its provider has several. */
+/**
+ * Short display name of a subscription, disambiguated with its label when its provider has several.
+ * @param {SubscriptionAccount} account
+ * @param {SubscriptionAccount[]} all
+ * @returns {string}
+ */
 export function subscriptionShortName(account, all) {
   return canonicalAccountName(account, all);
 }
@@ -59,13 +138,26 @@ export function subscriptionShortName(account, all) {
  * `tool_account_id`: each installation is indexed under both its owning account AND every
  * `ia.tool_account_id` in `inst.accounts`, deduplicated by `inst.id`.
  */
+/**
+ * @param {SubscriptionAccount[]|null|undefined} accounts
+ * @param {SubscriptionAccount[]|null|undefined} detailAccounts
+ * @returns {SubscriptionAccount[]}
+ */
 export function mergeAccountDetails(accounts, detailAccounts) {
+  /** @type {SubscriptionAccount[]} */
   const base = Array.isArray(accounts) ? accounts : [];
+  /** @type {SubscriptionAccount[]} */
   const details = Array.isArray(detailAccounts) ? detailAccounts : [];
   if (!details.length) return base;
 
+  /** @type {Map<number|string, SubscriptionAccount>} */
   const byId = new Map();
+  /** @type {Map<number|string, {seen: Set<unknown>, list: Installation[]}>} */
   const instsByAccId = new Map();
+  /**
+   * @param {number|string|null|undefined} accId
+   * @param {Installation|null|undefined} inst
+   */
   const addInst = (accId, inst) => {
     if (accId == null || !inst) return;
     let bucket = instsByAccId.get(accId);
@@ -94,8 +186,8 @@ export function mergeAccountDetails(accounts, detailAccounts) {
 
   return base.map((c) => {
     if (!c) return c;
-    const extra = byId.get(c.id);
-    const indexed = instsByAccId.get(c.id);
+    const extra = c.id != null ? byId.get(c.id) : undefined;
+    const indexed = c.id != null ? instsByAccId.get(c.id) : undefined;
     const installations = indexed && indexed.list.length
       ? indexed.list
       : (extra && extra.installations) || c.installations;
@@ -116,9 +208,16 @@ export function mergeAccountDetails(accounts, detailAccounts) {
  * Options for the "Tool used" selector on a subscription card: Automatic first, then tools
  * observed on the account's machines/installations, then all remaining connectable CLI tools.
  */
+/**
+ * @param {SubscriptionAccount|null|undefined} account
+ * @returns {Array.<{value: string, label: string}>}
+ */
 export function accountToolOptions(account) {
+  /** @type {Set<string>} */
   const seen = new Set();
+  /** @type {string[]} */
   const ordered = [];
+  /** @param {string|null|undefined} t */
   const push = (t) => {
     const key = String(t || '').trim();
     if (!key || seen.has(key)) return;
@@ -147,8 +246,13 @@ export function accountToolOptions(account) {
  * Live readiness state (`ready` | `cold` | `busy` | `offline`) and slot occupancy
  * (`X/Y slots`) for a local inference provider account. Returns null for non-local accounts.
  */
+/**
+ * @param {SubscriptionAccount|null|undefined} account
+ * @returns {{state: string, label: string, slotsUsed: number, slotsMax: number, slotsText: string, slotsAria: string}|null}
+ */
 export function localAccountStatus(account) {
-  if (!isLocalAccount(account)) return null;
+  if (!account || !isLocalAccount(account)) return null;
+  /** @type {Binding[]} */
   const bindings = [];
   if (Array.isArray(account.local_bindings)) {
     for (const b of account.local_bindings) if (b) bindings.push(b);
@@ -214,7 +318,13 @@ export function localAccountStatus(account) {
   };
 }
 
-/** Filters models to a `(provider, tool)` pair, falling back to all tools of `provider`. */
+/**
+ * Filters models to a `(provider, tool)` pair, falling back to all tools of `provider`.
+ * @param {PanelModel[]|null|undefined} models
+ * @param {string|undefined} provider
+ * @param {string} [tool]
+ * @returns {PanelModel[]}
+ */
 function scopedModels(models, provider, tool = '') {
   const allProv = (models || []).filter((m) => m.provider === provider);
   if (!tool) return allProv;
@@ -222,7 +332,13 @@ function scopedModels(models, provider, tool = '') {
   return byTool.length ? byTool : allProv;
 }
 
-/** The models of a provider (optionally scoped to one tool), each with its key and name. */
+/**
+ * The models of a provider (optionally scoped to one tool), each with its key and name.
+ * @param {PanelModel[]|null|undefined} models
+ * @param {string|undefined} provider
+ * @param {string} [tool]
+ * @returns {NamedModel[]}
+ */
 function modelsOf(models, provider, tool = '') {
   const mine = scopedModels(models, provider, tool);
   const tools = new Set(mine.map((m) => m.tool));
@@ -234,6 +350,14 @@ function modelsOf(models, provider, tool = '') {
 /**
  * The model a level shows: the one the owner's stored choice names for it, else
  * the one arbitration gives now (`current`), else the first serving it.
+ */
+/**
+ * @param {NamedModel[]} at
+ * @param {LevelChoice[]|null|undefined} choices
+ * @param {string|undefined} provider
+ * @param {string|undefined} tool
+ * @param {number} rank
+ * @returns {NamedModel|undefined}
  */
 function shownAt(at, choices, provider, tool, rank) {
   const ch = choiceAt(choices, provider, tool, rank);
@@ -250,9 +374,17 @@ function shownAt(at, choices, provider, tool, rank) {
  * the levels it does not serve (`{rank, label, own}`); `options`, the models to choose from
  * (`{key, name}`), those serving a level first; `others`, how many run only when named.
  */
+/**
+ * @param {PanelModel[]|null|undefined} models
+ * @param {string} provider
+ * @param {string} [tool]
+ * @param {LevelChoice[]|null|undefined} [choices]
+ */
 export function levelRows(models, provider, tool = '', choices = []) {
   const mine = modelsOf(models, provider, tool);
+  /** @type {{rank: number, label: string, current: string, name: string, own: boolean}[]} */
   const rows = [];
+  /** @type {{rank: number, label: string, own: boolean}[]} */
   const missing = [];
   for (const { rank, label } of COGNITIVE_TIERS) {
     const at = mine.filter((m) => servesLevel(m, rank));
@@ -261,6 +393,7 @@ export function levelRows(models, provider, tool = '', choices = []) {
     if (shown) rows.push({ rank, label, current: shown.key, name: shown.name, own });
     else missing.push({ rank, label, own });
   }
+  /** @param {{key: string, name: string}} o @returns {{key: string, name: string}} */
   const option = ({ key, name }) => ({ key, name });
   return {
     rows,
@@ -276,6 +409,14 @@ export function levelRows(models, provider, tool = '', choices = []) {
  * '' for no model. One item per (tool, provider, level): the chosen model stays available
  * at its other levels — only this level is set.
  */
+/**
+ * @param {PanelModel[]|null|undefined} models
+ * @param {string} provider
+ * @param {number} rank
+ * @param {string} key
+ * @param {string} [tool]
+ * @returns {Array.<{tool: string, provider: string, rank: number, model_id: string}>}
+ */
 export function chooseModel(models, provider, rank, key, tool = '') {
   const mine = scopedModels(models, provider, tool);
   const chosen = key ? mine.find((m) => keyOf(m) === key) : null;
@@ -286,6 +427,13 @@ export function chooseModel(models, provider, rank, key, tool = '') {
 }
 
 /** The PUT items restoring Odea's default for one level of a subscription (model_id null). */
+/**
+ * @param {PanelModel[]|null|undefined} models
+ * @param {string} provider
+ * @param {number} rank
+ * @param {string} [tool]
+ * @returns {Array.<{tool: string, provider: string, rank: number, model_id: null}>}
+ */
 export function restoreLevel(models, provider, rank, tool = '') {
   const mine = scopedModels(models, provider, tool);
   const tools = [...new Set(mine.map((m) => m.tool).filter(Boolean))];
@@ -301,7 +449,13 @@ export function restoreLevel(models, provider, rank, tool = '') {
  * automatic arbitration). Each cell holds the model + effective effort provided at that
  * level, or an em dash (`—`) when none is assigned.
  */
+/**
+ * @param {SubscriptionAccount[]|null|undefined} accounts
+ * @param {PanelModel[]|null|undefined} models
+ * @param {LevelChoice[]|null|undefined} [choices]
+ */
 export function levelMatrix(accounts, models, choices = []) {
+  /** @type {SubscriptionAccount[]} */
   const all = Array.isArray(accounts) ? accounts.filter(Boolean) : [];
   if (!all.length) return { columns: [], rows: [] };
   const columns = all.map((c) => {
@@ -315,12 +469,13 @@ export function levelMatrix(accounts, models, choices = []) {
       tool,
       label,
       displayLabel: subscriptionToolPair(label, tool),
-      cardId: subscriptionCardId(c.id),
+      cardId: subscriptionCardId(String(c.id)),
       suspended,
       manualOnly,
       inactive: suspended || manualOnly,
     };
   });
+  /** @type {Map<string, NamedModel[]>} */
   const byScope = new Map();
   for (const col of columns) {
     const k = `${col.provider}|${col.tool}`;

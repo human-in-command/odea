@@ -18,7 +18,7 @@
 
 /**
  * A session row of the Sessions view.
- * @typedef {import('../../../tests/front/types/api.js').UISessionRow} UISessionRow
+ * @typedef {import('./session-row-pure.js').SessionLine} SessionLine
  */
 
 /**
@@ -31,7 +31,7 @@
  * @property {{name?: string}|null} [previous]
  * @property {{state?: string}|null} [feedback]
  * @property {string} [end_mode]
- * @property {string} [reason]
+ * @property {string|null} [reason]
  * @property {string|null} [seen_at]
  * @property {string} [trigger_kind]
  * @property {string} [trigger]
@@ -89,7 +89,7 @@ function normalizeAbandonReason(reason) {
 function isActive(r) { return r && ACTIVE_ONES.includes(r.state) ? r : null; }
 
 /** Handed off and marked: held outside Odea, it is still open. */
-/** @param {HandoffRef|null|undefined} r @returns {boolean} */
+/** @param {HandoffRef|null|undefined} r @returns {r is HandoffRef} */
 function marked(r) { return !!(r && r.state === 'done'); }
 
 /**
@@ -97,15 +97,16 @@ function marked(r) { return !!(r && r.state === 'done'); }
  * handoff or once handed off.
  */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {{label: string, desactive: boolean, aide: string}|null}
  */
 export function handoffItem(s) {
   if (!s || s.ended_at) return null;
   const r = s.handoff;
-  if (isActive(r)) {
+  const active = isActive(r);
+  if (active) {
     return { label: tp('rl.in_progress'), desactive: true,
-      aide: tp(r.state === 'handoff_note' ? 'rl.in_progress_tip' : 'rl.declared_tip') };
+      aide: tp(active.state === 'handoff_note' ? 'rl.in_progress_tip' : 'rl.declared_tip') };
   }
   if (marked(r)) {
     return { label: tp('rl.done'), desactive: true,
@@ -116,7 +117,7 @@ export function handoffItem(s) {
 
 /** "Read the handoff": only once deposited. */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {{label: string, desactive: boolean, aide: string}|null}
  */
 export function handoffNoteItem(s) {
@@ -173,7 +174,7 @@ export function handoffTag(r) {
 
 /** The session is the successor of another: "successor of X". */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {string|null}
  */
 export function successorOf(s) {
@@ -186,7 +187,7 @@ export function successorOf(s) {
  * `choix` (`{outilNom, modele, effort}`) updates the sentence live.
  */
 /**
- * @param {UISessionRow} s
+ * @param {SessionLine} s
  * @param {{outilNom?: string, modele?: string, effort?: string}|null} [choice]
  * @returns {string}
  */
@@ -240,7 +241,7 @@ function offerRepoMatches(entry, repoNorm) {
  */
 /**
  * @param {SpawnOffer[]|null|undefined} offers
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {SpawnOffer[]}
  */
 export function sessionHandoffOffers(offers, s) {
@@ -310,7 +311,7 @@ export function abandonLine(r) {
 /** "For You": the line date (the abandonment, or the handoff done). */
 /**
  * @param {AbandonedHandoff} r
- * @returns {string|null}
+ * @returns {string|null|undefined}
  */
 export function handoffDate(r) { return r.state === 'done' ? r.done_at : r.abandoned_at; }
 
@@ -331,13 +332,14 @@ export const HANDOFF_BATCH_MAX = 10;
  * computation as the ⋯ menu action).
  */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {string|null}
  */
 export function noHandoffCause(s) {
   if (!s || s.ended_at) return tp('rl.ended');
   const it = handoffItem(s);
-  if (!it.desactive) return null;
+  // `handoffItem` is null only for an ended or unknown session, both excluded above.
+  if (!it || !it.desactive) return null;
   return isActive(s.handoff) ? tp('rl.in_progress_short') : tp('rl.done_lower');
 }
 
@@ -346,9 +348,9 @@ export function noHandoffCause(s) {
  * libelle, titre}`. Beyond `max` handoff-able ones, the button says so and disables itself.
  */
 /**
- * @param {UISessionRow[]|null} chosenOnes
+ * @param {SessionLine[]|null} chosenOnes
  * @param {number} [max]
- * @returns {{parties: UISessionRow[], exclues: Array.<{s: UISessionRow, raison: string}>, trop: boolean, desactive: boolean, libelle: string, titre: string}}
+ * @returns {{parties: SessionLine[], exclues: Array.<{s: SessionLine, raison: string}>, tooMany: boolean, desactive: boolean, libelle: string, titre: string}}
  */
 export function handoffBatch(chosenOnes, max = HANDOFF_BATCH_MAX) {
   const parts = []; const excludedOnes = [];
@@ -358,7 +360,7 @@ export function handoffBatch(chosenOnes, max = HANDOFF_BATCH_MAX) {
   }
   const tooMany = parts.length > max;
   return {
-    parties: parts, exclues: excludedOnes, trop: tooMany, desactive: !parts.length || tooMany,
+    parties: parts, exclues: excludedOnes, tooMany, desactive: !parts.length || tooMany,
     libelle: tooMany ? tp('rl.lot_too_many', { max, n: parts.length }) : tp('rl.lot_label'),
     titre: tooMany ? tp('rl.lot_too_many_tip', { max, n: parts.length - max })
       : !parts.length ? tp('rl.lot_none_tip')
@@ -377,7 +379,7 @@ export function batchHandoffEffect(n) {
  * one comes from `end`, like `handoffEffect`.
  */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {string}
  */
 export function shortHandoffEffect(s) {

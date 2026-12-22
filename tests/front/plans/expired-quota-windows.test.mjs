@@ -31,14 +31,14 @@ test('isQuotaWindowReset detects elapsed resets only', () => {
 });
 
 test('shownWindows drops elapsed-reset windows when now is given', () => {
-  const { qs, montrees } = shownWindows([account], NOW);
-  assert.equal(qs.includes(expiredWeek), false);
-  assert.equal(montrees.includes(expiredWeek), false);
-  assert.ok(qs.includes(activeWeek));
-  assert.ok(qs.includes(noResetDay));
+  const { quotas, shown } = shownWindows([account], NOW);
+  assert.equal(quotas.includes(expiredWeek), false);
+  assert.equal(shown.includes(expiredWeek), false);
+  assert.ok(quotas.includes(activeWeek));
+  assert.ok(quotas.includes(noResetDay));
   // Backward compatibility: without now, every window is kept.
   const legacy = shownWindows([account]);
-  assert.ok(legacy.qs.includes(expiredWeek));
+  assert.ok(legacy.quotas.includes(expiredWeek));
 });
 
 test('levelTier returns stale for an elapsed-reset window', () => {

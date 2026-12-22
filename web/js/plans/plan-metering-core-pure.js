@@ -11,7 +11,7 @@
 /**
  * Quota/account row shapes as served by /api/v3/ui/quotas.
  * @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow
- * @typedef {import('../../../tests/front/types/api.js').QuotaAccount} QuotaAccount
+ * @typedef {import('./account-quota-pure.js').SubscriptionAccount} QuotaAccount
  * @typedef {import('../../../tests/front/types/api.js').QuotaReadCode} QuotaReadCode
  */
 
@@ -25,8 +25,10 @@ const FEN_ORDER = ['5h', 'week'];
 export const SCOPE_ORDER = ['', 'gemini', 'claude-gpt', 'fable', 'opus', 'sonnet'];
 export const DEFAULT_DAILY_REQUEST_LIMIT = 1000;
 
+/** @type {Record<string, number>} */
 const WINDOW_LENGTH_RANK = { '5h': 1, jour: 2, day: 2, week: 3, semaine: 3, cycle: 4, month: 4 };
 
+/** @type {Record<string, string>} */
 const SCOPE_KEY = {
   '': 'machines.scope_all',
   fable: 'machines.scope_fable',
@@ -35,6 +37,7 @@ const SCOPE_KEY = {
   opus: 'machines.scope_opus',
   sonnet: 'machines.scope_sonnet',
 };
+/** @type {Record<string, string>} */
 const SCOPE_SHORT_KEY = {
   gemini: 'forfaits.scope_gemini_short',
   'claude-gpt': 'forfaits.scope_claude_gpt_short',
@@ -65,11 +68,13 @@ export function scopeLabel(scope, { short = false } = {}) {
 }
 
 /** Canonical sort rank of a normalized quota scope. */
+/** @param {string} scope @returns {number} */
 export function scopeRank(scope) {
   const i = SCOPE_ORDER.indexOf(scope);
   return i >= 0 ? i : SCOPE_ORDER.length;
 }
 
+/** @param {string} win @returns {number} */
 function windowRank(win) {
   const i = FEN_ORDER.indexOf(win);
   return i >= 0 ? i : FEN_ORDER.length;
@@ -138,7 +143,7 @@ export function accountCause(c, stale = false) {
     if (code) return code;
     if (ql.reason) return 'read_failed';
   }
-  const hasError = (p) => !!(p && (normalizeQuotaReadCode(p.error_code) || p.error));
+  const hasError = (/** @type {{error_code?: string|null, error?: string|null}} */ p) => !!(p && (normalizeQuotaReadCode(p.error_code) || p.error));
   const machines = (c.machines || []).filter((p) => (stale ? hasError(p) : true));
   if (!machines.length || !machines.every(hasError)) return null;
   const recent = machines.reduce((a, b) =>
@@ -185,7 +190,7 @@ export function quotaPercent(q) {
  */
 /** @param {QuotaWindow|null} q @param {number} [defaultLimit] @returns {{used: number, limit: number}|null} */
 export function quotaRequestCount(q, defaultLimit = DEFAULT_DAILY_REQUEST_LIMIT) {
-  if (!isRequestQuota(q)) return null;
+  if (!q || !isRequestQuota(q)) return null;
   const explicitLimit = q.limit != null && Number.isFinite(Number(q.limit)) && Number(q.limit) > 0
     ? Number(q.limit) : null;
   const w = String(q.window || '').trim().toLowerCase();
@@ -296,24 +301,24 @@ export function isQuotaWindowReset(q, nowMs) {
  * A vanished window (GONE_S) is dropped; a measure failing entirely keeps its gauges.
  * With `nowMs`, a window whose reset already elapsed is dropped (stale 100% pin).
  */
-/** @param {QuotaAccount[]} cs @param {number|null} [nowMs] @returns {{qs: QuotaWindow[], montrees: QuotaWindow[], groupes: {scope: string, quotas: QuotaWindow[]}[], fraiche: QuotaWindow|null}} */
+/** @param {QuotaAccount[]} cs @param {number|null} [nowMs] @returns {{quotas: QuotaWindow[], shown: QuotaWindow[], groups: {scope: string, quotas: QuotaWindow[]}[], fresh: QuotaWindow|null}} */
 export function shownWindows(cs, nowMs = null) {
   const allOnes = measureLast(cs);
   const tMax = Math.max(...allOnes.map((q) => parseIsoTime(q.measured_at) ?? -Infinity));
-  const qs = allOnes.filter((q) => {
+  const quotas = allOnes.filter((q) => {
     if (nowMs != null && isQuotaWindowReset(q, nowMs)) return false;
     const t = parseIsoTime(q.measured_at);
     return t == null || (tMax - t) / 1000 <= GONE_S;
   });
-  if (!qs.length) return { qs, montrees: [], groupes: [], fraiche: null };
-  const groups = groupByScope(qs).map(({ scope, quotas }) => {
+  if (!quotas.length) return { quotas, shown: [], groups: [], fresh: null };
+  const groups = groupByScope(quotas).map(({ scope, quotas }) => {
     const main = quotas.filter((q) => FEN_ORDER.includes(q.window));
     return { scope, quotas: main.length ? main : [quotas[0]] };
   });
   const shown = groups.flatMap((g) => g.quotas);
   const fresh = shown.reduce((a, b) =>
     String(b.measured_at || '') > String(a.measured_at || '') ? b : a);
-  return { qs, montrees: shown, groupes: groups, fraiche: fresh };
+  return { quotas, shown, groups, fresh };
 }
 
 /**
@@ -322,14 +327,14 @@ export function shownWindows(cs, nowMs = null) {
  */
 /** @param {QuotaAccount[]} cs @param {number|null} [nowMs] @returns {string} */
 export function mainScope(cs, nowMs = null) {
-  const { groupes } = shownWindows(cs, nowMs);
-  if (!groupes.length) return '';
+  const { groups } = shownWindows(cs, nowMs);
+  if (!groups.length) return '';
   const explicit = (cs || []).map((c) => c && c.primary_scope).find((s) => s != null && String(s).trim() !== '');
   if (explicit != null) {
     const norm = normalizeScope(explicit);
-    if (groupes.some((g) => normalizeScope(g.scope) === norm)) return norm;
+    if (groups.some((g) => normalizeScope(g.scope) === norm)) return norm;
   }
-  return groupes[0].scope;
+  return groups[0].scope;
 }
 
 /** Codes that say there is no quota to read, not that reading it broke (#518). */
@@ -347,10 +352,10 @@ export function isNoRecentRateLimit(code) {
  * Codex "no recent session" code (#518): nothing failed, the figure is the last one
  * observed, rendered neutral, never as a fresh reading.
  */
-/** @param {QuotaAccount[]} cs @param {number} now @returns {{ageS: number|null, perimee: boolean, causeCode: QuotaReadCode|null, cause: string|null, causeDetail: string|null, quotaUnreadable: boolean, degrade: boolean, lastObserved: boolean}} */
+/** @param {QuotaAccount[]} cs @param {number} now @returns {{ageS: number|null, stale: boolean, causeCode: QuotaReadCode|null, cause: string|null, causeDetail: string|null, quotaUnreadable: boolean, degrade: boolean, lastObserved: boolean}} */
 export function blockState(cs, now) {
-  const { fraiche: fresh } = shownWindows(cs, now);
-  if (!fresh) return { ageS: null, perimee: false, causeCode: null, cause: null, causeDetail: null, quotaUnreadable: false, degrade: false, lastObserved: false };
+  const { fresh } = shownWindows(cs, now);
+  if (!fresh) return { ageS: null, stale: false, causeCode: null, cause: null, causeDetail: null, quotaUnreadable: false, degrade: false, lastObserved: false };
   const t = parseIsoTime(fresh.measured_at);
   const ageS = t == null ? null : (now - t) / 1000;
   const stale = ageS != null && ageS > STALE_S;
@@ -365,7 +370,7 @@ export function blockState(cs, now) {
   // popover and the Subscriptions badge say so neutrally (#518).
   const cause = noRecent ? null : shortCause(causeCode);
   const causeDetail = noRecent ? null : (causeCode ? localizeCause(causeCode) : null);
-  return { ageS, perimee: stale, causeCode, cause, causeDetail, quotaUnreadable,
+  return { ageS, stale, causeCode, cause, causeDetail, quotaUnreadable,
     degrade: stale || (!noRecent && (cause != null || causeDetail != null)),
     lastObserved: noRecent };
 }

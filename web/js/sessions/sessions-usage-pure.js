@@ -15,18 +15,18 @@
 
 /**
  * Session row shapes as served by /api/v3/ui/sessions.
- * @typedef {import('../../../tests/front/types/api.js').UISessionRow} UISessionRow
+ * @typedef {import('./session-row-pure.js').SessionLine} SessionLine
  * @typedef {import('../../../tests/front/types/api.js').BillingTier} BillingTier
  */
 
 import { tp } from '../i18n/i18n-pure.js';
 
 /** The provider/account a session runs on: its account label first, else its provider. */
-/** @param {UISessionRow|null|undefined} s @returns {string} */
+/** @param {SessionLine|null|undefined} s @returns {string} */
 export function sessionAccountKey(s) { return (s && (s.account_label || s.provider)) || ''; }
 
 /** Total cumulative tokens of a session (`usage.tokens`, else the sum of its counters); null when unmeasured. */
-/** @param {UISessionRow|null|undefined} s @returns {number|null} */
+/** @param {SessionLine|null|undefined} s @returns {number|null} */
 export function sessionUsageTokens(s) {
   const u = s && s.usage;
   if (!u) return null;
@@ -39,7 +39,7 @@ export function sessionUsageTokens(s) {
  * model catalog and read from `usage.estimated_cost_usd` (`0` for free accounts, `null`
  * when unmeasured, local, or unpriced).
  */
-/** @param {UISessionRow|null|undefined} s @returns {number|null} */
+/** @param {SessionLine|null|undefined} s @returns {number|null} */
 export function sessionEstimatedCost(s) {
   const u = s && s.usage;
   if (!u) return null;
@@ -65,14 +65,14 @@ export function usageCostText(c) {
 }
 
 /** The "Volume / cost" cell of a session ("12.4 M · ~$4.20", the volume alone, or null). */
-/** @param {UISessionRow|null|undefined} s @returns {string|null} */
+/** @param {SessionLine|null|undefined} s @returns {string|null} */
 export function sessionUsageText(s) {
   return [usageTokensText(sessionUsageTokens(s)), usageCostText(sessionEstimatedCost(s))]
     .filter(Boolean).join(' · ') || null;
 }
 
 /** The tooltip of that cell: every counter in plain words, with the "estimated API equivalent" mention. */
-/** @param {UISessionRow|null|undefined} s @returns {string|null} */
+/** @param {SessionLine|null|undefined} s @returns {string|null} */
 export function sessionUsageTitle(s) {
   const u = s && s.usage;
   if (!u) return null;
@@ -92,7 +92,7 @@ export const SESSION_PERIODS = [['24h', 'ss.period_24h'], ['7d', 'ss.period_7d']
  * filtering on "7 d" keeps it; one older than 30 days holds none (the bar with nothing
  * checked already shows everything).
  */
-/** @param {UISessionRow|null|undefined} s @param {number} nowMs @returns {string[]} */
+/** @param {SessionLine|null|undefined} s @param {number} nowMs @returns {string[]} */
 export function sessionPeriods(s, nowMs) {
   const at = Date.parse((s && (s.ended_at || s.last_seen_at || s.started_at)) || '');
   if (!Number.isFinite(at)) return [];

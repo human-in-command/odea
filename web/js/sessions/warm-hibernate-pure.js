@@ -13,6 +13,18 @@
 // @ts-check
 
 /** @typedef {import('../../../tests/front/types/api.js').WarmHibernateSettings} WarmHibernateSettings */
+/** @typedef {NonNullable<WarmHibernateSettings>} WarmHibernateRecord */
+/** @typedef {import('./session-row-pure.js').SessionMetrics} SessionMetrics */
+
+/**
+ * The fields the hibernation tests read of a session or a thread participant.
+ * @typedef {{hibernated?: boolean, state?: string, handoff?: {state?: string}|null}} HibernationProbe
+ */
+
+/**
+ * The validated warm hibernation settings, as the server takes them (`PUT` diff or full).
+ * @typedef {{warm_hibernate_idle_minutes: number, warm_hibernate_context_min: number, warm_hibernate_fallback_requests?: number, warm_hibernate_fallback_tokens?: number}} WarmHibernatePayload
+ */
 
 import { tp } from '../i18n/i18n-pure.js';
 
@@ -24,18 +36,21 @@ export const WARM_HIBERNATE_BOUNDS = Object.freeze({
 });
 
 /**
- * True iff a session or thread participant represents a hibernated handoff
- * (process stopped, waiting for the next message or scheduled wake-up).
- */
-/** @param {object|null} s @returns {boolean} */
-/**
  * Whether a sleeping session shows its hibernation badge: not when it will not answer for
  * now — a subscription that cannot serve it is the fact to show then (#895).
+ * @param {HibernationProbe|null|undefined} s
+ * @returns {boolean}
  */
 export function showsHibernatedBadge(s) {
   return isHibernatedSession(s) && !(s && s.state === 'will_not_answer');
 }
 
+/**
+ * True iff a session or thread participant represents a hibernated handoff
+ * (process stopped, waiting for the next message or scheduled wake-up).
+ * @param {HibernationProbe|null|undefined} s
+ * @returns {boolean}
+ */
 export function isHibernatedSession(s) {
   if (!s || typeof s !== 'object') return false;
   if (s.hibernated === true) return true;
@@ -47,8 +62,9 @@ export function isHibernatedSession(s) {
  * no live context: its process is stopped, and the figure it kept from before the sleep
  * (high, since it went to sleep for that) would show it nearly full. It is drawn like a
  * session without a measure (#1039).
+ * @param {(HibernationProbe & {metrics?: SessionMetrics|null})|null|undefined} s
+ * @returns {SessionMetrics|null}
  */
-/** @param {any} s @returns {any|null} */
 export function liveContextMetrics(s) {
   if (!s || typeof s !== 'object') return null;
   if (isHibernatedSession(s) || s.state === 'hibernated') return null;
@@ -58,12 +74,14 @@ export function liveContextMetrics(s) {
 /**
  * Partitions sessions into `{ open, hibernated, ended }` with strict ground truth:
  * a hibernated session is NEVER placed in `open`, even if `ended_at` is absent.
+ * @template {HibernationProbe & {ended_at?: string|null}} T
+ * @param {T[]|null|undefined} sessions
+ * @returns {{open: T[], hibernated: T[], ended: T[]}}
  */
-/** @param {object[]|null} sessions @returns {{open: object[], hibernated: object[], ended: object[]}} */
 export function splitSessionTabs(sessions) {
-  const open = [];
-  const hibernated = [];
-  const ended = [];
+  /** @type {T[]} */ const open = [];
+  /** @type {T[]} */ const hibernated = [];
+  /** @type {T[]} */ const ended = [];
   for (const s of sessions || []) {
     if (!s) continue;
     if (isHibernatedSession(s)) hibernated.push(s);
@@ -73,11 +91,13 @@ export function splitSessionTabs(sessions) {
   return { open, hibernated, ended };
 }
 
+/** @param {unknown} v @param {number} fallback @returns {number} */
 function positiveIntOr(v, fallback) {
   const n = Number(v);
   return Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
+/** @param {unknown} v @returns {number|null} */
 function nullablePositiveInt(v) {
   if (v == null || v === '') return null;
   const n = Number(v);
@@ -90,7 +110,8 @@ function nullablePositiveInt(v) {
  */
 /** @param {WarmHibernateSettings|null} setting @returns {{enabled: boolean, idleMinutes: number, contextMin: number, fallbackRequests: number|null, fallbackTokens: number|null, effectiveFallbackRequests: number, effectiveFallbackTokens: number}} */
 export function warmHibernateState(setting) {
-  const r = setting || /** @type {Partial<WarmHibernateSettings>} */ ({});
+  /** @type {Partial<WarmHibernateRecord>} */
+  const r = setting || {};
   const idleMinutes = positiveIntOr(r.warm_hibernate_idle_minutes, WARM_HIBERNATE_BOUNDS.idleMinutes.default);
   const contextMin = positiveIntOr(r.warm_hibernate_context_min, WARM_HIBERNATE_BOUNDS.contextMin.default);
   const fallbackRequests = nullablePositiveInt(r.warm_hibernate_fallback_requests);
@@ -106,6 +127,7 @@ export function warmHibernateState(setting) {
   };
 }
 
+/** @param {unknown} raw @returns {number|null} */
 function parseStrictInt(raw) {
   if (typeof raw === 'number') return Number.isInteger(raw) ? raw : null;
   const s = String(raw ?? '').trim().replace(/[\s\u00a0\u202f_]/g, '');
@@ -114,10 +136,12 @@ function parseStrictInt(raw) {
   return Number.isSafeInteger(n) ? n : null;
 }
 
+/** @param {unknown} raw @returns {boolean} */
 function isBlank(raw) {
   return raw == null || String(raw).trim() === '';
 }
 
+/** @param {number} n @returns {string} */
 function formatNum(n) {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
 }
@@ -129,7 +153,7 @@ function formatNum(n) {
  *
  * Returns `{ ok: true, payload }` or `{ ok: false, field, error }`.
  */
-/** @param {{idleMinutes?: string|number, contextMin?: string|number, fallbackRequests?: string|number|null, fallbackTokens?: string|number|null}} [draft] @returns {{ok: true, payload: object}|{ok: false, field: string, error: string}} */
+/** @param {{idleMinutes?: string|number, contextMin?: string|number, fallbackRequests?: string|number|null, fallbackTokens?: string|number|null}} [draft] @returns {{ok: true, payload: WarmHibernatePayload}|{ok: false, field: string, error: string}} */
 export function validateWarmHibernateForm(draft = {}) {
   const b = WARM_HIBERNATE_BOUNDS;
   const idle = parseStrictInt(draft.idleMinutes);
@@ -156,6 +180,7 @@ export function validateWarmHibernateForm(draft = {}) {
     };
   }
 
+  /** @type {WarmHibernatePayload} */
   const payload = {
     warm_hibernate_idle_minutes: idle,
     warm_hibernate_context_min: ctx,
@@ -204,10 +229,11 @@ export function validateWarmHibernateForm(draft = {}) {
  * Computes the minimal PUT payload containing only fields that differ from the
  * current server state, or null when nothing changed.
  */
-/** @param {WarmHibernateSettings|null} currentSetting @param {object|null} validatedPayload @returns {object|null} */
+/** @param {WarmHibernateSettings|null} currentSetting @param {WarmHibernatePayload|null|undefined} validatedPayload @returns {Partial<WarmHibernatePayload>|null} */
 export function warmHibernatePayloadDiff(currentSetting, validatedPayload) {
   if (!validatedPayload) return null;
   const cur = warmHibernateState(currentSetting);
+  /** @type {Partial<WarmHibernatePayload>} */
   const diff = {};
   if (validatedPayload.warm_hibernate_idle_minutes !== cur.idleMinutes) {
     diff.warm_hibernate_idle_minutes = validatedPayload.warm_hibernate_idle_minutes;
@@ -234,7 +260,7 @@ export function warmHibernatePayloadDiff(currentSetting, validatedPayload) {
  * Badge descriptor for a hibernated session or participant, or null when not
  * hibernated.
  */
-/** @param {object|null} s @returns {{text: string, tip: string, wakeNote: string}|null} */
+/** @param {HibernationProbe|null|undefined} s @returns {{text: string, tip: string, wakeNote: string}|null} */
 export function hibernatedBadge(s) {
   if (!isHibernatedSession(s)) return null;
   return {

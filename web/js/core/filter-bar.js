@@ -109,6 +109,9 @@ export function choiceChips(list, current, choose, label) {
  * something to lift, beyond the filters, `weight(row)` what
  * orders the options, `figure(option)` the number shown beside each.
  */
+/**
+ * @param {{onChange: (state: import('./filter-bar-pure.js').FilterState) => void, onFind?: ((query: string) => void) | null, onClear?: (() => void) | null, gathered?: boolean}} opts
+ */
 export function createFilterBar({ onChange, onFind = null, onClear = null, gathered = false }) {
   // The field is never redrawn: a redraw would cut an accent being composed.
   const find = onFind ? h('input', { class: 'fb-find', type: 'search', spellcheck: 'false', dataset: { pollFree: '' },

@@ -123,64 +123,11 @@ export interface UISessionUsage {
   estimated_cost_usd?: number | null;
 }
 
-/** Live context gauge of a session, when a measure reached it. */
-export interface UISessionMetrics {
-  context_used: number | null;
-  context_max: number | null;
-  context_nature: string;
-  nature?: string | null;
-  percent?: number | null;
-  value_stale?: boolean;
-  in_turn: boolean | null;
-  state: string;
-  reason: string;
-}
+/** Live context gauge of a session: the generated metrics view, not a copy of it. */
+export type UISessionMetrics = import('./api.generated.js').Apiv3SessionMetricsView;
 
-/** One live session row of GET /api/v3/ui/sessions. */
-export interface UISessionRow {
-  id: number;
-  code: string;
-  role: string | null;
-  machine: string;
-  repo: string | null;
-  tool: string;
-  model: string | null;
-  billing_tier: BillingTier | null;
-  provider: string | null;
-  account_label: string | null;
-  usage: UISessionUsage | null;
-  metrics: UISessionMetrics | null;
-  started_at: string;
-  last_seen_at: string;
-  ended_at: string | null;
-  end_reason: string | null;
-  /** Whether the session's machine reported a working folder. */
-  has_folder?: boolean;
-  /** The end policy of the session: how "end" behaves on it. */
-  end?: { mode: string; via?: string; reason_code?: string } | null;
-  /** The handoff in progress or done (buildUISessionHandoff). */
-  handoff?: {
-    id: number;
-    state: string;
-    has_note?: boolean;
-    trigger?: string;
-    reason?: string | null;
-    successor?: { name?: string } | null;
-    end_mode?: string;
-    seen_at?: string | null;
-    triggered_context?: number | null;
-    triggered_threshold?: number | null;
-    feedback?: { state?: string } | null;
-  } | null;
-  /** The predecessor this session took over. */
-  takeover_of?: { id: number; code?: string; name?: string, trigger?: string } | null;
-  handle?: string;
-  origin?: { agora: boolean } | null;
-  hot_effort?: boolean;
-  requested_end?: { id: number; state: string; requested_at: string } | null;
-  requested_effort?: { id: number; state: string; requested_at: string; level?: string } | null;
-  threads?: { open: Array<{ id: number; subject?: string | null; participating: boolean; by_session?: boolean }>; closed: unknown[] } | null;
-}
+/** One live session row of GET /api/v3/ui/sessions: the generated row, not a copy of it. */
+export type UISessionRow = import('./api.generated.js').SessionUiSessionItem;
 
 /*
  * The responses of GET /api/v3/ui/usage and GET /api/v3/ui/settings/auto-handoff come from

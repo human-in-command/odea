@@ -131,7 +131,7 @@ const compte429 = { quotas: [q('5h', 10, 45), q('week', 87, 45)],
   quota_readable: { state: 'yes', code: null, reason: null },
   machines: [{ error_code: 'rate_limited', error: '429', seen_at: il_y_a(1) }] };
 let e = blockState([compte429], NOW);
-egal('429 à 45 min : dégradé', [e.degrade, e.perimee, e.causeCode, e.cause, Math.round(e.ageS / 60)], [true, false, 'rate_limited', '429', 45]);
+egal('429 à 45 min : dégradé', [e.degrade, e.stale, e.causeCode, e.cause, Math.round(e.ageS / 60)], [true, false, 'rate_limited', '429', 45]);
 // xAI observed 100% refusal window + unmeasured structured code
 const xaiObserved100 = {
   quotas: [{ window: 'week', utilization: 100, reliability: 'observed', measured_at: il_y_a(4) }],
@@ -144,20 +144,20 @@ egal('xAI observé 100% avec code unmeasured : quotaUnreadable=true et libellé 
   [true, true, 'unmeasured', 'non mesuré']);
 const vieux = { ...compte429, quotas: [q('5h', 10, 70), q('week', 87, 70)] };
 e = blockState([vieux], NOW);
-egal('429 à 70 min : périmé + cause', [e.degrade, e.perimee, e.cause], [true, true, '429']);
+egal('429 à 70 min : périmé + cause', [e.degrade, e.stale, e.cause], [true, true, '429']);
 const sain = { quotas: [q('5h', 10, 4), q('week', 87, 4)], quota_readable: { state: 'yes' }, machines: [{ error: null, error_code: null }] };
 e = blockState([sain], NOW);
-egal('sain : rien à dire', [e.degrade, e.perimee, e.cause], [false, false, null]);
+egal('sain : rien à dire', [e.degrade, e.stale, e.cause], [false, false, null]);
 const perimeSansCause = { quotas: [q('5h', 10, 90)], quota_readable: { state: 'yes' }, machines: [] };
 e = blockState([perimeSansCause], NOW);
-egal('périmé sans cause : l\'âge seul', [e.degrade, e.perimee, e.cause], [true, true, null]);
+egal('périmé sans cause : l\'âge seul', [e.degrade, e.stale, e.cause], [true, true, null]);
 // observed: stale measurement; one machine got rate_limited, another only defers,
 // the third has an older auth_failed: most recent failing code ("429") stays.
 const differeApres429 = { quotas: [q('week', 70, 85)], quota_readable: { state: 'yes' },
   machines: [{ error_code: 'rate_limited', error: '429', seen_at: il_y_a(3) }, { error: null, error_code: null, seen_at: il_y_a(1) },
            { error_code: 'auth_failed', error: '401', seen_at: il_y_a(3000) }] };
 e = blockState([differeApres429], NOW);
-egal('périmé, un poste en 429, l\'autre diffère : 429', [e.perimee, e.causeCode, e.cause], [true, 'rate_limited', '429']);
+egal('périmé, un poste en 429, l\'autre diffère : 429', [e.stale, e.causeCode, e.cause], [true, 'rate_limited', '429']);
 e = blockState([{ ...differeApres429, quotas: [q('week', 70, 10)] }], NOW);
 egal('frais : un poste sans erreur mesure, pas de cause', [e.degrade, e.cause], [false, null]);
 // the cause of an account only applies if it carries the displayed measurement
@@ -172,12 +172,12 @@ const codexSansRecent = { quotas: [q('5h', 42, 45), q('week', 60, 45)],
   machines: [] };
 e = blockState([codexSansRecent], NOW);
 egal('codex sans session récente : neutre, étiquette lastObserved, pas de cause rouge',
-  [e.degrade, e.perimee, e.causeCode, e.cause, e.causeDetail, e.lastObserved, e.quotaUnreadable],
+  [e.degrade, e.stale, e.causeCode, e.cause, e.causeDetail, e.lastObserved, e.quotaUnreadable],
   [false, false, 'no_recent_rate_limit', null, null, true, true]);
 const codexPerime = { ...codexSansRecent, quotas: [q('5h', 42, 200), q('week', 60, 200)] };
 e = blockState([codexPerime], NOW);
 egal('codex sans session récente, mesure périmée : figure conservée en mode dégradé muet',
-  [e.degrade, e.perimee, e.cause, e.causeDetail, e.lastObserved],
+  [e.degrade, e.stale, e.cause, e.causeDetail, e.lastObserved],
   [true, true, null, null, true]);
 e = blockState([{ ...compte429, quota_readable: { state: 'no', code: 'rate_limited', reason: 'HTTP 429' } }], NOW);
 egal('une vraie panne de lecture reste rouge', [e.degrade, e.causeCode, e.cause, e.causeDetail != null, e.lastObserved],
@@ -336,7 +336,7 @@ const qs = (scope, window, utilization, min) => ({ scope, window, utilization, m
 const anthropic = [{ id: 1, quotas: [qs('fable', 'week', 35, 5), qs('', 'week', 74, 5)] }];
 const anthShown = shownWindows(anthropic);
 egal('Anthropic : deux groupes (tout l’abonnement puis Fable)',
-  anthShown.groupes.map((g) => g.scope), ['', 'fable']);
+  anthShown.groups.map((g) => g.scope), ['', 'fable']);
 egal('Anthropic : portée principale = portée vide', mainScope(anthropic, NOW), '');
 egal('Anthropic : fenêtre courte = week', shortWindow(anthropic, NOW), 'week');
 
@@ -346,7 +346,7 @@ const google = [{ id: 5, quotas: [
 ] }];
 const googShown = shownWindows(google);
 egal('Google : deux groupes ordonnés (gemini puis claude-gpt)',
-  googShown.groupes.map((g) => [g.scope, g.quotas.map((x) => x.window)]),
+  googShown.groups.map((g) => [g.scope, g.quotas.map((x) => x.window)]),
   [['gemini', ['5h', 'week']], ['claude-gpt', ['5h', 'week']]]);
 egal('Google : primary scope follows canonical order (gemini)', mainScope(google, NOW), 'gemini');
 const googleClaudeHot = [{ id: 5, quotas: [

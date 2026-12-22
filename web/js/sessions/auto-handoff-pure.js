@@ -18,7 +18,7 @@
 
 /**
  * A session row of the Sessions view, for its ⋯ menu and tags.
- * @typedef {import('../../../tests/front/types/api.js').UISessionRow} UISessionRow
+ * @typedef {import('./session-row-pure.js').SessionLine} SessionLine
  */
 
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -81,10 +81,11 @@ export function explanation(r) {
 
 /** The row tags (Sessions view): `[{texte, titre}]`. */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {Array.<{texte: string, titre: string}>}
  */
 export function tags(s) {
+  /** @type {Array.<{texte: string, titre: string}>} */
   const l = [];
   if (!s) return l;
   const r = s.handoff;

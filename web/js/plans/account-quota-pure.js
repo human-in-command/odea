@@ -7,23 +7,76 @@
  * @typedef {object} SubscriptionAccount
  * @property {number|null} [id]
  * @property {string} [provider]
- * @property {string} [provider_label]
- * @property {string} [label]
+ * @property {string|null} [provider_label]
+ * @property {string|null} [label]
  * @property {string} [type]
  * @property {string|null} [billing_tier]
  * @property {string|null} [billing_tier_override]
  * @property {string|null} [effective_billing_tier]
  * @property {string|null} [detected_billing_tier]
- * @property {string} [plan]
+ * @property {string|null} [plan]
  * @property {string|null} [preferred_tool]
  * @property {boolean} [suspended]
  * @property {boolean} [manual_only]
  * @property {boolean} [backup]
  * @property {boolean} [filling_known]
  * @property {boolean} [auto_pick]
- * @property {Array.<object>} [machines]
- * @property {Array.<object>} [installations]
- * @property {Array.<object>} [quotas]
+ * @property {string|null} [retry_at]
+ * @property {number|null} [retry_attempt]
+ * @property {number|null} [active_sessions]
+ * @property {string|null} [retry_reason]
+ * @property {string|null} [primary_scope]
+ * @property {import('../../../tests/front/types/api.js').QuotaReadable|null} [quota_readable]
+ * @property {UsageBucket|null} [usage_24h]
+ * @property {UsageBucket|null} [usage_7d]
+ * @property {number|null} [idle_sessions]
+ * @property {Array.<{tool_account_id?: number|null, max_slots?: number|null, available_slots?: number|null, status?: string|null, available?: boolean, warm?: boolean}>} [local_bindings]
+ * @property {Array.<import('../../../tests/front/types/api.js').QuotaMachine & {tools?: string[]|null}>} [machines]
+ * @property {Array.<{id?: number|null, tool?: string|null, tool_account_id?: number|null, accounts?: Array<{tool_account_id?: number|null, max_slots?: number|null, available_slots?: number|null, status?: string|null, available?: boolean, warm?: boolean}>}>} [installations]
+ * @property {Array.<import('../../../tests/front/types/api.js').QuotaWindow & {source?: string|null}>} [quotas]
+ */
+
+/**
+ * A usage telemetry bucket (`usage_24h` / `usage_7d`), summed over accounts.
+ * @typedef {object} UsageBucket
+ * @property {number|null} [tokens]
+ * @property {number|null} [input]
+ * @property {number|null} [output]
+ * @property {number|null} [cache_read]
+ * @property {number|null} [cache_write]
+ * @property {number|null} [requests]
+ * @property {number|null} [sessions]
+ * @property {number[]} [daily]
+ */
+
+/**
+ * A ribbon entry: one account, or a group of accounts under `cs`, with the local readiness
+ * fields of a local entry.
+ * @typedef {SubscriptionAccount & {
+ *   name: string,
+ *   cs?: SubscriptionAccount[],
+ *   local?: boolean,
+ *   localLabel?: string,
+ *   state?: string,
+ *   slotsMax?: number,
+ *   slotsCompact?: string,
+ *   usage24h?: UsageBucket|null,
+ *   retry?: {active?: boolean, label?: string, remainingMs?: number, duree?: string}|null,
+ *   bare?: boolean,
+ *   billingTier?: string,
+ *   tokens7d?: number,
+ *   bindingPct?: number|null,
+ *   localState?: string,
+ *   slotsUsed?: number,
+ *   summary?: string,
+ *   tip?: string,
+ *   unmeasured?: boolean,
+ *   unconnected?: boolean,
+ *   manualOnly?: boolean,
+ *   longPct?: number|null,
+ *   longState?: string,
+ *   longWindow?: import('../../../tests/front/types/api.js').QuotaWindow|null,
+ * }} RibbonEntry
  */
 
 import { providerName } from '../core/tools.js';
@@ -36,15 +89,20 @@ export const QUOTA_LEVEL_THRESHOLDS = Object.freeze({ orange: 70, darkOrange: 85
  */
 /** @param {unknown} value @returns {string} */
 export function stableSnapshot(value) {
+  /** @type {WeakSet<object>} */
   const seen = new WeakSet();
+  /** @param {unknown} v @returns {unknown} */
   function clean(v) {
     if (v === null || v === undefined) return null;
     if (typeof v !== 'object') return v;
     if (seen.has(v)) return '[Circular]';
     seen.add(v);
     if (Array.isArray(v)) return v.map(clean);
+    /** @type {Record<string, unknown>} */
     const out = {};
-    for (const k of Object.keys(v).sort()) out[k] = clean(v[k]);
+    // A JSON-like object: the keys are read as a record, whatever their values.
+    const record = /** @type {Record<string, unknown>} */ (v);
+    for (const k of Object.keys(record).sort()) out[k] = clean(record[k]);
     return out;
   }
   return JSON.stringify(clean(value));
@@ -84,9 +142,14 @@ export function isUnmeasuredConnected(csOrAccount) {
   return false;
 }
 
-/** Whether a quota row of this account comes from a real meter (not a refusal). */
+/**
+ * Whether a quota row of this account comes from a real meter (not a refusal).
+ * @param {SubscriptionAccount|null|undefined} account
+ * @returns {boolean}
+ */
 function accountHasMeter(account) {
-  const rows = Array.isArray(account && account.quotas) ? account.quotas : [];
+  /** @type {Array.<import('../../../tests/front/types/api.js').QuotaWindow & {source?: string|null}>} */
+  const rows = account && Array.isArray(account.quotas) ? account.quotas : [];
   return rows.some((q) => q && q.source !== 'out_of_credit');
 }
 
@@ -119,8 +182,10 @@ export function filterOrphanAccounts(accounts, { keepUnconnectedSiblings = false
   if (keepUnconnectedSiblings) return bound;
   // A ghost: nothing runs it (no machine, or a machine that could not authenticate) and
   // nothing ever measured it. A suspended row is the owner's mark, not a ghost.
+  /** @param {SubscriptionAccount} c @returns {boolean} */
   const ghost = (c) => !!c && c.suspended !== true && !isLocalAccount(c)
     && !isUnmeasuredConnected([c]) && !accountHasMeter(c);
+  /** @param {SubscriptionAccount} c @returns {boolean} */
   const living = (c) => !!c && c.suspended !== true && (isUnmeasuredConnected([c]) || accountHasMeter(c));
   const connectedProviders = new Set(bound.filter(living).map((c) => c.provider));
   if (!connectedProviders.size) return bound;
@@ -195,6 +260,7 @@ export const QUOTA_RELIABILITY_KEYS = Object.freeze({
  * @returns {{canScrollLeft: boolean, canScrollRight: boolean, overflows: boolean}}
  */
 export function ribbonOverflowState({ scrollLeft, scrollWidth, clientWidth } = {}) {
+  /** @param {unknown} v @returns {number} */
   const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
   const maxScroll = Math.max(0, num(scrollWidth) - num(clientWidth));
   const rawLeft = Number(scrollLeft);
@@ -232,7 +298,8 @@ function subscriptionGroup(account) {
   if (account.suspended === true) return 5;
   if (account.manual_only === true) return 4;
   if (account.backup === true) return 3;
-  return { local: 0, free: 1, paid: 2 }[subscriptionTier(account)];
+  const rank = /** @type {Record<string, number>} */ ({ local: 0, free: 1, paid: 2 });
+  return rank[subscriptionTier(account)] ?? 2;
 }
 
 /**
@@ -247,11 +314,13 @@ function subscriptionGroup(account) {
  */
 export function orderSubscriptionAccounts(accounts) {
   const all = Array.isArray(accounts) ? accounts : [];
+  /** @param {SubscriptionAccount|null|undefined} a @param {SubscriptionAccount|null|undefined} b @returns {number} */
   const byId = (a, b) => {
     if (a?.id == null && b?.id == null) return 0;
     if (a?.id == null) return 1;
     if (b?.id == null) return -1;
-    const [x, y] = [a.id, b.id];
+    /** @type {[number|string, number|string]} */
+    const [x, y] = [/** @type {number|string} */ (a.id), /** @type {number|string} */ (b.id)];
     if (typeof x === 'number' && typeof y === 'number') return x - y;
     return String(x).localeCompare(String(y));
   };

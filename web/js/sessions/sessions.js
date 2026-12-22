@@ -40,6 +40,30 @@ import { endLabel, setSessionPalette, setTints } from './sessions-shared.js';
 import { createSessionCards } from './sessions-cards.js';
 import { createSessionTables } from './sessions-tables.js';
 
+/** @typedef {import('./sessions-shared.js').SessionRow} SessionRow */
+/** @typedef {import('./session-actions-core.js').StripResult} StripResult */
+/** @typedef {import('./session-actions-core.js').TerminateLine} TerminateLine */
+/** A line of an outcome: a strip line carries no session id, a terminate or handoff row does. @param {unknown} r @returns {r is TerminateLine} */
+const isTerminateLine = (r) => !!r && typeof r === 'object' && 'session_id' in r;
+/** @typedef {import('./sessions-shared.js').ViewContext} ViewContext */
+/** @typedef {import('./sessions-shared.js').StripElement} StripElement */
+/** @typedef {import('./sessions-shared.js').SilentOnes} SilentOnes */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/sessions'>} SessionsReply */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Reply<'GET /api/v3/ui/overview'>} OverviewReply */
+/** @typedef {import('../core/core-pure.js').ReadOptions} ReadOptions */
+/** @typedef {import('../core/menu-pure.js').MenuItemSpec} MenuItemSpec */
+
+/**
+ * One read of the screen: the list (`data`), its rows by id, and when it was read.
+ * @typedef {{ at: number, data: SessionsReply, parId: Map<number, SessionRow> }} ScreenRead
+ */
+
+/**
+ * The page's zones, mounted once: the filter bar keeps its node, so that what is typed or
+ * opened there survives the rereads.
+ * @typedef {{ bar: ReturnType<typeof createFilterBar>, head: HTMLElement, sort: HTMLElement, alert: HTMLElement, body: HTMLElement, dock: HTMLElement, page: HTMLElement }} Zones
+ */
+
 const SORTS = [['activite', 'ss.sort_activity'], ['contexte', 'ss.sort_ctx'], ['tokens', 'ss.sort_tokens'], ['cost', 'ss.sort_cost']];
 const VIEWS = [['colonnes', 'ss.view_cols'], ['liste', 'ss.view_list']];
 // What there is to do with an open session, in the order of the columns ('': all of them).
@@ -55,26 +79,44 @@ const ENDED_PAGE = 50;
 let endedPage = 1;
 let openView = readStore(VIEW_STORE) === 'liste' ? 'liste' : 'colonnes';
 const SORT_MODES = new Set(SORTS.map(([id]) => id));
-let sortBy = SORT_MODES.has(readStore(SORT_STORE)) ? readStore(SORT_STORE) : 'activite';   // activity (server order), context, tokens or cost; remembered
+const storedSort = readStore(SORT_STORE);
+let sortBy = storedSort !== null && SORT_MODES.has(storedSort) ? storedSort : 'activite';   // activity (server order), context, tokens or cost; remembered
 /** @type {Record<string, string[]>} */
 let filters = {};              // the choices of the filter bar (filter-bar-pure.js)
 let search = '';               // the words typed in it
 let oneColumn = '';            // the only column shown ('': the three of them)
+/** @type {string | null} */
 let pathMachine = null;        // the machine the address last asked for
 let manyMachines = false;      // a card only says its machine when there are several
+/** @type {Set<number>} */
 const selected = new Set();    // checked ids (open ones only)
+/** @type {Set<string>} */
 const expanded = new Set();    // columns unfolded beyond columnMax()
 // End requested from the machine by this browser, until the server says it (`fin_demandee`)
 // at the reread following the action.
+/** @type {Set<number>} */
 const requested = new Set();
+/** @type {StripElement | null} */
 let stripEl = null;            // the open strip (kept from one reread to the next)
+/** @type {ScreenRead | null} */
 let last = null;               // the last read {data, parId}
+/** @type {OverviewReply | null} */
 let setView = null;            // the last successful GET /api/v3/ui/overview (heat, colors)
 // "Follow up the silent ones", from "For You": its button and panel survive screen rereads.
+/** @type {SilentOnes | null} */
 let silentOnes = null;
+/** @type {Set<string>} */
 let folded = readFolds(readStore(FOLDS_STORE));   // keys of the folded groups (machines)
 
+/**
+ * @param {string} key
+ * @returns {string | null}
+ */
 function readStore(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+/**
+ * @param {string} key
+ * @param {string} v
+ */
 function writeStore(key, v) {
   try { localStorage.setItem(key, v); } catch (e) { /* storage refused: in memory */ }
 }
@@ -82,6 +124,7 @@ function writeStore(key, v) {
 // phones and desktop do not lay the screen out the same; switching redraws it.
 try { window.matchMedia('(max-width: 640px)').addEventListener('change', () => render()); } catch (e) { /* old browser */ }
 
+/** @returns {HTMLElement | null} */
 function view() { return $('#view-sessions'); }
 // A filter change rereads the list: the server filters it.
 addEventListener('odea:context-filter', async () => {
@@ -96,6 +139,8 @@ addEventListener('odea:context-filter', async () => {
  * heartbeat, which does not redraw under an open menu.
  * `opts`: the options of `api` (`{delayMs}`, the timeout of a poll), carried by the 20 s
  * tick only.
+ * @param {boolean} full
+ * @param {ReadOptions} [opts]
  */
 export async function loadSessions(full, opts) {
   const el = view();
@@ -110,13 +155,15 @@ export async function loadSessions(full, opts) {
       repoColors(ov.value.window && ov.value.window.sessions),
     );
   }
+  /** @type {ScreenRead} */
   let r;
   if (rs.status === 'fulfilled') r = rs.value;
   else {
     const e = rs.reason;
     if (e && e.status === 401) return;
     if (!last && !missedTick(e)) { clear(el).appendChild(errorBox(e)); return; }
-    r = last;
+    // `last` is null only before any read: the code below then fails, as it always did
+    r = /** @type {ScreenRead} */ (last);
   }
   last = r;
   // A requested end leaves the list of "requested" once the session is no longer open; a
@@ -133,13 +180,14 @@ export async function loadSessions(full, opts) {
   showLinkedSession();
 }
 
-let linkedShown = '';  // the link already followed: its line is scrolled to only once
+/** the link already followed: its line is scrolled to only once */
+let linkedShown = '';
 
 /** A link to one session (`/sessions#s<id>`): its line is marked, and shown on arrival. */
 function showLinkedSession() {
   const m = /^#s(\d+)$/.exec(location.hash);
   if (!m) { linkedShown = ''; return; }
-  let line = $(`[data-id="${m[1]}"]`, view());
+  let line = $(`[data-id="${m[1]}"]`, view() || undefined);
   if (!line) {
     // It may be on the other tab, filtered out or under "+ N others": the first arrival
     // brings it out.
@@ -148,7 +196,7 @@ function showLinkedSession() {
     tab = isHibernatedSession(s) ? 'hibernees' : s.ended_at ? 'terminees' : 'ouvertes';
     for (const id of ['nettoyer', 'veille']) expanded.add(id);
     eraseFilters();
-    line = $(`[data-id="${m[1]}"]`, view());
+    line = $(`[data-id="${m[1]}"]`, view() || undefined);
     if (!line) return;
   }
   line.classList.add('ss-linked');
@@ -164,6 +212,8 @@ function showLinkedSession() {
  * outside Odea cannot be ended from here but can be handed off). Whether ending is possible
  * is the server's answer (`endEffect`), never `ended_at`: a session that is only asleep is
  * ended from here, one that has really finished is not.
+ * @param {SessionRow} s
+ * @returns {boolean}
  */
 function checkable(s) {
   if (requested.has(s.id)) return false;
@@ -173,12 +223,14 @@ function checkable(s) {
 /**
  * The end is already requested from its machine (said by the server, or by this browser
  * right after the action).
+ * @param {SessionRow} s
+ * @returns {boolean}
  */
 function endRequested(s) { return !!s.requested_end || requested.has(s.id); }
 
 /** The dimensions of the filter bar, for the tab shown. */
 function dims() {
-  const dimensions = sessionDims(tab === 'terminees', { tool: toolName, model: modelLabel, baseModel: (m) => baseModel(m), end: endLabel }, Date.now());
+  const dimensions = sessionDims(tab === 'terminees', { tool: toolName, model: modelLabel, baseModel: (/** @type {string} */ m) => baseModel(m), end: endLabel }, Date.now());
   return tab === 'hibernees' ? dimensions.filter((d) => d.key !== 'context' && d.key !== 'end') : dimensions;
 }
 
@@ -190,13 +242,19 @@ function followPath() {
   pathMachine = now;
 }
 
-/** The choices change: an address that named a machine no longer says what is shown. */
+/**
+ * The choices change: an address that named a machine no longer says what is shown.
+ * @param {SessionRow[]} rows
+ */
 function pruneTabFilters(rows) {
   filters = pruneFilters(rows, dims(), filters);
   const valid = new Set(dims().map((dimension) => dimension.key));
   for (const key of Object.keys(filters)) if (!valid.has(key)) filters = withValues(filters, key, []);
 }
 
+/**
+ * @param {Record<string, string[]>} next
+ */
 function choose(next) {
   filters = next;
   endedPage = 1;
@@ -213,13 +271,21 @@ function eraseFilters() {
   choose({});
 }
 
-/** Is the list narrowed by anything? */
+/**
+ * Is the list narrowed by anything?
+ * @returns {boolean}
+ */
 function narrowed() {
   return hasFilters(filters) || !!search.trim() || (tab === 'ouvertes' && !!oneColumn);
 }
 
+/**
+ * @param {string} text
+ * @returns {HTMLElement}
+ */
 function nothing(text) { return h('div', { class: 'ss-nothing', text }); }
 
+/** @type {ViewContext} */
 const viewCtx = {
   selected,
   expanded,
@@ -233,7 +299,8 @@ const viewCtx = {
   getManyMachines: () => manyMachines,
   getSortBy: () => sortBy,
   getSetView: () => setView,
-  getSilentOnes: () => silentOnes,
+  // set by mountPage, before any render reads it
+  getSilentOnes: () => /** @type {SilentOnes} */ (silentOnes),
   getStripEl: () => stripEl,
   getFolded: () => folded,
   getEndedPage: () => endedPage,
@@ -253,27 +320,33 @@ const viewCtx = {
 const cards = createSessionCards(viewCtx);
 const tables = createSessionTables(viewCtx);
 
-// The page is mounted once: the filter bar keeps its node, so that what is typed or opened
-// there survives the rereads.
-/** @type {{ bar: ReturnType<typeof createFilterBar>, head: HTMLElement, sort: HTMLElement, alert: HTMLElement, body: HTMLElement, dock: HTMLElement, page?: HTMLElement } | null} */
+/** @type {Zones | null} */
 let zones = null;
 
+/**
+ * Mounts the page once: its zones, the filter bar and the "silent ones" panel.
+ * @returns {Zones}
+ */
 function mountPage() {
-  const zone = (cls) => h('div', { class: cls });
-  const bar = createFilterBar({ onChange: choose, onFind: (q) => { search = q; endedPage = 1; render(); }, onClear: eraseFilters });
+  const zone = (/** @type {string} */ cls) => h('div', { class: cls });
+  const bar = createFilterBar({ onChange: choose, onFind: (/** @type {string} */ q) => { search = q; endedPage = 1; render(); }, onClear: eraseFilters });
   if (!silentOnes) silentOnes = sessionsSilent();
-  zones = { bar, head: zone('ss-top'), sort: zone('ss-sort'), alert: zone('ss-off'), body: zone('ss-body'), dock: zone('') };
-  zones.page = h('div', { class: 'ss-page' }, zones.head, silentOnes.panneau, bar.el, zones.sort, zones.alert, zones.body,
-    zones.dock);
+  const head = zone('ss-top');
+  const sort = zone('ss-sort');
+  const alert = zone('ss-off');
+  const body = zone('ss-body');
+  const dock = zone('');
+  const page = h('div', { class: 'ss-page' }, head, silentOnes.panneau, bar.el, sort, alert, body, dock);
+  zones = { bar, head, sort, alert, body, dock, page };
   return zones;
 }
 
 function render() {
   const el = view();
   if (!el || !last) return;
-  if (!zones) mountPage();
-  if (!zones.page.isConnected) clear(el).appendChild(zones.page);
-  const focus = zones.page.contains(document.activeElement)
+  const z = zones || mountPage();
+  if (!z.page.isConnected) clear(el).appendChild(z.page);
+  const focus = z.page.contains(document.activeElement)
     ? /** @type {HTMLElement} */ (document.activeElement).dataset.fb : null;
   followPath();
   // The Work / Personal filter applies on the server: the sessions come filtered.
@@ -287,20 +360,24 @@ function render() {
   manyMachines = countMachines(openOnes).length > 1;
   // the single "working" rule, that of the header.
   const now = Date.now();
+  /** @param {SessionRow[]} l */
   const file = (l) => arrangeSessions(l, now, workingOnes(), knownStates());
+  /** @param {SessionRow[]} l */
   const only = (l) => {
     if (!inOpen || !oneColumn) return l;
-    const ids = new Set(file(l)[oneColumn].map((x) => (x.s || x).id));
+    // oneColumn is one of the three column keys of `arrangeSessions` (the state chips)
+    const ids = new Set(file(l)[/** @type {'nettoyer' | 'travail' | 'veille'} */ (oneColumn)].map((x) => ('s' in x ? x.s : x).id));
     return l.filter((s) => ids.has(s.id));
   };
   const found = searchSessions(inTab, search);
-  const filtered = applyFilters(found, dims(), filters);
+  // applyFilters returns the rows it was given (its type is still `object[]`).
+  const filtered = /** @type {SessionRow[]} */ (applyFilters(found, dims(), filters));
   const lines = !inOpen
-    ? filtered.sort((a, b) => Date.parse(b.ended_at || b.last_seen_at || 0) - Date.parse(a.ended_at || a.last_seen_at || 0))
+    ? filtered.sort((a, b) => Date.parse(String(b.ended_at || b.last_seen_at || 0)) - Date.parse(String(a.ended_at || a.last_seen_at || 0)))
     : only(sortSessions(filtered, sortBy));
 
   // nothing above the bar depends on it.
-  appendAll(clear(zones.head), [
+  appendAll(clear(z.head), [
     h('div', { class: 'ss-title' }, h('h1', { text: tp('nav.sessions') }), h('span', { class: 'pt-fill' }),
       h('button', {
         class: 'btn primary small nf-button ss-nf-btn', type: 'button',
@@ -312,30 +389,31 @@ function render() {
       ['ouvertes', tp('ss.tab_open'), String(openOnes.length)],
       ['hibernees', tp('wh.tab'), String(hibernatedOnes.length)],
       ['terminees', tp('ss.tab_ended'), String(endedOnes.length)],
-    ], tab, (v) => {
-      const groups = splitSessionTabs(last.data.sessions || []);
+    ], tab, (/** @type {string} */ v) => {
+      const groups = splitSessionTabs((last && last.data.sessions) || []);
       tab = v; endedPage = 1;
       pruneTabFilters(v === 'hibernees' ? groups.hibernated : v === 'terminees' ? groups.ended : groups.open);
       render();
     }, tp('ss.tab_aria')),
     ...(inOpen ? [h('div', { class: 'ss-layout' },
-      choiceChips(SORTS.map(([id, k]) => [id, tp(k)]), sortBy, (id) => { sortBy = id; writeStore(SORT_STORE, id); render(); }, tp('ss.sort_aria')),
-      choiceChips(VIEWS.map(([id, k]) => [id, tp(k)]), openView, (v) => { openView = v; if (v === 'colonnes') oneColumn = ''; writeStore(VIEW_STORE, v); render(); }, tp('ss.view_aria')))] : [])),
+      choiceChips(SORTS.map(([id, k]) => [id, tp(k)]), sortBy, (/** @type {string} */ id) => { sortBy = id; writeStore(SORT_STORE, id); render(); }, tp('ss.sort_aria')),
+      choiceChips(VIEWS.map(([id, k]) => [id, tp(k)]), openView, (/** @type {string} */ v) => { openView = v; if (v === 'colonnes') oneColumn = ''; writeStore(VIEW_STORE, v); render(); }, tp('ss.view_aria')))] : [])),
   ]);
 
+  /** @type {Record<string, number> | null} */
   const counts = inOpen ? filedCounts(file(filtered)) : null;
-  zones.bar.update({
+  z.bar.update({
     find: search,
     // The state chips duplicate the three columns, so they only lead the list view.
     lead: counts && openView === 'liste' ? choiceChips(STATES.map(([id, k]) => [id, tp(k), String(counts[id])]), oneColumn,
-      (id) => { oneColumn = id; render(); }, tp('ss.states_aria')) : null,
+      (/** @type {string} */ id) => { oneColumn = id; render(); }, tp('ss.states_aria')) : null,
     dims: dims(), every: inTab, rows: only(found), state: filters,
     narrowed: !!search.trim() || (inOpen && !!oneColumn),
   });
 
-  drawSort(lines, !inOpen);
-  appendAll(clear(zones.alert), last.data.active === false ? [tp('ss.actions_off')] : []);
-  appendAll(clear(zones.body), [
+  drawSort(z, lines, !inOpen);
+  appendAll(clear(z.alert), last.data.active === false ? [tp('ss.actions_off')] : []);
+  appendAll(clear(z.body), [
     inHibernated ? tables.hibernatedTable(lines)
       : inTerminated ? tables.terminatedTable(lines)
         : !lines.length ? nothing(tp(narrowed() ? 'ss.empty_open_filtered' : 'ss.empty_open'))
@@ -343,26 +421,31 @@ function render() {
   ]);
   const sb = selectionBar();
   const hasDock = !!(stripEl || sb);
-  zones.page.classList.toggle('with-dock', hasDock);
-  const existingDock = zones.dock.firstElementChild;
+  z.page.classList.toggle('with-dock', hasDock);
+  const existingDock = z.dock.firstElementChild;
   if (stripEl && existingDock && existingDock.contains(stripEl)) {
     const oldSelection = existingDock.querySelector('.ss-selbar');
     if (oldSelection) oldSelection.remove();
     if (sb) existingDock.appendChild(sb);
   } else {
     const nextDock = hasDock ? h('div', { class: 'ss-dock' }, stripEl, sb) : null;
-    appendAll(clear(zones.dock), [nextDock]);
+    appendAll(clear(z.dock), [nextDock]);
   }
-  if (focus && !zones.page.contains(document.activeElement)) {
-    /** @type {HTMLElement[]} */ ([...zones.page.querySelectorAll('[data-fb]')]).find((n) => n.dataset.fb === focus)?.focus({ preventScroll: true });
+  if (focus && !z.page.contains(document.activeElement)) {
+    /** @type {HTMLElement[]} */ ([...z.page.querySelectorAll('[data-fb]')]).find((n) => n.dataset.fb === focus)?.focus({ preventScroll: true });
   }
 }
 
-/** How many sessions, the fullest of them and the handoffs of the day; how to lay them out. */
-function drawSort(lines, inTerminated) {
+/**
+ * How many sessions, the fullest of them and the handoffs of the day; how to lay them out.
+ * @param {Zones} z
+ * @param {SessionRow[]} lines
+ * @param {boolean} inTerminated
+ */
+function drawSort(z, lines, inTerminated) {
   const top = inTerminated ? null : openSummary(lines).plusHaut;
-  const auto = !inTerminated && last.data.auto_handoff ? autoCounter(last.data.auto_handoff.today) : null;
-  appendAll(clear(zones.sort), [
+  const auto = !inTerminated && last && last.data.auto_handoff ? autoCounter(last.data.auto_handoff.today) : null;
+  appendAll(clear(z.sort), [
     h('p', { class: `ss-count${narrowed() ? ' is-narrowed' : ''}` }, h('b', { text: tn('ss.n_sessions', lines.length) }),
       top ? h('span', { text: tp('ss.highest_ctx', { n: top.pourcentage, nom: top.nom }) }) : null,
       auto ? h('span', { text: auto }) : null),
@@ -374,8 +457,11 @@ function drawSort(lines, inTerminated) {
 
 /**
  * The "⋯" menu of a row: the common verbs, reread at opening time (the row can be 20 s old).
+ * @param {SessionRow} s0
+ * @returns {Promise<{ titre: string, items: Array<MenuItemSpec | '-'> }>}
  */
 async function actionsList(s0) {
+  /** @type {SessionRow} */
   let s = s0;
   try { s = (await readSessions()).parId.get(s0.id) || s0; } catch (e) { s = s0; }
   return {
@@ -396,9 +482,14 @@ async function actionsList(s0) {
   };
 }
 
+/** @returns {HTMLElement | null} */
 function selectionBar() {
   if (!selected.size || !last || tab !== 'ouvertes') return null;
-  const chosenOnes = [...selected].map((id) => last.parId.get(id)).filter(Boolean);
+  const parId = last.parId;
+  const chosenOnes = [...selected].flatMap((id) => {
+    const s = parId.get(id);
+    return s ? [s] : [];
+  });
   if (!chosenOnes.length) return null;
   // the batch handoff: 10 at most, the button says so.
   const batch = handoffBatch(chosenOnes);
@@ -418,6 +509,9 @@ function selectionBar() {
       onclick: () => openStrip(terminateStrip(chosenOnes, { fermer: closeStrip, apres: afterEnd })) }));
 }
 
+/**
+ * @param {StripElement} el
+ */
 function openStrip(el) {
   stripEl = el;
   render();
@@ -427,6 +521,7 @@ function openStrip(el) {
   if (go) go.focus({ preventScroll: true }); else el.focusGeste();
 }
 
+/** @returns {boolean} */
 function phone() { return window.matchMedia('(max-width: 640px)').matches; }
 
 function closeStrip() {
@@ -442,9 +537,11 @@ afterAction('sessions', () => loadSessions(true));
 /**
  * after the batch handoff, a handed-off session leaves the selection; a refused one stays,
  * the strip says why.
+ * @param {Array<{ ok: boolean, session_id: number }> | null} results
  */
+/** @param {StripResult|undefined} results */
 function afterHandoff(results) {
-  for (const r of results || []) if (r.ok) selected.delete(r.session_id);
+  for (const r of Array.isArray(results) ? results : []) if (isTerminateLine(r) && r.ok) selected.delete(r.session_id);
   reread();
 }
 
@@ -452,10 +549,12 @@ function afterHandoff(results) {
  * After "end": a done session leaves the selection; in process mode, it stays open until its
  * machine has stopped the process, and the line says so. A refused one stays selected, the
  * strip says why.
+ * @param {StripResult|undefined} results
  */
 function afterEnd(results) {
-  for (const r of results || []) {
-    if (!r.ok) continue;
+  for (const r of Array.isArray(results) ? results : []) {
+    // A line of a strip (no session id) changes nothing here.
+    if (!isTerminateLine(r) || !r.ok) continue;
     selected.delete(r.session_id);
     if (r.mode === 'process') requested.add(r.session_id);
   }

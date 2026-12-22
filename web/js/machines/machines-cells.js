@@ -550,6 +550,7 @@ export function createMachineCells(ctx) {
     const b = h('button', { class: 'ml-menu-btn', type: 'button', text: '···', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
       'aria-label': tp('machines.menu_of', { machine: c.name }), dataset: { key: `menu|${c.id}` } });
     const items = () => {
+      /** @type {Array<'-' | import('../core/menu-pure.js').MenuItemSpec>} */
       const out = [];
       const n = c.host ? c.host.sessions.length : 0;
       if (n) out.push({ label: tn('machines.menu_sessions', n), action: () => navigate(machineSessionsPath(c.name)) });

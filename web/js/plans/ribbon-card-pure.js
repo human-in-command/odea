@@ -10,6 +10,10 @@
  * Native ES module, DOM-free pure logic, no build tool.
  */
 
+/** @typedef {import('./account-quota-pure.js').RibbonEntry} RibbonEntry */
+/** @typedef {import('./account-quota-pure.js').UsageBucket} UsageBucket */
+/** @typedef {import('./account-quota-pure.js').SubscriptionAccount} SubscriptionAccount */
+
 import { tp } from '../i18n/i18n-pure.js';
 import { compactTokens } from './plan-metering-ribbon-pure.js';
 import { formatInteger } from '../core/formats-pure.js';
@@ -20,10 +24,11 @@ import {
   subscriptionAvailable,
 } from './subscription-availability-pure.js';
 
+
 /**
  * The accounts of a ribbon entry, or the entry itself as a single account.
- * @param {object|null|undefined} item
- * @returns {object[]}
+ * @param {RibbonEntry|null|undefined} item
+ * @returns {SubscriptionAccount[]}
  */
 function entryAccounts(item) {
   return item && Array.isArray(item.cs) && item.cs.length ? item.cs : (item ? [item] : []);
@@ -34,7 +39,7 @@ function entryAccounts(item) {
  * "no activity" word when every figure is zero, else the nonzero figures joined
  * (`667 M · 2,100 req`). A missing figure is never shown as zero. `sessions` adds the
  * sessions figure when present and nonzero.
- * @param {object|null|undefined} usage a `usage_24h` / `usage_7d` bucket
+ * @param {UsageBucket|null|undefined} usage a `usage_24h` / `usage_7d` bucket
  * @param {{sessions?: boolean}} [opts]
  * @returns {string|null}
  */
@@ -51,13 +56,18 @@ export function volumeLine(usage, { sessions = false } = {}) {
 }
 
 /**
+ * The content model of one ribbon card.
+ * @typedef {{state: string, tone: string, stateText: string, whenIso: string|null, whenText: string|null, volume: string|null, metered: boolean}} RibbonCardModel
+ */
+
+/**
  * The one card and popover content model of a ribbon entry (#911): the state word and tone
  * of every account kind, when it comes back (a window reset `whenIso`, or the running
  * backoff `whenText`), the 24 h `volume` line, and `metered` — whether the real meter draws
  * a bar and a percentage. A local entry answers with its readiness and occupied slots.
- * @param {object|null|undefined} item a ribbon entry (its accounts under `cs`)
+ * @param {RibbonEntry|null|undefined} item a ribbon entry (its accounts under `cs`)
  * @param {number} [nowMs]
- * @returns {{state: string, tone: string, stateText: string, whenIso: string|null, whenText: string|null, volume: string|null, metered: boolean}}
+ * @returns {RibbonCardModel}
  */
 export function ribbonCardModel(item, nowMs = Date.now()) {
   const cs = entryAccounts(item);
@@ -76,14 +86,14 @@ export function ribbonCardModel(item, nowMs = Date.now()) {
   } else if (verdict.reason === 'retry') {
     state = 'refusing'; tone = 'warn'; stateText = tp('forfaits.state_refusing');
     const retry = item && item.retry && item.retry.active ? item.retry : null;
-    whenText = retry ? retry.label : null;
+    whenText = retry ? retry.label ?? null : null;
   } else if (verdict.reason === 'full') {
     state = 'full'; tone = 'blocked'; stateText = tp('forfaits.state_full');
     whenIso = mainScopeFullReset(cs, nowMs);
   } else if (item && item.local) {
     tone = item.state || 'open';
     stateText = item.localLabel || tp('forfaits.state_available');
-    if (item.slotsMax > 0 && item.slotsCompact) stateText += ` · ${item.slotsCompact}`;
+    if ((item.slotsMax ?? 0) > 0 && item.slotsCompact) stateText += ` · ${item.slotsCompact}`;
   }
   const volume = verdict.excluded ? null : volumeLine(item && item.usage24h);
   const metered = !verdict.excluded && !(item && item.local) && providerHasMeter(cs);

@@ -108,14 +108,14 @@ export function modelName(model, effort) {
  * @returns {string}
  */
 export function accountName(provider, label, names) {
-  const known = names && names.get(provider);
-  return known || canonicalAccountName({ provider, label });
+  const known = names ? names.get(provider) : undefined;
+  return known || canonicalAccountName({ provider, label: label ?? undefined });
 }
 
 /** The level slug of an entry ("expert") as its translated label, '' when unknown. */
 /** @param {number|string|null|undefined} level @returns {string} */
 function levelLabel(level) {
-  const l = sessionLevelInfo(level);
+  const l = level == null ? null : sessionLevelInfo(level);
   return l ? l.label : '';
 }
 
@@ -141,7 +141,8 @@ export function trendText(delta) {
 export function accountFilling(view, id, provider = null) {
   const accounts = (view && view.accounts) || [];
   const a = accounts.find((x) => x.id === id) || accounts.find((x) => x.provider === (provider || id));
-  const history = (a && a.history) || [];
+  if (!a) return null;
+  const history = a.history || [];
   if (history.filter((v) => v != null).length < 2) return null;
   return { filling: a.filling == null ? null : Math.round(a.filling), trend: trendText(a.trend_24h), history };
 }
@@ -159,16 +160,18 @@ export function accountFilling(view, id, provider = null) {
 export function trendPaths(history, width, height) {
   const pts = history || [];
   const top = Math.max(100, ...pts.filter((v) => v != null));
-  const x = (i) => (pts.length > 1 ? (i * width) / (pts.length - 1) : width);
-  const y = (v) => 1.5 + (height - 3) * (1 - v / top);
+  const x = (/** @type {number} */ i) => (pts.length > 1 ? (i * width) / (pts.length - 1) : width);
+  const y = (/** @type {number} */ v) => 1.5 + (height - 3) * (1 - v / top);
+  /** @type {number[][]} */
   const runs = [];
+  /** @type {number[]|null} */
   let run = null;
-  pts.forEach((v, i) => {
+  pts.forEach((/** @type {number|null} */ v, i) => {
     if (v == null) { run = null; return; }
     if (!run) { run = []; runs.push(run); }
     run.push(i);
   });
-  const draw = (r) => r.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)} ${y(pts[i]).toFixed(1)}`).join('');
+  const draw = (/** @type {number[]} */ r) => r.map((i, k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)} ${y(/** @type {number} */ (pts[i])).toFixed(1)}`).join('');
   const drawn = runs.filter((r) => r.length > 1);
   return {
     line: drawn.map(draw).join(''),

@@ -11,26 +11,36 @@ import { shortDueDate } from '../participants/model-selection-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { QUOTA_RELIABILITY_KEYS, QUOTA_WINDOW_KEYS } from './account-quota-pure.js';
 
+/** @type {Record<string, string>} */
 const WINDOW_KEY = QUOTA_WINDOW_KEYS;
+/** @type {Record<string, string>} */
 const RELIABILITY_KEY = QUOTA_RELIABILITY_KEYS;
+/** @type {Record<string, string>} */
 const TAG = { '5h': '5 h' };
 
 // The windows longer than a week, until the server tells the start of their period.
-export const MONTH_WINDOWS = new Set(['cycle', 'month']);
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/** @type {WeakMap<object, string>} */
 export const UI_ENTRY_KEYS = new WeakMap();
 
+/**
+ * @param {import('./account-quota-pure.js').RibbonEntry} item
+ * @returns {string}
+ */
 export function entryKey(item) {
   const registered = item && UI_ENTRY_KEYS.get(item);
   if (registered) return registered;
   const id = item && item.cs && item.cs[0] && item.cs[0].id;
-  return id == null ? item.provider : `${item.provider}:${id}`;
+  return id == null ? item.provider ?? '' : `${item.provider}:${id}`;
 }
 
+/** @param {string} f @returns {string} */
 export const windowName = (f) => (WINDOW_KEY[f] ? tp(WINDOW_KEY[f]) : f);
+/** @param {string} f @returns {string} */
 export const reliabilityLabel = (f) => (RELIABILITY_KEY[f] ? tp(RELIABILITY_KEY[f]) : f);
 
+/** @param {string} f @returns {string} */
 export const tagLabel = (f) => (
   f === 'week' ? tp('machines.week_short')
     : (f === 'jour' || f === 'day') ? tp('machines.day_short')
@@ -39,6 +49,10 @@ export const tagLabel = (f) => (
 );
 
 /** "in 2 h" / "past (10 min ago)": human-readable reset deadline for tooltips. */
+/**
+ * @param {string|null|undefined} iso
+ * @returns {string|null}
+ */
 export function dueDate(iso) {
   const d = parse(iso);
   if (!d) return null;
@@ -47,12 +61,18 @@ export function dueDate(iso) {
 }
 
 /** Ultra-compact reset countdown for cards and collapsed chips ("42m", "2h13", "4j"). */
+/**
+ * @param {string|null|undefined} iso
+ * @param {number} nowMs
+ * @returns {string|null}
+ */
 export function compactDue(iso, nowMs) {
   const s = shortDueDate(iso, nowMs);
   if (!s) return null;
   return s.replace(/\u00a0min$/, 'm').replace(/\u00a0h$/, 'h').replace(/\u00a0j$/, 'j').replace(/\u00a0/g, '');
 }
 
+/** @param {boolean} up @returns {SVGSVGElement} */
 export function chevronSvg(up) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
@@ -63,6 +83,7 @@ export function chevronSvg(up) {
   return svg;
 }
 
+/** @param {boolean} right @returns {SVGSVGElement} */
 export function chevronHorizSvg(right) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');

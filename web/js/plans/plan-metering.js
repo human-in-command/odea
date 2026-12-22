@@ -16,6 +16,24 @@ import {
   STALE_S,
 } from './plan-metering-core-pure.js';
 
+/** @typedef {import('./account-quota-pure.js').SubscriptionAccount} SubscriptionAccount */
+/** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
+
+/**
+ * One quota reading of the quota history (`GET /api/v3/ui/quotas/history`).
+ * @typedef {QuotaWindow & {tool_account_id: number, measured_at: string, utilization: number}} Measurement
+ */
+
+/**
+ * The quota history: its readings, in the order served.
+ * @typedef {{measurements?: Measurement[]}} QuotaHistory
+ */
+
+/**
+ * A point of a plan series: its time (ms) and its value.
+ * @typedef {{t: number, v: number}} SeriesPoint
+ */
+
 export {
   STALE_S,
   SCOPE_ORDER,
@@ -75,12 +93,14 @@ export {
   bareLocalEntry,
   bareSuspendedEntry,
   bareUnmeasuredEntry,
+} from './plan-metering-ribbon-pure.js';
+export {
   dayCurveHeading,
   dailyRequestSeries,
   partitionProviderQuotas,
   longestQuota,
   orderProvidersByImportance,
-} from './plan-metering-ribbon-pure.js';
+} from './ribbon-quota-pure.js';
 
 export {
   isUnmeasuredConnected,
@@ -103,10 +123,19 @@ const TREND_ORDER = ['5h', 'week', 'cycle'];
  * The shortest time window the provider measures on its primary scope (or an explicit
  * `scope`). With `now` (ms), a stale window gives way to the next one.
  */
+/**
+ * @param {SubscriptionAccount[]} cs
+ * @param {number|null} now
+ * @param {string|null} [scope]
+ * @returns {string|null}
+ */
 export function shortWindow(cs, now, scope = null) {
-  const target = scope == null ? mainScope(cs, now) : normalizeScope(scope);
+  // The Subscriptions rows are the server's quota accounts with the ribbon's extra fields.
+  const accounts = /** @type {import('../../../tests/front/types/api.js').QuotaAccount[]} */ (cs);
+  const target = scope == null ? mainScope(accounts, now) : normalizeScope(scope);
   const measured = new Set();
   const fresh = new Set();
+  /** @param {boolean} filterScope */
   const collect = (filterScope) => {
     for (const c of cs) for (const q of c.quotas || []) {
       if (filterScope && normalizeScope(q.scope) !== target) continue;
@@ -125,10 +154,20 @@ export function shortWindow(cs, now, scope = null) {
  * The series of a window of an account over the last `sinceMin` minutes (24 h by default),
  * from oldest to newest: measures actually received.
  */
+/**
+ * @param {SubscriptionAccount|null|undefined} account
+ * @param {QuotaHistory|null|undefined} hist
+ * @param {string|null|undefined} window
+ * @param {number} now
+ * @param {number} [sinceMin]
+ * @param {string|null} [scope]
+ * @returns {SeriesPoint[]}
+ */
 export function windowSerie(account, hist, window, now, sinceMin = SINCE_HIST_MIN, scope = null) {
   if (!account || !hist || !window) return [];
   const cut = now - sinceMin * 60 * 1000;
   const wantScope = scope == null ? null : normalizeScope(scope);
+  /** @type {SeriesPoint[]} */
   const seriesEntry = [];
   for (const m of hist.measurements || []) {
     const t = parseIsoTime(m.measured_at);
@@ -146,6 +185,12 @@ export function windowSerie(account, hist, window, now, sinceMin = SINCE_HIST_MI
  * Plan points burned between `seriesEntry[of]` and `seriesEntry[a]` inclusive: the sum of
  * increases between consecutive measures, accounting for full block resets.
  */
+/**
+ * @param {SeriesPoint[]} seriesEntry
+ * @param {number} of
+ * @param {number} a
+ * @returns {number}
+ */
 function betweenUsage(seriesEntry, of, a) {
   let s = 0;
   for (let k = of + 1; k <= a; k++) {
@@ -160,6 +205,12 @@ function betweenUsage(seriesEntry, of, a) {
 /**
  * The points of a plan burned over the last `min` minutes. Null without a reading inside
  * the period and one near its start: nothing invented.
+ */
+/**
+ * @param {SeriesPoint[]} seriesEntry
+ * @param {number} now
+ * @param {number} min
+ * @returns {number|null}
  */
 export function windowBurn(seriesEntry, now, min) {
   const start = now - min * 60e3;
@@ -180,6 +231,9 @@ export const AGG_WEEK = 4;
  * The discreet marks of a curve of `nbSlices` hours: the band of the last 24 h
  * (`bande24h`) and the thin daily ticks on the baseline (`coches`).
  */
+/**
+ * @param {number} [nbSlices]
+ */
 export function weekMarkers(nbSlices = SLICES_WEEK) {
   const strip24h = nbSlices > 24 ? { x: nbSlices - 24, largeur: 24 } : null;
   const checkedList = [];
@@ -193,7 +247,13 @@ export function weekMarkers(nbSlices = SLICES_WEEK) {
 /**
  * The tokens consumed per provider, slice by slice, from GET /api/v3/activity/history.
  */
+/**
+ * @param {{start?: string, step_min?: number, sessions?: Array.<{tool: string, slices?: Array.<{start: string, input?: number, output?: number}>}>}|null|undefined} hist
+ * @param {number} [n]
+ * @returns {Map<string, number[]>}
+ */
 export function tokensByProvider(hist, n = SLICES_WEEK) {
+  /** @type {Map<string, number[]>} */
   const out = new Map();
   if (!hist || !Array.isArray(hist.sessions) || !(n > 0)) return out;
   const t0 = parseIsoTime(hist.start);
@@ -202,6 +262,7 @@ export function tokensByProvider(hist, n = SLICES_WEEK) {
   for (const s of hist.sessions) {
     const f = Object.hasOwn(SHEETS, s.tool) ? SHEETS[s.tool].provider : undefined;
     if (!f) continue;
+    /** @type {number[]} */
     const seriesEntry = out.get(f) || new Array(n).fill(0);
     for (const t of s.slices || []) {
       const dt = parseIsoTime(t.start);
@@ -221,12 +282,22 @@ const BUCKET_WEEK_MS = AGG_WEEK * 3600 * 1000;
  * Percentage points of one quota window burned per 4 h bucket over the last 7 days, read
  * from the quota history (GET /api/v3/ui/quotas/history).
  */
+/**
+ * @param {number[]|null|undefined} accountIds
+ * @param {QuotaHistory|null|undefined} hist
+ * @param {string|null|undefined} window
+ * @param {number|null|undefined} nowMs
+ * @param {{scope?: string|null, buckets?: number, bucketMs?: number}} [opts]
+ * @returns {Array.<number|null>|null}
+ */
 export function weekCreditBurn(accountIds, hist, window, nowMs,
   { scope = null, buckets = BUCKETS_WEEK, bucketMs = BUCKET_WEEK_MS } = {}) {
   if (!hist || !window || nowMs == null || !(buckets > 0)) return null;
+  /** @type {Set<number>} */
   const ids = new Set(accountIds || []);
   const wantScope = scope == null ? null : normalizeScope(scope);
   const start = nowMs - buckets * bucketMs;
+  /** @type {Map<string, SeriesPoint[]>} */
   const series = new Map();
   for (const m of hist.measurements || []) {
     if (!ids.has(m.tool_account_id) || m.window !== window) continue;
@@ -244,6 +315,7 @@ export function weekCreditBurn(accountIds, hist, window, nowMs,
   let any = false;
   for (const list of series.values()) {
     list.sort((a, b) => a.t - b.t);
+    /** @type {Array.<number|null>} */
     const burn = new Array(buckets).fill(null);
     for (let k = 0; k < list.length; k++) {
       const i = Math.floor((list[k].t - start) / bucketMs);
@@ -252,15 +324,21 @@ export function weekCreditBurn(accountIds, hist, window, nowMs,
       burn[i] = (burn[i] || 0) + rise;
     }
     for (let i = 0; i < buckets; i++) {
-      if (burn[i] == null) continue;
+      const b = burn[i];
+      if (b == null) continue;
       any = true;
-      out[i] = out[i] == null ? burn[i] : Math.max(out[i], burn[i]);
+      const prev = out[i];
+      out[i] = prev == null ? b : Math.max(prev, b);
     }
   }
   return any ? out : null;
 }
 
 /** Total and highest bucket of a credit curve (nulls skipped); null without a curve. */
+/**
+ * @param {Array.<number|null>|null|undefined} points
+ * @returns {{total: number, peak: number}|null}
+ */
 export function creditCurveSummary(points) {
   if (!Array.isArray(points)) return null;
   let total = 0, peak = 0, seen = false;
@@ -276,8 +354,17 @@ export function creditCurveSummary(points) {
 /**
  * One credit curve per scope of a subscription, for its detail sheet.
  */
+/**
+ * @param {string[]|null|undefined} scopes
+ * @param {number[]|null|undefined} accountIds
+ * @param {QuotaHistory|null|undefined} hist
+ * @param {string|null|undefined} window
+ * @param {number|null|undefined} nowMs
+ * @param {{buckets?: number, bucketMs?: number}} [opts]
+ */
 export function scopeCreditCurves(scopes, accountIds, hist, window, nowMs,
   { buckets = BUCKETS_WEEK, bucketMs = BUCKET_WEEK_MS } = {}) {
+  /** @type {string[]} */
   const wanted = [...new Set((scopes || []).map((s) => normalizeScope(s)))].filter((s) => s != null);
   if (wanted.length < 2) return null;
   const out = [];

@@ -25,6 +25,110 @@ import {
 } from './plan-metering-ribbon-pure.js';
 import { accountIconKey } from '../subscriptions/subscriptions-view-pure.js';
 
+/**
+ * One candidate of a cognitive level, as the levels panel serves it (server order kept).
+ * @typedef {object} RawCandidate
+ * @property {string} [provider]
+ * @property {string} [tool]
+ * @property {string} [model]
+ * @property {string} [effort]
+ * @property {string|null} [billing_tier]
+ * @property {string} [reason]
+ * @property {boolean} [selected]
+ * @property {boolean} [eligible]
+ * @property {boolean} [saturated]
+ * @property {boolean} [overridden]
+ * @property {number|null} [filling]
+ * @property {number|null} [pace]
+ * @property {string|null} [retry_at]
+ * @property {number|null} [retry_attempt]
+ * @property {number|null} [tool_account_id]
+ * @property {number|null} [account_id]
+ */
+
+/**
+ * A cognitive level of the panel: its chosen candidate and its ordered candidates.
+ * @typedef {object} LevelView
+ * @property {number} rank
+ * @property {string} [reason]
+ * @property {RawCandidate[]} [candidates]
+ * @property {{tool?: string, model?: string, effort?: string, provider?: string, rank?: number}} [chosen]
+ */
+
+/**
+ * The panel view: its accounts and its levels.
+ * @typedef {object} LevelsView
+ * @property {Array.<{id?: number|null, provider?: string, billing_tier?: string|null, retry_at?: string|null, retry_attempt?: number|null, filling?: number|null, pace?: number|null}>} [accounts]
+ * @property {LevelView[]} [levels]
+ * @property {import('./levels-panel-newer-pure.js').NewerModel[]|null} [newer_models]
+ */
+
+/**
+ * A candidate of a level, normalized for the panel (its display fields and its state).
+ * @typedef {object} Candidate
+ * @property {number} index
+ * @property {string} provider
+ * @property {string} tool
+ * @property {string} model
+ * @property {string} accountTitle
+ * @property {string} pairLabel
+ * @property {string} iconKey
+ * @property {string} billingTier
+ * @property {string} tierLabel
+ * @property {string} reason
+ * @property {boolean} selected
+ * @property {boolean} eligible
+ * @property {boolean} saturated
+ * @property {boolean} overridden
+ * @property {number|null} filling
+ * @property {string|null} pctText
+ * @property {number|null} pace
+ * @property {string|null} paceText
+ * @property {boolean} unmeasuredFree
+ * @property {string|null} usage24hTokens
+ * @property {{active?: boolean, label?: string}|null} retry
+ * @property {number} retryAttempt
+ * @property {string[]} extraModels
+ * @property {number} [step]
+ * @property {{badge: string|null, badgeTone: string, detail: string}} [why]
+ */
+
+/**
+ * A candidate as the cascade lists it: its step in the chain and its explanation.
+ * @typedef {Candidate & {step?: number, why: {badge: string|null, badgeTone: string, detail: string}}} CascadeCandidate
+ */
+
+/**
+ * The header of a level of the cascade: its verdict tag and its status sentence.
+ * @typedef {object} PrimaryMeta
+ * @property {string} tierTag
+ * @property {string} tierTone
+ * @property {string} statusText
+ * @property {string} statusTone
+ */
+
+/**
+ * One cognitive level of the cascade, as the panel draws it.
+ * @typedef {object} CascadeLevel
+ * @property {number} rank
+ * @property {string} slug
+ * @property {string} label
+ * @property {string} subtitle
+ * @property {string} help
+ * @property {number} dotSlot
+ * @property {boolean} isMax
+ * @property {boolean} warn
+ * @property {CascadeCandidate|null} primary
+ * @property {PrimaryMeta} primaryMeta
+ * @property {CascadeCandidate[]} runners
+ * @property {CascadeCandidate[]} active
+ * @property {CascadeCandidate[]} excluded
+ * @property {boolean} hasWarnExcluded
+ * @property {string} summaryPill
+ * @property {number} totalCount
+ */
+
+/** @type {Record<number, number>} */
 const LEVEL_DOT_SLOT = { 10: 4, 20: 3, 30: 2, 40: 1, 50: 5 };
 
 const EXCLUDED_META = {
@@ -43,56 +147,74 @@ const EXCLUDED_META = {
   suspended: { badge: 'levels.badge_suspended', detail: 'levels.why_detail_suspended', tone: 'muted' },
 };
 
+/** @param {unknown} raw @returns {string} */
 function normTier(raw) {
   const s = String(raw || '').trim().toLowerCase();
   return s === 'local' || s === 'free' || s === 'paid' ? s : '';
 }
 
+/** @param {string} tier @returns {string} */
 function tierLabel(tier) {
   if (tier === 'local') return tp('levels.tier_local');
   if (tier === 'free') return tp('levels.tier_free');
   return tp('levels.tier_paid');
 }
 
+/** @param {number|null|undefined} v @returns {string|null} */
 function pctLabel(v) {
   if (v == null || !Number.isFinite(Number(v))) return null;
   return formatPercent(Math.round(Number(v)), 0);
 }
 
+/** @param {number|null|undefined} v @returns {string|null} */
 function paceLabel(v) {
   if (v == null || !Number.isFinite(Number(v))) return null;
   return formatDecimal(Number(v), 2);
 }
 
-/** Builds provider lookup maps from `view.accounts` and optional `quotaAccounts`. */
+/**
+ * Builds provider lookup maps from `view.accounts` and optional `quotaAccounts`.
+ * @param {LevelsView|null|undefined} view
+ * @param {Map<string|number, string>|null|undefined} names
+ * @param {import('./account-quota-pure.js').SubscriptionAccount[]|null|undefined} quotaAccounts
+ */
 function buildAccountIndex(view, names, quotaAccounts) {
   const panelAccs = (view && Array.isArray(view.accounts)) ? view.accounts : [];
   const qAccs = Array.isArray(quotaAccounts) ? quotaAccounts : [];
+  /** @type {Map<string, NonNullable<LevelsView['accounts']>[number]>} */
   const panelByProv = new Map();
+  /** @type {Map<string, NonNullable<LevelsView['accounts']>[number]>} */
+  const panelByProvTyped = panelByProv;
   for (const a of panelAccs) {
     if (a && a.provider && !panelByProv.has(a.provider)) panelByProv.set(a.provider, a);
   }
+  /** @type {Map<string, import('./account-quota-pure.js').SubscriptionAccount[]>} */
   const quotaByProv = new Map();
   for (const a of qAccs) {
     if (!a || !a.provider) continue;
-    if (!quotaByProv.has(a.provider)) quotaByProv.set(a.provider, []);
-    quotaByProv.get(a.provider).push(a);
+    let list = quotaByProv.get(a.provider);
+    if (!list) { list = []; quotaByProv.set(a.provider, list); }
+    list.push(a);
   }
 
+  /** @param {string} provider @param {number|string|null} [id] @returns {string} */
   const resolveName = (provider, id = null) => {
-    if (id != null && names && names.get(id)) return names.get(id);
-    if (names && names.get(provider)) return names.get(provider);
+    const byId = id != null && names ? names.get(id) : undefined;
+    if (byId) return byId;
+    const byProvider = names ? names.get(provider) : undefined;
+    if (byProvider) return byProvider;
     const pa = (id != null && panelAccs.find((a) => a.id === id)) || panelByProv.get(provider);
     if (pa) return canonicalAccountName(pa, panelAccs);
     const qs = quotaByProv.get(provider);
     if (qs && qs[0]) return canonicalAccountName(qs[0], qAccs);
-    return accountName(provider, '', names);
+    return accountName(provider, '', names || null);
   };
 
+  /** @param {RawCandidate|null|undefined} candidate @returns {string} */
   const resolveTier = (candidate) => {
     const direct = normTier(candidate && candidate.billing_tier);
     if (direct) return direct;
-    const prov = candidate && candidate.provider;
+    const prov = (candidate && candidate.provider) || '';
     const pa = panelByProv.get(prov);
     if (pa && normTier(pa.billing_tier)) return normTier(pa.billing_tier);
     const qs = quotaByProv.get(prov);
@@ -103,7 +225,13 @@ function buildAccountIndex(view, names, quotaAccounts) {
   return { panelByProv, quotaByProv, resolveName, resolveTier };
 }
 
-/** Normalizes one raw candidate (server order preserved) into a display entry. */
+/**
+ * Normalizes one raw candidate (server order preserved) into a display entry.
+ * @param {RawCandidate} raw
+ * @param {number} idx
+ * @param {ReturnType<typeof buildAccountIndex>} accountIndex
+ * @param {number} nowMs
+ */
 function normalizeCandidate(raw, idx, accountIndex, nowMs) {
   const provider = String(raw.provider || '').trim();
   const tool = String(raw.tool || '').trim();
@@ -151,7 +279,7 @@ function normalizeCandidate(raw, idx, accountIndex, nowMs) {
     paceText: paceLabel(pace),
     unmeasuredFree,
     usage24h: live.usage24h,
-    usage24hTokens: live.usage24h && live.usage24h.tokens > 0 ? compactTokens(live.usage24h.tokens) : null,
+    usage24hTokens: live.usage24h && (live.usage24h.tokens ?? 0) > 0 ? compactTokens(live.usage24h.tokens ?? 0) : null,
     retry,
     retryAttempt: Number(raw.retry_attempt ?? (pa && pa.retry_attempt) ?? 0) || 0,
     extraModels: [],
@@ -162,6 +290,11 @@ function normalizeCandidate(raw, idx, accountIndex, nowMs) {
  * Groups consecutive or duplicate candidates sharing the same `(provider, bucketKey)` so
  * multi-model free/supervised accounts (e.g. 3 models on one provider) stay compact while
  * keeping the exact representative order (`+N models` tooltip).
+ */
+/**
+ * @template {{provider?: string, model?: string, reason?: string, eligible?: boolean, selected?: boolean, extraModels?: string[]}} T
+ * @param {T[]|null|undefined} list
+ * @returns {T[]}
  */
 export function groupCandidatesByProvider(list) {
   const out = [];
@@ -184,7 +317,12 @@ export function groupCandidatesByProvider(list) {
   return out;
 }
 
-/** Localized structured badge & detail for an active or excluded candidate row. */
+/**
+ * Localized structured badge & detail for an active or excluded candidate row.
+ * @param {Candidate} cand
+ * @param {number} stepNumber
+ * @returns {{badge: string|null, badgeTone: string, detail: string}}
+ */
 function describeCandidateWhy(cand, stepNumber) {
   if (cand.eligible) {
     if (stepNumber === 1) {
@@ -201,18 +339,27 @@ function describeCandidateWhy(cand, stepNumber) {
     return { badge: null, badgeTone: '', detail };
   }
 
-  const meta = EXCLUDED_META[cand.reason] || {
+  /** @type {Record<string, {badge: string, detail: string, tone: string}>} */
+  const excludedMeta = EXCLUDED_META;
+  const meta = excludedMeta[cand.reason] || {
     badge: 'levels.badge_suspended',
     detail: 'levels.why_detail_suspended',
     tone: 'muted',
   };
   if (cand.reason === 'quota_paused' && cand.retry && cand.retry.active) {
-    return { badge: cand.retry.label, badgeTone: 'warn', detail: tp(meta.detail) };
+    return { badge: cand.retry.label ?? null, badgeTone: 'warn', detail: tp(meta.detail) };
   }
   return { badge: tp(meta.badge), badgeTone: meta.tone, detail: tp(meta.detail) };
 }
 
-/** Concise resting-card category tag & honest status sentence for the #1 choice. */
+/**
+ * Concise resting-card category tag & honest status sentence for the #1 choice.
+ * @param {Candidate|null} primary
+ * @param {string|undefined} levelReason
+ * @param {number|null|undefined} chosenRank
+ * @param {boolean} isMax
+ * @returns {PrimaryMeta}
+ */
 function buildPrimarySummary(primary, levelReason, chosenRank, isMax) {
   if (!primary) {
     return {
@@ -264,13 +411,22 @@ function buildPrimarySummary(primary, levelReason, chosenRank, isMax) {
  * Builds all 5 cognitive tier cascade models for the "Intelligence levels" panel.
  * Pure, deterministic, zero DOM/network access.
  */
+/**
+ * @param {LevelsView|null|undefined} view
+ * @param {Map<string|number, string>|null} [names]
+ * @param {import('./account-quota-pure.js').SubscriptionAccount[]} [quotaAccounts]
+ * @param {number} [nowMs]
+ * @returns {CascadeLevel[]}
+ */
 export function buildLevelsCascade(view, names = null, quotaAccounts = [], nowMs = Date.now()) {
   const accountIndex = buildAccountIndex(view, names, quotaAccounts);
-  const byRank = new Map(((view && view.levels) || []).map((l) => [l.rank, l]));
+  /** @type {Map<number, LevelView>} */
+  const byRank = new Map(((view && view.levels) || []).map((/** @type {LevelView} */ l) => [l.rank, l]));
 
   return COGNITIVE_TIERS.map((tier) => {
     const level = byRank.get(tier.rank) || null;
     const isMax = tier.rank === 50;
+    /** @type {RawCandidate[]} */
     const rawCands = (level && Array.isArray(level.candidates)) ? level.candidates : [];
     const normalized = rawCands.map((c, i) => normalizeCandidate(c, i, accountIndex, nowMs));
 
@@ -290,8 +446,8 @@ export function buildLevelsCascade(view, names = null, quotaAccounts = [], nowMs
           reason: level.reason || 'best_quota',
           selected: true,
           eligible: true,
-          filling: accountIndex.panelByProv.get(ch.provider)?.filling ?? null,
-          pace: accountIndex.panelByProv.get(ch.provider)?.pace ?? null,
+          filling: accountIndex.panelByProv.get(ch.provider || '')?.filling ?? null,
+          pace: accountIndex.panelByProv.get(ch.provider || '')?.pace ?? null,
         }, -1, accountIndex, nowMs);
         activeRaw.unshift(synthesized);
       }
@@ -331,7 +487,7 @@ export function buildLevelsCascade(view, names = null, quotaAccounts = [], nowMs
       label: tier.label,
       subtitle: tp(`levels.sub_${tier.rank}`),
       help: tier.help,
-      dotSlot: LEVEL_DOT_SLOT[tier.rank] || 1,
+      dotSlot: LEVEL_DOT_SLOT[/** @type {10|20|30|40|50} */ (tier.rank)] || 1,
       isMax,
       warn: !!(level && (level.reason === 'fallback' || level.reason === 'saturated_best_quota')) || !primary,
       primary,
