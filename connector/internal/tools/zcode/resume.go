@@ -129,6 +129,7 @@ func (z *ZCode) adoptEngine(folder string, ev *persistedEngine) bool {
 	mt := &heldEngine{m: c, ends: map[string]chan string{}, detached: true}
 	inFlight := 0
 	for _, r := range aliveList {
+		z.noteEngineScope(r, mt)
 		z.lmu.Lock()
 		ongoing, first := len(r.Ongoing) > 0, r.FirstInFlight
 		z.lmu.Unlock()

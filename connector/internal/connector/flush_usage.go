@@ -14,6 +14,7 @@ import (
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 // FlushUsageS bounds each call of the final flush (the sessions lookup and
@@ -135,6 +136,20 @@ func terminateTarget(p ActionParameters, oc *config.ToolConfig) contract.Termina
 		Binary:         binary,
 		SessionKey:     key,
 		WithoutSession: rawTruthy(p.WithoutSession),
+		StopLeftovers:  stopsLeftovers(p),
+	}
+}
+
+// stopsLeftovers (pure): does this end leave nobody to use what the session
+// left running? A handoff has its successor, and so does a hibernation, whose
+// wake-up launches one. A reason absent or unknown stops nothing.
+func stopsLeftovers(p ActionParameters) bool {
+	reason, _ := rawString(p.EndReason)
+	switch apiv3.SessionEndReason(reason) {
+	case apiv3.SessionEndStopRequested, apiv3.SessionEndFailed:
+		return true
+	default:
+		return false
 	}
 }
 

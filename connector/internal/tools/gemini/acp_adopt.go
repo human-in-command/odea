@@ -33,6 +33,7 @@ func (a *Agent) adoptACPRelay(c *conversation) {
 	if rel == nil {
 		return
 	}
+	a.noteRelayScope(c, rel) // a relay started by an older connector was not in the list
 	if finished {
 		a.dropACPRelay(c, rel)
 		return

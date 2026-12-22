@@ -13,6 +13,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
+	"odea/connector/internal/machine"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -35,6 +36,7 @@ func (a *Agent) SpineTurnsRoot() string          { return a.turnsRoot() }
 func (a *Agent) SpineOffService() func(cmd []string, unit string) []string {
 	return a.offService
 }
+func (a *Agent) SpineScopeControl() machine.Scopes { return a.scopes }
 
 // SpineWrap: the vibe binary is native, the command goes as-is.
 func (a *Agent) SpineWrap() func(argv []string, env *[]string) []string {
@@ -181,6 +183,20 @@ func (c *conversation) SetSpineAcks(ids []string) {
 		return
 	}
 	c.ToAcknowledge = ids
+}
+
+func (c *conversation) SpineScopes() []string {
+	if c == nil {
+		return nil
+	}
+	return c.Scopes
+}
+
+func (c *conversation) SetSpineScopes(names []string) {
+	if c == nil {
+		return
+	}
+	c.Scopes = names
 }
 
 // hideWindow: the spine's window-hiding, under the vibe name.

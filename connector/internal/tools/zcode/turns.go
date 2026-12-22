@@ -101,6 +101,7 @@ func (z *ZCode) Terminate(target contract.TerminateTarget) (string, error) {
 		z.lmu.Unlock()
 		return "", contract.NewRefusal("ZCode conversation unknown to connector (job %s): not spawned by it?", job)
 	}
+	already := r.Terminated
 	r.Terminated = true
 	name, folder := r.Key, r.Folder
 	r.Hold = false
@@ -114,5 +115,9 @@ func (z *ZCode) Terminate(target contract.TerminateTarget) (string, error) {
 	} else {
 		z.journal("conversation %s ended (session closed in engine)", name)
 	}
-	return fmt.Sprintf("zcode: held conversation %s ended (session closed in engine)", name), nil
+	said := ""
+	if target.StopLeftovers && !already {
+		said = z.endScopes(r)
+	}
+	return fmt.Sprintf("zcode: held conversation %s ended (session closed in engine)", name) + said, nil
 }

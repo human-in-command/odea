@@ -47,6 +47,7 @@ type conversation struct {
 	awaitsFirst   bool
 	Persisted     *persistedTurn `json:"persisted_turn,omitempty"`
 	ToAcknowledge []string       `json:"to_acknowledge,omitempty"`
+	Scopes        []string       `json:"scopes,omitempty"` // of finished turns, maybe not empty yet
 }
 
 // Agent: the Mistral Vibe adapter.
@@ -63,6 +64,7 @@ type Agent struct {
 	start       func(argv []string, folder string, env []string) (currentTurn, error)
 	launchFile  func(argv []string, folder string, env []string, output, errs string) (currentTurn, error)
 	offService  func(cmd []string, unit string) []string
+	scopes      machine.Scopes
 	readCaps    func(bin string) cliCaps
 	getenv      func(string) string
 	turnsFolder string
@@ -103,6 +105,7 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Age
 		start:       startTurn,
 		launchFile:  startTurnOnFiles,
 		offService:  machine.OutsideService,
+		scopes:      machine.SystemScopes(),
 		readCaps:    helpCapsOf,
 		getenv:      os.Getenv,
 		turnsFolder: filepath.Join(machine.Expand(state.StateDir()), "vibe-tours"),

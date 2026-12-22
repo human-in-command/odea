@@ -124,6 +124,8 @@ type holding struct {
 	// activeScopes: the active systemd scopes of a prefix (to report orphans at resume;
 	// nil: never, as in tests).
 	activeScopes func(prefix string) []machine.ActiveScope
+	// scopes: the gestures on the scopes recorded on the conversations.
+	scopes machine.Scopes
 }
 
 // startHold: (re)put a conversation into its engine. Returns the engine, or an
@@ -139,6 +141,7 @@ func (z *ZCode) startHold(r *launchedConversation) (*heldEngine, string, error) 
 	if err != nil {
 		return nil, "moteur", err
 	}
+	z.noteEngineScope(r, mt)
 	m := mt.m
 	// the spawn mode (yolo by default) is set at creation AND at each resume. Without
 	// it, ZCode creates the session in "build": each tool asks for an approval through

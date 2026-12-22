@@ -168,6 +168,9 @@ type TerminateTarget struct {
 	Binary         string
 	SessionKey     string
 	WithoutSession bool
+	// StopLeftovers: nobody takes over from this session, what its finished turns
+	// left running is stopped too. False after a handoff: the successor may use it.
+	StopLeftovers bool
 }
 
 // Terminates: odea/session.terminate.

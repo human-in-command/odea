@@ -180,7 +180,7 @@ func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 	}
 	c := plan.c
 	startedAt := time.Now()
-	t, detached, err := a.launchProcess(plan.argv, c.Folder, a.turnEnv(a.confEnv(), plan.role, plan.sup), plan.unit)
+	t, scope, err := a.launchProcess(plan.argv, c.Folder, a.turnEnv(a.confEnv(), plan.role, plan.sup), plan.unit)
 	if err != nil {
 		if plan.outputDir != "" {
 			_ = os.RemoveAll(plan.outputDir)
@@ -203,7 +203,7 @@ func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 			ids = append(ids, e.id)
 		}
 	}
-	a.memorize(c, t, detached, false, ids, plan.outputDir, startedAt)
+	a.memorize(c, t, scope, false, ids, plan.outputDir, startedAt)
 	defer a.eraseTurn(c, t)
 	a.journal("conversation %s: resume turn started (session %s)", key, plan.resumed)
 	output, errTurn := t.Result()
