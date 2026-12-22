@@ -254,3 +254,55 @@ test('Levels panel renders zero emoji and carries full FR/EN i18n keys', async (
     restore();
   }
 });
+
+test('the kind switch marks its answer, shows no older answer while a kind loads, and moves with the keys', async () => {
+  const restore = installFakeDom();
+  try {
+    const { renderLevelsPanel, resetLevelsExpansion } = await import('../../../web/js/plans/levels-panel.js');
+    setAppLanguage('fr');
+    const names = new Map([['opencode', 'OpenCode Zen']]);
+    const view = {
+      levels: [{
+        rank: 20,
+        reason: 'best_quota',
+        chosen: { tool: 'opencode', model: 'big-pickle', effort: '', provider: 'opencode', rank: 20 },
+        candidates: [{ tool: 'opencode', model: 'big-pickle', effort: '', provider: 'opencode', billing_tier: 'free', selected: true, eligible: true, reason: 'best_quota' }],
+      }],
+      accounts: [{ id: 1, provider: 'opencode', label: 'OpenCode Zen', billing_tier: 'free' }],
+    };
+    const find = (node, pred, out = []) => {
+      if (pred(node)) out.push(node);
+      for (const child of node.children) find(child, pred, out);
+      return out;
+    };
+    const isKind = (n) => (n.className || '').split(/\s+/).includes('lv-kind');
+    const chosen = [];
+    const onKind = (kind) => chosen.push(kind);
+
+    // A kind still loading: the switch is drawn, its checked button is that kind, no card of an older answer.
+    const loading = renderLevelsPanel(null, names, () => {}, false, [], 'open', onKind);
+    const kinds = find(loading, isKind);
+    assert.equal(kinds.length, 4);
+    const checked = kinds.filter((k) => k.attributes['aria-checked'] === 'true');
+    assert.deepEqual(checked.map((k) => k.dataset.levelKind), ['open']);
+    assert.equal(find(loading, (n) => (n.className || '').includes('lv-card')).length, 0);
+    assert.match(loading.textContent, /Lecture/);
+
+    // Keys move the choice from the checked kind (ArrowRight), and a click chooses another kind.
+    const open = kinds.find((k) => k.dataset.levelKind === 'open');
+    open.listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {} });
+    kinds.find((k) => k.dataset.levelKind === 'client_zdr').listeners.click[0]({ stopPropagation() {} });
+    assert.deepEqual(chosen, ['no_supervised', 'client_zdr']);
+
+    // An answer for the kind drawn: its cards are drawn, under the checked kind. (The kind focus
+    // of the last choice is cleared first: it needs a browser frame, which Node does not have.)
+    resetLevelsExpansion();
+    const answered = renderLevelsPanel(view, names, () => {}, false, [], 'none', onKind);
+    assert.equal(find(answered, (n) => (n.className || '').includes('lv-card')).length, 1);
+    const answeredKinds = find(answered, isKind);
+    assert.equal(answeredKinds.find((k) => k.attributes['aria-checked'] === 'true').dataset.levelKind, 'none');
+  } finally {
+    setAppLanguage('fr');
+    restore();
+  }
+});
