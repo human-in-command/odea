@@ -93,3 +93,21 @@ func TestAutoAnswerTextsNeverNameTheThreshold(t *testing.T) {
 		}
 	}
 }
+
+func TestAutomaticAnswerAsAMemoryDecision(t *testing.T) {
+	at := autoAnswerT0
+	card := MemoryCard{MessageID: 9, Options: []string{"yes", "no"}, AnswerOptions: []int{0}, AnsweredAt: &at, AnsweredByHuman: true}
+	card.AutoAnswer = apiv3.AutoAnswerStatusSent
+	got, ok := MemoryDecisionFromCard(card)
+	if !ok || got.SaidByHuman || got.Answer != AutomaticAnswerText("yes") {
+		t.Fatalf("sent: %+v, %v", got, ok)
+	}
+	card.AutoAnswer = apiv3.AutoAnswerStatusCorrected
+	if got, ok := MemoryDecisionFromCard(card); ok {
+		t.Fatalf("a corrected answer is no longer a decision: %+v", got)
+	}
+	card.AutoAnswer = apiv3.AutoAnswerStatusHeld
+	if got, ok := MemoryDecisionFromCard(card); !ok || !got.SaidByHuman || got.Answer != "yes" {
+		t.Fatalf("a taken card answered by the person: %+v, %v", got, ok)
+	}
+}

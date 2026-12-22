@@ -9,6 +9,7 @@ import (
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	memoryports "odea/server/internal/ports/memory"
 	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
@@ -148,6 +149,24 @@ func TestAutomaticAnswerSending(t *testing.T) {
 		t.Fatalf("facts = %+v, %v", facts, err)
 	}
 
+	// The memory decision source reads the card as automatic.
+	decisionStatus := func() apiv3.AutoAnswerStatus {
+		t.Helper()
+		records, err := postgres.NewMemoryDecisionsRepo(pool).ListDecisionRecords(ctx, memoryports.DecisionFilter{ViewerUserID: userID, ViewerAgentID: agentID, Limit: 100})
+		if err != nil {
+			t.Fatalf("decisions: %v", err)
+		}
+		for _, rec := range records {
+			if rec.Card != nil && rec.Card.MessageID == sent {
+				return rec.Card.AutoAnswer
+			}
+		}
+		t.Fatalf("card %d is missing from the decisions", sent)
+		return ""
+	}
+	if got := decisionStatus(); got != apiv3.AutoAnswerStatusSent {
+		t.Fatalf("decision source = %q", got)
+	}
 	row, err := ui.GetUIQuestionForAction(ctx, userID, sent)
 	if err != nil {
 		t.Fatalf("load: %v", err)
@@ -165,6 +184,10 @@ func TestAutomaticAnswerSending(t *testing.T) {
 	var options string
 	if err := pool.QueryRow(ctx, `SELECT answer_options::text FROM messages WHERE id = $1`, sent).Scan(&options); err != nil || options != "[0]" {
 		t.Fatalf("first answer = %q, %v", options, err)
+	}
+
+	if got := decisionStatus(); got != apiv3.AutoAnswerStatusCorrected {
+		t.Fatalf("decision source after correction = %q", got)
 	}
 
 	// The person and the worker answer together: exactly one answer.
