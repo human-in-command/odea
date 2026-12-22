@@ -1,7 +1,7 @@
 /*
  * Odea v2 — sketch-render.js:
  * Canvas 2D rendering primitives (`drawBackgroundGrid`, `drawImageContain`, `drawCurve`,
- * `drawArrow`, `drawShapeLabel`, `drawObject`), `cloneObjects`, and `loadImageBlob` for the
+ * `drawArrow`, `drawShapeLabel`, `drawObject`) and `loadImageBlob` for the
  * thread composer sketch board (`sketch.js`).
  *
  * Native ES module, no build tool; leaf module imported by `sketch.js`.
@@ -13,13 +13,6 @@ import { toneColor, strokeWidthPx } from './sketch-pure.js';
 /** @typedef {import('./sketch-pure.js').SketchObject} SketchObject */
 /** @typedef {{ img: HTMLImageElement, dataUrl: string }} BackgroundImage */
 /** @typedef {CanvasRenderingContext2D} Context */
-
-/** @param {SketchObject[] | null | undefined} list @returns {SketchObject[]} */
-export function cloneObjects(list) {
-  return (list || []).map((o) => (o.t === 'trait' || o.t === 'surligneur') && o.pts
-    ? { ...o, pts: o.pts.map((p) => [p[0], p[1]]) }
-    : { ...o });
-}
 
 /** @param {Blob} blob @returns {Promise<BackgroundImage>} */
 export function loadImageBlob(blob) {

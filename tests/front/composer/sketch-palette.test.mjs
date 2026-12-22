@@ -157,10 +157,10 @@ describe('sketch theme-independent colors and enriched options', () => {
     await withFakeDom(async () => {
       const { sketchZone } = await import('../../../web/js/composer/sketch.js');
       const zone = sketchZone({
-        pieces: { items: [], replaceOrAdd: () => {} },
-        focusTexte: () => {},
+        attachments: { replaceOrAdd: () => {} },
+        focusText: () => {},
       });
-      const swatches = findAll(zone.enveloppe, (el) => el.dataset && el.dataset.tone);
+      const swatches = findAll(zone.envelope, (el) => el.dataset && el.dataset.tone);
       assert.equal(swatches.length, TONES.length);
       for (const t of TONES) {
         const btn = swatches.find((el) => el.dataset.tone === t.id);

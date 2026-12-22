@@ -203,10 +203,10 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   updateWarning();
   let sketch = null;
   const attachments = attachmentsZone(status, null, {
-    onEditImage: (entry) => { if (sketch) sketch.editerPieceEnAttente(entry); },
+    onEditImage: (entry) => { if (sketch) sketch.editPending(entry); },
     pending: composerWaiting.of(t.id),
   });
-  sketch = sketchZone({ pieces: attachments, focusTexte: () => ta.focus() });
+  sketch = sketchZone({ attachments, focusText: () => ta.focus() });
   const secret = zoneSecret(t.id);
   const answerEl = h('div', { class: 'cmp-answer', hidden: true });
   const updateAnswer = () => {
@@ -393,9 +393,9 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   });
   loadPresets().then(drawRow, () => {});
   send.addEventListener('click', async () => {
-    if (sketch && sketch.aContenuEnCours()) {
+    if (sketch && sketch.hasUnsentContent()) {
       send.disabled = true;
-      try { await sketch.joindreAuMessage(); } finally { send.disabled = false; }
+      try { await sketch.attach(); } finally { send.disabled = false; }
     }
     const c = ta.value.trim();
     if (!c && !attachments.count()) { ta.focus(); return; }
@@ -435,13 +435,13 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   const bar = h('div', { class: 'cmp-bar' });
   const box = h('div', { class: 'cmp-box' });
   const zone = h('div', { class: 'composer', dataset: { fil: String(t.id) } }, tray, management.panel,
-    answerEl, topRac, sketch.enveloppe, box, secret.panneau, warning, warningBox, status, attachments.input);
+    answerEl, topRac, sketch.envelope, box, secret.panneau, warning, warningBox, status, attachments.input);
   zone.__disposer = () => {
     emojis.close();
     if (thumbMq.matches) {
       clear(topRac);
       clear(tray).append(h('div', { class: 'cmp-pl-l' }, forWhom),
-        h('div', { class: 'cmp-pl-g' }, attachments.button, sketch.bouton, secret.bouton),
+        h('div', { class: 'cmp-pl-g' }, attachments.button, sketch.button, secret.bouton),
         h('div', { class: 'cmp-pl-r' }, h('span', { class: 'cmp-kicker', text: tr('threads.shortcuts') }), row));
       clear(bar);
       clear(box).append(more, emojis.wrap, ta, send, attachments.list);
@@ -450,7 +450,7 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
       toggleTray(false);
       clear(tray);
       clear(topRac).append(row);
-      clear(bar).append(forWhom, emojis.wrap, attachments.button, sketch.bouton, secret.bouton, manageRac, h('span', { class: 'pt-fill' }), kbd, send);
+      clear(bar).append(forWhom, emojis.wrap, attachments.button, sketch.button, secret.bouton, manageRac, h('span', { class: 'pt-fill' }), kbd, send);
       clear(box).append(ta, attachments.list, bar);
       ta.placeholder = tr('threads.compose_ph');
     }

@@ -65,11 +65,16 @@ function forSet(tid, handle) {
  * The participants a "To" can target: agents (the human is never designated), per session: a
  * closed session will receive nothing any more, it is not offered; a "whole agent" row
  * (historical participant) stays, as a fallback.
- * @template {Partial<Pick<Participant, 'agent_type' | 'session_ended_at'>> | null | undefined} S
- * @param {S[] | null | undefined} shares
+ * @template {(Partial<Pick<Participant, 'agent_type' | 'session_ended_at'>> | null | undefined)[]
+ *   | null | undefined} L
+ * @param {L} shares
+ * @returns {NonNullable<L>} the same kind of list: a screen keeps its own participant type
  */
 export function forTargets(shares) {
-  return (shares || []).filter((x) => x && x.agent_type !== HUMAN_TYPE && !x.session_ended_at);
+  /** @type {(Partial<Pick<Participant, 'agent_type' | 'session_ended_at'>> | null | undefined)[]} */
+  const list = shares || [];
+  const kept = list.filter((x) => x && x.agent_type !== HUMAN_TYPE && !x.session_ended_at);
+  return /** @type {NonNullable<L>} `filter` keeps the elements of `shares` */ (kept);
 }
 
 /**

@@ -33,7 +33,7 @@ export const DEFAULT_CANVAS = [1080, 380];
  */
 
 /** @param {string} fr @param {string} en */
-const loc = (fr, en) => (currentAppLanguage() === 'en' ? en : fr);
+export const loc = (fr, en) => (currentAppLanguage() === 'en' ? en : fr);
 
 // Fixed theme-independent hex colors for sketch swatches and rendered strokes.
 export const TONES = [
