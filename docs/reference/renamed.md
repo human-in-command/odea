@@ -12,7 +12,7 @@ This page lists every name that Odea accepts today and that the next major versi
 
 ## Rules that apply to every row
 
-1. The English name in `connector/grammaire.json` is the canonical name. The French name stays accepted as an alias until 2.0, and a French name never becomes canonical again.
+1. The English name in `connector/grammar/` is the canonical name. The French name stays accepted as an alias until 2.0, and a French name never becomes canonical again.
 2. A doubled name (an English synonym or a former name) is accepted next to the canonical one. Both are removed in 2.0 and the canonical name stays.
 3. A value (such as `--acces libre`) is renamed like a name: the French value is accepted until 2.0.
 4. A rename removes nothing before 2.0. Until then the binary answers the old name like the new one.
@@ -307,7 +307,7 @@ This page lists every name that Odea accepts today and that the next major versi
 
 ## Gestures read by the code
 
-Some gestures are not in the grammar (`connector/grammaire.json`): the code reads them as the first word after a command, in `connector/internal/operations`. They are listed here so that no name is left out.
+Some gestures are not in the grammar (`connector/grammar/`): the code reads them as the first word after a command, in `connector/internal/operations`. They are listed here so that no name is left out.
 
 | Command | Current gesture | Name to use | Since |
 |---|---|---|---|
