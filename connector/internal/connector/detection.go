@@ -19,35 +19,17 @@ import (
 	"odea/shared/apiv3"
 )
 
-// InventoryTool describes a tool entry in InventoryView.
-type InventoryTool struct {
-	Tool          string  `json:"tool"`
-	State         string  `json:"state"`
-	Installed     bool    `json:"installed"`
-	Version       *string `json:"version"`
-	SourceVersion *string `json:"source_version"`
-}
-
-// InventoryRoot describes a candidate root entry in InventoryView.
-type InventoryRoot struct {
-	Path  string `json:"path"`
-	State string `json:"state"`
-}
-
-// InventoryAccount describes a detected account entry in InventoryView.
-type InventoryAccount struct {
-	Provider         string `json:"provider"`
-	Label            string `json:"label"`
-	State            string `json:"state"`
-	StableIdentifier bool   `json:"stable_identifier"`
-}
-
-// InventoryView is the typed inventory payload sent in declarations and local diagnostics.
-type InventoryView struct {
-	Tools        []InventoryTool    `json:"tools"`
-	Roots        []InventoryRoot    `json:"roots"`
-	ToolAccounts []InventoryAccount `json:"tool_accounts"`
-}
+// The inventory of a declaration, as the shared types.
+type (
+	// InventoryTool describes a tool in InventoryView.
+	InventoryTool = apiv3.DeclaredTool
+	// InventoryRoot describes a candidate root entry in InventoryView.
+	InventoryRoot = apiv3.DeclaredRoot
+	// InventoryAccount describes a detected account entry in InventoryView.
+	InventoryAccount = apiv3.DeclaredAccount
+	// InventoryView is the typed inventory payload sent in declarations and local diagnostics.
+	InventoryView = apiv3.DeclaredInventory
+)
 
 // AgoraDetectionView is the typed diagnostic payload returned by DetectionWithAgora.
 type AgoraDetectionView struct {

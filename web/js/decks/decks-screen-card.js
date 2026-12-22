@@ -114,7 +114,7 @@ export function createDeckCard({
         return h('div', { class: 'trv-img' }, sheet(), h('span', { class: 'trv-num', text: `#${b.id}` }));
       };
       // the frame (and the error replacing it) stays; the status tag changes
-      const frame = renders.prendre(attachmentKey(b), buildAttachmentNode);
+      const frame = renders.take(attachmentKey(b), buildAttachmentNode);
       const st = frame.querySelector(':scope > .trv-st');
       if (st) st.remove();
       const tag = blockTag(b);
@@ -135,7 +135,7 @@ export function createDeckCard({
     if (isNatureReading()) return null;
     const s = blockSign(b, blockChoices(b));
     if (!s) return null;
-    return h('span', { class: `trv-st st-${s.cle}` }, pill(s.cle), s.libelle);
+    return h('span', { class: `trv-st st-${s.key}` }, pill(s.key), s.label);
   }
 
   function card(b, asTile = false) {
@@ -146,7 +146,7 @@ export function createDeckCard({
       dataset: { bloc: b.id, f: `c${b.id}` },
       tabindex: '-1',
       'aria-label': [tp('te.block_n', { id: b.id }), b.archived ? tp('core.palier_archive')
-        : ((blockSign(b, blockChoices(b)) || {}).libelle || (asksDecision(b) ? tp('trv.st_to_see') : '')).toLowerCase()].filter(Boolean).join(', '),
+        : ((blockSign(b, blockChoices(b)) || { label: '' }).label || (asksDecision(b) ? tp('trv.st_to_see') : '')).toLowerCase()].filter(Boolean).join(', '),
     });
     if (tileMode) {
       const capText = (b.caption || (b.attachment && b.attachment.name) || `#${b.id}`).trim();
@@ -221,7 +221,7 @@ export function createDeckCard({
     if (state.mode !== 'bureau') return null;
     const rs = b.remarks || [];
     const pendingIds = pendingRemarkIds(state.doc);
-    const hasDraft = brs.a(b.id) && !state.saisieCarte.has(b.id);
+    const hasDraft = brs.has(b.id) && !state.saisieCarte.has(b.id);
     if (!rs.length && !hasDraft) return null;
     const shown = rs.slice(-2);
     const hiddenCount = Math.max(0, rs.length - shown.length);
@@ -252,7 +252,7 @@ export function createDeckCard({
     if (hasDraft) {
       const d = h('button', { class: 'trv-rs-r humain draft-unsent', type: 'button', role: 'listitem' },
         h('span', { class: 'trv-rs-h' }, h('b', { text: 'Brouillon' }), h('span', { class: 'trv-draft-tag', text: 'partira avec vos retours' })),
-        h('span', { class: 'trv-rs-c', text: brs.lire(b.id).replace(/\s+/g, ' ').trim() }));
+        h('span', { class: 'trv-rs-c', text: brs.read(b.id).replace(/\s+/g, ' ').trim() }));
       d.addEventListener('click', (ev) => { ev.stopPropagation(); state.saisieCarte.add(b.id); draw(true); });
       items.push(d);
     }
@@ -277,14 +277,14 @@ export function createDeckCard({
   function inputUnderCard(b) {
     if (state.mode !== 'bureau' || b.archived || !canWrite()) return null;
     const passage = pendingPassage(b.id);
-    const open = state.saisieCarte.has(b.id) || brs.a(b.id) || !!passage;
+    const open = state.saisieCarte.has(b.id) || brs.has(b.id) || !!passage;
     if (!open) return null;
     const ta = h('textarea', { class: 'trv-inline-ta', rows: '2',
       placeholder: tp('te.inline_ph', { id: b.id }),
       'aria-label': tp('te.inline_aria', { id: b.id }),
       dataset: { bloc: String(b.id), f: `ta${b.id}` } });
-    ta.value = brs.lire(b.id);
-    followDraft(ta, (text) => brs.garder(b.id, text));
+    ta.value = brs.read(b.id);
+    followDraft(ta, (text) => brs.keep(b.id, text));
     const err = h('div', { class: 'cmp-stat', role: 'alert' });
     const close = h('button', { class: 'btn small', type: 'button', text: tp('common.close') });
     const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('te.note_on_n', { id: b.id }) });
@@ -302,7 +302,7 @@ export function createDeckCard({
       clear(err);
       try {
         await sendRemark(b.id, passage ? passage.ancre : null, text, { auto_resume: asksDecision(b) });
-        if (sendClears(text, brs.lire(b.id))) brs.garder(b.id, '');
+        if (sendClears(text, brs.read(b.id))) brs.keep(b.id, '');
         state.saisieCarte.delete(b.id);
         if (passage && state.passageCarte === passage) state.passageCarte = null;
         draw(true);
@@ -329,8 +329,8 @@ export function createDeckCard({
     const roReason = readOnlyReasonFor(b);
     const rqState = blockCommentButtonState({ readOnlyReason: roReason, remarkCount: n });
     const rq = h('button', { class: 'trv-rq', type: 'button', disabled: rqState.disabled, title: rqState.title, dataset: { f: `r${b.id}` },
-      'aria-label': tp('te.write_block_aria', { id: b.id, rem: remarksLabel(n) }) + (brs.a(b.id) ? tp('te.a_draft_suffix') : '') },
-    ic('bulle'), n ? String(n) : null, brs.a(b.id) ? h('i', { class: 'trv-rq-br', 'aria-hidden': 'true' }) : null);
+      'aria-label': tp('te.write_block_aria', { id: b.id, rem: remarksLabel(n) }) + (brs.has(b.id) ? tp('te.a_draft_suffix') : '') },
+    ic('bulle'), n ? String(n) : null, brs.has(b.id) ? h('i', { class: 'trv-rq-br', 'aria-hidden': 'true' }) : null);
     rq.addEventListener('click', () => {
       if (rqState.mode === 'disabled') return;
       if (rqState.mode === 'modal_readonly') {
@@ -358,14 +358,14 @@ export function createDeckCard({
     // the buttons are the choices of the panel; an agent's choice, neutral, carries its
     // shortcut in place of the icon
     return h('div', { class: `trv-dec${ch.length > 3 ? ' many' : ''}`, style: `--n:${ch.length}` }, ch.map((c, i) => {
-      const s = c.cle;
+      const s = c.key;
       const k = choiceShortcut(c, i, ch);
       const on = b.status === s;
       const x = h('button', { class: `st-${statusClass(s)}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
         disabled: !!roReason || state.envoi.has(b.id),
-        title: verdictButtonTitle({ choiceLabel: c.libelle, shortcut: k, isActive: on, readOnlyReason: roReason }),
+        title: verdictButtonTitle({ choiceLabel: c.label, shortcut: k, isActive: on, readOnlyReason: roReason }),
         dataset: { f: `s${b.id}-${s}` } },
-      STATUS_ICON[s] ? ic(STATUS_ICON[s]) : h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: k }), h('span', { text: c.libelle }));
+      STATUS_ICON[s] ? ic(STATUS_ICON[s]) : h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: k }), h('span', { text: c.label }));
       x.addEventListener('click', (ev) => { choose(b.id, false); decide(b.id, s, false, ev.detail > 0); });
       return x;
     }), rq);

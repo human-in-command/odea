@@ -112,44 +112,23 @@ func (c *Claude) completeFromJob(r *launchedConversation) {
 func (c *Claude) wakeInBackground(l *claudeDelivery, r *launchedConversation, msgs []string) {
 	transcript := c.transcriptPath(l.key)
 	if transcript == "" {
-		c.lmu.Lock()
-		r.nextTry = time.Now().Add(wakeTranscriptMissing)
-		r.fail("conversation transcript not found (purged?)")
-		c.lmu.Unlock()
-		c.journal("conversation %s: transcript missing (purged?), wake-up impossible; messages kept, retrying in %s",
-			l.key, wakeTranscriptMissing)
+		c.postponeForMissingTranscript(l.key, r)
 		return
 	}
 	text, taken := ResumeText(msgs)
 	if len(taken) == 0 {
 		return
 	}
-	e := c.inProgressFolder(l.key)
-	if err := os.MkdirAll(e, 0o700); err != nil {
+	carried := c.inProgressFolder(l.key)
+	if !takeInProgress(carried, taken) {
 		return
 	}
-	for _, f := range taken {
-		_ = move(f, filepath.Join(e, filepath.Base(f)))
-	}
-	c.lmu.Lock()
-	job, bin, folder, mode, name, model := r.Job, r.Binary, r.Folder, r.Mode, r.Name, r.Model
-	effort, isolation := r.Reasoning, r.Isolation
-	env := r.Env
-	c.lmu.Unlock()
+	job := c.wakeSettingsOf(r)
 	// ended since the start of piloter? Neither `claude rm`, nor wake-up.
 	if c.finishedBeforeWake(r, "before removing job") {
 		return
 	}
-	// The job at rest is still listed, `--bg --resume` would start as a copy; and a
-	// refused `rm` stays refused durably (measured on a Windows machine: three
-	// refusals in a row, at night then on retry). The wake-up goes straight to the -p
-	// turn, which resumes the conversation by its key without `rm`.
-	if why, said := c.removeStoppedJob(bin, l.key, job); why != "" {
-		c.failedWake(r, why, said)
-		c.lmu.Lock()
-		r.printFallback, r.nextTry = true, time.Time{}
-		c.lmu.Unlock()
-		c.journal("conversation %s: background wake-up impossible (job %s not removed), falling back to -p turn", l.key, job)
+	if !c.clearStoppedJob(r, l.key, job) {
 		return
 	}
 	before := int64(0)
@@ -161,73 +140,171 @@ func (c *Claude) wakeInBackground(l *claudeDelivery, r *launchedConversation, ms
 	if c.finishedBeforeWake(r, "before claude --bg --resume") {
 		return
 	}
-	start := time.Now()
-	unit := fmt.Sprintf("odea-claude-%s-%d-%d", job, time.Now().UnixMilli(), resumeNumber.Add(1))
-	cmd := c.outsideService(BgResumeCommand(bin, l.key, mode, name, model, effort, isolation, text), unit)
-	code, out, errs, err := c.runCLI(cmd, folder, BgLaunchEnv(os.Environ(), env), bgWakeTimeout)
-	output := strings.TrimSpace(out + errs)
-	fresh := ReadBgJob(output)
+	res := c.resumeInBackground(l.key, job, text)
 	// an end that arrived DURING the start (Finish marks it before its
 	// `claude stop`, which may have run before the CLI restarted the job): the woken
 	// job is stopped here, its messages discarded.
 	if c.isFinished(r) {
-		c.stopFinishedWake(bin, job, fresh)
+		c.stopFinishedWake(job.bin, job.id, res.fresh)
 		c.finishedBeforeWake(r, "during claude --bg --resume")
 		return
 	}
-	// reason: what failed; said: the CLI's own words.
-	reason, said := "", ""
+	reason, said := c.wakeFailure(job, res, transcript, before, text)
+	if reason != "" {
+		c.settleFailedWake(r, job.id, res, reason, said)
+		return
+	}
+	// (C): the text is in the transcript, but the task may have stopped at once on
+	// the login (observed one night) — its messages then go back to the queue.
+	if detail := c.jobBlockedOnLogin(job.id, res.start); detail != "" {
+		c.wakeBlockedOnLogin(r, detail)
+		return
+	}
+	c.settleWake(r, l.key, carried)
+	c.journal("conversation %s woken in background: claude --bg --resume, job %s, %q, %d message(s)",
+		l.key, job.id, job.name, len(taken))
+}
+
+// postponeForMissingTranscript: without transcript there is nothing to resume;
+// the messages are kept and the wake-up retried later.
+func (c *Claude) postponeForMissingTranscript(key string, r *launchedConversation) {
+	c.lmu.Lock()
+	r.nextTry = time.Now().Add(wakeTranscriptMissing)
+	r.fail("conversation transcript not found (purged?)")
+	c.lmu.Unlock()
+	c.journal("conversation %s: transcript missing (purged?), wake-up impossible; messages kept, retrying in %s",
+		key, wakeTranscriptMissing)
+}
+
+// takeInProgress: the carried messages move to the in-progress folder; false
+// if it cannot be created (they stay pending).
+func takeInProgress(folder string, taken []string) bool {
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return false
+	}
+	for _, f := range taken {
+		_ = move(f, filepath.Join(folder, filepath.Base(f)))
+	}
+	return true
+}
+
+// wakeSettings: what the wake-up needs of a conversation, copied out of the lock.
+type wakeSettings struct {
+	id, bin, folder, mode, name, model, effort, isolation string
+	env                                                   map[string]string
+}
+
+func (c *Claude) wakeSettingsOf(r *launchedConversation) wakeSettings {
+	c.lmu.Lock()
+	defer c.lmu.Unlock()
+	return wakeSettings{
+		id: r.Job, bin: r.Binary, folder: r.Folder, mode: r.Mode, name: r.Name, model: r.Model,
+		effort: r.Reasoning, isolation: r.Isolation, env: r.Env,
+	}
+}
+
+// clearStoppedJob: the stopped job removed before the resume. False: the
+// removal was refused, the conversation goes to the -p turn.
+//
+// The job at rest is still listed, `--bg --resume` would start as a copy; and a
+// refused `rm` stays refused durably (measured on a Windows machine: three
+// refusals in a row, at night then on retry). The wake-up goes straight to the -p
+// turn, which resumes the conversation by its key without `rm`.
+func (c *Claude) clearStoppedJob(r *launchedConversation, key string, job wakeSettings) bool {
+	why, said := c.removeStoppedJob(job.bin, key, job.id)
+	if why == "" {
+		return true
+	}
+	c.failedWake(r, why, said)
+	c.lmu.Lock()
+	r.printFallback, r.nextTry = true, time.Time{}
+	c.lmu.Unlock()
+	c.journal("conversation %s: background wake-up impossible (job %s not removed), falling back to -p turn", key, job.id)
+	return false
+}
+
+// bgResume: what `claude --bg --resume` handed back.
+type bgResume struct {
+	start  time.Time
+	code   int
+	output string
+	fresh  string // the job the CLI says it started ("": none)
+	err    error
+}
+
+func (c *Claude) resumeInBackground(key string, job wakeSettings, text string) bgResume {
+	start := time.Now()
+	unit := fmt.Sprintf("odea-claude-%s-%d-%d", job.id, time.Now().UnixMilli(), resumeNumber.Add(1))
+	cmd := c.outsideService(BgResumeCommand(job.bin, key, job.mode, job.name, job.model, job.effort, job.isolation, text), unit)
+	code, out, errs, err := c.runCLI(cmd, job.folder, BgLaunchEnv(os.Environ(), job.env), bgWakeTimeout)
+	output := strings.TrimSpace(out + errs)
+	return bgResume{start: start, code: code, output: output, fresh: ReadBgJob(output), err: err}
+}
+
+// wakeFailure: what failed ("": the wake-up succeeded) and the CLI's own
+// words. A copy is stopped and removed here.
+func (c *Claude) wakeFailure(job wakeSettings, res bgResume, transcript string, before int64, text string) (reason, said string) {
+	if reason, said = resumeFailure(res); reason != "" {
+		return reason, said
+	}
+	if res.fresh != job.id {
+		c.removeCopy(job.bin, res.fresh)
+		return fmt.Sprintf("CLI spawned a copy (job %s, not %s): copy stopped and removed", res.fresh, job.id), ""
+	}
+	marker := resumeMarker(text)
+	if marker != "" && waitMarker(transcript, before, marker, wakeProofTimeout) != nil {
+		return fmt.Sprintf("wake-up left no trace in transcript after %s", wakeProofTimeout), ""
+	}
+	return "", ""
+}
+
+// resumeFailure: the command itself failed, or started no job. Pure.
+func resumeFailure(res bgResume) (reason, said string) {
 	switch {
-	case err != nil:
-		reason = "claude --bg --resume : " + ErrorName(err)
-	case code != 0 || fresh == "":
-		reason = fmt.Sprintf("claude --bg --resume (code %d)", code)
-		said = contract.Prefix(output, 300)
-	case fresh != job:
-		c.removeCopy(bin, fresh)
-		reason = fmt.Sprintf("CLI spawned a copy (job %s, not %s): copy stopped and removed", fresh, job)
-	default:
-		marker := markerOf(strings.TrimPrefix(text, resumeHeader))
-		if marker == "" {
-			marker = markerOf(text)
-		}
-		if marker != "" && waitMarker(transcript, before, marker, wakeProofTimeout) != nil {
-			reason = fmt.Sprintf("wake-up left no trace in transcript after %s", wakeProofTimeout)
+	case res.err != nil:
+		return "claude --bg --resume : " + ErrorName(res.err), ""
+	case res.code != 0 || res.fresh == "":
+		return fmt.Sprintf("claude --bg --resume (code %d)", res.code), contract.Prefix(res.output, 300)
+	}
+	return "", ""
+}
+
+// resumeMarker: what proves in the transcript that the text arrived, taken
+// after the resume header when there is something there. Pure.
+func resumeMarker(text string) string {
+	if marker := markerOf(strings.TrimPrefix(text, resumeHeader)); marker != "" {
+		return marker
+	}
+	return markerOf(text)
+}
+
+// settleWake: the carried messages have entered the conversation.
+func (c *Claude) settleWake(r *launchedConversation, key, carried string) {
+	var entered []string
+	for _, f := range files(carried) {
+		if identFromName(filepath.Base(f)) != "" {
+			_ = os.Remove(f)
+			entered = append(entered, f)
 		}
 	}
-	if reason == "" {
-		// (C): the text is in the transcript, but the task may have stopped at once on
-		// the login (observed one night) — its messages then go back to the queue.
-		if detail := c.jobBlockedOnLogin(job, start); detail != "" {
-			c.wakeBlockedOnLogin(r, detail)
-			return
-		}
-		var entered []string
-		for _, f := range files(e) {
-			if identFromName(filepath.Base(f)) != "" {
-				_ = os.Remove(f)
-				entered = append(entered, f)
-			}
-		}
-		c.noteEntered(l.key, entered) // the acknowledgement goes out
-		c.lmu.Lock()
-		r.bgFailures = 0
-		r.succeed()
-		c.lmu.Unlock()
-		c.TurnSucceeded(r.Key)
-		c.journal("conversation %s woken in background: claude --bg --resume, job %s, %q, %d message(s)",
-			l.key, job, name, len(taken))
+	c.noteEntered(key, entered) // the acknowledgement goes out
+	c.lmu.Lock()
+	r.bgFailures = 0
+	r.succeed()
+	c.lmu.Unlock()
+	c.TurnSucceeded(r.Key)
+}
+
+// settleFailedWake: (C): a wake-up that hits the login is not a failure (neither
+// -p fallback, nor outage) — the CLI output says so, or the job state when the
+// text did not reach the transcript.
+func (c *Claude) settleFailedWake(r *launchedConversation, job string, res bgResume, reason, said string) {
+	if LogoutSign(res.output) {
+		c.wakeBlockedOnLogin(r, contract.Prefix(res.output, 200))
 		return
 	}
-	// (C): a wake-up that hits the login is not a failure (neither -p fallback, nor
-	// outage) — the CLI output says so, or the job state when the text did not reach
-	// the transcript.
-	if LogoutSign(output) {
-		c.wakeBlockedOnLogin(r, contract.Prefix(output, 200))
-		return
-	}
-	if fresh == job {
-		if detail := c.jobBlockedOnLogin(job, start); detail != "" {
+	if res.fresh == job {
+		if detail := c.jobBlockedOnLogin(job, res.start); detail != "" {
 			c.wakeBlockedOnLogin(r, detail)
 			return
 		}
@@ -380,22 +457,7 @@ func (c *Claude) OnPlanExhausted(fn func(provider, window string, resumed time.T
 // OutOfCreditSign: does the output or failure reason carry a sign of an
 // exhausted Anthropic plan or quota? Pure.
 func OutOfCreditSign(output string) bool {
-	s := strings.ToLower(output)
-	for _, m := range []string{
-		"hit your limit",
-		"usage limit",
-		"rate_limit_error",
-		"rate limit exceeded",
-		"quota exceeded",
-		"http 429",
-		"status 429",
-		"error 429",
-	} {
-		if strings.Contains(s, m) {
-			return true
-		}
-	}
-	return false
+	return contract.HasFailureSign(Tool, contract.MarkRefusal, output)
 }
 
 // failedWake: the carried messages go back to waiting, the next attempt waits

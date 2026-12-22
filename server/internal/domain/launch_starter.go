@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"odea/shared/apiv3"
@@ -53,23 +54,10 @@ func CheckStarterLaunch(r StarterLaunchRequest) *Refusal {
 // InstallationOffersStarter reads an installation's declared capabilities: its launch lists
 // the starter mode.
 func InstallationOffersStarter(rawCaps []byte) bool {
-	if len(rawCaps) == 0 {
-		return false
-	}
-	var doc struct {
-		Present map[string]struct {
-			Modes []string `json:"modes"`
-		} `json:"present"`
-	}
-	if json.Unmarshal(rawCaps, &doc) != nil {
-		return false
-	}
-	for _, m := range doc.Present[SpawnCapabilityKey].Modes {
-		if m == StarterMode {
-			return true
-		}
-	}
-	return false
+	var spawn apiv3.PresentCapability
+	// An entry that is not a declaration object offers no mode.
+	_ = json.Unmarshal(ReadCapabilities(rawCaps).Present[SpawnCapabilityKey], &spawn)
+	return slices.Contains(spawn.Modes, StarterMode)
 }
 
 // StarterUnavailableRefusal: the connector of the machine cannot prepare the starter folder

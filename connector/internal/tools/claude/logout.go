@@ -24,7 +24,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"odea/connector/internal/contract"
@@ -48,7 +47,7 @@ const LoggedOutReason = "Claude signed out on this machine"
 // must log in again? The two measured forms: `detail` "Login reached its time
 // limit", `needs` "login required — run /login · …".
 func LogoutSign(s string) bool {
-	return strings.Contains(s, "Login reached its time limit") || strings.Contains(s, "/login")
+	return contract.HasFailureSign(Tool, contract.MarkSignedOut, s)
 }
 
 // logout: "" if nothing indicates that Claude is logged out on the

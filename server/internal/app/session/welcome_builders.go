@@ -1,12 +1,14 @@
 package session
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
 )
 
 // ExtractSystemOS returns the lowercased OS field from a JSON system blob.
@@ -17,7 +19,7 @@ func ExtractSystemOS(raw []byte) string {
 
 // ResolveSessionTool extracts the declared tool slug from session capabilities, falling back to agentType.
 func ResolveSessionTool(capsRaw []byte, agentType string) string {
-	if tool := shared.ReadStoredObject(capsRaw).String("tool", "outil"); tool != "" {
+	if tool := strings.TrimSpace(domain.ReadCapabilities(capsRaw).Tool); tool != "" {
 		return tool
 	}
 	return agentType
@@ -138,72 +140,48 @@ func storedFirstThreadID(o shared.StoredObject, keys ...string) *int64 {
 
 // ParseInstallationCapabilities extracts gaps, stale items, and repo paths from installation capabilities JSON.
 func ParseInstallationCapabilities(raw []byte) ([]domain.WelcomeGapItem, []domain.WelcomeStaleItem, map[string]string) {
-	caps := shared.ReadStoredObject(raw)
-	return parseWelcomeGaps(caps), parseWelcomeStale(caps), parseWelcomeRepoPaths(caps)
+	caps := domain.ReadCapabilities(raw)
+	return parseWelcomeGaps(caps.Gaps), parseWelcomeStale(caps.Stale), parseWelcomeRepoPaths(caps.RepositoriesDetail)
 }
 
-// storedObjects returns the objects of the first of keys that holds an array.
-func storedObjects(o shared.StoredObject, keys ...string) []shared.StoredObject {
-	var objects []shared.StoredObject
-	for _, elem := range o.List(keys...) {
-		if obj, ok := shared.StoredValue[shared.StoredObject](elem); ok {
-			objects = append(objects, obj)
-		}
-	}
-	return objects
-}
-
-func parseWelcomeGaps(caps shared.StoredObject) []domain.WelcomeGapItem {
+func parseWelcomeGaps(items []json.RawMessage) []domain.WelcomeGapItem {
 	var gaps []domain.WelcomeGapItem
-	for _, obj := range storedObjects(caps, "gaps", "ecarts") {
-		gaps = append(gaps, domain.WelcomeGapItem{
-			Instruction: obj.String("instruction", "consigne"),
-			Reading:     obj.String("reading", "lecture"),
-			When:        obj.String("when", "quand"),
-		})
+	for _, item := range items {
+		var gap apiv3.DeclaredGap
+		if _, ok := apiv3.DecodeObject(item, &gap); !ok {
+			continue
+		}
+		gaps = append(gaps, domain.WelcomeGapItem{Instruction: strings.TrimSpace(gap.Instruction), Reading: strings.TrimSpace(gap.Reading), When: strings.TrimSpace(gap.When)})
 	}
 	return gaps
 }
 
-func parseWelcomeStale(caps shared.StoredObject) []domain.WelcomeStaleItem {
+func parseWelcomeStale(items []json.RawMessage) []domain.WelcomeStaleItem {
 	var stale []domain.WelcomeStaleItem
-	for _, obj := range storedObjects(caps, "stale", "perimes") {
-		stale = append(stale, domain.WelcomeStaleItem{
-			Kind:       domain.CapabilityStaleKind(obj.String("kind", "genre")),
-			Path:       obj.String("path", "chemin"),
-			Repository: obj.String("repository", "depot"),
-			Lines:      welcomeStaleLines(obj),
-			Reasons:    welcomeStaleReasons(obj),
-		})
+	for _, item := range items {
+		var file apiv3.DeclaredStaleFile
+		if _, ok := apiv3.DecodeObject(item, &file); !ok {
+			continue
+		}
+		entry := domain.WelcomeStaleItem{
+			Kind:    domain.CapabilityStaleKind(strings.TrimSpace(file.Kind)),
+			Path:    strings.TrimSpace(file.Path),
+			Lines:   file.Lines,
+			Reasons: file.Reasons,
+		}
+		if file.Repository != nil {
+			entry.Repository = strings.TrimSpace(*file.Repository)
+		}
+		stale = append(stale, entry)
 	}
 	return stale
 }
 
-func welcomeStaleLines(obj shared.StoredObject) []int {
-	var lines []int
-	for _, elem := range obj.List("lines", "lignes") {
-		if f, ok := shared.StoredValue[float64](elem); ok {
-			lines = append(lines, int(f))
-		}
-	}
-	return lines
-}
-
-func welcomeStaleReasons(obj shared.StoredObject) []string {
-	var reasons []string
-	for _, elem := range obj.List("reasons", "motifs") {
-		if s, ok := shared.StoredValue[string](elem); ok {
-			reasons = append(reasons, s)
-		}
-	}
-	return reasons
-}
-
-func parseWelcomeRepoPaths(caps shared.StoredObject) map[string]string {
+func parseWelcomeRepoPaths(items []json.RawMessage) map[string]string {
 	repoPaths := make(map[string]string)
-	for _, obj := range storedObjects(caps, "repositories_detail", "depots_detail") {
-		name := obj.String("name", "nom")
-		path := obj.String("path", "chemin")
+	for _, item := range items {
+		repo, _ := apiv3.DecodeStoredRepository(item)
+		name, path := strings.TrimSpace(repo.Name), strings.TrimSpace(repo.Path)
 		if name != "" && path != "" {
 			repoPaths[name] = path
 		}

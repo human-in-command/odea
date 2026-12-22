@@ -65,7 +65,7 @@ export function createDeckNav({
    * screen (no browser confirm()); in all other cases, leave.
    */
   function quit() {
-    const q = leaveQuestion(brs.persistant(), brs.blocs(), state.blocs.map((b) => b.id), brs.aDocument(docId));
+    const q = leaveQuestion(brs.persistent(), brs.blocks(), state.blocs.map((b) => b.id), brs.hasDocument(docId));
     if (!q) { back(); return; }
     if (leaveCtrl && leaveCtrl.isOpen()) leaveCtrl.close({ restoreFocus: false });
     state.quitter = true;

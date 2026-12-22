@@ -40,7 +40,7 @@ export function createDeckDraw({
   function fingerprint() {
     return [local.threadState || '', isPastRound() ? 1 : 0, state.filtre, state.depuisRetour ? 1 : 0, modeDoc(), boardCols(), laidOut() ? 1 : 0, state.masquerDiff ? 1 : 0, [...state.saisieCarte].join('.'), choice().map((c) => c.cle).join(','), state.archives, state.doc && state.doc.archived_at ? 1 : 0, state.courant, state.garde, state.entete, state.cible, state.mode, state.fin, state.plusTard.size, [...state.remOuvertes].join('.'),
       (state.remarques || []).map((r) => `${r.id}${r.resolved_at ? 'r' : ''}`).join(','), state.remErreur ? 1 : 0, ...state.blocs.map((b) =>
-      `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.envoi.has(b.id) ? 1 : 0}:${brs.a(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}`)].join('|');
+      `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.envoi.has(b.id) ? 1 : 0}:${brs.has(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}`)].join('|');
   }
 
   // -- focus: each element a rendering recreates carries a key (`data-f`); the element that
@@ -82,14 +82,14 @@ export function createDeckDraw({
       const bid = Number(ta.dataset.bloc);
       if (Number.isFinite(bid) && ta.value !== ta._lastVal) {
         ta._lastVal = ta.value;
-        brs.garder(bid, ta.value);
+        brs.keep(bid, ta.value);
       }
     }
     const compTa = composition.querySelector('textarea.trv-composition-text');
     if (compTa && compTa.value !== compTa._lastVal) {
       compTa._lastVal = compTa.value;
-      if (state.cible != null) brs.garder(state.cible, compTa.value);
-      else brs.garderDocument(docId, compTa.value);
+      if (state.cible != null) brs.keep(state.cible, compTa.value);
+      else brs.keepDocument(docId, compTa.value);
     }
   }
 
@@ -97,7 +97,7 @@ export function createDeckDraw({
   // one rendering to the next: recreated, the scroll put back on the shortened column capped
   // out, then the browser's anchoring restarted it ("it goes up, it goes down").
   const renders = keptRenders();
-  const renderedText = (id, text, cssClass) => renders.prendre(textKey(id, cssClass, text),
+  const renderedText = (id, text, cssClass) => renders.take(textKey(id, cssClass, text),
     () => h('div', { class: cssClass }, renderText(text)));
 
   /**
@@ -119,7 +119,7 @@ export function createDeckDraw({
     hostName.classList.toggle(tp('te.sc_grid'), grid());
     hostName.classList.toggle('board-multi', !grid() && state.mode === 'bureau' && boardCols() > 1);
     const v = visible();
-    const list = v.cartes.map((b) => b.id);
+    const list = v.cards.map((b) => b.id);
     state.courant = currentBlock(list, state.courant, state.garde);
     const sig = fingerprint();
     drawBack();
@@ -130,7 +130,7 @@ export function createDeckDraw({
     if (!force && sig === state.sig) { setFocus(wanted, true); return; }
     const before = focusKey();
     state.sig = sig;
-    renders.rendre(() => { if (state.mode === 'bureau') { drawLeft(); drawCenter(v); } else drawMobile(v); });
+    renders.render(() => { if (state.mode === 'bureau') { drawLeft(); drawCenter(v); } else drawMobile(v); });
     paintCardPassages(state.mode === 'bureau' ? center : stack);
     drawRemarks();
     setFocus(wanted || before, !!wanted);
@@ -171,11 +171,11 @@ export function createDeckDraw({
 
   /** The banner of the set filter: what it shows, or why nothing, and "Show all". */
   function banner(v) {
-    const x = filterBanner(state.filtre, v.cartes.length, accounts(aShow(), choice()).tout, filtersOf(choice()));
+    const x = filterBanner(state.filtre, v.cards.length, accounts(aShow(), choice()).tout, filtersOf(choice()));
     if (!x) return null;
     const b = h('button', { class: 'btn trv-bandeau-b', type: 'button', text: x.action });
     b.addEventListener('click', () => setFilter('tout'));
-    return h('div', { class: `trv-banner${x.vide ? ' vide' : ''}`, role: 'status' }, h('span', { text: x.texte }), b);
+    return h('div', { class: `trv-banner${x.empty ? ' vide' : ''}`, role: 'status' }, h('span', { text: x.text }), b);
   }
 
   /**
@@ -183,12 +183,13 @@ export function createDeckDraw({
    * filter and opens that block with its input.
    */
   function draftBanner(v) {
-    const x = hiddenDrafts(state.filtre, v.cartes.flatMap(panelContents).map((b) => b.id), state.blocs.map((b) => b.id), brs.blocs());
+    const x = hiddenDrafts(state.filtre, v.cards.flatMap(panelContents).map((b) => b.id), state.blocs.map((b) => b.id), brs.blocks());
     if (!x) return null;
     const b = h('button', { class: 'btn trv-bandeau-b', type: 'button', text: x.action, dataset: { f: 'revenir' },
       'aria-label': tp('te.back_block_aria', { id: x.id }) });
-    b.addEventListener('click', () => returnValue(x.id));
-    return h('div', { class: 'trv-banner trv-banner-br', role: 'status' }, h('span', { text: x.texte }), b);
+    // block ids are numbers; the draft keys of a hidden block are its numeric id
+    b.addEventListener('click', () => returnValue(/** @type {number} */ (x.id)));
+    return h('div', { class: 'trv-banner trv-banner-br', role: 'status' }, h('span', { text: x.text }), b);
   }
 
   /** @param {number} id */

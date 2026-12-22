@@ -1,10 +1,11 @@
 package domain
 
 import (
-	"encoding/json"
 	"path"
 	"strings"
 	"unicode"
+
+	"odea/shared/apiv3"
 )
 
 // Inventory choice states used for repository approval checks.
@@ -192,10 +193,7 @@ func ExtractDeclaredRepos(rawCaps []byte) []DeclaredRepo {
 	if len(rawCaps) == 0 {
 		return nil
 	}
-	var caps map[string]any
-	if json.Unmarshal(rawCaps, &caps) != nil {
-		return nil
-	}
+	caps := ReadCapabilities(rawCaps)
 	out := make([]DeclaredRepo, 0)
 	seen := make(map[string]struct{})
 	add := func(name, rawPath string, needsApproval bool) {
@@ -215,31 +213,13 @@ func ExtractDeclaredRepos(rawCaps []byte) []DeclaredRepo {
 			NeedsApproval: needsApproval,
 		})
 	}
-	for _, field := range []string{"repositories_detail", "repositories", "depots_detail", "depots"} {
-		items, ok := caps[field].([]any)
-		if !ok {
+	for _, item := range caps.RepositoryEntries() {
+		repo, text := apiv3.DecodeStoredRepository(item)
+		if text != "" {
+			add(text, "", false)
 			continue
 		}
-		for _, item := range items {
-			switch v := item.(type) {
-			case string:
-				add(v, "", false)
-			case map[string]any:
-				name, _ := v["name"].(string)
-				if name == "" {
-					name, _ = v["nom"].(string)
-				}
-				p, _ := v["path"].(string)
-				if p == "" {
-					p, _ = v["chemin"].(string)
-				}
-				needsApp, _ := v["needs_approval"].(bool)
-				if !needsApp {
-					needsApp, _ = v["a_approuver"].(bool)
-				}
-				add(name, p, needsApp)
-			}
-		}
+		add(repo.Name, repo.Path, repo.NeedsApproval)
 	}
 	return out
 }

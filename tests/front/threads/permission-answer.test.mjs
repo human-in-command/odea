@@ -30,45 +30,45 @@ test('a request is identified by its type; the alert card (panel 1) is not', () 
 test('expanded, the command is read with its real line breaks, nothing hidden', () => {
   const e = JSON.stringify({ description: 'inoffensif', command: 'cd /tmp\nrm -rf essai', timeout: 5 });
   const c = P.inputFields(e, 'Bash');
-  assert.deepEqual(c[0], { nom: 'command', texte: 'cd /tmp\nrm -rf essai' }); // the command first, as is
-  assert.deepEqual(c.slice(1).map((x) => x.nom), ['description', 'timeout']); // the other fields stay, under their name
-  assert.equal(c[2].texte, '5');
-  assert.deepEqual(P.inputFields('pas du json {', 'Bash'), [{ nom: null, texte: 'pas du json {' }]);
+  assert.deepEqual(c[0], { name: 'command', text: 'cd /tmp\nrm -rf essai' }); // the command first, as is
+  assert.deepEqual(c.slice(1).map((x) => x.name), ['description', 'timeout']); // the other fields stay, under their name
+  assert.equal(c[2].text, '5');
+  assert.deepEqual(P.inputFields('pas du json {', 'Bash'), [{ name: null, text: 'pas du json {' }]);
   assert.deepEqual(P.inputFields(undefined), []);
 });
 
 test('Allow: active on a full request', () => {
   const e = P.buttonsState(demande());
-  assert.deepEqual(e.autoriser, { visible: true, actif: true, geste: 'allow', libelle: 'Autoriser' });
-  assert.deepEqual(e.refuser, { visible: true, actif: true });
-  assert.equal(e.avis, '');
+  assert.deepEqual(e.allow, { visible: true, enabled: true, action: 'allow', label: 'Autoriser' });
+  assert.deepEqual(e.deny, { visible: true, enabled: true });
+  assert.equal(e.notice, '');
 });
 
 test('truncated input: no greyed-out button but a readable notice; deny remains possible', () => {
-  const e = P.buttonsState(demande({ input_truncated: true }), { deplie: true });
-  assert.equal(e.autoriser.visible, false);
-  assert.match(e.avis, /Commande trop longue .* terminal de la session, ou refuse/);
-  assert.equal(e.refuser.actif, true);
+  const e = P.buttonsState(demande({ input_truncated: true }), { expanded: true });
+  assert.equal(e.allow.visible, false);
+  assert.match(e.notice, /Commande trop longue .* terminal de la session, ou refuse/);
+  assert.equal(e.deny.enabled, true);
 });
 
 test('truncated command: primary action expands, then allows', () => {
   const p = demande({ command_truncated: true });
-  assert.deepEqual(P.buttonsState(p).autoriser,
-    { visible: true, actif: true, geste: 'deplier', libelle: 'Lire la commande entière' });
-  assert.deepEqual(P.buttonsState(p, { deplie: true }).autoriser,
-    { visible: true, actif: true, geste: 'allow', libelle: 'Autoriser' });
+  assert.deepEqual(P.buttonsState(p).allow,
+    { visible: true, enabled: true, action: 'deplier', label: 'Lire la commande entière' });
+  assert.deepEqual(P.buttonsState(p, { expanded: true }).allow,
+    { visible: true, enabled: true, action: 'allow', label: 'Autoriser' });
 });
 
 test('an in-flight answer disables both buttons', () => {
-  const e = P.buttonsState(demande(), { enVol: true });
-  assert.equal(e.autoriser.actif, false);
-  assert.equal(e.refuser.actif, false);
+  const e = P.buttonsState(demande(), { inFlight: true });
+  assert.equal(e.allow.enabled, false);
+  assert.equal(e.deny.enabled, false);
 });
 
 test('tool that only supports deny: no Allow button', () => {
   const e = P.buttonsState(demande({ options: ['deny'] }));
-  assert.equal(e.autoriser.visible, false);
-  assert.equal(e.refuser.visible, true);
+  assert.equal(e.allow.visible, false);
+  assert.equal(e.deny.visible, true);
 });
 
 test('the answer carries the displayed hash, the reason only with a denial, nothing else', () => {

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func TestEvaluateQuotaReadable(t *testing.T) {
 			"missing":       map[string]any{"odea/account.quota.read": "adapter xai does not implement lire_quotas() : no quota endpoint measured for xAI subscriptions"},
 			"missing_codes": map[string]any{"odea/account.quota.read": "unmeasured"},
 		}
-		got := EvaluateQuotaReadable(caps, &fresh, now)
+		got := EvaluateQuotaReadable(testCapabilities(caps), &fresh, now)
 		if got.State != "no" || got.Code != apiv3.QuotaReadUnmeasured {
 			t.Fatalf("got %+v, want state=no code=unmeasured", got)
 		}
@@ -34,7 +35,7 @@ func TestEvaluateQuotaReadable(t *testing.T) {
 		caps := map[string]any{
 			"missing": map[string]any{"odea/account.quota.read": "not supported"},
 		}
-		got := EvaluateQuotaReadable(caps, &fresh, now)
+		got := EvaluateQuotaReadable(testCapabilities(caps), &fresh, now)
 		if got.State != "no" || got.Code != apiv3.QuotaReadUnmeasured || got.Reason != "not supported" {
 			t.Fatalf("got %+v, want state=no code=unmeasured reason='not supported'", got)
 		}
@@ -46,7 +47,7 @@ func TestEvaluateQuotaReadable(t *testing.T) {
 			"missing":       map[string]any{"odea/account.quota.read": "no recent Codex session rate limit reported"},
 			"missing_codes": map[string]any{"odea/account.quota.read": "no_recent_rate_limit"},
 		}
-		got := EvaluateQuotaReadable(caps, nil, now)
+		got := EvaluateQuotaReadable(testCapabilities(caps), nil, now)
 		if got.State != "no" || got.Code != apiv3.QuotaReadNoRecentRateLimit {
 			t.Fatalf("got %+v, want state=no code=no_recent_rate_limit", got)
 		}
@@ -57,7 +58,7 @@ func TestEvaluateQuotaReadable(t *testing.T) {
 		caps := map[string]any{
 			"missing_codes": map[string]any{"odea/account.quota.read": "no_endpoint"},
 		}
-		got := EvaluateQuotaReadable(caps, nil, now)
+		got := EvaluateQuotaReadable(testCapabilities(caps), nil, now)
 		if got.State != "no" || got.Code != apiv3.QuotaReadNoEndpoint {
 			t.Fatalf("got %+v, want state=no code=no_endpoint", got)
 		}
@@ -68,7 +69,7 @@ func TestEvaluateQuotaReadable(t *testing.T) {
 		caps := map[string]any{
 			"present": map[string]any{"odea/account.quota.read": map[string]any{"via": "api"}},
 		}
-		got := EvaluateQuotaReadable(caps, nil, now)
+		got := EvaluateQuotaReadable(testCapabilities(caps), nil, now)
 		if got.State != "yes" || got.Code != "" || got.Reason != "" {
 			t.Fatalf("got %+v, want state=yes", got)
 		}
@@ -76,7 +77,7 @@ func TestEvaluateQuotaReadable(t *testing.T) {
 
 	t.Run("no caps but measured returns yes", func(t *testing.T) {
 		t.Parallel()
-		got := EvaluateQuotaReadable(nil, &fresh, now)
+		got := EvaluateQuotaReadable(apiv3.Capabilities{}, &fresh, now)
 		if got.State != "yes" || got.Code != "" || got.Reason != "" {
 			t.Fatalf("got %+v, want state=yes", got)
 		}
@@ -84,7 +85,7 @@ func TestEvaluateQuotaReadable(t *testing.T) {
 
 	t.Run("no caps and no measurements returns no_machine", func(t *testing.T) {
 		t.Parallel()
-		got := EvaluateQuotaReadable(nil, nil, now)
+		got := EvaluateQuotaReadable(apiv3.Capabilities{}, nil, now)
 		if got.State != "no" || got.Code != apiv3.QuotaReadNoMachine || got.Reason != "no machine reads this account" {
 			t.Fatalf("got %+v, want state=no code=no_machine", got)
 		}
@@ -98,16 +99,27 @@ func TestExtractMachineErrorCode(t *testing.T) {
 		"missing_codes": map[string]any{"odea/account.quota.read": "unmeasured"},
 	}
 
-	if got := ExtractMachineErrorCode(map[string]any{"error_code": "rate_limited", "error": "429"}, caps); got != apiv3.QuotaReadRateLimited {
+	if got := ExtractMachineErrorCode(testMachine(map[string]any{"error_code": "rate_limited", "error": "429"}), testCapabilities(caps)); got != apiv3.QuotaReadRateLimited {
 		t.Fatalf("explicit error_code: got %q, want rate_limited", got)
 	}
-	if got := ExtractMachineErrorCode(map[string]any{"error": "adapter xai does not implement"}, caps); got != apiv3.QuotaReadUnmeasured {
+	if got := ExtractMachineErrorCode(testMachine(map[string]any{"error": "adapter xai does not implement"}), testCapabilities(caps)); got != apiv3.QuotaReadUnmeasured {
 		t.Fatalf("fallback to missing_codes: got %q, want unmeasured", got)
 	}
-	if got := ExtractMachineErrorCode(map[string]any{"error_code": "invalid_slug"}, nil); got != "" {
+	if got := ExtractMachineErrorCode(testMachine(map[string]any{"error_code": "invalid_slug"}), testCapabilities(nil)); got != "" {
 		t.Fatalf("invalid slug: got %q, want empty", got)
 	}
-	if got := ExtractMachineErrorCode(map[string]any{}, caps); got != "" {
+	if got := ExtractMachineErrorCode(testMachine(map[string]any{}), testCapabilities(caps)); got != "" {
 		t.Fatalf("no error: got %q, want empty", got)
 	}
+}
+
+func testCapabilities(doc map[string]any) apiv3.Capabilities {
+	raw, _ := json.Marshal(doc)
+	return ReadCapabilities(raw)
+}
+
+func testMachine(entry map[string]any) apiv3.AccountMachine {
+	raw, _ := json.Marshal(entry)
+	machine, _ := ReadAccountMachine(raw)
+	return machine
 }

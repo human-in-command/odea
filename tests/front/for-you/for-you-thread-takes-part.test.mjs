@@ -15,8 +15,8 @@ const fil = (threadId, extra) => ({ thread_id: threadId, state: 'open', scope: '
 // The same from a server that does not send the field.
 const withoutField = (threadId, extra) => { const f = fil(threadId, extra); delete f.me_participant; return f; };
 // The sections of "For You", as [section, thread ids].
-const sections = (items) => classifyThreads(items, { maintenantMs: NOW, participe: forYouThreadTakesPart })
-  .map((s) => [s.cle, s.items.map((t) => t.thread_id)]);
+const sections = (items) => classifyThreads(items, { nowMs: NOW, takesPart: forYouThreadTakesPart })
+  .map((s) => [s.key, s.items.map((t) => t.thread_id)]);
 
 test('forYouThreadTakesPart: the server says; the field absent says yes; a followed thread no', () => {
   assert.equal(forYouThreadTakesPart({ me_participant: true }), true);

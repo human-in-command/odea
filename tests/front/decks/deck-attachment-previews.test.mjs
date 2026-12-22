@@ -84,11 +84,11 @@ test('reading page: adjacent images in a mosaic of at most 3, adjacent files in 
   const blocs = [texte(1), piece(2, 'image/png'), piece(3, 'image/jpeg'), piece(4, 'image/png'), piece(5, 'image/png'),
     piece(6, 'application/pdf'), piece(7, 'application/zip'), piece(8, 'application/pdf'), texte(9), piece(10, 'image/png')];
   const g = T.readingGroups(blocs);
-  assert.deepEqual(g.map((x) => [x.genre, x.blocs.map((b) => b.id)]), [
+  assert.deepEqual(g.map((x) => [x.kind, x.blocks.map((b) => b.id)]), [
     [null, [1]], ['image', [2, 3, 4]], [null, [5]], ['fichier', [6, 7]], [null, [8]], [null, [9]], [null, [10]]]);
   // an archived image cuts the mosaic
   assert.deepEqual(T.readingGroups([piece(1, 'image/png'), piece(2, 'image/png', { archived: true }), piece(3, 'image/png')])
-    .map((x) => x.genre), [null, null, null]);
+    .map((x) => x.kind), [null, null, null]);
   assert.deepEqual(T.readingGroups([]), []);
 });
 

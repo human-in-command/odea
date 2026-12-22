@@ -20,7 +20,7 @@ export function createDeckRead({
     const v = filteredView(aShow(), state.filtre, choice());
     return state.mode === 'mobile' ? phoneView(v) : v;
   };
-  const ids = () => visible().cartes.map((b) => b.id);
+  const ids = () => visible().cards.map((b) => b.id);
   // what is new since the human's last feedback (`doc.retour`, deck to decide); `aShow`:
   // the blocks the view and its filters apply to
   const fresh = () => {
@@ -78,7 +78,7 @@ export function createDeckRead({
     const b = block(state.courant);
     const ch = b ? blockChoices(b) : choice();
     const mode = !ch.length ? 'lire' : 'trancher';
-    const sig = `${mode}|${grid() ? 1 : 0}|${ch.map((c) => c.cle).join(',')}`;
+    const sig = `${mode}|${grid() ? 1 : 0}|${ch.map((c) => c.key).join(',')}`;
     if (sig === modeHelp) return;
     modeHelp = sig;
     clear(help).append(...SHORTCUTS[mode](ch, grid()).map(([k, t]) => h('span', { class: k === tp('te.key_space') ? 'tard' : null },

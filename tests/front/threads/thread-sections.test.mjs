@@ -24,8 +24,8 @@ const MAINTENANT = Date.parse('2026-10-08T16:00:00Z');
 const ilYa = (h) => new Date(MAINTENANT - h * 3600e3).toISOString();
 const fil = (id, extra) => ({ id, state: 'open', pinned: false, me_participant: true,
   last_activity_at: ilYa(0.1), ...extra });
-const opts = (extra) => ({ maintenantMs: MAINTENANT, participe: (t) => !!t.me_participant, ...extra });
-const resume = (sections) => sections.map((s) => [s.cle, s.items.map((t) => t.id)]);
+const opts = (extra) => ({ nowMs: MAINTENANT, takesPart: (t) => !!t.me_participant, ...extra });
+const resume = (sections) => sections.map((s) => [s.key, s.items.map((t) => t.id)]);
 
 cas('open: My threads, then Between agents; received order is preserved', () => {
   const r = P.classifyThreads([fil(1), fil(2, { me_participant: false }), fil(3)], opts());
@@ -72,33 +72,33 @@ cas('empty sections omitted; fixed order pinned, mine, quiet, closed, agents (at
     fil(5, { state: 'closed' }), fil(4, { last_activity_at: ilYa(48) }),
     fil(3, { me_participant: false }), fil(2), fil(1, { pinned: true }),
   ], opts());
-  assert.deepEqual(r.map((s) => s.cle), ['epingles', 'miens', 'calmes', 'clos', 'agents']);
+  assert.deepEqual(r.map((s) => s.key), ['epingles', 'miens', 'calmes', 'clos', 'agents']);
   assert.deepEqual(P.classifyThreads([], opts()), []);
 });
 
 cas('folded by default: Between agents and Quiet only', () => {
   const r = P.classifyThreads([fil(1, { pinned: true }), fil(2), fil(3, { me_participant: false }),
     fil(4, { last_activity_at: ilYa(48) }), fil(5, { state: 'closed' })], opts());
-  assert.deepEqual(r.map((s) => [s.cle, s.replieParDefaut]),
+  assert.deepEqual(r.map((s) => [s.key, s.foldedByDefault]),
     [['epingles', false], ['miens', false], ['calmes', true], ['clos', false], ['agents', true]]);
-  assert.deepEqual(r.map((s) => s.titre), ['Épinglés', 'Mes fils', 'Sans activité depuis 24 h', 'Clos', 'Entre agents']);
+  assert.deepEqual(r.map((s) => s.title), ['Épinglés', 'Mes fils', 'Sans activité depuis 24 h', 'Clos', 'Entre agents']);
 });
 
 cas('nonLus: count of threads with unread messages, per section', () => {
   const nonLu = (t) => t.id % 2 === 1;
   const r = P.classifyThreads([fil(1, { me_participant: false }), fil(2, { me_participant: false }),
-    fil(3, { me_participant: false }), fil(4)], opts({ nonLu }));
-  assert.deepEqual(r.map((s) => [s.cle, s.nonLus]), [['miens', 0], ['agents', 2]]);
+    fil(3, { me_participant: false }), fil(4)], opts({ isUnread: nonLu }));
+  assert.deepEqual(r.map((s) => [s.key, s.unread]), [['miens', 0], ['agents', 2]]);
 });
 
 cas('without nonLu predicate, zero unread', () => {
-  const r = P.classifyThreads([fil(1)], { maintenantMs: MAINTENANT, participe: () => true });
-  assert.equal(r[0].nonLus, 0);
+  const r = P.classifyThreads([fil(1)], { nowMs: MAINTENANT, takesPart: () => true });
+  assert.equal(r[0].unread, 0);
 });
 
-cas('participe: the received predicate decides (For You: a thread without `me_participant` is mine)', () => {
+cas('takesPart: the received predicate decides (For You: a thread without `me_participant` is mine)', () => {
   const r = P.classifyThreads([fil(1, { me_participant: false })],
-    { maintenantMs: MAINTENANT, participe: () => true });
+    { nowMs: MAINTENANT, takesPart: () => true });
   assert.deepEqual(resume(r), [['miens', [1]]]);
 });
 
@@ -119,10 +119,10 @@ cas('isUnread: only when the latest message exceeds last seen', () => {
 });
 
 cas('isFolded: saved preference wins, otherwise section default', () => {
-  const s = { cle: 'agents', replieParDefaut: true };
+  const s = { key: 'agents', foldedByDefault: true };
   assert.equal(P.isFolded(s, {}), true);
   assert.equal(P.isFolded(s, { agents: false }), false);
-  assert.equal(P.isFolded({ cle: 'miens', replieParDefaut: false }, { miens: true }), true);
+  assert.equal(P.isFolded({ key: 'miens', foldedByDefault: false }, { miens: true }), true);
   assert.equal(P.isFolded(s, null), true);
   assert.equal(P.isFolded(s, { agents: 'oui' }), true); // non-boolean value: ignored
 });
@@ -138,13 +138,13 @@ cas('marks: Waiting and Background have their own section, after My threads', ()
   ], opts());
   assert.deepEqual(resume(r), [['epingles', [4]], ['miens', [1]], ['attente', [2]], ['fond', [3]],
     ['calmes', [6]], ['clos', [7]], ['agents', [5]]]);
-  assert.deepEqual(r.map((s) => s.titre),
+  assert.deepEqual(r.map((s) => s.title),
     ['Épinglés', 'Mes fils', 'En attente', 'De fond', 'Sans activité depuis 24 h', 'Clos', 'Entre agents']);
 });
 
 cas('marks: Waiting and Background folded by default', () => {
   const r = P.classifyThreads([fil(1, marque('attente')), fil(2, marque('fond'))], opts());
-  assert.deepEqual(r.map((s) => [s.cle, s.replieParDefaut]), [['attente', true], ['fond', true]]);
+  assert.deepEqual(r.map((s) => [s.key, s.foldedByDefault]), [['attente', true], ['fond', true]]);
 });
 
 cas('marks: a marked thread never falls into Quiet or Between agents', () => {
@@ -159,8 +159,8 @@ cas('marks: a marked thread never falls into Quiet or Between agents', () => {
 
 cas('marks: an incoming message does not move the thread out of its section (the dot shows it)', () => {
   const r = P.classifyThreads([fil(1, { ...marque('attente'), last_activity_at: ilYa(0) }), fil(2)],
-    opts({ nonLu: (t) => t.id === 1 }));
-  assert.deepEqual(r.map((s) => [s.cle, s.items.map((t) => t.id), s.nonLus]),
+    opts({ isUnread: (t) => t.id === 1 }));
+  assert.deepEqual(r.map((s) => [s.key, s.items.map((t) => t.id), s.unread]),
     [['miens', [2], 0], ['attente', [1], 1]]);
 });
 
@@ -176,32 +176,32 @@ cas('marks: the mark overrides the old boolean; without a mark, `epingle` means 
 });
 
 cas('marks: the menu — Pin, Waiting…, Background', () => {
-  assert.deepEqual(P.MARKS.map((m) => [m.kind, m.geste]),
+  assert.deepEqual(P.MARKS.map((m) => [m.kind, m.action]),
     [['epingle', 'Épingler'], ['attente', 'En attente…'], ['fond', 'De fond']]);
   assert.equal(P.NOTE_MAX, 120);
 });
 
 cas('menu: without a mark, the three marks, none checked, no remove entry', () => {
-  assert.deepEqual(P.brandItems(null).map((i) => [i.kind, i.geste, i.coche]),
+  assert.deepEqual(P.brandItems(null).map((i) => [i.kind, i.action, i.checked]),
     [['epingle', 'Épingler', false], ['attente', 'En attente…', false], ['fond', 'De fond', false]]);
 });
 
 cas('menu: mark set — no remove entry, the set mark checked among the three marks', () => {
-  assert.deepEqual(P.brandItems('epingle').map((i) => [i.kind, i.geste, i.coche]),
+  assert.deepEqual(P.brandItems('epingle').map((i) => [i.kind, i.action, i.checked]),
     [['epingle', 'Épingler', true], ['attente', 'En attente…', false], ['fond', 'De fond', false]]);
-  assert.deepEqual(P.brandItems('attente').map((i) => [i.kind, i.geste, i.coche]),
+  assert.deepEqual(P.brandItems('attente').map((i) => [i.kind, i.action, i.checked]),
     [['epingle', 'Épingler', false], ['attente', 'En attente…', true], ['fond', 'De fond', false]]);
-  assert.deepEqual(P.brandItems('fond').map((i) => [i.kind, i.geste, i.coche]),
+  assert.deepEqual(P.brandItems('fond').map((i) => [i.kind, i.action, i.checked]),
     [['epingle', 'Épingler', false], ['attente', 'En attente…', false], ['fond', 'De fond', true]]);
   // The help of the ticked entry states the toggle.
-  assert.equal(P.brandItems('epingle')[0].aide, 'posée — cliquer pour la retirer');
-  assert.equal(P.brandItems('attente')[1].aide, 'posée — cliquer pour la retirer');
-  assert.equal(P.brandItems('fond')[2].aide, 'posée — cliquer pour la retirer');
+  assert.equal(P.brandItems('epingle')[0].help, 'posée — cliquer pour la retirer');
+  assert.equal(P.brandItems('attente')[1].help, 'posée — cliquer pour la retirer');
+  assert.equal(P.brandItems('fond')[2].help, 'posée — cliquer pour la retirer');
 });
 
 cas('menu: click toggles — the ticked entry yields null gesture (DELETE expected)', () => {
   for (const k of ['epingle', 'attente', 'fond']) {
-    const coche = P.brandItems(k).find((i) => i.coche);
+    const coche = P.brandItems(k).find((i) => i.checked);
     assert.equal(P.clickGesture(coche), null);
   }
   // Without a mark set, each entry sets its mark.
