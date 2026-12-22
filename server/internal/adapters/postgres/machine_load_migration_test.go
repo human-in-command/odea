@@ -11,16 +11,16 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestMachineLoadMigration000078 upgrades a populated database, re-runs the
+// TestMachineLoadMigration000082 upgrades a populated database, re-runs the
 // migration, and checks that the figures stay NULL when unread and that the
 // constraints refuse out-of-range values.
-func TestMachineLoadMigration000078(t *testing.T) {
+func TestMachineLoadMigration000082(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000078_")); err != nil {
-		t.Fatalf("migrate pre-000078: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000082_")); err != nil {
+		t.Fatalf("migrate pre-000082: %v", err)
 	}
 	var userID, machineID int64
 	if err := pool.QueryRow(ctx, `
@@ -35,18 +35,18 @@ func TestMachineLoadMigration000078(t *testing.T) {
 	}
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000078: %v", err)
+		t.Fatalf("migrate 000082: %v", err)
 	}
-	body, err := fs.ReadFile(migrations.FS, "000078_machine_load.sql")
+	body, err := fs.ReadFile(migrations.FS, "000082_machine_load.sql")
 	if err != nil {
-		t.Fatalf("read 000078: %v", err)
+		t.Fatalf("read 000082: %v", err)
 	}
 	if _, err := pool.Exec(ctx, string(body)); err != nil {
-		t.Fatalf("re-run 000078: %v", err)
+		t.Fatalf("re-run 000082: %v", err)
 	}
 	for _, line := range strings.Split(string(body), "\n") {
 		if !strings.HasPrefix(line, "--") && strings.Contains(strings.ToUpper(line), "CONCURRENTLY") {
-			t.Fatalf("000078 must stay single-transaction safe: %s", line)
+			t.Fatalf("000082 must stay single-transaction safe: %s", line)
 		}
 	}
 
