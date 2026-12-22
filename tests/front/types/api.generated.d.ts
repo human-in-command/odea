@@ -8163,6 +8163,7 @@ export interface UiDeckInboxItemJSON {
   created_at: string;
   version_max: number;
   resuming: boolean;
+  turn: Apiv3DeckTurn;
   preview_attachment_ids: number[] | null;
   excerpt: string;
   has_images: boolean;

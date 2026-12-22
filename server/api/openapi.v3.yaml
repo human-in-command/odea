@@ -42561,6 +42561,7 @@ components:
         - thread_subject
         - title
         - to_review
+        - turn
         - version_max
       properties:
         access_mode:
@@ -42695,6 +42696,12 @@ components:
           type: string
         to_review:
           type: integer
+        turn:
+          type: string
+          enum:
+            - agent
+            - human
+            - none
         version_max:
           type: integer
     UiDeckInboxPageJSON:

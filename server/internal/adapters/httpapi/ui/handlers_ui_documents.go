@@ -131,7 +131,32 @@ func (h *Handler) LoadDeckInboxItems(
 		return nil, err
 	}
 
-	return assembleDeckInboxItems(deckRows, toReviewByDeck, newsByDeck, attachedByDeck, now), nil
+	items := assembleDeckInboxItems(deckRows, toReviewByDeck, newsByDeck, attachedByDeck, now)
+	// The turn is read by the Documents list only: a For You read does not carry it (its query
+	// budget is fixed), so its items keep the "none" default.
+	if scope == domain.DeckInboxScopeAll {
+		turns, err := h.loadDeckTurnsBulk(ctx, items)
+		if err != nil {
+			return nil, err
+		}
+		for i := range items {
+			items[i].turn = turns[items[i].row.ID]
+		}
+	}
+	return items, nil
+}
+
+// loadDeckTurnsBulk says whose move each deck waits for, in one read of all of them. The
+// filed flag is the computed state: a deck re-delivered after filing is no longer filed.
+func (h *Handler) loadDeckTurnsBulk(ctx context.Context, items []DeckInboxItem) (map[int64]domain.DeckTurn, error) {
+	decks := make([]domain.Deck, 0, len(items))
+	filed := make(map[int64]bool, len(items))
+	for _, it := range items {
+		r := it.row
+		decks = append(decks, domain.Deck{ID: r.ID, State: r.DeckState, Round: r.Round, Audience: r.Audience, ArchivedAt: r.ArchivedAt})
+		filed[r.ID] = it.state == "filed"
+	}
+	return h.deps.Content.DeckTurns(ctx, decks, filed)
 }
 
 func (h *Handler) loadDeckAttachedThreadsBulk(ctx context.Context, userID int64, deckIDs []int64) (map[int64][]domain.DeckThreadLink, error) {
@@ -279,6 +304,9 @@ func (h *Handler) renderDeckInboxPage(
 		}
 	}
 	sortDeckInboxItems(filtered)
+	if params.view == "for_me" {
+		humanTurnFirst(filtered)
+	}
 
 	total := len(filtered)
 	start := min(params.offset, total)
