@@ -79,3 +79,19 @@ func (s *Service) ListOverviewGuestVolumes(ctx context.Context, agentIDs, thread
 	}
 	return s.stores.OverviewActors.ListOverviewGuestVolumes(ctx, agentIDs, threadIDs, windowStart, recentCutoff)
 }
+
+// ListOverviewSessionWorkBuckets returns the half-hour work buckets of the given sessions.
+func (s *Service) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs []int64, windowStart time.Time, buckets int) ([]uiports.UIOverviewSessionWorkBucket, error) {
+	if len(sessionIDs) == 0 || buckets <= 0 {
+		return nil, nil
+	}
+	return s.stores.OverviewWork.ListOverviewSessionWorkBuckets(ctx, sessionIDs, windowStart, buckets)
+}
+
+// ListOverviewLauncherNodes returns the launcher graph reached from sessionIDs.
+func (s *Service) ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int64) ([]uiports.UIOverviewLauncherNode, error) {
+	if len(sessionIDs) == 0 {
+		return nil, nil
+	}
+	return s.stores.OverviewWork.ListOverviewLauncherNodes(ctx, sessionIDs)
+}

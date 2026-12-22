@@ -9382,6 +9382,8 @@ export interface UiOverviewSession {
   hibernated: boolean;
   hibernated_at: string | null;
   spawn_parent_code: string | null;
+  live_launcher_code: string | null;
+  work_half_hours: number[] | null;
   delivery_blocked: string | null;
   waiting: boolean | null;
   started_at: string;
