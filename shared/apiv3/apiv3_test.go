@@ -110,6 +110,9 @@ func TestRefusalCodeFormatting(t *testing.T) {
 		CodeEmptyRound,
 		CodeInvalidChoices,
 		CodeFileNotAttachable,
+		CodeSessionSecretRequired,
+		CodeSessionSecretInvalid,
+		CodeSessionProofRequired,
 	}
 	for _, code := range samples {
 		s := string(code)
