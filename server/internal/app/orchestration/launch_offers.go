@@ -95,7 +95,7 @@ func (s *Service) launchOffer(ctx context.Context, actor domain.Actor, in Launch
 		}
 	}
 	slices.Sort(offer.Tools)
-	offer.Project = domain.LaunchProjectStateOf(prepared.normalizedTool, snap.installations, repo, folder, snap.choices)
+	offer.Project = domain.LaunchProjectStateOf(prepared.normalizedTool, snap.installations, repo, folder, in.CWD, snap.choices)
 
 	// A launch does not refuse these two: the machine could not run it.
 	if f.Offline {

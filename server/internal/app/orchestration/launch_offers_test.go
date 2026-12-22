@@ -74,6 +74,8 @@ func TestLaunchOfferAgreesWithTheLaunch(t *testing.T) {
 		{name: "project absent", caps: offerCaps, tool: "claude-code", choices: []domain.InventoryChoice{ok},
 			in: with(func(in *LaunchSessionInput) { in.Repo = "other" }), project: apiv3.LaunchProjectAbsent,
 			want: []apiv3.LaunchMissingReason{apiv3.LaunchMissingProjectAbsent}},
+		{name: "undeclared folder", caps: offerCaps, tool: "claude-code", choices: []domain.InventoryChoice{ok},
+			in: with(func(in *LaunchSessionInput) { in.Repo, in.CWD = "", "/home/dev/elsewhere" }), project: apiv3.LaunchProjectUnknown},
 		{name: "offline", caps: offerCaps, tool: "claude-code", choices: []domain.InventoryChoice{ok}, in: base, offline: true, project: apiv3.LaunchProjectApproved,
 			want: []apiv3.LaunchMissingReason{apiv3.LaunchMissingOffline}},
 	}

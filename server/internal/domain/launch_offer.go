@@ -45,10 +45,15 @@ func refusesField(ref *Refusal, name string) bool {
 }
 
 // LaunchProjectStateOf is what a machine knows of the project named repo or
-// folder, by the same matching as the approval the launch asks for.
-func LaunchProjectStateOf(tool string, installations []Installation, repo, folder string, choices []InventoryChoice) apiv3.LaunchProjectState {
+// folder, by the same matching as the approval the launch asks for. askedFolder
+// is the folder the caller gave: one that no known project contains is unknown,
+// not absent, unlike a project name.
+func LaunchProjectStateOf(tool string, installations []Installation, repo, folder, askedFolder string, choices []InventoryChoice) apiv3.LaunchProjectState {
 	aimed, key := aimedRepository(tool, installations, repo, folder, choices)
 	if aimed == nil {
+		if strings.TrimSpace(askedFolder) != "" {
+			return apiv3.LaunchProjectUnknown
+		}
 		return apiv3.LaunchProjectAbsent
 	}
 	if repositoryApproved(aimed, key, choices) {

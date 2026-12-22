@@ -38,11 +38,14 @@ const (
 	LaunchProjectApproved    LaunchProjectState = "approved"
 	LaunchProjectNotApproved LaunchProjectState = "not_approved"
 	LaunchProjectAbsent      LaunchProjectState = "absent"
+	// LaunchProjectUnknown is a folder no known project contains: the machine
+	// judges it at launch.
+	LaunchProjectUnknown LaunchProjectState = "unknown"
 )
 
 // AllLaunchProjectStates returns every project state.
 func AllLaunchProjectStates() []LaunchProjectState {
-	return []LaunchProjectState{LaunchProjectApproved, LaunchProjectNotApproved, LaunchProjectAbsent}
+	return []LaunchProjectState{LaunchProjectApproved, LaunchProjectNotApproved, LaunchProjectAbsent, LaunchProjectUnknown}
 }
 
 // LaunchMissing is one reason, with the sentence of the refusal when there is one.

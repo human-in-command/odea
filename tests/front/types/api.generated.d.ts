@@ -1694,7 +1694,7 @@ export interface Apiv3LaunchOffersResponse {
 }
 
 /** Go: odea/shared/apiv3.LaunchProjectState */
-export type Apiv3LaunchProjectState = 'absent' | 'approved' | 'not_approved';
+export type Apiv3LaunchProjectState = 'absent' | 'approved' | 'not_approved' | 'unknown';
 
 /** Go: odea/shared/apiv3.LaunchResult */
 export interface Apiv3LaunchResult {

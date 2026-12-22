@@ -25911,6 +25911,7 @@ components:
             - absent
             - approved
             - not_approved
+            - unknown
         sessions_at_work:
           type: integer
         tools:
