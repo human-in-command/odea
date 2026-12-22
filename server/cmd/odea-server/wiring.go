@@ -150,6 +150,7 @@ type repositories struct {
 	session       *postgres.SessionRepo
 	gateway       *postgres.GatewayRepo
 	messaging     *postgres.MessagingRepo
+	memoryRecall  *postgres.MemoryRecallRepo
 	content       *postgres.ContentRepo
 	orchestration *postgres.OrchestrationRepo
 	projects      *postgres.ProjectsRepo
@@ -169,6 +170,7 @@ func newRepositories(pool *pgxpool.Pool) repositories {
 		session:       postgres.NewSessionRepo(pool),
 		gateway:       postgres.NewGatewayRepo(pool),
 		messaging:     postgres.NewMessagingRepo(pool),
+		memoryRecall:  postgres.NewMemoryRecallRepo(pool),
 		content:       postgres.NewContentRepo(pool),
 		orchestration: postgres.NewOrchestrationRepo(pool),
 		projects:      postgres.NewProjectsRepo(pool),
@@ -383,7 +385,7 @@ func newHTTPDependencies(
 	if worker.svc != nil {
 		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
 	}
-	memory := memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions))
+	memory := memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions)).WithRecall(svcs.messaging, repos.memoryRecall)
 	return httpapi.Dependencies{
 		Version:          build.version,
 		Commit:           build.commit,

@@ -12,6 +12,8 @@ import (
 type Service struct {
 	access    memoryports.ThreadAccess
 	decisions memoryports.DecisionSource
+	content   memoryports.ThreadContent
+	records   memoryports.RecallSource
 }
 
 // NewService creates a Service reading thread access from access and

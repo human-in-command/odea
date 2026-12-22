@@ -7918,6 +7918,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/recall:
+    get:
+      operationId: get_threads_thread_id_recall
+      summary: Recall a thread in 8,000 characters at most
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3MemoryRecallResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/reject-join:
     post:
       operationId: post_threads_thread_id_reject_join
@@ -26930,6 +26960,30 @@ components:
         matches:
           type: integer
         subject:
+          type: string
+        thread_id:
+          type: integer
+    Apiv3MemoryRecallResponse:
+      type: object
+      required:
+        - cut
+        - text
+        - thread_id
+      properties:
+        cut:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+            enum:
+              - continuation
+              - header
+              - messages
+              - pinned_documents
+              - project_decisions
+              - thread_decisions
+        text:
           type: string
         thread_id:
           type: integer

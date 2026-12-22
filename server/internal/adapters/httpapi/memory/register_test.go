@@ -23,7 +23,7 @@ func TestRegisterWithoutServiceReturnsNil(t *testing.T) {
 	}
 }
 
-func TestRegisterMountsTheSearchOnlyWithOne(t *testing.T) {
+func TestRegisterMountsTheRecallAndTheSearchOnlyWithOne(t *testing.T) {
 	t.Parallel()
 	svc := memoryapp.NewService(nil, nil)
 	for want, search := range map[string]*memoryapp.Search{
@@ -38,7 +38,7 @@ func TestRegisterMountsTheSearchOnlyWithOne(t *testing.T) {
 			t.Errorf("search mounted as %q, want %q", pattern, want)
 		}
 		recall := strings.Replace(apiv3.MemoryRecallPath, "{thread_id}", "7", 1)
-		if _, pattern := mux.Handler(httptest.NewRequest(http.MethodGet, recall, nil)); pattern != "" {
+		if _, pattern := mux.Handler(httptest.NewRequest(http.MethodGet, recall, nil)); pattern != "GET "+apiv3.MemoryRecallPath {
 			t.Errorf("recall is mounted as %q", pattern)
 		}
 	}
