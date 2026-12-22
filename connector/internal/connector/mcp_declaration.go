@@ -24,10 +24,11 @@ func installationMCP(t contract.Tool) *apiv3.InstallationMCP {
 	}
 	var names []string
 	for _, f := range d.GlobalMCPFiles() {
-		// An unreadable file contributes nothing: the launch-time audit is the
-		// place that refuses, the declaration only reports what it can read.
+		// The launch-time audit is the place that refuses: the declaration
+		// reports the names it can read and says when it could not read all.
 		got, err := mcpconf.ReadGlobalServerNames(f)
 		if err != nil {
+			out.GlobalUnreadable = true
 			continue
 		}
 		names = append(names, got...)

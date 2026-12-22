@@ -8,7 +8,7 @@
  * Pure logic: neither DOM nor network.
  */
 
-/** @typedef {{project_mode?: unknown, global_scope?: unknown, detected_global_mcps?: unknown}} RawMCP */
+/** @typedef {{project_mode?: unknown, global_scope?: unknown, detected_global_mcps?: unknown, global_unreadable?: unknown}} RawMCP */
 /** @typedef {{projectKey: string|null, globalKey: string|null, names: string[]}} MCPFacts */
 
 const PROJECT_MODES = ['native', 'injected', 'translated', 'unsupported'];
@@ -28,10 +28,12 @@ export function mcpOf(installation) {
   if (!mode && !scope) return null;
   const names = scope === 'auditable' && Array.isArray(raw.detected_global_mcps)
     ? raw.detected_global_mcps.filter((n) => typeof n === 'string' && n !== '') : [];
+  let globalKey = scope ? `machines.mcp_global_${scope}` : null;
+  if (scope === 'auditable' && raw.global_unreadable === true) globalKey = 'machines.mcp_global_unreadable';
+  else if (scope === 'auditable' && !names.length) globalKey = 'machines.mcp_global_auditable_none';
   return {
     projectKey: mode ? `machines.mcp_project_${mode}` : null,
-    globalKey: scope === 'auditable' && !names.length ? 'machines.mcp_global_auditable_none'
-      : scope ? `machines.mcp_global_${scope}` : null,
+    globalKey,
     names,
   };
 }

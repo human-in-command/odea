@@ -321,6 +321,15 @@ func TurnRefused[C BaseConv](c *Core[C], key string, err error) int {
 	return TurnFailed
 }
 
+// TurnHeld: a pre-flight refusal the machine owner lifts by editing a file or a
+// list. The batch stays queued with the backoff and the session keeps waiting,
+// whatever the type of the error.
+func TurnHeld[C BaseConv](c *Core[C], key string, err error) int {
+	c.SpineJournal("conversation %s : %v", key, err)
+	c.TurnFailed(key, false, err.Error())
+	return TurnFailed
+}
+
 // RunBatch: one batch as one turn — pre-flight, launch, busy re-check,
 // memorized turn, fold. Returns the queue outcome plus the retry facts the
 // turn itself read — they travel with the result, no memory is kept between

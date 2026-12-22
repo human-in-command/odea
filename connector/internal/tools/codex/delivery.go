@@ -25,6 +25,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/state"
+	"odea/connector/internal/tools/turnspine"
 )
 
 // watchPeriod: the fallback box is poured into the returned daemon at this
@@ -43,6 +44,9 @@ type codexDelivery struct {
 	lane       string
 	stop       chan struct{}
 	stoppedOne bool
+	held       string    // the audit refusal holding the box, "": none
+	heldTimes  int       // how many times the hold was reported
+	heldUntil  time.Time // when it is reported again
 }
 
 // DeliverCondition: contract.Delivers.
@@ -104,6 +108,10 @@ func (l *codexDelivery) Deliver(text string, msg *contract.DeliveryMessage) erro
 		return nil
 	}
 	l.mu.Unlock()
+	// Refused: the message stays with Odea, the session keeps waiting.
+	if err := l.tool.checkGlobalMCP(); err != nil {
+		return contract.NewRefusal("%v", err)
+	}
 	model, effort := l.tool.spawnModelEffort(l.key)
 	lane, err := l.tool.Daemon().Deposit(l.key, client, text, model, effort)
 	if errors.Is(err, ErrDaemonMissing) {
@@ -136,8 +144,8 @@ func (l *codexDelivery) watchOver() {
 		case <-t.C:
 		}
 		d := l.tool.daemonIfStarted()
-		if d == nil || !pending(l.mailbox) {
-			continue
+		if d == nil || !pending(l.mailbox) || l.heldByAudit() {
+			continue // held: the letters stay in the box
 		}
 		if ready, complete, _ := d.State(); !ready || !complete {
 			continue
@@ -151,6 +159,39 @@ func (l *codexDelivery) watchOver() {
 			}
 		}
 	}
+}
+
+// heldByAudit reports whether the global MCP audit refuses to pour the box.
+// While it holds, the failure is reported again with the backoff of a held
+// batch, so that it reaches Odea's threshold; the journal says each reason
+// once. Lifting the hold reports nothing: only a turn that ran is a success.
+func (l *codexDelivery) heldByAudit() bool {
+	var reason string
+	if err := l.tool.checkGlobalMCP(); err != nil {
+		reason = err.Error()
+	}
+	now := l.tool.now()
+	l.mu.Lock()
+	newReason := reason != l.held
+	l.held = reason
+	if reason == "" {
+		l.heldTimes, l.heldUntil = 0, time.Time{}
+		l.mu.Unlock()
+		return false
+	}
+	report := !now.Before(l.heldUntil)
+	if report {
+		l.heldTimes++
+		l.heldUntil = now.Add(turnspine.RefusalWait(l.heldTimes))
+	}
+	l.mu.Unlock()
+	if newReason {
+		l.tool.say("conversation " + l.key + ": " + reason)
+	}
+	if report {
+		l.tool.TurnFailed(l.key, false, reason)
+	}
+	return true
 }
 
 // depositLetterForced: puts a collected letter back into waiting (its id is

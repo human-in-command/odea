@@ -15,6 +15,7 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/toolcompat"
@@ -36,6 +37,8 @@ type conversation struct {
 // Agent: the dsh adapter — the embedded turnspine.Core is the shared agent
 // core; dsh adds its own (home, patches, version probes, routes, welcome sheet).
 type Agent struct {
+	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
+
 	turnspine.Core[*conversation]
 
 	homeDir     string // dsh's own state (DSH_HOME), connector-owned
