@@ -17,6 +17,7 @@ Texts written for a model: the welcome sheet, the launch brief, command help, re
 - **A rule the code can enforce is a refusal, not a sentence** ([axiom 13](axioms.md#trust)). A refusal says why, and the exact command to run next.
 - **Every word is read by every session**: say it once, in the shortest form, and remove what no longer helps.
 - **Never advise a command or a route that does not exist.**
+- **A text that asks the human for a decision starts with the question.**
 
 ## Announcing a Change to Agents
 
