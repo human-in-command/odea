@@ -296,6 +296,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		}
 	})
 
+	workerSvc.SetTickMetrics(metrics)
 	incidentSvc := incidentsapp.NewService(repos.incident, clk, logger, metrics)
 	svcs.orchestration.SetIncidentService(incidentSvc)
 	stuckDetector := workerapp.NewStuckSessionDetector(

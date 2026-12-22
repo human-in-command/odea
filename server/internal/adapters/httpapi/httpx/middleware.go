@@ -76,6 +76,8 @@ type responseTracker struct {
 	routePattern string
 	refusalCode  string
 	errBuf       bytes.Buffer
+	// sent counts the bytes the connection accepted, after compression.
+	sent int64
 }
 
 func (rt *responseTracker) SetRoutePattern(pattern string) {
@@ -115,7 +117,9 @@ func (rt *responseTracker) Write(p []byte) (int, error) {
 			_, _ = rt.errBuf.Write(p)
 		}
 	}
-	return rt.ResponseWriter.Write(p)
+	n, err := rt.ResponseWriter.Write(p)
+	rt.sent += int64(n)
+	return n, err
 }
 
 // Unwrap exposes the underlying ResponseWriter for http.NewResponseController.
@@ -165,7 +169,7 @@ func logAlias(logger *slog.Logger, r *http.Request) {
 }
 
 // logRequest writes the access line of a request, probes excepted.
-func logRequest(logger *slog.Logger, r *http.Request, route string, status int, dur time.Duration) {
+func logRequest(logger *slog.Logger, r *http.Request, route string, status int, dur time.Duration, responseBytes int64) {
 	if logger == nil || r.URL.Path == "/healthz" || r.URL.Path == "/metrics" {
 		return
 	}
@@ -176,6 +180,7 @@ func logRequest(logger *slog.Logger, r *http.Request, route string, status int, 
 		slog.String("path", r.URL.Path),
 		slog.Int("status", status),
 		slog.Float64("duration_ms", float64(dur.Microseconds())/1000.0),
+		slog.Int64("response_bytes", responseBytes),
 	}
 	if actor, ok := ActorFromContext(r.Context()); ok && actor.IsAuthenticated() {
 		attrs = append(attrs, slog.String("actor_kind", string(actor.Kind)))
@@ -215,7 +220,12 @@ func ObservabilityMiddleware(logger *slog.Logger, metrics *Metrics, telemetry *U
 			telemetry.RecordHTTP(r.Method, route, r.URL.Path, tracker.status, dur)
 			functional.Observe(r.Method, pattern, r.URL.Path, tracker.status, refusalCode, dur)
 
-			logRequest(logger, r, route, tracker.status, dur)
+			// A HEAD response sends no body, whatever the handler wrote.
+			sent := tracker.sent
+			if r.Method == http.MethodHead {
+				sent = 0
+			}
+			logRequest(logger, r, route, tracker.status, dur, sent)
 		})
 	}
 }
