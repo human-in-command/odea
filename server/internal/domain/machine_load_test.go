@@ -163,6 +163,20 @@ func TestBuildMachineLoadStaleCarriesNoFigures(t *testing.T) {
 	}
 }
 
+func TestBuildMachineLoadStaleLimitCountsFromTheEndOfTheMinute(t *testing.T) {
+	// The minute 20:07 is complete at 20:08; five minutes later it is still fresh,
+	// one second after that it is stale.
+	minute := sample("2026-12-22T20:07:00Z", loadF64(50), nil)
+	atLimit := BuildMachineLoad(time.Date(2026, 12, 22, 20, 13, 0, 0, time.UTC), []MachineLoadSample{minute})
+	if atLimit == nil || atLimit.State != apiv3.MachineLoadFresh {
+		t.Fatalf("at exactly five minutes after the end of the minute the load is fresh, got %+v", atLimit)
+	}
+	past := BuildMachineLoad(time.Date(2026, 12, 22, 20, 13, 1, 0, time.UTC), []MachineLoadSample{minute})
+	if past == nil || past.State != apiv3.MachineLoadStale || past.Last != nil {
+		t.Fatalf("one second past the limit the load is stale without figures, got %+v", past)
+	}
+}
+
 func TestBuildMachineLoadMeanUsesOnlyTheMinutesThatCarryTheValue(t *testing.T) {
 	samples := []MachineLoadSample{
 		sample("2026-12-22T20:13:00Z", loadF64(30), nil),        // last minute, no memory

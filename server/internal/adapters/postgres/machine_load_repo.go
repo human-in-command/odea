@@ -69,27 +69,33 @@ func (r *MachineLoadRepo) AddMachineLoad(ctx context.Context, machineID int64, s
 }
 
 // ListMachineLoad reads the minutes of the machines since a time, and each
-// machine's latest minute, so that a stale load is still known to exist.
+// machine's latest minute, so that a stale load is still known to exist. The
+// window is a range on the primary key; the latest minute is one index probe per
+// machine, never a scan of its history.
 func (r *MachineLoadRepo) ListMachineLoad(ctx context.Context, machineIDs []int64, since time.Time) (map[int64][]domain.MachineLoadSample, error) {
 	out := make(map[int64][]domain.MachineLoadSample, len(machineIDs))
 	if len(machineIDs) == 0 {
 		return out, nil
 	}
 	rows, err := r.pool.Query(ctx, `
-		WITH latest AS (
-			SELECT DISTINCT ON (machine_id) machine_id, minute
-			FROM machine_load
-			WHERE machine_id = ANY($1::bigint[])
-			ORDER BY machine_id, minute DESC
-		)
+		SELECT m.machine_id, m.minute, m.cpu_percent, m.cpu_percent_max, m.cpu_count,
+		       m.memory_used_bytes, m.memory_total_bytes, m.gpus
+		FROM machine_load m
+		WHERE m.machine_id = ANY($1::bigint[])
+		  AND m.minute >= $2::timestamptz
+		UNION
 		SELECT l.machine_id, l.minute, l.cpu_percent, l.cpu_percent_max, l.cpu_count,
 		       l.memory_used_bytes, l.memory_total_bytes, l.gpus
-		FROM machine_load l
-		WHERE l.machine_id = ANY($1::bigint[])
-		  AND (l.minute >= $2::timestamptz
-		       OR EXISTS (SELECT 1 FROM latest t
-		                  WHERE t.machine_id = l.machine_id AND t.minute = l.minute))
-		ORDER BY l.machine_id, l.minute
+		FROM unnest($1::bigint[]) AS ids(machine_id)
+		CROSS JOIN LATERAL (
+			SELECT m.machine_id, m.minute, m.cpu_percent, m.cpu_percent_max, m.cpu_count,
+			       m.memory_used_bytes, m.memory_total_bytes, m.gpus
+			FROM machine_load m
+			WHERE m.machine_id = ids.machine_id
+			ORDER BY m.minute DESC
+			LIMIT 1
+		) l
+		ORDER BY machine_id, minute
 	`, machineIDs, since.UTC())
 	if err != nil {
 		return nil, fmt.Errorf("query machine load: %w", err)

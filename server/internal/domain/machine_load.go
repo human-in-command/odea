@@ -186,7 +186,9 @@ func BuildMachineLoad(now time.Time, samples []MachineLoadSample) *apiv3.Machine
 		}
 	}
 	out := &apiv3.MachineLoad{Minute: last.Minute.UTC().Format(time.RFC3339)}
-	if now.Sub(last.Minute) > apiv3.MachineLoadStaleAfter {
+	// The limit counts from the end of the minute, not from its start: a minute
+	// is complete once it has passed.
+	if now.Sub(last.Minute.Add(time.Minute)) > apiv3.MachineLoadStaleAfter {
 		out.State = apiv3.MachineLoadStale
 		return out
 	}

@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
 )
 
 const (
@@ -92,7 +93,7 @@ func DefaultConfig() Config {
 		HandoffGentleEndMaxWait: 5 * time.Minute,
 		ActivityRetentionDays:   7,
 		AuthRetentionDays:       90,
-		LoadRetentionDays:       30,
+		LoadRetentionDays:       int(apiv3.MachineLoadRetention / (24 * time.Hour)),
 		PurgeMaxRows:            10000,
 		StuckSessionThreshold:   DefaultStuckSessionThreshold,
 	}
