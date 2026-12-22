@@ -3791,6 +3791,39 @@ export type Apiv3UsageMetric = 'cache_read' | 'cache_write' | 'calls' | 'input' 
 /** Go: odea/shared/apiv3.UsageMinuteEventKind */
 export type Apiv3UsageMinuteEventKind = 'cache_loss' | 'cold_reload' | 'handoff_failed' | 'handoff_out' | 'hibernate' | 'wake';
 
+/** Go: odea/shared/apiv3.UsageModelRow */
+export interface Apiv3UsageModelRow {
+  level: Apiv3CognitiveLevel | null;
+  model: string;
+  billing_tier: Apiv3BillingTier;
+  tool_account_id: number | null;
+  account_label: string | null;
+  provider: string;
+  window: string | null;
+  scope: string | null;
+  launches: number;
+  enough: boolean;
+  median_share_pct: number | null;
+  median_margin_pct: number | null;
+  measure_count: number | null;
+  median_requests: number | null;
+  median_duration_s: number | null;
+  average_handoffs: number | null;
+  ran_out: number;
+  incidents: number;
+}
+
+/** Go: odea/shared/apiv3.UsageModelsResponse */
+export interface Apiv3UsageModelsResponse {
+  since: string;
+  until: string;
+  min_launches: number;
+  paid: Apiv3UsageModelRow[] | null;
+  unshared: Apiv3UsageModelRow[] | null;
+  unknown_share: number;
+  mixed_plans: number;
+}
+
 /** Go: odea/shared/apiv3.UsagePaidQuotaEstimate */
 export interface Apiv3UsagePaidQuotaEstimate {
   tool_account_id: number;
@@ -10241,6 +10274,7 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/wakeups': Apiv3ListWakeupsResponse;
   'GET /api/v3/ui/tool-accounts': OrchestrationListUIToolAccountsResponseJSON;
   'GET /api/v3/ui/usage': SessionUiUsageResponse;
+  'GET /api/v3/ui/usage/models': Apiv3UsageModelsResponse;
   'GET /api/v3/ui/version': UiVersionResponse;
   'GET /api/v3/usage': Apiv3UsageResponse;
   'GET /api/v3/usage/sessions/{id}/minutes': Apiv3UsageSessionMinutesResponse;

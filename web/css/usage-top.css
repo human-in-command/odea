@@ -429,3 +429,10 @@
   .ut-facts,
   .ut-causes { grid-template-columns: 1fr; }
 }
+
+/* ---- Models by launch level (#836) ---- */
+.um-scroll { overflow-x: auto; }
+.um-table { width: 100%; border-collapse: collapse; font: 400 13px var(--sans); color: var(--text); }
+.um-table th { text-align: left; font: 600 11px/1.2 var(--mono); color: var(--muted); padding: 4px 8px; }
+.um-table td { border-top: 1px solid var(--line); padding: 6px 8px; }
+.um-table tr.um-few td { color: var(--muted); }

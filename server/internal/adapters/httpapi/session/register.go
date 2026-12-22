@@ -86,6 +86,7 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 
 	// Usage, pulse, activity, and thread candidates
 	mux.HandleFunc("GET /api/v3/ui/usage", h.handleUIUsageParity)
+	mux.HandleFunc("GET /api/v3/ui/usage/models", h.handleUIUsageModels)
 	mux.HandleFunc("GET /api/v3/usage", h.handleUsage)
 	mux.HandleFunc("GET /api/v3/usage/sessions/{id}/minutes", h.handleUsageSessionMinutes)
 	mux.HandleFunc("GET /api/v3/pulse", h.handlePulseParity)

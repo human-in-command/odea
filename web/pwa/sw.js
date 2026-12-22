@@ -433,6 +433,8 @@ const MODULES = [
   'usage/usage-explore-sessions.js',
   'usage/usage-explore-view-pure.js',
   'usage/usage-explore.js',
+  'usage/usage-models-pure.js',
+  'usage/usage-models.js',
   'usage/usage-quota-share-pure.js',
   'usage/usage-top-pure.js',
   'usage/usage-top.js',

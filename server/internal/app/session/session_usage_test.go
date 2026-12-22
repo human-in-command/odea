@@ -121,6 +121,10 @@ func (r *sessionUsageStubRepo) GetSessionMinuteDetail(context.Context, int64, in
 	return sessionports.SessionMinuteDetail{}, nil
 }
 
+func (r *sessionUsageStubRepo) ListOwnerLaunchChains(context.Context, int64, []int64) (sessionports.LaunchChains, error) {
+	return sessionports.LaunchChains{}, nil
+}
+
 func (r *sessionUsageStubRepo) ListSessionLineage(context.Context, int64, []int64) (sessionports.SessionLineageData, error) {
 	return sessionports.SessionLineageData{}, nil
 }
