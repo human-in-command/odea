@@ -105,6 +105,7 @@ func (s *Sampler) addGPUs(ctx context.Context, current time.Time) {
 	}
 	a := s.minute(current)
 	for _, g := range gpus {
+		g.MemoryUsedBytes, g.MemoryTotalBytes = plausible(g.MemoryUsedBytes, g.MemoryTotalBytes)
 		a.gpus = append(a.gpus, apiv3.MachineLoadGPU(g))
 	}
 }
@@ -144,14 +145,27 @@ func (a *accumulator) value() apiv3.MachineLoadMinute {
 	if a.cpuCount > 0 {
 		m.CPUCount = &a.cpuCount
 	}
-	if a.memoryTotal > 0 {
-		m.MemoryTotalBytes = &a.memoryTotal
-	}
+	total := a.memoryTotal
+	var used *int64
 	if a.memoryReads > 0 {
-		used := a.memorySum / a.memoryReads
-		m.MemoryUsedBytes = &used
+		mean := a.memorySum / a.memoryReads
+		used = &mean
 	}
+	m.MemoryUsedBytes, m.MemoryTotalBytes = plausible(used, &total)
 	return m
+}
+
+// plausible leaves out what the server refuses with its whole batch: a total of
+// zero or less, and a used memory above the total (a memory that shrank during
+// the minute leaves a mean above its last total).
+func plausible(used, total *int64) (*int64, *int64) {
+	if used != nil && total != nil && *used > *total {
+		used = nil
+	}
+	if total != nil && *total <= 0 {
+		total = nil
+	}
+	return used, total
 }
 
 // percent, to one decimal.

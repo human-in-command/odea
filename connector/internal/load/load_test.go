@@ -190,3 +190,46 @@ func TestSamplerLogsAFailingSourceOnce(t *testing.T) {
 		t.Errorf("journal: %q", lines)
 	}
 }
+
+type shrinkingReader struct {
+	fakeReader
+	memory []int64 // total of each read, used being the same
+}
+
+func (r *shrinkingReader) Memory() (contract.MemoryCounters, error) {
+	total := r.memory[0]
+	if len(r.memory) > 1 {
+		r.memory = r.memory[1:]
+	}
+	used := total
+	return contract.MemoryCounters{UsedBytes: &used, TotalBytes: total}, nil
+}
+
+func (r *shrinkingReader) GPUs(context.Context) ([]contract.GPUCounter, error) {
+	zero, one, two := int64(0), int64(1), int64(2)
+	return []contract.GPUCounter{
+		{Index: 0, Name: "No memory", MemoryUsedBytes: &zero, MemoryTotalBytes: &zero},
+		{Index: 1, Name: "Over", MemoryUsedBytes: &two, MemoryTotalBytes: &one},
+	}, nil
+}
+
+func TestSamplerLeavesOutWhatTheServerRefuses(t *testing.T) {
+	r := &shrinkingReader{memory: []int64{200, 100}}
+	s := &Sampler{Reader: r, Log: func(string) {}}
+	s.Tick(context.Background(), noon)
+	s.Tick(context.Background(), noon.Add(SampleEvery))
+	got := s.Tick(context.Background(), noon.Add(time.Minute))
+	if len(got) != 1 {
+		t.Fatalf("got %+v", got)
+	}
+	m := got[0]
+	if m.MemoryUsedBytes != nil || m.MemoryTotalBytes == nil || *m.MemoryTotalBytes != 100 {
+		t.Errorf("mean above the last total: used %v, total %v", m.MemoryUsedBytes, m.MemoryTotalBytes)
+	}
+	if m.GPUs[0].MemoryTotalBytes != nil {
+		t.Errorf("a total of 0 is absent: %+v", m.GPUs[0])
+	}
+	if m.GPUs[1].MemoryUsedBytes != nil || *m.GPUs[1].MemoryTotalBytes != 1 {
+		t.Errorf("used above total is absent: %+v", m.GPUs[1])
+	}
+}
