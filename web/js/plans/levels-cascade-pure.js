@@ -225,9 +225,9 @@ function buildPrimarySummary(primary, levelReason, chosenRank, isMax) {
   if (isMax) {
     return {
       tierTag: tp('levels.max_lock'),
-      tierTone: 'gold',
+      tierTone: 'max',
       statusText: [tp('levels.status_max_approval'), primary.pctText].filter(Boolean).join(' · '),
-      statusTone: 'gold',
+      statusTone: 'max',
     };
   }
   let tierTag = primary.tierLabel;
