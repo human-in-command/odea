@@ -140,6 +140,7 @@ const MODULES = [
   'events/events-pure.js',
   'events/events-shared-pure.js',
   'events/handoff-events-pure.js',
+  'for-you/for-you-alerts.js',
   'for-you/for-you-governance.js',
   'for-you/for-you-ops.js',
   'for-you/for-you-post.js',
