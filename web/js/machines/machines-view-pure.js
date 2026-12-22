@@ -6,13 +6,14 @@
  * Also what awaits a decision, the state of a machine and the project filter. What the board
  * itself says is in machines-board-pure.js.
  *
- * Pure logic (neither DOM nor network; imports only `foldCard` of machines-pure.js): unit
+ * Pure logic (neither DOM nor network; imports only machines-pure.js and the date formats): unit
  * tests in tests/front/machines/machines-view.test.mjs.
  */
 
 // @ts-check
 
 import { foldCard, underRoot } from './machines-pure.js';
+import { formatDateTime } from '../core/formats-pure.js';
 
 /**
  * Type contracts for the Machines screen view.
@@ -424,14 +425,16 @@ export function filterVisible({ n = 0, query = '', focused = false, wasShown = f
 /**
  * What the machine's diagnostic says of its ownerless scopes: null when its connector does
  * not declare them; `notice` (a text key) when there is nothing to count. Each line carries
- * the command that inspects the scope: nothing is stopped from the screen.
+ * the command that inspects the scope: nothing is stopped from the screen. `readAt` is when
+ * the list was last declared, null when unknown.
  * @param {({state: string, items?: (OwnerlessScopeIn[]|null)}|null)} [scopes]
+ * @param {string|null} [declaredAt]
  */
-export function scopesView(scopes) {
+export function scopesView(scopes, declaredAt) {
   if (!scopes) return null;
   if (scopes.state !== 'ok') {
     const notice = scopes.state === 'not_applicable' ? 'machines.scopes_not_applicable' : 'machines.scopes_unreadable';
-    return { notice, items: [] };
+    return { notice, items: [], readAt: null };
   }
   const items = (scopes.items || []).map((s) => ({
     name: s.name,
@@ -442,5 +445,6 @@ export function scopesView(scopes) {
     mainProcess: s.main_process,
     command: `systemctl --user status ${s.name}.scope`,
   }));
-  return { notice: null, items };
+  const read = new Date(declaredAt || '');
+  return { notice: null, items, readAt: Number.isNaN(read.getTime()) ? null : formatDateTime(read) };
 }
