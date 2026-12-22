@@ -189,10 +189,11 @@ type Quotas struct {
 	Windows     []Window
 	Plan        string
 	Reliability string
+	// FreeTier: the provider reports that the account is on its free tier, from
+	// a fact of its own. The plan name says nothing of it.
+	FreeTier bool
 	// Unmeasured: why there is no window, when the source can say; "" otherwise.
 	Unmeasured string
-	// PlanNameOnly: the plan name is shown and says nothing of the billing tier.
-	PlanNameOnly bool
 }
 
 // Signal: what the hook shim passes to the service (`start`, `pause`…),

@@ -288,7 +288,7 @@ func MistralQuotas(budgetBody []byte, budgetErr error, subBody []byte, subErr er
 	if parseErr != nil {
 		return nil, parseErr
 	}
-	plan := parseMistralSubscription(subBody, subErr)
+	plan, freeTier := parseMistralSubscription(subBody, subErr)
 
 	if len(windows) == 0 {
 		return nil, &contract.Failure{Reason: "Mistral: no measurable budget windows", Code: apiv3.QuotaReadUnmeasured}
@@ -297,6 +297,7 @@ func MistralQuotas(budgetBody []byte, budgetErr error, subBody []byte, subErr er
 	return &contract.Quotas{
 		Windows:     windows,
 		Plan:        plan,
+		FreeTier:    freeTier,
 		Reliability: contract.Observed,
 	}, nil
 }
@@ -355,10 +356,12 @@ func parseMistralBudget(budgetBody []byte) ([]contract.Window, error) {
 	return windows, nil
 }
 
-// parseMistralSubscription parses the subscription response and returns the plan.
-func parseMistralSubscription(subBody []byte, subErr error) string {
+// parseMistralSubscription parses the subscription response and returns the
+// plan, and whether it is the free tier: the FREE plan with both pay-as-you-go
+// switches off.
+func parseMistralSubscription(subBody []byte, subErr error) (plan string, freeTier bool) {
 	if subErr != nil || len(subBody) == 0 {
-		return ""
+		return "", false
 	}
 	var subResp struct {
 		PlanName        string `json:"plan_name"`
@@ -366,13 +369,13 @@ func parseMistralSubscription(subBody []byte, subErr error) string {
 		VibePaygEnabled bool   `json:"vibe_payg_enabled"`
 	}
 	if json.Unmarshal(subBody, &subResp) != nil {
-		return ""
+		return "", false
 	}
 	pn := strings.ToUpper(strings.TrimSpace(subResp.PlanName))
 	if pn == "FREE" && !subResp.PaygEnabled && !subResp.VibePaygEnabled {
-		return "free"
+		return "free", true
 	}
-	return ""
+	return "", false
 }
 
 // DotEnvValue (pure): reads a single variable from a `.env` file, ignoring

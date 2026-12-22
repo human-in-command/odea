@@ -70,7 +70,7 @@ func TestAskBillingReadsTheRecordedPeriod(t *testing.T) {
 	}
 	want := contract.Window{Window: "week", ShareUnknown: true,
 		StartsAt: "2026-12-22T00:00:00Z", ResetAt: "2026-12-29T00:00:00Z"}
-	if q.Plan != "Free" || !q.PlanNameOnly || len(q.Windows) != 1 || q.Windows[0] != want {
+	if q.Plan != "Free" || q.FreeTier || len(q.Windows) != 1 || q.Windows[0] != want {
 		t.Fatalf("quotas = %+v", q)
 	}
 	if stopped != 1 {
