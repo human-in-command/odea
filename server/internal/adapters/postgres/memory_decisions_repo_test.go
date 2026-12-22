@@ -94,6 +94,13 @@ func TestMemoryDecisionsRepo(t *testing.T) {
 	if len(rest) != 60 {
 		t.Errorf("want the 60 register lines after the card, got %d", len(rest))
 	}
+	for word, want := range map[string]int{"sqlite": 0, "postgres": 1, "store": 1} {
+		filter.After, filter.Terms = nil, []domain.MemorySearchTerm{{Words: []string{word}}}
+		if got, err := repo.ListDecisionRecords(ctx, filter); err != nil || len(got) != want {
+			t.Errorf("search %q: got %d records, err %v, want %d", word, len(got), err, want)
+		}
+	}
+	filter.Terms = nil
 	filter.ViewerUserID, filter.ViewerAgentID, filter.After = user.ID+1000, 0, nil
 	if other, err := repo.ListDecisionRecords(ctx, filter); err != nil || len(other) != 0 {
 		t.Errorf("another user: got %d records, err %v", len(other), err)

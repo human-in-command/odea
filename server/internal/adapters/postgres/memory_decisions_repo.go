@@ -119,8 +119,9 @@ func memoryDecisionsQuery(f memoryports.DecisionFilter) (string, []any) {
 			arg(f.After.At.Truncate(time.Millisecond)) + "::timestamptz, " + arg(f.After.ID) + "::bigint, " +
 			arg(string(f.After.Source)) + "::text)")
 	}
-	if len(f.Terms) > 0 {
-		q.WriteString(" AND to_tsvector('agora_search', c.body) @@ " + memoryTermsTSQuery(f.Terms, arg))
+	if expr, termArgs := memoryTSQuerySQL(f.Terms, len(args)+1); expr != "" {
+		q.WriteString(" AND to_tsvector('agora_search', c.body) @@ " + expr)
+		args = append(args, termArgs...)
 	}
 	q.WriteString(" ORDER BY date_trunc('milliseconds', c.at) DESC, c.id DESC, c.source DESC LIMIT " + arg(f.Limit))
 	return q.String(), args
