@@ -1,0 +1,274 @@
+package domain
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+)
+
+var memoryRecallT0 = time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+
+func memoryRecallRunes(t *testing.T, r MemoryRecall) int {
+	t.Helper()
+	if !utf8.ValidString(r.Text) {
+		t.Fatal("recall text is not valid UTF-8")
+	}
+	n := utf8.RuneCountInString(r.Text)
+	if n > MemoryRecallMaxRunes {
+		t.Fatalf("recall is %d runes, cap %d", n, MemoryRecallMaxRunes)
+	}
+	return n
+}
+
+func memoryRecallMessages(n int, text string) []MemoryRecallMessage {
+	out := make([]MemoryRecallMessage, 0, n)
+	for i := 1; i <= n; i++ {
+		out = append(out, MemoryRecallMessage{
+			ID: int64(1000 + i), Kind: MessageKindMessage, At: memoryRecallT0.Add(time.Duration(i) * time.Minute),
+			Author: "dev@laptop", Content: fmt.Sprintf("message %d %s", i, text),
+		})
+	}
+	return out
+}
+
+func memoryRecallDecisions(n int, text string) []MemoryDecision {
+	out := make([]MemoryDecision, 0, n)
+	for i := 1; i <= n; i++ {
+		out = append(out, MemoryDecision{
+			Source: MemoryDecisionSourceCard, ID: int64(i), ThreadID: int64(10 + i%3),
+			At: memoryRecallT0.Add(time.Duration(i) * time.Hour), Question: "question " + text,
+			Answer: fmt.Sprintf("answer %d %s", i, text), SaidByHuman: true,
+		})
+	}
+	return out
+}
+
+// The size tests share one large string between items, never a copy per
+// item: memory stays a few MB however many items there are.
+func memoryRecallHugeInput(huge string) MemoryRecallInput {
+	ids := make([]int64, 5000)
+	for i := range ids {
+		ids[i] = int64(900_000 + i)
+	}
+	in := MemoryRecallInput{
+		Thread:           MemoryRecallThread{ID: 259, Subject: huge, Goal: huge, State: huge, OpenCards: ids, WaitingRequests: ids},
+		ThreadDecisions:  memoryRecallDecisions(500, "short"),
+		ProjectDecisions: memoryRecallDecisions(500, "short"),
+		Messages:         memoryRecallMessages(500, "short"),
+	}
+	for i := 0; i < 10; i++ {
+		at := memoryRecallT0.Add(time.Duration(1000+i) * time.Hour)
+		d := MemoryDecision{Source: MemoryDecisionSourceCard, ID: int64(5000 + i), At: at, Question: huge, Answer: huge}
+		in.ThreadDecisions = append(in.ThreadDecisions, d)
+		in.ProjectDecisions = append(in.ProjectDecisions, d)
+		in.Messages = append(in.Messages, MemoryRecallMessage{ID: int64(9000 + i), Kind: MessageKindMessage, At: at, Author: huge, Summary: huge, Content: huge})
+	}
+	for i := 0; i < 200; i++ {
+		in.Pinned = append(in.Pinned, MemoryPinnedDocument{ID: int64(i + 1), Title: huge, Version: 3, Runes: 1 << 30})
+	}
+	return in
+}
+
+func TestMemoryRecallStaysUnderCapWithHugeTexts(t *testing.T) {
+	t.Parallel()
+	huge := strings.Repeat("Lorem ipsum é漢🙂\n\t", 60_000) // about 1.3 MB, built once
+	r := RenderMemoryRecall(memoryRecallHugeInput(huge))
+	memoryRecallRunes(t, r)
+	for _, b := range []MemoryRecallBlock{
+		MemoryRecallBlockHeader, MemoryRecallBlockThreadDecisions, MemoryRecallBlockProjectDecisions,
+		MemoryRecallBlockPinnedDocuments, MemoryRecallBlockMessages,
+	} {
+		if !slices.Contains(r.Cut, b) {
+			t.Errorf("block %s not reported as cut: %v", b, r.Cut)
+		}
+	}
+	if !strings.Contains(r.Text, "Cut to fit: ") || !strings.Contains(r.Text, "odea read 259") ||
+		!strings.Contains(r.Text, "odea decisions 259") {
+		t.Fatalf("continuation missing:\n%s", r.Text[max(0, len(r.Text)-600):])
+	}
+}
+
+func TestMemoryRecallStaysUnderCapWithOneHugeBlock(t *testing.T) {
+	t.Parallel()
+	huge := strings.Repeat("x", 2_000_000)
+	for name, in := range map[string]MemoryRecallInput{
+		"subject":  {Thread: MemoryRecallThread{ID: 1, Subject: huge}},
+		"cards":    {Thread: MemoryRecallThread{ID: 1, OpenCards: make([]int64, 100_000)}},
+		"answer":   {ThreadDecisions: []MemoryDecision{{ID: 1, Answer: huge}}},
+		"message":  {Messages: []MemoryRecallMessage{{ID: 1, Content: huge}}},
+		"summary":  {Messages: []MemoryRecallMessage{{ID: 1, Summary: huge, Content: huge}}},
+		"author":   {Messages: []MemoryRecallMessage{{ID: 1, Author: huge}}},
+		"messages": {Messages: memoryRecallMessages(20_000, "")},
+	} {
+		r := RenderMemoryRecall(in)
+		memoryRecallRunes(t, r)
+		if len(r.Cut) == 0 {
+			t.Errorf("%s: no block reported as cut", name)
+		}
+	}
+}
+
+func TestMemoryRecallOfAnEmptyThread(t *testing.T) {
+	t.Parallel()
+	for _, in := range []MemoryRecallInput{{}, {Thread: MemoryRecallThread{ID: 7, Subject: "  ", Goal: "\n\t"}}} {
+		r := RenderMemoryRecall(in)
+		memoryRecallRunes(t, r)
+		if len(r.Cut) != 0 || r.Cut == nil {
+			t.Fatalf("cut = %#v, want an empty list", r.Cut)
+		}
+		for _, want := range []string{"Thread #", "Decisions in this thread, most recent first: none.", "Pinned documents: none.", "Latest messages: none."} {
+			if !strings.Contains(r.Text, want) {
+				t.Errorf("missing %q in:\n%s", want, r.Text)
+			}
+		}
+		if strings.Contains(r.Text, "Goal:") || strings.Contains(r.Text, "Cut to fit") {
+			t.Errorf("unexpected line in:\n%s", r.Text)
+		}
+	}
+}
+
+func TestMemoryRecallNeverShowsSystemLines(t *testing.T) {
+	t.Parallel()
+	msgs := memoryRecallMessages(3, "")
+	for i := 0; i < 10; i++ {
+		msgs = append(msgs, MemoryRecallMessage{ID: int64(2000 + i), Kind: MessageKindSystem, Content: "joined: system-line"})
+	}
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: msgs})
+	if strings.Contains(r.Text, "system-line") {
+		t.Fatalf("system line shown:\n%s", r.Text)
+	}
+	for i := 1; i <= 3; i++ {
+		if !strings.Contains(r.Text, fmt.Sprintf("message %d", i)) {
+			t.Errorf("message %d missing", i)
+		}
+	}
+	if slices.Contains(r.Cut, MemoryRecallBlockMessages) {
+		t.Error("dropping system lines is not a cut")
+	}
+}
+
+func TestMemoryRecallKeepsTheLatestMessagesOldestFirst(t *testing.T) {
+	t.Parallel()
+	msgs := memoryRecallMessages(10, "end")
+	slices.Reverse(msgs)
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: msgs})
+	if strings.Contains(r.Text, "message 4 ") || !strings.Contains(r.Text, "message 5 ") {
+		t.Fatalf("want the six latest messages:\n%s", r.Text)
+	}
+	if strings.Index(r.Text, "message 5 ") > strings.Index(r.Text, "message 10 ") {
+		t.Fatal("messages are not oldest first")
+	}
+	if !slices.Contains(r.Cut, MemoryRecallBlockMessages) || !strings.Contains(r.Text, "odea read 7") {
+		t.Fatalf("older messages left out must be reported, cut = %v", r.Cut)
+	}
+}
+
+func TestMemoryRecallUsesSummaryBeforeContent(t *testing.T) {
+	t.Parallel()
+	r := RenderMemoryRecall(MemoryRecallInput{Messages: []MemoryRecallMessage{
+		{ID: 1, Kind: MessageKindMessage, Summary: "short summary", Content: "long body"},
+		{ID: 2, Kind: MessageKindMessage, Summary: "  ", Content: "only body"},
+	}})
+	if !strings.Contains(r.Text, "short summary") || strings.Contains(r.Text, "long body") || !strings.Contains(r.Text, "only body") {
+		t.Fatalf("text:\n%s", r.Text)
+	}
+}
+
+func TestMemoryRecallGivesUnusedSpaceToMessages(t *testing.T) {
+	t.Parallel()
+	text := strings.Repeat("word ", 80) // 400 runes: under the per-message cap
+	msgs := memoryRecallMessages(6, text)
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: msgs})
+	n := memoryRecallRunes(t, r)
+	if n <= memoryRecallMessagesBudget {
+		t.Fatalf("fixture too small: %d runes", n)
+	}
+	for i := 1; i <= 6; i++ {
+		if !strings.Contains(r.Text, fmt.Sprintf("message %d ", i)) {
+			t.Fatalf("message %d dropped although the other blocks left room:\n%s", i, r.Text)
+		}
+	}
+	if len(r.Cut) != 0 {
+		t.Fatalf("cut = %v, want none", r.Cut)
+	}
+}
+
+func TestMemoryRecallDecisionsMostRecentFirstAndCapped(t *testing.T) {
+	t.Parallel()
+	ds := memoryRecallDecisions(8, "end")
+	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, ThreadDecisions: ds})
+	if strings.Contains(r.Text, "answer 2 ") || !strings.Contains(r.Text, "answer 3 ") {
+		t.Fatalf("want the six latest decisions:\n%s", r.Text)
+	}
+	if strings.Index(r.Text, "answer 8 ") > strings.Index(r.Text, "answer 3 ") {
+		t.Fatal("decisions are not most recent first")
+	}
+	if !slices.Contains(r.Cut, MemoryRecallBlockThreadDecisions) || !strings.Contains(r.Text, "odea decisions 7") {
+		t.Fatalf("cut = %v", r.Cut)
+	}
+}
+
+func TestMemoryRecallClipsLongAnswerAndSaysSo(t *testing.T) {
+	t.Parallel()
+	answer := strings.Repeat("é", 1000)
+	r := RenderMemoryRecall(MemoryRecallInput{
+		Thread:          MemoryRecallThread{ID: 7},
+		ThreadDecisions: []MemoryDecision{{Source: MemoryDecisionSourceCard, ID: 42, Answer: answer}},
+	})
+	if strings.Contains(r.Text, answer) || !strings.Contains(r.Text, strings.Repeat("é", memoryRecallAnswerRunes-1)+"…") {
+		t.Fatal("answer not clipped to its cap")
+	}
+	if !slices.Contains(r.Cut, MemoryRecallBlockThreadDecisions) || !strings.Contains(r.Text, "odea show-request <card>") {
+		t.Fatalf("cut = %v", r.Cut)
+	}
+}
+
+func TestMemoryRecallNamesOnlyExistingCommands(t *testing.T) {
+	t.Parallel()
+	huge := strings.Repeat("y", 10_000)
+	r := RenderMemoryRecall(MemoryRecallInput{
+		Thread:           MemoryRecallThread{ID: 3, Subject: huge},
+		ThreadDecisions:  memoryRecallDecisions(20, huge),
+		ProjectDecisions: memoryRecallDecisions(20, huge),
+		Pinned:           []MemoryPinnedDocument{{ID: 1, Title: huge}},
+		Messages:         memoryRecallMessages(20, huge),
+	})
+	allowed := map[string]bool{"thread": true, "decisions": true, "show-request": true, "doc": true, "read": true}
+	for _, field := range strings.Split(r.Text, "odea ")[1:] {
+		verb, _, _ := strings.Cut(field, " ")
+		if !allowed[verb] {
+			t.Errorf("recall names command %q", verb)
+		}
+	}
+}
+
+func TestMemoryRecallIsDeterministic(t *testing.T) {
+	t.Parallel()
+	in := MemoryRecallInput{
+		Thread:           MemoryRecallThread{ID: 7, Subject: "s"},
+		ThreadDecisions:  memoryRecallDecisions(9, "d"),
+		ProjectDecisions: memoryRecallDecisions(9, "p"),
+		Pinned:           []MemoryPinnedDocument{{ID: 2, Title: "b"}, {ID: 1, Title: "a"}},
+		Messages:         memoryRecallMessages(9, "m"),
+	}
+	want := RenderMemoryRecall(in)
+	slices.Reverse(in.ThreadDecisions)
+	slices.Reverse(in.Pinned)
+	slices.Reverse(in.Messages)
+	if got := RenderMemoryRecall(in); got.Text != want.Text || !slices.Equal(got.Cut, want.Cut) {
+		t.Fatal("input order changed the recall")
+	}
+}
+
+func TestClipMemoryRecallRunesNeverSplitsARune(t *testing.T) {
+	t.Parallel()
+	for _, max := range []int{0, 1, 2, 5, 9} {
+		got := clipMemoryRecallRunes("漢🙂é漢🙂é漢🙂é漢🙂é", max)
+		if !utf8.ValidString(got) || utf8.RuneCountInString(got) > max {
+			t.Fatalf("clip to %d = %q", max, got)
+		}
+	}
+}
