@@ -34274,6 +34274,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -38610,6 +38611,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -41944,6 +41946,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -42019,6 +42022,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -43787,6 +43791,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -48258,6 +48263,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
