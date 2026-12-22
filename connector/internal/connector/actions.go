@@ -347,7 +347,7 @@ func (c *Connector) validateLaunchModel(idStr, name, provider, model string, o c
 }
 
 func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name string, e contract.State, oc *config.ToolConfig, o contract.Tool, p ActionParameters) (*ActionResult, error) {
-	path, refusal, err := c.launchFolder(name, e, p)
+	path, fellBack, refusal, err := c.launchFolder(name, e, p)
 	if refusal != nil || err != nil {
 		return refusal, err
 	}
@@ -376,7 +376,7 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 			"session starts as full agent)", idStr, m))
 	}
 	requested := contract.Launch{
-		Folder: path, Name: rawStrOrEmpty(p.Name), Instruction: rawStrOrEmpty(p.Instruction), Role: rawStrOrEmpty(p.Role),
+		Folder: path, Name: rawStrOrEmpty(p.Name), Instruction: launchInstruction(rawStrOrEmpty(p.Instruction), fellBack), Role: rawStrOrEmpty(p.Role),
 		Repository: strings.TrimSpace(rawStrOrEmpty(p.Repository)),
 		Permission: c.LaunchPermission(name), RemoteControl: rc,
 		Env: env, Args: args, Binary: bin, Model: model,
@@ -421,6 +421,9 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 		return nil, err
 	}
 	detail := "job " + launched.Job
+	if fellBack {
+		detail += " ; launched from the repository root: the requested folder was missing on this machine"
+	}
 	if launched.SessionKey == "" {
 		detail += " (session key not read: session will not join automatically)"
 	}

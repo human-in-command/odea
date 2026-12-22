@@ -1,10 +1,12 @@
 package connector
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"odea/connector/internal/machine"
@@ -209,5 +211,57 @@ func TestDiscoveryNeverOffersTheStarterFolder(t *testing.T) {
 	plain := &Connector{}
 	if len(plain.withoutStarter(lines)) != 2 {
 		t.Fatal("a connector without a starter store must keep every line")
+	}
+}
+
+// allowedLaunchFolder on a vanished folder: it falls back to the declared
+// repository root when the missing folder was under it, and says so.
+func TestAllowedLaunchFolderFallsBackUnderRepoRoot(t *testing.T) {
+	repoRoot := t.TempDir()
+	c := &Connector{states: map[string]string{}, repos: map[string]repos{}}
+	c.repos["zcode"] = repos{paths: map[string]string{"x": repoRoot}}
+	under := ActionParameters{
+		Folder:     json.RawMessage(`"` + filepath.Join(repoRoot, "gone") + `"`),
+		Repository: json.RawMessage(`"x"`),
+	}
+	path, fellBack, res, err := c.allowedLaunchFolder("zcode", under)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res != nil {
+		t.Fatalf("under-root: unexpected rejection %v", res)
+	}
+	if path != repoRoot || !fellBack {
+		t.Fatalf("under-root: path = %q, fellBack = %v, want %q and true", path, fellBack, repoRoot)
+	}
+	outside := ActionParameters{
+		Folder:     json.RawMessage(`"/elsewhere/gone"`),
+		Repository: json.RawMessage(`"x"`),
+	}
+	path, fellBack, res, err = c.allowedLaunchFolder("zcode", outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res == nil || path != "" || fellBack {
+		t.Fatalf("outside-root: expected rejection without fallback, got path=%q fellBack=%v res=%v", path, fellBack, res)
+	}
+	if res.Status != "rejected" {
+		t.Fatalf("outside-root: status = %q, want rejected", res.Status)
+	}
+}
+
+// launchInstruction: the vanished-folder note appears when the launch fell
+// back to the repository root, and stays out otherwise.
+func TestLaunchInstructionVanishedFolderNote(t *testing.T) {
+	const brief = "Take over the relay."
+	if got := launchInstruction(brief, false); got != brief {
+		t.Errorf("without fallback the instruction changed: %q", got)
+	}
+	if got := launchInstruction("", true); got != vanishedFolderNote {
+		t.Errorf("fallback without instruction = %q, want the note alone", got)
+	}
+	got := launchInstruction(brief, true)
+	if !strings.HasPrefix(got, vanishedFolderNote+"\n\n") || !strings.HasSuffix(got, brief) {
+		t.Errorf("fallback instruction = %q, want the note before the brief", got)
 	}
 }

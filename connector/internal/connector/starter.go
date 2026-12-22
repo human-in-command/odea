@@ -204,15 +204,18 @@ func (c *Connector) withoutStarter(lines []machine.Row) []machine.Row {
 // launchFolder resolves where a launch works: the starter folder (on its own, and only if
 // this connector declared it can prepare it), an allowed folder, or a declared repository.
 // A non-nil result is the answer to give instead of launching; path is empty when nothing
-// was found.
-func (c *Connector) launchFolder(name string, e contract.State, p ActionParameters) (string, *ActionResult, error) {
+// was found. fellBack says the requested folder had vanished and the declared repository
+// root was used instead.
+func (c *Connector) launchFolder(name string, e contract.State, p ActionParameters) (path string, fellBack bool, refusal *ActionResult, err error) {
 	if rawTruthy(p.Starter) {
-		return c.starterLaunch(name, e, p)
+		path, refusal, err = c.starterLaunch(name, e, p)
+		return path, false, refusal, err
 	}
 	if rawTruthy(p.Folder) {
-		return c.allowedLaunchFolder(p)
+		return c.allowedLaunchFolder(name, p)
 	}
-	return c.declaredRepoPath(name, p)
+	path, refusal, err = c.declaredRepoPath(name, p)
+	return path, false, refusal, err
 }
 
 func (c *Connector) starterLaunch(name string, e contract.State, p ActionParameters) (string, *ActionResult, error) {
@@ -232,18 +235,49 @@ func (c *Connector) starterLaunch(name string, e contract.State, p ActionParamet
 	return "", nil, err
 }
 
-func (c *Connector) allowedLaunchFolder(p ActionParameters) (string, *ActionResult, error) {
+// allowedLaunchFolder resolves a launch that names a folder. When the folder has vanished
+// and a repository is declared for the tool, the launch falls back to the repository root
+// when the missing folder lies under it; fellBack then reports the fallback.
+func (c *Connector) allowedLaunchFolder(name string, p ActionParameters) (path string, fellBack bool, refusal *ActionResult, err error) {
 	if d, ok := rawString(p.Folder); ok {
 		if ch, ok := c.AllowedFolder(d); ok {
-			return ch, nil, nil
+			return ch, false, nil, nil
 		}
 		// a vanished folder (worktree deleted before the successor)
 		// is not "outside the roots": say it as it is.
 		if filepath.IsAbs(d) && !machine.IsDir(d) {
-			return "", result("rejected", "folder "+d+" missing on this machine (deleted?)"), nil
+			// a worktree deleted before the successor still launches: from the
+			// declared repository root, when the missing folder was under it.
+			if rawTruthy(p.Repository) {
+				repoPath, res, repoErr := c.declaredRepoPath(name, p)
+				if repoErr == nil && repoPath != "" && res == nil {
+					if _, under := machine.UnderRoot(d, []string{repoPath}); under {
+						return repoPath, true, nil, nil
+					}
+				}
+			}
+			return "", false, result("rejected", "folder "+d+" missing on this machine (deleted?)"), nil
 		}
 	}
-	return "", result("rejected", "folder "+rawStr(p.Folder)+" outside allowed roots on this machine"), nil
+	return "", false, result("rejected", "folder "+rawStr(p.Folder)+" outside allowed roots on this machine"), nil
+}
+
+// vanishedFolderNote is prepended to the successor's instruction when its launch fell
+// back from a deleted folder to the repository root. The connector alone knows the
+// folder vanished: the server must not claim it.
+const vanishedFolderNote = "Your previous folder no longer exists: you start in the repository root. " +
+	"Do not change branch here; to write, create a worktree first."
+
+// launchInstruction prepends the vanished-folder note to an instruction when the launch
+// fell back to the repository root.
+func launchInstruction(instruction string, fellBack bool) string {
+	if !fellBack {
+		return instruction
+	}
+	if instruction == "" {
+		return vanishedFolderNote
+	}
+	return vanishedFolderNote + "\n\n" + instruction
 }
 
 func (c *Connector) declaredRepoPath(name string, p ActionParameters) (string, *ActionResult, error) {
