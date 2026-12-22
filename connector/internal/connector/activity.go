@@ -36,6 +36,7 @@ type ActivityTokensView struct {
 	CacheWrite5m        *int64 `json:"cache_write_5m,omitempty"`
 	CacheWrite1h        *int64 `json:"cache_write_1h,omitempty"`
 	PromptTokensPerCall *int64 `json:"prompt_tokens_per_call,omitempty"`
+	PromptTokens        *int64 `json:"prompt_tokens,omitempty"`
 }
 
 // SessionActivityView is the typed wire entry for a session in PUT /api/v3/connector/activity.
@@ -108,6 +109,10 @@ func (a *SessionActivity) View() *SessionActivityView {
 		if t.WithPromptPerCall {
 			pp := t.PromptTokensPerCall
 			tk.PromptTokensPerCall = &pp
+		}
+		if t.WithPromptTotal {
+			pt := t.PromptTokens
+			tk.PromptTokens = &pt
 		}
 		out.Tokens = tk
 	}

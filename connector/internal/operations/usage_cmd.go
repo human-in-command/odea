@@ -219,6 +219,7 @@ func renderUsageText(p *apiv3.UsageResponse, showHandoffs bool) string {
 	if p.Subscriptions != nil {
 		appendSubscriptionsText(&b, p.Subscriptions)
 	}
+	appendQuotaEstimatesText(&b, p.QuotaEstimates)
 	if showHandoffs && p.Handoffs != nil {
 		appendHandoffsText(&b, p.Handoffs)
 	}
@@ -297,6 +298,34 @@ func appendSubscriptionsText(b *strings.Builder, sub *apiv3.UsageSubscriptionsSu
 		fmt.Fprintf(b, "  %-20s %-10s sess24h=%d  calls24h=%s  sess7d=%d\n",
 			row.AccountLabel, row.BillingTier, row.Sessions24h, formatIntPtr(row.Calls24h, false), row.Sessions7d)
 	}
+}
+
+// appendQuotaEstimatesText prints each paid quota estimate. A share is never
+// shown without its margin and its measure count: when the server could not
+// compute a margin (too few measures), the line says "margin unknown".
+func appendQuotaEstimatesText(b *strings.Builder, ests []apiv3.UsagePaidQuotaEstimate) {
+	if len(ests) == 0 {
+		return
+	}
+	b.WriteString("\nQUOTA ESTIMATES\n")
+	for _, e := range ests {
+		fmt.Fprintf(b, "  %-20s %-10s %-8s %s  (measures=%d, status=%s)", e.AccountLabel, e.Scope, e.Window,
+			formatQuotaShare(e.EstimatedSharePct, e.ErrorMarginPct), e.MeasureCount, e.Status)
+		if e.UnpricedShare > 0 || e.UnsplitShare > 0 {
+			fmt.Fprintf(b, "  unpriced=%.0f%% unsplit=%.0f%%", e.UnpricedShare*100, e.UnsplitShare*100)
+		}
+		b.WriteString("\n")
+	}
+}
+
+func formatQuotaShare(share, margin *float64) string {
+	if share == nil {
+		return "share unknown"
+	}
+	if margin == nil {
+		return fmt.Sprintf("share ~%.1f pts, margin unknown", *share)
+	}
+	return fmt.Sprintf("share ~%.1f pts +/- %.1f", *share, *margin)
 }
 
 func appendHandoffsText(b *strings.Builder, h *apiv3.UsageHandoffsSummary) {

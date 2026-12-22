@@ -9,6 +9,7 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 func fakeDirectOperations(t *testing.T, rep any, err error) (*Operations, *[]seenCall) {
@@ -381,4 +382,32 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 			t.Fatalf("unexpected path %v", seenPaths)
 		}
 	})
+}
+
+func TestAppendQuotaEstimatesText(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	var b strings.Builder
+	appendQuotaEstimatesText(&b, nil)
+	if b.Len() != 0 {
+		t.Fatalf("no estimates must print nothing: %q", b.String())
+	}
+	appendQuotaEstimatesText(&b, []apiv3.UsagePaidQuotaEstimate{
+		{AccountLabel: "acc-a", Window: "5h", Status: apiv3.QuotaEstimateMeasured, EstimatedSharePct: f(12.5), ErrorMarginPct: f(3), MeasureCount: 4, UnpricedShare: 0.25},
+		{AccountLabel: "acc-b", Window: "5h", Status: apiv3.QuotaEstimateInsufficientGauge, EstimatedSharePct: f(8), MeasureCount: 1},
+		{AccountLabel: "acc-c", Window: "7d", Status: apiv3.QuotaEstimateNoSessionMeasures},
+	})
+	got := b.String()
+	for _, want := range []string{
+		"QUOTA ESTIMATES",
+		"share ~12.5 pts +/- 3.0  (measures=4, status=measured)  unpriced=25% unsplit=0%",
+		"share ~8.0 pts, margin unknown  (measures=1, status=insufficient_gauge)",
+		"share unknown  (measures=0, status=no_session_measures)",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "share ~8.0 pts +/-") {
+		t.Fatalf("a share without margin must say margin unknown:\n%s", got)
+	}
 }
