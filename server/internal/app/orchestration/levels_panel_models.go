@@ -109,6 +109,13 @@ func (b *arbitrationBoard) panelModels(installations []domain.Installation) []Le
 			resolved = resolved[1:]
 		}
 	}
+	// A chosen model the grid lists no line for yet, started like those of its
+	// {version} line.
+	for _, m := range offered {
+		if m.Effort != "" {
+			add(m, m.ID, m.LevelID())
+		}
+	}
 	accProvByID := make(map[int64]string, len(b.toolAccounts))
 	for _, acc := range b.toolAccounts {
 		accProvByID[acc.ID] = strings.ToLower(strings.TrimSpace(acc.Provider))
