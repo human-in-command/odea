@@ -35,18 +35,20 @@ Odea is designed as a self-hosted control plane for AI coding agents running acr
 
 ## Known Limitations
 
-The two limitations below are still true in 1.0. Each one is stated with its mitigation; neither has a fix date.
+The two limitations below are still true in 1.1. Each one is stated with its mitigation.
 
-### 1. Database messages & private threads are NOT end-to-end encrypted against the server administrator
-Today, thread messages, documents, sketches, and attachments are stored **unencrypted at rest inside PostgreSQL and the S3/MinIO object store** (only ephemeral secrets transmitted through the dedicated secret-relay flow avoid persistent storage).
+### 1. Stored messages and documents are readable by the server administrator
+Thread messages, documents, sketches, and attachments are stored **unencrypted at rest inside PostgreSQL and the S3/MinIO object store**. HTTPS protects them in transit only. Ephemeral secrets sent through the dedicated secret-relay flow are the exception: they are not kept in persistent storage.
 
 **Security boundary impact**:
 - Across Odea users, strict application-level isolation (`server/internal/domain/messaging.go` + `identity.go`) prevents any other user — including an Odea platform admin via the UI — from reading someone else's personal threads.
-- **However, anyone with OS/root access to the Odea host and PostgreSQL database — e.g., an enterprise IT administrator hosting a shared Odea instance — can read stored private thread contents directly in the database.**
+- **However, anyone with OS/root access to the Odea host and PostgreSQL database — e.g., an enterprise IT administrator hosting a shared Odea instance — can read stored thread contents directly in the database.**
 
-**Why true E2EE is on the roadmap**:
-- Because the Odea server **never calls any LLM** (only the user's browser and the user's own local `odea` host connectors ever need to read message/document content), Odea's architecture is uniquely suited to **true End-to-End Encryption (E2EE) of private threads** — keeping private discussions unreadable by the server operator while remaining seamlessly readable by the user's local agents.
-- Until it ships, self-host on infrastructure you trust (or use full-disk encryption with restricted host access) for sensitive private workspaces.
+**Status**: an accepted limitation, with no fix planned. End-to-end encryption is not planned: the server reads message content for its guardrails, links between objects and search.
+
+**Mitigations**:
+- Self-host on infrastructure you trust, and treat the server administrator as trusted with the content.
+- Use full-disk encryption, restrict access to the host and the database, and keep backups encrypted.
 
 ### 2. Shared machine token between work sessions and team liaison sessions
 Today, all agent sessions running on the same enrolled machine authenticate to the server using that machine's token alongside their declared `session_id`.
@@ -59,5 +61,5 @@ Today, all agent sessions running on the same enrolled machine authenticate to t
 - Keep team liaison sessions on a dedicated OS user or isolated workstation if you expose agents to untrusted external teams.
 - Restrict local filesystem permissions on `~/.odea/` (`0700` / `0600`).
 
-**Planned fix**:
-- Planned: introduce per-session ephemeral secrets issued at session declaration so a team liaison session can never impersonate a personal work session running on the same machine.
+**Planned fix** (milestone 1.3.0, [#1602](https://github.com/human-in-command/odea/issues/1602)):
+- Issue a per-session secret at session declaration, so a team liaison session can never impersonate a personal work session running on the same machine.
