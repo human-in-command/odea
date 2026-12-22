@@ -92,6 +92,7 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 			activeRaw = append(activeRaw, view.rawList[s.SourceIndex])
 		}
 		quotaShares, byProv := computeUsageQuotaShares(activeRaw, view.snap, view.levelChoices, view.levelOverrides)
+		quotaShares = scopeUsageQuotaShares(quotaShares, filters.SliceFrom != nil && filters.SliceTo != nil)
 		quotaDeltas = byProv
 		accumulateUsageSessions(activeRaw, view.snap, view.sessionSpaces, view.levelChoices, view.levelOverrides, quotaShares, &acc, filters.Since, filters.Until, &toolCacheInputs)
 		mergeScreenItemsIntoUsageSessions(acc.sessionsOut, view.screen.Sessions)
@@ -209,6 +210,17 @@ func parseRFC3339Param(raw string) (time.Time, error) {
 		return time.Time{}, err
 	}
 	return t.UTC(), nil
+}
+
+// scopeUsageQuotaShares returns the session shares a usage response may use.
+// Without a slice they are the whole-window shares. With a slice, the sliced
+// screen items carry the shares (attachComputedQuotaEstimates), so the
+// whole-window shares must not survive on a session that has no sliced share.
+func scopeUsageQuotaShares(shares map[int64]float64, sliced bool) map[int64]float64 {
+	if sliced {
+		return nil
+	}
+	return shares
 }
 
 func computeUsageQuotaShares(

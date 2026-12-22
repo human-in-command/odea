@@ -266,7 +266,7 @@
 .ue-thread-link { font: 500 12px/1.3 var(--sans); color: var(--accent); text-decoration: none; }
 .ue-thread-link:hover { text-decoration: underline; }
 .ue-sess-meta { font: 500 11.5px/1.3 var(--mono); color: var(--faint); overflow-wrap: anywhere; }
-.ue-sess-measures { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.ue-sess-measures { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .ue-mcell { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; border-radius: 6px; background: var(--panel); }
 .ue-mcell.is-active { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), .5); }
 .ue-mcell-lbl { font: 500 10px/1.2 var(--mono); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -278,6 +278,11 @@
 .ue-expand-btn.is-on { border-color: var(--accent); color: var(--accent); }
 .ue-sess-drawer { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
 .ue-detail-title { margin: 0 0 6px; font: 650 12px/1.2 var(--mono); color: var(--muted); }
+.ue-quota-encart { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 6px; background: var(--panel); }
+.ue-quota-encart .ue-detail-title { margin: 0; }
+.ue-quota-encart-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ue-quota-encart-val { font: 600 12px/1.2 var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
+.ue-quota-encart p { margin: 0; }
 .ue-lineage-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .ue-lineage-step { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; font-size: 12px; }
 .ue-lineage-main { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
@@ -311,7 +316,7 @@
 @media (max-width: 980px) {
   .ue-explore-grid { grid-template-columns: 1fr; }
   .ue-sess-main { grid-template-columns: 1fr; }
-  .ue-sess-measures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ue-sess-measures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ue-sess-tail { flex-direction: row; align-items: center; justify-content: space-between; }
 }
 @media (max-width: 640px) {
