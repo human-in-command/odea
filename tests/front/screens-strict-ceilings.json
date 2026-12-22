@@ -112,7 +112,7 @@
   "machines/tool-sheet.js": 85,
   "messages/messages-actions.js": 57,
   "messages/messages-card.js": 71,
-  "messages/messages-events.js": 29,
+  "messages/messages-events.js": 28,
   "messages/messages-markdown.js": 43,
   "messages/messages-stream.js": 29,
   "messages/messages.js": 73,
