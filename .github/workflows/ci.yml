@@ -28,6 +28,7 @@ jobs:
       docker: ${{ steps.filter.outputs.docker }}
       go_hygiene: ${{ steps.filter.outputs.go_hygiene }}
       compose: ${{ steps.filter.outputs.compose }}
+      docker_pr: ${{ steps.filter.outputs.docker_pr }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -63,6 +64,7 @@ jobs:
             echo "docker=true" >> "$GITHUB_OUTPUT"
             echo "go_hygiene=true" >> "$GITHUB_OUTPUT"
             echo "compose=true" >> "$GITHUB_OUTPUT"
+            echo "docker_pr=true" >> "$GITHUB_OUTPUT"
             exit 0
           }
 
@@ -134,6 +136,9 @@ jobs:
           DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publier$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
           GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|\.github/workflows/ci\.yml$)')
           COMPOSE=$(match '^(docker-compose\.yml$|deploy/docker-compose\.prod\.yml$|server/deploy/docker-compose\.(solo|cluster)\.yml$|Dockerfile$|deploy/docker-entrypoint-go\.sh$|\.github/workflows/ci\.yml$)')
+          # A pull request builds the image only when it changes how the image is built or checked, or
+          # adds a migration (the job also upgrades from the last stable release).
+          DOCKER_PR=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/db/migrations/|tools/odea-publier$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
 
           # A reused run already tested these areas: only docker-build keeps its path filter, to refresh main's cache.
           if [ "$MODE" = "reuse" ]; then
@@ -150,6 +155,7 @@ jobs:
           echo "docker=$DOCKER" | tee -a "$GITHUB_OUTPUT"
           echo "go_hygiene=$GO_HYGIENE" | tee -a "$GITHUB_OUTPUT"
           echo "compose=$COMPOSE" | tee -a "$GITHUB_OUTPUT"
+          echo "docker_pr=$DOCKER_PR" | tee -a "$GITHUB_OUTPUT"
 
   pr-title:
     name: PR Title & Breaking Check
@@ -274,8 +280,9 @@ jobs:
 
   go-server-core:
     name: Go Server Core (vet + race, PostgreSQL 17)
-    needs: [changes]
-    if: needs.changes.outputs.server == 'true'
+    # Starts after the short checks; a skipped go-hygiene (no Go changed) does not stop it.
+    needs: [changes, contract, pr-title, leak-gate, go-hygiene]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.server == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -325,8 +332,8 @@ jobs:
 
   go-server-httpapi:
     name: Go Server HTTP API (race shard ${{ matrix.shard }}/2, PostgreSQL 17)
-    needs: [changes]
-    if: needs.changes.outputs.server == 'true'
+    needs: [changes, contract, pr-title, leak-gate, go-hygiene]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.server == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -378,19 +385,21 @@ jobs:
   go-server:
     name: Go Server (vet + test, PostgreSQL 17)
     needs: [changes, go-server-core, go-server-httpapi]
-    if: always() && !cancelled() && needs.changes.outputs.server == 'true'
+    if: always() && !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.server == 'true')
     runs-on: ubuntu-latest
     permissions: {}
     env:
+      CHANGES_RESULT: ${{ needs.changes.result }}
       CORE_RESULT: ${{ needs.go-server-core.result }}
       HTTPAPI_RESULT: ${{ needs.go-server-httpapi.result }}
     steps:
       - name: Verify all Go Server test shards passed
         run: |
           set -euo pipefail
+          echo "changes: $CHANGES_RESULT"
           echo "go-server-core: $CORE_RESULT"
           echo "go-server-httpapi: $HTTPAPI_RESULT"
-          [ "$CORE_RESULT" = "success" ] && [ "$HTTPAPI_RESULT" = "success" ]
+          [ "$CHANGES_RESULT" = "success" ] && [ "$CORE_RESULT" = "success" ] && [ "$HTTPAPI_RESULT" = "success" ]
 
   go-hygiene:
     name: Go Hygiene (diff lint + ratchet)
@@ -520,8 +529,11 @@ jobs:
   docker-build:
     name: Docker Image Build Check
     runs-on: ubuntu-latest
-    needs: [changes]
-    if: needs.changes.outputs.docker == 'true'
+    needs: [changes, contract, pr-title, leak-gate, go-hygiene]
+    # Always in the merge queue and on main; on a pull request only when docker_pr says so.
+    if: >-
+      !cancelled() && !failure() && needs.changes.outputs.docker == 'true' &&
+      (github.event_name != 'pull_request' || needs.changes.outputs.docker_pr == 'true')
     permissions:
       contents: read
     steps:
