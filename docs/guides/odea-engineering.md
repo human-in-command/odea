@@ -56,7 +56,7 @@ To keep velocity high without a debt of brittle tests:
   - Go server: `server/internal/domain/` (no SQL, no HTTP);
   - Web UI: native `web/js/*-pure.js` ES modules without DOM or network, tested directly with `node --test` in seconds (no bundler);
   - Go connector: pure decision functions tested with an injected clock, with no real `sleep` or external process.
-- **Automatic structural guards**: `go vet ./...` across OS targets (`linux`, `darwin`, `windows`), mathematical check of WCAG contrast `>= 4.5:1` in light and dark on every CSS token (`tests/front/theme.test.mjs`), and repository hygiene checks (`tools/leak_gate.py check`).
+- **Automatic structural guards**: `go vet ./...` across OS targets (`linux`, `darwin`, `windows`), mathematical check of WCAG contrast `>= 4.5:1` in light and dark on every CSS token (`tests/front/shell/theme.test.mjs`), and repository hygiene checks (`tools/leak_gate.py check`).
 
 ---
 

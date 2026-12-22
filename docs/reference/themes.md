@@ -2,7 +2,7 @@
 
 *Version française : [themes.fr.md](themes.fr.md).*
 
-Every colour of the Odea interface lives in CSS variables declared in `web/odea.css`; no hardcoded colour is allowed outside the token blocks. The attributes `data-theme` (`sombre` = dark, or `clair` = light), `data-palette` (palette: `editorial` (the default), `sideral`, `emeraude`, `forge`, `obsidienne`, `nocturne`), `data-style3d` (style of the 3D Network view: `g` Sidereal, `i` Hologram, `j` Prism) and `data-sol` (floor marker: `aucun`, the default, or `radar`, `points`, `grille`) are set on `<html>` before first render by `web/js/theme-boot.js`, then updated live by `web/js/theme.js` (`odea:theme` event).
+Every colour of the Odea interface lives in CSS variables declared in `web/odea.css`; no hardcoded colour is allowed outside the token blocks. The attributes `data-theme` (`sombre` = dark, or `clair` = light), `data-palette` (palette: `editorial` (the default), `sideral`, `emeraude`, `forge`, `obsidienne`, `nocturne`), `data-style3d` (style of the 3D Network view: `g` Sidereal, `i` Hologram, `j` Prism) and `data-sol` (floor marker: `aucun`, the default, or `radar`, `points`, `grille`) are set on `<html>` before first render by `web/js/theme-boot.js`, then updated live by `web/js/shell/theme.js` (`odea:theme` event).
 
 Seven themes are built in, switched in one click: **Editorial** (the default), **Sidereal**, **Emerald**, **Forge**, **Obsidian**, **Nocturne** (dark) and **Halo Light** (light). Your own palette needs only the CSS variables listed below.
 
@@ -81,20 +81,20 @@ Every palette, dark and light, also sets `--chart-1` … `--chart-6` and `--char
 
 ## Wire the palette into the `⋯` menu
 
-1. **`js/theme-pure.js`**: add the identifier to `PALETTES` and its label to `LIBELLES_PALETTE`.
+1. **`js/shell/theme-pure.js`**: add the identifier to `PALETTES` and its label to `LIBELLES_PALETTE`.
 2. **`js/theme-boot.js`**: add the identifier to the guard on `localStorage.getItem('odea.palette')` (avoids any flash on load).
 3. **`odea.css`**: add the `--pal-<id>` token in `:root` and the rule `.pal-puce.pal-<id> { background: var(--pal-<id>); }`.
-4. **`tests/front/theme.test.mjs`**: add the palette to `TOUTES_PALETTES` to lock its WCAG AA contrast.
+4. **`tests/front/shell/theme.test.mjs`**: add the palette to `TOUTES_PALETTES` to lock its WCAG AA contrast.
 
 ## Validate your theme
 
 ```bash
 # WCAG contrast >= 4.5:1 on all text, composite backgrounds (aurora, bubble,
 # bar), gradient buttons, headings, Mermaid, no hardcoded colour:
-node tests/front/theme.test.mjs
+node tests/front/shell/theme.test.mjs
 
 # Detailed table of contrast ratios per palette:
-node tests/front/theme.test.mjs --rapport
+node tests/front/shell/theme.test.mjs --rapport
 
 # Consistency of the --scene-* tokens with the Network view fallback:
 node tests/front/network/network-palette.test.mjs
