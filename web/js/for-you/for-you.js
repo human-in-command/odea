@@ -9,33 +9,32 @@
  *  - `for-you-stack.js`: decision card pile, option selection, pills, and phone swipe
  *  - `for-you-ops.js`: silent sessions, compactions, permissions, disconnects, decks, handoffs
  *  - `for-you-governance.js`: project alerts, security/access alerts, repo/invite/gateway approvals
+ *  - `for-you-alerts.js`: browser notifications and the alert pills of the header
  *
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
-import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, navigate, doSessionName,
-  now } from '../core/core.js';
+import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, doSessionName } from '../core/core.js';
 import { appEl, current, getCurrentUser } from '../shell/state.js';
 import { welcomeName } from '../threads/newcomer-guide-pure.js';
 import { createRereadGate } from '../core/change-pure.js';
 import { tracked } from '../threads/thread-cards.js';
-import { contextAlerts, ALERT_THRESHOLD } from '../sessions/sessions-pure.js';
+import { contextAlerts } from '../sessions/sessions-pure.js';
 import { rememberRefs } from '../messages/messages.js';
-import { alertText } from '../admin/logins-pure.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { tp } from '../i18n/i18n-pure.js';
 import {
-  enrollmentReminder, enrollmentText, remainderSummary, forYouBadgeCount,
-  newQuestionsToNotify,
+  remainderSummary, forYouBadgeCount, newQuestionsToNotify,
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
 import {
-  PT_STORE, ptState, ptDone, ptRemaining, ptParts, updateForYouBadge, doIcon,
-  measuredSessionName, ageQuestion, shortAge, excerptAge, doQuestionAuthor, excerptAuthor,
+  PT_STORE, ptState, ptDone, ptRemaining, ptParts, updateForYouBadge,
+  ageQuestion, shortAge, excerptAge, excerptAuthor,
   forYouTitle, heroSentence,
 } from './for-you-shared.js';
 import { ptPost } from './for-you-post.js';
+import { alertsPills, notifyQuestions } from './for-you-alerts.js';
 import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion, ptThreadsReplies } from './for-you-questions.js';
 import { afterStack, drawStack } from './for-you-stack.js';
@@ -44,7 +43,7 @@ import {
   ptPermissions, sessionsSilent,
 } from './for-you-ops.js';
 import {
-  factorText, ptCodeShort, ptEnrollments, ptEntries, ptFactors, ptGatewayProposals,
+  ptCodeShort, ptEnrollments, ptEntries, ptFactors, ptGatewayProposals,
   ptLogins, ptPendingInvites, ptProjectAlerts, ptUnapprovedRepositories,
 } from './for-you-governance.js';
 
@@ -326,106 +325,8 @@ function ptCollect(questions) {
   } catch (e) { /* storage refused: drafts live in memory */ }
 }
 
-// -- browser notifications -----------------------------------------------------------------
-
-/**
- * Permission is requested at the first gesture after unlocking, once, discreetly; nothing if
- * already granted or refused.
- */
-export function armNotification() {
-  if (!('Notification' in window) || Notification.permission !== 'default') return;
-  const request = () => {
-    if (Notification.permission !== 'default') return;
-    try {
-      const p = Notification.requestPermission();
-      if (p && p.catch) p.catch(() => {});
-    } catch (e) { /* refused: the badge is enough */ }
-  };
-  document.addEventListener('click', request, { once: true });
-  document.addEventListener('keydown', request, { once: true });
-}
-
-/**
- * A single silent notification for the batch of new questions (the tag replaces the previous
- * one); nothing without a granted permission.
- */
-function notifyQuestions(newEntries) {
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const prem = newEntries[0];
-  const detail = `${doQuestionAuthor(prem)} · ${prem.thread_subject || tp('pt.thread_num', { id: prem.thread_id })}`;
-  const body = newEntries.length === 1 ? detail
-    : tp('pt.notif_many', { count: tn('pt.notif_new_q', newEntries.length), detail });
-  try {
-    const notification = new Notification(tp('pt.notif_title'), { body: body, tag: 'odea-pour-toi', silent: true });
-    notification.onclick = () => { window.focus(); if (current !== 'pourtoi') navigate('/'); };
-    setTimeout(() => notification.close(), 10000);
-  } catch (e) { /* no notification: the badge is enough */ }
-}
-
 // -- rendering of "For You" ----------------------------------------------------------------
 
-/**
- * The alert pills of the former right column: a clickable pill each, the most useful action
- * on click, the detail in a tooltip.
- */
-function alertsPills(data, alertsCtx) {
-  const error = (e) => {
-    if (e.status === 401) return;
-    const zone = $('#view-pourtoi .pt-erreur');
-    if (zone) clear(zone).appendChild(errorBox(e));
-  };
-  const out = [];
-  for (const l of data.new_logins || []) {
-    const b = h('button', { class: 'pt-pill warn', type: 'button',
-      title: `${alertText(l)} — ${t('pt.new_login_tip')}` },
-      doIcon('alerte'), t('pt.new_login'), h('span', { class: 'pt-pill-m', text: t('pt.thats_me') }));
-    b.onclick = async () => {
-      b.disabled = true;
-      try {
-        await api('POST', `/api/v3/ui/logins/${l.id}/seen`, {});
-        refreshForYou('geste');
-      } catch (e) { b.disabled = false; error(e); }
-    };
-    out.push(b);
-  }
-  for (const a of data.factor_changes || []) {
-    const b = h('button', { class: 'pt-pill warn', type: 'button',
-      title: `${factorText(a)} — ${tp('pt.factor_reminder')}` },
-      doIcon('alerte'), a.text, h('span', { class: 'pt-pill-m', text: t('pt.thats_me') }));
-    b.onclick = async () => {
-      b.disabled = true;
-      try {
-        await api('POST', `/api/v3/ui/auth-factors/alerts/${a.id}/seen`, {});
-        refreshForYou('geste');
-      } catch (e) { b.disabled = false; error(e); }
-    };
-    out.push(b);
-  }
-  if ((data.enrollments || []).length) {
-    const e = data.enrollments[0];
-    out.push(h('button', { class: 'pt-pill warn', type: 'button',
-      title: `${enrollmentText(e, now())} ${enrollmentReminder()}`,
-      onclick: () => navigate('/enrollments') },
-      doIcon('alerte'),
-      data.enrollments.length > 1 ? t('pt.enroll_many') : t('pt.enroll_one'),
-      h('span', { class: 'pt-pill-m', text: t('pt.decide') })));
-  }
-  if (data.short_code) {
-    out.push(h('button', { class: 'pt-pill warn', type: 'button',
-      title: t('pt.short_code_tip')
-        + (data.code_to_set ? ` ${t('pt.server_cmd', { cmd: data.code_to_set })}` : ''),
-      onclick: () => navigate('/logins') },
-      doIcon('alerte'), t('pt.short_code'), h('span', { class: 'pt-pill-m', text: t('pt.set_code') })));
-  }
-  for (const x of alertsCtx) {
-    out.push(h('button', { class: 'pt-pill', type: 'button',
-      title: tp('pt.ctx_over_tip', { nom: measuredSessionName(x), seuil: ALERT_THRESHOLD }),
-      onclick: () => navigate('/sessions') },
-      h('b', { text: measuredSessionName(x) }),
-      h('span', { class: 'pt-pill-m', text: tp('pt.ctx_pill', { pct: x.metrics.percent }) })));
-  }
-  return out;
-}
 
 function renderForYou(navigation) {
   const el = $('#view-pourtoi');
