@@ -75,6 +75,7 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
  * @property {(() => void)|null} [effort]
  * @property {(() => void)|null} [relayer]
  * @property {(() => void)|null} [passation]
+ * @property {(() => void)|null} [bienvenue]
  * @property {(() => void)|null} [retirer]
  * @property {string|null} [retirerAide]
  * @property {(() => void)|null} [terminer]
@@ -270,6 +271,10 @@ export function sessionItems(s, ctx) {
   else items.push(item(tp('gs.handoff'), null, null, cause(unknownOne)));
   const handoffNote = s && !agent ? handoffNoteItem(s) : null;
   if (handoffNote) items.push(item(handoffNote.label, ctx.passation, handoffNote.aide, null));
+  // What the agent read at its start: offered on the Sessions screen (`bienvenue`), for an
+  // own session whether it runs or has ended; a whole agent has no sheet of its own.
+  items.push(item(tp('gs.welcome_read'), ctx.bienvenue, tp('gs.welcome_read_tip'),
+    agent ? fullAgent() : unknownOne));
   items.push(agent
     ? item(tp('gs.remove_from_thread'), ctx.retirer, tp('gs.remove_agent_tip'), null)
     : item(tp('gs.remove_from_thread'), ctx.retirer,
