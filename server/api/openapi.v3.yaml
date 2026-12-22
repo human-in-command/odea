@@ -31079,6 +31079,66 @@ components:
             - 'null'
         total_input_partial:
           type: boolean
+    Apiv3UsagePaidQuotaEstimate:
+      type: object
+      required:
+        - account_label
+        - error_margin_pct
+        - estimated_share_pct
+        - gauge_delta_pct
+        - gauge_readings
+        - gauge_step_pct
+        - measure_count
+        - provider
+        - session_measures
+        - status
+        - tool_account_id
+        - unpriced_share
+        - unsplit_share
+        - window
+      properties:
+        account_label:
+          type: string
+        error_margin_pct:
+          type:
+            - number
+            - 'null'
+        estimated_share_pct:
+          type:
+            - number
+            - 'null'
+        gauge_delta_pct:
+          type:
+            - number
+            - 'null'
+        gauge_readings:
+          type: integer
+        gauge_step_pct:
+          type:
+            - number
+            - 'null'
+        measure_count:
+          type: integer
+        provider:
+          type: string
+        scope:
+          type: string
+        session_measures:
+          type: integer
+        status:
+          type: string
+          enum:
+            - insufficient_gauge
+            - measured
+            - no_session_measures
+        tool_account_id:
+          type: integer
+        unpriced_share:
+          type: number
+        unsplit_share:
+          type: number
+        window:
+          type: string
     Apiv3UsagePaidQuotaReserve:
       type: object
       required:
@@ -31149,6 +31209,8 @@ components:
           type:
             - string
             - 'null'
+        measure_count:
+          type: integer
         provider:
           type: string
         recent_pace:
@@ -31207,6 +31269,10 @@ components:
           $ref: '#/components/schemas/Apiv3UsageHeadline'
         now:
           type: string
+        quota_estimates:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3UsagePaidQuotaEstimate'
         rhythm:
           $ref: '#/components/schemas/Apiv3UsageRhythm'
         sessions:
@@ -31375,6 +31441,10 @@ components:
           type: boolean
         provider:
           type: string
+        quota_error_margin_pct:
+          type: number
+        quota_share_pct:
+          type: number
         reasoning:
           type:
             - string
@@ -40224,6 +40294,10 @@ components:
             - 'null'
           additionalProperties:
             $ref: '#/components/schemas/DomainAccountQuotaDelta'
+        quota_estimates:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3UsagePaidQuotaEstimate'
         repositories:
           type:
             - array
@@ -40434,6 +40508,8 @@ components:
           type: integer
         provider:
           type: string
+        quota_error_margin_pct:
+          type: number
         quota_share_pct:
           type:
             - number

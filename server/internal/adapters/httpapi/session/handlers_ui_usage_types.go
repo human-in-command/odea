@@ -50,19 +50,20 @@ type uiUsageSessionItem struct {
 	Provider      string                 `json:"provider"`
 	AccountLabel  *string                `json:"account_label"`
 	// Effective billing tier of the session's tool account, null without one
-	BillingTier       *domain.BillingTier `json:"billing_tier"`
-	QuotaSharePct     *float64            `json:"quota_share_pct"`
-	Messages          int64               `json:"messages"`
-	MessagesTotal     int64               `json:"messages_total"`
-	Launcher          *string             `json:"launcher"`
-	ThreadID          *int64              `json:"thread_id"`
-	ThreadSubject     *string             `json:"thread_subject"`
-	Tokens            int64               `json:"tokens"`
-	Input             int64               `json:"input"`
-	Output            int64               `json:"output"`
-	CacheRead         int64               `json:"cache_read"`
-	CacheWrite        int64               `json:"cache_write"`
-	CacheWriteMeasure apiv3.MeasureState  `json:"cache_write_measure"`
+	BillingTier         *domain.BillingTier `json:"billing_tier"`
+	QuotaSharePct       *float64            `json:"quota_share_pct"`
+	QuotaErrorMarginPct *float64            `json:"quota_error_margin_pct,omitempty"`
+	Messages            int64               `json:"messages"`
+	MessagesTotal       int64               `json:"messages_total"`
+	Launcher            *string             `json:"launcher"`
+	ThreadID            *int64              `json:"thread_id"`
+	ThreadSubject       *string             `json:"thread_subject"`
+	Tokens              int64               `json:"tokens"`
+	Input               int64               `json:"input"`
+	Output              int64               `json:"output"`
+	CacheRead           int64               `json:"cache_read"`
+	CacheWrite          int64               `json:"cache_write"`
+	CacheWriteMeasure   apiv3.MeasureState  `json:"cache_write_measure"`
 	// Current context window usage of the session from session_metrics, when known
 	ContextUsed *int `json:"context_used"`
 	// Maximum context window size of the session from session_metrics, when known
@@ -136,6 +137,7 @@ type uiUsageResponse struct {
 	FilterOptions   *apiv3.UsageFilterOptions           `json:"filter_options,omitempty"`
 	Headline        *apiv3.UsageHeadline                `json:"headline,omitempty"`
 	Subscriptions   *apiv3.UsageSubscriptionsSummary    `json:"subscriptions,omitempty"`
+	QuotaEstimates  []apiv3.UsagePaidQuotaEstimate      `json:"quota_estimates,omitempty"`
 	Handoffs        *apiv3.UsageHandoffsSummary         `json:"handoffs,omitempty"`
 	ContextCost     *apiv3.UsageContextCostSummary      `json:"context_cost,omitempty"`
 	Rhythm          *apiv3.UsageRhythm                  `json:"rhythm,omitempty"`

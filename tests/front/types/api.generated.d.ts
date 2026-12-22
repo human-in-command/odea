@@ -2455,6 +2455,9 @@ export interface Apiv3PutToolAccountsResponse {
   tool_accounts: Apiv3ToolAccountSaved[] | null;
 }
 
+/** Go: odea/shared/apiv3.QuotaEstimateState */
+export type Apiv3QuotaEstimateState = 'insufficient_gauge' | 'measured' | 'no_session_measures';
+
 /** Go: odea/shared/apiv3.QuotaForecastVerdict */
 export type Apiv3QuotaForecastVerdict = 'full' | 'holds' | 'likely_holds' | 'likely_runs_out' | 'runs_out' | 'unknown';
 
@@ -3633,6 +3636,25 @@ export type Apiv3UsageMetric = 'cache_read' | 'cache_write' | 'calls' | 'input' 
 /** Go: odea/shared/apiv3.UsageMinuteEventKind */
 export type Apiv3UsageMinuteEventKind = 'cache_loss' | 'cold_reload' | 'handoff_failed' | 'handoff_out' | 'hibernate' | 'wake';
 
+/** Go: odea/shared/apiv3.UsagePaidQuotaEstimate */
+export interface Apiv3UsagePaidQuotaEstimate {
+  tool_account_id: number;
+  account_label: string;
+  provider: string;
+  scope?: string;
+  window: string;
+  status: Apiv3QuotaEstimateState;
+  gauge_delta_pct: number | null;
+  estimated_share_pct: number | null;
+  error_margin_pct: number | null;
+  gauge_step_pct: number | null;
+  measure_count: number;
+  gauge_readings: number;
+  session_measures: number;
+  unpriced_share: number;
+  unsplit_share: number;
+}
+
 /** Go: odea/shared/apiv3.UsagePaidQuotaReserve */
 export interface Apiv3UsagePaidQuotaReserve {
   tokens: number | null;
@@ -3659,6 +3681,7 @@ export interface Apiv3UsagePaidQuotaWindow {
   recent_pace: number | null;
   usual_pace: number | null;
   reserve: Apiv3UsagePaidQuotaReserve | null;
+  measure_count?: number;
   cache_duration_s: number | null;
 }
 
@@ -3668,6 +3691,7 @@ export interface Apiv3UsageResponse {
   filter: Apiv3UsageFilterState;
   headline?: Apiv3UsageHeadline;
   subscriptions?: Apiv3UsageSubscriptionsSummary;
+  quota_estimates?: Apiv3UsagePaidQuotaEstimate[];
   handoffs?: Apiv3UsageHandoffsSummary;
   context_cost?: Apiv3UsageContextCostSummary;
   rhythm: Apiv3UsageRhythm;
@@ -3726,6 +3750,8 @@ export interface Apiv3UsageSessionItem {
   ended_at: string | null;
   measures: Apiv3UsageMeasureTotals;
   estimated_cost_usd: number | null;
+  quota_share_pct?: number;
+  quota_error_margin_pct?: number;
   lineage?: Apiv3UsageLineageStep[];
   lineage_count?: number;
 }
@@ -7054,6 +7080,7 @@ export interface SessionUiUsageResponse {
   filter_options?: Apiv3UsageFilterOptions;
   headline?: Apiv3UsageHeadline;
   subscriptions?: Apiv3UsageSubscriptionsSummary;
+  quota_estimates?: Apiv3UsagePaidQuotaEstimate[];
   handoffs?: Apiv3UsageHandoffsSummary;
   context_cost?: Apiv3UsageContextCostSummary;
   rhythm?: Apiv3UsageRhythm;
@@ -7082,6 +7109,7 @@ export interface SessionUiUsageSessionItem {
   account_label: string | null;
   billing_tier: Apiv3BillingTier | null;
   quota_share_pct: number | null;
+  quota_error_margin_pct?: number;
   messages: number;
   messages_total: number;
   launcher: string | null;

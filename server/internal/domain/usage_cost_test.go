@@ -425,4 +425,23 @@ func TestComputeSessionCostAndQuotaRowByRowMinutes(t *testing.T) {
 	if !approxEqual(weight, 357_100, 1e-6) {
 		t.Fatalf("row-by-row haiku quota weight = %v, want 357100 micro-USD", weight)
 	}
+
+	// Exact PromptTokens + Requests beats rounded PromptTokensPerCall at the 100k tier boundary:
+	// 200,001 prompt tokens over 2 calls -> 100,000.5 > 100,000 -> 5x tier applies,
+	// whereas a rounded PromptTokensPerCall of 100,000 would stay at 1x.
+	roundedMean := int64(100_000)
+	exactSum := int64(200_001)
+	exactCost := ComputeSessionCostUSD(SessionCostInput{
+		Tool:        "claude-code",
+		Model:       "claude-haiku-5-5",
+		BillingTier: apiv3.BillingTierPaid,
+		HasUsage:    true,
+		Minutes: []UsageCostMinute{{
+			Bar: 0, Input: 1_000_000, Requests: 2, RequestsReported: true,
+			PromptTokens: &exactSum, PromptTokensPerCall: &roundedMean,
+		}},
+	})
+	if exactCost == nil || !approxEqual(*exactCost, 0.50, 1e-9) {
+		t.Fatalf("exact prompt_tokens tier crossing cost = %v, want 0.50 (5x of $0.10)", exactCost)
+	}
 }

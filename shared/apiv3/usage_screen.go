@@ -70,6 +70,35 @@ func (v QuotaForecastVerdict) Valid() bool {
 	return false
 }
 
+// QuotaEstimateState reports whether a paid subscription's quota share estimate
+// has enough gauge and session measures behind its error margin.
+type QuotaEstimateState string
+
+const (
+	QuotaEstimateMeasured          QuotaEstimateState = "measured"
+	QuotaEstimateInsufficientGauge QuotaEstimateState = "insufficient_gauge"
+	QuotaEstimateNoSessionMeasures QuotaEstimateState = "no_session_measures"
+)
+
+// AllQuotaEstimateStates returns every valid QuotaEstimateState value.
+func AllQuotaEstimateStates() []QuotaEstimateState {
+	return []QuotaEstimateState{
+		QuotaEstimateMeasured,
+		QuotaEstimateInsufficientGauge,
+		QuotaEstimateNoSessionMeasures,
+	}
+}
+
+// Valid reports whether s is in the closed list of QuotaEstimateState values.
+func (s QuotaEstimateState) Valid() bool {
+	for _, item := range AllQuotaEstimateStates() {
+		if s == item {
+			return true
+		}
+	}
+	return false
+}
+
 // CognitiveLevel is a launch intelligence tier slug.
 type CognitiveLevel string
 

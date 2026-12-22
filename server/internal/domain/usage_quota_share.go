@@ -122,8 +122,18 @@ type SessionWeightInput struct {
 	CacheWrite          int64
 	CacheWrite5m        *int64
 	CacheWrite1h        *int64
+	PromptTokens        *int64
+	Requests            int64
 	PromptTokensPerCall *int64
 	Minutes             []UsageCostMinute
+}
+
+// PaidQuotaAccountInput identifies one paid subscription account evaluated
+// against quota_history readings and session weights.
+type PaidQuotaAccountInput struct {
+	AccountID int64
+	Label     string
+	Provider  string
 }
 
 // PrimaryQuotaWindowForProvider returns the primary stable quota window, optional
@@ -330,4 +340,8 @@ func ResolveUsageSessionProvider(accountProvider, agentType, adapter string) str
 // Round2 rounds v to two decimal places.
 func Round2(v float64) float64 {
 	return math.Round(v*100) / 100
+}
+
+func round4(v float64) float64 {
+	return math.Round(v*10000) / 10000
 }
