@@ -17999,6 +17999,26 @@ components:
               minimum: 1.0
             - type: 'null'
           title: Action
+        session_secret:
+          anyOf:
+            - type: string
+              minLength: 43
+              maxLength: 43
+              pattern: '^[A-Za-z0-9_-]{43}$'
+            - type: 'null'
+          title: Session Secret
+          description: Secret that protects the session, 32 random bytes in base64url without padding. The server keeps only its hash and never returns it.
+          writeOnly: true
+        previous_session_secret:
+          anyOf:
+            - type: string
+              minLength: 43
+              maxLength: 43
+              pattern: '^[A-Za-z0-9_-]{43}$'
+            - type: 'null'
+          title: Previous Session Secret
+          description: Secret already known for this session_key. It proves the right to attach to its open session or to resume its last closed one.
+          writeOnly: true
       type: object
       title: DeclareBody
       examples:
@@ -24646,6 +24666,7 @@ components:
         - repository_id
         - role
         - session_id
+        - session_secret_outcome
         - wake_mode
       properties:
         adapter:
@@ -24687,6 +24708,12 @@ components:
           type: string
         session_id:
           type: integer
+        session_secret_outcome:
+          type: string
+          enum:
+            - adopted
+            - kept
+            - none
         wake_mode:
           type: string
           enum:

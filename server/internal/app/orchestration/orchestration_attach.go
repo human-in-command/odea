@@ -93,8 +93,15 @@ type spawnAttachResult struct {
 }
 
 func (s *Service) attachSpawnedSession(ctx context.Context, act domain.Action, sess domain.SessionDetail) error {
-	params, availabilityID, threadID := parseSpawnAttachParams(act)
 	now := s.clock.Now().UTC()
+	allowed, err := s.sessionMayTakeLaunch(ctx, sess)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return s.failUnprovenLaunch(ctx, act, now)
+	}
+	params, availabilityID, threadID := parseSpawnAttachParams(act)
 	result, err := s.attachSpawnedSessionTx(ctx, act, sess, params, availabilityID, threadID, now)
 	if err != nil || !result.attached {
 		return err

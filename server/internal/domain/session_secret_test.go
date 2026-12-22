@@ -78,3 +78,26 @@ func TestJudgeSessionDeclaration(t *testing.T) {
 		t.Fatal("closed list of actions changed")
 	}
 }
+
+func TestSessionMayTakeLaunch(t *testing.T) {
+	t.Parallel()
+	free := SessionDeclarationFound{Exists: true}
+	bound := SessionDeclarationFound{Exists: true, SecretHash: "old"}
+	cases := map[string]struct {
+		state  RelaunchState
+		closed SessionDeclarationFound
+		want   bool
+	}{
+		"nothing before":              {RelaunchStateNone, SessionDeclarationFound{}, true},
+		"never protected":             {RelaunchStateNone, free, true},
+		"never protected, resumed":    {RelaunchStateRestarted, free, true},
+		"protected, resumed":          {RelaunchStateRestarted, bound, true},
+		"protected, not resumed":      {RelaunchStateNone, bound, false},
+		"protected, no relaunch said": {"", bound, false},
+	}
+	for name, c := range cases {
+		if got := SessionMayTakeLaunch(c.state, c.closed); got != c.want {
+			t.Errorf("%s: got %v, want %v", name, got, c.want)
+		}
+	}
+}

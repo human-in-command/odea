@@ -47,6 +47,10 @@ func (m *welcomeMockSessionRepo) GetSessionByID(_ context.Context, id int64) (do
 	return m.detail, nil
 }
 
+func (m *welcomeMockSessionRepo) FindResumableSession(context.Context, int64, string) (domain.SessionDetail, error) {
+	return domain.SessionDetail{}, domain.ErrNotFound
+}
+
 // Implement sessionports.WelcomeRepository.
 func (m *welcomeMockSessionRepo) GetWelcomeSessionExtras(context.Context, int64) (sessionports.WelcomeSessionExtras, error) {
 	return m.extras, nil

@@ -12,7 +12,9 @@ type Lifecycle interface {
 	CreateSession(ctx context.Context, s domain.Session) (domain.Session, error)
 	FindActiveSessionByKey(ctx context.Context, machineID int64, sessionKey string) (domain.SessionDetail, error)
 	UpdateSessionAttachment(ctx context.Context, sessionID int64, pid *int, cwd, repoRemote, repoRoot string, fillRole *string, now time.Time) (domain.SessionDetail, error)
-	ResumeClosedSessionByKey(ctx context.Context, agentID int64, sessionKey string, newSessionID int64, now time.Time) (*domain.SessionDetail, error)
+	// LinkResumedSession makes newSessionID the continuation of the closed
+	// session closedID: lineage, reading cursors, account and model.
+	LinkResumedSession(ctx context.Context, closedID, newSessionID int64, now time.Time) error
 	CloseSession(ctx context.Context, sessionID int64, reason domain.SessionEndReason, now time.Time) (domain.SessionDetail, error)
 	PatchSession(ctx context.Context, sessionID int64, role *string, clearRole bool, now time.Time) (domain.SessionDetail, error)
 }
@@ -35,6 +37,10 @@ type InstallationLookup interface {
 // Queries reads durable session details and active session lists.
 type Queries interface {
 	GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error)
+	// FindResumableSession returns the last closed session of the agent for
+	// sessionKey that a new session may continue, or domain.ErrNotFound. It
+	// changes nothing.
+	FindResumableSession(ctx context.Context, agentID int64, sessionKey string) (domain.SessionDetail, error)
 	ListActiveSessions(ctx context.Context, filter domain.SessionFilter) ([]domain.SessionDetail, error)
 }
 
