@@ -111,6 +111,7 @@ func (h *Handler) assembleMachinesOverview(ctx context.Context, actor domain.Act
 		machinesOut = append(machinesOut, h.buildMachineOverviewJSON(ctx, actor, contextMode, now, detail, idx, &machIdx))
 	}
 
+	h.applyLaunchConsentRequests(ctx, actor, machinesOut)
 	h.applyMachineSessionsSpaceFilter(ctx, actor.UserID, contextMode, machinesOut, snap.AllOpenSessionIDs)
 	return machinesOut, allToolAccounts
 }

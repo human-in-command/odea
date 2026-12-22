@@ -87,10 +87,15 @@ func (h *Handler) queryLaunchOffers(ctx context.Context, userID int64) ([]Launch
 
 	toolDecisions, excludedRepos, confirmedRepos := buildLaunchInventoryFilters(snap.Choices)
 	idx := h.LoadProjectIndex(ctx, userID)
+	awaitingConsent := make(map[string]bool)
 
 	for _, entry := range snap.Offers {
 		inst := entry.Installation
 		if st := toolDecisions[inst.MachineID].StateOf(inst.Tool); st == "excluded" || st == "detected" {
+			continue
+		}
+		if domain.InstallationAwaitsConsent(inst) {
+			awaitingConsent[inst.MachineName] = true
 			continue
 		}
 		var caps map[string]json.RawMessage
@@ -125,12 +130,12 @@ func (h *Handler) queryLaunchOffers(ctx context.Context, userID int64) ([]Launch
 		}
 		offers = append(offers, offer)
 	}
-	return offers, launchMachinesWithoutOffer(snap.Machines, offers, h.deps.Clock.Now().UTC()), snap.HasThread, nil
+	return offers, launchMachinesWithoutOffer(snap.Machines, offers, awaitingConsent, h.deps.Clock.Now().UTC()), snap.HasThread, nil
 }
 
 // launchMachinesWithoutOffer names each connected machine that offers no
 // launch and what it still lacks (#1039), in machine order.
-func launchMachinesWithoutOffer(machines []uiports.LaunchMachineRow, offers []LaunchOfferJSON, now time.Time) []launchMachineBlockerJSON {
+func launchMachinesWithoutOffer(machines []uiports.LaunchMachineRow, offers []LaunchOfferJSON, awaitingConsent map[string]bool, now time.Time) []launchMachineBlockerJSON {
 	withOffer := make(map[string]bool, len(offers))
 	for _, o := range offers {
 		withOffer[o.Machine] = true
@@ -141,7 +146,7 @@ func launchMachinesWithoutOffer(machines []uiports.LaunchMachineRow, offers []La
 			continue
 		}
 		alive := domain.IsMachineOnline(domain.MachineLiveness{ConnectorSeenAt: m.LastActivityAt}, now, domain.MachineConnectorWindow, domain.MachineSessionWindow)
-		if reason := domain.LaunchMachineBlocker(alive, m.Installations, withOffer[m.Name]); reason != "" {
+		if reason := domain.LaunchMachineBlocker(alive, m.Installations, awaitingConsent[m.Name], withOffer[m.Name]); reason != "" {
 			out = append(out, launchMachineBlockerJSON{Machine: m.Name, ReasonCode: reason})
 		}
 	}

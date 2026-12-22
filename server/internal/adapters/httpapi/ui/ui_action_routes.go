@@ -43,6 +43,7 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/machines/choices", h.handleUISetMachineChoice)
 	mux.HandleFunc("POST /api/v3/ui/machines/choices/remove", h.handleUIRemoveGlobalMCPChoice)
 	mux.HandleFunc("POST /api/v3/ui/machines/projects/dismiss", h.handleUIDismissMachineProject)
+	mux.HandleFunc("POST /api/v3/ui/machines/{id}/consent", h.handleUIGiveLaunchConsent)
 	mux.HandleFunc("PUT /api/v3/ui/machines/{id}/launches-elsewhere", h.handleUISetMachineLaunchesElsewhere)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/attach", h.handleUIAttachToolAccount)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/detach", h.handleUIDetachToolAccount)

@@ -63,4 +63,8 @@ type WelcomeData struct {
 	QuestionHuman         WelcomeAskHuman     `json:"question_human"`
 	News                  []string            `json:"news"`
 	TaskContract          *TaskContract       `json:"task_contract,omitempty"`
+
+	// SecretProtected is true when the session holds a session secret: the API
+	// examples then carry its header. The value itself is never in the sheet.
+	SecretProtected bool `json:"-"`
 }

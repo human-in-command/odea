@@ -173,7 +173,7 @@ func TestUIServiceToolAccountChoicesAndPreferredTool(t *testing.T) {
 			10: {ID: 10, OwnerUserID: 7, Provider: "anthropic", Label: "work", Key: "k10"},
 		},
 	}
-	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo, Launch: &stubUILaunchRepo{}}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 
 	if _, err := svc.SetToolAccountManualOnly(context.Background(), actor, 10, nil); err == nil {
@@ -247,5 +247,43 @@ func TestUIServiceBillingTierAndSuspended(t *testing.T) {
 	suspRes, err := svc.SetToolAccountSuspended(context.Background(), actor, 10, boolPtr(true))
 	if err != nil || !suspRes.Suspended || suspRes.Provider != "openai" || repo.lastSuspendedParam.State != "confirmed" {
 		t.Fatalf("SetToolAccountSuspended = (%+v, %v), param=%+v", suspRes, err, repo.lastSuspendedParam)
+	}
+}
+
+// A second account on a tool is refused unless the installations of that tool
+// declare that it runs several accounts at once.
+func TestUIServicePreferredToolFollowsDeclaredParallelAccounts(t *testing.T) {
+	now := time.Date(2026, 12, 14, 5, 0, 0, 0, time.UTC)
+	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
+	otherAccount := []domain.ToolAccount{{ID: 11, Provider: "openai", Label: "other", Key: "k11"}}
+	install := func(caps string) uiports.LaunchInstallationRow {
+		return uiports.LaunchInstallationRow{Installation: domain.Installation{Tool: "opencode", Capabilities: []byte(caps)}}
+	}
+	cases := []struct {
+		name    string
+		rows    []uiports.LaunchInstallationRow
+		refused bool
+	}{
+		{"declared parallel", []uiports.LaunchInstallationRow{install(`{"parallel_accounts":true}`)}, false},
+		{"declared single", []uiports.LaunchInstallationRow{install(`{"parallel_accounts":false}`)}, true},
+		{"connector does not say", []uiports.LaunchInstallationRow{install(`{}`)}, true},
+		{"no installation of the tool", nil, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &stubToolAccountUIRepo{
+				accounts: map[int64]domain.ToolAccount{10: {ID: 10, OwnerUserID: 7, Provider: "anthropic", Key: "k10"}},
+				parallel: otherAccount,
+			}
+			svc := NewService(Stores{ToolAccountPrefs: repo, Launch: &stubUILaunchRepo{installations: tc.rows}}, ports.NewFakeClock(now), "test")
+			_, err := svc.SetToolAccountPreferredTool(context.Background(), actor, 10, "opencode")
+			if tc.refused {
+				assertRefusalStatus(t, err, http.StatusConflict)
+				return
+			}
+			if err != nil {
+				t.Fatalf("SetToolAccountPreferredTool refused: %v", err)
+			}
+		})
 	}
 }

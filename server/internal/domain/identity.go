@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"fmt"
+	"io"
 	"log/slog"
 	"strings"
 	"time"
@@ -31,6 +33,12 @@ func IsHumanAddressSuffix(machineName string) bool {
 // RedactedString wraps sensitive credentials so they are never emitted to logs.
 type RedactedString string
 
+// MarshalText implements encoding.TextMarshaler, which JSON uses: it writes the
+// placeholder.
+func (r RedactedString) MarshalText() ([]byte, error) {
+	return []byte(r.String()), nil
+}
+
 // LogValue implements slog.LogValuer and always returns a redacted placeholder.
 func (RedactedString) LogValue() slog.Value {
 	return slog.StringValue("[REDACTED]")
@@ -39,6 +47,11 @@ func (RedactedString) LogValue() slog.Value {
 // String prevents accidental credential exposure via fmt formatting.
 func (RedactedString) String() string {
 	return "[REDACTED]"
+}
+
+// Format implements fmt.Formatter: every verb prints the placeholder.
+func (r RedactedString) Format(f fmt.State, _ rune) {
+	_, _ = io.WriteString(f, r.String()) // best-effort write to the printer
 }
 
 // ActorKind identifies the authentication class of an incoming request.

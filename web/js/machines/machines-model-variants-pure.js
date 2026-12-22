@@ -7,14 +7,32 @@
 
 import { agoraModel, modelCatalog } from './machines-models-pure.js';
 
+/** @typedef {import('./machines-models-pure.js').CatalogueModel} CatalogueModel */
+/**
+ * A model as the offer carries it: a string or an object (`id`, `label`, `default`, `window`).
+ * @typedef {{id?: string, label?: string, default?: boolean, window?: number}} RawModel
+ */
+/**
+ * The descriptive sheet of a model: its rank and its texts (cost, benchmark, media).
+ * @typedef {{rank?: number, description?: string, cost?: string, benchmark?: string, media?: string}} ModelSheet
+ */
+/**
+ * A group of models: one entry, or a base model with its effort pills.
+ * @typedef {{base: string, libelle: string, idDefaut: string, defaut: boolean, estAgora: boolean, fenetre: number | null, fiche: ModelSheet | null, rang: number, ordreOrig: number, efforts: {niveau: string, id: string}[]}} ModelGroup
+ */
+
 const SUFFIX_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const RE_EFFORT_END = /^(.*?)-(low|medium|high|xhigh|max)$/i;
 export const RE_EFFORT_LABEL = /\s*\((?:low|medium|high|xhigh|extra high|max)\)\s*$/i;
+
+/** @param {string | RawModel | undefined} m @returns {m is RawModel} */
+const isRawModel = (m) => !!m && typeof m === 'object';
 
 /**
  * Splits an identifier with an effort suffix (`gemini-4-carbon-medium` → `{base:
  * 'gemini-4-carbon', effort: 'medium'}`), or null without a suffix.
  */
+/** @param {unknown} id @returns {{base: string, effort: string} | null} */
 export function extractModelEffort(id) {
   const m = RE_EFFORT_END.exec(String(id || '').trim());
   if (!m || !m[1]) return null;
@@ -27,25 +45,38 @@ export function extractModelEffort(id) {
  * lightest to strongest according to `descriptions` (increasing `rang`) and attaches the
  * descriptive sheet.
  */
+/**
+ * @param {Array<string | RawModel>} catalogue
+ * @param {unknown} agora
+ * @param {Record<string, ModelSheet> | null} descriptions
+ * @returns {ModelGroup[]}
+ */
 export function regroupModelsByBase(catalogue, agora = null, descriptions = null) {
   const cat = modelCatalog(catalogue);
+  /** @type {Map<string, number>} */
   const windowById = new Map();
   for (const m of catalogue || []) {
-    if (m && typeof m.id === 'string' && Number.isFinite(Number(m.window)) && Number(m.window) > 0) {
+    if (m && typeof m === 'object' && typeof m.id === 'string' && Number.isFinite(Number(m.window)) && Number(m.window) > 0) {
       windowById.set(m.id.trim(), Number(m.window));
     }
   }
   const ag = agoraModel(cat, agora);
+  /** @type {Record<string, ModelSheet>} */
   const descriptionMap = descriptions && typeof descriptions === 'object' ? descriptions : {};
+  /** @param {string} id @returns {ModelSheet | null} */
   const sheetOf = (id) => descriptionMap[id] || null;
+  /** @type {Map<string, {m: CatalogueModel, effort: string}[]>} */
   const byBase = new Map();
   for (const m of cat) {
     const dec = extractModelEffort(m.id);
     if (!dec) continue;
-    if (!byBase.has(dec.base)) byBase.set(dec.base, []);
-    byBase.get(dec.base).push({ m, effort: dec.effort });
+    const bucket = byBase.get(dec.base);
+    if (bucket) bucket.push({ m, effort: dec.effort });
+    else byBase.set(dec.base, [{ m, effort: dec.effort }]);
   }
+  /** @type {ModelGroup[]} */
   const groups = [];
+  /** @type {Set<string>} */
   const seenOnes = new Set();
   for (const m of cat) {
     const dec = extractModelEffort(m.id);
@@ -60,7 +91,7 @@ export function regroupModelsByBase(catalogue, agora = null, descriptions = null
         estAgora: ag === m.id,
         fenetre: windowById.get(m.id) || null,
         fiche: f,
-        rang: f && Number.isFinite(f.rank) ? f.rank : 90,
+        rang: f && Number.isFinite(f.rank) ? Number(f.rank) : 90,
         ordreOrig: groups.length,
         efforts: [],
       });
@@ -84,7 +115,7 @@ export function regroupModelsByBase(catalogue, agora = null, descriptions = null
       estAgora: sortedOnes.some((x) => x.m.id === ag),
       fenetre: windowById.get(preference.m.id) || null,
       fiche: f,
-      rang: f && Number.isFinite(f.rank) ? f.rank : 90,
+      rang: f && Number.isFinite(f.rank) ? Number(f.rank) : 90,
       ordreOrig: groups.length,
       efforts: sortedOnes.map((x) => ({ niveau: x.effort, id: x.m.id })),
     });
@@ -99,15 +130,23 @@ export function regroupModelsByBase(catalogue, agora = null, descriptions = null
  * Formats the hint/description line under the model selector (`{badges, description}`), or
  * null if the model has no sheet.
  */
+/**
+ * @param {string | null | undefined} chosenModel
+ * @param {Array<string | RawModel>} catalogue
+ * @param {unknown} agora
+ * @param {Record<string, ModelSheet> | null} descriptions
+ */
 export function modelDescriptionSummary(chosenModel, catalogue, agora = null, descriptions = null) {
   const cat = modelCatalog(catalogue);
   if (!cat.length) return null;
   const ag = agoraModel(cat, agora);
-  const idEff = chosenModel || ag || ((cat.find((m) => m.default) || cat[0] || {}).id) || '';
+  const preferred = cat.find((m) => m.default) || cat[0];
+  const idEff = chosenModel || ag || (preferred ? preferred.id : '') || '';
+  /** @type {Record<string, ModelSheet>} */
   const descriptionMap = descriptions && typeof descriptions === 'object' ? descriptions : {};
   const f = descriptionMap[idEff];
   if (!f || !f.description) return null;
-  const raw = (catalogue || []).find((m) => m && typeof m.id === 'string' && m.id.trim() === idEff);
+  const raw = (catalogue || []).filter(isRawModel).find((m) => typeof m.id === 'string' && m.id.trim() === idEff);
   const rawWindow = raw && Number.isFinite(Number(raw.window)) && Number(raw.window) > 0 ? Number(raw.window) : null;
   const win = rawWindow
     ? (rawWindow >= 1000000 ? '1 M' : `${Math.round(rawWindow / 1024)} k`)

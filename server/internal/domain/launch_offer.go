@@ -24,6 +24,9 @@ func LaunchMissingFor(ref *Refusal, declared, available int) apiv3.LaunchMissing
 	switch {
 	case declared == 0:
 		code = apiv3.LaunchMissingNoAgent
+	// Before the count of available tools: a tool that waits is not one of them.
+	case ref.Code == apiv3.CodeToolConsentRequired:
+		code = apiv3.LaunchMissingToolConsentRequired
 	case available == 0:
 		code = apiv3.LaunchMissingNoAcceptedTool
 	case ref.Code == apiv3.CodeRepositoryNotApproved, ref.Code == apiv3.CodeRepositoryNeedsApproval:

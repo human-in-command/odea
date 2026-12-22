@@ -179,12 +179,16 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 		}
 		return "", err
 	}
-	if normTool != "" && !domain.SupportsParallelAccounts(normTool) {
+	if normTool != "" {
+		fact, err := s.toolParallelAccounts(ctx, userID, normTool)
+		if err != nil {
+			return "", err
+		}
 		existing, err := s.stores.ToolAccountPrefs.ListParallelToolAccounts(ctx, userID, accountID, normTool)
 		if err != nil {
 			return "", err
 		}
-		if ref := domain.CheckParallelAccountAssignment(normTool, existing, candidate); ref != nil {
+		if ref := domain.CheckParallelAccountAssignment(normTool, fact, existing, candidate); ref != nil {
 			return "", ref
 		}
 	}
@@ -192,6 +196,22 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 		return "", err
 	}
 	return normTool, nil
+}
+
+// toolParallelAccounts reads what the connectors of the user's installations of
+// normTool declared about running several accounts at once.
+func (s *Service) toolParallelAccounts(ctx context.Context, userID int64, normTool string) (domain.ParallelAccountsFact, error) {
+	rows, err := s.stores.Launch.ListLaunchInstallations(ctx, userID)
+	if err != nil {
+		return domain.ParallelAccountsUnknown, err
+	}
+	var facts []domain.ParallelAccountsFact
+	for _, row := range rows {
+		if domain.NormalizeToolAlias(row.Installation.Tool) == normTool {
+			facts = append(facts, domain.ParallelAccountsOfInstallation(row.Installation))
+		}
+	}
+	return domain.CombineParallelAccounts(facts), nil
 }
 
 // SetToolAccountBillingTier overrides or clears the billing tier for a tool account.

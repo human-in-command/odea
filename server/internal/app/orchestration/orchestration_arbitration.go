@@ -346,19 +346,36 @@ func isValidCompatStatus(s string) bool {
 	}
 }
 
-func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, in LaunchSessionInput, rc launchRefusalContext, machineName string, ownerUserID int64, project domain.ProjectMarks, snap launchMachineSnapshot, usableInstallations []domain.Installation, rank int, sel launchSelection, exclude []domain.TriedAttempt) (int, launchSelection, error) {
+// launchCheckSomeToolAvailable refuses a machine with no tool to pick from: the
+// consent it waits for is named before the generic refusal.
+func (s *Service) launchCheckSomeToolAvailable(ctx context.Context, actorKind domain.ActorKind, rc launchRefusalContext, machineName string, snap launchMachineSnapshot, sel launchSelection) error {
+	if len(snap.available) > 0 {
+		return nil
+	}
+	if inst := consentBlockedInstallation("", snap.declared, snap.choices); inst != nil {
+		ref := domain.ConsentRequiredRefusal(actorKind, machineName, inst.Tool)
+		s.notifyLaunchRefusal(ctx, rc, sel, ref)
+		return ref
+	}
+	if len(snap.declared) == 0 {
+		return nil
+	}
+	ref := domain.InvalidInput(
+		apiv3.CodeInvalidField,
+		fmt.Sprintf("No confirmed spawnable tools are available on machine %q.", machineName),
+		fmt.Sprintf("Confirm at least one installed tool on %s in the Machines view.", machineName),
+		apiv3.FieldProblem{Name: "tool", Problem: "no confirmed tool available on target machine"},
+	)
+	s.notifyLaunchRefusal(ctx, rc, sel, ref)
+	return ref
+}
+
+func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, actorKind domain.ActorKind, in LaunchSessionInput, rc launchRefusalContext, machineName string, ownerUserID int64, project domain.ProjectMarks, snap launchMachineSnapshot, usableInstallations []domain.Installation, rank int, sel launchSelection, exclude []domain.TriedAttempt) (int, launchSelection, error) {
 	if rank == 0 && sel.tool == "" && sel.model == "" {
 		rank = domain.StandardRank
 	}
-	if len(snap.declared) > 0 && len(snap.available) == 0 {
-		ref := domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			fmt.Sprintf("No confirmed spawnable tools are available on machine %q.", machineName),
-			fmt.Sprintf("Confirm at least one installed tool on %s in the Machines view.", machineName),
-			apiv3.FieldProblem{Name: "tool", Problem: "no confirmed tool available on target machine"},
-		)
-		s.notifyLaunchRefusal(ctx, rc, sel, ref)
-		return rank, sel, ref
+	if err := s.launchCheckSomeToolAvailable(ctx, actorKind, rc, machineName, snap, sel); err != nil {
+		return rank, sel, err
 	}
 	// An explicit effort wins over the one the arbitrated model asks for.
 	sel.effort = strings.TrimSpace(in.Reasoning)

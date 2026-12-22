@@ -183,6 +183,8 @@ func (rt *Router) registerRoutes() {
 		LoadSessionSpaces:  rt.loadSessionSpaces,
 		HasOrchestration:   rt.deps.Orchestration != nil,
 		MachineLoad:        rt.deps.MachineLoad,
+
+		LoadLaunchConsentRequests: rt.loadLaunchConsentRequests(),
 	})
 
 	var filterReadable func(ctx context.Context, actor domain.Actor, minID int64, threadIDs []int64) (map[int64]bool, error)
@@ -557,4 +559,12 @@ func (rt *Router) listSessionProjectRowsForSession(ctx context.Context, sessionI
 
 func (rt *Router) handleAPINotFound(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteAPINotFound(w, r, rt.deps.Logger)
+}
+
+// loadLaunchConsentRequests is nil on a router without the UI service.
+func (rt *Router) loadLaunchConsentRequests() func(context.Context, int64) (map[int64]*apiv3.LaunchConsentRequest, error) {
+	if rt.deps.UI == nil {
+		return nil
+	}
+	return rt.deps.UI.LaunchConsentRequests
 }

@@ -208,6 +208,9 @@ func (r *UIRepo) FindOpenCompactAction(ctx context.Context, sessionID int64) (*u
 }
 
 func (r *UIRepo) CreateCompactAction(ctx context.Context, params uiports.CreateCompactActionParams) (int64, error) {
+	if err := domain.CheckGenericActionType(params.ActionType); err != nil {
+		return 0, err
+	}
 	var actID int64
 	err := r.q(ctx).QueryRow(ctx, `
 		INSERT INTO actions (

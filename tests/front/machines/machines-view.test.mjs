@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const V = await import(STATIC + 'js/machines/machines-view-pure.js');
 const { underRoot } = await import(STATIC + 'js/machines/machines-pure.js');
+const { formatDateTime } = await import(STATIC + 'js/core/formats-pure.js');
 
 // -- the 20 s tick (F4)
 
@@ -393,9 +394,9 @@ test('a machine with an unread part is never filed as quiet', () => {
 
 test('scopesView: nothing from an older connector, a notice when there is nothing to count', () => {
   assert.equal(V.scopesView(undefined), null);
-  assert.deepEqual(V.scopesView({ state: 'not_applicable', items: [] }), { notice: 'machines.scopes_not_applicable', items: [] });
+  assert.deepEqual(V.scopesView({ state: 'not_applicable', items: [] }), { notice: 'machines.scopes_not_applicable', items: [], readAt: null });
   assert.equal(V.scopesView({ state: 'unreadable' }).notice, 'machines.scopes_unreadable');
-  assert.deepEqual(V.scopesView({ state: 'ok', items: [] }), { notice: null, items: [] });
+  assert.deepEqual(V.scopesView({ state: 'ok', items: [] }), { notice: null, items: [], readAt: null });
 });
 
 test('scopesView: one line per scope, shared told apart, with the command to inspect it', () => {
@@ -408,4 +409,13 @@ test('scopesView: one line per scope, shared told apart, with the command to ins
   assert.equal(view.items[0].memory, 0);
   assert.equal(view.items[0].startedAt, null);
   assert.equal(view.items[1].memory, null);
+});
+
+test('scopesView: the time the list was last declared, in the interface date format', () => {
+  const declared = '2026-09-24T16:02:00Z';
+  const read = (state, at) => V.scopesView({ state, items: [] }, at).readAt;
+  assert.equal(read('ok', declared), formatDateTime(new Date(declared)));
+  assert.equal(read('ok', null), null);
+  assert.equal(read('ok', 'not a date'), null);
+  assert.equal(read('unreadable', declared), null);
 });

@@ -9,6 +9,8 @@
 
 const NS = 'http://www.w3.org/2000/svg';
 
+/** One drawing part: its CSS class, its SVG path and, for a line or a carving, its width. @typedef {[string, string, number?]} Stroke */
+
 const ray = [0, 1, 2, 3, 4, 5].map((i) => {
   const x = (Math.cos((i * Math.PI) / 6) * 56).toFixed(1);
   const y = (Math.sin((i * Math.PI) / 6) * 56).toFixed(1);
@@ -22,7 +24,9 @@ const HEXAGON = `M${corner.join('L')}z`;
 const FOLD = `M0 0L${corner[0]}M0 0L${corner[2]}M0 0L${corner[4]}`;
 
 // [class, path, line width]
+/** @type {Stroke[]} */
 const RING = [['l', 'M46 0A46 46 0 1 1 -46 0A46 46 0 1 1 46 0z', 11]];
+/** @type {Record<string, Stroke[]>} */
 export const DRAWINGS = {
   'claude-code': [['l', ray, 11]],
   'claude-desktop': [['l', ray, 11]],
@@ -42,7 +46,7 @@ export const DRAWINGS = {
   grok: [...RING, ['l', 'M-52 52L52-52', 11]],
 };
 
-/** The mark of `tool` (its identifier), decorative: the name stands beside it. */
+/** The mark of `tool` (its identifier), decorative: the name stands beside it. @param {string} tool */
 export function toolIcon(tool) {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '-64 -64 128 128');

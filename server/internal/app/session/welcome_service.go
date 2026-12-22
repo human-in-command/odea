@@ -147,6 +147,7 @@ func (s *Service) welcomeBaseData(detail domain.SessionDetail, opts WelcomeOptio
 		Short:                 opts.Short,
 		Access:                access,
 		BaseURL:               baseURL,
+		SecretProtected:       detail.SecretHash != "",
 	}
 	if len(detail.TaskContract) > 0 {
 		if tc, tcErr := domain.ParseTaskContractJSON(detail.TaskContract); tcErr == nil {
