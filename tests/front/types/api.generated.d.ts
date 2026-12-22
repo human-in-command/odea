@@ -282,6 +282,45 @@ export interface Apiv3BlockCreatedResponse {
   round: number;
   type: Apiv3BlockType;
   version: number;
+  warnings: Apiv3DeckWarning[] | null;
+}
+
+/** Go: odea/shared/apiv3.BlockEditedResponse */
+export interface Apiv3BlockEditedResponse {
+  archived: boolean;
+  archived_at: string | null;
+  attachment: Apiv3BlockAttachment | null;
+  author: Apiv3ActorIdentity;
+  beside: boolean | null;
+  caption: string | null;
+  choices: Apiv3DeckChoice[] | null;
+  content: string | null;
+  created_at: string;
+  deck_id: number;
+  description: string | null;
+  document_id: number;
+  heading: string | null;
+  heading_only: boolean;
+  id: number;
+  modified_at: string;
+  modified_by: Apiv3ActorIdentity;
+  open_proposals: number[] | null;
+  owner: Apiv3ActorIdentity;
+  panel: number | null;
+  position: number;
+  previous_content?: string;
+  previous_verdict?: Apiv3BlockPreviousVerdict;
+  recommended: number | null;
+  remarks: Apiv3RemarkResponse[] | null;
+  round: number;
+  secret_like: string[] | null;
+  section: number | null;
+  status: string | null;
+  thread_id: number;
+  title: string | null;
+  type: Apiv3BlockType;
+  version: number;
+  warnings: Apiv3DeckWarning[] | null;
 }
 
 /** Go: odea/shared/apiv3.BlockPreviousVerdict */
@@ -324,6 +363,7 @@ export interface Apiv3BlockResponse {
   position: number;
   previous_content?: string;
   previous_verdict?: Apiv3BlockPreviousVerdict;
+  recommended: number | null;
   remarks: Apiv3RemarkResponse[] | null;
   round: number;
   secret_like: string[] | null;
@@ -475,6 +515,14 @@ export interface Apiv3CatalogOfferPolicy {
   whitelist?: string[];
 }
 
+/** Go: odea/shared/apiv3.CatalogPromptCache */
+export interface Apiv3CatalogPromptCache {
+  set_by?: Apiv3PromptCacheSetter;
+  choices?: Apiv3PromptCacheChoice[];
+  lifetime_minutes?: number;
+  source?: string;
+}
+
 /** Go: odea/shared/apiv3.CatalogProvider */
 export interface Apiv3CatalogProvider {
   display_name: string;
@@ -504,6 +552,7 @@ export interface Apiv3CatalogTool {
   accepts_any_effort?: boolean;
   fallback_models?: string[];
   default_model?: string;
+  prompt_cache?: Apiv3CatalogPromptCache;
 }
 
 /** Go: odea/shared/apiv3.CheckSheetResponse */
@@ -749,6 +798,8 @@ export interface Apiv3DeckDetailResponse {
   choices: Apiv3DeckChoice[] | null;
   laid_out: boolean;
   audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
   state: Apiv3DeckState;
   round: number;
   ready_at: string | null;
@@ -812,6 +863,8 @@ export interface Apiv3DeckLifecycleResponse {
   choices: Apiv3DeckChoice[] | null;
   laid_out: boolean;
   audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
   state: Apiv3DeckState;
   round: number;
   ready_at: string | null;
@@ -848,6 +901,8 @@ export interface Apiv3DeckListItemResponse {
   choices: Apiv3DeckChoice[] | null;
   laid_out: boolean;
   audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
   state: Apiv3DeckState;
   round: number;
   ready_at: string | null;
@@ -894,6 +949,7 @@ export interface Apiv3DeckReadyResponse {
   round: number;
   blocks: number;
   files: number;
+  warnings: Apiv3DeckWarning[] | null;
 }
 
 /** Go: odea/shared/apiv3.DeckResponse */
@@ -913,6 +969,8 @@ export interface Apiv3DeckResponse {
   choices: Apiv3DeckChoice[] | null;
   laid_out: boolean;
   audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
   state: Apiv3DeckState;
   round: number;
   ready_at: string | null;
@@ -961,6 +1019,56 @@ export interface Apiv3DeckThreadsResponse {
   threads: Apiv3DeckThreadLinkResponse[] | null;
   attached_threads: Apiv3DeckThreadLinkResponse[] | null;
   attached_count: number;
+}
+
+/** Go: odea/shared/apiv3.DeckTurn */
+export type Apiv3DeckTurn = 'agent' | 'human' | 'none';
+
+/** Go: odea/shared/apiv3.DeckWarning */
+export interface Apiv3DeckWarning {
+  code: Apiv3DeckWarningCode;
+  message: string;
+}
+
+/** Go: odea/shared/apiv3.DeckWarningCode */
+export type Apiv3DeckWarningCode = 'deck_without_question' | 'panels_without_recommended';
+
+/** Go: odea/shared/apiv3.DeckWrittenResponse */
+export interface Apiv3DeckWrittenResponse {
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: Apiv3DeckNature;
+  choices: Apiv3DeckChoice[] | null;
+  laid_out: boolean;
+  audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
+  state: Apiv3DeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: Apiv3ActorIdentity;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: Apiv3BlockResponse[];
+  rounds?: Apiv3DeckRoundResponse[];
+  warnings: Apiv3DeckWarning[] | null;
 }
 
 /** Go: odea/shared/apiv3.DeclareSameResponse */
@@ -2319,6 +2427,12 @@ export interface Apiv3ProjectView {
   merged_repositories?: Apiv3MergedRepository[];
 }
 
+/** Go: odea/shared/apiv3.PromptCacheChoice */
+export type Apiv3PromptCacheChoice = '1h' | '5m';
+
+/** Go: odea/shared/apiv3.PromptCacheSetter */
+export type Apiv3PromptCacheSetter = 'client' | 'provider';
+
 /** Go: odea/shared/apiv3.ProposeRepositoryResponse */
 export interface Apiv3ProposeRepositoryResponse {
   status: Apiv3RepoProposalStatus;
@@ -2696,6 +2810,7 @@ export interface Apiv3RepositoryEndCheckResponse {
 export interface Apiv3RequestAnswer {
   answered_at: string;
   answered_by: Apiv3RequestIdentity | null;
+  automatic?: boolean;
   body: string;
   options: number[] | null;
 }
@@ -2704,6 +2819,7 @@ export interface Apiv3RequestAnswer {
 export interface Apiv3RequestDetailResponse {
   answer: Apiv3RequestAnswer | null;
   author: Apiv3RequestIdentity | null;
+  confidences?: number[];
   content: string;
   created_at: string;
   id: number;
@@ -2711,6 +2827,7 @@ export interface Apiv3RequestDetailResponse {
   recommended: number | null;
   removal: Apiv3RequestRemoval | null;
   request: Apiv3RequestStatuses;
+  stakes?: Apiv3CardStakes;
   summary: string | null;
   text: string;
   thread: Apiv3RequestThread;
@@ -3197,6 +3314,7 @@ export type Apiv3ThreadClosedReason = 'cold' | 'no_agent' | 'operator' | 'volunt
 /** Go: odea/shared/apiv3.ThreadDecision */
 export interface Apiv3ThreadDecision {
   author: string | null;
+  automatic?: boolean;
   created_at: string;
   id: number;
   kind: Apiv3DecisionKind;
@@ -3687,6 +3805,39 @@ export type Apiv3UsageMetric = 'cache_read' | 'cache_write' | 'calls' | 'input' 
 
 /** Go: odea/shared/apiv3.UsageMinuteEventKind */
 export type Apiv3UsageMinuteEventKind = 'cache_loss' | 'cold_reload' | 'handoff_failed' | 'handoff_out' | 'hibernate' | 'wake';
+
+/** Go: odea/shared/apiv3.UsageModelRow */
+export interface Apiv3UsageModelRow {
+  level: Apiv3CognitiveLevel | null;
+  model: string;
+  billing_tier: Apiv3BillingTier;
+  tool_account_id: number | null;
+  account_label: string | null;
+  provider: string;
+  window: string | null;
+  scope: string | null;
+  launches: number;
+  enough: boolean;
+  median_share_pct: number | null;
+  median_margin_pct: number | null;
+  measure_count: number | null;
+  median_requests: number | null;
+  median_duration_s: number | null;
+  average_handoffs: number | null;
+  ran_out: number;
+  incidents: number;
+}
+
+/** Go: odea/shared/apiv3.UsageModelsResponse */
+export interface Apiv3UsageModelsResponse {
+  since: string;
+  until: string;
+  min_launches: number;
+  paid: Apiv3UsageModelRow[] | null;
+  unshared: Apiv3UsageModelRow[] | null;
+  unknown_share: number;
+  mixed_plans: number;
+}
 
 /** Go: odea/shared/apiv3.UsagePaidQuotaEstimate */
 export interface Apiv3UsagePaidQuotaEstimate {
@@ -6599,6 +6750,7 @@ export interface MachinesMachineRecordJSON {
 export interface MessagingMessageItemResponse {
   attachment?: Apiv3MessageAttachment;
   author: Apiv3AgentIdentity | null;
+  automatic?: boolean;
   carrier: boolean;
   confidences?: number[];
   content: string;
@@ -8186,8 +8338,8 @@ export interface UiForYouExcerpt {
   author: string;
   author_repo: string;
   author_type: string;
-  auteur_session_code: string | null;
-  auteur_session_role: string | null;
+  author_session_code: string | null;
+  author_session_role: string | null;
   created_at: string;
   excerpt: string;
   external?: boolean;
@@ -8322,6 +8474,7 @@ export interface UiForYouQuestionJSON {
   author_repo: string | null;
   author_session_code: string | null;
   author_session_role: string | null;
+  confidences?: number[];
   content: string;
   created_at: string;
   late: string | null;
@@ -8330,6 +8483,7 @@ export interface UiForYouQuestionJSON {
   recommended: number | null;
   remind_back?: boolean;
   request_id: number;
+  stakes?: Apiv3CardStakes;
   summary: string;
   thread_id: number;
   thread_subject: string;
@@ -9803,9 +9957,9 @@ export interface UiTelemetryEmptyObject {}
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryFrontServer */
 export interface UiTelemetryFrontServer {
-  par_genre_vue: UiTelemetryKindViewCount[] | null;
+  by_kind_view: UiTelemetryKindViewCount[] | null;
   recents: (Record<string, Untyped> | null)[] | null;
-  total_evenements: number;
+  total_events: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryKindViewCount */
@@ -9829,11 +9983,11 @@ export interface UiTelemetryRouteStat {
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetrySnapshot */
 export interface UiTelemetrySnapshot {
   back: UiTelemetryBack;
-  front_serveur: UiTelemetryFrontServer;
+  front_server: UiTelemetryFrontServer;
   journal?: string;
   server_time: string;
-  seuils?: UiTelemetryEmptyObject;
-  systeme?: UiTelemetryEmptyObject;
+  system?: UiTelemetryEmptyObject;
+  thresholds?: UiTelemetryEmptyObject;
   uptime_s: number;
 }
 
@@ -10135,6 +10289,7 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/wakeups': Apiv3ListWakeupsResponse;
   'GET /api/v3/ui/tool-accounts': OrchestrationListUIToolAccountsResponseJSON;
   'GET /api/v3/ui/usage': SessionUiUsageResponse;
+  'GET /api/v3/ui/usage/models': Apiv3UsageModelsResponse;
   'GET /api/v3/ui/version': UiVersionResponse;
   'GET /api/v3/usage': Apiv3UsageResponse;
   'GET /api/v3/usage/sessions/{id}/minutes': Apiv3UsageSessionMinutesResponse;
@@ -10142,7 +10297,8 @@ export interface Routes {
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;
   'PATCH /api/v3/threads/{thread_id}': Apiv3ThreadRenameResponse;
-  'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': Apiv3BlockResponse;
+  'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': Apiv3BlockEditedResponse;
+  'PATCH /api/v3/threads/{thread_id}/decks/{document_id}': Apiv3DeckWrittenResponse;
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'PATCH /api/v3/ui/availabilities/{availability_id}': UiAvailabilityWithLaunchJSON;
@@ -10150,7 +10306,8 @@ export interface Routes {
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': Apiv3ThreadRenameResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': Apiv3BlockResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': Apiv3BlockEditedResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}': Apiv3DeckWrittenResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': Apiv3TerminateLaunchActionResponse;
@@ -10225,7 +10382,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict': Apiv3BlockChangedResponse;
   'POST /api/v3/threads/{thread_id}/close': Apiv3Thread;
   'POST /api/v3/threads/{thread_id}/decisions': Apiv3DecisionCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/decks': Apiv3DeckResponse;
+  'POST /api/v3/threads/{thread_id}/decks': Apiv3DeckWrittenResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': Apiv3DeckLifecycleResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': Apiv3DeckAttachResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks': Apiv3BlockCreatedResponse;

@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -57,18 +58,24 @@ func TestBuildCatalogResponseOmitsInternalAndPricingFields(t *testing.T) {
 		},
 		Tools: map[string]domain.ToolSpec{
 			"tool-a": {
-				DisplayName:               "Tool A",
-				Family:                    "fam",
-				Icon:                      "icon-a",
-				Engine:                    "eng-a",
-				NativeProvider:            "prov",
-				Aliases:                   []string{"ta"},
-				MultiProvider:             true,
-				AutoOrder:                 2,
-				Connectable:               true,
-				AutoRead:                  true,
-				DefaultMetricNature:       domain.MetricNatureFill,
-				DefaultCacheWriteTTL:      domain.CacheWriteTTL1h,
+				DisplayName:          "Tool A",
+				Family:               "fam",
+				Icon:                 "icon-a",
+				Engine:               "eng-a",
+				NativeProvider:       "prov",
+				Aliases:              []string{"ta"},
+				MultiProvider:        true,
+				AutoOrder:            2,
+				Connectable:          true,
+				AutoRead:             true,
+				DefaultMetricNature:  domain.MetricNatureFill,
+				DefaultCacheWriteTTL: domain.CacheWriteTTL1h,
+				PromptCache: &domain.PromptCacheSpec{
+					SetBy:           domain.PromptCacheSetByClient,
+					Choices:         []domain.CacheWriteTTL{domain.CacheWriteTTL5m},
+					LifetimeMinutes: 5,
+					Source:          "https://example.com/cache",
+				},
 				SupportsWorktreeIsolation: true,
 				AcceptedEfforts:           []string{"low", "high"},
 				ReconnectHosts:            []string{"secret.internal.example"},
@@ -112,6 +119,16 @@ func TestBuildCatalogResponseOmitsInternalAndPricingFields(t *testing.T) {
 		len(got.Families) != 1 ||
 		got.Models["m-1"].DisplayName != "Model 1" {
 		t.Fatalf("unexpected projection: %+v", got)
+	}
+
+	wantCache := &apiv3.CatalogPromptCache{
+		SetBy:           apiv3.PromptCacheSetByClient,
+		Choices:         []apiv3.PromptCacheChoice{apiv3.PromptCacheChoice5m},
+		LifetimeMinutes: 5,
+		Source:          "https://example.com/cache",
+	}
+	if !reflect.DeepEqual(got.Tools["tool-a"].PromptCache, wantCache) {
+		t.Fatalf("prompt cache projection: %+v", got.Tools["tool-a"].PromptCache)
 	}
 
 	rawBytes, err := json.Marshal(got)

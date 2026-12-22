@@ -85,7 +85,7 @@ async function look(state) {
   looking = true;
   lookedAt = Date.now();
   try {
-    const data = await api('GET', '/api/v3/machines', undefined, { delaiMs: LOOK_TIMEOUT_MS });
+    const data = await api('GET', '/api/v3/machines', undefined, { delayMs: LOOK_TIMEOUT_MS });
     const came = state.machine === null ? newcomer(data.machines, state.before)
       : answering(data.machines).includes(state.machine);
     if (current === state && came && state.view) await state.view.reload();

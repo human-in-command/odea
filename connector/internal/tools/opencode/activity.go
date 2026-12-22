@@ -37,7 +37,7 @@ func (a *Agent) noteResult(c *conversation, r Result, output string) {
 		return
 	}
 	a.Mu.Lock()
-	key := turnKey(c.SpinePersisted()) // a live turn names itself; a readopted one was named by the base
+	key := turnspine.TurnKey(c.SpinePersisted()) // a live turn names itself; a readopted one was named by the base
 	steered, errs := turnspine.Hands{}, ""
 	if ev := c.SpinePersisted(); ev != nil {
 		steered, errs = turnspine.HandsOf(ev), ev.Errors

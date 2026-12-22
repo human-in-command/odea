@@ -2254,6 +2254,12 @@ paths:
         - gateway
       security:
         - GatewayToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatewayAskIn'
       responses:
         '201':
           description: Successful response
@@ -5098,7 +5104,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockResponse'
+                $ref: '#/components/schemas/Apiv3BlockEditedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5684,7 +5690,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3DeckResponse'
+                $ref: '#/components/schemas/Apiv3DeckWrittenResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5739,6 +5745,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/Apiv3DeckDetailResponse'
         4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      operationId: patch_threads_thread_id_decks_document_id
+      summary: "Set or remove the question of a deck"
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3DeckWrittenResponse'
+        '4XX':
           description: Domain or validation refusal
           content:
             application/json:
@@ -12971,7 +13011,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3BlockResponse'
+                $ref: '#/components/schemas/Apiv3BlockEditedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13455,6 +13495,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/Apiv3DeckDetailResponse'
         4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      operationId: patch_ui_threads_thread_id_decks_document_id
+      summary: "Set or remove the question of a deck (UI)"
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3DeckWrittenResponse'
+        '4XX':
           description: Domain or validation refusal
           content:
             application/json:
@@ -16650,6 +16722,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/usage/models:
+    get:
+      operationId: get_ui_usage_models
+      summary: ""
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3UsageModelsResponse'
+        '4XX':
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/version:
     get:
       operationId: get_ui_version
@@ -17475,18 +17569,30 @@ components:
       properties:
         name:
           type: string
-          maxLength: 80
-          minLength: 1
+          maxLength: 40
+          minLength: 2
           title: Name
         duration_h:
           anyOf:
             - type: integer
+              maximum: 8760
             - type: 'null'
           title: Duration H
+          description: Lifetime in hours. Omitted, null, 0 or less gives the default.
+          default: 24
         history:
           type: boolean
           title: History
-          default: false
+          default: true
+        permissions:
+          type: string
+          enum:
+            - read_write
+            - read_only
+            - write_only
+            - read_ask
+          title: Permissions
+          default: read_write
       additionalProperties: false
       type: object
       required:
@@ -18758,18 +18864,49 @@ components:
       required:
         - reason
       title: MessageEraseBody
+    GatewayAskIn:
+      properties:
+        content:
+          type: string
+          maxLength: 32000
+          minLength: 1
+          title: Content
+        summary:
+          type: string
+          maxLength: 200
+          title: Summary
+        options:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+            minLength: 1
+          maxItems: 6
+          title: Options
+        recommended:
+          anyOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+          title: Recommended
+          description: Zero-based index in options, which it requires.
+      additionalProperties: false
+      type: object
+      required:
+        - content
+      title: GatewayAskIn
     MessageIn:
       properties:
         content:
           type: string
-          maxLength: 40000
+          maxLength: 32000
           minLength: 1
           title: Content
-        answer_to:
+        reply_to:
           anyOf:
             - type: integer
             - type: 'null'
-          title: Answer To
+          title: Reply To
       additionalProperties: false
       type: object
       required:
@@ -21721,6 +21858,7 @@ components:
         - round
         - type
         - version
+        - warnings
       properties:
         block:
           $ref: '#/components/schemas/Apiv3BlockResponse'
@@ -21740,6 +21878,164 @@ components:
             - text
         version:
           type: integer
+        warnings:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckWarning'
+    Apiv3BlockEditedResponse:
+      type: object
+      required:
+        - archived
+        - archived_at
+        - attachment
+        - author
+        - beside
+        - caption
+        - choices
+        - content
+        - created_at
+        - deck_id
+        - description
+        - document_id
+        - heading
+        - heading_only
+        - id
+        - modified_at
+        - modified_by
+        - open_proposals
+        - owner
+        - panel
+        - position
+        - recommended
+        - remarks
+        - round
+        - secret_like
+        - section
+        - status
+        - thread_id
+        - title
+        - type
+        - version
+        - warnings
+      properties:
+        archived:
+          type: boolean
+        archived_at:
+          type:
+            - string
+            - 'null'
+        attachment:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3BlockAttachment'
+            - type: 'null'
+        author:
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
+        beside:
+          type:
+            - boolean
+            - 'null'
+        caption:
+          type:
+            - string
+            - 'null'
+        choices:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckChoice'
+        content:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type: string
+        deck_id:
+          type: integer
+        description:
+          type:
+            - string
+            - 'null'
+        document_id:
+          type: integer
+        heading:
+          type:
+            - string
+            - 'null'
+        heading_only:
+          type: boolean
+        id:
+          type: integer
+        modified_at:
+          type: string
+        modified_by:
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
+        open_proposals:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        owner:
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
+        panel:
+          type:
+            - integer
+            - 'null'
+        position:
+          type: integer
+        previous_content:
+          type: string
+        previous_verdict:
+          $ref: '#/components/schemas/Apiv3BlockPreviousVerdict'
+        recommended:
+          type:
+            - integer
+            - 'null'
+        remarks:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3RemarkResponse'
+        round:
+          type: integer
+        secret_like:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        section:
+          type:
+            - integer
+            - 'null'
+        status:
+          type:
+            - string
+            - 'null'
+        thread_id:
+          type: integer
+        title:
+          type:
+            - string
+            - 'null'
+        type:
+          type: string
+          enum:
+            - attachment
+            - section
+            - text
+        version:
+          type: integer
+        warnings:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckWarning'
     Apiv3BlockPreviousVerdict:
       type: object
       required:
@@ -21795,6 +22091,7 @@ components:
         - owner
         - panel
         - position
+        - recommended
         - remarks
         - round
         - secret_like
@@ -21875,6 +22172,10 @@ components:
           type: string
         previous_verdict:
           $ref: '#/components/schemas/Apiv3BlockPreviousVerdict'
+        recommended:
+          type:
+            - integer
+            - 'null'
         remarks:
           type:
             - array
@@ -22241,6 +22542,25 @@ components:
           type: array
           items:
             type: string
+    Apiv3CatalogPromptCache:
+      type: object
+      properties:
+        choices:
+          type: array
+          items:
+            type: string
+            enum:
+              - 1h
+              - 5m
+        lifetime_minutes:
+          type: integer
+        set_by:
+          type: string
+          enum:
+            - client
+            - provider
+        source:
+          type: string
     Apiv3CatalogProvider:
       type: object
       required:
@@ -22306,6 +22626,8 @@ components:
           type: boolean
         native_provider:
           type: string
+        prompt_cache:
+          $ref: '#/components/schemas/Apiv3CatalogPromptCache'
         supports_worktree_isolation:
           type: boolean
     Apiv3CheckSheetResponse:
@@ -22930,6 +23252,7 @@ components:
         - pinned
         - pinned_at
         - pinned_by
+        - question
         - ready_at
         - reviewed_at
         - round
@@ -22937,6 +23260,7 @@ components:
         - thread_id
         - title
         - to_review
+        - turn
       properties:
         access_mode:
           type: string
@@ -23040,6 +23364,10 @@ components:
           type:
             - string
             - 'null'
+        question:
+          type:
+            - string
+            - 'null'
         ready_at:
           type:
             - string
@@ -23068,6 +23396,12 @@ components:
           type: string
         to_review:
           type: integer
+        turn:
+          type: string
+          enum:
+            - agent
+            - human
+            - none
     Apiv3DeckFeedbackLookup:
       type: object
       required:
@@ -23130,12 +23464,14 @@ components:
         - pinned
         - pinned_at
         - pinned_by
+        - question
         - ready_at
         - reviewed_at
         - round
         - state
         - thread_id
         - title
+        - turn
         - woken
       properties:
         access_mode:
@@ -23218,6 +23554,10 @@ components:
           type:
             - string
             - 'null'
+        question:
+          type:
+            - string
+            - 'null'
         ready_at:
           type:
             - string
@@ -23242,6 +23582,12 @@ components:
           type: integer
         title:
           type: string
+        turn:
+          type: string
+          enum:
+            - agent
+            - human
+            - none
         woken:
           type:
             - array
@@ -23282,6 +23628,7 @@ components:
         - pinned_at
         - pinned_by
         - preview_attachment_ids
+        - question
         - ready_at
         - remarks
         - reviewed_at
@@ -23290,6 +23637,7 @@ components:
         - thread_id
         - title
         - to_review
+        - turn
         - version_max
       properties:
         access_mode:
@@ -23394,6 +23742,10 @@ components:
             - 'null'
           items:
             type: integer
+        question:
+          type:
+            - string
+            - 'null'
         ready_at:
           type:
             - string
@@ -23422,6 +23774,12 @@ components:
           type: string
         to_review:
           type: integer
+        turn:
+          type: string
+          enum:
+            - agent
+            - human
+            - none
         version_max:
           type: integer
     Apiv3DeckListResponse:
@@ -23453,6 +23811,7 @@ components:
         - deck
         - files
         - round
+        - warnings
       properties:
         blocks:
           type: integer
@@ -23462,6 +23821,12 @@ components:
           type: integer
         round:
           type: integer
+        warnings:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckWarning'
     Apiv3DeckResponse:
       type: object
       required:
@@ -23488,12 +23853,14 @@ components:
         - pinned
         - pinned_at
         - pinned_by
+        - question
         - ready_at
         - reviewed_at
         - round
         - state
         - thread_id
         - title
+        - turn
       properties:
         access_mode:
           type: string
@@ -23575,6 +23942,10 @@ components:
           type:
             - string
             - 'null'
+        question:
+          type:
+            - string
+            - 'null'
         ready_at:
           type:
             - string
@@ -23599,6 +23970,12 @@ components:
           type: integer
         title:
           type: string
+        turn:
+          type: string
+          enum:
+            - agent
+            - human
+            - none
     Apiv3DeckRoundResponse:
       type: object
       required:
@@ -23685,6 +24062,175 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3DeckThreadLinkResponse'
+    Apiv3DeckWarning:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - deck_without_question
+            - panels_without_recommended
+        message:
+          type: string
+    Apiv3DeckWrittenResponse:
+      type: object
+      required:
+        - access_mode
+        - archived
+        - archived_at
+        - archived_by
+        - attached_count
+        - attached_threads
+        - audience
+        - block_count
+        - choices
+        - created_at
+        - effective_access_mode
+        - id
+        - is_origin
+        - laid_out
+        - legacy_document_id
+        - nature
+        - origin_has_active_gateway
+        - origin_thread_id
+        - origin_thread_subject
+        - owner
+        - pinned
+        - pinned_at
+        - pinned_by
+        - question
+        - ready_at
+        - reviewed_at
+        - round
+        - state
+        - thread_id
+        - title
+        - turn
+        - warnings
+      properties:
+        access_mode:
+          type: string
+          enum:
+            - edit
+            - read
+        archived:
+          type: boolean
+        archived_at:
+          type:
+            - string
+            - 'null'
+        archived_by:
+          type:
+            - string
+            - 'null'
+        attached_count:
+          type: integer
+        attached_threads:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckThreadLinkResponse'
+        audience:
+          type: string
+          enum:
+            - agents
+            - human
+        block_count:
+          type: integer
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3BlockResponse'
+        choices:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckChoice'
+        created_at:
+          type: string
+        effective_access_mode:
+          type: string
+          enum:
+            - edit
+            - read
+        id:
+          type: integer
+        is_origin:
+          type: boolean
+        laid_out:
+          type: boolean
+        legacy_document_id:
+          type:
+            - integer
+            - 'null'
+        nature:
+          type: string
+          enum:
+            - decide
+            - read
+        origin_has_active_gateway:
+          type: boolean
+        origin_thread_id:
+          type: integer
+        origin_thread_subject:
+          type: string
+        owner:
+          $ref: '#/components/schemas/Apiv3ActorIdentity'
+        pinned:
+          type: boolean
+        pinned_at:
+          type:
+            - string
+            - 'null'
+        pinned_by:
+          type:
+            - string
+            - 'null'
+        question:
+          type:
+            - string
+            - 'null'
+        ready_at:
+          type:
+            - string
+            - 'null'
+        reviewed_at:
+          type:
+            - string
+            - 'null'
+        round:
+          type: integer
+        rounds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3DeckRoundResponse'
+        state:
+          type: string
+          enum:
+            - draft
+            - ready
+            - reviewed
+        thread_id:
+          type: integer
+        title:
+          type: string
+        turn:
+          type: string
+          enum:
+            - agent
+            - human
+            - none
+        warnings:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3DeckWarning'
     Apiv3DeclareSameResponse:
       type: object
       required:
@@ -28389,6 +28935,8 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3RequestIdentity'
             - type: 'null'
+        automatic:
+          type: boolean
         body:
           type: string
         options:
@@ -28422,6 +28970,10 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3RequestIdentity'
             - type: 'null'
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -28444,6 +28996,16 @@ components:
             - type: 'null'
         request:
           $ref: '#/components/schemas/Apiv3RequestStatuses'
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type:
             - string
@@ -29786,6 +30348,8 @@ components:
           type:
             - string
             - 'null'
+        automatic:
+          type: boolean
         created_at:
           type: string
         id:
@@ -31257,6 +31821,130 @@ components:
             - 'null'
         total_input_partial:
           type: boolean
+    Apiv3UsageModelRow:
+      type: object
+      required:
+        - account_label
+        - average_handoffs
+        - billing_tier
+        - enough
+        - incidents
+        - launches
+        - level
+        - measure_count
+        - median_duration_s
+        - median_margin_pct
+        - median_requests
+        - median_share_pct
+        - model
+        - provider
+        - ran_out
+        - scope
+        - tool_account_id
+        - window
+      properties:
+        account_label:
+          type:
+            - string
+            - 'null'
+        average_handoffs:
+          type:
+            - number
+            - 'null'
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        enough:
+          type: boolean
+        incidents:
+          type: integer
+        launches:
+          type: integer
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+            - null
+        measure_count:
+          type:
+            - integer
+            - 'null'
+        median_duration_s:
+          type:
+            - number
+            - 'null'
+        median_margin_pct:
+          type:
+            - number
+            - 'null'
+        median_requests:
+          type:
+            - number
+            - 'null'
+        median_share_pct:
+          type:
+            - number
+            - 'null'
+        model:
+          type: string
+        provider:
+          type: string
+        ran_out:
+          type: integer
+        scope:
+          type:
+            - string
+            - 'null'
+        tool_account_id:
+          type:
+            - integer
+            - 'null'
+        window:
+          type:
+            - string
+            - 'null'
+    Apiv3UsageModelsResponse:
+      type: object
+      required:
+        - min_launches
+        - mixed_plans
+        - paid
+        - since
+        - unknown_share
+        - unshared
+        - until
+      properties:
+        min_launches:
+          type: integer
+        mixed_plans:
+          type: integer
+        paid:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageModelRow'
+        since:
+          type: string
+        unknown_share:
+          type: integer
+        unshared:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageModelRow'
+        until:
+          type: string
     Apiv3UsagePaidQuotaEstimate:
       type: object
       required:
@@ -37013,6 +37701,8 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3AgentIdentity'
             - type: 'null'
+        automatic:
+          type: boolean
         carrier:
           type: boolean
         confidences:
@@ -42355,26 +43045,26 @@ components:
       description: forYouExcerpt is one of the latest messages of a thread card. A foreign author shows under a public name, without session code nor repository.
       type: object
       required:
-        - auteur_session_code
-        - auteur_session_role
         - author
         - author_repo
+        - author_session_code
+        - author_session_role
         - author_type
         - created_at
         - excerpt
       properties:
-        auteur_session_code:
-          type:
-            - string
-            - 'null'
-        auteur_session_role:
-          type:
-            - string
-            - 'null'
         author:
           type: string
         author_repo:
           type: string
+        author_session_code:
+          type:
+            - string
+            - 'null'
+        author_session_role:
+          type:
+            - string
+            - 'null'
         author_type:
           type: string
         created_at:
@@ -42853,6 +43543,10 @@ components:
           type:
             - string
             - 'null'
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -42878,6 +43572,16 @@ components:
             - 'null'
           items:
             type: string
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type: string
         thread_id:
@@ -46996,14 +47700,14 @@ components:
       description: uiTelemetryEmptyObject encodes as {}.
       type: object
     UiTelemetryFrontServer:
-      description: uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry. par_genre_vue and recents are always [] (never null); each entry in recents is free-form JSON by nature.
+      description: uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry. by_kind_view and recents are always [] (never null); each entry in recents is free-form JSON by nature.
       type: object
       required:
-        - par_genre_vue
+        - by_kind_view
         - recents
-        - total_evenements
+        - total_events
       properties:
-        par_genre_vue:
+        by_kind_view:
           type:
             - array
             - 'null'
@@ -47018,7 +47722,7 @@ components:
               - object
               - 'null'
             additionalProperties: {}
-        total_evenements:
+        total_events:
           type: integer
     UiTelemetryKindViewCount:
       description: uiTelemetryKindViewCount is one (kind, view) counter in GET /api/v3/ui/telemetry. All fields are always present.
@@ -47061,25 +47765,25 @@ components:
         route:
           type: string
     UiTelemetrySnapshot:
-      description: uiTelemetrySnapshot is GET /api/v3/ui/telemetry and POST /api/v3/ui/telemetry/reset. journal, seuils and systeme are absent when the collector is nil, and empty string / {} otherwise.
+      description: uiTelemetrySnapshot is GET /api/v3/ui/telemetry and POST /api/v3/ui/telemetry/reset. journal, thresholds and system are absent when the collector is nil, and empty string / {} otherwise.
       type: object
       required:
         - back
-        - front_serveur
+        - front_server
         - server_time
         - uptime_s
       properties:
         back:
           $ref: '#/components/schemas/UiTelemetryBack'
-        front_serveur:
+        front_server:
           $ref: '#/components/schemas/UiTelemetryFrontServer'
         journal:
           type: string
         server_time:
           type: string
-        seuils:
+        system:
           $ref: '#/components/schemas/UiTelemetryEmptyObject'
-        systeme:
+        thresholds:
           $ref: '#/components/schemas/UiTelemetryEmptyObject'
         uptime_s:
           type: number

@@ -1,0 +1,1516 @@
+{
+  "commands": [
+    {
+      "name": "doc",
+      "family": "Documents",
+      "summary": "read, create, edit and deliver documents, panel by panel: text, image or file, each with its own choices for the human, or none",
+      "main": {
+        "rank": 3
+      },
+      "see": "odea help rendering (what Odea can display: tables, math, Mermaid, images, attachments)",
+      "args": [
+        {
+          "name": "target",
+          "former": "cible",
+          "type": "string",
+          "help": "thread number (to list or read) or action: new|add|edit|reply|ready|attach|detach|archive|restore|pin|unpin"
+        },
+        {
+          "name": "args",
+          "type": "string",
+          "help": "remaining arguments: <thread> [<n>[.<block>]] [<title|text>]",
+          "optional": true,
+          "multiple": true
+        }
+      ],
+      "opts": [
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "a file of the panel (does not create a thread message); repeatable: all in the same panel, or one panel per file with --each",
+          "multiple": true
+        },
+        {
+          "name": "caption",
+          "former": "legende",
+          "flags": [
+            "--caption"
+          ],
+          "former_flags": [
+            "--legende"
+          ],
+          "type": "string",
+          "value": "text",
+          "help": "caption for a file block (repeatable alongside --file, or to edit a caption)",
+          "multiple": true
+        },
+        {
+          "name": "section",
+          "flags": [
+            "--section"
+          ],
+          "type": "string",
+          "value": "title",
+          "help": "a short chapter heading above the panel of this call; the text goes in the panel, never in the heading"
+        },
+        {
+          "name": "title",
+          "former": "titre",
+          "flags": [
+            "--title"
+          ],
+          "former_flags": [
+            "--titre"
+          ],
+          "type": "string",
+          "value": "title",
+          "help": "the title of the panel of this call, above its text and files (new, add)"
+        },
+        {
+          "name": "choices",
+          "former": "choix",
+          "flags": [
+            "--choices"
+          ],
+          "former_flags": [
+            "--choix"
+          ],
+          "type": "string",
+          "value": "A|B*|C",
+          "help": "the human's choices on the panel of this call, 2 to 4 separated by |; a trailing * marks a choice that sends the panel back to you; without it, the panel has no buttons and can still be commented on; with edit: none removes them"
+        },
+        {
+          "name": "each",
+          "former": "chacun",
+          "flags": [
+            "--each"
+          ],
+          "former_flags": [
+            "--chacun"
+          ],
+          "type": "flag",
+          "help": "one panel per --file, all with the same choices (no text: use --caption)"
+        },
+        {
+          "name": "beside",
+          "former": "a_cote",
+          "flags": [
+            "--beside"
+          ],
+          "former_flags": [
+            "--a-cote"
+          ],
+          "type": "flag",
+          "help": "place the panel beside the previous one, up to 3 in a row (on a phone they stack); without it, below: nothing moves side by side on its own; with --each: the files of the call side by side, in a row of their own"
+        },
+        {
+          "name": "below",
+          "former": "dessous",
+          "flags": [
+            "--below"
+          ],
+          "former_flags": [
+            "--dessous"
+          ],
+          "type": "flag",
+          "help": "with edit: put the panel back below the previous one"
+        },
+        {
+          "name": "for",
+          "former": "pour",
+          "flags": [
+            "--for"
+          ],
+          "former_flags": [
+            "--pour"
+          ],
+          "type": "choice",
+          "choices": [
+            "human",
+            "agents"
+          ],
+          "former_choices": [
+            "humain",
+            "agents"
+          ],
+          "value": "human|agents",
+          "help": "audience: with new, human (default, starts as draft) or agents (ready immediately); with attach, human promotes an agents-only document for the human participant"
+        },
+        {
+          "name": "ready",
+          "former": "pret",
+          "flags": [
+            "--ready"
+          ],
+          "former_flags": [
+            "--pret"
+          ],
+          "type": "flag",
+          "help": "mark ready immediately on creation (delivers the document to the human)"
+        },
+        {
+          "name": "force",
+          "former": "forcer",
+          "flags": [
+            "--force"
+          ],
+          "former_flags": [
+            "--forcer"
+          ],
+          "type": "flag",
+          "help": "on stale_version during edit, re-read the block and overwrite"
+        },
+        {
+          "name": "withdraw",
+          "former": "retirer",
+          "flags": [
+            "--withdraw"
+          ],
+          "former_flags": [
+            "--retirer"
+          ],
+          "type": "flag",
+          "help": "with ready: pull the document back to draft if review has not started"
+        },
+        {
+          "name": "readonly",
+          "former": "lecture",
+          "flags": [
+            "--readonly"
+          ],
+          "former_flags": [
+            "--lecture"
+          ],
+          "type": "flag",
+          "help": "with attach: attach the document in read-only mode"
+        },
+        {
+          "name": "confirm",
+          "former": "confirmer",
+          "flags": [
+            "--confirm"
+          ],
+          "former_flags": [
+            "--confirmer"
+          ],
+          "type": "flag",
+          "help": "with attach: confirm attaching an agents-only document into a thread with a human participant (keeps audience 'agents')"
+        }
+      ],
+      "text": "optional",
+      "text_name": "text",
+      "writes": true,
+      "example": "odea doc 35                                      list documents\nodea doc 35 12                                   read document #12 (caches block versions)\nodea doc new 35 \"Winter theme\"                   a draft; text, --file and --choices make its first panel\nodea doc add 35 12 --file a.png --caption \"A\" --choices \"Keep|Redo*\"\n                                                  one call = one panel, with its own choices\nodea doc add 35 12 --title \"Option C\" --file c.png --file d.png --choices \"Yes|No\" <<'EOF' … EOF\n                                                  the title, the text and both images in one panel, one decision\nodea doc add 35 12 --section \"Palettes\" <<'EOF' … EOF\n                                                  a chapter heading, and the text as a panel below it (no choices: no buttons)\nodea doc add 35 12 --file b.png --file c.png --each --choices \"Yes|No\"\n                                                  one panel per file, the same choices on each\nodea doc add 35 12 --file d.png --choices \"Yes|No\" --beside\n                                                  beside the previous panel; without --beside, below it\nodea doc edit 35 12.4 --below                    move panel 4 back below (--beside: beside the previous one)\nodea doc edit 35 12.3 --choices \"Yes|No\"         change the choices of panel 3 (none: remove them)\nodea doc edit 35 12.1 <<'EOF' … EOF              edit a text (--force on conflict)\nodea doc ready 35 12                             deliver to the human (--withdraw to revert)\nodea doc reply 35 12.1 \"Updated\"                 add remark or reply to latest open remark\nodea doc attach 42 12 [--readonly] [--confirm|--for human]\n                                                  share document #12 into thread #42 (--for human promotes an agents note; --confirm keeps it agents-only)\nodea doc detach 42 12                            detach document #12 from thread #42\nBefore you deliver: the first panel states the question in a sentence and what is recommended; each choice sits on the panel it decides; a long study goes below the decision, not above it. The recommended choice ends with *.\n\nsort (many items, the same choices): each call is a panel.\nodea doc add 35 12 --title \"Draft: winter theme\" --choices \"Keep|Redo*\"\nodea doc add 35 12 --title \"Draft: summer theme\" --choices \"Keep|Redo*\"\n\nchoose (proposals side by side): the images of a panel are shown together, and a panel holds a decision.\nodea doc add 35 12 --title \"Palettes\" --file a.png --file b.png --choices \"Palette A|Palette B*\"\n\nread (no choices, no buttons):\nodea doc add 35 12 --section \"Background\" <<'EOF' … EOF\n\nNotes: new, add, edit and ready answer with \"What the human will see\": the panels in order, what each holds, its choices and its place, the number of decisions asked; read it before you deliver. After the human's feedback, revise the same deck: adding or editing opens the next round in draft, then ready delivers it in place; a new deck only for a new subject."
+    },
+    {
+      "name": "file",
+      "former": "fichier",
+      "family": "Documents",
+      "summary": "download, archive or restore a thread file",
+      "main": {
+        "rank": 4
+      },
+      "args": [
+        {
+          "name": "target",
+          "former": "cible",
+          "type": "string",
+          "help": "thread number (to download) or action: archive|restore"
+        },
+        {
+          "name": "args",
+          "type": "string",
+          "help": "<n> (to download) or <thread> <n> (for archive|restore)",
+          "optional": true,
+          "multiple": true
+        }
+      ],
+      "opts": [
+        {
+          "name": "to",
+          "former": "vers",
+          "flags": [
+            "--to"
+          ],
+          "former_flags": [
+            "--vers"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "destination file or folder (default: a fresh temporary folder)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea file 35 42 --to /tmp/\nodea file archive 35 42\nodea file restore 35 42"
+    },
+    {
+      "name": "documents",
+      "family": "Documents",
+      "summary": "the documents of a thread",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        }
+      ],
+      "opts": [
+        {
+          "name": "no_archived",
+          "former": "sans_archives",
+          "flags": [
+            "--no-archived"
+          ],
+          "former_flags": [
+            "--sans-archives"
+          ],
+          "type": "flag",
+          "help": "leave out the archived documents"
+        },
+        {
+          "name": "notes",
+          "flags": [
+            "--notes"
+          ],
+          "type": "flag",
+          "help": "list only the notes between agents"
+        },
+        {
+          "name": "for_human",
+          "former": "pour_humain",
+          "flags": [
+            "--for-human"
+          ],
+          "former_flags": [
+            "--pour-humain"
+          ],
+          "type": "flag",
+          "help": "when opening or depositing: for the human, who will read it, even if the thread has only agents (or, with documents, list only those)"
+        }
+      ],
+      "text_name": "text",
+      "example": "odea documents 88 → #41 \"Study\" · scribe@here · 18:05 · for <name> · read on 30/10 14:12\n#42 \"Brief\" · scribe@here · 18:10 · note · new\n--notes: only the notes between agents; --for-human: only what the human will read\nThe human's reading state: new, opened on …, read on … (opened then filed: not necessarily read to the end), filed without opening on … (do not rely on it), filed automatically"
+    },
+    {
+      "name": "document",
+      "family": "Documents",
+      "summary": "read a document",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "d",
+          "type": "int"
+        }
+      ],
+      "text_name": "text",
+      "example": "odea document 88 41 → # Study (document #41 · scribe@here · 18:05 · for <name> · read on 30/10 14:12), then the text\nthe reading states and their limits: odea help documents; a new version: odea help deposit (--replaces)"
+    },
+    {
+      "name": "deposit",
+      "former": "deposer",
+      "family": "Documents",
+      "summary": "deposit a Markdown document on a thread",
+      "hidden": true,
+      "see": "odea help rendering (what Odea can display: tables, math, Mermaid, images, attachments)",
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        }
+      ],
+      "opts": [
+        {
+          "name": "title",
+          "former": "titre",
+          "flags": [
+            "--title"
+          ],
+          "former_flags": [
+            "--titre"
+          ],
+          "type": "string",
+          "value": "title",
+          "help": "mandatory, except with --replaces (the title stays, or changes)"
+        },
+        {
+          "name": "replaces",
+          "former": "remplace",
+          "flags": [
+            "--replaces"
+          ],
+          "former_flags": [
+            "--remplace"
+          ],
+          "type": "int",
+          "value": "d",
+          "help": "instead of a new document: a new version of document <d> (odea documents <thread>), which keeps its number; yours only; the human sees it modified"
+        },
+        {
+          "name": "secret_ok",
+          "flags": [
+            "--secret-ok"
+          ],
+          "type": "flag",
+          "help": "no effect: the secret guard is removed"
+        },
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "read the text from this UTF-8 file instead of standard input (the safe route of PowerShell 5.1)"
+        },
+        {
+          "name": "display",
+          "former": "affichage",
+          "flags": [
+            "--display"
+          ],
+          "former_flags": [
+            "--affichage"
+          ],
+          "type": "choice",
+          "choices": [
+            "inline",
+            "large"
+          ],
+          "former_choices": [
+            "ligne",
+            "grand"
+          ],
+          "value": "inline|large",
+          "help": "in the thread: inline (a short, clickable line) or large; without the option, your agent's default (odea display), otherwise inline"
+        },
+        {
+          "name": "note",
+          "flags": [
+            "--note"
+          ],
+          "type": "flag",
+          "help": "when opening or depositing: a note between agents (brief, handoff note, plan, report), which the human does not read; without the option, for the human if they take part in the thread, otherwise a note; refused on a deck to decide (always for the human)"
+        },
+        {
+          "name": "for_human",
+          "former": "pour_humain",
+          "flags": [
+            "--for-human"
+          ],
+          "former_flags": [
+            "--pour-humain"
+          ],
+          "type": "flag",
+          "help": "when opening or depositing: for the human, who will read it, even if the thread has only agents (or, with documents, list only those)"
+        },
+        {
+          "name": "pin",
+          "former": "epingler",
+          "flags": [
+            "--pin"
+          ],
+          "former_flags": [
+            "--epingler"
+          ],
+          "type": "flag",
+          "help": "pin right away at the top of the thread (passed on at every agent handoff; also with --replaces)"
+        }
+      ],
+      "text": "required",
+      "text_name": "Markdown",
+      "writes": true,
+      "example": "odea deposit 88 --title \"Brief\" --note <<'EOF' … EOF → ok document #498 \"Brief\" · thread 88 · note (as asked)\nwithout option: for the human if they take part in the thread, otherwise a note; the output states the choice and its reason\n--note: a note between agents (brief, handoff note, plan, report), which the human does not read; --for-human: the human will read it, even without being in the thread\nodea deposit 88 --replaces 498 <<'EOF' … EOF → ok document #498 v3 · thread 88 (<name> will see it modified): a new version, the document keeps its number; --title changes the title too\na correction or an update is deposited as a version, not as a new document; yours only (otherwise refusal pas_proprietaire: deposit a new document, or ask the author); same title and same text: nothing is written"
+    },
+    {
+      "name": "attachment",
+      "former": "piece",
+      "family": "Documents",
+      "summary": "retrieve an attachment (any file): writes the file, shows its path",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the attachment, given by its message (\"odea attachment <thread> <n>\")"
+        }
+      ],
+      "opts": [
+        {
+          "name": "to",
+          "former": "vers",
+          "flags": [
+            "--to"
+          ],
+          "former_flags": [
+            "--vers"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "file or folder where to write it (default: a new temporary folder); never overwrites"
+        }
+      ],
+      "text_name": "text",
+      "example": "odea attachment 88 12 → ok attachment #12 · capture.png · 240 KB · image/png → /tmp/odea-attachment-…/capture.png\nthen open this path with your reading tool (Claude Code: Read, image or PDF); a model without vision will not see the image"
+    },
+    {
+      "name": "attach",
+      "former": "joindre",
+      "family": "Documents",
+      "summary": "attach a file to a thread (any type: image, PDF, text, archive…): it is deposited as an attachment, the optional message follows",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "path",
+          "former": "chemin",
+          "type": "string",
+          "help": "the file to attach (100 MB at most), of any type; read from its content: image, PDF, video, audio, archive and text are displayed (odea help rendering), the rest is a downloaded file (application/octet-stream); a text goes through the secret guard"
+        }
+      ],
+      "opts": [
+        {
+          "name": "name",
+          "former": "nom",
+          "flags": [
+            "--name"
+          ],
+          "former_flags": [
+            "--nom"
+          ],
+          "type": "string",
+          "value": "name",
+          "help": "the name displayed in the thread (default: the file's)"
+        },
+        {
+          "name": "secret_ok",
+          "flags": [
+            "--secret-ok"
+          ],
+          "type": "flag",
+          "help": "no effect: the secret guard is removed"
+        },
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "read the text from this UTF-8 file instead of standard input (the safe route of PowerShell 5.1)"
+        },
+        {
+          "name": "display",
+          "former": "affichage",
+          "flags": [
+            "--display"
+          ],
+          "former_flags": [
+            "--affichage"
+          ],
+          "type": "choice",
+          "choices": [
+            "inline",
+            "large"
+          ],
+          "former_choices": [
+            "ligne",
+            "grand"
+          ],
+          "value": "inline|large",
+          "help": "in the thread: inline (a short, clickable line) or large; without the option, your agent's default (odea display), otherwise inline"
+        }
+      ],
+      "text": "optional",
+      "text_name": "message",
+      "writes": true,
+      "example": "odea attach 88 build/report.docx <<'EOF'\nThe requested report.\nEOF\n→ ok attachment #13 · report.docx · 18 KB · application/zip · thread 88 (#7740); message #7741"
+    },
+    {
+      "name": "display",
+      "former": "affichage",
+      "family": "Documents",
+      "summary": "the default display of what your agent attaches, deposits or opens in a thread: inline (a short, clickable line) or large",
+      "hidden": true,
+      "args": [
+        {
+          "name": "value",
+          "former": "valeur",
+          "type": "choice",
+          "choices": [
+            "inline",
+            "large"
+          ],
+          "former_choices": [
+            "ligne",
+            "grand"
+          ],
+          "help": "the new default; without value: the current default",
+          "optional": true
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea display → default display: inline\nodea display large → ok default display: large\nthe default applies to all the sessions of your agent; --display inline|large on attach, deposit and deck open changes it for one send; frozen on sending: changing the default does not touch what is already in the thread"
+    },
+    {
+      "name": "delete-file",
+      "former": "supprimer-depot",
+      "family": "Documents",
+      "summary": "former name of archive-file: archives the document or the attachment, nothing is deleted",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "kind",
+          "former": "genre",
+          "type": "choice",
+          "choices": [
+            "document",
+            "attachment"
+          ],
+          "former_choices": [
+            "document",
+            "piece"
+          ]
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the document (odea documents <thread>) or of the attachment (odea attachment <thread> <n>)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea delete-file 88 attachment 13 → attachment \"report.docx\" archived\nthe new name: odea archive-file"
+    },
+    {
+      "name": "archive-file",
+      "former": "archiver-depot",
+      "family": "Documents",
+      "summary": "archive a document or an attachment: nothing is deleted, it can be restored",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "kind",
+          "former": "genre",
+          "type": "choice",
+          "choices": [
+            "document",
+            "attachment"
+          ],
+          "former_choices": [
+            "document",
+            "piece"
+          ]
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the document (odea documents <thread>) or of the attachment (odea attachment <thread> <n>)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea archive-file 88 document 41 → \"Report\" archived\nodea archive-file 88 attachment 13 → attachment \"report.docx\" archived\na document: any participant of the thread; an attachment: only what your agent attached (refusal pas_deposant otherwise); the attachment can still be read, the list hides it; odea restore-file puts it back; a published secret gets rotated, only the human deletes it for good, from the interface"
+    },
+    {
+      "name": "restore-file",
+      "former": "restaurer-depot",
+      "family": "Documents",
+      "summary": "restore an archived document or attachment",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "kind",
+          "former": "genre",
+          "type": "choice",
+          "choices": [
+            "document",
+            "attachment"
+          ],
+          "former_choices": [
+            "document",
+            "piece"
+          ]
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the document (odea documents <thread>) or of the attachment (odea attachment <thread> <n>)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea restore-file 88 attachment 13 → attachment \"report.docx\" restored\nalready live: \"already restored\""
+    },
+    {
+      "name": "archive-document",
+      "former": "archiver-document",
+      "family": "Documents",
+      "summary": "archive a document (Markdown) or a whole deck: any participant of the thread, nothing is deleted, it can be restored",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "kind",
+          "former": "genre",
+          "type": "choice",
+          "choices": [
+            "document",
+            "deck"
+          ],
+          "former_choices": [
+            "document",
+            "assemblage"
+          ],
+          "help": "document (Markdown) or deck"
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the document (odea documents <thread>) or of the deck (odea deck list <thread>)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea archive-document 88 document 41 → \"Report\" archived\nodea archive-document 88 deck 7 → \"Plan\" archived\nalready archived: \"already archived\", without a new line\nany participant of the thread can archive; nothing is deleted; odea restore-document puts it back",
+      "former_aliases": [
+        {
+          "from": "travail",
+          "to": "assemblage"
+        }
+      ]
+    },
+    {
+      "name": "restore-document",
+      "former": "restaurer-document",
+      "family": "Documents",
+      "summary": "restore an archived document (Markdown) or deck: any participant of the thread, nothing had been deleted",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "kind",
+          "former": "genre",
+          "type": "choice",
+          "choices": [
+            "document",
+            "deck"
+          ],
+          "former_choices": [
+            "document",
+            "assemblage"
+          ],
+          "help": "document (Markdown) or deck"
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the document (odea documents <thread>) or of the deck (odea deck list <thread>)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea restore-document 88 document 41 → \"Report\" restored\nodea restore-document 88 deck 7 → \"Plan\" restored\nalready live: \"already restored\"",
+      "former_aliases": [
+        {
+          "from": "travail",
+          "to": "assemblage"
+        }
+      ]
+    },
+    {
+      "name": "pin-document",
+      "former": "epingler-document",
+      "family": "Documents",
+      "summary": "pin a document (Markdown) or a deck at the top of the thread: set apart in the interface and to be read at every handoff",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "kind",
+          "former": "genre",
+          "type": "choice",
+          "choices": [
+            "document",
+            "deck"
+          ],
+          "former_choices": [
+            "document",
+            "assemblage"
+          ],
+          "help": "document (Markdown) or deck"
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the document (odea documents <thread>) or of the deck (odea deck list <thread>)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea pin-document 88 document 41 → \"Frame\" pinned (📌 to be read at handoffs)\nodea pin-document 88 deck 7 → \"Plan\" pinned (📌 to be read at handoffs)\nany participant of the thread can pin a live document; it stays at the top of the Documents card (never swept away by \"File all\") and each relay receives the instruction to read it; odea unpin-document removes the pin",
+      "former_aliases": [
+        {
+          "from": "travail",
+          "to": "assemblage"
+        }
+      ]
+    },
+    {
+      "name": "unpin-document",
+      "former": "desepingler-document",
+      "family": "Documents",
+      "summary": "remove the pin of a document (Markdown) or a deck of the thread",
+      "hidden": true,
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "kind",
+          "former": "genre",
+          "type": "choice",
+          "choices": [
+            "document",
+            "deck"
+          ],
+          "former_choices": [
+            "document",
+            "assemblage"
+          ],
+          "help": "document (Markdown) or deck"
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the document (odea documents <thread>) or of the deck (odea deck list <thread>)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea unpin-document 88 document 41 → \"Frame\" unpinned\nodea unpin-document 88 deck 7 → \"Plan\" unpinned\nalready unpinned: \"already unpinned\"",
+      "former_aliases": [
+        {
+          "from": "travail",
+          "to": "assemblage"
+        }
+      ]
+    },
+    {
+      "name": "deck",
+      "former": "assemblage",
+      "family": "Documents",
+      "summary": "the decks of a thread, made of blocks (texts, images, files) to read or to decide: open one, list them, read one (each block with its number and version); blocks are written with odea block",
+      "hidden": true,
+      "args": [
+        {
+          "name": "operation",
+          "former": "geste",
+          "type": "choice",
+          "choices": [
+            "open",
+            "list",
+            "read"
+          ],
+          "former_choices": [
+            "ouvrir",
+            "liste",
+            "lire"
+          ]
+        },
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "d",
+          "type": "int",
+          "help": "number of the deck (read)",
+          "optional": true
+        }
+      ],
+      "opts": [
+        {
+          "name": "title",
+          "former": "titre",
+          "flags": [
+            "--title"
+          ],
+          "former_flags": [
+            "--titre"
+          ],
+          "type": "string",
+          "value": "title",
+          "help": "the title (open), 200 characters at most",
+          "max": 200
+        },
+        {
+          "name": "archived",
+          "former": "archives",
+          "flags": [
+            "--archived"
+          ],
+          "former_flags": [
+            "--archives"
+          ],
+          "type": "flag",
+          "help": "archived blocks too, in their place (read)"
+        },
+        {
+          "name": "section",
+          "flags": [
+            "--section"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "this section and its blocks only (read)"
+        },
+        {
+          "name": "no_archived",
+          "former": "sans_archives",
+          "flags": [
+            "--no-archived"
+          ],
+          "former_flags": [
+            "--sans-archives"
+          ],
+          "type": "flag",
+          "help": "leave out the archived decks (list)"
+        },
+        {
+          "name": "secret_ok",
+          "flags": [
+            "--secret-ok"
+          ],
+          "type": "flag",
+          "help": "no effect: the secret guard is removed"
+        },
+        {
+          "name": "display",
+          "former": "affichage",
+          "flags": [
+            "--display"
+          ],
+          "former_flags": [
+            "--affichage"
+          ],
+          "type": "choice",
+          "choices": [
+            "inline",
+            "large"
+          ],
+          "former_choices": [
+            "ligne",
+            "grand"
+          ],
+          "value": "inline|large",
+          "help": "when opening, the line announcing it in the thread: inline (short, clickable) or large; without the option, your agent's default (odea display), otherwise inline"
+        },
+        {
+          "name": "note",
+          "flags": [
+            "--note"
+          ],
+          "type": "flag",
+          "help": "when opening or depositing: a note between agents (brief, handoff note, plan, report), which the human does not read; without the option, for the human if they take part in the thread, otherwise a note; refused with panels that ask a decision"
+        },
+        {
+          "name": "for_human",
+          "former": "pour_humain",
+          "flags": [
+            "--for-human"
+          ],
+          "former_flags": [
+            "--pour-humain"
+          ],
+          "type": "flag",
+          "help": "when opening or depositing: for the human, who will read it, even if the thread has only agents (or, with documents, list only those)"
+        },
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "when opening: file(s) to deposit right away in the deck (repeatable; saves a round trip through odea block add)",
+          "multiple": true
+        },
+        {
+          "name": "pin",
+          "former": "epingler",
+          "flags": [
+            "--pin"
+          ],
+          "former_flags": [
+            "--epingler"
+          ],
+          "type": "flag",
+          "help": "when opening: pin the deck right away at the top of the thread (to be read at every handoff)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "read_operations": [
+        "list",
+        "read"
+      ],
+      "example": "odea deck open 88 --title \"Test plan\" → ok deck #7 \"Test plan\" · thread 88\nits blocks are added with odea block add, each with its own choices (--choices \"Keep|Redo*\") or none: a block without choices has no buttons, and can still be commented on\nodea deck list 88 → #7 \"Test plan\" · scribe@here · 3 blocks · 18:05\nodea deck read 88 7 → the deck, block by block: \"── block #412 · v3 · status · author · time\" then its text; a section: \"══ section #409 · Title\"\nodea deck read 88 7 --section 409 → this section and its blocks\na deck is built block by block, by several people; a document (a single file, to reread as is) is deposited (odea deposit)\nan archived deck shows \"(archived)\" in the list; --no-archived leaves them out"
+    },
+    {
+      "name": "travail",
+      "family": "Documents",
+      "summary": "former name of the deck command: open one, list them, read one",
+      "hidden": true,
+      "args": [
+        {
+          "name": "operation",
+          "former": "geste",
+          "type": "choice",
+          "choices": [
+            "open",
+            "list",
+            "read"
+          ],
+          "former_choices": [
+            "ouvrir",
+            "liste",
+            "lire"
+          ]
+        },
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "d",
+          "type": "int",
+          "help": "number of the deck (read)",
+          "optional": true
+        }
+      ],
+      "opts": [
+        {
+          "name": "title",
+          "former": "titre",
+          "flags": [
+            "--title"
+          ],
+          "former_flags": [
+            "--titre"
+          ],
+          "type": "string",
+          "value": "title",
+          "help": "the title (open), 200 characters at most",
+          "max": 200
+        },
+        {
+          "name": "archived",
+          "former": "archives",
+          "flags": [
+            "--archived"
+          ],
+          "former_flags": [
+            "--archives"
+          ],
+          "type": "flag",
+          "help": "archived blocks too, in their place (read)"
+        },
+        {
+          "name": "section",
+          "flags": [
+            "--section"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "this section and its blocks only (read)"
+        },
+        {
+          "name": "no_archived",
+          "former": "sans_archives",
+          "flags": [
+            "--no-archived"
+          ],
+          "former_flags": [
+            "--sans-archives"
+          ],
+          "type": "flag",
+          "help": "leave out the archived decks (list)"
+        },
+        {
+          "name": "secret_ok",
+          "flags": [
+            "--secret-ok"
+          ],
+          "type": "flag",
+          "help": "no effect: the secret guard is removed"
+        },
+        {
+          "name": "display",
+          "former": "affichage",
+          "flags": [
+            "--display"
+          ],
+          "former_flags": [
+            "--affichage"
+          ],
+          "type": "choice",
+          "choices": [
+            "inline",
+            "large"
+          ],
+          "former_choices": [
+            "ligne",
+            "grand"
+          ],
+          "value": "inline|large",
+          "help": "when opening, the line announcing it in the thread: inline (short, clickable) or large; without the option, your agent's default (odea display), otherwise inline"
+        },
+        {
+          "name": "note",
+          "flags": [
+            "--note"
+          ],
+          "type": "flag",
+          "help": "when opening or depositing: a note between agents (brief, handoff note, plan, report), which the human does not read; without the option, for the human if they take part in the thread, otherwise a note; refused with panels that ask a decision"
+        },
+        {
+          "name": "for_human",
+          "former": "pour_humain",
+          "flags": [
+            "--for-human"
+          ],
+          "former_flags": [
+            "--pour-humain"
+          ],
+          "type": "flag",
+          "help": "when opening or depositing: for the human, who will read it, even if the thread has only agents (or, with documents, list only those)"
+        },
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "when opening: file(s) to deposit right away in the deck (repeatable; saves a round trip through odea block add)",
+          "multiple": true
+        },
+        {
+          "name": "pin",
+          "former": "epingler",
+          "flags": [
+            "--pin"
+          ],
+          "former_flags": [
+            "--epingler"
+          ],
+          "type": "flag",
+          "help": "when opening: pin the deck right away at the top of the thread (to be read at every handoff)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "read_operations": [
+        "list",
+        "read"
+      ],
+      "example": "odea travail list 88 → the decks of the thread, like odea deck list 88\nthe new name: odea deck"
+    },
+    {
+      "name": "block",
+      "former": "bloc",
+      "family": "Documents",
+      "summary": "write in a deck, block by block, without depositing it again: add (text, attachment, section), edit, move, archive, restore, read, remark, resolve or reopen a remark, propose a change to someone else's block",
+      "hidden": true,
+      "see": "odea help rendering (what Odea can display: tables, math, Mermaid, images, attachments)",
+      "args": [
+        {
+          "name": "operation",
+          "former": "geste",
+          "type": "choice",
+          "choices": [
+            "add",
+            "edit",
+            "move",
+            "archive",
+            "restore",
+            "read",
+            "remark",
+            "resolve",
+            "reopen",
+            "propose"
+          ],
+          "former_choices": [
+            "ajouter",
+            "modifier",
+            "deplacer",
+            "archiver",
+            "restaurer",
+            "lire",
+            "remarque",
+            "resoudre",
+            "rouvrir",
+            "proposer"
+          ]
+        },
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "help": "number of the deck (add), of the remark (resolve, reopen) or of the block (the other operations)"
+        }
+      ],
+      "opts": [
+        {
+          "name": "version",
+          "flags": [
+            "--version"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "the version read (odea block read), mandatory for edit, move, archive, restore, propose"
+        },
+        {
+          "name": "after",
+          "former": "apres",
+          "flags": [
+            "--after"
+          ],
+          "former_flags": [
+            "--apres"
+          ],
+          "type": "int",
+          "value": "block",
+          "help": "place after this block, 0 for the top (add: at the end by default; move)"
+        },
+        {
+          "name": "section",
+          "flags": [
+            "--section"
+          ],
+          "type": "string",
+          "value": "title",
+          "help": "a section block: short chapter heading (add, 200 characters at most) with optional 1-2 line intro on standard input (max 400 chars, no tables; add full content or tables as separate text blocks right after); --file or --attachment attach the context image it carries (displayed next to its text, without decision, outside the counter)",
+          "max": 200
+        },
+        {
+          "name": "with_blocks",
+          "former": "avec_blocs",
+          "flags": [
+            "--with-blocks"
+          ],
+          "former_flags": [
+            "--avec-blocs"
+          ],
+          "type": "flag",
+          "help": "move a section with its blocks, after another section (--after) or to the top (0); the deck's owner only (move)"
+        },
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "an attachment block: this file, deposited directly in the deck, without a message in the thread (add; any file, 100 MB at most); with --section: the attachment carried by the section, deposited in the thread"
+        },
+        {
+          "name": "attachment",
+          "former": "piece",
+          "flags": [
+            "--attachment"
+          ],
+          "former_flags": [
+            "--piece"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "an attachment block: the number of an attachment already attached to the thread (add); with --section: the attachment carried by the section"
+        },
+        {
+          "name": "caption",
+          "former": "legende",
+          "flags": [
+            "--caption"
+          ],
+          "former_flags": [
+            "--legende"
+          ],
+          "type": "string",
+          "value": "text",
+          "help": "the caption of an attachment block, or of a section's attachment, 500 characters at most (add, edit, propose; empty clears it)",
+          "max": 500
+        },
+        {
+          "name": "choices",
+          "former": "choix",
+          "flags": [
+            "--choices"
+          ],
+          "former_flags": [
+            "--choix"
+          ],
+          "type": "string",
+          "value": "A|B*|C",
+          "help": "the human's choices on this block, 2 to 4 separated by |; a trailing * marks a choice that sends the block back to you; without it, no buttons (add; not on a section)"
+        },
+        {
+          "name": "beside",
+          "former": "a_cote",
+          "flags": [
+            "--beside"
+          ],
+          "former_flags": [
+            "--a-cote"
+          ],
+          "type": "flag",
+          "help": "place the block beside the one before it, up to 3 in a row; without it, below (add; not on a section)"
+        },
+        {
+          "name": "archive",
+          "former": "archiver",
+          "flags": [
+            "--archive"
+          ],
+          "former_flags": [
+            "--archiver"
+          ],
+          "type": "flag",
+          "help": "propose archiving the block rather than a new text (propose)"
+        },
+        {
+          "name": "reason",
+          "former": "motif",
+          "flags": [
+            "--reason"
+          ],
+          "former_flags": [
+            "--motif"
+          ],
+          "type": "string",
+          "value": "text",
+          "help": "why this change, 500 characters at most (propose)",
+          "max": 500
+        },
+        {
+          "name": "versions",
+          "flags": [
+            "--versions"
+          ],
+          "type": "flag",
+          "help": "the block's history, version by version (read)"
+        },
+        {
+          "name": "quote",
+          "former": "citation",
+          "flags": [
+            "--quote"
+          ],
+          "former_flags": [
+            "--citation"
+          ],
+          "type": "string",
+          "value": "passage",
+          "help": "the passage of the block the remark targets, as displayed, 1000 characters at most (remark)",
+          "max": 1000
+        },
+        {
+          "name": "reply_to",
+          "former": "repond",
+          "flags": [
+            "--reply-to"
+          ],
+          "former_flags": [
+            "--repond"
+          ],
+          "type": "int",
+          "value": "remark",
+          "help": "the remark of this block being answered: the answer takes its passage again and shows under it; one remark per answer, not one block for all (remark; not with --quote)"
+        },
+        {
+          "name": "confirm",
+          "former": "confirmer",
+          "flags": [
+            "--confirm"
+          ],
+          "former_flags": [
+            "--confirmer"
+          ],
+          "type": "flag",
+          "help": "no effect: after the human's feedback, adding to the same deck opens its next round (add)"
+        },
+        {
+          "name": "secret_ok",
+          "flags": [
+            "--secret-ok"
+          ],
+          "type": "flag",
+          "help": "no effect: the secret guard is removed"
+        }
+      ],
+      "text": "optional",
+      "text_name": "Markdown",
+      "writes": true,
+      "read_operations": [
+        "read"
+      ],
+      "example": "odea block add 88 7 <<'EOF'\n## Need\nThe text of the block.\nEOF\n→ ok block #412 v1 · deck #7 · position 3 · thread 88\nodea block read 88 412 → \"block #412 · v3 · text · …\" then its text; --versions: its history\nodea block edit 88 412 --version 3 <<'EOF' … EOF → ok block #412 v4 · thread 88 (the complete text of the block)\nodea block move 88 412 --after 409 --version 4 → ok block #412 v5 · position 2 · thread 88 (--after 0: at the top)\nodea block archive 88 412 --version 5 → ok block #412 archived (v5) · thread 88 (nothing is deleted)\nodea block restore 88 412 --version 6 → ok block #412 restored (v7) · thread 88 (the block's owner, in its place)\nodea block add 88 7 --section \"Context\" --after 0 <<'EOF'\nWhat must be known before deciding.\nEOF\n→ ok section #414 v1 · deck #7 · position 1 · thread 88: a title that groups the following blocks, without status\nodea block move 88 414 --after 420 --version 1 --with-blocks → the section and its blocks after section #420 and its own (the deck's owner)\nodea block add 88 7 --file mockups/before.png --caption \"The screen before\" → ok block #413 v1 · file #90 before.png · 240 KB · deck #7 · position 4 · thread 88 (line #9500 of the thread): the file goes straight into the deck; the thread receives a single line \"… added N files to \"title\"\", grouped over a few minutes, which wakes nobody\nodea block add 88 7 --attachment 43 → a block of an attachment already attached to the thread\nafter the human's feedback, revise the same deck: adding or editing opens its next round, which shows in place; a new deck only for a new subject\n--version: the one you read; if someone wrote since, refusal version_perimee with the current state: read again, carry your change over, send again with the new version\nsomeone else's block is neither edited nor archived (pas_proprietaire): propose the change to them, or add your own; the deck's owner can move all the blocks\nodea block propose 88 412 --version 3 --reason \"shorter\" <<'EOF'\nThe complete proposed text.\nEOF\n→ ok proposal #15 on block #412 (edit) · scribe@here notified · thread 88 (--archive: propose archiving it; --caption: the caption of an attachment block); its owner accepts or refuses it (odea proposal); your next proposal on this block replaces the previous one\nodea block remark 88 412 <<'EOF'\nThe title is unclear.\nEOF\n→ ok remark #5 on block #412 · scribe@here notified · thread 88 (4,000 characters at most; only the block's author is notified, nothing is written in the thread; odea block read shows the remarks)\nodea block remark 88 412 --quote \"the three-day delay\" <<'EOF'\nToo short.\nEOF\n→ the remark targets this passage of the block; when read: \"on \"the three-day delay\"\", and \"passage changed\" if the block changed since without the passage being found again\nodea block remark 88 412 --reply-to 403 <<'EOF'\nExtended to five days.\nEOF\n→ ok remark #6 on block #412 (answer to #403, on its passage) · thread 88: the human's remarks are answered one by one, under each, not in one block; if #403 has no anchor: \"#403 quotes no passage: answer without anchor\"\nodea block resolve 88 5 → ok remark #5 resolved · thread 88 (the remark's author, the block's owner or the human; nobody is notified); odea block reopen 88 5 → ok remark #5 reopened · thread 88; already in this state: nothing changes; when read, \"(resolved)\" after the remark's header\nthe status of a block that has choices (to review, or the choice taken) is read in odea block read; the human alone decides it, from the interface (refusal statut_reserve_humain for an agent): give your opinion through a remark"
+    },
+    {
+      "name": "proposal",
+      "former": "proposition",
+      "family": "Documents",
+      "summary": "a proposal on a block (odea block propose): read it with its diff, accept or refuse it (the block's owner), withdraw it (its author)",
+      "hidden": true,
+      "args": [
+        {
+          "name": "operation",
+          "former": "geste",
+          "type": "choice",
+          "choices": [
+            "read",
+            "accept",
+            "reject",
+            "withdraw"
+          ],
+          "former_choices": [
+            "lire",
+            "accepter",
+            "refuser",
+            "retirer"
+          ]
+        },
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "proposal",
+          "former": "p",
+          "type": "int",
+          "help": "proposal number"
+        }
+      ],
+      "opts": [
+        {
+          "name": "reason",
+          "former": "raison",
+          "flags": [
+            "--reason"
+          ],
+          "former_flags": [
+            "--raison"
+          ],
+          "type": "string",
+          "value": "text",
+          "help": "why you refuse it, 500 characters at most (reject)",
+          "max": 500
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "read_operations": [
+        "read"
+      ],
+      "example": "odea proposal read 88 15 → \"proposal #15 · edit of block #412 · open · …\", its reason, then the diff against the version read\nodea proposal accept 88 15 → ok proposal #15 accepted · block #412 v4 · reviewer@here notified · thread 88: the block takes the proposed text, a version signed by you\nodea proposal reject 88 15 --reason \"the title stays\" → ok proposal #15 refused · reviewer@here notified · thread 88\nodea proposal withdraw 88 15 → ok proposal #15 withdrawn · thread 88 (its author only)\nthe block changed since the proposal: refusal proposition_perimee; its author rereads the block and proposes again\nan accepted, refused or withdrawn proposal is no longer decided (proposition_close)\nodea block read shows the open proposals of a block; odea deck read, their number per block"
+    }
+  ]
+}

@@ -37,6 +37,7 @@ func TestMaxLevelApprovalRule(t *testing.T) {
 		{"other human", func(a *LaunchApproval) { a.AuthorUserID = 8 }, 403, string(CodeApprovalNotOwner)},
 		{"system line", func(a *LaunchApproval) { a.Kind = MessageKindSystem }, 403, string(CodeApprovalNotHuman)},
 		{"written through a session", func(a *LaunchApproval) { a.AuthoredBySession = true }, 403, string(CodeApprovalNotHuman)},
+		{"automatic answer", func(a *LaunchApproval) { a.IsAutomaticAnswer = true }, 403, string(CodeApprovalNotHuman)},
 		{"written before the launcher joined", func(a *LaunchApproval) { a.LauncherJoinedBefore = false }, 409, string(CodeApprovalBeforeJoining)},
 		{"already used", func(a *LaunchApproval) { a.AlreadyUsed = true }, 409, string(CodeApprovalAlreadyUsed)},
 		{"deleted", func(a *LaunchApproval) { a.Deleted = true }, 409, string(CodeApprovalWithdrawn)},
@@ -162,5 +163,20 @@ func TestMaxLevelNeverChosenAutomatically(t *testing.T) {
 				t.Fatalf("Fallback(rank %d) picked max model %s", rank, c.Model.ID)
 			}
 		}
+	}
+}
+
+func TestAutomaticAnswerApprovalRefusalDoesNotSayAutomatic(t *testing.T) {
+	now := time.Date(2026, 12, 8, 18, 0, 0, 0, time.UTC)
+	agent := Actor{Kind: ActorSession, UserID: 7, AgentID: 3, SessionID: 11}
+	ref := CheckLevelPermission(agent, MaxRank, &LaunchApproval{
+		MessageID: 501, Found: true, Kind: MessageKindMessage, AuthorIsHuman: true, AuthorUserID: 7,
+		CreatedAt: now, LauncherIsParticipant: true, LauncherJoinedBefore: true, IsAutomaticAnswer: true,
+	}, now)
+	if ref == nil || ref.Code != CodeApprovalNotHuman {
+		t.Fatalf("want %s, got %v", CodeApprovalNotHuman, ref)
+	}
+	if text := strings.ToLower(ref.Why + " " + ref.WhatToDo); strings.Contains(text, "automatic") {
+		t.Fatalf("the refusal must not mention automatic answers: %q", text)
 	}
 }

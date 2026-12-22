@@ -54,7 +54,7 @@ function doNow() { return Date.now() + offset; }
  * the thread; returns the response, or the last one read.
  */
 /**
- * `opts`: the options of `api` (`{delaiMs}`, the timeout of a poll), carried by the reread
+ * `opts`: the options of `api` (`{delayMs}`, the timeout of a poll), carried by the reread
  * of Sessions at each tick.
  */
 export function readActivity(opts) {
@@ -105,7 +105,7 @@ export function followRevisionActivity(rev) {
   if (revLast === null) { revLast = rev; return; }
   if (rev !== revLast) {
     revLast = rev;
-    readActivity({ delaiMs: 5000 });
+    readActivity({ delayMs: 5000 });
   }
 }
 

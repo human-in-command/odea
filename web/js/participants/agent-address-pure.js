@@ -78,7 +78,7 @@
  * @property {OfferAccount[]} [accounts]
  */
 
-import { OUTILS, providerName, toolDisplayName } from '../core/outils.js';
+import { TOOLS, providerName, toolDisplayName } from '../core/tools.js';
 import { briefLabel } from './model-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './agent-name-pure.js';
 
@@ -134,8 +134,8 @@ function resolveSubscriptionLabel(s, toolKey, rawModel) {
   if (prov) return providerName(prov);
   if (!toolKey || MULTI_ACCOUNT_TOOLS.has(toolKey)) return '';
   if (/^glm/i.test(rawModel)) return providerName('zai');
-  const meta = Object.hasOwn(OUTILS, toolKey) ? OUTILS[toolKey] : null;
-  if (meta && meta.fournisseur) return providerName(meta.fournisseur);
+  const meta = Object.hasOwn(TOOLS, toolKey) ? TOOLS[toolKey] : null;
+  if (meta && meta.provider) return providerName(meta.provider);
   return '';
 }
 

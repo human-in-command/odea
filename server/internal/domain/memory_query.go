@@ -44,6 +44,10 @@ const (
 	// MemorySearchMaxWordRunes caps one word; a longer word is cut and kept
 	// as a prefix.
 	MemorySearchMaxWordRunes = 64
+	// MemorySearchMaxLiteralWords caps the words of a path or an identifier,
+	// and MemorySearchMaxLiteralRunes the length kept as it was typed.
+	MemorySearchMaxLiteralWords = 32
+	MemorySearchMaxLiteralRunes = 512
 	// MemorySearchLimitDefault and MemorySearchLimitMax bound a result page.
 	MemorySearchLimitDefault = 10
 	MemorySearchLimitMax     = 20
@@ -59,12 +63,20 @@ type MemorySearchInput struct {
 	Limit    int
 }
 
-// MemorySearchTerm is one required term: a single word, matched as a prefix
-// when Prefix is set and exactly otherwise, or a phrase of several words
-// matched exactly and in order. A word holds only letters, digits and marks.
+// memorySearchJoiners are the marks that tie words into one path, file name,
+// address or dated identifier. The text index keeps such a group whole, so its
+// words alone would not find it.
+const memorySearchJoiners = "./@-"
+
+// MemorySearchTerm is one required term: a single word, or several words
+// matched in order. With Prefix, the last word also finds the longer words it
+// starts. A word holds only letters, digits and marks. Literal, when set, is
+// the group as it was typed (a path, a file name): the term is found by its
+// words or by its literal. A literal is text to compare, never query syntax.
 type MemorySearchTerm struct {
-	Words  []string
-	Prefix bool
+	Words   []string
+	Prefix  bool
+	Literal string
 }
 
 // MemoryCursor marks the last result of a page: the next page starts strictly
@@ -152,39 +164,93 @@ func clampMemorySearchLimit(limit int) int {
 }
 
 // parseMemorySearchTerms splits text into required terms. Text between double
-// quotes is a phrase; every other word is a term of its own. Anything that is
-// not a letter, a digit or a mark separates words and is dropped. Duplicate
-// terms are kept once. tooMany reports a query over MemorySearchMaxTerms.
+// quotes is a phrase; words tied by a joiner are one term, kept as typed too;
+// every other word is a term of its own. Anything else separates words and is
+// dropped. Duplicate terms are kept once. tooMany reports a query over
+// MemorySearchMaxTerms, or a term with too many words.
 func parseMemorySearchTerms(text string) (terms []MemorySearchTerm, tooMany bool) {
 	seen := make(map[string]bool)
-	add := func(t MemorySearchTerm) {
-		if len(t.Words) == 0 {
-			return
-		}
-		key := strings.Join(t.Words, " ") + "|" + strconv.FormatBool(t.Prefix)
-		if seen[key] {
-			return
-		}
-		seen[key] = true
-		terms = append(terms, t)
-	}
 	for i, chunk := range splitMemorySearchQuotes(text) {
-		words := memorySearchWords(chunk)
-		if i%2 == 1 {
-			if len(words) > MemorySearchMaxTerms {
+		found := []MemorySearchTerm{memorySearchPhrase(chunk)}
+		if i%2 == 0 {
+			found = memorySearchFreeTerms(chunk)
+		}
+		for _, t := range found {
+			if len(t.Words) == 0 {
+				continue
+			}
+			if t.tooLong() {
 				return nil, true
 			}
-			add(memorySearchPhrase(words))
-			continue
-		}
-		for _, w := range words {
-			add(memorySearchWord(w))
+			key := strings.Join(t.Words, " ") + "|" + strconv.FormatBool(t.Prefix) + "|" + t.Literal
+			if !seen[key] {
+				seen[key] = true
+				terms = append(terms, t)
+			}
 		}
 	}
 	if len(terms) > MemorySearchMaxTerms {
 		return nil, true
 	}
 	return terms, false
+}
+
+// tooLong reports a term with more words than its kind allows.
+func (t MemorySearchTerm) tooLong() bool {
+	if t.Literal != "" {
+		return len(t.Words) > MemorySearchMaxLiteralWords
+	}
+	return len(t.Words) > MemorySearchMaxTerms
+}
+
+// memorySearchFreeTerms makes the terms of an unquoted text.
+func memorySearchFreeTerms(text string) []MemorySearchTerm {
+	terms := []MemorySearchTerm{}
+	for _, group := range strings.Fields(text) {
+		words := memorySearchWords(group)
+		literal := memorySearchLiteral(trimMemorySearchGroup(group))
+		if literal == "" {
+			for _, w := range words {
+				terms = append(terms, memorySearchWord(w))
+			}
+			continue
+		}
+		if len(words) == 0 {
+			continue
+		}
+		t := memorySearchExactTerm(words)
+		t.Prefix = memorySearchWord(words[len(words)-1]).Prefix
+		t.Literal = literal
+		terms = append(terms, t)
+	}
+	return terms
+}
+
+// trimMemorySearchGroup drops the punctuation around a group: a path keeps the
+// slash, dot or tilde it starts with, and loses the full stop that ends the
+// sentence.
+func trimMemorySearchGroup(group string) string {
+	inWord := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) }
+	group = strings.TrimRightFunc(group, func(r rune) bool { return !inWord(r) && r != '/' })
+	return strings.TrimLeftFunc(group, func(r rune) bool { return !inWord(r) && r != '/' && r != '.' && r != '~' })
+}
+
+// memorySearchLiteral returns text as it can be compared, or an empty string
+// when no joiner ties its words or when it is too long.
+func memorySearchLiteral(text string) string {
+	if !strings.ContainsAny(text, memorySearchJoiners) {
+		return ""
+	}
+	text = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(text, " ")))
+	if utf8.RuneCountInString(text) > MemorySearchMaxLiteralRunes {
+		return ""
+	}
+	return text
 }
 
 // splitMemorySearchQuotes cuts text at each quote mark: odd chunks are
@@ -229,8 +295,15 @@ func memorySearchWord(w string) MemorySearchTerm {
 	}
 }
 
-// memorySearchPhrase makes quoted words an exact term.
-func memorySearchPhrase(words []string) MemorySearchTerm {
+// memorySearchPhrase makes quoted text an exact term.
+func memorySearchPhrase(text string) MemorySearchTerm {
+	t := memorySearchExactTerm(memorySearchWords(text))
+	t.Literal = memorySearchLiteral(text)
+	return t
+}
+
+// memorySearchExactTerm makes words one term, matched exactly and in order.
+func memorySearchExactTerm(words []string) MemorySearchTerm {
 	out := make([]string, 0, len(words))
 	for _, w := range words {
 		cut, _ := cutMemorySearchWord(w)

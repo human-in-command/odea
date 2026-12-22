@@ -169,7 +169,7 @@ export function createDeckDialogs({
       };
       let withIt = section && count > 0;
       const withChoice = section && count > 0 ? h('fieldset', { class: 'trv-fen-r' }, h('legend', { text: tp('te.what_moves') }),
-        ...[[true, tn('te.sec_with_blocks', count)], [false, tp('te.title_only')]].map(([v, lib]) => {
+        ...(/** @type {[boolean, string][]} */ ([[true, tn('te.sec_with_blocks', count)], [false, tp('te.title_only')]])).map(([v, lib]) => {
           const r = h('input', { type: 'radio', name: `trv-avec${docId}`, value: String(v), checked: v === withIt });
           r.addEventListener('change', () => { if (r.checked) { withIt = v; fill(withIt); } });
           return h('label', {}, r, h('span', { text: lib }));

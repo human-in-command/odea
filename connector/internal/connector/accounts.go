@@ -15,10 +15,12 @@ import (
 
 // AccountQuotaWindow is a measured quota window in an AccountItem payload.
 type AccountQuotaWindow struct {
-	Scope       string  `json:"scope"`
-	Window      string  `json:"window"`
-	Utilization float64 `json:"utilization"`
-	ResetsAt    *string `json:"resets_at"`
+	Scope  string `json:"scope"`
+	Window string `json:"window"`
+	// Utilization: null when the share used is unknown.
+	Utilization *float64 `json:"utilization"`
+	ResetsAt    *string  `json:"resets_at"`
+	StartsAt    *string  `json:"starts_at,omitempty"`
 }
 
 // AccountMissingCodes carries normalized error codes for missing account capabilities.
@@ -208,22 +210,32 @@ func populateAccountItemQuotas(c *Connector, x machineAccount, key string, state
 	default:
 		fen := make([]AccountQuotaWindow, 0, len(readRes.Windows))
 		for _, f := range readRes.Windows {
-			fen = append(fen, AccountQuotaWindow{
-				Scope:       f.Scope,
-				Window:      f.Window,
-				Utilization: f.Utilization,
-				ResetsAt:    textOrNonePtr(f.ResetAt),
-			})
+			fen = append(fen, accountQuotaWindow(f))
 		}
 		item.Quotas = fen
 		item.Plan = textOrNonePtr(readRes.Plan)
-		if tier := resolveBillingTier(x.c, readRes.Plan); tier != "" {
+		if tier := readingBillingTier(x.c, readRes); tier != "" {
 			item.BillingTier = tier
 		}
 		if readRes.Reliability != "" {
 			item.Reliability = readRes.Reliability
 		}
 	}
+}
+
+// accountQuotaWindow (pure): the wire form of a window; an unknown share is
+// sent as null, never as 0.
+func accountQuotaWindow(f contract.Window) AccountQuotaWindow {
+	out := AccountQuotaWindow{
+		Scope:    f.Scope,
+		Window:   f.Window,
+		ResetsAt: textOrNonePtr(f.ResetAt),
+		StartsAt: textOrNonePtr(f.StartsAt),
+	}
+	if !f.ShareUnknown {
+		out.Utilization = &f.Utilization
+	}
+	return out
 }
 
 func isFreePlan(plan string) bool {
@@ -233,6 +245,15 @@ func isFreePlan(plan string) bool {
 	default:
 		return false
 	}
+}
+
+// readingBillingTier (pure): the billing tier a quota reading gives the account;
+// a plan name only shown does not class it.
+func readingBillingTier(acc contract.LocalAccount, q *contract.Quotas) string {
+	if q.PlanNameOnly {
+		return resolveBillingTier(acc, "")
+	}
+	return resolveBillingTier(acc, q.Plan)
 }
 
 // resolveBillingTier determines the wire billing_tier ("local", "free", "paid")

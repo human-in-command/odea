@@ -114,7 +114,9 @@ func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT id, reply_to_defaulted, evidence, secret_like, options, recommended,
 		       deleted_at, deleted_by, deleted_reason, archived_at, archived_by,
-		       withdrawn_at, for_agent, for_session, event_data, display
+		       withdrawn_at, for_agent, for_session, event_data, display,
+		       confidences, COALESCE(stakes, ''),
+		       `+automaticAnswerSQL("messages.id")+`
 		FROM messages
 		WHERE id = ANY($1::bigint[])
 	`, msgIDs)
@@ -130,6 +132,7 @@ func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64
 			&row.ID, &row.ReplyToDefaulted, &row.EvRaw, &row.SecRaw, &row.OptRaw, &row.Recommended,
 			&row.DeletedAt, &row.DeletedBy, &row.DeletedReason, &row.HiddenAt, &row.HiddenBy,
 			&row.WithdrawnAt, &row.ForAgent, &row.ForSession, &row.EvtRaw, &row.Display,
+			&row.ConfidencesRaw, &row.Stakes, &row.IsAutomaticAnswer,
 		); err != nil {
 			continue
 		}

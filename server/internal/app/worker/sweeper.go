@@ -32,6 +32,8 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 	now := s.clock.Now().UTC()
 
 	acquired, err := s.withTickLock(ctx, "sweeper", lockKeySweeper, func(lockCtx context.Context) error {
+		s.purgeExpiredState(lockCtx)
+
 		// 1. Thread freshness: cold-close stale open threads, archive old closed threads.
 		n, te, err := s.sweepThreadFreshness(lockCtx, now)
 		if err != nil {
@@ -121,6 +123,22 @@ func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
 	s.publishMachineEvents(ctx, machineEvents, now)
 	s.publishSweptPermissions(ctx, sweptPermissions, now)
 	return effects, nil
+}
+
+// purgeExpiredState removes expired volatile entries. A failure is logged here
+// and not returned, so the other sweeper tasks still run.
+func (s *Service) purgeExpiredState(ctx context.Context) {
+	if s.ephemeral == nil {
+		return
+	}
+	purged, err := s.ephemeral.SweepExpired(ctx)
+	if err != nil {
+		s.logger.Error("sweeper failed to purge expired volatile state", slog.Any("error", err))
+		return
+	}
+	if purged > 0 {
+		s.logger.Info("sweeper purged expired volatile state", slog.Int64("count", purged))
+	}
 }
 
 // runSweeperRetention purges expired records and archives old unattached

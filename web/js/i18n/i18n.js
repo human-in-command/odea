@@ -8,21 +8,33 @@ import { $, $$, h } from '../core/core.js';
 import { KEY, writeLanguage, LANGUAGES, effectiveLanguage, LABELS, readLanguage, normalizeLanguage, setAppLanguage, translate } from './i18n-pure.js';
 import { SCREENS } from '../shell/screens-pure.js';
 
+/** @returns {Storage | null} */
 function storage() {
   try { return window.localStorage; } catch (e) { return null; }
 }
 
+/** @type {string | null} */
 let serverLang = null;
 let storedChoice = readLanguage(storage());
 let langActive = effectiveLanguage(storedChoice, typeof navigator !== 'undefined' ? navigator.language : null, serverLang);
+/** @type {HTMLElement[]} */
 const groups = [];
 setAppLanguage(langActive);
 
-/** Translates `cle` into the active language. */
+/**
+ * Translates `key` into the active language.
+ * @param {string} key
+ * @param {object} [vars]
+ * @returns {string}
+ */
 export function t(key, vars) {
   return translate(langActive, key, vars);
 }
 
+/**
+ * @param {Element | null} el
+ * @param {string} text
+ */
 function setFirstText(el, text) {
   if (!el) return;
   if (el.childNodes && typeof el.childNodes[Symbol.iterator] === 'function') {
@@ -74,11 +86,8 @@ function applyNavLanguage() {
   }
 }
 
-/** Applies the active language to the static elements of the DOM shell. */
-export function applyLanguageDom() {
-  document.documentElement.lang = langActive;
-
-  // Lock screen
+/** Lock screen. */
+function applyLockLanguage() {
   const lockTitle = $('#lock-form .lock-title');
   if (lockTitle) lockTitle.textContent = t('lock.title');
   const lockPk = $('#lock-passkey');
@@ -97,8 +106,10 @@ export function applyLanguageDom() {
   if (lockGo) lockGo.textContent = t('lock.submit');
   const lockInv = $('.lock-invitation');
   if (lockInv) lockInv.textContent = t('lock.have_invitation');
+}
 
-  // First run
+/** First run. */
+function applySetupLanguage() {
   const setupTitle = $('#setup-form .lock-title');
   if (setupTitle) setupTitle.textContent = t('setup.title');
   const setupFields = [
@@ -112,18 +123,19 @@ export function applyLanguageDom() {
   }
   const setupGo = $('#setup-go');
   if (setupGo) setupGo.textContent = t('setup.submit');
+}
 
-  // Main navigation + More (derived from the screen registry)
-  applyNavLanguage();
-
-  // Options ⋯ menu
+/** Options ⋯ menu. */
+function applyMenuLanguage() {
   const menuBtn = $('#menu-btn');
   if (menuBtn) menuBtn.title = t('nav.options_title');
   const nameBtnMenu = $('#menu-btn .menu-btn-name');
   if (nameBtnMenu) nameBtnMenu.textContent = t('nav.options');
+  /** @type {[string, string, string][]} */
   const entryList = [
     ['.menu-item[data-view="personnes"]', 'menu.personnes', 'menu.personnes_aide'],
-    ...SCREENS.filter((s) => s.menu && s.titleKey && s.helpKey).map((s) => [`.menu-item[data-view="${s.id}"]`, s.titleKey, s.helpKey]),
+    ...SCREENS.flatMap((s) => (s.menu && s.titleKey && s.helpKey
+      ? [/** @type {[string, string, string]} */ ([`.menu-item[data-view="${s.id}"]`, s.titleKey, s.helpKey])] : [])),
     ['.menu-item[data-view="telemetrie"]', 'menu.telemetrie', 'menu.telemetrie_aide'],
     ['#lock-btn', 'menu.lock', 'menu.lock_aide'],
   ];
@@ -147,8 +159,10 @@ export function applyLanguageDom() {
       }
     }
   }
+}
 
-  // Threads view: header, filters, New thread button
+/** Threads view: header, filters, New thread button. */
+function applyThreadsLanguage() {
   const fTitle = $('#view-threads .section-title');
   if (fTitle) fTitle.textContent = t('threads.title');
   const fMap = { ouverts: 'threads.open', clos: 'threads.closed', tous: 'threads.state_all' };
@@ -163,8 +177,10 @@ export function applyLanguageDom() {
   }
   const nfBtn = $('#view-threads .nf-button');
   if (nfBtn) { nfBtn.textContent = t('threads.new_btn'); nfBtn.title = t('threads.new_title'); }
+}
 
-  // Network view: static headers
+/** Network view: static headers. */
+function applyNetworkLanguage() {
   const ovSess = $('#ov-sessions .panel-title');
   if (ovSess) setFirstText(ovSess, t('network.sessions') + ' ');
   const ovDrawer = $('#ov-drawer .panel-title');
@@ -174,8 +190,10 @@ export function applyLanguageDom() {
   // The static prompt of the thread column, before any chosen thread.
   const emptyThread = $('#thread-vide');
   if (emptyThread) emptyThread.textContent = t('threads.choose');
+}
 
-  // aria-label and static texts of the index.html shell.
+/** aria-label and static texts of the index.html shell. */
+function applyShellLanguage() {
   const arias = [
     ['#activite-pop', 'shell.activity_now'], ['#releve-auto-pop', 'shell.auto_handoff'],
     ['#ov-periods', 'shell.period_shown'], ['#forfaits-conso', 'shell.quotas'],
@@ -186,13 +204,16 @@ export function applyLanguageDom() {
   }
   const emptyClean = $('#net-sessions-body .empty');
   if (emptyClean) emptyClean.textContent = t('shell.drawer_empty');
+}
 
-  // Language selector groups
+/** Language selector groups. */
+function applyLanguageGroups() {
   for (const g of groups) {
     const title = $('.menu-theme-t', g);
     if (title) title.textContent = t('menu.language');
     g.setAttribute('aria-label', t('menu.language'));
-    for (const b of g.querySelectorAll('[data-lang-choix]')) {
+    // the buttons are built by `languageGroup` below: all of them are HTML elements
+    for (const b of /** @type {NodeListOf<HTMLElement>} */ (g.querySelectorAll('[data-lang-choix]'))) {
       const on = b.dataset.langChoix === langActive;
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -200,6 +221,21 @@ export function applyLanguageDom() {
   }
 }
 
+/** Applies the active language to the static elements of the DOM shell. */
+export function applyLanguageDom() {
+  document.documentElement.lang = langActive;
+  applyLockLanguage();
+  applySetupLanguage();
+  // Main navigation + More (derived from the screen registry)
+  applyNavLanguage();
+  applyMenuLanguage();
+  applyThreadsLanguage();
+  applyNetworkLanguage();
+  applyShellLanguage();
+  applyLanguageGroups();
+}
+
+/** @param {boolean} emit */
 function refresh(emit) {
   const before = langActive;
   langActive = effectiveLanguage(storedChoice, typeof navigator !== 'undefined' ? navigator.language : null, serverLang);
@@ -210,7 +246,10 @@ function refresh(emit) {
   }
 }
 
-/** Provides the default language announced by the server (`GET /api/v3/ui/session`). */
+/**
+ * Provides the default language announced by the server (`GET /api/v3/ui/session`).
+ * @param {unknown} languageCode
+ */
 export function setLanguageServer(languageCode) {
   const n = normalizeLanguage(languageCode);
   if (n === serverLang) return;
@@ -218,7 +257,10 @@ export function setLanguageServer(languageCode) {
   refresh(true);
 }
 
-/** Chooses and stores the interface language (`'en'` | `'fr'`). */
+/**
+ * Chooses and stores the interface language (`'en'` | `'fr'`).
+ * @param {unknown} languageCode
+ */
 export function chooseLanguage(languageCode) {
   const n = normalizeLanguage(languageCode);
   if (!n) return;
@@ -227,23 +269,27 @@ export function chooseLanguage(languageCode) {
   refresh(true);
 }
 
-/** "Langue / Language" group of the ⋯ menu (EN | FR), just under Appearance. */
+/**
+ * "Langue / Language" group of the ⋯ menu (EN | FR), just under Appearance.
+ * @returns {HTMLElement}
+ */
 export function languageGroup() {
   const g = h('div', { class: 'menu-theme menu-lang', role: 'group', 'aria-label': t('menu.language') },
     h('span', { class: 'menu-theme-t', text: t('menu.language') }),
     h('div', { class: 'seg' }, ...LANGUAGES.map((l) => h('button', {
       type: 'button', role: 'menuitemradio', dataset: { langChoix: l }, text: LABELS[l],
     }))));
-  g.addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-lang-choix]');
+  g.addEventListener('click', (/** @type {Event} */ ev) => {
+    // a click target is an Element, and the buttons carrying the attribute are HTML elements
+    const b = /** @type {HTMLElement | null} */ (/** @type {Element} */ (ev.target).closest('[data-lang-choix]'));
     if (!b) return;
     ev.stopPropagation();
     chooseLanguage(b.dataset.langChoix);
   });
-  g.addEventListener('keydown', (ev) => {
+  g.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
-    const btns = [...g.querySelectorAll('[data-lang-choix]')];
-    const i = btns.indexOf(document.activeElement);
+    const btns = /** @type {HTMLElement[]} */ ([...g.querySelectorAll('[data-lang-choix]')]);
+    const i = btns.findIndex((b) => b === document.activeElement);
     if (i < 0) return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -256,7 +302,7 @@ export function languageGroup() {
   return g;
 }
 
-addEventListener('storage', (ev) => {
+addEventListener('storage', (/** @type {StorageEvent} */ ev) => {
   if (ev.key !== null && ev.key !== KEY) return;
   storedChoice = readLanguage(storage());
   refresh(true);

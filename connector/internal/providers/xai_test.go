@@ -10,6 +10,7 @@ import (
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 func TestXAIAuthIdentifier(t *testing.T) {
@@ -243,11 +244,6 @@ func TestXAIMachineAccountsAndNoSecrets(t *testing.T) {
 	if id := x.Identifier(accs[0]); id != "xai:account:acct_99" {
 		t.Fatalf("unexpected identifier: %q", id)
 	}
-	// Must not implement ReadsQuotas (quota unknown).
-	if _, ok := any(x).(contract.ReadsQuotas); ok {
-		t.Fatal("xai should not declare ReadsQuotas until a quota endpoint is measured")
-	}
-
 	// Environment key fallback when auth.json is absent: digest only, never the key.
 	dir2 := t.TempDir()
 	secret := "xai-env-secret-987654321"
@@ -298,5 +294,39 @@ func TestXAIAuthIdentifierEdgeCases(t *testing.T) {
 	rawJWT := []byte(`{"id_token":"h.` + nestedClaims + `.s"}`)
 	if got := XAIAuthIdentifier(rawJWT); got != "xai:account:team-1:sub-9" {
 		t.Fatalf("nested jwtSubject got %q, want xai:account:team-1:sub-9", got)
+	}
+}
+
+type fakePlan struct {
+	why string
+	q   *contract.Quotas
+}
+
+func (f fakePlan) Providers() []string                       { return []string{"xai"} }
+func (f fakePlan) PlanQuotasCondition() string               { return f.why }
+func (f fakePlan) ReadPlanQuotas() (*contract.Quotas, error) { return f.q, nil }
+
+func TestXAIReadsThePlanThroughTheTool(t *testing.T) {
+	x := &XAI{}
+	acc := contract.LocalAccount{}
+	if x.ReadQuotasCondition(acc) == "" || x.ReadQuotasConditionCode(acc) != apiv3.QuotaReadReadFailed {
+		t.Fatal("without a plan reader the quota must be unknown with a reason")
+	}
+	if _, err := x.ReadQuotas(acc); err == nil {
+		t.Fatal("without a plan reader the read must fail")
+	}
+
+	x.Plan = fakePlan{why: "grok not found on this machine"}
+	if got := x.ReadQuotasCondition(acc); got != "grok not found on this machine" {
+		t.Fatalf("condition = %q", got)
+	}
+
+	want := &contract.Quotas{Plan: "Free"}
+	x.Plan = fakePlan{q: want}
+	if x.ReadQuotasCondition(acc) != "" || x.ReadQuotasConditionCode(acc) != "" {
+		t.Fatal("a ready plan reader must not report a condition")
+	}
+	if q, err := x.ReadQuotas(acc); err != nil || q != want {
+		t.Fatalf("quotas = %+v, %v", q, err)
 	}
 }

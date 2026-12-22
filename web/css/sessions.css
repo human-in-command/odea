@@ -48,6 +48,10 @@
   #view-sessions .ss-cols:not(.is-one):has(> .ss-col.nettoyer.is-empty):has(> .ss-col.veille.is-empty) {
     grid-template-columns: minmax(0, 2fr) minmax(180px, 0.5fr) minmax(180px, 0.5fr);
   }
+  /* Working and idle both empty: the wide track goes to "To clean up", the two empty ones stay narrow. */
+  #view-sessions .ss-cols:not(.is-one):has(> .ss-col.travail.is-empty):has(> .ss-col.veille.is-empty):not(:has(> .ss-col.nettoyer.is-empty)) {
+    grid-template-columns: minmax(180px, 0.5fr) minmax(180px, 0.5fr) minmax(0, 2fr);
+  }
 }
 #view-sessions .ss-col { display: flex; flex-direction: column; gap: 12px; padding: 16px; min-width: 0; }
 #view-sessions .ss-col-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; min-height: 34px; }

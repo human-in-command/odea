@@ -348,3 +348,54 @@ func (s GatewayProposalWireState) Valid() bool {
 		return false
 	}
 }
+
+// DeckTurn says whose move a deck is waiting for. It is computed, never stored.
+type DeckTurn string
+
+// The turns of a deck.
+const (
+	DeckTurnHuman DeckTurn = "human"
+	DeckTurnAgent DeckTurn = "agent"
+	DeckTurnNone  DeckTurn = "none"
+)
+
+// AllDeckTurns returns every deck turn.
+func AllDeckTurns() []DeckTurn {
+	return []DeckTurn{DeckTurnHuman, DeckTurnAgent, DeckTurnNone}
+}
+
+// Valid reports whether t is one of the closed list.
+func (t DeckTurn) Valid() bool {
+	switch t {
+	case DeckTurnHuman, DeckTurnAgent, DeckTurnNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// DeckWarningCode names one warning the server attaches to a deck write.
+type DeckWarningCode string
+
+// The warnings of a deck write: they never refuse the call.
+const (
+	// DeckWarningNoQuestion: the deck offers choices but says nothing of what it asks.
+	DeckWarningNoQuestion DeckWarningCode = "deck_without_question"
+	// DeckWarningNoRecommendation: a deck with many decision panels leaves some without a recommended choice.
+	DeckWarningNoRecommendation DeckWarningCode = "panels_without_recommended"
+)
+
+// AllDeckWarningCodes returns every deck warning code.
+func AllDeckWarningCodes() []DeckWarningCode {
+	return []DeckWarningCode{DeckWarningNoQuestion, DeckWarningNoRecommendation}
+}
+
+// Valid reports whether c is one of the closed list.
+func (c DeckWarningCode) Valid() bool {
+	switch c {
+	case DeckWarningNoQuestion, DeckWarningNoRecommendation:
+		return true
+	default:
+		return false
+	}
+}

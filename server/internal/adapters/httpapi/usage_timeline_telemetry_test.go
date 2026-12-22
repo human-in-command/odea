@@ -375,9 +375,9 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /ui/telemetry status=%d body=%v", resp.StatusCode, getTel)
 	}
-	front := getTel["front_serveur"].(map[string]any)
-	if int(front["total_evenements"].(float64)) != 2 {
-		t.Fatalf("expected total_evenements=2, got %v", front)
+	front := getTel["front_server"].(map[string]any)
+	if int(front["total_events"].(float64)) != 2 {
+		t.Fatalf("expected total_events=2, got %v", front)
 	}
 	back := getTel["back"].(map[string]any)
 	routes, _ := back["routes"].([]any)
@@ -390,9 +390,9 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("POST /ui/telemetry/reset status=%d body=%v", resp.StatusCode, resetTel)
 	}
-	resetFront := resetTel["front_serveur"].(map[string]any)
-	if int(resetFront["total_evenements"].(float64)) != 0 {
-		t.Fatalf("expected total_evenements=0 after reset, got %v", resetFront)
+	resetFront := resetTel["front_server"].(map[string]any)
+	if int(resetFront["total_events"].(float64)) != 0 {
+		t.Fatalf("expected total_events=0 after reset, got %v", resetFront)
 	}
 
 	// Verify slog HTTP logs include "path" and "ui telemetry" entries!

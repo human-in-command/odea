@@ -72,7 +72,7 @@
 import { currentAppLanguage, translate } from '../i18n/i18n-pure.js';
 import { formatHourMinute, formatInteger, formatShortDayTime, formatUsage, parisParts } from '../core/formats-pure.js';
 import { sessionLevelInfo } from '../participants/model-pure.js';
-import { toolDisplayName } from '../core/outils.js';
+import { toolDisplayName } from '../core/tools.js';
 
 /** @type {readonly Apiv3UsageWindowName[]} */
 export const EXPLORE_WINDOWS = Object.freeze(['15m', '1h', '5h', '24h', '7d', '30d', '90d', 'all']);

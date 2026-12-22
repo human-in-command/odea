@@ -8,7 +8,7 @@ type QuotaReadCode string
 
 const (
 	// QuotaReadUnmeasured indicates the provider adapter does not implement
-	// quota reading (e.g. xAI, Mistral).
+	// quota reading (e.g. Mistral).
 	QuotaReadUnmeasured QuotaReadCode = "unmeasured"
 	// QuotaReadNoEndpoint indicates no quota endpoint or quota_url is configured.
 	QuotaReadNoEndpoint QuotaReadCode = "no_endpoint"

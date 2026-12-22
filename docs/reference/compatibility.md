@@ -26,4 +26,22 @@
 
 Any agent capable of running a shell command can talk to Odea today via the `odea` CLI (both English commands such as `odea write`, `odea read`, `odea ask`, `odea spawn` and French aliases) or the `/api/v3/*` HTTP API in polling mode.
 
+## What a hibernation frees
+
+A warm hibernation deposits the handoff note, ends the source session (the server asks the connector to terminate it, with the reason `hibernated`, `server/internal/app/orchestration/handoff_deposit.go`), and launches no successor. The next message in its thread wakes it: a fresh session starts then. Ending the session stops what its own turn runs, and nothing else. What stays depends on the tool:
+
+| Harness | What stops at the end | What stays running |
+|---|---|---|
+| **Claude Code** | Its background job (`claude stop <job>`); the conversation leaves the connector's wake-ups (`connector/internal/tools/claude/launch.go`). | Other background jobs, and Claude Code itself. |
+| **Codex CLI** | The Codex thread is archived through the daemon (`connector/internal/tools/codex/launch.go`). | The shared `codex app-server` daemon, which carries the user's other sessions. |
+| **Gemini CLI / ACP** | The ACP engine of this conversation, with its process tree (`connector/internal/tools/gemini/acp_session.go`). | The engines of other conversations. |
+| **Cursor** | The running turn's process tree, if a turn runs (`connector/internal/tools/turnspine/flow.go`). | Nothing of Odea's between turns. |
+| **OpenCode** | The running turn's process tree, if a turn runs (same shared body). | Nothing of Odea's between turns. |
+| **ZCode / GLM** | The conversation is closed on its engine (`session/close`), and the engine of its folder stops once no conversation uses it (`connector/internal/tools/zcode/hold_resume.go`). | The engine of its folder while another conversation uses it. |
+| **Grok Build** | The running turn's process tree, if a turn runs (same shared body). | Nothing of Odea's between turns. |
+| **Pi** | The running turn's relay and its engine, at once where a relay runs (`connector/internal/tools/pi/relayturn.go`). | Nothing of Odea's between turns: a settled turn already shuts its engine down. |
+| **Mistral Vibe** | The running turn's process tree, if a turn runs (`connector/internal/tools/vibe/agent_end.go`). | Nothing of Odea's between turns. |
+
+Odea keeps no process of its own between two turns. A process that the agent itself started in the background is not stopped by a hibernation, and keeps running.
+
 To add a first-class `contract.Tool` adapter under `connector/internal/tools/<tool>/`, see [CONTRIBUTING.md](../../.github/CONTRIBUTING.md#adding-a-coding-agent-adapter). For provider compliance guidance across teams, see [docs/providers-terms.md](providers-terms.md). For what Odea does not do yet, see [docs/limitations.md](limitations.md).

@@ -89,6 +89,24 @@ func cursorHooksFile(name, folder string, ours func(string) bool) hooks.ToolFile
 		}}
 }
 
+// FormerNames: the event names an earlier connector wrote in the IDE's hook
+// commands (`shim cursor-ide demarrer`), by the current name. The shim still
+// accepts them; the connector rewrites them at its start.
+var FormerNames = map[string]string{
+	IDETool + " demarrer":    IDETool + " start",
+	IDETool + " invite":      IDETool + " prompt",
+	IDETool + " apres-outil": IDETool + " after-tool",
+}
+
+// RenameFormerHooks: contract.FormerHooks — the IDE's entries only.
+func (i *IDE) RenameFormerHooks() (int, error) {
+	ch, err := state.Here()
+	if err != nil {
+		return 0, err
+	}
+	return CursorFile(i.cursorFolder).RenameFormer(FormerNames, ch.Backups)
+}
+
 // Install: contrat.Hooks.
 func (i *IDE) Install(binary string) (string, error) {
 	ch, err := state.Here()
@@ -196,4 +214,7 @@ func removeInstallationHooks(path string) (bool, error) {
 	return true, nil
 }
 
-var _ contract.Hooks = (*Agent)(nil)
+var (
+	_ contract.Hooks       = (*Agent)(nil)
+	_ contract.FormerHooks = (*IDE)(nil)
+)

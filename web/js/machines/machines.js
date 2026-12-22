@@ -463,7 +463,7 @@ globalThis.addEventListener('odea:lang', () => {
 
 export async function loadMachineScreen(opts) {
   const el = $('#view-postes');
-  const tick = !!(opts && opts.delaiMs);
+  const tick = !!(opts && opts.delayMs);
   const now = Date.now();
   if (typingSkip({ tick, typing: typingIn(el), waitingSince: typingSince, now })) {
     if (typingSince == null) typingSince = now;

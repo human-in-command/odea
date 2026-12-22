@@ -1,0 +1,98 @@
+{
+  "commands": [
+    {
+      "name": "pulse",
+      "former": "pouls",
+      "family": "Others",
+      "summary": "who is listening",
+      "main": {
+        "rank": 12
+      },
+      "opts": [
+        {
+          "name": "machine",
+          "flags": [
+            "--machine"
+          ],
+          "type": "string"
+        },
+        {
+          "name": "agent",
+          "flags": [
+            "--agent"
+          ],
+          "type": "string",
+          "value": "name",
+          "help": "machine"
+        },
+        {
+          "name": "project",
+          "flags": [
+            "--project"
+          ],
+          "type": "string",
+          "value": "name",
+          "help": "filter by project name (plus ancestor launchers)"
+        },
+        {
+          "name": "all",
+          "flags": [
+            "--all"
+          ],
+          "type": "flag",
+          "help": "include every project of each person"
+        }
+      ],
+      "text_name": "text"
+    },
+    {
+      "name": "signal",
+      "former": "signe",
+      "family": "Others",
+      "summary": "signal an agent (Ariane thread)",
+      "args": [
+        {
+          "name": "address",
+          "former": "adresse",
+          "type": "string"
+        },
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "line",
+          "former": "ligne",
+          "type": "string",
+          "rest": true
+        }
+      ],
+      "text_name": "text",
+      "writes": true
+    },
+    {
+      "name": "breadcrumbs",
+      "former": "ariane",
+      "family": "Others",
+      "summary": "my recent entries of the Ariane thread",
+      "opts": [
+        {
+          "name": "since",
+          "former": "depuis",
+          "flags": [
+            "--since"
+          ],
+          "former_flags": [
+            "--depuis"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "the entries after no."
+        }
+      ],
+      "text_name": "text"
+    }
+  ]
+}

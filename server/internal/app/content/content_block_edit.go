@@ -19,22 +19,25 @@ type DecodeBlockChoicesFunc func(raw []json.RawMessage, blockType, audience stri
 
 // EditBlockInput carries one edit of a block. Nil fields are left unchanged.
 type EditBlockInput struct {
-	ThreadID      int64
-	BlockID       int64
-	AgentID       int64
-	SessionID     *int64
-	Version       int
-	Content       *string
-	Caption       *string
-	Attachment    *int64
-	Choices       *[]json.RawMessage // an empty array removes them
-	Beside        *bool
-	DecodeChoices DecodeBlockChoicesFunc
+	ThreadID   int64
+	BlockID    int64
+	AgentID    int64
+	SessionID  *int64
+	Version    int
+	Content    *string
+	Caption    *string
+	Attachment *int64
+	Choices    *[]json.RawMessage // an empty array removes them
+	Beside     *bool
+	// RecommendedSet: the call gives a recommended choice (Recommended nil: remove it).
+	RecommendedSet bool
+	Recommended    *int
+	DecodeChoices  DecodeBlockChoicesFunc
 }
 
 // onlyPlaces tells that the call changes nothing but the block's place.
 func (in EditBlockInput) onlyPlaces() bool {
-	return in.Content == nil && in.Caption == nil && in.Attachment == nil && in.Choices == nil
+	return in.Content == nil && in.Caption == nil && in.Attachment == nil && in.Choices == nil && !in.RecommendedSet
 }
 
 // blockFields are the values an edit writes.
@@ -85,6 +88,9 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 		}
 		choices, err := editedBlockChoices(&row, in)
 		if err != nil {
+			return err
+		}
+		if err := editedBlockRecommended(&row, in, choices); err != nil {
 			return err
 		}
 		return s.writeBlockEdit(txCtx, blockEditWrite{
@@ -294,6 +300,7 @@ func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
 		BlockID: w.in.BlockID, Content: w.fields.content, AttachmentID: w.fields.attachmentID, Caption: w.fields.caption,
 		Version: w.row.Version + 1, Status: nextBlockStatus(w.row, w.choices, w.in.Choices != nil),
 		AgentID: w.in.AgentID, SessionID: w.in.SessionID, At: w.now, ChoicesRaw: w.row.ChoicesRaw,
+		Recommended: w.row.Recommended,
 	}
 	if err := s.stores.BlockEditWrites.UpdateBlockEdit(ctx, update); err != nil {
 		return err
@@ -322,4 +329,20 @@ func (s *Service) placeBlock(ctx context.Context, actor domain.Actor, threadID, 
 		}
 	}
 	return s.stores.BlockEditWrites.SetBlockBeside(ctx, blockID, beside)
+}
+
+// editedBlockRecommended stores on the row the recommended choice after the edit. A call
+// that gives one sets it; replacing the choices without giving one removes it, since the
+// position it named no longer means the same choice.
+func editedBlockRecommended(row *contentports.BlockEditRow, in EditBlockInput, choices []domain.DeckChoice) error {
+	switch {
+	case in.RecommendedSet:
+		row.Recommended = in.Recommended
+	case in.Choices != nil:
+		row.Recommended = nil
+	}
+	if ref := domain.ValidateRecommended(row.Recommended, choices); ref != nil {
+		return ref
+	}
+	return nil
 }

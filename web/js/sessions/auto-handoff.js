@@ -369,7 +369,7 @@ export function startSuccessorAuto() {
   readSuccessorAuto();
   if (timer) return;
   timer = registerPoll('auto-handoff', () => {
-    readSuccessorAuto({ delaiMs: 15000 });
+    readSuccessorAuto({ delayMs: 15000 });
   }, {
     intervalMs: POLL_MS,
     sse: 'keep',

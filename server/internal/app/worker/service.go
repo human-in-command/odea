@@ -218,10 +218,11 @@ type WarmHibernateOrchestrator interface {
 }
 
 // livenessStore is the volatile state this service needs: session
-// presence and short-lived key-value entries.
+// presence and short-lived key-value entries, and the purge of expired ones.
 type livenessStore interface {
 	ports.PresenceStore
 	ports.KVStore
+	ports.ExpiryPurger
 }
 
 type Service struct {

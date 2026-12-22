@@ -1,0 +1,6 @@
+{"type":"tool_call","toolCallId":"tc1","toolName":"read_file","status":"running"}
+{"type":"tool_call_update","toolCallId":"tc1","status":"completed"}
+{"type":"usage","messageId":"m1","stopReason":"tool_use","usage":{"input_tokens":2000,"output_tokens":100,"cache_read_input_tokens":5000}}
+{"type":"text","text":"done"}
+{"type":"usage","messageId":"m2","stopReason":"end_turn","usage":{"input_tokens":3000,"output_tokens":50,"cache_read_input_tokens":8000}}
+{"type":"end","stopReason":"end_turn","sessionId":"11111111-2222-4333-8444-555555555555"}

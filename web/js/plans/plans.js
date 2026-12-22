@@ -38,6 +38,7 @@ import { mergeAccountDetails } from './subscription-models-pure.js';
 import { byPressure, forecastOf, forecastSentence, periodBurn } from './quota-forecast-pure.js';
 import { renderLevelsPanel } from './levels-panel.js';
 import { collapseLevelsExpansion, resetLevelsExpansion } from './levels-panel.js';
+import { levelsPanelPath } from './levels-panel-pure.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { ribbonOverflowState, stableSnapshot } from './account-quota-pure.js';
 import { MONTH_WINDOWS, UI_ENTRY_KEYS, chevronSvg, compactDue, entryKey,
@@ -54,8 +55,11 @@ let selLast = null;
 let forecastLast = null;
 let accountsLast = null;
 let detailAccountsLast = [];
-let panelLast = null;     // the last view of the levels panel
+/** @type {import('./levels-panel-pure.js').LevelsPanelView | null} */ let panelLast = null; // the last view of the levels panel
 let panelFailed = false;  // its last read failed, and nothing was read before
+/** @type {import('./levels-panel-pure.js').ProjectKind} */ let levelsKind = 'none'; // the kind the panel reads: not remembered, reset at each open
+/** @type {import('./levels-panel-pure.js').ProjectKind} */ let panelKind = 'none'; // the kind the last view was read for
+let panelSeq = 0; // the last read started: an older answer that arrives late is dropped
 let openProvider = null;
 let levelsOpen = false;
 let folded = false;
@@ -417,7 +421,7 @@ function renderRibbon(el, ordered, nowMs) {
     class: 'pl-levels-btn', type: 'button', 'aria-haspopup': 'dialog',
     'aria-expanded': levelsOpen ? 'true' : 'false',
     'aria-label': tp('forfaits.levels_btn_aria'), title: tp('forfaits.levels_btn_aria'),
-    onclick: (ev) => { ev.stopPropagation(); openProvider = null; levelsOpen = !levelsOpen; if (levelsOpen) readLevelsPanel(); if (lastDraw) lastDraw(); },
+    onclick: (ev) => { ev.stopPropagation(); openProvider = null; levelsOpen = !levelsOpen; if (levelsOpen) { levelsKind = 'none'; readLevelsPanel(); } if (lastDraw) lastDraw(); },
   }, tp('forfaits.levels_btn')) : null;
 
   el.appendChild(h('div', { class: 'pl-bar' }, wrap, levelsBtn, foldBtn));
@@ -433,10 +437,11 @@ function renderRibbon(el, ordered, nowMs) {
     el.appendChild(popNode);
     requestAnimationFrame(() => positionPopover(popNode, el, activeAnchor));
   } else if (levelsOpen && levelsBtn) {
-    popNode = renderLevelsPanel(panelLast, buildAccountNameMap(ordered), () => {
+    const kindRead = panelKind === levelsKind; // a view of another kind is never shown here
+    popNode = renderLevelsPanel(kindRead ? panelLast : null, buildAccountNameMap(ordered), () => {
       levelsOpen = false;
       if (lastDraw) lastDraw();
-    }, panelFailed, accountsLast || []);
+    }, kindRead && panelFailed, accountsLast || [], levelsKind, pickLevelsKind);
     popAnchor = levelsBtn;
     el.appendChild(popNode);
     requestAnimationFrame(() => positionPopover(popNode, el, levelsBtn));
@@ -463,14 +468,23 @@ function wireInteractions() {
   });
 }
 
-/** Reads the view of the levels panel; a failed read keeps the last one shown. */
+/** Reads the levels panel of its kind; a failed read keeps the last view of that kind, a late one is dropped. */
 async function readLevelsPanel() {
+  const kind = levelsKind;
+  const seq = ++panelSeq;
   try {
-    panelLast = await api('GET', '/api/v3/ui/model-selection/panel');
-    panelFailed = false;
-  } catch (e) { panelFailed = !panelLast; }
+    const view = await api('GET', levelsPanelPath(kind)); if (seq !== panelSeq) return;
+    panelLast = view; panelKind = kind; panelFailed = false;
+  } catch (e) {
+    if (seq !== panelSeq) return;
+    if (panelKind !== kind) { panelLast = null; panelKind = kind; }
+    panelFailed = !panelLast;
+  }
   if (levelsOpen && lastDraw) lastDraw();
 }
+
+/** The switch chose a kind: its loading state shows at once, then its answer. @param {import('./levels-panel-pure.js').ProjectKind} kind */
+function pickLevelsKind(kind) { levelsKind = kind; if (lastDraw) lastDraw(); readLevelsPanel(); }
 
 async function refresh() {
   if (levelsOpen) readLevelsPanel();
@@ -508,7 +522,7 @@ function drawRibbon() {
   );
   const el = $('#forfaits');
   if (!el) return;
-  const snap = stableSnapshot([accountsLast, histLast, actLast, selLast, forecastLast, detailAccountsLast, folded, [...foldedGroups].sort(), openProvider, levelsOpen, currentAppLanguage()]);
+  const snap = stableSnapshot([accountsLast, histLast, actLast, selLast, forecastLast, detailAccountsLast, folded, [...foldedGroups].sort(), openProvider, levelsOpen, levelsKind, panelKind, panelFailed, panelLast, currentAppLanguage()]);
   if (snap === lastRibbonSnap) return; lastRibbonSnap = snap;
 
   // Unbound orphan rows of a provider with a real machine-bound account are dropped first
