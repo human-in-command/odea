@@ -2,7 +2,7 @@
 # Odea — Production Go server container image (odea-server + UI assets + signed Go host binaries).
 # Supports linux/amd64 and linux/arm64.
 
-ARG GO_IMAGE=golang:1.27-bookworm
+ARG GO_IMAGE=golang:1.27.5-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-slim
 ARG ODEA_VERSION=0.0.0-dev
 ARG WITH_PREVIEWS=1
