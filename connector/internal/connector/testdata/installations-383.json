@@ -85,6 +85,10 @@
     "project_mode": "native",
     "global_scope": "auditable"
    },
+   "launch_consent": {
+    "kind": "unprompted_actions",
+    "state": "required"
+   },
    "tested_min_version": "2.1.224",
    "tested_max_version": "2.9.999",
    "compat_status": "supported"

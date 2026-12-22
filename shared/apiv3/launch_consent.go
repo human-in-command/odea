@@ -30,3 +30,13 @@ type LaunchConsent struct {
 // ActionLaunchConsentGive is the connector action that records the consent of
 // the machine's owner for the tool named in `parameters.tool`.
 const ActionLaunchConsentGive = "odea/host.consent.give"
+
+// AllLaunchConsentKinds is the closed list of LaunchConsentKind.
+func AllLaunchConsentKinds() []LaunchConsentKind {
+	return []LaunchConsentKind{LaunchConsentUnpromptedActions}
+}
+
+// AllLaunchConsentStates is the closed list of LaunchConsentState.
+func AllLaunchConsentStates() []LaunchConsentState {
+	return []LaunchConsentState{LaunchConsentRequired, LaunchConsentGiven}
+}
