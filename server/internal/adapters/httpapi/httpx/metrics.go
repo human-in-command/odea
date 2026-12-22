@@ -2,8 +2,10 @@ package httpx
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,6 +50,21 @@ type durationHistogram struct {
 	sum     float64
 }
 
+// observe adds one duration, in seconds, to the histogram.
+func (h *durationHistogram) observe(secs float64) {
+	for i, bound := range defaultDurationBuckets {
+		if secs <= bound {
+			h.buckets[i]++
+		}
+	}
+	h.count++
+	h.sum += secs
+}
+
+func newDurationHistogram() *durationHistogram {
+	return &durationHistogram{buckets: make([]uint64, len(defaultDurationBuckets))}
+}
+
 // Metrics collects lightweight Prometheus / OpenMetrics counters, histograms,
 // and gauges without external dependencies.
 type Metrics struct {
@@ -59,6 +76,7 @@ type Metrics struct {
 	uiJSErrors         map[string]uint64
 	connectorIncidents map[incidentMetricKey]uint64
 	stuckSessions      map[string]uint64
+	workerTicks        map[string]*durationHistogram
 	SseActiveStreams   atomic.Int64
 	poolStatsFn        func() DBPoolStats
 }
@@ -73,6 +91,7 @@ func NewMetrics(poolStatsFn func() DBPoolStats) *Metrics {
 		uiJSErrors:         make(map[string]uint64),
 		connectorIncidents: make(map[incidentMetricKey]uint64),
 		stuckSessions:      make(map[string]uint64),
+		workerTicks:        make(map[string]*durationHistogram),
 		poolStatsFn:        poolStatsFn,
 	}
 }
@@ -246,16 +265,27 @@ func (m *Metrics) Observe(method, route, path string, status int, d time.Duratio
 	hk := histogramKey{routeFamily: family, statusClass: class}
 	h, ok := m.durations[hk]
 	if !ok {
-		h = &durationHistogram{buckets: make([]uint64, len(defaultDurationBuckets))}
+		h = newDurationHistogram()
 		m.durations[hk] = h
 	}
-	for i, bound := range defaultDurationBuckets {
-		if secs <= bound {
-			h.buckets[i]++
-		}
+	h.observe(secs)
+	m.mu.Unlock()
+}
+
+// ObserveWorkerTick records the duration of one tick of a worker loop. The loop name is
+// the only label: the set of loops is fixed in code.
+func (m *Metrics) ObserveWorkerTick(loop string, d time.Duration) {
+	if m == nil {
+		return
 	}
-	h.count++
-	h.sum += secs
+	secs := max(d.Seconds(), 0)
+	m.mu.Lock()
+	h, ok := m.workerTicks[loop]
+	if !ok {
+		h = newDurationHistogram()
+		m.workerTicks[loop] = h
+	}
+	h.observe(secs)
 	m.mu.Unlock()
 }
 
@@ -358,6 +388,7 @@ func (m *Metrics) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	for _, k := range stuckReasons {
 		fmt.Fprintf(&b, "odea_stuck_sessions_total{reason=%q} %d\n", k, m.stuckSessions[k])
 	}
+	writeWorkerTickHistogram(&b, m.workerTicks)
 	m.mu.Unlock()
 
 	b.WriteString("# HELP odea_sse_active_streams Number of currently open SSE event streams.\n")
@@ -382,21 +413,44 @@ func (m *Metrics) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	b.WriteString("# TYPE go_gc_completed_cycles_total counter\n")
 	fmt.Fprintf(&b, "go_gc_completed_cycles_total %d\n", ms.NumGC)
 
-	if m.poolStatsFn != nil {
-		st := m.poolStatsFn()
-		b.WriteString("# HELP odea_db_pool_acquired_conns Currently acquired PostgreSQL connections.\n")
-		b.WriteString("# TYPE odea_db_pool_acquired_conns gauge\n")
-		fmt.Fprintf(&b, "odea_db_pool_acquired_conns %d\n", st.AcquiredConns)
-		b.WriteString("# HELP odea_db_pool_idle_conns Currently idle PostgreSQL connections.\n")
-		b.WriteString("# TYPE odea_db_pool_idle_conns gauge\n")
-		fmt.Fprintf(&b, "odea_db_pool_idle_conns %d\n", st.IdleConns)
-		b.WriteString("# HELP odea_db_pool_total_conns Total PostgreSQL connections in pool.\n")
-		b.WriteString("# TYPE odea_db_pool_total_conns gauge\n")
-		fmt.Fprintf(&b, "odea_db_pool_total_conns %d\n", st.TotalConns)
-	}
+	m.writePoolStats(&b)
 
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	// Best-effort write on the HTTP response stream.
 	_, _ = w.Write([]byte(b.String()))
+}
+
+// writePoolStats renders the PostgreSQL pool gauges when the server reports a pool.
+func (m *Metrics) writePoolStats(b *strings.Builder) {
+	if m.poolStatsFn == nil {
+		return
+	}
+	st := m.poolStatsFn()
+	b.WriteString("# HELP odea_db_pool_acquired_conns Currently acquired PostgreSQL connections.\n")
+	b.WriteString("# TYPE odea_db_pool_acquired_conns gauge\n")
+	fmt.Fprintf(b, "odea_db_pool_acquired_conns %d\n", st.AcquiredConns)
+	b.WriteString("# HELP odea_db_pool_idle_conns Currently idle PostgreSQL connections.\n")
+	b.WriteString("# TYPE odea_db_pool_idle_conns gauge\n")
+	fmt.Fprintf(b, "odea_db_pool_idle_conns %d\n", st.IdleConns)
+	b.WriteString("# HELP odea_db_pool_total_conns Total PostgreSQL connections in pool.\n")
+	b.WriteString("# TYPE odea_db_pool_total_conns gauge\n")
+	fmt.Fprintf(b, "odea_db_pool_total_conns %d\n", st.TotalConns)
+}
+
+// writeWorkerTickHistogram renders odea_worker_tick_duration_seconds, one series per loop.
+// The caller holds m.mu. The family is always listed, even before the first tick.
+func writeWorkerTickHistogram(b *strings.Builder, ticks map[string]*durationHistogram) {
+	b.WriteString("# HELP odea_worker_tick_duration_seconds Duration of one worker loop tick, by loop.\n")
+	b.WriteString("# TYPE odea_worker_tick_duration_seconds histogram\n")
+	for _, loop := range slices.Sorted(maps.Keys(ticks)) {
+		h := ticks[loop]
+		for i, bound := range defaultDurationBuckets {
+			le := strconv.FormatFloat(bound, 'f', -1, 64)
+			fmt.Fprintf(b, "odea_worker_tick_duration_seconds_bucket{loop=%q,le=%q} %d\n", loop, le, h.buckets[i])
+		}
+		fmt.Fprintf(b, "odea_worker_tick_duration_seconds_bucket{loop=%q,le=\"+Inf\"} %d\n", loop, h.count)
+		fmt.Fprintf(b, "odea_worker_tick_duration_seconds_sum{loop=%q} %.6f\n", loop, h.sum)
+		fmt.Fprintf(b, "odea_worker_tick_duration_seconds_count{loop=%q} %d\n", loop, h.count)
+	}
 }
