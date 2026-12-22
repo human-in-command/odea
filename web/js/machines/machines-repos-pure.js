@@ -41,7 +41,7 @@ import { tp } from '../i18n/i18n-pure.js';
 /**
  * The repositories of one root (or outside any), as `repoGroups` files them.
  * @typedef {object} RepoGroup
- * @property {string | null} racine
+ * @property {RootIn | null} racine
  * @property {RepoIn[]} aApprouver
  * @property {RepoIn[]} approuves
  * @property {RepoIn[]} ignores
@@ -243,7 +243,7 @@ export function repoGroups(repos, roots) {
   const sortBy = (a, b) => Number(relegated(a)) - Number(relegated(b))
     || String(a.name).localeCompare(String(b.name), 'fr', { sensitivity: 'base' });
   /**
-   * @param {string | null} root
+   * @param {RootIn | null} root
    * @param {RepoIn[]} l
    * @returns {RepoGroup}
    */
@@ -258,7 +258,7 @@ export function repoGroups(repos, roots) {
     return { racine: root, aApprouver: toApprove, approuves: approved, ignores: ignoredOnes, depots: [...toApprove, ...approved] };
   };
   const out = rs.filter((r) => (par.get(r.path) || []).length || r.state === 'confirmed')
-    .map((r) => group(r.path, par.get(r.path) || []));
+    .map((r) => group(r, par.get(r.path) || []));
   if (outside.length) out.push(group(null, outside));
   return out;
 }
