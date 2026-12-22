@@ -11,12 +11,15 @@ import { api, clear, copyButton, doSessionName, errorBox, h } from '../core/core
 import { tp } from '../i18n/i18n-pure.js';
 import { welcomeFacts, welcomeNoticeText, welcomeOutcome, welcomeText, welcomeView } from './session-welcome-pure.js';
 
+/** @typedef {import('./session-actions-core.js').ActionSession} ActionSession */
+/** @typedef {import('./session-actions-core.js').Strip} Strip */
+
 /**
  * The read-only panel of the welcome sheet of session `s` (a row of the Sessions view).
  * `o`: `{fermer}`, the function that closes the strip.
- * @param {import('../../../tests/front/types/api.js').UISessionRow} s
+ * @param {ActionSession} s
  * @param {{fermer: () => void}} o
- * @returns {HTMLElement}
+ * @returns {Strip}
  */
 export function welcomeStrip(s, o) {
   const title = tp('sw.title', { nom: doSessionName(s) });
