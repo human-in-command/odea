@@ -112,7 +112,7 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 		       CASE
 		         WHEN aa.id IS NULL THEN ''
 		         WHEN gw.id IS NOT NULL THEN gw.name
-		         WHEN aa.agent_type IN ('human', 'humain') THEN aa.name || '@odea'
+		         WHEN aa.agent_type = 'human' THEN aa.name || '@odea'
 		         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN COALESCE(aa.name || '@' || am.name, aa.name)
 		         ELSE aa.name
 		       END,
@@ -143,7 +143,7 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 		  AND m.withdrawn_at IS NULL
 		  AND t.state IN ('open', 'ouvert')
 		  AND rs.done_at IS NULL
-		  AND ta.agent_type IN ('human', 'humain')
+		  AND ta.agent_type = 'human'
 		  AND (ta.user_id = $1 OR (t.owner_user_id = $1 AND ta.user_id IS NULL))
 		  AND `+uiUserSeesThreadSQL+`
 		ORDER BY m.id ASC, ta.id ASC

@@ -71,7 +71,7 @@ func (r *MessagingRepo) ListRecentHumanMessages(ctx context.Context, threadID, u
 			SELECT m.id, m.author_agent
 			FROM messages m
 			WHERE m.thread_id = $1
-			  AND m.author_agent = ANY(ARRAY(SELECT id FROM agents WHERE user_id = $2 AND agent_type IN ('human', 'humain')))
+			  AND m.author_agent = ANY(ARRAY(SELECT id FROM agents WHERE user_id = $2 AND agent_type = 'human'))
 			  AND m.deleted_at IS NULL AND m.archived_at IS NULL
 			ORDER BY m.id DESC
 			LIMIT 20
@@ -95,7 +95,7 @@ func (r *MessagingRepo) ListThreadReceipts(ctx context.Context, threadID, author
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `SELECT r.received_upto, MIN(p.reads_from)
 					FROM thread_receipts r
 					JOIN sessions s ON s.id = r.session_id
-					JOIN agents a ON a.id = s.agent_id AND a.agent_type NOT IN ('human', 'humain')
+					JOIN agents a ON a.id = s.agent_id AND a.agent_type <> 'human'
 					JOIN thread_participants p ON p.thread_id = r.thread_id AND p.agent_id = s.agent_id
 					  AND (p.session_id IS NULL OR p.session_id = r.session_id)
 					WHERE r.thread_id = $1 AND s.agent_id <> $2
@@ -119,7 +119,7 @@ func (r *MessagingRepo) ListThreadReceipts(ctx context.Context, threadID, author
 func (r *MessagingRepo) ListRecipientBoxes(ctx context.Context, threadID, authorID int64) ([]messagingports.RecipientBoxRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `SELECT s.id, s.inbox_msg_cursor, MIN(p.reads_from)
 					FROM sessions s
-					JOIN agents a ON a.id = s.agent_id AND a.agent_type NOT IN ('human', 'humain')
+					JOIN agents a ON a.id = s.agent_id AND a.agent_type <> 'human'
 					JOIN thread_participants p ON p.thread_id = $1 AND p.agent_id = s.agent_id
 					  AND (p.session_id IS NULL OR p.session_id = s.id)
 					WHERE s.ended_at IS NULL AND s.agent_id <> $2

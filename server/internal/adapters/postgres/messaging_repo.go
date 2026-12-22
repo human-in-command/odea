@@ -274,7 +274,7 @@ func (r *MessagingRepo) UserHasAdmittedAgentInThread(ctx context.Context, thread
 			JOIN agents a ON a.id = tp.agent_id
 			JOIN machines m ON m.id = a.machine_id
 			WHERE t.id = $1
-			  AND a.agent_type NOT IN ('human', 'humain')
+			  AND a.agent_type <> 'human'
 			  AND m.owner_user_id = $2
 			  AND (
 				(t.scope = 'personal' AND t.owner_user_id = $2)
@@ -318,7 +318,7 @@ func (r *MessagingRepo) UserIsHumanParticipantInThread(ctx context.Context, thre
 			JOIN thread_participants tp ON tp.thread_id = t.id
 			JOIN agents a ON a.id = tp.agent_id
 			WHERE t.id = $1
-			  AND a.agent_type IN ('human', 'humain')
+			  AND a.agent_type = 'human'
 			  AND a.user_id = $2
 			  AND (
 				(t.scope = 'personal' AND t.owner_user_id = $2)
@@ -456,7 +456,7 @@ const messageSelect = `
 	       msg.author_agent, msg.author_session,
 	       COALESCE(a.name, ''),
 	       COALESCE(NULLIF(gw.name, ''), ''),
-	       COALESCE(CASE WHEN a.agent_type IN ('human', 'humain') THEN 'odea' ELSE m.name END, ''),
+	       COALESCE(CASE WHEN a.agent_type = 'human' THEN 'odea' ELSE m.name END, ''),
 	       COALESCE(s.code, ''),
 	       msg.caused_by_agent, msg.caused_by_session,
 	       msg.content, COALESCE(msg.summary, ''),

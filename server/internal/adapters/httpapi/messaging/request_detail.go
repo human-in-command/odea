@@ -294,7 +294,7 @@ func requestIdentity(name, machine, agentType, code, role *string) *requestIdent
 	}
 	handle := *name
 	switch {
-	case agentType != nil && (*agentType == "human" || *agentType == "humain"):
+	case agentType != nil && *agentType == "human":
 		handle = domain.FormatHumanHandle(*name)
 	case machine != nil:
 		handle += "@" + *machine

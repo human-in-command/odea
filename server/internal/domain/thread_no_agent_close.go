@@ -34,8 +34,8 @@ func IsAutoCloseEvent(event string) bool {
 // an agent present in a thread.
 func NonAgentTypes() []string {
 	return []string{
-		string(AgentNatureHuman), "humain",
-		string(AgentNatureGuest), "invite",
+		string(AgentNatureHuman),
+		string(AgentNatureGuest),
 		string(AgentNatureApplication),
 	}
 }

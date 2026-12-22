@@ -191,7 +191,7 @@ func (r *ContentRepo) IsUserThreadMember(ctx context.Context, threadID, userID i
 							  JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = $2
 							  WHERE tp.thread_id = t.id
 							    AND a.user_id = $2
-							    AND a.agent_type IN ('human', 'humain')
+							    AND a.agent_type = 'human'
 						  )
 						  OR EXISTS (
 							  SELECT 1 FROM thread_participants tp
@@ -207,7 +207,7 @@ func (r *ContentRepo) IsUserThreadMember(ctx context.Context, threadID, userID i
 							  LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
 							  WHERE tp.thread_id = t.id
 							    AND tp.session_id IS NOT NULL
-							    AND a.agent_type NOT IN ('human', 'humain')
+							    AND a.agent_type <> 'human'
 							    AND m.owner_user_id = $2
 							    AND COALESCE(mb.role, 'member') <> 'guest'
 						  )
@@ -349,7 +349,7 @@ func (r *ContentRepo) ListOpenParticipantSessionIDs(ctx context.Context, threadI
 		WHERE tp.thread_id = $1
 		  AND s.ended_at IS NULL
 		  AND (tp.session_id IS NULL OR tp.session_id = s.id)
-		  AND a.agent_type NOT IN ('human', 'humain')
+		  AND a.agent_type <> 'human'
 		ORDER BY s.id
 	`, threadID)
 	if err != nil {
@@ -381,7 +381,7 @@ func (r *ContentRepo) ListActiveParticipantSessionIDs(ctx context.Context, threa
 		WHERE tp.thread_id = $1
 		  AND s.ended_at IS NULL
 		  AND (tp.session_id IS NULL OR tp.session_id = s.id)
-		  AND a.agent_type NOT IN ('human', 'humain')
+		  AND a.agent_type <> 'human'
 		  AND COALESCE(sd.deliverer, s.deliverer) IN ('connector', 'connecteur')
 		  AND (
 		      (t.scope = 'personal' AND (t.owner_user_id IS NULL OR t.owner_user_id = COALESCE(a.user_id, m.owner_user_id)))

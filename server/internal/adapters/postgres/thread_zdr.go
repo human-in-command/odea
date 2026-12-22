@@ -133,7 +133,7 @@ func loadThreadZDR(ctx context.Context, pool *pgxpool.Pool, ownerUserID int64, s
 		  AND t.state = 'open'
 		  AND t.archived_at IS NULL
 		  AND COALESCE(a.user_id, m.owner_user_id) = $1
-		  AND a.agent_type NOT IN ('human', 'humain', 'guest', 'invite')
+		  AND a.agent_type NOT IN ('human', 'guest')
 		  AND ($2::bigint = 0 OR t.id = $2)
 		  AND ($3::bigint = 0 OR EXISTS (
 		      SELECT 1

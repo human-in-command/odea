@@ -55,7 +55,7 @@ test('createLocalMessage builds a non-reactable bubble while in flight', () => {
     localKey: 'local-1',
     threadId: 42,
     content: 'Haha excellent 😂',
-    author: { agent_type: 'humain', name: 'Emma', handle: 'emma@odea' },
+    author: { agent_type: 'human', name: 'Emma', handle: 'emma@odea' },
   });
   assert.equal(m._local, true);
   assert.equal(m._etatLocal, 'envoi');
@@ -69,7 +69,7 @@ test('classifyPollMessages avoids duplicates once a local-first message has its 
   // - #102 is recognized in idsDejaAffiches -> updated in place, NEVER duplicated!
   const pageItems = [
     { id: 101, author: { agent_type: 'claude-code' }, content: 'Blague !' },
-    { id: 102, author: { agent_type: 'humain' }, content: '😂' },
+    { id: 102, author: { agent_type: 'human' }, content: '😂' },
   ];
   const out = classifyPollMessages({
     pageItems,

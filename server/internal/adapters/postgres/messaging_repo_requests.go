@@ -188,7 +188,7 @@ func (r *MessagingRepo) ListMyRequests(ctx context.Context, filter domain.MyRequ
 		SELECT msg.id, msg.thread_id, msg.owner_user_id, msg.team_id, msg.kind,
 		       msg.author_agent, msg.author_session,
 		       COALESCE(a.name, ''),
-		       COALESCE(CASE WHEN a.agent_type IN ('human', 'humain') THEN 'odea' ELSE m.name END, ''),
+		       COALESCE(CASE WHEN a.agent_type = 'human' THEN 'odea' ELSE m.name END, ''),
 		       COALESCE(s.code, ''),
 		       msg.caused_by_agent, msg.caused_by_session,
 		       msg.content, COALESCE(msg.summary, ''),
@@ -373,7 +373,7 @@ func (r *MessagingRepo) ListOpenHumanQuestions(ctx context.Context, threadID int
 		SELECT DISTINCT m.id,
 		       COALESCE(
 		           CASE
-		               WHEN aa.agent_type IN ('human', 'humain') THEN aa.name || '@odea'
+		               WHEN aa.agent_type = 'human' THEN aa.name || '@odea'
 		               WHEN am.name IS NOT NULL THEN aa.name || '@' || am.name
 		               ELSE aa.name
 		           END,
