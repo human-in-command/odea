@@ -24926,6 +24926,29 @@ components:
           type: boolean
         token:
           type: string
+    Apiv3InstallationMCP:
+      type: object
+      required:
+        - global_scope
+        - project_mode
+      properties:
+        detected_global_mcps:
+          type: array
+          items:
+            type: string
+        global_scope:
+          type: string
+          enum:
+            - auditable
+            - isolated
+            - unauditable
+        project_mode:
+          type: string
+          enum:
+            - injected
+            - native
+            - translated
+            - unsupported
     Apiv3InstallationVerifyResponse:
       type: object
       required:
@@ -25346,6 +25369,8 @@ components:
           type: integer
         level:
           type: integer
+        mcp:
+          $ref: '#/components/schemas/Apiv3InstallationMCP'
         measured_at:
           type:
             - string

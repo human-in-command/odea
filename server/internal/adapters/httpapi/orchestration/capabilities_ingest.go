@@ -161,3 +161,22 @@ func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[strin
 		caps.MissingKinds = mk
 	}
 }
+
+// withInstallationMCP stores the installation's MCP declaration under
+// `mcp` in its capabilities. A declaration outside the closed lists is
+// dropped, as is one with no mode: the stored value is always readable by
+// GET /api/v3/machines. Server names are sorted and deduplicated.
+func withInstallationMCP(caps map[string]json.RawMessage, mcp *apiv3.InstallationMCP) (map[string]json.RawMessage, error) {
+	clean := mcp.Normalized()
+	if clean == nil {
+		return caps, nil
+	}
+	out := maps.Clone(caps)
+	if out == nil {
+		out = make(map[string]json.RawMessage, 1)
+	}
+	if err := marshalCapField(out, "mcp", clean); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

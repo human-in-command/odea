@@ -268,6 +268,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 	staleList := []StaleDeclarationEntry{}
 	gapList := []DeclarationGap{}
 	var accountsList []InstallationAccountPayload
+	var mcp *apiv3.InstallationMCP
 	if !excluded {
 		for k, l := range dep {
 			if k >= 500 {
@@ -294,6 +295,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 				accountsList, _ = buildInstallationAccounts(t, toolAccounts, fallbackCatalog)
 			}
 		}
+		mcp = installationMCP(t)
 		staleList = staleViewOf(c.Stale(name))
 		gapList = gapsView(t)
 	}
@@ -311,6 +313,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 		Provider:     providers[name],
 		Accounts:     accountsList,
 	}
+	entry.MCP = mcp
 	if mk != nil && mk.Len() > 0 {
 		entry.MissingKinds = mk
 	}

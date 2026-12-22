@@ -1345,6 +1345,9 @@ export interface Apiv3GatewayResponse {
 /** Go: odea/shared/apiv3.GatewayState */
 export type Apiv3GatewayState = 'active' | 'expired' | 'revoked' | 'to_activate';
 
+/** Go: odea/shared/apiv3.GlobalMCPScope */
+export type Apiv3GlobalMCPScope = 'auditable' | 'isolated' | 'unauditable';
+
 /** Go: odea/shared/apiv3.Handoff */
 export interface Apiv3Handoff {
   id: number;
@@ -1439,6 +1442,13 @@ export interface Apiv3InstallationEnrollResponse {
   kind: Apiv3EnrollmentKind;
   replaced: boolean;
   publication_key: string;
+}
+
+/** Go: odea/shared/apiv3.InstallationMCP */
+export interface Apiv3InstallationMCP {
+  project_mode: Apiv3ProjectMCPMode;
+  global_scope: Apiv3GlobalMCPScope;
+  detected_global_mcps?: string[];
 }
 
 /** Go: odea/shared/apiv3.InstallationVerifyResponse */
@@ -1620,6 +1630,7 @@ export interface Apiv3MachineInstallation {
   family: string;
   level: number;
   deprecated: boolean;
+  mcp?: Apiv3InstallationMCP;
 }
 
 /** Go: odea/shared/apiv3.MachineInventory */
@@ -2221,6 +2232,9 @@ export interface Apiv3ProjectListSummary {
   disputed: number;
   stale: number;
 }
+
+/** Go: odea/shared/apiv3.ProjectMCPMode */
+export type Apiv3ProjectMCPMode = 'injected' | 'native' | 'translated' | 'unsupported';
 
 /** Go: odea/shared/apiv3.ProjectMachine */
 export interface Apiv3ProjectMachine {

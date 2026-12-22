@@ -11,6 +11,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	machinesports "odea/server/internal/ports/machines"
+	"odea/shared/apiv3"
 )
 
 type overviewRepoAccum struct {
@@ -158,6 +159,7 @@ func buildMachineInstallationsAndRepos(
 			Family:            httpx.ToolFamilyName(inst.Tool),
 			Level:             lvl,
 			Deprecated:        false,
+			MCP:               installationMCPFromDecl(declMap),
 		})
 	}
 	// Include repositories present in inventory_choices even if not currently declared.
@@ -411,4 +413,18 @@ func buildMachineConnectorAndInventory(
 		}
 	}
 	return connectorObj, inventoryObj, toConfirmCount
+}
+
+// installationMCPFromDecl reads the `mcp` declaration of an installation, nil
+// when absent or outside the closed lists.
+func installationMCPFromDecl(declMap map[string]json.RawMessage) *apiv3.InstallationMCP {
+	raw, ok := declMap["mcp"]
+	if !ok {
+		return nil
+	}
+	var mcp apiv3.InstallationMCP
+	if json.Unmarshal(raw, &mcp) != nil {
+		return nil
+	}
+	return mcp.Normalized()
 }

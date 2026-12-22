@@ -185,6 +185,7 @@ type rawInstallation struct {
 	TestedMinVersion string                     `json:"tested_min_version"`
 	TestedMaxVersion string                     `json:"tested_max_version"`
 	CompatStatus     string                     `json:"compat_status"`
+	MCP              *apiv3.InstallationMCP     `json:"mcp"`
 }
 
 func installationAccountInputs(accounts []rawInstallationAccount) []orchestrationapp.InstallationAccountInput {
@@ -255,6 +256,9 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 			it.Capabilities, it.Present, it.Missing, it.MissingKinds,
 			it.Models, it.Subscription, it.Repositories, it.Permission, it.Stale, it.Gaps,
 		)
+		if err == nil {
+			caps, err = withInstallationMCP(caps, it.MCP)
+		}
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
 				apiv3.CodeInvalidField,
