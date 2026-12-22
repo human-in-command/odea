@@ -46,6 +46,9 @@ class CeilingTests(unittest.TestCase):
         self.assertEqual(nb.check_json_ceiling(tnc, base, js({"server/internal/domain/conduct.go": 0})), [])
         self.assertEqual(len(nb.check_json_ceiling(tnc, base, js({"server/internal/domain/conduct.go": 2}))), 1)
 
+    def test_contract_break_check_is_protected(self) -> None:
+        self.assertTrue(nb.is_protected("tools/contract_break.py"))
+
     def test_screens_strict_ceiling_raised_refused_and_lowered_accepted(self) -> None:
         ssc = "tests/front/screens-strict-ceilings.json"
         self.assertIn(ssc, nb.CEILING_JSONS)
