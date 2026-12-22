@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -18,8 +19,7 @@ import (
 
 func TestConnectorRefreshCatalogWiresToolsAndPersists(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
+	testhome.Set(t, home)
 
 	var hits atomic.Int32
 	before := api.Transport
@@ -96,8 +96,7 @@ func TestConnectorRefreshCatalogWiresToolsAndPersists(t *testing.T) {
 
 func TestConnectorRefreshCatalog404LegacyServer(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
+	testhome.Set(t, home)
 
 	before := api.Transport
 	api.Transport = &http.Transport{}

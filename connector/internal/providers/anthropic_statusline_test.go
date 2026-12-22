@@ -2,6 +2,7 @@ package providers
 
 import (
 	"errors"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -92,7 +93,7 @@ func TestAnthropicStoredLoginModes(t *testing.T) {
 		SessionQuotas:           func() *contract.Quotas { return current },
 	}
 	// Point HOME to empty dir so default ~/.claude/.credentials.json and ~/.claude.json are absent.
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	accs, err := noCreds.MachineAccounts()
 	if err != nil || len(accs) != 1 || accs[0].Provider != "anthropic" {
 		t.Fatalf("expected anthropic account from status line, got %+v (err=%v)", accs, err)

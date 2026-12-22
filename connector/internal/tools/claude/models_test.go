@@ -8,6 +8,7 @@ package claude
 
 import (
 	"errors"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"testing"
@@ -22,7 +23,7 @@ import (
 
 func claudeBench(t *testing.T, conf *config.ToolConfig) *Claude {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	return New(machine.LocalePath(), conf, nil)
 }
