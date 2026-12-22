@@ -2,7 +2,7 @@ package domain
 
 // ConductRuleNews tags an announcement carried by the reminders of a write.
 // It is not a conduct rule: it never competes with one nor gets recorded.
-const ConductRuleNews = "news"
+const ConductRuleNews ConductRule = "news"
 
 // AgentNewsLineMax bounds one announcement, in characters.
 const AgentNewsLineMax = 300

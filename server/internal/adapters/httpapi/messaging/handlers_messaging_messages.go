@@ -262,7 +262,7 @@ func conductRemindersToJSON(list []domain.ConductReminder) []conductReminderJSON
 	out := make([]conductReminderJSON, 0, len(list))
 	for _, r := range list {
 		out = append(out, conductReminderJSON{
-			Rule: r.Rule,
+			Rule: string(r.Rule),
 			Line: r.Line,
 		})
 	}

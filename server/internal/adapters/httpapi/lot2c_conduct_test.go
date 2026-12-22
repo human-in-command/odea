@@ -157,7 +157,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			"content": longContent,
 		}, http.StatusCreated)
 		rems1, ok := resp1["reminders"].([]any)
-		if !ok || len(rems1) != 1 || rems1[0].(map[string]any)["rule"] != domain.ConductRuleTooLong {
+		if !ok || len(rems1) != 1 || rems1[0].(map[string]any)["rule"] != string(domain.ConductRuleTooLong) {
 			t.Fatalf("expected too_long reminder, got %v", resp1["reminders"])
 		}
 
@@ -188,7 +188,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			"summary": "Follow-up",
 		}, http.StatusCreated)
 		rems2 := resp2["reminders"].([]any)
-		if len(rems2) != 1 || rems2[0].(map[string]any)["rule"] != domain.ConductRuleBurst {
+		if len(rems2) != 1 || rems2[0].(map[string]any)["rule"] != string(domain.ConductRuleBurst) {
 			t.Fatalf("expected burst reminder, got %v", resp2["reminders"])
 		}
 
@@ -198,7 +198,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			"content": "Third consecutive message without waiting.",
 		}, http.StatusCreated)
 		rems3 := resp3["reminders"].([]any)
-		if len(rems3) != 1 || rems3[0].(map[string]any)["rule"] != domain.ConductRuleJournal {
+		if len(rems3) != 1 || rems3[0].(map[string]any)["rule"] != string(domain.ConductRuleJournal) {
 			t.Fatalf("expected journal reminder, got %v", resp3["reminders"])
 		}
 
@@ -254,7 +254,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			"content": "Checking in after two weeks and 40+ messages.",
 		}, http.StatusCreated)
 		remsStale := respStale["reminders"].([]any)
-		if len(remsStale) != 1 || remsStale[0].(map[string]any)["rule"] != domain.ConductRuleGoalStale {
+		if len(remsStale) != 1 || remsStale[0].(map[string]any)["rule"] != string(domain.ConductRuleGoalStale) {
 			t.Fatalf("expected goal_stale reminder, got %v", respStale["reminders"])
 		}
 	})
@@ -362,7 +362,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			"content": longContent,
 		}, http.StatusCreated)
 		for _, raw := range respAgent["reminders"].([]any) {
-			if rule := raw.(map[string]any)["rule"].(string); rule == domain.ConductRuleTooLong {
+			if rule := raw.(map[string]any)["rule"].(string); rule == string(domain.ConductRuleTooLong) {
 				t.Fatalf("agent-only thread must not trigger too_long, got %v", respAgent["reminders"])
 			}
 		}
@@ -380,7 +380,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			"content": longContent,
 		}, http.StatusCreated)
 		remsH, ok := respHuman["reminders"].([]any)
-		if !ok || len(remsH) != 1 || remsH[0].(map[string]any)["rule"] != domain.ConductRuleTooLong {
+		if !ok || len(remsH) != 1 || remsH[0].(map[string]any)["rule"] != string(domain.ConductRuleTooLong) {
 			t.Fatalf("human thread must trigger too_long, got %v", respHuman["reminders"])
 		}
 	})
@@ -404,7 +404,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		}
 		countNews := func(rules []string) (n int) {
 			for _, r := range rules {
-				if r == domain.ConductRuleNews {
+				if r == string(domain.ConductRuleNews) {
 					n++
 				}
 			}
@@ -434,7 +434,7 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		}
 		client.mustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", int64(th["id"].(float64))), s1Headers, nil, http.StatusOK)
 		rules := post(s1Headers, strings.Repeat("Detailed technical context sentence. ", 50))
-		if countNews(rules) != all || len(rules) != all+1 || rules[0] != domain.ConductRuleTooLong {
+		if countNews(rules) != all || len(rules) != all+1 || rules[0] != string(domain.ConductRuleTooLong) {
 			t.Fatalf("want too_long then %d announcement(s), got %v", all, rules)
 		}
 		if n := countNews(post(s1Headers, "Second message.")); n != 0 {

@@ -366,7 +366,7 @@ func (r *MessagingRepo) CountGoalRemindersSince(ctx context.Context, threadID in
 		  AND rule = $2
 		  AND outcome = $3
 		  AND at >= $4
-	`, threadID, domain.ConductRuleGoalStale, domain.ConductOutcomeReminded, since).Scan(&n)
+	`, threadID, string(domain.ConductRuleGoalStale), domain.ConductOutcomeReminded, since).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("count goal reminders for thread %d: %w", threadID, err)
 	}

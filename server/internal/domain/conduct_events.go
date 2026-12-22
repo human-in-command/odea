@@ -13,8 +13,8 @@ import (
 
 // Additional non-message conduct rule slugs recorded in conduct_events.
 const (
-	ConductRuleVolatileGoal           = "volatile_goal"
-	ConductRuleHandoffMissingSections = "handoff_missing_sections"
+	ConductRuleVolatileGoal           ConductRule = "volatile_goal"
+	ConductRuleHandoffMissingSections ConductRule = "handoff_missing_sections"
 )
 
 // Conduct event outcomes stored in conduct_events.outcome.
@@ -166,9 +166,9 @@ func IsConductGuardrailCode(code apiv3.RefusalCode) bool {
 // AlsoTriggeredConductRules returns the rule slugs of non-nil reminder
 // candidates that were masked by the winning selected rule, sorted by
 // conductPriority.
-func AlsoTriggeredConductRules(selected string, candidates ...*ConductReminder) []string {
-	var masked []string
-	seen := make(map[string]struct{}, len(candidates))
+func AlsoTriggeredConductRules(selected ConductRule, candidates ...*ConductReminder) []ConductRule {
+	var masked []ConductRule
+	seen := make(map[ConductRule]struct{}, len(candidates))
 	for _, c := range candidates {
 		if c == nil || c.Rule == "" || c.Rule == selected {
 			continue
@@ -265,7 +265,7 @@ func CountsAsBurstFollowUp(recent []ConductRecentMessage, author ConductAuthor, 
 // ConductEventRecord describes a single content-free conduct event to persist.
 type ConductEventRecord struct {
 	At          time.Time
-	Rule        string
+	Rule        ConductRule
 	Outcome     string
 	RefEventID  *int64
 	AgentID     *int64
@@ -273,7 +273,7 @@ type ConductEventRecord struct {
 	ThreadID    *int64
 	OwnerUserID *int64
 	HTTPStatus  *int
-	Meta        map[string]any
+	Meta        ConductMeta
 }
 
 // WriteRefusalRecord describes a single 4xx write refusal persisted in write_refusals.

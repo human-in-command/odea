@@ -29,7 +29,6 @@
     "connector/internal/pyjson/write.go": 2
   },
   "core_untyped_maps": {
-    "server/internal/adapters/postgres/conduct_repo.go": 1,
     "server/internal/adapters/postgres/content_repo_gateways.go": 1,
     "server/internal/adapters/postgres/handoff_context_repo.go": 1,
     "server/internal/adapters/postgres/orchestration_runtime_delivery.go": 1,
@@ -73,10 +72,7 @@
     "server/internal/app/orchestration/session_capabilities_marshal.go": 2,
     "server/internal/app/orchestration/turn_failure.go": 1,
     "server/internal/app/orchestration/turn_failure_chain.go": 7,
-    "server/internal/app/session/session_mutations.go": 2,
-    "server/internal/app/session/session_ui_list.go": 1,
-    "server/internal/app/session/welcome_builders.go": 15,
-    "server/internal/app/shared/conduct_recording.go": 5,
+    "server/internal/app/session/session_mutations.go": 1,
     "server/internal/app/shared/launch_params.go": 3,
     "server/internal/app/shared/terminate_payload.go": 5,
     "server/internal/app/ui/questions.go": 1,
@@ -89,8 +85,6 @@
     "server/internal/domain/agent_public_name.go": 1,
     "server/internal/domain/anchors.go": 1,
     "server/internal/domain/auto_handoff_breaker.go": 2,
-    "server/internal/domain/conduct_events.go": 1,
-    "server/internal/domain/conduct_reminders.go": 1,
     "server/internal/domain/errors.go": 5,
     "server/internal/domain/free_backoff.go": 4,
     "server/internal/domain/free_trial.go": 1,
@@ -108,7 +102,7 @@
     "server/internal/domain/quota_readable.go": 10,
     "server/internal/domain/session_names.go": 9,
     "server/internal/domain/spaces.go": 1,
-    "server/internal/domain/task_contract_delivery.go": 5,
+    "server/internal/domain/task_contract_delivery.go": 4,
     "server/internal/domain/tool_account_declaration.go": 12,
     "server/internal/domain/zdr.go": 2
   },

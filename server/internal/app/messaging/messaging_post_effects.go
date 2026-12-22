@@ -289,7 +289,7 @@ func (s *Service) evaluatePostConduct(txCtx context.Context, actor domain.Actor,
 	burstRem := domain.BurstReminder(domain.SecondsForBurst(recent, cAuthor, now, kind, isQuestionForHuman), s.conduct.BurstWindowSec)
 	goalRem := s.postGoalStaleReminder(txCtx, th, cAuthor, now)
 	conductReminders := domain.SelectConductReminder(poorQ, longRem, journalRem, burstRem, goalRem)
-	winnerRule := ""
+	var winnerRule domain.ConductRule
 	if len(conductReminders) > 0 {
 		winnerRule = conductReminders[0].Rule
 	}
