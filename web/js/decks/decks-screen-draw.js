@@ -59,9 +59,9 @@ function pill(status) {
  */
 function fingerprintOf(ctx) {
   const { local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs } = ctx;
-  return [local.threadState || '', isPastRound() ? 1 : 0, state.filtre, state.depuisRetour ? 1 : 0, modeDoc(), boardCols(), laidOut() ? 1 : 0, state.masquerDiff ? 1 : 0, [...state.saisieCarte].join('.'), choice().map((c) => c.key).join(','), state.archives, state.doc && state.doc.archived_at ? 1 : 0, state.courant, state.garde, state.entete, state.cible, state.mode, state.fin, state.plusTard.size, [...state.remOuvertes].join('.'),
-    (state.remarques || []).map((r) => `${r.id}${r.resolved_at ? 'r' : ''}`).join(','), state.remErreur ? 1 : 0, ...state.blocs.map((b) =>
-    `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.envoi.has(b.id) ? 1 : 0}:${brs.has(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}`)].join('|');
+  return [local.threadState || '', isPastRound() ? 1 : 0, state.filter, state.sinceFeedback ? 1 : 0, modeDoc(), boardCols(), laidOut() ? 1 : 0, state.hideDiff ? 1 : 0, [...state.openInputs].join('.'), choice().map((c) => c.key).join(','), state.archives, state.doc && state.doc.archived_at ? 1 : 0, state.current, state.lastChosen, state.sectionHeader, state.target, state.mode, state.atEnd, state.later.size, [...state.openRemarks].join('.'),
+    (state.remarks || []).map((r) => `${r.id}${r.resolved_at ? 'r' : ''}`).join(','), state.remarksError ? 1 : 0, ...state.blocks.map((b) =>
+    `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.sending.has(b.id) ? 1 : 0}:${brs.has(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}`)].join('|');
 }
 
 /**
@@ -77,7 +77,7 @@ function focusKeyOf(ctx) {
   const txt = (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') ? /** @type {HTMLTextAreaElement|HTMLInputElement} */ (el) : null;
   return {
     f: el.dataset.f,
-    repli: c && c !== el ? c.dataset.f : (state.courant !== null ? `c${state.courant}` : null),
+    repli: c && c !== el ? c.dataset.f : (state.current !== null ? `c${state.current}` : null),
     selStart: txt && typeof txt.selectionStart === 'number' ? txt.selectionStart : null,
     selEnd: txt && typeof txt.selectionEnd === 'number' ? txt.selectionEnd : null,
   };
@@ -120,7 +120,7 @@ function syncLiveDraftsOf(ctx) {
   const compTa = /** @type {(HTMLTextAreaElement & { _lastVal?: string }) | null} */ (composition.querySelector('textarea.trv-composition-text'));
   if (compTa && compTa.value !== compTa._lastVal) {
     compTa._lastVal = compTa.value;
-    if (state.cible != null) brs.keep(state.cible, compTa.value);
+    if (state.target != null) brs.keep(state.target, compTa.value);
     else brs.keepDocument(docId, compTa.value);
   }
 }
@@ -144,7 +144,7 @@ function renderedTextOf(ctx, id, text, cssClass) {
  */
 function updateRestOf(ctx) {
   const { state, signalDoc } = ctx;
-  const n = leftToReview(state.doc, state.blocs);
+  const n = leftToReview(state.doc, state.blocks);
   if (n === null || !state.doc || n === state.doc.to_review) return;
   state.doc = { ...state.doc, to_review: n };
   signalDoc();
@@ -165,7 +165,7 @@ function drawOf(ctx, force) {
   hostName.classList.toggle('board-multi', !grid() && state.mode === 'bureau' && boardCols() > 1);
   const v = visible();
   const list = v.cards.map((b) => b.id);
-  state.courant = currentBlock(list, state.courant, state.garde);
+  state.current = currentBlock(list, state.current, state.lastChosen);
   const sig = fingerprint();
   drawBack();
   drawTop();
@@ -190,18 +190,18 @@ function drawTopOf(ctx) {
   if (!d) return;
   title.textContent = d.title;
   title.title = d.title;
-  const vmax = maxDocumentVersion(state.blocs);
+  const vmax = maxDocumentVersion(state.blocks);
   onTitle.textContent = [`${words().Nom} #${d.id}${vmax > 1 ? ` · v${vmax}` : ''}`, thread && thread.subject, d.owner && authorName(d.owner)]
     .filter(Boolean).join(' · ');
   for (const x of [toggle, mToggle, colsBar]) x.hidden = true;
-  const hasImages = (state.blocs || []).some((b) => b && b.type === 'attachment');
+  const hasImages = (state.blocks || []).some((b) => b && b.type === 'attachment');
   sizeBar.hidden = laidOut() || !hasImages || state.mode !== 'bureau';
   bDiff.hidden = !(vmax > 1);
-  bDiff.classList.toggle('on', !state.masquerDiff);
+  bDiff.classList.toggle('on', !state.hideDiff);
   if (isNatureReading()) { seg.hidden = true; return; }
   seg.hidden = false;
   const c = accounts(aShow(), choice());
-  const sigSeg = `${state.filtre}|${JSON.stringify(filtersOf(choice()))}|${JSON.stringify(c)}`;
+  const sigSeg = `${state.filter}|${JSON.stringify(filtersOf(choice()))}|${JSON.stringify(c)}`;
   if (seg.dataset.sig === sigSeg) return;
   seg.dataset.sig = sigSeg;
   clear(segG).append(...filters(c, () => {}));
@@ -215,9 +215,9 @@ function drawTopOf(ctx) {
  */
 function filterButtonsOf(ctx, c, before) {
   const { state, choice, setFilter } = ctx;
-  return usefulFilters(filtersOf(choice()), c, state.filtre).map(([key, lib]) => {
-    const b = h('button', { class: `trv-filter${state.filtre === key ? ' on' : ''}`, type: 'button',
-      'aria-pressed': String(state.filtre === key), dataset: { filtre: key }, title: tp('te.show_filter_tip', { lib: lib.toLowerCase() }) },
+  return usefulFilters(filtersOf(choice()), c, state.filter).map(([key, lib]) => {
+    const b = h('button', { class: `trv-filter${state.filter === key ? ' on' : ''}`, type: 'button',
+      'aria-pressed': String(state.filter === key), dataset: { filtre: key }, title: tp('te.show_filter_tip', { lib: lib.toLowerCase() }) },
     h('span', { text: lib }), h('b', { class: 'trv-chip-n', text: String(c[key]) }));
     b.addEventListener('click', () => { before(); setFilter(key); });
     return b;
@@ -231,7 +231,7 @@ function filterButtonsOf(ctx, c, before) {
  */
 function bannerOf(ctx, v) {
   const { state, choice, aShow, setFilter } = ctx;
-  const x = filterBanner(state.filtre, v.cards.length, accounts(aShow(), choice()).tout, filtersOf(choice()));
+  const x = filterBanner(state.filter, v.cards.length, accounts(aShow(), choice()).tout, filtersOf(choice()));
   if (!x) return null;
   const b = h('button', { class: 'btn trv-bandeau-b', type: 'button', text: x.action });
   b.addEventListener('click', () => setFilter('tout'));
@@ -246,7 +246,7 @@ function bannerOf(ctx, v) {
  */
 function draftBannerOf(ctx, v) {
   const { state, brs, returnValue } = ctx;
-  const x = hiddenDrafts(state.filtre, v.cards.flatMap(panelContents).map((b) => b.id), state.blocs.map((b) => b.id), brs.blocks());
+  const x = hiddenDrafts(state.filter, v.cards.flatMap(panelContents).map((b) => b.id), state.blocks.map((b) => b.id), brs.blocks());
   if (!x) return null;
   const b = h('button', { class: 'btn trv-bandeau-b', type: 'button', text: x.action, dataset: { f: 'revenir' },
     'aria-label': tp('te.back_block_aria', { id: x.id }) });
@@ -262,9 +262,9 @@ function draftBannerOf(ctx, v) {
  */
 function returnValueOf(ctx, id) {
   const { state, choose, openSheet, focusInput } = ctx;
-  state.depuisRetour = false;
-  state.filtre = 'tout';
-  state.fin = false;
+  state.sinceFeedback = false;
+  state.filter = 'tout';
+  state.atEnd = false;
   choose(id, true);
   if (state.mode === 'mobile') openSheet(true); else focusInput();
 }
@@ -312,7 +312,7 @@ function menuActionsOf(ctx) {
   const d = state.doc;
   if (!d || d.archived_at) return [];
   const cat = pageCategory(d);
-  const filed = !!(state.humain && state.humain.state === 'filed');
+  const filed = !!(state.human && state.human.state === 'filed');
   const tel = state.mode === 'mobile';
   const item = (/** @type {string} */ text, /** @type {string} */ help, /** @type {() => unknown} */ run) => {
     const b = h('button', { class: 'chip trv-arch trv-liste-m', type: 'button', role: 'menuitem', text: text, title: help });
@@ -333,12 +333,12 @@ function menuActionsOf(ctx) {
   if (!filed) {
     out.push(item(tp('te.file_no_reply'), tp('te.file_no_reply_tip'), () => listAction('file')));
   }
-  if (tel && cat === 'pour_toi' && !filed && state.suivant) {
-    out.push(item(tp('te.next_btn'), tp('te.next_tip', { titre: state.suivant.title }), goNext));
+  if (tel && cat === 'pour_toi' && !filed && state.next) {
+    out.push(item(tp('te.next_btn'), tp('te.next_tip', { titre: state.next.title }), goNext));
   }
   if (filed) out.push(item(tp('dt.put_back'), tp('te.put_back_tip'), () => listAction('unfile')));
   if (cat !== 'trancher') {
-    if (!filed && (!state.humain || state.humain.state !== 'new')) {
+    if (!filed && (!state.human || state.human.state !== 'new')) {
       out.push(item(tp('te.mark_new_quoted'), tp('te.mark_new_tip'), () => listAction('new')));
     }
     // a not-filed note already has "It's for me" in the bar
@@ -359,10 +359,10 @@ function menuActionsOf(ctx) {
  */
 function setFilterOf(ctx, key) {
   const { state, draw } = ctx;
-  state.garde = keptBeforeFilter(state.courant, state.garde);
-  state.filtre = key;
-  state.fin = false;
-  state.courant = state.garde;
+  state.lastChosen = keptBeforeFilter(state.current, state.lastChosen);
+  state.filter = key;
+  state.atEnd = false;
+  state.current = state.lastChosen;
   draw();
 }
 

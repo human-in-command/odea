@@ -49,12 +49,12 @@ import { choiceHolder } from './decks-screen-work.js';
 /** @param {{ sheet: HTMLElement, stack: HTMLElement, state: DeckState, syncBack: () => void, drawRemarks: () => void, focusInput: () => void }} ctx */
 function createMobileSheetController({ sheet, stack, state, syncBack, drawRemarks, focusInput }) {
   function applyClosed() {
-    state.feuille = false;
-    if (state.mode === 'mobile') state.entete = null;
+    state.sheetOpen = false;
+    if (state.mode === 'mobile') state.sectionHeader = null;
     sheet.hidden = true;
-    state.sigRem = '';
-    state.sigCompo = '';
-    state.feuilleVue = 'tout';
+    state.remarksSig = '';
+    state.composerSig = '';
+    state.sheetView = 'tout';
     for (const x of stack.querySelectorAll('mark.trv-pas.actif')) x.classList.remove('actif');
     syncBack();
   }
@@ -65,7 +65,7 @@ function createMobileSheetController({ sheet, stack, state, syncBack, drawRemark
     closeOnOutsideClick: false,
     bindTriggerClick: false,
     initialFocus: null,
-    onClose: (/** @type {{ reason: string }} */ { reason }) => { if (reason === 'escape' && state.feuille) applyClosed(); },
+    onClose: (/** @type {{ reason: string }} */ { reason }) => { if (reason === 'escape' && state.sheetOpen) applyClosed(); },
   });
   function openSheet(/** @type {boolean} */ open) {
     if (!open) {
@@ -73,9 +73,9 @@ function createMobileSheetController({ sheet, stack, state, syncBack, drawRemark
       applyClosed();
       return;
     }
-    state.feuille = true;
-    state.sigRem = '';
-    state.sigCompo = '';
+    state.sheetOpen = true;
+    state.remarksSig = '';
+    state.composerSig = '';
     if (!ctrl.isOpen()) ctrl.open({ focus: false });
     drawRemarks();
     focusInput();
@@ -159,8 +159,8 @@ function drawSectionTitle({ state, mSec, brs, readOnlyReasonFor, blockActions, c
       const id = s.head.id;
       rq.addEventListener('click', () => {
         if (secRqState.mode === 'disabled') return;
-        state.cible = id;
-        state.sigCompo = '';
+        state.target = id;
+        state.composerSig = '';
         chooseHeader(id);
       });
       // the section attachment (the context image) under its text
@@ -199,7 +199,7 @@ function drawCardButtons(ctx, b, ch) {
     const n = (b.remarks || []).length;
     const roReason = readOnlyReasonFor(b);
     const rqState = blockCommentButtonState({ readOnlyReason: roReason, remarkCount: n });
-    const frozen = !!roReason || state.envoi.has(b.id);
+    const frozen = !!roReason || state.sending.has(b.id);
     const circle = (
       /** @type {string} */ cls, /** @type {Node} */ iconEl, /** @type {string} */ label,
       /** @type {() => void} */ what, extra = {},
@@ -221,9 +221,9 @@ function drawCardButtons(ctx, b, ch) {
     const rqB = circle(`rq${brs.has(b.id) ? ' brouillon' : ''}`, ic('bulle'), brs.has(b.id) ? tp('te.draft_cap') : n ? `${tp('docs.remarks_title')} ${n}` : tp('docs.remark_title'),
       () => {
         if (rqState.mode === 'disabled') return;
-        state.passageCarte = null;
-        state.cible = b.id;
-        state.sigCompo = '';
+        state.cardPassage = null;
+        state.target = b.id;
+        state.composerSig = '';
         openSheet(true);
       },
       { disabled: rqState.disabled, title: rqState.title,
@@ -263,11 +263,11 @@ function createPage(ctx) {
    * to come back to.
    */
   function drawEnd() {
-    const f = stackBottom(aShow(), state.plusTard, choice());
+    const f = stackBottom(aShow(), state.later, choice());
     mSec.hidden = true;
-    const review = (/** @type {number} */ id) => { state.fin = false; state.filtre = 'tout'; choose(id, false); };
+    const review = (/** @type {number} */ id) => { state.atEnd = false; state.filter = 'tout'; choose(id, false); };
     const takeBack = h('button', { class: 'btn trv-end-b', type: 'button', text: tp('te.review_start'), dataset: { f: 'fin' } });
-    takeBack.addEventListener('click', () => { state.fin = false; const l = ids(); if (l.length) review(l[0]); else draw(true); });
+    takeBack.addEventListener('click', () => { state.atEnd = false; const l = ids(); if (l.length) review(l[0]); else draw(true); });
     stack.appendChild(h('div', { class: 'trv-end' },
       h('span', { class: 'trv-end-ic', 'aria-hidden': 'true' }, ic('ok')),
       h('h3', { text: f.title }),
@@ -287,10 +287,10 @@ function createPage(ctx) {
     if (grid()) { drawMobileGrid(v); return; }
     mSom.hidden = true;
     const list = v.cards.map((b) => b.id);
-    const b = block(state.courant);
+    const b = block(state.current);
     const ch = blockChoices(choiceHolder(b));
-    const bi = summary(state.blocs, choice());
-    const later = stackBottom(state.blocs, state.plusTard, choice()).later.length; // set aside and still to see
+    const bi = summary(state.blocks, choice());
+    const later = stackBottom(state.blocks, state.later, choice()).later.length; // set aside and still to see
     const toDecide = bi.total > 0;
     clear(mProg);
     mProg.hidden = false;
@@ -310,13 +310,13 @@ function createPage(ctx) {
     // the same card redrawn keeps the place where it was being read; another starts at its
     // top
     const pScroll = stack.scrollTop;
-    const sameCard = !!b && !state.fin && stack.dataset.bloc === String(b.id);
-    stack.dataset.bloc = b && !state.fin ? String(b.id) : '';
+    const sameCard = !!b && !state.atEnd && stack.dataset.bloc === String(b.id);
+    stack.dataset.bloc = b && !state.atEnd ? String(b.id) : '';
     clear(stack);
-    if (state.fin) { drawEnd(); return; }
+    if (state.atEnd) { drawEnd(); return; }
     if (!b) {
-      if (state.blocs.length && ban) stack.append(.../** @type {Node[]} */ ([ban, banBr].filter(Boolean)));
-      else stack.appendChild(h('p', { class: 'faint trv-empty', text: state.blocs.length
+      if (state.blocks.length && ban) stack.append(.../** @type {Node[]} */ ([ban, banBr].filter(Boolean)));
+      else stack.appendChild(h('p', { class: 'faint trv-empty', text: state.blocks.length
         ? tp('te.no_block_show') : tp('te.no_blocks_yet', { ce: words().Ce }) }));
       clear(actionsM);
       return;
@@ -339,8 +339,8 @@ function createPage(ctx) {
  */
 function createBlockTargets({ state, center, block, panelOf, words, choose, draw, drawRemarks, focusInput, ids, visible }) {
   function withdrawChip() {
-    state.cible = null;
-    state.sigCompo = '';
+    state.target = null;
+    state.composerSig = '';
     drawRemarks();
     focusInput();
   }
@@ -360,13 +360,13 @@ function createBlockTargets({ state, center, block, panelOf, words, choose, draw
   function showBlock(/** @type {number} */ id) {
     const b = block(id);
     if (!b) return;
-    state.fin = false;
+    state.atEnd = false;
     const seen = ids().includes(panelOf(id))
       || (isHeader(b) && visible().sections.some((s) => s.head && s.head.id === id));
     // a block from before the feedback, targeted from the discussion: everything comes back
-    if (!seen) { state.filtre = 'tout'; state.depuisRetour = false; }
+    if (!seen) { state.filter = 'tout'; state.sinceFeedback = false; }
     if (isHeader(b) && !(state.mode === 'mobile' && ids().includes(id))) {
-      state.entete = id;
+      state.sectionHeader = id;
       draw();
       const el = center.querySelector(`[data-bloc="${id}"]`);
       if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });

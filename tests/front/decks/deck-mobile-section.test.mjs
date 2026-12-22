@@ -60,7 +60,7 @@ test('a card drawn on a phone shows the title of its section', () => {
     { id: 2, type: 'text', content: 'A card of the section.', status: 'to_review', version: 1 },
   ];
   const view = filteredView(blocks, 'tout', DEFAULT_CHOICE);
-  const state = { blocs: blocks, courant: 2, plusTard: new Set(), envoi: new Set(), fin: false, mode: 'mobile' };
+  const state = { blocks: blocks, current: 2, later: new Set(), sending: new Set(), atEnd: false, mode: 'mobile' };
   const el = () => new FakeElement('div');
   const page = { stack: el(), sheet: el(), mProg: el(), mSom: el(), mSec: el(), filterM: el(), actionsM: el(), mToggle: el() };
   const { drawMobile } = createDeckMobile({

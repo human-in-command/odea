@@ -47,15 +47,15 @@ function drawRemarksOf(ctx) {
   } else if (headRem.parentNode !== right || composition.parentNode !== right) {
     right.append(headRem, listRem, composition);
   }
-  const sigL = `${(state.remarques || []).map((r) => r.id).join(',')}|${state.remErreur ? 1 : 0}`;
-  if (sigL !== state.sigRem) {
-    state.sigRem = sigL;
+  const sigL = `${(state.remarks || []).map((r) => r.id).join(',')}|${state.remarksError ? 1 : 0}`;
+  if (sigL !== state.remarksSig) {
+    state.remarksSig = sigL;
     drawList();
   }
-  const target = state.cible != null ? block(state.cible) : null;
-  const sigC = `${state.cible}|${canWrite() ? 1 : 0}|${state.doc && state.doc.archived_at ? 1 : 0}|${target && target.archived ? 1 : 0}`;
-  if (sigC !== state.sigCompo) {
-    state.sigCompo = sigC;
+  const target = state.target != null ? block(state.target) : null;
+  const sigC = `${state.target}|${canWrite() ? 1 : 0}|${state.doc && state.doc.archived_at ? 1 : 0}|${target && target.archived ? 1 : 0}`;
+  if (sigC !== state.composerSig) {
+    state.composerSig = sigC;
     drawComposition();
   }
 }
@@ -69,11 +69,11 @@ function drawListOf(ctx) {
   const inBottom = !listRem.childElementCount || listScroll + listRem.clientHeight >= listRem.scrollHeight - 24;
   clear(headRem);
   clear(listRem);
-  const rs = state.remarques || [];
+  const rs = state.remarks || [];
   headRem.append(h('span', { class: 'trv-kicker', text: tp('te.discussion') }),
     h('span', { class: 'faint', text: remarksLabel(rs.length) }));
-  if (state.remErreur && !rs.length) {
-    listRem.appendChild(errorBox(state.remErreur));
+  if (state.remarksError && !rs.length) {
+    listRem.appendChild(errorBox(state.remarksError));
     return;
   }
   if (!rs.length) {
@@ -92,8 +92,8 @@ function drawListOf(ctx) {
   // the discussion only follows the bottom if one was there, at first render or for one's
   // own remark
   // one's own: only when it has just arrived (the list grew), not at each redraw
-  const grown = rs.length > state.nListe;
-  state.nListe = rs.length;
+  const grown = rs.length > state.listCount;
+  state.listCount = rs.length;
   const mine = grown && rs[rs.length - 1].author && rs[rs.length - 1].author.agent_type === IDENTITY_HUMAN;
   listRem.scrollTop = inBottom || mine ? listRem.scrollHeight : listScroll;
 }
@@ -104,9 +104,9 @@ function drawListOf(ctx) {
 function drawCompositionOf(ctx) {
   const { state, composition, block, canWrite, words, passageQuote, readingNote, blockChip, pendingPassage, brs, docId, draw, tid, read } = ctx;
   clear(composition);
-  const target = state.cible != null ? block(state.cible) : null;
-  if (state.cible != null && !target) state.cible = null;
-  const b = state.cible != null ? block(state.cible) : null;
+  const target = state.target != null ? block(state.target) : null;
+  if (state.target != null && !target) state.target = null;
+  const b = state.target != null ? block(state.target) : null;
   if (!canWrite()) {
     composition.appendChild(h('div', { class: 'faint trv-dec-note', text: readingNote() }));
     return;
@@ -152,7 +152,7 @@ function drawCompositionOf(ctx) {
       /** @type {Routes['POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks'] | Routes['POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks']} */
       const r = await api('POST', remarkPath(tid, docId, onBlock ? b.id : null),
         remarkBody(text, passage ? passage.anchor : null, { silent: true, auto_resume: onBlock && asksDecision(b) }));
-      if (passage && state.passageCarte === passage) state.passageCarte = null;
+      if (passage && state.cardPassage === passage) state.cardPassage = null;
       if (onBlock) {
         if (sendClears(text, brs.read(b.id))) {
           brs.keep(b.id, '');
@@ -162,7 +162,7 @@ function drawCompositionOf(ctx) {
         const updated = mergeBlockRemark(x, // only a block answer carries `block`; a generated interface and the pure module's open
             // record type do not overlap for the checker: same JSON object
             /** @type {DeckBlock | null} */ (('block' in r && r.block) || null), /** @type {BlockRemark} */ (/** @type {unknown} */ (r.remark)));
-        if (updated) state.blocs = replaceBlock(state.blocs, updated);
+        if (updated) state.blocks = replaceBlock(state.blocks, updated);
       } else if (sendClears(text, brs.readDocument(docId))) {
         brs.keepDocument(docId, '');
         if (ta.isConnected) ta.value = '';
@@ -170,7 +170,7 @@ function drawCompositionOf(ctx) {
       warning.refresh();
       // a remark the server has just recorded carries its id
       const freshOne = r.remark ? /** @type {ScreenRemark | null} */ (remarkList(r.remark)) : null;
-      if (freshOne) state.remarques = [...(state.remarques || []), freshOne];
+      if (freshOne) state.remarks = [...(state.remarks || []), freshOne];
       if (r.remark && state.doc) state.doc = roundAfterRemark(state.doc, r.remark.id);
       showAck(tp('te.noted_pass'));
       draw();

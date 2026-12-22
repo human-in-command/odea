@@ -33,7 +33,7 @@ import { pendingRemarkCount } from './decks-round-pure.js';
 function buildReadOnlyReviewActions({
   d, state, local, isPastRound, openThread, reopenThread, read, archiveAction, listAction,
 }) {
-  const filed = !!(state.humain && state.humain.state === 'filed');
+  const filed = !!(state.human && state.human.state === 'filed');
   const roActions = [];
   const tb = threadBannerState(local.threadState ? { state: local.threadState } : null);
   if (tb && tb.canReopen) {
@@ -88,7 +88,7 @@ function drawRoundTabsOf(ctx) {
   roundTabsEl.hidden = tabs.length <= 1;
   if (roundTabsEl.hidden) { clear(roundTabsEl); return; }
   const activeN = state.selectedRound !== null ? state.selectedRound : state.latestRound;
-  const liveBlocks = (state.blocs || []).filter(isCard);
+  const liveBlocks = (state.blocks || []).filter(isCard);
   const liveCount = liveBlocks.length;
   const allImages = liveCount > 0 && liveBlocks.every((b) => b.type === 'attachment' && b.attachment && /^image\//.test(b.attachment.type || ''));
   const hintText = isPastRound()
@@ -150,7 +150,7 @@ function setReviewMoreOf(ctx, open) {
 function pendingFeedbackCountOf(ctx) {
   const { state, local, brs, docId } = ctx;
   const genDraft = (local.reviewGenInput ? local.reviewGenInput.value : brs.readDocument(docId)).trim() ? 1 : 0;
-  return (state.passeChoix || 0) + pendingRemarkCount(state.doc) + genDraft;
+  return (state.silentChoices || 0) + pendingRemarkCount(state.doc) + genDraft;
 }
 
 /**
@@ -165,7 +165,7 @@ async function reopenThreadOf(ctx, triggerBtn = null) {
   try {
     /** @type {Routes['POST /api/v3/admin/threads/{thread_id}/reopen']} */
     const updated = await api('POST', threadReopenPath(tid), { reason: tp('te.reopen_from_doc_reason') });
-    if (state.demonte) return;
+    if (state.unmounted) return;
     local.threadState = (updated && updated.state) || 'open';
     if (thread) thread.state = local.threadState;
     if (onThread) {
@@ -174,7 +174,7 @@ async function reopenThreadOf(ctx, triggerBtn = null) {
     lineState.hidden = true;
     state.sig = '';
     local.actionsSig = '';
-    state.sigCompo = '';
+    state.composerSig = '';
     setBanner();
     drawActions();
     drawReviewBar();
@@ -219,9 +219,9 @@ function drawReviewBarOf(ctx) {
   }
   reviewBarEl.hidden = false;
   reviewBarEl.classList.remove('is-readonly');
-  const b = summary(state.blocs, choice());
-  const remCount = (state.remarques && state.remarques.length)
-    || (state.blocs || []).reduce((acc, x) => acc + ((x && x.remarks && x.remarks.length) || 0), 0);
+  const b = summary(state.blocks, choice());
+  const remCount = (state.remarks && state.remarks.length)
+    || (state.blocks || []).reduce((acc, x) => acc + ((x && x.remarks && x.remarks.length) || 0), 0);
   const isReadOnlyKindDoc = isNatureReading();
   const barLabels = reviewBarLabels(d);
   const countText = isReadOnlyKindDoc

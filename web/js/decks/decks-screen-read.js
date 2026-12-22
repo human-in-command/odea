@@ -47,7 +47,7 @@ import { choiceHolder, screenBlock } from './decks-screen-work.js';
  */
 function createView({ state, backLine, draw }, choice) {
   const visible = () => {
-    const v = filteredView(aShow(), state.filtre, choice());
+    const v = filteredView(aShow(), state.filter, choice());
     return state.mode === 'mobile' ? phoneView(v) : v;
   };
   const ids = () => visible().cards.map((b) => b.id);
@@ -55,30 +55,30 @@ function createView({ state, backLine, draw }, choice) {
   // the blocks the view and its filters apply to
   const fresh = () => {
     const r = state.doc && state.doc.feedback;
-    return r && r.new && r.new.length ? onlyNew(state.blocs, r.new) : [];
+    return r && r.new && r.new.length ? onlyNew(state.blocks, r.new) : [];
   };
-  const aShow = () => (state.depuisRetour && accounts(fresh(), choice()).tout ? fresh() : state.blocs);
+  const aShow = () => (state.sinceFeedback && accounts(fresh(), choice()).tout ? fresh() : state.blocks);
   // read only while something is new since the feedback, which the document then carries
   const feedbackAt = () => /** @type {string} */ (state.doc?.feedback?.at);
   let backSig = '';
   function drawBack() {
     const n = accounts(fresh(), choice()).tout;
-    const total = accounts(state.blocs, choice()).tout;
-    const sig = n ? `${n}|${total}|${state.depuisRetour}|${feedbackAt()}` : '';
+    const total = accounts(state.blocks, choice()).tout;
+    const sig = n ? `${n}|${total}|${state.sinceFeedback}|${feedbackAt()}` : '';
     if (sig === backSig) return;
     backSig = sig;
     backLine.hidden = !n;
     if (!n) { clear(backLine); return; }
-    const alone = !!state.depuisRetour;
+    const alone = !!state.sinceFeedback;
     const b = h('button', { class: 'btn small', type: 'button', dataset: { f: 'depuis' },
       text: alone ? tp('trv.depuis_tout', { n: total }) : tp('trv.depuis_seuls') });
-    b.addEventListener('click', () => { showSinceBack(!state.depuisRetour); draw(true); });
+    b.addEventListener('click', () => { showSinceBack(!state.sinceFeedback); draw(true); });
     clear(backLine).append(h('span', { text: tn(alone ? 'trv.depuis_on' : 'trv.depuis_off', n, { quand: when(feedbackAt()) }) }), b);
   }
   function showSinceBack(/** @type {boolean} */ yes) {
-    state.depuisRetour = yes;
-    state.filtre = 'tout';
-    state.fin = false;
+    state.sinceFeedback = yes;
+    state.filter = 'tout';
+    state.atEnd = false;
     state.sig = '';
   }
 
@@ -90,7 +90,7 @@ function createView({ state, backLine, draw }, choice) {
  * @param {ReadContext} ctx
  */
 function createNames({ state, right, sheet, mSom, help, SHORTCUTS }) {
-  const block = (/** @type {number | null} */ id) => state.blocs.find((b) => b.id === id) || null;
+  const block = (/** @type {number | null} */ id) => state.blocks.find((b) => b.id === id) || null;
   /** The block that opens the panel of block `id`: its card, its choices, its verdict. */
   const panelOf = (/** @type {number} */ id) => { const b = block(id); return b && isContent(b) ? /** @type {number} */ (b.panel) : id; };
   const isNatureReading = () => isReadOnlyKind(state.doc);
@@ -116,7 +116,7 @@ function createNames({ state, right, sheet, mSom, help, SHORTCUTS }) {
   let modeHelp = '';
   function updateHelp() {
     // those of the panel being read: without choices, nothing to decide from the keyboard
-    const b = block(state.courant);
+    const b = block(state.current);
     const ch = b ? blockChoices(choiceHolder(b)) : choice();
     const mode = !ch.length ? 'lire' : 'trancher';
     const sig = `${mode}|${grid() ? 1 : 0}|${ch.map((c) => c.key).join(',')}`;
@@ -128,7 +128,7 @@ function createNames({ state, right, sheet, mSom, help, SHORTCUTS }) {
   /**
    * Show `id` by the person's choice (click, J / K, gesture); a chosen heading gives way.
    */
-  const setCurrent = (/** @type {number} */ id) => { state.courant = id; state.garde = id; state.entete = null; };
+  const setCurrent = (/** @type {number} */ id) => { state.current = id; state.lastChosen = id; state.sectionHeader = null; };
 
   return { block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, setNames, choice, grid, updateHelp, setCurrent };
 }
@@ -170,7 +170,7 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
       const qStr = qs.toString();
       /** @type {Reply<'GET /api/v3/threads/{thread_id}/decks/{document_id}'>} */
       const d = await api('GET', `/api/v3/threads/${tid}/decks/${docId}${qStr ? `?${qStr}` : ''}`);
-      if (state.demonte) return;
+      if (state.unmounted) return;
       const deckTexts = /** @type {string[]} */ ([]);
       for (const b of (d && d.blocks) || []) {
         if (b && b.content) deckTexts.push(b.content);
@@ -185,15 +185,15 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
         state.latestRound = Math.max(state.latestRound, d.round);
       }
       // GET …/decks/{d} does not carry `seen_at`: the visit of this opening gives it.
-      state.doc = state.vuLe ? { ...d, seen_at: state.vuLe } : d;
-      state.blocs = withPanels((d.blocks || []).map(screenBlock));
+      state.doc = state.seenAt ? { ...d, seen_at: state.seenAt } : d;
+      state.blocks = withPanels((d.blocks || []).map(screenBlock));
       // decided only at opening; what arrives afterwards does not change the view
-      if (state.depuisRetour === null) {
-        state.depuisRetour = accounts(fresh(), choice()).tout > 0;
-        if (state.depuisRetour) visitLine.hidden = true;
+      if (state.sinceFeedback === null) {
+        state.sinceFeedback = accounts(fresh(), choice()).tout > 0;
+        if (state.sinceFeedback) visitLine.hidden = true;
       }
       // the state in the human's list; an action done here after this read started wins.
-      if (state.humainT < gone && d.human_state) { state.humain = listState({ human_state: d.human_state }); state.humainT = 0; }
+      if (state.humanAt < gone && d.human_state) { state.human = listState({ human_state: d.human_state }); state.humanAt = 0; }
       setNames();
       signalDoc();
       updateHelp();
@@ -203,16 +203,16 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
       drawActions();
       drawReviewBar();
     } catch (e) {
-      if (state.demonte) return;
+      if (state.unmounted) return;
       if (!state.doc) { clear(lineState).appendChild(errorBox(/** @type {Failure} */ (e))); lineState.hidden = false; }
       return;
     }
     try {
-      state.remarques = await readRemarks();
-      state.remErreur = null;
+      state.remarks = await readRemarks();
+      state.remarksError = null;
     } catch (e) {
-      if (state.demonte) return;
-      state.remErreur = e;
+      if (state.unmounted) return;
+      state.remarksError = e;
     }
     draw();
   }
@@ -242,7 +242,7 @@ function createBanners({ state, docBanner, local, reopenThread, archiveAction, l
   }
 
   function filedBanner(/** @type {DeckDoc | null} */ d) {
-    const filed = state.humain && state.humain.state === 'filed';
+    const filed = state.human && state.human.state === 'filed';
     const banners = /** @type {HTMLElement[]} */ ([]);
     if (d && (d.archived_at || filed)) {
       const b = d.archived_at ? h('button', { class: 'btn small', type: 'button', text: tp('de.restore') })
@@ -251,7 +251,7 @@ function createBanners({ state, docBanner, local, reopenThread, archiveAction, l
       b.addEventListener('click', () => (d.archived_at ? archiveAction('restore') : listAction('unfile')));
       banners.push(h('div', { class: `doc-archive${d.archived_at ? '' : ' doc-filed'}`, role: 'status' },
         h('span', { text: d.archived_at ? archiveBannerLabel(d.archived_by, when(d.archived_at))
-          : filedBannerLabel(state.humain, state.humain && state.humain.filed_at ? when(state.humain.filed_at) : '') }),
+          : filedBannerLabel(state.human, state.human && state.human.filed_at ? when(state.human.filed_at) : '') }),
         h('span', { class: 'doc-archive-sep', 'aria-hidden': 'true', text: '—' }),
         b));
     }
@@ -333,7 +333,7 @@ export function createDeckRead({
   const { visible, ids, aShow, fresh, drawBack } = createView(ctx, choice);
   /** The breadcrumb follows the document and its state in the list. */
   function signalDoc() {
-    if (onDocument && state.doc) onDocument({ ...state.doc, human_state: state.humain });
+    if (onDocument && state.doc) onDocument({ ...state.doc, human_state: state.human });
   }
   const setBanner = createBanners(ctx);
   const read = createReader(ctx, { ...names, fresh, signalDoc, setBanner });

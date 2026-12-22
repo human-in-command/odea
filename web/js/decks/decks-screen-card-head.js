@@ -77,7 +77,7 @@ function drawCenterOf(ctx, v) {
   const cols = boardCols();
   const putBack = keepReading(center);
   clear(center);
-  if (!state.blocs.length) {
+  if (!state.blocks.length) {
     center.appendChild(h('p', { class: 'faint trv-empty', text: tp('te.no_blocks_yet', { ce: words().Ce }) }));
     return;
   }
@@ -87,7 +87,7 @@ function drawCenterOf(ctx, v) {
   }
   for (const ban of [banner(v), draftBanner(v)]) if (ban) center.appendChild(ban);
   // a row of panels anywhere widens every chapter: their edges stay in line
-  const rowsOf = new Map(laidOut() ? v.sections.map((s) => [s, laidOutRows(s.blocks, state.blocs)]) : []);
+  const rowsOf = new Map(laidOut() ? v.sections.map((s) => [s, laidOutRows(s.blocks, state.blocks)]) : []);
   const wide = [...rowsOf.values()].flat().some((r) => r.length > 1) ? 2 : cols;
   for (const s of v.sections) {
     const placed = rowsOf.get(s);
@@ -119,7 +119,7 @@ function drawCenterOf(ctx, v) {
   }
   putBack();
   renderMermaid();
-  if (state.modalBloc !== null) renderBlockModal();
+  if (state.modalBlock !== null) renderBlockModal();
 }
 
 /**
@@ -142,14 +142,14 @@ function headerOf(ctx, b, s = null) {
   rq.addEventListener('click', () => {
     if (rqState.mode === 'disabled') return;
     if (rqState.mode === 'modal_readonly') { openBlockModal(b.id); return; }
-    state.cible = b.id;
-    state.sigCompo = '';
+    state.target = b.id;
+    state.composerSig = '';
     chooseHeader(b.id);
     if (state.mode !== 'mobile') focusInput();
   });
   const section = isSection(b);
   const count = section && s ? s.blocks.filter((x) => !isHeader(x) && !x.archived).length : null;
-  const el = h('div', { class: `trv-header${section ? ' trv-section-block' : ''}${b.archived ? ' archive' : ''}${state.entete === b.id ? ' foc' : ''}`,
+  const el = h('div', { class: `trv-header${section ? ' trv-section-block' : ''}${b.archived ? ' archive' : ''}${state.sectionHeader === b.id ? ' foc' : ''}`,
     dataset: { bloc: b.id, f: `e${b.id}` }, tabindex: '-1', 'aria-label': section ? tp('te.sec_aria', { titre: headerTitle(b) }) : null },
   section ? sectionBody(b) : renderedText(b.id, b.content, 'msg-body trv-md'),
   h('div', { class: 'trv-header-footer' },
@@ -170,7 +170,7 @@ function headerOf(ctx, b, s = null) {
  */
 function chooseHeaderOf(ctx, id) {
   const { state, draw, openSheet } = ctx;
-  state.entete = id;
+  state.sectionHeader = id;
   draw();
   if (state.mode === 'mobile') openSheet(true);
 }
@@ -194,7 +194,7 @@ function sectionAttachmentOf(ctx, b) {
       // place); the bar: the remark only, a section is not decided
       return h('div', { class: 'trv-section-img' },
         imageFrame(tid, /** @type {Attachment} */ (p), { size: 'm', viewer: () => {
-          const images = documentImages(state.blocs);
+          const images = documentImages(state.blocks);
           return { liste: images, index: imageRank(images, b.id), repondre: false, assemblage: videoWorkshop(b) };
         } }), caption);
     }
@@ -306,7 +306,7 @@ function previousVerdictAndDiffOf(ctx, b) {
   const { state } = ctx;
   const pv = b && b.previous_verdict;
   const hasDiff = b && b.type !== 'attachment' && typeof b.previous_content === 'string'
-    && b.previous_content !== (b.content || '') && !state.masquerDiff;
+    && b.previous_content !== (b.content || '') && !state.hideDiff;
   if (!pv && !hasDiff) return null;
   const nodes = [];
   if (pv && pv.status) {
@@ -402,8 +402,8 @@ function videoWorkshopOf(ctx, b) {
     classeDe: statusClass,
     miniature: (/** @type {number} */ id) => thumbnail(tid, id, 's'),
     contexte: () => ({
-      blocs: state.blocs || [],
-      remarques: state.remarques || [],
+      blocs: state.blocks || [],
+      remarques: state.remarks || [],
       round: state.selectedRound || state.latestRound || 1,
     }),
   };

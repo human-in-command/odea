@@ -64,23 +64,23 @@ import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared
 /**
  * The state of the document screen, shared by all its parts.
  * @typedef {{
- *   doc: DeckDoc | null, blocs: ScreenBlock[], filtre: string, archives: boolean,
- *   courant: number | null, garde: number | null, plusTard: Set<number>,
- *   notes: Map<number, string>, envoi: Set<number>, sig: string, mode: 'bureau' | 'mobile',
- *   entete: number | null, demonte: boolean, feuille: boolean, menu: boolean, sigRem: string,
- *   sigCompo: string, nListe: number, fin: boolean, focus: FocusRequest | null, quitter: boolean,
- *   cible: number | null, remarques: ScreenRemark[], remErreur: unknown, aide: boolean, lu: unknown,
- *   replies: Set<number>, fenetre: boolean, glisse: { id: number, section: boolean } | null,
- *   depuisRetour: boolean | null, remOuvertes: Set<number>, vue: string,
- *   fils: unknown[], passage: unknown, neuve: unknown, selection: PassageSelection | null,
- *   feuilleVue: string, passageCarte: PassageSelection | null, reponse: unknown,
- *   reponses: Map<unknown, unknown>, titres: unknown[], titreLu: unknown, deplies: Set<unknown>,
- *   humain: HumanLine | null, humainT: number, liste: ListedDocument[] | null,
- *   suivant: ListedDocument | null, geste: boolean, archiverQ: boolean, modeForce: string | null,
- *   colsPlanche: number | null, imgSize: 's' | 'm' | 'l', masquerDiff: boolean,
- *   passeChoix: number, feedbackSent: boolean, saisieCarte: Set<number>, modalBloc: number | null,
+ *   doc: DeckDoc | null, blocks: ScreenBlock[], filter: string, archives: boolean,
+ *   current: number | null, lastChosen: number | null, later: Set<number>,
+ *   notes: Map<number, string>, sending: Set<number>, sig: string, mode: 'bureau' | 'mobile',
+ *   sectionHeader: number | null, unmounted: boolean, sheetOpen: boolean, menu: boolean, remarksSig: string,
+ *   composerSig: string, listCount: number, atEnd: boolean, focus: FocusRequest | null, leaveOpen: boolean,
+ *   target: number | null, remarks: ScreenRemark[], remarksError: unknown, helpOpen: boolean, lastRead: unknown,
+ *   replies: Set<number>, windowOpen: boolean, dragged: { id: number, section: boolean } | null,
+ *   sinceFeedback: boolean | null, openRemarks: Set<number>, view: string,
+ *   marginThreads: unknown[], passage: unknown, newPassage: unknown, selection: PassageSelection | null,
+ *   sheetView: string, cardPassage: PassageSelection | null, reply: unknown,
+ *   replyTexts: Map<unknown, unknown>, titles: unknown[], readTitle: unknown, unfolded: Set<unknown>,
+ *   human: HumanLine | null, humanAt: number, list: ListedDocument[] | null,
+ *   next: ListedDocument | null, busy: boolean, archiveAsked: boolean, forcedMode: string | null,
+ *   boardColumnCount: number | null, imgSize: 's' | 'm' | 'l', hideDiff: boolean,
+ *   silentChoices: number, feedbackSent: boolean, openInputs: Set<number>, modalBlock: number | null,
  *   selectedRound: number | null, latestRound: number,
- *   allRounds: NonNullable<DeckDetail['rounds']>, vuLe?: string,
+ *   allRounds: NonNullable<DeckDetail['rounds']>, seenAt?: string,
  * }} DeckState
  */
 
@@ -113,26 +113,26 @@ function keptImageSize() {
 /** @returns {DeckState} */
 export function createWorkState() {
   return {
-    doc: null, blocs: [], filtre: 'tout', archives: false, courant: null, garde: null, plusTard: new Set(),
-    notes: new Map(), envoi: new Set(), sig: '', mode: innerWidth >= BUREAU_WIDTH ? 'bureau' : 'mobile', entete: null,
-    demonte: false, feuille: false, menu: false, sigRem: '', sigCompo: '', nListe: 0, fin: false, focus: null, quitter: false,
-    cible: null, remarques: [], remErreur: null, aide: false, lu: null, replies: new Set(), fenetre: false, glisse: null,
+    doc: null, blocks: [], filter: 'tout', archives: false, current: null, lastChosen: null, later: new Set(),
+    notes: new Map(), sending: new Set(), sig: '', mode: innerWidth >= BUREAU_WIDTH ? 'bureau' : 'mobile', sectionHeader: null,
+    unmounted: false, sheetOpen: false, menu: false, remarksSig: '', composerSig: '', listCount: 0, atEnd: false, focus: null, leaveOpen: false,
+    target: null, remarks: [], remarksError: null, helpOpen: false, lastRead: null, replies: new Set(), windowOpen: false, dragged: null,
     // only show what is new since the sent feedback (null: not decided yet)
-    depuisRetour: null,
+    sinceFeedback: null,
     // the remarks unfolded under their block (their ids)
-    remOuvertes: new Set(),
-    vue: keptView(localStorage()),
+    openRemarks: new Set(),
+    view: keptView(localStorage()),
     // the margin cards (threads), the chosen card (passage), the input of a new passage
     // (neuve), the current selection, what the phone sheet shows, replies
-    fils: [], passage: null, neuve: null, selection: null, feuilleVue: 'tout',
+    marginThreads: [], passage: null, newPassage: null, selection: null, sheetView: 'tout',
     // the single view (#127): the passage selected in a block card, waiting for its remark
-    passageCarte: null, reponse: null, reponses: new Map(), titres: [], titreLu: null, deplies: new Set(),
+    cardPassage: null, reply: null, replyTexts: new Map(), titles: [], readTitle: null, unfolded: new Set(),
     // where the document is in the human's list (`listState`: etat, comment, range_le) and
     // the instant of their last action here; known "For me" (for "Next ›") and the next one;
     // an action in progress; the confirmation of "Archive for everyone…"
-    humain: null, humainT: 0, liste: null, suivant: null, geste: false, archiverQ: false,
+    human: null, humanAt: 0, list: null, next: null, busy: false, archiveAsked: false,
     // unified Document (single view + image size S/M/L, Diff, silent pass)
-    modeForce: null, colsPlanche: null, imgSize: keptImageSize(), masquerDiff: true, passeChoix: 0, feedbackSent: false, saisieCarte: new Set(), modalBloc: null,
+    forcedMode: null, boardColumnCount: null, imgSize: keptImageSize(), hideDiff: true, silentChoices: 0, feedbackSent: false, openInputs: new Set(), modalBlock: null,
     // multi-round review tabs: null = latest round, integer < latestRound = read-only historical round
     selectedRound: null, latestRound: 1, allRounds: [],
   };
@@ -285,7 +285,7 @@ export function startWorkSession(hostName, state, bar, deps) {
   // at most 5 rereads skipped in a row (40 s): a forgotten selection does not freeze the screen
   let skipped = 0;
   const stopPoll = registerPoll('decks', () => {
-    if (state.envoi.size) return;
+    if (state.sending.size) return;
     if (progressInSelection() && skipped < 5) { skipped += 1; return; }
     skipped = 0;
     read();
@@ -294,7 +294,7 @@ export function startWorkSession(hostName, state, bar, deps) {
   return {
     touche: takeKey,
     demonter() {
-      state.demonte = true;
+      state.unmounted = true;
       window.removeEventListener('popstate', onBackGesture, true);
       stopPoll();
       stopUpload();

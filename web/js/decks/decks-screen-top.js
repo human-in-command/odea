@@ -66,8 +66,8 @@ export function createDeckTop({
     label: tp('te.shortcuts'),
     outsideIgnore: '.trv-help, .trv-help-b',
     initialFocus: null,
-    onOpen: () => { state.aide = true; },
-    onClose: () => { state.aide = false; },
+    onOpen: () => { state.helpOpen = true; },
+    onClose: () => { state.helpOpen = false; },
   });
   function closeHelp() { helpCtrl.close({ restoreFocus: false }); }
   function destroyTop() { menuCtrl.destroy(); helpCtrl.destroy(); }
@@ -99,7 +99,7 @@ export function createDeckTop({
       const b = h('button', { class: 'trv-toggle-b trv-col-b', type: 'button', dataset: { cols: String(n) },
         title: n === 1 ? tp('te.cols_1_tip') : tp('te.cols_n_tip', { n }) }, h('span', { text: `${n} col.` }));
       b.addEventListener('click', () => {
-        state.colsPlanche = n;
+        state.boardColumnCount = n;
         keepBoardColumns(localStorage(), n);
         draw(true);
       });
@@ -125,8 +125,8 @@ export function createDeckTop({
   const bDiff = h('button', { class: 'trv-toggle-b trv-diff-btn', type: 'button', hidden: true,
     title: tp('te.diff_tip') }, h('span', { text: '± Diff' }));
   bDiff.addEventListener('click', () => {
-    state.masquerDiff = !state.masquerDiff;
-    bDiff.classList.toggle('on', !state.masquerDiff);
+    state.hideDiff = !state.hideDiff;
+    bDiff.classList.toggle('on', !state.hideDiff);
     draw(true);
   });
 

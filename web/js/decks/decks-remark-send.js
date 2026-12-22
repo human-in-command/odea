@@ -73,11 +73,11 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
   async function sendRemark(blockId, anchor, text, opts = null) {
     const body = remarkBody(text, anchor, /** @type {any} */ ({ silent: true, ...(opts || {}) }));
     const r = await api('POST', remarkPath(tid, docId, blockId), body);
-    if (state.demonte || !r || !r.remark) return r;
+    if (state.unmounted || !r || !r.remark) return r;
     const x = blockId ? block(blockId) : null;
     const updated = mergeBlockRemark(x, r.block || null, r.remark);
-    if (updated) state.blocs = replaceBlock(state.blocs, updated);
-    state.remarques = [...(state.remarques || []), remarkList(r.remark)];
+    if (updated) state.blocks = replaceBlock(state.blocks, updated);
+    state.remarks = [...(state.remarks || []), remarkList(r.remark)];
     if (state.doc) state.doc = roundAfterRemark(state.doc, r.remark.id);
     return r;
   }

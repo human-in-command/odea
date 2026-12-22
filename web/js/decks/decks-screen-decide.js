@@ -48,31 +48,31 @@ function createCardMoves({ setCurrent, panelOf, draw, state, center, ids, stack 
   }
 
   function go(/** @type {number} */ direction) {
-    const v = neighbor(ids(), state.courant, direction);
+    const v = neighbor(ids(), state.current, direction);
     if (v !== null) { stack.dataset.sens = direction > 0 ? 'suivant' : 'precedent'; choose(v, true); }
   }
 
   /** Go to the next card; at the end, on phones, the end of the pile. */
   function nextOrEnd(/** @type {number} */ id) {
     const v = neighbor(ids(), id, 1);
-    if (v !== null) { stack.dataset.sens = 'suivant'; setCurrent(v); } else if (state.mode === 'mobile') state.fin = true;
+    if (v !== null) { stack.dataset.sens = 'suivant'; setCurrent(v); } else if (state.mode === 'mobile') state.atEnd = true;
   }
 
   /** Phones: turn to the next card (the end of the pile after the last) or the previous. */
   function turnCard(/** @type {number} */ direction) {
-    if (state.fin) { // swiping back from the end returns to the last card
+    if (state.atEnd) { // swiping back from the end returns to the last card
       if (direction > 0) return;
-      state.fin = false;
+      state.atEnd = false;
       stack.dataset.sens = 'precedent';
-    } else if (direction < 0) { go(-1); return; } else if (state.courant !== null) nextOrEnd(state.courant);
+    } else if (direction < 0) { go(-1); return; } else if (state.current !== null) nextOrEnd(state.current);
     state.sig = '';
     draw();
   }
 
   function doLater() {
-    if (state.courant === null) return;
-    state.plusTard.add(state.courant);
-    nextOrEnd(state.courant);
+    if (state.current === null) return;
+    state.later.add(state.current);
+    nextOrEnd(state.current);
     state.sig = '';
     draw();
   }
@@ -103,8 +103,8 @@ function createDecisionFocus({ state, ids }) {
    * @returns {FocusRequest | null}
    */
   function focusDecision(before, id, clicked, advance) {
-    if (state.fin) return { f: 'fin' };
-    if (advance) return state.courant !== id ? { f: `c${state.courant}` } : decisionButton(id, clicked);
+    if (state.atEnd) return { f: 'fin' };
+    if (advance) return state.current !== id ? { f: `c${state.current}` } : decisionButton(id, clicked);
     const x = focusAfterDecision(before, id, ids(), clicked);
     if (!x) return null;
     return x.what === 'carte' ? { f: `c${x.block}` } : decisionButton(x.block, clicked);
@@ -151,29 +151,29 @@ export function createDeckDecide({
     /** @type {number} */ id, /** @type {string} */ clicked, /** @type {boolean} */ advance, mouse = false,
   ) {
     const b = block(id);
-    if (!b || b.archived || !canWrite() || state.envoi.has(id)) return;
+    if (!b || b.archived || !canWrite() || state.sending.has(id)) return;
     const status = clickStatus(b.status, clicked);
     if (!status) return;
     const before = ids();
     syncLiveDrafts();
-    state.envoi.add(id);
+    state.sending.add(id);
     state.notes.delete(id);
     draw();
     try {
       /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status'>} */
       const r = await api('POST', `/api/v3/ui/threads/${tid}/blocks/${id}/status`, { status, version: b.version, silent: true });
       if (r && r.block) {
-        state.blocs = replaceBlock(state.blocs, mergeBlockUpdate(block(id), screenBlock(r.block), { preserveProposals: true }));
+        state.blocks = replaceBlock(state.blocks, mergeBlockUpdate(block(id), screenBlock(r.block), { preserveProposals: true }));
       }
-      state.passeChoix = (state.passeChoix || 0) + 1;
-      state.plusTard.delete(id);
-      state.envoi.delete(id);
+      state.silentChoices = (state.silentChoices || 0) + 1;
+      state.later.delete(id);
+      state.sending.delete(id);
       if (advance && status !== 'to_review') { // putting back to see keeps the card in sight
         const after = ids();
         const next = nextAfter(before, id, after);
         // at the end of the pile (nothing after): the end, on phones
         if (next === null || before.indexOf(next) < before.indexOf(id)) {
-          if (state.mode === 'mobile') state.fin = true; else if (next !== null) setCurrent(next);
+          if (state.mode === 'mobile') state.atEnd = true; else if (next !== null) setCurrent(next);
         } else if (next === id) nextOrEnd(id);
         else { setCurrent(next); stack.dataset.sens = 'suivant'; }
       }
@@ -181,12 +181,12 @@ export function createDeckDecide({
       if (mouse && state.focus) state.focus.defiler = false;
     } catch (err) {
       const e = /** @type {Failure} */ (err);
-      state.envoi.delete(id);
+      state.sending.delete(id);
       const c = conflict(e, authorName, blockChoices(choiceHolder(e.body && e.body.block)));
       let reread = false;
       if (c) {
         // the refusal brings no remarks: keep the known ones and reread right away
-        state.blocs = replaceBlock(state.blocs, mergeConflict(block(id), c.block));
+        state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), c.block));
         state.notes.set(id, c.message);
         reread = true;
       } else {

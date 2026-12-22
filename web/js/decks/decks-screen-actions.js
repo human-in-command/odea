@@ -81,7 +81,7 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
     try {
       const body = targetTid ? { target_thread_id: targetTid } : {};
       await api('POST', detachPath(tid, docId), body);
-      if (state.demonte) return;
+      if (state.unmounted) return;
       state.menu = false;
       if (!targetTid || targetTid === tid) {
         if (typeof back === 'function') back();
@@ -107,10 +107,10 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
     try {
       /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive'>} */
       const update = await api('POST', archivePath(tid, 'travail', docId, action));
-      if (state.demonte) return;
+      if (state.unmounted) return;
       // the cast puts back the blocks of the screen as those of the document: the same blocks,
       // completed by the pure rules
-      if (update && update.id) state.doc = /** @type {DeckDoc} */ ({ ...state.doc, ...update, blocks: (update.blocks && update.blocks.length) ? update.blocks : /** @type {unknown} */ (state.blocs) });
+      if (update && update.id) state.doc = /** @type {DeckDoc} */ ({ ...state.doc, ...update, blocks: (update.blocks && update.blocks.length) ? update.blocks : /** @type {unknown} */ (state.blocks) });
       state.menu = false;
       state.sig = '';
       setBanner();
@@ -127,14 +127,14 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
    * state).
    */
   async function togglePin() {
-    if (state.geste || !state.doc || state.doc.archived_at) return;
-    state.geste = true;
+    if (state.busy || !state.doc || state.doc.archived_at) return;
+    state.busy = true;
     const action = state.doc.pinned_at ? 'unpin' : 'pin';
     try {
       /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin'>} */
       const update = await api('POST', pinPath(tid, 'travail', docId, action));
-      state.geste = false;
-      if (state.demonte) return;
+      state.busy = false;
+      if (state.unmounted) return;
       const pin = update && 'pinned_at' in update ? update.pinned_at : (action === 'pin' ? new Date().toISOString() : null);
       const byPin = update && 'pinned_by' in update ? update.pinned_by : null;
       state.doc = { ...state.doc, pinned_at: pin, pinned_by: byPin };
@@ -145,8 +145,8 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
       drawActions();
       if (state.menu) drawMenu();
     } catch (e) {
-      state.geste = false;
-      if (!state.demonte) actionError(/** @type {Failure} */ (e));
+      state.busy = false;
+      if (!state.unmounted) actionError(/** @type {Failure} */ (e));
     }
   }
 
@@ -170,8 +170,8 @@ function createListActions({
    */
   function setHuman(/** @type {HumanLine} */ change) {
     const le = change.state === 'filed' ? new Date().toISOString() : null;
-    state.humain = { ...(state.humain || {}), comment: null, filed_at: le, ...change };
-    state.humainT = Date.now();
+    state.human = { ...(state.human || {}), comment: null, filed_at: le, ...change };
+    state.humanAt = Date.now();
     recordStateDocument(tid, docId, change);
     clear(lineState);
     lineState.hidden = true;
@@ -186,17 +186,17 @@ function createListActions({
    * list), `new`.
    */
   async function listAction(/** @type {'file' | 'unfile' | 'new'} */ action) {
-    if (state.geste) return;
-    state.geste = true;
+    if (state.busy) return;
+    state.busy = true;
     try {
       await api('POST', listPath(action), { ids: [docId] });
     } catch (e) {
-      state.geste = false;
-      if (!state.demonte) actionError(/** @type {Failure} */ (e));
+      state.busy = false;
+      if (!state.unmounted) actionError(/** @type {Failure} */ (e));
       return;
     }
-    state.geste = false;
-    if (state.demonte) return;
+    state.busy = false;
+    if (state.unmounted) return;
     state.menu = false;
     drawMenu();
     setHuman(action === 'file' ? { state: 'filed', comment: 'read' } : { state: action === 'new' ? 'new' : 'open' });
@@ -207,17 +207,17 @@ function createListActions({
    * "It's for me" / "It's a note between agents": the author receives a one-line sign.
    */
   async function reclassify(/** @type {DeckDoc['audience']} */ audience) {
-    if (state.geste) return;
-    state.geste = true;
+    if (state.busy) return;
+    state.busy = true;
     try {
       await api('POST', audiencePath(tid, docId), { audience });
     } catch (e) {
-      state.geste = false;
-      if (!state.demonte) actionError(/** @type {Failure} */ (e));
+      state.busy = false;
+      if (!state.unmounted) actionError(/** @type {Failure} */ (e));
       return;
     }
-    state.geste = false;
-    if (state.demonte) return;
+    state.busy = false;
+    if (state.unmounted) return;
     state.doc = { .../** @type {DeckDoc} */ (state.doc), audience }; // a document is shown: its menu gave the order
     state.menu = false;
     drawMenu();
@@ -240,14 +240,14 @@ function createListActions({
   async function updateNext() {
     if (pageCategory(state.doc) !== 'pour_toi') return;
     const after = await readForMe();
-    if (state.demonte || !after) return;
-    state.suivant = nextInList(state.liste || after, after, `${tid}:${docId}`);
-    state.liste = after;
+    if (state.unmounted || !after) return;
+    state.next = nextInList(state.list || after, after, `${tid}:${docId}`);
+    state.list = after;
     drawActions();
   }
 
   function goNext() {
-    const s = state.suivant;
+    const s = state.next;
     if (s) navigate(layerPath(s.thread_id, `t${s.id}`));
   }
 
@@ -281,8 +281,8 @@ function createExitActions({
    * Only `validate` ("I'm done, file it") files the deck (#123).
    */
   async function exitPast(/** @type {'send' | 'validate' | 'discuss'} */ action) {
-    if (state.geste) return;
-    state.geste = true;
+    if (state.busy) return;
+    state.busy = true;
     try {
       const genText = (local.reviewGenInput ? local.reviewGenInput.value : brs.readDocument(docId)).trim();
       if (genText) {
@@ -291,17 +291,17 @@ function createExitActions({
         if (local.reviewGenInput) local.reviewGenInput.value = '';
       }
       const apiAction = action === 'discuss' ? 'send' : action;
-      const hasPending = (state.passeChoix || 0) + pendingRemarkCount(roundDoc(state.doc)) > 0;
+      const hasPending = (state.silentChoices || 0) + pendingRemarkCount(roundDoc(state.doc)) > 0;
       if (apiAction !== 'send' || hasPending || action === 'send') {
         await api('POST', documentFeedbackPath(tid, docId), { action: apiAction });
       }
     } catch (e) {
-      state.geste = false;
-      if (!state.demonte) actionError(/** @type {Failure} */ (e));
+      state.busy = false;
+      if (!state.unmounted) actionError(/** @type {Failure} */ (e));
       return;
     }
-    state.geste = false;
-    if (state.demonte) return;
+    state.busy = false;
+    if (state.unmounted) return;
     const cat = pageCategory(state.doc);
     if (state.doc) {
       // the cast is needed: the pure rule returns a copy of the document it is given, typed
@@ -309,7 +309,7 @@ function createExitActions({
       state.doc = { .../** @type {DeckDoc} */ (roundAfterGesture(/** @type {import('./decks-round-pure.js').RoundDoc} */ (roundDoc(state.doc)))), state: 'reviewed', reviewed_at: new Date().toISOString() };
       signalDoc();
     }
-    state.passeChoix = 0;
+    state.silentChoices = 0;
     state.feedbackSent = true;
 
     if (action === 'discuss') {
@@ -346,13 +346,13 @@ function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, r
   function drawActions() {
     const d = state.doc;
     const cat = pageCategory(d);
-    const filed = !!(state.humain && state.humain.state === 'filed');
+    const filed = !!(state.human && state.human.state === 'filed');
     const tel = state.mode === 'mobile';
-    const f = d && cat === 'trancher' ? doneForm(d, state.blocs) : null;
-    const s = state.suivant;
-    const past = pastLabel(state.passeChoix, pendingRemarkCount(roundDoc(d)));
-    const aFeedback = (state.passeChoix + pendingRemarkCount(roundDoc(d))) > 0
-      || (state.blocs || []).some((b) => !b.archived && (b.status === 'to_redo' || ((b.remarks || []).some((r) => !r.resolved_at && r.by && /** @type {import('./decks-blocks-pure.js').RemarkAuthor} */ (r.by).agent_type === IDENTITY_HUMAN))));
+    const f = d && cat === 'trancher' ? doneForm(d, state.blocks) : null;
+    const s = state.next;
+    const past = pastLabel(state.silentChoices, pendingRemarkCount(roundDoc(d)));
+    const aFeedback = (state.silentChoices + pendingRemarkCount(roundDoc(d))) > 0
+      || (state.blocks || []).some((b) => !b.archived && (b.status === 'to_redo' || ((b.remarks || []).some((r) => !r.resolved_at && r.by && /** @type {import('./decks-blocks-pure.js').RemarkAuthor} */ (r.by).agent_type === IDENTITY_HUMAN))));
     const sig = [d ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0, f ? `${f.shape}${f.remaining}` : '',
       s ? `${s.thread_id}:${s.id}` : '', canWrite() ? 1 : 0, past, aFeedback ? 1 : 0].join('|');
     if (sig === local.actionsSig) return;

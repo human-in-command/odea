@@ -47,13 +47,13 @@ export function createDeckNav({
     if (!backMark || (ev.state && ev.state.deckOver === backMark)) return;
     ev.stopImmediatePropagation();
     backMark = null;
-    if (state.feuille) openSheet(false); else setReviewMore(false);
+    if (state.sheetOpen) openSheet(false); else setReviewMore(false);
     syncBack();
   };
   window.addEventListener('popstate', onBackGesture, true);
   function syncBack() {
-    if (state.demonte || backPending) return;
-    const open = state.mode === 'mobile' && (state.feuille || local.reviewMore);
+    if (state.unmounted || backPending) return;
+    const open = state.mode === 'mobile' && (state.sheetOpen || local.reviewMore);
     if (open && !backMark) {
       backMark = `${Date.now()}-${Math.random()}`;
       history.pushState({ ...(history.state || {}), deckOver: backMark }, '', location.href);
@@ -66,7 +66,7 @@ export function createDeckNav({
   /** Leaves the deck, our history entry removed first (leaving is a step back too). */
   function back() { afterBack(leaveScreen); }
   function afterBack(/** @type {() => void} */ then) {
-    state.feuille = false;
+    state.sheetOpen = false;
     local.reviewMore = false;
     syncBack();
     if (backPending) backPending = then; else then();
@@ -80,10 +80,10 @@ export function createDeckNav({
    * screen (no browser confirm()); in all other cases, leave.
    */
   function quit() {
-    const q = leaveQuestion(brs.persistent(), brs.blocks(), state.blocs.map((b) => b.id), brs.hasDocument(docId));
+    const q = leaveQuestion(brs.persistent(), brs.blocks(), state.blocks.map((b) => b.id), brs.hasDocument(docId));
     if (!q) { back(); return; }
     if (leaveCtrl && leaveCtrl.isOpen()) leaveCtrl.close({ restoreFocus: false });
-    state.quitter = true;
+    state.leaveOpen = true;
     const stay = h('button', { class: 'btn primary', type: 'button', text: tp('te.stay') });
     const leave = h('button', { class: 'btn', type: 'button', text: tp('te.leave_anyway') });
     stay.addEventListener('click', () => closeLeave());
@@ -104,7 +104,7 @@ export function createDeckNav({
       initialFocus: stay,
       closeOnBackdrop: false,
       onClose: () => {
-        state.quitter = false;
+        state.leaveOpen = false;
         leaveCtrl = null;
         clear(box);
       },
@@ -113,10 +113,10 @@ export function createDeckNav({
 
   function closeLeave(restoreFocus = true) {
     if (leaveCtrl) {
-      leaveCtrl.close({ restoreFocus: restoreFocus && !state.demonte && !withoutBack });
+      leaveCtrl.close({ restoreFocus: restoreFocus && !state.unmounted && !withoutBack });
       return;
     }
-    state.quitter = false;
+    state.leaveOpen = false;
     box.hidden = true;
     clear(box);
   }

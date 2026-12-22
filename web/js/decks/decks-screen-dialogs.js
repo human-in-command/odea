@@ -91,7 +91,7 @@ function createWindowShell({ state, docId, win }) {
    */
   function openWindow(/** @type {string} */ title, /** @type {WindowBody} */ body, cssClass = '') {
     if (dialogCtrl && dialogCtrl.isOpen()) dialogCtrl.close({ restoreFocus: false });
-    state.fenetre = true;
+    state.windowOpen = true;
     const t = h('h2', { id: `trv-fen-t${docId}`, text: title });
     const err = h('p', { class: 'trv-fen-err', role: 'alert', hidden: true });
     const say = (/** @type {string | null | undefined} */ m) => { err.textContent = m || ''; err.hidden = !m; };
@@ -99,7 +99,7 @@ function createWindowShell({ state, docId, win }) {
     f.append(...body(f, say));
     f.insertBefore(err, f.lastChild);
     dialogCtrl = openDeckModalForm(win, f, t.id, () => {
-      state.fenetre = false;
+      state.windowOpen = false;
       dialogCtrl = null;
       clear(win);
     });
@@ -110,7 +110,7 @@ function createWindowShell({ state, docId, win }) {
       dialogCtrl.close({ restoreFocus });
       return;
     }
-    state.fenetre = false;
+    state.windowOpen = false;
     win.hidden = true;
     clear(win);
   }
@@ -132,7 +132,7 @@ function createWindowShell({ state, docId, win }) {
  */
 function createFilingDialogs({ state, tid, docId, canFile, block, words, read, showBlock, openWindow, closeWindow, windowFooter }) {
   /** The block one is at, to propose a nearby place. */
-  const hereBlock = () => (state.entete !== null ? state.entete : state.courant);
+  const hereBlock = () => (state.sectionHeader !== null ? state.sectionHeader : state.current);
 
   /** What the agent receives: the remark as `odea travail lire` shows it to them. */
   function agentDialog(/** @type {{ block?: number | null, remarks: Parameters<typeof agentView>[0][] }} */ f) {
@@ -156,7 +156,7 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
    */
   function sectionDialog() {
     if (!canFile()) return;
-    const aliveList = state.blocs.filter((b) => !b.archived);
+    const aliveList = state.blocks.filter((b) => !b.archived);
     const here = hereBlock();
     openWindow(tp('te.add_sec_title'), (box, say) => {
       const title = h('input', { type: 'text', maxlength: String(SECTION_TITLE_MAX), required: true, autocomplete: 'off',
@@ -169,7 +169,7 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
       const footer = windowFooter(box, tp('te.add_btn'), async () => {
         const c = sectionContent(title.value, desc.value);
         if ('error' in c) { title.focus(); return c.error; }
-        const after = afterForSection(state.blocs, or.value ? Number(or.value) : null);
+        const after = afterForSection(state.blocks, or.value ? Number(or.value) : null);
         try {
           /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections'>} */
           const r = await api('POST', sectionsPath(tid, docId), { content: c.content, after });
@@ -196,12 +196,12 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
     const b = block(id);
     if (!b || !canFile() || b.archived) return;
     const section = isLiveSection(b);
-    const count = section ? sectionBlocks(state.blocs, id).length : 0;
+    const count = section ? sectionBlocks(state.blocks, id).length : 0;
     openWindow(section ? tp('te.move_sec_title', { titre: headerTitle(b) }) : tp('te.move_block_title', { id, nom: shortName(b) }), (box, say) => {
       const or = h('select', {});
       const fill = (/** @type {boolean} */ withIt) => {
         clear(or);
-        const positioned = targetsList(state.blocs, id, withIt, (x) => shortName(x));
+        const positioned = targetsList(state.blocks, id, withIt, (x) => shortName(x));
         for (const p of positioned) {
           or.appendChild(h('option', { value: String(p.after), disabled: p.current,
             text: p.current ? tp('te.current_place', { lib: p.label }) : p.label }));
@@ -283,7 +283,7 @@ function createCorrectDialog({ state, tid, block, words, canCorrect, draw, read,
           /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals'>} */
           const r = await api('POST', correctPath(tid, id), 'corps' in c ? c.corps : undefined);
           const after = r && 'block' in r ? screenBlock(r.block) : null;
-          if (after) state.blocs = replaceBlock(state.blocs, mergeConflict(block(id), after));
+          if (after) state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), after));
           closeWindow();
           const v = after ? tp('te.block_now_v', { id, v: after.version }) : '';
           doSignal(tp('te.edit_applied', { v }) + (r && r.woken ? ` ${tp('te.notified', { qui: author || tp('te.block_author_cap') })}` : ''), 'ok');
@@ -295,7 +295,7 @@ function createCorrectDialog({ state, tid, block, words, canCorrect, draw, read,
           const p = staleState(e);
           if (p) {
             base = p.bloc;
-            state.blocs = replaceBlock(state.blocs, mergeConflict(block(id), p.bloc));
+            state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), p.bloc));
             draw();
             showCurrent(p.bloc);
             return tp('te.edit_conflict', { qui: nameIt(p.bloc.modified_by) || tp('trv.someone_cap'), v: p.version });
@@ -355,8 +355,8 @@ function createProposalDialogs({ state, tid, canWrite, block, words, draw, read,
         const rep = await api('POST', decidePath(tid, p.id, action), action === 'reject' && r ? { reason: r } : {});
         const x = block(id);
         const accepted = rep && 'block' in rep ? rep.block : null;
-        if (accepted) state.blocs = replaceBlock(state.blocs, mergeConflict(x, screenBlock(accepted)));
-        else if (x) state.blocs = replaceBlock(state.blocs, { ...x, open_proposals: openOnesOf(x).filter((/** @type {number} */ n) => n !== p.id) });
+        if (accepted) state.blocks = replaceBlock(state.blocks, mergeConflict(x, screenBlock(accepted)));
+        else if (x) state.blocks = replaceBlock(state.blocks, { ...x, open_proposals: openOnesOf(x).filter((/** @type {number} */ n) => n !== p.id) });
         closeWindow();
         const what = action === 'accept'
           ? tp('te.prop_accepted_msg', { pid: p.id, v: accepted ? tp('te.block_now_v', { id, v: accepted.version }) : '' })
@@ -368,7 +368,7 @@ function createProposalDialogs({ state, tid, canWrite, block, words, draw, read,
         const e = /** @type {Failure} */ (err2);
         const x = staleState(e);
         if (x) {
-          state.blocs = replaceBlock(state.blocs, mergeConflict(block(id), x.bloc));
+          state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), x.bloc));
           p = { ...p, stale: true, block_version: x.version };
           stale.textContent = staleNotice(p);
           stale.hidden = false;
@@ -414,7 +414,7 @@ function createProposalDialogs({ state, tid, canWrite, block, words, draw, read,
         (/** @type {Reply<'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}'>} */ read) => ({ id: p, proposal: read, error: null }),
         (/** @type {Failure} */ error) => ({ id: p, proposal: null, error }),
       ))).then((items) => {
-        if (!state.fenetre || !list.isConnected) return;
+        if (!state.windowOpen || !list.isConnected) return;
         clear(list).append(...items.map((x) => (x.proposal
           ? propositionCard(x.proposal, id) : h('p', { class: 'trv-fen-err', text: `Proposition #${x.id} : ${proposalRefusal(x.error, words())}` }))));
         const first = list.querySelector('button:not(:disabled)');

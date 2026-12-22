@@ -78,7 +78,7 @@ function hideCardFlowOf(ctx) {
  */
 function updateCardSelectionOf(ctx) {
   const { state, center, cardFlow, cardSelection, hideCardFlow } = ctx;
-  if (state.demonte || state.mode !== 'bureau') return;
+  if (state.unmounted || state.mode !== 'bureau') return;
   const sel = cardSelection(center);
   const ls = sel ? [...sel.range.getClientRects()].filter((x) => x.width > 1) : [];
   if (!ls.length) { hideCardFlow(); return; }
@@ -113,7 +113,7 @@ function onCardPressOf(ctx, ev) {
  */
 function onCardSelectionOf(ctx) {
   const { state, stack, selBar, showBar, cardSelection } = ctx;
-  if (state.demonte || state.mode !== 'mobile' || state.feuille) return;
+  if (state.unmounted || state.mode !== 'mobile' || state.sheetOpen) return;
   clearTimeout(ctx.cardSelTimer);
   const sel = cardSelection(stack);
   if (sel) { showBar(sel); return; }
@@ -131,14 +131,14 @@ function commentPassageOf(ctx, sel) {
   hideCardFlow();
   const s = getSelection();
   if (s) s.removeAllRanges();
-  state.passageCarte = { block: sel.block, anchor: sel.anchor };
+  state.cardPassage = { block: sel.block, anchor: sel.anchor };
   if (state.mode === 'mobile') {
-    state.cible = sel.block;
-    state.sigCompo = '';
+    state.target = sel.block;
+    state.composerSig = '';
     openSheet(true);
     return;
   }
-  state.saisieCarte.add(sel.block);
+  state.openInputs.add(sel.block);
   choose(sel.block, false);
   draw(true);
   const ta = /** @type {HTMLElement | null} */ (center.querySelector(`.trv-inline-ta[data-bloc="${sel.block}"]`));
@@ -163,9 +163,9 @@ function commentCurrentCardSelectionOf(ctx) {
 function openPassageDiscussionOf(ctx, id) {
   const { state, openSheet, openBlockModal } = ctx;
   if (state.mode === 'bureau') { openBlockModal(id); return; }
-  state.passageCarte = null;
-  state.cible = id;
-  state.sigCompo = '';
+  state.cardPassage = null;
+  state.target = id;
+  state.composerSig = '';
   openSheet(true);
 }
 
@@ -188,7 +188,7 @@ function passageQuoteOf(ctx, anchor, n, cls = 'trv-pc-quoted') {
  */
 function pendingPassageOf(ctx, id) {
   const { state } = ctx;
-  return (state.passageCarte && state.passageCarte.block === id ? state.passageCarte : null);
+  return (state.cardPassage && state.cardPassage.block === id ? state.cardPassage : null);
 }
 
 /**

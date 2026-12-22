@@ -81,7 +81,7 @@ function openOrUpdateBlockModal(ctrl, bModal, panel, label, initialFocus, onClos
  */
 function openViewOf(ctx, view) {
   const { state, stack, openSheet } = ctx;
-  state.feuilleVue = view;
+  state.sheetView = view;
   for (const x of /** @type {NodeListOf<HTMLElement>} */ (stack.querySelectorAll('mark.trv-pas'))) x.classList.toggle('actif', x.dataset.p === view);
   openSheet(true);
 }
@@ -111,7 +111,7 @@ function closeBlockModalOf(ctx, restoreFocus = true) {
     ctx.blockModalCtrl.close({ restoreFocus });
     return;
   }
-  state.modalBloc = null;
+  state.modalBlock = null;
   bModal.hidden = true;
   clear(bModal);
 }
@@ -121,7 +121,7 @@ function closeBlockModalOf(ctx, restoreFocus = true) {
  */
 function renderBlockModalOf(ctx) {
   const { state, bModal, block, visible, tid, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, closeBlockModal, openBlockModal, renderBlockModal } = ctx;
-  const id = state.modalBloc;
+  const id = state.modalBlock;
   if (id === null) { closeBlockModal(); return; }
   const b = block(id);
   if (!b) { closeBlockModal(); return; }
@@ -215,7 +215,7 @@ function renderBlockModalOf(ctx) {
         remList,
         replyBox)));
   ctx.blockModalCtrl = openOrUpdateBlockModal(ctx.blockModalCtrl, bModal, panel, capTitle, btnClose, () => {
-    state.modalBloc = null;
+    state.modalBlock = null;
     ctx.blockModalCtrl = null;
     clear(bModal);
   });
@@ -228,7 +228,7 @@ function renderBlockModalOf(ctx) {
  */
 function openBlockModalOf(ctx, id) {
   const { state, renderBlockModal } = ctx;
-  state.modalBloc = id;
+  state.modalBlock = id;
   renderBlockModal();
 }
 

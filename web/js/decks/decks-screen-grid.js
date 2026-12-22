@@ -46,19 +46,19 @@ import { STATUS_ICON, ic, localStorage, shortName } from './decks-screen-shared.
 function setViewOf(ctx, view, keep) {
   const { state, center, stack, isNatureReading, modeDoc, draw, updateHelp } = ctx;
   if (view === 'planche' || view === tp('te.sc_list')) {
-    state.modeForce = 'planche';
-    state.vue = tp('te.sc_list');
+    state.forcedMode = 'planche';
+    state.view = tp('te.sc_list');
     if (keep) keepView(localStorage(), tp('te.sc_list'));
   } else if (view === tp('te.sc_grid') && !isNatureReading()) {
-    state.modeForce = tp('te.sc_grid');
-    state.vue = tp('te.sc_grid');
+    state.forcedMode = tp('te.sc_grid');
+    state.view = tp('te.sc_grid');
     if (keep) keepView(localStorage(), tp('te.sc_grid'));
   }
-  if (modeDoc() === tp('te.sc_grid') && state.mode === 'mobile') state.filtre = 'tout';
-  state.fin = false;
+  if (modeDoc() === tp('te.sc_grid') && state.mode === 'mobile') state.filter = 'tout';
+  state.atEnd = false;
   updateHelp();
   draw(true);
-  const id = state.courant;
+  const id = state.current;
   const el = id !== null ? (state.mode === 'mobile' ? stack : center).querySelector(`[data-bloc="${id}"]`) : null;
   if (el && el.scrollIntoView && state.mode === 'bureau') el.scrollIntoView({ block: 'nearest' });
 }
@@ -83,7 +83,7 @@ function openInListOf(ctx, id) {
 function gridSummaryOf(ctx) {
   const { state, mToggle, choice } = ctx;
   const ch = choice();
-  const b = summary(state.blocs, ch);
+  const b = summary(state.blocks, ch);
   const shares = [...ch.map((c) => accountLabel(c.key, b.counts[filterId(c.key)], ch)), accountLabel('commente', b.counts.commente, ch)];
   return h('div', { class: 'trv-g-summary' },
     h('b', { class: 'trv-g-summary-n' }, summaryLabel(b), h('small', { text: tp(b.total > 1 ? 'te.blocks_decided_many' : 'te.blocks_decided_one') })),
@@ -146,7 +146,7 @@ function blockThumbnailOf(ctx, b) {
   const { state, brs, choice, choose, pill, note, decision, propositionsMark, openInList, thumbnailPreview } = ctx;
   const ch = choice();
   const s = b.archived ? { key: 'archive', label: tp('te.archived_cap') } : (blockSign(b, ch) || { key: 'to_review', label: tp('trv.st_to_see') });
-  const chosen = b.id === state.courant && state.entete === null;
+  const chosen = b.id === state.current && state.sectionHeader === null;
   const n = (b.remarks || []).length;
   const np = openOnesOf(b).length;
   // a text carries its title at the head of the thumbnail; an attachment, its caption at
@@ -188,7 +188,7 @@ function drawGridOf(ctx, v, zone) {
   const scroll = zone.scrollTop;
   clear(zone);
   zone.appendChild(gridSummary());
-  if (!state.blocs.length) {
+  if (!state.blocks.length) {
     zone.appendChild(h('p', { class: 'faint trv-empty', text: tp('te.no_blocks_yet', { ce: words().Ce }) }));
     return;
   }
@@ -241,18 +241,18 @@ function drawMobileGridOf(ctx, v) {
   stack.dataset.bloc = '';
   drawGrid({ ...v }, stack);
   if (ban.length) stack.insertBefore(h('div', { class: 'trv-g-ban' }, ban), stack.children[1] || null);
-  const n = (state.remarques || []).length;
+  const n = (state.remarks || []).length;
   const remainder = accounts(aShow(), choice()).to_review;
   const bDisc = h('button', { class: 'btn trv-m-disc', type: 'button', dataset: { f: 'o-disc' }, 'aria-label': `${tp('te.disc_of', { du: words().du })} : ${remarksLabel(n)}` },
     ic('bulle'), h('span', { text: n ? `${tp('te.discussion')} · ${n}` : tp('te.discussion') }));
-  bDisc.addEventListener('click', () => { state.cible = null; state.sigCompo = ''; openSheet(true); });
+  bDisc.addEventListener('click', () => { state.target = null; state.composerSig = ''; openSheet(true); });
   const bTr = h('button', { class: 'btn primary trv-m-decide', type: 'button', dataset: { f: 'o-trancher' } },
     h('span', { text: decideRestLabel(remainder) }));
   bTr.addEventListener('click', () => {
-    state.filtre = remainder ? 'to_review' : 'tout';
-    const first = filteredView(aShow(), state.filtre, choice()).cards[0];
-    state.garde = null;
-    state.courant = first ? first.id : null;
+    state.filter = remainder ? 'to_review' : 'tout';
+    const first = filteredView(aShow(), state.filter, choice()).cards[0];
+    state.lastChosen = null;
+    state.current = first ? first.id : null;
     setView(tp('te.sc_list'), false);
   });
   clear(actionsM).append(h('div', { class: 'trv-g-footer' }, bDisc, bTr));

@@ -54,7 +54,7 @@ function takeModalKey({ state, visible, openBlockModal }, ev) {
   if (!inInput && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
     ev.preventDefault();
     const cards = (visible().cards || []);
-    const idx = cards.findIndex((x) => x.id === state.modalBloc);
+    const idx = cards.findIndex((x) => x.id === state.modalBlock);
     const nextIdx = ev.key === 'ArrowRight' ? idx + 1 : idx - 1;
     if (idx >= 0 && nextIdx >= 0 && nextIdx < cards.length) openBlockModal(cards[nextIdx].id);
     return true;
@@ -71,14 +71,14 @@ function takeModalKey({ state, visible, openBlockModal }, ev) {
 function takeGridKey({ state, grid, gridGroups, viewsColumns, choose, openInList }, ev) {
   if (grid() && /^Arrow(Left|Right|Up|Down)$/.test(ev.key)) {
     ev.preventDefault();
-    const id = gridNeighbor(gridGroups(), /** @type {number} */ (state.courant), ev.key, viewsColumns());
+    const id = gridNeighbor(gridGroups(), /** @type {number} */ (state.current), ev.key, viewsColumns());
     if (id !== null) { state.focus = { f: `c${id}` }; choose(id, true); }
     return true;
   }
   if (grid() && ev.key === 'Enter' && !typedIn(ev, 'button, a')) {
-    if (state.courant === null) return false;
+    if (state.current === null) return false;
     ev.preventDefault();
-    openInList(state.courant);
+    openInList(state.current);
     return true;
   }
   return false;
@@ -91,13 +91,13 @@ function takeGridKey({ state, grid, gridGroups, viewsColumns, choose, openInList
 function takeRemarkKey({ state, commentCurrentCardSelection, canWrite, block, openBlockModal, openSheet, drawRemarks, focusInput }) {
   // a selected passage in a card is commented
   if (state.mode === 'bureau' && commentCurrentCardSelection()) return;
-  const id = state.entete != null ? state.entete : state.courant;
+  const id = state.sectionHeader != null ? state.sectionHeader : state.current;
   if (!canWrite()) {
     const b = id != null ? block(id) : null;
     if (id != null && b && (b.remarks || []).length > 0) openBlockModal(id);
     return;
   }
-  if (id != null) { state.cible = id; state.sigCompo = ''; }
+  if (id != null) { state.target = id; state.composerSig = ''; }
   if (state.mode === 'mobile') openSheet(true);
   else { drawRemarks(); focusInput(); }
 }
@@ -110,13 +110,13 @@ function takeRemarkKey({ state, commentCurrentCardSelection, canWrite, block, op
  */
 function takeShortcut(ctx, ev) {
   const { state, block, isNatureReading, decide, doLater, go, setView, grid } = ctx;
-  const g = keyStroke(ev.key, blockChoices(choiceHolder(block(state.courant))));
+  const g = keyStroke(ev.key, blockChoices(choiceHolder(block(state.current))));
   if (!g) return false;
   if (ev.key === ' ' && typedIn(ev, 'button')) return false;
   ev.preventDefault();
   if (isNatureReading() && (g.status || g.later)) return true;
-  if (g.status && state.entete !== null) return true; // a section title has no status
-  if (g.status && state.courant !== null) decide(state.courant, g.status, true);
+  if (g.status && state.sectionHeader !== null) return true; // a section title has no status
+  if (g.status && state.current !== null) decide(state.current, g.status, true);
   else if (g.later) doLater();
   else if (g.move) go(g.move);
   else if (g.view && !isNatureReading()) setView(grid() ? tp('te.sc_list') : tp('te.sc_grid'), true);
@@ -132,9 +132,9 @@ function createKeyboard(ctx) {
   const { state, hostName, canEscapeUpload, closeRepo, quit } = ctx;
   function takeKey(/** @type {KeyboardEvent} */ ev) {
     // Modal dialogs (`quit`, `fenetre`, `modalBloc`) manage Escape and Tab in `dialog.js`.
-    if (state.quitter || state.fenetre) return false;
+    if (state.leaveOpen || state.windowOpen) return false;
     // Block modal: Left/Right navigate blocks without closing.
-    if (state.modalBloc !== null) return takeModalKey(ctx, ev);
+    if (state.modalBlock !== null) return takeModalKey(ctx, ev);
     const input = /** @type {HTMLElement | null} */ (typedIn(ev, 'input, textarea, select'));
     // Escape in an input leaves it, without closing the document
     if (ev.key === 'Escape' && input && hostName.contains(input)) { ev.preventDefault(); input.blur(); return true; }
@@ -166,7 +166,7 @@ function createLayout({ state, hostName, bar, placeTray, showBar, openSheet, set
     placeTray();
     // the input of a passage and the selection do not pass from one mode to the other
     showBar(null);
-    state.sigRem = '';
+    state.remarksSig = '';
     openSheet(false);
     setReviewMore(false);
     drawMenu();
@@ -209,21 +209,21 @@ export function createDeckKeys({
     } catch (e) {
       return;
     }
-    if (state.demonte) return;
+    if (state.unmounted) return;
     recordVisitDocument(tid, docId);
-    state.vuLe = new Date().toISOString();
+    state.seenAt = new Date().toISOString();
     // opened, if it was not filed (the visit does not file)
-    if (!state.humain || state.humain.state !== 'filed') {
-      state.humain = { ...(state.humain || {}), state: 'open', comment: null, filed_at: null };
-      state.humainT = Date.now();
+    if (!state.human || state.human.state !== 'filed') {
+      state.human = { ...(state.human || {}), state: 'open', comment: null, filed_at: null };
+      state.humanAt = Date.now();
     }
     if (state.doc) {
-      state.doc = { ...state.doc, seen_at: state.vuLe };
+      state.doc = { ...state.doc, seen_at: state.seenAt };
       signalDoc();
       drawActions();
     }
     const lib = whatsNewLabel(rep && rep.news);
-    if (!lib || state.depuisRetour) return;
+    if (!lib || state.sinceFeedback) return;
     visitLine.textContent = tp('te.since_visit', { lib });
     visitLine.hidden = false;
   }

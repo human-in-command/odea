@@ -142,7 +142,7 @@ import { createDeckNav } from './decks-screen-nav.js';
  * `quitter`). Returns { touche(ev) → true if the key is taken, demonter() }.
  */
 export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountOptions} */ { tid, docId, fil: thread, retour: leaveScreen, sansRetour: withoutBack = false, barre: bar = null, surDocument: onDocument = null, surFil: onThread = null }) {
-  // courant: the shown block; garde: the last chosen by the person (found again when the
+  // current: the shown block; lastChosen: the last chosen by the person (found again when the
   // filter changes, and stays on the right if hidden).
   const state = createWorkState();
   // the mutable locals shared by the functions below

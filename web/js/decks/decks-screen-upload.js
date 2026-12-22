@@ -151,7 +151,7 @@ function createSender({ state, tid, docId, canWrite, draw, choose, read }, repo,
    * order).
    */
   function setBlock(/** @type {ScreenBlock} */ b) {
-    state.blocs = state.blocs.some((x) => x.id === b.id) ? replaceBlock(state.blocs, b) : withPanels([...state.blocs, b]);
+    state.blocks = state.blocks.some((x) => x.id === b.id) ? replaceBlock(state.blocks, b) : withPanels([...state.blocks, b]);
     draw();
   }
 
@@ -167,7 +167,7 @@ function createSender({ state, tid, docId, canWrite, draw, choose, read }, repo,
     let first = null;
     let stop = null;
     for (const x of batch) {
-      if (state.demonte) return;
+      if (state.unmounted) return;
       if (stop) { x.state = 'refus'; x.error = depositRefusal(stop, x.name); continue; }
       x.state = 'envoi';
       drawRepo();
@@ -178,7 +178,7 @@ function createSender({ state, tid, docId, canWrite, draw, choose, read }, repo,
         if (r && r.block) {
           x.block = r.block.id;
           if (first === null) first = r.block.id;
-          if (!state.demonte) setBlock(screenBlock(r.block));
+          if (!state.unmounted) setBlock(screenBlock(r.block));
         }
       } catch (err) {
         const e = /** @type {Failure} */ (err);
@@ -187,13 +187,13 @@ function createSender({ state, tid, docId, canWrite, draw, choose, read }, repo,
         if ([401, 404].includes(Number(e.status)) || (e.body && e.body.error === 'thread_closed')) stop = e;
       }
     }
-    if (state.demonte) return;
+    if (state.unmounted) return;
     repo.sending = false;
     drawRepo();
     if (first !== null) { choose(first, true); read(); }
     // all gone: the tray withdraws by itself, the count says the result
     if (progression(repo.items).finished && !repo.items.some((x) => x.state === 'refus')) {
-      repo.timer = setTimeout(() => { if (!state.demonte && !repo.sending) closeRepo(); }, ACK_MS);
+      repo.timer = setTimeout(() => { if (!state.unmounted && !repo.sending) closeRepo(); }, ACK_MS);
     }
   }
 
@@ -254,7 +254,7 @@ export function createUploadTray(ctx) {
 
   // paste an image (Ctrl+V), outside input: an input keeps its paste
   const onPaste = (/** @type {ClipboardEvent} */ ev) => {
-    if (!canWrite() || state.demonte || !hostName.isConnected) return;
+    if (!canWrite() || state.unmounted || !hostName.isConnected) return;
     const t = /** @type {HTMLElement | null} */ (ev.target);
     // the caption of a tray file does not take images: the paste goes to the tray
     if (t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]') && !tray.contains(t)) return;

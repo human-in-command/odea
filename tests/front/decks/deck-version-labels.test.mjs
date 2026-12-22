@@ -349,7 +349,7 @@ test('diff is hidden by default and the toggle starts off until clicked', async 
     setAppLanguage('en');
 
     const state = createWorkState();
-    assert.equal(state.masquerDiff, true);
+    assert.equal(state.hideDiff, true);
 
     const hostName = globalThis.document.createElement('div');
     let redraws = 0;
@@ -366,7 +366,7 @@ test('diff is hidden by default and the toggle starts off until clicked', async 
     assert.equal(top.bDiff.classList.contains('on'), false);
 
     state.doc = { id: 10, title: 'Deck', nature: 'decide' };
-    state.blocs = [
+    state.blocks = [
       { id: 1, type: 'text', content: 'A', status: 'to_review', version: 2, archived: false, remarks: [] },
     ];
 
@@ -394,7 +394,7 @@ test('diff is hidden by default and the toggle starts off until clicked', async 
       drawActions: () => {},
       drawReviewBar: () => {},
       grid: () => false,
-      visible: () => ({ cards: state.blocs, sections: [] }),
+      visible: () => ({ cards: state.blocks, sections: [] }),
       drawBack: () => {},
       updateHelp: () => {},
       drawLeft: () => {},
@@ -413,7 +413,7 @@ test('diff is hidden by default and the toggle starts off until clicked', async 
       bDiff: top.bDiff,
       isNatureReading: () => false,
       seg,
-      aShow: () => state.blocs,
+      aShow: () => state.blocks,
       segG,
       choose: () => {},
       openSheet: () => {},
@@ -440,7 +440,7 @@ test('diff is hidden by default and the toggle starts off until clicked', async 
     assert.equal(top.bDiff.classList.contains('on'), false);
 
     top.bDiff.click();
-    assert.equal(state.masquerDiff, false);
+    assert.equal(state.hideDiff, false);
     assert.equal(top.bDiff.classList.contains('on'), true);
     assert.equal(redraws, 1);
 

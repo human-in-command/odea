@@ -409,14 +409,14 @@ test('drawReviewBar wires the main button, live pending count, and secondary men
 
     const state = {
       doc: { id: 12, nature: 'decide' },
-      blocs: [{ id: 1, type: 'text', status: 'kept', remarks: [] }],
-      remarques: [],
+      blocks: [{ id: 1, type: 'text', status: 'kept', remarks: [] }],
+      remarks: [],
       mode: 'bureau',
-      passeChoix: 2,
+      silentChoices: 2,
       selectedRound: null,
       latestRound: 1,
       allRounds: [],
-      humain: null,
+      human: null,
     };
     const local = { threadState: 'open', reviewMore: false, reviewGenInput: null };
     const review = createDeckReview({

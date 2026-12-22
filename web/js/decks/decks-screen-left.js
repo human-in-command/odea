@@ -89,17 +89,17 @@ function createContentsRows({ left, docId, state, showBlock, canFile, file, doSi
     const what = { id: b.id, section: isLiveSection(b) };
     el.draggable = true;
     el.addEventListener('dragstart', (ev) => {
-      state.glisse = what;
+      state.dragged = what;
       if (ev.dataTransfer) { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', `#${b.id}`); }
       el.classList.add('swipe');
     });
     el.addEventListener('dragend', () => {
-      state.glisse = null;
+      state.dragged = null;
       el.classList.remove('swipe');
       for (const x of left.querySelectorAll('.cible')) x.classList.remove('cible');
     });
     el.addEventListener('dragover', (ev) => {
-      if (!depositMove(state.glisse, what)) return;
+      if (!depositMove(state.dragged, what)) return;
       ev.preventDefault();
       if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
       el.classList.add('cible');
@@ -107,11 +107,11 @@ function createContentsRows({ left, docId, state, showBlock, canFile, file, doSi
     el.addEventListener('dragleave', () => el.classList.remove('cible'));
     el.addEventListener('drop', (ev) => {
       el.classList.remove('cible');
-      const d = depositMove(state.glisse, what);
+      const d = depositMove(state.dragged, what);
       if (!d) return;
       ev.preventDefault();
-      const id = /** @type {{ id: number }} */ (state.glisse).id; // depositMove gave a move: a row is swiped
-      state.glisse = null;
+      const id = /** @type {{ id: number }} */ (state.dragged).id; // depositMove gave a move: a row is swiped
+      state.dragged = null;
       file(id, d.after, !!d.with_blocks).then((refusal) => { if (refusal) doSignal(refusal); });
     });
   }
@@ -138,7 +138,7 @@ export function createDeckLeft({
     if (grid()) { clear(left); return; }
     left.hidden = false;
     const ch = choice();
-    const b = summary(state.blocs, ch);
+    const b = summary(state.blocks, ch);
     const bar = h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', b.decided, { total: b.total }) },
       b.parts.map((p) => h('i', { class: p.cssClass, style: `width:${p.pct}%` })));
     // counters, not buttons: filtering goes through "Show"
@@ -150,8 +150,8 @@ export function createDeckLeft({
     const som = h('nav', { class: 'trv-som', 'aria-labelledby': `trv-som-t${docId}` },
       h('div', { class: 'trv-som-k', id: `trv-som-t${docId}`, text: tp('te.in_ce', { ce: words().ce }) }));
     const item = (/** @type {ScreenBlock} */ x) => {
-      const l = h('button', { class: `trv-som-b${x.id === state.courant && state.entete === null ? ' on' : ''}${x.archived ? ' archive' : ''}`,
-        type: 'button', 'aria-current': x.id === state.courant && state.entete === null ? 'true' : null, title: shortName(x),
+      const l = h('button', { class: `trv-som-b${x.id === state.current && state.sectionHeader === null ? ' on' : ''}${x.archived ? ' archive' : ''}`,
+        type: 'button', 'aria-current': x.id === state.current && state.sectionHeader === null ? 'true' : null, title: shortName(x),
         dataset: { f: `m${x.id}`, bloc: x.id } },
       isSection(x) ? ic('section') : pill(x.archived ? 'archive' : ((blockSign(x, blockChoices(choiceHolder(x))) || {}).key || x.status || 'none')),
       h('span', { class: 'n', text: `#${x.id} · ${shortName(x)}` }),
@@ -163,7 +163,7 @@ export function createDeckLeft({
       return l;
     };
     for (const s of visible().sections) {
-      som.appendChild(s.head ? tocGroup(/** @type {DeckSection & { head: ScreenBlock }} */ (s), s.blocks.map(item), state.entete === s.head.id, 'true')
+      som.appendChild(s.head ? tocGroup(/** @type {DeckSection & { head: ScreenBlock }} */ (s), s.blocks.map(item), state.sectionHeader === s.head.id, 'true')
         : h('div', { class: 'trv-som-gl' }, s.blocks.map(item)));
     }
     const scroll = left.scrollTop;

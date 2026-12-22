@@ -78,7 +78,7 @@ function blockBodyOf(ctx, b) {
         // only (with the remarks and the choices of the block beside it, `videoWorkshop`).
         const wrap = h('div', { class: 'trv-img' },
           imageFrame(tid, /** @type {Attachment} */ (attachment), { size: state.mode === 'bureau' ? 'l' : 'm', viewer: () => {
-            const images = documentImages(state.blocs);
+            const images = documentImages(state.blocks);
             return { liste: images, index: imageRank(images, b.id), repondre: false, assemblage: videoWorkshop(b) };
           } }),
           h('span', { class: 'trv-num', text: `#${b.id}` }));
@@ -174,7 +174,7 @@ function cardOf(ctx, b, asTile = false) {
   const tileMode = asTile && b.type === 'attachment' && !b.contents && !isNatureReading() && state.mode === 'bureau';
   const decided = b.status && b.status !== 'to_review';
   const art = h('article', {
-    class: `trv-card st-${statusClass(b.status || '')}${tileMode ? ' is-tile' : ''}${decided ? ' is-decided' : ''}${b.id === state.courant && state.entete === null ? ' foc' : ''}${b.archived ? ' archive' : ''}`,
+    class: `trv-card st-${statusClass(b.status || '')}${tileMode ? ' is-tile' : ''}${decided ? ' is-decided' : ''}${b.id === state.current && state.sectionHeader === null ? ' foc' : ''}${b.archived ? ' archive' : ''}`,
     dataset: { bloc: b.id, f: `c${b.id}` },
     tabindex: '-1',
     'aria-label': [tp('te.block_n', { id: b.id }), b.archived ? tp('core.palier_archive')
@@ -221,7 +221,7 @@ function cardOf(ctx, b, asTile = false) {
   // on the keyboard, the card taking focus becomes the current one (shortcuts and remarks
   // follow it); a focus set by script after a mouse click moves nothing
   art.addEventListener('focusin', () => {
-    if (state.mode !== 'bureau' || b.id === state.courant) return;
+    if (state.mode !== 'bureau' || b.id === state.current) return;
     let keyboard = false;
     try { keyboard = art.matches(':focus-visible') || !!art.querySelector(':focus-visible'); } catch (e) { keyboard = false; }
     if (keyboard) choose(b.id, false);
@@ -259,7 +259,7 @@ function underRemarksOf(ctx, b) {
   if (state.mode !== 'bureau') return null;
   const rs = b.remarks || [];
   const pendingIds = pendingRemarkIds(state.doc);
-  const hasDraft = brs.has(b.id) && !state.saisieCarte.has(b.id);
+  const hasDraft = brs.has(b.id) && !state.openInputs.has(b.id);
   if (!rs.length && !hasDraft) return null;
   const shown = rs.slice(-2);
   const hiddenCount = Math.max(0, rs.length - shown.length);
@@ -291,7 +291,7 @@ function underRemarksOf(ctx, b) {
     const d = h('button', { class: 'trv-rs-r humain draft-unsent', type: 'button', role: 'listitem' },
       h('span', { class: 'trv-rs-h' }, h('b', { text: 'Brouillon' }), h('span', { class: 'trv-draft-tag', text: 'partira avec vos retours' })),
       h('span', { class: 'trv-rs-c', text: brs.read(b.id).replace(/\s+/g, ' ').trim() }));
-    d.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); state.saisieCarte.add(b.id); draw(true); });
+    d.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); state.openInputs.add(b.id); draw(true); });
     items.push(d);
   }
   if (hiddenCount > 0) {
@@ -323,7 +323,7 @@ function inputUnderCardOf(ctx, b) {
   const { state, brs, passageQuote, draw, canWrite, pendingPassage, sendRemark, showRefusal } = ctx;
   if (state.mode !== 'bureau' || b.archived || !canWrite()) return null;
   const passage = pendingPassage(b.id);
-  const open = state.saisieCarte.has(b.id) || brs.has(b.id) || !!passage;
+  const open = state.openInputs.has(b.id) || brs.has(b.id) || !!passage;
   if (!open) return null;
   const ta = h('textarea', { class: 'trv-inline-ta', rows: '2',
     placeholder: tp('te.inline_ph', { id: b.id }),
@@ -336,8 +336,8 @@ function inputUnderCardOf(ctx, b) {
   const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('te.note_on_n', { id: b.id }) });
   close.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
     ev.stopPropagation();
-    state.saisieCarte.delete(b.id);
-    if (passage) state.passageCarte = null;
+    state.openInputs.delete(b.id);
+    if (passage) state.cardPassage = null;
     draw(true);
   });
   ok.addEventListener('click', async (/** @type {MouseEvent} */ ev) => {
@@ -349,8 +349,8 @@ function inputUnderCardOf(ctx, b) {
     try {
       await sendRemark(b.id, passage ? passage.anchor : null, text, { auto_resume: asksDecision(b) });
       if (sendClears(text, brs.read(b.id))) brs.keep(b.id, '');
-      state.saisieCarte.delete(b.id);
-      if (passage && state.passageCarte === passage) state.passageCarte = null;
+      state.openInputs.delete(b.id);
+      if (passage && state.cardPassage === passage) state.cardPassage = null;
       draw(true);
     } catch (e) {
       ok.disabled = false;
@@ -388,17 +388,17 @@ function decisionOf(ctx, b) {
       openBlockModal(b.id);
       return;
     }
-    if (pendingPassage(b.id)) state.passageCarte = null;
+    if (pendingPassage(b.id)) state.cardPassage = null;
     if (state.mode === 'bureau' && !grid()) {
-      state.saisieCarte.add(b.id);
+      state.openInputs.add(b.id);
       choose(b.id, false);
       draw(true);
       const ta = /** @type {HTMLElement | null} */ (center.querySelector(`.trv-inline-ta[data-bloc="${b.id}"]`));
       if (ta) ta.focus({ preventScroll: true });
       return;
     }
-    state.cible = b.id;
-    state.sigCompo = '';
+    state.target = b.id;
+    state.composerSig = '';
     choose(b.id, false);
     if (state.mode === 'mobile') openSheet(true); else focusInput();
   });
@@ -413,7 +413,7 @@ function decisionOf(ctx, b) {
     const k = choiceShortcut(c, i, ch);
     const on = b.status === s;
     const x = h('button', { class: `st-${statusClass(s)}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
-      disabled: !!roReason || state.envoi.has(b.id),
+      disabled: !!roReason || state.sending.has(b.id),
       title: verdictButtonTitle({ choiceLabel: c.label, shortcut: k, isActive: on, readOnlyReason: roReason || undefined }),
       dataset: { f: `s${b.id}-${s}` } },
     STATUS_ICON[s] ? ic(STATUS_ICON[s]) : h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: k }), h('span', { text: c.label }));
