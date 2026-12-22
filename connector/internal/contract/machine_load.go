@@ -17,7 +17,7 @@ type CPUCounters struct {
 
 // MemoryCounters are the memory of the machine at the moment of the read.
 type MemoryCounters struct {
-	UsedBytes  int64
+	UsedBytes  *int64 // nil when the system does not tell it
 	TotalBytes int64
 }
 
