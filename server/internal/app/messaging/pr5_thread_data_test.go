@@ -54,6 +54,9 @@ func (s *stubPR5DataRepo) CountThreadDecisions(context.Context, int64) (int, err
 func (s *stubPR5DataRepo) ListThreadDecisionRows(context.Context, int64, int64, int) ([]messagingports.ThreadDecisionRaw, error) {
 	return s.decRows, nil
 }
+func (s *stubPR5DataRepo) RecentThreadDecisionsCursor(context.Context, int64, int) (int64, error) {
+	return 0, nil
+}
 func (s *stubPR5DataRepo) GetUserDisplayNameOrLogin(context.Context, int64) (string, error) {
 	s.repoCalledCount++
 	return s.userDisplay, nil

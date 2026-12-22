@@ -75,4 +75,7 @@ type RequestDetailRepository interface {
 type ThreadDecisionsRepository interface {
 	CountThreadDecisions(ctx context.Context, threadID int64) (int, error)
 	ListThreadDecisionRows(ctx context.Context, threadID, afterID int64, limitPlusOne int) ([]ThreadDecisionRaw, error)
+	// RecentThreadDecisionsCursor returns the id after which the recent latest
+	// register lines of threadID start, 0 when it holds no more than that.
+	RecentThreadDecisionsCursor(ctx context.Context, threadID int64, recent int) (int64, error)
 }

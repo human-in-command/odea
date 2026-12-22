@@ -18,8 +18,8 @@ type ThreadAccess interface {
 type DecisionSource interface {
 	// ThreadDecisions returns the latest decisions of one thread.
 	ThreadDecisions(ctx context.Context, actor domain.Actor, threadID int64, limit int) ([]domain.MemoryDecision, error)
-	// ProjectDecisions returns the latest decisions of the thread's project
-	// taken in other threads.
+	// ProjectDecisions returns the latest decisions of the calling session's
+	// project taken outside threadID; a caller without a project has none.
 	ProjectDecisions(ctx context.Context, actor domain.Actor, threadID int64, limit int) ([]domain.MemoryDecision, error)
 	// SearchDecisions returns at most query.Limit decisions matching the
 	// query's terms, thread and project, strictly before its cursor. A caller

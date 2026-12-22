@@ -113,7 +113,7 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 	}
 	goal := h.threadGoalState(ctx, th, now)
 	mandateHolderObj := threadMandateHolder(actor.UserID, th, agentsMap, sessMap)
-	decisionsList, decisionsTotal := h.queryThreadDecisions(ctx, actor.UserID, th.ID, 50)
+	decisionsList, decisionsTotal := h.queryRecentThreadRegister(ctx, actor.UserID, th.ID)
 	goalReviewedBy := httpx.MaskFromRows(actor.UserID, agentsMap)(th.GoalReviewedBy)
 	pendingInvites := h.loadPendingInvites(ctx, actor, th.ID, agentsMap)
 
