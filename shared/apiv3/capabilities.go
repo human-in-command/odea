@@ -173,6 +173,10 @@ type Capabilities struct {
 	Backoff       *StoredBackoff             `json:"backoff"`
 	ReadBackoff   *StoredBackoff             `json:"read_backoff"`
 	Trial         *StoredBackoff             `json:"trial"`
+
+	// ParallelAccounts: whether the tool runs several accounts at once on this
+	// installation, as its connector declares it; nil when it does not say yet.
+	ParallelAccounts *bool `json:"parallel_accounts"`
 }
 
 var capabilitiesKeys = jsonKeys(reflect.TypeOf(Capabilities{}))

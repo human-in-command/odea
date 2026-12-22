@@ -61,6 +61,10 @@ type DeclarationInstallation struct {
 	TestedMinVersion *string            `json:"tested_min_version,omitempty"`
 	TestedMaxVersion *string            `json:"tested_max_version,omitempty"`
 	CompatStatus     apiv3.CompatStatus `json:"compat_status,omitempty"`
+
+	// ParallelAccounts: whether the tool runs several accounts at once on this
+	// machine. Always sent, so that an absent fact means an old connector.
+	ParallelAccounts *bool `json:"parallel_accounts,omitempty"`
 }
 
 // DeclarationBodyPayload is the typed body sent to PUT /api/v3/connector/installations.

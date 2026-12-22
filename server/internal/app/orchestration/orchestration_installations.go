@@ -166,6 +166,19 @@ func (s *Service) resolveInstallationAccountInTx(txCtx context.Context, actor do
 	})
 }
 
+// parallelAccountsOfItem is the fact the connector declared on an installation
+// item; an item that carries none is unknown.
+func parallelAccountsOfItem(item InstallationItemInput) domain.ParallelAccountsFact {
+	if item.Capabilities == nil {
+		return domain.ParallelAccountsUnknown
+	}
+	raw, err := json.Marshal(item.Capabilities)
+	if err != nil {
+		return domain.ParallelAccountsUnknown
+	}
+	return domain.InstallationParallelAccountsFact(raw)
+}
+
 func (s *Service) resolveInstallationMultiAccountsInTx(txCtx context.Context, actor domain.Actor, item InstallationItemInput, tool string, now time.Time) (*int64, []domain.InstallationAccount, error) {
 	var accID *int64
 	var instAccounts []domain.InstallationAccount
@@ -179,8 +192,13 @@ func (s *Service) resolveInstallationMultiAccountsInTx(txCtx context.Context, ac
 		if err != nil {
 			return nil, nil, err
 		}
-		if ref := domain.CheckParallelAccountAssignment(tool, resolvedAccounts, acc); ref != nil {
-			return nil, nil, ref
+		// At declaration only a declared "no" refuses: a connector that does not send
+		// the fact yet keeps its installation. The 409 for an unknown fact is for a
+		// person attaching a second account.
+		if declared := parallelAccountsOfItem(item); declared == domain.ParallelAccountsNo {
+			if ref := domain.CheckParallelAccountAssignment(tool, declared, resolvedAccounts, acc); ref != nil {
+				return nil, nil, ref
+			}
 		}
 		resolvedAccounts = append(resolvedAccounts, acc)
 		if accID == nil {

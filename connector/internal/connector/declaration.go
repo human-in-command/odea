@@ -317,6 +317,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 		OrderedCapabilities: OrderedCapabilities{Present: p, Missing: a},
 	}
 	entry.MCP = mcp
+	entry.ParallelAccounts = parallelAccountsDeclared(c.tool(name))
 	entry.LaunchConsent = consent
 	applyTestedRange(&entry, compatibilityView(c.tool(name), i))
 	if mk != nil && mk.Len() > 0 {
