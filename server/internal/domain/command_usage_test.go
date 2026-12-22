@@ -1,8 +1,12 @@
 package domain
 
 import (
+	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 func TestNormalizeCommandUsageKeepsNoFreeText(t *testing.T) {
@@ -20,6 +24,50 @@ func TestNormalizeCommandUsageKeepsNoFreeText(t *testing.T) {
 	}
 	if len(out) != len(want) || out[0] != want[0] || out[1] != want[1] {
 		t.Fatalf("got %+v", out)
+	}
+}
+
+func TestNormalizeCommandUsageRefusesAnUnknownReason(t *testing.T) {
+	total := func(slug string) CommandUsageTotal {
+		return CommandUsageTotal{Command: "read", Outcome: "error", Error: slug, LeMS: 50, Uses: 1}
+	}
+	kept := []string{"usage", "usage:unknown_option", "usage:argument_missing:thread"}
+	var in []CommandUsageTotal
+	for _, slug := range append([]string{
+		"usage:my_secret", "usage:", "usage:argument_missing:", "usage:argument_missing:A Word",
+		"usage:argument_missing:thread:more", "usage:argument_missing:" + strings.Repeat("a", 50),
+	}, kept...) {
+		in = append(in, total(slug))
+	}
+	var got []string
+	for _, out := range NormalizeCommandUsage(in) {
+		got = append(got, out.Error)
+	}
+	if !slices.Equal(got, kept) {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestBuildCommandUsageWindowDetailsUsageReasons(t *testing.T) {
+	count := func(slug string, uses int64) CommandUsageCount {
+		return CommandUsageCount{Command: "read", Outcome: "error", Error: slug, LeMS: 50, Uses: uses}
+	}
+	c := BuildCommandUsageWindow(7, []CommandUsageCount{
+		count("usage", 1), count("usage:unknown_option", 2), count("usage:argument_missing:thread", 5),
+		count("usage:argument_missing:count", 1), count("usage:argument_extra", 1), count("http_500", 3),
+	}, nil).ByCommand[0]
+	wantErrors := []CommandError{{"usage", 10}, {"http_500", 3}}
+	if !slices.Equal(c.TopErrors, wantErrors) {
+		t.Fatalf("errors %+v", c.TopErrors)
+	}
+	want := []CommandUsageReason{
+		{apiv3.UsageArgumentMissing, "thread", 5},
+		{apiv3.UsageUnknownOption, "", 2},
+		{apiv3.UsageArgumentExtra, "", 1},
+		{apiv3.UsageArgumentMissing, "count", 1},
+	}
+	if !slices.Equal(c.UsageReasons, want) {
+		t.Fatalf("reasons %+v", c.UsageReasons)
 	}
 }
 

@@ -376,6 +376,13 @@ func readHandleBody(raw json.RawMessage, maxText int) (*string, bool) {
 	return &ts, true
 }
 
+// unreadable answers a command the service cannot read, and keeps why for the
+// usage totals.
+func (sv *Service) unreadable(u *use, line string, why error) ([]byte, int) {
+	u.err = why
+	return sv.repBytes(grammar.USAGE, line, nil), grammar.USAGE
+}
+
 func (sv *Service) handle(raw []byte, pid int, aPID bool, u *use) ([]byte, int) {
 	g := sv.Grammar
 	var r handleRequest
@@ -412,7 +419,7 @@ func (sv *Service) handle(raw []byte, pid int, aPID bool, u *use) ([]byte, int) 
 	u.command = commandName(g, name)
 	args, err := g.Validate(shownName, r.Args)
 	if err != nil {
-		return sv.repBytes(grammar.USAGE, usageLine(err), nil), grammar.USAGE
+		return sv.unreadable(u, usageLine(err), err)
 	}
 	if u.command == "projects" {
 		u.command = projectsUsage(args.String("operation"))
@@ -424,7 +431,8 @@ func (sv *Service) handle(raw []byte, pid int, aPID bool, u *use) ([]byte, int) 
 		return sv.repBytes(grammar.USAGE, fmt.Sprintf("usage: unreadable or too long a text (%d bytes at most)", g.Limits.MaxText), nil), grammar.USAGE
 	}
 	if cmd.Text == "requis" && (text == nil || local.StripPy(*text) == "") {
-		return sv.repBytes(grammar.USAGE, "usage: "+cmd.NameText+" expected on standard input → odea "+cmd.Name+" … <<'EOF' … EOF", nil), grammar.USAGE
+		return sv.unreadable(u, "usage: "+cmd.NameText+" expected on standard input → odea "+cmd.Name+" … <<'EOF' … EOF",
+			&grammar.UsageError{Code: apiv3.UsageTextMissing})
 	}
 	var hints map[string]json.RawMessage
 	if len(bytes.TrimSpace(r.Hints)) > 0 {

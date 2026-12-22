@@ -374,8 +374,10 @@ function drawCommands(zone, sanitized) {
 
   zone.appendChild(commandsTable(
     [{ label: commandsT('cmd.col_command') }, ...counts, { label: commandsT('cmd.col_error') }, col('p50', true), col('p95', true)],
-    model.commands.map((c) => [name(c.command), ...countCells(c),
-      h('td', { class: 'mono faint', text: c.error }), num(c.p50), num(c.p95)])));
+    model.commands.flatMap((c) => [[name(c.command), ...countCells(c),
+      h('td', { class: 'mono faint', text: c.error }), num(c.p50), num(c.p95)],
+    ...c.reasons.map((/** @type {{label: string, uses: number, names: string}} */ r) => [h('td', { class: 'faint', colspan: '7',
+      text: `↳ ${r.label}: ${r.uses}${r.names ? ` (${r.names})` : ''}` })])])));
   if (model.extraCommands) {
     zone.appendChild(h('div', { class: 'adm-conduct-more faint', text: commandsT('cmd.more', { n: model.extraCommands }) }));
   }
