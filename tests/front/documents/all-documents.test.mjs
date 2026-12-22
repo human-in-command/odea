@@ -108,8 +108,8 @@ const doc = (sur) => item({
 });
 
 test('view state: known values only', () => {
-  // "For me" is grouped by turn by default (#1677)
-  const repos = { vue: 'pour_moi', periode: '', query: '', filters: {}, groupe: 'tour' };
+  // no grouping chosen: the state carries "" and groupOf gives "For me" its turn grouping (#1677)
+  const repos = { vue: 'pour_moi', periode: '', query: '', filters: {}, groupe: '' };
   assert.deepEqual(D.viewState(null), repos);
   assert.deepEqual(D.viewState({ vue: 'x', periode: 'z', groupe: 'w', query: 3, filters: 'x' }), repos);
   const e = D.viewState({ vue: 'notes', query: 'a', filters: { author: ['b'] }, periode: '7j', groupe: 'auteur' });

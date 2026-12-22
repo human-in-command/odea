@@ -36,12 +36,44 @@ test('"By turn" is offered among the groupings', () => {
 });
 
 test('"For me" groups by turn by default; the other views keep "By thread"', () => {
-  assert.equal(B.viewState({ vue: 'pour_moi' }).groupe, 'tour');
-  assert.equal(B.viewState({}).groupe, 'tour');
-  assert.equal(B.viewState({ vue: 'a_trancher' }).groupe, 'fil');
+  assert.equal(B.groupOf({ vue: 'pour_moi' }), 'tour');
+  assert.equal(B.groupOf({}), 'tour');
+  assert.equal(B.groupOf({ vue: 'a_trancher' }), 'fil');
 });
 
-test('an explicit grouping choice is kept', () => {
-  assert.equal(B.viewState({ vue: 'pour_moi', groupe: 'date' }).groupe, 'date');
-  assert.equal(B.viewState({ vue: 'pour_moi', groupe: 'fil' }).groupe, 'fil');
+test('no grouping is stored as a choice: the state carries "" until the reader picks one', () => {
+  assert.equal(B.viewState({ vue: 'pour_moi' }).groupe, '');
+  assert.equal(B.viewState({ vue: 'pour_moi', groupe: 'bogus' }).groupe, '');
+});
+
+test('an explicit grouping choice is kept, whatever the view', () => {
+  assert.equal(B.groupOf({ vue: 'pour_moi', groupe: 'date' }), 'date');
+  assert.equal(B.groupOf({ vue: 'pour_moi', groupe: 'fil' }), 'fil');
+  assert.equal(B.groupOf({ vue: 'a_trancher', groupe: 'date' }), 'date');
+});
+
+test('switching view without a choice recomputes the default at each view', () => {
+  // "For me" -> "To decide" -> "For me": the default follows the view, nothing is carried over
+  const state = B.viewState({ vue: 'pour_moi' });
+  const toDecide = B.viewState({ ...state, vue: 'a_trancher' });
+  assert.equal(B.groupOf(toDecide), 'fil');
+  assert.equal(B.groupOf(B.viewState({ ...toDecide, vue: 'pour_moi' })), 'tour');
+});
+
+test('an old memory with a "groupe" key is not a choice: "For me" opens "By turn"', () => {
+  const remembered = B.rememberedView(JSON.stringify({ vue: 'pour_moi', groupe: 'fil' }));
+  assert.equal(remembered.vue, 'pour_moi');
+  assert.equal(B.groupOf(B.viewState(remembered)), 'tour');
+});
+
+test('memory keeps the grouping only when the reader chose one', () => {
+  assert.deepEqual(B.memoryOf({ vue: 'pour_moi' }), { vue: 'pour_moi', groupeChoisi: null });
+  assert.deepEqual(B.memoryOf({ vue: 'pour_moi', groupe: 'date' }), { vue: 'pour_moi', groupeChoisi: 'date' });
+  const back = B.rememberedView(JSON.stringify(B.memoryOf({ vue: 'a_trancher', groupe: 'auteur' })));
+  assert.equal(B.groupOf(B.viewState(back)), 'auteur');
+});
+
+test('unreadable memory is ignored', () => {
+  assert.deepEqual(B.rememberedView('not json'), {});
+  assert.deepEqual(B.rememberedView(null), {});
 });

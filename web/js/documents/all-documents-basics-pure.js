@@ -70,8 +70,10 @@ export function modified(n) { return whatsNewLabel(n) !== ''; }
 /** `decide` or, failing that, `read`. */
 export function isReading(natureKind) { return natureKind !== 'decide'; }
 /**
- * The chip, what narrows it (period, search, filters of the bar) and the grouping, never
- * anything else: an unknown key takes back its default value.
+ * The chip, what narrows it (period, search, filters of the bar) and the grouping the reader
+ * chose, never anything else: an unknown key takes back its default value. `groupe` is the
+ * explicit choice only, '' when there is none: the default grouping is computed by
+ * `groupOf`, at each view, so that it is never saved as if it had been chosen.
  */
 export function viewState(e) {
   const x = e || {};
@@ -81,7 +83,38 @@ export function viewState(e) {
     periode: PERIOD_KEYS.has(x.periode) ? x.periode : '',
     query: typeof x.query === 'string' ? x.query : '',
     filters: x.filters && typeof x.filters === 'object' ? x.filters : {},
-    // "For me" is grouped by whose move it is, unless the reader chose another grouping.
-    groupe: GROUP_KEYS.has(x.groupe) ? x.groupe : (viewKey === 'pour_moi' ? 'tour' : 'fil'),
+    groupe: GROUP_KEYS.has(x.groupe) ? x.groupe : '',
   };
+}
+
+/**
+ * The grouping in force: the one the reader chose, else "For me" groups by turn (whose move it
+ * is) and the other views by thread.
+ */
+/** @param {any} e */
+export function groupOf(e) {
+  const x = viewState(e);
+  return x.groupe || (x.vue === 'pour_moi' ? 'tour' : 'fil');
+}
+
+/**
+ * What one visit leaves for the next: the chip, and the grouping only when the reader chose
+ * one (`groupeChoisi`). A `groupe` key written by an earlier version was never a choice.
+ */
+/** @param {any} e */
+export function memoryOf(e) {
+  const x = viewState(e);
+  return { vue: x.vue, groupeChoisi: x.groupe || null };
+}
+
+/**
+ * Reads what `memoryOf` wrote (`raw`: the stored text, or null); {} when unreadable.
+ * @param {string|null} raw
+ */
+export function rememberedView(raw) {
+  /** @type {any} */
+  let stored = null;
+  try { stored = JSON.parse(raw || 'null'); } catch (err) { stored = null; }
+  if (!stored || typeof stored !== 'object') return {};
+  return { vue: stored.vue, groupe: stored.groupeChoisi };
 }
