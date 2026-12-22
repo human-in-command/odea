@@ -314,8 +314,8 @@ func TestApplyLevelChoicesAndEvaluateCandidates(t *testing.T) {
 
 func TestResolveSessionLevel(t *testing.T) {
 	// Built-in catalog resolution (with and without explicit effort).
-	if got := ResolveSessionLevel("claude-code", "claude-opus-5-5", "medium", nil, nil); got != "advanced" {
-		t.Fatalf("claude-opus-5-5 + medium = %q, want advanced", got)
+	if got := ResolveSessionLevel("claude-code", "claude-opus-5-5", "medium", nil, nil); got != "expert" {
+		t.Fatalf("claude-opus-5-5 + medium = %q, want expert", got)
 	}
 	if got := ResolveSessionLevel("claude-code", "claude-sonnet-5-5", "medium", nil, nil); got != "advanced" {
 		t.Fatalf("claude-sonnet-5-5 + medium = %q, want advanced", got)
