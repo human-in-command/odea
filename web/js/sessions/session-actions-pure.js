@@ -23,14 +23,14 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
 
 /**
  * A session row of GET /api/v3/ui/sessions.
- * @typedef {import('../../../tests/front/types/api.js').UISessionRow} UISessionRow
+ * @typedef {import('./session-row-pure.js').SessionLine} SessionLine
  */
 
 /**
  * One open thread of a session row (`threads.open` entries).
  * @typedef {object} SessionOpenThread
  * @property {number} id
- * @property {string} [subject]
+ * @property {string|null} [subject]
  * @property {boolean} participating
  * @property {boolean} [by_session]
  */
@@ -68,6 +68,7 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
 /**
  * The actions available at one place, for the ⋯ menu of a session.
  * @typedef {object} SessionActionContext
+ * @property {(() => void)|null} [apres] the screen's reread, after an action of the menu
  * @property {(() => void)|null} [ouvrirFil]
  * @property {(() => void)|null} [ajouterAFil]
  * @property {(() => void)|null} [renommer]
@@ -110,7 +111,7 @@ const HUMAN = 'human';
  * row: it is woken there).
  */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {SessionOpenThread[]}
  */
 export function openThreads(s) {
@@ -118,11 +119,13 @@ export function openThreads(s) {
 }
 
 // Keys, translated at use.
+/** @type {Record<string, string>} */
 const VIA = { launch: 'gs.via_launch', key: 'gs.via_key', pid: 'gs.via_pid' };
 
 // Why the gesture is refused, by the code the server sends (`end.reason_code`). The
 // server sends a code, never a sentence: the words are written here, in the language
 // of the reader.
+/** @type {Record<string, string>} */
 const CAUSE = { session_ended: 'gs.already_ended_long' };
 
 /**
@@ -134,7 +137,7 @@ const CAUSE = { session_ended: 'gs.already_ended_long' };
  * ended.
  */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {{mode: string, actif: boolean, court: string, long: string}}
  */
 export function endEffect(s) {
@@ -197,7 +200,7 @@ const fullAgent = () => tp('gs.agent_entier');
 function item(label, action, help, cause, extra) {
   return cause || !action
     ? { label, desactive: true, aide: cause || tp('gs.unavailable_here'), ...extra }
-    : { label, desactive: false, aide: help, action, ...extra };
+    : { label, desactive: false, aide: help ?? '', action, ...extra };
 }
 
 // The family of a tool (an unknown tool is its own family), to say WHY a tool does not
@@ -211,7 +214,7 @@ function item(label, action, help, cause, extra) {
  */
 /** @param {string|null|undefined} tool @returns {string} */
 export function noHotEffortCause(tool) {
-  const family = (TOOLS[tool] && TOOLS[tool].family) || tool;
+  const family = (tool && TOOLS[tool] && TOOLS[tool].family) || tool || '';
   const name = FAMILIES[family] && FAMILIES[family].effort_tool;
   return name
     ? tp('gs.effort_at_launch', { outil: name })
@@ -228,7 +231,7 @@ export function noHotEffortCause(tool) {
  * without a session). A missing action greys the item with its reason.
  */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @param {SessionActionContext} ctx
  * @returns {Array.<MenuItem|'-'>}
  */
@@ -240,6 +243,7 @@ export function sessionItems(s, ctx) {
   const sleeping = isHibernatedSession(s);
   const closedCause = sleeping ? tp('ra.why_hibernated') : tp('ra.why_ended');
   const unknownOne = !s && !agent ? tp('ra.why_unknown') : null;
+  /** @param {string|null} [extra] @returns {string|null} */
   const cause = (extra) => (agent ? fullAgent() : terminated ? closedCause : extra || null);
   /** @type {Array.<MenuItem|'-'>} */
   const items = [];
@@ -258,7 +262,7 @@ export function sessionItems(s, ctx) {
       : s.requested_effort ? tp('gs.change_requested') : null)));
   // Hand off; its label follows the state of the handoff.
   const handoff = s && !terminated && !agent ? handoffItem(s) : null;
-  if (handoff && !handoff.desactive) {
+  if (s && handoff && !handoff.desactive) {
     items.push(item(handoff.label, ctx.relayer, handoff.aide,
       s.requested_end ? tp('gs.no_relay_end_requested') : null));
   }
@@ -289,7 +293,7 @@ export function sessionItems(s, ctx) {
  * greyed line or cross-thread actions (which stay on the dedicated Sessions screen). Pure.
  */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @param {SessionActionContext} [ctx]
  * @returns {Array.<MenuItem|'-'>}
  */
@@ -427,8 +431,8 @@ export function humanItems(t, quit) {
  */
 /**
  * @param {ThreadRow|null|undefined} t
- * @param {UISessionRow[]|null} sessions
- * @returns {UISessionRow[]}
+ * @param {SessionLine[]|null} sessions
+ * @returns {SessionLine[]}
  */
 export function orphanSessions(t, sessions) {
   if (!t || !sessions) return [];
@@ -444,9 +448,9 @@ export function orphanSessions(t, sessions) {
  * nothing impossible, nothing already requested).
  */
 /**
- * @param {UISessionRow[]|null} sessions
+ * @param {SessionLine[]|null} sessions
  * @param {Set.<number>} checkedOnes
- * @returns {UISessionRow[]}
+ * @returns {SessionLine[]}
  */
 export function toTerminate(sessions, checkedOnes) {
   return (sessions || []).filter((s) => checkedOnes.has(s.id) && endEffect(s).actif);
@@ -459,7 +463,7 @@ export function toTerminate(sessions, checkedOnes) {
  * The address of a session to bring it into a thread (`handle#code`), or null.
  */
 /**
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {string|null}
  */
 export function refSession(s) {
@@ -472,11 +476,12 @@ export function refSession(s) {
  */
 /**
  * @param {ThreadRow[]|null} threadList
- * @param {UISessionRow|null|undefined} s
+ * @param {SessionLine|null|undefined} s
  * @returns {Array.<{id: number, subject: string}>}
  */
 export function addableThreads(threadList, s) {
   const already = new Set(openThreads(s).map((f) => f.id));
+  /** @param {ThreadRow} t */
   const here = (t) => (t.participants || []).some((p) => p.agent_type !== HUMAN
     && s && p.handle === s.handle && p.session_code === s.code);
   return (threadList || []).filter((t) => t.state === 'open' && !already.has(t.id) && !here(t))

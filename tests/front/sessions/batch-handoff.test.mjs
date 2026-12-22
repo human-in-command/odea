@@ -42,11 +42,11 @@ cas('batch: only handoffable sessions leave; the others excluded with their reas
 cas('batch: above 10 handoffable, the button says so and disables itself', () => {
   const l = Array.from({ length: 11 }, (_, i) => ses(i + 1, 80));
   const r = R.handoffBatch(l);
-  assert.equal(r.trop, true);
+  assert.equal(r.tooMany, true);
   assert.equal(r.desactive, true);
   assert.equal(r.libelle, 'Relais : 10 au plus (11 sélectionnées)');
   const dix = R.handoffBatch(l.slice(0, 10));
-  assert.equal(dix.trop, false);
+  assert.equal(dix.tooMany, false);
   assert.equal(dix.desactive, false);
 });
 
