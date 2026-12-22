@@ -37,7 +37,7 @@ type conversation struct {
 	Tokens       *tokens  `json:"tokens,omitempty"`
 	Counted      *counted `json:"counted,omitempty"` // the steps of the current turn already in Tokens (stepcount.go)
 
-	settling string // runtime: the key of the turn being folded in (see stepcount.go)
+	settling *persistedTurn // runtime: the turn being folded in, when it is no longer persisted (see stepcount.go)
 }
 
 // Agent: the Grok Build tool adapter — the embedded turnspine.Core is the

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"odea/connector/internal/tools/turnspine"
@@ -73,7 +74,7 @@ func TestTurnEndDoesNotCountAgain(t *testing.T) {
 	appendTo(t, out, stepUsage+stepUsage)
 	a.countProgress(c, ev)
 	appendTo(t, out, stepUsage) // written after the last look
-	a.settleCount(c, turnspine.TurnKey(ev), readOutput(t, out))
+	a.settleCount(c, ev, readOutput(t, out))
 	if c.Tokens.Requests != 3 || c.Tokens.Input != 30 || c.Tokens.Turns != 1 {
 		t.Fatalf("three steps, one turn: %+v", c.Tokens)
 	}
@@ -99,7 +100,7 @@ func TestCountSurvivesARestart(t *testing.T) {
 	}
 	appendTo(t, out, stepUsage)
 	a.countProgress(&back, ev)
-	a.settleCount(&back, turnspine.TurnKey(ev), readOutput(t, out))
+	a.settleCount(&back, ev, readOutput(t, out))
 	if back.Tokens.Requests != 2 || back.Tokens.Turns != 1 {
 		t.Fatalf("after the restart: %+v", back.Tokens)
 	}
@@ -113,7 +114,7 @@ func TestInterruptedTurnKeepsItsSteps(t *testing.T) {
 	if c.Tokens.Requests != 1 {
 		t.Fatalf("a cut line is not a step: %+v", c.Tokens)
 	}
-	a.settleCount(c, turnspine.TurnKey(ev), readOutput(t, out))
+	a.settleCount(c, ev, readOutput(t, out))
 	if c.Tokens.Requests != 1 || c.Tokens.Turns != 1 {
 		t.Fatalf("%+v", c.Tokens)
 	}
@@ -126,7 +127,7 @@ func TestEndEventDoesNotAddAStepAfterCountedSteps(t *testing.T) {
 	appendTo(t, out, stepUsage)
 	a.countProgress(c, ev)
 	appendTo(t, out, `{"type":"end","stopReason":"end_turn","input_tokens":999,"output_tokens":9}`+"\n")
-	a.settleCount(c, turnspine.TurnKey(ev), readOutput(t, out))
+	a.settleCount(c, ev, readOutput(t, out))
 	if c.Tokens.Requests != 1 || c.Tokens.Input != 10 {
 		t.Fatalf("end event counted as a step: %+v", c.Tokens)
 	}
@@ -143,7 +144,7 @@ func TestEndOnlyTurnIsCountedOnce(t *testing.T) {
 	}
 	appendTo(t, out, `{"type":"end","stopReason":"end_turn","input_tokens":1200,"output_tokens":30,"cache_read_input_tokens":300}`+"\n")
 	a.countProgress(c, ev)
-	a.settleCount(c, turnspine.TurnKey(ev), readOutput(t, out))
+	a.settleCount(c, ev, readOutput(t, out))
 	if c.Tokens.Requests != 1 || c.Tokens.Input != 1200 || c.Tokens.Turns != 1 {
 		t.Fatalf("end-only turn: %+v", c.Tokens)
 	}
@@ -163,7 +164,7 @@ func TestCountedTotalEqualsWholeTurn(t *testing.T) {
 		appendTo(t, out, full[i:end])
 		a.countProgress(c, ev)
 	}
-	a.settleCount(c, turnspine.TurnKey(ev), readOutput(t, out))
+	a.settleCount(c, ev, readOutput(t, out))
 
 	whole := addSteps(nil, ParseOutput(full), "")
 	got := c.Tokens
@@ -181,7 +182,7 @@ func TestCountedTotalEqualsWholeTurn(t *testing.T) {
 func TestUnwatchedTurnIsCountedAtItsEnd(t *testing.T) {
 	a, c, ev, _ := countTestTurn(t)
 	out := stepUsage + stepUsage
-	a.settleCount(c, turnspine.TurnKey(ev), out)
+	a.settleCount(c, ev, out)
 	if c.Tokens.Requests != 2 || c.Tokens.Turns != 1 {
 		t.Fatalf("%+v", c.Tokens)
 	}
@@ -191,8 +192,8 @@ func TestUnwatchedTurnIsCountedAtItsEnd(t *testing.T) {
 func TestSettlingTwiceCountsOnce(t *testing.T) {
 	a, c, ev, _ := countTestTurn(t)
 	out := stepUsage + stepUsage
-	a.settleCount(c, turnspine.TurnKey(ev), out)
-	a.settleCount(c, turnspine.TurnKey(ev), out)
+	a.settleCount(c, ev, out)
+	a.settleCount(c, ev, out)
 	if c.Tokens.Requests != 2 || c.Tokens.Turns != 1 {
 		t.Fatalf("counted twice: %+v", c.Tokens)
 	}
@@ -204,7 +205,10 @@ func TestOpenCountOfAnotherTurnIsLeftAside(t *testing.T) {
 	appendTo(t, out, stepUsage+stepUsage+stepUsage)
 	a.countProgress(c, ev) // three steps counted, the count still open
 	next := &persistedTurn{PID: 2, Output: filepath.Join(t.TempDir(), "next.out"), StartedAt: "2026-12-22T11:00:00Z"}
-	a.settleCount(c, turnspine.TurnKey(next), stepUsage)
+	if err := os.WriteFile(next.Output, []byte(stepUsage), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.settleCount(c, next, stepUsage)
 	if c.Tokens.Requests != 4 || c.Tokens.Turns != 2 {
 		t.Fatalf("%+v", c.Tokens)
 	}
@@ -214,8 +218,37 @@ func TestOpenCountOfAnotherTurnIsLeftAside(t *testing.T) {
 // is folded, as before the live count: it has no count to keep.
 func TestUnnamedTurnIsCountedWhole(t *testing.T) {
 	a, c, _, _ := countTestTurn(t)
-	a.settleCount(c, "", stepUsage+stepUsage)
+	a.settleCount(c, nil, stepUsage+stepUsage)
 	if c.Tokens == nil || c.Tokens.Requests != 2 || c.Tokens.Turns != 1 {
 		t.Fatalf("%+v", c.Tokens)
+	}
+}
+
+// The fold's output is only its last mebibyte: a turn longer than that is counted
+// from its file, whole.
+func TestSettleCountsFromTheFileNotTheFoldedOutput(t *testing.T) {
+	a, c, ev, out := countTestTurn(t)
+	const lines = 10000 // more than a mebibyte
+	full := strings.Repeat(stepUsage, lines)
+	appendTo(t, out, full)
+	folded := full[len(full)-(1<<20):]
+	a.settleCount(c, ev, folded)
+	if c.Tokens.Requests != lines || c.Tokens.Input != 10*lines || c.Tokens.Turns != 1 {
+		t.Fatalf("a turn beyond a mebibyte: %+v", c.Tokens)
+	}
+}
+
+// A look while the turn runs, then the end: a turn longer than a mebibyte is
+// counted once, not again from the folded part.
+func TestSettleAfterALookAboveAMebibyteCountsOnce(t *testing.T) {
+	a, c, ev, out := countTestTurn(t)
+	const lines = 10000
+	full := strings.Repeat(stepUsage, lines)
+	appendTo(t, out, full)
+	a.countProgress(c, ev)
+	folded := full[len(full)-(1<<20):]
+	a.settleCount(c, ev, folded)
+	if c.Tokens.Requests != lines || c.Tokens.Turns != 1 {
+		t.Fatalf("counted again: %+v", c.Tokens)
 	}
 }

@@ -6,7 +6,6 @@ package grok
 
 import (
 	"odea/connector/internal/contract"
-	"odea/connector/internal/tools/turnspine"
 )
 
 type tokens struct {
@@ -32,13 +31,13 @@ func (a *Agent) noteResult(c *conversation, r Result, output string) {
 		a.attach(c, c.SessionUUID, "identifier set at spawn")
 	}
 	a.Mu.Lock()
-	key := turnspine.TurnKey(c.SpinePersisted())
-	if key == "" {
-		key = c.settling
+	ev := c.SpinePersisted()
+	if ev == nil {
+		ev = c.settling // a readopted turn: named by the settling hook
 	}
-	c.settling = ""
+	c.settling = nil
 	a.Mu.Unlock()
-	a.settleCount(c, key, output)
+	a.settleCount(c, ev, output)
 	a.Mu.Lock()
 	if r.Steps > 0 {
 		if r.Model != "" {

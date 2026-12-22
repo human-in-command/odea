@@ -124,47 +124,81 @@ func (a *Agent) countProgress(c *conversation, ev *persistedTurn) {
 	}
 }
 
-// settleCount: the end of a turn. The steps beyond what was counted are added,
-// and the count is closed: a second settling of the same turn (a restart between
-// the settling and the erasing of the persisted turn) and a late look of the
-// watcher add nothing. A count of ANOTHER turn means this turn is counted whole.
-// A turn with no key (no output file names it) has no count to keep: its whole
-// output is added once, at its end.
-func (a *Agent) settleCount(c *conversation, key, output string) {
+// settleCount: the end of a turn. The steps its output file holds beyond what was
+// counted are added, read from the file (the fold's `output` is only its last
+// mebibyte, so it cannot be indexed by the offset). The count is closed: a second
+// settling of the same turn and a late look of the watcher add nothing. A count of
+// ANOTHER turn means this turn is counted whole. A turn with no output file has no
+// key: its `output` is counted whole, once, at its end.
+func (a *Agent) settleCount(c *conversation, ev *persistedTurn, output string) {
 	if c == nil {
 		return
 	}
-	a.Mu.Lock()
-	defer a.Mu.Unlock()
+	key := turnspine.TurnKey(ev)
 	if key == "" {
+		a.Mu.Lock()
 		r := parseTurn(output, true)
 		c.Tokens = addSteps(c.Tokens, r, turnspine.NowISO())
 		if r.Steps > 0 {
 			c.Tokens.Turns++
 		}
+		a.Mu.Unlock()
 		return
 	}
-	st := c.Counted
-	if st != nil && st.Key != key {
-		st = nil
+	for {
+		a.Mu.Lock()
+		raw := c.Counted
+		st := raw
+		if st != nil && st.Key != key {
+			st = nil
+		}
+		a.Mu.Unlock()
+		if st != nil && st.Done {
+			return
+		}
+		offset := int64(0)
+		if st != nil {
+			offset = st.Offset
+		}
+		// The file is read outside the lock, a bounded piece at a time: more
+		// comes back when the rest of the output is longer than the piece.
+		chunk, size, ok := turnspine.ReadTail(ev.Output, offset)
+		base := st
+		if base == nil {
+			base = &counted{Key: key}
+		}
+		if ok && base.Offset > size { // the output restarted: counted again from its start
+			base = &counted{Key: key, Steps: base.Steps}
+		}
+		final := !ok || base.Offset+int64(len(chunk)) >= size
+		next, r := advanceTail(base, chunk, final)
+		if !final && next.Offset == base.Offset { // one line longer than the piece: take it whole
+			final = true
+			next, r = advanceTail(base, chunk, true)
+		}
+		next.Done = final
+		a.Mu.Lock()
+		if c.Counted != raw { // another look moved the count on: start again from its state
+			a.Mu.Unlock()
+			continue
+		}
+		c.Tokens = addSteps(c.Tokens, r, turnspine.NowISO())
+		if r.Steps > 0 && base.Steps == 0 {
+			c.Tokens.Turns++ // a turn is counted once, at its first step
+		}
+		c.Counted = next
+		a.Mu.Unlock()
+		if final {
+			return
+		}
 	}
-	if st != nil && st.Done {
-		return
-	}
-	next, r := advance(st, key, output, true)
-	c.Tokens = addSteps(c.Tokens, r, turnspine.NowISO())
-	if r.Steps > 0 && (st == nil || st.Steps == 0) {
-		c.Tokens.Turns++
-	}
-	next.Done = true
-	c.Counted = next
 }
 
-// noteSettling: the Settling hook of the base — the key of the persisted turn a
-// readopted fold is about to count, kept until that fold uses it.
+// noteSettling: the Settling hook of the base — the persisted turn a readopted
+// fold is about to count, kept until that fold uses it.
 func (a *Agent) noteSettling(c *conversation, ev *persistedTurn) {
 	a.Mu.Lock()
-	c.settling = turnspine.TurnKey(ev)
+	c.settling = ev
 	a.Mu.Unlock()
 }
 
