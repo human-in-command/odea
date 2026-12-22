@@ -143,7 +143,7 @@ func (c *Connector) itemsAndKeys(read, probe bool) (out []AccountItem, keys []st
 			Contract:      contract.CONTRACT,
 
 			OrderedCapabilities: OrderedCapabilities{Present: p, Missing: a},
-			BillingTier:         resolveBillingTier(x.c, ""),
+			BillingTier:         resolveBillingTier(x.c, false),
 			Quotas:              []AccountQuotaWindow{},
 		}
 		populateAccountItemQuotas(c, x, key, states, read, probe, &item, &requests)
@@ -211,7 +211,7 @@ func populateAccountItemQuotas(c *Connector, x machineAccount, key string, state
 		}
 		item.Quotas = fen
 		item.Plan = textOrNonePtr(readRes.Plan)
-		if tier := readingBillingTier(x.c, readRes); tier != "" {
+		if tier := resolveBillingTier(x.c, readRes.FreeTier); tier != "" {
 			item.BillingTier = tier
 		}
 		if readRes.Reliability != "" {
@@ -235,29 +235,11 @@ func accountQuotaWindow(f contract.Window) AccountQuotaWindow {
 	return out
 }
 
-func isFreePlan(plan string) bool {
-	switch strings.ToLower(strings.TrimSpace(plan)) {
-	case "free", "trial", "gratuit", "essai":
-		return true
-	default:
-		return false
-	}
-}
-
-// readingBillingTier (pure): the billing tier a quota reading gives the account;
-// a plan name only shown does not class it.
-func readingBillingTier(acc contract.LocalAccount, q *contract.Quotas) string {
-	if q.PlanNameOnly {
-		return resolveBillingTier(acc, "")
-	}
-	return resolveBillingTier(acc, q.Plan)
-}
-
 // resolveBillingTier determines the wire billing_tier ("local", "free", "paid")
-// from an account's explicit tier, its type, or a free/trial plan name (either
-// read from quotas or cached in account Conf). Returns "" when unclassified so
-// the server keeps its default or any owner-assigned tier.
-func resolveBillingTier(acc contract.LocalAccount, plan string) string {
+// from an account's explicit tier, its type, or the free tier its provider
+// reports. Returns "" when unclassified so the server keeps its default or any
+// owner-assigned tier.
+func resolveBillingTier(acc contract.LocalAccount, freeTier bool) string {
 	switch strings.ToLower(strings.TrimSpace(acc.BillingTier)) {
 	case "local":
 		return "local"
@@ -269,10 +251,7 @@ func resolveBillingTier(acc contract.LocalAccount, plan string) string {
 	if strings.ToLower(strings.TrimSpace(acc.Type)) == "local" {
 		return "local"
 	}
-	if isFreePlan(plan) {
-		return "free"
-	}
-	if isFreePlan(acc.Conf.Plan) {
+	if freeTier {
 		return "free"
 	}
 	return ""

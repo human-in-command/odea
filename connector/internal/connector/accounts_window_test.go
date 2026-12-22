@@ -26,13 +26,3 @@ func TestAccountQuotaWindowSendsAnUnknownShareAsNull(t *testing.T) {
 		}
 	}
 }
-
-func TestAPlanNameOnlyShownDoesNotClassTheAccount(t *testing.T) {
-	acc := contract.LocalAccount{Type: "subscription"}
-	if got := readingBillingTier(acc, &contract.Quotas{Plan: "Free", PlanNameOnly: true}); got != "" {
-		t.Errorf("shown name classed the account %q", got)
-	}
-	if got := readingBillingTier(acc, &contract.Quotas{Plan: "Free"}); got != "free" {
-		t.Errorf("tier = %q, want free", got)
-	}
-}

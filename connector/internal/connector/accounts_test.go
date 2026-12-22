@@ -119,6 +119,7 @@ type fakeTierProvider struct {
 	name     string
 	account  contract.LocalAccount
 	plan     string
+	freeTier bool
 	quotaErr error
 }
 
@@ -133,8 +134,9 @@ func (f *fakeTierProvider) ReadQuotas(contract.LocalAccount) (*contract.Quotas, 
 		return nil, f.quotaErr
 	}
 	return &contract.Quotas{
-		Windows: []contract.Window{{Window: "5h", Utilization: 10}},
-		Plan:    f.plan,
+		Windows:  []contract.Window{{Window: "5h", Utilization: 10}},
+		Plan:     f.plan,
+		FreeTier: f.freeTier,
 	}, nil
 }
 func (f *fakeTierProvider) ReadQuotasCondition(contract.LocalAccount) string { return "" }
@@ -147,6 +149,7 @@ func TestAccountsBillingTier(t *testing.T) {
 		name     string
 		acc      contract.LocalAccount
 		plan     string
+		freeTier bool
 		quotaErr error
 		probe    bool
 		wantTier string
@@ -164,27 +167,33 @@ func TestAccountsBillingTier(t *testing.T) {
 			wantTier: "local",
 		},
 		{
-			name:     "free plan in account conf auto-detects free even when quota read fails",
+			name:     "plan named free in account conf says nothing of the tier",
 			acc:      contract.LocalAccount{Provider: "openai", Label: "OpenAI (ChatGPT Free)", Type: "subscription", Conf: contract.AccountConf{Plan: "free"}},
 			quotaErr: &contract.Failure{Reason: "no recent Codex session rate limit reported"},
-			wantTier: "free",
+			wantTier: "",
 		},
 		{
-			name:     "trial plan from ReadQuotas auto-detects free",
+			name:     "plan named trial from ReadQuotas says nothing of the tier",
 			acc:      contract.LocalAccount{Provider: "mistral", Label: "Mistral", Type: "subscription"},
 			plan:     "trial",
+			wantTier: "",
+		},
+		{
+			name:     "plan named Free from ReadQuotas says nothing of the tier",
+			acc:      contract.LocalAccount{Provider: "xai", Label: "xAI", Type: "subscription"},
+			plan:     "Free",
+			wantTier: "",
+		},
+		{
+			name:     "free tier reported by the provider classes the account free",
+			acc:      contract.LocalAccount{Provider: "mistral", Label: "Mistral", Type: "subscription"},
+			freeTier: true,
 			wantTier: "free",
 		},
 		{
-			name:     "free plan from ReadQuotas auto-detects free",
-			acc:      contract.LocalAccount{Provider: "openai", Label: "OpenAI", Type: "subscription"},
-			plan:     "free",
-			wantTier: "free",
-		},
-		{
-			name:     "explicit paid tier takes precedence over free plan",
+			name:     "explicit paid tier takes precedence over a reported free tier",
 			acc:      contract.LocalAccount{Provider: "anthropic", Label: "Claude", Type: "subscription", BillingTier: "paid"},
-			plan:     "free",
+			freeTier: true,
 			wantTier: "paid",
 		},
 		{
@@ -197,7 +206,7 @@ func TestAccountsBillingTier(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p := &fakeTierProvider{name: tc.acc.Provider, account: tc.acc, plan: tc.plan, quotaErr: tc.quotaErr}
+			p := &fakeTierProvider{name: tc.acc.Provider, account: tc.acc, plan: tc.plan, freeTier: tc.freeTier, quotaErr: tc.quotaErr}
 			c := &Connector{QuotasS: 600, Providers: []contract.Provider{p}}
 			items, _, _ := c.itemsAndKeys(true, tc.probe)
 			if len(items) != 1 {

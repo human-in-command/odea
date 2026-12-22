@@ -84,7 +84,7 @@ func TestConductEventsMigration000024(t *testing.T) {
 		SessionID:   &sessionID,
 		ThreadID:    &threadID,
 		OwnerUserID: &userID,
-		Meta:        map[string]any{"char_len": 2100, "kind": "message"},
+		Meta:        domain.ConductLongMeta{CharLen: 2100, Kind: "message"},
 	}); err != nil {
 		t.Fatalf("RecordConductEvent reminded: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestConductEventsMigration000024(t *testing.T) {
 		if err := repo.ResolveLatestSessionReminder(
 			ctx,
 			sessionID,
-			[]string{domain.ConductRuleTooLong},
+			[]domain.ConductRule{domain.ConductRuleTooLong},
 			nil,
 			now.Add(-24*time.Hour),
 			domain.ConductEventRecord{

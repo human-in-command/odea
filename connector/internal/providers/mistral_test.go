@@ -378,6 +378,9 @@ func TestMistralQuotasPlanDetection(t *testing.T) {
 			if q.Plan != tt.wantPlan {
 				t.Fatalf("expected plan %q, got %q", tt.wantPlan, q.Plan)
 			}
+			if q.FreeTier != (tt.wantPlan == "free") {
+				t.Fatalf("free tier = %v for plan %q", q.FreeTier, q.Plan)
+			}
 		})
 	}
 }

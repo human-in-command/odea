@@ -76,7 +76,7 @@ func TestAlsoTriggeredConductRules(t *testing.T) {
 	rBurst := &ConductReminder{Rule: ConductRuleBurst}
 	rGoal := &ConductReminder{Rule: ConductRuleGoalStale}
 	got := AlsoTriggeredConductRules(ConductRuleTooLong, nil, rGoal, rLong, rBurst, rBurst)
-	want := []string{ConductRuleBurst, ConductRuleGoalStale}
+	want := []ConductRule{ConductRuleBurst, ConductRuleGoalStale}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("AlsoTriggeredConductRules = %v, want %v", got, want)
 	}
@@ -146,11 +146,11 @@ func TestBuildConductWindowReport(t *testing.T) {
 
 	report := BuildConductWindowReport(7,
 		[]ConductRuleStats{
-			{Rule: ConductRuleBurst, Reminded: 3, Followed: 1, Blocked: 0},
-			{Rule: ConductRuleTooLong, Reminded: 6, Followed: 4, Blocked: 0},
+			{Rule: string(ConductRuleBurst), Reminded: 3, Followed: 1, Blocked: 0},
+			{Rule: string(ConductRuleTooLong), Reminded: 6, Followed: 4, Blocked: 0},
 			{Rule: string(apiv3.CodeNotReceived), Reminded: 0, Followed: 0, Blocked: 5},
 			// Defensive clamp: followed > reminded must not yield negative ignored.
-			{Rule: ConductRuleGoalStale, Reminded: 2, Followed: 5, Blocked: 0},
+			{Rule: string(ConductRuleGoalStale), Reminded: 2, Followed: 5, Blocked: 0},
 		},
 		[]ConductAgentStats{
 			{AgentID: 2, AgentHandle: "beta@host", Reminded: 2, Followed: 2, Blocked: 1},
@@ -168,7 +168,7 @@ func TestBuildConductWindowReport(t *testing.T) {
 		t.Fatalf("totals follow_rate = %v, want 0.6364", report.Totals.FollowRate)
 	}
 	// Sorted by (reminded + blocked) DESC: too_long (6), not_received (5), burst (3), goal_stale (2).
-	wantOrder := []string{ConductRuleTooLong, string(apiv3.CodeNotReceived), ConductRuleBurst, ConductRuleGoalStale}
+	wantOrder := []string{string(ConductRuleTooLong), string(apiv3.CodeNotReceived), string(ConductRuleBurst), string(ConductRuleGoalStale)}
 	gotOrder := make([]string, len(report.ByRule))
 	for i, r := range report.ByRule {
 		gotOrder[i] = r.Rule
