@@ -1,6 +1,9 @@
 package contract
 
-import "odea/shared/apiv3"
+import (
+	"odea/connector/internal/mcpconf"
+	"odea/shared/apiv3"
+)
 
 // Registry: the local snapshot of a tool (Claude Code: the JSON registry of
 // its sessions). Opaque to `contract` — each tool knows its own shape and

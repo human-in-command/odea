@@ -272,7 +272,8 @@ func (c *Claude) folderFound(key string, r *launchedConversation, folder string)
 
 // globalMCPBlocksWake: a new process loads the global MCP servers, so either
 // wake-up is audited first. The messages stay waiting until the file or the
-// allowlist changes.
+// allowlist changes, and the audit is retried with the wake-up backoff: the
+// file is large and the delivery watch ticks twice a second.
 func (c *Claude) globalMCPBlocksWake(key string, r *launchedConversation) bool {
 	c.lmu.Lock()
 	env, role := r.Env, r.Role
@@ -281,7 +282,10 @@ func (c *Claude) globalMCPBlocksWake(key string, r *launchedConversation) bool {
 	if err == nil {
 		return false
 	}
-	c.noteWake(r, err.Error())
+	c.lmu.Lock()
+	r.fail(err.Error())
+	r.recordFailurePause(time.Now())
+	c.lmu.Unlock()
 	c.TurnFailed(key, false, err.Error())
 	return true
 }
