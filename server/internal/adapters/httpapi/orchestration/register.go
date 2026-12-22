@@ -81,6 +81,7 @@ func (h *Handler) reads() *httpx.ReadModel {
 }
 
 func (h *Handler) registerRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v3/connector/catalog", h.handleConnectorCatalog)
 	if h.deps.Orchestration == nil {
 		return
 	}

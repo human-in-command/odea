@@ -24,6 +24,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 
 	// Auxiliary UI boot/polling endpoints.
 	mux.HandleFunc("GET /api/v3/ui/version", h.handleUIVersion)
+	mux.HandleFunc("GET /api/v3/ui/catalog", h.handleUICatalog)
 	mux.HandleFunc("GET /api/v3/ui/settings/auto-handoff", h.handleUIAutoHandoffSettings)
 	mux.HandleFunc("PUT /api/v3/ui/settings/auto-handoff", h.handleSetUIAutoHandoffSettings)
 	mux.HandleFunc("GET /api/v3/admin/enrollments", h.handleAdminListEnrollments)

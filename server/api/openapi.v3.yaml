@@ -1308,6 +1308,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/connector/catalog:
+    get:
+      operationId: get_connector_catalog
+      summary: Get connector/catalog
+      tags:
+        - machines
+      security:
+        - MachineToken: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            title: If-None-Match
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3ModelCatalogResponse'
+        '304':
+          description: Catalog unchanged (ETag matched)
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/choices:
     put:
       operationId: put_connector_choices
@@ -8925,6 +8955,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SessionCandidatesResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/catalog:
+    get:
+      operationId: get_ui_catalog
+      summary: Get catalog (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            title: If-None-Match
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3ModelCatalogResponse'
+        '304':
+          description: Catalog unchanged (ETag matched)
         4XX:
           description: Domain or validation refusal
           content:
@@ -22068,6 +22128,160 @@ components:
             - yes
         via:
           type: string
+    Apiv3CatalogContextWindow:
+      type: object
+      required:
+        - reliability
+        - tokens
+      properties:
+        reliability:
+          type: string
+          enum:
+            - assumed
+            - observed
+            - official
+        source:
+          type: string
+        tokens:
+          type: integer
+    Apiv3CatalogModel:
+      type: object
+      required:
+        - provider
+      properties:
+        aliases:
+          type: array
+          items:
+            type: string
+        context_window:
+          $ref: '#/components/schemas/Apiv3CatalogContextWindow'
+        display_name:
+          type: string
+        family:
+          type: string
+        provider:
+          type: string
+        quota_scopes:
+          type: object
+          additionalProperties:
+            type: string
+        retired_in_tools:
+          type: array
+          items:
+            type: string
+    Apiv3CatalogModelFamily:
+      type: object
+      required:
+        - id
+        - prefix
+        - provider
+      properties:
+        context_window:
+          $ref: '#/components/schemas/Apiv3CatalogContextWindow'
+        exclude_substrings:
+          type: array
+          items:
+            type: string
+        id:
+          type: string
+        prefix:
+          type: string
+        provider:
+          type: string
+        quota_scopes:
+          type: object
+          additionalProperties:
+            type: string
+    Apiv3CatalogOfferPolicy:
+      type: object
+      required:
+        - mode
+      properties:
+        free_router:
+          type: string
+        free_suffix:
+          type: string
+        mode:
+          type: string
+          enum:
+            - any
+            - free_suffix_or_router
+            - require_endpoint_prefix
+            - require_provider_prefix
+            - whitelist
+        required_prefix:
+          type: string
+        whitelist:
+          type: array
+          items:
+            type: string
+    Apiv3CatalogProvider:
+      type: object
+      required:
+        - display_name
+      properties:
+        default_scope:
+          type: string
+        display_name:
+          type: string
+        offer_policy:
+          $ref: '#/components/schemas/Apiv3CatalogOfferPolicy'
+        scope_order:
+          type: array
+          items:
+            type: string
+    Apiv3CatalogTool:
+      type: object
+      required:
+        - display_name
+      properties:
+        accepted_efforts:
+          type: array
+          items:
+            type: string
+            enum:
+              - high
+              - low
+              - max
+              - medium
+              - xhigh
+        accepts_any_effort:
+          type: boolean
+        aliases:
+          type: array
+          items:
+            type: string
+        auto_order:
+          type: integer
+        auto_read:
+          type: boolean
+        connectable:
+          type: boolean
+        default_metric_nature:
+          type: string
+          enum:
+            - cumulative
+            - fill
+        default_model:
+          type: string
+        display_name:
+          type: string
+        engine:
+          type: string
+        fallback_models:
+          type: array
+          items:
+            type: string
+        family:
+          type: string
+        icon:
+          type: string
+        multi_provider:
+          type: boolean
+        native_provider:
+          type: string
+        supports_worktree_isolation:
+          type: boolean
     Apiv3CheckSheetResponse:
       type: object
       required:
@@ -25947,6 +26161,48 @@ components:
             $ref: '#/components/schemas/Apiv3RequestStatus'
         text:
           type: string
+    Apiv3ModelCatalogResponse:
+      type: object
+      required:
+        - families
+        - models
+        - providers
+        - tools
+        - version
+        - window_suffixes
+      properties:
+        families:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3CatalogModelFamily'
+        models:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/Apiv3CatalogModel'
+        providers:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/Apiv3CatalogProvider'
+        tools:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/Apiv3CatalogTool'
+        version:
+          type: string
+        window_suffixes:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            $ref: '#/components/schemas/Apiv3CatalogContextWindow'
     Apiv3ModelDescription:
       type: object
       required:

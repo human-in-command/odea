@@ -434,6 +434,74 @@ export type Apiv3CapabilityLevel = 'installation' | 'machine' | 'provider' | 'se
 /** Go: odea/shared/apiv3.CapabilityStaleKind */
 export type Apiv3CapabilityStaleKind = 'guide' | 'skill';
 
+/** Go: odea/shared/apiv3.CatalogContextWindow */
+export interface Apiv3CatalogContextWindow {
+  tokens: number;
+  reliability: Apiv3CatalogReliability;
+  source?: string;
+}
+
+/** Go: odea/shared/apiv3.CatalogModel */
+export interface Apiv3CatalogModel {
+  provider: string;
+  family?: string;
+  display_name?: string;
+  aliases?: string[];
+  quota_scopes?: Record<string, string>;
+  retired_in_tools?: string[];
+  context_window?: Apiv3CatalogContextWindow;
+}
+
+/** Go: odea/shared/apiv3.CatalogModelFamily */
+export interface Apiv3CatalogModelFamily {
+  id: string;
+  prefix: string;
+  exclude_substrings?: string[];
+  provider: string;
+  quota_scopes?: Record<string, string>;
+  context_window?: Apiv3CatalogContextWindow;
+}
+
+/** Go: odea/shared/apiv3.CatalogOfferPolicy */
+export interface Apiv3CatalogOfferPolicy {
+  mode: Apiv3OfferPolicyMode;
+  required_prefix?: string;
+  free_suffix?: string;
+  free_router?: string;
+  whitelist?: string[];
+}
+
+/** Go: odea/shared/apiv3.CatalogProvider */
+export interface Apiv3CatalogProvider {
+  display_name: string;
+  scope_order?: string[];
+  default_scope?: string;
+  offer_policy?: Apiv3CatalogOfferPolicy;
+}
+
+/** Go: odea/shared/apiv3.CatalogReliability */
+export type Apiv3CatalogReliability = 'assumed' | 'observed' | 'official';
+
+/** Go: odea/shared/apiv3.CatalogTool */
+export interface Apiv3CatalogTool {
+  display_name: string;
+  family?: string;
+  icon?: string;
+  engine?: string;
+  native_provider?: string;
+  aliases?: string[];
+  multi_provider?: boolean;
+  auto_order?: number;
+  connectable?: boolean;
+  auto_read?: boolean;
+  default_metric_nature?: Apiv3MetricNature;
+  supports_worktree_isolation?: boolean;
+  accepted_efforts?: Apiv3EffortLevel[];
+  accepts_any_effort?: boolean;
+  fallback_models?: string[];
+  default_model?: string;
+}
+
 /** Go: odea/shared/apiv3.CheckSheetResponse */
 export interface Apiv3CheckSheetResponse {
   ok: boolean;
@@ -1162,6 +1230,9 @@ export type Apiv3DriftKind = 'domain' | 'k3s_namespace' | 'other' | 'port' | 'sy
 /** Go: odea/shared/apiv3.EffectiveWakeMode */
 export type Apiv3EffectiveWakeMode = 'on_message' | 'poll' | 'push';
 
+/** Go: odea/shared/apiv3.EffortLevel */
+export type Apiv3EffortLevel = 'high' | 'low' | 'max' | 'medium' | 'xhigh';
+
 /** Go: odea/shared/apiv3.EnrollRepoState */
 export type Apiv3EnrollRepoState = 'exists' | 'free' | 'linked' | 'retired';
 
@@ -1838,6 +1909,19 @@ export interface Apiv3MessageRequest {
   announcement?: Apiv3AnnouncementOpen;
 }
 
+/** Go: odea/shared/apiv3.MetricNature */
+export type Apiv3MetricNature = 'cumulative' | 'fill';
+
+/** Go: odea/shared/apiv3.ModelCatalogResponse */
+export interface Apiv3ModelCatalogResponse {
+  version: string;
+  window_suffixes: Record<string, Apiv3CatalogContextWindow> | null;
+  providers: Record<string, Apiv3CatalogProvider> | null;
+  tools: Record<string, Apiv3CatalogTool> | null;
+  families: Apiv3CatalogModelFamily[] | null;
+  models: Record<string, Apiv3CatalogModel> | null;
+}
+
 /** Go: odea/shared/apiv3.ModelDescription */
 export interface Apiv3ModelDescription {
   rank: number;
@@ -1897,6 +1981,9 @@ export interface Apiv3MyRequestsResponse {
   has_more: boolean;
   next_cursor: string | null;
 }
+
+/** Go: odea/shared/apiv3.OfferPolicyMode */
+export type Apiv3OfferPolicyMode = 'any' | 'free_suffix_or_router' | 'require_endpoint_prefix' | 'require_provider_prefix' | 'whitelist';
 
 /** Go: odea/shared/apiv3.OnboardingTarget */
 export interface Apiv3OnboardingTarget {
@@ -9348,6 +9435,7 @@ export interface Routes {
   'GET /api/v3/breadcrumbs': Apiv3BreadcrumbsPageResponse;
   'GET /api/v3/capabilities': SessionServerCapabilities;
   'GET /api/v3/connector/actions': Apiv3ConnectorActionsResponse;
+  'GET /api/v3/connector/catalog': Apiv3ModelCatalogResponse;
   'GET /api/v3/connector/config': Apiv3ConnectorConfigResponse;
   'GET /api/v3/connector/folders': Apiv3ConnectorFoldersResponse;
   'GET /api/v3/connector/incidents': IncidentsListJSON;
@@ -9412,6 +9500,7 @@ export interface Routes {
   'GET /api/v3/ui/availabilities': UiAvailabilitiesListJSON;
   'GET /api/v3/ui/availabilities/{availability_id}/activity': UiAvailabilityActivityJSON;
   'GET /api/v3/ui/candidates': SessionCandidatesResponse;
+  'GET /api/v3/ui/catalog': Apiv3ModelCatalogResponse;
   'GET /api/v3/ui/decks/{deck_id}/thread': UiDeckThreadResponse;
   'GET /api/v3/ui/documents': UiDeckInboxPageJSON;
   'GET /api/v3/ui/documents/{document_id}': UiDocumentDetailResponse;
