@@ -266,109 +266,151 @@ func addUsageBlock(r *Result, u *usageFields) {
 // ParseOutput (pure): reads a `streaming-json` output line by line, ignoring
 // non-JSON noise (startup logs, truncated lines).
 func ParseOutput(output string) Result {
-	var r Result
-	var textBuf strings.Builder
-	var endUsage *usageFields
-	var endText string
+	return parseTurn(output, true)
+}
 
+// parseTurn (pure): ParseOutput for a whole turn, or for a part of one being
+// counted while it runs (stepcount.go). `endFallback` says whether the usage of
+// the `end` event stands for the turn's single step when no `usage` event came
+// before it: true for a whole turn, and for a part only when no step was counted
+// before that part, so that a step is never counted twice.
+func parseTurn(output string, endFallback bool) Result {
+	var r Result
+	var text strings.Builder
+	var last endFacts
 	for _, l := range strings.Split(output, "\n") {
-		l = strings.TrimSpace(l)
-		if !strings.HasPrefix(l, "{") {
-			continue
-		}
-		var e streamEvent
-		if json.Unmarshal([]byte(l), &e) != nil || e.Type == "" {
+		e, ok := streamEventOf(l)
+		if !ok {
 			continue
 		}
 		r.HasEvents = true
-		if s := e.session(); s != "" && r.Session == "" {
-			r.Session = s
-		}
-		if e.Model != "" && ModelAllowed(e.Model) == nil {
-			r.Model = e.Model
-		}
+		noteHeader(&r, &e)
 		switch e.Type {
 		case "text":
-			chunk := e.Text
-			if chunk == "" {
-				chunk = e.Delta
-			}
-			if chunk == "" {
-				chunk = e.Content
-			}
-			if chunk == "" && len(e.Data) > 0 && e.Data[0] == '"' {
-				// only a JSON string is text; an object in `data` (another
-				// event kind) must not make the line unreadable
-				var s string
-				if json.Unmarshal(e.Data, &s) == nil {
-					chunk = s
-				}
-			}
-			textBuf.WriteString(chunk)
+			text.WriteString(e.textChunk())
 		case "usage":
-			if u := e.usageBlock(); u != nil {
-				addUsageBlock(&r, u)
-			} else {
-				r.Steps++
-			}
+			addUsageEvent(&r, &e)
 		case "end":
-			r.Ended = true
-			if sr := e.stopReason(); sr != "" {
-				r.StopReason = sr
-			}
-			if e.Text != "" {
-				endText = e.Text
-			}
-			if u := e.usageBlock(); u != nil {
-				endUsage = u
-			}
+			last.note(&r, &e)
 		case "error":
-			msg := strings.TrimSpace(e.Message)
-			status := e.StatusCode
-			if status == 0 {
-				status = e.Status
-			}
-			if status == 0 {
-				status = e.StatusSC
-			}
-			if e.Error != nil {
-				if msg == "" {
-					msg = strings.TrimSpace(e.Error.Message)
-				}
-				if status == 0 {
-					status = e.Error.StatusCode
-				}
-				if status == 0 {
-					status = e.Error.Status
-				}
-				if e.Error.Data != nil {
-					if msg == "" {
-						msg = strings.TrimSpace(e.Error.Data.Message)
-					}
-					if status == 0 {
-						status = e.Error.Data.StatusCode
-					}
-				}
-			}
-			if msg == "" {
-				msg = "grok error"
-			}
-			r.ErrMessage = msg
-			r.ErrStatus = status
+			r.ErrMessage, r.ErrStatus = errorOf(&e)
 		}
 	}
-
-	// If `end` carried usage and no per-response `usage` event preceded it,
-	// use it as the turn's single step.
-	if r.Steps == 0 && endUsage != nil {
-		addUsageBlock(&r, endUsage)
+	if endFallback && r.Steps == 0 && last.usage != nil {
+		addUsageBlock(&r, last.usage)
 	}
-
-	r.Text = strings.TrimSpace(textBuf.String())
+	r.Text = strings.TrimSpace(text.String())
 	if r.Text == "" {
-		r.Text = strings.TrimSpace(endText)
+		r.Text = strings.TrimSpace(last.text)
 	}
 	return r
+}
+
+// streamEventOf (pure): the event of one output line; false for noise (startup
+// logs, truncated lines, lines without a type).
+func streamEventOf(l string) (streamEvent, bool) {
+	l = strings.TrimSpace(l)
+	if !strings.HasPrefix(l, "{") {
+		return streamEvent{}, false
+	}
+	var e streamEvent
+	if json.Unmarshal([]byte(l), &e) != nil || e.Type == "" {
+		return streamEvent{}, false
+	}
+	return e, true
+}
+
+// noteHeader: the session and the model an event names, when they are known.
+func noteHeader(r *Result, e *streamEvent) {
+	if s := e.session(); s != "" && r.Session == "" {
+		r.Session = s
+	}
+	if e.Model != "" && ModelAllowed(e.Model) == nil {
+		r.Model = e.Model
+	}
+}
+
+// textChunk (pure): the text an event carries, wherever grok puts it. Grok
+// 1.0.92 streams text chunks in `data`; an object there is another event kind.
+func (e *streamEvent) textChunk() string {
+	for _, chunk := range []string{e.Text, e.Delta, e.Content} {
+		if chunk != "" {
+			return chunk
+		}
+	}
+	if len(e.Data) > 0 && e.Data[0] == '"' {
+		var s string
+		if json.Unmarshal(e.Data, &s) == nil {
+			return s
+		}
+	}
+	return ""
+}
+
+// addUsageEvent: a `usage` event is one step (a model response); its usage is
+// added when it has one.
+func addUsageEvent(r *Result, e *streamEvent) {
+	if u := e.usageBlock(); u != nil {
+		addUsageBlock(r, u)
+		return
+	}
+	r.Steps++
+}
+
+// endFacts: what the `end` events of a turn carry; the last one wins.
+type endFacts struct {
+	usage *usageFields // the usage of the last `end` event
+	text  string       // its text
+}
+
+func (f *endFacts) note(r *Result, e *streamEvent) {
+	r.Ended = true
+	if sr := e.stopReason(); sr != "" {
+		r.StopReason = sr
+	}
+	if e.Text != "" {
+		f.text = e.Text
+	}
+	if u := e.usageBlock(); u != nil {
+		f.usage = u
+	}
+}
+
+// errorOf (pure): the message and the HTTP status of an `error` event, read from
+// wherever grok puts them, the first one found.
+func errorOf(e *streamEvent) (string, int) {
+	msg := strings.TrimSpace(e.Message)
+	status := firstStatus(e.StatusCode, e.Status, e.StatusSC)
+	if e.Error != nil {
+		msg = firstText(msg, e.Error.Message)
+		status = firstStatus(status, e.Error.StatusCode, e.Error.Status)
+		if d := e.Error.Data; d != nil {
+			msg = firstText(msg, d.Message)
+			status = firstStatus(status, d.StatusCode)
+		}
+	}
+	if msg == "" {
+		msg = "grok error"
+	}
+	return msg, status
+}
+
+// firstStatus (pure): the first HTTP status that is set (0 when none is).
+func firstStatus(codes ...int) int {
+	for _, code := range codes {
+		if code != 0 {
+			return code
+		}
+	}
+	return 0
+}
+
+// firstText (pure): the message so far when it is set, else the trimmed next one.
+func firstText(have, next string) string {
+	if have != "" {
+		return have
+	}
+	return strings.TrimSpace(next)
 }
 
 // Err returns the turn error, or nil when the turn completed cleanly.

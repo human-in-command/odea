@@ -32,9 +32,12 @@ import (
 // an older connector is read and continued); grok adds its own fields.
 type conversation struct {
 	turnspine.Record
-	SessionUUID  string  `json:"session_uuid,omitempty"` // the `-s` UUID fixed at spawn
-	Conversation string  `json:"conversation,omitempty"` // the attached Grok session UUID
-	Tokens       *tokens `json:"tokens,omitempty"`
+	SessionUUID  string   `json:"session_uuid,omitempty"` // the `-s` UUID fixed at spawn
+	Conversation string   `json:"conversation,omitempty"` // the attached Grok session UUID
+	Tokens       *tokens  `json:"tokens,omitempty"`
+	Counted      *counted `json:"counted,omitempty"` // the steps of the current turn already in Tokens (stepcount.go)
+
+	settling *persistedTurn // runtime: the turn being folded in, when it is no longer persisted (see stepcount.go)
 }
 
 // Agent: the Grok Build tool adapter — the embedded turnspine.Core is the
@@ -98,6 +101,8 @@ func (a *Agent) wire() {
 	a.Resumable = a.resumable
 	a.PrepareTurn = a.prepareTurn
 	a.QuotaReport = a.quotaReportHook
+	a.Watch = a.watchTurnHook
+	a.Settling = a.noteSettling
 }
 
 func (*Agent) Name() string      { return Tool }
