@@ -233,3 +233,119 @@ func TestFilterPeopleByContext(t *testing.T) {
 		t.Errorf("invitations = %d, want 3", got)
 	}
 }
+
+func TestFilterOverviewSessionsPersonalFilterOwnAndNonLeak(t *testing.T) {
+	rawThreads := []overviewThread{
+		{ID: 10, Spaces: []string{"personal"}, Members: []string{"d1", "h0"}},
+		{ID: 20, Spaces: []string{"work"}, Members: []string{"w1", "dw"}},
+	}
+	rawSessions := []OverviewSession{
+		{SessionID: 1, Code: "p1", IsMine: true, Spaces: []string{"personal"}},
+		{SessionID: 2, Code: "d1", IsMine: true, Spaces: []string{domain.SpaceKeyDefault}},
+		{SessionID: 3, Code: "h1", HandoffCodes: []string{"h0"}, IsMine: true, Spaces: []string{domain.SpaceKeyDefault}},
+		{SessionID: 4, Code: "dw", IsMine: true, Spaces: []string{domain.SpaceKeyDefault}},
+		{SessionID: 5, Code: "w1", IsMine: true, Spaces: []string{"work"}},
+	}
+	keptThreads, _, _ := filterOverviewThreads(rawThreads, "personal")
+	if !keptThreads[10] || keptThreads[20] {
+		t.Fatalf("keptThreads = %v, want only 10", keptThreads)
+	}
+	sessions, keptCodes, hiddenCodes := filterOverviewSessions(rawSessions, rawThreads, "personal", keptThreads)
+	if !keptCodes["p1"] || !keptCodes["d1"] || !keptCodes["h1"] {
+		t.Errorf("expected personal, default-in-personal-thread, and handoff-code sessions kept, got keptCodes=%v", keptCodes)
+	}
+	if keptCodes["dw"] || !hiddenCodes["dw"] {
+		t.Errorf("expected default-in-work-only session dw hidden (non-leak), got keptCodes=%v hiddenCodes=%v", keptCodes, hiddenCodes)
+	}
+	if keptCodes["w1"] || !hiddenCodes["w1"] {
+		t.Errorf("expected work-only session w1 hidden (non-leak), got keptCodes=%v hiddenCodes=%v", keptCodes, hiddenCodes)
+	}
+	if len(sessions) != 3 {
+		t.Errorf("sessions len = %d, want 3", len(sessions))
+	}
+}
+
+func TestSessionChainSpaceSetFoldedUnion(t *testing.T) {
+	spacesBySession := map[int64]domain.SpaceSet{
+		100: {Keys: []string{domain.SpaceKeyDefault}},
+		101: {Keys: []string{"personal"}},
+	}
+	headOnly := &OverviewSession{SessionID: 100}
+	if sp, ok := sessionChainSpaceSet(headOnly, spacesBySession); !ok || domain.SpaceSetVisible(sp, "personal") {
+		t.Fatalf("head-only session in default space should not be visible under personal, got (%+v, %v)", sp, ok)
+	}
+	withFolded := &OverviewSession{SessionID: 100, handoffSessionIDs: []int64{101}}
+	if sp, ok := sessionChainSpaceSet(withFolded, spacesBySession); !ok || !domain.SpaceSetVisible(sp, "personal") {
+		t.Fatalf("folded chain with personal link should be visible under personal, got (%+v, %v)", sp, ok)
+	}
+}
+
+func TestBuildOverviewSessionEntryWorktreeAttribution(t *testing.T) {
+	now := time.Unix(1700000000, 0).UTC()
+	busy, listening, silent := 0, 0, 0
+	b := &overviewSessionBuild{
+		actor:      domain.Actor{UserID: 7},
+		now:        now,
+		repoSlots:  map[string]int{"perso": 3, "feat-1459": 7},
+		repoColors: map[string]string{"perso": "#112233", "feat-1459": "#445566"},
+		resolvedRepos: map[int64]string{
+			1: "perso",
+			3: "perso",
+		},
+		fold: domain.FoldResult{
+			Root: map[int64]int64{1: 1, 2: 2, 3: 3},
+		},
+		codeByID:  map[int64]string{1: "wt1", 2: "un1", 3: "ok1"},
+		listening: &listening,
+		busy:      &busy,
+		silent:    &silent,
+	}
+
+	wtEntry := b.buildOverviewSessionEntry(overviewSessRow{
+		id:          1,
+		ownerUserID: 7,
+		code:        "wt1",
+		repo:        "feat-1459",
+		agentType:   "claude",
+		startedAt:   now,
+		lastSeenAt:  now,
+	})
+	if wtEntry.Repo != "perso" || wtEntry.ColorSlot != 3 || wtEntry.ColorHex == nil || *wtEntry.ColorHex != "#112233" {
+		t.Fatalf("worktree entry = (repo=%q, slot=%d, hex=%v), want (perso, 3, #112233)", wtEntry.Repo, wtEntry.ColorSlot, wtEntry.ColorHex)
+	}
+
+	unmatchedEntry := b.buildOverviewSessionEntry(overviewSessRow{
+		id:          2,
+		ownerUserID: 7,
+		code:        "un1",
+		repo:        "feat-1459",
+		agentType:   "claude",
+		startedAt:   now,
+		lastSeenAt:  now,
+	})
+	if unmatchedEntry.Repo != "feat-1459" || unmatchedEntry.ColorSlot != 7 || unmatchedEntry.ColorHex == nil || *unmatchedEntry.ColorHex != "#445566" {
+		t.Fatalf("unmatched entry = (repo=%q, slot=%d, hex=%v), want (feat-1459, 7, #445566)", unmatchedEntry.Repo, unmatchedEntry.ColorSlot, unmatchedEntry.ColorHex)
+	}
+
+	standardEntry := b.buildOverviewSessionEntry(overviewSessRow{
+		id:          3,
+		ownerUserID: 7,
+		code:        "ok1",
+		repo:        "perso",
+		agentType:   "claude",
+		startedAt:   now,
+		lastSeenAt:  now,
+	})
+	if standardEntry.Repo != "perso" || standardEntry.ColorSlot != 3 || standardEntry.ColorHex == nil || *standardEntry.ColorHex != "#112233" {
+		t.Fatalf("standard entry = (repo=%q, slot=%d, hex=%v), want (perso, 3, #112233)", standardEntry.Repo, standardEntry.ColorSlot, standardEntry.ColorHex)
+	}
+}
+
+func TestSessionChainSpaceSetUnmatchedNonNilSpaces(t *testing.T) {
+	s := &OverviewSession{SessionID: 999}
+	sp, _ := sessionChainSpaceSet(s, map[int64]domain.SpaceSet{})
+	setOverviewSessionSpaces(s, sp)
+	if s.Spaces == nil || len(s.Spaces) != 0 {
+		t.Fatalf("s.Spaces = %#v, want non-nil empty slice", s.Spaces)
+	}
+}

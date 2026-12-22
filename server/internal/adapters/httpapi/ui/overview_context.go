@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 
 	"odea/server/internal/domain"
 )
@@ -54,7 +55,9 @@ func filterOverviewSessions(rawSessions []OverviewSession, rawThreads []overview
 	keptCodes = make(map[string]bool)
 	for _, s := range rawSessions {
 		if !domain.SpaceSetVisible(domain.SpaceSet{Keys: s.Spaces, AllSpaces: s.AllSpaces}, mode) {
-			continue
+			if !s.IsMine || !slices.Contains(s.Spaces, domain.SpaceKeyDefault) || !sessionInKeptThreads(&s, threadsOfCode, keptThreadIDs) {
+				continue
+			}
 		}
 		if !s.IsMine && !foreignSessionStays(&s, threadsOfCode, keptThreadIDs) {
 			continue
@@ -81,6 +84,34 @@ func filterOverviewSessions(rawSessions []OverviewSession, rawThreads []overview
 		}
 	}
 	return sessions, keptCodes, hiddenCodes
+}
+
+// sessionInKeptThreads reports whether a session actively participates in at least one
+// thread already kept by the context filter.
+func sessionInKeptThreads(s *OverviewSession, threadsOfCode map[string][]int64, keptThreadIDs map[int64]bool) bool {
+	for _, p := range s.Threads {
+		if keptThreadIDs[p.ThreadID] {
+			return true
+		}
+	}
+	if s.Code != "" {
+		for _, tid := range threadsOfCode[s.Code] {
+			if keptThreadIDs[tid] {
+				return true
+			}
+		}
+	}
+	for _, hc := range s.HandoffCodes {
+		if hc == "" {
+			continue
+		}
+		for _, tid := range threadsOfCode[hc] {
+			if keptThreadIDs[tid] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // overviewThreadsOfCode indexes each thread by the codes of its session lines and members.
