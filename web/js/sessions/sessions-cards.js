@@ -70,7 +70,7 @@ export function createSessionCards(ctx) {
  * @returns {HTMLElement}
  */
 function columns(ctx, rank) {
-  const total = kTokens(totalTokensPerHour(rank.travail.map((s) => activitySession(s.id)).filter(Boolean)));
+  const total = kTokens(totalTokensPerHour(rank.travail.map((s) => activitySession(s.id)).filter((x) => x != null)));
   /** @type {Record<string, () => HTMLElement>} */
   const of = {
     travail: () => column(ctx, 'travail', tp('ss.col_work'), [String(rank.travail.length), total ? `${total} tokens / h` : null]
@@ -191,9 +191,9 @@ function workBody(ctx, sessions) {
 function workState(s) {
   const l = activityOf(s.id);
   if (l) {
-    const next = [l.detail, l.depuisS != null ? tp('ss.for_dur', { d: duration(l.depuisS) }) : null].filter(Boolean);
+    const next = [l.detail, l.sinceS != null ? tp('ss.for_dur', { d: duration(l.sinceS) }) : null].filter(Boolean);
     return h('div', { class: 'ss-act-e', title: stateText(l) },
-      h('i', { class: `act-p ${l.etat}`, 'aria-hidden': 'true' }), h('b', { text: l.libelle }),
+      h('i', { class: `act-p ${l.state}`, 'aria-hidden': 'true' }), h('b', { text: l.label }),
       next.length ? ` · ${next.join(' · ')}` : null);
   }
   const e = shownState(s);

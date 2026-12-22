@@ -21,7 +21,7 @@ import { missedTick } from '../core/core-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { listClock } from '../wakeups/wakeups-display.js';
 import { threadHasWorking, threadHasBackgroundJob, threadBackgroundJobState, setKnownThreads } from '../activity/activity.js';
-import { backgroundJobLabel, threadBackgroundJobInfo } from '../activity/activity-pure.js';
+import { backgroundJobLabel, threadBackgroundJobInfo } from '../activity/activity-threads-pure.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
 

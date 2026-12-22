@@ -171,7 +171,8 @@ export const SCREEN_LOADERS = {
   threads: ({ full, opts }) => (full ? loadThreads() : refreshThreads(opts)),
   admin: ({ opts }) => loadAdminMod().then((m) => m.loadAdminConsole(opts)),
   postes: ({ opts }) => loadMachineScreen(opts),
-  abonnements: ({ opts }) => loadSubscriptions(opts),
+  // the route context carries the read options of api() (or none): typed for the loader
+  abonnements: ({ opts }) => loadSubscriptions(/** @type {import('../core/core-pure.js').ReadOptions | undefined} */ (opts)),
   depots: ({ opts }) => loadProjects(opts),
   // The loader table hands its options on untyped: they are the read options of api().
   sessions: ({ full, opts }) => import('../sessions/sessions.js').then((m) => m.loadSessions(full,

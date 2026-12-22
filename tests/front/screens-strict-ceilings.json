@@ -1,6 +1,4 @@
 {
-  "activity/activity-pure.js": 73,
-  "activity/activity.js": 52,
   "admin/admin-commands-pure.js": 15,
   "admin/admin-conduct-pure.js": 16,
   "admin/admin-console-pure.js": 30,
@@ -143,8 +141,6 @@
   "shell/state.js": 15,
   "shell/theme-pure.js": 21,
   "shell/theme.js": 21,
-  "subscriptions/subscriptions-drawer.js": 74,
-  "subscriptions/subscriptions.js": 62,
   "wakeups/wakeups-display-pure.js": 1,
   "wakeups/wakeups-display.js": 14,
   "wakeups/wakeups-pure.js": 51,

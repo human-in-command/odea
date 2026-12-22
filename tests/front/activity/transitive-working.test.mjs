@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {
   sessionWorking,
   sessionBackgroundJob,
+  BACKGROUND_JOB,
+  BACKGROUND_JOB_EN,
+} from '../../../web/js/activity/activity-pure.js';
+import {
   transitiveWorkingThreads,
   parseServerWorkingThreads,
   parseServerBackgroundJobThreads,
@@ -10,9 +14,7 @@ import {
   backgroundJobLabel,
   threadWorkingInfo,
   threadBackgroundJobInfo,
-  BACKGROUND_JOB,
-  BACKGROUND_JOB_EN,
-} from '../../../web/js/activity/activity-pure.js';
+} from '../../../web/js/activity/activity-threads-pure.js';
 import {
   forYouThreadWorking,
   forYouThreadBackgroundJob,

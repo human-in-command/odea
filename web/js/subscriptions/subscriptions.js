@@ -9,6 +9,15 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+
+/** @typedef {import('./subscriptions-drawer.js').SubAccount} SubAccount */
+/** @typedef {import('./subscriptions-drawer.js').PoolView} PoolView */
+/** @typedef {import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON} PanelView */
+/** @typedef {import('./subscriptions-view-pure.js').QuotaTelemetryAccount} QuotaTelemetryAccount */
+/** @typedef {ReturnType<typeof import('../plans/subscription-models-pure.js').levelMatrix>} Matrix */
+/** @typedef {ReturnType<typeof import('../plans/levels-panel-pure.js').launchLines>[number]} LaunchLine */
+
 import { $, ago, api, clear, errorBox, h, parse, span, when } from '../core/core.js';
 import { stamp } from '../shell/state.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
@@ -44,25 +53,39 @@ import {
   usageSparklineModel,
   writeBoolPref,
 } from './subscriptions-view-pure.js';
-import { localStatusBlock, renderAccountDrawer } from './subscriptions-drawer.js';
+import { accountPools, asLevelsView, localStatusBlock, renderAccountDrawer } from './subscriptions-drawer.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+/** @type {Record<string, string>} */
 const WINDOW = QUOTA_WINDOW_KEYS;
+/** @type {Record<string, string>} */
 const TILE_WINDOW = {
   '5h': 'machines.window_5h_cap', week: 'machines.week_cap', cycle: 'machines.cycle_cap',
   day: 'machines.window_day_cap', jour: 'machines.window_day_cap',
 };
 
+/** @type {string | null} */
 let lastSubsSnap = null;
 let subsMounted = false;
+/** @type {number | null} */
 let selectedAccountId = null;
 let matrixOpen = readBoolPref(globalThis.localStorage, SUBS_MATRIX_OPEN_KEY, false);
 let inactiveOpen = readBoolPref(globalThis.localStorage, SUBS_INACTIVE_OPEN_KEY, false);
+/** @type {{el: HTMLElement, accounts: SubAccount[], view: PanelView | null} | null} */
 let lastState = null;
 let wiredEsc = false;
 
+/**
+ * @param {SubAccount} c
+ * @param {SubAccount[]} all
+ * @returns {string}
+ */
 const cardName = (c, all) => subscriptionShortName(c, all);
 
+/**
+ * @param {string|null|undefined} iso
+ * @returns {string|null}
+ */
 function dueDate(iso) {
   const d = parse(iso);
   if (!d) return null;
@@ -70,6 +93,10 @@ function dueDate(iso) {
   return s > 0 ? tp('machines.due_in', { duree: span(s) }) : tp('machines.past_reset', { ago: ago(iso) });
 }
 
+/**
+ * @param {{flat: boolean, dLine: string, dArea: string} | null | undefined} paths
+ * @param {string} [tone]
+ */
 function sparklineSvg(paths, tone = 'default') {
   if (!paths) return null;
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -89,6 +116,7 @@ function sparklineSvg(paths, tone = 'default') {
   return svg;
 }
 
+/** @param {SubAccount} c */
 function modeBadge(c) {
   const mode = accountArbitrationMode(c);
   const key = mode === 'suspended' ? 'abonnements.arb_suspended'
@@ -96,6 +124,11 @@ function modeBadge(c) {
   return h('span', { class: `sp-mode-pill is-${mode}`, text: tp(key) });
 }
 
+/**
+ * @param {SubAccount} c
+ * @param {PoolView} primaryInfo
+ * @param {ReturnType<typeof accountLiveUsage>} live
+ */
 function restingGaugeBlock(c, primaryInfo, live) {
   const local = isLocalAccount(c);
   const unmeasured = quotaUnmeasured(c);
@@ -143,18 +176,18 @@ function restingGaugeBlock(c, primaryInfo, live) {
 }
 
 /**
- * @param {any} c
- * @param {any[]} all
- * @param {any} view
- * @param {{ isLocalRow?: boolean, onSelect?: (id: any) => void }} [opts]
+ * @param {SubAccount} c
+ * @param {SubAccount[]} all
+ * @param {PanelView | null} view
+ * @param {{ isLocalRow?: boolean, onSelect?: (id: number) => void }} [opts]
  */
 function restingCard(c, all, view, { isLocalRow = false, onSelect } = {}) {
   const nowMs = Date.now();
   const selected = selectedAccountId === c.id;
-  const primaryInfo = accountPrimaryQuota(c);
+  const primaryInfo = accountPools(c);
   const live = accountLiveUsage(c, nowMs);
   const badges = accountHealthBadges(c, nowMs, primaryInfo);
-  const spark = usageSparklineModel(c, view);
+  const spark = usageSparklineModel(c, asLevelsView(view));
   const name = cardName(c, all);
   const hasErr = badges.some((b) => b.kind === 'err' || b.kind === 'warn' || b.kind === 'retry');
   const unconnected = quotaUnmeasured(c) && !isUnmeasuredConnected(c);
@@ -168,7 +201,7 @@ function restingCard(c, all, view, { isLocalRow = false, onSelect } = {}) {
     class: `card cp sp-card${isLocalRow ? ' is-local-row' : ''}${selected ? ' is-selected' : ''}${c.suspended === true ? ' is-suspended' : ''}${hasErr ? ' has-alert' : ''}`,
     'aria-pressed': selected ? 'true' : 'false',
     'aria-label': `${name} — ${tp('abonnements.drawer_aria', { compte: name })}`,
-    onclick: () => onSelect(c.id),
+    onclick: () => onSelect?.(c.id),
   },
   h('div', { class: 'sp-card-head' },
     h('span', { class: 'sp-card-icon', 'aria-hidden': 'true' }, toolIcon(accountIconKey(c))),
@@ -188,19 +221,27 @@ function restingCard(c, all, view, { isLocalRow = false, onSelect } = {}) {
   return card;
 }
 
+/**
+ * @param {SubAccount[]} accounts
+ * @param {PanelView | null} view
+ * @param {(id: number) => void} onPickAccount
+ */
 function levelSummaryTable(accounts, view, onPickAccount) {
   if (!view || !Array.isArray(view.models)) return null;
-  const matrix = levelMatrix(accounts, view.models, view.choices);
+  const matrix = levelMatrix(accounts, view.models, view.choices || []);
   if (!matrix.columns.length) return null;
   const activeCount = matrix.columns.filter((c) => !c.suspended && !c.manualOnly).length;
+  /** @param {Matrix['columns'][number]} col */
   const colStatus = (col) => (col.suspended
     ? { tag: tp('forfaits.suspended_tag'), cls: 'is-suspended' }
     : col.manualOnly
       ? { tag: tp('forfaits.manual_tag'), cls: 'is-manual' }
       : null);
+  /** @param {Matrix['columns'][number]} col */
   const colStateClass = (col) => (col.suspended
     ? ' is-suspended is-inactive'
     : col.manualOnly ? ' is-manual is-inactive' : '');
+  /** @param {string} cardId */
   const pick = (cardId) => {
     const match = accounts.find((a) => subscriptionCardId(a.id) === cardId);
     if (match) onPickAccount(match.id);
@@ -210,6 +251,7 @@ function levelSummaryTable(accounts, view, onPickAccount) {
       target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
     }
   };
+  /** @param {Matrix['columns'][number]} col */
   const colBtn = (col) => {
     const titleText = col.displayLabel || col.label;
     const st = colStatus(col);
@@ -226,6 +268,11 @@ function levelSummaryTable(accounts, view, onPickAccount) {
     b.addEventListener('click', () => pick(col.cardId));
     return b;
   };
+  /**
+   * @param {Matrix['rows'][number]['cells'][number]} cell
+   * @param {Matrix['columns'][number]} col
+   * @param {Matrix['rows'][number]} row
+   */
   const cellBtn = (cell, col, row) => {
     const detail = cell.empty ? tp('abonnements.no_model') : cell.text;
     const st = colStatus(col);
@@ -246,8 +293,10 @@ function levelSummaryTable(accounts, view, onPickAccount) {
   return h('details', {
     class: 'card sp-matrix sp-matrix-fold',
     open: matrixOpen,
+    /** @param {Event} ev */
     ontoggle: (ev) => {
-      matrixOpen = ev.currentTarget.open;
+      // The listener sits on the <details> element: its currentTarget is that element.
+      matrixOpen = /** @type {HTMLDetailsElement} */ (ev.currentTarget).open;
       writeBoolPref(globalThis.localStorage, SUBS_MATRIX_OPEN_KEY, matrixOpen);
       toggleHint.textContent = tp(matrixOpen ? 'abonnements.matrix_toggle_close' : 'abonnements.matrix_toggle_open');
     },
@@ -273,31 +322,45 @@ function levelSummaryTable(accounts, view, onPickAccount) {
           })))))));
 }
 
+/**
+ * @param {SubAccount[]} accounts
+ * @param {PanelView | null} view
+ */
 function nextLaunch(accounts, view) {
-  const next = view && view.next_launch && accounts.find((c) => c.provider === view.next_launch.provider);
+  const launch = view && view.next_launch;
+  const next = launch && accounts.find((c) => c.provider === launch.provider);
   return next && new Set(accounts.map((c) => c.provider)).size > 1
     ? h('p', { class: 'sp-next', title: tp('abonnements.next_tip') }, tp('abonnements.next'), h('b', { text: cardName(next, accounts) })) : null;
 }
 
+/**
+ * @param {PanelView | null} view
+ * @param {boolean} open
+ */
 function recent(view, open) {
   if (!view) return null;
+  /** @param {LaunchLine} l */
   const row = (l) => h(l.href ? 'a' : 'div', { class: 'lv-row', href: l.href },
     h('time', { datetime: l.at, text: when(l.at) }),
     h('span', { class: 'lv-who', text: l.name }),
     h('span', { class: 'lv-what' }, h('span', { class: l.warn ? 'warn' : null, text: l.how }), ' · ',
       l.from ? `${l.from} → ` : null, h('b', { text: l.model })));
+  /**
+   * @param {string} title
+   * @param {LaunchLine[]} lines
+   */
   const list = (title, lines) => h('section', { class: 'lv-list' }, h('h3', { class: 'lv-title', text: title }),
     lines.length ? lines.map(row) : h('p', { class: 'lv-empty', text: tp('levels.list_empty') }));
   return h('details', { class: 'card sp-recent', open }, h('summary', { text: tp('abonnements.recent') }),
-    h('div', { class: 'lv-two' }, list(tp('levels.launches'), launchLines(view)), list(tp('levels.handoffs'), handoffLines(view))));
+    h('div', { class: 'lv-two' }, list(tp('levels.launches'), launchLines(asLevelsView(view))), list(tp('levels.handoffs'), handoffLines(asLevelsView(view)))));
 }
 
 /**
  * @param {string} titleKey
- * @param {any[]} items
- * @param {any[]} all
- * @param {any} view
- * @param {{ isLocal?: boolean, onSelect?: (id: any) => void }} [opts]
+ * @param {SubAccount[]} items
+ * @param {SubAccount[]} all
+ * @param {PanelView | null} view
+ * @param {{ isLocal?: boolean, onSelect?: (id: number) => void }} [opts]
  */
 function sectionBlock(titleKey, items, all, view, { isLocal = false, onSelect } = {}) {
   if (!items.length) return null;
@@ -309,13 +372,21 @@ function sectionBlock(titleKey, items, all, view, { isLocal = false, onSelect } 
       items.map((c) => restingCard(c, all, view, { isLocalRow: isLocal, onSelect }))));
 }
 
+/**
+ * @param {SubAccount[]} items
+ * @param {SubAccount[]} all
+ * @param {PanelView | null} view
+ * @param {(id: number) => void} onSelect
+ */
 function inactiveSection(items, all, view, onSelect) {
   if (!items.length) return null;
   return h('details', {
     class: 'card sp-inactive-fold',
     open: inactiveOpen,
+    /** @param {Event} ev */
     ontoggle: (ev) => {
-      inactiveOpen = ev.currentTarget.open;
+      // The listener sits on the <details> element: its currentTarget is that element.
+      inactiveOpen = /** @type {HTMLDetailsElement} */ (ev.currentTarget).open;
       writeBoolPref(globalThis.localStorage, SUBS_INACTIVE_OPEN_KEY, inactiveOpen);
     },
   },
@@ -342,21 +413,29 @@ function wireEscape() {
   });
 }
 
+/**
+ * @param {HTMLElement} el
+ * @param {SubAccount[]} accounts
+ * @param {PanelView | null} view
+ */
 function drawSubscriptions(el, accounts, view) {
   lastState = { el, accounts, view };
   if (selectedAccountId != null && !accounts.some((c) => c.id === selectedAccountId)) {
     selectedAccountId = null;
   }
   const selectedAccount = selectedAccountId != null ? accounts.find((c) => c.id === selectedAccountId) : null;
-  const matrixScroll = el.querySelector('.sp-matrix-wrap')?.scrollLeft;
+  const matrixScroll = /** @type {HTMLElement | null} */ (el.querySelector('.sp-matrix-wrap'))?.scrollLeft;
   const unfolded = !!$('.sp-recent[open]', el);
-  const sections = groupSubscriptionSections(accounts);
+  // The pure layer returns the rows it was given, typed loosely: they are the SubAccount rows.
+  const sections = /** @type {{local: SubAccount[], free: SubAccount[], paid: SubAccount[], inactive: SubAccount[]}} */ (groupSubscriptionSections(accounts));
 
+  /** @param {number} id */
   const onSelect = (id) => {
     selectedAccountId = selectedAccountId === id ? null : id;
     lastSubsSnap = null;
     drawSubscriptions(el, accounts, view);
   };
+  /** @param {number} id */
   const onPickAccount = (id) => {
     selectedAccountId = id;
     lastSubsSnap = null;
@@ -393,7 +472,7 @@ function drawSubscriptions(el, accounts, view) {
     levelSummaryTable(accounts, view, onPickAccount),
     h('div', { class: `sp-workspace${drawer ? ' has-drawer' : ''}` }, mainPane, drawer)));
 
-  const wrap = el.querySelector('.sp-matrix-wrap');
+  const wrap = /** @type {HTMLElement | null} */ (el.querySelector('.sp-matrix-wrap'));
   if (wrap && matrixScroll != null) wrap.scrollLeft = matrixScroll;
 }
 
@@ -401,36 +480,46 @@ function drawSubscriptions(el, accounts, view) {
  * Loads the Subscriptions screen: tool accounts, model-selection panel, installation
  * bindings, and live quota telemetry (`usage_24h` / `usage_7d` / `retry_at`).
  */
+/** @param {import('../core/core-pure.js').ReadOptions} [opts] */
 export async function loadSubscriptions(opts) {
   wireEscape();
-  const el = $('#view-abonnements');
+  // The screen's own mount point: the page always has it.
+  const el = /** @type {HTMLElement} */ ($('#view-abonnements'));
+  /** @type {import('../../../tests/front/types/api.generated.js').Apiv3MachinesOverviewResponse} */
   let data;
+  /** @type {PanelView | null} */
   let view;
+  /** @type {import('../../../tests/front/types/api.generated.js').OrchestrationListUIToolAccountsResponseJSON | null} */
   let details;
+  /** @type {import('../../../tests/front/types/api.generated.js').UiQuotasResponse | null} */
   let quotas;
   try {
     [data, view, details, quotas] = await Promise.all([
-      api('GET', '/api/v3/machines', undefined, opts),
-      api('GET', '/api/v3/ui/model-selection/panel', undefined, opts).catch((e) => { if (missedTick(e)) throw e; return null; }),
-      api('GET', '/api/v3/ui/tool-accounts', undefined, opts).catch((e) => { if (missedTick(e)) throw e; return null; }),
-      api('GET', '/api/v3/ui/quotas', undefined, opts).catch((e) => { if (missedTick(e)) throw e; return null; }),
+      /** @type {Promise<Reply<'GET /api/v3/machines'>>} */ (api('GET', '/api/v3/machines', undefined, opts)),
+      /** @type {Promise<Reply<'GET /api/v3/ui/model-selection/panel'>>} */ (api('GET', '/api/v3/ui/model-selection/panel', undefined, opts)).catch((e) => { if (missedTick(e)) throw e; return null; }),
+      /** @type {Promise<Reply<'GET /api/v3/ui/tool-accounts'>>} */ (api('GET', '/api/v3/ui/tool-accounts', undefined, opts)).catch((e) => { if (missedTick(e)) throw e; return null; }),
+      /** @type {Promise<Reply<'GET /api/v3/ui/quotas'>>} */ (api('GET', '/api/v3/ui/quotas', undefined, opts)).catch((e) => { if (missedTick(e)) throw e; return null; }),
     ]);
   } catch (e) {
     if (missedTick(e)) return;
     if (e.status !== 401) clear(el).appendChild(errorBox(e));
     return;
   }
-  const busy = el.contains(document.activeElement) && document.activeElement.matches('select');
+  // contains(null) is false: a non-null activeElement is here when the test passes.
+  const busy = el.contains(document.activeElement) && /** @type {Element} */ (document.activeElement).matches('select');
   if (opts && busy) return;
   const detailAccounts = (details && (details.tool_accounts || details.items)) || [];
-  const quotaAccounts = (quotas && quotas.tool_accounts) || [];
+  // The pure merge reads the telemetry fields of these rows (usage_24h, retry_at) loosely.
+  const quotaAccounts = /** @type {QuotaTelemetryAccount[]} */ ((quotas && quotas.tool_accounts) || []);
   const mergedAccounts = mergeQuotaTelemetry(
     // The machines call sends the wire shape of a tool account; mergeAccountDetails returns the
     // screen's SubscriptionAccount rows, which add what the merge fills in (installations).
-    mergeAccountDetails(/** @type {import('../plans/account-quota-pure.js').SubscriptionAccount[]} */ (/** @type {unknown} */ (data.tool_accounts)), detailAccounts),
+    mergeAccountDetails(/** @type {import('../plans/account-quota-pure.js').SubscriptionAccount[]} */ (/** @type {unknown} */ (data.tool_accounts)),
+      /** @type {import('../plans/account-quota-pure.js').SubscriptionAccount[]} */ (/** @type {unknown} */ (detailAccounts))),
     quotaAccounts,
   );
-  const accounts = orderSubscriptionAccounts(shownAccounts(mergedAccounts));
+  // The merged rows: each overview row with the detail and quota fields the screen reads.
+  const accounts = /** @type {SubAccount[]} */ (orderSubscriptionAccounts(shownAccounts(mergedAccounts)));
   const snap = stableSnapshot({ accounts, view, selectedAccountId, matrixOpen, inactiveOpen, lang: currentAppLanguage() });
   if (opts && subsMounted && snap === lastSubsSnap) return;
   drawSubscriptions(el, accounts, view);

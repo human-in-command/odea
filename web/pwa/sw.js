@@ -32,6 +32,7 @@ const PAGE = '/';  // the page, the same for every screen path
 // module added there must be added here, otherwise it is missing offline.
 const MODULES = [
   'activity/activity-pure.js',
+  'activity/activity-threads-pure.js',
   'activity/activity.js',
   'admin/admin-commands-pure.js',
   'admin/admin-conduct-pure.js',

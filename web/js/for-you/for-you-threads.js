@@ -19,7 +19,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { compareKeys, threadSignature, readableExcerpt, forYouThreadWorking,
   forYouThreadBackgroundJob, forYouThreadTakesPart } from './for-you-pure.js';
 import { threadHasWorking, threadWorkingState, threadHasBackgroundJob, threadBackgroundJobState } from '../activity/activity.js';
-import { workingDiamondLabel, backgroundJobLabel } from '../activity/activity-pure.js';
+import { workingDiamondLabel, backgroundJobLabel } from '../activity/activity-threads-pure.js';
 import { forYouPill } from '../wakeups/wakeups-display.js';
 import { t } from '../i18n/i18n.js';
 import { ptState, forYouCorner, excerptAge, excerptAuthor } from './for-you-shared.js';
