@@ -72,6 +72,7 @@ type UIOverviewSessionAncestor struct {
 // half-hour bucket of the Network overview grid.
 type UIOverviewSessionWorkBucket struct {
 	SessionID      int64
+	OwnerUserID    int64
 	Bucket         int
 	WorkingSeconds int
 }

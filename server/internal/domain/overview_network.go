@@ -38,6 +38,39 @@ func OverviewWorkWindowStart(now time.Time, buckets int) time.Time {
 	return last.Add(-time.Duration(buckets-1) * step)
 }
 
+// WorkBucket is the working seconds one session logged in one half-hour bucket,
+// with the user who owns the session's machine.
+type WorkBucket struct {
+	SessionID   int64
+	OwnerUserID int64
+	Bucket      int
+	Seconds     int
+}
+
+// OwnedChainWorkSeries sums the work of a chain into one series of n buckets. Only the
+// members (the chain's sessions) count, and only the work of sessions owned by the
+// chain head's owner: a relaunch predecessor owned by someone else never shows up in
+// another user's chain. The result is never nil.
+func OwnedChainWorkSeries(n int, buckets []WorkBucket, headOwner int64, members []int64) []int {
+	if n < 0 {
+		n = 0
+	}
+	out := make([]int, n)
+	member := make(map[int64]bool, len(members))
+	for _, id := range members {
+		member[id] = true
+	}
+	for _, w := range buckets {
+		if !member[w.SessionID] || w.OwnerUserID != headOwner {
+			continue
+		}
+		if w.Bucket >= 0 && w.Bucket < n {
+			out[w.Bucket] += w.Seconds
+		}
+	}
+	return out
+}
+
 // FirstLiveLauncherHead returns the current head of the first live launcher of a
 // chain, or 0 when none is alive. start holds the chain's lineage (the chain head
 // first). The walk is breadth first: for each session it looks at its spawn parent,
@@ -75,23 +108,6 @@ func FirstLiveLauncherHead(start []int64, spawnParent, precedent, headOf map[int
 		}
 	}
 	return 0
-}
-
-// ChainWorkSeries sums the work buckets of a chain's sessions into one series of
-// n buckets. perSession holds each session's buckets; a missing session counts as
-// no work. The result is never nil.
-func ChainWorkSeries(n int, perSession map[int64][]int, members []int64) []int {
-	if n < 0 {
-		n = 0
-	}
-	out := make([]int, n)
-	for _, id := range members {
-		series := perSession[id]
-		for i := 0; i < n && i < len(series); i++ {
-			out[i] += series[i]
-		}
-	}
-	return out
 }
 
 // LineageRoot returns the oldest session of sid's relaunch lineage: the key under

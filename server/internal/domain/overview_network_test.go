@@ -35,8 +35,7 @@ func TestOverviewWorkWindowStartAlignsOnHalfHour(t *testing.T) {
 	}
 }
 
-// launcherGraph builds the maps of FirstLiveLauncherHead from (session, spawn parent,
-// predecessor, chain head) quadruples; zero means none.
+// launcherNode is one row of a launcher graph; zero means none.
 type launcherNode struct{ id, spawn, prev, head int64 }
 
 func launcherMaps(nodes ...launcherNode) (spawn, prec, headOf map[int64]int64) {
@@ -48,7 +47,6 @@ func launcherMaps(nodes ...launcherNode) (spawn, prec, headOf map[int64]int64) {
 }
 
 func TestFirstLiveLauncherHeadEdgeCases(t *testing.T) {
-	// Session 2 is the head of its chain; its spawn parent is the head 10 of a live chain.
 	spawn, prec, headOf := launcherMaps(
 		launcherNode{id: 2, spawn: 10, head: 2},
 		launcherNode{id: 10, head: 10},
@@ -62,7 +60,6 @@ func TestFirstLiveLauncherHeadEdgeCases(t *testing.T) {
 }
 
 func TestFirstLiveLauncherHeadNeverSelf(t *testing.T) {
-	// A relaunched session records itself as its spawn parent.
 	spawn, prec, headOf := launcherMaps(launcherNode{id: 2, spawn: 2, head: 2})
 	if got := FirstLiveLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true}, 2); got != 0 {
 		t.Fatalf("self-designated session got launcher %d, want none", got)
@@ -70,21 +67,17 @@ func TestFirstLiveLauncherHeadNeverSelf(t *testing.T) {
 }
 
 func TestFirstLiveLauncherHeadClimbsPastEndedLauncher(t *testing.T) {
-	// CHEF(10) launches MID(20), which ended; MID launches DEV(2), which is open.
 	spawn, prec, headOf := launcherMaps(
 		launcherNode{id: 2, spawn: 20, head: 2},
 		launcherNode{id: 20, spawn: 10, head: 20},
 		launcherNode{id: 10, head: 10},
 	)
-	live := map[int64]bool{2: true, 10: true}
-	if got := FirstLiveLauncherHead([]int64{2}, spawn, prec, headOf, live, 2); got != 10 {
+	if got := FirstLiveLauncherHead([]int64{2}, spawn, prec, headOf, map[int64]bool{2: true, 10: true}, 2); got != 10 {
 		t.Fatalf("DEV's launcher = %d, want CHEF 10 through the ended MID", got)
 	}
 }
 
 func TestFirstLiveLauncherHeadFollowsRelaunchedLauncher(t *testing.T) {
-	// CHEF_ANCIEN(1) launched DEV(2), then CHEF_NOUVEAU(11) took over: the launcher is
-	// the current head 11, even though the old session left the window.
 	spawn, prec, headOf := launcherMaps(
 		launcherNode{id: 2, spawn: 1, head: 2},
 		launcherNode{id: 1, head: 11},
@@ -96,8 +89,6 @@ func TestFirstLiveLauncherHeadFollowsRelaunchedLauncher(t *testing.T) {
 }
 
 func TestFirstLiveLauncherHeadCoversLauncherOfLauncherAndPredecessors(t *testing.T) {
-	// DEV(2) was relaunched from DEV0(3); DEV0 was launched by MID(20), ended, which
-	// was launched by CHEF(10), alive.
 	spawn, prec, headOf := launcherMaps(
 		launcherNode{id: 2, prev: 3, spawn: 0, head: 2},
 		launcherNode{id: 3, spawn: 20, head: 2},
@@ -119,19 +110,29 @@ func TestFirstLiveLauncherHeadNoneAlive(t *testing.T) {
 	}
 }
 
-func TestChainWorkSeriesSumsMembersAndClipsToGrid(t *testing.T) {
-	perSession := map[int64][]int{
-		1: {10, 0, 5},
-		2: {1, 2, 3, 4, 99},
+func TestOwnedChainWorkSeriesCountsOnlyTheHeadOwnersWork(t *testing.T) {
+	// Head 2 is owned by user 1. Its predecessor 1 is owned by user 1 too and counts.
+	// Predecessor 9 is owned by user 9 (another user's session in a shared chain): its
+	// work must not show up in user 1's chain, even inside the same chain members.
+	buckets := []WorkBucket{
+		{SessionID: 2, OwnerUserID: 1, Bucket: 0, Seconds: 10},
+		{SessionID: 1, OwnerUserID: 1, Bucket: 0, Seconds: 5},
+		{SessionID: 1, OwnerUserID: 1, Bucket: 2, Seconds: 7},
+		{SessionID: 9, OwnerUserID: 9, Bucket: 0, Seconds: 100},
+		{SessionID: 9, OwnerUserID: 9, Bucket: 1, Seconds: 100},
+		{SessionID: 3, OwnerUserID: 1, Bucket: 0, Seconds: 50},
 	}
-	got := ChainWorkSeries(3, perSession, []int64{1, 2, 7})
-	if want := []int{11, 2, 8}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("ChainWorkSeries = %v, want %v", got, want)
+	got := OwnedChainWorkSeries(3, buckets, 1, []int64{2, 1, 9})
+	if want := []int{15, 0, 7}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("OwnedChainWorkSeries = %v, want %v (other owner's work and non-members excluded)", got, want)
 	}
-	if empty := ChainWorkSeries(2, nil, nil); empty == nil || !reflect.DeepEqual(empty, []int{0, 0}) {
-		t.Fatalf("empty chain = %v, want zeros of length 2", empty)
+}
+
+func TestOwnedChainWorkSeriesEmptyIsZerosNotNil(t *testing.T) {
+	if got := OwnedChainWorkSeries(2, nil, 1, nil); got == nil || !reflect.DeepEqual(got, []int{0, 0}) {
+		t.Fatalf("empty chain = %v, want zeros of length 2", got)
 	}
-	if neg := ChainWorkSeries(-1, perSession, []int64{1}); neg == nil || len(neg) != 0 {
-		t.Fatalf("negative n = %v, want empty non-nil slice", neg)
+	if got := OwnedChainWorkSeries(-1, nil, 1, nil); got == nil || len(got) != 0 {
+		t.Fatalf("negative n = %v, want empty non-nil slice", got)
 	}
 }

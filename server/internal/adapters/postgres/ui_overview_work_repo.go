@@ -10,7 +10,7 @@ import (
 )
 
 // ListOverviewSessionWorkBuckets returns the working seconds of sessionIDs per
-// half-hour bucket of the buckets-long grid that starts at windowStart. Minutes
+// owner (the owner of the session machine), per half-hour bucket of the buckets-long grid that starts at windowStart. Minutes
 // before the grid are dropped; minutes past its last bucket count in the last one.
 // The caller passes the sessions of the chains it shows, predecessors included.
 func (r *UIRepo) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs []int64, windowStart time.Time, buckets int) ([]uiports.UIOverviewSessionWorkBucket, error) {
@@ -19,12 +19,16 @@ func (r *UIRepo) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs 
 	}
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT am.session_id,
+		       COALESCE(m.owner_user_id, 0),
 		       LEAST($3::int - 1, GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (am.minute - $2::timestamptz)) / $4::double precision)::int)) AS bucket,
 		       SUM(am.working_seconds)::bigint
 		FROM activity_minutes am
+		JOIN sessions s ON s.id = am.session_id
+		JOIN agents a ON a.id = s.agent_id
+		JOIN machines m ON m.id = a.machine_id
 		WHERE am.session_id = ANY($1::bigint[])
 		  AND am.minute >= $2::timestamptz
-		GROUP BY 1, 2
+		GROUP BY 1, 2, 3
 	`, sessionIDs, windowStart, buckets, float64(domain.OverviewWorkBucketMin*60))
 	if err != nil {
 		return nil, fmt.Errorf("list overview session work buckets: %w", err)
@@ -37,7 +41,7 @@ func (r *UIRepo) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs 
 			b       uiports.UIOverviewSessionWorkBucket
 			seconds int64
 		)
-		if err := rows.Scan(&b.SessionID, &b.Bucket, &seconds); err != nil {
+		if err := rows.Scan(&b.SessionID, &b.OwnerUserID, &b.Bucket, &seconds); err != nil {
 			return nil, fmt.Errorf("scan overview session work bucket: %w", err)
 		}
 		b.WorkingSeconds = int(seconds)

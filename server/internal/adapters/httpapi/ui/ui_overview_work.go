@@ -125,30 +125,25 @@ func overviewWorkSessions(sids []int64, precedent map[int64]int64) []int64 {
 }
 
 // loadOverviewSessionWork reads the half-hour working seconds of the chain sessions
-// over the buckets-long grid that ends with the half hour of now. Each session maps
-// to a series of exactly buckets values; a session without work has no entry.
-func (h *Handler) loadOverviewSessionWork(ctx context.Context, sids []int64, precedent map[int64]int64, now time.Time, buckets int) map[int64][]int {
-	series := make(map[int64][]int)
+// over the buckets-long grid that ends with the half hour of now, with the owner of
+// each session. Rules about whose work counts belong to domain.OwnedChainWorkSeries.
+func (h *Handler) loadOverviewSessionWork(ctx context.Context, sids []int64, precedent map[int64]int64, now time.Time, buckets int) []domain.WorkBucket {
 	if h.deps.UI == nil || len(sids) == 0 || buckets <= 0 {
-		return series
+		return nil
 	}
 	rows, err := h.deps.UI.ListOverviewSessionWorkBuckets(ctx, overviewWorkSessions(sids, precedent), domain.OverviewWorkWindowStart(now, buckets), buckets)
 	if err != nil {
 		slog.Warn("overview session work unavailable", "err", err)
-		return series
+		return nil
 	}
+	out := make([]domain.WorkBucket, 0, len(rows))
 	for _, row := range rows {
 		if row.Bucket < 0 || row.Bucket >= buckets {
 			continue
 		}
-		s := series[row.SessionID]
-		if s == nil {
-			s = make([]int, buckets)
-			series[row.SessionID] = s
-		}
-		s[row.Bucket] += row.WorkingSeconds
+		out = append(out, domain.WorkBucket{SessionID: row.SessionID, OwnerUserID: row.OwnerUserID, Bucket: row.Bucket, Seconds: row.WorkingSeconds})
 	}
-	return series
+	return out
 }
 
 // overviewChainMembers maps each chain head of the window to the sessions whose work
