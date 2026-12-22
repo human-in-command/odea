@@ -12,7 +12,7 @@ import { abbreviate } from './decks-screen-shared.js';
 
 export function createCardPassages({
   state, center, stack, cardFlow, selBar, canWrite, block, readOnlyReasonFor,
-  reading, textModel, openSheet, choose, draw, openBlockModal, showBar,
+  textModel, openSheet, choose, draw, openBlockModal, showBar,
 }) {
   /** The rendered text of a block card, where a passage can be selected. */
   const cardBody = (art) => art.querySelector(':scope > .trv-text > .msg-body');
@@ -45,7 +45,7 @@ export function createCardPassages({
 
   /** Desktop: "Comment" above the first line of the selection. */
   function updateCardSelection() {
-    if (state.demonte || reading() || state.mode !== 'bureau') return;
+    if (state.demonte || state.mode !== 'bureau') return;
     const sel = cardSelection(center);
     const ls = sel ? [...sel.range.getClientRects()].filter((x) => x.width > 1) : [];
     if (!ls.length) { hideCardFlow(); return; }
@@ -67,7 +67,7 @@ export function createCardPassages({
   document.addEventListener('mousedown', onCardPress);
   // phones: the selection shows the "Comment" bar
   const onCardSelection = () => {
-    if (state.demonte || reading() || state.mode !== 'mobile' || state.feuille) return;
+    if (state.demonte || state.mode !== 'mobile' || state.feuille) return;
     clearTimeout(cardSelTimer);
     const sel = cardSelection(stack);
     if (sel) { showBar(sel); return; }

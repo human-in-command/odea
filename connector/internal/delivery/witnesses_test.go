@@ -8,6 +8,7 @@ package delivery
 // updated in Go code, never in the witness.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"net"
@@ -83,7 +84,8 @@ func TestFormatWitnesses(t *testing.T) {
 	n := 0
 	for i := range tm.Formats {
 		c := &tm.Formats[i]
-		m, err := Normalize(wireItem(c.Item))
+		wireItem(servedPart(t, c.Item))
+		m, err := Normalize(c.Item)
 		if err != nil {
 			t.Fatalf("normaliser %s : %v", string(c.Item), err)
 		}
@@ -101,6 +103,29 @@ func TestFormatWitnesses(t *testing.T) {
 	if n < 100 {
 		t.Errorf("only %d witnesses", n)
 	}
+}
+
+// servedPart is a witness item without "for", which the frozen witnesses carry
+// and the server does not send.
+func servedPart(t *testing.T, item json.RawMessage) json.RawMessage {
+	t.Helper()
+	var out struct {
+		Kind       string                     `json:"kind"`
+		Cursor     string                     `json:"cursor"`
+		Breadcrumb json.RawMessage            `json:"breadcrumb,omitempty"`
+		Message    map[string]json.RawMessage `json:"message,omitempty"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(item))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	delete(out.Message, "for")
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }
 
 func TestOutageAndCursorWitnesses(t *testing.T) {
@@ -156,7 +181,7 @@ func fakeCall(scenario string, journal *[]recordedCall) func(string, string, any
 	return func(m, ch string, body any, _ time.Duration, session int64) (any, error) {
 		*journal = append(*journal, recordedCall{m, ch, body, session})
 		switch {
-		case m == "POST" && ch == "/v2/sessions":
+		case m == "POST" && ch == "/api/v3/sessions":
 			switch scenario {
 			case "injoignable":
 				return nil, &api.Unreachable{Reason: "URLError : connect: connection refused"}
@@ -177,7 +202,7 @@ func fakeCall(scenario string, journal *[]recordedCall) func(string, string, any
 					"handle":     "demo-ops-claude",
 					"name":       "demo-ops-claude",
 				},
-				"wake_mode": "poussee",
+				"wake_mode": "push",
 			}
 			if scenario != "sans_code" {
 				r["code"] = "dalor"

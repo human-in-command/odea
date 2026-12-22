@@ -3,24 +3,21 @@
  "commande": {"fil": 88, "chemin": "rapport.docx", "nom": "rapport.docx", "secret_ok": true, "texte": "Voici le rapport demandé."},
  "depot": {
   "methode": "POST",
-  "chemin_route": "/v2/threads/{thread_id}/pieces",
-  "chemin": "/v2/threads/88/pieces?nom=rapport.docx&allow_secret_like=true",
-  "query": {"nom": "rapport.docx", "allow_secret_like": "true"},
+  "chemin_route": "/api/v3/threads/{thread_id}/attachments",
+  "chemin": "/api/v3/threads/88/attachments?name=rapport.docx&allow_secret_like=true",
+  "query": {"name": "rapport.docx", "allow_secret_like": "true"},
   "content_type": "application/octet-stream",
   "session": 61
  },
- "reponse_depot": {
-  "message": {"id": 7740, "content": "1 attachment: rapport.docx (ZIP archive, 18 Ko, application/zip) — `odea piece 88 13`"},
-  "piece": {"id": 13, "nom": "rapport.docx", "type": "application/zip", "taille": 18432}
- },
+ "reponse_depot": {"message": {"id": 7740, "content": "1 attachment: rapport.docx (ZIP archive, 18 Ko, application/zip) — `odea piece 88 13`"}, "attachment": {"id": 13, "name": "rapport.docx", "type": "application/zip", "size": 18432}},
  "message": {
   "methode": "POST",
-  "chemin": "/v2/threads/88/messages?allow_secret_like=true",
+  "chemin": "/api/v3/threads/88/messages?allow_secret_like=true",
   "corps": {"content": "Voici le rapport demandé."}
  },
  "reponse_message": {"message": {"id": 7741}},
  "lu_par_le_connecteur": {
-  "piece": ["id", "nom", "type", "taille"],
+  "attachment": ["id", "name", "type", "size"],
   "message": ["id"]
  }
 }

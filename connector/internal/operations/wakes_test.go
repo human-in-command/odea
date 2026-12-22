@@ -33,7 +33,7 @@ func fakeOperations(rep any, err error) (*Operations, *[]recordedCall) {
 func jsonBody(v any) string { return pyjson.Dumps(v, -1) }
 
 func TestPeriodicWake(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("ligne", "réveil 1 posé dans le fil 88 : toutes les 20 min"), nil)
+	g, seenSet := fakeOperations(pyjson.O("line", "réveil 1 posé dans le fil 88 : toutes les 20 min"), nil)
 	output, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("regarder le run"), "in": grammar.Str("20m"),
 		"every": grammar.Str("20m"), "until": grammar.Str("3h")}, nil)
 	if err != nil {
@@ -42,45 +42,45 @@ func TestPeriodicWake(t *testing.T) {
 	if output.Text != "ok réveil 1 posé dans le fil 88 : toutes les 20 min" {
 		t.Errorf("sortie : %q", output.Text)
 	}
-	if len(*seenSet) != 1 || (*seenSet)[0].method != "POST" || (*seenSet)[0].path != "/v2/threads/88/reveils" {
+	if len(*seenSet) != 1 || (*seenSet)[0].method != "POST" || (*seenSet)[0].path != "/api/v3/threads/88/wakeups" {
 		t.Fatalf("appels : %+v", *seenSet)
 	}
-	want := `{"texte": "regarder le run", "dans": "20m", "toutes": "20m", "jusqu_a": "3h"}`
+	want := `{"body": "regarder le run", "in": "20m", "every_interval": "20m", "until": "3h"}`
 	if got := jsonBody((*seenSet)[0].body); got != want {
 		t.Errorf("corps\n got %s\nwant %s", got, want)
 	}
 }
 
 func TestSingleWake(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("ligne", "x"), nil)
+	g, seenSet := fakeOperations(pyjson.O("line", "x"), nil)
 	if _, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "at": grammar.Str("09/10 14:00")}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := jsonBody((*seenSet)[0].body); got != `{"texte": "t", "le": "09/10 14:00"}` {
+	if got := jsonBody((*seenSet)[0].body); got != `{"body": "t", "at": "09/10 14:00"}` {
 		t.Errorf("corps : %s", got)
 	}
 }
 
 // "every Monday at 9", ending after a number of occurrences.
 func TestWakeEveryWeekday(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("ligne", "x"), nil)
+	g, seenSet := fakeOperations(pyjson.O("line", "x"), nil)
 	if _, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("point hebdo"), "to": grammar.Str("09:00"),
 		"each": grammar.Str("lun,jeu"), "times": grammar.Int64(8)}, nil); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"texte": "point hebdo", "a": "09:00", "chaque": "lun,jeu", "fois": 8}`
+	want := `{"body": "point hebdo", "to": "09:00", "every": "lun,jeu", "times": 8}`
 	if got := jsonBody((*seenSet)[0].body); got != want {
 		t.Errorf("corps\n got %s\nwant %s", got, want)
 	}
 }
 
 func TestWakeEveryWithTimes(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("ligne", "x"), nil)
+	g, seenSet := fakeOperations(pyjson.O("line", "x"), nil)
 	if _, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"), "every": grammar.Str("5m"),
 		"times": grammar.Int64(3)}, nil); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"texte": "t", "dans": "5m", "toutes": "5m", "fois": 3}`
+	want := `{"body": "t", "in": "5m", "every_interval": "5m", "times": 3}`
 	if got := jsonBody((*seenSet)[0].body); got != want {
 		t.Errorf("corps\n got %s\nwant %s", got, want)
 	}
@@ -118,7 +118,7 @@ func TestWakeLocalRefusals(t *testing.T) {
 }
 
 func TestWakeAgoraRefusal(t *testing.T) {
-	refusal := api.NewRefusal(422, map[string]any{"error": "champ_invalide", "why": "le : échéance déjà passée"})
+	refusal := api.NewRefusal(422, map[string]any{"error": "invalid_field", "why": "le : échéance déjà passée"})
 	g, _ := fakeOperations(nil, refusal)
 	_, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "at": grammar.Str("01/10/2026 10:00")}, nil)
 	var r *api.Refusal
@@ -128,17 +128,17 @@ func TestWakeAgoraRefusal(t *testing.T) {
 }
 
 func TestWakesList(t *testing.T) {
-	active := pyjson.O("numero", int64(1), "etat", "actif", "prochain", "20:40",
+	active := pyjson.O("number", int64(1), "state", "active", "next_label", "20:40",
 		"cadence", "toutes les 20 min, de 20:20 à 23:00 (9 occurrences au plus)",
-		"fois", int64(2), "fois_max", int64(9), "pose_par", "forge@host", "texte", "regarder le run")
-	done := pyjson.O("numero", int64(2), "etat", "retire", "fin_raison", "retire",
-		"cadence", "une fois, à 21:00", "fois", int64(0), "fois_max", int64(1), "pose_par", nil, "texte", "t")
+		"times", int64(2), "max_times", int64(9), "set_by", "forge@host", "body", "regarder le run")
+	done := pyjson.O("number", int64(2), "state", "withdrawn", "end_reason", "retire",
+		"cadence", "une fois, à 21:00", "times", int64(0), "max_times", int64(1), "set_by", nil, "body", "t")
 	g, seenSet := fakeOperations(pyjson.O("items", []any{active, done}), nil)
 	output, err := g.wakes(A{"thread": grammar.Int64(88), "all": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if (*seenSet)[0].path != "/v2/threads/88/reveils?tous=true" || (*seenSet)[0].method != "GET" {
+	if (*seenSet)[0].path != "/api/v3/threads/88/wakeups?all=true" || (*seenSet)[0].method != "GET" {
 		t.Errorf("appel : %+v", (*seenSet)[0])
 	}
 	want := "#1 · next 20:40 · toutes les 20 min, de 20:20 à 23:00 (9 occurrences au plus) · 2/9 done · set by forge@host : regarder le run\n" +
@@ -154,12 +154,12 @@ func TestWakesList(t *testing.T) {
 }
 
 func TestWakeRemove(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("retire", true), nil)
+	g, seenSet := fakeOperations(pyjson.O("removed", true), nil)
 	output, err := g.removeWake(A{"thread": grammar.Int64(88), "n": grammar.Int64(3)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if (*seenSet)[0].method != "DELETE" || (*seenSet)[0].path != "/v2/threads/88/reveils/3" {
+	if (*seenSet)[0].method != "DELETE" || (*seenSet)[0].path != "/api/v3/threads/88/wakeups/3" {
 		t.Errorf("appel : %+v", (*seenSet)[0])
 	}
 	if output.Text != "ok wake-up 3 of thread 88 removed" {

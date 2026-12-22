@@ -413,7 +413,6 @@ test('drawReviewBar wires the main button, live pending count, and secondary men
       remarques: [],
       mode: 'bureau',
       passeChoix: 2,
-      passeNotes: 0,
       selectedRound: null,
       latestRound: 1,
       allRounds: [],

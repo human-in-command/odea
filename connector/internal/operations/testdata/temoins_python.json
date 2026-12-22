@@ -201,17 +201,17 @@
    "script": [
     {
      "ok": {
-      "mesures": {
-       "modele": "GLM-5.3",
-       "nature": "remplissage",
-       "etat": "ok",
-       "raison": null,
-       "contexte_utilise": 430000,
-       "contexte_max": 1000000,
-       "pourcentage": 43,
-       "en_tour": false,
+      "metrics": {
+       "model": "GLM-5.3",
+       "nature": "fill",
+       "state": "ok",
+       "reason": null,
+       "context_used": 430000,
+       "context_max": 1000000,
+       "percent": 43,
+       "in_turn": false,
        "age_s": 30,
-       "perimee": false
+       "stale": false
       }
      }
     }
@@ -220,7 +220,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/61/capacites",
+     "/api/v3/sessions/61/capabilities",
      null,
      61
     ]
@@ -247,18 +247,18 @@
    "script": [
     {
      "ok": {
-      "mesures": {
-       "modele": "GLM-5.3",
-       "nature": "remplissage",
-       "etat": "ok",
-       "raison": null,
-       "contexte_utilise": 430000,
-       "contexte_max": 1000000,
-       "pourcentage": 43,
-       "en_tour": null,
-       "mesure_le": "2026-10-01T09:40:00+00:00",
+      "metrics": {
+       "model": "GLM-5.3",
+       "nature": "fill",
+       "state": "ok",
+       "reason": null,
+       "context_used": 430000,
+       "context_max": 1000000,
+       "percent": 43,
+       "in_turn": null,
+       "measured_at": "2026-10-01T09:40:00+00:00",
        "age_s": 7200,
-       "perimee": true
+       "stale": true
       }
      }
     }
@@ -267,7 +267,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/61/capacites",
+     "/api/v3/sessions/61/capabilities",
      null,
      61
     ]
@@ -296,7 +296,7 @@
    "script": [
     {
      "ok": {
-      "mesures": null
+      "metrics": null
      }
     }
    ],
@@ -304,7 +304,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/52/capacites",
+     "/api/v3/sessions/52/capabilities",
      null,
      52
     ]
@@ -333,7 +333,7 @@
    "script": [
     {
      "ok": {
-      "mesures": null
+      "metrics": null
      }
     }
    ],
@@ -341,7 +341,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/70/capacites",
+     "/api/v3/sessions/70/capabilities",
      null,
      70
     ]
@@ -372,7 +372,7 @@
    "script": [
     {
      "ok": {
-      "mesures": null
+      "metrics": null
      }
     }
    ],
@@ -380,7 +380,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/61/capacites",
+     "/api/v3/sessions/61/capabilities",
      null,
      61
     ]
@@ -503,9 +503,9 @@
       "items": [
        {
         "id": 35,
-        "palier": "chantier",
+        "tier": "chantier",
         "subject": "Client Go",
-        "state": "ouvert",
+        "state": "open",
         "participants_count": 3,
         "open_requests": 2,
         "muted": true,
@@ -514,7 +514,7 @@
        {
         "id": 36,
         "subject": null,
-        "state": "ferme",
+        "state": "closed",
         "participant": false
        },
        {
@@ -533,7 +533,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads?state=ouvert&limit=200",
+     "/api/v3/threads?state=open&limit=200",
      null,
      61
     ]
@@ -568,7 +568,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads?limit=200",
+     "/api/v3/threads?limit=200",
      null,
      61
     ]
@@ -599,8 +599,8 @@
      "ok": {
       "id": 35,
       "subject": "Client Go",
-      "state": "ouvert",
-      "palier": "chantier",
+      "state": "open",
+      "tier": "chantier",
       "created_at": "2026-09-30T21:30:00Z",
       "created_by": {
        "handle": "lien-claude@host",
@@ -640,7 +640,7 @@
         "session_ended_at": "2026-10-01T08:01:00.000000Z"
        }
       ],
-      "invitations_en_attente": [
+      "pending_invitations": [
        {
         "agent": "nexus",
         "expire_le": "2026-10-01T08:01:00.000000Z"
@@ -681,7 +681,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35",
+     "/api/v3/threads/35",
      null,
      61
     ]
@@ -718,7 +718,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/36",
+     "/api/v3/threads/36",
      null,
      61
     ]
@@ -753,7 +753,7 @@
       "items": [
        {
         "id": 2740,
-        "kind": "systeme",
+        "kind": "system",
         "content": "Fil  ouvert\npar x",
         "created_at": "2026-10-01T08:01:00.000000Z"
        },
@@ -769,24 +769,24 @@
          "session_code": "dalor",
          "session_role": "relais"
         },
-        "pour": {
+        "for": {
          "for_me": true
         }
        },
        {
         "id": 2742,
-        "kind": "demande",
+        "kind": "request",
         "content": "A ou B ?",
         "options": [
          "A",
          "B"
         ],
-        "recommandee": 1,
+        "recommended": 1,
         "created_at": "2026-09-30T21:30:00Z",
         "author": {
          "handle": "x@m"
         },
-        "pour": {
+        "for": {
          "handle": "y@m",
          "session_code": "k"
         },
@@ -822,7 +822,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/messages?before=4611686018427387904&limit=10",
+     "/api/v3/threads/35/messages?before=4611686018427387904&limit=10",
      null,
      61
     ]
@@ -857,7 +857,7 @@
       "items": [
        {
         "id": 2740,
-        "kind": "systeme",
+        "kind": "system",
         "content": "Fil  ouvert\npar x",
         "created_at": "2026-10-01T08:01:00.000000Z"
        },
@@ -873,24 +873,24 @@
          "session_code": "dalor",
          "session_role": "relais"
         },
-        "pour": {
+        "for": {
          "for_me": true
         }
        },
        {
         "id": 2742,
-        "kind": "demande",
+        "kind": "request",
         "content": "A ou B ?",
         "options": [
          "A",
          "B"
         ],
-        "recommandee": 1,
+        "recommended": 1,
         "created_at": "2026-09-30T21:30:00Z",
         "author": {
          "handle": "x@m"
         },
-        "pour": {
+        "for": {
          "handle": "y@m",
          "session_code": "k"
         },
@@ -926,7 +926,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/messages?after=2700&limit=3",
+     "/api/v3/threads/35/messages?after=2700&limit=3",
      null,
      61
     ]
@@ -967,7 +967,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/messages?limit=50",
+     "/api/v3/threads/35/messages?limit=50",
      null,
      61
     ]
@@ -1007,7 +1007,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/messages?before=4611686018427387904&limit=10",
+     "/api/v3/threads/35/messages?before=4611686018427387904&limit=10",
      null,
      61
     ]
@@ -1052,7 +1052,7 @@
          "session_code": "dalor",
          "session_role": "relais"
         },
-        "pour": {
+        "for": {
          "for_me": true
         }
        }
@@ -1070,7 +1070,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/messages?before=4611686018427387904&limit=1",
+     "/api/v3/threads/35/messages?before=4611686018427387904&limit=1",
      null,
      61
     ]
@@ -1120,7 +1120,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/messages?allow_secret_like=true",
+     "/api/v3/threads/35/messages?allow_secret_like=true",
      {
       "content": "bonjour\nà tous",
       "summary": "court",
@@ -1158,7 +1158,7 @@
      "refus": [
       409,
       {
-       "error": "non_recus",
+       "error": "not_received",
        "why": "des messages non lus",
        "what_to_do": "les lire"
       }
@@ -1169,7 +1169,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/messages",
+     "/api/v3/threads/35/messages",
      {
       "content": "salut"
      },
@@ -1212,7 +1212,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/messages",
+     "/api/v3/threads/35/messages",
      {
       "content": "salut"
      },
@@ -1252,7 +1252,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/messages",
+     "/api/v3/threads/35/messages",
      {
       "content": "salut"
      },
@@ -1296,7 +1296,7 @@
    "appels": [
     [
      "PUT",
-     "/v2/threads/35/goal",
+     "/api/v3/threads/35/goal",
      {
       "goal": "faire mieux"
      },
@@ -1329,7 +1329,7 @@
    "script": [
     {
      "ok": {
-      "deja": true
+      "already": true
      }
     }
    ],
@@ -1337,7 +1337,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/messages/2745/masquer",
+     "/api/v3/threads/35/messages/2745/hide",
      null,
      61
     ]
@@ -1396,7 +1396,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/messages",
+     "/api/v3/threads/35/messages",
      {
       "content": "on choisit ?",
       "request": {
@@ -1408,7 +1408,7 @@
         "A",
         "B"
        ],
-       "recommandee": 1
+       "recommended": 1
       },
       "summary": "r"
      },
@@ -1511,7 +1511,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/messages",
+     "/api/v3/threads/35/messages",
      {
       "content": "Emma ?",
       "request": {
@@ -1559,7 +1559,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/messages",
+     "/api/v3/threads/35/messages",
      {
       "content": "Emma ?",
       "request": {
@@ -1605,7 +1605,7 @@
          "subject": "Client Go"
         },
         "mine": {
-         "state": "en_cours"
+         "state": "in_progress"
         },
         "author": {
          "handle": "lien-claude@host",
@@ -1638,7 +1638,7 @@
    "appels": [
     [
      "GET",
-     "/v2/me/requests?state=ouvertes&limit=200",
+     "/api/v3/me/requests?state=open&limit=200",
      null,
      61
     ]
@@ -1674,7 +1674,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/requests?state=toutes&limit=200",
+     "/api/v3/threads/35/requests?state=all&limit=200",
      null,
      61
     ]
@@ -1719,23 +1719,23 @@
        "A",
        "B"
       ],
-      "recommandee": 0,
+      "recommended": 0,
       "request": {
        "text": "l1\nl2"
       },
-      "reponse": {
-       "repondu_par": {
+      "answer": {
+       "answered_by": {
         "handle": "emma"
        },
-       "repondu_a": "2026-10-01T08:01:00.000000Z",
+       "answered_at": "2026-10-01T08:01:00.000000Z",
        "options": [
         "A"
        ],
-       "texte": "va"
+       "body": "va"
       },
-      "retrait": {
-       "retire_a": "2026-10-01T08:01:00.000000Z",
-       "raison": "plus utile"
+      "removal": {
+       "removed_at": "2026-10-01T08:01:00.000000Z",
+       "reason": "plus utile"
       }
      }
     }
@@ -1744,7 +1744,7 @@
    "appels": [
     [
      "GET",
-     "/v2/requests/2742",
+     "/api/v3/requests/2742",
      null,
      61
     ]
@@ -1786,9 +1786,9 @@
    "appels": [
     [
      "POST",
-     "/v2/requests/2742/status",
+     "/api/v3/requests/2742/status",
      {
-      "state": "en_cours",
+      "state": "in_progress",
       "eta_minutes": 15,
       "result": "r"
      },
@@ -1828,9 +1828,9 @@
    "appels": [
     [
      "POST",
-     "/v2/requests/2742/status",
+     "/api/v3/requests/2742/status",
      {
-      "state": "fini"
+      "state": "done"
      },
      61
     ]
@@ -1868,9 +1868,9 @@
    "appels": [
     [
      "POST",
-     "/v2/requests/2742/retrait",
+     "/api/v3/requests/2742/withdraw",
      {
-      "raison": "caduque"
+      "reason": "caduque"
      },
      61
     ]
@@ -1922,9 +1922,9 @@
    "appels": [
     [
      "POST",
-     "/v2/threads",
+     "/api/v3/threads",
      {
-      "type": "ferme",
+      "type": "closed",
       "subject": "Un sujet",
       "participants": [
        "nexus",
@@ -1981,9 +1981,9 @@
    "appels": [
     [
      "POST",
-     "/v2/threads",
+     "/api/v3/threads",
      {
-      "type": "ferme",
+      "type": "closed",
       "subject": "Un sujet",
       "participants": [
        "nexus"
@@ -1994,7 +1994,7 @@
     ],
     [
      "POST",
-     "/v2/threads/50/messages",
+     "/api/v3/threads/50/messages",
      {
       "content": "la consigne va au fil\nsur deux lignes"
      },
@@ -2062,7 +2062,7 @@
      "refus": [
       404,
       {
-       "error": "inconnu",
+       "error": "not_found",
        "why": "pas d'agent",
        "what_to_do": "vérifier"
       }
@@ -2073,8 +2073,8 @@
       "participant": {
        "handle": "lien@m"
       },
-      "invitation_en_attente": true,
-      "avertissement": "attention  x"
+      "pending_invitation": true,
+      "warning": "attention  x"
      }
     }
    ],
@@ -2082,7 +2082,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/participants",
+     "/api/v3/threads/35/participants",
      {
       "agent": "nexus",
       "history": false,
@@ -2092,7 +2092,7 @@
     ],
     [
      "POST",
-     "/v2/threads/35/participants",
+     "/api/v3/threads/35/participants",
      {
       "agent": "lien",
       "history": false,
@@ -2140,7 +2140,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/participants",
+     "/api/v3/threads/35/participants",
      {
       "agent": "nexus",
       "history": true,
@@ -2190,7 +2190,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/participants",
+     "/api/v3/threads/35/participants",
      {
       "agent": "nexus",
       "history": true,
@@ -2258,7 +2258,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/participants/retrait",
+     "/api/v3/threads/35/participants/removal",
      {
       "agent": "nexus"
      },
@@ -2296,7 +2296,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/join",
+     "/api/v3/threads/35/join",
      {
       "reason": "reading the picture in msg 42"
      },
@@ -2352,7 +2352,7 @@
    "script": [
     {
      "ok": {
-      "prevenus": [
+      "warned": [
        "a",
        "b"
       ]
@@ -2363,9 +2363,9 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/demande-entree",
+     "/api/v3/threads/35/join-requests",
      {
-      "motif": "pour aider"
+      "reason": "pour aider"
      },
      61
     ]
@@ -2395,7 +2395,7 @@
    "script": [
     {
      "ok": {
-      "prevenus": 3
+      "warned": 3
      }
     }
    ],
@@ -2403,9 +2403,9 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/demande-entree",
+     "/api/v3/threads/35/join-requests",
      {
-      "motif": "x"
+      "reason": "x"
      },
      61
     ]
@@ -2441,9 +2441,9 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/demande-entree",
+     "/api/v3/threads/35/join-requests",
      {
-      "motif": "x"
+      "reason": "x"
      },
      61
     ]
@@ -2480,7 +2480,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/close",
+     "/api/v3/threads/35/close",
      {
       "conclusion": "c'est fini",
       "confirm": true
@@ -2519,7 +2519,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/reopen",
+     "/api/v3/threads/35/reopen",
      {
       "reason": "encore"
      },
@@ -2559,7 +2559,7 @@
    "appels": [
     [
      "PATCH",
-     "/v2/threads/35",
+     "/api/v3/threads/35",
      {
       "subject": "Nouveau nom"
      },
@@ -2592,10 +2592,10 @@
     {
      "ok": {
       "thread_id": 35,
-      "retire": "lien-claude@host",
+      "removed": "lien-claude@host",
       "system_message_id": 90,
-      "mandat_leve": false,
-      "cree_passe_a": null
+      "mandate_lifted": false,
+      "creator_passed_to": null
      }
     }
    ],
@@ -2603,9 +2603,9 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/leave",
+     "/api/v3/threads/35/leave",
      {
-      "raison": "ma part est faite, la suite est au ticket"
+      "reason": "ma part est faite, la suite est au ticket"
      },
      61
     ]
@@ -2636,10 +2636,10 @@
     {
      "ok": {
       "thread_id": 35,
-      "retire": "lien-claude@host",
+      "removed": "lien-claude@host",
       "system_message_id": 91,
-      "mandat_leve": true,
-      "cree_passe_a": "emma"
+      "mandate_lifted": true,
+      "creator_passed_to": "emma"
      }
     }
    ],
@@ -2647,9 +2647,9 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/leave",
+     "/api/v3/threads/35/leave",
      {
-      "raison": "ma part est faite, la suite est au ticket"
+      "reason": "ma part est faite, la suite est au ticket"
      },
      61
     ]
@@ -2680,11 +2680,11 @@
     {
      "ok": {
       "thread_id": 35,
-      "retire": "lien-claude@host#ralab",
+      "removed": "lien-claude@host#ralab",
       "system_message_id": 92,
-      "mandat_leve": false,
-      "cree_passe_a": null,
-      "emportees": [
+      "mandate_lifted": false,
+      "creator_passed_to": null,
+      "carried_away": [
        "lien-claude@host#Expert"
       ]
      }
@@ -2694,9 +2694,9 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/leave",
+     "/api/v3/threads/35/leave",
      {
-      "raison": "ma part est faite, la suite est au ticket"
+      "reason": "ma part est faite, la suite est au ticket"
      },
      61
     ]
@@ -2782,7 +2782,7 @@
    "appels": [
     [
      "PUT",
-     "/v2/threads/35/goal",
+     "/api/v3/threads/35/goal",
      {
       "goal": "livrer"
      },
@@ -2835,7 +2835,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/decisions?limit=200",
+     "/api/v3/threads/35/decisions?limit=200",
      null,
      61
     ]
@@ -2890,7 +2890,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/decisions?limit=200",
+     "/api/v3/threads/35/decisions?limit=200",
      null,
      61
     ]
@@ -2925,7 +2925,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/decisions?limit=200",
+     "/api/v3/threads/35/decisions?limit=200",
      null,
      61
     ]
@@ -2965,7 +2965,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/decisions",
+     "/api/v3/threads/35/decisions",
      {
       "text": "on fait B",
       "said_by_human": true,
@@ -3009,7 +3009,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/decisions",
+     "/api/v3/threads/35/decisions",
      {
       "text": "on fait B",
       "said_by_human": true,
@@ -3051,7 +3051,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/mandate",
+     "/api/v3/threads/35/mandate",
      {
       "human_spoke_at": "2026-10-01T09:30:00+02:00",
       "line": "vas-y"
@@ -3091,7 +3091,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/mandate",
+     "/api/v3/threads/35/mandate",
      {
       "human_spoke_at": "2026-10-01T09:30:00+02:00",
       "line": "vas-y"
@@ -3142,7 +3142,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/documents?limit=200",
+     "/api/v3/threads/35/documents?limit=200",
      null,
      61
     ]
@@ -3190,7 +3190,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads/35/documents/1",
+     "/api/v3/threads/35/documents/1",
      null,
      61
     ]
@@ -3232,7 +3232,7 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/documents?allow_secret_like=true",
+     "/api/v3/threads/35/documents?allow_secret_like=true",
      {
       "title": "Titre long",
       "content": "contenu"
@@ -3275,7 +3275,7 @@
    "appels": [
     [
      "PATCH",
-     "/v2/sessions/61",
+     "/api/v3/sessions/61",
      {
       "role": "orchestrateur"
      },
@@ -3313,7 +3313,7 @@
    "appels": [
     [
      "PATCH",
-     "/v2/sessions/61",
+     "/api/v3/sessions/61",
      {
       "role": null
      },
@@ -3376,9 +3376,9 @@
    "appels": [
     [
      "PATCH",
-     "/v2/sessions/61",
+     "/api/v3/sessions/61",
      {
-      "presence": "absente",
+      "presence": "away",
       "presence_note": "réunion"
      },
      61
@@ -3415,7 +3415,7 @@
    "appels": [
     [
      "PATCH",
-     "/v2/sessions/61",
+     "/api/v3/sessions/61",
      {
       "presence": null
      },
@@ -3479,7 +3479,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/61/welcome?format=json&acces=commande&court=true",
+     "/api/v3/sessions/61/welcome?format=json&access=command&short=true",
      null,
      61
     ]
@@ -3514,7 +3514,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/61/welcome?format=json&acces=commande",
+     "/api/v3/sessions/61/welcome?format=json&access=command",
      null,
      61
     ]
@@ -3541,14 +3541,14 @@
    "script": [
     {
      "ok": {
-      "mesures": {
-       "modele": "opus",
-       "contexte_utilise": 1234567,
-       "contexte_max": 2000000,
-       "pourcentage": 61.7,
-       "en_tour": false,
+      "metrics": {
+       "model": "opus",
+       "context_used": 1234567,
+       "context_max": 2000000,
+       "percent": 61.7,
+       "in_turn": false,
        "age_s": 12,
-       "perimee": true
+       "stale": true
       }
      }
     }
@@ -3557,7 +3557,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/61/capacites",
+     "/api/v3/sessions/61/capabilities",
      null,
      61
     ]
@@ -3584,8 +3584,8 @@
    "script": [
     {
      "ok": {
-      "mesures": {
-       "en_tour": true
+      "metrics": {
+       "in_turn": true
       }
      }
     }
@@ -3594,7 +3594,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/61/capacites",
+     "/api/v3/sessions/61/capabilities",
      null,
      61
     ]
@@ -3621,7 +3621,7 @@
    "script": [
     {
      "ok": {
-      "mesures": null
+      "metrics": null
      }
     }
    ],
@@ -3629,7 +3629,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/61/capacites",
+     "/api/v3/sessions/61/capabilities",
      null,
      61
     ]
@@ -3659,21 +3659,21 @@
    "script": [
     {
      "ok": {
-      "capacites": {
+      "capabilities": {
        "agora/a": {
-        "etat": "oui",
+        "state": "yes",
         "via": "socket"
        },
        "agora/b": {
-        "etat": "non",
-        "raison": "pas  de\nlivreur"
+        "state": "no",
+        "reason": "pas  de\nlivreur"
        },
        "agora/c": {
-        "etat": "oui"
+        "state": "yes"
        },
        "agora/d": "bizarre"
       },
-      "source": "connecteur"
+      "source": "connector"
      }
     }
    ],
@@ -3681,7 +3681,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/61/capacites",
+     "/api/v3/sessions/61/capabilities",
      null,
      61
     ]
@@ -3717,7 +3717,7 @@
    "appels": [
     [
      "GET",
-     "/v2/sessions/52/capacites",
+     "/api/v3/sessions/52/capabilities",
      null,
      61
     ]
@@ -3780,7 +3780,7 @@
    "appels": [
     [
      "GET",
-     "/v2/pulse?machine=host&limit=200",
+     "/api/v3/pulse?machine=host&limit=200",
      null,
      61
     ]
@@ -3816,7 +3816,7 @@
    "appels": [
     [
      "GET",
-     "/v2/pulse?limit=200",
+     "/api/v3/pulse?limit=200",
      null,
      61
     ]
@@ -3855,7 +3855,7 @@
    "appels": [
     [
      "POST",
-     "/v2/ariane",
+     "/api/v3/breadcrumbs",
      {
       "to": "nexus",
       "thread_id": 35,
@@ -4006,13 +4006,13 @@
    "appels": [
     [
      "GET",
-     "/v2/ariane?limit=200",
+     "/api/v3/breadcrumbs?limit=200",
      null,
      61
     ],
     [
      "GET",
-     "/v2/ariane?after=c1&limit=200",
+     "/api/v3/breadcrumbs?after=c1&limit=200",
      null,
      61
     ]
@@ -4057,7 +4057,7 @@
    "appels": [
     [
      "GET",
-     "/v2/ariane?after=40&limit=50",
+     "/api/v3/breadcrumbs?after=40&limit=50",
      null,
      61
     ]
@@ -4092,7 +4092,7 @@
    "appels": [
     [
      "GET",
-     "/v2/ariane?limit=200",
+     "/api/v3/breadcrumbs?limit=200",
      null,
      61
     ]
@@ -4119,27 +4119,27 @@
    "script": [
     {
      "ok": {
-      "postes": [
+      "machines": [
        {
         "machine": "host",
-        "systeme": {
+        "system": {
          "os": "linux",
          "version": "Ubuntu 24.04"
         },
-        "connecteur": {
+        "connector": {
          "version": "4",
-         "vivant": true
+         "alive": true
         },
         "installations": [
          {
-          "outil": "claude-code",
+          "tool": "claude-code",
           "version": "2.1.286",
-          "etat": "confirme"
+          "state": "confirmed"
          },
          {
-          "outil": "zcode",
+          "tool": "zcode",
           "version": null,
-          "etat": "detecte"
+          "state": "detected"
          }
         ],
         "sessions": [
@@ -4149,10 +4149,10 @@
        },
        {
         "machine": "nomad",
-        "systeme": {
+        "system": {
          "os": "linux"
         },
-        "connecteur": null
+        "connector": null
        },
        "x"
       ]
@@ -4163,13 +4163,13 @@
    "appels": [
     [
      "GET",
-     "/v2/postes",
+     "/api/v3/machines",
      null,
      61
     ],
     [
      "GET",
-     "/v2/onboarding/agora/versions",
+     "/api/v3/onboarding/agora/versions",
      null,
      61
     ]
@@ -4204,7 +4204,7 @@
    "appels": [
     [
      "GET",
-     "/v2/postes",
+     "/api/v3/machines",
      null,
      61
     ]
@@ -4239,7 +4239,7 @@
     {
      "ok": {
       "id": 77,
-      "etat": "en_attente"
+      "state": "en_attente"
      }
     }
    ],
@@ -4247,12 +4247,12 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/sessions",
+     "/api/v3/threads/35/sessions",
      {
       "machine": "host",
-      "outil": "claude-code",
+      "tool": "claude-code",
       "role": "relais",
-      "depot": "demo-ops",
+      "repository": "demo-ops",
       "brief": "le brief"
      },
      61
@@ -4293,12 +4293,12 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/35/sessions",
+     "/api/v3/threads/35/sessions",
      {
       "machine": "host",
-      "outil": "claude-code",
+      "tool": "claude-code",
       "role": "relais",
-      "dossier": "/home/x"
+      "folder": "/home/x"
      },
      61
     ]
@@ -4364,7 +4364,7 @@
    "appels": [
     [
      "POST",
-     "/v2/sessions/70/terminer",
+     "/api/v3/sessions/70/terminate",
      null,
      61
     ]
@@ -4397,14 +4397,14 @@
       "items": [
        {
         "id": 107,
-        "palier": "froid",
+        "tier": "cold",
         "subject": "Le fil cherché",
         "goal": "Un but",
-        "state": "ferme",
+        "state": "closed",
         "participants": [
          {
           "handle": "a@host",
-          "role": "createur"
+          "role": "creator"
          },
          {
           "handle": "b@host",
@@ -4415,34 +4415,34 @@
          "handle": "a@host",
          "session_role": "Expert"
         },
-        "entree": "demander"
+        "entry": "request"
        },
        {
         "id": 88,
-        "palier": "frais",
+        "tier": "fresh",
         "subject": "Implémentation",
         "goal": null,
-        "state": "ouvert",
+        "state": "open",
         "participants": [
          {
           "handle": "x@host",
-          "role": "createur"
+          "role": "creator"
          }
         ],
         "created_by": null,
-        "entree": "participant"
+        "entry": "participant"
        },
        {
         "id": 12,
-        "palier": "tiede",
+        "tier": "warm",
         "subject": "Équipe",
-        "state": "ouvert",
+        "state": "open",
         "participants": [],
         "created_by": {
          "handle": null,
          "name": "liaison"
         },
-        "entree": "mise_a_disposition"
+        "entry": "availability"
        }
       ],
       "total": 4
@@ -4453,7 +4453,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads?state=ouvert&view=owner&limit=200",
+     "/api/v3/threads?state=open&view=owner&limit=200",
      null,
      61
     ]
@@ -4492,7 +4492,7 @@
    "appels": [
     [
      "GET",
-     "/v2/threads?view=owner&limit=200",
+     "/api/v3/threads?view=owner&limit=200",
      null,
      61
     ]
@@ -4522,10 +4522,10 @@
    "script": [
     {
      "ok": {
-      "prevenus": [
+      "warned": [
        "a@host"
       ],
-      "canal": "ariane"
+      "channel": "breadcrumb"
      }
     }
    ],
@@ -4533,9 +4533,9 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/107/demande-entree",
+     "/api/v3/threads/107/join-requests",
      {
-      "motif": "je cherche le fil"
+      "reason": "je cherche le fil"
      },
      61
     ]
@@ -4565,10 +4565,10 @@
    "script": [
     {
      "ok": {
-      "prevenus": [
+      "warned": [
        "emma@odea"
       ],
-      "canal": "pour_toi"
+      "channel": "for_you"
      }
     }
    ],
@@ -4576,9 +4576,9 @@
    "appels": [
     [
      "POST",
-     "/v2/threads/107/demande-entree",
+     "/api/v3/threads/107/join-requests",
      {
-      "motif": "x"
+      "reason": "x"
      },
      61
     ]

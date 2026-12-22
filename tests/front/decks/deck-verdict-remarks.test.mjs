@@ -3,7 +3,7 @@
 // - Block draft store survives verdict updates and re-reads
 // - Inline card and modal textareas flush live drafts via syncLiveDrafts() on draw() and decide()
 // - decide() merges partial block responses via mergeBlockUpdate(), and sendRemark() in
-//   decks-margin.js and decks-screen-remarks.js preserves remarks via mergeBlockRemark()
+//   decks-remark-send.js and decks-screen-remarks.js preserves remarks via mergeBlockRemark()
 //
 // COMMAND (from the repository root):
 //   LANG=en_US.UTF-8 node --test tests/front/decks/deck-verdict-remarks.test.mjs
@@ -495,7 +495,6 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       sig: '',
       depuisRetour: false,
       modalBloc: null,
-      remarqueIdInitial: null,
       passeChoix: 0,
     };
 
@@ -507,7 +506,6 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
 
     cardApi = createDeckCard({
       sectionBody: () => globalThis.document.createElement('div'),
-      reading: () => false,
       renderedText: (_id, txt, cssClass) => globalThis.document.createElement('div', { className: cssClass }),
       tid: 9,
       state,
@@ -582,7 +580,6 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       signalDoc: () => {},
       drawActions: () => {},
       drawReviewBar: () => {},
-      reading: () => false,
       grid: () => false,
       visible: () => ({ cartes: state.blocs, sections: [] }),
       drawBack: () => {},
@@ -632,7 +629,6 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       signal,
       setCurrent: (id) => { state.courant = id; },
       panelOf: (id) => id,
-      reading: () => false,
       light: () => {},
       local: { threadState: 'open' },
       draw: (...a) => drawApi.draw(...a),
@@ -690,7 +686,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
   }
 });
 
-test('sendRemark in decks-margin and decks-screen-remarks preserves prior remarks via mergeBlockRemark', async () => {
+test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior remarks via mergeBlockRemark', async () => {
   const existingRemark = { id: 101, body: 'Initial note', author: { handle: 'h@o', agent_type: 'human' } };
   let nextRemarkId = 200;
   const restore = installFakeDom(async () => {
@@ -711,7 +707,7 @@ test('sendRemark in decks-margin and decks-screen-remarks preserves prior remark
   });
 
   try {
-    const { mountMargin } = await import('../../../web/js/decks/decks-margin.js');
+    const { createRemarkSend } = await import('../../../web/js/decks/decks-remark-send.js');
     const { createDeckRemarks } = await import('../../../web/js/decks/decks-screen-remarks.js');
     setAppLanguage('en');
 
@@ -727,41 +723,21 @@ test('sendRemark in decks-margin and decks-screen-remarks preserves prior remark
       sigRem: '',
       sigCompo: '',
       nListe: 0,
-      passeNotes: 0,
       demonte: false,
     };
     const block = (id) => state.blocs.find((b) => b.id === id) || null;
 
     // 1. Margin sendRemark preserves existingRemark and appends remark 201.
-    const margin = mountMargin({
-      etat: state,
+    const send = createRemarkSend({
+      state,
       tid: 9,
       docId: 7,
-      hote: globalThis.document.createElement('div'),
-      centre: globalThis.document.createElement('main'),
-      colTexte: globalThis.document.createElement('div'),
-      lu: globalThis.document.createElement('div'),
-      margeTete: globalThis.document.createElement('div'),
-      margeCartes: globalThis.document.createElement('div'),
-      ic: () => globalThis.document.createElement('span'),
-      abreger: (s) => s,
-      nomCourt: () => 'Block',
-      bloc: block,
-      lecture: () => false,
-      mots: () => ({ ce: 'this', le: 'the' }),
-      peutEcrire: () => true,
-      visibles: () => ({ cartes: state.blocs, sections: [] }),
-      zoneLecture: () => globalThis.document.createElement('div'),
-      lire: () => {},
-      dessiner: () => {},
-      dessinerRemarques: () => {},
-      dialogueAgent: () => {},
-      dialogueHistorique: () => {},
-      fermerSaisie: () => {},
-      ouvrirVue: () => {},
+      block,
+      read: () => {},
+      words: () => ({ ce: 'this', le: 'the' }),
     });
 
-    await margin.envoyerRemarque(42, null, 'Margin note');
+    await send.envoyerRemarque(42, null, 'Margin note');
     assert.deepEqual(state.blocs[0].remarks.map((r) => r.id), [101, 201]);
     assert.deepEqual(state.blocs[0].open_proposals, [3]);
 
@@ -779,7 +755,6 @@ test('sendRemark in decks-margin and decks-screen-remarks preserves prior remark
       headRem,
       listRem,
       composition,
-      reading: () => false,
       footerMargin: globalThis.document.createElement('div'),
       right,
       block,
@@ -798,7 +773,7 @@ test('sendRemark in decks-margin and decks-screen-remarks preserves prior remark
       tid: 9,
       viewRemarkSent: () => {},
       read: () => {},
-      sendRemark: margin.envoyerRemarque,
+      sendRemark: send.envoyerRemarque,
       showRefusal: () => {},
     });
 

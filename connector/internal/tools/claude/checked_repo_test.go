@@ -2,6 +2,7 @@ package claude
 
 import (
 	"errors"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,7 +18,7 @@ import (
 // ~/.claude.json is not touched, no claude starts.
 func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
 	d := t.TempDir()
-	t.Setenv("HOME", d)
+	testhome.Set(t, d)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	f := filepath.Join(d, ".claude.json")
 	before := "{\n  \"projects\": {}\n}"
@@ -91,7 +92,7 @@ func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
 // file (only re-read for the initial state: ClaudeTrust).
 func TestApprovalJudgeFollowsCheckbox(t *testing.T) {
 	d := t.TempDir()
-	t.Setenv("HOME", d)
+	testhome.Set(t, d)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	f := filepath.Join(d, ".claude.json")
 	if err := os.WriteFile(f, []byte(`{"projects": {"/h/a": {"hasTrustDialogAccepted": true}}}`), 0o600); err != nil {

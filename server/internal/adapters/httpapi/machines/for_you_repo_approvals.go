@@ -2,7 +2,6 @@ package machines
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -90,18 +89,6 @@ func refusalDetailString(ref *domain.Refusal, key string) string {
 		return ""
 	}
 	return strings.TrimSpace(v)
-}
-
-// repoApprovalRequestedEvent is published on repository.approval_requested when
-// a launch refusal records an unapproved repository. All fields are always
-// present.
-type repoApprovalRequestedEvent struct {
-	Key         string `json:"key"`
-	Machine     string `json:"machine"`
-	Name        string `json:"name"`
-	Path        string `json:"path"`
-	RequestedAt string `json:"requested_at"`
-	Tool        string `json:"tool"`
 }
 
 // ForYouUnapprovedRepoJSON is one unapproved repository card in For You.
@@ -192,21 +179,17 @@ func (h *Handler) recordAndPublishRepoApprovalRequested(
 
 	// Wake the owner's UI SSE stream so the approval card appears immediately.
 	if h.deps.EventBus != nil {
-		payload, _ := json.Marshal(repoApprovalRequestedEvent{
+		ch := httpx.UIUserEventChannel(ownerUserID)
+		// The payload holds strings only: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LiveRepositoryApprovalRequested{
 			Machine:     machineName,
 			Key:         key,
 			Path:        rawPath,
 			Name:        name,
 			Tool:        tool,
 			RequestedAt: requestedAt.Format(time.RFC3339Nano),
-		})
-		ch := httpx.UIUserEventChannel(ownerUserID)
-		_ = h.deps.EventBus.Publish(ctx, ch, ports.Event{
-			Type:       "repository.approval_requested",
-			Channel:    ch,
-			Payload:    payload,
-			OccurredAt: requestedAt,
-		})
+		}, ch, requestedAt)
+		_ = h.deps.EventBus.Publish(ctx, ch, ev)
 	}
 }
 

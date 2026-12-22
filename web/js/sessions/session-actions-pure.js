@@ -101,7 +101,7 @@ import { isHibernatedSession } from './warm-hibernate-pure.js';
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { handoffNoteItem, handoffItem } from './handoff-pure.js';
-import { FAMILLES as FAMILIES, OUTILS as TOOLS } from '../core/outils.js';
+import { FAMILIES, TOOLS } from '../core/tools.js';
 
 const HUMAN = 'human';
 
@@ -202,7 +202,7 @@ function item(label, action, help, cause, extra) {
 
 // The family of a tool (an unknown tool is its own family), to say WHY a tool does not
 // change its effort live; families whose effort is set at spawn name their tool
-// (`outil_effort`). Read from the tool sheet (`outils.js`).
+// (`effort_tool`). Read from the tool sheet (`tools.js`).
 
 /**
  * Why `outil` does not change its effort live (the reason of the greyed item): claude and
@@ -211,8 +211,8 @@ function item(label, action, help, cause, extra) {
  */
 /** @param {string|null|undefined} tool @returns {string} */
 export function noHotEffortCause(tool) {
-  const family = (TOOLS[tool] && TOOLS[tool].famille) || tool;
-  const name = FAMILIES[family] && FAMILIES[family].outil_effort;
+  const family = (TOOLS[tool] && TOOLS[tool].family) || tool;
+  const name = FAMILIES[family] && FAMILIES[family].effort_tool;
   return name
     ? tp('gs.effort_at_launch', { outil: name })
     : tp('gs.effort_at_launch_model');

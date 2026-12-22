@@ -263,7 +263,7 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 	r, err := g.Parse(argv)
 	if err != nil {
 		code := usage(err, output)
-		reportUnreadable(m, g, argv)
+		reportUnreadable(m, g, argv, err)
 		return code
 	}
 	if r.Command == "help" {
@@ -301,7 +301,7 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 				dest = errs
 			}
 			code := usage(err, dest)
-			reportUnreadable(m, g, argv)
+			reportUnreadable(m, g, argv, err)
 			return code
 		}
 	}
@@ -315,7 +315,7 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 			_, normalized, err := operations.ResolveOutputSchema(rawSchema, cwd)
 			if err != nil {
 				code := localUsage(err, "spawn", output)
-				reportUnreadable(m, g, argv)
+				reportUnreadable(m, g, argv, err)
 				return code
 			}
 			r.Args.SetString("output_schema", normalized)
@@ -379,11 +379,19 @@ func sessionHints(g *grammar.Grammar) map[string]string {
 }
 
 // reportUnreadable tells the service, for its usage totals, that a command was
-// refused before reaching it: its canonical name alone, never a typed word.
+// refused before reaching it, never with a typed word.
 // Best effort: the answer is already printed, and a silent service costs at
 // most the timeout.
-func reportUnreadable(m contract.Machine, g *grammar.Grammar, argv []string) {
+func reportUnreadable(m contract.Machine, g *grammar.Grammar, argv []string, why error) {
 	defer func() { _ = recover() }()
+	signal := unreadableSignal(g, argv, why)
+	signal.Hints = sessionHints(g)
+	shim.SendSignal(m, operations.UsageSignal, signal, 300*time.Millisecond, false)
+}
+
+// unreadableSignal is what is told of a refused command: its canonical name,
+// the reason of the closed list and the name the grammar declares.
+func unreadableSignal(g *grammar.Grammar, argv []string, why error) usageSignal {
 	name := ""
 	for _, a := range argv {
 		if c := g.Command(a); c != nil {
@@ -394,7 +402,12 @@ func reportUnreadable(m contract.Machine, g *grammar.Grammar, argv []string) {
 			break
 		}
 	}
-	shim.SendSignal(m, operations.UsageSignal, usageSignal{Command: name, Hints: sessionHints(g)}, 300*time.Millisecond, false)
+	signal := usageSignal{Command: name}
+	var bad *grammar.UsageError
+	if errors.As(why, &bad) {
+		signal.Reason, signal.Name = bad.Code, bad.Name
+	}
+	return signal
 }
 
 // countFrench records the French words of a call answered without the service.

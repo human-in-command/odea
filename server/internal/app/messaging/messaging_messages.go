@@ -4,7 +4,6 @@ package messaging
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -110,16 +109,10 @@ func (s *Service) recordListMessagesReceipt(ctx context.Context, actor domain.Ac
 		}
 	}
 	if s.bus != nil {
-		raw, _ := json.Marshal(map[string]any{
-			"thread_id":     thread.ID,
-			"session_id":    actor.SessionID,
-			"received_upto": receivedUpto,
-		})
-		ev := ports.Event{
-			Type:       "receipt.updated",
-			Payload:    raw,
-			OccurredAt: now,
-		}
+		// The payload holds integers only: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LiveReceiptUpdated{
+			ThreadID: thread.ID, SessionID: &actor.SessionID, ReceivedUpto: &receivedUpto,
+		}, "", now)
 		if thread.OwnerUserID != nil && *thread.OwnerUserID > 0 {
 			ch := fmt.Sprintf("user_%d", *thread.OwnerUserID)
 			ev.Channel = ch
@@ -286,10 +279,8 @@ func (s *Service) UpdateRequestStatus(ctx context.Context, actor domain.Actor, i
 	if err != nil {
 		return UpdateRequestStatusResult{}, err
 	}
-	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, "request_status_changed", map[string]any{
-		"thread_id":  thread.ID,
-		"request_id": in.MessageID,
-		"state":      updated.State(),
+	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, domain.LiveRequestStatusChanged{
+		ThreadID: thread.ID, RequestID: in.MessageID, State: string(updated.State()),
 	}, now)
 	return UpdateRequestStatusResult{
 		ThreadID:  thread.ID,

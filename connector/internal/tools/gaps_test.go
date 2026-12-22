@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"odea/connector/internal/testhome"
 	"testing"
 	"unicode/utf8"
 
@@ -13,7 +14,7 @@ import (
 // machine's own).
 func all(t *testing.T) []contract.Tool {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_STATE_HOME", "")
 	return All(machine.LocalePath(), &config.MachineConfig{}, nil)

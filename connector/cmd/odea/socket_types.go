@@ -1,6 +1,10 @@
 package main
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"odea/shared/apiv3"
+)
 
 type stopSignalPayload struct {
 	For  string `json:"for"`
@@ -18,6 +22,8 @@ type suspendSignal struct {
 
 type usageSignal struct {
 	Command string            `json:"command"`
+	Reason  apiv3.UsageReason `json:"reason,omitempty"`
+	Name    string            `json:"name,omitempty"`
 	Hints   map[string]string `json:"hints"`
 }
 

@@ -2,7 +2,10 @@ package ports
 
 import (
 	"context"
+	"encoding/json"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // Event represents a single real-time notification broadcast on a channel.
@@ -31,4 +34,14 @@ type Subscription interface {
 type EventBus interface {
 	Publish(ctx context.Context, channel string, event Event) error
 	Subscribe(ctx context.Context, channels ...string) (Subscription, error)
+}
+
+// NewEvent is the bus event of a typed live event: the payload names the type.
+// Channel is empty when the caller sends one event to several channels.
+func NewEvent(live domain.LiveEvent, channel string, at time.Time) (Event, error) {
+	raw, err := json.Marshal(live)
+	if err != nil {
+		return Event{}, err
+	}
+	return Event{Channel: channel, Type: string(live.LiveEventType()), Payload: raw, OccurredAt: at}, nil
 }

@@ -12,7 +12,7 @@ import (
 // `supprimer-depot` and `supprimer` archive and hide.
 
 func TestArchiveFileAttachment(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "nom", "rapport.docx", "deja", false), nil)
+	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "name", "rapport.docx", "already", false), nil)
 	output, err := g.archiveFile(A{"thread": grammar.Int64(88), "kind": grammar.Str("attachment"), "n": grammar.Int64(13)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -20,7 +20,7 @@ func TestArchiveFileAttachment(t *testing.T) {
 	if output.Text != "attachment \"rapport.docx\" archived" {
 		t.Errorf("sortie : %q", output.Text)
 	}
-	if len(*seenSet) != 1 || (*seenSet)[0].method != "POST" || (*seenSet)[0].path != "/v2/threads/88/pieces/13/archiver" {
+	if len(*seenSet) != 1 || (*seenSet)[0].method != "POST" || (*seenSet)[0].path != "/api/v3/threads/88/attachments/13/archive" {
 		t.Fatalf("appels : %+v", *seenSet)
 	}
 	if (*seenSet)[0].body != nil {
@@ -29,12 +29,12 @@ func TestArchiveFileAttachment(t *testing.T) {
 }
 
 func TestRestoreFileAttachmentAlready(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "nom", "rapport.docx", "deja", true), nil)
+	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "name", "rapport.docx", "already", true), nil)
 	output, err := g.restoreFile(A{"thread": grammar.Int64(88), "kind": grammar.Str("attachment"), "n": grammar.Int64(13)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if output.Text != "already restored" || (*seenSet)[0].path != "/v2/threads/88/pieces/13/restaurer" {
+	if output.Text != "already restored" || (*seenSet)[0].path != "/api/v3/threads/88/attachments/13/restore" {
 		t.Errorf("sortie : %q, appels : %+v", output.Text, *seenSet)
 	}
 }
@@ -48,13 +48,13 @@ func TestArchiveFileDocument(t *testing.T) {
 	if output.Text != "\"Compte rendu\" archived" {
 		t.Errorf("sortie : %q", output.Text)
 	}
-	if len(*seenSet) != 2 || (*seenSet)[1].method != "POST" || (*seenSet)[1].path != "/v2/threads/88/documents/41/archiver" {
+	if len(*seenSet) != 2 || (*seenSet)[1].method != "POST" || (*seenSet)[1].path != "/api/v3/threads/88/documents/41/archive" {
 		t.Fatalf("appels : %+v", *seenSet)
 	}
 }
 
 func TestDeleteFileArchived(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "nom", "rapport.docx"), nil)
+	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "name", "rapport.docx"), nil)
 	if _, err := Table["delete-file"](g, A{"thread": grammar.Int64(88), "kind": grammar.Str("attachment"), "n": grammar.Int64(13)}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestDeleteFileArchived(t *testing.T) {
 			t.Fatalf("l'ancien nom n'efface plus : %+v", *seenSet)
 		}
 	}
-	if (*seenSet)[0].path != "/v2/threads/88/pieces/13/archiver" {
+	if (*seenSet)[0].path != "/api/v3/threads/88/attachments/13/archive" {
 		t.Errorf("appels : %+v", *seenSet)
 	}
 }
@@ -77,11 +77,11 @@ func TestArchiveFileServerRefusal(t *testing.T) {
 
 func TestHideAndUnhide(t *testing.T) {
 	for _, c := range []struct{ name, path, text string }{
-		{"masquer", "/v2/threads/88/messages/7741/masquer", "ok #7741 hidden · thread 88"},
-		{"supprimer", "/v2/threads/88/messages/7741/masquer", "ok #7741 hidden · thread 88"},
-		{"demasquer", "/v2/threads/88/messages/7741/demasquer", "ok #7741 unhidden · thread 88"},
+		{"masquer", "/api/v3/threads/88/messages/7741/hide", "ok #7741 hidden · thread 88"},
+		{"supprimer", "/api/v3/threads/88/messages/7741/hide", "ok #7741 hidden · thread 88"},
+		{"demasquer", "/api/v3/threads/88/messages/7741/unhide", "ok #7741 unhidden · thread 88"},
 	} {
-		g, seenSet := fakeOperations(pyjson.O("id", int64(7741), "deja", false), nil)
+		g, seenSet := fakeOperations(pyjson.O("id", int64(7741), "already", false), nil)
 		output, err := Table[grammar.ResolveName(c.name)](g, A{"thread": grammar.Int64(88), "message": grammar.Int64(7741), "reason": grammar.Str("r")}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -93,7 +93,7 @@ func TestHideAndUnhide(t *testing.T) {
 			t.Errorf("%s : appels %+v", c.name, *seenSet)
 		}
 	}
-	g, _ := fakeOperations(pyjson.O("id", int64(7741), "deja", true), nil)
+	g, _ := fakeOperations(pyjson.O("id", int64(7741), "already", true), nil)
 	if output, _ := g.hide(A{"thread": grammar.Int64(88), "message": grammar.Int64(7741)}, nil); output.Text != "ok #7741 hidden (already done) · thread 88" {
 		t.Errorf("déjà : %q", output.Text)
 	}

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"odea/connector/internal/contract"
 )
@@ -32,9 +34,37 @@ func (e *errTurn) Error() string {
 // Judged on the error text (the engine payload, the standard error, the sentinel's
 // messages).
 var noResumeWords = []string{
-	"401", "403", "unauthorized", "forbidden", "invalid api key", "invalid_api_key",
+	"unauthorized", "forbidden", "invalid api key", "invalid_api_key",
 	"authentication unavailable", "key unavailable", "key reader not wired",
 	"unknown model", "model not found", "invalid request",
+}
+
+// noResumeCodes: the HTTP statuses of an access refusal, read in the same text as
+// noResumeWords but only as whole numbers.
+var noResumeCodes = []string{"401", "403"}
+
+// statusCodeIn: code stands in s as a number of its own — the digits of a path, of
+// a name or of a longer number are not a status.
+func statusCodeIn(s, code string) bool {
+	for from := 0; ; {
+		i := strings.Index(s[from:], code)
+		if i < 0 {
+			return false
+		}
+		start := from + i
+		// a dot ends a sentence or joins a name: what lies beyond it decides
+		before, _ := utf8.DecodeLastRuneInString(strings.TrimSuffix(s[:start], "."))
+		after, _ := utf8.DecodeRuneInString(strings.TrimPrefix(s[start+len(code):], "."))
+		if !joins(before) && !joins(after) {
+			return true
+		}
+		from = start + 1
+	}
+}
+
+// joins: r, next to a number, makes it a part of a path, a name or a longer number.
+func joins(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune(`/\_-~`, r)
 }
 
 // retryableIn: the engine's "retryable", searched in the payload of turn.failed —
@@ -78,6 +108,11 @@ func resumePossible(why error) bool {
 	s := strings.ToLower(why.Error())
 	for _, m := range noResumeWords {
 		if strings.Contains(s, m) {
+			return false
+		}
+	}
+	for _, c := range noResumeCodes {
+		if statusCodeIn(s, c) {
 			return false
 		}
 	}

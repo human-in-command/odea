@@ -439,11 +439,11 @@ func (s *Service) finishOldSession(
 				return s.stores.Handoffs.SetHandoffEnd(txCtx, handoff.ID, domain.HandoffEndTerminated, &aid)
 			})
 			if actErr == nil {
-				s.publishMachineWake(ctx, oldSess.MachineID, "action.requested", map[string]any{
-					"action_id":  termAct.ID,
-					"type":       termAct.Type,
-					"session_id": oldSess.ID,
-					"handoff_id": handoff.ID,
+				s.publishMachineWake(ctx, oldSess.MachineID, domain.LiveActionRequested{
+					ActionID:  termAct.ID,
+					HandoffID: handoff.ID,
+					SessionID: oldSess.ID,
+					Type:      termAct.Type,
 				})
 				return
 			}

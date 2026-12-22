@@ -170,6 +170,7 @@ type BlockEditRow struct {
 	UpdatedOn     string
 	ChoicesRaw    []byte
 	PanelID       *int64
+	Recommended   *int
 }
 
 // BlockEditUpdate is what a block edit writes to the block.
@@ -184,6 +185,7 @@ type BlockEditUpdate struct {
 	SessionID    *int64
 	At           time.Time
 	ChoicesRaw   []byte
+	Recommended  *int
 }
 
 // BlockEditReadRepository locks and reads the block state required before

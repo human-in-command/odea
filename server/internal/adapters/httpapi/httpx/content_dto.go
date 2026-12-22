@@ -114,11 +114,3 @@ type DeckNewsCounts struct {
 	Remarks  int
 	Replies  int
 }
-
-// ThreadMessageWakeupEvent is published on message_created wakeup channels.
-// message_id is absent when no message ID is associated (messageID <= 0).
-type ThreadMessageWakeupEvent struct {
-	Kind      domain.MessageKind `json:"kind"`
-	MessageID int64              `json:"message_id,omitempty"`
-	ThreadID  int64              `json:"thread_id"`
-}

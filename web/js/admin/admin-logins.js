@@ -17,7 +17,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 
 /**
  * Connections to the interface, most recent first: time, successful or not, account, real
- * IP, origin (local network or Internet), browser. `opts`: the options of `api` (`{delaiMs}`).
+ * IP, origin (local network or Internet), browser. `opts`: the options of `api` (`{delayMs}`).
  */
 export async function loadLogins(opts) {
   const view = $('#view-connexions');

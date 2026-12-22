@@ -3,12 +3,12 @@
  * the drawing specific to each tool icon of the Network view sessions (split out of
  * network-scene.js, which keeps canvases, textures and their cache). Each function draws into
  * the 2D context `g` of a square canvas of center `m`, according to the icon (`outil`, the
- * `icone` of the tool sheet, outils.js: claude, cursor, zcode, codex, gemini, opencode, vibe,
+ * `icon` of the tool sheet, tools.js: claude, cursor, zcode, codex, gemini, opencode, vibe,
  * grok; anything else: `autre`).
  *
  * DESSINS: per icon, `forme` (the full shape of the Advanced rendering; absent: that of
  * `autre`), `signe` (hollowed out of this shape) and `icosa` (the sign at the center of the
- * icosa of the Plain rendering). One more icon: one entry here, and its name in ICONES of
+ * icosa of the Plain rendering). One more icon: one entry here, and its name in ICONS of
  * the sheet.
  */
 

@@ -75,3 +75,24 @@ test('formats and labels', () => {
   assert.equal(P.commandsT('cmd.title'), 'Commandes des agents');
   assert.equal(P.formatFailures(0, 10), '0 %');
 });
+
+test('the reasons of the mistyped uses are grouped under their command', () => {
+  setAppLanguage('en');
+  const m = P.buildCommandsCardModel(P.sanitizeCommandUsage(payload([{
+    command: 'read',
+    uses: 20,
+    errors: 11,
+    top_errors: [{ error: 'usage', uses: 11 }],
+    usage_reasons: [
+      { reason: 'argument_missing', name: 'thread', uses: 4 },
+      { reason: 'unknown_option', name: '', uses: 5 },
+      { reason: 'argument_missing', name: 'count', uses: 2 },
+      { reason: 'A typed word', name: '', uses: 9 },
+    ],
+  }, { command: 'write', uses: 1 }])));
+  assert.deepEqual(m.commands[0].reasons, [
+    { label: 'argument missing', uses: 6, names: 'thread ×4, count ×2' },
+    { label: 'unknown option', uses: 5, names: '' },
+  ]);
+  assert.deepEqual(m.commands[1].reasons, []);
+});

@@ -87,9 +87,7 @@ func (s *Service) PutConnectorSessionMetrics(
 		acks[i] = s.processConnectorMetricWorkItem(ctx, actor, w, autoCfg, observed[w.it.SessionID], now)
 	}
 	if len(acks) > 0 {
-		s.publishUIEvent(ctx, actor.UserID, "session.metrics", map[string]any{
-			"machine_id": actor.MachineID,
-		})
+		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionMetrics{MachineID: actor.MachineID})
 	}
 	return acks, nil
 }

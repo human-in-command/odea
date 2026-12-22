@@ -86,13 +86,12 @@ func (s *Service) stopWakeupsOnClosedThreads(ctx context.Context, now time.Time)
 		if stopped {
 			total++
 			events = append(events, pendingThreadEvent{
-				ThreadID:  w.ThreadID,
-				EventType: "wakeup.stopped",
-				Payload: map[string]any{
-					"thread_id": w.ThreadID,
-					"wakeup_id": w.ID,
-					"number":    w.Number,
-					"reason":    reason,
+				ThreadID: w.ThreadID,
+				Event: domain.LiveWakeupStopped{
+					Number:   w.Number,
+					Reason:   reason,
+					ThreadID: w.ThreadID,
+					WakeupID: w.ID,
 				},
 			})
 		}
@@ -189,13 +188,12 @@ func (s *Service) stopWakeupWithoutRecipients(txCtx context.Context, w workerpor
 	return dueWakeupOutcome{
 		totalDelta: 1,
 		event: &pendingThreadEvent{
-			ThreadID:  w.ThreadID,
-			EventType: "wakeup.stopped",
-			Payload: map[string]any{
-				"thread_id": w.ThreadID,
-				"wakeup_id": w.ID,
-				"number":    w.Number,
-				"reason":    reason,
+			ThreadID: w.ThreadID,
+			Event: domain.LiveWakeupStopped{
+				Number:   w.Number,
+				Reason:   reason,
+				ThreadID: w.ThreadID,
+				WakeupID: w.ID,
 			},
 		},
 	}, nil
@@ -240,15 +238,14 @@ func (s *Service) fireDueWakeup(txCtx context.Context, w workerports.WakeupRow, 
 		totalDelta:    1,
 		firedThreadID: w.ThreadID,
 		event: &pendingThreadEvent{
-			ThreadID:  w.ThreadID,
-			EventType: "message.created",
-			Payload: map[string]any{
-				"thread_id":  w.ThreadID,
-				"message_id": msgID,
-				"wakeup_id":  w.ID,
-				"number":     w.Number,
-				"state":      newState,
-				"event":      "wake",
+			ThreadID: w.ThreadID,
+			Event: domain.LiveMessagePosted{
+				Event:     "wake",
+				MessageID: msgID,
+				Number:    w.Number,
+				State:     newState,
+				ThreadID:  w.ThreadID,
+				WakeupID:  w.ID,
 			},
 		},
 	}, nil
@@ -368,13 +365,12 @@ func (s *Service) expireGatewayRow(ctx context.Context, gw workerports.GatewayRo
 		return 0, nil, nil
 	}
 	return 1, &pendingThreadEvent{
-		ThreadID:  gw.ThreadID,
-		EventType: "gateway.expired",
-		Payload: map[string]any{
-			"thread_id":  gw.ThreadID,
-			"gateway_id": gw.ID,
-			"message_id": msgID,
-			"state":      "expired",
+		ThreadID: gw.ThreadID,
+		Event: domain.LiveGatewayExpired{
+			GatewayID: gw.ID,
+			MessageID: msgID,
+			State:     "expired",
+			ThreadID:  gw.ThreadID,
 		},
 	}, nil
 }
@@ -408,12 +404,11 @@ func (s *Service) warnGatewayRow(ctx context.Context, gw workerports.GatewayRow,
 		return 0, nil, nil
 	}
 	return 1, &pendingThreadEvent{
-		ThreadID:  gw.ThreadID,
-		EventType: "gateway.expiring_soon",
-		Payload: map[string]any{
-			"thread_id":  gw.ThreadID,
-			"gateway_id": gw.ID,
-			"message_id": msgID,
+		ThreadID: gw.ThreadID,
+		Event: domain.LiveGatewayExpiringSoon{
+			GatewayID: gw.ID,
+			MessageID: msgID,
+			ThreadID:  gw.ThreadID,
 		},
 	}, nil
 }

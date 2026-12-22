@@ -91,6 +91,9 @@ type conversation struct {
 	acpStepBefore   int
 	acpMessages     []string
 	ACPRelay        *persistedACPRelay `json:"acp_relay,omitempty"`
+	// Scopes: the systemd scopes of the relays this conversation had. A relay gone,
+	// its scope still holds what the turns left running.
+	Scopes []string `json:"scopes,omitempty"`
 	// delivery to this conversation is blocked by a definitive refusal of the guard
 	// rail (never gemini outside an approved project…) — the reason and since when, to
 	// say it once and report it instead of replaying the refusal at each attempt.
@@ -129,6 +132,7 @@ type Agent struct {
 	// production: `startRealACP` holds the session through ACP).
 	buildACP           func(cfg acpConfig) (acpEngine, error)
 	offService         func(cmd []string, unit string) []string
+	scopes             machine.Scopes
 	enginesFolder      string
 	fileState          string
 	convsFolder        string
@@ -193,6 +197,7 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Age
 	a := &Agent{machine: m, conf: conf, goos: m.Name(), gitRoot: machine.GitRoot,
 		workRoot:      machine.WorkRoot,
 		offService:    machine.OutsideService,
+		scopes:        machine.SystemScopes(),
 		enginesFolder: filepath.Join(machine.Expand(state.StateDir()), "gemini-moteurs"),
 		fileState:     filepath.Join(machine.Expand(state.StateDir()), "gemini_agy.json"),
 		convsFolder:   ConversationsFolder(machine.PersonalFolder()),

@@ -160,6 +160,8 @@ type Deck struct {
 	Nature                 string
 	Choices                []DeckChoice
 	Audience               string
+	Question               *string  // what the deck asks, one line; nil: none
+	Turn                   DeckTurn // computed by the service, never stored
 	State                  string
 	Round                  int
 	ReadyAt                *time.Time
@@ -191,6 +193,7 @@ type Block struct {
 	Caption        *string
 	Status         *string
 	Choices        []DeckChoice // offered to the human, resolved by BlockChoices; empty: no decision
+	Recommended    *int         // 1-based index of the recommended choice; nil: none
 	Beside         *bool        // beside the panel before it, or below; nil: deposited before agent-made layouts
 	PanelID        *int64       // the block that opens the panel this one is a content of; nil: a panel of its own
 	HasContents    bool         // opens a panel that holds other live blocks

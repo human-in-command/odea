@@ -832,7 +832,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": true
      }
     }
@@ -867,7 +867,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": true
      }
     }
@@ -902,7 +902,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": true
      }
     }
@@ -937,7 +937,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": true
      }
     }
@@ -972,7 +972,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": true
      }
     }
@@ -1007,7 +1007,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": true
      }
     }
@@ -1042,7 +1042,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": true
      }
     }
@@ -1077,7 +1077,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": true
      }
     }
@@ -1112,7 +1112,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": false,
       "handle": "nexus-claude",
       "session_name": "dalor"
@@ -1149,7 +1149,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": false,
       "handle": "nexus-claude",
       "session_name": "dalor"
@@ -1186,7 +1186,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": false,
       "handle": "nexus-claude",
       "session_name": "dalor"
@@ -1223,7 +1223,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": false,
       "handle": "nexus-claude",
       "session_name": "dalor"
@@ -1260,7 +1260,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": false,
       "handle": "nexus-claude",
       "session_name": "dalor"
@@ -1297,7 +1297,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": false,
       "handle": "nexus-claude",
       "session_name": "dalor"
@@ -1334,7 +1334,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": false,
       "handle": "nexus-claude",
       "session_name": "dalor"
@@ -1371,7 +1371,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "for_me": false,
       "handle": "nexus-claude",
       "session_name": "dalor"
@@ -1408,7 +1408,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "handle": "nexus-claude"
      }
     }
@@ -1443,7 +1443,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "handle": "nexus-claude"
      }
     }
@@ -1478,7 +1478,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "handle": "nexus-claude"
      }
     }
@@ -1513,7 +1513,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "handle": "nexus-claude"
      }
     }
@@ -1548,7 +1548,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "handle": "nexus-claude"
      }
     }
@@ -1583,7 +1583,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "handle": "nexus-claude"
      }
     }
@@ -1618,7 +1618,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "handle": "nexus-claude"
      }
     }
@@ -1653,7 +1653,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "handle": "nexus-claude"
      }
     }
@@ -1688,7 +1688,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "name": "Emma"
      }
     }
@@ -1723,7 +1723,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "name": "Emma"
      }
     }
@@ -1758,7 +1758,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "name": "Emma"
      }
     }
@@ -1793,7 +1793,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "name": "Emma"
      }
     }
@@ -1828,7 +1828,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "name": "Emma"
      }
     }
@@ -1863,7 +1863,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "name": "Emma"
      }
     }
@@ -1898,7 +1898,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "name": "Emma"
      }
     }
@@ -1933,7 +1933,7 @@
      },
      "content": "Bonjour é — ligne 2\nfin",
      "created_at": "2026-10-02T10:00:00Z",
-     "pour": {
+     "for": {
       "name": "Emma"
      }
     }
@@ -2213,7 +2213,7 @@
      "author": null,
      "content": "Fil fermé",
      "created_at": "2026-10-02T10:00:00Z",
-     "kind": "systeme"
+     "kind": "system"
     }
    },
    "sujet": true,
@@ -2243,7 +2243,7 @@
      "author": null,
      "content": "Fil fermé",
      "created_at": "2026-10-02T10:00:00Z",
-     "kind": "systeme"
+     "kind": "system"
     }
    },
    "sujet": true,
@@ -2273,7 +2273,7 @@
      "author": null,
      "content": "Fil fermé",
      "created_at": "2026-10-02T10:00:00Z",
-     "kind": "systeme"
+     "kind": "system"
     }
    },
    "sujet": true,
@@ -2303,7 +2303,7 @@
      "author": null,
      "content": "Fil fermé",
      "created_at": "2026-10-02T10:00:00Z",
-     "kind": "systeme"
+     "kind": "system"
     }
    },
    "sujet": true,
@@ -2333,7 +2333,7 @@
      "author": null,
      "content": "Fil fermé",
      "created_at": "2026-10-02T10:00:00Z",
-     "kind": "systeme"
+     "kind": "system"
     }
    },
    "sujet": false,
@@ -2363,7 +2363,7 @@
      "author": null,
      "content": "Fil fermé",
      "created_at": "2026-10-02T10:00:00Z",
-     "kind": "systeme"
+     "kind": "system"
     }
    },
    "sujet": false,
@@ -2393,7 +2393,7 @@
      "author": null,
      "content": "Fil fermé",
      "created_at": "2026-10-02T10:00:00Z",
-     "kind": "systeme"
+     "kind": "system"
     }
    },
    "sujet": false,
@@ -2423,7 +2423,7 @@
      "author": null,
      "content": "Fil fermé",
      "created_at": "2026-10-02T10:00:00Z",
-     "kind": "systeme"
+     "kind": "system"
     }
    },
    "sujet": false,
@@ -2954,11 +2954,11 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.7",
-    "ariane": {
+    "breadcrumb": {
      "id": 7,
-     "kind": "signe",
+     "kind": "life_sign",
      "line": "on se voit ?",
      "thread": {
       "id": 35,
@@ -2986,11 +2986,11 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.7",
-    "ariane": {
+    "breadcrumb": {
      "id": 7,
-     "kind": "signe",
+     "kind": "life_sign",
      "line": "on se voit ?",
      "thread": {
       "id": 35,
@@ -3018,11 +3018,11 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.7",
-    "ariane": {
+    "breadcrumb": {
      "id": 7,
-     "kind": "signe",
+     "kind": "life_sign",
      "line": "on se voit ?",
      "thread": {
       "id": 35,
@@ -3050,11 +3050,11 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.7",
-    "ariane": {
+    "breadcrumb": {
      "id": 7,
-     "kind": "signe",
+     "kind": "life_sign",
      "line": "on se voit ?",
      "thread": {
       "id": 35,
@@ -3082,11 +3082,11 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.7",
-    "ariane": {
+    "breadcrumb": {
      "id": 7,
-     "kind": "signe",
+     "kind": "life_sign",
      "line": "on se voit ?",
      "thread": {
       "id": 35,
@@ -3114,11 +3114,11 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.7",
-    "ariane": {
+    "breadcrumb": {
      "id": 7,
-     "kind": "signe",
+     "kind": "life_sign",
      "line": "on se voit ?",
      "thread": {
       "id": 35,
@@ -3146,11 +3146,11 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.7",
-    "ariane": {
+    "breadcrumb": {
      "id": 7,
-     "kind": "signe",
+     "kind": "life_sign",
      "line": "on se voit ?",
      "thread": {
       "id": 35,
@@ -3178,11 +3178,11 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.7",
-    "ariane": {
+    "breadcrumb": {
      "id": 7,
-     "kind": "signe",
+     "kind": "life_sign",
      "line": "on se voit ?",
      "thread": {
       "id": 35,
@@ -3210,9 +3210,9 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.8",
-    "ariane": {
+    "breadcrumb": {
      "id": 8,
      "kind": "ouvert",
      "line": "nouveau fil",
@@ -3238,9 +3238,9 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.8",
-    "ariane": {
+    "breadcrumb": {
      "id": 8,
      "kind": "ouvert",
      "line": "nouveau fil",
@@ -3266,9 +3266,9 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.8",
-    "ariane": {
+    "breadcrumb": {
      "id": 8,
      "kind": "ouvert",
      "line": "nouveau fil",
@@ -3294,9 +3294,9 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.8",
-    "ariane": {
+    "breadcrumb": {
      "id": 8,
      "kind": "ouvert",
      "line": "nouveau fil",
@@ -3322,9 +3322,9 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.8",
-    "ariane": {
+    "breadcrumb": {
      "id": 8,
      "kind": "ouvert",
      "line": "nouveau fil",
@@ -3350,9 +3350,9 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.8",
-    "ariane": {
+    "breadcrumb": {
      "id": 8,
      "kind": "ouvert",
      "line": "nouveau fil",
@@ -3378,9 +3378,9 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.8",
-    "ariane": {
+    "breadcrumb": {
      "id": 8,
      "kind": "ouvert",
      "line": "nouveau fil",
@@ -3406,9 +3406,9 @@
   },
   {
    "item": {
-    "kind": "ariane",
+    "kind": "breadcrumb",
     "cursor": "0.8",
-    "ariane": {
+    "breadcrumb": {
      "id": 8,
      "kind": "ouvert",
      "line": "nouveau fil",
@@ -3822,7 +3822,7 @@
    "appels": [
     {
      "methode": "POST",
-     "chemin": "/v2/sessions",
+     "chemin": "/api/v3/sessions",
      "corps": {
       "agent_type": "claude-code",
       "repo": "demo-ops",
@@ -3830,9 +3830,9 @@
       "cwd": "/home/alice/demo-ops",
       "session_key": "8b0c-1",
       "pid": 4242,
-      "systeme": {
+      "system": {
        "os": "linux",
-       "noyau": "6.8.0",
+       "kernel": "6.8.0",
        "arch": "x86_64",
        "wsl": false,
        "version": "Ubuntu 24.04",
@@ -3844,7 +3844,7 @@
     },
     {
      "methode": "GET",
-     "chemin": "/v2/sessions/61/welcome?format=json&acces=commande",
+     "chemin": "/api/v3/sessions/61/welcome?format=json&access=command",
      "corps": null,
      "session": 61
     }
@@ -3878,7 +3878,7 @@
    "appels": [
     {
      "methode": "POST",
-     "chemin": "/v2/sessions",
+     "chemin": "/api/v3/sessions",
      "corps": {
       "agent_type": "claude-code",
       "repo": "demo-ops",
@@ -3886,9 +3886,9 @@
       "cwd": "/home/alice/demo-ops",
       "session_key": "8b0c-1",
       "pid": 4242,
-      "systeme": {
+      "system": {
        "os": "linux",
-       "noyau": "6.8.0",
+       "kernel": "6.8.0",
        "arch": "x86_64",
        "wsl": false,
        "version": "Ubuntu 24.04",
@@ -3900,7 +3900,7 @@
     },
     {
      "methode": "GET",
-     "chemin": "/v2/sessions/61/welcome?format=json&acces=commande&court=true",
+     "chemin": "/api/v3/sessions/61/welcome?format=json&access=command&short=true",
      "corps": null,
      "session": 61
     }
@@ -3934,7 +3934,7 @@
    "appels": [
     {
      "methode": "POST",
-     "chemin": "/v2/sessions",
+     "chemin": "/api/v3/sessions",
      "corps": {
       "agent_type": "claude-code",
       "repo": "demo-ops",
@@ -3942,9 +3942,9 @@
       "cwd": "/home/alice/demo-ops",
       "session_key": "8b0c-1",
       "pid": 4242,
-      "systeme": {
+      "system": {
        "os": "linux",
-       "noyau": "6.8.0",
+       "kernel": "6.8.0",
        "arch": "x86_64",
        "wsl": false,
        "version": "Ubuntu 24.04",
@@ -3956,7 +3956,7 @@
     },
     {
      "methode": "GET",
-     "chemin": "/v2/sessions/61/welcome?format=json&acces=commande",
+     "chemin": "/api/v3/sessions/61/welcome?format=json&access=command",
      "corps": null,
      "session": 61
     }
@@ -3989,7 +3989,7 @@
    "appels": [
     {
      "methode": "POST",
-     "chemin": "/v2/sessions",
+     "chemin": "/api/v3/sessions",
      "corps": {
       "agent_type": "claude-code",
       "repo": "demo-ops",
@@ -3997,9 +3997,9 @@
       "cwd": "/home/alice/demo-ops",
       "session_key": "8b0c-1",
       "pid": 4242,
-      "systeme": {
+      "system": {
        "os": "linux",
-       "noyau": "6.8.0",
+       "kernel": "6.8.0",
        "arch": "x86_64",
        "wsl": false,
        "version": "Ubuntu 24.04",
@@ -4011,7 +4011,7 @@
     },
     {
      "methode": "GET",
-     "chemin": "/v2/sessions/61/welcome?format=json&acces=commande",
+     "chemin": "/api/v3/sessions/61/welcome?format=json&access=command",
      "corps": null,
      "session": 61
     }
@@ -4040,7 +4040,7 @@
    "appels": [
     {
      "methode": "POST",
-     "chemin": "/v2/sessions",
+     "chemin": "/api/v3/sessions",
      "corps": {
       "agent_type": "claude-code",
       "repo": "demo-ops",
@@ -4048,9 +4048,9 @@
       "cwd": "/home/alice/demo-ops",
       "session_key": "8b0c-1",
       "pid": 4242,
-      "systeme": {
+      "system": {
        "os": "linux",
-       "noyau": "6.8.0",
+       "kernel": "6.8.0",
        "arch": "x86_64",
        "wsl": false,
        "version": "Ubuntu 24.04",
@@ -4086,7 +4086,7 @@
    "appels": [
     {
      "methode": "POST",
-     "chemin": "/v2/sessions",
+     "chemin": "/api/v3/sessions",
      "corps": {
       "agent_type": "claude-code",
       "repo": "demo-ops",
@@ -4094,9 +4094,9 @@
       "cwd": "/home/alice/demo-ops",
       "session_key": "8b0c-1",
       "pid": 4242,
-      "systeme": {
+      "system": {
        "os": "linux",
-       "noyau": "6.8.0",
+       "kernel": "6.8.0",
        "arch": "x86_64",
        "wsl": false,
        "version": "Ubuntu 24.04",
@@ -4136,7 +4136,7 @@
    "appels": [
     {
      "methode": "POST",
-     "chemin": "/v2/sessions",
+     "chemin": "/api/v3/sessions",
      "corps": {
       "agent_type": "claude-code",
       "repo": "demo-ops",
@@ -4144,9 +4144,9 @@
       "cwd": "/home/alice/demo-ops",
       "session_key": "8b0c-1",
       "pid": 4242,
-      "systeme": {
+      "system": {
        "os": "linux",
-       "noyau": "6.8.0",
+       "kernel": "6.8.0",
        "arch": "x86_64",
        "wsl": false,
        "version": "Ubuntu 24.04",
@@ -4158,7 +4158,7 @@
     },
     {
      "methode": "GET",
-     "chemin": "/v2/sessions/61/welcome?format=json&acces=commande",
+     "chemin": "/api/v3/sessions/61/welcome?format=json&access=command",
      "corps": null,
      "session": 61
     }
@@ -4192,7 +4192,7 @@
    "appels": [
     {
      "methode": "POST",
-     "chemin": "/v2/sessions",
+     "chemin": "/api/v3/sessions",
      "corps": {
       "agent_type": "claude-code",
       "repo": "demo-ops",
@@ -4200,9 +4200,9 @@
       "cwd": "/home/alice/demo-ops",
       "session_key": "8b0c-1",
       "pid": 4242,
-      "systeme": {
+      "system": {
        "os": "linux",
-       "noyau": "6.8.0",
+       "kernel": "6.8.0",
        "arch": "x86_64",
        "wsl": false,
        "version": "Ubuntu 24.04",
@@ -4214,7 +4214,7 @@
     },
     {
      "methode": "GET",
-     "chemin": "/v2/sessions/61/welcome?format=json&acces=commande",
+     "chemin": "/api/v3/sessions/61/welcome?format=json&access=command",
      "corps": null,
      "session": 61
     }
@@ -4249,7 +4249,7 @@
    "appels": [
     {
      "methode": "POST",
-     "chemin": "/v2/sessions",
+     "chemin": "/api/v3/sessions",
      "corps": {
       "agent_type": "claude-code",
       "repo": "aucun",
@@ -4257,9 +4257,9 @@
       "cwd": "/home/alice/demo-ops",
       "session_key": "8b0c-1",
       "pid": 4242,
-      "systeme": {
+      "system": {
        "os": "linux",
-       "noyau": "6.8.0",
+       "kernel": "6.8.0",
        "arch": "x86_64",
        "wsl": false,
        "version": "Ubuntu 24.04",
@@ -4271,7 +4271,7 @@
     },
     {
      "methode": "GET",
-     "chemin": "/v2/sessions/61/welcome?format=json&acces=commande",
+     "chemin": "/api/v3/sessions/61/welcome?format=json&access=command",
      "corps": null,
      "session": 61
     }
@@ -4305,7 +4305,7 @@
    "appels": [
     {
      "methode": "POST",
-     "chemin": "/v2/sessions",
+     "chemin": "/api/v3/sessions",
      "corps": {
       "agent_type": "claude-code",
       "repo": "aucun",
@@ -4313,9 +4313,9 @@
       "cwd": "/tmp/nulle-part",
       "session_key": "8b0c-1",
       "pid": 4242,
-      "systeme": {
+      "system": {
        "os": "linux",
-       "noyau": "6.8.0",
+       "kernel": "6.8.0",
        "arch": "x86_64",
        "wsl": false,
        "version": "Ubuntu 24.04",
@@ -4327,7 +4327,7 @@
     },
     {
      "methode": "GET",
-     "chemin": "/v2/sessions/61/welcome?format=json&acces=commande",
+     "chemin": "/api/v3/sessions/61/welcome?format=json&access=command",
      "corps": null,
      "session": 61
     }

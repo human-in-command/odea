@@ -32,6 +32,7 @@ type threadDetailResponse struct {
 	Goal               *string                           `json:"goal"`
 	GoalDate           *string                           `json:"goal_date"`
 	GoalMessagesSince  int                               `json:"goal_messages_since"`
+	GoalReminders      int                               `json:"goal_reminders"`
 	GoalReviewedAt     *string                           `json:"goal_reviewed_at"`
 	GoalReviewedBy     *string                           `json:"goal_reviewed_by"`
 	GoalStale          bool                              `json:"goal_stale"`

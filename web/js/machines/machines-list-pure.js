@@ -157,7 +157,7 @@ export function statusFilterCounts(columns, pendingCounts) {
   let pending = 0;
   for (const c of list) {
     if (c.health === 'live') live += 1;
-    else away += 1;
+    else if (c.health !== 'unread') away += 1;
     if (pendingCounts && (pendingCounts.get(c.id) || 0) > 0) pending += 1;
   }
   return { total: list.length, live, away, pending };
@@ -178,7 +178,7 @@ export function filterMachineColumns(columns, { query = '', status = 'all', pend
   return (columns || []).filter((c) => {
     const pCount = pendingCounts ? (pendingCounts.get(c.id) || 0) : 0;
     if (mode === 'live' && c.health !== 'live') return false;
-    if (mode === 'away' && c.health === 'live') return false;
+    if (mode === 'away' && (c.health === 'live' || c.health === 'unread')) return false;
     if (mode === 'pending' && pCount === 0) return false;
     if (!q) return true;
     const fields = [c.name, c.owner || ''];
