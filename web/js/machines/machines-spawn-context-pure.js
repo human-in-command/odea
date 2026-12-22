@@ -9,6 +9,46 @@ import { tp } from '../i18n/i18n-pure.js';
 import { RE_EFFORT_LABEL } from './machines-model-variants-pure.js';
 import { connectedMachines, foldCard, machineRepos, repoIndex } from './machines-participants-pure.js';
 
+/**
+ * An offer of the launch listing, with its deprecation flag.
+ * @typedef {import('./machines-participants-pure.js').OfferRepos & {deprecated?: boolean}} OfferIn
+ */
+/**
+ * A participant of a thread, as far as the context reads it.
+ * @typedef {object} ParticipantIn
+ * @property {string | null} [agent_type]
+ * @property {unknown} [session_id]
+ * @property {unknown} [session_ended_at]
+ * @property {string | null} [repo]
+ * @property {string | null} [machine]
+ */
+/**
+ * The draft of "Spawn an agent" (the fields the rules read).
+ * @typedef {object} DraftIn
+ * @property {string | null} [depot]
+ * @property {string | null} [dossier]
+ * @property {string | null} [machine]
+ * @property {string | null} [outil]
+ * @property {string | null} [role]
+ * @property {string | null} [brief]
+ * @property {boolean} [touche]
+ */
+/**
+ * An open session, as far as the split by repository reads it.
+ * @typedef {object} SessionIn
+ * @property {string | null} [depot]
+ */
+/**
+ * An open thread where a session can be added.
+ * @typedef {object} ThreadIn
+ * @property {string | number | null} [id]
+ * @property {string[] | null} [repos]
+ * @property {string[] | null} [depots]
+ * @property {Array<{repo?: string | null} | null> | null} [participants]
+ * @property {string | null} [sujet]
+ * @property {string | null} [subject]
+ */
+
 // -- prefilled unified modal, project → machine deduced, automatic role
 // ------------------------
 
@@ -17,11 +57,18 @@ import { connectedMachines, foldCard, machineRepos, repoIndex } from './machines
  * open sessions that can be spawned on their offers, then any non-human agent. Returns
  * `{depot: '', machine: ''}` without a match.
  */
+/**
+ * @param {ParticipantIn[] | null | undefined} participants
+ * @param {OfferIn[] | null | undefined} offers
+ * @returns {{depot: string, machine: string}}
+ */
 export function threadContext(participants, offers) {
   const offs = (offers || []).filter((o) => o && o.machine && o.tool);
   const machineList = connectedMachines(offs);
+  /** @type {Map<string, Set<string>>} */
   const byMachine = new Map(machineList.map((m) => [m, new Set(machineRepos(offs, m).map((d) => d.nom))]));
   const candidates = (participants || []).filter((p) => p && p.agent_type && p.agent_type !== 'human');
+  /** @param {boolean} aliveOnly */
   const score = (aliveOnly) => {
     const accounts = new Map();
     for (const p of candidates) {
@@ -29,17 +76,20 @@ export function threadContext(participants, offers) {
       if (aliveOnly && !aliveOne) continue;
       const repo = typeof p.repo === 'string' && p.repo.trim() && p.repo !== 'aucun' ? p.repo.trim() : '';
       const machineRef = typeof p.machine === 'string' ? p.machine.trim() : '';
-      if (repo && machineRef && byMachine.has(machineRef) && byMachine.get(machineRef).has(repo)) {
+      const ownRepos = byMachine.get(machineRef);
+      if (repo && machineRef && ownRepos && ownRepos.has(repo)) {
         const key = `${machineRef}|${repo}`;
         accounts.set(key, (accounts.get(key) || 0) + 1);
       } else if (repo) {
         const m = machineForRepo(offs, repo, '', machineRef);
-        if (m && byMachine.has(m) && byMachine.get(m).has(repo)) {
+        const mRepos = m ? byMachine.get(m) : undefined;
+        if (m && mRepos && mRepos.has(repo)) {
           const key = `${m}|${repo}`;
           accounts.set(key, (accounts.get(key) || 0) + 1);
         }
       }
     }
+    /** @type {{cle: string, n: number} | null} */
     let best = null;
     for (const [key, n] of accounts.entries()) {
       if (!best || n > best.n) best = { cle: key, n };
@@ -50,7 +100,7 @@ export function threadContext(participants, offers) {
   };
   const found = score(true) || score(false);
   if (found) return found;
-  const soleMachine = candidates.map((p) => p.machine).find((m) => machineList.includes(m)) || '';
+  const soleMachine = candidates.map((p) => p.machine).find((m) => m != null && machineList.includes(m)) || '';
   return { depot: '', machine: soleMachine };
 }
 
@@ -58,10 +108,16 @@ export function threadContext(participants, offers) {
  * All spawnable repositories, the `recents` (active / recently seen) first in their order,
  * without duplicates and excluding missing ones, then the rest sorted A→Z.
  */
+/**
+ * @param {OfferIn[] | null | undefined} offers
+ * @param {unknown[] | null | undefined} recentOnes
+ */
 export function orderedRepos(offers, recentOnes) {
   const all = repoIndex(offers).depots;
   const byName = new Map(all.map((d) => [d.nom, d]));
+  /** @type {Array<import('./machines-participants-pure.js').RepoEntry & {recent: boolean}>} */
   const head = [];
+  /** @type {Set<string>} */
   const seenOnes = new Set();
   for (const r of recentOnes || []) {
     const name = typeof r === 'string' ? r.trim() : '';
@@ -80,6 +136,13 @@ export function orderedRepos(offers, recentOnes) {
  * tools there (avoids an alphabetical bias). Without a repository: same rule on all
  * connected ones.
  */
+/**
+ * @param {OfferIn[] | null | undefined} offers
+ * @param {string | null | undefined} repo
+ * @param {string | null | undefined} [currentOne]
+ * @param {string | null | undefined} [preferredOne]
+ * @returns {string}
+ */
 export function machineForRepo(offers, repo, currentOne = '', preferredOne = '') {
   const offs = (offers || []).filter((o) => o && o.machine && o.tool);
   const idx = repoIndex(offs);
@@ -89,8 +152,9 @@ export function machineForRepo(offers, repo, currentOne = '', preferredOne = '')
   if (allowedOnes.length === 1) return allowedOnes[0];
   if (preferredOne && allowedOnes.includes(preferredOne)) return preferredOne;
   if (currentOne && allowedOnes.includes(currentOne)) return currentOne;
+  /** @param {string} m */
   const toolCount = (m) => offs.filter((o) => o.machine === m && !o.deprecated
-    && (!repo || (o.repositories || []).some((x) => x === repo || (x && x.name === repo))
+    && (!repo || (o.repositories || []).some((x) => x === repo || (typeof x === 'object' && x !== null && x.name === repo))
       || (o.repository_details || []).some((x) => x && x.name === repo))).length;
   return allowedOnes.slice().sort((a, b) => toolCount(b) - toolCount(a))[0];
 }
@@ -107,7 +171,9 @@ export function autoLaunchRole({ role: roleName, outilLibelle: toolLabel, modele
   // The labels come from `chosenModelLabel` and `toolLabel`: the same keys strip them,
   // whatever the language.
   const fallback = tp('machines.tool_default');
+  /** @param {string} txt */
   const escaped = (txt) => txt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /** @param {string} txt */
   const end = (txt) => new RegExp(`${escaped(txt)}$`, 'i');
   const mod = String(modelLabel || '')
     .replace(new RegExp(`^${escaped(fallback)}\\s*·\\s*`, 'i'), '')
@@ -127,7 +193,13 @@ export function autoLaunchRole({ role: roleName, outilLibelle: toolLabel, modele
  * Does the draft of "Spawn an agent" have all it needs to go, without requiring an
  * intermediate click on "Add to thread"?
  */
+/**
+ * @param {DraftIn | null | undefined} draft
+ * @param {OfferIn[] | null | undefined} offers
+ * @returns {boolean}
+ */
 export function completeDraft(draft, offers) {
+  /** @type {DraftIn} */
   const b = draft || {};
   if (!b.depot && !b.dossier) return false;
   return (offers || []).some((o) => o && o.machine === b.machine && o.tool === b.outil);
@@ -141,10 +213,11 @@ export function completeDraft(draft, offers) {
  *  - On another tab (`sessions`, `personnes`): only if the user had explicitly written a
  *    role or a brief in `lancer`.
  */
-/** @param {{porte?: string|null, lignesCount?: number, brouillon?: object|null,
- *            offres?: object|null}} [draft] @returns {boolean} */
+/** @param {{porte?: string|null, lignesCount?: number, brouillon?: DraftIn|null,
+ *            offres?: OfferIn[]|null}} [draft] @returns {boolean} */
 export function includeAutoDraft({ porte: door, lignesCount: linesCount = 0, brouillon: draft, offres: offers } = {}) {
   if (!completeDraft(draft, offers)) return false;
+  /** @type {DraftIn} */
   const b = draft || {};
   const explicit = Boolean(String(b.role || '').trim() || String(b.brief || '').trim());
   if (door === 'lancer') return linesCount === 0 || !!b.touche || explicit;
@@ -154,10 +227,17 @@ export function includeAutoDraft({ porte: door, lignesCount: linesCount = 0, bro
 /**
  * Separates the open sessions between those of the current `depot` (first) and the others.
  */
+/**
+ * @param {SessionIn[] | null | undefined} aliveOnes
+ * @param {string | null | undefined} repo
+ * @returns {{duDepot: SessionIn[], autres: SessionIn[]}}
+ */
 export function splitSessionsByRepo(aliveOnes, repo) {
   const d = String(repo || '').trim().toLowerCase();
   if (!d) return { duDepot: [], autres: aliveOnes || [] };
+  /** @type {SessionIn[]} */
   const ofRepo = [];
+  /** @type {SessionIn[]} */
   const others = [];
   for (const x of aliveOnes || []) {
     if (String(x.depot || '').trim().toLowerCase() === d) ofRepo.push(x);
@@ -170,10 +250,16 @@ export function splitSessionsByRepo(aliveOnes, repo) {
  * Sorts the open threads where to add a session, putting first those that already carry the
  * same repository (`repos` / `depots` or a mention in the subject).
  */
+/**
+ * @param {ThreadIn[] | null | undefined} threads
+ * @param {string | null | undefined} repo
+ * @returns {Array<{fil: ThreadIn, memeDepot: boolean}>}
+ */
 export function sortThreadsByRepo(threads, repo) {
   const d = String(repo || '').trim().toLowerCase();
   const list = (threads || []).slice();
   if (!d) return list.map((thread) => ({ fil: thread, memeDepot: false }));
+  /** @param {ThreadIn} f */
   const matches = (f) => {
     const idle = (f.repos || f.depots || []).map((r) => String(r || '').toLowerCase());
     if (idle.includes(d)) return true;
@@ -181,7 +267,9 @@ export function sortThreadsByRepo(threads, repo) {
     if (shares.includes(d)) return true;
     return foldCard(f.sujet || f.subject || '').includes(foldCard(d));
   };
+  /** @type {Array<{fil: ThreadIn, memeDepot: boolean}>} */
   const yes = [];
+  /** @type {Array<{fil: ThreadIn, memeDepot: boolean}>} */
   const no = [];
   for (const thread of list) {
     if (matches(thread)) yes.push({ fil: thread, memeDepot: true });

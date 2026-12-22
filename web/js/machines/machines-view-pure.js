@@ -14,6 +14,9 @@
 
 import { foldCard, underRoot } from './machines-pure.js';
 
+/** A machine of the Machines directory, as \`GET /api/v3/machines\` serves it. @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MachineOverview} DirectoryMachine */
+/** A repository of a machine, as the directory serves it. @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MachineRepository} DirectoryRepository */
+
 /**
  * Type contracts for the Machines screen view.
  */
@@ -36,7 +39,7 @@ import { foldCard, underRoot } from './machines-pure.js';
  * @property {string} [key]
  * @property {string} [path]
  * @property {string} [name]
- * @property {string[]} [tools]
+ * @property {string[] | null} [tools]
  *
  * @typedef {object} MachineView
  * @property {(string|number)} [id]
@@ -44,23 +47,23 @@ import { foldCard, underRoot } from './machines-pure.js';
  * @property {boolean} [mine]
  * @property {({alive?: boolean}|null)} [connector]
  * @property {boolean} [access_cut]
- * @property {unknown[]} [sessions]
+ * @property {unknown[] | null} [sessions]
  * @property {boolean} [launches_elsewhere]
- * @property {ToolInstall[]} [installations]
- * @property {({tools?: ToolInstall[], roots?: TrustRootIn[]}|null)} [inventory]
- * @property {RepoLike[]} [repositories]
+ * @property {ToolInstall[] | null} [installations]
+ * @property {({tools?: ToolInstall[] | null, roots?: TrustRootIn[] | null}|null)} [inventory]
+ * @property {RepoLike[] | null} [repositories]
  * @property {string[]} [unread]
  *
  * @typedef {object} PendingActionItem
  * @property {string} id
  * @property {string} kind
- * @property {string} machine
- * @property {string} label
+ * @property {string | undefined} machine
+ * @property {string | undefined} label
  * @property {(string|number)} [machineId]
  * @property {string} [key]
  * @property {(string|null)} [detail]
  * @property {(string|null)} [at]
- * @property {({kind: string, key?: string}|null)} body
+ * @property {(import('../../../tests/front/types/api.js').MachineChoiceBody|null)} body
  * @property {boolean} enabled
  * @property {(string|null)} reason
  * @property {(string|null)} [root]
@@ -126,12 +129,18 @@ export const MAX_SAME_AGE_MS = 5 * 60000;
  * The comparable form of what a tick read: `parts` serialized, without the server clock
  * (`now`, top level of the directory) that changes on every answer.
  */
+/**
+ * @param {unknown} directory
+ * @param {...unknown} rest
+ * @returns {string}
+ */
 export function snapshotOf(directory, ...rest) {
   const d = directory && typeof directory === 'object' ? { ...directory, now: undefined } : directory;
   return JSON.stringify([d, ...rest]);
 }
 
 /** Whether two snapshots are the same (an absent one is never the same). */
+/** @param {unknown} prev @param {unknown} next @returns {boolean} */
 export function sameSnapshot(prev, next) {
   return typeof prev === 'string' && typeof next === 'string' && prev === next;
 }
@@ -168,14 +177,24 @@ export function sameSkip({ tick, rendered, same, renderedAt = 0, now = 0 } = {})
 
 /**
  * The state to put back on a rebuilt element, from what was recorded under its key.
- * `saved`: `{value, start, end, open, hidden}` (any of them); `kind`: 'field', 'fold' or
- * 'box'. Returns only what applies to that kind; null when there is nothing to restore.
+ * `saved`: `{value, start, end, open, hidden}` (any of them, `start` and `end` may be null);
+ * `kind`: 'field', 'fold' or 'box'. Returns only what applies to that kind; null when there is nothing to restore.
+ */
+/**
+ * @param {{value?: unknown, start?: number, end?: number, open?: unknown, hidden?: unknown} | null | undefined} saved
+ * @param {string} kind
+ */
+/**
+ * @param {{value?: unknown, start?: number | null, end?: number | null, open?: unknown, hidden?: unknown} | null | undefined} saved
+ * @param {string} kind
+ * @returns {{value: string, start: number, end: number} | {open: boolean} | {hidden: boolean} | null}
  */
 export function restorable(saved, kind) {
   if (!saved) return null;
   if (kind === 'field' && typeof saved.value === 'string') {
     const n = saved.value.length;
-    const clamp = (x) => (Number.isInteger(x) ? Math.max(0, Math.min(n, x)) : n);
+    /** @param {number | null | undefined} x */
+    const clamp = (x) => (Number.isInteger(x) ? Math.max(0, Math.min(n, Number(x))) : n);
     return { value: saved.value, start: clamp(saved.start), end: clamp(saved.end) };
   }
   if (kind === 'fold' && typeof saved.open === 'boolean') return { open: saved.open };
@@ -237,6 +256,7 @@ export function unreadAt(place, parts) {
  * @param {readonly string[]} parts
  * @returns {UnreadPlace[]} */
 export function unreadPlaces(parts) {
+  // The keys of UNREAD_PLACES are the places, typed as strings by Object.keys.
   return /** @type {UnreadPlace[]} */ (Object.keys(UNREAD_PLACES)).filter((p) => unreadAt(p, parts));
 }
 
@@ -262,6 +282,7 @@ export function pendingUnread(parts) {
 export const PENDING_KINDS = ['enrollment', 'tool', 'root', 'repository'];
 
 /** Whether the machine is the caller's (absent `mine`: yes). */
+/** @param {{mine?: boolean} | null | undefined} p @returns {boolean} */
 export const isMine = (p) => !!p && p.mine !== false;
 
 /**
@@ -270,6 +291,7 @@ export const isMine = (p) => !!p && p.mine !== false;
  * recorded by the server and applies at once (it is never sent to the connector).
  * `{enabled, reason}`: `reason` is a translation key, null when enabled.
  */
+/** @param {{connector?: unknown} | null | undefined} p */
 function gestureState(p) {
   return p && p.connector ? { enabled: true, reason: null } : { enabled: false, reason: 'machines.no_service_tip' };
 }
@@ -279,14 +301,20 @@ function gestureState(p) {
  * by the owner's choice in the inventory unless the installation is gone (`absent`); the same
  * rule as the Tools column.
  */
+/** @param {{installations?: ToolInstall[] | null, inventory?: {tools?: ToolInstall[] | null} | null} | null | undefined} p */
 export function toolStates(p) {
+  /** @type {Map<string, {tool: string, version: string | null, state: string}>} */
   const out = new Map();
-  for (const i of (p && p.installations) || []) out.set(i.tool, { tool: i.tool, version: i.version || null, state: i.state });
+  // A line without its tool names nothing: it is not a tool.
+  for (const i of (p && p.installations) || []) {
+    if (i.tool) out.set(i.tool, { tool: i.tool, version: i.version || null, state: i.state || '' });
+  }
   for (const o of (p && p.inventory && p.inventory.tools) || []) {
+    if (!o.tool) continue;
     const cur = out.get(o.tool);
-    if (!cur) out.set(o.tool, { tool: o.tool, version: o.version || null, state: o.state });
+    if (!cur) out.set(o.tool, { tool: o.tool, version: o.version || null, state: o.state || '' });
     else {
-      if (cur.state !== 'absent') cur.state = o.state;
+      if (cur.state !== 'absent') cur.state = o.state || '';
       if (!cur.version) cur.version = o.version || null;
     }
   }
@@ -297,8 +325,10 @@ export function toolStates(p) {
  * Whether a project of a machine waits for a choice: declared, and neither approved, nor
  * unticked by its owner (that is a choice), nor ignored.
  */
+/** @param {{declared?: boolean | null, checked?: boolean | null, state?: string | null, ignored?: boolean | null} | null | undefined} d @returns {boolean} */
 export const repoWaits = (d) => !!d && d.declared !== false && !d.checked && d.state !== 'excluded' && !d.ignored;
 
+/** @param {unknown} a @param {unknown} b @returns {number} */
 const byText = (a, b) => String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' });
 
 /**
@@ -316,6 +346,7 @@ const byText = (a, b) => String(a).localeCompare(String(b), 'fr', { sensitivity:
  * @param {readonly string[]} [unread]
  */
 export function pendingActions(machines, accountsById, enrollments, unread = []) {
+  /** @type {PendingActionItem[]} */
   const out = [];
   for (const e of (enrollments && enrollments.pending && enrollments.pending.items) || []) {
     out.push({ id: `enrollment||${e.user_code}`, kind: 'enrollment', machine: e.machine || '', key: e.user_code,
@@ -331,7 +362,9 @@ export function pendingActions(machines, accountsById, enrollments, unread = [])
       if (!repoWaits(d) || unreadAt('projects', parts)) continue;
       out.push({ ...base, id: `repository|${p.machine}|${d.key}`, kind: 'repository', key: d.key, label: d.name || d.key,
         detail: d.path || d.key, tools: d.tools || [],
-        root: underRoot(d.key || d.path, roots), body: { kind: 'repository', key: d.key } });
+        root: underRoot(d.key || d.path, roots),
+        // The API always sends a repository key; the typing keeps it optional for old rows.
+        body: { kind: 'repository', key: /** @type {string} */ (d.key) } });
     }
     for (const o of toolStates(p)) {
       if (o.state !== 'detected' || unreadAt('tools', parts)) continue;
@@ -341,9 +374,11 @@ export function pendingActions(machines, accountsById, enrollments, unread = [])
     for (const r of (p.inventory && p.inventory.roots) || []) {
       if (!r || r.state !== 'detected' || unreadAt('folders', parts)) continue;
       out.push({ ...base, id: `root|${p.machine}|${r.path}`, kind: 'root', key: r.path, label: r.path, detail: null,
-        body: { kind: 'root', key: r.path } });
+        // The API always sends a root path; the typing keeps it optional for old rows.
+        body: { kind: 'root', key: /** @type {string} */ (r.path) } });
     }
   }
+  /** @param {string} k @returns {number} */
   const rank = (k) => PENDING_KINDS.indexOf(k);
   return out.sort((a, b) => (rank(a.kind) - rank(b.kind)) || byText(a.machine, b.machine) || byText(a.label, b.label));
 }
@@ -353,6 +388,7 @@ export function pendingActions(machines, accountsById, enrollments, unread = [])
  * follows it in the list read before the action, else the one before, else null (the
  * title). `list`: the list before the action.
  */
+/** @param {{id: string}[] | null | undefined} list @param {string} id */
 export function focusAfter(list, id) {
   const l = list || [];
   const i = l.findIndex((x) => x.id === id);
@@ -372,6 +408,10 @@ const FILTER_FROM = 8;
  * 'live', 'away' (it no longer answers: switched off, most often), 'no_service' (sessions
  * but no connector), 'declared_only' (neither).
  */
+/**
+ * @param {{access_cut?: boolean, sessions?: Array<unknown> | null, connector?: {alive?: boolean} | null} | null | undefined} p
+ * @returns {string}
+ */
 export function machineHealth(p) {
   const c = p && p.connector;
   if (p && p.access_cut) return 'cut';
@@ -384,6 +424,11 @@ export function machineHealth(p) {
  * a box to check: true or false; null when there is nothing to decide (another owner's
  * machine, or no other machine among `machines` to launch on).
  */
+/**
+ * @param {{id?: string | number, mine?: boolean, launches_elsewhere?: unknown} | null | undefined} p
+ * @param {Array<{id?: string | number, mine?: boolean}> | null | undefined} machines
+ * @returns {boolean | null}
+ */
 export function launchesElsewhere(p, machines) {
   if (!p || typeof p.launches_elsewhere !== 'boolean') return null;
   return (machines || []).some((m) => m.id !== p.id && isMine(m)) ? p.launches_elsewhere : null;
@@ -392,6 +437,13 @@ export function launchesElsewhere(p, machines) {
 /**
  * The items whose texts (`fields(item)`: strings) contain the query, accents and case
  * ignored; an empty query keeps them all.
+ */
+/**
+ * @template T
+ * @param {T[] | null | undefined} items
+ * @param {string} query
+ * @param {(x: T) => Array<string | null | undefined>} fields
+ * @returns {T[]}
  */
 export function filterItems(items, query, fields) {
   const q = foldCard(query).trim();

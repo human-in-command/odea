@@ -38,7 +38,7 @@ export function mcpOf(installation) {
 
 /**
  * The facts of one tool on one machine (an entry of GET /api/v3/machines).
- * @param {{installations?: Array<{tool?: string, mcp?: RawMCP|null}>}|null|undefined} host
+ * @param {{installations?: Array<{tool?: string, mcp?: RawMCP|null}> | null}|null|undefined} host
  * @param {string} tool
  * @returns {MCPFacts|null}
  */
