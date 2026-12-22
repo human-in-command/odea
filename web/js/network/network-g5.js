@@ -8,6 +8,8 @@
  */
 
 import { DA } from './network-style.js';
+import { cityBases, cityStreets } from './network-city-streets-pure.js';
+import { drawStreets } from './network-city-streets.js';
 import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
 import { CITY_WIDTHS, cityWorkShare } from './network-city-places-pure.js';
 import { GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
@@ -123,6 +125,8 @@ export function setG5() {
   for (const v of graph.tviz.values()) dressThread(v);   // the ring of threads the human writes in
   graph.g5 = d;
   updateIslands();
+  const centers = new Map(d.iles.map((i) => [i.repo, i]));
+  drawStreets(city ? cityStreets(entry.sessions, d.sessions, centers) : [], city ? cityBases(entry.sessions, d.sessions) : []);
   // New data already restart the engine; otherwise the restart waits for the library to have
   // set up its simulation (restarting before made the frame fail).
   if (moves && !graph.donneesNeuves) {

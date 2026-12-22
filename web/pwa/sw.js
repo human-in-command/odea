@@ -233,6 +233,8 @@ const MODULES = [
   'network/network-bundle.js',
   'network/network-caption.js',
   'network/network-city-places-pure.js',
+  'network/network-city-streets-pure.js',
+  'network/network-city-streets.js',
   'network/network-cockpit-pure.js',
   'network/network-column.js',
   'network/network-curve-pure.js',
