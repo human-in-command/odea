@@ -17,7 +17,7 @@ func TestHandoffModelEffort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := g.Parse([]string{"relais", "2643", "--outil", "gemini", "--modele", "gemini-4-carbon-high", "--effort", "high"})
+	r, err := g.Parse([]string{"handoff", "2643", "--outil", "gemini", "--modele", "gemini-4-carbon-high", "--effort", "high"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,19 +25,19 @@ func TestHandoffModelEffort(t *testing.T) {
 	if c == nil || c.Tool != "gemini" || c.Model == nil || *c.Model != "gemini-4-carbon-high" || c.Reasoning != "high" {
 		t.Fatalf("corps : %+v", c)
 	}
-	r, _ = g.Parse([]string{"relais", "2643", "--outil", "gemini"})
+	r, _ = g.Parse([]string{"handoff", "2643", "--outil", "gemini"})
 	if c := HandoffBody(A(r.Args)); c == nil || c.Tool != "gemini" || c.Model != nil || c.Reasoning != nil {
 		t.Fatalf("--outil seul : %+v", c)
 	}
-	r, _ = g.Parse([]string{"relais", "2643", "--effort", "low"})
+	r, _ = g.Parse([]string{"handoff", "2643", "--effort", "low"})
 	if c := HandoffBody(A(r.Args)); c == nil || c.Model != nil || c.Reasoning != "low" {
 		t.Fatalf("--effort seul : %+v", c)
 	}
-	r, _ = g.Parse([]string{"relais", "2643", "--modele", ""})
+	r, _ = g.Parse([]string{"handoff", "2643", "--modele", ""})
 	if c := HandoffBody(A(r.Args)); c == nil || c.Model == nil || *c.Model != "" || c.Reasoning != nil {
 		t.Fatalf("--modele \"\" : %+v", c)
 	}
-	r, _ = g.Parse([]string{"relais", "2643"})
+	r, _ = g.Parse([]string{"handoff", "2643"})
 	if c := HandoffBody(A(r.Args)); c != nil {
 		t.Fatalf("sans option, un corps : %+v", c)
 	}
@@ -58,14 +58,14 @@ func TestHandoffReasonOption(t *testing.T) {
 }
 
 func TestHandoffSendsBody(t *testing.T) {
-	g, seenSet := responses(pyjson.O("relais", pyjson.O("id", int64(5)), "ligne", "x"))
+	g, seenSet := responses(pyjson.O("handoff", pyjson.O("id", int64(5)), "line", "x"))
 	if _, err := g.handoff(A{"session": grammar.Str("2643"), "effort": grammar.Str("max")}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if v := (*seenSet)[0]; v.method != "POST" || v.path != "/v2/sessions/2643/relais" {
+	if v := (*seenSet)[0]; v.method != "POST" || v.path != "/api/v3/sessions/2643/handoffs" {
 		t.Fatalf("appel : %+v", v)
 	}
-	if c := sentBody(t, seenSet); c.Get("raisonnement") != "max" || c.Has("modele") {
+	if c := sentBody(t, seenSet); c.Get("reasoning") != "max" || c.Has("model") {
 		t.Fatalf("corps : %+v", c)
 	}
 }

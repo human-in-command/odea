@@ -155,7 +155,7 @@ func TestProjectsGrammarReadWriteClassification(t *testing.T) {
 	if g.Writing("projects", []string{"projects"}) {
 		t.Error("`odea projects` must be read-only")
 	}
-	if g.Writing("depots", []string{"depots", "voir", "perso/agora"}) {
+	if g.Writing("repositories", []string{"repositories", "voir", "perso/agora"}) {
 		t.Error("`odea depots voir` must be read-only")
 	}
 	if g.Writing("projects", []string{"projects", "check", "perso/agora", "--mission", "x"}) {
@@ -189,7 +189,7 @@ func TestProjectsFormerNamesLeadToTheSameOperation(t *testing.T) {
 	if _, former := Table["repos"]; former {
 		t.Error("the dispatch table must know the current name only")
 	}
-	for _, name := range []string{"projects", "projets", "repos", "repositories", "depots"} {
+	for _, name := range []string{"projects", "projets", "repos", "repositories", "repositories"} {
 		req, err := g.Parse([]string{name, "alpha"})
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)

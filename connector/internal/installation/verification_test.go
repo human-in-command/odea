@@ -17,13 +17,13 @@ func TestReadVerification(t *testing.T) {
 		currentState string
 		pattern      string
 	}{
-		{200, map[string]string{"machine": "nomade", "etat": "libre"}, NameFree, "available"},
-		{200, map[string]string{"machine": "p52", "etat": "existe"}, NameExists, "p52 already exists"},
-		{200, map[string]string{"machine": "p52", "etat": "liee", "liee": "p52"}, NameBound, "reinstalls p52"},
+		{200, map[string]string{"machine": "nomade", "state": "free"}, NameFree, "available"},
+		{200, map[string]string{"machine": "p52", "state": "exists"}, NameExists, "p52 already exists"},
+		{200, map[string]string{"machine": "p52", "state": "linked", "linked": "p52"}, NameBound, "reinstalls p52"},
 		{400, map[string]string{"error": "code_expire", "why": "Ce code d'installation a expiré (10 min)."}, NameUnverifiable, "expiré"},
 		{400, map[string]string{"error": "code_mal_forme", "why": "Code mal formé : caractère « ~ »."}, NameUnverifiable, "« ~ »"},
 		{404, map[string]string{"error": "not_found"}, NameUnverifiable, "cannot be checked"},
-		{200, map[string]string{"etat": "bizarre"}, NameUnverifiable, "cannot be checked"},
+		{200, map[string]string{"state": "bizarre"}, NameUnverifiable, "cannot be checked"},
 	}
 	for _, c := range cases {
 		v := readVerification("nomade", c.status, served(c.rep))

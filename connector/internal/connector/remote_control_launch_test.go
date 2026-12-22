@@ -36,8 +36,8 @@ func TestLaunchRemoteControlOnlyIfMachineAsks(t *testing.T) {
 			installations: map[string]*contract.Installation{o.Name(): {Binary: "/nulle/part/cursor-agent"}},
 			repos:         map[string]repos{},
 			rules:         &contract.Rules{Roots: []string{root}}}
-		res, err := cn.Run(servedAction(pyjson.O("id", "13", "type", CapLaunch, "parametres", pyjson.O("outil", o.Name(),
-			"dossier", folder, "nom", "n", "consigne", "Accueil"))))
+		res, err := cn.Run(servedAction(pyjson.O("id", int64(13), "type", CapLaunch, "parameters", pyjson.O("tool", o.Name(),
+			"folder", folder, "name", "n", "instruction", "Accueil"))))
 		if err != nil || res.Status != "done" || o.received == nil {
 			t.Fatalf("%s : lancement : %+v %v", c.name, res, err)
 		}

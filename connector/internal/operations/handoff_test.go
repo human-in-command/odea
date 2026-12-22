@@ -22,8 +22,8 @@ func response(t *testing.T, s string) *pyjson.Object {
 }
 
 func TestHandoffLine(t *testing.T) {
-	r := response(t, `{"relais": {"id": 5, "etat": "passation"}, "ligne": "a#devops écrit sa passation (avant 14:15)"}`)
-	raw := v3fake.Fixture("POST /api/v3/sessions/61/handoffs", r)
+	r := response(t, `{"handoff": {"id": 5, "state": "handoff_note"}, "line": "a#devops écrit sa passation (avant 14:15)"}`)
+	raw := v3fake.Reply(t, "POST /api/v3/sessions/61/handoffs", r)
 	var resp apiv3.HandoffRequestResponse
 	_ = decodeRuntimeJSON(raw, &resp)
 	got := HandoffLine(&resp)
@@ -34,7 +34,7 @@ func TestHandoffLine(t *testing.T) {
 }
 
 func TestHandoffNoteLineLaunched(t *testing.T) {
-	r := response(t, `{"relais": {"id": 5, "etat": "lancement"}, "ligne": "relève lancée (action 71)"}`)
+	r := response(t, `{"handoff": {"id": 5, "state": "launch"}, "line": "relève lancée (action 71)"}`)
 	got := HandoffNoteLine(note(r))
 	want := "ok handoff note deposited (relay #5) · relève lancée (action 71)"
 	if got != want {
@@ -43,7 +43,7 @@ func TestHandoffNoteLineLaunched(t *testing.T) {
 }
 
 func TestHandoffNoteLineAbandoned(t *testing.T) {
-	r := response(t, `{"relais": {"id": 5, "etat": "abandonne", "raison": "aucun poste vivant"}, "ligne": "x"}`)
+	r := response(t, `{"handoff": {"id": 5, "state": "abandoned", "reason": "aucun poste vivant"}, "line": "x"}`)
 	got := HandoffNoteLine(note(r))
 	want := "handoff note kept, but relay #5 abandoned: aucun poste vivant — you stay in place, go on with your work"
 	if got != want {
@@ -53,7 +53,7 @@ func TestHandoffNoteLineAbandoned(t *testing.T) {
 
 // note: a handoff deposit response as the server sends it.
 func note(r *pyjson.Object) *apiv3.HandoffDepositResponse {
-	raw := v3fake.Fixture("POST /api/v3/sessions/61/handoff-note", r)
+	raw := v3fake.Reply(nil, "POST /api/v3/sessions/61/handoff-note", r)
 	var resp apiv3.HandoffDepositResponse
 	_ = decodeRuntimeJSON(raw, &resp)
 	return &resp

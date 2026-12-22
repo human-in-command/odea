@@ -31,7 +31,7 @@ func servedWelcome(t *testing.T, complete, short int, put func(path string, body
 	var journal []string
 	a := NewWelcome(v3TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
 		switch {
-		case m == "POST" && ch == "/v2/sessions":
+		case m == "POST" && ch == "/api/v3/sessions":
 			return map[string]any{
 				"session_id": 61,
 				"code":       "dalor",
@@ -42,9 +42,9 @@ func servedWelcome(t *testing.T, complete, short int, put func(path string, body
 					"handle":     "agora-claude",
 					"name":       "agora-claude",
 				},
-				"wake_mode": "poussee",
+				"wake_mode": "push",
 			}, nil
-		case m == "GET" && strings.Contains(ch, "court=true"):
+		case m == "GET" && strings.Contains(ch, "short=true"):
 			return map[string]any{"text": "COURTE" + strings.Repeat("c", short-6) + "\n"}, nil
 		case m == "GET":
 			return map[string]any{"text": "COMPLETE" + strings.Repeat("x", complete-8) + "\n"}, nil
@@ -114,12 +114,12 @@ func TestUnderCapNothingMoves(t *testing.T) {
 }
 
 type pushedWelcomeBody struct {
-	Texte             string `json:"texte"`
-	Courte            bool   `json:"courte"`
-	Caracteres        int    `json:"caracteres"`
-	Octets            int    `json:"octets"`
-	PlafondCaracteres int    `json:"plafond_caracteres"`
-	Outil             string `json:"outil"`
+	Texte             string `json:"body"`
+	Courte            bool   `json:"short"`
+	Caracteres        int    `json:"characters"`
+	Octets            int    `json:"bytes"`
+	PlafondCaracteres int    `json:"max_characters"`
+	Outil             string `json:"tool"`
 	Source            string `json:"source"`
 }
 
@@ -154,7 +154,7 @@ func TestUnexpectedPush(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("l'accueil servi n'a pas été poussé")
 	}
-	if path != "/v2/poste/sessions/61/accueil" {
+	if path != "/api/v3/connector/sessions/61/welcome" {
 		t.Errorf("chemin %q", path)
 	}
 	car, oct := contract.MeasureWelcome(r.Output)

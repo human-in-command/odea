@@ -83,9 +83,6 @@ func writeBuiltin(t *testing.T, path, body string) {
 // the list as it goes to the server.
 func bodyInstallations(t *testing.T, c *Connector) []any {
 	t.Helper()
-	// translated back to the old dialect, which the golden file (also read by
-	// the server's tests) is written in; fails on anything the contract does
-	// not understand.
 	raw, err := json.Marshal(c.DeclarationBody())
 	if err != nil {
 		t.Fatal(err)
@@ -94,11 +91,8 @@ func bodyInstallations(t *testing.T, c *Connector) []any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := v3fake.Back("PUT", "/api/v3/connector/installations", loaded)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return pyjson.List(pyjson.Obj(e.Body).Get("installations"))
+	v3fake.Route(t, "PUT", "/api/v3/connector/installations")
+	return pyjson.List(pyjson.Obj(loaded).Get("installations"))
 }
 
 func modelIDs(l []any) []string {
@@ -119,7 +113,7 @@ func TestDeclarationCarriesCatalogs(t *testing.T) {
 	var claudeEntry, zcodeEntry *pyjson.Object
 	for _, x := range bodyInstallations(t, c) {
 		o := pyjson.Obj(x)
-		switch pyjson.Str(o.Get("outil")) {
+		switch pyjson.Str(o.Get("tool")) {
 		case "claude-code":
 			claudeEntry = o
 		case "zcode":
@@ -132,7 +126,7 @@ func TestDeclarationCarriesCatalogs(t *testing.T) {
 	// Claude Code: the minimal safe pre-fetch fallback (no credentials in the
 	// throwaway HOME), each entry carrying its window, no default marked —
 	// never guessed.
-	l := pyjson.List(claudeEntry.Get("modeles"))
+	l := pyjson.List(claudeEntry.Get("models"))
 	if len(l) < 1 {
 		t.Fatalf("le repli statique de Claude Code doit être déclaré : %v", l)
 	}
@@ -141,10 +135,10 @@ func TestDeclarationCarriesCatalogs(t *testing.T) {
 		if o == nil {
 			t.Fatalf("avec sa fenêtre, l'entrée %d est un objet décrit : %v", i, x)
 		}
-		if n, _ := pyjson.Int(o.Get("fenetre")); n < 1 {
+		if n, _ := pyjson.Int(o.Get("window")); n < 1 {
 			t.Fatalf("l'entrée %d porte sa fenêtre (mesurée le 07/10) : %v", i, x)
 		}
-		if pyjson.Truthy(o.Get("defaut")) {
+		if pyjson.Truthy(o.Get("default")) {
 			t.Fatalf("le repli statique ne marque aucun défaut : %v", x)
 		}
 	}
@@ -152,7 +146,7 @@ func TestDeclarationCarriesCatalogs(t *testing.T) {
 	// the model set in the CLI's config, windows of the built-in's
 	// modelRules — GLM-5.3-Flash keeps the million of its rule: the
 	// glm-5.3-flash rule (without contextWindow) overrides nothing.
-	zl := pyjson.List(zcodeEntry.Get("modeles"))
+	zl := pyjson.List(zcodeEntry.Get("models"))
 	if ids := modelIDs(zl); !reflect.DeepEqual(ids,
 		[]string{"account:zai-individual-coding-plan/GLM-5.3",
 			"account:zai-individual-coding-plan/GLM-5.3-Flash"}) {
@@ -162,11 +156,11 @@ func TestDeclarationCarriesCatalogs(t *testing.T) {
 		t.Fatalf("deux entrées attendues : %v", zl)
 	}
 	firstOne := pyjson.Obj(zl[0])
-	if firstOne == nil || !pyjson.Truthy(firstOne.Get("defaut")) {
+	if firstOne == nil || !pyjson.Truthy(firstOne.Get("default")) {
 		t.Fatalf("GLM-5.3 (modèle de la CLI) porte le défaut : %v", zl[0])
 	}
 	for i, want := range []int{1000000, 1000000} {
-		if n, _ := pyjson.Int(pyjson.Obj(zl[i]).Get("fenetre")); int(n) != want {
+		if n, _ := pyjson.Int(pyjson.Obj(zl[i]).Get("window")); int(n) != want {
 			t.Fatalf("fenêtre de l'entrée %d : %d attendue, %v", i, want, zl[i])
 		}
 	}
@@ -199,8 +193,8 @@ func TestInstallationBodyExact(t *testing.T) {
 	// fourth allowed field)
 	var reread struct {
 		Installations []struct {
-			Tool   string            `json:"outil"`
-			Models []json.RawMessage `json:"modeles"`
+			Tool   string            `json:"tool"`
+			Models []json.RawMessage `json:"models"`
 		} `json:"installations"`
 	}
 	if err := json.Unmarshal(want, &reread); err != nil {
@@ -211,7 +205,7 @@ func TestInstallationBodyExact(t *testing.T) {
 			var inputValue map[string]any
 			if err := json.Unmarshal(m, &inputValue); err == nil {
 				for k := range inputValue {
-					if k != "id" && k != "libelle" && k != "defaut" && k != "fenetre" {
+					if k != "id" && k != "label" && k != "default" && k != "window" {
 						t.Fatalf("%s : champ intrus %q dans une entrée de modèle", i.Tool, k)
 					}
 				}

@@ -6,7 +6,7 @@
     "connector/internal/operations/doc.go": 1,
     "connector/internal/operations/format.go": 1,
     "connector/internal/operations/operations.go": 2,
-    "connector/internal/v3fake/v3fake.go": 9
+    "connector/internal/v3fake/v3fake.go": 3
   },
   "connector_untyped_maps": {
     "connector/internal/api/api.go": 4,
@@ -26,8 +26,7 @@
     "connector/internal/providers/zai.go": 1,
     "connector/internal/pyjson/pyjson.go": 2,
     "connector/internal/pyjson/semantics.go": 3,
-    "connector/internal/pyjson/write.go": 2,
-    "connector/internal/v3fake/v3fake.go": 9
+    "connector/internal/pyjson/write.go": 2
   },
   "core_untyped_maps": {
     "server/internal/adapters/postgres/conduct_repo.go": 1,

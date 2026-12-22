@@ -81,8 +81,8 @@ func TestLaunchWithModeIgnoredAndLogged(t *testing.T) {
 		installations: map[string]*contract.Installation{o.Name(): {Binary: "/nulle/part/cursor-agent"}},
 		repos:         map[string]repos{},
 		rules:         &contract.Rules{Roots: []string{root}}}
-	res, err := c.Run(servedAction(pyjson.O("id", "12", "type", CapLaunch, "parametres", pyjson.O("outil", o.Name(),
-		"dossier", folder, "nom", "n", "consigne", "Accueil", "mode", "ask", "fil", 474, "brief_msg", 17))))
+	res, err := c.Run(servedAction(pyjson.O("id", int64(12), "type", CapLaunch, "parameters", pyjson.O("tool", o.Name(),
+		"folder", folder, "name", "n", "instruction", "Accueil", "mode", "ask", "thread_id", 474, "brief_message_id", 17))))
 	if err != nil || res.Status != "done" || o.received == nil {
 		t.Fatalf("lancement : %+v %v", res, err)
 	}

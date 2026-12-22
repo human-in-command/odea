@@ -3,6 +3,7 @@ package operations
 import (
 	"net/http"
 	"net/url"
+	"odea/connector/internal/v3fake"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -303,7 +304,7 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 }
 
 func TestBlockAddChoices(t *testing.T) {
-	g, seenSet := fakeOperations(block(412, 1), nil)
+	g, seenSet := fakeOperations(v3fake.BlockCreated(v3fake.Block(412, 1)), nil)
 	text := "Which one?"
 	if _, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "choices": grammar.Str("Yes|No*")}, &text); err != nil {
 		t.Fatal(err)

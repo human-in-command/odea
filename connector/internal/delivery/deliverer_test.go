@@ -112,14 +112,14 @@ func TestDelivererServeDepositAck(t *testing.T) {
 		bodies = append(bodies, body)
 		switch {
 		case strings.HasSuffix(ch, "/livreur"):
-			return map[string]any{"livreur": "connecteur"}, nil
-		case ch == "/v2/poste/attendre":
+			return map[string]any{"deliverer": "connector"}, nil
+		case ch == "/api/v3/connector/wait":
 			return map[string]any{
 				"sessions": pages,
-				"refusees": []any{map[string]any{"session_id": 99, "code": "terminee"}},
+				"rejected": []any{map[string]any{"session_id": 99, "code": "ended"}},
 			}, nil
-		case ch == "/v2/poste/accuses":
-			return map[string]any{"accuses": []any{map[string]any{"session_id": 61, "pris": true}}}, nil
+		case ch == "/api/v3/connector/acks":
+			return map[string]any{"acks": []any{map[string]any{"session_id": 61, "taken": true}}}, nil
 		}
 		return map[string]any{}, nil
 	})
@@ -152,11 +152,11 @@ func TestDelivererServeDepositAck(t *testing.T) {
 	var ackBody struct {
 		Accuses []struct {
 			SessionID int64  `json:"session_id"`
-			Jusqua    string `json:"jusqua"`
-		} `json:"accuses"`
+			Jusqua    string `json:"up_to"`
+		} `json:"acks"`
 	}
 	_ = json.Unmarshal(lastBodyBytes, &ackBody)
-	if !strings.HasPrefix(last, "POST /v2/poste/accuses ") || len(ackBody.Accuses) != 1 ||
+	if !strings.HasPrefix(last, "POST /api/v3/connector/acks ") || len(ackBody.Accuses) != 1 ||
 		ackBody.Accuses[0].SessionID != 61 || ackBody.Accuses[0].Jusqua != "12.0" {
 		t.Errorf("accusé : %s", last)
 	}
@@ -177,7 +177,7 @@ func TestDelivererServeDepositAck(t *testing.T) {
 	z.opened[0].alive = false
 	calls = nil
 	l.OnePulse()
-	if l.ServedOf(70) != nil || len(calls) == 0 || !strings.HasPrefix(calls[0], "DELETE /v2/sessions/70") {
+	if l.ServedOf(70) != nil || len(calls) == 0 || !strings.HasPrefix(calls[0], "DELETE /api/v3/sessions/70") {
 		t.Errorf("pouls : %v", calls)
 	}
 	// The reason of the pulse leaves with the detachment (said in the
@@ -267,7 +267,7 @@ func TestPulseDecidedEndDoesNotDetach(t *testing.T) {
 	o.opened[1].endDecided = false
 	calls = nil
 	l.OnePulse()
-	if l.ServedOf(85) != nil || len(calls) == 0 || !strings.HasPrefix(calls[0], "DELETE /v2/sessions/85") {
+	if l.ServedOf(85) != nil || len(calls) == 0 || !strings.HasPrefix(calls[0], "DELETE /api/v3/sessions/85") {
 		t.Errorf("morte seule : devrait être détachée : %v", calls)
 	}
 }

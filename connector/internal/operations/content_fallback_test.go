@@ -152,7 +152,7 @@ func TestBlockCreatedResponseFallbacks(t *testing.T) {
 
 	// Bare top-level BlockResponse (no nested block object) in depositPanels preserves panel ID.
 	barePanel := pyjson.O("id", int64(511), "version", int64(1), "position", int64(3), "panel", int64(500), "round", int64(2))
-	gBare, _ := fakeOperations(barePanel, nil)
+	gBare, _ := fakeOperations(v3fake.Unserved(barePanel, "panel"), nil)
 	dp, err := gBare.depositPanels("88", "7", panelDeposit{text: "Body"})
 	if err != nil {
 		t.Fatal(err)
@@ -242,7 +242,7 @@ func TestLegacyAudienceDisplayAndIsOriginFallbacks(t *testing.T) {
 }
 
 func TestBlockVersionsItemsAndPositionFallback(t *testing.T) {
-	raw := v3fake.Fixture("GET /api/v3/threads/88/blocks/412/versions", pyjson.O(
+	raw := v3fake.Reply(t, "GET /api/v3/threads/88/blocks/412/versions", pyjson.O(
 		"block", pyjson.O("id", int64(412), "document_id", int64(7), "type", "text", "version", int64(2)),
 		"items", []any{
 			pyjson.O("version", int64(2), "operation", "edit", "at", "2026-12-01T10:00:00Z", "position", int64(0), "content", "v2"),
