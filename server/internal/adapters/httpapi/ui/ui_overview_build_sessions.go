@@ -99,6 +99,7 @@ type overviewSessionBuild struct {
 	levelOverridesByOwner map[int64][]domain.UserLevelOverride
 	levelChoicesByOwner   map[int64][]domain.LevelModelChoice
 	requestedLevels       map[int64]string
+	resolvedRepos         map[int64]string
 	listening             *int
 	busy                  *int
 	silent                *int
@@ -121,6 +122,15 @@ func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 		listening: &listeningCount, busy: &busyCount, silent: &silentCount,
 	}
 	h.loadOverviewSessionSideData(ctx, b, sList, sids, machSet)
+	if len(sids) > 0 && actor.UserID > 0 {
+		projects := h.reads().LoadOverviewSessionProjects(ctx, actor.UserID, sids)
+		b.resolvedRepos = make(map[int64]string, len(projects))
+		for id, p := range projects {
+			if key := domain.ProjectIslandKey(p); key != "" {
+				b.resolvedRepos[id] = key
+			}
+		}
+	}
 	b.fold, b.codeByID = h.loadOverviewSessionFolds(ctx, sList, sids, codeToHeadCode)
 	sessCountsByID := h.loadOverviewSessionCounts(ctx, actor, sids, windowStart, recentCutoff, allTime)
 	b.headMsgCount, b.headRecentCount, b.headThreadCounts, b.headStartedAt = accumulateOverviewChainCounts(sList, sessCountsByID, b.fold)
@@ -341,47 +351,48 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		level = &l
 	}
 	sessEntry := OverviewSession{
-		SessionID:        sr.id,
-		Code:             sr.code,
-		Role:             httpx.NullableStrPtr(sr.role),
-		Name:             name,
-		Presence:         presVal,
-		PresenceNote:     presNote,
-		Metrics:          vf.metricsVal,
-		Model:            vf.modelVal,
-		Effort:           vf.effortVal,
-		Level:            level,
-		RequestedLevel:   httpx.NullableStrPtr(b.requestedLevels[sr.id]),
-		InTurn:           inTurn,
-		WarningCode:      warningVal,
-		AgentHandle:      vf.agentHandleVal,
-		AgentName:        vf.agentNameVal,
-		OwnerDisplayName: sr.ownerDisplayName,
-		IsMine:           isOwned,
-		Repo:             vf.repoVal,
-		AgentType:        sr.agentType,
-		ColorSlot:        slot,
-		ColorHex:         colorHexVal,
-		Liaisons:         sessLiaisons,
-		State:            liveState,
-		Answer:           httpx.SessionAnswerJSON(answer),
-		Hibernated:       sr.hibernated,
-		HibernatedAt:     httpx.NullableTimeStr(sr.hibernatedAt),
-		DeliveryBlocked:  vf.delivBlockedVal,
-		Waiting:          nil,
-		StartedAt:        chainStarted.UTC().Format(time.RFC3339Nano),
-		EndedAt:          httpx.NullableTimeStr(sr.endedAt),
-		WakeMode:         wakeMode,
-		LastPulseAt:      httpx.NullableTimeStr(lastPulseAt),
-		WaitingUntil:     nil,
-		LastSeenAt:       sr.lastSeenAt.UTC().Format(time.RFC3339Nano),
-		Messages:         msgCnt,
-		Recent:           recentCnt,
-		Threads:          thCounts,
-		HandedOff:        b.fold.HandedOff[sr.id],
-		Chain:            chainCode,
-		HandoffCodes:     handoffCodes,
-		PublicNameSource: vf.pubSrcVal,
+		SessionID:         sr.id,
+		Code:              sr.code,
+		Role:              httpx.NullableStrPtr(sr.role),
+		Name:              name,
+		Presence:          presVal,
+		PresenceNote:      presNote,
+		Metrics:           vf.metricsVal,
+		Model:             vf.modelVal,
+		Effort:            vf.effortVal,
+		Level:             level,
+		RequestedLevel:    httpx.NullableStrPtr(b.requestedLevels[sr.id]),
+		InTurn:            inTurn,
+		WarningCode:       warningVal,
+		AgentHandle:       vf.agentHandleVal,
+		AgentName:         vf.agentNameVal,
+		OwnerDisplayName:  sr.ownerDisplayName,
+		IsMine:            isOwned,
+		Repo:              vf.repoVal,
+		AgentType:         sr.agentType,
+		ColorSlot:         slot,
+		ColorHex:          colorHexVal,
+		Liaisons:          sessLiaisons,
+		State:             liveState,
+		Answer:            httpx.SessionAnswerJSON(answer),
+		Hibernated:        sr.hibernated,
+		HibernatedAt:      httpx.NullableTimeStr(sr.hibernatedAt),
+		DeliveryBlocked:   vf.delivBlockedVal,
+		Waiting:           nil,
+		StartedAt:         chainStarted.UTC().Format(time.RFC3339Nano),
+		EndedAt:           httpx.NullableTimeStr(sr.endedAt),
+		WakeMode:          wakeMode,
+		LastPulseAt:       httpx.NullableTimeStr(lastPulseAt),
+		WaitingUntil:      nil,
+		LastSeenAt:        sr.lastSeenAt.UTC().Format(time.RFC3339Nano),
+		Messages:          msgCnt,
+		Recent:            recentCnt,
+		Threads:           thCounts,
+		HandedOff:         b.fold.HandedOff[sr.id],
+		Chain:             chainCode,
+		HandoffCodes:      handoffCodes,
+		handoffSessionIDs: b.fold.Folded[sr.id],
+		PublicNameSource:  vf.pubSrcVal,
 	}
 	sessEntry.applyQuadruplet(isOwned, sr.machine, sr.toolAccountID, sr.accountProvider, sr.accountLabel, nil)
 	return sessEntry
@@ -389,16 +400,21 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 
 // sessionSlot assigns the repo color slot of an owned session, allocating a fresh one when
 // the repo has none yet.
+func (b *overviewSessionBuild) effectiveRepo(sr overviewSessRow) string {
+	return resolveOverviewSessionRepo(sr.repo, b.resolvedRepos[sr.id])
+}
+
 func (b *overviewSessionBuild) sessionSlot(sr overviewSessRow, isOwned bool) int {
 	if !isOwned {
 		return 0
 	}
-	if slot, ok := b.repoSlots[sr.repo]; ok {
+	repo := b.effectiveRepo(sr)
+	if slot, ok := b.repoSlots[repo]; ok {
 		return slot
 	}
-	if sr.repo != "" && sr.repo != "aucun" {
+	if repo != "" && repo != "aucun" {
 		slot := b.nextSlot
-		b.repoSlots[sr.repo] = slot
+		b.repoSlots[repo] = slot
 		b.nextSlot++
 		return slot
 	}
@@ -520,7 +536,7 @@ func (b *overviewSessionBuild) sessionViewerFields(sr overviewSessRow, isOwned b
 		vf.levelVal = httpx.ResolvedSessionLevelPtr(sr.agentType, sr.model, httpx.EffortStringFromVal(sr.reasoning), b.levelChoicesByOwner[sr.ownerUserID], b.levelOverridesByOwner[sr.ownerUserID])
 		vf.agentHandleVal = sr.handle
 		vf.agentNameVal = sr.agentName
-		vf.repoVal = sr.repo
+		vf.repoVal = b.effectiveRepo(sr)
 		vf.delivBlockedVal = sr.delivBlocked
 		return vf
 	}
@@ -544,7 +560,7 @@ func (b *overviewSessionBuild) sessionViewerFields(sr overviewSessRow, isOwned b
 // sessionColorHex returns the custom repo color of an owned session, when set.
 func (b *overviewSessionBuild) sessionColorHex(sr overviewSessRow, isOwned bool) *string {
 	if isOwned {
-		if c, ok := b.repoColors[sr.repo]; ok {
+		if c, ok := b.repoColors[b.effectiveRepo(sr)]; ok {
 			return &c
 		}
 	}

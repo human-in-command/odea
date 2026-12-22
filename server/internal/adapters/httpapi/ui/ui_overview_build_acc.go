@@ -492,6 +492,7 @@ func (h *Handler) addOverviewSessionContexts(ctx context.Context, userID int64, 
 	sessionIDs := make([]int64, 0, len(sessions))
 	for _, s := range sessions {
 		sessionIDs = append(sessionIDs, s.SessionID)
+		sessionIDs = append(sessionIDs, s.handoffSessionIDs...)
 	}
 	spacesBySession := h.reads().LoadOverviewSessionSpaces(ctx, userID, sessionIDs)
 	for i := range sessions {
@@ -500,8 +501,41 @@ func (h *Handler) addOverviewSessionContexts(ctx context.Context, userID int64, 
 			setOverviewSessionSpaces(s, domain.ForeignSessionSpaceSet(overviewSessionAffiliations(s, contexts, threadIDsByCode)))
 			continue
 		}
-		setOverviewSessionSpaces(s, spacesBySession[s.SessionID])
+		if sp, ok := sessionChainSpaceSet(s, spacesBySession); ok {
+			setOverviewSessionSpaces(s, sp)
+		}
 	}
+}
+
+// resolveOverviewSessionRepo attributes a session to its ProjectIndex.Resolve repository
+// display name when available, falling back to the SQL-derived name otherwise.
+func resolveOverviewSessionRepo(fallbackRepo, resolvedRepo string) string {
+	if resolvedRepo != "" {
+		return resolvedRepo
+	}
+	return fallbackRepo
+}
+
+// sessionChainSpaceSet combines the head session's SpaceSet with any folded handoff
+// chain members present in spacesBySession.
+func sessionChainSpaceSet(s *OverviewSession, spacesBySession map[int64]domain.SpaceSet) (domain.SpaceSet, bool) {
+	if len(s.handoffSessionIDs) == 0 {
+		sp, ok := spacesBySession[s.SessionID]
+		return sp, ok
+	}
+	sets := make([]domain.SpaceSet, 0, 1+len(s.handoffSessionIDs))
+	if sp, ok := spacesBySession[s.SessionID]; ok {
+		sets = append(sets, sp)
+	}
+	for _, hid := range s.handoffSessionIDs {
+		if sp, ok := spacesBySession[hid]; ok {
+			sets = append(sets, sp)
+		}
+	}
+	if len(sets) == 0 {
+		return domain.SpaceSet{}, false
+	}
+	return domain.ThreadSpaceSet(sets), true
 }
 
 // overviewSessionAffiliations lists the contexts of the threads a foreign session takes

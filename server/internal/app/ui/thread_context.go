@@ -115,22 +115,33 @@ func (s *Service) LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []
 
 // LoadOverviewSessionSpaces resolves each session's own project space set.
 func (s *Service) LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet {
-	spacesBySession := make(map[int64]domain.SpaceSet, len(sessionIDs))
+	projects := s.LoadOverviewSessionProjects(ctx, userID, sessionIDs)
+	spacesBySession := make(map[int64]domain.SpaceSet, len(projects))
+	for id, p := range projects {
+		spacesBySession[id] = domain.SpaceSet{
+			Keys:      domain.UnionSpaceKeys([][]string{p.Spaces}),
+			AllSpaces: p.AllSpaces,
+		}
+	}
+	return spacesBySession
+}
+
+// LoadOverviewSessionProjects resolves each session's own project (spaces and display name)
+// in one pass.
+func (s *Service) LoadOverviewSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.ProjectIndexRepo {
+	projectsBySession := make(map[int64]domain.ProjectIndexRepo, len(sessionIDs))
 	if s == nil || s.stores.ThreadContext == nil || userID <= 0 || len(sessionIDs) == 0 {
-		return spacesBySession
+		return projectsBySession
 	}
 	idx := s.LoadProjectIndex(ctx, userID)
 	rows, err := s.stores.ThreadContext.ListOverviewSessionExtras(ctx, sessionIDs)
 	if err != nil {
-		return spacesBySession
+		return projectsBySession
 	}
 	for _, row := range rows {
 		if p, ok := resolveSessionProjectForUser(row.Input, row.MachineOwner, userID, idx); ok {
-			spacesBySession[row.SessionID] = domain.SpaceSet{
-				Keys:      domain.UnionSpaceKeys([][]string{p.Spaces}),
-				AllSpaces: p.AllSpaces,
-			}
+			projectsBySession[row.SessionID] = p
 		}
 	}
-	return spacesBySession
+	return projectsBySession
 }
