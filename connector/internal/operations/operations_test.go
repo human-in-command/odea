@@ -67,6 +67,20 @@ func (fakeTool) ProcessSessions() map[int]string {
 	return map[int]string{1000: "cle-61", 3000: "cle-off"}
 }
 
+// commandArgs holds the arguments of one command. It stays free JSON by
+// nature: the keys come from the command's grammar and each handler reads its
+// own, so no single struct covers them all.
+type commandArgs map[string]any
+
+// wireRequest is the request Handle reads: the protocol version,
+// the command, its arguments and the caller's hints.
+type wireRequest struct {
+	V       int64             `json:"v"`
+	Command string            `json:"command"`
+	Args    commandArgs       `json:"args"`
+	Hints   map[string]string `json:"hints,omitempty"`
+}
+
 func callHandle(t *testing.T, sv *Service, req any, pid int, aPID bool) *pyjson.Object {
 	t.Helper()
 	var raw []byte

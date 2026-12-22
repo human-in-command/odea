@@ -220,9 +220,9 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		Tools:   []contract.Tool{trialContextTool{used: 18845, model: "gemini-4-argon-high", window: 1_048_576}},
 		Grammar: gr,
 	}
-	rep1 := callHandle(t, svDirect, map[string]any{
-		"v": gr.Protocol, "command": "whoami", "args": map[string]any{},
-		"hints": map[string]any{"ODEA_SESSION_ID": "61"},
+	rep1 := callHandle(t, svDirect, wireRequest{
+		V: int64(gr.Protocol), Command: "whoami", Args: commandArgs{},
+		Hints: map[string]string{"ODEA_SESSION_ID": "61"},
 	}, 0, false)
 	want1 := "session #61 \"ralab\" (claude-code) — recognized by variable (ODEA_SESSION_ID)\n" +
 		"context: 2% (18 k / 1 M)"
@@ -237,9 +237,9 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		Tools:   []contract.Tool{trialContextTool{used: 0}},
 		Grammar: gr,
 	}
-	rep2 := callHandle(t, svWait, map[string]any{
-		"v": gr.Protocol, "command": "whoami", "args": map[string]any{},
-		"hints": map[string]any{"ODEA_SESSION_ID": "61"},
+	rep2 := callHandle(t, svWait, wireRequest{
+		V: int64(gr.Protocol), Command: "whoami", Args: commandArgs{},
+		Hints: map[string]string{"ODEA_SESSION_ID": "61"},
 	}, 0, false)
 	want2 := "session #61 \"ralab\" (claude-code) — recognized by variable (ODEA_SESSION_ID)\n" +
 		"context: not measured yet (first reading pending)"

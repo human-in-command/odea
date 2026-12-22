@@ -334,7 +334,7 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 				return pyjson.O("sessions", []any{}), nil
 			},
 		}
-		rep := callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": "usage", "args": map[string]any{}}, 4242, true)
+		rep := callHandle(t, sv, wireRequest{V: int64(g.Protocol), Command: "usage", Args: commandArgs{}}, 4242, true)
 		if code, _ := pyjson.IntValue(rep.Get("code")); code != grammar.REFUSAL {
 			t.Fatalf("expected REFUSAL, got %+v", rep)
 		}
@@ -363,14 +363,14 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 				}
 				seenSessions = append(seenSessions, session)
 				seenPaths = append(seenPaths, path)
-				return nil, api.NewRefusal(404, map[string]any{"error": "session_not_found", "message": "Session not found."})
+				return nil, api.DecodeRefusal(404, []byte(`{"error":"session_not_found","message":"Session not found."}`))
 			},
 		}
-		rep := callHandle(t, sv, map[string]any{
-			"v":       int64(g.Protocol),
-			"command": "usage",
-			"hints":   map[string]any{"ODEA_SESSION_ID": "99"},
-			"args":    map[string]any{"usage_session": int64(7159), "minutes": true},
+		rep := callHandle(t, sv, wireRequest{
+			V:       int64(g.Protocol),
+			Command: "usage",
+			Hints:   map[string]string{"ODEA_SESSION_ID": "99"},
+			Args:    commandArgs{"usage_session": int64(7159), "minutes": true},
 		}, 0, false)
 		if code, _ := pyjson.IntValue(rep.Get("code")); code != grammar.REFUSAL {
 			t.Fatalf("expected REFUSAL on 404, got %+v", rep)
