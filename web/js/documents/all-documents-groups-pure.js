@@ -174,6 +174,9 @@ export function threadStateLabel(state) {
  * (alphabetical). Each group: `{cle, titre, sous, filId, items}`; items keep the order
  * received (activity).
  */
+/** The turns, in the order of the groups of "By turn": waiting for you, then the agent, then nothing. */
+export const TURN_ORDER = ['human', 'agent', 'none'];
+
 export function groupUp(items, group = 'fil', now = new Date()) {
   const g = new Map();
   const append = (key, newItem, i) => {
@@ -187,6 +190,9 @@ export function groupUp(items, group = 'fil', now = new Date()) {
     } else if (group === 'auteur') {
       const a = authorOf(i) || NO_AUTHOR;
       append(`a${a}`, () => ({ cle: `a${a}`, titre: a, sous: '', filId: null }), i);
+    } else if (group === 'tour') {
+      const t = TURN_ORDER.includes(i && i.turn) ? i.turn : 'none';
+      append(`t${t}`, () => ({ cle: `t${t}`, titre: tp(`docs.tour_${t}`), sous: '', filId: null, rang: TURN_ORDER.indexOf(t) }), i);
     } else {
       const id = integer(i && i.thread_id) || 0;
       append(`f${id}`, () => ({
@@ -198,6 +204,7 @@ export function groupUp(items, group = 'fil', now = new Date()) {
   const out = [...g.values()];
   if (group === 'date') out.sort((a, b) => (b.jour || '').localeCompare(a.jour || ''));
   if (group === 'auteur') out.sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
+  if (group === 'tour') out.sort((a, b) => a.rang - b.rang);
   return out;
 }
 

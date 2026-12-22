@@ -147,7 +147,7 @@ func TestKeepDeckViewAndCountViews(t *testing.T) {
 	items := []DeckInboxItem{
 		{row: DeckInboxRow{ID: 1, Nature: "read", Audience: "human"}, state: "new"},
 		{row: DeckInboxRow{ID: 2, Nature: "read", Audience: "human"}, state: "open"},
-		{row: DeckInboxRow{ID: 3, Nature: "decide", Audience: "human"}, state: "new"},
+		{row: DeckInboxRow{ID: 3, Nature: "decide", Audience: "human"}, state: "new", turn: domain.DeckTurnHuman},
 		{row: DeckInboxRow{ID: 4, Nature: "read", Audience: "agents"}, state: "new"},
 		{row: DeckInboxRow{ID: 5, Nature: "read", Audience: "human"}, state: "filed", comment: strPtr("read")},
 		{row: DeckInboxRow{ID: 6, Nature: "decide", Audience: "human"}, state: "filed", comment: strPtr("decided")},
@@ -155,8 +155,9 @@ func TestKeepDeckViewAndCountViews(t *testing.T) {
 	}
 
 	counts := countDeckViews(items)
-	if counts.ForMe != 2 {
-		t.Fatalf("counts.ForMe = %d, want 2", counts.ForMe)
+	// Item 3 waits for the human, so it is in For me too: 1, 2 and 3.
+	if counts.ForMe != 3 {
+		t.Fatalf("counts.ForMe = %d, want 3", counts.ForMe)
 	}
 	if counts.ToDecide != 1 {
 		t.Fatalf("counts.ToDecide = %d, want 1", counts.ToDecide)
@@ -208,6 +209,7 @@ func TestKeepDeckFiltersAndSorting(t *testing.T) {
 		toReview:   2,
 		news:       DeckNews{Added: 1},
 		activityAt: yesterday,
+		turn:       domain.DeckTurnHuman,
 	}
 	b := DeckInboxItem{
 		row:        DeckInboxRow{ID: 20, Nature: "decide"},
@@ -377,6 +379,7 @@ func TestDeckInboxItemToJSONCommentAndPinnedByUnchanged(t *testing.T) {
 			CreatedAt            string             `json:"created_at"`
 			VersionMax           int                `json:"version_max"`
 			Resuming             bool               `json:"resuming"`
+			Turn                 string             `json:"turn"`
 			PreviewAttachmentIDs []int64            `json:"preview_attachment_ids"`
 			Excerpt              string             `json:"excerpt"`
 			HasImages            bool               `json:"has_images"`
@@ -419,6 +422,7 @@ func TestDeckInboxItemToJSONCommentAndPinnedByUnchanged(t *testing.T) {
 			CreatedAt:            after.CreatedAt,
 			VersionMax:           after.VersionMax,
 			Resuming:             after.Resuming,
+			Turn:                 "none", // added with the turn field: an item without a turn waits for nobody
 			PreviewAttachmentIDs: after.PreviewAttachmentIDs,
 			Excerpt:              after.Excerpt,
 			HasImages:            after.HasImages,

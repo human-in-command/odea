@@ -27,6 +27,7 @@ export const PERIODS = [
   { cle: '30j', libelle: '30 jours' },
 ];
 export const GROUPS = [
+  { cle: 'tour', libelle: 'Par tour' },
   { cle: 'fil', libelle: 'Par fil' },
   { cle: 'date', libelle: 'Par date' },
   { cle: 'auteur', libelle: 'Par auteur' },
@@ -74,11 +75,13 @@ export function isReading(natureKind) { return natureKind !== 'decide'; }
  */
 export function viewState(e) {
   const x = e || {};
+  const viewKey = VIEW_KEYS.has(x.vue) ? x.vue : DEFAULT_VIEW;
   return {
-    vue: VIEW_KEYS.has(x.vue) ? x.vue : DEFAULT_VIEW,
+    vue: viewKey,
     periode: PERIOD_KEYS.has(x.periode) ? x.periode : '',
     query: typeof x.query === 'string' ? x.query : '',
     filters: x.filters && typeof x.filters === 'object' ? x.filters : {},
-    groupe: GROUP_KEYS.has(x.groupe) ? x.groupe : 'fil',
+    // "For me" is grouped by whose move it is, unless the reader chose another grouping.
+    groupe: GROUP_KEYS.has(x.groupe) ? x.groupe : (viewKey === 'pour_moi' ? 'tour' : 'fil'),
   };
 }
