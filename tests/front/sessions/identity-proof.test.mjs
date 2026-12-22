@@ -30,13 +30,13 @@ test('an unknown or missing identity_proof shows nothing', () => {
 test('the identity line reads in English', () => {
   withLang('en', () => {
     assert.equal(tp(identityProofKey('session_secret')), "Identity: the session's own secret");
-    assert.equal(tp(identityProofKey('machine_token')), 'Identity: machine token (connector to update)');
+    assert.equal(tp(identityProofKey('machine_token')), 'Identity: machine token');
   });
 });
 
 test('the identity line reads in French', () => {
   withLang('fr', () => {
     assert.equal(tp(identityProofKey('session_secret')), 'Identité : le secret propre à la session');
-    assert.equal(tp(identityProofKey('machine_token')), 'Identité : jeton de machine (connecteur à mettre à jour)');
+    assert.equal(tp(identityProofKey('machine_token')), 'Identité : jeton de machine');
   });
 });
