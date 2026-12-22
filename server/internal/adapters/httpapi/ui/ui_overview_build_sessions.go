@@ -103,6 +103,7 @@ type overviewSessionBuild struct {
 	launcherByHead        map[int64]string
 	workSeries            map[int64][]int
 	workBuckets           int
+	workMembers           map[int64][]int64
 	listening             *int
 	busy                  *int
 	silent                *int
@@ -135,8 +136,11 @@ func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 			}
 		}
 	}
-	b.fold, b.codeByID, b.launcherByHead = h.loadOverviewSessionFolds(ctx, sList, sids, codeToHeadCode)
-	b.workSeries = h.loadOverviewSessionWork(ctx, sids, now, workBuckets)
+	b.fold, b.codeByID = h.loadOverviewSessionFolds(ctx, sList, sids, codeToHeadCode)
+	graph := h.loadOverviewLauncherGraph(ctx, sids)
+	b.launcherByHead = overviewLauncherByHead(sList, b.fold, graph, b.codeByID)
+	b.workMembers = overviewChainMembers(sList, b.fold, graph.precedent)
+	b.workSeries = h.loadOverviewSessionWork(ctx, sids, graph.precedent, now, workBuckets)
 	sessCountsByID := h.loadOverviewSessionCounts(ctx, actor, sids, windowStart, recentCutoff, allTime)
 	b.headMsgCount, b.headRecentCount, b.headThreadCounts, b.headStartedAt = accumulateOverviewChainCounts(sList, sessCountsByID, b.fold)
 	b.foreignSessPubNames = h.resolveOverviewForeignSessionNames(ctx, actor, sList)
@@ -354,7 +358,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		HibernatedAt:      httpx.NullableTimeStr(sr.hibernatedAt),
 		SpawnParentCode:   sr.spawnParentCode,
 		LiveLauncherCode:  httpx.NullableStrPtr(b.launcherByHead[sr.id]),
-		WorkHalfHours:     domain.ChainWorkSeries(b.workBuckets, b.workSeries, append([]int64{sr.id}, b.fold.Folded[sr.id]...)),
+		WorkHalfHours:     domain.ChainWorkSeries(b.workBuckets, b.workSeries, b.workMembers[sr.id]),
 		DeliveryBlocked:   vf.delivBlockedVal,
 		Waiting:           nil,
 		StartedAt:         chainStarted.UTC().Format(time.RFC3339Nano),

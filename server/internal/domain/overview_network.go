@@ -6,13 +6,13 @@ import "time"
 // Network overview: the half hour of the forest view.
 const OverviewWorkBucketMin = 30
 
-// OverviewWorkMaxBuckets caps the work series of one session at thirty days of
-// half hours, so an all-time window never grows the payload without bound.
-const OverviewWorkMaxBuckets = 1440
+// OverviewWorkMaxBuckets caps the work series of one chain at the last twenty-four
+// hours of half hours, whatever the window: longer periods belong to activity/history.
+const OverviewWorkMaxBuckets = 48
 
-// OverviewWorkBuckets returns how many half-hour work buckets the overview
-// serves for a window of windowH hours. windowH 0 is the all-time window: it
-// serves the last OverviewWorkMaxBuckets half hours.
+// OverviewWorkBuckets returns how many half-hour work buckets the overview serves
+// for a window of windowH hours. windowH 0 (all time) serves the same last
+// twenty-four hours as the longest fixed window.
 func OverviewWorkBuckets(windowH int) int {
 	if windowH <= 0 {
 		return OverviewWorkMaxBuckets
@@ -38,47 +38,48 @@ func OverviewWorkWindowStart(now time.Time, buckets int) time.Time {
 	return last.Add(-time.Duration(buckets-1) * step)
 }
 
-// LauncherCandidates returns the spawn parent codes along a relaunch lineage, in
-// lineage order (the session first, then its predecessors). A session without a
-// spawn parent contributes nothing.
-func LauncherCandidates(lineage []int64, spawnParentByID map[int64]string) []string {
-	out := make([]string, 0, len(lineage))
-	for _, id := range lineage {
-		if code := spawnParentByID[id]; code != "" {
-			out = append(out, code)
+// FirstLiveLauncherHead returns the current head of the first live launcher of a
+// chain, or 0 when none is alive. start holds the chain's lineage (the chain head
+// first). The walk is breadth first: for each session it looks at its spawn parent,
+// and when that parent's chain is not live it keeps climbing, through the parent and
+// through the parent's relaunch predecessors, so that a launcher that ended does not
+// hide the live launcher above it.
+//
+// spawnParent and precedent map a session id to its spawn parent and its relaunch
+// predecessor (0 or absent when none); headOf maps a session id to the current head
+// of its chain. liveHeads is the set of open chain heads the viewer sees; a chain
+// whose head is not in it is never shown. ownHead is the head of the chain being
+// placed: a chain never launches itself.
+func FirstLiveLauncherHead(start []int64, spawnParent, precedent, headOf map[int64]int64, liveHeads map[int64]bool, ownHead int64) int64 {
+	visited := make(map[int64]bool, len(start))
+	queue := make([]int64, 0, len(start))
+	for _, id := range start {
+		if !visited[id] {
+			visited[id] = true
+			queue = append(queue, id)
 		}
 	}
-	return out
-}
-
-// LiveLauncherCode returns the code of the launcher a session chain shows: the
-// first candidate, in order, that names an open session outside the chain. A
-// candidate that designates a session of the chain itself is skipped: a
-// relaunched session can record itself as its own spawn parent. openCodes holds
-// the codes of the open sessions the viewer sees. It returns "" when no launcher
-// is alive.
-func LiveLauncherCode(chainCodes, candidates []string, openCodes map[string]bool) string {
-	inChain := make(map[string]struct{}, len(chainCodes))
-	for _, code := range chainCodes {
-		inChain[code] = struct{}{}
-	}
-	for _, code := range candidates {
-		if code == "" {
-			continue
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		if p := spawnParent[id]; p > 0 && !visited[p] {
+			visited[p] = true
+			if h := headOf[p]; h > 0 && h != ownHead && liveHeads[h] {
+				return h
+			}
+			queue = append(queue, p)
 		}
-		if _, own := inChain[code]; own {
-			continue
-		}
-		if openCodes[code] {
-			return code
+		if prev := precedent[id]; prev > 0 && !visited[prev] {
+			visited[prev] = true
+			queue = append(queue, prev)
 		}
 	}
-	return ""
+	return 0
 }
 
 // ChainWorkSeries sums the work buckets of a chain's sessions into one series of
-// n buckets. perSession holds each session's buckets; a missing session counts
-// as no work. The result is never nil.
+// n buckets. perSession holds each session's buckets; a missing session counts as
+// no work. The result is never nil.
 func ChainWorkSeries(n int, perSession map[int64][]int, members []int64) []int {
 	if n < 0 {
 		n = 0

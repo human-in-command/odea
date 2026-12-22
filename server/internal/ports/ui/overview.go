@@ -66,8 +66,6 @@ type UIOverviewSessionAncestor struct {
 	ID         int64
 	Code       string
 	RelaunchOf *int64
-	// SpawnParentCode is the code of the session whose spawn action created this one.
-	SpawnParentCode *string
 }
 
 // UIOverviewSessionWorkBucket holds the working seconds one session logged in one
@@ -134,9 +132,20 @@ type UIOverviewSessionsRepository interface {
 	ListOverviewSessionThreadCounts(ctx context.Context, userID int64, sessionIDs []int64, windowStart, recentCutoff time.Time, allTime bool) ([]UIOverviewSessionThreadCountRow, error)
 }
 
-// UIOverviewWorkRepository reads the per-session work of the Network overview forest.
+// UIOverviewLauncherNode holds one session of a launcher graph: its relaunch
+// predecessor, its spawn parent, and the current head of its chain.
+type UIOverviewLauncherNode struct {
+	SessionID     int64
+	RelaunchOf    *int64
+	SpawnParentID *int64
+	ChainHeadID   int64
+}
+
+// UIOverviewWorkRepository reads the per-session work and the launcher graph of the
+// Network overview.
 type UIOverviewWorkRepository interface {
 	ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs []int64, windowStart time.Time, buckets int) ([]UIOverviewSessionWorkBucket, error)
+	ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int64) ([]UIOverviewLauncherNode, error)
 }
 
 // UIOverviewActorsRepository reads overview human and guest actor projections.

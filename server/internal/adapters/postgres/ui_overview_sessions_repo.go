@@ -119,19 +119,11 @@ func (r *UIRepo) ListOverviewSessionAncestors(ctx context.Context, sessionIDs []
 	}
 	rows, err := r.q(ctx).Query(ctx, `
 			WITH RECURSIVE anc AS (
-				SELECT s.id, s.code, s.relaunch_of, psp.code AS spawn_parent_code
-				FROM sessions s
-				LEFT JOIN actions sa ON sa.id = s.spawn_action_id
-				LEFT JOIN sessions psp ON psp.id = sa.requester_session_id
-				WHERE s.id = ANY($1::bigint[])
+				SELECT id, code, relaunch_of FROM sessions WHERE id = ANY($1::bigint[])
 				UNION
-				SELECT p.id, p.code, p.relaunch_of, pp.code
-				FROM sessions p
-				JOIN anc a ON p.id = a.relaunch_of
-				LEFT JOIN actions pa ON pa.id = p.spawn_action_id
-				LEFT JOIN sessions pp ON pp.id = pa.requester_session_id
+				SELECT p.id, p.code, p.relaunch_of FROM sessions p JOIN anc a ON p.id = a.relaunch_of
 			)
-			SELECT id, code, relaunch_of, spawn_parent_code FROM anc
+			SELECT id, code, relaunch_of FROM anc
 		`, sessionIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list overview session ancestors: %w", err)
@@ -141,7 +133,7 @@ func (r *UIRepo) ListOverviewSessionAncestors(ctx context.Context, sessionIDs []
 	var out []uiports.UIOverviewSessionAncestor
 	for rows.Next() {
 		var a uiports.UIOverviewSessionAncestor
-		if rows.Scan(&a.ID, &a.Code, &a.RelaunchOf, &a.SpawnParentCode) == nil {
+		if rows.Scan(&a.ID, &a.Code, &a.RelaunchOf) == nil {
 			out = append(out, a)
 		}
 	}

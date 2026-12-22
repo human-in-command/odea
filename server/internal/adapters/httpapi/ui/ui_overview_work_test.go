@@ -1,69 +1,104 @@
 package ui
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
 	"odea/server/internal/domain"
 )
 
-// launcherFixture builds the rows of a small window. Session 1 (code OLD, ended) was
-// relaunched into session 2 (code NEW, open), which records itself as its own spawn
-// parent; session 1 was launched by session 10 (code P). When successor is set, a
-// session 11 with that code relaunches P, so P2 is the head of the launcher chain.
-func launcherFixture(launcherOpen bool, successor string) map[int64]string {
-	var pEnded *time.Time
-	if !launcherOpen {
-		t := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
-		pEnded = &t
-	}
-	oldEnded := time.Date(2026, 12, 22, 19, 0, 0, 0, time.UTC)
-	parentOf := func(code string) *string { return &code }
-	relaunch1, relaunch10 := int64(1), int64(10)
+// openRow is a visible open session row.
+func openRow(id int64, code string) overviewSessRow {
+	return overviewSessRow{id: id, code: code}
+}
 
-	rows := []overviewSessRow{
-		{id: 1, code: "OLD", endedAt: &oldEnded, spawnParentCode: parentOf("P")},
-		{id: 2, code: "NEW", relaunchOf: &relaunch1, spawnParentCode: parentOf("NEW")},
-		{id: 10, code: "P", endedAt: pEnded},
-	}
-	if successor != "" {
-		rows = append(rows, overviewSessRow{id: 11, code: successor, relaunchOf: &relaunch10})
-	}
+// endedRow is a visible session row that has ended.
+func endedRow(id int64, code string) overviewSessRow {
+	ended := time.Date(2026, 12, 22, 19, 0, 0, 0, time.UTC)
+	return overviewSessRow{id: id, code: code, endedAt: &ended}
+}
 
-	sids := make([]int64, 0, len(rows))
-	precedent := make(map[int64]int64)
-	codeByID := make(map[int64]string)
+// launcherOf returns the launcher code shown for the chain head head, given the
+// visible rows and the graph the store would return.
+func launcherOf(t *testing.T, rows []overviewSessRow, g overviewLauncherGraph, head int64) string {
+	t.Helper()
+	ids := make([]int64, 0, len(rows))
+	precedent := map[int64]int64{}
+	codeByID := map[int64]string{}
 	for _, sr := range rows {
-		sids = append(sids, sr.id)
+		ids = append(ids, sr.id)
 		codeByID[sr.id] = sr.code
-		if sr.relaunchOf != nil {
-			precedent[sr.id] = *sr.relaunchOf
-		}
 	}
-	fold := domain.FoldChains(precedent, sids)
-	return overviewLauncherByHead(rows, nil, precedent, fold, codeByID)
+	for id, p := range g.precedent {
+		precedent[id] = p
+	}
+	fold := domain.FoldChains(precedent, ids)
+	return overviewLauncherByHead(rows, fold, g, codeByID)[head]
 }
 
-func TestOverviewLauncherSkipsSelfAndKeepsLiveAncestor(t *testing.T) {
-	got := launcherFixture(true, "")
-	if got[2] != "P" {
-		t.Fatalf("launcher of NEW = %q, want P (never itself)", got[2])
+func TestLauncherClimbsPastEndedLauncherAndItsLauncher(t *testing.T) {
+	// CHEF(10) launches MID(20), which ended; MID launches DEV(2), which is open.
+	rows := []overviewSessRow{openRow(2, "DEV"), endedRow(20, "MID"), openRow(10, "CHEF")}
+	g := overviewLauncherGraph{
+		spawn:     map[int64]int64{2: 20, 20: 10},
+		precedent: map[int64]int64{},
+		headOf:    map[int64]int64{2: 2, 20: 20, 10: 10},
 	}
-	if _, ok := got[1]; ok {
-		t.Fatalf("OLD is not a chain head and must get no launcher entry")
-	}
-}
-
-func TestOverviewLauncherEmptyWhenNoAncestorAlive(t *testing.T) {
-	if code, ok := launcherFixture(false, "")[2]; ok {
-		t.Fatalf("launcher of NEW = %q, want none: the launcher has ended", code)
+	if got := launcherOf(t, rows, g, 2); got != "CHEF" {
+		t.Fatalf("launcher of DEV = %q, want CHEF through the ended MID", got)
 	}
 }
 
-func TestOverviewLauncherMapsToCurrentHeadOfLauncherChain(t *testing.T) {
-	// P is the predecessor of P2, the live head of the launcher chain: the screen needs
-	// the head code, so the launcher shown is P2.
-	if got := launcherFixture(true, "P2")[2]; got != "P2" {
-		t.Fatalf("launcher of NEW = %q, want the current head P2", got)
+func TestLauncherFollowsRelaunchedLauncherOutsideWindow(t *testing.T) {
+	// CHEF_ANCIEN(1) launched DEV(2), then CHEF_NOUVEAU(11) took over. Session 1 left
+	// the window; the store still reaches its current head 11.
+	rows := []overviewSessRow{openRow(2, "DEV"), openRow(11, "CHEF_NOUVEAU")}
+	g := overviewLauncherGraph{
+		spawn:     map[int64]int64{2: 1},
+		precedent: map[int64]int64{},
+		headOf:    map[int64]int64{2: 2, 1: 11, 11: 11},
+	}
+	if got := launcherOf(t, rows, g, 2); got != "CHEF_NOUVEAU" {
+		t.Fatalf("launcher of DEV = %q, want CHEF_NOUVEAU", got)
+	}
+}
+
+func TestLauncherNeverSelfDesignated(t *testing.T) {
+	rows := []overviewSessRow{openRow(2, "NEW")}
+	g := overviewLauncherGraph{
+		spawn:     map[int64]int64{2: 2},
+		precedent: map[int64]int64{},
+		headOf:    map[int64]int64{2: 2},
+	}
+	if got := launcherOf(t, rows, g, 2); got != "" {
+		t.Fatalf("self-designated session got launcher %q, want none", got)
+	}
+}
+
+func TestLauncherHiddenWhenNotVisibleOrEnded(t *testing.T) {
+	// The launcher head 10 is ended: no launcher is shown.
+	rows := []overviewSessRow{openRow(2, "DEV"), endedRow(10, "CHEF")}
+	g := overviewLauncherGraph{
+		spawn:     map[int64]int64{2: 10},
+		precedent: map[int64]int64{},
+		headOf:    map[int64]int64{2: 2, 10: 10},
+	}
+	if got := launcherOf(t, rows, g, 2); got != "" {
+		t.Fatalf("launcher = %q, want none: the launcher has ended", got)
+	}
+}
+
+func TestChainMembersAndWorkIncludeInvisiblePredecessors(t *testing.T) {
+	// Head 2 was relaunched from 1, which is not visible (ended without messages).
+	rows := []overviewSessRow{openRow(2, "NEW")}
+	precedent := map[int64]int64{2: 1}
+	fold := domain.FoldChains(precedent, []int64{2})
+	members := overviewChainMembers(rows, fold, precedent)
+	if want := []int64{2, 1}; !reflect.DeepEqual(members[2], want) {
+		t.Fatalf("chain members = %v, want %v", members[2], want)
+	}
+	if got := overviewWorkSessions([]int64{2}, precedent); !reflect.DeepEqual(got, []int64{2, 1}) {
+		t.Fatalf("work sessions = %v, want the visible head and its predecessor", got)
 	}
 }

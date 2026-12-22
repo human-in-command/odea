@@ -87,3 +87,11 @@ func (s *Service) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs
 	}
 	return s.stores.OverviewWork.ListOverviewSessionWorkBuckets(ctx, sessionIDs, windowStart, buckets)
 }
+
+// ListOverviewLauncherNodes returns the launcher graph reached from sessionIDs.
+func (s *Service) ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int64) ([]uiports.UIOverviewLauncherNode, error) {
+	if len(sessionIDs) == 0 {
+		return nil, nil
+	}
+	return s.stores.OverviewWork.ListOverviewLauncherNodes(ctx, sessionIDs)
+}
