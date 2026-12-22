@@ -3844,70 +3844,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/sessions/candidates:
-    get:
-      operationId: get_sessions_candidates
-      summary: Get sessions/candidates
-      tags:
-        - agents
-      security:
-        - MachineToken: []
-      parameters:
-        - name: agent_type
-          in: query
-          required: false
-          schema:
-            anyOf:
-              - type: string
-                maxLength: 40
-              - type: 'null'
-            title: Agent Type
-        - name: repo
-          in: query
-          required: false
-          schema:
-            anyOf:
-              - type: string
-                maxLength: 100
-              - type: 'null'
-            title: Repo
-        - name: limit
-          in: query
-          required: false
-          schema:
-            anyOf:
-              - type: integer
-              - type: 'null'
-            title: Limit
-        - name: after
-          in: query
-          required: false
-          schema:
-            anyOf:
-              - type: string
-              - type: 'null'
-            title: After
-        - name: before
-          in: query
-          required: false
-          schema:
-            anyOf:
-              - type: string
-              - type: 'null'
-            title: Before
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CandidatesPayload'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/sessions/launch:
     post:
       operationId: post_sessions_launch
@@ -17237,41 +17173,6 @@ components:
         - agent
         - team_id
       title: AvailabilityBody
-    CandidatesPayload:
-      type: object
-      properties:
-        has_more: {}
-        items:
-          type: array
-          items:
-            type: object
-            properties:
-              adapter: {}
-              code: {}
-              identity: {}
-              last_pulse_at: {}
-              last_seen_at: {}
-              messages: {}
-              role: {}
-              session_id: {}
-              started_at: {}
-              state:
-                type: string
-                enum:
-                  - busy
-                  - ended
-                  - inactive
-                  - interface
-                  - listening
-                  - no_session
-                  - unreachable
-              wake_mode:
-                type: string
-                enum:
-                  - poll
-                  - push
-        next_cursor: {}
-        total: {}
     CapabilityConnectorIn:
       properties:
         via:
