@@ -31,8 +31,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
+	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -429,7 +431,7 @@ func (r Result) Err() error {
 // RateLimited reports whether the turn failed due to HTTP 429 or a quota/rate
 // limit message.
 func (r Result) RateLimited() bool {
-	return r.ErrStatus == 429 || (r.ErrMessage != "" && OutOfCreditSign(r.ErrMessage))
+	return contract.HasFailureSign(Tool, contract.MarkRefusal, r.ErrMessage, strconv.Itoa(r.ErrStatus))
 }
 
 // QuotaExhaustion (pure): classifies a failed turn's error + stderr into a
@@ -440,21 +442,19 @@ func QuotaExhaustion(r Result, errs string) (window, detail string, exhausted bo
 	if msg == "" && OutOfCreditSign(errs) {
 		msg = turnspine.EndErrors(errs)
 	}
-	if r.ErrStatus != 429 && !OutOfCreditSign(msg) {
+	if !contract.HasFailureSign(Tool, contract.MarkRefusal, msg, strconv.Itoa(r.ErrStatus)) {
 		return "", "", false
 	}
-	low := strings.ToLower(msg + " " + errs)
+	said := msg + " " + errs
 	// Per-minute burst or temporary upstream overload is retried locally without
 	// saturating the whole subscription account.
-	for _, transient := range []string{"upstream", "per minute", "per-minute", "rpm", "tpm", "try again in a few seconds"} {
-		if strings.Contains(low, transient) && !strings.Contains(low, "quota") && !strings.Contains(low, "weekly") && !strings.Contains(low, "credit") {
-			return "", "", false
-		}
+	if contract.HasFailureSign(Tool, contract.MarkBusy, said) && !contract.HasFailureSign(Tool, contract.MarkLasting, said) {
+		return "", "", false
 	}
 	switch {
-	case strings.Contains(low, "5h") || strings.Contains(low, "five hour") || strings.Contains(low, "5-hour"):
+	case contract.HasFailureSign(Tool, contract.MarkWindowHours, said):
 		window = "5h"
-	case strings.Contains(low, "daily") || strings.Contains(low, "per day") || strings.Contains(low, "per-day"):
+	case contract.HasFailureSign(Tool, contract.MarkWindowDay, said):
 		window = "jour"
 	default:
 		window = "week"
@@ -467,16 +467,5 @@ func QuotaExhaustion(r Result, errs string) (window, detail string, exhausted bo
 
 // OutOfCreditSign (pure): detects quota exhaustion or rate-limit phrases.
 func OutOfCreditSign(s string) bool {
-	s = strings.ToLower(s)
-	for _, m := range []string{
-		"rate-limited", "rate limit", "ratelimit", "quota exceeded",
-		"insufficient credits", "out of credits", "credit balance",
-		"too many requests", "usage limit", "weekly limit",
-		"http 429", "status 429", "code 429", "error 429",
-	} {
-		if strings.Contains(s, m) {
-			return true
-		}
-	}
-	return false
+	return contract.HasFailureSign(Tool, contract.MarkRefusal, s)
 }

@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
+
+	"odea/connector/internal/contract"
 )
 
 // turnUsage: tokens summed over the calls of one turn.
@@ -294,7 +297,7 @@ func MergeResults(streamRes, exportRes, metaRes Result, errs string, exitErr err
 	mergeEndError(&r, errs, exitErr)
 	// Kept as a last resort: the export gives only a message and a code (read as such
 	// in RateLimited); a turn cut by the limit may name "429" nowhere else, in free text.
-	if r.ErrStatus == 0 && (strings.Contains(r.ErrMessage, "429") || strings.Contains(errs, "429")) {
+	if r.ErrStatus == 0 && (contract.HasFailureSign(Tool, contract.MarkNames429, r.ErrMessage) || contract.HasFailureSign(Tool, contract.MarkNames429, errs)) {
 		r.ErrStatus = 429
 	}
 	return r
@@ -369,10 +372,7 @@ func (r Result) RateLimited() bool {
 	if r.isLocalLimit() {
 		return false
 	}
-	if r.ErrStatus == 429 || r.ErrCode == "429" || r.ErrCode == "1300" || r.ErrCode == "rate_limit" {
-		return true
-	}
-	return r.ErrMessage != "" && OutOfCreditSign(r.ErrMessage)
+	return contract.HasFailureSign(Tool, contract.MarkRefusal, r.ErrMessage, strconv.Itoa(r.ErrStatus), r.ErrCode)
 }
 
 // QuotaWindow (pure): maps a rate-limited / exhausted turn to the Odea
@@ -381,34 +381,15 @@ func (r Result) QuotaWindow(now time.Time) (window string, resumed time.Time, re
 	if !r.RateLimited() {
 		return "", time.Time{}, false
 	}
-	s := strings.ToLower(r.ErrMessage + " " + r.ErrCode)
+	s := r.ErrMessage + " " + r.ErrCode
 	switch {
-	case strings.Contains(s, "month") || strings.Contains(s, "budget") || strings.Contains(s, "credit") ||
-		strings.Contains(s, "billing") || strings.Contains(s, "balance") || strings.Contains(s, "insufficient"):
+	case contract.HasFailureSign(Tool, contract.MarkWindowCycle, s):
 		return "cycle", NextUTCMidnight(now), true
-	case strings.Contains(s, "per-day") || strings.Contains(s, "per day") || strings.Contains(s, "daily"):
+	case contract.HasFailureSign(Tool, contract.MarkWindowDay, s):
 		return "jour", NextUTCMidnight(now), true
 	default:
 		// Transient Mistral RPS/TPM 429: mark saturated briefly so Odea
 		// steers new work elsewhere and recovers automatically.
 		return "5h", now.Add(5 * time.Minute), true
 	}
-}
-
-// OutOfCreditSign (pure): whether an error message signals HTTP 429, rate
-// limiting, or exhausted provider credit/quota.
-func OutOfCreditSign(s string) bool {
-	s = strings.ToLower(s)
-	for _, m := range []string{
-		"rate-limited", "rate limit", "rate limits exceeded", "ratelimit",
-		"quota exceeded", "insufficient_quota", "insufficient quota",
-		"too many requests", "http 429", "status 429", "code 429",
-		"status: 429", "error 429", "capacity exceeded", "credit balance",
-		"monthly limit", "code 1300",
-	} {
-		if strings.Contains(s, m) {
-			return true
-		}
-	}
-	return false
 }
