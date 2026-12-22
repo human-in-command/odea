@@ -46,7 +46,7 @@ func TestMemoryRecallRepoPinnedDocuments(t *testing.T) {
 	}{
 		{"first draft", "draft", 1},
 		{"revised draft", "draft", 2},
-		{"published", "published", 1},
+		{"published", "ready", 1},
 	} {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO decks (thread_id, title, owner_agent, nature, state, round, pinned_at, pinned_by)
