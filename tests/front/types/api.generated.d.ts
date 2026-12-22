@@ -6119,6 +6119,7 @@ export interface MessagingMessageItemResponse {
   attachment?: Apiv3MessageAttachment;
   author: Apiv3AgentIdentity | null;
   carrier: boolean;
+  confidences?: number[];
   content: string;
   created_at: string;
   deleted: boolean;
@@ -6139,6 +6140,7 @@ export interface MessagingMessageItemResponse {
   id: number;
   kind: Apiv3MessageKind;
   options: Untyped;
+  project?: number;
   reactions: Apiv3ReactionGroup[] | null;
   recommended: number | null;
   removed_at: string | null;
@@ -6147,6 +6149,7 @@ export interface MessagingMessageItemResponse {
   request: Apiv3MessagePageRequest | null;
   secret?: MessagingMessageSecretResponse;
   secret_like: string[] | null;
+  stakes?: Apiv3CardStakes;
   summary: string | null;
   thread_id: number;
   withdrawn_at: string | null;

@@ -37010,6 +37010,10 @@ components:
             - type: 'null'
         carrier:
           type: boolean
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -37115,6 +37119,8 @@ components:
             - request
             - system
         options: {}
+        project:
+          type: integer
         reactions:
           type:
             - array
@@ -37147,6 +37153,16 @@ components:
             - 'null'
           items:
             type: string
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type:
             - string
