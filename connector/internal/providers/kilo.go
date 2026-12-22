@@ -179,9 +179,6 @@ func (k *Kilo) keyFile() string {
 			}
 		}
 	}
-	if k.home == "" {
-		return ""
-	}
 	return openCodeKeyFile(k.home, KiloKeyFile)
 }
 
