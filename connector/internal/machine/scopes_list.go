@@ -102,6 +102,9 @@ type scopeSources struct {
 	ctl      func(args ...string) (string, error)
 	readFile func(path string) ([]byte, error)
 	now      func() time.Time
+	// monotonic reads CLOCK_MONOTONIC, the clock systemd stamps activations on:
+	// it stops during sleep, so /proc/uptime would age a scope by every sleep.
+	monotonic func() (time.Duration, error)
 }
 
 // list reads the active scopes of the product. An error means "unreadable",
@@ -160,25 +163,17 @@ func (s scopeSources) facts(name, detail string) ScopeFacts {
 	return out
 }
 
-// startedAt: the monotonic activation time (µs since boot) set on the clock.
+// startedAt: the activation time (µs of CLOCK_MONOTONIC) set on the wall clock.
 func (s scopeSources) startedAt(monotonic string) time.Time {
 	at, err := strconv.ParseInt(monotonic, 10, 64)
 	if err != nil || at <= 0 {
 		return time.Time{}
 	}
-	b, err := s.readFile("/proc/uptime")
+	elapsed, err := s.monotonic()
 	if err != nil {
 		return time.Time{}
 	}
-	f := strings.Fields(string(b))
-	if len(f) == 0 {
-		return time.Time{}
-	}
-	up, err := strconv.ParseFloat(f[0], 64)
-	if err != nil {
-		return time.Time{}
-	}
-	return s.now().Add(-(time.Duration(up*float64(time.Second)) - time.Duration(at)*time.Microsecond))
+	return s.now().Add(-(elapsed - time.Duration(at)*time.Microsecond))
 }
 
 func (s scopeSources) process(pid int) ScopeProcess {

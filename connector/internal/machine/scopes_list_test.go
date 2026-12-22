@@ -13,7 +13,6 @@ import (
 
 func TestScopeSourcesList(t *testing.T) {
 	files := map[string]string{
-		"/proc/uptime":                        "1000.00 4000.00\n",
 		"/sys/fs/cgroup/app/x/memory.current": "2048\n",
 		"/sys/fs/cgroup/app/x/cgroup.procs":   "20\n21\n",
 		"/proc/20/comm":                       "node\n",
@@ -25,7 +24,8 @@ func TestScopeSourcesList(t *testing.T) {
 	now := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
 	var listed []string
 	s := scopeSources{
-		now: func() time.Time { return now },
+		now:       func() time.Time { return now },
+		monotonic: func() (time.Duration, error) { return 1000 * time.Second, nil },
 		readFile: func(path string) ([]byte, error) {
 			if v, ok := files[path]; ok {
 				return []byte(v), nil
@@ -57,6 +57,10 @@ func TestScopeSourcesList(t *testing.T) {
 	if len(scope.Processes) != 2 || scope.Processes[0].Name != "node" || scope.Processes[0].Start != 500 ||
 		!slices.Equal(scope.Processes[0].Argv, []string{"node", "server.js"}) {
 		t.Fatalf("processes = %+v", scope.Processes)
+	}
+	s.monotonic = func() (time.Duration, error) { return 0, errors.New("no clock") }
+	if got, err := s.list(); err != nil || len(got) != 1 || !got[0].StartedAt.IsZero() {
+		t.Fatalf("an unread clock must leave the start unknown: %+v, %v", got, err)
 	}
 	s.ctl = func(...string) (string, error) { return "", errors.New("no bus") }
 	if _, err := s.list(); err == nil {
