@@ -20,7 +20,8 @@ import { threadDraft, sectionHeader, unreadThread, keepThread, waitingLine, mark
 import { classifyThreads } from '../threads/thread-sections-pure.js';
 import { openNewThread } from '../participants/participants.js';
 import { refNodes, rememberRefs, renderText } from '../messages/messages.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
+import { optionConfidenceText, stakesKey } from '../messages/card-signals-pure.js';
 import { compareKeys, threadSignature, RESTARTS, questionAuthor as questionCardAuthor,
   readableExcerpt, forYouThreadWorking, forYouThreadBackgroundJob,
   forYouThreadTakesPart } from './for-you-pure.js';
@@ -126,6 +127,25 @@ async function ptSend(qEl, fixed = null) {
 }
 
 /**
+ * The agent's confidence in option `i` of a question, next to its label; null without a figure.
+ * @param {{ confidences?: number[]|null }} q
+ * @param {number} i
+ */
+function ptConfidence(q, i) {
+  const text = optionConfidenceText(q.confidences, i, currentAppLanguage());
+  return text ? h('span', { class: 'pt-conf', title: tp('card.confidence_tip'), text }) : null;
+}
+
+/**
+ * The stakes a question declares, as one line; null when it declares none.
+ * @param {{ stakes?: string|null }} q
+ */
+function ptStakes(q) {
+  const key = stakesKey(q.stakes);
+  return key ? h('div', { class: 'pt-stakes' }, tp('card.stakes_label'), ' ', tp(key)) : null;
+}
+
+/**
  * A question: the question highlighted, who asks it and since when, the options as large
  * buttons (multiple choice, the recommended one put forward), free text, "Send" for it
  * alone. Draft restored, saved while typing, erased on success. `reglages` (the "For You"
@@ -148,6 +168,7 @@ export function ptQuestion(q, settings = {}) {
         input,
         h('span', { class: 'pt-letter', text: String.fromCharCode(65 + i) }),
         h('span', { class: 'pt-opt-t' }, refNodes(label, true)),
+        ptConfidence(q, i),
         q.recommended === i ? h('span', { class: 'pt-reco', text: t('pt.recommended') }) : null));
     });
   }
@@ -236,6 +257,7 @@ export function ptQuestion(q, settings = {}) {
         onclick: close })),
     thread ? null : authorSmall(questionCardAuthor(q)),
     body,
+    ptStakes(q),
     // Text and send on one line: several questions read at a glance.
     // The length warning follows, hidden while the text is under the cap.
     h('div', { class: 'pt-reply' }, text, send),

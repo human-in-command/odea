@@ -8,6 +8,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // ForYouQuestionJSON is a question waiting for the human in For You. Fields
@@ -15,26 +16,28 @@ import (
 // foreign author shows only what the viewer may know.
 type ForYouQuestionJSON struct {
 	httpx.ForYouSpaces
-	AuthorAgentType        string          `json:"author_agent_type,omitempty"`
-	AuthorExternal         bool            `json:"author_external,omitempty"`
-	AuthorHandle           string          `json:"author_handle"`
-	AuthorOwnerDisplayName string          `json:"author_owner_display_name,omitempty"`
-	AuthorPublicNameSource string          `json:"author_public_name_source,omitempty"`
-	AuthorRef              string          `json:"author_ref,omitempty"`
-	AuthorRepo             *string         `json:"author_repo"`
-	AuthorSessionCode      *string         `json:"author_session_code"`
-	AuthorSessionRole      *string         `json:"author_session_role"`
-	Content                string          `json:"content"`
-	CreatedAt              string          `json:"created_at"`
-	Late                   *string         `json:"late"`
-	MessageID              int64           `json:"message_id"`
-	Options                json.RawMessage `json:"options"`
-	Recommended            *int            `json:"recommended"`
-	RemindBack             bool            `json:"remind_back,omitempty"`
-	RequestID              int64           `json:"request_id"`
-	Summary                string          `json:"summary"`
-	ThreadID               int64           `json:"thread_id"`
-	ThreadSubject          string          `json:"thread_subject"`
+	AuthorAgentType        string           `json:"author_agent_type,omitempty"`
+	AuthorExternal         bool             `json:"author_external,omitempty"`
+	AuthorHandle           string           `json:"author_handle"`
+	AuthorOwnerDisplayName string           `json:"author_owner_display_name,omitempty"`
+	AuthorPublicNameSource string           `json:"author_public_name_source,omitempty"`
+	AuthorRef              string           `json:"author_ref,omitempty"`
+	AuthorRepo             *string          `json:"author_repo"`
+	AuthorSessionCode      *string          `json:"author_session_code"`
+	AuthorSessionRole      *string          `json:"author_session_role"`
+	Confidences            []int            `json:"confidences,omitempty"`
+	Content                string           `json:"content"`
+	CreatedAt              string           `json:"created_at"`
+	Late                   *string          `json:"late"`
+	MessageID              int64            `json:"message_id"`
+	Options                json.RawMessage  `json:"options"`
+	Recommended            *int             `json:"recommended"`
+	RemindBack             bool             `json:"remind_back,omitempty"`
+	RequestID              int64            `json:"request_id"`
+	Stakes                 apiv3.CardStakes `json:"stakes,omitempty"`
+	Summary                string           `json:"summary"`
+	ThreadID               int64            `json:"thread_id"`
+	ThreadSubject          string           `json:"thread_subject"`
 }
 
 func (q *ForYouQuestionJSON) SpacedThreadID() int64 { return q.ThreadID }
@@ -70,6 +73,10 @@ func ForYouQuestionOf(q uiports.UIPendingRequest, now time.Time) ForYouQuestionJ
 		Summary:           q.Summary,
 		ThreadID:          q.ThreadID,
 		ThreadSubject:     q.ThreadSubject,
+	}
+	out.Confidences = q.Confidences
+	if s := apiv3.CardStakes(q.Stakes); s.Valid() {
+		out.Stakes = s
 	}
 	if q.AuthorExternal {
 		out.AuthorExternal = true
