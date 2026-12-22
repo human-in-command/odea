@@ -32,7 +32,7 @@ func TestAutomaticAnswerReads(t *testing.T) {
 		VALUES ('autoreader', 'Auto Reader', 'reader@example.test', TRUE, $1) RETURNING id`, now)
 	machineID := seed(`INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'box', 'machine') RETURNING id`, userID)
 	agentID := seed(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'author', 'demo') RETURNING id`, machineID)
-	humanID := seed(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'human', 'person', 'demo') RETURNING id`, machineID)
+	humanID := seed(`INSERT INTO agents (machine_id, agent_type, name, repo, user_id) VALUES ($1, 'human', 'person', 'demo', $2) RETURNING id`, machineID, userID)
 	threadID := seed(`INSERT INTO threads (subject, owner_user_id, created_by, scope) VALUES ('Cards', $1, $2, 'personal') RETURNING id`, userID, agentID)
 	message := func(kind string, author int64, at time.Time) int64 {
 		return seed(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
