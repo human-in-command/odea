@@ -17,6 +17,8 @@ import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
 import { nonNativeProvider } from './machines-board-pure.js';
 import { filterItems } from './machines-view-pure.js';
 import { deprecatedMark } from './machines-pure.js';
+import { mcpForTool } from './machines-mcp-pure.js';
+import { mcpLine } from './machines-mcp.js';
 import { OUTILS, providerName } from '../core/outils.js';
 import { bySubject, compareRows, knowHow, shortVersion, TOOLS_PATH, toolPath, verdict } from './tool-sheet-pure.js';
 import { availableSubjects, DEFAULT_CAP_FILTERS, filterCapabilityRows, machinesForCapFilter,
@@ -149,7 +151,8 @@ function placeRow(c, row, tool, msg, toolSwitch, accountsById) {
       h('span', { class: `ml-dot ${there ? c.health : 'away'}`, 'aria-hidden': 'true' }),
       h('span', { class: 'ts-place-name', text: c.name }),
       h('span', { class: 'ts-place-meta', title: (cell && cell.version) || null, text: meta })),
-    there ? h('div', { class: 'ts-place-ctl' }, toolSwitch(c, row, msg)) : null);
+    there ? h('div', { class: 'ts-place-ctl' }, toolSwitch(c, row, msg)) : null,
+    there ? mcpLine(mcpForTool(c.host, tool)) : null);
 }
 
 function placesBlock(tool, row, m, toolSwitch, msg) {

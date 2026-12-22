@@ -13,6 +13,7 @@ import { contextLabels, projectSpaceLabel } from '../core/context-filter-pure.js
 import { currentSpaces } from '../core/context-filter.js';
 import { repoSlot, rootOption, toolsInOrder } from './machines-pure.js';
 import { isMine, machineHealth } from './machines-view-pure.js';
+import { mcpOf } from './machines-mcp-pure.js';
 
 // The tables below carry keys, translated at use (`tp`): the interface language can change
 // after module load.
@@ -145,7 +146,7 @@ export function machineTools(p) {
   const out = new Map();
   for (const i of p.installations || []) {
     out.set(i.tool, { outil: i.tool, version: i.version, etat: i.state, deprecie: !!i.deprecated,
-      account: i.tool_account_id ?? null, credentialMissing: !!i.credential_missing });
+      account: i.tool_account_id ?? null, credentialMissing: !!i.credential_missing, mcp: mcpOf(i) });
   }
   for (const o of (p.inventory && p.inventory.tools) || []) {
     const cur = out.get(o.tool);
