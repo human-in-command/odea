@@ -266,9 +266,9 @@ export interface Apiv3AutoAnswerCitingDecision {
 export interface Apiv3AutoAnswerCorrectionFacts {
   agent_messages: number;
   decisions: Apiv3AutoAnswerCitingDecision[] | null;
-  has_project: boolean;
   launched_sessions: number;
   nobody_will_read: boolean;
+  has_project: boolean;
   received: boolean;
   request_id: number;
   status: Apiv3AutoAnswerStatus;
