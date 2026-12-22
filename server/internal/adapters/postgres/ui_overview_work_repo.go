@@ -9,10 +9,11 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// ListOverviewSessionWorkBuckets returns the working seconds of sessionIDs per
-// owner (the owner of the session machine), per half-hour bucket of the buckets-long grid that starts at windowStart. Minutes
-// before the grid are dropped; minutes past its last bucket count in the last one.
-// The caller passes the sessions of the chains it shows, predecessors included.
+// ListOverviewSessionWorkBuckets returns the working seconds of sessionIDs per owner
+// (the owner of the session machine) and per half-hour bucket of the buckets-long grid
+// that starts at windowStart. Minutes before the grid are dropped; minutes past its
+// last bucket count in the last one. The caller passes the sessions of the chains it
+// shows, predecessors included.
 func (r *UIRepo) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs []int64, windowStart time.Time, buckets int) ([]uiports.UIOverviewSessionWorkBucket, error) {
 	if len(sessionIDs) == 0 || buckets <= 0 {
 		return nil, nil
@@ -54,14 +55,17 @@ func (r *UIRepo) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs 
 }
 
 // ListOverviewLauncherNodes returns the launcher graph of sessionIDs: every session
-// reached from them by relaunch predecessor or spawn parent, recursively, with its
-// own relaunch predecessor, its spawn parent, and the current head of its chain (the
-// latest session reached by following relaunches forward). The graph is not
-// filtered by visibility: the caller keeps only what the viewer sees.
+// reached from them by relaunch predecessor or spawn parent, recursively, with its own
+// relaunch predecessor and its spawn parent. Only upward links are followed, so a
+// successor that never wrote is never part of the graph. The graph is not filtered by
+// visibility: the caller keeps only what the viewer sees.
 func (r *UIRepo) ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int64) ([]uiports.UIOverviewLauncherNode, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
+	// One recursive term: a recursive CTE accepts a single recursive branch, so the
+	// two upward links (predecessor and spawn parent) are expanded by a LATERAL VALUES
+	// list instead of two UNIONed branches.
 	rows, err := r.q(ctx).Query(ctx, `
 		WITH RECURSIVE closure AS (
 			SELECT s.id, s.relaunch_of, sa.requester_session_id AS spawn_parent_id
@@ -71,12 +75,8 @@ func (r *UIRepo) ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int
 			UNION
 			SELECT p.id, p.relaunch_of, pa.requester_session_id
 			FROM closure c
-			JOIN sessions p ON p.id = c.relaunch_of
-			LEFT JOIN actions pa ON pa.id = p.spawn_action_id
-			UNION
-			SELECT p.id, p.relaunch_of, pa.requester_session_id
-			FROM closure c
-			JOIN sessions p ON p.id = c.spawn_parent_id
+			CROSS JOIN LATERAL (VALUES (c.relaunch_of), (c.spawn_parent_id)) AS up(id)
+			JOIN sessions p ON p.id = up.id
 			LEFT JOIN actions pa ON pa.id = p.spawn_action_id
 		)
 		SELECT id, relaunch_of, spawn_parent_id FROM closure
