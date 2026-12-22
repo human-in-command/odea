@@ -119,7 +119,8 @@ export function toolQuota(accounts, tool, machineName = '') {
   const cs = cands.length ? cands
     : accounts.filter((c) => (c.machines || []).some((p) => p.state !== 'excluded' && (p.tools || []).includes(tool)));
   if (!cs.length) return null;
-  const qs = cs.flatMap((c) => c.quotas || []).filter((q) => q && q.unit !== 'amount' && Number.isFinite(Number(q.utilization)));
+  const qs = cs.flatMap((c) => c.quotas || []).filter((q) => q && q.unit !== 'amount'
+    && q.utilization != null && Number.isFinite(Number(q.utilization)));
   if (!qs.length) return null;
   const windowName = { '5h': '5\u00a0h', week: tp('machines.week_short'), cycle: tp('machines.month') };
   const order = ['5h', 'week', 'cycle'];

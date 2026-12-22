@@ -27,6 +27,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -284,6 +285,9 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 			an.SessionQuotas = sessionQuotasFor(c.Tools, an.Name())
 			an.DisableStoredLoginQuota = !useClaudeStoredLogin
 		}
+		if x, ok := f.(*providers.XAI); ok {
+			x.Plan = planQuotasFor(c.Tools, x.Name())
+		}
 	}
 	c.QuotasS = QuotasS
 	if v := conf.QuotasEveryS; v != nil && *v != 0 {
@@ -319,6 +323,17 @@ func sessionQuotasFor(all []contract.Tool, provider string) func() *contract.Quo
 			if p == provider {
 				return sq.ReadSessionQuotas
 			}
+		}
+	}
+	return nil
+}
+
+// planQuotasFor: the on-demand plan reader (contract.PlanQuotas) of a tool
+// serving `provider`, resolved here like sessionQuotasFor.
+func planQuotasFor(all []contract.Tool, provider string) contract.PlanQuotas {
+	for _, o := range all {
+		if pq, ok := o.(contract.PlanQuotas); ok && slices.Contains(pq.Providers(), provider) {
+			return pq
 		}
 	}
 	return nil

@@ -178,6 +178,10 @@ type Window struct {
 	Window      string
 	Utilization float64
 	ResetAt     string
+	// StartsAt: the start of the running period; "": not reported.
+	StartsAt string
+	// ShareUnknown: the source gives no share used; Utilization means nothing.
+	ShareUnknown bool
 }
 
 // Quotas: figures only.
@@ -187,6 +191,8 @@ type Quotas struct {
 	Reliability string
 	// Unmeasured: why there is no window, when the source can say; "" otherwise.
 	Unmeasured string
+	// PlanNameOnly: the plan name is shown and says nothing of the billing tier.
+	PlanNameOnly bool
 }
 
 // Signal: what the hook shim passes to the service (`start`, `pause`…),
