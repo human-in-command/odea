@@ -2,6 +2,7 @@ package content
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"odea/server/internal/domain"
@@ -33,7 +34,8 @@ func TestDeckQuestionFromPatch(t *testing.T) {
 		"not a text":  `{"question":3}`,
 	} {
 		_, err := deckQuestionFromPatch(patchBody(t, raw))
-		ref, ok := err.(*domain.Refusal)
+		var ref *domain.Refusal
+		ok := errors.As(err, &ref)
 		if !ok || ref.Code != apiv3.CodeInvalidField || ref.WhatToDo == "" {
 			t.Errorf("%s: want an invalid_field refusal with what_to_do, got %v", name, err)
 		}
