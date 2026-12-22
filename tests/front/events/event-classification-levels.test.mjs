@@ -34,8 +34,8 @@ test('Level 2 (alert) — credit exhausted, launch/end failure, cold close, expi
   assert.equal(eventRendering(sys('invited', { cause: 'credit_exhausted', credit: { session: 'web-portal-zcode@host « Dev T-2425 »', provider: 'zai', provider_label: 'GLM Coding Plan', window: '5h', utilization: 100 } })).ton, 'warn');
 
   const suspended = sys('invited', { cause: 'credit_exhausted', credit: { session: 'worker@host#abcde', provider: 'google', suspended: true } });
-  assert.match(eventRendering(suspended).texte, /Gemini suspendu/);
-  assert.match(classifyEvent(suspended).action, /Gemini suspendu/);
+  assert.match(eventRendering(suspended).texte, /Google suspendu/);
+  assert.match(classifyEvent(suspended).action, /Google suspendu/);
 
   const raw = eventRendering(sys('invited', { cause: 'credit_exhausted', credit: { session: 'worker@host#abcde', provider: 'anthropic', window: 'week', utilization: 100, resets_at: '2026-12-10T05:00:00Z' } }));
   assert.match(raw.texte, /Claude/);

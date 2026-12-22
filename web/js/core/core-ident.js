@@ -37,12 +37,11 @@ export const ENROLL_STATE = {
 
 // The agent type in plain words (`agent_types` configuration): the `nom` of the tool sheet;
 // a type without a name is displayed as is.
-const TOOL = Object.fromEntries(Object.entries(TOOLS).filter(([, f]) => f.nom).map(([t, f]) => [t, f.nom]));
 const NO_REPO = 'aucun'; // repository explicitly declared absent
 // the only type with a free name: `nom_libre` of the sheet
-const APP_TYPE = Object.keys(TOOLS).find((t) => TOOLS[t].nom_libre);
+const isAppType = (t) => !!(t && Object.hasOwn(TOOLS, t) && TOOLS[t] && TOOLS[t].nom_libre);
 
-export function toolName(t) { return t ? (TOOL[t] || t) : '—'; }
+export function toolName(t) { return t ? ((Object.hasOwn(TOOLS, t) && TOOLS[t] && TOOLS[t].nom) || t) : '—'; }
 export function hasRepo(repo) { return !!repo && repo !== NO_REPO; }
 
 // Color of a session in a thread: that of its REPOSITORY in the Network view
@@ -101,8 +100,8 @@ function fact(k, v) {
 export function humanAgent(handle) {
   if (!handle) return tp('core.an_agent');
   const name = String(handle).split('@')[0];
-  for (const [k, v] of Object.entries(TOOL)) {
-    if (name.endsWith('-' + k)) return `${name.slice(0, -k.length - 1)} · ${v}`;
+  for (const [k, f] of Object.entries(TOOLS)) {
+    if (f && f.nom && name.endsWith('-' + k)) return `${name.slice(0, -k.length - 1)} · ${f.nom}`;
   }
   return name;
 }
@@ -242,7 +241,7 @@ function sessionTag(code, roleName) {
  */
 export function toolLabel(a) {
   if (!a || typeof a !== 'object') return toolName('');
-  return a.agent_type === APP_TYPE && a.name ? a.name : toolName(a.agent_type);
+  return isAppType(a.agent_type) && a.name ? a.name : toolName(a.agent_type);
 }
 
 /** The identity as text only: "workstation › ops-control › Claude Code". */
@@ -278,7 +277,7 @@ export function ident(a, o) {
     main.push(p);
   });
   const meta = [];
-  if (a.agent_type === APP_TYPE) meta.push(h('span', { class: 'fact', text: tp('core.application') }));
+  if (isAppType(a.agent_type)) meta.push(h('span', { class: 'fact', text: tp('core.application') }));
   if (a.session_code) meta.push(sessionTag(a.session_code, a.session_role));
   else if (session) meta.push(fact(tp('core.session_no_k'), session));
   if (o.meta) meta.push(o.meta);

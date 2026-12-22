@@ -30,6 +30,7 @@
     "../../web/js/composer/presets-ui.js",
     "../../web/js/composer/sketch-render.js",
     "../../web/js/composer/sketch.js",
+    "../../web/js/core/catalog.js",
     "../../web/js/core/context-filter.js",
     "../../web/js/core/core-dom.js",
     "../../web/js/core/core-ident.js",

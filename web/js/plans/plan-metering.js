@@ -189,9 +189,6 @@ export function weekMarkers(nbSlices = SLICES_WEEK) {
   return { bande24h: strip24h, coches: checkedList };
 }
 
-const TOOL_PROVIDER = Object.fromEntries(Object.entries(SHEETS).filter(([, f]) => f.fournisseur)
-  .map(([t, f]) => [t, f.fournisseur]));
-
 /**
  * The tokens consumed per provider, slice by slice, from GET /api/v3/activity/history.
  */
@@ -202,7 +199,7 @@ export function tokensByProvider(hist, n = SLICES_WEEK) {
   const stepMs = (hist.step_min || 60) * 60 * 1000;
   if (t0 == null) return out;
   for (const s of hist.sessions) {
-    const f = TOOL_PROVIDER[s.tool];
+    const f = Object.hasOwn(SHEETS, s.tool) ? SHEETS[s.tool].fournisseur : undefined;
     if (!f) continue;
     const seriesEntry = out.get(f) || new Array(n).fill(0);
     for (const t of s.slices || []) {

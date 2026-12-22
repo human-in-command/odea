@@ -135,7 +135,7 @@ export function accountToolOptions(account) {
     }
   }
   for (const [key, meta] of Object.entries(OUTILS)) {
-    if (meta && meta.fournisseur && key !== 'cursor-ide') push(key);
+    if (meta && meta.connectable) push(key);
   }
   return [
     { value: '', label: tp('abonnements.tool_default') },

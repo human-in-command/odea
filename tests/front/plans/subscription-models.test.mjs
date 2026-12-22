@@ -305,6 +305,11 @@ test('accountToolOptions puts Automatic first, observed tools next, then remaini
   assert.deepEqual(opts[0], { value: '', label: 'Automatic' });
   assert.deepEqual(opts.slice(1, 4).map((o) => o.value), ['opencode', 'gemini', 'claude-code']);
   assert.equal(new Set(opts.map((o) => o.value)).size, opts.length);
+  const values = opts.map((o) => o.value);
+  assert.ok(!values.includes('cursor-ide'), 'non-connectable cursor-ide must be excluded via connectable');
+  assert.ok(!values.includes('claude-desktop'), 'non-connectable claude-desktop must be excluded');
+  assert.ok(!values.includes('copilot'), 'non-connectable copilot must be excluded');
+  assert.ok(values.includes('cursor-agent'), 'connectable cursor-agent must be included');
   setAppLanguage('fr');
   assert.deepEqual(accountToolOptions(null)[0], { value: '', label: 'Automatique' });
 });
