@@ -31268,6 +31268,7 @@ components:
         - context_nature
         - context_used
         - ended_at
+        - estimated_cost_usd
         - id
         - launcher
         - level
@@ -31319,6 +31320,10 @@ components:
         ended_at:
           type:
             - string
+            - 'null'
+        estimated_cost_usd:
+          type:
+            - number
             - 'null'
         id:
           type: integer
@@ -40004,6 +40009,7 @@ components:
         - cache_read
         - cache_write
         - cache_write_measure
+        - estimated_cost_usd
         - input
         - output
         - requests
@@ -40023,6 +40029,10 @@ components:
           enum:
             - measured
             - not_reported
+        estimated_cost_usd:
+          type:
+            - number
+            - 'null'
         input:
           type:
             - integer
@@ -40242,7 +40252,7 @@ components:
             - all
             - custom
     SessionUiUsageSessionItem:
-      description: uiUsageSessionItem is one row of the "sessions" list (41 keys, key order preserved).
+      description: uiUsageSessionItem is one row of the "sessions" list (42 keys, key order preserved).
       type: object
       required:
         - account_label
@@ -40262,6 +40272,7 @@ components:
         - context_used
         - ended_at
         - engine
+        - estimated_cost_usd
         - id
         - input
         - launcher
@@ -40360,6 +40371,10 @@ components:
             - 'null'
         engine:
           type: string
+        estimated_cost_usd:
+          type:
+            - number
+            - 'null'
         id:
           type: integer
         input:

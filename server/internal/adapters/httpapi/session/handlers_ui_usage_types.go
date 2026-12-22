@@ -27,7 +27,7 @@ type uiUsageTotals struct {
 	CacheWriteMeasure apiv3.MeasureState `json:"cache_write_measure"`
 }
 
-// uiUsageSessionItem is one row of the "sessions" list (41 keys, key order preserved).
+// uiUsageSessionItem is one row of the "sessions" list (42 keys, key order preserved).
 type uiUsageSessionItem struct {
 	ID         int64    `json:"id"`
 	Code       *string  `json:"code"`
@@ -74,11 +74,12 @@ type uiUsageSessionItem struct {
 	StartedAt       string             `json:"started_at"`
 	EndedAt         *string            `json:"ended_at"`
 	// [bar, input, output, cache read, cache write], the empty bars left out
-	Bars            [][5]int64                     `json:"bars"`
-	CacheEfficiency *domain.SessionCacheEfficiency `json:"cache_efficiency"`
-	Measures        *apiv3.UsageMeasureTotals      `json:"measures,omitempty"`
-	Lineage         []apiv3.UsageLineageStep       `json:"lineage,omitempty"`
-	LineageCount    *int                           `json:"lineage_count,omitempty"`
+	Bars             [][5]int64                     `json:"bars"`
+	CacheEfficiency  *domain.SessionCacheEfficiency `json:"cache_efficiency"`
+	EstimatedCostUSD *float64                       `json:"estimated_cost_usd"`
+	Measures         *apiv3.UsageMeasureTotals      `json:"measures,omitempty"`
+	Lineage          []apiv3.UsageLineageStep       `json:"lineage,omitempty"`
+	LineageCount     *int                           `json:"lineage_count,omitempty"`
 }
 
 // uiUsageNamedGroup is one "repositories" or "launchers" entry.

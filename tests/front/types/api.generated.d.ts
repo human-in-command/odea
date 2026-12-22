@@ -3725,6 +3725,7 @@ export interface Apiv3UsageSessionItem {
   started_at: string;
   ended_at: string | null;
   measures: Apiv3UsageMeasureTotals;
+  estimated_cost_usd: number | null;
   lineage?: Apiv3UsageLineageStep[];
   lineage_count?: number;
 }
@@ -6997,6 +6998,7 @@ export interface SessionUiSessionUsage {
   tokens: number;
   requests: number | null;
   requests_measure: Apiv3MeasureState;
+  estimated_cost_usd: number | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/session.uiSessionsListResponse */
@@ -7101,6 +7103,7 @@ export interface SessionUiUsageSessionItem {
   ended_at: string | null;
   bars: [number, number, number, number, number][] | null;
   cache_efficiency: DomainSessionCacheEfficiency | null;
+  estimated_cost_usd: number | null;
   measures?: Apiv3UsageMeasureTotals;
   lineage?: Apiv3UsageLineageStep[];
   lineage_count?: number;

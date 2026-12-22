@@ -375,7 +375,7 @@ func buildUsageScreenInputs(
 			Code:               r.Code,
 			Role:               r.Role,
 			Agent:              r.Agent,
-			Tool:               r.AgentType,
+			Tool:               resolvedUsageTool(r.AgentType, r.Adapter),
 			Machine:            r.Machine,
 			Repository:         r.Repo,
 			Model:              r.Model,

@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	sessionapp "odea/server/internal/app/session"
@@ -817,5 +818,118 @@ func TestUIUsageFilterOptionsAndRedundantReadCuts(t *testing.T) {
 	}
 	if len(apiOut.Sessions) != 2 || len(apiOut.Sessions[0].Lineage) != 2 {
 		t.Fatalf("expected intact lineage on /api/v3/usage, got %+v", apiOut.Sessions)
+	}
+}
+
+func TestUsageEndpointsEstimatedCostUSDParity(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	until := now.Truncate(time.Minute).Add(time.Minute)
+	since := until.Add(-24 * time.Hour)
+	sliceFrom := since.Add(40 * 30 * time.Minute).UTC().Format(time.RFC3339)
+	sliceTo := since.Add(42 * 30 * time.Minute).UTC().Format(time.RFC3339)
+
+	opus := "claude-opus-5-5"
+	unknown := "unpriced-model-x"
+	accPaid := int64(1)
+	accFree := int64(2)
+	accLocal := int64(3)
+
+	repo := &pr2aStubUsageRepo{
+		sessions: []sessionports.UsageSessionRow{
+			{
+				ID: 1, Code: "c1", Role: "Paid", Agent: "a1", AgentType: "", Adapter: "claude-code",
+				Machine: "box", Repo: "odea", ToolAccountID: &accPaid, AccountProvider: "anthropic",
+				BillingTier: domain.BillingTierPaid, Model: &opus, StartedAt: since,
+				InTok: 1_000_000, OutTok: 500_000, CRTok: 2_000_000, CWTok: 1_000_000, CacheWriteReported: true,
+				Requests: 5, RequestsReported: true,
+			},
+			{
+				ID: 2, Code: "c2", Role: "Free", Agent: "a2", AgentType: "gemini",
+				Machine: "box", Repo: "odea", ToolAccountID: &accFree, AccountProvider: "google",
+				BillingTier: domain.BillingTierFree, Model: &unknown, StartedAt: since,
+				InTok: 200_000, Requests: 2, RequestsReported: true,
+			},
+			{
+				ID: 3, Code: "c3", Role: "Local", Agent: "a3", AgentType: "opencode",
+				Machine: "box", Repo: "odea", ToolAccountID: &accLocal, AccountProvider: "local",
+				BillingTier: domain.BillingTierLocal, Model: &opus, StartedAt: since,
+				InTok: 200_000, Requests: 1, RequestsReported: true,
+			},
+			{
+				ID: 4, Code: "c4", Role: "Unpriced", Agent: "a4", AgentType: "grok",
+				Machine: "box", Repo: "odea", ToolAccountID: &accPaid, AccountProvider: "xai",
+				BillingTier: domain.BillingTierPaid, Model: &unknown, StartedAt: since,
+				InTok: 200_000, Requests: 1, RequestsReported: true,
+			},
+			{
+				ID: 5, Code: "c5", Role: "NoUsage", Agent: "a5", AgentType: "gemini",
+				Machine: "box", Repo: "odea", ToolAccountID: &accFree, AccountProvider: "google",
+				BillingTier: domain.BillingTierFree, Model: &opus, StartedAt: since,
+			},
+		},
+		samples: map[int64][]domain.UsageMinuteSample{
+			1: {
+				{Bar: 40, Input: 1_000_000, Requests: 1, RequestsReported: true},
+				{Bar: 45, Output: 500_000, CacheRead: 2_000_000, CacheWrite: 1_000_000, CacheWriteReported: true, Requests: 4, RequestsReported: true},
+			},
+			2: {{Bar: 45, Input: 200_000, Requests: 2, RequestsReported: true}},
+			3: {{Bar: 45, Input: 200_000, Requests: 1, RequestsReported: true}},
+			4: {{Bar: 45, Input: 200_000, Requests: 1, RequestsReported: true}},
+		},
+	}
+	rt := newUsageTestRouter(repo, now, map[int64]domain.SpaceSet{
+		1: {AllSpaces: true}, 2: {AllSpaces: true}, 3: {AllSpaces: true}, 4: {AllSpaces: true}, 5: {AllSpaces: true},
+	})
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
+
+	checkFull := func(label string, costs map[int64]*float64) {
+		if c := costs[1]; c == nil || math.Abs(*c-22.4) > 1e-9 {
+			t.Fatalf("%s session 1 estimated_cost_usd = %v, want 22.4", label, c)
+		}
+		if c := costs[2]; c == nil || *c != 0.0 {
+			t.Fatalf("%s session 2 estimated_cost_usd = %v, want 0.0", label, c)
+		}
+		for _, id := range []int64{3, 4, 5} {
+			if c := costs[id]; c != nil {
+				t.Fatalf("%s session %d estimated_cost_usd = %v, want nil", label, id, *c)
+			}
+		}
+	}
+
+	var apiOut apiv3.UsageResponse
+	recAPI := callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage?window=24h")
+	if recAPI.Code != http.StatusOK || json.Unmarshal(recAPI.Body.Bytes(), &apiOut) != nil {
+		t.Fatalf("GET /api/v3/usage failed: %d %s", recAPI.Code, recAPI.Body.String())
+	}
+	apiCosts := make(map[int64]*float64, len(apiOut.Sessions))
+	for _, s := range apiOut.Sessions {
+		apiCosts[s.ID] = s.EstimatedCostUSD
+	}
+	checkFull("/api/v3/usage", apiCosts)
+
+	var uiOut uiUsageResponse
+	recUI := callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage?window=24h")
+	if recUI.Code != http.StatusOK || json.Unmarshal(recUI.Body.Bytes(), &uiOut) != nil {
+		t.Fatalf("GET /api/v3/ui/usage failed: %d %s", recUI.Code, recUI.Body.String())
+	}
+	uiCosts := make(map[int64]*float64, len(uiOut.Sessions))
+	for _, s := range uiOut.Sessions {
+		uiCosts[s.ID] = s.EstimatedCostUSD
+	}
+	checkFull("/api/v3/ui/usage", uiCosts)
+
+	// Sliced query: both endpoints must compute slice cost ($4.00 for bar 40's 1M input).
+	sliceQuery := "?window=24h&slice_from=" + sliceFrom + "&slice_to=" + sliceTo
+	var apiSliced apiv3.UsageResponse
+	_ = json.Unmarshal(callRouterHandler(t, rt.handleUsage, op, "/api/v3/usage"+sliceQuery).Body.Bytes(), &apiSliced)
+	var uiSliced uiUsageResponse
+	_ = json.Unmarshal(callRouterHandler(t, rt.handleUIUsageParity, op, "/api/v3/ui/usage"+sliceQuery).Body.Bytes(), &uiSliced)
+	if len(apiSliced.Sessions) != 1 || apiSliced.Sessions[0].EstimatedCostUSD == nil || math.Abs(*apiSliced.Sessions[0].EstimatedCostUSD-4.0) > 1e-9 {
+		t.Fatalf("sliced /api/v3/usage sessions = %+v, want 4.0", apiSliced.Sessions)
+	}
+	if len(uiSliced.Sessions) != 1 || uiSliced.Sessions[0].EstimatedCostUSD == nil || math.Abs(*uiSliced.Sessions[0].EstimatedCostUSD-4.0) > 1e-9 {
+		t.Fatalf("sliced /api/v3/ui/usage sessions = %+v, want 4.0", uiSliced.Sessions)
 	}
 }

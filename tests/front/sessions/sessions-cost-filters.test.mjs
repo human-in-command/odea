@@ -1,8 +1,8 @@
 // Unit tests: the P3 cost/filters additions to the Sessions screen — cumulative tokens,
-// estimated API cost (API_PRICES, structured billing_tier, no model-name parsing),
-// account and cumulative period filters, tokens/cost sorts, FR/EN parity, service worker
-// module parity, file ceilings and no innerHTML (sessions-usage-pure.js +
-// filter-bar-pure.js — no DOM, no network).
+// server-provided estimated API cost (`usage.estimated_cost_usd`), account and cumulative
+// period filters, tokens/cost sorts, FR/EN parity, service worker module parity, file
+// ceilings and no innerHTML (sessions-usage-pure.js + filter-bar-pure.js — no DOM, no
+// network).
 //
 // COMMAND (from the repository root):
 //   node --test tests/front/sessions/sessions-cost-filters.test.mjs
@@ -10,8 +10,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-
-const root = fileURLToPath(new URL('../../../', import.meta.url));
 
 const P = await import(fileURLToPath(new URL('../../../web/js/sessions/sessions-usage-pure.js', import.meta.url)));
 const S = await import(fileURLToPath(new URL('../../../web/js/sessions/sessions-pure.js', import.meta.url)));
@@ -40,29 +38,18 @@ test('sessionUsageTokens: null without usage or without any counter', () => {
 
 // -- estimated API cost ----------------------------------------------------------
 
-test('sessionEstimatedCost: glm-5.3 rates applied per million tokens', () => {
-  // glm-5.3: [1.30, 4.60, 1.30, 0.26] $ per million (input, output, cache write, cache read).
-  const u = { input: 2e6, output: 1e6, cache_write: 1e6, cache_read: 10e6 };
-  const expected = 2 * 1.30 + 1 * 4.60 + 1 * 1.30 + 10 * 0.26;
-  assert.ok(Math.abs(P.sessionEstimatedCost(ses(1, { usage: u })) - expected) < 1e-9);
+test('sessionEstimatedCost: reads finite usage.estimated_cost_usd from the server', () => {
+  assert.equal(P.sessionEstimatedCost(ses(1, { usage: { input: 2e6, estimated_cost_usd: 11.1 } })), 11.1);
+  assert.equal(P.sessionEstimatedCost(ses(1, { billing_tier: 'free', usage: { input: 1e6, estimated_cost_usd: 0 } })), 0);
 });
 
-test('sessionEstimatedCost: an effort suffix keeps the rate of the model', () => {
-  const u = { input: 1e6, output: 0, cache_write: 0, cache_read: 0 };
-  assert.ok(Math.abs(P.sessionEstimatedCost(ses(1, { model: 'glm-5.3-medium', usage: u })) - 1.30) < 1e-9);
-});
-
-test('sessionEstimatedCost: no name parsing — "-free"/":free" suffixes stay unpriced, never 0', () => {
-  const u = { input: 1e6, output: 0, cache_write: 0, cache_read: 0 };
-  assert.equal(P.sessionEstimatedCost(ses(1, { model: 'glm-5.3-free', usage: u })), null);
-  assert.equal(P.sessionEstimatedCost(ses(1, { model: 'glm-5.3:free', usage: u })), null);
-  assert.equal(P.sessionEstimatedCost(ses(1, { model: 'free', usage: u })), null);
-});
-
-test('sessionEstimatedCost: structured billing_tier decides — free costs 0, local is unpriced', () => {
-  const u = { input: 1e6, output: 0, cache_write: 0, cache_read: 0 };
-  assert.equal(P.sessionEstimatedCost(ses(1, { model: 'muse-ember-1.1-free', billing_tier: 'free', usage: u })), 0);
-  assert.equal(P.sessionEstimatedCost(ses(1, { model: 'glm-5.3', billing_tier: 'local', usage: u })), null);
+test('sessionEstimatedCost: null when usage, field, or finite number is missing', () => {
+  assert.equal(P.sessionEstimatedCost(ses(1)), null);
+  assert.equal(P.sessionEstimatedCost(ses(1, { usage: { input: 1e6 } })), null);
+  assert.equal(P.sessionEstimatedCost(ses(1, { usage: { input: 1e6, estimated_cost_usd: null } })), null);
+  assert.equal(P.sessionEstimatedCost(ses(1, { usage: { input: 1e6, estimated_cost_usd: Number.NaN } })), null);
+  assert.equal(P.sessionEstimatedCost(ses(1, { usage: { input: 1e6, estimated_cost_usd: Number.POSITIVE_INFINITY } })), null);
+  assert.equal(P.sessionEstimatedCost(ses(1, { usage: { input: 1e6, estimated_cost_usd: '4.2' } })), null);
 });
 
 test('usageCostText: 0 formats as "$0", a cost as "~$4.20", null stays null', () => {
@@ -72,20 +59,16 @@ test('usageCostText: 0 formats as "$0", a cost as "~$4.20", null stays null', ()
 });
 
 test('a free account shows "$0", sorts under the paid ones and above the unmeasured', () => {
-  const u = { input: 1e6, output: 0, cache_write: 0, cache_read: 0 };
-  assert.equal(P.sessionUsageText(ses(1, { model: 'muse-ember-1.1-free', billing_tier: 'free', usage: u })), '1.0 M · $0');
-  const l = [ses(1), ses(2, { model: 'x-free', billing_tier: 'free', usage: u }), ses(3, { usage: { input: 8e6, output: 2e6 } })];
+  assert.equal(
+    P.sessionUsageText(ses(1, { model: 'muse-ember-1.1-free', billing_tier: 'free', usage: { input: 1e6, estimated_cost_usd: 0 } })),
+    '1.0 M · $0',
+  );
+  const l = [
+    ses(1, { usage: { input: 1e6, estimated_cost_usd: null } }),
+    ses(2, { model: 'x-free', billing_tier: 'free', usage: { input: 1e6, estimated_cost_usd: 0 } }),
+    ses(3, { usage: { input: 8e6, output: 2e6, estimated_cost_usd: 19.6 } }),
+  ];
   assert.deepEqual(S.sortSessions(l, 'cost').map((s) => s.id), [3, 2, 1]);
-});
-
-test('sessionEstimatedCost: null without usage or without a rate', () => {
-  assert.equal(P.sessionEstimatedCost(ses(1)), null);
-  assert.equal(P.sessionEstimatedCost(ses(1, { model: ' unknown-model ', usage: { input: 5 } })), null);
-});
-
-test('sessionEstimatedCost: a prefixed identifier falls back to its last path segment', () => {
-  const u = { input: 1e6, output: 0, cache_write: 0, cache_read: 0 };
-  assert.ok(Math.abs(P.sessionEstimatedCost(ses(1, { model: 'acct:personal/glm-5.3', usage: u })) - 1.30) < 1e-9);
 });
 
 // -- account key, sorts ----------------------------------------------------------

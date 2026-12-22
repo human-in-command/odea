@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -786,5 +787,85 @@ func TestBuildUsageScreenFilterOptionsPreFacetAndNonNil(t *testing.T) {
 	}
 	if len(res.FilterOptions.Tools) != 3 || res.FilterOptions.Tools[0] != "claude" || res.FilterOptions.Tools[1] != "codex" || res.FilterOptions.Tools[2] != "gemini" {
 		t.Fatalf("FilterOptions.Tools = %+v, want [claude codex gemini]", res.FilterOptions.Tools)
+	}
+}
+
+func TestBuildUsageScreenEstimatedCostUSD(t *testing.T) {
+	t.Parallel()
+
+	win := ParseUsageWindow("1h")
+	since := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	until := since.Add(win.Span)
+
+	inputs := []UsageScreenSessionInput{
+		{
+			ID: 1, Tool: "claude-code", Provider: "anthropic", Model: strp("claude-opus-5-5"),
+			BillingTier: tierp(apiv3.BillingTierPaid), Open: true, StartedAt: since,
+			FullWindowMeasures: NewUsageMeasureTotals(1_000_000, 500_000, 2_000_000, 1_000_000, true, 5, true),
+			Samples: []UsageMinuteSample{
+				{Bar: 5, Input: 1_000_000, Requests: 1, RequestsReported: true},
+				{Bar: 20, Output: 500_000, CacheRead: 2_000_000, CacheWrite: 1_000_000, CacheWriteReported: true, Requests: 4, RequestsReported: true},
+			},
+		},
+		{
+			ID: 2, Tool: "gemini", Provider: "google", Model: strp("unknown-free-model"),
+			BillingTier: tierp(apiv3.BillingTierFree), StartedAt: since,
+			FullWindowMeasures: NewUsageMeasureTotals(500_000, 100_000, 0, 0, false, 2, true),
+		},
+		{
+			ID: 3, Tool: "opencode", Provider: "local", Model: strp("claude-opus-5-5"),
+			BillingTier: tierp(apiv3.BillingTierLocal), StartedAt: since,
+			FullWindowMeasures: NewUsageMeasureTotals(500_000, 100_000, 0, 0, false, 1, true),
+		},
+		{
+			ID: 4, Tool: "grok", Provider: "xai", Model: strp("grok-build"),
+			BillingTier: tierp(apiv3.BillingTierPaid), StartedAt: since,
+			FullWindowMeasures: NewUsageMeasureTotals(500_000, 100_000, 0, 0, false, 1, true),
+		},
+		{
+			ID: 5, Tool: "gemini", Provider: "google", Model: strp("gemini-4-neon"),
+			BillingTier: tierp(apiv3.BillingTierFree), Open: true, StartedAt: since,
+			FullWindowMeasures: NewUsageMeasureTotals(0, 0, 0, 0, false, 0, false),
+		},
+	}
+
+	full := BuildUsageScreen(win, UsageQueryFilters{
+		Window: apiv3.UsageWindow1h, Since: since, Until: until,
+		Metric: apiv3.UsageMetricCalls, GroupBy: apiv3.UsageGroupBySession,
+	}, inputs, nil)
+
+	byID := make(map[int64]apiv3.UsageSessionItem, len(full.Sessions))
+	for _, s := range full.Sessions {
+		byID[s.Item.ID] = s.Item
+	}
+	if got := byID[1].EstimatedCostUSD; got == nil || math.Abs(*got-22.4) > 1e-9 {
+		t.Fatalf("paid priced cost = %v, want 22.4", got)
+	}
+	if got := byID[2].EstimatedCostUSD; got == nil || *got != 0.0 {
+		t.Fatalf("free tier cost = %v, want 0.0", got)
+	}
+	if got := byID[3].EstimatedCostUSD; got != nil {
+		t.Fatalf("local tier cost = %v, want nil", *got)
+	}
+	if got := byID[4].EstimatedCostUSD; got != nil {
+		t.Fatalf("unpriced paid cost = %v, want nil", *got)
+	}
+	if got := byID[5].EstimatedCostUSD; got != nil {
+		t.Fatalf("no-usage free cost = %v, want nil", *got)
+	}
+
+	// Slice covering only bar 5 (minutes [10..12)) -> only session 1's 1M input ($4.00).
+	sliceFrom := since.Add(10 * time.Minute)
+	sliceTo := since.Add(12 * time.Minute)
+	sliced := BuildUsageScreen(win, UsageQueryFilters{
+		Window: apiv3.UsageWindow1h, Since: since, Until: until,
+		SliceFrom: &sliceFrom, SliceTo: &sliceTo,
+		Metric: apiv3.UsageMetricCalls, GroupBy: apiv3.UsageGroupBySession,
+	}, inputs, nil)
+	if len(sliced.Sessions) != 1 || sliced.Sessions[0].Item.ID != 1 {
+		t.Fatalf("sliced sessions = %+v, want [session 1]", sliced.Sessions)
+	}
+	if got := sliced.Sessions[0].Item.EstimatedCostUSD; got == nil || math.Abs(*got-4.0) > 1e-9 {
+		t.Fatalf("sliced session 1 cost = %v, want 4.0", got)
 	}
 }
