@@ -16650,6 +16650,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/usage/models:
+    get:
+      operationId: get_ui_usage_models
+      summary: ""
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3UsageModelsResponse'
+        '4XX':
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/version:
     get:
       operationId: get_ui_version
@@ -31257,6 +31279,130 @@ components:
             - 'null'
         total_input_partial:
           type: boolean
+    Apiv3UsageModelRow:
+      type: object
+      required:
+        - account_label
+        - average_handoffs
+        - billing_tier
+        - enough
+        - incidents
+        - launches
+        - level
+        - measure_count
+        - median_duration_s
+        - median_margin_pct
+        - median_requests
+        - median_share_pct
+        - model
+        - provider
+        - ran_out
+        - scope
+        - tool_account_id
+        - window
+      properties:
+        account_label:
+          type:
+            - string
+            - 'null'
+        average_handoffs:
+          type:
+            - number
+            - 'null'
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        enough:
+          type: boolean
+        incidents:
+          type: integer
+        launches:
+          type: integer
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+            - null
+        measure_count:
+          type:
+            - integer
+            - 'null'
+        median_duration_s:
+          type:
+            - number
+            - 'null'
+        median_margin_pct:
+          type:
+            - number
+            - 'null'
+        median_requests:
+          type:
+            - number
+            - 'null'
+        median_share_pct:
+          type:
+            - number
+            - 'null'
+        model:
+          type: string
+        provider:
+          type: string
+        ran_out:
+          type: integer
+        scope:
+          type:
+            - string
+            - 'null'
+        tool_account_id:
+          type:
+            - integer
+            - 'null'
+        window:
+          type:
+            - string
+            - 'null'
+    Apiv3UsageModelsResponse:
+      type: object
+      required:
+        - min_launches
+        - mixed_plans
+        - paid
+        - since
+        - unknown_share
+        - unshared
+        - until
+      properties:
+        min_launches:
+          type: integer
+        mixed_plans:
+          type: integer
+        paid:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageModelRow'
+        since:
+          type: string
+        unknown_share:
+          type: integer
+        unshared:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageModelRow'
+        until:
+          type: string
     Apiv3UsagePaidQuotaEstimate:
       type: object
       required:

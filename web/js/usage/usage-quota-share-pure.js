@@ -60,7 +60,7 @@ export function formatGaugeDelta(deltaPct, lang) {
  * - measured with < 3 measurements or missing margin: "margin unknown (N meas.)" / "marge inconnue (N mes.)"
  * - measured with >= 3 measurements & margin: "~X.X ± Y.Y pts (N meas.)" / "~X,X ± Y,Y pts (N mes.)"
  * - any other combination: "" (no number)
- * @param {Apiv3UsagePaidQuotaEstimate|null|undefined} est
+ * @param {Pick<Apiv3UsagePaidQuotaEstimate, 'status'|'measure_count'|'estimated_share_pct'|'error_margin_pct'>|null|undefined} est
  * @param {string|null|undefined} [lang]
  * @param {{ billingTier?: Apiv3BillingTier }} [opts]
  * @returns {string}
