@@ -74,7 +74,7 @@ test('the departure of a session that launched nobody moves few others', () => {
 test('the ground of a project stays near the size its sessions need', () => {
   for (const n of [13, 56, 75, 135]) {
     const { R } = seat(team('p', n - 1));
-    assert.ok(R < projectRadius(n) * 1.4, `${n} sessions on a radius of ${R}, against ${projectRadius(n)}`);
+    assert.ok(R < projectRadius(n) * 1.7, `${n} sessions on a radius of ${R}, against ${projectRadius(n)}`);
   }
 });
 

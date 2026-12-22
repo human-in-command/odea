@@ -19,20 +19,18 @@ export const CITY_WIDTHS = [0.75, 1, 1.35];
 export const CITY_WORK_CAP = 45 * 60;
 const HALF_HOUR = 30 * 60;
 /** Cells a ground holds for each session, and from one size of ground to the next. */
-const AIR = 2.3, STEP = 1.3;
+const AIR = 3, STEP = 1.3;
 /** A launched session wishes to stand this far from its launcher, in cell spacings: from, to more. */
-const NEAR = 0.8, SPREAD = 1.6;
+const NEAR = 0.8, SPREAD = 3.6;
 /** How far from the middle a session without launcher may wish to stand, in cell spacings. */
-const ROOTS = 4;
+const ROOTS = 6;
 /** How wide, in radians, a session two launches deep fans out, away from the one above its launcher. */
 const FAN = 2.1;
-/** What standing against someone of another team costs, in cell spacings for each such neighbor. */
-const FOREIGN = 0.2;
 
 /**
  * @typedef {{id: string, code?: string|null, launcher?: string|null, started?: number|null,
  *   chain?: string|null, lx?: number, lz?: number, rank?: number}} Citizen
- * @typedef {{x: number, z: number, around: number[], who: Citizen|null}} Cell
+ * @typedef {{x: number, z: number, who: Citizen|null}} Cell
  */
 
 /**
@@ -51,7 +49,7 @@ export function cityWorkShare(halfHours, nowMs) {
 
 /**
  * The cells of the ground of `n` sessions, on a six-sided grid, the nearest to the middle
- * first, each knowing its neighbors; and the radius of that ground.
+ * first, and the radius of that ground.
  * @param {number} n @param {number} spacing
  */
 function ground(n, spacing) {
@@ -60,16 +58,10 @@ function ground(n, spacing) {
   const m = Math.ceil(Math.sqrt(size)) + 3;
   /** @type {Cell[]} */ const cells = [];
   for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) {
-    cells.push({ x: spacing * (i + (j & 1) / 2), z: spacing * Math.sqrt(3) / 2 * j, around: [], who: null });
+    cells.push({ x: spacing * (i + (j & 1) / 2), z: spacing * Math.sqrt(3) / 2 * j, who: null });
   }
   cells.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z) || a.x - b.x || a.z - b.z);
   cells.length = size;
-  cells.forEach((a, i) => {
-    for (let j = i + 1; j < cells.length; j++) {
-      if (Math.hypot(a.x - cells[j].x, a.z - cells[j].z) > spacing * 1.1) continue;
-      a.around.push(j); cells[j].around.push(i);
-    }
-  });
   const last = cells[cells.length - 1];
   return { cells, R: Math.hypot(last.x, last.z) + spacing / 2 };
 }
@@ -135,14 +127,10 @@ export function seatCity(members, r = G5) {
     // the middle does not follow the size of the ground: a step leaves it where it was
     const rho = by ? spacing * (NEAR + SPREAD * far) : spacing * ROOTS * Math.sqrt(far);
     const wx = (by ? by.x : 0) + Math.cos(a) * rho, wz = (by ? by.z : 0) + Math.sin(a) * rho;
-    const foreign = (/** @type {number} */ j) => {
-      const other = cells[j].who;
-      return !!lead && !!other && other !== lead && parent.get(other) !== lead;
-    };
     let best = cells[0], cost = Infinity;
     for (const c of cells) {
       if (c.who) continue;
-      const d = Math.hypot(c.x - wx, c.z - wz) + c.around.filter(foreign).length * FOREIGN * spacing;
+      const d = Math.hypot(c.x - wx, c.z - wz);
       if (d < cost - 1e-9) { cost = d; best = c; }
     }
     best.who = n;
