@@ -111,12 +111,18 @@ export function correctionCheck(form, facts) {
 }
 
 /**
- * What the screen offers after a correction: a stricter threshold when there is one. It changes
- * nothing by itself; the human clicks. ("Stop for this project" needs a project threshold the
- * contract does not yet expose, so it is not offered here.)
- * @param {unknown} threshold
- * @returns {Array<'raise'>}
+ * What the screen offers after a correction. It changes nothing by itself: the human clicks.
+ * "raise" steps the global threshold one level stricter, when there is one. "stop" sets the
+ * global threshold to never, and is offered only for a card without a project (a project's
+ * threshold is not settable from the interface yet: #1667).
+ * @param {unknown} threshold the global threshold
+ * @param {boolean} hasProject
+ * @returns {Array<'raise' | 'stop'>}
  */
-export function correctionOffers(threshold) {
-  return raiseTarget(threshold) ? ['raise'] : [];
+export function correctionOffers(threshold, hasProject) {
+  /** @type {Array<'raise' | 'stop'>} */
+  const out = [];
+  if (raiseTarget(threshold)) out.push('raise');
+  if (!hasProject && normalizeThreshold(threshold) !== 'never') out.push('stop');
+  return out;
 }

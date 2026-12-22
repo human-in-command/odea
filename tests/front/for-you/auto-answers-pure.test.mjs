@@ -87,7 +87,9 @@ test('the options of a correction are distinct whole numbers', () => {
   assert.deepEqual(P.correctionCheck({ body: '', options: [1, 1] }, sent), { ok: false, reason: 'invalid_option' });
 });
 
-test('after a correction the screen offers a stricter threshold, when there is one', () => {
-  assert.deepEqual(P.correctionOffers('from_80'), ['raise']);
-  assert.deepEqual(P.correctionOffers('never'), []);
+test('after a correction: raise when a stricter step exists; stop only for a card without a project', () => {
+  assert.deepEqual(P.correctionOffers('from_80', false), ['raise', 'stop']);
+  assert.deepEqual(P.correctionOffers('from_80', true), ['raise']);
+  assert.deepEqual(P.correctionOffers('never', false), []);
+  assert.deepEqual(P.correctionOffers('never', true), []);
 });

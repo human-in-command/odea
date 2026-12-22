@@ -266,6 +266,7 @@ export interface Apiv3AutoAnswerCitingDecision {
 export interface Apiv3AutoAnswerCorrectionFacts {
   agent_messages: number;
   decisions: Apiv3AutoAnswerCitingDecision[] | null;
+  has_project: boolean;
   launched_sessions: number;
   nobody_will_read: boolean;
   received: boolean;
@@ -8512,6 +8513,8 @@ export interface UiForYouExcerpt {
   excerpt: string;
   external?: boolean;
   public_name_source?: string;
+  automatic?: boolean;
+  request_id?: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouFactorChangeJSON */

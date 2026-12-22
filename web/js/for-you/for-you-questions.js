@@ -7,6 +7,7 @@
  * Imports `for-you-shared.js`; never imports `for-you.js` or sibling `for-you-*.js` modules.
  */
 
+import { correctionBox } from './auto-answers.js';
 import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName,
   now } from '../core/core.js';
 import { lengthWarning, forPicker, presetsBus, loadPresets } from '../composer/composer.js';
@@ -422,6 +423,8 @@ function ptThread(f, narrow) {
   const panelG = management.panel;
   function openManagement() { closePmenu(); management.open(); }
   const latest = (f.excerpts || [])[0];
+  // The latest message, when it is an automatic answer that left: its mark and correction.
+  const autoEx = latest && latest.automatic && latest.request_id ? latest : null;
   // The whole card opens the thread. A text selection does not navigate, copy-paste stays
   // possible: it is measured at click, and at mousedown before it, since a click completing
   // it collapses it before the click event.
@@ -458,7 +461,8 @@ function ptThread(f, narrow) {
       h('span', { class: 'pt-xh', title: sessionAddress(excerptAuthor(latest)) }, doSessionName(excerptAuthor(latest)),
         excerptAge(latest)),
       // The excerpt as plain text (no ** nor `, no agents' line).
-      h('div', { class: 'pt-xt', text: readableExcerpt(latest.excerpt) || '—' })) : null,
+      h('div', { class: 'pt-xt', text: readableExcerpt(latest.excerpt) || '—' }),
+      autoEx ? correctionBox(autoEx) : null) : null,
     // The "Open thread" button is gone: the card opens. A thread the user does not take
     // part in (only followed, or between agents) has no action row. The presets menu lives
     // in the row: anchor of the floating panel, out of the flow.

@@ -13,7 +13,8 @@ import { $, $$, api, clear, errorBox, fmtHM, h } from '../core/core.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { ptState } from './for-you-shared.js';
 import {
-  THRESHOLDS, automaticModeNotice, departureText, figuresRows, normalizeThreshold, thresholdLabel,
+  THRESHOLDS, automaticModeNotice, correctionCheck, correctionOffers, departureText, figuresRows,
+  normalizeThreshold, raiseTarget, thresholdLabel,
 } from './auto-answers-pure.js';
 
 /**
@@ -172,4 +173,149 @@ export function holdButton(q) {
     }
   };
   return b;
+}
+
+/**
+ * The correction of an automatic answer, by card. Its state lives here, not in the nodes: "For
+ * You" rebuilds its nodes on each read, and the box must keep what the human typed, the facts and
+ * the offers across them. `views` holds the redraw of the box on screen, per card.
+ * @type {Record<string, { open: boolean, reading: boolean, facts: any, draft: string, sending: boolean, done: boolean, err: any }>}
+ */
+const boxes = {};
+/** @type {Record<string, () => void>} */
+const views = {};
+
+/** @param {string} rid */
+function boxState(rid) {
+  if (!boxes[rid]) boxes[rid] = { open: false, reading: false, facts: null, draft: '', sending: false, done: false, err: null };
+  return boxes[rid];
+}
+
+/** @param {string} rid */
+function redrawBox(rid) {
+  const redraw = views[rid];
+  if (redraw) redraw();
+}
+
+/**
+ * Reads the facts before a correction: what the session did since its answer, and whether anybody
+ * will read the correction.
+ * @param {string} rid
+ */
+async function openBox(rid) {
+  const s = boxState(rid);
+  s.open = true;
+  s.err = null;
+  if (aa.settings === null) void loadSettings();
+  if (!s.facts) {
+    s.reading = true;
+    redrawBox(rid);
+    try {
+      s.facts = await api('GET', `/api/v3/ui/question/${encodeURIComponent(rid)}/correction`);
+    } catch (e) {
+      s.err = e;
+    } finally {
+      s.reading = false;
+    }
+  }
+  redrawBox(rid);
+}
+
+/**
+ * Sends the correction once, when the rule allows it (a sent answer, a text or an option). The
+ * box shows "corrected" only once the server answers.
+ * @param {string} rid
+ */
+async function sendCorrection(rid) {
+  const s = boxState(rid);
+  if (!s.facts) return;
+  const check = correctionCheck({ body: s.draft, options: [] }, s.facts);
+  if (check.ok === false) {
+    s.err = check.reason;
+    redrawBox(rid);
+    return;
+  }
+  s.sending = true;
+  s.err = null;
+  redrawBox(rid);
+  try {
+    await api('POST', `/api/v3/ui/question/${encodeURIComponent(rid)}/correction`, { body: s.draft.trim(), options: [] });
+    s.done = true;
+    s.draft = '';
+  } catch (e) {
+    s.err = e;
+  } finally {
+    s.sending = false;
+  }
+  redrawBox(rid);
+}
+
+/**
+ * The offer chosen after a correction: it changes the global threshold only on the human's click,
+ * and the screen shows the new value once the server confirms it.
+ * @param {'raise' | 'stop'} kind
+ * @param {string} threshold the current global threshold
+ */
+function offer(kind, threshold) {
+  const target = kind === 'raise' ? raiseTarget(threshold) : 'never';
+  if (target) void setThreshold(target);
+}
+
+/**
+ * The "automatic" mark of a sent answer, and its correction: a form that opens on the facts, one
+ * correction at most, then the offers. Clicks stop at the box: the card below opens its thread.
+ * @param {any} ex the excerpt of the card (`automatic` and `request_id` set)
+ * @returns {HTMLElement}
+ */
+export function correctionBox(ex) {
+  const rid = String(ex.request_id);
+  const box = h('div', { class: 'aa-box', onclick: (/** @type {Event} */ ev) => ev.stopPropagation(),
+    onkeydown: (/** @type {Event} */ ev) => ev.stopPropagation() });
+  const render = () => {
+    const s = boxState(rid);
+    clear(box);
+    box.appendChild(h('span', { class: 'aa-mark', text: tp('aa.mark') }));
+    if (!s.open) {
+      box.appendChild(h('button', { class: 'aa-correct', type: 'button', text: tp('aa.correct'),
+        onclick: () => void openBox(rid) }));
+      return;
+    }
+    if (s.reading) box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.loading') }));
+    if (s.facts) {
+      const f = s.facts;
+      if (f.nobody_will_read) box.appendChild(h('p', { class: 'aa-note', text: tp('aa.nobody') }));
+      box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.facts_msgs', { n: f.agent_messages }) }));
+      box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.facts_decisions', { n: (f.decisions || []).length }) }));
+      box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.facts_launches', { n: f.launched_sessions }) }));
+    }
+    if (s.done) {
+      box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.corrected') }));
+      const thr = normalizeThreshold(aa.settings && aa.settings.setting ? aa.settings.setting.threshold : null);
+      const offers = s.facts ? correctionOffers(thr, !!s.facts.has_project) : [];
+      box.appendChild(h('div', { class: 'aa-offers' }, offers.map((k) => h('button', {
+        class: 'aa-offer', type: 'button', title: tp(k === 'raise' ? 'aa.raise_tip' : 'aa.stop_tip'),
+        text: tp(k === 'raise' ? 'aa.raise' : 'aa.stop'), onclick: () => offer(k, thr),
+      }))));
+    } else if (s.facts && !s.reading) {
+      if (s.facts.status !== 'sent') {
+        box.appendChild(h('p', { class: 'aa-note', text: tp('aa.correct_not_sent') }));
+      } else {
+        const ta = h('textarea', { class: 'aa-input', rows: '3', placeholder: tp('aa.correct_placeholder'),
+          'aria-label': tp('aa.correct_placeholder'), disabled: s.sending });
+        ta.value = s.draft;
+        ta.addEventListener('input', () => { s.draft = ta.value; });
+        box.appendChild(ta);
+        box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.correct_hint') }));
+        box.appendChild(h('button', { class: 'aa-correct', type: 'button', disabled: s.sending,
+          text: tp('aa.correct_send'), onclick: () => void sendCorrection(rid) }));
+      }
+    }
+    if (s.err) {
+      if (typeof s.err === 'string') box.appendChild(h('p', { class: 'aa-note', text: tp(`aa.err_${s.err}`) }));
+      else box.appendChild(errorBox(s.err));
+    }
+  };
+  views[rid] = render;
+  render();
+  return box;
 }

@@ -22094,6 +22094,7 @@ components:
       required:
         - agent_messages
         - decisions
+        - has_project
         - launched_sessions
         - nobody_will_read
         - received
@@ -22108,6 +22109,8 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3AutoAnswerCitingDecision'
+        has_project:
+          type: boolean
         launched_sessions:
           type: integer
         nobody_will_read:
@@ -43817,6 +43820,10 @@ components:
           type: boolean
         public_name_source:
           type: string
+        automatic:
+          type: boolean
+        request_id:
+          type: integer
     UiForYouFactorChangeJSON:
       description: 'ForYouFactorChangeJSON is an unseen change of sign-in method: a passkey added or removed.'
       type: object
