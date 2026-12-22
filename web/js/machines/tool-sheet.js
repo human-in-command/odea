@@ -15,7 +15,7 @@
 import { h, toolName } from '../core/core.js';
 import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
 import { nonNativeProvider } from './machines-board-pure.js';
-import { filterItems } from './machines-view-pure.js';
+import { filterItems, unreadAt } from './machines-view-pure.js';
 import { deprecatedMark } from './machines-pure.js';
 import { mcpForTool } from './machines-mcp-pure.js';
 import { mcpLine } from './machines-mcp.js';
@@ -135,10 +135,13 @@ function rail(tool, m) {
 
 const MANY_PLACES = 5;
 
+const notThere = (/** @type {{ unread?: string[] }} */ c) => (unreadAt('tools', c.unread)
+  ? tp('machines.unread_in', { part: tp('machines.tools') }) : tp('machines.not_installed'));
+
 function placeRow(c, row, tool, msg, toolSwitch, accountsById) {
   const cell = row && row.cells.get(c.id);
   const there = !!cell;
-  const said = !there ? tp('machines.not_installed')
+  const said = !there ? notThere(c)
     : cell.state === 'off' ? tp('machines.ignored')
       : cell.state === 'new' ? tp('machines.inv_to_confirm')
         : cell.version ? shortVersion(cell.version) : tp('machines.used');
@@ -157,7 +160,7 @@ function placeRow(c, row, tool, msg, toolSwitch, accountsById) {
 
 function placesBlock(tool, row, m, toolSwitch, msg) {
   const many = m.columns.length >= MANY_PLACES;
-  const shown = many ? m.columns.filter((c) => row && row.cells.has(c.id)) : m.columns;
+  const shown = many ? m.columns.filter((c) => (row && row.cells.has(c.id)) || unreadAt('tools', c.unread)) : m.columns;
   const rest = m.columns.filter((c) => !shown.includes(c));
   return h('div', { class: 'ts-places' },
     shown.map((c) => placeRow(c, row, tool, msg, toolSwitch, m.accountsById)),

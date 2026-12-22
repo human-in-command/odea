@@ -275,6 +275,7 @@ type MachineOverview struct {
 	GlobalMCPPolicy     *MachineGlobalMCPPolicy    `json:"global_mcp_policy,omitempty"`
 	Owner               *string                    `json:"owner,omitempty"`
 	LaunchesElsewhere   *bool                      `json:"launches_elsewhere,omitempty"`
+	Unread              []UnreadPart               `json:"unread,omitempty"`
 }
 
 // MachinesOverviewResponse is returned by GET /api/v3/machines.
@@ -283,4 +284,5 @@ type MachinesOverviewResponse struct {
 	Now               string                `json:"now"`
 	Machines          []MachineOverview     `json:"machines"`
 	ToolAccounts      []OverviewToolAccount `json:"tool_accounts"`
+	Unread            []UnreadPart          `json:"unread,omitempty"`
 }

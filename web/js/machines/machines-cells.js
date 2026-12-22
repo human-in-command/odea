@@ -20,13 +20,13 @@ import { deprecatedMark, mergeCandidates, repoSlot, trustedRoots } from './machi
 import { toolConnectionStatus } from './machines-tools-pure.js';
 import { machineSessionsPath } from '../sessions/sessions-pure.js';
 import { projectPath, sheetlessPath } from '../projects/repositories-pure.js';
-import { filterItems, filterVisible, focusAfter, launchesElsewhere } from './machines-view-pure.js';
+import { filterItems, filterVisible, focusAfter, launchesElsewhere, UNREAD_LABELS, unreadAt } from './machines-view-pure.js';
 import { bulkApprovePayload, focusAfterGroupBulk, PENDING_GROUPS_VISIBLE, pendingKindCounts,
   slicePendingGroups, summarizeBulkResult } from './machines-pending-pure.js';
 import { folderName, ignoredRepos, nonNativeProvider, projectSessions, toolSessions, trustOf } from './machines-board-pure.js';
 import { toolPath } from './tool-sheet-pure.js';
 import { mcpLine } from './machines-mcp.js';
-import { accountsLines, action, choiceWords, connectorFacts, contextBadge, groupInv, lineSystem,
+import { accountsLines, action, choiceWords, connectorFacts, contextBadge, groupInv, lineSystem, unreadLine,
   machineFlow, machineTools, rootBlocks, sectionIgnores, tagConnector } from './machines-inventory.js';
 
 const CHOICES = '/api/v3/ui/machines/choices';
@@ -101,8 +101,21 @@ function pendingItemLabel(x, claimed) {
   return [kindTag, h('span', { class: x.kind === 'root' ? 'mono ml-name-link' : 'ml-name-link', text: x.label })];
 }
 
+/** A tool a machine has no cell for: not there, or not known.
+ * @param {{ unread?: string[] }} c */
+const noCell = (c) => (unreadAt('tools', c.unread) ? unreadLine('tools') : h('span', { class: 'ml-cell-none', text: '—' }));
+
+/** The tools or projects tab of a machine when its content could not be read, else null.
+ * @param {string} tab @param {{ unread?: string[] }} c */
+const unreadTab = (tab, c) => ((tab === 'tools' || tab === 'projects') && unreadAt(tab, c.unread) ? unreadLine(tab, 'ml-empty') : null);
+
+/** A tab label with its count, without it when the content could not be read.
+ * @param {'tools'|'projects'} place @param {number} count @param {{ unread?: string[] }} c */
+const tabLabel = (place, count, c) => `${tp(UNREAD_LABELS[place])}${unreadAt(place, c.unread) ? '' : ` (${count})`}`;
+
 /** The state of a machine in a few words. */
 export function machineState(c) {
+  if (c.health === 'unread') return unreadLine('state', 'ml-state');
   if (c.health === 'cut') return h('span', { class: 'ml-state cut', title: tp('machines.access_cut_tip'), text: tp('machines.access_cut') });
   if (c.health === 'live') {
     const n = c.host.sessions.filter(working).length;
@@ -172,7 +185,7 @@ export function createMachineCells(ctx) {
 
   function trustCell(c, msg) {
     const t = trustOf(c.host);
-    if (!t) return null;
+    if (!t) return unreadAt('folders', c.unread) ? unreadLine('folders') : null;
     const one = t.roots.length === 1;
     const on = t.state !== 'off';
     const where = t.state === 'partial' ? tp('machines.trust_in', { dossiers: t.trusted.map(folderName).join(', ') }) : null;
@@ -195,7 +208,7 @@ export function createMachineCells(ctx) {
 
   function toolCell(c, row, msg) {
     const cell = row.cells.get(c.id);
-    if (!cell) return h('span', { class: 'ml-cell-none', text: '—' });
+    if (!cell) return noCell(c);
     const sw = toolSwitch(c, row, msg);
     if (sw) return sw;
     const state = cell.state === 'new' ? 'off' : cell.state;
@@ -487,7 +500,8 @@ export function createMachineCells(ctx) {
       p ? machineFlow(p) : null,
       h('div', { class: 'ml-roots-block' },
         h('h3', { class: 'ml-sub-heading', text: tp('machines.folders') }),
-        roots.length ? rootBlocks(p, roots) : h('p', { class: 'ml-empty', text: tp('machines.no_root') })));
+        unreadAt('folders', c.unread) ? unreadLine('folders', 'ml-empty')
+          : roots.length ? rootBlocks(p, roots) : h('p', { class: 'ml-empty', text: tp('machines.no_root') })));
   }
 
   function detailAdvanced(c, m) {
@@ -496,24 +510,22 @@ export function createMachineCells(ctx) {
     return h('div', { class: 'ml-advanced-detail' },
       p ? h('div', { class: 'mb-facts' }, tagConnector(p), lineSystem(p.system)) : null,
       p ? connectorFacts(p) : null,
-      accounts.length ? groupInv(tp('machines.accounts'), accountsLines(p, accounts)) : null,
+      unreadAt('accounts', c.unread) ? unreadLine('accounts', 'ml-empty')
+        : accounts.length ? groupInv(tp('machines.accounts'), accountsLines(p, accounts)) : null,
       p ? machineLentSummaryLine(p.machine, m.availabilities && m.availabilities.items) : null,
-      c.token ? machineAdmin(c.token, m.tokensList, ctx.reload) : null);
+      c.token ? machineAdmin(c.token, m.tokensList, ctx.reload, c.unread) : null);
   }
 
   function machineDetailDrawer(c, m, counts) {
     const activeTab = ctx.getView().openTab || 'tools';
     const tabs = [
-      ['tools', `${tp('machines.tools')} (${counts.totalTools})`],
-      ['projects', `${tp('machines.repos')} (${counts.totalProjects})`],
+      ['tools', tabLabel('tools', counts.totalTools, c)],
+      ['projects', tabLabel('projects', counts.totalProjects, c)],
       ['rights', tp('machines.tab_rights_folders')],
       ['advanced', tp('machines.tab_advanced')],
     ];
-    let content = null;
-    if (activeTab === 'tools') content = detailTools(c, m);
-    else if (activeTab === 'projects') content = detailProjects(c, m);
-    else if (activeTab === 'rights') content = detailRights(c, m);
-    else content = detailAdvanced(c, m);
+    const detail = new Map([['tools', detailTools], ['projects', detailProjects], ['rights', detailRights]]).get(activeTab) || detailAdvanced;
+    const content = unreadTab(activeTab, c) || detail(c, m);
 
     return h('div', { class: 'ml-detail', id: `ml-detail-${c.id}` },
       h('div', { class: 'ml-detail-bar' },
@@ -527,8 +539,9 @@ export function createMachineCells(ctx) {
             text: label,
             onclick: () => ctx.show({ openMachine: c.id, openTab: id }),
           }))),
-        counts.sessions ? h('a', { class: 'ml-sessions-link', href: machineSessionsPath(c.name),
-          text: `${tn('machines.menu_sessions', counts.sessions)} ›` }) : null),
+        unreadAt('sessions', c.unread) ? unreadLine('sessions')
+          : counts.sessions ? h('a', { class: 'ml-sessions-link', href: machineSessionsPath(c.name),
+            text: `${tn('machines.menu_sessions', counts.sessions)} ›` }) : null),
       h('div', { class: 'ml-detail-body' }, content));
   }
 

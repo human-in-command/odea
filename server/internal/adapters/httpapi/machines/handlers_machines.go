@@ -13,6 +13,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	machinesports "odea/server/internal/ports/machines"
+	"odea/shared/apiv3"
 )
 
 type repoOverviewChoiceMeta struct {
@@ -65,6 +66,7 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 	now := h.deps.Clock.Now().UTC()
 	machinesOut := make([]machineOverviewJSON, 0)
 	allToolAccounts := make([]overviewToolAccountJSON, 0)
+	var unread []apiv3.UnreadPart
 
 	if h.deps.DBReady && h.deps.Machines != nil {
 		snap, err := h.deps.Machines.GetMachinesOverviewSnapshot(r.Context(), actor.PlatformAdmin, actor.UserID)
@@ -79,6 +81,7 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		machinesOut, allToolAccounts = h.assembleMachinesOverview(r.Context(), actor, contextMode, now, snap, marksByAccount)
+		unread = snap.Unread
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, machinesOverviewResponseJSON{
@@ -86,6 +89,7 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 		Now:               now.Format(time.RFC3339Nano),
 		Machines:          machinesOut,
 		ToolAccounts:      allToolAccounts,
+		Unread:            unread,
 	})
 }
 
