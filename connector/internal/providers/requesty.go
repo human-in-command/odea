@@ -183,9 +183,6 @@ func (r *Requesty) keyFile() string {
 			}
 		}
 	}
-	if r.home == "" {
-		return ""
-	}
 	return openCodeKeyFile(r.home, RequestyKeyFile)
 }
 
