@@ -227,6 +227,9 @@ type WarmHibernateOrchestrator interface {
 	// end-without-thread loop. It reports false when a wake-up claimed the
 	// session first: the wake-up wins, and there is nothing left to end.
 	EndSleepingSession(ctx context.Context, sessionID int64, reason string, now time.Time) (bool, error)
+	// RetryDeferred retries the wake-ups and account pauses that a failed read
+	// or write kept from being done.
+	RetryDeferred(ctx context.Context) (int, error)
 }
 
 // livenessStore is the volatile state this service needs: session
@@ -359,6 +362,7 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "thread_zdr", interval: s.cfg.FastInterval, fn: s.RunThreadZDRTick},
 		{name: "warm_hibernate", interval: s.cfg.FastInterval, fn: s.RunWarmHibernateTick},
 		{name: "auto_answers", interval: s.cfg.FastInterval, fn: s.RunAutoAnswerTick},
+		{name: "deferred_retries", interval: s.cfg.FastInterval, fn: s.RunDeferredRetriesTick},
 	}
 
 	if s.cfg.StaggerLoops && len(fastLoops) > 1 {

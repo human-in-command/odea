@@ -464,7 +464,7 @@ func RateLimitWindows(windows []rateWindow, measuredAt, now time.Time) []contrac
 // planTypeFree: the value of the daemon's coded `planType` for a free account.
 const planTypeFree = "free"
 
-// ReadSessionQuotas: contract.SessionQuotas— the OpenAI plan's rolling
+// ReadSessionQuotas: contract.SessionQuotas — the OpenAI plan's rolling
 // windows from the last recent `account/rateLimits/updated` notification, or
 // asked of the daemon when that is too old. Without a recent measurement: nil,
 // or no window and why the request gave none.

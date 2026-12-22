@@ -300,13 +300,13 @@ func TestWarmHibernateWake_AnotherSubscriptionAheadAtSameLevel(t *testing.T) {
 func TestWarmHibernateWake_EmptyLevel(t *testing.T) {
 	// 1. Falling asleep without a launch level deduces the level from the running model.
 	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
-	if kept := h.svc.keptSetupHandoff(h.ctx, h.sess); kept.Level != "expert" {
+	if kept, _ := h.svc.keptSetupHandoff(h.ctx, h.sess); kept.Level != "expert" {
 		t.Fatalf("keptSetupHandoff deduced level = %q, want expert", kept.Level)
 	}
 
 	// 2. Falling asleep on an unknown model stores an empty level.
 	hUnknown := newWakeTestHarness(t, "unknown-model", "")
-	if kept := hUnknown.svc.keptSetupHandoff(hUnknown.ctx, hUnknown.sess); kept.Level != "" {
+	if kept, _ := hUnknown.svc.keptSetupHandoff(hUnknown.ctx, hUnknown.sess); kept.Level != "" {
 		t.Fatalf("keptSetupHandoff on unknown model = %q, want empty", kept.Level)
 	}
 

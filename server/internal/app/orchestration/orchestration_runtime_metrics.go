@@ -57,10 +57,7 @@ func (s *Service) PutConnectorSessionMetrics(
 		)
 	}
 	now := s.clock.Now().UTC()
-	autoCfg, _ := s.stores.ConnectorTelemetry.GetUserAutoSuccessorConfig(ctx, actor.UserID)
-	if autoCfg.Threshold <= 0 {
-		autoCfg.Threshold = domain.DefaultAutoSuccessorThreshold
-	}
+	autoCfg := s.autoSuccessorConfig(ctx, actor.UserID)
 	// Phase 1: one read for the whole batch, then per-item ownership checks.
 	guards, err := s.loadConnectorGuards(ctx, sessionIDsOf(items, func(it ConnectorSessionMetricInput) int64 { return it.SessionID }))
 	if err != nil {
@@ -303,6 +300,21 @@ func (s *Service) processConnectorMetricWorkItem(ctx context.Context, actor doma
 		AutoHandoffTriggered: autoTriggered,
 		ObservedCompactions:  observedCompactions,
 	}
+}
+
+// autoSuccessorConfig reads the automatic successor settings. When they cannot
+// be read, no handoff is decided for this push: the next one reads them again.
+func (s *Service) autoSuccessorConfig(ctx context.Context, userID int64) domain.UserAutoSuccessorConfig {
+	cfg, err := s.stores.ConnectorTelemetry.GetUserAutoSuccessorConfig(ctx, userID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		s.deferredLogger().Warn("auto successor settings unread, no handoff decided",
+			slog.Int64("user_id", userID), slog.String("error", err.Error()))
+		return domain.UserAutoSuccessorConfig{}
+	}
+	if cfg.Threshold <= 0 {
+		cfg.Threshold = domain.DefaultAutoSuccessorThreshold
+	}
+	return cfg
 }
 
 func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Actor, it ConnectorSessionMetricInput, nature, mState string, autoCfg domain.UserAutoSuccessorConfig, now time.Time) bool {

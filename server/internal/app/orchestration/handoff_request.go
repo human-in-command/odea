@@ -178,7 +178,9 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 	if in.KeepContinuation {
 		// A warm hibernation keeps the setup as it is and is never refused for
 		// credit or tool: the wake-up checks the setup.
-		prep = s.keptSetupHandoff(ctx, sess)
+		if prep, err = s.keptSetupHandoff(ctx, sess); err != nil {
+			return preparedHandoff{}, 0, err
+		}
 	} else {
 		var prepErr error
 		prep, prepErr = s.prepareHandoffLaunch(ctx, sess, in)
