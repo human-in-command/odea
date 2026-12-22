@@ -82,7 +82,7 @@ func memorySearchThreadsSQL(match string) string {
 	       date_trunc('milliseconds', t.last_activity_at) AS at, t.created_by AS author,
 	       ''::text AS title,
 	       concat_ws(' — ', NULLIF(t.goal, ''), NULLIF(t.conclusion, ''), t.subject) AS body,
-	       ''::text AS deck_state, 0 AS deck_round
+	       ''::text AS deck_state
 	FROM searched s
 	JOIN threads t ON t.id = s.thread_id
 	WHERE (t.search_vector || to_tsvector('agora_search', COALESCE(t.conclusion, ''))) @@ ` + match + `
@@ -95,7 +95,7 @@ func memorySearchMessagesSQL(match string) string {
 	       date_trunc('milliseconds', m.created_at) AS at, m.author_agent AS author,
 	       ''::text AS title,
 	       concat_ws(' — ', NULLIF(m.summary, ''), m.content) AS body,
-	       ''::text AS deck_state, 0 AS deck_round
+	       ''::text AS deck_state
 	FROM searched s
 	JOIN messages m ON m.thread_id = s.thread_id AND m.id >= s.reads_from
 	WHERE m.search_vector @@ ` + match + `
@@ -112,7 +112,7 @@ func memorySearchDocumentsSQL(match, links string) string {
 	           (SELECT max(b.updated_at) FROM blocks b WHERE b.deck_id = dk.id AND b.archived_at IS NULL),
 	           dk.created_at)) AS at,
 	       dk.owner_agent AS author, dk.title,
-	       COALESCE(hit.body, '') AS body, dk.state AS deck_state, dk.round AS deck_round
+	       COALESCE(hit.body, '') AS body, dk.state AS deck_state
 	FROM (` + links + `) link
 	JOIN decks dk ON dk.id = link.deck_id AND dk.archived_at IS NULL
 	LEFT JOIN (
@@ -175,7 +175,7 @@ func (r *MemorySearchRepo) FindMatches(ctx context.Context, scope memoryports.Se
 	args = append(args, beforeAt, beforeKind, beforeID, query.Limit)
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, fmt.Sprintf(`
 		WITH searched AS (%s)
-		SELECT f.kind, f.id, f.thread_id, f.subject, f.at, COALESCE(f.author, 0), f.title, f.body, f.deck_state, f.deck_round
+		SELECT f.kind, f.id, f.thread_id, f.subject, f.at, COALESCE(f.author, 0), f.title, f.body, f.deck_state
 		FROM (%s) f
 		WHERE $%d::timestamptz IS NULL
 		   OR (f.at, f.kind COLLATE "C", f.id) < ($%d::timestamptz, $%d::text COLLATE "C", $%d::bigint)
@@ -187,7 +187,7 @@ func (r *MemorySearchRepo) FindMatches(ctx context.Context, scope memoryports.Se
 	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.MemoryMatch, error) {
 		var m domain.MemoryMatch
 		err := row.Scan(&m.Kind, &m.ID, &m.ThreadID, &m.ThreadSubject, &m.At, &m.AuthorAgentID,
-			&m.Title, &m.Text, &m.DeckState, &m.DeckRound)
+			&m.Title, &m.Text, &m.DeckState)
 		return m, err
 	})
 	if err != nil {

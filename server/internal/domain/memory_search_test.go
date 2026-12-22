@@ -34,7 +34,7 @@ func TestMemoryMatchReadableBy(t *testing.T) {
 	t.Parallel()
 	session, human := Actor{Kind: ActorSession}, Actor{Kind: ActorOperator}
 	from10 := ThreadReadAccess{Level: ThreadReadParticipant, ReadsFrom: 10}
-	draft := MemoryMatch{Kind: MemoryResultKindDocument, ID: 1, DeckState: "draft", DeckRound: 1}
+	draft := MemoryMatch{Kind: MemoryResultKindDocument, ID: 1, DeckState: DeckStateDraft}
 	for name, tc := range map[string]struct {
 		match  MemoryMatch
 		actor  Actor
@@ -49,6 +49,7 @@ func TestMemoryMatchReadableBy(t *testing.T) {
 		"free thread":                   {MemoryMatch{Kind: MemoryResultKindThread, ID: 1}, session, ThreadReadAccess{Level: ThreadReadFree}, false},
 		"draft for a session":           {draft, session, from10, true},
 		"draft for a human":             {draft, human, from10, false},
+		"delivered document":            {MemoryMatch{Kind: MemoryResultKindDocument, ID: 1, DeckState: DeckStateReady}, human, from10, true},
 		"draft without access":          {draft, session, NoThreadReadAccess(), false},
 		"unknown kind":                  {MemoryMatch{Kind: "file", ID: 1}, session, from10, false},
 	} {

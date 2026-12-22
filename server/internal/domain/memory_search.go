@@ -32,8 +32,7 @@ type MemoryMatch struct {
 	AuthorAgentID int64  // 0: unknown
 	Title         string // a document's title
 	Text          string
-	DeckState     string               // a document's state
-	DeckRound     int                  // a document's round
+	DeckState     DeckState            // a document's state
 	Decision      MemoryDecisionSource // where a decision is read from
 }
 
@@ -88,8 +87,9 @@ func MemoryMatchFromDecision(d MemoryDecision) MemoryMatch {
 }
 
 // ReadableBy reports whether the actor, whose access to the match's thread is
-// access, may read the match. A decision is never asked: its source already
-// answered.
+// access, may read the match. The search reads a document as it stands: a draft
+// of any round holds text not delivered yet, so only sessions find it. A
+// decision is never asked: its source already answered.
 func (m MemoryMatch) ReadableBy(actor Actor, access ThreadReadAccess) bool {
 	switch m.Kind {
 	case MemoryResultKindThread:
@@ -97,7 +97,7 @@ func (m MemoryMatch) ReadableBy(actor Actor, access ThreadReadAccess) bool {
 	case MemoryResultKindMessage:
 		return access.CanReadMessage(m.ID)
 	case MemoryResultKindDocument:
-		if actor.Kind != ActorSession && DeckHiddenAsDraft(m.DeckState, m.DeckRound) {
+		if actor.Kind != ActorSession && m.DeckState == DeckStateDraft {
 			return false
 		}
 		return access.ReadsContent()

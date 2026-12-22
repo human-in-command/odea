@@ -143,6 +143,8 @@ func TestMemorySearchDocumentsIntegration(t *testing.T) {
 	s.exec(t, `INSERT INTO deck_threads (deck_id, thread_id) VALUES ($1, $2)`, shared, s.mine)
 	titled, _ := s.document(t, s.mine, "Zebra by title", "ready", "nothing here")
 	draft, _ := s.document(t, s.mine, "Draft", "draft", "zebra in a draft")
+	revised, _ := s.document(t, s.mine, "Revised", "draft", "zebra not delivered yet")
+	s.exec(t, `UPDATE decks SET round = 2 WHERE id = $1`, revised)
 	archived, _ := s.document(t, s.mine, "Archived", "ready", "zebra archived")
 	s.exec(t, `UPDATE decks SET archived_at = now() WHERE id = $1`, archived)
 	_, block := s.document(t, s.mine, "Archived block", "ready", "zebra in an archived block")
@@ -152,7 +154,7 @@ func TestMemorySearchDocumentsIntegration(t *testing.T) {
 	out, raw := s.search(t, s.session, url.Values{"q": {"zebra"}, "in": {"documents"}})
 	got := foundIDs(out, apiv3.MemoryResultKindDocument)
 	slices.Sort(got)
-	if want := []int64{shared, titled, draft}; !slices.Equal(got, want) {
+	if want := []int64{shared, titled, draft, revised}; !slices.Equal(got, want) {
 		t.Errorf("session: documents = %v, want %v", got, want)
 	}
 	for _, r := range out.Results {
@@ -164,8 +166,8 @@ func TestMemorySearchDocumentsIntegration(t *testing.T) {
 		t.Errorf("the answer cites the thread the session cannot read: %s", raw)
 	}
 	out, _ = s.search(t, s.opHeaders, url.Values{"q": {"zebra"}, "in": {"documents"}, "thread": {fmt.Sprint(s.mine)}})
-	if got := foundIDs(out, apiv3.MemoryResultKindDocument); slices.Contains(got, draft) || len(got) != 2 {
-		t.Errorf("human: documents = %v, want the shared and the titled ones, without the draft %d", got, draft)
+	if got := foundIDs(out, apiv3.MemoryResultKindDocument); slices.Contains(got, draft) || slices.Contains(got, revised) || len(got) != 2 {
+		t.Errorf("human: documents = %v, want the shared and the titled ones, without the drafts %d and %d", got, draft, revised)
 	}
 }
 
