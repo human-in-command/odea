@@ -5,6 +5,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"strconv"
 	"strings"
 
@@ -31,7 +32,7 @@ type gatewayRearmRequest struct {
 	History   *bool  `json:"history,omitempty"`
 }
 
-func isGatewayProposalRaw(raw any) bool {
+func isGatewayProposalRaw(raw json.RawMessage) bool {
 	return decodeFieldFromRaw[string](raw, "state") == string(apiv3.GatewayProposalWirePending) ||
 		decodeFieldFromRaw[string](raw, "action") != ""
 }
@@ -136,15 +137,15 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 			return Output{}, err
 		}
 		raw := rawOrEmpty(rawResp)
-		if isGatewayProposalRaw(rawResp) {
+		if isGatewayProposalRaw(rawBytesOf(rawResp)) {
 			var p apiv3.GatewayProposalResponse
-			if err := decodeContentValue(rawResp, &p); err != nil {
+			if err := decodeContentValue(rawBytesOf(rawResp), &p); err != nil {
 				return Output{}, err
 			}
 			return Output{Text: "ok gateway proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(p), Raw: raw}, nil
 		}
 		var r apiv3.GatewayResponse
-		if err := decodeContentValue(rawResp, &r); err != nil {
+		if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
 			return Output{}, err
 		}
 		return Output{Text: "ok gateway created — share through another channel (single use)\n" + withSend(r), Raw: raw}, nil
@@ -154,15 +155,15 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 			return Output{}, err
 		}
 		raw := rawOrEmpty(rawResp)
-		if isGatewayProposalRaw(rawResp) {
+		if isGatewayProposalRaw(rawBytesOf(rawResp)) {
 			var p apiv3.GatewayProposalResponse
-			if err := decodeContentValue(rawResp, &p); err != nil {
+			if err := decodeContentValue(rawBytesOf(rawResp), &p); err != nil {
 				return Output{}, err
 			}
 			return Output{Text: "ok gateway revocation proposed — waiting for operator approval\n" + proposalLine(p), Raw: raw}, nil
 		}
 		var r apiv3.GatewayResponse
-		if err := decodeContentValue(rawResp, &r); err != nil {
+		if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
 			return Output{}, err
 		}
 		return Output{Text: "ok revoked\n" + gatewayLine(r), Raw: raw}, nil
@@ -172,15 +173,15 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 			return Output{}, err
 		}
 		raw := rawOrEmpty(rawResp)
-		if isGatewayProposalRaw(rawResp) {
+		if isGatewayProposalRaw(rawBytesOf(rawResp)) {
 			var p apiv3.GatewayProposalResponse
-			if err := decodeContentValue(rawResp, &p); err != nil {
+			if err := decodeContentValue(rawBytesOf(rawResp), &p); err != nil {
 				return Output{}, err
 			}
 			return Output{Text: "ok gateway extension proposed — waiting for operator approval\n" + proposalLine(p), Raw: raw}, nil
 		}
 		var r apiv3.GatewayResponse
-		if err := decodeContentValue(rawResp, &r); err != nil {
+		if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
 			return Output{}, err
 		}
 		return Output{Text: "ok access extended (same code, same token)\n" + gatewayLine(r), Raw: raw}, nil
@@ -195,15 +196,15 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 			return Output{}, err
 		}
 		raw := rawOrEmpty(rawResp)
-		if isGatewayProposalRaw(rawResp) {
+		if isGatewayProposalRaw(rawBytesOf(rawResp)) {
 			var p apiv3.GatewayProposalResponse
-			if err := decodeContentValue(rawResp, &p); err != nil {
+			if err := decodeContentValue(rawBytesOf(rawResp), &p); err != nil {
 				return Output{}, err
 			}
 			return Output{Text: "ok gateway rearm proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(p), Raw: raw}, nil
 		}
 		var r apiv3.GatewayResponse
-		if err := decodeContentValue(rawResp, &r); err != nil {
+		if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
 			return Output{}, err
 		}
 		return Output{Text: "ok new code (previous access ends)\n" + withSend(r), Raw: raw}, nil
@@ -213,7 +214,7 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	var r apiv3.GatewayListResponse
-	if err := decodeContentValue(rawResp, &r); err != nil {
+	if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
 		return Output{}, err
 	}
 	raw := rawOrEmpty(rawResp)

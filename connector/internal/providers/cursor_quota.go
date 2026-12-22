@@ -30,6 +30,8 @@ const (
 	cursorUsageURL  = "https://cursor.com/api/usage-summary"
 	cursorUsageName = "cycle"
 	cursorPlanMax   = 40
+	// cursorMembershipFree: the `membershipType` of a free account.
+	cursorMembershipFree = "free"
 )
 
 // cursorAuthPathFor follows the storage of cursor-agent 2026.10.01. Linux
@@ -223,7 +225,8 @@ func cursorQuotas(raw []byte, subscription string) (*contract.Quotas, error) {
 		Windows: []contract.Window{{
 			Window: cursorUsageName, Utilization: used / limit * 100, ResetAt: end,
 		}},
-		Plan: cursorPlan(subscription, &resp),
+		Plan:     cursorPlan(subscription, &resp),
+		FreeTier: string(resp.MembershipType) == cursorMembershipFree,
 	}, nil
 }
 

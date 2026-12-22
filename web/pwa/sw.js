@@ -393,6 +393,8 @@ const MODULES = [
   'sessions/session-actions.js',
   'sessions/session-answer-pure.js',
   'sessions/session-row-pure.js',
+  'sessions/session-welcome-pure.js',
+  'sessions/session-welcome.js',
   'sessions/sessions-cards.js',
   'sessions/sessions-context-pure.js',
   'sessions/sessions-gauges-pure.js',

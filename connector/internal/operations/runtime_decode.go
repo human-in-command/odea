@@ -41,11 +41,11 @@ func rawBytesOf(raw any) []byte {
 // The fast path runs standard json.Unmarshal directly; when an older server
 // returns a wrong-typed or null sibling field, it falls back to sanitizing the
 // JSON against dst's reflected schema without duplicating response structs.
-func decodeRuntimeJSON(raw any, dst any) error {
+func decodeRuntimeJSON(raw json.RawMessage, dst any) error {
 	if dst == nil {
 		return nil
 	}
-	trimmed := rawBytesOf(raw)
+	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return nil
 	}
@@ -284,8 +284,8 @@ func structJSONFieldTypes(t reflect.Type) map[string]reflect.Type {
 
 // -- tiny raw JSON helpers for legacy server fallbacks & wire key order --
 
-func rawObjectField(raw any, keys ...string) (json.RawMessage, bool) {
-	cur := rawBytesOf(raw)
+func rawObjectField(raw json.RawMessage, keys ...string) (json.RawMessage, bool) {
+	cur := bytes.TrimSpace(raw)
 	for _, key := range keys {
 		if len(cur) == 0 || cur[0] != '{' {
 			return nil, false
@@ -344,7 +344,7 @@ func rawArrayElements(raw json.RawMessage) []json.RawMessage {
 	return elems
 }
 
-func rawStringField(raw any, keys ...string) string {
+func rawStringField(raw json.RawMessage, keys ...string) string {
 	val, ok := rawObjectField(raw, keys...)
 	if !ok {
 		return ""
@@ -356,7 +356,7 @@ func rawStringField(raw any, keys ...string) string {
 	return s.String()
 }
 
-func rawIntField(raw any, keys ...string) (int64, bool) {
+func rawIntField(raw json.RawMessage, keys ...string) (int64, bool) {
 	val, ok := rawObjectField(raw, keys...)
 	if !ok {
 		return 0, false
@@ -368,7 +368,7 @@ func rawIntField(raw any, keys ...string) (int64, bool) {
 	return n.Int64()
 }
 
-func rawFloatField(raw any, keys ...string) (float64, bool) {
+func rawFloatField(raw json.RawMessage, keys ...string) (float64, bool) {
 	val, ok := rawObjectField(raw, keys...)
 	if !ok {
 		return 0, false
@@ -380,7 +380,7 @@ func rawFloatField(raw any, keys ...string) (float64, bool) {
 	return f.Float64()
 }
 
-func rawBoolField(raw any, keys ...string) (bool, bool) {
+func rawBoolField(raw json.RawMessage, keys ...string) (bool, bool) {
 	val, ok := rawObjectField(raw, keys...)
 	if !ok {
 		return false, false

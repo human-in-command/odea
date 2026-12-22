@@ -22,14 +22,14 @@ const session = (x) => ({ id: 10, code: 'bobaj', handle: 'nexus-claude@host', en
   tool: 'zcode', hot_effort: true, requested_effort: null,
   end: { mode: 'process', via: 'lancement' }, threads: { open: [], closed: [] }, handoff: null, ...x });
 const tous = { ouvrirFil: f, ajouterAFil: f, renommer: f, effort: f, relayer: f, passation: f,
-  retirer: f, terminer: f };
+  bienvenue: f, retirer: f, terminer: f };
 const labels = (items) => items.filter((i) => i !== '-').map((i) => i.label);
 const item = (items, debut) => items.find((i) => i !== '-' && i.label.startsWith(debut));
 
 // -- C1: the full menu, the same everywhere ---------------------------------------------
 
 const ORDRE = ['Ouvrir un fil avec elle…', 'Ajouter à un fil…', 'Renommer la session…',
-  'Changer l’effort…', 'Passer le relais…', 'Retirer de ce fil',
+  'Changer l’effort…', 'Passer le relais…', 'Ce que l’agent a lu', 'Retirer de ce fil',
   'Terminer la session…'];
 
 test('full menu: same verbs in the same order, with or without thread', () => {
@@ -52,8 +52,10 @@ test('ended session: everything disabled with its reason (except removing from t
     end: { mode: 'none', reason_code: 'session_ended' } }), tous);
   assert.deepEqual(labels(items), ORDRE);
   assert.equal(item(items, 'Retirer').desactive, false);
+  // the welcome sheet of an ended session stays readable (its record is kept).
+  assert.equal(item(items, 'Ce que l’agent a lu').desactive, false);
   for (const i of items) {
-    if (i === '-' || i.label === 'Retirer de ce fil') continue;
+    if (i === '-' || i.label === 'Retirer de ce fil' || i.label.startsWith('Ce que l’agent a lu')) continue;
     assert.equal(i.desactive, true, i.label);
     assert.ok(i.aide, i.label);
   }

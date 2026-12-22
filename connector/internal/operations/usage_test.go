@@ -20,8 +20,8 @@ func TestOutcomeSeparatesRefusalsFromErrors(t *testing.T) {
 		outcome, slug string
 	}{
 		{"served", use{}, grammar.OK, cmdusage.OK, ""},
-		{"guardrail", use{err: api.NewRefusal(409, map[string]any{"error": "not_received"})}, grammar.REFUSAL, cmdusage.Refused, "not_received"},
-		{"right", use{err: api.NewRefusal(403, map[string]any{"error": "access_denied"})}, grammar.REFUSAL, cmdusage.Refused, "access_denied"},
+		{"guardrail", use{err: api.DecodeRefusal(409, []byte(`{"error":"not_received"}`))}, grammar.REFUSAL, cmdusage.Refused, "not_received"},
+		{"right", use{err: api.DecodeRefusal(403, []byte(`{"error":"access_denied"}`))}, grammar.REFUSAL, cmdusage.Refused, "access_denied"},
 		{"not found", use{err: api.NewRefusal(404, nil)}, grammar.REFUSAL, cmdusage.Error, "http_404"},
 		{"server", use{err: api.NewRefusal(500, nil)}, grammar.REFUSAL, cmdusage.Error, "http_500"},
 		{"stale", use{err: &local.LocalRefusal{Code: "stale_version"}}, grammar.REFUSAL, cmdusage.Refused, "stale_version"},
@@ -62,11 +62,11 @@ func TestHandleCountsCommandsAndNothingTyped(t *testing.T) {
 			return nil
 		}}}
 	ask := func(command string, operation ...any) {
-		args := map[string]any{}
+		args := commandArgs{}
 		if len(operation) > 0 {
 			args["operation"] = operation[0]
 		}
-		callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": command, "args": args}, 4242, true)
+		callHandle(t, sv, wireRequest{V: int64(g.Protocol), Command: command, Args: args}, 4242, true)
 	}
 	ask("ping")
 	ask("help")
@@ -152,11 +152,11 @@ func TestHandleCountsWhyACommandWasUnreadable(t *testing.T) {
 			sent = append(sent, l...)
 			return nil
 		}}}
-	ask := func(command string, args map[string]any) {
-		callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": command, "args": args}, 4242, true)
+	ask := func(command string, args commandArgs) {
+		callHandle(t, sv, wireRequest{V: int64(g.Protocol), Command: command, Args: args}, 4242, true)
 	}
-	ask("read", map[string]any{})
-	ask("write", map[string]any{"thread": 5})
+	ask("read", commandArgs{})
+	ask("write", commandArgs{"thread": 5})
 	sv.Usage.Flush()
 	got := map[string]string{}
 	for _, x := range sent {

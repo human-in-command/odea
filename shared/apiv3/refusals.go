@@ -263,6 +263,10 @@ const (
 	CodeToolToConfirm RefusalCode = "tool_to_confirm"
 	CodeToolExcluded  RefusalCode = "tool_excluded"
 
+	// A launch on a tool that still waits for the consent of the machine's
+	// owner (LaunchConsent).
+	CodeToolConsentRequired RefusalCode = "tool_consent_required"
+
 	// A first thread asked to start in the starter folder, on a machine whose connector
 	// cannot prepare it (too old, or without git): the tool and the machine travel as
 	// data; the interface writes the sentence.
@@ -284,6 +288,8 @@ func NormalizeLaunchReasonCode(raw string) RefusalCode {
 		return CodeToolToConfirm
 	case CodeToolExcluded:
 		return CodeToolExcluded
+	case CodeToolConsentRequired:
+		return CodeToolConsentRequired
 	case CodeStarterUnavailable:
 		return CodeStarterUnavailable
 	case CodeNoUsableModel:

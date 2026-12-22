@@ -54,10 +54,6 @@ func (r *bindStubSessionRepo) CreateSession(_ context.Context, s domain.Session)
 	return s, nil
 }
 
-func (r *bindStubSessionRepo) ResumeClosedSessionByKey(context.Context, int64, string, int64, time.Time) (*domain.SessionDetail, error) {
-	return nil, nil
-}
-
 func (r *bindStubSessionRepo) AcceptPendingInvitations(context.Context, int64, int64, time.Time) (int, error) {
 	return 0, nil
 }

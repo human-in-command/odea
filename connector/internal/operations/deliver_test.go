@@ -1,6 +1,8 @@
 package operations
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,22 +13,27 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
+// objectOf reads a value of a recorded body as a JSON object: the value is
+// re-encoded and decoded, so the check is on the wire shape, not on the Go
+// type the decoder happened to pick.
+func objectOf(v any) (wireBody, bool) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, false
+	}
+	var o wireBody
+	if json.Unmarshal(b, &o) != nil || o == nil {
+		return nil, false
+	}
+	return o, true
+}
+
 func TestSpawnOutputSchemaInlineAndFile(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		if rec.Method == "POST" && rec.Path == "/api/v3/sessions/spawn" {
-			return jsonResp(201, map[string]any{
-				"id":        77,
-				"state":     "requested",
-				"tool":      "codex",
-				"thread_id": 42,
-				"action": map[string]any{
-					"id":        77,
-					"state":     "requested",
-					"thread_id": 42,
-				},
-			})
+			return jsonResp(201, json.RawMessage(`{"id":77,"state":"requested","tool":"codex","thread_id":42,"action":{"id":77,"state":"requested","thread_id":42}}`))
 		}
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
 	// 1. Inline JSON Schema on existing thread
@@ -51,7 +58,7 @@ func TestSpawnOutputSchemaInlineAndFile(t *testing.T) {
 	if rec.Body["thread_id"] != float64(42) {
 		t.Fatalf("expected thread_id=42, got %#v", rec.Body["thread_id"])
 	}
-	osMap, ok := rec.Body["output_schema"].(map[string]any)
+	osMap, ok := objectOf(rec.Body["output_schema"])
 	if !ok || osMap["type"] != "object" {
 		t.Fatalf("expected output_schema object in body, got %#v", rec.Body["output_schema"])
 	}
@@ -82,10 +89,10 @@ func TestSpawnOutputSchemaInlineAndFile(t *testing.T) {
 	if rec2.Method != "POST" || rec2.Path != "/api/v3/sessions/spawn" {
 		t.Fatalf("expected POST /api/v3/sessions/spawn, got %s %s", rec2.Method, rec2.Path)
 	}
-	if _, hasNewThread := rec2.Body["new_thread"].(map[string]any); !hasNewThread {
+	if _, hasNewThread := objectOf(rec2.Body["new_thread"]); !hasNewThread {
 		t.Fatalf("expected new_thread object in body, got %#v", rec2.Body["new_thread"])
 	}
-	osMap2, ok := rec2.Body["output_schema"].(map[string]any)
+	osMap2, ok := objectOf(rec2.Body["output_schema"])
 	if !ok || osMap2["type"] != "object" {
 		t.Fatalf("expected output_schema from @file in body, got %#v", rec2.Body["output_schema"])
 	}
@@ -93,7 +100,7 @@ func TestSpawnOutputSchemaInlineAndFile(t *testing.T) {
 
 func TestSpawnOutputSchemaInvalidRejectedLocally(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
-		return jsonResp(500, map[string]any{"error": "must_not_be_called"})
+		return jsonResp(500, json.RawMessage(`{"error":"must_not_be_called"}`))
 	})
 
 	badFile := filepath.Join(t.TempDir(), "bad.json")
@@ -140,14 +147,9 @@ func TestDeliverJSONStdinAndBlocked(t *testing.T) {
 			if _, ok := rec.Body["blocked"]; ok {
 				status = "blocked"
 			}
-			return jsonResp(200, map[string]any{
-				"status":                status,
-				"thread_id":             42,
-				"message_id":            901,
-				"termination_action_id": 55,
-			})
+			return jsonResp(200, json.RawMessage(fmt.Sprintf(`{"status":%s,"thread_id":42,"message_id":901,"termination_action_id":55}`, jsonOf(status))))
 		}
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
 	// 1. --json inline payload
@@ -162,7 +164,7 @@ func TestDeliverJSONStdinAndBlocked(t *testing.T) {
 	if len(*seen) != 1 || (*seen)[0].Method != "POST" || (*seen)[0].Path != "/api/v3/sessions/me/deliver" {
 		t.Fatalf("unexpected HTTP call: %+v", *seen)
 	}
-	outObj, ok := (*seen)[0].Body["output"].(map[string]any)
+	outObj, ok := objectOf((*seen)[0].Body["output"])
 	if !ok || outObj["summary"] != "all good" || outObj["count"] != float64(3) {
 		t.Fatalf("expected output object in deliver body, got %#v", (*seen)[0].Body["output"])
 	}
@@ -176,7 +178,7 @@ func TestDeliverJSONStdinAndBlocked(t *testing.T) {
 	if len(*seen) != 2 {
 		t.Fatalf("expected 2 HTTP calls, got %d", len(*seen))
 	}
-	outObj2, ok := (*seen)[1].Body["output"].(map[string]any)
+	outObj2, ok := objectOf((*seen)[1].Body["output"])
 	if !ok || outObj2["summary"] != "from stdin" {
 		t.Fatalf("expected stdin output object, got %#v", (*seen)[1].Body["output"])
 	}
@@ -203,13 +205,9 @@ func TestDeliverJSONStdinAndBlocked(t *testing.T) {
 func TestDeliver409ConflictFormatting(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		if rec.Method == "POST" && rec.Path == "/api/v3/sessions/me/deliver" {
-			return jsonResp(409, map[string]any{
-				"error":      "delivery_contract_violation",
-				"why":        "output.summary: missing required property",
-				"what_to_do": "Include a string 'summary' field matching output_schema and resubmit.",
-			})
+			return jsonResp(409, json.RawMessage(`{"error":"delivery_contract_violation","why":"output.summary: missing required property","what_to_do":"Include a string 'summary' field matching output_schema and resubmit."}`))
 		}
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
 	r := runCLI(t, sv, []string{"deliver", "--json", `{}`}, nil)
@@ -234,7 +232,7 @@ func TestDeliver409ConflictFormatting(t *testing.T) {
 
 func TestDeliverLocalValidationErrors(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
-		return jsonResp(500, map[string]any{"error": "must_not_be_called"})
+		return jsonResp(500, json.RawMessage(`{"error":"must_not_be_called"}`))
 	})
 
 	stdinJSON := `{"ok":true}`

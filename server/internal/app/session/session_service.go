@@ -38,6 +38,10 @@ type DeclareSessionInput struct {
 	FolderProof         string
 	PathCaseInsensitive bool
 	ActionID            *int64
+	// SecretHash and PreviousSecretHash are the hashes of the secrets sent with
+	// the declaration; "" when not sent. The secrets stop at the HTTP boundary.
+	SecretHash         domain.SessionSecretHash
+	PreviousSecretHash domain.SessionSecretHash
 }
 
 // SpawnAttacher links a newly declared session to its originating spawn action.
@@ -53,6 +57,7 @@ type DeclareSessionResult struct {
 	RelaunchOfCode string
 	RepositoryID   *int64
 	Ignored        []domain.SessionIgnoredField
+	SecretOutcome  apiv3.SessionSecretOutcome
 }
 
 // Stores groups the persistence ports used by Service.
@@ -60,6 +65,7 @@ type Stores struct {
 	Lifecycle      sessionports.Lifecycle
 	Bindings       sessionports.SessionBindings
 	Queries        sessionports.Queries
+	Secrets        sessionports.SessionSecrets
 	News           sessionports.AgentNewsRepository
 	WelcomeContext sessionports.WelcomeContextRepository
 	WelcomeInbox   sessionports.WelcomeInboxRepository
@@ -259,29 +265,29 @@ func (s *Service) declareSessionTx(ctx context.Context, actor domain.Actor, in D
 }
 
 func (s *Service) declareSessionInTx(txCtx context.Context, actor domain.Actor, in DeclareSessionInput, idn declareSessionIdentity, now time.Time) (DeclareSessionResult, error) {
-	if res, handled, err := s.attachExistingDeclaredSessionInTx(txCtx, actor, in, idn, now); handled || err != nil {
-		return res, err
+	if idn.sessionKey != "" {
+		open, err := s.stores.Lifecycle.FindActiveSessionByKey(txCtx, actor.MachineID, idn.sessionKey)
+		if err == nil {
+			return s.attachDeclaredSessionInTx(txCtx, actor, in, idn, open, now)
+		}
+		if !errors.Is(err, domain.ErrNotFound) {
+			return DeclareSessionResult{}, err
+		}
 	}
 	return s.createDeclaredSessionInTx(txCtx, actor, in, idn, now)
 }
 
-func (s *Service) attachExistingDeclaredSessionInTx(txCtx context.Context, actor domain.Actor, in DeclareSessionInput, idn declareSessionIdentity, now time.Time) (DeclareSessionResult, bool, error) {
-	if idn.sessionKey == "" {
-		return DeclareSessionResult{}, false, nil
-	}
-	existing, err := s.stores.Lifecycle.FindActiveSessionByKey(txCtx, actor.MachineID, idn.sessionKey)
+func (s *Service) attachDeclaredSessionInTx(txCtx context.Context, actor domain.Actor, in DeclareSessionInput, idn declareSessionIdentity, open domain.SessionDetail, now time.Time) (DeclareSessionResult, error) {
+	existing, decision, err := s.proveOpenSessionInTx(txCtx, open, in)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return DeclareSessionResult{}, false, nil
-		}
-		return DeclareSessionResult{}, false, err
+		return DeclareSessionResult{}, err
 	}
 	var ignored []domain.SessionIgnoredField
 	var fillRole *string
 	if existing.Role == "" && idn.role != "" {
 		holder, hErr := s.stores.Bindings.FindRoleHolder(txCtx, existing.AgentID, idn.role, existing.ID)
 		if hErr != nil {
-			return DeclareSessionResult{}, false, hErr
+			return DeclareSessionResult{}, hErr
 		}
 		if holder != nil {
 			ignored = append(ignored, domain.SessionIgnoredField{
@@ -302,18 +308,19 @@ func (s *Service) attachExistingDeclaredSessionInTx(txCtx context.Context, actor
 	}
 	attached, err := s.stores.Lifecycle.UpdateSessionAttachment(txCtx, existing.ID, in.PID, idn.cleanCWD, idn.cleanRemote, idn.cleanRoot, fillRole, now)
 	if err != nil {
-		return DeclareSessionResult{}, false, err
+		return DeclareSessionResult{}, err
 	}
 	repoID, err := s.stores.Bindings.ResolveAndLinkRepository(txCtx, actor.UserID, attached.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD, idn.folder)
 	if err != nil {
-		return DeclareSessionResult{}, false, err
+		return DeclareSessionResult{}, err
 	}
 	return DeclareSessionResult{
-		Session:      attached,
-		Outcome:      "attached",
-		RepositoryID: repoID,
-		Ignored:      ignored,
-	}, true, nil
+		Session:       attached,
+		Outcome:       "attached",
+		RepositoryID:  repoID,
+		Ignored:       append(ignored, ungrantedByDecision(decision, in)...),
+		SecretOutcome: decision.Outcome,
+	}, nil
 }
 
 func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.Actor, in DeclareSessionInput, idn declareSessionIdentity, now time.Time) (DeclareSessionResult, error) {
@@ -347,13 +354,23 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 	if err != nil {
 		return DeclareSessionResult{}, err
 	}
+	resumable, decision, err := s.judgeNewSessionInTx(txCtx, agent.ID, idn.sessionKey, in)
+	if err != nil {
+		return DeclareSessionResult{}, err
+	}
 	created, err := s.allocateDeclaredSessionCode(txCtx, actor, in, idn, agent, roleToCreate, instID, accID, now)
 	if err != nil {
 		return DeclareSessionResult{}, err
 	}
-	outcome, relaunchOf, relaunchOfCode, created, err := s.resumeClosedDeclaredSessionInTx(txCtx, agent, idn.sessionKey, created, now)
-	if err != nil {
-		return DeclareSessionResult{}, err
+	outcome := "created"
+	var relaunchOf *int64
+	var relaunchOfCode string
+	if decision.Action == domain.SessionDeclarationCreateAndResume {
+		if err := s.stores.Lifecycle.LinkResumedSession(txCtx, resumable.ID, created.ID, now); err != nil {
+			return DeclareSessionResult{}, err
+		}
+		outcome, relaunchOf, relaunchOfCode = "resumed", &resumable.ID, resumable.Code
+		created.RelaunchState = "restarted"
 	}
 	if _, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, agent.ID, created.ID, now); err != nil {
 		return DeclareSessionResult{}, err
@@ -376,7 +393,8 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 		RelaunchOf:     relaunchOf,
 		RelaunchOfCode: relaunchOfCode,
 		RepositoryID:   repoID,
-		Ignored:        ignored,
+		Ignored:        append(ignored, ungrantedByDecision(decision, in)...),
+		SecretOutcome:  decision.Outcome,
 	}, nil
 }
 
@@ -430,6 +448,7 @@ func (s *Service) allocateDeclaredSessionCode(txCtx context.Context, actor domai
 			ToolAccountID:  accID,
 			// Its welcome sheet is current: nothing to announce.
 			NewsThrough: domain.LatestAgentNewsID(),
+			SecretHash:  in.SecretHash,
 		})
 		if err == nil {
 			break
@@ -442,23 +461,6 @@ func (s *Service) allocateDeclaredSessionCode(txCtx context.Context, actor domai
 		return domain.Session{}, fmt.Errorf("allocate unique session code: %w", domain.ErrConflict)
 	}
 	return created, nil
-}
-
-func (s *Service) resumeClosedDeclaredSessionInTx(txCtx context.Context, agent domain.Agent, sessionKey string, created domain.Session, now time.Time) (string, *int64, string, domain.Session, error) {
-	outcome := "created"
-	if sessionKey == "" {
-		return outcome, nil, "", created, nil
-	}
-	prev, rErr := s.stores.Lifecycle.ResumeClosedSessionByKey(txCtx, agent.ID, sessionKey, created.ID, now)
-	if rErr != nil {
-		return outcome, nil, "", created, rErr
-	}
-	if prev == nil {
-		return outcome, nil, "", created, nil
-	}
-	pid := prev.ID
-	created.RelaunchState = "restarted"
-	return "resumed", &pid, prev.Code, created, nil
 }
 
 func (s *Service) recordDeclaredSessionPresence(ctx context.Context, res DeclareSessionResult, now time.Time) {

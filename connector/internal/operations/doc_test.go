@@ -23,6 +23,13 @@ type rtFunc func(*http.Request) (*http.Response, error)
 
 func (f rtFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
+// jsonOf renders a value of a request as JSON, for a fixture answer built at
+// run time.
+func jsonOf(v any) json.RawMessage {
+	b, _ := json.Marshal(v)
+	return b
+}
+
 func jsonResp(status int, v any) *http.Response {
 	b, _ := json.Marshal(v)
 	return &http.Response{
@@ -32,13 +39,18 @@ func jsonResp(status int, v any) *http.Response {
 	}
 }
 
+// wireBody is a JSON object that the fake server reads from a request or
+// answers with. It stays free JSON by nature: each command sends its own keys,
+// and each test reads only the keys it checks.
+type wireBody map[string]any
+
 type recordedHTTP struct {
 	Method  string
 	Path    string
 	Query   string
 	Alias   string
 	Session string
-	Body    map[string]any
+	Body    wireBody
 	RawBody []byte
 }
 
@@ -54,24 +66,13 @@ func mockService(t *testing.T, handler func(rec recordedHTTP, r *http.Request) *
 	var seen []recordedHTTP
 	transport := rtFunc(func(r *http.Request) (*http.Response, error) {
 		if r.URL.Path == "/api/v3/connector/sessions" {
-			return jsonResp(200, map[string]any{
-				"sessions": []any{
-					map[string]any{
-						"session_id":  101,
-						"code":        "sess-101",
-						"session_key": "sess-101",
-						"agent_type":  "claude-code",
-						"handle":      "agent@host",
-						"role":        "worker",
-					},
-				},
-			}), nil
+			return jsonResp(200, json.RawMessage(`{"sessions":[{"session_id":101,"code":"sess-101","session_key":"sess-101","agent_type":"claude-code","handle":"agent@host","role":"worker"}]}`)), nil
 		}
 		var rawBody []byte
 		if r.Body != nil {
 			rawBody, _ = io.ReadAll(r.Body)
 		}
-		var parsed map[string]any
+		var parsed wireBody
 		if len(rawBody) > 0 && strings.Contains(r.Header.Get("Content-Type"), "application/json") {
 			_ = json.Unmarshal(rawBody, &parsed)
 		}
@@ -136,14 +137,14 @@ func runCLI(t *testing.T, sv *Service, argv []string, body *string) *pyjson.Obje
 	if body != nil {
 		b = *body
 	}
-	payload := map[string]any{
+	payload := wireBody{
 		"v":       int64(sv.Grammar.Protocol),
 		"command": req.Command,
 		"args":    req.Args,
 		"body":    b,
 		"json":    false,
 		"session": "sess-101",
-		"hints":   map[string]any{},
+		"hints":   wireBody{},
 	}
 	return callHandle(t, sv, payload, 0, false)
 }
@@ -158,34 +159,17 @@ func TestDocLifecycleDraftAddFileReady(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/decks":
-			return jsonResp(201, map[string]any{
-				"id":     7,
-				"title":  rec.Body["title"],
-				"nature": "read",
-				"state":  rec.Body["state"],
-				"round":  1,
-			})
+			return jsonResp(201, json.RawMessage(fmt.Sprintf(`{"id":7,"title":%s,"nature":"read","state":%s,"round":1}`,
+				jsonOf(rec.Body["title"]), jsonOf(rec.Body["state"]))))
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/7":
-			return jsonResp(200, map[string]any{"id": 7, "title": "Design review", "state": "draft", "blocks": []any{}})
+			return jsonResp(200, json.RawMessage(`{"id":7,"title":"Design review","state":"draft","blocks":[]}`))
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/decks/7/files":
-			return jsonResp(201, map[string]any{
-				"round": 1,
-				"block": map[string]any{
-					"id":          71,
-					"version":     1,
-					"position":    1,
-					"document_id": 7,
-					"type":        "attachment",
-				},
-			})
+			return jsonResp(201, json.RawMessage(`{"round":1,"block":{"id":71,"version":1,"position":1,"document_id":7,"type":"attachment"}}`))
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/decks/7/ready":
-			return jsonResp(200, map[string]any{
-				"deck":  7,
-				"round": 1,
-			})
+			return jsonResp(200, json.RawMessage(`{"deck":7,"round":1}`))
 		default:
 			t.Errorf("unexpected HTTP call: %s %s?%s", rec.Method, rec.Path, rec.Query)
-			return jsonResp(404, map[string]any{"error": "not_found"})
+			return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 		}
 	})
 
@@ -231,55 +215,22 @@ func TestDocEditCachedVersionAndForceOnStale(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/9":
-			return jsonResp(200, map[string]any{
-				"id":          9,
-				"title":       "Spec",
-				"state":       "draft",
-				"nature":      "read",
-				"round":       1,
-				"block_count": 1,
-				"owner":       map[string]any{"handle": "agent@host"},
-				"blocks": []any{
-					map[string]any{
-						"id":          901,
-						"position":    1,
-						"version":     blockVersion,
-						"type":        "text",
-						"content":     blockContent,
-						"owner":       map[string]any{"handle": "agent@host"},
-						"modified_by": map[string]any{"handle": "peer@host"},
-						"modified_at": "2026-12-03T11:04:00Z",
-					},
-				},
-			})
+			return jsonResp(200, json.RawMessage(fmt.Sprintf(`{"id":9,"title":"Spec","state":"draft","nature":"read","round":1,"block_count":1,"owner":{"handle":"agent@host"},"blocks":[{"id":901,"position":1,"version":%d,"type":"text","content":%s,"owner":{"handle":"agent@host"},"modified_by":{"handle":"peer@host"},"modified_at":"2026-12-03T11:04:00Z"}]}`,
+				blockVersion, jsonOf(blockContent))))
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/blocks/901":
-			return jsonResp(200, map[string]any{
-				"id":          901,
-				"version":     blockVersion,
-				"content":     blockContent,
-				"modified_by": map[string]any{"handle": "peer@host"},
-				"modified_at": "2026-12-03T11:05:00Z",
-			})
+			return jsonResp(200, json.RawMessage(fmt.Sprintf(`{"id":901,"version":%d,"content":%s,"modified_by":{"handle":"peer@host"},"modified_at":"2026-12-03T11:05:00Z"}`,
+				blockVersion, jsonOf(blockContent))))
 		case rec.Method == "PATCH" && rec.Path == "/api/v3/threads/42/blocks/901":
 			sentVer := int(rec.Body["version"].(float64))
 			if sentVer != blockVersion {
-				return jsonResp(409, map[string]any{
-					"error":           "stale_version",
-					"why":             "block changed",
-					"current_version": blockVersion,
-				})
+				return jsonResp(409, json.RawMessage(fmt.Sprintf(`{"error":"stale_version","why":"block changed","current_version":%d}`, blockVersion)))
 			}
 			blockVersion++
 			blockContent = rec.Body["content"].(string)
-			return jsonResp(200, map[string]any{
-				"id":      901,
-				"version": blockVersion,
-				"content": blockContent,
-				"round":   1,
-			})
+			return jsonResp(200, json.RawMessage(fmt.Sprintf(`{"id":901,"version":%d,"content":%s,"round":1}`, blockVersion, jsonOf(blockContent))))
 		default:
 			t.Errorf("unexpected HTTP call: %s %s", rec.Method, rec.Path)
-			return jsonResp(404, map[string]any{"error": "not_found"})
+			return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 		}
 	})
 
@@ -344,16 +295,12 @@ func TestWriteMultipleFilesCarrierFalse(t *testing.T) {
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/attachments":
 			id := nextAttID
 			nextAttID++
-			return jsonResp(201, map[string]any{
-				"attachment": map[string]any{"id": id, "name": "f"},
-			})
+			return jsonResp(201, json.RawMessage(fmt.Sprintf(`{"attachment":{"id":%d,"name":"f"}}`, id)))
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/messages":
-			return jsonResp(201, map[string]any{
-				"message": map[string]any{"id": 500},
-			})
+			return jsonResp(201, json.RawMessage(`{"message":{"id":500}}`))
 		default:
 			t.Errorf("unexpected HTTP call: %s %s", rec.Method, rec.Path)
-			return jsonResp(404, map[string]any{"error": "not_found"})
+			return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 		}
 	})
 
@@ -410,9 +357,9 @@ func TestParseDocChoices(t *testing.T) {
 func TestLegacyAliasHintAndHeader(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		if rec.Method == "GET" && rec.Path == "/api/v3/threads/42/documents" {
-			return jsonResp(200, map[string]any{"items": []any{}})
+			return jsonResp(200, json.RawMessage(`{"items":[]}`))
 		}
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
 	r := runCLI(t, sv, []string{"documents", "42"}, nil)
@@ -438,28 +385,13 @@ func TestLegacyDocumentIDFallback(t *testing.T) {
 	sv, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/documents/99":
-			return jsonResp(404, map[string]any{"error": "not_found"})
+			return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks":
-			return jsonResp(200, map[string]any{
-				"items": []any{
-					map[string]any{"id": 15, "legacy_document_id": 99, "title": "Migrated"},
-				},
-			})
+			return jsonResp(200, json.RawMessage(`{"items":[{"id":15,"legacy_document_id":99,"title":"Migrated"}]}`))
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/15":
-			return jsonResp(200, map[string]any{
-				"id":          15,
-				"title":       "Migrated",
-				"state":       "ready",
-				"nature":      "read",
-				"round":       1,
-				"block_count": 1,
-				"owner":       map[string]any{"handle": "agent@host"},
-				"blocks": []any{
-					map[string]any{"id": 151, "position": 1, "version": 1, "type": "text", "content": "Hello", "owner": map[string]any{"handle": "agent@host"}},
-				},
-			})
+			return jsonResp(200, json.RawMessage(`{"id":15,"title":"Migrated","state":"ready","nature":"read","round":1,"block_count":1,"owner":{"handle":"agent@host"},"blocks":[{"id":151,"position":1,"version":1,"type":"text","content":"Hello","owner":{"handle":"agent@host"}}]}`))
 		default:
-			return jsonResp(404, map[string]any{"error": "not_found"})
+			return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 		}
 	})
 
@@ -522,47 +454,11 @@ func TestTolerantDocAndDeckDecode(t *testing.T) {
 	sv, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks":
-			return jsonResp(200, map[string]any{
-				"items": []any{
-					"not-an-object",
-					nil,
-					map[string]any{
-						"id":          10,
-						"title":       "Valid deck",
-						"state":       "ready",
-						"round":       true,
-						"block_count": "3",
-						"owner":       123,
-						"archived_at": nil,
-					},
-				},
-			})
+			return jsonResp(200, json.RawMessage(`{"items":["not-an-object",null,{"id":10,"title":"Valid deck","state":"ready","round":true,"block_count":"3","owner":123,"archived_at":null}]}`))
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/10":
-			return jsonResp(200, map[string]any{
-				"id":               10,
-				"title":            "Valid deck",
-				"state":            "ready",
-				"is_origin":        false,
-				"origin_thread_id": 9,
-				"blocks": []any{
-					"bad-sibling",
-					map[string]any{
-						"id":          101,
-						"position":    1,
-						"version":     2,
-						"type":        "text",
-						"content":     "Body text",
-						"archived":    "not-a-bool",
-						"modified_at": 999,
-						"remarks": []any{
-							"bad-remark",
-							map[string]any{"id": 5, "body": "Keep going", "by": nil},
-						},
-					},
-				},
-			})
+			return jsonResp(200, json.RawMessage(`{"id":10,"title":"Valid deck","state":"ready","is_origin":false,"origin_thread_id":9,"blocks":["bad-sibling",{"id":101,"position":1,"version":2,"type":"text","content":"Body text","archived":"not-a-bool","modified_at":999,"remarks":["bad-remark",{"id":5,"body":"Keep going","by":null}]}]}`))
 		}
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
 	rList := runCLI(t, sv, []string{"doc", "42"}, nil)
@@ -594,25 +490,20 @@ func TestTypedRequestBodyPresence(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/documents":
-			return jsonResp(201, map[string]any{"id": 7, "title": "Note"})
+			return jsonResp(201, json.RawMessage(`{"id":7,"title":"Note"}`))
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/7":
-			return jsonResp(200, map[string]any{
-				"id": 7, "title": "Deck", "state": "draft",
-				"blocks": []any{
-					map[string]any{"id": 71, "position": 1, "version": 1, "type": "text", "content": "Old"},
-				},
-			})
+			return jsonResp(200, json.RawMessage(`{"id":7,"title":"Deck","state":"draft","blocks":[{"id":71,"position":1,"version":1,"type":"text","content":"Old"}]}`))
 		case rec.Method == "PATCH" && rec.Path == "/api/v3/threads/42/blocks/71":
-			return jsonResp(200, map[string]any{"id": 71, "version": 2, "content": "Old"})
+			return jsonResp(200, json.RawMessage(`{"id":71,"version":2,"content":"Old"}`))
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/decks/7/ready":
-			return jsonResp(200, map[string]any{"round": 1})
+			return jsonResp(200, json.RawMessage(`{"round":1}`))
 		}
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
 	gDirect := NewOnes(func(method, path string, body any) (any, error) {
 		raw, _ := json.Marshal(body)
-		var parsed map[string]any
+		var parsed wireBody
 		_ = json.Unmarshal(raw, &parsed)
 		*seen = append(*seen, recordedHTTP{Method: method, Path: path, Body: parsed})
 		switch {
@@ -643,7 +534,7 @@ func TestTypedRequestBodyPresence(t *testing.T) {
 	if _, err := gDirect.docEdit(A{"choices": grammar.Str("none"), "caption": grammar.StrList("")}, []string{"42", "7"}, nil); err != nil {
 		t.Fatalf("doc edit failed: %v", err)
 	}
-	var patchBody map[string]any
+	var patchBody wireBody
 	for _, rec := range *seen {
 		if rec.Method == "PATCH" {
 			patchBody = rec.Body
@@ -664,7 +555,7 @@ func TestTypedRequestBodyPresence(t *testing.T) {
 	if code, _ := pyjson.Int(rReady.Get("code")); code != grammar.OK {
 		t.Fatalf("doc ready failed: %s", rReady.Get("output"))
 	}
-	var readyBody map[string]any
+	var readyBody wireBody
 	for _, rec := range *seen {
 		if rec.Method == "POST" && strings.HasSuffix(rec.Path, "/ready") {
 			readyBody = rec.Body
@@ -679,34 +570,11 @@ func TestTolerantWrongTypedNestedObjects(t *testing.T) {
 	sv, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/10":
-			return jsonResp(200, map[string]any{
-				"id": 10, "title": "Deck", "state": "ready",
-				"blocks": []any{
-					map[string]any{
-						"id":         101,
-						"position":   1,
-						"version":    1,
-						"type":       "attachment",
-						"attachment": "x",
-					},
-					map[string]any{
-						"id":         102,
-						"position":   2,
-						"version":    1,
-						"type":       "section",
-						"heading":    "Sec",
-						"attachment": []any{1, 2},
-					},
-				},
-			})
+			return jsonResp(200, json.RawMessage(`{"id":10,"title":"Deck","state":"ready","blocks":[{"id":101,"position":1,"version":1,"type":"attachment","attachment":"x"},{"id":102,"position":2,"version":1,"type":"section","heading":"Sec","attachment":[1,2]}]}`))
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/blocks/101/remarks":
-			return jsonResp(201, map[string]any{
-				"remark":   "bad-remark",
-				"block_id": 101,
-				"reminder": 123,
-			})
+			return jsonResp(201, json.RawMessage(`{"remark":"bad-remark","block_id":101,"reminder":123}`))
 		}
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
 	rRead := runCLI(t, sv, []string{"doc", "42", "10"}, nil)

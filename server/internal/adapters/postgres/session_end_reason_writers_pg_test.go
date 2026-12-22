@@ -3,10 +3,13 @@ package postgres_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
@@ -57,14 +60,20 @@ func TestResumeClosedSessionByKeyEndReasonsPG(t *testing.T) {
 		`, agentID, fmt.Sprintf("n%04d", i), key, now).Scan(&newID); err != nil {
 			t.Fatalf("seed new %s: %v", reason, err)
 		}
-		prev, err := sessRepo.ResumeClosedSessionByKey(ctx, agentID, key, newID, now)
+		prev, err := sessRepo.FindResumableSession(ctx, agentID, key)
 		if err != nil {
-			t.Fatalf("ResumeClosedSessionByKey(%s): %v", reason, err)
+			t.Fatalf("FindResumableSession(%s): %v", reason, err)
 		}
-		if prev == nil || prev.ID != oldID {
-			t.Fatalf("ResumeClosedSessionByKey(%s) = %v, want %d", reason, prev, oldID)
+		if prev.ID != oldID {
+			t.Fatalf("FindResumableSession(%s) = %d, want %d", reason, prev.ID, oldID)
+		}
+		var linked *int64
+		if err := pool.QueryRow(ctx, `SELECT relaunch_of FROM sessions WHERE id = $1`, newID).Scan(&linked); err != nil || linked != nil {
+			t.Fatalf("finding a session linked it: relaunch_of = %v, err %v", linked, err)
 		}
 	}
+
+	assertLinkResumedSessionPG(t, ctx, pool, sessRepo, agentID, now)
 
 	var restOldID, restNewID int64
 	if err := pool.QueryRow(ctx, `
@@ -79,12 +88,46 @@ func TestResumeClosedSessionByKeyEndReasonsPG(t *testing.T) {
 	`, agentID, now).Scan(&restNewID); err != nil {
 		t.Fatalf("seed new restarted: %v", err)
 	}
-	prev, err := sessRepo.ResumeClosedSessionByKey(ctx, agentID, "key-restarted", restNewID, now)
-	if err != nil {
-		t.Fatalf("ResumeClosedSessionByKey(restarted): %v", err)
+	if prev, err := sessRepo.FindResumableSession(ctx, agentID, "key-restarted"); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("FindResumableSession(restarted) = %d, %v, want ErrNotFound", prev.ID, err)
 	}
-	if prev != nil {
-		t.Fatalf("ResumeClosedSessionByKey(restarted) = %v, want nil (refused)", prev)
+}
+
+// assertLinkResumedSessionPG checks what a resumed session takes from the closed
+// one: lineage, cursors, model and account, without replacing its own values.
+func assertLinkResumedSessionPG(t *testing.T, ctx context.Context, pool *pgxpool.Pool, repo *postgres.SessionRepo, agentID int64, now time.Time) {
+	t.Helper()
+	var closedID, newID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO sessions (agent_id, code, session_key, adapter, wake_mode, started_at, last_seen_at, ended_at, end_reason,
+		                      inbox_msg_cursor, inbox_bc_cursor, model, reasoning)
+		VALUES ($1, 'lnk01', 'key-link', 'gemini', 'poll', $2, $2, $2, 'session_left', 41, 42, 'old-model', 'high') RETURNING id
+	`, agentID, now).Scan(&closedID); err != nil {
+		t.Fatalf("seed closed: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO sessions (agent_id, code, session_key, adapter, wake_mode, started_at, last_seen_at, model)
+		VALUES ($1, 'lnk02', 'key-link', 'gemini', 'poll', $2, $2, 'new-model') RETURNING id
+	`, agentID, now).Scan(&newID); err != nil {
+		t.Fatalf("seed new: %v", err)
+	}
+	if err := repo.LinkResumedSession(ctx, closedID, newID, now); err != nil {
+		t.Fatalf("LinkResumedSession: %v", err)
+	}
+	var (
+		relaunchOf, msgCursor, bcCursor int64
+		state, model, reasoning         string
+	)
+	if err := pool.QueryRow(ctx, `
+		SELECT relaunch_of, relaunch_state, inbox_msg_cursor, inbox_bc_cursor, model, reasoning FROM sessions WHERE id = $1
+	`, newID).Scan(&relaunchOf, &state, &msgCursor, &bcCursor, &model, &reasoning); err != nil {
+		t.Fatalf("read linked session: %v", err)
+	}
+	if relaunchOf != closedID || state != "restarted" || msgCursor != 41 || bcCursor != 42 || model != "new-model" || reasoning != "high" {
+		t.Fatalf("linked session = of %d, %s, cursors %d/%d, %s/%s", relaunchOf, state, msgCursor, bcCursor, model, reasoning)
+	}
+	if err := repo.LinkResumedSession(ctx, closedID, newID+1000, now); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("link of a missing session: got %v, want ErrNotFound", err)
 	}
 }
 

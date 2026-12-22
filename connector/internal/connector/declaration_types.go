@@ -54,6 +54,8 @@ type DeclarationInstallation struct {
 	Provider     string                       `json:"provider,omitempty"`
 	Accounts     []InstallationAccountPayload `json:"accounts,omitempty"`
 	MCP          *apiv3.InstallationMCP       `json:"mcp,omitempty"`
+	// Absent: nothing to consent to, or it cannot be told.
+	LaunchConsent *apiv3.LaunchConsent `json:"launch_consent,omitempty"`
 	// The tool's declared tested range and the status of the installed version
 	// against it. They are all absent when the tool declares no range.
 	TestedMinVersion *string            `json:"tested_min_version,omitempty"`

@@ -17,9 +17,9 @@ func strptr(value string) *string { return &value }
 // sheetWriteSampleBody builds a valid sheet body from the accepted field list:
 // every field needs a sample and no sample may name a non-sheet field, so the
 // test follows the list instead of a hardcoded copy.
-func sheetWriteSampleBody(t *testing.T) map[string]any {
+func sheetWriteSampleBody(t *testing.T) wireBody {
 	t.Helper()
-	samples := map[string]any{
+	samples := wireBody{
 		"base_version":     int64(2),
 		"title":            "Alpha",
 		"mission":          "Serve users.",
@@ -28,13 +28,13 @@ func sheetWriteSampleBody(t *testing.T) map[string]any {
 		"responsibilities": "Responsible.",
 		"out_of_scope":     []string{"firewall"},
 		"status":           "active",
-		"references":       []any{map[string]any{"topic": "t", "target_display_name": "other"}},
+		"references":       []any{wireBody{"topic": "t", "target_display_name": "other"}},
 		"project_key":      "ALPHA",
 		"reason":           "because",
 		"remote":           "https://example.test/a.git",
 		"display_name":     "personal/alpha",
 	}
-	body := make(map[string]any, len(apiv3.SheetWriteFields))
+	body := make(wireBody, len(apiv3.SheetWriteFields))
 	for _, field := range apiv3.SheetWriteFields {
 		value, ok := samples[field]
 		if !ok {
@@ -168,11 +168,11 @@ func TestProjectsDescribeCreatesThenWritesValidSheet(t *testing.T) {
 			return nil, errors.New("not found")
 		case method == "POST" && path == "/api/v3/projects":
 			creates++
-			_ = decodeRawJSON(body, &createBody)
+			_ = decodeRawJSON(rawBytesOf(body), &createBody)
 			return pyjson.O("id", int64(9), "display_name", "missing/project"), nil
 		case method == "PUT" && strings.HasPrefix(path, "/api/v3/projects/") && strings.HasSuffix(path, "/sheet"):
 			puts++
-			_ = decodeRawJSON(body, &putBody)
+			_ = decodeRawJSON(rawBytesOf(body), &putBody)
 			return pyjson.O("id", int64(9), "display_name", "missing/project", "current_version", int64(1)), nil
 		default:
 			t.Fatalf("unexpected call: %s %s", method, path)
