@@ -47,25 +47,24 @@ type WorkBucket struct {
 	Seconds     int
 }
 
-// OwnedChainWorkSeries sums the work of a chain into one series of n buckets. Only the
-// members (the chain's sessions) count, and only the work of sessions owned by the
-// chain head's owner: a relaunch predecessor owned by someone else never shows up in
-// another user's chain. The result is never nil.
-func OwnedChainWorkSeries(n int, buckets []WorkBucket, headOwner int64, members []int64) []int {
+// OwnedChainWorkSeries sums the work of a chain into one series of n buckets. bySession
+// holds each session's work rows, indexed once by the caller, so a chain reads only its
+// own members. Only the work of sessions owned by the chain head's owner counts: a
+// relaunch predecessor owned by someone else never shows up in another user's chain.
+// The result is never nil.
+func OwnedChainWorkSeries(n int, bySession map[int64][]WorkBucket, headOwner int64, members []int64) []int {
 	if n < 0 {
 		n = 0
 	}
 	out := make([]int, n)
-	member := make(map[int64]bool, len(members))
 	for _, id := range members {
-		member[id] = true
-	}
-	for _, w := range buckets {
-		if !member[w.SessionID] || w.OwnerUserID != headOwner {
-			continue
-		}
-		if w.Bucket >= 0 && w.Bucket < n {
-			out[w.Bucket] += w.Seconds
+		for _, w := range bySession[id] {
+			if w.OwnerUserID != headOwner {
+				continue
+			}
+			if w.Bucket >= 0 && w.Bucket < n {
+				out[w.Bucket] += w.Seconds
+			}
 		}
 	}
 	return out

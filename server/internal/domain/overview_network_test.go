@@ -110,19 +110,28 @@ func TestFirstLiveLauncherHeadNoneAlive(t *testing.T) {
 	}
 }
 
+// bySession groups work rows by session, as the caller indexes them.
+func bySession(rows ...WorkBucket) map[int64][]WorkBucket {
+	out := make(map[int64][]WorkBucket)
+	for _, w := range rows {
+		out[w.SessionID] = append(out[w.SessionID], w)
+	}
+	return out
+}
+
 func TestOwnedChainWorkSeriesCountsOnlyTheHeadOwnersWork(t *testing.T) {
 	// Head 2 is owned by user 1. Its predecessor 1 is owned by user 1 too and counts.
 	// Predecessor 9 is owned by user 9 (another user's session in a shared chain): its
-	// work must not show up in user 1's chain, even inside the same chain members.
-	buckets := []WorkBucket{
-		{SessionID: 2, OwnerUserID: 1, Bucket: 0, Seconds: 10},
-		{SessionID: 1, OwnerUserID: 1, Bucket: 0, Seconds: 5},
-		{SessionID: 1, OwnerUserID: 1, Bucket: 2, Seconds: 7},
-		{SessionID: 9, OwnerUserID: 9, Bucket: 0, Seconds: 100},
-		{SessionID: 9, OwnerUserID: 9, Bucket: 1, Seconds: 100},
-		{SessionID: 3, OwnerUserID: 1, Bucket: 0, Seconds: 50},
-	}
-	got := OwnedChainWorkSeries(3, buckets, 1, []int64{2, 1, 9})
+	// work must not show up in user 1's chain. Session 3 is not a member of the chain.
+	rows := bySession(
+		WorkBucket{SessionID: 2, OwnerUserID: 1, Bucket: 0, Seconds: 10},
+		WorkBucket{SessionID: 1, OwnerUserID: 1, Bucket: 0, Seconds: 5},
+		WorkBucket{SessionID: 1, OwnerUserID: 1, Bucket: 2, Seconds: 7},
+		WorkBucket{SessionID: 9, OwnerUserID: 9, Bucket: 0, Seconds: 100},
+		WorkBucket{SessionID: 9, OwnerUserID: 9, Bucket: 1, Seconds: 100},
+		WorkBucket{SessionID: 3, OwnerUserID: 1, Bucket: 0, Seconds: 50},
+	)
+	got := OwnedChainWorkSeries(3, rows, 1, []int64{2, 1, 9})
 	if want := []int{15, 0, 7}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("OwnedChainWorkSeries = %v, want %v (other owner's work and non-members excluded)", got, want)
 	}

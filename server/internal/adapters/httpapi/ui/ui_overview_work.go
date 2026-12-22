@@ -16,8 +16,7 @@ type overviewLauncherGraph struct {
 }
 
 // loadOverviewLauncherGraph reads the launcher graph of sids. A read failure is
-// logged and leaves the overview without launchers and work predecessors, the same
-// best-effort stance as the other overview reads.
+// logged and leaves the overview without launchers, like the other best-effort reads.
 func (h *Handler) loadOverviewLauncherGraph(ctx context.Context, sids []int64) overviewLauncherGraph {
 	g := overviewLauncherGraph{
 		precedent: make(map[int64]int64),
@@ -108,6 +107,18 @@ func overviewChainLineage(head int64, fold domain.FoldResult, precedent map[int6
 	return out
 }
 
+// overviewChainMembers maps each chain head of the window to the sessions whose work
+// it sums: see overviewChainLineage.
+func overviewChainMembers(sList []overviewSessRow, fold domain.FoldResult, precedent map[int64]int64) map[int64][]int64 {
+	out := make(map[int64][]int64)
+	for _, sr := range sList {
+		if fold.Head[sr.id] == sr.id {
+			out[sr.id] = overviewChainLineage(sr.id, fold, precedent)
+		}
+	}
+	return out
+}
+
 // overviewWorkSessions lists every session whose work a visible chain may sum: the
 // visible sessions and all their relaunch predecessors, each once.
 func overviewWorkSessions(sids []int64, precedent map[int64]int64) []int64 {
@@ -126,8 +137,9 @@ func overviewWorkSessions(sids []int64, precedent map[int64]int64) []int64 {
 
 // loadOverviewSessionWork reads the half-hour working seconds of the chain sessions
 // over the buckets-long grid that ends with the half hour of now, with the owner of
-// each session. Rules about whose work counts belong to domain.OwnedChainWorkSeries.
-func (h *Handler) loadOverviewSessionWork(ctx context.Context, sids []int64, precedent map[int64]int64, now time.Time, buckets int) []domain.WorkBucket {
+// each session, grouped by session. Rules about whose work counts belong to
+// domain.OwnedChainWorkSeries.
+func (h *Handler) loadOverviewSessionWork(ctx context.Context, sids []int64, precedent map[int64]int64, now time.Time, buckets int) map[int64][]domain.WorkBucket {
 	if h.deps.UI == nil || len(sids) == 0 || buckets <= 0 {
 		return nil
 	}
@@ -136,24 +148,17 @@ func (h *Handler) loadOverviewSessionWork(ctx context.Context, sids []int64, pre
 		slog.Warn("overview session work unavailable", "err", err)
 		return nil
 	}
-	out := make([]domain.WorkBucket, 0, len(rows))
+	out := make(map[int64][]domain.WorkBucket)
 	for _, row := range rows {
 		if row.Bucket < 0 || row.Bucket >= buckets {
 			continue
 		}
-		out = append(out, domain.WorkBucket{SessionID: row.SessionID, OwnerUserID: row.OwnerUserID, Bucket: row.Bucket, Seconds: row.WorkingSeconds})
-	}
-	return out
-}
-
-// overviewChainMembers maps each chain head of the window to the sessions whose work
-// it sums: see overviewChainLineage.
-func overviewChainMembers(sList []overviewSessRow, fold domain.FoldResult, precedent map[int64]int64) map[int64][]int64 {
-	out := make(map[int64][]int64)
-	for _, sr := range sList {
-		if fold.Head[sr.id] == sr.id {
-			out[sr.id] = overviewChainLineage(sr.id, fold, precedent)
-		}
+		out[row.SessionID] = append(out[row.SessionID], domain.WorkBucket{
+			SessionID:   row.SessionID,
+			OwnerUserID: row.OwnerUserID,
+			Bucket:      row.Bucket,
+			Seconds:     row.WorkingSeconds,
+		})
 	}
 	return out
 }
