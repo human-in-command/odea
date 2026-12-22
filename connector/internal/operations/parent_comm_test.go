@@ -109,12 +109,7 @@ func TestUnknownSessionLogsParentComm(t *testing.T) {
 		Journal: func(m string) { logs = append(logs, m) },
 	}
 
-	req := map[string]any{
-		"v":       int64(g.Protocol),
-		"command": "whoami",
-		"args":    map[string]any{},
-		"hints":   map[string]any{},
-	}
+	req := wireRequest{V: int64(g.Protocol), Command: "whoami", Args: commandArgs{}}
 	resp := callHandle(t, sv, req, myPID, true)
 	if code, _ := pyjson.Int(resp.Get("code")); code != grammar.REFUSAL {
 		t.Fatalf("Handle code = %d, want refusal (%d)", code, grammar.REFUSAL)

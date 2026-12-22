@@ -94,8 +94,8 @@ func (g *Operations) workOpen(a A, thread string) (Output, error) {
 	} else if len(readyOnes) > 1 {
 		t += " · " + strconv.Itoa(len(readyOnes)) + " files deposited"
 	}
-	disp := decodeFieldFromRaw[string](raw, "display")
-	return Output{Text: t + large(disp) + pinMarkText(derefStr(r.ArchivedAt), derefStr(r.PinnedAt)) + " · thread " + thread + afterChoices(audienceFromDeck(&r, raw)), Raw: raw}, nil
+	disp := decodeFieldFromRaw[string](rawBytesOf(raw), "display")
+	return Output{Text: t + large(disp) + pinMarkText(derefStr(r.ArchivedAt), derefStr(r.PinnedAt)) + " · thread " + thread + afterChoices(audienceFromDeck(&r, rawBytesOf(raw))), Raw: raw}, nil
 }
 
 func (g *Operations) workList(a A, thread string) (Output, error) {
@@ -146,7 +146,7 @@ func (g *Operations) workRead(a A, thread string) (Output, error) {
 		hs = &d.HumanState
 	}
 	lines := []string{"# " + d.Title + " (deck #" + deckIDStr + pinMarkText(archivedAt, pinnedAt) + " · " +
-		formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + audienceMark(audienceFromDeck(&d.DeckResponse, raw)) + humanStateMark(hs) + ")"}
+		formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + audienceMark(audienceFromDeck(&d.DeckResponse, rawBytesOf(raw))) + humanStateMark(hs) + ")"}
 	// archived (the human's "I'm done" included), it says so at the top
 	if archivedAt != "" {
 		by := ""

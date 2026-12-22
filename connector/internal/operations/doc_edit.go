@@ -230,14 +230,14 @@ func (g *Operations) uploadEditFile(thread, path string) (*int64, error) {
 		return nil, err
 	}
 	var resp apiv3.AttachmentUploadResponse
-	if err := decodeContentValue(ur, &resp); err != nil {
+	if err := decodeContentValue(rawBytesOf(ur), &resp); err != nil {
 		return nil, err
 	}
 	if resp.Attachment.ID > 0 {
 		id := resp.Attachment.ID
 		return &id, nil
 	}
-	if id := decodeFieldFromRaw[int64](ur, "id"); id > 0 {
+	if id := decodeFieldFromRaw[int64](rawBytesOf(ur), "id"); id > 0 {
 		return &id, nil
 	}
 	return nil, nil

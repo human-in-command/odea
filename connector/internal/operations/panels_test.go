@@ -1,6 +1,8 @@
 package operations
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"odea/connector/internal/v3fake"
@@ -171,27 +173,22 @@ func TestDocPanelsCarryTheirChoices(t *testing.T) {
 		base := "/api/v3/threads/42/decks"
 		switch {
 		case rec.Method == "POST" && rec.Path == base:
-			return jsonResp(201, map[string]any{"id": 7, "title": rec.Body["title"], "state": rec.Body["state"], "round": 1})
+			return jsonResp(201, json.RawMessage(fmt.Sprintf(`{"id":7,"title":%s,"state":%s,"round":1}`, jsonOf(rec.Body["title"]), jsonOf(rec.Body["state"]))))
 		case rec.Method == "POST" && rec.Path == base+"/7/blocks":
 			position++
-			return jsonResp(201, map[string]any{"id": 70 + position, "version": 1, "position": position, "type": rec.Body["type"]})
+			return jsonResp(201, json.RawMessage(fmt.Sprintf(`{"id":%d,"version":1,"position":%d,"type":%s}`, 70+position, position, jsonOf(rec.Body["type"]))))
 		case rec.Method == "POST" && rec.Path == base+"/7/files":
 			position++
-			return jsonResp(201, map[string]any{"round": 1, "block": map[string]any{"id": 70 + position, "version": 1, "position": position}})
+			return jsonResp(201, json.RawMessage(fmt.Sprintf(`{"round":1,"block":{"id":%d,"version":1,"position":%d}}`, 70+position, position)))
 		case rec.Method == "PATCH" && rec.Path == "/api/v3/threads/42/blocks/71":
-			return jsonResp(200, map[string]any{"id": 71, "version": 2})
+			return jsonResp(200, json.RawMessage(`{"id":71,"version":2}`))
 		case rec.Method == "POST" && rec.Path == base+"/7/ready":
-			return jsonResp(200, map[string]any{"deck": 7, "round": 1})
+			return jsonResp(200, json.RawMessage(`{"deck":7,"round":1}`))
 		case rec.Method == "GET" && rec.Path == base+"/7":
-			return jsonResp(200, map[string]any{"id": 7, "title": "Winter", "state": "draft", "blocks": []any{
-				map[string]any{"id": 71, "position": 1, "version": 1, "type": "attachment", "caption": "A",
-					"attachment": map[string]any{"id": 9, "name": "a.png", "type": "image/png"},
-					"choices": []any{map[string]any{"key": "keep", "label": "Keep", "resume": false},
-						map[string]any{"key": "redo", "label": "Redo", "resume": true}}},
-			}})
+			return jsonResp(200, json.RawMessage(`{"id":7,"title":"Winter","state":"draft","blocks":[{"id":71,"position":1,"version":1,"type":"attachment","caption":"A","attachment":{"id":9,"name":"a.png","type":"image/png"},"choices":[{"key":"keep","label":"Keep","resume":false},{"key":"redo","label":"Redo","resume":true}]}]}`))
 		}
 		t.Errorf("unexpected HTTP call: %s %s", rec.Method, rec.Path)
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 	run := func(text *string, argv ...string) string {
 		t.Helper()

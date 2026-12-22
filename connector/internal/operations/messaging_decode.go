@@ -19,7 +19,7 @@ func decodeMessagingReply[T any](r any) (T, any, error) {
 	if r == nil {
 		return zero, json.RawMessage("{}"), nil
 	}
-	b := rawJSONBytes(r)
+	b := rawBytesOf(r)
 	if len(b) == 0 {
 		return zero, nil, &OperationError{"AttributeError"}
 	}
@@ -339,9 +339,9 @@ func decodeStrictStringList(raw json.RawMessage) []string {
 	return out
 }
 
-func msgRawFieldNullOrStrictInt(raw any, key string) (isNull bool, val int64, validInt bool) {
+func msgRawFieldNullOrStrictInt(raw json.RawMessage, key string) (isNull bool, val int64, validInt bool) {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(raw, &obj) != nil {
 		return false, 0, false
 	}
 	rawVal, exists := obj[key]
@@ -356,9 +356,9 @@ func msgRawFieldNullOrStrictInt(raw any, key string) (isNull bool, val int64, va
 	return false, v, ok
 }
 
-func msgRawFieldID(raw any, key string) (int64, bool) {
+func msgRawFieldID(raw json.RawMessage, key string) (int64, bool) {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(raw, &obj) != nil {
 		return 0, false
 	}
 	rawVal, exists := obj[key]
@@ -368,7 +368,7 @@ func msgRawFieldID(raw any, key string) (int64, bool) {
 	return parseMessagingIDBytes(bytes.TrimSpace(rawVal))
 }
 
-func msgRawObjectFieldID(raw any, objKey, idKey string) (int64, bool) {
+func msgRawObjectFieldID(raw json.RawMessage, objKey, idKey string) (int64, bool) {
 	nested := msgRawNestedObject(raw, objKey)
 	if len(nested) == 0 {
 		return 0, false
@@ -392,9 +392,9 @@ func msgRawObjectFieldBool(rawObj json.RawMessage, objKey, boolKey string) bool 
 	return bytes.Equal(bytes.TrimSpace(inner[boolKey]), []byte("true"))
 }
 
-func msgRawNestedObject(raw any, key string) json.RawMessage {
+func msgRawNestedObject(raw json.RawMessage, key string) json.RawMessage {
 	var outer map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &outer) != nil {
+	if json.Unmarshal(raw, &outer) != nil {
 		return nil
 	}
 	nested := bytes.TrimSpace(outer[key])
@@ -404,9 +404,9 @@ func msgRawNestedObject(raw any, key string) json.RawMessage {
 	return nested
 }
 
-func msgRawHasStringField(raw any, key string) bool {
+func msgRawHasStringField(raw json.RawMessage, key string) bool {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(raw, &obj) != nil {
 		return false
 	}
 	val := bytes.TrimSpace(obj[key])
@@ -417,9 +417,9 @@ func msgRawHasStringField(raw any, key string) bool {
 	return json.Unmarshal(val, &s) == nil
 }
 
-func msgRawString(raw any, key string) string {
+func msgRawString(raw json.RawMessage, key string) string {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(raw, &obj) != nil {
 		return ""
 	}
 	val := bytes.TrimSpace(obj[key])
@@ -433,9 +433,9 @@ func msgRawString(raw any, key string) string {
 	return s
 }
 
-func msgRawBool(raw any, key string) (bool, bool) {
+func msgRawBool(raw json.RawMessage, key string) (bool, bool) {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(raw, &obj) != nil {
 		return false, false
 	}
 	val := bytes.TrimSpace(obj[key])
@@ -448,7 +448,7 @@ func msgRawBool(raw any, key string) (bool, bool) {
 	return false, false
 }
 
-func msgRawObjectFieldString(raw any, objKey, strKey string) string {
+func msgRawObjectFieldString(raw json.RawMessage, objKey, strKey string) string {
 	nested := msgRawNestedObject(raw, objKey)
 	if len(nested) == 0 {
 		return ""
@@ -456,7 +456,7 @@ func msgRawObjectFieldString(raw any, objKey, strKey string) string {
 	return msgRawString(nested, strKey)
 }
 
-func msgRawObjectFieldStrictInt(raw any, objKey, intKey string) (isNull bool, val int64, validInt bool) {
+func msgRawObjectFieldStrictInt(raw json.RawMessage, objKey, intKey string) (isNull bool, val int64, validInt bool) {
 	nested := msgRawNestedObject(raw, objKey)
 	if len(nested) == 0 {
 		return false, 0, false

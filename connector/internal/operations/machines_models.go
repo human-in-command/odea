@@ -42,13 +42,13 @@ func TargetOf(sy *apiv3.MachineSystem) string {
 // apiv3.OnboardingVersions while preserving the distinction between an absent
 // "machines" key (nil, applies to every machine) and an explicit null or
 // non-array "machines" value (empty slice, applies to none).
-func decodeOnboardingVersionsRaw(raw any, dst *apiv3.OnboardingVersions) {
-	_ = decodeRawJSON(raw, dst)
+func decodeOnboardingVersionsRaw(raw json.RawMessage, dst *apiv3.OnboardingVersions) {
+	_ = decodeRawJSON(rawBytesOf(raw), dst)
 	if dst.Machines == nil {
 		var probe struct {
 			Machines json.RawMessage `json:"machines"`
 		}
-		if decodeRawJSON(raw, &probe) == nil && len(bytes.TrimSpace(probe.Machines)) > 0 {
+		if decodeRawJSON(rawBytesOf(raw), &probe) == nil && len(bytes.TrimSpace(probe.Machines)) > 0 {
 			empty := []string{}
 			dst.Machines = &empty
 		}

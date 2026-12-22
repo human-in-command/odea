@@ -4,7 +4,11 @@
 // the output says the choice and its reason.
 package operations
 
-import "odea/shared/apiv3"
+import (
+	"encoding/json"
+
+	"odea/shared/apiv3"
+)
 
 type audienceMeta struct {
 	Audience       apiv3.DocumentAudience
@@ -12,7 +16,7 @@ type audienceMeta struct {
 	AudienceReason string
 }
 
-func audienceFromDoc(d *apiv3.DocumentResponse, raw any) audienceMeta {
+func audienceFromDoc(d *apiv3.DocumentResponse, raw json.RawMessage) audienceMeta {
 	var aud apiv3.DocumentAudience
 	if d != nil {
 		aud = d.Audience
@@ -34,7 +38,7 @@ func audienceFromDocListItem(d *apiv3.DocumentListItemResponse) audienceMeta {
 	}
 }
 
-func audienceFromDeck(d *apiv3.DeckResponse, raw any) audienceMeta {
+func audienceFromDeck(d *apiv3.DeckResponse, raw json.RawMessage) audienceMeta {
 	var aud apiv3.DocumentAudience
 	if d != nil {
 		aud = d.Audience

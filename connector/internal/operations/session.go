@@ -421,7 +421,7 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 	}
 	text := strings.TrimRight(resp.Text, "\n")
 	if text == "" {
-		if fb := rawStringField(raw, "text"); fb != "" {
+		if fb := rawStringField(rawBytesOf(raw), "text"); fb != "" {
 			text = strings.TrimRight(fb, "\n")
 		}
 	}
@@ -450,7 +450,7 @@ func (g *Operations) servedSheet() (Output, error) {
 		ceiling = fmt.Sprintf("cap %d", r.MaxCharacters)
 	}
 	chars := ""
-	if _, hasChars := rawObjectField(raw, "characters"); hasChars {
+	if _, hasChars := rawObjectField(rawBytesOf(raw), "characters"); hasChars {
 		chars = strconv.Itoa(r.Characters)
 	}
 	line := fmt.Sprintf("served at %s by %s: %s char. / %s", HM(r.ServedAt), r.Tool,

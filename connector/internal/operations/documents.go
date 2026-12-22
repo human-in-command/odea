@@ -97,7 +97,7 @@ func (g *Operations) document(a A, _ *string) (Output, error) {
 		hs = &d.HumanState
 	}
 	return Output{Text: "# " + d.Title + " (document #" + strconv.FormatInt(d.ID, 10) + versionMarkVal(d.Version, 1) + pinMarkText(archivedAt, pinnedAt) + " · " + formatWho(d.Author) + " · " +
-		HM(d.CreatedAt) + audienceMark(audienceFromDoc(&d.DocumentResponse, raw)) + humanStateMark(hs) + ")\n" + derefStr(d.Content), Raw: raw}, nil
+		HM(d.CreatedAt) + audienceMark(audienceFromDoc(&d.DocumentResponse, rawBytesOf(raw))) + humanStateMark(hs) + ")\n" + derefStr(d.Content), Raw: raw}, nil
 }
 
 func (g *Operations) deposit(a A, text *string) (Output, error) {
@@ -135,9 +135,9 @@ func (g *Operations) deposit(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	disp := decodeFieldFromRaw[string](raw, "display")
+	disp := decodeFieldFromRaw[string](rawBytesOf(raw), "display")
 	return Output{Text: "ok document #" + strconv.FormatInt(r.ID, 10) + " \"" + OneLine(r.Title, 100) + "\"" +
-		large(disp) + pinMarkText(derefStr(r.ArchivedAt), derefStr(r.PinnedAt)) + " · thread " + a.String("thread") + afterChoices(audienceFromDoc(&r, raw)), Raw: raw}, nil
+		large(disp) + pinMarkText(derefStr(r.ArchivedAt), derefStr(r.PinnedAt)) + " · thread " + a.String("thread") + afterChoices(audienceFromDoc(&r, rawBytesOf(raw))), Raw: raw}, nil
 }
 
 // replace: odea deposit --replaces <d> — a new version of document <d>,
@@ -179,7 +179,7 @@ func (g *Operations) replace(a A, text *string) (Output, error) {
 	}
 	switch r.Audience {
 	case apiv3.DocumentAudienceHuman:
-		output += " (" + humanName(audienceFromDoc(&r.DocumentResponse, raw)) + " will see it modified)"
+		output += " (" + humanName(audienceFromDoc(&r.DocumentResponse, rawBytesOf(raw))) + " will see it modified)"
 	case apiv3.DocumentAudienceAgents:
 		output += " (agent note)"
 	}
