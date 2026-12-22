@@ -39,6 +39,7 @@ type ThreadContext struct {
 	Projects []string
 	AwaitsMe bool
 	MyWakeup bool
+	Unread   []apiv3.UnreadPart
 }
 
 // LoadThreadContexts derives, for each thread, the projects (repositories owned by the

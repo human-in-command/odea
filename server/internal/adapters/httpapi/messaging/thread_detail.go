@@ -178,6 +178,7 @@ func setThreadDetailContext(d *threadDetailResponse, c httpx.ThreadContext) {
 	d.ContextProjects = httpx.NonNilStrings(c.Projects)
 	d.AwaitsMe = c.AwaitsMe
 	d.MyWakeup = c.MyWakeup
+	d.Unread = c.Unread
 }
 
 // threadCreatedByViewer tells whether the viewer created the thread: they own

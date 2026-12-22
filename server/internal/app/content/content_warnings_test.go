@@ -68,11 +68,11 @@ func TestIsBlockInHumanDeck(t *testing.T) {
 	t.Parallel()
 	repo := &warningsStubRepo{audience: " Human "}
 	svc := newWarningsTestService(repo)
-	if !svc.IsBlockInHumanDeck(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, 20) {
+	if human, err := svc.IsBlockInHumanDeck(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, 20); !human || err != nil {
 		t.Fatal("expected true for human audience")
 	}
 	repo.audience = "agents"
-	if svc.IsBlockInHumanDeck(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, 20) {
+	if human, err := svc.IsBlockInHumanDeck(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, 10, 20); human || err != nil {
 		t.Fatal("expected false for agents audience")
 	}
 }

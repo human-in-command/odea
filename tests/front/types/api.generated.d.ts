@@ -3606,7 +3606,7 @@ export interface Apiv3UnmergeResponse {
 }
 
 /** Go: odea/shared/apiv3.UnreadPart */
-export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'agent_identities' | 'confirmed_roots' | 'ignored_repositories' | 'installations' | 'machine_choices' | 'machine_tokens' | 'merge_targets' | 'open_sessions' | 'quotas' | 'token_activity' | 'tool_accounts';
+export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'machine_choices' | 'machine_tokens' | 'merge_targets' | 'open_sessions' | 'quotas' | 'successor_presence' | 'thread_projects' | 'thread_sheet' | 'token_activity' | 'tool_accounts';
 
 /** Go: odea/shared/apiv3.UpdateRequestStatusInner */
 export interface Apiv3UpdateRequestStatusInner {
@@ -4655,6 +4655,7 @@ export interface AutoHandoffSettingsResponse {
   proposed: number[] | null;
   tools: string[] | null;
   today: number;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.approveGatewayProposalResponse */
@@ -6916,6 +6917,7 @@ export interface MessagingThreadDetailResponse {
   type: Apiv3ThreadType;
   visible_to: string[] | null;
   wakeups: Apiv3ThreadWakeup[] | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/messaging.threadGuestResponse */
@@ -7880,6 +7882,7 @@ export interface ThreadSheetItemJSON {
   decided_at: string | null;
   decided_by: string | null;
   sheet: DomainShowableSheet;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ThreadSheetVisibilityPayload */
@@ -7897,6 +7900,7 @@ export interface ThreadSheetsPayload {
   items: DomainShowableSheet[] | null;
   sheets: DomainShowableSheet[] | null;
   count: number;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.UIGatewayPresence */
@@ -8459,6 +8463,7 @@ export interface UiForYouPayloadJSON {
   short_code: boolean;
   threads: UiForYouThreadJSON[] | null;
   unapproved_repositories: ForYouUnapprovedRepoJSON[] | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouQuestionJSON */
@@ -10051,6 +10056,7 @@ export interface UiThreadSheetsPayload {
   sheets: ThreadSheetItemJSON[] | null;
   count: number;
   shared_with_third_party?: boolean;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.threadUnpinnedJSON */

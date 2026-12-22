@@ -26116,7 +26116,10 @@ components:
               - account_aliases
               - account_choices
               - agent_identities
+              - auto_handoff_count
+              - awaiting_human
               - confirmed_roots
+              - human_wakeup
               - ignored_repositories
               - installations
               - machine_choices
@@ -26124,6 +26127,9 @@ components:
               - merge_targets
               - open_sessions
               - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
               - token_activity
               - tool_accounts
     Apiv3MachineRepository:
@@ -26364,7 +26370,10 @@ components:
               - account_aliases
               - account_choices
               - agent_identities
+              - auto_handoff_count
+              - awaiting_human
               - confirmed_roots
+              - human_wakeup
               - ignored_repositories
               - installations
               - machine_choices
@@ -26372,6 +26381,9 @@ components:
               - merge_targets
               - open_sessions
               - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
               - token_activity
               - tool_accounts
         vocabulary_version:
@@ -34088,6 +34100,31 @@ components:
             - 'null'
           items:
             type: string
+        unread:
+          description: Unread names the parts that could not be read.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
         wakeups_paused:
           type: boolean
         warm_hibernate_context_min:
@@ -37575,7 +37612,10 @@ components:
               - account_aliases
               - account_choices
               - agent_identities
+              - auto_handoff_count
+              - awaiting_human
               - confirmed_roots
+              - human_wakeup
               - ignored_repositories
               - installations
               - machine_choices
@@ -37583,6 +37623,9 @@ components:
               - merge_targets
               - open_sessions
               - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
               - token_activity
               - tool_accounts
     MachinesListUIMachinesResponseJSON:
@@ -38392,6 +38435,31 @@ components:
           type: string
           enum:
             - closed
+        unread:
+          description: Unread names the context parts that could not be read.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
         visible_to:
           type:
             - array
@@ -41702,6 +41770,30 @@ components:
             - hidden
             - not_showable
             - pending
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     ThreadSheetVisibilityPayload:
       description: ThreadSheetVisibilityPayload is the wire DTO for POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}.
       type: object
@@ -41752,6 +41844,31 @@ components:
             $ref: '#/components/schemas/DomainShowableSheet'
         thread_id:
           type: integer
+        unread:
+          description: Unread names the parts that could not be read.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     UIGatewayPresence:
       description: 'UIGatewayPresence is the public presence object of a code gateway (guest): all four keys are always on the wire, the nullable ones as null.'
       type: object
@@ -43496,6 +43613,30 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/ForYouUnapprovedRepoJSON'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     UiForYouQuestionJSON:
       description: ForYouQuestionJSON is a question waiting for the human in For You. Fields follow the sorted JSON names, the order the former map encoder used. A foreign author shows only what the viewer may know.
       type: object
@@ -47943,6 +48084,30 @@ components:
             $ref: '#/components/schemas/ThreadSheetItemJSON'
         thread_id:
           type: integer
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     UiThreadUnpinnedJSON:
       type: object
       required:

@@ -1,6 +1,10 @@
 package httpx
 
-import "sort"
+import (
+	"sort"
+
+	"odea/shared/apiv3"
+)
 
 // WorkingThreadStateJSON is the per-thread working indicator serialized in activity responses.
 type WorkingThreadStateJSON struct {
@@ -32,6 +36,8 @@ type AutoHandoffSettingsResponse struct {
 	Proposed                      []int    `json:"proposed"`
 	Tools                         []string `json:"tools"`
 	Today                         int64    `json:"today"`
+	// Unread names the parts that could not be read.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 // SessionCapabilitiesSummaryJSON is the capability summary of a participant:
