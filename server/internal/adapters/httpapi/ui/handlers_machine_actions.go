@@ -52,6 +52,13 @@ type machineChoiceJSON struct {
 	DecidedAt string             `json:"decided_at"`
 }
 
+type machineChoiceRemovedJSON struct {
+	Machine string            `json:"machine"`
+	Kind    domain.ChoiceKind `json:"kind"`
+	Key     string            `json:"key"`
+	Removed bool              `json:"removed"`
+}
+
 type machineProjectDismissedJSON struct {
 	Machine string `json:"machine"`
 	Key     string `json:"key"`
@@ -153,6 +160,7 @@ func (h *Handler) handleUISetMachineChoice(w http.ResponseWriter, r *http.Reques
 		State         string `json:"state"`
 		Key           string `json:"key"`
 		ToolAccountID *int64 `json:"tool_account_id"`
+		Confirm       bool   `json:"confirm"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -167,6 +175,7 @@ func (h *Handler) handleUISetMachineChoice(w http.ResponseWriter, r *http.Reques
 		State:         body.State,
 		Key:           body.Key,
 		ToolAccountID: body.ToolAccountID,
+		Confirm:       body.Confirm,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -181,6 +190,41 @@ func (h *Handler) handleUISetMachineChoice(w http.ResponseWriter, r *http.Reques
 		Key:       res.Key,
 		State:     domain.ChoiceState(res.State),
 		DecidedAt: res.DecidedAt.Format(time.RFC3339Nano),
+	})
+}
+
+// handleUIRemoveGlobalMCPChoice deletes a global_mcp decision (POST /api/v3/ui/machines/choices/remove; 409 only for the last decision).
+func (h *Handler) handleUIRemoveGlobalMCPChoice(w http.ResponseWriter, r *http.Request) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	var body struct {
+		MachineID int64  `json:"machine_id"`
+		Key       string `json:"key"`
+		Confirm   bool   `json:"confirm"`
+	}
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	res, err := h.deps.UI.RemoveGlobalMCPChoice(r.Context(), actor, body.MachineID, body.Key, body.Confirm)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if h.deps.NotifyMachineConfigChanged != nil {
+		h.deps.NotifyMachineConfigChanged(r.Context(), res.MachineID)
+	}
+	httpx.WriteJSON(w, http.StatusOK, machineChoiceRemovedJSON{
+		Machine: res.Machine,
+		Kind:    domain.ChoiceKind(res.Kind),
+		Key:     res.Key,
+		Removed: true,
 	})
 }
 

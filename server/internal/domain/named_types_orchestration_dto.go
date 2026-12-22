@@ -7,6 +7,7 @@ type ChoiceKind string
 
 // Choice kinds.
 const (
+	ChoiceKindGlobalMCP     ChoiceKind = "global_mcp"
 	ChoiceKindRepository    ChoiceKind = "repository"
 	ChoiceKindRepositoryZdr ChoiceKind = "repository_zdr"
 	ChoiceKindRoot          ChoiceKind = "root"
@@ -18,6 +19,7 @@ const (
 // AllChoiceKinds returns every choice kind.
 func AllChoiceKinds() []ChoiceKind {
 	return []ChoiceKind{
+		ChoiceKindGlobalMCP,
 		ChoiceKindRepository,
 		ChoiceKindRepositoryZdr,
 		ChoiceKindRoot,

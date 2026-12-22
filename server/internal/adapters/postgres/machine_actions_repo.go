@@ -2,8 +2,10 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +13,7 @@ import (
 	"odea/server/internal/adapters/machinereturn"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 var (
@@ -131,6 +134,130 @@ func (r *UIRepo) GetOwnedToolAccountKey(ctx context.Context, accountID, ownerUse
 		return "", fmt.Errorf("load tool account key %d: %w", accountID, err)
 	}
 	return key, nil
+}
+
+func (r *UIRepo) getGlobalMCPContext(ctx context.Context, machineID int64) (map[string]string, []string, *[]string, error) {
+	existing, err := r.listGlobalMCPChoices(ctx, machineID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	detected, err := r.listDetectedGlobalMCPs(ctx, machineID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	var machCapsRaw []byte
+	if err := r.q(ctx).QueryRow(ctx, `SELECT capabilities FROM machines WHERE id = $1`, machineID).Scan(&machCapsRaw); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, nil, fmt.Errorf("load machine capabilities %d: %w", machineID, err)
+	}
+	var localAllowed *[]string
+	if len(machCapsRaw) > 0 {
+		var machDecl struct {
+			LocalAllowedGlobalMCPs *[]string `json:"local_allowed_global_mcps"`
+		}
+		if json.Unmarshal(machCapsRaw, &machDecl) == nil {
+			localAllowed = machDecl.LocalAllowedGlobalMCPs
+		}
+	}
+	return existing, detected, localAllowed, nil
+}
+
+func (r *UIRepo) listGlobalMCPChoices(ctx context.Context, machineID int64) (map[string]string, error) {
+	existing := make(map[string]string)
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT key, state
+		FROM inventory_choices
+		WHERE machine_id = $1 AND kind = 'global_mcp'
+	`, machineID)
+	if err != nil {
+		return nil, fmt.Errorf("list global_mcp choices for machine %d: %w", machineID, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k, st string
+		if err := rows.Scan(&k, &st); err != nil {
+			return nil, fmt.Errorf("scan global_mcp choice: %w", err)
+		}
+		existing[k] = st
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate global_mcp choices: %w", err)
+	}
+	return existing, nil
+}
+
+func (r *UIRepo) listDetectedGlobalMCPs(ctx context.Context, machineID int64) ([]string, error) {
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT capabilities
+		FROM installations
+		WHERE machine_id = $1
+	`, machineID)
+	if err != nil {
+		return nil, fmt.Errorf("list installation capabilities for machine %d: %w", machineID, err)
+	}
+	defer rows.Close()
+	var detected []string
+	for rows.Next() {
+		var rawCaps []byte
+		if err := rows.Scan(&rawCaps); err != nil {
+			return nil, fmt.Errorf("scan installation capabilities: %w", err)
+		}
+		detected = append(detected, auditableGlobalMCPNames(rawCaps)...)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate installation capabilities: %w", err)
+	}
+	slices.Sort(detected)
+	return slices.Compact(detected), nil
+}
+
+// auditableGlobalMCPNames returns the global MCP names an installation declares,
+// only when it is present and its global scope is auditable.
+func auditableGlobalMCPNames(rawCaps []byte) []string {
+	var decl map[string]json.RawMessage
+	if len(rawCaps) == 0 || json.Unmarshal(rawCaps, &decl) != nil {
+		return nil
+	}
+	var st string
+	if rawSt, ok := decl["state"]; ok && json.Unmarshal(rawSt, &st) == nil && st == "absent" {
+		return nil
+	}
+	var mcp apiv3.InstallationMCP
+	rawMCP, ok := decl["mcp"]
+	if !ok || json.Unmarshal(rawMCP, &mcp) != nil {
+		return nil
+	}
+	if norm := mcp.Normalized(); norm != nil && norm.GlobalScope == apiv3.GlobalMCPAuditable {
+		return norm.DetectedGlobalMCPs
+	}
+	return nil
+}
+
+// DecideGlobalMCP implements uiports.MachineInventoryRepository.
+func (r *UIRepo) DecideGlobalMCP(ctx context.Context, machineID int64, state string, decidedAt time.Time, decidedBy string, decide uiports.GlobalMCPDecider) error {
+	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		var id int64
+		if err := r.q(txCtx).QueryRow(txCtx, `SELECT id FROM machines WHERE id = $1 FOR UPDATE`, machineID).Scan(&id); err != nil {
+			return fmt.Errorf("lock machine %d: %w", machineID, err)
+		}
+		existing, detected, localAllowed, err := r.getGlobalMCPContext(txCtx, machineID)
+		if err != nil {
+			return err
+		}
+		key, remove, err := decide(existing, detected, localAllowed)
+		if err != nil {
+			return err
+		}
+		if remove {
+			if _, err := r.q(txCtx).Exec(txCtx, `
+				DELETE FROM inventory_choices
+				WHERE machine_id = $1 AND kind = 'global_mcp' AND key = $2
+			`, machineID, key); err != nil {
+				return fmt.Errorf("delete global_mcp choice: %w", err)
+			}
+			return nil
+		}
+		return r.UpsertInventoryChoice(txCtx, machineID, "global_mcp", key, state, decidedAt, decidedBy)
+	})
 }
 
 func (r *UIRepo) UpsertInventoryChoice(ctx context.Context, machineID int64, kind, key, state string, decidedAt time.Time, decidedBy string) error {

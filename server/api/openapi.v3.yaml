@@ -9782,6 +9782,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/choices/remove:
+    post:
+      operationId: post_ui_machines_choices_remove
+      summary: Remove a global MCP decision from a machine (UI)
+      description: Deletes the machine's allow or exclude decision for one global MCP server name. Works even when the server is no longer detected and asks for no confirmation, except for the machine's last decision when its config.json does not keep the audit on, because that removal turns the server-side global MCP audit off and opens every detected server, so it answers 409 confirmation_required until confirm is true.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoveChoiceIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiMachineChoiceRemovedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/machines/{id}/launches-elsewhere:
     put:
       operationId: put_ui_machines_id_launches_elsewhere
@@ -17304,6 +17333,7 @@ components:
             - tool_account
             - repository
             - trusted_root
+            - global_mcp
           title: Kind
         state:
           type: string
@@ -17323,6 +17353,9 @@ components:
             - type: integer
             - type: 'null'
           title: Tool Account Id
+        confirm:
+          type: boolean
+          title: Confirm
       additionalProperties: false
       type: object
       required:
@@ -17330,6 +17363,26 @@ components:
         - kind
         - state
       title: ChoiceIn
+    RemoveChoiceIn:
+      properties:
+        machine_id:
+          type: integer
+          minimum: 1
+          title: Machine Id
+        key:
+          type: string
+          maxLength: 1024
+          minLength: 1
+          title: Key
+        confirm:
+          type: boolean
+          title: Confirm
+      additionalProperties: false
+      type: object
+      required:
+        - machine_id
+        - key
+      title: RemoveChoiceIn
     CloseBody:
       properties:
         conclusion:
@@ -18218,6 +18271,13 @@ components:
               type: object
             - type: 'null'
           title: Inventory
+        local_allowed_global_mcps:
+          anyOf:
+            - items:
+                type: string
+              type: array
+            - type: 'null'
+          title: Local Allowed Global Mcps
       additionalProperties: false
       type: object
       required:
@@ -22473,6 +22533,13 @@ components:
         - tools
         - trusted_roots
       properties:
+        global_mcps:
+          type: object
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
         repositories:
           type:
             - object
@@ -22548,6 +22615,13 @@ components:
             - 'null'
           items:
             type: string
+        global_mcps:
+          type: object
+          additionalProperties:
+            type: string
+            enum:
+              - confirmed
+              - excluded
         installations:
           type:
             - array
@@ -25322,6 +25396,50 @@ components:
             - 'null'
         version:
           type: string
+    Apiv3MachineGlobalMCP:
+      type: object
+      required:
+        - allowed_by_file
+        - detected
+        - effective_allowed
+        - missing
+        - name
+        - state
+        - tools
+      properties:
+        allowed_by_file:
+          type: boolean
+        detected:
+          type: boolean
+        effective_allowed:
+          type: boolean
+        missing:
+          type: boolean
+        name:
+          type: string
+        state:
+          type: string
+          enum:
+            - absent
+            - confirmed
+            - detected
+            - excluded
+        tools:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    Apiv3MachineGlobalMCPPolicy:
+      type: object
+      required:
+        - file_audit
+        - server_audit
+      properties:
+        file_audit:
+          type: boolean
+        server_audit:
+          type: boolean
     Apiv3MachineInstallation:
       type: object
       required:
@@ -25464,6 +25582,12 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3MachineConnector'
             - type: 'null'
+        global_mcp_policy:
+          $ref: '#/components/schemas/Apiv3MachineGlobalMCPPolicy'
+        global_mcps:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3MachineGlobalMCP'
         id:
           type: integer
         installations:
@@ -43472,6 +43596,7 @@ components:
         kind:
           type: string
           enum:
+            - global_mcp
             - repository
             - repository_zdr
             - root
@@ -43501,6 +43626,7 @@ components:
         kind:
           type: string
           enum:
+            - global_mcp
             - repository
             - repository_zdr
             - root
@@ -43514,6 +43640,30 @@ components:
           enum:
             - confirmed
             - excluded
+    UiMachineChoiceRemovedJSON:
+      type: object
+      required:
+        - key
+        - kind
+        - machine
+        - removed
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+            - global_mcp
+            - repository
+            - repository_zdr
+            - root
+            - tool
+            - tool_account
+            - trusted_root
+        machine:
+          type: string
+        removed:
+          type: boolean
     UiMachineChoicesResponse:
       description: MachineChoicesResponse lists all persisted inventory decisions for the operator's machines.
       type: object

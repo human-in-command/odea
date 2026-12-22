@@ -24,6 +24,7 @@ type ConnectorConfigView struct {
 	ToolAccounts  map[string]string
 	Repositories  map[string]string
 	TrustedRoots  map[string]string
+	GlobalMCPs    map[string]string
 	Folders       []string
 	Installations []domain.Installation
 }
@@ -58,6 +59,7 @@ func (s *Service) GetConnectorConfig(ctx context.Context, actor domain.Actor) (C
 		ToolAccounts:  map[string]string{},
 		Repositories:  map[string]string{},
 		TrustedRoots:  map[string]string{},
+		GlobalMCPs:    map[string]string{},
 		Folders:       folders,
 		Installations: installations,
 	}
@@ -76,6 +78,8 @@ func (s *Service) GetConnectorConfig(ctx context.Context, actor domain.Actor) (C
 			view.Repositories[c.Key] = state
 		case "trusted_root":
 			view.TrustedRoots[c.Key] = state
+		case "global_mcp":
+			view.GlobalMCPs[c.Key] = state
 		}
 	}
 	view.Folders = mergeConfirmedRepositoryFolders(folders, choices)

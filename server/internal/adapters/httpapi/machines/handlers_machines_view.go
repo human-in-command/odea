@@ -71,6 +71,8 @@ func (h *Handler) buildMachineOverviewJSON(
 		machAccountIDs = make([]int64, 0)
 	}
 
+	globalMCPs, mcpPolicy := buildMachineGlobalMCPs(machDecl, instRes.instsOut, idx.choicesByMachine[mr.ID]["global_mcp"])
+
 	// `mine`: the caller owns the machine, so its inventory choices are theirs to
 	// make (POST /api/v3/ui/machines/choices only accepts the owner). The platform
 	// administrator also sees other people's machines: `owner` names their owner.
@@ -93,6 +95,8 @@ func (h *Handler) buildMachineOverviewJSON(
 		RepositoriesToCheck: reposToCheck,
 		ToConfirm:           toConfirmCount,
 		ToolAccounts:        machAccountIDs,
+		GlobalMCPs:          globalMCPs,
+		GlobalMCPPolicy:     &mcpPolicy,
 	}
 	if !mine {
 		owner := mr.OwnerLogin
@@ -427,4 +431,28 @@ func installationMCPFromDecl(declMap map[string]json.RawMessage) *apiv3.Installa
 		return nil
 	}
 	return mcp.Normalized()
+}
+
+func buildMachineGlobalMCPs(
+	machDecl map[string]json.RawMessage,
+	insts []machineInstallationJSON,
+	choices map[string]string,
+) ([]apiv3.MachineGlobalMCP, apiv3.MachineGlobalMCPPolicy) {
+	detectedByTool := make(map[string][]string)
+	for _, inst := range insts {
+		if inst.State == "absent" || inst.MCP == nil || inst.MCP.GlobalScope != apiv3.GlobalMCPAuditable {
+			continue
+		}
+		if len(inst.MCP.DetectedGlobalMCPs) > 0 {
+			detectedByTool[inst.Tool] = inst.MCP.DetectedGlobalMCPs
+		}
+	}
+	var localAllowed *[]string
+	if rawLocal, ok := machDecl["local_allowed_global_mcps"]; ok && string(rawLocal) != "null" {
+		var list []string
+		if json.Unmarshal(rawLocal, &list) == nil {
+			localAllowed = &list
+		}
+	}
+	return domain.BuildMachineGlobalMCPView(detectedByTool, choices, localAllowed)
 }

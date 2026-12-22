@@ -123,6 +123,7 @@ type ConnectorChoices struct {
 	ToolAccounts map[string]ChoiceState `json:"tool_accounts"`
 	Repositories map[string]ChoiceState `json:"repositories"`
 	TrustedRoots map[string]ChoiceState `json:"trusted_roots"`
+	GlobalMCPs   map[string]ChoiceState `json:"global_mcps,omitempty"`
 }
 
 // InstallationAccount is one account bound to a tool installation on a machine.
@@ -163,6 +164,7 @@ type ConnectorConfigResponse struct {
 	ToolAccounts   map[string]ChoiceState `json:"tool_accounts"`
 	Repositories   map[string]ChoiceState `json:"repositories"`
 	TrustedRoots   map[string]ChoiceState `json:"trusted_roots"`
+	GlobalMCPs     map[string]ChoiceState `json:"global_mcps,omitempty"`
 	Choices        ConnectorChoices       `json:"choices"`
 	Folders        []string               `json:"folders"`
 	Installations  []Installation         `json:"installations"`

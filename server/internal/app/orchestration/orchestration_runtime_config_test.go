@@ -14,6 +14,7 @@ func TestConnectorConfigIgnoresDetectedChoices(t *testing.T) {
 		{Kind: "root", Key: "/srv/work", State: "confirmed"},
 		{Kind: "repository", Key: "/srv/work/approved", State: "confirmed"},
 		{Kind: "repository", Key: "/srv/work/blocked", State: "excluded"},
+		{Kind: "global_mcp", Key: "host-notify", State: "confirmed"},
 	}
 	withDetected := append(append([]domain.InventoryChoice(nil), base...),
 		domain.InventoryChoice{Kind: "repository", Key: "/srv/work/proposed", State: "detected"},

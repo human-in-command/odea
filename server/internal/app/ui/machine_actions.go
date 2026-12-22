@@ -39,6 +39,7 @@ type SetMachineChoiceParams struct {
 	State         string
 	Key           string
 	ToolAccountID *int64
+	Confirm       bool
 }
 
 // SetMachineChoiceResult describes the persisted machine inventory choice.
@@ -188,10 +189,17 @@ func validateMachineChoiceInput(params SetMachineChoiceParams) (kind, state, key
 	resolveToolAccountKey = kind == "tool_account" && key == "" && params.ToolAccountID != nil
 	validKinds := map[string]bool{
 		"tool": true, "root": true, "tool_account": true,
-		"repository": true, "trusted_root": true,
+		"repository": true, "trusted_root": true, "global_mcp": true,
 	}
 	if !validKinds[kind] || (state != "confirmed" && state != "excluded") || (key == "" && !resolveToolAccountKey) {
 		return "", "", "", false, domain.InvalidInput(apiv3.CodeInvalidField, "Invalid machine choice parameters.", "Provide valid machine_id, kind, key, and state ('confirmed' or 'excluded').")
+	}
+	if kind == "global_mcp" {
+		norm, ref := domain.NormalizeGlobalMCPName(key)
+		if ref != nil {
+			return "", "", "", false, ref
+		}
+		key = norm
 	}
 	if kind == "repository" || kind == "root" || kind == "trusted_root" {
 		canon := domain.CanonicalRepoPathKey(key)
@@ -231,6 +239,9 @@ func (s *Service) SetMachineChoice(ctx context.Context, actor domain.Actor, para
 			return SetMachineChoiceResult{}, fmt.Errorf("load tool account key for machine choice: %w", err)
 		}
 	}
+	if kind == "global_mcp" {
+		return s.decideGlobalMCP(ctx, actor, m, key, state, params.Confirm)
+	}
 	now := s.clock.Now().UTC()
 	if err := s.stores.MachineInventory.UpsertInventoryChoice(ctx, m.ID, kind, key, state, now, actorDecider(actor)); err != nil {
 		return SetMachineChoiceResult{}, err
@@ -243,6 +254,48 @@ func (s *Service) SetMachineChoice(ctx context.Context, actor domain.Actor, para
 		State:     state,
 		DecidedAt: now,
 	}, nil
+}
+
+// RemoveGlobalMCPChoice deletes a global_mcp decision of an owned machine. It
+// works even if the server is no longer detected and asks for no confirmation,
+// except for the last decision of a machine whose config.json does not keep
+// the audit on: that removal turns the audit off and answers 409 until confirm.
+func (s *Service) RemoveGlobalMCPChoice(ctx context.Context, actor domain.Actor, machineID int64, rawKey string, confirm bool) (SetMachineChoiceResult, error) {
+	userID, _, err := requireUIActor(actor)
+	if err != nil {
+		return SetMachineChoiceResult{}, err
+	}
+	key := strings.TrimSpace(rawKey)
+	if key == "" {
+		return SetMachineChoiceResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "key is required.", "Provide the global MCP server name.")
+	}
+	m, err := s.ownedActiveMachine(ctx, userID, machineID)
+	if err != nil {
+		return SetMachineChoiceResult{}, err
+	}
+	return s.decideGlobalMCP(ctx, actor, m, key, domain.GlobalMCPChoiceRemoved, confirm)
+}
+
+func (s *Service) decideGlobalMCP(ctx context.Context, actor domain.Actor, m domain.Machine, key, state string, confirm bool) (SetMachineChoiceResult, error) {
+	now := s.clock.Now().UTC()
+	removed := false
+	decide := func(existing map[string]string, detected []string, localAllowed *[]string) (string, bool, error) {
+		var localSlice []string
+		if localAllowed != nil {
+			localSlice = *localAllowed
+		}
+		normKey, ref := domain.CheckGlobalMCPChoice(key, state, confirm, existing, detected, localSlice, localAllowed != nil)
+		if ref != nil {
+			return "", false, ref
+		}
+		key = normKey
+		removed = state == domain.GlobalMCPChoiceRemoved
+		return normKey, removed, nil
+	}
+	if err := s.stores.MachineInventory.DecideGlobalMCP(ctx, m.ID, state, now, actorDecider(actor), decide); err != nil {
+		return SetMachineChoiceResult{}, err
+	}
+	return SetMachineChoiceResult{MachineID: m.ID, Machine: m.Name, Kind: "global_mcp", Key: key, State: state, DecidedAt: now}, nil
 }
 
 // DismissMachineProject marks or unmarks a repository key as ignored on an active owned machine.
