@@ -10,12 +10,16 @@ import (
 // accept or refuse an item: existence, owning machine, ended state and the
 // previously recorded context_used (for compaction detection).
 type ConnectorSessionGuard struct {
-	SessionID   int64
-	MachineID   int64
-	Ended       bool
-	ContextUsed *int
-	Model       string
-	Reasoning   string
+	SessionID      int64
+	MachineID      int64
+	Ended          bool
+	ContextUsed    *int
+	Model          string
+	Reasoning      string
+	ToolAccountID  *int64
+	InstallationID *int64
+	Adapter        string
+	AgentType      string
 }
 
 // ConnectorBatchRepository is the set-based persistence used by the connector

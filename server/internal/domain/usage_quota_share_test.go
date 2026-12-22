@@ -102,46 +102,39 @@ func TestAttributeSessionQuotaSharesWeightsByTierAndActiveTokens(t *testing.T) {
 
 func TestResolveUsageSessionProviderDistinguishesOpenCodeAccounts(t *testing.T) {
 	t.Parallel()
-	if got := ResolveUsageSessionProvider("opencode", "opencode/muse-ember-1.1-free", "opencode", "opencode"); got != "opencode" {
+	if got := ResolveUsageSessionProvider("opencode", "opencode", "opencode"); got != "opencode" {
 		t.Fatalf("bound opencode account resolved to %q", got)
 	}
-	if got := ResolveUsageSessionProvider("", "opencode/muse-ember-1.1-free", "opencode", "opencode"); got != "opencode" {
-		t.Fatalf("unbound opencode model resolved to %q", got)
+	if got := ResolveUsageSessionProvider("openrouter", "opencode", "opencode"); got != "openrouter" {
+		t.Fatalf("bound openrouter account resolved to %q", got)
 	}
-	if got := ResolveUsageSessionProvider("", "openrouter/openrouter/free", "opencode", "opencode"); got != "openrouter" {
-		t.Fatalf("unbound openrouter model resolved to %q", got)
+	if got := ResolveUsageSessionProvider("kilo", "opencode", "opencode"); got != "kilo" {
+		t.Fatalf("bound kilo account resolved to %q", got)
 	}
-	if got := ResolveUsageSessionProvider("", "local/qwen", "opencode", "opencode"); got != "local" {
-		t.Fatalf("unbound local model resolved to %q", got)
+	if got := ResolveUsageSessionProvider("requesty", "opencode", "opencode"); got != "requesty" {
+		t.Fatalf("bound requesty account resolved to %q", got)
 	}
-	if got := ResolveUsageSessionProvider("google", "gemini-4-neon-high", "gemini", "gemini"); got != "google" {
+	if got := ResolveUsageSessionProvider("local", "opencode", "opencode"); got != "local" {
+		t.Fatalf("bound local account resolved to %q", got)
+	}
+	if got := ResolveUsageSessionProvider("google", "gemini", "gemini"); got != "google" {
 		t.Fatalf("google resolved to %q", got)
 	}
 }
 
-// On a local subscription the model's prefix is the endpoint's id (ep0), not
-// a provider name: a multi-provider tool's session carrying ep0/qwen4-35b-a3b
-// draws on "local", never on the tool's default provider. Remote prefixes and
-// bare ids are unchanged.
-func TestResolveUsageSessionProviderEndpointPrefixIsLocal(t *testing.T) {
+func TestResolveUsageSessionProviderFallsBackStrictlyToToolDefault(t *testing.T) {
 	t.Parallel()
 	for _, tool := range []string{"opencode", "pi", "dsh"} {
-		if got := ResolveUsageSessionProvider("", "ep0/qwen4-35b-a3b", tool, tool); got != "local" {
-			t.Fatalf("%s: endpoint-prefixed model resolved to %q, want local", tool, got)
-		}
-		if got := ResolveUsageSessionProvider("", "openrouter/openrouter/free", tool, tool); got != "openrouter" {
-			t.Fatalf("%s: openrouter model resolved to %q, want openrouter", tool, got)
-		}
-		if got := ResolveUsageSessionProvider("", "opencode/muse-ember-1.1-free", tool, tool); got != "opencode" {
-			t.Fatalf("%s: opencode model resolved to %q, want opencode", tool, got)
-		}
-		// a bare id keeps the tool's own default
-		if got := ResolveUsageSessionProvider("", "qwen4-35b-a3b", tool, tool); got != ProviderOfTool(tool) {
-			t.Fatalf("%s: bare model resolved to %q, want the tool default %q", tool, got, ProviderOfTool(tool))
+		if got := ResolveUsageSessionProvider("", tool, tool); got != ProviderOfTool(tool) {
+			t.Fatalf("%s: unbound session resolved to %q, want tool default %q", tool, got, ProviderOfTool(tool))
 		}
 	}
-	// the bound account provider still wins over everything
-	if got := ResolveUsageSessionProvider("local", "ep0/qwen4-35b-a3b", "pi", "pi"); got != "local" {
-		t.Fatalf("bound local account resolved to %q", got)
+	// AgentType takes precedence over adapter when unbound; adapter serves as fallback.
+	if got := ResolveUsageSessionProvider("", "", "gemini"); got != "google" {
+		t.Fatalf("adapter fallback resolved to %q, want google", got)
+	}
+	// Bound account provider always wins over tool defaults.
+	if got := ResolveUsageSessionProvider("local", "pi", "pi"); got != "local" {
+		t.Fatalf("bound local account resolved to %q, want local", got)
 	}
 }

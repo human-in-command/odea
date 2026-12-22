@@ -239,7 +239,7 @@ func computeUsageQuotaShares(
 		inputs = append(inputs, domain.SessionWeightInput{
 			SessionID:     r.ID,
 			ToolAccountID: r.ToolAccountID,
-			Provider:      domain.ResolveUsageSessionProvider(r.AccountProvider, modelStr, r.AgentType, r.Adapter),
+			Provider:      domain.ResolveUsageSessionProvider(r.AccountProvider, r.AgentType, r.Adapter),
 			Model:         modelStr,
 			Level:         lvl,
 			Input:         r.InTok,
@@ -410,7 +410,7 @@ func buildUsageSessionItem(
 		quotaShareVal = &v
 	}
 	msgCounts := snap.MessageCounts[r.ID]
-	provider := domain.ResolveUsageSessionProvider(r.AccountProvider, modelStr, r.AgentType, r.Adapter)
+	provider := domain.ResolveUsageSessionProvider(r.AccountProvider, r.AgentType, r.Adapter)
 	// The model's own window, resolved when the measure carries none, so the
 	// usage screen measures context against it instead of a fixed threshold (#1039).
 	contextMax := r.ContextMax

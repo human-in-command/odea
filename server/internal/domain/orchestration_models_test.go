@@ -82,8 +82,8 @@ func TestCatalogDrivenProviderAndToolPoliciesWithOverrides(t *testing.T) {
 	if !OfferModelAllowed("acme", "acme/free-a") || OfferModelAllowed("acme", "acme/paid-b") {
 		t.Error("OfferModelAllowed mismatch for instance-added provider whitelist")
 	}
-	if !multiProviderTool("acme-cli") {
-		t.Error("multiProviderTool(acme-cli) = false, want true")
+	if spec, ok := ActiveModelCatalog().Tool("acme-cli"); !ok || !spec.MultiProvider {
+		t.Errorf("Tool(acme-cli) = (%+v, %v), want MultiProvider=true", spec, ok)
 	}
 	if order := ActiveModelCatalog().DefaultToolOrder(); !slices.Equal(order, []string{"pi", "opencode", "dsh", "acmetool"}) {
 		t.Errorf("DefaultToolOrder() = %v", order)

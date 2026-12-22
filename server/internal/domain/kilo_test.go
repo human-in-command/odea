@@ -162,10 +162,13 @@ func TestKiloFreeAccountNeverZDR(t *testing.T) {
 }
 
 func TestResolveUsageSessionProviderKilo(t *testing.T) {
-	if got := ResolveUsageSessionProvider("", "kilo/z-ai/glm-5.3:free", "opencode", "opencode"); got != "kilo" {
-		t.Fatalf("unbound kilo model resolved to %q, want kilo", got)
+	if got := ResolveUsageSessionProvider("kilo", "opencode", "opencode"); got != "kilo" {
+		t.Fatalf("bound kilo account resolved to %q, want kilo", got)
 	}
-	if got := ResolveUsageSessionProvider("openrouter", "kilo/z-ai/glm-5.3:free", "opencode", "opencode"); got != "openrouter" {
+	if got := ResolveUsageSessionProvider("openrouter", "opencode", "opencode"); got != "openrouter" {
 		t.Fatalf("a bound account provider must win, got %q", got)
+	}
+	if got := ResolveUsageSessionProvider("", "opencode", "opencode"); got != "opencode" {
+		t.Fatalf("unbound opencode session resolved to %q, want opencode", got)
 	}
 }
