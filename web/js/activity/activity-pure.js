@@ -36,11 +36,11 @@ const WORKING_DETAIL = { tour: 'act.det_turn', commande: 'act.det_cmd', outil: '
 const WAITING_DETAIL = { 'dialog open': 'act.det_dialog', 'input needed': 'act.det_input',
   'sandbox request': 'act.det_sandbox' };
 
-// The `nom` of the tool's sheet, the same on every screen.
-const TOOL = Object.fromEntries(Object.entries(TOOLS).filter(([, f]) => f.nom).map(([t, f]) => [t, f.nom]));
-
 /** The tool in plain words ("Cursor" for `cursor-agent`); unknown, as is. */
-export function shortTool(t) { return t ? (TOOL[t] || t) : null; }
+export function shortTool(t) {
+  if (!t) return null;
+  return (Object.hasOwn(TOOLS, t) && TOOLS[t] && TOOLS[t].nom) || t;
+}
 
 /**
  * The known state of an activity (`working`, `waiting`, `idle`), or null (missing,

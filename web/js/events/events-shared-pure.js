@@ -9,6 +9,7 @@ import { localizedPublicName } from '../participants/agent-name-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { chainRefusalList } from '../participants/spawn-refusal-pure.js';
 import { dateTime } from '../wakeups/wakeups-display-pure.js';
+import { providerName } from '../core/outils.js';
 
 /**
  * The data of the event named K, as the server serves it (one shape per event name).
@@ -25,17 +26,15 @@ import { dateTime } from '../wakeups/wakeups-display-pure.js';
 export const detail = (v) => v || {};
 
 // The parts of a "credit exhausted" line: the subscription, the window and when it resets.
-/** @type {Record<string, string>} */
-const PROVIDER_NAMES = { anthropic: 'Claude', google: 'Gemini', zai: 'GLM', openai: 'ChatGPT' };
 
 /**
  * The name of a subscription's provider, as the screens say it.
  * @param {string} provider @returns {string}
  */
-export const PROVIDER_LABEL = (provider) => PROVIDER_NAMES[provider] || provider;
+export const PROVIDER_LABEL = (provider) => providerName(provider);
 
 export function creditProvider(c) {
-  return c.provider_label || PROVIDER_NAMES[c.provider] || c.provider;
+  return c.provider_label || providerName(c.provider);
 }
 
 export function creditWindow(c) {
@@ -49,7 +48,14 @@ export function creditWait(c) {
 }
 
 /** The subscription of a "not ZDR" line, and the sessions of the client's project on it. */
-export const zdrSubscription = (z) => PROVIDER_NAMES[z.subscription] || z.label;
+export const zdrSubscription = (z) => {
+  const sub = z && z.subscription ? String(z.subscription).trim() : '';
+  if (sub) {
+    const resolved = providerName(sub);
+    if (resolved !== sub) return resolved;
+  }
+  return (z && z.label) || sub;
+};
 export const zdrSessions = (z) => (z.sessions || []).join(', ') || tp('ev.a_session');
 
 export function creditResumption(c) {

@@ -9,6 +9,7 @@
  */
 
 import { $, $$, api, call, h, inResumption, navigate, reopenApi } from './core/core.js';
+import { loadCatalog } from './core/catalog.js';
 import { appEl, busy, current, docRef, isPlatformAdmin, POLL_MS, setBadge,
   setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.js';
 import { registerPoll, unregisterPoll } from './core/poll.js';
@@ -287,6 +288,7 @@ addEventListener('odea:lang', () => {
 
 function showApp(user, ready) {
   reopenApi();
+  void loadCatalog();
   if (user) applyRole(user);
   else call('GET', '/api/v3/ui/session').then((s) => { applyRole(s.user); refreshBadge(); }, () => {});
   verifyVersion();
