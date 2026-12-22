@@ -606,7 +606,6 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
       allRounds: [],
       humain: null,
       modalBloc: null,
-      remarqueIdInitial: null,
       demonte: false,
     };
     const local = { threadState: 'closed', reviewMore: false, reviewGenInput: null };
@@ -685,7 +684,6 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
     let modalApi;
     const cardApi = createDeckCard({
       sectionBody: () => globalThis.document.createElement('div'),
-      reading: () => false,
       renderedText: () => globalThis.document.createElement('div'),
       tid: 42,
       state,
@@ -809,7 +807,6 @@ test('only the main send-and-file button is primary sends-agent; secondary exits
       remarques: [],
       mode: 'bureau',
       passeChoix: 0,
-      passeNotes: 0,
       selectedRound: null,
       latestRound: 1,
       allRounds: [],

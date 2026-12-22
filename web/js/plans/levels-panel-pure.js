@@ -227,3 +227,52 @@ export function launchLines(view) {
     };
   });
 }
+
+/**
+ * The kinds of project the panel reads, in the order of its switch. "none" is the launch tied
+ * to no project (the panel as it was before the switch); the others are the marks the server
+ * accepts as `project_marks`.
+ * @typedef {'none'|'open'|'no_supervised'|'client_zdr'} ProjectKind
+ */
+
+/** @type {Array.<ProjectKind>} */
+export const PROJECT_KINDS = ['none', 'open', 'no_supervised', 'client_zdr'];
+
+/** The route of the panel, as the server serves it. */
+export const LEVELS_PANEL_PATH = '/api/v3/ui/model-selection/panel';
+
+/**
+ * The path that reads the panel for a kind of project: left alone for "none" (no mark is sent,
+ * and the answer is the one of a launch tied to no project).
+ * @param {ProjectKind} kind
+ * @returns {string}
+ */
+export function levelsPanelPath(kind) {
+  return kind === 'none' ? LEVELS_PANEL_PATH : `${LEVELS_PANEL_PATH}?project_marks=${kind}`;
+}
+
+/**
+ * The kind a key of the switch moves to, from the current one: arrows wrap around, Home and End
+ * go to the first and the last. null for any other key.
+ * @param {ProjectKind} current
+ * @param {string} key
+ * @returns {ProjectKind|null}
+ */
+export function nextProjectKind(current, key) {
+  const i = PROJECT_KINDS.indexOf(current);
+  const last = PROJECT_KINDS.length - 1;
+  switch (key) {
+    case 'ArrowRight':
+    case 'ArrowDown':
+      return PROJECT_KINDS[i >= last ? 0 : i + 1];
+    case 'ArrowLeft':
+    case 'ArrowUp':
+      return PROJECT_KINDS[i <= 0 ? last : i - 1];
+    case 'Home':
+      return PROJECT_KINDS[0];
+    case 'End':
+      return PROJECT_KINDS[last];
+    default:
+      return null;
+  }
+}

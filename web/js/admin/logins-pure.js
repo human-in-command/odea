@@ -27,7 +27,7 @@
  * @property {string} statut
  * @property {boolean} ko
  * @property {string} qui
- * @property {string} origine
+ * @property {string | undefined} origine
  * @property {boolean} nouvelle
  * @property {string} ip
  * @property {string} navigateur

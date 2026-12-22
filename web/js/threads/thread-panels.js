@@ -13,7 +13,8 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { openLabel } from './one-to-one-thread-pure.js';
 import { orphelinesEndPropose } from '../participants/participants.js';
 import { ic, iTakePart } from './thread-prefs.js';
-import { agentInline, closeRail, openRail, sheetInRail } from './thread-rail.js';
+import { agentInline, closeRail, onPhone, openRail, sheetInRail } from './thread-rail.js';
+import { isWindowFrame, windowedPath } from '../core/paths-pure.js';
 
 export function backButton() {
   return h('button', { class: 'thread-back', type: 'button', 'aria-label': tp('fil.back_to_threads'),
@@ -306,6 +307,27 @@ export function panelAccess(t) {
   panel.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cancel.click(); });
   update(t);
   return { bouton: button, panneau: panel, maj: update };
+}
+
+// The window a thread opens in: a popup about the width of one phone column.
+const THREAD_WINDOW = 'popup=yes,width=460,height=800';
+
+/**
+ * "Open in its own window": the same thread page in a small window of its own, or in a tab if
+ * the browser blocks the window. Not offered inside such a window, nor on a phone.
+ * @param {{ id: number }} t the thread
+ */
+export function windowPanel(t) {
+  if (onPhone() || isWindowFrame(location.search)) return null;
+  const button = h('button', { class: 'thread-window-open', type: 'button', text: tp('fil.open_window'),
+    title: tp('fil.open_window_tip') });
+  button.addEventListener('click', () => {
+    const plain = `/threads/${t.id}`;
+    if (!window.open(windowedPath(plain), `odea-thread-${t.id}`, THREAD_WINDOW)) {
+      window.open(plain, '_blank', 'noopener');
+    }
+  });
+  return { bouton: button };
 }
 
 /** "Join thread" chip for open threads where the human is not yet participating. */

@@ -52,17 +52,17 @@ function serveurFaux(reponses) {
   return { fetch, appels };
 }
 
-/** Odea's call, plugged into the fake server; `attendreReprise` is a spy: the
+/** Odea's call, plugged into the fake server; `awaitResume` is a spy: the
  *  resume banner must not light up here. */
 function lecteur(serveur) {
   let reprises = 0;
   const call = N.createReader({
     fetch: serveur.fetch,
-    indisponible: R.unavailable,
-    echecGeste: R.actionFailure,
-    attendreReprise: () => { reprises += 1; return Promise.resolve(); },
+    unavailable: R.unavailable,
+    actionFailure: R.actionFailure,
+    awaitResume: () => { reprises += 1; return Promise.resolve(); },
     ApiError,
-    noterDate: N.recordServerClock,
+    recordDate: N.recordServerClock,
   });
   return { call, reprises: () => reprises };
 }
@@ -77,7 +77,7 @@ test('a 304 returns the memorized data: the same object, never the resume banner
   const second = await call('GET', '/api/ui/pour-toi');
   assert.equal(siNoneMatch(s.appels[1].requete), '"e1"');    // conditioned on the received ETag
   assert.equal(second, premier);                             // the same object as at the previous tick
-  const troisieme = await call('GET', '/api/ui/pour-toi', undefined, { delaiMs: 20000 });
+  const troisieme = await call('GET', '/api/ui/pour-toi', undefined, { delayMs: 20000 });
   assert.equal(troisieme, premier);                          // a poll too
   assert.equal(reprises(), 0);                               // a 304 lights nothing
 });
@@ -159,25 +159,25 @@ const avecDate = (corps, etag, dateServeur) => ({ ok: true, status: 200,
   json: async () => corps });
 
 test('the Date header of each response sets the server clock, including 304', async () => {
-  N.clock.decalageMs = 0;
+  N.clock.offsetMs = 0;
   const dateServeur = new Date(Date.now() + 5000).toUTCString();
   const attendu = Date.parse(dateServeur); // the Date header is precise to the second
   const s = serveurFaux([() => avecDate({ v: 1 }, '"e1"', dateServeur), () => INCHANGE()]);
   const { call } = lecteur(s);
   await call('GET', '/api/ui/pour-toi');
   assert.ok(Math.abs(N.now() - attendu) < 50); // the server time is read
-  const decalage = N.clock.decalageMs;
+  const decalage = N.clock.offsetMs;
   await call('GET', '/api/ui/pour-toi');              // a 304 carries its Date too
-  assert.ok(Math.abs(N.clock.decalageMs - decalage) < 50);
+  assert.ok(Math.abs(N.clock.offsetMs - decalage) < 50);
 });
 
 test('without a Date header, the known offset stays', async () => {
-  N.clock.decalageMs = 7000;
+  N.clock.offsetMs = 7000;
   const s = serveurFaux([() => OK({ v: 1 }, '"e1"')]);
   const { call } = lecteur(s);
   await call('GET', '/api/threads/7');
-  assert.equal(N.clock.decalageMs, 7000);
-  N.clock.decalageMs = 0;
+  assert.equal(N.clock.offsetMs, 7000);
+  N.clock.offsetMs = 0;
 });
 
 test('ageMinute: full minutes elapsed', () => {

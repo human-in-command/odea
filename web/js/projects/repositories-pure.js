@@ -74,6 +74,47 @@ export function cardMachines(repo, machines) {
   });
 }
 
+/**
+ * The machine signature of a project across the catalog: each machine it is on,
+ * with its online state, sorted. Two projects with the same signature stand on the
+ * same machines in the same state.
+ * @param {Record<string, any>} project
+ * @param {Array<Record<string, any>>} machines
+ * @returns {string}
+ */
+function machineSignature(project, machines) {
+  return cardMachines(project, machines)
+    .map((m) => `${m.machine.toLowerCase()}:${m.online ? 'online' : 'offline'}`)
+    .sort()
+    .join('\n');
+}
+
+/**
+ * What the footer of a project card shows about its machines, as a list of
+ * `{kind}` descriptors (`none`, `offline`, or `host` with `machine`, `online`, `path`):
+ * - no machine at all: `none`;
+ * - no machine online: a single `offline` warning, the one case that needs attention;
+ * - every machine online and every project of the catalog on the same machines in the
+ *   same state (`projects`): nothing, the chips would repeat on every card;
+ * - otherwise one `host` chip per machine.
+ * `projects` is the whole catalog (unfiltered); it defaults to the project alone.
+ */
+/**
+ * @param {Record<string, any>} project
+ * @param {Array<Record<string, any>>} machines
+ * @param {Array<Record<string, any>>} [projects]
+ * @returns {Array<{kind: string, machine?: string, online?: boolean, path?: string}>}
+ */
+export function cardMachineChips(project, machines, projects = [project]) {
+  const hosts = cardMachines(project, machines);
+  if (hosts.length === 0) return [{ kind: 'none' }];
+  if (!hosts.some((host) => host.online)) return [{ kind: 'offline' }];
+  const signature = machineSignature(project, machines);
+  const uniform = (projects || []).every((p) => machineSignature(p, machines) === signature);
+  if (uniform && hosts.every((host) => host.online)) return [];
+  return hosts.map((host) => ({ kind: 'host', machine: host.machine, online: host.online, path: host.path }));
+}
+
 /** Builds compact localized activity counters for a project card. */
 export function formatActivitySummary(repo, tnFn) {
   const act = (repo && repo.activity) || {};

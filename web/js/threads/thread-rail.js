@@ -10,7 +10,7 @@
 import { $, ago, all, api, clear, DECISION_KIND, errorBox, h, humanAgent, navigate,
   sessionNameEl, tag, when } from '../core/core.js';
 import { accessLabel } from './access-pure.js';
-import { canConfirmGoal, goalStaleLine } from './goal-pure.js';
+import { canConfirmGoal, goalReminderLine, goalStaleLine } from './goal-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { guestsLabel, isHidden, splitThreadDecisions, visibilityLine } from './one-to-one-thread-pure.js';
@@ -107,6 +107,8 @@ export function goalCard(t, putDown) {
   if (t.goal) card.appendChild(h('p', { class: 'goal-text', text: t.goal }));
   const staleLine = goalStaleLine(t, tp);
   if (staleLine) card.appendChild(h('p', { class: 'sub goal-stale-line', text: staleLine }));
+  const remindedLine = goalReminderLine(t, tn);
+  if (remindedLine) card.appendChild(h('p', { class: 'sub goal-stale-line', text: remindedLine }));
   if (confirmBtn) card.appendChild(status);
   return card;
 }

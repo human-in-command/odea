@@ -61,8 +61,8 @@ func TestRestraint(t *testing.T) {
 }
 
 func TestChoicesAndRules(t *testing.T) {
-	cfg, _ := pyjson.Load([]byte(`{"outils": {"claude-code": "confirme", "zcode": "bizarre"},
-		"racines": {"/a": "confirme", "/c": "exclu"}, "comptes": {}, "version": "v1", "machine": "host"}`))
+	cfg, _ := pyjson.Load([]byte(`{"tools": {"claude-code": "confirmed", "zcode": "bizarre"},
+		"roots": {"/a": "confirmed", "/c": "excluded"}, "tool_accounts": {}, "version": "v1", "machine": "host"}`))
 	ch := ReadChoices(servedConfig(cfg))
 	if ChosenState(ch, "tools", "claude-code") != "confirmed" || ChosenState(ch, "tools", "zcode") != "detected" {
 		t.Errorf("%v", ch)
@@ -78,14 +78,14 @@ func TestChoicesAndRules(t *testing.T) {
 	if gotHide := Hide("anthropic:6bc3abcd:14a8efgh"); gotHide == nil || *gotHide != "anthropic:6bc3…:14a8…" || Hide("") != nil {
 		t.Error("masquer")
 	}
-	conf, _ := config.DecodeConfig([]byte(`{"outils": {"zcode": false}, "mesures": {"toutes_les_s": 2}}`))
+	conf, _ := config.DecodeConfig([]byte(`{"tools": {"zcode": false}, "metrics": {"toutes_les_s": 2}}`))
 	if l := IgnoredSettings(conf); len(l) != 1 {
 		t.Errorf("%v", l)
 	}
 	if m := MetricsConf(conf); m == nil || *m != MinMetricsTickS {
 		t.Errorf("%v", m)
 	}
-	cut, _ := config.DecodeConfig([]byte(`{"mesures": false}`))
+	cut, _ := config.DecodeConfig([]byte(`{"metrics": false}`))
 	if MetricsConf(cut) != nil {
 		t.Error("mesures coupées")
 	}
@@ -195,7 +195,7 @@ func TestLocalDetectionUsesEnglishKeys(t *testing.T) {
 			t.Fatalf("missing top-level key %q in LocalDetection: %s", key, pyjson.Dumps(d, -1))
 		}
 	}
-	for _, oldKey := range []string{"systeme", "adaptateur_machine", "inventaire", "comptes"} {
+	for _, oldKey := range []string{"systeme", "adaptateur_machine", "inventaire", "tool_accounts"} {
 		if d.Has(oldKey) {
 			t.Fatalf("unexpected French top-level key %q in LocalDetection", oldKey)
 		}

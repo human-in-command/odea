@@ -82,7 +82,11 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	out := DeckToJSON(updated, true)
+	out, err := h.deckResponse(r.Context(), actor, threadID, updated, true)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	woken := []string{}
 	if done && actor.Kind == domain.ActorOperator {
 		if names, werr := h.deps.Content.WarnDeckEnd(r.Context(), actor, threadID, deckID); werr == nil {
@@ -159,7 +163,12 @@ func (h *Handler) handleRestoreDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, DeckToJSON(updated, true))
+	out, err := h.deckResponse(r.Context(), actor, threadID, updated, true)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func (h *Handler) handlePinDeck(w http.ResponseWriter, r *http.Request) {
@@ -246,7 +255,12 @@ func (h *Handler) handleDeckPinToggle(w http.ResponseWriter, r *http.Request, pi
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, DeckToJSON(updated, true))
+	out, err := h.deckResponse(r.Context(), actor, threadID, updated, true)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func (h *Handler) handleSetDeckAudience(w http.ResponseWriter, r *http.Request) {
@@ -309,7 +323,11 @@ func (h *Handler) handleSetDeckAudience(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	out := DeckToJSON(updated, true)
+	out, err := h.deckResponse(r.Context(), actor, threadID, updated, true)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	woken := []string{}
 	if deck.Audience != aud {
 		toAgents := aud == "agents"

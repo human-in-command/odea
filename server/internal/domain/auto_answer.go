@@ -148,3 +148,13 @@ func cardReason(card AutoAnswerCard) apiv3.AutoAnswerReason {
 	}
 	return ""
 }
+
+// AutomaticField is the one decider of the wire field "automatic": only a
+// signed-in human is told that an answer was automatic. For anyone else, and
+// for any other answer, the field is absent, never false.
+func AutomaticField(actor Actor, automatic bool) *bool {
+	if actor.Kind != ActorOperator || !automatic {
+		return nil
+	}
+	return &automatic
+}

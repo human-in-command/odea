@@ -159,15 +159,13 @@ func (c Config) withDefaults() Config {
 }
 
 type pendingThreadEvent struct {
-	ThreadID  int64
-	EventType string
-	Payload   map[string]any
+	ThreadID int64
+	Event    domain.LiveEvent
 }
 
 type pendingMachineEvent struct {
 	MachineID    int64
-	EventType    string
-	Payload      map[string]any
+	Event        domain.LiveEvent
 	DeliveryOnly bool
 }
 

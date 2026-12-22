@@ -134,6 +134,8 @@ type HandoffThreadInventory struct {
 	ActiveDocs     []HandoffDocSummary
 	Attachments    []HandoffAttachment
 	OpenCards      []HandoffCardSummary
+	// CorrectedCards are the cards whose answer the human corrected.
+	CorrectedCards []HandoffCardSummary
 }
 
 // HandoffCardSummary is one open decision card (ask) still waiting for a

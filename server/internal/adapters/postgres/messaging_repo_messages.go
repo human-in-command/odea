@@ -372,6 +372,25 @@ func (r *MessagingRepo) CountNonSystemMessagesSince(ctx context.Context, threadI
 	return n, nil
 }
 
+// CountGoalRemindersSince counts the stale goal reminders recorded for the
+// thread since its goal was last reviewed.
+func (r *MessagingRepo) CountGoalRemindersSince(ctx context.Context, threadID int64, since time.Time) (int, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var n int
+	err := q.QueryRow(ctx, `
+		SELECT COUNT(*)::int
+		FROM conduct_events
+		WHERE thread_id = $1
+		  AND rule = $2
+		  AND outcome = $3
+		  AND at >= $4
+	`, threadID, domain.ConductRuleGoalStale, domain.ConductOutcomeReminded, since).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count goal reminders for thread %d: %w", threadID, err)
+	}
+	return n, nil
+}
+
 func (r *MessagingRepo) AddReaction(ctx context.Context, rx domain.Reaction) (domain.Reaction, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.Reaction

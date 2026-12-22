@@ -9,8 +9,8 @@ import (
 // The checkboxes of repositories arrive in the served configuration
 // (`depots`, by normalized key); only `confirme` is ticked.
 func TestRepositoryChoices(t *testing.T) {
-	cfg := pyjson.O("machine", "demo", "depots", pyjson.O(
-		`C:\Src\W`, "confirme", "/h/a", "exclu", "/h/b", "confirme", "/h/c", "detecte"))
+	cfg := pyjson.O("machine", "demo", "repositories", pyjson.O(
+		`C:\Src\W`, "confirmed", "/h/a", "excluded", "/h/b", "confirmed", "/h/c", "detecte"))
 	ch := ReadChoices(servedConfig(cfg))
 	if len(ch["repositories"]) != 3 || ch["repositories"][`c:\src\w`] != "confirmed" {
 		t.Fatalf("repositories read : %v", ch["repositories"])
@@ -29,7 +29,7 @@ func TestRepositoryChoices(t *testing.T) {
 	if c.ApplyConfig(servedConfig(cfg)) {
 		t.Fatal("même configuration : rien n'a changé")
 	}
-	if !c.ApplyConfig(servedConfig(pyjson.O("machine", "demo", "depots", pyjson.O("/h/b", "exclu")))) {
+	if !c.ApplyConfig(servedConfig(pyjson.O("machine", "demo", "repositories", pyjson.O("/h/b", "excluded")))) {
 		t.Fatal("une case décochée est un changement")
 	}
 	if c.RepositoryApproved("/h/b") {
@@ -43,9 +43,9 @@ func TestRepositoryChoices(t *testing.T) {
 func TestApprovalByRoot(t *testing.T) {
 	c := &Connector{}
 	c.ApplyConfig(servedConfig(pyjson.O("machine", "m",
-		"racines", pyjson.O("/h", "confirme", "/x", "confirme", "/z", "exclu", `C:\Sources`, "confirme"),
-		"racines_confiance", pyjson.O("/h", "confirme", "/x", "exclu", "/z", "confirme", `C:\Sources`, "confirme"),
-		"depots", pyjson.O("/h/non", "exclu", "/x/oui", "confirme"))))
+		"roots", pyjson.O("/h", "confirmed", "/x", "confirmed", "/z", "excluded", `C:\Sources`, "confirmed"),
+		"trusted_roots", pyjson.O("/h", "confirmed", "/x", "excluded", "/z", "confirmed", `C:\Sources`, "confirmed"),
+		"repositories", pyjson.O("/h/non", "excluded", "/x/oui", "confirmed"))))
 	for d, expected := range map[string]bool{
 		"/h/a": true, "/h/neuf/sous": true, `C:\Sources\Agregio\dispatch`: true,
 		"/h/non": false, "/x/oui": true, "/x/autre": false, "/z/a": false, "/hh/a": false,
@@ -55,7 +55,7 @@ func TestApprovalByRoot(t *testing.T) {
 		}
 	}
 	// the option that changes is a configuration change
-	if !c.ApplyConfig(servedConfig(pyjson.O("machine", "m", "racines", pyjson.O("/h", "confirme")))) {
+	if !c.ApplyConfig(servedConfig(pyjson.O("machine", "m", "roots", pyjson.O("/h", "confirmed")))) {
 		t.Fatal("option retirée : changement")
 	}
 	if c.RepositoryApproved("/h/a") {

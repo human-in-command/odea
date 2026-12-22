@@ -113,6 +113,11 @@
   color: var(--on-accent);
 }
 .msg-opt-t { flex: 1; min-width: 0; }
+.msg-opt-conf {
+  flex: none; font-size: 10.5px; font-weight: 600; white-space: nowrap;
+  font-variant-numeric: tabular-nums; color: var(--muted);
+}
+.msg-stakes { margin-top: 4px; font-size: 12px; line-height: 1.3; color: var(--muted); }
 .msg-opt-reco {
   flex: none; font-size: 10.5px; font-weight: 600; white-space: nowrap;
   padding: 1px 6px; border-radius: 999px;

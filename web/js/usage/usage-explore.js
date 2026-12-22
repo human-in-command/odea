@@ -51,7 +51,7 @@ export const USAGE_EXPLORE_SLOT_ID = 'usage-explore-slot';
 
 /**
  * @typedef {object} MountExploreOptions
- * @property {(url: string, opts?: { delaiMs?: number, signal?: AbortSignal }) => Promise<UiUsageResponse>} [fetchUsage]
+ * @property {(url: string, opts?: { delayMs?: number, signal?: AbortSignal }) => Promise<UiUsageResponse>} [fetchUsage]
  * @property {(sessionId: number, filter: ExploreFilterState, opts?: { signal?: AbortSignal }) => Promise<UsageSessionMinutesPayload | null>} [fetchMinutes]
  * @property {(url: string) => void} [syncUrl]
  * @property {string} [initialSearch]
@@ -292,7 +292,7 @@ async function reloadExplore(st, reqOpts, reloadOpts) {
   const includeSubscriptions = reloadOpts?.includeSubscriptions !== false;
   st.loadError = null;
   setExploreBusy(st, true);
-  const base = reqOpts && typeof reqOpts === 'object' ? /** @type {{ delaiMs?: number }} */ (reqOpts) : {};
+  const base = reqOpts && typeof reqOpts === 'object' ? /** @type {{ delayMs?: number }} */ (reqOpts) : {};
   try {
     const res = await st.io.fetchUsage(
       buildExploreApiUrl(activeFilter, reloadOpts),

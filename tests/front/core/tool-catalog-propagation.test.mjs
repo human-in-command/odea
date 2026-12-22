@@ -1,9 +1,9 @@
-// a tool added by its sheet alone (outils.js, derived from domain/tools.py) shows
+// a tool added by its sheet alone (tools.js, derived from domain/tools.py) shows
 // up everywhere the interface names a tool — icon and account of the scene, tool in
 // plain words in the activity, reason of the effort, provider of the plans,
 // automatic collection. The modules derive their tables at import: the test copies
 // static/js into a temporary folder and adds the fake sheet at the end of
-// outils.js, before any other module.
+// tools.js, before any other module.
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,11 +15,11 @@ const source = fileURLToPath(new URL('../../../web/js/', import.meta.url));
 const dossier = mkdtempSync(join(tmpdir(), 'agora-214-'));
 after(() => rmSync(dossier, { recursive: true, force: true }));
 cpSync(source, dossier, { recursive: true });
-const fiche = join(dossier, 'core/outils.js');
+const fiche = join(dossier, 'core/tools.js');
 writeFileSync(fiche, readFileSync(fiche, 'utf8') + `
-OUTILS.factice = { famille: 'fac', nom: 'Fac', icone: 'codex', compte: 'glm',
-  fournisseur: 'acme', releve_auto: true };
-FAMILLES.fac = { outil_effort: 'factice' };
+TOOLS.factice = { family: 'fac', name: 'Fac', icon: 'codex', account: 'glm',
+  provider: 'acme', auto_read: true };
+FAMILIES.fac = { effort_tool: 'factice' };
 `);
 const imp = (n) => import(pathToFileURL(join(dossier, n)).href);
 const R = await imp('network/network-pure.js');
@@ -27,7 +27,7 @@ const A = await imp('activity/activity-pure.js');
 const G = await imp('sessions/session-actions-pure.js');
 const F = await imp('plans/plan-metering.js');
 const I = await imp('network/network-icons.js');
-const O = await imp('core/outils.js');
+const O = await imp('core/tools.js');
 
 test('synthetic tool: network scene, activity, effort, plans', () => {
   assert.equal(R.toolOf('factice'), 'codex');

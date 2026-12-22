@@ -55,6 +55,10 @@ type UIPendingRequest struct {
 	ETAMinutes             *int
 	// RemindAt is this person's reminder time on the card, nil without a reminder.
 	RemindAt *time.Time
+	// Confidences is the agent's figure per option (messages.confidences), nil when the
+	// card carries none. Stakes is the declared stakes code (messages.stakes), "" when none.
+	Confidences []int
+	Stakes      string
 }
 
 // UIProjectAlert represents an unresolved project sheet alert.

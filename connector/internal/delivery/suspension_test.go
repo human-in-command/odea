@@ -20,7 +20,7 @@ import (
 func TestSuspensionStopsStream(t *testing.T) {
 	calls := 0
 	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
-		if ch == "/v2/poste/attendre" {
+		if ch == "/api/v3/connector/wait" {
 			calls++
 		}
 		return map[string]any{}, nil
@@ -33,7 +33,7 @@ func TestSuspensionStopsStream(t *testing.T) {
 		t.Fatal("suspendue : le flux ne demande rien")
 	}
 	if calls != 0 {
-		t.Fatalf("suspendue : %d appel(s) à /v2/poste/attendre", calls)
+		t.Fatalf("suspendue : %d appel(s) à /api/v3/connector/wait", calls)
 	}
 	l.Lift()
 	ok := l.OneTurn()
@@ -50,7 +50,7 @@ func TestSuspensionDuringTurn(t *testing.T) {
 	var l *Deliverer
 	first := true
 	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
-		if ch == "/v2/poste/attendre" {
+		if ch == "/api/v3/connector/wait" {
 			if first { // the suspension falls in the middle of a long poll, once
 				first = false
 				l.Suspend("mise à jour pendant le long-poll")

@@ -322,3 +322,21 @@ func TestTerminateAfterFlushTolerance(t *testing.T) {
 		})
 	}
 }
+
+// Only an end that leaves nobody to take over stops what the session left: a
+// handoff and a hibernation have a successor, and a reason that is absent or
+// unknown stops nothing.
+func TestStopsLeftoversByEndReason(t *testing.T) {
+	want := map[apiv3.SessionEndReason]bool{apiv3.SessionEndStopRequested: true, apiv3.SessionEndFailed: true}
+	for _, r := range apiv3.AllSessionEndReasons() {
+		p := decodeActionParameters(json.RawMessage(`{"end_reason":"` + string(r) + `"}`))
+		if got := terminateTarget(p, nil).StopLeftovers; got != want[r] {
+			t.Errorf("%s: %v", r, got)
+		}
+	}
+	for _, raw := range []string{`{}`, `{"end_reason":null}`, `{"end_reason":7}`, `{"end_reason":"other"}`} {
+		if terminateTarget(decodeActionParameters(json.RawMessage(raw)), nil).StopLeftovers {
+			t.Errorf("%s: stops", raw)
+		}
+	}
+}

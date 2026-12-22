@@ -45,6 +45,12 @@ func (s *Service) CountGoalMessagesSince(ctx context.Context, threadID int64, si
 	return s.stores.Conduct.CountNonSystemMessagesSince(ctx, threadID, since)
 }
 
+// CountGoalRemindersSince returns how many stale goal reminders the thread
+// recorded since the last review of its goal.
+func (s *Service) CountGoalRemindersSince(ctx context.Context, threadID int64, since time.Time) (int, error) {
+	return s.stores.GoalReminders.CountGoalRemindersSince(ctx, threadID, since)
+}
+
 func (s *Service) applyThreadGoal(
 	ctx context.Context,
 	actor domain.Actor,
@@ -135,10 +141,7 @@ func (s *Service) applyThreadGoal(
 	if err != nil {
 		return domain.ThreadGoalResult{}, err
 	}
-	s.publishThreadEvent(ctx, th, notifyMach, notifyUsers, "message.created", map[string]any{
-		"thread_id":  res.ThreadID,
-		"message_id": res.SystemMessageID,
-	}, now)
+	s.publishThreadEvent(ctx, th, notifyMach, notifyUsers, domain.LiveMessagePosted{ThreadID: res.ThreadID, MessageID: res.SystemMessageID}, now)
 	origin := "set_goal"
 	if res.Confirmed {
 		origin = "confirm_goal"
@@ -232,10 +235,7 @@ func (s *Service) CloseThread(ctx context.Context, actor domain.Actor, in CloseT
 		shared.RecordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, in.ThreadID, threadOwnerID, "close_thread", now, err)
 		return domain.ThreadDetail{}, err
 	}
-	s.publishThreadEvent(ctx, closed, notifyMach, notifyUsers, "thread_state_changed", map[string]any{
-		"thread_id": closed.ID,
-		"state":     closed.State,
-	}, now)
+	s.publishThreadEvent(ctx, closed, notifyMach, notifyUsers, domain.LiveThreadStateChanged{ThreadID: closed.ID, State: string(closed.State)}, now)
 	return s.buildThreadDetail(ctx, closed, parts)
 }
 
@@ -408,10 +408,7 @@ func (s *Service) ReopenThread(ctx context.Context, actor domain.Actor, in Reope
 	if err != nil {
 		return domain.ThreadDetail{}, err
 	}
-	s.publishThreadEvent(ctx, reopened, notifyMach, notifyUsers, "thread_state_changed", map[string]any{
-		"thread_id": reopened.ID,
-		"state":     reopened.State,
-	}, now)
+	s.publishThreadEvent(ctx, reopened, notifyMach, notifyUsers, domain.LiveThreadStateChanged{ThreadID: reopened.ID, State: string(reopened.State)}, now)
 	return s.buildThreadDetail(ctx, reopened, parts)
 }
 

@@ -246,7 +246,7 @@ export function updateMarksListening() {
 
 export async function readListening() {
   let pulse;
-  try { pulse = await all(unfilteredPath('/api/v3/pulse'), { delaiMs: POLL_DELAY_MS }); } catch (e) { return; }
+  try { pulse = await all(unfilteredPath('/api/v3/pulse'), { delayMs: POLL_DELAY_MS }); } catch (e) { return; }
   if (!pulse.complete) return;
   notePulseClock(pulse.page);
   const m = new Map();

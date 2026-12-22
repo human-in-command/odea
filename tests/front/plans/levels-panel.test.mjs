@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
 import { modelName, accountFilling, trendText, trendPaths, handoffLines, launchLines,
-         LIST_MAX } from '../../../web/js/plans/levels-panel-pure.js';
+         LIST_MAX, PROJECT_KINDS, levelsPanelPath, nextProjectKind } from '../../../web/js/plans/levels-panel-pure.js';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 const NAMES = new Map([['anthropic', 'Claude'], ['google', 'Google']]);
 
@@ -125,3 +125,26 @@ test('a handoff and a launch open their thread, else their session', () => {
 // A genuinely blocked provider on the same or a more prioritary tier, with no healthy candidate,
 // still explains the choice: the "because" clause stays.
 
+
+// The switch of the kinds of project: the path read for each kind, and the keys that move it.
+test('the switch offers no project first, then the three marks the server accepts', () => {
+  assert.deepEqual(PROJECT_KINDS, ['none', 'open', 'no_supervised', 'client_zdr']);
+});
+
+test('the panel path carries project_marks for a kind, and none for no project', () => {
+  assert.equal(levelsPanelPath('none'), '/api/v3/ui/model-selection/panel');
+  assert.equal(levelsPanelPath('open'), '/api/v3/ui/model-selection/panel?project_marks=open');
+  assert.equal(levelsPanelPath('no_supervised'), '/api/v3/ui/model-selection/panel?project_marks=no_supervised');
+  assert.equal(levelsPanelPath('client_zdr'), '/api/v3/ui/model-selection/panel?project_marks=client_zdr');
+});
+
+test('arrows wrap around the switch, Home and End go to its ends, other keys do nothing', () => {
+  assert.equal(nextProjectKind('none', 'ArrowRight'), 'open');
+  assert.equal(nextProjectKind('client_zdr', 'ArrowRight'), 'none');
+  assert.equal(nextProjectKind('none', 'ArrowLeft'), 'client_zdr');
+  assert.equal(nextProjectKind('open', 'ArrowDown'), 'no_supervised');
+  assert.equal(nextProjectKind('open', 'ArrowUp'), 'none');
+  assert.equal(nextProjectKind('no_supervised', 'Home'), 'none');
+  assert.equal(nextProjectKind('none', 'End'), 'client_zdr');
+  assert.equal(nextProjectKind('open', 'Enter'), null);
+});

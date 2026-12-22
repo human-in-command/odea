@@ -38,9 +38,11 @@ function stateKind(s) {
  * only knows the states of now.
  */
 export function createFilterBar(cls) {
-  const buttons = [[null, 'all', 'net.filter_all'], ['working', 'working', 'net.filter_working'],
+  /** @type {[string | null, string, string][]} */
+  const choices = [[null, 'all', 'net.filter_all'], ['working', 'working', 'net.filter_working'],
     ['job', 'job', 'net.filter_job'], ['hibernated', 'hibernated', 'net.filter_hibernated'],
-    ['scheduled', 'scheduled', 'net.filter_scheduled']].map(([key, count, label]) => {
+    ['scheduled', 'scheduled', 'net.filter_scheduled']];
+  const buttons = choices.map(([key, count, label]) => {
     const number = h('b');
     const el = h('button', { class: 'gtool', type: 'button', onclick: () => {
       chosen = pressFilter(chosen, key);

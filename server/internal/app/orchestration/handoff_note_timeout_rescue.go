@@ -66,10 +66,10 @@ func (s *Service) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bo
 		return false, err
 	}
 	s.publishHandoffStageLines(ctx, updatedHandoff.ID, stageLines, now)
-	s.publishMachineWake(ctx, sess.MachineID, "action.requested", map[string]any{
-		"action_id":  launchAction.ID,
-		"type":       launchAction.Type,
-		"handoff_id": updatedHandoff.ID,
+	s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
+		ActionID:  launchAction.ID,
+		HandoffID: updatedHandoff.ID,
+		Type:      launchAction.Type,
 	})
 	return true, nil
 }

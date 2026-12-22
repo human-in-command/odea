@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
+
+	"odea/shared/apiv3"
 )
 
 // Request is the result of parsing the arguments.
@@ -29,10 +31,10 @@ func (g *Grammar) value(typ string, choices, frenchChoices []string, shows, raw 
 	case TypeInt:
 		v, ok := pyInt(raw)
 		if !ok {
-			return ArgValue{}, usage(cmd.Name, "%s: an integer is expected (got %s)", shows, pyRepr(raw))
+			return ArgValue{}, fault(apiv3.UsageNotAnInteger, cmd.Name, "%s: an integer is expected (got %s)", shows, pyRepr(raw))
 		}
 		if isNegative(v) {
-			return ArgValue{}, usage(cmd.Name, "%s: a positive number is expected", shows)
+			return ArgValue{}, fault(apiv3.UsageNotPositive, cmd.Name, "%s: a positive number is expected", shows)
 		}
 		return argFromNumber(v), nil
 	case TypeChoice:
@@ -48,17 +50,19 @@ func (g *Grammar) value(typ string, choices, frenchChoices []string, shows, raw 
 				return ArgValue{kind: kindString, str: x}, nil
 			}
 		}
-		return ArgValue{}, usage(cmd.Name, "%s: %s is not one of %s", shows, pyRepr(raw), strings.Join(choices, " | "))
+		return ArgValue{}, fault(apiv3.UsageNotAChoice, cmd.Name, "%s: %s is not one of %s", shows, pyRepr(raw), strings.Join(choices, " | "))
 	}
 	return ArgValue{kind: kindString, str: raw}, nil
 }
 
 func (g *Grammar) argValue(a *Arg, raw string, cmd *Command, french *[]string) (ArgValue, error) {
-	return g.value(a.Type, a.Choices, a.FrenchChoices, "<"+a.Name+">", raw, cmd, french)
+	v, err := g.value(a.Type, a.Choices, a.FrenchChoices, "<"+a.Name+">", raw, cmd, french)
+	return v, about(err, a.Name)
 }
 
 func (g *Grammar) optValue(o *Opt, raw string, cmd *Command, french *[]string) (ArgValue, error) {
-	return g.value(o.Type, o.Choices, o.FrenchChoices, o.last(), raw, cmd, french)
+	v, err := g.value(o.Type, o.Choices, o.FrenchChoices, o.last(), raw, cmd, french)
+	return v, about(err, o.Name)
 }
 
 func splitEqual(t string) (key string, equal bool, val string) {
@@ -89,7 +93,7 @@ func (g *Grammar) unknownCommandUsage(name string) *UsageError {
 	if len(close) > 0 {
 		reason += " (did you mean: " + strings.Join(close, ", ") + "?)"
 	}
-	return &UsageError{Reason: reason}
+	return &UsageError{Reason: reason, Code: apiv3.UsageUnknownCommand}
 }
 
 func (g *Grammar) commandOptions(cmd *Command) ([]*Opt, map[string]*Opt) {
@@ -202,21 +206,21 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 				}
 			}
 			sort.Strings(knownOnes) // UTF-8 bytes: same order as code points
-			return nil, usage(shown, "unknown option %s for \"%s\" (known: %s)", key, shown, strings.Join(knownOnes, " "))
+			return nil, fault(apiv3.UsageUnknownOption, shown, "unknown option %s for \"%s\" (known: %s)", key, shown, strings.Join(knownOnes, " "))
 		}
 		if !contains(o.Flags, key) {
 			french = append(french, key)
 		}
 		if o.Type == TypeFlag {
 			if equal {
-				return nil, usage(shown, "%s takes no value", key)
+				return nil, about(fault(apiv3.UsageOptionUnexpectedValue, shown, "%s takes no value", key), o.Name)
 			}
 			values[o.Name] = ArgValue{kind: kindBool, flag: true}
 			continue
 		}
 		if !equal {
 			if i >= len(argv) {
-				return nil, usage(shown, "%s expects a value (%s)", key, o.valueOrName())
+				return nil, about(fault(apiv3.UsageOptionWithoutValue, shown, "%s expects a value (%s)", key, o.valueOrName()), o.Name)
 			}
 			val = argv[i]
 			i++
@@ -231,7 +235,7 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 			cur.list = append(cur.list, v)
 			values[o.Name] = cur
 		} else if _, already := values[o.Name]; already {
-			return nil, usage(shown, "%s given twice", key)
+			return nil, about(fault(apiv3.UsageOptionRepeated, shown, "%s given twice", key), o.Name)
 		} else {
 			values[o.Name] = v
 		}
@@ -244,7 +248,7 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 		o := &cmd.Opts[i]
 		v, present := values[o.Name]
 		if o.Required && !present {
-			return nil, usage(shown, "%s <%s> is required", o.last(), o.valueOrName())
+			return nil, about(fault(apiv3.UsageOptionRequired, shown, "%s <%s> is required", o.last(), o.valueOrName()), o.Name)
 		}
 		switch {
 		case present:
@@ -289,7 +293,7 @@ func (g *Grammar) positionals(cmd *Command, words []string, french *[]string) (A
 		i = next
 	}
 	if i < len(words) {
-		return nil, usage(cmd.Name, "too many arguments: %s (a text with spaces goes between quotes)",
+		return nil, fault(apiv3.UsageArgumentExtra, cmd.Name, "too many arguments: %s (a text with spaces goes between quotes)",
 			pyRepr(strings.Join(words[i:], " ")))
 	}
 	return out, nil
@@ -307,7 +311,7 @@ func (g *Grammar) consumePositional(cmd *Command, a *Arg, words []string, i int,
 		if a.Optional {
 			return ArgValue{}, i, nil
 		}
-		return ArgValue{}, i, usage(cmd.Name, "<%s> is missing", a.Name)
+		return ArgValue{}, i, about(fault(apiv3.UsageArgumentMissing, cmd.Name, "<%s> is missing", a.Name), a.Name)
 	default:
 		v, err := g.argValue(a, words[i], cmd, french)
 		return v, i + 1, err
@@ -316,7 +320,7 @@ func (g *Grammar) consumePositional(cmd *Command, a *Arg, words []string, i int,
 
 func (g *Grammar) multiplePositional(cmd *Command, a *Arg, rest []string, french *[]string) (ArgValue, error) {
 	if len(rest) == 0 && !a.Optional {
-		return ArgValue{}, usage(cmd.Name, "<%s> is missing (at least one)", a.Name)
+		return ArgValue{}, about(fault(apiv3.UsageArgumentMissing, cmd.Name, "<%s> is missing (at least one)", a.Name), a.Name)
 	}
 	l := make([]ArgValue, 0, len(rest))
 	for _, m := range rest {
@@ -333,7 +337,7 @@ func (g *Grammar) restPositional(cmd *Command, a *Arg, rest []string, french *[]
 	text := stripPy(strings.Join(rest, " "))
 	if text == "" {
 		if !a.Optional {
-			return ArgValue{}, usage(cmd.Name, "<%s> is missing", a.Name)
+			return ArgValue{}, about(fault(apiv3.UsageArgumentMissing, cmd.Name, "<%s> is missing", a.Name), a.Name)
 		}
 		return ArgValue{}, nil
 	}
@@ -346,13 +350,13 @@ func (g *Grammar) restPositional(cmd *Command, a *Arg, rest []string, french *[]
 func (g *Grammar) Validate(name string, raw []byte) (Args, error) {
 	cmd := g.byName[name]
 	if cmd == nil {
-		return nil, &UsageError{Reason: "unknown command \"" + name + "\""}
+		return nil, &UsageError{Reason: "unknown command \"" + name + "\"", Code: apiv3.UsageUnknownCommand}
 	}
 	shown := cmd.Name
 	var m map[string]json.RawMessage
 	b := bytes.TrimSpace(raw)
 	if len(b) == 0 || bytes.Equal(b, []byte("null")) || json.Unmarshal(b, &m) != nil || m == nil {
-		return nil, usage(shown, "unreadable arguments (an object is expected)")
+		return nil, fault(apiv3.UsageArgumentMissing, shown, "unreadable arguments (an object is expected)")
 	}
 	out := Args{}
 	for k := range cmd.Args {
@@ -379,17 +383,19 @@ func (g *Grammar) validateArg(a *Arg, v json.RawMessage, cmd *Command) (ArgValue
 	if a.Multiple {
 		l, ok := unmarshalJSONList(v)
 		if !ok || (len(l) == 0 && !a.Optional) {
-			return ArgValue{}, usage(cmd.Name, "<%s>: a list is expected", a.Name)
+			return ArgValue{}, about(fault(apiv3.UsageArgumentMissing, cmd.Name, "<%s>: a list is expected", a.Name), a.Name)
 		}
-		return g.typeListRaw(a.Type, a.Choices, a.FrenchChoices, shows, l, cmd)
+		v, err := g.typeListRaw(a.Type, a.Choices, a.FrenchChoices, shows, l, cmd)
+		return v, about(err, a.Name)
 	}
 	if isJSONNull(v) {
 		if !a.Optional {
-			return ArgValue{}, usage(cmd.Name, "<%s> is missing", a.Name)
+			return ArgValue{}, about(fault(apiv3.UsageArgumentMissing, cmd.Name, "<%s> is missing", a.Name), a.Name)
 		}
 		return ArgValue{}, nil
 	}
-	return g.typeOnRaw(a.Type, a.Choices, a.FrenchChoices, shows, v, cmd)
+	val, err := g.typeOnRaw(a.Type, a.Choices, a.FrenchChoices, shows, v, cmd)
+	return val, about(err, a.Name)
 }
 
 func (g *Grammar) validateOpt(o *Opt, v json.RawMessage, cmd *Command) (ArgValue, error) {
@@ -402,17 +408,19 @@ func (g *Grammar) validateOpt(o *Opt, v json.RawMessage, cmd *Command) (ArgValue
 		}
 		l, ok := unmarshalJSONList(v)
 		if !ok {
-			return ArgValue{}, usage(cmd.Name, "%s: a list is expected", o.last())
+			return ArgValue{}, about(fault(apiv3.UsageOptionWithoutValue, cmd.Name, "%s: a list is expected", o.last()), o.Name)
 		}
-		return g.typeListRaw(o.Type, o.Choices, o.FrenchChoices, o.last(), l, cmd)
+		val, err := g.typeListRaw(o.Type, o.Choices, o.FrenchChoices, o.last(), l, cmd)
+		return val, aboutOption(err, o.Name)
 	}
 	if isJSONNull(v) {
 		if o.Required {
-			return ArgValue{}, usage(cmd.Name, "%s is required", o.last())
+			return ArgValue{}, about(fault(apiv3.UsageOptionRequired, cmd.Name, "%s is required", o.last()), o.Name)
 		}
 		return ArgValue{}, nil
 	}
-	return g.typeOnRaw(o.Type, o.Choices, o.FrenchChoices, o.last(), v, cmd)
+	val, err := g.typeOnRaw(o.Type, o.Choices, o.FrenchChoices, o.last(), v, cmd)
+	return val, aboutOption(err, o.Name)
 }
 
 func unmarshalJSONList(v json.RawMessage) ([]json.RawMessage, bool) {
@@ -471,13 +479,17 @@ func (g *Grammar) typeOnRaw(typ string, choices, frenchChoices []string, shows s
 			}
 		}
 		if n == nil || isNegative(n) {
-			return ArgValue{}, usage(cmd.Name, "%s: a positive integer is expected", shows)
+			code := apiv3.UsageNotPositive
+			if n == nil {
+				code = apiv3.UsageNotAnInteger
+			}
+			return ArgValue{}, fault(code, cmd.Name, "%s: a positive integer is expected", shows)
 		}
 		return argFromNumber(n), nil
 	}
 	var s string
 	if len(b) == 0 || b[0] != '"' || json.Unmarshal(b, &s) != nil || stripPy(s) == "" || pyLen(s) > 10_000 {
-		return ArgValue{}, usage(cmd.Name, "%s: a text is expected", shows)
+		return ArgValue{}, fault(apiv3.UsageArgumentMissing, cmd.Name, "%s: a text is expected", shows)
 	}
 	if typ == TypeChoice {
 		return g.value(typ, choices, frenchChoices, shows, s, cmd, nil)

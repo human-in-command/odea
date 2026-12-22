@@ -49,7 +49,7 @@ function openDeckModalForm(win, panel, labelledBy, onClose) {
 }
 
 export function createDeckDialogs({
-  state, tid, docId, win, canWrite, canFile, canCorrect, block, words, reading,
+  state, tid, docId, win, canWrite, canFile, canCorrect, block, words,
   draw, read, showBlock, doSignal,
 }) {
   /** @type {ReturnType<typeof openDialog> | null} */
@@ -91,8 +91,7 @@ export function createDeckDialogs({
   }
 
   /** The block one is at, to propose a nearby place. */
-  const hereBlock = () => (reading() ? (state.garde === null && state.lu !== null ? state.lu : state.courant)
-    : (state.entete !== null ? state.entete : state.courant));
+  const hereBlock = () => (state.entete !== null ? state.entete : state.courant);
 
   /** What the agent receives: the remark as `odea travail lire` shows it to them. */
   function agentDialog(f) {
@@ -170,7 +169,7 @@ export function createDeckDialogs({
       };
       let withIt = section && count > 0;
       const withChoice = section && count > 0 ? h('fieldset', { class: 'trv-fen-r' }, h('legend', { text: tp('te.what_moves') }),
-        ...[[true, tn('te.sec_with_blocks', count)], [false, tp('te.title_only')]].map(([v, lib]) => {
+        ...(/** @type {[boolean, string][]} */ ([[true, tn('te.sec_with_blocks', count)], [false, tp('te.title_only')]])).map(([v, lib]) => {
           const r = h('input', { type: 'radio', name: `trv-avec${docId}`, value: String(v), checked: v === withIt });
           r.addEventListener('change', () => { if (r.checked) { withIt = v; fill(withIt); } });
           return h('label', {}, r, h('span', { text: lib }));

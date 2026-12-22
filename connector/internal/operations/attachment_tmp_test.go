@@ -16,7 +16,7 @@ import (
 // Through the service: `odea attachment` receives the temporary folder of
 // the command that called it (its own TMPDIR, never the service's). Handle
 // passes it under the canonical name of the command — the comparison read
-// "piece" once the names went English, and the folder was never passed.
+// "attachment" once the names went English, and the folder was never passed.
 func TestAttachmentReceivesTheCommandTempFolder(t *testing.T) {
 	b, err := os.ReadFile("testdata/temoins_python.json")
 	if err != nil {
@@ -31,10 +31,10 @@ func TestAttachmentReceivesTheCommandTempFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	tmp := t.TempDir()
-	file := v3fake.Download(t, fakeFilePath("capture.png", "image/png", "octets"))
+	file := v3fake.Download(t, fakeFilePath("capture.png", "image/png", "bytes"))
 	sv := &Service{
 		API: v3fake.SessionCall(t, func(method, path string, body any, session int64) (any, error) {
-			if path == "/v2/poste/sessions" {
+			if path == "/api/v3/connector/sessions" {
 				return pyjson.O("sessions", root.Get("sessions")), nil
 			}
 			return pyjson.New(), nil

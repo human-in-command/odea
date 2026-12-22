@@ -3,6 +3,7 @@ package content
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
@@ -66,6 +67,21 @@ func (s *Service) LookupDeckFeedback(ctx context.Context, actor domain.Actor, th
 	if domain.DeckNature(nature) != domain.DeckNatureDecide {
 		return nil
 	}
+	feedbackAt, err := s.LastDeckFeedbackAt(ctx, actor, threadID, deckID)
+	if err != nil || feedbackAt == nil {
+		return nil
+	}
+	newIDs, err := s.stores.Support.ListDeckBlocksModifiedAfter(ctx, deckID, *feedbackAt)
+	if err != nil || newIDs == nil {
+		newIDs = make([]int64, 0)
+	}
+	return &contentports.DeckFeedbackLookup{At: *feedbackAt, New: newIDs}
+}
+
+// LastDeckFeedbackAt returns the time of the last feedback gesture (send or validate)
+// on a deck, read from the thread it is seen in and the threads it is attached to, or
+// nil when the deck has none. Every deck nature has gestures: this is the round boundary.
+func (s *Service) LastDeckFeedbackAt(ctx context.Context, actor domain.Actor, threadID, deckID int64) (*time.Time, error) {
 	readableTIDs := []int64{threadID}
 	if links, err := s.ListDeckThreads(ctx, actor, threadID, deckID); err == nil && len(links) > 0 {
 		seen := map[int64]bool{threadID: true}
@@ -77,12 +93,11 @@ func (s *Service) LookupDeckFeedback(ctx context.Context, actor domain.Actor, th
 		}
 	}
 	feedbackAt, found, err := s.stores.Support.GetLatestDeckFeedbackTimestamp(ctx, deckID, readableTIDs)
-	if err != nil || !found {
-		return nil
+	if err != nil {
+		return nil, fmt.Errorf("read last feedback of deck %d: %w", deckID, err)
 	}
-	newIDs, err := s.stores.Support.ListDeckBlocksModifiedAfter(ctx, deckID, feedbackAt)
-	if err != nil || newIDs == nil {
-		newIDs = make([]int64, 0)
+	if !found {
+		return nil, nil
 	}
-	return &contentports.DeckFeedbackLookup{At: feedbackAt, New: newIDs}
+	return &feedbackAt, nil
 }

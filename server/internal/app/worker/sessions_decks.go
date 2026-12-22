@@ -195,11 +195,10 @@ func (s *Service) warnThreadlessCandidate(ctx context.Context, c workerports.Thr
 		return 1, nil, nil
 	}
 	return 1, &pendingThreadEvent{
-		ThreadID:  *c.LaunchOriginThreadID,
-		EventType: "session.end_warned",
-		Payload: map[string]any{
-			"thread_id":  *c.LaunchOriginThreadID,
-			"session_id": c.SessionID,
+		ThreadID: *c.LaunchOriginThreadID,
+		Event: domain.LiveSessionEndWarned{
+			SessionID: c.SessionID,
+			ThreadID:  *c.LaunchOriginThreadID,
 		},
 	}, nil
 }
@@ -273,11 +272,10 @@ func (s *Service) requestThreadlessTermination(ctx context.Context, c workerport
 	}
 	return &pendingMachineEvent{
 		MachineID: c.MachineID,
-		EventType: "action.created",
-		Payload: map[string]any{
-			"action_id":  act.ID,
-			"machine_id": c.MachineID,
-			"type":       act.Type,
+		Event: domain.LiveActionCreated{
+			ActionID:  act.ID,
+			MachineID: c.MachineID,
+			Type:      act.Type,
 		},
 	}, nil
 }
@@ -331,11 +329,10 @@ func (s *Service) RunSilentLaunchTick(ctx context.Context) (int, error) {
 				count++
 				if sl.OriginThreadID != nil {
 					events = append(events, pendingThreadEvent{
-						ThreadID:  *sl.OriginThreadID,
-						EventType: "launch.silent",
-						Payload: map[string]any{
-							"thread_id": *sl.OriginThreadID,
-							"action_id": sl.ActionID,
+						ThreadID: *sl.OriginThreadID,
+						Event: domain.LiveLaunchSilent{
+							ActionID: sl.ActionID,
+							ThreadID: *sl.OriginThreadID,
 						},
 					})
 				}
@@ -420,11 +417,10 @@ func (s *Service) RunDeckReadingTick(ctx context.Context) (int, error) {
 			if sentBreadcrumb {
 				count++
 				events = append(events, pendingThreadEvent{
-					ThreadID:  first.ThreadID,
-					EventType: "deck.filed",
-					Payload: map[string]any{
-						"thread_id": first.ThreadID,
-						"count":     humanCount,
+					ThreadID: first.ThreadID,
+					Event: domain.LiveDeckFiled{
+						Count:    humanCount,
+						ThreadID: first.ThreadID,
 					},
 				})
 			}

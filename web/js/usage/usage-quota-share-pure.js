@@ -233,3 +233,24 @@ export function formatSessionQuotaShare(sharePct, marginPct, billingTier, lang =
   }
   return msg('usage.quota_share_session_no_margin', { share }, l);
 }
+
+/**
+ * Builds the session quota attribution block of the session detail. Shown only for a
+ * paid session with a known share: free and local sessions, and sessions without a share,
+ * get no block (null), so no number is guessed (strict ground truth).
+ * @param {number|null|undefined} sharePct
+ * @param {number|null|undefined} marginPct
+ * @param {string|null|undefined} billingTier
+ * @param {string|null|undefined} [lang]
+ * @returns {{ shareText: string, marginExceedsShare: boolean, note: string } | null}
+ */
+export function buildSessionQuotaModel(sharePct, marginPct, billingTier, lang = undefined) {
+  const l = langOf(lang);
+  if (billingTier === 'free' || billingTier === 'local') return null;
+  if (sharePct == null || !Number.isFinite(sharePct)) return null;
+  return {
+    shareText: formatSessionQuotaShare(sharePct, marginPct, billingTier, l),
+    marginExceedsShare: marginPct != null && Number.isFinite(marginPct) && marginPct > sharePct,
+    note: msg('usage.quota_session_note', {}, l),
+  };
+}

@@ -204,6 +204,7 @@ type RequestIdentity struct {
 type RequestAnswer struct {
 	AnsweredAt string           `json:"answered_at"`
 	AnsweredBy *RequestIdentity `json:"answered_by"`
+	Automatic  *bool            `json:"automatic,omitempty"`
 	Body       string           `json:"body"`
 	Options    []int            `json:"options"`
 }
@@ -238,6 +239,7 @@ type RequestStatuses struct {
 type RequestDetailResponse struct {
 	Answer      *RequestAnswer   `json:"answer"`
 	Author      *RequestIdentity `json:"author"`
+	Confidences []int            `json:"confidences,omitempty"`
 	Content     string           `json:"content"`
 	CreatedAt   string           `json:"created_at"`
 	ID          int64            `json:"id"`
@@ -245,6 +247,7 @@ type RequestDetailResponse struct {
 	Recommended *int             `json:"recommended"`
 	Removal     *RequestRemoval  `json:"removal"`
 	Request     RequestStatuses  `json:"request"`
+	Stakes      CardStakes       `json:"stakes,omitempty"`
 	Summary     *string          `json:"summary"`
 	Text        string           `json:"text"`
 	Thread      RequestThread    `json:"thread"`

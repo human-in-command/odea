@@ -154,7 +154,7 @@ function saveImpacts(sinceIdx, now, resumption) {
     if (impactNext === null || imp < impactNext) impactNext = imp;
   }
   if (impactNext !== null) {
-    setTimeout(() => { if (!document.hidden) readActivity({ delaiMs: 5000 }); },
+    setTimeout(() => { if (!document.hidden) readActivity({ delayMs: 5000 }); },
       Math.max(200, impactNext - now));
   }
 }

@@ -30,6 +30,12 @@ func TestContentClosedLists(t *testing.T) {
 	for _, v := range AllDeckStates() {
 		check("DeckState", v.Valid(), DeckState("unknown").Valid())
 	}
+	for _, v := range AllDeckTurns() {
+		check("DeckTurn", v.Valid(), DeckTurn("unknown").Valid())
+	}
+	for _, v := range AllDeckWarningCodes() {
+		check("DeckWarningCode", v.Valid(), DeckWarningCode("unknown").Valid())
+	}
 	for _, v := range AllDocumentAudiences() {
 		check("DocumentAudience", v.Valid(), DocumentAudience("unknown").Valid())
 	}

@@ -447,12 +447,12 @@ func (s *Service) addInviteParticipant(txCtx context.Context, th domain.Thread, 
 func (s *Service) inviteParticipantResult(ctx context.Context, actor domain.Actor, in InviteParticipantInput, result inviteTxResult, now time.Time) (InviteParticipantResult, error) {
 	if result.pendingInvite != nil {
 		if result.pendingNew {
-			s.publishThreadEvent(ctx, result.thread, result.notifyMach, result.notifyUsers, "pending_agent_invite", map[string]any{
-				"invite_id":       result.pendingInvite.ID,
-				"thread_id":       result.thread.ID,
-				"team_id":         result.pendingInvite.TeamID,
-				"target_agent_id": result.pendingInvite.TargetAgentID,
-				"owner_user_id":   result.pendingInvite.OwnerUserID,
+			s.publishThreadEvent(ctx, result.thread, result.notifyMach, result.notifyUsers, domain.LivePendingAgentInvite{
+				InviteID:      result.pendingInvite.ID,
+				OwnerUserID:   result.pendingInvite.OwnerUserID,
+				TargetAgentID: result.pendingInvite.TargetAgentID,
+				TeamID:        result.pendingInvite.TeamID,
+				ThreadID:      result.thread.ID,
 			}, now)
 		}
 		return InviteParticipantResult{
@@ -477,9 +477,8 @@ func (s *Service) inviteParticipantResult(ctx context.Context, actor domain.Acto
 		}, nil
 	}
 	if result.added {
-		s.publishThreadEvent(ctx, result.thread, result.notifyMach, result.notifyUsers, "participant_added", map[string]any{
-			"thread_id": result.thread.ID,
-			"agent_id":  result.participant.AgentID,
+		s.publishThreadEvent(ctx, result.thread, result.notifyMach, result.notifyUsers, domain.LiveParticipantAdded{
+			ThreadID: result.thread.ID, AgentID: result.participant.AgentID,
 		}, now)
 		s.wakeHibernatedForOpenThread(ctx, result.thread, result.inviterSessionID, "participant_added", result.participant.AgentID)
 	}

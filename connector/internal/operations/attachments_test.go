@@ -55,7 +55,7 @@ func TestAbsolutePath(t *testing.T) {
 
 func fakeFilePath(name, typ string, bytesList string) func(string) (*api.File, error) {
 	return func(path string) (*api.File, error) {
-		if path != "/v2/threads/88/pieces/12" {
+		if path != "/api/v3/threads/88/attachments/12" {
 			return nil, errors.New("chemin inattendu : " + path)
 		}
 		return &api.File{Bytes: []byte(bytesList), Type: typ, Name: name}, nil
@@ -155,7 +155,7 @@ func TestAttachmentToFileOrFolder(t *testing.T) {
 }
 
 func TestAttachmentAgoraRefusal(t *testing.T) {
-	refusal := api.NewRefusal(404, map[string]any{"error": "inconnu", "why": "Aucune piece 12 dans le fil 88."})
+	refusal := api.NewRefusal(404, map[string]any{"error": "not_found", "why": "Aucune piece 12 dans le fil 88."})
 	_, err := attachmentOperation(t, func(string) (*api.File, error) { return nil, refusal },
 		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "_tmp": grammar.Str(t.TempDir())})
 	var r *api.Refusal

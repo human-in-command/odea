@@ -13,8 +13,8 @@ import (
 // marks a resolved remark "(résolue)".
 
 func TestBlockResolve(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("remarque", pyjson.O("id", int64(5), "resolue_le", "2026-10-10T14:00:00Z"),
-		"deja", false), nil)
+	g, seenSet := fakeOperations(pyjson.O("remark", pyjson.O("id", int64(5), "resolved_at", "2026-10-10T14:00:00Z"),
+		"already", false), nil)
 	output, err := g.block(A{"operation": grammar.Str("resolve"), "thread": grammar.Int64(88), "n": grammar.Int64(5)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -23,18 +23,18 @@ func TestBlockResolve(t *testing.T) {
 		t.Errorf("sortie : %q", output.Text)
 	}
 	v := (*seenSet)[0]
-	if v.method != "POST" || v.path != "/v2/threads/88/remarques/5/resoudre" || v.body != nil {
+	if v.method != "POST" || v.path != "/api/v3/threads/88/remarks/5/resolve" || v.body != nil {
 		t.Errorf("appel : %+v", v)
 	}
 }
 
 func TestBlockReopen(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("remarque", pyjson.O("id", int64(5)), "deja", false), nil)
+	g, seenSet := fakeOperations(pyjson.O("remark", pyjson.O("id", int64(5)), "already", false), nil)
 	output, err := g.block(A{"operation": grammar.Str("reopen"), "thread": grammar.Int64(88), "n": grammar.Int64(5)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if output.Text != "ok remark #5 reopened · thread 88" || (*seenSet)[0].path != "/v2/threads/88/remarques/5/rouvrir" {
+	if output.Text != "ok remark #5 reopened · thread 88" || (*seenSet)[0].path != "/api/v3/threads/88/remarks/5/reopen" {
 		t.Errorf("%q / %s", output.Text, (*seenSet)[0].path)
 	}
 }
@@ -44,7 +44,7 @@ func TestBlockResolveAlready(t *testing.T) {
 		"resolve": "remark #5 already resolved: nothing changed · thread 88",
 		"reopen":  "remark #5 already open: nothing changed · thread 88",
 	} {
-		g, _ := fakeOperations(pyjson.O("remarque", pyjson.O("id", int64(5)), "deja", true), nil)
+		g, _ := fakeOperations(pyjson.O("remark", pyjson.O("id", int64(5)), "already", true), nil)
 		output, err := g.block(A{"operation": grammar.Str(action), "thread": grammar.Int64(88), "n": grammar.Int64(5)}, nil)
 		if err != nil || output.Text != expected {
 			t.Errorf("%s : %q / %v", action, output.Text, err)
@@ -54,11 +54,11 @@ func TestBlockResolveAlready(t *testing.T) {
 
 func TestReadingMarksResolved(t *testing.T) {
 	b := block(412, 3)
-	b.Set("remarques", []any{
-		pyjson.O("id", int64(5), "texte", "Le titre est flou.", "par", pyjson.O("handle", "emma@humain"),
-			"le", "2026-10-09T18:10:00Z", "resolue_le", "2026-10-10T14:00:00Z", "resolue_par", "Emma"),
-		pyjson.O("id", int64(6), "texte", "Encore.", "par", pyjson.O("handle", "emma@humain"),
-			"le", "2026-10-09T18:12:00Z", "resolue_le", nil),
+	b.Set("remarks", []any{
+		pyjson.O("id", int64(5), "body", "Le titre est flou.", "by", pyjson.O("handle", "emma@humain"),
+			"at", "2026-10-09T18:10:00Z", "resolved_at", "2026-10-10T14:00:00Z", "resolved_by", "Emma"),
+		pyjson.O("id", int64(6), "body", "Encore.", "by", pyjson.O("handle", "emma@humain"),
+			"at", "2026-10-09T18:12:00Z", "resolved_at", nil),
 	})
 	g, _ := fakeOperations(b, nil)
 	output, err := g.block(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "n": grammar.Int64(412)}, nil)

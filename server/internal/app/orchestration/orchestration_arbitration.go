@@ -27,6 +27,8 @@ type arbitrationBoard struct {
 	// catalog is every model the grid ranks here, models those a launch may take.
 	catalog []domain.AvailableModel
 	models  []domain.AvailableModel
+	// waitsForCredit: a launch refuses rather than take a subscription with no credit left.
+	waitsForCredit bool
 }
 
 func (s *Service) loadArbitrationBoard(ctx context.Context, ownerUserID int64, installations []domain.Installation, _ bool) (*arbitrationBoard, error) {
@@ -57,6 +59,36 @@ func (b *arbitrationBoard) pick(rank int) (*domain.ArbitrationChoice, string) {
 	return nil, "best_quota"
 }
 
+// forProject is the board narrowed to what the marks of a project allow on these
+// installations.
+func (b *arbitrationBoard) forProject(installations []domain.Installation, project domain.ProjectMarks) *arbitrationBoard {
+	out := *b
+	if project.ClientZDR || project.NoSupervised {
+		usable := domain.WithoutSuspendedInstallations(installations, b.toolAccounts)
+		usable = domain.InstallationsForProject(usable, b.toolAccounts, project)
+		out.models = domain.ModelsOffered(b.models, usable, b.toolAccounts, project, project.ClientZDR)
+	}
+	out.arb = b.arb.ForProject(project, b.toolAccounts)
+	out.waitsForCredit = project.ClientZDR
+	return &out
+}
+
+// spentCredit is the window that leaves a model's subscription without credit, nil when
+// it has some.
+func (b *arbitrationBoard) spentCredit(m domain.AvailableModel) *domain.QuotaWindow {
+	return domain.CreditExhausted(b.quotasByProv[m.Account], domain.ScopesForModel(m.Tool, m.ID, m.Account), b.now)
+}
+
+// automaticPick is what a launch that names no tool takes: pick, or nothing when the
+// launch would wait for credit.
+func (b *arbitrationBoard) automaticPick(rank int) (*domain.ArbitrationChoice, string) {
+	choice, reason := b.pick(rank)
+	if choice != nil && b.waitsForCredit && b.spentCredit(choice.Model) != nil {
+		return nil, ""
+	}
+	return choice, reason
+}
+
 // candidates evaluates every model of a level; choice is the one it gives, nil
 // when none of them does.
 func (b *arbitrationBoard) candidates(rank int, choice *domain.ArbitrationChoice) []domain.LevelCandidate {
@@ -77,12 +109,7 @@ func (s *Service) arbitrateForRank(ctx context.Context, ownerUserID int64, rank 
 	if err != nil {
 		return nil, err
 	}
-	if project.ClientZDR || project.NoSupervised {
-		usable := domain.WithoutSuspendedInstallations(installations, board.toolAccounts)
-		usable = domain.InstallationsForProject(usable, board.toolAccounts, project)
-		board.models = domain.ModelsOffered(board.models, usable, board.toolAccounts, project, project.ClientZDR)
-	}
-	board.arb = board.arb.ForProject(project, board.toolAccounts)
+	board = board.forProject(installations, project)
 	selected, reason := board.pick(rank)
 	s.recordArbitration(ctx, ownerUserID, rank, selected, reason, project.ClientZDR, kind)
 	return selected, nil

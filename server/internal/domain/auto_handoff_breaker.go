@@ -98,3 +98,17 @@ func LaunchActionDeclaredSession(actionResult []byte) string {
 func LaunchCompletedWithoutSession(actionState string, actionResult []byte) bool {
 	return actionState == ActionStateDone && LaunchActionDeclaredSession(actionResult) == ""
 }
+
+// HandoffAlertThreads returns the threads the suspension alert is posted to:
+// the origin thread when it is among the open threads, otherwise the whole
+// list so the suspension is never announced nowhere.
+func HandoffAlertThreads(openThreads []int64, originThreadID int64) []int64 {
+	if originThreadID > 0 {
+		for _, t := range openThreads {
+			if t == originThreadID {
+				return []int64{t}
+			}
+		}
+	}
+	return openThreads
+}

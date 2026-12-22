@@ -8,6 +8,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
+	"odea/connector/internal/machine"
 )
 
 // fakeConv: a conversation record for the queue tests.
@@ -15,6 +16,7 @@ type fakeConv struct {
 	key     string
 	term    bool
 	acks    []string
+	scopes  []string
 	pers    *Persisted
 	turn    Turn
 	awaits  bool
@@ -81,6 +83,17 @@ func (c *fakeConv) SetSpineAcks(ids []string) {
 		c.acks = ids
 	}
 }
+func (c *fakeConv) SpineScopes() []string {
+	if c == nil {
+		return nil
+	}
+	return c.scopes
+}
+func (c *fakeConv) SetSpineScopes(names []string) {
+	if c != nil {
+		c.scopes = names
+	}
+}
 
 // fakeHooks: the adapter side of the queue, faked.
 type fakeHooks struct {
@@ -98,15 +111,16 @@ func newFakeHooks() *fakeHooks {
 	return &fakeHooks{convs: map[string]*fakeConv{}, outcome: TurnEntered, now: "2026-01-02T03:04:05Z"}
 }
 
-func (h *fakeHooks) SpineLock()                     { h.mu.Lock() }
-func (h *fakeHooks) SpineUnlock()                   { h.mu.Unlock() }
-func (h *fakeHooks) SpineJournal(string, ...any)    {}
-func (h *fakeHooks) SpineInBackground(fn func())    { fn() } // synchronous: deterministic
-func (h *fakeHooks) SpinePersist()                  {}
-func (h *fakeHooks) SpineGoos() string              { return "linux" }
-func (h *fakeHooks) SpineMachine() contract.Machine { return nil }
-func (h *fakeHooks) SpineFollowStep() time.Duration { return time.Millisecond }
-func (h *fakeHooks) SpineTurnsRoot() string         { return "/tmp/turns" }
+func (h *fakeHooks) SpineLock()                        { h.mu.Lock() }
+func (h *fakeHooks) SpineUnlock()                      { h.mu.Unlock() }
+func (h *fakeHooks) SpineJournal(string, ...any)       {}
+func (h *fakeHooks) SpineInBackground(fn func())       { fn() } // synchronous: deterministic
+func (h *fakeHooks) SpinePersist()                     {}
+func (h *fakeHooks) SpineGoos() string                 { return "linux" }
+func (h *fakeHooks) SpineMachine() contract.Machine    { return nil }
+func (h *fakeHooks) SpineFollowStep() time.Duration    { return time.Millisecond }
+func (h *fakeHooks) SpineTurnsRoot() string            { return "/tmp/turns" }
+func (h *fakeHooks) SpineScopeControl() machine.Scopes { return machine.Scopes{} }
 func (h *fakeHooks) SpineOffService() func([]string, string) []string {
 	return nil
 }

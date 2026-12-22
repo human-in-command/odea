@@ -43,25 +43,39 @@ export const MEMORY_MAX = 200;
 // `now` of the pulse and of the Network view: it changed at each read, so no 304 was
 // possible.
 
-export const clock = { decalageMs: 0 };
+export const clock = { offsetMs: 0 };
+
+/**
+ * The JSON of an answer. Stays `any` on purpose: only the route knows its shape, and `api()`
+ * (core.js) gives it the generated type of the route; the direct callers of `call()` read it
+ * untyped until their folder is typed.
+ * @typedef {any} Json
+ */
+
+/**
+ * The read options of `call()`: `delayMs` is the poll timeout, `signal` a caller abort.
+ * @typedef {{ delayMs?: number, signal?: ReadAbortSignal }} ReadOptions
+ */
 
 /**
  * Reads the server time from the `Date` header of a response (null: no header, the known
  * offset stays).
+ * @param {string | null | undefined} atHead
  */
 export function recordServerClock(atHead) {
   const srv = atHead ? Date.parse(atHead) : NaN;
-  if (Number.isFinite(srv)) clock.decalageMs = srv - Date.now();
+  if (Number.isFinite(srv)) clock.offsetMs = srv - Date.now();
 }
 
 /** The server clock, corrected by the offset read from responses. */
-export function now() { return Date.now() + clock.decalageMs; }
+export function now() { return Date.now() + clock.offsetMs; }
 
 /**
  * The guard of a poll (the timers of app.js, `suivreFil` of thread.js): `passer(corps)` runs
  * the body only if the previous one has returned; otherwise it returns null: the tick is
  * skipped, and when the network stalls, requests no longer pile up. The guard lifts when the
  * body returns, successful or not.
+ * @returns {{ readonly enVol: boolean, passer: (body: () => unknown) => Promise<unknown> | null }}
  */
 export function createGuard() {
   let inFlight = false;
@@ -70,6 +84,7 @@ export function createGuard() {
     passer(body) {
       if (inFlight) return null;
       inFlight = true;
+      /** @type {Promise<unknown>} */
       let p;
       try { p = Promise.resolve(body()); }
       catch (e) { inFlight = false; throw e; }
@@ -83,6 +98,9 @@ export function createGuard() {
  * Two reads of one tick, together: they leave in parallel and the guard waits for both: the
  * one failing alone does not hold the other, and nothing leaves as an unread rejection.
  * Returns both outcomes (Promise.allSettled).
+ * @param {() => unknown} a
+ * @param {() => unknown} b
+ * @returns {() => Promise<PromiseSettledResult<unknown>[]>}
  */
 export function set(a, b) {
   return async () => Promise.allSettled([a(), b()]);
@@ -91,6 +109,8 @@ export function set(a, b) {
 /**
  * The timeout error (`delai_poll`): a missed tick, which views keep quiet (no error box nor
  * banner, the displayed data stays).
+ * @param {{ body?: { error?: unknown } | null } | null | undefined} e
+ * @returns {boolean}
  */
 export function missedTick(e) {
   return !!(e && e.body && e.body.error === 'delai_poll');
@@ -122,9 +142,41 @@ function createAbortError() {
  */
 
 /**
- * Wires an optional poll timeout (`delaiMs`) and optional caller abort signal into one
+ * The part of a fetch response `createReader` reads.
+ * @typedef {object} ReadResponse
+ * @property {number} status
+ * @property {boolean} ok
+ * @property {{ get: (name: string) => string | null }} headers
+ * @property {() => Promise<unknown>} json
+ */
+
+/**
+ * The init of the injected fetch.
+ * @typedef {object} ReadInit
+ * @property {string} method
+ * @property {string} credentials
+ * @property {string} cache
+ * @property {Record<string, string>} headers
+ * @property {string} [body]
+ * @property {{ aborted: boolean }} [signal]
+ */
+
+/**
+ * What `createReader` injects (core.js wires the real ones).
+ * @typedef {object} ReaderTools
+ * @property {(path: string, init: ReadInit) => Promise<ReadResponse>} fetch
+ * @property {(status: number, data: unknown) => boolean} unavailable
+ * @property {(status: number) => unknown} actionFailure
+ * @property {(status: number) => Promise<unknown>} awaitResume
+ * @property {new (status: number, body: unknown) => Error} ApiError
+ * @property {((date: string | null) => void) | null} [recordDate]
+ * @property {((call: Record<string, unknown>) => void) | null} [recordCall]
+ */
+
+/**
+ * Wires an optional poll timeout (`delayMs`) and optional caller abort signal into one
  * fetch signal and returns a cleanup handle.
- * @param {{ delaiMs?: number, signal?: ReadAbortSignal } | undefined} opts
+ * @param {{ delayMs?: number, signal?: ReadAbortSignal } | undefined} opts
  * @returns {{
  *   signal: { aborted: boolean } | undefined,
  *   isTimedOut: () => boolean,
@@ -134,7 +186,7 @@ function createAbortError() {
  */
 function wireReadSignals(opts) {
   const extSignal = opts && opts.signal ? opts.signal : null;
-  const delayMs = opts && opts.delaiMs ? opts.delaiMs : 0;
+  const delayMs = opts && opts.delayMs ? opts.delayMs : 0;
   let timedOut = false;
   let callerAborted = Boolean(extSignal && extSignal.aborted);
   /** @type {AbortController | null} */
@@ -173,6 +225,9 @@ function wireReadSignals(opts) {
  * its reference (the wake-up form, `remettre()`, wakeups-ui.js). A box is judged by its
  * checked state; a field, by its value against the reference set with it. Pure, tested
  * without DOM.
+ * @param {{ type?: string, checked?: boolean, defaultChecked?: boolean, value?: string,
+ *   defaultValue?: string }} i
+ * @returns {boolean}
  */
 export function touchedField(i) {
   if (i.type === 'checkbox' || i.type === 'radio') return i.checked !== i.defaultChecked;
@@ -180,49 +235,84 @@ export function touchedField(i) {
 }
 
 /**
+ * Keeps the last 200 response of a GET; beyond MEMORY_MAX paths, the oldest leaves. In
+ * memory only: nothing on disk.
+ * @param {Map<string, { etag: string | null, data: unknown }>} memory
+ * @param {string} path
+ * @param {string | null} etag
+ * @param {unknown} data
+ */
+function rememberRead(memory, path, etag, data) {
+  memory.delete(path);
+  memory.set(path, { etag, data });
+  while (memory.size > MEMORY_MAX) {
+    const oldest = memory.keys().next();
+    if (oldest.done) break;
+    memory.delete(oldest.value);
+  }
+}
+
+/**
+ * The init of one read: same-origin, never the browser cache, the interface header, the
+ * revalidation tag of the memorized response, the JSON body, the abort signal.
+ * @param {string} method
+ * @param {unknown} body
+ * @param {{ etag: string | null } | null | undefined} retained
+ * @param {{ aborted: boolean } | undefined} signal
+ * @returns {ReadInit}
+ */
+function readInit(method, body, retained, signal) {
+  /** @type {ReadInit} */
+  const query = { method, credentials: 'same-origin', cache: 'no-store',
+    headers: { 'X-Odea-Interface': '1' } };
+  if (retained && retained.etag) query.headers['If-None-Match'] = retained.etag;
+  if (body !== undefined) {
+    query.headers['Content-Type'] = 'application/json';
+    query.body = JSON.stringify(body);
+  }
+  if (signal) query.signal = signal;
+  return query;
+}
+
+/**
  * Builds `call` (core.js): reading a response, and merging identical GETs. Three outcomes
  * of a read: the response; Odea unavailable: a read waits for resumption and replays, an
  * action fails, says whether it was sent, and is never replayed; poll timeout exceeded: the
- * `delai_poll` error, without banner: `attendreReprise` is not called, the next tick will
+ * `delai_poll` error, without banner: `awaitResume` is not called, the next tick will
  * start again.
+ * @param {ReaderTools} tools
+ * @returns {(method: string, path: string, body?: unknown, opts?: ReadOptions) => Promise<Json>}
  */
 export function createReader(tools) {
-  const { fetch, indisponible: unavailable, echecGeste: actionFailure, attendreReprise: awaitResume, ApiError, noterDate: recordDate, noterAppel: recordCall } = tools;
+  const { fetch, unavailable, actionFailure, awaitResume, ApiError, recordDate, recordCall } = tools;
+  /** @type {Map<string, Promise<Json>>} */
   const inFlight = new Map(); // the GETs in flight, by path
+  /** @type {Map<string, { etag: string | null, data: unknown }>} */
   const memory = new Map(); // the last response of GETs, path -> {etag, data}
 
   /**
-   * Keeps the last 200 response of a GET; beyond MEMORY_MAX paths, the oldest leaves. In
-   * memory only: nothing on disk.
+   * @param {string} method
+   * @param {string} path
+   * @param {unknown} body
+   * @param {ReadOptions} [opts]
+   * @returns {Promise<Json>}
    */
-  function remember(path, etag, data) {
-    memory.delete(path);
-    memory.set(path, { etag, data });
-    while (memory.size > MEMORY_MAX) {
-      memory.delete(memory.keys().next().value);
-    }
-  }
-
   async function read(method, path, body, opts) {
     const extSignal = opts && opts.signal ? opts.signal : null;
     if (extSignal && extSignal.aborted) throw createAbortError();
     const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     const nowPerf = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0;
-    const query = { method, credentials: 'same-origin', cache: 'no-store',
-                      headers: { 'X-Odea-Interface': '1' } };
     // The read is conditioned on the memorized response. A 304 returns this data as is, the
     // SAME object as at the previous tick: views that compare a signature do not redraw,
     // which is intended.
     const retained = (method === 'GET' && body === undefined) ? memory.get(path) : null;
-    if (retained && retained.etag) query.headers['If-None-Match'] = retained.etag;
-    if (body !== undefined) {
-      query.headers['Content-Type'] = 'application/json';
-      query.body = JSON.stringify(body);
-    }
     const sig = wireReadSignals(opts);
-    if (sig.signal) query.signal = sig.signal;
+    const query = readInit(method, body, retained, sig.signal);
+    /** @type {ReadResponse | null} */
     let res = null;
+    /** @type {Json} */
     let data = null;
+    /** @type {string | null} */
     let serverTiming = null;
     try {
       try { res = await fetch(path, query); } catch (e) {
@@ -230,7 +320,7 @@ export function createReader(tools) {
           throw isAbortError(e) ? e : createAbortError();
         }
         if (sig.isTimedOut() && isAbortError(e)) {
-          if (recordCall) recordCall({ method, path, status: 0, dureeMs: nowPerf(), delaiPoll: true });
+          if (recordCall) recordCall({ method, path, status: 0, durationMs: nowPerf(), pollTimeout: true });
           throw new ApiError(0, { error: 'delai_poll', why: tp('net.timeout_why'),
             what_to_do: 'Le prochain battement relira.' });
         }
@@ -254,10 +344,10 @@ export function createReader(tools) {
     const durationMs = nowPerf();
     if (recordCall) {
       recordCall({
-        method, path, status, dureeMs: durationMs,
+        method, path, status, durationMs: durationMs,
         cache304: status === 304 && !!retained,
-        delaiPoll: false,
-        serverTimingBrut: serverTiming,
+        pollTimeout: false,
+        rawServerTiming: serverTiming,
       });
     }
     if (status === 304 && retained) return data; // before "!res.ok": a 304 is not an error
@@ -273,9 +363,9 @@ export function createReader(tools) {
       }
       throw new ApiError(status, actionFailure(status));
     }
-    if (!res.ok) throw new ApiError(res.status, data);
+    if (!res || !res.ok) throw new ApiError(status, data);
     if (method === 'GET' && body === undefined && data !== null) {
-      remember(path, res.headers.get('etag'), data);
+      rememberRead(memory, path, res.headers.get('etag'), data);
     }
     return data;
   }
@@ -288,11 +378,16 @@ export function createReader(tools) {
    * merge key: a poll read (with a timeout) does not merge into a GET without one, which
    * could not receive `delai_poll`. Reads carrying a caller `signal` are not coalesced so
    * aborting one request cancels only its own fetch. Other methods (POST…) are never merged:
-   * an action leaves every time. `opts`: `{delaiMs, signal}`.
+   * an action leaves every time. `opts`: `{delayMs, signal}`.
+   * @param {string} method
+   * @param {string} path
+   * @param {unknown} [body]
+   * @param {ReadOptions} [opts]
+   * @returns {Promise<Json>}
    */
   return function call(method, path, body, opts) {
     if (method === 'GET' && body === undefined && !(opts && opts.signal)) {
-      const key = path + '\n' + ((opts && opts.delaiMs) || 0);
+      const key = path + '\n' + ((opts && opts.delayMs) || 0);
       const already = inFlight.get(key);
       if (already) return already;
       const p = read(method, path, body, opts);
@@ -309,6 +404,7 @@ export function createReader(tools) {
  * The zone a view poll protects. The "Threads" poll only rereads the list column: the
  * composer of the open thread (focus, draft) must not stop it, otherwise a new thread does
  * not appear while one is writing or has not reloaded. Other views: the view.
+ * @param {string} view
  */
 export function pollZone(view) {
   return pollZoneOf(view);
@@ -319,6 +415,7 @@ export function pollZone(view) {
  * B, A -> B -> A, or a concurrent reload of the same thread). `nouveau(cible)` emits a
  * predicate `estPerime(courante)` true as soon as a more recent load has started or
  * `courante !== cible`. Pure, tested without DOM.
+ * @returns {{ readonly seq: number, nouveau: (target?: unknown) => (currentItem?: unknown) => boolean }}
  */
 export function createRaceTokens() {
   let seq = 0;
@@ -338,6 +435,8 @@ export function createRaceTokens() {
 /**
  * Always Paris date + time (even the same day), according to the active language, for
  * documents and decks not yet decided.
+ * @param {string | null | undefined} iso
+ * @returns {string}
  */
 export function parisDateTime(iso) {
   if (!iso) return '—';
@@ -354,6 +453,8 @@ export function parisDateTime(iso) {
  * "delivery blocked: <reason>" when the view of a session carries `delivery_blocked` (a
  * guard of the connector refuses to deliver to it: what one writes to it does not get in),
  * otherwise null.
+ * @param {{ delivery_blocked?: { reason?: string } | null } | null | undefined} s
+ * @returns {string | null}
  */
 export function blockedText(s) {
   const b = s && s.delivery_blocked;
@@ -364,12 +465,17 @@ export function blockedText(s) {
  * The organization the People screen opens without a choice: the one where the role gives
  * the most (owner, then admin, then member, then guest), the first of the list at equal
  * role. null without an organization.
+ * @template {{ my_role?: string }} O
+ * @param {O[] | null | undefined} orgs
+ * @returns {O | null}
  */
 export function defaultOrganization(orgs) {
+  /** @type {Record<string, number>} */
   const rank = { owner: 3, admin: 2, member: 1, guest: 0 };
+  /** @type {O | null} */
   let better = null;
   for (const o of orgs || []) {
-    if (!better || (rank[o.my_role] ?? -1) > (rank[better.my_role] ?? -1)) better = o;
+    if (!better || (rank[o.my_role ?? ''] ?? -1) > (rank[better.my_role ?? ''] ?? -1)) better = o;
   }
   return better;
 }
@@ -378,6 +484,9 @@ export function defaultOrganization(orgs) {
  * Formats an API error for display in the web UI, translating known structured
  * server error codes (such as 409 `session_ended`) into localized FR/EN copy so
  * raw English CLI hints (e.g. `odea pulse`) are never shown to the human.
+ * @param {{ body?: Record<string, unknown> | null, status?: number, message?: string } | null | undefined} e
+ * @param {string} [fallbackWhy]
+ * @returns {{ why: string, whatToDo: string }}
  */
 export function formatApiError(e, fallbackWhy) {
   const b = (e && e.body) || {};

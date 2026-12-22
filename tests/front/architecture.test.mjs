@@ -420,8 +420,8 @@ test('guardrail 4a: *-pure.js files access no browser global after stripping com
 
 test('guardrail 4b: *-pure.js files only import *-pure.js or the frozen allow-list', () => {
   const allowList = new Set([
-    'outils.js',
-    'core/outils.js',
+    'tools.js',
+    'core/tools.js',
     'plan-metering.js',
     'plans/plan-metering.js',
   ]);

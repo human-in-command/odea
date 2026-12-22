@@ -130,6 +130,6 @@ func (s *Service) PostTaskDeliveryMessageInTx(txCtx context.Context, th domain.T
 }
 
 // PublishThreadEvent fans out a thread event after a transaction commits.
-func (s *Service) PublishThreadEvent(ctx context.Context, th domain.Thread, machineIDs, userIDs []int64, eventType string, payload map[string]any, at time.Time) {
-	s.publishThreadEvent(ctx, th, machineIDs, userIDs, eventType, payload, at)
+func (s *Service) PublishThreadEvent(ctx context.Context, th domain.Thread, machineIDs, userIDs []int64, live domain.LiveEvent, at time.Time) {
+	s.publishThreadEvent(ctx, th, machineIDs, userIDs, live, at)
 }

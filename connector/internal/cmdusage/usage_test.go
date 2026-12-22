@@ -132,3 +132,23 @@ func TestMemoryIsBounded(t *testing.T) {
 	none.Record(1, "read", OK, "", 0)
 	none.Flush()
 }
+
+func TestRecordKeepsUsageReasonsOfTheClosedList(t *testing.T) {
+	for slug, want := range map[string]string{
+		"usage":                         "usage",
+		"usage:unknown_option":          "usage:unknown_option",
+		"usage:argument_missing:thread": "usage:argument_missing:thread",
+		"usage:my_secret":               "other",
+		"usage:argument_missing:A Word": "other",
+		"usage:argument_missing:":       "other",
+		"http:500":                      "other",
+	} {
+		var sent []Total
+		c := &Collector{Send: func(l []Total) error { sent = append(sent, l...); return nil }}
+		c.Record(1, "read", Error, slug, time.Millisecond)
+		c.Flush()
+		if len(sent) != 1 || sent[0].Error != want {
+			t.Errorf("%q: %+v, want %q", slug, sent, want)
+		}
+	}
+}

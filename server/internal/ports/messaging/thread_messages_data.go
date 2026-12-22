@@ -46,6 +46,10 @@ type MessageExtraRaw struct {
 	ForSession       *int64
 	EvtRaw           []byte
 	Display          *string
+
+	ConfidencesRaw    []byte
+	Stakes            string
+	IsAutomaticAnswer bool
 }
 
 // MessageSecretMetaRaw holds metadata of a secret entrusted in a thread.

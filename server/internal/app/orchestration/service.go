@@ -241,7 +241,8 @@ type LaunchSessionResult struct {
 
 // ActionResultInput holds a connector's execution result for an action.
 type ActionResultInput struct {
-	State  string
+	State string
+	// Result is free by nature: each action type and connector version reports its own keys.
 	Result map[string]any
 	Detail string
 	Error  string
@@ -511,18 +512,13 @@ func declaredDefaultModel(rawCaps []byte) string {
 	return ""
 }
 
-func (s *Service) publishMachineWake(ctx context.Context, machineID int64, eventType string, payload map[string]any) {
+func (s *Service) publishMachineWake(ctx context.Context, machineID int64, live domain.LiveEvent) {
 	if s.bus == nil || machineID <= 0 {
 		return
 	}
-	raw, err := json.Marshal(payload)
+	ev, err := ports.NewEvent(live, "", s.clock.Now().UTC())
 	if err != nil {
 		return
-	}
-	ev := ports.Event{
-		Type:       eventType,
-		Payload:    raw,
-		OccurredAt: s.clock.Now().UTC(),
 	}
 	_ = s.bus.Publish(ctx, ActionChannel(machineID), ev)
 	_ = s.bus.Publish(ctx, ConnectorChannel(machineID), ev)

@@ -220,7 +220,7 @@ func (h *Handler) handleUIStartReconnect(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if machineID != nil && h.deps.PublishReconnectWake != nil {
-		h.deps.PublishReconnectWake(r.Context(), *machineID, "reconnect.requested", res.ID, res.Step, res.Tool)
+		h.deps.PublishReconnectWake(r.Context(), *machineID, domain.LiveReconnectRequested{ID: res.ID, Step: res.Step, Tool: res.Tool})
 	}
 	expStr := res.ExpiresAt.Format(time.RFC3339Nano)
 	httpx.WriteJSON(w, http.StatusOK, reconnectStartedJSON{

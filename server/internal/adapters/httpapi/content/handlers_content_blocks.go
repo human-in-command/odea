@@ -78,15 +78,16 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Type       string            `json:"type"`
-		Content    string            `json:"content"`
-		Attachment *int64            `json:"attachment"`
-		Caption    string            `json:"caption"`
-		Choices    []json.RawMessage `json:"choices"`
-		Beside     bool              `json:"beside"`
-		Panel      *int64            `json:"panel"` // the block that opens the panel this one joins
-		After      *int64            `json:"after"`
-		Confirm    bool              `json:"confirm"`
+		Type        string            `json:"type"`
+		Content     string            `json:"content"`
+		Attachment  *int64            `json:"attachment"`
+		Caption     string            `json:"caption"`
+		Choices     []json.RawMessage `json:"choices"`
+		Recommended *int              `json:"recommended"`
+		Beside      bool              `json:"beside"`
+		Panel       *int64            `json:"panel"` // the block that opens the panel this one joins
+		After       *int64            `json:"after"`
+		Confirm     bool              `json:"confirm"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -103,6 +104,7 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 		AttachmentID: body.Attachment,
 		Caption:      body.Caption,
 		Choices:      choices,
+		Recommended:  body.Recommended,
 		Beside:       body.Beside,
 		Panel:        body.Panel,
 		After:        body.After,
@@ -114,6 +116,11 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 	}
 	blocks := []BlockResponse{BlockToJSON(blk)}
 	h.EnrichBlocksWithPreviousVerdicts(r.Context(), blocks)
+	warnings, err := h.deckWarnings(r.Context(), actor, threadID, blk.DeckID)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	httpx.WriteJSON(w, http.StatusCreated, blockCreatedResponse{
 		ID:         blk.ID,
 		DocumentID: blk.DeckID,
@@ -122,6 +129,7 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 		Round:      blk.Round,
 		Version:    blk.Version,
 		Block:      blocks[0],
+		Warnings:   warnings,
 	})
 }
 
@@ -177,4 +185,13 @@ func (h *Handler) loadBlockJSON(ctx context.Context, actor domain.Actor, threadI
 	blocks := []BlockResponse{BlockToJSON(b)}
 	h.EnrichBlocksWithPreviousVerdicts(ctx, blocks)
 	return blocks[0], nil
+}
+
+// deckWarnings lists what the deck, as it now reads, still lacks.
+func (h *Handler) deckWarnings(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]domain.DeckWarning, error) {
+	deck, err := h.deps.Content.GetDeck(ctx, actor, threadID, deckID, false)
+	if err != nil {
+		return nil, err
+	}
+	return domain.DeckWarnings(deck), nil
 }

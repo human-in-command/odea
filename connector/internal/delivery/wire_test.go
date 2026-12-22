@@ -12,25 +12,11 @@ import (
 	"odea/connector/internal/v3fake"
 )
 
-// wireItem: a mailbox item written in the old dialect, as the server serves it.
+// wireItem: a mailbox item, held against the server's type.
 func wireItem(raw json.RawMessage) json.RawMessage {
-	var m any
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	if err := dec.Decode(&m); err != nil {
-		panic(err)
-	}
-	page := v3fake.Fixture("POST /api/v3/connector/wait",
-		map[string]any{"sessions": []any{map[string]any{"items": []any{m}}}})
-	pageMap, _ := page.(map[string]any)
-	sessions, _ := pageMap["sessions"].([]any)
-	session, _ := sessions[0].(map[string]any)
-	items, _ := session["items"].([]any)
-	b, err := encodeJSON(items[0])
-	if err != nil {
-		panic(err)
-	}
-	return b
+	v3fake.Reply(nil, "POST /api/v3/connector/wait",
+		map[string]any{"sessions": []any{map[string]any{"session_id": 1, "items": []any{raw}}}})
+	return raw
 }
 
 func toFakeBody(body any) any {

@@ -134,13 +134,15 @@ func (s *Service) postTurnCutLines(ctx context.Context, c creditBlockedSession, 
 		if !inserted {
 			continue
 		}
-		payload := map[string]any{"thread_id": tid, "message_id": msgID, "session_id": c.sess.SessionID, "provider": c.provider}
-		evType := "credit.exhausted"
-		if event == "wake" {
-			evType = "message.created"
-			payload["event"] = "wake"
+		var live domain.LiveEvent = domain.LiveCreditExhausted{
+			ThreadID: tid, MessageID: msgID, SessionID: c.sess.SessionID, Provider: c.provider,
 		}
-		events = append(events, pendingThreadEvent{ThreadID: tid, EventType: evType, Payload: payload})
+		if event == "wake" {
+			live = domain.LiveMessagePosted{
+				ThreadID: tid, MessageID: msgID, SessionID: c.sess.SessionID, Provider: c.provider, Event: "wake",
+			}
+		}
+		events = append(events, pendingThreadEvent{ThreadID: tid, Event: live})
 	}
 	return events
 }
@@ -235,11 +237,10 @@ func (s *Service) endDuplicateRelaunchSession(ctx context.Context, c creditBlock
 	}
 	return &pendingMachineEvent{
 		MachineID: sess.MachineID,
-		EventType: "action.created",
-		Payload: map[string]any{
-			"action_id":  act.ID,
-			"machine_id": sess.MachineID,
-			"type":       act.Type,
+		Event: domain.LiveActionCreated{
+			ActionID:  act.ID,
+			MachineID: sess.MachineID,
+			Type:      act.Type,
 		},
 	}, nil
 }

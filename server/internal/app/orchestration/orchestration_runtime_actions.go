@@ -31,10 +31,10 @@ func (s *Service) TerminateLaunchAction(ctx context.Context, actor domain.Actor,
 		return domain.Action{}, nil, err
 	}
 	if machineID > 0 {
-		s.publishMachineWake(ctx, machineID, "action.requested", map[string]any{
-			"action_id":        created.ID,
-			"type":             created.Type,
-			"launch_action_id": act.ID,
+		s.publishMachineWake(ctx, machineID, domain.LiveActionRequested{
+			ActionID:       created.ID,
+			LaunchActionID: act.ID,
+			Type:           created.Type,
 		})
 	}
 	return created, nil, nil
@@ -363,11 +363,11 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 	if err != nil {
 		return domain.Action{}, err
 	}
-	s.publishMachineWake(ctx, sess.MachineID, "action.requested", map[string]any{
-		"action_id":  created.ID,
-		"type":       created.Type,
-		"session_id": sess.ID,
-		"reasoning":  level,
+	s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
+		ActionID:  created.ID,
+		Reasoning: &level,
+		SessionID: sess.ID,
+		Type:      created.Type,
 	})
 	return created, nil
 }

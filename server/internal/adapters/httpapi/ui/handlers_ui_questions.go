@@ -103,7 +103,7 @@ func (h *Handler) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	h.PublishUIEvent(r.Context(), "message.created", res.ThreadID, messageCreatedEventJSON{
+	h.PublishUIEvent(r.Context(), res.ThreadID, domain.LiveMessagePosted{
 		ThreadID:  res.ThreadID,
 		MessageID: res.ReplyMessageID,
 	})
@@ -157,7 +157,7 @@ func (h *Handler) handleUICloseQuestion(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	h.PublishUIEvent(r.Context(), "message.created", res.ThreadID, messageCreatedEventJSON{
+	h.PublishUIEvent(r.Context(), res.ThreadID, domain.LiveMessagePosted{
 		ThreadID:  res.ThreadID,
 		MessageID: res.SystemMessageID,
 	})
@@ -249,7 +249,7 @@ func (h *Handler) handleUIRemindQuestion(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	h.PublishUIEvent(r.Context(), "message.created", res.ThreadID, messageCreatedEventJSON{
+	h.PublishUIEvent(r.Context(), res.ThreadID, domain.LiveMessagePosted{
 		ThreadID:  res.ThreadID,
 		MessageID: res.SystemMessageID,
 	})

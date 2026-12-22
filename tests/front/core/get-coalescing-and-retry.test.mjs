@@ -48,14 +48,14 @@ function serveurFaux(reponse) {
   };
 }
 
-/** Odea's call, plugged into the fake server; `attendreReprise` is a spy: the
+/** Odea's call, plugged into the fake server; `awaitResume` is a spy: the
  *  resume banner must not light up here. */
 function lecteur(serveur, reprise) {
   return N.createReader({
     fetch: serveur.fetch,
-    indisponible: R.unavailable,
-    echecGeste: R.actionFailure,
-    attendreReprise: reprise || (() => Promise.resolve()),
+    unavailable: R.unavailable,
+    actionFailure: R.actionFailure,
+    awaitResume: reprise || (() => Promise.resolve()),
     ApiError,
   });
 }
@@ -107,15 +107,15 @@ test('coalescing key is path AND timeout: a GET without timeout does not merge i
   const call = lecteur(s);
   const [sans, avec] = await Promise.all([
     call('GET', '/api/ui/pour-toi'),
-    call('GET', '/api/ui/pour-toi', undefined, { delaiMs: 20000 }),
+    call('GET', '/api/ui/pour-toi', undefined, { delayMs: 20000 }),
   ]);
   assert.equal(s.appels.length, 2); // two reads, never delai_poll for the one without delay
   assert.deepEqual(sans, { v: 1 });
   assert.deepEqual(avec, { v: 1 });
   // same path, same delay: the merge does happen
   await Promise.all([
-    call('GET', '/api/ui/pour-toi', undefined, { delaiMs: 20000 }),
-    call('GET', '/api/ui/pour-toi', undefined, { delaiMs: 20000 }),
+    call('GET', '/api/ui/pour-toi', undefined, { delayMs: 20000 }),
+    call('GET', '/api/ui/pour-toi', undefined, { delayMs: 20000 }),
   ]);
   assert.equal(s.appels.length, 3);
 });
@@ -181,13 +181,13 @@ test('poll timeout exceeded: a missed tick, never a recovery banner', async () =
   let reprises = 0;
   const call = N.createReader({
     fetch: trouNoir,
-    indisponible: R.unavailable,
-    echecGeste: R.actionFailure,
-    attendreReprise: () => { reprises += 1; return Promise.resolve(); },
+    unavailable: R.unavailable,
+    actionFailure: R.actionFailure,
+    awaitResume: () => { reprises += 1; return Promise.resolve(); },
     ApiError,
   });
   await assert.rejects(
-    call('GET', '/api/ui/pour-toi', undefined, { delaiMs: 15 }),
+    call('GET', '/api/ui/pour-toi', undefined, { delayMs: 15 }),
     (e) => e instanceof ApiError && e.status === 0 && e.body.error === 'delai_poll');
   assert.equal(reprises, 0); // the banner stays reserved for 502/503 and the network
 });
@@ -196,14 +196,14 @@ test('two identical GETs and a timeout exceeded: one fetch, both missed, no reco
   let reprises = 0;
   const call = N.createReader({
     fetch: trouNoir,
-    indisponible: R.unavailable,
-    echecGeste: R.actionFailure,
-    attendreReprise: () => { reprises += 1; return Promise.resolve(); },
+    unavailable: R.unavailable,
+    actionFailure: R.actionFailure,
+    awaitResume: () => { reprises += 1; return Promise.resolve(); },
     ApiError,
   });
   const resultats = await Promise.allSettled([
-    call('GET', '/api/pulse', undefined, { delaiMs: 15 }),
-    call('GET', '/api/pulse', undefined, { delaiMs: 15 }),
+    call('GET', '/api/pulse', undefined, { delayMs: 15 }),
+    call('GET', '/api/pulse', undefined, { delayMs: 15 }),
   ]);
   assert.equal(resultats[0].status, 'rejected');
   assert.equal(resultats[1].status, 'rejected');
@@ -227,9 +227,9 @@ test('Odea unavailable (502): a read waits for recovery and replays (rule intact
   let reprises = 0;
   const call = N.createReader({
     fetch: s.fetch,
-    indisponible: R.unavailable,
-    echecGeste: R.actionFailure,
-    attendreReprise: () => { reprises += 1; coupure = false; return Promise.resolve(); },
+    unavailable: R.unavailable,
+    actionFailure: R.actionFailure,
+    awaitResume: () => { reprises += 1; coupure = false; return Promise.resolve(); },
     ApiError,
   });
   assert.deepEqual(await call('GET', '/api/threads/7'), { v: 1 });
@@ -251,14 +251,14 @@ test('caller AbortSignal cancels an in-flight GET without triggering recovery or
   const recorded = [];
   const call = N.createReader({
     fetch: trouNoir,
-    indisponible: R.unavailable,
-    echecGeste: R.actionFailure,
-    attendreReprise: () => { reprises += 1; return Promise.resolve(); },
-    noterAppel: (info) => recorded.push(info),
+    unavailable: R.unavailable,
+    actionFailure: R.actionFailure,
+    awaitResume: () => { reprises += 1; return Promise.resolve(); },
+    recordCall: (info) => recorded.push(info),
     ApiError,
   });
   const ac = new AbortController();
-  const pending = call('GET', '/api/v3/ui/usage?window=7d', undefined, { signal: ac.signal, delaiMs: 5000 });
+  const pending = call('GET', '/api/v3/ui/usage?window=7d', undefined, { signal: ac.signal, delayMs: 5000 });
   ac.abort();
   await assert.rejects(pending, (e) => N.isAbortError(e));
   assert.equal(reprises, 0, 'caller abort must never trigger recovery banner');
@@ -268,9 +268,9 @@ test('caller AbortSignal cancels an in-flight GET without triggering recovery or
   let fetchCount = 0;
   const callPre = N.createReader({
     fetch: () => { fetchCount += 1; return Promise.resolve(OK({})); },
-    indisponible: R.unavailable,
-    echecGeste: R.actionFailure,
-    attendreReprise: () => { reprises += 1; return Promise.resolve(); },
+    unavailable: R.unavailable,
+    actionFailure: R.actionFailure,
+    awaitResume: () => { reprises += 1; return Promise.resolve(); },
     ApiError,
   });
   await assert.rejects(

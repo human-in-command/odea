@@ -71,12 +71,11 @@ func (s *Service) postThreadZDRNotices(ctx context.Context, ownerUserID int64) (
 		}
 		if inserted {
 			events = append(events, pendingThreadEvent{
-				ThreadID:  n.ThreadID,
-				EventType: "message_created",
-				Payload: map[string]any{
-					"thread_id":  n.ThreadID,
-					"message_id": msgID,
-					"kind":       domain.MessageKindSystem,
+				ThreadID: n.ThreadID,
+				Event: domain.LiveMessageCreated{
+					ThreadID:  n.ThreadID,
+					MessageID: msgID,
+					Kind:      string(domain.MessageKindSystem),
 				},
 			})
 		}

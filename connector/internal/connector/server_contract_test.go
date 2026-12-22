@@ -1,8 +1,7 @@
 package connector
 
-// Every body the connector builds, held against the server's rules (v3fake):
-// a key or value of the old dialect fails. The responses are written in the
-// old dialect and served translated, so a key read under its old name shows.
+// What the connector sends and reads, on the routes the server lists: the
+// bodies it builds are held by the assertions of each test.
 
 import (
 	"encoding/json"
@@ -52,12 +51,8 @@ func toWirePlainJSON(t *testing.T, v any) any {
 
 func accepted(t *testing.T, method, path string, body any) any {
 	t.Helper()
-	e, err := v3fake.Back(method, path, toWirePyJSON(t, body))
-	if err != nil {
-		t.Errorf("%v", err)
-		return nil
-	}
-	return e.Body
+	v3fake.Route(t, method, path)
+	return toWirePyJSON(t, body)
 }
 
 func TestBuiltBodiesFollowServerContract(t *testing.T) {
@@ -68,8 +63,8 @@ func TestBuiltBodiesFollowServerContract(t *testing.T) {
 	item := &Item{SessionID: i(1), Tool: "claude-code", Version: "1", Present: p, Missing: a, Metrics: m}
 	back := pyjson.Obj(accepted(t, "PUT", "/api/v3/connector/sessions/metrics",
 		pyjson.O("sessions", []any{item.View()})))
-	sent := pyjson.Obj(pyjson.Obj(pyjson.List(back.Get("sessions"))[0]).Get("mesures"))
-	if sent.Get("etat") != "echec" || sent.Get("nature") != "cumul" {
+	sent := pyjson.Obj(pyjson.Obj(pyjson.List(back.Get("sessions"))[0]).Get("metrics"))
+	if sent.Get("state") != "failed" || sent.Get("nature") != "cumulative" {
 		t.Errorf("measurement values: %s", pyjson.Dumps(sent, -1))
 	}
 
@@ -129,7 +124,7 @@ func TestCallsFollowServerContract(t *testing.T) {
 			t.Fatalf("calls: %v", bodies)
 		}
 	}
-	if bodies[0]["etape"] != "echoue" || bodies[1]["fenetre"] != "semaine" {
+	if bodies[0]["step"] != "failed" || bodies[1]["window"] != "week" {
 		t.Errorf("translated back: %v", bodies)
 	}
 }
@@ -140,18 +135,14 @@ func TestPermissionFollowsServerContract(t *testing.T) {
 	p := &Permissions{
 		Identifier: func(int, bool) (int64, string, error) { return 3, "claude-code", nil },
 		Call: func(method, path string, body any, _ time.Duration) (any, error) {
-			e, err := v3fake.Back(method, path, toWirePlainJSON(t, body))
-			if err != nil {
-				t.Errorf("%v", err)
-				return nil, err
-			}
-			calls = append(calls, method+" "+e.Path)
+			calls = append(calls, method+" "+path)
 			if method == "PUT" {
-				declared, _ = e.Body.(map[string]any)
+				v3fake.Route(t, method, path)
+				declared, _ = toWirePlainJSON(t, body).(map[string]any)
 				return nil, nil
 			}
-			return e.Response(map[string]any{"etat": "autorisee", "decision": "autoriser", "motif": "m",
-				"entree_sha256": "h"}), nil
+			return v3fake.Reply(t, method+" "+path, map[string]any{"state": "allowed", "decision": "allow",
+				"reason": "m", "input_sha256": "h"}), nil
 		},
 	}
 	shim, other := net.Pipe()
@@ -167,11 +158,11 @@ func TestPermissionFollowsServerContract(t *testing.T) {
 		`"decision": "allow", "reason": "m", "input_sha256": "h", "state": "allowed"`) {
 		t.Errorf("local reply: %s", got)
 	}
-	if declared["type"] != "outil" || declared["outil"] != "Bash" {
+	if declared["type"] != "tool" || declared["tool"] != "Bash" {
 		t.Errorf("declared: %v", declared)
 	}
 	if got := strings.Join(calls, " | "); !strings.HasPrefix(got,
-		"PUT /v2/poste/permissions | GET /v2/poste/permissions/d1/reponse?attendre=") {
+		"PUT /api/v3/connector/permissions | GET /api/v3/connector/permissions/d1/answer?wait=") {
 		t.Errorf("calls: %s", got)
 	}
 }

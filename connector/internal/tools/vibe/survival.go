@@ -42,7 +42,7 @@ func (a *Agent) reconcileTurn(c *conversation) { turnspine.ReconcileTurn(a, c) }
 
 func (a *Agent) concludeTurn(c *conversation) { turnspine.ConcludeTurn(a, c) }
 
-func (a *Agent) launchProcess(argv []string, folder string, env []string, unit string) (currentTurn, bool, error) {
+func (a *Agent) launchProcess(argv []string, folder string, env []string, unit string) (currentTurn, string, error) {
 	return turnspine.LaunchProcess(a, argv, folder, env, unit)
 }
 
@@ -65,8 +65,8 @@ func (a *Agent) exportDirFor(unit string) string {
 	return filepath.Join(d, state.Safe(unit)+".dir")
 }
 
-func (a *Agent) memorize(c *conversation, t currentTurn, detached, first bool, messages []string, outputDir string, startedAt time.Time) {
-	turnspine.Memorize(a, c, t, detached, first, messages, outputDir, "", startedAt)
+func (a *Agent) memorize(c *conversation, t currentTurn, scope string, first bool, messages []string, outputDir string, startedAt time.Time) {
+	turnspine.Memorize(a, c, t, scope, first, messages, outputDir, "", startedAt)
 }
 
 func (a *Agent) eraseTurn(c *conversation, t currentTurn) { turnspine.EraseTurn(a, c, t) }

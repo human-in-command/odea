@@ -407,6 +407,39 @@ func (rt *Router) routes() { rt.mux.HandleFunc("GET /api/v3/x", rt.handle) }
 	}
 }
 
+// No route writes a live event: the catalog of the domain is declared anyway.
+func TestGenerateDeclaresTheLiveEventCatalog(t *testing.T) {
+	fset := token.NewFileSet()
+	domainFile, err := parser.ParseFile(fset, "domain.go", "package domain\n"+
+		"type Deleted struct{ ID int64 `json:\"id\"` }\n"+
+		"type LiveEvents struct{ Deleted Deleted `json:\"thing.deleted\"` }\n", parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	domainPkg, err := Check("odea/fixture/domain", fset, []*ast.File{domainFile}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apiFile, err := parser.ParseFile(fset, "api.go", "package api\nimport \"odea/fixture/domain\"\nvar _ domain.Deleted\n", parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	imp := &fakeImporter{fset: fset, done: map[string]*types.Package{"odea/fixture/domain": domainPkg.Types}}
+	apiPkg, err := Check("odea/fixture/api", fset, []*ast.File{apiFile}, imp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	apiPkg.deps = map[string]*Package{"odea/fixture/domain": domainPkg}
+
+	out, err := Generate(apiPkg, "/api/v3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "\"thing.deleted\": DomainDeleted;") && !strings.Contains(out, "'thing.deleted': DomainDeleted;") {
+		t.Fatalf("live event catalog not declared:\n%s", out)
+	}
+}
+
 func TestRoutesAndGenerateAcrossChildHTTPSubpackages(t *testing.T) {
 	httpxFset := token.NewFileSet()
 	httpxSrc := `package httpx
