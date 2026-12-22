@@ -93,6 +93,10 @@ func (r *pr2aStubUsageRepo) GetSessionMinuteDetail(context.Context, int64, int64
 	return r.minuteDetail, nil
 }
 
+func (r *pr2aStubUsageRepo) ListOwnerLaunchChains(context.Context, int64, []int64) (sessionports.LaunchChains, error) {
+	return sessionports.LaunchChains{}, nil
+}
+
 func (r *pr2aStubUsageRepo) ListSessionLineage(context.Context, int64, []int64) (sessionports.SessionLineageData, error) {
 	r.lineageCalls++
 	return r.lineage, nil

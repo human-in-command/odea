@@ -264,7 +264,7 @@ func TestUISessionRepoResolutionPG17(t *testing.T) {
 		excerpts, _ := th["excerpts"].([]any)
 		for _, er := range excerpts {
 			e := er.(map[string]any)
-			code, _ := e["auteur_session_code"].(string)
+			code, _ := e["author_session_code"].(string)
 			repo, _ := e["author_repo"].(string)
 			if code != "" {
 				gotExcerpt[code] = repo

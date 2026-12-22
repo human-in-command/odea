@@ -264,10 +264,9 @@ func BuildMachineGlobalMCPView(
 	for name := range fileSet {
 		visible[name] = true
 	}
-	for name, st := range choices {
-		if st == "confirmed" {
-			visible[name] = true
-		}
+	// Every decision stays listed, even for a vanished server, so it can be removed.
+	for name := range choices {
+		visible[name] = true
 	}
 
 	names := sortedSetKeys(visible)

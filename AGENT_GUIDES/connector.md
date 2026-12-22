@@ -7,7 +7,7 @@ Conventions for `connector/`: one Go binary, `odea`, that is both the command ag
 | Path | What it holds |
 |---|---|
 | `cmd/odea/` | Entry point of the command and of the service |
-| `grammaire.json` | Every command, its arguments and their limits; `odea help` is written from it |
+| `grammar/` | Every command, its arguments and their limits, one JSON file per family (`read`, `write`, `requests`, `threads`, `documents`, `my-session`, `others`, `machines`, `help`) and `shared.json` for what every command uses; `odea help` is written from it |
 | `internal/operations/` | What each command does |
 | `internal/connector/` | The service: declaring sessions, running actions, activity, usage |
 | `internal/contract/` | The interfaces a tool implements, and the states they exchange |
@@ -21,7 +21,7 @@ Conventions for `connector/`: one Go binary, `odea`, that is both the command ag
 - **Code for one system goes in its own file** with a build tag (`_unix.go`, `_windows.go`), and all three systems are vetted by CI.
 - **Clock and files are injected**, so that a helper is tested without waiting or touching the machine.
 - **Declare only what is confirmed**: a session is active when the tool really runs, never because it was asked to ([axiom 7](axioms.md#the-architecture)).
-- **A command is declared in `grammaire.json`** before it is coded. The welcome sheet has its own short list of main commands, `WelcomeMainCommands` in `server/internal/domain/welcome_sheet.go`: update it too when one of them changes.
+- **A command is declared in its family file under `grammar/`** before it is coded; a new file goes in the order list of `grammar/grammar.go`, and a command declared twice fails the load. The welcome sheet has its own short list of main commands, `WelcomeMainCommands` in `server/internal/domain/welcome_sheet.go`: update it too when one of them changes.
 - **Self-update never breaks**: manifest address and fields, signature format and trial command stay compatible, because a machine switched off for months has no other way back ([ADR 0001](../docs/adr/0001-pre-1-0-no-compat-aliases.md)).
 - **A code shared with the server lives in `shared/`**, never copied on both sides.
 - **Per-machine Claude stored-login quota setting**: `"claude_stored_login_quota"` in `~/.odea/config.json` defaults to `true` (unchanged). Setting it to `false` disables all Anthropic API calls using `~/.claude/.credentials.json` (both quota and model list); Odea then reads Claude quota from Claude Code's `statusLine` `rate_limits` (`odea shim claude statusline`) and uses the static/configured model list.

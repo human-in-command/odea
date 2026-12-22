@@ -8,6 +8,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	messagingapp "odea/server/internal/app/messaging"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // messageExtra is what a message carries beyond the page read: evidence,
@@ -30,6 +31,10 @@ type messageExtra struct {
 	eventData        json.RawMessage
 	eventDataRaw     []byte
 	display          *string
+
+	confidences []int
+	stakes      apiv3.CardStakes
+	automatic   bool
 }
 
 // messagesPageData is everything loaded around a page of messages that the

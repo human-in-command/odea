@@ -160,7 +160,7 @@ From the repository root:
 docker build -f server/Dockerfile -t odea-server:local .
 ```
 
-The image uses a two-stage build (`golang:1.27-alpine` static `CGO_ENABLED=0` binary copied into a minimal non-root `alpine:3.21` runtime exposing `:8080` with a `/healthz` healthcheck).
+The image uses a two-stage build (`golang:1.27.5-alpine` static `CGO_ENABLED=0` binary copied into a minimal non-root `alpine:3.21` runtime exposing `:8080` with a `/healthz` healthcheck).
 
 ### Solo Stack (PostgreSQL 17 + MinIO + 1x `odea-server`)
 

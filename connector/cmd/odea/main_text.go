@@ -28,7 +28,7 @@ func textWait(required bool) time.Duration {
 // textFileOption reads the text from a file instead, the safe way with
 // PowerShell 5.1; the option is not sent to the connector.
 func readText(g *grammar.Grammar, cmd *grammar.Command, entry *os.File, args grammar.Args) (*string, error) {
-	required := cmd.Text == "requis"
+	required := cmd.Text == grammar.TextRequired
 	reason := fmt.Sprintf("%s expected on standard input (odea %s … <<'EOF' … EOF)", cmd.NameText, cmd.Name)
 	if flag := textFileFlag(cmd); flag != "" {
 		reason += " or in " + flag + " <path>"

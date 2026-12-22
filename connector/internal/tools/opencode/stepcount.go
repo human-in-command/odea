@@ -12,36 +12,12 @@ package opencode
 // reads only what lies beyond that offset, so no step is ever counted twice.
 
 import (
-	"io"
-	"os"
-	"strings"
-
 	"odea/connector/internal/tools/turnspine"
+	"strings"
 )
 
-// counted: how far the steps of one turn are in the conversation's total.
-type counted struct {
-	Key    string `json:"key"`    // the turn: its output file and start
-	Offset int64  `json:"offset"` // bytes of the output already read (whole lines)
-	Steps  int    `json:"steps"`  // steps already added to the total
-	Done   bool   `json:"done,omitempty"`
-}
-
-// turnKey (pure): what names a turn across restarts.
-func turnKey(ev *persistedTurn) string {
-	if ev == nil || ev.Output == "" {
-		return ""
-	}
-	return ev.Output + "|" + ev.StartedAt
-}
-
-// wholeLines (pure): the part of a chunk made of complete lines.
-func wholeLines(chunk string) string {
-	if i := strings.LastIndexByte(chunk, '\n'); i >= 0 {
-		return chunk[:i+1]
-	}
-	return ""
-}
+// counted: the turn's count state, shared with the other adapters (turnspine/count.go).
+type counted = turnspine.Counted
 
 // addSteps (pure): the usage of steps added to the total; the context follows
 // the last step. Turns are counted once, at the end of the turn.
@@ -80,7 +56,7 @@ func advance(st *counted, key, output string, final bool) (*counted, Result) {
 // advanceTail (pure): the bytes written after the state's offset, counted.
 func advanceTail(st *counted, tail string, final bool) (*counted, Result) {
 	if !final {
-		tail = wholeLines(tail)
+		tail = turnspine.WholeLines(tail)
 	}
 	r := ParseOutput(tail)
 	n := *st
@@ -89,36 +65,11 @@ func advanceTail(st *counted, tail string, final bool) (*counted, Result) {
 	return &n, r
 }
 
-// readTail: a turn's output file from an offset (bounded), with the size the
-// file had; a file shorter than the offset says the turn was restarted.
-func readTail(path string, offset int64) (string, int64, bool) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", 0, false
-	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil {
-		return "", 0, false
-	}
-	if offset > info.Size() {
-		offset = 0
-	}
-	if _, err := f.Seek(offset, io.SeekStart); err != nil {
-		return "", 0, false
-	}
-	b, err := io.ReadAll(io.LimitReader(f, 64<<20))
-	if err != nil {
-		return "", 0, false
-	}
-	return string(b), info.Size(), true
-}
-
 // noteSettling: the Settling hook of the base — the key of the persisted turn a
 // readopted fold is about to count, kept until that fold uses it.
 func (a *Agent) noteSettling(c *conversation, ev *persistedTurn) {
 	a.Mu.Lock()
-	c.settling = turnKey(ev)
+	c.settling = turnspine.TurnKey(ev)
 	c.settlingSteered, c.settlingErrs = turnspine.Hands{}, ""
 	if ev != nil {
 		c.settlingErrs = ev.Errors
@@ -131,7 +82,7 @@ func (a *Agent) noteSettling(c *conversation, ev *persistedTurn) {
 // restart): the state names this turn, so that the end of a turn finds its own
 // state and never one of another turn.
 func (a *Agent) openCount(c *conversation, ev *persistedTurn) {
-	key := turnKey(ev)
+	key := turnspine.TurnKey(ev)
 	if c == nil || key == "" {
 		return
 	}
@@ -149,7 +100,7 @@ func (a *Agent) openCount(c *conversation, ev *persistedTurn) {
 // countProgress: adds to the conversation the steps the turn's output has
 // written since the last look. Called by the turn's watcher at each poll.
 func (a *Agent) countProgress(c *conversation, ev *persistedTurn) {
-	key := turnKey(ev)
+	key := turnspine.TurnKey(ev)
 	if c == nil || key == "" {
 		return
 	}
@@ -160,7 +111,7 @@ func (a *Agent) countProgress(c *conversation, ev *persistedTurn) {
 	if st.Done {
 		return
 	}
-	tail, size, ok := readTail(ev.Output, st.Offset)
+	tail, size, ok := turnspine.ReadTail(ev.Output, st.Offset)
 	if !ok {
 		return
 	}
@@ -217,7 +168,7 @@ func settleRead(st *counted, key, output string) (*counted, Result) {
 	if base == nil || base.Key != key {
 		base = &counted{Key: key}
 	}
-	if tail, size, ok := readTail(turnOutput(key), base.Offset); ok {
+	if tail, size, ok := turnspine.ReadTail(turnOutput(key), base.Offset); ok {
 		if base.Offset > size { // the output was replaced: counted from its start
 			base = &counted{Key: key}
 		}

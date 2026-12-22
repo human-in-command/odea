@@ -329,6 +329,9 @@
 .ml-sub-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .ml-sub-right { display: flex; align-items: center; gap: 8px; flex: none; }
 .ml-sub-row .mb-msg, .ml-sub-row .mcp-line { grid-column: 1 / -1; padding: 0; }
+.mcp-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.mcp-ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mcp-ask p { margin: 0; color: var(--text-strong); }
 #view-postes .ml-sub-search { margin-bottom: 8px; max-width: 300px; }
 .ml-chip-state { font: 500 11.5px var(--mono); color: var(--muted); }
 .ml-chip-state.detected { color: var(--text-strong); }

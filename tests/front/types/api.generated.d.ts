@@ -2795,6 +2795,7 @@ export interface Apiv3RepositoryEndCheckResponse {
 export interface Apiv3RequestAnswer {
   answered_at: string;
   answered_by: Apiv3RequestIdentity | null;
+  automatic?: boolean;
   body: string;
   options: number[] | null;
 }
@@ -2803,6 +2804,7 @@ export interface Apiv3RequestAnswer {
 export interface Apiv3RequestDetailResponse {
   answer: Apiv3RequestAnswer | null;
   author: Apiv3RequestIdentity | null;
+  confidences?: number[];
   content: string;
   created_at: string;
   id: number;
@@ -2810,6 +2812,7 @@ export interface Apiv3RequestDetailResponse {
   recommended: number | null;
   removal: Apiv3RequestRemoval | null;
   request: Apiv3RequestStatuses;
+  stakes?: Apiv3CardStakes;
   summary: string | null;
   text: string;
   thread: Apiv3RequestThread;
@@ -3296,6 +3299,7 @@ export type Apiv3ThreadClosedReason = 'cold' | 'no_agent' | 'operator' | 'volunt
 /** Go: odea/shared/apiv3.ThreadDecision */
 export interface Apiv3ThreadDecision {
   author: string | null;
+  automatic?: boolean;
   created_at: string;
   id: number;
   kind: Apiv3DecisionKind;
@@ -3786,6 +3790,39 @@ export type Apiv3UsageMetric = 'cache_read' | 'cache_write' | 'calls' | 'input' 
 
 /** Go: odea/shared/apiv3.UsageMinuteEventKind */
 export type Apiv3UsageMinuteEventKind = 'cache_loss' | 'cold_reload' | 'handoff_failed' | 'handoff_out' | 'hibernate' | 'wake';
+
+/** Go: odea/shared/apiv3.UsageModelRow */
+export interface Apiv3UsageModelRow {
+  level: Apiv3CognitiveLevel | null;
+  model: string;
+  billing_tier: Apiv3BillingTier;
+  tool_account_id: number | null;
+  account_label: string | null;
+  provider: string;
+  window: string | null;
+  scope: string | null;
+  launches: number;
+  enough: boolean;
+  median_share_pct: number | null;
+  median_margin_pct: number | null;
+  measure_count: number | null;
+  median_requests: number | null;
+  median_duration_s: number | null;
+  average_handoffs: number | null;
+  ran_out: number;
+  incidents: number;
+}
+
+/** Go: odea/shared/apiv3.UsageModelsResponse */
+export interface Apiv3UsageModelsResponse {
+  since: string;
+  until: string;
+  min_launches: number;
+  paid: Apiv3UsageModelRow[] | null;
+  unshared: Apiv3UsageModelRow[] | null;
+  unknown_share: number;
+  mixed_plans: number;
+}
 
 /** Go: odea/shared/apiv3.UsagePaidQuotaEstimate */
 export interface Apiv3UsagePaidQuotaEstimate {
@@ -6698,6 +6735,7 @@ export interface MachinesMachineRecordJSON {
 export interface MessagingMessageItemResponse {
   attachment?: Apiv3MessageAttachment;
   author: Apiv3AgentIdentity | null;
+  automatic?: boolean;
   carrier: boolean;
   confidences?: number[];
   content: string;
@@ -8285,8 +8323,8 @@ export interface UiForYouExcerpt {
   author: string;
   author_repo: string;
   author_type: string;
-  auteur_session_code: string | null;
-  auteur_session_role: string | null;
+  author_session_code: string | null;
+  author_session_role: string | null;
   created_at: string;
   excerpt: string;
   external?: boolean;
@@ -9904,9 +9942,9 @@ export interface UiTelemetryEmptyObject {}
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryFrontServer */
 export interface UiTelemetryFrontServer {
-  par_genre_vue: UiTelemetryKindViewCount[] | null;
+  by_kind_view: UiTelemetryKindViewCount[] | null;
   recents: (Record<string, Untyped> | null)[] | null;
-  total_evenements: number;
+  total_events: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryKindViewCount */
@@ -9930,11 +9968,11 @@ export interface UiTelemetryRouteStat {
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetrySnapshot */
 export interface UiTelemetrySnapshot {
   back: UiTelemetryBack;
-  front_serveur: UiTelemetryFrontServer;
+  front_server: UiTelemetryFrontServer;
   journal?: string;
   server_time: string;
-  seuils?: UiTelemetryEmptyObject;
-  systeme?: UiTelemetryEmptyObject;
+  system?: UiTelemetryEmptyObject;
+  thresholds?: UiTelemetryEmptyObject;
   uptime_s: number;
 }
 
@@ -10236,6 +10274,7 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/wakeups': Apiv3ListWakeupsResponse;
   'GET /api/v3/ui/tool-accounts': OrchestrationListUIToolAccountsResponseJSON;
   'GET /api/v3/ui/usage': SessionUiUsageResponse;
+  'GET /api/v3/ui/usage/models': Apiv3UsageModelsResponse;
   'GET /api/v3/ui/version': UiVersionResponse;
   'GET /api/v3/usage': Apiv3UsageResponse;
   'GET /api/v3/usage/sessions/{id}/minutes': Apiv3UsageSessionMinutesResponse;

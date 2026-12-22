@@ -2254,6 +2254,12 @@ paths:
         - gateway
       security:
         - GatewayToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatewayAskIn'
       responses:
         '201':
           description: Successful response
@@ -16716,6 +16722,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/usage/models:
+    get:
+      operationId: get_ui_usage_models
+      summary: ""
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3UsageModelsResponse'
+        '4XX':
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/version:
     get:
       operationId: get_ui_version
@@ -17541,18 +17569,30 @@ components:
       properties:
         name:
           type: string
-          maxLength: 80
-          minLength: 1
+          maxLength: 40
+          minLength: 2
           title: Name
         duration_h:
           anyOf:
             - type: integer
+              maximum: 8760
             - type: 'null'
           title: Duration H
+          description: Lifetime in hours. Omitted, null, 0 or less gives the default.
+          default: 24
         history:
           type: boolean
           title: History
-          default: false
+          default: true
+        permissions:
+          type: string
+          enum:
+            - read_write
+            - read_only
+            - write_only
+            - read_ask
+          title: Permissions
+          default: read_write
       additionalProperties: false
       type: object
       required:
@@ -18824,18 +18864,49 @@ components:
       required:
         - reason
       title: MessageEraseBody
+    GatewayAskIn:
+      properties:
+        content:
+          type: string
+          maxLength: 32000
+          minLength: 1
+          title: Content
+        summary:
+          type: string
+          maxLength: 200
+          title: Summary
+        options:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+            minLength: 1
+          maxItems: 6
+          title: Options
+        recommended:
+          anyOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+          title: Recommended
+          description: Zero-based index in options, which it requires.
+      additionalProperties: false
+      type: object
+      required:
+        - content
+      title: GatewayAskIn
     MessageIn:
       properties:
         content:
           type: string
-          maxLength: 40000
+          maxLength: 32000
           minLength: 1
           title: Content
-        answer_to:
+        reply_to:
           anyOf:
             - type: integer
             - type: 'null'
-          title: Answer To
+          title: Reply To
       additionalProperties: false
       type: object
       required:
@@ -28843,6 +28914,8 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3RequestIdentity'
             - type: 'null'
+        automatic:
+          type: boolean
         body:
           type: string
         options:
@@ -28876,6 +28949,10 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3RequestIdentity'
             - type: 'null'
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -28898,6 +28975,16 @@ components:
             - type: 'null'
         request:
           $ref: '#/components/schemas/Apiv3RequestStatuses'
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type:
             - string
@@ -30240,6 +30327,8 @@ components:
           type:
             - string
             - 'null'
+        automatic:
+          type: boolean
         created_at:
           type: string
         id:
@@ -31711,6 +31800,130 @@ components:
             - 'null'
         total_input_partial:
           type: boolean
+    Apiv3UsageModelRow:
+      type: object
+      required:
+        - account_label
+        - average_handoffs
+        - billing_tier
+        - enough
+        - incidents
+        - launches
+        - level
+        - measure_count
+        - median_duration_s
+        - median_margin_pct
+        - median_requests
+        - median_share_pct
+        - model
+        - provider
+        - ran_out
+        - scope
+        - tool_account_id
+        - window
+      properties:
+        account_label:
+          type:
+            - string
+            - 'null'
+        average_handoffs:
+          type:
+            - number
+            - 'null'
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        enough:
+          type: boolean
+        incidents:
+          type: integer
+        launches:
+          type: integer
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+            - null
+        measure_count:
+          type:
+            - integer
+            - 'null'
+        median_duration_s:
+          type:
+            - number
+            - 'null'
+        median_margin_pct:
+          type:
+            - number
+            - 'null'
+        median_requests:
+          type:
+            - number
+            - 'null'
+        median_share_pct:
+          type:
+            - number
+            - 'null'
+        model:
+          type: string
+        provider:
+          type: string
+        ran_out:
+          type: integer
+        scope:
+          type:
+            - string
+            - 'null'
+        tool_account_id:
+          type:
+            - integer
+            - 'null'
+        window:
+          type:
+            - string
+            - 'null'
+    Apiv3UsageModelsResponse:
+      type: object
+      required:
+        - min_launches
+        - mixed_plans
+        - paid
+        - since
+        - unknown_share
+        - unshared
+        - until
+      properties:
+        min_launches:
+          type: integer
+        mixed_plans:
+          type: integer
+        paid:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageModelRow'
+        since:
+          type: string
+        unknown_share:
+          type: integer
+        unshared:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageModelRow'
+        until:
+          type: string
     Apiv3UsagePaidQuotaEstimate:
       type: object
       required:
@@ -37467,6 +37680,8 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3AgentIdentity'
             - type: 'null'
+        automatic:
+          type: boolean
         carrier:
           type: boolean
         confidences:
@@ -42809,26 +43024,26 @@ components:
       description: forYouExcerpt is one of the latest messages of a thread card. A foreign author shows under a public name, without session code nor repository.
       type: object
       required:
-        - auteur_session_code
-        - auteur_session_role
         - author
         - author_repo
+        - author_session_code
+        - author_session_role
         - author_type
         - created_at
         - excerpt
       properties:
-        auteur_session_code:
-          type:
-            - string
-            - 'null'
-        auteur_session_role:
-          type:
-            - string
-            - 'null'
         author:
           type: string
         author_repo:
           type: string
+        author_session_code:
+          type:
+            - string
+            - 'null'
+        author_session_role:
+          type:
+            - string
+            - 'null'
         author_type:
           type: string
         created_at:
@@ -47464,14 +47679,14 @@ components:
       description: uiTelemetryEmptyObject encodes as {}.
       type: object
     UiTelemetryFrontServer:
-      description: uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry. par_genre_vue and recents are always [] (never null); each entry in recents is free-form JSON by nature.
+      description: uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry. by_kind_view and recents are always [] (never null); each entry in recents is free-form JSON by nature.
       type: object
       required:
-        - par_genre_vue
+        - by_kind_view
         - recents
-        - total_evenements
+        - total_events
       properties:
-        par_genre_vue:
+        by_kind_view:
           type:
             - array
             - 'null'
@@ -47486,7 +47701,7 @@ components:
               - object
               - 'null'
             additionalProperties: {}
-        total_evenements:
+        total_events:
           type: integer
     UiTelemetryKindViewCount:
       description: uiTelemetryKindViewCount is one (kind, view) counter in GET /api/v3/ui/telemetry. All fields are always present.
@@ -47529,25 +47744,25 @@ components:
         route:
           type: string
     UiTelemetrySnapshot:
-      description: uiTelemetrySnapshot is GET /api/v3/ui/telemetry and POST /api/v3/ui/telemetry/reset. journal, seuils and systeme are absent when the collector is nil, and empty string / {} otherwise.
+      description: uiTelemetrySnapshot is GET /api/v3/ui/telemetry and POST /api/v3/ui/telemetry/reset. journal, thresholds and system are absent when the collector is nil, and empty string / {} otherwise.
       type: object
       required:
         - back
-        - front_serveur
+        - front_server
         - server_time
         - uptime_s
       properties:
         back:
           $ref: '#/components/schemas/UiTelemetryBack'
-        front_serveur:
+        front_server:
           $ref: '#/components/schemas/UiTelemetryFrontServer'
         journal:
           type: string
         server_time:
           type: string
-        seuils:
+        system:
           $ref: '#/components/schemas/UiTelemetryEmptyObject'
-        systeme:
+        thresholds:
           $ref: '#/components/schemas/UiTelemetryEmptyObject'
         uptime_s:
           type: number

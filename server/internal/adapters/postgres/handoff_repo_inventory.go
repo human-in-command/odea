@@ -70,6 +70,7 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 		loadInventoryAttachments(ctx, q, &inv, s.id)
 		applyInventoryGoalStaleness(ctx, q, &inv, s, now)
 		inv.OpenCards = loadThreadOpenHumanCards(ctx, q, s.id, s.readsFrom)
+		inv.CorrectedCards = loadThreadCorrectedCards(ctx, q, s.id, s.readsFrom)
 		out = append(out, inv)
 	}
 	return domain.SortHandoffThreads(out), nil

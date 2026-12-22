@@ -198,10 +198,17 @@ type SessionUsageRepository interface {
 	GetSessionMinuteDetail(ctx context.Context, ownerUserID, sessionID int64, from, to time.Time) (SessionMinuteDetail, error)
 }
 
+// LaunchChains are the handoff chains of a set of sessions (#836).
+type LaunchChains struct {
+	Sessions []domain.UsageChainSession
+	Edges    []domain.UsageChainEdge
+}
+
 // SessionLaunchUsageRepository resolves the launch actions and threads
 // behind usage sessions.
 type SessionLaunchUsageRepository interface {
 	ListSessionSpawnActions(ctx context.Context, sessionIDs []int64) ([]SessionSpawnActionRow, error)
+	ListOwnerLaunchChains(ctx context.Context, ownerUserID int64, sessionIDs []int64) (LaunchChains, error)
 	ListThreadSubjectsByIDs(ctx context.Context, threadIDs []int64) (map[int64]string, error)
 }
 
