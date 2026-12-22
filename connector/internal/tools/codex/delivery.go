@@ -25,6 +25,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/state"
+	"odea/connector/internal/tools/turnspine"
 )
 
 // watchPeriod: the fallback box is poured into the returned daemon at this
@@ -43,7 +44,9 @@ type codexDelivery struct {
 	lane       string
 	stop       chan struct{}
 	stoppedOne bool
-	held       string // the audit refusal already said, "": none
+	held       string    // the audit refusal holding the box, "": none
+	heldTimes  int       // how many times the hold was reported
+	heldUntil  time.Time // when it is reported again
 }
 
 // DeliverCondition: contract.Delivers.
@@ -159,25 +162,36 @@ func (l *codexDelivery) watchOver() {
 }
 
 // heldByAudit reports whether the global MCP audit refuses to pour the box.
-// The reason is said once, as long as it stays the same.
+// While it holds, the failure is reported again with the backoff of a held
+// batch, so that it reaches Odea's threshold; the journal says each reason
+// once. Lifting the hold reports nothing: only a turn that ran is a success.
 func (l *codexDelivery) heldByAudit() bool {
 	var reason string
 	if err := l.tool.checkGlobalMCP(); err != nil {
 		reason = err.Error()
 	}
+	now := l.tool.now()
 	l.mu.Lock()
-	said := l.held
+	newReason := reason != l.held
 	l.held = reason
+	if reason == "" {
+		l.heldTimes, l.heldUntil = 0, time.Time{}
+		l.mu.Unlock()
+		return false
+	}
+	report := !now.Before(l.heldUntil)
+	if report {
+		l.heldTimes++
+		l.heldUntil = now.Add(turnspine.RefusalWait(l.heldTimes))
+	}
 	l.mu.Unlock()
-	switch {
-	case reason == said:
-	case reason == "":
-		l.tool.TurnSucceeded(l.key)
-	default:
+	if newReason {
 		l.tool.say("conversation " + l.key + ": " + reason)
+	}
+	if report {
 		l.tool.TurnFailed(l.key, false, reason)
 	}
-	return reason != ""
+	return true
 }
 
 // depositLetterForced: puts a collected letter back into waiting (its id is

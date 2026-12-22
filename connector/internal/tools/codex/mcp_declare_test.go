@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"odea/connector/internal/contract"
 )
@@ -50,21 +51,34 @@ func TestRefusedGlobalMCPKeepsTheMessageForLater(t *testing.T) {
 	}
 }
 
-func TestHeldMailboxSaysWhyOnce(t *testing.T) {
+func TestHeldMailboxReportsWithBackoffAndNoFalseSuccess(t *testing.T) {
 	c := trialCodex(t, nil)
 	writeCodexConfig(t, c, "[mcp_servers.rogue]\ncommand='x'\n")
+	clock := time.Unix(1000, 0)
+	c.now = func() time.Time { return clock }
 	var said []contract.TurnResult
 	c.OnTurn(func(r contract.TurnResult) { said = append(said, r) })
 	c.WireAllowedGlobalMCPs([]string{})
 	l := &codexDelivery{tool: c, key: trialThread}
-	if !l.heldByAudit() || !l.heldByAudit() {
-		t.Fatal("the box must be held")
+	// Ten minutes of watch ticks: enough reports for Odea's threshold of three,
+	// far fewer than one per tick.
+	for range 300 {
+		if !l.heldByAudit() {
+			t.Fatal("the box must be held")
+		}
+		clock = clock.Add(watchPeriod)
 	}
-	if len(said) != 1 || !strings.Contains(said[0].Cause, "rogue") || said[0].GaveUp {
-		t.Fatalf("want the reason said once, got %+v", said)
+	if len(said) < 3 || len(said) > 6 {
+		t.Fatalf("reports = %d, want the backoff of a held batch", len(said))
 	}
+	for _, r := range said {
+		if !strings.Contains(r.Cause, "rogue") || r.First || r.GaveUp {
+			t.Fatalf("report = %+v", r)
+		}
+	}
+	reports := len(said)
 	c.WireAllowedGlobalMCPs([]string{"rogue"})
-	if l.heldByAudit() || len(said) != 2 || said[1].Cause != "" {
-		t.Fatalf("the lifted hold clears the failure, got %+v", said)
+	if l.heldByAudit() || len(said) != reports {
+		t.Fatalf("lifting the hold reports no success, got %+v", said[reports:])
 	}
 }
