@@ -246,6 +246,7 @@ export const TEXTS = {
     'usage.quota_share_session_no_margin': '~{share} pts',
     'usage.quota_share_free': '— (gratuit)',
     'usage.quota_share_local': '— (local)',
+    'usage.quota_gauge_delta': '+{n} pts jauge',
   },
   en: {
     'usage.title': 'Usage',
@@ -488,5 +489,6 @@ export const TEXTS = {
     'usage.quota_share_session_no_margin': '~{share} pts',
     'usage.quota_share_free': '— (free)',
     'usage.quota_share_local': '— (local)',
+    'usage.quota_gauge_delta': '+{n} pts gauge',
   },
 };

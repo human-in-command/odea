@@ -5,6 +5,7 @@
  * margins, and session quota attribution. DOM-free.
  */
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate} Apiv3UsagePaidQuotaEstimate */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3QuotaEstimateState} Apiv3QuotaEstimateState */
 
@@ -37,6 +38,19 @@ function formatOneDecimal(n, lang) {
 }
 
 /**
+ * Formats the 24 h gauge variation (rise) of a paid subscription.
+ * @param {number|null|undefined} deltaPct
+ * @param {'fr'|'en'} lang
+ * @returns {string}
+ */
+export function formatGaugeDelta(deltaPct, lang) {
+  const l = lang;
+  if (deltaPct == null || !Number.isFinite(deltaPct)) return '';
+  const n = formatOneDecimal(deltaPct, l);
+  return msg('usage.quota_gauge_delta', { n }, l);
+}
+
+/**
  * Formats an estimated quota share with its margin and measurement count.
  * Closed states:
  * - outside_quota (free/local): "outside quota" / "hors quota"
@@ -46,7 +60,7 @@ function formatOneDecimal(n, lang) {
  * - any other combination: "" (no number)
  * @param {Apiv3UsagePaidQuotaEstimate|null|undefined} est
  * @param {string|null|undefined} [lang]
- * @param {{ billingTier?: string }} [opts]
+ * @param {{ billingTier?: Apiv3BillingTier }} [opts]
  * @returns {string}
  */
 export function formatQuotaShareText(est, lang = undefined, opts = undefined) {
@@ -81,7 +95,7 @@ export function formatQuotaShareText(est, lang = undefined, opts = undefined) {
  * Classifies a subscription card's quota state into a closed set of states.
  * Priority: outside_quota -> exhausted -> idle -> no_reading -> no_margin -> measured -> unknown.
  * @param {Apiv3UsagePaidQuotaEstimate|null|undefined} est
- * @param {{ billingTier?: string, exhausted?: boolean, idle?: boolean }|null|undefined} [acct]
+ * @param {{ billingTier?: Apiv3BillingTier, exhausted?: boolean, idle?: boolean }|null|undefined} [acct]
  * @param {string|null|undefined} [lang]
  */
 export function classifyQuotaCardState(est, acct = undefined, lang = undefined) {

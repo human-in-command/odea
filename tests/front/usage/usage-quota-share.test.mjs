@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classifyQuotaCardState,
+  formatGaugeDelta,
   formatQuotaShareText,
   formatSessionQuotaShare,
 } from '../../../web/js/usage/usage-quota-share-pure.js';
@@ -80,6 +81,21 @@ test('formatQuotaShareText and classifyQuotaCardState handle closed card states 
 
   // Any other combination shows no number
   assert.equal(formatQuotaShareText(makeEstimate({ status: 'unexpected' }), 'en'), '');
+});
+
+test('formatGaugeDelta formats the 24 h gauge rise in EN and FR', () => {
+  assert.equal(formatGaugeDelta(12, 'en'), '+12.0 pts gauge');
+  assert.equal(formatGaugeDelta(12, 'fr'), '+12,0 pts jauge');
+  assert.equal(formatGaugeDelta(1.1, 'en'), '+1.1 pts gauge');
+  assert.equal(formatGaugeDelta(1.1, 'fr'), '+1,1 pts jauge');
+  // no estimate at all: empty text, never "0 measured"
+  assert.equal(formatGaugeDelta(null, 'en'), '');
+  assert.equal(formatGaugeDelta(null, 'fr'), '');
+  assert.equal(formatGaugeDelta(undefined, 'en'), '');
+  assert.equal(formatGaugeDelta(undefined, 'fr'), '');
+  // real zero measured on the server
+  assert.equal(formatGaugeDelta(0, 'en'), '+0.0 pts gauge');
+  assert.equal(formatGaugeDelta(0, 'fr'), '+0,0 pts jauge');
 });
 
 test('formatSessionQuotaShare formats paid, free, local and unknown sessions in EN and FR', () => {

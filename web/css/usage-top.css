@@ -123,7 +123,7 @@
 .ut-qhead,
 .ut-qrow {
   display: grid;
-  grid-template-columns: minmax(110px, 1.1fr) minmax(110px, 1fr) minmax(110px, 1fr) auto minmax(110px, 1fr) auto;
+  grid-template-columns: minmax(110px, 1.1fr) minmax(110px, 1fr) minmax(140px, 1fr) minmax(110px, 1fr) auto minmax(110px, 1fr) auto;
   gap: 8px 12px;
   align-items: center;
 }
@@ -262,6 +262,37 @@
 }
 .ut-qc-status .ut-q-bar {
   min-width: 110px;
+}
+.ut-qc-est {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+  font: 500 11.5px/1.25 var(--mono);
+  color: var(--muted);
+}
+.ut-qc-est-text,
+.ut-q-est-text {
+  font-weight: 600;
+  color: var(--text);
+}
+.ut-qc-est-delta,
+.ut-q-est-delta {
+  font: 500 11.5px/1.25 var(--mono);
+  color: var(--faint);
+}
+.ut-qc-est-margin-high {
+  font: 600 10.5px/1 var(--sans);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--bad);
+}
+.ut-tier-outside-quota {
+  font: 500 10.5px/1 var(--mono);
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: .04em;
 }
 .ut-quotas-hold {
   margin: 0;
