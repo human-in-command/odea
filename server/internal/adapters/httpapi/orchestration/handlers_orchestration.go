@@ -233,18 +233,28 @@ func installationAccountInputs(accounts []rawInstallationAccount) []orchestratio
 func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	var body struct {
-		Contract      json.RawMessage            `json:"contract"`
-		Connector     map[string]json.RawMessage `json:"connector"`
-		Machine       map[string]json.RawMessage `json:"machine"`
-		Roots         []json.RawMessage          `json:"roots"`
-		Inventory     map[string]json.RawMessage `json:"inventory"`
-		System        map[string]json.RawMessage `json:"system"`
-		Installations []rawInstallation          `json:"installations"`
-		Tools         []rawInstallation          `json:"tools"`
+		Contract               json.RawMessage            `json:"contract"`
+		Connector              map[string]json.RawMessage `json:"connector"`
+		Machine                map[string]json.RawMessage `json:"machine"`
+		Roots                  []json.RawMessage          `json:"roots"`
+		Inventory              map[string]json.RawMessage `json:"inventory"`
+		System                 map[string]json.RawMessage `json:"system"`
+		LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps"`
+		Installations          []rawInstallation          `json:"installations"`
+		Tools                  []rawInstallation          `json:"tools"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
+	}
+	var localAllowedGlobalMCPs *[]string
+	if body.LocalAllowedGlobalMCPs != nil {
+		clean, ref := domain.NormalizeGlobalMCPNameList(*body.LocalAllowedGlobalMCPs)
+		if ref != nil {
+			httpx.WriteError(w, r, h.deps.Logger, ref)
+			return
+		}
+		localAllowedGlobalMCPs = &clean
 	}
 	raw := body.Installations
 	if len(raw) == 0 {
@@ -290,18 +300,19 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 	// Persist machine-level declaration metadata (connector, capabilities, roots, inventory, system).
 	hasContract := len(body.Contract) > 0 && string(body.Contract) != "null"
 	if h.deps.DBReady && actor.MachineID > 0 &&
-		(hasContract || len(body.Connector) > 0 || len(body.Machine) > 0 || len(body.Roots) > 0 || len(body.Inventory) > 0 || len(body.System) > 0) {
+		(hasContract || len(body.Connector) > 0 || len(body.Machine) > 0 || len(body.Roots) > 0 || len(body.Inventory) > 0 || len(body.System) > 0 || localAllowedGlobalMCPs != nil) {
 		nowStr := h.deps.Clock.Now().UTC().Format(time.RFC3339Nano)
 		var contractRaw json.RawMessage
 		if hasContract {
 			contractRaw = body.Contract
 		}
 		machCaps := machineDeclarationCaps{
-			DeclaredAt: nowStr,
-			Contract:   contractRaw,
-			Connector:  body.Connector,
-			Roots:      body.Roots,
-			Inventory:  body.Inventory,
+			DeclaredAt:             nowStr,
+			Contract:               contractRaw,
+			Connector:              body.Connector,
+			Roots:                  body.Roots,
+			Inventory:              body.Inventory,
+			LocalAllowedGlobalMCPs: localAllowedGlobalMCPs,
 		}
 		mergeMachineDeclarationCaps(&machCaps, body.Machine)
 		capsBytes, _ := json.Marshal(machCaps)

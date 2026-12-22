@@ -233,6 +233,25 @@ type MachineRepository struct {
 	Missing   bool             `json:"missing"`
 }
 
+// MachineGlobalMCP describes one global MCP server known on a machine
+// (detected in an auditable tool's global config, allowed in config.json,
+// or decided in inventory_choices). Holds names only.
+type MachineGlobalMCP struct {
+	Name             string           `json:"name"`
+	Tools            []string         `json:"tools"`
+	State            ToolAccountState `json:"state"`
+	Detected         bool             `json:"detected"`
+	AllowedByFile    bool             `json:"allowed_by_file"`
+	EffectiveAllowed bool             `json:"effective_allowed"`
+	Missing          bool             `json:"missing"`
+}
+
+// MachineGlobalMCPPolicy summarizes a machine's global MCP auditing state.
+type MachineGlobalMCPPolicy struct {
+	ServerAudit bool `json:"server_audit"`
+	FileAudit   bool `json:"file_audit"`
+}
+
 // MachineOverview describes one machine in GET /api/v3/machines.
 type MachineOverview struct {
 	ID                  int64                      `json:"id"`
@@ -252,6 +271,8 @@ type MachineOverview struct {
 	RepositoriesToCheck int                        `json:"repositories_to_check"`
 	ToConfirm           int                        `json:"to_confirm"`
 	ToolAccounts        []int64                    `json:"tool_accounts"`
+	GlobalMCPs          []MachineGlobalMCP         `json:"global_mcps,omitempty"`
+	GlobalMCPPolicy     *MachineGlobalMCPPolicy    `json:"global_mcp_policy,omitempty"`
 	Owner               *string                    `json:"owner,omitempty"`
 	LaunchesElsewhere   *bool                      `json:"launches_elsewhere,omitempty"`
 }

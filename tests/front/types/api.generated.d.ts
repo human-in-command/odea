@@ -579,6 +579,7 @@ export interface Apiv3ConnectorChoices {
   tool_accounts: Record<string, Apiv3ChoiceState> | null;
   repositories: Record<string, Apiv3ChoiceState> | null;
   trusted_roots: Record<string, Apiv3ChoiceState> | null;
+  global_mcps?: Record<string, Apiv3ChoiceState>;
 }
 
 /** Go: odea/shared/apiv3.ConnectorConfigResponse */
@@ -591,6 +592,7 @@ export interface Apiv3ConnectorConfigResponse {
   tool_accounts: Record<string, Apiv3ChoiceState> | null;
   repositories: Record<string, Apiv3ChoiceState> | null;
   trusted_roots: Record<string, Apiv3ChoiceState> | null;
+  global_mcps?: Record<string, Apiv3ChoiceState>;
   choices: Apiv3ConnectorChoices;
   folders: string[] | null;
   installations: Apiv3Installation[] | null;
@@ -1611,6 +1613,23 @@ export interface Apiv3MachineConnector {
   alive: boolean;
 }
 
+/** Go: odea/shared/apiv3.MachineGlobalMCP */
+export interface Apiv3MachineGlobalMCP {
+  name: string;
+  tools: string[] | null;
+  state: Apiv3ToolAccountState;
+  detected: boolean;
+  allowed_by_file: boolean;
+  effective_allowed: boolean;
+  missing: boolean;
+}
+
+/** Go: odea/shared/apiv3.MachineGlobalMCPPolicy */
+export interface Apiv3MachineGlobalMCPPolicy {
+  server_audit: boolean;
+  file_audit: boolean;
+}
+
 /** Go: odea/shared/apiv3.MachineInstallation */
 export interface Apiv3MachineInstallation {
   id: number;
@@ -1662,6 +1681,8 @@ export interface Apiv3MachineOverview {
   repositories_to_check: number;
   to_confirm: number;
   tool_accounts: number[] | null;
+  global_mcps?: Apiv3MachineGlobalMCP[];
+  global_mcp_policy?: Apiv3MachineGlobalMCPPolicy;
   owner?: string;
   launches_elsewhere?: boolean;
 }
@@ -5007,7 +5028,7 @@ export interface DomainChainRefusal {
 }
 
 /** Go: odea/server/internal/domain.ChoiceKind */
-export type DomainChoiceKind = 'repository' | 'repository_zdr' | 'root' | 'tool' | 'tool_account' | 'trusted_root';
+export type DomainChoiceKind = 'global_mcp' | 'repository' | 'repository_zdr' | 'root' | 'tool' | 'tool_account' | 'trusted_root';
 
 /** Go: odea/server/internal/domain.ClosedColdEvent */
 export interface DomainClosedColdEvent {
@@ -8119,6 +8140,14 @@ export interface UiMachineChoiceJSON {
   decided_at: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.machineChoiceRemovedJSON */
+export interface UiMachineChoiceRemovedJSON {
+  machine: string;
+  kind: DomainChoiceKind;
+  key: string;
+  removed: boolean;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.MachineChoicesResponse */
 export interface UiMachineChoicesResponse {
   choices: Record<string, Record<string, Record<string, string> | null> | null> | null;
@@ -9772,6 +9801,7 @@ export interface Routes {
   'POST /api/v3/ui/logout': UiLogoutResponse;
   'POST /api/v3/ui/machines/browse': UiMachineBrowseResponse;
   'POST /api/v3/ui/machines/choices': UiMachineChoiceJSON;
+  'POST /api/v3/ui/machines/choices/remove': UiMachineChoiceRemovedJSON;
   'POST /api/v3/ui/machines/projects/dismiss': UiMachineProjectDismissedJSON;
   'POST /api/v3/ui/message': MessagingUiPostMessageResponse;
   'POST /api/v3/ui/organizations': UiOrgCreatedJSON;

@@ -136,3 +136,48 @@ func TestBuildMachineRepositories_DetectedProposalUnderTrustedRootAndBeyondDepth
 		t.Fatalf("unexpected proposed repository view: %+v", prop)
 	}
 }
+
+func TestBuildMachineGlobalMCPs_UnionAndAbsentTools(t *testing.T) {
+	t.Parallel()
+
+	machDecl := map[string]json.RawMessage{
+		"local_allowed_global_mcps": json.RawMessage(`["file-only","alpha"]`),
+	}
+	snap := machinesapp.MachinesOverviewSnapshot{
+		Machines: []machinesports.OverviewMachineRow{{ID: 1, Name: "devbox", Kind: "machine"}},
+		Choices: []machinesports.MachineInventoryChoiceRow{
+			{MachineID: 1, Kind: "global_mcp", Key: "alpha", State: "excluded"},
+			{MachineID: 1, Kind: "global_mcp", Key: "beta", State: "confirmed"},
+		},
+	}
+	insts := []machinesports.OverviewInstallationRow{
+		{
+			ID:           1,
+			Tool:         "gemini",
+			Capabilities: []byte(`{"mcp":{"project_mode":"injected","global_scope":"auditable","detected_global_mcps":["alpha","beta"]}}`),
+		},
+		{
+			ID:           2,
+			Tool:         "cursor-agent",
+			Capabilities: []byte(`{"state":"absent","mcp":{"project_mode":"translated","global_scope":"auditable","detected_global_mcps":["ghost"]}}`),
+		},
+	}
+	idx := buildOverviewMachineIndexes(snap)
+	instRes := buildMachineInstallationsAndRepos(1, insts, idx)
+	items, policy := buildMachineGlobalMCPs(machDecl, instRes.instsOut, idx.choicesByMachine[1]["global_mcp"])
+	if !policy.ServerAudit || !policy.FileAudit {
+		t.Fatalf("policy = %+v, want both true", policy)
+	}
+	if len(items) != 3 {
+		t.Fatalf("len(items) = %d, want 3 (ghost on absent tool omitted): %+v", len(items), items)
+	}
+	if items[0].Name != "alpha" || !items[0].AllowedByFile || !items[0].EffectiveAllowed || items[0].State != "excluded" {
+		t.Fatalf("alpha union check failed: %+v", items[0])
+	}
+	if items[1].Name != "beta" || items[1].AllowedByFile || !items[1].EffectiveAllowed || items[1].State != "confirmed" {
+		t.Fatalf("beta check failed: %+v", items[1])
+	}
+	if items[2].Name != "file-only" || !items[2].Missing || !items[2].EffectiveAllowed {
+		t.Fatalf("file-only check failed: %+v", items[2])
+	}
+}

@@ -135,15 +135,16 @@ func buildInstallationCapsMap(
 // machineDeclarationCaps is the persisted capabilities JSON blob for a machine.
 // Optional sections are omitted when unset.
 type machineDeclarationCaps struct {
-	Connector    map[string]json.RawMessage `json:"connector,omitempty"`
-	Contract     json.RawMessage            `json:"contract,omitempty"`
-	DeclaredAt   string                     `json:"declared_at"`
-	Inventory    map[string]json.RawMessage `json:"inventory,omitempty"`
-	Machine      map[string]json.RawMessage `json:"machine,omitempty"`
-	Missing      json.RawMessage            `json:"missing,omitempty"`
-	MissingKinds map[string]string          `json:"missing_kinds,omitempty"`
-	Present      json.RawMessage            `json:"present,omitempty"`
-	Roots        []json.RawMessage          `json:"roots,omitempty"`
+	Connector              map[string]json.RawMessage `json:"connector,omitempty"`
+	Contract               json.RawMessage            `json:"contract,omitempty"`
+	DeclaredAt             string                     `json:"declared_at"`
+	Inventory              map[string]json.RawMessage `json:"inventory,omitempty"`
+	LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps,omitempty"`
+	Machine                map[string]json.RawMessage `json:"machine,omitempty"`
+	Missing                json.RawMessage            `json:"missing,omitempty"`
+	MissingKinds           map[string]string          `json:"missing_kinds,omitempty"`
+	Present                json.RawMessage            `json:"present,omitempty"`
+	Roots                  []json.RawMessage          `json:"roots,omitempty"`
 }
 
 func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[string]json.RawMessage) {
