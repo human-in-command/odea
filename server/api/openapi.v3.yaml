@@ -12,7 +12,6 @@ info:
 
     - Canonical routes in `paths` are the target contract for the Go server implementation.
 
-    - Transitional Python compatibility aliases (such as /api/v3/repositories/* aliasing /api/v3/projects/*) are listed under `x-odea-transitional-aliases` rather than duplicated in `paths`.
 
     - Operator UI routes that mirror an agent endpoint carry `x-odea-ui-mirror-of` so both can share a single domain handler with distinct auth contexts.
 
@@ -20,109 +19,8 @@ info:
   x-odea-schema-version: 116
 x-odea-audit-summary:
   canonical_operations: 348
-  transitional_aliases: 33
   ui_mirror_pairs: 47
   decks_documents_parallel: 8
-x-odea-transitional-aliases:
-  - method: GET
-    alias: /api/v3/repositories
-    canonical: /api/v3/projects
-  - method: POST
-    alias: /api/v3/repositories
-    canonical: /api/v3/projects
-  - method: GET
-    alias: /api/v3/repositories/by-name
-    canonical: /api/v3/projects/by-name
-  - method: POST
-    alias: /api/v3/repositories/drifts
-    canonical: /api/v3/projects/drifts
-  - method: POST
-    alias: /api/v3/repositories/same
-    canonical: /api/v3/projects/same
-  - method: GET
-    alias: /api/v3/repositories/summary
-    canonical: /api/v3/projects/summary
-  - method: GET
-    alias: /api/v3/repositories/who-handles
-    canonical: /api/v3/projects/who-handles
-  - method: GET
-    alias: /api/v3/repositories/{repo_id}
-    canonical: /api/v3/projects/{repo_id}
-  - method: POST
-    alias: /api/v3/repositories/{repo_id}/dispute
-    canonical: /api/v3/projects/{repo_id}/dispute
-  - method: PUT
-    alias: /api/v3/repositories/{repo_id}/presences/{machine}
-    canonical: /api/v3/projects/{repo_id}/presences/{machine}
-  - method: PUT
-    alias: /api/v3/repositories/{repo_id}/presences/{machine}/measured
-    canonical: /api/v3/projects/{repo_id}/presences/{machine}/measured
-  - method: PUT
-    alias: /api/v3/repositories/{repo_id}/sheet
-    canonical: /api/v3/projects/{repo_id}/sheet
-  - method: POST
-    alias: /api/v3/repositories/{repo_id}/sheet/check
-    canonical: /api/v3/projects/{repo_id}/sheet/check
-  - method: POST
-    alias: /api/v3/repositories/{repo_id}/unmerge
-    canonical: /api/v3/projects/{repo_id}/unmerge
-  - method: POST
-    alias: /api/v3/repositories/{repo_id}/verify
-    canonical: /api/v3/projects/{repo_id}/verify
-  - method: GET
-    alias: /api/v3/repositories/{repo_id}/versions
-    canonical: /api/v3/projects/{repo_id}/versions
-  - method: GET
-    alias: /api/v3/repositories/{repo_id}/versions/{version}
-    canonical: /api/v3/projects/{repo_id}/versions/{version}
-  - method: POST
-    alias: /api/v3/ui/machines/repositories/dismiss
-    canonical: /api/v3/ui/machines/projects/dismiss
-  - method: GET
-    alias: /api/v3/ui/repositories
-    canonical: /api/v3/ui/projects
-  - method: POST
-    alias: /api/v3/ui/repositories
-    canonical: /api/v3/ui/projects
-  - method: POST
-    alias: /api/v3/ui/repositories/alerts/{alert_id}/resolve
-    canonical: /api/v3/ui/projects/alerts/{alert_id}/resolve
-  - method: POST
-    alias: /api/v3/ui/repositories/same
-    canonical: /api/v3/ui/projects/same
-  - method: GET
-    alias: /api/v3/ui/repositories/{repo_id}
-    canonical: /api/v3/ui/projects/{repo_id}
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/dispute
-    canonical: /api/v3/ui/projects/{repo_id}/dispute
-  - method: PUT
-    alias: /api/v3/ui/repositories/{repo_id}/keys
-    canonical: /api/v3/ui/projects/{repo_id}/keys
-  - method: DELETE
-    alias: /api/v3/ui/repositories/{repo_id}/mandate
-    canonical: /api/v3/ui/projects/{repo_id}/mandate
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/mandate
-    canonical: /api/v3/ui/projects/{repo_id}/mandate
-  - method: PUT
-    alias: /api/v3/ui/repositories/{repo_id}/presences/{machine}
-    canonical: /api/v3/ui/projects/{repo_id}/presences/{machine}
-  - method: PUT
-    alias: /api/v3/ui/repositories/{repo_id}/sheet
-    canonical: /api/v3/ui/projects/{repo_id}/sheet
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/sheet/check
-    canonical: /api/v3/ui/projects/{repo_id}/sheet/check
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/sheet/{version}/restore
-    canonical: /api/v3/ui/projects/{repo_id}/sheet/{version}/restore
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/unmerge
-    canonical: /api/v3/ui/projects/{repo_id}/unmerge
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/verify
-    canonical: /api/v3/ui/projects/{repo_id}/verify
 servers:
   - url: /
     description: Odea server root
