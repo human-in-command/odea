@@ -297,7 +297,7 @@ export function pageWithdrawals(groups) {
  */
 export function withdrawnQuestion(question, line) {
   const d = payload(line);
-  return { ...question, removed_at: line.created_at, removal_reason: d.reason || null };
+  return Object.assign({}, question, { removed_at: line.created_at, removal_reason: d.reason || null });
 }
 
 /**
@@ -312,7 +312,7 @@ export function withdrawnQuestion(question, line) {
  * @returns {T & {answered_at: string}}
  */
 export function answeredQuestion(question, answer) {
-  return { ...question, answered_at: answer.created_at };
+  return Object.assign({}, question, { answered_at: answer.created_at });
 }
 
 /**

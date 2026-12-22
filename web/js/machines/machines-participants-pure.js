@@ -187,9 +187,10 @@ export function repoIndex(offers) {
    * @returns {RepoDetail[]}
    */
   const detailOf = (o) => (o.repository_details && o.repository_details.length ? o.repository_details
-    : (o.repositories || []).map((item) => (item && typeof item === 'object'
+    : (o.repositories || []).map((item) => (typeof item === 'object' && item
       ? { path: null, source: null, to_approve: false, ...item }
-      : { name: item, path: null, source: null, to_approve: false })));
+      // A name as served: a string, or a null kept as it is. Not an object, so the cast only narrows the union.
+      : { name: /** @type {string} */ (item), path: null, source: null, to_approve: false })));
   for (const o of offers || []) {
     if (!o || !o.machine || !o.tool) continue;
     if (!tools.has(o.machine)) tools.set(o.machine, []);

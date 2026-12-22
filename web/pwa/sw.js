@@ -186,6 +186,7 @@ const MODULES = [
   'machines/machines-cells-switches.js',
   'machines/machines-cells.js',
   'machines/machines-effort-pure.js',
+  'machines/machines-inventory-types.js',
   'machines/machines-inventory.js',
   'machines/machines-list-pure.js',
   'machines/machines-mcp-pure.js',

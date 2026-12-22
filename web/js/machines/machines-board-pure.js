@@ -22,7 +22,7 @@ import { isMine, launchesElsewhere, machineHealth, repoWaits, unreadAt, unreadPa
  * @property {string | null} [key]
  * @property {string | null} [path]
  *
- * @typedef {import('./machines-inventory.js').InvMachine} BoardHost
+ * @typedef {import('./machines-inventory-types.js').InvMachine} BoardHost
  *
  * @typedef {import('../../../tests/front/types/api.generated.js').MachinesMachineRecordJSON} BoardToken
  *
