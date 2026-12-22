@@ -28,3 +28,17 @@ func TestReadAccountMachine(t *testing.T) {
 		t.Fatalf("machine = %+v, %v", m, ok)
 	}
 }
+
+func TestStoredKeysMatchCase(t *testing.T) {
+	t.Parallel()
+	caps, unknown := apiv3.DecodeCapabilities([]byte(`{"Roots":["/x"],"host":{"Tool":"t"},"connector":{"Version":"1"},"backoff":{"Until":"u","n":2}}`))
+	if unknown != 1 || caps.Roots != nil || caps.Host.Tool != "" || caps.Connector.Version != "" || caps.Backoff.Until != "" || caps.Backoff.N != 2 {
+		t.Fatalf("caps = %+v, unknown = %d; a key in another case is read by no field", caps, unknown)
+	}
+	if m, ok := ReadAccountMachine([]byte(`{"Key":"k"}`)); !ok || m.Key != "" {
+		t.Fatalf("machine = %+v, %v", m, ok)
+	}
+	if repo, _ := apiv3.DecodeStoredRepository([]byte(`{"Path":"/p","name":"n"}`)); repo.Path != "" || repo.Name != "n" {
+		t.Fatalf("repository = %+v", repo)
+	}
+}

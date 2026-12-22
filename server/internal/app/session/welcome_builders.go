@@ -170,10 +170,8 @@ func ParseInstallationCapabilities(raw []byte) ([]domain.WelcomeGapItem, []domai
 func parseWelcomeGaps(items []json.RawMessage) []domain.WelcomeGapItem {
 	var gaps []domain.WelcomeGapItem
 	for _, item := range items {
-		var gap *apiv3.DeclaredGap
-		// A field of another type is left empty; a non-object is skipped.
-		_ = json.Unmarshal(item, &gap)
-		if gap == nil {
+		var gap apiv3.DeclaredGap
+		if _, ok := apiv3.DecodeObject(item, &gap); !ok {
 			continue
 		}
 		gaps = append(gaps, domain.WelcomeGapItem{Instruction: strings.TrimSpace(gap.Instruction), Reading: strings.TrimSpace(gap.Reading), When: strings.TrimSpace(gap.When)})
@@ -184,13 +182,10 @@ func parseWelcomeGaps(items []json.RawMessage) []domain.WelcomeGapItem {
 func parseWelcomeStale(items []json.RawMessage) []domain.WelcomeStaleItem {
 	var stale []domain.WelcomeStaleItem
 	for _, item := range items {
-		var obj map[string]json.RawMessage
-		if json.Unmarshal(item, &obj) != nil || obj == nil {
+		var file apiv3.DeclaredStaleFile
+		if _, ok := apiv3.DecodeObject(item, &file); !ok {
 			continue
 		}
-		var file apiv3.DeclaredStaleFile
-		// A field of another type is left empty, the others are read.
-		_ = json.Unmarshal(item, &file)
 		entry := domain.WelcomeStaleItem{
 			Kind:    domain.CapabilityStaleKind(strings.TrimSpace(file.Kind)),
 			Path:    strings.TrimSpace(file.Path),

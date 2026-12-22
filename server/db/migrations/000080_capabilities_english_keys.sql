@@ -107,10 +107,11 @@ BEGIN
     IF jsonb_typeof(j -> 'inventory') = 'object' THEN
         inv := pg_temp.rename_keys(j -> 'inventory', ARRAY['outils', 'tools', 'racines', 'roots', 'comptes', 'accounts']);
         IF inv ? 'tools' THEN
-            inv := jsonb_set(inv, '{tools}', pg_temp.rename_items(inv -> 'tools', ARRAY['outil', 'tool', 'installe', 'installed']));
+            inv := jsonb_set(inv, '{tools}', pg_temp.rename_items(inv -> 'tools', ARRAY[
+                'outil', 'tool', 'installe', 'installed', 'etat', 'state']));
         END IF;
         IF inv ? 'roots' THEN
-            inv := jsonb_set(inv, '{roots}', pg_temp.rename_items(inv -> 'roots', ARRAY['chemin', 'path']));
+            inv := jsonb_set(inv, '{roots}', pg_temp.rename_items(inv -> 'roots', ARRAY['chemin', 'path', 'etat', 'state']));
         END IF;
         IF inv ? 'accounts' THEN
             inv := jsonb_set(inv, '{accounts}', pg_temp.rename_items(inv -> 'accounts', ARRAY[

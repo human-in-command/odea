@@ -56,7 +56,7 @@ func TestRunCreditFailoverTick_IncludesNameAndReasoning(t *testing.T) {
 						MachineID:     4,
 						Tool:          "gemini",
 						ToolAccountID: &acc2ID,
-						Capabilities:  json.RawMessage(`{"present":{"odea/host.session.spawn":{"via":"cli"}},"models":[{"id":"gemini-2.5-pro"}]}`),
+						Capabilities:  json.RawMessage(`{"present":{"odea/host.session.spawn":{"via":"cli"}},"models":[{"id":"gemini-4-hydrogen-high"}]}`),
 					},
 				},
 			},

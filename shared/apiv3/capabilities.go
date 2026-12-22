@@ -178,28 +178,54 @@ var capabilitiesKeys = jsonKeys(reflect.TypeOf(Capabilities{}))
 func jsonKeys(t reflect.Type) map[string]bool {
 	out := make(map[string]bool, t.NumField())
 	for i := range t.NumField() {
-		name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
-		out[name] = true
+		out[jsonName(t.Field(i))] = true
 	}
 	return out
 }
 
-// DecodeCapabilities reads a stored document. A field of an unexpected type is
-// left empty and the others are read; anything but a JSON object gives an empty
-// document. unknown counts the keys of the document no field reads.
-func DecodeCapabilities(raw []byte) (caps Capabilities, unknown int) {
-	var keys map[string]json.RawMessage
-	if len(raw) == 0 || json.Unmarshal(raw, &keys) != nil {
-		return Capabilities{}, 0
+func jsonName(f reflect.StructField) string {
+	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+	return name
+}
+
+// DecodeObject reads a stored JSON object into the struct v points to, and in
+// the same way the structs its pointer fields hold. A key is read only under
+// its exact name, where encoding/json would also take another letter case. A
+// field of an unexpected type is left empty and the others are read. ok is
+// false, and v untouched, when raw is not an object.
+func DecodeObject(raw []byte, v any) (keys map[string]json.RawMessage, ok bool) {
+	if json.Unmarshal(raw, &keys) != nil || keys == nil {
+		return nil, false
 	}
+	target := reflect.ValueOf(v).Elem()
+	for i := range target.NumField() {
+		value, found := keys[jsonName(target.Type().Field(i))]
+		if !found {
+			continue
+		}
+		field := target.Field(i)
+		if field.Kind() == reflect.Pointer && field.Type().Elem().Kind() == reflect.Struct {
+			nested := reflect.New(field.Type().Elem())
+			if _, object := DecodeObject(value, nested.Interface()); object {
+				field.Set(nested)
+			}
+			continue
+		}
+		// The only errors are type mismatches, which leave the field empty.
+		_ = json.Unmarshal(value, field.Addr().Interface())
+	}
+	return keys, true
+}
+
+// DecodeCapabilities reads a stored document; anything but a JSON object gives
+// an empty one. unknown counts the keys of the document no field reads.
+func DecodeCapabilities(raw []byte) (caps Capabilities, unknown int) {
+	keys, _ := DecodeObject(raw, &caps)
 	for k := range keys {
 		if !capabilitiesKeys[k] {
 			unknown++
 		}
 	}
-	// keys decoded, so raw is valid JSON: the only errors left are type
-	// mismatches, after which Unmarshal has filled every other field.
-	_ = json.Unmarshal(raw, &caps)
 	return caps, unknown
 }
 
@@ -217,8 +243,7 @@ func DecodeStoredRepository(raw json.RawMessage) (repo StoredRepository, text st
 	if json.Unmarshal(raw, &text) == nil {
 		return StoredRepository{}, text
 	}
-	// A field of another type is left empty, the others are read.
-	_ = json.Unmarshal(raw, &repo)
+	DecodeObject(raw, &repo)
 	return repo, ""
 }
 
