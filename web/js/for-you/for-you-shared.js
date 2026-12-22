@@ -13,6 +13,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import {
   ageMinute, cardHead, smallLine, forYouParts, disconnectionsTitle,
   unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
+  waitingQuestionCount,
 } from './for-you-pure.js';
 import { t } from '../i18n/i18n.js';
 import { currentSpaces } from '../core/context-filter.js';
@@ -129,7 +130,7 @@ export function ptKey(rid, qEl) {
  * badge, between two server reads.
  */
 export function ptRemaining() {
-  return ptState.data ? ptState.data.questions.filter((q) => !ptState.done.has(q.request_id)).length : 0;
+  return waitingQuestionCount(ptState.data && ptState.data.questions, ptState.done);
 }
 
 /**

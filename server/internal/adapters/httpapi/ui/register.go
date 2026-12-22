@@ -154,8 +154,10 @@ type Deps struct {
 	HasOrchestration     bool
 	HasMessaging         bool
 	SSEHeartbeatInterval time.Duration
-	BinariesDir          string
-	PasskeyRPID          string
+	// AutoAnswerNotBefore is the worker's earliest automatic departure.
+	AutoAnswerNotBefore time.Time
+	BinariesDir         string
+	PasskeyRPID         string
 
 	UI             *uiapp.Service
 	Ephemeral      ports.PresenceStore

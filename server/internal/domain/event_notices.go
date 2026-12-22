@@ -49,6 +49,35 @@ func (QuestionReminderEvent) threadEvent()    {}
 // Required verifies QuestionReminderEvent (the UI falls back to content when remind_at is absent).
 func (QuestionReminderEvent) Required() error { return nil }
 
+// AnswerAutomaticEvent marks the message that carries an automatic answer.
+type AnswerAutomaticEvent struct {
+	RequestID int64 `json:"request_id"`
+}
+
+func (AnswerAutomaticEvent) Kind() EventKind { return EventKindAnswerAutomatic }
+func (AnswerAutomaticEvent) threadEvent()    {}
+
+// Required verifies that AnswerAutomaticEvent names its card.
+func (e AnswerAutomaticEvent) Required() error { return requireRequestID(e.RequestID) }
+
+// AnswerCorrectedEvent marks the message that corrects an automatic answer.
+type AnswerCorrectedEvent struct {
+	RequestID int64 `json:"request_id"`
+}
+
+func (AnswerCorrectedEvent) Kind() EventKind { return EventKindAnswerCorrected }
+func (AnswerCorrectedEvent) threadEvent()    {}
+
+// Required verifies that AnswerCorrectedEvent names its card.
+func (e AnswerCorrectedEvent) Required() error { return requireRequestID(e.RequestID) }
+
+func requireRequestID(id int64) error {
+	if id <= 0 {
+		return ErrIncompleteEvent
+	}
+	return nil
+}
+
 // WakeEvent records a wake-up being scheduled, fired, or stopped.
 type WakeEvent struct {
 	Actor       EventActor `json:"actor"`

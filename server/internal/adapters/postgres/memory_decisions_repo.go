@@ -12,6 +12,7 @@ import (
 
 	"odea/server/internal/domain"
 	memoryports "odea/server/internal/ports/memory"
+	"odea/shared/apiv3"
 )
 
 var _ memoryports.DecisionRecords = (*MemoryDecisionsRepo)(nil)
@@ -42,7 +43,7 @@ func (r *MemoryDecisionsRepo) Projects(ctx context.Context, userID int64) (*doma
 // Its placeholders are completed by ListDecisionRecords.
 const memoryDecisionsSQL = `
 	SELECT c.source, c.id, c.thread_id, c.at, c.message_id, c.body, c.question, c.options,
-	       c.answer_options, c.answer_text, c.answered_by_type, c.said_by_human,
+	       c.answer_options, c.answer_text, c.answered_by_type, c.said_by_human, c.auto_status,
 	       t.scope, COALESCE(t.owner_user_id, 0),
 	       s.repository_id, COALESCE(s.repo_remote, ''), COALESCE(s.repo_root, ''), COALESCE(s.cwd, ''),
 	       COALESCE(spa.repo, ''), COALESCE(spa.machine_id, 0), COALESCE(spm.owner_user_id, 0)
@@ -55,14 +56,15 @@ const memoryDecisionsSQL = `
 	               ) AS o(idx))) AS body,
 	           m.content AS question, m.options, m.answer_options, COALESCE(m.answer_text, '') AS answer_text,
 	           COALESCE(ab.agent_type, '') AS answered_by_type, FALSE AS said_by_human,
-	           m.author_session AS session_id
+	           m.author_session AS session_id,
+	           COALESCE((SELECT aa.status FROM auto_answers aa WHERE aa.message_id = m.id), '') AS auto_status
 	    FROM messages m
 	    LEFT JOIN agents ab ON ab.id = m.answered_by
 	    WHERE m.kind = 'request' AND m.answered_at IS NOT NULL AND m.withdrawn_at IS NULL
 	      AND m.deleted_at IS NULL AND m.archived_at IS NULL
 	    UNION ALL
 	    SELECT 'register', d.id, d.thread_id, d.created_at, COALESCE(d.message_id, 0),
-	           d.text, d.text, NULL, NULL, '', '', d.said_by_human, d.session_id
+	           d.text, d.text, NULL, NULL, '', '', d.said_by_human, d.session_id, ''
 	    FROM decisions d
 	    WHERE d.kind = 'decision'
 	) c
@@ -132,6 +134,7 @@ func scanDecisionRecord(rows pgx.Rows) (memoryports.DecisionRecord, error) {
 		rec                            memoryports.DecisionRecord
 		source, body, question         string
 		answerText, answeredByType     string
+		autoStatus                     string
 		id, threadID, messageID        int64
 		at                             time.Time
 		optionsJSON, answerOptionsJSON []byte
@@ -139,7 +142,7 @@ func scanDecisionRecord(rows pgx.Rows) (memoryports.DecisionRecord, error) {
 	)
 	in := &rec.Project
 	if err := rows.Scan(&source, &id, &threadID, &at, &messageID, &body, &question, &optionsJSON,
-		&answerOptionsJSON, &answerText, &answeredByType, &saidByHuman,
+		&answerOptionsJSON, &answerText, &answeredByType, &saidByHuman, &autoStatus,
 		&rec.ThreadScope, &rec.ThreadOwnerUserID,
 		&in.RepositoryID, &in.Remote, &in.RepoRoot, &in.CWD, &in.AgentRepo, &in.MachineID, &rec.PosterUserID); err != nil {
 		return memoryports.DecisionRecord{}, err
@@ -155,6 +158,7 @@ func scanDecisionRecord(rows pgx.Rows) (memoryports.DecisionRecord, error) {
 	rec.Card = &domain.MemoryCard{
 		MessageID: id, ThreadID: threadID, Question: question, AnswerText: answerText,
 		AnsweredAt: &at, AnsweredByHuman: domain.IsHumanAgentType(answeredByType),
+		AutoAnswer: apiv3.AutoAnswerStatus(autoStatus),
 	}
 	if len(optionsJSON) > 0 {
 		if err := json.Unmarshal(optionsJSON, &rec.Card.Options); err != nil {
