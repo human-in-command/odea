@@ -47,3 +47,34 @@ export function melt(v, t) {
     u.fonduPose = m.opacity;
   });
 }
+
+/**
+ * A node that leaves fades where it stood: a copy of its objects stays in the scene for the
+ * time of the fade, since the library drops the node's own at once.
+ *
+ * @param {any} scene @param {any} grp the objects of the departing node
+ */
+export function fadeInPlace(scene, grp) {
+  if (!grp || !grp.visible) return;
+  const ghost = grp.clone();
+  /** @type {[any, number][]} */ const materials = [];
+  ghost.traverse((/** @type {any} */ o) => {
+    o.raycast = () => {};
+    if (!o.material) return;
+    o.material = o.material.clone();
+    materials.push([o.material, o.material.opacity]);
+  });
+  scene.add(ghost);
+  const from = performance.now();
+  const step = (/** @type {number} */ t) => {
+    const left = 1 - (t - from) / FADE_MS;
+    if (left > 0) {
+      for (const [m, opacity] of materials) m.opacity = opacity * Math.min(1, left);
+      requestAnimationFrame(step);
+      return;
+    }
+    scene.remove(ghost);
+    for (const [m] of materials) m.dispose();
+  };
+  requestAnimationFrame(step);
+}

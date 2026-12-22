@@ -6,6 +6,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { fadeInPlace } from './network-birth.js';
 import { decide, sceneHierarchy, volumeUpTo } from './network-pure.js';
 import { followNew, setArrival } from './network-arrival.js';
 import { frameView } from './network-frame.js';
@@ -49,6 +50,11 @@ export function forgetDeparted(B) {
   const { nodes, lkeys } = B;
   // The departed: nodes, links, labels. Cleanup stays symmetric.
   const seenOnes = new Set(nodes.map((n) => n.id));
+  // in the city a session that leaves fades where it stood, while its neighbors move up
+  const G = /** @type {any} */ (graph.G);
+  if (rendered().city && G) graph.aviz.forEach((/** @type {any} */ v, /** @type {string} */ key) => {
+    if (!seenOnes.has(key)) fadeInPlace(G.scene(), v.grp);
+  });
   for (const key of Array.from(graph.nodes.keys())) if (!seenOnes.has(key)) graph.nodes.delete(key);
   if (graph.hlNode && !graph.nodes.has(graph.hlNode.id)) highlight(null);
   for (const lkey of Array.from(graph.links.keys())) if (!lkeys.has(lkey)) graph.links.delete(lkey);

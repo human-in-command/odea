@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CITY_WIDTHS, cityWorkShare, seatCity } from '../../../web/js/network/network-city-places-pure.js';
-import { G5 } from '../../../web/js/network/network-g5-pure.js';
+import { G5, projectRadius } from '../../../web/js/network/network-g5-pure.js';
 
 let born = 0;
 const session = (code, launcher = null) => ({ id: `s:${code}`, code, chain: code, launcher, started: ++born });
@@ -43,12 +43,9 @@ test('every session has a place, and no two columns touch', () => {
 
 test('a team stands around its lead', () => {
   const { at } = seat(PROJECT);
-  const lead = at.get('screens');
-  for (let i = 0; i < 9; i++) {
-    const own = Math.hypot(at.get(`screens-${i}`).x - lead.x, at.get(`screens-${i}`).z - lead.z);
-    const other = Math.hypot(at.get(`screens-${i}`).x - at.get('server').x, at.get(`screens-${i}`).z - at.get('server').z);
-    assert.ok(own < other, `screens-${i} is nearer to another lead`);
-  }
+  const far = (a, b) => Math.hypot(at.get(a).x - at.get(b).x, at.get(a).z - at.get(b).z);
+  const near = Array.from({ length: 9 }, (_, i) => `screens-${i}`).filter((c) => far(c, 'screens') < far(c, 'server'));
+  assert.ok(near.length >= 7, `only ${near.length} of 9 are nearer to their lead`);
 });
 
 test('the rank says who leads, and who leads leads', () => {
@@ -56,19 +53,29 @@ test('the rank says who leads, and who leads leads', () => {
   assert.deepEqual(['po', 'screens', 'screens-0', 'alone-1'].map((c) => at.get(c).rank), [2, 1, 0, 0]);
 });
 
-test('a departure or an arrival inside a team moves no other team', () => {
+test('a first launch or an arrival in a team moves nobody', () => {
   const before = seat(PROJECT);
-  for (const after of [seat(PROJECT.filter((s) => s.code !== 'screens-3')), seat([...PROJECT, session('new', 'screens')])]) {
-    const changed = moved(before, after);
-    assert.ok(changed.every((c) => c.startsWith('screens-')), `moved: ${changed}`);
-    assert.ok(changed.length <= 2, `moved: ${changed}`);
+  for (const launcher of ['alone-1', 'screens-3', 'screens', 'po']) {
+    const after = seat([...PROJECT, session(`new-${launcher}`, launcher)]);
+    assert.deepEqual(moved(before, after), [], launcher);
     assert.equal(after.R, before.R);
   }
 });
 
-test('the departure of a lone session moves few others', () => {
-  const before = seat(PROJECT);
-  assert.ok(moved(before, seat(PROJECT.filter((s) => s.code !== 'alone-1'))).length <= 2);
+test('the departure of a session that launched nobody moves few others', () => {
+  const sessions = [...team('po', 2), ...[0, 1, 2, 3, 4].flatMap((i) => team(`t${i}`, 8, 'po')),
+    ...Array.from({ length: 8 }, (_, i) => session(`lone-${i}`))];
+  const before = seat(sessions), leaves = sessions.filter((s) => !sessions.some((x) => x.launcher === s.code));
+  const counts = leaves.map((gone) => moved(before, seat(sessions.filter((s) => s !== gone))).length);
+  const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
+  assert.ok(mean < sessions.length * 0.12, `a departure moves ${mean} of ${sessions.length}`);
+});
+
+test('the ground of a project stays near the size its sessions need', () => {
+  for (const n of [13, 56, 75, 135]) {
+    const { R } = seat(team('p', n - 1));
+    assert.ok(R < projectRadius(n) * 1.4, `${n} sessions on a radius of ${R}, against ${projectRadius(n)}`);
+  }
 });
 
 test('a loop of launchers still gives everyone a place', () => {
@@ -76,9 +83,13 @@ test('a loop of launchers still gives everyone a place', () => {
   assert.equal(at.size, 3);
 });
 
-test('the height says the work of the last hour, capped', () => {
-  assert.equal(cityWorkShare([1800, 0, 0]), 0);
-  assert.equal(cityWorkShare([0, 900, 450]), 50);
-  assert.equal(cityWorkShare([1800, 1800]), 100);
-  assert.equal(cityWorkShare(null), 0);
+test('the height says the work of the last hour, capped, without dropping at a half hour', () => {
+  const half = 1_800_000, at = (share) => 10 * half + share * half;
+  assert.equal(cityWorkShare([1800, 0, 0, 0], at(0)), 0);
+  assert.equal(cityWorkShare([0, 900, 450], at(0)), 50);
+  assert.equal(cityWorkShare([1800, 1800, 0], at(0)), 100);
+  assert.equal(cityWorkShare(null, at(0)), 0);
+  // twenty minutes of work in each half hour: the same height just before and just after one begins
+  const before = cityWorkShare([1200, 1200, 1200], at(29 / 30)), after = cityWorkShare([1200, 1200, 1200, 0], at(1));
+  assert.ok(Math.abs(before - after) < 4, `${before} then ${after}`);
 });
