@@ -28892,6 +28892,8 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3RequestIdentity'
             - type: 'null'
+        automatic:
+          type: boolean
         body:
           type: string
         options:
@@ -28925,6 +28927,10 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3RequestIdentity'
             - type: 'null'
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -28947,6 +28953,16 @@ components:
             - type: 'null'
         request:
           $ref: '#/components/schemas/Apiv3RequestStatuses'
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type:
             - string
@@ -30289,6 +30305,8 @@ components:
           type:
             - string
             - 'null'
+        automatic:
+          type: boolean
         created_at:
           type: string
         id:
@@ -37516,6 +37534,8 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3AgentIdentity'
             - type: 'null'
+        automatic:
+          type: boolean
         carrier:
           type: boolean
         confidences:

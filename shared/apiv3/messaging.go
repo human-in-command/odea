@@ -198,6 +198,7 @@ type MessagePageFile struct {
 type MessagePageItem struct {
 	Attachment       *MessageAttachment  `json:"attachment,omitempty"`
 	Author           *AgentIdentity      `json:"author"`
+	Automatic        *bool               `json:"automatic,omitempty"`
 	Carrier          bool                `json:"carrier"`
 	Content          string              `json:"content"`
 	CreatedAt        string              `json:"created_at"`

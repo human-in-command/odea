@@ -2795,6 +2795,7 @@ export interface Apiv3RepositoryEndCheckResponse {
 export interface Apiv3RequestAnswer {
   answered_at: string;
   answered_by: Apiv3RequestIdentity | null;
+  automatic?: boolean;
   body: string;
   options: number[] | null;
 }
@@ -2803,6 +2804,7 @@ export interface Apiv3RequestAnswer {
 export interface Apiv3RequestDetailResponse {
   answer: Apiv3RequestAnswer | null;
   author: Apiv3RequestIdentity | null;
+  confidences?: number[];
   content: string;
   created_at: string;
   id: number;
@@ -2810,6 +2812,7 @@ export interface Apiv3RequestDetailResponse {
   recommended: number | null;
   removal: Apiv3RequestRemoval | null;
   request: Apiv3RequestStatuses;
+  stakes?: Apiv3CardStakes;
   summary: string | null;
   text: string;
   thread: Apiv3RequestThread;
@@ -3296,6 +3299,7 @@ export type Apiv3ThreadClosedReason = 'cold' | 'no_agent' | 'operator' | 'volunt
 /** Go: odea/shared/apiv3.ThreadDecision */
 export interface Apiv3ThreadDecision {
   author: string | null;
+  automatic?: boolean;
   created_at: string;
   id: number;
   kind: Apiv3DecisionKind;
@@ -6698,6 +6702,7 @@ export interface MachinesMachineRecordJSON {
 export interface MessagingMessageItemResponse {
   attachment?: Apiv3MessageAttachment;
   author: Apiv3AgentIdentity | null;
+  automatic?: boolean;
   carrier: boolean;
   confidences?: number[];
   content: string;

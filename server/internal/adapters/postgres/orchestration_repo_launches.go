@@ -428,7 +428,8 @@ func (r *OrchestrationRepo) GetLaunchApproval(ctx context.Context, messageID, la
 		       a.agent_type, a.user_id,
 		       EXISTS (SELECT 1 FROM launcher),
 		       EXISTS (SELECT 1 FROM launcher l WHERE l.joined_at < msg.created_at),
-		       EXISTS (SELECT 1 FROM max_level_approvals mla WHERE mla.message_id = msg.id)
+		       EXISTS (SELECT 1 FROM max_level_approvals mla WHERE mla.message_id = msg.id),
+		       `+automaticAnswerSQL("msg.id")+`
 		FROM messages msg
 		LEFT JOIN agents a ON a.id = msg.author_agent
 		WHERE msg.id = $1
@@ -437,6 +438,7 @@ func (r *OrchestrationRepo) GetLaunchApproval(ctx context.Context, messageID, la
 		&out.Deleted, &out.Withdrawn,
 		&agentType, &authorUserID,
 		&out.LauncherIsParticipant, &out.LauncherJoinedBefore, &out.AlreadyUsed,
+		&out.IsAutomaticAnswer,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
