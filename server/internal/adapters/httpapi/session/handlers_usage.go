@@ -444,7 +444,6 @@ func resolveUsageInputLaunchAndLevel(
 func (h *Handler) handleUsage(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context())))
 	r = r.WithContext(ctx)
-	defer func() { timer.LogRouteIfSlow(h.deps.Logger, "GET /api/v3/usage", httpx.UiUsageSlowThreshold) }()
 
 	actor, err := h.requireUsageActor(r)
 	if err != nil {

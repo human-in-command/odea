@@ -224,7 +224,7 @@ func (h *Handler) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	payload := h.buildMessagesPageJSON(r.Context(), actor, threadID, page)
 	httpx.WriteJSON(w, http.StatusOK, payload)
 	timer.Mark("write_json")
-	timer.LogIfSlow(h.deps.Logger, "GET /threads/{id}/messages", threadID, len(page.Items))
+	timer.Describe("thread_id", threadID, "messages", len(page.Items))
 }
 
 func (h *Handler) handleListMyRequests(w http.ResponseWriter, r *http.Request) {

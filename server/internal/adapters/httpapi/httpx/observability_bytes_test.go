@@ -21,7 +21,7 @@ func jsonBody() []byte {
 func serveAndReadAccessLog(t *testing.T, h http.Handler, req *http.Request) (*httptest.ResponseRecorder, int64) {
 	t.Helper()
 	var logs bytes.Buffer
-	logger := slog.New(slog.NewTextHandler(&logs, nil))
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	chain := ObservabilityMiddleware(logger, nil, nil, nil)(CompressMiddleware(h))
 	rec := httptest.NewRecorder()
 	chain.ServeHTTP(rec, req)

@@ -49,7 +49,7 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 	ctx := context.Background()
 
 	var logBuf bytes.Buffer
-	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+	logger := slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	clk := &mutableTestClock{now: time.Date(2026, 12, 2, 15, 0, 10, 0, time.UTC)}
 	txMgr := postgres.NewTxManager(pool)
 	bus := postgres.NewEventBus(pool)
