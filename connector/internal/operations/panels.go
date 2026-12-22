@@ -247,14 +247,9 @@ func (g *Operations) rememberOnlyBlock(thread, docID string, d depositedPanels) 
 	}
 }
 
-// seenByHuman appends to the line of a write what the human will see of the
-// deck. The write is already done: a failed reading only says where to look.
-func (g *Operations) seenByHuman(line, thread, docID string, full bool) string {
-	return g.seenWith(line, thread, docID, full, nil)
-}
-
-// seenWith is seenByHuman with the warnings the write's answer carried: each one
-// is printed with the command that fixes it, after what the human will see.
+// seenWith appends to the line of a write what the human will see of the deck,
+// and the warnings the write's answer carried, each with the command that fixes
+// it. The write is already done: a failed reading only says where to look.
 func (g *Operations) seenWith(line, thread, docID string, full bool, warnings []apiv3.DeckWarning) string {
 	var d apiv3.DeckResponse
 	_, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+docID, &d)
