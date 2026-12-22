@@ -106,7 +106,6 @@ type DeclaredConnector struct {
 type StoredInventory struct {
 	Tools        []json.RawMessage `json:"tools"`
 	Roots        []json.RawMessage `json:"roots"`
-	Accounts     []json.RawMessage `json:"accounts"`
 	ToolAccounts []json.RawMessage `json:"tool_accounts"`
 }
 
@@ -231,21 +230,28 @@ func DecodeCapabilities(raw []byte) (caps Capabilities, unknown int) {
 	return caps, unknown
 }
 
-// StoredRepository is a repository entry of a stored document.
+// StoredRepository is a repository entry of a stored document. ToApprove is the
+// flag every connector declares (`to_approve`): the project is not approved on
+// its machine.
 type StoredRepository struct {
-	Name          string `json:"name"`
-	Path          string `json:"path"`
-	NeedsApproval bool   `json:"needs_approval"`
-	RequestedAt   string `json:"requested_at"`
+	Name        string `json:"name"`
+	Path        string `json:"path"`
+	ToApprove   bool   `json:"to_approve"`
+	RequestedAt string `json:"requested_at"`
 }
 
 // DecodeStoredRepository reads a repository entry: an object, or a bare text
-// whose meaning (name or path) is the reader's.
+// whose meaning (name or path) is the reader's. An entry stored before the
+// English keys carries `needs_approval` instead of `to_approve`, read only when
+// `to_approve` is absent.
 func DecodeStoredRepository(raw json.RawMessage) (repo StoredRepository, text string) {
 	if json.Unmarshal(raw, &text) == nil {
 		return StoredRepository{}, text
 	}
-	DecodeObject(raw, &repo)
+	keys, _ := DecodeObject(raw, &repo)
+	if _, declared := keys["to_approve"]; !declared {
+		_ = json.Unmarshal(keys["needs_approval"], &repo.ToApprove)
+	}
 	return repo, ""
 }
 
