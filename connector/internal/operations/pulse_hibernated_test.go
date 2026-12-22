@@ -8,6 +8,8 @@ import (
 )
 
 func TestPulseHibernatedLabel(t *testing.T) {
+	// Literal on purpose: the pulse reads the presence of its `trees` key, which
+	// a typed PulseResponse always writes (as null).
 	payload := pyjson.O("items", []any{
 		pyjson.O("handle", "project-gemini@host", "sessions", []any{
 			pyjson.O(
