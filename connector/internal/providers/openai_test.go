@@ -150,6 +150,19 @@ func TestOpenAIReadQuotas(t *testing.T) {
 		t.Fatalf("ReadQuotasConditionCode: want %q, got %q", apiv3.QuotaReadNoRecentRateLimit, code)
 	}
 
+	// The source says why it holds no window: the reason is kept, the code too.
+	current = &contract.Quotas{Unmeasured: "the daemon did not answer"}
+	want := "no recent Codex session rate limit reported (the daemon did not answer)"
+	if cond := o.ReadQuotasCondition(acc); cond != want {
+		t.Fatalf("condition: %q", cond)
+	}
+	if got, err := o.ReadQuotas(acc); got != nil || !errors.As(err, &failure) {
+		t.Fatalf("unmeasured: %+v %v", got, err)
+	}
+	if failure.Reason != want || failure.Code != apiv3.QuotaReadNoRecentRateLimit {
+		t.Fatalf("failure: %q %q", failure.Reason, failure.Code)
+	}
+
 	// Recent measurement available: plan falls back to account Conf when absent.
 	current = &contract.Quotas{
 		Windows: []contract.Window{
