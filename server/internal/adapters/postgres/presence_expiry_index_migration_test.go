@@ -10,15 +10,15 @@ import (
 	"odea/server/internal/ports"
 )
 
-// TestPresenceExpiryIndexMigration000080 drops the expiry index of a populated
+// TestPresenceExpiryIndexMigration000078 drops the expiry index of a populated
 // presence table, then checks that the rows stay and that the purge removes the
 // expired one and keeps the live one.
-func TestPresenceExpiryIndexMigration000080(t *testing.T) {
+func TestPresenceExpiryIndexMigration000078(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000080_")); err != nil {
-		t.Fatalf("migrate pre-000080: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000078_")); err != nil {
+		t.Fatalf("migrate pre-000078: %v", err)
 	}
 
 	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
@@ -39,13 +39,13 @@ func TestPresenceExpiryIndexMigration000080(t *testing.T) {
 		return exists
 	}
 	if !indexExists() {
-		t.Fatal("the expiry index must exist before 000080")
+		t.Fatal("the expiry index must exist before 000078")
 	}
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000080: %v", err)
+		t.Fatalf("migrate 000078: %v", err)
 	}
 	if indexExists() {
-		t.Fatal("000080 must drop the expiry index")
+		t.Fatal("000078 must drop the expiry index")
 	}
 
 	remaining := func() []int64 {
@@ -61,11 +61,11 @@ func TestPresenceExpiryIndexMigration000080(t *testing.T) {
 	}
 
 	// Idempotent rerun: forget the applied version so the migrator runs it again.
-	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000080_drop_presence_expiry_index.sql'`); err != nil {
-		t.Fatalf("forget migration 000080: %v", err)
+	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000078_drop_presence_expiry_index.sql'`); err != nil {
+		t.Fatalf("forget migration 000078: %v", err)
 	}
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("rerun 000080: %v", err)
+		t.Fatalf("rerun 000078: %v", err)
 	}
 
 	if _, err := postgres.NewEphemeralStore(pool, ports.NewFakeClock(now)).SweepExpired(ctx); err != nil {
