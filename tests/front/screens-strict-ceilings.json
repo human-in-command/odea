@@ -310,7 +310,7 @@
   "threads/thread-composer.js": 44,
   "threads/thread-gateway.js": 14,
   "threads/thread-list.js": 36,
-  "threads/thread-live.js": 29,
+  "threads/thread-live.js": 28,
   "threads/thread-panels.js": 26,
   "threads/thread-permission.js": 19,
   "threads/thread-prefs.js": 16,

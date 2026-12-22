@@ -15,7 +15,8 @@
  * @property {boolean} pourtoi
  * @property {boolean} sessions
  * @property {boolean} reseau
- * @property {string} fil
+ * @property {number|string} fil
+ * @property {string[]} [families]
  *
  * @typedef {object} SseEventSourceLike
  * @property {(type: string, listener: (ev: {data?: string}) => void) => void} addEventListener
@@ -50,6 +51,33 @@ const BROAD_SCOPE = Object.freeze({
   fil: '*',
 });
 
+/** The events that change the messages of a thread or its sheet. */
+const MESSAGE_EVENTS = new Set(['message_created', 'message.created', 'request_created',
+  'request_status_changed', 'request.withdrawn', 'reaction_changed', 'receipt.updated',
+  'thread_state_changed', 'participant_added', 'participant.left', 'participant.removed',
+  'wakeup_scheduled', 'wakeup_withdrawn', 'wakeup.stopped']);
+
+/** Session events that write no line in a thread. */
+const SESSION_EVENTS = new Set(['session.activity', 'session.presence', 'session.metrics']);
+
+/**
+ * What an event changes in a thread (`threadRoutes` of change-pure.js), or null when the
+ * type is not listed: the open thread then reads all its routes.
+ * @param {string} type
+ * @param {{kind?: unknown}} payload
+ * @returns {string[]|null}
+ */
+function eventFamilies(type, payload) {
+  // Documents and decks are announced as messages of kind `system`.
+  if (MESSAGE_EVENTS.has(type)) return payload.kind === 'system' ? ['message', 'deck'] : ['message'];
+  if (type.startsWith('secret.')) return ['secret'];
+  if (type.startsWith('permission.')) return ['permission'];
+  // A filed deck writes its line too.
+  if (type.startsWith('deck.')) return ['message', 'deck'];
+  if (SESSION_EVENTS.has(type) && !('thread_id' in payload)) return ['session'];
+  return null;
+}
+
 /**
  * Converts a raw SSE `odea.change` JSON data frame into an `odea:change`
  * scope object compatible with `change-pure.js` (`affectedViews`).
@@ -73,35 +101,32 @@ export function parseChangeScope(rawData) {
   const threadId = Number.isInteger(payload.thread_id) && payload.thread_id > 0
     ? payload.thread_id
     : null;
+  const families = eventFamilies(type, payload);
+  /** @param {SseScope} scope @returns {SseScope} */
+  const withFamilies = (scope) => (families ? { ...scope, families } : scope);
 
   if (threadId !== null) {
-    return {
+    return withFamilies({
       fils: true,
       pourtoi: true,
       sessions: type.startsWith('session.') || type.startsWith('handoff.'),
       reseau: true,
       fil: threadId,
-    };
+    });
   }
   if (type === 'session.activity' || type === 'session.presence') {
-    return {
-      fils: true,
-      pourtoi: true,
-      sessions: true,
-      reseau: true,
-      fil: '*',
-    };
+    return withFamilies({ ...BROAD_SCOPE });
   }
   if (type.startsWith('session.') || type.startsWith('handoff.')) {
-    return {
+    return withFamilies({
       fils: false,
       pourtoi: true,
       sessions: true,
       reseau: true,
       fil: '*',
-    };
+    });
   }
-  return { ...BROAD_SCOPE };
+  return withFamilies({ ...BROAD_SCOPE });
 }
 
 /**

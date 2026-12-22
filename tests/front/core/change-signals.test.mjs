@@ -219,8 +219,96 @@ cas('archive or restore a document: the thread refreshes, not the list', () => {
   assert.equal(p('GET', '/api/v3/ui/threads/88/documents/41/archive'), null);
 });
 
+const routes = (familles) => [...P.threadRoutes(familles)];
+const SEVEN = ['messages', 'thread', 'documents', 'attachments', 'decks', 'permissions', 'secrets'];
+
+cas('routes: a message reads messages and thread', () => {
+  assert.deepEqual(routes(['message']), ['messages', 'thread']);
+});
+
+cas('routes: a permission reads the permissions', () => {
+  assert.deepEqual(routes(['permission']), ['permissions']);
+});
+
+cas('routes: a secret reads the secrets', () => {
+  assert.deepEqual(routes(['secret']), ['secrets']);
+});
+
+cas('routes: a deck reads the documents panel', () => {
+  assert.deepEqual(routes(['deck']), ['documents', 'attachments', 'decks']);
+});
+
+cas('routes: a session reads the thread and the permissions', () => {
+  assert.deepEqual(routes(['session']), ['thread', 'permissions']);
+});
+
+cas('routes: families add up; unknown, empty or absent reads the seven', () => {
+  assert.deepEqual(routes(['message', 'secret']), ['messages', 'thread', 'secrets']);
+  for (const familles of [['message', 'autre'], ['toString'], [], null, undefined]) {
+    assert.deepEqual(routes(familles), SEVEN, String(familles));
+  }
+});
+
+cas('routes: new system lines and files bring the panels not read yet', () => {
+  const done = new Set(['messages', 'thread']);
+  assert.deepEqual(P.messageRoutes([{ kind: 'message', files: [] }], done), []);
+  assert.deepEqual(P.messageRoutes([{ kind: 'message', files: [{ name: 'a' }] }], done), ['attachments']);
+  assert.deepEqual(P.messageRoutes([{ kind: 'system' }], done), ['documents', 'attachments', 'decks']);
+  assert.deepEqual(P.messageRoutes([{ kind: 'system' }], new Set(SEVEN)), []);
+});
+
+cas('merge: families add up; a side without them asks for all routes', () => {
+  const s = (fil, families) => ({ fils: false, pourtoi: false, sessions: false, reseau: false, fil,
+    ...(families ? { families } : {}) });
+  assert.deepEqual(P.mergeScopes(s(4, ['message']), s(4, ['secret'])).families, ['message', 'secret']);
+  assert.deepEqual(P.mergeScopes(s(null), s(4, ['secret'])).families, ['secret']);
+  assert.deepEqual(P.mergeScopes(null, s(4, ['secret'])).families, ['secret']);
+  assert.equal(P.mergeScopes(s(4, ['message']), s(4)).families, undefined);
+});
+
 cas('views: no scope, no view', () => {
   assert.deepEqual(vues(null, FILS), []);
+});
+
+// Asynchronous: awaited before the report.
+async function casAsync(nom, f) {
+  n += 1;
+  try { await f(); } catch (e) { echecs += 1; console.error(`ÉCHEC : ${nom}\n  ${e.message}`); }
+}
+
+await casAsync('reader: routes asked for during a read are read right after, once', async () => {
+  const lus = [];
+  let lacher;
+  const porte = new Promise((r) => { lacher = r; });
+  const lire = P.createRouteReader(async (voulues, parUsager) => {
+    lus.push([[...voulues], parUsager]);
+    if (lus.length === 1) await porte;
+  });
+  const course = lire(['messages', 'thread']);
+  assert.equal(lire(['secrets']), null);
+  assert.equal(lire(['permissions', 'secrets'], true), null);
+  lacher();
+  await course;
+  assert.deepEqual(lus, [[['messages', 'thread'], false], [['secrets', 'permissions'], true]]);
+});
+
+await casAsync('reader: an empty request leaves no user flag to the next read', async () => {
+  const lus = [];
+  const lire = P.createRouteReader((voulues, parUsager) => {
+    lus.push(parUsager);
+    if (lus.length === 1) lire([], parUsager);
+  });
+  await lire(['messages'], true);
+  await lire(['messages']);
+  assert.deepEqual(lus, [true, false]);
+});
+
+await casAsync('reader: a failed read frees the reader', async () => {
+  let appels = 0;
+  const lire = P.createRouteReader(async () => { appels += 1; if (appels === 1) throw new Error('x'); });
+  await assert.rejects(lire(['thread']));
+  await lire(['thread']);
+  assert.equal(appels, 2);
 });
 
 console.log(`${n - echecs}/${n} cas`);
