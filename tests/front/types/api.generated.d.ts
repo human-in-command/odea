@@ -8509,6 +8509,7 @@ export interface UiOverviewSession {
   answer: SessionAnswerView | null;
   hibernated: boolean;
   hibernated_at: string | null;
+  spawn_parent_code: string | null;
   delivery_blocked: string | null;
   waiting: boolean | null;
   started_at: string;

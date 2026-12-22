@@ -38,7 +38,7 @@ func TestUIOverviewPayloadJSONParity(t *testing.T) {
 					"agent_name": "w1", "owner_display_name": "Owner", "is_mine": true, "repo": "odea",
 					"agent_type": "claude-code", "color_slot": 2, "color_hex": "#fff",
 					"liaisons": []map[string]any{{"id": int64(10), "name": "pro", "organization": "Acme", "context_tags": []string{"work"}}},
-					"state":    "listening", "answer": nil, "hibernated": false, "hibernated_at": nil,
+					"state":    "listening", "answer": nil, "hibernated": false, "hibernated_at": nil, "spawn_parent_code": "p1",
 					"delivery_blocked": nil, "waiting": nil, "started_at": "2026-12-10T00:00:00Z", "ended_at": nil,
 					"wake_mode": "push", "last_pulse_at": nil, "waiting_until": nil, "last_seen_at": "2026-12-15T00:00:00Z",
 					"messages": 3, "recent": 1,
@@ -54,7 +54,7 @@ func TestUIOverviewPayloadJSONParity(t *testing.T) {
 					"agent_name": "anon", "owner_display_name": "Ann", "is_mine": false, "repo": "",
 					"agent_type": "codex", "color_slot": 0, "color_hex": nil,
 					"liaisons": []map[string]any{},
-					"state":    "busy", "answer": map[string]any{"reason": "offline", "until": nil}, "hibernated": false, "hibernated_at": nil,
+					"state":    "busy", "answer": map[string]any{"reason": "offline", "until": nil}, "hibernated": false, "hibernated_at": nil, "spawn_parent_code": nil,
 					"delivery_blocked": nil, "waiting": nil, "started_at": "2026-12-11T00:00:00Z", "ended_at": nil,
 					"wake_mode": "push", "last_pulse_at": nil, "waiting_until": nil, "last_seen_at": "2026-12-15T01:00:00Z",
 					"messages": 0, "recent": 0,
@@ -172,7 +172,7 @@ func TestUIOverviewPayloadJSONParity(t *testing.T) {
 					AgentName: "w1", OwnerDisplayName: "Owner", IsMine: true, Repo: "odea",
 					AgentType: "claude-code", ColorSlot: 2, ColorHex: strPtr("#fff"),
 					Liaisons: []overviewSessionLiaison{{ID: 10, Name: "pro", Organization: "Acme", ContextTags: []string{"work"}}},
-					State:    "listening", Answer: nil, Hibernated: false, HibernatedAt: nil,
+					State:    "listening", Answer: nil, Hibernated: false, HibernatedAt: nil, SpawnParentCode: strPtr("p1"),
 					DeliveryBlocked: nil, Waiting: nil, StartedAt: "2026-12-10T00:00:00Z", EndedAt: nil,
 					WakeMode: "push", LastPulseAt: nil, WaitingUntil: nil, LastSeenAt: "2026-12-15T00:00:00Z",
 					Messages: 3, Recent: 1,
@@ -361,3 +361,19 @@ func TestUIOverviewWireDetails(t *testing.T) {
 }
 
 func boolPtr(v bool) *bool { return &v }
+
+// TestOverviewSessionEntryCarriesSpawnParentCode pins that the spawn parent
+// read from the row reaches the wire entry, and stays null without one.
+func TestOverviewSessionEntryCarriesSpawnParentCode(t *testing.T) {
+	var listening, busy, silent int
+	b := &overviewSessionBuild{listening: &listening, busy: &busy, silent: &silent}
+	parent := "p1"
+	withParent := b.buildOverviewSessionEntry(overviewSessRow{id: 1, code: "w1", spawnParentCode: &parent})
+	if withParent.SpawnParentCode == nil || *withParent.SpawnParentCode != "p1" {
+		t.Fatalf("spawn_parent_code = %v, want p1", withParent.SpawnParentCode)
+	}
+	root := b.buildOverviewSessionEntry(overviewSessRow{id: 2, code: "r1"})
+	if root.SpawnParentCode != nil {
+		t.Fatalf("spawn_parent_code = %v, want nil", *root.SpawnParentCode)
+	}
+}

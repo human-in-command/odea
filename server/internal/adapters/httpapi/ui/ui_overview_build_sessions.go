@@ -193,6 +193,7 @@ func (h *Handler) scanOverviewSessionRows(ctx context.Context, actor domain.Acto
 				accountLabel:     r.AccountLabel,
 				hibernated:       r.Hibernated,
 				hibernatedAt:     r.HibernatedAt,
+				spawnParentCode:  r.SpawnParentCode,
 			}
 			sList = append(sList, sr)
 			sids = append(sids, sr.id)
@@ -377,6 +378,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		Answer:            httpx.SessionAnswerJSON(answer),
 		Hibernated:        sr.hibernated,
 		HibernatedAt:      httpx.NullableTimeStr(sr.hibernatedAt),
+		SpawnParentCode:   sr.spawnParentCode,
 		DeliveryBlocked:   vf.delivBlockedVal,
 		Waiting:           nil,
 		StartedAt:         chainStarted.UTC().Format(time.RFC3339Nano),

@@ -44535,6 +44535,7 @@ components:
         - role
         - session_id
         - spaces
+        - spawn_parent_code
         - started_at
         - state
         - threads
@@ -44671,6 +44672,10 @@ components:
             - 'null'
           items:
             type: string
+        spawn_parent_code:
+          type:
+            - string
+            - 'null'
         started_at:
           type: string
         state:
