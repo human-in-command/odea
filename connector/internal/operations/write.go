@@ -142,6 +142,10 @@ func (g *Operations) setHidden(a A, action, done string) (Output, error) {
 // remove it (`--remove`). The reaction (the emoji or its label) passes as
 // is, encoded in the path: only the server knows the palette and reads the
 // label.
+// reactionMeanings is what a reaction tells its reader, for those with an
+// agreed meaning; `odea help react` says the same (grammar/write.json).
+var reactionMeanings = map[string]string{"👀": "I am on it", "👍": "agreed", "✅": "done", "🤔": "a doubt"}
+
 func (g *Operations) react(a A, _ *string) (Output, error) {
 	method := "PUT"
 	if a.Bool("remove") {
@@ -173,6 +177,9 @@ func (g *Operations) react(a A, _ *string) (Output, error) {
 		text += " · thread " + a.String("thread")
 		if r.Notified {
 			text += " · author notified"
+		}
+		if meaning := reactionMeanings[r.Emoji]; meaning != "" && change {
+			text += " · says: " + meaning
 		}
 	}
 	return Output{Text: text, Raw: raw}, nil
