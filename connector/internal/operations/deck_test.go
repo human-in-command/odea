@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // `odea travail <ouvrir|liste|lire>` and `odea bloc
@@ -20,7 +21,7 @@ func txt(s string) *string { return &s }
 func block(id, version int64) *pyjson.Object { return v3fake.JSON(v3fake.Block(id, version)) }
 
 func TestDeckOpen(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("id", int64(7), "title", "Plan de recette"), nil)
+	g, seenSet := fakeOperations(v3fake.Deck(7, "Plan de recette"), nil)
 	output, err := g.work(A{"operation": grammar.Str("open"), "thread": grammar.Int64(88), "title": grammar.Str("Plan de recette")}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -42,8 +43,7 @@ func TestDeckOpenWithoutTitle(t *testing.T) {
 }
 
 func TestDeckRead(t *testing.T) {
-	rep := pyjson.O("id", int64(7), "title", "Plan", "owner", pyjson.O("handle", "nexus@host"),
-		"block_count", int64(1), "blocks", []any{block(412, 3)})
+	rep := v3fake.DeckDetail(v3fake.Deck(7, "Plan"), v3fake.Block(412, 3))
 	g, seenSet := fakeOperations(rep, nil)
 	output, err := g.work(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "d": grammar.Int64(7), "archived": grammar.Bool(true)}, nil)
 	if err != nil {
@@ -64,7 +64,7 @@ func TestDeckRead(t *testing.T) {
 }
 
 func TestDeckList(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("items", []any{}), nil)
+	g, seenSet := fakeOperations(apiv3.DeckListResponse{Items: []apiv3.DeckListItemResponse{}}, nil)
 	output, err := g.work(A{"operation": grammar.Str("list"), "thread": grammar.Int64(88)}, nil)
 	if err != nil || output.Text != "no decks" {
 		t.Errorf("%q / %v", output.Text, err)
@@ -121,7 +121,7 @@ func TestBlockAddWithNothing(t *testing.T) {
 }
 
 func TestBlockEdit(t *testing.T) {
-	g, seenSet := fakeOperations(block(412, 4), nil)
+	g, seenSet := fakeOperations(v3fake.Block(412, 4), nil)
 	output, err := g.block(A{"operation": grammar.Str("edit"), "thread": grammar.Int64(88), "n": grammar.Int64(412), "version": grammar.Int64(3)},
 		txt("Neuf"))
 	if err != nil {
@@ -138,7 +138,7 @@ func TestBlockEdit(t *testing.T) {
 }
 
 func TestBlockEditEmptyCaption(t *testing.T) {
-	g, seenSet := fakeOperations(block(413, 2), nil)
+	g, seenSet := fakeOperations(v3fake.Block(413, 2), nil)
 	if _, err := g.block(A{"operation": grammar.Str("edit"), "thread": grammar.Int64(88), "n": grammar.Int64(413), "version": grammar.Int64(1),
 		"caption": grammar.Str("")}, nil); err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestBlockVersionRequired(t *testing.T) {
 }
 
 func TestBlockMoveArchive(t *testing.T) {
-	g, seenSet := fakeOperations(block(412, 5), nil)
+	g, seenSet := fakeOperations(v3fake.Block(412, 5), nil)
 	output, err := g.block(A{"operation": grammar.Str("move"), "thread": grammar.Int64(88), "n": grammar.Int64(412), "version": grammar.Int64(4),
 		"after": grammar.Int64(409)}, nil)
 	if err != nil || output.Text != "ok block #412 v5 · position 2 · thread 88" {
@@ -186,7 +186,7 @@ func TestBlockMoveArchive(t *testing.T) {
 }
 
 func TestBlockRead(t *testing.T) {
-	g, seenSet := fakeOperations(block(412, 3), nil)
+	g, seenSet := fakeOperations(v3fake.Block(412, 3), nil)
 	output, err := g.block(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "n": grammar.Int64(412)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -201,12 +201,11 @@ func TestBlockRead(t *testing.T) {
 }
 
 func TestBlockReadVersions(t *testing.T) {
-	rep := pyjson.O("block", block(412, 2), "versions", []any{
-		pyjson.O("version", int64(1), "operation", "add", "content", "Avant", "by", pyjson.O("handle", "nexus@host"),
-			"at", "2026-10-09T18:00:00Z"),
-		pyjson.O("version", int64(2), "operation", "move", "content", "Avant", "position", int64(1),
-			"by", pyjson.O("handle", "nexus@host"), "at", "2026-10-09T18:05:00Z"),
-	})
+	versions := []apiv3.BlockVersionItem{
+		{Version: 1, Operation: apiv3.BlockVersionAdd, Content: txt("Avant"), By: v3fake.Actor("nexus@host"), At: "2026-10-09T18:00:00Z"},
+		{Version: 2, Operation: apiv3.BlockVersionMove, Content: txt("Avant"), Position: 1, By: v3fake.Actor("nexus@host"), At: "2026-10-09T18:05:00Z"},
+	}
+	rep := apiv3.BlockVersionsResponse{Block: v3fake.Block(412, 2), Items: versions, Versions: versions}
 	g, seenSet := fakeOperations(rep, nil)
 	output, err := g.block(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "n": grammar.Int64(412), "versions": grammar.Bool(true)}, nil)
 	if err != nil {
@@ -222,10 +221,12 @@ func TestBlockReadVersions(t *testing.T) {
 }
 
 func TestBlockReadVersionsCanonicalAttachmentAndItemsFallback(t *testing.T) {
-	rep := pyjson.O("block", block(412, 2), "versions", []any{
-		pyjson.O("version", int64(1), "operation", "add", "attachment", int64(77), "caption", "First draft",
-			"by", pyjson.O("handle", "worker@host"), "at", "2026-10-09T18:00:00Z"),
-	})
+	attachment := int64(77)
+	versions := []apiv3.BlockVersionItem{
+		{Version: 1, Operation: apiv3.BlockVersionAdd, Attachment: &attachment, Caption: txt("First draft"),
+			By: v3fake.Actor("worker@host"), At: "2026-10-09T18:00:00Z"},
+	}
+	rep := apiv3.BlockVersionsResponse{Block: v3fake.Block(412, 2), Items: versions, Versions: versions}
 	g, _ := fakeOperations(rep, nil)
 	output, err := g.block(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "n": grammar.Int64(412), "versions": grammar.Bool(true)}, nil)
 	if err != nil {
@@ -260,8 +261,8 @@ func TestBlockServerRefusal(t *testing.T) {
 // reading of the block with its status and its remarks.
 
 func TestBlockRemark(t *testing.T) {
-	rep := pyjson.O("remark", pyjson.O("id", int64(5), "body", "Le titre est flou."),
-		"block_id", int64(412), "woken", []any{"nexus@host"})
+	rep := apiv3.BlockRemarkCreatedResponse{Remark: apiv3.RemarkResponse{ID: 5, Body: "Le titre est flou."},
+		BlockID: 412, Woken: []string{"nexus@host"}}
 	g, seenSet := fakeOperations(rep, nil)
 	output, err := g.block(A{"operation": grammar.Str("remark"), "thread": grammar.Int64(88), "n": grammar.Int64(412)}, txt("Le titre est flou."))
 	if err != nil {
@@ -278,7 +279,7 @@ func TestBlockRemark(t *testing.T) {
 }
 
 func TestBlockRemarkOnOwnBlock(t *testing.T) {
-	g, _ := fakeOperations(pyjson.O("remark", pyjson.O("id", int64(6)), "block_id", int64(412), "woken", nil), nil)
+	g, _ := fakeOperations(apiv3.BlockRemarkCreatedResponse{Remark: apiv3.RemarkResponse{ID: 6}, BlockID: 412}, nil)
 	output, err := g.block(A{"operation": grammar.Str("remark"), "thread": grammar.Int64(88), "n": grammar.Int64(412), "secret_ok": grammar.Bool(true)}, txt("x"))
 	if err != nil || output.Text != "ok remark #6 on block #412 · thread 88" {
 		t.Errorf("%q / %v", output.Text, err)
@@ -293,12 +294,11 @@ func TestBlockRemarkWithoutText(t *testing.T) {
 }
 
 func TestBlockReadStatusAndRemarks(t *testing.T) {
-	b := block(412, 3)
-	b.Set("status", "to_redo")
-	b.Set("remarks", []any{
-		pyjson.O("id", int64(5), "body", "Le titre est flou.", "by", pyjson.O("handle", "emma@humain"),
-			"at", "2026-10-09T18:10:00Z"),
-	})
+	b := v3fake.Block(412, 3)
+	b.Status = txt("to_redo")
+	b.Remarks = []apiv3.RemarkResponse{
+		{ID: 5, Body: "Le titre est flou.", By: v3fake.Actor("emma@humain"), At: "2026-10-09T18:10:00Z"},
+	}
 	g, _ := fakeOperations(b, nil)
 	output, err := g.block(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "n": grammar.Int64(412)}, nil)
 	if err != nil {
@@ -314,9 +314,11 @@ func TestBlockReadStatusAndRemarks(t *testing.T) {
 // The document's global remarks are read with it, apart from those of the
 // blocks.
 func TestDeckReadGlobalRemarks(t *testing.T) {
-	g, _ := fakeOperations(pyjson.O("id", int64(143), "title", "Plan", "block_count", int64(1), "blocks", []any{block(412, 3)},
-		"global_remarks", []any{pyjson.O("id", int64(41), "block_id", nil, "body", "Revoir l'ensemble.",
-			"by", pyjson.O("handle", "emma@humain"), "at", "2025-10-02T12:00:00Z")}), nil)
+	deck := v3fake.DeckDetail(v3fake.Deck(143, "Plan"), v3fake.Block(412, 3))
+	deck.GlobalRemarks = []apiv3.RemarkResponse{
+		{ID: 41, Body: "Revoir l'ensemble.", By: v3fake.Actor("emma@humain"), At: "2025-10-02T12:00:00Z"},
+	}
+	g, _ := fakeOperations(deck, nil)
 	output, err := g.work(A{"operation": grammar.Str("read"), "thread": grammar.Int64(98), "d": grammar.Int64(143)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -328,10 +330,10 @@ func TestDeckReadGlobalRemarks(t *testing.T) {
 }
 
 func TestDeckReadStatusAndRemarkCount(t *testing.T) {
-	b := block(412, 3)
-	b.Set("status", "kept")
-	b.Set("remarks", []any{pyjson.O("id", int64(5)), pyjson.O("id", int64(6))})
-	g, _ := fakeOperations(pyjson.O("id", int64(7), "title", "Plan", "block_count", int64(1), "blocks", []any{b}), nil)
+	b := v3fake.Block(412, 3)
+	b.Status = txt("kept")
+	b.Remarks = []apiv3.RemarkResponse{{ID: 5}, {ID: 6}}
+	g, _ := fakeOperations(v3fake.DeckDetail(v3fake.Deck(7, "Plan"), b), nil)
 	output, err := g.work(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "d": grammar.Int64(7)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -347,7 +349,7 @@ func TestDeckReadStatusAndRemarkCount(t *testing.T) {
 // the passage is no longer found.
 
 func TestBlockRemarkQuote(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("remark", pyjson.O("id", int64(7)), "block_id", int64(412), "woken", nil), nil)
+	g, seenSet := fakeOperations(apiv3.BlockRemarkCreatedResponse{Remark: apiv3.RemarkResponse{ID: 7}, BlockID: 412}, nil)
 	output, err := g.block(A{"operation": grammar.Str("remark"), "thread": grammar.Int64(98), "n": grammar.Int64(412),
 		"quote": grammar.Str("le délai de trois jours")}, txt("Trop court."))
 	if err != nil || output.Text != "ok remark #7 on block #412 (passage quoted) · thread 98" {
@@ -358,6 +360,7 @@ func TestBlockRemarkQuote(t *testing.T) {
 	}
 }
 
+// anchoredRemark stays a pyjson object: reply_test.go sets fields on it.
 func anchoredRemark(currentState string) *pyjson.Object {
 	return pyjson.O("id", int64(7), "body", "Trop court.", "by", pyjson.O("handle", "emma@humain"),
 		"at", "2026-10-02T13:00:00Z", "anchor", pyjson.O("quote", "le délai\nde trois jours", "before", "", "after", ""),
@@ -400,10 +403,11 @@ func TestDeckReadEditedQuote(t *testing.T) {
 // the reading, with the command that restores it; a live deck has no such
 // line.
 func TestDeckReadArchived(t *testing.T) {
-	rep := pyjson.O("id", int64(168), "title", "Plan", "owner", pyjson.O("handle", "nexus@host"),
-		"block_count", int64(1), "blocks", []any{block(412, 3)},
-		"archived", true, "archived_at", "2025-10-02T12:00:00Z", "archived_by", "Emma")
-	g, _ := fakeOperations(rep, nil)
+	archived := v3fake.Deck(168, "Plan")
+	archived.Archived = true
+	archived.ArchivedAt = txt("2025-10-02T12:00:00Z")
+	archived.ArchivedBy = txt("Emma")
+	g, _ := fakeOperations(v3fake.DeckDetail(archived, v3fake.Block(412, 3)), nil)
 	output, err := g.work(A{"operation": grammar.Str("read"), "thread": grammar.Int64(253), "d": grammar.Int64(168)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -413,8 +417,7 @@ func TestDeckReadArchived(t *testing.T) {
 	if !strings.HasPrefix(output.Text, expected) {
 		t.Errorf("attendu en tête :\n%s\nsortie :\n%s", expected, output.Text)
 	}
-	alive, _ := fakeOperations(pyjson.O("id", int64(7), "title", "Plan", "block_count", int64(1),
-		"blocks", []any{block(412, 3)}, "archived", false, "archived_at", nil), nil)
+	alive, _ := fakeOperations(v3fake.DeckDetail(v3fake.Deck(7, "Plan"), v3fake.Block(412, 3)), nil)
 	s2, err := alive.work(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "d": grammar.Int64(7)}, nil)
 	if err != nil {
 		t.Fatal(err)
