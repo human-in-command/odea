@@ -41,8 +41,8 @@ func (a uiContentAdapter) ListHumanSelfAgentIDs(ctx context.Context, userID int6
 	return a.svc.ListHumanSelfAgentIDs(ctx, userID)
 }
 
-func (a uiContentAdapter) ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64) ([]httpx.DeckInboxQueryRow, error) {
-	rows, err := a.svc.ListDeckInboxRows(ctx, userID, threadID, onlyIDs)
+func (a uiContentAdapter) ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64, scope domain.DeckInboxScope) ([]httpx.DeckInboxQueryRow, error) {
+	rows, err := a.svc.ListDeckInboxRows(ctx, userID, threadID, onlyIDs, scope)
 	if err != nil {
 		return nil, err
 	}
