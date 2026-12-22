@@ -144,40 +144,42 @@ func loadSecretKeys(cfg config, logger *slog.Logger) (domain.SecretKeyRing, erro
 
 // repositories groups the PostgreSQL repositories the services share.
 type repositories struct {
-	txMgr         *postgres.TxManager
-	auth          *postgres.AuthRepo
-	machine       *postgres.MachineRepo
-	session       *postgres.SessionRepo
-	gateway       *postgres.GatewayRepo
-	messaging     *postgres.MessagingRepo
-	content       *postgres.ContentRepo
-	orchestration *postgres.OrchestrationRepo
-	projects      *postgres.ProjectsRepo
-	ui            *postgres.UIRepo
-	worker        *postgres.WorkerRepo
-	incident      *postgres.IncidentRepo
-	conduct       *postgres.ConductRepo
-	decisions     *postgres.MemoryDecisionsRepo
-	memorySearch  *postgres.MemorySearchRepo
+	txMgr          *postgres.TxManager
+	auth           *postgres.AuthRepo
+	machine        *postgres.MachineRepo
+	session        *postgres.SessionRepo
+	sessionSecrets *postgres.SessionSecretRepo
+	gateway        *postgres.GatewayRepo
+	messaging      *postgres.MessagingRepo
+	content        *postgres.ContentRepo
+	orchestration  *postgres.OrchestrationRepo
+	projects       *postgres.ProjectsRepo
+	ui             *postgres.UIRepo
+	worker         *postgres.WorkerRepo
+	incident       *postgres.IncidentRepo
+	conduct        *postgres.ConductRepo
+	decisions      *postgres.MemoryDecisionsRepo
+	memorySearch   *postgres.MemorySearchRepo
 }
 
 func newRepositories(pool *pgxpool.Pool) repositories {
 	return repositories{
-		txMgr:         postgres.NewTxManager(pool),
-		auth:          postgres.NewAuthRepo(pool),
-		machine:       postgres.NewMachineRepo(pool),
-		session:       postgres.NewSessionRepo(pool),
-		gateway:       postgres.NewGatewayRepo(pool),
-		messaging:     postgres.NewMessagingRepo(pool),
-		content:       postgres.NewContentRepo(pool),
-		orchestration: postgres.NewOrchestrationRepo(pool),
-		projects:      postgres.NewProjectsRepo(pool),
-		ui:            postgres.NewUIRepo(pool),
-		worker:        postgres.NewWorkerRepo(pool),
-		incident:      postgres.NewIncidentRepo(pool),
-		conduct:       postgres.NewConductRepo(pool),
-		decisions:     postgres.NewMemoryDecisionsRepo(pool),
-		memorySearch:  postgres.NewMemorySearchRepo(pool),
+		txMgr:          postgres.NewTxManager(pool),
+		auth:           postgres.NewAuthRepo(pool),
+		machine:        postgres.NewMachineRepo(pool),
+		session:        postgres.NewSessionRepo(pool),
+		sessionSecrets: postgres.NewSessionSecretRepo(pool),
+		gateway:        postgres.NewGatewayRepo(pool),
+		messaging:      postgres.NewMessagingRepo(pool),
+		content:        postgres.NewContentRepo(pool),
+		orchestration:  postgres.NewOrchestrationRepo(pool),
+		projects:       postgres.NewProjectsRepo(pool),
+		ui:             postgres.NewUIRepo(pool),
+		worker:         postgres.NewWorkerRepo(pool),
+		incident:       postgres.NewIncidentRepo(pool),
+		conduct:        postgres.NewConductRepo(pool),
+		decisions:      postgres.NewMemoryDecisionsRepo(pool),
+		memorySearch:   postgres.NewMemorySearchRepo(pool),
 	}
 }
 
@@ -213,7 +215,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	authSvc := newAuthService(clk, repos.txMgr, repos.auth, repos.machine, repos.session, repos.gateway)
 	enrollSvc := newEnrollmentService(clk, repos.txMgr, repos.auth, repos.machine)
 	machineSvc := newMachinesService(logger, repos.machine)
-	sessionSvc := newSessionService(clk, repos.txMgr, repos.session, repos.orchestration, st.ephemeral)
+	sessionSvc := newSessionService(clk, repos.txMgr, repos.session, repos.sessionSecrets, repos.orchestration, st.ephemeral)
 	messagingSvc := newMessagingService(cfg, logger, clk, repos, st)
 	sessionSvc.SetLocation(cfg.Location)
 	contentSvc := newContentService(clk, repos, st)
@@ -265,6 +267,7 @@ type workerParts struct {
 
 func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.Pool, repos repositories, svcs services, st stores) workerParts {
 	workerCfg := newWorkerConfig(cfg)
+	workerCfg.AutoAnswerNotBefore = clk.Now().UTC().Add(domain.AutoAnswerDelay)
 	workerSvc := workerapp.NewService(repos.txMgr, workerapp.Stores{
 		Locks:              repos.worker,
 		ThreadOutputs:      repos.worker,
@@ -291,6 +294,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		StuckSessions:      repos.worker,
 		ProjectMarks:       repos.worker,
 		ThreadZDR:          repos.worker,
+		AutoAnswers:        repos.worker,
 	}, st.eventBus, st.ephemeral, clk, logger, workerCfg)
 	workerSvc.SetWarmHibernateOrchestrator(svcs.orchestration)
 	workerSvc.SetExpiredHandoffRescuer(svcs.orchestration)
@@ -377,6 +381,10 @@ func newHTTPDependencies(
 	st stores,
 	build buildInfo,
 ) httpapi.Dependencies {
+	var autoAnswerNotBefore time.Time
+	if worker.svc != nil {
+		autoAnswerNotBefore = worker.svc.AutoAnswerNotBefore()
+	}
 	memory := memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions))
 	return httpapi.Dependencies{
 		Version:          build.version,
@@ -412,5 +420,7 @@ func newHTTPDependencies(
 		PublicURL:        cfg.PublicURL,
 		StaticDir:        cfg.StaticDir,
 		BinariesDir:      cfg.BinariesDir,
+
+		AutoAnswerNotBefore: autoAnswerNotBefore,
 	}
 }

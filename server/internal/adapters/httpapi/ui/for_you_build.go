@@ -129,7 +129,9 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 	badge := len(s.questions) + len(s.decks) + len(s.compactions) + len(s.joinRequests) +
 		len(s.handoffs) + len(s.permissions) + len(s.disconnections) + len(s.alerts) +
 		len(s.newLogins) + len(s.enrollments) + len(s.factorChanges) + len(s.pendingInvites) +
-		len(s.gatewayProposals)
+		len(s.gatewayProposals) -
+		// A card about to be answered automatically waits for nobody.
+		h.markAutoDepartures(ctx, s.questions)
 	out := ForYouPayloadJSON{
 		AbandonedHandoffs:      s.handoffs,
 		Badge:                  badge,

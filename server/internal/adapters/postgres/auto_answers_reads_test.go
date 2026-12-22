@@ -71,7 +71,7 @@ func TestAutomaticAnswerReads(t *testing.T) {
 			t.Errorf("%s: extras = %+v, %v", status, extras, err)
 		}
 		row, err := msgs.GetRequestDetailRow(ctx, card)
-		if err != nil || row.IsAutomaticAnswer != (status == "sent") {
+		if err != nil || row.IsAutomaticAnswer != automatic {
 			t.Errorf("%s: request automatic = %v, %v", status, row.IsAutomaticAnswer, err)
 		}
 		decisions, err := msgs.ListThreadDecisionRows(ctx, threadID, 0, 10)

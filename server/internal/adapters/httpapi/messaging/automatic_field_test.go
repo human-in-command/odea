@@ -65,3 +65,35 @@ func TestThreadDecisionAutomaticField(t *testing.T) {
 		return threadDecisionToJSON(a, threadDecisionRow{ID: 1, CitesAutomaticAnswer: true}, passNames)
 	})
 }
+
+// An automatic answer is marked in its text for every reader but the person:
+// the automatic field stays theirs, so an agent or a guest reads the wording
+// in the body. A corrected answer keeps its mark (the first answer stays
+// written), so it reads the same way.
+func TestRequestDetailAutomaticAnswerBodyByReader(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
+	automatic := requestRow{
+		answeredAt:    &at,
+		automatic:     true,
+		optionsRaw:    []byte(`["yes","no"]`),
+		answerOptsRaw: []byte(`[0]`),
+	}
+	marked := domain.AutomaticAnswerText("yes")
+	for _, a := range []domain.Actor{automaticAgent, {Kind: domain.ActorGateway}} {
+		if got := buildRequestAnswer(a, automatic).Body; got != marked {
+			t.Errorf("%v reads %q, want %q", a.Kind, got, marked)
+		}
+	}
+	human := buildRequestAnswer(automaticHuman, automatic)
+	if human.Body != "" || human.Automatic == nil || !*human.Automatic {
+		t.Errorf("the person keeps an empty body and the automatic field: %+v", human)
+	}
+	typed := automatic
+	typed.automatic = false
+	typedText := "typed by the human"
+	typed.answerText = &typedText
+	if got := buildRequestAnswer(automaticAgent, typed).Body; got != typedText {
+		t.Errorf("a typed answer keeps its text: %q", got)
+	}
+}

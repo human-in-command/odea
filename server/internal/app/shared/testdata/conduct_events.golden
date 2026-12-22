@@ -1,0 +1,13 @@
+blocked	not_received	{"action":"post_message"}
+blocked_without_action	not_received	{}
+too_long	too_long	{"char_len":0,"kind":"message"}
+too_long_masked	too_long	{"also_triggered":["burst"],"char_len":9,"kind":"message"}
+thin_question	question_too_thin	{"char_len":0,"has_options":false,"kind":"message","open_question":false}
+open_question	open_question	{"char_len":5,"has_options":true,"kind":"message","open_question":true}
+journal	journal	{"is_question":false,"kind":"message","run":0}
+journal_gap	journal	{"gap_sec":0,"is_question":true,"kind":"message","run":4}
+burst	burst	{"kind":"message","pending_delivery_total":0}
+burst_full	burst	{"gap_sec":0,"kind":"message","pending_delivery_total":2,"prev_chars":0}
+goal_stale	goal_stale	{"kind":"message"}
+volatile_goal	volatile_goal	{"origin":"create_thread","triggers":["status_emoji"]}
+handoff_missing_sections	handoff_missing_sections	{"missing_count":3}

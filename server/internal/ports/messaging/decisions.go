@@ -2,6 +2,8 @@ package messaging
 
 import (
 	"context"
+
+	"odea/server/internal/domain"
 	"time"
 )
 
@@ -44,7 +46,9 @@ type CreateDecisionRecordParams struct {
 // DecisionRepository persists and validates thread decision records and speaker lookups.
 type DecisionRepository interface {
 	InsertDecisionRecord(ctx context.Context, in CreateDecisionRecordParams) (int64, error)
-	GetMessageThreadID(ctx context.Context, messageID int64) (int64, error)
+	// GetCitedMessage returns the thread of a cited message, and whether it is
+	// an automatic answer or a card whose standing answer is one.
+	GetCitedMessage(ctx context.Context, messageID int64) (domain.CitedMessage, error)
 	GetParticipantReadsFrom(ctx context.Context, threadID, agentID int64, sessionID *int64) (int64, error)
 	GetThreadMandateSpeakerInfo(ctx context.Context, threadID int64) (ThreadMandateSpeakerInfo, error)
 	ListParticipantsForDecision(ctx context.Context, threadID int64) ([]DecisionParticipantRow, error)

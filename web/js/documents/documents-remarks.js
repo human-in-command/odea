@@ -134,7 +134,7 @@ export function composeRemark(d) {
     if (!ok) return;
     ta.value = '';
     keepRemark(d.id, '');
-    warning.maj();
+    warning.refresh();
     clear(ack).appendChild(h('span', { class: 'doc-rem-ok' }, tp('docs.sent_dash'),
       h('a', { href: `/threads/${d.thread_id}`, text: tp('docs.see_in_thread') })));
   }

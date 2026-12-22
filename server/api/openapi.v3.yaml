@@ -8740,6 +8740,156 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/auto-answers:
+    get:
+      operationId: get_ui_auto_answers
+      summary: Read the automatic answer threshold and its figures (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerSettingsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: put_ui_auto_answers
+      summary: Change the automatic answer threshold (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - threshold
+              properties:
+                threshold:
+                  type: string
+                  enum:
+                    - never
+                    - from_95
+                    - from_90
+                    - from_80
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerSettingsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/question/{request_id}/hold:
+    post:
+      operationId: post_ui_question_request_id_hold
+      summary: Take a card so no automatic answer leaves (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerHoldResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/question/{request_id}/correction:
+    get:
+      operationId: get_ui_question_request_id_correction
+      summary: Read the facts before correcting an automatic answer (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerCorrectionFacts'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: post_ui_question_request_id_correction
+      summary: Correct an automatic answer (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  type: string
+                options:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerCorrectionResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/remind:
     post:
       operationId: post_ui_remind
@@ -17849,6 +17999,26 @@ components:
               minimum: 1.0
             - type: 'null'
           title: Action
+        session_secret:
+          anyOf:
+            - type: string
+              minLength: 43
+              maxLength: 43
+              pattern: '^[A-Za-z0-9_-]{43}$'
+            - type: 'null'
+          title: Session Secret
+          description: Secret that protects the session, 32 random bytes in base64url without padding. The server keeps only its hash and never returns it.
+          writeOnly: true
+        previous_session_secret:
+          anyOf:
+            - type: string
+              minLength: 43
+              maxLength: 43
+              pattern: '^[A-Za-z0-9_-]{43}$'
+            - type: 'null'
+          title: Previous Session Secret
+          description: Secret already known for this session_key. It proves the right to attach to its open session or to resume its last closed one.
+          writeOnly: true
       type: object
       title: DeclareBody
       examples:
@@ -21887,6 +22057,138 @@ components:
           $ref: '#/components/schemas/Apiv3AttachmentResponse'
         message:
           $ref: '#/components/schemas/Apiv3AttachmentUploadMessage'
+    Apiv3AutoAnswerCitingDecision:
+      type: object
+      required:
+        - id
+        - text
+        - thread_id
+      properties:
+        id:
+          type: integer
+        text:
+          type: string
+        thread_id:
+          type: integer
+    Apiv3AutoAnswerCorrectionFacts:
+      type: object
+      required:
+        - agent_messages
+        - decisions
+        - launched_sessions
+        - nobody_will_read
+        - received
+        - request_id
+        - status
+      properties:
+        agent_messages:
+          type: integer
+        decisions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3AutoAnswerCitingDecision'
+        launched_sessions:
+          type: integer
+        nobody_will_read:
+          type: boolean
+        received:
+          type: boolean
+        request_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - corrected
+            - held
+            - sent
+    Apiv3AutoAnswerCorrectionResponse:
+      type: object
+      required:
+        - message_id
+        - request_id
+        - status
+        - thread_id
+      properties:
+        message_id:
+          type: integer
+        request_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - corrected
+            - held
+            - sent
+        thread_id:
+          type: integer
+    Apiv3AutoAnswerFigures:
+      type: object
+      required:
+        - option_1
+        - other_option
+        - text_only
+        - threshold
+      properties:
+        option_1:
+          type: integer
+        other_option:
+          type: integer
+        text_only:
+          type: integer
+        threshold:
+          type: string
+          enum:
+            - from_80
+            - from_90
+            - from_95
+            - never
+    Apiv3AutoAnswerHoldResponse:
+      type: object
+      required:
+        - request_id
+        - status
+      properties:
+        request_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - corrected
+            - held
+            - sent
+    Apiv3AutoAnswerSetting:
+      type: object
+      required:
+        - set_at
+        - threshold
+      properties:
+        set_at:
+          type:
+            - string
+            - 'null'
+        threshold:
+          type: string
+          enum:
+            - from_80
+            - from_90
+            - from_95
+            - never
+    Apiv3AutoAnswerSettingsResponse:
+      type: object
+      required:
+        - figures
+        - setting
+      properties:
+        figures:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3AutoAnswerFigures'
+        setting:
+          $ref: '#/components/schemas/Apiv3AutoAnswerSetting'
     Apiv3BlockAttachment:
       type: object
       required:
@@ -24364,6 +24666,7 @@ components:
         - repository_id
         - role
         - session_id
+        - session_secret_outcome
         - wake_mode
       properties:
         adapter:
@@ -24405,6 +24708,12 @@ components:
           type: string
         session_id:
           type: integer
+        session_secret_outcome:
+          type: string
+          enum:
+            - adopted
+            - kept
+            - none
         wake_mode:
           type: string
           enum:
@@ -35645,6 +35954,20 @@ components:
           type: number
         window:
           type: string
+    DomainAnswerAutomaticEvent:
+      type: object
+      required:
+        - request_id
+      properties:
+        request_id:
+          type: integer
+    DomainAnswerCorrectedEvent:
+      type: object
+      required:
+        - request_id
+      properties:
+        request_id:
+          type: integer
     DomainBlockRemarkEvent:
       type: object
       required:
@@ -37448,6 +37771,8 @@ components:
           type: string
     EventData:
       oneOf:
+        - $ref: '#/components/schemas/DomainAnswerAutomaticEvent'
+        - $ref: '#/components/schemas/DomainAnswerCorrectedEvent'
         - $ref: '#/components/schemas/DomainBlockRemarkEvent'
         - $ref: '#/components/schemas/DomainBlockStatusEvent'
         - $ref: '#/components/schemas/DomainClosedColdEvent'
@@ -37994,6 +38319,8 @@ components:
         event:
           type: string
           enum:
+            - answer_automatic
+            - answer_corrected
             - block_remark
             - block_status
             - closed
@@ -43964,6 +44291,9 @@ components:
           type:
             - string
             - 'null'
+        auto_departs_at:
+          description: AutoDepartsAt is when the automatic answer leaves; absent when the card stays with the person.
+          type: string
         confidences:
           type: array
           items:

@@ -56,15 +56,15 @@ test('an archive: its files counted without directories, summarized on one line'
 
 test('archive listing by top-level folder, root entries next, alerts shown', () => {
   const a = P.zipTree(ZIP.list);
-  assert.deepEqual(a.dossiers.map((d) => [d.nom, d.n]), [['salon/', 2], ['bureau/', 1], ['chambre/', 0], ['../', 1]]);
-  assert.deepEqual(a.dossiers[0].fichiers.map((f) => f.nom), ['iperf-1900.json', 'mesures/iperf-2000.json']);
-  assert.deepEqual(a.racine.map((f) => f.nom), ['LISEZMOI.txt']);
-  assert.deepEqual(P.entryMarks(a.dossiers[0].fichiers[1]), ['chiffré']);
-  assert.deepEqual(P.entryMarks(a.dossiers[3].fichiers[0]), ['chemin suspect']);
-  assert.deepEqual(P.entryMarks(a.racine[0]), []);
+  assert.deepEqual(a.folders.map((d) => [d.name, d.n]), [['salon/', 2], ['bureau/', 1], ['chambre/', 0], ['../', 1]]);
+  assert.deepEqual(a.folders[0].files.map((f) => f.name), ['iperf-1900.json', 'mesures/iperf-2000.json']);
+  assert.deepEqual(a.root.map((f) => f.name), ['LISEZMOI.txt']);
+  assert.deepEqual(P.entryMarks(a.folders[0].files[1]), ['chiffré']);
+  assert.deepEqual(P.entryMarks(a.folders[3].files[0]), ['chemin suspect']);
+  assert.deepEqual(P.entryMarks(a.root[0]), []);
   assert.equal(P.filesLabel(0), 'vide');
   assert.equal(P.filesLabel(8), '8 fichiers');
-  assert.deepEqual(P.zipTree([]), { dossiers: [], racine: [] });
+  assert.deepEqual(P.zipTree([]), { folders: [], root: [] });
 });
 
 const piece = (id, type, extra = {}) => ({ id, type: 'attachment', version: 1, archived: false, remarks: [],

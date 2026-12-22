@@ -42,7 +42,10 @@ const TRACES = {
   trash: ['M3 4.5h10', 'M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5',
     'M4.5 4.5l.7 8.5a1 1 0 0 0 1 .9h3.6a1 1 0 0 0 1-.9l.7-8.5'],
 };
-/** A line icon, text color (no more yellow emoji). */
+/**
+ * A line icon, text color (no more yellow emoji).
+ * @param {keyof typeof TRACES} kind
+ */
 function icon(kind) {
   return svgIcon(TRACES[kind], { viewBox: '0 0 16 16', size: 14, className: 'ic-secret ic-' + kind, strokeWidth: 1.3 });
 }
@@ -52,6 +55,7 @@ const CSS_HIDING = typeof CSS !== 'undefined' && CSS.supports
 /**
  * The "Secret" button and its panel, for the composer of thread `tid`. Returns `{ bouton,
  * panneau }`.
+ * @param {number | string} tid
  */
 export function zoneSecret(tid) {
   const status = h('div', { class: 'cmp-secret-stat', role: 'status' });
@@ -63,6 +67,7 @@ export function zoneSecret(tid) {
   const key = h('button', { class: 'btn cmp-secret-key', type: 'button', 'aria-pressed': 'false',
     title: tp('secret.save_tip'),
     'aria-label': tp('secret.save_aria') }, icon('cle'));
+  /** @param {boolean} allow */
   const adjust = (allow) => {
     for (const a of ['data-lpignore', 'data-1p-ignore', 'data-bwignore', 'data-form-type']) field.removeAttribute(a);
     const at = fieldAttributes(allow, CSS_HIDING);
@@ -103,7 +108,7 @@ export function zoneSecret(tid) {
     field.focus();
   });
   cancel.addEventListener('click', close);
-  field.addEventListener('keydown', (ev) => {
+  field.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); entrust.click(); }
     if (ev.key === 'Escape') close();
   });
@@ -115,6 +120,7 @@ export function zoneSecret(tid) {
     }
     entrust.disabled = true;
     try {
+      /** @type {{ secret: string, note?: string }} */
       const body = { secret: field.value };
       if (note.value.trim()) body.note = note.value;
       await api('POST', `/api/v3/ui/threads/${tid}/secrets`, body);
@@ -132,6 +138,8 @@ export function zoneSecret(tid) {
 /**
  * The state under the message (class `secret-etat`), to replace when the thread digest
  * changes it.
+ * @param {import('./secret-pure.js').SecretBlock | null | undefined} s
+ * @returns {HTMLElement | null}
  */
 export function stateSecretEl(s) {
   const t = secretState(s);
@@ -142,6 +150,8 @@ export function stateSecretEl(s) {
 /**
  * The body of a message announcing a secret: the thread text (masked) and the state of
  * delivery.
+ * @param {{ content?: string, secret?: import('./secret-pure.js').SecretBlock | null }} m
+ * @returns {HTMLElement}
  */
 export function secretEl(m) {
   return h('div', { class: 'msg-body msg-secret-conf' },
@@ -154,6 +164,8 @@ export function secretEl(m) {
 /**
  * Fetches available agent-to-human secrets for thread `tid`. Returns null on error
  * (including 404 on older servers) so the caller leaves the UI untouched.
+ * @param {number | string} tid
+ * @param {import('../core/core-pure.js').ReadOptions} [opts]
  */
 export function readHumanSecretsThread(tid, opts) {
   return api('GET', `/api/v3/ui/threads/${tid}/secrets`, undefined, opts)
@@ -177,11 +189,13 @@ export function threadSecretsZone() {
  * Opens the secure one-time reveal modal. The secret value is masked by default, can be
  * toggled or copied in one click, and is wiped from DOM and JS references as soon as the
  * dialog closes.
+ * @param {{ label?: string | null, value?: unknown, onClose?: (() => void) | null }} options
  */
 function openSecretRevealModal({ label, value, onClose }) {
   let plaintext = String(value == null ? '' : value);
   let visible = false;
-  let copyTimer = null;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let copyTimer;
   let closed = false;
   const beforeFocus = /** @type {HTMLElement|null} */ (document.activeElement);
 
@@ -238,6 +252,7 @@ function openSecretRevealModal({ label, value, onClose }) {
     valEl.textContent = visible ? plaintext : maskedSecretDisplay();
   };
 
+  /** @type {ReturnType<typeof openDialog> | null} */
   let dlg = null;
   const close = () => {
     if (closed) return;
@@ -284,6 +299,13 @@ function openSecretRevealModal({ label, value, onClose }) {
   });
 }
 
+/**
+ * One card of a secret for the human, with its reveal and destroy actions.
+ * @param {number | string} tid
+ * @param {import('./secret-pure.js').HumanSecretItem} item
+ * @param {HTMLElement} zone
+ * @returns {HTMLElement}
+ */
 function humanSecretCard(tid, item, zone) {
   const label = (item.label && String(item.label).trim()) || tp('secret.for_human_default_label');
   const author = secretAuthorLabel(item);
@@ -385,6 +407,9 @@ function humanSecretCard(tid, item, zone) {
 /**
  * Renders the available agent-to-human encrypted secrets into `zone`.
  * Leaves the DOM untouched when `items` is null or when the active fingerprint did not change.
+ * @param {HTMLElement | null | undefined} zone
+ * @param {number | string} tid
+ * @param {unknown} items
  */
 export function setHumanSecretsThread(zone, tid, items) {
   if (!zone || !items) return;

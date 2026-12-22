@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -14,15 +15,9 @@ import (
 func TestLegacyRemarkCreationFallbacks(t *testing.T) {
 	sv, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		if rec.Method == "POST" && rec.Path == "/api/v3/threads/42/blocks/101/remarks" {
-			return jsonResp(201, map[string]any{
-				"block_id": 101,
-				"remark":   map[string]any{"id": 55, "body": "Note"},
-				"woken":    "emma",
-				"reminder": map[string]any{"text": "Keep comments concise"},
-				"already":  true,
-			})
+			return jsonResp(201, json.RawMessage(`{"block_id":101,"remark":{"id":55,"body":"Note"},"woken":"emma","reminder":{"text":"Keep comments concise"},"already":true}`))
 		}
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 	body := "Note"
 	res := runCLI(t, sv, []string{"block", "remark", "42", "101"}, &body)
@@ -70,18 +65,15 @@ func TestAttachmentUploadTopLevelIDFallback(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "POST" && strings.HasPrefix(rec.Path, "/api/v3/threads/42/attachments"):
-			return jsonResp(201, map[string]any{"id": 77})
+			return jsonResp(201, json.RawMessage(`{"id":77}`))
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/messages":
-			return jsonResp(201, map[string]any{"message": map[string]any{"id": 888}})
+			return jsonResp(201, json.RawMessage(`{"message":{"id":888}}`))
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/7":
-			return jsonResp(200, map[string]any{
-				"id": 7, "title": "Deck", "state": "draft",
-				"blocks": []any{map[string]any{"id": 71, "position": 1, "version": 1, "type": "attachment"}},
-			})
+			return jsonResp(200, json.RawMessage(`{"id":7,"title":"Deck","state":"draft","blocks":[{"id":71,"position":1,"version":1,"type":"attachment"}]}`))
 		case rec.Method == "PATCH" && rec.Path == "/api/v3/threads/42/blocks/71":
-			return jsonResp(200, map[string]any{"id": 71, "version": 2})
+			return jsonResp(200, json.RawMessage(`{"id":71,"version":2}`))
 		}
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
 	// attach / joinPath fallback
@@ -163,46 +155,14 @@ func TestLegacyAudienceDisplayAndIsOriginFallbacks(t *testing.T) {
 	sv, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/documents":
-			return jsonResp(201, map[string]any{
-				"id":              15,
-				"title":           "Plan",
-				"audience":        "human",
-				"audience_human":  "Hugo",
-				"audience_reason": "human_in_thread",
-				"display":         "large",
-			})
+			return jsonResp(201, json.RawMessage(`{"id":15,"title":"Plan","audience":"human","audience_human":"Hugo","audience_reason":"human_in_thread","display":"large"}`))
 		case rec.Method == "GET" && strings.HasPrefix(rec.Path, "/api/v3/threads/42/decks"):
 			if rec.Path == "/api/v3/threads/42/decks/20" {
-				return jsonResp(200, map[string]any{
-					"id":               20,
-					"title":            "Origin Omitted",
-					"state":            "ready",
-					"origin_thread_id": 9,
-					"attached_count":   1,
-					"blocks":           []any{},
-				})
+				return jsonResp(200, json.RawMessage(`{"id":20,"title":"Origin Omitted","state":"ready","origin_thread_id":9,"attached_count":1,"blocks":[]}`))
 			}
-			return jsonResp(200, map[string]any{
-				"items": []any{
-					map[string]any{
-						"id":               20,
-						"title":            "Origin Omitted",
-						"state":            "ready",
-						"origin_thread_id": 9,
-						"attached_count":   1,
-					},
-					map[string]any{
-						"id":                    21,
-						"title":                 "Origin False",
-						"state":                 "ready",
-						"is_origin":             false,
-						"origin_thread_id":      9,
-						"effective_access_mode": "read",
-					},
-				},
-			})
+			return jsonResp(200, json.RawMessage(`{"items":[{"id":20,"title":"Origin Omitted","state":"ready","origin_thread_id":9,"attached_count":1},{"id":21,"title":"Origin False","state":"ready","is_origin":false,"origin_thread_id":9,"effective_access_mode":"read"}]}`))
 		}
-		return jsonResp(404, map[string]any{"error": "not_found"})
+		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
 	body := "Document body"

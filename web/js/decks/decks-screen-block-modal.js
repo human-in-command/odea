@@ -13,6 +13,10 @@ import { asksDecision, remarkAuthor, sendClears, followDraft, panelContents, fil
 import { tp } from '../i18n/i18n-pure.js';
 import { IDENTITY_HUMAN, abbreviate, shortName } from './decks-screen-shared.js';
 import { pendingRemarkIds } from './decks-round-pure.js';
+/** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
+// A deck file is read as an attachment by the shared renderers: its id is a string until it is saved,
+// and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
+// state that; nothing changes at run time.
 
 /** @param {any[]} rs @param {Set<number>} pendingIds the remarks of the round, from the server @param {(a: any, n: number) => any} passageQuote */
 function renderBlockModalRemarks(rs, pendingIds, passageQuote) {
@@ -121,7 +125,7 @@ export function createDeckBlockModal({
     if (b.type === 'attachment' && b.attachment && classifyDeckAttachment(b.attachment) === 'image') {
       const p = b.attachment;
       mediaEl = h('div', { class: 'trv-bmodal-img' },
-        imageFrame(tid, fileOf(p), { taille: 'l' }));
+        imageFrame(tid, /** @type {Attachment} */ (fileOf(p)), { size: 'l' }));
     } else {
       mediaEl = h('div', { class: 'trv-bmodal-body' }, blockBody(b));
     }

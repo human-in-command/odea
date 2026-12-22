@@ -18,8 +18,8 @@ type legacyThreadStep struct {
 	Text   jsonStr `json:"texte"`
 }
 
-func decodeLegacyThreadSteps(raw any) []legacyThreadStep {
-	rawSteps := rawArrayObjects(raw, "steps")
+func decodeLegacyThreadSteps(raw json.RawMessage) []legacyThreadStep {
+	rawSteps := rawArrayObjects(rawBytesOf(raw), "steps")
 	if len(rawSteps) == 0 {
 		return nil
 	}
@@ -45,7 +45,7 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	rawItems := rawArrayObjects(raw, "items")
+	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
 	var lines []string
 	for i, t := range ro.Items {
 		idStr := strconv.FormatInt(t.ID, 10)
@@ -171,11 +171,11 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	idStr := strconv.FormatInt(t.ID, 10)
 	subj := "None"
-	if t.Subject != "" || msgRawHasStringField(raw, "subject") {
+	if t.Subject != "" || msgRawHasStringField(rawBytesOf(raw), "subject") {
 		subj = t.Subject
 	}
 	state := "None"
-	if t.State != "" || msgRawHasStringField(raw, "state") {
+	if t.State != "" || msgRawHasStringField(rawBytesOf(raw), "state") {
 		state = string(t.State)
 	}
 	head := "\"" + subj + "\" (#" + idStr + ") — " + state
@@ -207,7 +207,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	} else {
 		lines = append(lines, "Goal: none — odea goal "+idStr+" <sentence>")
 	}
-	if steps := decodeLegacyThreadSteps(raw); len(steps) > 0 {
+	if steps := decodeLegacyThreadSteps(rawBytesOf(raw)); len(steps) > 0 {
 		e := make([]string, 0, len(steps))
 		for _, st := range steps {
 			e = append(e, st.ID.String()+" ["+st.Status.Val+"] "+OneLine(st.Text.Val, 80))
@@ -237,7 +237,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	lines = append(lines, fmt.Sprintf("Participants (%d): ", len(t.Participants))+strings.Join(names, ", "))
 	if len(t.PendingInvitations) > 0 {
-		rawInvites := rawArrayObjects(raw, "pending_invitations")
+		rawInvites := rawArrayObjects(rawBytesOf(raw), "pending_invitations")
 		l := make([]string, 0, len(t.PendingInvitations))
 		for i, xo := range t.PendingInvitations {
 			who := xo.Agent
@@ -264,7 +264,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	if len(t.Decisions) > 0 {
 		total := int64(len(t.Decisions))
-		if _, val, validInt := msgRawFieldNullOrStrictInt(raw, "decisions_total"); validInt {
+		if _, val, validInt := msgRawFieldNullOrStrictInt(rawBytesOf(raw), "decisions_total"); validInt {
 			total = val
 		}
 		start := max(0, len(t.Decisions)-3)
@@ -304,7 +304,7 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	rawItems := rawArrayObjects(raw, "items")
+	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
 	var lines []string
 	for i, m := range r.Items {
 		var forMe bool
@@ -316,7 +316,7 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 		lines = append(lines, MessageWithLegacy(m, forMe, reqText))
 	}
 	if len(r.Items) == 0 {
-		note := msgRawString(raw, "note")
+		note := msgRawString(rawBytesOf(raw), "note")
 		if note == "" {
 			note = "no message"
 		}

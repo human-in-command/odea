@@ -33,12 +33,12 @@ func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	if isFalsyJSONRaw(raw) {
+	if isFalsyJSONRaw(rawBytesOf(raw)) {
 		raw = json.RawMessage("{}")
-	} else if raw != nil && !isJSONObjectRaw(raw) {
+	} else if raw != nil && !isJSONObjectRaw(rawBytesOf(raw)) {
 		return Output{}, &OperationError{"AttributeError"}
 	}
-	if err := decodeRawJSON(raw, &payload); err != nil {
+	if err := decodeRawJSON(rawBytesOf(raw), &payload); err != nil {
 		return Output{}, fmt.Errorf("decode usage response: %w", err)
 	}
 	return Output{
@@ -62,12 +62,12 @@ func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	if isFalsyJSONRaw(raw) {
+	if isFalsyJSONRaw(rawBytesOf(raw)) {
 		raw = json.RawMessage("{}")
-	} else if raw != nil && !isJSONObjectRaw(raw) {
+	} else if raw != nil && !isJSONObjectRaw(rawBytesOf(raw)) {
 		return Output{}, &OperationError{"AttributeError"}
 	}
-	if err := decodeRawJSON(raw, &payload); err != nil {
+	if err := decodeRawJSON(rawBytesOf(raw), &payload); err != nil {
 		return Output{}, fmt.Errorf("decode usage session minutes response: %w", err)
 	}
 	return Output{

@@ -18,6 +18,9 @@ type MachineLookup interface {
 type SessionStore interface {
 	GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error)
 	FindActiveSessionByKey(ctx context.Context, machineID int64, sessionKey string) (domain.SessionDetail, error)
+	// FindResumableSession returns the last closed session of the agent for
+	// sessionKey that a new session may continue, or domain.ErrNotFound.
+	FindResumableSession(ctx context.Context, agentID int64, sessionKey string) (domain.SessionDetail, error)
 	CloseSession(ctx context.Context, sessionID int64, reason domain.SessionEndReason, now time.Time) (domain.SessionDetail, error)
 	ReplaceHibernatedEndReason(ctx context.Context, sessionID int64, reason domain.SessionEndReason) error
 }

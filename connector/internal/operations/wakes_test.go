@@ -119,7 +119,7 @@ func TestWakeLocalRefusals(t *testing.T) {
 }
 
 func TestWakeAgoraRefusal(t *testing.T) {
-	refusal := api.NewRefusal(422, map[string]any{"error": "invalid_field", "why": "le : échéance déjà passée"})
+	refusal := api.NewRefusal(422, wireBody{"error": "invalid_field", "why": "le : échéance déjà passée"})
 	g, _ := fakeOperations(nil, refusal)
 	_, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "at": grammar.Str("01/10/2026 10:00")}, nil)
 	var r *api.Refusal

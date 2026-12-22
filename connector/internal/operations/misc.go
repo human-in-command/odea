@@ -139,7 +139,7 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	if rawTrees, hasTrees := rawObjectField(raw, "trees"); hasTrees {
+	if rawTrees, hasTrees := rawObjectField(rawBytesOf(raw), "trees"); hasTrees {
 		var trees []apiv3.PulsePersonTree
 		if !bytes.Equal(rawTrees, []byte("null")) {
 			if err := json.Unmarshal(rawTrees, &trees); err != nil {
@@ -152,7 +152,7 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 		}
 		return Output{Text: t, Raw: raw}, nil
 	}
-	rawItemsField, _ := rawObjectField(raw, "items")
+	rawItemsField, _ := rawObjectField(rawBytesOf(raw), "items")
 	rawAgents := rawJSONObjects(rawItemsField)
 	var lines []string
 	without := 0
@@ -338,11 +338,11 @@ func (g *Operations) sign(a A, _ *string) (Output, error) {
 	return Output{Text: "ok signaled " + to + " · thread " + a.String("thread"), Raw: raw}, nil
 }
 
-func nextBreadcrumbCursor(r *apiv3.BreadcrumbsPageResponse, raw any) string {
+func nextBreadcrumbCursor(r *apiv3.BreadcrumbsPageResponse, raw json.RawMessage) string {
 	if r.NextCursor != nil {
 		return strconv.FormatInt(*r.NextCursor, 10)
 	}
-	return rawStringField(raw, "next_cursor")
+	return rawStringField(rawBytesOf(raw), "next_cursor")
 }
 
 func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
@@ -357,11 +357,11 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 			return Output{}, err
 		}
 		items = append(items, r.Items...)
-		if rawList, ok := rawObjectField(rawPage, "items"); ok {
+		if rawList, ok := rawObjectField(rawBytesOf(rawPage), "items"); ok {
 			rawItems = append(rawItems, rawJSONObjects(rawList)...)
 		}
 		if r.HasMore {
-			tail = nextBreadcrumbCursor(&r, rawPage)
+			tail = nextBreadcrumbCursor(&r, rawBytesOf(rawPage))
 		}
 	} else {
 		var cursorMark any
@@ -372,10 +372,10 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 				return Output{}, err
 			}
 			items = append(items, r.Items...)
-			if rawList, ok := rawObjectField(rawPage, "items"); ok {
+			if rawList, ok := rawObjectField(rawBytesOf(rawPage), "items"); ok {
 				rawItems = append(rawItems, rawJSONObjects(rawList)...)
 			}
-			nextCur := nextBreadcrumbCursor(&r, rawPage)
+			nextCur := nextBreadcrumbCursor(&r, rawBytesOf(rawPage))
 			if !r.HasMore || nextCur == "" {
 				break
 			}

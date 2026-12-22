@@ -55,7 +55,8 @@ func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID i
 		  ),
 		  (SELECT max(m.created_at) FROM messages m JOIN agents a ON a.id = m.author_agent
 		   WHERE m.thread_id = t.id AND m.deleted_at IS NULL
-		     AND a.agent_type IN ('human', 'guest'))
+		     AND a.agent_type IN ('human', 'guest')
+		     AND NOT `+automaticAnswerSQL("m.id")+`)
 		FROM threads t
 		WHERE t.state = 'open' AND ($1::bigint = 0 OR t.id = $1)
 		ORDER BY t.id ASC

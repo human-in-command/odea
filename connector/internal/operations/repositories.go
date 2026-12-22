@@ -136,8 +136,8 @@ func (g *Operations) resolveRepo(target string) (*apiv3.ProjectView, *orderedMap
 		return nil, nil, nil, err
 	}
 	var item apiv3.ProjectView
-	decodeProjectReply(raw, &item)
-	return &item, extractProjectSheetRaw(raw), raw, nil
+	decodeProjectReply(rawBytesOf(raw), &item)
+	return &item, extractProjectSheetRaw(rawBytesOf(raw)), raw, nil
 }
 
 func derefStr(p *string) string {
@@ -208,8 +208,8 @@ func (g *Operations) reposList(query, status string) (Output, error) {
 		return Output{}, err
 	}
 	var resp apiv3.ProjectListResponse
-	decodeProjectReply(raw, &resp)
-	rawItems := rawArrayObjects(raw, "items")
+	decodeProjectReply(rawBytesOf(raw), &resp)
+	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
 	var lines []string
 	for i, repo := range resp.Items {
 		line := "#" + strconv.FormatInt(repo.ID, 10) + " " + repo.DisplayName
@@ -367,7 +367,7 @@ func (g *Operations) reposShow(target string) (Output, error) {
 	if repo.CanonicalKey != "" {
 		lines = append(lines, "key: "+repo.CanonicalKey)
 	}
-	if rawHasNonNullField(raw, "client_zdr") {
+	if rawHasNonNullField(rawBytesOf(raw), "client_zdr") {
 		if repo.ClientZDR {
 			lines = append(lines, "client_zdr: true")
 		} else {
@@ -382,7 +382,7 @@ func (g *Operations) reposShow(target string) (Output, error) {
 		lines = append(lines, markLine)
 	}
 	lines = appendRepoSheetLines(lines, repo.Sheet)
-	lines = appendRepoMetaLines(lines, repo, rawArrayFieldFlags(raw, "presences", "machine_online"))
+	lines = appendRepoMetaLines(lines, repo, rawArrayFieldFlags(rawBytesOf(raw), "presences", "machine_online"))
 	t := prependConfidentialityNotice(attached(lines), repo.ConfidentialityNotice)
 	return Output{Text: t, Raw: raw}, nil
 }

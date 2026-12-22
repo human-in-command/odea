@@ -103,9 +103,9 @@ func TestWhoamiCanonicalAddress(t *testing.T) {
 		Machine: fakeMachine{},
 		Grammar: gr,
 	}
-	rep := callHandle(t, sv, map[string]any{
-		"v": gr.Protocol, "command": "whoami", "args": map[string]any{},
-		"hints": map[string]any{"ODEA_SESSION_ID": "4971"},
+	rep := callHandle(t, sv, wireRequest{
+		V: int64(gr.Protocol), Command: "whoami", Args: commandArgs{},
+		Hints: map[string]string{"ODEA_SESSION_ID": "4971"},
 	}, 0, false)
 	got := pyjson.Str(rep.Get("output"))
 	if !strings.Contains(got, "agent@machine#fw2u2 (session #4971, gemini)") {

@@ -34,7 +34,8 @@ type RequestDetailRow struct {
 
 	ConfidencesRaw []byte
 	Stakes         string
-	// IsAutomaticAnswer: the card's current answer is the automatic one.
+	// IsAutomaticAnswer: the answer written on the card is the automatic one,
+	// corrected or not (a correction is a separate message).
 	IsAutomaticAnswer bool
 }
 

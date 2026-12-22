@@ -356,7 +356,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		"content": "Posting while goal is stale.",
 	}, http.StatusCreated)
 	remsStale, _ := writeStale["reminders"].([]any)
-	if len(remsStale) != 1 || remsStale[0].(map[string]any)["rule"] != domain.ConductRuleGoalStale {
+	if len(remsStale) != 1 || remsStale[0].(map[string]any)["rule"] != string(domain.ConductRuleGoalStale) {
 		t.Fatalf("expected goal_stale reminder, got %v", writeStale["reminders"])
 	}
 	remLine := remsStale[0].(map[string]any)["line"].(string)

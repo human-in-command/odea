@@ -66,9 +66,15 @@ func (s *Service) CreateDecisionParity(
 			return CreateDecisionParityResult{}, err
 		}
 	}
+	// An automatic answer is not the person speaking: a decision that cites
+	// one is never recorded as said by them.
 	if in.MessageID != nil {
-		if err := s.checkDecisionMessage(ctx, actor, in.ThreadID, *in.MessageID); err != nil {
+		cited, err := s.checkDecisionMessage(ctx, actor, in.ThreadID, *in.MessageID)
+		if err != nil {
 			return CreateDecisionParityResult{}, err
+		}
+		if cited.Automatic {
+			saidByHuman, speaker = false, nil
 		}
 	}
 	var saidByAgent *int64
@@ -116,26 +122,26 @@ func CheckDecisionThreadState(th domain.ThreadSummary, threadID int64) error {
 	return nil
 }
 
-func (s *Service) checkDecisionMessage(ctx context.Context, actor domain.Actor, threadID, messageID int64) error {
+func (s *Service) checkDecisionMessage(ctx context.Context, actor domain.Actor, threadID, messageID int64) (domain.CitedMessage, error) {
 	unreadable := domain.NotFound(
 		apiv3.CodeNotFound,
 		fmt.Sprintf("Message %d is not a message of thread %d that you can read.", messageID, threadID),
 		"Omit `message_id`, or provide a readable message from this thread.",
 	)
 	if messageID <= 0 {
-		return unreadable
+		return domain.CitedMessage{}, unreadable
 	}
-	msgThreadID, err := s.stores.Decisions.GetMessageThreadID(ctx, messageID)
-	if err != nil || msgThreadID != threadID {
-		return unreadable
+	cited, err := s.stores.Decisions.GetCitedMessage(ctx, messageID)
+	if err != nil || cited.ThreadID != threadID {
+		return domain.CitedMessage{}, unreadable
 	}
 	if actor.Kind == domain.ActorSession && actor.AgentID > 0 {
 		readsFrom, _ := s.stores.Decisions.GetParticipantReadsFrom(ctx, threadID, actor.AgentID, sessionIDPtr(actor.SessionID))
 		if messageID < readsFrom {
-			return unreadable
+			return domain.CitedMessage{}, unreadable
 		}
 	}
-	return nil
+	return cited, nil
 }
 
 func sessionIDPtr(id int64) *int64 {

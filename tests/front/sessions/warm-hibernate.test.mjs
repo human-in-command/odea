@@ -349,7 +349,7 @@ test('strict ground truth: hibernated sessions are never classified as open or a
   assert.equal(S.lineState(hibEnded), 'injoignable');
   assert.equal(S.lineState(hibNoEnd), 'injoignable');
   const summary = S.openSummary([active, hibEnded, hibNoEnd, ended]);
-  assert.equal(summary.ouvertes, 1);
+  assert.equal(summary.open, 1);
   assert.equal(summary.ecoute, 1);
 
   const arranged = S.arrangeSessions([active, hibEnded, hibNoEnd, ended], Date.now());

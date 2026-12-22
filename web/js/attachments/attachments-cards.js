@@ -16,18 +16,35 @@ import { hasPreview, showablePreview, zipTree, brief, isMarkdown, SEEN_FILES,
 import { audioReader, download, icon, readPdf, readPreview, textReader,
   thumbnail, zoneVideo } from './attachments-media.js';
 
+/** @typedef {import('./attachments-types-pure.js').Attachment} Attachment */
+/** @typedef {import('./attachments-pure.js').Preview} Preview */
+/** @typedef {number | string} Id a thread or attachment number, as a route takes it */
+/**
+ * What a card says besides the file: the block number and its own caption.
+ * @typedef {{ num?: number | string, caption?: string }} CardOptions
+ */
+
+/**
+ * @param {Id} tid
+ * @param {Attachment} p
+ * @param {Element} status
+ */
 function downloadButton(tid, p, status) {
   const b = h('button', { class: 'btn small pfc-b', type: 'button', title: tp('pieces.save_file', { nom: p.name }) },
     icon('telecharger', '14'), h('span', { text: tp('de.download') }));
-  b.addEventListener('click', (ev) => { ev.stopPropagation(); download(tid, p, status); });
+  b.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation(); download(tid, p, status); });
   return b;
 }
 
 /**
  * A PDF: its page 1 as a thumbnail, its number of pages, "Read the PDF" (its pages as images
  * in the viewer) and "Download".
+ * @param {Id} tid
+ * @param {Attachment} p
+ * @param {Preview & Required<Pick<Preview, 'pdf'>>} a
+ * @param {CardOptions} options
  */
-function pdfCard(tid, p, a, { num, legende: caption }) {
+function pdfCard(tid, p, a, { num, caption }) {
   const n = a.pdf.pages;
   const status = h('div', { class: 'attachment-stat', role: 'status' });
   const img = h('img', { class: 'pfc-img', alt: '' });
@@ -35,7 +52,7 @@ function pdfCard(tid, p, a, { num, legende: caption }) {
     h('span', { class: 'pfc-thumb-ic', 'aria-hidden': 'true', text: 'PDF' }), img);
   thumbnail(tid, p.id, 'm').then((u) => { img.src = u; thumb.classList.add('pret'); }, () => {});
   const read = h('button', { class: 'btn small pfc-b', type: 'button' }, icon('ouvrir', '14'), h('span', { text: tp('pieces.read_pdf') }));
-  for (const x of [thumb, read]) x.addEventListener('click', (ev) => { ev.stopPropagation(); readPdf(tid, p, n); });
+  for (const x of [thumb, read]) x.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation(); readPdf(tid, p, n); });
   return h('div', { class: 'pfc pfc-pdf' }, thumb,
     h('div', { class: 'pfc-c' },
       h('div', { class: 'pfc-t' }, h('span', { class: 'pfc-type', text: 'PDF' }), h('b', { class: 'pfc-name', text: p.name, title: p.name })),
@@ -44,23 +61,23 @@ function pdfCard(tid, p, a, { num, legende: caption }) {
       h('div', { class: 'pfc-a' }, read, downloadButton(tid, p, status)), status));
 }
 
-/** A line of an archive list. */
+/** A line of an archive list. @param {import('./attachments-pure.js').TreeFile} f */
 function zipLine(f, cls = '') {
   const m = entryMarks(f);
-  return h('li', { class: `pfc-f${cls}${m.length ? ' alerte' : ''}`, title: f.nom },
-    icon('fichier', '13'), h('span', { class: 'n', text: f.nom }),
+  return h('li', { class: `pfc-f${cls}${m.length ? ' alerte' : ''}`, title: f.name },
+    icon('fichier', '13'), h('span', { class: 'n', text: f.name }),
     m.length ? h('span', { class: 'pfc-mark', text: m.join(' · ') }) : null,
-    h('span', { class: 't', text: readableSize(f.taille) }));
+    h('span', { class: 't', text: readableSize(f.size) }));
 }
 
-/** The files of a folder: the first ones, then "… N others" which unfolds. */
+/** The files of a folder: the first ones, then "… N others" which unfolds. @param {import('./attachments-pure.js').TreeFile[]} files */
 function zipFiles(files) {
   const ul = h('ul', { class: 'pfc-fs' });
   ul.append(...files.slice(0, SEEN_FILES).map((f) => zipLine(f)));
   const remainder = files.length - SEEN_FILES;
   if (remainder > 1) {
     const more = h('button', { class: 'pfc-more', type: 'button', text: tp('pieces.zip_others', { n: remainder }) });
-    more.addEventListener('click', (ev) => {
+    more.addEventListener('click', (/** @type {Event} */ ev) => {
       ev.stopPropagation();
       more.parentElement.replaceWith(...files.slice(SEEN_FILES).map((f) => zipLine(f)));
     });
@@ -73,19 +90,23 @@ function zipFiles(files) {
  * An archive: the number of its files, their list per folder (foldable when long;
  * "truncated" when the server cut it), encrypted and suspicious paths flagged, and
  * "Download".
+ * @param {Id} tid
+ * @param {Attachment} p
+ * @param {Preview & Required<Pick<Preview, 'zip'>>} a
+ * @param {CardOptions} options
  */
-function zipCard(tid, p, a, { num, legende: caption }) {
+function zipCard(tid, p, a, { num, caption }) {
   const z = a.zip;
   const status = h('div', { class: 'attachment-stat', role: 'status' });
-  const { dossiers: folders, racine: root } = zipTree(z.list);
+  const { folders, root } = zipTree(z.list);
   const total = fileCount(z);
   const long = total > SEEN_FILES + 2;
   const tree = h('div', { class: 'pfc-tree' });
   folders.forEach((d, i) => {
     const det = h('details', { class: 'pfc-d', open: !long || i === 0 },
-      h('summary', {}, icon('dossier', '13'), h('span', { class: 'n', text: d.nom }), h('span', { class: 't', text: filesLabel(d.n) })),
-      zipFiles(d.fichiers));
-    det.addEventListener('click', (ev) => ev.stopPropagation());
+      h('summary', {}, icon('dossier', '13'), h('span', { class: 'n', text: d.name }), h('span', { class: 't', text: filesLabel(d.n) })),
+      zipFiles(d.files));
+    det.addEventListener('click', (/** @type {Event} */ ev) => ev.stopPropagation());
     tree.appendChild(det);
   });
   if (root.length) tree.appendChild(zipFiles(root));
@@ -93,7 +114,7 @@ function zipCard(tid, p, a, { num, legende: caption }) {
     tree.appendChild(h('p', { class: 'pfc-trunc', text: tp('pieces.zip_truncated', { n: z.entries }) }));
   }
   const explore = h('button', { class: 'btn small primary pfc-b', type: 'button',
-    onclick: (ev) => { ev.stopPropagation(); openReaderAttachment(tid, p, { telecharger: () => download(tid, p, status) }); } },
+    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); openReaderAttachment(tid, p, { telecharger: () => download(tid, p, status) }); } },
     icon('ouvrir', '14'), h('span', { text: tp('pieces.browse_archive') }));
   return h('div', { class: 'pfc pfc-zip' },
     h('span', { class: 'pfc-ic', 'aria-hidden': 'true' }, icon('archive', '22')),
@@ -108,12 +129,15 @@ function zipCard(tid, p, a, { num, legende: caption }) {
 /**
  * A generic file (neither image, PDF nor archive): its icon, name, size, "Download"; no
  * preview requested.
+ * @param {Id} tid
+ * @param {Attachment} p
+ * @param {CardOptions} options
  */
-function genericCard(tid, p, { num, legende: caption }) {
+function genericCard(tid, p, { num, caption }) {
   const status = h('div', { class: 'attachment-stat', role: 'status' });
   const readingInfo = detectAttachmentReader(p);
   const read = readingInfo ? h('button', { class: 'btn small primary pfc-b', type: 'button',
-    onclick: (ev) => { ev.stopPropagation(); openReaderAttachment(tid, p, { telecharger: () => download(tid, p, status) }); } },
+    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); openReaderAttachment(tid, p, { telecharger: () => download(tid, p, status) }); } },
     icon('ouvrir', '14'), h('span', { text: readingInfo.action })) : null;
   return h('div', { class: 'pfc pfc-gen' },
     h('span', { class: 'pfc-ic', 'aria-hidden': 'true' }, icon('fichier', '22')),
@@ -127,8 +151,11 @@ function genericCard(tid, p, { num, legende: caption }) {
 /**
  * A video: its thumbnail (the server's, a frame around 1 s) with a play button; the player
  * takes its place on click, `preload="metadata"`, nothing starts by itself; "Download".
+ * @param {Id} tid
+ * @param {Attachment} p
+ * @param {CardOptions} options
  */
-function videoCard(tid, p, { num, legende: caption }) {
+function videoCard(tid, p, { num, caption }) {
   const status = h('div', { class: 'attachment-stat', role: 'status' });
   return h('div', { class: 'pfc pfc-video' },
     zoneVideo(tid, p),
@@ -144,8 +171,11 @@ function videoCard(tid, p, { num, legende: caption }) {
 /**
  * Audio: its native bar right in the card (nothing starts by itself) and "Download". No
  * preview requested: the server derives nothing.
+ * @param {Id} tid
+ * @param {Attachment} p
+ * @param {CardOptions} options
  */
-function audioCard(tid, p, { num, legende: caption }) {
+function audioCard(tid, p, { num, caption }) {
   const status = h('div', { class: 'attachment-stat', role: 'status' });
   return h('div', { class: 'pfc pfc-audio' },
     audioReader(tid, p),
@@ -161,12 +191,15 @@ function audioCard(tid, p, { num, legende: caption }) {
 /**
  * Text: read in the card, escaped (a `.md` goes through the message engine, wired by
  * messages.js). No preview requested: the server derives nothing.
+ * @param {Id} tid
+ * @param {Attachment} p
+ * @param {CardOptions} options
  */
-function textCard(tid, p, { num, legende: caption }) {
+function textCard(tid, p, { num, caption }) {
   const status = h('div', { class: 'attachment-stat', role: 'status' });
   const readingInfo = detectAttachmentReader(p);
   const openLarge = readingInfo ? h('button', { class: 'btn small pfc-b', type: 'button',
-    onclick: (ev) => { ev.stopPropagation(); openReaderAttachment(tid, p, { telecharger: () => download(tid, p, status) }); } },
+    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); openReaderAttachment(tid, p, { telecharger: () => download(tid, p, status) }); } },
     icon('ouvrir', '14'), h('span', { text: readingInfo.action })) : null;
   const zone = h('div', { class: 'pfc-text' });
   textReader(tid, p).then((el) => clear(zone).appendChild(el));
@@ -182,32 +215,34 @@ function textCard(tid, p, { num, legende: caption }) {
 }
 
 /**
- * A PDF, an archive or a video as a preview card. `fiche()`: what shows while waiting and,
+ * A PDF, an archive or a video as a preview card. `sheet()`: what shows while waiting and,
  * without a preview (older server, "unavailable", Office), in its place. `num`: the block
- * number; `legende`: its own, in the card. A generic file has its card right away, without a
+ * number; `caption`: its own, in the card. A generic file has its card right away, without a
  * preview requested.
- * @param {number | string} tid
- * @param {Record<string, any>} p
- * @param {{ fiche?: (() => Node | null), num?: (number | string), legende?: string }} [opts]
+ * @param {Id} tid
+ * @param {Attachment} p
+ * @param {CardOptions & { sheet?: () => Node | null }} [opts]
  */
-export function fileCard(tid, p, { fiche: sheet, num, legende: caption } = {}) {
+export function fileCard(tid, p, { sheet, num, caption } = {}) {
   void sheet;
-  if (rendered(p) === 'video') return videoCard(tid, p, { num, legende: caption });
-  if (rendered(p) === 'audio') return audioCard(tid, p, { num, legende: caption });
+  if (rendered(p) === 'video') return videoCard(tid, p, { num, caption });
+  if (rendered(p) === 'audio') return audioCard(tid, p, { num, caption });
   const info = detectAttachmentReader(p);
   if (info) {
     return inlineReaderCard(tid, p, {
       num,
       legende: caption,
-      telecharger: (st) => download(tid, p, st || h('div')),
+      telecharger: (/** @type {Element | undefined} */ st) => download(tid, p, st || h('div')),
     });
   }
-  if (rendered(p) === 'texte') return textCard(tid, p, { num, legende: caption });
-  if (!hasPreview(p)) return genericCard(tid, p, { num, legende: caption });
+  if (rendered(p) === 'texte') return textCard(tid, p, { num, caption });
+  if (!hasPreview(p)) return genericCard(tid, p, { num, caption });
   const hostName = h('div', { class: 'pfc-hote' }, sheet ? sheet() : null);
   readPreview(tid, p.id).then((a) => {
-    if (!showablePreview(a) || !(a.pdf || a.zip)) return;
-    clear(hostName).appendChild((a.pdf ? pdfCard : zipCard)(tid, p, a, { num, legende: caption }));
+    if (!a || !showablePreview(a)) return;
+    const { pdf, zip } = a;
+    if (pdf) clear(hostName).appendChild(pdfCard(tid, p, { ...a, pdf }, { num, caption }));
+    else if (zip) clear(hostName).appendChild(zipCard(tid, p, { ...a, zip }, { num, caption }));
   });
   return hostName;
 }

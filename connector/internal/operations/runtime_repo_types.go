@@ -10,7 +10,7 @@ import (
 
 // -- repositories / projects --
 
-func extractProjectSheetRaw(raw any) *orderedMap[json.RawMessage] {
+func extractProjectSheetRaw(raw json.RawMessage) *orderedMap[json.RawMessage] {
 	var wrapper struct {
 		Sheet json.RawMessage `json:"sheet"`
 	}
@@ -23,36 +23,18 @@ func extractProjectSheetRaw(raw any) *orderedMap[json.RawMessage] {
 	return nil
 }
 
-func rawJSONBytes(raw any) []byte {
-	if raw == nil {
-		return nil
-	}
-	switch v := raw.(type) {
-	case json.RawMessage:
-		return bytes.TrimSpace(v)
-	case []byte:
-		return bytes.TrimSpace(v)
-	default:
-		b, err := json.Marshal(v)
-		if err != nil {
-			return nil
-		}
-		return bytes.TrimSpace(b)
-	}
-}
-
-func rawHasNonNullField(raw any, key string) bool {
+func rawHasNonNullField(raw json.RawMessage, key string) bool {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(bytes.TrimSpace(raw), &obj) != nil {
 		return false
 	}
 	val := bytes.TrimSpace(obj[key])
 	return len(val) > 0 && !bytes.Equal(val, []byte("null"))
 }
 
-func rawArrayObjects(raw any, arrayKey string) []json.RawMessage {
+func rawArrayObjects(raw json.RawMessage, arrayKey string) []json.RawMessage {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(bytes.TrimSpace(raw), &obj) != nil {
 		return nil
 	}
 	var elems []json.RawMessage
@@ -68,7 +50,7 @@ func rawArrayObjects(raw any, arrayKey string) []json.RawMessage {
 	return out
 }
 
-func rawArrayFieldFlags(raw any, arrayKey, fieldKey string) []bool {
+func rawArrayFieldFlags(raw json.RawMessage, arrayKey, fieldKey string) []bool {
 	objs := rawArrayObjects(raw, arrayKey)
 	flags := make([]bool, len(objs))
 	for i, el := range objs {
@@ -80,8 +62,8 @@ func rawArrayFieldFlags(raw any, arrayKey, fieldKey string) []bool {
 // decodeProjectReply decodes a project/repository API reply into dst (an
 // apiv3.* struct), falling back to field-wise tolerant decoding when an older
 // server emits a scalar or false/null with a mismatched JSON type.
-func decodeProjectReply(raw any, dst any) {
-	trimmed := rawJSONBytes(raw)
+func decodeProjectReply(raw json.RawMessage, dst any) {
+	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) || bytes.Equal(trimmed, []byte("false")) || dst == nil {
 		return
 	}

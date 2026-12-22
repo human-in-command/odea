@@ -16,7 +16,24 @@ import { parisParts } from '../core/formats-pure.js';
 const PNG_KEY = 'odea:croquis';
 export const DEFAULT_CANVAS = [1080, 380];
 
-const loc = (fr, en) => (currentAppLanguage() === 'en' ? en : fr);
+/**
+ * The objects of a scene, as the PNG carries them (`server/internal/domain/sketch.go` reads
+ * the same names: they are a stored format, not renamed here).
+ * @typedef {{ ton?: string, ep?: string, pointille?: boolean, texte?: string }} SketchStyle
+ * One member per value of `t`, so that testing `t` narrows the object.
+ * @typedef {SketchStyle & { pts: number[][] }} Stroke
+ * @typedef {SketchStyle & { x: number, y: number, w: number, h: number }} Shape
+ * @typedef {SketchStyle & { x1: number, y1: number, x2: number, y2: number }} Segment
+ * @typedef {(Stroke & { t: 'trait' }) | (Stroke & { t: 'surligneur' })} StrokeObject
+ * @typedef {(Shape & { t: 'boite' }) | (Shape & { t: 'ellipse' })} ShapeObject
+ * @typedef {(Segment & { t: 'fleche' }) | (Segment & { t: 'ligne' })} LineObject
+ * @typedef {SketchStyle & { t: 'texte', x: number, y: number }} TextObject
+ * @typedef {StrokeObject | ShapeObject | LineObject | TextObject} SketchObject
+ * @typedef {{ v: number, toile: number[], fond: string, objets: SketchObject[] }} SketchScene
+ */
+
+/** @param {string} fr @param {string} en */
+export const loc = (fr, en) => (currentAppLanguage() === 'en' ? en : fr);
 
 // Fixed theme-independent hex colors for sketch swatches and rendered strokes.
 export const TONES = [
@@ -40,12 +57,14 @@ export const STROKE_WIDTHS = [
 
 const HEX_COLOR = /^#[0-9a-f]{3,8}$/i;
 
+/** @param {string | null | undefined} id */
 export function toneColor(id) {
   if (typeof id === 'string' && HEX_COLOR.test(id.trim())) return id.trim().toLowerCase();
   const t = TONES.find((x) => x.id === id);
   return t ? t.css : TONES[0].css;
 }
 
+/** @param {string | number | null | undefined} id */
 export function strokeWidthPx(id) {
   if (typeof id === 'number' && Number.isFinite(id) && id > 0) return Math.min(24, id);
   const w = STROKE_WIDTHS.find((x) => x.id === id);
@@ -67,6 +86,7 @@ const CRC_TABLE = (() => {
   return tbl;
 })();
 
+/** @param {Uint8Array} bytes */
 export function crc32(bytes) {
   let c = 0xffffffff;
   for (let i = 0; i < bytes.length; i += 1) {
@@ -75,6 +95,7 @@ export function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
+/** @param {Uint8Array} target @param {number} offset @param {number} val */
 function writeU32BE(target, offset, val) {
   target[offset] = (val >>> 24) & 0xff;
   target[offset + 1] = (val >>> 16) & 0xff;
@@ -82,16 +103,19 @@ function writeU32BE(target, offset, val) {
   target[offset + 3] = val & 0xff;
 }
 
+/** @param {Uint8Array} src @param {number} offset */
 function readU32BE(src, offset) {
   return (((src[offset] << 24) | (src[offset + 1] << 16) | (src[offset + 2] << 8) | src[offset + 3]) >>> 0);
 }
 
+/** @param {Uint8Array} u8 */
 function isPngSignature(u8) {
   if (!u8 || u8.length < 8) return false;
   for (let i = 0; i < 8; i += 1) if (u8[i] !== SIG_PNG[i]) return false;
   return true;
 }
 
+/** @param {string} key @param {string} jsonText */
 function buildItxtChunk(key, jsonText) {
   const enc = new TextEncoder();
   const keyBytes = enc.encode(key);
@@ -113,6 +137,8 @@ function buildItxtChunk(key, jsonText) {
  * Returns a new PNG `Uint8Array` containing the `iTXt` chunk `odea:croquis` just before
  * `IEND` (replacing any older chunk with the same key). If `pngBytes` is not a valid PNG,
  * returns the bytes as they are.
+ * @param {Uint8Array | ArrayBuffer} pngBytes
+ * @param {unknown} scene
  */
 export function injectPngChunk(pngBytes, scene) {
   const u8 = pngBytes instanceof Uint8Array ? pngBytes : new Uint8Array(pngBytes);
@@ -157,9 +183,11 @@ export function injectPngChunk(pngBytes, scene) {
 /**
  * Reads back the `odea:croquis` JSON scene from a PNG `Uint8Array` / `ArrayBuffer`, or
  * `null` if this PNG is not an Odea sketch.
+ * @param {Uint8Array | ArrayBuffer | null | undefined} pngBytes
+ * @returns {SketchScene | null}
  */
 export function extractPngChunk(pngBytes) {
-  const u8 = pngBytes instanceof Uint8Array ? pngBytes : new Uint8Array(pngBytes || 0);
+  const u8 = pngBytes instanceof Uint8Array ? pngBytes : new Uint8Array(pngBytes || new ArrayBuffer(0));
   if (!isPngSignature(u8)) return null;
   const decLatin = new TextDecoder('latin1');
   const decUtf8 = new TextDecoder('utf-8');
@@ -197,10 +225,11 @@ export function extractPngChunk(pngBytes) {
 /**
  * Simplifies mouse micro-jitter (< `thresholdPx`) while always keeping the first and last
  * points, and rounds to 1 decimal to keep a very light PNG chunk.
+ * @param {number[][]} pts
  */
 export function smoothPoints(pts, thresholdPx = 2.4) {
   if (!Array.isArray(pts) || !pts.length) return [];
-  const r1 = (n) => Math.round(n * 10) / 10;
+  const r1 = (/** @type {number} */ n) => Math.round(n * 10) / 10;
   if (pts.length === 1) return [[r1(pts[0][0]), r1(pts[0][1])]];
   const threshold2 = thresholdPx * thresholdPx;
   const out = [[r1(pts[0][0]), r1(pts[0][1])]];
@@ -220,6 +249,14 @@ export function smoothPoints(pts, thresholdPx = 2.4) {
   return out;
 }
 
+/**
+ * @param {number} px
+ * @param {number} py
+ * @param {number} x1
+ * @param {number} y1
+ * @param {number} x2
+ * @param {number} y2
+ */
 function segmentDistance2(px, py, x1, y1, x2, y2) {
   const vx = x2 - x1;
   const vy = y2 - y1;
@@ -234,6 +271,10 @@ function segmentDistance2(px, py, x1, y1, x2, y2) {
 /**
  * True if the cursor `(px, py)` touches object `o` within a radius of `rayon` px (used by
  * the per-object eraser and the double-click on a frame).
+ * @param {SketchObject | null | undefined} o
+ * @param {number} px
+ * @param {number} py
+ * @param {number} [radius]
  */
 export function touchObject(o, px, py, radius = 10) {
   if (!o) return false;
@@ -291,6 +332,7 @@ export function touchObject(o, px, py, radius = 10) {
   return false;
 }
 
+/** @param {SketchObject | null | undefined} o @param {number} px @param {number} py */
 export function containedInBox(o, px, py) {
   if (!o) return false;
   if (o.t === 'boite') return px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h;
@@ -305,6 +347,7 @@ export function containedInBox(o, px, py) {
   return false;
 }
 
+/** @param {SketchStyle} o */
 function styleProps(o) {
   return {
     ...(o.ep && o.ep !== 'm' ? { ep: o.ep } : {}),
@@ -312,6 +355,11 @@ function styleProps(o) {
   };
 }
 
+/**
+ * @param {number[] | null | undefined} canvas
+ * @param {SketchObject[] | null | undefined} objectList
+ * @returns {SketchScene}
+ */
 export function normalizeScene(canvas, objectList, withBackgroundImage = false) {
   return {
     v: 1,
@@ -360,6 +408,7 @@ export function normalizeScene(canvas, objectList, withBackgroundImage = false) 
   };
 }
 
+/** @param {number | string | undefined} n */
 function two(n) { return String(n).padStart(2, '0'); }
 
 export function sketchName(date = new Date()) {

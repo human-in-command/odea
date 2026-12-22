@@ -18,6 +18,7 @@ import { teamCandidates } from '../core/layouts.js';
 import { strip, orphelinesStrip, handoffNoteStrip, handoffStrip, renameStrip, terminateStrip,
   threadSessionItems, readSessions, forgetSessions } from '../sessions/session-actions.js';
 import { canRemoveParticipant, orphanSessions } from '../sessions/session-actions-pure.js';
+/** @typedef {import('../sessions/session-actions-core.js').ActionSession} ActionSession */
 import { reasonCounter, validCause, CAUSE_MAX } from './departure-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 
@@ -41,6 +42,7 @@ export async function readLaunch(tid, force) {
  * The "add..." window of one of your threads (it inherits the repository and machine of the
  * thread sessions). In a team thread, "People" also offers the people of the team and the
  * agents they lend to it (`dispo:<n>`, never a machine), read by `teamCandidates`.
+ * @param {string|null} [initialDoor] the door the window opens on (`lancer`, or none)
  */
 function openAdd(t, initialDoor = null) {
   const tid = t.id;
@@ -129,7 +131,7 @@ export async function participantActions(t, p) {
   }
   const base = p.handle || (s && s.handle) || p.name || '';
   const ref = p.session_code ? (base ? `${base}#${p.session_code}` : p.session_code) : base;
-  const canRemove = canRemoveParticipant(t, p, getCurrentUser(), s);
+  const canRemove = canRemoveParticipant(t, p, getCurrentUser(), s != null);
   const withdraw = canRemove ? () => setStrip(t.id, strip({
     titre: tp('ppl.remove_title', { nom: doSessionName(p) }),
     texte: p.session_id != null ? tp('ppl.remove_text') : tp('ppl.remove_agent_text'),
@@ -142,7 +144,8 @@ export async function participantActions(t, p) {
   if (p.session_id == null) {
     return { titre: tp('ppl.this_agent', { nom: doSessionName(p) }), items: threadSessionItems(null, { agent: true, retirer: withdraw }) };
   }
-  const view = s || { id: p.session_id, handle: base, code: p.session_code, role: p.session_role };
+  // A stub with the identity fields only: renameStrip reads just those.
+  const view = s || /** @type {ActionSession} */ ({ id: p.session_id, handle: base, code: p.session_code, role: p.session_role });
   const putDown = (el) => setStrip(t.id, el);
   return {
     titre: doSessionName(p),
@@ -152,7 +155,8 @@ export async function participantActions(t, p) {
       relayer: s ? () => setStrip(t.id, handoffStrip(s, { fermer: closeStrip, apres: after })) : null,
       passation: s && (s.handoff || s.relais) ? () => setStrip(t.id, handoffNoteStrip(s, { fermer: closeStrip })) : null,
       retirer: withdraw,
-      terminer: () => putDown(terminateStrip([s], { fermer: closeStrip, apres: after,
+      // `s` is null when the read failed: the cast keeps the item as it was, with no change of behaviour.
+      terminer: () => putDown(terminateStrip([/** @type {import('../sessions/session-actions-core.js').ActionSession} */ (s)], { fermer: closeStrip, apres: after,
         complement: tp('ppl.end_complement', { geste: tp('gs.remove_from_thread') }) })),
     }),
   };

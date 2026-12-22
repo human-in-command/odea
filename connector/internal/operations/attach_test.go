@@ -147,7 +147,7 @@ func TestAttachGivenName(t *testing.T) {
 func TestAttachDepositRefusal(t *testing.T) {
 	c := attachContract(t)
 	path := testFilePath(t, "notes.png", "du texte")
-	refusal := api.NewRefusal(415, map[string]any{"error": "type_refuse", "why": "pas une image"})
+	refusal := api.NewRefusal(415, wireBody{"error": "type_refuse", "why": "pas une image"})
 	g, _, calls := attachOperations(t, c, refusal, nil)
 	text := "regarde"
 	_, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str(path)}, &text)
@@ -162,7 +162,7 @@ func TestAttachDepositRefusal(t *testing.T) {
 func TestAttachTextRefused(t *testing.T) {
 	c := attachContract(t)
 	path := testFilePath(t, "rapport.docx", "PK\x03\x04")
-	refusal := api.NewRefusal(409, map[string]any{"error": "not_received", "why": "2 messages non reçus"})
+	refusal := api.NewRefusal(409, wireBody{"error": "not_received", "why": "2 messages non reçus"})
 	g, _, _ := attachOperations(t, c, nil, refusal)
 	text := "voici"
 	s, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str(path)}, &text)

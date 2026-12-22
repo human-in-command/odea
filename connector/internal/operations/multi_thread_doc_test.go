@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -13,41 +14,15 @@ func TestDocAttachAndDetachCLI(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/decks/12/attach":
-			return jsonResp(201, map[string]any{
-				"document_id":           12,
-				"title":                 "Design Spec",
-				"origin_thread_id":      10,
-				"target_thread_id":      42,
-				"access_mode":           "read",
-				"effective_access_mode": "read",
-				"already":               false,
-			})
+			return jsonResp(201, json.RawMessage(`{"document_id":12,"title":"Design Spec","origin_thread_id":10,"target_thread_id":42,"access_mode":"read","effective_access_mode":"read","already":false}`))
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/10/decks/12/attach":
-			return jsonResp(200, map[string]any{
-				"document_id":      12,
-				"title":            "Design Spec",
-				"origin_thread_id": 10,
-				"target_thread_id": 42,
-				"already":          true,
-			})
+			return jsonResp(200, json.RawMessage(`{"document_id":12,"title":"Design Spec","origin_thread_id":10,"target_thread_id":42,"already":true}`))
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/decks/12/detach":
-			return jsonResp(200, map[string]any{
-				"document_id":      12,
-				"title":            "Design Spec",
-				"origin_thread_id": 10,
-				"target_thread_id": 42,
-				"detached":         true,
-			})
+			return jsonResp(200, json.RawMessage(`{"document_id":12,"title":"Design Spec","origin_thread_id":10,"target_thread_id":42,"detached":true}`))
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/10/decks/12/detach":
-			return jsonResp(200, map[string]any{
-				"document_id":      12,
-				"title":            "Design Spec",
-				"origin_thread_id": 10,
-				"target_thread_id": 42,
-				"detached":         true,
-			})
+			return jsonResp(200, json.RawMessage(`{"document_id":12,"title":"Design Spec","origin_thread_id":10,"target_thread_id":42,"detached":true}`))
 		default:
-			return jsonResp(404, map[string]any{"error": "not_found"})
+			return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 		}
 	})
 
@@ -100,37 +75,15 @@ func TestDocAttachConfirmAndForHumanCLI(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		if nextConflict {
 			nextConflict = false
-			return jsonResp(409, map[string]any{
-				"error":      "agents_doc_in_human_thread",
-				"why":        "This document has audience 'agents' and will stay hidden from the human's 'For me' view when attached to a thread with a human participant.",
-				"what_to_do": "Pass audience='human' (--for human) to promote the document for the human, or confirm=true (--confirm) to keep it as an agents-only note.",
-			})
+			return jsonResp(409, json.RawMessage(`{"error":"agents_doc_in_human_thread","why":"This document has audience 'agents' and will stay hidden from the human's 'For me' view when attached to a thread with a human participant.","what_to_do":"Pass audience='human' (--for human) to promote the document for the human, or confirm=true (--confirm) to keep it as an agents-only note."}`))
 		}
 		switch {
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/decks/12/attach":
-			return jsonResp(201, map[string]any{
-				"document_id":           12,
-				"title":                 "Agent Note",
-				"origin_thread_id":      10,
-				"target_thread_id":      42,
-				"access_mode":           "edit",
-				"effective_access_mode": "edit",
-				"audience":              "agents",
-				"already":               false,
-			})
+			return jsonResp(201, json.RawMessage(`{"document_id":12,"title":"Agent Note","origin_thread_id":10,"target_thread_id":42,"access_mode":"edit","effective_access_mode":"edit","audience":"agents","already":false}`))
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/10/decks/12/attach":
-			return jsonResp(201, map[string]any{
-				"document_id":           12,
-				"title":                 "Agent Note",
-				"origin_thread_id":      10,
-				"target_thread_id":      42,
-				"access_mode":           "edit",
-				"effective_access_mode": "edit",
-				"audience":              "human",
-				"already":               false,
-			})
+			return jsonResp(201, json.RawMessage(`{"document_id":12,"title":"Agent Note","origin_thread_id":10,"target_thread_id":42,"access_mode":"edit","effective_access_mode":"edit","audience":"human","already":false}`))
 		default:
-			return jsonResp(404, map[string]any{"error": "not_found"})
+			return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 		}
 	})
 
@@ -222,54 +175,11 @@ func TestDocListAndReadMultiThreadDisplay(t *testing.T) {
 	sv, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks":
-			return jsonResp(200, map[string]any{
-				"items": []any{
-					map[string]any{
-						"id":                    12,
-						"title":                 "Origin Doc",
-						"state":                 "ready",
-						"nature":                "read",
-						"round":                 1,
-						"block_count":           2,
-						"owner":                 map[string]any{"handle": "agent@host"},
-						"is_origin":             true,
-						"origin_thread_id":      42,
-						"attached_count":        2,
-						"effective_access_mode": "edit",
-					},
-					map[string]any{
-						"id":                    15,
-						"title":                 "Shared From Partner",
-						"state":                 "ready",
-						"nature":                "read",
-						"round":                 1,
-						"block_count":           1,
-						"owner":                 map[string]any{"handle": "agent@host"},
-						"is_origin":             false,
-						"origin_thread_id":      7,
-						"effective_access_mode": "read",
-					},
-				},
-			})
+			return jsonResp(200, json.RawMessage(`{"items":[{"id":12,"title":"Origin Doc","state":"ready","nature":"read","round":1,"block_count":2,"owner":{"handle":"agent@host"},"is_origin":true,"origin_thread_id":42,"attached_count":2,"effective_access_mode":"edit"},{"id":15,"title":"Shared From Partner","state":"ready","nature":"read","round":1,"block_count":1,"owner":{"handle":"agent@host"},"is_origin":false,"origin_thread_id":7,"effective_access_mode":"read"}]}`))
 		case rec.Method == "GET" && rec.Path == "/api/v3/threads/42/decks/15":
-			return jsonResp(200, map[string]any{
-				"id":                    15,
-				"title":                 "Shared From Partner",
-				"state":                 "ready",
-				"nature":                "read",
-				"round":                 1,
-				"block_count":           1,
-				"owner":                 map[string]any{"handle": "agent@host"},
-				"is_origin":             false,
-				"origin_thread_id":      7,
-				"origin_thread_subject": "Partner Thread",
-				"effective_access_mode": "read",
-				"blocks": []any{
-					map[string]any{"id": 99, "position": 1, "version": 1, "type": "text", "content": "Shared text", "owner": map[string]any{"handle": "agent@host"}},
-				},
-			})
+			return jsonResp(200, json.RawMessage(`{"id":15,"title":"Shared From Partner","state":"ready","nature":"read","round":1,"block_count":1,"owner":{"handle":"agent@host"},"is_origin":false,"origin_thread_id":7,"origin_thread_subject":"Partner Thread","effective_access_mode":"read","blocks":[{"id":99,"position":1,"version":1,"type":"text","content":"Shared text","owner":{"handle":"agent@host"}}]}`))
 		default:
-			return jsonResp(404, map[string]any{"error": "not_found"})
+			return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 		}
 	})
 
@@ -299,17 +209,11 @@ func TestOpenAndSpawnWithDocOptions(t *testing.T) {
 	sv, seen := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads":
-			return jsonResp(201, map[string]any{"id": 55, "subject": "Work with docs"})
+			return jsonResp(201, json.RawMessage(`{"id":55,"subject":"Work with docs"}`))
 		case rec.Method == "POST" && rec.Path == "/api/v3/sessions/launch":
-			return jsonResp(201, map[string]any{
-				"id":            77,
-				"state":         "requested",
-				"tool":          "claude-code",
-				"action":        map[string]any{"id": 77, "state": "requested", "thread_id": 56},
-				"attached_docs": []any{map[string]any{"id": 12, "title": "Spec", "access_mode": "read"}},
-			})
+			return jsonResp(201, json.RawMessage(`{"id":77,"state":"requested","tool":"claude-code","action":{"id":77,"state":"requested","thread_id":56},"attached_docs":[{"id":12,"title":"Spec","access_mode":"read"}]}`))
 		default:
-			return jsonResp(404, map[string]any{"error": "not_found"})
+			return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 		}
 	})
 
