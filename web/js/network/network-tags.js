@@ -9,7 +9,7 @@
  */
 
 import { rendered } from './network-renders.js';
-import { cityNamed } from './network-labels-pure.js';
+import { cityNamed, citySlot } from './network-labels-pure.js';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.js';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.js';
@@ -141,6 +141,27 @@ export function resolveTags(pending, wL, hTotal, hover) {
 }
 
 /**
+ * Where a name goes in the city: a free place; failing that a lead, whose name matters most,
+ * may cover the head of a column, on its own island if it can.
+ *
+ * @typedef {{g: number, d: number, h2: number, b: number, tete?: string}} Box
+ * @param {any} p the label @param {Box[]} cands @param {(q: Box) => boolean} free
+ * @param {(q: Box) => boolean} within @param {Box[]} placed @param {any} islands
+ */
+function placeInCity(p, cands, free, within, placed, islands) {
+  const clear = (/** @type {Box} */ q) => within(q) && !placed.some((o) => !o.tete
+    && !(q.d < o.g || q.g > o.d || q.b < o.h2 || q.h2 > o.b));
+  const rules = [(/** @type {number} */ i) => free(cands[i])];
+  if (p.leads) {
+    rules.push((/** @type {number} */ i) => clear(cands[i]) && !withSomeoneElse(cands[i], islands.ellipses, p.repo),
+      (/** @type {number} */ i) => clear(cands[i]));
+  }
+  const i = citySlot(cands.length, p.el.__slot, rules);
+  p.el.__slot = i;
+  return i < 0 ? null : cands[i];
+}
+
+/**
  * the labels of the G5 layout, by priority: the human and the hovered node (never hidden),
  * working sessions (always shown), active threads, other threads, sessions at rest. Each
  * tries a few places around its node (above, right, left, below…) and takes the first free
@@ -173,7 +194,9 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     p.travaille = p.sess && !p.el.classList.contains('repos');
     p.actif = p.fil && p.el.classList.contains('fil-actif');
   }
-  const order = pending.slice().sort((a, b) => rank(a) - rank(b) || a.dCam - b.dCam);
+  // in the city, at equal rank, a name already on screen is served before one that would appear
+  const shown = (/** @type {any} */ p) => (city && p.el.__on ? 1 : 0);
+  const order = pending.slice().sort((a, b) => rank(a) - rank(b) || shown(b) - shown(a) || a.dCam - b.dCam);
   const placed = islands.obstacles.slice();
   // the heads of working sessions: nothing is written on them
   for (const p of pending) if (p.sess && p.travaille) placed.push({ g: p.nx - p.r, d: p.nx + p.r, h2: p.ny - p.r, b: p.ny + p.r, tete: p.key });
@@ -199,15 +222,18 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
       bx = { g: bx.g + dx, d: bx.d + dx, h2: bx.h2 + dy, b: bx.b + dy };
     } else {
       const cands = positioned(p, p.w);
-      bx = cands.find((q) => free(q, true)) || null;
+      bx = city ? placeInCity(p, cands, (/** @type {Box} */ q) => free(q, true), within, placed, islands)
+        : cands.find((q) => free(q, true)) || null;
       // in the city no two names ever lie on each other
       if (!bx && p.travaille && !city) bx = cands.find((q) => free(q, false)) || cands[0];
-      if (!bx && p.sess && p.el.dataset.pct) {
+      // a percentage without its name says nothing: the city shows none
+      if (!bx && !city && p.sess && p.el.dataset.pct) {
         bx = positioned(p, p.wSeul).slice(0, 4).find((q) => free(q, false)) || null;
         alone = !!bx;
       }
     }
     if (p.el.classList.contains('alone') !== alone) p.el.classList.toggle('alone', alone);
+    p.el.__on = !!bx;
     if (!bx) { p.el.style.opacity = '0'; continue; }
     p.el.style.opacity = '';
     placed.push(bx);

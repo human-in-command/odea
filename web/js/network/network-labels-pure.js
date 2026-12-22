@@ -32,6 +32,22 @@ export function cityNamed({ picked = false, thread = false, working = false, lea
 }
 
 /**
+ * The place a name takes among `count` around its node, or -1. The `rules` are tried from the
+ * strictest; under each, the place the name had (`last`) comes first, so that names stay put
+ * from one frame to the next.
+ *
+ * @param {number} count @param {number|null|undefined} last
+ * @param {((i: number) => boolean)[]} rules
+ */
+export function citySlot(count, last, rules) {
+  for (const allowed of rules) {
+    if (last != null && last >= 0 && last < count && allowed(last)) return last;
+    for (let i = 0; i < count; i++) if (allowed(i)) return i;
+  }
+  return -1;
+}
+
+/**
  * The placement priority of a G5 label, lowest first: the guarded (a human, the hovered
  * node), in the city those who lead, working sessions, active threads, then armed wake-ups, other threads, and sessions
  * at rest. An armed wake-up must not lose its label to an idle thread: its clock and time
