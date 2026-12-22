@@ -15,6 +15,13 @@ import { browserSystem } from '../machines/machine-connect-pure.js';
 import { connectInline, stopConnect } from '../machines/machine-connect.js';
 import { approvalBody, askBody, installLine, launchFailureText, launchedThread, stepViews, toolLink } from './newcomer-guide-pure.js';
 
+/** @typedef {import('./newcomer-guide-pure.js').Guide} Guide */
+/** @typedef {import('./newcomer-guide-pure.js').GuideTool} GuideTool */
+/**
+ * What draws the card again and rereads the screen.
+ * @typedef {{redraw: () => void, reload: () => void}} GuideView
+ */
+
 // What survives a redraw of the screen: the question being typed, a request in flight, the
 // error of the last one, the fold of "Other agents".
 /** @type {{ text: string, busy: boolean, error: Parameters<typeof errorBox>[0] | null, failure: string | null, othersOpen: boolean }} */
@@ -32,7 +39,8 @@ const CHECK = () => {
 };
 
 /** A line to copy: the Machines screen draws these; here the guide only needs the text. */
-function installBlock(line, view) {
+/** @param {string} line */
+function installBlock(line) {
   const pre = h('pre', { class: 'inst-cmd', text: line });
   const status = h('span', { class: 'faint inst-copie', role: 'status' });
   const copy = async () => {
@@ -43,17 +51,23 @@ function installBlock(line, view) {
     h('div', { class: 'actions' }, h('button', { class: 'btn small', type: 'button', text: tp('common.copy'), onclick: copy }), status));
 }
 
+/** @param {GuideTool} tool */
 function otherLink(tool) {
   const l = toolLink(tool);
   return h('li', null, l.external
     ? h('a', { href: l.href, target: '_blank', rel: 'noopener noreferrer', text: tool.name })
-    : h('a', { href: l.href, text: tool.name, onclick: (e) => { e.preventDefault(); navigate(l.href); } }));
+    : h('a', { href: l.href, text: tool.name, onclick: (/** @type {Event} */ e) => { e.preventDefault(); navigate(l.href); } }));
 }
 
+/** @param {Parameters<typeof connectInline>[0]} view */
 function stepConnect(view) {
   return connectInline(view);
 }
 
+/**
+ * @param {Guide} guide
+ * @param {GuideView} view
+ */
 function stepAgent(guide, view) {
   const body = [];
   if (guide.agents.length) {
@@ -81,7 +95,7 @@ function stepAgent(guide, view) {
     if (rec) {
       body.push(h('p', null, tp('guide.free_pick')));
       body.push(h('div', { class: 'og-agent' }, h('b', { text: rec.name }), h('span', { text: tp('guide.free_tag') })));
-      if (line) body.push(installBlock(line, view));
+      if (line) body.push(installBlock(line));
       else {
         const l = toolLink(rec);
         body.push(h('p', null, h('a', { href: l.href, target: l.external ? '_blank' : null, rel: 'noopener noreferrer', text: tp('guide.install_doc', { agent: rec.name }) })));
@@ -96,6 +110,10 @@ function stepAgent(guide, view) {
   return body;
 }
 
+/**
+ * @param {Guide} guide
+ * @param {GuideView} view
+ */
 function stepAsk(guide, view) {
   const text = h('textarea', { placeholder: tp('guide.placeholder'), 'aria-label': tp('guide.step_ask'), rows: 3 });
   text.value = draft.text;
@@ -108,24 +126,27 @@ function stepAsk(guide, view) {
     if (!body || draft.busy) return;
     draft.busy = true; draft.failure = null; send.disabled = true;
     try {
-      const res = await api('POST', '/api/v3/ui/sessions/launch', body);
+      const res = /** @type {import('../../../tests/front/types/api.generated.js').Routes['POST /api/v3/ui/sessions/launch']} */ (
+        await api('POST', '/api/v3/ui/sessions/launch', body));
       const id = launchedThread(res);
       draft.text = '';
       draft.busy = false;
       if (id) { navigate(`/threads/${id}`); return; }
-    } catch (e) { if (e.status !== 401) draft.failure = launchFailureText(e, body, guide.ask.name); }
+    } catch (e) { if (e.status !== 401) draft.failure = launchFailureText(e, body, guide.ask?.name || ''); }
     draft.busy = false;
     view.redraw();
   });
   return [text, h('div', { class: 'og-row' }, send,
     h('span', { class: 'faint', text: tp('guide.answers_in', { agent: guide.ask ? guide.ask.name : '' }) })),
   draft.failure ? h('div', { class: 'error-line', role: 'alert' }, draft.failure, ' ',
-    h('a', { href: '/machines', text: tp('guide.fail_machines'), onclick: (e) => { e.preventDefault(); navigate('/machines'); } })) : null];
+    h('a', { href: '/machines', text: tp('guide.fail_machines'), onclick: (/** @type {Event} */ e) => { e.preventDefault(); navigate('/machines'); } })) : null];
 }
 
 /**
  * The guide as a card. `guide`: the `guide` of the For You read; `view`: `{redraw, reload}`,
  * what draws the card again and rereads the screen.
+ * @param {Guide} guide
+ * @param {GuideView} view
  */
 export function newcomerGuide(guide, view) {
   const root = h('section', { class: 'card pt-welcome og', 'aria-label': tp('guide.aria') });

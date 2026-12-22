@@ -178,8 +178,8 @@ function ptRequestPermission(p) {
     desc ? h('p', { class: 'pt-permission-desc', text: desc }) : null,
     p.command ? h('pre', { class: 'pt-permission-cmd pt-permission-preview', text: p.command }) : null,
     g.details,
-    g.gestes,
-    g.avis,
+    g.actions,
+    g.notice,
     instruction ? h('p', { class: 'pt-compact-line faint', text: instruction }) : null,
     g.stat]);
   return el;

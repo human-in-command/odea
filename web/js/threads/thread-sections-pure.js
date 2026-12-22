@@ -17,43 +17,42 @@ import { tp } from '../i18n/i18n-pure.js';
  * @typedef {object} SectionThread
  * @property {string} [state]
  * @property {string} [scope]
- * @property {string} [last_activity_at]
- * @property {number} [last_message_id]
+ * @property {string|null} [last_activity_at]
+ * @property {number|null} [last_message_id]
  * @property {(number|null)} [last_visible_message_id]
  * @property {boolean} [last_message_silent]
- * @property {string} [last_message_author]
+ * @property {string|null} [last_message_author]
  * @property {boolean} [pinned]
  * @property {({kind?: string}|null)} [mark]
  *
  * @typedef {object} ThreadSection
- * @property {string} cle
- * @property {string} titre
- * @property {boolean} replieParDefaut
+ * @property {string} key
+ * @property {string} title
+ * @property {boolean} foldedByDefault
  *
  * @typedef {object} ThreadMark
  * @property {string} kind
- * @property {string} geste
+ * @property {string} action
  * @property {string} section
- * @property {string} aide
+ * @property {string} help
  *
  * @typedef {object} BrandItem
  * @property {string} kind
- * @property {string} geste
+ * @property {string} action
  * @property {string} section
- * @property {string} aide
- * @property {boolean} coche
- *
- * @typedef {object} ClassifiedSection
- * @property {string} cle
- * @property {string} titre
- * @property {boolean} replieParDefaut
- * @property {Array<{id?: (string|number), key?: string}>} [items]
- * @property {number} [nonLus]
+ * @property {string} help
+ * @property {boolean} checked
  *
  * @typedef {object} ClassifyOptions
- * @property {number} maintenantMs
- * @property {((t: SectionThread) => boolean)} participe
- * @property {((t: SectionThread) => boolean)} [nonLu]
+ * @property {number} nowMs
+ * @property {((t: SectionThread) => boolean)} takesPart
+ * @property {((t: SectionThread) => boolean)} [isUnread]
+ */
+
+/**
+ * A non-empty section: its header, its threads in the order received, how many are unread.
+ * @template {SectionThread} T
+ * @typedef {ThreadSection & {items: T[], unread: number}} ClassifiedSection
  */
 
 /** Beyond this, an open thread without activity is "quiet" (strict bound). */
@@ -64,17 +63,17 @@ const QUIET_MS = 24 * 3600 * 1000;
  * unfolds it (`isFolded`).
  */
 const SECTIONS = [
-  { cle: 'epingles', get titre() { return tp('sec.pinned'); }, replieParDefaut: false },
-  { cle: 'miens', get titre() { return tp('sec.mine'); }, replieParDefaut: false },
+  { key: 'epingles', get title() { return tp('sec.pinned'); }, foldedByDefault: false },
+  { key: 'miens', get title() { return tp('sec.mine'); }, foldedByDefault: false },
   // A thread of my team where I am not yet: open and visible, with "join", never folded
   // under "Between agents".
-  { cle: 'equipe', get titre() { return tp('sec.team_join'); }, replieParDefaut: false },
-  { cle: 'attente', get titre() { return tp('sec.waiting'); }, replieParDefaut: true },
-  { cle: 'fond', get titre() { return tp('sec.background'); }, replieParDefaut: true },
-  { cle: 'calmes', get titre() { return tp('sec.quiet'); }, replieParDefaut: true },
-  { cle: 'clos', get titre() { return tp('sec.closed'); }, replieParDefaut: false },
+  { key: 'equipe', get title() { return tp('sec.team_join'); }, foldedByDefault: false },
+  { key: 'attente', get title() { return tp('sec.waiting'); }, foldedByDefault: true },
+  { key: 'fond', get title() { return tp('sec.background'); }, foldedByDefault: true },
+  { key: 'calmes', get title() { return tp('sec.quiet'); }, foldedByDefault: true },
+  { key: 'clos', get title() { return tp('sec.closed'); }, foldedByDefault: false },
   // Last of the list, calm or not: a quiet thread between agents stays here.
-  { cle: 'agents', get titre() { return tp('sec.agents'); }, replieParDefaut: true },
+  { key: 'agents', get title() { return tp('sec.agents'); }, foldedByDefault: true },
 ];
 
 // The thread list serves the mark as stored (kinds `epingle`, `attente`, `fond`, date
@@ -85,6 +84,9 @@ const WIRE_KINDS = { pin: 'epingle', waiting: 'attente', background: 'fond' };
 /**
  * An open thread without activity for more than 24 h? A missing or unreadable date does not
  * make a thread quiet.
+ * @param {SectionThread|null|undefined} t
+ * @param {number} nowMs
+ * @returns {boolean}
  */
 export function isQuiet(t, nowMs) {
   if (!t || t.state !== 'open') return false;
@@ -92,7 +94,12 @@ export function isQuiet(t, nowMs) {
   return Number.isFinite(ms) && nowMs - ms > QUIET_MS;
 }
 
-/** Unread: the last message of the thread is beyond the last seen. */
+/**
+ * Unread: the last message of the thread is beyond the last seen.
+ * @param {number|null|undefined} lastId
+ * @param {number|null|undefined} [seenUpTo]
+ * @returns {boolean}
+ */
 export function isUnread(lastId, seenUpTo) {
   return !!lastId && lastId > (seenUpTo || 0);
 }
@@ -103,6 +110,10 @@ export function isUnread(lastId, seenUpTo) {
  * message of the human `moi` (handle) is not news, only when we know it: the author is
  * carried, and the last line is not silent (otherwise the author does not describe the
  * visible message). A missing field keeps the previous comparison.
+ * @param {SectionThread|number|null|undefined} thread the thread, or its last message id
+ * @param {number} [seen]
+ * @param {string|null} [moi] the human's handle
+ * @returns {boolean}
  */
 export function isNew(thread, seen, moi) {
   if (!thread || typeof thread !== 'object') return isUnread(thread, seen);
@@ -116,6 +127,9 @@ export function isNew(thread, seen, moi) {
 /**
  * Writing in a thread counts as reading up to that message: the seen marker advances, never
  * backwards. A missing or unreadable id changes nothing.
+ * @param {number|string|null|undefined} seen
+ * @param {number|string|null|undefined} messageId
+ * @returns {number}
  */
 export function seenAfterReading(seen, messageId) {
   const id = Number(messageId);
@@ -129,12 +143,12 @@ export function seenAfterReading(seen, messageId) {
  * where the mark files the thread.
  */
 export const MARKS = [
-  { kind: 'epingle', get geste() { return tp('sec.mark_pin'); }, section: 'epingles',
-    get aide() { return tp('sec.mark_pin_help'); } },
-  { kind: 'attente', get geste() { return tp('sec.mark_wait'); }, section: 'attente',
-    get aide() { return tp('sec.mark_wait_help'); } },
-  { kind: 'fond', get geste() { return tp('sec.mark_bg'); }, section: 'fond',
-    get aide() { return tp('sec.mark_bg_help'); } },
+  { kind: 'epingle', get action() { return tp('sec.mark_pin'); }, section: 'epingles',
+    get help() { return tp('sec.mark_pin_help'); } },
+  { kind: 'attente', get action() { return tp('sec.mark_wait'); }, section: 'attente',
+    get help() { return tp('sec.mark_wait_help'); } },
+  { kind: 'fond', get action() { return tp('sec.mark_bg'); }, section: 'fond',
+    get help() { return tp('sec.mark_bg_help'); } },
 ];
 
 /** The note of a waiting mark: 120 characters at most (server bound). */
@@ -143,10 +157,12 @@ export const NOTE_MAX = 120;
 /**
  * The mark of a thread (`epingle`, `attente`, `fond`) or null. The mark of the view wins;
  * without it, the boolean `pinned` means "Pinned". An unknown type does not mark.
+ * @param {{mark?: {kind?: string}|null, pinned?: boolean}|null|undefined} t
+ * @returns {string|null}
  */
 export function brandOf(t) {
   const mark = t && t.mark;
-  const k = mark && (WIRE_KINDS[mark.kind] || mark.kind);
+  const k = mark && mark.kind && (WIRE_KINDS[mark.kind] || mark.kind);
   if (k) return MARKS.some((m) => m.kind === k) ? k : null;
   return t && t.pinned ? 'epingle' : null;
 }
@@ -155,11 +171,13 @@ export function brandOf(t) {
  * The entries of the pushpin menu: the three marks, the set one checked. Clicking it removes
  * it (a toggle; no separate removal entry, since the user wanted to click again, not another
  * option).
+ * @param {string|null|undefined} currentOne
+ * @returns {BrandItem[]}
  */
 export function brandItems(currentOne) {
   return MARKS.map((m) => (m.kind === currentOne
-    ? { ...m, coche: true, aide: tp('sec.mark_remove') }
-    : { ...m, coche: false }));
+    ? { ...m, checked: true, help: tp('sec.mark_remove') }
+    : { ...m, checked: false }));
 }
 
 /**
@@ -167,14 +185,19 @@ export function brandItems(currentOne) {
  * checked menuitemradio is intended: the natural reflex, what is set is removed by touching
  * it), another sets its own (`null` removes; "Waiting…" first opens the note field,
  * interface side).
+ * @param {{kind: string, checked?: boolean}} it
+ * @returns {string|null}
  */
 export function clickGesture(it) {
-  return it.coche ? null : it.kind;
+  return it.checked ? null : it.kind;
 }
 
 /**
  * Since when the mark has been set, in full days: "depuis aujourd’hui", "depuis 3 j".
  * Nothing if the date is missing or unreadable.
+ * @param {string|null|undefined} since
+ * @param {number} nowMs
+ * @returns {string}
  */
 export function sinceDays(since, nowMs) {
   // The server returns microseconds: some browsers only read 3 digits.
@@ -188,10 +211,15 @@ export function sinceDays(since, nowMs) {
  * The section of a thread: marked first, in the section of its mark (whatever its state or
  * freshness: never Quiet nor Between agents), then closed, between agents (quiet or not), quiet, own,
  * team to join.
+ * @param {SectionThread} t
+ * @param {number} nowMs
+ * @param {ClassifyOptions['takesPart']} takesPart
+ * @returns {string}
  */
 function sectionOf(t, nowMs, takesPart) {
   const k = brandOf(t);
-  if (k) return MARKS.find((m) => m.kind === k).section;
+  const marked = k && MARKS.find((m) => m.kind === k);
+  if (marked) return marked.section;
   if (t.state !== 'open') return 'clos';
   const mine = takesPart(t);
   const betweenAgents = !mine && t.scope !== 'team';
@@ -203,25 +231,31 @@ function sectionOf(t, nowMs, takesPart) {
 
 /**
  * The non-empty sections, in the order of SECTIONS; each section keeps the order received
- * and counts its threads with unread messages (`nonLus`). `participe(t)`: is the user in the
- * thread; `nonLu(t)`: does the thread have unread messages (none by default). Nothing is
+ * and counts its threads with unread messages (`unread`). `takesPart(t)`: is the user in the
+ * thread; `isUnread(t)`: does the thread have unread messages (none by default). Nothing is
  * modified.
- * @param {SectionThread[]} items
+ * @template {SectionThread} T
+ * @param {T[]} items
  * @param {ClassifyOptions} options
- * @returns {ClassifiedSection[]}
+ * @returns {ClassifiedSection<T>[]}
  */
-export function classifyThreads(items, { maintenantMs: nowMs, participe: takesPart, nonLu: unread = () => false }) {
-  const par = new Map(SECTIONS.map((s) => [s.cle, []]));
-  for (const t of items) par.get(sectionOf(t, nowMs, takesPart)).push(t);
-  return SECTIONS.filter((s) => par.get(s.cle).length).map((s) => ({
-    ...s, items: par.get(s.cle), nonLus: par.get(s.cle).filter((t) => unread(t)).length,
-  }));
+export function classifyThreads(items, { nowMs, takesPart, isUnread: unread = () => false }) {
+  /** @type {Map<string, T[]>} */
+  const byKey = new Map(SECTIONS.map((s) => [s.key, /** @type {T[]} */ ([])]));
+  for (const t of items) byKey.get(sectionOf(t, nowMs, takesPart))?.push(t);
+  return SECTIONS.flatMap((s) => {
+    const kept = byKey.get(s.key) || [];
+    return kept.length ? [{ ...s, items: kept, unread: kept.filter((t) => unread(t)).length }] : [];
+  });
 }
 
 /**
- * Folded? The saved preference (`prefs[cle]`, boolean) wins, otherwise the section default.
+ * Folded? The saved preference (`prefs[key]`, boolean) wins, otherwise the section default.
+ * @param {{key: string, foldedByDefault?: boolean}} section
+ * @param {Record<string, unknown>|null|undefined} preferences
+ * @returns {boolean}
  */
 export function isFolded(section, preferences) {
-  const v = preferences && preferences[section.cle];
-  return typeof v === 'boolean' ? v : section.replieParDefaut;
+  const v = preferences && preferences[section.key];
+  return typeof v === 'boolean' ? v : !!section.foldedByDefault;
 }

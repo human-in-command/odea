@@ -10,9 +10,9 @@ import { tp } from '../i18n/i18n-pure.js';
 
 /**
  * @typedef {object} QuestionCard
- * @property {string} rid
- * @property {number} haut
- * @property {number} hauteur
+ * @property {number} rid
+ * @property {number} top
+ * @property {number} height
  *
  * @typedef {object} BubbleWindow
  * @property {number} [scrollTop]
@@ -20,9 +20,9 @@ import { tp } from '../i18n/i18n-pure.js';
  * @property {number} [scrollHeight]
  *
  * @typedef {object} QuestionBubble
- * @property {string[]} rids
+ * @property {number[]} rids
  * @property {number} y
- * @property {string} sens
+ * @property {string} direction
  */
 
 /** How much of a question must be visible for it to count as "on screen" (px). */
@@ -33,10 +33,10 @@ const MERGE = 34;
 export const MARGIN = 18;
 
 /**
- * `cartes`: [{ rid, haut, hauteur }], `haut` in the content frame (scrollTop + offset to the
- * top of the viewport). `fen`: { scrollTop, clientHeight, scrollHeight }. Returns the
- * bubbles to place, top to bottom: [{ rids, y, sens }]: `y` in the viewport (px from its
- * top), `sens` 'haut' (the question is above) or 'bas'. A sufficiently visible question has
+ * `cards`: [{ rid, top, height }], `top` in the content frame (scrollTop + offset to the
+ * top of the viewport). `win`: { scrollTop, clientHeight, scrollHeight }. Returns the
+ * bubbles to place, top to bottom: [{ rids, y, direction }]: `y` in the viewport (px from its
+ * top), `direction` 'haut' (the question is above) or 'bas'. A sufficiently visible question has
  * no bubble.
  * @param {QuestionCard[]|null|undefined} cards
  * @param {BubbleWindow|null|undefined} win
@@ -46,18 +46,19 @@ export function questionBubbles(cards, win) {
   const { scrollTop = 0, clientHeight = 0, scrollHeight = 0 } = win || {};
   if (!clientHeight || !scrollHeight) return [];
   const bottom = scrollTop + clientHeight;
+  /** @type {QuestionBubble[]} */
   const out = [];
-  const sorted = (cards || []).filter((c) => c && c.hauteur > 0)
-    .slice().sort((a, b) => a.haut - b.haut);
+  const sorted = (cards || []).filter((c) => c && c.height > 0)
+    .slice().sort((a, b) => a.top - b.top);
   for (const c of sorted) {
-    const seen = Math.min(c.haut + c.hauteur, bottom) - Math.max(c.haut, scrollTop);
-    if (seen >= Math.min(c.hauteur, SEEN_MIN)) continue;
-    const middle = (c.haut + Math.min(c.hauteur, 120) / 2) / scrollHeight;
+    const seen = Math.min(c.top + c.height, bottom) - Math.max(c.top, scrollTop);
+    if (seen >= Math.min(c.height, SEEN_MIN)) continue;
+    const middle = (c.top + Math.min(c.height, 120) / 2) / scrollHeight;
     const y = Math.round(Math.max(MARGIN, Math.min(clientHeight - MARGIN, middle * clientHeight)));
-    const direction = c.haut < scrollTop ? 'haut' : 'bas';
+    const direction = c.top < scrollTop ? 'haut' : 'bas';
     const der = out[out.length - 1];
-    if (der && der.sens === direction && y - der.y < MERGE) der.rids.push(c.rid);
-    else out.push({ rids: [c.rid], y, sens: direction });
+    if (der && der.direction === direction && y - der.y < MERGE) der.rids.push(c.rid);
+    else out.push({ rids: [c.rid], y, direction: direction });
   }
   return out;
 }
@@ -93,11 +94,11 @@ export function pendingQuestionBelow(answeredTop, otherTops) {
  *    of questions touched the bottom of the stream (avoids `ResizeObserver` or the answer
  *    message sliding the stack).
  *  - Otherwise (single question or last of the stack): only keep the current state
- *    (`etaitColle`), without ever forcing a jump if the user was reading higher up.
- * @param {{etaitColle?: boolean, questionPlusBas?: boolean}} [input]
+ *    (`wasStuck`), without ever forcing a jump if the user was reading higher up.
+ * @param {{wasStuck?: boolean, questionBelow?: boolean}} [input]
  * @returns {boolean}
  */
-export function stickAfterThreadResponse({ etaitColle: wasStuck = false, questionPlusBas: questionBelow = false } = {}) {
+export function stickAfterThreadResponse({ wasStuck = false, questionBelow = false } = {}) {
   if (questionBelow) return false;
   return Boolean(wasStuck);
 }
@@ -105,20 +106,20 @@ export function stickAfterThreadResponse({ etaitColle: wasStuck = false, questio
 /**
  * Should we stick to the bottom when new messages arrive in `suivreFil`?
  *  - Already stuck to the bottom: yes.
- *  - Inline answer to a thread question that froze the height (`reponseFilEnCours`): no (the
+ *  - Inline answer to a thread question that froze the height (`threadReplyInFlight`): no (the
  *    `HUMAN_TYPE` message created by `/api/v3/ui/answer` must not scroll all the way down
  *    again).
  *  - Free message from the human (composer / other tab): yes.
- * @param {{etaitColle?: boolean, messages?: Array<{author?: {agent_type?: string}|null}|null>, humanType?: string, reponseFilEnCours?: boolean}} [input]
+ * @param {{wasStuck?: boolean, messages?: Array<{author?: {agent_type?: string}|null}|null>, humanType?: string, threadReplyInFlight?: boolean}} [input]
  * @returns {boolean}
  */
 export function stickAfterNewMessages({
-  etaitColle: wasStuck = false,
+  wasStuck = false,
   messages: messageList = [],
   humanType: humanKind = 'human',
-  reponseFilEnCours: threadResponseInFlight = false,
+  threadReplyInFlight = false,
 } = {}) {
   if (wasStuck) return true;
-  if (threadResponseInFlight) return false;
+  if (threadReplyInFlight) return false;
   return (messageList || []).some((m) => Boolean(m && m.author && m.author.agent_type === humanKind));
 }

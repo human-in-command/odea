@@ -20,14 +20,14 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 export const DURATIONS = [
-  { h: 1, get libelle() { return tp('pass.dur_1h'); } },
-  { h: 4, get libelle() { return tp('pass.dur_4h'); } },
-  { h: 24, get libelle() { return tp('pass.dur_24h'); } },
-  { h: 72, get libelle() { return tp('pass.dur_3d'); } },
-  { h: 168, get libelle() { return tp('pass.dur_7d'); } },
-  { h: 720, get libelle() { return tp('pass.dur_30d'); } },
-  { h: 2160, get libelle() { return tp('pass.dur_90d'); } },
-  { h: 8760, get libelle() { return tp('pass.dur_365d'); } },
+  { h: 1, get label() { return tp('pass.dur_1h'); } },
+  { h: 4, get label() { return tp('pass.dur_4h'); } },
+  { h: 24, get label() { return tp('pass.dur_24h'); } },
+  { h: 72, get label() { return tp('pass.dur_3d'); } },
+  { h: 168, get label() { return tp('pass.dur_7d'); } },
+  { h: 720, get label() { return tp('pass.dur_30d'); } },
+  { h: 2160, get label() { return tp('pass.dur_90d'); } },
+  { h: 8760, get label() { return tp('pass.dur_365d'); } },
 ];
 export const DEFAULT_DURATION = 24;
 
@@ -39,6 +39,7 @@ export const PERMISSIONS = [
 ];
 export const DEFAULT_PERMISSION = 'read_write';
 
+/** @type {Record<string, string>} */
 const PERM_KEYS = {
   read_write: 'pass.perm_read_write',
   read_only: 'pass.perm_read_only',
@@ -59,12 +60,13 @@ export function permissionLabel(raw) {
   return tp(PERM_KEYS[normalizePermissions(raw)]);
 }
 
+/** @type {Record<string, string>} */
 const STATES = { to_activate: 'pass.st_pending', active: 'pass.st_active', expired: 'pass.st_expired', revoked: 'pass.st_revoked' };
 
 /** The state in words ("code to pass on", "entered", …). */
 /** @param {GatewayRow|null|undefined} p @returns {string} */
 export function stateLabel(p) {
-  const k = STATES[p && p.state];
+  const k = STATES[p?.state || ''];
   return k ? tp(k) : '—';
 }
 
@@ -72,7 +74,7 @@ export function stateLabel(p) {
 /** @param {GatewayRow|null|undefined} p @param {GatewayDateFmt} fmt @returns {string} */
 export function datesLine(p, fmt) {
   if (!p) return '';
-  const f = (iso) => (iso ? fmt(iso) : '');
+  const f = (/** @type {string|null|undefined} */ iso) => (iso ? fmt(iso) : '');
   if (p.state === 'to_activate') return tp('pass.valid_until', { d: f(p.expires_on) });
   if (p.state === 'active') {
     return [tp('pass.joined_on', { d: f(p.activated_at) }), p.seen_on ? tp('pass.seen_at', { d: f(p.seen_on) }) : null,
@@ -107,9 +109,15 @@ export function validName(name) {
 }
 
 /** Splits gateways into active (usable or pending activation) and history (expired or revoked). */
-/** @param {GatewayRow[]|null|undefined} gateways @returns {{active: GatewayRow[], history: GatewayRow[]}} */
+/**
+ * @template {GatewayRow} G
+ * @param {G[]|null|undefined} gateways
+ * @returns {{active: G[], history: G[]}}
+ */
 export function partitionGateways(gateways) {
+  /** @type {G[]} */
   const active = [];
+  /** @type {G[]} */
   const history = [];
   for (const g of gateways || []) {
     if (!g) continue;
