@@ -220,11 +220,10 @@ func deckRoundSummaries(ctx context.Context, q Querier, deck domain.Deck, deckID
 			if deck.ReadyAt != nil {
 				s.ReadyAt = deck.ReadyAt
 			}
-			// the deck's last review dates the current round only if it came after
-			// this round was delivered (#136)
-			if reviewed := domain.ReviewOfRound(s.ReadyAt, deck.ReviewedAt); reviewed != nil {
-				s.ReviewedAt = reviewed
-			}
+			// the current round's review: the deck's last review, or this round's
+			// review message, each only once the round is delivered (#136); none
+			// for a draft above round 1 (#1915)
+			s.ReviewedAt = domain.ReviewOfCurrentRound(deck.State, deck.Round, s.ReadyAt, s.ReviewedAt, deck.ReviewedAt)
 		}
 		rounds = append(rounds, s)
 	}
