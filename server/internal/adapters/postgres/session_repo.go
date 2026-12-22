@@ -266,58 +266,46 @@ func (r *SessionRepo) UpdateSessionAttachment(
 	return r.GetSessionByID(ctx, sessionID)
 }
 
-func (r *SessionRepo) ResumeClosedSessionByKey(
-	ctx context.Context,
-	agentID int64,
-	sessionKey string,
-	newSessionID int64,
-	now time.Time,
-) (*domain.SessionDetail, error) {
+func (r *SessionRepo) FindResumableSession(ctx context.Context, agentID int64, sessionKey string) (domain.SessionDetail, error) {
 	if sessionKey == "" {
-		return nil, nil
+		return domain.SessionDetail{}, domain.ErrNotFound
+	}
+	resumable := domain.ResumableClosedEndReasons()
+	reasons := make([]string, len(resumable))
+	for i, reason := range resumable {
+		reasons[i] = string(reason)
 	}
 	q := QuerierFromContext(ctx, r.pool)
-	var (
-		prevID, prevMsgCursor, prevBCCursor int64
-		prevInstID, prevAccID               *int64
-		prevModel, prevReasoning            *string
-	)
-	resumable := domain.ResumableClosedEndReasons()
-	resumableStrs := make([]string, len(resumable))
-	for i, r := range resumable {
-		resumableStrs[i] = string(r)
-	}
-	err := q.QueryRow(ctx, `
-		SELECT id, inbox_msg_cursor, inbox_bc_cursor, installation_id, tool_account_id, model, reasoning
-		FROM sessions
-		WHERE agent_id = $1
-		  AND session_key = $2
-		  AND end_reason = ANY($4::text[])
-		  AND id <> $3
-		ORDER BY id DESC
+	return scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
+		WHERE s.agent_id = $1
+		  AND s.session_key = $2
+		  AND s.end_reason = ANY($3::text[])
+		ORDER BY s.id DESC
 		LIMIT 1
-	`, agentID, sessionKey, newSessionID, resumableStrs).Scan(&prevID, &prevMsgCursor, &prevBCCursor, &prevInstID, &prevAccID, &prevModel, &prevReasoning)
+	`, agentID, sessionKey, reasons))
+}
+
+func (r *SessionRepo) LinkResumedSession(ctx context.Context, closedID, newSessionID int64, now time.Time) error {
+	q := QuerierFromContext(ctx, r.pool)
+	tag, err := q.Exec(ctx, `
+		UPDATE sessions AS resumed
+		SET relaunch_of = closed.id, relaunch_state = 'restarted',
+		    inbox_msg_cursor = closed.inbox_msg_cursor, inbox_bc_cursor = closed.inbox_bc_cursor,
+		    installation_id = COALESCE(resumed.installation_id, closed.installation_id),
+		    tool_account_id = COALESCE(resumed.tool_account_id, closed.tool_account_id),
+		    model = COALESCE(resumed.model, closed.model),
+		    reasoning = COALESCE(resumed.reasoning, closed.reasoning),
+		    last_seen_at = $3
+		FROM sessions AS closed
+		WHERE resumed.id = $1 AND closed.id = $2
+	`, newSessionID, closedID, now)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("lookup closed session by key for agent %d: %w", agentID, err)
+		return fmt.Errorf("resume closed session %d into %d: %w", closedID, newSessionID, err)
 	}
-	if _, err := q.Exec(ctx, `
-		UPDATE sessions
-		SET relaunch_of = $2, relaunch_state = 'restarted',
-		    inbox_msg_cursor = $3, inbox_bc_cursor = $4,
-		    installation_id = COALESCE(installation_id, $5), tool_account_id = COALESCE(tool_account_id, $6),
-		    model = COALESCE(model, $7), reasoning = COALESCE(reasoning, $8), last_seen_at = $9
-		WHERE id = $1
-	`, newSessionID, prevID, prevMsgCursor, prevBCCursor, prevInstID, prevAccID, prevModel, prevReasoning, now); err != nil {
-		return nil, fmt.Errorf("resume closed session %d into %d: %w", prevID, newSessionID, err)
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("resume closed session %d into %d: %w", closedID, newSessionID, domain.ErrNotFound)
 	}
-	prev, err := r.GetSessionByID(ctx, prevID)
-	if err != nil {
-		return nil, err
-	}
-	return &prev, nil
+	return nil
 }
 
 func (r *SessionRepo) TouchSession(ctx context.Context, id int64, now time.Time) error {

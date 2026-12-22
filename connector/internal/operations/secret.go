@@ -42,7 +42,7 @@ func (g *Operations) secret(a A, text *string) (Output, error) {
 		return Output{}, err
 	}
 	var res apiv3.EntrustHumanSecretResponse
-	if err := decodeContentValue(r, &res); err != nil {
+	if err := decodeContentValue(rawBytesOf(r), &res); err != nil {
 		return Output{}, err
 	}
 	label := res.Label

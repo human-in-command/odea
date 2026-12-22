@@ -42,7 +42,7 @@ func (g *Operations) reposDescribe(target string, a A, text *string) (Output, er
 			return Output{}, err
 		}
 		var created apiv3.ProjectView
-		decodeProjectReply(rawCreated, &created)
+		decodeProjectReply(rawBytesOf(rawCreated), &created)
 		return g.putSheet(&created, body)
 	}
 	body, err := sheetWriteBodyForDescribe(a, text, repo, sheetRaw, "")
@@ -78,7 +78,7 @@ func (g *Operations) putSheet(repo *apiv3.ProjectView, body *orderedSheetBody) (
 		return Output{}, err
 	}
 	var r apiv3.ProjectView
-	decodeProjectReply(raw, &r)
+	decodeProjectReply(rawBytesOf(raw), &r)
 	return Output{
 		Text: fmt.Sprintf("ok project #%d %s · v%d", r.ID, r.DisplayName, r.CurrentVersion),
 		Raw:  raw,
@@ -102,7 +102,7 @@ func (g *Operations) reposEdit(target string, a A, text *string) (Output, error)
 		return Output{}, err
 	}
 	var r apiv3.ProjectView
-	decodeProjectReply(raw, &r)
+	decodeProjectReply(rawBytesOf(raw), &r)
 	return Output{
 		Text: fmt.Sprintf("ok project #%d %s · v%d", r.ID, r.DisplayName, r.CurrentVersion),
 		Raw:  raw,
@@ -123,7 +123,7 @@ func (g *Operations) reposCheck(target string, a A, text *string) (Output, error
 		return Output{}, err
 	}
 	var r apiv3.CheckSheetResponse
-	decodeProjectReply(raw, &r)
+	decodeProjectReply(rawBytesOf(raw), &r)
 	if r.OK {
 		return Output{Text: "ok pre-flight passed (0 issues)", Raw: raw}, nil
 	}
@@ -144,7 +144,7 @@ func (g *Operations) reposVerify(target string) (Output, error) {
 		return Output{}, err
 	}
 	var r apiv3.ProjectView
-	decodeProjectReply(raw, &r)
+	decodeProjectReply(rawBytesOf(raw), &r)
 	return Output{
 		Text: fmt.Sprintf("ok verified %s (v%d)", r.DisplayName, r.CurrentVersion),
 		Raw:  raw,
@@ -171,7 +171,7 @@ func (g *Operations) reposDispute(target string, a A, text *string) (Output, err
 		return Output{}, err
 	}
 	var r apiv3.ProjectView
-	decodeProjectReply(raw, &r)
+	decodeProjectReply(rawBytesOf(raw), &r)
 	return Output{
 		Text: fmt.Sprintf("ok disputed #%d %s: %s", r.ID, r.DisplayName, reason),
 		Raw:  raw,
@@ -201,7 +201,7 @@ func (g *Operations) reposSame(target string) (Output, error) {
 		return Output{}, err
 	}
 	var r apiv3.DeclareSameResponse
-	decodeProjectReply(raw, &r)
+	decodeProjectReply(rawBytesOf(raw), &r)
 	keptID, keptName := "", ""
 	if r.Kept.ID > 0 {
 		keptID = strconv.FormatInt(r.Kept.ID, 10)
@@ -226,7 +226,7 @@ func (g *Operations) reposUnmerge(target string) (Output, error) {
 		return Output{}, err
 	}
 	var r apiv3.UnmergeResponse
-	decodeProjectReply(raw, &r)
+	decodeProjectReply(rawBytesOf(raw), &r)
 	return Output{
 		Text: fmt.Sprintf("ok unmerged #%s %s", id, r.Restored.DisplayName),
 		Raw:  raw,
@@ -295,7 +295,7 @@ func (g *Operations) reposPropose(pathVal string, a A) (Output, error) {
 		return Output{}, err
 	}
 	var r apiv3.ProposeRepositoryResponse
-	decodeProjectReply(raw, &r)
+	decodeProjectReply(rawBytesOf(raw), &r)
 	displayPath := cmp.Or(r.Path, pathVal)
 	displayMachine := cmp.Or(r.Machine, machineName)
 	where := ""
@@ -324,8 +324,8 @@ func (g *Operations) whoHandles(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	var r apiv3.WhoHandlesResponse
-	decodeProjectReply(raw, &r)
-	rawResults := rawArrayObjects(raw, "results")
+	decodeProjectReply(rawBytesOf(raw), &r)
+	rawResults := rawArrayObjects(rawBytesOf(raw), "results")
 	var lines []string
 	for i, hit := range r.Results {
 		line := "[" + hit.MatchKind + "] " + hit.DisplayName

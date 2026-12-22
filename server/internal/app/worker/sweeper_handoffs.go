@@ -105,7 +105,7 @@ func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerport
 			// an open session is rescued with a no-note emergency successor
 			// instead of being abandoned; only hibernate or a refused rescue
 			// falls through to abandonment.
-			if handled, rescued := s.tryRescueExpiredHandoff(ctx, h); handled {
+			if handled, rescued := s.tryRescueExpiredHandoff(ctx, h, now); handled {
 				return "", false, true, rescued
 			}
 			return "Handoff note deadline expired.", false, false, false
@@ -324,9 +324,11 @@ func (s *Service) launchPendingHandoffEnd(txCtx context.Context, pe workerports.
 // handoff_note handoff (manual or auto) on an open session. handled=true means
 // the sweep must skip the handoff entirely: rescued=true when the emergency
 // successor launch was requested, rescued=false when a concurrent note deposit
-// or session end won the race. handled=false (hibernate, no rescuer wired, or
-// rescue refused/errored) means the sweep falls back to abandoning the handoff.
-func (s *Service) tryRescueExpiredHandoff(ctx context.Context, h workerports.ActiveHandoff) (handled, rescued bool) {
+// or session end won the race, or when it could not read and the handoff is
+// still young enough to retry. handled=false (hibernate, no rescuer wired,
+// rescue refused/errored, or reads failing too long after the deadline) means
+// the sweep falls back to abandoning the handoff.
+func (s *Service) tryRescueExpiredHandoff(ctx context.Context, h workerports.ActiveHandoff, now time.Time) (handled, rescued bool) {
 	if h.SessionEnded || h.TriggerKind == domain.HandoffTriggerHibernate || s.handoffRescuer == nil {
 		return false, false
 	}
@@ -334,7 +336,7 @@ func (s *Service) tryRescueExpiredHandoff(ctx context.Context, h workerports.Act
 	if rErr == nil {
 		return true, rescued
 	}
-	if errors.Is(rErr, domain.ErrUnavailable) {
+	if errors.Is(rErr, domain.ErrUnavailable) && h.DueAt != nil && domain.KeepsUnreadHandoff(*h.DueAt, now) {
 		// Not a refusal of the rescue: the handoff is kept for the next pass.
 		s.logger.Warn("expired handoff rescue: read failed, retrying on the next pass",
 			slog.Int64("handoff_id", h.ID),

@@ -343,13 +343,18 @@ func (s *Service) postSpawnFailureMessagesInTx(txCtx context.Context, updated do
 		(updated.State != domain.ActionStateFailed && updated.State != domain.ActionStateRejected) {
 		return nil, nil
 	}
-	targetTID, originTID := extractSpawnActionThreads(updated)
+	return s.postLaunchFailedLinesInTx(txCtx, updated, extractActionFailureReason(in, payload), extractActionReasonCode(payload), now)
+}
+
+// postLaunchFailedLinesInTx says in the target and origin threads of a launch
+// why it failed.
+func (s *Service) postLaunchFailedLinesInTx(txCtx context.Context, act domain.Action, reason, reasonCode string, now time.Time) ([]postedActionFailure, error) {
+	targetTID, originTID := extractSpawnActionThreads(act)
 	notifyThreads := uniquePositiveThreadIDs(targetTID, originTID)
 	if len(notifyThreads) == 0 {
 		return nil, nil
 	}
-	reason := extractActionFailureReason(in, payload)
-	content, failure := formatSpawnFailureMessage(updated, reason, extractActionReasonCode(payload))
+	content, failure := formatSpawnFailureMessage(act, reason, reasonCode)
 	_, evData, evErr := domain.EncodeEventFields(failure)
 	if evErr != nil {
 		return nil, evErr

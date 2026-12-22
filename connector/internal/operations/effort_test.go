@@ -49,7 +49,7 @@ func TestEffortFamilyRefusalSurfaces(t *testing.T) {
 			"lancement, pas à chaud ; sa relève le reprend tel quel.",
 		"what_to_do", "Les niveaux d'un lancement : odea lancer --effort.",
 		"session_id", int64(625))
-	refusal := api.NewRefusal(422, toMap(t, body).(map[string]any))
+	refusal := api.NewRefusal(422, toWireBody(t, body))
 	refusal.PyBody = body
 	g, seenSet := fakeOperations(nil, refusal)
 	g.sid = 625

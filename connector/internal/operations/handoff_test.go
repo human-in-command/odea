@@ -25,7 +25,7 @@ func TestHandoffLine(t *testing.T) {
 	r := response(t, `{"handoff": {"id": 5, "state": "handoff_note"}, "line": "a#devops écrit sa passation (avant 14:15)"}`)
 	raw := v3fake.Reply(t, "POST /api/v3/sessions/61/handoffs", r)
 	var resp apiv3.HandoffRequestResponse
-	_ = decodeRuntimeJSON(raw, &resp)
+	_ = decodeRuntimeJSON(rawBytesOf(raw), &resp)
 	got := HandoffLine(&resp)
 	want := "ok handoff #5 · a#devops écrit sa passation (avant 14:15)"
 	if got != want {
@@ -55,6 +55,6 @@ func TestHandoffNoteLineAbandoned(t *testing.T) {
 func note(r *pyjson.Object) *apiv3.HandoffDepositResponse {
 	raw := v3fake.Reply(nil, "POST /api/v3/sessions/61/handoff-note", r)
 	var resp apiv3.HandoffDepositResponse
-	_ = decodeRuntimeJSON(raw, &resp)
+	_ = decodeRuntimeJSON(rawBytesOf(raw), &resp)
 	return &resp
 }

@@ -16,9 +16,9 @@ const (
 
 // DeclaredRepo represents a repository entry declared by a host installation.
 type DeclaredRepo struct {
-	Name          string
-	Path          string
-	NeedsApproval bool
+	Name      string
+	Path      string
+	ToApprove bool
 }
 
 // UnapprovedRepository identifies a declared repository that has not been
@@ -196,7 +196,7 @@ func ExtractDeclaredRepos(rawCaps []byte) []DeclaredRepo {
 	caps := ReadCapabilities(rawCaps)
 	out := make([]DeclaredRepo, 0)
 	seen := make(map[string]struct{})
-	add := func(name, rawPath string, needsApproval bool) {
+	add := func(name, rawPath string, toApprove bool) {
 		name = strings.TrimSpace(name)
 		p := strings.TrimSpace(rawPath)
 		if name == "" && p == "" {
@@ -208,9 +208,9 @@ func ExtractDeclaredRepos(rawCaps []byte) []DeclaredRepo {
 		}
 		seen[k] = struct{}{}
 		out = append(out, DeclaredRepo{
-			Name:          name,
-			Path:          p,
-			NeedsApproval: needsApproval,
+			Name:      name,
+			Path:      p,
+			ToApprove: toApprove,
 		})
 	}
 	for _, item := range caps.RepositoryEntries() {
@@ -219,7 +219,7 @@ func ExtractDeclaredRepos(rawCaps []byte) []DeclaredRepo {
 			add(text, "", false)
 			continue
 		}
-		add(repo.Name, repo.Path, repo.NeedsApproval)
+		add(repo.Name, repo.Path, repo.ToApprove)
 	}
 	return out
 }
@@ -311,7 +311,14 @@ func RepositoryToApprove(tool string, installations []Installation, repo, folder
 	if aimed == nil {
 		return nil
 	}
-	if approved, _ := CheckRepositoryApproval(repoKey, choices); approved {
+	// A project the connector declares to approve is not approved on its
+	// machine: only the owner's confirmation of that project lifts it, not a
+	// trusted root covering it.
+	if aimed.ToApprove {
+		if inventoryChoiceState(cleanRepoPathKey(repoKey), choices) == ChoiceStateConfirmed {
+			return nil
+		}
+	} else if approved, _ := CheckRepositoryApproval(repoKey, choices); approved {
 		return nil
 	}
 	return &UnapprovedRepository{

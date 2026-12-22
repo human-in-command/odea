@@ -70,6 +70,8 @@ type DeclareSessionResponse struct {
 	RepositoryID   *int64                 `json:"repository_id"`
 	Identity       DeclareSessionIdentity `json:"identity"`
 	Ignored        *[]SessionIgnoredField `json:"ignored,omitempty"`
+	// SessionSecretOutcome says what became of the secret sent with the declaration.
+	SessionSecretOutcome SessionSecretOutcome `json:"session_secret_outcome"`
 }
 
 // WelcomeAccess is how the caller can access the welcome sheet.
