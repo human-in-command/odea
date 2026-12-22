@@ -125,6 +125,11 @@
    remarks of a document, which reuse the same messages). */
 .msg-av { display: none; }
 #thread-main .thread-stream .msg:not(.mine) { position: relative; padding-left: 37px; max-width: 80ch; }
+/* Large screen (>= 1800 px): an agent message gains the width of the
+   screen, up to 100ch (prose stays under 100 characters per line). */
+@media (min-width: 1800px) {
+  #thread-main .thread-stream .msg:not(.mine) { max-width: 100ch; }
+}
 #thread-main .thread-stream .msg-av { position: absolute; left: 0; top: 0; display: grid; place-items: center;
   width: 26px; height: 26px; border-radius: 8px; font: 650 10px var(--sans); letter-spacing: .02em;
   color: var(--sess, var(--accent)); background: rgba(var(--accent-rgb),.14); border: 1px solid rgba(var(--accent-rgb),.28); }
