@@ -16,15 +16,30 @@ export function armedWakeup(t) {
   return pr && pr.at ? pr : null;
 }
 
+/** The radius of a node on screen, in px, from which the city counts as seen from close. */
+export const CITY_CLOSE_PX = 14;
+
+/**
+ * Whether a session or a thread is named in the city. From afar: the sessions that work or
+ * lead, so that projects and teams read. From close: every session, and the active threads.
+ * What the pointer picks, and its neighbors, are always named.
+ */
+export function cityNamed({ picked = false, thread = false, working = false, leads = false,
+  active = false, radius = 0 } = {}) {
+  if (picked) return true;
+  const close = radius >= CITY_CLOSE_PX;
+  return thread ? close && active : close || working || leads;
+}
+
 /**
  * The placement priority of a G5 label, lowest first: the guarded (a human, the hovered
- * node), working sessions, active threads, then armed wake-ups, other threads, and sessions
+ * node), in the city those who lead, working sessions, active threads, then armed wake-ups, other threads, and sessions
  * at rest. An armed wake-up must not lose its label to an idle thread: its clock and time
  * read before them.
  */
-export function labelRankG5({ guard = false, working = false, active = false, armed = false,
-  thread = false } = {}) {
-  return guard ? 0 : working ? 1 : active ? 2 : armed ? 3 : thread ? 4 : 5;
+export function labelRankG5({ guard = false, leads = false, working = false, active = false,
+  armed = false, thread = false } = {}) {
+  return guard ? 0 : leads ? 0.5 : working ? 1 : active ? 2 : armed ? 3 : thread ? 4 : 5;
 }
 
 /**

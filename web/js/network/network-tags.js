@@ -8,11 +8,13 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { rendered } from './network-renders.js';
+import { cityNamed } from './network-labels-pure.js';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.js';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.js';
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.js';
 import { activitySession } from '../activity/activity.js';
-import { backgroundJob } from './network-session-state.js';
+import { sessionWorks, backgroundJob } from './network-session-state.js';
 import { contextText, measureState } from '../sessions/sessions-pure.js';
 import { currentZone } from './network-zone.js';
 import { detailSig, readCurves, readCurvesDay, tokensCurve } from './network-curves.js';
@@ -45,11 +47,25 @@ export function viewTag(id, hover) {
     || !!(graph.nbrs && graph.nbrs.has(id));
 }
 
+/**
+ * In the city only some are named until seen from close (`cityNamed`); elsewhere all are.
+ *
+ * @param {string} key @param {Element} el the label @param {number} radius of the node on screen
+ */
+function namedInView(key, el, radius) {
+  if (!rendered().city) return true;
+  const g = /** @type {any} */ (graph), n = g.nodes.get(key);
+  if (!n) return true;
+  return cityNamed({ radius, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: n.__rank > 0,
+    active: el.classList.contains('fil-actif'),
+    picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
+}
+
 export function labelSet(key, pv, cam, camDir, pxRadius, hPx, wL, seen, dCam, pending, hum) {
   const el = graph.labels.get(key);
   if (!el) return;
   const front = pv.clone().sub(cam.position).dot(camDir) > 0;
-  if (!front || !seen || !passes(key)) { el.classList.add('off'); return; }
+  if (!front || !seen || !passes(key) || (!hum && !namedInView(key, el, pxRadius))) { el.classList.add('off'); return; }
   pv.project(cam);
   const x = ((pv.x + 1) / 2) * wL;
   const y = ((1 - pv.y) / 2) * (hPx * 2) - pxRadius - 6;
@@ -136,7 +152,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
   const margin = 4;
   const zone = currentZone(wL, hTotal);
   const capW = Math.max(40, wL - margin * 2 - 14);
-  const rank = (p) => labelRankG5({ guard: p.garde, working: p.travaille, active: p.actif,
+  const city = !!rendered().city;
+  const rank = (p) => labelRankG5({ guard: p.garde, leads: p.leads, working: p.travaille, active: p.actif,
     armed: p.armed, thread: p.fil });
   for (const p of pending) {
     if (p.el.classList.contains('carte')) p.el.classList.toggle('hovered', p.key === hover);
@@ -150,6 +167,7 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     p.el.__w = p.w; p.el.__h = p.h;   // for framing
     const n = graph.nodes.get(p.key);
     p.sess = !!(n && n.sess); p.fil = !!(n && n.fil);
+    p.leads = city && p.sess && n.__rank > 0;
     p.repo = p.sess ? repoG5(n) : null;
     p.garde = p.hum || p.key === hover;
     p.travaille = p.sess && !p.el.classList.contains('repos');
@@ -182,7 +200,8 @@ export function resolveTagsG5(pending, wL, hTotal, hover, islands) {
     } else {
       const cands = positioned(p, p.w);
       bx = cands.find((q) => free(q, true)) || null;
-      if (!bx && p.travaille) bx = cands.find((q) => free(q, false)) || cands[0];
+      // in the city no two names ever lie on each other
+      if (!bx && p.travaille && !city) bx = cands.find((q) => free(q, false)) || cands[0];
       if (!bx && p.sess && p.el.dataset.pct) {
         bx = positioned(p, p.wSeul).slice(0, 4).find((q) => free(q, false)) || null;
         alone = !!bx;
