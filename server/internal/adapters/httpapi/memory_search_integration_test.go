@@ -37,7 +37,9 @@ func seedMemorySearch(t *testing.T) *memorySeed {
 		invitation: h.openThread(t, "Thread on invitation", 0),
 		at:         h.clk.Now().Add(-24 * time.Hour),
 	}
+	// A personal thread opens free unless told otherwise.
 	s.exec(t, `UPDATE threads SET access = 'free' WHERE id = $1`, s.open)
+	s.exec(t, `UPDATE threads SET access = 'invitation' WHERE id = $1`, s.invitation)
 	return s
 }
 
