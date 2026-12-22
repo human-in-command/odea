@@ -156,6 +156,7 @@ type ProviderSpec struct {
 type ToolSpec struct {
 	DisplayName               string        `json:"display_name"`
 	Family                    string        `json:"family,omitempty"`
+	AgentSlug                 *string       `json:"agent_slug,omitempty"`
 	Icon                      string        `json:"icon,omitempty"`
 	Engine                    string        `json:"engine,omitempty"`
 	NativeProvider            string        `json:"native_provider,omitempty"`

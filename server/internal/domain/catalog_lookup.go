@@ -190,6 +190,24 @@ func ToolFamily(tool string) string {
 	return ActiveModelCatalog().ToolFamily(tool)
 }
 
+// ToolAgentSlug returns the declared derived-agent slug for tool, falling back
+// to the lowercased trimmed input when absent or unknown.
+func (c *ModelCatalog) ToolAgentSlug(tool string) string {
+	trimmed := strings.ToLower(strings.TrimSpace(tool))
+	if trimmed == "" {
+		return ""
+	}
+	if spec, ok := c.Tool(trimmed); ok && spec.AgentSlug != nil && *spec.AgentSlug != "" {
+		return *spec.AgentSlug
+	}
+	return trimmed
+}
+
+// ToolAgentSlug returns the declared derived-agent slug for tool from the active catalog.
+func ToolAgentSlug(tool string) string {
+	return ActiveModelCatalog().ToolAgentSlug(tool)
+}
+
 // ToolMetricNature returns the default context metric nature declared for tool,
 // defaulting to MetricNatureFill when unknown.
 func (c *ModelCatalog) ToolMetricNature(tool string) MetricNature {

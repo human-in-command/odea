@@ -276,3 +276,42 @@ func TestDerivedAgentNameAndRoleNormalization(t *testing.T) {
 		t.Fatalf("NormalizeRoleKey mismatch: %q vs %q", NormalizeRoleKey("  Révision Équipe "), NormalizeRoleKey("revision equipe"))
 	}
 }
+
+func TestDerivedAgentNameEveryShippedTool(t *testing.T) {
+	t.Parallel()
+
+	wantByTool := map[string]string{
+		"claude-code":    "my-project-claude",
+		"claude-desktop": "my-project-claude-desktop",
+		"codex":          "my-project-codex",
+		"copilot":        "my-project-copilot",
+		"cursor-agent":   "my-project-cursor-agent",
+		"cursor-ide":     "my-project-cursor-ide",
+		"dsh":            "my-project-dsh",
+		"gemini":         "my-project-gemini",
+		"grok":           "my-project-grok",
+		"opencode":       "my-project-opencode",
+		"pi":             "my-project-pi",
+		"vibe":           "my-project-vibe",
+		"zcode":          "my-project-zcode",
+	}
+	shippedTools := ShippedModelCatalog().Tools
+	if len(shippedTools) != len(wantByTool) {
+		t.Fatalf("shipped tools count = %d, want %d (update table test)", len(shippedTools), len(wantByTool))
+	}
+	for tool := range shippedTools {
+		want, ok := wantByTool[tool]
+		if !ok {
+			t.Fatalf("missing expected derived name for shipped tool %q", tool)
+		}
+		if got := DerivedAgentName(tool, "My_Project"); got != want {
+			t.Errorf("DerivedAgentName(%q, My_Project) = %q, want %q", tool, got, want)
+		}
+	}
+	if got := DerivedAgentName("custom-cli", "My_Project"); got != "my-project-custom-cli" {
+		t.Errorf("DerivedAgentName(unknown) = %q, want my-project-custom-cli", got)
+	}
+	if got := DerivedAgentName("", "My_Project"); got != "my-project-agent" {
+		t.Errorf("DerivedAgentName(empty) = %q, want my-project-agent", got)
+	}
+}
