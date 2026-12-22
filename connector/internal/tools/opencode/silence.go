@@ -65,15 +65,8 @@ func refusalLine(line string) (string, turnwatch.Verdict) {
 
 // planExhausted: among the refusals for quota or rate, those that last. A bare
 // 429 or "rate limit" is a busy model: it says nothing of the plan.
-func planExhausted(lower string) bool {
-	for _, m := range []string{
-		"usage limit", "quota", "credit", "key limit", "spending limit", "month", "per-day", "per day", "daily", "budget", "billing", "balance", "insufficient",
-	} {
-		if strings.Contains(lower, m) {
-			return true
-		}
-	}
-	return false
+func planExhausted(s string) bool {
+	return contract.HasFailureSign(Tool, contract.MarkLasting, s)
 }
 
 // endpointGone: the model endpoint answered 404. The shared classifier
@@ -83,7 +76,7 @@ func planExhausted(lower string) bool {
 // stopEvent then writes the explicit "model does not exist" the shared
 // classifier reads back, so the base still classifies it alone.
 func endpointGone(lower string) bool {
-	return strings.HasSuffix(lower, ": not found") || contract.ModelGone(lower)
+	return contract.HasFailureSign(Tool, contract.MarkModelGone, lower) || contract.ModelGone(lower)
 }
 
 type stoppedErrorData struct {
