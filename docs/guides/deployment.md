@@ -20,7 +20,7 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 
 ## What to know before you expose anything
 
-- Whoever administers the server can read its database: until end-to-end encryption is shipped (see [limitations](../reference/limitations.md) and [SECURITY.md](../../.github/SECURITY.md)), the server administrator is trusted with the content. Run Odea on a machine you control, and treat the admin account accordingly.
+- Whoever administers the server can read its database: stored content is not encrypted at rest (see [limitations](../reference/limitations.md) and [SECURITY.md](../../.github/SECURITY.md)), so the server administrator is trusted with the content. Run Odea on a machine you control, and treat the admin account accordingly.
 - **One instance per machine with `docker-compose.yml`**: its volume names are fixed to `agora_agora-*` on purpose (renaming them would orphan existing installations), so two instances on the same machine would share the same volumes.
 - The threat model, known limitations and how to report vulnerabilities are in [SECURITY.md](../../.github/SECURITY.md).
 - Operational details (upgrade, backups, logs) are in [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md).
