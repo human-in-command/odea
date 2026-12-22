@@ -298,7 +298,8 @@ test('the kind switch marks its answer, shows no older answer while a kind loads
     // of the last choice is cleared first: it needs a browser frame, which Node does not have.)
     resetLevelsExpansion();
     const answered = renderLevelsPanel(view, names, () => {}, false, [], 'none', onKind);
-    assert.equal(find(answered, (n) => (n.className || '').includes('lv-card')).length, 1);
+    // One resting card per cognitive level (five), whatever the view carries for each.
+    assert.equal(find(answered, (n) => (n.className || '').includes('lv-card')).length, 5);
     const answeredKinds = find(answered, isKind);
     assert.equal(answeredKinds.find((k) => k.attributes['aria-checked'] === 'true').dataset.levelKind, 'none');
   } finally {
