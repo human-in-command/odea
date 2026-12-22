@@ -49,6 +49,7 @@ import { foldCard, underRoot } from './machines-pure.js';
  * @property {ToolInstall[]} [installations]
  * @property {({tools?: ToolInstall[], roots?: TrustRootIn[]}|null)} [inventory]
  * @property {RepoLike[]} [repositories]
+ * @property {string[]} [unread]
  *
  * @typedef {object} PendingActionItem
  * @property {string} id
@@ -182,6 +183,70 @@ export function restorable(saved, kind) {
   return null;
 }
 
+// -- what could not be read
+// ---------------------------------------------------------------------------------
+//
+// The server names in `unread` the parts it could not read: they are empty in its answer,
+// which says nothing about what they hold. A place of the screen built from one of them
+// says so in place of an absence.
+
+/** Per place of the screen, the parts it is built from. */
+const UNREAD_PLACES = Object.freeze({
+  tools: ['installations', 'machine_choices'],
+  projects: ['installations', 'machine_choices', 'ignored_repositories'],
+  sessions: ['open_sessions'],
+  state: ['token_activity'],
+  folders: ['machine_choices', 'confirmed_roots'],
+  accounts: ['tool_accounts', 'account_choices', 'quotas', 'account_aliases'],
+  token: ['machine_tokens'],
+  identities: ['agent_identities'],
+  merged: ['merge_targets'],
+});
+
+/** @typedef {keyof typeof UNREAD_PLACES} UnreadPlace */
+
+/** The words of each place, as translation keys. */
+export const UNREAD_LABELS = Object.freeze({
+  tools: 'machines.tools',
+  projects: 'machines.repos',
+  sessions: 'machines.unread_sessions',
+  state: 'machines.unread_state',
+  folders: 'machines.folders',
+  accounts: 'machines.accounts',
+  token: 'machines.unread_token',
+  identities: 'machines.unread_identities',
+  merged: 'machines.unread_merged',
+});
+
+/** The parts named by any of the answers, without repeats.
+ * @param {...(readonly string[]|null|undefined)} lists
+ * @returns {string[]} */
+export function unreadParts(...lists) {
+  return [...new Set(lists.flatMap((l) => l || []))];
+}
+
+/** Whether a place of the screen is built from a part that could not be read.
+ * @param {UnreadPlace} place
+ * @param {readonly string[]|null|undefined} parts
+ * @returns {boolean} */
+export function unreadAt(place, parts) {
+  return (parts || []).some((x) => UNREAD_PLACES[place].includes(x));
+}
+
+/** The places of the screen that miss a part, in the order of UNREAD_PLACES.
+ * @param {readonly string[]} parts
+ * @returns {UnreadPlace[]} */
+export function unreadPlaces(parts) {
+  return /** @type {UnreadPlace[]} */ (Object.keys(UNREAD_PLACES)).filter((p) => unreadAt(p, parts));
+}
+
+/** Whether decisions may be missing from the pending list.
+ * @param {readonly string[]|null|undefined} parts
+ * @returns {boolean} */
+export function pendingUnread(parts) {
+  return unreadAt('tools', parts) || unreadAt('projects', parts) || unreadAt('folders', parts);
+}
+
 // -- what awaits a decision (GH #3)
 // -------------------------------------------------------------------------------
 //
@@ -242,9 +307,15 @@ const byText = (a, b) => String(a).localeCompare(String(b), 'fr', { sensitivity:
  * or null. Each item: `{id, kind, machine, key, label, detail, body, enabled, reason}` plus,
  * for a project, `root` (the confirmed root it sits under, or null);
  * `body`: what `POST /api/v3/ui/machines/choices` receives to confirm it (null for an
- * enrollment, which is examined, never decided in one click).
+ * enrollment, which is examined, never decided in one click). `unread`: the parts the
+ * directory could not read for every machine; a decision that depends on an unread part
+ * is not offered, since its state is unknown.
+ * @param {MachineView[]|null|undefined} machines
+ * @param {unknown} accountsById
+ * @param {EnrollmentsDesk|null|undefined} enrollments
+ * @param {readonly string[]} [unread]
  */
-export function pendingActions(machines, accountsById, enrollments) {
+export function pendingActions(machines, accountsById, enrollments, unread = []) {
   const out = [];
   for (const e of (enrollments && enrollments.pending && enrollments.pending.items) || []) {
     out.push({ id: `enrollment||${e.user_code}`, kind: 'enrollment', machine: e.machine || '', key: e.user_code,
@@ -253,21 +324,22 @@ export function pendingActions(machines, accountsById, enrollments) {
   for (const p of machines || []) {
     if (!isMine(p) || (p.connector && p.connector.alive === false)) continue;
     const g = gestureState(p);
+    const parts = unreadParts(unread, p.unread);
     const base = { machineId: p.id, machine: p.machine, enabled: g.enabled, reason: g.reason };
     const roots = ((p.inventory && p.inventory.roots) || []).filter((r) => r && r.state === 'confirmed').map((r) => r.path);
     for (const d of p.repositories || []) {
-      if (!repoWaits(d)) continue;
+      if (!repoWaits(d) || unreadAt('projects', parts)) continue;
       out.push({ ...base, id: `repository|${p.machine}|${d.key}`, kind: 'repository', key: d.key, label: d.name || d.key,
         detail: d.path || d.key, tools: d.tools || [],
         root: underRoot(d.key || d.path, roots), body: { kind: 'repository', key: d.key } });
     }
     for (const o of toolStates(p)) {
-      if (o.state !== 'detected') continue;
+      if (o.state !== 'detected' || unreadAt('tools', parts)) continue;
       out.push({ ...base, id: `tool|${p.machine}|${o.tool}`, kind: 'tool', key: o.tool, label: o.tool,
         detail: o.version, body: { kind: 'tool', key: o.tool } });
     }
     for (const r of (p.inventory && p.inventory.roots) || []) {
-      if (!r || r.state !== 'detected') continue;
+      if (!r || r.state !== 'detected' || unreadAt('folders', parts)) continue;
       out.push({ ...base, id: `root|${p.machine}|${r.path}`, kind: 'root', key: r.path, label: r.path, detail: null,
         body: { kind: 'root', key: r.path } });
     }

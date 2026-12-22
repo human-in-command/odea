@@ -12,7 +12,7 @@ import { noticeText, tp } from '../i18n/i18n-pure.js';
 import { contextLabels, projectSpaceLabel } from '../core/context-filter-pure.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { repoSlot, rootOption, toolsInOrder } from './machines-pure.js';
-import { isMine, machineHealth } from './machines-view-pure.js';
+import { isMine, machineHealth, UNREAD_LABELS } from './machines-view-pure.js';
 import { mcpOf } from './machines-mcp-pure.js';
 
 // The tables below carry keys, translated at use (`tp`): the interface language can change
@@ -109,6 +109,13 @@ export function tagConnector(p) {
     .filter(Boolean).join(' · ');
   if (health === 'live') return tag(tp('machines.connected'), 'op mc-conn vivant', detail);
   return tag(c.seen_at ? tp('machines.away_since', { when: when(c.seen_at) }) : tp('machines.away'), 'faint mc-conn', detail);
+}
+
+/** "Could not be read" in place of a part of the screen.
+ * @param {keyof typeof UNREAD_LABELS} place
+ * @param {string} [cls] */
+export function unreadLine(place, cls = 'ml-muted') {
+  return h('span', { class: cls, text: tp('machines.unread_in', { part: tp(UNREAD_LABELS[place]) }) });
 }
 
 /** The connector and the system, said in plain lines (they were tooltips of the head). */

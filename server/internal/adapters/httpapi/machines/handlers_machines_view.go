@@ -97,6 +97,7 @@ func (h *Handler) buildMachineOverviewJSON(
 		ToolAccounts:        machAccountIDs,
 		GlobalMCPs:          globalMCPs,
 		GlobalMCPPolicy:     &mcpPolicy,
+		Unread:              detail.Unread,
 	}
 	if !mine {
 		owner := mr.OwnerLogin

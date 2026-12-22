@@ -27,8 +27,8 @@ import { readDispositions } from '../core/layouts.js';
 import { machinesSheet } from './machines-pure.js';
 import { placeRepositories } from '../projects/repositories-pure.js';
 import { missedTick } from '../core/core-pure.js';
-import { pendingActions, restorable, sameSkip, sameSnapshot, snapshotOf,
-  typingSkip } from './machines-view-pure.js';
+import { pendingActions, pendingUnread, restorable, sameSkip, sameSnapshot, snapshotOf,
+  typingSkip, UNREAD_LABELS, unreadAt, unreadParts, unreadPlaces } from './machines-view-pure.js';
 import { anyLaunchRight, boardColumns, ignoredRepos, projectRows, toolRows,
   trustOf } from './machines-board-pure.js';
 import { filterMachineColumns, machineCounters, MACHINES_PAGE_SIZE, mergeListViewState,
@@ -175,12 +175,14 @@ function pageHeader(columns, m) {
   const total = columns.length;
   const live = columns.filter((c) => c.health === 'live').length;
   const pendingN = pendingDrawn.length;
+  const noneActive = columns.some((/** @type {{ health: string }} */ c) => c.health === 'unread') ? null : tp('machines.summary_none_active');
+  const noPending = columns.some((/** @type {{ unread: string[] }} */ c) => pendingUnread(c.unread)) ? null : tp('machines.summary_nothing_pending');
   const summaryParts = [
     tn('machines.summary_machines', total),
-    live ? tn('machines.summary_active', live) : tp('machines.summary_none_active'),
-    pendingN ? tn('machines.to_decide', pendingN) : tp('machines.summary_nothing_pending'),
-  ];
-  const hasRights = columns.length >= 2 && (anyLaunchRight(columns, m.machines) || columns.some((c) => trustOf(c.host)));
+    live ? tn('machines.summary_active', live) : noneActive,
+    pendingN ? tn('machines.to_decide', pendingN) : noPending,
+  ].filter(Boolean);
+  const hasRights = columns.length >= 2 && (anyLaunchRight(columns, m.machines) || columns.some((c) => trustOf(c.host) || unreadAt('folders', c.unread)));
   return h('header', { class: 'ml-header' },
     h('div', { class: 'ml-header-left' },
       h('div', { class: 'machines-title ml-title-wrap' },
@@ -208,7 +210,7 @@ function openPanels(columns, m) {
 function rightsTable(columns, m) {
   if (!view.showRights || !columns.length) return null;
   const hasLaunch = anyLaunchRight(columns, m.machines);
-  const hasTrust = columns.some((c) => trustOf(c.host));
+  const hasTrust = columns.some((c) => trustOf(c.host) || unreadAt('folders', c.unread));
   if (!hasLaunch && !hasTrust) return null;
   return h('section', { class: 'ml-rights-box', 'aria-label': tp('machines.rights') },
     h('div', { class: 'ml-box-head' },
@@ -235,13 +237,23 @@ function rightsTable(columns, m) {
 // -- compact 1-row-per-machine list
 // ---------------------------------------------------------------------------------
 
+/** The line that names what the screen could not read, or null.
+ * @param {{ unread: string[] }[]} columns */
+function unreadNotice(columns) {
+  const places = unreadPlaces(unreadParts(...columns.map((c) => c.unread)));
+  return places.length ? h('div', { class: 'error-line', role: 'status',
+    text: tp('machines.unread_notice', { parts: places.map((p) => tp(UNREAD_LABELS[p])).join(', ') }) }) : null;
+}
+
 function machineRow(c, m, pendingCount) {
   const isOpen = String(view.openMachine) === String(c.id);
   const counts = machineCounters(c, machineTools);
+  /** @param {'tools'|'projects'|'sessions'} place @param {string|null} text */
+  const counted = (place, text) => (unreadAt(place, c.unread) ? tp('machines.unread_in', { part: tp(UNREAD_LABELS[place]) }) : text);
   const counters = [
-    tn('machines.count_tools', counts.tools),
-    tn('machines.count_projects', counts.projects),
-    counts.sessions ? tn('machines.count_sessions', counts.sessions) : null,
+    counted('tools', tn('machines.count_tools', counts.tools)),
+    counted('projects', tn('machines.count_projects', counts.projects)),
+    counted('sessions', counts.sessions ? tn('machines.count_sessions', counts.sessions) : null),
   ].filter(Boolean).join(' · ');
 
   return h('div', { class: `ml-item ${c.health}${isOpen ? ' open' : ''}`, dataset: { machine: c.name } },
@@ -391,11 +403,12 @@ function renderMachineScreen(el, loaded, rendered) {
   typingSince = null;
   const kept = rendered ? captureView(el) : null;
   focusedKey = kept ? kept.focus : null;
-  const sheet = machinesSheet(data.machines, tokens && tokens.actives, tokens && tokens.withRetired);
-  const columns = boardColumns(sheet.cards);
+  const unread = unreadParts(data.unread, tokens && tokens.unread);
+  const sheet = machinesSheet(data.machines, tokens && tokens.actives, tokens && tokens.withRetired, unread);
+  const columns = boardColumns(sheet.cards, unread);
   view = mergeListViewState(view, columns.map((c) => c.id));
   const accountsById = new Map((data.tool_accounts || []).map((c) => [c.id, c]));
-  pendingDrawn = pendingActions(data.machines, accountsById, enrollments);
+  pendingDrawn = pendingActions(data.machines, accountsById, enrollments, unread);
   const grouped = groupPendingByMachine(
     /** @type {import('./machines-pending-pure.js').PendingDecisionItem[]} */ (/** @type {unknown} */ (pendingDrawn)),
   );
@@ -415,7 +428,7 @@ function renderMachineScreen(el, loaded, rendered) {
   if (target && columns.length) {
     const options = { phone: PHONE.matches, toolSwitch: cells.toolSwitch, toolCell: (c, r, msg) => cells.toolCell(c, r, msg), message, redraw, lit, msg: message() };
     el.replaceChildren(h('div', { class: 'machines-page mb-page tool-page' },
-      target.tool ? toolSheet(target.tool, m, options) : toolComparison(m, options)));
+      unreadNotice(columns), target.tool ? toolSheet(target.tool, m, options) : toolComparison(m, options)));
     if (kept) restoreView(el, kept);
     placeToolStrip(el);
     placeFocusAfterAction(el);
@@ -426,12 +439,13 @@ function renderMachineScreen(el, loaded, rendered) {
     : [pageHeader(columns, m), openPanels(columns, m), rightsTable(columns, m), cells.pendingBox(m, grouped), machinesList(columns, m)];
   el.replaceChildren(h('div', { class: 'machines-page ml-page' },
     announcement ? h('div', { class: 'ok-line mannouncement', role: 'status', text: announcement }) : null,
+    unreadNotice(columns),
     body,
     ignoredSection(columns, m.claimed),
     sheet.quiet.length ? h('div', { class: 'machines-quiet ml-footer-quiet' },
       tn('machines.idle', sheet.quiet.length), ' · ',
       h('span', { class: 'mono', text: sheet.quiet.join(' · ') })) : null,
-    tokens ? removedBlock(sheet.removed, m.tokensList, loadMachineScreen, CONNECT_VIEW) : null));
+    tokens ? removedBlock(sheet.removed, m.tokensList, loadMachineScreen, CONNECT_VIEW, unread) : null));
   if (kept) restoreView(el, kept);
   placeFocusAfterAction(el);
 }

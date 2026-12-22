@@ -1691,6 +1691,7 @@ export interface Apiv3MachineOverview {
   global_mcp_policy?: Apiv3MachineGlobalMCPPolicy;
   owner?: string;
   launches_elsewhere?: boolean;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.MachineRepository */
@@ -1757,6 +1758,7 @@ export interface Apiv3MachinesOverviewResponse {
   now: string;
   machines: Apiv3MachineOverview[] | null;
   tool_accounts: Apiv3OverviewToolAccount[] | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/shared/apiv3.Mandate */
@@ -3484,6 +3486,9 @@ export interface Apiv3UnmergeResponse {
   source_repository: Apiv3ProjectView;
   restored: Apiv3ProjectView;
 }
+
+/** Go: odea/shared/apiv3.UnreadPart */
+export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'agent_identities' | 'confirmed_roots' | 'ignored_repositories' | 'installations' | 'machine_choices' | 'machine_tokens' | 'merge_targets' | 'open_sessions' | 'quotas' | 'token_activity' | 'tool_accounts';
 
 /** Go: odea/shared/apiv3.UpdateRequestStatusInner */
 export interface Apiv3UpdateRequestStatusInner {
@@ -6563,6 +6568,7 @@ export interface MachinesListAdminMachinesResponseJSON {
   total: number;
   has_more: boolean;
   next_cursor: string | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/machines.ListUIMachinesResponseJSON */

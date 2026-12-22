@@ -25562,6 +25562,24 @@ components:
             - 'null'
           items:
             type: integer
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - confirmed_roots
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - token_activity
+              - tool_accounts
     Apiv3MachineRepository:
       type: object
       required:
@@ -25792,6 +25810,24 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3OverviewToolAccount'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - confirmed_roots
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - token_activity
+              - tool_accounts
         vocabulary_version:
           type: integer
     Apiv3Mandate:
@@ -36843,6 +36879,24 @@ components:
             - 'null'
         total:
           type: integer
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - confirmed_roots
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - token_activity
+              - tool_accounts
     MachinesListUIMachinesResponseJSON:
       description: ListUIMachinesResponseJSON is the response payload for GET /api/v3/ui/machines.
       type: object

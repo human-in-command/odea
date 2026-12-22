@@ -9,7 +9,7 @@
 
 // @ts-check
 
-import { isMine, launchesElsewhere, machineHealth, repoWaits } from './machines-view-pure.js';
+import { isMine, launchesElsewhere, machineHealth, repoWaits, unreadAt, unreadParts } from './machines-view-pure.js';
 
 /**
  * Type contracts for the board of the Machines screen.
@@ -26,6 +26,7 @@ import { isMine, launchesElsewhere, machineHealth, repoWaits } from './machines-
  * @property {string} [machine]
  * @property {string} [owner]
  * @property {BoardRepo[]} [repositories]
+ * @property {string[]} [unread]
  *
  * @typedef {object} BoardToken
  * @property {(string|number)} [id]
@@ -44,6 +45,7 @@ import { isMine, launchesElsewhere, machineHealth, repoWaits } from './machines-
  * @property {boolean} mine
  * @property {(string|null)} owner
  * @property {string} health
+ * @property {string[]} unread
  *
  * @typedef {object} MachineTrustRoot
  * @property {string} [state]
@@ -112,13 +114,17 @@ const byText = (a, b) => String(a).localeCompare(String(b), 'fr', { sensitivity:
 /**
  * The columns, from `machinesSheet().cards`: the caller's machines first, in the order
  * served, then each other owner's, by owner. `{id, name, host, token, mine, owner, health}`;
- * `host` is null for a machine only the administration knows.
+ * `host` is null for a machine only the administration knows. `unread`: the parts unread
+ * for every machine, joined to those of its host; a machine whose state is unread has the
+ * health 'unread'.
  */
-export function boardColumns(cards) {
+export function boardColumns(cards, /** @type {readonly string[]} */ unread = []) {
   const all = (cards || []).map(({ host, token }) => {
     const mine = host ? isMine(host) : token.mine !== false;
+    const parts = unreadParts(unread, host && host.unread);
     return { id: host ? host.id : token.id, name: host ? host.machine : token.name, host, token: token || null,
-      mine, owner: mine ? null : (host && host.owner) || null, health: machineHealth(host) };
+      mine, owner: mine ? null : (host && host.owner) || null,
+      health: unreadAt('state', parts) ? 'unread' : machineHealth(host), unread: parts };
   });
   return [...all.filter((c) => c.mine),
     ...all.filter((c) => !c.mine).sort((a, b) => byText(a.owner || '', b.owner || ''))];
