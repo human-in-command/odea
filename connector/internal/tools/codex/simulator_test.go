@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -62,8 +63,17 @@ func fakeDaemon(t *testing.T) func() (net.Conn, error) {
 	}
 }
 
+// answer: what the fake daemon says to `method`; neither result nor error:
+// nothing. `asked` counts the requests received.
+type answer struct {
+	method string
+	result json.RawMessage
+	err    *RPCError
+	asked  *atomic.Int32
+}
+
 // serveDaemon: one connection of the fake daemon, until the client closes it.
-func serveDaemon(c net.Conn, probe *RPCError) {
+func serveDaemon(c net.Conn, probe *RPCError, answers ...answer) {
 	defer c.Close()
 	r := bufio.NewReader(c)
 	req, err := http.ReadRequest(r)
@@ -85,6 +95,19 @@ func serveDaemon(c net.Conn, probe *RPCError) {
 		reply := Message{ID: m.ID, Result: json.RawMessage(`{}`)}
 		if m.Method == probeMethod {
 			reply.Result, reply.Error = nil, probe
+		}
+		silent := false
+		for _, a := range answers {
+			if a.method != m.Method {
+				continue
+			}
+			if a.asked != nil {
+				a.asked.Add(1)
+			}
+			reply.Result, reply.Error, silent = a.result, a.err, a.result == nil && a.err == nil
+		}
+		if silent {
+			continue
 		}
 		b, _ := json.Marshal(reply)
 		if serverFrame(c, b) != nil {

@@ -185,6 +185,8 @@ type Quotas struct {
 	Windows     []Window
 	Plan        string
 	Reliability string
+	// Unmeasured: why there is no window, when the source can say; "" otherwise.
+	Unmeasured string
 }
 
 // Signal: what the hook shim passes to the service (`start`, `pause`…),
