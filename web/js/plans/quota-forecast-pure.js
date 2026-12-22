@@ -45,24 +45,29 @@ import { formatDateTime, formatDayMonth, formatDecimal, formatHourMinute, format
 import { BUCKETS_WEEK, normalizeScope } from './plan-metering.js';
 
 const HOUR = 3600e3;
+/** @type {Record<string, number>} */
 const RANK = { full: 4, runs_out: 3, likely_runs_out: 2, likely_holds: 1, holds: 0, unknown: 0 };
 // The server's spellings of one window, in the history and in the last reading.
+/** @type {Record<string, string>} */
 const WINDOW_NAME = { semaine: 'week', jour: 'day' };
 
 /** The forecast of a quota window (`{readings, forecast}`), or null. */
-/** @param {ForecastData|null} data @param {number} accountId @param {string} scope @param {string} window @returns {ForecastEntry|null} */
+/** @param {ForecastData|null|undefined} data @param {number|null|undefined} accountId @param {string|null|undefined} scope @param {string|null|undefined} window @returns {ForecastEntry|null} */
 export function forecastOf(data, accountId, scope, window) {
+  /** @param {string} w @returns {string} */
   const name = (w) => WINDOW_NAME[w] || w;
   return ((data && data.quotas) || []).find((q) => q.tool_account_id === accountId
-    && normalizeScope(q.scope) === normalizeScope(scope) && name(q.window) === name(window)) || null;
+    && normalizeScope(q.scope) === normalizeScope(scope ?? '') && name(q.window) === name(window ?? '')) || null;
 }
 
 /** The most pressing quota first: by its verdict, then the first to be full, then its level. */
-/** @param {{forecast: QuotaForecast|null, pct?: number}} a @param {{forecast: QuotaForecast|null, pct?: number}} b @returns {number} */
+/** @param {{forecast?: QuotaForecast|null, pct?: number}} a @param {{forecast?: QuotaForecast|null, pct?: number}} b @returns {number} */
 export function byPressure(a, b) {
-  const rank = (card) => RANK[card.forecast && card.forecast.verdict] || 0;
+  /** @param {{forecast?: QuotaForecast|null}} card @returns {number} */
+  const rank = (card) => RANK[card.forecast?.verdict ?? ''] || 0;
+  /** @param {{forecast?: QuotaForecast|null}} card @returns {number} */
   const full = (card) => {
-    const t = Date.parse(card.forecast && card.forecast.full_at);
+    const t = Date.parse(card.forecast?.full_at ?? '');
     return Number.isFinite(t) ? t : Infinity;
   };
   return rank(b) - rank(a) || (full(a) - full(b)) || (b.pct || 0) - (a.pct || 0);
@@ -86,31 +91,36 @@ export function moment(ms, nowMs, round = true) {
  * `tone`: bad | warn | calm. `startsAt`: the start of a period longer than a week, whose
  * end is given as a range. `reset` false: `sub` leaves the reset out, said elsewhere.
  */
-/** @param {QuotaForecast|null} f @param {string|null} resetsAt @param {number} nowMs @param {string|null} [startsAt] @param {{reset?: boolean}} [opts] @returns {{text: string, sub: string, tone: string}|null} */
+/** @param {QuotaForecast|null|undefined} f @param {string|null|undefined} resetsAt @param {number} nowMs @param {string|null} [startsAt] @param {{reset?: boolean}} [opts] @returns {{text: string, sub: string, tone: string}|null} */
 export function forecastSentence(f, resetsAt, nowMs, startsAt = null, { reset: saysReset = true } = {}) {
   if (!f) return null;
+  /** @param {string|null|undefined} iso @returns {number|null} */
   const ms = (iso) => (iso ? Date.parse(iso) : null);
   const reset = ms(resetsAt);
   if (reset == null || reset <= nowMs) return null;
   const at = ms(f.full_at), earliest = ms(f.full_earliest), latest = ms(f.full_latest);
+  /** @param {number} t @returns {string} */
   const say = (t) => moment(t, nowMs);
   // Next to a verdict told with its day, a bare hour says it is today's.
   const today = parisDayKey(new Date(nowMs));
+  /** @param {number} t @returns {string} */
   const aside = (t) => (parisDayKey(new Date(t)) === today && parisDayKey(new Date(at ?? reset)) !== today
     ? tp('quota.today', { heure: say(t) }) : say(t));
   const back = saysReset ? tp('quota.resets', { quand: moment(reset, nowMs, false) }) : null;
   const end = f.points && f.points.length ? f.points[f.points.length - 1] : null;
   const about = end == null ? null : tp('quota.about', { pct: formatPercent(Math.min(100, Math.round(end[2])), 0) });
+  /** @param {Array<string|null|undefined>} parts @returns {string} */
   const join = (...parts) => parts.filter(Boolean).join(' · ');
   switch (f.verdict) {
     case 'full':
       return { text: tp('quota.full', { quand: moment(reset, nowMs, false) }), sub: '', tone: 'bad' };
     case 'runs_out':
-      if (at <= nowMs) return { text: tp('quota.already_full'), sub: join(back), tone: 'bad' };
+      if (at == null || at <= nowMs) return { text: tp('quota.already_full'), sub: join(back), tone: 'bad' };
+      // The latest moment of the range falls back on the verdict's own moment when unknown.
       return { text: tp('quota.runs_out', { quand: say(at) }), tone: 'bad',
-        sub: join(tp('quota.between', { de: aside(Math.max(earliest ?? at, nowMs)), a: aside(latest) }), back) };
+        sub: join(tp('quota.between', { de: aside(Math.max(earliest ?? at, nowMs)), a: aside(latest ?? at) }), back) };
     case 'likely_runs_out':
-      if (at <= nowMs) return { text: tp('quota.already_full'), sub: join(back), tone: 'bad' };
+      if (at == null || at <= nowMs) return { text: tp('quota.already_full'), sub: join(back), tone: 'bad' };
       return { text: tp('quota.likely_runs_out', { quand: say(at) }), tone: 'warn',
         sub: join(earliest == null ? null : tp('quota.earliest', { quand: aside(Math.max(earliest, nowMs)) }), back) };
     case 'likely_holds':
@@ -126,10 +136,19 @@ export function forecastSentence(f, resetsAt, nowMs, startsAt = null, { reset: s
   }
 }
 
-/** The last day of a period: a reset at midnight falls on the next one, whatever the zone. */
+/**
+ * The last day of a period: a reset at midnight falls on the next one, whatever the zone.
+ * @param {number} reset
+ * @returns {number}
+ */
 const lastDay = (reset) => reset - 2 * HOUR - 1;
 
-/** "Between 5 and 9% on 12/31": the level at the reset, in the slow and the fast case. */
+/**
+ * "Between 5 and 9% on 12/31": the level at the reset, in the slow and the fast case.
+ * @param {[number, number, number, number]} end
+ * @param {number} reset
+ * @returns {string}
+ */
 function range([, low, , high], reset) {
   const de = Math.floor(low), a = Math.min(100, Math.ceil(high)), jour = formatDayMonth(new Date(lastDay(reset)));
   return a <= de ? tp('quota.month_level', { pct: formatPercent(a, 0), jour })
@@ -145,19 +164,20 @@ const STEPS = [4, 8, 12, 24];
  * the window is not one. A step without any measure is null, and what was used across it is
  * on none. `entry`: the window in the forecasts; `quota`: its last reading, in /ui/quotas.
  */
-/** @param {ForecastEntry|null} entry @param {QuotaWindow|null} quota @param {number} nowMs @returns {{points: Array.<number|null>, step: number, days: number}|null} */
+/** @param {ForecastEntry|null|undefined} entry @param {QuotaWindow|null|undefined} quota @param {number} nowMs @returns {{points: Array.<number|null>, step: number, days: number}|null} */
 export function periodBurn(entry, quota, nowMs) {
   const start = entry && entry.starts_at ? Date.parse(entry.starts_at) : null;
-  if (start == null || !(start < nowMs)) return null;
+  if (!entry || start == null || !(start < nowMs)) return null;
   const hours = (nowMs - start) / HOUR;
   const step = STEPS.find((s) => hours / s <= BUCKETS_WEEK) || STEPS[STEPS.length - 1];
   const n = Math.max(2, Math.ceil(hours / step));
   const origin = nowMs - n * step * HOUR;
+  /** @param {number} ms @returns {number} */
   const at = (ms) => Math.max(0, Math.min(n - 1, Math.floor((ms - origin) / (step * HOUR))));
   const points = new Array(n).fill(0);
 
   const read = [[start, 0], ...(entry.readings || []).map(([s, p]) => [s * 1000, p])];
-  const measured = Date.parse(quota && quota.measured_at), level = Number(quota?.utilization ?? NaN);
+  const measured = Date.parse(quota && quota.measured_at ? quota.measured_at : ''), level = Number(quota?.utilization ?? NaN);
   if (measured > read[read.length - 1][0] && Number.isFinite(level)) read.push([measured, level]);
 
   // The stretches without any measure, those at both ends of the period included.

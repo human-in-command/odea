@@ -9,6 +9,32 @@
  */
 
 import { tp } from '../i18n/i18n-pure.js';
+
+/**
+ * An image of a thread, as the viewer keeps it: `type` its MIME type, `created_at` its date,
+ * `bloc` the block it shows when it comes from a document. Other fields of the server record
+ * are kept as they are.
+ * @typedef {{
+ *   id: number | string, type?: string, created_at?: string, name?: string, titre?: string, auteur?: unknown,
+ *   bloc?: string | null, message_id?: number | null, [key: string]: unknown
+ * }} ViewerImage
+ */
+
+/**
+ * The size of an image: `w`, `h` in pixels of the view, `max` its maximal zoom.
+ * @typedef {{ w: number, h: number, max: number }} ImageSize
+ */
+
+/**
+ * The state of an image: its zoom `z` and the offset `x`, `y` of its center.
+ * @typedef {{ z: number, x: number, y: number }} ImageState
+ */
+
+/**
+ * A choice of a review, with its key (`cle`, or `key` in the server record).
+ * @typedef {{ cle?: string, key?: string }} ViewerChoice
+ */
+
 export const ZOOM_MAX = 6;
 /** The zoom of a double tap (or double click). */
 export const ZOOM_DOUBLE = 2.5;
@@ -24,27 +50,44 @@ const IMAGE = /^image\/(png|jpeg|gif|webp)$/;
 
 // -- the list and navigation -------------------------------------------------------------
 
+/**
+ * @param {ViewerImage} a
+ * @param {ViewerImage} b
+ * @returns {number}
+ */
 function order(a, b) {
-  return (Date.parse(a.created_at) || 0) - (Date.parse(b.created_at) || 0) || a.id - b.id;
+  return (Date.parse(a.created_at || '') || 0) - (Date.parse(b.created_at || '') || 0) || Number(a.id) - Number(b.id);
 }
 
 /**
  * The known images of a thread: `anciennes` completed by `nouvelles`, one per id (an image
  * seen again completes the old one without erasing its fields), from oldest to most recent.
- * Only images get in. Returns a new list.
+ * Only images get in (a record without an image type is skipped, so it always has its id here).
+ * Returns a new list.
+ * @param {Array<Partial<ViewerImage>> | null | undefined} olderOnes
+ * @param {Array<Partial<ViewerImage>> | null | undefined} newEntries
+ * @returns {ViewerImage[]}
  */
 export function mergeImages(olderOnes, newEntries) {
+  /** @type {Map<number | string, ViewerImage>} */
   const par = new Map();
   for (const p of [...(olderOnes || []), ...(newEntries || [])]) {
     if (!p || !IMAGE.test(p.type || '')) continue;
-    const seen = par.get(p.id) || {};
+    const id = /** @type {number | string} */ (p.id);
+    const seen = par.get(id) || /** @type {ViewerImage} */ ({ id });
+    /** @type {ViewerImage} */
     const x = { ...seen };
     for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== null) x[k] = v;
-    par.set(p.id, x);
+    par.set(id, x);
   }
   return [...par.values()].sort(order);
 }
 
+/**
+ * @param {ViewerImage[] | null | undefined} list
+ * @param {number | string} id
+ * @returns {number}
+ */
 export function indexById(list, id) {
   return (list || []).findIndex((p) => p.id === id);
 }
@@ -52,13 +95,22 @@ export function indexById(list, id) {
 /**
  * The neighboring place (`sens` 1: next, -1: previous), null at the edge: the list does not
  * loop.
+ * @param {number} i
+ * @param {number} n
+ * @param {number} direction
+ * @returns {number | null}
  */
 export function neighbor(i, n, direction) {
   const j = i + direction;
   return i >= 0 && j >= 0 && j < n ? j : null;
 }
 
-/** "2 / 5"; nothing for a single image. */
+/**
+ * "2 / 5"; nothing for a single image.
+ * @param {number} i
+ * @param {number} n
+ * @returns {string}
+ */
 export function counter(i, n) {
   return i >= 0 && n > 1 ? `${i + 1} / ${n}` : '';
 }
@@ -66,6 +118,10 @@ export function counter(i, n) {
 /**
  * The counter of a deck: "block 3 / 7", followed by the title of the next one, the one
  * reached with "next". Nothing for a single image, like `compteur`.
+ * @param {number} i
+ * @param {number} n
+ * @param {ViewerImage | null | undefined} following
+ * @returns {string}
  */
 export function deckCounter(i, n, following) {
   if (!(i >= 0) || !(n > 1)) return '';
@@ -74,7 +130,13 @@ export function deckCounter(i, n, following) {
   return s ? tp('visio.deck_next', { t, s }) : t;
 }
 
-/** Name · author · date, without gaps. */
+/**
+ * Name · author · date, without gaps.
+ * @param {{ name?: string } | null | undefined} p
+ * @param {string | null | undefined} author
+ * @param {string | null | undefined} whenAt
+ * @returns {string}
+ */
 export function caption(p, author, whenAt) {
   return [p && p.name, author, whenAt].filter(Boolean).join(' · ');
 }
@@ -82,6 +144,8 @@ export function caption(p, author, whenAt) {
 /**
  * The title of an image: the caption of its block when it comes from a document, else its
  * file name.
+ * @param {{ titre?: string, name?: string } | null | undefined} p
+ * @returns {string}
  */
 export function imageTitle(p) {
   return (p && (p.titre || p.name)) || '';
@@ -89,6 +153,8 @@ export function imageTitle(p) {
 
 /**
  * "Reply on this image" only makes sense if the message carrying it is known.
+ * @param {{ message_id?: number | null } | null | undefined} p
+ * @returns {boolean}
  */
 export function answerPossible(p) {
   return !!(p && p.message_id);
@@ -100,13 +166,21 @@ export function answerPossible(p) {
  * The maximal zoom of an image: at least 2 times its real size, never less than ZOOM_MAX.
  * Zoom is relative to the fitted image, whose scale to the real image is `taille.w / nw`: a
  * 3644 px board on a 390 px screen (scale ≈ 0.107) goes up to ≈ 18.7.
+ * @param {{ w: number } | null | undefined} size
+ * @param {number} nw
+ * @returns {number}
  */
 export function zoomMax(size, nw) {
   if (!size || !(size.w > 0) || !(nw > 0)) return ZOOM_MAX;
   return Math.max(ZOOM_MAX, (2 * nw) / size.w);
 }
 
-/** Zoom brought between ZOOM_MIN and `max` (ZOOM_MAX without precision). */
+/**
+ * Zoom brought between ZOOM_MIN and `max` (ZOOM_MAX without precision).
+ * @param {number} z
+ * @param {number} [max]
+ * @returns {number}
+ */
 export function clamp(z, max = ZOOM_MAX) {
   if (!(z >= ZOOM_MIN)) return ZOOM_MIN;
   return z > max ? max : z;
@@ -115,6 +189,9 @@ export function clamp(z, max = ZOOM_MAX) {
 /**
  * Double tap: toggles between fitted and enlarged (from any other zoom, including below
  * 100%, back to fitted). Never exceeds `max`.
+ * @param {number} z
+ * @param {number} [max]
+ * @returns {number}
  */
 export function toggleZoom(z, max = ZOOM_MAX) {
   return Math.abs(z - 1) <= 0.05 ? Math.min(ZOOM_DOUBLE, max) : 1;
@@ -123,6 +200,11 @@ export function toggleZoom(z, max = ZOOM_MAX) {
 /**
  * The zoom after a wheel notch: upward enlarges. `mode`: that of `WheelEvent.deltaMode` (0
  * pixels, 1 lines, 2 pages).
+ * @param {number} z
+ * @param {number} deltaY
+ * @param {number} mode
+ * @param {number} [max]
+ * @returns {number}
  */
 export function wheelZoom(z, deltaY, mode, max = ZOOM_MAX) {
   const k = mode === 1 ? 0.05 : mode === 2 ? 0.5 : 0.0015;
@@ -134,6 +216,11 @@ export function wheelZoom(z, deltaY, mode, max = ZOOM_MAX) {
 /**
  * The size of the image fitted to the view (ratio kept), with its maximal zoom (`max`, see
  * zoomMax).
+ * @param {number} nw
+ * @param {number} nh
+ * @param {number} vw
+ * @param {number} vh
+ * @returns {ImageSize}
  */
 export function fittedSize(nw, nh, vw, vh) {
   if (!(nw > 0) || !(nh > 0)) return { w: vw, h: vh, max: ZOOM_MAX };
@@ -142,6 +229,11 @@ export function fittedSize(nw, nh, vw, vh) {
   return { ...t, max: zoomMax(t, nw) };
 }
 
+/**
+ * @param {number} v
+ * @param {number} max
+ * @returns {number}
+ */
 function bound(v, max) {
   return v > max ? max : v < -max ? -max : v;
 }
@@ -149,6 +241,10 @@ function bound(v, max) {
 /**
  * Bounded zoom, offset brought back so the image does not leave the view: on an axis where
  * it fits entirely, it stays centered.
+ * @param {ImageState} e
+ * @param {ImageSize} size
+ * @param {{ w: number, h: number }} view
+ * @returns {ImageState}
  */
 export function limitTo(e, size, view) {
   const z = clamp(e.z, size.max);
@@ -157,7 +253,15 @@ export function limitTo(e, size, view) {
   return { z, x: bound(e.x, mx) + 0, y: bound(e.y, my) + 0 };
 }
 
-/** Goes to zoom `z1` keeping the point `foyer` of the image fixed. */
+/**
+ * Goes to zoom `z1` keeping the point `foyer` of the image fixed.
+ * @param {ImageState} e
+ * @param {number} z1
+ * @param {{ x: number, y: number }} focusPoint
+ * @param {ImageSize} size
+ * @param {{ w: number, h: number }} view
+ * @returns {ImageState}
+ */
 export function zoomAround(e, z1, focusPoint, size, view) {
   const z = clamp(z1, size.max);
   const r = z / e.z;
@@ -165,13 +269,29 @@ export function zoomAround(e, z1, focusPoint, size, view) {
     size, view);
 }
 
+/**
+ * @param {{ x: number, y: number }} a
+ * @param {{ x: number, y: number }} b
+ * @returns {number}
+ */
 export function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+/**
+ * @param {{ x: number, y: number }} a
+ * @param {{ x: number, y: number }} b
+ * @returns {{ x: number, y: number }}
+ */
 export function middle(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
 
 /**
  * Two-finger pinch. `dep`: the state at the start of the gesture ({ z, x, y }), `d` the
  * distance and `m` the midpoint of the fingers then; `d1`, `m1`: now. The point of the image
  * under the starting midpoint follows the current midpoint.
+ * @param {ImageState & { d: number, m: { x: number, y: number } }} dep
+ * @param {number} d1
+ * @param {{ x: number, y: number }} m1
+ * @param {ImageSize} size
+ * @param {{ w: number, h: number }} view
+ * @returns {ImageState}
  */
 export function pinch(dep, d1, m1, size, view) {
   const z = clamp(dep.z * (dep.d > 0 ? d1 / dep.d : 1), size.max);
@@ -182,7 +302,14 @@ export function pinch(dep, d1, m1, size, view) {
 
 // -- gestures ------------------------------------------------------------------------------
 
-/** Two taps close enough in time and space. */
+/**
+ * Two taps close enough in time and space.
+ * @param {{ t: number, x: number, y: number } | null | undefined} before
+ * @param {{ t: number, x: number, y: number }} after
+ * @param {number} [ms]
+ * @param {number} [px]
+ * @returns {boolean}
+ */
 export function doubleTap(before, after, ms = 350, px = 30) {
   return !!before && after.t - before.t <= ms && Math.hypot(after.x - before.x, after.y - before.y) <= px;
 }
@@ -190,6 +317,10 @@ export function doubleTap(before, after, ms = 350, px = 30) {
 /**
  * What a finger released on the fitted image does, after sliding by (dx, dy): 'fermer'
  * (downward), 'suivant' (left), 'precedent' (right) or 'rien'. The dominant direction wins.
+ * @param {number} dx
+ * @param {number} dy
+ * @param {{ w: number, h: number }} view
+ * @returns {string}
  */
 export function decision(dx, dy, view) {
   const sx = Math.max(60, view.w * 0.18);
@@ -202,6 +333,11 @@ export function decision(dx, dy, view) {
 /**
  * Does point `p` (relative to the top-left corner of the view) fall on the image? Otherwise
  * a click closes.
+ * @param {{ x: number, y: number }} p
+ * @param {ImageState} e
+ * @param {{ w: number, h: number }} size
+ * @param {{ w: number, h: number }} view
+ * @returns {boolean}
  */
 export function isInImage(p, e, size, view) {
   const halfWidth = (size.w * e.z) / 2;
@@ -217,15 +353,36 @@ export function isInImage(p, e, size, view) {
  * The margin around the fitted image: the image no longer touches the edge of the stage, so
  * a capture of Odea is not confused with the application. With a mouse on a wide screen,
  * arrows live left and right: the margin makes room for them; with a finger, a short margin.
+ * @param {boolean} mouse
+ * @returns {{ x: number, y: number }}
  */
 export function margins(mouse) {
   return mouse ? { x: 76, y: 20 } : { x: 12, y: 12 };
 }
 
-/** The size of the fitted image within the view minus its margins. */
+/**
+ * The size of the fitted image within the view minus its margins.
+ * @param {number} nw
+ * @param {number} nh
+ * @param {number} vw
+ * @param {number} vh
+ * @param {{ x: number, y: number }} m
+ * @returns {ImageSize}
+ */
 export function sizeWithMargins(nw, nh, vw, vh, m) {
   return fittedSize(nw, nh, Math.max(1, vw - 2 * m.x), Math.max(1, vh - 2 * m.y));
 }
+
+/**
+ * @typedef {{
+ *   id?: string, type?: string, archived?: boolean, heading?: unknown, description?: unknown,
+ *   version?: number, author?: string | null, modified_at?: string, created_at?: string
+ * }} DeckBlock
+ */
+
+/**
+ * @typedef {{ block?: string, body?: unknown, author?: string | null, created_at?: string, id?: number }} DeckRemark
+ */
 
 /**
  * What the panel shows of block `blockId`: `section`: the title and text of the live section
@@ -233,8 +390,13 @@ export function sizeWithMargins(nw, nh, vw, vh, m) {
  * already written on this block, from oldest to most recent. `blocs`: the blocks of the deck
  * in their order; `remarques`: those of the document (`{ id, block, body, author, created_at
  * }`).
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @param {DeckRemark[] | null | undefined} remarks
+ * @param {string} blockId
+ * @returns {{ section: { titre: string, texte: string } | null, remarques: DeckRemark[] }}
  */
 export function blockContext(blocks, remarks, blockId) {
+  /** @type {DeckBlock | null} */
   let section = null;
   for (const b of blocks || []) {
     if (!b) continue;
@@ -246,16 +408,19 @@ export function blockContext(blocks, remarks, blockId) {
     texte: (typeof section.description === 'string' ? section.description : '').trim(),
   } : null;
   const rs = (remarks || []).filter((r) => r && r.block === blockId && String(r.body || '').trim())
-    .sort((a, b) => (Date.parse(a.created_at) || 0) - (Date.parse(b.created_at) || 0) || (a.id || 0) - (b.id || 0));
+    .sort((a, b) => (Date.parse(a.created_at || '') || 0) - (Date.parse(b.created_at || '') || 0) || Number(a.id || 0) - Number(b.id || 0));
   return { section: s && (s.titre || s.texte) ? s : null, remarques: rs };
 }
 
 // -- viewer choice shortcuts (G/R/E for default 3 choices, 1-4 for custom choices) -------
 
+/** @type {Record<string, string>} */
 const DEFAULT_VIEWER_LETTERS = { kept: 'G', to_redo: 'R', discarded: 'E' };
 
 /**
  * Whether `choices` is the canonical default 3-choice set (`kept`, `to_redo`, `discarded`).
+ * @param {ViewerChoice[] | null | undefined} choices
+ * @returns {boolean}
  */
 export function isDefaultChoiceSet(choices) {
   if (!Array.isArray(choices) || choices.length !== 3) return false;
@@ -266,9 +431,13 @@ export function isDefaultChoiceSet(choices) {
 /**
  * Keyboard shortcut label for a choice button in the viewer:
  * `G` / `R` / `E` for the default 3 choices, or `1`..`4` for custom choices.
+ * @param {ViewerChoice | null | undefined} choice
+ * @param {number} index
+ * @param {ViewerChoice[] | null | undefined} allChoices
+ * @returns {string}
  */
 export function viewerChoiceShortcut(choice, index, allChoices) {
-  const key = choice && (choice.cle || choice.key);
+  const key = (choice && (choice.cle || choice.key)) || '';
   if (isDefaultChoiceSet(allChoices) && DEFAULT_VIEWER_LETTERS[key]) {
     return DEFAULT_VIEWER_LETTERS[key];
   }
@@ -279,6 +448,9 @@ export function viewerChoiceShortcut(choice, index, allChoices) {
  * Maps a keyboard key pressed in the viewer to a verdict action `{ statut }` or `null`:
  * - Default 3 choices: `G` -> `kept`, `R` -> `to_redo`, `E` -> `discarded` (digits `1`-`3` also work).
  * - Custom choices: digits `1`-`4` map to choice index; letter keys do not trigger custom verdicts.
+ * @param {string | null | undefined} key
+ * @param {ViewerChoice[] | null | undefined} choices
+ * @returns {{ statut: string | undefined } | null}
  */
 export function viewerKeyStroke(key, choices) {
   if (!Array.isArray(choices) || !choices.length) return null;

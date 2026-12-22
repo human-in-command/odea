@@ -184,7 +184,7 @@ function appendDraftLine(ctx) {
   draft.role = ''; draft.brief = ''; draft.touche = false;
   roleIn.value = '';
   brief.value = '';
-  if (briefWarning.maj) briefWarning.maj();
+  if (briefWarning.refresh) briefWarning.refresh();
   ctx.paintAll();
 }
 

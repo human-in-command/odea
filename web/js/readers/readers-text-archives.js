@@ -19,19 +19,37 @@ import {
   loadJsZip,
 } from './readers-shared.js';
 
+/**
+ * @typedef {import('./readers-shared.js').ReaderContext} ReaderContext
+ * @typedef {import('./readers-shared.js').JsZipArchive} JsZipArchive
+ * @typedef {import('./readers-shared.js').JsZipObject} JsZipObject
+ * @typedef {import('./readers-pure.js').OdfBlock} OdfBlock
+ * @typedef {import('./readers-pure.js').XmlNode} XmlNode
+ */
+
+/**
+ * The reader mode of a text file: the language its code is highlighted with, when known.
+ * @typedef {{ ext: string, langage?: string | null }} TextInfo
+ */
+
 // ==================== 5. ODF (.odt / .odp) & EPUB & ZIP READER ====================
 
+/**
+ * @param {OdfBlock[]} blocks
+ * @param {JsZipArchive | null} zip
+ * @returns {Promise<DocumentFragment>}
+ */
 async function renderBlocksOdf(blocks, zip) {
   const frag = document.createDocumentFragment();
   for (const b of blocks) {
     if (b.genre === 'titre') frag.appendChild(h(`h${b.niveau}`, { text: b.texte }));
     else if (b.genre === 'paragraphe') frag.appendChild(h('p', { text: b.texte }));
-    else if (b.genre === 'liste') frag.appendChild(h('ul', null, b.items.map((it) => h('li', { text: it }))));
+    else if (b.genre === 'liste') frag.appendChild(h('ul', null, (b.items || []).map((it) => h('li', { text: it }))));
     else if (b.genre === 'table') {
       const tb = h('table', { class: 'lct-slide-table' });
-      b.rangees.forEach((r, ri) => tb.appendChild(h('tr', null, r.map((c) => h(ri === 0 ? 'th' : 'td', { text: c })))));
+      (b.rangees || []).forEach((r, ri) => tb.appendChild(h('tr', null, r.map((c) => h(ri === 0 ? 'th' : 'td', { text: c })))));
       frag.appendChild(tb);
-    } else if (b.genre === 'image' && zip) {
+    } else if (b.genre === 'image' && zip && b.chemin) {
       const f = zip.file(b.chemin);
       if (f) {
         const u8 = await f.async('uint8array');
@@ -42,7 +60,14 @@ async function renderBlocksOdf(blocks, zip) {
   return frag;
 }
 
-export async function mountOdf(buffer, { outils: tools, corps: body, estOuvert: isOpen }) {
+/**
+ * Mounts an OpenDocument text, or a presentation as one page per slide.
+ * @param {ArrayBuffer} buffer
+ * @param {ReaderContext} ctx
+ * @returns {Promise<null>}
+ */
+export async function mountOdf(buffer, ctx) {
+  const { tools, body, isOpen } = ctx;
   const JSZip = await loadJsZip();
   if (!isOpen()) return null;
   const zip = await JSZip.loadAsync(buffer);
@@ -54,6 +79,7 @@ export async function mountOdf(buffer, { outils: tools, corps: body, estOuvert: 
   const xml = await f.async('string');
   const model = extractOdfModel(xml);
   if (model.type === 'slides' && model.pages.length) {
+    const pages = model.pages;
     let idx = 0;
     const lbl = h('span', { class: 'lct-counter' });
     const btnP = h('button', { class: 'btn small', type: 'button', text: '◀' });
@@ -61,11 +87,11 @@ export async function mountOdf(buffer, { outils: tools, corps: body, estOuvert: 
     clear(tools).append(btnP, lbl, btnS);
     const zone = h('div', { class: 'lct-main' });
     clear(body).appendChild(zone);
-    const go = async (n) => {
-      idx = Math.min(model.pages.length - 1, Math.max(0, n));
-      lbl.textContent = `Slide ${idx + 1} / ${model.pages.length}`;
+    const go = async (/** @type {number} */ n) => {
+      idx = Math.min(pages.length - 1, Math.max(0, n));
+      lbl.textContent = `Slide ${idx + 1} / ${pages.length}`;
       const pageEl = h('article', { class: 'lct-page-doc' });
-      pageEl.appendChild(await renderBlocksOdf(model.pages[idx].blocs, zip));
+      pageEl.appendChild(await renderBlocksOdf(pages[idx].blocs, zip));
       clear(zone).appendChild(pageEl);
     };
     btnP.addEventListener('click', () => go(idx - 1));
@@ -74,39 +100,57 @@ export async function mountOdf(buffer, { outils: tools, corps: body, estOuvert: 
     return null;
   }
   const pageDoc = h('article', { class: 'lct-page-doc' });
-  pageDoc.appendChild(await renderBlocksOdf(model.blocs, zip));
+  pageDoc.appendChild(await renderBlocksOdf(model.type === 'texte' ? model.blocs : [], zip));
   clear(body).appendChild(h('div', { class: 'lct-main' }, pageDoc));
   return null;
 }
 
-export async function mountEpub(buffer, { outils: tools, corps: body, estOuvert: isOpen }) {
+/**
+ * The full path of the first `rootfile` of an EPUB container, or `''`.
+ * @param {XmlNode} n
+ * @returns {string}
+ */
+function findRootfilePath(n) {
+  for (const e of n.enfants || []) {
+    if (e.local === 'rootfile' && e.attrs?.['full-path']) return e.attrs['full-path'];
+    const r = findRootfilePath(e);
+    if (r) return r;
+  }
+  return '';
+}
+
+/**
+ * Mounts an EPUB: its chapters in reading order, one at a time.
+ * @param {ArrayBuffer} buffer
+ * @param {ReaderContext} ctx
+ * @returns {Promise<null>}
+ */
+export async function mountEpub(buffer, ctx) {
+  const { tools, body, isOpen } = ctx;
   const JSZip = await loadJsZip();
   if (!isOpen()) return null;
   const zip = await JSZip.loadAsync(buffer);
   const contFile = zip.file('META-INF/container.xml');
   const contXml = contFile ? await contFile.async('string') : '';
-  const rootfile = contXml ? (readXmlPure(contXml).enfants && (function search(n) {
-    for (const e of n.enfants || []) {
-      if (e.local === 'rootfile' && e.attrs['full-path']) return e.attrs['full-path'];
-      const r = search(e);
-      if (r) return r;
-    }
-    return '';
-  }(readXmlPure(contXml)))) : '';
+  const rootfile = contXml ? findRootfilePath(readXmlPure(contXml)) : '';
 
+  /** @type {string[]} */
   let chapters = [];
-  if (rootfile && zip.file(rootfile)) {
+  const rootEntry = rootfile ? zip.file(rootfile) : null;
+  if (rootfile && rootEntry) {
     const folder = rootfile.split('/').slice(0, -1).join('/');
-    const opf = readXmlPure(await zip.file(rootfile).async('string'));
+    const opf = readXmlPure(await rootEntry.async('string'));
+    /** @type {Record<string, string>} */
     const manifest = {};
+    /** @param {XmlNode} n @param {(e: XmlNode) => void} fn */
     const browse = (n, fn) => { for (const e of n.enfants || []) { fn(e); browse(e, fn); } };
     browse(opf, (e) => {
-      if (e.local === 'item' && e.attrs.id && e.attrs.href) {
+      if (e.local === 'item' && e.attrs?.id && e.attrs?.href) {
         manifest[e.attrs.id] = resolveZipPath(folder, e.attrs.href);
       }
     });
     browse(opf, (e) => {
-      if (e.local === 'itemref' && e.attrs.idref && manifest[e.attrs.idref]) {
+      if (e.local === 'itemref' && e.attrs?.idref && manifest[e.attrs.idref]) {
         chapters.push(manifest[e.attrs.idref]);
       }
     });
@@ -127,7 +171,7 @@ export async function mountEpub(buffer, { outils: tools, corps: body, estOuvert:
   const main = h('div', { class: 'lct-main' });
   clear(body).appendChild(main);
 
-  const show = async (n) => {
+  const show = async (/** @type {number} */ n) => {
     idx = Math.min(chapters.length - 1, Math.max(0, n));
     lbl.textContent = `${idx + 1} / ${chapters.length}`;
     btnP.disabled = idx === 0;
@@ -145,10 +189,18 @@ export async function mountEpub(buffer, { outils: tools, corps: body, estOuvert:
 
 const ZIP_ENTRY_MAX = 15 * 1024 * 1024;
 
-export async function mountZip(buffer, { outils: tools, corps: body, estOuvert: isOpen }) {
+/**
+ * Mounts a ZIP archive: its files in a list, each opened on click (the README first).
+ * @param {ArrayBuffer} buffer
+ * @param {ReaderContext} ctx
+ * @returns {Promise<null>}
+ */
+export async function mountZip(buffer, ctx) {
+  const { tools, body, isOpen } = ctx;
   const JSZip = await loadJsZip();
   if (!isOpen()) return null;
   const zip = await JSZip.loadAsync(buffer);
+  /** @type {JsZipObject[]} */
   const entryList = Object.values(zip.files).filter((f) => !f.dir).sort((a, b) => a.name.localeCompare(b.name));
   clear(tools).appendChild(h('span', { class: 'lct-counter', text: tn('pieces.files', entryList.length) }));
 
@@ -163,7 +215,12 @@ export async function mountZip(buffer, { outils: tools, corps: body, estOuvert: 
     h('div', { class: 'lct-state', text: tp('lect.zip_pick') }));
   clear(body).appendChild(h('div', { class: 'lct-split' }, nav, main));
 
+  /** @type {HTMLElement[]} */
   const btns = [];
+  /**
+   * @param {JsZipObject} f
+   * @param {HTMLElement} btn
+   */
   const openEntry = async (f, btn) => {
     btns.forEach((x) => x.classList.toggle('on', x === btn));
     const estimatedSize = f._data && f._data.uncompressedSize ? f._data.uncompressedSize : 0;
@@ -210,6 +267,15 @@ export async function mountZip(buffer, { outils: tools, corps: body, estOuvert: 
 
 // ==================== 6. CODE, DIFF, JSON, MARKDOWN & SVG ====================
 
+/**
+ * Renders a text with its line numbers, highlighted when the library loads and the text has at
+ * most 3,000 lines (6,000 lines are shown plain beyond that).
+ * @param {string} text
+ * @param {string} fileName
+ * @param {string | null | undefined} [forceLanguage]
+ * @param {boolean} [wrap]
+ * @returns {Promise<HTMLElement>}
+ */
 async function renderBlockCode(text, fileName, forceLanguage = null, wrap = false) {
   const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
   if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop();
@@ -248,6 +314,10 @@ async function renderBlockCode(text, fileName, forceLanguage = null, wrap = fals
   return frame;
 }
 
+/**
+ * @param {string} text
+ * @returns {HTMLElement}
+ */
 function textCopyButton(text) {
   const b = h('button', { class: 'btn small', type: 'button', text: tp('lect.copy') });
   b.addEventListener('click', async () => {
@@ -260,7 +330,15 @@ function textCopyButton(text) {
   return b;
 }
 
-export async function mountCode(text, info, { outils: tools, corps: body }) {
+/**
+ * Mounts a source file: highlighted, with a toggle for wrapping long lines.
+ * @param {string} text
+ * @param {TextInfo} info
+ * @param {ReaderContext} ctx
+ * @returns {Promise<null>}
+ */
+export async function mountCode(text, info, ctx) {
+  const { tools, body } = ctx;
   let wrap = false;
   const btnWrap = h('button', { class: 'btn small', type: 'button', text: tp('lect.word_wrap'),
     'aria-pressed': 'false' });
@@ -284,7 +362,14 @@ export async function mountCode(text, info, { outils: tools, corps: body }) {
   return null;
 }
 
-export function mountDiff(text, { outils: tools, corps: body }) {
+/**
+ * Mounts a unified diff: one section per file, with its additions and removals.
+ * @param {string} text
+ * @param {ReaderContext} ctx
+ * @returns {null}
+ */
+export function mountDiff(text, ctx) {
+  const { tools, body } = ctx;
   const files = parseDiff(text);
   const moreEarly = files.reduce((s, f) => s + f.ajouts, 0);
   const lessEarly = files.reduce((s, f) => s + f.retraits, 0);
@@ -316,6 +401,13 @@ export function mountDiff(text, { outils: tools, corps: body }) {
   return null;
 }
 
+/**
+ * A collapsible tree of a parsed JSON value, one node per object or array.
+ * @param {string | number | null} key
+ * @param {unknown} val
+ * @param {number} [depth]
+ * @returns {HTMLElement}
+ */
 function buildNodeJson(key, val, depth = 0) {
   const preference = key !== null ? [h('span', { class: 'lct-json-key', text: JSON.stringify(key) }), document.createTextNode(': ')] : [];
   if (val === null) return h('div', null, ...preference, h('span', { class: 'lct-json-null', text: 'null' }));
@@ -323,7 +415,10 @@ function buildNodeJson(key, val, depth = 0) {
   if (typeof val === 'number') return h('div', null, ...preference, h('span', { class: 'lct-json-num', text: String(val) }));
   if (typeof val === 'string') return h('div', null, ...preference, h('span', { class: 'lct-json-str', text: JSON.stringify(val) }));
   const isTab = Array.isArray(val);
-  const entryList = isTab ? val.map((x, i) => [i, x]) : Object.entries(val);
+  /** @type {Array<[string | number, unknown]>} */
+  const entryList = Array.isArray(val)
+    ? val.map((x, i) => [i, x])
+    : Object.entries(/** @type {Record<string, unknown>} */ (val));
   if (!entryList.length) {
     return h('div', null, ...preference, h('span', { class: 'lct-json-null', text: isTab ? '[]' : '{}' }));
   }
@@ -332,7 +427,7 @@ function buildNodeJson(key, val, depth = 0) {
   const det = h('details', { class: 'lct-json-node', open: depth < 2 },
     h('summary', null, ...preference, h('span', { text: summary })));
   for (const [k, v] of entryList.slice(0, 500)) {
-    det.appendChild(buildNodeJson(isTab ? k : k, v, depth + 1));
+    det.appendChild(buildNodeJson(k, v, depth + 1));
   }
   if (entryList.length > 500) {
     det.appendChild(h('div', { class: 'lct-json-null', text: tp('lect.json_more', { n: entryList.length - 500 }) }));
@@ -340,7 +435,16 @@ function buildNodeJson(key, val, depth = 0) {
   return det;
 }
 
-export async function mountJson(text, info, { outils: tools, corps: body }) {
+/**
+ * Mounts a JSON document as a tree, or as its raw code; a JSON Lines file is one value per line.
+ * @param {string} text
+ * @param {TextInfo} info
+ * @param {ReaderContext} ctx
+ * @returns {Promise<null>}
+ */
+export async function mountJson(text, info, ctx) {
+  const { tools, body } = ctx;
+  /** @type {unknown} */
   let payload;
   let parseError = null;
   try {
@@ -352,7 +456,7 @@ export async function mountJson(text, info, { outils: tools, corps: body }) {
   } catch (e) {
     parseError = e.message;
   }
-  if (parseError) return mountCode(text, { ext: 'json', langage: 'json' }, { outils: tools, corps: body });
+  if (parseError) return mountCode(text, { ext: 'json', langage: 'json' }, ctx);
 
   let rawMode = false;
   const btnMode = h('button', { class: 'btn small', type: 'button', text: tp('lect.raw_code') });
@@ -370,7 +474,7 @@ export async function mountJson(text, info, { outils: tools, corps: body }) {
   };
   btnMode.addEventListener('click', () => { rawMode = !rawMode; paint(); });
   expandBtn.addEventListener('click', () => {
-    const dets = [...body.querySelectorAll('.lct-json-node')];
+    const dets = /** @type {HTMLDetailsElement[]} */ ([...body.querySelectorAll('.lct-json-node')]);
     const open = dets.some((d) => !d.open);
     dets.forEach((d) => { d.open = open; });
     expandBtn.textContent = open ? tp('lect.collapse_all') : tp('lect.expand_all');
@@ -380,7 +484,15 @@ export async function mountJson(text, info, { outils: tools, corps: body }) {
   return null;
 }
 
-export async function mountSvg(buffer, text, { outils: tools, corps: body }) {
+/**
+ * Mounts an SVG image, isolated in an image frame, with its code one click away.
+ * @param {ArrayBuffer} buffer
+ * @param {string} text
+ * @param {ReaderContext} ctx
+ * @returns {Promise<null>}
+ */
+export async function mountSvg(buffer, text, ctx) {
+  const { tools, body } = ctx;
   let viewCode = false;
   let lightBackground = false;
   let zoom = 1;
@@ -420,7 +532,14 @@ export async function mountSvg(buffer, text, { outils: tools, corps: body }) {
   return null;
 }
 
-export async function mountMarkdownRich(text, { outils: tools, corps: body }) {
+/**
+ * Mounts a Markdown document rendered, or as its source when no renderer is wired.
+ * @param {string} text
+ * @param {ReaderContext} ctx
+ * @returns {Promise<null>}
+ */
+export async function mountMarkdownRich(text, ctx) {
+  const { tools, body } = ctx;
   let raw = false;
   const rawBtn = h('button', { class: 'btn small', type: 'button', text: tp('lect.md_source') });
   const paint = async () => {

@@ -526,7 +526,7 @@ export function createMessageCardRenderer({
         : String(m.author.name || (m.author.handle || '').split('@')[0] || '').toLowerCase();
       if (bare) dataAttrs.lentAgent = bare;
     }
-    const localStateEl = m._local && m._etatLocal === 'envoi'
+    const localStateEl = m._local && m._localState === 'envoi'
       ? h('div', { class: 'msg-dlv msg-dlv-local', text: tp('gs.sending_lower') })
       : null;
     if (isPureChoiceReply(m, byId)) {

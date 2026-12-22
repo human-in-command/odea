@@ -14,6 +14,10 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.js';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.js';
 import { ic, windowName, nameIt } from './decks-screen-shared.js';
+/** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
+// A deck file is read as an attachment by the shared renderers: its id is a string until it is saved,
+// and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
+// state that; nothing changes at run time.
 
 // The scroll of a zone stays on what is read through a rendering: its markers (blocks,
 // highlighted passages, text elements) are measured before, and put back after.
@@ -157,16 +161,16 @@ export function createDeckCardHead({
         // the image of a section opens in the deck's sequence (it counts there, at its
         // place); the bar: the remark only, a section is not decided
         return h('div', { class: 'trv-section-img' },
-          imageFrame(tid, p, { taille: 'm', visio: () => {
+          imageFrame(tid, /** @type {Attachment} */ (p), { size: 'm', viewer: () => {
             const images = documentImages(state.blocs);
             return { liste: images, index: imageRank(images, b.id), repondre: false, assemblage: videoWorkshop(b) };
           } }), caption);
       }
       return h('div', { class: 'trv-section-file' },
-        fileCard(tid, p,
-          { fiche: () => h('div', { class: 'trv-img' },
+        fileCard(tid, /** @type {Attachment} */ (p),
+          { sheet: () => h('div', { class: 'trv-img' },
             h('div', { class: 'trv-sheet-card faint', text: p.name || tp('pieces.kind_file') }),
-            h('span', { class: 'trv-num', text: `#${b.id}` })), num: b.id, legende: b.caption }));
+            h('span', { class: 'trv-num', text: `#${b.id}` })), num: b.id, caption: b.caption }));
     });
   }
 

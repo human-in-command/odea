@@ -77,7 +77,7 @@ const LEVEL_KEY_TO_RANK = {
  * object) into `{rank, key, label}` localized in the active UI language, or null.
  */
 /**
- * @param {number|string|{rank?: number, key?: string, role?: string, level?: unknown, requested_level?: unknown}|null} level
+ * @param {number|string|{rank?: number, key?: string, role?: string|null, level?: unknown, requested_level?: unknown}|null} level
  * @returns {LevelInfo|null}
  */
 export function sessionLevelInfo(level) {

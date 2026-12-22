@@ -104,14 +104,14 @@ cas('summary: open, listening, in turn, unreachable, highest context', () => {
     ses(4, { state: 'injoignable', metrics: mes(99) }),
     ses(5, { ended_at: '2026-10-08T10:00:00Z' }),
   ];
-  assert.deepEqual(P.openSummary(l), { ouvertes: 4, ecoute: 2, enTour: 2, injoignables: 1,
+  assert.deepEqual(P.openSummary(l), { open: 4, ecoute: 2, midTurn: 2, injoignables: 1,
     plusHaut: { nom: 'Incubator', pourcentage: 54 } });
 });
 
 cas('summary: an unreachable session does not count for highest context; no measure, null', () => {
   const r = P.openSummary([ses(1), ses(2, { state: 'injoignable', metrics: mes(90) })]);
   assert.equal(r.plusHaut, null);
-  assert.equal(r.ouvertes, 2);
+  assert.equal(r.open, 2);
 });
 
 cas('summary: name is the role, otherwise the code', () => {

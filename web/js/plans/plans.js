@@ -23,54 +23,65 @@ import { $, api, clear, h } from '../core/core.js';
 import { bindDialog } from '../core/dialog.js';
 import { registerPoll } from '../core/poll.js';
 import { unfilteredPath } from '../core/context-filter-pure.js';
-import { REQUEST_HIST_MIN, SINCE_HIST_MIN, WEEK_MIN, SLICES_WEEK,
-         weekCreditBurn, scopeCreditCurves, windowBurn, blockState, shownWindows, shortWindow,
-         tokensByProvider, windowSerie, prevails, mainScope, normalizeScope,
-         readPlansFolded, writePlansFolded, readFoldedGroups, writeFoldedGroups,
-         accountLiveUsage, ribbonGroupSummary, weeklyTokenTotal, isBackupProvider,
-         providerBillingTier, providerHasMeter, ribbonDisplayName, ribbonTierLabel,
-         isManualOnlyProvider, isSuspendedProvider, ribbonAccounts, ribbonKeepsAccount,
-         bareLocalEntry, bareSuspendedEntry, bareUnmeasuredEntry,
-         isRequestQuota, quotaPercent, dailyRequestSeries, longestQuota,
-         levelTier, isShortWindowTension, partitionProviderQuotas,
-         orderProvidersByImportance } from './plan-metering.js';
+import { WEEK_MIN, SLICES_WEEK, tokensByProvider, readPlansFolded, writePlansFolded, readFoldedGroups, writeFoldedGroups, accountLiveUsage, ribbonGroupSummary, providerHasMeter, ribbonDisplayName, ribbonTierLabel, ribbonAccounts, ribbonKeepsAccount, bareLocalEntry, bareSuspendedEntry, bareUnmeasuredEntry, orderProvidersByImportance } from './plan-metering.js';
 import { mergeAccountDetails } from './subscription-models-pure.js';
-import { byPressure, forecastOf, forecastSentence, periodBurn } from './quota-forecast-pure.js';
 import { renderLevelsPanel } from './levels-panel.js';
 import { collapseLevelsExpansion, resetLevelsExpansion } from './levels-panel.js';
 import { levelsPanelPath } from './levels-panel-pure.js';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { ribbonOverflowState, stableSnapshot } from './account-quota-pure.js';
-import { MONTH_WINDOWS, UI_ENTRY_KEYS, chevronSvg, compactDue, entryKey,
-         tagLabel } from './plans-shared.js';
+import { UI_ENTRY_KEYS, chevronSvg, compactDue, entryKey, tagLabel } from './plans-shared.js';
+import { buildProviderModel } from './plans-model-pure.js';
 import { renderCard, renderGroupHead } from './plans-tiles.js';
 import { positionPopover, renderDetailPopover } from './plans-popover.js';
 
+/** @typedef {import('./plans-model-pure.js').PopoverEntry} PopoverEntry */
+/** @typedef {import('./plan-metering.js').QuotaHistory} QuotaHistory */
+/** @typedef {import('./account-quota-pure.js').SubscriptionAccount} SubscriptionAccount */
+/** @typedef {import('./levels-cascade-pure.js').LevelsView} LevelsView */
+/** @typedef {import('./quota-forecast-pure.js').ForecastData} ForecastData */
+/** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
+
+/** @typedef {{levels?: Record<string, unknown>, tool_accounts?: Array<{id?: number|null, manual_only?: boolean}>}} ModelSelection */
+
 const POLL_MS = 60000;
 
+/** @type {ReturnType<typeof registerPoll> | null} */
 let timer = null;
+/** @type {QuotaHistory|null} */
 let histLast = null;
+/** @type {Parameters<typeof tokensByProvider>[0]} */
 let actLast = null;
+/** @type {ModelSelection|null} */
 let selLast = null;
+/** @type {ForecastData|null} */
 let forecastLast = null;
+/** @type {SubscriptionAccount[]|null} */
 let accountsLast = null;
+/** @type {SubscriptionAccount[]} */
 let detailAccountsLast = [];
-/** @type {import('./levels-panel-pure.js').LevelsPanelView | null} */ let panelLast = null; // the last view of the levels panel
+/** @type {LevelsView|null} */ let panelLast = null; // the last view of the levels panel
 let panelFailed = false;  // its last read failed, and nothing was read before
 /** @type {import('./levels-panel-pure.js').ProjectKind} */ let levelsKind = 'none'; // the kind the panel reads: not remembered, reset at each open
 /** @type {import('./levels-panel-pure.js').ProjectKind} */ let panelKind = 'none'; // the kind the last view was read for
 let panelSeq = 0; // the last read started: an older answer that arrives late is dropped
+/** @type {string|null} */
 let openProvider = null;
 let levelsOpen = false;
 let folded = false;
+/** @type {Set<string>} */
 let foldedGroups = new Set();
 let wired = false;
-let lastDraw = null; let lastRibbonSnap = null;
+/** @type {(() => void)|null} */
+let lastDraw = null;
+/** @type {string|null} */
+let lastRibbonSnap = null;
 /** @type {ReturnType<typeof bindDialog> | null} */
 let popCtrl = null;
 /** @type {HTMLElement | null} */
 let currentPop = null;
 
+/** @returns {ReturnType<typeof bindDialog>} */
 function ensurePopCtrl() {
   if (popCtrl) return popCtrl;
   popCtrl = bindDialog({
@@ -123,168 +134,21 @@ function syncRibbonPopover(pop, anchor) {
 /**
  * Display name for the header ribbon (delegates to the pure `ribbonDisplayName` helper).
  */
+/**
+ * @param {SubscriptionAccount} c
+ * @returns {string}
+ */
 function displayName(c) {
   return ribbonDisplayName(c, accountsLast || []);
 }
 
-/** Picks the account in `cs` carrying the freshest measure for `(scope, win)`. */
-function windowAccount(cs, win, scope = null) {
-  const want = scope == null ? null : normalizeScope(scope);
-  let best = null;
-  for (const c of cs) for (const q of c.quotas || []) {
-    if (q.window !== win) continue;
-    if (want !== null && normalizeScope(q.scope) !== want) continue;
-    if (prevails(q, best && best.quota)) best = { compte: c, quota: q };
-  }
-  return best;
-}
-
-/** Builds the display model of one provider from its accounts, quota history and 7-day usage. */
-function buildProviderModel(cs, hist, usage, manualOnlyIds, nowMs) {
-  const { qs, montrees: shown, groupes: groups, fraiche: fresh } = shownWindows(cs, nowMs);
-  if (!qs.length) return null;
-  const prov = cs[0].provider;
-  const name = displayName(cs[0]);
-  const { ageS, perimee: stale, cause, causeDetail, quotaUnreadable, degrade, lastObserved } = blockState(cs, nowMs);
-  // Partition into primary long window, optional primary 5 h short rail, and secondary
-  // pools. The primary long window always drives the headline percentage, 6 px bar, tile
-  // tint, and detail popover global status; the 5 h rail alerts independently at >= 85%
-  // without tinting the long window; secondary pools never tint the tile.
-  const explicitPrimaryScope = cs.map((c) => c && c.primary_scope)
-    .find((s) => s != null && String(s).trim() !== '') ?? null;
-  const partition = partitionProviderQuotas(groups, explicitPrimaryScope);
-  const orderedGroups = partition.primaryGroup
-    ? [partition.primaryGroup, ...partition.secondaryPools]
-    : groups;
-  const longWindow = partition.longWindow || longestQuota(shown) || shown[0];
-  const longPct = quotaPercent(longWindow);
-  const longState = levelTier(longWindow, degrade, nowMs);
-  const longResetShort = longWindow ? compactDue(longWindow.resets_at, nowMs) : null;
-  const longWindowTag = longWindow ? tagLabel(longWindow.window) : '';
-
-  const shortWin = partition.shortWindow;
-  const shortPct = shortWin ? quotaPercent(shortWin) : null;
-  const shortState = shortWin ? levelTier(shortWin, degrade, nowMs) : null;
-  const shortResetShort = shortWin ? compactDue(shortWin.resets_at, nowMs) : null;
-  const shortTension = isShortWindowTension(shortWin, degrade);
-
-  const state = longState;
-  const longest = longWindow;
-  const longestPct = longPct;
-  const longestState = longState;
-  const longestResetShort = longResetShort;
-
-  const trendScope = partition.primaryScope || mainScope(cs, nowMs);
-  const win = shortWindow(cs, nowMs, trendScope);
-  const ctend = win && windowAccount(cs, win, trendScope);
-  const seriesEntry = windowSerie(ctend && ctend.compte, hist, win, nowMs, REQUEST_HIST_MIN, trendScope);
-  const deltas = degrade ? [] : [
-    [windowBurn(seriesEntry, nowMs, 30), '30 min'],
-    [windowBurn(seriesEntry, nowMs, 60), '1 h'],
-    [windowBurn(seriesEntry, nowMs, SINCE_HIST_MIN), '24 h'],
-  ].filter(([d]) => d != null);
-
-  const tokens = usage && usage.get(prov);
-  const tokens7d = weeklyTokenTotal(tokens);
-  // The 7-day curve reads the credit burned on the longest window; a daily request-counted
-  // quota draws today's progression against its daily limit instead.
-  const accountIds = cs.map((c) => c.id);
-  // That of a limit longer than a week goes from the start of its period, once the forecasts
-  // are read.
-  const longestAccount = longest && cs.find((c) => (c.quotas || []).includes(longest));
-  const longestEntry = longestAccount && forecastOf(forecastLast, longestAccount.id, longest.scope, longest.window);
-  const monthly = longestEntry ? longestEntry.starts_at != null : !!longest && MONTH_WINDOWS.has(longest.window);
-  const isDailyRequests = !!(longest && isRequestQuota(longest) && (longest.window === 'day' || longest.window === 'jour'));
-  const curved = !isDailyRequests && longest && longest.unit !== 'amount';
-  const period = curved && monthly ? periodBurn(longestEntry, longest, nowMs) : null;
-  const credit = !curved ? null
-    : monthly ? period && period.points : weekCreditBurn(accountIds, hist, longest.window, nowMs);
-  // The detail sheet of a multi-scope subscription draws one curve per scope, each on its
-  // own scale; the banner keeps the single merged curve (the most loaded bucket).
-  const creditScopes = credit && !monthly && orderedGroups.length > 1
-    ? scopeCreditCurves(orderedGroups.map((g) => g.scope ?? ''), accountIds, hist, longest.window, nowMs)
-    : null;
-  const dayRequests = isDailyRequests && !degrade
-    ? dailyRequestSeries(accountIds, hist, nowMs, longest.limit || undefined)
-    : null;
-  // Where each scope is heading before its reset (the server's forecast).
-  const forecasts = degrade ? [] : scopeForecasts(orderedGroups, cs, nowMs);
-  const billingTier = providerBillingTier(cs);
-  const backup = isBackupProvider(cs);
-  const manualOnly = isManualOnlyProvider(cs, manualOnlyIds);
-  const suspended = isSuspendedProvider(cs);
-  const plan = cs.map((c) => c.plan).find(Boolean) || null;
-  const fullLabel = cs.map((c) => c.label || c.provider_label || c.provider).join(' + ');
-
-  return {
-    provider: prov,
-    name,
-    plan,
-    fullLabel,
-    billingTier,
-    backup,
-    manualOnly,
-    suspended,
-    tokens7d,
-    cs,
-    qs,
-    shown,
-    groups: orderedGroups,
-    primaryGroup: partition.primaryGroup,
-    secondaryPools: partition.secondaryPools,
-    secondaryCount: partition.secondaryPools.length,
-    fresh,
-    binding: longWindow,
-    bindingPct: longPct,
-    longWindow,
-    longPct,
-    longState,
-    longResetShort,
-    longWindowTag,
-    shortWindow: shortWin,
-    shortPct,
-    shortState,
-    shortResetShort,
-    shortTension,
-    longest,
-    longestPct,
-    longestState,
-    longestResetShort,
-    state,
-    ageS,
-    stale,
-    cause,
-    causeDetail,
-    quotaUnreadable,
-    degrade,
-    lastObserved,
-    credit,
-    creditScopes,
-    dayRequests,
-    period,
-    forecasts,
-    deltas,
-  };
-}
-
-/** The forecast of each scope, on its most pressing window: `[{ scope, text, sub }]`. */
-function scopeForecasts(groups, cs, nowMs) {
-  const out = [];
-  for (const g of groups) {
-    let worst = null;
-    for (const q of g.quotas) {
-      const account = cs.find((c) => (c.quotas || []).includes(q));
-      const entry = account && forecastOf(forecastLast, account.id, q.scope, q.window);
-      const seen = { q, forecast: entry && entry.forecast, startsAt: entry && entry.starts_at, pct: Number(q.utilization) };
-      if (!worst || byPressure(seen, worst) < 0) worst = seen;
-    }
-    const said = worst && forecastSentence(worst.forecast, worst.q.resets_at, nowMs, worst.startsAt);
-    if (said) out.push({ scope: g.scope, ...said });
-  }
-  return out;
-}
-
-/** Keeps the strip wrap's overflow marks (fade edges, scroll buttons) in step with its real scroll position. */
+/**
+ * Keeps the strip wrap's overflow marks (fade edges, scroll buttons) in step with its real scroll position.
+ * @param {HTMLElement} wrap
+ * @param {HTMLElement} track
+ * @param {HTMLButtonElement} btnL
+ * @param {HTMLButtonElement} btnR
+ */
 function syncRibbonOverflow(wrap, track, btnL, btnR) {
   const s = ribbonOverflowState(track);
   wrap.dataset.overflowLeft = String(s.canScrollLeft);
@@ -292,7 +156,10 @@ function syncRibbonOverflow(wrap, track, btnL, btnR) {
   btnL.disabled = !s.canScrollLeft; btnR.disabled = !s.canScrollRight;
 }
 
-/** @param {any[]} ordered */
+/**
+ * @param {PopoverEntry[]} ordered
+ * @returns {Map<string | number, string>}
+ */
 function buildAccountNameMap(ordered) {
   // Keyed by provider, and by account id when known, so several accounts of one provider
   // keep their own ribbon names; a later same-provider entry never overwrites the first.
@@ -305,40 +172,37 @@ function buildAccountNameMap(ordered) {
   return names;
 }
 
-function renderRibbon(el, ordered, nowMs) {
-  el.classList.add('pl-host');
-  el.classList.toggle('is-folded', folded);
-  const prevScroll = el.querySelector('.pl-track')?.scrollLeft; clear(el);
-  if (!ordered.length) {
-    syncRibbonPopover(null, null);
-    el.hidden = true;
-    return;
-  }
-
-  const track = h('div', { class: 'pl-track', role: 'region', 'aria-label': tp('forfaits.ribbon_aria') });
-  let activeAnchor = null;
-  let activeItem = null;
-  let separatedBackup = false;
-  let separatedManual = false;
-  // Tier and group marks cover every active (non-suspended) account, measured or not; suspended stay outside, last.
-  const inGroup = (i) => !i.suspended;
-  const hasPrimary = ordered.some((i) => inGroup(i) && !i.backup && !i.manualOnly);
-  const hasNonManual = ordered.some((i) => inGroup(i) && !i.manualOnly);
-  const primaryTiers = new Set(
-    ordered.filter((i) => inGroup(i) && !i.backup && !i.manualOnly).map((i) => i.billingTier || 'paid'),
-  );
+/**
+ * The tier and group marks of the strip: the primary tiers present and the providers of each
+ * tier. Every active (non-suspended) account counts, measured or not; suspended ones stay
+ * outside, last. Backup and manual-only accounts are never in a tier.
+ * @param {PopoverEntry[]} ordered
+ */
+function ribbonGroups(ordered) {
+  const isPrimary = (/** @type {PopoverEntry} */ i) => !i.suspended && !i.backup && !i.manualOnly;
+  /** @type {Map<string, PopoverEntry[]>} */
   const tierItemsMap = new Map();
   for (const item of ordered) {
-    if (inGroup(item) && !item.backup && !item.manualOnly) {
-      const t = item.billingTier || 'paid';
-      const arr = tierItemsMap.get(t) || [];
-      arr.push(item);
-      tierItemsMap.set(t, arr);
-    }
+    if (!isPrimary(item)) continue;
+    const t = item.billingTier || 'paid';
+    tierItemsMap.set(t, [...(tierItemsMap.get(t) || []), item]);
   }
-  const showTierTags = primaryTiers.size > 1;
-  let currentTier = null;
-  const toggleGroup = (tier) => (ev) => {
+  return {
+    showTierTags: tierItemsMap.size > 1,
+    tierItemsMap,
+    hasPrimary: ordered.some(isPrimary),
+    hasNonManual: ordered.some((i) => !i.suspended && !i.manualOnly),
+  };
+}
+
+/**
+ * The click handler of a tier head: folds or unfolds the tier's providers.
+ * @param {string} tier
+ * @param {Map<string, PopoverEntry[]>} tierItemsMap
+ * @returns {(ev: Event) => void}
+ */
+function tierToggle(tier, tierItemsMap) {
+  return (ev) => {
     ev.stopPropagation();
     if (foldedGroups.has(tier)) foldedGroups.delete(tier);
     else foldedGroups.add(tier);
@@ -350,9 +214,27 @@ function renderRibbon(el, ordered, nowMs) {
     lastRibbonSnap = null;
     drawRibbon();
   };
+}
 
+/**
+ * Appends the cards of the strip, with the tier heads and the backup and manual-only
+ * separators, and returns the card of the open provider with its entry.
+ * @param {HTMLElement} track
+ * @param {PopoverEntry[]} ordered
+ * @param {number} nowMs
+ * @param {ReturnType<typeof ribbonGroups>} groups
+ * @returns {{anchor: HTMLElement|null, item: PopoverEntry|null}}
+ */
+function appendRibbonCards(track, ordered, nowMs, groups) {
+  const { showTierTags, tierItemsMap, hasPrimary, hasNonManual } = groups;
+  let activeAnchor = null;
+  let activeItem = null;
+  let separatedBackup = false;
+  let separatedManual = false;
+  let currentTier = null;
   for (const item of ordered) {
-    const isPrimaryTierItem = inGroup(item) && !item.backup && !item.manualOnly;
+    const inGroup = !item.suspended;
+    const isPrimaryTierItem = inGroup && !item.backup && !item.manualOnly;
     if (showTierTags && isPrimaryTierItem) {
       const tier = item.billingTier || 'paid';
       if (tier !== currentTier) {
@@ -365,24 +247,24 @@ function renderRibbon(el, ordered, nowMs) {
           summary: ribbonGroupSummary(tItems, nowMs),
           collapsed: foldedGroups.has(tier),
           folded,
-          onToggle: toggleGroup(tier),
+          onToggle: tierToggle(tier, tierItemsMap),
         }));
       }
       if (foldedGroups.has(tier)) continue;
     }
-    if (inGroup(item) && !item.manualOnly && item.backup && hasPrimary && !separatedBackup) {
+    if (inGroup && !item.manualOnly && item.backup && hasPrimary && !separatedBackup) {
       separatedBackup = true;
       track.appendChild(h('div', { class: 'pl-sep', 'aria-hidden': 'true' }));
       track.appendChild(h('span', { class: 'pl-group-tag', text: tp('forfaits.backup_tag') }));
     }
-    if (inGroup(item) && item.manualOnly && hasNonManual && !separatedManual) {
+    if (inGroup && item.manualOnly && hasNonManual && !separatedManual) {
       separatedManual = true;
       track.appendChild(h('div', { class: 'pl-sep', 'aria-hidden': 'true' }));
       track.appendChild(h('span', { class: 'pl-group-tag', text: tp('forfaits.manual_tag') }));
     }
     const key = entryKey(item);
     const expanded = openProvider === key;
-    const onToggle = (ev) => {
+    const onToggle = (/** @type {Event} */ ev) => {
       ev.stopPropagation();
       openProvider = openProvider === key ? null : key;
       levelsOpen = false;
@@ -397,12 +279,22 @@ function renderRibbon(el, ordered, nowMs) {
     }
     track.appendChild(node);
   }
+  return { anchor: activeAnchor, item: activeItem };
+}
 
+/**
+ * The bar above the strip: the strip between its scroll buttons, the levels button and the
+ * fold button.
+ * @param {HTMLElement} track
+ * @returns {{bar: HTMLElement, levelsBtn: HTMLElement|null}}
+ */
+function ribbonBar(track) {
   // Discreet scroll buttons around the strip: at 1440px the cards overflow, these (and the fade marks) keep the tail reachable.
+  /** @param {'left'|'right'} dir */
   const scrollBtn = (dir) => h('button', {
     class: `pl-scroll-btn ${dir}`, type: 'button', 'data-dir': dir,
     'aria-label': tp(dir === 'left' ? 'forfaits.scroll_left_aria' : 'forfaits.scroll_right_aria'),
-    onclick: (ev) => { ev.stopPropagation(); track.scrollBy({ left: track.clientWidth * .8 * (dir === 'left' ? -1 : 1), behavior: 'smooth' }); },
+    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); track.scrollBy({ left: track.clientWidth * .8 * (dir === 'left' ? -1 : 1), behavior: 'smooth' }); },
   }, chevronSvg(false));
   const btnL = scrollBtn('left'); const btnR = scrollBtn('right');
   const wrap = h('div', { class: 'pl-track-wrap' }, btnL, track, btnR);
@@ -412,7 +304,7 @@ function renderRibbon(el, ordered, nowMs) {
   const foldBtn = h('button', {
     class: 'pl-fold-btn', type: 'button', 'aria-expanded': folded ? 'false' : 'true',
     'aria-label': foldLabel, title: foldLabel,
-    onclick: (ev) => { ev.stopPropagation(); folded = !folded; writePlansFolded(globalThis.localStorage, folded); if (lastDraw) lastDraw(); },
+    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); folded = !folded; writePlansFolded(globalThis.localStorage, folded); if (lastDraw) lastDraw(); },
   }, chevronSvg(!folded));
 
   // The "Intelligence levels" summary button (hidden without the arbitration view — nothing invented).
@@ -421,21 +313,46 @@ function renderRibbon(el, ordered, nowMs) {
     class: 'pl-levels-btn', type: 'button', 'aria-haspopup': 'dialog',
     'aria-expanded': levelsOpen ? 'true' : 'false',
     'aria-label': tp('forfaits.levels_btn_aria'), title: tp('forfaits.levels_btn_aria'),
-    onclick: (ev) => { ev.stopPropagation(); openProvider = null; levelsOpen = !levelsOpen; if (levelsOpen) { levelsKind = 'none'; readLevelsPanel(); } if (lastDraw) lastDraw(); },
+    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); openProvider = null; levelsOpen = !levelsOpen; if (levelsOpen) { levelsKind = 'none'; readLevelsPanel(); } if (lastDraw) lastDraw(); },
   }, tp('forfaits.levels_btn')) : null;
 
-  el.appendChild(h('div', { class: 'pl-bar' }, wrap, levelsBtn, foldBtn));
+  return { bar: h('div', { class: 'pl-bar' }, wrap, levelsBtn, foldBtn), levelsBtn };
+}
 
+/**
+ * Draws the ribbon of the providers into its host: the bar, the strip, and the open detail
+ * sheet or the levels panel.
+ * @param {HTMLElement} el
+ * @param {PopoverEntry[]} ordered
+ * @param {number} nowMs
+ */
+function renderRibbon(el, ordered, nowMs) {
+  el.classList.add('pl-host');
+  el.classList.toggle('is-folded', folded);
+  const prevScroll = el.querySelector('.pl-track')?.scrollLeft; clear(el);
+  if (!ordered.length) {
+    syncRibbonPopover(null, null);
+    el.hidden = true;
+    return;
+  }
+
+  const track = h('div', { class: 'pl-track', role: 'region', 'aria-label': tp('forfaits.ribbon_aria') });
+  const active = appendRibbonCards(track, ordered, nowMs, ribbonGroups(ordered));
+  const { bar, levelsBtn } = ribbonBar(track);
+  el.appendChild(bar);
+
+  /** @type {HTMLElement|null} */
   let popNode = null;
+  /** @type {HTMLElement|null} */
   let popAnchor = null;
-  if (activeItem) {
-    popNode = renderDetailPopover(activeItem, nowMs, () => {
+  if (active.item) {
+    popNode = renderDetailPopover(active.item, nowMs, () => {
       openProvider = null;
       if (lastDraw) lastDraw();
     });
-    popAnchor = activeAnchor;
+    popAnchor = active.anchor;
     el.appendChild(popNode);
-    requestAnimationFrame(() => positionPopover(popNode, el, activeAnchor));
+    requestAnimationFrame(() => positionPopover(popNode, el, active.anchor));
   } else if (levelsOpen && levelsBtn) {
     const kindRead = panelKind === levelsKind; // a view of another kind is never shown here
     popNode = renderLevelsPanel(kindRead ? panelLast : null, buildAccountNameMap(ordered), () => {
@@ -450,6 +367,7 @@ function renderRibbon(el, ordered, nowMs) {
   if (prevScroll != null) track.scrollLeft = prevScroll; el.hidden = false;
 }
 
+/** Wires the window-level listeners once. */
 function wireInteractions() {
   if (wired) return;
   wired = true;
@@ -468,7 +386,9 @@ function wireInteractions() {
   });
 }
 
-/** Reads the levels panel of its kind; a failed read keeps the last view of that kind, a late one is dropped. */
+/**
+ * Reads the levels panel of its kind; a failed read keeps the last view of that kind, a late one is dropped.
+ */
 async function readLevelsPanel() {
   const kind = levelsKind;
   const seq = ++panelSeq;
@@ -483,9 +403,13 @@ async function readLevelsPanel() {
   if (levelsOpen && lastDraw) lastDraw();
 }
 
-/** The switch chose a kind: its loading state shows at once, then its answer. @param {import('./levels-panel-pure.js').ProjectKind} kind */
+/**
+ * The switch chose a kind: its loading state shows at once, then its answer.
+ * @param {import('./levels-panel-pure.js').ProjectKind} kind
+ */
 function pickLevelsKind(kind) { levelsKind = kind; if (lastDraw) lastDraw(); readLevelsPanel(); }
 
+/** Reads the quotas, the activity and the model selection, then draws the ribbon. */
 async function refresh() {
   if (levelsOpen) readLevelsPanel();
   if (openProvider) readPopoverDetails();
@@ -514,11 +438,11 @@ async function readPopoverDetails() {
 /** Draws the ribbon from the last reads. */
 function drawRibbon() {
   const usage = tokensByProvider(actLast, SLICES_WEEK);
+  /** @type {Set<number>} */
   const manualOnlyIds = new Set(
     ((selLast && selLast.tool_accounts) || [])
       .filter((a) => a && a.manual_only === true)
-      .filter((a) => a.id != null)
-      .map((a) => a.id),
+      .flatMap((a) => (a.id != null ? [a.id] : [])),
   );
   const el = $('#forfaits');
   if (!el) return;
@@ -541,9 +465,13 @@ function drawRibbon() {
   // the sober entry of a connected account nothing measures. A provider whose rows all come
   // from refusals (`out_of_credit`, #910) has no meter: it never gets a gauge nor a window,
   // only the sober entry, with its next try while a backoff runs.
-  const models = [...providers.values()].map((cs) => {
+  /** @type {PopoverEntry[]} */
+  const models = [...providers.values()].flatMap((cs) => {
     const item = (providerHasMeter(cs)
-        ? buildProviderModel(cs, histLast, usage, manualOnlyIds, nowMs)
+        ? buildProviderModel(cs, {
+          hist: histLast, usage, manualOnlyIds, nowMs, forecast: forecastLast,
+          name: displayName(cs[0]), dueShort: compactDue, windowTag: tagLabel,
+        })
         : null)
       || bareLocalEntry(cs, displayName(cs[0]), manualOnlyIds)
       || bareSuspendedEntry(cs, displayName(cs[0]))
@@ -555,10 +483,11 @@ function drawRibbon() {
       if (live.usage7d) entry.usage7d = live.usage7d;
       if (live.retry) entry.retry = live.retry;
       UI_ENTRY_KEYS.set(item, cs[0].id == null ? cs[0].provider : `${cs[0].provider}:${cs[0].id}`);
+      return [item];
     }
-    return item;
-  }).filter(Boolean);
-  const ordered = orderProvidersByImportance(models);
+    return [];
+  });
+  const ordered = /** @type {PopoverEntry[]} */ (orderProvidersByImportance(models));
   // A provider left without a sheet (nothing measures it anymore, or it is struck through
   // without a window) closes the open one: there would be nothing to show.
   if (openProvider && !ordered.some((m) => entryKey(m) === openProvider)) openProvider = null;
@@ -582,6 +511,7 @@ export function refreshPlans() {
  * Started by app.js on unlock (`showApp`): reads the device's persisted fold preference,
  * wires dismiss handlers, performs the first read, then refreshes every minute while visible.
  */
+/** Starts the ribbon: reads the fold state, wires the listeners, then polls. */
 export function startPlans() {
   folded = readPlansFolded(globalThis.localStorage);
   foldedGroups = readFoldedGroups(globalThis.localStorage);

@@ -13,6 +13,15 @@ import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pur
 import { localAccountStatus } from './subscription-models-pure.js';
 import { canonicalAccountName, filterOrphanAccounts, isLocalAccount } from './account-quota-pure.js';
 import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from './subscription-availability-pure.js';
+/** @typedef {import('./account-quota-pure.js').SubscriptionAccount} SubscriptionAccount */
+/** @typedef {import('./account-quota-pure.js').RibbonEntry} RibbonEntry */
+/** @typedef {import('./account-quota-pure.js').UsageBucket} UsageBucket */
+/** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
+/**
+ * The part of the Web Storage API these readers use (a `localStorage`-like object).
+ * @typedef {{getItem: (key: string) => string|null, setItem: (key: string, value: string) => void}} KeyValueStore
+ */
+
 import {
   DEFAULT_DAILY_REQUEST_LIMIT,
   normalizeScope,
@@ -26,16 +35,23 @@ import {
 export const PLANS_FOLDED_KEY = 'odea.plans.folded';
 export const PLANS_GROUP_FOLDED_KEY = 'odea.plans.groups.folded';
 export const BILLING_TIER_ORDER = Object.freeze(['local', 'free', 'paid']);
-const BILLING_TIER_GROUP = { local: 0, free: 1, paid: 2 };
+/** @type {Record<string, string>} */
 const BILLING_TIER_KEY = {
   local: 'forfaits.tier_local',
   free: 'forfaits.tier_free',
   paid: 'forfaits.tier_paid',
 };
+/** @type {Record<string, string>} */
 const LOCAL_STATE_TIER = { ready: 'open', cold: 'warm', busy: 'warn', offline: 'stale' };
+/** @type {Record<string, number>} */
 const LOCAL_STATE_RANK = { ready: 0, cold: 1, busy: 2, offline: 3 };
 
-/** Display name for the header ribbon. */
+/**
+ * Display name for the header ribbon.
+ * @param {SubscriptionAccount} c
+ * @param {SubscriptionAccount[]} [all]
+ * @returns {string}
+ */
 export function ribbonDisplayName(c, all = []) {
   return canonicalAccountName(c, all);
 }
@@ -44,6 +60,10 @@ export function ribbonDisplayName(c, all = []) {
  * Reads the persisted collapsed state of the header quota ribbon from storage.
  * The ribbon starts folded: only a saved '0' (unfolded) gives false. Nothing saved, or
  * unreadable or missing storage, gives true.
+ */
+/**
+ * @param {KeyValueStore|null|undefined} storage
+ * @returns {boolean}
  */
 export function readPlansFolded(storage) {
   if (!storage || typeof storage.getItem !== 'function') return true;
@@ -58,6 +78,11 @@ export function readPlansFolded(storage) {
  * Persists the collapsed state of the header quota ribbon on the current device.
  * Returns true if written, false if storage is unavailable or refuses writes.
  */
+/**
+ * @param {KeyValueStore|null|undefined} storage
+ * @param {boolean} folded
+ * @returns {boolean}
+ */
 export function writePlansFolded(storage, folded) {
   if (!storage || typeof storage.setItem !== 'function') return false;
   try {
@@ -71,6 +96,10 @@ export function writePlansFolded(storage, folded) {
 /**
  * Reads the persisted set of horizontally collapsed ribbon tier groups (`'local'`, `'free'`,
  * `'paid'`) from storage. Returns an empty Set on missing or invalid storage.
+ */
+/**
+ * @param {KeyValueStore|null|undefined} storage
+ * @returns {Set<string>}
  */
 export function readFoldedGroups(storage) {
   const out = new Set();
@@ -89,6 +118,11 @@ export function readFoldedGroups(storage) {
 }
 
 /** Persists the horizontally collapsed ribbon tier groups (`Set` or array). */
+/**
+ * @param {KeyValueStore|null|undefined} storage
+ * @param {Iterable<string>|null|undefined} groups
+ * @returns {boolean}
+ */
 export function writeFoldedGroups(storage, groups) {
   if (!storage || typeof storage.setItem !== 'function') return false;
   try {
@@ -104,6 +138,10 @@ export function writeFoldedGroups(storage, groups) {
 }
 
 /** Formats a token volume compactly for ribbon tiles and subscription cards (e.g. `308 M`). */
+/**
+ * @param {number|string|null|undefined} n
+ * @returns {string}
+ */
 export function compactTokens(n) {
   const v = Number(n);
   if (!Number.isFinite(v) || v <= 0) return '0';
@@ -118,6 +156,11 @@ export function compactTokens(n) {
  * (`↻ dans 12 min` / `↻ in 12 min`), or null when absent or already elapsed. `duree` carries
  * the bare duration, for callers phrasing the backoff themselves (#910).
  */
+/**
+ * @param {string|null|undefined} retryAt
+ * @param {number} [nowMs]
+ * @returns {{active: boolean, remainingMs: number, minutes: number, duree: string, label: string}|null}
+ */
 export function retryCountdown(retryAt, nowMs = Date.now()) {
   const target = parseIsoTime(retryAt);
   if (target == null || target <= nowMs) return null;
@@ -128,6 +171,7 @@ export function retryCountdown(retryAt, nowMs = Date.now()) {
     : `${mins} min`;
   // A pause of hours (a usage limit) says when the account comes back; beyond a day
   // the hour alone would mislead, so the duration stays.
+  /** @param {number} n @returns {string} */
   const pad = (n) => String(n).padStart(2, '0');
   const at = new Date(target);
   const timeStr = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
@@ -140,6 +184,11 @@ export function retryCountdown(retryAt, nowMs = Date.now()) {
   };
 }
 
+/**
+ * @param {SubscriptionAccount[]} accounts
+ * @param {'usage_24h'|'usage_7d'} field
+ * @returns {UsageBucket|null}
+ */
 function sumUsageObj(accounts, field) {
   let found = false;
   let tokens = 0;
@@ -149,6 +198,7 @@ function sumUsageObj(accounts, field) {
   let cacheWrite = 0;
   let requests = 0;
   let sessions = 0;
+  /** @type {number[]|null} */
   let daily = null;
   for (const c of accounts) {
     const u = c && c[field];
@@ -185,10 +235,17 @@ function sumUsageObj(accounts, field) {
  * Extracts live 24h/7d usage telemetry and any active backoff cooldown from one account or
  * a provider's account list. Gracefully returns null fields when backend telemetry is absent.
  */
+/**
+ * @param {SubscriptionAccount|SubscriptionAccount[]|null|undefined} csOrAccount
+ * @param {number} [nowMs]
+ * @returns {{usage24h: UsageBucket|null, usage7d: UsageBucket|null, retry: ({active: boolean, remainingMs: number, minutes: number, duree: string, label: string, attempt: number, reason: string|null})|null}}
+ */
 export function accountLiveUsage(csOrAccount, nowMs = Date.now()) {
+  /** @type {SubscriptionAccount[]} */
   const list = Array.isArray(csOrAccount) ? csOrAccount : (csOrAccount ? [csOrAccount] : []);
   const usage24h = sumUsageObj(list, 'usage_24h');
   const usage7d = sumUsageObj(list, 'usage_7d');
+  /** @type {ReturnType<typeof accountLiveUsage>['retry']} */
   let retry = null;
   for (const c of list) {
     if (!c || !c.retry_at) continue;
@@ -207,7 +264,12 @@ export function accountLiveUsage(csOrAccount, nowMs = Date.now()) {
  * their reason, plus the measured fill statistics that drive the bar tone. Secondary pools
  * never inflate the group summary.
  */
+/**
+ * @param {RibbonEntry[]|null|undefined} items
+ * @param {number} [nowMs]
+ */
 export function ribbonGroupSummary(items, nowMs = Date.now()) {
+  /** @type {RibbonEntry[]} */
   const list = Array.isArray(items) ? items : [];
   let measuredCount = 0;
   let pctSum = 0;
@@ -218,6 +280,7 @@ export function ribbonGroupSummary(items, nowMs = Date.now()) {
   let requests24h = 0;
   let total = 0;
   let availableCount = 0;
+  /** @type {Array.<{name: string, reason: string|null}>} */
   const excluded = [];
   for (const item of list) {
     if (!item) continue;
@@ -251,6 +314,8 @@ export function ribbonGroupSummary(items, nowMs = Date.now()) {
     if (clamped >= 100 || item.longState === 'blocked') saturatedCount += 1;
   }
   const avgPct = measuredCount > 0 ? Math.round(pctSum / measuredCount) : null;
+  // Read only once a measure exists (the branches below), so the zero is never compared.
+  const avg = avgPct ?? 0;
   let tier = 'open';
   if (measuredCount === 0) {
     if (availableCount > 0 || tokens24h > 0 || requests24h > 0) tier = 'open';
@@ -258,9 +323,9 @@ export function ribbonGroupSummary(items, nowMs = Date.now()) {
     else tier = 'stale';
   } else if (saturatedCount === measuredCount) {
     tier = unmeasuredActiveCount > 0 ? 'warn' : 'blocked';
-  } else if (avgPct >= 85 || saturatedCount > 0) {
+  } else if (avg >= 85 || saturatedCount > 0) {
     tier = 'warn';
-  } else if (avgPct >= 70) {
+  } else if (avg >= 70) {
     tier = 'warm';
   }
   return {
@@ -278,6 +343,10 @@ export function ribbonGroupSummary(items, nowMs = Date.now()) {
 }
 
 /** Total tokens consumed over the 7-day series of a provider (0 when untracked). */
+/**
+ * @param {number[]|null|undefined} tokens
+ * @returns {number}
+ */
 export function weeklyTokenTotal(tokens) {
   if (!Array.isArray(tokens) || !tokens.length) return 0;
   let sum = 0;
@@ -287,6 +356,10 @@ export function weeklyTokenTotal(tokens) {
   return sum;
 }
 
+/**
+ * @param {SubscriptionAccount|null|undefined} c
+ * @returns {string}
+ */
 function accountBillingTier(c) {
   if (!c) return 'paid';
   const tier = String(c.billing_tier || '').trim().toLowerCase();
@@ -300,6 +373,10 @@ function accountBillingTier(c) {
  * Billing tier of a provider's accounts (`'local'`, `'free'`, or `'paid'`), matching
  * Odea's automatic choice hierarchy (`Local -> Free -> Paid`).
  */
+/**
+ * @param {SubscriptionAccount[]|null|undefined} cs
+ * @returns {string}
+ */
 export function providerBillingTier(cs) {
   if (!Array.isArray(cs) || !cs.length) return 'paid';
   const tiers = cs.map(accountBillingTier);
@@ -309,18 +386,31 @@ export function providerBillingTier(cs) {
 }
 
 /** Localized header-ribbon group tag for a billing tier (`Local`, `Gratuit`/`Free`, `Payant`/`Paid`). */
+/**
+ * @param {string|null|undefined} tier
+ * @returns {string}
+ */
 export function ribbonTierLabel(tier) {
   const key = BILLING_TIER_KEY[String(tier || '').trim().toLowerCase()] || BILLING_TIER_KEY.paid;
   return tp(key);
 }
 
 /** Whether a provider's accounts are explicitly flagged as backup (`backup: true`). */
+/**
+ * @param {SubscriptionAccount[]|null|undefined} cs
+ * @returns {boolean}
+ */
 export function isBackupProvider(cs) {
   if (!Array.isArray(cs) || !cs.length) return false;
   return cs.some((c) => c && c.backup === true);
 }
 
 /** Whether a provider's accounts are marked manual-only by the owner. */
+/**
+ * @param {SubscriptionAccount[]|null|undefined} cs
+ * @param {Set<number|string>|null} [manualOnlyIds]
+ * @returns {boolean}
+ */
 export function isManualOnlyProvider(cs, manualOnlyIds = null) {
   if (!Array.isArray(cs) || !cs.length) return false;
   const ids = cs.map((c) => c && c.id).filter((id) => id != null);
@@ -332,6 +422,10 @@ export function isManualOnlyProvider(cs, manualOnlyIds = null) {
 }
 
 /** Whether a provider is suspended by the owner. */
+/**
+ * @param {SubscriptionAccount[]|null|undefined} cs
+ * @returns {boolean}
+ */
 export function isSuspendedProvider(cs) {
   if (!Array.isArray(cs) || !cs.length) return false;
   return cs.some((c) => c && c.suspended === true);
@@ -343,6 +437,10 @@ export const ribbonAccounts = filterOrphanAccounts;
 /**
  * Whether an account belongs in the header ribbon: it has quota windows to show, its
  * provider is suspended, or a machine declares it.
+ */
+/**
+ * @param {SubscriptionAccount|null|undefined} c
+ * @returns {boolean}
  */
 export function ribbonKeepsAccount(c) {
   if (!c) return false;
@@ -357,11 +455,20 @@ export function ribbonKeepsAccount(c) {
  * (`ready` -> `open`, `cold` -> `warm`, `busy` -> `warn`, `offline` -> `stale`) and slot
  * occupancy (`X/Y`), placed in the `Local` billing tier rather than `unmeasured`.
  */
+/**
+ * @param {SubscriptionAccount[]|null|undefined} cs
+ * @param {string} name
+ * @param {Set<number|string>|null} [manualOnlyIds]
+ * @returns {RibbonEntry|null}
+ */
 export function bareLocalEntry(cs, name, manualOnlyIds = null) {
   if (!Array.isArray(cs) || !cs.length || isSuspendedProvider(cs)) return null;
   if (cs.some((c) => c && (c.quotas || []).length > 0)) return null;
   if (providerBillingTier(cs) !== 'local') return null;
-  const statuses = cs.map((c) => localAccountStatus(c)).filter(Boolean);
+  const statuses = cs.flatMap((c) => {
+    const status = localAccountStatus(c);
+    return status ? [status] : [];
+  });
   if (!statuses.length) return null;
   const primary = statuses.reduce((best, s) =>
     ((LOCAL_STATE_RANK[s.state] ?? 9) < (LOCAL_STATE_RANK[best.state] ?? 9) ? s : best));
@@ -394,8 +501,13 @@ export function bareLocalEntry(cs, name, manualOnlyIds = null) {
 }
 
 /** The bare ribbon entry of a suspended provider with no quota window to show. */
+/**
+ * @param {SubscriptionAccount[]|null|undefined} cs
+ * @param {string} name
+ * @returns {RibbonEntry|null}
+ */
 export function bareSuspendedEntry(cs, name) {
-  if (!isSuspendedProvider(cs)) return null;
+  if (!Array.isArray(cs) || !cs.length || !isSuspendedProvider(cs)) return null;
   return { provider: cs[0].provider, name, suspended: true, bare: true, tokens7d: 0, cs };
 }
 
@@ -403,6 +515,12 @@ export function bareSuspendedEntry(cs, name) {
  * The bare ribbon entry of a provider no window measures: no quota rows at all, or rows
  * that all come from refusals (`source = out_of_credit`, #910) — a provider without a meter
  * never gets a gauge nor a window, only the sober entry with its backoff when one runs.
+ */
+/**
+ * @param {SubscriptionAccount[]|null|undefined} cs
+ * @param {string} name
+ * @param {Set<number|string>|null} [manualOnlyIds]
+ * @returns {RibbonEntry|null}
  */
 export function bareUnmeasuredEntry(cs, name, manualOnlyIds) {
   if (!Array.isArray(cs) || !cs.length || isSuspendedProvider(cs)) return null;
@@ -419,166 +537,4 @@ export function bareUnmeasuredEntry(cs, name, manualOnlyIds) {
     tokens7d: 0,
     cs,
   };
-}
-
-/**
- * Heading and aria label for a daily request progression curve: the percentage is the
- * main figure, with the raw request count kept as a discreet detail.
- */
-export function dayCurveHeading(series) {
-  if (!series || !Array.isArray(series.points) || !series.points.length || !(series.limit > 0)) return null;
-  const last = series.points[series.points.length - 1];
-  const pct = Math.round(Math.max(0, Math.min(100, (last.used / series.limit) * 100)) * 10) / 10;
-  const pctText = formatPercent(pct, 1);
-  const count = `${formatInteger(last.used)} / ${formatInteger(series.limit)}`;
-  return {
-    title: tp('forfaits.activity_today'),
-    right: `${pctText} · ${count}`,
-    pct,
-    pctText,
-    count,
-    aria: tp('forfaits.day_curve_aria', {
-      pct: pctText,
-      used: formatInteger(last.used),
-      limit: formatInteger(series.limit),
-    }),
-  };
-}
-
-/**
- * Today's used requests for a daily request-counted quota, from the quota history: the
- * readings of the UTC day in progress, oldest to newest, simultaneous ones merged by
- * keeping the highest use. Matches both `jour` (legacy) and `day` window names.
- */
-export function dailyRequestSeries(accountIds, hist, nowMs, limit = DEFAULT_DAILY_REQUEST_LIMIT) {
-  if (!hist || nowMs == null || !(limit > 0)) return null;
-  const ids = new Set(accountIds || []);
-  const day = new Date(nowMs);
-  const start = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
-  const byTime = new Map();
-  for (const m of hist.measurements || []) {
-    if (!ids.has(m.tool_account_id) || (m.window !== 'jour' && m.window !== 'day')) continue;
-    const req = quotaRequestCount(m, limit);
-    if (!req) continue;
-    const t = parseIsoTime(m.measured_at);
-    if (t == null || t < start || t > nowMs) continue;
-    const prev = byTime.get(t);
-    if (prev == null || req.used > prev) byTime.set(t, req.used);
-  }
-  if (!byTime.size) return null;
-  const points = [...byTime.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([t, used]) => ({ t, used }));
-  return { points, limit, start };
-}
-
-/**
- * Picks the longest quota window of a provider for the collapsed ribbon (week or cycle,
- * never 5 h when a longer window exists). When multiple scopes share the longest window,
- * picks the most loaded scope (highest utilization first, tie-broken by earliest reset).
- */
-export function longestQuota(shown) {
-  if (!Array.isArray(shown) || !shown.length) return null;
-  const pctQuotas = shown.filter((q) => q && q.unit !== 'amount');
-  const pool = pctQuotas.length ? pctQuotas : shown;
-  const maxRank = Math.max(...pool.map((q) => windowLengthRank(q.window)));
-  const longest = pool.filter((q) => windowLengthRank(q.window) === maxRank);
-  return longest.reduce((best, q) => {
-    if (!best) return q;
-    const bu = quotaOrderValue(best);
-    const qu = quotaOrderValue(q);
-    if (qu !== bu) return qu > bu ? q : best;
-    const bt = parseIsoTime(best.resets_at) ?? Infinity;
-    const qt = parseIsoTime(q.resets_at) ?? Infinity;
-    return qt < bt ? q : best;
-  }, null);
-}
-
-/**
- * Partitions a provider's scope-grouped quotas into `primaryScope`, `primaryGroup`,
- * `longWindow`, `shortWindow`, and `secondaryPools`.
- */
-export function partitionProviderQuotas(groups, primaryScope = null) {
-  if (!Array.isArray(groups) || !groups.length) {
-    return {
-      primaryScope: '',
-      primaryGroup: null,
-      longWindow: null,
-      shortWindow: null,
-      secondaryPools: [],
-    };
-  }
-  const normalized = groups
-    .filter((g) => g && Array.isArray(g.quotas) && g.quotas.length > 0)
-    .map((g) => ({ scope: normalizeScope(g.scope), quotas: g.quotas }));
-  if (!normalized.length) {
-    return {
-      primaryScope: '',
-      primaryGroup: null,
-      longWindow: null,
-      shortWindow: null,
-      secondaryPools: [],
-    };
-  }
-  const ordered = [...normalized].sort((a, b) => {
-    const r = scopeRank(a.scope) - scopeRank(b.scope);
-    return r !== 0 ? r : a.scope.localeCompare(b.scope);
-  });
-
-  let primaryGroup = null;
-  if (primaryScope != null) {
-    const wanted = normalizeScope(primaryScope);
-    primaryGroup = ordered.find((g) => g.scope === wanted) || null;
-  }
-  if (!primaryGroup) {
-    primaryGroup = ordered[0];
-  }
-
-  const primaryQuotas = primaryGroup.quotas;
-  const longWin = longestQuota(primaryQuotas) || primaryQuotas[0] || null;
-  const fiveHour = primaryQuotas.find((q) => q && String(q.window || '').trim().toLowerCase() === '5h') || null;
-  const shortWin = fiveHour && longWin && fiveHour !== longWin
-    && String(longWin.window || '').trim().toLowerCase() !== '5h'
-    ? fiveHour
-    : null;
-  const secondaryPools = ordered.filter((g) => g !== primaryGroup);
-
-  return {
-    primaryScope: primaryGroup.scope,
-    primaryGroup,
-    longWindow: longWin,
-    shortWindow: shortWin,
-    secondaryPools,
-  };
-}
-
-function importanceGroup(entry) {
-  if (entry && entry.suspended) return 5;
-  if (entry && entry.manualOnly) return 4;
-  if (entry && entry.backup) return 3;
-  const tier = String((entry && entry.billingTier) || 'paid').trim().toLowerCase();
-  return Object.hasOwn(BILLING_TIER_GROUP, tier) ? BILLING_TIER_GROUP[tier] : BILLING_TIER_GROUP.paid;
-}
-
-/**
- * Orders providers by importance (`Local -> Free -> Paid`, then backup, manual-only,
- * suspended; within each group measured first, then highest 7-day tokens, then utilization,
- * then alphabetical). Returns a new sorted array without mutating `entries`.
- */
-export function orderProvidersByImportance(entries) {
-  return [...(entries || [])].sort((a, b) => {
-    const ga = importanceGroup(a);
-    const gb = importanceGroup(b);
-    if (ga !== gb) return ga - gb;
-    const ua = a.unmeasured ? 1 : 0;
-    const ub = b.unmeasured ? 1 : 0;
-    if (ua !== ub) return ua - ub;
-    const ta = Number(a.tokens7d || 0);
-    const tb = Number(b.tokens7d || 0);
-    if (ta !== tb) return tb - ta;
-    const pa = Number(a.bindingPct ?? -1);
-    const pb = Number(b.bindingPct ?? -1);
-    if (pa !== pb) return pb - pa;
-    return String(a.name || a.provider || '').localeCompare(String(b.name || b.provider || ''));
-  });
 }

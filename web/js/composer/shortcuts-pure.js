@@ -17,12 +17,12 @@
  * @typedef {object} ShortcutRow
  * @property {string} type
  * @property {string|number} [id]
- * @property {string} libelle
- * @property {string} [contenu]
+ * @property {string} label
+ * @property {string} [content]
  *
  * @typedef {object} PresetBus
- * @property {(f: (items: ShortcutPreset[]) => void) => (() => void)} abonner
- * @property {(items: ShortcutPreset[]) => void} emettre
+ * @property {(f: (items: ShortcutPreset[]) => void) => (() => void)} subscribe
+ * @property {(items: ShortcutPreset[]) => void} emit
  *
  * @typedef {object} ShortcutMessageAuthor
  * @property {string} [agent_type]
@@ -40,8 +40,8 @@
  * @typedef {object} LocalMessage
  * @property {string} id
  * @property {boolean} _local
- * @property {string} _etatLocal
- * @property {string|number} thread_id
+ * @property {string} _localState
+ * @property {string|number|undefined} thread_id
  * @property {string} kind
  * @property {string} content
  * @property {ShortcutMessageAuthor} author
@@ -52,9 +52,9 @@
  * @property {number} id
  *
  * @typedef {object} PollClassification
- * @property {PollPageMessage[]} aAjouter
- * @property {PollPageMessage[]} aMettreAJour
- * @property {number} apres
+ * @property {PollPageMessage[]} toAdd
+ * @property {PollPageMessage[]} toUpdate
+ * @property {number} after
  */
 
 export const PROGRESS_CHECK = 'Où ça en est ?';
@@ -62,7 +62,7 @@ export const PROGRESS_CHECK = 'Où ça en est ?';
 /** Where a preset has its button. Without a known setting: the thread. */
 export const PLACES = ['thread', 'for_you', 'both'];
 /** @param {ShortcutPreset|null|undefined} p @returns {string} */
-export function placeOf(p) { return p && PLACES.includes(p.place) ? p.place : 'thread'; }
+export function placeOf(p) { return p && p.place && PLACES.includes(p.place) ? p.place : 'thread'; }
 
 /**
  * The presets that have a button at this place (`'thread'` or `'for_you'`), in the order
@@ -78,7 +78,7 @@ export function placePresets(presets, ou) {
     const label = String(p.title == null ? '' : p.title).trim();
     const content = String(p.content == null ? '' : p.content);
     if (!label || !content.trim()) continue;
-    buttons.push({ type: 'preset', id: p.id, libelle: label, contenu: content });
+    buttons.push({ type: 'preset', id: p.id, label, content });
   }
   return buttons;
 }
@@ -86,13 +86,13 @@ export function placePresets(presets, ou) {
 /**
  * The shortcuts of the thread, in display order: the presets set on the thread or both
  * (`placePresets`), then "+". A user with no presets sees zero shortcuts until they create
- * their own. A sending shortcut carries `contenu`, what leaves.
+ * their own. A sending shortcut carries `content`, what leaves.
  * @param {unknown} presets
  * @returns {ShortcutRow[]}
  */
 export function shortcutRow(presets) {
   const row = [...placePresets(presets, 'thread')];
-  row.push({ type: 'plus', libelle: '+' });
+  row.push({ type: 'plus', label: '+' });
   return row;
 }
 
@@ -102,7 +102,7 @@ export function shortcutRow(presets) {
  * @returns {string}
  */
 export function rowSignature(row) {
-  return JSON.stringify(row.map((r) => [r.type, r.id == null ? null : r.id, r.libelle, r.contenu || '']));
+  return JSON.stringify(row.map((r) => [r.type, r.id == null ? null : r.id, r.label, r.content || '']));
 }
 
 /** A shortcut leaves without touching the writing area: the draft stays.
@@ -126,8 +126,8 @@ export function presetBus() {
   /** @type {Set<(items: ShortcutPreset[]) => void>} */
   const subscribers = new Set();
   return {
-    abonner(f) { subscribers.add(f); return () => { subscribers.delete(f); }; },
-    emettre(items) {
+    subscribe(f) { subscribers.add(f); return () => { subscribers.delete(f); }; },
+    emit(items) {
       for (const f of [...subscribers]) { try { f(items); } catch (e) { /* one subscriber does not block the others */ } }
     },
   };
@@ -152,7 +152,7 @@ export function createLocalMessage({
   return {
     id: String(localKeyName || 'local-0'),
     _local: true,
-    _etatLocal: 'envoi',
+    _localState: 'envoi',
     thread_id: threadId,
     kind: 'message',
     content: String(content || ''),
@@ -164,21 +164,21 @@ export function createLocalMessage({
 
 /**
  * Plans the integration without duplicates of a page `pageItems` coming from the `suivreFil`
- * poll against messages already displayed in the DOM (`idsDejaAffiches`). Returns `{
- * aAjouter, aMettreAJour, apres }`:
+ * poll against messages already displayed in the DOM (`shownIds`). Returns `{
+ * toAdd, toUpdate, after }`:
  *  - a message already on screen (e.g. reconciled local-first just after the `POST`) goes
- *    into `aMettreAJour` and is **never** added twice nor counted as news;
- *  - a real new message goes into `aAjouter`;
- *  - `apres` advances to the highest server `id` received in the page. Pure.
- * @param {{pageItems?: PollPageMessage[], apres?: number, idsDejaAffiches?: Set<number>|number[]}} [input]
+ *    into `toUpdate` and is **never** added twice nor counted as news;
+ *  - a real new message goes into `toAdd`;
+ *  - `after` advances to the highest server `id` received in the page. Pure.
+ * @param {{pageItems?: PollPageMessage[], after?: number, shownIds?: Set<number>|number[]}} [input]
  * @returns {PollClassification}
  */
 export function classifyPollMessages({
   pageItems = [],
-  apres: after = 0,
-  idsDejaAffiches: alreadyShownIds = new Set(),
+  after = 0,
+  shownIds = new Set(),
 } = {}) {
-  const knownList = alreadyShownIds instanceof Set ? alreadyShownIds : new Set(alreadyShownIds || []);
+  const knownList = shownIds instanceof Set ? shownIds : new Set(shownIds || []);
   const toAdd = [];
   const toUpdate = [];
   let cursor = Number(after || 0);
@@ -192,5 +192,5 @@ export function classifyPollMessages({
       knownList.add(m.id);
     }
   }
-  return { aAjouter: toAdd, aMettreAJour: toUpdate, apres: cursor };
+  return { toAdd, toUpdate, after: cursor };
 }

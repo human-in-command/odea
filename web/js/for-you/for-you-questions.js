@@ -275,7 +275,7 @@ let trackedPresets = false;
 function followPresets() {
   if (trackedPresets) return;
   trackedPresets = true;
-  presetsBus.abonner((items) => {
+  presetsBus.subscribe((items) => {
     for (const el of document.querySelectorAll('.pt-presets')) /** @type {HTMLElement & { dessiner: (items: unknown) => void }} */ (el).dessiner(items);
   });
 }
@@ -323,7 +323,7 @@ function ptThread(f, narrow) {
       clear(status).appendChild(h('div', { class: 'ok-line', text: tp('pt.sent') }));
       ta.value = '';
       keepThread(f.thread_id, '');
-      warning.maj();
+      warning.refresh();
       box.hidden = true;
     }
     send.disabled = false;
@@ -344,12 +344,12 @@ function ptThread(f, narrow) {
   buttons.dessiner = (items) => {
     clear(buttons);
     for (const it of placePresets(items, 'for_you')) {
-      const b = h('button', { class: 'btn small pt-preset', type: 'button', text: it.libelle,
-        title: it.libelle });
+      const b = h('button', { class: 'btn small pt-preset', type: 'button', text: it.label,
+        title: it.label });
       b.addEventListener('click', async (ev) => {
         ev.stopPropagation();
         b.disabled = true;
-        if (await ptPost(f.thread_id, it.contenu, status, null, forSel.value)) {
+        if (await ptPost(f.thread_id, it.content, status, null, forSel.value)) {
           clear(status).appendChild(h('div', { class: 'ok-line',
             text: tp('pt.preset_sent') }));
         }
@@ -420,7 +420,7 @@ function ptThread(f, narrow) {
   // The management panel (presets-ui.js, shared with the thread).
   const management = presetsPanel();
   const panelG = management.panel;
-  function openManagement() { closePmenu(); management.ouvrir(); }
+  function openManagement() { closePmenu(); management.open(); }
   const latest = (f.excerpts || [])[0];
   // The whole card opens the thread. A text selection does not navigate, copy-paste stays
   // possible: it is measured at click, and at mousedown before it, since a click completing
