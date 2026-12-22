@@ -157,8 +157,8 @@ export function periodBurn(entry, quota, nowMs) {
   const points = new Array(n).fill(0);
 
   const read = [[start, 0], ...(entry.readings || []).map(([s, p]) => [s * 1000, p])];
-  const measured = Date.parse(quota && quota.measured_at), level = Number(quota && quota.utilization);
-  if (measured > read[read.length - 1][0] && quota.utilization != null && Number.isFinite(level)) read.push([measured, level]);
+  const measured = Date.parse(quota && quota.measured_at), level = Number(quota?.utilization ?? NaN);
+  if (measured > read[read.length - 1][0] && Number.isFinite(level)) read.push([measured, level]);
 
   // The stretches without any measure, those at both ends of the period included.
   const gaps = (entry.gaps || []).map(([a, b]) => [a * 1000, b * 1000])
