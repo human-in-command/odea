@@ -30,6 +30,7 @@
  * @property {number|string|null} fil
  * @property {boolean} [stream]
  * @property {string[]} [families]
+ * @property {number[]} [only]
  */
 
 /**
@@ -254,7 +255,12 @@ export function mergeScopes(first, second) {
   const named = [a, b].filter((s) => s.fil !== null);
   const families = named.length && named.every((s) => s.families)
     ? [...new Set(named.flatMap((s) => s.families || []))] : null;
-  return { ...(families ? { families } : {}), fils: a.fils || b.fils, pourtoi: a.pourtoi || b.pourtoi,
+  // Likewise for the sessions named: a side that may change "For You" or the open thread
+  // without naming any concerns every view.
+  const acting = [a, b].filter((s) => s.pourtoi || s.fil !== null);
+  const only = acting.length && acting.every((s) => s.only)
+    ? [...new Set(acting.flatMap((s) => s.only || []))] : null;
+  return { ...(families ? { families } : {}), ...(only ? { only } : {}), fils: a.fils || b.fils, pourtoi: a.pourtoi || b.pourtoi,
     sessions: a.sessions || b.sessions, reseau: a.reseau || b.reseau, fil: thread,
     // `stream`: the signal comes from the `ui/events` stream only (no action of the user in it)
     ...(a.stream && b.stream ? { stream: true } : {}) };

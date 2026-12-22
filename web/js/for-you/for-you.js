@@ -18,6 +18,7 @@ import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, doSession
 import { appEl, current, getCurrentUser } from '../shell/state.js';
 import { welcomeName } from '../threads/newcomer-guide-pure.js';
 import { createRereadGate } from '../core/change-pure.js';
+import { applyForYouValues, concerns, forYouSessionIds } from '../core/session-values-pure.js';
 import { tracked } from '../threads/thread-cards.js';
 import { contextAlerts } from '../sessions/sessions-pure.js';
 import { rememberRefs } from '../messages/messages.js';
@@ -39,7 +40,7 @@ import { newcomerGuide } from '../threads/newcomer-guide.js';
 import { PROGRESS_CHECK, ptQuestion, ptThreadsReplies } from './for-you-questions.js';
 import { afterStack, drawStack } from './for-you-stack.js';
 import {
-  ptAlertsContext, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
+  ptAlertsContext, updateForYouGauges, ptAssemblages, ptCompactions, ptDisconnections, ptHandoff,
   ptPermissions, sessionsSilent,
 } from './for-you-ops.js';
 import {
@@ -306,7 +307,23 @@ function redrawThreads(force) {
 }
 
 const forYouGate = createRereadGate({ run: () => refreshForYou('geste') });
-afterAction('pourtoi', (scope) => forYouGate.request(scope));
+afterAction('pourtoi', (/** @type {import('../core/change-pure.js').ChangeScope} */ scope) => {
+  if (concerns(scope, forYouSessionIds(ptData))) forYouGate.request(scope);
+});
+
+/** Sessions beyond the threshold that no card holds: one read each, not one per tick. */
+const askedSessions = new Set();
+
+addEventListener('odea:values', (ev) => {
+  if (appEl.hidden || !ptData) return;
+  const { reread, changed } = applyForYouValues(ptData, /** @type {CustomEvent} */ (ev).detail, askedSessions);
+  if (changed) {
+    updateForYouGauges(ptData);
+    // The next read compares with what is drawn now.
+    if (ptState.sigRendered !== null) ptState.sigRendered.haut = ptParts().haut;
+  }
+  if (reread) forYouGate.request({ fils: false, pourtoi: true, sessions: false, reseau: false, fil: null, stream: true });
+});
 
 /**
  * Drafts of questions that are gone (answered elsewhere, closed by the author, expired) do

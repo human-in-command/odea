@@ -51,3 +51,19 @@ func TestInstallationMCPReadsNamesOnlyWhenAuditable(t *testing.T) {
 		t.Fatal("a tool without declaration carries no mcp field")
 	}
 }
+
+func TestInstallationMCPSaysWhenAFileCannotBeRead(t *testing.T) {
+	dir := t.TempDir()
+	good, bad := filepath.Join(dir, "good.json"), filepath.Join(dir, "bad.json")
+	for path, doc := range map[string]string{good: `{"mcpServers":{"a":{}}}`, bad: `{"mcpServers":{"b":"FAKE-SECRET`} {
+		if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []contract.GlobalMCPFile{{Path: good, KeyPath: []string{"mcpServers"}}, {Path: bad, KeyPath: []string{"mcpServers"}}}
+	got := installationMCP(mcpFakeTool{scope: apiv3.GlobalMCPAuditable, files: files})
+	b, _ := json.Marshal(got.Normalized())
+	if !got.Normalized().GlobalUnreadable || strings.Contains(string(b), "FAKE-SECRET") {
+		t.Fatalf("declaration = %s", b)
+	}
+}

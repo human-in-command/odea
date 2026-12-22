@@ -1624,6 +1624,7 @@ export interface Apiv3InstallationMCP {
   project_mode: Apiv3ProjectMCPMode;
   global_scope: Apiv3GlobalMCPScope;
   detected_global_mcps?: string[];
+  global_unreadable?: boolean;
 }
 
 /** Go: odea/shared/apiv3.InstallationVerifyResponse */
@@ -1755,8 +1756,36 @@ export type Apiv3LaunchConsentRequestState = 'failed' | 'pending';
 /** Go: odea/shared/apiv3.LaunchConsentState */
 export type Apiv3LaunchConsentState = 'given' | 'required';
 
+/** Go: odea/shared/apiv3.LaunchMissing */
+export interface Apiv3LaunchMissing {
+  code: Apiv3LaunchMissingReason;
+  why?: string;
+}
+
+/** Go: odea/shared/apiv3.LaunchMissingReason */
+export type Apiv3LaunchMissingReason = 'isolation_unsupported' | 'model_not_offered' | 'no_accepted_tool' | 'no_agent' | 'offline' | 'project_absent' | 'project_not_approved' | 'project_tools_excluded' | 'refused' | 'tool_consent_required' | 'tool_not_offered';
+
 /** Go: odea/shared/apiv3.LaunchModelSource */
 export type Apiv3LaunchModelSource = 'arbitration' | 'odea' | 'requested' | 'tool';
+
+/** Go: odea/shared/apiv3.LaunchOffer */
+export interface Apiv3LaunchOffer {
+  machine: string;
+  load?: Apiv3MachineLoad;
+  sessions_at_work?: number;
+  tools: string[] | null;
+  project: Apiv3LaunchProjectState;
+  missing: Apiv3LaunchMissing[] | null;
+}
+
+/** Go: odea/shared/apiv3.LaunchOffersResponse */
+export interface Apiv3LaunchOffersResponse {
+  offers: Apiv3LaunchOffer[] | null;
+  own_machine_only: boolean;
+}
+
+/** Go: odea/shared/apiv3.LaunchProjectState */
+export type Apiv3LaunchProjectState = 'absent' | 'approved' | 'not_approved' | 'unknown';
 
 /** Go: odea/shared/apiv3.LaunchResult */
 export interface Apiv3LaunchResult {
@@ -2046,6 +2075,16 @@ export interface Apiv3MemoryJoinableThread {
   subject: string;
   matches: number;
   join: string;
+}
+
+/** Go: odea/shared/apiv3.MemoryRecallBlock */
+export type Apiv3MemoryRecallBlock = 'continuation' | 'header' | 'messages' | 'pinned_documents' | 'project_decisions' | 'thread_decisions';
+
+/** Go: odea/shared/apiv3.MemoryRecallResponse */
+export interface Apiv3MemoryRecallResponse {
+  thread_id: number;
+  text: string;
+  cut: Apiv3MemoryRecallBlock[] | null;
 }
 
 /** Go: odea/shared/apiv3.MemoryResultKind */
@@ -6083,6 +6122,7 @@ export interface DomainLiveEvents {
   'permission.requested': DomainLivePermissionRequested;
   'permission.decided': DomainLivePermissionDecided;
   'permission.closed': DomainLivePermissionClosed;
+  'permission.wait_changed': DomainLivePermissionWaitChanged;
   'reconnect.requested': DomainLiveReconnectRequested;
   'reconnect.updated': DomainLiveReconnectUpdated;
   'reconnect.code': DomainLiveReconnectCode;
@@ -6235,6 +6275,11 @@ export interface DomainLivePermissionRequested {
   session_id: number;
 }
 
+/** Go: odea/server/internal/domain.LivePermissionWaitChanged */
+export interface DomainLivePermissionWaitChanged {
+  session_id: number;
+}
+
 /** Go: odea/server/internal/domain.LiveReactionChanged */
 export interface DomainLiveReactionChanged {
   emoji: string;
@@ -6338,6 +6383,7 @@ export interface DomainLiveSecretEntrusted {
 /** Go: odea/server/internal/domain.LiveSessionActivity */
 export interface DomainLiveSessionActivity {
   machine_id?: number;
+  sessions?: DomainLiveSessionValue[];
 }
 
 /** Go: odea/server/internal/domain.LiveSessionEndWarned */
@@ -6364,12 +6410,20 @@ export interface DomainLiveSessionJoined {
 /** Go: odea/server/internal/domain.LiveSessionMetrics */
 export interface DomainLiveSessionMetrics {
   machine_id?: number;
+  sessions?: DomainLiveSessionValue[];
 }
 
 /** Go: odea/server/internal/domain.LiveSessionPresence */
 export interface DomainLiveSessionPresence {
   deliverer?: string | null;
   session_id?: number;
+}
+
+/** Go: odea/server/internal/domain.LiveSessionValue */
+export interface DomainLiveSessionValue {
+  compaction_requested: number | null;
+  metrics: Apiv3SessionMetricsView;
+  session_id: number;
 }
 
 /** Go: odea/server/internal/domain.LiveThreadClosedCold */
@@ -10398,6 +10452,7 @@ export interface Routes {
   'GET /api/v3/services/published': ServicesPayload;
   'GET /api/v3/sessions': SessionListSessionsResponseJSON;
   'GET /api/v3/sessions/me': Apiv3Session;
+  'GET /api/v3/sessions/spawn/offers': Apiv3LaunchOffersResponse;
   'GET /api/v3/sessions/{session_id}': Apiv3Session;
   'GET /api/v3/sessions/{session_id}/capabilities': Apiv3SessionCapabilitiesResponse;
   'GET /api/v3/sessions/{session_id}/served-welcome': Apiv3SessionServedWelcomeResponse;
@@ -10420,6 +10475,7 @@ export interface Routes {
   'GET /api/v3/threads/{thread_id}/gateways': Apiv3GatewayListResponse;
   'GET /api/v3/threads/{thread_id}/messages': MessagingMessagesPageResponse;
   'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}': ContentProposalDetailResponse;
+  'GET /api/v3/threads/{thread_id}/recall': Apiv3MemoryRecallResponse;
   'GET /api/v3/threads/{thread_id}/requests': Apiv3ThreadRequestsResponse;
   'GET /api/v3/threads/{thread_id}/secrets/{secret_id}': ContentClaimSecretResponse;
   'GET /api/v3/threads/{thread_id}/sheets': ThreadSheetsPayload;

@@ -143,7 +143,7 @@ func (s *Service) arbitrateForTool(ctx context.Context, ownerUserID int64, rank 
 }
 
 func (s *Service) recordArbitration(ctx context.Context, ownerUserID int64, rank int, selected *domain.ArbitrationChoice, reason string, zdrRequired bool, kind string) {
-	if selected != nil && ownerUserID > 0 {
+	if selected != nil && ownerUserID > 0 && !isOfferContext(ctx) {
 		auditKind := strings.TrimSpace(kind)
 		if auditKind == "" {
 			auditKind = "spawn"

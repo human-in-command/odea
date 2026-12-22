@@ -98,6 +98,8 @@ type Service struct {
 
 	reconnectCodeMu sync.Mutex
 	reconnectCodes  map[string]string
+
+	deferred deferredList
 }
 
 // SetContentService attaches an optional contentapp.Service so LaunchSession can

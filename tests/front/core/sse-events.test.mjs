@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { createSseClient, parseChangeScope, DEFAULT_SSE_URL } = await import(
+const { createSseClient, parseChangeScope, pushedValues, DEFAULT_SSE_URL } = await import(
   new URL('../../../web/js/core/sse-pure.js', import.meta.url));
 
 function makeFakeEventSource() {
@@ -102,6 +102,49 @@ test('parseChangeScope names what an event changes in a thread', () => {
   assert.equal(families('session.expired'), undefined);
   assert.equal(families('session.activity'), undefined);
   assert.equal(families('something.new'), undefined);
+});
+
+test('a heartbeat with values touches neither For You, the thread list nor the open thread', () => {
+  for (const type of ['session.activity', 'session.metrics']) {
+    for (const sessions of [[{ session_id: 1 }], []]) {
+      const frame = JSON.stringify({ type, payload: { sessions } });
+      assert.deepEqual(parseChangeScope(frame),
+        { fils: false, pourtoi: false, sessions: true, reseau: true, fil: null }, type);
+      assert.deepEqual(pushedValues(frame), sessions);
+    }
+    // An older server sends no values: still broad.
+    const old = JSON.stringify({ type, payload: { machine_id: 1 } });
+    assert.equal(pushedValues(old), null);
+    assert.equal(parseChangeScope(old).pourtoi, true, type);
+    assert.equal(parseChangeScope(old).fil, '*', type);
+  }
+  assert.equal(pushedValues(JSON.stringify({ type: 'session.presence', payload: { sessions: [] } })), null);
+  assert.equal(pushedValues('not-json'), null);
+});
+
+test('a presence change names its session; a card change still rereads', () => {
+  const scope = (type, payload) => parseChangeScope(JSON.stringify({ type, payload }));
+  for (const type of ['session.presence', 'delivery.claimed']) {
+    assert.deepEqual(scope(type, { session_id: 4 }).only, [4], type);
+  }
+  assert.equal(scope('session.presence', {}).only, undefined);
+  for (const type of ['permission.wait_changed', 'handoff.requested', 'something.new']) {
+    assert.equal(scope(type, { session_id: 4 }).pourtoi, true, type);
+    assert.equal(scope(type, { session_id: 4 }).only, undefined, type);
+  }
+});
+
+test('createSseClient hands a heartbeat\'s values over', () => {
+  const es = makeFakeEventSource();
+  const values = [];
+  const client = createSseClient({
+    createEventSource: () => es, dispatchValues: (v) => values.push(v),
+  });
+  client.start();
+  for (const sessions of [[{ session_id: 1 }], []]) {
+    es.emit('odea.change', { data: JSON.stringify({ type: 'session.metrics', payload: { sessions } }) });
+  }
+  assert.deepEqual(values, [[{ session_id: 1 }]]);
 });
 
 test('createSseClient enables SSE mode on open and dispatches odea:change on events', () => {

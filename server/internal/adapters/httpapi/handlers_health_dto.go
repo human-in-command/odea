@@ -464,6 +464,7 @@ func (rt *Router) registerOrchestrationRoutes() {
 		PublishSessionTeamUIEventAsync: rt.publishSessionTeamUIEventAsync,
 		PublishedPublicKey:             rt.publishedPublicKey,
 		ServedVersionForMachine:        rt.servedVersionForMachine,
+		LaunchMachineFacts:             rt.machinesHandler.LaunchMachineFacts,
 	})
 }
 

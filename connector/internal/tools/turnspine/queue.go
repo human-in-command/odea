@@ -15,6 +15,10 @@ import (
 	"odea/connector/internal/deliveries"
 )
 
+// RefusalWait: the pause before a held wake-up is tried again, for a tool
+// that holds its messages outside the shared queue.
+func RefusalWait(failures int) time.Duration { return backoff(failures, 0, false) }
+
 // Entry: one queued message.
 type Entry struct {
 	ID     string

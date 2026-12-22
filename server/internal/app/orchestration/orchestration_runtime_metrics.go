@@ -57,10 +57,7 @@ func (s *Service) PutConnectorSessionMetrics(
 		)
 	}
 	now := s.clock.Now().UTC()
-	autoCfg, _ := s.stores.ConnectorTelemetry.GetUserAutoSuccessorConfig(ctx, actor.UserID)
-	if autoCfg.Threshold <= 0 {
-		autoCfg.Threshold = domain.DefaultAutoSuccessorThreshold
-	}
+	autoCfg := s.autoSuccessorConfig(ctx, actor.UserID)
 	// Phase 1: one read for the whole batch, then per-item ownership checks.
 	guards, err := s.loadConnectorGuards(ctx, sessionIDsOf(items, func(it ConnectorSessionMetricInput) int64 { return it.SessionID }))
 	if err != nil {
@@ -87,7 +84,10 @@ func (s *Service) PutConnectorSessionMetrics(
 		acks[i] = s.processConnectorMetricWorkItem(ctx, actor, w, autoCfg, observed[w.it.SessionID], now)
 	}
 	if len(acks) > 0 {
-		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionMetrics{MachineID: actor.MachineID})
+		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionMetrics{
+			MachineID: actor.MachineID,
+			Sessions:  s.liveSessionValues(ctx, acks, now),
+		})
 	}
 	return acks, nil
 }
@@ -305,6 +305,21 @@ func (s *Service) processConnectorMetricWorkItem(ctx context.Context, actor doma
 	}
 }
 
+// autoSuccessorConfig reads the automatic successor settings. When they cannot
+// be read, no handoff is decided for this push: the next one reads them again.
+func (s *Service) autoSuccessorConfig(ctx context.Context, userID int64) domain.UserAutoSuccessorConfig {
+	cfg, err := s.stores.ConnectorTelemetry.GetUserAutoSuccessorConfig(ctx, userID)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		s.deferredLogger().Warn("auto successor settings unread, no handoff decided",
+			slog.Int64("user_id", userID), slog.String("error", err.Error()))
+		return domain.UserAutoSuccessorConfig{}
+	}
+	if cfg.Threshold <= 0 {
+		cfg.Threshold = domain.DefaultAutoSuccessorThreshold
+	}
+	return cfg
+}
+
 func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Actor, it ConnectorSessionMetricInput, nature, mState string, autoCfg domain.UserAutoSuccessorConfig, now time.Time) bool {
 	effectiveThreshold := domain.AutoHandoffEffectiveThreshold(autoCfg.Threshold, it.ContextMax)
 	if !autoCfg.Enabled || effectiveThreshold <= 0 ||
@@ -331,7 +346,7 @@ func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Acto
 		s.recordAutoHandoffRefusal(ctx, it.SessionID, now)
 		return false
 	}
-	_, hErr := s.RequestHandoff(ctx, actor, it.SessionID, RequestHandoffInput{
+	handoff, hErr := s.RequestHandoff(ctx, actor, it.SessionID, RequestHandoffInput{
 		Reason:           fmt.Sprintf("Automatic handoff: context reached %d tokens (threshold %d).", ctxUsed, thresh),
 		TriggerKind:      "auto",
 		TriggerContext:   &ctxUsed,
@@ -343,6 +358,7 @@ func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Acto
 			_ = s.ephemeral.SetKV(ctx, cooldownKey, []byte(now.Format(time.RFC3339)), time.Hour)
 		}
 		s.recordAutoHandoffGlobalTrigger(ctx, now)
+		s.publishUIEvent(ctx, actor.UserID, domain.LiveHandoffRequested{HandoffID: handoff.ID, SessionID: it.SessionID})
 		return true
 	}
 	s.logAutoHandoffFailure(sess, ctxUsed, thresh, it.ContextMax, hErr)

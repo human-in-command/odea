@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 func intPtr(v int) *int    { return &v }
@@ -91,7 +93,7 @@ func TestBuildSessionMetricsViewPercentAndFlags(t *testing.T) {
 		Reason:     strPtr("transcript unreadable"),
 		MeasuredAt: &freshAt,
 	})
-	fail, ok := failRaw.(sessionMetricsFailed)
+	fail, ok := failRaw.(apiv3.SessionMetricsFailed)
 	if !ok {
 		t.Fatalf("expected failed metrics view, got %T", failRaw)
 	}

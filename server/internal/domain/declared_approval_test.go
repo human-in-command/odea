@@ -1,6 +1,10 @@
 package domain
 
-import "testing"
+import (
+	"testing"
+
+	"odea/shared/apiv3"
+)
 
 // A project the connector declares with to_approve is refused by the server
 // until the owner confirms that project: a trusted root covering it is not
@@ -19,12 +23,18 @@ func TestRepositoryToApproveHoldsDeclaredToApproveUnderTrustedRoot(t *testing.T)
 	if got := RepositoryToApprove("claude-code", insts, "app-c", "", trusted); got == nil {
 		t.Fatal("declared to_approve under a trusted root must still require approval")
 	}
+	if got := LaunchProjectStateOf("claude-code", insts, "app-c", "", "", trusted); got != apiv3.LaunchProjectNotApproved {
+		t.Fatalf("offer under a trusted root = %q, want not approved", got)
+	}
 
 	confirmed := append(trusted, InventoryChoice{
 		MachineID: 10, Kind: "repository", Key: "/home/dev/trusted/app-c", State: "confirmed",
 	})
 	if got := RepositoryToApprove("claude-code", insts, "app-c", "", confirmed); got != nil {
 		t.Fatalf("owner-confirmed project must be approved, got %+v", got)
+	}
+	if got := LaunchProjectStateOf("claude-code", insts, "app-c", "", "", confirmed); got != apiv3.LaunchProjectApproved {
+		t.Fatalf("offer of an owner-confirmed project = %q, want approved", got)
 	}
 }
 

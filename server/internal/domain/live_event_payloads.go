@@ -1,6 +1,10 @@
 package domain
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"odea/shared/apiv3"
+)
 
 // The payloads of the live events named in live_events.go. The json names of a
 // payload are declared in alphabetical order, the order they are written in.
@@ -217,9 +221,18 @@ type LiveDeliveryClaimed struct {
 // LiveDeliveryResumed is a machine asked to read its deliveries again.
 type LiveDeliveryResumed struct{}
 
-// LiveSessionActivity is new activity. A team channel gets it empty.
+// LiveSessionValue is what the screens show of one session, pushed with a tick.
+type LiveSessionValue struct {
+	CompactionRequested *int64                   `json:"compaction_requested"`
+	Metrics             apiv3.SessionMetricsView `json:"metrics"`
+	SessionID           int64                    `json:"session_id"`
+}
+
+// LiveSessionActivity is new activity. The owner gets the values of the accepted
+// sessions; a team channel gets an empty list: it never carries values.
 type LiveSessionActivity struct {
-	MachineID int64 `json:"machine_id,omitempty"`
+	MachineID int64              `json:"machine_id,omitempty"`
+	Sessions  []LiveSessionValue `json:"sessions,omitzero"`
 }
 
 // LiveSessionPresence is a change of who a session is or who delivers to it.
@@ -229,7 +242,7 @@ type LiveSessionPresence struct {
 	SessionID int64               `json:"session_id,omitempty"`
 }
 
-// LiveSessionMetrics is new metrics. A team channel gets it empty.
+// LiveSessionMetrics is new metrics, shaped as LiveSessionActivity.
 type LiveSessionMetrics LiveSessionActivity
 
 // LiveSessionJoined is a spawned session attached to its machine.
@@ -258,6 +271,12 @@ type LiveHandoffRequested struct {
 
 // LiveHandoffNoteReminder is a session reminded of its handoff note.
 type LiveHandoffNoteReminder LiveHandoffRequested
+
+// LivePermissionWaitChanged is a permission card of a session created, completed
+// or closed by what its connector observed.
+type LivePermissionWaitChanged struct {
+	SessionID int64 `json:"session_id"`
+}
 
 // LivePermissionRequested is a permission waiting for the human.
 type LivePermissionRequested struct {
