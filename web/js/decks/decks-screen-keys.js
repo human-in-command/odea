@@ -26,7 +26,7 @@ export function createDeckKeys({
       const inInput = ev.target && ev.target.closest && ev.target.closest('input, textarea, select');
       if (!inInput && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
         ev.preventDefault();
-        const cards = (visible().cartes || []);
+        const cards = (visible().cards || []);
         const idx = cards.findIndex((x) => x.id === state.modalBloc);
         const nextIdx = ev.key === 'ArrowRight' ? idx + 1 : idx - 1;
         if (idx >= 0 && nextIdx >= 0 && nextIdx < cards.length) openBlockModal(cards[nextIdx].id);
@@ -59,13 +59,13 @@ export function createDeckKeys({
     if (!g) return false;
     if (ev.key === ' ' && ev.target && ev.target.closest && ev.target.closest('button')) return false;
     ev.preventDefault();
-    if (isNatureReading() && (g.statut || g.plusTard)) return true;
-    if (g.statut && state.entete !== null) return true; // a section title has no status
-    if (g.statut && state.courant !== null) decide(state.courant, g.statut, true);
-    else if (g.plusTard) doLater();
-    else if (g.aller) go(g.aller);
-    else if (g.vue && !isNatureReading()) setView(grid() ? tp('te.sc_list') : tp('te.sc_grid'), true);
-    else if (g.remarque) {
+    if (isNatureReading() && (g.status || g.later)) return true;
+    if (g.status && state.entete !== null) return true; // a section title has no status
+    if (g.status && state.courant !== null) decide(state.courant, g.status, true);
+    else if (g.later) doLater();
+    else if (g.move) go(g.move);
+    else if (g.view && !isNatureReading()) setView(grid() ? tp('te.sc_list') : tp('te.sc_grid'), true);
+    else if (g.remark) {
       // a selected passage in a card is commented
       if (state.mode === 'bureau' && commentCurrentCardSelection()) return true;
       const id = state.entete != null ? state.entete : state.courant;

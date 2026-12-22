@@ -360,13 +360,13 @@ test('a section is a header, named by its title and described by its description
 
 test('groups: a live section splits, an archived one stays in the previous group', () => {
   const g = T.sections(BLOCS);
-  assert.deepEqual(g.map((s) => s.entete && s.entete.id), [null, 10, 30]);
-  assert.deepEqual(g.map((s) => s.blocs.map((b) => b.id)), [[1], [2, 3, 20, 4], [5]]);
-  assert.equal(g[1].titre, 'Contexte');
+  assert.deepEqual(g.map((s) => s.head && s.head.id), [null, 10, 30]);
+  assert.deepEqual(g.map((s) => s.blocks.map((b) => b.id)), [[1], [2, 3, 20, 4], [5]]);
+  assert.equal(g[1].title, 'Contexte');
   // a document to read: its live sections only; a Markdown heading stays text
   const lire = [texte(1, '## Un titre\nCourt', { heading_only: true }), section(10, 'Contexte'), texte(2, 'Un')];
-  assert.deepEqual(T.sections(lire, T.isLiveSection).map((s) => s.entete && s.entete.id), [null, 10]);
-  assert.deepEqual(T.sections(lire).map((s) => s.entete && s.entete.id), [1, 10]);
+  assert.deepEqual(T.sections(lire, T.isLiveSection).map((s) => s.head && s.head.id), [null, 10]);
+  assert.deepEqual(T.sections(lire).map((s) => s.head && s.head.id), [1, 10]);
 });
 
 test('pre-v65 server: nothing to file, Markdown headings form groups as before', () => {
@@ -377,16 +377,16 @@ test('pre-v65 server: nothing to file, Markdown headings form groups as before',
   assert.equal(T.fileable({ choices: [], blocks: ancien }), true);
   // `section` on the blocks, without `choix`: the filing routes are not there yet
   assert.equal(T.fileable({ blocks: [texte(1, 'x')] }), false);
-  assert.deepEqual(T.sections(ancien).map((s) => s.entete && s.entete.id), [1]);
+  assert.deepEqual(T.sections(ancien).map((s) => s.head && s.head.id), [1]);
 });
 
 test('adding a section: content (title, then description) and its bounds', () => {
   assert.deepEqual(T.sectionContent('  Le   titre ', ' Une description\r\nsur deux lignes '), { content: 'Le titre\nUne description\nsur deux lignes' });
   assert.deepEqual(T.sectionContent('Seul', '   '), { content: 'Seul' });
-  assert.match(T.sectionContent('  ', 'x').erreur, /titre/);
-  assert.match(T.sectionContent('x'.repeat(T.SECTION_TITLE_MAX + 1), '').erreur, /200 au plus/);
+  assert.match(T.sectionContent('  ', 'x').error, /titre/);
+  assert.match(T.sectionContent('x'.repeat(T.SECTION_TITLE_MAX + 1), '').error, /200 au plus/);
   assert.equal(T.sectionContent('x'.repeat(T.SECTION_TITLE_MAX), '').content.length, T.SECTION_TITLE_MAX);
-  assert.match(T.sectionContent('x', 'y'.repeat(T.SECTION_DESCRIPTION_MAX + 1)).erreur, /description/);
+  assert.match(T.sectionContent('x', 'y'.repeat(T.SECTION_DESCRIPTION_MAX + 1)).error, /description/);
 });
 
 test('section placement: before the chosen block (skipping archived), at head, or at end', () => {
@@ -408,14 +408,14 @@ test('blocks of a section: up to the next live section, including archived ones'
 test('where to move: a block after any live block, a section with its blocks after another', () => {
   const d = T.targetsList(BLOCS, 3, false);
   assert.deepEqual(d.map((x) => x.after), [0, 1, 10, 2, 4, 30, 5]);
-  assert.deepEqual(d.filter((x) => x.actuelle).map((x) => x.after), [2]);
-  assert.match(d.find((x) => x.after === 10).libelle, /la section « #10 »/);
+  assert.deepEqual(d.filter((x) => x.current).map((x) => x.after), [2]);
+  assert.match(d.find((x) => x.after === 10).label, /la section « #10 »/);
   const s = T.targetsList(BLOCS, 30, true, T.headerTitle);
   assert.deepEqual(s.map((x) => x.after), [0, 10]);
-  assert.deepEqual(s.filter((x) => x.actuelle).map((x) => x.after), [10]);
-  assert.equal(s[1].libelle, 'Après la section « Contexte » et ses blocs');
-  assert.deepEqual(T.targetsList(BLOCS, 10, true).filter((x) => x.actuelle).map((x) => x.after), [0]);
-  assert.deepEqual(T.targetsList(BLOCS, 1, false).filter((x) => x.actuelle).map((x) => x.after), [0]);
+  assert.deepEqual(s.filter((x) => x.current).map((x) => x.after), [10]);
+  assert.equal(s[1].label, 'Après la section « Contexte » et ses blocs');
+  assert.deepEqual(T.targetsList(BLOCS, 10, true).filter((x) => x.current).map((x) => x.after), [0]);
+  assert.deepEqual(T.targetsList(BLOCS, 1, false).filter((x) => x.current).map((x) => x.after), [0]);
 });
 
 test('drop in the contents: a block after target, a section onto a section with its blocks', () => {

@@ -11,12 +11,63 @@ import { GENERIC, SIZE_MAX, readableSize, refusalBeforeSend } from '../attachmen
 import { HEADING, headerTitle, isSection, lines } from './decks-blocks-pure.js';
 import { isDeckLine } from './decks-merge-pure.js';
 
+/** @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock */
+/** @typedef {import('./decks-blocks-pure.js').DeckAttachment} DeckAttachment */
+/** @typedef {import('./decks-merge-pure.js').ThreadMessage} ThreadMessage */
+/** @typedef {import('./decks-merge-pure.js').DeckLineMessage} DeckLineMessage */
+
+/**
+ * The file of an attachment, as the shared renderers read it.
+ * @typedef {{ id: number | string, name?: string, type?: string, size?: number }} DeckFile
+ */
+
+/**
+ * An image of a document, in deck order: its file, its viewer title, its author, its dates and the
+ * block that carries it.
+ * @typedef {DeckFile & { titre: string | null, auteur: unknown, created_at?: string, bloc: number }} DeckImage
+ */
+
+/**
+ * A group of a document to read: its kind (`image`, `fichier`, or null for a lone block) and its blocks.
+ * @typedef {{ kind: string | null, blocks: DeckBlock[] }} ReadingGroup
+ */
+
+/**
+ * A file being deposited: its name, its size and its state in the send (`before`: refused by the
+ * interface before sending).
+ * @typedef {{ name?: string, size?: number, before?: boolean, state?: string }} DepositItem
+ */
+
+/**
+ * The state of a send: the text of the state line, the counts, and whether a send ended.
+ * @typedef {{ text: string, waiting: number, sending: number, ok: number, refused: number, total: number, finished: boolean }} SendProgress
+ */
+
+/**
+ * A rendered element of the reading zone, as the screen measures it: its key and its top.
+ * @typedef {{ key: string, top: number }} ReadingItem
+ */
+
+/**
+ * A measured element kept for the reading cursor: its key, its top and its rank in the page.
+ * @typedef {{ key: string, top: number, rank: number }} ReadingMarker
+ */
+
+/**
+ * The reader of a rendered body: `take` returns the element kept under `key` (or makes it with
+ * `run`), `render` runs a full rendering that forgets what it did not show, `size` counts the kept
+ * elements.
+ * @typedef {{ take: (key: string, run: () => unknown) => unknown, render: (drawing: () => void) => void, readonly size: number }} KeptRenders
+ */
+
 /** Display duration of the send acknowledgement (remark or deposit). */
 export const ACK_MS = 4000;
 
 
 /**
  * The file of a block as the shared renderers (frames, cards, viewer) read it.
+ * @param {DeckAttachment} a
+ * @returns {DeckFile}
  */
 // -- the viewer opened from a document ----------------------------
 
@@ -28,6 +79,8 @@ export function fileOf(a) {
 /**
  * Classifies a review-deck attachment block into its inline renderer kind:
  * 'deleted' | 'image' | 'video' | 'audio' | 'html' | 'markdown' | 'text' | 'file'.
+ * @param {DeckAttachment | null | undefined} a
+ * @returns {string}
  */
 export function classifyDeckAttachment(a) {
   if (!a || a.deleted) return 'deleted';
@@ -48,10 +101,13 @@ export function classifyDeckAttachment(a) {
  * The images of a document, in the order of the given blocks, the deck order (passed whole,
  * the document blocks, not those of the active filter): one per live image block whose file
  * is not deleted (the same image filed in two blocks is there twice), and one per live
- * section carrying an image, at its place. Each carries its caption (`titre`, the viewer
+ * section carrying an image, at its place. Each carries its caption (`title`, the viewer
  * title) and its block.
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @returns {DeckImage[]}
  */
 export function documentImages(blocks) {
+  /** @type {DeckImage[]} */
   const out = [];
   for (const b of blocks || []) {
     const p = b && (b.type === 'attachment' || isSection(b)) && !b.archived ? b.attachment : null;
@@ -67,6 +123,8 @@ export function documentImages(blocks) {
 /**
  * The preview kind of a live attachment block: 'image', 'fichier' (PDF, archive, generic
  * file), null otherwise (text, section, archived, deleted).
+ * @param {DeckBlock | null | undefined} b
+ * @returns {string | null}
  */
 export function attachmentKind(b) {
   const p = b && b.type === 'attachment' && !b.archived ? b.attachment : null;
@@ -83,21 +141,29 @@ export const MOSAIC_MAX = 3;
 
 /**
  * The page of a document to read as groups: neighboring images as a mosaic (3 at most),
- * neighboring PDFs or archives in pairs; `{ genre, blocs }`, null genre for a lone block.
+ * neighboring PDFs or archives in pairs; `{ kind, blocks }`, null kind for a lone block.
+ * @param {DeckBlock[] | null | undefined} blocks
+ * @returns {ReadingGroup[]}
  */
 export function readingGroups(blocks) {
+  /** @type {ReadingGroup[]} */
   const out = [];
   for (const b of blocks || []) {
     const g = attachmentKind(b);
     const der = out[out.length - 1];
-    if (g && der && der.genre === g && der.blocs.length < (g === 'image' ? MOSAIC_MAX : 2)) der.blocs.push(b);
-    else out.push({ genre: g, blocs: [b] });
+    if (g && der && der.kind === g && der.blocks.length < (g === 'image' ? MOSAIC_MAX : 2)) der.blocks.push(b);
+    else out.push({ kind: g, blocks: [b] });
   }
-  return out.map((x) => (x.blocs.length > 1 ? x : { genre: null, blocs: x.blocs }));
+  return out.map((x) => (x.blocks.length > 1 ? x : { kind: null, blocks: x.blocks }));
 }
 
 
-/** The rank of the image of block `blockId` in `documentImages`; 0 if not there. */
+/**
+ * The rank of the image of block `blockId` in `documentImages`; 0 if not there.
+ * @param {DeckImage[] | null | undefined} images
+ * @param {number} blockId
+ * @returns {number}
+ */
 export function imageRank(images, blockId) {
   const i = (images || []).findIndex((x) => x.bloc === blockId);
   return i < 0 ? 0 : i;
@@ -114,6 +180,11 @@ export const CAPTION_MAX = 500;
  * The interface route that deposits a file in document `docId`: the file as a raw body, its
  * name and caption (optional; empty, it is not sent: the file name stands in). The block is
  * filed at the end of the document.
+ * @param {string | number} tid
+ * @param {string | number} docId
+ * @param {string | null | undefined} name
+ * @param {unknown} caption
+ * @returns {string}
  */
 export function fileDepositPath(tid, docId, name, caption) {
   const leg = String(caption || '').replace(/\s+/g, ' ').trim();
@@ -124,7 +195,11 @@ export function fileDepositPath(tid, docId, name, caption) {
 
 /**
  * The text of a deposit refusal, by code (the server's, or the one the interface sees before
- * sending); `taille`: that of the file, when known.
+ * sending); `size`: that of the file, when known.
+ * @param {string | undefined} code
+ * @param {string} name
+ * @param {number | null} [size]
+ * @returns {string | null}
  */
 function refusalText(code, name, size) {
   switch (code) {
@@ -146,6 +221,8 @@ function refusalText(code, name, size) {
 /**
  * null if the file can leave, else the refusal in plain words (same rules as an attachment:
  * empty, size; any type leaves; the server remains the judge).
+ * @param {{ name?: string, type?: string, size?: number } | null | undefined} f
+ * @returns {string | null}
  */
 export function refusalBeforeDeposit(f) {
   const r = refusalBeforeSend(f);
@@ -159,13 +236,17 @@ export function refusalBeforeDeposit(f) {
 
 /**
  * The server refusal for file `nom`, in plain words (`e`: the API error, `{status, body:
- * {error, why, fields}}`). `taille` is only said if it exceeds the known cap (otherwise "194
+ * {error, why, fields}}`). `size` is only said if it exceeds the known cap (otherwise "194
  * Ko: limited to 100 Mo" would contradict itself).
+ * @param {{ status?: number, message?: string, body?: { error?: string, why?: string, fields?: unknown } | null } | null | undefined} e
+ * @param {string} name
+ * @param {number | null} [size]
+ * @returns {string}
  */
 export function depositRefusal(e, name, size) {
   const b = (e && e.body) || {};
   const code = b.error;
-  const known = refusalText(code, name, size > SIZE_MAX ? size : null);
+  const known = refusalText(code, name, size != null && size > SIZE_MAX ? size : null);
   if (known) return known;
   const fields = JSON.stringify(b.fields || '');
   if (code === 'invalid_field') {
@@ -186,31 +267,38 @@ export function depositRefusal(e, name, size) {
 }
 
 
+/**
+ * @param {number} n
+ * @returns {string}
+ */
 export function files(n) { return tn('trv.files_n', n); }
 
 
 /**
- * Where the send stands: `liste`, the deposited files, each in a state ('attente', 'envoi',
- * 'ok', 'refus'; `nom`; `avant`: refused by the interface before sending, outside the "n / N
- * sent" count). Returns the text of the state line ("2 / 3 sent — sending c.png…", "3 files
- * added to the document", "2 files added to the document, 1 refused") and the counts;
- * `fini`: a send took place and nothing is waiting.
+ * Where the send stands: `list`, the deposited files, each in a state ('waiting', 'sending',
+ * 'ok', 'refused' — the server's 'attente', 'envoi', 'ok', 'refus'; `name`; `before`: refused by the
+ * interface before sending, outside the "n / N sent" count). Returns the text of the state line
+ * ("2 / 3 sent — sending c.png…", "3 files added to the document", "2 files added to the document,
+ * 1 refused") and the counts; `finished`: a send took place and nothing is waiting.
+ * @param {DepositItem[] | null | undefined} list
+ * @returns {SendProgress}
  */
 export function progression(list) {
+  /** @type {Record<string, number>} */
   const n = { attente: 0, envoi: 0, ok: 0, refus: 0 };
   let before = 0;
   for (const x of list || []) {
-    if (x.avant) before++;
-    else n[x.etat] = (n[x.etat] || 0) + 1;
+    if (x.before) before++;
+    else if (x.state) n[x.state] = (n[x.state] || 0) + 1;
   }
   const total = n.attente + n.envoi + n.ok + n.refus;
   const refusal = n.refus + before;
   const sentOnes = tn('trv.sent_of', n.ok, { total });
-  const refused = (k) => tn('trv.refused_n', k);
-  const inProgress = (list || []).find((x) => x.etat === 'envoi');
+  const refused = (/** @type {number} */ k) => tn('trv.refused_n', k);
+  const inProgress = (list || []).find((x) => x.state === 'envoi');
   const done = n.ok + n.refus;
   let text;
-  if (inProgress) text = tp('trv.sending_file', { envoyes: sentOnes, nom: inProgress.nom });
+  if (inProgress) text = tp('trv.sending_file', { envoyes: sentOnes, nom: inProgress.name });
   else if (!done) {
     text = [n.attente ? tp('trv.files_to_add', { f: files(n.attente) }) : null, before ? (n.attente ? refused(before)
       : tn('trv.files_refused', before)) : null].filter(Boolean).join(' · ') || tp('trv.no_file_dot');
@@ -220,15 +308,26 @@ export function progression(list) {
     const added = n.ok ? tn('trv.files_added', n.ok) : tp('trv.no_file_added');
     text = refusal ? `${added}, ${refused(refusal)}` : added;
   }
-  return { texte: text, ...n, refus: refusal, total, fini: !n.attente && !n.envoi && done > 0 };
+  return {
+    text, waiting: n.attente, sending: n.envoi, ok: n.ok, refused: refusal, total,
+    finished: !n.attente && !n.envoi && done > 0,
+  };
 }
 
 
-/** The label of the send button: "Add 3 files to the document". */
+/**
+ * The label of the send button: "Add 3 files to the document".
+ * @param {number} n
+ * @returns {string}
+ */
 export function addLabel(n) { return tn('trv.add_to_deck', n); }
 
 
-/** The grouped thread line ("X added N files to « T »"). */
+/**
+ * The grouped thread line ("X added N files to « T »").
+ * @param {ThreadMessage | null | undefined} m
+ * @returns {m is DeckLineMessage}
+ */
 export function isFilesLine(m) {
   return isDeckLine(m) && !!m.event_data.files;
 }
@@ -238,7 +337,8 @@ export function isFilesLine(m) {
  * A handoff lifecycle line the server still advances in place (one line per handoff, stage
  * after stage): as long as it carries a transitional stage, the open thread rereads it. A
  * completed takeover omits "stage", which stops the rereads.
- * @param {any} m a thread message
+ * @param {ThreadMessage | null | undefined} m a thread message
+ * @returns {boolean}
  */
 export function isHandoffStageLine(m) {
   if (!m || m.event !== 'invited') return false;
@@ -251,8 +351,13 @@ export function isHandoffStageLine(m) {
  * The grouped lines an addition can still rewrite in place (the server extends them for
  * `windowSeconds` seconds after their last addition, `pieces.regroupement_s`): the open thread
  * rereads them. A one-minute margin covers clock drift. Returns their ids.
+ * @param {ThreadMessage[] | null | undefined} messageList
+ * @param {number} now
+ * @param {number} [windowSeconds]
+ * @returns {number[]}
  */
 export function linesToReread(messageList, now, windowSeconds = 300) {
+  /** @type {number[]} */
   const out = [];
   for (const m of messageList || []) {
     if (isHandoffStageLine(m)) {
@@ -270,27 +375,30 @@ export function linesToReread(messageList, now, windowSeconds = 300) {
 /**
  * The rendered bodies of a document, kept from one rendering to the next: a recreated image
  * or diagram starts again at zero height while loading, and the scroll put back on the
- * shortened column jumps. `prendre(cle, faire)` returns the element kept under `cle`, else
- * makes it; `rendre(dessin)`: a full rendering, which forgets what it did not show.
+ * shortened column jumps. `take(key, run)` returns the element kept under `key`, else
+ * makes it; `render(drawing)`: a full rendering, which forgets what it did not show.
+ * @returns {KeptRenders}
  */
 export function keptRenders() {
+  /** @type {Map<string, unknown>} */
   const m = new Map();
+  /** @type {Set<string> | null} */
   let seenOnes = null;
   return {
-    prendre(key, run) {
+    take(key, run) {
       let x = m.get(key);
       if (x === undefined) { x = run(); m.set(key, x); }
       if (seenOnes) seenOnes.add(key);
       return x;
     },
-    rendre(drawing) {
+    render(drawing) {
       seenOnes = new Set();
       try { drawing(); } finally {
         for (const c of [...m.keys()]) if (!seenOnes.has(c)) m.delete(c);
         seenOnes = null;
       }
     },
-    get taille() { return m.size; },
+    get size() { return m.size; },
   };
 }
 
@@ -298,6 +406,10 @@ export function keptRenders() {
 /**
  * The key of a rendered text: the block, how it is rendered and the text itself (a changed
  * text renders anew).
+ * @param {number | string} id
+ * @param {string} cssClass
+ * @param {string | null | undefined} text
+ * @returns {string}
  */
 export const textKey = (id, cssClass, text) => `t${id}|${cssClass}|${text == null ? '' : text}`;
 
@@ -305,12 +417,15 @@ export const textKey = (id, cssClass, text) => `t${id}|${cssClass}|${text == nul
 /**
  * The key of an attachment frame: the block, the attachment, whether it shows as an image,
  * whether it is deleted.
+ * @param {DeckBlock | null | undefined} b
+ * @returns {string}
  */
 export function attachmentKey(b) {
+  /** @type {Partial<DeckAttachment>} */
   const p = (b && b.attachment) || {};
   const image = !!(p.type && String(p.type).startsWith('image/') && !p.deleted);
   // the card of a PDF or archive carries the caption
-  const leg = attachmentKind(b) === 'fichier' ? `|${b.caption || ''}` : '';
+  const leg = attachmentKind(b) === 'fichier' ? `|${b && b.caption || ''}` : '';
   return `p${b && b.id}|${p.id}|${image ? 1 : 0}|${p.deleted ? 1 : 0}${leg}`;
 }
 
@@ -318,15 +433,19 @@ export function attachmentKey(b) {
 /**
  * The block being read: the last whose top passed the reading line; before the first, the
  * first; at the end of scrolling, the last (a short block at the end of the page never
- * reaches the line). `boites`: [{ id, haut }] in page order, `haut` measured from the top of
+ * reaches the line). `boxes`: [{ id, top }] in page order, `top` measured from the top of
  * the visible zone.
+ * @param {{ id: number, top: number }[] | null | undefined} boxes
+ * @param {number} line
+ * @param {boolean} atEnd
+ * @returns {number | null}
  */
 export function readBlock(boxes, line, atEnd) {
   if (!boxes || !boxes.length) return null;
   if (atEnd) return boxes[boxes.length - 1].id;
   let wasRead = boxes[0].id;
   for (const b of boxes) {
-    if (b.haut > line) break;
+    if (b.top > line) break;
     wasRead = b.id;
   }
   return wasRead;
@@ -334,20 +453,24 @@ export function readBlock(boxes, line, atEnd) {
 
 
 /**
- * The markers of what is being read before a rendering. `items`: [{ cle, haut }] in page
- * order, `haut` measured from the top of the visible zone of `hauteur` px; `prefere`: the
+ * The markers of what is being read before a rendering. `items`: [{ key, top }] in page
+ * order, `top` measured from the top of the visible zone of `height` px; `preferred`: the
  * key of the passage being commented. Returns, in the order to try them: the commented
  * passage if on screen, then the elements starting on screen, from top to bottom (12 at
  * most); none starts on screen (a long paragraph): the last started above, the innermost.
  * Each keeps its rank.
+ * @param {ReadingItem[] | null | undefined} items
+ * @param {number} height
+ * @param {string | null} [preferred]
+ * @returns {ReadingMarker[]}
  */
 export function readingMarkers(items, height, preferred = null) {
-  const all = (items || []).map((x, rank) => ({ cle: x.cle, haut: x.haut, rang: rank }));
-  const seenOnes = all.filter((x) => x.haut >= 0 && x.haut < height);
-  const p = preferred ? seenOnes.find((x) => x.cle === preferred) : null;
+  const all = (items || []).map((x, rank) => ({ key: x.key, top: x.top, rank }));
+  const seenOnes = all.filter((x) => x.top >= 0 && x.top < height);
+  const p = preferred ? seenOnes.find((x) => x.key === preferred) : null;
   const out = [...(p ? [p] : []), ...seenOnes.filter((x) => x !== p).slice(0, 12)];
   if (out.length) return out;
-  const above = all.filter((x) => x.haut < 0);
+  const above = all.filter((x) => x.top < 0);
   return above.length ? [above[above.length - 1]] : [];
 }
 
@@ -356,16 +479,20 @@ export function readingMarkers(items, height, preferred = null) {
  * How much what was being read moved on screen after the rendering: the first marker found
  * again (same key, nearest rank) tells the gap; none found again (the read text changed):
  * null, the scroll stays.
+ * @param {ReadingMarker[] | null | undefined} markers
+ * @param {ReadingItem[] | null | undefined} items
+ * @returns {number | null}
  */
 export function readOffset(markers, items) {
-  const after = (items || []).map((x, rank) => ({ ...x, rang: rank }));
+  const after = (items || []).map((x, rank) => ({ ...x, rank }));
   for (const r of markers || []) {
+    /** @type {(typeof after)[number] | null} */
     let better = null;
     for (const x of after) {
-      if (x.cle !== r.cle) continue;
-      if (!better || Math.abs(x.rang - r.rang) < Math.abs(better.rang - r.rang)) better = x;
+      if (x.key !== r.key) continue;
+      if (!better || Math.abs(x.rank - r.rank) < Math.abs(better.rank - r.rank)) better = x;
     }
-    if (better) return better.haut - r.haut;
+    if (better) return better.top - r.top;
   }
   return null;
 }
@@ -374,18 +501,24 @@ export function readOffset(markers, items) {
 /**
  * The name of a block to read in the summary: its Markdown title if it starts with one,
  * short or long; null otherwise.
+ * @param {DeckBlock | null | undefined} b
+ * @returns {string | null}
  */
 export function readingTitle(b) {
-  if (isSection(b)) return headerTitle(b) || null;
+  if (b && isSection(b)) return headerTitle(b) || null;
   if (!b || b.type !== 'text' || !HEADING.test(lines(b)[0] || '')) return null;
   return headerTitle(b) || null;
 }
 
 
 /**
- * The reading line of a zone of `hauteur` px: a third, 160 px at most. On the last screen of
- * scrolling (`defil` over `max`), it moves down to the bottom of the zone: the blocks at the
+ * The reading line of a zone of `height` px: a third, 160 px at most. On the last screen of
+ * scrolling (`scroll` over `max`), it moves down to the bottom of the zone: the blocks at the
  * end of the page, which never go up to it, each light in turn.
+ * @param {number} height
+ * @param {number} [scroll]
+ * @param {number} [max]
+ * @returns {number}
  */
 export function readingLine(height, scroll = 0, max = 0) {
   const h = Math.max(0, height);
@@ -397,7 +530,13 @@ export function readingLine(height, scroll = 0, max = 0) {
 }
 
 
-/** The header of a document to read, said once: "author · date · N blocks". */
+/**
+ * The header of a document to read, said once: "author · date · N blocks".
+ * @param {unknown} name
+ * @param {unknown} whenAt
+ * @param {number} n
+ * @returns {string}
+ */
 export function readingMeta(name, whenAt, n) {
   return [name, whenAt, n > 0 ? tn('docs.blocks', n) : null].filter(Boolean).join(' · ');
 }

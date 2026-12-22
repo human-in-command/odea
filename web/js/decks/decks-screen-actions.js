@@ -167,10 +167,10 @@ export function createDeckActions({
     if (state.geste) return;
     state.geste = true;
     try {
-      const genText = (local.reviewGenInput ? local.reviewGenInput.value : brs.lireDocument(docId)).trim();
+      const genText = (local.reviewGenInput ? local.reviewGenInput.value : brs.readDocument(docId)).trim();
       if (genText) {
         await sendRemark(null, null, genText);
-        brs.garderDocument(docId, '');
+        brs.keepDocument(docId, '');
         if (local.reviewGenInput) local.reviewGenInput.value = '';
       }
       const apiAction = action === 'discuss' ? 'send' : action;
@@ -281,7 +281,7 @@ export function createDeckActions({
     const past = pastLabel(state.passeChoix, pendingRemarkCount(d));
     const aFeedback = (state.passeChoix + pendingRemarkCount(d)) > 0
       || (state.blocs || []).some((b) => !b.archived && (b.status === 'to_redo' || ((b.remarks || []).some((r) => !r.resolved_at && r.by && r.by.agent_type === IDENTITY_HUMAN))));
-    const sig = [d ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0, f ? `${f.forme}${f.reste}` : '',
+    const sig = [d ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0, f ? `${f.shape}${f.remaining}` : '',
       s ? `${s.thread_id}:${s.id}` : '', canWrite() ? 1 : 0, past, aFeedback ? 1 : 0].join('|');
     if (sig === local.actionsSig) return;
     local.actionsSig = sig;
