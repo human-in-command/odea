@@ -238,13 +238,6 @@ func (h *Handler) handleUIWakeupPreview(w http.ResponseWriter, r *http.Request) 
 	if everyIntervalVal == "" && body.IntervalSeconds != nil && *body.IntervalSeconds >= 60 {
 		everyIntervalVal = fmt.Sprintf("%ds", *body.IntervalSeconds)
 	}
-	// If legacy callers send a duration in `every` (e.g. "30m"), treat it as `every_interval`.
-	if everyIntervalVal == "" && everyVal != "" {
-		if dur, err := time.ParseDuration(everyVal); err == nil && dur >= time.Minute {
-			everyIntervalVal = everyVal
-			everyVal = ""
-		}
-	}
 
 	inVal := strings.TrimSpace(body.In)
 	toVal := strings.TrimSpace(body.To)

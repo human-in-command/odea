@@ -7706,8 +7706,8 @@ export interface UiForYouExcerpt {
   author: string;
   author_repo: string;
   author_type: string;
-  auteur_session_code: string | null;
-  auteur_session_role: string | null;
+  author_session_code: string | null;
+  author_session_role: string | null;
   created_at: string;
   excerpt: string;
   external?: boolean;
@@ -9323,9 +9323,9 @@ export interface UiTelemetryEmptyObject {}
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryFrontServer */
 export interface UiTelemetryFrontServer {
-  par_genre_vue: UiTelemetryKindViewCount[] | null;
+  by_kind_view: UiTelemetryKindViewCount[] | null;
   recents: (Record<string, Untyped> | null)[] | null;
-  total_evenements: number;
+  total_events: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryKindViewCount */
@@ -9349,11 +9349,11 @@ export interface UiTelemetryRouteStat {
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetrySnapshot */
 export interface UiTelemetrySnapshot {
   back: UiTelemetryBack;
-  front_serveur: UiTelemetryFrontServer;
+  front_server: UiTelemetryFrontServer;
   journal?: string;
   server_time: string;
-  seuils?: UiTelemetryEmptyObject;
-  systeme?: UiTelemetryEmptyObject;
+  system?: UiTelemetryEmptyObject;
+  thresholds?: UiTelemetryEmptyObject;
   uptime_s: number;
 }
 

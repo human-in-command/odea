@@ -42265,26 +42265,26 @@ components:
       description: forYouExcerpt is one of the latest messages of a thread card. A foreign author shows under a public name, without session code nor repository.
       type: object
       required:
-        - auteur_session_code
-        - auteur_session_role
         - author
         - author_repo
+        - author_session_code
+        - author_session_role
         - author_type
         - created_at
         - excerpt
       properties:
-        auteur_session_code:
-          type:
-            - string
-            - 'null'
-        auteur_session_role:
-          type:
-            - string
-            - 'null'
         author:
           type: string
         author_repo:
           type: string
+        author_session_code:
+          type:
+            - string
+            - 'null'
+        author_session_role:
+          type:
+            - string
+            - 'null'
         author_type:
           type: string
         created_at:
@@ -46906,14 +46906,14 @@ components:
       description: uiTelemetryEmptyObject encodes as {}.
       type: object
     UiTelemetryFrontServer:
-      description: uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry. par_genre_vue and recents are always [] (never null); each entry in recents is free-form JSON by nature.
+      description: uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry. by_kind_view and recents are always [] (never null); each entry in recents is free-form JSON by nature.
       type: object
       required:
-        - par_genre_vue
+        - by_kind_view
         - recents
-        - total_evenements
+        - total_events
       properties:
-        par_genre_vue:
+        by_kind_view:
           type:
             - array
             - 'null'
@@ -46928,7 +46928,7 @@ components:
               - object
               - 'null'
             additionalProperties: {}
-        total_evenements:
+        total_events:
           type: integer
     UiTelemetryKindViewCount:
       description: uiTelemetryKindViewCount is one (kind, view) counter in GET /api/v3/ui/telemetry. All fields are always present.
@@ -46971,25 +46971,25 @@ components:
         route:
           type: string
     UiTelemetrySnapshot:
-      description: uiTelemetrySnapshot is GET /api/v3/ui/telemetry and POST /api/v3/ui/telemetry/reset. journal, seuils and systeme are absent when the collector is nil, and empty string / {} otherwise.
+      description: uiTelemetrySnapshot is GET /api/v3/ui/telemetry and POST /api/v3/ui/telemetry/reset. journal, thresholds and system are absent when the collector is nil, and empty string / {} otherwise.
       type: object
       required:
         - back
-        - front_serveur
+        - front_server
         - server_time
         - uptime_s
       properties:
         back:
           $ref: '#/components/schemas/UiTelemetryBack'
-        front_serveur:
+        front_server:
           $ref: '#/components/schemas/UiTelemetryFrontServer'
         journal:
           type: string
         server_time:
           type: string
-        seuils:
+        system:
           $ref: '#/components/schemas/UiTelemetryEmptyObject'
-        systeme:
+        thresholds:
           $ref: '#/components/schemas/UiTelemetryEmptyObject'
         uptime_s:
           type: number
