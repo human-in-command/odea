@@ -169,43 +169,14 @@ func (o *OpenCodeZen) keyFile() string {
 	if o.home == "" {
 		return ""
 	}
-	for _, name := range []string{"opencode.json", "opencode.jsonc"} {
-		b, err := os.ReadFile(filepath.Join(o.home, ".config", "opencode", name))
-		if err != nil {
-			continue
-		}
-		if p := OpenCodeZenKeyFile(string(b)); p != "" {
-			return machine.Expand(p)
-		}
-	}
-	return ""
+	return openCodeKeyFile(o.home, OpenCodeZenKeyFile)
 }
 
-// readToken reads an optional OpenCode Zen API/OAuth token in memory without
+// credential reads the optional OpenCode Zen API/OAuth token in memory, without
 // ever logging or storing it in Conf.
-func (o *OpenCodeZen) readToken() string {
-	if o.conf != nil && !o.conf.Disabled && o.conf.EnvVar != "" {
-		if k := cleanSecret(os.Getenv(strings.TrimSpace(o.conf.EnvVar)), openCodeZenMaxKeyLen); k != "" {
-			return k
-		}
-	}
-	if p := o.keyFile(); p != "" {
-		if b, err := os.ReadFile(p); err == nil {
-			if k := cleanSecret(string(b), openCodeZenMaxKeyLen); k != "" {
-				return k
-			}
-		}
-	}
-	for _, p := range o.authPaths() {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			continue
-		}
-		if k := ParseOpenCodeZenAuth(b); k != "" {
-			return k
-		}
-	}
-	return ""
+func (o *OpenCodeZen) credential() CredentialResult {
+	return FindCredential(keyFormat(openCodeZenMaxKeyLen),
+		openCodeSources(o.conf, o.keyFile(), o.authPaths(), ParseOpenCodeZenAuth)...)
 }
 
 // configMentionsZen reports whether ~/.config/opencode/opencode.json[c]
@@ -291,7 +262,7 @@ func (o *OpenCodeZen) MachineAccounts() ([]contract.LocalAccount, error) {
 	if o.disabled() {
 		return nil, nil
 	}
-	token := o.readToken()
+	token := o.credential().Value.Reveal()
 	configured := o.conf != nil && !o.conf.Disabled
 	detected := configured || token != "" || o.authMentionsZen() || o.configMentionsZen() || o.cliHasFreeModels()
 	if !detected {
@@ -359,9 +330,8 @@ func (o *OpenCodeZen) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, err
 	}
 	o.mu.Unlock()
 
-	token := o.readToken()
-	status, body, headers, err := o.fetch(endpoint, token)
-	token = ""
+	token := o.credential().Value
+	status, body, headers, err := o.fetch(endpoint, token.Reveal())
 	if err != nil {
 		return nil, &contract.Failure{Reason: "OpenCode Zen quota unreachable", Code: apiv3.QuotaReadReadFailed}
 	}
