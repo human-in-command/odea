@@ -25,6 +25,7 @@ import { bulkApprovePayload, focusAfterGroupBulk, PENDING_GROUPS_VISIBLE, pendin
   slicePendingGroups, summarizeBulkResult } from './machines-pending-pure.js';
 import { folderName, ignoredRepos, nonNativeProvider, projectSessions, toolSessions, trustOf } from './machines-board-pure.js';
 import { toolPath } from './tool-sheet-pure.js';
+import { mcpLine } from './machines-mcp.js';
 import { accountsLines, action, choiceWords, connectorFacts, contextBadge, groupInv, lineSystem,
   machineFlow, machineTools, rootBlocks, sectionIgnores, tagConnector } from './machines-inventory.js';
 
@@ -125,8 +126,8 @@ function toolConnectionNodes(o) {
   ];
 }
 
-/** @param {HTMLElement} main @param {HTMLElement} right @param {HTMLElement} msg @returns {HTMLElement} */
-const safeSubRow = (main, right, msg) => h('div', { class: 'ml-sub-row' }, main, right, msg);
+/** @param {HTMLElement} main @param {HTMLElement} right @param {HTMLElement} msg @param {HTMLElement|null} [extra] @returns {HTMLElement} */
+const safeSubRow = (main, right, msg, extra = null) => h('div', { class: 'ml-sub-row' }, main, right, msg, extra);
 
 /**
  * Creates the interactive cell, menu, and inline detail renderers bound to the Machines controller.
@@ -428,7 +429,7 @@ export function createMachineCells(ctx) {
       return safeSubRow(h('div', { class: 'ml-sub-main' },
         toolTitle(o.outil, o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
         prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
-        h('span', { class: `ml-chip-state ${o.etat || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, toolCell(c, row, msg)), msg);
+        h('span', { class: `ml-chip-state ${o.etat || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, toolCell(c, row, msg)), msg, mcpLine(o.mcp));
     }));
   }
 

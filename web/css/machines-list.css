@@ -328,7 +328,7 @@
 .ml-sub-row.off .ml-name-link, .ml-sub-row.off strong { color: var(--muted); font-weight: 500; }
 .ml-sub-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .ml-sub-right { display: flex; align-items: center; gap: 8px; flex: none; }
-.ml-sub-row .mb-msg { grid-column: 1 / -1; padding: 0; }
+.ml-sub-row .mb-msg, .ml-sub-row .mcp-line { grid-column: 1 / -1; padding: 0; }
 #view-postes .ml-sub-search { margin-bottom: 8px; max-width: 300px; }
 .ml-chip-state { font: 500 11.5px var(--mono); color: var(--muted); }
 .ml-chip-state.detected { color: var(--text-strong); }

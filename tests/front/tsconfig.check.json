@@ -100,6 +100,7 @@
     "../../web/js/machines/machines-board-pure.js",
     "../../web/js/machines/machines-effort-pure.js",
     "../../web/js/machines/machines-list-pure.js",
+    "../../web/js/machines/machines-mcp-pure.js",
     "../../web/js/machines/machines-model-variants-pure.js",
     "../../web/js/machines/machines-models-pure.js",
     "../../web/js/machines/machines-participants-pure.js",
