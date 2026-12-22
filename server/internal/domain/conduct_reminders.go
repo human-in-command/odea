@@ -278,6 +278,11 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	case "renamed":
 		return hasAny("session", "access", "acces")
 	case "document":
+		// A deck delivery is silent whatever its file count: the zero count is
+		// omitted from the stored data, so the action is what marks it.
+		if a, _ := data["action"].(string); a == string(DocumentActionReady) {
+			return true
+		}
 		return hasAny("files", "fichiers", "archive_doc", "pin_doc", "epingle_doc", "archive_action", "pin_action", "version")
 	case "block_status":
 		return hasAny("block", "bloc", "block_id")
