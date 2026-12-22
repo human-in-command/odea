@@ -183,7 +183,6 @@ func (s *Service) resolveInstallationMultiAccountsInTx(txCtx context.Context, ac
 	var accID *int64
 	var instAccounts []domain.InstallationAccount
 	var resolvedAccounts []domain.ToolAccount
-	fact := parallelAccountsOfItem(item)
 	for idx, ai := range item.Accounts {
 		prov, accType, err := validateInstallationAccountInput(ai, idx, tool)
 		if err != nil {
@@ -193,8 +192,13 @@ func (s *Service) resolveInstallationMultiAccountsInTx(txCtx context.Context, ac
 		if err != nil {
 			return nil, nil, err
 		}
-		if ref := domain.CheckParallelAccountAssignment(tool, fact, resolvedAccounts, acc); ref != nil {
-			return nil, nil, ref
+		// At declaration only a declared "no" refuses: a connector that does not send
+		// the fact yet keeps its installation. The 409 for an unknown fact is for a
+		// person attaching a second account.
+		if declared := parallelAccountsOfItem(item); declared == domain.ParallelAccountsNo {
+			if ref := domain.CheckParallelAccountAssignment(tool, declared, resolvedAccounts, acc); ref != nil {
+				return nil, nil, ref
+			}
 		}
 		resolvedAccounts = append(resolvedAccounts, acc)
 		if accID == nil {

@@ -284,6 +284,18 @@ func InstallationParallelAccountsFact(capabilities []byte) ParallelAccountsFact 
 	}
 }
 
+// ParallelAccountsOfInstallation is the one reader of whether an installation
+// runs several accounts at once, for launches, failover and attachment. An
+// installation that already binds several accounts runs them as it always did,
+// so an unknown fact counts as yes for it; otherwise the declared fact decides.
+func ParallelAccountsOfInstallation(inst Installation) ParallelAccountsFact {
+	fact := InstallationParallelAccountsFact(inst.Capabilities)
+	if fact == ParallelAccountsUnknown && len(inst.Accounts) > 1 {
+		return ParallelAccountsYes
+	}
+	return fact
+}
+
 // CombineParallelAccounts reads the facts of several installations of one tool:
 // yes only when every one says yes, no as soon as one says no, unknown otherwise
 // (and when there is none).

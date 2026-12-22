@@ -208,7 +208,7 @@ func (s *Service) toolParallelAccounts(ctx context.Context, userID int64, normTo
 	var facts []domain.ParallelAccountsFact
 	for _, row := range rows {
 		if domain.NormalizeToolAlias(row.Installation.Tool) == normTool {
-			facts = append(facts, domain.InstallationParallelAccountsFact(row.Installation.Capabilities))
+			facts = append(facts, domain.ParallelAccountsOfInstallation(row.Installation))
 		}
 	}
 	return domain.CombineParallelAccounts(facts), nil
