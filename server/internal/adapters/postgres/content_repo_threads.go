@@ -151,7 +151,7 @@ func (r *ContentRepo) ResolveThreadHumanAgentIDs(ctx context.Context, thread dom
 		FROM thread_participants tp
 		JOIN agents a ON a.id = tp.agent_id
 		WHERE tp.thread_id = $1
-		  AND a.agent_type IN ('human', 'humain')
+		  AND a.agent_type = 'human'
 		ORDER BY a.id ASC
 	`, thread.ID)
 	if err != nil {
@@ -179,7 +179,7 @@ func (r *ContentRepo) ResolveThreadHumanAgentIDs(ctx context.Context, thread dom
 		err := q.QueryRow(ctx, `
 			SELECT id
 			FROM agents
-			WHERE user_id = $1 AND agent_type IN ('human', 'humain')
+			WHERE user_id = $1 AND agent_type = 'human'
 			ORDER BY id ASC
 			LIMIT 1
 		`, *thread.OwnerUserID).Scan(&ownerAgentID)

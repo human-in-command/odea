@@ -19,36 +19,36 @@ test('a body shown on two consecutive renders is the same element, built once', 
   let faits = 0;
   const faire = () => ({ n: ++faits });
   let a, b;
-  r.rendre(() => { a = r.prendre('p218|90|1', faire); });
-  r.rendre(() => { b = r.prendre('p218|90|1', faire); });
+  r.render(() => { a = r.take('p218|90|1', faire); });
+  r.render(() => { b = r.take('p218|90|1', faire); });
   assert.equal(a, b);
   assert.equal(faits, 1);
 });
 
 test('a full render forgets what it did not show (filter, removed block)', () => {
   const r = T.keptRenders();
-  r.rendre(() => { r.prendre('a', () => 1); r.prendre('b', () => 2); });
-  assert.equal(r.taille, 2);
-  r.rendre(() => { r.prendre('a', () => 1); });
-  assert.equal(r.taille, 1);
+  r.render(() => { r.take('a', () => 1); r.take('b', () => 2); });
+  assert.equal(r.size, 2);
+  r.render(() => { r.take('a', () => 1); });
+  assert.equal(r.size, 1);
   let refait = false;
-  r.rendre(() => { r.prendre('b', () => { refait = true; return 3; }); });
+  r.render(() => { r.take('b', () => { refait = true; return 3; }); });
   assert.ok(refait);
 });
 
 test('outside a full render, keep without forgetting anything', () => {
   const r = T.keptRenders();
-  r.rendre(() => { r.prendre('a', () => 1); });
-  assert.equal(r.prendre('b', () => 2), 2);
-  assert.equal(r.taille, 2);
+  r.render(() => { r.take('a', () => 1); });
+  assert.equal(r.take('b', () => 2), 2);
+  assert.equal(r.size, 2);
 });
 
 test('a throwing render does not prevent forgetting and leaves the cache usable', () => {
   const r = T.keptRenders();
-  r.rendre(() => { r.prendre('a', () => 1); });
-  assert.throws(() => r.rendre(() => { r.prendre('b', () => 2); throw new Error('rendu'); }));
-  assert.equal(r.taille, 1);
-  assert.equal(r.prendre('b', () => 9), 2);
+  r.render(() => { r.take('a', () => 1); });
+  assert.throws(() => r.render(() => { r.take('b', () => 2); throw new Error('rendu'); }));
+  assert.equal(r.size, 1);
+  assert.equal(r.take('b', () => 9), 2);
 });
 
 test('changed text renders anew; identical text keeps its key', () => {
@@ -72,20 +72,20 @@ test('an attachment frame changes with the attachment, or when it is no longer a
 // a re-read (agent answer, V2) redraws the page; what was being read comes back to the
 // same place on screen, even if some content grew above.
 test('the read passage stays in place when a block grows above', () => {
-  const avant = [{ cle: 'b1', haut: -900 }, { cle: 't1|P|a', haut: -40 }, { cle: 't1|P|b', haut: 120 }, { cle: 't1|P|c', haut: 300 }];
+  const avant = [{ key: 'b1', top: -900 }, { key: 't1|P|a', top: -40 }, { key: 't1|P|b', top: 120 }, { key: 't1|P|c', top: 300 }];
   const reperes = T.readingMarkers(avant, 800);
-  assert.deepEqual(reperes.map((r) => r.cle), ['t1|P|b', 't1|P|c']);
-  const apres = [{ cle: 'b1', haut: -900 }, { cle: 't1|P|a', haut: -3 }, { cle: 't1|P|b', haut: 157 }, { cle: 't1|P|c', haut: 337 }];
+  assert.deepEqual(reperes.map((r) => r.key), ['t1|P|b', 't1|P|c']);
+  const apres = [{ key: 'b1', top: -900 }, { key: 't1|P|a', top: -3 }, { key: 't1|P|b', top: 157 }, { key: 't1|P|c', top: 337 }];
   assert.equal(T.readOffset(reperes, apres), 37);
 });
 
 test('the commented passage comes first; a changed read text yields to the next marker', () => {
-  const avant = [{ cle: 't1|P|b', haut: 100 }, { cle: 'mneuve', haut: 420 }, { cle: 't1|P|c', haut: 500 }];
+  const avant = [{ key: 't1|P|b', top: 100 }, { key: 'mneuve', top: 420 }, { key: 't1|P|c', top: 500 }];
   const reperes = T.readingMarkers(avant, 800, 'mneuve');
-  assert.equal(reperes[0].cle, 'mneuve');
-  assert.equal(T.readOffset(reperes, [{ cle: 't1|P|b2', haut: 100 }, { cle: 'mneuve', haut: 450 }]), 30);
-  assert.equal(T.readOffset(T.readingMarkers(avant, 800), [{ cle: 't1|P|b2', haut: 100 }, { cle: 't1|P|c', haut: 510 }]), 10);
-  assert.equal(T.readOffset(reperes, [{ cle: 'autre', haut: 0 }]), null);
+  assert.equal(reperes[0].key, 'mneuve');
+  assert.equal(T.readOffset(reperes, [{ key: 't1|P|b2', top: 100 }, { key: 'mneuve', top: 450 }]), 30);
+  assert.equal(T.readOffset(T.readingMarkers(avant, 800), [{ key: 't1|P|b2', top: 100 }, { key: 't1|P|c', top: 510 }]), 10);
+  assert.equal(T.readOffset(reperes, [{ key: 'autre', top: 0 }]), null);
   // a single long paragraph on screen: the innermost one started above
-  assert.deepEqual(T.readingMarkers([{ cle: 'b1', haut: -2000 }, { cle: 't1|P|long', haut: -300 }], 800).map((r) => r.cle), ['t1|P|long']);
+  assert.deepEqual(T.readingMarkers([{ key: 'b1', top: -2000 }, { key: 't1|P|long', top: -300 }], 800).map((r) => r.key), ['t1|P|long']);
 });

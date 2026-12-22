@@ -73,6 +73,10 @@ export function emojiLabel(emoji, fallbackFold) {
  * Checks on the client side that a string is a single Unicode emoji (to also allow pasting
  * or typing any emoji of the system keyboard in the picker's search bar).
  */
+/**
+ * @param {unknown} s
+ * @returns {boolean}
+ */
 function isSingleEmojiClient(s) {
   if (typeof s !== 'string') return false;
   const t = s.trim();
@@ -104,14 +108,20 @@ function normalizeEmojiSearch(s) {
  */
 export function filterEmojis(query) {
   const raw = String(query || '').trim();
+  /**
+   * @param {{ id: string, titre: string }} cat
+   * @param {Array<[string, string, string]>} items
+   * @returns {FilteredEmojiCategory}
+   */
   const translateCategory = (cat, items) => ({
     id: cat.id,
     titre: CATEGORY_KEYS[cat.id] ? tp(CATEGORY_KEYS[cat.id]) : cat.titre,
-    items: items.map(([e, lib, keys]) => [e, emojiLabel(e, lib), keys]),
+    items: items.map(([e, lib, keys]) => /** @type {[string, string, string]} */ ([e, emojiLabel(e, lib), keys])),
   });
   if (!raw) return CATEGORIES_EMOJIS.map((c) => translateCategory(c, c.items));
   const q = normalizeEmojiSearch(raw);
   const words = q.split(/\s+/).filter(Boolean);
+  /** @type {FilteredEmojiCategory[]} */
   const out = [];
   for (const cat of CATEGORIES_EMOJIS) {
     const items = cat.items.filter(([e, lib, keys]) => {
@@ -126,7 +136,7 @@ export function filterEmojis(query) {
     out.unshift({
       id: 'direct',
       titre: tp('rx.cat_direct'),
-      items: [[raw, emojiLabel(raw, raw), '']],
+      items: [/** @type {[string, string, string]} */ ([raw, emojiLabel(raw, raw), ''])],
     });
   }
   return out;
@@ -150,32 +160,53 @@ export function insertAtCursor(text, start, end, addition) {
   return { valeur: value, curseur: d + a.length };
 }
 
-/** Who reacted, readable: "You" for oneself, in order of setting. */
+/**
+ * Who reacted, readable: "You" for oneself, in order of setting.
+ * @param {ReactionPill | null | undefined} p
+ * @returns {string}
+ */
 export function whoText(p) {
   const names = ((p && p.who) || []).map((w, i) => (w.me ? tp(i ? 'rx.you_low' : 'rx.you_cap') : w.name));
   if (names.length < 2) return names[0] || '';
   return `${names.slice(0, -1).join(', ')} ${tp('rx.and')} ${names[names.length - 1]}`;
 }
 
-/** The tooltip of a pill: who, the label, what a click does. */
+/**
+ * The tooltip of a pill: who, the label, what a click does.
+ * @param {ReactionPill} p
+ * @returns {{ qui: string, libelle: string, aide: string }}
+ */
 export function bubble(p) {
   return { qui: whoText(p), libelle: emojiLabel(p.emoji, p.label),
     aide: tp(p.mine ? 'rx.click_remove' : 'rx.click_add') };
 }
 
-/** The accessible name of a pill (screen reader, `aria-label`). */
+/**
+ * The accessible name of a pill (screen reader, `aria-label`).
+ * @param {ReactionPill} p
+ * @returns {string}
+ */
 export function tagLabel(p) {
   const b = bubble(p);
   return `${b.libelle}, ${p.count} : ${b.qui}. ${b.aide}`;
 }
 
-/** A click on `emoji`: "remove" if one set it, else "set". */
+/**
+ * A click on `emoji`: "remove" if one set it, else "set".
+ * @param {ReactionPill[] | null | undefined} pills
+ * @param {string} emoji
+ * @returns {'retirer' | 'poser'}
+ */
 export function action(pills, emoji) {
   const p = (pills || []).find((x) => x.emoji === emoji);
   return p && p.mine ? 'retirer' : 'poser';
 }
 
-/** The emojis one set oneself (marked in the palette). */
+/**
+ * The emojis one set oneself (marked in the palette).
+ * @param {ReactionPill[] | null | undefined} pills
+ * @returns {string[]}
+ */
 export function setOnes(pills) {
   return (pills || []).filter((p) => p.mine).map((p) => p.emoji);
 }
@@ -184,17 +215,31 @@ export function setOnes(pills) {
  * A message that receives a reaction: from an author (not an Odea line nor a local-first
  * send not yet persisted), of a known thread, neither erased nor hidden.
  */
+/**
+ * @param {ReactableMessage | null | undefined} m
+ * @returns {boolean}
+ */
 export function canReact(m) {
   return !!(m && !m._local && m.thread_id != null && m.author && m.kind !== 'system'
     && !m.deleted && !m.hidden);
 }
 
-/** The route of the action: PUT sets, DELETE removes. */
+/**
+ * The route of the action: PUT sets, DELETE removes.
+ * @param {string | number} tid
+ * @param {string | number} mid
+ * @param {string} emoji
+ * @returns {string}
+ */
 export function reactionPath(tid, mid, emoji) {
   return `/api/v3/ui/threads/${tid}/messages/${mid}/reactions/${encodeURIComponent(emoji)}`;
 }
 
-/** The fingerprint of a message's pills: what, if it changes, is redrawn. */
+/**
+ * The fingerprint of a message's pills: what, if it changes, is redrawn.
+ * @param {ReactionPill[] | null | undefined} pills
+ * @returns {string}
+ */
 export function fingerprint(pills) {
   return (pills || []).map((p) => `${p.emoji}${p.count}${p.mine ? '*' : ''}:${
     (p.who || []).map((w) => w.name).join(',')}`).join('|');
@@ -252,7 +297,9 @@ export function computePalettePosition(
   const spaceAbove = (aTop - gap) - padding;
   const maxTop = Math.max(padding, vh - height - padding);
 
+  /** @type {number} */
   let top;
+  /** @type {string} */
   let placement;
   if (belowTop + height <= vh - padding) {
     top = Math.max(padding, belowTop);

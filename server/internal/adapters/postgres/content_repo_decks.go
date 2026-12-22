@@ -512,7 +512,7 @@ func (r *ContentRepo) WithdrawDeckReady(ctx context.Context, threadID, deckID in
 			JOIN agents a ON a.id = br.by_agent
 			WHERE br.deck_id = $1
 			  AND br.round = $2
-			  AND a.agent_type IN ('human', 'humain')
+			  AND a.agent_type = 'human'
 		)
 	`, deckID, round).Scan(&hasHumanRemark); err != nil {
 		return domain.Deck{}, 0, 0, fmt.Errorf("check human remarks for withdraw: %w", err)

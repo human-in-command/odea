@@ -7,6 +7,7 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
 )
 
 func TestWhoCanonicalAddress(t *testing.T) {
@@ -51,6 +52,8 @@ func TestWhoCanonicalAddress(t *testing.T) {
 }
 
 func TestPulseCanonicalAddress(t *testing.T) {
+	// The pulse stays a literal: it tells its items from its trees by the
+	// presence of the "trees" key, which a typed reply always carries.
 	payload := pyjson.O("items", []any{
 		pyjson.O("handle", "agent@machine", "sessions", []any{
 			pyjson.O("session_id", int64(4971), "code", "fw2u2", "role", "Architect", "state", "listening"),
@@ -84,19 +87,14 @@ func TestWhoamiCanonicalAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessions := []any{
-		pyjson.O(
-			"session_id", int64(4971),
-			"code", "fw2u2",
-			"handle", "agent@machine",
-			"agent_type", "gemini",
-			"session_key", "key-4971",
-		),
-	}
+	listed := v3fake.Session(4971, "fw2u2", "key-4971")
+	listed.Handle = "agent@machine"
+	listed.AgentType = "gemini"
+	sessions := v3fake.SessionList(listed)
 	sv := &Service{
 		API: func(method, path string, body any, session int64) (any, error) {
 			if path == "/api/v3/connector/sessions" {
-				return pyjson.O("sessions", sessions), nil
+				return sessions, nil
 			}
 			return pyjson.O("metrics", nil, "launched", []any{
 				pyjson.O("action_id", int64(900), "code", "xyz99", "role", "Worker", "declared", true),

@@ -391,7 +391,7 @@ func (r *OrchestrationRepo) ListOpenSessionsForArbitration(ctx context.Context, 
 			JOIN machines m ON m.id = a.machine_id
 			WHERE m.owner_user_id = $1
 			  AND m.retired_at IS NULL
-			  AND a.agent_type NOT IN ('human', 'humain')
+			  AND a.agent_type <> 'human'
 			  AND s.ended_at IS NULL
 		),
 		last_own_messages AS (

@@ -249,6 +249,9 @@ type Session struct {
 	NewsThrough int
 	// TaskContract is the optional JSONB ephemeral task worker contract.
 	TaskContract []byte
+	// SecretHash is the hash of the session's secret; "" when the session is
+	// not protected. Never written to JSON, never printed (see SessionSecretHash).
+	SecretHash SessionSecretHash `json:"-"`
 }
 
 // SessionDetail joins a Session with its parent Agent and Machine metadata.

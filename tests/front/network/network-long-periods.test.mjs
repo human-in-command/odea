@@ -29,43 +29,43 @@ const noeud = (x, y, z) => ({ x, y, z, vx: 0, vy: 0, vz: 0 });
  *  off-center one with its ball, capped at 1.5 × the 3rd quartile, + margin. */
 function envelopper(g, rayon = 4, marge = 14) {
   g.cx = g.cy = g.cz = 0;
-  for (const p of g.noeuds) { g.cx += p.x; g.cy += p.y; g.cz += p.z; }
-  g.cx /= g.noeuds.length; g.cy /= g.noeuds.length; g.cz /= g.noeuds.length;
-  const d = g.noeuds.map((p) => Math.hypot(p.x - g.cx, p.y - g.cy, p.z - g.cz) + rayon).sort((a, b) => a - b);
+  for (const p of g.nodes) { g.cx += p.x; g.cy += p.y; g.cz += p.z; }
+  g.cx /= g.nodes.length; g.cy /= g.nodes.length; g.cz /= g.nodes.length;
+  const d = g.nodes.map((p) => Math.hypot(p.x - g.cx, p.y - g.cy, p.z - g.cz) + rayon).sort((a, b) => a - b);
   const q3 = d[Math.min(d.length - 1, Math.floor(d.length * 0.75))];
   g.r = Math.min(d[d.length - 1], q3 * 1.5) + marge;
   return g;
 }
 
 cas('separation: a small overlap between two equal repositories pushes as before (2.5 x overlap x alpha)', () => {
-  const a = envelopper({ noeuds: [noeud(0, 0, 0), noeud(2, 0, 0)] });
-  const b = envelopper({ noeuds: [noeud(52, 0, 0), noeud(54, 0, 0)] });
+  const a = envelopper({ nodes: [noeud(0, 0, 0), noeud(2, 0, 0)] });
+  const b = envelopper({ nodes: [noeud(52, 0, 0), noeud(54, 0, 0)] });
   const rec = a.r + b.r + R.REPOS_SEPARATION.ecart - 52;
   assert.ok(rec > 0 && rec < R.REPOS_SEPARATION.plafond, `recouvrement de test : ${rec}`);
   R.separateRepos([a, b], 0.5);
   const attendu = rec * 2.5 * 0.5;           // along the axis, a moves back toward -x
-  for (const p of a.noeuds) assert.ok(Math.abs(p.vx + attendu) < 1e-9, `${p.vx} au lieu de ${-attendu}`);
-  for (const p of b.noeuds) assert.ok(Math.abs(p.vx - attendu) < 1e-9);
+  for (const p of a.nodes) assert.ok(Math.abs(p.vx + attendu) < 1e-9, `${p.vx} au lieu de ${-attendu}`);
+  for (const p of b.nodes) assert.ok(Math.abs(p.vx - attendu) < 1e-9);
 });
 
 cas('separation: a repository push is capped, regardless of overlap or neighbor count', () => {
   const gs = [];
   for (let i = 0; i < 6; i++) {
-    gs.push(envelopper({ noeuds: Array.from({ length: 5 }, (_, k) => noeud(i * 3 + k * 50, k * 40, 0)) }));
+    gs.push(envelopper({ nodes: Array.from({ length: 5 }, (_, k) => noeud(i * 3 + k * 50, k * 40, 0)) }));
   }
   const alpha = 1;
   R.separateRepos(gs, alpha);
   const max = R.REPOS_SEPARATION.plafond * R.REPOS_SEPARATION.k * alpha;
-  for (const g of gs) for (const p of g.noeuds) {
+  for (const g of gs) for (const p of g.nodes) {
     assert.ok(Math.hypot(p.vx, p.vy, p.vz) <= max + 1e-9, `vitesse ${Math.hypot(p.vx, p.vy, p.vz)} > ${max}`);
   }
 });
 
 cas('separation: the smaller repository moves back more (divided by group size)', () => {
-  const a = envelopper({ noeuds: [noeud(0, 0, 0)] });
-  const b = envelopper({ noeuds: [noeud(30, 0, 0), noeud(32, 2, 0), noeud(32, -2, 0)] });
+  const a = envelopper({ nodes: [noeud(0, 0, 0)] });
+  const b = envelopper({ nodes: [noeud(30, 0, 0), noeud(32, 2, 0), noeud(32, -2, 0)] });
   R.separateRepos([a, b], 0.3);
-  assert.ok(Math.abs(a.noeuds[0].vx) > Math.abs(b.noeuds[0].vx));
+  assert.ok(Math.abs(a.nodes[0].vx) > Math.abs(b.nodes[0].vx));
 });
 
 cas('separation: 18 mutually overlapping repositories do not diverge (300 steps, recomputed envelopes)', () => {
@@ -73,18 +73,18 @@ cas('separation: 18 mutually overlapping repositories do not diverge (300 steps,
   // of the envelopes. Here, the force alone (+ the d3 damping, 0.6).
   let graine = 7;
   const alea = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647 - 0.5; };
-  const gs = Array.from({ length: 18 }, () => ({ noeuds: Array.from({ length: 12 },
+  const gs = Array.from({ length: 18 }, () => ({ nodes: Array.from({ length: 12 },
     () => noeud(alea() * 600, alea() * 600, alea() * 200)) }));
   let alpha = 1;
   for (let i = 0; i < 300; i++) {
     alpha += (0 - alpha) * 0.0228;
     gs.forEach((g) => envelopper(g));
     R.separateRepos(gs, alpha);
-    for (const g of gs) for (const p of g.noeuds) {
+    for (const g of gs) for (const p of g.nodes) {
       p.vx *= 0.6; p.vy *= 0.6; p.vz *= 0.6; p.x += p.vx; p.y += p.vy; p.z += p.vz;
     }
   }
-  const d = gs.flatMap((g) => g.noeuds.map((p) => Math.hypot(p.x, p.y, p.z))).sort((a, b) => a - b);
+  const d = gs.flatMap((g) => g.nodes.map((p) => Math.hypot(p.x, p.y, p.z))).sort((a, b) => a - b);
   assert.ok(d[d.length - 1] < 20000, `un nœud est parti à ${Math.round(d[d.length - 1])}`);
 });
 
@@ -361,12 +361,12 @@ cas('relative size: square root up to 24 h, logarithm beyond; capped at 1', () =
 });
 
 cas('permanent labels: live, humans and largest only', () => {
-  const noeuds = [
+  const nodes = [
     { id: 'h', humain: true, poids: 0 },
     { id: 'v', vivant: true, poids: 1 },
     { id: 'a', poids: 50 }, { id: 'b', poids: 40 }, { id: 'c', poids: 30 }, { id: 'd', poids: 2 },
   ];
-  assert.deepEqual([...R.permanentTags(noeuds, 2)].sort(), ['a', 'b', 'h', 'v']);
+  assert.deepEqual([...R.permanentTags(nodes, 2)].sort(), ['a', 'b', 'h', 'v']);
 });
 
 cas('repository name: always on 3 h and 24 h; on long periods, from 3 nodes', () => {

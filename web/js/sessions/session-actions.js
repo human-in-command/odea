@@ -7,6 +7,10 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+/** @typedef {import('./session-actions-core.js').ActionSession} ActionSession */
+/** @typedef {import('./session-actions-pure.js').SessionActionContext} SessionActionContext */
+/** @typedef {Parameters<typeof openFloatingMenu>[0]['fill']} MenuFill */
+
 import { h } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
 import { tp } from '../i18n/i18n-pure.js';
@@ -27,9 +31,12 @@ export { batchHandoffStrip, effortStrip, handoffNoteStrip, handoffStrip, openThr
 // the participants card is rebuilt at the thread heartbeat, the Network sheet at each
 // reread; the menu does not live in those nodes and does not disappear with them.
 
+/** @type {Awaited<ReturnType<typeof openFloatingMenu>> | null} */
 let openMenuCtrl = null;
+/** @type {HTMLElement | null} */
 let openMenuAnchor = null;
 
+/** @returns {boolean} */
 export function menuIsOpen() { return Boolean(openMenuCtrl && openMenuCtrl.isOpen()); }
 
 export function closeMenu() {
@@ -39,8 +46,12 @@ export function closeMenu() {
 /**
  * The "..." button of a session. `fill()` returns (or promises) `{titre, items}` at opening
  * time: the effect of "end" is read again then, not at the rendering of the card.
+ * @param {string} label
+ * @param {MenuFill} fill
+ * @returns {HTMLButtonElement}
  */
 export function menuButton(label, fill) {
+  /** @type {HTMLButtonElement} */
   const b = h('button', { class: 'gs-more', type: 'button', 'aria-haspopup': 'menu',
     'aria-expanded': 'false', title: tp('gs.actions_on', { nom: label }), 'aria-label': tp('gs.actions_on', { nom: label }) },
     h('span', { 'aria-hidden': 'true', text: '⋯' }));
@@ -55,6 +66,8 @@ export function menuButton(label, fill) {
 /**
  * Opens the menu under `anchor`. Items: `{label, aide, danger, desactive, action}` or `'-'`
  * (separator).
+ * @param {HTMLElement} anchor
+ * @param {MenuFill} fill
  */
 export async function doOpenMenu(anchor, fill) {
   closeMenu();
@@ -76,8 +89,11 @@ export async function doOpenMenu(anchor, fill) {
 
 // -- the effort panel ---------------------------------------------------------------------
 
+/** @type {ReturnType<typeof openDialog> | null} */
 let effortDialog = null;
+/** @type {(() => void) | null} */
 let effortResize = null;
+/** @type {HTMLElement | null} */
 let menuAnchor = null; // the anchor of the last opened menu (the "...")
 
 function closeEffort() {
@@ -87,6 +103,9 @@ function closeEffort() {
   dlg.close({ restoreFocus: false });
 }
 
+/**
+ * @param {ActionSession} s
+ */
 function setEffort(s) {
   closeEffort();
   const b = effortStrip(s, { fermer: closeEffort, apres: forgetSessions });
@@ -118,6 +137,9 @@ function setEffort(s) {
 
 /**
  * `sessionItems`, the effort action wired for the three screens (they import it from here).
+ * @param {ActionSession | null | undefined} s
+ * @param {SessionActionContext} ctx
+ * @returns {ReturnType<typeof pureSessionItems>}
  */
 export function sessionItems(s, ctx) {
   const c = 'effort' in ctx ? ctx : { ...ctx, effort: s ? () => setEffort(s) : null };

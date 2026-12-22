@@ -125,7 +125,7 @@ func (r *UIRepo) ListForYouLastVisibleMessages(ctx context.Context, threadIDs []
 		SELECT t.tid, m.id, m.kind,
 		       CASE
 		         WHEN a.id IS NULL THEN NULL
-		         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea'
+		         WHEN a.agent_type = 'human' THEN a.name || '@odea'
 		         ELSE a.name || '@' || mach.name
 		       END,
 		       COALESCE(a.id, 0),
@@ -177,7 +177,7 @@ func (r *UIRepo) ListForYouThreadExcerpts(ctx context.Context, threadIDs []int64
 	}
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT t.tid,
-		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || mach.name END,
+		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || mach.name END,
 		       a.id, a.name,
 		       COALESCE(a.user_id, mach.owner_user_id, 0),
 		       s.code, s.role, a.agent_type, `+uiSessionRepoSQLExpr("'aucun'")+`,
@@ -229,7 +229,7 @@ func (r *UIRepo) ListForYouOpenThreads(ctx context.Context, userID int64) ([]uip
 			       LEFT JOIN sessions ms ON ms.id = mp.session_id
 			       WHERE mp.thread_id = t.id
 			         AND ma.user_id = $1
-			         AND ma.agent_type IN ('human', 'humain')
+			         AND ma.agent_type = 'human'
 			         AND (mp.session_id IS NULL OR ms.ended_at IS NULL)
 		       )
 		FROM threads t

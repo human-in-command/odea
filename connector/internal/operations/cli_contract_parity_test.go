@@ -1,27 +1,25 @@
 package operations
 
 import (
+	"encoding/json"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/v3fake"
 	"strings"
 	"testing"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 func TestCLIContractOperationsParsing(t *testing.T) {
 	t.Run("thread pending invitations with and without expiry", func(t *testing.T) {
-		g, _ := fakeOperations(pyjson.O(
-			"id", int64(42),
-			"subject", "Contract check",
-			"state", "open",
-			"participants", []any{},
-			"pending_invitations", []any{
-				pyjson.O("agent", "worker@host-a", "expires_at", "2026-12-07T15:30:00Z"),
-				pyjson.O("target_agent_name", "partner-bot", "expires_at", nil),
-			},
-			"me", pyjson.O("participant", true),
-		), nil)
+		detail := v3fake.ThreadDetail(42, "Contract check", apiv3.ThreadStateOpen)
+		detail.Me = apiv3.ThreadCaller{Participant: true}
+		detail.PendingInvitations = []apiv3.PendingInvite{
+			{Agent: "worker@host-a", ExpiresAt: strptr("2026-12-07T15:30:00Z")},
+			{TargetAgentName: "partner-bot"},
+		}
+		g, _ := fakeOperations(detail, nil)
 		out, err := g.thread(A{"thread": grammar.Int64(42)}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -35,11 +33,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 	})
 
 	t.Run("invite pending approval flag", func(t *testing.T) {
-		g, _ := fakeOperations(pyjson.O(
-			"pending", true,
-			"pending_invitation", true,
-			"participant", pyjson.O("name", "partner-bot"),
-		), nil)
+		g, _ := fakeOperations(v3fake.InvitePending("partner-bot"), nil)
 		out, err := g.invite(A{"thread": grammar.Int64(42), "addresses": grammar.StrList("partner-bot")}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -50,10 +44,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 	})
 
 	t.Run("invite already in thread", func(t *testing.T) {
-		g, _ := fakeOperations(pyjson.O(
-			"added", false,
-			"participant", pyjson.O("name", "partner-bot"),
-		), nil)
+		g, _ := fakeOperations(v3fake.InviteAdded(false, "partner-bot"), nil)
 		out, err := g.invite(A{"thread": grammar.Int64(42), "addresses": grammar.StrList("partner-bot")}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -67,10 +58,7 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 	})
 
 	t.Run("invite newly added", func(t *testing.T) {
-		g, _ := fakeOperations(pyjson.O(
-			"added", true,
-			"participant", pyjson.O("name", "partner-bot"),
-		), nil)
+		g, _ := fakeOperations(v3fake.InviteAdded(true, "partner-bot"), nil)
 		out, err := g.invite(A{"thread": grammar.Int64(42), "addresses": grammar.StrList("partner-bot")}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -99,12 +87,10 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 	})
 
 	t.Run("spawn auto tool from top-level and english parameters", func(t *testing.T) {
-		g, _ := fakeOperations(pyjson.O(
-			"id", int64(88),
-			"state", "pending",
-			"tool", "codex",
-			"action", pyjson.O("id", int64(88), "state", "pending", "parameters", pyjson.O("tool", "codex")),
-		), nil)
+		spawn := v3fake.Spawn(88)
+		spawn.Tool = "codex"
+		spawn.Action = apiv3.Action{ID: 88, State: apiv3.ActionStateRequested, Parameters: json.RawMessage(`{"tool": "codex"}`)}
+		g, _ := fakeOperations(spawn, nil)
 		out, err := g.launch(A{"thread": grammar.Int64(42), "machine": grammar.Str("host-a"), "role": grammar.Str("Worker"), "repo": grammar.Str("demo")}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -115,11 +101,10 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 	})
 
 	t.Run("spawn states the level fallback", func(t *testing.T) {
-		g, _ := fakeOperations(pyjson.O(
-			"id", int64(89),
-			"tool", "claude-code",
-			"level_fallback", pyjson.O("line", "Level expert requested, advanced obtained: x (subscription saturated)."),
-		), nil)
+		spawn := v3fake.Spawn(89)
+		spawn.Tool = "claude-code"
+		spawn.LevelFallback = &apiv3.LevelFallbackDetail{Line: "Level expert requested, advanced obtained: x (subscription saturated)."}
+		g, _ := fakeOperations(spawn, nil)
 		out, err := g.launch(A{"thread": grammar.Int64(42), "machine": grammar.Str("host-a"), "role": grammar.Str("Worker"), "repo": grammar.Str("demo"), "level": grammar.Str("expert")}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -130,6 +115,8 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 	})
 
 	t.Run("pulse delivery_blocked object and query filters", func(t *testing.T) {
+		// The pulse stays a literal: it tells its items from its trees by the
+		// presence of the "trees" key, which a typed reply always carries.
 		g, seen := fakeOperations(pyjson.O(
 			"items", []any{
 				pyjson.O(

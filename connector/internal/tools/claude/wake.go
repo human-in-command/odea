@@ -192,16 +192,7 @@ func (c *Claude) drive(l *claudeDelivery) {
 	c.lmu.Lock()
 	bin, folder, mode := r.Binary, r.Folder, r.Mode
 	c.lmu.Unlock()
-	if folder == "" {
-		// without a working directory, the turn would not start in the right place
-		c.noteWake(r, "unknown working directory for conversation")
-		return
-	}
-	if st, err := os.Stat(folder); err != nil || !st.IsDir() {
-		// A removed worktree — without this check, the failure read "fork/exec
-		// …systemd-run: no such file or directory".
-		c.noteWake(r, "working directory for conversation not found: "+folder)
-		c.TurnFailed(l.key, false, "working directory of the conversation not found")
+	if !c.folderFound(l.key, r, folder) {
 		return
 	}
 	// (C): Claude is logged out on the machine — any wake-up would hit the login
@@ -223,6 +214,9 @@ func (c *Claude) drive(l *claudeDelivery) {
 	// it the messages.
 	if c.aliveInRegistry(l.key) {
 		c.noteWake(r, "a process holds the conversation but its messaging channel is not responding")
+		return
+	}
+	if c.globalMCPBlocksWake(l.key, r) {
 		return
 	}
 	if c.backgroundWake(r) {

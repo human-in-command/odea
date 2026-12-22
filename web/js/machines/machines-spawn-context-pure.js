@@ -251,9 +251,10 @@ export function splitSessionsByRepo(aliveOnes, repo) {
  * same repository (`repos` / `depots` or a mention in the subject).
  */
 /**
- * @param {ThreadIn[] | null | undefined} threads
+ * @template {ThreadIn} T
+ * @param {T[] | null | undefined} threads
  * @param {string | null | undefined} repo
- * @returns {Array<{fil: ThreadIn, memeDepot: boolean}>}
+ * @returns {Array<{fil: T, memeDepot: boolean}>}
  */
 export function sortThreadsByRepo(threads, repo) {
   const d = String(repo || '').trim().toLowerCase();
@@ -267,9 +268,9 @@ export function sortThreadsByRepo(threads, repo) {
     if (shares.includes(d)) return true;
     return foldCard(f.sujet || f.subject || '').includes(foldCard(d));
   };
-  /** @type {Array<{fil: ThreadIn, memeDepot: boolean}>} */
+  /** @type {Array<{fil: T, memeDepot: boolean}>} */
   const yes = [];
-  /** @type {Array<{fil: ThreadIn, memeDepot: boolean}>} */
+  /** @type {Array<{fil: T, memeDepot: boolean}>} */
   const no = [];
   for (const thread of list) {
     if (matches(thread)) yes.push({ fil: thread, memeDepot: true });

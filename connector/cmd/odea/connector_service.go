@@ -372,6 +372,7 @@ func startServiceLoops(c *connector.Connector, ch state.Paths, shut func(), log 
 	go c.RotationLoop()     // the machine's token is renewed
 	go c.ConnectionsLoop()  // the connection state of the tools, at each heartbeat
 	go c.ReconnectionLoop() // Reconnect from the "For You" card
+	go c.LoadLoop()         // the load of the machine, minute by minute
 	if c.Metrics != nil {
 		go c.SessionsLoop()
 	}

@@ -13,6 +13,10 @@ import { asksDecision, remarkAuthor, sendClears, followDraft, panelContents, fil
 import { tp } from '../i18n/i18n-pure.js';
 import { IDENTITY_HUMAN, abbreviate, shortName } from './decks-screen-shared.js';
 import { pendingRemarkIds } from './decks-round-pure.js';
+/** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
+// A deck file is read as an attachment by the shared renderers: its id is a string until it is saved,
+// and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
+// state that; nothing changes at run time.
 
 /** @param {any[]} rs @param {Set<number>} pendingIds the remarks of the round, from the server @param {(a: any, n: number) => any} passageQuote */
 function renderBlockModalRemarks(rs, pendingIds, passageQuote) {
@@ -96,7 +100,7 @@ export function createDeckBlockModal({
     if (id === null) { closeBlockModal(); return; }
     const b = block(id);
     if (!b) { closeBlockModal(); return; }
-    const cards = (visible().cartes || []).flatMap(panelContents);
+    const cards = (visible().cards || []).flatMap(panelContents);
     const idx = cards.findIndex((x) => x.id === id);
     const prevId = idx > 0 ? cards[idx - 1].id : null;
     const nextId = idx >= 0 && idx < cards.length - 1 ? cards[idx + 1].id : null;
@@ -121,7 +125,7 @@ export function createDeckBlockModal({
     if (b.type === 'attachment' && b.attachment && classifyDeckAttachment(b.attachment) === 'image') {
       const p = b.attachment;
       mediaEl = h('div', { class: 'trv-bmodal-img' },
-        imageFrame(tid, fileOf(p), { taille: 'l' }));
+        imageFrame(tid, /** @type {Attachment} */ (fileOf(p)), { size: 'l' }));
     } else {
       mediaEl = h('div', { class: 'trv-bmodal-body' }, blockBody(b));
     }
@@ -135,8 +139,8 @@ export function createDeckBlockModal({
     if (canWrite() && !b.archived) {
       const ta = h('textarea', { class: 'trv-inline-ta', rows: '2', placeholder: tp('te.inline_ph', { id: b.id }),
         dataset: { bloc: String(b.id), f: `mta${b.id}` } });
-      ta.value = brs.lire(b.id);
-      followDraft(ta, (text) => brs.garder(b.id, text));
+      ta.value = brs.read(b.id);
+      followDraft(ta, (text) => brs.keep(b.id, text));
       const err = h('div', { class: 'cmp-stat', role: 'alert' });
       const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('te.note_on_n', { id: b.id }) });
       ok.addEventListener('click', async () => {
@@ -146,7 +150,7 @@ export function createDeckBlockModal({
         clear(err);
         try {
           await sendRemark(b.id, null, text, { auto_resume: asksDecision(b) });
-          if (sendClears(text, brs.lire(b.id))) brs.garder(b.id, '');
+          if (sendClears(text, brs.read(b.id))) brs.keep(b.id, '');
           draw(true);
           renderBlockModal();
         } catch (e) {

@@ -31,9 +31,9 @@ test('the view is persisted: list by default, grid once chosen, refused storage 
 });
 
 test('the G key toggles; other shortcuts stay unchanged', () => {
-  assert.deepEqual(T.keyStroke('g'), { vue: true });
-  assert.deepEqual(T.keyStroke('G'), { vue: true });
-  assert.deepEqual(T.keyStroke('j'), { aller: 1 });
+  assert.deepEqual(T.keyStroke('g'), { view: true });
+  assert.deepEqual(T.keyStroke('G'), { view: true });
+  assert.deepEqual(T.keyStroke('j'), { move: 1 });
   assert.equal(T.gridColumns('bureau'), 3);
   assert.equal(T.gridColumns('mobile'), 2);
 });
@@ -63,13 +63,13 @@ test('arrows follow grid rows; a section opens a new row', () => {
 test('preview of a text block: its title, then the start of its text without Markdown', () => {
   const b = { id: 1, type: 'text', content: '## Contexte\n\nMesure **2026-10-09** sur `Demo`.\n\n| A | B |\n|---|---|\n| x | y |\n' };
   const a = T.textPreview(b);
-  assert.equal(a.titre, 'Contexte');
-  assert.equal(a.extrait, 'Mesure 2026-10-09 sur Demo. A B x y');
+  assert.equal(a.title, 'Contexte');
+  assert.equal(a.excerpt, 'Mesure 2026-10-09 sur Demo. A B x y');
   const long = T.textPreview({ id: 2, type: 'text', content: 'Sans titre ' + 'mot '.repeat(200) });
-  assert.equal(long.titre, null);
-  assert.ok(long.extrait.length <= T.PREVIEW_MAX + 1);
-  assert.ok(long.extrait.endsWith('…'));
-  assert.deepEqual(T.textPreview({ id: 3, type: 'text', content: '' }), { titre: null, extrait: '' });
+  assert.equal(long.title, null);
+  assert.ok(long.excerpt.length <= T.PREVIEW_MAX + 1);
+  assert.ok(long.excerpt.endsWith('…'));
+  assert.deepEqual(T.textPreview({ id: 3, type: 'text', content: '' }), { title: null, excerpt: '' });
 });
 
 test('"Decide the N to see": the grid footer action on phones', () => {

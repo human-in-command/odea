@@ -1776,6 +1776,48 @@ export interface Apiv3MachineInventory {
 /** Go: odea/shared/apiv3.MachineKind */
 export type Apiv3MachineKind = 'application' | 'machine';
 
+/** Go: odea/shared/apiv3.MachineLoad */
+export interface Apiv3MachineLoad {
+  state: Apiv3MachineLoadState;
+  minute: string;
+  last?: Apiv3MachineLoadMinute;
+  mean_10m?: Apiv3MachineLoadMean;
+}
+
+/** Go: odea/shared/apiv3.MachineLoadBatchResponse */
+export interface Apiv3MachineLoadBatchResponse {
+  accepted: number;
+}
+
+/** Go: odea/shared/apiv3.MachineLoadGPU */
+export interface Apiv3MachineLoadGPU {
+  index: number;
+  name: string;
+  percent?: number;
+  memory_used_bytes?: number;
+  memory_total_bytes?: number;
+}
+
+/** Go: odea/shared/apiv3.MachineLoadMean */
+export interface Apiv3MachineLoadMean {
+  cpu_percent?: number;
+  memory_used_bytes?: number;
+}
+
+/** Go: odea/shared/apiv3.MachineLoadMinute */
+export interface Apiv3MachineLoadMinute {
+  minute: string;
+  cpu_percent?: number;
+  cpu_percent_max?: number;
+  cpu_count?: number;
+  memory_used_bytes?: number;
+  memory_total_bytes?: number;
+  gpus?: Apiv3MachineLoadGPU[];
+}
+
+/** Go: odea/shared/apiv3.MachineLoadState */
+export type Apiv3MachineLoadState = 'fresh' | 'stale';
+
 /** Go: odea/shared/apiv3.MachineOverview */
 export interface Apiv3MachineOverview {
   id: number;
@@ -1800,6 +1842,7 @@ export interface Apiv3MachineOverview {
   owner?: string;
   launches_elsewhere?: boolean;
   unread?: Apiv3UnreadPart[];
+  load?: Apiv3MachineLoad;
 }
 
 /** Go: odea/shared/apiv3.MachineRepository */
@@ -1903,6 +1946,36 @@ export interface Apiv3MeasuredPresence {
   k3s_namespaces: string[] | null;
   ports: string[] | null;
   domains: string[] | null;
+}
+
+/** Go: odea/shared/apiv3.MemoryJoinableThread */
+export interface Apiv3MemoryJoinableThread {
+  thread_id: number;
+  subject: string;
+  matches: number;
+  join: string;
+}
+
+/** Go: odea/shared/apiv3.MemoryResultKind */
+export type Apiv3MemoryResultKind = 'decision' | 'document' | 'message' | 'thread';
+
+/** Go: odea/shared/apiv3.MemorySearchResponse */
+export interface Apiv3MemorySearchResponse {
+  results: Apiv3MemorySearchResult[] | null;
+  joinable: Apiv3MemoryJoinableThread[] | null;
+  next?: string;
+}
+
+/** Go: odea/shared/apiv3.MemorySearchResult */
+export interface Apiv3MemorySearchResult {
+  kind: Apiv3MemoryResultKind;
+  id: number;
+  thread_id: number;
+  thread_subject: string;
+  at: string;
+  author?: string;
+  excerpt: string;
+  open: string;
 }
 
 /** Go: odea/shared/apiv3.MergedRepository */
@@ -3606,7 +3679,7 @@ export interface Apiv3UnmergeResponse {
 }
 
 /** Go: odea/shared/apiv3.UnreadPart */
-export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'machine_choices' | 'machine_tokens' | 'merge_targets' | 'open_sessions' | 'quotas' | 'successor_presence' | 'thread_projects' | 'thread_sheet' | 'token_activity' | 'tool_accounts';
+export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'merge_targets' | 'open_sessions' | 'quotas' | 'successor_presence' | 'thread_projects' | 'thread_sheet' | 'token_activity' | 'tool_accounts';
 
 /** Go: odea/shared/apiv3.UpdateRequestStatusInner */
 export interface Apiv3UpdateRequestStatusInner {
@@ -10210,6 +10283,7 @@ export interface Routes {
   'GET /api/v3/projects/{repo_id}/{sub}': ListVersionsPayload | Apiv3ProjectView;
   'GET /api/v3/pulse': Apiv3PulseResponse;
   'GET /api/v3/requests/{message_id}': Apiv3RequestDetailResponse;
+  'GET /api/v3/search': Apiv3MemorySearchResponse;
   'GET /api/v3/selfdoc': UiUISelfDoc;
   'GET /api/v3/services': ServicesPayload;
   'GET /api/v3/services/published': ServicesPayload;
@@ -10602,6 +10676,7 @@ export interface Routes {
   'PUT /api/v3/connector/activity': Apiv3ConnectorActivityResponse;
   'PUT /api/v3/connector/choices': OrchestrationConnectorChoicesResponseJSON;
   'PUT /api/v3/connector/installations': Apiv3ConnectorInstallationsResponse;
+  'PUT /api/v3/connector/machine-load': Apiv3MachineLoadBatchResponse;
   'PUT /api/v3/connector/permissions': Apiv3PutPermissionResponse;
   'PUT /api/v3/connector/quotas': OrchestrationConnectorQuotasResponseJSON;
   'PUT /api/v3/connector/sessions/metrics': Apiv3SessionsMetricsResponse;

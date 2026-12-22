@@ -13,15 +13,24 @@ func LevelFallbackOf(params map[string]any) *domain.LevelFallback {
 	if !ok {
 		return nil
 	}
-	f := &domain.LevelFallback{
-		Requested: JSONString(raw, "requested"),
-		Obtained:  JSONString(raw, "obtained"),
-		Reason:    JSONString(raw, "reason"),
-	}
-	if f.Requested == "" {
+	return recordedLevelFallback(JSONString(raw, "requested"), JSONString(raw, "obtained"), JSONString(raw, "reason"))
+}
+
+// StoredLevelFallback is LevelFallbackOf for stored parameters read field by field.
+func StoredLevelFallback(params StoredObject) *domain.LevelFallback {
+	raw, ok := StoredValue[StoredObject](params["level_fallback"])
+	if !ok {
 		return nil
 	}
-	return f
+	return recordedLevelFallback(raw.String("requested"), raw.String("obtained"), raw.String("reason"))
+}
+
+// recordedLevelFallback: a fallback without the level asked for says nothing.
+func recordedLevelFallback(requested, obtained, reason string) *domain.LevelFallback {
+	if requested == "" {
+		return nil
+	}
+	return &domain.LevelFallback{Requested: requested, Obtained: obtained, Reason: reason}
 }
 
 // JSONString returns the first trimmed non-empty string found at any of keys in m.

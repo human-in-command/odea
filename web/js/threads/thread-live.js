@@ -1,59 +1,66 @@
 /*
  * Odea v2 — thread-live.js:
- * Live tracking for an open thread: inline question controls (`setQuestionsThread`),
- * off-screen question bubbles (`setBubbles`, `followQuestions`), 5 s heartbeat polling and
- * reread of what a change made stale (`followThread`), grouped file-line reread
- * (`rereadLinesFiles`), and incremental
- * fingerprint-gated sheet refresh (`refreshThread`).
+ * Live tracking for an open thread: the 5 s heartbeat and the reread of what a change made
+ * stale (`followThread`), what they apply to the message stream, and the grouped file-line
+ * reread (`rereadLinesFiles`). Questions and their
+ * bubbles live in thread-questions.js, the sheet refresh in thread-refresh.js.
  *
  * Native ES module, no build tool.
  */
 
-import { $, $$, api, clear, h, HUMAN_TYPE, ifText } from '../core/core.js';
+import { $, $$, api, HUMAN_TYPE } from '../core/core.js';
 import { createRouteReader, messageRoutes, threadRoutes } from '../core/change-pure.js';
 import { POLL_DELAY_MS } from '../core/core-pure.js';
 import { readActivity } from '../activity/activity.js';
 import { linesToReread } from '../decks/decks-pure.js';
 import { readWorksRail, setDocuments } from '../documents/documents-rail-store.js';
-import { ptDone, ptState } from '../for-you/for-you-shared.js';
-import { ptQuestion } from '../for-you/for-you-questions.js';
-import { goalCardSig } from './goal-pure.js';
-import { t as tr } from '../i18n/i18n.js';
-import { tp } from '../i18n/i18n-pure.js';
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
   rememberMessagePageRefs, renderMermaid } from '../messages/messages.js';
-import { whoLabel } from './one-to-one-thread-pure.js';
-import { peopleCard, readListening, updateGuestsOfThread, updateMarksListening } from '../participants/participants.js';
-import { bubbleLabel, questionBubbles, stickAfterNewMessages } from './question-bubble-pure.js';
+import { readListening } from '../participants/participants.js';
+import { stickAfterNewMessages } from './question-bubble-pure.js';
 import { followReactions } from '../messages/reactions.js';
 import { readHumanSecretsThread, setHumanSecretsThread, stateSecretEl } from '../messages/secret.js';
 import { classifyPollMessages } from '../composer/shortcuts-pure.js';
-import { busy, current, threadId } from '../shell/state.js';
+import { current, threadId } from '../shell/state.js';
 import { readPermissionsThread, setPermissionsThread } from './thread-permission.js';
-import { wakeupsSig } from '../wakeups/wakeups-pure.js';
-import { markSeen, threadEssence, threadWithoutAgent } from './thread-prefs.js';
-import { decisionsBlock, goalCard, guestsBadge, threadFacts, updateWakeups,
-  wakeupBannerOf, wakeupPillOf } from './thread-rail.js';
+import { markSeen } from './thread-prefs.js';
+import { createThreadQuestions } from './thread-questions.js';
+import { refreshThread } from './thread-refresh.js';
+
+/** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
+/** @typedef {import('./thread-prefs.js').TrackedThread} TrackedThread */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Routes} Routes */
+/** @typedef {Routes['GET /api/v3/threads/{thread_id}/messages']} MessagePage */
+/** @typedef {Routes['GET /api/v3/threads/{thread_id}/documents']} DocumentList */
+/** @typedef {Routes['GET /api/v3/threads/{thread_id}/attachments']} AttachmentList */
+/** @typedef {Parameters<typeof messageEl>[0]} Message */
 
 const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
 /**
+ * @param {number} id
+ * @param {string} path what to read under the thread
+ * @returns {Promise<any>} the answer, typed by the caller; null when the read failed
+ */
+const readThread = (id, path) => api('GET', `/api/v3/threads/${id}${path}`, undefined, POLL_DELAY).catch(() => null);
+
+/**
  * The answers of the routes asked for, in the order of `THREAD_ROUTES`; null for a route
  * left unread or whose read failed.
- * @param {{id: number, apres: number}} f
+ * @param {TrackedThread} f
  * @param {Set<string>} routes
+ * @returns {Promise<[MessagePage|null, ThreadDetail|null, DocumentList|null, AttachmentList|null,
+ *   Awaited<ReturnType<typeof readWorksRail>>, Awaited<ReturnType<typeof readPermissionsThread>>,
+ *   Awaited<ReturnType<typeof readHumanSecretsThread>>]>}
  */
 function readRoutes(f, routes) {
   /** @template T @param {string} route @param {() => T} call @returns {T|null} */
   const read = (route, call) => (routes.has(route) ? call() : null);
-  /** @param {string} path */
-  const get = (path) => api('GET', `/api/v3/threads/${f.id}${path}`, undefined, POLL_DELAY)
-    .catch(() => null);
   return Promise.all([
-    read('messages', () => get(`/messages?after=${f.apres}&limit=50${hiddenParam(f.id)}`)),
-    read('thread', () => get('')),
-    read('documents', () => get('/documents?limit=200&order=recent')),
-    read('attachments', () => get('/attachments?limit=200&order=recent')),
+    read('messages', () => readThread(f.id, `/messages?after=${f.after}&limit=50${hiddenParam(f.id)}`)),
+    read('thread', () => readThread(f.id, '')),
+    read('documents', () => readThread(f.id, '/documents?limit=200&order=recent')),
+    read('attachments', () => readThread(f.id, '/attachments?limit=200&order=recent')),
     read('decks', () => readWorksRail(f.id, POLL_DELAY)),
     read('permissions', () => readPermissionsThread(f.id, POLL_DELAY)),
     read('secrets', () => readHumanSecretsThread(f.id, POLL_DELAY)),
@@ -61,120 +68,109 @@ function readRoutes(f, routes) {
 }
 
 /**
- * Builds the live question-bubble and 5 s heartbeat controllers bound to `thread.js`.
+ * The new messages of a page enter the stream; those already shown are rewritten.
+ * @param {TrackedThread} f
+ * @param {MessagePage} page
+ * @param {(stream: TrackedThread['stream']) => void} goAtBottom
+ * @param {(fresh: TrackedThread['fresh'], count: number) => void} signalFresh
+ * @returns {Message[]|null} the messages added; null for a page without items
  */
-export function createThreadLive({
-  getTrackingThread,
-  loadThread,
-  syncOpenThreadTags,
-  threadStruct,
-  threadParticipantsSig,
-  codesSessions,
-  goAtBottom,
-  signalFresh,
-  skipA,
-}) {
-  let listeningTics = 0;
-  let obsQuestions = null;
-
-  function setQuestionsThread(f) {
-    const qs = ((ptState.data && (ptState.data.all_questions || ptState.data.questions)) || []).filter((q) => q.thread_id === f.id
-      && !ptDone.has(q.request_id));
-    const ids = new Set(qs.map((q) => q.request_id));
-    for (const zone of $$('.pt-q-thread', f.box)) {
-      if (ids.has(Number(zone.dataset.rid))) continue;
-      if (zone.contains(document.activeElement) || zone.classList.contains('envoi')) continue;
-      const card = zone.closest('.msg');
-      zone.remove();
-      if (card) card.classList.remove('attend');
-    }
-    for (const q of qs) {
-      const card = $(`.msg.request[data-mid="${q.request_id}"]`, f.box);
-      if (!card || $('.pt-q-thread', card)) continue;
-      card.classList.add('attend');
-      card.appendChild(ptQuestion(q, { dansLeFil: true, rows: '2',
-        placeholder: q.options && q.options.length ? tr('pt.opt_placeholder') : tr('pt.free_placeholder') }));
-    }
-  }
-
-  function goQuestion(f, rid) {
-    const el = $(`.msg[data-mid="${rid}"]`, f.box);
-    if (!el) return;
-    skipA(el);
-    el.classList.add('ancre');
-    setTimeout(() => el.classList.remove('ancre'), 2600);
-  }
-
-  function setBubbles(f) {
-    const { flux: stream, bulles: bubbles, col } = f;
-    if (!bubbles || !stream.isConnected) return;
-    const rf = stream.getBoundingClientRect();
-    const rc = col.getBoundingClientRect();
-    const cards = $$('.msg.attend', f.box).map((el) => {
-      const r = el.getBoundingClientRect();
-      return { rid: Number(el.dataset.mid), haut: stream.scrollTop + r.top - rf.top, hauteur: r.height };
-    });
-    const list = questionBubbles(/** @type {any} */ (cards), { scrollTop: stream.scrollTop, clientHeight: stream.clientHeight,
-      scrollHeight: stream.scrollHeight });
-    bubbles.style.top = `${Math.round(rf.top - rc.top)}px`;
-    bubbles.style.height = `${Math.round(rf.height)}px`;
-    bubbles.style.right = `${Math.round(rc.right - rf.right + (stream.offsetWidth - stream.clientWidth) + 6)}px`;
-    const sig = list.map((b) => `${b.rids.join('+')}@${b.y}${b.sens}`).join(',');
-    if (bubbles.dataset.sig === sig) return;
-    bubbles.dataset.sig = sig;
-    clear(bubbles);
-    for (const b of list) {
-      const n = b.rids.length;
-      const title = bubbleLabel(n, b.sens);
-      const bt = h('button', { class: 'q-bubble ' + b.sens, type: 'button', title, 'aria-label': title,
-        onclick: () => goQuestion(f, b.sens === 'haut' ? b.rids[n - 1] : b.rids[0]) },
-      h('span', { class: 'q-bulle-g', text: '?', 'aria-hidden': 'true' }),
-      n > 1 ? h('span', { class: 'q-bubble-n', text: String(n) }) : null);
-      bt.style.top = `${b.y}px`;
-      bubbles.appendChild(bt);
-    }
-  }
-
-  function followQuestions(f) {
-    if (obsQuestions) obsQuestions.forEach((o) => o.disconnect());
-    obsQuestions = [];
-    let planned = 0;
-    const update = (putDown) => {
-      if (putDown) f.__poser = true;
-      if (planned) return;
-      planned = requestAnimationFrame(() => {
-        planned = 0;
-        if (getTrackingThread() !== f) return;
-        if (f.__poser) { f.__poser = false; setQuestionsThread(f); }
-        setBubbles(f);
-      });
-    };
-    f.majQuestions = update;
-    f.flux.addEventListener('scroll', () => update(false), { passive: true });
-    if (typeof MutationObserver !== 'undefined') {
-      const mo = new MutationObserver(() => update(true));
-      mo.observe(f.box, { childList: true, subtree: true });
-      obsQuestions.push(mo);
-    }
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(() => update(false));
-      ro.observe(f.flux);
-      ro.observe(f.box);
-      obsQuestions.push(ro);
-    }
-    update(true);
-  }
-
-  window.addEventListener('odea:pourtoi', () => {
-    const f = getTrackingThread();
-    if (f && f.majQuestions && current === 'threads' && threadId === f.id) f.majQuestions(true);
+function applyMessages(f, page, goAtBottom, signalFresh) {
+  if (!page.items || !page.items.length) return null;
+  const empty = $(':scope > .empty', f.box);
+  const alreadyShownIds = new Set(
+    $$('.msg[data-mid]', f.box).map((el) => Number(el.dataset.mid)).filter(Number.isFinite)
+  );
+  const { toAdd, toUpdate, after: afterNew } = classifyPollMessages({
+    pageItems: page.items,
+    after: f.after,
+    shownIds: alreadyShownIds,
   });
+  f.after = afterNew;
+  for (const m of /** @type {Message[]} */ (toUpdate)) {
+    msgsById.set(m.id, m);
+    const already = f.box.querySelector(`.msg[data-mid="${m.id}"]`);
+    if (already) already.replaceWith(messageEl(m, msgsById));
+  }
+  /** @type {Message[]} */
+  const added = [];
+  for (const m of /** @type {Message[]} */ (toAdd)) {
+    msgsById.set(m.id, m);
+    const el = addMessage(f.box, m);
+    if (el) el.classList.add('neuf');
+    added.push(m);
+  }
+  const fresh = added.length;
+  if ((fresh || toUpdate.length) && empty) empty.remove();
+  if (fresh) {
+    const threadResponseInFlight = Boolean(
+      f.stream.__questionRepliedAt && (Date.now() - f.stream.__questionRepliedAt) < 10000
+    );
+    if (threadResponseInFlight) f.stream.__questionRepliedAt = 0;
+    f.stream.__stuck = stickAfterNewMessages({
+      wasStuck: Boolean(f.stream.__stuck),
+      messages: added,
+      humanType: HUMAN_TYPE,
+      threadReplyInFlight: threadResponseInFlight,
+    });
+  }
+  if (fresh && f.stream.__stuck) goAtBottom(f.stream);
+  else if (fresh) signalFresh(f.fresh, fresh);
+  markSeen(f.id, f.after);
+  renderMermaid();
+  return added;
+}
 
+/**
+ * What a page says of messages already in the stream: delivery, reactions, secrets.
+ * @param {TrackedThread} f
+ * @param {MessagePage} page
+ * @param {number} fresh
+ */
+function applyMessageStates(f, page, fresh) {
+  if (page.delivery) {
+    for (const [id, d] of Object.entries(page.delivery)) {
+      const m = msgsById.get(Number(id));
+      if (m) m.delivery = d;
+      const curEl = f.box.querySelector(`.msg[data-mid="${id}"] .msg-dlv`);
+      const neu = deliveryEl(d);
+      if (curEl && neu) curEl.replaceWith(neu);
+    }
+  }
+  if (fresh || (page.delivery && Object.keys(page.delivery).length)) readActivity();
+  // The server's reaction groups carry the pill fields; `who` may be null on the wire (the pill type says an array).
+  if (page.reactions) followReactions(f.box, /** @type {Record<number, import('../messages/reactions-pure.js').ReactionPill[] | undefined>} */ (/** @type {unknown} */ (page.reactions)), msgsById);
+  if (page.secrets) {
+    for (const [id, s] of Object.entries(page.secrets)) {
+      const m = msgsById.get(Number(id));
+      if (m) m.secret = s;
+      const curEl = f.box.querySelector(`.msg[data-mid="${id}"] .secret-state`);
+      const neu = stateSecretEl(s);
+      if (curEl && neu && curEl.textContent !== neu.textContent) curEl.replaceWith(neu);
+    }
+  }
+}
+
+/**
+ * Builds the live question-bubble and 5 s heartbeat controllers bound to `thread.js`.
+ * @param {object} screen
+ * @param {() => TrackedThread|null} screen.getTrackingThread
+ * @param {(id: number, keep?: boolean) => unknown} screen.loadThread
+ * @param {() => void} screen.syncOpenThreadTags
+ * @param {(stream: TrackedThread['stream']) => void} screen.goAtBottom
+ * @param {(fresh: TrackedThread['fresh'], count: number) => void} screen.signalFresh
+ * @param {(el: HTMLElement) => void} screen.skipA
+ */
+export function createThreadLive({ getTrackingThread, loadThread, syncOpenThreadTags, goAtBottom, signalFresh, skipA }) {
+  let listeningTics = 0;
+  const { followQuestions } = createThreadQuestions({ getTrackingThread, skipA });
+
+  /** @param {TrackedThread} f */
   async function rereadLinesFiles(f) {
     const ids = linesToReread([...msgsById.values()].filter((m) => m.thread_id === f.id), Date.now());
     for (const id of ids) {
-      const p = await api('GET', `/api/v3/threads/${f.id}/messages?after=${id - 1}&limit=1`,
-        undefined, POLL_DELAY).catch(() => null);
+      /** @type {MessagePage|null} */
+      const p = await readThread(f.id, `/messages?after=${id - 1}&limit=1`);
       rememberMessagePageRefs(p);
       const m = p && p.items && p.items[0];
       if (getTrackingThread() !== f || !m || m.id !== id) continue;
@@ -186,120 +182,18 @@ export function createThreadLive({
     }
   }
 
-  function refreshThread(f, t, afterOneAction) {
-    ifText($('.thread-title', f.col), t.subject);
-    ifText($('.rail-ident-title', f.rail), t.subject);
-    ifText($(`.thread-item[data-id="${f.id}"] .tsubj`), t.subject);
-    const field = $(`.close-panel input[aria-label="${tp('fil.new_title_aria')}"]`, f.col);
-    if (field && field.closest('.close-panel').hidden && field.value === field.defaultValue) {
-      field.value = t.subject;
-      field.defaultValue = t.subject;
-    }
-    const butField = $(`.close-panel input[aria-label="${tp('fil.new_goal_aria')}"]`, f.col);
-    if (butField && butField.closest('.close-panel').hidden && butField.value === butField.defaultValue) {
-      butField.value = t.goal || '';
-      butField.defaultValue = t.goal || '';
-    }
-    f.thread = t;
-    if (f.acces) f.acces.maj(t);
-    syncOpenThreadTags();
-    ifText($('.thread-essence', f.col), threadEssence(t));
-    ifText($('.rail-ident-act', f.rail), threadEssence(t));
-    if (f.rail.__sautQui) ifText($('.th-qui-n', f.rail.__sautQui), whoLabel((t.participants || []).length));
-    const beforeInv = $('.th-guests', f.col);
-    const afterInv = guestsBadge(t, f.gateway);
-    if (beforeInv && afterInv) beforeInv.replaceWith(afterInv);
-    else if (beforeInv) beforeInv.remove();
-    else if (afterInv && f.rail.__sautQui && f.rail.__sautQui.parentNode) f.rail.__sautQui.after(afterInv);
-    f.col.classList.toggle('without-agent', threadWithoutAgent(t));
-    const sigBut = goalCardSig(t);
-    const butOld = $('.thread-goal', f.rail);
-    if (butOld && butOld.dataset.sig !== sigBut) {
-      const neuBut = goalCard(t, $('.chip.poser', butOld));
-      if (neuBut) { neuBut.dataset.sig = sigBut; butOld.replaceWith(neuBut); }
-      else butOld.remove();
-    } else if (!butOld) {
-      const neuBut = goalCard(t, null);
-      if (neuBut) { neuBut.dataset.sig = sigBut; f.rail.insertBefore(neuBut, f.rail.firstChild); }
-    }
-    const wakeupsOld = $('.thread-wakeups', f.rail);
-    if (wakeupsOld) updateWakeups(wakeupsOld, t);
-    const bannerSig = wakeupsSig(t.wakeups);
-    const oldBanner = $('.wakeup-banner', f.col);
-    if (!oldBanner || oldBanner.dataset.sig !== bannerSig) {
-      const neu = wakeupBannerOf(t, f.rail);
-      if (neu) {
-        neu.dataset.sig = bannerSig;
-        if (oldBanner) oldBanner.replaceWith(neu);
-        else $('.thread-head', f.col).after(neu);
-      } else if (oldBanner) oldBanner.remove();
-    }
-    const pillOld = $('.th-wakeup', f.col);
-    if (!pillOld || pillOld.dataset.sig !== bannerSig) {
-      const neu = wakeupPillOf(t, f.rail);
-      if (neu) {
-        neu.dataset.sig = bannerSig;
-        if (pillOld) pillOld.replaceWith(neu);
-        else $('.th-line .thread-title', f.col).after(neu);
-      } else if (pillOld) pillOld.remove();
-    }
-    const codes = codesSessions();
-    const whoSig = threadParticipantsSig(t, codes);
-    const cardOld = $('.thread-people', f.rail);
-    if (cardOld && cardOld.dataset.sig !== whoSig && (afterOneAction || !busy(cardOld))) {
-      const neu = peopleCard(t, codes);
-      neu.dataset.sig = whoSig;
-      cardOld.replaceWith(neu);
-      updateMarksListening();
-    }
-    const whoCard = $('.thread-people', f.rail);
-    if (whoCard) {
-      updateGuestsOfThread(whoCard, t);
-      if (whoCard.majLancement) whoCard.majLancement();
-    }
-    const composerEl = $('.composer', f.col);
-    if (composerEl && composerEl.__majParticipants) composerEl.__majParticipants(t.participants);
-    const sigDec = JSON.stringify([t.decisions_total,
-      (t.decisions || []).map((d) => [d.id, d.kind, d.text, d.said_by_human,
-        d.said_by && d.said_by.name, d.author, d.session_id, d.message_id, d.created_at])]);
-    const factsSig = JSON.stringify([t.created_at, t.created_by, t.last_activity_at, t.access,
-      t.mandate, t.human_quote, t.human_name, t.state, t.closed_at, t.closed_reason, t.conclusion,
-      t.closed_by, t.archived_at, t.refers_to, sigDec]);
-    const factsOld = $('.thread-facts', f.rail);
-    if (factsOld && factsOld.dataset.sig !== factsSig) {
-      const neu = threadFacts(t);
-      neu.dataset.sig = factsSig;
-      neu.open = factsOld.open;
-      factsOld.replaceWith(neu);
-    }
-    const regOld = $('.thread-decisions', f.rail);
-    if (regOld && regOld.dataset.sig !== sigDec) {
-      const neu = decisionsBlock(t);
-      if (neu) {
-        neu.dataset.sig = sigDec;
-        neu.open = regOld.open;
-        regOld.replaceWith(neu);
-      } else regOld.remove();
-    } else if (!regOld) {
-      const neu = decisionsBlock(t);
-      if (neu) {
-        neu.dataset.sig = sigDec;
-        const factsEl = $('.thread-facts', f.rail);
-        if (factsEl) factsEl.before(neu);
-      }
-    }
-    if (f.struct !== threadStruct(t)) {
-      if (!afterOneAction && busy($('#view-threads'))) return;
-      loadThread(f.id, true);
-    }
-  }
-
+  /** The open sheet, when it is the screen the user sees. */
   const followedThread = () => {
     const f = getTrackingThread();
     return f && current === 'threads' && threadId === f.id && !document.hidden ? f : null;
   };
 
-  const reader = createRouteReader(async (routes, afterOneAction) => {
+  /**
+   * One read of the routes asked for, then what they say is applied.
+   * @param {Set<string>} routes
+   * @param {boolean} afterOneAction
+   */
+  async function readAndApply(routes, afterOneAction) {
     const f = followedThread();
     if (!f) return;
     const [page, t, docList, attachments, decks, perms, secrets] = await readRoutes(f, routes);
@@ -308,78 +202,26 @@ export function createThreadLive({
     setHumanSecretsThread(f.secrets, f.id, secrets);
     if (page) {
       rememberMessagePageRefs(page);
-      let fresh = 0;
-      if (page.items && page.items.length) {
-        const empty = $(':scope > .empty', f.box);
-        const alreadyShownIds = new Set(
-          $$('.msg[data-mid]', f.box).map((el) => Number(el.dataset.mid)).filter(Number.isFinite)
-        );
-        const { aAjouter: toAdd, aMettreAJour: toUpdate, apres: afterNew } = classifyPollMessages({
-          pageItems: page.items,
-          apres: f.apres,
-          idsDejaAffiches: alreadyShownIds,
-        });
-        f.apres = afterNew;
-        for (const m of toUpdate) {
-          msgsById.set(m.id, m);
-          const already = f.box.querySelector(`.msg[data-mid="${m.id}"]`);
-          if (already) already.replaceWith(messageEl(m, msgsById));
-        }
-        const added = [];
-        for (const m of toAdd) {
-          msgsById.set(m.id, m);
-          const el = addMessage(f.box, m);
-          if (el) el.classList.add('neuf');
-          added.push(m);
-        }
-        fresh = added.length;
-        reader(messageRoutes(added, routes), afterOneAction);
-        if ((fresh || toUpdate.length) && empty) empty.remove();
-        if (fresh) {
-          const threadResponseInFlight = Boolean(
-            f.flux.__reponseQuestion && (Date.now() - f.flux.__reponseQuestion) < 10000
-          );
-          if (threadResponseInFlight) f.flux.__reponseQuestion = 0;
-          f.flux.__colle = stickAfterNewMessages({
-            etaitColle: Boolean(f.flux.__colle),
-            messages: /** @type {any} */ (added),
-            humanType: HUMAN_TYPE,
-            reponseFilEnCours: threadResponseInFlight,
-          });
-        }
-        if (fresh && f.flux.__colle) goAtBottom(f.flux);
-        else if (fresh) signalFresh(f.neuf, fresh);
-        markSeen(f.id, f.apres);
-        renderMermaid();
-      }
-      if (page.delivery) {
-        for (const [id, d] of Object.entries(page.delivery)) {
-          const m = msgsById.get(Number(id));
-          if (m) m.delivery = d;
-          const curEl = f.box.querySelector(`.msg[data-mid="${id}"] .msg-dlv`);
-          const neu = deliveryEl(d);
-          if (curEl && neu) curEl.replaceWith(neu);
-        }
-      }
-      if (fresh || (page.delivery && Object.keys(page.delivery).length)) readActivity();
-      if (page.reactions) followReactions(f.box, page.reactions, msgsById);
-      if (page.secrets) {
-        for (const [id, s] of Object.entries(page.secrets)) {
-          const m = msgsById.get(Number(id));
-          if (m) m.secret = s;
-          const curEl = f.box.querySelector(`.msg[data-mid="${id}"] .secret-state`);
-          const neu = stateSecretEl(s);
-          if (curEl && neu && curEl.textContent !== neu.textContent) curEl.replaceWith(neu);
-        }
-      }
+      const added = applyMessages(f, page, goAtBottom, signalFresh);
+      if (added) reader(messageRoutes(added, routes), afterOneAction);
+      applyMessageStates(f, page, added ? added.length : 0);
     }
-    if (docList || attachments || decks) setDocuments(f.rail, f.id, docList, attachments, decks);
-    if (t) refreshThread(f, t, afterOneAction);
+    // Casts: the rail store types its own reading of the two lists.
+    if (docList || attachments || decks) {
+      setDocuments(f.rail, f.id, /** @type {Parameters<typeof setDocuments>[2]} */ (/** @type {unknown} */ (docList)),
+        /** @type {Parameters<typeof setDocuments>[3]} */ (/** @type {unknown} */ (attachments)), decks);
+    }
+    if (t) refreshThread(f, t, afterOneAction, { loadThread, syncOpenThreadTags });
     if (++listeningTics % 3 === 0) readListening();
     if (listeningTics % 2 === 0) rereadLinesFiles(f);
-  });
+  }
 
-  /** @param {boolean} [afterOneAction] @param {{families?: string[]}|null} [scope] */
+  const reader = createRouteReader(readAndApply);
+
+  /**
+   * @param {boolean} [afterOneAction]
+   * @param {{families?: string[]}|null} [scope] what a change made stale; none: everything
+   */
   function followThread(afterOneAction, scope) {
     return followedThread() ? reader(threadRoutes(scope && scope.families), afterOneAction) : null;
   }

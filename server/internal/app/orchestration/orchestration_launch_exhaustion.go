@@ -6,6 +6,7 @@ package orchestration
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"odea/server/internal/domain"
@@ -31,9 +32,9 @@ func launchNamesExplicitChoice(in LaunchSessionInput) bool {
 // subscription with no credit left or paused for quota, unless the caller
 // confirmed with confirm_exhausted. The check runs once the quadruplet resolved
 // the target account and model, so a model named alone is judged on the
-// provider of the chosen installation. A failed quota read does not block:
-// an unknown quota never does.
-func (s *Service) checkLaunchNotExhausted(ctx context.Context, actor domain.Actor, in LaunchSessionInput, rc launchRefusalContext, sel launchSelection, snap launchMachineSnapshot) *domain.Refusal {
+// provider of the chosen installation. An unknown quota never blocks; a failed
+// quota read does, as an error: it says nothing about the quota.
+func (s *Service) checkLaunchNotExhausted(ctx context.Context, actor domain.Actor, in LaunchSessionInput, rc launchRefusalContext, sel launchSelection, snap launchMachineSnapshot) error {
 	if !launchNamesExplicitChoice(in) || in.ConfirmExhausted || sel.targetAccountID == nil {
 		return nil
 	}
@@ -47,13 +48,13 @@ func (s *Service) checkLaunchNotExhausted(ctx context.Context, actor domain.Acto
 	if acc == nil {
 		return nil
 	}
-	var quotas []domain.QuotaWindow
-	if q, err := s.stores.Quotas.ListQuotasByOwner(ctx, actor.UserID); err == nil {
-		quotas = q
+	quotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, actor.UserID)
+	if err != nil {
+		return fmt.Errorf("list quotas for owner %d: %w", actor.UserID, err)
 	}
-	ref := domain.CheckAccountNotExhausted(*acc, sel.tool, sel.model, quotas, s.clock.Now().UTC())
-	if ref != nil {
+	if ref := domain.CheckAccountNotExhausted(*acc, sel.tool, sel.model, quotas, s.clock.Now().UTC()); ref != nil {
 		s.notifyLaunchRefusal(ctx, rc, sel, ref)
+		return ref
 	}
-	return ref
+	return nil
 }

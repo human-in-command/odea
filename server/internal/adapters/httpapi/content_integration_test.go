@@ -803,7 +803,7 @@ func TestContentAndAccessIntegration(t *testing.T) {
 			pm := rawP.(map[string]any)
 			h, _ := pm["handle"].(string)
 			at, _ := pm["agent_type"].(string)
-			if strings.HasSuffix(h, "@gateway") || at == "guest" || at == "invite" || at == "gateway" {
+			if strings.HasSuffix(h, "@gateway") || at == "guest" || at == "gateway" {
 				t.Fatalf("technical gateway agent leaked into thread participants: %v", pm)
 			}
 		}

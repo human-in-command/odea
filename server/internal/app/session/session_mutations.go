@@ -153,6 +153,13 @@ func (s *Service) patchSessionRoleTx(ctx context.Context, detail domain.SessionD
 	return updated, nil
 }
 
+// roleHolder is the session named by a role_taken refusal.
+type roleHolder struct {
+	Code      string `json:"code"`
+	Role      string `json:"role"`
+	SessionID int64  `json:"session_id"`
+}
+
 func (s *Service) patchSessionRoleInTx(txCtx context.Context, detail domain.SessionDetail, sessionID int64, rolePtr *string, clearRole bool, now time.Time) (domain.SessionDetail, error) {
 	if rolePtr != nil {
 		holder, hErr := s.stores.Bindings.FindRoleHolder(txCtx, detail.AgentID, *rolePtr, sessionID)
@@ -164,13 +171,9 @@ func (s *Service) patchSessionRoleInTx(txCtx context.Context, detail domain.Sess
 				apiv3.CodeRoleTaken,
 				fmt.Sprintf("Role %q is already held by open session %q (#%d) of %s.", *rolePtr, holder.Code, holder.ID, detail.Handle()),
 				fmt.Sprintf("Choose another role, or ask session %q to change theirs.", holder.Code),
-			).WithDetails(map[string]any{
-				"role": *rolePtr,
-				"held_by": map[string]any{
-					"session_id": holder.ID,
-					"code":       holder.Code,
-					"role":       holder.Role,
-				},
+			).WithDetails(map[string]any{ // untyped: Refusal.Details is an open JSON object, one shape per refusal code
+				"role":    *rolePtr,
+				"held_by": roleHolder{Code: holder.Code, Role: holder.Role, SessionID: holder.ID},
 			})
 		}
 	}

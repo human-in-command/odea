@@ -82,6 +82,13 @@ func (h *Handler) handleMachinesParity(w http.ResponseWriter, r *http.Request) {
 		}
 		machinesOut, allToolAccounts = h.assembleMachinesOverview(r.Context(), actor, contextMode, now, snap, marksByAccount)
 		unread = snap.Unread
+		loads, loadFailed := h.machinesLoad(r.Context(), now, snap)
+		for i := range machinesOut {
+			machinesOut[i].Load = loads[machinesOut[i].ID]
+		}
+		if loadFailed {
+			unread = append(unread, apiv3.UnreadPartMachineLoad)
+		}
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, machinesOverviewResponseJSON{
@@ -239,13 +246,14 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 		if len(ta.Capabilities) > 0 {
 			_ = json.Unmarshal(ta.Capabilities, &decl)
 		}
-		provLabel := httpx.StringFromRawMap(decl, "provider_libelle", "provider_label")
+		provLabel := httpx.StringFromRawMap(decl, "provider_label")
 		if provLabel == "" {
 			provLabel = httpx.ProviderDisplayLabel(ta.Provider)
 		}
 		planVal := httpx.NullableStrPtr(httpx.StringFromRawMap(decl, "plan"))
-		quotaReadable := httpx.BuildQuotaReadableJSON(decl, latestMeasuredByAccount[ta.ID], now)
-		accMachines, mainVal := buildOverviewToolAccountMachines(ta, decl, idx, aliasMachinesByAccount[ta.ID])
+		stored := domain.ReadCapabilities(ta.Capabilities)
+		quotaReadable := httpx.BuildQuotaReadableJSON(stored, latestMeasuredByAccount[ta.ID], now)
+		accMachines, mainVal := buildOverviewToolAccountMachines(ta, stored, idx, aliasMachinesByAccount[ta.ID])
 
 		localTo := httpx.LocalMachineFromAccountKey(ta.Key)
 		stableID := ta.Key != "" && localTo == nil && !strings.Contains(ta.Key, ":ancien:")
@@ -260,7 +268,7 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 		cleanDecl := make(map[string]json.RawMessage)
 		for k, v := range decl {
 			switch k {
-			case "identifiant", "identifier", "postes", "machines", "recul",
+			case "identifier", "machines",
 				domain.AccountBackoffKey, domain.QuotaReadBackoffKey:
 				continue
 			}
@@ -306,37 +314,26 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 	return out
 }
 
-func buildOverviewToolAccountMachines(ta machinesports.OverviewToolAccountRow, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, aliasMachines map[string]bool) ([]toolAccountMachineEntryJSON, *string) {
-	machinesMap := httpx.RawSubMap(decl, "postes")
-	if machinesMap == nil {
-		machinesMap = httpx.RawSubMap(decl, "machines")
-	}
-	mainName := httpx.StringFromRawMap(decl, "principale", "main")
-	if mainName != "" {
-		if _, ok := machinesMap[mainName]; !ok {
-			mainName = ""
-		} else {
-			var probe map[string]json.RawMessage
-			if err := json.Unmarshal(machinesMap[mainName], &probe); err != nil || probe == nil {
-				mainName = ""
-			}
-		}
+func buildOverviewToolAccountMachines(ta machinesports.OverviewToolAccountRow, decl apiv3.Capabilities, idx *machinesOverviewIndexes, aliasMachines map[string]bool) ([]toolAccountMachineEntryJSON, *string) {
+	mainName := decl.Main
+	if _, ok := domain.ReadAccountMachine(decl.Machines[mainName]); !ok {
+		mainName = ""
 	}
 	mainVal := httpx.NullableStrPtr(mainName)
 
-	mNames := make([]string, 0, len(machinesMap))
-	for mn := range machinesMap {
+	mNames := make([]string, 0, len(decl.Machines))
+	for mn := range decl.Machines {
 		mNames = append(mNames, mn)
 	}
 	sort.Strings(mNames)
 
 	accMachines := make([]toolAccountMachineEntryJSON, 0, len(mNames))
 	for _, mn := range mNames {
-		var pm map[string]json.RawMessage
-		if err := json.Unmarshal(machinesMap[mn], &pm); err != nil || pm == nil {
+		machine, ok := domain.ReadAccountMachine(decl.Machines[mn])
+		if !ok {
 			continue
 		}
-		entry, st := buildToolAccountMachineEntry(ta, mn, pm, decl, idx, aliasMachines[mn])
+		entry, st := buildToolAccountMachineEntry(ta, mn, machine, decl, idx, aliasMachines[mn])
 		accMachines = append(accMachines, entry)
 		if mainName == "" || mn == mainName {
 			idx.accountIDsByMachine[mn] = append(idx.accountIDsByMachine[mn], ta.ID)
@@ -348,23 +345,22 @@ func buildOverviewToolAccountMachines(ta machinesports.OverviewToolAccountRow, d
 	return accMachines, mainVal
 }
 
-func buildToolAccountMachineEntry(ta machinesports.OverviewToolAccountRow, mn string, pm, decl map[string]json.RawMessage, idx *machinesOverviewIndexes, attached bool) (toolAccountMachineEntryJSON, string) {
+func buildToolAccountMachineEntry(ta machinesports.OverviewToolAccountRow, mn string, machine apiv3.AccountMachine, decl apiv3.Capabilities, idx *machinesOverviewIndexes, attached bool) (toolAccountMachineEntryJSON, string) {
 	toolsList := make([]string, 0)
-	rawTools, okTools := httpx.RawMessageList(pm, "outils")
-	if !okTools {
-		rawTools, _ = httpx.RawMessageList(pm, "tools")
-	}
+	var rawTools []json.RawMessage
+	// Tools that are not a list give none.
+	_ = json.Unmarshal(machine.Tools, &rawTools)
 	for _, rtItem := range rawTools {
 		var s string
 		if json.Unmarshal(rtItem, &s) == nil && s != "" {
 			toolsList = append(toolsList, s)
 		}
 	}
-	entryKey := httpx.StringFromRawMap(pm, "cle", "key")
+	entryKey := machine.Key
 	if entryKey == "" {
 		entryKey = ta.Key
 	}
-	st := httpx.NormalizeInventoryState(httpx.StringFromRawMap(pm, "etat", "state"))
+	st := httpx.NormalizeInventoryState(machine.State)
 	if mid, ok := idx.machineIDByName[mn]; ok {
 		if mc := idx.choicesByMachine[mid]; mc != nil && mc["tool_account"] != nil {
 			if cs, found := mc["tool_account"][entryKey]; found {
@@ -380,13 +376,13 @@ func buildToolAccountMachineEntry(ta machinesports.OverviewToolAccountRow, mn st
 		State:    domain.ToolAccountState(st),
 		Attached: attached,
 	}
-	if v := httpx.StringFromRawMap(pm, "vu_le", "seen_at"); v != "" {
-		entry.SeenAt = &v
+	if v := httpx.DecodeJSONStringPtr(machine.SeenAt); v != nil && *v != "" {
+		entry.SeenAt = v
 	}
-	if v := httpx.StringFromRawMap(pm, "erreur", "error"); v != "" {
-		entry.Error = &v
+	if v := httpx.DecodeJSONStringPtr(machine.Error); v != nil && *v != "" {
+		entry.Error = v
 	}
-	if ec := domain.ExtractMachineErrorCode(httpx.DecodeDeclarationObject(pm), httpx.DecodeDeclarationObject(decl)); ec != "" {
+	if ec := domain.ExtractMachineErrorCode(machine, decl); ec != "" {
 		entry.ErrorCode = &ec
 	}
 	return entry, st
@@ -398,10 +394,7 @@ func NormalizeInstallationDeclarationModels(declMap map[string]json.RawMessage, 
 	if declMap == nil {
 		return descs
 	}
-	rawList, okModels := httpx.RawMessageList(declMap, "models")
-	if !okModels {
-		rawList, _ = httpx.RawMessageList(declMap, "modeles")
-	}
+	rawList, _ := httpx.RawMessageList(declMap, "models")
 	if len(rawList) == 0 {
 		return descs
 	}
@@ -419,12 +412,8 @@ func NormalizeInstallationDeclarationModels(declMap map[string]json.RawMessage, 
 		var def bool
 		if rawDef, ok := m["default"]; ok && json.Unmarshal(rawDef, &def) == nil {
 			entry.Default = &def
-		} else if rawDef, ok := m["defaut"]; ok && json.Unmarshal(rawDef, &def) == nil {
-			entry.Default = &def
 		}
 		if w, ok := m["window"]; ok && string(w) != "null" {
-			entry.Window = w
-		} else if w, ok := m["fenetre"]; ok && string(w) != "null" {
 			entry.Window = w
 		}
 		normalized = append(normalized, entry)

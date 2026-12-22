@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -10,6 +9,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // quotaDedupEntry is the best deduplicated reading of one (account, scope, window).
@@ -20,41 +20,19 @@ type quotaDedupEntry struct {
 	payload    quotaWindowItem
 }
 
-// quotaCaps is the subset of an account's raw capabilities JSONB the quotas
-// view reads by name (provider label, plan), plus the raw document for the
-// connector-declared machines object, whose shape the server never defines.
-type quotaCaps struct {
-	ProviderLabel    string         `json:"provider_label"`
-	ProviderLabelAlt string         `json:"provider_libelle"`
-	Plan             string         `json:"plan"`
-	Raw              map[string]any `json:"-"`
-}
-
 // quotaAccount bundles one scanned account row with everything derived from
 // it, so the loaders pass one value per account instead of parallel maps.
 type quotaAccount struct {
 	entry    *quotaAccountItem
-	caps     quotaCaps
+	caps     apiv3.Capabilities
 	capsRaw  []byte
 	provider string
 }
 
-// quotaAccountCaps parses the raw capabilities JSONB of an account row.
-func quotaAccountCaps(capsRaw []byte) quotaCaps {
-	var caps quotaCaps
-	if len(capsRaw) > 0 {
-		_ = json.Unmarshal(capsRaw, &caps)
-		_ = json.Unmarshal(capsRaw, &caps.Raw)
-	}
-	return caps
-}
-
 // newQuotaAccountEntry builds the response entry of one scanned account row.
-func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps quotaCaps) *quotaAccountItem {
+func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) *quotaAccountItem {
 	provLabel := httpx.ProviderDisplayLabel(s.Provider)
 	if pl := caps.ProviderLabel; strings.TrimSpace(pl) != "" {
-		provLabel = pl
-	} else if pl := caps.ProviderLabelAlt; strings.TrimSpace(pl) != "" {
 		provLabel = pl
 	}
 	var planVal *string
@@ -80,7 +58,7 @@ func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps quotaCaps) *quotaAcc
 		ManualOnly:            s.ManualOnly,
 		Suspended:             s.Suspended,
 		AutoPick:              domain.EffectiveAutoPick(s.AutoPickState, effectiveTier),
-		Machines:              httpx.ExtractAccountMachinesJSON(caps.Raw),
+		Machines:              httpx.ExtractAccountMachinesJSON(caps),
 		Quotas:                make([]quotaWindowItem, 0),
 		Windows:               make([]quotaWindowItem, 0),
 	}
@@ -97,7 +75,7 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 		if domain.IsHiddenDefaultAccount(s.Provider, s.Key, string(s.Type)) {
 			continue
 		}
-		caps := quotaAccountCaps(s.CapabilitiesRaw)
+		caps := domain.ReadCapabilities(s.CapabilitiesRaw)
 		accounts = append(accounts, quotaAccount{
 			entry:    newQuotaAccountEntry(s, caps),
 			caps:     caps,
@@ -209,7 +187,7 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 		}
 		entry.Quotas = wins
 		entry.Windows = wins
-		entry.QuotaReadable = httpx.BuildQuotaReadableJSON(httpx.AnyToRawMap(acc.caps.Raw), latestMeasured, now)
+		entry.QuotaReadable = httpx.BuildQuotaReadableJSON(acc.caps, latestMeasured, now)
 		marks := accountMarksMap[id]
 		entry.ZDR = domain.ZDRMark(marks.ZDR.Wire())
 		entry.Supervised = marks.Supervised

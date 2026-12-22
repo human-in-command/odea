@@ -333,9 +333,14 @@ func (s *Service) buildWakeFailureInTx(
 	}
 	threadIDs := uniquePositiveThreadIDs(threadID)
 	if gaveUp {
-		if sact, err := s.stores.SpawnActions.FindSpawnActionForSession(txCtx, sess.ID, actor.MachineID, key); err == nil {
+		// Only says the line in one more thread: the failure is said without it.
+		sact, err := s.stores.SpawnActions.FindSpawnActionForSession(txCtx, sess.ID, actor.MachineID, key)
+		switch {
+		case err == nil:
 			_, origin := extractSpawnActionThreads(sact)
 			threadIDs = uniquePositiveThreadIDs(append(threadIDs, origin)...)
+		case !errors.Is(err, domain.ErrNotFound):
+			s.warnRead("spawn action", sess.ID, err)
 		}
 	}
 	return content, lineEvent, threadIDs, nil

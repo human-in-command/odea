@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 )
 
-var conductPriority = map[string]int{
+var conductPriority = map[ConductRule]int{
 	ConductRuleQuestionTooThin: 0,
 	ConductRuleOpenQuestion:    1,
 	ConductRuleTooLong:         2,
@@ -275,7 +275,8 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	if event == "waiting_turn" {
 		return true
 	}
-	var data map[string]any
+	// Each event reads its own keys: the values stay undecoded until one is asked.
+	var data map[string]json.RawMessage
 	if len(eventData) > 0 {
 		_ = json.Unmarshal(eventData, &data)
 	}
@@ -284,7 +285,7 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 			return false
 		}
 		for _, k := range keys {
-			if v, ok := data[k]; ok && v != nil {
+			if v, ok := data[k]; ok && string(v) != "null" {
 				return true
 			}
 		}
@@ -296,7 +297,7 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	case "document":
 		// A deck delivery is silent whatever its file count: the zero count is
 		// omitted from the stored data, so the action is what marks it.
-		if a, _ := data["action"].(string); a == string(DocumentActionReady) {
+		if silentText(data["action"]) == string(DocumentActionReady) {
 			return true
 		}
 		return hasAny("files", "fichiers", "archive_doc", "pin_doc", "epingle_doc", "archive_action", "pin_action", "version")
@@ -311,19 +312,13 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	case "end_warned":
 		return hasAny("session")
 	case "goal":
-		if c, ok := data["confirmed"].(bool); ok && c {
-			return true
-		}
-		if c, ok := data["reconfirme"].(bool); ok && c {
-			return true
-		}
-		return false
+		return silentFlag(data["confirmed"]) || silentFlag(data["reconfirme"])
 	case "invited":
 		if hasAny("successor", "handoff", "handoff_id", "successor_session_id", "releve", "provider", "provider_label", "provider_libelle", "credit", "credit_moved") {
 			return true
 		}
 		for _, key := range []string{"by", "cause"} {
-			if tag, _ := data[key].(string); tag == "handoff" || tag == "credit_exhausted" || tag == "credit_moved" {
+			if tag := silentText(data[key]); tag == "handoff" || tag == "credit_exhausted" || tag == "credit_moved" {
 				return true
 			}
 		}
@@ -331,4 +326,17 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	default:
 		return false
 	}
+}
+
+// silentText is the string held by raw, "" for any other value.
+func silentText(raw json.RawMessage) string {
+	var s string
+	_ = json.Unmarshal(raw, &s)
+	return s
+}
+
+// silentFlag reports whether raw holds true.
+func silentFlag(raw json.RawMessage) bool {
+	var b bool
+	return json.Unmarshal(raw, &b) == nil && b
 }

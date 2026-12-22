@@ -8,34 +8,19 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
 )
 
 // ExtractSystemOS returns the lowercased OS field from a JSON system blob.
 func ExtractSystemOS(raw []byte) string {
-	if len(raw) == 0 {
-		return ""
-	}
-	var m map[string]any
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return ""
-	}
-	if v, ok := m["os"].(string); ok {
-		return strings.ToLower(strings.TrimSpace(v))
-	}
-	return ""
+	v, _ := shared.StoredValue[string](shared.ReadStoredObject(raw)["os"])
+	return strings.ToLower(strings.TrimSpace(v))
 }
 
 // ResolveSessionTool extracts the declared tool slug from session capabilities, falling back to agentType.
 func ResolveSessionTool(capsRaw []byte, agentType string) string {
-	if len(capsRaw) > 0 {
-		var m map[string]any
-		if err := json.Unmarshal(capsRaw, &m); err == nil {
-			for _, key := range []string{"tool", "outil"} {
-				if v, ok := m[key].(string); ok && strings.TrimSpace(v) != "" {
-					return strings.TrimSpace(v)
-				}
-			}
-		}
+	if tool := strings.TrimSpace(domain.ReadCapabilities(capsRaw).Tool); tool != "" {
+		return tool
 	}
 	return agentType
 }
@@ -52,36 +37,33 @@ func BuildWelcomeBirth(act *sessionports.WelcomeLaunchAction, extras sessionport
 }
 
 func buildLaunchedWelcomeBirth(act *sessionports.WelcomeLaunchAction) domain.WelcomeBirth {
-	var params map[string]any
-	if len(act.Parameters) > 0 {
-		_ = json.Unmarshal(act.Parameters, &params)
-	}
+	params := shared.ReadStoredObject(act.Parameters)
 	aid := act.ActionID
 	out := domain.WelcomeBirth{
 		Kind:   "launched",
 		Action: &aid,
 		Signer: act.RequesterHandle,
 	}
-	if v := jsonInt64(params, "brief_msg", "brief_message_id"); v != nil {
+	if v := storedInt64(params, "brief_msg", "brief_message_id"); v != nil {
 		out.BriefMessageID = v
 	}
-	if v := shared.JSONString(params, "modele", "model"); v != "" {
+	if v := params.String("modele", "model"); v != "" {
 		out.Model = &v
 	}
-	if v := shared.JSONString(params, "modele_source", "model_source"); v != "" {
+	if v := params.String("modele_source", "model_source"); v != "" {
 		norm := domain.LaunchModelSource(NormalizeModelSource(v))
 		out.ModelSource = &norm
 	} else if out.Model == nil {
 		src := domain.LaunchModelSourceTool
 		out.ModelSource = &src
 	}
-	out.LevelFallback = shared.LevelFallbackOf(params)
-	if params != nil && (params["relais"] != nil || params["handoff"] != nil) {
+	out.LevelFallback = shared.StoredLevelFallback(params)
+	if shared.StoredPresent(params["relais"]) || shared.StoredPresent(params["handoff"]) {
 		out.Kind = "successor"
-		if prev := shared.JSONString(params, "ancienne", "previous"); prev != "" {
+		if prev := params.String("ancienne", "previous"); prev != "" {
 			out.Previous = &prev
 		}
-		if first := jsonFirstThreadID(params, "fils", "threads"); first != nil {
+		if first := storedFirstThreadID(params, "fils", "threads"); first != nil {
 			out.FirstThread = first
 		}
 	}
@@ -132,36 +114,25 @@ func NormalizeModelSource(raw string) string {
 	}
 }
 
-func jsonInt64(m map[string]any, keys ...string) *int64 {
+func storedInt64(o shared.StoredObject, keys ...string) *int64 {
 	for _, k := range keys {
-		if m == nil {
-			return nil
-		}
-		switch v := m[k].(type) {
-		case float64:
+		if v, ok := shared.StoredValue[float64](o[k]); ok {
 			n := int64(v)
-			return &n
-		case int64:
-			n := v
 			return &n
 		}
 	}
 	return nil
 }
 
-func jsonFirstThreadID(m map[string]any, keys ...string) *int64 {
+func storedFirstThreadID(o shared.StoredObject, keys ...string) *int64 {
 	for _, k := range keys {
-		if m == nil {
-			return nil
-		}
-		arr, ok := m[k].([]any)
-		if !ok || len(arr) == 0 {
+		list := o.List(k)
+		if len(list) == 0 {
 			continue
 		}
-		if obj, ok := arr[0].(map[string]any); ok {
-			if id := jsonInt64(obj, "id"); id != nil {
-				return id
-			}
+		first, _ := shared.StoredValue[shared.StoredObject](list[0])
+		if id := storedInt64(first, "id"); id != nil {
+			return id
 		}
 	}
 	return nil
@@ -169,112 +140,53 @@ func jsonFirstThreadID(m map[string]any, keys ...string) *int64 {
 
 // ParseInstallationCapabilities extracts gaps, stale items, and repo paths from installation capabilities JSON.
 func ParseInstallationCapabilities(raw []byte) ([]domain.WelcomeGapItem, []domain.WelcomeStaleItem, map[string]string) {
-	repoPaths := make(map[string]string)
-	if len(raw) == 0 {
-		return nil, nil, repoPaths
-	}
-	var m map[string]any
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return nil, nil, repoPaths
-	}
-	gaps := parseWelcomeGaps(m)
-	stale := parseWelcomeStale(m)
-	parseWelcomeRepoPaths(m, repoPaths)
-	return gaps, stale, repoPaths
+	caps := domain.ReadCapabilities(raw)
+	return parseWelcomeGaps(caps.Gaps), parseWelcomeStale(caps.Stale), parseWelcomeRepoPaths(caps.RepositoriesDetail)
 }
 
-func parseWelcomeGaps(m map[string]any) []domain.WelcomeGapItem {
+func parseWelcomeGaps(items []json.RawMessage) []domain.WelcomeGapItem {
 	var gaps []domain.WelcomeGapItem
-	for _, key := range []string{"gaps", "ecarts"} {
-		if arr, ok := m[key].([]any); ok {
-			for _, elem := range arr {
-				obj, ok := elem.(map[string]any)
-				if !ok {
-					continue
-				}
-				gaps = append(gaps, domain.WelcomeGapItem{
-					Instruction: shared.JSONString(obj, "instruction", "consigne"),
-					Reading:     shared.JSONString(obj, "reading", "lecture"),
-					When:        shared.JSONString(obj, "when", "quand"),
-				})
-			}
-			break
+	for _, item := range items {
+		var gap apiv3.DeclaredGap
+		if _, ok := apiv3.DecodeObject(item, &gap); !ok {
+			continue
 		}
+		gaps = append(gaps, domain.WelcomeGapItem{Instruction: strings.TrimSpace(gap.Instruction), Reading: strings.TrimSpace(gap.Reading), When: strings.TrimSpace(gap.When)})
 	}
 	return gaps
 }
 
-func parseWelcomeStale(m map[string]any) []domain.WelcomeStaleItem {
+func parseWelcomeStale(items []json.RawMessage) []domain.WelcomeStaleItem {
 	var stale []domain.WelcomeStaleItem
-	for _, key := range []string{"stale", "perimes"} {
-		if arr, ok := m[key].([]any); ok {
-			for _, elem := range arr {
-				obj, ok := elem.(map[string]any)
-				if !ok {
-					continue
-				}
-				item := domain.WelcomeStaleItem{
-					Kind:       domain.CapabilityStaleKind(shared.JSONString(obj, "kind", "genre")),
-					Path:       shared.JSONString(obj, "path", "chemin"),
-					Repository: shared.JSONString(obj, "repository", "depot"),
-					Lines:      welcomeStaleLines(obj),
-					Reasons:    welcomeStaleReasons(obj),
-				}
-				stale = append(stale, item)
-			}
-			break
+	for _, item := range items {
+		var file apiv3.DeclaredStaleFile
+		if _, ok := apiv3.DecodeObject(item, &file); !ok {
+			continue
 		}
+		entry := domain.WelcomeStaleItem{
+			Kind:    domain.CapabilityStaleKind(strings.TrimSpace(file.Kind)),
+			Path:    strings.TrimSpace(file.Path),
+			Lines:   file.Lines,
+			Reasons: file.Reasons,
+		}
+		if file.Repository != nil {
+			entry.Repository = strings.TrimSpace(*file.Repository)
+		}
+		stale = append(stale, entry)
 	}
 	return stale
 }
 
-func welcomeStaleLines(obj map[string]any) []int {
-	var lines []int
-	for _, lk := range []string{"lines", "lignes"} {
-		if larr, ok := obj[lk].([]any); ok {
-			for _, lv := range larr {
-				if f, ok := lv.(float64); ok {
-					lines = append(lines, int(f))
-				}
-			}
-			break
+func parseWelcomeRepoPaths(items []json.RawMessage) map[string]string {
+	repoPaths := make(map[string]string)
+	for _, item := range items {
+		repo, _ := apiv3.DecodeStoredRepository(item)
+		name, path := strings.TrimSpace(repo.Name), strings.TrimSpace(repo.Path)
+		if name != "" && path != "" {
+			repoPaths[name] = path
 		}
 	}
-	return lines
-}
-
-func welcomeStaleReasons(obj map[string]any) []string {
-	var reasons []string
-	for _, rk := range []string{"reasons", "motifs"} {
-		if rarr, ok := obj[rk].([]any); ok {
-			for _, rv := range rarr {
-				if s, ok := rv.(string); ok {
-					reasons = append(reasons, s)
-				}
-			}
-			break
-		}
-	}
-	return reasons
-}
-
-func parseWelcomeRepoPaths(m map[string]any, repoPaths map[string]string) {
-	for _, key := range []string{"repositories_detail", "depots_detail"} {
-		if arr, ok := m[key].([]any); ok {
-			for _, elem := range arr {
-				obj, ok := elem.(map[string]any)
-				if !ok {
-					continue
-				}
-				name := shared.JSONString(obj, "name", "nom")
-				path := shared.JSONString(obj, "path", "chemin")
-				if name != "" && path != "" {
-					repoPaths[name] = path
-				}
-			}
-			break
-		}
-	}
+	return repoPaths
 }
 
 // BuildWelcomeThreads builds the partitioned thread lists for a session welcome sheet.

@@ -100,7 +100,7 @@ func (r *ContentRepo) ListDeckBlocksModifiedAfter(ctx context.Context, deckID in
 		  AND b.archived_at IS NULL
 		  AND v.at > $2
 		  AND v.operation IN ('add', 'edit', 'restore')
-		  AND a.agent_type NOT IN ('human', 'humain')
+		  AND a.agent_type <> 'human'
 		ORDER BY b.id
 	`, deckID, after)
 	if err != nil {

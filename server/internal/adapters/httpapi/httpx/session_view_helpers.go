@@ -8,6 +8,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 var DefaultSessionCapabilityKeys = []string{
@@ -201,52 +202,25 @@ func ParseSessionCapabilitiesRaw(raw []byte) (present map[string]json.RawMessage
 	if len(raw) == 0 {
 		return present, missing
 	}
-	var root map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &root); err != nil || root == nil {
-		return present, missing
+	caps := domain.ReadCapabilities(raw)
+	// The root declaration wins over the nested host one.
+	blocks := []apiv3.Capabilities{caps}
+	if caps.Host != nil {
+		blocks = append(blocks, *caps.Host)
 	}
-	// Support both canonical {present, missing} and nested host {poste: {presentes, absentes}}.
-	mergeRawEntriesIfAbsent(present, root["present"])
-	mergeStringEntriesIfAbsent(missing, root["missing"])
-	if host := RawSubMap(root, "poste"); host != nil {
-		mergeRawEntriesIfAbsent(present, host["presentes"])
-		mergeStringEntriesIfAbsent(missing, host["absentes"])
+	for _, block := range blocks {
+		for k, v := range block.Present {
+			if _, exists := present[k]; !exists {
+				present[k] = v
+			}
+		}
+		for k, v := range block.Missing {
+			if _, exists := missing[k]; !exists {
+				missing[k] = v
+			}
+		}
 	}
 	return present, missing
-}
-
-func mergeRawEntriesIfAbsent(dst map[string]json.RawMessage, rawSrc json.RawMessage) {
-	if len(rawSrc) == 0 {
-		return
-	}
-	var src map[string]json.RawMessage
-	if json.Unmarshal(rawSrc, &src) != nil {
-		return
-	}
-	for k, v := range src {
-		if _, exists := dst[k]; !exists {
-			dst[k] = v
-		}
-	}
-}
-
-func mergeStringEntriesIfAbsent(dst map[string]string, rawSrc json.RawMessage) {
-	if len(rawSrc) == 0 {
-		return
-	}
-	var src map[string]json.RawMessage
-	if json.Unmarshal(rawSrc, &src) != nil {
-		return
-	}
-	for k, v := range src {
-		var s string
-		if json.Unmarshal(v, &s) != nil {
-			continue
-		}
-		if _, exists := dst[k]; !exists {
-			dst[k] = s
-		}
-	}
 }
 
 func extractCapabilityReliability(raw []byte, key string) *string {
@@ -257,7 +231,7 @@ func extractCapabilityReliability(raw []byte, key string) *string {
 	}
 	var m map[string]json.RawMessage
 	if json.Unmarshal(entry, &m) == nil && m != nil {
-		if r := StringFromRawMap(m, "reliability", "fiabilite"); r != "" {
+		if r := StringFromRawMap(m, "reliability"); r != "" {
 			return &r
 		}
 	}

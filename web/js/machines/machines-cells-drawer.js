@@ -217,7 +217,7 @@ export function createDrawerCells(ctx) {
     const b = h('button', { class: 'ml-menu-btn', type: 'button', text: '···', 'aria-haspopup': 'menu', 'aria-expanded': 'false',
       'aria-label': tp('machines.menu_of', { machine: c.name }), dataset: { key: `menu|${c.id}` } });
     const items = () => {
-      /** @type {Array<{ label: string, danger?: boolean, action: () => void } | string>} */
+      /** @type {Array<'-' | import('../core/menu-pure.js').MenuItemSpec>} */
       const out = [];
       const n = c.host ? (c.host.sessions || []).length : 0;
       if (n) out.push({ label: tn('machines.menu_sessions', n), action: () => navigate(machineSessionsPath(c.name || '')) });
@@ -239,7 +239,8 @@ export function createDrawerCells(ctx) {
           out.push({ label: tp('machines.menu_cut'), danger: true, action: () => ctx.openMachineTab(c.id, 'advanced', '.mrevoke-btn') });
         }
       }
-      return { titre: c.name, items: out };
+      // The menu shows a title only when it is truthy: an absent name reads as no title.
+      return { titre: c.name || undefined, items: out };
     };
     b.addEventListener('click', (/** @type {MouseEvent} */ ev) => { ev.stopPropagation(); doOpenMenu(b, items); });
     return b;

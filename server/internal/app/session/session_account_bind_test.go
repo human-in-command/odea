@@ -30,9 +30,12 @@ type bindStubSessionRepo struct {
 	sessionports.Queries
 	created []domain.Session
 	nextID  int64
+	// agentTypes records the agent type of each declaration.
+	agentTypes []string
 }
 
 func (r *bindStubSessionRepo) GetOrCreateAgent(_ context.Context, machineID int64, agentType, name, repo string, now time.Time) (domain.Agent, error) {
+	r.agentTypes = append(r.agentTypes, agentType)
 	return domain.Agent{ID: 1, MachineID: machineID, AgentType: agentType, Name: name, Repo: repo, CreatedAt: now, LastSeenAt: now}, nil
 }
 

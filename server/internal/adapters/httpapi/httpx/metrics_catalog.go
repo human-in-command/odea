@@ -169,41 +169,31 @@ func ParseDeclaredModelsJSON(raw []byte) []DeclaredModelWindow {
 		return nil
 	}
 	var items []struct {
-		ID           string `json:"id"`
-		Window       int    `json:"window"`
-		LegacyWindow int    `json:"fenetre"`
+		ID     string `json:"id"`
+		Window int    `json:"window"`
 	}
 	if err := json.Unmarshal(raw, &items); err != nil || len(items) == 0 {
 		return nil
 	}
 	out := make([]DeclaredModelWindow, 0, len(items))
 	for _, it := range items {
-		w := it.Window
-		if w <= 0 {
-			w = it.LegacyWindow
-		}
-		if it.ID != "" && w > 0 {
-			out = append(out, DeclaredModelWindow{ID: it.ID, Window: w})
+		if it.ID != "" && it.Window > 0 {
+			out = append(out, DeclaredModelWindow{ID: it.ID, Window: it.Window})
 		}
 	}
 	return out
 }
 
 func ParseInstallationModelsFromCaps(capsRaw []byte) []DeclaredModelWindow {
-	if len(capsRaw) == 0 {
+	models := domain.ReadCapabilities(capsRaw).Models
+	if len(models) == 0 {
 		return nil
 	}
-	var root map[string]json.RawMessage
-	if err := json.Unmarshal(capsRaw, &root); err != nil || root == nil {
+	raw, err := json.Marshal(models)
+	if err != nil {
 		return nil
 	}
-	if raw, ok := root["models"]; ok {
-		return ParseDeclaredModelsJSON(raw)
-	}
-	if raw, ok := root["modeles"]; ok {
-		return ParseDeclaredModelsJSON(raw)
-	}
-	return nil
+	return ParseDeclaredModelsJSON(raw)
 }
 
 func (rd *ReadModel) LoadInstallationDeclaredModels(ctx context.Context, machineIDs []int64) map[MachineToolKey][]DeclaredModelWindow {

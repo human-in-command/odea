@@ -22,13 +22,13 @@ export function createDeckLeft({
     left.hidden = false;
     const ch = choice();
     const b = summary(state.blocs, ch);
-    const bar = h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', b.tranches, { total: b.total }) },
-      b.parts.map((p) => h('i', { class: p.classe, style: `width:${p.pct}%` })));
+    const bar = h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', b.decided, { total: b.total }) },
+      b.parts.map((p) => h('i', { class: p.cssClass, style: `width:${p.pct}%` })));
     // counters, not buttons: filtering goes through "Show"
     // "N commented" next to the choices, before "to see"
-    const counters = h('div', { class: 'trv-cpt' }, [...ch.map((c) => c.cle), 'commente', 'to_review'].map((s) =>
+    const counters = h('div', { class: 'trv-cpt' }, [...ch.map((c) => c.key), 'commente', 'to_review'].map((s) =>
       h('span', { class: `trv-pill st-${statusClass(s)}` }, pill(s),
-        accountLabel(s, b.par[s === 'to_review' || s === 'commente' ? s : filterId(s)], ch))));
+        accountLabel(s, b.counts[s === 'to_review' || s === 'commente' ? s : filterId(s)], ch))));
     // "In this document", the cards under their section title, each group foldable
     const som = h('nav', { class: 'trv-som', 'aria-labelledby': `trv-som-t${docId}` },
       h('div', { class: 'trv-som-k', id: `trv-som-t${docId}`, text: tp('te.in_ce', { ce: words().ce }) }));
@@ -36,9 +36,9 @@ export function createDeckLeft({
       const l = h('button', { class: `trv-som-b${x.id === state.courant && state.entete === null ? ' on' : ''}${x.archived ? ' archive' : ''}`,
         type: 'button', 'aria-current': x.id === state.courant && state.entete === null ? 'true' : null, title: shortName(x),
         dataset: { f: `m${x.id}`, bloc: x.id } },
-      isSection(x) ? ic('section') : pill(x.archived ? 'archive' : ((blockSign(x, blockChoices(x)) || {}).cle || x.status || 'none')),
+      isSection(x) ? ic('section') : pill(x.archived ? 'archive' : ((blockSign(x, blockChoices(x)) || {}).key || x.status || 'none')),
       h('span', { class: 'n', text: `#${x.id} · ${shortName(x)}` }),
-      brs.a(x.id) ? draftMark() : null,
+      brs.has(x.id) ? draftMark() : null,
       openOnesOf(x).length && !x.archived ? h('span', { class: 'trv-som-p', title: proposalsLabel(openOnesOf(x).length),
         'aria-label': proposalsLabel(openOnesOf(x).length) }) : null);
       l.addEventListener('click', () => (isHeader(x) ? showBlock(x.id) : choose(x.id, true)));
@@ -46,12 +46,12 @@ export function createDeckLeft({
       return l;
     };
     for (const s of visible().sections) {
-      som.appendChild(s.entete ? tocGroup(s, s.blocs.map(item), state.entete === s.entete.id, 'true')
-        : h('div', { class: 'trv-som-gl' }, s.blocs.map(item)));
+      som.appendChild(s.head ? tocGroup(s, s.blocks.map(item), state.entete === s.head.id, 'true')
+        : h('div', { class: 'trv-som-gl' }, s.blocks.map(item)));
     }
     const scroll = left.scrollTop;
     const vis = visible();
-    const showToc = (vis.cartes || []).length >= 2 || (vis.sections || []).length >= 2;
+    const showToc = (vis.cards || []).length >= 2 || (vis.sections || []).length >= 2;
     left.hidden = !showToc;
     hostName.classList.toggle('no-toc', !showToc);
     if (!showToc) { clear(left); return; }
@@ -70,18 +70,18 @@ export function createDeckLeft({
    * then its blocks. The fold lives for the life of the screen, without redrawing.
    */
   function tocGroup(s, items, isActive, current) {
-    const id = s.entete.id;
+    const id = s.head.id;
     const folded = state.replies.has(id);
-    const n = s.blocs.filter((b) => !isHeader(b)).length;
+    const n = s.blocks.filter((b) => !isHeader(b)).length;
     const list = h('div', { class: 'trv-som-gl', id: `trv-som-g${docId}-${id}`, hidden: folded });
     list.append(...items);
     const fold = h('button', { class: 'trv-som-fold', type: 'button', 'aria-expanded': String(!folded), 'aria-controls': list.id,
-      'aria-label': tp(folded ? 'te.expand_sec' : 'te.collapse_sec', { titre: s.titre }), title: tp(folded ? 'te.expand' : 'tm.collapse') }, ic('pli'));
-    const bTitle = h('button', { class: `trv-som-b trv-som-st${isActive ? ' on' : ''}${s.entete.archived ? ' archive' : ''}`, type: 'button',
-      'aria-current': isActive ? current : null, title: s.titre, dataset: { f: `m${id}`, bloc: id } },
-    h('span', { class: 'n', text: s.titre }), n ? h('span', { class: 't', 'aria-label': tn('docs.blocks', n), text: String(n) }) : null);
+      'aria-label': tp(folded ? 'te.expand_sec' : 'te.collapse_sec', { titre: s.title }), title: tp(folded ? 'te.expand' : 'tm.collapse') }, ic('pli'));
+    const bTitle = h('button', { class: `trv-som-b trv-som-st${isActive ? ' on' : ''}${s.head.archived ? ' archive' : ''}`, type: 'button',
+      'aria-current': isActive ? current : null, title: s.title, dataset: { f: `m${id}`, bloc: id } },
+    h('span', { class: 'n', text: s.title }), n ? h('span', { class: 't', 'aria-label': tn('docs.blocks', n), text: String(n) }) : null);
     bTitle.addEventListener('click', () => showBlock(id));
-    wireSwipe(bTitle, s.entete);
+    wireSwipe(bTitle, s.head);
     const g = h('div', { class: `trv-som-g${folded ? ' replie' : ''}` },
       h('div', { class: 'trv-som-gt' }, items.length ? fold : h('span', { class: 'trv-som-fold', 'aria-hidden': 'true' }), bTitle), list);
     fold.addEventListener('click', () => {
@@ -90,7 +90,7 @@ export function createDeckLeft({
       list.hidden = r;
       g.classList.toggle('replie', r);
       fold.setAttribute('aria-expanded', String(!r));
-      fold.setAttribute('aria-label', tp(r ? 'te.expand_sec' : 'te.collapse_sec', { titre: s.titre }));
+      fold.setAttribute('aria-label', tp(r ? 'te.expand_sec' : 'te.collapse_sec', { titre: s.title }));
       fold.title = tp(r ? 'te.expand' : 'tm.collapse');
     });
     return g;

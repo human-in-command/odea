@@ -17,11 +17,23 @@ import { inputFields, threadKey, threadCommand, threadInstruction, answerBody, i
   minutesLeft, errorText, doneText } from './permission-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
+/** @typedef {import('./permission-pure.js').PermissionCard} PermissionCard */
+/** @typedef {import('./permission-pure.js').InputField} InputField */
+/**
+ * A card of the thread: the permission fields plus what names its session.
+ * @typedef {PermissionCard & {id: number, since: string} & Parameters<typeof doSessionName>[0]} ThreadPermission
+ */
+
+/** @type {Set<number>} */
 const expanded = new Set();   // ids of the requests whose input is unfolded
+/** @type {Map<number, string>} */
 const doneValue = new Map();    // id -> accepted decision ("transmitted" until it leaves)
 
 /**
  * Reads what the thread must display; null if the read fails (the next tick will reread).
+ * @param {number} tid
+ * @param {Parameters<typeof api>[3]} [opts]
+ * @returns {Promise<ThreadPermission[]|null>}
  */
 export function readPermissionsThread(tid, opts) {
   return api('GET', `/api/v3/ui/threads/${tid}/permissions`, undefined, opts)
@@ -33,6 +45,7 @@ export function readPermissionsThread(tid, opts) {
  * Format a dense one-line shell command into readable lines on `; `, ` && `, ` || `
  * when it is long and has no line breaks yet.
  */
+/** @param {string} text */
 function formatShellCommand(text) {
   if (!text || text.includes('\n') || text.length < 140) return text;
   return text
@@ -45,6 +58,7 @@ function formatShellCommand(text) {
  * Extract a short list of notable shell verbs/tools from a long command so the human
  * gets an at-a-glance summary without reading a wall of bash.
  */
+/** @param {string} cmd */
 function commandHighlights(cmd) {
   if (!cmd) return [];
   /** @type {Array<[RegExp, string]>} */
@@ -62,6 +76,7 @@ function commandHighlights(cmd) {
     [/\bpython3?\b/i, 'python'],
     [/\bsudo\b/i, 'sudo'],
   ];
+  /** @type {string[]} */
   const seen = [];
   for (const [re, label] of patterns) {
     if (re.test(cmd) && !seen.includes(label)) seen.push(label);
@@ -74,14 +89,20 @@ function commandHighlights(cmd) {
  * The full input, unfoldable: long/multiline fields render as formatted code blocks,
  * short scalar parameters (like timeout) render as compact metadata chips.
  */
+/**
+ * @param {ThreadPermission} p
+ * @param {string} shownDesc
+ */
 function expandableEntry(p, shownDesc) {
   const fields = inputFields(p.input, p.tool);
+  /** @type {InputField[]} */
   const blocks = [];
+  /** @type {InputField[]} */
   const chips = [];
   for (const c of fields) {
-    if (shownDesc && c.nom === 'description' && c.texte === shownDesc) continue;
-    const isScalar = c.nom && c.nom !== 'command' && c.nom !== 'content'
-      && !c.texte.includes('\n') && c.texte.length <= 60;
+    if (shownDesc && c.name === 'description' && c.text === shownDesc) continue;
+    const isScalar = c.name && c.name !== 'command' && c.name !== 'content'
+      && !c.text.includes('\n') && c.text.length <= 60;
     if (isScalar) chips.push(c);
     else blocks.push(c);
   }
@@ -90,10 +111,10 @@ function expandableEntry(p, shownDesc) {
     h('summary', { text: tp('perm.full_input') }),
     h('div', { class: 'pt-permission-fields' },
       ...blocks.map((c) => h('div', { class: 'pt-permission-champ' },
-        showFieldLabel && c.nom ? h('div', { class: 'pt-permission-field-name', text: c.nom }) : null,
-        h('pre', { class: 'pt-permission-cmd', text: c.nom === 'command' ? formatShellCommand(c.texte) : c.texte }))),
+        showFieldLabel && c.name ? h('div', { class: 'pt-permission-field-name', text: c.name }) : null,
+        h('pre', { class: 'pt-permission-cmd', text: c.name === 'command' ? formatShellCommand(c.text) : c.text }))),
       chips.length ? h('div', { class: 'pt-permission-meta-row' },
-        ...chips.map((c) => h('span', { class: 'pt-permission-meta-chip', text: `${c.nom}: ${c.texte}` }))) : null));
+        ...chips.map((c) => h('span', { class: 'pt-permission-meta-chip', text: `${c.name}: ${c.text}` }))) : null));
 }
 
 /**
@@ -102,6 +123,10 @@ function expandableEntry(p, shownDesc) {
  * / Deny and its reason, the readable notice in place of Allow when the input is cut, the
  * state line. `expanded` and `doneValue`: the state kept from one refresh to the next,
  * specific to each view.
+ * @param {PermissionCard & {id: number}} p
+ * @param {Set<number>} expanded
+ * @param {Map<number, string>} doneValue
+ * @param {{shownDesc?: string, onToggle?: ((open: boolean) => void)|null}} [options]
  */
 export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggle = null } = {}) {
   const stat = h('div', { class: 'pt-qstat' });
@@ -110,24 +135,24 @@ export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggl
     placeholder: tp('perm.deny_reason_ph'), 'aria-label': tp('perm.deny_reason_aria') });
   const bAut = h('button', { class: 'btn primary', type: 'button', text: tp('perm.allow') });
   const bRef = h('button', { class: 'btn danger', type: 'button', text: tp('perm.deny') });
-  const details = expandableEntry(p, shownDesc);
+  const details = expandableEntry(/** @type {ThreadPermission} */ (p), shownDesc);
   let inFlight = false;
   let action = 'allow';
   const paint = () => {
     const done = doneValue.get(p.id);
-    const e = buttonsState(p, { deplie: expanded.has(p.id), enVol: inFlight || !!done });
-    action = e.autoriser.geste;
-    bAut.hidden = !e.autoriser.visible;
-    bAut.disabled = !e.autoriser.actif;
-    bAut.textContent = e.autoriser.libelle;
-    bRef.hidden = !e.refuser.visible;
-    bRef.disabled = !e.refuser.actif;
-    reason.hidden = !e.refuser.visible;
-    reason.disabled = !e.refuser.actif;
-    notice.textContent = done ? doneText(done) : e.avis;
+    const e = buttonsState(p, { expanded: expanded.has(p.id), inFlight: inFlight || !!done });
+    action = e.allow.action;
+    bAut.hidden = !e.allow.visible;
+    bAut.disabled = !e.allow.enabled;
+    bAut.textContent = e.allow.label;
+    bRef.hidden = !e.deny.visible;
+    bRef.disabled = !e.deny.enabled;
+    reason.hidden = !e.deny.visible;
+    reason.disabled = !e.deny.enabled;
+    notice.textContent = done ? doneText(done) : e.notice;
     notice.hidden = !notice.textContent;
   };
-  const send = async (decision) => {
+  const send = async (/** @type {string} */ decision) => {
     inFlight = true;
     paint();
     clear(stat);
@@ -159,9 +184,10 @@ export function requestActions(p, expanded, doneValue, { shownDesc = '', onToggl
     paint();
   });
   paint();
-  return { details, gestes: h('div', { class: 'pt-compact-actions' }, bAut, bRef, reason), avis: notice, stat };
+  return { details, actions: h('div', { class: 'pt-compact-actions' }, bAut, bRef, reason), notice, stat };
 }
 
+/** @param {ThreadPermission} p */
 function card(p) {
   const request = isRequest(p);
   const cmd = threadCommand(p);
@@ -176,7 +202,7 @@ function card(p) {
   const g = hasActions
     ? requestActions(p, expanded, doneValue, {
       shownDesc: desc,
-      onToggle: (open) => el.classList.toggle('is-expanded', open),
+      onToggle: (/** @type {boolean} */ open) => el.classList.toggle('is-expanded', open),
     })
     : null;
   if (g && g.details.open) el.classList.add('is-expanded');
@@ -192,7 +218,7 @@ function card(p) {
     highlights.length ? h('div', { class: 'pt-permission-meta-row' },
       ...highlights.map((tag) => h('span', { class: 'pt-permission-meta-chip', text: tag }))) : null,
     cmd && !(isLongCmd && desc) ? h('pre', { class: 'pt-permission-cmd pt-permission-preview', text: cmd }) : null,
-    ...(g ? [g.details, g.gestes, g.avis, g.stat] : []),
+    ...(g ? [g.details, g.actions, g.notice, g.stat] : []),
     instruction ? h('p', { class: 'pt-compact-line faint', text: instruction }) : null,
   ].filter(Boolean));
   return el;
@@ -207,12 +233,14 @@ export function threadPermissionsZone() {
  * Places the list read: an input whose key has not changed stays in place (typed reason,
  * unfolded input, "transmitted" survive the heartbeat); others redraw, parties leave. `null`
  * (failed read): nothing moves.
+ * @param {HTMLElement|null|undefined} zone
+ * @param {ThreadPermission[]|null} items
  */
 export function setPermissionsThread(zone, items) {
   if (!zone || !items) return;
-  const before = new Map([...zone.children].map((el) => [el.dataset.cle, el]));
+  const before = new Map(Array.from(zone.children, (el) => [/** @type {HTMLElement} */ (el).dataset.cle, el]));
   const keep = new Set(items.map(threadKey));
-  for (const [key, el] of before) if (!keep.has(key)) el.remove();
+  for (const [key, el] of before) if (!keep.has(key || '')) el.remove();
   let previousEntry = null;
   for (const p of items) {
     const key = threadKey(p);

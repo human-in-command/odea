@@ -125,7 +125,7 @@ export function createDeckReview({
     syncBack();
   }
   function pendingFeedbackCount() {
-    const genDraft = (local.reviewGenInput ? local.reviewGenInput.value : brs.lireDocument(docId)).trim() ? 1 : 0;
+    const genDraft = (local.reviewGenInput ? local.reviewGenInput.value : brs.readDocument(docId)).trim() ? 1 : 0;
     return (state.passeChoix || 0) + pendingRemarkCount(state.doc) + genDraft;
   }
 
@@ -193,10 +193,10 @@ export function createDeckReview({
     const barLabels = reviewBarLabels(d);
     const countText = isReadOnlyKindDoc
       ? (remCount > 0 ? tn('docs.remarks', remCount) : words().Nom)
-      : `${b.tranches} / ${b.total}`;
-    const progBar = isReadOnlyKindDoc ? null : h('div', { class: 'trv-review-prog', role: 'img', 'aria-label': tp('te.decided_of', { n: b.tranches, m: b.total }) },
-      b.parts.map((p) => h('i', { class: p.classe, style: `width:${p.pct}%` })));
-    const prevVal = local.reviewGenInput ? local.reviewGenInput.value : brs.lireDocument(docId);
+      : `${b.decided} / ${b.total}`;
+    const progBar = isReadOnlyKindDoc ? null : h('div', { class: 'trv-review-prog', role: 'img', 'aria-label': tp('te.decided_of', { n: b.decided, m: b.total }) },
+      b.parts.map((p) => h('i', { class: p.cssClass, style: `width:${p.pct}%` })));
+    const prevVal = local.reviewGenInput ? local.reviewGenInput.value : brs.readDocument(docId);
     const prevFocused = local.reviewGenInput && document.activeElement === local.reviewGenInput;
     const genInput = h('input', {
       class: 'trv-review-gen',
@@ -215,7 +215,7 @@ export function createDeckReview({
       title: endBar.primary.title,
     });
     genInput.addEventListener('input', () => {
-      brs.garderDocument(docId, genInput.value);
+      brs.keepDocument(docId, genInput.value);
       finishBtn.textContent = reviewBarPrimaryLabel(endBar.primary.baseLabel, pendingFeedbackCount());
     });
     genInput.addEventListener('keydown', (ev) => {

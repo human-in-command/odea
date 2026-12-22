@@ -29,7 +29,7 @@ func (r *MessagingRepo) ResolveTeamMemberAgentByHandle(ctx context.Context, team
 		WHERE lower(a.name) = lower($2)
 		  AND lower(m.name) = lower($3)
 		  AND m.retired_at IS NULL
-		  AND a.agent_type NOT IN ('human', 'humain')
+		  AND a.agent_type <> 'human'
 		  AND COALESCE(mb.role, 'member') <> 'guest'
 		ORDER BY a.last_seen_at DESC, a.id DESC
 		LIMIT 1
@@ -81,7 +81,7 @@ func (r *MessagingRepo) ResolveAgentByHandle(ctx context.Context, ownerUserID in
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
 		WHERE lower(a.name) = lower($1)
-		  AND (lower(m.name) = lower($2) OR (lower($2) = 'odea' AND a.agent_type IN ('human', 'humain')))
+		  AND (lower(m.name) = lower($2) OR (lower($2) = 'odea' AND a.agent_type = 'human'))
 		  AND m.retired_at IS NULL
 		  AND (
 			m.owner_user_id = $3
@@ -97,7 +97,7 @@ func (r *MessagingRepo) ResolveAgentByHandle(ctx context.Context, ownerUserID in
 				  AND tm.user_id = $3
 				  AND COALESCE(mb.role, 'member') <> 'guest'
 			)
-			OR (a.agent_type IN ('human', 'humain') AND EXISTS (
+			OR (a.agent_type = 'human' AND EXISTS (
 				SELECT 1
 				FROM team_members tm1
 				JOIN team_members tm2 ON tm2.team_id = tm1.team_id
@@ -111,8 +111,8 @@ func (r *MessagingRepo) ResolveAgentByHandle(ctx context.Context, ownerUserID in
 			))
 		  )
 		ORDER BY
-		  CASE WHEN lower($2) = 'odea' AND a.agent_type IN ('human', 'humain') THEN 0 ELSE 1 END ASC,
-		  CASE WHEN lower($2) = 'odea' AND a.agent_type IN ('human', 'humain') THEN a.id ELSE 0 END ASC,
+		  CASE WHEN lower($2) = 'odea' AND a.agent_type = 'human' THEN 0 ELSE 1 END ASC,
+		  CASE WHEN lower($2) = 'odea' AND a.agent_type = 'human' THEN a.id ELSE 0 END ASC,
 		  CASE WHEN m.owner_user_id = $3 THEN 0 ELSE 1 END ASC,
 		  a.last_seen_at DESC
 		LIMIT 1
@@ -205,7 +205,7 @@ func (r *MessagingRepo) EnsureHumanAgent(ctx context.Context, user domain.User, 
 	err := q.QueryRow(ctx, `
 		SELECT a.id, a.machine_id, a.agent_type, a.name, a.repo, a.user_id, a.created_at, a.last_seen_at
 		FROM agents a
-		WHERE a.user_id = $1 AND a.agent_type IN ('human', 'humain')
+		WHERE a.user_id = $1 AND a.agent_type = 'human'
 		ORDER BY a.id ASC
 		LIMIT 1
 	`, user.ID).Scan(

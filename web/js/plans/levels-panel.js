@@ -17,6 +17,8 @@ import { nextProjectKind, PROJECT_KINDS } from './levels-panel-pure.js';
 import { renderNewerModels } from './levels-panel-newer.js';
 
 /** @typedef {import('./levels-panel-pure.js').ProjectKind} ProjectKind */
+/** @typedef {import('./levels-cascade-pure.js').CascadeCandidate} CascadeCandidate */
+/** @typedef {import('./levels-cascade-pure.js').CascadeLevel} CascadeLevel */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -99,6 +101,11 @@ export function collapseLevelsExpansion(pop) {
   return true;
 }
 
+/**
+ * @param {number} size
+ * @param {Array.<[string, Record<string, string>]>} paths
+ * @returns {SVGSVGElement}
+ */
 function makeSvg(size, paths) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
@@ -129,11 +136,15 @@ const infoSvg = () => makeSvg(14, [
   ['path', { d: 'M8 7.2v3.6M8 4.8v.4' }],
 ]);
 
+/**
+ * @param {CascadeLevel} item
+ * @returns {HTMLElement}
+ */
 function renderFallbackLine(item) {
   if (item.isMax) {
     const firstExcl = item.excluded[0];
     const msg = firstExcl
-      ? `${firstExcl.accountTitle} ${firstExcl.model} (${firstExcl.why.badge.toLowerCase()}) · ${tp('levels.max_no_auto')}`
+      ? `${firstExcl.accountTitle} ${firstExcl.model} (${(firstExcl.why.badge ?? '').toLowerCase()}) · ${tp('levels.max_no_auto')}`
       : tp('levels.max_no_auto');
     return h('span', { class: 'lv-fallback' }, h('small', { text: msg }));
   }
@@ -150,6 +161,11 @@ function renderFallbackLine(item) {
     meta ? h('small', { text: `(${meta})` }) : null);
 }
 
+/**
+ * @param {CascadeLevel} item
+ * @param {(rank: number) => void} onExpand
+ * @returns {HTMLElement}
+ */
 function renderRestingCard(item, onExpand) {
   const p = item.primary;
   const meta = item.primaryMeta;
@@ -160,7 +176,7 @@ function renderRestingCard(item, onExpand) {
     type: 'button',
     dataset: { levelRank: String(item.rank) },
     'aria-expanded': 'false',
-    onclick: (ev) => { ev.stopPropagation(); onExpand(item.rank); },
+    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); onExpand(item.rank); },
   },
   h('span', { class: 'lv-row-main' },
     h('span', { class: 'lv-tier' },
@@ -184,6 +200,11 @@ function renderRestingCard(item, onExpand) {
       : h('span', { class: 'lv-more-pill', text: '▾' })));
 }
 
+/**
+ * @param {CascadeLevel} item
+ * @param {(rank: number) => void} onExpand
+ * @returns {HTMLElement}
+ */
 function renderMiniRow(item, onExpand) {
   const p = item.primary;
   const next = item.runners[0];
@@ -201,7 +222,7 @@ function renderMiniRow(item, onExpand) {
     type: 'button',
     dataset: { levelRank: String(item.rank) },
     'aria-expanded': 'false',
-    onclick: (ev) => { ev.stopPropagation(); onExpand(item.rank); },
+    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); onExpand(item.rank); },
   },
   h('span', { class: 'lv-tier-name' },
     h('i', { class: `lv-dot cs-${item.dotSlot}` }),
@@ -212,6 +233,10 @@ function renderMiniRow(item, onExpand) {
   h('span', { class: 'lv-mini-r', text: count > 0 ? `+${count} ▾` : '▾' }));
 }
 
+/**
+ * @param {CascadeCandidate} c
+ * @returns {HTMLElement}
+ */
 function renderCandidateMeter(c) {
   if (c.filling != null) {
     const barCls = c.saturated || c.filling >= 95 ? 'is-bad' : (c.filling >= 80 ? 'is-warn' : '');
@@ -237,6 +262,11 @@ function renderCandidateMeter(c) {
     h('div', { class: 'lv-cand-mtop' }, h('small', { text: '—' })));
 }
 
+/**
+ * @param {CascadeCandidate} c
+ * @param {boolean} excluded
+ * @returns {HTMLElement}
+ */
 function renderCandidateRow(c, excluded) {
   const isFirst = !excluded && c.step === 1;
   const extraCount = (c.extraModels || []).length;
@@ -262,6 +292,11 @@ function renderCandidateRow(c, excluded) {
       h('span', { class: 'lv-cwhy-txt', text: c.why.detail })));
 }
 
+/**
+ * @param {CascadeLevel} item
+ * @param {() => void} onCollapse
+ * @returns {HTMLElement}
+ */
 function renderExpandedCard(item, onCollapse) {
   return h('article', {
     class: `lv-open${item.isMax ? ' is-max' : ''}`,
@@ -282,7 +317,7 @@ function renderExpandedCard(item, onCollapse) {
       type: 'button',
       dataset: { levelCollapse: String(item.rank) },
       'aria-expanded': 'true',
-      onclick: (ev) => { ev.stopPropagation(); onCollapse(); },
+      onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); onCollapse(); },
       text: `${tp('levels.fold_btn')} ▴`,
     })),
   h('div', { class: 'lv-cascade' },
@@ -307,9 +342,15 @@ function renderExpandedCard(item, onCollapse) {
  * `view` must be the answer for `kind` (the host passes null while that kind loads): a view of
  * another kind is never shown under the title of this one. `onKind` receives the kind the
  * switch chooses; left out, the switch is not drawn.
+ * @param {import('./levels-cascade-pure.js').LevelsView|null} view
+ * @param {Map<string|number, string>|null} names
+ * @param {(() => void)|null} onClose
+ * @param {boolean} failed
+ * @param {import('./account-quota-pure.js').SubscriptionAccount[]} [quotaAccounts]
  * @param {ProjectKind} [kind] the kind of project the view answers, "none" by default
  * @param {(kind: ProjectKind) => void} [onKind]
  * @param {() => unknown} [onChanged] reads the panel again after a newer model was taken or turned down
+ * @returns {HTMLElement}
  */
 export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = [], kind = 'none', onKind, onChanged = () => {}) {
   const handleClose = () => {
@@ -331,7 +372,7 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
     const expanded = items && expandedRank != null ? items.find((i) => i.rank === expandedRank) : null;
     if (!expanded) expandedRank = null;
 
-    const onExpand = (rank) => { expandedRank = rank; drawBody(); };
+    const onExpand = (/** @type {number} */ rank) => { expandedRank = rank; drawBody(); };
     const onCollapse = () => { expandedRank = null; drawBody(); };
 
     // appendAll skips an absent child (the native append would write the word "null").

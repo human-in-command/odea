@@ -22,22 +22,22 @@
  * @property {boolean} [external]
  * @property {boolean} [author_external]
  * @property {boolean} [is_mine]
- * @property {string} [agent_type]
- * @property {string} [author_type]
- * @property {string} [owner_display_name]
- * @property {string} [author_owner_display_name]
- * @property {string|{display_name?: string, login?: string}} [owner]
- * @property {string} [public_name_source]
- * @property {string} [author_public_name_source]
- * @property {string} [display_name]
- * @property {string} [name]
- * @property {string} [agent_name]
- * @property {string} [author_name]
- * @property {string} [agent]
- * @property {string} [who]
- * @property {string} [author_handle]
- * @property {string} [ref]
- * @property {string} [author_ref]
+ * @property {string|null} [agent_type]
+ * @property {string|null} [author_type]
+ * @property {string|null} [owner_display_name]
+ * @property {string|null} [author_owner_display_name]
+ * @property {string|{display_name?: string, login?: string}|null} [owner]
+ * @property {string|null} [public_name_source]
+ * @property {string|null} [author_public_name_source]
+ * @property {string|null} [display_name]
+ * @property {string|null} [name]
+ * @property {string|null} [agent_name]
+ * @property {string|null} [author_name]
+ * @property {string|null} [agent]
+ * @property {string|null} [who]
+ * @property {string|null} [author_handle]
+ * @property {string|null} [ref]
+ * @property {string|null} [author_ref]
  */
 
 import { tp } from '../i18n/i18n-pure.js';
@@ -57,7 +57,7 @@ const TOOL_LABELS = Object.freeze({
 /** @param {string|null|undefined} t @returns {boolean} */
 function isHumanOrGuestType(t) {
   const s = String(t || '').trim().toLowerCase();
-  return s === 'human' || s === 'humain' || s === 'guest' || s === 'invite';
+  return s === 'human' || s === 'guest';
 }
 
 /** True iff `x` represents a non-human, non-guest agent belonging to another owner. */

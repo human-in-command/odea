@@ -186,7 +186,7 @@ func (r *ProjectsRepo) SessionHasExternalThread(ctx context.Context, agentID, se
 					JOIN machines m2 ON m2.id = a2.machine_id
 					WHERE tp2.thread_id = t.id
 					  AND (
-						a2.agent_type IN ('invite', 'guest')
+						a2.agent_type = 'guest'
 						OR ($3 > 0 AND COALESCE(a2.user_id, m2.owner_user_id) IS NOT NULL
 						    AND COALESCE(a2.user_id, m2.owner_user_id) <> $3)
 					  )

@@ -100,7 +100,7 @@ func (h *Handler) HandleUIMachinesBrowse(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	state, resultRaw, cancelled, err := h.awaitBrowseAction(r.Context(), actionID, browseWait(body.WaitMS))
+	state, resultRaw, cancelled, err := h.awaitBrowseAction(r.Context(), w, actionID, browseWait(body.WaitMS))
 	if cancelled {
 		return
 	}
@@ -163,32 +163,14 @@ func RawOrDefault(v, fallback json.RawMessage) json.RawMessage {
 
 // ExtractDeclaredRoots reads declared browse roots from machine capabilities JSON.
 func ExtractDeclaredRoots(capsRaw []byte) []string {
-	if len(capsRaw) == 0 {
-		return []string{}
-	}
-	var caps map[string]json.RawMessage
-	if err := json.Unmarshal(capsRaw, &caps); err != nil {
-		return []string{}
-	}
-	for _, key := range []string{"roots", "racines"} {
-		raw, ok := caps[key]
-		if !ok {
-			continue
+	out := []string{}
+	for _, item := range domain.ReadCapabilities(capsRaw).Roots {
+		var s string
+		if err := json.Unmarshal(item, &s); err == nil && strings.TrimSpace(s) != "" {
+			out = append(out, strings.TrimSpace(s))
 		}
-		var arr []json.RawMessage
-		if err := json.Unmarshal(raw, &arr); err != nil || arr == nil {
-			continue
-		}
-		out := make([]string, 0, len(arr))
-		for _, item := range arr {
-			var s string
-			if err := json.Unmarshal(item, &s); err == nil && strings.TrimSpace(s) != "" {
-				out = append(out, strings.TrimSpace(s))
-			}
-		}
-		return out
 	}
-	return []string{}
+	return out
 }
 
 // requestBrowseAction records the browse action and wakes the machine's
@@ -236,8 +218,10 @@ func browseWait(waitMS int) time.Duration {
 }
 
 // awaitBrowseAction polls the action until the host settles it or the wait
-// ends. It reports cancelled when the request went away while waiting.
-func (h *Handler) awaitBrowseAction(ctx context.Context, actionID int64, wait time.Duration) (state string, resultRaw []byte, cancelled bool, err error) {
+// ends. It reports cancelled when the request went away while waiting. The
+// request is marked as waiting on w: the host's answer time is not slowness.
+func (h *Handler) awaitBrowseAction(ctx context.Context, w http.ResponseWriter, actionID int64, wait time.Duration) (state string, resultRaw []byte, cancelled bool, err error) {
+	httpx.MarkWaiting(w)
 	deadline := time.Now().Add(wait)
 	for {
 		var err error

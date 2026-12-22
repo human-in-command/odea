@@ -331,7 +331,11 @@ export function entryReason(d) {
  * Does the ⏳ line carry the session's ✅ (`reactions`: the pills of the message, `{emoji,
  * …}`)?
  */
-/** @param {ThreadLine | null | undefined} m @returns {boolean} */
+/**
+ * @param {{event?: string | null, reactions?: Array<{emoji?: string | null} | null> | null} | null | undefined} m
+ *   a thread line, or a message of the page: only the event and its pills are read
+ * @returns {boolean}
+ */
 export function awaitingDelivery(m) {
   return !!(m && m.event === 'waiting_turn'
     && (m.reactions || []).some((p) => p && p.emoji === '✅'));

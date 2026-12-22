@@ -362,9 +362,8 @@ func renderWelcomeSessionLines(d WelcomeData, cmd bool, role string, sid int64, 
 		}
 		lines = append(lines, fmt.Sprintf(
 			"Your session: %q (#%d%s) — its name is its role: PATCH /api/v3/sessions/%d {\"role\": \"...\"} "+
-				"sets or changes it (null clears it). Sessions of your agent on this machine: "+
-				"GET /api/v3/sessions/candidates?agent_type=%s&repo=%s.",
-			sessName, sid, suffix, sid, d.Identity.AgentType, d.Identity.Repo))
+				"sets or changes it (null clears it). Active sessions: GET /api/v3/sessions.",
+			sessName, sid, suffix, sid))
 	}
 	if d.Session.Presence != nil && *d.Session.Presence != "" {
 		presLabel := welcomePresenceLabel(string(*d.Session.Presence))

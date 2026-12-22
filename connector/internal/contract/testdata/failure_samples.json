@@ -1,0 +1,310 @@
+{
+  "bad-gateway": {
+    "origin": "repository",
+    "message": "Bad Gateway"
+  },
+  "bare-429": {
+    "origin": "composed",
+    "message": "RateLimitError 429"
+  },
+  "billing": {
+    "origin": "composed",
+    "message": "Please check your billing details"
+  },
+  "budget": {
+    "origin": "repository",
+    "message": "Monthly budget credit balance exhausted (HTTP 429)"
+  },
+  "capacity": {
+    "origin": "composed",
+    "message": "Service tier capacity exceeded for this model"
+  },
+  "claude-hit-limit": {
+    "origin": "repository",
+    "message": "You've hit your limit · resets 2pm"
+  },
+  "claude-login-limit": {
+    "origin": "repository",
+    "message": "Login reached its time limit · Please run /login"
+  },
+  "claude-quota": {
+    "origin": "repository",
+    "message": "HTTP 429 quota exceeded"
+  },
+  "claude-rate-limit-error": {
+    "origin": "repository",
+    "message": "rate_limit_error: too many requests"
+  },
+  "claude-rate-limit-exceeded": {
+    "origin": "composed",
+    "message": "API Error: rate limit exceeded"
+  },
+  "claude-usage-limit": {
+    "origin": "repository",
+    "message": "You've hit your usage limit"
+  },
+  "code-1300": {
+    "origin": "composed",
+    "message": "API error: code 1300"
+  },
+  "code-429": {
+    "origin": "composed",
+    "message": "Request failed, code 429"
+  },
+  "code-502": {
+    "origin": "composed",
+    "message": "code 502"
+  },
+  "code-503": {
+    "origin": "composed",
+    "message": "code 503"
+  },
+  "concurrent": {
+    "origin": "composed",
+    "message": "Too many concurrent requests"
+  },
+  "credit-balance": {
+    "origin": "composed",
+    "message": "Your credit balance is too low"
+  },
+  "current-quota": {
+    "origin": "composed",
+    "message": "You exceeded your current quota, please check your plan and billing details"
+  },
+  "cursor-credit": {
+    "origin": "repository",
+    "message": "Out of credit"
+  },
+  "cursor-insufficient-quota": {
+    "origin": "repository",
+    "message": "Insufficient quota on account"
+  },
+  "cursor-insufficient-quota-code": {
+    "origin": "composed",
+    "message": "{\"error\":{\"code\":\"insufficient_quota\"}}"
+  },
+  "cursor-model": {
+    "origin": "repository",
+    "message": "Cannot use this model: lab/some-1. Available models: a, b"
+  },
+  "cursor-plan-limit": {
+    "origin": "composed",
+    "message": "You have reached your plan limit"
+  },
+  "cursor-quota": {
+    "origin": "repository",
+    "message": "Error: quota exceeded"
+  },
+  "cursor-rate-limit-error": {
+    "origin": "repository",
+    "message": "rate_limit_error: please upgrade your plan"
+  },
+  "cursor-spending-limit": {
+    "origin": "repository",
+    "message": "Monthly spending limit reached"
+  },
+  "cursor-usage-limit": {
+    "origin": "repository",
+    "message": "You've hit your usage limit for this billing cycle"
+  },
+  "daily": {
+    "origin": "repository",
+    "message": "Error: HTTP 429 daily quota exceeded"
+  },
+  "error-429": {
+    "origin": "composed",
+    "message": "API error 429"
+  },
+  "error-502": {
+    "origin": "composed",
+    "message": "error 502"
+  },
+  "error-503": {
+    "origin": "composed",
+    "message": "error 503"
+  },
+  "five-h": {
+    "origin": "composed",
+    "message": "You reached your 5h limit"
+  },
+  "five-hour": {
+    "origin": "composed",
+    "message": "You reached your five hour limit"
+  },
+  "five-hour-dash": {
+    "origin": "composed",
+    "message": "You reached your 5-hour limit"
+  },
+  "free-per-day": {
+    "origin": "repository",
+    "message": "Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day"
+  },
+  "gemini-rate-limit": {
+    "origin": "repository",
+    "message": "status 429 rate limit"
+  },
+  "gemini-usage-limit": {
+    "origin": "composed",
+    "message": "You have reached your usage limit"
+  },
+  "grok-burst": {
+    "origin": "repository",
+    "message": "Rate limit exceeded: too many requests per minute, try again in a few seconds"
+  },
+  "grok-weekly": {
+    "origin": "repository",
+    "message": "Weekly usage limit exceeded (HTTP 429)"
+  },
+  "grok-weekly-limit": {
+    "origin": "composed",
+    "message": "You have reached your weekly limit"
+  },
+  "http-429": {
+    "origin": "composed",
+    "message": "HTTP 429"
+  },
+  "http-429-many": {
+    "origin": "repository",
+    "message": "HTTP 429 Too Many Requests"
+  },
+  "http-502": {
+    "origin": "composed",
+    "message": "HTTP 502"
+  },
+  "http-503": {
+    "origin": "composed",
+    "message": "HTTP 503"
+  },
+  "insufficient-credit": {
+    "origin": "repository",
+    "message": "Insufficient credit"
+  },
+  "insufficient-credits": {
+    "origin": "repository",
+    "message": "Key limit exceeded: insufficient credits"
+  },
+  "key-limit": {
+    "origin": "repository",
+    "message": "Key limit exceeded"
+  },
+  "loading-model": {
+    "origin": "composed",
+    "message": "Still loading model"
+  },
+  "model-busy": {
+    "origin": "composed",
+    "message": "503 model busy"
+  },
+  "model-is-busy": {
+    "origin": "repository",
+    "message": "Model is busy, please try again shortly"
+  },
+  "monthly-limit": {
+    "origin": "repository",
+    "message": "Monthly limit reached"
+  },
+  "not-found-suffix": {
+    "origin": "composed",
+    "message": "stream error: lab/some-model: Not Found"
+  },
+  "out-of-credits": {
+    "origin": "composed",
+    "message": "Your account is out of credits"
+  },
+  "overloaded": {
+    "origin": "composed",
+    "message": "The server is overloaded"
+  },
+  "per-day": {
+    "origin": "repository",
+    "message": "Rate limit exceeded: 50 requests per day"
+  },
+  "per-minute-dash": {
+    "origin": "composed",
+    "message": "Rate limit exceeded: per-minute cap"
+  },
+  "rate-limit-exceeded": {
+    "origin": "composed",
+    "message": "Rate limit exceeded"
+  },
+  "rate-limited": {
+    "origin": "composed",
+    "message": "The request was rate-limited"
+  },
+  "ratelimit": {
+    "origin": "composed",
+    "message": "RateLimitError: ratelimit reached"
+  },
+  "resource-exhausted": {
+    "origin": "repository",
+    "message": "RESOURCE_EXHAUSTED: Quota exceeded for quota metric"
+  },
+  "retry-shortly": {
+    "origin": "composed",
+    "message": "Please retry shortly"
+  },
+  "rpm": {
+    "origin": "composed",
+    "message": "Rate limit exceeded for rpm"
+  },
+  "service-unavailable": {
+    "origin": "repository",
+    "message": "Service Unavailable: model is loading"
+  },
+  "spending-limit": {
+    "origin": "repository",
+    "message": "Spending limit reached"
+  },
+  "status-429": {
+    "origin": "composed",
+    "message": "Request failed with status 429"
+  },
+  "status-502": {
+    "origin": "composed",
+    "message": "status 502"
+  },
+  "status-503": {
+    "origin": "composed",
+    "message": "status 503"
+  },
+  "status-colon-429": {
+    "origin": "composed",
+    "message": "status: 429"
+  },
+  "status-colon-502": {
+    "origin": "composed",
+    "message": "status: 502"
+  },
+  "status-colon-503": {
+    "origin": "composed",
+    "message": "status: 503"
+  },
+  "temp-rate-limited": {
+    "origin": "composed",
+    "message": "The model is temporarily rate limited"
+  },
+  "temp-unavailable": {
+    "origin": "composed",
+    "message": "The model is temporarily unavailable"
+  },
+  "tpm": {
+    "origin": "composed",
+    "message": "Rate limit exceeded for tpm"
+  },
+  "upstream": {
+    "origin": "repository",
+    "message": "google/gemma is temporarily rate-limited upstream. Please retry shortly"
+  },
+  "vibe-429": {
+    "origin": "repository",
+    "message": "Rate limit exceeded. Please wait a moment before trying again."
+  },
+  "vibe-limits": {
+    "origin": "repository",
+    "message": "Error: Rate limits exceeded. Please wait a moment before trying again."
+  },
+  "your-quota": {
+    "origin": "composed",
+    "message": "You have exceeded your quota"
+  }
+}

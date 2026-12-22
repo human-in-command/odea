@@ -86,7 +86,7 @@ export function excerpt(crossing, n = 140) {
   return t.length <= n ? t : `${t.slice(0, n - 1).trimEnd()}…`;
 }
 
-const NON_AGENT_TYPES = new Set(['human', 'humain', 'guest', 'invite']);
+const NON_AGENT_TYPES = new Set(['human', 'guest']);
 
 /**
  * Whether a message can show the one-click Reply action: only non-human agent messages
@@ -101,7 +101,7 @@ export function canQuickReply(m, { participating = false, open = false } = {}) {
   if (m.kind === 'system' || m.deleted || m.hidden || m.removed_at) return false;
   const author = m.author;
   if (!author || !author.handle) return false;
-  if (NON_AGENT_TYPES.has(author.agent_type)) return false;
+  if (NON_AGENT_TYPES.has(author.agent_type || '')) return false;
   return true;
 }
 
@@ -111,7 +111,7 @@ export function canQuickReply(m, { participating = false, open = false } = {}) {
  * 2. Otherwise the whole-agent handle (`handle`) if present in `availableValues`,
  * 3. Otherwise empty string (all participants).
  * @param {{handle?: string, session_code?: string}|null|undefined} author
- * @param {Iterable<string>|null|undefined} availableValues
+ * @param {Iterable<string|null>|null|undefined} availableValues (a null value never matches a handle)
  * @returns {string}
  */
 export function resolveReplyTarget(author, availableValues) {

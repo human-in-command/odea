@@ -453,12 +453,14 @@ export function parisDateTime(iso) {
  * "delivery blocked: <reason>" when the view of a session carries `delivery_blocked` (a
  * guard of the connector refuses to deliver to it: what one writes to it does not get in),
  * otherwise null.
- * @param {{ delivery_blocked?: { reason?: string } | null } | null | undefined} s
+ * @param {{ delivery_blocked?: string | { reason?: string } | null } | null | undefined} s
  * @returns {string | null}
  */
+// The server sends the reason as a string; the object form is read as it always was.
 export function blockedText(s) {
   const b = s && s.delivery_blocked;
-  return b && b.reason ? tp('net.delivery_blocked', { raison: b.reason }) : null;
+  const reason = b && typeof b === 'object' ? b.reason : undefined;
+  return reason ? tp('net.delivery_blocked', { raison: reason }) : null;
 }
 
 /**

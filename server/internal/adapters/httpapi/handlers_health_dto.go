@@ -182,6 +182,7 @@ func (rt *Router) registerRoutes() {
 		LoadProjectIndex:   rt.loadProjectIndex,
 		LoadSessionSpaces:  rt.loadSessionSpaces,
 		HasOrchestration:   rt.deps.Orchestration != nil,
+		MachineLoad:        rt.deps.MachineLoad,
 	})
 
 	var filterReadable func(ctx context.Context, actor domain.Actor, minID int64, threadIDs []int64) (map[int64]bool, error)
@@ -264,7 +265,7 @@ func (rt *Router) registerRoutes() {
 	rt.registerObjectActionRoutes()
 	rt.messagingHandler.RegisterThreadEntryMandateRoutes(rt.mux)
 	incidentshttp.Register(rt.mux, rt.deps.Incidents, rt.deps.Clock, rt.deps.Logger)
-	memoryhttp.Register(rt.mux, rt.deps.Memory)
+	memoryhttp.Register(rt.mux, rt.deps.Memory, rt.deps.MemorySearch, rt.reads(), rt.deps.Logger)
 	rt.registerCommandUsageRoutes()
 	rt.registerStaticRoutes()
 }

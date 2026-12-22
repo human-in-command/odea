@@ -6,6 +6,8 @@ import (
 
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 func TestThreadsAndThreadShowGoalAndAge(t *testing.T) {
@@ -53,11 +55,8 @@ func TestGoalAndOpenDisplayHintWhenReturned(t *testing.T) {
 	const sampleHint = "The thread goal is meant to be a stable compass, not a running status log."
 
 	t.Run("odea goal displays hint when present", func(t *testing.T) {
-		g, _ := responses(pyjson.O(
-			"id", int64(42),
-			"goal", "In progress: ABC-12, ABC-13",
-			"hint", sampleHint,
-		))
+		g, _ := responses(v3fake.JSON(apiv3.ThreadGoalResultResponse{ID: 42,
+			Goal: "In progress: ABC-12, ABC-13", Hint: sampleHint}))
 		out, err := g.goal(A{"thread": grammar.Int64(42), "goal": grammar.Str("In progress: ABC-12, ABC-13")}, nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("goal: err=%v code=%d out=%s", err, out.Code, out.Text)
@@ -71,10 +70,7 @@ func TestGoalAndOpenDisplayHintWhenReturned(t *testing.T) {
 	})
 
 	t.Run("odea goal omits hint when absent", func(t *testing.T) {
-		g, _ := responses(pyjson.O(
-			"id", int64(42),
-			"goal", "Implement login flow",
-		))
+		g, _ := responses(v3fake.JSON(apiv3.ThreadGoalResultResponse{ID: 42, Goal: "Implement login flow"}))
 		out, err := g.goal(A{"thread": grammar.Int64(42), "goal": grammar.Str("Implement login flow")}, nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("goal: err=%v code=%d out=%s", err, out.Code, out.Text)
@@ -85,12 +81,8 @@ func TestGoalAndOpenDisplayHintWhenReturned(t *testing.T) {
 	})
 
 	t.Run("odea open displays hint when present", func(t *testing.T) {
-		g, _ := responses(pyjson.O(
-			"id", int64(77),
-			"subject", "Release tracking",
-			"goal", "Done: auth; next: billing",
-			"hint", sampleHint,
-		))
+		goal, hint := "Done: auth; next: billing", sampleHint
+		g, _ := responses(v3fake.JSON(apiv3.Thread{ID: 77, Subject: "Release tracking", Goal: &goal, Hint: &hint}))
 		out, err := g.open(A{"subject": grammar.Str("Release tracking"), "goal": grammar.Str("Done: auth; next: billing"), "with": grammar.List()}, nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("open: err=%v code=%d out=%s", err, out.Code, out.Text)
@@ -117,7 +109,8 @@ func TestLaunchConfirm(t *testing.T) {
 		t.Fatalf("analyse --confirmer : %+v / %v", req, err)
 	}
 
-	g, seenSet := responses(pyjson.O("id", int64(99), "thread_id", int64(500), "brief_message_id", int64(1001)))
+	thread, briefID := int64(500), int64(1001)
+	g, seenSet := responses(v3fake.JSON(apiv3.LaunchResult{ID: 99, ThreadID: &thread, BriefMessageID: &briefID}))
 	brief := "Brief confirmé"
 	s, err := g.launch(A(req.Args), &brief)
 	if err != nil || s.Code != grammar.OK {
@@ -206,11 +199,7 @@ func TestGoalConfirmFlag(t *testing.T) {
 		var calls []recordedCall
 		g := &Operations{call: func(m, p string, body any) (any, error) {
 			calls = append(calls, recordedCall{method: m, path: p, body: body})
-			return pyjson.O(
-				"id", int64(42),
-				"goal", "Deliver stable release",
-				"confirmed", true,
-			), nil
+			return v3fake.JSON(apiv3.ThreadGoalResultResponse{ID: 42, Goal: "Deliver stable release", Confirmed: true}), nil
 		}}
 		out, err := g.goal(A{"thread": grammar.Int64(42), "goal": grammar.Str("Deliver stable release")}, nil)
 		if err != nil || out.Code != grammar.OK {

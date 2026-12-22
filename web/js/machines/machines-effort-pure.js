@@ -28,11 +28,12 @@ export const EFFORT_MAX = 40;
  * preset value: Odea's default if allowed, else '' (the tool's default).
  */
 /**
- * @param {{default_effort?: unknown, efforts?: unknown} | null | undefined} offer
+ * @param {object | null | undefined} offer a launch offer: only `default_effort` and `efforts` are read
  * @returns {{genre: 'liste', options: string[], defaut: string} | {genre: 'libre', defaut: string} | null}
  */
 export function effortField(offer) {
-  const o = offer || {};
+  // The offer is read by these two names only; an offer without them has no field.
+  const o = /** @type {{default_effort?: unknown, efforts?: unknown}} */ (offer || {});
   const raw = typeof o.default_effort === 'string' ? o.default_effort.trim() : '';
   /** @param {unknown} v @returns {v is string} */
   const allowed = (v) => typeof v === 'string' && EFFORT_SHAPE.test(v);

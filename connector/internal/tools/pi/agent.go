@@ -17,6 +17,7 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/toolcompat"
@@ -49,6 +50,8 @@ type Agent struct {
 
 	tmu   sync.Mutex
 	turns map[string]*relayTurn // relay turns open on this connector, by output file
+
+	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
 
 	terminate func(pid int) error                   // nil: SIGTERM (tests set their own)
 	dial      func(socket string) (net.Conn, error) // nil: the Unix socket (tests set an in-memory pipe)

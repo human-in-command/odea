@@ -507,3 +507,18 @@ func TestWelcomeSheetRulesAdviseForAgentsNotNote(t *testing.T) {
 		t.Errorf("welcome sheet rules must advise --for agents for agent-only documents:\n%s", rules)
 	}
 }
+
+func TestWelcomeSheetListsSessionsOnAServedRoute(t *testing.T) {
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	d := baseTestWelcomeData(now)
+	d.Access = "api"
+	d.Commands = ""
+
+	out := RenderWelcomeSheet(d, now)
+	if !strings.Contains(out, "Active sessions: GET /api/v3/sessions.\n") {
+		t.Errorf("expected the served sessions route in the API-mode sheet:\n%s", out)
+	}
+	if strings.Contains(out, "/api/v3/sessions/candidates") {
+		t.Errorf("welcome sheet must not advertise unserved /api/v3/sessions/candidates:\n%s", out)
+	}
+}

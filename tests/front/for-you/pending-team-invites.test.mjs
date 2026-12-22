@@ -135,7 +135,7 @@ test('isPendingInviteForCurrentUser matches owner_user_id and falls back to owne
 test('groupTeamParticipants and pendingInviteMeta build the 3rd Pending group cleanly', () => {
   setAppLanguage('fr');
   const participants = [
-    { handle: 'member1', agent_type: 'humain' },
+    { handle: 'member1', agent_type: 'human' },
     { handle: 'gemini@host', agent_type: 'gemini' },
   ];
   const pendingInvites = [
@@ -150,7 +150,7 @@ test('groupTeamParticipants and pendingInviteMeta build the 3rd Pending group cl
       can_decide: true,
     },
   ];
-  const grouped = L.groupTeamParticipants(participants, 'humain', pendingInvites);
+  const grouped = L.groupTeamParticipants(participants, 'human', pendingInvites);
   assert.equal(grouped.humans.length, 1);
   assert.equal(grouped.agents.length, 1);
   assert.equal(grouped.pending.length, 1);
@@ -326,7 +326,7 @@ test('UI modules decide pending-invites via API and render /for-you links in par
       id: 99,
       scope: 'team',
       team_id: 7,
-      participants: [{ handle: 'member1', agent_type: 'humain' }],
+      participants: [{ handle: 'member1', agent_type: 'human' }],
       pending_invites: [{
         id: 88,
         target_agent_id: 12,

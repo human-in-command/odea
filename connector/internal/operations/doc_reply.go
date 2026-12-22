@@ -110,5 +110,5 @@ func (g *Operations) docReady(a A, rest []string) (Output, error) {
 	if r.Round > 0 {
 		roundStr = fmt.Sprintf(" (round %d)", r.Round)
 	}
-	return Output{Text: g.seenByHuman("ok doc #"+docID+" ready"+roundStr+" · thread "+thread, thread, docID, true), Raw: raw}, nil
+	return Output{Text: g.seenWith("ok doc #"+docID+" ready"+roundStr+" · thread "+thread, thread, docID, true, r.Warnings), Raw: raw}, nil
 }

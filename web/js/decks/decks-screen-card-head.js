@@ -14,6 +14,10 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.js';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.js';
 import { ic, windowName, nameIt } from './decks-screen-shared.js';
+/** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
+// A deck file is read as an attachment by the shared renderers: its id is a string until it is saved,
+// and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
+// state that; nothing changes at run time.
 
 // The scroll of a zone stays on what is read through a rendering: its markers (blocks,
 // highlighted passages, text elements) are measured before, and put back after.
@@ -28,7 +32,7 @@ function markerKey(el) {
 function measureMarkers(zone) {
   const base = zone.getBoundingClientRect().top;
   return [...zone.querySelectorAll(MARKERS_SEL)].filter((el) => el.getClientRects().length)
-    .map((el) => ({ cle: markerKey(el), haut: el.getBoundingClientRect().top - base }));
+    .map((el) => ({ key: markerKey(el), top: el.getBoundingClientRect().top - base }));
 }
 /**
  * Before a rendering of `zone`: what is being read there (the commented passage first);
@@ -64,17 +68,17 @@ export function createDeckCardHead({
     }
     for (const ban of [banner(v), draftBanner(v)]) if (ban) center.appendChild(ban);
     // a row of panels anywhere widens every chapter: their edges stay in line
-    const rowsOf = new Map(laidOut() ? v.sections.map((s) => [s, laidOutRows(s.blocs, state.blocs)]) : []);
+    const rowsOf = new Map(laidOut() ? v.sections.map((s) => [s, laidOutRows(s.blocks, state.blocs)]) : []);
     const wide = [...rowsOf.values()].flat().some((r) => r.length > 1) ? 2 : cols;
     for (const s of v.sections) {
       const placed = rowsOf.get(s);
-      const sec = h('section', { class: `trv-section${s.entete && isSection(s.entete) ? ' section' : ''}${wide > 1 ? ` cols-${wide}` : ''}` });
-      if (s.entete) sec.appendChild(header(s.entete, s));
+      const sec = h('section', { class: `trv-section${s.head && isSection(s.head) ? ' section' : ''}${wide > 1 ? ` cols-${wide}` : ''}` });
+      if (s.head) sec.appendChild(header(s.head, s));
       const isImageBlock = (b) => !!(b && b.type === 'attachment' && b.attachment && classifyDeckAttachment(b.attachment) === 'image');
-      const hasImages = (s.blocs || []).some(isImageBlock);
+      const hasImages = (s.blocks || []).some(isImageBlock);
       if (cols > 1 && hasImages) {
         const tiles = h('div', { class: `trv-tiles cols-${cols} size-${state.imgSize}` },
-          (s.blocs || []).map((b) => {
+          (s.blocks || []).map((b) => {
             if (isSection(b)) {
               const hdr = header(b);
               hdr.classList.add('trv-card-full');
@@ -87,7 +91,7 @@ export function createDeckCardHead({
           }));
         sec.appendChild(tiles);
       } else {
-        for (const r of placed || rowList(s.blocs, 1)) {
+        for (const r of placed || rowList(s.blocks, 1)) {
           sec.appendChild(h('div', { class: `trv-row${r.length > 1 ? ` side n${Math.min(r.length, 3)}` : ''}` },
             r.map((b) => (isSection(b) ? header(b) : card(b, r.length > 1)))));
         }
@@ -110,8 +114,8 @@ export function createDeckCardHead({
     const rqState = blockCommentButtonState({ readOnlyReason: roReason, remarkCount: n });
     const rq = h('button', { class: 'trv-rq', type: 'button', disabled: rqState.disabled,
       title: roReason ? rqState.title : tp('te.sec_remarks_tip'), dataset: { f: `r${b.id}` },
-      'aria-label': tp('te.sec_rem_aria', { id: b.id, rem: remarksLabel(n) }) + (brs.a(b.id) ? tp('te.a_draft_suffix') : '') },
-    ic('bulle'), n ? String(n) : null, brs.a(b.id) ? h('i', { class: 'trv-rq-br', 'aria-hidden': 'true' }) : null);
+      'aria-label': tp('te.sec_rem_aria', { id: b.id, rem: remarksLabel(n) }) + (brs.has(b.id) ? tp('te.a_draft_suffix') : '') },
+    ic('bulle'), n ? String(n) : null, brs.has(b.id) ? h('i', { class: 'trv-rq-br', 'aria-hidden': 'true' }) : null);
     rq.addEventListener('click', () => {
       if (rqState.mode === 'disabled') return;
       if (rqState.mode === 'modal_readonly') { openBlockModal(b.id); return; }
@@ -121,7 +125,7 @@ export function createDeckCardHead({
       if (state.mode !== 'mobile') focusInput();
     });
     const section = isSection(b);
-    const count = section && s ? s.blocs.filter((x) => !isHeader(x) && !x.archived).length : null;
+    const count = section && s ? s.blocks.filter((x) => !isHeader(x) && !x.archived).length : null;
     const el = h('div', { class: `trv-header${section ? ' trv-section-block' : ''}${b.archived ? ' archive' : ''}${state.entete === b.id ? ' foc' : ''}`,
       dataset: { bloc: b.id, f: `e${b.id}` }, tabindex: '-1', 'aria-label': section ? tp('te.sec_aria', { titre: headerTitle(b) }) : null },
     section ? sectionBody(b) : renderedText(b.id, b.content, 'msg-body trv-md'),
@@ -151,22 +155,22 @@ export function createDeckCardHead({
   function sectionAttachment(b) {
     const p = b.attachment && !b.attachment.deleted ? fileOf(b.attachment) : null;
     if (!p) return null;
-    return renders.prendre(`s${b.id}|${p.id}`, () => {
+    return renders.take(`s${b.id}|${p.id}`, () => {
       const caption = b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null;
       if (/^image\//.test(p.type || '')) {
         // the image of a section opens in the deck's sequence (it counts there, at its
         // place); the bar: the remark only, a section is not decided
         return h('div', { class: 'trv-section-img' },
-          imageFrame(tid, p, { taille: 'm', visio: () => {
+          imageFrame(tid, /** @type {Attachment} */ (p), { size: 'm', viewer: () => {
             const images = documentImages(state.blocs);
             return { liste: images, index: imageRank(images, b.id), repondre: false, assemblage: videoWorkshop(b) };
           } }), caption);
       }
       return h('div', { class: 'trv-section-file' },
-        fileCard(tid, p,
-          { fiche: () => h('div', { class: 'trv-img' },
+        fileCard(tid, /** @type {Attachment} */ (p),
+          { sheet: () => h('div', { class: 'trv-img' },
             h('div', { class: 'trv-sheet-card faint', text: p.name || tp('pieces.kind_file') }),
-            h('span', { class: 'trv-num', text: `#${b.id}` })), num: b.id, legende: b.caption }));
+            h('span', { class: 'trv-num', text: `#${b.id}` })), num: b.id, caption: b.caption }));
     });
   }
 
@@ -255,8 +259,8 @@ export function createDeckCardHead({
     if (!pv && !hasDiff) return null;
     const nodes = [];
     if (pv && pv.status) {
-      const ch = blockChoices(b).find((c) => c.cle === pv.status);
-      const stLabel = ch ? ch.libelle : pv.status;
+      const ch = blockChoices(b).find((c) => c.key === pv.status);
+      const stLabel = ch ? ch.label : pv.status;
       nodes.push(h('div', { class: 'trv-prev-verdict' },
         h('span', { class: 'trv-prev-verdict-badge', text: tp('te.prev_verdict', { v: pv.version, st: stLabel }) })));
     }
@@ -325,7 +329,7 @@ export function createDeckCardHead({
     if (!canWrite()) return null;
     return {
       choix: (id) => blockChoices(block(panelOf(id))).map((c, i, all) => (
-        { cle: c.cle, libelle: c.libelle, raccourci: choiceShortcut(c, i, all), classe: statusClass(c.cle) })),
+        { cle: c.key, libelle: c.label, raccourci: choiceShortcut(c, i, all), classe: statusClass(c.key) })),
       peutEcrire: canWrite(),
       libelleRemarques: remarksLabel,
       lire: (id) => { const x = block(id); const p = block(panelOf(id)); return { statut: p ? p.status : null, remarques: x ? (x.remarks || []).length : 0 }; },

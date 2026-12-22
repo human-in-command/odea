@@ -72,7 +72,11 @@ export const SUMMARY_FLIP_MAX_STORED = 500;
  * @property {(() => number)} size
  */
 
-/** Counts Unicode code points (matches Go's utf8.RuneCountInString). */
+/**
+ * Counts Unicode code points (matches Go's utf8.RuneCountInString).
+ * @param {unknown} text
+ * @returns {number}
+ */
 export function charLength(text) {
   if (typeof text !== 'string' || !text) return 0;
   return Array.from(text).length;
@@ -81,6 +85,9 @@ export function charLength(text) {
 /**
  * Returns true if the message is explicitly addressed to the current viewer (human).
  * Cards addressed to the viewer are never collapsed into a summary card.
+ * @param {FlipMessage | null | undefined} msg
+ * @param {FlipViewer | null | undefined} viewer
+ * @returns {boolean}
  */
 export function isAddressedToViewer(msg, viewer) {
   if (!msg || typeof msg !== 'object') return false;
@@ -123,6 +130,8 @@ export function isAddressedToViewer(msg, viewer) {
  * The fold threshold for a window `width` CSS pixels wide (GH #406): 2,500 characters from
  * the desktop breakpoint of `odea.css`, 1,500 below. A width that is not a number (no
  * window to measure) takes the lower one.
+ * @param {number | undefined} width
+ * @returns {number}
  */
 export function summaryFlipThreshold(width) {
   return typeof width === 'number' && width >= SUMMARY_FLIP_DESKTOP_MIN_WIDTH
@@ -138,6 +147,9 @@ export function summaryFlipThreshold(width) {
  * - carries a non-empty `summary`
  * - visible text length strictly exceeds the threshold: `opts.threshold` when given, else
  *   the one of `opts.width`, the width of the window in CSS pixels (`summaryFlipThreshold`)
+ * @param {FlipMessage | null | undefined} msg
+ * @param {FlipEligibilityOpts} [opts]
+ * @returns {boolean}
  */
 export function isSummaryFlipEligible(msg, opts = {}) {
   if (!msg || typeof msg !== 'object') return false;
@@ -155,7 +167,11 @@ export function isSummaryFlipEligible(msg, opts = {}) {
   return charLength(text) > threshold;
 }
 
-/** Reports whether a keyboard event key should trigger opening a collapsed summary card. */
+/**
+ * Reports whether a keyboard event key should trigger opening a collapsed summary card.
+ * @param {unknown} key
+ * @returns {boolean}
+ */
 export function shouldFlipOnKey(key) {
   return key === 'Enter' || key === ' ';
 }
@@ -163,6 +179,9 @@ export function shouldFlipOnKey(key) {
 /**
  * Reports whether collapsing an expanded summary accordion should smoothly scroll the
  * message back into view (when the message top has scrolled above its scroll container).
+ * @param {unknown} cardTop
+ * @param {unknown} containerTop
+ * @returns {boolean}
  */
 export function shouldCollapseRestoreScroll(cardTop, containerTop) {
   return typeof cardTop === 'number' && typeof containerTop === 'number'
@@ -211,6 +230,10 @@ export function createSummaryFlipStore(storage = null, key = SUMMARY_FLIP_STORAG
 
   load();
 
+  /**
+   * @param {unknown} id
+   * @returns {string | null}
+   */
   function normId(id) {
     return id == null ? null : String(id);
   }

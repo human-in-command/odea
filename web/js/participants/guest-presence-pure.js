@@ -104,7 +104,7 @@ export function presenceLine(i) {
 export function isGatewayParticipant(p) {
   if (!p) return false;
   const t = String(p.agent_type || '').trim().toLowerCase();
-  if (t === 'guest' || t === 'invite' || t === 'gateway') return true;
+  if (t === 'guest' || t === 'gateway') return true;
   if (String(p.machine || '').trim().toLowerCase() === 'gateway') return true;
   const handle = String(p.handle || '').trim().toLowerCase();
   return handle.endsWith('@gateway');

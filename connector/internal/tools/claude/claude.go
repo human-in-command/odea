@@ -44,6 +44,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 )
 
@@ -73,6 +74,7 @@ var (
 // Claude: the adapter.
 type Claude struct {
 	contract.TurnReporter
+	mcpconf.GlobalAllowlist
 
 	machine contract.Machine
 	// gitRoot: the git root of a directory ("": none); nil: machine.GitRoot.

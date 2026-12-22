@@ -261,7 +261,7 @@ func usageWindowBundleCTEs() string {
 			LEFT JOIN tool_accounts ta ON ta.id = s.tool_account_id
 			LEFT JOIN session_metrics sm ON sm.session_id = s.id
 			WHERE m.owner_user_id = $1
-			  AND a.agent_type NOT IN ('human', 'humain')
+			  AND a.agent_type <> 'human'
 		),
 		am_range AS MATERIALIZED (
 			SELECT am.session_id, am.minute, am.reasoning,
@@ -433,7 +433,7 @@ func ownerUsageAccountsAndSummaryQuery() string {
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN tool_accounts ta ON ta.id = s.tool_account_id
 		WHERE m.owner_user_id = $1
-		  AND a.agent_type NOT IN ('human', 'humain')
+		  AND a.agent_type <> 'human'
 		  AND am.minute >= $2
 		  AND am.minute <= $4
 		GROUP BY s.tool_account_id, ta.provider, s.model, a.agent_type, s.adapter, day_idx, is_24h, s.id

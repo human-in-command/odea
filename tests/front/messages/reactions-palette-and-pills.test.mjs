@@ -72,7 +72,7 @@ cas('emojis already set by self (highlighted in palette)', () => {
 cas('what can receive a reaction: authored message, neither deleted nor hidden', () => {
   const a = { agent_type: 'claude', handle: 'x@s' };
   assert.equal(R.canReact({ id: 1, thread_id: 3, kind: 'message', author: a }), true);
-  assert.equal(R.canReact({ id: 1, thread_id: 3, kind: 'request', author: { agent_type: 'humain' } }), true);
+  assert.equal(R.canReact({ id: 1, thread_id: 3, kind: 'request', author: { agent_type: 'human' } }), true);
   assert.equal(R.canReact({ id: 1, thread_id: 3, kind: 'system', author: null }), false);
   assert.equal(R.canReact({ id: 1, thread_id: 3, kind: 'message', author: null }), false);
   assert.equal(R.canReact({ id: 1, thread_id: 3, kind: 'message', author: a, deleted: true }), false);

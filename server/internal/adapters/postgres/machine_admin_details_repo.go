@@ -61,7 +61,7 @@ func (r *MachineRepo) ListMachineAgentIdentities(ctx context.Context, machineIDs
 			FROM agents a
 			LEFT JOIN sessions s ON s.agent_id = a.id
 			WHERE a.machine_id = ANY($1::bigint[])
-			  AND a.agent_type NOT IN ('human', 'humain')
+			  AND a.agent_type <> 'human'
 			GROUP BY a.id, a.machine_id, a.name, a.agent_type, a.repo
 			ORDER BY a.machine_id ASC, a.repo ASC, a.name ASC
 		`, machineIDs, pulseCutoff)

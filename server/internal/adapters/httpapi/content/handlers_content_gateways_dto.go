@@ -162,11 +162,9 @@ func parseGuestMessageMeta(rows []GuestMessageMetaRow) map[int64]guestMessageMet
 			} else {
 				gm.author = row.UserDisplayName
 			}
-		case row.AgentType == "invite" || row.AgentType == "guest":
+		case row.AgentType == "guest":
+			// The view already carries the name the guest may read.
 			gm.kind = "guest"
-			if row.AgentType == "invite" {
-				gm.author = row.AgentName
-			}
 		default:
 			// The view already carries the name the guest may read.
 			gm.kind = "agent"

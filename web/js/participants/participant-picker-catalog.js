@@ -22,8 +22,7 @@ import {
 import { exhaustedRefusal } from './participant-picker-models.js';
 import { launchRefusalText } from './spawn-refusal-pure.js';
 
-// The candidates name a human `human`; the routes not moved yet, `humain`.
-const isHumanType = (t) => t === 'human' || t === HUMAN_TYPE;
+const isHumanType = (t) => t === HUMAN_TYPE;
 
 export function createCatalog(ctx) {
   const {

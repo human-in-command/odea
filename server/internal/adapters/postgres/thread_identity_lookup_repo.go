@@ -12,17 +12,17 @@ func (r *MessagingRepo) ListAgentIdentityRows(ctx context.Context, agentIDs []in
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT a.id,
 			       CASE
-			         WHEN a.agent_type IN ('human', 'humain') THEN COALESCE(NULLIF(u.display_name, ''), a.name)
-			         WHEN a.agent_type IN ('guest', 'invite') THEN COALESCE(NULLIF(gw.name, ''), a.name)
+			         WHEN a.agent_type = 'human' THEN COALESCE(NULLIF(u.display_name, ''), a.name)
+			         WHEN a.agent_type = 'guest' THEN COALESCE(NULLIF(gw.name, ''), a.name)
 			         ELSE a.name
 			       END,
 			       CASE
-			         WHEN a.agent_type IN ('human', 'humain') THEN COALESCE(NULLIF(u.display_name, ''), a.name)
-			         WHEN a.agent_type IN ('guest', 'invite') THEN COALESCE(NULLIF(gw.name, ''), '')
+			         WHEN a.agent_type = 'human' THEN COALESCE(NULLIF(u.display_name, ''), a.name)
+			         WHEN a.agent_type = 'guest' THEN COALESCE(NULLIF(gw.name, ''), '')
 			         ELSE ''
 			       END,
 			       m.name, a.agent_type, COALESCE(NULLIF(a.repo, ''), 'aucun'),
-			       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
+			       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
 			       COALESCE(a.user_id, m.owner_user_id, 0),
 			       COALESCE(NULLIF(ou.display_name, ''), ou.login, '')
 			FROM agents a

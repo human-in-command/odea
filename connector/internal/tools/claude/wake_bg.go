@@ -457,22 +457,7 @@ func (c *Claude) OnPlanExhausted(fn func(provider, window string, resumed time.T
 // OutOfCreditSign: does the output or failure reason carry a sign of an
 // exhausted Anthropic plan or quota? Pure.
 func OutOfCreditSign(output string) bool {
-	s := strings.ToLower(output)
-	for _, m := range []string{
-		"hit your limit",
-		"usage limit",
-		"rate_limit_error",
-		"rate limit exceeded",
-		"quota exceeded",
-		"http 429",
-		"status 429",
-		"error 429",
-	} {
-		if strings.Contains(s, m) {
-			return true
-		}
-	}
-	return false
+	return contract.HasFailureSign(Tool, contract.MarkRefusal, output)
 }
 
 // failedWake: the carried messages go back to waiting, the next attempt waits

@@ -23,6 +23,7 @@ Do not run test suites locally; CI runs them on the pull request ([development-w
 | `web/`, `tests/front/` | `node --test 'tests/front/**/*.test.*'` (Node 22, no install) |
 | a Go response type of `/api/v3` | `cd server && go run ./cmd/odea-webcontract`, then commit `tests/front/types/api.generated.d.ts` (CI checks it; see [web-engineering](api-contract.md#generated-screen-types)) |
 | a route or a response field of `/api/v3` | `cd server && go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml -write-openapi`, add a hand-written `summary` for any newly inserted route, and commit `server/api/openapi.v3.yaml` (CI checks `go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml`; see [api-contract](api-contract.md)) |
+| the public contract: `server/api/openapi.v3.yaml`, `connector/grammar/`, the `ODEA_*` settings of `odea-server`, or the check itself | `python3 tools/contract_break.py` and `python3 -m unittest tools/contract_break_test.py` (needs PyYAML; see [ADR 0002](../docs/adr/0002-frozen-public-contract-between-major-versions.md)) |
 | anything, before a push | `python3 tools/leak_gate.py check` |
 
 ## Server Test Pyramid
