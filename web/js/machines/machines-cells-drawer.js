@@ -18,7 +18,7 @@ import { machineSessionsPath } from '../sessions/sessions-pure.js';
 import { filterItems, filterVisible, unreadAt } from './machines-view-pure.js';
 import { ignoredRepos } from './machines-board-pure.js';
 import { mcpAllowlist, mcpLine } from './machines-mcp.js';
-import { accountsLines, action, connectorFacts, contextBadge, groupInv, lineSystem, unreadLine, machineFlow, machineTools, rootBlocks, sectionIgnores, tagConnector } from './machines-inventory.js';
+import { accountsLines, action, connectorFacts, contextBadge, groupInv, lineSystem, scopeFacts, unreadLine, machineFlow, machineTools, rootBlocks, sectionIgnores, tagConnector } from './machines-inventory.js';
 import { message, pairProvider, projectHref, safeSubRow, tabLabel, toolConnectionNodes, toolTitle, unreadTab } from './machines-cells-parts.js';
 import { createRightCells, createToolCells } from './machines-cells-switches.js';
 /** @typedef {import('./machines-cells-parts.js').BoardColumn} BoardColumn */
@@ -98,6 +98,7 @@ export function createTabCells(ctx) {
     return h('div', { class: 'ml-advanced-detail' },
       p ? h('div', { class: 'mb-facts' }, tagConnector(p), lineSystem(p.system)) : null,
       p ? connectorFacts(p) : null,
+      p ? scopeFacts(p) : null,
       unreadAt('accounts', c.unread) ? unreadLine('accounts', 'ml-empty')
         : accounts.length && p ? groupInv(tp('machines.accounts'), accountsLines(p, accounts)) : null,
       p ? machineLentSummaryLine(p.machine, m.availabilities && m.availabilities.items) : null,

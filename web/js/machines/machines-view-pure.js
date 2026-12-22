@@ -460,3 +460,39 @@ export function filterVisible({ n = 0, query = '', focused = false, wasShown = f
   return n >= FILTER_FROM || (wasShown && (String(query).trim() !== '' || focused));
 }
 
+
+// -- the scopes no living session owns -------------------------------------------------
+
+/**
+ * @typedef {object} OwnerlessScopeIn
+ * @property {string} name
+ * @property {string} kind
+ * @property {string} [started_at]
+ * @property {number} [memory_bytes]
+ * @property {number} processes
+ * @property {string} main_process
+ */
+
+/**
+ * What the machine's diagnostic says of its ownerless scopes: null when its connector does
+ * not declare them; `notice` (a text key) when there is nothing to count. Each line carries
+ * the command that inspects the scope: nothing is stopped from the screen.
+ * @param {({state: string, items?: (OwnerlessScopeIn[]|null)}|null)} [scopes]
+ */
+export function scopesView(scopes) {
+  if (!scopes) return null;
+  if (scopes.state !== 'ok') {
+    const notice = scopes.state === 'not_applicable' ? 'machines.scopes_not_applicable' : 'machines.scopes_unreadable';
+    return { notice, items: [] };
+  }
+  const items = (scopes.items || []).map((s) => ({
+    name: s.name,
+    kindKey: s.kind === 'shared' ? 'machines.scope_shared' : 'machines.scope_leftover',
+    startedAt: s.started_at || null,
+    memory: s.memory_bytes ?? null,
+    processes: s.processes,
+    mainProcess: s.main_process,
+    command: `systemctl --user status ${s.name}.scope`,
+  }));
+  return { notice: null, items };
+}

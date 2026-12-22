@@ -76,6 +76,8 @@ type DeclarationBodyPayload struct {
 	// config.json, so Odea shows it next to its decisions. Absent when the key is
 	// absent (no audit from the file); `[]` when present and empty.
 	LocalAllowedGlobalMCPs *[]string `json:"local_allowed_global_mcps,omitempty"`
+	// Scopes: the systemd scopes no living session owns.
+	Scopes *apiv3.MachineScopes `json:"scopes,omitempty"`
 }
 
 // LaunchedData is the typed result data returned after launching a session.

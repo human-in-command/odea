@@ -61,7 +61,8 @@
  *   repositories?: RepoIn[] | null,
  *   owner?: string,
  *   unread?: string[] | null,
- *   tool_accounts?: Array<string | number> | null
+ *   tool_accounts?: Array<string | number> | null,
+ *   scopes?: import('../../../tests/front/types/api.generated.js').Apiv3MachineScopes
  * }} InvMachine
  */
 

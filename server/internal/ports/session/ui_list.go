@@ -64,6 +64,9 @@ type UISessionListRow struct {
 	SpawnActionID      *int64
 	SpawnActionType    string
 	SpawnParameters    []byte
+	// SecretBound reports whether a session secret hash is bound to the session.
+	// Only its presence is read; the hash stays in the database layer.
+	SecretBound bool
 }
 
 // AgentThreadParticipationRow links an agent (and optionally a specific session)

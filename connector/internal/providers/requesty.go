@@ -186,43 +186,14 @@ func (r *Requesty) keyFile() string {
 	if r.home == "" {
 		return ""
 	}
-	for _, name := range []string{"opencode.json", "opencode.jsonc"} {
-		b, err := os.ReadFile(filepath.Join(r.home, ".config", "opencode", name))
-		if err != nil {
-			continue
-		}
-		if p := RequestyKeyFile(string(b)); p != "" {
-			return machine.Expand(p)
-		}
-	}
-	return ""
+	return openCodeKeyFile(r.home, RequestyKeyFile)
 }
 
-// readToken reads an optional Requesty API/OAuth token in memory without
+// credential reads the optional Requesty API/OAuth token in memory, without
 // ever logging or storing it in Conf.
-func (r *Requesty) readToken() string {
-	if r.conf != nil && !r.conf.Disabled && r.conf.EnvVar != "" {
-		if key := cleanSecret(os.Getenv(strings.TrimSpace(r.conf.EnvVar)), requestyMaxKeyLen); key != "" {
-			return key
-		}
-	}
-	if p := r.keyFile(); p != "" {
-		if b, err := os.ReadFile(p); err == nil {
-			if key := cleanSecret(string(b), requestyMaxKeyLen); key != "" {
-				return key
-			}
-		}
-	}
-	for _, p := range r.authPaths() {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			continue
-		}
-		if key := ParseRequestyAuth(b); key != "" {
-			return key
-		}
-	}
-	return ""
+func (r *Requesty) credential() CredentialResult {
+	return FindCredential(keyFormat(requestyMaxKeyLen),
+		openCodeSources(r.conf, r.keyFile(), r.authPaths(), ParseRequestyAuth)...)
 }
 
 // whitelist returns the machine's declared zero-cost whitelist
@@ -332,7 +303,7 @@ func (r *Requesty) MachineAccounts() ([]contract.LocalAccount, error) {
 	if r.disabled() {
 		return nil, nil
 	}
-	token := r.readToken()
+	token := r.credential().Value.Reveal()
 	configured := r.conf != nil && !r.conf.Disabled
 	detected := configured || token != "" || r.authMentionsRequesty() || r.configMentionsRequesty() || r.cliHasWhitelistedModels()
 	if !detected {
@@ -417,9 +388,8 @@ func (r *Requesty) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error)
 	}
 	r.mu.Unlock()
 
-	token := r.readToken()
-	status, body, headers, err := r.fetch(endpoint, token)
-	token = ""
+	token := r.credential().Value
+	status, body, headers, err := r.fetch(endpoint, token.Reveal())
 	if err != nil {
 		return nil, &contract.Failure{Reason: "Requesty quota unreachable", Code: apiv3.QuotaReadReadFailed}
 	}

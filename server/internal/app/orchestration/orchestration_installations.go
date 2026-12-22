@@ -427,26 +427,13 @@ func (s *Service) ReportOutOfCredit(ctx context.Context, actor domain.Actor, in 
 			"Authenticate with a machine X-Odea-Token.",
 		)
 	}
-	prov := s.outOfCreditProvider(ctx, actor, in)
-	if prov == "" {
-		return OutOfCreditResult{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"Provider or tool is required to report an out-of-credit event.",
-			"Provide 'provider' or 'tool' in the request body.",
-			apiv3.FieldProblem{Name: "provider", Problem: "required"},
-		)
-	}
-	win := domain.NormalizeQuotaWindow(in.Window)
-	if win == "" {
-		win = "5h"
-	}
-	scope := strings.ToLower(strings.TrimSpace(in.Scope))
 	now := s.clock.Now().UTC()
-	resetsAt := domain.OutOfCreditResetsAt(in.ResetsAt, now)
-
-	if err := s.recordOutOfCredit(ctx, actor, in, prov, scope, win, resetsAt, now); err != nil {
-		return OutOfCreditResult{}, err
+	rec, err := s.recordOutOfCredit(ctx, actor, in, now, nil)
+	if err != nil {
+		return OutOfCreditResult{}, s.deferReport(actor, in, now, err)
 	}
+	// Sent again and recorded: the copy waiting for a retry is done with.
+	s.deferred.remove(reportKey(actor, in))
 
 	autoSwitch, err := s.stores.Quotas.GetUserAutoSwitchOnUnavailable(ctx, actor.UserID)
 	if err != nil {
@@ -457,61 +444,102 @@ func (s *Service) ReportOutOfCredit(ctx context.Context, actor domain.Actor, in 
 
 	return OutOfCreditResult{
 		Recorded:          true,
-		Provider:          prov,
-		Scope:             scope,
-		Window:            win,
+		Provider:          rec.provider,
+		Scope:             rec.scope,
+		Window:            rec.window,
 		SessionID:         in.SessionID,
 		AutoSwitchEnabled: autoSwitch,
 		FailoverEligible:  autoSwitch && eligible,
 	}, nil
 }
 
-func (s *Service) outOfCreditProvider(ctx context.Context, actor domain.Actor, in OutOfCreditInput) string {
+// outOfCreditProvider is the provider the report names, else the one its tool
+// draws on; "" when the report names neither.
+func (s *Service) outOfCreditProvider(ctx context.Context, actor domain.Actor, in OutOfCreditInput) (string, error) {
 	prov := strings.ToLower(strings.TrimSpace(in.Provider))
 	if prov != "" || strings.TrimSpace(in.Tool) == "" {
-		return prov
+		return prov, nil
 	}
 	prov = domain.ProviderOfTool(in.Tool)
 	// A tool served by another provider's account reports against that
 	// account: the machine's installations of the tool say which, when
 	// they all draw on the same provider.
-	if insts, instErr := s.stores.Installations.ListInstallationsByMachine(ctx, actor.MachineID); instErr == nil {
-		if accounts, accErr := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, actor.UserID); accErr == nil {
-			if p := domain.ToolInstallationsProvider(in.Tool, insts, accounts); p != "" {
-				prov = p
-			}
-		}
+	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, actor.MachineID)
+	if err != nil {
+		return "", err
 	}
-	return prov
+	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, actor.UserID)
+	if err != nil {
+		return "", err
+	}
+	if p := domain.ToolInstallationsProvider(in.Tool, insts, accounts); p != "" {
+		prov = p
+	}
+	return prov, nil
 }
 
-func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in OutOfCreditInput, prov, scope, win string, resetsAt, now time.Time) error {
+type recordedOutOfCredit struct{ provider, scope, window string }
+
+// reportGuard says, inside the transaction, whether a late report still holds.
+type reportGuard func(txCtx context.Context, acc domain.ToolAccount, scope, window string) (bool, error)
+
+// recordOutOfCredit writes the report received at receivedAt on the account it
+// concerns; holds is nil when the report has just arrived.
+func (s *Service) recordOutOfCredit(ctx context.Context, actor domain.Actor, in OutOfCreditInput, receivedAt time.Time, holds reportGuard) (recordedOutOfCredit, error) {
+	var rec recordedOutOfCredit
+	prov, err := s.outOfCreditProvider(ctx, actor, in)
+	if err != nil {
+		return rec, err
+	}
+	if prov == "" {
+		return rec, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Provider or tool is required to report an out-of-credit event.",
+			"Provide 'provider' or 'tool' in the request body.",
+			apiv3.FieldProblem{Name: "provider", Problem: "required"},
+		)
+	}
+	win := domain.NormalizeQuotaWindow(in.Window)
+	if win == "" {
+		win = "5h"
+	}
+	rec = recordedOutOfCredit{provider: prov, scope: strings.ToLower(strings.TrimSpace(in.Scope)), window: win}
+	resetsAt := domain.OutOfCreditResetsAt(in.ResetsAt, receivedAt)
 	wall := domain.WallThreshold
 	// Only a reset time the tool gave counts as one: the default is Odea's own.
-	stated := domain.StatedReset(in.ResetsAt, now)
+	stated := domain.StatedReset(in.ResetsAt, receivedAt)
 	reliability := domain.QuotaReliabilityObserved
 	if stated != nil {
 		reliability = domain.QuotaReliabilityOfficial
 	}
-	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+	return rec, s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		acc, err := s.resolveOutOfCreditToolAccount(txCtx, actor, prov, in.Tool)
 		if err != nil {
 			return err
 		}
+		if holds != nil {
+			if ok, err := holds(txCtx, acc, rec.scope, rec.window); err != nil || !ok {
+				return err
+			}
+		}
 		if _, err = s.stores.Quotas.UpsertQuota(txCtx, actor.UserID, domain.QuotaWindow{
 			ToolAccountID: acc.ID,
-			Scope:         scope,
-			WindowName:    win,
+			Scope:         rec.scope,
+			WindowName:    rec.window,
 			Utilization:   &wall,
 			ResetsAt:      &resetsAt,
-			MeasuredAt:    now,
+			MeasuredAt:    receivedAt,
 			Source:        domain.QuotaSourceOutOfCredit,
 			Reliability:   reliability,
 			Machine:       actor.MachineName,
 		}); err != nil {
 			return err
 		}
-		return s.recordFreeAccountBackoffInTx(txCtx, acc, in.Detail, stated, now)
+		// A pause written since the report is newer than it.
+		if prev := domain.ReadAccountBackoff(acc.Capabilities); prev != nil && prev.At.After(receivedAt) {
+			return nil
+		}
+		return s.recordFreeAccountBackoffInTx(txCtx, acc, in.Detail, stated, receivedAt)
 	})
 }
 

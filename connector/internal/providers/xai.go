@@ -111,39 +111,13 @@ func (x *XAI) keyFilePath() string {
 	return ""
 }
 
-// readKeyValue reads a single-line secret from a file, returning "" if missing,
-// empty, oversized, or containing whitespace.
-func readKeyValue(path string) string {
-	if path == "" {
-		return ""
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	return validXAIKey(string(b))
-}
-
-func validXAIKey(raw string) string {
-	k := strings.TrimSpace(raw)
-	if k == "" || len(k) > xaiMaxKeyLen || strings.ContainsAny(k, " \t\r\n") {
-		return ""
-	}
-	return k
-}
-
-// envKey returns an xAI API key from the environment, checking Grok Build's
-// dedicated variable first, then the standard `XAI_API_KEY`.
-func (x *XAI) envKey() string {
-	if x.getenv == nil {
-		return ""
-	}
-	for _, name := range []string{"GROK_CODE_XAI_API_KEY", "XAI_API_KEY"} {
-		if k := validXAIKey(x.getenv(name)); k != "" {
-			return k
-		}
-	}
-	return ""
+// credential reads an API key: the configured key file, then Grok Build's
+// dedicated variable, then the standard `XAI_API_KEY`.
+func (x *XAI) credential() CredentialResult {
+	return FindCredential(keyFormat(xaiMaxKeyLen),
+		fileSource("key_file", x.keyFilePath()),
+		envSource("GROK_CODE_XAI_API_KEY", "GROK_CODE_XAI_API_KEY", x.getenv),
+		envSource("XAI_API_KEY", "XAI_API_KEY", x.getenv))
 }
 
 type xaiRecordFields struct {
@@ -325,7 +299,7 @@ func xaiRecordIdentifier(doc *xaiRecord) string {
 		sum := sha256.Sum256([]byte(email))
 		return "xai:user:" + hex.EncodeToString(sum[:8])
 	}
-	if apiKey := validXAIKey(doc.first(
+	if apiKey := keyFormat(xaiMaxKeyLen)(doc.first(
 		func(f *xaiRecordFields) jsonString { return f.APIKey },
 		func(f *xaiRecordFields) jsonString { return f.APIKeyCC },
 	)); apiKey != "" {
@@ -385,11 +359,8 @@ func (x *XAI) detectIdentifier() string {
 			}
 		}
 	}
-	if k := readKeyValue(x.keyFilePath()); k != "" {
-		return xaiKeyDigest(k)
-	}
-	if k := x.envKey(); k != "" {
-		return xaiKeyDigest(k)
+	if k := x.credential(); k.State == CredentialFound {
+		return xaiKeyDigest(k.Value.Reveal())
 	}
 	return ""
 }
