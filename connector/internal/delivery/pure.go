@@ -133,6 +133,9 @@ type DeclarationPayload struct {
 	Action     int64              `json:"action,omitempty"`
 	Remote     string             `json:"remote,omitempty"`
 	RepoRoot   string             `json:"repo_root,omitempty"`
+	// FolderProof: the identity of the git root folder, empty for a linked worktree.
+	FolderProof         string `json:"folder_proof,omitempty"`
+	PathCaseInsensitive bool   `json:"path_case_insensitive,omitempty"`
 }
 
 // DeclarationBody follows `corps_declaration`: the body of `POST
@@ -183,6 +186,8 @@ func DeclarationBody(sig contract.Signal, repo string, system contract.System, o
 	if root := strings.TrimSpace(sig.RepoRoot); root != "" && filepath.Clean(root) != filepath.Clean(sig.Cwd) {
 		body.RepoRoot = root
 	}
+	body.FolderProof = sig.FolderProof
+	body.PathCaseInsensitive = sig.PathCaseInsensitive
 	return body
 }
 

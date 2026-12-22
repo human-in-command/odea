@@ -23,7 +23,7 @@ type SessionBindings interface {
 	GetOrCreateAgent(ctx context.Context, machineID int64, agentType, name, repo string, now time.Time) (domain.Agent, error)
 	FindRoleHolder(ctx context.Context, agentID int64, role string, excludeSessionID int64) (*domain.SessionDetail, error)
 	AcceptPendingInvitations(ctx context.Context, agentID, sessionID int64, now time.Time) (int, error)
-	ResolveAndLinkRepository(ctx context.Context, ownerUserID, sessionID int64, machineName, repoRemote, repoRoot, cwd string) (*int64, error)
+	ResolveAndLinkRepository(ctx context.Context, ownerUserID, sessionID int64, machineName, repoRemote, repoRoot, cwd string, folder domain.ArrivalFolder) (*int64, error)
 	FindOpenTerminateAction(ctx context.Context, sessionID int64) (*domain.Action, error)
 }
 

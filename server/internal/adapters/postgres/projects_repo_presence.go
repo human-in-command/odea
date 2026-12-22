@@ -41,7 +41,8 @@ func (r *ProjectsRepo) UpsertPresence(ctx context.Context, p domain.RepositoryPr
 		INSERT INTO repository_presences (repository_id, machine_id, path, role, updated_at, updated_by)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (repository_id, machine_id) DO UPDATE
-		SET path = EXCLUDED.path,
+		SET local_proof = CASE WHEN EXCLUDED.path = repository_presences.path THEN repository_presences.local_proof ELSE NULL END,
+		    path = EXCLUDED.path,
 		    role = CASE WHEN EXCLUDED.role <> '' THEN EXCLUDED.role ELSE repository_presences.role END,
 		    archived_at = NULL,
 		    updated_at = EXCLUDED.updated_at,
@@ -52,6 +53,12 @@ func (r *ProjectsRepo) UpsertPresence(ctx context.Context, p domain.RepositoryPr
 		p.RepositoryID, p.MachineID, p.Path, p.Role, p.UpdatedAt.UTC(), p.UpdatedBy,
 	)
 	return scanRepoPresence(row)
+}
+
+// ListLiveSessionFolders lists the working folders of the repository's open sessions on
+// a machine seen since the given time.
+func (r *ProjectsRepo) ListLiveSessionFolders(ctx context.Context, repoID, machineID int64, since time.Time) ([]string, error) {
+	return listLiveRepositoryFolders(ctx, r.q(ctx), repoID, machineID, 0, since)
 }
 
 func (r *ProjectsRepo) UpsertMeasuredPresence(

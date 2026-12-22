@@ -31,6 +31,8 @@ func (h *Handler) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 		CWD            string `json:"cwd"`
 		Remote         string `json:"remote"`
 		RepoRoot       string `json:"repo_root"`
+		FolderProof    string `json:"folder_proof"`
+		PathCaseInsens bool   `json:"path_case_insensitive"`
 		Action         *int64 `json:"action"`
 		ActionID       *int64 `json:"action_id"`
 		LaunchActionID *int64 `json:"launch_action_id"`
@@ -59,7 +61,10 @@ func (h *Handler) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 		CWD:        body.CWD,
 		Remote:     body.Remote,
 		RepoRoot:   body.RepoRoot,
-		ActionID:   launchActionID,
+
+		FolderProof:         body.FolderProof,
+		PathCaseInsensitive: body.PathCaseInsens,
+		ActionID:            launchActionID,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)

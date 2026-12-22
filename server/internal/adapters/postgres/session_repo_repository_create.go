@@ -201,19 +201,26 @@ func ensurePresenceFromSession(
 	repositoryID, machineID int64,
 	path string,
 	now time.Time,
-	by string,
+	by, proof string,
 ) error {
+	// A folder without proof (a linked worktree, an older connector) keeps the proof
+	// already recorded for the same path and drops it when the path changes.
 	if _, err := q.Exec(ctx, `
 		INSERT INTO repository_presences (
-			repository_id, machine_id, path, role, archived_at, updated_at, updated_by
+			repository_id, machine_id, path, role, archived_at, updated_at, updated_by, local_proof
 		)
-		VALUES ($1, $2, $3, '', NULL, $4, $5)
+		VALUES ($1, $2, $3, '', NULL, $4, $5, NULLIF($6, ''))
 		ON CONFLICT (repository_id, machine_id) DO UPDATE
-		SET path = EXCLUDED.path,
+		SET local_proof = CASE
+		        WHEN EXCLUDED.local_proof IS NOT NULL THEN EXCLUDED.local_proof
+		        WHEN repository_presences.path = EXCLUDED.path THEN repository_presences.local_proof
+		        ELSE NULL
+		    END,
+		    path = EXCLUDED.path,
 		    archived_at = NULL,
 		    updated_at = EXCLUDED.updated_at,
 		    updated_by = EXCLUDED.updated_by
-	`, repositoryID, machineID, path, now.UTC(), by); err != nil {
+	`, repositoryID, machineID, path, now.UTC(), by, proof); err != nil {
 		return fmt.Errorf("upsert repository presence for repo %d machine %d: %w", repositoryID, machineID, err)
 	}
 	return nil

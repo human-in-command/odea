@@ -17654,6 +17654,17 @@ components:
               maxLength: 1024
             - type: 'null'
           title: Repo Root
+        folder_proof:
+          anyOf:
+            - type: string
+              maxLength: 200
+            - type: 'null'
+          title: Folder Proof
+        path_case_insensitive:
+          anyOf:
+            - type: boolean
+            - type: 'null'
+          title: Path Case Insensitive
         machine:
           anyOf:
             - type: string
@@ -19037,6 +19048,10 @@ components:
           maxLength: 1000
           title: Role
           default: ''
+        confirmed:
+          type: boolean
+          title: Confirmed
+          default: false
       additionalProperties: false
       type: object
       required:

@@ -5724,6 +5724,22 @@
      "aide": "machine name (presence, propose; defaults to current machine)",
      "requis": false,
      "multiple": false
+    },
+    {
+     "nom": "confirmer",
+     "en": "confirm",
+     "drapeaux": [
+      "--confirmer"
+     ],
+     "en_drapeaux": [
+      "--confirm"
+     ],
+     "type": "drapeau",
+     "choix": [],
+     "valeur": "",
+     "aide": "confirm a presence change the server flagged as ambiguous (a folder still worked in, or one another project declares)",
+     "requis": false,
+     "multiple": false
     }
    ],
    "texte": "facultatif",
