@@ -14,26 +14,61 @@ import { openDialog } from '../core/dialog.js';
 import { attachmentAuthor, attachmentName, attachmentPath, attachmentSize, readableSize } from '../attachments/attachments-pure.js';
 import { detectAttachmentReader } from './readers-pure.js';
 import { wireMarkdownReader } from './readers-shared.js';
-import { mountDocx, mountPdf, mountPptx, mountSpreadsheet } from './readers-office.js';
+import { mountDocx, mountPdf, mountSpreadsheet } from './readers-office.js';
+import { mountPptx } from './readers-pptx.js';
 import {
   mountCode, mountDiff, mountEpub, mountJson, mountMarkdownRich, mountOdf, mountSvg,
   mountZip,
 } from './readers-text-archives.js';
 
+/**
+ * @typedef {import('./readers-shared.js').ReaderContext} ReaderContext
+ * @typedef {import('./readers-pure.js').ReaderInfo} ReaderInfo
+ */
+
+/**
+ * An attachment as the readers see it: the fields of its server record that they use.
+ * @typedef {{
+ *   id?: number | string, name?: string, nom?: string, type?: string, content_type?: string,
+ *   size?: number, author?: unknown, auteur?: unknown, created_at?: string | null
+ * }} ReaderAttachment
+ */
+
+/**
+ * Options of `inlineReaderCard`: `num` the attachment's number in the thread, `compact` a
+ * smaller card without the date and author, `legende` its caption, `telecharger` its download.
+ * @typedef {{
+ *   num?: number | string, compact?: boolean, legende?: string,
+ *   telecharger?: (status: HTMLElement) => void
+ * }} InlineOptions
+ */
+
+/**
+ * Options of `openReaderAttachment`: `telecharger` the download of the attachment, if offered.
+ * @typedef {{ telecharger?: ((attachment: ReaderAttachment) => void) | null }} OpenOptions
+ */
+
 export { wireMarkdownReader };
 
 // ==================== UNIVERSAL ENTRY POINT ====================
 
+/** @type {Map<string, Promise<ArrayBuffer>>} */
 const bytesCache = new Map();
 const BYTES_CACHE_MAX = 24;
 
+/**
+ * The bytes of an attachment, read once and kept for the last 24 attachments.
+ * @param {number | string} tid
+ * @param {number | string | undefined} id
+ * @returns {Promise<ArrayBuffer>}
+ */
 function readBytesAttachment(tid, id) {
   const key = `${tid}/${id}`;
   let p = bytesCache.get(key);
   if (!p) {
     if (bytesCache.size >= BYTES_CACHE_MAX) {
       const keyFirst = bytesCache.keys().next().value;
-      bytesCache.delete(keyFirst);
+      if (keyFirst !== undefined) bytesCache.delete(keyFirst);
     }
     p = readFile(attachmentPath(tid, id)).then((b) => b.arrayBuffer());
     bytesCache.set(key, p);
@@ -42,10 +77,18 @@ function readBytesAttachment(tid, id) {
   return p;
 }
 
-async function mountModeReader(info, attachmentName, buffer, ctx) {
+/**
+ * Mounts the reader of the detected mode, and resolves with its cleanup (or null).
+ * @param {ReaderInfo} info
+ * @param {string} fileName
+ * @param {ArrayBuffer} buffer
+ * @param {ReaderContext} ctx
+ * @returns {Promise<(() => void) | null | undefined>}
+ */
+async function mountModeReader(info, fileName, buffer, ctx) {
   if (info.mode === 'pdf') return mountPdf(buffer, ctx);
   if (info.mode === 'docx') return mountDocx(buffer, ctx);
-  if (info.mode === 'tableur') return mountSpreadsheet(buffer, attachmentName, ctx);
+  if (info.mode === 'tableur') return mountSpreadsheet(buffer, fileName, ctx);
   if (info.mode === 'pptx') return mountPptx(buffer, ctx);
   if (info.mode === 'odf') return mountOdf(buffer, ctx);
   if (info.mode === 'epub') return mountEpub(buffer, ctx);
@@ -59,9 +102,13 @@ async function mountModeReader(info, attachmentName, buffer, ctx) {
 }
 
 /**
- * Renders directly in place (`enLigne: true`) the full interactive reader of an attachment,
+ * Renders directly in place (`inline: true`) the full interactive reader of an attachment,
  * already open without a prior click, with an "⤢ Agrandir" button to switch to a full-screen
  * modal if wanted.
+ * @param {number | string} tid
+ * @param {ReaderAttachment} attachment
+ * @param {InlineOptions} [opts]
+ * @returns {HTMLElement | null}
  */
 export function inlineReaderCard(tid, attachment, opts = {}) {
   const info = detectAttachmentReader(attachment);
@@ -83,11 +130,12 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
     !opts.compact && attachment.created_at ? when(attachment.created_at) : null,
   ].filter(Boolean).join(' · ');
 
-  const dl = opts.telecharger ? () => opts.telecharger(status) : null;
+  const download = opts.telecharger;
+  const dl = download ? () => download(status) : null;
   const enlargeBtn = h('button', {
     class: 'btn small', type: 'button', text: tp('lect.enlarge'),
     title: tp('lect.open_fullscreen', { nom: fileName }),
-    onclick: (ev) => {
+    onclick: (/** @type {Event} */ ev) => {
       ev.stopPropagation();
       openReaderAttachment(tid, attachment, { telecharger: dl ? () => dl() : null });
     },
@@ -95,7 +143,7 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
   const btnDl = dl ? h('button', {
     class: 'btn small', type: 'button', text: tp('de.download'),
     title: tp('pieces.save_file', { nom: fileName }),
-    onclick: (ev) => { ev.stopPropagation(); dl(); },
+    onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); dl(); },
   }) : null;
 
   const top = h('header', { class: 'lct-inline-top' },
@@ -118,6 +166,7 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
   status);
 
   let gone = false;
+  /** @type {IntersectionObserver | null} */
   let obsVis = null;
   const startUp = async () => {
     if (gone) return;
@@ -126,10 +175,10 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
     try {
       const buffer = await readBytesAttachment(tid, attachment.id);
       await mountModeReader(info, fileName, buffer, {
-        outils: tools,
-        corps: body,
-        estOuvert: () => true,
-        enLigne: true,
+        tools,
+        body,
+        isOpen: () => true,
+        inline: true,
       });
     } catch (e) {
       clear(body).appendChild(h('div', { class: 'lct-state' }, errorBox(e)));
@@ -156,9 +205,19 @@ export function inlineReaderCard(tid, attachment, opts = {}) {
   return root;
 }
 
+/**
+ * The reader currently open in the full-screen viewer, if any: its `fermer` closes it.
+ * @type {{ fermer: () => void } | null}
+ */
 let openReader = null;
 
-/** Opens `piece` in the full-screen viewer suited to its format. */
+/**
+ * Opens `attachment` in the full-screen viewer suited to its format.
+ * @param {number | string} tid
+ * @param {ReaderAttachment} attachment
+ * @param {OpenOptions} [opts]
+ * @returns {Promise<boolean>} false when the attachment has no rich reader
+ */
 export async function openReaderAttachment(tid, attachment, opts = {}) {
   const info = detectAttachmentReader(attachment);
   if (!info) return false;
@@ -170,6 +229,7 @@ export async function openReaderAttachment(tid, attachment, opts = {}) {
 
   const focusBefore = /** @type {HTMLElement|null} */ (document.activeElement);
   let alive = true;
+  /** @type {(() => void) | null | undefined} */
   let cleanMode = null;
 
   const tools = h('div', { class: 'lct-tools' });
@@ -182,10 +242,11 @@ export async function openReaderAttachment(tid, attachment, opts = {}) {
     attachment.created_at ? when(attachment.created_at) : null,
   ].filter(Boolean).join(' · ');
 
-  const btnDl = opts.telecharger ? h('button', {
+  const download = opts.telecharger;
+  const btnDl = download ? h('button', {
     class: 'btn small', type: 'button', text: tp('de.download'),
     title: tp('pieces.save_file', { nom: fileName }),
-    onclick: () => opts.telecharger(attachment),
+    onclick: () => download(attachment),
   }) : null;
   const closeBtn = h('button', {
     class: 'btn small', type: 'button', text: tp('lect.close_x'),
@@ -235,8 +296,7 @@ export async function openReaderAttachment(tid, attachment, opts = {}) {
   try {
     const buffer = await readBytesAttachment(tid, attachment.id);
     if (!alive) return true;
-    const ctx = { outils: tools, corps: body, estOuvert: () => alive, enLigne: false };
-    cleanMode = await mountModeReader(info, fileName, buffer, ctx);
+    cleanMode = await mountModeReader(info, fileName, buffer, { tools, body, isOpen: () => alive, inline: false });
   } catch (e) {
     if (alive) clear(body).appendChild(h('div', { class: 'lct-state' }, errorBox(e)));
   }

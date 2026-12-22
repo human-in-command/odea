@@ -7,6 +7,7 @@
  */
 
 /** The historical palette of twelve, aligned with `domain/reactions.py`. */
+/** @type {Array<[string, string]>} */
 export const SET = [['👍', 'D’accord'], ['❤️', 'J’adore'], ['🎉', 'Bien joué'], ['👏', 'Bravo'],
   ['🙏', 'Merci'], ['✅', 'Validé'],
   ['👀', 'Je regarde'], ['🤔', 'À réfléchir'], ['🚀', 'Vas-y'], ['⚠️', 'Attention'],
@@ -17,6 +18,7 @@ export const LABELS = Object.fromEntries(SET);
  * The enriched quick palette shown on clicking "React" (with 😘, 😂, 🔥, 🤯, 💡 right at
  * hand, followed by the "+" button that opens the full emoji picker).
  */
+/** @type {Array<[string, string]>} */
 export const QUICK_SET = [
   ['👍', 'D’accord'], ['❤️', 'J’adore'], ['😘', 'Bisou'], ['😂', 'Mort de rire'], ['🔥', 'Canon'], ['🎉', 'Bien joué'],
   ['👏', 'Bravo'], ['🙏', 'Merci'], ['✅', 'Validé'], ['💡', 'Bonne idée'], ['🤯', 'Bluffant'], ['🚀', 'Vas-y'],
@@ -27,6 +29,7 @@ export const QUICK_SET = [
  * Extended catalogue by categories (shared by message reactions AND the `😊` picker of the
  * chat writing area), with French quick-search keywords.
  */
+/** @type {Array<{ id: string, titre: string, items: Array<[string, string, string]> }>} */
 export const CATEGORIES_EMOJIS = [
   {
     id: 'rire',
@@ -250,12 +253,14 @@ export const CATEGORIES_EMOJIS = [
   },
 ];
 
+/** @type {Record<string, string>} */
 export const ALL_LABELS = {
   ...LABELS,
   ...Object.fromEntries(QUICK_SET),
   ...Object.fromEntries(CATEGORIES_EMOJIS.flatMap((c) => c.items.map(([e, l]) => [e, l]))),
 };
 
+/** @type {Record<string, string>} */
 export const LABEL_KEYS = {
   'D’accord': 'rx.e_ok',
   'J’adore': 'rx.e_love',
@@ -448,6 +453,7 @@ export const LABEL_KEYS = {
   'Réveil / Chrono': 'rx.e_alarm',
   'Sablier / En cours': 'rx.e_hourglass',
 };
+/** @type {Record<string, string>} */
 export const CATEGORY_KEYS = {
   rire: 'rx.cat_rire', humeur: 'rx.cat_humeur', gestes: 'rx.cat_gestes',
   energie: 'rx.cat_energie', animaux: 'rx.cat_animaux', tech: 'rx.cat_tech',

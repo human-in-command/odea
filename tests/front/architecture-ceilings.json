@@ -38,12 +38,10 @@
     "for-you/for-you-stack.js": 146,
     "machines/machines-cells.js": 445,
     "machines/tool-sheet.js": 134,
-    "messages/messages-actions.js": 242,
     "messages/messages-card.js": 334,
     "messages/messages-events.js": 222,
     "messages/messages-markdown.js": 174,
     "messages/messages-stream.js": 224,
-    "messages/summary-focus-sheet.js": 190,
     "participants/participant-picker-catalog.js": 439,
     "participants/participant-picker-models.js": 342,
     "participants/participant-picker-submit.js": 181,
@@ -55,7 +53,6 @@
     "projects/repositories-catalog.js": 392,
     "projects/repositories-forms.js": 369,
     "projects/repositories-governance.js": 278,
-    "readers/readers-office.js": 183,
     "sessions/auto-handoff.js": 137,
     "sessions/session-actions-strips.js": 136,
     "sessions/sessions-cards.js": 180,
@@ -66,8 +63,6 @@
     "threads/thread-composer.js": 314,
     "threads/thread-live.js": 325,
     "threads/thread.js": 176,
-    "viewer/viewer-deck-pane.js": 220,
-    "viewer/viewer.js": 379,
     "wakeups/wakeups-ui.js": 353
   }
 }
