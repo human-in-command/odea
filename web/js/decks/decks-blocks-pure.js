@@ -11,7 +11,7 @@ import { DEFAULT_CHOICE, filterId, filtersOf } from './decks-choices-pure.js';
 
 /**
  * A remark as a block carries it: its author is the agent or human that wrote it.
- * @typedef {{ id?: number, author?: unknown, by?: unknown } & Record<string, unknown>} BlockRemark
+ * @typedef {{ id?: number, author?: unknown, by?: unknown, body?: string, anchor?: { quote?: unknown } | null, created_at?: string | null, at?: string | null } & Record<string, unknown>} BlockRemark
  */
 
 /**
@@ -35,8 +35,9 @@ import { DEFAULT_CHOICE, filterId, filtersOf } from './decks-choices-pure.js';
  *   version?: number,
  *   contents?: DeckBlock[],
  *   remarks?: BlockRemark[],
- *   choices?: unknown,
- *   previous_verdict?: string | null,
+ *   choices?: NonNullable<import('./decks-choices-pure.js').ChoiceHolder>['choices'],
+ *   previous_verdict?: { status?: string | null, version?: number } | null,
+ *   previous_content?: string,
  *   open_proposals?: unknown[],
  *   modified_by?: unknown,
  *   beside?: boolean,

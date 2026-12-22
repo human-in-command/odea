@@ -22,7 +22,7 @@ const OUTSIDE_TEXT = 'svg, style, script, button, .trv-rpr, .trv-withdrawal';
 
 /**
  * the sending of a remark of the deck screen, and the text model of a block body.
- * @param {{ state: SendState, tid: string, docId: string, block: (id: string) => any, read: () => void, words: () => any }} deps
+ * @param {{ state: SendState, tid: number | string, docId: number | string, block: (id: number) => any, read: () => unknown, words: () => any }} deps
  */
 export function createRemarkSend({ state, tid, docId, block, read, words }) {
   /**
@@ -46,7 +46,7 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
       parent = b;
       nodeList.push(tn);
     }
-    return { ...segmentsText(segs), noeuds: nodeList };
+    return { ...segmentsText(segs), nodes: nodeList };
   }
 
   /**
@@ -65,7 +65,7 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
    * the "Send my feedback to the thread" button sends the single summary.
    */
   /**
-   * @param {string | null} [blockId] the block the remark is on, or null for the document
+   * @param {number | null} [blockId] the block the remark is on, or null for the document
    * @param {any} [anchor] the passage the remark targets, if any
    * @param {string} [text]
    * @param {{ silent?: boolean, auto_resume?: boolean } | null} [opts]
@@ -73,11 +73,11 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
   async function sendRemark(blockId, anchor, text, opts = null) {
     const body = remarkBody(text, anchor, /** @type {any} */ ({ silent: true, ...(opts || {}) }));
     const r = await api('POST', remarkPath(tid, docId, blockId), body);
-    if (state.demonte || !r || !r.remark) return r;
+    if (state.unmounted || !r || !r.remark) return r;
     const x = blockId ? block(blockId) : null;
     const updated = mergeBlockRemark(x, r.block || null, r.remark);
-    if (updated) state.blocs = replaceBlock(state.blocs, updated);
-    state.remarques = [...(state.remarques || []), remarkList(r.remark)];
+    if (updated) state.blocks = replaceBlock(state.blocks, updated);
+    state.remarks = [...(state.remarks || []), remarkList(r.remark)];
     if (state.doc) state.doc = roundAfterRemark(state.doc, r.remark.id);
     return r;
   }

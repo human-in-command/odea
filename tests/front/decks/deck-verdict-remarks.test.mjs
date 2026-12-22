@@ -465,7 +465,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
 
     const state = {
       doc: { id: 7, title: 'Deck', nature: 'decide', to_review: 1 },
-      blocs: [{
+      blocks: [{
         id: 42,
         type: 'text',
         content: 'Block body',
@@ -476,29 +476,29 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
         previous_verdict: { round: 1, version: 1, status: 'to_redo' },
         open_proposals: [7, 8],
       }],
-      filtre: 'tout',
+      filter: 'tout',
       archives: false,
-      courant: 42,
-      garde: null,
-      entete: null,
-      cible: null,
+      current: 42,
+      lastChosen: null,
+      sectionHeader: null,
+      target: null,
       mode: 'bureau',
-      fin: false,
-      plusTard: new Set(),
-      remOuvertes: new Set(),
-      remarques: [],
-      remErreur: null,
+      atEnd: false,
+      later: new Set(),
+      openRemarks: new Set(),
+      remarks: [],
+      remarksError: null,
       notes: new Map(),
-      envoi: new Set(),
-      saisieCarte: new Set([42]),
-      masquerDiff: true,
+      sending: new Set(),
+      openInputs: new Set([42]),
+      hideDiff: true,
       sig: '',
-      depuisRetour: false,
-      modalBloc: null,
-      passeChoix: 0,
+      sinceFeedback: false,
+      modalBlock: null,
+      silentChoices: 0,
     };
 
-    const block = (id) => state.blocs.find((b) => b.id === id) || null;
+    const block = (id) => state.blocks.find((b) => b.id === id) || null;
     const choiceList = [{ key: 'kept', label: 'Kept' }, { key: 'to_redo', label: 'To redo' }, { key: 'discarded', label: 'Discarded' }];
     let cardApi;
     let modalApi;
@@ -543,7 +543,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       selQ: globalThis.document.createElement('div'),
       bModal,
       block,
-      visible: () => ({ cards: state.blocs, sections: [] }),
+      visible: () => ({ cards: state.blocks, sections: [] }),
       tid: 9,
       blockBody: cardApi.blockBody,
       passageQuote: () => null,
@@ -581,13 +581,13 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       drawActions: () => {},
       drawReviewBar: () => {},
       grid: () => false,
-      visible: () => ({ cards: state.blocs, sections: [] }),
+      visible: () => ({ cards: state.blocks, sections: [] }),
       drawBack: () => {},
       updateHelp: () => {},
       drawLeft: () => {},
       drawCenter: (v) => {
         center.replaceChildren(...v.cards.map((b) => cardApi.card(b)));
-        if (state.modalBloc !== null) modalApi.renderBlockModal();
+        if (state.modalBlock !== null) modalApi.renderBlockModal();
       },
       drawMobile: () => {},
       paintCardPassages: () => {},
@@ -603,7 +603,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       bDiff: globalThis.document.createElement('button'),
       isNatureReading: () => false,
       seg: globalThis.document.createElement('div'),
-      aShow: () => state.blocs,
+      aShow: () => state.blocks,
       segG: globalThis.document.createElement('div'),
       choose: () => {},
       openSheet: () => {},
@@ -627,7 +627,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
 
     const decideApi = createDeckDecide({
       signal,
-      setCurrent: (id) => { state.courant = id; },
+      setCurrent: (id) => { state.current = id; },
       panelOf: (id) => id,
       light: () => {},
       local: { threadState: 'open' },
@@ -635,7 +635,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       readingZone: () => center,
       state,
       center,
-      ids: () => state.blocs.map((b) => b.id),
+      ids: () => state.blocks.map((b) => b.id),
       stack,
       block,
       canWrite: () => true,
@@ -656,7 +656,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
     assert.equal(brs.read(42), 'Inline draft before redraw');
 
     // 2. Close inline composer, open block modal, locate modal textarea [data-bloc="42"][data-f="mta42"].
-    state.saisieCarte.delete(42);
+    state.openInputs.delete(42);
     brs.keep(42, '');
     drawApi.draw(true);
     assert.equal(center.querySelector('textarea[data-bloc="42"][data-f="ta42"]'), null);
@@ -674,11 +674,11 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
 
     // Live modal draft survived decide() + redraw, and remarks/proposals/previous_verdict were kept.
     assert.equal(brs.read(42), 'Modal draft before verdict');
-    assert.equal(state.blocs[0].status, 'kept');
-    assert.equal(state.blocs[0].version, 2);
-    assert.deepEqual(state.blocs[0].remarks, [existingRemark]);
-    assert.deepEqual(state.blocs[0].open_proposals, [7, 8]);
-    assert.deepEqual(state.blocs[0].previous_verdict, { round: 1, version: 1, status: 'to_redo' });
+    assert.equal(state.blocks[0].status, 'kept');
+    assert.equal(state.blocks[0].version, 2);
+    assert.deepEqual(state.blocks[0].remarks, [existingRemark]);
+    assert.deepEqual(state.blocks[0].open_proposals, [7, 8]);
+    assert.deepEqual(state.blocks[0].previous_verdict, { round: 1, version: 1, status: 'to_redo' });
 
     modalApi.closeBlockModal(false);
   } finally {
@@ -714,18 +714,18 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
     const brs = drafts(memoryStorage());
     const state = {
       doc: { id: 7, title: 'Deck', nature: 'decide' },
-      blocs: [{ id: 42, type: 'text', content: 'Text', version: 1, status: 'to_review', archived: false, remarks: [existingRemark], open_proposals: [3] }],
-      remarques: [],
-      remErreur: null,
-      fils: [],
-      cible: 42,
+      blocks: [{ id: 42, type: 'text', content: 'Text', version: 1, status: 'to_review', archived: false, remarks: [existingRemark], open_proposals: [3] }],
+      remarks: [],
+      remarksError: null,
+      marginThreads: [],
+      target: 42,
       mode: 'bureau',
-      sigRem: '',
-      sigCompo: '',
-      nListe: 0,
-      demonte: false,
+      remarksSig: '',
+      composerSig: '',
+      listCount: 0,
+      unmounted: false,
     };
-    const block = (id) => state.blocs.find((b) => b.id === id) || null;
+    const block = (id) => state.blocks.find((b) => b.id === id) || null;
 
     // 1. Margin sendRemark preserves existingRemark and appends remark 201.
     const send = createRemarkSend({
@@ -738,8 +738,8 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
     });
 
     await send.envoyerRemarque(42, null, 'Margin note');
-    assert.deepEqual(state.blocs[0].remarks.map((r) => r.id), [101, 201]);
-    assert.deepEqual(state.blocs[0].open_proposals, [3]);
+    assert.deepEqual(state.blocks[0].remarks.map((r) => r.id), [101, 201]);
+    assert.deepEqual(state.blocks[0].open_proposals, [3]);
 
     // 2. Remarks panel composer send click preserves [101, 201] and appends remark 202.
     const composition = globalThis.document.createElement('div');
@@ -787,8 +787,8 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
     sendBtn.click();
     await new Promise((r) => setTimeout(r, 0));
 
-    assert.deepEqual(state.blocs[0].remarks.map((r) => r.id), [101, 201, 202]);
-    assert.deepEqual(state.blocs[0].open_proposals, [3]);
+    assert.deepEqual(state.blocks[0].remarks.map((r) => r.id), [101, 201, 202]);
+    assert.deepEqual(state.blocks[0].open_proposals, [3]);
   } finally {
     restore();
   }

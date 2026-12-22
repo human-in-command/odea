@@ -594,19 +594,19 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
     };
     const state = {
       doc: { id: 5, title: 'Deck', nature: 'decide' },
-      blocs: [emptyBlock, commentedBlock],
+      blocks: [emptyBlock, commentedBlock],
       mode: 'bureau',
-      filtre: 'tout',
-      remarques: [],
-      envoi: new Set(),
+      filter: 'tout',
+      remarks: [],
+      sending: new Set(),
       notes: new Map(),
-      saisieCarte: new Set(),
+      openInputs: new Set(),
       selectedRound: null,
       latestRound: 1,
       allRounds: [],
-      humain: null,
-      modalBloc: null,
-      demonte: false,
+      human: null,
+      modalBlock: null,
+      unmounted: false,
     };
     const local = { threadState: 'closed', reviewMore: false, reviewGenInput: null };
     const guards = createWorkGuards(state, local);
@@ -720,8 +720,8 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
       selBar: globalThis.document.createElement('div'),
       selQ: globalThis.document.createElement('div'),
       bModal,
-      block: (id) => state.blocs.find((b) => b.id === id) || null,
-      visible: () => ({ cards: state.blocs, sections: [] }),
+      block: (id) => state.blocks.find((b) => b.id === id) || null,
+      visible: () => ({ cards: state.blocks, sections: [] }),
       tid: 42,
       blockBody: cardApi.blockBody,
       passageQuote: () => null,
@@ -803,14 +803,14 @@ test('only the main send-and-file button is primary sends-agent; secondary exits
     globalThis.document.body.appendChild(reviewBarEl);
     const state = {
       doc: { id: 5, nature: 'decide' },
-      blocs: [{ id: 1, type: 'text', status: 'kept', remarks: [] }],
-      remarques: [],
+      blocks: [{ id: 1, type: 'text', status: 'kept', remarks: [] }],
+      remarks: [],
       mode: 'bureau',
-      passeChoix: 0,
+      silentChoices: 0,
       selectedRound: null,
       latestRound: 1,
       allRounds: [],
-      humain: null,
+      human: null,
     };
     const local = { threadState: 'open', reviewMore: false, reviewGenInput: null };
     const review = createDeckReview({
