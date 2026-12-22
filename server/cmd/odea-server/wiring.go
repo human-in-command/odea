@@ -20,6 +20,7 @@ import (
 	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
+	memoryapp "odea/server/internal/app/memory"
 	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
@@ -381,6 +382,7 @@ func newHTTPDependencies(
 		Projects:         svcs.projects,
 		UI:               svcs.ui,
 		Incidents:        worker.incidents,
+		Memory:           memoryapp.NewService(svcs.messaging),
 		Conduct:          repos.conduct,
 		CommandUsage:     cmdUsage,
 		PublicAgentNames: repos.messaging,

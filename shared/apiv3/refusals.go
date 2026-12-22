@@ -243,6 +243,10 @@ const (
 	CodeSecretConsumed              RefusalCode = "secret_consumed"
 	CodeSecretExpired               RefusalCode = "secret_expired"
 
+	// Memory search.
+	CodeSearchQueryRequired RefusalCode = "search_query_required"
+	CodeSearchTooBroad      RefusalCode = "search_too_broad"
+
 	// Tool inventory decisions of the human owner: why a launch cannot use a
 	// tool the owner controls. The code owns the reason; the tool and the
 	// machine travel as data; the interface writes the sentence.

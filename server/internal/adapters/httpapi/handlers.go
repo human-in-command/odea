@@ -15,6 +15,7 @@ import (
 	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
+	memoryapp "odea/server/internal/app/memory"
 	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
@@ -56,6 +57,7 @@ type Dependencies struct {
 	Projects         *projectsapp.Service
 	UI               *uiapp.Service
 	Incidents        *incidentsapp.Service
+	Memory           *memoryapp.Service
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
 	PublicAgentNames ports.PublicAgentNameResolver

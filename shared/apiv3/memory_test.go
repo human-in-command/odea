@@ -1,0 +1,70 @@
+package apiv3
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func TestMemoryClosedLists(t *testing.T) {
+	t.Parallel()
+	for _, s := range AllMemorySearchScopes() {
+		if !s.Valid() {
+			t.Errorf("MemorySearchScope(%q) invalid", s)
+		}
+	}
+	for _, k := range AllMemoryResultKinds() {
+		if !k.Valid() {
+			t.Errorf("MemoryResultKind(%q) invalid", k)
+		}
+	}
+	for _, s := range AllMemoryDecisionSources() {
+		if !s.Valid() {
+			t.Errorf("MemoryDecisionSource(%q) invalid", s)
+		}
+	}
+	for _, b := range AllMemoryRecallBlocks() {
+		if !b.Valid() {
+			t.Errorf("MemoryRecallBlock(%q) invalid", b)
+		}
+	}
+	if MemorySearchScope("").Valid() || MemorySearchScope("files").Valid() {
+		t.Error("an empty or unknown scope must be invalid")
+	}
+	if MemoryResultKind("file").Valid() || MemoryDecisionSource("guess").Valid() || MemoryRecallBlock("notes").Valid() {
+		t.Error("unknown values must be invalid")
+	}
+}
+
+func TestMemoryRefusalCodesAreSnakeCase(t *testing.T) {
+	t.Parallel()
+	for _, code := range []RefusalCode{CodeSearchQueryRequired, CodeSearchTooBroad} {
+		s := string(code)
+		if s == "" || s != strings.ToLower(s) || strings.ContainsAny(s, " -") {
+			t.Errorf("refusal code %q is not lowercase snake_case", s)
+		}
+	}
+}
+
+func TestMemorySearchResponseEncodesEmptyListsAsArrays(t *testing.T) {
+	t.Parallel()
+	raw, err := json.Marshal(MemorySearchResponse{Results: []MemorySearchResult{}, Joinable: []MemoryJoinableThread{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(raw), `{"results":[],"joinable":[]}`; got != want {
+		t.Fatalf("encoded = %s, want %s", got, want)
+	}
+}
+
+func TestMemoryPathsAreAPIv3Paths(t *testing.T) {
+	t.Parallel()
+	for _, p := range []string{MemorySearchPath, MemoryRecallPath} {
+		if !strings.HasPrefix(p, "/api/v3/") || strings.ContainsAny(p, " ?#") {
+			t.Errorf("path %q", p)
+		}
+	}
+	if !strings.Contains(MemoryRecallPath, "{thread_id}") {
+		t.Errorf("recall path %q names no thread", MemoryRecallPath)
+	}
+}
