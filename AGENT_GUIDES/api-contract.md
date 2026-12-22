@@ -24,6 +24,8 @@ The server decides, the screen displays: their contract comes from the Go respon
   `cd server && go run ./cmd/odea-webcontract`: one interface per Go type a route writes, and `Routes`,
   the response of each JSON route keyed by its Go pattern. Never edit it by hand: CI runs
   `go run ./cmd/odea-webcontract -check` and fails when the file differs from the Go types.
+- Live events are the closed list of `server/internal/domain/live_events.go`: a new event adds its name, its
+  payload struct and its line in `LiveEvents`, which the generator declares as `DomainLiveEvents`.
 - A screen names the route it reads on its `api()` call: `/** @type {Reply<'GET /api/v3/ui/usage'>} */`,
   with a `Reply` typedef importing the generated file. `tests/front/web-contract.test.mjs` checks that
   the named route is the one the call reads. A response kept in a module variable carries the type of its

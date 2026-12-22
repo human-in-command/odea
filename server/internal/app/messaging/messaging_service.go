@@ -4,7 +4,6 @@ package messaging
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
@@ -345,8 +344,7 @@ type ReopenThreadInput struct {
 func (s *Service) PublishThreadWakeup(
 	ctx context.Context,
 	threadID int64,
-	eventType string,
-	payload map[string]any,
+	live domain.LiveEvent,
 	at time.Time,
 ) {
 	if s == nil || s.bus == nil || threadID <= 0 {
@@ -361,7 +359,7 @@ func (s *Service) PublishThreadWakeup(
 		parts = nil
 	}
 	notifyMach, notifyUsers := collectAudience(th, parts)
-	s.publishThreadEvent(ctx, th, notifyMach, notifyUsers, eventType, payload, at)
+	s.publishThreadEvent(ctx, th, notifyMach, notifyUsers, live, at)
 }
 
 // ResolvePublicAgentNames delegates batch public-name resolution to the
@@ -396,15 +394,14 @@ func (s *Service) publishThreadEvent(
 	th domain.Thread,
 	machineIDs []int64,
 	userIDs []int64,
-	eventType string,
-	payload map[string]any,
+	live domain.LiveEvent,
 	at time.Time,
 ) {
 	if s.bus == nil {
 		return
 	}
-	raw, err := json.Marshal(payload)
-	if err != nil || len(raw) > apiv3.EventPayloadMaxBytes {
+	ev, err := ports.NewEvent(live, "", at)
+	if err != nil || len(ev.Payload) > apiv3.EventPayloadMaxBytes {
 		return
 	}
 
@@ -427,12 +424,8 @@ func (s *Service) publishThreadEvent(
 	for _, ch := range channels {
 		// Best-effort at-most-once fan-out after the PostgreSQL transaction
 		// has already committed; clients catch up via durable cursors.
-		_ = s.bus.Publish(ctx, ch, ports.Event{
-			Channel:    ch,
-			Type:       eventType,
-			Payload:    raw,
-			OccurredAt: at,
-		})
+		ev.Channel = ch
+		_ = s.bus.Publish(ctx, ch, ev)
 	}
 }
 

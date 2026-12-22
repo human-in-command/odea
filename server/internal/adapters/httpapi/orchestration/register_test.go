@@ -15,7 +15,7 @@ func completeCallbacks() Deps {
 		RecordRepoApprovalRefusal:      func(context.Context, domain.Actor, string, string, string, string, error) {},
 		IsNewcomerGuideActive:          func(context.Context, domain.Actor) bool { return false },
 		LoadSessionSpaces:              func(context.Context, int64, []int64) map[int64]domain.SpaceSet { return nil },
-		PublishSessionTeamUIEventAsync: func(context.Context, []int64, string) {},
+		PublishSessionTeamUIEventAsync: func(context.Context, []int64, domain.LiveEvent) {},
 		PublishedPublicKey:             func() string { return "" },
 		ServedVersionForMachine:        func(string) string { return "" },
 	}

@@ -110,12 +110,9 @@ func (s *Service) PutConnectorPermission(ctx context.Context, actor domain.Actor
 		return domain.PermissionRequest{}, err
 	}
 	if s.bus != nil && actor.UserID > 0 {
-		raw, _ := json.Marshal(map[string]any{"request_id": saved.RequestID, "session_id": saved.SessionID})
-		_ = s.bus.Publish(ctx, fmt.Sprintf("user_%d", actor.UserID), ports.Event{
-			Type:       "permission.requested",
-			Payload:    raw,
-			OccurredAt: now,
-		})
+		// The payload holds a string and an integer: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LivePermissionRequested{RequestID: saved.RequestID, SessionID: saved.SessionID}, "", now)
+		_ = s.bus.Publish(ctx, fmt.Sprintf("user_%d", actor.UserID), ev)
 	}
 	return saved, nil
 }
@@ -251,12 +248,11 @@ func (s *Service) DecidePermission(ctx context.Context, actor domain.Actor, requ
 		return domain.PermissionRequest{}, err
 	}
 	if s.bus != nil {
-		raw, _ := json.Marshal(map[string]any{"request_id": updated.RequestID, "state": updated.State, "decision": updated.Decision})
-		_ = s.bus.Publish(ctx, PermissionChannel(updated.RequestID), ports.Event{
-			Type:       "permission.decided",
-			Payload:    raw,
-			OccurredAt: now,
-		})
+		// The payload holds strings only: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LivePermissionDecided{
+			RequestID: updated.RequestID, State: updated.State, Decision: updated.Decision,
+		}, "", now)
+		_ = s.bus.Publish(ctx, PermissionChannel(updated.RequestID), ev)
 	}
 	return updated, nil
 }
@@ -538,12 +534,9 @@ func (s *Service) DeleteConnectorPermission(ctx context.Context, actor domain.Ac
 		return err
 	}
 	if s.bus != nil {
-		raw, _ := json.Marshal(map[string]any{"request_id": requestID, "state": state})
-		_ = s.bus.Publish(ctx, PermissionChannel(requestID), ports.Event{
-			Type:       "permission.closed",
-			Payload:    raw,
-			OccurredAt: now,
-		})
+		// The payload holds strings only: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LivePermissionClosed{RequestID: requestID, State: state}, "", now)
+		_ = s.bus.Publish(ctx, PermissionChannel(requestID), ev)
 	}
 	return nil
 }

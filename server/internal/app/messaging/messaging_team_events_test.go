@@ -34,7 +34,7 @@ func TestPublishThreadEventRespectsTeamVisibility(t *testing.T) {
 		bus := &teamEventBusRecorder{}
 		svc := NewService(nil, Stores{}, nil, bus, nil)
 		th := domain.Thread{ID: 42, OwnerUserID: &owner, TeamID: &team, TeamVisibility: "participants"}
-		svc.publishThreadEvent(context.Background(), th, []int64{11}, []int64{3}, "message.created", map[string]any{"thread_id": 42}, now)
+		svc.publishThreadEvent(context.Background(), th, []int64{11}, []int64{3}, domain.LiveMessagePosted{ThreadID: 42}, now)
 
 		if slices.Contains(bus.channels, "team_9") {
 			t.Fatalf("participants-only thread must not publish to team_9, got %v", bus.channels)
@@ -49,7 +49,7 @@ func TestPublishThreadEventRespectsTeamVisibility(t *testing.T) {
 		bus := &teamEventBusRecorder{}
 		svc := NewService(nil, Stores{}, nil, bus, nil)
 		th := domain.Thread{ID: 42, OwnerUserID: &owner, TeamID: &team, TeamVisibility: "team"}
-		svc.publishThreadEvent(context.Background(), th, nil, nil, "message.created", map[string]any{"thread_id": 42}, now)
+		svc.publishThreadEvent(context.Background(), th, nil, nil, domain.LiveMessagePosted{ThreadID: 42}, now)
 
 		if !slices.Contains(bus.channels, "team_9") {
 			t.Fatalf("team-visible thread must publish to team_9, got %v", bus.channels)

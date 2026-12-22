@@ -39,7 +39,7 @@
   "core/layouts.js": 18,
   "core/poll-pure.js": 11,
   "core/refs-pure.js": 31,
-  "core/sse-pure.js": 14,
+  "core/sse-pure.js": 13,
   "core/sse.js": 2,
   "core/telemetry-pure.js": 45,
   "core/telemetry.js": 15,

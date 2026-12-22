@@ -170,10 +170,6 @@ func (h *Handler) decodePatchSessionStringField(w http.ResponseWriter, r *http.R
 	return true, true
 }
 
-type patchSessionPresenceEventJSON struct {
-	SessionID int64 `json:"session_id"`
-}
-
 func (h *Handler) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	sessionID, err := httpx.ParsePositiveID(r.PathValue("session_id"), "session_id")
@@ -222,19 +218,15 @@ func (h *Handler) handlePatchSession(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if h.deps.EventBus != nil && (in.HasPresence || in.HasPresenceNote || in.HasRole) {
-		payload, _ := json.Marshal(patchSessionPresenceEventJSON{SessionID: updated.ID})
-		ev := ports.Event{
-			Type:       "session.presence",
-			Payload:    payload,
-			OccurredAt: h.deps.Clock.Now().UTC(),
-		}
+		// The payload holds an integer: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LiveSessionPresence{SessionID: updated.ID}, "", h.deps.Clock.Now().UTC())
 		if updated.OwnerUserID > 0 {
 			ch := httpx.UIUserEventChannel(updated.OwnerUserID)
 			ev.Channel = ch
 			_ = h.deps.EventBus.Publish(r.Context(), ch, ev)
 		}
 		if h.deps.PublishSessionTeamUIEventAsync != nil {
-			h.deps.PublishSessionTeamUIEventAsync(r.Context(), []int64{updated.ID}, "session.presence")
+			h.deps.PublishSessionTeamUIEventAsync(r.Context(), []int64{updated.ID}, domain.LiveSessionPresence{})
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, resp)

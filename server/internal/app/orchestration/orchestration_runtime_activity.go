@@ -2,7 +2,6 @@ package orchestration
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
@@ -60,15 +59,13 @@ func truncateActivityDetail(raw string) string {
 	return s
 }
 
-func (s *Service) publishUIEvent(ctx context.Context, userID int64, evType string, payloadMap map[string]any) {
+func (s *Service) publishUIEvent(ctx context.Context, userID int64, live domain.LiveEvent) {
 	if s.bus == nil {
 		return
 	}
-	raw, _ := json.Marshal(payloadMap)
-	ev := ports.Event{
-		Type:       evType,
-		Payload:    raw,
-		OccurredAt: s.clock.Now().UTC(),
+	ev, err := ports.NewEvent(live, "", s.clock.Now().UTC())
+	if err != nil {
+		return
 	}
 	if userID > 0 {
 		ch := fmt.Sprintf("user_%d", userID)
@@ -116,9 +113,7 @@ func (s *Service) PutConnectorActivity(
 	// Phase 3: presence, per accepted session.
 	s.applyConnectorActivityPresence(ctx, work, acks, now)
 	if len(acks) > 0 {
-		s.publishUIEvent(ctx, actor.UserID, "session.activity", map[string]any{
-			"machine_id": actor.MachineID,
-		})
+		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionActivity{MachineID: actor.MachineID})
 	}
 	return acks, nil
 }
