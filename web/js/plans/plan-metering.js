@@ -133,6 +133,7 @@ export function windowSerie(account, hist, window, now, sinceMin = SINCE_HIST_MI
   for (const m of hist.measurements || []) {
     const t = parseIsoTime(m.measured_at);
     if (m.tool_account_id !== account.id || m.window !== window || t == null || t < cut) continue;
+    if (m.utilization == null) continue;
     if (wantScope !== null && normalizeScope(m.scope) !== wantScope) continue;
     const last = seriesEntry[seriesEntry.length - 1];
     if (last && last.t === t) last.v = Math.max(last.v, m.utilization);
@@ -233,7 +234,7 @@ export function weekCreditBurn(accountIds, hist, window, nowMs,
     if (wantScope !== null && sc !== wantScope) continue;
     const t = parseIsoTime(m.measured_at);
     const v = Number(m.utilization);
-    if (t == null || !Number.isFinite(v)) continue;
+    if (t == null || m.utilization == null || !Number.isFinite(v)) continue;
     const key = `${m.tool_account_id}|${sc}`;
     const list = series.get(key) || [];
     list.push({ t, v });

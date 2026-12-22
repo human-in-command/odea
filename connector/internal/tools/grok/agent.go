@@ -59,6 +59,7 @@ type Agent struct {
 	catalog       contract.CatalogReader
 
 	// Replaceable by tests.
+	startAgent func(argv []string, folder string, env []string) (agentProcess, error)
 	genUUID    func() string
 	windowOfFn func(model string) int // the context window; nil: windowOf
 }

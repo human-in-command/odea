@@ -260,6 +260,16 @@ type SessionQuotas interface {
 	ReadSessionQuotas() *Quotas
 }
 
+// PlanQuotas: optional, plan quotas a tool adapter reads on demand from its
+// own client, without a session (Grok Build `_x.ai/billing`), for the
+// provider adapter that has no endpoint of its own. A Failure says why the
+// figures are unknown. Resolved by the connector like SessionQuotas.
+type PlanQuotas interface {
+	Providers() []string
+	PlanQuotasCondition() string
+	ReadPlanQuotas() (*Quotas, error)
+}
+
 // RateLimitsRecorder: optional, receives rate-limit snapshots reported by a
 // tool's status line hook shim (`SignalRateLimits`).
 type RateLimitsRecorder interface {

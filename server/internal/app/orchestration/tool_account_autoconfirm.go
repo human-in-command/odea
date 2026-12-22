@@ -18,18 +18,26 @@ func (s *Service) persistToolAccountQuotas(
 	acc domain.ToolAccount,
 	errMsg string,
 	now time.Time,
-) ([]domain.QuotaWindow, error) {
+) (saved []domain.QuotaWindow, lifted bool, err error) {
 	if it.Deferred || errMsg != "" {
-		return nil, nil
+		return nil, false, nil
 	}
 	rel := strings.ToLower(strings.TrimSpace(it.Reliability))
 	if rel != "official" && rel != "observed" && rel != "assumed" {
 		rel = "observed"
 	}
-	saved := make([]domain.QuotaWindow, 0, len(it.Quotas))
+	held, lifted, err := s.settleRefusals(txCtx, actor, acc.ID, it.Quotas, rel, now)
+	if err != nil {
+		return nil, false, err
+	}
+	saved = make([]domain.QuotaWindow, 0, len(it.Quotas))
 	for _, q := range it.Quotas {
 		win := domain.NormalizeQuotaWindow(q.Window)
 		if win == "" {
+			continue
+		}
+		if kept, ok := held[windowKey(q.Scope, win)]; ok && q.Utilization == nil {
+			saved = append(saved, kept)
 			continue
 		}
 		qw, err := s.stores.Quotas.UpsertQuota(txCtx, actor.UserID, domain.QuotaWindow{
@@ -44,11 +52,11 @@ func (s *Service) persistToolAccountQuotas(
 			Machine:       actor.MachineName,
 		})
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		saved = append(saved, qw)
 	}
-	return saved, nil
+	return saved, lifted, nil
 }
 
 // maybeAutoConfirmToolAccount confirms a tool account on its very first
