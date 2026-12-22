@@ -133,12 +133,11 @@ type UIOverviewSessionsRepository interface {
 }
 
 // UIOverviewLauncherNode holds one session of a launcher graph: its relaunch
-// predecessor, its spawn parent, and the current head of its chain.
+// predecessor and its spawn parent.
 type UIOverviewLauncherNode struct {
 	SessionID     int64
 	RelaunchOf    *int64
 	SpawnParentID *int64
-	ChainHeadID   int64
 }
 
 // UIOverviewWorkRepository reads the per-session work and the launcher graph of the

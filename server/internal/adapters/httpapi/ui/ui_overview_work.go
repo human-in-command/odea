@@ -9,11 +9,10 @@ import (
 )
 
 // overviewLauncherGraph is the launcher graph of the visible sessions, as the store
-// reads it: relaunch predecessors, spawn parents and chain heads, by session id.
+// reads it: relaunch predecessors and spawn parents, by session id.
 type overviewLauncherGraph struct {
 	precedent map[int64]int64
 	spawn     map[int64]int64
-	headOf    map[int64]int64
 }
 
 // loadOverviewLauncherGraph reads the launcher graph of sids. A read failure is
@@ -23,7 +22,6 @@ func (h *Handler) loadOverviewLauncherGraph(ctx context.Context, sids []int64) o
 	g := overviewLauncherGraph{
 		precedent: make(map[int64]int64),
 		spawn:     make(map[int64]int64),
-		headOf:    make(map[int64]int64),
 	}
 	if h.deps.UI == nil || len(sids) == 0 {
 		return g
@@ -34,7 +32,6 @@ func (h *Handler) loadOverviewLauncherGraph(ctx context.Context, sids []int64) o
 		return g
 	}
 	for _, n := range nodes {
-		g.headOf[n.SessionID] = n.ChainHeadID
 		if n.RelaunchOf != nil && *n.RelaunchOf > 0 {
 			g.precedent[n.SessionID] = *n.RelaunchOf
 		}
@@ -46,22 +43,47 @@ func (h *Handler) loadOverviewLauncherGraph(ctx context.Context, sids []int64) o
 }
 
 // overviewLauncherByHead returns, for each chain head of the window, the code of the
-// current head of its first live launcher. Only heads the viewer sees and that are
-// open can be a launcher, so no code leaves the visible list.
+// current head of its first live launcher. A session's current head is the visible
+// head of its lineage root: a successor that never wrote is not visible, so it never
+// stands in for the chain. Only open heads the viewer sees can be a launcher, so no
+// code leaves the visible list.
 func overviewLauncherByHead(sList []overviewSessRow, fold domain.FoldResult, g overviewLauncherGraph, codeByID map[int64]string) map[int64]string {
 	live := make(map[int64]bool)
+	headByRoot := make(map[int64]int64)
 	for _, sr := range sList {
+		headByRoot[fold.Root[sr.id]] = fold.Head[sr.id]
 		if fold.Head[sr.id] == sr.id && sr.endedAt == nil {
 			live[sr.id] = true
 		}
 	}
+	headOf := make(map[int64]int64)
+	mapHead := func(id int64) {
+		if _, done := headOf[id]; done || id <= 0 {
+			return
+		}
+		if head := headByRoot[domain.LineageRoot(g.precedent, id)]; head > 0 {
+			headOf[id] = head
+		}
+	}
+	for id, prev := range g.precedent {
+		mapHead(id)
+		mapHead(prev)
+	}
+	for id, parent := range g.spawn {
+		mapHead(id)
+		mapHead(parent)
+	}
+	for _, sr := range sList {
+		mapHead(sr.id)
+	}
+
 	out := make(map[int64]string)
 	for _, sr := range sList {
 		if fold.Head[sr.id] != sr.id {
 			continue
 		}
 		start := overviewChainLineage(sr.id, fold, g.precedent)
-		if head := domain.FirstLiveLauncherHead(start, g.spawn, g.precedent, g.headOf, live, sr.id); head > 0 {
+		if head := domain.FirstLiveLauncherHead(start, g.spawn, g.precedent, headOf, live, sr.id); head > 0 {
 			out[sr.id] = codeByID[head]
 		}
 	}

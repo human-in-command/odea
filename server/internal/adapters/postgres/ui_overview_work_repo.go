@@ -67,22 +67,15 @@ func (r *UIRepo) ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int
 			UNION
 			SELECT p.id, p.relaunch_of, pa.requester_session_id
 			FROM closure c
-			JOIN sessions p ON p.id = c.relaunch_of OR p.id = c.spawn_parent_id
+			JOIN sessions p ON p.id = c.relaunch_of
 			LEFT JOIN actions pa ON pa.id = p.spawn_action_id
-		),
-		fwd AS (
-			SELECT id AS origin, id AS member FROM closure
 			UNION
-			SELECT f.origin, s.id
-			FROM fwd f
-			JOIN sessions s ON s.relaunch_of = f.member
-		),
-		heads AS (
-			SELECT origin, MAX(member) AS head_id FROM fwd GROUP BY origin
+			SELECT p.id, p.relaunch_of, pa.requester_session_id
+			FROM closure c
+			JOIN sessions p ON p.id = c.spawn_parent_id
+			LEFT JOIN actions pa ON pa.id = p.spawn_action_id
 		)
-		SELECT c.id, c.relaunch_of, c.spawn_parent_id, h.head_id
-		FROM closure c
-		JOIN heads h ON h.origin = c.id
+		SELECT id, relaunch_of, spawn_parent_id FROM closure
 	`, sessionIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list overview launcher nodes: %w", err)
@@ -92,7 +85,7 @@ func (r *UIRepo) ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int
 	var out []uiports.UIOverviewLauncherNode
 	for rows.Next() {
 		var n uiports.UIOverviewLauncherNode
-		if err := rows.Scan(&n.SessionID, &n.RelaunchOf, &n.SpawnParentID, &n.ChainHeadID); err != nil {
+		if err := rows.Scan(&n.SessionID, &n.RelaunchOf, &n.SpawnParentID); err != nil {
 			return nil, fmt.Errorf("scan overview launcher node: %w", err)
 		}
 		out = append(out, n)

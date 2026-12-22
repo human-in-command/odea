@@ -20,20 +20,15 @@ func endedRow(id int64, code string) overviewSessRow {
 }
 
 // launcherOf returns the launcher code shown for the chain head head, given the
-// visible rows and the graph the store would return.
-func launcherOf(t *testing.T, rows []overviewSessRow, g overviewLauncherGraph, head int64) string {
-	t.Helper()
+// visible rows and the launcher graph the store would return.
+func launcherOf(rows []overviewSessRow, g overviewLauncherGraph, head int64) string {
 	ids := make([]int64, 0, len(rows))
-	precedent := map[int64]int64{}
-	codeByID := map[int64]string{}
+	codeByID := make(map[int64]string, len(rows))
 	for _, sr := range rows {
 		ids = append(ids, sr.id)
 		codeByID[sr.id] = sr.code
 	}
-	for id, p := range g.precedent {
-		precedent[id] = p
-	}
-	fold := domain.FoldChains(precedent, ids)
+	fold := domain.FoldChains(g.precedent, ids)
 	return overviewLauncherByHead(rows, fold, g, codeByID)[head]
 }
 
@@ -43,48 +38,50 @@ func TestLauncherClimbsPastEndedLauncherAndItsLauncher(t *testing.T) {
 	g := overviewLauncherGraph{
 		spawn:     map[int64]int64{2: 20, 20: 10},
 		precedent: map[int64]int64{},
-		headOf:    map[int64]int64{2: 2, 20: 20, 10: 10},
 	}
-	if got := launcherOf(t, rows, g, 2); got != "CHEF" {
+	if got := launcherOf(rows, g, 2); got != "CHEF" {
 		t.Fatalf("launcher of DEV = %q, want CHEF through the ended MID", got)
 	}
 }
 
 func TestLauncherFollowsRelaunchedLauncherOutsideWindow(t *testing.T) {
 	// CHEF_ANCIEN(1) launched DEV(2), then CHEF_NOUVEAU(11) took over. Session 1 left
-	// the window; the store still reaches its current head 11.
+	// the window; its lineage root is shared with the visible head 11.
 	rows := []overviewSessRow{openRow(2, "DEV"), openRow(11, "CHEF_NOUVEAU")}
 	g := overviewLauncherGraph{
 		spawn:     map[int64]int64{2: 1},
-		precedent: map[int64]int64{},
-		headOf:    map[int64]int64{2: 2, 1: 11, 11: 11},
+		precedent: map[int64]int64{11: 1},
 	}
-	if got := launcherOf(t, rows, g, 2); got != "CHEF_NOUVEAU" {
+	if got := launcherOf(rows, g, 2); got != "CHEF_NOUVEAU" {
 		t.Fatalf("launcher of DEV = %q, want CHEF_NOUVEAU", got)
+	}
+}
+
+func TestLauncherIgnoresFailedSuccessor(t *testing.T) {
+	// CHEF(10) is open. A successor 11 was created and never wrote: it is not visible
+	// and not in the graph, so it must not replace CHEF as DEV's launcher.
+	rows := []overviewSessRow{openRow(2, "DEV"), openRow(10, "CHEF")}
+	g := overviewLauncherGraph{
+		spawn:     map[int64]int64{2: 10},
+		precedent: map[int64]int64{},
+	}
+	if got := launcherOf(rows, g, 2); got != "CHEF" {
+		t.Fatalf("launcher of DEV = %q, want CHEF: a failed successor must not detach the team", got)
 	}
 }
 
 func TestLauncherNeverSelfDesignated(t *testing.T) {
 	rows := []overviewSessRow{openRow(2, "NEW")}
-	g := overviewLauncherGraph{
-		spawn:     map[int64]int64{2: 2},
-		precedent: map[int64]int64{},
-		headOf:    map[int64]int64{2: 2},
-	}
-	if got := launcherOf(t, rows, g, 2); got != "" {
+	g := overviewLauncherGraph{spawn: map[int64]int64{2: 2}, precedent: map[int64]int64{}}
+	if got := launcherOf(rows, g, 2); got != "" {
 		t.Fatalf("self-designated session got launcher %q, want none", got)
 	}
 }
 
-func TestLauncherHiddenWhenNotVisibleOrEnded(t *testing.T) {
-	// The launcher head 10 is ended: no launcher is shown.
+func TestLauncherHiddenWhenEnded(t *testing.T) {
 	rows := []overviewSessRow{openRow(2, "DEV"), endedRow(10, "CHEF")}
-	g := overviewLauncherGraph{
-		spawn:     map[int64]int64{2: 10},
-		precedent: map[int64]int64{},
-		headOf:    map[int64]int64{2: 2, 10: 10},
-	}
-	if got := launcherOf(t, rows, g, 2); got != "" {
+	g := overviewLauncherGraph{spawn: map[int64]int64{2: 10}, precedent: map[int64]int64{}}
+	if got := launcherOf(rows, g, 2); got != "" {
 		t.Fatalf("launcher = %q, want none: the launcher has ended", got)
 	}
 }

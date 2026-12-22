@@ -93,3 +93,9 @@ func ChainWorkSeries(n int, perSession map[int64][]int, members []int64) []int {
 	}
 	return out
 }
+
+// LineageRoot returns the oldest session of sid's relaunch lineage: the key under
+// which every session of one chain is grouped, whichever of them is visible.
+func LineageRoot(precedent map[int64]int64, sid int64) int64 {
+	return lineageRoot(precedent, sid)
+}
