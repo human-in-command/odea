@@ -13,11 +13,12 @@
  */
 
 import { h, toolName } from '../core/core.js';
-import { noticeText, tn, tp } from '../i18n/i18n-pure.js';
+import { tn, tp } from '../i18n/i18n-pure.js';
 import { nonNativeProvider } from './machines-board-pure.js';
 import { filterItems, unreadAt } from './machines-view-pure.js';
 import { deprecatedMark } from './machines-pure.js';
 import { mcpForTool } from './machines-mcp-pure.js';
+import { formatNaEntries, formatUnavailableEntries } from './tool-sheet-pure.js';
 import { mcpLine } from './machines-mcp.js';
 import { TOOLS, providerName } from '../core/tools.js';
 import { bySubject, compareRows, knowHow, promptCacheLine, shortVersion, TOOLS_PATH, toolPath,
@@ -25,18 +26,56 @@ import { bySubject, compareRows, knowHow, promptCacheLine, shortVersion, TOOLS_P
 import { availableSubjects, DEFAULT_CAP_FILTERS, filterCapabilityRows, machinesForCapFilter,
   reconcileCapFilters, toolLackCounts, toolsForCapFilter } from './tool-capabilities-pure.js';
 
+/** @typedef {import('./machines-board-pure.js').BoardColumn} BoardColumn */
+/** @typedef {import('./machines-board-pure.js').BoardToolRow} BoardToolRow */
+/** @typedef {import('./tool-sheet-pure.js').SheetMachine} SheetMachine */
+/** @typedef {import('./tool-sheet-pure.js').KnowHowRow} KnowHowRow */
+/** @typedef {import('./tool-capabilities-pure.js').CapabilityFilters} CapabilityFilters */
+/** @typedef {import('./tool-sheet-pure.js').StatusEntry} StatusEntry */
+/**
+ * The why of a status: the machines it does not apply to, the unavailable ones, the exceptions.
+ * @typedef {object} StatusDetail
+ * @property {string[]} [except]
+ * @property {StatusEntry[]} [unavailable]
+ * @property {StatusEntry[]} [notApplicable]
+ */
+/**
+ * The model the views read: the columns (machines), the tool rows, the machines of the
+ * directory and the accounts by id.
+ * @typedef {object} ToolsModel
+ * @property {BoardColumn[]} columns
+ * @property {BoardToolRow[]} tools
+ * @property {SheetMachine[] | null} machines
+ * @property {Map<string | number, {provider?: string | null}> | null} [accountsById]
+ */
+/**
+ * Writes the state of a tool on a machine (the switch of the row).
+ * @typedef {(c: BoardColumn, row: BoardToolRow, msg: HTMLElement) => unknown} ToolSwitch
+ */
+
 // -- shared text helpers
 // ---------------------------------------------------------------------------------
 
+/** @param {string} text */
 const rich = (text) => text.split('*').map((x, i) => (i % 2 ? h('b', { text: x }) : x));
+/** @param {{name?: string | null, id: string}} k */
 const nameOf = (k) => k.name || tp(`machines.know_${k.id}`);
+/**
+ * @param {{name?: string | null, id: string}} k
+ * @param {string} answer
+ */
 const meaning = (k, answer) => (k.name ? null : tp(`machines.know_${k.id}_${answer}`));
 
+/**
+ * @param {number} n
+ * @param {boolean} [capital]
+ */
 function inWords(n, capital = false) {
   const w = tp('machines.count_words').split(',')[n] || String(n);
   return capital ? w.charAt(0).toUpperCase() + w.slice(1) : w;
 }
 
+/** @param {ReturnType<typeof verdict>} v */
 function verdictText(v) {
   if (v.kind === 'none') return [tp('machines.verdict_none')];
   if (v.kind === 'all') return [tp('machines.verdict_all')];
@@ -52,22 +91,15 @@ const backLink = () => h('a', { class: 'ts-back', href: '/machines', dataset: { 
 const compareNavLink = () => h('a', { class: 'btn small ts-compare', href: TOOLS_PATH, dataset: { key: 'tools-compare' },
   text: tp('machines.tools_and_capabilities') });
 
+/** @param {string[] | null | undefined} list */
 const exceptNote = (list) => (list && list.length
   ? h('small', { class: 'ts-except', text: ` (${tp('machines.know_except', { machines: list.join(', ') })})` })
   : null);
 
-function formatUnavailableEntries(entries) {
-  return (entries || []).map((u) => {
-    const why = noticeText(u.code, u.reason);
-    return why ? `${u.machine} : ${why}` : u.machine;
-  }).join(' · ');
-}
-
-function formatNaEntries(entries) {
-  const reasons = [...new Set((entries || []).map((u) => noticeText(u.code, u.reason)).filter(Boolean))];
-  return reasons.join(' · ');
-}
-
+/**
+ * @param {string | null | undefined} status
+ * @param {StatusDetail | null} [detail]
+ */
 function statusBadge(status, detail = null) {
   if (status === 'yes') {
     const ex = detail && detail.except && detail.except.length ? tp('machines.know_except', { machines: detail.except.join(', ') }) : null;
@@ -103,8 +135,13 @@ function statusBadge(status, detail = null) {
 const RAIL_FILTER_FROM = 13;
 let railQuery = '';
 
+/**
+ * @param {string} tool
+ * @param {ToolsModel} m
+ */
 function rail(tool, m) {
   const list = h('nav', { class: 'ts-rail-list', 'aria-label': tp('machines.tools') });
+  /** @param {BoardToolRow} r */
   const line = (r) => {
     const used = [...r.cells.values()].some((x) => x.state === 'on');
     const on = r.tool === tool;
@@ -139,6 +176,14 @@ const MANY_PLACES = 5;
 const notThere = (/** @type {{ unread?: string[] }} */ c) => (unreadAt('tools', c.unread)
   ? tp('machines.unread_in', { part: tp('machines.tools') }) : tp('machines.not_installed'));
 
+/**
+ * @param {BoardColumn} c
+ * @param {BoardToolRow | null} row
+ * @param {string} tool
+ * @param {HTMLElement} msg
+ * @param {ToolSwitch} toolSwitch
+ * @param {ToolsModel['accountsById']} accountsById
+ */
 function placeRow(c, row, tool, msg, toolSwitch, accountsById) {
   const cell = row && row.cells.get(c.id);
   const there = !!cell;
@@ -146,7 +191,8 @@ function placeRow(c, row, tool, msg, toolSwitch, accountsById) {
     : cell.state === 'off' ? tp('machines.ignored')
       : cell.state === 'new' ? tp('machines.inv_to_confirm')
         : cell.version ? shortVersion(cell.version) : tp('machines.used');
-  const provider = cell && cell.account != null && accountsById ? (accountsById.get(cell.account) || {}).provider : null;
+  const account = cell && cell.account != null && accountsById ? accountsById.get(cell.account) : undefined;
+  const provider = account ? account.provider : null;
   const pair = nonNativeProvider(tool, provider, (t) => (TOOLS[t] || {}).provider || null);
   const meta = [said, pair ? providerName(pair) : null, c.owner ? tp('machines.owned_by', { owner: c.owner }) : null]
     .filter(Boolean).join(' · ');
@@ -155,10 +201,17 @@ function placeRow(c, row, tool, msg, toolSwitch, accountsById) {
       h('span', { class: `ml-dot ${there ? c.health : 'away'}`, 'aria-hidden': 'true' }),
       h('span', { class: 'ts-place-name', text: c.name }),
       h('span', { class: 'ts-place-meta', title: (cell && cell.version) || null, text: meta })),
-    there ? h('div', { class: 'ts-place-ctl' }, toolSwitch(c, row, msg)) : null,
+    there && row ? h('div', { class: 'ts-place-ctl' }, toolSwitch(c, row, msg)) : null,
     there ? mcpLine(mcpForTool(c.host, tool)) : null);
 }
 
+/**
+ * @param {string} tool
+ * @param {BoardToolRow | null} row
+ * @param {ToolsModel} m
+ * @param {ToolSwitch} toolSwitch
+ * @param {HTMLElement} msg
+ */
 function placesBlock(tool, row, m, toolSwitch, msg) {
   const many = m.columns.length >= MANY_PLACES;
   const shown = many ? m.columns.filter((c) => (row && row.cells.has(c.id)) || unreadAt('tools', c.unread)) : m.columns;
@@ -168,10 +221,15 @@ function placesBlock(tool, row, m, toolSwitch, msg) {
     rest.length ? h('p', { class: 'ts-absent', text: tp('machines.not_installed_on', { machines: rest.map((c) => c.name).join(', ') }) }) : null);
 }
 
+/**
+ * @param {string} title
+ * @param {unknown[]} content
+ */
 function section(title, ...content) {
   return h('section', { class: 'ts-part' }, h('h2', { text: title }), content);
 }
 
+/** @param {KnowHowRow[]} know */
 function skillsSection(know) {
   const groups = bySubject(know, 'yes');
   if (!groups.length) return null;
@@ -183,6 +241,7 @@ function skillsSection(know) {
         k.name ? null : h('span', { text: meaning(k, 'yes') })))))));
 }
 
+/** @param {KnowHowRow[]} know */
 function limitsSection(know) {
   const lacks = know.filter((k) => k.answer === 'unsupported');
   const localNotes = know.filter((k) => k.unavailable && k.unavailable.length > 0);
@@ -207,6 +266,7 @@ function limitsSection(know) {
   return section(tp('machines.sheet_limits'), ...parts);
 }
 
+/** @param {KnowHowRow[]} know */
 function unseenSection(know) {
   const list = know.filter((k) => k.answer === 'unseen');
   if (!list.length) return null;
@@ -227,6 +287,11 @@ function cacheLine(tool) {
  * Order per progressive disclosure: (1) factual header + machines, (2) What it does,
  * (3) Limits to know (only when real lacks or local unavailability exist), (4) Not seen yet.
  */
+/**
+ * @param {string} tool
+ * @param {ToolsModel} m
+ * @param {{phone?: boolean, toolSwitch: ToolSwitch, msg: HTMLElement}} options
+ */
 export function toolSheet(tool, m, { phone, toolSwitch, msg }) {
   const row = m.tools.find((r) => r.tool === tool) || null;
   const know = knowHow(tool, m.machines);
@@ -245,10 +310,12 @@ export function toolSheet(tool, m, { phone, toolSwitch, msg }) {
 }
 
 /** On a phone, brings the selected tool pill into the horizontal rail. */
+/** @param {HTMLElement} el */
 export function placeToolStrip(el) {
-  const list = el.querySelector('.ts.phone .ts-rail-list');
-  const on = list && list.querySelector('.on');
-  if (on) list.scrollLeft = on.offsetLeft + on.offsetWidth / 2 - list.clientWidth / 2;
+  // The rail is drawn by `rail` (a nav of links and an element of the selected pill): both are HTML elements.
+  const list = /** @type {HTMLElement | null} */ (el.querySelector('.ts.phone .ts-rail-list'));
+  const on = list && /** @type {HTMLElement | null} */ (list.querySelector('.on'));
+  if (on && list) list.scrollLeft = on.offsetLeft + on.offsetWidth / 2 - list.clientWidth / 2;
 }
 
 // -- filterable comparison view (/machines/tools)
@@ -259,13 +326,32 @@ export function placeToolStrip(el) {
 /** @type {import('./tool-capabilities-pure.js').CapabilityFilters} */
 let capFilters = { ...DEFAULT_CAP_FILTERS };
 
+/**
+ * The why of one answer of a comparison row (the row types its details loosely).
+ * @param {CompareRow} r
+ * @param {string} t
+ * @returns {StatusDetail | null}
+ */
+function detailOf(r, t) {
+  return /** @type {StatusDetail | undefined} */ (r.details.get(t)) || null;
+}
+
+/**
+ * @param {CompareRow} r
+ * @param {string[]} activeTools
+ */
 function rowConsequence(r, activeTools) {
   const anyMissing = activeTools.some((t) => r.answers.get(t) === 'unsupported');
   return meaning(r, anyMissing ? 'no' : 'yes');
 }
 
+/**
+ * @param {CompareRow[]} rows
+ * @param {string[]} activeTools
+ * @param {string | null | undefined} lit
+ */
 function desktopMatrix(rows, activeTools, lit) {
-  const groups = /** @type {Array<{subject: string, items: CompareRow[]}>} */ (/** @type {unknown} */ (bySubject(rows)));
+  const groups = bySubject(rows);
   const bodyRows = [];
   for (const g of groups) {
     bodyRows.push(h('tr', { class: 'tc-subject-row' },
@@ -277,7 +363,7 @@ function desktopMatrix(rows, activeTools, lit) {
           h('span', { class: 'tc-cap-name', text: nameOf(r) }),
           desc ? h('span', { class: 'tc-cap-desc', text: desc }) : null),
         activeTools.map((t) => h('td', { class: `tc-cap-cell${lit === t ? ' lit' : ''}`, dataset: { tool: t } },
-          statusBadge(r.answers.get(t), r.details.get(t))))));
+          statusBadge(r.answers.get(t), detailOf(r, t))))));
     }
   }
   return h('div', { class: 'tc-table-scroll' },
@@ -289,8 +375,12 @@ function desktopMatrix(rows, activeTools, lit) {
       h('tbody', null, bodyRows)));
 }
 
+/**
+ * @param {CompareRow[]} rows
+ * @param {string[]} activeTools
+ */
 function mobileCards(rows, activeTools) {
-  const groups = /** @type {Array<{subject: string, items: CompareRow[]}>} */ (/** @type {unknown} */ (bySubject(rows)));
+  const groups = bySubject(rows);
   return h('div', { class: 'tc-cards' }, groups.map((g) => h('div', { class: 'tc-card-group' },
     h('h3', { class: 'tc-card-subject', text: tp(`machines.subject_${g.subject}`) }),
     g.items.map((r) => {
@@ -301,10 +391,11 @@ function mobileCards(rows, activeTools) {
           desc ? h('p', { class: 'tc-cap-desc', text: desc }) : null),
         h('div', { class: 'tc-card-tools' }, activeTools.map((t) => h('div', { class: 'tc-card-tool' },
           h('a', { class: 'tc-tool-link', href: toolPath(t), dataset: { key: `sheet|${t}` }, text: toolName(t) }),
-          statusBadge(r.answers.get(t), r.details.get(t))))));
+          statusBadge(r.answers.get(t), detailOf(r, t))))));
     }))));
 }
 
+/** @returns {HTMLElement} */
 function legendBar() {
   const items = [
     ['yes', tp('machines.cap_status_yes'), tp('machines.legend_yes')],
@@ -318,6 +409,10 @@ function legendBar() {
     h('span', { text }))));
 }
 
+/**
+ * @param {ToolsModel} m
+ * @param {{toolCell: ToolSwitch, message: () => HTMLElement}} options
+ */
 function installMatrixFold(m, { toolCell, message }) {
   if (!m.columns.length || !m.tools.length) return null;
   const summaryText = tp('machines.cap_install_summary', {
@@ -348,6 +443,10 @@ function installMatrixFold(m, { toolCell, message }) {
 /**
  * Filterable Tools & capabilities view (/machines/tools).
  */
+/**
+ * @param {ToolsModel} m
+ * @param {{phone?: boolean, lit?: string | null, redraw: () => void, toolCell: ToolSwitch, message: () => HTMLElement}} options
+ */
 export function toolComparison(m, options) {
   const { phone, lit, redraw } = options;
   const machineIds = m.columns.map((c) => c.id);
@@ -362,6 +461,7 @@ export function toolComparison(m, options) {
   const counts = toolLackCounts(baseRows, scopedTools);
   const resultsBox = h('div', { class: 'tc-results' });
 
+  /** @param {Partial<CapabilityFilters>} patch */
   const updateFilter = (patch) => {
     capFilters = { ...capFilters, ...patch };
     redraw();
@@ -387,6 +487,31 @@ export function toolComparison(m, options) {
     resultsBox.replaceChildren(phone ? mobileCards(rows, activeTools) : desktopMatrix(rows, activeTools, lit));
   };
 
+  const { missingBtn, machineSelect, search, subjectPills, toolPills } = comparisonControls(m, subjects, counts, { updateFilter, drawResults });
+  drawResults();
+
+  return h('div', { class: `tc-page${phone ? ' phone' : ''}` },
+    h('header', { class: 'tc-header' },
+      backLink(),
+      h('h1', { tabindex: '-1', dataset: { key: 'tools-title' }, text: tp('machines.tools_and_capabilities') }),
+      h('p', { class: 'tc-subtitle', text: tp('machines.cap_subtitle') })),
+    h('div', { class: 'tc-filters' },
+      h('div', { class: 'tc-filter-row' }, missingBtn, machineSelect, search),
+      subjectPills,
+      toolPills),
+    resultsBox,
+    legendBar(),
+    installMatrixFold(m, options));
+}
+
+/**
+ * The filter controls of the comparison: the missing toggle, the machine, search, subject and tool pills.
+ * @param {ToolsModel} m
+ * @param {ReturnType<typeof availableSubjects>} subjects
+ * @param {ReturnType<typeof toolLackCounts>} counts
+ * @param {{ updateFilter: (patch: Partial<CapabilityFilters>) => void, drawResults: () => void }} ctl
+ */
+function comparisonControls(m, subjects, counts, { updateFilter, drawResults }) {
   const machineSelect = h('select', {
     class: 'tc-select',
     'aria-label': tp('machines.cap_machine_filter_aria'),
@@ -467,18 +592,5 @@ export function toolComparison(m, options) {
         : h('span', { class: 'tc-pill-count ok', text: tp('machines.cap_complete') }));
     }));
 
-  drawResults();
-
-  return h('div', { class: `tc-page${phone ? ' phone' : ''}` },
-    h('header', { class: 'tc-header' },
-      backLink(),
-      h('h1', { tabindex: '-1', dataset: { key: 'tools-title' }, text: tp('machines.tools_and_capabilities') }),
-      h('p', { class: 'tc-subtitle', text: tp('machines.cap_subtitle') })),
-    h('div', { class: 'tc-filters' },
-      h('div', { class: 'tc-filter-row' }, missingBtn, machineSelect, search),
-      subjectPills,
-      toolPills),
-    resultsBox,
-    legendBar(),
-    installMatrixFold(m, options));
+  return { missingBtn, machineSelect, search, subjectPills, toolPills };
 }
