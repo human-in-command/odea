@@ -85,8 +85,7 @@ func TestBlockAddSectionAttachment(t *testing.T) {
 
 func TestBlockAddSectionFile(t *testing.T) {
 	sends, calls := &[]seenSend{}, &[]seenCall{}
-	attachment := pyjson.O("attachment", pyjson.O("id", int64(91), "name", "avant.png", "type", "image/png",
-		"size", int64(245760)))
+	attachment := v3fake.JSON(v3fake.Upload(91, "avant.png", "image/png", 245760))
 	added, caption := sectionBlock(415), "L'écran avant"
 	added.Attachment = &apiv3.BlockAttachment{ID: 91, Name: "avant.png", Type: "image/png", Size: 245760}
 	added.Caption = &caption
@@ -127,13 +126,12 @@ func TestBlockAddSectionFile(t *testing.T) {
 }
 
 func TestDeckReadSectionAttachment(t *testing.T) {
-	sec := section(414)
-	sec.Set("attachment", pyjson.O("id", int64(90), "name", "avant.png", "type", "image/png",
-		"size", int64(245760), "deleted", false))
-	sec.Set("caption", "L'écran avant")
-	rep := pyjson.O("id", int64(9), "title", "Thème", "owner", pyjson.O("handle", "nexus@host"),
-		"block_count", int64(1), "blocks", []any{sec})
-	g, _ := fakeOperations(rep, nil)
+	attached, caption := sectionBlock(414), "L'écran avant"
+	attached.Attachment = &apiv3.BlockAttachment{ID: 90, Name: "avant.png", Type: "image/png", Size: 245760}
+	attached.Caption = &caption
+	deck := apiv3.DeckDetailResponse{DeckResponse: apiv3.DeckResponse{ID: 9, Title: "Thème", Owner: v3fake.Actor("nexus@host"),
+		BlockCount: 1, Blocks: &[]apiv3.BlockResponse{attached}}}
+	g, _ := fakeOperations(v3fake.JSON(deck), nil)
 	output, err := g.work(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "d": grammar.Int64(9)}, nil)
 	if err != nil {
 		t.Fatal(err)

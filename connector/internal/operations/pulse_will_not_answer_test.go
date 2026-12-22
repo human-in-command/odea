@@ -16,6 +16,8 @@ func TestPulseWillNotAnswer(t *testing.T) {
 	Now = func() time.Time { return time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC) }
 	defer func() { Now = before }()
 
+	// Literal on purpose: the pulse reads the presence of its `trees` key, which
+	// a typed PulseResponse always writes (as null), so it would take the tree branch.
 	payload := pyjson.O("items", []any{
 		pyjson.O("handle", "project-gemini@host", "sessions", []any{
 			pyjson.O(
