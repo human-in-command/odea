@@ -225,7 +225,7 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 	}
 
 	now := h.deps.Clock.Now().UTC()
-	items, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, nil, wanted)
+	items, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, nil, wanted, domain.DeckInboxScopeAll)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -282,7 +282,7 @@ func (h *Handler) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Reques
 	}
 
 	now := h.deps.Clock.Now().UTC()
-	items, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, nil, wanted)
+	items, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, nil, wanted, domain.DeckInboxScopeAll)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

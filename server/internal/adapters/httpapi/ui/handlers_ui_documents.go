@@ -95,6 +95,7 @@ func (h *Handler) LoadDeckInboxItems(
 	now time.Time,
 	threadID *int64,
 	onlyIDs []int64,
+	scope domain.DeckInboxScope,
 ) ([]DeckInboxItem, error) {
 	if h.deps.Content == nil {
 		return nil, nil
@@ -103,7 +104,7 @@ func (h *Handler) LoadDeckInboxItems(
 	if err != nil {
 		return nil, err
 	}
-	rawRows, err := h.deps.Content.ListDeckInboxRows(ctx, userID, threadID, onlyIDs)
+	rawRows, err := h.deps.Content.ListDeckInboxRows(ctx, userID, threadID, onlyIDs, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -360,7 +361,7 @@ func (h *Handler) HandleUIListDocumentsParity(w http.ResponseWriter, r *http.Req
 	}
 
 	now := h.deps.Clock.Now().UTC()
-	allItems, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, params.threadFilter, nil)
+	allItems, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, params.threadFilter, nil, domain.DeckInboxScopeAll)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -419,7 +420,7 @@ func (h *Handler) loadForYouDocumentsAndDecks(ctx context.Context, userID int64,
 	if h.deps.Content == nil {
 		return make([]DeckInboxItemJSON, 0), make([]DeckInboxItemJSON, 0)
 	}
-	items, err := h.LoadDeckInboxItems(ctx, userID, now, nil, nil)
+	items, err := h.LoadDeckInboxItems(ctx, userID, now, nil, nil, domain.DeckInboxScopeForYou)
 	if err != nil || len(items) == 0 {
 		return make([]DeckInboxItemJSON, 0), make([]DeckInboxItemJSON, 0)
 	}
