@@ -73,6 +73,8 @@ Instead, Odea enforces **deterministic pre-flight guardrails at the exact point 
 
 **Announcements to open sessions** (#44): a session reads its welcome sheet once, so a change that concerns agents is added to the append-only list in `server/internal/domain/agent_news.go`. A session receives what it has not seen (`sessions.news_through`, migration `000030`) with the `reminders` of its next posted message, after the conduct reminder, or in its welcome sheet when it reads it again. Once each, no wake-up, nothing in threads or on human screens. A new session starts up to date.
 
+**Memory search** (#1656): `GET /api/v3/search` finds threads, messages, documents and decisions by their words, most recent first, and shows content only where `odea read` would. The SQL (`postgres.MemorySearchRepo`) narrows to the threads of the thread list; `memory.Search` then checks each thread found with `messaging.Service.ThreadReadAccess` and leaves out what fails, so a page may be short while `next` still leads further. For a thread open to all that the session has not joined, it answers a number of matches and the join command, never an excerpt. Decisions come only from their source, which holds their own rule. The text index keeps a path (`a/b.go`) as one word, so a term carries both its words and what was typed; part of a path does not find the whole. A search marks nothing as read, and past 2 s it is refused as `search_too_broad`.
+
 ### 2.2 Human-Attention First
 In a fleet of 20–40 concurrent sessions, the bottleneck is never model throughput — it is human attention.
 - Ordinary agent messages (`odea write`) never interrupt the human.
