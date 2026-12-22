@@ -77,6 +77,14 @@ func TestActivityView(t *testing.T) {
 	if got := mustJSON(nonZeroWithoutFlag.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0}}` {
 		t.Fatalf("non-zero cache_write without WithCacheWrite must be omitted: %s", got)
 	}
+	split := &SessionActivity{SessionID: &sid, Tokens: &contract.Tokens{Input: 1, CacheWrite5m: 8, CacheWrite1h: 9, WithCacheWriteSplit: true, PromptTokensPerCall: 50, WithPromptPerCall: true}}
+	if got := mustJSON(split.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0,"cache_write_5m":8,"cache_write_1h":9,"prompt_tokens_per_call":50}}` {
+		t.Fatalf("split and prompt mean: %s", got)
+	}
+	unflagged := &SessionActivity{SessionID: &sid, Tokens: &contract.Tokens{Input: 1, CacheWrite5m: 8, CacheWrite1h: 9, PromptTokensPerCall: 50}}
+	if got := mustJSON(unflagged.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0}}` {
+		t.Fatalf("unobserved split and mean must be absent: %s", got)
+	}
 	zeroID := int64(0)
 	if got := mustJSON((&SessionActivity{SessionID: &zeroID}).View()); got != `{"session_id":0}` {
 		t.Fatalf("zero session_id must be preserved: %s", got)

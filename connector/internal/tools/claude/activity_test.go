@@ -82,8 +82,10 @@ const transcriptTokens = `{"type":"user","message":{"role":"user","content":"x u
 
 func TestAddTokensOneCountPerMessage(t *testing.T) {
 	var tk contract.Tokens
+	var prompt int64
+	var split bool
 	seenSet := map[string]struct{}{}
-	read := AddTokens([]byte(transcriptTokens), seenSet, &tk)
+	read := AddTokens([]byte(transcriptTokens), seenSet, &tk, &prompt, &split)
 	if read != len(transcriptTokens) {
 		t.Fatalf("lu %d sur %d", read, len(transcriptTokens))
 	}
@@ -97,17 +99,19 @@ func TestAddTokensOneCountPerMessage(t *testing.T) {
 // already counted is not counted twice.
 func TestAddTokensCutLine(t *testing.T) {
 	var tk contract.Tokens
+	var prompt int64
+	var split bool
 	seenSet := map[string]struct{}{}
 	cut := len(transcriptTokens) - 20
-	read := AddTokens([]byte(transcriptTokens[:cut]), seenSet, &tk)
+	read := AddTokens([]byte(transcriptTokens[:cut]), seenSet, &tk, &prompt, &split)
 	if tk.Requests != 1 {
 		t.Fatalf("avant la coupure : %+v", tk)
 	}
-	AddTokens([]byte(transcriptTokens[read:]), seenSet, &tk)
+	AddTokens([]byte(transcriptTokens[read:]), seenSet, &tk, &prompt, &split)
 	if tk.Requests != 2 || tk.Input != 13 {
 		t.Fatalf("après : %+v", tk)
 	}
-	AddTokens([]byte(transcriptTokens), seenSet, &tk)
+	AddTokens([]byte(transcriptTokens), seenSet, &tk, &prompt, &split)
 	if tk.Requests != 2 {
 		t.Fatalf("relu : %+v", tk)
 	}

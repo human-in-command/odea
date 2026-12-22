@@ -115,6 +115,15 @@ type Tokens struct {
 	Requests                             int64
 	WithCacheWrite                       bool
 	WithRequests                         bool
+	// The cache writes by retention (5 minutes, 1 hour), only when the tool
+	// reports the breakdown (WithCacheWriteSplit false: unknown, sent as
+	// absent — never a guessed default), and the request-weighted mean of the
+	// prompt tokens per call over exactly the counted Requests
+	// (WithPromptPerCall false: not measured).
+	CacheWrite5m, CacheWrite1h int64
+	WithCacheWriteSplit        bool
+	PromptTokensPerCall        int64
+	WithPromptPerCall          bool
 }
 
 // ReadsTokens: odea/session.tokens.read. nil: nothing counted yet.
