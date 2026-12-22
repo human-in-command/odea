@@ -22,7 +22,7 @@ const OUTSIDE_TEXT = 'svg, style, script, button, .trv-rpr, .trv-withdrawal';
 
 /**
  * the sending of a remark of the deck screen, and the text model of a block body.
- * @param {{ state: SendState, tid: string, docId: string, block: (id: number) => any, read: () => void, words: () => any }} deps
+ * @param {{ state: SendState, tid: number | string, docId: number | string, block: (id: number) => any, read: () => unknown, words: () => any }} deps
  */
 export function createRemarkSend({ state, tid, docId, block, read, words }) {
   /**

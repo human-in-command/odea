@@ -11,6 +11,106 @@ import { blockChoices, isHeader, fileable, proposable, keptView, readOnlyCause, 
 import { tp } from '../i18n/i18n-pure.js';
 import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared.js';
 
+/** @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock */
+/** @typedef {import('./decks-remarks-pure.js').DeckRemark} DeckRemark */
+/** @typedef {import('./decks-anchors-pure.js').Anchor} Anchor */
+/** @typedef {ReturnType<typeof import('./decks-pure.js').drafts>} DeckDrafts */
+/** @typedef {ReturnType<typeof import('../documents/documents-pure.js').wordsOf>} DeckWords */
+
+/**
+ * @template {keyof import('../../../tests/front/types/api.generated').Routes} R
+ * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
+ */
+
+/** @typedef {Reply<'GET /api/v3/threads/{thread_id}/decks/{document_id}'>} DeckDetail */
+
+/**
+ * The document on screen: the deck as read from the server, completed by the visit of this
+ * opening. A mapped type, so that the pure rules that read any record accept it.
+ * @typedef {{ [K in keyof DeckDetail]: DeckDetail[K] } & { seen_at?: string | null }} DeckDoc
+ */
+
+/**
+ * A block on screen: the block of the pure rules, with the owner the server also sends.
+ * @typedef {DeckBlock & { owner?: DeckDetail['owner'] }} ScreenBlock
+ */
+
+/**
+ * Where the focus goes after the next rendering: the element marked `f`, else `repli`;
+ * `defiler: false` keeps the page where it is.
+ * @typedef {{ f: string, repli?: string, defiler?: boolean }} FocusRequest
+ */
+
+/** @typedef {import('./decks-screen-shared.js').PassageSelection} PassageSelection */
+/** @typedef {import('./decks-screen-shared.js').ScreenRemark} ScreenRemark */
+
+/** Where the document is in the human's list. @typedef {{ state?: string, comment?: string | null, filed_at?: string | null }} HumanLine */
+
+/** @typedef {NonNullable<Reply<'GET /api/v3/ui/documents'>['items']>[number]} ListedDocument */
+
+/**
+ * The choices of a block, for the pure readers: the cast is needed because `DeckBlock` leaves
+ * `choices` unknown; the reader checks each entry.
+ * @typedef {import('./decks-choices-pure.js').ChoiceHolder} ChoiceHolder
+ */
+
+/**
+ * A refused or failed `api` call, as the screen reads it.
+ * @typedef {Error & { status?: number, body?: { error?: string, why?: string, state?: string, block?: DeckBlock | null } | null }} Failure
+ */
+
+/** @typedef {Reply<'GET /api/v3/threads/{thread_id}/blocks/{block_id}'>} ServerBlock */
+
+/**
+ * The state of the document screen, shared by all its parts.
+ * @typedef {{
+ *   doc: DeckDoc | null, blocs: ScreenBlock[], filtre: string, archives: boolean,
+ *   courant: number | null, garde: number | null, plusTard: Set<number>,
+ *   notes: Map<number, string>, envoi: Set<number>, sig: string, mode: 'bureau' | 'mobile',
+ *   entete: number | null, demonte: boolean, feuille: boolean, menu: boolean, sigRem: string,
+ *   sigCompo: string, nListe: number, fin: boolean, focus: FocusRequest | null, quitter: boolean,
+ *   cible: number | null, remarques: ScreenRemark[], remErreur: unknown, aide: boolean, lu: unknown,
+ *   replies: Set<number>, fenetre: boolean, glisse: { id: number, section: boolean } | null,
+ *   depuisRetour: boolean | null, remOuvertes: Set<number>, vue: string,
+ *   fils: unknown[], passage: unknown, neuve: unknown, selection: PassageSelection | null,
+ *   feuilleVue: string, passageCarte: PassageSelection | null, reponse: unknown,
+ *   reponses: Map<unknown, unknown>, titres: unknown[], titreLu: unknown, deplies: Set<unknown>,
+ *   humain: HumanLine | null, humainT: number, liste: ListedDocument[] | null,
+ *   suivant: ListedDocument | null, geste: boolean, archiverQ: boolean, modeForce: string | null,
+ *   colsPlanche: number | null, imgSize: 's' | 'm' | 'l', masquerDiff: boolean,
+ *   passeChoix: number, feedbackSent: boolean, saisieCarte: Set<number>, modalBloc: number | null,
+ *   selectedRound: number | null, latestRound: number,
+ *   allRounds: NonNullable<DeckDetail['rounds']>, vuLe?: string,
+ * }} DeckState
+ */
+
+/**
+ * The mutable locals of the mount, shared by the parts of the screen.
+ * @typedef {{
+ *   threadState: string | null, reviewGenInput: HTMLInputElement | HTMLTextAreaElement | null,
+ *   reviewMore: boolean, actionsSig: string, tracking: number, upToTargeted: number,
+ * }} DeckLocal
+ */
+
+/**
+ * A block as the server writes it, read as a block of the screen: the cast is needed because
+ * the server writes `null` where the pure rules' block leaves the field out; they read both alike.
+ * @param {ServerBlock} b @returns {ScreenBlock}
+ */
+export const screenBlock = (b) => /** @type {ScreenBlock} */ (/** @type {unknown} */ (b));
+
+/** @param {ScreenBlock | null | undefined} b @returns {ChoiceHolder} */
+export const choiceHolder = (b) => /** @type {ChoiceHolder} */ (b);
+
+/** @returns {'s' | 'm' | 'l'} the image size kept by the browser, medium without it. */
+function keptImageSize() {
+  try {
+    const s = localStorage()?.getItem('odea.deck.imgSize');
+    return (s === 's' || s === 'm' || s === 'l') ? s : 'm';
+  } catch (e) { return 'm'; }
+}
+
+/** @returns {DeckState} */
 export function createWorkState() {
   return {
     doc: null, blocs: [], filtre: 'tout', archives: false, courant: null, garde: null, plusTard: new Set(),
@@ -32,30 +132,39 @@ export function createWorkState() {
     // an action in progress; the confirmation of "Archive for everyone…"
     humain: null, humainT: 0, liste: null, suivant: null, geste: false, archiverQ: false,
     // unified Document (single view + image size S/M/L, Diff, silent pass)
-    modeForce: null, colsPlanche: null, imgSize: (() => { try { const s = localStorage()?.getItem('odea.deck.imgSize'); return (s === 's' || s === 'm' || s === 'l') ? s : 'm'; } catch (e) { return 'm'; } })(), masquerDiff: true, passeChoix: 0, feedbackSent: false, saisieCarte: new Set(), modalBloc: null,
+    modeForce: null, colsPlanche: null, imgSize: keptImageSize(), masquerDiff: true, passeChoix: 0, feedbackSent: false, saisieCarte: new Set(), modalBloc: null,
     // multi-round review tabs: null = latest round, integer < latestRound = read-only historical round
     selectedRound: null, latestRound: 1, allRounds: [],
   };
 }
 
+/** @param {DeckState} state @param {DeckLocal} local */
 export function createWorkGuards(state, local) {
   const openThread = () => local.threadState === 'open';
   const isPastRound = () => state.selectedRound !== null && state.latestRound > 1 && state.selectedRound < state.latestRound;
   // A wholly archived document or a historical round no longer receives writes.
   const canWrite = () => openThread() && !(state.doc && state.doc.archived_at) && !isPastRound();
-  const readOnlyCauseFor = (b = null) => readOnlyCause({
+  const readOnlyCauseFor = (/** @type {ScreenBlock | null} */ b = null) => readOnlyCause({
     threadState: local.threadState || 'closed', doc: state.doc, isPastRound: isPastRound(), block: b,
   });
-  const readOnlyReasonFor = (b = null) => readOnlyReason({
+  const readOnlyReasonFor = (/** @type {ScreenBlock | null} */ b = null) => readOnlyReason({
     threadState: local.threadState || 'closed', doc: state.doc, isPastRound: isPastRound(), block: b, selectedRound: state.selectedRound,
   });
   const canFile = () => canWrite() && fileable(state.doc);
-  const canCorrect = (b) => canWrite() && proposable(b) && !b.archived;
+  const canCorrect = (/** @type {ScreenBlock} */ b) => canWrite() && proposable(b) && !b.archived;
   /** A verdict can be set on this block. */
-  const decidable = (b) => !!b && !isHeader(b) && blockChoices(b).length > 0;
+  const decidable = (/** @type {ScreenBlock | null | undefined} */ b) => !!b && !isHeader(b) && blockChoices(choiceHolder(b)).length > 0;
   return { openThread, isPastRound, canWrite, readOnlyCauseFor, readOnlyReasonFor, canFile, canCorrect, decidable };
 }
 
+/**
+ * @param {HTMLElement} hostName
+ * @param {DeckState} state
+ * @param {boolean} withoutBack
+ * @param {HTMLElement | null} bar
+ * @param {{ backB: HTMLElement, onTitle: HTMLElement, title: HTMLElement, sizeBar: HTMLElement, bDiff: HTMLElement, docActions: HTMLElement, corner: HTMLElement }} topControls
+ * @param {{ onTogglePin: () => void }} domActions
+ */
 export function buildWorkDom(hostName, state, withoutBack, bar, topControls, domActions) {
   const { backB, onTitle, title, sizeBar, bDiff, docActions, corner } = topControls;
   const pinB = h('button', { class: 'trv-pin-b', type: 'button', hidden: true });
@@ -118,6 +227,11 @@ export function buildWorkDom(hostName, state, withoutBack, bar, topControls, dom
 }
 
 /** The selection bar of a card: "Comment" on the passage selected in it. */
+/**
+ * @param {{ bSel: HTMLElement }} dom
+ * @param {DeckState} state
+ * @param {{ showBar: (selection: PassageSelection | null) => void, commentPassage: (selection: PassageSelection) => void }} actions
+ */
 export function bindSelectionBar(dom, state, actions) {
   const { bSel } = dom;
   const { showBar, commentPassage } = actions;
@@ -129,6 +243,26 @@ export function bindSelectionBar(dom, state, actions) {
   });
 }
 
+/**
+ * What the session starts, listens to and tears down.
+ * @typedef {{
+ *   setMode: (mode: DeckState['mode']) => void, placeTray: () => void, resize: () => void,
+ *   updateHelp: () => void, setBanner: () => void, read: () => Promise<void>,
+ *   announceVisit: () => Promise<void>, updateNext: () => Promise<void>,
+ *   takeKey: (ev: KeyboardEvent) => boolean, onBackGesture: (ev: PopStateEvent) => void,
+ *   stopUpload: () => void, destroyTop: () => void, destroyReviewMenu: () => void,
+ *   destroySheet: () => void, closeWindow: (restoreFocus?: boolean) => void,
+ *   closeBlockModal: (restoreFocus?: boolean) => void, closeLeave: (restoreFocus?: boolean) => void,
+ *   stopCardPassages: () => void,
+ * }} SessionParts
+ */
+
+/**
+ * @param {HTMLElement} hostName
+ * @param {DeckState} state
+ * @param {HTMLElement | null} bar
+ * @param {SessionParts} deps
+ */
 export function startWorkSession(hostName, state, bar, deps) {
   const {
     setMode, placeTray, resize, updateHelp, setBanner, read, announceVisit, updateNext, takeKey,

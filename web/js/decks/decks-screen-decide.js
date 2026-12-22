@@ -10,26 +10,34 @@ import { authorName } from '../messages/messages.js';
 import { archivedDocumentMessage } from '../documents/documents-pure.js';
 import { blockChoices, conflict, focusAfterDecision, mergeConflict, replaceBlock, mergeBlockUpdate, clickStatus, nextAfter, neighbor } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
+import { choiceHolder, screenBlock } from './decks-screen-work.js';
 
-/** the gestures on a block in the deck screen: the signal line, choosing a block, going to the next, turning a card, deciding and its buttons, and where the focus goes after a decision. */
-export function createDeckDecide({
-  signal, setCurrent, panelOf, draw, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, words, read,
-}) {
-  /**
-   * A brief status line (a deposit refused in the contents); `ok`: a successful action
-   * (correction applied, proposal decided).
-   */
-  let signalTimer = 0;
-  function doSignal(m, tone = '') {
-    clearTimeout(signalTimer);
-    signal.classList.toggle('ok', tone === 'ok');
-    signal.textContent = m;
-    signal.hidden = false;
-    signalTimer = setTimeout(() => { signal.hidden = true; }, 6000);
-  }
+/** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
+/** @typedef {import('./decks-screen-work.js').ScreenBlock} ScreenBlock */
+/** @typedef {import('./decks-screen-work.js').DeckWords} DeckWords */
+/** @typedef {import('./decks-screen-work.js').FocusRequest} FocusRequest */
+/** @typedef {import('./decks-screen-work.js').Failure} Failure */
+/**
+ * @template {keyof import('../../../tests/front/types/api.generated').Routes} R
+ * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
+ */
 
-  // -- actions
-  function choose(id, scroll) {
+/**
+ * @typedef {{
+ *   signal: HTMLElement, setCurrent: (id: number) => void,
+ *   panelOf: (id: number) => number, draw: (force?: boolean) => void, state: DeckState,
+ *   center: HTMLElement, ids: () => number[], stack: HTMLElement,
+ *   block: (id: number | null) => ScreenBlock | null, canWrite: () => boolean,
+ *   syncLiveDrafts: () => void, tid: number, words: () => DeckWords, read: () => Promise<void>,
+ * }} DecideContext
+ */
+
+/**
+ * The way through the cards: choosing a block, the next one, turning a card, putting it later.
+ * @param {DecideContext} ctx
+ */
+function createCardMoves({ setCurrent, panelOf, draw, state, center, ids, stack }) {
+  function choose(/** @type {number | null | undefined} */ id, /** @type {boolean} [scroll] */ scroll) {
     if (id === null || id === undefined) return;
     setCurrent(panelOf(id));
     draw();
@@ -39,19 +47,19 @@ export function createDeckDecide({
     }
   }
 
-  function go(direction) {
+  function go(/** @type {number} */ direction) {
     const v = neighbor(ids(), state.courant, direction);
     if (v !== null) { stack.dataset.sens = direction > 0 ? 'suivant' : 'precedent'; choose(v, true); }
   }
 
   /** Go to the next card; at the end, on phones, the end of the pile. */
-  function nextOrEnd(id) {
+  function nextOrEnd(/** @type {number} */ id) {
     const v = neighbor(ids(), id, 1);
     if (v !== null) { stack.dataset.sens = 'suivant'; setCurrent(v); } else if (state.mode === 'mobile') state.fin = true;
   }
 
   /** Phones: turn to the next card (the end of the pile after the last) or the previous. */
-  function turnCard(direction) {
+  function turnCard(/** @type {number} */ direction) {
     if (state.fin) { // swiping back from the end returns to the last card
       if (direction > 0) return;
       state.fin = false;
@@ -69,12 +77,79 @@ export function createDeckDecide({
     draw();
   }
 
+  return { choose, go, nextOrEnd, turnCard, doLater };
+}
+
+/**
+ * Where the focus goes after a decision.
+ * @param {DecideContext} ctx
+ */
+function createDecisionFocus({ state, ids }) {
+  /**
+   * The decision button `clique` of the block (on the card on desktop, at the bottom of the
+   * screen on phones), the card failing that.
+   */
+  function decisionButton(/** @type {number | string} */ id, /** @type {string} */ clicked) {
+    return { f: state.mode === 'mobile' ? `o-st-${clicked}` : `s${id}-${clicked}`, repli: `c${id}` };
+  }
+
+  /**
+   * Where focus goes after a successful decision: the next card; without a next, the button
+   * itself (it used to fall back onto the page).
+   * @param {number[]} before
+   * @param {number} id
+   * @param {string} clicked
+   * @param {boolean} advance
+   * @returns {FocusRequest | null}
+   */
+  function focusDecision(before, id, clicked, advance) {
+    if (state.fin) return { f: 'fin' };
+    if (advance) return state.courant !== id ? { f: `c${state.courant}` } : decisionButton(id, clicked);
+    const x = focusAfterDecision(before, id, ids(), clicked);
+    if (!x) return null;
+    return x.what === 'carte' ? { f: `c${x.block}` } : decisionButton(x.block, clicked);
+  }
+
+  return { decisionButton, focusDecision };
+}
+
+/**
+ * the gestures on a block in the deck screen: the signal line, choosing a block, going to the next, turning a card, deciding and its buttons, and where the focus goes after a decision.
+ * @param {DecideContext} ctx
+ */
+export function createDeckDecide({
+  signal, setCurrent, panelOf, draw, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, words,
+  read,
+}) {
+  const ctx = {
+    signal, setCurrent, panelOf, draw, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, words,
+    read,
+  };
+  const { choose, go, nextOrEnd, turnCard, doLater } = createCardMoves(ctx);
+  const { decisionButton, focusDecision } = createDecisionFocus(ctx);
+
+  /**
+   * A brief status line (a deposit refused in the contents); `ok`: a successful action
+   * (correction applied, proposal decided).
+   */
+  let signalTimer = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
+  function doSignal(/** @type {string} */ m, tone = '') {
+    clearTimeout(signalTimer);
+    signal.classList.toggle('ok', tone === 'ok');
+    signal.textContent = m;
+    signal.hidden = false;
+    signalTimer = setTimeout(() => { signal.hidden = true; }, 6000);
+  }
+
+  // -- actions
   /**
    * Sets status `clique` on the block (the already set button puts back "to see").
    * `avancer`: then go to the next card (shortcut, phone). `souris`: focus follows without
    * scrolling.
    */
-  async function decide(id, clicked, advance, mouse = false) {
+  async function decide(
+    /** @type {number} */ id, /** @type {string} */ clicked, /** @type {boolean} */ advance, mouse = false,
+  ) {
     const b = block(id);
     if (!b || b.archived || !canWrite() || state.envoi.has(id)) return;
     const status = clickStatus(b.status, clicked);
@@ -85,9 +160,10 @@ export function createDeckDecide({
     state.notes.delete(id);
     draw();
     try {
+      /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status'>} */
       const r = await api('POST', `/api/v3/ui/threads/${tid}/blocks/${id}/status`, { status, version: b.version, silent: true });
       if (r && r.block) {
-        state.blocs = replaceBlock(state.blocs, mergeBlockUpdate(block(id), r.block, { preserveProposals: true }));
+        state.blocs = replaceBlock(state.blocs, mergeBlockUpdate(block(id), screenBlock(r.block), { preserveProposals: true }));
       }
       state.passeChoix = (state.passeChoix || 0) + 1;
       state.plusTard.delete(id);
@@ -103,9 +179,10 @@ export function createDeckDecide({
       }
       state.focus = focusDecision(before, id, clicked, advance);
       if (mouse && state.focus) state.focus.defiler = false;
-    } catch (e) {
+    } catch (err) {
+      const e = /** @type {Failure} */ (err);
       state.envoi.delete(id);
-      const c = conflict(e, authorName, blockChoices(e.body && e.body.block));
+      const c = conflict(e, authorName, blockChoices(choiceHolder(e.body && e.body.block)));
       let reread = false;
       if (c) {
         // the refusal brings no remarks: keep the known ones and reread right away
@@ -125,26 +202,6 @@ export function createDeckDecide({
       return;
     }
     draw();
-  }
-
-  /**
-   * The decision button `clique` of the block (on the card on desktop, at the bottom of the
-   * screen on phones), the card failing that.
-   */
-  function decisionButton(id, clicked) {
-    return { f: state.mode === 'mobile' ? `o-st-${clicked}` : `s${id}-${clicked}`, repli: `c${id}` };
-  }
-
-  /**
-   * Where focus goes after a successful decision: the next card; without a next, the button
-   * itself (it used to fall back onto the page).
-   */
-  function focusDecision(before, id, clicked, advance) {
-    if (state.fin) return { f: 'fin' };
-    if (advance) return state.courant !== id ? { f: `c${state.courant}` } : decisionButton(id, clicked);
-    const x = focusAfterDecision(before, id, ids(), clicked);
-    if (!x) return null;
-    return x.what === 'carte' ? { f: `c${x.block}` } : decisionButton(x.block, clicked);
   }
 
   return { doSignal, choose, go, turnCard, doLater, decide };

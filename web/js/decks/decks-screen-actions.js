@@ -16,6 +16,19 @@ import { documentFeedbackPath, pastLabel } from './decks-pure.js';
 import { pendingRemarkCount, roundAfterGesture } from './decks-round-pure.js';
 import { IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 
+/** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
+/** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
+/** @typedef {import('./decks-screen-work.js').DeckDrafts} DeckDrafts */
+/** @typedef {import('./decks-screen-work.js').DeckWords} DeckWords */
+/** @typedef {import('./decks-screen-work.js').DeckDoc} DeckDoc */
+/** @typedef {import('./decks-screen-work.js').Failure} Failure */
+/** @typedef {import('./decks-screen-work.js').HumanLine} HumanLine */
+/** @typedef {import('./decks-screen-work.js').ListedDocument} ListedDocument */
+/**
+ * @template {keyof import('../../../tests/front/types/api.generated').Routes} R
+ * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
+ */
+
 /** @param {HTMLElement} box @param {string} question @param {string} hint @param {() => void} onConfirm */
 function showArchiveConfirmDialog(box, question, hint, onConfirm) {
   const yes = h('button', { class: 'btn danger', type: 'button', text: tp('docs.archive_all') });
@@ -39,11 +52,32 @@ function showArchiveConfirmDialog(box, question, hint, onConfirm) {
   yes.addEventListener('click', () => { dlg.close({ restoreFocus: false }); onConfirm(); });
 }
 
-/** the actions of a document in the deck screen: detach, archive, pin, the human's own list and what they do with it (past version, reclassify, next in the list), and the action bar. */
-export function createDeckActions({
-  tid, docId, state, back, read, words, lineState, setBanner, signalDoc, draw, drawMenu, local, brs, sendRemark, afterBack, box, canWrite, pinB, docActions,
-}) {
-  async function detachAction(targetTid = null) {
+/**
+ * The document as the rules of the round read it: the cast is needed because the server writes
+ * `null` where their type leaves the list out; they read both alike.
+ * @param {DeckDoc | null} d
+ */
+const roundDoc = (d) => /** @type {import('./decks-round-pure.js').RoundDoc | null} */ (/** @type {unknown} */ (d));
+
+/**
+ * @typedef {{
+ *   tid: number, docId: number, state: DeckState, back: () => void, read: () => Promise<void>,
+ *   words: () => DeckWords, lineState: HTMLElement, setBanner: () => void, signalDoc: () => void,
+ *   draw: (force?: boolean) => void, drawMenu: () => void, local: DeckLocal, brs: DeckDrafts,
+ *   sendRemark: (block: number | null, anchor: null, body: string) => Promise<unknown>,
+ *   afterBack: (then: () => void) => void, box: HTMLElement, canWrite: () => boolean,
+ *   pinB: HTMLElement, docActions: HTMLElement,
+ * }} ActionsContext
+ */
+
+/** The action bar, redrawn by the actions. @typedef {ActionsContext & { drawActions: () => void, actionError: (e: Failure) => void }} LinkedContext */
+
+/**
+ * The actions on the document itself: detach, archive or restore, pin, and how a refusal is said.
+ * @param {ActionsContext & { drawActions: () => void }} ctx
+ */
+function createDocumentActions({ tid, docId, state, back, read, words, lineState, setBanner, signalDoc, draw, drawMenu, drawActions }) {
+  async function detachAction(/** @type {number | null} */ targetTid = null) {
     try {
       const body = targetTid ? { target_thread_id: targetTid } : {};
       await api('POST', detachPath(tid, docId), body);
@@ -57,11 +91,11 @@ export function createDeckActions({
       state.sig = '';
       read();
     } catch (e) {
-      actionError(e);
+      actionError(/** @type {Failure} */ (e));
     }
   }
 
-  function actionError(e) {
+  function actionError(/** @type {Failure} */ e) {
     const light = archivedDocumentMessage(e, words());
     lineState.hidden = false;
     clear(lineState).appendChild(light
@@ -69,11 +103,14 @@ export function createDeckActions({
   }
 
   /** Archive for everyone, or restore. */
-  async function archiveAction(action) {
+  async function archiveAction(/** @type {'archive' | 'restore'} */ action) {
     try {
+      /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive'>} */
       const update = await api('POST', archivePath(tid, 'travail', docId, action));
       if (state.demonte) return;
-      if (update && update.id) state.doc = { ...state.doc, ...update, blocks: (update.blocks && update.blocks.length) ? update.blocks : state.blocs };
+      // the cast puts back the blocks of the screen as those of the document: the same blocks,
+      // completed by the pure rules
+      if (update && update.id) state.doc = /** @type {DeckDoc} */ ({ ...state.doc, ...update, blocks: (update.blocks && update.blocks.length) ? update.blocks : /** @type {unknown} */ (state.blocs) });
       state.menu = false;
       state.sig = '';
       setBanner();
@@ -81,7 +118,7 @@ export function createDeckActions({
       drawActions();
       draw(true);
     } catch (e) {
-      actionError(e);
+      actionError(/** @type {Failure} */ (e));
     }
   }
 
@@ -94,6 +131,7 @@ export function createDeckActions({
     state.geste = true;
     const action = state.doc.pinned_at ? 'unpin' : 'pin';
     try {
+      /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin'>} */
       const update = await api('POST', pinPath(tid, 'travail', docId, action));
       state.geste = false;
       if (state.demonte) return;
@@ -108,10 +146,21 @@ export function createDeckActions({
       if (state.menu) drawMenu();
     } catch (e) {
       state.geste = false;
-      if (!state.demonte) actionError(e);
+      if (!state.demonte) actionError(/** @type {Failure} */ (e));
     }
   }
 
+  return { detachAction, actionError, archiveAction, togglePin };
+}
+
+/**
+ * The human's own list and what they do with the document: filing, leaving after a review,
+ * reclassifying, going to the next one.
+ * @param {LinkedContext & { archiveAction: (action: 'archive') => void }} ctx
+ */
+function createListActions({
+  tid, docId, state, back, lineState, setBanner, signalDoc, drawMenu, box, words, drawActions, actionError, archiveAction,
+}) {
   // -- what the human does with it
   // -----------------------------------------------------------
 
@@ -119,7 +168,7 @@ export function createDeckActions({
    * The document changes state in the human's list: the page, the breadcrumb and the thread
    * card show it right away.
    */
-  function setHuman(change) {
+  function setHuman(/** @type {HumanLine} */ change) {
     const le = change.state === 'filed' ? new Date().toISOString() : null;
     state.humain = { ...(state.humain || {}), comment: null, filed_at: le, ...change };
     state.humainT = Date.now();
@@ -136,14 +185,14 @@ export function createDeckActions({
    * `file` (the author will learn "read": the page is open), `unfile` (Put back in my
    * list), `new`.
    */
-  async function listAction(action) {
+  async function listAction(/** @type {'file' | 'unfile' | 'new'} */ action) {
     if (state.geste) return;
     state.geste = true;
     try {
       await api('POST', listPath(action), { ids: [docId] });
     } catch (e) {
       state.geste = false;
-      if (!state.demonte) actionError(e);
+      if (!state.demonte) actionError(/** @type {Failure} */ (e));
       return;
     }
     state.geste = false;
@@ -155,77 +204,21 @@ export function createDeckActions({
   }
 
   /**
-   * Unified bottom-bar exits:
-   * - `send`: sends general draft (if any) + pending feedback, wakes agent once, closes deck
-   *   and returns where the human came from (NOT filed: the agent's next round shows in it).
-   * - `validate`: sends general draft (if any) + settled signal, files the deck, and returns.
-   * - `discuss`: sends general draft/feedback if any (NOT filed either), and opens the thread
-   *   with the composer prefilled "À propos de « <title> » : ".
-   * Only `validate` ("I'm done, file it") files the deck (#123).
-   */
-  async function exitPast(action) {
-    if (state.geste) return;
-    state.geste = true;
-    try {
-      const genText = (local.reviewGenInput ? local.reviewGenInput.value : brs.readDocument(docId)).trim();
-      if (genText) {
-        await sendRemark(null, null, genText);
-        brs.keepDocument(docId, '');
-        if (local.reviewGenInput) local.reviewGenInput.value = '';
-      }
-      const apiAction = action === 'discuss' ? 'send' : action;
-      const hasPending = (state.passeChoix || 0) + pendingRemarkCount(state.doc) > 0;
-      if (apiAction !== 'send' || hasPending || action === 'send') {
-        await api('POST', documentFeedbackPath(tid, docId), { action: apiAction });
-      }
-    } catch (e) {
-      state.geste = false;
-      if (!state.demonte) actionError(e);
-      return;
-    }
-    state.geste = false;
-    if (state.demonte) return;
-    const cat = pageCategory(state.doc);
-    if (state.doc) {
-      state.doc = { ...roundAfterGesture(state.doc), state: 'reviewed', reviewed_at: new Date().toISOString() };
-      signalDoc();
-    }
-    state.passeChoix = 0;
-    state.feedbackSent = true;
-
-    if (action === 'discuss') {
-      setHuman({ state: 'open' });
-      const titleText = (state.doc && state.doc.title) ? state.doc.title : `#${docId}`;
-      try { sessionStorage.setItem(`odea.prefill.${tid}`, `À propos de « ${titleText} » : `); } catch (e) {}
-      afterBack(() => navigate(`/threads/${tid}`));
-      return;
-    }
-    if (action === 'send') {
-      // Close the deck and return to where the human came from (NOT filed).
-      back();
-      return;
-    }
-    // `validate`: file and return (or go to next).
-    setHuman({ state: 'filed', comment: cat === 'trancher' ? 'decided' : 'read' });
-    back();
-  }
-
-  /**
    * "It's for me" / "It's a note between agents": the author receives a one-line sign.
    */
-  async function reclassify(audience) {
+  async function reclassify(/** @type {DeckDoc['audience']} */ audience) {
     if (state.geste) return;
     state.geste = true;
     try {
       await api('POST', audiencePath(tid, docId), { audience });
     } catch (e) {
       state.geste = false;
-      if (!state.demonte) actionError(e);
+      if (!state.demonte) actionError(/** @type {Failure} */ (e));
       return;
     }
     state.geste = false;
     if (state.demonte) return;
-    state.doc = { ...state.doc, audience };
+    state.doc = { .../** @type {DeckDoc} */ (state.doc), audience }; // a document is shown: its menu gave the order
     state.menu = false;
     drawMenu();
     recordStateDocument(tid, docId, { audience });
@@ -235,8 +228,9 @@ export function createDeckActions({
   }
 
   /** "For me" (GET /api/v3/ui/documents?view=for_me), for "Next ›". */
+  /** @returns {Promise<ListedDocument[] | null>} */
   function readForMe() {
-    return api('GET', '/api/v3/ui/documents?view=for_me&limit=200').then((r) => (r && r.items) || [], () => null);
+    return api('GET', '/api/v3/ui/documents?view=for_me&limit=200').then((/** @type {Reply<'GET /api/v3/ui/documents'>} */ r) => (r && r.items) || [], () => null);
   }
 
   /**
@@ -267,6 +261,84 @@ export function createDeckActions({
     showArchiveConfirmDialog(box, tp('te.arch_confirm_q', { ce: words().ce }), tp('te.arch_confirm_d'), () => archiveAction('archive'));
   }
 
+  return { setHuman, listAction, reclassify, updateNext, goNext, confirmArchiver };
+}
+
+/**
+ * Leaving the document at the end of a review: send, validate or discuss.
+ * @param {LinkedContext & { setHuman: (change: HumanLine) => void }} ctx
+ */
+function createExitActions({
+  tid, docId, state, back, signalDoc, local, brs, sendRemark, afterBack, actionError, setHuman,
+}) {
+  /**
+   * Unified bottom-bar exits:
+   * - `send`: sends general draft (if any) + pending feedback, wakes agent once, closes deck
+   *   and returns where the human came from (NOT filed: the agent's next round shows in it).
+   * - `validate`: sends general draft (if any) + settled signal, files the deck, and returns.
+   * - `discuss`: sends general draft/feedback if any (NOT filed either), and opens the thread
+   *   with the composer prefilled "À propos de « <title> » : ".
+   * Only `validate` ("I'm done, file it") files the deck (#123).
+   */
+  async function exitPast(/** @type {'send' | 'validate' | 'discuss'} */ action) {
+    if (state.geste) return;
+    state.geste = true;
+    try {
+      const genText = (local.reviewGenInput ? local.reviewGenInput.value : brs.readDocument(docId)).trim();
+      if (genText) {
+        await sendRemark(null, null, genText);
+        brs.keepDocument(docId, '');
+        if (local.reviewGenInput) local.reviewGenInput.value = '';
+      }
+      const apiAction = action === 'discuss' ? 'send' : action;
+      const hasPending = (state.passeChoix || 0) + pendingRemarkCount(roundDoc(state.doc)) > 0;
+      if (apiAction !== 'send' || hasPending || action === 'send') {
+        await api('POST', documentFeedbackPath(tid, docId), { action: apiAction });
+      }
+    } catch (e) {
+      state.geste = false;
+      if (!state.demonte) actionError(/** @type {Failure} */ (e));
+      return;
+    }
+    state.geste = false;
+    if (state.demonte) return;
+    const cat = pageCategory(state.doc);
+    if (state.doc) {
+      // the cast is needed: the pure rule returns a copy of the document it is given, typed
+      // by the only fields it changes
+      state.doc = { .../** @type {DeckDoc} */ (roundAfterGesture(/** @type {import('./decks-round-pure.js').RoundDoc} */ (roundDoc(state.doc)))), state: 'reviewed', reviewed_at: new Date().toISOString() };
+      signalDoc();
+    }
+    state.passeChoix = 0;
+    state.feedbackSent = true;
+
+    if (action === 'discuss') {
+      setHuman({ state: 'open' });
+      const titleText = (state.doc && state.doc.title) ? state.doc.title : `#${docId}`;
+      try { sessionStorage.setItem(`odea.prefill.${tid}`, `À propos de « ${titleText} » : `); } catch (e) {}
+      afterBack(() => navigate(`/threads/${tid}`));
+      return;
+    }
+    if (action === 'send') {
+      // Close the deck and return to where the human came from (NOT filed).
+      back();
+      return;
+    }
+    // `validate`: file and return (or go to next).
+    setHuman({ state: 'filed', comment: cat === 'trancher' ? 'decided' : 'read' });
+    back();
+  }
+
+  return exitPast;
+}
+
+/**
+ * @param {LinkedContext & {
+ *   reclassify: (audience: DeckDoc['audience']) => void, listAction: (action: 'file') => void,
+ *   goNext: () => void,
+ * }} ctx
+ */
+function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, reclassify, listAction, goNext }) {
   /**
    * The action bar. On phones, the main action alone; the others go into the ⋯ menu. Redrawn
    * only if what it shows changes.
@@ -278,15 +350,18 @@ export function createDeckActions({
     const tel = state.mode === 'mobile';
     const f = d && cat === 'trancher' ? doneForm(d, state.blocs) : null;
     const s = state.suivant;
-    const past = pastLabel(state.passeChoix, pendingRemarkCount(d));
-    const aFeedback = (state.passeChoix + pendingRemarkCount(d)) > 0
-      || (state.blocs || []).some((b) => !b.archived && (b.status === 'to_redo' || ((b.remarks || []).some((r) => !r.resolved_at && r.by && r.by.agent_type === IDENTITY_HUMAN))));
+    const past = pastLabel(state.passeChoix, pendingRemarkCount(roundDoc(d)));
+    const aFeedback = (state.passeChoix + pendingRemarkCount(roundDoc(d))) > 0
+      || (state.blocs || []).some((b) => !b.archived && (b.status === 'to_redo' || ((b.remarks || []).some((r) => !r.resolved_at && r.by && /** @type {import('./decks-blocks-pure.js').RemarkAuthor} */ (r.by).agent_type === IDENTITY_HUMAN))));
     const sig = [d ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0, f ? `${f.shape}${f.remaining}` : '',
       s ? `${s.thread_id}:${s.id}` : '', canWrite() ? 1 : 0, past, aFeedback ? 1 : 0].join('|');
     if (sig === local.actionsSig) return;
     local.actionsSig = sig;
-    const out = [];
-    const button = (text, cssClass, help, run, icon) => {
+    const out = /** @type {HTMLElement[]} */ ([]);
+    const button = (
+      /** @type {string} */ text, /** @type {string} */ cssClass, /** @type {string} */ help,
+      /** @type {() => void} */ run, /** @type {string} */ icon = '',
+    ) => {
       const b = h('button', { class: `btn${cssClass ? ` ${cssClass}` : ''}`, type: 'button', title: help },
         icon ? ic(icon) : null, h('span', { text: text }));
       b.addEventListener('click', run);
@@ -312,5 +387,26 @@ export function createDeckActions({
     if (state.menu) drawMenu();
   }
 
+  return { drawActions };
+}
+
+/**
+ * the actions of a document in the deck screen: detach, archive, pin, the human's own list and what they do with it (past version, reclassify, next in the list), and the action bar.
+ * @param {ActionsContext} ctx
+ */
+export function createDeckActions({
+  tid, docId, state, back, read, words, lineState, setBanner, signalDoc, draw, drawMenu, local, brs,
+  sendRemark, afterBack, box, canWrite, pinB, docActions,
+}) {
+  const ctx = {
+    tid, docId, state, back, read, words, lineState, setBanner, signalDoc, draw, drawMenu, local, brs,
+    sendRemark, afterBack, box, canWrite, pinB, docActions,
+  };
+  // the bar is built last: the actions it runs redraw it through this
+  const drawActions = () => bar.drawActions();
+  const { detachAction, actionError, archiveAction, togglePin } = createDocumentActions({ ...ctx, drawActions });
+  const { setHuman, listAction, reclassify, updateNext, goNext, confirmArchiver } = createListActions({ ...ctx, drawActions, actionError, archiveAction });
+  const exitPast = createExitActions({ ...ctx, drawActions, actionError, setHuman });
+  const bar = createActionBar({ ...ctx, drawActions, actionError, reclassify, listAction, goNext });
   return { detachAction, actionError, archiveAction, togglePin, listAction, exitPast, reclassify, updateNext, goNext, confirmArchiver, drawActions };
 }

@@ -10,16 +10,31 @@ import { openDialog } from '../core/dialog.js';
 import { leaveQuestion } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
-/** the Back handling of the deck screen on phones: one history entry while something is open over the card (the remark sheet, the review menu), its removal, and the exits (Back, quit, close the leave question). */
+/** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
+/** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
+/** @typedef {import('./decks-screen-work.js').DeckDrafts} DeckDrafts */
+
+/**
+ * @typedef {{
+ *   state: DeckState, openSheet: (open: boolean) => void, setReviewMore: (open: boolean) => void,
+ *   local: DeckLocal, leaveScreen: () => void, brs: DeckDrafts, docId: number,
+ *   box: HTMLElement, withoutBack: boolean, backB: HTMLElement,
+ * }} NavContext
+ */
+
+/**
+ * the Back handling of the deck screen on phones: one history entry while something is open over the card (the remark sheet, the review menu), its removal, and the exits (Back, quit, close the leave question).
+ * @param {NavContext} ctx
+ */
 export function createDeckNav({
   state, openSheet, setReviewMore, local, leaveScreen, brs, docId, box, withoutBack, backB,
 }) {
   // -- phones: Back closes what is open over the card (the remark sheet, the other exits)
   // before leaving the deck. A history entry at the same address is set at opening; its
   // removal is handled here before the router (capture listening), like the viewer's.
-  let backMark = null; // the mark of our entry, while it is in history
-  let backPending = null; // what follows the removal of our entry, while it is under way
-  const onBackGesture = (ev) => {
+  let backMark = /** @type {string | null} */ (null); // the mark of our entry, while it is in history
+  let backPending = /** @type {(() => void) | null} */ (null); // what follows the removal of our entry, while it is under way
+  const onBackGesture = (/** @type {PopStateEvent} */ ev) => {
     if (backPending) {
       ev.stopImmediatePropagation();
       const then = backPending;
@@ -50,7 +65,7 @@ export function createDeckNav({
   }
   /** Leaves the deck, our history entry removed first (leaving is a step back too). */
   function back() { afterBack(leaveScreen); }
-  function afterBack(then) {
+  function afterBack(/** @type {() => void} */ then) {
     state.feuille = false;
     local.reviewMore = false;
     syncBack();

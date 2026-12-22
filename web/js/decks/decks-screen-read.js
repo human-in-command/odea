@@ -11,11 +11,41 @@ import { originThreadInfo, attachedThreadsList, lineState as listState, archiveB
 import { remarkListPath, documentChoices, blockChoices, accounts, isContent, withPanels, remarkList, onlyNew, filteredView, phoneView } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { isReadOnlyKind, threadBannerState } from './decks-pure.js';
+import { choiceHolder, screenBlock } from './decks-screen-work.js';
 
-/** the document of the deck screen as it is read: what is visible, the blocks and panels, the reading mode, the names, the help line, and the read of the document from the server with its banners. */
-export function createDeckRead({
-  state, backLine, draw, right, sheet, mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine, hostName, lineState, drawRoundTabs, drawActions, drawReviewBar, readOnlyReasonFor, docBanner, local, reopenThread, archiveAction, listAction, detachAction,
-}) {
+/** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
+/** @typedef {import('./decks-screen-work.js').ScreenBlock} ScreenBlock */
+/** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
+/** @typedef {import('./decks-screen-work.js').DeckDoc} DeckDoc */
+/** @typedef {import('./decks-screen-work.js').Failure} Failure */
+/**
+ * @template {keyof import('../../../tests/front/types/api.generated').Routes} R
+ * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
+ */
+/** @typedef {import('./decks-remarks-pure.js').DeckRemark} DeckRemark */
+/** @typedef {import('./decks-choices-pure.js').DeckChoice} DeckChoice */
+
+/**
+ * @typedef {{
+ *   state: DeckState, backLine: HTMLElement, draw: (force?: boolean) => void, right: HTMLElement,
+ *   sheet: HTMLElement, mSom: HTMLElement, help: HTMLElement,
+ *   SHORTCUTS: Record<'trancher' | 'lire', (choices: DeckChoice[], grid: boolean) => string[][]>,
+ *   tid: number, docId: number, onDocument: ((doc: object) => void) | null, visitLine: HTMLElement,
+ *   hostName: HTMLElement, lineState: HTMLElement, drawRoundTabs: () => void,
+ *   drawActions: () => void, drawReviewBar: () => void,
+ *   readOnlyReasonFor: (block?: ScreenBlock | null) => string, docBanner: HTMLElement,
+ *   local: DeckLocal, reopenThread: (button: HTMLButtonElement) => void,
+ *   archiveAction: (action: 'restore') => void, listAction: (action: 'unfile') => void,
+ *   detachAction: (targetThread: number | null) => void,
+ * }} ReadContext
+ */
+
+/**
+ * What is visible of the deck: the view under the filter, and what is new since the feedback.
+ * @param {ReadContext} ctx
+ * @param {() => DeckChoice[]} choice
+ */
+function createView({ state, backLine, draw }, choice) {
   const visible = () => {
     const v = filteredView(aShow(), state.filtre, choice());
     return state.mode === 'mobile' ? phoneView(v) : v;
@@ -25,14 +55,16 @@ export function createDeckRead({
   // the blocks the view and its filters apply to
   const fresh = () => {
     const r = state.doc && state.doc.feedback;
-    return r && r.new.length ? onlyNew(state.blocs, r.new) : [];
+    return r && r.new && r.new.length ? onlyNew(state.blocs, r.new) : [];
   };
   const aShow = () => (state.depuisRetour && accounts(fresh(), choice()).tout ? fresh() : state.blocs);
+  // read only while something is new since the feedback, which the document then carries
+  const feedbackAt = () => /** @type {string} */ (state.doc?.feedback?.at);
   let backSig = '';
   function drawBack() {
     const n = accounts(fresh(), choice()).tout;
     const total = accounts(state.blocs, choice()).tout;
-    const sig = n ? `${n}|${total}|${state.depuisRetour}|${state.doc.feedback.at}` : '';
+    const sig = n ? `${n}|${total}|${state.depuisRetour}|${feedbackAt()}` : '';
     if (sig === backSig) return;
     backSig = sig;
     backLine.hidden = !n;
@@ -41,17 +73,26 @@ export function createDeckRead({
     const b = h('button', { class: 'btn small', type: 'button', dataset: { f: 'depuis' },
       text: alone ? tp('trv.depuis_tout', { n: total }) : tp('trv.depuis_seuls') });
     b.addEventListener('click', () => { showSinceBack(!state.depuisRetour); draw(true); });
-    clear(backLine).append(h('span', { text: tn(alone ? 'trv.depuis_on' : 'trv.depuis_off', n, { quand: when(state.doc.feedback.at) }) }), b);
+    clear(backLine).append(h('span', { text: tn(alone ? 'trv.depuis_on' : 'trv.depuis_off', n, { quand: when(feedbackAt()) }) }), b);
   }
-  function showSinceBack(yes) {
+  function showSinceBack(/** @type {boolean} */ yes) {
     state.depuisRetour = yes;
     state.filtre = 'tout';
     state.fin = false;
     state.sig = '';
   }
-  const block = (id) => state.blocs.find((b) => b.id === id) || null;
+
+  return { visible, ids, aShow, fresh, drawBack };
+}
+
+/**
+ * The blocks and panels, the reading mode, the names and the help line.
+ * @param {ReadContext} ctx
+ */
+function createNames({ state, right, sheet, mSom, help, SHORTCUTS }) {
+  const block = (/** @type {number | null} */ id) => state.blocs.find((b) => b.id === id) || null;
   /** The block that opens the panel of block `id`: its card, its choices, its verdict. */
-  const panelOf = (id) => { const b = block(id); return isContent(b) ? b.panel : id; };
+  const panelOf = (/** @type {number} */ id) => { const b = block(id); return b && isContent(b) ? /** @type {number} */ (b.panel) : id; };
   const isNatureReading = () => isReadOnlyKind(state.doc);
   // Single unified view: no Page / Board / Grid switch on desktop.
   const modeDoc = () => 'planche';
@@ -76,30 +117,41 @@ export function createDeckRead({
   function updateHelp() {
     // those of the panel being read: without choices, nothing to decide from the keyboard
     const b = block(state.courant);
-    const ch = b ? blockChoices(b) : choice();
+    const ch = b ? blockChoices(choiceHolder(b)) : choice();
     const mode = !ch.length ? 'lire' : 'trancher';
     const sig = `${mode}|${grid() ? 1 : 0}|${ch.map((c) => c.key).join(',')}`;
     if (sig === modeHelp) return;
     modeHelp = sig;
-    clear(help).append(...SHORTCUTS[mode](ch, grid()).map(([k, t]) => h('span', { class: k === tp('te.key_space') ? 'tard' : null },
+    clear(help).append(...SHORTCUTS[mode](ch, grid()).map((/** @type {string[]} */ [k, t]) => h('span', { class: k === tp('te.key_space') ? 'tard' : null },
       ...k.split(' ').map((x) => h('kbd', { text: x })), t)));
   }
   /**
    * Show `id` by the person's choice (click, J / K, gesture); a chosen heading gives way.
    */
-  const setCurrent = (id) => { state.courant = id; state.garde = id; state.entete = null; };
+  const setCurrent = (/** @type {number} */ id) => { state.courant = id; state.garde = id; state.entete = null; };
 
+  return { block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, setNames, choice, grid, updateHelp, setCurrent };
+}
+
+/**
+ * The read of the document and of its remarks from the server.
+ * @param {ReadContext} ctx
+ * @param {{ fresh: () => ScreenBlock[], choice: () => DeckChoice[], setNames: () => void, updateHelp: () => void, signalDoc: () => void, setBanner: () => void }} screen
+ */
+function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, drawActions, drawReviewBar, draw }, { fresh, choice, setNames, updateHelp, signalDoc, setBanner }) {
   async function readRemarks() {
-    const items = [];
-    let after = null;
+    const items = /** @type {DeckRemark[]} */ ([]);
+    let after = /** @type {string | null} */ (null);
     for (let i = 0; i < 20; i++) {
       const q = new URLSearchParams({ limit: '200' });
       if (after) q.set('after', after);
+      /** @type {Reply<'GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks'>} */
       const page = await api('GET', `${remarkListPath(tid, docId)}?${q}`);
       if (page) rememberRefs(page.refs, (page.items || []).map((r) => r && r.body).filter(Boolean));
       for (const r of (page && page.items) || []) {
         const v = remarkList(r);
-        if (v) items.push(v);
+        // the cast is needed: the pure rule types a remark loosely; the server always sends its id
+        if (v) items.push(/** @type {DeckRemark} */ (/** @type {unknown} */ (v)));
       }
       if (!page || !page.has_more || !page.next_cursor) break;
       after = page.next_cursor;
@@ -107,10 +159,6 @@ export function createDeckRead({
     return items;
   }
 
-  /** The breadcrumb follows the document and its state in the list. */
-  function signalDoc() {
-    if (onDocument && state.doc) onDocument({ ...state.doc, human_state: state.humain });
-  }
 
 
   async function read() {
@@ -120,9 +168,10 @@ export function createDeckRead({
       if (state.archives) qs.set('archived', 'true');
       if (state.selectedRound !== null) qs.set('round', String(state.selectedRound));
       const qStr = qs.toString();
+      /** @type {Reply<'GET /api/v3/threads/{thread_id}/decks/{document_id}'>} */
       const d = await api('GET', `/api/v3/threads/${tid}/decks/${docId}${qStr ? `?${qStr}` : ''}`);
       if (state.demonte) return;
-      const deckTexts = [];
+      const deckTexts = /** @type {string[]} */ ([]);
       for (const b of (d && d.blocks) || []) {
         if (b && b.content) deckTexts.push(b.content);
         for (const rm of (b && b.remarks) || []) if (rm && rm.body) deckTexts.push(rm.body);
@@ -137,7 +186,7 @@ export function createDeckRead({
       }
       // GET …/decks/{d} does not carry `seen_at`: the visit of this opening gives it.
       state.doc = state.vuLe ? { ...d, seen_at: state.vuLe } : d;
-      state.blocs = withPanels(d.blocks || []);
+      state.blocs = withPanels((d.blocks || []).map(screenBlock));
       // decided only at opening; what arrives afterwards does not change the view
       if (state.depuisRetour === null) {
         state.depuisRetour = accounts(fresh(), choice()).tout > 0;
@@ -155,7 +204,7 @@ export function createDeckRead({
       drawReviewBar();
     } catch (e) {
       if (state.demonte) return;
-      if (!state.doc) { clear(lineState).appendChild(errorBox(e)); lineState.hidden = false; }
+      if (!state.doc) { clear(lineState).appendChild(errorBox(/** @type {Failure} */ (e))); lineState.hidden = false; }
       return;
     }
     try {
@@ -168,30 +217,33 @@ export function createDeckRead({
     draw();
   }
 
-  function readingNote(b = null) {
-    return readOnlyReasonFor(b);
-  }
+  return read;
+}
 
-  /**
-   * The top banner: closed/archived parent thread (with 1-click reopen when closed),
-   * archived document ("Restore"), or filed on the human's side ("Put back in my list").
-   */
-  function setBanner() {
-    clear(docBanner);
-    const d = state.doc;
-    const filed = state.humain && state.humain.state === 'filed';
+/**
+ * The banners at the top of the document.
+ * @param {ReadContext} ctx
+ */
+function createBanners({ state, docBanner, local, reopenThread, archiveAction, listAction, detachAction }) {
+  function threadBanner() {
     const tb = threadBannerState(local.threadState ? { state: local.threadState } : null);
-    const banners = [];
+    const banners = /** @type {HTMLElement[]} */ ([]);
     if (tb) {
       const reopenBtn = tb.canReopen
         ? h('button', { class: 'btn small primary trv-reopen-btn', type: 'button', text: tb.reopenLabel })
         : null;
-      if (reopenBtn) reopenBtn.addEventListener('click', () => reopenThread(reopenBtn));
+      if (reopenBtn) reopenBtn.addEventListener('click', () => reopenThread(/** @type {HTMLButtonElement} */ (reopenBtn)));
       banners.push(h('div', { class: `doc-archive doc-thread-ro doc-thread-${tb.state}`, role: 'status' },
         h('span', { text: tb.text }),
         reopenBtn ? h('span', { class: 'doc-archive-sep', 'aria-hidden': 'true', text: '—' }) : null,
         reopenBtn));
     }
+    return banners;
+  }
+
+  function filedBanner(/** @type {DeckDoc | null} */ d) {
+    const filed = state.humain && state.humain.state === 'filed';
+    const banners = /** @type {HTMLElement[]} */ ([]);
     if (d && (d.archived_at || filed)) {
       const b = d.archived_at ? h('button', { class: 'btn small', type: 'button', text: tp('de.restore') })
         : h('button', { class: 'btn small', type: 'button', text: tp('dt.put_back'),
@@ -199,10 +251,16 @@ export function createDeckRead({
       b.addEventListener('click', () => (d.archived_at ? archiveAction('restore') : listAction('unfile')));
       banners.push(h('div', { class: `doc-archive${d.archived_at ? '' : ' doc-filed'}`, role: 'status' },
         h('span', { text: d.archived_at ? archiveBannerLabel(d.archived_by, when(d.archived_at))
-          : filedBannerLabel(state.humain, state.humain.filed_at ? when(state.humain.filed_at) : '') }),
+          : filedBannerLabel(state.humain, state.humain && state.humain.filed_at ? when(state.humain.filed_at) : '') }),
         h('span', { class: 'doc-archive-sep', 'aria-hidden': 'true', text: '—' }),
         b));
     }
+    return banners;
+  }
+
+  /** The thread the document comes from, or those it is shared in. */
+  function threadsBanner(/** @type {DeckDoc | null} */ d) {
+    const banners = /** @type {HTMLElement[]} */ ([]);
     const origin = originThreadInfo(d);
     if (origin) {
       const originLink = h('a', { href: origin.href, text: origin.label });
@@ -216,7 +274,7 @@ export function createDeckRead({
     } else if (d) {
       const shared = attachedThreadsList(d);
       if (shared.length) {
-        const items = [];
+        const items = /** @type {HTMLElement[]} */ ([]);
         for (const link of shared) {
           const subj = link.thread_subject ? ` ${link.thread_subject}` : '';
           const ro = link.access_mode === 'read' ? ` (${tp('docs.attached_readonly')})` : '';
@@ -238,11 +296,52 @@ export function createDeckRead({
           ...items));
       }
     }
+    return banners;
+  }
+
+  /**
+   * The top banner: closed/archived parent thread (with 1-click reopen when closed),
+   * archived document ("Restore"), or filed on the human's side ("Put back in my list").
+   */
+  function setBanner() {
+    clear(docBanner);
+    const d = state.doc;
+    const banners = [...threadBanner(), ...filedBanner(d), ...threadsBanner(d)];
     docBanner.hidden = !banners.length;
     if (banners.length) docBanner.append(...banners);
   }
 
-  /** Detach this document from the current thread (or revoke another attached thread from origin). */
+  return setBanner;
+}
 
+/**
+ * the document of the deck screen as it is read: what is visible, the blocks and panels, the reading mode, the names, the help line, and the read of the document from the server with its banners.
+ * @param {ReadContext} ctx
+ */
+export function createDeckRead({
+  state, backLine, draw, right, sheet, mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine, hostName,
+  lineState, drawRoundTabs, drawActions, drawReviewBar, readOnlyReasonFor, docBanner, local, reopenThread,
+  archiveAction, listAction, detachAction,
+}) {
+  const ctx = {
+    state, backLine, draw, right, sheet, mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine, hostName,
+    lineState, drawRoundTabs, drawActions, drawReviewBar, readOnlyReasonFor, docBanner, local, reopenThread,
+    archiveAction, listAction, detachAction,
+  };
+  const names = createNames(ctx);
+  const { choice } = names;
+  const { visible, ids, aShow, fresh, drawBack } = createView(ctx, choice);
+  /** The breadcrumb follows the document and its state in the list. */
+  function signalDoc() {
+    if (onDocument && state.doc) onDocument({ ...state.doc, human_state: state.humain });
+  }
+  const setBanner = createBanners(ctx);
+  const read = createReader(ctx, { ...names, fresh, signalDoc, setBanner });
+
+  function readingNote(/** @type {ScreenBlock | null} */ b = null) {
+    return readOnlyReasonFor(b);
+  }
+
+  const { block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, grid, updateHelp, setCurrent } = names;
   return { visible, ids, aShow, drawBack, block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, choice, grid, updateHelp, setCurrent, signalDoc, read, readingNote, setBanner };
 }

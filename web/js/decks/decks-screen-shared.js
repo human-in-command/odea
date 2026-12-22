@@ -30,50 +30,7 @@ import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle 
  *   created_at?: string | null, resolved_at?: string | null }} ScreenRemark `author`: an identity `authorName` reads
  */
 
-/**
- * The state of the screen (`createWorkState`), as far as these modules read and write it.
- * @typedef {object} DeckState
- * @property {DeckDoc | null} doc
- * @property {DeckBlock[]} blocs
- * @property {string} filtre
- * @property {boolean} archives
- * @property {number | null} courant
- * @property {number | null} garde
- * @property {Set<number>} plusTard
- * @property {Map<number, string>} notes
- * @property {Set<number>} envoi
- * @property {string} sig
- * @property {string} mode
- * @property {number | null} entete
- * @property {boolean} demonte
- * @property {boolean} feuille
- * @property {boolean} menu
- * @property {string} sigRem
- * @property {string} sigCompo
- * @property {number} nListe
- * @property {boolean} fin
- * @property {FocusWanted | null} focus
- * @property {number | null} cible
- * @property {ScreenRemark[]} remarques
- * @property {unknown} remErreur
- * @property {boolean | null} depuisRetour
- * @property {Set<number>} remOuvertes
- * @property {string | null} vue
- * @property {PassageSelection | null} selection
- * @property {string} feuilleVue
- * @property {PassageSelection | null} passageCarte
- * @property {{ state?: string } | null} humain
- * @property {{ title: string } | null} suivant
- * @property {string | null} modeForce
- * @property {string} imgSize
- * @property {boolean} masquerDiff
- * @property {number} passeChoix
- * @property {Set<number>} saisieCarte
- * @property {number | null} modalBloc
- * @property {number | null} selectedRound
- * @property {number} latestRound
- * @property {any[]} allRounds the rounds as `deckRoundTabs` reads them
- */
+/** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
 
 /**
  * The element to focus after a rendering: its `data-f` key, the one to fall back on, and the
@@ -88,9 +45,7 @@ import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle 
  * @typedef {(...args: any[]) => any} Forwarded
  */
 
-/** The mutable locals the factories of the screen share.
- * @typedef {{ threadState: string | null, reviewGenInput: HTMLInputElement | null, reviewMore: boolean, actionsSig: string }} DeckLocal
- */
+/** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
 
 /**
  * Everything the factories of the screen receive from one another; each module picks what it
@@ -98,7 +53,7 @@ import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle 
  * @typedef {object} DeckDeps
  * @property {DeckState} state
  * @property {DeckLocal} local
- * @property {string} tid
+ * @property {number} tid
  * @property {number} docId
  * @property {{ state?: string, subject?: string } | null | undefined} thread
  * @property {((thread: object) => void) | null | undefined} onThread
@@ -138,8 +93,8 @@ import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle 
  * @property {HTMLElement} toggle
  * @property {ReturnType<typeof import('../core/menu.js').bindMenu>} menuCtrl
  * @property {() => DeckBlock[]} aShow
- * @property {(e: unknown) => void} actionError
- * @property {(action: string) => void} archiveAction
+ * @property {(e: import('./decks-screen-work.js').Failure) => void} actionError
+ * @property {(action: 'archive' | 'restore') => void} archiveAction
  * @property {(v: DeckView) => HTMLElement | null} banner
  * @property {(v: DeckView) => HTMLElement | null} draftBanner
  * @property {(id: number) => DeckBlock | null} block
@@ -169,7 +124,7 @@ import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle 
  * @property {(v: DeckView) => void} drawMobile
  * @property {() => void} drawRemarks
  * @property {() => void} drawReviewBar
- * @property {(action: string) => unknown} exitPast
+ * @property {(action: 'validate' | 'send' | 'discuss') => unknown} exitPast
  * @property {() => void} focusInput
  * @property {() => void} goNext
  * @property {() => boolean} grid
@@ -177,7 +132,7 @@ import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle 
  * @property {() => boolean} isNatureReading
  * @property {() => boolean} isPastRound
  * @property {() => boolean} laidOut
- * @property {(action: string) => unknown} listAction
+ * @property {(action: 'file' | 'unfile' | 'new') => unknown} listAction
  * @property {() => string} modeDoc
  * @property {(id: number) => void} moveDialog
  * @property {(b: DeckBlock) => Node | null} note

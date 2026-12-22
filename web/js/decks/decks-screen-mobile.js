@@ -14,8 +14,39 @@ import {
   onBlockLabel, choiceShortcut, blockCommentButtonState, verdictButtonTitle,
 } from './decks-pure.js';
 import { STATUS_ICON, MOBILE_BUTTONS, byDefault, ic, shortName } from './decks-screen-shared.js';
+import { choiceHolder } from './decks-screen-work.js';
 
-/** @param {{ sheet: HTMLElement, stack: HTMLElement, state: any, syncBack: () => void, drawRemarks: () => void, focusInput: () => void }} ctx */
+/** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
+/** @typedef {import('./decks-screen-work.js').ScreenBlock} ScreenBlock */
+/** @typedef {import('./decks-screen-work.js').DeckWords} DeckWords */
+/** @typedef {import('./decks-screen-work.js').DeckDrafts} DeckDrafts */
+/** @typedef {import('./decks-blocks-pure.js').DeckView} DeckView */
+/** @typedef {import('./decks-blocks-pure.js').DeckSection} DeckSection */
+/** @typedef {import('./decks-choices-pure.js').DeckChoice} DeckChoice */
+
+/**
+ * What the phone screen draws with.
+ * @typedef {{
+ *   state: DeckState, center: HTMLElement, stack: HTMLElement, sheet: HTMLElement,
+ *   selBar: HTMLElement, mProg: HTMLElement, mSom: HTMLElement, mSec: HTMLElement,
+ *   filterM: HTMLElement, actionsM: HTMLElement, mToggle: HTMLElement, brs: DeckDrafts,
+ *   block: (id: number | null) => ScreenBlock | null, panelOf: (id: number) => number,
+ *   choice: () => DeckChoice[], words: () => DeckWords, canWrite: () => boolean,
+ *   grid: () => boolean, openView: (view: string) => void, drawMobileGrid: (view: DeckView) => void,
+ *   banner: (view: DeckView) => Node | null, draftBanner: (view: DeckView) => Node | null,
+ *   readOnlyReasonFor: (block?: ScreenBlock | null) => string,
+ *   chooseHeader: (id: number) => void, blockActions: (block: ScreenBlock) => Node | null,
+ *   sectionAttachment: (head: ScreenBlock) => Node | null, card: (block: ScreenBlock) => HTMLElement,
+ *   decide: (id: number, clicked: string, advance: boolean) => void, doLater: () => void,
+ *   readingNote: (block?: ScreenBlock | null) => string,
+ *   decidable: (block: ScreenBlock | null) => boolean, turnCard: (direction: number) => void,
+ *   aShow: () => ScreenBlock[], ids: () => number[], visible: () => DeckView,
+ *   choose: (id: number, scroll: boolean) => void, draw: (force?: boolean) => void,
+ *   drawRemarks: () => void, focusInput: () => void, syncBack: () => void,
+ * }} MobileContext
+ */
+
+/** @param {{ sheet: HTMLElement, stack: HTMLElement, state: DeckState, syncBack: () => void, drawRemarks: () => void, focusInput: () => void }} ctx */
 function createMobileSheetController({ sheet, stack, state, syncBack, drawRemarks, focusInput }) {
   function applyClosed() {
     state.feuille = false;
@@ -34,9 +65,9 @@ function createMobileSheetController({ sheet, stack, state, syncBack, drawRemark
     closeOnOutsideClick: false,
     bindTriggerClick: false,
     initialFocus: null,
-    onClose: ({ reason }) => { if (reason === 'escape' && state.feuille) applyClosed(); },
+    onClose: (/** @type {{ reason: string }} */ { reason }) => { if (reason === 'escape' && state.feuille) applyClosed(); },
   });
-  function openSheet(open) {
+  function openSheet(/** @type {boolean} */ open) {
     if (!open) {
       if (ctrl.isOpen()) ctrl.close({ restoreFocus: false });
       applyClosed();
@@ -53,22 +84,20 @@ function createMobileSheetController({ sheet, stack, state, syncBack, drawRemark
   return { openSheet, destroySheet: () => ctrl.destroy() };
 }
 
-export function createDeckMobile({
-  state, center, stack, sheet, selBar, mProg, mSom, mSec, filterM, actionsM, mToggle,
-  brs, block, panelOf, choice, words, canWrite, grid, openView,
-  drawMobileGrid, banner, draftBanner, readOnlyReasonFor, chooseHeader, blockActions,
-  sectionAttachment, card, decide, doLater, readingNote, decidable, turnCard,
-  aShow, ids, visible, choose, draw, drawRemarks, focusInput, syncBack,
-}) {
-  // On phones, the card buttons are at the bottom of the screen: the card keeps the rest.
-  function withdrawDecision(c) { const d = c.querySelector(':scope > .trv-dec'); if (d) d.remove(); }
+// On phones, the card buttons are at the bottom of the screen: the card keeps the rest.
+function withdrawDecision(/** @type {Element} */ c) { const d = c.querySelector(':scope > .trv-dec'); if (d) d.remove(); }
 
-  /** The phone: the contents chips, the page, the discussion behind a button. */
-  // -- the finger (phones): the card follows the finger, then turns or comes back
-  let departure = null;
+/** What the page draws with: the screen, and the sheet it opens. @typedef {MobileContext & { openSheet: (open: boolean) => void }} PageContext */
+
+/**
+ * The finger: the card follows it, then turns or comes back.
+ * @param {MobileContext} ctx
+ */
+function followFinger({ stack, state, grid, turnCard }) {
+  let departure = /** @type {{ x: number, y: number, id: number, bouge: boolean } | null} */ (null);
   // a table or a code block wider than the card keeps the finger to scroll sideways
-  const wide = (el) => {
-    for (let x = el; x && x !== stack; x = x.parentElement) {
+  const wide = (/** @type {Element} */ el) => {
+    for (let x = /** @type {Element | null} */ (el); x && x !== stack; x = x.parentElement) {
       if (x.scrollWidth > x.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(x).overflowX)) return true;
     }
     return false;
@@ -77,26 +106,27 @@ export function createDeckMobile({
     if (grid() || ev.pointerType === 'mouse' || state.mode !== 'mobile') return;
     // the image (viewer button) lets the gesture go: a simple tap enlarges it, a swipe
     // turns
-    const blocked = ev.target.closest && ev.target.closest('button, a, textarea, input');
-    if ((blocked && !blocked.classList.contains('attachment-frame')) || wide(ev.target)) { departure = null; return; }
+    const target = /** @type {Element} */ (ev.target);
+    const blocked = target.closest && target.closest('button, a, textarea, input');
+    if ((blocked && !blocked.classList.contains('attachment-frame')) || wide(target)) { departure = null; return; }
     departure = { x: ev.clientX, y: ev.clientY, id: ev.pointerId, bouge: false };
   });
   stack.addEventListener('pointermove', (ev) => {
     if (!departure || departure.id !== ev.pointerId) return;
-    const c = stack.querySelector('.trv-card');
+    const c = /** @type {HTMLElement | null} */ (stack.querySelector('.trv-card'));
     const dx = ev.clientX - departure.x;
     if (!isTouch(dx, ev.clientY - departure.y)) departure.bouge = true;
     if (c && Math.abs(dx) > 12) c.style.setProperty('transform', `translateX(${dx}px)`);
   });
-  const fingerEnd = (ev) => {
+  const fingerEnd = (/** @type {PointerEvent} */ ev) => {
     if (!departure || departure.id !== ev.pointerId) return;
     const g = ev.type === 'pointercancel' ? null : swiped(ev.clientX - departure.x, ev.clientY - departure.y);
     const moves = departure.bouge || !isTouch(ev.clientX - departure.x, ev.clientY - departure.y);
     departure = null;
-    const c = stack.querySelector('.trv-card');
+    const c = /** @type {HTMLElement | null} */ (stack.querySelector('.trv-card'));
     if (c) c.style.removeProperty('transform');
     if (moves) { // a swipe, even too short to turn, does not open the viewer
-      const swallowed = (e) => { e.stopPropagation(); e.preventDefault(); };
+      const swallowed = (/** @type {Event} */ e) => { e.stopPropagation(); e.preventDefault(); };
       stack.addEventListener('click', swallowed, { capture: true, once: true });
       setTimeout(() => stack.removeEventListener('click', swallowed, { capture: true }), 400);
     }
@@ -104,30 +134,15 @@ export function createDeckMobile({
   };
   stack.addEventListener('pointerup', fingerEnd);
   stack.addEventListener('pointercancel', fingerEnd);
+}
 
-  function drawMobile(v) {
-    if (grid()) { drawMobileGrid(v); return; }
-    mSom.hidden = true;
-    const list = v.cards.map((b) => b.id);
-    const b = block(state.courant);
-    const ch = blockChoices(b);
-    const bi = summary(state.blocs, choice());
-    const later = stackBottom(state.blocs, state.plusTard, choice()).later.length; // set aside and still to see
-    const toDecide = bi.total > 0;
-    clear(mProg);
-    mProg.hidden = false;
-    mProg.append(
-      h('span', { text: b ? tp('te.block_pos', { pos: positionLabel(list, b.id) }) : tn('docs.blocks', list.length) }),
-      ...(toDecide ? [h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', bi.decided, { total: bi.total }) },
-        bi.parts.map((p) => h('i', { class: p.cssClass, style: `width:${p.pct}%` }))),
-      h('span', { text: later ? tp('te.n_later', { n: later }) : tp('te.bilan_decided', { b: summaryLabel(bi) }) })] : []), mToggle);
-    const ban = banner(v);
-    const banBr = draftBanner(v);
-    clear(filterM);
-    // empty: the banners take the card's place
-    const filterTop = v.cards.length ? [ban, banBr].filter(Boolean) : [];
-    filterM.hidden = !filterTop.length;
-    filterM.append(...filterTop);
+/**
+ * The title of the section the shown card belongs to, with its remarks and its attachment.
+ * @param {MobileContext} ctx
+ * @param {DeckView} v
+ * @param {ScreenBlock | null} b
+ */
+function drawSectionTitle({ state, mSec, brs, readOnlyReasonFor, blockActions, chooseHeader, sectionAttachment }, v, b) {
     const s = b && v.sections.find((x) => x.blocks.includes(b));
     clear(mSec);
     mSec.hidden = !(s && s.head);
@@ -153,38 +168,49 @@ export function createDeckMobile({
         remainder ? h('div', { class: 'msg-body trv-md' }, renderText(remainder)) : null,
         sectionAttachment(s.head)].filter(Boolean));
     }
-    // the same card redrawn keeps the place where it was being read; another starts at its
-    // top
-    const pScroll = stack.scrollTop;
-    const sameCard = !!b && !state.fin && stack.dataset.bloc === String(b.id);
-    stack.dataset.bloc = b && !state.fin ? String(b.id) : '';
-    clear(stack);
-    if (state.fin) { drawEnd(); return; }
-    if (!b) {
-      if (state.blocs.length && ban) stack.append(...[ban, banBr].filter(Boolean));
-      else stack.appendChild(h('p', { class: 'faint trv-empty', text: state.blocs.length
-        ? tp('te.no_block_show') : tp('te.no_blocks_yet', { ce: words().Ce }) }));
-      clear(actionsM);
-      return;
-    }
-    const c = card(b);
-    c.classList.add('trv-one');
-    withdrawDecision(c);
-    stack.appendChild(c);
-    stack.scrollTop = sameCard ? pScroll : 0;
-    setTimeout(() => { delete stack.dataset.sens; }, 250);
+}
+
+/**
+ * The choices set by the agent, written out.
+ * @param {MobileContext} ctx
+ * @param {{ b: ScreenBlock, ch: DeckChoice[], frozen: boolean, roReason: string }} shown
+ */
+function writtenChoices({ decide }, { b, ch, frozen, roReason }) {
+    const mChoice = h('div', { class: `trv-choice-m${ch.length > 4 ? ' n3' : ''}`, role: 'group', 'aria-label': tp('te.decide_aria') },
+      ch.map((c, i) => {
+        const on = b.status === c.key;
+        const x = h('button', { class: `trv-choice-b st-${statusClass(c.key)}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
+          disabled: frozen, title: verdictButtonTitle({ choiceLabel: c.label, isActive: on, readOnlyReason: roReason }), dataset: { f: `o-st-${c.key}` } },
+        h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: choiceShortcut(c, i, ch) }), h('span', { text: c.label }));
+        x.addEventListener('click', () => decide(b.id, c.key, true));
+        return x;
+      }));
+  return mChoice;
+}
+
+/**
+ * The buttons of the shown card, at the bottom of the screen.
+ * @param {PageContext} ctx
+ * @param {ScreenBlock} b
+ * @param {DeckChoice[]} ch
+ */
+function drawCardButtons(ctx, b, ch) {
+  const { state, actionsM, brs, canWrite, readOnlyReasonFor, readingNote, decidable, turnCard, decide, doLater, openSheet } = ctx;
     const n = (b.remarks || []).length;
     const roReason = readOnlyReasonFor(b);
     const rqState = blockCommentButtonState({ readOnlyReason: roReason, remarkCount: n });
     const frozen = !!roReason || state.envoi.has(b.id);
-    const circle = (cls, iconEl, label, what, extra = {}) => {
+    const circle = (
+      /** @type {string} */ cls, /** @type {Node} */ iconEl, /** @type {string} */ label,
+      /** @type {() => void} */ what, extra = {},
+    ) => {
       const x = h('button', { class: `trv-circle ${cls}`, type: 'button', dataset: { f: `o-${cls.split(' ')[0]}` }, ...extra },
         h('span', { class: 'trv-circle-c' }, iconEl), h('span', { class: 'trv-circle-l', text: label }));
       x.addEventListener('click', what);
       return x;
     };
-    const label = (st) => statusLabel(st, ch);
-    const status = (st) => {
+    const label = (/** @type {string} */ st) => statusLabel(st, ch);
+    const status = (/** @type {keyof typeof STATUS_ICON} */ st) => {
       const on = b.status === st;
       return circle(`st-${st}${on ? ' on' : ''}`, ic(STATUS_ICON[st]), label(st), () => decide(b.id, st, true),
         { 'aria-pressed': String(on), disabled: frozen,
@@ -217,18 +243,20 @@ export function createDeckMobile({
     }
     // the choices set by the agent, written out (40 characters at most), above "Later" and
     // the remark
-    const mChoice = h('div', { class: `trv-choice-m${ch.length > 4 ? ' n3' : ''}`, role: 'group', 'aria-label': tp('te.decide_aria') },
-      ch.map((c, i) => {
-        const on = b.status === c.key;
-        const x = h('button', { class: `trv-choice-b st-${statusClass(c.key)}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
-          disabled: frozen, title: verdictButtonTitle({ choiceLabel: c.label, isActive: on, readOnlyReason: roReason }), dataset: { f: `o-st-${c.key}` } },
-        h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: choiceShortcut(c, i, ch) }), h('span', { text: c.label }));
-        x.addEventListener('click', () => decide(b.id, c.key, true));
-        return x;
-      }));
+    const mChoice = writtenChoices(ctx, { b, ch, frozen, roReason });
     // "Later" and the remark shrink to one low row, leaving the screen to the card
     clear(actionsM).append(...[mChoice, h('div', { class: 'trv-circles deux low' }, bLater, rqB), note].filter(Boolean));
-  }
+}
+
+/**
+ * The end of the pile and the phone page of one card.
+ * @param {PageContext} ctx
+ */
+function createPage(ctx) {
+  const {
+    state, stack, mProg, mSom, mSec, filterM, actionsM, mToggle, block, choice, words, grid,
+    drawMobileGrid, banner, draftBanner, card, aShow, ids, choose, draw,
+  } = ctx;
 
   /**
    * The end of the pile: "Everything is decided.", or what remains, and the blocks put later
@@ -237,7 +265,7 @@ export function createDeckMobile({
   function drawEnd() {
     const f = stackBottom(aShow(), state.plusTard, choice());
     mSec.hidden = true;
-    const review = (id) => { state.fin = false; state.filtre = 'tout'; choose(id, false); };
+    const review = (/** @type {number} */ id) => { state.fin = false; state.filtre = 'tout'; choose(id, false); };
     const takeBack = h('button', { class: 'btn trv-end-b', type: 'button', text: tp('te.review_start'), dataset: { f: 'fin' } });
     takeBack.addEventListener('click', () => { state.fin = false; const l = ids(); if (l.length) review(l[0]); else draw(true); });
     stack.appendChild(h('div', { class: 'trv-end' },
@@ -255,10 +283,61 @@ export function createDeckMobile({
     clear(actionsM);
   }
 
-  const { openSheet, destroySheet } = createMobileSheetController({
-    sheet, stack, state, syncBack, drawRemarks, focusInput,
-  });
+  function drawMobile(/** @type {DeckView} */ v) {
+    if (grid()) { drawMobileGrid(v); return; }
+    mSom.hidden = true;
+    const list = v.cards.map((b) => b.id);
+    const b = block(state.courant);
+    const ch = blockChoices(choiceHolder(b));
+    const bi = summary(state.blocs, choice());
+    const later = stackBottom(state.blocs, state.plusTard, choice()).later.length; // set aside and still to see
+    const toDecide = bi.total > 0;
+    clear(mProg);
+    mProg.hidden = false;
+    mProg.append(
+      h('span', { text: b ? tp('te.block_pos', { pos: positionLabel(list, b.id) }) : tn('docs.blocks', list.length) }),
+      ...(toDecide ? [h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', bi.decided, { total: bi.total }) },
+        bi.parts.map((p) => h('i', { class: p.cssClass, style: `width:${p.pct}%` }))),
+      h('span', { text: later ? tp('te.n_later', { n: later }) : tp('te.bilan_decided', { b: summaryLabel(bi) }) })] : []), mToggle);
+    const ban = banner(v);
+    const banBr = draftBanner(v);
+    clear(filterM);
+    // empty: the banners take the card's place
+    const filterTop = v.cards.length ? [ban, banBr].filter(Boolean) : [];
+    filterM.hidden = !filterTop.length;
+    filterM.append(.../** @type {Node[]} */ (filterTop));
+    drawSectionTitle(ctx, v, b);
+    // the same card redrawn keeps the place where it was being read; another starts at its
+    // top
+    const pScroll = stack.scrollTop;
+    const sameCard = !!b && !state.fin && stack.dataset.bloc === String(b.id);
+    stack.dataset.bloc = b && !state.fin ? String(b.id) : '';
+    clear(stack);
+    if (state.fin) { drawEnd(); return; }
+    if (!b) {
+      if (state.blocs.length && ban) stack.append(.../** @type {Node[]} */ ([ban, banBr].filter(Boolean)));
+      else stack.appendChild(h('p', { class: 'faint trv-empty', text: state.blocs.length
+        ? tp('te.no_block_show') : tp('te.no_blocks_yet', { ce: words().Ce }) }));
+      clear(actionsM);
+      return;
+    }
+    const c = card(b);
+    c.classList.add('trv-one');
+    withdrawDecision(c);
+    stack.appendChild(c);
+    stack.scrollTop = sameCard ? pScroll : 0;
+    setTimeout(() => { delete stack.dataset.sens; }, 250);
+    drawCardButtons(ctx, b, ch);
+  }
 
+  return drawMobile;
+}
+
+/**
+ * The chip of the remark input, the link to a block, and showing it.
+ * @param {MobileContext} ctx
+ */
+function createBlockTargets({ state, center, block, panelOf, words, choose, draw, drawRemarks, focusInput, ids, visible }) {
   function withdrawChip() {
     state.cible = null;
     state.sigCompo = '';
@@ -267,7 +346,7 @@ export function createDeckMobile({
   }
 
   /** The "on block #N ✕" chip: removing it brings the input back to the document. */
-  function blockChip(b) {
+  function blockChip(/** @type {ScreenBlock} */ b) {
     const x = h('button', { class: 'trv-chip', type: 'button',
       'aria-label': tp('te.chip_remove_aria', { id: b.id }),
       title: tp('te.chip_remove_tip', { le: words().le }) },
@@ -278,7 +357,7 @@ export function createDeckMobile({
   }
 
   /** Scroll to the block and highlight it. The input does not change. */
-  function showBlock(id) {
+  function showBlock(/** @type {number} */ id) {
     const b = block(id);
     if (!b) return;
     state.fin = false;
@@ -294,12 +373,22 @@ export function createDeckMobile({
     } else choose(id, true);
   }
 
-  function blockLink(id) {
+  function blockLink(/** @type {number} */ id) {
     const b = block(id);
     const btn = h('button', { class: 'trv-on', type: 'button', text: onBlockLabel(id, b ? shortName(b) : '') });
     btn.addEventListener('click', () => showBlock(id));
     return btn;
   }
 
+  return { blockChip, showBlock, blockLink };
+}
+
+/** @param {MobileContext} ctx */
+export function createDeckMobile(ctx) {
+  followFinger(ctx);
+  const { openSheet, destroySheet } = createMobileSheetController(ctx);
+  // the page is drawn with the sheet it opens
+  const drawMobile = createPage({ ...ctx, openSheet });
+  const { blockChip, showBlock, blockLink } = createBlockTargets(ctx);
   return { drawMobile, openSheet, destroySheet, blockChip, showBlock, blockLink };
 }
