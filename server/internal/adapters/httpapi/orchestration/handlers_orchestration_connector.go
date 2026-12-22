@@ -241,7 +241,7 @@ func (h *Handler) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.
 			idleSessionIDs[it.SessionID] = true
 		}
 	}
-	h.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, domain.LiveSessionMetrics{})
+	h.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, domain.LiveSessionMetrics{Sessions: []domain.LiveSessionValue{}})
 	httpx.WriteJSON(w, http.StatusOK, apiv3.SessionsMetricsResponse{Sessions: sessionMetricAckEntries(acks)})
 }
 
@@ -367,6 +367,6 @@ func (h *Handler) handleConnectorActivity(w http.ResponseWriter, r *http.Request
 			idleSessionIDs[it.SessionID] = true
 		}
 	}
-	h.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, domain.LiveSessionActivity{})
+	h.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, domain.LiveSessionActivity{Sessions: []domain.LiveSessionValue{}})
 	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorActivityResponse{Sessions: activityAckEntries(acks)})
 }

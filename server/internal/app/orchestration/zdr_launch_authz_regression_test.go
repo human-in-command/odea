@@ -53,6 +53,10 @@ type lot1aOrchRepo struct {
 
 var _ orchestrationports.AuthzRepository = (*lot1aOrchRepo)(nil)
 
+func (r *lot1aOrchRepo) ListSessionMeasures(context.Context, []int64) ([]domain.SessionMeasure, error) {
+	return nil, nil
+}
+
 func (r *lot1aOrchRepo) ListInstallationsByMachine(_ context.Context, _ int64) ([]domain.Installation, error) {
 	return r.installations, nil
 }

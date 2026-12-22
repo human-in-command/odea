@@ -425,6 +425,33 @@ export function ptHandoff(list) {
 }
 
 /**
+ * Redraws in place the gauges and percentages a pushed value changed: the context alerts
+ * (rows and header pills) and the compaction cards.
+ * @param {{context_sessions?: import('../core/session-values-pure.js').HeldSession[], compactions?: import('../core/session-values-pure.js').HeldSession[]}} data
+ */
+export function updateForYouGauges(data) {
+  /** @type {HTMLElement[]} */
+  const pills = ptState.annexesThen;
+  const roots = [document, ...pills.filter((pill) => !pill.isConnected)];
+  const found = (/** @type {string} */ selector) => roots.flatMap((root) => [
+    ...root.querySelectorAll(selector),
+    ...(root instanceof HTMLElement && root.matches(selector) ? [root] : [])]);
+  for (const x of data.context_sessions || []) {
+    const metrics = x.metrics;
+    if (!metrics) continue;
+    for (const el of found(`.pt-alert-ctx[data-sid="${x.session_id}"] .gauge`)) el.replaceWith(gauge(metrics));
+    for (const el of found(`.pt-pill[data-sid="${x.session_id}"] .pt-pill-m`)) {
+      el.textContent = tp('pt.ctx_pill', { pct: metrics.percent });
+    }
+  }
+  for (const a of data.compactions || []) {
+    const metrics = a.metrics;
+    if (!metrics || metrics.context_used == null) continue;
+    for (const el of found(`.pt-compact[data-aid="${a.id}"] .gauge`)) el.replaceWith(gauge(metrics));
+  }
+}
+
+/**
  * Decision: one line per session beyond the threshold, with the link to Sessions, where the
  * Context column lives. "Ask to compact" has left the interface (handoff replaces it, "Hand
  * off…" in the session's ⋯ menu).

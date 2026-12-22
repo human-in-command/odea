@@ -5905,6 +5905,7 @@ export interface DomainLiveEvents {
   'permission.requested': DomainLivePermissionRequested;
   'permission.decided': DomainLivePermissionDecided;
   'permission.closed': DomainLivePermissionClosed;
+  'permission.wait_changed': DomainLivePermissionWaitChanged;
   'reconnect.requested': DomainLiveReconnectRequested;
   'reconnect.updated': DomainLiveReconnectUpdated;
   'reconnect.code': DomainLiveReconnectCode;
@@ -6057,6 +6058,11 @@ export interface DomainLivePermissionRequested {
   session_id: number;
 }
 
+/** Go: odea/server/internal/domain.LivePermissionWaitChanged */
+export interface DomainLivePermissionWaitChanged {
+  session_id: number;
+}
+
 /** Go: odea/server/internal/domain.LiveReactionChanged */
 export interface DomainLiveReactionChanged {
   emoji: string;
@@ -6160,6 +6166,7 @@ export interface DomainLiveSecretEntrusted {
 /** Go: odea/server/internal/domain.LiveSessionActivity */
 export interface DomainLiveSessionActivity {
   machine_id?: number;
+  sessions?: DomainLiveSessionValue[];
 }
 
 /** Go: odea/server/internal/domain.LiveSessionEndWarned */
@@ -6186,12 +6193,20 @@ export interface DomainLiveSessionJoined {
 /** Go: odea/server/internal/domain.LiveSessionMetrics */
 export interface DomainLiveSessionMetrics {
   machine_id?: number;
+  sessions?: DomainLiveSessionValue[];
 }
 
 /** Go: odea/server/internal/domain.LiveSessionPresence */
 export interface DomainLiveSessionPresence {
   deliverer?: string | null;
   session_id?: number;
+}
+
+/** Go: odea/server/internal/domain.LiveSessionValue */
+export interface DomainLiveSessionValue {
+  compaction_requested: number | null;
+  metrics: Apiv3SessionMetricsView;
+  session_id: number;
 }
 
 /** Go: odea/server/internal/domain.LiveThreadClosedCold */

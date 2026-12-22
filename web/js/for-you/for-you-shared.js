@@ -36,7 +36,7 @@ export const ptState = {
   done: new Set(),      // request_ids answered or closed here: no longer displayed in this session
   sends: new Set(),     // thread_ids whose send is in progress
   inFlight: new Set(),  // request_ids being sent: their drafts stay
-  sigRendered: null,    // displayed parts {haut, fils} (forYouParts)
+  sigRendered: /** @type {{haut: string, fils: string} | null} */ (null), // displayed parts (forYouParts)
   annexesThen: [],      // alert pills of the "Next up" row
   annexesInHero: false, // with nothing to decide, alerts fit in the header line
   expanded: new Set(),  // request_ids whose body is unfolded (phones)

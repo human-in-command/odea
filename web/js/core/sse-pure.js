@@ -17,13 +17,17 @@
  */
 
 /**
+ * @typedef {import('../../../tests/front/types/api.generated.js').DomainLiveSessionValue} PushedSession
+ *
  * @typedef {object} SseScope
  * @property {boolean} fils
  * @property {boolean} pourtoi
  * @property {boolean} sessions
  * @property {boolean} reseau
- * @property {number|string} fil
+ * @property {number|string|null} fil
  * @property {string[]} [families]
+ * @property {number[]} [only] the sessions this change is about: a view showing none of
+ *   them does not reread.
  *
  * @typedef {object} SseEventSourceLike
  * @property {(type: string, listener: (ev: {data?: string}) => void) => void} addEventListener
@@ -34,6 +38,7 @@
  * @property {((url: string) => (SseEventSourceLike|null))} [createEventSource]
  * @property {((b: boolean) => void)} [setSseConnected]
  * @property {((s: SseScope) => void)} [dispatchChange]
+ * @property {((v: PushedSession[]) => void)} [dispatchValues]
  *
  * @typedef {object} SseClientState
  * @property {boolean} connected
@@ -85,6 +90,27 @@ function eventFamilies(type, payload) {
   return null;
 }
 
+/** The pushes a connector sends on every tick. */
+const HEARTBEAT_EVENTS = new Set(['session.activity', 'session.metrics']);
+
+/**
+ * The values a heartbeat carries, or null: another event, or an older server that sends
+ * none. An empty list (a team channel) is a heartbeat with nothing to apply.
+ * @param {string | undefined | null} rawData
+ * @returns {PushedSession[]|null}
+ */
+export function pushedValues(rawData) {
+  let frame;
+  try {
+    frame = JSON.parse(rawData || '');
+  } catch {
+    return null;
+  }
+  if (!frame || !HEARTBEAT_EVENTS.has(frame.type)) return null;
+  const sessions = frame.payload && frame.payload.sessions;
+  return Array.isArray(sessions) ? sessions : null;
+}
+
 /**
  * Converts a raw SSE `odea.change` JSON data frame into an `odea:change`
  * scope object compatible with `change-pure.js` (`affectedViews`).
@@ -112,6 +138,15 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
   /** @param {SseScope} scope @returns {SseScope} */
   const withFamilies = (scope) => (families ? { ...scope, families } : scope);
 
+  // A heartbeat brings its values with it: "For You", the thread list and the open thread
+  // apply them instead of reading; the working marks and the other views still follow.
+  if (pushedValues(rawData)) {
+    return { fils: false, pourtoi: false, sessions: true, reseau: true, fil: null };
+  }
+  const sessionId = 'session_id' in payload ? payload.session_id : null;
+  if ((type === 'session.presence' || type === 'delivery.claimed') && typeof sessionId === 'number') {
+    return withFamilies({ ...BROAD_SCOPE, only: [sessionId] });
+  }
   if (threadId !== null) {
     return withFamilies({
       fils: true,
@@ -146,11 +181,12 @@ export function parseChangeScope(/** @type {string | undefined | null} */ rawDat
  * - If a previously opened stream drops temporarily, calls `setSseConnected(false)`
  *   so full polling resumes while the browser's EventSource reconnects automatically.
  */
-export function createSseClient(deps = {}) {
+export function createSseClient(/** @type {SseClientDeps} */ deps = {}) {
   const url = deps.url || DEFAULT_SSE_URL;
   const createEventSource = typeof deps.createEventSource === 'function' ? deps.createEventSource : null;
   const setSseConnected = typeof deps.setSseConnected === 'function' ? deps.setSseConnected : () => {};
   const dispatchChange = typeof deps.dispatchChange === 'function' ? deps.dispatchChange : () => {};
+  const dispatchValues = typeof deps.dispatchValues === 'function' ? deps.dispatchValues : () => {};
 
   let source = null;
   let everOpened = false;
@@ -167,8 +203,10 @@ export function createSseClient(deps = {}) {
 
   function handleChange(ev) {
     markConnected();
-    const scope = parseChangeScope(ev && typeof ev.data === 'string' ? ev.data : '');
-    dispatchChange(scope);
+    const data = ev && typeof ev.data === 'string' ? ev.data : '';
+    const values = pushedValues(data);
+    if (values && values.length) dispatchValues(values);
+    dispatchChange(parseChangeScope(data));
   }
 
   function handleError() {

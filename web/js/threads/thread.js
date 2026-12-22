@@ -10,7 +10,9 @@
 
 import { $, $$, afterAction, api, clear, clearTints, errorBox, h, ifText,
   navigate, signal } from '../core/core.js';
+import { createRereadGate, mergeScopes } from '../core/change-pure.js';
 import { createRaceTokens } from '../core/core-pure.js';
+import { applyThreadValues, concerns } from '../core/session-values-pure.js';
 import { accessLabel } from './access-pure.js';
 import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from '../core/anchor-pure.js';
 import { loadDocuments } from '../documents/documents.js';
@@ -18,7 +20,7 @@ import { goalCardSig } from './goal-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { clearMsgsById, loadMessages, msgsById, recordParticipation, renderMermaid } from '../messages/messages.js';
 import { atBottom, isHidden, newOnesLabel, visibilityLine, whoLabel } from './one-to-one-thread-pure.js';
-import { peopleCard, readListening } from '../participants/participants.js';
+import { peopleCard, readListening, updateParticipantGauge } from '../participants/participants.js';
 import { readHumanSecretsThread, setHumanSecretsThread, threadSecretsZone } from '../messages/secret.js';
 import { threadId } from '../shell/state.js';
 import { panelGateway } from './thread-gateway.js';
@@ -230,7 +232,7 @@ const threadLoadingRace = createRaceTokens();
 
 const { followQuestions, followThread } = createThreadLive({
   getTrackingThread: () => trackingThread,
-  loadThread: (id, keep) => loadThread(id, keep),
+  loadThread: (/** @type {number} */ id, /** @type {boolean} */ keep) => loadThread(id, keep),
   syncOpenThreadTags,
   threadStruct,
   threadParticipantsSig,
@@ -419,7 +421,38 @@ export async function loadThread(id, keep) {
   readListening();
 }
 
-afterAction('fil', (/** @type {{families?: string[]}} */ scope) => followThread(true, scope));
+// The stream's rereads of the open thread are rate-limited like the other views; the scopes
+// waiting their turn are merged so none loses its routes. A user's action reads at once.
+/** @type {import('../core/change-pure.js').ChangeScope|null} */
+let waitingScope = null;
+const threadGate = createRereadGate({ run: () => {
+  const scope = waitingScope;
+  waitingScope = null;
+  return followThread(true, scope) || undefined;
+} });
+
+/** @returns {import('../core/session-values-pure.js').HeldSession[]} */
+const heldParticipants = (/** @type {{thread: {participants?: import('../core/session-values-pure.js').HeldSession[]}}} */ f) => (
+  f.thread.participants || []);
+
+afterAction('fil', (/** @type {import('../core/change-pure.js').ChangeScope} */ scope) => {
+  const shown = trackingThread
+    ? new Set(heldParticipants(trackingThread).map((p) => Number(p.session_id))) : null;
+  if (!concerns(scope, shown)) return;
+  waitingScope = waitingScope ? mergeScopes(waitingScope, scope) : scope;
+  threadGate.request(scope);
+});
+
+addEventListener('odea:values', (ev) => {
+  const f = trackingThread;
+  if (!f) return;
+  const changed = applyThreadValues(heldParticipants(f), /** @type {CustomEvent} */ (ev).detail);
+  const card = changed.length ? $('.thread-people', f.rail) : null;
+  if (!card) return;
+  for (const p of changed) updateParticipantGauge(card, p);
+  // The next read compares with what is drawn now.
+  card.dataset.sig = threadParticipantsSig(f.thread, codesSessions());
+});
 
 addEventListener('odea:masques', (ev) => {
   const { tid } = /** @type {CustomEvent} */ (ev).detail || {};

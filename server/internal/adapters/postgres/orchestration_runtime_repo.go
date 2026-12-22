@@ -459,3 +459,41 @@ func (r *OrchestrationRepo) ListToolConnectionsByMachine(ctx context.Context, ma
 	}
 	return out, rows.Err()
 }
+
+// ListSessionMeasures reads the stored measures of the given sessions, with the
+// open compaction request and the models their machine declares.
+func (r *OrchestrationRepo) ListSessionMeasures(ctx context.Context, sessionIDs []int64) ([]domain.SessionMeasure, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT s.id, a.agent_type, s.model, s.last_seen_at,
+		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
+		       (SELECT act.id FROM actions act
+		         WHERE act.target_session_id = s.id
+		           AND act.type IN ('odea/session.compact', 'compact', 'compacter')
+		           AND act.finished_at IS NULL
+		         ORDER BY act.requested_at DESC, act.id DESC LIMIT 1),
+		       (SELECT jsonb_object_agg(LOWER(i.tool), COALESCE(i.capabilities->'models', i.capabilities->'modeles'))
+		          FROM installations i
+		         WHERE i.machine_id = a.machine_id
+		           AND (i.capabilities->'models' IS NOT NULL OR i.capabilities->'modeles' IS NOT NULL))
+		  FROM sessions s
+		  JOIN agents a ON a.id = s.agent_id
+		  LEFT JOIN session_metrics sm ON sm.session_id = s.id
+		 WHERE s.id = ANY($1::bigint[])
+		 ORDER BY s.id
+	`, sessionIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list session measures: %w", err)
+	}
+	defer rows.Close()
+	out := make([]domain.SessionMeasure, 0, len(sessionIDs))
+	for rows.Next() {
+		var m domain.SessionMeasure
+		if err := rows.Scan(&m.SessionID, &m.AgentType, &m.Model, &m.LastSeenAt,
+			&m.ContextUsed, &m.ContextMax, &m.Nature, &m.State, &m.Reason, &m.MeasuredAt, &m.MeasuredFor,
+			&m.CompactionRequested, &m.DeclaredByTool); err != nil {
+			return nil, fmt.Errorf("scan session measure: %w", err)
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
