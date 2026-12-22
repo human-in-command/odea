@@ -37,3 +37,11 @@ type Queries interface {
 	GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error)
 	ListActiveSessions(ctx context.Context, filter domain.SessionFilter) ([]domain.SessionDetail, error)
 }
+
+// SessionSecrets stores the hash of a session's secret.
+type SessionSecrets interface {
+	// SetSecretHashIfEmpty writes hash when the session has none yet and
+	// reports true. A session that already has a hash keeps it and reports
+	// false. A missing session is domain.ErrNotFound.
+	SetSecretHashIfEmpty(ctx context.Context, sessionID int64, hash domain.SessionSecretHash) (bool, error)
+}
