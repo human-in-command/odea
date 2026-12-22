@@ -133,7 +133,10 @@ export function connectorFacts(p) {
   return facts.length ? h('div', { class: 'mc-facts', text: facts.join(' · ') }) : null;
 }
 
-/** The scopes no living session owns, each with the command to inspect it. */
+/**
+ * The scopes no living session owns, each with the command to inspect it.
+ * @param {{ scopes?: import('../../../tests/front/types/api.generated.js').Apiv3MachineScopes }} p
+ */
 export function scopeFacts(p) {
   const view = scopesView(p.scopes);
   if (!view) return null;
