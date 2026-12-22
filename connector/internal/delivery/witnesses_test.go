@@ -20,6 +20,7 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 type formatWitness struct {
@@ -188,26 +189,17 @@ func fakeCall(scenario string, journal *[]recordedCall) func(string, string, any
 			case "refus":
 				return nil, api.NewRefusal(403, map[string]any{"error": "repo_inconnu", "why": "dépôt inconnu", "what_to_do": "le déclarer"})
 			}
-			var role any = "pilote"
+			identity := apiv3.DeclareSessionIdentity{Machine: "host", Repo: "demo-ops", AgentType: "claude-code",
+				Handle: "demo-ops-claude", Name: "demo-ops-claude"}
 			if scenario == "sans_code" {
-				role = nil
+				// The server's null role and missing code: off the contract, so kept literal.
+				return map[string]any{"session_id": 61, "role": nil, "identity": map[string]any{
+					"machine": identity.Machine, "repo": identity.Repo, "agent_type": identity.AgentType,
+					"handle": identity.Handle, "name": identity.Name,
+				}, "wake_mode": "push"}, nil
 			}
-			r := map[string]any{
-				"session_id": 61,
-				"role":       role,
-				"identity": map[string]any{
-					"machine":    "host",
-					"repo":       "demo-ops",
-					"agent_type": "claude-code",
-					"handle":     "demo-ops-claude",
-					"name":       "demo-ops-claude",
-				},
-				"wake_mode": "push",
-			}
-			if scenario != "sans_code" {
-				r["code"] = "dalor"
-			}
-			return r, nil
+			return apiv3.DeclareSessionResponse{SessionID: 61, Code: "dalor", Role: "pilote",
+				WakeMode: apiv3.WakeModePush, Identity: identity}, nil
 		case m == "GET":
 			switch scenario {
 			case "fiche_refusee":
@@ -215,7 +207,7 @@ func fakeCall(scenario string, journal *[]recordedCall) func(string, string, any
 			case "fiche_injoignable":
 				return nil, &api.Unreachable{Reason: "TimeoutError : timed out"}
 			}
-			return map[string]any{"text": "FICHE complète\nligne 2\n"}, nil
+			return apiv3.SessionWelcomeResponse{Text: "FICHE complète\nligne 2\n"}, nil
 		}
 		return nil, errors.New("appel inattendu " + ch)
 	}

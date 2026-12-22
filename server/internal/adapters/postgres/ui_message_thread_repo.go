@@ -46,7 +46,7 @@ func deckThreadCandidateOrderSQL(userParam string) string {
 		SELECT 1 FROM thread_participants tp
 		JOIN agents pa ON pa.id = tp.agent_id
 		WHERE tp.thread_id = t.id
-		  AND pa.agent_type IN ('human', 'humain')
+		  AND pa.agent_type = 'human'
 		  AND pa.user_id = ` + userParam + `
 	) DESC, dt.is_origin DESC, dt.attached_at ASC, dt.thread_id ASC`
 }

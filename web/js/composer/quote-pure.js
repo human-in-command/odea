@@ -86,7 +86,7 @@ export function excerpt(crossing, n = 140) {
   return t.length <= n ? t : `${t.slice(0, n - 1).trimEnd()}…`;
 }
 
-const NON_AGENT_TYPES = new Set(['human', 'humain', 'guest', 'invite']);
+const NON_AGENT_TYPES = new Set(['human', 'guest']);
 
 /**
  * Whether a message can show the one-click Reply action: only non-human agent messages

@@ -214,6 +214,9 @@ func (c *Claude) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 	// No role in the environment — the session is born from the daemon, which does
 	// not pass it on; it comes from the table (FixSignal).
 	env := BgLaunchEnv(os.Environ(), d.Env)
+	if err := c.checkGlobalMCP(env); err != nil {
+		return nil, contract.NewRefusal("%v", err)
+	}
 	// The directory, already validated under the machine roots by the connector, is
 	// approved for Claude Code if it is not yet.
 	approval, err := c.approveForLaunch(d.Folder, env)

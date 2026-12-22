@@ -1,6 +1,7 @@
 // Package v3fake holds the fake of the server's API that the connector tests
 // answer with. A call to a route the server does not list fails the test, and
-// a reply that the shared type of its route cannot hold fails it too. Only
+// a reply or a request body that the shared type of its route cannot hold
+// fails it too. Only
 // tests import it.
 package v3fake
 
@@ -147,6 +148,36 @@ func drop(tree any, key string) {
 	}
 }
 
+// sent holds a request body against the server's type of its route, when the
+// route has one: a body the type cannot hold fails the test, and the fake is
+// not called. A json.RawMessage is a body written off the contract on purpose.
+func sent(t testing.TB, method, path string, body any) error {
+	if t != nil {
+		t.Helper()
+	}
+	served, err := match(method, path)
+	if err != nil {
+		return nil // the route check reports it with the reply
+	}
+	shape, named := requests[served]
+	if !named {
+		return nil
+	}
+	if _, offContract := body.(json.RawMessage); offContract || body == nil {
+		return nil
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return fail(t, fmt.Errorf("%s: %w", served, err))
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(shape()); err != nil {
+		return fail(t, fmt.Errorf("%s: the body does not fit the server's type: %w", served, err))
+	}
+	return nil
+}
+
 // check holds a call and its reply against the server. A json.RawMessage is a
 // reply a test writes off the contract on purpose: it is not checked.
 func check(method, path string, reply any) error {
@@ -269,6 +300,9 @@ func Download(t testing.TB, fake func(path string) (*api.File, error)) func(path
 // Call wraps a fake of the shape `(method, path, body)`.
 func Call(t testing.TB, fake func(method, path string, body any) (any, error)) func(method, path string, body any) (any, error) {
 	return func(method, path string, body any) (any, error) {
+		if err := sent(t, method, path, body); err != nil {
+			return nil, err
+		}
 		reply, err := fake(method, path, body)
 		return answer(t, method, path, reply, err)
 	}
@@ -277,6 +311,9 @@ func Call(t testing.TB, fake func(method, path string, body any) (any, error)) f
 // SessionCall wraps a fake of the shape `(method, path, body, session)`.
 func SessionCall(t testing.TB, fake func(method, path string, body any, session int64) (any, error)) func(method, path string, body any, session int64) (any, error) {
 	return func(method, path string, body any, session int64) (any, error) {
+		if err := sent(t, method, path, body); err != nil {
+			return nil, err
+		}
 		reply, err := fake(method, path, body, session)
 		return answer(t, method, path, reply, err)
 	}
@@ -285,6 +322,9 @@ func SessionCall(t testing.TB, fake func(method, path string, body any, session 
 // TimedCall wraps a fake of the shape `(method, path, body, timeout, session)`.
 func TimedCall(t testing.TB, fake func(method, path string, body any, timeout time.Duration, session int64) (any, error)) func(method, path string, body any, timeout time.Duration, session int64) (any, error) {
 	return func(method, path string, body any, timeout time.Duration, session int64) (any, error) {
+		if err := sent(t, method, path, body); err != nil {
+			return nil, err
+		}
 		reply, err := fake(method, path, body, timeout, session)
 		return answer(t, method, path, reply, err)
 	}

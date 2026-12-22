@@ -26,7 +26,7 @@ const demande = (extra) => ({ id: 96315, thread_id: 385, kind: 'request',
 cas('the answer sets its timestamp on the question without mutating it', () => {
   const q = demande();
   const r = E.answeredQuestion(q, { kind: 'message', created_at: '2026-11-20T12:34:56Z',
-    author: { agent_type: 'humain' }, reply_to: 96315 });
+    author: { agent_type: 'human' }, reply_to: 96315 });
   assert.equal(r.answered_at, '2026-11-20T12:34:56Z');
   assert.equal(q.repondu_a, undefined); // the received question does not change
 });

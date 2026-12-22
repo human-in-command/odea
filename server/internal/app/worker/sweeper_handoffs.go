@@ -5,6 +5,7 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -332,6 +333,14 @@ func (s *Service) tryRescueExpiredHandoff(ctx context.Context, h workerports.Act
 	rescued, rErr := s.handoffRescuer.RescueExpiredHandoff(ctx, h.ID)
 	if rErr == nil {
 		return true, rescued
+	}
+	if errors.Is(rErr, domain.ErrUnavailable) {
+		// Not a refusal of the rescue: the handoff is kept for the next pass.
+		s.logger.Warn("expired handoff rescue: read failed, retrying on the next pass",
+			slog.Int64("handoff_id", h.ID),
+			slog.String("error", rErr.Error()),
+		)
+		return true, false
 	}
 	s.logger.Warn("expired handoff rescue failed, abandoning",
 		slog.Int64("handoff_id", h.ID),

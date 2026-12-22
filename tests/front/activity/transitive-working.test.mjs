@@ -99,7 +99,7 @@ test('transitiveWorkingThreads never propagates sideways between peers on a huma
     {
       id: 401, state: 'open',
       participants: [
-        { agent_type: 'humain', handle: 'owner' },
+        { agent_type: 'human', handle: 'owner' },
         { agent_type: 'agent', session_id: 70, handle: 'peer' },
       ],
     },

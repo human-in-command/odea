@@ -83,10 +83,10 @@ func TestQuestionReminderHumanFooter(t *testing.T) {
 	}
 }
 
-// The guest of a gateway carries `agent_type` = "guest" (or legacy "invite"):
+// The guest of a gateway carries `agent_type` = "guest":
 // no card reminder, the instruction to answer them in plain words.
 func TestGatewayGuestReminder(t *testing.T) {
-	for _, guestType := range []string{GuestType, "invite"} {
+	for _, guestType := range []string{GuestType} {
 		i := Message{Kind: "message", ID: "12", Thread: "230", Author: "Jean (invité)@gateway",
 			AuthorType: guestType, Content: "Bonjour"}
 		f := Format(i, false, true, "commande")
@@ -94,7 +94,7 @@ func TestGatewayGuestReminder(t *testing.T) {
 			t.Errorf("invité (%s) : %q", guestType, f)
 		}
 	}
-	for _, humanType := range []string{"human", "humain"} {
+	for _, humanType := range []string{"human"} {
 		h := Message{Kind: "message", ID: "12", Thread: "230", Author: "emma@odea",
 			AuthorType: humanType, Content: "Bonjour"}
 		if !strings.HasSuffix(Format(h, false, true, "commande"), "\nA question or a choice for them: odea ask.") {

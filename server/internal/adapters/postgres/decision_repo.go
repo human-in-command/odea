@@ -93,7 +93,7 @@ func (r *MessagingRepo) ListOwnerHumanSpeakers(ctx context.Context, ownerUserID 
 		SELECT a.id, a.name
 		FROM agents a
 		LEFT JOIN machines m ON m.id = a.machine_id
-		WHERE a.agent_type IN ('human', 'humain')
+		WHERE a.agent_type = 'human'
 		  AND COALESCE(a.user_id, m.owner_user_id) = $1
 		ORDER BY a.id ASC
 	`, ownerUserID)

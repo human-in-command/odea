@@ -28,7 +28,7 @@ func threadReadOutsideSQL(thread, owner string) string {
 		               JOIN agents oa ON oa.id = op.agent_id
 		               JOIN machines om ON om.id = oa.machine_id
 		               WHERE op.thread_id = ` + thread + `.id
-		                 AND (oa.agent_type IN ('invite', 'guest')
+		                 AND (oa.agent_type = 'guest'
 		                      OR COALESCE(oa.user_id, om.owner_user_id) IS DISTINCT FROM ` + owner + `)
 		           )
 		       )`

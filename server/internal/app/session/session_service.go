@@ -162,9 +162,9 @@ func validateDeclareSessionInput(actor domain.Actor, in DeclareSessionInput) (de
 			"Authenticate with X-Odea-Token from an enrolled machine.",
 		)
 	}
-	agentType := strings.TrimSpace(in.AgentType)
+	agentType := domain.CanonicalAgentType(in.AgentType)
 	if agentType == "" {
-		agentType = strings.TrimSpace(in.Adapter)
+		agentType = domain.CanonicalAgentType(in.Adapter)
 	}
 	if agentType == "" {
 		agentType = "agent"

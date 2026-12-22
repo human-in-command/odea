@@ -18,11 +18,7 @@ import (
 // nil, while an unreadable file or any active (non-disabled) server outside
 // `allowed` returns a deterministic error naming the server(s) and file path.
 func CheckGlobalJSONFile(path string, allowed []string, keyPath ...string) error {
-	err := checkGlobalJSONFile(path, allowed, keyPath...)
-	if err != nil {
-		return &GlobalRefusal{Reason: err.Error()}
-	}
-	return nil
+	return CheckGlobalFiles([]GlobalFile{{Path: path, KeyPath: keyPath}}, allowed)
 }
 
 // GlobalRefusal: the audit of a tool's global MCP configuration refused it
@@ -36,44 +32,33 @@ func (e *GlobalRefusal) Error() string { return e.Reason }
 // Deterministic: contract.IsDeterministic.
 func (e *GlobalRefusal) Deterministic() bool { return true }
 
-func checkGlobalJSONFile(path string, allowed []string, keyPath ...string) error {
-	if allowed == nil || path == "" || len(keyPath) == 0 {
+func checkGlobalFile(f GlobalFile, allowed []string) error {
+	if allowed == nil || f.Path == "" || len(f.KeyPath) == 0 {
 		return nil
 	}
-	names, err := ReadGlobalJSONServerNames(path, keyPath...)
+	names, err := ReadGlobalServerNames(f)
 	if err != nil {
 		return err
 	}
-	return CheckGlobalServers(path, names, allowed)
+	return CheckGlobalServers(f.Path, names, allowed)
 }
 
-// ReadGlobalJSONServerNames returns the sorted names of active (non-disabled)
-// MCP servers under keyPath in a JSON file. Missing file → (nil, nil).
-func ReadGlobalJSONServerNames(path string, keyPath ...string) ([]string, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("cannot read global MCP config %s", path)
+// ReadGlobalServerNames returns the sorted names of active MCP servers under
+// f.KeyPath in a JSON file. Missing file → (nil, nil).
+func ReadGlobalServerNames(f GlobalFile) ([]string, error) {
+	cur, err := readGlobalDoc(f)
+	if err != nil || cur == nil {
+		return nil, err
 	}
-	if len(b) > MaxFileSize {
-		return nil, fmt.Errorf("global MCP config %s exceeds %d bytes", path, MaxFileSize)
-	}
-	var doc map[string]json.RawMessage
-	if json.Unmarshal(b, &doc) != nil || doc == nil {
-		return nil, fmt.Errorf("global MCP config %s is not valid JSON", path)
-	}
-	cur := doc
-	for i, k := range keyPath {
+	for i, k := range f.KeyPath {
 		next, ok := cur[k]
 		if !ok || isJSONNull(next) {
 			return nil, nil
 		}
 		var m map[string]json.RawMessage
 		if json.Unmarshal(next, &m) != nil || m == nil {
-			if i == len(keyPath)-1 {
-				return nil, fmt.Errorf("global MCP config %s has non-object %q", path, strings.Join(keyPath, "."))
+			if i == len(f.KeyPath)-1 {
+				return nil, fmt.Errorf("global MCP config %s has non-object %q", f.Path, strings.Join(f.KeyPath, "."))
 			}
 			return nil, nil
 		}
@@ -81,16 +66,53 @@ func ReadGlobalJSONServerNames(path string, keyPath ...string) ([]string, error)
 	}
 	var names []string
 	for name, val := range cur {
-		var entry struct {
-			Disabled bool `json:"disabled"`
+		if !switchedOff(f.Format, val) {
+			names = append(names, name)
 		}
-		if json.Unmarshal(val, &entry) == nil && entry.Disabled {
-			continue
-		}
-		names = append(names, name)
 	}
 	slices.Sort(names)
 	return names, nil
+}
+
+// readGlobalDoc reads the top-level object of f; a missing file → (nil, nil).
+func readGlobalDoc(f GlobalFile) (map[string]json.RawMessage, error) {
+	b, err := os.ReadFile(f.Path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("cannot read global MCP config %s", f.Path)
+	}
+	if len(b) > f.maxBytes() {
+		return nil, fmt.Errorf("global MCP config %s exceeds %d bytes", f.Path, f.maxBytes())
+	}
+	if f.Comments {
+		b = stripComments(b)
+	}
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(b, &doc) != nil || doc == nil {
+		return nil, fmt.Errorf("global MCP config %s is not valid JSON", f.Path)
+	}
+	return doc, nil
+}
+
+// switchedOff reports whether the entry says, in the file's own format, that
+// the tool does not load it.
+func switchedOff(format GlobalFormat, val json.RawMessage) bool {
+	var entry struct {
+		Disabled bool  `json:"disabled"`
+		Enabled  *bool `json:"enabled"`
+	}
+	if json.Unmarshal(val, &entry) != nil {
+		return false
+	}
+	switch format {
+	case FormatDisabledKey:
+		return entry.Disabled
+	case FormatEnabledKey:
+		return entry.Enabled != nil && !*entry.Enabled
+	}
+	return false
 }
 
 func isJSONNull(raw json.RawMessage) bool {

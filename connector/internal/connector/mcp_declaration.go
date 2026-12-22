@@ -26,7 +26,7 @@ func installationMCP(t contract.Tool) *apiv3.InstallationMCP {
 	for _, f := range d.GlobalMCPFiles() {
 		// An unreadable file contributes nothing: the launch-time audit is the
 		// place that refuses, the declaration only reports what it can read.
-		got, err := mcpconf.ReadGlobalJSONServerNames(f.Path, f.KeyPath...)
+		got, err := mcpconf.ReadGlobalServerNames(f)
 		if err != nil {
 			continue
 		}

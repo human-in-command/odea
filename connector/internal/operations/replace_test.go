@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
 )
 
 // odea deposer --remplace <d> — a new version of the document, which keeps
@@ -97,12 +96,13 @@ func TestDepositWithoutTitleNorReplaceRefused(t *testing.T) {
 }
 
 func TestVersionShownInLists(t *testing.T) {
-	doc := func(id, v int64) *pyjson.Object {
-		return pyjson.O("id", id, "title", "Plan", "version", v, "created_at", "2026-10-30T10:00:00Z",
-			"author", pyjson.O("name", "nexus", "machine", "host"), "audience", "human",
-			"audience_human", "Emma")
+	doc := func(id int64, v int) apiv3.DocumentListItemResponse {
+		human, machine := "Emma", "host"
+		return apiv3.DocumentListItemResponse{DocumentResponse: apiv3.DocumentResponse{ID: id, Title: "Plan", Version: v,
+			CreatedAt: "2026-10-30T10:00:00Z", Author: apiv3.ActorIdentity{Name: "nexus", Machine: &machine},
+			Audience: apiv3.DocumentAudienceHuman}, AudienceHuman: &human}
 	}
-	g, _ := responses(pyjson.O("items", []any{doc(1, 1), doc(2, 3)}))
+	g, _ := responses(v3fake.JSON(apiv3.DocumentListResponse{Items: []apiv3.DocumentListItemResponse{doc(1, 1), doc(2, 3)}}))
 	output, err := g.documents(A{"thread": grammar.Int64(98)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -111,8 +111,9 @@ func TestVersionShownInLists(t *testing.T) {
 	if len(l) != 2 || strings.Contains(l[0], " v1") || !strings.Contains(l[1], " · v3") {
 		t.Errorf("liste : %q", output.Text)
 	}
-	g, _ = responses(pyjson.O("id", int64(2), "title", "Plan", "version", int64(3), "content", "body",
-		"created_at", "2026-10-30T10:00:00Z", "author", pyjson.O("name", "nexus", "machine", "host")))
+	machine, body := "host", "body"
+	g, _ = responses(v3fake.JSON(apiv3.DocumentResponse{ID: 2, Title: "Plan", Version: 3, Content: &body,
+		CreatedAt: "2026-10-30T10:00:00Z", Author: apiv3.ActorIdentity{Name: "nexus", Machine: &machine}}))
 	output, err = g.document(A{"thread": grammar.Int64(98), "d": grammar.Int64(2)}, nil)
 	if err != nil || !strings.Contains(output.Text, "(document #2 · v3 · ") {
 		t.Errorf("document : %q / %v", output.Text, err)

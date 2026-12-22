@@ -28,13 +28,13 @@ func AllAgentNatures() []AgentNature {
 func (n AgentNature) Valid() bool { return inList(n, AllAgentNatures()) }
 
 // AgentTypeNature returns the nature of an agents.agent_type value:
-// human ("human", "humain"), guest ("guest", "invite"),
+// human, guest,
 // application ("app", "application"), or tool (coding agent).
 func AgentTypeNature(agentType string) AgentNature {
 	switch strings.ToLower(strings.TrimSpace(agentType)) {
-	case "human", "humain":
+	case "human":
 		return AgentNatureHuman
-	case "guest", "invite":
+	case "guest":
 		return AgentNatureGuest
 	case "app", "application":
 		return AgentNatureApplication
@@ -43,8 +43,23 @@ func AgentTypeNature(agentType string) AgentNature {
 	}
 }
 
+// CanonicalAgentType returns the stored name of an agent type a caller sends.
+// The public API keeps accepting the former names (ADR 0002), so they are
+// converted here, on input only: no query or rule knows them.
+func CanonicalAgentType(agentType string) string {
+	trimmed := strings.TrimSpace(agentType)
+	switch strings.ToLower(trimmed) {
+	case "humain":
+		return string(AgentNatureHuman)
+	case "invite":
+		return string(AgentNatureGuest)
+	default:
+		return trimmed
+	}
+}
+
 // IsGatewayAgentType reports whether t identifies a guest or gateway-typed
-// participant ("guest", "invite", or "gateway").
+// participant ("guest" or "gateway").
 func IsGatewayAgentType(t string) bool {
 	return IsGuestAgentType(t) || strings.EqualFold(strings.TrimSpace(t), "gateway")
 }

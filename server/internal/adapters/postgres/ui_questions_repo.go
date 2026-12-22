@@ -63,7 +63,7 @@ func (r *UIRepo) ResolveHumanRecipientForRequest(ctx context.Context, userID, re
 		JOIN agents a ON a.id = rs.agent_id
 		LEFT JOIN machines m ON m.id = a.machine_id
 		WHERE rs.message_id = $1
-		  AND a.agent_type IN ('human', 'humain')
+		  AND a.agent_type = 'human'
 		  AND COALESCE(a.user_id, m.owner_user_id) = $2
 		ORDER BY rs.id ASC
 		LIMIT 1

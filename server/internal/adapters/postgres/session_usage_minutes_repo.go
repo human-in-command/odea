@@ -32,7 +32,7 @@ func (r *SessionRepo) GetSessionMinuteDetail(
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN tool_accounts ta ON ta.id = s.tool_account_id
-		WHERE s.id = $1 AND m.owner_user_id = $2 AND a.agent_type NOT IN ('human', 'humain')
+		WHERE s.id = $1 AND m.owner_user_id = $2 AND a.agent_type <> 'human'
 	`, sessionID, ownerUserID).Scan(
 		&out.Session.ID, &out.Session.Code, &out.Session.Role, &out.Session.Tool, &out.Session.Model,
 		&tier, &out.Session.AccountLabel, &out.Session.StartedAt, &out.Session.EndedAt,

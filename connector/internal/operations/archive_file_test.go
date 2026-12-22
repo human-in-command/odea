@@ -4,7 +4,8 @@ import (
 	"testing"
 
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 // Nothing is erased. `archiver-depot` and `restaurer-depot` (document or
@@ -12,7 +13,7 @@ import (
 // `supprimer-depot` and `supprimer` archive and hide.
 
 func TestArchiveFileAttachment(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "name", "rapport.docx", "already", false), nil)
+	g, seenSet := fakeOperations(v3fake.JSON(apiv3.AttachmentArchiveResponse{ID: 13, ThreadID: 88, Name: "rapport.docx", Archived: true}), nil)
 	output, err := g.archiveFile(A{"thread": grammar.Int64(88), "kind": grammar.Str("attachment"), "n": grammar.Int64(13)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -29,7 +30,7 @@ func TestArchiveFileAttachment(t *testing.T) {
 }
 
 func TestRestoreFileAttachmentAlready(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "name", "rapport.docx", "already", true), nil)
+	g, seenSet := fakeOperations(v3fake.JSON(apiv3.AttachmentArchiveResponse{ID: 13, ThreadID: 88, Name: "rapport.docx", Already: true}), nil)
 	output, err := g.restoreFile(A{"thread": grammar.Int64(88), "kind": grammar.Str("attachment"), "n": grammar.Int64(13)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +41,7 @@ func TestRestoreFileAttachmentAlready(t *testing.T) {
 }
 
 func TestArchiveFileDocument(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("id", int64(41), "title", "Compte rendu"), nil)
+	g, seenSet := fakeOperations(v3fake.JSON(v3fake.ArchivedDocument(41, "Compte rendu", "")), nil)
 	output, err := g.archiveFile(A{"thread": grammar.Int64(88), "kind": grammar.Str("document"), "n": grammar.Int64(41)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +55,7 @@ func TestArchiveFileDocument(t *testing.T) {
 }
 
 func TestDeleteFileArchived(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("id", int64(13), "name", "rapport.docx"), nil)
+	g, seenSet := fakeOperations(v3fake.JSON(apiv3.AttachmentArchiveResponse{ID: 13, ThreadID: 88, Name: "rapport.docx", Archived: true}), nil)
 	if _, err := Table["delete-file"](g, A{"thread": grammar.Int64(88), "kind": grammar.Str("attachment"), "n": grammar.Int64(13)}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ func TestHideAndUnhide(t *testing.T) {
 		{"supprimer", "/api/v3/threads/88/messages/7741/hide", "ok #7741 hidden · thread 88"},
 		{"demasquer", "/api/v3/threads/88/messages/7741/unhide", "ok #7741 unhidden · thread 88"},
 	} {
-		g, seenSet := fakeOperations(pyjson.O("id", int64(7741), "already", false), nil)
+		g, seenSet := fakeOperations(v3fake.JSON(apiv3.MessageHiddenResponse{ID: 7741}), nil)
 		output, err := Table[grammar.ResolveName(c.name)](g, A{"thread": grammar.Int64(88), "message": grammar.Int64(7741), "reason": grammar.Str("r")}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -93,7 +94,7 @@ func TestHideAndUnhide(t *testing.T) {
 			t.Errorf("%s : appels %+v", c.name, *seenSet)
 		}
 	}
-	g, _ := fakeOperations(pyjson.O("id", int64(7741), "already", true), nil)
+	g, _ := fakeOperations(v3fake.JSON(apiv3.MessageHiddenResponse{ID: 7741, Already: true}), nil)
 	if output, _ := g.hide(A{"thread": grammar.Int64(88), "message": grammar.Int64(7741)}, nil); output.Text != "ok #7741 hidden (already done) · thread 88" {
 		t.Errorf("déjà : %q", output.Text)
 	}

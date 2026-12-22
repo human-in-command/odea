@@ -58,8 +58,12 @@ func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetai
 	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	model, reasoning, level, depth, prevSpawnParams := s.inheritedSetup(ctx, sess)
 	if level == "" {
-		levelChoices, levelLegacy := s.levelConfigOf(ctx, sess.OwnerUserID)
-		if rank := domain.ContinuationRank(tool, model, reasoning, levelChoices, levelLegacy); rank > 0 {
+		// A sleep launches nothing: without the settings, the level is left to
+		// the wake-up, which reads them again.
+		levelChoices, levelLegacy, err := s.levelConfigOf(ctx, sess.OwnerUserID)
+		if err != nil {
+			s.warnRead("level settings", sess.ID, err)
+		} else if rank := domain.ContinuationRank(tool, model, reasoning, levelChoices, levelLegacy); rank > 0 {
 			level = domain.LevelRoles[rank]
 		}
 	}
@@ -232,10 +236,10 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 // wakeLevelForHandoff returns the level a woken handoff arbitrates at: the
 // stored level when set, else deduced from the stored (or session) model, or
 // standard when the model is unknown.
-func (s *Service) wakeLevelForHandoff(ctx context.Context, sess domain.SessionDetail, storedTool, storedModel, storedReasoning, storedLevel string) string {
+func (s *Service) wakeLevelForHandoff(ctx context.Context, sess domain.SessionDetail, storedTool, storedModel, storedReasoning, storedLevel string) (string, error) {
 	if rank, ref := domain.ParseLevel(storedLevel); ref == nil && rank > 0 {
 		if slug := domain.LevelRoles[domain.LevelOfRank(rank)]; slug != "" {
-			return slug
+			return slug, nil
 		}
 	}
 	tool := strings.TrimSpace(storedTool)
@@ -244,7 +248,10 @@ func (s *Service) wakeLevelForHandoff(ctx context.Context, sess domain.SessionDe
 	}
 	model := strings.TrimSpace(storedModel)
 	reasoning := strings.TrimSpace(storedReasoning)
-	levelChoices, levelLegacy := s.levelConfigOf(ctx, sess.OwnerUserID)
+	levelChoices, levelLegacy, err := s.levelConfigOf(ctx, sess.OwnerUserID)
+	if err != nil {
+		return "", domain.ReadFailed(err)
+	}
 	var rank int
 	if model != "" {
 		rank = domain.ContinuationRank(tool, model, reasoning, levelChoices, levelLegacy)
@@ -257,10 +264,10 @@ func (s *Service) wakeLevelForHandoff(ctx context.Context, sess domain.SessionDe
 	}
 	if rank > 0 {
 		if slug := domain.LevelRoles[rank]; slug != "" {
-			return slug
+			return slug, nil
 		}
 	}
-	return domain.LevelRoles[domain.StandardRank]
+	return domain.LevelRoles[domain.StandardRank], nil
 }
 
 // wakeSetup decides the setup a woken handoff launches with by arbitrating at
@@ -279,7 +286,10 @@ func (s *Service) wakeSetup(
 	storedLevel, _ := handoffParams["level"].(string)
 	storedFallback, _ := handoffParams["fallback_credit"].(bool)
 
-	wakeLevel := s.wakeLevelForHandoff(ctx, sess, storedTool, storedModel, storedReasoning, storedLevel)
+	wakeLevel, err := s.wakeLevelForHandoff(ctx, sess, storedTool, storedModel, storedReasoning, storedLevel)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
 	prep, err := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
 		Level:       wakeLevel,
 		Reason:      claimed.Reason,
@@ -387,7 +397,10 @@ func (s *Service) launchWokenSuccessor(
 			originThreadID = &tid
 		}
 	}
-	targetInstID, targetAccountID, resolvedProv, ownerAccounts := s.handoffSpawnActionTarget(ctx, sess, prep)
+	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(ctx, sess, prep)
+	if err != nil {
+		return domain.Action{}, domain.Handoff{}, nil, err
+	}
 	PopulateActionAccountParams(paramsMap, targetAccountID, resolvedProv, ownerAccounts)
 	paramsJSON, _ := json.Marshal(paramsMap)
 

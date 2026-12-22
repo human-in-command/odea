@@ -128,7 +128,7 @@ func (s *Service) GetLevelsPanel(ctx context.Context, actor domain.Actor, kind d
 	}
 	board, err := s.loadArbitrationBoard(ctx, actor.UserID, installations, false)
 	if err != nil {
-		return LevelsPanelView{}, err
+		return LevelsPanelView{}, domain.ReadFailed(err)
 	}
 	if len(installations) == 0 {
 		// No tool to start: the catalog alone gives nothing.
