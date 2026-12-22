@@ -19,7 +19,7 @@ const (
 	DefaultMaxJSONBytes       int64             = 1 << 20 // 1 MiB
 	StatusClientClosedRequest                   = 499
 	CodeClientClosedRequest   apiv3.RefusalCode = "client_closed_request"
-	CodeServiceUnavailable    apiv3.RefusalCode = "service_unavailable"
+	CodeServiceUnavailable                      = domain.CodeServiceUnavailable
 	CodeRequestTimeout        apiv3.RefusalCode = "request_timeout"
 )
 

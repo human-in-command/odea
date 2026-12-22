@@ -22,7 +22,10 @@ func (s *Service) checkHandoffMaxLevel(ctx context.Context, actor domain.Actor, 
 	if !domain.RequiresMaxLevelApproval(actor, domain.MaxRank) {
 		return 0, nil
 	}
-	choices, legacy := s.levelConfigOf(ctx, sess.OwnerUserID)
+	choices, legacy, err := s.levelConfigOf(ctx, sess.OwnerUserID)
+	if err != nil {
+		return 0, err
+	}
 	sameTool := strings.EqualFold(domain.NormalizeToolAlias(prep.Tool), domain.NormalizeToolAlias(prep.CurrentTool))
 	if sameTool && prep.Model != "" && domain.CanonicalModelID(prep.Model) == domain.CanonicalModelID(prep.CurrentModel) {
 		// Same model: a rise only when its effort is ranked max by the owner.
@@ -43,7 +46,11 @@ func (s *Service) checkHandoffMaxLevel(ctx context.Context, actor domain.Actor, 
 	}
 	var inst *domain.Installation
 	if prep.Model == "" {
-		if found, err := s.stores.Installations.FindInstallationByMachineAndTool(ctx, sess.MachineID, prep.Tool); err == nil {
+		found, err := s.stores.Installations.FindInstallationByMachineAndTool(ctx, sess.MachineID, prep.Tool)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return 0, fmt.Errorf("find installation on machine %d: %w", sess.MachineID, err)
+		}
+		if err == nil {
 			inst = &found
 		}
 	}
@@ -93,7 +100,8 @@ func (s *Service) RequestHandoff(ctx context.Context, actor domain.Actor, sessio
 }
 
 // loadHandoffRequestSession validates the caller and loads the target session.
-func (s *Service) loadHandoffRequestSession(ctx context.Context, actor domain.Actor, sessionID int64, in RequestHandoffInput) (domain.SessionDetail, string, error) {
+func (s *Service) loadHandoffRequestSession(ctx context.Context, actor domain.Actor, sessionID int64, in RequestHandoffInput) (_ domain.SessionDetail, _ string, err error) {
+	defer func() { err = domain.ReadFailed(err) }()
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
 		return domain.SessionDetail{}, "", domain.Forbidden(
 			apiv3.CodeAccessDenied,
@@ -142,7 +150,11 @@ func (s *Service) loadHandoffRequestSession(ctx context.Context, actor domain.Ac
 	}
 	// 30-minute AFTER_RETURN anti-loop guard for automatic handoffs.
 	if trigger == domain.HandoffTriggerAuto {
-		if active, cErr := s.IsHandoffReturnCooldownActive(ctx, sess.ID); cErr == nil && active {
+		active, cErr := s.IsHandoffReturnCooldownActive(ctx, sess.ID)
+		if cErr != nil {
+			return domain.SessionDetail{}, "", fmt.Errorf("read the last return of session %d: %w", sess.ID, cErr)
+		}
+		if active {
 			return domain.SessionDetail{}, "", domain.Conflict(
 				apiv3.CodeHandoffInProgress,
 				fmt.Sprintf("Session %d recently completed a handoff takeover; waiting for the 30-minute post-return cooldown.", sess.ID),
@@ -160,7 +172,8 @@ func (s *Service) loadHandoffRequestSession(ctx context.Context, actor domain.Ac
 
 // prepareRequestedHandoff resolves the successor setup and applies the
 // max-level and repository-approval guardrails.
-func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, in RequestHandoffInput) (preparedHandoff, int64, error) {
+func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, in RequestHandoffInput) (_ preparedHandoff, _ int64, err error) {
+	defer func() { err = domain.ReadFailed(err) }()
 	var prep preparedHandoff
 	if in.KeepContinuation {
 		// A warm hibernation keeps the setup as it is and is never refused for
@@ -373,7 +386,10 @@ func (s *Service) launchRequestedHandoffNote(txCtx context.Context, actor domain
 	}
 	addOriginalHandoffContext(actParamsMap, originalRole, originalBrief)
 	applyHandoffOptionalParams(actParamsMap, c.prep, c.approvedBy)
-	targetInstID, targetAccountID, resolvedProv, ownerAccounts := s.handoffSpawnActionTarget(txCtx, c.sess, c.prep)
+	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(txCtx, c.sess, c.prep)
+	if err != nil {
+		return domain.Handoff{}, nil, nil, err
+	}
 	PopulateActionAccountParams(actParamsMap, targetAccountID, resolvedProv, ownerAccounts)
 	actParams, _ := json.Marshal(actParamsMap)
 	act, actErr := s.stores.Launches.CreateAction(txCtx, domain.Action{

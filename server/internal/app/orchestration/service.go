@@ -449,22 +449,23 @@ func (s *Service) consumeMaxLevelApproval(ctx context.Context, actor domain.Acto
 }
 
 // levelConfigOf returns the owner's level settings — the per-level model
-// choices (#838) and the legacy rank-0 rows still read — empty when
-// unavailable.
-func (s *Service) levelConfigOf(ctx context.Context, ownerUserID int64) (choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride) {
-	if ownerUserID > 0 {
-		if s.stores.LevelOverrides != nil {
-			if ovs, err := s.stores.LevelOverrides.ListUserLevelOverrides(ctx, ownerUserID); err == nil {
-				legacy = ovs
-			}
-		}
-		if s.stores.Levels != nil {
-			if chs, err := s.stores.Levels.ListUserLevelModelChoices(ctx, ownerUserID); err == nil {
-				choices = chs
-			}
+// choices (#838) and the legacy rank-0 rows still read. They feed the max-tier
+// guardrail: a failed read is an error, never "no setting".
+func (s *Service) levelConfigOf(ctx context.Context, ownerUserID int64) (choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride, err error) {
+	if ownerUserID <= 0 {
+		return nil, nil, nil
+	}
+	if s.stores.LevelOverrides != nil {
+		if legacy, err = s.stores.LevelOverrides.ListUserLevelOverrides(ctx, ownerUserID); err != nil {
+			return nil, nil, fmt.Errorf("list level overrides of owner %d: %w", ownerUserID, err)
 		}
 	}
-	return choices, legacy
+	if s.stores.Levels != nil {
+		if choices, err = s.stores.Levels.ListUserLevelModelChoices(ctx, ownerUserID); err != nil {
+			return nil, nil, fmt.Errorf("list level model choices of owner %d: %w", ownerUserID, err)
+		}
+	}
+	return choices, legacy, nil
 }
 
 // guardedModelRank is the rank the max-tier guardrail gives the model that

@@ -2,6 +2,7 @@ package orchestration
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -90,14 +91,18 @@ func (s *Service) resolveLaunchQuadruplet(
 	)
 	needQuotas, needLocalActive := needsAccountMarginInputs(inst, ownerAccounts)
 	if needQuotas && ownerUserID > 0 {
-		if q, err := s.stores.Quotas.ListQuotasByOwner(ctx, ownerUserID); err == nil {
-			quotas = q
+		q, err := s.stores.Quotas.ListQuotasByOwner(ctx, ownerUserID)
+		if err != nil {
+			return quadrupletResolution{}, fmt.Errorf("list quotas for owner %d: %w", ownerUserID, err)
 		}
+		quotas = q
 	}
 	if needLocalActive && ownerUserID > 0 {
-		if openSessions, err := s.stores.Quotas.ListOpenSessionsForArbitration(ctx, ownerUserID); err == nil {
-			activeByAccount = domain.CountActiveSessionsByAccount(openSessions)
+		openSessions, err := s.stores.Quotas.ListOpenSessionsForArbitration(ctx, ownerUserID)
+		if err != nil {
+			return quadrupletResolution{}, fmt.Errorf("list open sessions of owner %d: %w", ownerUserID, err)
 		}
+		activeByAccount = domain.CountActiveSessionsByAccount(openSessions)
 	}
 
 	resolved := domain.ResolveLaunchAccount(domain.LaunchAccountInput{
@@ -197,15 +202,19 @@ func (s *Service) handoffSpawnActionTarget(
 	ctx context.Context,
 	sess domain.SessionDetail,
 	prep preparedHandoff,
-) (*int64, *int64, string, []domain.ToolAccount) {
+) (*int64, *int64, string, []domain.ToolAccount, error) {
 	if prep.TargetInstID != nil && prep.TargetAccountID != nil {
 		var accounts []domain.ToolAccount
 		if len(prep.Project.accounts) > 0 {
 			accounts = prep.Project.accounts
 		} else if sess.OwnerUserID > 0 {
-			accounts, _ = s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
+			var err error
+			accounts, err = s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
+			if err != nil {
+				return nil, nil, "", nil, domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
+			}
 		}
-		return prep.TargetInstID, prep.TargetAccountID, prep.Provider, accounts
+		return prep.TargetInstID, prep.TargetAccountID, prep.Provider, accounts, nil
 	}
 	return s.resolveHandoffTargetAccount(ctx, sess, prep.Tool, prep.Model, prep.Provider)
 }
@@ -243,24 +252,37 @@ func (s *Service) resolveHandoffTargetAccount(
 	ctx context.Context,
 	sess domain.SessionDetail,
 	tool, model, provider string,
-) (*int64, *int64, string, []domain.ToolAccount) {
+) (*int64, *int64, string, []domain.ToolAccount, error) {
 	if sess.OwnerUserID <= 0 || sess.MachineID <= 0 || strings.TrimSpace(tool) == "" {
-		return nil, nil, strings.ToLower(strings.TrimSpace(provider)), nil
+		return nil, nil, strings.ToLower(strings.TrimSpace(provider)), nil, nil
 	}
-	accounts, _ := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
+	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
+	if err != nil {
+		return nil, nil, "", nil, domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
+	}
 	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)
-	if err != nil || len(insts) == 0 {
-		if inst, fErr := s.stores.Installations.FindInstallationByMachineAndTool(ctx, sess.MachineID, tool); fErr == nil {
+	if err != nil {
+		return nil, nil, "", nil, domain.ReadFailed(fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err))
+	}
+	if len(insts) == 0 {
+		inst, fErr := s.stores.Installations.FindInstallationByMachineAndTool(ctx, sess.MachineID, tool)
+		if fErr != nil && !errors.Is(fErr, domain.ErrNotFound) {
+			return nil, nil, "", nil, domain.ReadFailed(fmt.Errorf("find installation on machine %d: %w", sess.MachineID, fErr))
+		}
+		if fErr == nil {
 			insts = []domain.Installation{inst}
 		}
 	}
 	quad, qErr := s.resolveLaunchQuadruplet(
 		ctx, sess.OwnerUserID, sess.MachineName, insts, nil, tool, model, provider, accounts,
 	)
-	if qErr != nil || quad.Refusal != nil {
-		return quad.InstID, nil, strings.ToLower(strings.TrimSpace(provider)), accounts
+	if qErr != nil {
+		return nil, nil, "", nil, domain.ReadFailed(qErr)
 	}
-	return quad.InstID, quad.AccountID, quad.Provider, accounts
+	if quad.Refusal != nil {
+		return quad.InstID, nil, strings.ToLower(strings.TrimSpace(provider)), accounts, nil
+	}
+	return quad.InstID, quad.AccountID, quad.Provider, accounts, nil
 }
 
 // PopulateActionAccountParams attaches the resolved account metadata to a spawn
