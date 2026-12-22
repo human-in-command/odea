@@ -9,7 +9,7 @@ import (
 	"odea/connector/internal/cmdusage"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
 )
 
 func TestOutcomeSeparatesRefusalsFromErrors(t *testing.T) {
@@ -56,7 +56,7 @@ func TestHandleCountsCommandsAndNothingTyped(t *testing.T) {
 	}
 	var sent []cmdusage.Total
 	sv := &Service{Machine: fakeMachine{}, Grammar: g,
-		API: func(string, string, any, int64) (any, error) { return pyjson.O("sessions", []any{}), nil },
+		API: func(string, string, any, int64) (any, error) { return v3fake.SessionList(), nil },
 		Usage: &cmdusage.Collector{Send: func(l []cmdusage.Total) error {
 			sent = append(sent, l...)
 			return nil
@@ -92,7 +92,7 @@ func TestCountUnreadableRawJSON(t *testing.T) {
 	sv := &Service{
 		Machine: fakeMachine{},
 		Grammar: g,
-		API:     func(string, string, any, int64) (any, error) { return pyjson.O("sessions", []any{}), nil },
+		API:     func(string, string, any, int64) (any, error) { return v3fake.SessionList(), nil },
 		Usage: &cmdusage.Collector{Send: func(l []cmdusage.Total) error {
 			sent = append(sent, l...)
 			return nil
@@ -126,7 +126,7 @@ func TestCountUnreadableKeepsOnlyKnownReasons(t *testing.T) {
 	} {
 		var sent []cmdusage.Total
 		sv := &Service{Machine: fakeMachine{}, Grammar: g,
-			API: func(string, string, any, int64) (any, error) { return pyjson.O("sessions", []any{}), nil },
+			API: func(string, string, any, int64) (any, error) { return v3fake.SessionList(), nil },
 			Usage: &cmdusage.Collector{Send: func(l []cmdusage.Total) error {
 				sent = append(sent, l...)
 				return nil

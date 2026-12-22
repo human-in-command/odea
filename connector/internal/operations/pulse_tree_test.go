@@ -7,6 +7,7 @@ import (
 
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
 )
 
 func TestPulseTreeFormattingAndFlags(t *testing.T) {
@@ -91,7 +92,7 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 
 	t.Run("empty trees returns nobody", func(t *testing.T) {
 		g := NewOnes(func(method, path string, body any) (any, error) {
-			return pyjson.O("trees", []any{}), nil
+			return v3fake.PulseTrees(), nil
 		}, &local.Identification{SessionID: 1}, nil)
 		out, err := g.pulse(A{}, nil)
 		if err != nil {
