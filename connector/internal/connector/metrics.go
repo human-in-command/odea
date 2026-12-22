@@ -24,14 +24,12 @@ type MetricsView struct {
 
 // ItemView is the typed JSON wire form of Item.
 type ItemView struct {
-	SessionID    *int64                         `json:"session_id"`
-	Tool         string                         `json:"tool"`
-	Contract     int                            `json:"contract"`
-	Version      *string                        `json:"version"`
-	Present      *OrderedMap[PresentCapability] `json:"present"`
-	Missing      *OrderedMap[string]            `json:"missing"`
-	MissingKinds *OrderedMap[string]            `json:"missing_kinds,omitempty"`
-	Metrics      *MetricsView                   `json:"metrics"`
+	SessionID *int64  `json:"session_id"`
+	Tool      string  `json:"tool"`
+	Contract  int     `json:"contract"`
+	Version   *string `json:"version"`
+	OrderedCapabilities
+	Metrics *MetricsView `json:"metrics"`
 }
 
 // Metrics: the measurement of a session (absent fields: nil).
@@ -140,9 +138,9 @@ func (e *Item) View() *ItemView {
 		Tool:      e.Tool,
 		Contract:  contract.CONTRACT,
 		Version:   textOrNonePtr(e.Version),
-		Present:   e.Present,
-		Missing:   e.Missing,
 		Metrics:   e.Metrics.View(),
+
+		OrderedCapabilities: OrderedCapabilities{Present: e.Present, Missing: e.Missing},
 	}
 	if e.MissingKinds != nil && e.MissingKinds.Len() > 0 {
 		out.MissingKinds = e.MissingKinds

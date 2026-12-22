@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -32,20 +31,11 @@ const (
 
 // TrialUntil reads the end of the running trial held on an account, nil when none.
 func TrialUntil(caps []byte, now time.Time) *time.Time {
-	if len(caps) == 0 {
+	trial := ReadCapabilities(caps).Trial
+	if trial == nil {
 		return nil
 	}
-	var root map[string]json.RawMessage
-	if json.Unmarshal(caps, &root) != nil {
-		return nil
-	}
-	var t struct {
-		Until string `json:"until"`
-	}
-	if raw, ok := root[TrialKey]; !ok || json.Unmarshal(raw, &t) != nil || strings.TrimSpace(t.Until) == "" {
-		return nil
-	}
-	until, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(t.Until))
+	until, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(trial.Until))
 	if err != nil || !now.Before(until) {
 		return nil
 	}

@@ -64,9 +64,6 @@ func ResetIsStated(w QuotaWindow) bool {
 const (
 	// AccountBackoffKey is the capabilities key of the account pause.
 	AccountBackoffKey = "backoff"
-	// accountBackoffLegacyKey is the former French key of the account pause; it is
-	// read and cleaned up, never written.
-	accountBackoffLegacyKey = "recul"
 	// QuotaReadBackoffKey is the capabilities key of the pause between two meter
 	// readings. No account reader looks at it.
 	QuotaReadBackoffKey = "read_backoff"
@@ -123,53 +120,25 @@ func BackoffDelayFor(reason string, n int) (delay, resetWindow time.Duration) {
 	return AccountBackoffDelay(n), AccountBackoffResetWindow
 }
 
-// ReadAccountBackoff reads the persisted backoff (or legacy French recul) object
-// from a tool account's capabilities JSON.
+// ReadAccountBackoff reads the persisted backoff object from a tool account's
+// capabilities JSON.
 func ReadAccountBackoff(caps []byte) *AccountBackoff {
-	if len(caps) == 0 {
+	stored := ReadCapabilities(caps).Backoff
+	if stored == nil {
 		return nil
 	}
-	var root map[string]any
-	if err := json.Unmarshal(caps, &root); err != nil {
+	parsed, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(stored.Until))
+	if err != nil {
 		return nil
 	}
-	for _, key := range []string{AccountBackoffKey, accountBackoffLegacyKey} {
-		raw, ok := root[key].(map[string]any)
-		if !ok {
-			continue
-		}
-		untilStr, _ := raw["until"].(string)
-		if untilStr == "" {
-			untilStr, _ = raw["jusqua"].(string)
-		}
-		untilStr = strings.TrimSpace(untilStr)
-		if untilStr == "" {
-			continue
-		}
-		parsed, err := time.Parse(time.RFC3339Nano, untilStr)
-		if err != nil {
-			parsed, err = time.Parse(time.RFC3339, untilStr)
-			if err != nil {
-				continue
-			}
-		}
-		n := 0
-		if nf, ok := raw["n"].(float64); ok && nf > 0 {
-			n = int(nf)
-		}
-		reason, _ := raw["reason"].(string)
-		stated, _ := raw["stated"].(bool)
-		atStr, _ := raw["at"].(string)
-		at, _ := time.Parse(time.RFC3339Nano, atStr)
-		return &AccountBackoff{
-			N:      n,
-			Until:  parsed.UTC(),
-			Reason: SanitizeBackoffReason(reason),
-			Stated: stated,
-			At:     at.UTC(),
-		}
+	at, _ := time.Parse(time.RFC3339Nano, stored.At)
+	return &AccountBackoff{
+		N:      max(stored.N, 0),
+		Until:  parsed.UTC(),
+		Reason: SanitizeBackoffReason(stored.Reason),
+		Stated: stored.Stated,
+		At:     at.UTC(),
 	}
-	return nil
 }
 
 // ActiveAccountBackoff returns the account's backoff state only when its retry_at
@@ -189,7 +158,6 @@ func WriteAccountBackoff(caps []byte, st *AccountBackoff) []byte {
 	if len(caps) > 0 {
 		_ = json.Unmarshal(caps, &root)
 	}
-	delete(root, accountBackoffLegacyKey)
 	// Writing the pause ends the single trial: a new failure starts another
 	// pause, a success clears it. An explicit null, not a missing key, so that a
 	// writer holding an older read cannot be taken for one that kept the trial.

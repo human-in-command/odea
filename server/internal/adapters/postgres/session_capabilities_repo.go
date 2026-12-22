@@ -97,10 +97,10 @@ func (r *SessionRepo) ResolveSessionToolAccount(
 func (r *SessionRepo) ListInstallationDeclaredModelsRaw(ctx context.Context, machineID int64) ([]sessionports.InstallationDeclaredModelsRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT LOWER(tool), COALESCE(capabilities->'models', capabilities->'modeles')
+		SELECT LOWER(tool), capabilities->'models'
 		FROM installations
 		WHERE machine_id = $1
-		  AND (capabilities->'models' IS NOT NULL OR capabilities->'modeles' IS NOT NULL)
+		  AND capabilities->'models' IS NOT NULL
 	`, machineID)
 	if err != nil {
 		return nil, fmt.Errorf("list installation declared models for machine %d: %w", machineID, err)

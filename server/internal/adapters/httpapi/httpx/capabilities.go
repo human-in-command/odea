@@ -54,7 +54,7 @@ func BuildPresentCapabilityEntryFromRaw(key string, rawVal json.RawMessage) Capa
 	if via := StringFromRawMap(vm, "via"); via != "" {
 		entry.Via = &via
 	}
-	if rel := NormalizeReliability(StringFromRawMap(vm, "reliability", "fiabilite")); rel != "" {
+	if rel := NormalizeReliability(StringFromRawMap(vm, "reliability")); rel != "" {
 		r := domain.QuotaReliability(rel)
 		entry.Reliability = &r
 	}
@@ -84,24 +84,22 @@ func MissingCapabilityEntry(kind string, whyRaw json.RawMessage, level string) C
 
 // ResolveMissingCapabilityKindFromRaw determines the absence kind of a missing capability.
 func ResolveMissingCapabilityKindFromRaw(key, reason string, missingKinds, missingCodes map[string]json.RawMessage) apiv3.CapabilityAbsenceKind {
-	if raw, ok := missingKinds[key]; ok {
-		var s string
-		if json.Unmarshal(raw, &s) == nil {
-			if k := apiv3.NormalizeCapabilityAbsenceKind(s); k != "" {
-				return k
-			}
-		}
+	var kind, code string
+	// A missing or non-text value says nothing.
+	_ = json.Unmarshal(missingKinds[key], &kind)
+	_ = json.Unmarshal(missingCodes[key], &code)
+	return absenceKind(reason, kind, code)
+}
+
+func absenceKind(reason, kind, code string) apiv3.CapabilityAbsenceKind {
+	if k := apiv3.NormalizeCapabilityAbsenceKind(kind); k != "" {
+		return k
 	}
-	if raw, ok := missingCodes[key]; ok {
-		var s string
-		if json.Unmarshal(raw, &s) == nil {
-			if code := apiv3.NormalizeQuotaReadCode(s); code != "" {
-				if code == apiv3.QuotaReadUnmeasured {
-					return apiv3.CapabilityUnsupported
-				}
-				return apiv3.CapabilityUnavailable
-			}
+	if c := apiv3.NormalizeQuotaReadCode(code); c != "" {
+		if c == apiv3.QuotaReadUnmeasured {
+			return apiv3.CapabilityUnsupported
 		}
+		return apiv3.CapabilityUnavailable
 	}
 	return InferMissingCapabilityKind(reason)
 }
@@ -156,29 +154,20 @@ func DefaultSessionCapabilities() map[string]CapabilityEntryJSON {
 	return out
 }
 
-// ExtractDeclarationMaps extracts the host, present, and missing maps from raw declaration JSON.
-func ExtractDeclarationMaps(raw []byte) (hostMap, presentMap, missingMap map[string]json.RawMessage) {
-	hostMap, presentMap, missingMap, _, _ = extractDeclarationParts(raw)
-	return hostMap, presentMap, missingMap
+// declarationBlock reads a column's declaration: its nested host block when
+// there is one.
+func declarationBlock(raw []byte) apiv3.Capabilities {
+	caps := domain.ReadCapabilities(raw)
+	if caps.Host != nil {
+		return *caps.Host
+	}
+	return caps
 }
 
-func extractDeclarationParts(raw []byte) (hostMap, presentMap, missingMap, missingKindsMap, missingCodesMap map[string]json.RawMessage) {
-	if len(raw) == 0 {
-		return nil, nil, nil, nil, nil
-	}
-	var root map[string]json.RawMessage
-	if json.Unmarshal(raw, &root) != nil || len(root) == 0 {
-		return nil, nil, nil, nil, nil
-	}
-	hostMap = root
-	if nested := RawSubMap(root, "poste", "host"); nested != nil {
-		hostMap = nested
-	}
-	presentMap = RawSubMap(hostMap, "present", "presentes")
-	missingMap = RawSubMap(hostMap, "missing", "absentes")
-	missingKindsMap = RawSubMap(hostMap, "missing_kinds")
-	missingCodesMap = RawSubMap(hostMap, "missing_codes")
-	return hostMap, presentMap, missingMap, missingKindsMap, missingCodesMap
+// ExtractDeclarationMaps extracts the present and missing maps from raw declaration JSON.
+func ExtractDeclarationMaps(raw []byte) (present map[string]json.RawMessage, missing map[string]string) {
+	block := declarationBlock(raw)
+	return block.Present, block.Missing
 }
 
 // InferMissingCapabilityKind classifies a free-text absence reason.
@@ -188,58 +177,37 @@ func InferMissingCapabilityKind(reason string) apiv3.CapabilityAbsenceKind {
 
 func applyCapabilityScopeDeclaration(caps map[string]CapabilityEntryJSON, scope string, raw []byte, allowAnyScope bool) (declaredKeys map[string]bool) {
 	declaredKeys = make(map[string]bool)
-	_, presentMap, missingMap, missingKindsMap, missingCodesMap := extractDeclarationParts(raw)
-	for k, rawVal := range presentMap {
+	block := declarationBlock(raw)
+	for k, rawVal := range block.Present {
 		if !allowAnyScope && CapabilityLevel(k) != scope {
 			continue
 		}
 		declaredKeys[k] = true
 		caps[k] = BuildPresentCapabilityEntryFromRaw(k, rawVal)
 	}
-	for k, rawVal := range missingMap {
+	for k, reason := range block.Missing {
 		if !allowAnyScope && CapabilityLevel(k) != scope {
 			continue
 		}
 		declaredKeys[k] = true
-		var reason string
-		_ = json.Unmarshal(rawVal, &reason)
-		kind := ResolveMissingCapabilityKindFromRaw(k, reason, missingKindsMap, missingCodesMap)
+		kind := absenceKind(reason, string(block.MissingKinds[k]), string(block.MissingCodes[k]))
 		caps[k] = AbsentCapabilityEntry(string(kind), reason, CapabilityLevel(k))
 	}
 	return declaredKeys
 }
 
-func rawKeyNonNull(m map[string]json.RawMessage, keys ...string) bool {
-	for _, k := range keys {
-		if raw, ok := m[k]; ok && len(raw) > 0 && string(raw) != "null" {
-			return true
-		}
-	}
-	return false
-}
-
 // ExtractCapabilitiesDeclarationMeta extracts connector declaration metadata from session capabilities JSON.
 func ExtractCapabilitiesDeclarationMeta(sessionCaps []byte) (*CapabilityDeclarationJSON, *string) {
-	hostMap, presentMap, missingMap := ExtractDeclarationMaps(sessionCaps)
-	if hostMap == nil {
+	block := declarationBlock(sessionCaps)
+	if block.Tool == "" && block.Version == "" && block.DeclaredAt == "" && block.Present == nil && block.Missing == nil {
 		return nil, nil
 	}
-	toolVal := StringFromRawMap(hostMap, "tool", "outil")
-	verVal := StringFromRawMap(hostMap, "version")
-	declAt := StringFromRawMap(hostMap, "declared_at", "declare_le")
-	contractVal := hostMap["contract"]
-	if len(contractVal) == 0 || string(contractVal) == "null" {
-		contractVal = hostMap["contrat"]
-	}
-	if toolVal != "" || verVal != "" || declAt != "" || presentMap != nil || missingMap != nil || rawKeyNonNull(hostMap, "missing", "absentes") {
-		return &CapabilityDeclarationJSON{
-			Contract:   contractVal,
-			DeclaredAt: NullableStrPtr(declAt),
-			Tool:       NullableStrPtr(toolVal),
-			Version:    NullableStrPtr(verVal),
-		}, PtrOf("connector")
-	}
-	return nil, nil
+	return &CapabilityDeclarationJSON{
+		Contract:   block.Contract,
+		DeclaredAt: NullableStrPtr(block.DeclaredAt),
+		Tool:       NullableStrPtr(block.Tool),
+		Version:    NullableStrPtr(block.Version),
+	}, PtrOf("connector")
 }
 
 // BuildSessionEffectiveCapabilitiesFull resolves effective capabilities across

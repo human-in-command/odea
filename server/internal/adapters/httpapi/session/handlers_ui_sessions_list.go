@@ -36,7 +36,7 @@ func supportsHotEffort(installationCaps, sessionCaps []byte) bool {
 	const key = "odea/session.effort.set"
 	hot := false
 	for _, raw := range [][]byte{installationCaps, sessionCaps} {
-		_, present, missing := httpx.ExtractDeclarationMaps(raw)
+		present, missing := httpx.ExtractDeclarationMaps(raw)
 		if _, ok := present[key]; ok {
 			hot = true
 		}

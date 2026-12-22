@@ -231,7 +231,7 @@ func TestSrvMachinesExtractDeclaredRootsParity(t *testing.T) {
 	}{
 		{"non_string_skipped", `{"roots":["/a",42," /b ",null]}`, []string{"/a", "/b"}},
 		{"different_case_ignored", `{"Roots":["/x"]}`, []string{}},
-		{"non_array_roots_falls_through_to_racines", `{"roots":"x","racines":["/y"]}`, []string{"/y"}},
+		{"non_array_roots_is_empty", `{"roots":"x"}`, []string{}},
 	}
 	for _, tc := range cases {
 		got := uihttp.ExtractDeclaredRoots([]byte(tc.raw))

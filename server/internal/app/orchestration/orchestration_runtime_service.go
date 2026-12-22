@@ -113,37 +113,19 @@ func advanceQuotaBackoff(prev *quotaBackoffState, now time.Time) quotaBackoffSta
 // key only: a `backoff` left by a previous version, or written by a refusal,
 // belongs to the account and never delays nor excuses a reading (#942).
 func readQuotaBackoff(caps []byte) *quotaBackoffState {
-	if len(caps) == 0 {
+	stored := domain.ReadCapabilities(caps).ReadBackoff
+	if stored == nil {
 		return nil
 	}
-	var root map[string]any
-	if err := json.Unmarshal(caps, &root); err != nil {
-		return nil
-	}
-	raw, ok := root[quotaReadBackoffKey].(map[string]any)
-	if !ok {
-		return nil
-	}
-	untilStr, _ := raw["until"].(string)
-	if strings.TrimSpace(untilStr) == "" {
-		return nil
-	}
-	parsed, err := time.Parse(time.RFC3339Nano, untilStr)
+	parsed, err := time.Parse(time.RFC3339Nano, stored.Until)
 	if err != nil {
-		parsed, err = time.Parse(time.RFC3339, untilStr)
-		if err != nil {
-			return nil
-		}
+		return nil
 	}
-	n := 0
-	if nf, ok := raw["n"].(float64); ok && nf > 0 {
-		n = int(nf)
-	}
-	return &quotaBackoffState{N: n, Until: parsed.UTC()}
+	return &quotaBackoffState{N: max(stored.N, 0), Until: parsed.UTC()}
 }
 
 // writeQuotaBackoff writes or removes the reading pause, leaving every other
-// capability key alone: the account pause (`backoff`, `recul`) belongs to
+// capability key alone: the account pause (`backoff`) belongs to
 // domain.WriteAccountBackoff, and a successful reading says nothing of the
 // account's ability to work (#942).
 func writeQuotaBackoff(caps []byte, st *quotaBackoffState) []byte {

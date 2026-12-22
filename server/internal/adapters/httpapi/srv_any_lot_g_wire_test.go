@@ -8,6 +8,7 @@ import (
 	sessionhttp "odea/server/internal/adapters/httpapi/session"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func TestSrvAnyLotGWireParity(t *testing.T) {
@@ -146,12 +147,8 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 	})
 
 	t.Run("uiQuotaMachineItem preserves empty string, non-string, and absent values", func(t *testing.T) {
-		p := map[string]any{
-			"tools":   []any{"codex", 42},
-			"seen_at": "",
-			"error":   map[string]any{"code": "timeout"},
-		}
-		got := httpx.AccountMachineToJSON("host-a", p, nil)
+		p, _ := domain.ReadAccountMachine([]byte(`{"tools":["codex",42],"seen_at":"","error":{"code":"timeout"}}`))
+		got := httpx.AccountMachineToJSON("host-a", p, apiv3.Capabilities{})
 		b, err := json.Marshal(got)
 		if err != nil {
 			t.Fatal(err)
@@ -160,7 +157,7 @@ func TestSrvAnyLotGWireParity(t *testing.T) {
 		if string(b) != want {
 			t.Fatalf("accountMachineToJSON mismatch:\n got: %s\nwant: %s", b, want)
 		}
-		absent := httpx.AccountMachineToJSON("host-b", map[string]any{}, nil)
+		absent := httpx.AccountMachineToJSON("host-b", apiv3.AccountMachine{}, apiv3.Capabilities{})
 		bAbs, err := json.Marshal(absent)
 		if err != nil {
 			t.Fatal(err)
