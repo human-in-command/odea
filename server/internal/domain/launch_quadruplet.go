@@ -119,7 +119,7 @@ func installationAccountModelsComplete(inst Installation) bool {
 	if !anyWithModels {
 		return false
 	}
-	return allWithModels && (len(inst.Accounts) > 1 || InstallationParallelAccounts(inst.Capabilities))
+	return allWithModels && (len(inst.Accounts) > 1 || InstallationParallelAccountsFact(inst.Capabilities) == ParallelAccountsYes)
 }
 
 // InstallationAvailableModels returns the concrete model identifiers declared

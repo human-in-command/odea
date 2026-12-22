@@ -46,17 +46,38 @@ func TestMultiProviderGridFilenameAndMerge(t *testing.T) {
 	}
 }
 
-func TestInstallationParallelAccountsReadsTheDeclaration(t *testing.T) {
-	if !InstallationParallelAccounts([]byte(`{"parallel_accounts":true}`)) {
-		t.Fatal("a declared true must allow parallel accounts")
+func TestInstallationParallelAccountsFactReadsTheDeclaration(t *testing.T) {
+	cases := map[string]ParallelAccountsFact{
+		`{"parallel_accounts":true}`:  ParallelAccountsYes,
+		`{"parallel_accounts":false}`: ParallelAccountsNo,
+		`{}`:                          ParallelAccountsUnknown,
+		`{"parallel_accounts":null}`:  ParallelAccountsUnknown,
 	}
-	for _, raw := range []string{`{"parallel_accounts":false}`, `{}`, `{"parallel_accounts":null}`} {
-		if InstallationParallelAccounts([]byte(raw)) {
-			t.Errorf("%s must count as one account at a time", raw)
+	for raw, want := range cases {
+		if got := InstallationParallelAccountsFact([]byte(raw)); got != want {
+			t.Errorf("%s = %q, want %q", raw, got, want)
 		}
 	}
-	if InstallationParallelAccounts(nil) {
-		t.Fatal("an installation without capabilities must count as one account at a time")
+	if got := InstallationParallelAccountsFact(nil); got != ParallelAccountsUnknown {
+		t.Fatalf("no capabilities = %q, want unknown", got)
+	}
+}
+
+func TestCombineParallelAccounts(t *testing.T) {
+	cases := []struct {
+		name  string
+		facts []ParallelAccountsFact
+		want  ParallelAccountsFact
+	}{
+		{"none", nil, ParallelAccountsUnknown},
+		{"all yes", []ParallelAccountsFact{ParallelAccountsYes, ParallelAccountsYes}, ParallelAccountsYes},
+		{"one no wins", []ParallelAccountsFact{ParallelAccountsYes, ParallelAccountsNo, ParallelAccountsUnknown}, ParallelAccountsNo},
+		{"unknown when not all yes", []ParallelAccountsFact{ParallelAccountsYes, ParallelAccountsUnknown}, ParallelAccountsUnknown},
+	}
+	for _, tc := range cases {
+		if got := CombineParallelAccounts(tc.facts); got != tc.want {
+			t.Errorf("%s = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 
@@ -64,8 +85,8 @@ func TestCheckParallelAccountAssignmentAnd409Refusal(t *testing.T) {
 	existing := []ToolAccount{{ID: 1, Provider: "anthropic", Label: "Claude Pro", Key: "anthropic:1"}}
 	second := ToolAccount{ID: 2, Provider: "anthropic", Label: "Claude Team", Key: "anthropic:2"}
 
-	// Non-parallel tool refuses a second distinct account with 409 naming the existing account.
-	ref := CheckParallelAccountAssignment("claude-code", false, existing, second)
+	// A tool declared not parallel refuses a second distinct account with 409 naming the existing account.
+	ref := CheckParallelAccountAssignment("claude-code", ParallelAccountsNo, existing, second)
 	if ref == nil {
 		t.Fatal("expected 409 refusal for second account on claude-code")
 	}
@@ -76,13 +97,25 @@ func TestCheckParallelAccountAssignmentAnd409Refusal(t *testing.T) {
 		t.Fatalf("409 refusal must name the already-attached account: why=%q what_to_do=%q", ref.Why, ref.WhatToDo)
 	}
 
+	// Unknown is refused too, but the reason says no connector has declared it yet.
+	unknown := CheckParallelAccountAssignment("opencode", ParallelAccountsUnknown, existing, second)
+	if unknown == nil || unknown.HTTPStatus() != 409 {
+		t.Fatalf("unknown fact must refuse with 409, got %+v", unknown)
+	}
+	if !strings.Contains(unknown.Why, "no connector has declared") || !strings.Contains(unknown.WhatToDo, "Update the connector") {
+		t.Fatalf("unknown refusal must say why and what to do: why=%q what_to_do=%q", unknown.Why, unknown.WhatToDo)
+	}
+	if strings.Contains(ref.Why, "no connector") {
+		t.Fatalf("a declared no must not read as unknown: %q", ref.Why)
+	}
+
 	// Re-attaching the same account is allowed.
-	if ref := CheckParallelAccountAssignment("claude-code", false, existing, existing[0]); ref != nil {
+	if ref := CheckParallelAccountAssignment("claude-code", ParallelAccountsNo, existing, existing[0]); ref != nil {
 		t.Fatalf("same account refused: %+v", ref)
 	}
 
 	// A tool declared parallel allows a second distinct account.
-	if ref := CheckParallelAccountAssignment("opencode", true, existing, second); ref != nil {
+	if ref := CheckParallelAccountAssignment("opencode", ParallelAccountsYes, existing, second); ref != nil {
 		t.Fatalf("opencode refused second account: %+v", ref)
 	}
 }

@@ -180,7 +180,7 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 		return "", err
 	}
 	if normTool != "" {
-		parallel, err := s.toolRunsParallelAccounts(ctx, userID, normTool)
+		fact, err := s.toolParallelAccounts(ctx, userID, normTool)
 		if err != nil {
 			return "", err
 		}
@@ -188,7 +188,7 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 		if err != nil {
 			return "", err
 		}
-		if ref := domain.CheckParallelAccountAssignment(normTool, parallel, existing, candidate); ref != nil {
+		if ref := domain.CheckParallelAccountAssignment(normTool, fact, existing, candidate); ref != nil {
 			return "", ref
 		}
 	}
@@ -198,25 +198,20 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 	return normTool, nil
 }
 
-// toolRunsParallelAccounts reports whether every installation of normTool the
-// user has declares that it runs several accounts at once. No installation of
-// the tool, or one whose connector does not say, is one account at a time.
-func (s *Service) toolRunsParallelAccounts(ctx context.Context, userID int64, normTool string) (bool, error) {
+// toolParallelAccounts reads what the connectors of the user's installations of
+// normTool declared about running several accounts at once.
+func (s *Service) toolParallelAccounts(ctx context.Context, userID int64, normTool string) (domain.ParallelAccountsFact, error) {
 	rows, err := s.stores.Launch.ListLaunchInstallations(ctx, userID)
 	if err != nil {
-		return false, err
+		return domain.ParallelAccountsUnknown, err
 	}
-	found := false
+	var facts []domain.ParallelAccountsFact
 	for _, row := range rows {
-		if domain.NormalizeToolAlias(row.Installation.Tool) != normTool {
-			continue
-		}
-		found = true
-		if !domain.InstallationParallelAccounts(row.Installation.Capabilities) {
-			return false, nil
+		if domain.NormalizeToolAlias(row.Installation.Tool) == normTool {
+			facts = append(facts, domain.InstallationParallelAccountsFact(row.Installation.Capabilities))
 		}
 	}
-	return found, nil
+	return domain.CombineParallelAccounts(facts), nil
 }
 
 // SetToolAccountBillingTier overrides or clears the billing tier for a tool account.

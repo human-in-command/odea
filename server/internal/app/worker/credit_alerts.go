@@ -567,5 +567,5 @@ func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSe
 // that its tool runs several accounts at once. No installation, or one whose
 // connector does not say, is one account at a time.
 func installationRunsParallel(inst *domain.Installation) bool {
-	return inst != nil && domain.InstallationParallelAccounts(inst.Capabilities)
+	return inst != nil && domain.InstallationParallelAccountsFact(inst.Capabilities) == domain.ParallelAccountsYes
 }

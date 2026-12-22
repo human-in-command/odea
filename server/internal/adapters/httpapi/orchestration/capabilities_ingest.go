@@ -163,10 +163,6 @@ func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[strin
 	}
 }
 
-// withInstallationMCP stores the installation's MCP declaration under
-// `mcp` in its capabilities. A declaration outside the closed lists is
-// dropped, as is one with no mode: the stored value is always readable by
-// GET /api/v3/machines. Server names are sorted and deduplicated.
 // withParallelAccounts keeps the connector's declaration of parallel accounts
 // as sent; nil (a connector that does not send it yet) adds nothing.
 func withParallelAccounts(caps map[string]json.RawMessage, parallel *bool) (map[string]json.RawMessage, error) {
@@ -183,6 +179,10 @@ func withParallelAccounts(caps map[string]json.RawMessage, parallel *bool) (map[
 	return out, nil
 }
 
+// withInstallationMCP stores the installation's MCP declaration under
+// `mcp` in its capabilities. A declaration outside the closed lists is
+// dropped, as is one with no mode: the stored value is always readable by
+// GET /api/v3/machines. Server names are sorted and deduplicated.
 func withInstallationMCP(caps map[string]json.RawMessage, mcp *apiv3.InstallationMCP) (map[string]json.RawMessage, error) {
 	clean := mcp.Normalized()
 	if clean == nil {

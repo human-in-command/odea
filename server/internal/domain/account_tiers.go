@@ -258,13 +258,49 @@ func billingTierRank(tier BillingTier) int {
 	}
 }
 
-// InstallationParallelAccounts reports whether the connector of an installation
-// declared that its tool runs several accounts at once on the machine. An
-// installation whose connector does not send the fact yet counts as false: one
-// account at a time, the cautious answer.
-func InstallationParallelAccounts(capabilities []byte) bool {
+// ParallelAccountsFact is what a tool's connectors say about running several
+// accounts at once on a machine. Unknown is not No: a connector that does not
+// send the fact yet keeps the cautious answer, one account at a time, and the
+// refusal says why.
+type ParallelAccountsFact string
+
+const (
+	ParallelAccountsYes     ParallelAccountsFact = "yes"
+	ParallelAccountsNo      ParallelAccountsFact = "no"
+	ParallelAccountsUnknown ParallelAccountsFact = "unknown"
+)
+
+// InstallationParallelAccountsFact reads the fact the connector of one
+// installation declared.
+func InstallationParallelAccountsFact(capabilities []byte) ParallelAccountsFact {
 	parallel := ReadCapabilities(capabilities).ParallelAccounts
-	return parallel != nil && *parallel
+	switch {
+	case parallel == nil:
+		return ParallelAccountsUnknown
+	case *parallel:
+		return ParallelAccountsYes
+	default:
+		return ParallelAccountsNo
+	}
+}
+
+// CombineParallelAccounts reads the facts of several installations of one tool:
+// yes only when every one says yes, no as soon as one says no, unknown otherwise
+// (and when there is none).
+func CombineParallelAccounts(facts []ParallelAccountsFact) ParallelAccountsFact {
+	if len(facts) == 0 {
+		return ParallelAccountsUnknown
+	}
+	combined := ParallelAccountsYes
+	for _, f := range facts {
+		switch f {
+		case ParallelAccountsNo:
+			return ParallelAccountsNo
+		case ParallelAccountsUnknown:
+			combined = ParallelAccountsUnknown
+		}
+	}
+	return combined
 }
 
 // IsNativeProvider reports whether provider is the tool's own provider, the
@@ -328,11 +364,12 @@ func CountActiveSessionsByAccount(sessions []ArbitrationSession) map[int64]int {
 }
 
 // CheckParallelAccountAssignment refuses assigning a second distinct account to
-// a tool that does not run several accounts at once (parallel false), returning
-// a 409 Conflict naming the account already attached.
-func CheckParallelAccountAssignment(tool string, parallel bool, existing []ToolAccount, candidate ToolAccount) *Refusal {
+// a tool that does not run several accounts at once (fact not yes), returning a
+// 409 Conflict naming the account already attached and saying why: the tool
+// declared it does not, or no connector has declared it yet.
+func CheckParallelAccountAssignment(tool string, fact ParallelAccountsFact, existing []ToolAccount, candidate ToolAccount) *Refusal {
 	normTool := NormalizeToolAlias(tool)
-	if normTool == "" || parallel {
+	if normTool == "" || fact == ParallelAccountsYes {
 		return nil
 	}
 	for _, acc := range existing {
@@ -348,6 +385,13 @@ func CheckParallelAccountAssignment(tool string, parallel bool, existing []ToolA
 	currentName := strings.TrimSpace(current.Label)
 	if currentName == "" {
 		currentName = current.Provider
+	}
+	if fact == ParallelAccountsUnknown {
+		return Conflict(
+			CodeParallelAccountsUnsupported,
+			fmt.Sprintf("Tool %q does not say yet whether it runs several accounts at once: no connector has declared it, so account %q (%s) is the only one attached.", normTool, currentName, current.Provider),
+			fmt.Sprintf("Update the connector on the machine that runs %q so it declares this, then assign the second account again; or detach account %q first.", normTool, currentName),
+		)
 	}
 	return Conflict(
 		CodeParallelAccountsUnsupported,
