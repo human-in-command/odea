@@ -15,6 +15,8 @@ import { tp } from '../i18n/i18n-pure.js';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.js';
 import { chronological, topAfterAppend } from '../threads/one-to-one-thread-pure.js';
 
+/** @typedef {import('../events/events-shared-pure.js').ThreadLine} ThreadLine */
+
 /**
  * Builds the thread-stream loader, grouping renderer, and live append helpers bound to a
  * `messages.js` instance.
@@ -60,7 +62,9 @@ export function createMessageStream({
     const filtered = (items || []).filter((m) => !isDeckCarrierBubble(m) && !isDraftFilePill(m, pillDocumentState(m)));
     const visible = groupHumanCarriers(filtered);
     const groups = [];
-    for (const g of mergeEvents(visible)) {
+    // The lines of the page are server messages: their partial type comes from the page's payload,
+    // not from missing data, so they are typed as ThreadLine for mergeEvents.
+    for (const g of mergeEvents(/** @type {ThreadLine[]} */ (visible))) {
       const last = groups[groups.length - 1];
       if (last && !last.rendu && !g.rendu && !isStandaloneCarrier(last.m) && !isStandaloneCarrier(g.m)
         && continuationOf(last.membres[last.membres.length - 1], g.m)) {
