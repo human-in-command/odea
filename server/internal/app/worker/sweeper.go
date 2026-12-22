@@ -146,12 +146,13 @@ func (s *Service) purgeExpiredState(ctx context.Context) {
 func (s *Service) runSweeperRetention(ctx context.Context, now time.Time) (int, error) {
 	actCutoff := now.AddDate(0, 0, -s.cfg.ActivityRetentionDays)
 	authCutoff := now.AddDate(0, 0, -s.cfg.AuthRetentionDays)
-	purged, err := s.stores.Cleanup.PurgeOldRecords(ctx, actCutoff, authCutoff, s.cfg.PurgeMaxRows)
+	loadCutoff := now.AddDate(0, 0, -s.cfg.LoadRetentionDays)
+	purged, err := s.stores.Cleanup.PurgeOldRecords(ctx, actCutoff, authCutoff, loadCutoff, s.cfg.PurgeMaxRows)
 	if err != nil {
 		return 0, err
 	}
 	if purged.ActivityMinutes > 0 || purged.AuthRefusals > 0 || purged.UILogins > 0 ||
-		purged.ConductEvents > 0 || purged.WriteRefusals > 0 || purged.CommandUsage > 0 {
+		purged.ConductEvents > 0 || purged.WriteRefusals > 0 || purged.CommandUsage > 0 || purged.MachineLoad > 0 {
 		s.logger.Info("sweeper purged expired records",
 			slog.Int64("activity_minutes", purged.ActivityMinutes),
 			slog.Int64("auth_refusals", purged.AuthRefusals),
@@ -159,6 +160,7 @@ func (s *Service) runSweeperRetention(ctx context.Context, now time.Time) (int, 
 			slog.Int64("conduct_events", purged.ConductEvents),
 			slog.Int64("write_refusals", purged.WriteRefusals),
 			slog.Int64("command_usage", purged.CommandUsage),
+			slog.Int64("machine_load", purged.MachineLoad),
 		)
 	}
 	attCutoff := now.Add(-24 * time.Hour)
