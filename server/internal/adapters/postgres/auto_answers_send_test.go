@@ -145,8 +145,22 @@ func TestAutomaticAnswerSending(t *testing.T) {
 		t.Fatalf("record = %+v, %v", rec, err)
 	}
 	facts, err := ui.LoadAutoAnswerCorrectionFacts(ctx, sent, rec)
-	if err != nil || facts.Received || facts.NobodyWillRead {
+	if err != nil || facts.Received || facts.NobodyWillRead || facts.LaunchedSessions != 0 {
 		t.Fatalf("facts = %+v, %v", facts, err)
+	}
+	// Launches are recorded under the connector's real spawn type; an
+	// unrelated action of the requester must not count.
+	for _, actionType := range []string{"odea/host.session.spawn", "odea/session.terminate"} {
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO actions (type, requester_kind, requester_session_id, requester_handle, depth, state, parameters, requested_at)
+			VALUES ($1, 'agent', $2, 'author@demo', 1, 'done', '{}'::jsonb, $3)
+		`, actionType, sessionID, rec.SentAt); err != nil {
+			t.Fatalf("seed action %s: %v", actionType, err)
+		}
+	}
+	facts, err = ui.LoadAutoAnswerCorrectionFacts(ctx, sent, rec)
+	if err != nil || facts.LaunchedSessions != 1 {
+		t.Fatalf("launched sessions = %+v, %v; want 1 (spawn only)", facts, err)
 	}
 
 	// The memory decision source reads the card as automatic.

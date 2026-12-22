@@ -405,7 +405,9 @@ func (r *UIRepo) LoadAutoAnswerCorrectionFacts(ctx context.Context, requestID in
 		  (SELECT COUNT(*) FROM messages m
 		   WHERE m.author_session IN (SELECT id FROM line) AND m.id > $3 AND m.deleted_at IS NULL),
 		  (SELECT COUNT(*) FROM actions ac
-		   WHERE ac.requester_session_id IN (SELECT id FROM line) AND ac.type = 'launch' AND ac.requested_at >= $4),
+		   WHERE ac.requester_session_id IN (SELECT id FROM line)
+		     AND ac.type IN ('odea/host.session.spawn', 'launch', 'spawn')
+		     AND ac.requested_at >= $4),
 		  NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id IN (SELECT id FROM line) AND s.ended_at IS NULL)
 		  AND NOT EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id IN (SELECT id FROM line) AND h.state = 'hibernated')
 	`, rec.AuthorSessionID, requestID, rec.AnswerMessageID, rec.SentAt).Scan(
