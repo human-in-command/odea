@@ -216,7 +216,7 @@ This page lists every name that Odea accepts today and that the next major versi
 | `lancer` | `--niveau` | `--level` | 0.1.0 |
 | `lancer` | `--approuve-par` | `--approved-by` | 0.3.0 |
 | `lancer` | `--parce-que` | `--because` | 0.3.0 |
-| `lancer` | `--depot` | `--repo --project` | 0.1.0 |
+| `lancer` | `--depot` | `--repo` | 0.1.0 |
 | `lancer` | `--dossier` | `--folder` | 0.1.0 |
 | `lancer` | `--modele` | `--model` | 0.1.0 |
 | `lancer` | `--confirmer` | `--confirm` | 0.1.0 |
@@ -311,6 +311,7 @@ Some gestures are not in the grammar (`connector/grammaire.json`): the code read
 
 | Command | Current gesture | Name to use | Since |
 |---|---|---|---|
+| `projects` | `liste` | `list` | 0.1.0 |
 | `projects` | `voir` | `show` | 0.1.0 |
 | `projects` | `decrire` | `describe` | 0.1.0 |
 | `projects` | `corriger` | `edit` | 0.1.0 |
@@ -330,6 +331,10 @@ Some gestures are not in the grammar (`connector/grammaire.json`): the code read
 | `doc` | `archiver` | `archive` | 0.1.0 |
 | `doc` | `restaurer` | `restore` | 0.1.0 |
 | `doc` | `epingler` | `pin` | 0.1.0 |
+| `doc`, `bloc` `--choices` | `retenu` | `kept` | 0.1.0 |
+| `doc`, `bloc` `--choices` | `a_refaire` | `to_redo` | 0.1.0 |
+| `doc`, `bloc` `--choices` | `ecarte` | `discarded` | 0.1.0 |
+| `doc`, `bloc` `--choices` | `a_voir` | `to_review` | 0.1.0 |
 | `doc` | `desepingler` | `unpin` | 0.1.0 |
 
 ## Synonyms and former names
@@ -350,6 +355,7 @@ These names are not in the grammar tables above. Each one is answered like its c
 | `depots` | `projects` | 0.1.0 | command (former name) |
 | `fait` | `fini` (value), now `done` | 0.1.0 | value of `statut`, `etat` (grammar alias) |
 | `travail` | `assemblage` (`deck`) | 0.1.0 | value of `genre` in `archiver-document`, `restaurer-document`, `epingler-document`, `desepingler-document` (grammar alias) |
+| `lancer` `--project` | `--repo` | 0.1.0 | option (English synonym of `--repo`) |
 
 ## System subcommands and their flags
 
