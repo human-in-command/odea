@@ -18,10 +18,8 @@ import { choiceHolder, screenBlock } from './decks-screen-work.js';
 /** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
 /** @typedef {import('./decks-screen-work.js').DeckDoc} DeckDoc */
 /** @typedef {import('./decks-screen-work.js').Failure} Failure */
-/**
- * @template {keyof import('../../../tests/front/types/api.generated').Routes} R
- * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
- */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentDeckRemarkListResponse} RemarkPage */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckDetailResponse} DeckDetail */
 /** @typedef {import('./decks-remarks-pure.js').DeckRemark} DeckRemark */
 /** @typedef {import('./decks-choices-pure.js').DeckChoice} DeckChoice */
 
@@ -145,7 +143,7 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
     for (let i = 0; i < 20; i++) {
       const q = new URLSearchParams({ limit: '200' });
       if (after) q.set('after', after);
-      /** @type {Reply<'GET /api/v3/threads/{thread_id}/decks/{document_id}/remarks'>} */
+      /** @type {RemarkPage} */
       const page = await api('GET', `${remarkListPath(tid, docId)}?${q}`);
       if (page) rememberRefs(page.refs, (page.items || []).map((r) => r && r.body).filter(Boolean));
       for (const r of (page && page.items) || []) {
@@ -168,7 +166,7 @@ function createReader({ state, tid, docId, visitLine, lineState, drawRoundTabs, 
       if (state.archives) qs.set('archived', 'true');
       if (state.selectedRound !== null) qs.set('round', String(state.selectedRound));
       const qStr = qs.toString();
-      /** @type {Reply<'GET /api/v3/threads/{thread_id}/decks/{document_id}'>} */
+      /** @type {DeckDetail} */
       const d = await api('GET', `/api/v3/threads/${tid}/decks/${docId}${qStr ? `?${qStr}` : ''}`);
       if (state.unmounted) return;
       const deckTexts = /** @type {string[]} */ ([]);

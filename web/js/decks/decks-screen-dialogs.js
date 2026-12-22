@@ -24,6 +24,11 @@ import { screenBlock } from './decks-screen-work.js';
 /** @typedef {import('./decks-screen-work.js').ScreenBlock} ScreenBlock */
 /** @typedef {import('./decks-screen-work.js').DeckWords} DeckWords */
 /** @typedef {import('./decks-screen-work.js').Failure} Failure */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BlockResponse} BlockWrite */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentBlockCorrectedResponse} BlockCorrected */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentProposalCreateResponse} ProposalCreated */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentProposalAcceptResponse} ProposalAccepted */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentProposalDecisionResponse} ProposalDecided */
 /**
  * @template {keyof import('../../../tests/front/types/api.generated').Routes} R
  * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
@@ -171,7 +176,7 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
         if ('error' in c) { title.focus(); return c.error; }
         const after = afterForSection(state.blocks, or.value ? Number(or.value) : null);
         try {
-          /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/sections'>} */
+          /** @type {BlockWrite} */
           const r = await api('POST', sectionsPath(tid, docId), { content: c.content, after });
           closeWindow();
           await read();
@@ -280,7 +285,7 @@ function createCorrectDialog({ state, tid, block, words, canCorrect, draw, read,
         const c = correctionBody(base, input.value, reason.value);
         if ('erreur' in c && c.erreur) { input.focus(); return c.erreur; }
         try {
-          /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals'>} */
+          /** @type {BlockCorrected | ProposalCreated} */
           const r = await api('POST', correctPath(tid, id), 'corps' in c ? c.corps : undefined);
           const after = r && 'block' in r ? screenBlock(r.block) : null;
           if (after) state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), after));
@@ -351,7 +356,7 @@ function createProposalDialogs({ state, tid, canWrite, block, words, draw, read,
       err.hidden = true;
       const r = cause.value.trim();
       try {
-        /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept'> | Reply<'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject'>} */
+        /** @type {ProposalAccepted | ProposalDecided} */
         const rep = await api('POST', decidePath(tid, p.id, action), action === 'reject' && r ? { reason: r } : {});
         const x = block(id);
         const accepted = rep && 'block' in rep ? rep.block : null;

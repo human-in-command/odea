@@ -24,6 +24,8 @@ import { IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 /** @typedef {import('./decks-screen-work.js').Failure} Failure */
 /** @typedef {import('./decks-screen-work.js').HumanLine} HumanLine */
 /** @typedef {import('./decks-screen-work.js').ListedDocument} ListedDocument */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckLifecycleResponse} DeckLifecycle */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckResponse} DeckWrite */
 /**
  * @template {keyof import('../../../tests/front/types/api.generated').Routes} R
  * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
@@ -105,7 +107,8 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
   /** Archive for everyone, or restore. */
   async function archiveAction(/** @type {'archive' | 'restore'} */ action) {
     try {
-      /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive'>} */
+      // the lifecycle answer on archive, the deck on restore
+      /** @type {DeckLifecycle | DeckWrite} */
       const update = await api('POST', archivePath(tid, 'travail', docId, action));
       if (state.unmounted) return;
       // the cast puts back the blocks of the screen as those of the document: the same blocks,
@@ -131,7 +134,7 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
     state.busy = true;
     const action = state.doc.pinned_at ? 'unpin' : 'pin';
     try {
-      /** @type {Reply<'POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/pin'>} */
+      /** @type {DeckWrite} */
       const update = await api('POST', pinPath(tid, 'travail', docId, action));
       state.busy = false;
       if (state.unmounted) return;
