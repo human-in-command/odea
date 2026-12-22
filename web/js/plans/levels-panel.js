@@ -9,7 +9,7 @@
  * Native ES module, zero bundler, DOM-node construction only, zero emojis.
  */
 
-import { clear, h } from '../core/core.js';
+import { appendAll, clear, h } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { toolIcon } from '../machines/tool-icons.js';
 import { buildLevelsCascade } from './levels-cascade-pure.js';
@@ -332,7 +332,8 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
     const onExpand = (rank) => { expandedRank = rank; drawBody(); };
     const onCollapse = () => { expandedRank = null; drawBody(); };
 
-    clear(pop).append(
+    // appendAll skips an absent child (the native append would write the word "null").
+    appendAll(clear(pop), [
       h('div', { class: 'lv-pop-head' },
         h('div', { class: 'lv-pop-hl' },
           h('div', { class: 'lv-pop-htop' },
@@ -362,7 +363,8 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
         })),
       h('div', { class: 'lv-pop-foot' },
         h('div', { class: 'lv-honest' }, infoSvg(), h('span', { text: tp('levels.honest_note') })),
-        h('a', { class: 'lv-set-btn', href: '/subscriptions', onclick: handleClose, text: tp('levels.set_link') })));
+        h('a', { class: 'lv-set-btn', href: '/subscriptions', onclick: handleClose, text: tp('levels.set_link') })),
+    ]);
   };
 
   redrawByPop.set(pop, drawBody);
