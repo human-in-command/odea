@@ -23,6 +23,7 @@ export function g5Model(entry, settings) {
     repo: s.repo || NO_REPOSITORY, travaille: !!s.travaille, pct: s.pct,
     isMine: s.isMine !== false, ownerName: s.ownerName || null,
     lentTeam: lentTeamOf(s, entry.sharing, b2Active),
+    code: s.code || null, launcher: s.launcher || null,
   }));
   // my agents lent to one team sit in that team's quarter, not on a repository island
   const sessions = b2Active ? allSessions.filter((s) => s.isMine && s.lentTeam == null) : allSessions;

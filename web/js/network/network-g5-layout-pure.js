@@ -5,6 +5,7 @@
  * Pure logic: neither DOM nor network.
  */
 
+import { seatCity } from './network-city-places-pure.js';
 import { circularMeanAngle, g5PointAngle, g5ThreadAngle, resolveCompassSlots } from './network-g5-angles-pure.js';
 import { GLIDE, applyGlide, membership, placesOf, planGlide } from './network-g5-glide-pure.js';
 import { g5CircleOf, g5SessionPositions, setGuests } from './network-g5-islands-pure.js';
@@ -29,12 +30,21 @@ import { placeProjects, seatProject } from './network-places-pure.js';
  *  result then says `gliding` (lay out again soon) and `tightens` (sessions just left, the
  *  scene closes up), and an emptied island is listed with `n: 0` and its `fade`.
  */
+/**
+ * The sessions of a repository on their places, as the chosen view seats them.
+ * @param {typeof G5 & {city?: boolean}} r @param {any[]} members
+ * @returns {{m: any[], R: number}}
+ */
+function seatIn(r, members) {
+  return r.city ? seatCity(members, r) : seatProject(members, r);
+}
+
 /** Where everything goes: each repository seats its sessions, then the repositories take their places. */
 function g5Targets(m) {
   const { r, byRepository, lentShares } = m;
   const O = [];
   for (const [repo, members] of byRepository) {
-    const { m: seated, R } = seatProject(members, r);
+    const { m: seated, R } = seatIn(r, members);
     O.push({ repo, m: seated, R, x: 0, z: 0, travail: seated.filter((n) => n.travaille).length });
   }
   O.sort((a, b) => cmp(a.repo, b.repo));

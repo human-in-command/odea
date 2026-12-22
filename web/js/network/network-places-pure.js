@@ -59,7 +59,7 @@ export function projectRadius(n, r = G5) { return sessionSpacing(r) * 0.7 * Math
  * far from each other).
  * @param {string} name
  */
-function drawn(name) {
+export function drawn(name) {
   let h = 0x811c9dc5;
   for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 0x01000193);
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
