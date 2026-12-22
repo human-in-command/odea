@@ -87,7 +87,7 @@ func (a *Agent) prepareMCP(folder string) ([][2]string, error) {
 		return nil, err
 	}
 	if !pr.Present {
-		return nil, nil
+		return nil, a.removeStaleMCP(folder, path, ours)
 	}
 	resolvedSet, failures := mcpconf.ResolveHelpers(folder, pr.Servers, a.mcpHelper)
 	if len(failures) > 0 {
@@ -95,7 +95,10 @@ func (a *Agent) prepareMCP(folder string) ([][2]string, error) {
 	}
 	doc, env, notes2 := mcpconf.TranslateCursor(pr.Servers, resolvedSet, nil)
 	notes := append(append([]string(nil), pr.Notes...), notes2...)
-	if len(doc.Servers) == 0 && !ours {
+	if len(doc.Servers) == 0 && ours {
+		return nil, a.removeStaleMCP(folder, path, ours)
+	}
+	if len(doc.Servers) == 0 {
 		for _, n := range notes {
 			a.journal("mcp %s : %s", folder, n)
 		}
@@ -121,6 +124,20 @@ func (a *Agent) prepareMCP(folder string) ([][2]string, error) {
 		a.journal("mcp %s : %s", folder, strings.Join(names, ", "))
 	}
 	return env, nil
+}
+
+// removeStaleMCP deletes the generated `.cursor/mcp.json` once the project has
+// no `.mcp.json` server left to translate. Only a file carrying the Odea mark
+// (ours) is ever removed; the caller has already refused symlinks.
+func (a *Agent) removeStaleMCP(folder, path string, ours bool) error {
+	if !ours {
+		return nil
+	}
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("cannot remove stale .cursor/mcp.json: %w", err)
+	}
+	a.journal("mcp %s: stale generated .cursor/mcp.json removed", folder)
+	return nil
 }
 
 // isOurMCP: any non-empty mark is ours, including legacy pre-0.4.0 "agoraMcp",
