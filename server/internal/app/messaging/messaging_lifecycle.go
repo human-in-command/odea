@@ -186,7 +186,7 @@ func (s *Service) lockAuthorizedThreadForGoal(txCtx context.Context, actor domai
 				apiv3.CodeThreadNotOperable,
 				fmt.Sprintf("Thread %d is not yours: closing, renaming, setting the goal or reopening is reserved to its owner (personal thread) or to the members of its team (team thread).", loaded.ID),
 				"Ask its owner or a member of its team.",
-			).WithDetails(map[string]any{"thread_id": loaded.ID})
+			).WithDetail("thread_id", loaded.ID)
 		}
 	}
 	if loaded.State == domain.ThreadStateArchived {

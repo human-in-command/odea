@@ -2,6 +2,7 @@ package content
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"odea/server/internal/domain"
@@ -53,7 +54,7 @@ func TestGuestLineRepliesOnlyToALineTheGuestReads(t *testing.T) {
 		{ID: 101, Kind: domain.MessageKindMessage},
 		{ID: 102, Kind: domain.MessageKindSystem, Event: "closed"},
 		{ID: 103, Kind: domain.MessageKindSystem, Event: "document"},
-		{ID: 104, Kind: domain.MessageKindSystem, Event: "invited", EventData: map[string]any{"cause": "gateway", "gateway_id": float64(2)}},
+		{ID: 104, Kind: domain.MessageKindSystem, Event: "invited", EventData: json.RawMessage(`{"cause": "gateway", "gateway_id": 2}`)},
 		nil, // deleted, archived or older than the guest's entry
 	}
 	var rows []contentports.GatewayMessageRow

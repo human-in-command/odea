@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -28,6 +29,13 @@ func TestGuestThreadLineShowsOnlyWhatIsAllowed(t *testing.T) {
 	gw := GatewayRecord{ID: 7, Name: "Guest"}
 	const secret = "dev@workstation#abcde: internal reason"
 	type data = map[string]any
+	raw := func(d data) json.RawMessage {
+		b, err := json.Marshal(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
 
 	for _, tc := range []struct {
 		event string
@@ -51,7 +59,7 @@ func TestGuestThreadLineShowsOnlyWhatIsAllowed(t *testing.T) {
 		{"removed", data{"by": "gateway", "gateway": 7.0, "stage": "expired"}, secret},
 		{"invited", data{"par": "passerelle", "qui": "Guest"}, secret},
 	} {
-		got, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, tc.data, gw, nil)
+		got, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, raw(tc.data), gw, nil)
 		if !ok || got != tc.want {
 			t.Errorf("%s %v = (%q, %v), want %q", tc.event, tc.data, got, ok, tc.want)
 		}
@@ -93,12 +101,12 @@ func TestGuestThreadLineShowsOnlyWhatIsAllowed(t *testing.T) {
 		{"invited", data{"by": "gateway", "gateway_id": 8.0}},
 		{"invited", data{"par": "passerelle", "qui": "Other"}},
 	} {
-		if got, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, tc.data, gw, nil); ok {
+		if got, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, raw(tc.data), gw, nil); ok {
 			t.Errorf("%s %v is shown to the guest: %q", tc.event, tc.data, got)
 		}
 	}
 
-	if _, ok := GuestThreadLine(MessageKindSystem, "joined", secret, data{"par": "passerelle", "qui": "Guest"}, gw, map[string]struct{}{"Guest": {}}); ok {
+	if _, ok := GuestThreadLine(MessageKindSystem, "joined", secret, raw(data{"par": "passerelle", "qui": "Guest"}), gw, map[string]struct{}{"Guest": {}}); ok {
 		t.Error("a name two guests share does not tell whose line it is")
 	}
 	for _, kind := range []string{MessageKindMessage, MessageKindRequest} {

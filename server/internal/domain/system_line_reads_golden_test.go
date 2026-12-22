@@ -52,11 +52,9 @@ func TestGuestLineReadsGolden(t *testing.T) {
 	gw := GatewayRecord{ID: 7, Name: "Guest"}
 	var got []string
 	for _, line := range goldenLines {
-		var data map[string]any
-		_ = json.Unmarshal([]byte(line), &data)
 		for _, event := range []string{"invited", "joined", "removed", "closed"} {
 			for _, others := range []map[string]struct{}{nil, {"Guest": {}}} {
-				text, shown := GuestThreadLine(MessageKindSystem, event, "content", data, gw, others)
+				text, shown := GuestThreadLine(MessageKindSystem, event, "content", json.RawMessage(line), gw, others)
 				if !shown {
 					text = "-"
 				}
