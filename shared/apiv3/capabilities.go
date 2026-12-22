@@ -106,7 +106,6 @@ type DeclaredConnector struct {
 type StoredInventory struct {
 	Tools        []json.RawMessage `json:"tools"`
 	Roots        []json.RawMessage `json:"roots"`
-	Accounts     []json.RawMessage `json:"accounts"`
 	ToolAccounts []json.RawMessage `json:"tool_accounts"`
 }
 
