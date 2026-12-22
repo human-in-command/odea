@@ -76,6 +76,11 @@ type DeclarationInstallation struct {
 	Provider     string                         `json:"provider,omitempty"`
 	Accounts     []InstallationAccountPayload   `json:"accounts,omitempty"`
 	MCP          *apiv3.InstallationMCP         `json:"mcp,omitempty"`
+	// The tool's declared tested range and the status of the installed version
+	// against it. They are all absent when the tool declares no range.
+	TestedMinVersion *string            `json:"tested_min_version,omitempty"`
+	TestedMaxVersion *string            `json:"tested_max_version,omitempty"`
+	CompatStatus     apiv3.CompatStatus `json:"compat_status,omitempty"`
 }
 
 // DeclarationConnectorInfo identifies the connector binary version and fingerprint.
