@@ -18,7 +18,7 @@ import (
 // -- threads --
 
 func legacyOpenReminders(raw any) []apiv3.ConductReminder {
-	rawRems := rawArrayObjects(raw, "reminders")
+	rawRems := rawArrayObjects(rawBytesOf(raw), "reminders")
 	if len(rawRems) == 0 {
 		return nil
 	}
@@ -269,7 +269,7 @@ func warnedCountText(warned []string, raw any) string {
 		return strconv.Itoa(len(warned))
 	}
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(rawBytesOf(raw), &obj) != nil {
 		return ""
 	}
 	rawVal := bytes.TrimSpace(obj["warned"])
@@ -368,7 +368,7 @@ func (g *Operations) leave(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	var legacy legacyLeaveFields
-	_ = json.Unmarshal(rawJSONBytes(raw), &legacy)
+	_ = json.Unmarshal(rawBytesOf(raw), &legacy)
 	t := "ok thread " + a.String("thread") + " left (you can be invited again)"
 	// The line of your agent (before v15) left with you: the other sessions
 	// that participated through it leave too.

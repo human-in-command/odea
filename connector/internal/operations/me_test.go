@@ -44,7 +44,7 @@ func TestContextLine(t *testing.T) {
 	for _, c := range cases {
 		rawResp := v3fake.Reply(t, sheet, pyjson.O("metrics", object(t, c.metric)))
 		var resp apiv3.SessionCapabilitiesResponse
-		_ = decodeRuntimeJSON(rawResp, &resp)
+		_ = decodeRuntimeJSON(rawBytesOf(rawResp), &resp)
 		if got := contextLine(resp.Metrics, nil); got != c.want {
 			t.Errorf("%s : %q, veut %q", c.name, got, c.want)
 		}

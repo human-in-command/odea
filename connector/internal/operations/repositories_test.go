@@ -501,7 +501,7 @@ func TestProjectsDescribePassesRemoteOnExistingProject(t *testing.T) {
 			var sent struct {
 				Remote laxString `json:"remote"`
 			}
-			_ = decodeRawJSON(body, &sent)
+			_ = decodeRawJSON(rawBytesOf(body), &sent)
 			sentRemote = sent.Remote.String()
 			return pyjson.O("id", int64(7), "display_name", "product-name", "current_version", int64(2)), nil
 		default:
@@ -534,7 +534,7 @@ func TestProjectsProposeRequestAndOutput(t *testing.T) {
 			t.Fatalf("unexpected call: %s %s", method, path)
 		}
 		var m map[string]any
-		decodeRawJSON(body, &m)
+		decodeRawJSON(rawBytesOf(body), &m)
 		bodies = append(bodies, m)
 		callCount++
 		if callCount == 1 {

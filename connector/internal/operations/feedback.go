@@ -58,7 +58,7 @@ func (g *Operations) feedback(a A, text *string) (Output, error) {
 	if resp.ID > 0 {
 		id = strconv.FormatInt(resp.ID, 10)
 	} else {
-		id = rawStringField(raw, "id")
+		id = rawStringField(rawBytesOf(raw), "id")
 	}
 	cat := resp.Category
 	if cat == "" {

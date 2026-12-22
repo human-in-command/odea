@@ -168,11 +168,11 @@ func TestProjectsDescribeCreatesThenWritesValidSheet(t *testing.T) {
 			return nil, errors.New("not found")
 		case method == "POST" && path == "/api/v3/projects":
 			creates++
-			_ = decodeRawJSON(body, &createBody)
+			_ = decodeRawJSON(rawBytesOf(body), &createBody)
 			return pyjson.O("id", int64(9), "display_name", "missing/project"), nil
 		case method == "PUT" && strings.HasPrefix(path, "/api/v3/projects/") && strings.HasSuffix(path, "/sheet"):
 			puts++
-			_ = decodeRawJSON(body, &putBody)
+			_ = decodeRawJSON(rawBytesOf(body), &putBody)
 			return pyjson.O("id", int64(9), "display_name", "missing/project", "current_version", int64(1)), nil
 		default:
 			t.Fatalf("unexpected call: %s %s", method, path)

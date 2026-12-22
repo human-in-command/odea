@@ -55,7 +55,7 @@ func (g *Operations) docList(thread string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	rawItems := rawArrayObjects(raw, "items")
+	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
 	var pins, others []string
 	for i := range r.Items {
 		d := &r.Items[i]
@@ -143,7 +143,7 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 			" · " + docStateLabel(&d.DeckResponse) + " · " + docNatureLabel(&d.DeckResponse) + " · " + docRoundLabel(&d.DeckResponse) +
 			" · " + nBlocks(d.BlockCount) + " · " + formatWho(d.Owner) + audienceMark(audienceFromDeck(&d.DeckResponse, raw)) + ")",
 	}
-	lines = append(lines, docOriginLines(&d.DeckResponse, rawHasNonNullField(raw, "is_origin"))...)
+	lines = append(lines, docOriginLines(&d.DeckResponse, rawHasNonNullField(rawBytesOf(raw), "is_origin"))...)
 	if archivedAt != "" {
 		by := ""
 		if p := derefStr(d.ArchivedBy); p != "" {

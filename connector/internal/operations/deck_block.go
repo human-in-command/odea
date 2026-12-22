@@ -472,10 +472,10 @@ func (g *Operations) blockRead(a A) (Output, error) {
 	}
 	b := r.Block
 	versions := r.Versions
-	rawVersions := rawArrayObjects(raw, "versions")
+	rawVersions := rawArrayObjects(rawBytesOf(raw), "versions")
 	if len(versions) == 0 {
 		versions = r.Items
-		rawVersions = rawArrayObjects(raw, "items")
+		rawVersions = rawArrayObjects(rawBytesOf(raw), "items")
 	}
 	lines := []string{blockHead(&b)}
 	for i := range versions {

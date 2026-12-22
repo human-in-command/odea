@@ -10,28 +10,12 @@ import (
 
 // decodeRawJSON decodes an arbitrary response value (such as *pyjson.Object,
 // map[string]any, json.RawMessage, or struct) into dst.
-func decodeRawJSON(raw any, dst any) error {
+func decodeRawJSON(raw json.RawMessage, dst any) error {
 	return decodeRuntimeJSON(raw, dst)
 }
 
-func isJSONObjectRaw(raw any) bool {
-	if raw == nil {
-		return false
-	}
-	var data []byte
-	switch v := raw.(type) {
-	case json.RawMessage:
-		data = v
-	case []byte:
-		data = v
-	default:
-		var err error
-		data, err = json.Marshal(v)
-		if err != nil {
-			return false
-		}
-	}
-	trimmed := bytes.TrimSpace(data)
+func isJSONObjectRaw(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
 	return len(trimmed) > 0 && trimmed[0] == '{'
 }
 
@@ -50,39 +34,23 @@ func (g *Operations) getRuntime(path string, dst any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if isFalsyJSONRaw(r) {
+	if isFalsyJSONRaw(rawBytesOf(r)) {
 		if dst != nil {
 			_ = decodeRawJSON(json.RawMessage("{}"), dst)
 		}
 		return json.RawMessage("{}"), nil
 	}
-	if r != nil && !isJSONObjectRaw(r) {
+	if r != nil && !isJSONObjectRaw(rawBytesOf(r)) {
 		return nil, &OperationError{"AttributeError"}
 	}
 	if dst != nil {
-		_ = decodeRawJSON(r, dst)
+		_ = decodeRawJSON(rawBytesOf(r), dst)
 	}
 	return orElseRaw(r), nil
 }
 
-func isFalsyJSONRaw(raw any) bool {
-	if raw == nil {
-		return true
-	}
-	var data []byte
-	switch v := raw.(type) {
-	case json.RawMessage:
-		data = v
-	case []byte:
-		data = v
-	default:
-		var err error
-		data, err = json.Marshal(v)
-		if err != nil {
-			return true
-		}
-	}
-	return isFalsyJSON(bytes.TrimSpace(data))
+func isFalsyJSONRaw(raw json.RawMessage) bool {
+	return isFalsyJSON(bytes.TrimSpace(raw))
 }
 
 // laxFloat decodes a strict JSON number (int or float, never bool or string).

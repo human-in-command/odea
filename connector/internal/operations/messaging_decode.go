@@ -19,7 +19,7 @@ func decodeMessagingReply[T any](r any) (T, any, error) {
 	if r == nil {
 		return zero, json.RawMessage("{}"), nil
 	}
-	b := rawJSONBytes(r)
+	b := rawBytesOf(r)
 	if len(b) == 0 {
 		return zero, nil, &OperationError{"AttributeError"}
 	}
@@ -341,7 +341,7 @@ func decodeStrictStringList(raw json.RawMessage) []string {
 
 func msgRawFieldNullOrStrictInt(raw any, key string) (isNull bool, val int64, validInt bool) {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(rawBytesOf(raw), &obj) != nil {
 		return false, 0, false
 	}
 	rawVal, exists := obj[key]
@@ -358,7 +358,7 @@ func msgRawFieldNullOrStrictInt(raw any, key string) (isNull bool, val int64, va
 
 func msgRawFieldID(raw any, key string) (int64, bool) {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(rawBytesOf(raw), &obj) != nil {
 		return 0, false
 	}
 	rawVal, exists := obj[key]
@@ -394,7 +394,7 @@ func msgRawObjectFieldBool(rawObj json.RawMessage, objKey, boolKey string) bool 
 
 func msgRawNestedObject(raw any, key string) json.RawMessage {
 	var outer map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &outer) != nil {
+	if json.Unmarshal(rawBytesOf(raw), &outer) != nil {
 		return nil
 	}
 	nested := bytes.TrimSpace(outer[key])
@@ -406,7 +406,7 @@ func msgRawNestedObject(raw any, key string) json.RawMessage {
 
 func msgRawHasStringField(raw any, key string) bool {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(rawBytesOf(raw), &obj) != nil {
 		return false
 	}
 	val := bytes.TrimSpace(obj[key])
@@ -419,7 +419,7 @@ func msgRawHasStringField(raw any, key string) bool {
 
 func msgRawString(raw any, key string) string {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(rawBytesOf(raw), &obj) != nil {
 		return ""
 	}
 	val := bytes.TrimSpace(obj[key])
@@ -435,7 +435,7 @@ func msgRawString(raw any, key string) string {
 
 func msgRawBool(raw any, key string) (bool, bool) {
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(rawBytesOf(raw), &obj) != nil {
 		return false, false
 	}
 	val := bytes.TrimSpace(obj[key])

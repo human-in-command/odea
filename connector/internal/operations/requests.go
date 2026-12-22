@@ -191,7 +191,7 @@ func (g *Operations) requests(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	rawItems := rawArrayObjects(raw, "items")
+	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
 	var lines []string
 	for i, d := range r.Items {
 		var rawItem json.RawMessage

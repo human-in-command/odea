@@ -64,9 +64,9 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 	var served *apiv3.OnboardingVersions
 	servedOnRequest := false
 	items := resp.Machines
-	rawListField, _ := rawObjectField(raw, "machines")
+	rawListField, _ := rawObjectField(rawBytesOf(raw), "machines")
 	if len(items) == 0 {
-		if legacyItems, ok := rawObjectField(raw, "items"); ok {
+		if legacyItems, ok := rawObjectField(rawBytesOf(raw), "items"); ok {
 			_ = decodeRuntimeJSON(legacyItems, &items)
 			rawListField = legacyItems
 		}
@@ -91,7 +91,7 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 			currentState = "no connector"
 		}
 		if !servedOnRequest {
-			if r, svErr := g.call("GET", "/api/v3/onboarding/agora/versions", nil); svErr == nil && isJSONObjectRaw(r) {
+			if r, svErr := g.call("GET", "/api/v3/onboarding/agora/versions", nil); svErr == nil && isJSONObjectRaw(rawBytesOf(r)) {
 				var sv apiv3.OnboardingVersions
 				decodeOnboardingVersionsRaw(r, &sv)
 				served = &sv
@@ -277,8 +277,8 @@ func resolveSpawnTool(requested string, r *apiv3.LaunchResult, actTool string, p
 		return actTool
 	case rawStringField(params, "tool") != "":
 		return rawStringField(params, "tool")
-	case rawStringField(raw, "action", "parametres", "outil") != "":
-		return rawStringField(raw, "action", "parametres", "outil")
+	case rawStringField(rawBytesOf(raw), "action", "parametres", "outil") != "":
+		return rawStringField(rawBytesOf(raw), "action", "parametres", "outil")
 	default:
 		return "auto"
 	}
@@ -317,7 +317,7 @@ func spawnActionMeta(r *apiv3.LaunchResult, raw any) (threadID, briefMsgID, actT
 		briefMsgID = strconv.FormatInt(*r.BriefMessageID, 10)
 	}
 	actTool = r.Tool
-	if rawAct, ok := rawObjectField(raw, "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
+	if rawAct, ok := rawObjectField(rawBytesOf(raw), "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
 		if r.Action.ThreadID != nil {
 			threadID = strconv.FormatInt(*r.Action.ThreadID, 10)
 		}
@@ -335,7 +335,7 @@ func spawnAttachedDocCount(r *apiv3.LaunchResult, raw any) int {
 	if len(r.AttachedDocs) > 0 {
 		return len(r.AttachedDocs)
 	}
-	if rawDocs, ok := rawObjectField(raw, "attached_docs"); ok {
+	if rawDocs, ok := rawObjectField(rawBytesOf(raw), "attached_docs"); ok {
 		return rawNonNullCount(rawDocs)
 	}
 	return 0
@@ -388,7 +388,7 @@ func formatSpawnOutput(a A, r *apiv3.LaunchResult, raw any, fresh, hasOutputSche
 
 func launchIDAndState(r *apiv3.LaunchResult, raw any) (string, string) {
 	var idStr, state string
-	if rawAct, ok := rawObjectField(raw, "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
+	if rawAct, ok := rawObjectField(rawBytesOf(raw), "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
 		if r.Action.ID != 0 {
 			idStr = strconv.FormatInt(r.Action.ID, 10)
 		} else if id, ok := rawIntField(rawAct, "id"); ok {
@@ -398,7 +398,7 @@ func launchIDAndState(r *apiv3.LaunchResult, raw any) (string, string) {
 	} else {
 		if r.ID != 0 {
 			idStr = strconv.FormatInt(r.ID, 10)
-		} else if id, ok := rawIntField(raw, "id"); ok {
+		} else if id, ok := rawIntField(rawBytesOf(raw), "id"); ok {
 			idStr = strconv.FormatInt(id, 10)
 		}
 		state = string(r.State)
@@ -414,7 +414,7 @@ func launchIDAndState(r *apiv3.LaunchResult, raw any) (string, string) {
 
 func terminateIDAndState(act apiv3.Action, raw any) (string, string) {
 	var idStr, state string
-	if rawAct, ok := rawObjectField(raw, "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
+	if rawAct, ok := rawObjectField(rawBytesOf(raw), "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
 		if act.ID != 0 {
 			idStr = strconv.FormatInt(act.ID, 10)
 		} else if id, ok := rawIntField(rawAct, "id"); ok {
@@ -422,10 +422,10 @@ func terminateIDAndState(act apiv3.Action, raw any) (string, string) {
 		}
 		state = string(act.State)
 	} else {
-		if id, ok := rawIntField(raw, "id"); ok {
+		if id, ok := rawIntField(rawBytesOf(raw), "id"); ok {
 			idStr = strconv.FormatInt(id, 10)
 		}
-		state = rawStringField(raw, "state")
+		state = rawStringField(rawBytesOf(raw), "state")
 	}
 	if idStr == "" {
 		idStr = "?"

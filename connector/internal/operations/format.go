@@ -234,7 +234,7 @@ func Who(ident any) string {
 		}
 		return formatWhoIdentity(w.Handle, w.Name, code, role)
 	}
-	b := rawJSONBytes(ident)
+	b := rawBytesOf(ident)
 	if len(b) == 0 || b[0] != '{' {
 		return "Odea"
 	}

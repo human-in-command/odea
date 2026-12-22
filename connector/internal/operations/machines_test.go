@@ -382,7 +382,7 @@ func TestTargetOf(t *testing.T) {
 		var sy *apiv3.MachineSystem
 		if c.sy != nil {
 			var decoded apiv3.MachineSystem
-			if err := decodeRuntimeJSON(c.sy, &decoded); err == nil {
+			if err := decodeRuntimeJSON(rawBytesOf(c.sy), &decoded); err == nil {
 				sy = &decoded
 			}
 		}

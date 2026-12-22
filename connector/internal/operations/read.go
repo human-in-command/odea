@@ -19,7 +19,7 @@ type legacyThreadStep struct {
 }
 
 func decodeLegacyThreadSteps(raw any) []legacyThreadStep {
-	rawSteps := rawArrayObjects(raw, "steps")
+	rawSteps := rawArrayObjects(rawBytesOf(raw), "steps")
 	if len(rawSteps) == 0 {
 		return nil
 	}
@@ -45,7 +45,7 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	rawItems := rawArrayObjects(raw, "items")
+	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
 	var lines []string
 	for i, t := range ro.Items {
 		idStr := strconv.FormatInt(t.ID, 10)
@@ -237,7 +237,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	lines = append(lines, fmt.Sprintf("Participants (%d): ", len(t.Participants))+strings.Join(names, ", "))
 	if len(t.PendingInvitations) > 0 {
-		rawInvites := rawArrayObjects(raw, "pending_invitations")
+		rawInvites := rawArrayObjects(rawBytesOf(raw), "pending_invitations")
 		l := make([]string, 0, len(t.PendingInvitations))
 		for i, xo := range t.PendingInvitations {
 			who := xo.Agent
@@ -304,7 +304,7 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	rawItems := rawArrayObjects(raw, "items")
+	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
 	var lines []string
 	for i, m := range r.Items {
 		var forMe bool
