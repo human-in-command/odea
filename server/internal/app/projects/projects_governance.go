@@ -84,6 +84,36 @@ func (s *Service) SetRepositorySpaces(ctx context.Context, actor domain.Actor, r
 	return s.hydrateSingle(ctx, updated, true)
 }
 
+// SetRepositoryStatus archives or unarchives a repository without creating a sheet version (operator only).
+func (s *Service) SetRepositoryStatus(ctx context.Context, actor domain.Actor, repoID int64, rawStatus string) (ProjectView, error) {
+	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can archive or unarchive a project.", "Use the web interface to change the project status."); ref != nil {
+		return ProjectView{}, ref
+	}
+	status := domain.ProjectStatus(strings.ToLower(strings.TrimSpace(rawStatus)))
+	if !status.Valid() {
+		return ProjectView{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"status must be active or archived.",
+			"Set status to active or archived.",
+			apiv3.FieldProblem{Name: "status", Problem: "must be active or archived"},
+		)
+	}
+	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
+	if err != nil {
+		return ProjectView{}, err
+	}
+	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		return s.stores.Projects.UpdateRepositoryStatus(txCtx, repo.OwnerUserID, repo.ID, status, s.clock.Now().UTC())
+	}); err != nil {
+		return ProjectView{}, err
+	}
+	updated, err := s.stores.Repositories.GetRepository(ctx, repo.ID)
+	if err != nil {
+		return ProjectView{}, err
+	}
+	return s.hydrateSingle(ctx, updated, true)
+}
+
 // SetClientZDR says whether a project works for a client who requires zero data
 // retention (operator only).
 func (s *Service) SetClientZDR(ctx context.Context, actor domain.Actor, repoID int64, clientZDR bool) (ProjectView, error) {

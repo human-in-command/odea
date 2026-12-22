@@ -41,7 +41,8 @@ const SAMPLE = [
 
 test('filterCounts and filterRepositories cover all chips and search text', () => {
   const counts = R.filterCounts(SAMPLE);
-  assert.deepEqual(counts, { all: 3, active: 2, to_review: 1, stale: 1, archived: 1 });
+  assert.deepEqual(counts, { all: 2, active: 2, to_review: 1, stale: 1, archived: 1 });
+  assert.equal(R.filterRepositories(SAMPLE, 'all', '').map((x) => x.id).join(','), '1,2');
   assert.equal(R.filterRepositories(SAMPLE, 'all', 'analytics').length, 1);
   assert.equal(R.filterRepositories(SAMPLE, 'all', 'alpha-claude').map((x) => x.id).join(','), '1');
   assert.equal(R.filterRepositories(SAMPLE, 'stale', '').map((x) => x.id).join(','), '2');

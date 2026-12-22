@@ -21,7 +21,7 @@ export function matchesFilter(repo, filter) {
       return repo.status === 'archived';
     case 'all':
     default:
-      return true;
+      return repo.status !== 'archived';
   }
 }
 
@@ -166,11 +166,14 @@ export function projectLaunchPrefill(repo, machines) {
   };
 }
 
-/** Counts items per filter chip. */
+/**
+ * Counts items per filter chip.
+ * @param {Array<{status?: string}>|null|undefined} items
+ */
 export function filterCounts(items) {
   const list = items || [];
   return {
-    all: list.length,
+    all: list.filter((r) => matchesFilter(r, 'all')).length,
     active: list.filter((r) => matchesFilter(r, 'active')).length,
     to_review: list.filter((r) => matchesFilter(r, 'to_review')).length,
     stale: list.filter((r) => matchesFilter(r, 'stale')).length,

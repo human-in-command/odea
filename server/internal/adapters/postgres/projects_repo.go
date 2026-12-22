@@ -425,6 +425,17 @@ func (r *ProjectsRepo) UpdateRepositoryClientZDR(ctx context.Context, ownerUserI
 	return nil
 }
 
+// UpdateRepositoryStatus sets the lifecycle status (active or archived) of a repository.
+func (r *ProjectsRepo) UpdateRepositoryStatus(ctx context.Context, ownerUserID, repoID int64, status domain.ProjectStatus, now time.Time) error {
+	if _, err := r.q(ctx).Exec(ctx, `
+		UPDATE repositories SET status = $1, updated_at = $2 WHERE id = $3 AND owner_user_id = $4`,
+		string(status), now.UTC(), repoID, ownerUserID,
+	); err != nil {
+		return fmt.Errorf("update repository status: %w", err)
+	}
+	return nil
+}
+
 // UpdateRepositoryNoSupervised turns the "no supervised subscription" setting on or off.
 func (r *ProjectsRepo) UpdateRepositoryNoSupervised(ctx context.Context, ownerUserID, repoID int64, noSupervised bool, now time.Time) error {
 	if _, err := r.q(ctx).Exec(ctx, `
