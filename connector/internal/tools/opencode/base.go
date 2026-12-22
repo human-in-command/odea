@@ -64,6 +64,8 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 		Transient:   r.TransientUnavailable(),
 		Provider:    a.turnProvider(c),
 		RetryAfter:  r.RetryAfter,
+		// the stop of the adapter states the plan; the words are not read again
+		PlanExhausted: stoppedOnPlan(r.ErrMessage),
 	}
 	if r.Err() != nil {
 		f.Outcome = "error"
@@ -76,6 +78,15 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 		f.RetryAfter = stoppedTurnRetry
 	}
 	return f
+}
+
+// stoppedOnPlan (pure): the adapter stopped the turn because its plan is
+// exhausted. The silent-watch stop is left out: nothing was refused there, the
+// turn only stalled, and it keeps its report as before.
+func stoppedOnPlan(message string) bool {
+	s := strings.ToLower(strings.TrimSpace(message))
+	return strings.HasPrefix(s, stoppedByConnector) && s != strings.ToLower(silentTurnMessage) &&
+		!contract.ModelGone(s) && planExhausted(s)
 }
 
 // turnProvider: the provider reported for a turn of the conversation — that of

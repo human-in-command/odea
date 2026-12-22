@@ -13,6 +13,9 @@ type TurnResult struct {
 	Cause string // why it failed, as the tool said it; "": the turn succeeded
 	// GaveUp: the connector will not start another turn for this session.
 	GaveUp bool
+	// PlanExhausted: the tool stopped the turn on an exhausted plan and says
+	// so itself; Odea reads it as a quota cut, without reading Cause.
+	PlanExhausted bool
 }
 
 // ReportsTurns: a tool that starts turns itself says how they end.
@@ -39,6 +42,12 @@ func (t *TurnReporter) TurnFailed(key string, first bool, cause string) {
 // has been told.
 func (t *TurnReporter) TurnGaveUp(key string, first bool, cause string) {
 	t.failed(TurnResult{Key: key, First: first, Cause: cause, GaveUp: true})
+}
+
+// ReportFailure: a failed turn with every fact the tool read (PlanExhausted
+// included). Returns once Odea has been told.
+func (t *TurnReporter) ReportFailure(r TurnResult) {
+	t.failed(r)
 }
 
 // GaveUpOnDeterministic: a refusal certain by type (IsDeterministic) —

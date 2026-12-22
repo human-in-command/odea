@@ -34,6 +34,9 @@ type Facts struct {
 	LastTool        string // the last tool call seen (activity detail)
 	Provider        string // the provider the turn ran on
 	RateLimited     bool   // the failure is a provider 429 / quota refusal
+	// PlanExhausted: the tool stopped the turn on an exhausted plan and states
+	// it; a fact it read, never the words of the cause read again.
+	PlanExhausted bool
 	// RetryAfter: the delay the tool's own output asked for (Retry-After
 	// header) — the queue's backoff honors it over its fixed step. 0: none.
 	RetryAfter time.Duration
@@ -69,6 +72,11 @@ func Classify(f Facts, exitErr error) (done bool, cause string) {
 	}
 	return true, ""
 }
+
+// ReportsFailure (pure): a failed turn is reported to Odea at once. A quota
+// refusal goes through the plan report instead, unless the tool states that
+// its plan is exhausted: then Odea hears of the turn too, as a quota cut.
+func ReportsFailure(f Facts) bool { return !f.RateLimited || f.PlanExhausted }
 
 // RateLimited (pure): the turn FAILED on a provider 429 / quota refusal (a 429
 // recovered by a retry is a success). Only the structured code the output
