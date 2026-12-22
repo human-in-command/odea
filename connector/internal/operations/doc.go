@@ -185,6 +185,9 @@ func (g *Operations) doc(a A, text *string) (Output, error) {
 	if act == "" {
 		return Output{}, usage("unknown doc action "+target, "odea doc <thread> [<n>[.<block>]] | odea doc new|add|edit|reply|ready|attach|detach|archive|restore|pin|unpin …")
 	}
+	if err := checkDocQuestionOptions(act, a); err != nil {
+		return Output{}, err
+	}
 	switch act {
 	case "new":
 		return g.docNew(a, rest, text)
