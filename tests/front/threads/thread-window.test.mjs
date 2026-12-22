@@ -37,12 +37,13 @@ test('threadIdOf reads the thread of a thread path only', () => {
   }
 });
 
-test('navigation inside a thread window stays framed when it goes to a thread', () => {
-  assert.equal(P.keepWindowFrame('?frame=window', '/threads/118/doc/d3'), '/threads/118/doc/d3?frame=window');
-  assert.equal(P.keepWindowFrame('?frame=window', '/threads/118#m9'), '/threads/118?frame=window#m9');
-  assert.equal(P.keepWindowFrame('?frame=window', '/documents'), '/documents');
-  assert.equal(P.keepWindowFrame('', '/threads/118'), '/threads/118');
-  assert.equal(P.keepWindowFrame('?x=1', '/threads/118'), '/threads/118');
+test('navigation inside a thread window stays framed only when it goes to the same thread', () => {
+  assert.equal(P.keepWindowFrame('/threads/118', '?frame=window', '/threads/118/doc/d3'), '/threads/118/doc/d3?frame=window');
+  assert.equal(P.keepWindowFrame('/threads/118', '?frame=window', '/threads/118#m9'), '/threads/118?frame=window#m9');
+  assert.equal(P.keepWindowFrame('/threads/118', '?frame=window', '/threads/9'), '/threads/9');
+  assert.equal(P.keepWindowFrame('/threads/118', '?frame=window', '/documents'), '/documents');
+  assert.equal(P.keepWindowFrame('/threads/118', '', '/threads/118'), '/threads/118');
+  assert.equal(P.keepWindowFrame('/threads/118', '?x=1', '/threads/118'), '/threads/118');
 });
 
 test('outside a thread window every link opens on the page', () => {

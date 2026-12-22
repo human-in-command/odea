@@ -17,7 +17,7 @@ import { createReader, formatApiError, recordServerClock } from './core-pure.js'
 import { briefLabel, modelPill } from '../participants/model-pure.js';
 import { recordCallFront } from './telemetry.js';
 import { loadFilter, withContextParam } from './context-filter-pure.js';
-import { keepWindowFrame } from './paths-pure.js';
+import { keepWindowFrame, linkOpensIn } from './paths-pure.js';
 
 export {
   $, $$, ageS, ago, agoView, appendAll, clear, copyButton, copyNotice, copyText,
@@ -79,7 +79,12 @@ class ApiError extends Error {
  * "odea:navigation" (and popstate for Back) and renders the screen.
  */
 export function navigate(filePath, replaceBlock) {
-  filePath = keepWindowFrame(location.search, filePath);
+  // A thread window shows its own thread only: any other screen or thread opens in a new tab.
+  if (linkOpensIn(filePath, location.pathname, location.search) === 'tab') {
+    window.open(filePath, '_blank', 'noopener');
+    return;
+  }
+  filePath = keepWindowFrame(location.pathname, location.search, filePath);
   const currentPath = location.pathname + location.search + location.hash;
   if (currentPath === filePath) {
     if (!shouldRenavigateSamePath(currentPath, filePath)) return;

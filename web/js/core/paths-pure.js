@@ -113,14 +113,17 @@ export function windowedPath(filePath) {
 }
 
 /**
- * A navigation inside a thread window stays framed when it goes to a thread; the main page
- * and the other screens are not framed, so the target is returned as it is.
+ * A navigation inside a thread window stays framed only when it goes to the window's own
+ * thread; any other target is returned as it is (navigate() opens it in a tab instead).
+ * @param {string|null|undefined} currentPath the path of the page navigating
  * @param {string|null|undefined} currentSearch the query string of the page navigating
  * @param {string} targetPath
  * @returns {string}
  */
-export function keepWindowFrame(currentSearch, targetPath) {
-  return isWindowFrame(currentSearch) && threadIdOf(targetPath) !== null ? windowedPath(targetPath) : targetPath;
+export function keepWindowFrame(currentPath, currentSearch, targetPath) {
+  const thread = threadIdOf(targetPath);
+  return isWindowFrame(currentSearch) && thread !== null && thread === threadIdOf(currentPath)
+    ? windowedPath(targetPath) : targetPath;
 }
 
 /**

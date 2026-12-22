@@ -17,7 +17,7 @@ import { viewNeedsFastBeat } from './core/poll-pure.js';
 import { startSse, stopSse } from './core/sse.js';
 import { createGuard, POLL_DELAY_MS, pollZone, set } from './core/core-pure.js';
 import { startUp } from './shell/startup-pure.js';
-import { canonicalPath, innerPath, isWindowFrame, linkOpensIn, pathFromHash, pathParts } from './core/paths-pure.js';
+import { canonicalPath, innerPath, isWindowFrame, pathFromHash, pathParts } from './core/paths-pure.js';
 import { isSameThreadPath } from './core/anchor-pure.js';
 import { parseGoPath, resolvedPath, resolvePath } from './core/refs-pure.js';
 import { refreshForYou } from './for-you/for-you.js';
@@ -81,11 +81,6 @@ document.addEventListener('click', (ev) => {
   // A link to the open thread itself: nothing would change, the thread shows its latest message.
   if (isSameThreadPath(location.pathname + location.search + location.hash, filePath)) {
     dispatchEvent(new Event('odea:thread-reveal'));
-    return;
-  }
-  // A thread window keeps its own thread; any other link opens in a new tab.
-  if (linkOpensIn(filePath, location.pathname, location.search) === 'tab') {
-    window.open(filePath, '_blank', 'noopener');
     return;
   }
   navigate(filePath);
