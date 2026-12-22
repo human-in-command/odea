@@ -42,16 +42,6 @@ func addSteps(t *tokens, r Result, at string) *tokens {
 	return t
 }
 
-// advance (pure): the part of a turn's output not yet counted. The state is
-// reset when it names another turn, or when the output is shorter than what was
-// read (a restarted attempt): that output is counted from its start.
-func advance(st *counted, key, output string, final bool) (*counted, Result) {
-	if st == nil || st.Key != key || st.Offset > int64(len(output)) {
-		st = &counted{Key: key}
-	}
-	return advanceTail(st, output[st.Offset:], final)
-}
-
 // advanceTail (pure): the bytes written after the state's offset, counted. Only
 // whole lines are read unless `final`, which also takes a last line without
 // newline.
