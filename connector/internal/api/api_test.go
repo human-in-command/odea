@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -11,9 +12,24 @@ import (
 	"odea/shared/apiv3"
 )
 
+// errorBody is the body of an error answer. It stays free JSON by nature: an
+// error body can carry any shape, so the cases below name the shapes they test.
+type errorBody map[string]any
+
+// marshaled renders a decoded value as compact JSON, so a test compares the
+// wire form without asserting the Go type the decoder chose.
+func marshaled(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
 func TestInterpret(t *testing.T) {
 	v, err := Interpret(200, []byte(`{"id": 35}`))
-	if err != nil || v.(map[string]any)["id"].(interface{ String() string }).String() != "35" {
+	if err != nil || marshaled(t, v) != `{"id":35}` {
 		t.Fatalf("%v %v", v, err)
 	}
 	if v, err := Interpret(204, nil); v != nil || err != nil {
@@ -45,7 +61,9 @@ func TestHeadersWithoutServer(t *testing.T) {
 	f := &fake{}
 	c := New("http://odea.invalid:7820/", "jeton-de-test")
 	c.Http = &http.Client{Transport: f}
-	if _, err := c.Do("POST", "/v2/x", map[string]any{"a": "<b>"}, "62"); err != nil {
+	if _, err := c.Do("POST", "/v2/x", struct {
+		A string `json:"a"`
+	}{"<b>"}, "62"); err != nil {
 		t.Fatal(err)
 	}
 	h := f.seen.Header
@@ -90,8 +108,7 @@ func TestDecodeRefusalTolerant(t *testing.T) {
 		if r.Envelope == nil || r.Envelope.Error != apiv3.CodeNotFound || r.Envelope.Resource != "thread" || r.Envelope.RetryAfterS != 5 {
 			t.Fatalf("unexpected envelope: %+v", r.Envelope)
 		}
-		idMap, ok := r.Envelope.ID.(map[string]any)
-		if !ok || idMap["kind"] != "thread" || idMap["n"] != float64(42) {
+		if marshaled(t, r.Envelope.ID) != `{"kind":"thread","n":42}` {
 			t.Fatalf("unexpected envelope id: %#v", r.Envelope.ID)
 		}
 		if len(r.Envelope.Fields) != 1 || r.Envelope.Fields[0].Name != "thread" {
@@ -190,16 +207,16 @@ func TestNewRefusalErrorNameAndFields(t *testing.T) {
 	cases := []struct {
 		name string
 		code int
-		body map[string]any
+		body errorBody
 		want string
 	}{
 		{name: "nil body", code: 502, body: nil, want: "http_502"},
-		{name: "empty error string", code: 400, body: map[string]any{"error": ""}, want: "http_400"},
-		{name: "string error", code: 403, body: map[string]any{"error": "forbidden", "why": "denied", "what_to_do": "check token"}, want: "forbidden"},
-		{name: "numeric float error", code: 422, body: map[string]any{"error": float64(42)}, want: "42.0"},
-		{name: "zero float error", code: 422, body: map[string]any{"error": float64(0)}, want: "http_422"},
-		{name: "false bool error", code: 422, body: map[string]any{"error": false}, want: "http_422"},
-		{name: "true bool error", code: 422, body: map[string]any{"error": true}, want: "True"},
+		{name: "empty error string", code: 400, body: errorBody{"error": ""}, want: "http_400"},
+		{name: "string error", code: 403, body: errorBody{"error": "forbidden", "why": "denied", "what_to_do": "check token"}, want: "forbidden"},
+		{name: "numeric float error", code: 422, body: errorBody{"error": float64(42)}, want: "42.0"},
+		{name: "zero float error", code: 422, body: errorBody{"error": float64(0)}, want: "http_422"},
+		{name: "false bool error", code: 422, body: errorBody{"error": false}, want: "http_422"},
+		{name: "true bool error", code: 422, body: errorBody{"error": true}, want: "True"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

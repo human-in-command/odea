@@ -79,6 +79,19 @@ type wireRequest struct {
 	Command string            `json:"command"`
 	Args    commandArgs       `json:"args"`
 	Hints   map[string]string `json:"hints,omitempty"`
+	French  []any             `json:"french,omitempty"`
+}
+
+// toWireBody decodes a value that must be a JSON object into a wireBody.
+func toWireBody(t *testing.T, v any) wireBody {
+	t.Helper()
+	var out wireBody
+	d := json.NewDecoder(bytes.NewReader([]byte(pyjson.Dumps(v, -1))))
+	d.UseNumber()
+	if err := d.Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
 
 func callHandle(t *testing.T, sv *Service, req any, pid int, aPID bool) *pyjson.Object {

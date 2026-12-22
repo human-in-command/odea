@@ -16,7 +16,7 @@ func TestProjectsPresenceSendsTheConfirmation(t *testing.T) {
 		confirm bool
 	}{{"without the flag", false}, {"with the flag", true}} {
 		t.Run(tt.name, func(t *testing.T) {
-			var sent map[string]any
+			var sent wireBody
 			ops := testOps(t, func(method, path string, body any) (any, error) {
 				switch {
 				case method == "GET" && strings.HasPrefix(path, "/api/v3/projects/by-name"):
@@ -26,7 +26,7 @@ func TestProjectsPresenceSendsTheConfirmation(t *testing.T) {
 					if !ok {
 						t.Fatalf("body is %T", body)
 					}
-					sent = map[string]any{}
+					sent = wireBody{}
 					for _, k := range obj.Keys() {
 						sent[k] = obj.Get(k)
 					}

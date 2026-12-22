@@ -527,13 +527,13 @@ func TestProjectsDescribePassesRemoteOnExistingProject(t *testing.T) {
 }
 
 func TestProjectsProposeRequestAndOutput(t *testing.T) {
-	var bodies []map[string]any
+	var bodies []wireBody
 	callCount := 0
 	ops := testOps(t, func(method, path string, body any) (any, error) {
 		if method != "POST" || path != "/api/v3/projects/propose" {
 			t.Fatalf("unexpected call: %s %s", method, path)
 		}
-		var m map[string]any
+		var m wireBody
 		decodeRawJSON(rawBytesOf(body), &m)
 		bodies = append(bodies, m)
 		callCount++
