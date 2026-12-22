@@ -131,6 +131,15 @@ func judgeOpenDeclaration(bound, current, previous string) SessionDeclarationDec
 	return SessionDeclarationDecision{Action: SessionDeclarationRefuse, RefusalCode: apiv3.CodeSessionProofRequired}
 }
 
+// SessionMayTakeLaunch reports whether a declared session may take over a
+// launch, and with it the role, lineage and threads the launch hands on. state
+// is the relaunch state of the session, closed the last closed session of its
+// key. A session created without resuming a protected one inherits nothing from
+// it, by a launch either. When closed is not protected, nothing changes.
+func SessionMayTakeLaunch(state RelaunchState, closed SessionDeclarationFound) bool {
+	return !closed.Exists || closed.SecretHash == "" || state == RelaunchStateRestarted
+}
+
 func adoptedOrNone(current string) apiv3.SessionSecretOutcome {
 	if current == "" {
 		return apiv3.SessionSecretNone

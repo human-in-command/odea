@@ -44,12 +44,13 @@ func TestSessionsWelcomeWireBytes(t *testing.T) {
 				HeldBy:    &apiv3.RoleHolderSummary{Code: "cd34e", Role: "worker", SessionID: 19},
 				Why:       "already held",
 			}},
+			SessionSecretOutcome: apiv3.SessionSecretNone,
 		}
 		got, err := json.Marshal(resp)
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := `{"session_id":42,"code":"ab12c","outcome":"created","adapter":"claude-code","wake_mode":"push","role":"worker","relaunch_state":"none","relaunch_of":10,"relaunch_of_code":"xy98z","repository_id":5,"identity":{"handle":"dev@sentinel","name":"dev","machine":"sentinel","agent_type":"claude-code","repo":"odea"},"ignored":[{"field":"role","announced":"worker","held_by":{"code":"cd34e","role":"worker","session_id":19},"why":"already held"}]}`
+		want := `{"session_id":42,"code":"ab12c","outcome":"created","adapter":"claude-code","wake_mode":"push","role":"worker","relaunch_state":"none","relaunch_of":10,"relaunch_of_code":"xy98z","repository_id":5,"identity":{"handle":"dev@sentinel","name":"dev","machine":"sentinel","agent_type":"claude-code","repo":"odea"},"ignored":[{"field":"role","announced":"worker","held_by":{"code":"cd34e","role":"worker","session_id":19},"why":"already held"}],"session_secret_outcome":"none"}`
 		if string(got) != want {
 			t.Fatalf("declare session got %s, want %s", got, want)
 		}
