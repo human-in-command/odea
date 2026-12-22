@@ -285,6 +285,9 @@ function hslHex(H, S, L) {
  * The fallback color of the i-th account without a repository, on the backgrounds of a
  * theme: `REPLI`, then the golden angle; as is on a dark background (contrasts ≥ 5.0:1),
  * darkened to the minimum on a light one.
+ * @param {number} i
+ * @param {typeof BACKGROUNDS} [backgrounds]
+ * @param {string[] | null} [palette]
  */
 export function sessionFold(i, backgrounds = BACKGROUNDS, palette = null) {
   const list = Array.isArray(palette) && palette.length ? palette : FALLBACK;
@@ -296,6 +299,9 @@ export function sessionFold(i, backgrounds = BACKGROUNDS, palette = null) {
  * The color register of a thread. `fallbackFold(i)`: color of the i-th account without a
  * repository; `backgrounds`: those of the theme; `slotPalette`: optional array or resolver
  * returning `#rrggbb` slot colors for the active palette (defaults to `SLOT_COLORS`).
+ * @param {(i: number, palette: string[] | null) => string} fallbackFold
+ * @param {typeof BACKGROUNDS} [backgrounds]
+ * @param {string[] | (() => string[] | null) | null} [slotPalette]
  */
 export function createTints(fallbackFold, backgrounds = BACKGROUNDS, slotPalette = null) {
   let slots = new Map(); let colors = new Map(); let readingsTaken = new Map();

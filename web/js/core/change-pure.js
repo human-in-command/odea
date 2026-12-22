@@ -39,7 +39,7 @@
  * @property {boolean} [pourtoi]
  * @property {boolean} [sessions]
  * @property {boolean} [reseau]
- * @property {number|string} [fil]
+ * @property {number|string|null} [fil]
  * @property {boolean} [stream]
  */
 
@@ -52,7 +52,7 @@
 /**
  * The reading context of `affectedViews`.
  * @typedef {object} AffectedContext
- * @property {string} [vue]
+ * @property {string|null} [vue]
  * @property {number|null} [filOuvert]
  * @property {number|null} [docFil]
  */
@@ -158,9 +158,13 @@ export function actionScope(methodName, filePath, body) {
     if (meth !== '*' && meth !== m) continue;
     const r = reason.exec(route);
     if (!r) continue;
+    /** @type {number|string|null} */
     let thread = x.fil === undefined ? null : x.fil;
     if (thread === 1) thread = Number(r[1]);
-    else if (thread === 'corps') thread = body && Number.isInteger(body.thread_id) ? body.thread_id : '*';
+    else if (thread === 'corps') {
+      const id = body ? body.thread_id : undefined;
+      thread = typeof id === 'number' && Number.isInteger(id) ? id : '*';
+    }
     return scope({ ...x, fil: thread });
   }
   return null;
@@ -209,7 +213,7 @@ export function messageRoutes(added, done) {
  */
 /** @param {(routes: Set<string>, acted: boolean) => Promise<void>|void} read */
 export function createRouteReader(read) {
-  const pending = new Set();
+  const pending = /** @type {Set<string>} */ (new Set());
   let acted = false;
   let running = false;
   async function drain() {
@@ -239,10 +243,12 @@ export function createRouteReader(read) {
  * Two scopes in one (actions close together: adding several participants, a batch of
  * sessions). Two different threads: "*".
  */
-/** @param {ChangeScope|null|undefined} a @param {ChangeScope|null|undefined} b @returns {ChangeScope|null} */
-export function mergeScopes(a, b) {
-  if (!a) return b ? scope(b) : null;
-  if (!b) return scope(a);
+/** @param {PartialScope|null|undefined} first @param {PartialScope|null|undefined} second @returns {ChangeScope|null} */
+export function mergeScopes(first, second) {
+  if (!first) return second ? scope(second) : null;
+  if (!second) return scope(first);
+  const a = scope(first);
+  const b = scope(second);
   const thread = a.fil === null ? b.fil : b.fil === null || b.fil === a.fil ? a.fil : '*';
   // A side that touches a thread without naming families asks for all of its routes.
   const named = [a, b].filter((s) => s.fil !== null);
@@ -266,7 +272,7 @@ export function affectedViews(p, { vue: view, filOuvert: openThread = null, docF
   const v = new Set();
   if (!p) return v;
   if (p.pourtoi) v.add('pourtoi');
-  const keyStroke = (id) => p.fil !== null && id !== null && (p.fil === '*' || p.fil === id);
+  const keyStroke = (/** @type {number|null} */ id) => p.fil !== null && id !== null && (p.fil === '*' || p.fil === id);
   if (view === 'threads') {
     if (p.fils) v.add('liste');
     if (keyStroke(openThread)) v.add('fil');
@@ -309,6 +315,7 @@ export function rereadDecision({ last, now, inFlight, minGapMs = REREAD_MIN_GAP_
 /** @param {RereadGateOptions} input @returns {{request: (s: ChangeScope|null|undefined) => Promise<void>|undefined}} */
 export function createRereadGate({ run, minGapMs = REREAD_MIN_GAP_MS, now = () => Date.now(),
   setTimer = (fn, ms) => setTimeout(fn, ms) }) {
+  /** @type {number|null} */
   let last = null;
   let inFlight = false;
   let waiting = false;
@@ -317,6 +324,7 @@ export function createRereadGate({ run, minGapMs = REREAD_MIN_GAP_MS, now = () =
     inFlight = true;
     try { await run(); } finally { inFlight = false; }
   }
+  /** @param {ChangeScope|null|undefined} scope */
   function request(scope) {
     if (!(scope && scope.stream)) return start();
     const d = rereadDecision({ last, now: now(), inFlight, minGapMs });

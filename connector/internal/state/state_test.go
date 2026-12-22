@@ -1,6 +1,7 @@
 package state
 
 import (
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,8 +106,7 @@ func TestLegacyDirFallback(t *testing.T) {
 
 func TestHereGuardUnderTesting(t *testing.T) {
 	// Default (non-temp) HOME must be redirected to a process-private temp dir.
-	t.Setenv("HOME", "/nonexistent-real-home")
-	t.Setenv("USERPROFILE", "/nonexistent-real-home")
+	testhome.Set(t, "/nonexistent-real-home")
 	got, err := Here()
 	if err != nil {
 		t.Fatalf("Here() error: %v", err)
@@ -120,8 +120,7 @@ func TestHereGuardUnderTesting(t *testing.T) {
 
 	// Explicit temporary HOME set by a test must be respected.
 	tmpHome := t.TempDir()
-	t.Setenv("HOME", tmpHome)
-	t.Setenv("USERPROFILE", tmpHome)
+	testhome.Set(t, tmpHome)
 	gotTmp, err := Here()
 	if err != nil {
 		t.Fatalf("Here() with temp HOME error: %v", err)
@@ -147,8 +146,7 @@ func TestHereGuardFailsClosedOnMkdirTempError(t *testing.T) {
 	t.Setenv("TMPDIR", badTmp)
 	t.Setenv("TMP", badTmp)
 	t.Setenv("TEMP", badTmp)
-	t.Setenv("HOME", "/nonexistent-real-home")
-	t.Setenv("USERPROFILE", "/nonexistent-real-home")
+	testhome.Set(t, "/nonexistent-real-home")
 
 	if _, err := Here(); err == nil {
 		t.Fatal("Here() succeeded when MkdirTemp failed, want error")

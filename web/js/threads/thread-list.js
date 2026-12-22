@@ -183,7 +183,7 @@ export function openThread(inLaView = false) {
 
 /**
  * Periodic refresh: the list; never the open thread (it would move under the eyes), which
- * has its "Refresh" button. `opts`: the options of `api` (`{delaiMs}`, the timeout of a
+ * has its "Refresh" button. `opts`: the options of `api` (`{delayMs}`, the timeout of a
  * poll), carried by the 20 s tick only.
  */
 export function refreshThreads(opts) {

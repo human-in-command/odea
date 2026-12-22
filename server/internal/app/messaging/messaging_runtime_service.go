@@ -118,10 +118,8 @@ func (s *Service) SendBreadcrumb(ctx context.Context, actor domain.Actor, in Sen
 	}
 
 	if targetMachineID > 0 {
-		s.publishThreadEvent(ctx, th, []int64{targetMachineID}, nil, "breadcrumb.created", map[string]any{
-			"breadcrumb_id": created.ID,
-			"thread_id":     th.ID,
-			"to_agent_id":   targetAgentID,
+		s.publishThreadEvent(ctx, th, []int64{targetMachineID}, nil, domain.LiveBreadcrumbCreated{
+			BreadcrumbID: created.ID, ThreadID: th.ID, ToAgentID: targetAgentID,
 		}, now)
 	}
 	return SendBreadcrumbResult{
@@ -462,16 +460,12 @@ func (s *Service) recordLeaveMandateDecisionInTx(txCtx context.Context, ident re
 
 func (s *Service) publishLeaveThreadEvents(ctx context.Context, result leaveThreadInTxResult, threadID int64, now time.Time) {
 	machines, users := collectAudience(result.th, result.remainingParts)
-	s.publishThreadEvent(ctx, result.th, machines, users, "participant.left", map[string]any{
-		"thread_id":         threadID,
-		"agent_id":          result.leftAgentID,
-		"system_message_id": result.sysMsg.ID,
+	s.publishThreadEvent(ctx, result.th, machines, users, domain.LiveParticipantLeft{
+		ThreadID: threadID, AgentID: result.leftAgentID, SystemMessageID: result.sysMsg.ID,
 	}, now)
 	if result.sysMsg.ID > 0 {
-		s.publishThreadEvent(ctx, result.th, machines, users, "message_created", map[string]any{
-			"thread_id":  threadID,
-			"message_id": result.sysMsg.ID,
-			"kind":       domain.MessageKindSystem,
+		s.publishThreadEvent(ctx, result.th, machines, users, domain.LiveMessageCreated{
+			ThreadID: threadID, MessageID: result.sysMsg.ID, Kind: string(domain.MessageKindSystem),
 		}, now)
 	}
 }

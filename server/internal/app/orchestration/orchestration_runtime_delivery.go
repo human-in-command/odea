@@ -330,12 +330,10 @@ func (s *Service) pollConnectorDelivery(ctx context.Context, actor domain.Actor,
 }
 
 func deliveryClaimedNeedsReread(ev ports.Event, validIDs map[int64]struct{}) bool {
-	if ev.Type != "delivery.claimed" {
+	if ev.Type != string(domain.LiveTypeDeliveryClaimed) {
 		return false
 	}
-	var claimedPayload struct {
-		SessionID int64 `json:"session_id"`
-	}
+	var claimedPayload domain.LiveDeliveryClaimed
 	_ = json.Unmarshal(ev.Payload, &claimedPayload)
 	if claimedPayload.SessionID == 0 {
 		// Unknown payload: ask connector to re-read its list to be safe.
@@ -403,13 +401,9 @@ func (s *Service) ClaimSessionDelivery(ctx context.Context, actor domain.Actor, 
 	if err != nil {
 		return domain.SessionDeliverer{}, err
 	}
-	s.publishMachineWake(ctx, actor.MachineID, "delivery.claimed", map[string]any{
-		"session_id": sessionID,
-		"deliverer":  deliverer,
-	})
-	s.publishUIEvent(ctx, actor.UserID, "session.presence", map[string]any{
-		"session_id": sessionID,
-		"deliverer":  deliverer,
+	s.publishMachineWake(ctx, actor.MachineID, domain.LiveDeliveryClaimed{SessionID: sessionID, Deliverer: deliverer})
+	s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionPresence{
+		SessionID: sessionID, Deliverer: &domain.LiveNullableString{Value: &deliverer},
 	})
 	return claimed, nil
 }
@@ -446,9 +440,8 @@ func (s *Service) ReleaseSessionDelivery(ctx context.Context, actor domain.Actor
 	}); err != nil {
 		return err
 	}
-	s.publishUIEvent(ctx, actor.UserID, "session.presence", map[string]any{
-		"session_id": sessionID,
-		"deliverer":  nil,
+	s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionPresence{
+		SessionID: sessionID, Deliverer: &domain.LiveNullableString{},
 	})
 	return nil
 }

@@ -221,10 +221,10 @@ func (s *Service) wakeHibernatedHandoff(ctx context.Context, handoffID, wakeThre
 	}
 
 	s.publishHandoffStageLines(ctx, updated.ID, stageLines, now)
-	s.publishMachineWake(ctx, sess.MachineID, "action.requested", map[string]any{
-		"action_id":  launchAction.ID,
-		"type":       launchAction.Type,
-		"handoff_id": updated.ID,
+	s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
+		ActionID:  launchAction.ID,
+		HandoffID: updated.ID,
+		Type:      launchAction.Type,
 	})
 	return true, nil
 }

@@ -403,3 +403,24 @@ func (s AgentFeedbackStatus) Valid() bool {
 		return false
 	}
 }
+
+// UnreadPart names a part of an answer that the server could not read: the part
+// is then empty in the answer, which says nothing about what it holds.
+type UnreadPart string
+
+// Unread parts of the machine overview and of the admin machine list.
+const (
+	UnreadPartMachineChoices      UnreadPart = "machine_choices"
+	UnreadPartIgnoredRepositories UnreadPart = "ignored_repositories"
+	UnreadPartAccountChoices      UnreadPart = "account_choices"
+	UnreadPartQuotas              UnreadPart = "quotas"
+	UnreadPartAccountAliases      UnreadPart = "account_aliases"
+	UnreadPartToolAccounts        UnreadPart = "tool_accounts"
+	UnreadPartConfirmedRoots      UnreadPart = "confirmed_roots"
+	UnreadPartTokenActivity       UnreadPart = "token_activity"
+	UnreadPartInstallations       UnreadPart = "installations"
+	UnreadPartOpenSessions        UnreadPart = "open_sessions"
+	UnreadPartMachineTokens       UnreadPart = "machine_tokens"
+	UnreadPartMergeTargets        UnreadPart = "merge_targets"
+	UnreadPartAgentIdentities     UnreadPart = "agent_identities"
+)

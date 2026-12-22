@@ -17,6 +17,7 @@ import { approvalBody, askBody, installLine, launchFailureText, launchedThread, 
 
 // What survives a redraw of the screen: the question being typed, a request in flight, the
 // error of the last one, the fold of "Other agents".
+/** @type {{ text: string, busy: boolean, error: Parameters<typeof errorBox>[0] | null, failure: string | null, othersOpen: boolean }} */
 const draft = { text: '', busy: false, error: null, failure: null, othersOpen: false };
 
 const CHECK = () => {

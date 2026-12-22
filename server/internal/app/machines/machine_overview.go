@@ -2,8 +2,12 @@ package machines
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 
+	"odea/server/internal/app/shared"
 	machinesports "odea/server/internal/ports/machines"
+	"odea/shared/apiv3"
 )
 
 // MachineOverviewDetail holds the per-machine projections for GET /api/v3/machines.
@@ -13,6 +17,7 @@ type MachineOverviewDetail struct {
 	TokenActivity  machinesports.MachineTokenActivityRow
 	Installations  []machinesports.OverviewInstallationRow
 	OpenSessions   []machinesports.OverviewMachineSessionRow
+	Unread         []apiv3.UnreadPart
 }
 
 // MachinesOverviewSnapshot bundles all read projections needed by GET /api/v3/machines.
@@ -26,43 +31,28 @@ type MachinesOverviewSnapshot struct {
 	ToolAccounts      []machinesports.OverviewToolAccountRow
 	DetailsByMachine  map[int64]MachineOverviewDetail
 	AllOpenSessionIDs []int64
+	Unread            []apiv3.UnreadPart
 }
 
-// GetMachinesOverviewSnapshot loads the machines overview projection using best-effort reads
-// matching the legacy handler contract.
+// GetMachinesOverviewSnapshot loads the machines overview projection. The list of
+// machines carries the answer: its failure is returned. Any other read that fails
+// leaves its part empty and names it in Unread, of the snapshot or of the machine.
 func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, platformAdmin bool, userID int64) (MachinesOverviewSnapshot, error) {
 	snap := MachinesOverviewSnapshot{
 		DetailsByMachine: make(map[int64]MachineOverviewDetail),
 	}
 
-	if machines, err := s.stores.Overview.ListOverviewMachines(ctx, platformAdmin, userID); err == nil {
-		snap.Machines = machines
+	machines, err := s.stores.Overview.ListOverviewMachines(ctx, platformAdmin, userID)
+	if err != nil {
+		return MachinesOverviewSnapshot{}, fmt.Errorf("list overview machines: %w", err)
 	}
+	snap.Machines = machines
+	unread := shared.NewUnreadParts(s.stores.Logger)
 	if len(snap.Machines) > 0 {
-		mIDs := make([]int64, 0, len(snap.Machines))
-		for _, mr := range snap.Machines {
-			mIDs = append(mIDs, mr.ID)
-		}
-		if choices, err := s.stores.OverviewInventory.ListMachineInventoryChoices(ctx, mIDs); err == nil {
-			snap.Choices = choices
-		}
-		if ignored, err := s.stores.OverviewInventory.ListMachineIgnoredRepos(ctx, mIDs); err == nil {
-			snap.IgnoredRepos = ignored
-		}
+		s.loadMachineInventory(ctx, &snap, unread)
 	}
-
-	if accChoices, err := s.stores.OverviewAccounts.ListOverviewToolAccountChoices(ctx, platformAdmin, userID); err == nil {
-		snap.AccountChoices = accChoices
-	}
-	if quotas, err := s.stores.OverviewAccounts.ListOverviewQuotas(ctx, platformAdmin, userID); err == nil {
-		snap.Quotas = quotas
-	}
-	if aliases, err := s.stores.OverviewAccounts.ListOverviewToolAccountAliases(ctx, platformAdmin, userID); err == nil {
-		snap.AccountAliases = aliases
-	}
-	if accounts, err := s.stores.OverviewAccounts.ListOverviewToolAccounts(ctx, platformAdmin, userID); err == nil {
-		snap.ToolAccounts = accounts
-	}
+	s.loadOverviewAccounts(ctx, &snap, platformAdmin, userID, unread)
+	snap.Unread = unread.List()
 
 	for _, mr := range snap.Machines {
 		detail := s.loadMachineOverviewDetail(ctx, mr)
@@ -76,22 +66,63 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, platformAdmin
 	return snap, nil
 }
 
+func (s *Service) loadMachineInventory(ctx context.Context, snap *MachinesOverviewSnapshot, unread *shared.UnreadParts) {
+	mIDs := make([]int64, 0, len(snap.Machines))
+	for _, mr := range snap.Machines {
+		mIDs = append(mIDs, mr.ID)
+	}
+	choices, err := s.stores.OverviewInventory.ListMachineInventoryChoices(ctx, mIDs)
+	if unread.Read(ctx, apiv3.UnreadPartMachineChoices, err) {
+		snap.Choices = choices
+	}
+	ignored, err := s.stores.OverviewInventory.ListMachineIgnoredRepos(ctx, mIDs)
+	if unread.Read(ctx, apiv3.UnreadPartIgnoredRepositories, err) {
+		snap.IgnoredRepos = ignored
+	}
+}
+
+func (s *Service) loadOverviewAccounts(ctx context.Context, snap *MachinesOverviewSnapshot, platformAdmin bool, userID int64, unread *shared.UnreadParts) {
+	accChoices, err := s.stores.OverviewAccounts.ListOverviewToolAccountChoices(ctx, platformAdmin, userID)
+	if unread.Read(ctx, apiv3.UnreadPartAccountChoices, err) {
+		snap.AccountChoices = accChoices
+	}
+	quotas, err := s.stores.OverviewAccounts.ListOverviewQuotas(ctx, platformAdmin, userID)
+	if unread.Read(ctx, apiv3.UnreadPartQuotas, err) {
+		snap.Quotas = quotas
+	}
+	aliases, err := s.stores.OverviewAccounts.ListOverviewToolAccountAliases(ctx, platformAdmin, userID)
+	if unread.Read(ctx, apiv3.UnreadPartAccountAliases, err) {
+		snap.AccountAliases = aliases
+	}
+	accounts, err := s.stores.OverviewAccounts.ListOverviewToolAccounts(ctx, platformAdmin, userID)
+	if unread.Read(ctx, apiv3.UnreadPartToolAccounts, err) {
+		snap.ToolAccounts = accounts
+	}
+}
+
 func (s *Service) loadMachineOverviewDetail(ctx context.Context, mr machinesports.OverviewMachineRow) MachineOverviewDetail {
 	detail := MachineOverviewDetail{
 		Machine:        mr,
 		ConfirmedRoots: make([]string, 0),
 	}
-	if roots, err := s.stores.Overview.ListMachineConfirmedRoots(ctx, mr.ID); err == nil && roots != nil {
+	unread := shared.NewUnreadParts(s.stores.Logger)
+	machine := slog.Int64("machine_id", mr.ID)
+	roots, err := s.stores.Overview.ListMachineConfirmedRoots(ctx, mr.ID)
+	if unread.Read(ctx, apiv3.UnreadPartConfirmedRoots, err, machine) && roots != nil {
 		detail.ConfirmedRoots = roots
 	}
-	if tok, err := s.stores.Overview.GetMachineTokenActivity(ctx, mr.ID); err == nil {
+	tok, err := s.stores.Overview.GetMachineTokenActivity(ctx, mr.ID)
+	if unread.Read(ctx, apiv3.UnreadPartTokenActivity, err, machine) {
 		detail.TokenActivity = tok
 	}
-	if insts, err := s.stores.Overview.ListMachineOverviewInstallations(ctx, mr.ID); err == nil {
+	insts, err := s.stores.Overview.ListMachineOverviewInstallations(ctx, mr.ID)
+	if unread.Read(ctx, apiv3.UnreadPartInstallations, err, machine) {
 		detail.Installations = insts
 	}
-	if sessions, err := s.stores.Overview.ListMachineOpenSessions(ctx, mr.ID, mr.Name); err == nil {
+	sessions, err := s.stores.Overview.ListMachineOpenSessions(ctx, mr.ID, mr.Name)
+	if unread.Read(ctx, apiv3.UnreadPartOpenSessions, err, machine) {
 		detail.OpenSessions = sessions
 	}
+	detail.Unread = unread.List()
 	return detail
 }

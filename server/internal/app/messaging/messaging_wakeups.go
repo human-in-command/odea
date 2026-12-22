@@ -112,9 +112,8 @@ func (s *Service) CreateWakeup(ctx context.Context, actor domain.Actor, in Creat
 		return CreateWakeupResult{}, err
 	}
 
-	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, "wakeup_scheduled", map[string]any{
-		"thread_id": thread.ID,
-		"number":    created.Number,
+	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, domain.LiveWakeupScheduled{
+		ThreadID: thread.ID, Number: created.Number,
 	}, now)
 
 	return CreateWakeupResult{
@@ -250,9 +249,8 @@ func (s *Service) DeleteWakeup(ctx context.Context, actor domain.Actor, threadID
 		return DeleteWakeupResult{}, err
 	}
 
-	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, "wakeup_withdrawn", map[string]any{
-		"thread_id": thread.ID,
-		"number":    number,
+	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, domain.LiveWakeupWithdrawn{
+		ThreadID: thread.ID, Number: number,
 	}, now)
 
 	return DeleteWakeupResult{

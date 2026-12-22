@@ -16,6 +16,7 @@ package zcode
 
 import (
 	"fmt"
+	"odea/connector/internal/testhome"
 	"odea/connector/internal/v3fake"
 	"odea/shared/apiv3"
 	"os"
@@ -63,9 +64,7 @@ func (a trialWelcomeContext) Declare(sig contract.Signal, repo string) (any, err
 }
 func (a trialWelcomeContext) Do(method, path string, body any, _ time.Duration, _ int64) (any, error) {
 	// fails on a call the server contract would not understand.
-	if _, err := v3fake.Back(method, path, body); err != nil {
-		panic(err)
-	}
+	v3fake.Route(nil, method, path)
 	if a.paths != nil {
 		*a.paths = append(*a.paths, path)
 	}
@@ -122,7 +121,7 @@ func (l *trialDelivererWelcome) ServeSignal(sig contract.Signal, _ int, _ bool, 
 // branch of StartWelcome, not covered by TestAccueilZCodeLanceeSansVeille
 // (which needs a real ZCode database for the "desktop" conversation).
 func TestWatchLine(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	txt := watchLine("/x/odea", "sess_bureau", 80, true)
 	if !strings.Contains(txt, "odea attendre --session sess_bureau --odea-session 80") {
 		t.Fatalf("commande absente : %s", txt)
@@ -139,7 +138,7 @@ func TestWatchLine(t *testing.T) {
 // watch is written under a temporary HOME.
 func zcodeDesktop(t *testing.T) *ZCode {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	return &ZCode{machine: &simulatedMachine{}, launchedList: map[string]*launchedConversation{}, Journal: func(string) {}, gitRoot: fakeRepo}
 }
 

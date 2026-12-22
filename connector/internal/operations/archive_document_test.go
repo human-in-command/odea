@@ -34,7 +34,7 @@ func archivedDoc(title string, archive string) *pyjson.Object {
 	if archive != "" {
 		le = archive
 	}
-	return pyjson.O("id", int64(41), "title", title, "archive_le", le)
+	return pyjson.O("id", int64(41), "title", title, "archived_at", le)
 }
 
 func TestArchiveDocument(t *testing.T) {
@@ -46,10 +46,10 @@ func TestArchiveDocument(t *testing.T) {
 	if output.Text != "\"Compte rendu\" archived" {
 		t.Errorf("sortie : %q", output.Text)
 	}
-	if len(*seenSet) != 2 || (*seenSet)[0].method != "GET" || (*seenSet)[0].path != "/v2/threads/88/documents/41" {
+	if len(*seenSet) != 2 || (*seenSet)[0].method != "GET" || (*seenSet)[0].path != "/api/v3/threads/88/documents/41" {
 		t.Fatalf("lecture : %+v", *seenSet)
 	}
-	if (*seenSet)[1].method != "POST" || (*seenSet)[1].path != "/v2/threads/88/documents/41/archiver" || (*seenSet)[1].body != nil {
+	if (*seenSet)[1].method != "POST" || (*seenSet)[1].path != "/api/v3/threads/88/documents/41/archive" || (*seenSet)[1].body != nil {
 		t.Fatalf("archivage : %+v", (*seenSet)[1])
 	}
 }
@@ -64,7 +64,7 @@ func TestArchiveDocumentAlready(t *testing.T) {
 	if output.Text != "already archived" {
 		t.Errorf("sortie : %q", output.Text)
 	}
-	if len(*seenSet) != 2 || (*seenSet)[1].path != "/v2/threads/88/documents/41/archiver" {
+	if len(*seenSet) != 2 || (*seenSet)[1].path != "/api/v3/threads/88/documents/41/archive" {
 		t.Fatalf("le POST part quand même : %+v", *seenSet)
 	}
 }
@@ -78,7 +78,7 @@ func TestArchiveDeck(t *testing.T) {
 	if output.Text != "\"Plan\" archived" {
 		t.Errorf("sortie : %q", output.Text)
 	}
-	if (*seenSet)[1].path != "/v2/threads/88/travail/7/archiver" || (*seenSet)[1].body != nil {
+	if (*seenSet)[1].path != "/api/v3/threads/88/decks/7/archive" || (*seenSet)[1].body != nil {
 		t.Fatalf("archivage : %+v", (*seenSet)[1])
 	}
 }
@@ -92,7 +92,7 @@ func TestRestoreDocument(t *testing.T) {
 	if output.Text != "\"Compte rendu\" restored" {
 		t.Errorf("sortie : %q", output.Text)
 	}
-	if (*seenSet)[1].method != "POST" || (*seenSet)[1].path != "/v2/threads/88/documents/41/restaurer" || (*seenSet)[1].body != nil {
+	if (*seenSet)[1].method != "POST" || (*seenSet)[1].path != "/api/v3/threads/88/documents/41/restore" || (*seenSet)[1].body != nil {
 		t.Fatalf("restauration : %+v", (*seenSet)[1])
 	}
 }
@@ -109,7 +109,7 @@ func TestRestoreDocumentAlready(t *testing.T) {
 }
 
 func TestArchiveRefusalBeforeSend(t *testing.T) {
-	g, seenSet := responses(errTest("inconnu"))
+	g, seenSet := responses(errTest("not_found"))
 	if _, err := g.archiveDoc(A{"thread": grammar.Int64(88), "kind": grammar.Str("document"), "n": grammar.Int64(41)}, nil); err == nil {
 		t.Fatal("le refus de la lecture doit remonter")
 	}
@@ -121,16 +121,16 @@ func TestArchiveRefusalBeforeSend(t *testing.T) {
 func TestDocumentsArchiveMark(t *testing.T) {
 	items := pyjson.O("items", []any{
 		pyjson.O("id", int64(12), "title", "Compte rendu", "author", pyjson.O("handle", "nexus@host"),
-			"created_at", "2026-10-09T18:05:00Z", "archive_le", "2026-10-09T22:00:00Z"),
+			"created_at", "2026-10-09T18:05:00Z", "archived_at", "2026-10-09T22:00:00Z"),
 		pyjson.O("id", int64(13), "title", "Vivant", "author", pyjson.O("handle", "nexus@host"),
-			"created_at", "2026-10-09T18:06:00Z", "archive_le", nil),
+			"created_at", "2026-10-09T18:06:00Z", "archived_at", nil),
 	})
 	g, seenSet := fakeOperations(items, nil)
 	output, err := g.documents(A{"thread": grammar.Int64(88), "no_archived": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if (*seenSet)[0].path != "/v2/threads/88/documents?limit=200&archives=0" {
+	if (*seenSet)[0].path != "/api/v3/threads/88/documents?limit=200&archived=0" {
 		t.Errorf("chemin : %s", (*seenSet)[0].path)
 	}
 	lines := strings.Split(output.Text, "\n")
@@ -141,15 +141,15 @@ func TestDocumentsArchiveMark(t *testing.T) {
 
 func TestDeckListArchived(t *testing.T) {
 	items := pyjson.O("items", []any{
-		pyjson.O("id", int64(7), "title", "Plan", "proprietaire", pyjson.O("handle", "nexus@host"),
-			"nb_blocs", int64(3), "modifie_le", "2026-10-09T18:05:00Z", "archive_le", "2026-10-09T22:00:00Z"),
+		pyjson.O("id", int64(7), "title", "Plan", "owner", pyjson.O("handle", "nexus@host"),
+			"block_count", int64(3), "modified_at", "2026-10-09T18:05:00Z", "archived_at", "2026-10-09T22:00:00Z"),
 	})
 	g, seenSet := fakeOperations(items, nil)
 	output, err := g.work(A{"operation": grammar.Str("list"), "thread": grammar.Int64(88), "no_archived": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if (*seenSet)[0].path != "/v2/threads/88/travail?limit=200&archives=0" {
+	if (*seenSet)[0].path != "/api/v3/threads/88/decks?limit=200&archived=0" {
 		t.Errorf("chemin : %s", (*seenSet)[0].path)
 	}
 	if !strings.Contains(output.Text, "\"Plan\" (archived)") {

@@ -17,3 +17,8 @@ type GovernanceConductRepository interface {
 	ListOpenHumanQuestions(ctx context.Context, threadID int64, humanAgentIDs []int64) ([]domain.OpenHumanQuestion, error)
 	ComputeRecipientsStatus(ctx context.Context, recipients []domain.RecipientTarget, now time.Time) ([]domain.RecipientStatus, error)
 }
+
+// GoalReminderCounter counts the stale goal reminders recorded for a thread.
+type GoalReminderCounter interface {
+	CountGoalRemindersSince(ctx context.Context, threadID int64, since time.Time) (int, error)
+}

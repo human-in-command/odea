@@ -47,6 +47,27 @@
   min-height: 0;
 }
 
+/* Switch of the kinds of project: a radio group (arrows, Home and End move and choose) */
+.lv-kinds {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 16px 0;
+}
+.lv-kind {
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--muted);
+  font: 500 11px/1.2 var(--sans);
+  cursor: pointer;
+}
+.lv-kind:hover { border-color: var(--accent); color: var(--text-strong); }
+.lv-kind.is-on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+
 /* Tier accent dots (chart tokens used strictly as background, never text color) */
 .lv-dot { width: 7px; height: 7px; border-radius: 2px; flex: none; background: var(--accent); }
 .lv-dot.cs-1 { background: var(--chart-1); }
@@ -349,7 +370,7 @@
 }
 .lv-set-btn:hover { border-color: var(--accent); color: var(--text-strong); }
 
-:is(.lv-card, .lv-mini, .lv-fold-pill, .lv-set-btn):focus-visible {
+:is(.lv-card, .lv-mini, .lv-fold-pill, .lv-set-btn, .lv-kind):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -363,4 +384,6 @@
   .lv-cand-meter, .lv-cand-why { grid-column: 3; justify-content: flex-start; text-align: left; }
   .lv-pop-foot { flex-direction: column; align-items: stretch; }
   .lv-set-btn { text-align: center; }
+  .lv-kinds { padding-left: 12px; padding-right: 12px; }
+  .lv-kind { min-height: 36px; }
 }

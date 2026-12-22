@@ -12,7 +12,7 @@ import {
   FILTERS,
   cardHeading,
   cardShortHeading,
-  cardMachines,
+  cardMachineChips,
   formatActivitySummary,
   repoActivityScore,
   repoBadges,
@@ -26,6 +26,19 @@ import {
   renderMandatePill,
   renderMatchPill,
 } from './repositories-shared.js';
+
+/**
+ * One footer entry of a project card, as `cardMachineChips` describes it.
+ * @param {{kind: string, machine?: string, online?: boolean, path?: string}} chip
+ */
+function renderCardMachineChip(chip) {
+  if (chip.kind === 'none') return h('span', { class: 'rp-host-empty', text: tp('repos.no_machine') });
+  if (chip.kind === 'offline') {
+    return h('span', { class: 'rp-host-chip rp-host-warn', title: tp('repos.no_machine_online'),
+      text: tp('repos.no_machine_online') });
+  }
+  return renderHostChip(chip.machine, chip.online, chip.path);
+}
 
 /**
  * Creates the catalog & header-drawer renderers bound to the Projects screen controller.
@@ -344,6 +357,7 @@ export function createRepositoriesCatalog(ctx) {
     }
     const machinesOverview = ctx.getMachinesOverview();
     const machinesList = (machinesOverview && machinesOverview.machines) || [];
+    const catalog = (ctx.getOverview() && ctx.getOverview().items) || visible;
     const selectedId = ctx.getSelectedId();
     for (const r of visible) {
       const badges = repoBadges(r);
@@ -351,7 +365,7 @@ export function createRepositoriesCatalog(ctx) {
       const actScore = repoActivityScore(r);
       const liveCount = (r.activity && r.activity.live_sessions) || 0;
       const actText = formatActivitySummary(r, tn);
-      const hosts = cardMachines(r, machinesList);
+      const chips = cardMachineChips(r, machinesList, catalog);
       const heading = cardHeading(r);
       const shortHeading = cardShortHeading(r);
       const cardClass = [
@@ -395,11 +409,9 @@ export function createRepositoriesCatalog(ctx) {
           ...badges.map((b) => pill(badgeLabel(b.kind), b.tone)),
         ) : null,
         h('div', { class: 'rp-card-footer' },
-          h('div', { class: 'rp-card-hosts' },
-            ...(hosts.length > 0
-              ? hosts.map((host) => renderHostChip(host.machine, host.online, host.path))
-              : [h('span', { class: 'rp-host-empty', text: tp('repos.no_machine') })]),
-          ),
+          chips.length > 0 ? h('div', { class: 'rp-card-hosts' },
+            ...chips.map(renderCardMachineChip),
+          ) : null,
           h('button', {
             class: 'btn rp-card-thread-btn',
             type: 'button',

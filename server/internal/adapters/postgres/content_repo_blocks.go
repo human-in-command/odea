@@ -44,11 +44,11 @@ func (r *ContentRepo) CreateBlock(ctx context.Context, block domain.Block, now t
 		INSERT INTO blocks (
 			deck_id, thread_id, position, round, type, content, attachment_id, caption, status,
 			version, created_by, created_session, created_at,
-			owner_agent, updated_by, updated_session, updated_at, choices, beside, panel_id
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $10, $11, $12, $14, $15, $16)
+			owner_agent, updated_by, updated_session, updated_at, choices, beside, panel_id, recommended
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $10, $11, $12, $14, $15, $16, $17)
 		RETURNING id
 	`, block.DeckID, block.ThreadID, pos, round, block.Type, block.Content, block.AttachmentID, block.Caption, block.Status,
-		block.CreatedBy, block.CreatedSession, now, block.OwnerAgent, choices, block.Beside, block.PanelID,
+		block.CreatedBy, block.CreatedSession, now, block.OwnerAgent, choices, block.Beside, block.PanelID, block.Recommended,
 	).Scan(&id)
 	if err != nil {
 		return domain.Block{}, fmt.Errorf("insert block: %w", err)
@@ -126,7 +126,7 @@ func (r *ContentRepo) GetBlock(ctx context.Context, threadID, blockID int64) (do
 			us.code, us.role,
 			att.id, att.name, att.content_type, att.size_bytes,
 			b.panel_id, EXISTS (SELECT 1 FROM blocks c WHERE c.panel_id = b.id AND c.archived_at IS NULL),
-			b.beside, b.choices, dk.nature, dk.choice
+			b.beside, b.recommended, b.choices, dk.nature, dk.choice
 		FROM blocks b
 		JOIN decks dk ON dk.id = b.deck_id
 		JOIN deck_threads dt ON dt.deck_id = b.deck_id AND dt.thread_id = $1

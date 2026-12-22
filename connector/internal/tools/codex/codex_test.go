@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"strings"
@@ -415,7 +416,7 @@ func TestMergedHooks(t *testing.T) {
 // Verify is read-only (`odea etat` calls it on all tools): it does not start
 // the daemon client; Join does.
 func TestVerifyDoesNotStartDaemon(t *testing.T) {
-	t.Setenv("HOME", shortFolder(t))
+	testhome.Set(t, shortFolder(t))
 	c := trialCodex(t, nil)
 	if _, err := c.Verify(); err != nil {
 		t.Fatal(err)

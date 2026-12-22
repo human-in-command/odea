@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -75,12 +74,6 @@ type joinRequestRejectedJSON struct {
 	OK        bool  `json:"ok"`
 	RequestID int64 `json:"request_id"`
 	Rejected  bool  `json:"rejected"`
-}
-
-type breadcrumbCreatedEventJSON struct {
-	BreadcrumbID int64 `json:"breadcrumb_id"`
-	ThreadID     int64 `json:"thread_id"`
-	SessionID    int64 `json:"session_id"`
 }
 
 func (h *Handler) handleUIPinThread(w http.ResponseWriter, r *http.Request) {
@@ -497,18 +490,14 @@ func (h *Handler) handleUIRejectJoinRequest(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if h.deps.EventBus != nil && res.MachineID > 0 {
-		raw, mErr := json.Marshal(breadcrumbCreatedEventJSON{
+		ch := fmt.Sprintf("machine_%d", res.MachineID)
+		ev, mErr := ports.NewEvent(domain.LiveBreadcrumbCreated{
 			BreadcrumbID: res.BreadcrumbID,
 			ThreadID:     res.ThreadID,
-			SessionID:    res.SessionID,
-		})
+			SessionID:    &res.SessionID,
+		}, ch, h.deps.Clock.Now().UTC())
 		if mErr == nil {
-			_ = h.deps.EventBus.Publish(r.Context(), fmt.Sprintf("machine_%d", res.MachineID), ports.Event{
-				Channel:    fmt.Sprintf("machine_%d", res.MachineID),
-				Type:       "breadcrumb.created",
-				Payload:    raw,
-				OccurredAt: h.deps.Clock.Now().UTC(),
-			})
+			_ = h.deps.EventBus.Publish(r.Context(), ch, ev)
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, joinRequestRejectedJSON{OK: true, RequestID: reqID, Rejected: true})

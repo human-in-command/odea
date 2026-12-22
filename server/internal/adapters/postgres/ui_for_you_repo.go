@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -126,7 +127,7 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 		       END,
 		       COALESCE(NULLIF(BTRIM(m.content), ''), NULLIF(BTRIM(m.summary), ''), ''),
 		       m.summary, m.options, m.recommended, m.created_at,
-		       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at
+		       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		JOIN request_statuses rs ON rs.message_id = m.id
@@ -165,6 +166,8 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 			authorOwner int64
 			ownerName   string
 			isGuest     bool
+			confidences []byte
+			stakes      *string
 		)
 		if err := reqRows.Scan(
 			&item.MessageID, &item.ThreadID, &item.ThreadSubject, &teamID,
@@ -173,9 +176,16 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 			&item.Content, &summary, &item.Options,
 			&item.Recommended, &item.CreatedAt,
 			&item.ReceivedAt, &item.StartedAt, &item.ETAMinutes, &item.RemindAt,
+			&confidences, &stakes,
 		); err != nil {
 			return nil, nil, nil, fmt.Errorf("scan pending request: %w", err)
 		}
+		confs, err := decodeCardConfidences(confidences)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("decode confidences of request %d: %w", item.MessageID, err)
+		}
+		item.Confidences = confs
+		item.Stakes = derefText(stakes)
 		item.Summary = derefText(summary)
 		item.AuthorAgentType = authorType
 		idx := len(items)
@@ -196,6 +206,19 @@ func (r *UIRepo) loadForYouPendingRequests(ctx context.Context, userID int64) ([
 	}
 
 	return items, foreignReqs, foreignAgentIDs, nil
+}
+
+// decodeCardConfidences reads the messages.confidences JSON array; nil when the card
+// carries none (the column is NULL).
+func decodeCardConfidences(raw []byte) ([]int, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	var out []int
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (r *UIRepo) applyForYouPublicRequestNames(ctx context.Context, items []uiports.UIPendingRequest, foreignReqs []forYouPendingReqMeta, foreignAgentIDs []int64, userID int64, now time.Time) {

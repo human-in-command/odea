@@ -13,18 +13,13 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (h *Handler) PublishUIEvent(ctx context.Context, eventType string, threadID int64, payload any) {
+func (h *Handler) PublishUIEvent(ctx context.Context, threadID int64, live domain.LiveEvent) {
 	if h.deps.EventBus == nil {
 		return
 	}
-	raw, err := json.Marshal(payload)
+	ev, err := ports.NewEvent(live, "", h.deps.Clock.Now().UTC())
 	if err != nil {
 		return
-	}
-	ev := ports.Event{
-		Type:       eventType,
-		Payload:    raw,
-		OccurredAt: h.deps.Clock.Now().UTC(),
 	}
 	if threadID <= 0 {
 		return

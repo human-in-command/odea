@@ -65,10 +65,8 @@ func (s *Service) RemoveParticipant(ctx context.Context, actor domain.Actor, thr
 		return RemoveParticipantResult{}, err
 	}
 	machines, users := collectAudience(th, remainingParts)
-	s.publishThreadEvent(ctx, th, machines, users, "participant.removed", map[string]any{
-		"thread_id":         threadID,
-		"agent_id":          target.agentID,
-		"system_message_id": sysMsg.ID,
+	s.publishThreadEvent(ctx, th, machines, users, domain.LiveParticipantRemoved{
+		ThreadID: threadID, AgentID: target.agentID, SystemMessageID: sysMsg.ID,
 	}, now)
 	return RemoveParticipantResult{
 		ThreadID:        threadID,

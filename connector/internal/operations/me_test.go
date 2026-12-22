@@ -21,28 +21,28 @@ func TestContextLine(t *testing.T) {
 		metric string
 		want   string
 	}{
-		{"avec mesure", `{"modele": "GLM-5.3", "contexte_utilise": 430000, "contexte_max": 1000000,
-		  "pourcentage": 43, "age_s": 30}`,
+		{"avec mesure", `{"model": "GLM-5.3", "context_used": 430000, "context_max": 1000000,
+		  "percent": 43, "age_s": 30}`,
 			"context: 43% (430 k / 1 M)"},
-		{"mesure vieille", `{"contexte_utilise": 430000, "contexte_max": 1000000,
-		  "pourcentage": 43, "age_s": 7200}`,
+		{"mesure vieille", `{"context_used": 430000, "context_max": 1000000,
+		  "percent": 43, "age_s": 7200}`,
 			"context: 43% (430 k / 1 M) · measured 2 h ago"},
-		{"âge en minutes", `{"contexte_utilise": 430000, "contexte_max": 1000000,
-		  "pourcentage": 43, "age_s": 745}`,
+		{"âge en minutes", `{"context_used": 430000, "context_max": 1000000,
+		  "percent": 43, "age_s": 745}`,
 			"context: 43% (430 k / 1 M) · measured 12 min ago"},
 		{"sans mesure", `null`, "context: no measurement (the tool does not give it)"},
-		{"rien mesuré du contexte", `{"modele": "GLM-5.3", "en_tour": true}`,
+		{"rien mesuré du contexte", `{"model": "GLM-5.3", "in_turn": true}`,
 			"context: no measurement (the tool does not give it)"},
-		{"cumul, jamais de pourcentage", `{"contexte_utilise": 870000, "nature": "cumul",
-		  "pourcentage": null, "age_s": 700}`,
+		{"cumul, jamais de pourcentage", `{"context_used": 870000, "nature": "cumulative",
+		  "percent": null, "age_s": 700}`,
 			"context: 870 k (cumulative) · measured 11 min ago"},
-		{"fenêtre inconnue", `{"contexte_utilise": 870000, "pourcentage": null}`,
+		{"fenêtre inconnue", `{"context_used": 870000, "percent": null}`,
 			"context: 870 k (window unknown)"},
-		{"échec dit sa raison", `{"etat": "echec", "raison": "base locale muette", "age_s": 60}`,
+		{"échec dit sa raison", `{"state": "failed", "reason": "base locale muette", "age_s": 60}`,
 			"context: measurement failed (base locale muette)"},
 	}
 	for _, c := range cases {
-		rawResp := v3fake.Fixture(sheet, pyjson.O("mesures", object(t, c.metric)))
+		rawResp := v3fake.Reply(t, sheet, pyjson.O("metrics", object(t, c.metric)))
 		var resp apiv3.SessionCapabilitiesResponse
 		_ = decodeRuntimeJSON(rawResp, &resp)
 		if got := contextLine(resp.Metrics, nil); got != c.want {
@@ -58,7 +58,7 @@ func TestContextLine(t *testing.T) {
 // field of --json stays null and the line stays a single one.
 func TestMeWithoutMetric(t *testing.T) {
 	g := NewOnes(v3fake.Call(t, func(meth, path string, body any) (any, error) {
-		return object(t, `{"mesures": null}`), nil
+		return object(t, `{"metrics": null}`), nil
 	}), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "claude-code",
 		Source: "ascendance", Detail: "process claude-code 1000"}, nil)
 	s, err := g.self(A{}, nil)
@@ -76,12 +76,12 @@ func TestMeWithoutMetric(t *testing.T) {
 // terminate them; one not yet declared says so.
 func TestMeLaunched(t *testing.T) {
 	g := NewOnes(v3fake.Call(t, func(meth, path string, body any) (any, error) {
-		return object(t, `{"mesures": null, "lancees": [
+		return object(t, `{"metrics": null, "launched": [
 		  {"action_id": 5106, "session_id": 2762, "code": "juteh", "role": "Dev lot 2",
-		   "fil": {"id": 42, "sujet": "Dev"}, "depuis_s": 3900, "declaree": true,
+		   "thread": {"id": 42, "subject": "Dev"}, "depuis_s": 3900, "declared": true,
 		   "activite_s": 745},
-		  {"action_id": 5110, "session_id": null, "code": null, "role": "Dev X", "fil": null,
-		   "depuis_s": 30, "declaree": false, "activite_s": null}]}`), nil
+		  {"action_id": 5110, "session_id": null, "code": null, "role": "Dev X", "thread": null,
+		   "depuis_s": 30, "declared": false, "activite_s": null}]}`), nil
 	}), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "claude-code",
 		Source: "ascendance", Detail: "process claude-code 1000"}, nil)
 	s, err := g.self(A{}, nil)
@@ -120,7 +120,7 @@ func TestTimingMeasure(t *testing.T) {
 	defer close(released)
 	blocked := v3fake.Call(t, func(meth, path string, body any) (any, error) {
 		<-released
-		return object(t, `{"mesures": null}`), nil
+		return object(t, `{"metrics": null}`), nil
 	})
 	g := NewOnes(blocked, &local.Identification{SessionID: 61}, nil)
 	m, _, err := g.selfOf()
@@ -205,12 +205,12 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessions := pyjson.List(object(t, `{"s": [{"session_id": 61, "code": "ralab", "agent_type": "claude-code", "session_key": "cle-61"}]}`).Get("s"))
+	sessions := apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{v3fake.Session(61, "ralab", "cle-61")}}
 	apiWithoutMetric := v3fake.SessionCall(t, func(meth, path string, body any, session int64) (any, error) {
-		if path == "/v2/poste/sessions" {
-			return pyjson.O("sessions", sessions), nil
+		if path == "/api/v3/connector/sessions" {
+			return v3fake.JSON(sessions), nil
 		}
-		return object(t, `{"mesures": null}`), nil
+		return object(t, `{"metrics": null}`), nil
 	})
 
 	// 1. The local adapter already has the fill of the first model call (for example agy acp): `odea moi` immediately displays the real percentage and the tokens.
@@ -247,9 +247,9 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		t.Fatalf("attente premier relevé :\nreçu : %q\nattendu : %q", got, want2)
 	}
 
-	// 3. Even without a local tool, if the Odea server already declares the capability as "oui" but `mesures` is still null, the message also says "pas encore mesuré".
+	// 3. Even without a local tool, if the Odea server already declares the capability as "yes" but `mesures` is still null, the message also says "pas encore mesuré".
 	gCap := NewOnes(v3fake.Call(t, func(meth, path string, body any) (any, error) {
-		return object(t, `{"mesures": null, "capacites": {"odea/session.context.read": {"etat": "oui"}}}`), nil
+		return object(t, `{"metrics": null, "capabilities": {"odea/session.context.read": {"state": "yes"}}}`), nil
 	}), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "zcode", Source: "variable", Detail: "ODEA_SESSION_ID"}, nil)
 	sCap, err := gCap.self(A{}, nil)
 	if err != nil {

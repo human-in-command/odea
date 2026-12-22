@@ -166,6 +166,12 @@ cas('merge: booleans OR together, two different threads become "*"', () => {
   assert.equal(P.mergeScopes(b, null).fil, 5);
 });
 
+cas('merge: two partial scopes complete to booleans, as `signal()` hands them over', () => {
+  const f = P.mergeScopes({ pourtoi: true }, { sessions: true });
+  assert.deepEqual(f, { fils: false, pourtoi: true, sessions: true, reseau: false, fil: null });
+  assert.deepEqual(P.mergeScopes({ reseau: true, stream: true }, { reseau: true, stream: true }).stream, true);
+});
+
 cas('views: pinning from Threads refreshes list and For You (badge), not the thread', () => {
   assert.deepEqual(vues(p('PUT', '/api/v3/ui/threads/12/pin', {}), FILS), ['liste', 'pourtoi']);
 });

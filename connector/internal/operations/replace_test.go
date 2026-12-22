@@ -1,6 +1,8 @@
 package operations
 
 import (
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 	"strings"
 	"testing"
 
@@ -13,23 +15,23 @@ import (
 // the number, the version and who will see it as modified; nothing sent if
 // the command contradicts itself.
 
-func version(n int64, audience, human string, unchanged bool) *pyjson.Object {
-	r := pyjson.O("id", int64(396), "title", "Plan", "version", n,
-		"destinataire", audience, "inchange", unchanged)
+func version(n int64, audience, human string, unchanged bool) any {
+	r := v3fake.JSON(apiv3.DocumentReplaceResponse{
+		DocumentResponse: v3fake.Document(396, n, "Plan", apiv3.DocumentAudience(audience)), Unchanged: unchanged})
 	if human != "" {
-		r.Set("destinataire_humain", human)
+		r.Set("audience_human", human)
 	}
-	return r
+	return v3fake.Unserved(r, "audience_human")
 }
 
 func TestReplaceSendsVersion(t *testing.T) {
 	text := "le texte à jour"
-	g, seenSet := responses(version(3, "humain", "Emma", false))
+	g, seenSet := responses(version(3, "human", "Emma", false))
 	output, err := g.deposit(A{"thread": grammar.Int64(98), "replaces": grammar.Int64(396)}, &text)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := (*seenSet)[0]; v.method != "POST" || v.path != "/v2/threads/98/documents/396/version" {
+	if v := (*seenSet)[0]; v.method != "POST" || v.path != "/api/v3/threads/98/documents/396/version" {
 		t.Errorf("appel : %+v", v)
 	}
 	c := sentBody(t, seenSet)
@@ -43,7 +45,7 @@ func TestReplaceSendsVersion(t *testing.T) {
 
 func TestReplaceChangesTitle(t *testing.T) {
 	text := "x"
-	g, seenSet := responses(version(2, "humain", "Emma", false))
+	g, seenSet := responses(version(2, "human", "Emma", false))
 	if _, err := g.deposit(A{"thread": grammar.Int64(98), "replaces": grammar.Int64(396), "title": grammar.Str("Plan v2")}, &text); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +61,7 @@ func TestReplaceNoteAndUnchanged(t *testing.T) {
 	if err != nil || output.Text != "ok document #396 v2 · thread 98 (agent note)" {
 		t.Errorf("note : %q / %v", output.Text, err)
 	}
-	g, _ = responses(version(1, "humain", "Emma", true))
+	g, _ = responses(version(1, "human", "Emma", true))
 	output, err = g.deposit(A{"thread": grammar.Int64(98), "replaces": grammar.Int64(396)}, &text)
 	if err != nil || !strings.Contains(output.Text, "v1 · thread 98 · unchanged") || strings.Contains(output.Text, "modified") {
 		t.Errorf("inchangé : %q / %v", output.Text, err)
@@ -97,8 +99,8 @@ func TestDepositWithoutTitleNorReplaceRefused(t *testing.T) {
 func TestVersionShownInLists(t *testing.T) {
 	doc := func(id, v int64) *pyjson.Object {
 		return pyjson.O("id", id, "title", "Plan", "version", v, "created_at", "2026-10-30T10:00:00Z",
-			"author", pyjson.O("name", "nexus", "machine", "host"), "destinataire", "humain",
-			"destinataire_humain", "Emma")
+			"author", pyjson.O("name", "nexus", "machine", "host"), "audience", "human",
+			"audience_human", "Emma")
 	}
 	g, _ := responses(pyjson.O("items", []any{doc(1, 1), doc(2, 3)}))
 	output, err := g.documents(A{"thread": grammar.Int64(98)}, nil)
@@ -109,7 +111,7 @@ func TestVersionShownInLists(t *testing.T) {
 	if len(l) != 2 || strings.Contains(l[0], " v1") || !strings.Contains(l[1], " · v3") {
 		t.Errorf("liste : %q", output.Text)
 	}
-	g, _ = responses(pyjson.O("id", int64(2), "title", "Plan", "version", int64(3), "content", "texte",
+	g, _ = responses(pyjson.O("id", int64(2), "title", "Plan", "version", int64(3), "content", "body",
 		"created_at", "2026-10-30T10:00:00Z", "author", pyjson.O("name", "nexus", "machine", "host")))
 	output, err = g.document(A{"thread": grammar.Int64(98), "d": grammar.Int64(2)}, nil)
 	if err != nil || !strings.Contains(output.Text, "(document #2 · v3 · ") {

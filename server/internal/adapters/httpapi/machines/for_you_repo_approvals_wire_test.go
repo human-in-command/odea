@@ -136,7 +136,7 @@ func TestRepoApprovalRequestedEventWireUnchanged(t *testing.T) {
 			"tool":         "claude-code",
 			"requested_at": at.Format(time.RFC3339Nano),
 		},
-		repoApprovalRequestedEvent{
+		domain.LiveRepositoryApprovalRequested{
 			Machine:     "box-1",
 			Key:         "/srv/work/a&b",
 			Path:        "/srv/work/a&b",

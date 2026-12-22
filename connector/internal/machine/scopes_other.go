@@ -11,3 +11,6 @@ type ActiveScope struct {
 
 // ActiveScopes: nothing outside Linux.
 func ActiveScopes(string) []ActiveScope { return nil }
+
+// SystemScopes: no scope is ever recorded outside Linux, nothing to stop.
+func SystemScopes() Scopes { return Scopes{} }

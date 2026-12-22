@@ -9,6 +9,13 @@
 
 // @ts-check
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').DomainLiveEvents} LiveEvents */
+
+/**
+ * One `odea.change` frame: a live event name and the payload that goes with it.
+ * @typedef {{ [T in keyof LiveEvents]: { type: T, payload: LiveEvents[T] } }[keyof LiveEvents]} LiveFrame
+ */
+
 /**
  * @typedef {object} SseScope
  * @property {boolean} fils
@@ -64,12 +71,12 @@ const SESSION_EVENTS = new Set(['session.activity', 'session.presence', 'session
  * What an event changes in a thread (`threadRoutes` of change-pure.js), or null when the
  * type is not listed: the open thread then reads all its routes.
  * @param {string} type
- * @param {{kind?: unknown}} payload
+ * @param {object} payload
  * @returns {string[]|null}
  */
 function eventFamilies(type, payload) {
   // Documents and decks are announced as messages of kind `system`.
-  if (MESSAGE_EVENTS.has(type)) return payload.kind === 'system' ? ['message', 'deck'] : ['message'];
+  if (MESSAGE_EVENTS.has(type)) return 'kind' in payload && payload.kind === 'system' ? ['message', 'deck'] : ['message'];
   if (type.startsWith('secret.')) return ['secret'];
   if (type.startsWith('permission.')) return ['permission'];
   // A filed deck writes its line too.
@@ -82,7 +89,7 @@ function eventFamilies(type, payload) {
  * Converts a raw SSE `odea.change` JSON data frame into an `odea:change`
  * scope object compatible with `change-pure.js` (`affectedViews`).
  */
-export function parseChangeScope(rawData) {
+export function parseChangeScope(/** @type {string | undefined | null} */ rawData) {
   if (!rawData || typeof rawData !== 'string') {
     return { ...BROAD_SCOPE };
   }
@@ -96,11 +103,11 @@ export function parseChangeScope(rawData) {
     return { ...BROAD_SCOPE };
   }
 
-  const type = typeof parsed.type === 'string' ? parsed.type : '';
-  const payload = parsed.payload && typeof parsed.payload === 'object' ? parsed.payload : {};
-  const threadId = Number.isInteger(payload.thread_id) && payload.thread_id > 0
-    ? payload.thread_id
-    : null;
+  const frame = /** @type {Partial<LiveFrame>} */ (parsed);
+  const type = typeof frame.type === 'string' ? frame.type : '';
+  const payload = frame.payload && typeof frame.payload === 'object' ? frame.payload : {};
+  const rawId = 'thread_id' in payload ? payload.thread_id : null;
+  const threadId = typeof rawId === 'number' && Number.isInteger(rawId) && rawId > 0 ? rawId : null;
   const families = eventFamilies(type, payload);
   /** @param {SseScope} scope @returns {SseScope} */
   const withFamilies = (scope) => (families ? { ...scope, families } : scope);

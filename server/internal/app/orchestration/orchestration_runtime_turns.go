@@ -2,7 +2,6 @@ package orchestration
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -210,14 +209,8 @@ func (s *Service) publishReceiptUpdated(ctx context.Context, actor domain.Actor,
 	if !anyTaken {
 		return
 	}
-	raw, _ := json.Marshal(map[string]any{
-		"machine_id": actor.MachineID,
-	})
-	ev := ports.Event{
-		Type:       "receipt.updated",
-		Payload:    raw,
-		OccurredAt: now,
-	}
+	// The payload holds an integer: it cannot fail to encode.
+	ev, _ := ports.NewEvent(domain.LiveReceiptUpdated{MachineID: actor.MachineID}, "", now)
 	if actor.UserID > 0 {
 		ch := fmt.Sprintf("user_%d", actor.UserID)
 		ev.Channel = ch

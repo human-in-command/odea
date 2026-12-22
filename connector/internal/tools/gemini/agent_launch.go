@@ -218,9 +218,11 @@ func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	a.mu.Unlock()
 	a.persist()
 	if a.closeACPEngineOf(c) {
-		return "conversation " + name + ": agy acp server stopped (process tree), will not resume", nil
+		return "conversation " + name + ": agy acp server stopped (process tree), will not resume" +
+			a.endScopes(c, target.StopLeftovers), nil
 	}
-	return "conversation " + name + ": turn already finished, no process to stop; will not resume", nil
+	return "conversation " + name + ": turn already finished, no process to stop; will not resume" +
+		a.endScopes(c, target.StopLeftovers), nil
 }
 
 // -- delivery ----------------------------------------------------------------------------

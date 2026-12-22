@@ -145,6 +145,8 @@ func launchActionAbandonReason(h workerports.ActiveHandoff) string {
 // launchActionDetail extracts the connector's "detail" or "error" text from a
 // stored action result. Empty on a missing, null or invalid payload.
 func launchActionDetail(result []byte) string {
+	// Free by nature: the connector's result, where "detail" or "error" may be
+	// missing or of any JSON type.
 	var ar map[string]any
 	if err := json.Unmarshal(result, &ar); err != nil {
 		return ""
@@ -219,11 +221,10 @@ func (s *Service) finishPendingHandoffEnds(ctx context.Context, now time.Time) (
 			if act.ID > 0 {
 				machineEvents = append(machineEvents, pendingMachineEvent{
 					MachineID: pe.MachineID,
-					EventType: "action.created",
-					Payload: map[string]any{
-						"action_id":  act.ID,
-						"machine_id": pe.MachineID,
-						"type":       act.Type,
+					Event: domain.LiveActionCreated{
+						ActionID:  act.ID,
+						MachineID: pe.MachineID,
+						Type:      act.Type,
 					},
 				})
 			}
@@ -378,11 +379,10 @@ func (s *Service) sweepPendingInvitations(ctx context.Context, now time.Time) (i
 		if expired {
 			count++
 			events = append(events, pendingThreadEvent{
-				ThreadID:  inv.ThreadID,
-				EventType: "invitation.expired",
-				Payload: map[string]any{
-					"thread_id":     inv.ThreadID,
-					"invitation_id": inv.ID,
+				ThreadID: inv.ThreadID,
+				Event: domain.LiveInvitationExpired{
+					InvitationID: inv.ID,
+					ThreadID:     inv.ThreadID,
 				},
 			})
 		}
@@ -416,11 +416,10 @@ func (s *Service) sweepExpiredAvailabilities(ctx context.Context, now time.Time)
 			count++
 			for _, tid := range tids {
 				events = append(events, pendingThreadEvent{
-					ThreadID:  tid,
-					EventType: "availability.expired",
-					Payload: map[string]any{
-						"thread_id":       tid,
-						"availability_id": av.ID,
+					ThreadID: tid,
+					Event: domain.LiveAvailabilityExpired{
+						AvailabilityID: av.ID,
+						ThreadID:       tid,
 					},
 				})
 			}
@@ -436,17 +435,13 @@ func (s *Service) publishThreadEvents(ctx context.Context, events []pendingThrea
 		return
 	}
 	for _, ev := range events {
-		raw, err := json.Marshal(ev.Payload)
-		if err != nil || len(raw) > apiv3.EventPayloadMaxBytes {
+		busEvent, err := ports.NewEvent(ev.Event, "", at)
+		if err != nil || len(busEvent.Payload) > apiv3.EventPayloadMaxBytes {
 			continue
 		}
 		for _, ch := range s.threadEventChannels(ctx, ev.ThreadID) {
-			_ = s.bus.Publish(ctx, ch, ports.Event{
-				Channel:    ch,
-				Type:       ev.EventType,
-				Payload:    raw,
-				OccurredAt: at,
-			})
+			busEvent.Channel = ch
+			_ = s.bus.Publish(ctx, ch, busEvent)
 		}
 	}
 }
@@ -482,8 +477,8 @@ func (s *Service) publishMachineEvents(ctx context.Context, events []pendingMach
 		if ev.MachineID <= 0 {
 			continue
 		}
-		raw, err := json.Marshal(ev.Payload)
-		if err != nil || len(raw) > apiv3.EventPayloadMaxBytes {
+		busEvent, err := ports.NewEvent(ev.Event, "", at)
+		if err != nil || len(busEvent.Payload) > apiv3.EventPayloadMaxBytes {
 			continue
 		}
 		channels := []string{
@@ -494,12 +489,8 @@ func (s *Service) publishMachineEvents(ctx context.Context, events []pendingMach
 			channels = []string{orchestrationapp.MachineDeliveryChannel(ev.MachineID)}
 		}
 		for _, ch := range channels {
-			_ = s.bus.Publish(ctx, ch, ports.Event{
-				Channel:    ch,
-				Type:       ev.EventType,
-				Payload:    raw,
-				OccurredAt: at,
-			})
+			busEvent.Channel = ch
+			_ = s.bus.Publish(ctx, ch, busEvent)
 		}
 	}
 }

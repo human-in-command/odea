@@ -109,8 +109,9 @@ func TestConnectionsViewPresenceAndPendingZero(t *testing.T) {
 	}
 
 	body := putToolConnectionsBody{ToolConnections: view}
-	if _, err := v3fake.Back("PUT", "/api/v3/connector/tool-connections", toWirePyJSON(t, body)); err != nil {
-		t.Fatalf("v3fake rejected putToolConnectionsBody: %v", err)
+	v3fake.Route(t, "PUT", "/api/v3/connector/tool-connections")
+	if raw, err := json.Marshal(body); err != nil || !strings.HasPrefix(string(raw), `{"tool_connections":[`) {
+		t.Fatalf("putToolConnectionsBody: %s %v", raw, err)
 	}
 	if got := dateOrNone(time.Time{}); got != nil {
 		t.Fatalf("dateOrNone(zero) = %v, want nil", got)

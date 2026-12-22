@@ -35,7 +35,7 @@ import { markSeen, threadEssence, threadWithoutAgent } from './thread-prefs.js';
 import { decisionsBlock, goalCard, guestsBadge, threadFacts, updateWakeups,
   wakeupBannerOf, wakeupPillOf } from './thread-rail.js';
 
-const POLL_DELAY = { delaiMs: POLL_DELAY_MS };
+const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
 /**
  * The answers of the routes asked for, in the order of `THREAD_ROUTES`; null for a route

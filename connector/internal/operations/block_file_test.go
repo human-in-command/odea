@@ -32,11 +32,11 @@ func fileOperations(t *testing.T, rep any) (*Operations, *[]seenSend, *[]seenCal
 
 func fileResponse(grouped bool) *pyjson.Object {
 	b := block(414, 1)
-	b.Set("type", "piece")
-	b.Set("contenu", nil)
-	b.Set("piece", pyjson.O("id", int64(90), "nom", "écran avant.png", "type", "image/png",
-		"taille", int64(245760), "supprimee", false))
-	return pyjson.O("bloc", b, "ligne", pyjson.O("id", int64(95), "regroupee", grouped))
+	b.Set("type", "attachment")
+	b.Set("content", nil)
+	b.Set("attachment", pyjson.O("id", int64(90), "name", "écran avant.png", "type", "image/png",
+		"size", int64(245760), "deleted", false))
+	return pyjson.O("block", b, "line", pyjson.O("id", int64(95), "grouped", grouped))
 }
 
 func TestBlockAddFile(t *testing.T) {
@@ -51,7 +51,7 @@ func TestBlockAddFile(t *testing.T) {
 		t.Fatalf("appels %+v, envois %d", *calls, len(*sends))
 	}
 	e := (*sends)[0]
-	want := "/v2/threads/88/travail/7/fichiers?nom=%C3%A9cran+avant.png&legende=L%27%C3%A9cran+avant&apres=412"
+	want := "/api/v3/threads/88/decks/7/files?name=%C3%A9cran+avant.png&caption=L%27%C3%A9cran+avant&after=412"
 	if e.path != want {
 		t.Errorf("chemin\n got %s\nwant %s", e.path, want)
 	}
