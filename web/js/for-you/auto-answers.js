@@ -90,9 +90,10 @@ function fillPanel(pop, threshold) {
   }))));
   const rows = figuresRows(aa.settings && aa.settings.figures);
   if (rows.length) {
+    pop.appendChild(h('p', { class: 'aa-expl', text: tp('aa.fig_intro') }));
     for (const r of rows) {
       pop.appendChild(h('div', { class: 'aa-fig', text: tp('aa.fig_line', {
-        option1: r.option1, other: r.other, text: r.textOnly,
+        threshold: thresholdLabel(r.threshold), option1: r.option1, other: r.other, text: r.textOnly,
       }) }));
     }
   } else {
@@ -110,7 +111,7 @@ function paint(bar) {
   const s = aa.settings;
   const threshold = normalizeThreshold(s && s.setting ? s.setting.threshold : null);
   const label = $('.aa-lbl', bar);
-  if (label) label.textContent = s ? tp('aa.pill', { seuil: thresholdLabel(threshold) }) : tp('aa.pill_loading');
+  if (label) label.textContent = s ? tp('aa.pill', { threshold: thresholdLabel(threshold) }) : tp('aa.pill_loading');
   const pop = $('.aa-pop', bar);
   if (!pop) return;
   pop.hidden = !aa.open;

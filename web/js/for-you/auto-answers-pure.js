@@ -61,7 +61,7 @@ export function departureText(autoDepartsAt, formatTime) {
   if (!autoDepartsAt) return null;
   const d = new Date(autoDepartsAt);
   if (Number.isNaN(d.getTime())) return null;
-  return tp('aa.leaves_at', { heure: formatTime(d) });
+  return tp('aa.leaves_at', { time: formatTime(d) });
 }
 
 /**
