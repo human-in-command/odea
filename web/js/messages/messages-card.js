@@ -18,7 +18,8 @@ import { attachmentPath, displayOf, isStandaloneCarrier, lineKind, messageFiles,
 import { carriesHide } from '../documents/documents-pure.js';
 import { eventRendering } from '../events/events-pure.js';
 import { readableExcerpt } from '../for-you/for-you-pure.js';
-import { tn, tp } from '../i18n/i18n-pure.js';
+import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.js';
+import { optionConfidenceText, stakesKey } from './card-signals-pure.js';
 import { participantOwnerLabel } from '../core/layout-pure.js';
 import { initials } from '../threads/one-to-one-thread-pure.js';
 import { longPress, reactButton, reactionsRow } from './reactions.js';
@@ -217,6 +218,50 @@ function carrierCapsuleEl(m) {
  * Builds the message card renderer (`messageEl`, `msgHead`, `replyLine`) bound to a
  * `messages.js` instance.
  */
+/**
+ * Read-only options of a question: the recommended one marked, the chosen ones ticked, and
+ * the agent's confidence in each one when the card carries it. `refNodes` renders the label.
+ * @param {(text: string, withoutLink?: boolean) => Node|Node[]|string} refNodes
+ */
+function requestOptionsEl(m, byId, refNodes) {
+  const optTexts = questionOptionTexts(m);
+  if (!optTexts) return null;
+  const reco = (m.request && typeof m.request.recommended === 'number')
+    ? m.request.recommended
+    : (typeof m.recommended === 'number' ? m.recommended : -1);
+  const chosen = selectedOptionsForQuestion(m, byId);
+  const answered = chosen.size > 0;
+  return h('div', { class: 'msg-options-ro' + (answered ? ' answered' : ''), role: 'list' },
+    optTexts.map((label, i) => {
+      const isReco = reco === i;
+      const isChosen = chosen.has(i);
+      return h('div', { class: 'msg-opt-ro' + (isChosen ? ' chosen' : '') + (isReco ? ' reco' : ''), role: 'listitem' },
+        h('span', { class: 'msg-opt-k', text: isChosen ? '✓' : String.fromCharCode(65 + i) }),
+        h('span', { class: 'msg-opt-t' }, refNodes(label)),
+        optionConfidenceEl(m, i),
+        isReco ? h('span', { class: 'msg-opt-reco', text: tp('pt.recommended_badge') }) : null);
+    }));
+}
+
+/**
+ * The agent's confidence in option `i` of a card, next to its label; null without a figure.
+ * @param {{ confidences?: number[]|null }} m
+ * @param {number} i
+ */
+function optionConfidenceEl(m, i) {
+  const text = optionConfidenceText(m.confidences, i, currentAppLanguage());
+  return text ? h('span', { class: 'msg-opt-conf', title: tp('card.confidence_tip'), text }) : null;
+}
+
+/**
+ * The stakes a card declares, as one line; null when it declares none.
+ * @param {{ stakes?: string|null }} m
+ */
+function stakesEl(m) {
+  const key = stakesKey(m.stakes);
+  return key ? h('div', { class: 'msg-stakes' }, tp('card.stakes_label'), ' ', tp(key)) : null;
+}
+
 export function createMessageCardRenderer({
   getMsgsById,
   summaryFlipStore,
@@ -258,25 +303,6 @@ export function createMessageCardRenderer({
     return h('div', { class: 'msg-reply', title: `#${m.reply_to}` }, tp('msg.reply_to'),
       h('strong', { text: authorName(t.author) }), tp('msg.colon'),
       h('span', { class: 'msg-reply-x', text: ex.length > 140 ? ex.slice(0, 139) + '…' : ex }));
-  }
-
-  function requestOptionsEl(m, byId) {
-    const optTexts = questionOptionTexts(m);
-    if (!optTexts) return null;
-    const reco = (m.request && typeof m.request.recommended === 'number')
-      ? m.request.recommended
-      : (typeof m.recommended === 'number' ? m.recommended : -1);
-    const chosen = selectedOptionsForQuestion(m, byId);
-    const answered = chosen.size > 0;
-    return h('div', { class: 'msg-options-ro' + (answered ? ' answered' : ''), role: 'list' },
-      optTexts.map((label, i) => {
-        const isReco = reco === i;
-        const isChosen = chosen.has(i);
-        return h('div', { class: 'msg-opt-ro' + (isChosen ? ' chosen' : '') + (isReco ? ' reco' : ''), role: 'listitem' },
-          h('span', { class: 'msg-opt-k', text: isChosen ? '✓' : String.fromCharCode(65 + i) }),
-          h('span', { class: 'msg-opt-t' }, refNodes(label)),
-          isReco ? h('span', { class: 'msg-opt-reco', text: tp('pt.recommended_badge') }) : null);
-      }));
   }
 
   function announcementEl(m) {
@@ -549,7 +575,8 @@ export function createMessageCardRenderer({
             : h('div', { class: 'msg-body' }, renderText(m.content)),
       useFilesBelow ? messageFilesEl(m, carriedFiles) : null,
       announcementEl(m),
-      requestOptionsEl(m, byId),
+      requestOptionsEl(m, byId, refNodes),
+      stakesEl(m),
       reactionsRow(m),
       m._local ? localStateEl : (mine ? deliveryEl(m.delivery) : null),
       (m.evidence || []).map(evidenceEl),

@@ -14,6 +14,7 @@
  * @property {boolean} [goal_stale]
  * @property {string} [goal_date]
  * @property {number} [goal_messages_since]
+ * @property {number} [goal_reminders]
  * @property {string} [state]
  */
 
@@ -45,6 +46,20 @@ export function goalStaleLine(t, tp) {
 }
 
 /**
+ * The line saying how often the pilot was reminded of a stale goal, or null
+ * when the goal is fresh or nobody was reminded.
+ *
+ * @param {ThreadGoal} t
+ * @param {(base: string, n: number) => string} tn - Plural translation helper
+ * @returns {string|null}
+ */
+export function goalReminderLine(t, tn) {
+  if (!t || !t.goal || !t.goal_stale) return null;
+  const n = t.goal_reminders;
+  return typeof n === 'number' && n > 0 ? tn('fil.goal_reminded', n) : null;
+}
+
+/**
  * Reports whether the one-click "Confirm" action should be shown on the thread
  * goal card.
  */
@@ -55,8 +70,8 @@ export function canConfirmGoal(t) {
 
 /**
  * Stable fingerprint of the goal card so heartbeat and SSE refreshes redraw
- * the card whenever the goal text, staleness, review date, message count, or
- * archive state changes.
+ * the card whenever the goal text, staleness, review date, message count,
+ * reminder count, or archive state changes.
  */
 /** @param {ThreadGoal|null|undefined} t @returns {string} */
 export function goalCardSig(t) {
@@ -66,6 +81,7 @@ export function goalCardSig(t) {
     Boolean(t.goal_stale),
     t.goal_date || null,
     Number.isInteger(t.goal_messages_since) ? t.goal_messages_since : null,
+    Number.isInteger(t.goal_reminders) ? t.goal_reminders : null,
     t.state || null,
   ]);
 }

@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 
@@ -40,11 +39,8 @@ func (h *Handler) WakeOwnerDeliveries(ctx context.Context, ownerUserID int64) {
 	}
 	for _, id := range ids {
 		ch := fmt.Sprintf("machine_%d", id)
-		_ = h.deps.EventBus.Publish(ctx, ch, ports.Event{
-			Channel:    ch,
-			Type:       "delivery.resumed",
-			Payload:    json.RawMessage(`{}`),
-			OccurredAt: h.deps.Clock.Now().UTC(),
-		})
+		// An empty payload cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LiveDeliveryResumed{}, ch, h.deps.Clock.Now().UTC())
+		_ = h.deps.EventBus.Publish(ctx, ch, ev)
 	}
 }

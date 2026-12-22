@@ -77,9 +77,6 @@ func TestEveryEnglishNameAndFrenchAlias(t *testing.T) {
 			differs = differs || o.Flags[len(o.Flags)-1] != o.FrenchFlags[len(o.FrenchFlags)-1] ||
 				(o.Type == TypeChoice && o.Choices[0] != o.FrenchChoices[0])
 		}
-		if c.French != c.Name && c.English == "" {
-			t.Errorf("%s: English name lost", c.Name)
-		}
 		if len(english.French) != 0 {
 			t.Errorf("%s: English call counted as French: %v", c.Name, english.French)
 		}

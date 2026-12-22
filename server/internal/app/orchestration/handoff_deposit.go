@@ -216,10 +216,10 @@ func (s *Service) DepositHandoffNote(ctx context.Context, actor domain.Actor, se
 		return domain.Handoff{}, domain.Action{}, err
 	}
 	s.publishHandoffStageLines(ctx, updatedHandoff.ID, stageLines, now)
-	s.publishMachineWake(ctx, sess.MachineID, "action.requested", map[string]any{
-		"action_id":  launchAction.ID,
-		"type":       launchAction.Type,
-		"handoff_id": updatedHandoff.ID,
+	s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
+		ActionID:  launchAction.ID,
+		HandoffID: updatedHandoff.ID,
+		Type:      launchAction.Type,
 	})
 	ownerID := sess.OwnerUserID
 	shared.RecordHandoffNoteConduct(ctx, s.conductRepo, s.logger, trimmed, sess.AgentID, sess.ID, &ownerID, now)

@@ -54,6 +54,9 @@ type requestRow struct {
 	answeredByRole  *string
 	authorID        int64
 	answeredByID    int64
+	confidencesRaw  []byte
+	stakes          string
+	automatic       bool
 }
 
 func (h *Handler) HandleGetRequest(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +96,7 @@ func (h *Handler) HandleGetRequest(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	detail := buildRequestDetail(messageID, row, statuses)
+	detail := buildRequestDetail(actor, messageID, row, statuses)
 	namer := h.reads().AgentNamerFor(r.Context(), actor.UserID, requestAgentIDs(row, statusAgentIDs)...)
 	httpx.WriteJSON(w, http.StatusOK, maskRequestDetail(detail, row.authorID, row.answeredByID, statusAgentIDs, namer))
 }
@@ -139,6 +142,9 @@ func (h *Handler) loadRequestRow(ctx context.Context, messageID int64) (requestR
 		answeredByRole:  raw.AnsweredByRole,
 		authorID:        raw.AuthorID,
 		answeredByID:    raw.AnsweredByID,
+		confidencesRaw:  raw.ConfidencesRaw,
+		stakes:          raw.Stakes,
+		automatic:       raw.IsAutomaticAnswer,
 	}, nil
 }
 
@@ -206,10 +212,11 @@ func requestRecipientState(receivedAt, startedAt, doneAt *time.Time) domain.Welc
 	return domain.WelcomeRequestStatePending
 }
 
-func buildRequestDetail(messageID int64, q requestRow, statuses requestStatusesResponse) requestDetailResponse {
+func buildRequestDetail(actor domain.Actor, messageID int64, q requestRow, statuses requestStatusesResponse) requestDetailResponse {
 	return requestDetailResponse{
-		Answer:      buildRequestAnswer(q),
+		Answer:      buildRequestAnswer(actor, q),
 		Author:      requestIdentity(q.authorName, q.authorMach, q.authorType, q.authorCode, q.authorRole),
+		Confidences: decodeConfidences(q.confidencesRaw),
 		Content:     q.content,
 		CreatedAt:   q.createdAt.UTC().Format(time.RFC3339Nano),
 		ID:          messageID,
@@ -217,6 +224,7 @@ func buildRequestDetail(messageID int64, q requestRow, statuses requestStatusesR
 		Recommended: q.recommended,
 		Removal:     buildRequestRemoval(q),
 		Request:     statuses,
+		Stakes:      apiv3.CardStakes(q.stakes),
 		Summary:     q.summary,
 		Text:        q.content,
 		Thread:      requestThreadResponse{ID: q.threadID, Subject: q.threadSubject},
@@ -241,7 +249,7 @@ func parseRequestOptions(raw []byte) []string {
 	return nil
 }
 
-func buildRequestAnswer(q requestRow) *requestAnswerResponse {
+func buildRequestAnswer(actor domain.Actor, q requestRow) *requestAnswerResponse {
 	if q.answeredAt == nil {
 		return nil
 	}
@@ -257,6 +265,7 @@ func buildRequestAnswer(q requestRow) *requestAnswerResponse {
 	ans := &requestAnswerResponse{
 		AnsweredAt: q.answeredAt.UTC().Format(time.RFC3339Nano),
 		AnsweredBy: requestIdentity(q.answeredByName, q.answeredByMach, q.answeredByType, q.answeredByCode, q.answeredByRole),
+		Automatic:  domain.AutomaticField(actor, q.automatic),
 		Options:    opts,
 	}
 	if q.answerText != nil {

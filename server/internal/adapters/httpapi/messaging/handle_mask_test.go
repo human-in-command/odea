@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
 	"strings"
 	"testing"
 	"time"
@@ -128,14 +129,14 @@ func fixtureRequestDetail() (requestRow, requestStatusesResponse, []int64) {
 
 func maskedRequest() requestDetailResponse {
 	q, st, statusAgentIDs := fixtureRequestDetail()
-	return maskRequestDetail(buildRequestDetail(1, q, st), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, maskRows()))
+	return maskRequestDetail(buildRequestDetail(domain.Actor{}, 1, q, st), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, maskRows()))
 }
 
 // A read that fails shows no machine anywhere in the request.
 func TestRequestDetailShowsNoMachineWhenTheOwnerIsUnknown(t *testing.T) {
 	t.Parallel()
 	q, st, statusAgentIDs := fixtureRequestDetail()
-	d := maskRequestDetail(buildRequestDetail(1, q, st), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, nil))
+	d := maskRequestDetail(buildRequestDetail(domain.Actor{}, 1, q, st), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, nil))
 	if d.Author.Handle != "x" || d.Answer.AnsweredBy.Handle != "x" || strings.Contains(d.Request.Text, "m9") {
 		t.Fatalf("%+v %+v %q", d.Author, d.Answer.AnsweredBy, d.Request.Text)
 	}
@@ -145,11 +146,11 @@ func TestDecisionMasksTheAuthor(t *testing.T) {
 	t.Parallel()
 	s := func(v string) *string { return &v }
 	r := threadDecisionRow{ID: 1, ThreadID: 7, Kind: "decision", CreatedAt: time.Now(), AuthorID: foreignID, AuthorName: s("x"), AuthorMachine: s("m9"), SessionCode: "k3"}
-	got := threadDecisionToJSON(r, httpx.NamerFromRows(1, maskRows()))
+	got := threadDecisionToJSON(domain.Actor{}, r, httpx.NamerFromRows(1, maskRows()))
 	if got.Author == nil || *got.Author != "Pub" {
 		t.Fatalf("author: %v", got.Author)
 	}
-	if got := threadDecisionToJSON(r, httpx.NamerFromRows(1, nil)); *got.Author != "x" {
+	if got := threadDecisionToJSON(domain.Actor{}, r, httpx.NamerFromRows(1, nil)); *got.Author != "x" {
 		t.Fatalf("unknown owner: %q", *got.Author)
 	}
 }
@@ -158,7 +159,7 @@ func TestDecisionMasksWhoSaidIt(t *testing.T) {
 	t.Parallel()
 	s := func(v string) *string { return &v }
 	r := threadDecisionRow{ID: 1, ThreadID: 7, Kind: "decision", CreatedAt: time.Now(), SaidByID: foreignID, SaidByName: s("x"), SaidByMachine: s("m9")}
-	got := threadDecisionToJSON(r, httpx.NamerFromRows(1, maskRows()))
+	got := threadDecisionToJSON(domain.Actor{}, r, httpx.NamerFromRows(1, maskRows()))
 	if got.SaidBy == nil || got.SaidBy.Name != "Pub" || got.SaidBy.Handle != "Pub" || got.SaidBy.Machine != "" {
 		t.Fatalf("said_by: %+v", got.SaidBy)
 	}

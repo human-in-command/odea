@@ -5,7 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base32"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -407,19 +406,16 @@ func (s *Service) WarnAgent(
 	if s.bus != nil {
 		if machineID, merr := s.stores.Breadcrumbs.GetAgentMachineID(ctx, target.AgentID); merr == nil && machineID > 0 {
 			ch := fmt.Sprintf("machine_%d", machineID)
-			payload, _ := json.Marshal(map[string]any{
-				"breadcrumb_id": bcID,
-				"thread_id":     threadID,
-				"agent_id":      target.AgentID,
-				"session_id":    target.SessionID,
-				"kind":          "breadcrumb",
-			})
-			_ = s.bus.Publish(ctx, ch, ports.Event{
-				Channel:    ch,
-				Type:       "breadcrumb",
-				Payload:    payload,
-				OccurredAt: now,
-			})
+			ev, mErr := ports.NewEvent(domain.LiveBreadcrumb{
+				BreadcrumbID: bcID,
+				ThreadID:     threadID,
+				AgentID:      target.AgentID,
+				SessionID:    target.SessionID,
+				Kind:         "breadcrumb",
+			}, ch, now)
+			if mErr == nil {
+				_ = s.bus.Publish(ctx, ch, ev)
+			}
 		}
 	}
 	name, _ := s.stores.Breadcrumbs.GetAgentName(ctx, target.AgentID)

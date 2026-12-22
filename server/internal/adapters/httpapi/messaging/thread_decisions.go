@@ -32,6 +32,8 @@ type threadDecisionRow struct {
 	SaidByID      int64
 	SaidByName    *string
 	SaidByMachine *string
+
+	CitesAutomaticAnswer bool
 }
 
 func decisionAuthorHandle(r threadDecisionRow, name httpx.AgentNamer) *string {
@@ -64,9 +66,10 @@ func decisionSaidBy(r threadDecisionRow, name httpx.AgentNamer) *decisionSaidByR
 	return sb
 }
 
-func threadDecisionToJSON(r threadDecisionRow, name httpx.AgentNamer) threadDecisionResponse {
+func threadDecisionToJSON(actor domain.Actor, r threadDecisionRow, name httpx.AgentNamer) threadDecisionResponse {
 	return threadDecisionResponse{
 		Author:      decisionAuthorHandle(r, name),
+		Automatic:   domain.AutomaticField(actor, r.CitesAutomaticAnswer),
 		CreatedAt:   r.CreatedAt.UTC().Format(time.RFC3339Nano),
 		ID:          r.ID,
 		Kind:        domain.DecisionKind(r.Kind),
@@ -78,12 +81,12 @@ func threadDecisionToJSON(r threadDecisionRow, name httpx.AgentNamer) threadDeci
 	}
 }
 
-func (h *Handler) queryThreadDecisions(ctx context.Context, viewerUserID, threadID int64, limit int) ([]threadDecisionResponse, int) {
-	items, total, _ := h.queryThreadDecisionsPage(ctx, viewerUserID, threadID, 0, limit)
+func (h *Handler) queryThreadDecisions(ctx context.Context, actor domain.Actor, threadID int64, limit int) ([]threadDecisionResponse, int) {
+	items, total, _ := h.queryThreadDecisionsPage(ctx, actor, threadID, 0, limit)
 	return items, total
 }
 
-func (h *Handler) queryThreadDecisionsPage(ctx context.Context, viewerUserID, threadID int64, afterID int64, limit int) ([]threadDecisionResponse, int, bool) {
+func (h *Handler) queryThreadDecisionsPage(ctx context.Context, actor domain.Actor, threadID int64, afterID int64, limit int) ([]threadDecisionResponse, int, bool) {
 	items := make([]threadDecisionResponse, 0)
 	if h.deps.Messaging == nil || threadID <= 0 {
 		return items, 0, false
@@ -120,12 +123,14 @@ func (h *Handler) queryThreadDecisionsPage(ctx context.Context, viewerUserID, th
 			SaidByID:      r.SaidByID,
 			SaidByName:    r.SaidByName,
 			SaidByMachine: r.SaidByMachine,
+
+			CitesAutomaticAnswer: r.CitesAutomaticAnswer,
 		})
 		ids = append(ids, r.AuthorID, r.SaidByID)
 	}
-	name := h.reads().AgentNamerFor(ctx, viewerUserID, ids...)
+	name := h.reads().AgentNamerFor(ctx, actor.UserID, ids...)
 	for _, r := range loaded {
-		items = append(items, threadDecisionToJSON(r, name))
+		items = append(items, threadDecisionToJSON(actor, r, name))
 	}
 	hasMore := len(items) > limit
 	if hasMore {
@@ -165,7 +170,7 @@ func (h *Handler) handleListThreadDecisions(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
-	items, total, hasMore := h.queryThreadDecisionsPage(r.Context(), actor.UserID, threadID, afterID, limit)
+	items, total, hasMore := h.queryThreadDecisionsPage(r.Context(), actor, threadID, afterID, limit)
 	var nextCursor *string
 	if hasMore && len(items) > 0 {
 		c := strconv.FormatInt(items[len(items)-1].ID, 10)

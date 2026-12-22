@@ -20,7 +20,7 @@ import { stopByDefault, liaisonStop, changeBody, directionLabel, withdrawalText,
 /**
  * The user's availabilities, read once for a view (the Machines screen, the Teams screen):
  * `{items}`, empty on a failure (old server, network): the loans simply do not show.
- * `opts`: the options of `api` (`{delaiMs}`, the timeout of a poll).
+ * `opts`: the options of `api` (`{delayMs}`, the timeout of a poll).
  */
 export async function readDispositions(opts) {
   try {

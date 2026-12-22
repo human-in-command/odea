@@ -13,7 +13,7 @@ func pinnedDoc(title string, pinned string) *pyjson.Object {
 	if pinned != "" {
 		le = pinned
 	}
-	return pyjson.O("id", int64(954), "title", title, "epingle_le", le)
+	return pyjson.O("id", int64(954), "title", title, "pinned_at", le)
 }
 
 func TestPinAndUnpinDocument(t *testing.T) {
@@ -25,7 +25,7 @@ func TestPinAndUnpinDocument(t *testing.T) {
 	if output.Text != "\"Cadre\" pinned (📌 given to read at handoffs)" {
 		t.Errorf("sortie : %q", output.Text)
 	}
-	if len(*seenSet) != 2 || (*seenSet)[0].path != "/v2/threads/42/documents/954" || (*seenSet)[1].path != "/v2/threads/42/documents/954/epingler" {
+	if len(*seenSet) != 2 || (*seenSet)[0].path != "/api/v3/threads/42/documents/954" || (*seenSet)[1].path != "/api/v3/threads/42/documents/954/pin" {
 		t.Fatalf("appels : %+v", *seenSet)
 	}
 
@@ -39,7 +39,7 @@ func TestPinAndUnpinDocument(t *testing.T) {
 	if s3, err := g3.unpinDoc(A{"thread": grammar.Int64(42), "kind": grammar.Str("deck"), "n": grammar.Int64(7)}, nil); err != nil || s3.Text != "\"Plan\" unpinned" {
 		t.Fatalf("désépingler : %+v / %v", s3, err)
 	}
-	if (*seen3)[1].path != "/v2/threads/42/travail/7/desepingler" {
+	if (*seen3)[1].path != "/api/v3/threads/42/decks/7/unpin" {
 		t.Fatalf("chemin travail : %+v", (*seen3)[1])
 	}
 }
@@ -47,7 +47,7 @@ func TestPinAndUnpinDocument(t *testing.T) {
 func TestDocumentsPinnedFirstAndDepositPin(t *testing.T) {
 	items := pyjson.O("items", []any{
 		pyjson.O("id", int64(960), "title", "Note récente", "author", pyjson.O("handle", "a@host"), "created_at", "2026-11-26T19:00:00Z"),
-		pyjson.O("id", int64(954), "title", "Cadre", "author", pyjson.O("handle", "b@host"), "created_at", "2026-11-26T18:00:00Z", "epingle_le", "2026-11-26T18:50:00Z"),
+		pyjson.O("id", int64(954), "title", "Cadre", "author", pyjson.O("handle", "b@host"), "created_at", "2026-11-26T18:00:00Z", "pinned_at", "2026-11-26T18:50:00Z"),
 	})
 	g, _ := responses(items)
 	output, err := g.documents(A{"thread": grammar.Int64(42)}, nil)
@@ -60,7 +60,7 @@ func TestDocumentsPinnedFirstAndDepositPin(t *testing.T) {
 	}
 
 	txt := "# Contenu"
-	gDep, seenRepos := responses(pyjson.O("id", int64(955), "title", "Référentiel", "epingle_le", "2026-11-26T19:05:00Z"))
+	gDep, seenRepos := responses(pyjson.O("id", int64(955), "title", "Référentiel", "pinned_at", "2026-11-26T19:05:00Z"))
 	sDep, err := gDep.deposit(A{"thread": grammar.Int64(42), "title": grammar.Str("Référentiel"), "pin": grammar.Bool(true)}, &txt)
 	if err != nil {
 		t.Fatal(err)
@@ -69,8 +69,8 @@ func TestDocumentsPinnedFirstAndDepositPin(t *testing.T) {
 		t.Errorf("sortie deposer --epingler : %q", sDep.Text)
 	}
 	body := pyjson.Obj((*seenRepos)[0].body)
-	if !pyjson.Truthy(body.Get("epingle")) {
-		t.Errorf("corps sans epingle=true : %+v", body)
+	if !pyjson.Truthy(body.Get("pinned")) {
+		t.Errorf("corps sans pinned=true : %+v", body)
 	}
 }
 

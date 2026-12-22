@@ -30,9 +30,10 @@ export function machineIsLively(p) {
  * machines only the administration knows (a token, nothing declared: `host` is null).
  * `quiet`: the names of the machines of the directory with neither token nor activity;
  * the removed ones stay out. `removed`: the removed machines
- * (`removedMachines`), which the screen shows at its foot.
+ * (`removedMachines`), which the screen shows at its foot. A machine with an unread part
+ * (`p.unread`, or `unread` for every machine) is never filed as quiet.
  */
-export function machinesSheet(directory, actives, withRetired) {
+export function machinesSheet(directory, actives, withRetired, /** @type {readonly string[]} */ unread = []) {
   const tokens = new Map((actives || [])
     .filter((m) => m && !m.is_operator && !m.retired_at).map((m) => [m.id, m]));
   const removed = removedMachines(withRetired);
@@ -44,7 +45,7 @@ export function machinesSheet(directory, actives, withRetired) {
     if (!p || retiredIds.has(p.id)) continue;
     seen.add(p.id);
     const token = tokens.get(p.id) || null;
-    const lively = machineIsLively(p);
+    const lively = machineIsLively(p) || !!(unread.length || (p.unread || []).length);
     if (lively || token || p.access_cut) cards.push({ host: p, token, lively });
     else quiet.push(p.machine);
   }

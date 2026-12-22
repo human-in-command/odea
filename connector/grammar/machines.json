@@ -1,0 +1,545 @@
+{
+  "commands": [
+    {
+      "name": "machines",
+      "former": "postes",
+      "family": "Machines",
+      "summary": "the machines, their tools and their sessions",
+      "opts": [
+        {
+          "name": "models",
+          "former": "modeles",
+          "flags": [
+            "--models"
+          ],
+          "former_flags": [
+            "--modeles"
+          ],
+          "type": "flag",
+          "help": "detail the model catalog of each launchable tool (from the lightest to the strongest, with window, cost and description)"
+        }
+      ],
+      "text_name": "text"
+    },
+    {
+      "name": "spawn",
+      "former": "lancer",
+      "family": "Machines",
+      "summary": "spawn a session on a machine",
+      "main": {
+        "rank": 10
+      },
+      "who": "a participant of the thread (personal, not team; never a liaison session), on a machine of your owner: a tool that a live machine launches there, a project it allows and the human approved; a spawned session spawns too",
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number; or --new-thread, not both",
+          "optional": true
+        }
+      ],
+      "opts": [
+        {
+          "name": "new_thread",
+          "former": "nouveau_fil",
+          "flags": [
+            "--new-thread"
+          ],
+          "former_flags": [
+            "--nouveau-fil"
+          ],
+          "type": "string",
+          "value": "subject",
+          "help": "open a closed thread on this subject, whose only participants are the spawner and the spawned session (200 characters at most, 3 at least); in place of <thread>, not both",
+          "max": 200
+        },
+        {
+          "name": "goal",
+          "former": "but",
+          "flags": [
+            "--goal"
+          ],
+          "former_flags": [
+            "--but"
+          ],
+          "type": "string",
+          "value": "sentence",
+          "help": "stable compass of the new thread (deliverable or durable scope, not a status log), one line of 300 characters at most; with --new-thread",
+          "max": 300
+        },
+        {
+          "name": "machine",
+          "former": "poste",
+          "flags": [
+            "--machine"
+          ],
+          "former_flags": [
+            "--poste"
+          ],
+          "type": "string",
+          "value": "machine",
+          "required": true
+        },
+        {
+          "name": "tool",
+          "former": "outil",
+          "flags": [
+            "--tool"
+          ],
+          "former_flags": [
+            "--outil"
+          ],
+          "type": "string",
+          "value": "tool",
+          "help": "tool on this machine (odea machines); without it (or auto), Odea automatically picks the best (tool, model) pair of the requested class according to the credits available"
+        },
+        {
+          "name": "level",
+          "former": "niveau",
+          "flags": [
+            "--level"
+          ],
+          "former_flags": [
+            "--niveau"
+          ],
+          "type": "choice",
+          "choices": [
+            "basic",
+            "standard",
+            "advanced",
+            "expert",
+            "max"
+          ],
+          "value": "tier",
+          "help": "intelligence tier for Odea's pick (an agent names it, standard included, when it gives no tool, model nor effort: otherwise refusal level_required); with --tool, Odea picks the model among that tool's models; refused with --model, which bypasses the pick — basic: monitoring, triage, simple checks, fixing an identified bug, implementing a clear and bounded spec (1–3 files), docs, targeted tests, read-only audits; standard: well-scoped work, writing or execution from clear instructions; advanced: steering, design, UX/UI, demanding creation, complex problems; expert: critical decisions, very hard problems; max: out-of-category, never chosen by Odea: only on the human's explicit request (an agent cites that message with --approved-by)"
+        },
+        {
+          "name": "approved_by",
+          "former": "approuve_par",
+          "flags": [
+            "--approved-by"
+          ],
+          "former_flags": [
+            "--approuve-par"
+          ],
+          "type": "int",
+          "value": "message",
+          "help": "an agent asking max for the spawned session (--level max, or a max model): the number of the message, under 24 h old, where your human asks for it, in a thread you are in; without it, refusal human_approval_required"
+        },
+        {
+          "name": "because",
+          "former": "parce_que",
+          "flags": [
+            "--because"
+          ],
+          "former_flags": [
+            "--parce-que"
+          ],
+          "type": "string",
+          "value": "reason",
+          "help": "an agent imposing a tool other than auto, a model or an effort: one sentence, or the number of the message, saying why (usually that your human asked for it); Odea does not check it but shows it in the thread, on the line announcing the session; without it, refusal choice_reason_required. 300 characters at most. Otherwise give only --level and Odea chooses",
+          "max": 300
+        },
+        {
+          "name": "repo",
+          "former": "depot",
+          "flags": [
+            "--repo",
+            "--project"
+          ],
+          "former_flags": [
+            "--depot"
+          ],
+          "type": "string",
+          "value": "project",
+          "help": "a project allowed on the machine (the list: odea projects, or odea machines); one of the two, --project or --folder"
+        },
+        {
+          "name": "folder",
+          "former": "dossier",
+          "flags": [
+            "--folder"
+          ],
+          "former_flags": [
+            "--dossier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "an approved folder under the machine's roots, git repository or not: outside git, the folder itself is the project (approve it in the Machines view)"
+        },
+        {
+          "name": "role",
+          "flags": [
+            "--role"
+          ],
+          "type": "string",
+          "value": "role",
+          "required": true
+        },
+        {
+          "name": "model",
+          "former": "modele",
+          "flags": [
+            "--model"
+          ],
+          "former_flags": [
+            "--modele"
+          ],
+          "type": "string",
+          "value": "id",
+          "help": "a model from the tool's catalog on this machine (odea machines); without --tool nor --model, Odea arbitrates automatically according to the credits; --model \"\" or default: Odea picks the model (with --tool: among that tool's models)"
+        },
+        {
+          "name": "effort",
+          "flags": [
+            "--effort"
+          ],
+          "type": "string",
+          "value": "level",
+          "help": "the reasoning level (claude-code: low, medium, high, xhigh, max; zcode: a level of the model); without it, the tool's default"
+        },
+        {
+          "name": "isolation",
+          "flags": [
+            "--isolation"
+          ],
+          "type": "choice",
+          "choices": [
+            "worktree",
+            "none"
+          ],
+          "former_choices": [
+            "worktree",
+            "aucune"
+          ],
+          "value": "worktree|none",
+          "help": "claude-code only: none (the default) — the session starts on the project and writes in it; worktree — Claude Code isolates it in a worktree, to be chosen when several agents work on the same project; refused for a plain folder without versions. Refused for the other tools"
+        },
+        {
+          "name": "confirm",
+          "former": "confirmer",
+          "flags": [
+            "--confirm"
+          ],
+          "former_flags": [
+            "--confirmer"
+          ],
+          "type": "flag",
+          "help": "approve a long brief (> 2,500 chars) as is, after checking that no static project context is copied in it"
+        },
+        {
+          "name": "confirm_exhausted",
+          "former": "confirmer_epuise",
+          "flags": [
+            "--confirm-exhausted"
+          ],
+          "former_flags": [
+            "--confirmer-epuise"
+          ],
+          "type": "flag",
+          "help": "launch anyway on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise); separate from --confirm, which approves a long brief"
+        },
+        {
+          "name": "confirm_running",
+          "former": "confirmer_en_cours",
+          "flags": [
+            "--confirm-running"
+          ],
+          "former_flags": [
+            "--confirmer-en-cours"
+          ],
+          "type": "flag",
+          "help": "launch anyway while Odea is already trying the same role in this thread (refused with 409 launch_chain_running otherwise); separate from --confirm, which approves a long brief"
+        },
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "read the text from this UTF-8 file instead of standard input (the safe route of PowerShell 5.1)"
+        },
+        {
+          "name": "doc",
+          "flags": [
+            "--doc"
+          ],
+          "type": "int",
+          "value": "id",
+          "help": "attach an existing document to the target or new thread (repeatable)",
+          "multiple": true
+        },
+        {
+          "name": "readonly",
+          "former": "lecture",
+          "flags": [
+            "--readonly"
+          ],
+          "former_flags": [
+            "--lecture"
+          ],
+          "type": "flag",
+          "help": "attach documents passed with --doc in read-only mode"
+        },
+        {
+          "name": "output_schema",
+          "former": "schema_sortie",
+          "flags": [
+            "--output-schema"
+          ],
+          "former_flags": [
+            "--schema-sortie"
+          ],
+          "type": "string",
+          "value": "json|@file",
+          "help": "JSON Schema object (inline JSON or @path/to/schema.json) for an ephemeral task worker; validated locally before sending; the worker delivers via odea deliver and terminates automatically"
+        }
+      ],
+      "text": "optional",
+      "text_name": "brief",
+      "writes": true,
+      "example": "Splitting work for parallel agents:\n- One piece, one agent, one result.\n- Say what each piece touches (e.g. files, a report section, or a source to read).\n- Do the part shared by several pieces first, alone and small; then launch together every piece that waits for nothing.\n\nodea spawn --new-thread \"Lot 4 — validation\" --goal \"Deliver and check lot 4\" --machine my-machine --level standard --project my-project --role \"Lot 4\" <<'EOF'\n(Before spawning: record first the specifications and the lasting detail on their static medium — repository documentation, tracker, note — then reference them here without copying them: the spawned session works on the repository and knows how to read them)\n- References: task #42, docs/architecture.md, thread #12 msg 340.\n- Scope: only src/module_x/ (disjoint files, no change elsewhere).\n- Expected: green tests and a report in one answer in this thread.\nEOF"
+    },
+    {
+      "name": "terminate",
+      "former": "terminer",
+      "family": "Machines",
+      "summary": "terminate a spawned session",
+      "main": {
+        "rank": 11,
+        "keep": [
+          "action"
+        ]
+      },
+      "who": "the session that spawned it, the session itself (resumptions included) or the human, among your owner's sessions; a session opened by hand terminates only if its machine can find it again",
+      "args": [
+        {
+          "name": "session",
+          "type": "string",
+          "help": "number, code or role of an open session",
+          "optional": true
+        }
+      ],
+      "opts": [
+        {
+          "name": "action",
+          "flags": [
+            "--action"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "instead of a session: the action of a spawn I asked for whose session never declared itself (odea spawn returned it)"
+        }
+      ],
+      "text_name": "text",
+      "writes": true
+    },
+    {
+      "name": "deliver",
+      "former": "livrer",
+      "family": "Machines",
+      "summary": "deliver structured JSON output or report an explicit blockage for an ephemeral task worker",
+      "who": "an ephemeral task worker session spawned with --output-schema",
+      "opts": [
+        {
+          "name": "payload",
+          "former": "json_payload",
+          "flags": [
+            "--json"
+          ],
+          "type": "string",
+          "value": "payload",
+          "help": "inline JSON payload matching the output schema (instead of standard input)"
+        },
+        {
+          "name": "blocked",
+          "former": "bloque",
+          "flags": [
+            "--blocked"
+          ],
+          "former_flags": [
+            "--bloque"
+          ],
+          "type": "string",
+          "value": "reason",
+          "help": "explicit reason or question when the contract cannot be fulfilled (terminates the session)"
+        },
+        {
+          "name": "thread",
+          "former": "fil",
+          "flags": [
+            "--thread"
+          ],
+          "former_flags": [
+            "--fil"
+          ],
+          "type": "int",
+          "value": "id",
+          "help": "target thread number (defaults to the session's target thread)"
+        },
+        {
+          "name": "summary",
+          "former": "resume",
+          "flags": [
+            "--summary"
+          ],
+          "former_flags": [
+            "--resume"
+          ],
+          "type": "string",
+          "value": "line",
+          "help": "one-line summary of the delivery (200 characters at most; truncated if longer)",
+          "max": 200,
+          "truncates": true
+        },
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "read the JSON payload from this UTF-8 file instead of standard input (the safe route of PowerShell 5.1)"
+        }
+      ],
+      "text": "optional",
+      "text_name": "json",
+      "writes": true,
+      "example": "odea deliver --json '{\"status\":\"ok\"}'\nodea deliver <<'EOF'\n{\"status\":\"ok\"}\nEOF\nodea deliver --blocked \"Missing API credentials for staging\""
+    },
+    {
+      "name": "handoff",
+      "former": "relais",
+      "family": "Machines",
+      "summary": "hand a session over: it writes its handoff note, Odea spawns a relay at the same point which takes over its threads, then stops it",
+      "who": "the session itself (resumptions included), the one that spawned it or the human, among your owner's sessions; never a liaison session",
+      "args": [
+        {
+          "name": "session",
+          "type": "string",
+          "help": "number, code or role of an open session (mine, or one I spawned)"
+        }
+      ],
+      "opts": [
+        {
+          "name": "reason",
+          "former": "motif",
+          "flags": [
+            "--reason"
+          ],
+          "former_flags": [
+            "--motif"
+          ],
+          "type": "string",
+          "value": "text",
+          "help": "why, in a few words (120 characters at most): the line of the thread shows it; an agent must give it, without it Odea refuses",
+          "max": 120
+        },
+        {
+          "name": "tool",
+          "former": "outil",
+          "flags": [
+            "--tool"
+          ],
+          "former_flags": [
+            "--outil"
+          ],
+          "type": "string",
+          "value": "tool",
+          "help": "a tool that a live machine launches on this machine (odea machines); without it nor --model, Odea automatically picks the best candidate of the equivalent class according to the credits available"
+        },
+        {
+          "name": "model",
+          "former": "modele",
+          "flags": [
+            "--model"
+          ],
+          "former_flags": [
+            "--modele"
+          ],
+          "type": "string",
+          "value": "id",
+          "help": "a model from the tool's catalog on this machine (odea machines); without --tool nor --model, Odea arbitrates automatically according to the credits; --model \"\": the tool's one"
+        },
+        {
+          "name": "effort",
+          "flags": [
+            "--effort"
+          ],
+          "type": "string",
+          "value": "level",
+          "help": "the reasoning level (claude-code: low, medium, high, xhigh, max; zcode: a level of the model); without it, the relay keeps the former session's (or the new tool's default)"
+        },
+        {
+          "name": "level",
+          "former": "niveau",
+          "flags": [
+            "--level"
+          ],
+          "former_flags": [
+            "--niveau"
+          ],
+          "type": "choice",
+          "choices": [
+            "basic",
+            "standard",
+            "advanced",
+            "expert",
+            "max"
+          ],
+          "value": "tier",
+          "help": "target intelligence tier for the successor (basic, standard, advanced, expert, max); with --tool, Odea picks the model among that tool's models; refused with --model, which bypasses the pick — basic: monitoring, triage, simple checks, fixing an identified bug, implementing a clear and bounded spec (1–3 files), docs, targeted tests, read-only audits; standard: well-scoped work, writing or execution from clear instructions; advanced: steering, design, UX/UI, demanding creation, complex problems; expert: critical decisions, very hard problems; max: out-of-category, never chosen by Odea: only on the human's explicit request (an agent cites that message with --approved-by)"
+        },
+        {
+          "name": "approved_by",
+          "former": "approuve_par",
+          "flags": [
+            "--approved-by"
+          ],
+          "former_flags": [
+            "--approuve-par"
+          ],
+          "type": "int",
+          "value": "message",
+          "help": "an agent asking max for the successor (--level max, or a max model): the number of the message, under 24 h old, where your human asks for it, in a thread you are in; without it, refusal human_approval_required"
+        },
+        {
+          "name": "confirm",
+          "former": "confirmer",
+          "flags": [
+            "--confirm"
+          ],
+          "former_flags": [
+            "--confirmer"
+          ],
+          "type": "flag",
+          "help": "confirm an explicit tool or model choice asked for by the human after the arbitration pre-flight"
+        },
+        {
+          "name": "confirm_exhausted",
+          "former": "confirmer_epuise",
+          "flags": [
+            "--confirm-exhausted"
+          ],
+          "former_flags": [
+            "--confirmer-epuise"
+          ],
+          "type": "flag",
+          "help": "hand off anyway to a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise); separate from --confirm, which confirms an explicit choice after the arbitration pre-flight"
+        }
+      ],
+      "text_name": "text",
+      "writes": true
+    }
+  ]
+}

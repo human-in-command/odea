@@ -44,7 +44,7 @@ func (c *Command) Synopsis() string {
 	}
 	switch c.Text {
 	case "":
-	case "requis":
+	case TextRequired:
 		parts = append(parts, "+ "+c.NameText)
 	default:
 		parts = append(parts, "[+ "+c.NameText+"]")
@@ -53,8 +53,8 @@ func (c *Command) Synopsis() string {
 }
 
 // ShortSynopsis: the short form (welcome sheet, "Getting started:"), its
-// arguments, its required options and those of its `MainCommand`; like
-// `grammaire.synopsis_court`. `odea ask <thread> [--to <address>…] + text`.
+// arguments, its required options and those of its `MainCommand`; for
+// example `odea ask <thread> [--to <address>…] + text`.
 func (c *Command) ShortSynopsis() string {
 	keep := map[string]bool{}
 	if c.MainCommand != nil {
@@ -73,7 +73,7 @@ func (c *Command) ShortSynopsis() string {
 	}
 	switch c.Text {
 	case "":
-	case "requis":
+	case TextRequired:
 		parts = append(parts, "+ "+c.NameText)
 	default:
 		parts = append(parts, "[+ "+c.NameText+"]")
@@ -157,7 +157,7 @@ func (g *Grammar) Help(name string) (string, error) {
 		}
 		if cmd.Text != "" {
 			what := "optional"
-			if cmd.Text == "requis" {
+			if cmd.Text == TextRequired {
 				what = "required"
 			}
 			lines = append(lines, "  "+cmd.NameText+" on standard input ("+what+").")

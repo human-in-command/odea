@@ -238,56 +238,42 @@ func (s *Service) publishSpawnAttachNotifications(ctx context.Context, act domai
 	if s.bus == nil {
 		return
 	}
-	payload := map[string]any{
-		"action_id":  act.ID,
-		"session_id": sess.ID,
-	}
+	joined := domain.LiveSessionJoined{ActionID: act.ID, SessionID: sess.ID}
 	if result.threadID > 0 {
-		payload["thread_id"] = result.threadID
+		joined.ThreadID = result.threadID
 	}
 	if result.joinMsgID > 0 {
-		payload["message_id"] = result.joinMsgID
+		joined.MessageID = result.joinMsgID
 	}
 	if result.handoffCompleted {
-		payload["handoff_id"] = result.completedHandoffID
+		joined.HandoffID = result.completedHandoffID
 	}
-	if raw, mErr := json.Marshal(payload); mErr == nil {
-		s.publishSessionJoined(ctx, sess, raw, now)
-		if result.joined && result.threadID > 0 {
-			s.publishThreadParticipantJoined(ctx, result.threadID, raw, now)
-		}
+	s.publishSessionJoined(ctx, sess, joined, now)
+	if result.joined && result.threadID > 0 {
+		s.publishThreadParticipantJoined(ctx, result.threadID, domain.LiveParticipantJoined(joined), now)
 	}
 	s.publishTransferredThreadJoins(ctx, act, sess, result, now)
 }
 
-func (s *Service) publishSessionJoined(ctx context.Context, sess domain.SessionDetail, raw []byte, now time.Time) {
+func (s *Service) publishSessionJoined(ctx context.Context, sess domain.SessionDetail, joined domain.LiveSessionJoined, now time.Time) {
 	if sess.MachineID <= 0 {
 		return
 	}
-	machCh := fmt.Sprintf("machine_%d", sess.MachineID)
-	_ = s.bus.Publish(ctx, machCh, ports.Event{
-		Channel:    machCh,
-		Type:       "session.joined",
-		Payload:    raw,
-		OccurredAt: now,
-	})
-	connCh := ConnectorChannel(sess.MachineID)
-	_ = s.bus.Publish(ctx, connCh, ports.Event{
-		Channel:    connCh,
-		Type:       "session.joined",
-		Payload:    raw,
-		OccurredAt: now,
-	})
+	ev, err := ports.NewEvent(joined, fmt.Sprintf("machine_%d", sess.MachineID), now)
+	if err != nil {
+		return
+	}
+	_ = s.bus.Publish(ctx, ev.Channel, ev)
+	ev.Channel = ConnectorChannel(sess.MachineID)
+	_ = s.bus.Publish(ctx, ev.Channel, ev)
 }
 
-func (s *Service) publishThreadParticipantJoined(ctx context.Context, threadID int64, raw []byte, now time.Time) {
-	thCh := fmt.Sprintf("thread_%d", threadID)
-	_ = s.bus.Publish(ctx, thCh, ports.Event{
-		Channel:    thCh,
-		Type:       "participant.joined",
-		Payload:    raw,
-		OccurredAt: now,
-	})
+func (s *Service) publishThreadParticipantJoined(ctx context.Context, threadID int64, joined domain.LiveParticipantJoined, now time.Time) {
+	ev, err := ports.NewEvent(joined, fmt.Sprintf("thread_%d", threadID), now)
+	if err != nil {
+		return
+	}
+	_ = s.bus.Publish(ctx, ev.Channel, ev)
 }
 
 func (s *Service) publishTransferredThreadJoins(ctx context.Context, act domain.Action, sess domain.SessionDetail, result spawnAttachResult, now time.Time) {
@@ -295,18 +281,16 @@ func (s *Service) publishTransferredThreadJoins(ctx context.Context, act domain.
 		if tr.ThreadID <= 0 || (result.joined && tr.ThreadID == result.threadID) {
 			continue
 		}
-		trPayload := map[string]any{
-			"action_id":  act.ID,
-			"session_id": sess.ID,
-			"thread_id":  tr.ThreadID,
-			"handoff_id": result.completedHandoffID,
+		joined := domain.LiveParticipantJoined{
+			ActionID:  act.ID,
+			SessionID: sess.ID,
+			ThreadID:  tr.ThreadID,
+			HandoffID: result.completedHandoffID,
 		}
 		if tr.MessageID > 0 {
-			trPayload["message_id"] = tr.MessageID
+			joined.MessageID = tr.MessageID
 		}
-		if raw, mErr := json.Marshal(trPayload); mErr == nil {
-			s.publishThreadParticipantJoined(ctx, tr.ThreadID, raw, now)
-		}
+		s.publishThreadParticipantJoined(ctx, tr.ThreadID, joined, now)
 	}
 }
 

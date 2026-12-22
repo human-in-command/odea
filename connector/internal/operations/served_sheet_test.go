@@ -16,9 +16,9 @@ func TestServedSheet(t *testing.T) {
 	Now = func() time.Time { return time.Date(2026, 10, 20, 20, 0, 0, 0, time.UTC) }
 	defer func() { Now = before }()
 	text := "Odea — tu es z@host\n  la fiche, telle quelle\n"
-	g, seenSet := fakeOperations(pyjson.O("texte", text, "outil", "zcode", "source", "startup",
-		"caracteres", 3998, "octets", 4200, "plafond_caracteres", 24000, "plafond_octets", 32768,
-		"courte", false, "servi_le", "2026-10-20T19:31:00Z"), nil)
+	g, seenSet := fakeOperations(pyjson.O("body", text, "tool", "zcode", "source", "startup",
+		"characters", 3998, "bytes", 4200, "max_characters", 24000, "max_bytes", 32768,
+		"short", false, "served_at", "2026-10-20T19:31:00Z"), nil)
 	g.sid = 625
 	output, err := g.sheet(A{"served": grammar.Bool(true)}, nil)
 	if err != nil {
@@ -27,12 +27,12 @@ func TestServedSheet(t *testing.T) {
 	if want := text + "\nserved at 21:31 by zcode: 3998 char. / cap 24000"; output.Text != want {
 		t.Errorf("sortie :\n%q\nattendu :\n%q", output.Text, want)
 	}
-	if len(*seenSet) != 1 || (*seenSet)[0].method != "GET" || (*seenSet)[0].path != "/v2/sessions/625/accueil" {
+	if len(*seenSet) != 1 || (*seenSet)[0].method != "GET" || (*seenSet)[0].path != "/api/v3/sessions/625/served-welcome" {
 		t.Errorf("appels %+v", *seenSet)
 	}
 	// Shortened for lack of room, unknown cap.
-	g, _ = fakeOperations(pyjson.O("texte", "t", "outil", "cursor-ide", "caracteres", 1,
-		"plafond_caracteres", 0, "courte", true, "servi_le", "2026-10-20T19:31:00Z"), nil)
+	g, _ = fakeOperations(pyjson.O("body", "t", "tool", "cursor-ide", "characters", 1,
+		"max_characters", 0, "short", true, "served_at", "2026-10-20T19:31:00Z"), nil)
 	output, _ = g.sheet(A{"served": grammar.Bool(true)}, nil)
 	if !strings.HasSuffix(output.Text, "1 char. / cap unknown — short sheet, for lack of room (odea welcome --full)") {
 		t.Errorf("courte : %q", output.Text)
@@ -68,7 +68,7 @@ func TestSheetWithConnectorWakeup(t *testing.T) {
 	if output.Text != want {
 		t.Errorf("sortie :\n%q\nattendu :\n%q", output.Text, want)
 	}
-	g, _ = fakeOperations(pyjson.O("texte", "servi\n", "outil", "claude-code", "servi_le", "2026-10-20T19:31:00Z"), nil)
+	g, _ = fakeOperations(pyjson.O("body", "servi\n", "tool", "claude-code", "served_at", "2026-10-20T19:31:00Z"), nil)
 	g.wakeupLines = func() []string { t.Error("--servie : rien à ajouter"); return nil }
 	if _, err := g.sheet(A{"served": grammar.Bool(true)}, nil); err != nil {
 		t.Fatal(err)

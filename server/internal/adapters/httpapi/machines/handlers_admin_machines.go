@@ -35,6 +35,7 @@ type ListAdminMachinesResponseJSON struct {
 	Total      int                 `json:"total"`
 	HasMore    bool                `json:"has_more"`
 	NextCursor *string             `json:"next_cursor"`
+	Unread     []apiv3.UnreadPart  `json:"unread,omitempty"`
 }
 
 // ListUIMachinesResponseJSON is the response payload for GET /api/v3/ui/machines.
@@ -72,8 +73,10 @@ func (h *Handler) handleListAdminMachines(w http.ResponseWriter, r *http.Request
 	activeTokens := make(map[int64]*AdminMachineTokenJSON)
 	mergedInto := make(map[int64]string)
 	identitiesByMachine := make(map[int64][]AdminMachineIdentityJSON)
+	var unread []apiv3.UnreadPart
 	if h.deps.Machines != nil && len(machineIDs) > 0 {
 		details := h.deps.Machines.GetAdminMachineDetails(r.Context(), machineIDs, h.deps.Clock.Now().UTC().Add(-90*time.Second))
+		unread = details.Unread
 		for _, t := range details.Tokens {
 			activeTokens[t.MachineID] = &AdminMachineTokenJSON{
 				IssuedAt:   t.IssuedAt.UTC().Format(time.RFC3339Nano),
@@ -105,6 +108,7 @@ func (h *Handler) handleListAdminMachines(w http.ResponseWriter, r *http.Request
 		Total:      len(items),
 		HasMore:    false,
 		NextCursor: nil,
+		Unread:     unread,
 	})
 }
 

@@ -84,7 +84,7 @@ func TestDeclarationCarriesLinkedAccountProvider(t *testing.T) {
 	var claudeEntry *pyjson.Object
 	for _, x := range bodyInstallations(t, c) {
 		o := pyjson.Obj(x)
-		switch pyjson.Str(o.Get("outil")) {
+		switch pyjson.Str(o.Get("tool")) {
 		case "claude-code":
 			claudeEntry = o
 		case "zcode":

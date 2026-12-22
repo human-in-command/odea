@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,8 +16,7 @@ import (
 
 func TestSetMarkFormatAndUnsubscribed(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
+	testhome.Set(t, home)
 
 	for _, tc := range []struct {
 		name           string

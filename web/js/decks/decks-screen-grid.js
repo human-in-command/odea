@@ -26,9 +26,7 @@ export function createDeckGrid({
    * from its thumbnail.
    */
   function setView(view, keep) {
-    if (view === 'page') {
-      state.modeForce = 'page';
-    } else if (view === 'planche' || view === tp('te.sc_list')) {
+    if (view === 'planche' || view === tp('te.sc_list')) {
       state.modeForce = 'planche';
       state.vue = tp('te.sc_list');
       if (keep) keepView(localStorage(), tp('te.sc_list'));

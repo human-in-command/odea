@@ -1,7 +1,7 @@
 package grammar
 
 // EnglishAliases: the English synonyms accepted besides the canonical names of
-// `connector/grammaire.json`.
+// the files of `connector/grammar/`.
 var EnglishAliases = map[string]string{
 	"send":         "write",
 	"me":           "whoami",

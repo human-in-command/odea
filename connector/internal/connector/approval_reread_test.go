@@ -79,8 +79,8 @@ func approvalBench(t *testing.T, served func(folder string) any) (*Connector, *a
 }
 
 func launchIn(c *Connector, o *approvalTool, folder string) *ActionResult {
-	res, _ := c.Run(servedAction(pyjson.O("id", "24", "type", CapLaunch, "parametres", pyjson.O("outil", o.Name(),
-		"dossier", folder, "nom", "n", "consigne", "Accueil"))))
+	res, _ := c.Run(servedAction(pyjson.O("id", int64(24), "type", CapLaunch, "parameters", pyjson.O("tool", o.Name(),
+		"folder", folder, "name", "n", "instruction", "Accueil"))))
 	return res
 }
 
@@ -88,8 +88,8 @@ func launchIn(c *Connector, o *approvalTool, folder string) *ActionResult {
 // passes on its single retry.
 func TestLaunchRightAfterApprovalRereadsConfig(t *testing.T) {
 	c, o, folder, reads := approvalBench(t, func(folder string) any {
-		return servedConfig(pyjson.O("version", "2", "outils", pyjson.O("cursor-agent", "confirme"),
-			"depots", pyjson.O(folder, "confirme")))
+		return servedConfig(pyjson.O("version", "2", "tools", pyjson.O("cursor-agent", "confirmed"),
+			"repositories", pyjson.O(folder, "confirmed")))
 	})
 	res := launchIn(c, o, folder)
 	if res.Status != "done" {
@@ -103,7 +103,7 @@ func TestLaunchRightAfterApprovalRereadsConfig(t *testing.T) {
 // Nothing changed in Odea: one reread, no retry, the refusal stands.
 func TestLaunchNotApprovedWithoutChangeRefusesOnce(t *testing.T) {
 	served := func(string) any {
-		return servedConfig(pyjson.O("version", "1", "outils", pyjson.O("cursor-agent", "confirme")))
+		return servedConfig(pyjson.O("version", "1", "tools", pyjson.O("cursor-agent", "confirmed")))
 	}
 	c, o, folder, reads := approvalBench(t, served)
 	c.choices = ReadChoices(served("")) // already read: the reread finds nothing new

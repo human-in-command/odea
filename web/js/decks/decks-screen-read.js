@@ -6,24 +6,19 @@
  */
 
 import { api, clear, errorBox, h, when } from '../core/core.js';
-import { rememberRefs, renderMermaid } from '../messages/messages.js';
+import { rememberRefs } from '../messages/messages.js';
 import { originThreadInfo, attachedThreadsList, lineState as listState, archiveBannerLabel, filedBannerLabel, wordsOf } from '../documents/documents-pure.js';
-import { setAffordanceScroll } from '../documents/documents-remarks.js';
-import { remarkListPath, documentChoices, blockChoices, accounts, isContent, withPanels, isLiveSection, remarkList, sections, onlyNew, filteredView, phoneView } from './decks-pure.js';
+import { remarkListPath, documentChoices, blockChoices, accounts, isContent, withPanels, remarkList, onlyNew, filteredView, phoneView } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { isReadOnlyKind, threadBannerState } from './decks-pure.js';
 
 /** the document of the deck screen as it is read: what is visible, the blocks and panels, the reading mode, the names, the help line, and the read of the document from the server with its banners. */
 export function createDeckRead({
-  state, backLine, draw, right, sheet, margin, mSom, help, SHORTCUTS, stack, center, tid, docId, onDocument, visitLine, hostName, lineState, drawRoundTabs, drawActions, drawReviewBar, readOnlyReasonFor, docBanner, local, reopenThread, archiveAction, listAction, detachAction,
+  state, backLine, draw, right, sheet, mSom, help, SHORTCUTS, tid, docId, onDocument, visitLine, hostName, lineState, drawRoundTabs, drawActions, drawReviewBar, readOnlyReasonFor, docBanner, local, reopenThread, archiveAction, listAction, detachAction,
 }) {
   const visible = () => {
-    if (!reading()) {
-      const v = filteredView(aShow(), state.filtre, choice());
-      return state.mode === 'mobile' ? phoneView(v) : v;
-    }
-    const blocks = state.blocs || [];
-    return { filtre: 'tout', sections: sections(blocks, isLiveSection), cartes: blocks };
+    const v = filteredView(aShow(), state.filtre, choice());
+    return state.mode === 'mobile' ? phoneView(v) : v;
   };
   const ids = () => visible().cartes.map((b) => b.id);
   // what is new since the human's last feedback (`doc.retour`, deck to decide); `aShow`:
@@ -35,7 +30,7 @@ export function createDeckRead({
   const aShow = () => (state.depuisRetour && accounts(fresh(), choice()).tout ? fresh() : state.blocs);
   let backSig = '';
   function drawBack() {
-    const n = reading() ? 0 : accounts(fresh(), choice()).tout;
+    const n = accounts(fresh(), choice()).tout;
     const total = accounts(state.blocs, choice()).tout;
     const sig = n ? `${n}|${total}|${state.depuisRetour}|${state.doc.feedback.at}` : '';
     if (sig === backSig) return;
@@ -60,7 +55,6 @@ export function createDeckRead({
   const isNatureReading = () => isReadOnlyKind(state.doc);
   // Single unified view: no Page / Board / Grid switch on desktop.
   const modeDoc = () => 'planche';
-  const reading = () => false;
   /** The agent placed the panels itself: nothing is arranged, no size to pick. */
   const laidOut = () => !!(state.doc && state.doc.laid_out);
   const boardCols = () => laidOut() ? 1 : (state.imgSize === 's' ? 3 : state.imgSize === 'l' ? 1 : 2);
@@ -72,7 +66,6 @@ export function createDeckRead({
     const m = words();
     right.setAttribute('aria-label', tp('te.disc_of', { du: m.du }));
     sheet.setAttribute('aria-label', tp('te.disc_of', { du: m.du }));
-    margin.setAttribute('aria-label', tp('te.remarks_of', { du: m.du }));
     mSom.setAttribute('aria-label', tp('te.in_ce', { ce: m.ce }));
   }
   // the choices set by the agent, the default ones otherwise
@@ -84,19 +77,12 @@ export function createDeckRead({
     // those of the panel being read: without choices, nothing to decide from the keyboard
     const b = block(state.courant);
     const ch = b ? blockChoices(b) : choice();
-    const mode = reading() || !ch.length ? 'lire' : 'trancher';
+    const mode = !ch.length ? 'lire' : 'trancher';
     const sig = `${mode}|${grid() ? 1 : 0}|${ch.map((c) => c.cle).join(',')}`;
     if (sig === modeHelp) return;
     modeHelp = sig;
     clear(help).append(...SHORTCUTS[mode](ch, grid()).map(([k, t]) => h('span', { class: k === tp('te.key_space') ? 'tard' : null },
       ...k.split(' ').map((x) => h('kbd', { text: x })), t)));
-  }
-  function setReading() {
-    const zone = reading() ? (state.mode === 'mobile' ? stack : center) : null;
-    if (!zone) return;
-    setAffordanceScroll(zone);
-    renderMermaid().then(() => { if (!state.demonte) setAffordanceScroll(zone); });
-    if (document.fonts) document.fonts.ready.then(() => { if (!state.demonte) setAffordanceScroll(zone); });
   }
   /**
    * Show `id` by the person's choice (click, J / K, gesture); a chosen heading gives way.
@@ -159,7 +145,6 @@ export function createDeckRead({
       }
       // the state in the human's list; an action done here after this read started wins.
       if (state.humainT < gone && d.human_state) { state.humain = listState({ human_state: d.human_state }); state.humainT = 0; }
-      hostName.classList.toggle('lire', reading());
       setNames();
       signalDoc();
       updateHelp();
@@ -175,9 +160,6 @@ export function createDeckRead({
     }
     try {
       state.remarques = await readRemarks();
-      if (state.remarqueIdInitial === null) {
-        state.remarqueIdInitial = state.remarques.reduce((m, r) => Math.max(m, r.id || 0), 0);
-      }
       state.remErreur = null;
     } catch (e) {
       if (state.demonte) return;
@@ -262,5 +244,5 @@ export function createDeckRead({
 
   /** Detach this document from the current thread (or revoke another attached thread from origin). */
 
-  return { visible, ids, aShow, drawBack, block, panelOf, isNatureReading, modeDoc, reading, laidOut, boardCols, words, choice, grid, updateHelp, setReading, setCurrent, signalDoc, read, readingNote, setBanner };
+  return { visible, ids, aShow, drawBack, block, panelOf, isNatureReading, modeDoc, laidOut, boardCols, words, choice, grid, updateHelp, setCurrent, signalDoc, read, readingNote, setBanner };
 }

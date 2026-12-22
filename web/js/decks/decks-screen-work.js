@@ -1,7 +1,7 @@
 /*
  * Odea v2 — decks-screen-work.js: the lifecycle of the document screen. Builds the screen
- * state, the write guards and the DOM skeleton, binds the reading events, and starts the
- * session (first read, polling, teardown). Wiring of the factories: decks-screen.js.
+ * state, the write guards and the DOM skeleton, binds the selection bar of the cards, and
+ * starts the session (first read, polling, teardown). Wiring of the factories: decks-screen.js.
  */
 
 import { clear, h } from '../core/core.js';
@@ -32,7 +32,7 @@ export function createWorkState() {
     // an action in progress; the confirmation of "Archive for everyone…"
     humain: null, humainT: 0, liste: null, suivant: null, geste: false, archiverQ: false,
     // unified Document (single view + image size S/M/L, Diff, silent pass)
-    modeForce: null, colsPlanche: null, imgSize: (() => { try { const s = localStorage()?.getItem('odea.deck.imgSize'); return (s === 's' || s === 'm' || s === 'l') ? s : 'm'; } catch (e) { return 'm'; } })(), masquerDiff: true, passeChoix: 0, passeNotes: 0, feedbackSent: false, remarqueIdInitial: null, saisieCarte: new Set(), modalBloc: null,
+    modeForce: null, colsPlanche: null, imgSize: (() => { try { const s = localStorage()?.getItem('odea.deck.imgSize'); return (s === 's' || s === 'm' || s === 'l') ? s : 'm'; } catch (e) { return 'm'; } })(), masquerDiff: true, passeChoix: 0, feedbackSent: false, saisieCarte: new Set(), modalBloc: null,
     // multi-round review tabs: null = latest round, integer < latestRound = read-only historical round
     selectedRound: null, latestRound: 1, allRounds: [],
   };
@@ -81,14 +81,6 @@ export function buildWorkDom(hostName, state, withoutBack, bar, topControls, dom
   const listRem = h('div', { class: 'trv-rem-list', 'aria-live': 'polite' });
   const composition = h('div', { class: 'trv-composition' });
   right.append(headRem, listRem, composition);
-  const headMargin = h('div', { class: 'trv-mg-head' });
-  const cardsMargin = h('div', { class: 'trv-mg-cards' });
-  const footerMargin = h('div', { class: 'trv-mg-footer' });
-  const margin = h('aside', { class: 'trv-mg', 'aria-label': tp('te.remarks_aria') }, headMargin, cardsMargin, footerMargin);
-  const textCol = h('div', { class: 'trv-read-text' });
-  const flow = h('button', { class: 'trv-flow', type: 'button', hidden: true, title: tp('te.comment_passage_tip') },
-    ic('commenter'), h('span', { text: tp('tm.comment_btn') }), h('kbd', { text: 'C' }));
-  const wasRead = h('div', { class: 'trv-read' }, textCol, margin, flow);
   const cardFlow = h('button', { class: 'trv-flow trv-flow-fixed', type: 'button', hidden: true, title: tp('te.comment_passage_tip') },
     ic('commenter'), h('span', { text: tp('tm.comment_btn') }), h('kbd', { text: 'C' }));
   const selQ = h('div', { class: 'trv-msel-q' });
@@ -119,79 +111,29 @@ export function buildWorkDom(hostName, state, withoutBack, bar, topControls, dom
 
   return {
     pinB, left, center, veil, frameCenter, entry, tray, right, headRem, listRem, composition,
-    headMargin, cardsMargin, footerMargin, margin, textCol, flow, wasRead, cardFlow, selQ, bSel, selBar,
+    cardFlow, selQ, bSel, selBar,
     mProg, filterM, mSec, mSom, stack, actionsM, sheet, lineState, docBanner, roundTabsEl, reviewBarEl,
     visitLine, backLine, box, win, bModal, signal,
   };
 }
 
-export function bindReadingEvents(dom, state, reading, actions) {
-  const { center, stack, wasRead, textCol, flow, bSel, selBar } = dom;
-  const {
-    onScroll, local, lightPassage, choosePassage, updateSelection, openInput, hideFlow,
-    openView, textSelection, showBar, commentPassage,
-  } = actions;
-  for (const z of [center, stack]) {
-    z.addEventListener('scroll', onScroll, { passive: true });
-    z.addEventListener('scrollend', () => { local.upToTargeted = 0; });
-  }
-  const passageTargeted = (ev) => ev.target.closest && ev.target.closest('mark.trv-pas[data-p], .trv-pc[data-p]');
-  wasRead.addEventListener('mouseover', (ev) => { const t = passageTargeted(ev); if (t && t.dataset.p !== 'neuve') lightPassage(t.dataset.p, true); });
-  wasRead.addEventListener('mouseout', (ev) => {
-    const t = passageTargeted(ev);
-    if (t && !(ev.relatedTarget && t.contains(ev.relatedTarget))) lightPassage(t.dataset.p, false);
-  });
-  wasRead.addEventListener('click', (ev) => {
-    const s = getSelection();
-    if ((s && !s.isCollapsed) || ev.target.closest('button, a, textarea, input')) return;
-    const t = passageTargeted(ev);
-    if (t) { if (t.dataset.p !== 'neuve') choosePassage(t.dataset.p); return; }
-    if (ev.target.closest('.trv-read-text')) choosePassage(null);
-  });
-  textCol.addEventListener('mouseup', () => setTimeout(updateSelection, 0));
-  textCol.addEventListener('keyup', (ev) => { if (ev.shiftKey) updateSelection(); });
-  flow.addEventListener('mousedown', (ev) => ev.preventDefault());
-  flow.addEventListener('click', () => { if (state.selection) openInput(state.selection); });
-  const onPress = (ev) => { if (!flow.hidden && !(ev.target.closest && ev.target.closest('.trv-flow'))) hideFlow(); };
-  document.addEventListener('mousedown', onPress);
-
-  stack.addEventListener('click', (ev) => {
-    if (!reading() || state.mode !== 'mobile') return;
-    const s = getSelection();
-    if (s && !s.isCollapsed) return;
-    const t = ev.target.closest && ev.target.closest('mark.trv-pas[data-p], .trv-rpr[data-p]');
-    if (t && t.dataset.p !== 'neuve') { state.cible = null; openView(t.dataset.p); }
-  });
-  let selTimer = null;
-  // the selection sometimes disappears when touching the button: the bar waits a little before leaving
-  const onSelection = () => {
-    if (state.demonte || !reading() || state.mode !== 'mobile' || state.feuille) return;
-    clearTimeout(selTimer);
-    const sel = textSelection();
-    if (sel) { showBar(sel); return; }
-    if (!selBar.hidden) selTimer = setTimeout(() => showBar(null), 400);
-  };
-  document.addEventListener('selectionchange', onSelection);
+/** The selection bar of a card: "Comment" on the passage selected in it. */
+export function bindSelectionBar(dom, state, actions) {
+  const { bSel } = dom;
+  const { showBar, commentPassage } = actions;
   bSel.addEventListener('mousedown', (ev) => ev.preventDefault());
   bSel.addEventListener('click', () => {
     const sel = state.selection;
-    clearTimeout(selTimer);
     showBar(null);
-    if (!sel) return;
-    if (!reading()) { commentPassage(sel); return; }
-    openInput(sel);
-    state.cible = null;
-    openView('neuve');
+    if (sel) commentPassage(sel);
   });
-  return { onPress, onSelection, clearSelTimer: () => clearTimeout(selTimer) };
 }
 
 export function startWorkSession(hostName, state, bar, deps) {
   const {
     setMode, placeTray, resize, updateHelp, setBanner, read, announceVisit, updateNext, takeKey,
-    onBackGesture, stopUpload, local, destroyTop, destroyReviewMenu, destroySheet,
-    closeWindow, closeBlockModal, closeLeave,
-    onPress, onSelection, stopCardPassages, clearSelTimer, stopMargin,
+    onBackGesture, stopUpload, destroyTop, destroyReviewMenu, destroySheet,
+    closeWindow, closeBlockModal, closeLeave, stopCardPassages,
   } = deps;
   setMode(state.mode);
   placeTray();
@@ -222,7 +164,6 @@ export function startWorkSession(hostName, state, bar, deps) {
       window.removeEventListener('popstate', onBackGesture, true);
       stopPoll();
       stopUpload();
-      cancelAnimationFrame(local.tracking);
       removeEventListener('resize', resize);
       destroyTop();
       destroyReviewMenu();
@@ -230,11 +171,7 @@ export function startWorkSession(hostName, state, bar, deps) {
       closeWindow(false);
       closeBlockModal(false);
       closeLeave(false);
-      document.removeEventListener('mousedown', onPress);
-      document.removeEventListener('selectionchange', onSelection);
       stopCardPassages();
-      clearSelTimer();
-      stopMargin();
       if (bar) { bar.replaceChildren(); delete bar.dataset.mode; }
       hostName.remove();
     },

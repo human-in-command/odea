@@ -7,6 +7,7 @@ package delivery
 
 import (
 	"encoding/json"
+	"odea/connector/internal/testhome"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,7 @@ import (
 // (its state is never the machine's).
 func testClaude(t *testing.T) *claude.Claude {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_STATE_HOME", "")
 	return claude.New(fakeMachine{}, nil, nil)

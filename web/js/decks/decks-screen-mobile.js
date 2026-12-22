@@ -15,8 +15,8 @@ import {
 } from './decks-pure.js';
 import { STATUS_ICON, MOBILE_BUTTONS, byDefault, ic, shortName } from './decks-screen-shared.js';
 
-/** @param {{ sheet: HTMLElement, stack: HTMLElement, state: any, closeInput: () => void, syncBack: () => void, drawRemarks: () => void, focusInput: () => void, reading: () => boolean }} ctx */
-function createMobileSheetController({ sheet, stack, state, closeInput, syncBack, drawRemarks, focusInput, reading }) {
+/** @param {{ sheet: HTMLElement, stack: HTMLElement, state: any, syncBack: () => void, drawRemarks: () => void, focusInput: () => void }} ctx */
+function createMobileSheetController({ sheet, stack, state, syncBack, drawRemarks, focusInput }) {
   function applyClosed() {
     state.feuille = false;
     if (state.mode === 'mobile') state.entete = null;
@@ -25,7 +25,6 @@ function createMobileSheetController({ sheet, stack, state, closeInput, syncBack
     state.sigCompo = '';
     state.feuilleVue = 'tout';
     for (const x of stack.querySelectorAll('mark.trv-pas.actif')) x.classList.remove('actif');
-    if (state.neuve && state.mode === 'mobile') closeInput();
     syncBack();
   }
   const ctrl = bindDialog({
@@ -48,7 +47,7 @@ function createMobileSheetController({ sheet, stack, state, closeInput, syncBack
     state.sigCompo = '';
     if (!ctrl.isOpen()) ctrl.open({ focus: false });
     drawRemarks();
-    if (!reading() || ['tout', 'neuve'].includes(state.feuilleVue)) focusInput();
+    focusInput();
     syncBack();
   }
   return { openSheet, destroySheet: () => ctrl.destroy() };
@@ -56,46 +55,15 @@ function createMobileSheetController({ sheet, stack, state, closeInput, syncBack
 
 export function createDeckMobile({
   state, center, stack, sheet, selBar, mProg, mSom, mSec, filterM, actionsM, mToggle,
-  brs, block, panelOf, choice, words, canWrite, reading, grid, drawPage, openView,
+  brs, block, panelOf, choice, words, canWrite, grid, openView,
   drawMobileGrid, banner, draftBanner, readOnlyReasonFor, chooseHeader, blockActions,
   sectionAttachment, card, decide, doLater, readingNote, decidable, turnCard,
-  aShow, ids, visible, choose, draw, closeInput, drawRemarks, focusInput, syncBack,
+  aShow, ids, visible, choose, draw, drawRemarks, focusInput, syncBack,
 }) {
   // On phones, the card buttons are at the bottom of the screen: the card keeps the rest.
   function withdrawDecision(c) { const d = c.querySelector(':scope > .trv-dec'); if (d) d.remove(); }
 
   /** The phone: the contents chips, the page, the discussion behind a button. */
-  function drawMobileReading() {
-    mProg.hidden = true;
-    filterM.hidden = true;
-    mSec.hidden = true;
-    clear(mSec);
-    stack.dataset.bloc = '';
-    const cards = visible().cartes;
-    const scrollS = mSom.scrollLeft;
-    clear(mSom);
-    mSom.hidden = cards.length < 2;
-    if (!mSom.hidden) {
-      for (const x of cards) {
-        const n = (x.remarks || []).length;
-        const p = h('button', { class: `trv-msum-b${isSection(x) ? ' section' : ''}${x.id === state.lu ? ' on' : ''}`, type: 'button', title: shortName(x, true),
-          'aria-current': x.id === state.lu ? 'location' : null, dataset: { f: `q${x.id}`, bloc: x.id } },
-        h('span', { class: 'n', text: shortName(x, true) }), n ? h('span', { class: 't', 'aria-label': remarksLabel(n), text: `· ${n}` }) : null);
-        p.addEventListener('click', () => choose(x.id, true));
-        mSom.appendChild(p);
-      }
-      mSom.scrollLeft = scrollS;
-    }
-    drawPage(stack);
-    const n = (state.remarques || []).length;
-    // "Remarks · N" opens all remarks and the input on the whole document
-    const bDisc = h('button', { class: 'btn trv-m-disc', type: 'button', dataset: { f: 'o-disc' }, hidden: !selBar.hidden,
-      'aria-label': `${tp('te.remarks_of', { du: words().du })} : ${remarksLabel(n)}` },
-    ic('bulle'), h('span', { text: n ? `${tp('docs.remarks_title')} · ${n}` : tp('docs.remarks_title') }));
-    bDisc.addEventListener('click', () => { state.cible = null; openView('tout'); });
-    clear(actionsM).append(bDisc, selBar);
-  }
-
   // -- the finger (phones): the card follows the finger, then turns or comes back
   let departure = null;
   // a table or a code block wider than the card keeps the finger to scroll sideways
@@ -106,7 +74,7 @@ export function createDeckMobile({
     return false;
   };
   stack.addEventListener('pointerdown', (ev) => {
-    if (reading() || grid() || ev.pointerType === 'mouse' || state.mode !== 'mobile') return;
+    if (grid() || ev.pointerType === 'mouse' || state.mode !== 'mobile') return;
     // the image (viewer button) lets the gesture go: a simple tap enlarges it, a swipe
     // turns
     const blocked = ev.target.closest && ev.target.closest('button, a, textarea, input');
@@ -138,7 +106,6 @@ export function createDeckMobile({
   stack.addEventListener('pointercancel', fingerEnd);
 
   function drawMobile(v) {
-    if (reading()) { drawMobileReading(); return; }
     if (grid()) { drawMobileGrid(v); return; }
     mSom.hidden = true;
     const list = v.cartes.map((b) => b.id);
@@ -289,7 +256,7 @@ export function createDeckMobile({
   }
 
   const { openSheet, destroySheet } = createMobileSheetController({
-    sheet, stack, state, closeInput, syncBack, drawRemarks, focusInput, reading,
+    sheet, stack, state, syncBack, drawRemarks, focusInput,
   });
 
   function withdrawChip() {
@@ -315,11 +282,6 @@ export function createDeckMobile({
     const b = block(id);
     if (!b) return;
     state.fin = false;
-    if (reading()) {
-      if (state.mode === 'mobile') openSheet(false);
-      choose(id, true);
-      return;
-    }
     const seen = ids().includes(panelOf(id))
       || (isHeader(b) && visible().sections.some((s) => s.entete && s.entete.id === id));
     // a block from before the feedback, targeted from the discussion: everything comes back
@@ -334,7 +296,7 @@ export function createDeckMobile({
 
   function blockLink(id) {
     const b = block(id);
-    const btn = h('button', { class: 'trv-on', type: 'button', text: onBlockLabel(id, b ? shortName(b, reading()) : '') });
+    const btn = h('button', { class: 'trv-on', type: 'button', text: onBlockLabel(id, b ? shortName(b) : '') });
     btn.addEventListener('click', () => showBlock(id));
     return btn;
   }

@@ -10,6 +10,7 @@ import (
 	"odea/connector/internal/cmdusage"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
+	"odea/shared/apiv3"
 )
 
 // use is what Handle learns of a command while serving it, for the usage
@@ -37,6 +38,7 @@ func (u *use) outcome(code int) (outcome, slug string) {
 	var rl *local.LocalRefusal
 	var ra *api.Refusal
 	var away *api.Unreachable
+	var bad *grammar.UsageError
 	switch {
 	case code == grammar.OK:
 		return cmdusage.OK, ""
@@ -56,10 +58,12 @@ func (u *use) outcome(code int) (outcome, slug string) {
 		return cmdusage.Error, ra.ErrorName
 	case errors.As(u.err, &away):
 		return cmdusage.Error, "agora_unreachable"
+	case errors.As(u.err, &bad):
+		return cmdusage.Error, bad.Code.Slug(bad.Name)
 	case u.err != nil:
 		return cmdusage.Error, "connector_error"
 	case code == grammar.USAGE:
-		return cmdusage.Error, "usage"
+		return cmdusage.Error, apiv3.UsageSlug
 	}
 	return cmdusage.Error, "incomplete" // served, but not entirely
 }
@@ -81,6 +85,8 @@ const UsageSignal = "command_usage"
 
 type usageSignalInput struct {
 	Command laxString            `json:"command"`
+	Reason  laxString            `json:"reason"`
+	Name    laxString            `json:"name"`
 	Hints   map[string]laxString `json:"hints"`
 }
 
@@ -103,6 +109,18 @@ func (sv *Service) CountUnreadable(sig json.RawMessage, pid int, aPID bool) ([]b
 	if id, err := sv.Identifier(pid, aPID, hints, ""); err == nil && id != nil {
 		session = id.SessionID
 	}
-	sv.Usage.Record(session, commandName(sv.Grammar, in.Command.String()), cmdusage.Error, "usage", 0)
+	command := commandName(sv.Grammar, in.Command.String())
+	slug := signalSlug(sv.Grammar, command, in.Reason.String(), in.Name.String())
+	sv.Usage.Record(session, command, cmdusage.Error, slug, 0)
 	return encodeHandleJSON(usageSignalReply{Code: grammar.OK, Output: "ok"})
+}
+
+// signalSlug is what is counted for a command the binary could not read. Its
+// word is not taken: the reason must be of the closed list, and the name one
+// the command declares.
+func signalSlug(g *grammar.Grammar, command, reason, name string) string {
+	if !g.Declares(command, name) {
+		name = ""
+	}
+	return apiv3.UsageReason(reason).Slug(name)
 }

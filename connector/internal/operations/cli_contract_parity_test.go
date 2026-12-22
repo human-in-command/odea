@@ -2,6 +2,7 @@ package operations
 
 import (
 	"odea/connector/internal/grammar"
+	"odea/connector/internal/v3fake"
 	"strings"
 	"testing"
 
@@ -80,11 +81,11 @@ func TestCLIContractOperationsParsing(t *testing.T) {
 	})
 
 	t.Run("invite pending offline invitation is not already-in-thread", func(t *testing.T) {
-		g, _ := fakeOperations(pyjson.O(
+		g, _ := fakeOperations(v3fake.Unserved(pyjson.O(
 			"added", false,
 			"pending_invitation", true,
 			"participant", pyjson.O("name", "partner-bot"),
-		), nil)
+		), "added"), nil)
 		out, err := g.invite(A{"thread": grammar.Int64(42), "addresses": grammar.StrList("partner-bot")}, nil)
 		if err != nil {
 			t.Fatal(err)

@@ -22,6 +22,9 @@ func (d *messagesPageData) item(actor domain.Actor, m domain.Message, sessionRef
 
 	item := messageItemResponse{
 		Author:           author,
+		Automatic:        domain.AutomaticField(actor, ex.automatic),
+		Confidences:      ex.confidences,
+		Stakes:           ex.stakes,
 		Carrier:          m.Carrier,
 		Content:          m.Content,
 		CreatedAt:        m.CreatedAt.UTC().Format(time.RFC3339Nano),

@@ -1,6 +1,7 @@
 package connector
 
 import (
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,8 +17,7 @@ import (
 // of an existing file is kept, and a backup precedes the write.
 func TestRepairHooksZCodeCreatesAndCompletesFile(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
+	testhome.Set(t, home)
 	z := zcode.New(machine.LocalePath(), nil, nil)
 	c := &Connector{Tools: []contract.Tool{z}, states: map[string]string{"zcode": "confirmed"},
 		installations: map[string]*contract.Installation{"zcode": {Binary: "/x/zcode"}}}

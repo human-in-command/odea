@@ -397,6 +397,28 @@ const (
 // AllDeckStates returns every deck state.
 func AllDeckStates() []DeckState { return apiv3.AllDeckStates() }
 
+// DeckTurn aliases apiv3.DeckTurn.
+type DeckTurn = apiv3.DeckTurn
+
+// Deck turns.
+const (
+	DeckTurnHuman = apiv3.DeckTurnHuman
+	DeckTurnAgent = apiv3.DeckTurnAgent
+	DeckTurnNone  = apiv3.DeckTurnNone
+)
+
+// DeckWarning aliases apiv3.DeckWarning.
+type DeckWarning = apiv3.DeckWarning
+
+// DeckWarningCode aliases apiv3.DeckWarningCode.
+type DeckWarningCode = apiv3.DeckWarningCode
+
+// Deck warning codes.
+const (
+	DeckWarningNoQuestion       = apiv3.DeckWarningNoQuestion
+	DeckWarningNoRecommendation = apiv3.DeckWarningNoRecommendation
+)
+
 // HumanReadState aliases apiv3.HumanReadState.
 type HumanReadState = apiv3.HumanReadState
 

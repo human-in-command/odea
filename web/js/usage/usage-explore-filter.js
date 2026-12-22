@@ -18,7 +18,7 @@ import { formatShortDayTime } from '../core/formats-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { appendAll, clear, h } from '../core/core.js';
-import { toolDisplayName } from '../core/outils.js';
+import { toolDisplayName } from '../core/tools.js';
 import {
   EXPLORE_LEVELS,
   EXPLORE_METRICS,

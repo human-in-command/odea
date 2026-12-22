@@ -216,21 +216,14 @@ func (h *Handler) requestBrowseAction(ctx context.Context, actor domain.Actor, b
 	return actionID, nil
 }
 
-type browseWakeup struct {
-	ActionID  int64  `json:"action_id"`
-	MachineID int64  `json:"machine_id"`
-	Type      string `json:"type"`
-}
-
 func (h *Handler) wakeBrowseConnector(ctx context.Context, actionID, machineID int64, now time.Time) {
 	if h.deps.EventBus == nil {
 		return
 	}
-	rawEv, err := json.Marshal(browseWakeup{ActionID: actionID, MachineID: machineID, Type: domain.ActionTypeHostFSBrowse})
+	ev, err := ports.NewEvent(domain.LiveActionRequested{ActionID: actionID, MachineID: machineID, Type: domain.ActionTypeHostFSBrowse}, "", now)
 	if err != nil {
 		return
 	}
-	ev := ports.Event{Type: "action.requested", Payload: rawEv, OccurredAt: now}
 	_ = h.deps.EventBus.Publish(ctx, fmt.Sprintf("actions_machine_%d", machineID), ev)
 	_ = h.deps.EventBus.Publish(ctx, fmt.Sprintf("connector_machine_%d", machineID), ev)
 }

@@ -16,17 +16,48 @@ export { now, recordServerClock };
 
 // -- DOM tools -------------------------------------------------------------------
 
+/**
+ * The result stays `any` on purpose: 280 call sites in the other screen folders read expando
+ * properties and skip the null check; typing it here would raise their ceilings. Each folder
+ * issue narrows its own calls, then this can return `E | null`.
+ * @param {string} sel
+ * @param {ParentNode} [root]
+ * @returns {any}
+ */
 export const $ = (sel, root) => (root || document).querySelector(sel);
+/**
+ * Same reason as `$`: the elements stay `any` until the other folders are typed.
+ * @param {string} sel
+ * @param {ParentNode} [root]
+ * @returns {any[]}
+ */
 export const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
-/** h('div', {class: 'x', onclick: fn}, 'text', otherNode, [list], null) */
+/**
+ * The fields of a session the pulse helpers read.
+ * @typedef {{waiting_until?: string | null, last_pulse_at?: string | null,
+ *   last_seen_at?: string | null, state?: string | null}} SessionPulse
+ */
+/** Attribute bag of `h()`: `class`, `text`, `dataset`, `style`, `on*` listeners, any attribute. */
+/** @typedef {object} HAttrs */
+
+/**
+ * h('div', {class: 'x', onclick: fn}, 'text', otherNode, [list], null)
+ * The result stays `any` on purpose, like `$`: the callers in the other folders use the
+ * element as `any` today (expando properties, form fields); an exact or `HTMLElement` type
+ * would raise their ceilings. A follow-up types it per folder.
+ * @param {string} tag
+ * @param {HAttrs | null} [attrs]
+ * @param {...unknown} children
+ * @returns {any}
+ */
 export function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === null || v === undefined || v === false) continue;
-    if (k === 'class') el.className = v;
-    else if (k === 'text') el.textContent = v;
-    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    if (k === 'class') el.className = String(v);
+    else if (k === 'text') el.textContent = String(v);
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), /** @type {EventListener} */ (v));
     else if (k === 'dataset') Object.assign(el.dataset, v);
     else if (k === 'style') {
       // CSP `style-src 'self'`: the browser ignores the style attribute set by
@@ -50,6 +81,8 @@ export function h(tag, attrs, ...children) {
  * Copies `text` to the clipboard; returns true if done. First the clipboard API (secure
  * context, on a user gesture); refused or absent, the classic fallback: an off-screen,
  * selected `textarea` and `execCommand('copy')`.
+ * @param {string} text
+ * @returns {Promise<boolean>}
  */
 export async function copyText(text) {
   try {
@@ -74,13 +107,17 @@ export async function copyText(text) {
 /**
  * The "Copy" button of a block: `text()` returns what it copies. It says "Copied" for 1.5
  * s, or "Copy refused" for 3 s if the browser refuses.
+ * @param {() => string} text
+ * @param {string} [tagLabel]
+ * @returns {HTMLButtonElement}
  */
 export function copyButton(text, tagLabel) {
   const b = h('button', { class: 'copy-b', type: 'button', text: tp('common.copy'), title: tagLabel || tp('common.copy'),
     'aria-label': tagLabel || tp('common.copy') });
-  let timer = null;
-  b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-  b.addEventListener('click', async (ev) => {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  b.addEventListener('pointerdown', (/** @type {Event} */ ev) => ev.stopPropagation());
+  b.addEventListener('click', async (/** @type {Event} */ ev) => {
     ev.stopPropagation();
     ev.preventDefault();
     const ok = await copyText(text());
@@ -98,7 +135,10 @@ export function copyButton(text, tagLabel) {
   return b;
 }
 
-/** A brief notice at the bottom of the screen: "Text copied", or the refusal. */
+/**
+ * A brief notice at the bottom of the screen: "Text copied", or the refusal.
+ * @param {boolean} ok
+ */
 export function copyNotice(ok) {
   for (const x of document.querySelectorAll('.copy-notice')) x.remove();
   const a = h('div', { class: 'copy-notice' + (ok ? '' : ' refus'), role: 'status',
@@ -113,6 +153,10 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  * Builds an accessible inline SVG icon from one or more path `d` strings.
  * Options: `viewBox` (default `'0 0 16 16'`), `size` (optional width/height),
  * `className`, `strokeWidth` (when set, strokes paths with `currentColor` and `fill="none"`).
+ * @param {string | string[]} paths
+ * @param {{viewBox?: string, size?: number | string | null, className?: string,
+ *   strokeWidth?: number | string | null}} [opts]
+ * @returns {SVGSVGElement}
  */
 export function svgIcon(paths, opts = {}) {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -139,6 +183,10 @@ export function svgIcon(paths, opts = {}) {
   return svg;
 }
 
+/**
+ * @param {Node} el
+ * @param {unknown[]} children
+ */
 export function appendAll(el, children) {
   for (const c of children) {
     if (c === null || c === undefined || c === false) continue;
@@ -149,21 +197,38 @@ export function appendAll(el, children) {
   }
 }
 
+/**
+ * @template {Node} N
+ * @param {N} el
+ * @returns {N}
+ */
 export function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
 
 /**
  * Writes a text only if it changes: the finest fingerprint, the DOM does not move for an
  * identical value.
+ * @param {Element | null | undefined} el
+ * @param {string} text
  */
 export function ifText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
 
+/**
+ * @param {number} n
+ * @param {string} one
+ * @param {string} [many]
+ * @returns {string}
+ */
 export function plural(n, one, many) { return `${n} ${n > 1 ? (many || one + 's') : one}`; }
 
 // -- times (always Paris, presentation according to the language) ----------------
 
-export const fmtHM = { format: (d) => formatHourMinute(d) };
-export const fmtHMS = { format: (d) => formatHourMinuteSecond(d) };
+export const fmtHM = { format: (/** @type {Date} */ d) => formatHourMinute(d) };
+export const fmtHMS = { format: (/** @type {Date} */ d) => formatHourMinuteSecond(d) };
 
+/**
+ * @param {string | null | undefined} iso
+ * @returns {Date | null}
+ */
 export function parse(iso) {
   if (!iso) return null;
   // The server returns microseconds: some browsers only read 3 digits.
@@ -171,7 +236,11 @@ export function parse(iso) {
   return isNaN(d.getTime()) ? null : d;
 }
 
-/** "18:02" the same day, otherwise "24/09 18:02" (FR) / "09/24 06:02 PM" (EN), Paris time. */
+/**
+ * "18:02" the same day, otherwise "24/09 18:02" (FR) / "09/24 06:02 PM" (EN), Paris time.
+ * @param {string | null | undefined} iso
+ * @returns {string}
+ */
 export function when(iso) {
   const d = parse(iso);
   if (!d) return '—';
@@ -185,6 +254,10 @@ export function when(iso) {
  */
 export const timeDateWhen = parisDateTime;
 
+/**
+ * @param {number} seconds
+ * @returns {string}
+ */
 export function span(seconds) {
   const s = Math.max(0, Math.round(seconds));
   if (s < 60) return `${s} s`;
@@ -198,6 +271,8 @@ export function span(seconds) {
 /**
  * The age, in seconds, of an ISO date according to the server clock; null without a readable
  * date.
+ * @param {string | null | undefined} iso
+ * @returns {number | null}
  */
 export function ageS(iso) {
   const d = parse(iso);
@@ -209,15 +284,21 @@ export function ageS(iso) {
  * standby) and its last call; 0 during a stream wait. The only date of "seen ... ago", in
  * Network as in Sessions (which read the last turn or message: "2 d" for a session seen 26
  * min earlier).
+ * @param {SessionPulse} s
+ * @returns {number}
  */
 export function lifeAgeS(s) {
   const until = parse(s.waiting_until);
   if (until && until.getTime() > now()) return 0;
-  const v = [ageS(s.last_pulse_at), ageS(s.last_seen_at)].filter((x) => x !== null);
+  const v = /** @type {number[]} */ ([ageS(s.last_pulse_at), ageS(s.last_seen_at)].filter((x) => x !== null));
   return v.length ? Math.min(...v) : Infinity;
 }
 
-/** "seen 26 min ago" from `lifeAgeS`, whatever the state. */
+/**
+ * "seen 26 min ago" from `lifeAgeS`, whatever the state.
+ * @param {SessionPulse} s
+ * @returns {string}
+ */
 export function viewText(s) {
   const age = lifeAgeS(s);
   return age === Infinity ? tp('core.no_pulse') : age < 45 ? tp('core.pulse_now') : tp('core.pulse_ago', { span: span(age) });
@@ -226,12 +307,18 @@ export function viewText(s) {
 /**
  * Since when there has been no news of a session that is not listening: a fact, not a state
  * ("seen 86 min ago"). null when it is listening or working.
+ * @param {SessionPulse} s
+ * @returns {string | null}
  */
 export function agoView(s) {
   if (s.state === 'listening' || s.state === 'busy') return null;
   return viewText(s);
 }
 
+/**
+ * @param {string | null | undefined} iso
+ * @returns {string}
+ */
 export function ago(iso) {
   const d = parse(iso);
   if (!d) return tp('time.never');

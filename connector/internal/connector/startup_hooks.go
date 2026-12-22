@@ -27,9 +27,42 @@ import (
 func (c *Connector) RepairHooks() []string {
 	c.hooksMu.Lock()
 	defer c.hooksMu.Unlock()
+	lines := c.renameFormerHooks()
 	confirmed := c.confirmedTools()
 	c.hookedTools = confirmed
-	return c.repairHooks("repaired at startup", func(name string) bool { return confirmed[name] })
+	return append(lines, c.repairHooks("repaired at startup", func(name string) bool { return confirmed[name] })...)
+}
+
+// renameFormerHooks: rewrites the former event names of the hooks the tools own,
+// for every tool that has some, confirmed or not: nothing is added and no foreign
+// hook is touched (contract.FormerHooks). A file that cannot be written leaves
+// the connector running and the hook as it was (the shims still accept the former
+// names); the failure is reported. hooksMu is held. Returns one log line per tool
+// rewritten or failed.
+func (c *Connector) renameFormerHooks() []string {
+	var lines []string
+	for _, o := range c.Tools {
+		f, ok := o.(contract.FormerHooks)
+		if !ok {
+			continue
+		}
+		n, err := f.RenameFormerHooks()
+		if err != nil {
+			msg := fmt.Sprintf("hooks %s: former event names not rewritten (%v)", o.Name(), err)
+			lines = append(lines, msg)
+			incidents.Report(incidents.Incident{
+				Kind:     incidents.KindHookFailure,
+				Severity: incidents.SeverityWarning,
+				Tool:     o.Name(),
+				Message:  msg,
+			})
+			continue
+		}
+		if n > 0 {
+			lines = append(lines, fmt.Sprintf("hooks %s: %d former event name(s) rewritten", o.Name(), n))
+		}
+	}
+	return lines
 }
 
 // HookConfirmedTools sets the hooks of the tools the owner confirmed since the

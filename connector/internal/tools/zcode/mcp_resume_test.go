@@ -48,7 +48,43 @@ func TestResumePossibleByTypeForMCPRefusal(t *testing.T) {
 	if resumePossible(err) {
 		t.Fatalf("a certain MCP refusal must not be resumed: %v", err)
 	}
-	if !resumePossible(errors.New(err.Error())) {
-		t.Fatal("the same text as a plain error keeps the usual handling")
+	// A fixed text, not err.Error(): that one carries the random temporary path.
+	plain := errors.New(`global MCP server "unlisted" in /home/dev/.agents/mcp.json is not allowed`)
+	if !resumePossible(plain) {
+		t.Fatal("the same words as a plain error keep the usual handling")
+	}
+}
+
+// 401 and 403 refuse the resume as status codes, not as digits of a path, of a
+// name or of a longer number.
+func TestResumePossibleReadsStatusCodesAsWholeNumbers(t *testing.T) {
+	for _, text := range []string{
+		"cannot read /tmp/401/001/mcp.json",
+		"cannot read /tmp/run/403",
+		"cannot read /tmp/.401/mcp.json",
+		"cannot read /tmp/403.d/mcp.json",
+		"cannot read /tmp/TestResume401/001",
+		"cannot read /tmp/TestResume2403981/001",
+		"cannot read /tmp/run-401-b/mcp.json",
+		"cannot read /tmp/run_403/mcp.json",
+		`cannot read C:\Users\dev\401\mcp.json`,
+		"cannot read mcp.403.json",
+	} {
+		if !resumePossible(errors.New(text)) {
+			t.Errorf("a code inside a path is not a refusal: %s", text)
+		}
+	}
+	for _, text := range []string{
+		"401",
+		"session/send: 401 Unauthorized",
+		`{"status":401}`,
+		"request failed with status code 403: x",
+		"the provider answered (403).",
+		"the provider answered 401.",
+		"cannot read /tmp/401/mcp.json: HTTP 401",
+	} {
+		if resumePossible(errors.New(text)) {
+			t.Errorf("a status code is a refusal: %s", text)
+		}
 	}
 }

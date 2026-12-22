@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"odea/connector/internal/grammar"
+	"odea/shared/apiv3"
 )
 
 // Wait for the text: 10 s if it is mandatory, 0.5 s if it is optional (a
@@ -27,7 +28,7 @@ func textWait(required bool) time.Duration {
 // textFileOption reads the text from a file instead, the safe way with
 // PowerShell 5.1; the option is not sent to the connector.
 func readText(g *grammar.Grammar, cmd *grammar.Command, entry *os.File, args grammar.Args) (*string, error) {
-	required := cmd.Text == "requis"
+	required := cmd.Text == grammar.TextRequired
 	reason := fmt.Sprintf("%s expected on standard input (odea %s … <<'EOF' … EOF)", cmd.NameText, cmd.Name)
 	if flag := textFileFlag(cmd); flag != "" {
 		reason += " or in " + flag + " <path>"
@@ -35,7 +36,7 @@ func readText(g *grammar.Grammar, cmd *grammar.Command, entry *os.File, args gra
 	if files := args.List("file"); cmd.Name == "write" && len(files) > 0 {
 		reason = "nothing was sent: --file only attaches. To send the file's text: " + writeFromFile(args, files[0].String())
 	}
-	missingOne := &grammar.UsageError{Reason: reason, Command: cmd.Name}
+	missingOne := &grammar.UsageError{Reason: reason, Command: cmd.Name, Code: apiv3.UsageTextMissing}
 	nothing := func() (*string, error) {
 		if required {
 			return nil, missingOne

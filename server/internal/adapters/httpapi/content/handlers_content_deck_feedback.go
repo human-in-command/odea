@@ -95,7 +95,7 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	humanIDs := h.LoadOperatorHumanAgentIDs(r.Context(), actor.UserID, humanAgentID)
-	myRemarks, rErr := h.LoadOpenHumanDeckRemarks(r.Context(), deck.ID, threadID, humanIDs, sinceRemID)
+	myRemarks, rErr := h.feedbackRemarks(r.Context(), actor, deck.ID, threadID, humanIDs, sinceRemID)
 	if rErr != nil {
 		httpx.WriteError(w, r, h.deps.Logger, rErr)
 		return
@@ -139,6 +139,21 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, deckFeedbackActionToJSON(action, deckID, threadID, msgIDPtr, comment, woken))
 }
 
+// feedbackRemarks returns the remarks a feedback carries: the server round when the
+// request names no starting remark, the remarks after it for a request that still does.
+func (h *Handler) feedbackRemarks(ctx context.Context, actor domain.Actor, deckID, threadID int64, humanIDs []int64, sinceRemID *int64) ([]domain.BlockRemark, error) {
+	if sinceRemID == nil {
+		return h.deps.Content.DeckRoundRemarks(ctx, actor, deckID, threadID, humanIDs)
+	}
+	return h.LoadOpenHumanDeckRemarks(ctx, deckID, threadID, humanIDs, sinceRemID)
+}
+
+// closedRound returns the round a feedback or a review exit on the deck closes.
+func closedRound(deck domain.Deck) int {
+	closed, _ := domain.DeckReviewClose(deck.State, deck.Round)
+	return closed
+}
+
 // buildDeckFeedbackMessage builds the thread system message of a human sending
 // feedback on a deck, with the event data that carries its summary.
 func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent) {
@@ -149,8 +164,9 @@ func buildDeckFeedbackMessage(threadID int64, deck domain.Deck, whoName string, 
 		Detail:     detail,
 		DocumentID: deck.ID,
 		Feedback:   true,
-		// Round is the round the feedback closes: the round history dates it there (#136).
-		Round:    max(deck.Round, 1),
+		// Round is the round the feedback closes: the round history dates it there (#136,
+		// #1915: a draft above round 1 closes the previous round)
+		Round:    closedRound(deck),
 		Summary:  shortSummary,
 		ThreadID: threadID,
 		Title:    deck.Title,

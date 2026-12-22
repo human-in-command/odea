@@ -6,6 +6,7 @@ package connector
 
 import (
 	"encoding/json"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,8 +31,8 @@ func claudeConnector(t *testing.T, o contract.Tool) *Connector {
 }
 
 func endAction(par string, key, pid, cwd any) apiv3.Action {
-	return servedAction(pyjson.O("id", "7", "type", CapTerminate, "parametres", pyjson.O("mode", ModeOutsideLaunch,
-		"par", par, "outil", claude.Tool, "session_id", int64(42), "code", "abcde",
+	return servedAction(pyjson.O("id", int64(7), "type", CapTerminate, "parameters", pyjson.O("mode", ModeOutsideLaunch,
+		"via", par, "tool", claude.Tool, "session_id", int64(42), "code", "abcde",
 		"session_key", key, "pid", pid, "cwd", cwd)))
 }
 
@@ -40,7 +41,7 @@ func throwawayClaude(t *testing.T) (*claude.Claude, string) {
 		t.Skip("arrêt non porté sur ce système")
 	}
 	d := t.TempDir()
-	t.Setenv("HOME", d)
+	testhome.Set(t, d)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	root := filepath.Join(d, "cc")
 	if err := os.MkdirAll(filepath.Join(root, "sessions"), 0o700); err != nil {

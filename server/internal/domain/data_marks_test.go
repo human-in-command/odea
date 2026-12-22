@@ -302,3 +302,30 @@ func TestParseZDRMark(t *testing.T) {
 		t.Fatalf("an unmarked account wires as %q, want no", got)
 	}
 }
+
+func TestParseProjectKind(t *testing.T) {
+	for raw, want := range map[string]ProjectMarks{
+		"":              {},
+		"open":          {},
+		"no_supervised": {NoSupervised: true},
+		"client_zdr":    {ClientZDR: true},
+	} {
+		kind, ok := ParseProjectKind(raw)
+		if !ok || kind.Marks() != want {
+			t.Errorf("%q: kind %q ok=%v marks %+v, want %+v", raw, kind, ok, kind.Marks(), want)
+		}
+	}
+	for _, raw := range []string{"client", "OPEN", "no_project"} {
+		if _, ok := ParseProjectKind(raw); ok {
+			t.Errorf("%q accepted", raw)
+		}
+	}
+}
+
+func TestForProjectKeepsSupervisedOutWhenTheProjectRefusesThem(t *testing.T) {
+	accounts := []ToolAccount{{ID: 1, Provider: "Anthropic", Supervised: true}, {ID: 2, Provider: "openai"}}
+	got := NewDefaultArbiter().ForProject(ProjectMarks{NoSupervised: true}, accounts).Supervised
+	if !got["anthropic"] || got["openai"] {
+		t.Fatalf("supervised = %v, want anthropic alone", got)
+	}
+}
