@@ -69,11 +69,13 @@ type Dependencies struct {
 	Ephemeral        EphemeralStore
 
 	SSEHeartbeatInterval time.Duration
-	StaticDir            string
-	BinariesDir          string
-	PasskeyRPID          string
-	PasskeyOrigin        string
-	PublicURL            string // public address handed to guests; same option as PasskeyOrigin
+	// AutoAnswerNotBefore is the worker's earliest automatic departure.
+	AutoAnswerNotBefore time.Time
+	StaticDir           string
+	BinariesDir         string
+	PasskeyRPID         string
+	PasskeyOrigin       string
+	PublicURL           string // public address handed to guests; same option as PasskeyOrigin
 }
 
 const healthWriteProbeTTL = 60 * time.Second
@@ -355,6 +357,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		HasOrchestration:      rt.deps.Orchestration != nil,
 		HasMessaging:          rt.deps.Messaging != nil,
 		SSEHeartbeatInterval:  rt.deps.SSEHeartbeatInterval,
+		AutoAnswerNotBefore:   rt.deps.AutoAnswerNotBefore,
 		BinariesDir:           rt.deps.BinariesDir,
 		PasskeyRPID:           rt.deps.PasskeyRPID,
 		UI:                    rt.deps.UI,

@@ -15,6 +15,9 @@ import (
 // follow the sorted JSON names, the order the former map encoder used. A
 // foreign author shows only what the viewer may know.
 type ForYouQuestionJSON struct {
+	// AutoDepartsAt is when the automatic answer leaves; absent when the card
+	// stays with the person.
+	AutoDepartsAt *string `json:"auto_departs_at,omitempty"`
 	httpx.ForYouSpaces
 	AuthorAgentType        string           `json:"author_agent_type,omitempty"`
 	AuthorExternal         bool             `json:"author_external,omitempty"`

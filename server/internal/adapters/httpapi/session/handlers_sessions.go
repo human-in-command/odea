@@ -19,53 +19,17 @@ func (h *Handler) handleCapabilities(w http.ResponseWriter, _ *http.Request) {
 
 func (h *Handler) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	var body struct {
-		AgentType      string `json:"agent_type"`
-		Adapter        string `json:"adapter"`
-		Name           string `json:"name"`
-		Repo           string `json:"repo"`
-		Role           string `json:"role"`
-		SessionKey     string `json:"session_key"`
-		WakeMode       string `json:"wake_mode"`
-		PID            *int   `json:"pid"`
-		CWD            string `json:"cwd"`
-		Remote         string `json:"remote"`
-		RepoRoot       string `json:"repo_root"`
-		FolderProof    string `json:"folder_proof"`
-		PathCaseInsens bool   `json:"path_case_insensitive"`
-		Action         *int64 `json:"action"`
-		ActionID       *int64 `json:"action_id"`
-		LaunchActionID *int64 `json:"launch_action_id"`
-	}
+	var body declareSessionBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var launchActionID *int64
-	for _, cand := range []*int64{body.Action, body.ActionID, body.LaunchActionID} {
-		if cand != nil && *cand > 0 {
-			id := *cand
-			launchActionID = &id
-			break
-		}
+	in, err := body.input()
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
 	}
-	res, err := h.deps.Sessions.DeclareSession(r.Context(), actor, sessionapp.DeclareSessionInput{
-		AgentType:  body.AgentType,
-		Adapter:    body.Adapter,
-		Name:       body.Name,
-		Repo:       body.Repo,
-		Role:       body.Role,
-		SessionKey: body.SessionKey,
-		WakeMode:   body.WakeMode,
-		PID:        body.PID,
-		CWD:        body.CWD,
-		Remote:     body.Remote,
-		RepoRoot:   body.RepoRoot,
-
-		FolderProof:         body.FolderProof,
-		PathCaseInsensitive: body.PathCaseInsens,
-		ActionID:            launchActionID,
-	})
+	res, err := h.deps.Sessions.DeclareSession(r.Context(), actor, in)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -88,6 +52,7 @@ func (h *Handler) handleDeclareSession(w http.ResponseWriter, r *http.Request) {
 			AgentType: res.Session.AgentType,
 			Repo:      res.Session.Repo,
 		},
+		SessionSecretOutcome: res.SecretOutcome,
 	}
 	if len(res.Ignored) > 0 {
 		ignored := res.Ignored

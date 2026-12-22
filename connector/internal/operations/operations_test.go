@@ -67,6 +67,33 @@ func (fakeTool) ProcessSessions() map[int]string {
 	return map[int]string{1000: "cle-61", 3000: "cle-off"}
 }
 
+// commandArgs holds the arguments of one command. It stays free JSON by
+// nature: the keys come from the command's grammar and each handler reads its
+// own, so no single struct covers them all.
+type commandArgs map[string]any
+
+// wireRequest is the request Handle reads: the protocol version,
+// the command, its arguments and the caller's hints.
+type wireRequest struct {
+	V       int64             `json:"v"`
+	Command string            `json:"command"`
+	Args    commandArgs       `json:"args"`
+	Hints   map[string]string `json:"hints,omitempty"`
+	French  []any             `json:"french,omitempty"`
+}
+
+// toWireBody decodes a value that must be a JSON object into a wireBody.
+func toWireBody(t *testing.T, v any) wireBody {
+	t.Helper()
+	var out wireBody
+	d := json.NewDecoder(bytes.NewReader([]byte(pyjson.Dumps(v, -1))))
+	d.UseNumber()
+	if err := d.Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func callHandle(t *testing.T, sv *Service, req any, pid int, aPID bool) *pyjson.Object {
 	t.Helper()
 	var raw []byte
@@ -172,9 +199,9 @@ func TestPythonWitnesses(t *testing.T) {
 				case r.Has("refus"):
 					l := pyjson.List(r.Get("refus"))
 					code, _ := pyjson.Int(l[0])
-					var body map[string]any
+					var body wireBody
 					if o := pyjson.Obj(l[1]); o != nil {
-						body, _ = toMap(t, o).(map[string]any)
+						body = toWireBody(t, o)
 					}
 					e := api.NewRefusal(int(code), body)
 					if o := pyjson.Obj(l[1]); o != nil {
@@ -249,12 +276,12 @@ func TestPingBinaryVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	sv := &Service{Machine: fakeMachine{}, Grammar: g, BinaryVersion: "0.1.40"}
-	rep := callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": "ping"}, 4242, true)
+	rep := callHandle(t, sv, wireRequest{V: int64(g.Protocol), Command: "ping"}, 4242, true)
 	if pyjson.Str(rep.Get("version")) != "0.1.40" || pyjson.Str(rep.Get("connector")) != "1" || pyjson.Str(rep.Get("output")) != "pong" {
 		t.Fatalf("%s", pyjson.Dumps(rep, -1))
 	}
 	sv.BinaryVersion = ""
-	if rep := callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": "ping"}, 4242, true); rep.Has("version") {
+	if rep := callHandle(t, sv, wireRequest{V: int64(g.Protocol), Command: "ping"}, 4242, true); rep.Has("version") {
 		t.Fatalf("sans version : %s", pyjson.Dumps(rep, -1))
 	}
 }

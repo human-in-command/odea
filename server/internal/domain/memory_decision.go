@@ -42,6 +42,9 @@ type MemoryCard struct {
 	AnsweredByHuman bool
 	WithdrawnAt     *time.Time
 	DeletedAt       *time.Time
+	// AutoAnswer is the status of the card's automatic answer, empty without
+	// one.
+	AutoAnswer apiv3.AutoAnswerStatus
 }
 
 // MemoryRegisterEntry holds the fields of a register entry.
@@ -58,22 +61,33 @@ type MemoryRegisterEntry struct {
 // the answer message of a card does.
 const memoryAnswerSeparator = " — "
 
+// joinedAnswer is the answer as one line: the chosen options, in order, then
+// the text. Indexes outside the options are ignored.
+func joinedAnswer(options []string, chosen []int, text string) string {
+	parts := make([]string, 0, len(chosen)+1)
+	for _, idx := range chosen {
+		if idx >= 0 && idx < len(options) {
+			parts = append(parts, options[idx])
+		}
+	}
+	if t := strings.TrimSpace(text); t != "" {
+		parts = append(parts, t)
+	}
+	return strings.Join(parts, memoryAnswerSeparator)
+}
+
 // MemoryDecisionFromCard reads an answered card as a decision. A card is a
 // decision only when it was answered and is neither withdrawn nor deleted:
 // closing or withdrawing a card decides nothing. The answer is the chosen
-// options, then the whole written text.
+// options, then the whole written text. An automatic answer is not said by the
+// person and says so; a corrected one is no longer a decision.
 func MemoryDecisionFromCard(c MemoryCard) (MemoryDecision, bool) {
-	if c.AnsweredAt == nil || c.WithdrawnAt != nil || c.DeletedAt != nil {
+	if c.AnsweredAt == nil || c.WithdrawnAt != nil || c.DeletedAt != nil || c.AutoAnswer == apiv3.AutoAnswerStatusCorrected {
 		return MemoryDecision{}, false
 	}
-	parts := make([]string, 0, len(c.AnswerOptions)+1)
-	for _, idx := range c.AnswerOptions {
-		if idx >= 0 && idx < len(c.Options) {
-			parts = append(parts, c.Options[idx])
-		}
-	}
-	if text := strings.TrimSpace(c.AnswerText); text != "" {
-		parts = append(parts, text)
+	answer, saidByHuman := joinedAnswer(c.Options, c.AnswerOptions, c.AnswerText), c.AnsweredByHuman
+	if c.AutoAnswer == apiv3.AutoAnswerStatusSent {
+		answer, saidByHuman = AutomaticAnswerText(answer), false
 	}
 	return MemoryDecision{
 		Source:      MemoryDecisionSourceCard,
@@ -81,8 +95,8 @@ func MemoryDecisionFromCard(c MemoryCard) (MemoryDecision, bool) {
 		ThreadID:    c.ThreadID,
 		At:          *c.AnsweredAt,
 		Question:    c.Question,
-		Answer:      strings.Join(parts, memoryAnswerSeparator),
-		SaidByHuman: c.AnsweredByHuman,
+		Answer:      answer,
+		SaidByHuman: saidByHuman,
 	}, true
 }
 

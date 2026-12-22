@@ -270,7 +270,12 @@ func buildInventoryRootsJSON(
 
 func buildInventoryAccountsJSON(invRaw map[string]json.RawMessage) []inventoryAccountJSON {
 	invAccounts := make([]inventoryAccountJSON, 0)
-	rawAccs, okAccs := httpx.RawMessageList(invRaw, "accounts")
+	// The connector declares `tool_accounts`; a document stored before migration
+	// 000080 may still hold the older `accounts` name.
+	rawAccs, okAccs := httpx.RawMessageList(invRaw, "tool_accounts")
+	if !okAccs {
+		rawAccs, okAccs = httpx.RawMessageList(invRaw, "accounts")
+	}
 	if !okAccs {
 		return invAccounts
 	}

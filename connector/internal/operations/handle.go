@@ -180,7 +180,7 @@ func (sv *Service) Sessions(freshList time.Duration) ([]local.SessionEntry, erro
 	var envelope struct {
 		Sessions []json.RawMessage `json:"sessions"`
 	}
-	_ = decodeRawJSON(r, &envelope)
+	_ = decodeRawJSON(rawBytesOf(r), &envelope)
 	readOnes := make([]local.SessionEntry, 0, len(envelope.Sessions))
 	for _, rawItem := range envelope.Sessions {
 		var entry local.SessionEntry

@@ -17,8 +17,8 @@ import (
 
 // -- threads --
 
-func legacyOpenReminders(raw any) []apiv3.ConductReminder {
-	rawRems := rawArrayObjects(raw, "reminders")
+func legacyOpenReminders(raw json.RawMessage) []apiv3.ConductReminder {
+	rawRems := rawArrayObjects(rawBytesOf(raw), "reminders")
 	if len(rawRems) == 0 {
 		return nil
 	}
@@ -80,7 +80,7 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 	if t.Hint != nil && *t.Hint != "" {
 		lines = append(lines, "  hint: "+OneLine(*t.Hint, 300))
 	}
-	for _, xo := range legacyOpenReminders(raw) {
+	for _, xo := range legacyOpenReminders(rawBytesOf(raw)) {
 		if xo.Rule == "sans_but" {
 			lines = append(lines, "reminder sans_but: this thread has no goal — odea goal "+idStr+" <a measurable sentence>")
 		} else {
@@ -125,13 +125,13 @@ func decodeInviteOutcome(rawResp any, address string) (inviteOutcome, any, error
 		added:   addedResp.Added,
 		warning: addedResp.Warning,
 	}
-	_, out.addedSet = msgRawBool(raw, "added")
+	_, out.addedSet = msgRawBool(rawBytesOf(raw), "added")
 	hasParticipant := false
 	if got := Who(addedResp.Participant); got != "?" && got != "Odea" {
 		out.name = got
 		hasParticipant = true
 	}
-	if pendFlag, ok := msgRawBool(raw, "pending"); ok && pendFlag {
+	if pendFlag, ok := msgRawBool(rawBytesOf(raw), "pending"); ok && pendFlag {
 		out.pending = true
 	}
 	if pendResp, _, err := decodeMessagingReply[apiv3.InvitePendingResponse](raw); err == nil {
@@ -258,18 +258,18 @@ func (g *Operations) askEntry(a A, _ *string) (Output, error) {
 		return Output{Text: t + " ; they invite you or not", Raw: raw}, nil
 	}
 	t := "ok entry request for thread " + a.String("thread")
-	if count := warnedCountText(r.Warned, raw); count != "" {
+	if count := warnedCountText(r.Warned, rawBytesOf(raw)); count != "" {
 		t += ": " + count + " participant(s) notified"
 	}
 	return Output{Text: t, Raw: raw}, nil
 }
 
-func warnedCountText(warned []string, raw any) string {
+func warnedCountText(warned []string, raw json.RawMessage) string {
 	if len(warned) > 0 {
 		return strconv.Itoa(len(warned))
 	}
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawJSONBytes(raw), &obj) != nil {
+	if json.Unmarshal(rawBytesOf(raw), &obj) != nil {
 		return ""
 	}
 	rawVal := bytes.TrimSpace(obj["warned"])
@@ -368,7 +368,7 @@ func (g *Operations) leave(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	var legacy legacyLeaveFields
-	_ = json.Unmarshal(rawJSONBytes(raw), &legacy)
+	_ = json.Unmarshal(rawBytesOf(raw), &legacy)
 	t := "ok thread " + a.String("thread") + " left (you can be invited again)"
 	// The line of your agent (before v15) left with you: the other sessions
 	// that participated through it leave too.

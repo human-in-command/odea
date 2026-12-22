@@ -175,7 +175,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		d.setWarnings(br.Warnings)
 		blk := br.Block
 		if blk.ID == 0 {
-			_ = decodeContentValue(raw, &blk)
+			_ = decodeContentValue(rawBytesOf(raw), &blk)
 			if blk.ID == 0 {
 				blk.ID = br.ID
 				blk.Version = br.Version
@@ -211,7 +211,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		}
 		d.raw = raw
 		var o apiv3.DeckFileResponse
-		if err := decodeContentValue(raw, &o); err != nil {
+		if err := decodeContentValue(rawBytesOf(raw), &o); err != nil {
 			continue
 		}
 		note(o.Round)

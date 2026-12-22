@@ -291,5 +291,5 @@ export function optionButtonState({ checked = false, multi = false, index = 0, r
 import { ageMinute } from './for-you-sections-pure.js';
 
 export {
-  later, MAX_SEGMENTS, progressValue, CLICK_THRESHOLD, GESTURE_THRESHOLD, classifyGesture, remainderSummary, enterSends, bodyMode, disconnectionsTitle, reconnectState, reconnectPaintKey, newQuestionsToNotify, forYouParts, questionSignature, threadSignature, compareKeys, cardAction, ageMinute, RESTARTS, forYouBadgeCount, pendingInviteView, gatewayProposalView, forYouThreadWorking, forYouThreadBackgroundJob, forYouThreadTakesPart, unapprovedRepositoryView, unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
+  later, MAX_SEGMENTS, progressValue, CLICK_THRESHOLD, GESTURE_THRESHOLD, classifyGesture, remainderSummary, enterSends, bodyMode, disconnectionsTitle, reconnectState, reconnectPaintKey, newQuestionsToNotify, waitingQuestionCount, forYouParts, questionSignature, threadSignature, compareKeys, cardAction, ageMinute, RESTARTS, forYouBadgeCount, pendingInviteView, gatewayProposalView, forYouThreadWorking, forYouThreadBackgroundJob, forYouThreadTakesPart, unapprovedRepositoryView, unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
 } from './for-you-sections-pure.js';

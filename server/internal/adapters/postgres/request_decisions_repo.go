@@ -27,7 +27,7 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 		       aa.agent_type, ans.code, ans.role,
 		       COALESCE(au.id, 0), COALESCE(aa.id, 0),
 		       m.confidences, COALESCE(m.stakes, ''),
-		       EXISTS (SELECT 1 FROM auto_answers ans_auto WHERE ans_auto.message_id = m.id AND ans_auto.status = 'sent')
+		       EXISTS (SELECT 1 FROM auto_answers ans_auto WHERE ans_auto.message_id = m.id AND ans_auto.status IN ('sent', 'corrected'))
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		LEFT JOIN agents au ON au.id = m.author_agent

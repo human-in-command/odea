@@ -10,8 +10,8 @@ func TestClosedListsAndActorKinds(t *testing.T) {
 	t.Parallel()
 
 	kinds := AllEventKinds()
-	if len(kinds) != 34 {
-		t.Fatalf("AllEventKinds len = %d, want 34", len(kinds))
+	if len(kinds) != 36 {
+		t.Fatalf("AllEventKinds len = %d, want 36", len(kinds))
 	}
 	seen := make(map[EventKind]bool, len(kinds))
 	for _, k := range kinds {
@@ -88,6 +88,8 @@ func TestDecodeAndEncodeAllEventKinds(t *testing.T) {
 		{"demande_retiree", `{"qui":"op@a","demande":12,"raison":"done"}`, "", "", EventKindRequestWithdrawn},
 		{"question_close", `{"qui":"op@a","demande":12}`, "", "", EventKindQuestionClosed},
 		{"question_reminder", `{"request_id":12,"remind_at":"2026-12-18T13:00:00Z"}`, "", "", EventKindQuestionReminder},
+		{"answer_automatic", `{"request_id":12}`, "", "", EventKindAnswerAutomatic},
+		{"answer_corrected", `{"request_id":12}`, "", "", EventKindAnswerCorrected},
 		{"reveil", `{"quoi":"pose","n":4,"qui":"op@a","texte":"Ping","cadence":"1h"}`, "", "", EventKindWake},
 		{"attente_tour", `{"session":"a@m#1","message_ids":[1,2]}`, "", "", EventKindWaitingTurn},
 		{"secret_for_human", `{"secret_id":5,"label":"API Key","qui":"a@m"}`, "", "", EventKindSecretForHuman},

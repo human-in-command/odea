@@ -78,6 +78,12 @@ func decodeNonThreadEvent(canonical EventKind, raw json.RawMessage, content, cau
 		return decodeQuestionClosedEvent(raw, content, causedBy)
 	case EventKindQuestionReminder:
 		return decodeQuestionReminderEvent(raw)
+	case EventKindAnswerAutomatic:
+		var ev AnswerAutomaticEvent
+		return decodeAnswerEvent(raw, &ev)
+	case EventKindAnswerCorrected:
+		var ev AnswerCorrectedEvent
+		return decodeAnswerEvent(raw, &ev)
 	case EventKindWake:
 		return decodeWakeEvent(raw, content, causedBy)
 	case EventKindWaitingTurn:

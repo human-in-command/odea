@@ -41,7 +41,7 @@ func TestEffortMetricLine(t *testing.T) {
 		e := pyjson.Obj(object(t, `{"e": `+c.effort+`}`).Get("e"))
 		v := pyjson.Obj(v3fake.Reply(t, sheet, pyjson.O("metrics", m, "effort", e)))
 		var resp apiv3.SessionCapabilitiesResponse
-		_ = decodeRuntimeJSON(v, &resp)
+		_ = decodeRuntimeJSON(rawBytesOf(v), &resp)
 		if got := metricLine(resp.Metrics, resp.Effort, c.said); got != c.want {
 			t.Errorf("%s : %q, veut %q", c.effort, got, c.want)
 		}
@@ -84,8 +84,8 @@ func TestTokensLine(t *testing.T) {
 		t.Fatal("sans consommation : rien")
 	}
 	var usage apiv3.SessionUsageSummary
-	_ = decodeRuntimeJSON(served(t, "usage", `{"input": 264, "output": 48915, "cache_read": 18988304,
-		"cache_write": 278025, "requests": 123, "at": "2026-10-01T09:30:00Z"}`), &usage)
+	_ = decodeRuntimeJSON(rawBytesOf(served(t, "usage", `{"input": 264, "output": 48915, "cache_read": 18988304,
+		"cache_write": 278025, "requests": 123, "at": "2026-10-01T09:30:00Z"}`)), &usage)
 	l := tokensLine(&usage)
 	for _, chunk := range []string{"264 input", "48,915 output", "18,988,304 cache read",
 		"278,025 cache write", "123 requests"} {
@@ -103,17 +103,17 @@ func TestQuotaLine(t *testing.T) {
 		t.Fatal("sans compte : rien")
 	}
 	var q1 apiv3.SessionQuotaSummary
-	_ = decodeRuntimeJSON(served(t, "quota", `{"tool_account": "Claude", "windows": [
+	_ = decodeRuntimeJSON(rawBytesOf(served(t, "quota", `{"tool_account": "Claude", "windows": [
 		{"window": "5h", "utilization": 7.0, "unit": "percent", "resets_at": "2026-10-01T12:50:00Z"},
 		{"window": "week", "utilization": 43.4, "unit": "percent", "resets_at": null},
-		{"window": "solde EUR", "utilization": 12.5, "unit": "amount"}]}`), &q1)
+		{"window": "solde EUR", "utilization": 12.5, "unit": "amount"}]}`)), &q1)
 	l := quotaLine(&q1)
 	want := "quota Claude: 5h 7% (reset 14:50) · week 43% · solde EUR 12.5"
 	if l != want {
 		t.Errorf("%q, veut %q", l, want)
 	}
 	var q2 apiv3.SessionQuotaSummary
-	_ = decodeRuntimeJSON(served(t, "quota", `{"tool_account": "GLM", "windows": []}`), &q2)
+	_ = decodeRuntimeJSON(rawBytesOf(served(t, "quota", `{"tool_account": "GLM", "windows": []}`)), &q2)
 	if l := quotaLine(&q2); l != "quota GLM: no measurement" {
 		t.Errorf("sans fenêtre : %q", l)
 	}

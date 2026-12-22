@@ -155,7 +155,7 @@ func TestAttachmentToFileOrFolder(t *testing.T) {
 }
 
 func TestAttachmentAgoraRefusal(t *testing.T) {
-	refusal := api.NewRefusal(404, map[string]any{"error": "not_found", "why": "Aucune piece 12 dans le fil 88."})
+	refusal := api.NewRefusal(404, wireBody{"error": "not_found", "why": "Aucune piece 12 dans le fil 88."})
 	_, err := attachmentOperation(t, func(string) (*api.File, error) { return nil, refusal },
 		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "_tmp": grammar.Str(t.TempDir())})
 	var r *api.Refusal
