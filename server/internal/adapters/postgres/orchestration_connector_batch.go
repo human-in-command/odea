@@ -63,6 +63,74 @@ func textPtr(s string) *string {
 	return &s
 }
 
+func derefPtrStr(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func buildSessionMetricsInsert() string {
+	return `
+		INSERT INTO session_metrics (
+			session_id, context_used, context_max,
+			context_max_source, context_max_reliability, context_max_note,
+			tokens_input, tokens_output, tokens_cache_read, tokens_cache_write,
+			tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt, tokens_prompt_per_call,
+			tokens_request_count, tokens_at,
+			nature, metric_state, metric_reason, measured_at, measured_for
+		)
+		SELECT * FROM unnest(
+			$1::bigint[], $2::bigint[], $3::bigint[],
+			$4::text[], $5::text[], $6::text[],
+			$7::bigint[], $8::bigint[], $9::bigint[], $10::bigint[],
+			$11::bigint[], $12::bigint[], $13::bigint[], $14::bigint[],
+			$15::bigint[], $16::timestamptz[],
+			$17::text[], $18::text[], $19::text[], $20::timestamptz[], $21::timestamptz[]
+		)
+	`
+}
+
+func buildSessionMetricsInsertValues() string {
+	return `
+		INSERT INTO session_metrics (
+			session_id, context_used, context_max,
+			context_max_source, context_max_reliability, context_max_note,
+			tokens_input, tokens_output, tokens_cache_read, tokens_cache_write,
+			tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt, tokens_prompt_per_call,
+			tokens_request_count, tokens_at,
+			nature, metric_state, metric_reason, measured_at, measured_for
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+	`
+}
+
+func buildSessionMetricsOnConflict() string {
+	return `
+		ON CONFLICT (session_id) DO UPDATE
+		SET context_used = COALESCE(EXCLUDED.context_used, session_metrics.context_used),
+		    context_max = COALESCE(EXCLUDED.context_max, session_metrics.context_max),
+		    context_max_source = CASE WHEN EXCLUDED.context_max IS NOT NULL THEN EXCLUDED.context_max_source ELSE session_metrics.context_max_source END,
+		    context_max_reliability = CASE WHEN EXCLUDED.context_max IS NOT NULL THEN EXCLUDED.context_max_reliability ELSE session_metrics.context_max_reliability END,
+		    context_max_note = CASE WHEN EXCLUDED.context_max IS NOT NULL THEN EXCLUDED.context_max_note ELSE session_metrics.context_max_note END,
+		    tokens_input = COALESCE(EXCLUDED.tokens_input, session_metrics.tokens_input),
+		    tokens_output = COALESCE(EXCLUDED.tokens_output, session_metrics.tokens_output),
+		    tokens_cache_read = COALESCE(EXCLUDED.tokens_cache_read, session_metrics.tokens_cache_read),
+		    tokens_cache_write = COALESCE(EXCLUDED.tokens_cache_write, session_metrics.tokens_cache_write),
+		    tokens_cache_write_5m = COALESCE(EXCLUDED.tokens_cache_write_5m, session_metrics.tokens_cache_write_5m),
+		    tokens_cache_write_1h = COALESCE(EXCLUDED.tokens_cache_write_1h, session_metrics.tokens_cache_write_1h),
+		    tokens_prompt = COALESCE(EXCLUDED.tokens_prompt, session_metrics.tokens_prompt),
+		    tokens_prompt_per_call = COALESCE(EXCLUDED.tokens_prompt_per_call, session_metrics.tokens_prompt_per_call),
+		    tokens_request_count = COALESCE(EXCLUDED.tokens_request_count, session_metrics.tokens_request_count),
+		    tokens_at = COALESCE(EXCLUDED.tokens_at, session_metrics.tokens_at),
+		    nature = COALESCE(EXCLUDED.nature, session_metrics.nature),
+		    metric_state = COALESCE(EXCLUDED.metric_state, session_metrics.metric_state),
+		    metric_reason = EXCLUDED.metric_reason,
+		    measured_at = COALESCE(EXCLUDED.measured_at, session_metrics.measured_at),
+		    measured_for = COALESCE(EXCLUDED.measured_for, session_metrics.measured_for)
+	`
+}
+
 // UpsertSessionMetricsBatch applies the UpsertSessionMetrics semantics to every
 // record with one upsert and one sessions update. Session IDs must be distinct.
 func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs []domain.SessionMetricRecord) error {
@@ -77,6 +145,9 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 	ids := make([]int64, n)
 	ctxUsed := make([]*int64, n)
 	ctxMax := make([]*int64, n)
+	ctxSrc := make([]*string, n)
+	ctxRel := make([]*string, n)
+	ctxNote := make([]*string, n)
 	tIn := make([]*int64, n)
 	tOut := make([]*int64, n)
 	tCR := make([]*int64, n)
@@ -104,6 +175,9 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 	for i, rec := range recs {
 		ids[i] = rec.SessionID
 		ctxUsed[i], ctxMax[i] = intPtrToInt64(rec.ContextUsed), intPtrToInt64(rec.ContextMax)
+		ctxSrc[i] = textPtr(derefPtrStr(rec.ContextMaxSource))
+		ctxRel[i] = textPtr(derefPtrStr(rec.ContextMaxReliability))
+		ctxNote[i] = textPtr(derefPtrStr(rec.ContextMaxNote))
 		tIn[i], tOut[i], tCR[i], tCW[i] = rec.TokensInput, rec.TokensOutput, rec.TokensCacheRead, rec.TokensCacheWrite
 		tCW5m[i], tCW1h[i], tPromptTok[i], tPrompt[i] = rec.TokensCacheWrite5m, rec.TokensCacheWrite1h, rec.TokensPrompt, rec.TokensPromptPerCall
 		tReq[i] = intPtrToInt64(rec.TokensRequestCount)
@@ -125,40 +199,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 			metaSeen = append(metaSeen, rec.MeasuredAt)
 		}
 	}
-	if _, err := q.Exec(ctx, `
-		INSERT INTO session_metrics (
-			session_id, context_used, context_max,
-			tokens_input, tokens_output, tokens_cache_read, tokens_cache_write,
-			tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt, tokens_prompt_per_call,
-			tokens_request_count, tokens_at,
-			nature, metric_state, metric_reason, measured_at, measured_for
-		)
-		SELECT * FROM unnest(
-			$1::bigint[], $2::bigint[], $3::bigint[],
-			$4::bigint[], $5::bigint[], $6::bigint[], $7::bigint[],
-			$8::bigint[], $9::bigint[], $10::bigint[], $11::bigint[],
-			$12::bigint[], $13::timestamptz[],
-			$14::text[], $15::text[], $16::text[], $17::timestamptz[], $18::timestamptz[]
-		)
-		ON CONFLICT (session_id) DO UPDATE
-		SET context_used = COALESCE(EXCLUDED.context_used, session_metrics.context_used),
-		    context_max = COALESCE(EXCLUDED.context_max, session_metrics.context_max),
-		    tokens_input = COALESCE(EXCLUDED.tokens_input, session_metrics.tokens_input),
-		    tokens_output = COALESCE(EXCLUDED.tokens_output, session_metrics.tokens_output),
-		    tokens_cache_read = COALESCE(EXCLUDED.tokens_cache_read, session_metrics.tokens_cache_read),
-		    tokens_cache_write = COALESCE(EXCLUDED.tokens_cache_write, session_metrics.tokens_cache_write),
-		    tokens_cache_write_5m = COALESCE(EXCLUDED.tokens_cache_write_5m, session_metrics.tokens_cache_write_5m),
-		    tokens_cache_write_1h = COALESCE(EXCLUDED.tokens_cache_write_1h, session_metrics.tokens_cache_write_1h),
-		    tokens_prompt = COALESCE(EXCLUDED.tokens_prompt, session_metrics.tokens_prompt),
-		    tokens_prompt_per_call = COALESCE(EXCLUDED.tokens_prompt_per_call, session_metrics.tokens_prompt_per_call),
-		    tokens_request_count = COALESCE(EXCLUDED.tokens_request_count, session_metrics.tokens_request_count),
-		    tokens_at = COALESCE(EXCLUDED.tokens_at, session_metrics.tokens_at),
-		    nature = COALESCE(EXCLUDED.nature, session_metrics.nature),
-		    metric_state = COALESCE(EXCLUDED.metric_state, session_metrics.metric_state),
-		    metric_reason = EXCLUDED.metric_reason,
-		    measured_at = COALESCE(EXCLUDED.measured_at, session_metrics.measured_at),
-		    measured_for = COALESCE(EXCLUDED.measured_for, session_metrics.measured_for)
-	`, ids, ctxUsed, ctxMax, tIn, tOut, tCR, tCW, tCW5m, tCW1h, tPromptTok, tPrompt, tReq, tAt, nature, mState, mReason, measuredAt, measuredFor); err != nil {
+	if _, err := q.Exec(ctx, buildSessionMetricsInsert()+buildSessionMetricsOnConflict(), ids, ctxUsed, ctxMax, ctxSrc, ctxRel, ctxNote, tIn, tOut, tCR, tCW, tCW5m, tCW1h, tPromptTok, tPrompt, tReq, tAt, nature, mState, mReason, measuredAt, measuredFor); err != nil {
 		return fmt.Errorf("batch upsert session metrics (%d sessions): %w", n, err)
 	}
 	if len(metaIDs) == 0 {

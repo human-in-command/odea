@@ -118,35 +118,9 @@ func (r *OrchestrationRepo) ListMachineFolders(ctx context.Context, machineID in
 
 func (r *OrchestrationRepo) UpsertSessionMetrics(ctx context.Context, rec domain.SessionMetricRecord) error {
 	q := QuerierFromContext(ctx, r.pool)
-	_, err := q.Exec(ctx, `
-		INSERT INTO session_metrics (
-			session_id, context_used, context_max,
-			tokens_input, tokens_output, tokens_cache_read, tokens_cache_write,
-			tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt, tokens_prompt_per_call,
-			tokens_request_count, tokens_at,
-			nature, metric_state, metric_reason, measured_at, measured_for
-		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
-		ON CONFLICT (session_id) DO UPDATE
-		SET context_used = COALESCE(EXCLUDED.context_used, session_metrics.context_used),
-		    context_max = COALESCE(EXCLUDED.context_max, session_metrics.context_max),
-		    tokens_input = COALESCE(EXCLUDED.tokens_input, session_metrics.tokens_input),
-		    tokens_output = COALESCE(EXCLUDED.tokens_output, session_metrics.tokens_output),
-		    tokens_cache_read = COALESCE(EXCLUDED.tokens_cache_read, session_metrics.tokens_cache_read),
-		    tokens_cache_write = COALESCE(EXCLUDED.tokens_cache_write, session_metrics.tokens_cache_write),
-		    tokens_cache_write_5m = COALESCE(EXCLUDED.tokens_cache_write_5m, session_metrics.tokens_cache_write_5m),
-		    tokens_cache_write_1h = COALESCE(EXCLUDED.tokens_cache_write_1h, session_metrics.tokens_cache_write_1h),
-		    tokens_prompt = COALESCE(EXCLUDED.tokens_prompt, session_metrics.tokens_prompt),
-		    tokens_prompt_per_call = COALESCE(EXCLUDED.tokens_prompt_per_call, session_metrics.tokens_prompt_per_call),
-		    tokens_request_count = COALESCE(EXCLUDED.tokens_request_count, session_metrics.tokens_request_count),
-		    tokens_at = COALESCE(EXCLUDED.tokens_at, session_metrics.tokens_at),
-		    nature = COALESCE(EXCLUDED.nature, session_metrics.nature),
-		    metric_state = COALESCE(EXCLUDED.metric_state, session_metrics.metric_state),
-		    metric_reason = EXCLUDED.metric_reason,
-		    measured_at = COALESCE(EXCLUDED.measured_at, session_metrics.measured_at),
-		    measured_for = COALESCE(EXCLUDED.measured_for, session_metrics.measured_for)
-	`,
+	_, err := q.Exec(ctx, buildSessionMetricsInsertValues()+buildSessionMetricsOnConflict(),
 		rec.SessionID, rec.ContextUsed, rec.ContextMax,
+		textPtr(derefPtrStr(rec.ContextMaxSource)), textPtr(derefPtrStr(rec.ContextMaxReliability)), textPtr(derefPtrStr(rec.ContextMaxNote)),
 		rec.TokensInput, rec.TokensOutput, rec.TokensCacheRead, rec.TokensCacheWrite,
 		rec.TokensCacheWrite5m, rec.TokensCacheWrite1h, rec.TokensPrompt, rec.TokensPromptPerCall,
 		rec.TokensRequestCount, rec.TokensAt,
