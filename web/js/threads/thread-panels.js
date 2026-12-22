@@ -315,6 +315,7 @@ const THREAD_WINDOW = 'popup=yes,width=460,height=800';
 /**
  * "Open in its own window": the same thread page in a small window of its own, or in a tab if
  * the browser blocks the window. Not offered inside such a window, nor on a phone.
+ * @param {{ id: number }} t the thread
  */
 export function windowPanel(t) {
   if (onPhone() || isWindowFrame(location.search)) return null;
