@@ -10,9 +10,10 @@ How the `web/` interface is built and the checks that keep it lean. Colors and s
   first render to set theme attributes. It is the only `web/js/**/*.js` loaded by `index.html`
   besides the module entry point; every other file must be imported by another module.
 - **Service Worker** (`web/pwa/sw.js`): caches the static shell (page, `odea.css`, `css/*.css`,
-  `js/**/*.js`) via a closed `MODULES` array of relative POSIX paths under `web/js/`.
+  `js/**/*.js`) via a closed `MODULES` array: one relative POSIX path per line under `web/js/`,
+  sorted (guardrail 1 checks the order, so two additions rarely touch the same line).
   **Parity rule**: `MODULES` === exact set of `web/js/**/*.js` (0 missing, 0 ghost, 0 dups).
-  Adding a module means adding it in both places.
+  Adding a module means one line in `sw.js`; the typecheck configurations need no change.
 - **CSS links**: `web/index.html` lists every `<link href="/static/css/...">` after `odea.css`;
   the set must match `web/css/*.css` exactly (0 orphan sheet, 0 broken link, 0 dups).
 - **Imports**: only relative specifiers (`./`, `../`, `/static/`); no bare npm specifier; every
@@ -40,8 +41,8 @@ All of the above is guarded by `tests/front/architecture.test.mjs` (zero depende
 
 ## JSDoc Typecheck
 
-- `*-pure.js`: `tests/front/tsconfig.check.json`, ES2022 lib only (no DOM), zero errors, `// @ts-check` on line 1.
-- Display modules (every other `web/js/**/*.js`): `tests/front/tsconfig.screens.json`, DOM lib. Errors are being
+- `*-pure.js`: `tests/front/tsconfig.check.json` selects them by the pattern `web/js/**/*-pure.js`; ES2022 lib only (no DOM), zero errors, `// @ts-check` on line 1.
+- Display modules (every other `web/js/**/*.js`): `tests/front/tsconfig.screens.json` selects `web/js/**/*.js` minus the pure ones (`exclude`); DOM lib. Errors are being
   driven to zero: `python3 tools/screens_typecheck.py check` compares each file with its ceiling in
   its own line 1 (`// typecheck-ceiling: N`, absent = 0). A file over its ceiling fails; a file under it
   fails too until its ceiling is lowered in the same change. Never raise a ceiling, never use `@ts-nocheck`.
@@ -90,7 +91,7 @@ All of the above is guarded by `tests/front/architecture.test.mjs` (zero depende
 
 ## Checklist Before PR
 
-- [ ] `MODULES` in `sw.js` matches `web/js/**/*.js` exactly; every module referenced
+- [ ] `MODULES` in `sw.js` matches `web/js/**/*.js` exactly, one path per line, sorted; every module referenced
 - [ ] `<link>` list in `index.html` matches `web/css/*.css` exactly
 - [ ] All imports relative and resolvable; no bare specifier; no dead module
 - [ ] `*-pure.js` imports only `*-pure.js` or the 3 allow-listed modules; zero browser globals after strip

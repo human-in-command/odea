@@ -16,8 +16,7 @@ import (
 )
 
 const (
-	orgDefaultTeamName = "Général"
-	orgInvitationTTL   = 72 * time.Hour
+	orgInvitationTTL = 72 * time.Hour
 )
 
 // UICreateOrganizationResult holds the created organization and default team IDs.
@@ -87,7 +86,7 @@ func (s *Service) CreateOrganization(ctx context.Context, actorUserID int64, raw
 	res, err := s.stores.OrgAdmin.CreateOrganizationTx(ctx, uiports.CreateOrganizationTxParams{
 		ActorUserID:     actorUserID,
 		Name:            name,
-		DefaultTeamName: orgDefaultTeamName,
+		DefaultTeamName: domain.DefaultTeamName,
 		Now:             now,
 	})
 	if err != nil {

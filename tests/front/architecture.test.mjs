@@ -342,6 +342,10 @@ test('guardrail 1: sw.js MODULES is exactly web/js/**/*.js (no missing, ghost or
   const modules = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
   const dups = modules.filter((x, idx) => modules.indexOf(x) !== idx);
   assert.deepEqual(dups, [], formatArchFailure(`web/pwa/sw.js (${dups.join(', ')})`, 'sw.js MODULES must have no duplicate entries', 'remove duplicate entries from MODULES in web/pwa/sw.js', 'AGENT_GUIDES/screens.md'));
+  const entryLines = m[1].split('\n').filter((line) => line.trim() !== '');
+  const oneLineEach = entryLines.every((line) => (line.match(/'/g) ?? []).length === 2);
+  assert.ok(oneLineEach, formatArchFailure('web/pwa/sw.js', 'sw.js MODULES must hold one path per line', 'put each path of MODULES on its own line in web/pwa/sw.js', 'AGENT_GUIDES/screens.md'));
+  assert.deepEqual(modules, [...modules].sort(), formatArchFailure('web/pwa/sw.js', 'sw.js MODULES must stay sorted, so that two additions rarely touch the same line', 'sort MODULES in web/pwa/sw.js', 'AGENT_GUIDES/screens.md'));
   const modSet = new Set(modules);
   const diskSet = new Set(JS_FILES);
   const missing = JS_FILES.filter((f) => !modSet.has(f));
@@ -619,30 +623,19 @@ test('guardrail 7: :free/-free suffix parsing never exceeds the frozen counts', 
 
 test('guardrail 8: every web/js/**/*-pure.js module is typechecked under tsconfig.check.json', () => {
   const tsconfig = JSON.parse(readText(path.join(TEST_DIR, 'tsconfig.check.json')));
-  const listed = new Set(tsconfig.files);
-  const pureFiles = JS_FILES.filter((f) => f.endsWith('-pure.js'));
-  const missing = pureFiles.filter((f) => !listed.has(`../../web/js/${f}`));
   assert.deepEqual(
-    missing,
-    [],
-    `pure modules absent from tsconfig.check.json: ${missing.join(', ')} — add them (sorted) to keep the 100% typecheck ratchet`,
+    tsconfig.include,
+    ['../../web/js/**/*-pure.js'],
+    'tsconfig.check.json must check every pure module through the pattern ../../web/js/**/*-pure.js',
   );
+  assert.deepEqual(tsconfig.files, ['./types/api.d.ts'], 'tsconfig.check.json files must hold only ./types/api.d.ts');
+  const pureFiles = JS_FILES.filter((f) => f.endsWith('-pure.js'));
   const unchecked = pureFiles.filter((f) => !readText(path.join(JS_DIR, f)).match(/^\/\/ @ts-check/m));
   assert.deepEqual(
     unchecked,
     [],
     `pure modules without // @ts-check on line 1: ${unchecked.join(', ')}`,
   );
-  const jsEntries = tsconfig.files.filter((f) => f.endsWith('.js'));
-  const sortedCopy = [...jsEntries].sort();
-  assert.deepEqual(
-    jsEntries,
-    sortedCopy,
-    'the ../../web/js/**/*.js entries of tsconfig.check.json must stay sorted',
-  );
-  assert.equal(tsconfig.files[tsconfig.files.length - 1], './types/api.d.ts', './types/api.d.ts must stay last');
-  const dead = tsconfig.files.filter((f) => f.endsWith('.js') && !existsSync(path.resolve(TEST_DIR, f)));
-  assert.deepEqual(dead, [], `dead tsconfig.check.json entries: ${dead.join(', ')}`);
 });
 
 test('guardrail 9: no import cycle between *-pure.js modules', () => {
@@ -1277,7 +1270,7 @@ const FROZEN_TEST_FS_ACCESS = {
   'tests/front/core/null-text.test.mjs': 5,
   'tests/front/core/tool-catalog-propagation.test.mjs': 11,
   'tests/front/decks/decks-screen-source.mjs': 3,
-  'tests/front/front-typecheck-config.test.mjs': 13,
+  'tests/front/front-typecheck-config.test.mjs': 10,
   'tests/front/helper-imports.test.mjs': 6,
   'tests/front/i18n/language-and-catalogs.test.mjs': 12,
   'tests/front/network/network-g5-golden.test.mjs': 5,

@@ -42,14 +42,15 @@ export function ribbonDisplayName(c, all = []) {
 
 /**
  * Reads the persisted collapsed state of the header quota ribbon from storage.
- * Returns false on missing or unreadable storage.
+ * The ribbon starts folded: only a saved '0' (unfolded) gives false. Nothing saved, or
+ * unreadable or missing storage, gives true.
  */
 export function readPlansFolded(storage) {
-  if (!storage || typeof storage.getItem !== 'function') return false;
+  if (!storage || typeof storage.getItem !== 'function') return true;
   try {
-    return storage.getItem(PLANS_FOLDED_KEY) === '1';
+    return storage.getItem(PLANS_FOLDED_KEY) !== '0';
   } catch (e) {
-    return false;
+    return true;
   }
 }
 

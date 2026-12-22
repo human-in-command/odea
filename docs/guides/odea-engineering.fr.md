@@ -94,7 +94,7 @@ Pour garder une vélocité élevée sans dette de tests fragiles :
     `sleep` réel ni processus externe.
 - **Gardes structurelles automatiques** : `go vet ./...` multi-OS (`linux`,
   `darwin`, `windows`), vérification mathématique du contraste WCAG `>= 4,5:1`
-  clair/sombre sur tous les jetons CSS (`tests/front/theme.test.mjs`) et
+  clair/sombre sur tous les jetons CSS (`tests/front/shell/theme.test.mjs`) et
   contrôle d'hygiène du dépôt (`tools/leak_gate.py check`).
 
 ---

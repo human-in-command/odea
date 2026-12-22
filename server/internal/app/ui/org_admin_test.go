@@ -102,7 +102,7 @@ func TestCreateAndRenameOrganization(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateOrganization error: %v", err)
 	}
-	if res.ID != 10 || res.DefaultTeamID != 20 || res.Name != "Acme" || repo.lastCreateOrg.DefaultTeamName != "Général" {
+	if res.ID != 10 || res.DefaultTeamID != 20 || res.Name != "Acme" || repo.lastCreateOrg.DefaultTeamName != "General" {
 		t.Fatalf("unexpected CreateOrganization result: %+v (tx=%+v)", res, repo.lastCreateOrg)
 	}
 

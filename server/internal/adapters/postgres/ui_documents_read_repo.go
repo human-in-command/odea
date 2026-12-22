@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"odea/server/internal/domain"
 	contentports "odea/server/internal/ports/content"
 )
 
@@ -41,7 +42,26 @@ func (r *ContentRepo) ListHumanSelfAgentIDs(ctx context.Context, userID int64) (
 	return out, rows.Err()
 }
 
-func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64) ([]contentports.DeckInboxQueryRow, error) {
+// deckInboxScopeWhereParts returns the filters a scope adds to the deck inbox
+// query. Each one only skips rows the For you judge always drops, so the
+// judge's result does not change; filed decks are not filtered out, since
+// they can come back after a change.
+func deckInboxScopeWhereParts(scope domain.DeckInboxScope) ([]string, error) {
+	switch scope {
+	case domain.DeckInboxScopeAll:
+		return nil, nil
+	case domain.DeckInboxScopeForYou:
+		return []string{
+			"d.archived_at IS NULL",
+			// the audience is normalized to human unless it is agents: same rule as the judge
+			"d.audience <> 'agents'",
+			"COALESCE(NULLIF(d.state, ''), 'published') <> 'reviewed'",
+		}, nil
+	}
+	return nil, fmt.Errorf("unknown deck inbox scope %q", scope)
+}
+
+func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64, scope domain.DeckInboxScope) ([]contentports.DeckInboxQueryRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	args := []any{userID}
 	whereParts := []string{
@@ -50,6 +70,11 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 		"NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft' AND COALESCE(d.round, 1) <= 1)",
 		visibleDeckThreadSQL,
 	}
+	scopeParts, err := deckInboxScopeWhereParts(scope)
+	if err != nil {
+		return nil, fmt.Errorf("query deck inbox rows: %w", err)
+	}
+	whereParts = append(whereParts, scopeParts...)
 	selectPrefix := "SELECT DISTINCT ON (d.id)"
 	orderSuffix := "ORDER BY d.id, " + deckInboxCandidateOrderSQL("$1")
 	if threadID != nil {
