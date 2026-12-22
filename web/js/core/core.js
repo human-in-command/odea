@@ -38,6 +38,8 @@ export {
  * The short label of a model: its declared `libelle` (catalogue entry), otherwise "Sonnet
  * 5.5" for a Claude identifier, otherwise the last segment. The rule is that of the pill
  * (`model-pure.js::briefLabel`): a model is written the same everywhere.
+ * @param {Parameters<typeof briefLabel>[0]} m
+ * @returns {string}
  */
 export function modelLabel(m) { return briefLabel(m); }
 
@@ -47,6 +49,10 @@ export function modelLabel(m) { return briefLabel(m); }
  * ("Avancé" / "Advanced") with the raw model + reasoning effort on hover; otherwise falls
  * back to "Sonnet 5.5 · medium" (or the model alone if effort is unknown). Returns null when
  * neither model nor level is known.
+ * @param {Parameters<typeof modelPill>[0]} model
+ * @param {Parameters<typeof modelPill>[1]} effort
+ * @param {Parameters<typeof modelPill>[2]} [level]
+ * @returns {HTMLElement | null}
  */
 export function modelBadge(model, effort, level = null) {
   const p = modelPill(model, effort, level);
@@ -66,6 +72,10 @@ export function modelBadge(model, effort, level = null) {
 // -- API & navigation ---------------------------------------------------------------------
 
 class ApiError extends Error {
+  /**
+   * @param {number} status
+   * @param {any} body The error body of the server (`why`, `what_to_do`, `error`), or null.
+   */
   constructor(status, body) {
     super((body && body.why) || tp('core.error_status', { status }));
     this.status = status;
@@ -76,6 +86,8 @@ class ApiError extends Error {
 /**
  * Go to a screen: a real path (`/threads/118`), put in history; app.js listens to
  * "odea:navigation" (and popstate for Back) and renders the screen.
+ * @param {string} filePath
+ * @param {boolean} [replaceBlock]
  */
 export function navigate(filePath, replaceBlock) {
   const currentPath = location.pathname + location.search + location.hash;
@@ -95,24 +107,31 @@ export function navigate(filePath, replaceBlock) {
  * banner (probe, below) stays here.
  */
 export const call = createReader({
-  fetch: (filePath, query) => fetch(filePath, query),
-  indisponible: unavailable, echecGeste: actionFailure, attendreReprise: awaitResume, ApiError,
-  noterDate: recordServerClock,
-  noterAppel: recordCallFront,
+  // The pure layer cannot name DOM types: its init has the same fields as a `RequestInit`.
+  fetch: (filePath, query) => fetch(filePath, /** @type {RequestInit} */ (query)),
+  unavailable, actionFailure, awaitResume, ApiError,
+  recordDate: recordServerClock,
+  recordCall: recordCallFront,
 });
 
 // -- reconnection -------------------------------------------------------------------------
 
+/** @type {Promise<void> | null} */
 let resumption = null;
 
 /** Odea is unavailable and the interface is waiting for it to return. */
 export function inResumption() { return resumption !== null; }
 
+/**
+ * @param {number} status
+ * @returns {Promise<void>}
+ */
 function awaitResume(status) {
   if (!resumption) resumption = probe(status);
   return resumption;
 }
 
+/** @param {number} status */
 async function probe(status) {
   const banner = h('div', { id: 'bandeau-reprise', class: 'resume-banner', role: 'status',
     text: bannerText(status) });
@@ -120,6 +139,7 @@ async function probe(status) {
   for (let n = 0; ; n++) {
     await new Promise((r) => setTimeout(r, probeDelay(n)));
     let s = 0;
+    /** @type {any} */ // the health answer: only `unavailable()` reads it
     let d = null;
     try {
       const r = await fetch('/api/v3/health', { cache: 'no-store' });
@@ -148,22 +168,55 @@ function localRefusal() {
 }
 
 /**
+ * The generated route key of a call: `'GET /api/v3/ui/people'` for the method and the path
+ * (its query string left out). A path built at run time is only a `string`: no key.
+ * @template {string} M
+ * @template {string} P
+ * @typedef {P extends `${infer Base}?${string}` ? `${M} ${Base}` : `${M} ${P}`} RouteKey
+ */
+
+/**
+ * The routes whose answer `api()` types from `api.generated.d.ts` today: the calls of the core
+ * and of the app shell. A folder adds the keys of its own routes here when it types its calls
+ * (until then the answer stays `any`, so no other folder sees its errors move).
+ * @typedef {'GET /api/v3/ui/version' | 'GET /api/v3/admin/enrollments' | 'GET /api/v3/machines'
+ *   | 'GET /api/v3/ui/catalog'} TypedRoute
+ */
+
+/**
+ * The answer of `api(method, path)`: the generated type of the route when the path is a
+ * literal of `TypedRoute`; otherwise `any`, on purpose: a built path (an id in it) has no key,
+ * and the callers of the other folders are typed with their own folder.
+ * @template {string} M
+ * @template {string} P
+ * @typedef {RouteKey<M, P> extends TypedRoute
+ *   ? import('../../../tests/front/types/api.generated.js').Routes[RouteKey<M, P>] : any} ApiReply
+ */
+
+/**
  * Authenticated call: a 401 brings back to the code screen. A successful call that changes a
- * state signals the change. `opts`: the options of `call` (`{delaiMs}`, the timeout of a
- * poll).
+ * state signals the change. `opts`: the options of `call` (`{delayMs}`, the timeout of a
+ * poll). The answer has the generated type of the route (`ApiReply`).
+ * @template {string} M
+ * @template {string} P
+ * @param {M} method
+ * @param {P} path
+ * @param {any} [body] the JSON body of the route (any shape; typed with the routes' request types later)
+ * @param {import('./core-pure.js').ReadOptions} [opts]
+ * @returns {Promise<ApiReply<M, P>>}
  */
 export async function api(method, path, body, opts) {
   if (cutSession) throw localRefusal();
   // The Work / Personal filter travels with every read: the server filters its lists.
-  if (method === 'GET') path = withContextParam(path, loadFilter(globalThis.localStorage));
+  const sent = method === 'GET' ? withContextParam(path, loadFilter(globalThis.localStorage)) : path;
   let r;
   try {
-    r = await call(method, path, body, opts);
+    r = await call(method, sent, body, opts);
   } catch (e) {
     if (e.status === 401) cutoff();
     throw e;
   }
-  signal(actionScope(method, path, body));
+  signal(actionScope(method, sent, body));
   return r;
 }
 
@@ -171,9 +224,13 @@ export async function api(method, path, body, opts) {
  * A raw-body file (an attachment, one file per request, without multipart). Like api(): a
  * 401 brings back to the code screen, a success signals the action. Returns the response
  * JSON.
+ * @param {string} path
+ * @param {File} file
+ * @returns {Promise<any>} the JSON the server answers (its shape depends on the route)
  */
 export async function sendFile(path, file) {
   if (cutSession) throw localRefusal();
+  /** @type {Response} */
   let res;
   try {
     res = await fetch(path, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -197,8 +254,13 @@ export async function sendFile(path, file) {
  * The bytes of an authenticated resource (an attachment), as a Blob: an `<img>` tag does not
  * send the interface header.
  */
+/**
+ * @param {string} path
+ * @returns {Promise<Blob>}
+ */
 export async function readFile(path) {
   if (cutSession) throw localRefusal();
+  /** @type {Response} */
   let res;
   try {
     res = await fetch(path, { credentials: 'same-origin', cache: 'no-store',
@@ -208,6 +270,7 @@ export async function readFile(path) {
       what_to_do: tp('core.retry_shortly') });
   }
   if (!res.ok) {
+    /** @type {unknown} */
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
     if (res.status === 401) cutoff();
@@ -219,12 +282,15 @@ export async function readFile(path) {
 // -- after an action ----------------------------------------------------------------------
 
 const SIGNAL_MS = 80;
+/** @type {import('./change-pure.js').ChangeScope | null} */
 let waitingInScope = null;
-let signalTimer = null;
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let signalTimer;
 
 /**
  * Signals a change of scope `p` (null: nothing). For an action that does not go through the
  * API (following a thread, stored in this browser).
+ * @param {import('./change-pure.js').PartialScope | null | undefined} p
  */
 export function signal(p) {
   if (!p) return;
@@ -241,26 +307,37 @@ export function signal(p) {
  * Wires the view `key` ('liste', 'fil', 'pourtoi', 'sessions', 'reseau', 'document') to the
  * signal: `reread(scope)` when an action touches it, according to the screen of the moment.
  * To be called at module load of the view.
+ * @param {string} key
+ * @param {(scope: import('./change-pure.js').ChangeScope) => unknown} reread
  */
 export function afterAction(key, reread) {
   window.addEventListener('odea:change', (ev) => {
     if (appEl.hidden) return;
-    const ctx = { vue: current, filOuvert: threadId, docFil: docRef ? docRef.fil : null };
+    // state.js keeps these three untyped for now (shell folder)
+    const ref = /** @type {{ fil?: number | null } | null} */ (docRef);
+    const ctx = { vue: /** @type {string | null} */ (current),
+      filOuvert: /** @type {number | null} */ (threadId), docFil: ref ? ref.fil ?? null : null };
     if (affectedViews(/** @type {CustomEvent} */ (ev).detail, ctx).has(key)) reread(/** @type {CustomEvent} */ (ev).detail);
   });
 }
 
 /**
  * All pages of a paginated list (10 at most: lists are short). `opts`: the options of `api`
- * (`{delaiMs}`, the timeout of a poll). `total` is the first page's; null when the server
+ * (`{delayMs}`, the timeout of a poll). `total` is the first page's; null when the server
  * gave none.
+ * @param {string} path
+ * @param {import('./core-pure.js').ReadOptions} [opts]
  */
 export async function all(path, opts) {
+  /** @type {any[]} */ // the items of any list route: typed by the caller's folder
   const items = [];
+  /** @type {string | null} */
   let cursor = null;
+  /** @type {number | null} */
   let total = null;
   for (let i = 0; i < 10; i++) {
     const separator = path.includes('?') ? '&' : '?';
+    /** @type {any} */ // a page of any list route: its folder types it
     const page = await api('GET', path + separator + 'limit=200' +
                            (cursor ? '&after=' + encodeURIComponent(cursor) : ''), undefined, opts);
     if (i === 0 && typeof page.total === 'number') total = page.total;
@@ -271,6 +348,10 @@ export async function all(path, opts) {
   return { items, page: null, total, complete: false };
 }
 
+/**
+ * @param {Parameters<typeof formatApiError>[0]} e
+ * @returns {HTMLElement}
+ */
 export function errorBox(e) {
   const { why, whatToDo } = formatApiError(e);
   const box = h('div', { class: 'error-line', role: 'alert', text: why });

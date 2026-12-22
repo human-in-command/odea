@@ -500,7 +500,7 @@ function sheetSession(s, ctx) {
     kv(tp('net.kv_address'), formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)),
     kv(tp('net.kv_state'), h('div', null, statePill(state),
       sessionAnswerLine(s.answer) ? h('div', { class: 'vu ss-blocked', text: sessionAnswerLine(s.answer) }) : null)),
-    blockedText(s) ? kv(tp('net.kv_delivery'), blockedText(s).replace(/^(livraison |delivery )/i, ''), 'bloque') : null,
+    blockedText(s) ? kv(tp('net.kv_delivery'), String(blockedText(s)).replace(/^(livraison |delivery )/i, ''), 'bloque') : null,
     kv(tp('net.kv_host'), formatAgentAddress(s, { includeModel: false, includeId: false }) || [s.machine || '—', toolName(s.agent_type)].filter(Boolean).join(' · ')),
     (s.liaisons || []).length ? kv(tp('net.kv_liaison'), s.liaisons.map((t) => teamLabel({ team: t })).join(', ')) : null,
     (s.model || s.level || (ui && ui.level))

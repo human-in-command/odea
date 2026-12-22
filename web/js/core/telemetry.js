@@ -45,10 +45,10 @@ export function recordCallFront(info) {
     method: info.method,
     path: info.path,
     status: info.status,
-    dureeMs: info.dureeMs,
+    dureeMs: info.durationMs,
     cache304: !!info.cache304,
-    delaiPoll: !!info.delaiPoll,
-    serverTiming: readServerTiming(info.serverTimingBrut),
+    delaiPoll: !!info.pollTimeout,
+    serverTiming: readServerTiming(info.rawServerTiming),
     vue: currentScreen(),
   });
 }

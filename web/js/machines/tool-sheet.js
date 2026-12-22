@@ -19,7 +19,7 @@ import { filterItems, unreadAt } from './machines-view-pure.js';
 import { deprecatedMark } from './machines-pure.js';
 import { mcpForTool } from './machines-mcp-pure.js';
 import { mcpLine } from './machines-mcp.js';
-import { OUTILS, providerName } from '../core/outils.js';
+import { TOOLS, providerName } from '../core/tools.js';
 import { bySubject, compareRows, knowHow, shortVersion, TOOLS_PATH, toolPath, verdict } from './tool-sheet-pure.js';
 import { availableSubjects, DEFAULT_CAP_FILTERS, filterCapabilityRows, machinesForCapFilter,
   reconcileCapFilters, toolLackCounts, toolsForCapFilter } from './tool-capabilities-pure.js';
@@ -146,7 +146,7 @@ function placeRow(c, row, tool, msg, toolSwitch, accountsById) {
       : cell.state === 'new' ? tp('machines.inv_to_confirm')
         : cell.version ? shortVersion(cell.version) : tp('machines.used');
   const provider = cell && cell.account != null && accountsById ? (accountsById.get(cell.account) || {}).provider : null;
-  const pair = nonNativeProvider(tool, provider, (t) => (OUTILS[t] || {}).fournisseur || null);
+  const pair = nonNativeProvider(tool, provider, (t) => (TOOLS[t] || {}).provider || null);
   const meta = [said, pair ? providerName(pair) : null, c.owner ? tp('machines.owned_by', { owner: c.owner }) : null]
     .filter(Boolean).join(' · ');
   return h('div', { class: `ts-place${there ? '' : ' none'}` },

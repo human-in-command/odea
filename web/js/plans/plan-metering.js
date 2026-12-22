@@ -8,7 +8,7 @@
  * Native ES module, no build tool.
  */
 
-import { OUTILS as SHEETS } from '../core/outils.js';
+import { TOOLS as SHEETS } from '../core/tools.js';
 import {
   mainScope,
   normalizeScope,
@@ -199,7 +199,7 @@ export function tokensByProvider(hist, n = SLICES_WEEK) {
   const stepMs = (hist.step_min || 60) * 60 * 1000;
   if (t0 == null) return out;
   for (const s of hist.sessions) {
-    const f = Object.hasOwn(SHEETS, s.tool) ? SHEETS[s.tool].fournisseur : undefined;
+    const f = Object.hasOwn(SHEETS, s.tool) ? SHEETS[s.tool].provider : undefined;
     if (!f) continue;
     const seriesEntry = out.get(f) || new Array(n).fill(0);
     for (const t of s.slices || []) {

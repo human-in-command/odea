@@ -104,7 +104,7 @@ let lastCommands = null;
  * telemetry), draws the four sections. The page is drawn once (title, switch,
  * filters); the 20 s tick then refreshes the data zones alone, so a query in
  * progress keeps both its value and its focus. `opts`: the options of `api`
- * (`{delaiMs}`, the timeout of a poll), carried by the tick only.
+ * (`{delayMs}`, the timeout of a poll), carried by the tick only.
  */
 export async function loadAdminConsole(opts) {
   const el = $('#view-admin');

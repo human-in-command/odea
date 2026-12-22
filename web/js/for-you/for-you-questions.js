@@ -78,7 +78,7 @@ function veilResolved(qEl) {
  * Sends the answer of ONE question (one button per question). Returns 'ok', 'vide' (nothing
  * checked or written) or 'echec' (the error is shown in the question).
  */
-async function ptSend(qEl, fixed = null) {
+async function ptSend(qEl, fixed = /** @type {string | null} */ (null)) {
   const rid = Number(qEl.dataset.rid);
   if (ptState.done.has(rid) || ptState.inFlight.has(rid)) return 'vide';
   // `fixe` = the text of a follow-up button, without the checked boxes.

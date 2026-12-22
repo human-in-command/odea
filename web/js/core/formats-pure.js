@@ -97,7 +97,7 @@ export function parisDayKey(d) {
  */
 /** @param {Date} d @returns {ParisParts} */
 export function parisParts(d) {
-  /** @type {ParisParts} */
+  /** @type {Record<string, string>} every part type of `formatToParts`, the date and time ones are read */
   const parts = {};
   for (const p of FMT_PARTS.formatToParts(d)) parts[p.type] = p.value;
   return parts;

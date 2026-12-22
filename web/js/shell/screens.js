@@ -18,7 +18,7 @@ import { loadMachineScreen } from '../machines/machines.js';
 import { loadSubscriptions } from '../subscriptions/subscriptions.js';
 import { measureRenderedView } from '../core/telemetry.js';
 
-const POLL_DELAY = { delaiMs: POLL_DELAY_MS };
+const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
 let sceneMod = null;
 let netPureMod = null;

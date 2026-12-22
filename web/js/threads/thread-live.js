@@ -34,7 +34,7 @@ import { decisionsBlock, goalCard, guestsBadge, threadFacts, updateWakeups,
   wakeupBannerOf, wakeupPillOf } from './thread-rail.js';
 
 const threadGuard = createGuard();
-const POLL_DELAY = { delaiMs: POLL_DELAY_MS };
+const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
 /**
  * Builds the live question-bubble and 5 s heartbeat controllers bound to `thread.js`.

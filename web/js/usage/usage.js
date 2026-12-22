@@ -84,7 +84,7 @@ async function fetchUsageTop(opts) {
   const ac = new AbortController();
   topAbort = ac;
   const seq = ++reqSeq;
-  const base = opts && typeof opts === 'object' ? /** @type {{ delaiMs?: number }} */ (opts) : {};
+  const base = opts && typeof opts === 'object' ? /** @type {{ delayMs?: number }} */ (opts) : {};
   try {
     const u = /** @type {Reply<'GET /api/v3/ui/usage'>} */ (
       await api('GET', '/api/v3/ui/usage?window=24h', undefined, { ...base, signal: ac.signal })

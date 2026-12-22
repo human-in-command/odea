@@ -10,7 +10,7 @@
 
 import { $, $$, api, call, h, inResumption, navigate, reopenApi } from './core/core.js';
 import { loadCatalog } from './core/catalog.js';
-import { appEl, busy, current, docRef, isPlatformAdmin, POLL_MS, setBadge,
+import { appEl, busy, current, isPlatformAdmin, POLL_MS, setBadge,
   setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.js';
 import { registerPoll, unregisterPoll } from './core/poll.js';
 import { viewNeedsFastBeat } from './core/poll-pure.js';
@@ -45,18 +45,30 @@ import './composer/composer.js';
 import './participants/participants.js';
 import './messages/messages.js';
 
+/**
+ * The signed-in user as `app.js` reads it (`GET /api/v3/ui/session`, `user`).
+ * @typedef {{ platform_admin?: boolean, login?: string }} AppUser
+ */
+
+// state.js keeps these two untyped until the shell folder is typed: read them through here.
+/** @returns {string | null} the displayed view */
+const currentView = () => /** @type {string | null} */ (current);
+/** @returns {number | null} the open thread */
+const openThreadId = () => /** @type {number | null} */ (threadId);
+
 // -- auth & header chrome bootstrap -------------------------------------------------------
 
-let chromeApi = null;
+/** @type {ReturnType<typeof initChrome>} */
+let chromeApi;
 const auth = initAuth({
-  showApp: (user, ready) => showApp(user, ready),
+  showApp: (/** @type {AppUser | null} */ user, /** @type {unknown} */ ready) => showApp(user, ready),
   stopPolling: () => stopPolling(),
   stopSse,
   closeMenu: () => { if (chromeApi) chromeApi.closeMenu(); },
 });
 chromeApi = initChrome({
   lock: auth.lock,
-  onGuestArrival: (code, connected) => arrival(code, connected),
+  onGuestArrival: (/** @type {string} */ code, /** @type {AppUser | null} */ connected) => arrival(code, connected),
 });
 
 // -- navigation & routing -----------------------------------------------------------------
@@ -86,7 +98,9 @@ document.addEventListener('click', (ev) => {
   navigate(filePath);
 });
 
+/** @type {string | null} */
 let lastScreen = null;
+/** @param {ReturnType<typeof parseGoPath>} ref */
 async function followRef(ref) {
   const lost = () => {
     navigate(lastScreen || '/', true);
@@ -102,6 +116,7 @@ async function followRef(ref) {
   } catch (e) { lost(); }
 }
 
+/** @param {unknown} [ready] */
 function route(ready) {
   const renamed = canonicalPath(location.pathname);
   if (renamed !== null) history.replaceState(null, '', renamed + location.search + location.hash);
@@ -110,15 +125,16 @@ function route(ready) {
   if (head === 'go') { followRef(parseGoPath(location.pathname)); return; }
   if (head === 'document') {
     const validDoc = /^\d+$/.test(shares[1] || '') && /^\d+$/.test(shares[2] || '');
-    setDocRef(validDoc ? { fil: Number(shares[1]), doc: Number(shares[2]) } : null);
-    navigate(docRef ? `/threads/${docRef.fil}/doc/d${docRef.doc}` : '/threads', true);
+    const opened = validDoc ? { fil: Number(shares[1]), doc: Number(shares[2]) } : null;
+    setDocRef(opened);
+    navigate(opened ? `/threads/${opened.fil}/doc/d${opened.doc}` : '/threads', true);
     return;
   }
   lastScreen = location.pathname + location.search + location.hash;
   const view = viewForPathHead(head);
   if (view === 'depots') setProjectsTarget(projectsTarget(shares.slice(1)));
-  if (view === 'postes') askMachines(shares.slice(1), current === 'postes');
-  const wasThreads = current === 'threads';
+  if (view === 'postes') askMachines(shares.slice(1), currentView() === 'postes');
+  const wasThreads = currentView() === 'threads';
   setThreadId(view === 'threads' && /^\d+$/.test(sub || '') ? Number(sub) : null);
   setCurrent(view);
   syncContextFilterView();
@@ -126,9 +142,10 @@ function route(ready) {
   chromeApi.markMore(view);
   chromeApi.closeMore();
   $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'view-' + view));
-  const layerRef = view === 'threads' && threadId !== null ? refFromPath(shares) : null;
-  setDocRef(layerRef && /^d\d+$/.test(layerRef) ? { fil: threadId, doc: Number(layerRef.slice(1)) } : null);
-  if (view === 'threads') syncThreadsDocsLayer(threadId !== null ? { tid: threadId, ref: layerRef } : null);
+  const openId = openThreadId();
+  const layerRef = view === 'threads' && openId !== null ? refFromPath(shares) : null;
+  setDocRef(layerRef && /^d\d+$/.test(layerRef) ? { fil: openId, doc: Number(layerRef.slice(1)) } : null);
+  if (view === 'threads') syncThreadsDocsLayer(openId !== null ? { tid: openId, ref: layerRef } : null);
   syncNetworkScene(view);
   if (view === 'threads' && wasThreads) return openThread(true);
   loadScreen(view, true, undefined, ready);
@@ -138,7 +155,7 @@ function route(ready) {
 // -- refresh & polling --------------------------------------------------------------------
 
 const PT_POLL_MS = 5000;
-const POLL_DELAY = { delaiMs: POLL_DELAY_MS };
+const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 const viewsGuard = createGuard();
 const forYouGuard = createGuard();
 const recentsGuard = createGuard();
@@ -147,15 +164,16 @@ const versionGuard = createGuard();
 function startPolling() {
   stopPolling();
   const beatView = () => {
-    if (current === 'pourtoi') return;
-    const el = $('#view-' + current);
-    const zone = pollZone(current);
+    const view = currentView();
+    if (view === 'pourtoi' || view === null) return;
+    const el = $('#view-' + view);
+    const zone = pollZone(view);
     if (busy(zone ? $(zone, el) || el : el)) return;
-    viewsGuard.passer(() => loadScreen(current, false, POLL_DELAY));
+    viewsGuard.passer(() => loadScreen(view, false, POLL_DELAY));
   };
   registerPoll('views', () => {
     refreshBadge();
-    if (current !== 'documents') refreshBadgeDocuments();
+    if (currentView() !== 'documents') refreshBadgeDocuments();
     beatView();
   }, {
     intervalMs: POLL_MS,
@@ -169,7 +187,7 @@ function startPolling() {
     sse: 'keep',
     respectHidden: true,
     respectResuming: true,
-    when: () => !appEl.hidden && viewNeedsFastBeat(current),
+    when: () => !appEl.hidden && viewNeedsFastBeat(String(currentView())),
   });
   registerPoll('for-you', () => {
     forYouGuard.passer(set(() => refreshForYou(undefined, POLL_DELAY),
@@ -195,7 +213,7 @@ async function reloadWithFreshWorker() {
     const reg = await updateServiceWorker();
     const pending = reg && (reg.installing || reg.waiting);
     if (pending && pending.state !== 'activated' && pending.state !== 'redundant') {
-      await new Promise((resolve) => {
+      await new Promise((/** @type {(value?: unknown) => void} */ resolve) => {
         const timer = setTimeout(resolve, 2500);
         pending.addEventListener('statechange', () => {
           if (pending.state === 'activated' || pending.state === 'redundant') {
@@ -209,6 +227,7 @@ async function reloadWithFreshWorker() {
   location.reload();
 }
 
+/** @type {string | null} */
 let viewVersion = null;
 async function verifyVersion() {
   let v;
@@ -230,7 +249,7 @@ registerPoll('version', () => { versionGuard.passer(verifyVersion); }, {
 });
 
 async function followMessages() {
-  if (current !== 'reseau' || !hasNetworkGraph() || document.hidden || appEl.hidden || inResumption()) return;
+  if (currentView() !== 'reseau' || !hasNetworkGraph() || document.hidden || appEl.hidden || inResumption()) return;
   await followNetworkActivity(followRevisionActivity);
 }
 registerPoll('network-recent', () => { recentsGuard.passer(followMessages); }, {
@@ -238,7 +257,7 @@ registerPoll('network-recent', () => { recentsGuard.passer(followMessages); }, {
   sse: 'keep',
   respectHidden: true,
   respectResuming: true,
-  when: () => current === 'reseau' && hasNetworkGraph() && !appEl.hidden,
+  when: () => currentView() === 'reseau' && hasNetworkGraph() && !appEl.hidden,
 });
 
 function stopPolling() {
@@ -251,21 +270,24 @@ window.addEventListener('odea:reprise', () => {
   if (appEl.hidden) return;
   verifyVersion();
   refreshForYou();
-  if (current && current !== 'pourtoi' && !busy($('#view-' + current))) {
+  const view = currentView();
+  if (view && view !== 'pourtoi' && !busy($('#view-' + view))) {
     refreshBadge();
-    loadScreen(current, false);
+    loadScreen(view, false);
   }
 });
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || appEl.hidden) return;
   refreshForYou();
-  if (current && current !== 'pourtoi' && !busy($('#view-' + current))) {
+  const view = currentView();
+  if (view && view !== 'pourtoi' && !busy($('#view-' + view))) {
     refreshBadge();
-    loadScreen(current, false);
+    loadScreen(view, false);
   }
 });
 
+/** @param {AppUser | null | undefined} user */
 function applyRole(user) {
   setPlatformAdmin(!user || user.platform_admin !== false);
   setCurrentUser(user || null);
@@ -282,11 +304,16 @@ async function refreshBadge() {
 }
 
 addEventListener('odea:lang', () => {
-  if (!appEl.hidden && current) loadScreen(current, true);
+  const view = currentView();
+  if (!appEl.hidden && view) loadScreen(view, true);
 });
 
 // -- startup ------------------------------------------------------------------------------
 
+/**
+ * @param {AppUser | null | undefined} user
+ * @param {unknown} [ready]
+ */
 function showApp(user, ready) {
   reopenApi();
   void loadCatalog();
@@ -297,7 +324,7 @@ function showApp(user, ready) {
   appEl.hidden = false;
   route(ready);
   refreshBadge();
-  if (current !== 'documents') refreshBadgeDocuments();
+  if (currentView() !== 'documents') refreshBadgeDocuments();
   startPlans();
   startActivity();
   startSuccessorAuto();
@@ -378,10 +405,14 @@ async function start() {
   }
 }
 
+/**
+ * @param {string} code
+ * @param {AppUser | null} connected
+ */
 function arrival(code, connected) {
   auth.lock.hidden = true;
   appEl.hidden = true;
-  void import('./people/people.js').then((m) => m.openInvitation(code, connected, (r) => {
+  void import('./people/people.js').then((m) => m.openInvitation(code, connected, (/** @type {{ new_user?: boolean }} */ r) => {
     navigate('/people');
     showApp(r.new_user ? { platform_admin: false } : null);
   }, () => { if (connected) showApp(connected); else auth.showLock(tp('lock.enter_code')); }));

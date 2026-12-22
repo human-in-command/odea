@@ -12,7 +12,7 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { modelName } from './levels-panel-pure.js';
 import { COGNITIVE_TIERS } from '../participants/model-selection-pure.js';
-import { OUTILS, subscriptionToolPair, toolDisplayName } from '../core/outils.js';
+import { TOOLS, subscriptionToolPair, toolDisplayName } from '../core/tools.js';
 import { canonicalAccountName, isLocalAccount } from './account-quota-pure.js';
 
 export { subscriptionToolPair, toolDisplayName };
@@ -134,7 +134,7 @@ export function accountToolOptions(account) {
       if (inst && inst.tool) push(inst.tool);
     }
   }
-  for (const [key, meta] of Object.entries(OUTILS)) {
+  for (const [key, meta] of Object.entries(TOOLS)) {
     if (meta && meta.connectable) push(key);
   }
   return [

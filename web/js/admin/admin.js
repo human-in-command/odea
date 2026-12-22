@@ -22,7 +22,7 @@ export { loadLogins } from './admin-logins.js';
 
 /**
  * The codes waiting for a decision and the last ones decided. `opts`: the options of
- * `api` (`{delaiMs}`, the timeout of a poll).
+ * `api` (`{delayMs}`, the timeout of a poll).
  */
 export async function readEnrollments(opts) {
   const [pending, recent] = await Promise.all([all('/api/v3/admin/enrollments', opts),
@@ -148,8 +148,10 @@ async function pageMachines(retired, opts) {
   const items = [];
   /** @type {string[]} */
   let unread = [];
+  /** @type {string | null} */
   let cursor = null;
   for (let i = 0; i < 10; i++) {
+    /** @type {{ items?: any[], has_more?: boolean, next_cursor?: string | null }} */ // the page of the route: typed by the admin folder
     const page = await api('GET', `/api/v3/admin/machines?kind=machine&retired=${retired ? 'true' : 'false'}&limit=200`
       + (cursor ? `&after=${encodeURIComponent(cursor)}` : ''), undefined, opts);
     items.push(...(page.items || []));
