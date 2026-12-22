@@ -140,10 +140,9 @@ func TestProviderCredentialSources(t *testing.T) {
 						find, s := provider.setup(t)
 						s[i].plant(t, raw)
 						check(t, find(), CredentialAbsent, "", "")
-						for j := i + 1; j < len(s); j++ {
-							s[j].plant(t, "next-key")
-							check(t, find(), CredentialFound, s[j].name, "next-key")
-							break
+						if i+1 < len(s) {
+							s[i+1].plant(t, "next-key")
+							check(t, find(), CredentialFound, s[i+1].name, "next-key")
 						}
 					})
 				}
