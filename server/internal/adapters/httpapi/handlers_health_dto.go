@@ -182,6 +182,7 @@ func (rt *Router) registerRoutes() {
 		LoadProjectIndex:   rt.loadProjectIndex,
 		LoadSessionSpaces:  rt.loadSessionSpaces,
 		HasOrchestration:   rt.deps.Orchestration != nil,
+		MachineLoad:        rt.deps.MachineLoad,
 	})
 
 	var filterReadable func(ctx context.Context, actor domain.Actor, minID int64, threadIDs []int64) (map[int64]bool, error)
