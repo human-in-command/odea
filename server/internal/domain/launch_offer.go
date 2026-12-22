@@ -51,7 +51,7 @@ func LaunchProjectStateOf(tool string, installations []Installation, repo, folde
 	if aimed == nil {
 		return apiv3.LaunchProjectAbsent
 	}
-	if approved, _ := CheckRepositoryApproval(key, choices); approved {
+	if repositoryApproved(aimed, key, choices) {
 		return apiv3.LaunchProjectApproved
 	}
 	return apiv3.LaunchProjectNotApproved
