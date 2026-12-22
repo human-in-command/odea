@@ -22,8 +22,9 @@ type RecallSource interface {
 	OpenCards(ctx context.Context, threadID, readsFrom int64) ([]int64, error)
 	// WaitingRequests returns the requests of the thread waiting for actor.
 	WaitingRequests(ctx context.Context, actor domain.Actor, threadID, readsFrom int64) ([]int64, error)
-	// PinnedDocuments returns the pinned documents of the thread.
-	PinnedDocuments(ctx context.Context, threadID int64) ([]domain.MemoryPinnedDocument, error)
+	// PinnedDocuments returns the pinned documents of the thread that actor may
+	// see: a human is not shown a document never handed to them.
+	PinnedDocuments(ctx context.Context, actor domain.Actor, threadID int64) ([]domain.MemoryPinnedDocument, error)
 	// LatestMessages returns at most limit messages, newest first, without
 	// system, hidden, deleted or withdrawn ones. Authors are named as
 	// viewerUserID may read them.

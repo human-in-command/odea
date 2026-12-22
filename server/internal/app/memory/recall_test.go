@@ -47,7 +47,7 @@ func (f *fakeRecallRecords) WaitingRequests(_ context.Context, _ domain.Actor, _
 	return f.ids, f.err
 }
 
-func (f *fakeRecallRecords) PinnedDocuments(context.Context, int64) ([]domain.MemoryPinnedDocument, error) {
+func (f *fakeRecallRecords) PinnedDocuments(context.Context, domain.Actor, int64) ([]domain.MemoryPinnedDocument, error) {
 	f.calls++
 	return f.pinned, f.err
 }

@@ -36,7 +36,7 @@ func (r *MemoryRecallRepo) OpenCards(ctx context.Context, threadID, readsFrom in
 		SELECT DISTINCT m.id
 		FROM messages m
 		JOIN request_statuses rs ON rs.message_id = m.id AND rs.done_at IS NULL
-		JOIN agents ta ON ta.id = rs.agent_id AND ta.agent_type IN ('human', 'humain')
+		JOIN agents ta ON ta.id = rs.agent_id AND ta.agent_type = 'human'
 		WHERE m.thread_id = $1 AND m.id >= $2 AND m.kind = 'request'
 		  AND m.deleted_at IS NULL AND m.archived_at IS NULL
 		  AND m.withdrawn_at IS NULL AND m.answered_at IS NULL
@@ -51,7 +51,7 @@ func (r *MemoryRecallRepo) WaitingRequests(ctx context.Context, actor domain.Act
 	target := `rs.agent_id = $3 AND (rs.session_id IS NULL OR rs.session_id = $4)`
 	args := []any{threadID, readsFrom, actor.AgentID, actor.SessionID}
 	if actor.Kind == domain.ActorOperator {
-		target = `rs.agent_id IN (SELECT id FROM agents WHERE user_id = $3 AND agent_type IN ('human', 'humain'))`
+		target = `rs.agent_id IN (SELECT id FROM agents WHERE user_id = $3 AND agent_type = 'human')`
 		args = []any{threadID, readsFrom, actor.UserID}
 	}
 	return r.messageIDs(ctx, "list waiting requests", `
@@ -77,8 +77,13 @@ func (r *MemoryRecallRepo) messageIDs(ctx context.Context, what, query string, a
 	return ids, nil
 }
 
-// PinnedDocuments returns the pinned documents of the thread with their size.
-func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, threadID int64) ([]domain.MemoryPinnedDocument, error) {
+// PinnedDocuments returns the pinned documents of the thread with their size. A
+// human does not see a document they were never handed.
+func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Actor, threadID int64) ([]domain.MemoryPinnedDocument, error) {
+	handed := ""
+	if actor.Kind == domain.ActorOperator {
+		handed = " AND " + handedDeckSQL
+	}
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT COALESCE(doc.id, d.id), d.title, GREATEST(d.round, 1),
 		       COALESCE((SELECT SUM(char_length(b.content)) FROM blocks b
@@ -94,7 +99,7 @@ func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, threadID int64) 
 		WHERE dt.thread_id = $1
 		  AND COALESCE(dt.pinned_at, CASE WHEN dt.is_origin THEN d.pinned_at END) IS NOT NULL
 		  AND d.archived_at IS NULL
-	`, threadID)
+	`+handed, threadID)
 	if err != nil {
 		return nil, fmt.Errorf("list pinned documents: %w", err)
 	}

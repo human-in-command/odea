@@ -60,7 +60,7 @@ func (s *Service) recallInput(ctx context.Context, actor domain.Actor, thread do
 	if in.ProjectDecisions, err = s.decisions.ProjectDecisions(ctx, actor, thread.ID, domain.MemoryRecallProjectDecisions+1); err != nil {
 		return in, err
 	}
-	if in.Pinned, err = s.records.PinnedDocuments(ctx, thread.ID); err != nil {
+	if in.Pinned, err = s.records.PinnedDocuments(ctx, actor, thread.ID); err != nil {
 		return in, err
 	}
 	in.Messages, err = s.records.LatestMessages(ctx, actor.UserID, thread.ID, readsFrom, domain.MemoryRecallMessages+1)
