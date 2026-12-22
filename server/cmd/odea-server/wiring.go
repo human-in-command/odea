@@ -383,7 +383,7 @@ func newHTTPDependencies(
 		Projects:         svcs.projects,
 		UI:               svcs.ui,
 		Incidents:        worker.incidents,
-		Memory:           memoryapp.NewService(svcs.messaging),
+		Memory:           memoryapp.NewService(svcs.messaging, nil),
 		Conduct:          repos.conduct,
 		CommandUsage:     cmdUsage,
 		PublicAgentNames: repos.messaging,
