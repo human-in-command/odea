@@ -24,6 +24,7 @@ func New(repo *postgres.UIRepo, clk ports.Clock, version string) *uiapp.Service 
 		RepoColors:            repo,
 		JoinRequestsWrite:     repo,
 		Launch:                repo,
+		LaunchConsent:         repo,
 		Erase:                 repo,
 		Invitations:           repo,
 		OrgAdmin:              repo,

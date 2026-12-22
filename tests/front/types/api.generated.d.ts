@@ -1724,6 +1724,37 @@ export interface Apiv3JoinThreadResponse {
   participant: Apiv3Participant;
 }
 
+/** Go: odea/shared/apiv3.LaunchConsent */
+export interface Apiv3LaunchConsent {
+  kind: Apiv3LaunchConsentKind;
+  state: Apiv3LaunchConsentState;
+}
+
+/** Go: odea/shared/apiv3.LaunchConsentCard */
+export interface Apiv3LaunchConsentCard {
+  machine_id: number;
+  machine: string;
+  tool: string;
+  kind: Apiv3LaunchConsentKind;
+  request?: Apiv3LaunchConsentRequest;
+}
+
+/** Go: odea/shared/apiv3.LaunchConsentKind */
+export type Apiv3LaunchConsentKind = 'unprompted_actions';
+
+/** Go: odea/shared/apiv3.LaunchConsentRequest */
+export interface Apiv3LaunchConsentRequest {
+  action_id: number;
+  state: Apiv3LaunchConsentRequestState;
+  reason?: string;
+}
+
+/** Go: odea/shared/apiv3.LaunchConsentRequestState */
+export type Apiv3LaunchConsentRequestState = 'failed' | 'pending';
+
+/** Go: odea/shared/apiv3.LaunchConsentState */
+export type Apiv3LaunchConsentState = 'given' | 'required';
+
 /** Go: odea/shared/apiv3.LaunchModelSource */
 export type Apiv3LaunchModelSource = 'arbitration' | 'odea' | 'requested' | 'tool';
 
@@ -1823,6 +1854,8 @@ export interface Apiv3MachineInstallation {
   level: number;
   deprecated: boolean;
   mcp?: Apiv3InstallationMCP;
+  launch_consent?: Apiv3LaunchConsent;
+  consent_request?: Apiv3LaunchConsentRequest;
 }
 
 /** Go: odea/shared/apiv3.MachineInventory */
@@ -5842,7 +5875,7 @@ export interface DomainJoinedEvent {
 }
 
 /** Go: odea/server/internal/domain.LaunchBlockerReason */
-export type DomainLaunchBlockerReason = 'connected_no_accepted_tool' | 'connected_no_agent';
+export type DomainLaunchBlockerReason = 'connected_consent_required' | 'connected_no_accepted_tool' | 'connected_no_agent';
 
 /** Go: odea/server/internal/domain.LaunchDoneEvent */
 export interface DomainLaunchDoneEvent {
@@ -8618,6 +8651,7 @@ export interface UiForYouPayloadJSON {
   gateway_proposals: UiForYouGatewayProposalJSON[] | null;
   guide: DomainNewcomerGuide | null;
   join_requests: UiForYouJoinRequestJSON[] | null;
+  launch_consents: Apiv3LaunchConsentCard[] | null;
   new_logins: UiForYouLoginJSON[] | null;
   pending_agent_invites: UiForYouAgentInviteJSON[] | null;
   permissions: (PermissionRequestCard | PermissionWaitCard)[] | null;
@@ -10629,6 +10663,7 @@ export interface Routes {
   'POST /api/v3/ui/machines/choices': UiMachineChoiceJSON;
   'POST /api/v3/ui/machines/choices/remove': UiMachineChoiceRemovedJSON;
   'POST /api/v3/ui/machines/projects/dismiss': UiMachineProjectDismissedJSON;
+  'POST /api/v3/ui/machines/{id}/consent': Apiv3LaunchConsentRequest;
   'POST /api/v3/ui/message': MessagingUiPostMessageResponse;
   'POST /api/v3/ui/organizations': UiOrgCreatedJSON;
   'POST /api/v3/ui/organizations/{org_id}/accounts/{login}/disable': UiOrgAccountStateJSON;

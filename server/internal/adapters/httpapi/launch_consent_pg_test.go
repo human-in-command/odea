@@ -1,0 +1,105 @@
+package httpapi_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+
+	"odea/shared/apiv3"
+)
+
+// The consent of a tool is given by the machine's owner in the interface, and by
+// nobody else; the card follows what the connector declares.
+func TestLaunchConsentIsGivenByTheOwnerAlone(t *testing.T) {
+	h := setupLot1APGHarness(t) // "workstation", the first machine of its owner
+	ctx := context.Background()
+	_, code := h.declareSession(t, "claude-code", "worker", "", "/srv/a", "")
+
+	var machineID int64
+	if err := h.pool.QueryRow(ctx, `SELECT id FROM machines WHERE name = 'workstation'`).Scan(&machineID); err != nil {
+		t.Fatal(err)
+	}
+	declare := func(state apiv3.LaunchConsentState) {
+		t.Helper()
+		caps := fmt.Sprintf(`{"launch_consent":{"kind":"unprompted_actions","state":%q}}`, state)
+		if _, err := h.pool.Exec(ctx, `
+			INSERT INTO installations (machine_id, tool, capabilities, measured_at)
+			VALUES ($1, 'claude-code', $2::jsonb, now())
+			ON CONFLICT (machine_id, tool) DO UPDATE SET capabilities = EXCLUDED.capabilities, measured_at = EXCLUDED.measured_at
+		`, machineID, caps); err != nil {
+			t.Fatal(err)
+		}
+	}
+	declare(apiv3.LaunchConsentRequired)
+
+	consentActions := func() (n int) {
+		t.Helper()
+		if err := h.pool.QueryRow(ctx, `SELECT COUNT(*) FROM actions WHERE type = $1`, apiv3.ActionLaunchConsentGive).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	path := fmt.Sprintf("/api/v3/ui/machines/%d/consent", machineID)
+	give := map[string]any{"tool": "claude-code"}
+	for name, headers := range map[string]map[string]string{
+		"machine token": h.machHeaders,
+		"agent session": h.sessionHeaders(code),
+		"nothing":       nil,
+	} {
+		resp, raw := rtJSON(t, h.srv, http.MethodPost, path, give, headers)
+		if resp.StatusCode != http.StatusForbidden && resp.StatusCode != http.StatusUnauthorized {
+			t.Errorf("consent by %s: status=%d body=%s", name, resp.StatusCode, raw)
+		}
+	}
+	if n := consentActions(); n != 0 {
+		t.Fatalf("refused consents left %d actions", n)
+	}
+
+	cards := func() []apiv3.LaunchConsentCard {
+		t.Helper()
+		resp, raw := rtJSON(t, h.srv, http.MethodGet, "/api/v3/ui/for-you", nil, h.opHeaders)
+		assertHTTPCode(t, resp, raw, http.StatusOK, "")
+		var out struct {
+			LaunchConsents []apiv3.LaunchConsentCard `json:"launch_consents"`
+		}
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.LaunchConsents
+	}
+	if got := cards(); len(got) != 1 || got[0].Tool != "claude-code" || got[0].Request != nil {
+		t.Fatalf("cards = %+v, want one without a request", got)
+	}
+
+	var first, second apiv3.LaunchConsentRequest
+	for _, out := range []*apiv3.LaunchConsentRequest{&first, &second} {
+		resp, raw := rtJSON(t, h.srv, http.MethodPost, path, give, h.opHeaders)
+		assertHTTPCode(t, resp, raw, http.StatusOK, "")
+		if err := json.Unmarshal(raw, out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if first.ActionID == 0 || first != second || consentActions() != 1 {
+		t.Fatalf("given twice: %+v then %+v, %d actions; want one", first, second, consentActions())
+	}
+
+	// The connector of the machine takes it, and says why it could not record it.
+	resp, raw := rtJSON(t, h.srv, http.MethodGet, "/api/v3/connector/actions", nil, h.machHeaders)
+	assertHTTPCode(t, resp, raw, http.StatusOK, "")
+	resp, raw = rtJSON(t, h.srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", first.ActionID),
+		map[string]any{"state": "failed", "detail": "settings file is invalid"}, h.machHeaders)
+	assertHTTPCode(t, resp, raw, http.StatusOK, "")
+	if got := cards(); len(got) != 1 || got[0].Request == nil || got[0].Request.State != apiv3.LaunchConsentRequestFailed ||
+		got[0].Request.Reason != "settings file is invalid" {
+		t.Fatalf("cards after failure = %+v", got)
+	}
+
+	declare(apiv3.LaunchConsentGiven)
+	if got := cards(); len(got) != 0 {
+		t.Fatalf("cards once declared given = %+v, want none", got)
+	}
+	resp, raw = rtJSON(t, h.srv, http.MethodPost, path, give, h.opHeaders)
+	assertHTTPCode(t, resp, raw, http.StatusNotFound, apiv3.CodeNotFound)
+}

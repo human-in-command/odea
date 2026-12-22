@@ -217,6 +217,10 @@ type MachineInstallation struct {
 	Level             int                         `json:"level"`
 	Deprecated        bool                        `json:"deprecated"`
 	MCP               *InstallationMCP            `json:"mcp,omitempty"`
+	// LaunchConsent is absent when it does not apply or cannot be told.
+	LaunchConsent *LaunchConsent `json:"launch_consent,omitempty"`
+	// ConsentRequest follows the owner's consent while it is still awaited.
+	ConsentRequest *LaunchConsentRequest `json:"consent_request,omitempty"`
 }
 
 // MachineRepository describes one repository entry on a machine in GET /api/v3/machines.

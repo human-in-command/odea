@@ -178,7 +178,7 @@ func (s *Service) planLaunch(ctx context.Context, actor domain.Actor, in LaunchS
 		return nil, err
 	}
 	sel = projRes.sel
-	rank, sel, err = s.launchArbitrateUnsetToolModel(ctx, in, rc, mach.Name, actor.UserID, projRes.project, snap, projRes.usable, rank, sel, exclude)
+	rank, sel, err = s.launchArbitrateUnsetToolModel(ctx, actor.Kind, in, rc, mach.Name, actor.UserID, projRes.project, snap, projRes.usable, rank, sel, exclude)
 	if err != nil {
 		return nil, err
 	}

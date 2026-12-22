@@ -366,7 +366,9 @@ func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64,
 	}
 	arbiter.LocalUnavailable = domain.LocalUnavailableOf(inputs.installations, inputs.accounts, activeByAccount)
 	// A suspended account is never a failover target.
-	targetInstallations := domain.WithoutSuspendedInstallations(inputs.installations, inputs.accounts)
+	// Nor is one whose tool waits for the consent of the machine's owner.
+	targetInstallations := domain.WithoutInstallationsAwaitingConsent(
+		domain.WithoutSuspendedInstallations(inputs.installations, inputs.accounts))
 	var lastSwitchByProv map[string]time.Time
 	if s.stores.CreditArbitration != nil {
 		recentSwitches, err := s.stores.CreditArbitration.ListRecentCreditSwitches(ctx, ownerID, now.Add(-domain.CreditTargetCooldown))

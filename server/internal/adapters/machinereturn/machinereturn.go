@@ -74,7 +74,8 @@ func ClosePending(ctx context.Context, tx Tx, machineID int64, now time.Time) er
 			      'odea/host.session.spawn', 'launch', 'spawn',
 			      'odea/session.terminate', 'terminate',
 			      'odea/session.effort.set', 'effort',
-			      'odea/host.fs.browse', 'browse'
+			      'odea/host.fs.browse', 'browse',
+			      'odea/host.consent.give'
 			  )
 			  AND (
 			      EXISTS (SELECT 1 FROM installations i WHERE i.id = a.target_installation_id AND i.machine_id = $1)

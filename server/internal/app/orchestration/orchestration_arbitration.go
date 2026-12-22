@@ -346,9 +346,16 @@ func isValidCompatStatus(s string) bool {
 	}
 }
 
-func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, in LaunchSessionInput, rc launchRefusalContext, machineName string, ownerUserID int64, project domain.ProjectMarks, snap launchMachineSnapshot, usableInstallations []domain.Installation, rank int, sel launchSelection, exclude []domain.TriedAttempt) (int, launchSelection, error) {
+func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, actorKind domain.ActorKind, in LaunchSessionInput, rc launchRefusalContext, machineName string, ownerUserID int64, project domain.ProjectMarks, snap launchMachineSnapshot, usableInstallations []domain.Installation, rank int, sel launchSelection, exclude []domain.TriedAttempt) (int, launchSelection, error) {
 	if rank == 0 && sel.tool == "" && sel.model == "" {
 		rank = domain.StandardRank
+	}
+	if len(snap.available) == 0 {
+		if inst := consentBlockedInstallation("", snap.declared, snap.choices); inst != nil {
+			ref := domain.ConsentRequiredRefusal(actorKind, machineName, inst.Tool)
+			s.notifyLaunchRefusal(ctx, rc, sel, ref)
+			return rank, sel, ref
+		}
 	}
 	if len(snap.declared) > 0 && len(snap.available) == 0 {
 		ref := domain.InvalidInput(
