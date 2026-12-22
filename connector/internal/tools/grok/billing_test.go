@@ -3,6 +3,7 @@ package grok
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"strings"
@@ -97,7 +98,8 @@ func TestAskBillingSaysWhyThePlanIsUnknown(t *testing.T) {
 	for _, c := range cases {
 		stopped := 0
 		q, err := askBilling(fakeAgent(c.answers, &stopped), time.Minute)
-		f, ok := err.(*contract.Failure)
+		var f *contract.Failure
+		ok := errors.As(err, &f)
 		if q != nil || !ok || f.Code != c.code || !strings.Contains(f.Reason, c.reason) {
 			t.Errorf("%s: quotas %+v, error %v", c.name, q, err)
 		}
