@@ -24,9 +24,9 @@ const (
 // GlobalFile locates the active MCP servers inside one global configuration
 // file of a tool.
 type GlobalFile struct {
-	Path     string
-	KeyPath  []string
-	Format   GlobalFormat
+	Path    string
+	KeyPath []string
+	Format  GlobalFormat
 	// Comments: the tool accepts comments and trailing commas in this file.
 	Comments bool
 	// MaxBytes bounds the file read; 0 means MaxFileSize.
