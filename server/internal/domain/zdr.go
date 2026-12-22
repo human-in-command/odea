@@ -269,6 +269,23 @@ func lexicalPath(raw string) string {
 // belongs to the deepest known project that contains it. A project neither
 // declared nor decided on is unknown here (nil): the machine judges it.
 func RepositoryToApprove(tool string, installations []Installation, repo, folder string, choices []InventoryChoice) *UnapprovedRepository {
+	aimed, repoKey := aimedRepository(tool, installations, repo, folder, choices)
+	if aimed == nil {
+		return nil
+	}
+	if approved, _ := CheckRepositoryApproval(repoKey, choices); approved {
+		return nil
+	}
+	return &UnapprovedRepository{
+		Repo: aimed.Name,
+		Key:  repoKey,
+		Path: aimed.Path,
+	}
+}
+
+// aimedRepository is the project a launch names by repo or folder among those
+// Odea knows on the machine, with its path key; nil when it knows none.
+func aimedRepository(tool string, installations []Installation, repo, folder string, choices []InventoryChoice) (*DeclaredRepo, string) {
 	// The launched tool's own names come first: they resolve the project on the machine.
 	normTool := strings.ToLower(NormalizeToolAlias(tool))
 	var known, others []DeclaredRepo
@@ -308,15 +325,5 @@ func RepositoryToApprove(tool string, installations []Installation, repo, folder
 			}
 		}
 	}
-	if aimed == nil {
-		return nil
-	}
-	if approved, _ := CheckRepositoryApproval(repoKey, choices); approved {
-		return nil
-	}
-	return &UnapprovedRepository{
-		Repo: aimed.Name,
-		Key:  repoKey,
-		Path: aimed.Path,
-	}
+	return aimed, repoKey
 }
