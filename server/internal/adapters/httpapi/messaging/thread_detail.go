@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -243,9 +244,11 @@ func (h *Handler) threadGoalState(ctx context.Context, th domain.ThreadDetail, n
 	}
 	g.stale = domain.GoalIsStale(th.Goal, g.reviewedAt, g.messagesSince, now)
 	if g.stale && h.deps.Messaging != nil {
-		if n, err := h.deps.Messaging.CountGoalRemindersSince(ctx, th.ID, *g.reviewedAt); err == nil {
-			g.reminders = n
+		n, err := h.deps.Messaging.CountGoalRemindersSince(ctx, th.ID, *g.reviewedAt)
+		if err != nil && h.deps.Logger != nil {
+			h.deps.Logger.Warn("goal reminders not counted", slog.Int64("thread_id", th.ID), slog.Any("error", err))
 		}
+		g.reminders = n
 	}
 	return g
 }
