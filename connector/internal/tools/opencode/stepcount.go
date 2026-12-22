@@ -11,7 +11,10 @@ package opencode
 // The end of the turn (or its re-adoption after a restart of the connector)
 // reads only what lies beyond that offset, so no step is ever counted twice.
 
-import "odea/connector/internal/tools/turnspine"
+import (
+	"odea/connector/internal/tools/turnspine"
+	"strings"
+)
 
 // counted: the turn's count state, shared with the other adapters (turnspine/count.go).
 type counted = turnspine.Counted
@@ -130,6 +133,50 @@ func (a *Agent) countProgress(c *conversation, ev *persistedTurn) {
 	}
 }
 
+// turnOutput (pure): the output file of a turn named by its key ("" when unknown).
+func turnOutput(key string) string {
+	i := strings.LastIndexByte(key, '|')
+	if i < 0 {
+		return ""
+	}
+	return key[:i]
+}
+
+// settleStart (pure): the count the end of a turn starts from, under the lock. A
+// closed count of this turn ends nothing; "" (unnamed) takes the open count there
+// is, and never recounts a closed one.
+func settleStart(st *counted, key string) (*counted, string, bool) {
+	switch {
+	case key == "" && st != nil && st.Done:
+		return nil, "", true
+	case key == "" && st != nil:
+		key = st.Key
+	case st != nil && st.Key != key:
+		st = nil
+	case st != nil && st.Done:
+		return nil, "", true
+	}
+	return st, key, false
+}
+
+// settleRead: the steps the end of a turn adds to the count it starts from. The
+// bytes read are the output file beyond that count's offset, read whole (the
+// `output` given is the tail the base keeps, so it cannot be offset into). The
+// output stands in only when the file is not there.
+func settleRead(st *counted, key, output string) (*counted, Result) {
+	base := st
+	if base == nil || base.Key != key {
+		base = &counted{Key: key}
+	}
+	if tail, size, ok := turnspine.ReadTail(turnOutput(key), base.Offset); ok {
+		if base.Offset > size { // the output was replaced: counted from its start
+			base = &counted{Key: key}
+		}
+		return advanceTail(base, tail, true)
+	}
+	return advance(st, key, output, true)
+}
+
 // settleCount: the end of a turn. The steps beyond what was counted are added,
 // the turn is counted once if it had a step, and its count is closed: a second
 // settling of the same turn (a restart between the settling and the erasing of
@@ -137,32 +184,36 @@ func (a *Agent) countProgress(c *conversation, ev *persistedTurn) {
 // ANOTHER turn (or none: the connector fell before the turn's count was opened,
 // or the turn was already running when it was updated) means this turn was never
 // counted: it is counted whole. `key` names the turn; "" (unknown) takes the open
-// count there is.
+// count there is. The output file is read outside the lock; when the count moved
+// meanwhile, it is read again from the new state.
 func (a *Agent) settleCount(c *conversation, key, output string) {
 	if c == nil {
 		return
 	}
-	a.Mu.Lock()
-	defer a.Mu.Unlock()
-	st := c.Counted
-	switch {
-	case key == "" && st != nil && st.Done:
-		return // no turn named: never a recount
-	case key == "" && st != nil:
-		key = st.Key
-	case st != nil && st.Key != key:
-		st = nil
-	case st != nil && st.Done:
+	for {
+		a.Mu.Lock()
+		seen := c.Counted
+		st, k, done := settleStart(seen, key)
+		a.Mu.Unlock()
+		if done {
+			return
+		}
+		next, r := settleRead(st, k, output)
+		a.Mu.Lock()
+		if c.Counted != seen { // a look of the watcher got there first: read again
+			a.Mu.Unlock()
+			continue
+		}
+		c.Tokens = addSteps(c.Tokens, r, turnspine.NowISO())
+		if next.Steps > 0 {
+			if c.Tokens == nil {
+				c.Tokens = &tokens{}
+			}
+			c.Tokens.Turns++
+		}
+		next.Done = true
+		c.Counted = next
+		a.Mu.Unlock()
 		return
 	}
-	next, r := advance(st, key, output, true)
-	c.Tokens = addSteps(c.Tokens, r, turnspine.NowISO())
-	if next.Steps > 0 {
-		if c.Tokens == nil {
-			c.Tokens = &tokens{}
-		}
-		c.Tokens.Turns++
-	}
-	next.Done = true
-	c.Counted = next
 }
