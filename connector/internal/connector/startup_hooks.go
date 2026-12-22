@@ -27,9 +27,54 @@ import (
 func (c *Connector) RepairHooks() []string {
 	c.hooksMu.Lock()
 	defer c.hooksMu.Unlock()
+	lines, names := c.renameFormerHooks()
+	c.hookNames = names
 	confirmed := c.confirmedTools()
 	c.hookedTools = confirmed
-	return c.repairHooks("repaired at startup", func(name string) bool { return confirmed[name] })
+	return append(lines, c.repairHooks("repaired at startup", func(name string) bool { return confirmed[name] })...)
+}
+
+// HookNames: "current" when no hook of the tools carries a former event name,
+// "former" while one does (the file is read only, or the rewrite failed); ""
+// before RepairHooks.
+func (c *Connector) HookNames() string {
+	c.hooksMu.Lock()
+	defer c.hooksMu.Unlock()
+	return c.hookNames
+}
+
+// renameFormerHooks: rewrites the former event names of the hooks the tools own,
+// for every tool that has some, confirmed or not: nothing is added and no foreign
+// hook is touched (contract.FormerHooks). A file that cannot be written leaves
+// the connector running: its hooks stay former (the shims still accept them),
+// which is reported. hooksMu is held. Returns one log line per tool rewritten or
+// failed, and the declared state.
+func (c *Connector) renameFormerHooks() ([]string, string) {
+	var lines []string
+	names := "current"
+	for _, o := range c.Tools {
+		f, ok := o.(contract.FormerHooks)
+		if !ok {
+			continue
+		}
+		n, err := f.RenameFormerHooks()
+		if err != nil {
+			names = "former"
+			msg := fmt.Sprintf("hooks %s: former event names not rewritten (%v); the hooks stay former", o.Name(), err)
+			lines = append(lines, msg)
+			incidents.Report(incidents.Incident{
+				Kind:     incidents.KindHookFailure,
+				Severity: incidents.SeverityWarning,
+				Tool:     o.Name(),
+				Message:  msg,
+			})
+			continue
+		}
+		if n > 0 {
+			lines = append(lines, fmt.Sprintf("hooks %s: %d former event name(s) rewritten", o.Name(), n))
+		}
+	}
+	return lines, names
 }
 
 // HookConfirmedTools sets the hooks of the tools the owner confirmed since the

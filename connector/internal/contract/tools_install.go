@@ -28,6 +28,16 @@ type Hooks interface {
 	Remove() (string, error)
 }
 
+// FormerHooks: optional, without capability: the tool's hooks that an earlier
+// connector wrote with former event names (`shim zcode demarrer`). The
+// connector rewrites them at its start (RenameFormerHooks), in the hooks the
+// tool owns and nothing else: no hook is added, no foreign entry touched.
+// FormerHookCount reads how many still carry a former name.
+type FormerHooks interface {
+	FormerHookCount() (int, error)
+	RenameFormerHooks() (int, error)
+}
+
 // Joins: optional, without capability — what the tool does at the
 // connector's startup, once the tool is detected and not excluded
 // (RepairHooks), and nowhere else: a status command does not call it. Codex
