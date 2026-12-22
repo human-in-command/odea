@@ -147,6 +147,24 @@ func TestSessionQuotasFromRateLimits(t *testing.T) {
 	}
 }
 
+func TestSessionQuotasFreeTierFromPlanType(t *testing.T) {
+	for _, tt := range []struct {
+		planType string
+		free     bool
+	}{
+		{"free", true},
+		{"plus", false},
+	} {
+		c := trialCodex(t, nil)
+		c.usage.Handle(msg("account/rateLimits/updated", `{"rateLimits":{"planType":"`+tt.planType+
+			`","primary":{"usedPercent":25,"windowDurationMins":300}}}`))
+		got := c.ReadSessionQuotas()
+		if got == nil || got.FreeTier != tt.free {
+			t.Errorf("planType %q: quotas %+v", tt.planType, got)
+		}
+	}
+}
+
 func TestSessionQuotasResetAndWindowNames(t *testing.T) {
 	c := trialCodex(t, nil)
 	now := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
