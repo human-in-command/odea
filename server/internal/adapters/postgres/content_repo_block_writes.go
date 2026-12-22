@@ -341,7 +341,7 @@ func (r *ContentRepo) LoadBlockEditRow(ctx context.Context, blockID int64) (cont
 		       b.type, b.version, b.position, b.archived_at, d.archived_at,
 		       b.content, b.attachment_id, b.caption, b.status,
 		       b.updated_at, COALESCE(ua.name, ''), COALESCE(um.name, ''),
-		       d.choice, d.audience, b.choices, b.panel_id
+		       d.choice, d.audience, b.choices, b.panel_id, b.recommended
 		FROM blocks b
 		JOIN decks d ON d.id = b.deck_id
 		LEFT JOIN agents ua ON ua.id = b.updated_by
@@ -353,7 +353,7 @@ func (r *ContentRepo) LoadBlockEditRow(ctx context.Context, blockID int64) (cont
 		&e.BlockType, &e.Version, &e.Position, &e.Archived, &e.DeckArchived,
 		&e.Content, &e.AttachmentID, &e.Caption, &e.Status,
 		&e.UpdatedAt, &e.UpdatedBy, &e.UpdatedOn,
-		&e.DeckChoiceRaw, &e.DeckAudience, &e.ChoicesRaw, &e.PanelID,
+		&e.DeckChoiceRaw, &e.DeckAudience, &e.ChoicesRaw, &e.PanelID, &e.Recommended,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -401,9 +401,9 @@ func (r *ContentRepo) UpdateBlockEdit(ctx context.Context, u contentports.BlockE
 	if _, err := q.Exec(ctx, `
 		UPDATE blocks
 		SET content = $1, attachment_id = $2, caption = $3, version = $4, status = $5,
-		    updated_by = $6, updated_session = $7, updated_at = $8, choices = $10
+		    updated_by = $6, updated_session = $7, updated_at = $8, choices = $10, recommended = $11
 		WHERE id = $9
-	`, u.Content, u.AttachmentID, u.Caption, u.Version, u.Status, u.AgentID, u.SessionID, u.At, u.BlockID, u.ChoicesRaw); err != nil {
+	`, u.Content, u.AttachmentID, u.Caption, u.Version, u.Status, u.AgentID, u.SessionID, u.At, u.BlockID, u.ChoicesRaw, u.Recommended); err != nil {
 		return fmt.Errorf("update block %d: %w", u.BlockID, err)
 	}
 	return nil

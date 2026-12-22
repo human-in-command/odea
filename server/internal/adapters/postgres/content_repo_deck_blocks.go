@@ -53,7 +53,7 @@ func blockFixedScanTargets(b *domain.Block) []any {
 // scanBlockRow scans one block row in the fixed column order of the block SELECTs.
 func scanBlockRow(row blockRowScanner, b *domain.Block, c *blockNullableColumns, own *blockChoiceColumns) error {
 	targets := append(append([]any{}, blockFixedScanTargets(b)...), c.scanTargets()...)
-	targets = append(targets, &b.PanelID, &b.HasContents, &b.Beside, &own.choices, &own.deckNature, &own.deckChoices)
+	targets = append(targets, &b.PanelID, &b.HasContents, &b.Beside, &b.Recommended, &own.choices, &own.deckNature, &own.deckChoices)
 	return row.Scan(targets...)
 }
 
@@ -156,7 +156,7 @@ func (r *ContentRepo) listDeckBlocks(ctx context.Context, threadID, deckID int64
 			us.code, us.role,
 			att.id, att.name, att.content_type, att.size_bytes,
 			b.panel_id, EXISTS (SELECT 1 FROM blocks c WHERE c.panel_id = b.id AND c.archived_at IS NULL),
-			b.beside, b.choices, dk.nature, dk.choice
+			b.beside, b.recommended, b.choices, dk.nature, dk.choice
 		FROM blocks b
 		JOIN decks dk ON dk.id = b.deck_id
 		JOIN agents a ON a.id = b.created_by
@@ -414,7 +414,7 @@ func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArch
 			dk.nature, dk.choice, dk.audience,
 			COALESCE(dt.pinned_at, CASE WHEN dt.is_origin THEN dk.pinned_at END),
 			COALESCE(dt.pinned_by, CASE WHEN dt.is_origin THEN dk.pinned_by END),
-			dk.state, dk.round, dk.ready_at, dk.ready_by, dk.ready_session, dk.reviewed_at,
+			dk.state, dk.round, dk.ready_at, dk.ready_by, dk.ready_session, dk.reviewed_at, dk.question,
 			ld.id AS legacy_document_id,
 			a.name, m.name, a.agent_type, a.repo,
 			s.code, s.role
@@ -457,7 +457,7 @@ func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArch
 			&dk.Title, &dk.OwnerAgent, &dk.CreatedSession,
 			&dk.CreatedAt, &dk.ArchivedAt, &archivedBy,
 			&dk.Nature, &choiceJSON, &dk.Audience, &dk.PinnedAt, &pinnedBy,
-			&dk.State, &dk.Round, &dk.ReadyAt, &dk.ReadyBy, &dk.ReadySession, &dk.ReviewedAt,
+			&dk.State, &dk.Round, &dk.ReadyAt, &dk.ReadyBy, &dk.ReadySession, &dk.ReviewedAt, &dk.Question,
 			&dk.LegacyDocumentID,
 			&dk.Owner.Name, &dk.Owner.Machine, &dk.Owner.AgentType, &dk.Owner.Repo,
 			&sessionCode, &sessionRole,
@@ -501,4 +501,13 @@ func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArch
 		}
 	}
 	return out, nil
+}
+
+// SetDeckQuestion writes what the deck asks; nil removes it.
+func (r *ContentRepo) SetDeckQuestion(ctx context.Context, deckID int64, question *string) error {
+	q := QuerierFromContext(ctx, r.pool)
+	if _, err := q.Exec(ctx, `UPDATE decks SET question = $1 WHERE id = $2`, question, deckID); err != nil {
+		return fmt.Errorf("set deck %d question: %w", deckID, err)
+	}
+	return nil
 }

@@ -284,3 +284,56 @@ func (p GatewayProposal) NormalizedAction() string {
 		return GatewayProposalActionCreate
 	}
 }
+
+// DeckQuestionMaxLen is the longest question a deck can carry, in characters.
+const DeckQuestionMaxLen = 120
+
+// ValidateDeckQuestion checks the question of a deck: one line of 1 to
+// DeckQuestionMaxLen characters. nil or blank means no question.
+func ValidateDeckQuestion(raw *string) (*string, *Refusal) {
+	if raw == nil {
+		return nil, nil
+	}
+	q := strings.TrimSpace(*raw)
+	if q == "" {
+		return nil, nil
+	}
+	if strings.ContainsAny(q, "\r\n") {
+		return nil, InvalidInput(
+			apiv3.CodeInvalidField,
+			"The question of a deck is one line.",
+			"Write the question on one line, without a line break.",
+			apiv3.FieldProblem{Name: "question", Problem: "must be one line"},
+		)
+	}
+	if utf8.RuneCountInString(q) > DeckQuestionMaxLen {
+		return nil, InvalidInput(
+			apiv3.CodeInvalidField,
+			fmt.Sprintf("The question of a deck is at most %d characters.", DeckQuestionMaxLen),
+			"Shorten the question to one line of 120 characters or fewer.",
+			apiv3.FieldProblem{Name: "question", Problem: "must be 1 to 120 characters"},
+		)
+	}
+	return &q, nil
+}
+
+// ValidateRecommended checks the recommended choice of a panel: a 1-based index of
+// one of its choices. nil means none.
+func ValidateRecommended(rec *int, choices []DeckChoice) *Refusal {
+	if rec == nil {
+		return nil
+	}
+	if *rec < 1 || *rec > len(choices) {
+		what := fmt.Sprintf("choice %d", *rec)
+		if len(choices) == 0 {
+			what = "a choice: this panel offers none"
+		}
+		return InvalidInput(
+			apiv3.CodeInvalidField,
+			fmt.Sprintf("The recommended choice must be one of the panel's choices, not %s.", what),
+			fmt.Sprintf("Give the 1-based position of one of the %d choices of this panel, or omit it.", len(choices)),
+			apiv3.FieldProblem{Name: "recommended", Problem: "must be the 1-based index of one of the panel's choices"},
+		)
+	}
+	return nil
+}

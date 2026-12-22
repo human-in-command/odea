@@ -26,6 +26,8 @@ type DeckLifecycleRepository interface {
 type DeckMetadataRepository interface {
 	// RefreshDeckNature sets a deck to decide or to read after the choices its blocks offer.
 	RefreshDeckNature(ctx context.Context, deckID int64) error
+	// SetDeckQuestion writes what the deck asks; nil removes it.
+	SetDeckQuestion(ctx context.Context, deckID int64, question *string) error
 	// SetDeckArchived writes the archive markers of a deck; nil timestamp and
 	// author restore it.
 	SetDeckArchived(ctx context.Context, deckID int64, archivedAt *time.Time, archivedBy *string) error
