@@ -161,16 +161,16 @@ test('rearm action forwards the selected duration', async () => {
   try {
     const { panelGateway } = await import('../../../web/js/threads/thread-gateway.js');
     setAppLanguage('fr');
-    const { bouton, panneau } = panelGateway({ id: 42 });
-    bouton.click();
+    const { button, panel } = panelGateway({ id: 42 });
+    button.click();
     await new Promise((r) => setTimeout(r, 15));
 
-    const durationSelect = panneau.querySelector('.pass-duration');
+    const durationSelect = panel.querySelector('.pass-duration');
     assert.ok(durationSelect, 'duration select rendered');
     durationSelect.value = '720';
 
     const rearmLabel = tp('pass.new_code');
-    const buttons = panneau.querySelectorAll('.btn');
+    const buttons = panel.querySelectorAll('.btn');
     const rearmBtn = buttons.find((b) => b.textContent === rearmLabel);
     assert.ok(rearmBtn, 'rearm button rendered for revoked gateway');
     rearmBtn.click();

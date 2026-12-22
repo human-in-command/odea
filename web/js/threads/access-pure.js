@@ -21,14 +21,14 @@
  * @typedef {object} ThreadAccess
  * @property {string} [access]
  * @property {boolean} [access_editable]
- * @property {string} [access_reason]
+ * @property {string|null} [access_reason]
  */
 
 /**
  * The action offered in the ⋯ menu, or null when no switch is offered.
  * @typedef {object} AccessAction
- * @property {string} cible
- * @property {string} libelle
+ * @property {string} target
+ * @property {string} label
  * @property {string|null} confirmation
  */
 
@@ -57,12 +57,12 @@ export function accessTooltip(t) {
   const base = a === FREE
     ? tp('acc.open_tip')
     : tp('acc.invite_tip');
-  const reason = t.access_editable === true ? '' : String(t.access_reason || '').trim();
+  const reason = t?.access_editable === true ? '' : String(t?.access_reason || '').trim();
   return reason ? `${base} ${reason}` : base;
 }
 
 /**
- * The action offered in the ⋯ menu: `{cible, libelle, confirmation}`, or null when the
+ * The action offered in the ⋯ menu: `{target, label, confirmation}`, or null when the
  * access is unknown or cannot be changed. Switching to "libre" opens an access: it asks for
  * a confirmation (`confirmation`, the text); switching to "invitation" asks for none
  * (`confirmation` null).
@@ -71,10 +71,10 @@ export function accessTooltip(t) {
 export function accessAction(t) {
   if (!t || t.access_editable !== true) return null;
   if (t.access === FREE) {
-    return { cible: INVITATION, libelle: tp('acc.to_invite'), confirmation: null };
+    return { target: INVITATION, label: tp('acc.to_invite'), confirmation: null };
   }
   if (t.access === INVITATION) {
-    return { cible: FREE, libelle: tp('acc.to_open'),
+    return { target: FREE, label: tp('acc.to_open'),
       confirmation: tp('acc.to_open_confirm') };
   }
   return null;

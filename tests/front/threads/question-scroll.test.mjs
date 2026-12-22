@@ -15,16 +15,16 @@ test('pendingQuestionBelow detects stacked questions below', () => {
 });
 
 test('stickAfterThreadResponse freezes scroll while another question remains below', () => {
-  // Stack of questions touching the very bottom of the thread (`etaitColle: true`):
+  // Stack of questions touching the very bottom of the thread (`wasStuck: true`):
   // answering the 1st MUST NOT leave the stream stuck at the bottom.
-  assert.equal(stickAfterThreadResponse({ etaitColle: true, questionPlusBas: true }), false);
-  assert.equal(stickAfterThreadResponse({ etaitColle: false, questionPlusBas: true }), false);
+  assert.equal(stickAfterThreadResponse({ wasStuck: true, questionBelow: true }), false);
+  assert.equal(stickAfterThreadResponse({ wasStuck: false, questionBelow: true }), false);
 
   // Single question at the bottom of the thread: keeps the natural follow of the bottom.
-  assert.equal(stickAfterThreadResponse({ etaitColle: true, questionPlusBas: false }), true);
+  assert.equal(stickAfterThreadResponse({ wasStuck: true, questionBelow: false }), true);
 
   // Single question higher in the history (user scrolled up): does not jump to the bottom.
-  assert.equal(stickAfterThreadResponse({ etaitColle: false, questionPlusBas: false }), false);
+  assert.equal(stickAfterThreadResponse({ wasStuck: false, questionBelow: false }), false);
 });
 
 test('stickAfterNewMessages does not scroll back down on inline question reply', () => {
@@ -33,33 +33,33 @@ test('stickAfterNewMessages does not scroll back down on inline question reply',
 
   // Frozen inline answer: the human message created by /api/ui/reponse does NOT force the jump to the bottom.
   assert.equal(stickAfterNewMessages({
-    etaitColle: false,
+    wasStuck: false,
     messages: msgHumain,
     humanType: 'humain',
-    reponseFilEnCours: true,
+    threadReplyInFlight: true,
   }), false);
 
   // Normal message sent from the composer: does stick to the bottom.
   assert.equal(stickAfterNewMessages({
-    etaitColle: false,
+    wasStuck: false,
     messages: msgHumain,
     humanType: 'humain',
-    reponseFilEnCours: false,
+    threadReplyInFlight: false,
   }), true);
 
   // Agent message while reading higher up: stays up.
   assert.equal(stickAfterNewMessages({
-    etaitColle: false,
+    wasStuck: false,
     messages: msgAgent,
     humanType: 'humain',
-    reponseFilEnCours: false,
+    threadReplyInFlight: false,
   }), false);
 
   // Already at the bottom: stays at the bottom.
   assert.equal(stickAfterNewMessages({
-    etaitColle: true,
+    wasStuck: true,
     messages: msgAgent,
     humanType: 'humain',
-    reponseFilEnCours: false,
+    threadReplyInFlight: false,
   }), true);
 });
