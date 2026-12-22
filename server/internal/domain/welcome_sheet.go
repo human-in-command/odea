@@ -89,7 +89,7 @@ func WelcomeMainCommands() string {
 		"  odea request <thread> [--to <address>…] + text — post a request",
 		"  odea status <message> <in_progress|done> [--result <line>] — where I stand on a request I received",
 		"  odea close <thread> <conclusion>… — close a thread",
-		"  odea spawn [<thread>] --machine <machine> --role <role> [+ brief] — spawn a session on a machine",
+		"  odea spawn [<thread>] [--machine <machine>] --role <role> [+ brief] — spawn a session on a machine",
 		"  odea terminate [<session>] [--action <n>] — terminate a spawned session",
 		"  odea pulse — who is listening",
 	}, "\n") + "\n"

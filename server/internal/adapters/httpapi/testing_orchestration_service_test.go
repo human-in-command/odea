@@ -23,6 +23,7 @@ func (rt *Router) registerTestOrchestrationRoutes() *orchestrationhttp.Handler {
 		PublishSessionTeamUIEventAsync: rt.publishSessionTeamUIEventAsync,
 		PublishedPublicKey:             rt.publishedPublicKey,
 		ServedVersionForMachine:        rt.servedVersionForMachine,
+		LaunchMachineFacts:             rt.machinesHandler.LaunchMachineFacts,
 	})
 	return rt.orchestrationHandler
 }

@@ -4053,6 +4053,79 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/sessions/spawn/offers:
+    get:
+      operationId: get_sessions_spawn_offers
+      summary: "List what each machine the caller may launch on offers to a launch; launches nothing"
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: thread_id
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: project
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: folder
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: tool
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: model
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: effort
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: isolation
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: because
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: approved_by
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3LaunchOffersResponse'
+        '4XX':
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/sessions/me:
     get:
       operationId: get_sessions_me
@@ -26154,6 +26227,73 @@ components:
           $ref: '#/components/schemas/Apiv3Participant'
         thread_id:
           type: integer
+    Apiv3LaunchMissing:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - isolation_unsupported
+            - model_not_offered
+            - no_accepted_tool
+            - no_agent
+            - offline
+            - project_absent
+            - project_not_approved
+            - project_tools_excluded
+            - refused
+            - tool_not_offered
+        why:
+          type: string
+    Apiv3LaunchOffer:
+      type: object
+      required:
+        - machine
+        - missing
+        - project
+        - tools
+      properties:
+        load:
+          $ref: '#/components/schemas/Apiv3MachineLoad'
+        machine:
+          type: string
+        missing:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3LaunchMissing'
+        project:
+          type: string
+          enum:
+            - absent
+            - approved
+            - not_approved
+            - unknown
+        sessions_at_work:
+          type: integer
+        tools:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+    Apiv3LaunchOffersResponse:
+      type: object
+      required:
+        - offers
+        - own_machine_only
+      properties:
+        offers:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3LaunchOffer'
+        own_machine_only:
+          type: boolean
     Apiv3LaunchResult:
       type: object
       required:

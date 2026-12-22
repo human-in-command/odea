@@ -1725,8 +1725,36 @@ export interface Apiv3JoinThreadResponse {
   participant: Apiv3Participant;
 }
 
+/** Go: odea/shared/apiv3.LaunchMissing */
+export interface Apiv3LaunchMissing {
+  code: Apiv3LaunchMissingReason;
+  why?: string;
+}
+
+/** Go: odea/shared/apiv3.LaunchMissingReason */
+export type Apiv3LaunchMissingReason = 'isolation_unsupported' | 'model_not_offered' | 'no_accepted_tool' | 'no_agent' | 'offline' | 'project_absent' | 'project_not_approved' | 'project_tools_excluded' | 'refused' | 'tool_not_offered';
+
 /** Go: odea/shared/apiv3.LaunchModelSource */
 export type Apiv3LaunchModelSource = 'arbitration' | 'odea' | 'requested' | 'tool';
+
+/** Go: odea/shared/apiv3.LaunchOffer */
+export interface Apiv3LaunchOffer {
+  machine: string;
+  load?: Apiv3MachineLoad;
+  sessions_at_work?: number;
+  tools: string[] | null;
+  project: Apiv3LaunchProjectState;
+  missing: Apiv3LaunchMissing[] | null;
+}
+
+/** Go: odea/shared/apiv3.LaunchOffersResponse */
+export interface Apiv3LaunchOffersResponse {
+  offers: Apiv3LaunchOffer[] | null;
+  own_machine_only: boolean;
+}
+
+/** Go: odea/shared/apiv3.LaunchProjectState */
+export type Apiv3LaunchProjectState = 'absent' | 'approved' | 'not_approved' | 'unknown';
 
 /** Go: odea/shared/apiv3.LaunchResult */
 export interface Apiv3LaunchResult {
@@ -10390,6 +10418,7 @@ export interface Routes {
   'GET /api/v3/services/published': ServicesPayload;
   'GET /api/v3/sessions': SessionListSessionsResponseJSON;
   'GET /api/v3/sessions/me': Apiv3Session;
+  'GET /api/v3/sessions/spawn/offers': Apiv3LaunchOffersResponse;
   'GET /api/v3/sessions/{session_id}': Apiv3Session;
   'GET /api/v3/sessions/{session_id}/capabilities': Apiv3SessionCapabilitiesResponse;
   'GET /api/v3/sessions/{session_id}/served-welcome': Apiv3SessionServedWelcomeResponse;

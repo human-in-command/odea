@@ -405,25 +405,26 @@ func (s *Service) launchCheckThreadParticipant(ctx context.Context, actor domain
 	return nil
 }
 
-func (s *Service) launchResolveLevelAndMachine(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext) (int, domain.Machine, string, error) {
-	machineName := prepared.machineName
+// launchCheckRequest refuses what a launch refuses whatever its machine, and
+// returns the rank asked.
+func (s *Service) launchCheckRequest(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext) (int, error) {
 	rank, ref := domain.ParseLevel(in.Level)
 	if ref != nil {
 		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
-		return 0, domain.Machine{}, machineName, ref
+		return 0, ref
 	}
 	if ref := domain.CheckLevelWithoutExplicitChoice(in.Level, prepared.rawTool, prepared.sel.model); ref != nil {
 		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
-		return 0, domain.Machine{}, machineName, ref
+		return 0, ref
 	}
 	if ref := domain.CheckModelRequiresTool(prepared.rawTool, prepared.sel.model); ref != nil {
 		s.notifyLaunchRefusal(ctx, rc, prepared.sel, ref)
-		return 0, domain.Machine{}, machineName, ref
+		return 0, ref
 	}
 	// An agent's pre-flight: a plain 409 before anything is created or posted.
 	if ref := domain.CheckSpawnChoice(actor, in.AvailabilityID != nil && *in.AvailabilityID > 0,
 		in.Level, prepared.rawTool, prepared.sel.model, in.Reasoning, in.Because, in.ApprovedBy); ref != nil {
-		return 0, domain.Machine{}, machineName, ref
+		return 0, ref
 	}
 	// An explicit max level is refused before any arbitration; the model
 	// that will really run is judged once resolved, below.
@@ -431,9 +432,18 @@ func (s *Service) launchResolveLevelAndMachine(ctx context.Context, actor domain
 		var permRef *domain.Refusal
 		if errors.As(permErr, &permRef) {
 			s.notifyLaunchRefusal(ctx, rc, prepared.sel, permRef)
-			return 0, domain.Machine{}, machineName, permRef
+			return 0, permRef
 		}
-		return 0, domain.Machine{}, machineName, permErr
+		return 0, permErr
+	}
+	return rank, nil
+}
+
+func (s *Service) launchResolveLevelAndMachine(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext) (int, domain.Machine, string, error) {
+	machineName := prepared.machineName
+	rank, err := s.launchCheckRequest(ctx, actor, in, prepared, rc)
+	if err != nil {
+		return 0, domain.Machine{}, machineName, err
 	}
 	if machineName == "" {
 		ref := domain.InvalidInput(
