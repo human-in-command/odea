@@ -53,23 +53,23 @@ test('server refusals, in plain language, per file', () => {
 });
 
 test('progress: pending, uploading, done, with refusals', () => {
-  const l = (...etats) => etats.map((e, i) => ({ etat: e, nom: `f${i}.png` }));
-  assert.equal(T.progression(l('attente', 'attente', 'attente')).texte, '3 fichiers à ajouter');
-  assert.equal(T.progression(l('ok', 'envoi', 'attente')).texte, '1 / 3 envoyé — envoi de f1.png…');
-  assert.equal(T.progression(l('ok', 'ok', 'envoi')).texte, '2 / 3 envoyés — envoi de f2.png…');
+  const l = (...etats) => etats.map((e, i) => ({ state: e, name: `f${i}.png` }));
+  assert.equal(T.progression(l('attente', 'attente', 'attente')).text, '3 fichiers à ajouter');
+  assert.equal(T.progression(l('ok', 'envoi', 'attente')).text, '1 / 3 envoyé — envoi de f1.png…');
+  assert.equal(T.progression(l('ok', 'ok', 'envoi')).text, '2 / 3 envoyés — envoi de f2.png…');
   const fini = T.progression(l('ok', 'ok', 'ok'));
-  assert.equal(fini.texte, '3 fichiers ajoutés à l’assemblage');
-  assert.equal(fini.fini, true);
-  assert.equal(T.progression(l('ok')).texte, '1 fichier ajouté à l’assemblage');
-  assert.equal(T.progression(l('ok', 'refus', 'ok')).texte, '2 fichiers ajoutés à l’assemblage, 1 refusé');
-  assert.equal(T.progression(l('refus', 'refus')).texte, 'Aucun fichier ajouté, 2 refusés');
-  assert.equal(T.progression(l('ok', 'attente')).texte, '1 / 2 envoyé · 1 fichier à ajouter');
+  assert.equal(fini.text, '3 fichiers ajoutés à l’assemblage');
+  assert.equal(fini.finished, true);
+  assert.equal(T.progression(l('ok')).text, '1 fichier ajouté à l’assemblage');
+  assert.equal(T.progression(l('ok', 'refus', 'ok')).text, '2 fichiers ajoutés à l’assemblage, 1 refusé');
+  assert.equal(T.progression(l('refus', 'refus')).text, 'Aucun fichier ajouté, 2 refusés');
+  assert.equal(T.progression(l('ok', 'attente')).text, '1 / 2 envoyé · 1 fichier à ajouter');
   // a refusal before sending does not enter "n / N envoyés"
-  const avant = [{ etat: 'refus', avant: true, nom: 'v.mp4' }, { etat: 'attente', nom: 'a.png' }];
-  assert.equal(T.progression(avant).texte, '1 fichier à ajouter · 1 refusé');
-  assert.equal(T.progression([avant[0]]).texte, '1 fichier refusé');
-  assert.equal(T.progression([avant[0]]).fini, false);
-  assert.equal(T.progression([avant[0], { etat: 'ok', nom: 'a.png' }]).texte, '1 fichier ajouté à l’assemblage, 1 refusé');
+  const avant = [{ state: 'refus', before: true, name: 'v.mp4' }, { state: 'attente', name: 'a.png' }];
+  assert.equal(T.progression(avant).text, '1 fichier à ajouter · 1 refusé');
+  assert.equal(T.progression([avant[0]]).text, '1 fichier refusé');
+  assert.equal(T.progression([avant[0]]).finished, false);
+  assert.equal(T.progression([avant[0], { state: 'ok', name: 'a.png' }]).text, '1 fichier ajouté à l’assemblage, 1 refusé');
   assert.equal(T.addLabel(1), 'Ajouter le fichier à l’assemblage');
   assert.equal(T.addLabel(3), 'Ajouter 3 fichiers à l’assemblage');
 });
