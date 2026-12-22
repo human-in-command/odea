@@ -239,3 +239,9 @@ test('hydrating the shipped tools catalog leaves fallback sheets unchanged', () 
     assert.equal(OUTILS[id].nom, before[id].nom, `${id} name`);
   }
 });
+
+test('hydrateCatalog keeps the declared prompt cache, and none for a tool without data', () => {
+  hydrateCatalog({ version: 'cache', providers: {}, tools: shipped.tools });
+  assert.deepEqual(OUTILS['claude-code'].promptCache, shipped.tools['claude-code'].prompt_cache);
+  assert.equal(OUTILS.opencode.promptCache, undefined);
+});

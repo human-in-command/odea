@@ -56,6 +56,69 @@ func (n MetricNature) Valid() bool {
 	}
 }
 
+// PromptCacheSetter identifies who decides how long a prompt cache lives.
+type PromptCacheSetter string
+
+// Prompt cache setters.
+const (
+	PromptCacheSetByClient   PromptCacheSetter = "client"
+	PromptCacheSetByProvider PromptCacheSetter = "provider"
+)
+
+// AllPromptCacheSetters returns every PromptCacheSetter value.
+func AllPromptCacheSetters() []PromptCacheSetter {
+	return []PromptCacheSetter{
+		PromptCacheSetByClient,
+		PromptCacheSetByProvider,
+	}
+}
+
+// Valid reports whether s belongs to the closed PromptCacheSetter list.
+func (s PromptCacheSetter) Valid() bool {
+	switch s {
+	case PromptCacheSetByClient, PromptCacheSetByProvider:
+		return true
+	default:
+		return false
+	}
+}
+
+// PromptCacheChoice is a cache lifetime a client can request.
+type PromptCacheChoice string
+
+// Prompt cache choices.
+const (
+	PromptCacheChoice5m PromptCacheChoice = "5m"
+	PromptCacheChoice1h PromptCacheChoice = "1h"
+)
+
+// AllPromptCacheChoices returns every PromptCacheChoice value.
+func AllPromptCacheChoices() []PromptCacheChoice {
+	return []PromptCacheChoice{
+		PromptCacheChoice5m,
+		PromptCacheChoice1h,
+	}
+}
+
+// Valid reports whether c belongs to the closed PromptCacheChoice list.
+func (c PromptCacheChoice) Valid() bool {
+	switch c {
+	case PromptCacheChoice5m, PromptCacheChoice1h:
+		return true
+	default:
+		return false
+	}
+}
+
+// CatalogPromptCache tells how a tool's prompt cache expires; an absent field
+// means unknown.
+type CatalogPromptCache struct {
+	SetBy           PromptCacheSetter   `json:"set_by,omitempty"`
+	Choices         []PromptCacheChoice `json:"choices,omitempty"`
+	LifetimeMinutes int                 `json:"lifetime_minutes,omitempty"`
+	Source          string              `json:"source,omitempty"`
+}
+
 // OfferPolicyMode defines how a provider filters host-offered model identifiers.
 type OfferPolicyMode string
 
@@ -152,22 +215,23 @@ type CatalogProvider struct {
 
 // CatalogTool holds the screen- and connector-facing metadata of a coding tool.
 type CatalogTool struct {
-	DisplayName               string        `json:"display_name"`
-	Family                    string        `json:"family,omitempty"`
-	Icon                      string        `json:"icon,omitempty"`
-	Engine                    string        `json:"engine,omitempty"`
-	NativeProvider            string        `json:"native_provider,omitempty"`
-	Aliases                   []string      `json:"aliases,omitempty"`
-	MultiProvider             bool          `json:"multi_provider,omitempty"`
-	AutoOrder                 int           `json:"auto_order,omitempty"`
-	Connectable               bool          `json:"connectable,omitempty"`
-	AutoRead                  bool          `json:"auto_read,omitempty"`
-	DefaultMetricNature       MetricNature  `json:"default_metric_nature,omitempty"`
-	SupportsWorktreeIsolation bool          `json:"supports_worktree_isolation,omitempty"`
-	AcceptedEfforts           []EffortLevel `json:"accepted_efforts,omitempty"`
-	AcceptsAnyEffort          bool          `json:"accepts_any_effort,omitempty"`
-	FallbackModels            []string      `json:"fallback_models,omitempty"`
-	DefaultModel              string        `json:"default_model,omitempty"`
+	DisplayName               string              `json:"display_name"`
+	Family                    string              `json:"family,omitempty"`
+	Icon                      string              `json:"icon,omitempty"`
+	Engine                    string              `json:"engine,omitempty"`
+	NativeProvider            string              `json:"native_provider,omitempty"`
+	Aliases                   []string            `json:"aliases,omitempty"`
+	MultiProvider             bool                `json:"multi_provider,omitempty"`
+	AutoOrder                 int                 `json:"auto_order,omitempty"`
+	Connectable               bool                `json:"connectable,omitempty"`
+	AutoRead                  bool                `json:"auto_read,omitempty"`
+	DefaultMetricNature       MetricNature        `json:"default_metric_nature,omitempty"`
+	SupportsWorktreeIsolation bool                `json:"supports_worktree_isolation,omitempty"`
+	AcceptedEfforts           []EffortLevel       `json:"accepted_efforts,omitempty"`
+	AcceptsAnyEffort          bool                `json:"accepts_any_effort,omitempty"`
+	FallbackModels            []string            `json:"fallback_models,omitempty"`
+	DefaultModel              string              `json:"default_model,omitempty"`
+	PromptCache               *CatalogPromptCache `json:"prompt_cache,omitempty"`
 }
 
 // CatalogModelFamily holds prefix-matched fallback metadata for a model family.

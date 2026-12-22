@@ -12,6 +12,7 @@
  * @property {boolean} [connectable]
  * @property {boolean} [releve_auto]
  * @property {boolean} [nom_libre]
+ * @property {import('../../../tests/front/types/api.generated.js').Apiv3CatalogPromptCache} [promptCache]
  */
 
 /** @type {Record<string, ToolSheet>} */
@@ -159,6 +160,7 @@ export function hydrateCatalog(catalog) {
       if (typeof spec.auto_read === 'boolean' ? spec.auto_read : Boolean(prev.releve_auto)) {
         entry.releve_auto = true;
       }
+      if (spec.prompt_cache) entry.promptCache = spec.prompt_cache;
       OUTILS[id] = entry;
       if (entry.icone && !Object.hasOwn(ICONES, entry.icone)) {
         ICONES[entry.icone] = { compte: entry.compte || entry.fournisseur || 'autre' };

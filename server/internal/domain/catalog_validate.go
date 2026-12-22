@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"sort"
 	"strings"
 )
@@ -81,6 +82,9 @@ func validateToolEntry(key string, t ToolSpec) error {
 	if t.DefaultCacheWriteTTL != "" && !t.DefaultCacheWriteTTL.Valid() {
 		return fmt.Errorf("tool %q: invalid default_cache_write_ttl %q", key, t.DefaultCacheWriteTTL)
 	}
+	if err := validatePromptCache(key, t.PromptCache); err != nil {
+		return err
+	}
 	if t.AutoOrder < 0 {
 		return fmt.Errorf("tool %q: negative auto_order", key)
 	}
@@ -88,6 +92,36 @@ func validateToolEntry(key string, t ToolSpec) error {
 		if !EffortLevel(strings.ToLower(strings.TrimSpace(eff))).Valid() {
 			return fmt.Errorf("tool %q: invalid accepted_effort %q", key, eff)
 		}
+	}
+	return nil
+}
+
+func validatePromptCache(tool string, p *PromptCacheSpec) error {
+	if p == nil {
+		return nil
+	}
+	if p.SetBy != "" && !p.SetBy.Valid() {
+		return fmt.Errorf("tool %q: invalid prompt_cache set_by %q", tool, p.SetBy)
+	}
+	if len(p.Choices) > 0 && p.SetBy != PromptCacheSetByClient {
+		return fmt.Errorf("tool %q: prompt_cache choices require set_by %q", tool, PromptCacheSetByClient)
+	}
+	for _, c := range p.Choices {
+		if c != CacheWriteTTL5m && c != CacheWriteTTL1h {
+			return fmt.Errorf("tool %q: invalid prompt_cache choice %q", tool, c)
+		}
+	}
+	if p.LifetimeMinutes < 0 {
+		return fmt.Errorf("tool %q: negative prompt_cache lifetime_minutes", tool)
+	}
+	if p.Source == "" {
+		if p.LifetimeMinutes > 0 || len(p.Choices) > 0 {
+			return fmt.Errorf("tool %q: prompt_cache figures require a source", tool)
+		}
+		return nil
+	}
+	if u, err := url.Parse(p.Source); err != nil || u.Scheme != "https" || u.Host == "" {
+		return fmt.Errorf("tool %q: prompt_cache source must be an https URL", tool)
 	}
 	return nil
 }
