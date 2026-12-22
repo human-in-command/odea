@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import screens_typecheck as st  # noqa: E402
@@ -106,6 +107,21 @@ class StrictCeilingsTest(unittest.TestCase):
             "improved.js: 2 errors, ceiling 5 — lower the ceiling to 2",
             "new-module.js: 1 errors, ceiling 0",
         ])
+
+
+class NpxResolutionTest(unittest.TestCase):
+    def argv_of_tsc(self, found):
+        done = mock.Mock(returncode=0, stdout="", stderr="")
+        with mock.patch.object(st.shutil, "which", return_value=found), \
+                mock.patch.object(st.subprocess, "run", return_value=done) as run:
+            st.count_errors()
+        return run.call_args.args[0]
+
+    def test_npx_runs_from_its_resolved_path(self):
+        self.assertEqual(self.argv_of_tsc("C:/node/npx.CMD")[0], "C:/node/npx.CMD")
+
+    def test_unresolved_npx_keeps_its_name(self):
+        self.assertEqual(self.argv_of_tsc(None)[0], "npx")
 
 
 if __name__ == "__main__":

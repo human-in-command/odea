@@ -11,7 +11,7 @@ Which test to write, and which commands CI runs for each area. Do not run test s
 
 ## What CI Runs, by Area Touched
 
-Do not run test suites locally; CI runs them on the pull request ([development-workflow](development-workflow.md)). Run `python3 tools/leak_gate.py check` before pushing.
+Do not run test suites locally; CI runs them on the pull request ([development-workflow](development-workflow.md)). Run `python3 tools/leak_gate.py check` before pushing. The pre-push hook also runs some of these command lines on the changed files (`tools/prepush_checks.py`): a command changed in `ci.yml` is changed there too.
 
 | Area touched | Command |
 |---|---|
