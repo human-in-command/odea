@@ -57,7 +57,7 @@ All of the above is guarded by `tests/front/architecture.test.mjs` (zero depende
 
 - `web/js/core/outils.js` (shared utilities), `web/js/plans/plan-metering.js` (plan metering): the only non-`*-pure.js` modules a `*-pure.js` may import.
 - `web/js/plans/account-quota-pure.js`: single source of truth for account/quota rules (see #561).
-- All i18n tokens in `web/js/i18n-pure.js`; UI/date formatting in `web/js/formats-pure.js`.
+- All i18n tokens in `web/js/i18n/i18n-pure.js`; UI/date formatting in `web/js/core/formats-pure.js`.
   Never copy a helper into a screen module — import the SSOT module.
 
 ## Refresh Without Losing Focus/Filters + `odea:lang` + Pagination
@@ -78,7 +78,7 @@ All of the above is guarded by `tests/front/architecture.test.mjs` (zero depende
 
 ## Size Ratchet Guardrails (`tests/front/architecture.test.mjs`)
 
-- **New JS module** at most **600 lines** (`web/js/i18n-pure.js`, the bilingual catalogue, is exempt).
+- **New JS module** at most **600 lines** (`web/js/i18n/i18n-pure.js`, the bilingual catalogue, is exempt).
 - **New CSS sheet** at most **500 lines**; `web/odea.css` at most 2452 lines (growth-frozen).
 - **Pre-existing over-cap files** may count **at most** their frozen count in the sorted tables
   (currently 12 JS files > 600 excluding `i18n-pure.js`; 0 CSS sheets > 500).
