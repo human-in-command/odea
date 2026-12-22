@@ -191,6 +191,7 @@ func (z *ZCode) startHold(r *launchedConversation) (*heldEngine, string, error) 
 	}
 	z.lmu.Lock()
 	r.Hold = true
+	r.refusal, r.refusals = "", 0
 	z.persist()
 	z.lmu.Unlock()
 	z.journal("conversation %s held by sentinel (engine %s)", r.Key, r.Folder)

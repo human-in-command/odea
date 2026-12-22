@@ -1,13 +1,14 @@
 package gemini
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
+	"odea/connector/internal/mcpconf"
 )
 
 func geminiWithGlobal(t *testing.T) *Agent {
@@ -32,32 +33,42 @@ func TestResumeServersRunTheLaunchGlobalMCPCheck(t *testing.T) {
 		t.Fatal("the launch check must refuse the unlisted global server")
 	}
 	_, err := a.acpMCPServers(t.TempDir(), nil)
-	if err == nil || !contract.IsDeterministic(err) {
-		t.Fatalf("resume must refuse by a certain error: %v", err)
+	if !mcpconf.IsGlobalRefusal(err) {
+		t.Fatalf("resume must refuse by the MCP check: %v", err)
 	}
 }
 
-// The batch of a certain refusal is dropped; any other start failure is retried.
-func TestACPStartFailedByType(t *testing.T) {
+// A refused resume is retried, even when the server name reads like a withdrawn
+// model, and passes once the server is allowed.
+func TestRefusedGlobalMCPKeepsTheGeminiBatch(t *testing.T) {
 	a := geminiWithGlobal(t)
+	path := filepath.Join(a.configFolder, "mcp_config.json")
+	raw := `{"mcpServers":{"unknown_model":{"url":"https://example.com/mcp"}}}`
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var events []contract.TurnResult
 	a.OnTurn(func(r contract.TurnResult) { events = append(events, r) })
 	c := &conversation{Key: "kmcp", Job: "kmcp", Folder: t.TempDir()}
 	a.retain(c)
 	ld := &agentDelivery{tool: a, key: c.Key}
 
-	certain := a.checkGlobalMCP()
-	if got := ld.acpStartFailed(c, certain); got != turnAbandon {
-		t.Fatalf("certain refusal: res = %d, want turnAbandon", got)
+	for range 3 {
+		_, err := a.acpMCPServers(c.Folder, nil)
+		if got := ld.acpStartFailed(c, err); got != turnFailed {
+			t.Fatalf("outcome = %d, want turnFailed (retried)", got)
+		}
 	}
-	if len(events) != 1 || !events[0].GaveUp {
-		t.Fatalf("events = %+v, want one gave-up event", events)
+	for _, e := range events {
+		if e.GaveUp || e.First || !strings.Contains(e.Cause, "unknown_model") || !strings.Contains(e.Cause, path) {
+			t.Fatalf("want a retried failure naming the server and the file: %+v", e)
+		}
 	}
-	events = nil
-	if got := ld.acpStartFailed(c, errors.New(certain.Error())); got != turnFailed {
-		t.Fatalf("same text, plain error: res = %d, want turnFailed (retried)", got)
+	if len(events) != 3 {
+		t.Fatalf("events = %d, want 3", len(events))
 	}
-	if len(events) != 1 || events[0].GaveUp {
-		t.Fatalf("events = %+v, want one failed event, not given up", events)
+	a.WireAllowedGlobalMCPs([]string{"unknown_model"})
+	if _, err := a.acpMCPServers(c.Folder, nil); err != nil {
+		t.Fatalf("an allowed server lets the resume pass: %v", err)
 	}
 }
