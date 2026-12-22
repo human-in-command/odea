@@ -12,9 +12,14 @@ package codex
 //     kept to date a refusal and to report the OpenAI plan quotas;
 //   - error {threadId, error{codexErrorInfo}, willRetry:false}: a turn that
 //     ended on a usage or rate limit is reported at once to Odea.
+//
+// The one request: without a recent notification (no running session), the
+// windows are asked for with account/rateLimits/read, to a daemon already
+// joined; same shape of answer as the notification.
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,13 +33,28 @@ import (
 // Provider: the account a Codex session is served by.
 const Provider = "openai"
 
-// RateLimitFreshness is the maximum age of an `account/rateLimits/updated`
-// notification still reported as a live quota reading. It exceeds the 15 min
-// shared server cadence plus the 5 min connector loop so every session
+// RateLimitFreshness is the maximum age of a rate limits reading (notification
+// or answer of the read) still reported as a live quota reading. It exceeds the
+// 15 min shared server cadence plus the 5 min connector loop so every session
 // measurement reaches Odea, while stopping re-reports once Codex is idle so
 // the server keeps the real measurement time instead of refreshing it with
 // stale figures.
 const RateLimitFreshness = 30 * time.Minute
+
+const (
+	rateLimitsReadMethod = "account/rateLimits/read"
+	// rateLimitsReadEvery: at most one request per default quota reading
+	// interval of the connector.
+	rateLimitsReadEvery = 5 * time.Minute
+)
+
+// Why a request for the plan's windows gave none. Fixed texts: the daemon's
+// own errors can hold local paths.
+const (
+	readUnanswered = "the Codex daemon did not answer the rate limits read"
+	readRefused    = "the Codex daemon refused the rate limits read"
+	readEmpty      = "the Codex daemon reported no rate limit window"
+)
 
 type contextFill struct {
 	used, max int64
@@ -58,6 +78,8 @@ type usageTracker struct {
 	plan      string
 	onPlan    func(provider, window string, resume time.Time, detail string)
 	now       func() time.Time
+	askedAt   time.Time // last account/rateLimits/read sent
+	unread    string    // why that request gave no window, "" otherwise
 }
 
 type persistedTokens struct {
@@ -229,37 +251,7 @@ func (u *usageTracker) Handle(m Message) {
 		}
 		u.mu.Unlock()
 	case "account/rateLimits/updated":
-		var p struct {
-			RateLimits struct {
-				Primary   *rateWindow `json:"primary"`
-				Secondary *rateWindow `json:"secondary"`
-				PlanType  string      `json:"planType"`
-			} `json:"rateLimits"`
-		}
-		if json.Unmarshal(m.Params, &p) != nil {
-			return
-		}
-		var w []rateWindow
-		if p.RateLimits.Primary != nil {
-			x := *p.RateLimits.Primary
-			x.fallback = "5h"
-			w = append(w, x)
-		}
-		if p.RateLimits.Secondary != nil {
-			x := *p.RateLimits.Secondary
-			x.fallback = "week"
-			w = append(w, x)
-		}
-		if len(w) > 0 {
-			plan := strings.TrimSpace(p.RateLimits.PlanType)
-			u.mu.Lock()
-			u.windows = w
-			u.windowsAt = u.now()
-			if plan != "" {
-				u.plan = plan
-			}
-			u.mu.Unlock()
-		}
+		u.keepRateLimits(m.Params)
 	case "error":
 		var p struct {
 			WillRetry bool `json:"willRetry"`
@@ -285,6 +277,93 @@ func (u *usageTracker) Handle(m Message) {
 		}
 		window, resume := QuotaWindow(kind, w, now)
 		cb(Provider, window, resume, contract.Truncate("Codex : "+kind+" — "+strings.TrimSpace(p.Error.Message), 300))
+	}
+}
+
+// keepRateLimits: keeps the plan windows of a `{rateLimits}` object, the
+// params of the notification as well as the answer of the read; false when it
+// states no window, and then nothing held is changed.
+func (u *usageTracker) keepRateLimits(body json.RawMessage) bool {
+	var p struct {
+		RateLimits struct {
+			Primary   *rateWindow `json:"primary"`
+			Secondary *rateWindow `json:"secondary"`
+			PlanType  string      `json:"planType"`
+		} `json:"rateLimits"`
+	}
+	if json.Unmarshal(body, &p) != nil {
+		return false
+	}
+	var w []rateWindow
+	if p.RateLimits.Primary != nil {
+		x := *p.RateLimits.Primary
+		x.fallback = "5h"
+		w = append(w, x)
+	}
+	if p.RateLimits.Secondary != nil {
+		x := *p.RateLimits.Secondary
+		x.fallback = "week"
+		w = append(w, x)
+	}
+	if len(w) == 0 {
+		return false
+	}
+	plan := strings.TrimSpace(p.RateLimits.PlanType)
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.windows, u.windowsAt, u.unread = w, u.now(), ""
+	if plan != "" {
+		u.plan = plan
+	}
+	return true
+}
+
+// readDue: true when the held windows are too old and no request was sent in
+// the interval; the slot is then taken.
+func (u *usageTracker) readDue() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	now := u.now()
+	if !u.windowsAt.IsZero() && now.Sub(u.windowsAt) <= RateLimitFreshness {
+		return false
+	}
+	if !u.askedAt.IsZero() && now.Sub(u.askedAt) < rateLimitsReadEvery {
+		return false
+	}
+	u.askedAt = now
+	return true
+}
+
+func (u *usageTracker) noteUnread(why string) {
+	u.mu.Lock()
+	u.unread = why
+	u.mu.Unlock()
+}
+
+// readRateLimits: asks an already joined daemon for the plan windows when the
+// held ones are too old. Neither the client nor the daemon is started for it.
+func (c *Codex) readRateLimits() {
+	d := c.daemonIfStarted()
+	if d == nil {
+		return
+	}
+	if ready, _, _ := d.State(); !ready || !c.usage.readDue() {
+		return
+	}
+	r, err := d.Do(rateLimitsReadMethod, nil, c.rateLimitsTimeout)
+	var refused *RPCError
+	switch {
+	case errors.As(err, &refused):
+		// A daemon too old for this method: nothing more to say than before.
+		if known := ProbeMethods(refused); known != nil && !known[rateLimitsReadMethod] {
+			c.usage.noteUnread("")
+			return
+		}
+		c.usage.noteUnread(readRefused)
+	case err != nil:
+		c.usage.noteUnread(readUnanswered)
+	case !c.usage.keepRateLimits(r):
+		c.usage.noteUnread(readEmpty)
 	}
 }
 
@@ -343,10 +422,9 @@ func WindowNameFromDuration(durationMin *int64, fallback string) string {
 	}
 }
 
-// RateLimitWindows (pure): converts the latest `account/rateLimits/updated`
-// snapshot into Odea quota windows. Returns nil when no measurement was
-// recorded, when it is older than RateLimitFreshness, or when every window has
-// already reset or is invalid.
+// RateLimitWindows (pure): converts the latest rate limits into Odea quota
+// windows. Returns nil when no measurement was recorded, when it is older than
+// RateLimitFreshness, or when every window has already reset or is invalid.
 func RateLimitWindows(windows []rateWindow, measuredAt, now time.Time) []contract.Window {
 	if len(windows) == 0 || measuredAt.IsZero() || now.Sub(measuredAt) > RateLimitFreshness {
 		return nil
@@ -385,16 +463,22 @@ func RateLimitWindows(windows []rateWindow, measuredAt, now time.Time) []contrac
 
 // ReadSessionQuotas: contract.SessionQuotas — the OpenAI plan's rolling
 // windows from the last recent `account/rateLimits/updated` notification, or
-// nil when no recent measurement is held.
+// asked of the daemon when that is too old. Without a recent measurement: nil,
+// or no window and why the request gave none.
 func (c *Codex) ReadSessionQuotas() *contract.Quotas {
+	c.readRateLimits()
 	c.usage.mu.Lock()
 	w := append([]rateWindow(nil), c.usage.windows...)
 	at := c.usage.windowsAt
 	plan := c.usage.plan
 	now := c.usage.now()
+	unread := c.usage.unread
 	c.usage.mu.Unlock()
 	windows := RateLimitWindows(w, at, now)
 	if len(windows) == 0 {
+		if unread != "" {
+			return &contract.Quotas{Unmeasured: unread}
+		}
 		return nil
 	}
 	return &contract.Quotas{

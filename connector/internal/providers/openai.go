@@ -14,9 +14,10 @@ package providers
 // token when present; it is not a secret and is only an indication.
 //
 // Quotas are read from the latest recent `account/rateLimits/updated`
-// notification reported by Codex in session (wired by the connector through
-// `SessionQuotas`). Without a recent measurement, the read reports that
-// nothing was measured rather than returning stale figures.
+// notification reported by Codex in session, or else asked of its daemon
+// (`account/rateLimits/read`), both wired by the connector through
+// `SessionQuotas`. Without a recent measurement, the read reports that
+// nothing was measured, and why when known, rather than stale figures.
 
 import (
 	"crypto/sha256"
@@ -53,7 +54,7 @@ func (*OpenAI) WhyNot() map[string]string { return nil }
 func (*OpenAI) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{
 		"odea/account.quota.read": {
-			Via:         "Codex daemon (account/rateLimits/updated)",
+			Via:         "Codex daemon (account/rateLimits/updated or read)",
 			Reliability: contract.Observed,
 		},
 	}
@@ -206,16 +207,27 @@ func (*OpenAI) Identifier(c contract.LocalAccount) string {
 	return s
 }
 
-// ReadQuotasCondition: contract.ReadsQuotas — ready only when the Codex
-// adapter holds a recent `account/rateLimits/updated` measurement.
-func (o *OpenAI) ReadQuotasCondition(contract.LocalAccount) string {
+// sessionReading: what the Codex adapter holds, and why it holds no window ("").
+func (o *OpenAI) sessionReading() (*contract.Quotas, string) {
 	if o.SessionQuotas == nil {
-		return "no Codex session quota source"
+		return nil, "no Codex session quota source"
 	}
-	if q := o.SessionQuotas(); q == nil || len(q.Windows) == 0 {
-		return "no recent Codex session rate limit reported"
+	q := o.SessionQuotas()
+	if q != nil && len(q.Windows) > 0 {
+		return q, ""
 	}
-	return ""
+	why := "no recent Codex session rate limit reported"
+	if q != nil && q.Unmeasured != "" {
+		why += " (" + q.Unmeasured + ")"
+	}
+	return nil, why
+}
+
+// ReadQuotasCondition: contract.ReadsQuotas — ready only when the Codex
+// adapter holds a recent rate limit measurement.
+func (o *OpenAI) ReadQuotasCondition(contract.LocalAccount) string {
+	_, why := o.sessionReading()
+	return why
 }
 
 // ReadQuotasConditionCode returns the structured code when ReadQuotasCondition refuses.
@@ -227,15 +239,12 @@ func (o *OpenAI) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaRea
 }
 
 // ReadQuotas: contract.ReadsQuotas — returns the rolling windows from the
-// latest recent Codex session rate-limit notification, or a Failure when
-// nothing recent was measured.
+// latest recent Codex rate limit reading, or a Failure when nothing recent was
+// measured.
 func (o *OpenAI) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
-	if o.SessionQuotas == nil {
-		return nil, &contract.Failure{Reason: "no Codex session quota source", Code: apiv3.QuotaReadNoRecentRateLimit}
-	}
-	q := o.SessionQuotas()
-	if q == nil || len(q.Windows) == 0 {
-		return nil, &contract.Failure{Reason: "no recent Codex session rate limit reported", Code: apiv3.QuotaReadNoRecentRateLimit}
+	q, why := o.sessionReading()
+	if q == nil {
+		return nil, &contract.Failure{Reason: why, Code: apiv3.QuotaReadNoRecentRateLimit}
 	}
 	out := *q
 	if out.Plan == "" {

@@ -273,7 +273,7 @@ export function sessionDims(ended, names, nowMs = Date.now()) {
     { key: 'account', label: tp('ss.f_account'), of: (s) => sessionAccountKey(s) || NO_ACCOUNT,
       name: (a) => (a === NO_ACCOUNT ? tp('ss.no_account') : a) },
     { key: 'period', label: tp('ss.f_period'), of: (s) => sessionPeriods(s, nowMs),
-      name: (p) => tp((SESSION_PERIODS.find(([k]) => k === p) || [0, 'ss.period_24h'])[1]) },
+      name: (p) => tp((SESSION_PERIODS.find(([k]) => k === p) || ['', 'ss.period_24h'])[1]) },
     ended
       ? { key: 'end', label: tp('ss.col_end_reason'), of: (s) => s.end_reason, name: names.end }
       : { key: 'context', label: tp('ss.gauge_ctx'), name: (n) => `≥ ${n} %`,

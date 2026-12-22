@@ -53,7 +53,7 @@ func Identity[C BaseConv](cv C) [][2]string {
 // conversation is ended, else the turn is memorized and followed in background.
 func LaunchTurn[C BaseConv](c *Core[C], cv C, argv []string, folder string, env []string, promptFile string) (Turn, error) {
 	startedAt := time.Now()
-	t, detached, err := LaunchProcess(c, argv, folder, env, TurnUnitName(c.Tool, cv.SpineName()))
+	t, scope, err := LaunchProcess(c, argv, folder, env, TurnUnitName(c.Tool, cv.SpineName()))
 	if err != nil {
 		if promptFile != "" {
 			_ = os.Remove(promptFile)
@@ -65,7 +65,7 @@ func LaunchTurn[C BaseConv](c *Core[C], cv C, argv []string, folder string, env 
 		c.SpinePersist()
 		return nil, contract.NewFailure("%s failed to start: %v", c.Tool, err)
 	}
-	Memorize(c, cv, t, detached, true, nil, "", promptFile, startedAt)
+	Memorize(c, cv, t, scope, true, nil, "", promptFile, startedAt)
 	c.SpineInBackground(func() { FollowFirstTurn(c, cv, t, argv, folder, env, promptFile, startedAt) })
 	return t, nil
 }
@@ -103,13 +103,13 @@ func FollowFirstTurn[C BaseConv](c *Core[C], cv C, t Turn, argv []string, folder
 				if terminated {
 					break
 				}
-				nt, detached, err := LaunchProcess(c, argv, folder, env, TurnUnitName(c.Tool, cv.SpineName()))
+				nt, scope, err := LaunchProcess(c, argv, folder, env, TurnUnitName(c.Tool, cv.SpineName()))
 				if err != nil {
 					c.SpineJournal("spawn %s: first-turn retry failed to start: %v", cv.SpineName(), err)
 					c.TurnGaveUp(cv.SpineKey(), true, fmt.Sprintf("%s failed to restart: %v", c.Tool, err))
 					break
 				}
-				Memorize(c, cv, nt, detached, true, nil, "", promptFile, startedAt)
+				Memorize(c, cv, nt, scope, true, nil, "", promptFile, startedAt)
 				t = nt
 				continue
 			}
@@ -161,11 +161,17 @@ func RenderFirstTurn[C BaseConv](c *Core[C], cv C, output string, errTurn error,
 		} else if c.Resumable(cv) {
 			c.SpineJournal("spawn %s: first turn failed, session resumable: %v",
 				cv.SpineName(), contract.JournalCause(err.Error()))
-			c.TurnFailed(cv.SpineKey(), true, err.Error())
+			c.ReportFailure(contract.TurnResult{
+				Key: cv.SpineKey(), First: true, Cause: err.Error(),
+				PlanExhausted: f.PlanExhausted,
+			})
 		} else {
 			c.SpineJournal("spawn %s: first turn failed, no session to resume: %v",
 				cv.SpineName(), contract.JournalCause(err.Error()))
-			c.TurnGaveUp(cv.SpineKey(), true, err.Error())
+			c.ReportFailure(contract.TurnResult{
+				Key: cv.SpineKey(), First: true, GaveUp: true,
+				Cause: err.Error(), PlanExhausted: f.PlanExhausted,
+			})
 		}
 		return
 	}
@@ -186,8 +192,8 @@ func RenderReadopted[C BaseConv](c *Core[C], cv C, ev *Persisted, output, errs s
 			cv.SpineName(), len(ev.Messages), contract.JournalCause(err.Error()))
 		if contract.ClassifyFailure(cause) == apiv3.TurnFailureModelGone {
 			c.TurnGaveUp(cv.SpineKey(), false, err.Error())
-		} else if !f.RateLimited {
-			c.TurnFailed(cv.SpineKey(), false, err.Error())
+		} else if ReportsFailure(f) {
+			c.ReportFailure(contract.TurnResult{Key: cv.SpineKey(), Cause: err.Error(), PlanExhausted: f.PlanExhausted})
 		}
 		return
 	}
@@ -236,22 +242,33 @@ func Terminate[C BaseConv](c *Core[C], target contract.TerminateTarget) (string,
 	ev := cv.SpinePersisted()
 	c.Mu.Unlock()
 	c.SpinePersist()
+	done, err := endTurn(c, cv, t, ev)
+	if err != nil {
+		return "", contract.NewFailure("cannot stop turn for %s: %v", name, err)
+	}
+	return "conversation " + name + ": " + done + "; will not resume" + EndScopes(c, cv, target.StopLeftovers), nil
+}
+
+// endTurn: stops the turn of a conversation just ended, if it still runs, and
+// says what was done.
+func endTurn[C BaseConv](c *Core[C], cv C, t Turn, ev *Persisted) (string, error) {
+	const stopped = "running turn stopped (process tree)"
 	if t != nil && !Done(t) && t.Active() {
 		if err := t.Stop(); err != nil {
-			return "", contract.NewFailure("cannot stop turn for %s: %v", name, err)
+			return "", err
 		}
 		EraseTurn(c, cv, t)
-		return "conversation " + name + ": running turn stopped (process tree), will not resume", nil
+		return stopped, nil
 	}
 	if ev != nil && Alive(c.Machine, ev.PID, ev.Start) {
 		if err := StopPid(ev.PID); err != nil {
-			return "", contract.NewFailure("cannot stop turn for %s: %v", name, err)
+			return "", err
 		}
 		ConcludeTurn(c, cv)
-		return "conversation " + name + ": running turn stopped (process tree), will not resume", nil
+		return stopped, nil
 	}
 	ConcludeTurn(c, cv)
-	return "conversation " + name + ": turn already finished, no process to stop; will not resume", nil
+	return "turn already finished, no process to stop", nil
 }
 
 // OpenDelivery: contract.Delivers — opens the shared queue of a conversation.
@@ -314,7 +331,7 @@ func RunBatch[C BaseConv](c *Core[C], key string, batch []Entry) BatchResult {
 		return BatchResult{Outcome: outcome}
 	}
 	startedAt := time.Now()
-	t, detached, err := LaunchProcess(c, prep.Argv, prep.Folder, prep.Env,
+	t, scope, err := LaunchProcess(c, prep.Argv, prep.Folder, prep.Env,
 		TurnUnitName(c.Tool, prep.Conv.SpineName()))
 	if err != nil {
 		if prep.PromptFile != "" {
@@ -342,7 +359,7 @@ func RunBatch[C BaseConv](c *Core[C], key string, batch []Entry) BatchResult {
 			ids = append(ids, e.ID)
 		}
 	}
-	Memorize(c, cv, t, detached, false, ids, "", prep.PromptFile, startedAt)
+	Memorize(c, cv, t, scope, false, ids, "", prep.PromptFile, startedAt)
 	defer EraseTurn(c, cv, t)
 	c.SpineJournal("conversation %s: turn started (session %s)", key, cv.SpineName())
 	return ReportTurn(c, prep, t, batch, startedAt)
@@ -380,8 +397,8 @@ func ReportTurn[C BaseConv](c *Core[C], prep TurnPrep[C], t Turn, batch []Entry,
 			c.TurnGaveUp(cv.SpineKey(), false, err.Error())
 			return BatchResult{Outcome: TurnGaveUp}
 		}
-		if !f.RateLimited {
-			c.TurnFailed(cv.SpineKey(), false, err.Error())
+		if ReportsFailure(f) {
+			c.ReportFailure(contract.TurnResult{Key: cv.SpineKey(), Cause: err.Error(), PlanExhausted: f.PlanExhausted})
 		}
 		return BatchResult{Outcome: TurnFailed, RetryAfter: f.RetryAfter, Transient: f.Transient}
 	}

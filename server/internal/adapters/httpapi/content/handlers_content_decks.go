@@ -31,6 +31,7 @@ func (h *Handler) handleCreateDeck(w http.ResponseWriter, r *http.Request) {
 		Choices  []json.RawMessage `json:"choices"`
 		Display  string            `json:"display"`
 		Pinned   bool              `json:"pinned"`
+		Question *string           `json:"question"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -50,12 +51,18 @@ func (h *Handler) handleCreateDeck(w http.ResponseWriter, r *http.Request) {
 		Audience: body.Audience,
 		State:    body.State,
 		Pinned:   body.Pinned,
+		Question: body.Question,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, DeckToJSON(deck, true))
+	out, err := h.deckResponse(r.Context(), actor, threadID, deck, true)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, deckWrittenResponse{DeckResponse: out, Warnings: domain.DeckWarnings(deck)})
 }
 
 func DecodeDeckChoices(raw []json.RawMessage) ([]domain.DeckChoice, error) {
@@ -250,7 +257,16 @@ func (h *Handler) handleListDecks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.maskDecksForViewer(r.Context(), actor.UserID, list)
-	items := deckListRows(list, humanName, blockStatsByDeck, remarkCountsByDeck, humanStatesByDeck, previewsByDeck, h.deps.DBReady)
+	turns := make(map[int64]domain.DeckTurn, len(list))
+	for _, dk := range list {
+		turn, err := h.deps.Content.DeckTurn(r.Context(), actor, threadID, dk, false)
+		if err != nil {
+			httpx.WriteError(w, r, h.deps.Logger, err)
+			return
+		}
+		turns[dk.ID] = turn
+	}
+	items := deckListRows(list, humanName, blockStatsByDeck, remarkCountsByDeck, humanStatesByDeck, previewsByDeck, turns, h.deps.DBReady)
 	httpx.WriteJSON(w, http.StatusOK, deckListResponse{
 		Items:      items,
 		Total:      len(items),
@@ -278,7 +294,11 @@ func (h *Handler) handleGetDeck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.maskDeckForViewer(r.Context(), actor.UserID, &deck)
-	out := DeckToJSON(deck, true)
+	out, err := h.deckResponse(r.Context(), actor, threadID, deck, true)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	if servedRound > 0 {
 		// the delivered round, as the human last received it: reviewed, not the draft
 		out.Round = servedRound
@@ -297,7 +317,12 @@ func (h *Handler) handleGetDeck(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Rounds = &roundsOut
 	humanName := h.deps.LookupHumanDisplayName(r.Context(), actor.UserID)
-	httpx.WriteJSON(w, http.StatusOK, h.buildDeckDetail(r, actor, threadID, deck, out, humanName))
+	detail, err := h.buildDeckDetail(r, actor, threadID, deck, out, humanName)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, detail)
 }
 
 // deckForRoundRead reads the deck a caller may see. A human reads the last round
@@ -333,7 +358,7 @@ func (h *Handler) deckForRoundRead(r *http.Request, actor domain.Actor, threadID
 
 // buildDeckDetail adds what only the detail screen asks for: the aggregates, the
 // human read state, the feedback of a review deck and the references its texts hold.
-func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID int64, deck domain.Deck, out DeckResponse, humanName string) deckDetailResponse {
+func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID int64, deck domain.Deck, out DeckResponse, humanName string) (deckDetailResponse, error) {
 	modAt := deck.CreatedAt
 	openPropsTotal := 0
 	for _, b := range deck.Blocks {
@@ -377,7 +402,13 @@ func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID 
 	if refs := h.reads().ResolveTextRefs(r.Context(), actor, refTexts...); refs != nil {
 		detail.Refs = refs
 	}
-	return detail
+	pending, err := h.lookupDeckPendingRemarks(r.Context(), actor, threadID, deck.ID)
+	if err != nil {
+		return deckDetailResponse{}, err
+	}
+	detail.PendingRemarkIDs = pending
+	detail.PendingRemarks = len(pending)
+	return detail, nil
 }
 
 func (h *Handler) handleSetDeckReady(w http.ResponseWriter, r *http.Request) {
@@ -406,11 +437,17 @@ func (h *Handler) handleSetDeckReady(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	deckOut, err := h.deckResponse(r.Context(), actor, threadID, res.Deck, true)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	httpx.WriteJSON(w, http.StatusOK, deckReadyResponse{
-		Deck:   DeckToJSON(res.Deck, true),
-		Round:  res.Round,
-		Blocks: res.Blocks,
-		Files:  res.Files,
+		Deck:     deckOut,
+		Round:    res.Round,
+		Blocks:   res.Blocks,
+		Files:    res.Files,
+		Warnings: domain.DeckWarnings(res.Deck),
 	})
 }
 
@@ -423,11 +460,15 @@ func deckListRows(
 	remarkCountsByDeck map[int64]int,
 	humanStatesByDeck map[int64]deckHumanState,
 	previewsByDeck map[int64]DeckPreview,
+	turns map[int64]domain.DeckTurn,
 	databaseAvailable bool,
 ) []deckListItemResponse {
 	items := make([]deckListItemResponse, 0, len(list))
 	for _, dk := range list {
 		item := deckListItemResponse{DeckResponse: DeckToJSON(dk, false)}
+		if turn, ok := turns[dk.ID]; ok {
+			item.Turn = turn
+		}
 		modAt := dk.CreatedAt
 		toReview := 0
 		versionMax := 1

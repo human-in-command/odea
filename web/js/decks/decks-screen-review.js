@@ -10,6 +10,7 @@ import { bindMenu } from '../core/menu.js';
 import { summary, deckRoundTabs, isCard } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { threadBannerState, threadReopenPath, reviewBarLabels, reviewBarPrimaryLabel, reviewBarEndActions } from './decks-pure.js';
+import { pendingRemarkCount } from './decks-round-pure.js';
 
 /** @param {{ d: any, state: any, local: any, isPastRound: () => boolean, openThread: () => boolean, reopenThread: (btn?: HTMLElement | null) => void, read: () => void, archiveAction: (action: string) => void, listAction: (action: string) => void }} ctx */
 function buildReadOnlyReviewActions({
@@ -125,7 +126,7 @@ export function createDeckReview({
   }
   function pendingFeedbackCount() {
     const genDraft = (local.reviewGenInput ? local.reviewGenInput.value : brs.lireDocument(docId)).trim() ? 1 : 0;
-    return (state.passeChoix || 0) + (state.passeNotes || 0) + genDraft;
+    return (state.passeChoix || 0) + pendingRemarkCount(state.doc) + genDraft;
   }
 
   let reopeningThread = false;

@@ -283,9 +283,7 @@ func (s *Service) persistConnectorChoices(ctx context.Context, rows []domain.Inv
 // write to its inventory choices. Every writer of inventory_choices calls it,
 // once the write is committed.
 func (s *Service) NotifyMachineConfigChanged(ctx context.Context, machineID int64) {
-	s.publishMachineWake(ctx, machineID, "config.updated", map[string]any{
-		"machine_id": machineID,
-	})
+	s.publishMachineWake(ctx, machineID, domain.LiveConfigUpdated{MachineID: machineID})
 }
 
 // RepositoryEndCheckInput holds the payload for POST /api/v3/sessions/{session_id}/repository-end-check.

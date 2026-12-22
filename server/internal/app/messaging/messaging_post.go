@@ -35,15 +35,13 @@ func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMe
 		shared.RecordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, in.ThreadID, threadOwnerID, "post_message", now, err)
 		return domain.Message{}, err
 	}
-	evType := "message_created"
-	if created.Kind == domain.MessageKindRequest {
-		evType = "request_created"
+	var posted domain.LiveEvent = domain.LiveMessageCreated{
+		ThreadID: thread.ID, MessageID: created.ID, Kind: string(created.Kind),
 	}
-	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, evType, map[string]any{
-		"thread_id":  thread.ID,
-		"message_id": created.ID,
-		"kind":       created.Kind,
-	}, now)
+	if created.Kind == domain.MessageKindRequest {
+		posted = domain.LiveRequestCreated{ThreadID: thread.ID, MessageID: created.ID, Kind: domain.MessageKind(created.Kind)}
+	}
+	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, posted, now)
 	if created.Kind != domain.MessageKindSystem {
 		created.UnwokenNote = s.wakeHibernatedForMessage(ctx, thread, created.AuthorSession, created, actor.Kind == domain.ActorOperator)
 	}

@@ -35,7 +35,7 @@ type Deps struct {
 	Sessions *sessionapp.Service
 	Reads    *httpx.ReadModel
 
-	PublishSessionTeamUIEventAsync    func(ctx context.Context, sessionIDs []int64, eventType string)
+	PublishSessionTeamUIEventAsync    func(ctx context.Context, sessionIDs []int64, live domain.LiveEvent)
 	LaunchInstruction                 func(ctx context.Context, launch sessionports.WelcomeLaunchAction) string
 	ResolveSessionPathID              func(ctx context.Context, actor domain.Actor, raw string) (int64, error)
 	LoadProjectIndex                  func(ctx context.Context, userID int64) *domain.ProjectIndex
@@ -86,6 +86,7 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 
 	// Usage, pulse, activity, and thread candidates
 	mux.HandleFunc("GET /api/v3/ui/usage", h.handleUIUsageParity)
+	mux.HandleFunc("GET /api/v3/ui/usage/models", h.handleUIUsageModels)
 	mux.HandleFunc("GET /api/v3/usage", h.handleUsage)
 	mux.HandleFunc("GET /api/v3/usage/sessions/{id}/minutes", h.handleUsageSessionMinutes)
 	mux.HandleFunc("GET /api/v3/pulse", h.handlePulseParity)

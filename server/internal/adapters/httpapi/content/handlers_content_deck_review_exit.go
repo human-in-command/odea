@@ -38,8 +38,8 @@ func BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string
 		DocumentID:    deck.ID,
 		Done:          true,
 		Filed:         true,
-		// the round "I'm done" closes: the round history dates it there (#136)
-		Round:    max(deck.Round, 1),
+		// the round "I'm done" closes: the round history dates it there (#136, #1915)
+		Round:    closedRound(deck),
 		ThreadID: threadID,
 		Title:    deck.Title,
 	}

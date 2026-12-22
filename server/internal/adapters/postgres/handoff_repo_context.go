@@ -63,3 +63,40 @@ func loadThreadOpenHumanCards(ctx context.Context, q Querier, threadID, readsFro
 	}
 	return cards
 }
+
+// loadThreadCorrectedCards returns the cards of the thread whose answer the
+// human corrected, most recent first.
+func loadThreadCorrectedCards(ctx context.Context, q Querier, threadID, readsFrom int64) []domain.HandoffCardSummary {
+	rows, err := q.Query(ctx, `
+		SELECT m.id, m.content, aa.corrected_at
+		FROM auto_answers aa
+		JOIN messages m ON m.id = aa.message_id
+		WHERE m.thread_id = $1
+		  AND m.id >= $2
+		  AND aa.status = 'corrected'
+		  AND m.deleted_at IS NULL
+		  AND m.withdrawn_at IS NULL
+		ORDER BY m.id DESC
+		LIMIT 10
+	`, threadID, readsFrom)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	var cards []domain.HandoffCardSummary
+	for rows.Next() {
+		var (
+			card        domain.HandoffCardSummary
+			correctedAt *time.Time
+		)
+		if err := rows.Scan(&card.MessageID, &card.PromptExcerpt, &correctedAt); err != nil {
+			continue
+		}
+		if correctedAt != nil {
+			card.DateLabel = correctedAt.UTC().Format("02/01 15:04")
+		}
+		cards = append(cards, card)
+	}
+	return cards
+}

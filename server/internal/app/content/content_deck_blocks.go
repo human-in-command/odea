@@ -22,6 +22,7 @@ type AddBlockInput struct {
 	AttachmentID *int64
 	Caption      string
 	Choices      []domain.DeckChoice
+	Recommended  *int   // 1-based index of the recommended choice; nil: none
 	Beside       bool   // beside the panel before it, below otherwise
 	Panel        *int64 // the block that opens the panel this one joins; nil: a panel of its own
 	After        *int64
@@ -68,6 +69,9 @@ func (s *Service) AddBlock(ctx context.Context, actor domain.Actor, threadID, de
 
 	choices, ref := domain.ValidateBlockChoices(blockType, in.Choices)
 	if ref != nil {
+		return domain.Block{}, ref
+	}
+	if ref := domain.ValidateRecommended(in.Recommended, choices); ref != nil {
 		return domain.Block{}, ref
 	}
 	if in.Panel != nil {
@@ -121,6 +125,7 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	b, err := s.stores.Blocks.CreateBlock(ctx, domain.Block{
 		Status:         domain.UndecidedBlockStatus(choices),
 		Choices:        choices,
+		Recommended:    in.Recommended,
 		Beside:         &in.Beside,
 		PanelID:        in.Panel,
 		DeckID:         deckID,
@@ -339,12 +344,13 @@ func remarkReplyToNotFound(replyToID int64) error {
 	)
 }
 
-// remarkRound returns the round a remark is attached to, preferring the deck's
-// current round and defaulting to 1.
+// remarkRound returns the round a remark is attached to: the round the human reads
+// (see domain.DeckReviewClose), which is the deck's round unless a later round is a
+// draft. It defaults to 1.
 func (s *Service) remarkRound(ctx context.Context, threadID int64, blk domain.Block) (int, error) {
 	remarkRound := blk.Round
 	if dk, dkErr := s.stores.Decks.GetDeck(ctx, threadID, blk.DeckID, true); dkErr == nil && dk.Round > 0 {
-		remarkRound = dk.Round
+		remarkRound, _ = domain.DeckReviewClose(dk.State, dk.Round)
 	}
 	if remarkRound <= 0 {
 		remarkRound = 1

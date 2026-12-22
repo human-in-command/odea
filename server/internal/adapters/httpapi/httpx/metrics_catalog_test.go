@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -163,3 +164,73 @@ func TestSessionMetricsWireShapes(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
+
+// TestBuildSessionMetricsViewContextMaxFromCatalog tests that when ContextMax is nil,
+// the value is resolved from the model catalog and the provenance fields are populated.
+func TestBuildSessionMetricsViewContextMaxFromCatalog(t *testing.T) {
+	now := time.Date(2026, 12, 2, 13, 30, 0, 0, time.UTC)
+	measuredAt := now.Add(-30 * time.Second)
+	used := 88_768
+
+	raw := BuildSessionMetricsView(now, SessionMetricsInput{
+		Model:       strPtr("gemini-2.5-pro"),
+		AgentType:   "gemini",
+		ContextUsed: &used,
+		// ContextMax is nil → should be resolved from catalog
+		MeasuredAt: &measuredAt,
+		InTurn:     boolPtr(true),
+	})
+	m, ok := raw.(SessionMetricsMeasured)
+	if !ok {
+		t.Fatalf("expected measured metrics view, got %T", raw)
+	}
+	if m.ContextMax == nil || *m.ContextMax != 1_048_576 {
+		t.Fatalf("expected context_max 1048576 from catalog, got %v", m.ContextMax)
+	}
+	if DerefStrPtr(m.ContextMaxSource) != "catalogue" {
+		t.Fatalf("expected context_max_source catalogue, got %v", m.ContextMaxSource)
+	}
+	if DerefStrPtr(m.ContextMaxReliability) != "official" {
+		t.Fatalf("expected context_max_reliability official, got %v", m.ContextMaxReliability)
+	}
+	if *m.ContextMaxNote == "" || !strings.Contains(*m.ContextMaxNote, "Gemini API") {
+		t.Fatalf("expected context_max_note to contain catalog source, got %v", *m.ContextMaxNote)
+	}
+	if m.Percent == nil || *m.Percent != 8 {
+		t.Fatalf("expected percent 8, got %v", m.Percent)
+	}
+}
+
+// TestBuildSessionMetricsViewContextMaxDeclaredNeverOverwritten tests that a
+// declared context_max from the connector is never overwritten by the catalog.
+func TestBuildSessionMetricsViewContextMaxDeclaredNeverOverwritten(t *testing.T) {
+	now := time.Date(2026, 12, 2, 13, 30, 0, 0, time.UTC)
+	measuredAt := now.Add(-30 * time.Second)
+	used := 88_768
+	declaredMax := 500_000
+
+	raw := BuildSessionMetricsView(now, SessionMetricsInput{
+		Model:       strPtr("gemini-2.5-pro"),
+		AgentType:   "gemini",
+		ContextMax:  &declaredMax,
+		ContextUsed: &used,
+		MeasuredAt:  &measuredAt,
+		InTurn:      boolPtr(true),
+		DeclaredModels: []DeclaredModelWindow{
+			{ID: "gemini-2.5-pro", Window: 500_000},
+		},
+	})
+	m, ok := raw.(SessionMetricsMeasured)
+	if !ok {
+		t.Fatalf("expected measured metrics view, got %T", raw)
+	}
+	if m.ContextMax == nil || *m.ContextMax != 500_000 {
+		t.Fatalf("expected context_max 500000 (declared), got %v", m.ContextMax)
+	}
+	if DerefStrPtr(m.ContextMaxSource) != "adapter" {
+		t.Fatalf("expected context_max_source adapter (declared), got %v", m.ContextMaxSource)
+	}
+	if m.Percent == nil || *m.Percent != 18 {
+		t.Fatalf("expected percent 18 (88768/500000~17.8%% rounded), got %v", *m.Percent)
+	}
+}

@@ -186,12 +186,9 @@ func (s *Service) publishSweptPermissions(ctx context.Context, swept []workerpor
 		return
 	}
 	for _, sw := range swept {
-		raw, _ := json.Marshal(map[string]any{"request_id": sw.RequestID, "state": sw.State})
-		_ = s.bus.Publish(ctx, orchestrationapp.PermissionChannel(sw.RequestID), ports.Event{
-			Type:       "permission.closed",
-			Payload:    raw,
-			OccurredAt: now,
-		})
+		// The payload holds strings only: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LivePermissionClosed{RequestID: sw.RequestID, State: sw.State}, "", now)
+		_ = s.bus.Publish(ctx, orchestrationapp.PermissionChannel(sw.RequestID), ev)
 	}
 }
 
@@ -234,12 +231,11 @@ func (s *Service) sweepThreadFreshness(ctx context.Context, now time.Time) (int,
 		if closed {
 			count++
 			events = append(events, pendingThreadEvent{
-				ThreadID:  th.ID,
-				EventType: "thread.closed_cold",
-				Payload: map[string]any{
-					"thread_id": th.ID,
-					"state":     domain.ThreadStateClosed,
-					"reason":    "cold",
+				ThreadID: th.ID,
+				Event: domain.LiveThreadClosedCold{
+					Reason:   "cold",
+					State:    domain.ThreadStateClosed,
+					ThreadID: th.ID,
 				},
 			})
 		}
@@ -293,11 +289,10 @@ func (s *Service) sweepIdleSessions(ctx context.Context, now time.Time) (int, []
 			}
 			for _, tid := range tids {
 				events = append(events, pendingThreadEvent{
-					ThreadID:  tid,
-					EventType: "session.expired",
-					Payload: map[string]any{
-						"thread_id":  tid,
-						"session_id": sess.SessionID,
+					ThreadID: tid,
+					Event: domain.LiveSessionExpired{
+						SessionID: sess.SessionID,
+						ThreadID:  tid,
 					},
 				})
 			}
@@ -329,11 +324,8 @@ func (s *Service) sweepOrphanActions(ctx context.Context, now time.Time) (int, [
 		if reason == "" {
 			continue
 		}
-		resPayload, _ := json.Marshal(map[string]any{
-			"status":         "expired",
-			"detail":         reason,
-			"expired":        true,
-			"previous_state": act.State,
+		resPayload, _ := json.Marshal(expiredActionResult{
+			Detail: reason, Expired: true, PreviousState: act.State, Status: "expired",
 		})
 		failed, err := s.failOrphanAction(ctx, act, reason, resPayload, now)
 		if err != nil {
@@ -343,19 +335,26 @@ func (s *Service) sweepOrphanActions(ctx context.Context, now time.Time) (int, [
 			count++
 			if act.OriginThreadID != nil {
 				events = append(events, pendingThreadEvent{
-					ThreadID:  *act.OriginThreadID,
-					EventType: "action.failed",
-					Payload: map[string]any{
-						"thread_id": *act.OriginThreadID,
-						"action_id": act.ID,
-						"type":      act.Type,
-						"state":     domain.ActionStateFailed,
+					ThreadID: *act.OriginThreadID,
+					Event: domain.LiveActionFailed{
+						ActionID: act.ID,
+						State:    domain.ActionStateFailed,
+						ThreadID: *act.OriginThreadID,
+						Type:     act.Type,
 					},
 				})
 			}
 		}
 	}
 	return count, events, nil
+}
+
+// expiredActionResult is the result stored on an action that expired.
+type expiredActionResult struct {
+	Detail        string `json:"detail"`
+	Expired       bool   `json:"expired"`
+	PreviousState string `json:"previous_state"`
+	Status        string `json:"status"`
 }
 
 // orphanActionExpiryReason returns the expiry reason for an orphan action

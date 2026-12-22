@@ -1061,7 +1061,8 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 		t.Fatalf("launch_requested lines on wake = %d, want 1", stage2Count)
 	}
 
-	// Classic handoff: DepositHandoffNote emits both note_deposited (hibernated absent) and launch_requested.
+	// Classic handoff: DepositHandoffNote moves the handoff line through
+	// note_deposited (hibernated absent) then launch_requested.
 	classicSessID, classicThreadID := seedAttachedSession(99)
 	if _, err := orchSvc.RequestHandoff(ctx, opActor, classicSessID, orchestrationapp.RequestHandoffInput{
 		Reason: "classic check",
@@ -1096,8 +1097,11 @@ func TestWarmHibernateAttachSpawnBatchCapAndStageLinesPG17(t *testing.T) {
 		}
 		stages = append(stages, st)
 	}
-	if len(stages) != 2 || stages[0] != domain.HandoffLineStageNoteDeposited || stages[1] != domain.HandoffLineStageLaunchRequested {
-		t.Fatalf("classic handoff stages = %v, want [%s %s]", stages, domain.HandoffLineStageNoteDeposited, domain.HandoffLineStageLaunchRequested)
+	// A classic handoff keeps a single line per thread, updated stage by
+	// stage: the deposit and the launch land on that same line, which rests
+	// at launch_requested.
+	if len(stages) != 1 || stages[0] != domain.HandoffLineStageLaunchRequested {
+		t.Fatalf("classic handoff stages = %v, want [%s]", stages, domain.HandoffLineStageLaunchRequested)
 	}
 }
 

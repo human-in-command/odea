@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { goalStaleLine, canConfirmGoal, goalCardSig } from '../../../web/js/threads/goal-pure.js';
+import { goalStaleLine, goalReminderLine, canConfirmGoal, goalCardSig } from '../../../web/js/threads/goal-pure.js';
 import { eventRendering } from '../../../web/js/events/events-pure.js';
 import * as I from '../../../web/js/i18n/i18n-pure.js';
 
@@ -33,6 +33,24 @@ test('goalStaleLine formats sober FR and EN status lines with date and message c
     const fresh = { ...staleThread, goal_stale: false };
     assert.equal(goalStaleLine(fresh, tpFor('fr')), null);
     assert.equal(goalStaleLine({ goal: '', goal_stale: true }, tpFor('fr')), null);
+  } finally {
+    I.setAppLanguage('fr');
+  }
+});
+
+test('goalReminderLine says how often the pilot was reminded of a stale goal', () => {
+  const tnFor = (lang) => (base, n) => {
+    I.setAppLanguage(lang);
+    return I.tn(base, n);
+  };
+  try {
+    const t = { goal: 'Keep it', goal_stale: true, goal_reminders: 3 };
+    assert.equal(goalReminderLine(t, tnFor('en')), 'The pilot was reminded 3 times');
+    assert.equal(goalReminderLine(t, tnFor('fr')), 'Le pilote a été relancé 3 fois');
+    assert.equal(goalReminderLine({ ...t, goal_reminders: 1 }, tnFor('en')), 'The pilot was reminded 1 time');
+    assert.equal(goalReminderLine({ ...t, goal_reminders: 0 }, tnFor('en')), null);
+    assert.equal(goalReminderLine({ ...t, goal_stale: false }, tnFor('en')), null);
+    assert.notEqual(goalCardSig(t), goalCardSig({ ...t, goal_reminders: 4 }));
   } finally {
     I.setAppLanguage('fr');
   }

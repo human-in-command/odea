@@ -14,7 +14,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { formatDecimal, formatPercent } from '../core/formats-pure.js';
 import { sessionLevelInfo } from '../participants/model-pure.js';
 import { COGNITIVE_TIERS } from '../participants/model-selection-pure.js';
-import { subscriptionToolPair } from '../core/outils.js';
+import { subscriptionToolPair } from '../core/tools.js';
 import { canonicalAccountName } from './account-quota-pure.js';
 import { accountName, modelName } from './levels-panel-pure.js';
 import {
@@ -225,9 +225,9 @@ function buildPrimarySummary(primary, levelReason, chosenRank, isMax) {
   if (isMax) {
     return {
       tierTag: tp('levels.max_lock'),
-      tierTone: 'gold',
+      tierTone: 'max',
       statusText: [tp('levels.status_max_approval'), primary.pctText].filter(Boolean).join(' · '),
-      statusTone: 'gold',
+      statusTone: 'max',
     };
   }
   let tierTag = primary.tierLabel;

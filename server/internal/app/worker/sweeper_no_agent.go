@@ -33,12 +33,11 @@ func (s *Service) sweepThreadsWithoutAgent(ctx context.Context, now time.Time) (
 		}
 		count++
 		events = append(events, pendingThreadEvent{
-			ThreadID:  c.ThreadID,
-			EventType: "thread." + domain.ThreadEventClosedNoAgent,
-			Payload: map[string]any{
-				"thread_id": c.ThreadID,
-				"state":     domain.ThreadStateClosed,
-				"reason":    domain.ThreadClosedReasonNoAgent,
+			ThreadID: c.ThreadID,
+			Event: domain.LiveThreadClosedNoAgent{
+				Reason:   string(domain.ThreadClosedReasonNoAgent),
+				State:    domain.ThreadStateClosed,
+				ThreadID: c.ThreadID,
 			},
 		})
 	}

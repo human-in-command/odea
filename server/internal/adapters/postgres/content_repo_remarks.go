@@ -101,7 +101,7 @@ func (r *ContentRepo) ListDeckRemarkItems(ctx context.Context, deckID int64, thr
 	return items, nil
 }
 
-func (r *ContentRepo) InsertDeckGlobalRemark(ctx context.Context, deckID, threadID int64, body string, byAgent int64, bySession *int64, at time.Time) (int64, int, error) {
+func (r *ContentRepo) InsertDeckGlobalRemark(ctx context.Context, deckID, threadID int64, round int, body string, byAgent int64, bySession *int64, at time.Time) (int64, int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		remarkID    int64
@@ -109,9 +109,9 @@ func (r *ContentRepo) InsertDeckGlobalRemark(ctx context.Context, deckID, thread
 	)
 	err := q.QueryRow(ctx, `
 		INSERT INTO block_remarks (block_id, deck_id, thread_id, round, body, by_agent, by_session, at)
-		VALUES (NULL, $1, $2, (SELECT GREATEST(COALESCE(round, 1), 1) FROM decks WHERE id = $1), $3, $4, $5, $6)
+		VALUES (NULL, $1, $2, $3, $4, $5, $6, $7)
 		RETURNING id, round
-	`, deckID, threadID, body, byAgent, bySession, at).Scan(&remarkID, &remarkRound)
+	`, deckID, threadID, round, body, byAgent, bySession, at).Scan(&remarkID, &remarkRound)
 	if err != nil {
 		return 0, 0, fmt.Errorf("insert deck global remark: %w", err)
 	}

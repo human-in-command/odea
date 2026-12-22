@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -128,5 +129,34 @@ func TestBuildAutoHandoffBreakerIncident(t *testing.T) {
 	}
 	if strings.Contains(string(inc.Details), `"action"`) {
 		t.Fatalf("details %s must carry no re-enable action", inc.Details)
+	}
+}
+
+// TestHandoffAlertThreads verifies the suspension alert goes to the origin
+// thread and falls back to the whole list of open threads when the origin
+// cannot be resolved to an open thread.
+func TestHandoffAlertThreads(t *testing.T) {
+	cases := []struct {
+		name           string
+		openThreads    []int64
+		originThreadID int64
+		want           []int64
+	}{
+		{"origin in open", []int64{10, 20, 30}, 20, []int64{20}},
+		{"origin first", []int64{10, 20, 30}, 10, []int64{10}},
+		{"origin last", []int64{10, 20, 30}, 30, []int64{30}},
+		{"origin not in open", []int64{10, 20, 30}, 40, []int64{10, 20, 30}},
+		{"no origin", []int64{10, 20, 30}, 0, []int64{10, 20, 30}},
+		{"negative origin", []int64{10, 20, 30}, -5, []int64{10, 20, 30}},
+		{"empty open", []int64{}, 10, nil},
+		{"empty open no origin", []int64{}, 0, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := HandoffAlertThreads(c.openThreads, c.originThreadID)
+			if !slices.Equal(got, c.want) {
+				t.Errorf("HandoffAlertThreads(%v, %d) = %v, want %v", c.openThreads, c.originThreadID, got, c.want)
+			}
+		})
 	}
 }

@@ -369,24 +369,19 @@ func (s *Service) postSpawnFailureMessagesInTx(txCtx context.Context, updated do
 
 func (s *Service) publishPostedActionFailures(ctx context.Context, updated domain.Action, postedFailures []postedActionFailure, now time.Time) {
 	for _, pf := range postedFailures {
-		wakeupPayload := map[string]any{
-			"thread_id":  pf.threadID,
-			"message_id": pf.msgID,
-			"action_id":  updated.ID,
-			"event":      "launch_failed",
-			"state":      updated.State,
+		failed := domain.LiveMessageCreated{
+			ThreadID:  pf.threadID,
+			MessageID: pf.msgID,
+			ActionID:  updated.ID,
+			Event:     "launch_failed",
+			State:     updated.State,
 		}
 		if s.messaging != nil {
-			s.messaging.PublishThreadWakeup(ctx, pf.threadID, "message_created", wakeupPayload, now)
+			s.messaging.PublishThreadWakeup(ctx, pf.threadID, failed, now)
 		} else if s.bus != nil {
-			if raw, mErr := json.Marshal(wakeupPayload); mErr == nil {
-				ch := fmt.Sprintf("thread_%d", pf.threadID)
-				_ = s.bus.Publish(ctx, ch, ports.Event{
-					Channel:    ch,
-					Type:       "message_created",
-					Payload:    raw,
-					OccurredAt: now,
-				})
+			ch := fmt.Sprintf("thread_%d", pf.threadID)
+			if ev, mErr := ports.NewEvent(failed, ch, now); mErr == nil {
+				_ = s.bus.Publish(ctx, ch, ev)
 			}
 		}
 	}

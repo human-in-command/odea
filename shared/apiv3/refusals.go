@@ -34,8 +34,10 @@ const (
 	CodeLevelRequired        RefusalCode = "level_required"
 	CodeChoiceReasonRequired RefusalCode = "choice_reason_required"
 	CodeResultRequired       RefusalCode = "result_required"
-	CodeTargetRequired       RefusalCode = "target_required"
-	CodeAmbiguousTarget      RefusalCode = "ambiguous_target"
+	// A card with options carries no stakes (409): the author names what the card commits.
+	CodeStakesRequired  RefusalCode = "stakes_required"
+	CodeTargetRequired  RefusalCode = "target_required"
+	CodeAmbiguousTarget RefusalCode = "ambiguous_target"
 
 	// Authentication, tokens, codes, and passkeys.
 	CodeAccessDenied            RefusalCode = "access_denied"

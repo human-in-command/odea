@@ -1,0 +1,410 @@
+{
+  "commands": [
+    {
+      "name": "request",
+      "former": "demander",
+      "family": "Requests",
+      "summary": "post a request",
+      "main": {
+        "rank": 7,
+        "keep": [
+          "to"
+        ]
+      },
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        }
+      ],
+      "opts": [
+        {
+          "name": "to",
+          "former": "a",
+          "flags": [
+            "--to"
+          ],
+          "former_flags": [
+            "--a"
+          ],
+          "type": "string",
+          "value": "address",
+          "help": "recipient (repeatable); without: all the other participants",
+          "multiple": true
+        },
+        {
+          "name": "option",
+          "flags": [
+            "--option"
+          ],
+          "type": "string",
+          "value": "option",
+          "help": "a possible answer and its impact (repeatable, 6 at most, 120 characters each)",
+          "multiple": true,
+          "max": 120,
+          "max_count": 6
+        },
+        {
+          "name": "recommend",
+          "former": "reco",
+          "flags": [
+            "--recommend"
+          ],
+          "former_flags": [
+            "--reco"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "number of the recommended option (1 = the first one)"
+        },
+        {
+          "name": "summary",
+          "former": "resume",
+          "flags": [
+            "--summary"
+          ],
+          "former_flags": [
+            "--resume"
+          ],
+          "type": "string",
+          "value": "line",
+          "help": "summary, 200 characters at most (beyond: cut, with a warning)",
+          "max": 200,
+          "truncates": true
+        },
+        {
+          "name": "team",
+          "former": "equipe",
+          "flags": [
+            "--team"
+          ],
+          "former_flags": [
+            "--equipe"
+          ],
+          "type": "flag",
+          "help": "announcement to the whole team of a team thread, without --to (a liaison opening)"
+        },
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "read the text from this UTF-8 file instead of standard input (the safe route of PowerShell 5.1)"
+        }
+      ],
+      "text": "required",
+      "text_name": "text",
+      "writes": true
+    },
+    {
+      "name": "ask",
+      "former": "question",
+      "family": "Requests",
+      "summary": "ask a question to a human of the thread: the context, the options and their impact, the recommendation; they do not see your thread, your card arrives alone in \"For you\": write it for someone who has read nothing, never \"see the recap above\"",
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number (every question to the human goes through this command, not through odea write; 1 question = 1 topic to decide, several topics = several odea ask, never group several topics in one card)"
+        }
+      ],
+      "opts": [
+        {
+          "name": "option",
+          "flags": [
+            "--option"
+          ],
+          "type": "string",
+          "value": "option",
+          "help": "a possible answer and its impact on one line (repeatable, 6 at most, 120 characters each); none: open question, only when there is no real choice to offer",
+          "multiple": true,
+          "max": 120,
+          "max_count": 6
+        },
+        {
+          "name": "recommend",
+          "former": "reco",
+          "flags": [
+            "--recommend"
+          ],
+          "former_flags": [
+            "--reco"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "number of the recommended option (1 = the first one)"
+        },
+        {
+          "name": "to",
+          "former": "a",
+          "flags": [
+            "--to"
+          ],
+          "former_flags": [
+            "--a"
+          ],
+          "type": "string",
+          "value": "address",
+          "help": "the human addressed, <name>@odea; optional when there is only one human in the thread (otherwise: destinataire_requis, with the list)"
+        },
+        {
+          "name": "summary",
+          "former": "resume",
+          "flags": [
+            "--summary"
+          ],
+          "former_flags": [
+            "--resume"
+          ],
+          "type": "string",
+          "value": "line",
+          "help": "summary, 200 characters at most (beyond: cut, with a warning)",
+          "max": 200,
+          "truncates": true
+        },
+        {
+          "name": "replaces",
+          "former": "remplace",
+          "flags": [
+            "--replaces"
+          ],
+          "former_flags": [
+            "--remplace"
+          ],
+          "type": "int",
+          "value": "id",
+          "help": "replaces an old open question that became obsolete (repeatable; withdraws it with \"replaced by #…\"; otherwise afterwards: odea withdraw-request <id> --reason …)",
+          "multiple": true
+        },
+        {
+          "name": "additional",
+          "former": "en_plus",
+          "flags": [
+            "--additional"
+          ],
+          "former_flags": [
+            "--en-plus"
+          ],
+          "type": "flag",
+          "help": "confirm that it is another independent topic alongside a question already open in this thread (1 question = 1 topic)"
+        },
+        {
+          "name": "confirm",
+          "former": "confirmer",
+          "flags": [
+            "--confirm"
+          ],
+          "former_flags": [
+            "--confirmer"
+          ],
+          "type": "flag",
+          "help": "confirm that the question really stands 100 % on its own (the user may not see the thread)"
+        },
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "read the text from this UTF-8 file instead of standard input (the safe route of PowerShell 5.1)"
+        }
+      ],
+      "text": "required",
+      "text_name": "text",
+      "writes": true,
+      "example": "odea ask 35 --to <name>@odea --option \"A — impact\" --option \"B — impact\" --recommend 1 <<'EOF'\nThe problem: …; what it changes: …\nEOF"
+    },
+    {
+      "name": "requests",
+      "former": "demandes",
+      "family": "Requests",
+      "summary": "the requests waiting for me",
+      "opts": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "flags": [
+            "--thread"
+          ],
+          "former_flags": [
+            "--fil"
+          ],
+          "type": "int",
+          "value": "thread",
+          "help": "all the open requests of a thread"
+        },
+        {
+          "name": "all",
+          "former": "toutes",
+          "flags": [
+            "--all"
+          ],
+          "former_flags": [
+            "--toutes"
+          ],
+          "type": "flag",
+          "help": "finished ones included"
+        }
+      ],
+      "text_name": "text"
+    },
+    {
+      "name": "show-request",
+      "former": "demande",
+      "family": "Requests",
+      "summary": "a request: question, options, each one's state",
+      "args": [
+        {
+          "name": "message",
+          "former": "m",
+          "type": "int",
+          "help": "number of the request message"
+        }
+      ],
+      "text_name": "text"
+    },
+    {
+      "name": "status",
+      "former": "statut",
+      "family": "Requests",
+      "summary": "where I stand on a request I received",
+      "main": {
+        "rank": 8,
+        "keep": [
+          "result"
+        ]
+      },
+      "args": [
+        {
+          "name": "message",
+          "former": "m",
+          "type": "int",
+          "help": "request number"
+        },
+        {
+          "name": "state",
+          "former": "etat",
+          "type": "choice",
+          "choices": [
+            "in_progress",
+            "done"
+          ],
+          "former_choices": [
+            "en_cours",
+            "fini"
+          ]
+        }
+      ],
+      "opts": [
+        {
+          "name": "eta",
+          "flags": [
+            "--eta"
+          ],
+          "type": "int",
+          "value": "min",
+          "help": "estimate, with in_progress"
+        },
+        {
+          "name": "result",
+          "former": "resultat",
+          "flags": [
+            "--result"
+          ],
+          "former_flags": [
+            "--resultat"
+          ],
+          "type": "string",
+          "value": "line",
+          "help": "a one-line result, with done"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea status 2741 done --result \"lot delivered, tests green\"",
+      "former_aliases": [
+        {
+          "from": "fait",
+          "to": "fini"
+        }
+      ]
+    },
+    {
+      "name": "withdraw-request",
+      "former": "retirer-demande",
+      "family": "Requests",
+      "summary": "withdraw my request",
+      "args": [
+        {
+          "name": "message",
+          "former": "m",
+          "type": "int",
+          "help": "request number"
+        }
+      ],
+      "opts": [
+        {
+          "name": "reason",
+          "former": "raison",
+          "flags": [
+            "--reason"
+          ],
+          "former_flags": [
+            "--raison"
+          ],
+          "type": "string",
+          "value": "line",
+          "required": true
+        }
+      ],
+      "text_name": "text",
+      "writes": true
+    },
+    {
+      "name": "take",
+      "former": "prendre",
+      "family": "Requests",
+      "summary": "volunteer for a team announcement (the take is exclusive)",
+      "args": [
+        {
+          "name": "message",
+          "former": "m",
+          "type": "int",
+          "help": "announcement number"
+        }
+      ],
+      "text_name": "text",
+      "writes": true
+    },
+    {
+      "name": "release",
+      "former": "rendre",
+      "family": "Requests",
+      "summary": "release an announcement I took: it is to take again",
+      "args": [
+        {
+          "name": "message",
+          "former": "m",
+          "type": "int",
+          "help": "announcement number"
+        }
+      ],
+      "text_name": "text",
+      "writes": true
+    }
+  ]
+}

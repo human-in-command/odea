@@ -1,6 +1,6 @@
 // Unit and regression tests for the redesigned "Intelligence levels" panel (#662):
 // - Resting view: 5 cognitive tiers with 1st try, honest status, immediate fallback,
-//   excluded summary pill, and editorial gold lock treatment on Max tier.
+//   excluded summary pill, and lock treatment without gold on Max tier.
 // - Progressive disclosure: exact server-ordered active chain (1..N), same-provider
 //   multi-model grouping (+N models), structured excluded reasons (offline, busy,
 //   saturated, retry_at cooldown, supervised, manual, non-ZDR, unmeasured, suspended).
@@ -176,7 +176,8 @@ test('buildLevelsCascade renders exact server order, groups multi-model provider
 
   const maxTier = items.find((i) => i.rank === 50);
   assert.equal(maxTier.isMax, true);
-  assert.equal(maxTier.primaryMeta.tierTone, 'gold');
+  assert.equal(maxTier.primaryMeta.tierTone, 'max');
+  assert.equal(maxTier.primaryMeta.statusTone, 'max');
   assert.match(maxTier.primaryMeta.statusText, /accord explicite humain/i);
 });
 
@@ -248,6 +249,59 @@ test('Levels panel renders zero emoji and carries full FR/EN i18n keys', async (
       assert.equal(emojiRe.test(DICT.fr[key]), false);
       assert.equal(emojiRe.test(DICT.en[key]), false);
     }
+  } finally {
+    setAppLanguage('fr');
+    restore();
+  }
+});
+
+test('the kind switch marks its answer, shows no older answer while a kind loads, and moves with the keys', async () => {
+  const restore = installFakeDom();
+  try {
+    const { renderLevelsPanel, resetLevelsExpansion } = await import('../../../web/js/plans/levels-panel.js');
+    setAppLanguage('fr');
+    const names = new Map([['opencode', 'OpenCode Zen']]);
+    const view = {
+      levels: [{
+        rank: 20,
+        reason: 'best_quota',
+        chosen: { tool: 'opencode', model: 'big-pickle', effort: '', provider: 'opencode', rank: 20 },
+        candidates: [{ tool: 'opencode', model: 'big-pickle', effort: '', provider: 'opencode', billing_tier: 'free', selected: true, eligible: true, reason: 'best_quota' }],
+      }],
+      accounts: [{ id: 1, provider: 'opencode', label: 'OpenCode Zen', billing_tier: 'free' }],
+    };
+    const find = (node, pred, out = []) => {
+      if (pred(node)) out.push(node);
+      for (const child of node.children) find(child, pred, out);
+      return out;
+    };
+    const isKind = (n) => (n.className || '').split(/\s+/).includes('lv-kind');
+    const chosen = [];
+    const onKind = (kind) => chosen.push(kind);
+
+    // A kind still loading: the switch is drawn, its checked button is that kind, no card of an older answer.
+    const loading = renderLevelsPanel(null, names, () => {}, false, [], 'open', onKind);
+    const kinds = find(loading, isKind);
+    assert.equal(kinds.length, 4);
+    const checked = kinds.filter((k) => k.attributes['aria-checked'] === 'true');
+    assert.deepEqual(checked.map((k) => k.dataset.levelKind), ['open']);
+    assert.equal(find(loading, (n) => (n.className || '').includes('lv-card')).length, 0);
+    assert.match(loading.textContent, /Lecture/);
+
+    // Keys move the choice from the checked kind (ArrowRight), and a click chooses another kind.
+    const open = kinds.find((k) => k.dataset.levelKind === 'open');
+    open.listeners.keydown[0]({ key: 'ArrowRight', preventDefault() {} });
+    kinds.find((k) => k.dataset.levelKind === 'client_zdr').listeners.click[0]({ stopPropagation() {} });
+    assert.deepEqual(chosen, ['no_supervised', 'client_zdr']);
+
+    // An answer for the kind drawn: its cards are drawn, under the checked kind. (The kind focus
+    // of the last choice is cleared first: it needs a browser frame, which Node does not have.)
+    resetLevelsExpansion();
+    const answered = renderLevelsPanel(view, names, () => {}, false, [], 'none', onKind);
+    // One resting card per cognitive level (five), whatever the view carries for each.
+    assert.equal(find(answered, (n) => (n.className || '').includes('lv-card')).length, 5);
+    const answeredKinds = find(answered, isKind);
+    assert.equal(answeredKinds.find((k) => k.attributes['aria-checked'] === 'true').dataset.levelKind, 'none');
   } finally {
     setAppLanguage('fr');
     restore();

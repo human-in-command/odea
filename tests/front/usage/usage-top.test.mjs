@@ -502,6 +502,7 @@ function makeMockEl(tagName) {
       for (const n of nodes) {
         if (n == null) continue;
         el.children.push(typeof n === 'string' ? { nodeType: 3, textContent: n, children: [] } : n);
+        if (typeof n === 'object') n.parent = el;
       }
     },
     appendChild(n) { el.append(n); return n; },
@@ -522,6 +523,15 @@ function makeMockEl(tagName) {
       return out;
     },
     querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+    dispatch(type) { for (const fn of (listeners.get(type) || []).slice()) fn({ type }); },
+    replaceWith(node) {
+      const p = el.parent;
+      if (!p || typeof node !== 'object') return;
+      const i = p.children.indexOf(el);
+      if (i >= 0) p.children[i] = node;
+      node.parent = p;
+    },
+    focus() {},
   });
   Object.defineProperty(el, 'firstChild', { get() { return el.children[0] || null; } });
   return el;
@@ -1134,6 +1144,87 @@ test('renderUsageTop still renders all existing blocks (headline, quotas, handof
     assert.ok(slot.querySelector('.ut-quotas'), 'quotas card rendered');
     assert.ok(slot.querySelector('.ut-handoffs'), 'handoffs card rendered');
     assert.ok(slot.querySelector('.ut-ctxcost'), 'context cost card rendered');
+  } finally {
+    setAppLanguage(prevLang);
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
+});
+
+test('quota row expand button opens, renders and closes the detail drawer', async () => {
+  const prevLang = currentAppLanguage();
+  const saved = { document: globalThis.document, Node: globalThis.Node };
+  globalThis.Node = MockNode;
+  globalThis.document = {
+    createElement: (tag) => makeMockEl(tag),
+    createTextNode: (t) => Object.assign(new MockNode(), { nodeType: 3, textContent: t, children: [] }),
+  };
+  try {
+    const { renderUsageTop } = await import('../../../web/js/usage/usage-top.js');
+    setAppLanguage('en');
+    const slot = makeMockEl('div');
+    renderUsageTop(slot, {
+      subscriptions: {
+        since: SINCE,
+        until: UNTIL,
+        paid: [{
+          tool_account_id: 1,
+          account_label: 'Acct-Alpha',
+          provider: 'provider-a',
+          scope: 'week',
+          window: '7d',
+          utilization: 80,
+          verdict: 'runs_out',
+          elapsed_pct: 50,
+          resets_at: '2026-12-21T00:00:00Z',
+          full_at: '2026-12-21T08:00:00Z',
+          full_earliest: '2026-12-21T06:00:00Z',
+          full_latest: '2026-12-21T10:00:00Z',
+          recent_pace: null,
+          usual_pace: null,
+          reserve: { tokens: 1500000, calls: 40, calls_measure: 'measured', consumed_pct: 20, previous_cycle: false },
+          cache_duration_s: 0,
+        }],
+        free: [],
+        local: [],
+      },
+      quota_estimates: [{
+        tool_account_id: 1,
+        account_label: 'Acct-Alpha',
+        provider: 'provider-a',
+        scope: 'week',
+        window: '7d',
+        status: 'measured',
+        gauge_delta_pct: 12,
+        estimated_share_pct: 11.9,
+        error_margin_pct: 4.2,
+        gauge_step_pct: 1,
+        measure_count: 12,
+        gauge_readings: 12,
+        session_measures: 12,
+        unpriced_share: 3.5,
+        unsplit_share: 1.25,
+      }],
+    }, NOW_MS);
+
+    const btn = slot.querySelector('.ut-expand-btn');
+    assert.ok(btn, 'expand trigger rendered on the compact paid row');
+    assert.equal(btn.getAttribute('aria-expanded'), 'false');
+    assert.equal(slot.querySelector('.ut-quotas-drawer'), null, 'drawer absent while closed');
+
+    btn.dispatch('click');
+    const drawer = slot.querySelector('.ut-quotas-drawer');
+    assert.ok(drawer, 'drawer opens on click');
+    const values = slot.querySelectorAll('.ut-qdetail-val').map((n) => n.textContent);
+    assert.ok(values.includes('~11.9 ± 4.2 pts (12 meas.)'), 'estimated share line rendered');
+    assert.ok(values.includes('+12.0 pts gauge'), 'gauge variation line rendered');
+    assert.ok(values.some((v) => /between .+ and .+/.test(v)), 'horizon line rendered');
+    assert.equal(slot.querySelector('.ut-expand-btn').getAttribute('aria-expanded'), 'true');
+
+    slot.querySelector('.ut-expand-btn').dispatch('click');
+    assert.equal(slot.querySelector('.ut-quotas-drawer'), null, 'drawer closes on second click');
   } finally {
     setAppLanguage(prevLang);
     for (const [k, v] of Object.entries(saved)) {

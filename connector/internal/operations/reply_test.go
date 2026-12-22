@@ -2,6 +2,7 @@ package operations
 
 import (
 	"odea/connector/internal/grammar"
+	"odea/connector/internal/v3fake"
 	"strings"
 	"testing"
 
@@ -13,22 +14,22 @@ import (
 // reminder; reading says "sur le même passage que #n".
 
 func TestBlockRemarkReplies(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("remarque", pyjson.O("id", int64(9)), "bloc_id", int64(412),
-		"reveille", nil, "repond_a", int64(7), "ancre_reprise", true, "rappel", nil), nil)
+	g, seenSet := fakeOperations(v3fake.Unserved(pyjson.O("remark", pyjson.O("id", int64(9)), "block_id", int64(412),
+		"woken", nil, "replies_to", int64(7), "anchor_resumed", true, "reminder", nil), "reminder"), nil)
 	output, err := g.block(A{"operation": grammar.Str("remark"), "thread": grammar.Int64(98), "n": grammar.Int64(412),
 		"reply_to": grammar.Int64(7)}, txt("Allongé à cinq jours."))
 	if err != nil || output.Text != "ok remark #9 on block #412 (reply to #7, on its passage) · thread 98" {
 		t.Fatalf("%q / %v", output.Text, err)
 	}
-	if c := jsonBody((*seenSet)[0].body); c != `{"texte": "Allongé à cinq jours.", "repond": 7}` {
+	if c := jsonBody((*seenSet)[0].body); c != `{"body": "Allongé à cinq jours.", "reply_ref": 7}` {
 		t.Errorf("corps : %s", c)
 	}
 }
 
 func TestBlockRemarkReplyWithoutAnchorAndReminder(t *testing.T) {
-	g, _ := fakeOperations(pyjson.O("remarque", pyjson.O("id", int64(9)), "bloc_id", int64(412),
-		"reveille", nil, "repond_a", int64(8), "ancre_reprise", false,
-		"rappel", pyjson.O("texte", "l'humain attend une réponse sur son passage : #7")), nil)
+	g, _ := fakeOperations(v3fake.Unserved(pyjson.O("remark", pyjson.O("id", int64(9)), "block_id", int64(412),
+		"woken", nil, "replies_to", int64(8), "anchor_resumed", false,
+		"reminder", pyjson.O("text", "l'humain attend une réponse sur son passage : #7")), "reminder"), nil)
 	output, err := g.block(A{"operation": grammar.Str("remark"), "thread": grammar.Int64(98), "n": grammar.Int64(412),
 		"reply_to": grammar.Int64(8)}, txt("Vu."))
 	if err != nil {
@@ -45,8 +46,8 @@ func TestBlockReadSamePassage(t *testing.T) {
 	b := block(412, 4)
 	response := anchoredRemark("intact")
 	response.Set("id", int64(9))
-	response.Set("texte", "Allongé.")
-	b.Set("remarques", []any{anchoredRemark("intact"), response})
+	response.Set("body", "Allongé.")
+	b.Set("remarks", []any{anchoredRemark("intact"), response})
 	g, _ := fakeOperations(b, nil)
 	output, err := g.block(A{"operation": grammar.Str("read"), "thread": grammar.Int64(98), "n": grammar.Int64(412)}, nil)
 	if err != nil {

@@ -321,7 +321,7 @@ func MessageWithLegacy(m apiv3.MessagePageItem, forMe bool, legacyRequestText st
 		lines = append(lines, m.Content)
 	}
 	lines = append(lines, files...)
-	lines = append(lines, Options(decodeStrictStringList(m.Options), m.Recommended)...)
+	lines = append(lines, CardOptions(decodeStrictStringList(m.Options), m.Recommended, m.Confidences, m.Stakes)...)
 	var reqText string
 	if m.Request != nil {
 		reqText = requestStatusText(m.Request.Statuses, m.Request.Recipients)
@@ -407,6 +407,21 @@ func SplitLines(s string) []string {
 	}
 	if start < len(r) {
 		out = append(out, string(r[start:]))
+	}
+	return out
+}
+
+// CardOptions lists a card's options, each with its confidence, then what
+// answering the card commits.
+func CardOptions(opts []string, reco *int, confidences []int, stakes apiv3.CardStakes) []string {
+	out := Options(opts, reco)
+	if len(confidences) == len(out) {
+		for i, c := range confidences {
+			out[i] += " · confidence " + strconv.Itoa(c)
+		}
+	}
+	if stakes != "" {
+		out = append(out, "  stakes: "+string(stakes))
 	}
 	return out
 }

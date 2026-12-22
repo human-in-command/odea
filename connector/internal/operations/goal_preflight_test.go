@@ -12,17 +12,17 @@ func TestThreadsAndThreadShowGoalAndAge(t *testing.T) {
 	g, _ := responses(
 		object(t, `{
 			"items": [
-				{"id": 2613, "palier": "frais", "subject": "Odea", "state": "ouvert",
+				{"id": 2613, "tier": "fresh", "subject": "Odea", "state": "open",
 				 "participants_count": 2, "goal": "Amélioration continue",
 				 "goal_stale": false, "goal_date": "24/11"},
-				{"id": 259, "palier": "frais", "subject": "Assistant", "state": "ouvert",
+				{"id": 259, "tier": "fresh", "subject": "Assistant", "state": "open",
 				 "participants_count": 2, "goal": "But initial",
 				 "goal_stale": true, "goal_date": "12/10"}
 			],
 			"total": 2
 		}`),
 		object(t, `{
-			"id": 259, "subject": "Assistant", "state": "ouvert", "palier": "frais",
+			"id": 259, "subject": "Assistant", "state": "open", "tier": "fresh",
 			"created_by": {"handle": "emma@odea"}, "created_at": "2026-10-12T13:59:00Z",
 			"goal": "But initial", "goal_stale": true, "goal_date": "12/10",
 			"participants": [], "me": {"participant": true}
@@ -117,13 +117,13 @@ func TestLaunchConfirm(t *testing.T) {
 		t.Fatalf("analyse --confirmer : %+v / %v", req, err)
 	}
 
-	g, seenSet := responses(pyjson.O("id", int64(99), "fil", int64(500), "brief_msg", int64(1001)))
+	g, seenSet := responses(pyjson.O("id", int64(99), "thread_id", int64(500), "brief_message_id", int64(1001)))
 	brief := "Brief confirmé"
 	s, err := g.launch(A(req.Args), &brief)
 	if err != nil || s.Code != grammar.OK {
 		t.Fatalf("lancer : err=%v code=%d sortie=%s", err, s.Code, s.Text)
 	}
-	if c := sentBody(t, seenSet); c.Get("confirmer") != true {
+	if c := sentBody(t, seenSet); c.Get("confirm") != true {
 		t.Fatalf("attendu confirmer=true, reçu %+v", c)
 	}
 }

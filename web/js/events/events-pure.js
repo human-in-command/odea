@@ -355,6 +355,20 @@ export function isDraftFilePill(m, docState = null) {
   return d.state === 'draft' || !!(docState && docState.state === 'draft');
 }
 
+/**
+ * The line of an event: level, who, what, and for a document ready for review its nature, round
+ * and attachments.
+ * @typedef {object} EventLevel
+ * @property {string} niveau
+ * @property {string | null} qui
+ * @property {string} action
+ * @property {any} sousTitre a text, or null
+ * @property {string} [nature]
+ * @property {number | null} [round]
+ * @property {number[]} [attachmentIds]
+ */
+
+/** @returns {EventLevel | null} */
 export function classifyEvent(m, docState = null) {
   if (!m || m.kind !== 'system' || !m.event) return null;
   const d = payload(m);

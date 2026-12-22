@@ -2,6 +2,7 @@ package claude
 
 import (
 	"errors"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -50,8 +51,7 @@ const configBefore = `{
 func writeConfig(t *testing.T, contents string) (string, string) {
 	t.Helper()
 	d := t.TempDir()
-	t.Setenv("HOME", d)
-	t.Setenv("USERPROFILE", d)
+	testhome.Set(t, d)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	f := filepath.Join(d, ".claude.json")
 	if err := os.WriteFile(f, []byte(contents), 0o600); err != nil {

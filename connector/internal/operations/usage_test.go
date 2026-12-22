@@ -78,7 +78,7 @@ func TestHandleCountsCommandsAndNothingTyped(t *testing.T) {
 	for _, x := range sent {
 		got[x.Command] = x.Outcome + "/" + x.Error
 	}
-	if len(got) != 3 || got["projects-show"] != "error/unknown_session" || got[cmdusage.Unknown] != "error/usage" || got["whoami"] != "error/unknown_session" {
+	if len(got) != 3 || got["projects-show"] != "error/unknown_session" || got[cmdusage.Unknown] != "error/usage:unknown_command" || got["whoami"] != "error/unknown_session" {
 		t.Fatalf("got %+v", got)
 	}
 }
@@ -108,5 +108,61 @@ func TestCountUnreadableRawJSON(t *testing.T) {
 	sv.Usage.Flush()
 	if len(sent) != 1 || sent[0].Command != cmdusage.Unknown || sent[0].Error != "usage" {
 		t.Fatalf("recorded usage = %+v", sent)
+	}
+}
+
+func TestCountUnreadableKeepsOnlyKnownReasons(t *testing.T) {
+	g, err := grammar.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ signal, want string }{
+		{`{"command":"read","reason":"unknown_option"}`, "usage:unknown_option"},
+		{`{"command":"read","reason":"argument_missing","name":"thread"}`, "usage:argument_missing:thread"},
+		{`{"command":"read","reason":"option_repeated","name":"session"}`, "usage:option_repeated:session"},
+		{`{"command":"read","reason":"argument_missing","name":"my-secret"}`, "usage:argument_missing"},
+		{`{"command":"read","reason":"my-secret","name":"thread"}`, "usage"},
+		{`{"command":"read"}`, "usage"},
+	} {
+		var sent []cmdusage.Total
+		sv := &Service{Machine: fakeMachine{}, Grammar: g,
+			API: func(string, string, any, int64) (any, error) { return pyjson.O("sessions", []any{}), nil },
+			Usage: &cmdusage.Collector{Send: func(l []cmdusage.Total) error {
+				sent = append(sent, l...)
+				return nil
+			}}}
+		if _, err := sv.CountUnreadable(json.RawMessage(c.signal), 0, false); err != nil {
+			t.Fatal(err)
+		}
+		sv.Usage.Flush()
+		if len(sent) != 1 || sent[0].Error != c.want {
+			t.Errorf("%s: recorded %+v, want %s", c.signal, sent, c.want)
+		}
+	}
+}
+
+func TestHandleCountsWhyACommandWasUnreadable(t *testing.T) {
+	g, err := grammar.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent []cmdusage.Total
+	sv := &Service{Machine: fakeMachine{}, Grammar: g,
+		Usage: &cmdusage.Collector{Send: func(l []cmdusage.Total) error {
+			sent = append(sent, l...)
+			return nil
+		}}}
+	ask := func(command string, args map[string]any) {
+		callHandle(t, sv, map[string]any{"v": int64(g.Protocol), "command": command, "args": args}, 4242, true)
+	}
+	ask("read", map[string]any{})
+	ask("write", map[string]any{"thread": 5})
+	sv.Usage.Flush()
+	got := map[string]string{}
+	for _, x := range sent {
+		got[x.Command] = x.Error
+	}
+	if got["read"] != "usage:argument_missing:thread" || got["write"] != "usage:text_missing" {
+		t.Fatalf("got %+v", got)
 	}
 }

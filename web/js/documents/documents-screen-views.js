@@ -162,7 +162,7 @@ export async function mountMarkdown(ctx, id) {
   activeAfterFetch.minuteur = registerPoll('doc-remarks', () => {
     if (ctx.getLayer() && !ctx.activeInput()) {
       const card = $('.layer-doc .doc-remarks');
-      if (card) loadRemarks(card, { delaiMs: POLL_DELAY_MS });
+      if (card) loadRemarks(card, { delayMs: POLL_DELAY_MS });
     }
   }, {
     intervalMs: 20000,

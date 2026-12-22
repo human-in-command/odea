@@ -3,6 +3,7 @@ package operations
 import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 	"strings"
 	"testing"
 
@@ -12,15 +13,19 @@ import (
 // Sections (`bloc ajouter --section`, "══ section" reading), `bloc deplacer
 // --avec-blocs`, `bloc restaurer`, `travail lire --section`.
 
-func section(id int64) *pyjson.Object {
-	return pyjson.O("id", id, "document_id", int64(7), "thread_id", int64(88), "position", int64(1),
-		"type", "section", "contenu", "## Contexte\n\nAvant de trancher.", "titre", "Contexte",
-		"description", "Avant de trancher.", "statut", nil, "version", int64(1),
-		"proprietaire", pyjson.O("handle", "nexus@host"), "archive", false)
+func sectionBlock(id int64) apiv3.BlockResponse {
+	heading, content := "Contexte", "## Contexte\n\nAvant de trancher."
+	description := "Avant de trancher."
+	block := v3fake.Block(id, 1)
+	block.Type, block.Position, block.Heading = apiv3.BlockTypeSection, 1, &heading
+	block.Content, block.Description = &content, &description
+	return block
 }
 
+func section(id int64) *pyjson.Object { return v3fake.JSON(sectionBlock(id)) }
+
 func TestBlockAddSection(t *testing.T) {
-	g, seenSet := fakeOperations(section(414), nil)
+	g, seenSet := fakeOperations(v3fake.BlockCreated(sectionBlock(414)), nil)
 	output, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("Contexte"),
 		"after": grammar.Int64(0)}, txt("Avant de trancher.\n"))
 	if err != nil {
@@ -29,17 +34,17 @@ func TestBlockAddSection(t *testing.T) {
 	if output.Text != "ok section #414 v1 · deck #7 · position 1 · thread 88" {
 		t.Errorf("sortie : %q", output.Text)
 	}
-	if got := jsonBody((*seenSet)[0].body); got != `{"type": "section", "contenu": "## Contexte\n\nAvant de trancher.", "apres": 0}` {
+	if got := jsonBody((*seenSet)[0].body); got != `{"type": "section", "content": "## Contexte\n\nAvant de trancher.", "after": 0}` {
 		t.Errorf("corps : %s", got)
 	}
 }
 
 func TestBlockAddSectionWithoutDescription(t *testing.T) {
-	g, seenSet := fakeOperations(section(414), nil)
+	g, seenSet := fakeOperations(v3fake.BlockCreated(sectionBlock(414)), nil)
 	if _, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("Contexte")}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := jsonBody((*seenSet)[0].body); got != `{"type": "section", "contenu": "## Contexte"}` {
+	if got := jsonBody((*seenSet)[0].body); got != `{"type": "section", "content": "## Contexte"}` {
 		t.Errorf("corps : %s", got)
 	}
 }
@@ -64,7 +69,7 @@ func TestBlockAddSectionRefusal(t *testing.T) {
 // of the addition carries it; with --fichier, it is first dropped in the
 // thread (same route as odea joindre), then the section embeds it.
 func TestBlockAddSectionAttachment(t *testing.T) {
-	g, seenSet := fakeOperations(section(415), nil)
+	g, seenSet := fakeOperations(v3fake.BlockCreated(sectionBlock(415)), nil)
 	output, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("Contexte"),
 		"attachment": grammar.Int64(90), "caption": grammar.Str("L'écran avant")}, txt("Ce qui encadre le choix.\n"))
 	if err != nil {
@@ -73,19 +78,19 @@ func TestBlockAddSectionAttachment(t *testing.T) {
 	if output.Text != "ok section #415 v1 · deck #7 · position 1 · thread 88" {
 		t.Errorf("sortie : %q", output.Text)
 	}
-	if got := jsonBody((*seenSet)[0].body); got != `{"type": "section", "contenu": "## Contexte\n\nCe qui encadre le choix.", "piece": 90, "legende": "L'écran avant"}` {
+	if got := jsonBody((*seenSet)[0].body); got != `{"type": "section", "content": "## Contexte\n\nCe qui encadre le choix.", "attachment": 90, "caption": "L'écran avant"}` {
 		t.Errorf("corps : %s", got)
 	}
 }
 
 func TestBlockAddSectionFile(t *testing.T) {
 	sends, calls := &[]seenSend{}, &[]seenCall{}
-	attachment := pyjson.O("piece", pyjson.O("id", int64(91), "nom", "avant.png", "type", "image/png",
-		"taille", int64(245760)))
-	renderedOne := section(415)
-	renderedOne.Set("piece", pyjson.O("id", int64(91), "nom", "avant.png", "type", "image/png",
-		"taille", int64(245760), "supprimee", false))
-	renderedOne.Set("legende", "L'écran avant")
+	attachment := pyjson.O("attachment", pyjson.O("id", int64(91), "name", "avant.png", "type", "image/png",
+		"size", int64(245760)))
+	added, caption := sectionBlock(415), "L'écran avant"
+	added.Attachment = &apiv3.BlockAttachment{ID: 91, Name: "avant.png", Type: "image/png", Size: 245760}
+	added.Caption = &caption
+	renderedOne := v3fake.BlockCreated(added)
 	g := &Operations{
 		depositFile: v3fake.Deposit(t, func(path string, bytesList []byte) (any, error) {
 			*sends = append(*sends, seenSend{path, bytesList})
@@ -105,15 +110,15 @@ func TestBlockAddSectionFile(t *testing.T) {
 	if len(*sends) != 1 {
 		t.Fatalf("dépôts : %+v", *sends)
 	}
-	if want := "/v2/threads/88/pieces?nom=avant.png"; (*sends)[0].path != want {
+	if want := "/api/v3/threads/88/attachments?name=avant.png"; (*sends)[0].path != want {
 		t.Errorf("dépôt : %s", (*sends)[0].path)
 	}
 	if len(*calls) != 1 {
 		t.Fatalf("appels : %+v", *calls)
 	}
 	v := (*calls)[0]
-	if v.path != "/v2/threads/88/travail/7/blocs" ||
-		jsonBody(v.body) != `{"type": "section", "contenu": "## Contexte", "piece": 91, "legende": "L'écran avant"}` {
+	if v.path != "/api/v3/threads/88/decks/7/blocks" ||
+		jsonBody(v.body) != `{"type": "section", "content": "## Contexte", "attachment": 91, "caption": "L'écran avant"}` {
 		t.Errorf("appel : %s %s", v.path, jsonBody(v.body))
 	}
 	if output.Text != "ok section #415 v1 · file #91 avant.png · 240 KB · deck #7 · position 1 · thread 88" {
@@ -123,11 +128,11 @@ func TestBlockAddSectionFile(t *testing.T) {
 
 func TestDeckReadSectionAttachment(t *testing.T) {
 	sec := section(414)
-	sec.Set("piece", pyjson.O("id", int64(90), "nom", "avant.png", "type", "image/png",
-		"taille", int64(245760), "supprimee", false))
-	sec.Set("legende", "L'écran avant")
-	rep := pyjson.O("id", int64(9), "title", "Thème", "proprietaire", pyjson.O("handle", "nexus@host"),
-		"nb_blocs", int64(1), "blocs", []any{sec})
+	sec.Set("attachment", pyjson.O("id", int64(90), "name", "avant.png", "type", "image/png",
+		"size", int64(245760), "deleted", false))
+	sec.Set("caption", "L'écran avant")
+	rep := pyjson.O("id", int64(9), "title", "Thème", "owner", pyjson.O("handle", "nexus@host"),
+		"block_count", int64(1), "blocks", []any{sec})
 	g, _ := fakeOperations(rep, nil)
 	output, err := g.work(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "d": grammar.Int64(9)}, nil)
 	if err != nil {
@@ -145,8 +150,8 @@ func TestBlockMoveWithBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := (*seenSet)[0]
-	if v.path != "/v2/threads/88/blocs/414/deplacer" ||
-		jsonBody(v.body) != `{"version": 1, "apres": 420, "avec_blocs": true}` {
+	if v.path != "/api/v3/threads/88/blocks/414/move" ||
+		jsonBody(v.body) != `{"version": 1, "after": 420, "with_blocks": true}` {
 		t.Errorf("appel : %+v %s", v, jsonBody(v.body))
 	}
 }
@@ -161,7 +166,7 @@ func TestBlockRestore(t *testing.T) {
 		t.Errorf("sortie : %q", output.Text)
 	}
 	v := (*seenSet)[0]
-	if v.method != "POST" || v.path != "/v2/threads/88/blocs/412/restaurer" ||
+	if v.method != "POST" || v.path != "/api/v3/threads/88/blocks/412/restore" ||
 		jsonBody(v.body) != `{"version": 6}` {
 		t.Errorf("appel : %+v %s", v, jsonBody(v.body))
 	}
@@ -173,18 +178,18 @@ func TestBlockRestore(t *testing.T) {
 
 func TestDeckReadSections(t *testing.T) {
 	b := block(415, 2)
-	b.Set("statut", "je_ne_sais_pas")
+	b.Set("status", "je_ne_sais_pas")
 	b.Set("choices", []any{
-		pyjson.O("key", "oui", "label", "Oui", "resume", false),
+		pyjson.O("key", "yes", "label", "Oui", "resume", false),
 		pyjson.O("key", "je_ne_sais_pas", "label", "Je ne sais pas", "resume", true)})
-	rep := pyjson.O("id", int64(9), "title", "Thème", "proprietaire", pyjson.O("handle", "nexus@host"),
-		"nb_blocs", int64(2), "blocs", []any{section(414), b})
+	rep := pyjson.O("id", int64(9), "title", "Thème", "owner", pyjson.O("handle", "nexus@host"),
+		"block_count", int64(2), "blocks", []any{section(414), b})
 	g, seenSet := fakeOperations(rep, nil)
 	output, err := g.work(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "d": grammar.Int64(9), "section": grammar.Int64(414)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if (*seenSet)[0].path != "/v2/threads/88/travail/9?section=414" {
+	if (*seenSet)[0].path != "/api/v3/threads/88/decks/9?section=414" {
 		t.Errorf("chemin : %s", (*seenSet)[0].path)
 	}
 	for _, expected := range []string{"choices: Oui | Je ne sais pas*",

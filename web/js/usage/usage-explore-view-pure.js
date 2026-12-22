@@ -35,7 +35,7 @@
  */
 
 import { parisParts } from '../core/formats-pure.js';
-import { toolDisplayName } from '../core/outils.js';
+import { toolDisplayName } from '../core/tools.js';
 import {
   buildExploreUrlPath,
   measureFieldValue,

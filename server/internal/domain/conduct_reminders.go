@@ -171,14 +171,27 @@ func BurstReminder(secondsSinceLast *float64, windowSec int) *ConductReminder {
 	return nil
 }
 
-// GoalOldReminder reminds participants to review an aging thread goal.
-func GoalOldReminder(threadID int64, stale bool, goalDate string) *ConductReminder {
+// GoalOldReminder asks the thread's pilot to review an aging goal. number
+// counts this reminder since the last review of the goal; from
+// GoalFirmReminderFrom on it is firm.
+func GoalOldReminder(threadID int64, stale bool, goalDate string, number int) *ConductReminder {
 	if !stale {
 		return nil
 	}
 	when := ""
 	if strings.TrimSpace(goalDate) != "" {
 		when = fmt.Sprintf(" (last reviewed %s)", strings.TrimSpace(goalDate))
+	}
+	if number >= GoalFirmReminderFrom {
+		return &ConductReminder{
+			Rule: ConductRuleGoalStale,
+			Firm: true,
+			Line: fmt.Sprintf(
+				"reminder %d: the goal of thread %d%s is still not reviewed and you pilot this thread. "+
+					"Do it now: `odea goal %d \"<stable deliverable or scope>\"`, or `odea goal %d --confirm` if it holds.",
+				number, threadID, when, threadID, threadID,
+			),
+		}
 	}
 	return &ConductReminder{
 		Rule: ConductRuleGoalStale,
@@ -225,8 +238,8 @@ func PoorQuestionReminder(humanHandle string, options []string, content string, 
 	}
 }
 
-// SelectConductReminder returns at most one reminder, choosing the highest
-// priority candidate.
+// SelectConductReminder returns at most one reminder: a firm candidate first,
+// otherwise the highest priority one.
 func SelectConductReminder(candidates ...*ConductReminder) []ConductReminder {
 	var best *ConductReminder
 	bestRank := len(conductPriority) + 1
@@ -237,6 +250,9 @@ func SelectConductReminder(candidates ...*ConductReminder) []ConductReminder {
 		rank, ok := conductPriority[c.Rule]
 		if !ok {
 			rank = len(conductPriority)
+		}
+		if c.Firm {
+			rank = -1
 		}
 		if best == nil || rank < bestRank {
 			best = c
@@ -278,6 +294,11 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	case "renamed":
 		return hasAny("session", "access", "acces")
 	case "document":
+		// A deck delivery is silent whatever its file count: the zero count is
+		// omitted from the stored data, so the action is what marks it.
+		if a, _ := data["action"].(string); a == string(DocumentActionReady) {
+			return true
+		}
 		return hasAny("files", "fichiers", "archive_doc", "pin_doc", "epingle_doc", "archive_action", "pin_action", "version")
 	case "block_status":
 		return hasAny("block", "bloc", "block_id")

@@ -21,7 +21,7 @@ const CACHE_MS = 10000;
 /**
  * GET /api/v3/ui/sessions, kept 10 s (the card of a thread, the Network sheet and the Sessions
  * screen all read it); `force` rereads. Returns `{data, parId}`; on failure, the last read
- * if it exists. `opts`: the options of `api` (`{delaiMs}`, the timeout of a poll).
+ * if it exists. `opts`: the options of `api` (`{delayMs}`, the timeout of a poll).
  */
 export async function readSessions(force, opts) {
   if (!force && cache && Date.now() - cache.at < CACHE_MS) return cache;

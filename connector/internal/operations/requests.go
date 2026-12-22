@@ -272,7 +272,7 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 	lines := []string{"request #" + strconv.FormatInt(d.ID, 10) + " · thread " + strconv.FormatInt(d.Thread.ID, 10) + " \"" + OneLine(d.Thread.Subject, 60) + "\" " +
 		"· from " + Who(d.Author) + " " + HM(d.CreatedAt),
 		d.Content}
-	lines = append(lines, Options(d.Options, d.Recommended)...)
+	lines = append(lines, CardOptions(d.Options, d.Recommended, d.Confidences, d.Stakes)...)
 	for _, l := range SplitLines(d.Request.Text) {
 		lines = append(lines, "  → "+l)
 	}

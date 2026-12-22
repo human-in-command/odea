@@ -111,7 +111,7 @@ jobs:
           FRONTEND=$(match '^(web/|tests/front/|\.github/workflows/ci\.yml$)')
           CONNECTOR=$(match '^(connector/|shared/|go\.work(\.sum)?$|\.github/workflows/ci\.yml$)')
           SERVER=$(match '^(server/|shared/|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
-          DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publier$|\.github/workflows/ci\.yml$)')
+          DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publier$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
           GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|\.github/workflows/ci\.yml$)')
           COMPOSE=$(match '^(docker-compose\.yml$|deploy/docker-compose\.prod\.yml$|server/deploy/docker-compose\.(solo|cluster)\.yml$|Dockerfile$|deploy/docker-entrypoint-go\.sh$|\.github/workflows/ci\.yml$)')
 
@@ -479,7 +479,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Verify Go container healthcheck and N-1 to N upgrade
+      - name: Verify Go container healthcheck and connector republication
         run: |
           set -eu
           UPG_DATA="$(mktemp -d)"
@@ -608,6 +608,9 @@ jobs:
             echo "Booted ${step%%=*}, serves ${step#*=} OK"
             docker rm -f odea-ci-upg4
           done
+
+      - name: Upgrade from the last stable release, and back
+        run: python3 tests/contract/upgrade_from_stable.py odea:ci
 
   compose-smoke:
     name: Docker Compose Smoke Check

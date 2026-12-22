@@ -79,6 +79,10 @@ cas('internal link: same origin, screen path only', () => {
   assert.equal(C.innerPath(o + '/', o), '/');
   assert.equal(C.innerPath(o + '/sessions/machine/x?y=1#z', o), '/sessions/machine/x?y=1#z');
   assert.equal(C.innerPath('https://ailleurs.org/fils/3', o), null);
+  // Close cases that look internal but must leave the app: another port, another scheme, mailto.
+  assert.equal(C.innerPath('https://odea.example.com:8443/threads/3', o), null);
+  assert.equal(C.innerPath('http://odea.example.com/threads/3', o), null);
+  assert.equal(C.innerPath('mailto:user@example.com', o), null);
   for (const p of [
     '/api/threads', '/api', '/v2/threads/3/pieces/1', '/static/odea.css', '/sw.js', '/docs',
     '/guest', '/guest/abc', '/passerelle', '/passerelle/abc', '/gateway', '/gateway/1',

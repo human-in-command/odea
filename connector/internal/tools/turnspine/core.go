@@ -55,6 +55,7 @@ type Core[C BaseConv] struct {
 	Start      func(argv []string, folder string, env []string) (Turn, error)
 	LaunchFile func(argv []string, folder string, env []string, output, errs string) (Turn, error)
 	OffService func(cmd []string, unit string) []string
+	Scopes     machine.Scopes
 	Wrap       func(argv []string, env *[]string) []string
 
 	// The tool's own hooks (the only ones that differ).
@@ -90,6 +91,7 @@ func NewCore[C BaseConv](tool string, m contract.Machine, conf *config.ToolConfi
 		Convs: map[string]C{}, ByJob: map[string]C{},
 		GitRoot: machine.GitRoot, WorkRoot: machine.WorkRoot,
 		Start: Start, LaunchFile: StartOnFiles, OffService: machine.OutsideService,
+		Scopes:     machine.SystemScopes(),
 		FollowStep: time.Second, Sleep: time.Sleep,
 	}
 }
@@ -124,6 +126,7 @@ func (c *Core[C]) SpineTurnsRoot() string {
 }
 
 func (c *Core[C]) SpineOffService() func(cmd []string, unit string) []string { return c.OffService }
+func (c *Core[C]) SpineScopeControl() machine.Scopes                         { return c.Scopes }
 func (c *Core[C]) SpineWrap() func(argv []string, env *[]string) []string    { return c.Wrap }
 
 func (c *Core[C]) SpineStart() func(argv []string, folder string, env []string) (Turn, error) {

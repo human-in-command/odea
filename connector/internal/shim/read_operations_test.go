@@ -3,7 +3,6 @@ package shim
 import (
 	"testing"
 
-	"odea/connector"
 	"odea/connector/internal/grammar"
 )
 
@@ -13,7 +12,7 @@ import (
 // grammar's analysis, not from the first word found: an option value that
 // equals "lire" does not make a read.
 func TestSubagentReadOperations(t *testing.T) {
-	g, err := grammar.Load(poste.Grammaire)
+	g, err := grammar.Embedded()
 	if err != nil {
 		t.Fatal(err)
 	}

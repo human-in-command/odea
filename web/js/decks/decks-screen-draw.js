@@ -9,7 +9,6 @@ import { clear, h } from '../core/core.js';
 import { authorName, renderText } from '../messages/messages.js';
 import { readableSize, SIZE_MAX } from '../attachments/attachments-pure.js';
 import { pageCategory, isAttachedDocument } from '../documents/documents-pure.js';
-import { downloadMarkdown } from '../documents/documents-remarks.js';
 import { filterBanner, currentBlock, hiddenDrafts, statusClass, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders, leftToReview } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { openOnesOf } from './decks-pure.js';
@@ -36,7 +35,7 @@ function pill(status) {
 
 /** the drawing of the deck screen: focus kept across a redraw, the draft banners, the top of the screen, the menu and its actions, the filters, and the rendering of the three zones. */
 export function createDeckDraw({
-  local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawReviewBar, reading, grid, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, toggle, mToggle, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
+  local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs, left, center, stack, actionsM, mSom, bModal, hostName, composition, docId, signalDoc, drawActions, drawReviewBar, grid, visible, drawBack, updateHelp, drawLeft, drawCenter, drawMobile, paintCardPassages, drawRemarks, title, onTitle, words, thread, toggle, mToggle, colsBar, sizeBar, bDiff, isNatureReading, seg, aShow, segG, choose, openSheet, focusInput, bMenu, menu, menuCtrl, read, canWrite, chooseFiles, detachAction, confirmArchiver, canFile, sectionDialog, openThread, togglePin, listAction, goNext, reclassify,
 }) {
   function fingerprint() {
     return [local.threadState || '', isPastRound() ? 1 : 0, state.filtre, state.depuisRetour ? 1 : 0, modeDoc(), boardCols(), laidOut() ? 1 : 0, state.masquerDiff ? 1 : 0, [...state.saisieCarte].join('.'), choice().map((c) => c.cle).join(','), state.archives, state.doc && state.doc.archived_at ? 1 : 0, state.courant, state.garde, state.entete, state.cible, state.mode, state.fin, state.plusTard.size, [...state.remOuvertes].join('.'),
@@ -117,9 +116,8 @@ export function createDeckDraw({
     updateRest();
     drawActions();
     drawReviewBar();
-    hostName.classList.toggle('lire', reading());
     hostName.classList.toggle(tp('te.sc_grid'), grid());
-    hostName.classList.toggle('board-multi', !reading() && !grid() && state.mode === 'bureau' && boardCols() > 1);
+    hostName.classList.toggle('board-multi', !grid() && state.mode === 'bureau' && boardCols() > 1);
     const v = visible();
     const list = v.cartes.map((b) => b.id);
     state.courant = currentBlock(list, state.courant, state.garde);
@@ -133,7 +131,7 @@ export function createDeckDraw({
     const before = focusKey();
     state.sig = sig;
     renders.rendre(() => { if (state.mode === 'bureau') { drawLeft(); drawCenter(v); } else drawMobile(v); });
-    if (!reading()) paintCardPassages(state.mode === 'bureau' ? center : stack);
+    paintCardPassages(state.mode === 'bureau' ? center : stack);
     drawRemarks();
     setFocus(wanted || before, !!wanted);
   }
@@ -207,15 +205,7 @@ export function createDeckDraw({
     const arch = h('button', { class: `chip trv-arch${state.archives ? ' on' : ''}`, type: 'button', role: 'menuitem', 'aria-pressed': String(state.archives),
       text: state.archives ? tp('te.hide_archived') : tp('te.show_archived') });
     arch.addEventListener('click', () => { state.archives = !state.archives; state.menu = false; drawMenu(); read(); });
-    const dl = reading() ? h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('de.download_md'),
-      title: tp('te.save_text_of', { du: words().du }) }) : null;
-    if (dl) dl.addEventListener('click', () => {
-      state.menu = false;
-      drawMenu();
-      const content = state.blocs.filter((b) => b.type !== 'attachment').map((b) => b.content || '').join('\n\n');
-      downloadMarkdown({ content: content, title: state.doc && state.doc.title, id: docId });
-    });
-    const mFilters = state.mode === 'mobile' && !reading() ? h('div', { class: 'trv-menu-filters' },
+    const mFilters = state.mode === 'mobile' ? h('div', { class: 'trv-menu-filters' },
       h('span', { class: 'trv-seg-l', text: tp('te.show') }),
       h('div', { class: 'trv-seg-g', role: 'group', 'aria-label': tp('te.show_blocks_aria') },
         filters(accounts(aShow(), choice()), () => { state.menu = false; drawMenu(); }))) : null;
@@ -236,7 +226,7 @@ export function createDeckDraw({
     const section = canFile() ? h('button', { class: 'chip trv-arch', type: 'button', role: 'menuitem', text: tp('te.add_section_dots'),
       title: tp('te.add_section_tip') }) : null;
     if (section) section.addEventListener('click', () => { state.menu = false; drawMenu(); sectionDialog(); });
-    clear(menu).append(...[...menuActions(), mFilters, dl, section, addition, archiver, arch].filter(Boolean));
+    clear(menu).append(...[...menuActions(), mFilters, section, addition, archiver, arch].filter(Boolean));
   }
 
   /**

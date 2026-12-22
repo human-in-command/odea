@@ -13,8 +13,8 @@ func (*Claude) Label() string       { return "Claude Code" }
 func (*Claude) Providers() []string { return []string{"anthropic"} }
 
 // SupportsParallelAccounts: contract.ParallelAccounts — Claude Code uses a
-// single global credentials file in V1 and does not support multiple accounts
-// in parallel on one installation.
+// single global credentials file and does not support multiple accounts in
+// parallel on one installation, by design.
 func (*Claude) SupportsParallelAccounts() bool { return false }
 
 var _ contract.ParallelAccounts = (*Claude)(nil)

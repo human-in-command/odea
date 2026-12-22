@@ -2,6 +2,7 @@ package machines
 
 import (
 	"context"
+	"log/slog"
 
 	"odea/server/internal/domain"
 	machinesports "odea/server/internal/ports/machines"
@@ -18,6 +19,8 @@ type Stores struct {
 	RepoInventory     machinesports.RepoInventory
 	RepoProposals     machinesports.RepoProposals
 	AdminDetails      machinesports.AdminDetails
+	// Logger receives the WARN of a part that cannot be read; nil means slog.Default().
+	Logger *slog.Logger
 }
 
 // Service provides machine directory queries for agents and operators.

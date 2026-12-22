@@ -168,6 +168,9 @@ type TerminateTarget struct {
 	Binary         string
 	SessionKey     string
 	WithoutSession bool
+	// StopLeftovers: nobody takes over from this session, what its finished turns
+	// left running is stopped too. False after a handoff: the successor may use it.
+	StopLeftovers bool
 }
 
 // Terminates: odea/session.terminate.
@@ -313,7 +316,7 @@ type ChecksProcess interface {
 // session of the tool can be designated explicitly (besides
 // ODEA_SESSION_ID/CODE and process ancestry): Claude Code →
 // CLAUDE_CODE_SESSION_ID, ZCode → ZCODE_SESSION_ID, Codex → CODEX_THREAD_ID.
-// Each one must also be in the hints of the grammar (connector/grammaire.json):
+// Each one must also be in the hints of the grammar (connector/grammar/):
 // the `odea` command forwards only those (tools' tests check it).
 type IdentificationHints interface {
 	IdentificationVariables() []string

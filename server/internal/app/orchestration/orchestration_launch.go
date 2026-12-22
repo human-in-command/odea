@@ -2,7 +2,6 @@ package orchestration
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -100,23 +99,15 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 	if err != nil {
 		return LaunchSessionResult{}, err
 	}
-	s.publishMachineWake(ctx, mach.ID, "action.requested", map[string]any{
-		"action_id": result.action.ID,
-		"type":      result.action.Type,
+	s.publishMachineWake(ctx, mach.ID, domain.LiveActionRequested{
+		ActionID: result.action.ID,
+		Type:     result.action.Type,
 	})
 	if result.briefMsgIDPtr != nil && creation.threadID > 0 && s.bus != nil {
-		if raw, mErr := json.Marshal(map[string]any{
-			"thread_id":  creation.threadID,
-			"message_id": *result.briefMsgIDPtr,
-			"action_id":  result.action.ID,
-		}); mErr == nil {
-			ch := fmt.Sprintf("thread_%d", creation.threadID)
-			_ = s.bus.Publish(ctx, ch, ports.Event{
-				Channel:    ch,
-				Type:       "message.created",
-				Payload:    raw,
-				OccurredAt: now,
-			})
+		ch := fmt.Sprintf("thread_%d", creation.threadID)
+		brief := domain.LiveMessagePosted{ThreadID: creation.threadID, MessageID: *result.briefMsgIDPtr, ActionID: result.action.ID}
+		if ev, mErr := ports.NewEvent(brief, ch, now); mErr == nil {
+			_ = s.bus.Publish(ctx, ch, ev)
 		}
 	}
 	return LaunchSessionResult{

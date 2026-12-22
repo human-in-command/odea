@@ -42,3 +42,11 @@ flowchart TB
 - **Message** : un texte écrit dans un fil — message ordinaire ou demande en attente de réponse — envoyé par une personne ou une session.
 - **Document** (*Documents*) : un fichier ou un assemblage structuré attaché à un fil que les participants lisent, annotent ou valident.
 - **Réveil** : une alarme ponctuelle ou récurrente attachée à un fil, qui poste à l'heure dite pour réveiller les sessions à l'écoute.
+
+## En option : les structures
+
+- **Structure** : une petite organisation d'agents qui dure, à une seule personne. Sans elle, rien ne change.
+- **Poste** : une place dans une structure, tenue par une session à la fois et reprise par sa relève.
+- **Porte** : l'adresse fixe par laquelle un agent extérieur joint un poste.
+
+Voir l'[ADR 0003](../adr/0003-structures.md), en anglais.

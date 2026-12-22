@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
@@ -161,7 +162,7 @@ func (h *Handler) connectorSessionMetricItems(w http.ResponseWriter, r *http.Req
 	return items, true
 }
 
-func (h *Handler) finishIdleTakenSessions(ctx context.Context, acks []orchestrationapp.ConnectorSessionAck, idleSessionIDs map[int64]bool, eventName string) {
+func (h *Handler) finishIdleTakenSessions(ctx context.Context, acks []orchestrationapp.ConnectorSessionAck, idleSessionIDs map[int64]bool, live domain.LiveEvent) {
 	takenIDs := make([]int64, 0, len(acks))
 	for _, a := range acks {
 		if a.Taken {
@@ -173,7 +174,7 @@ func (h *Handler) finishIdleTakenSessions(ctx context.Context, acks []orchestrat
 		}
 	}
 	if len(takenIDs) > 0 {
-		h.deps.PublishSessionTeamUIEventAsync(ctx, takenIDs, eventName)
+		h.deps.PublishSessionTeamUIEventAsync(ctx, takenIDs, live)
 	}
 }
 
@@ -240,7 +241,7 @@ func (h *Handler) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.
 			idleSessionIDs[it.SessionID] = true
 		}
 	}
-	h.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, "session.metrics")
+	h.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, domain.LiveSessionMetrics{})
 	httpx.WriteJSON(w, http.StatusOK, apiv3.SessionsMetricsResponse{Sessions: sessionMetricAckEntries(acks)})
 }
 
@@ -366,6 +367,6 @@ func (h *Handler) handleConnectorActivity(w http.ResponseWriter, r *http.Request
 			idleSessionIDs[it.SessionID] = true
 		}
 	}
-	h.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, "session.activity")
+	h.finishIdleTakenSessions(r.Context(), acks, idleSessionIDs, domain.LiveSessionActivity{})
 	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorActivityResponse{Sessions: activityAckEntries(acks)})
 }

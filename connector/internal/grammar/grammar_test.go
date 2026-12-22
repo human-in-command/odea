@@ -8,14 +8,14 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	grammardata "odea/connector/grammar"
 )
 
-// The witnesses were produced once by the Python (`agora_commandes.py`): argv
-// parsing, help of each command, revalidation on the service side. The port
-// answered the same bytes. The usage lines and the layout of the help are now
-// this binary's own (the texts went English, the Python reference is gone):
-// `ODEA_WRITE_WITNESSES=1 go test ./internal/grammar` rewrites them with what
-// the binary answers — to read in the diff before committing.
+// The witnesses are immutable: they were produced once by the Python
+// (`agora_commandes.py`): argv parsing, help of each command, revalidation on
+// the service side. No test writes them; a command added later gets its cases
+// in a Go table next to the code.
 type witnesses struct {
 	Parse []struct {
 		Argv    []string        `json:"argv"`
@@ -131,76 +131,6 @@ func TestHelpLikePython(t *testing.T) {
 	}
 }
 
-// TestRewriteWitnesses rewrites the witnesses with what the binary answers
-// (opt-in: `ODEA_WRITE_WITNESSES=1`): each usage line, the help of each
-// entry, the usage of each revalidation. The rest of the file is untouched.
-func TestRewriteWitnesses(t *testing.T) {
-	if os.Getenv("ODEA_WRITE_WITNESSES") != "1" {
-		t.Skip("ODEA_WRITE_WITNESSES=1 rewrites the witnesses")
-	}
-	g := testGrammar(t)
-	path := "testdata/temoins_python.json"
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	type parseWitnessRewrite struct {
-		Argv    []string        `json:"argv"`
-		Request json.RawMessage `json:"requete"`
-		Usage   *string         `json:"usage"`
-	}
-	type validateWitnessRewrite struct {
-		Name   string          `json:"nom"`
-		Args   json.RawMessage `json:"args"`
-		Output json.RawMessage `json:"rendu"`
-		Usage  *string         `json:"usage"`
-	}
-	var root struct {
-		Parse    []parseWitnessRewrite    `json:"analyser"`
-		Help     map[string]string        `json:"aide"`
-		Validate []validateWitnessRewrite `json:"valider"`
-	}
-	if err := json.Unmarshal(raw, &root); err != nil {
-		t.Fatal(err)
-	}
-	usageOf := func(err error) *string {
-		if err == nil {
-			return nil
-		}
-		var had *UsageError
-		if !errors.As(err, &had) {
-			t.Fatalf("not a usage error: %v", err)
-		}
-		line := had.Line()
-		return &line
-	}
-	for i := range root.Parse {
-		_, err := g.Parse(root.Parse[i].Argv)
-		root.Parse[i].Usage = usageOf(err)
-	}
-	for name := range root.Help {
-		text, err := g.Help(name)
-		if err != nil {
-			t.Fatalf("help %q: %v", name, err)
-		}
-		root.Help[name] = text
-	}
-	for i := range root.Validate {
-		_, err := g.Validate(root.Validate[i].Name, root.Validate[i].Args)
-		root.Validate[i].Usage = usageOf(err)
-	}
-	var out bytes.Buffer
-	enc := json.NewEncoder(&out)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", " ")
-	if err := enc.Encode(root); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, out.Bytes(), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestValidateLikePython(t *testing.T) {
 	g := testGrammar(t)
 	tm := readWitnesses(t)
@@ -225,16 +155,89 @@ func TestValidateLikePython(t *testing.T) {
 }
 
 func TestLoadRefuses(t *testing.T) {
-	for name, j := range map[string]string{
-		"illisible":    `{`,
-		"format":       `{"format": 99, "commandes": [{"nom": "a"}]}`,
-		"vide":         `{"format": 1, "commandes": []}`,
-		"doublon":      `{"format": 1, "commandes": [{"nom": "a"}, {"nom": "a"}]}`,
-		"sans_drapeau": `{"format": 1, "commandes": [{"nom": "a", "opts": [{"nom": "x"}]}]}`,
+	file := func(name, j string) grammardata.File { return grammardata.File{Name: name, Data: []byte(j)} }
+	shared := file("shared.json", `{"format": 1}`)
+	for name, files := range map[string][]grammardata.File{
+		"unreadable":     {file("shared.json", `{`)},
+		"no_file":        nil,
+		"format":         {file("shared.json", `{"format": 99}`), file("a.json", `{"commands": [{"name": "a"}]}`)},
+		"empty":          {shared, file("a.json", `{"commands": []}`)},
+		"no_flag":        {shared, file("a.json", `{"commands": [{"name": "a", "opts": [{"name": "x"}]}]}`)},
+		"twice_in_file":  {shared, file("a.json", `{"commands": [{"name": "a"}, {"name": "a"}]}`)},
+		"twice_in_files": {shared, file("a.json", `{"commands": [{"name": "a"}]}`), file("b.json", `{"commands": [{"name": "a"}]}`)},
 	} {
-		if _, err := Load([]byte(j)); err == nil {
-			t.Errorf("%s : accepté", name)
+		if _, err := Load(files); err == nil {
+			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+// A command declared in two files fails the load, and the message names both.
+func TestLoadNamesBothFilesOfADuplicate(t *testing.T) {
+	_, err := Load([]grammardata.File{
+		{Name: "shared.json", Data: []byte(`{"format": 1}`)},
+		{Name: "read.json", Data: []byte(`{"commands": [{"name": "same"}]}`)},
+		{Name: "write.json", Data: []byte(`{"commands": [{"name": "same"}]}`)},
+	})
+	if err == nil || !strings.Contains(err.Error(), "read.json") || !strings.Contains(err.Error(), "write.json") {
+		t.Fatalf("expected an error naming read.json and write.json, got %v", err)
+	}
+}
+
+// The files are assembled in the fixed order of grammardata: the families of
+// `odea help` follow it.
+func TestEmbeddedFilesAssembleInFixedOrder(t *testing.T) {
+	files, err := grammardata.Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, f := range files {
+		names = append(names, f.Name)
+	}
+	want := "shared.json read.json write.json requests.json threads.json documents.json my-session.json others.json machines.json help.json"
+	if strings.Join(names, " ") != want {
+		t.Fatalf("order %v", names)
+	}
+	g := testGrammar(t)
+	if got := strings.Join(g.families, ","); got != "Read,Write,Requests,Threads,Documents,My session,Others,Machines,Help" {
+		t.Fatalf("families %s", got)
+	}
+}
+
+// No French key in the grammar files: the French is only in the values of the
+// `former*` fields.
+func TestGrammarFilesHaveNoFrenchKey(t *testing.T) {
+	files, err := grammardata.Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	french := map[string]bool{}
+	for _, k := range strings.Fields("nom en en_drapeaux en_choix drapeaux choix aide facultatif reste valeur requis nombre_max tronquer famille resume texte texte_nom ecrit exemple cachee gestes_lecture principale rang garder qui voir lignes limites protocole indices constantes textes sujets globales commandes titre entree_standard communes texte_max requete_max reponse_max delai_s lire_defaut lire_suite refus injoignable _lisez_moi") {
+		french[k] = true
+	}
+	var walk func(file string, v any)
+	walk = func(file string, v any) {
+		switch x := v.(type) {
+		case map[string]any:
+			for k, child := range x {
+				if french[k] {
+					t.Errorf("%s: French key %q", file, k)
+				}
+				walk(file, child)
+			}
+		case []any:
+			for _, child := range x {
+				walk(file, child)
+			}
+		}
+	}
+	for _, f := range files {
+		var v any
+		if err := json.Unmarshal(f.Data, &v); err != nil {
+			t.Fatalf("%s: %v", f.Name, err)
+		}
+		walk(f.Name, v)
 	}
 }
 
@@ -325,7 +328,7 @@ func TestAttach(t *testing.T) {
 	if _, err := g.Parse([]string{"joindre", "88"}); err == nil {
 		t.Error("joindre sans chemin accepté")
 	}
-	if c := g.Command("joindre"); c == nil || c.Text != "facultatif" || !c.Writes || c.Family != "Documents" {
+	if c := g.Command("joindre"); c == nil || c.Text != TextOptional || !c.Writes || c.Family != "Documents" {
 		t.Errorf("%+v", c)
 	}
 	list, _ := g.Help("")

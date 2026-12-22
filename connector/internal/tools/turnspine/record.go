@@ -28,6 +28,7 @@ type Record struct {
 	ToAcknowledge []string   `json:"to_acknowledge,omitempty"`
 	LastTool      string     `json:"last_tool,omitempty"`
 	Terminated    bool       `json:"terminated,omitempty"`
+	Scopes        []string   `json:"scopes,omitempty"` // of finished turns, maybe not empty yet
 
 	// FirstDone: closed once when the first turn has been folded in (runtime).
 	FirstDone chan struct{} `json:"-"`
@@ -155,6 +156,20 @@ func (r *Record) SetSpineAcks(ids []string) {
 		return
 	}
 	r.ToAcknowledge = ids
+}
+
+func (r *Record) SpineScopes() []string {
+	if r == nil {
+		return nil
+	}
+	return r.Scopes
+}
+
+func (r *Record) SetSpineScopes(names []string) {
+	if r == nil {
+		return
+	}
+	r.Scopes = names
 }
 
 func (r *Record) SpineJob() string {

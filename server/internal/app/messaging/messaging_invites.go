@@ -82,16 +82,12 @@ func (s *Service) JoinThread(ctx context.Context, actor domain.Actor, threadID i
 		return InviteParticipantResult{}, err
 	}
 	if added {
-		s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, "participant_added", map[string]any{
-			"thread_id":         thread.ID,
-			"agent_id":          participant.AgentID,
-			"system_message_id": sysMsgID,
+		s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, domain.LiveParticipantAdded{
+			ThreadID: thread.ID, AgentID: participant.AgentID, SystemMessageID: &sysMsgID,
 		}, now)
 		if sysMsgID > 0 {
-			s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, "message_created", map[string]any{
-				"thread_id":  thread.ID,
-				"message_id": sysMsgID,
-				"kind":       domain.MessageKindSystem,
+			s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, domain.LiveMessageCreated{
+				ThreadID: thread.ID, MessageID: sysMsgID, Kind: string(domain.MessageKindSystem),
 			}, now)
 		}
 	}
@@ -201,7 +197,7 @@ func (s *Service) DecidePendingInvite(ctx context.Context, actor domain.Actor, i
 		result      DecidePendingInviteResult
 		notifyMach  []int64
 		notifyUsers []int64
-		eventType   string
+		eventType   domain.LiveEventType
 	)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		inv, th, decider, err := s.loadPendingInviteDecision(txCtx, actor, in, now)
@@ -241,13 +237,7 @@ func (s *Service) DecidePendingInvite(ctx context.Context, actor domain.Actor, i
 	if err != nil {
 		return DecidePendingInviteResult{}, err
 	}
-	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, eventType, map[string]any{
-		"invite_id":       result.Invite.ID,
-		"thread_id":       thread.ID,
-		"action":          action,
-		"target_agent_id": result.Invite.TargetAgentID,
-		"owner_user_id":   result.Invite.OwnerUserID,
-	}, now)
+	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, inviteDecisionEvent(eventType, result, thread.ID, action), now)
 	return result, nil
 }
 
@@ -329,7 +319,7 @@ type pendingInviteDecision struct {
 	sysContent  string
 	sysEvent    string
 	evData      []byte
-	eventType   string
+	eventType   domain.LiveEventType
 	participant *domain.ThreadParticipant
 }
 
@@ -368,7 +358,7 @@ func (s *Service) applyPendingInviteDecision(txCtx context.Context, actor domain
 		}
 		return s.addInviteDecisionParticipant(txCtx, th, inv, decider, now, domain.PendingInviteStateApprovedThread, sysEvent,
 			fmt.Sprintf("%s approved for this thread by %s%s.", inv.TargetAgentName, inv.OwnerName, entryReasonTail(inv.Reason)),
-			approvalData, "participant_added")
+			approvalData, domain.LiveTypeParticipantAdded)
 	case "lend_team":
 		if err := s.stores.Availability.UpsertTeamAvailability(txCtx, inv.TargetAgentID, inv.TeamID, direction, actor.UserID, inv.TargetSessionID, now); err != nil {
 			return pendingInviteDecision{}, err
@@ -392,7 +382,7 @@ func (s *Service) applyPendingInviteDecision(txCtx context.Context, actor domain
 			sysEvent:   sysEvent,
 			sysContent: fmt.Sprintf("%s lent to %s and joined the thread%s.", inv.TargetAgentName, inv.TeamName, entryReasonTail(inv.Reason)),
 			evData:     lendData,
-			eventType:  "participant_added",
+			eventType:  domain.LiveTypeParticipantAdded,
 		}
 		if th.State == domain.ThreadStateOpen {
 			if err := s.seedInviteTargetThreadReceipt(txCtx, th, inv, now); err != nil {
@@ -423,13 +413,35 @@ func (s *Service) applyPendingInviteDecision(txCtx context.Context, actor domain
 			sysEvent:   sysEvent,
 			sysContent: fmt.Sprintf("Invitation of %s refused by %s.", inv.TargetAgentName, inv.OwnerName),
 			evData:     refuseData,
-			eventType:  "pending_agent_invite_decided",
+			eventType:  domain.LiveTypePendingAgentInviteDecided,
 		}, nil
 	}
 }
 
+// inviteDecisionEvent is the event of an owner's decision: the invitee joining
+// the thread, or the decision alone.
+func inviteDecisionEvent(eventType domain.LiveEventType, result DecidePendingInviteResult, threadID int64, action string) domain.LiveEvent {
+	decided := domain.LivePendingAgentInviteDecided{
+		Action:        action,
+		InviteID:      result.Invite.ID,
+		OwnerUserID:   result.Invite.OwnerUserID,
+		TargetAgentID: result.Invite.TargetAgentID,
+		ThreadID:      threadID,
+	}
+	if eventType != domain.LiveTypeParticipantAdded {
+		return decided
+	}
+	return domain.LiveParticipantAdded{
+		Action:        decided.Action,
+		InviteID:      decided.InviteID,
+		OwnerUserID:   decided.OwnerUserID,
+		TargetAgentID: decided.TargetAgentID,
+		ThreadID:      decided.ThreadID,
+	}
+}
+
 // addInviteDecisionParticipant adds the invitee and packs the decision outcome.
-func (s *Service) addInviteDecisionParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time, newState domain.PendingInviteState, sysEvent, sysContent string, evData []byte, eventType string) (pendingInviteDecision, error) {
+func (s *Service) addInviteDecisionParticipant(txCtx context.Context, th domain.Thread, inv domain.PendingAgentInvite, decider resolvedActorIdentity, now time.Time, newState domain.PendingInviteState, sysEvent, sysContent string, evData []byte, eventType domain.LiveEventType) (pendingInviteDecision, error) {
 	p, err := s.addInviteeParticipant(txCtx, th, inv, decider, now)
 	if err != nil {
 		return pendingInviteDecision{}, err

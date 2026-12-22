@@ -13,7 +13,7 @@ func trialWelcome(t *testing.T, tool contract.Tool) (*Welcome, *[][]any) {
 	t.Helper()
 	var journal [][]any
 	a := NewWelcome(v3TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
-		if m == "POST" && ch == "/v2/sessions" {
+		if m == "POST" && ch == "/api/v3/sessions" {
 			journal = append(journal, []any{m, ch, body})
 			return map[string]any{
 				"session_id": 61,

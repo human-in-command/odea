@@ -159,7 +159,7 @@ func TestConductRemindersAndPrioritySelection(t *testing.T) {
 		t.Fatal("expected nil LongReminder for request cards")
 	}
 	journal := JournalReminder(4, 3)
-	goalStale := GoalOldReminder(42, true, "2026-11-01")
+	goalStale := GoalOldReminder(42, true, "2026-11-01", 1)
 	if goalStale == nil || goalStale.Rule != ConductRuleGoalStale || !strings.Contains(goalStale.Line, "2026-11-01") {
 		t.Fatalf("GoalOldReminder = %+v", goalStale)
 	}
@@ -197,6 +197,9 @@ func TestIsSilentSystemEvent(t *testing.T) {
 		{"document", `{"pin_doc":"pin"}`},
 		{"document", `{"epingle_doc":"epingler"}`},
 		{"document", `{"version":2}`},
+		{"document", `{"action":"ready","title":"Spec","by":"worker"}`},
+		{"document", `{"action":"ready","files":2,"title":"Spec"}`},
+		{"document", `{"action":"attach","files":2,"title":"Spec"}`},
 		{"block_status", `{"block":1}`},
 		{"block_remark", `{"bloc":1}`},
 		{"document_remark", `{"document":9}`},
@@ -225,6 +228,8 @@ func TestIsSilentSystemEvent(t *testing.T) {
 	}{
 		{"renamed", `{"old":"A","new":"B"}`},
 		{"document", `{"title":"Spec","by":"worker"}`},
+		{"document", `{"action":"attach","title":"Spec","by":"worker"}`},
+		{"document", `{"action":"detach","title":"Spec","by":"worker"}`},
 		{"invited", `{"invite":"peer@host"}`},
 		{"opened", ``},
 		{"goal", `{"goal":"Ship v1","qui":"worker@box"}`},
@@ -313,5 +318,27 @@ func TestDerivedAgentNameEveryShippedTool(t *testing.T) {
 	}
 	if got := DerivedAgentName("", "My_Project"); got != "my-project-agent" {
 		t.Errorf("DerivedAgentName(empty) = %q, want my-project-agent", got)
+	}
+}
+
+func TestGoalReminderTurnsFirmAndComesFirst(t *testing.T) {
+	t.Parallel()
+	second := GoalOldReminder(42, true, "2026-11-01", GoalFirmReminderFrom-1)
+	if second.Firm || strings.Contains(second.Line, "reminder ") {
+		t.Fatalf("advising reminder = %+v", second)
+	}
+	firm := GoalOldReminder(42, true, "2026-11-01", GoalFirmReminderFrom)
+	if !firm.Firm || !strings.HasPrefix(firm.Line, "reminder 3: ") {
+		t.Fatalf("firm reminder = %+v", firm)
+	}
+	if !strings.Contains(firm.Line, "odea goal 42 --confirm") || !strings.Contains(firm.Line, `odea goal 42 "`) {
+		t.Fatalf("firm reminder must cite both commands, got %q", firm.Line)
+	}
+	poor := PoorQuestionReminder("owner@odea", nil, "Short?", false)
+	if picked := SelectConductReminder(poor, second); picked[0].Rule != ConductRuleQuestionTooThin {
+		t.Fatalf("advising goal reminder must rank last, got %+v", picked)
+	}
+	if picked := SelectConductReminder(poor, firm); picked[0].Rule != ConductRuleGoalStale {
+		t.Fatalf("firm goal reminder must come first, got %+v", picked)
 	}
 }

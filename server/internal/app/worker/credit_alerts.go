@@ -81,13 +81,12 @@ func (s *Service) postCreditAlert(
 		}
 		posted++
 		events = append(events, pendingThreadEvent{
-			ThreadID:  tid,
-			EventType: "credit.exhausted",
-			Payload: map[string]any{
-				"thread_id":  tid,
-				"message_id": msgID,
-				"session_id": sess.SessionID,
-				"provider":   provider,
+			ThreadID: tid,
+			Event: domain.LiveCreditExhausted{
+				MessageID: msgID,
+				Provider:  provider,
+				SessionID: sess.SessionID,
+				ThreadID:  tid,
 			},
 		})
 	}
@@ -499,13 +498,12 @@ func (s *Service) wakeCreditResetMachines(ctx context.Context, ownerID int64, in
 		effects++
 		machineEvents = append(machineEvents, pendingMachineEvent{
 			MachineID:    sess.MachineID,
-			EventType:    "credit.resumed",
 			DeliveryOnly: true,
-			Payload: map[string]any{
-				"machine_id": sess.MachineID,
-				"provider":   prov,
-				"reason":     "credit_reset_due",
-				"resets_at":  resetKey,
+			Event: domain.LiveCreditResumed{
+				MachineID: sess.MachineID,
+				Provider:  prov,
+				Reason:    "credit_reset_due",
+				ResetsAt:  resetKey,
 			},
 		})
 	}
