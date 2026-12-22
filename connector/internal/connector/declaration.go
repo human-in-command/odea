@@ -270,7 +270,9 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 	gapList := []DeclarationGap{}
 	var accountsList []InstallationAccountPayload
 	var mcp *apiv3.InstallationMCP
+	var consent *apiv3.LaunchConsent
 	if !excluded {
+		consent = c.installationConsent(name)
 		for k, l := range dep {
 			if k >= 500 {
 				break
@@ -316,6 +318,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 	}
 	entry.MCP = mcp
 	entry.ParallelAccounts = parallelAccountsDeclared(c.tool(name))
+	entry.LaunchConsent = consent
 	applyTestedRange(&entry, compatibilityView(c.tool(name), i))
 	if mk != nil && mk.Len() > 0 {
 		entry.MissingKinds = mk
@@ -463,10 +466,12 @@ func decodeDeclaredInstallations(raw []byte, rep any) (lines, ignored []string) 
 
 // Declare follows `declarer`.
 func (c *Connector) Declare() error {
-	raw, r, err := c.callRaw("PUT", "/api/v3/connector/installations", c.DeclarationBody())
+	body := c.DeclarationBody()
+	raw, r, err := c.callRaw("PUT", "/api/v3/connector/installations", body)
 	if err != nil {
 		return err
 	}
+	c.noteDeclaredConsents(body)
 	l, ignored := decodeDeclaredInstallations(raw, r)
 	if len(l) == 0 {
 		c.Journal("declare: no tool")
