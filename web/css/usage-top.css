@@ -315,6 +315,44 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.ut-qrow-wrap { display: flex; flex-direction: column; }
+.ut-expand-btn {
+  align-self: flex-start;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: min(8px, var(--da-radius));
+  padding: 3px 8px;
+  margin-top: 4px;
+  font: 500 11px/1.2 var(--mono);
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+}
+.ut-expand-btn[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
+.ut-expand-btn:hover { border-color: var(--accent); }
+.ut-expand-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ut-quotas-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: min(8px, var(--da-radius));
+  padding: 8px 10px;
+  margin: 4px 0 6px;
+}
+.ut-qdetail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.ut-qdetail-lbl { font: 600 11px/1.2 var(--mono); color: var(--muted); }
+.ut-qdetail-val { font: 500 12px/1.25 var(--mono); color: var(--text); }
 
 /* ---- 3. Handoffs & standby ---- */
 .ut-handoff-total {
