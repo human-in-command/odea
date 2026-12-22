@@ -537,6 +537,16 @@ function findById(root, id) {
   return null;
 }
 
+function findParent(root, target) {
+  if (!root || typeof root !== 'object') return null;
+  for (const ch of root.children || []) {
+    if (ch === target) return root;
+    const found = findParent(ch, target);
+    if (found) return found;
+  }
+  return null;
+}
+
 test('usage.js exports USAGE_EXPLORE_SLOT_ID and reserves #usage-explore-slot', async () => {
   const prevLang = currentAppLanguage();
   const saved = {
@@ -646,6 +656,14 @@ test('usage.js exports USAGE_EXPLORE_SLOT_ID and reserves #usage-explore-slot', 
     assert.equal(topSlot.getAttribute('data-usage-slot'), 'top');
     assert.equal(exploreSlot.getAttribute('data-usage-slot'), 'explore');
     assert.ok(topSlot.querySelector('.ut-headline.is-bad'), 'renderUsageTop renders headline card');
+    // the quota cards row (top slot) precedes the explore slot (Rhythm/Compare panels)
+    const topParent = findParent(viewEl, topSlot);
+    const exploreParent = findParent(viewEl, exploreSlot);
+    assert.ok(topParent === exploreParent, 'top and explore slots share parent');
+    const topIdx = topParent.children.indexOf(topSlot);
+    const exploreIdx = topParent.children.indexOf(exploreSlot);
+    assert.ok(topIdx >= 0 && exploreIdx >= 0, 'both slots are children of parent');
+    assert.ok(topIdx < exploreIdx, 'quota cards row precedes Pace/Compare slot');
     usageMod.abortUsageInFlight();
     stateMod.setCurrent(null);
   } finally {
@@ -932,4 +950,195 @@ test('future horizons display natural relative durations in FR and EN with short
   assert.equal(en.paid[1].resetText, 'in 6 d');
   assert.equal(en.paid[2].verdictText, 'Exhausted · resets in 2 wk');
   assert.equal(en.paid[2].resetText, 'in 2 wk');
+});
+
+test('buildSubscriptionsModel attaches quota estimate cells to paid rows and outside quota to free/local', () => {
+  const estimates = [
+    {
+      tool_account_id: 1,
+      account_label: 'Acct-Paid-1',
+      provider: 'provider-a',
+      scope: 'week',
+      window: '7d',
+      status: 'measured',
+      gauge_delta_pct: 12,
+      estimated_share_pct: 11.9,
+      error_margin_pct: 4.2,
+      gauge_step_pct: 1,
+      measure_count: 12,
+      gauge_readings: 12,
+      session_measures: 12,
+      unpriced_share: 0,
+      unsplit_share: 0,
+    },
+    {
+      tool_account_id: 3,
+      account_label: 'Acct-NoMargin',
+      provider: 'provider-b',
+      scope: 'month',
+      window: '30d',
+      status: 'measured',
+      gauge_delta_pct: null,
+      estimated_share_pct: 8.4,
+      error_margin_pct: null,
+      gauge_step_pct: 0,
+      measure_count: 2,
+      gauge_readings: 2,
+      session_measures: 2,
+      unpriced_share: 0,
+      unsplit_share: 0,
+    },
+  ];
+
+  const model = buildSubscriptionsModel({
+    since: SINCE,
+    until: UNTIL,
+    paid: [
+      {
+        tool_account_id: 1,
+        account_label: 'Acct-Paid-1',
+        provider: 'provider-a',
+        scope: 'week',
+        window: '7d',
+        utilization: 81,
+        verdict: 'runs_out',
+        elapsed_pct: 50,
+        resets_at: '2026-12-24T05:00:00Z',
+        full_at: null,
+        full_earliest: null,
+        full_latest: null,
+        recent_pace: null,
+        usual_pace: null,
+        reserve: { tokens: 1000, calls: 5, calls_measure: 'measured', consumed_pct: 80, previous_cycle: false },
+        cache_duration_s: 3600,
+      },
+      {
+        tool_account_id: 3,
+        account_label: 'Acct-NoMargin',
+        provider: 'provider-b',
+        scope: 'month',
+        window: '30d',
+        utilization: 34,
+        verdict: 'likely_holds',
+        elapsed_pct: 40,
+        resets_at: '2026-12-27T12:37:18Z',
+        full_at: null,
+        full_earliest: null,
+        full_latest: null,
+        recent_pace: null,
+        usual_pace: null,
+        reserve: null,
+        cache_duration_s: null,
+      },
+    ],
+    free: [
+      {
+        tool_account_id: 6,
+        account_label: 'Free-Acct',
+        provider: 'provider-free',
+        billing_tier: 'free',
+        sessions_24h: 3,
+        calls_24h: 100,
+        calls_measure_24h: 'measured',
+        sessions_7d: 20,
+        calls_7d: 700,
+        calls_measure_7d: 'measured',
+        active_seconds_7d: 400,
+        last_activity_at: '2026-12-22T05:00:00Z',
+        available: true,
+      },
+    ],
+    local: [],
+  }, NOW_MS, 'fr', false, estimates);
+
+  assert.ok(model);
+  assert.equal(model.paid[0].quotaState, 'measured');
+  assert.equal(model.paid[0].quotaShareText, '~11,9 ± 4,2 pts (12 mes.)');
+  assert.equal(model.paid[0].quotaGaugeDelta, '+12,0 pts jauge');
+  assert.equal(model.paid[0].quotaMarginExceedsShare, false);
+
+  assert.equal(model.paid[1].quotaState, 'no_margin');
+  assert.equal(model.paid[1].quotaShareText, 'marge inconnue (2 mes.)');
+  assert.equal(model.paid[1].quotaGaugeDelta, '');
+  assert.equal(model.paid[1].quotaMarginExceedsShare, false);
+
+  assert.equal(model.free[0].outsideQuota, true);
+  assert.equal(model.free[0].outsideQuotaText, 'hors quota');
+});
+
+test('renderUsageTop still renders all existing blocks (headline, quotas, handoffs, context cost)', async () => {
+  const prevLang = currentAppLanguage();
+  const saved = { document: globalThis.document, Node: globalThis.Node };
+  globalThis.Node = MockNode;
+  globalThis.document = {
+    createElement: (tag) => makeMockEl(tag),
+    createTextNode: (t) => Object.assign(new MockNode(), { nodeType: 3, textContent: t, children: [] }),
+  };
+  try {
+    const { renderUsageTop } = await import('../../../web/js/usage/usage-top.js');
+    setAppLanguage('en');
+    const slot = makeMockEl('div');
+    renderUsageTop(slot, {
+      headline: {
+        case: 'holds',
+        since: SINCE,
+        until: UNTIL,
+        primary_account_id: 1,
+        primary_account_label: 'Acct-Alpha',
+        primary_scope: 'week',
+        primary_window: '7d',
+        resets_at: '2026-12-20T13:37:00Z',
+        full_at: null,
+        affected_count: 0,
+        sessions: 10,
+        measures: baseMeasures(),
+        paid_calls: 100,
+        paid_calls_partial: false,
+        free_calls: 0,
+        free_calls_partial: false,
+        local_calls: 0,
+        local_calls_partial: false,
+        paid_share_pct: 100,
+        free_share_pct: 0,
+        local_share_pct: 0,
+        handoffs_succeeded: 1,
+        handoffs_total: 1,
+        wakes_count: 0,
+      },
+      subscriptions: {
+        since: SINCE,
+        until: UNTIL,
+        paid: [],
+        free: [],
+        local: [],
+      },
+      handoffs: {
+        since: SINCE,
+        until: UNTIL,
+        succeeded: 1,
+        failed: 0,
+        median_duration_s: 30,
+        by_cause: [],
+        sleep: { hibernated: 0, woken: 0, wake_failed: 0, closed: 0 },
+      },
+      context_cost: {
+        since: SINCE,
+        until: UNTIL,
+        buckets: [],
+      },
+      rhythm: { step_s: 1800, bar_count: 0, bars: [], median: null, slice: null },
+      compare: { group_by: 'level', sessions: 0, total: baseMeasures(), rows: [] },
+      sessions: [],
+    });
+    assert.ok(slot.querySelector('.ut-headline'), 'headline card rendered');
+    assert.ok(slot.querySelector('.ut-quotas'), 'quotas card rendered');
+    assert.ok(slot.querySelector('.ut-handoffs'), 'handoffs card rendered');
+    assert.ok(slot.querySelector('.ut-ctxcost'), 'context cost card rendered');
+  } finally {
+    setAppLanguage(prevLang);
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
 });
