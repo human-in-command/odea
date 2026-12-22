@@ -57,6 +57,16 @@ declare global {
   function btoa(data: string): string;
 }
 
+/**
+ * A file waiting in a composer: `name` is what it will be sent under, `isSketch` marks what
+ * the sketch board can reopen.
+ */
+export interface PendingFile {
+  file: File;
+  name: string;
+  isSketch?: boolean;
+}
+
 /** How an account is billed, as reported by the server for accounts and sessions. */
 export type BillingTier = 'free' | 'paid' | 'local';
 

@@ -81,10 +81,10 @@ function applyMessages(f, page, goAtBottom, signalFresh) {
   const alreadyShownIds = new Set(
     $$('.msg[data-mid]', f.box).map((el) => Number(el.dataset.mid)).filter(Number.isFinite)
   );
-  const { aAjouter: toAdd, aMettreAJour: toUpdate, apres: afterNew } = classifyPollMessages({
+  const { toAdd, toUpdate, after: afterNew } = classifyPollMessages({
     pageItems: page.items,
-    apres: f.after,
-    idsDejaAffiches: alreadyShownIds,
+    after: f.after,
+    shownIds: alreadyShownIds,
   });
   f.after = afterNew;
   for (const m of /** @type {Message[]} */ (toUpdate)) {

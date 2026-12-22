@@ -11,6 +11,26 @@ import { formatSize, parisParts } from '../core/formats-pure.js';
 
 import { GENERIC, rendered } from './attachments-types-pure.js';
 
+/** @typedef {import('./attachments-types-pure.js').Attachment} Attachment */
+/** @typedef {import('../../../tests/front/types/api.generated.js').MessagingMessageItemResponse} ServerMessage */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3MessagePageFile} PageFile */
+/**
+ * A file as a message carries it, whichever of its fields: an entry of `files` or the older
+ * `attachment`.
+ * @typedef {Partial<PageFile> & Partial<Attachment>} FileEntry
+ */
+/**
+ * A message of a thread as these rules read it: the server's, plus what the screen adds.
+ * @typedef {Partial<Omit<ServerMessage, 'attachment' | 'author'>> & {
+ *   attachment?: Attachment & { display?: string },
+ *   author?: (Partial<NonNullable<ServerMessage['author']>> & { type?: string }) | null,
+ *   attachments?: FileEntry[],
+ *   viewed_doc?: unknown,
+ *   _mergedFiles?: FileEntry[],
+ *   _mergedCarrierIds?: (number | undefined)[],
+ * }} ThreadMessage
+ */
+
 export const SEEN_FILES = 6;
 
 // -- the agents' line of a carrier message
@@ -24,21 +44,23 @@ const CARRIER_EN = /^1 attachment:\s+(.+?)\s+\((?:ZIP archive, )?([^()]+?),\s*([
 const CARRIER_CUT = /^(?:1 pièce jointe :|1 attachment:)\s+(.+?)\s+\((?:(?:archive ZIP|ZIP archive), )?([^()]+?),\s*([^,()\s]+)\)(?:\s+— .*)?$/;
 
 /**
- * The agents' line as read: `{nom, taille, type, fil, piece}`, or null if the text is not
- * this line.
+ * The agents' line as read: `{name, size, type, thread, attachment}`, or null if the text is
+ * not this line.
+ * @param {string | null | undefined} text
  */
 export function readCarrier(text) {
   const s = String(text || '').trim();
   const m = CARRIER.exec(s);
-  if (m) return { nom: m[1], taille: m[2], type: m[3], fil: Number(m[4]), piece: Number(m[5]) };
+  if (m) return { name: m[1], size: m[2], type: m[3], thread: Number(m[4]), attachment: Number(m[5]) };
   const en = CARRIER_EN.exec(s);
-  if (en) return { nom: en[1], taille: en[2], type: en[3], fil: en[4] ? Number(en[4]) : 0, piece: en[5] ? Number(en[5]) : 0 };
+  if (en) return { name: en[1], size: en[2], type: en[3], thread: en[4] ? Number(en[4]) : 0, attachment: en[5] ? Number(en[5]) : 0 };
   return null;
 }
 
 /**
  * Spatial line added under the announcement of a PNG sketch for agents
  * (`domain/sketch.py`), hidden on the interface side.
+ * @param {string | null | undefined} line
  */
 export function isAgentSketchLine(line) {
   return /^  \[croquis\] /.test(String(line || ''));
@@ -47,6 +69,7 @@ export function isAgentSketchLine(line) {
 /**
  * The text of a carrier message without the agents' line: empty when it is the whole message
  * (name, size and "Download" are already on the attachment); text added around it stays.
+ * @param {string | null | undefined} text
  */
 export function noCarrierText(text) {
   return String(text || '')
@@ -65,6 +88,7 @@ export function noCarrierText(text) {
 
 /**
  * `grand` or `ligne`; absent, null or unknown (older message, server without v67): `ligne`.
+ * @param {ThreadMessage | null | undefined} m
  */
 export function displayOf(m) {
   const a = (m && m.display) || (m && m.attachment && m.attachment.display);
@@ -74,11 +98,13 @@ export function displayOf(m) {
 /**
  * The kind of an attachment for its line: image, pdf, archive (ZIP, Office), video, audio or
  * fichier (generic, or a type unknown to the interface).
+ * @param {{ type?: string } | null | undefined} attachment
  */
 export function lineKind(attachment) {
   return rendered(attachment) || 'fichier';
 }
 
+/** @param {{ type?: string }[] | null | undefined} attachments */
 export function lineHead(attachments) {
   const l = attachments || [];
   const kinds = new Set(l.map(lineKind));
@@ -86,7 +112,7 @@ export function lineHead(attachments) {
   return tn(`pieces.word_${g}`, l.length);
 }
 
-/** "1 image : capture.png", "3 images : a.png, b.png, c.png". */
+/** "1 image : capture.png", "3 images : a.png, b.png, c.png". @param {{ name?: string, type?: string }[] | null | undefined} attachments */
 export function lineLabel(attachments) {
   return `${lineHead(attachments)} : ${(attachments || []).map((p) => p.name).join(', ')}`;
 }
@@ -95,6 +121,7 @@ export function lineLabel(attachments) {
  * A message that only carries an attachment shown on a line: no text around it (the agents'
  * line does not count), no reply, summary, viewed document, measure, request or secret; live
  * attachment, neither hidden nor erased. Only it can be grouped with its neighbors.
+ * @param {ThreadMessage | null | undefined} m
  */
 export function singleAttachment(m) {
   return !!m && m.kind === 'message' && !!m.attachment && !m.attachment.archived && !m.deleted && !m.hidden
@@ -106,6 +133,7 @@ export function singleAttachment(m) {
  * A legacy carrier message with no text of its own whose attachment(s) already belong to a
  * deck block (`in_deck` or `deck_id`): hidden in the thread view to avoid duplicate bubbles
  * alongside the deck's file-addition pill.
+ * @param {ThreadMessage | null | undefined} m
  */
 export function isDeckCarrierBubble(m) {
   if (!m || m.kind !== 'message') return false;
@@ -125,14 +153,16 @@ export const GROUP_GAP_MS = 10 * 60 * 1000;
 /** Window within which a human carrier message merges into the following text message. */
 export const CARRIER_MERGE_WINDOW_MS = 90 * 1000;
 
+/** @param {ThreadMessage | null | undefined} m */
 function authorKey(m) {
-  const a = (m && m.author) || {};
-  return `${a.handle || ''}#${a.session_code || a.session_id || ''}`;
+  const a = (m && m.author) || undefined;
+  return `${(a && a.handle) || ''}#${(a && (a.session_code || a.session_id)) || ''}`;
 }
 
 /**
  * Normalizes a file entry from either `m.files` (`{id, name, content_type, size_bytes, archived}`)
  * or legacy `m.attachment` (`{id, name, type, size, archived}`).
+ * @param {FileEntry | null | undefined} f
  */
 export function normalizeMessageFile(f) {
   if (!f || f.id == null) return null;
@@ -150,15 +180,18 @@ export function normalizeMessageFile(f) {
 /**
  * Returns the normalized list of files carried by `m` (from `_mergedFiles`, `m.files`,
  * `m.attachments`, or `m.attachment`), deduplicated by attachment ID.
+ * @param {ThreadMessage | null | undefined} m
  */
 export function messageFiles(m) {
   if (!m) return [];
+  /** @type {FileEntry[]} */
   const raw = [];
   if (Array.isArray(m._mergedFiles) && m._mergedFiles.length) raw.push(...m._mergedFiles);
   if (Array.isArray(m.files) && m.files.length) raw.push(...m.files);
   else if (Array.isArray(m.attachments) && m.attachments.length) raw.push(...m.attachments);
   else if (m.attachment) raw.push(m.attachment);
   const seen = new Set();
+  /** @type {NonNullable<ReturnType<typeof normalizeMessageFile>>[]} */
   const out = [];
   for (const item of raw) {
     const f = normalizeMessageFile(item);
@@ -169,7 +202,7 @@ export function messageFiles(m) {
   return out;
 }
 
-/** Whether `m` was authored by a human participant. */
+/** Whether `m` was authored by a human participant. @param {ThreadMessage | null | undefined} m */
 export function isHumanAuthor(m) {
   const t = m && m.author && (m.author.agent_type || m.author.type);
   return t === 'human' || t === 'operator';
@@ -178,6 +211,7 @@ export function isHumanAuthor(m) {
 /**
  * Whether `m` is a carrier message (either flagged `carrier: true` by the server,
  * or a legacy attachment-only message with no human text of its own).
+ * @param {ThreadMessage | null | undefined} m
  */
 export function isCarrierMessage(m) {
   if (!m || m.kind !== 'message') return false;
@@ -192,9 +226,12 @@ export function isCarrierMessage(m) {
 /**
  * Whether a non-deck human carrier message can be merged into `nextMsg` (a text message
  * from the same author posted within `windowMs`, 90 seconds by default).
+ * @param {ThreadMessage | null | undefined} carrier
+ * @param {ThreadMessage | null | undefined} nextMsg
+ * @param {number} [windowMs]
  */
 export function canMergeCarrierIntoText(carrier, nextMsg, windowMs = CARRIER_MERGE_WINDOW_MS) {
-  if (!isCarrierMessage(carrier) || isDeckCarrierBubble(carrier)) return false;
+  if (!carrier || !isCarrierMessage(carrier) || isDeckCarrierBubble(carrier)) return false;
   if (!isHumanAuthor(carrier)) return false;
   if (!nextMsg || nextMsg.kind !== 'message' || isCarrierMessage(nextMsg)) return false;
   if (nextMsg.deleted || nextMsg.hidden || nextMsg.secret) return false;
@@ -203,8 +240,8 @@ export function canMergeCarrierIntoText(carrier, nextMsg, windowMs = CARRIER_MER
   if (typeof carrier.id === 'number' && typeof nextMsg.id === 'number' && !(nextMsg.id > carrier.id)) {
     return false;
   }
-  const t1 = Date.parse(carrier.created_at);
-  const t2 = Date.parse(nextMsg.created_at);
+  const t1 = Date.parse(carrier.created_at || '');
+  const t2 = Date.parse(nextMsg.created_at || '');
   if (Number.isNaN(t1) || Number.isNaN(t2)) return false;
   const gap = t2 - t1;
   return gap >= 0 && gap <= windowMs;
@@ -217,9 +254,12 @@ export function canMergeCarrierIntoText(carrier, nextMsg, windowMs = CARRIER_MER
  *   a shallow clone of that text message (`_mergedFiles`) so it renders as one bubble.
  * - Otherwise keeps the carrier message as-is so the renderer displays it as a compact
  *   1-line centered system capsule instead of a full chat bubble.
+ * @param {ThreadMessage[] | null | undefined} items
+ * @param {number} [windowMs]
  */
 export function groupHumanCarriers(items, windowMs = CARRIER_MERGE_WINDOW_MS) {
   const list = Array.isArray(items) ? items : [];
+  /** @type {ThreadMessage[]} */
   const out = [];
   let i = 0;
   while (i < list.length) {
@@ -229,7 +269,7 @@ export function groupHumanCarriers(items, windowMs = CARRIER_MERGE_WINDOW_MS) {
       let j = i + 1;
       while (j < list.length && isCarrierMessage(list[j]) && !isDeckCarrierBubble(list[j])
         && isHumanAuthor(list[j]) && authorKey(list[j]) === authorKey(m)) {
-        const gap = Date.parse(list[j].created_at) - Date.parse(batch[batch.length - 1].created_at);
+        const gap = Date.parse(list[j].created_at || '') - Date.parse(batch[batch.length - 1].created_at || '');
         if (!(gap >= 0 && gap <= windowMs)) break;
         batch.push(list[j]);
         j += 1;
@@ -260,6 +300,7 @@ export function groupHumanCarriers(items, windowMs = CARRIER_MERGE_WINDOW_MS) {
 /**
  * Whether `m` should render as a compact 1-line centered file capsule (standalone carrier
  * message that was not merged into a following text message).
+ * @param {ThreadMessage | null | undefined} m
  */
 export function isStandaloneCarrier(m) {
   return isCarrierMessage(m) && !isDeckCarrierBubble(m);
@@ -268,16 +309,19 @@ export function isStandaloneCarrier(m) {
 /**
  * Does `b` follow `a` on the same line: two lone attachments, same author (same session),
  * `b` after `a` by less than GROUP_GAP_MS.
+ * @param {ThreadMessage} a
+ * @param {ThreadMessage} b
  */
 export function continuationOf(a, b) {
-  if (!singleAttachment(a) || !singleAttachment(b) || authorKey(a) !== authorKey(b) || !(b.id > a.id)) return false;
-  const gap = Date.parse(b.created_at) - Date.parse(a.created_at);
+  if (!singleAttachment(a) || !singleAttachment(b) || authorKey(a) !== authorKey(b) || !((b.id ?? 0) > (a.id ?? 0))) return false;
+  const gap = Date.parse(b.created_at || '') - Date.parse(a.created_at || '');
   return gap >= 0 && gap <= GROUP_GAP_MS;
 }
 
 /**
  * The preference read (GET /api/v3/ui/me/display): `ligne` or `grand`; null if the response
  * does not say.
+ * @param {{ display?: unknown } | null | undefined} r
  */
 export function readDisplay(r) {
   const a = r && r.display;
@@ -289,6 +333,7 @@ export function readDisplay(r) {
  * "Texte : notes.md (27 Ko)", "Fichier : devis.zip (2 Ko)": the agents' line said to the
  * human (a message preview); null if the text does not start with it. A command cut by the
  * limit of an excerpt does not prevent reading the name.
+ * @param {string | null | undefined} text
  */
 export function carrierSummary(text) {
   const m = CARRIER_CUT.exec(String(text || '').trim().split('\n')[0]);
@@ -306,14 +351,17 @@ export function carrierSummary(text) {
  * back, the sheet redraws) finds what was waiting, like the text draft — which, it, goes
  * further and survives a reload in storage; a File does not go there, and a capture is
  * bulky, so the wait stops at the page.
+ * @template [T=import('../../../tests/front/types/api.js').PendingFile]
  */
 export function pendingAttachments() {
+  /** @type {Map<number | string, T[]>} */
   const perThread = new Map();
   return {
     /**
      * The waiting list of `tid`, created empty: the array itself, so that every composer of
      * the thread (add, withdraw, send) mutates the same list.
      */
+    /** @param {number | string} tid */
     of(tid) {
       let waiting = perThread.get(tid);
       if (!waiting) { waiting = []; perThread.set(tid, waiting); }

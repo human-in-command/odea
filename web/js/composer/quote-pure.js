@@ -101,7 +101,7 @@ export function canQuickReply(m, { participating = false, open = false } = {}) {
   if (m.kind === 'system' || m.deleted || m.hidden || m.removed_at) return false;
   const author = m.author;
   if (!author || !author.handle) return false;
-  if (NON_AGENT_TYPES.has(author.agent_type)) return false;
+  if (NON_AGENT_TYPES.has(author.agent_type || '')) return false;
   return true;
 }
 

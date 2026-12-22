@@ -99,7 +99,7 @@ function targetPicker(t) {
   /** @param {Author} author */
   const targetAuthor = (author) => {
     const targets = activeTargets();
-    if (forWhom.maj) forWhom.maj(targets);
+    if (forWhom.maj) forWhom.refill(targets);
     const chosen = resolveReplyTarget(author, targets.map(forValue));
     if (forWhom.choose) forWhom.choose(chosen);
     updateWarning();
@@ -109,7 +109,7 @@ function targetPicker(t) {
     currentParticipants = participants || [];
     const targets = activeTargets();
     forAgents.set(t.id, Promise.resolve(targets));
-    if (forWhom.maj) forWhom.maj(targets);
+    if (forWhom.maj) forWhom.refill(targets);
     updateWarning();
   };
   return { forWhom, warningBox, targetAuthor, updateParticipants };
@@ -125,10 +125,10 @@ function composerTools(t, ta, status) {
   /** @type {ReturnType<typeof sketchZone>|null} */
   let sketch = null;
   const attachments = attachmentsZone(status, null, {
-    surEditerImage: (/** @type {unknown} */ entry) => { if (sketch) sketch.editerPieceEnAttente(entry); },
-    enAttente: composerWaiting.of(t.id),
+    onEditImage: (entry) => { if (sketch) sketch.editPending(entry); },
+    pending: composerWaiting.of(t.id),
   });
-  sketch = sketchZone({ pieces: attachments, focusTexte: () => ta.focus() });
+  sketch = sketchZone({ attachments, focusText: () => ta.focus() });
   return { attachments, sketch, secret: zoneSecret(t.id) };
 }
 
@@ -145,7 +145,7 @@ function shortcutsRow(management, send) {
       'aria-label': tp('fil.presets_aria'), 'aria-expanded': String(!management.panel.hidden),
       title: tp('fil.presets_tip') });
     more.addEventListener('click', () => {
-      if (management.panel.hidden) management.ouvrir(); else management.fermer();
+      if (management.panel.hidden) management.open(); else management.close();
       more.setAttribute('aria-expanded', String(!management.panel.hidden));
     });
     return more;
@@ -153,9 +153,9 @@ function shortcutsRow(management, send) {
   /** @param {Shortcut} it */
   const shortcutButton = (it) => {
     const b = /** @type {HTMLButtonElement} */ (h('button', { class: 'btn small cmp-rac', type: 'button',
-      text: it.libelle,
+      text: it.label,
       title: tp('fil.send_preset_tip') }));
-    b.addEventListener('click', () => send(it.contenu || '', b, !clearDraftAfter()));
+    b.addEventListener('click', () => send(it.content || '', b, !clearDraftAfter()));
     return b;
   };
   /** @param {unknown} presets */
@@ -169,7 +169,7 @@ function shortcutsRow(management, send) {
   };
   drawRow([]);
   let seen = false;
-  const quit = presetsBus.abonner((/** @type {unknown} */ items) => {
+  const quit = presetsBus.subscribe((/** @type {unknown} */ items) => {
     if (row.isConnected) seen = true; else if (seen) { quit(); return; }
     drawRow(items);
   });
@@ -188,15 +188,15 @@ function shortcutsRow(management, send) {
 function wireSend(ctx, send, { sketch, attachments }, reply) {
   const { t, ta } = ctx;
   send.addEventListener('click', async () => {
-    if (sketch && sketch.aContenuEnCours()) {
+    if (sketch && sketch.hasUnsentContent()) {
       send.disabled = true;
-      try { await sketch.joindreAuMessage(); } finally { send.disabled = false; }
+      try { await sketch.attach(); } finally { send.disabled = false; }
     }
     const c = ta.value.trim();
-    if (!c && !attachments.nombre()) { ta.focus(); return; }
-    if (attachments.nombre()) {
+    if (!c && !attachments.count()) { ta.focus(); return; }
+    if (attachments.count()) {
       send.disabled = true;
-      const ok = await attachments.envoyer(t.id);
+      const ok = await attachments.send(t.id);
       send.disabled = false;
       if (!ok) return;
     }
@@ -255,7 +255,7 @@ function composerLayout({ ta, send, row, forWhom, tools, emojis, more, managemen
   const { attachments, sketch, secret } = tools;
   const manageRac = h('button', { class: 'cmp-tool cmp-rac-manage', type: 'button',
     title: tp('fil.presets_tip') }, ic('eclair'), h('span', { text: tr('threads.shortcuts') }));
-  manageRac.addEventListener('click', () => { if (management.panel.hidden) management.ouvrir(); else management.fermer(); });
+  manageRac.addEventListener('click', () => { if (management.panel.hidden) management.open(); else management.close(); });
   const kbd = h('span', { class: 'cmp-kbd', text: 'Ctrl ⏎', title: 'Ctrl + Enter' });
   const topRac = h('div', { class: 'cmp-rac-top' });
   const bar = h('div', { class: 'cmp-bar' });
@@ -263,19 +263,19 @@ function composerLayout({ ta, send, row, forWhom, tools, emojis, more, managemen
   const thumb = () => {
     clear(topRac);
     clear(more.tray).append(h('div', { class: 'cmp-pl-l' }, forWhom),
-      h('div', { class: 'cmp-pl-g' }, attachments.bouton, sketch.bouton, secret.bouton),
+      h('div', { class: 'cmp-pl-g' }, attachments.button, sketch.button, secret.bouton),
       h('div', { class: 'cmp-pl-r' }, h('span', { class: 'cmp-kicker', text: tr('threads.shortcuts') }), row));
     clear(bar);
-    clear(box).append(more.more, emojis.wrap, ta, send, attachments.liste);
+    clear(box).append(more.more, emojis.wrap, ta, send, attachments.list);
     ta.placeholder = tr('threads.compose_ph_short');
   };
   const desktop = () => {
     more.toggle(false);
     clear(more.tray);
     clear(topRac).append(row);
-    clear(bar).append(forWhom, emojis.wrap, attachments.bouton, sketch.bouton, secret.bouton, manageRac,
+    clear(bar).append(forWhom, emojis.wrap, attachments.button, sketch.button, secret.bouton, manageRac,
       h('span', { class: 'pt-fill' }), kbd, send);
-    clear(box).append(ta, attachments.liste, bar);
+    clear(box).append(ta, attachments.list, bar);
     ta.placeholder = tr('threads.compose_ph');
   };
   return { topRac, box, place: () => { if (thumbMq.matches) thumb(); else desktop(); } };
@@ -306,19 +306,19 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   const management = presetsPanel();
   const row = shortcutsRow(management, (content, btn, keepDraft) => postFromComposer(ctx, content, { btn, keepDraft }));
   wireSend(ctx, send, tools, reply);
-  const emojis = zoneEmojis(ta, () => { keepThread(t.id, ta.value); warning.maj(); adjust(); });
+  const emojis = zoneEmojis(ta, () => { keepThread(t.id, ta.value); warning.refresh(); adjust(); });
   const layout = composerLayout({ ta, send, row, forWhom, tools, emojis, more, management });
   zone = /** @type {ComposerZone} */ (h('div', { class: 'composer', dataset: { fil: String(t.id) } }, more.tray,
-    management.panel, reply.el, layout.topRac, sketch.enveloppe, layout.box, secret.panneau, warning, warningBox,
+    management.panel, reply.el, layout.topRac, sketch.envelope, layout.box, secret.panneau, warning, warningBox,
     status, attachments.input));
   zone.__layout = () => {
-    emojis.fermer();
+    emojis.close();
     layout.place();
     adjust();
   };
   zone.__layout();
-  attachments.brancher(ta, zone);
-  zone.__dropFiles = (files) => attachments.ajouter(files, false);
+  attachments.wire(ta, zone);
+  zone.__dropFiles = (files) => attachments.add(files, false);
   zone.__updateReply = reply.update;
   zone.__targetAuthor = targetAuthor;
   zone.__adjust = adjust;
@@ -338,10 +338,10 @@ const threadVeil = h('div', { class: 'start-veil', hidden: true, 'aria-hidden': 
   h('div', { class: 'start-veil-c' }, ic('ajout'), h('b', { class: 'dep-voile-t' }),
     h('span', { text: tp('fil.any_file', { taille: readableSize(SIZE_MAX) }) })));
 wireRepo({
-  voile: threadVeil,
-  accepte: () => openThreadInput(),
-  dire: (/** @type {ComposerZone} */ z) => {
+  veil: threadVeil,
+  accept: () => openThreadInput(),
+  describe: (/** @type {ComposerZone} */ z) => {
     $('.dep-voile-t', threadVeil).textContent = tp('fil.drop_to_attach', { n: z.dataset.fil });
   },
-  deposer: (/** @type {ComposerZone} */ z, /** @type {File[]} */ files) => z.__dropFiles(files),
+  deposit: (/** @type {ComposerZone} */ z, /** @type {File[]} */ files) => z.__dropFiles(files),
 });

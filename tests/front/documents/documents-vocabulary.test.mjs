@@ -106,9 +106,9 @@ test('deposit line: its document by title and time; an explicit id takes precede
 const PORTEUR = '1 pièce jointe : P1-accueil.png (277 Ko, image/png) — `odea piece 140 79`';
 
 test('carrier message: agents line is recognized and stripped', () => {
-  assert.deepEqual(P.readCarrier(PORTEUR), { nom: 'P1-accueil.png', taille: '277 Ko', type: 'image/png', fil: 140, piece: 79 });
+  assert.deepEqual(P.readCarrier(PORTEUR), { name: 'P1-accueil.png', size: '277 Ko', type: 'image/png', thread: 140, attachment: 79 });
   assert.deepEqual(P.readCarrier('1 pièce jointe : a (b).zip (archive ZIP, 1,5 Mo, application/zip) — `odea piece 3 4`'),
-    { nom: 'a (b).zip', taille: '1,5 Mo', type: 'application/zip', fil: 3, piece: 4 });
+    { name: 'a (b).zip', size: '1,5 Mo', type: 'application/zip', thread: 3, attachment: 4 });
   assert.equal(P.readCarrier('bonjour'), null);
   assert.equal(P.noCarrierText(PORTEUR), '');
   assert.equal(P.noCarrierText(`${PORTEUR}\n\nVoici la maquette.`), 'Voici la maquette.');

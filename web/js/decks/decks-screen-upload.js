@@ -193,10 +193,10 @@ export function createUploadTray({
   // drag and drop on the block column (desktop): the shared enlarged drop zone: the overlay
   // says where the file lands, and withdraws cleanly (leave, drop, Escape).
   wireRepo({
-    hote: /** @type {Document} */ (/** @type {unknown} */ (frameCenter)),
-    voile: veil,
-    accepte: () => canWrite() || null, dire: null,
-    deposer: (_, files) => addFiles(files, false),
+    host: frameCenter,
+    veil,
+    accept: () => canWrite() || null, describe: null,
+    deposit: (_, files) => addFiles(files, false),
   });
 
   // paste an image (Ctrl+V), outside input: an input keeps its paste

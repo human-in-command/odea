@@ -25,18 +25,18 @@ const P = (id, title, content = 'corps ' + id) => ({ id, title, content });
 cas('without presets: only "+" is shown (no default shortcut)', () => {
   const r = R.shortcutRow([]);
   assert.deepEqual(r.map((x) => x.type), ['plus']);
-  assert.equal(r[0].libelle, '+');
+  assert.equal(r[0].label, '+');
 });
 
 cas('with presets: presets in received order, "+" last', () => {
   const r = R.shortcutRow([P(3, 'Point'), P(1, 'Bloqué ?'), P(2, 'Merci')]);
   assert.deepEqual(r.map((x) => x.type), ['preset', 'preset', 'preset', 'plus']);
-  assert.deepEqual(r.filter((x) => x.type === 'preset').map((x) => x.libelle), ['Point', 'Bloqué ?', 'Merci']);
+  assert.deepEqual(r.filter((x) => x.type === 'preset').map((x) => x.label), ['Point', 'Bloqué ?', 'Merci']);
 });
 
 cas('a preset sends its content, not its title', () => {
   const r = R.shortcutRow([P(7, 'Point', 'Fais-moi un point précis')]);
-  assert.equal(r[0].contenu, 'Fais-moi un point précis');
+  assert.equal(r[0].content, 'Fais-moi un point précis');
   assert.equal(r[0].id, 7);
 });
 
@@ -49,14 +49,14 @@ cas('unusable entries are ignored (empty title or content, non-object, missing i
 
 cas('title is trimmed, content is sent as-is', () => {
   const r = R.shortcutRow([P(1, '  Point  ', '  texte \n')]);
-  assert.equal(r[0].libelle, 'Point');
-  assert.equal(r[0].contenu, '  texte \n');
+  assert.equal(r[0].label, 'Point');
+  assert.equal(r[0].content, '  texte \n');
 });
 
 cas('a preset with any custom title is preserved as a user preset', () => {
   const r = R.shortcutRow([P(1, 'Status check', 'custom body')]);
   assert.equal(r.filter((x) => x.type === 'preset').length, 1);
-  assert.equal(r[0].libelle, 'Status check');
+  assert.equal(r[0].label, 'Status check');
 });
 
 cas('signature: unchanged if nothing changed, changes on create, delete, or edit', () => {
@@ -82,13 +82,13 @@ cas('selected "For" target applies: value passed as-is, empty = all', () => {
 cas('preset bus: subscribers notified, unsubscribe works, throwing subscriber does not block others', () => {
   const b = R.presetBus();
   const vus = [];
-  const off = b.abonner((items) => vus.push(['a', items.length]));
-  b.abonner(() => { throw new Error('x'); });
-  b.abonner((items) => vus.push(['c', items.length]));
-  b.emettre([P(1, 'A')]);
+  const off = b.subscribe((items) => vus.push(['a', items.length]));
+  b.subscribe(() => { throw new Error('x'); });
+  b.subscribe((items) => vus.push(['c', items.length]));
+  b.emit([P(1, 'A')]);
   assert.deepEqual(vus, [['a', 1], ['c', 1]]);
   off();
-  b.emettre([]);
+  b.emit([]);
   assert.deepEqual(vus, [['a', 1], ['c', 1], ['c', 0]]);
 });
 
