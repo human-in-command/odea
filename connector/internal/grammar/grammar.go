@@ -199,30 +199,50 @@ func Load(files []grammardata.File) (*Grammar, error) {
 	if g.Format != KnownFormat {
 		return nil, fmt.Errorf("grammar at format %d, this binary reads %d", g.Format, KnownFormat)
 	}
+	if err := g.gather(files); err != nil {
+		return nil, err
+	}
+	if err := g.index(); err != nil {
+		return nil, err
+	}
+	if err := g.checkTopicsAndGlobals(); err != nil {
+		return nil, err
+	}
+	return &g, nil
+}
+
+// gather appends the commands of every file, refusing a command declared in
+// two files.
+func (g *Grammar) gather(files []grammardata.File) error {
 	declared := map[string]string{}
 	for _, f := range files {
 		var part family
 		if err := json.Unmarshal(f.Data, &part); err != nil {
-			return nil, fmt.Errorf("unreadable grammar file %s: %w", f.Name, err)
+			return fmt.Errorf("unreadable grammar file %s: %w", f.Name, err)
 		}
 		for _, c := range part.Commands {
 			if first, ok := declared[c.Name]; ok {
-				return nil, fmt.Errorf("command %q declared in %s and in %s", c.Name, first, f.Name)
+				return fmt.Errorf("command %q declared in %s and in %s", c.Name, first, f.Name)
 			}
 			declared[c.Name] = f.Name
 		}
 		g.Commands = append(g.Commands, part.Commands...)
 	}
 	if len(g.Commands) == 0 {
-		return nil, fmt.Errorf("grammar without a command")
+		return fmt.Errorf("grammar without a command")
 	}
+	return nil
+}
+
+// index canonicalizes the commands and builds the lookup tables.
+func (g *Grammar) index() error {
 	g.byName = make(map[string]*Command, len(g.Commands))
 	g.byFrench = make(map[string]*Command, len(g.Commands))
 	views := map[string]bool{}
 	for i := range g.Commands {
 		c := &g.Commands[i]
 		if c.Name == "" {
-			return nil, fmt.Errorf("command #%d without a name", i)
+			return fmt.Errorf("command #%d without a name", i)
 		}
 		c.canonicalize()
 		g.byName[c.Name] = c
@@ -233,24 +253,29 @@ func Load(files []grammardata.File) (*Grammar, error) {
 		}
 		for _, o := range c.Opts {
 			if len(o.Flags) == 0 {
-				return nil, fmt.Errorf("option %q of %q without a flag", o.Name, c.Name)
+				return fmt.Errorf("option %q of %q without a flag", o.Name, c.Name)
 			}
 		}
 	}
+	return nil
+}
+
+// checkTopicsAndGlobals canonicalizes the help topics and the common options.
+func (g *Grammar) checkTopicsAndGlobals() error {
 	for i := range g.Topics {
 		su := &g.Topics[i]
 		su.French = formerOr(su.French, su.Name)
 		if su.Name == "" || g.byName[su.Name] != nil || g.byName[su.French] != nil {
-			return nil, fmt.Errorf("help topic %q without a name, or homonym of a command", su.Name)
+			return fmt.Errorf("help topic %q without a name, or homonym of a command", su.Name)
 		}
 	}
 	for i := range g.Global {
 		g.Global[i].canonicalize()
 		if o := g.Global[i]; len(o.Flags) == 0 {
-			return nil, fmt.Errorf("common option %q without a flag", o.Name)
+			return fmt.Errorf("common option %q without a flag", o.Name)
 		}
 	}
-	return &g, nil
+	return nil
 }
 
 // formerOr returns the former value, or the current one when the file gives
