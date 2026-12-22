@@ -59,12 +59,15 @@ function showReply(tid, author) {
 
 /**
  * Prepares the reply to a message carrying `attachment` in the composer of thread `tid`.
- * @param {number} tid
- * @param {{message_id: number, name: string}} attachment
+ * @param {number|string} tid
+ * @param {import('../viewer/viewer-pure.js').ViewerImage} attachment
  */
 export function prepareAnswerImage(tid, attachment) {
-  pendingReplies.set(tid, { message_id: attachment.message_id, nom: attachment.name });
-  showReply(tid);
+  // The viewer hands over the thread id it was given: a number, as every thread id here.
+  const threadId = /** @type {number} */ (tid);
+  // Answered from the viewer: the image is one of a message, so its message id and name are set.
+  pendingReplies.set(threadId, { message_id: /** @type {number} */ (attachment.message_id), nom: /** @type {string} */ (attachment.name) });
+  showReply(threadId);
 }
 onAnswer(prepareAnswerImage);
 

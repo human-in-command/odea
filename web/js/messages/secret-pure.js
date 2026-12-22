@@ -24,7 +24,7 @@ import { readableName } from '../events/events-pure.js';
  * @property {number} [recus]
  * @property {string} [state]
  * @property {string} [etat]
- * @property {string} [reason]
+ * @property {string|null} [reason] (the server sends null when there is no reason)
  * @property {string} [raison]
  *
  * @typedef {object} HumanSecretItem

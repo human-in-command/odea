@@ -131,7 +131,7 @@ export async function download(tid, attachment, status) {
  * Opens image `p` of thread `tid` full screen; `opts`: those of `openImage` (only the
  * images of a document).
  * @param {Id} tid
- * @param {Partial<Attachment> & Record<string, unknown>} p
+ * @param {import('../viewer/viewer-pure.js').ViewerImage} p
  * @param {Record<string, unknown>} [opts]
  */
 export function enlargeImage(tid, p, opts) {

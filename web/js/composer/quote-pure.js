@@ -111,7 +111,7 @@ export function canQuickReply(m, { participating = false, open = false } = {}) {
  * 2. Otherwise the whole-agent handle (`handle`) if present in `availableValues`,
  * 3. Otherwise empty string (all participants).
  * @param {{handle?: string, session_code?: string}|null|undefined} author
- * @param {Iterable<string>|null|undefined} availableValues
+ * @param {Iterable<string|null>|null|undefined} availableValues (a null value never matches a handle)
  * @returns {string}
  */
 export function resolveReplyTarget(author, availableValues) {

@@ -9,461 +9,575 @@
  */
 
 import { tp } from '../i18n/i18n-pure.js';
-import { h, doSessionName, when } from '../core/core.js';
+import { h, when } from '../core/core.js';
 import { openDialog } from '../core/dialog.js';
-import { toggleZoom, counter, deckCounter, decision, distance, doubleTap, isInImage,
-  mergeImages, indexById, caption, limitTo, margins, middle, pinch, answerPossible, sizeWithMargins,
+import { ZOOM_MAX, toggleZoom, counter, deckCounter, decision, distance, doubleTap, isInImage,
+  indexById, caption, limitTo, margins, middle, pinch, answerPossible, sizeWithMargins,
   imageTitle, neighbor, wheelZoom, zoomAround, viewerKeyStroke } from './viewer-pure.js';
 import { createDeckPane, foldedPane } from './viewer-deck-pane.js';
+import { button, ICONS } from './viewer-icons.js';
+import { imageAuthor, knownImages, recordImages } from './viewer-register.js';
+import { buildStrip, updateStrip } from './viewer-strip.js';
+
+export { recordImages } from './viewer-register.js';
+
+/**
+ * @typedef {import('./viewer-pure.js').ViewerImage} ViewerImage
+ * @typedef {import('./viewer-pure.js').ImageSize} ImageSize
+ * @typedef {import('./viewer-pure.js').ImageState} ImageState
+ * @typedef {import('./viewer-deck-pane.js').DeckAssembly} DeckAssembly
+ */
+
+/**
+ * Loads the image `id` of thread `tid`: a URL, or a promise of one.
+ * @typedef {(tid: number | string, id: number | string) => string | Promise<string>} LoadImage
+ */
+
+/**
+ * The options of `openImage`: `liste` the images to browse (else the thread's known ones),
+ * `index` the one shown first, `repondre` whether "Reply" is offered, `assemblage` the
+ * document assembly behind a deck, `telecharger` the download of the shown image.
+ * @typedef {{
+ *   liste?: ViewerImage[], index?: number, repondre?: boolean, assemblage?: DeckAssembly | null,
+ *   telecharger?: (item: ViewerImage) => void
+ * }} OpenOptions
+ */
+
+/**
+ * A pointer that is down on the image: where it went down, its state then, and whether it
+ * moved enough to count as a drag.
+ * @typedef {{
+ *   x: number, y: number, e: ImageState, t: number, bouge: boolean, vue: { x: number, y: number } | null
+ * }} Departure
+ */
+
+/**
+ * The state of one open viewer: its list and place, its DOM, its gestures and its panel.
+ * @typedef {{
+ *   tid: number | string, list: ViewerImage[], i: number, own: boolean, answerValue: boolean,
+ *   before: HTMLElement | null, load: LoadImage, opts: OpenOptions, A: DeckAssembly | null,
+ *   view: { w: number, h: number }, size: ImageSize, state: ImageState, currentItem: number,
+ *   img: HTMLImageElement, pendingWait: HTMLElement, scene: HTMLElement, name: HTMLElement,
+ *   meta: HTMLElement, account: HTMLElement, paneButton: HTMLElement, previousEntry: HTMLElement,
+ *   nextOne: HTMLElement, tier: HTMLElement, answer: HTMLElement, root: HTMLElement,
+ *   stripItems: { btn: HTMLElement, dot: HTMLElement, item: ViewerImage }[],
+ *   stripEl: HTMLElement | null, workshop: ReturnType<typeof createDeckPane> | null,
+ *   fingers: Map<number, { x: number, y: number }>, departure: Departure | null,
+ *   pinchValue: (ImageState & { d: number, m: { x: number, y: number } }) | null,
+ *   pressLast: { t: number, x: number, y: number } | null, entry: boolean,
+ *   dlg: ReturnType<typeof openDialog> | null, resize: () => void, onBack: (ev: Event) => void
+ * }} ViewerState
+ */
 
 const mouse = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine) and (min-width: 641px)').matches;
 
-// -- known images, per thread ----------------------------------------------------------
-
-const register = new Map();
-
-/**
- * Notes the images of a thread: `{ id, nom, type, taille, created_at, message_id, auteur }`;
- * other types are discarded.
- */
-export function recordImages(tid, attachments) {
-  register.set(tid, mergeImages(register.get(tid), attachments));
-}
-
+/** @type {((tid: number | string, piece: ViewerImage) => void) | null} */
 let responder = null;
 /**
  * thread.js sets here what "Reply on this image" does: `(tid, piece) => void`. Without it, the
  * button is not shown.
+ * @param {((tid: number | string, piece: ViewerImage) => void) | null} f
  */
 export function onAnswer(f) { responder = f; }
 
 /**
  * A view hosting the viewer (the full-screen documents) redirects "Reply on this image" to
  * its own writing area; `null` gives control back to thread.js.
+ * @type {((tid: number | string, piece: ViewerImage) => void) | null}
  */
 let detour = null;
+/** @param {((tid: number | string, piece: ViewerImage) => void) | null} f */
 export function divertAnswer(f) { detour = f; }
 
+/** @type {HTMLElement | null} */
 let open = null;
-
-// -- the icon ----------------------------------------------------------------------------
-
-const NS = 'http://www.w3.org/2000/svg';
-function trace(...paths) {
-  const svg = document.createElementNS(NS, 'svg');
-  for (const [k, v] of [['viewBox', '0 0 16 16'], ['width', '20'], ['height', '20'],
-    ['aria-hidden', 'true']]) svg.setAttribute(k, v);
-  for (const d of paths) {
-    const p = document.createElementNS(NS, 'path');
-    for (const [k, v] of [['d', d], ['fill', 'none'], ['stroke', 'currentColor'],
-      ['stroke-width', '1.4'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) {
-      p.setAttribute(k, v);
-    }
-    svg.appendChild(p);
-  }
-  return svg;
-}
-const ICONS = {
-  fermer: () => trace('M3.5 3.5l9 9', 'M12.5 3.5l-9 9'),
-  prec: () => trace('M10 3l-5 5 5 5'),
-  suiv: () => trace('M6 3l5 5-5 5'),
-  plus: () => trace('M8 3v10', 'M3 8h10'),
-  moins: () => trace('M3 8h10'),
-  ajuster: () => trace('M2.5 6V2.5H6', 'M10 2.5h3.5V6', 'M13.5 10v3.5H10', 'M6 13.5H2.5V10'),
-  repondre: () => trace('M6.5 3L2.5 7l4 4', 'M2.5 7h7a4 4 0 014 4v1.5'),
-  telecharger: () => trace('M8 2.5v8', 'M4.8 7.3l3.2 3.2 3.2-3.2', 'M2.5 13.5h11'),
-  envoi: () => trace('M8 12.7V3.3', 'M4 7.3l4-4 4 4'),
-};
-
-function button(cssClass, icon, label, onclick, text) {
-  const b = h('button', { class: `video-b ${cssClass}`, type: 'button', 'aria-label': label,
-    title: label });
-  b.appendChild(ICONS[icon]());
-  if (text) b.appendChild(h('span', { class: 'video-b-t', text: text }));
-  b.addEventListener('click', (ev) => { ev.stopPropagation(); onclick(); });
-  return b;
-}
 
 // -- open -------------------------------------------------------------------------------
 
 /**
  * Opens `attachment` (an image of thread `tid`) full screen.
+ * @param {number | string} tid
+ * @param {ViewerImage} attachment
+ * @param {LoadImage} load
+ * @param {OpenOptions} [opts]
  */
 export function openImage(tid, attachment, load, opts = {}) {
   if (open) return;
+  const V = createViewerState(tid, attachment, load, opts);
+  buildViewer(V);
+  wireGestures(V);
+  openDialogFor(V);
+  V.view = { w: V.scene.clientWidth || 1, h: V.scene.clientHeight || 1 };
+  show(V);
+}
+
+/**
+ * The state before the DOM exists: the list browsed and the image shown first.
+ * @param {number | string} tid
+ * @param {ViewerImage} attachment
+ * @param {LoadImage} load
+ * @param {OpenOptions} opts
+ * @returns {ViewerState}
+ */
+function createViewerState(tid, attachment, load, opts) {
   const own = Array.isArray(opts.liste) && opts.liste.length ? opts.liste : null;
   if (!own) recordImages(tid, [attachment]);
-  const list = own || register.get(tid);
-  let i = own ? Math.min(Math.max(0, opts.index || 0), list.length - 1) : Math.max(0, indexById(list, attachment.id));
-  const answerValue = opts.repondre !== false && !own;
-  const before = /** @type {HTMLElement|null} */ (document.activeElement);
+  const list = own || knownImages(tid) || [];
+  const i = own ? Math.min(Math.max(0, opts.index || 0), list.length - 1) : Math.max(0, indexById(list, attachment.id));
+  return {
+    tid, list, i, own: !!own, answerValue: opts.repondre !== false && !own,
+    before: /** @type {HTMLElement|null} */ (document.activeElement), load, opts,
+    A: opts.assemblage || null,
+    view: { w: 1, h: 1 }, size: { w: 1, h: 1, max: ZOOM_MAX }, state: { z: 1, x: 0, y: 0 }, currentItem: 0,
+    img: /** @type {HTMLImageElement} */ (h('img', { class: 'video-img', alt: '', draggable: 'false' })),
+    pendingWait: h('div', { class: 'video-waiting', role: 'status', text: tp('visio.loading') }),
+    scene: h('div', { class: 'video-scene' }),
+    name: h('span', { class: 'video-name' }),
+    meta: h('span', { class: 'video-meta' }),
+    account: h('span', { class: 'video-account', 'aria-live': 'polite' }),
+    paneButton: h('button', { class: 'video-b video-vo-open', type: 'button', hidden: true,
+      title: tp('visio.show_panel_tip') }),
+    previousEntry: h('button'),
+    nextOne: h('button'),
+    tier: h('span', { class: 'video-niveau', 'aria-hidden': 'true' }),
+    answer: h('button'),
+    root: h('div'),
+    stripItems: [],
+    stripEl: null,
+    workshop: null,
+    fingers: new Map(),
+    departure: null,
+    pinchValue: null,
+    pressLast: null,
+    entry: false,
+    dlg: null,
+    resize: () => {},
+    onBack: () => {},
+  };
+}
 
-  let view = { w: 1, h: 1 };
-  let size = { w: 1, h: 1 };
-  let state = { z: 1, x: 0, y: 0 };
-  let currentItem = 0;
-
-  const img = h('img', { class: 'video-img', alt: '', draggable: 'false' });
-  const pendingWait = h('div', { class: 'video-waiting', role: 'status', text: tp('visio.loading') });
-  const scene = h('div', { class: 'video-scene' }, img, pendingWait);
-  const name = h('span', { class: 'video-name' });
-  const meta = h('span', { class: 'video-meta' });
-  const account = h('span', { class: 'video-account', 'aria-live': 'polite' });
-  const paneButton = h('button', { class: 'video-b video-vo-open', type: 'button', hidden: true,
-    title: tp('visio.show_panel_tip') });
+/**
+ * Creates the chrome, the strip and the workshop panel, and the root of the viewer.
+ * @param {ViewerState} V
+ */
+function buildViewer(V) {
+  const { img, pendingWait, scene, name, meta, account, paneButton, tier, tid, list } = V;
   const navHint = h('span', { class: 'video-nav-hint', 'aria-hidden': 'true', text: tp('visio.nav_hint') });
   const top = h('div', { class: 'video-top' },
     h('div', { class: 'video-info' }, name, meta), account, navHint, paneButton,
-    button('video-x', 'fermer', tp('visio.close_esc'), () => close(), tp('visio.close')));
-  const previousEntry = button('video-nav video-prev', 'prec', tp('visio.prev_img'), () => go(-1));
-  const nextOne = button('video-nav video-next', 'suiv', tp('visio.next_img'), () => go(1));
-  scene.append(previousEntry, nextOne);
-  const tier = h('span', { class: 'video-niveau', 'aria-hidden': 'true' });
+    button('video-x', 'fermer', tp('visio.close_esc'), () => closeViewer(V), tp('visio.close')));
+  V.previousEntry = button('video-nav video-prev', 'prec', tp('visio.prev_img'), () => go(V, -1));
+  V.nextOne = button('video-nav video-next', 'suiv', tp('visio.next_img'), () => go(V, 1));
+  scene.append(img, pendingWait, V.previousEntry, V.nextOne);
   const zoom = h('div', { class: 'video-zoom' },
-    button('visio-zm', 'moins', tp('lect.zoom_out'), () => zoomer(-0.5)),
+    button('visio-zm', 'moins', tp('lect.zoom_out'), () => zoomer(V, -0.5)),
     tier,
-    button('visio-zp', 'plus', tp('lect.zoom_in'), () => zoomer(0.5)),
-    button('visio-za', 'ajuster', tp('visio.fit_screen_key'), () => adjust(), tp('visio.fit_screen')));
-  const answer = h('button', { class: 'btn primary video-answer', type: 'button' });
-  answer.appendChild(ICONS.repondre());
-  answer.appendChild(h('span', { text: tp('visio.reply_image') }));
-  answer.addEventListener('click', (ev) => {
+    button('visio-zp', 'plus', tp('lect.zoom_in'), () => zoomer(V, 0.5)),
+    button('visio-za', 'ajuster', tp('visio.fit_screen_key'), () => adjust(V), tp('visio.fit_screen')));
+  V.answer = h('button', { class: 'btn primary video-answer', type: 'button' });
+  V.answer.appendChild(ICONS.repondre());
+  V.answer.appendChild(h('span', { text: tp('visio.reply_image') }));
+  V.answer.addEventListener('click', (/** @type {Event} */ ev) => {
     ev.stopPropagation();
-    const p = list[i];
+    const p = list[V.i];
     const next = detour || responder;
-    close(() => { if (next) next(tid, p); });
+    closeViewer(V, () => { if (next) next(tid, p); });
   });
 
+  if (V.A) {
+    V.workshop = createDeckPane({
+      tid,
+      A: V.A,
+      getItem: () => list[V.i] || {},
+      paneButton,
+      getRoot: () => V.root,
+      measure: () => measure(V),
+      updateStrip: () => updateStrip(V),
+      icons: ICONS,
+    });
+  }
   // Thumbnail strip with verdict dots when viewing a multi-image document
-  const A = opts.assemblage || null;
-  let root = null;
-  let stripEl = null;
-  let stripItems = [];
-  const updateStrip = () => {
-    if (!stripItems.length) return;
-    stripItems.forEach(({ btn, dot, item }, idx) => {
-      btn.classList.toggle('on', idx === i);
-      btn.setAttribute('aria-current', idx === i ? 'true' : 'false');
-      if (dot && A && typeof A.lire === 'function' && item.bloc != null) {
-        const st = (A.lire(item.bloc) || {}).statut || 'to_review';
-        const stCls = typeof A.classeDe === 'function' ? A.classeDe(st) : st;
-        dot.className = `video-strip-dot st-${stCls || 'to_review'}`;
-        dot.hidden = !st || st === 'to_review';
-      }
-    });
-  };
-
-  const workshop = A ? createDeckPane({
-    tid,
-    A,
-    getItem: () => list[i] || {},
-    paneButton,
-    getRoot: () => root,
-    measure: () => measure(),
-    updateStrip,
-    icons: ICONS,
-  }) : null;
-
-  if (workshop && list.length > 1) {
-    stripItems = list.map((item, idx) => {
-      const thumbImg = h('img', { class: 'video-strip-img', alt: imageTitle(item), loading: 'lazy' });
-      const loadThumb = typeof A.miniature === 'function' ? A.miniature(item.id) : load(tid, item.id);
-      Promise.resolve(loadThumb).then((url) => { if (url) thumbImg.src = url; }).catch(() => {});
-      const dot = h('span', { class: 'video-strip-dot', 'aria-hidden': 'true', hidden: true });
-      const btn = h('button', {
-        class: `video-strip-item${idx === i ? ' on' : ''}`,
-        type: 'button',
-        title: imageTitle(item),
-        'aria-label': imageTitle(item),
-      }, thumbImg, dot);
-      btn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (idx === i) return;
-        i = idx;
-        show();
-      });
-      return { btn, dot, item };
-    });
-    stripEl = h('div', { class: 'video-strip', role: 'list', 'aria-label': tp('visio.thumb_strip_aria') },
-      ...stripItems.map((x) => x.btn));
-  }
+  if (V.workshop && list.length > 1) buildStrip(V, (idx) => { V.i = idx; show(V); });
+  const download = V.opts.telecharger;
   const bottom = h('div', { class: 'video-bottom' }, zoom,
-    !workshop && typeof opts.telecharger === 'function'
-      ? button('video-dl', 'telecharger', tp('de.download'), () => opts.telecharger(list[i]), tp('de.download')) : null,
-    workshop ? null : answer);
-  const column = h('div', { class: 'video-col' }, top, scene, stripEl, bottom);
-  root = h('div', { class: `video-view${workshop ? ' workshop' : ''}`, role: 'dialog', 'aria-modal': 'true',
-    'aria-label': workshop ? tp('visio.deck_img_aria') : tp('visio.img_aria') },
-  column, workshop && workshop.el);
+    !V.workshop && typeof download === 'function'
+      ? button('video-dl', 'telecharger', tp('de.download'), () => download(list[V.i]), tp('de.download')) : null,
+    V.workshop ? null : V.answer);
+  const column = h('div', { class: 'video-col' }, top, scene, V.stripEl, bottom);
+  V.root = h('div', { class: `video-view${V.workshop ? ' workshop' : ''}`, role: 'dialog', 'aria-modal': 'true',
+    'aria-label': V.workshop ? tp('visio.deck_img_aria') : tp('visio.img_aria') },
+  column, V.workshop && V.workshop.el);
+}
 
-  // -- rendering of the state
-  const putDown = (animated) => {
-    img.classList.toggle('animated', !!animated);
-    img.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.z})`;
-    img.style.setProperty('--video-z', String(state.z));
-    tier.textContent = `${Math.round(state.z * 100)} %`;
-    root.classList.toggle('zoomed', state.z > 1.01);
+/**
+ * Wires the window listeners and the dialog, then marks the viewer as open.
+ * @param {ViewerState} V
+ */
+function openDialogFor(V) {
+  const { root } = V;
+  V.resize = () => {
+    measure(V);
+    if (V.workshop) V.workshop.hauteurSaisie();
   };
-  const measure = () => {
-    view = { w: scene.clientWidth || 1, h: scene.clientHeight || 1 };
-    size = sizeWithMargins(img.naturalWidth, img.naturalHeight, view.w, view.h, margins(mouse()));
-    img.style.width = `${size.w}px`;
-    img.style.height = `${size.h}px`;
-    state = limitTo(state, size, view);
-    putDown(false);
-  };
-  const background = (opacity) => { root.style.setProperty('--video-veil', String(opacity)); };
-
-  const show = () => {
-    const p = list[i];
-    const token = ++currentItem;
-    name.textContent = imageTitle(p);
-    name.title = imageTitle(p);
-    meta.textContent = [p.titre ? p.name : '', p.auteur ? doSessionName(p.auteur) : '', p.created_at ? when(p.created_at) : '']
-      .filter(Boolean).join(' · ');
-    root.setAttribute('aria-label', caption({ name: imageTitle(p) }, p.auteur ? doSessionName(p.auteur) : '',
-      p.created_at ? when(p.created_at) : ''));
-    const j = neighbor(i, list.length, 1);
-    account.textContent = A ? deckCounter(i, list.length, j === null ? null : list[j])
-      : counter(i, list.length);
-    if (workshop) workshop.maj();
-    previousEntry.hidden = neighbor(i, list.length, -1) === null;
-    nextOne.hidden = neighbor(i, list.length, 1) === null;
-    answer.hidden = !(answerValue && (detour || responder) && answerPossible(p));
-    state = { z: 1, x: 0, y: 0 };
-    img.classList.remove('pret');
-    pendingWait.hidden = false;
-    pendingWait.textContent = tp('visio.loading');
-    pendingWait.classList.remove('erreur');
-    putDown(false);
-    load(tid, p.id).then((url) => {
-      if (token !== currentItem) return;
-      img.alt = p.name;
-      img.onload = () => {
-        if (token !== currentItem) return;
-        pendingWait.hidden = true;
-        measure();
-        img.classList.add('pret');
-      };
-      img.src = url;
-    }, () => {
-      if (token !== currentItem) return;
-      pendingWait.textContent = tp('visio.load_error');
-      pendingWait.classList.add('erreur');
-    });
-    for (const s of [1, -1]) {
-      const k = neighbor(i, list.length, s);
-      if (k !== null) load(tid, list[k].id).catch(() => {});
-    }
-  };
-
-  const go = (direction) => {
-    const j = neighbor(i, list.length, direction);
-    if (j === null) { recenter(); putDown(true); return; }
-    i = j;
-    show();
-  };
-  const adjust = () => { state = { z: 1, x: 0, y: 0 }; putDown(true); };
-  const zoomer = (delta) => {
-    state = zoomAround(state, state.z + delta * state.z, { x: 0, y: 0 }, size, view);
-    putDown(true);
-  };
-
-  // -- gestures: one finger moves / swipes, two fingers pinch, the wheel zooms
-  const fingers = new Map();
-  let departure = null;
-  let pinchValue = null;
-  let pressLast = null;
-  const center = (ev) => {
-    const r = scene.getBoundingClientRect();
-    return { x: ev.clientX - r.left - r.width / 2, y: ev.clientY - r.top - r.height / 2 };
-  };
-  const inView = (ev) => {
-    const r = scene.getBoundingClientRect();
-    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
-  };
-  const fingersTwo = () => {
-    const [a, b] = [...fingers.values()];
-    return { d: distance(a, b), m: middle(a, b) };
-  };
-
-  scene.addEventListener('pointerdown', (ev) => {
-    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-    const target = ev.target;
-    if (target && target.closest && target.closest('button')) return;
-    scene.setPointerCapture(ev.pointerId);
-    fingers.set(ev.pointerId, center(ev));
-    img.classList.remove('animated');
-    if (fingers.size === 1) {
-      departure = { ...center(ev), e: { ...state }, t: Date.now(), bouge: false, vue: inView(ev) };
-    } else if (fingers.size === 2) {
-      departure = null;
-      pinchValue = { ...state, ...fingersTwo() };
-    }
-  });
-
-  scene.addEventListener('pointermove', (ev) => {
-    if (!fingers.has(ev.pointerId)) return;
-    fingers.set(ev.pointerId, center(ev));
-    if (fingers.size >= 2 && pinchValue) {
-      const { d, m } = fingersTwo();
-      state = pinch(pinchValue, d, m, size, view);
-      putDown(false);
-      return;
-    }
-    if (!departure) return;
-    const c = center(ev);
-    const dx = c.x - departure.x;
-    const dy = c.y - departure.y;
-    if (Math.hypot(dx, dy) > 8) departure.bouge = true;
-    if (!departure.bouge) return;
-    if (departure.e.z > 1.01) {
-      state = limitTo({ z: departure.e.z, x: departure.e.x + dx, y: departure.e.y + dy }, size, view);
-    } else {
-      state = { z: departure.e.z, x: dx, y: dy };
-      background(Math.max(0.35, 1 - Math.max(0, dy) / view.h));
-    }
-    putDown(false);
-  });
-
-  const lift = (ev) => {
-    if (!fingers.has(ev.pointerId)) return;
-    fingers.delete(ev.pointerId);
-    if (pinchValue) {
-      if (fingers.size < 2) {
-        pinchValue = null;
-        const remainder = [...fingers.values()][0];
-        departure = remainder ? { ...remainder, e: { ...state }, t: Date.now(), bouge: true, vue: null } : null;
-        state = limitTo(state, size, view);
-        putDown(true);
-      }
-      return;
-    }
-    if (fingers.size > 0 || !departure) return;
-    const d = departure;
-    departure = null;
-    background(1);
-    if (ev.type === 'pointercancel') { state = limitTo({ ...d.e }, size, view); putDown(true); return; }
-    const c = center(ev);
-    const dx = c.x - d.x;
-    const dy = c.y - d.y;
-    if (!d.bouge) { press(ev, d); return; }
-    if (d.e.z > 1.01) { state = limitTo(state, size, view); putDown(true); return; }
-    const what = decision(dx, dy, view);
-    if (what === 'fermer') close();
-    else if (what === 'suivant') go(1);
-    else if (what === 'precedent') go(-1);
-    else recenter();
-  };
-  scene.addEventListener('pointerup', lift);
-  scene.addEventListener('pointercancel', lift);
-
-  const recenter = () => { state = { z: state.z > 1.01 ? 1 : state.z, x: 0, y: 0 }; };
-
-  const press = (ev, d) => {
-    const now = { t: Date.now(), x: ev.clientX, y: ev.clientY };
-    const double = doubleTap(pressLast, now);
-    pressLast = double ? null : now;
-    const p = inView(ev);
-    if (double) {
-      state = zoomAround(state, toggleZoom(state.z, size.max), { x: d.x, y: d.y }, size, view);
-      putDown(true);
-      return;
-    }
-    if (img.classList.contains('pret') && !isInImage(p, state, size, view)) close();
-  };
-
-  scene.addEventListener('wheel', (ev) => {
-    ev.preventDefault();
-    const c = center(ev);
-    state = zoomAround(state, wheelZoom(state.z, ev.deltaY, ev.deltaMode, size.max), c, size, view);
-    putDown(false);
-  }, { passive: false });
-
-  // -- keyboard
-  const keyStroke = (ev) => {
-    const field = ev.target && ev.target.closest ? ev.target.closest('input, textarea, select') : null;
-    if (field) return;
-    if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(-1); return; }
-    if (ev.key === 'ArrowRight') { ev.preventDefault(); go(1); return; }
-    if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); zoomer(0.5); return; }
-    if (ev.key === '-') { ev.preventDefault(); zoomer(-0.5); return; }
-    if (ev.key === '0') { ev.preventDefault(); adjust(); return; }
-    if (workshop) {
-      if (ev.key === 'c' || ev.key === 'C') {
-        ev.preventDefault();
-        if (workshop.replie()) workshop.plier(false);
-        workshop.saisie.focus();
-        return;
-      }
-      const bid = (list[i] || {}).bloc ?? null;
-      const g = bid === null ? null : viewerKeyStroke(ev.key, A.choix(bid)) || (A.touche ? A.touche(ev.key, bid) : null);
-      if (g && g.statut) { ev.preventDefault(); workshop.decider(g.statut); }
-    }
-  };
-  const resize = () => {
-    measure();
-    if (workshop) workshop.hauteurSaisie();
-  };
-
-  let entry = false;
-  /** @type {ReturnType<typeof openDialog> | null} */
-  let dlg = null;
-  const onBack = (/** @type {Event} */ ev) => {
+  V.onBack = (/** @type {Event} */ ev) => {
     ev.stopImmediatePropagation();
-    entry = false;
-    close();
+    V.entry = false;
+    closeViewer(V);
   };
-
-  /** @param {(() => void)} [after] */
-  function cleanupViewer(after) {
-    if (open !== root) return;
-    open = null;
-    currentItem += 1;
-    window.removeEventListener('popstate', onBack, true);
-    if (entry) {
-      entry = false;
-      const swallow = (ev) => {
-        ev.stopImmediatePropagation();
-        window.removeEventListener('popstate', swallow, true);
-        if (after) after();
-      };
-      window.addEventListener('popstate', swallow, true);
-      history.back();
-    } else if (after) after();
-    window.removeEventListener('resize', resize);
-    window.removeEventListener('orientationchange', resize);
-  }
-
-  /** @param {(() => void)} [after] */
-  function close(after) {
-    if (open !== root) return;
-    cleanupViewer(after);
-    if (dlg) dlg.close({ restoreFocus: true });
-  }
-
   open = root;
   try {
     history.pushState({ ...(history.state || {}), visio: true }, '', location.href);
-    entry = true;
-    window.addEventListener('popstate', onBack, true);
+    V.entry = true;
+    window.addEventListener('popstate', V.onBack, true);
   } catch (e) { /* without history: Escape and "Close" are enough */ }
-  window.addEventListener('resize', resize);
-  window.addEventListener('orientationchange', resize);
-  dlg = openDialog({
+  window.addEventListener('resize', V.resize);
+  window.addEventListener('orientationchange', V.resize);
+  V.dlg = openDialog({
     role: 'dialog',
     modal: true,
-    label: workshop ? tp('visio.deck_img_aria') : tp('visio.img_aria'),
+    label: V.workshop ? tp('visio.deck_img_aria') : tp('visio.img_aria'),
     panelEl: root,
     rootClass: 'video-open',
-    returnFocus: before,
+    returnFocus: V.before,
     initialFocus: () => root.querySelector('.video-x'),
     closeOnBackdrop: false,
-    onKeyDown: keyStroke,
-    onClose: () => cleanupViewer(),
+    onKeyDown: (ev) => keyStroke(V, ev),
+    onClose: () => cleanupViewer(V),
   });
-  if (workshop && matchMedia('(max-width: 899px)').matches) workshop.plier(true, false);
-  else if (workshop && foldedPane()) workshop.plier(true);
-  view = { w: scene.clientWidth || 1, h: scene.clientHeight || 1 };
-  show();
+  if (V.workshop && matchMedia('(max-width: 899px)').matches) V.workshop.plier(true, false);
+  else if (V.workshop && foldedPane()) V.workshop.plier(true);
+}
+
+// -- rendering of the state -------------------------------------------------------------
+
+/**
+ * Applies the state to the image: transform, zoom label and the zoomed class.
+ * @param {ViewerState} V
+ * @param {boolean} [animated]
+ */
+function putDown(V, animated) {
+  const { img, state } = V;
+  img.classList.toggle('animated', !!animated);
+  img.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.z})`;
+  img.style.setProperty('--video-z', String(state.z));
+  V.tier.textContent = `${Math.round(state.z * 100)} %`;
+  V.root.classList.toggle('zoomed', state.z > 1.01);
+}
+
+/**
+ * Fits the image to the scene (its natural size, bounded by the margins) and reapplies the state.
+ * @param {ViewerState} V
+ */
+function measure(V) {
+  V.view = { w: V.scene.clientWidth || 1, h: V.scene.clientHeight || 1 };
+  V.size = sizeWithMargins(V.img.naturalWidth, V.img.naturalHeight, V.view.w, V.view.h, margins(mouse()));
+  V.img.style.width = `${V.size.w}px`;
+  V.img.style.height = `${V.size.h}px`;
+  V.state = limitTo(V.state, V.size, V.view);
+  putDown(V, false);
+}
+
+/**
+ * @param {ViewerState} V
+ * @param {number} opacity
+ */
+function background(V, opacity) { V.root.style.setProperty('--video-veil', String(opacity)); }
+
+/**
+ * Shows the image at the current place: its title, counter, navigation, panel and load.
+ * @param {ViewerState} V
+ */
+function show(V) {
+  const { list, img, pendingWait, name, meta, account, root, previousEntry, nextOne, answer, A } = V;
+  const p = list[V.i];
+  const token = ++V.currentItem;
+  name.textContent = imageTitle(p);
+  name.title = imageTitle(p);
+  meta.textContent = [p.titre ? p.name : '', imageAuthor(p), p.created_at ? when(p.created_at) : '']
+    .filter(Boolean).join(' · ');
+  root.setAttribute('aria-label', caption({ name: imageTitle(p) }, imageAuthor(p),
+    p.created_at ? when(p.created_at) : ''));
+  const j = neighbor(V.i, list.length, 1);
+  account.textContent = A ? deckCounter(V.i, list.length, j === null ? null : list[j])
+    : counter(V.i, list.length);
+  if (V.workshop) V.workshop.maj();
+  previousEntry.hidden = neighbor(V.i, list.length, -1) === null;
+  nextOne.hidden = neighbor(V.i, list.length, 1) === null;
+  answer.hidden = !(V.answerValue && (detour || responder) && answerPossible(p));
+  V.state = { z: 1, x: 0, y: 0 };
+  img.classList.remove('pret');
+  pendingWait.hidden = false;
+  pendingWait.textContent = tp('visio.loading');
+  pendingWait.classList.remove('erreur');
+  putDown(V, false);
+  Promise.resolve(V.load(V.tid, p.id)).then((url) => {
+    if (token !== V.currentItem) return;
+    img.alt = p.name || '';
+    img.onload = () => {
+      if (token !== V.currentItem) return;
+      pendingWait.hidden = true;
+      measure(V);
+      img.classList.add('pret');
+    };
+    img.src = url;
+  }, () => {
+    if (token !== V.currentItem) return;
+    pendingWait.textContent = tp('visio.load_error');
+    pendingWait.classList.add('erreur');
+  });
+  for (const s of [1, -1]) {
+    const k = neighbor(V.i, list.length, s);
+    if (k !== null) Promise.resolve(V.load(V.tid, list[k].id)).catch(() => {});
+  }
+}
+
+/**
+ * Goes to the next (1) or previous (-1) image, or recenters at the edge of the list.
+ * @param {ViewerState} V
+ * @param {number} direction
+ */
+function go(V, direction) {
+  const j = neighbor(V.i, V.list.length, direction);
+  if (j === null) { recenter(V); putDown(V, true); return; }
+  V.i = j;
+  show(V);
+}
+
+/**
+ * @param {ViewerState} V
+ */
+function adjust(V) { V.state = { z: 1, x: 0, y: 0 }; putDown(V, true); }
+
+/**
+ * @param {ViewerState} V
+ * @param {number} delta
+ */
+function zoomer(V, delta) {
+  V.state = zoomAround(V.state, V.state.z + delta * V.state.z, { x: 0, y: 0 }, V.size, V.view);
+  putDown(V, true);
+}
+
+/**
+ * Recenters the image when it is not zoomed beyond its fitted size.
+ * @param {ViewerState} V
+ */
+function recenter(V) { V.state = { z: V.state.z > 1.01 ? 1 : V.state.z, x: 0, y: 0 }; }
+
+// -- gestures: one finger moves / swipes, two fingers pinch, the wheel zooms ------------
+
+/**
+ * @param {ViewerState} V
+ * @param {PointerEvent | WheelEvent} ev
+ * @returns {{ x: number, y: number }} the point, relative to the center of the scene
+ */
+function center(V, ev) {
+  const r = V.scene.getBoundingClientRect();
+  return { x: ev.clientX - r.left - r.width / 2, y: ev.clientY - r.top - r.height / 2 };
+}
+
+/**
+ * @param {ViewerState} V
+ * @param {PointerEvent} ev
+ * @returns {{ x: number, y: number }} the point, relative to the top-left corner of the scene
+ */
+function inView(V, ev) {
+  const r = V.scene.getBoundingClientRect();
+  return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+}
+
+/**
+ * @param {ViewerState} V
+ * @returns {{ d: number, m: { x: number, y: number } }} the distance and midpoint of two fingers
+ */
+function fingersTwo(V) {
+  const [a, b] = [...V.fingers.values()];
+  return { d: distance(a, b), m: middle(a, b) };
+}
+
+/**
+ * @param {ViewerState} V
+ * @param {PointerEvent} ev
+ */
+function pointerDown(V, ev) {
+  if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+  const target = /** @type {Element | null} */ (ev.target);
+  if (target && target.closest && target.closest('button')) return;
+  V.scene.setPointerCapture(ev.pointerId);
+  V.fingers.set(ev.pointerId, center(V, ev));
+  V.img.classList.remove('animated');
+  if (V.fingers.size === 1) {
+    V.departure = { ...center(V, ev), e: { ...V.state }, t: Date.now(), bouge: false, vue: inView(V, ev) };
+  } else if (V.fingers.size === 2) {
+    V.departure = null;
+    V.pinchValue = { ...V.state, ...fingersTwo(V) };
+  }
+}
+
+/**
+ * @param {ViewerState} V
+ * @param {PointerEvent} ev
+ */
+function pointerMove(V, ev) {
+  if (!V.fingers.has(ev.pointerId)) return;
+  V.fingers.set(ev.pointerId, center(V, ev));
+  if (V.fingers.size >= 2 && V.pinchValue) {
+    const { d, m } = fingersTwo(V);
+    V.state = pinch(V.pinchValue, d, m, V.size, V.view);
+    putDown(V, false);
+    return;
+  }
+  const departure = V.departure;
+  if (!departure) return;
+  const c = center(V, ev);
+  const dx = c.x - departure.x;
+  const dy = c.y - departure.y;
+  if (Math.hypot(dx, dy) > 8) departure.bouge = true;
+  if (!departure.bouge) return;
+  if (departure.e.z > 1.01) {
+    V.state = limitTo({ z: departure.e.z, x: departure.e.x + dx, y: departure.e.y + dy }, V.size, V.view);
+  } else {
+    V.state = { z: departure.e.z, x: dx, y: dy };
+    background(V, Math.max(0.35, 1 - Math.max(0, dy) / V.view.h));
+  }
+  putDown(V, false);
+}
+
+/**
+ * A finger lifted: ends a pinch, or decides the swipe, the tap or the close.
+ * @param {ViewerState} V
+ * @param {PointerEvent} ev
+ */
+function lift(V, ev) {
+  if (!V.fingers.has(ev.pointerId)) return;
+  V.fingers.delete(ev.pointerId);
+  if (V.pinchValue) {
+    if (V.fingers.size < 2) {
+      V.pinchValue = null;
+      const remainder = [...V.fingers.values()][0];
+      V.departure = remainder ? { ...remainder, e: { ...V.state }, t: Date.now(), bouge: true, vue: null } : null;
+      V.state = limitTo(V.state, V.size, V.view);
+      putDown(V, true);
+    }
+    return;
+  }
+  if (V.fingers.size > 0 || !V.departure) return;
+  const d = V.departure;
+  V.departure = null;
+  background(V, 1);
+  if (ev.type === 'pointercancel') { V.state = limitTo({ ...d.e }, V.size, V.view); putDown(V, true); return; }
+  const c = center(V, ev);
+  const dx = c.x - d.x;
+  const dy = c.y - d.y;
+  if (!d.bouge) { press(V, ev, d); return; }
+  if (d.e.z > 1.01) { V.state = limitTo(V.state, V.size, V.view); putDown(V, true); return; }
+  const what = decision(dx, dy, V.view);
+  if (what === 'fermer') closeViewer(V);
+  else if (what === 'suivant') go(V, 1);
+  else if (what === 'precedent') go(V, -1);
+  else recenter(V);
+}
+
+/**
+ * A tap: a double tap zooms around its point; a tap outside the image closes.
+ * @param {ViewerState} V
+ * @param {PointerEvent} ev
+ * @param {Departure} d
+ */
+function press(V, ev, d) {
+  const now = { t: Date.now(), x: ev.clientX, y: ev.clientY };
+  const double = doubleTap(V.pressLast, now);
+  V.pressLast = double ? null : now;
+  const p = inView(V, ev);
+  if (double) {
+    V.state = zoomAround(V.state, toggleZoom(V.state.z, V.size.max), { x: d.x, y: d.y }, V.size, V.view);
+    putDown(V, true);
+    return;
+  }
+  if (V.img.classList.contains('pret') && !isInImage(p, V.state, V.size, V.view)) closeViewer(V);
+}
+
+/**
+ * Connects the pointer gestures and the wheel to the scene.
+ * @param {ViewerState} V
+ */
+function wireGestures(V) {
+  const { scene } = V;
+  scene.addEventListener('pointerdown', (ev) => pointerDown(V, ev));
+  scene.addEventListener('pointermove', (ev) => pointerMove(V, ev));
+  scene.addEventListener('pointerup', (ev) => lift(V, ev));
+  scene.addEventListener('pointercancel', (ev) => lift(V, ev));
+  scene.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    const c = center(V, ev);
+    V.state = zoomAround(V.state, wheelZoom(V.state.z, ev.deltaY, ev.deltaMode, V.size.max), c, V.size, V.view);
+    putDown(V, false);
+  }, { passive: false });
+}
+
+// -- keyboard -----------------------------------------------------------------------------
+
+/**
+ * The keys of the viewer: arrows, zoom, fit, and the verdicts and the composer of a deck.
+ * @param {ViewerState} V
+ * @param {KeyboardEvent} ev
+ */
+function keyStroke(V, ev) {
+  const target = /** @type {Element | null} */ (ev.target);
+  const field = target && target.closest ? target.closest('input, textarea, select') : null;
+  if (field) return;
+  if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(V, -1); return; }
+  if (ev.key === 'ArrowRight') { ev.preventDefault(); go(V, 1); return; }
+  if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); zoomer(V, 0.5); return; }
+  if (ev.key === '-') { ev.preventDefault(); zoomer(V, -0.5); return; }
+  if (ev.key === '0') { ev.preventDefault(); adjust(V); return; }
+  const workshop = V.workshop;
+  if (workshop && V.A) {
+    if (ev.key === 'c' || ev.key === 'C') {
+      ev.preventDefault();
+      if (workshop.replie()) workshop.plier(false);
+      workshop.saisie.focus();
+      return;
+    }
+    const bid = (V.list[V.i] || {}).bloc ?? null;
+    const A = V.A;
+    const g = bid === null ? null : viewerKeyStroke(ev.key, A.choix(bid)) || (A.touche ? A.touche(ev.key, bid) : null);
+    if (g && g.statut) { ev.preventDefault(); workshop.decider(g.statut); }
+  }
+}
+
+// -- close --------------------------------------------------------------------------------
+
+/**
+ * Removes the viewer from the page: the listeners, the history entry and the open flag.
+ * @param {ViewerState} V
+ * @param {(() => void) | undefined} [after]
+ */
+function cleanupViewer(V, after) {
+  if (open !== V.root) return;
+  open = null;
+  V.currentItem += 1;
+  window.removeEventListener('popstate', V.onBack, true);
+  if (V.entry) {
+    V.entry = false;
+    const swallow = (/** @type {Event} */ ev) => {
+      ev.stopImmediatePropagation();
+      window.removeEventListener('popstate', swallow, true);
+      if (after) after();
+    };
+    window.addEventListener('popstate', swallow, true);
+    history.back();
+  } else if (after) after();
+  window.removeEventListener('resize', V.resize);
+  window.removeEventListener('orientationchange', V.resize);
+}
+
+/**
+ * Closes the viewer (then runs `after`, once the history is back).
+ * @param {ViewerState} V
+ * @param {(() => void) | undefined} [after]
+ */
+function closeViewer(V, after) {
+  if (open !== V.root) return;
+  cleanupViewer(V, after);
+  if (V.dlg) V.dlg.close({ restoreFocus: true });
 }

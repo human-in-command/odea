@@ -99,7 +99,7 @@ function targetPicker(t) {
   /** @param {Author} author */
   const targetAuthor = (author) => {
     const targets = activeTargets();
-    if (forWhom.maj) forWhom.refill(targets);
+    if (forWhom.refill) forWhom.refill(targets);
     const chosen = resolveReplyTarget(author, targets.map(forValue));
     if (forWhom.choose) forWhom.choose(chosen);
     updateWarning();
@@ -109,7 +109,7 @@ function targetPicker(t) {
     currentParticipants = participants || [];
     const targets = activeTargets();
     forAgents.set(t.id, Promise.resolve(targets));
-    if (forWhom.maj) forWhom.refill(targets);
+    if (forWhom.refill) forWhom.refill(targets);
     updateWarning();
   };
   return { forWhom, warningBox, targetAuthor, updateParticipants };

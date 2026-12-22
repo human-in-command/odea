@@ -17,10 +17,29 @@ import { toRedraw, bubble, reactionPath, tagLabel, filterEmojis, action, QUICK_S
 import { awaitingDelivery } from '../events/events-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 
+/**
+ * A message as the reactions read it: its id, its thread, its pills and its author.
+ * @typedef {import('./reactions-pure.js').ReactableMessage & {
+ *   id: number, thread_id: number, reactions?: import('./reactions-pure.js').ReactionPill[], content?: string
+ * }} Msg
+ */
+
+/**
+ * The open palette: its element, the header button it hangs from, its veil, its message, and the
+ * menu controller.
+ * @typedef {{
+ *   pal: HTMLElement, ancre: HTMLElement | null, voile: HTMLElement | null, msg: HTMLElement | null,
+ *   portal: boolean, ctrl: ReturnType<typeof bindMenu>
+ * }} OpenPalette
+ */
+
 const NS_SVG = 'http://www.w3.org/2000/svg';
 const LONG_PRESS_MS = 450;
 
-/** The "react" icon: a face and a "+", line style. */
+/**
+ * The "react" icon: a face and a "+", line style.
+ * @returns {SVGSVGElement}
+ */
 function reactIcon() {
   const svg = document.createElementNS(NS_SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -37,10 +56,20 @@ function reactIcon() {
   return svg;
 }
 
+/**
+ * @param {number | string} mid
+ * @returns {HTMLElement | null}
+ */
 const elMessage = (mid) => document.querySelector(`.messages .msg[data-mid="${mid}"]`);
 
 // -- the pills -------------------------------------------------------------------------
 
+/**
+ * One pill: its tooltip on hover or focus, and the click that sets or removes it.
+ * @param {Msg} m
+ * @param {import('./reactions-pure.js').ReactionPill} p
+ * @returns {HTMLElement}
+ */
 function pillEl(m, p) {
   const b = bubble(p);
   const el = h('button', { class: 'rx-p' + (p.mine ? ' own-one' : ''), type: 'button',
@@ -59,11 +88,15 @@ function pillEl(m, p) {
   el.addEventListener('mouseleave', hide);
   el.addEventListener('focus', show);
   el.addEventListener('blur', hide);
-  el.addEventListener('click', (ev) => { ev.stopPropagation(); hide(); react(m, p.emoji); });
+  el.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation(); hide(); react(m, p.emoji); });
   return el;
 }
 
 /** The pill row of a message (empty: nothing is shown). */
+/**
+ * @param {Msg} m
+ * @returns {HTMLElement}
+ */
 export function reactionsRow(m) {
   const rx = h('div', { class: 'rx', dataset: { sig: fingerprint(m.reactions) } });
   if (!canReact(m)) return rx;
@@ -72,19 +105,23 @@ export function reactionsRow(m) {
   if (ps.length) {
     const more = h('button', { class: 'rx-more', type: 'button', title: tp('rx.react'),
       'aria-label': tp('rx.react_msg') }, reactIcon());
-    more.addEventListener('click', (ev) => { ev.stopPropagation(); openPalette(m, more); });
+    more.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation(); openPalette(m, more); });
     rx.appendChild(more);
   }
   return rx;
 }
 
 /** The "react" button of the message header, always visible. */
+/**
+ * @param {Msg} m
+ * @returns {HTMLElement | null}
+ */
 export function reactButton(m) {
   if (!canReact(m)) return null;
   const b = h('button', { class: 'rx-add', type: 'button', title: tp('rx.react'),
     'aria-label': tp('rx.react_msg'), 'aria-haspopup': 'true', 'aria-expanded': 'false' },
   reactIcon());
-  b.addEventListener('click', (ev) => { ev.stopPropagation();
+  b.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation();
     // On touch, the wide phone palette (like the long press).
     const tel = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     const el = b.closest('.msg');
@@ -94,6 +131,9 @@ export function reactButton(m) {
 }
 
 /** Replaces the row of message `mid` after a change. */
+/**
+ * @param {Msg} m
+ */
 function redraw(m) {
   for (const el of document.querySelectorAll(`.msg[data-mid="${m.id}"]`)) {
     const old = el.querySelector(':scope > .rx');
@@ -103,8 +143,14 @@ function redraw(m) {
 
 // -- the action -----------------------------------------------------------------------
 
+/** @type {Set<string>} */
 const inProgress = new Set();
 
+/**
+ * Sets or removes the reaction `emoji` on `m`, then redraws its row.
+ * @param {Msg} m
+ * @param {string} emoji
+ */
 async function react(m, emoji) {
   const key = `${m.id}:${emoji}`;
   if (inProgress.has(key)) return;
@@ -128,8 +174,13 @@ async function react(m, emoji) {
 
 // -- the palette ----------------------------------------------------------------------
 
-let open = null;   // { pal, ancre, voile, msg, ctrl }
+/** @type {OpenPalette | null} */
+let open = null;
 
+/**
+ * Closes the open palette and gives the focus back to its header button when asked.
+ * @param {boolean} [restoreFocus]
+ */
 function closePalette(restoreFocus = false) {
   if (!open) return;
   const { pal: palette, ancre: anchor, voile: veil, msg, ctrl } = open;
@@ -184,7 +235,7 @@ export function emojisPickerEl({ surChoix: onChoice, dejaPoses: alreadySet = [] 
         const say = () => { lib.textContent = l; };
         b.addEventListener('mouseenter', say);
         b.addEventListener('focus', say);
-        b.addEventListener('click', (ev) => {
+        b.addEventListener('click', (/** @type {Event} */ ev) => {
           ev.stopPropagation();
           if (onChoice) onChoice(e, l);
         });
@@ -196,19 +247,27 @@ export function emojisPickerEl({ surChoix: onChoice, dejaPoses: alreadySet = [] 
   };
 
   rech.addEventListener('input', draw);
-  rech.addEventListener('keydown', (ev) => ev.stopPropagation());
+  rech.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => ev.stopPropagation());
   draw();
 
   const wrap = h('div', { class: 'emj-picker' }, rech, body, lib);
-  wrap.addEventListener('click', (ev) => ev.stopPropagation());
+  wrap.addEventListener('click', (/** @type {Event} */ ev) => ev.stopPropagation());
   wrap.__champ = rech;
   return wrap;
 }
 
+/**
+ * The palette of a message: the quick set, the "+" that opens the full panel, and on phones
+ * the copy and quote buttons are appended by the caller.
+ * @param {Msg} m
+ * @param {boolean} tel
+ * @param {(() => void) | undefined} [onResize]
+ * @returns {HTMLElement}
+ */
 function paletteEl(m, tel, onResize) {
   const already = setOnes(m.reactions);
   const lib = h('div', { class: 'lib', 'aria-live': 'polite' }, '\u00a0');
-  const say = (txt) => { lib.textContent = ''; lib.appendChild(h('b', { text: txt })); };
+  const say = (/** @type {string} */ txt) => { lib.textContent = ''; lib.appendChild(h('b', { text: txt })); };
   const line = h('div', { class: 'ligne', role: 'menu', 'aria-label': tp('rx.react') });
   for (const [e, l] of QUICK_SET) {
     const lbl = emojiLabel(e, l);
@@ -217,7 +276,7 @@ function paletteEl(m, tel, onResize) {
     b.addEventListener('mouseenter', () => say(lbl));
     b.addEventListener('focus', () => say(lbl));
     b.addEventListener('pointerdown', () => say(lbl));
-    b.addEventListener('click', (ev) => { ev.stopPropagation(); closePalette(); react(m, e); });
+    b.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation(); closePalette(); react(m, e); });
     line.appendChild(b);
   }
   const fullWrap = h('div', { class: 'rx-full', hidden: true });
@@ -232,7 +291,7 @@ function paletteEl(m, tel, onResize) {
   });
   moreBtn.addEventListener('mouseenter', () => say(tp('rx.all_emojis_dots')));
   moreBtn.addEventListener('focus', () => say(tp('rx.all_emojis_dots')));
-  moreBtn.addEventListener('click', (ev) => {
+  moreBtn.addEventListener('click', (/** @type {Event} */ ev) => {
     ev.stopPropagation();
     const open = fullWrap.hidden;
     fullWrap.hidden = !open;
@@ -251,10 +310,16 @@ function paletteEl(m, tel, onResize) {
   line.appendChild(moreBtn);
 
   const palette = h('div', { class: 'rx-palette' + (tel ? ' tel' : '') }, line, lib, fullWrap);
-  palette.addEventListener('click', (ev) => ev.stopPropagation());
+  palette.addEventListener('click', (/** @type {Event} */ ev) => ev.stopPropagation());
   return palette;
 }
 
+/**
+ * Places the palette next to its target, in the viewport.
+ * @param {HTMLElement} palette
+ * @param {HTMLElement} target
+ * @param {string} align
+ */
 function positionPalette(palette, target, align) {
   const anchorRect = target.getBoundingClientRect();
   const paletteRect = palette.getBoundingClientRect();
@@ -278,10 +343,14 @@ function positionPalette(palette, target, align) {
  * Mounted on `document.body` with fixed positioning so it is never clipped by the scrolling
  * message container.
  */
+/**
+ * @param {Msg} m
+ * @param {HTMLElement} [anchor]
+ */
 export function openPalette(m, anchor) {
-  const el = (anchor && anchor.closest('.msg')) || elMessage(m.id);
+  const el = /** @type {HTMLElement | null} */ ((anchor && anchor.closest('.msg')) || elMessage(m.id));
   if (!el) return;
-  const target = anchor || el.querySelector(':scope > .msg-head .rx-add');
+  const target = /** @type {HTMLElement | null} */ (anchor || el.querySelector(':scope > .msg-head .rx-add'));
   // Without hover (phones), the header button is hidden: the palette opens as on a long
   // press (fallback of the ⋯ menu).
   if (!target || !target.offsetParent) { openPhone(m, el); return; }
@@ -323,6 +392,7 @@ export function openPalette(m, anchor) {
 
 // The text copied by "Copy the text", per displayed message (set by longPress; messages.js
 // computes it, without cyclic import).
+/** @type {WeakMap<Element, string>} */
 const aCopy = new WeakMap();
 
 /**
@@ -330,10 +400,14 @@ const aCopy = new WeakMap();
  * Under the emojis, "Copy the text": the long press, a native selection gesture, opens the
  * palette here, so copying goes through it.
  */
+/**
+ * @param {Msg} m
+ * @param {HTMLElement} el
+ */
 function openPhone(m, el) {
   closePalette();
   const veil = h('div', { class: 'rx-veil' });
-  veil.addEventListener('click', (ev) => { ev.stopPropagation(); closePalette(); });
+  veil.addEventListener('click', (/** @type {Event} */ ev) => { ev.stopPropagation(); closePalette(); });
   document.body.appendChild(veil);
   el.classList.add('rx-leve');
   const palette = paletteEl(m, true);
@@ -341,7 +415,7 @@ function openPhone(m, el) {
   if (text) {
     const b = h('button', { class: 'rx-copy', type: 'button', text: tp('rx.copy_text'),
       'aria-label': tp('rx.copy_msg_text') });
-    b.addEventListener('click', async (ev) => {
+    b.addEventListener('click', async (/** @type {Event} */ ev) => {
       ev.stopPropagation();
       const ok = await copyText(text);
       closePalette();
@@ -355,7 +429,7 @@ function openPhone(m, el) {
       && el.contains(s.getRangeAt(0).commonAncestorContainer) ? s.toString() : '';
     const c = h('button', { class: 'rx-copy', type: 'button',
       text: chosen.trim() ? tp('rx.quote_selection') : tp('rx.quote_reply') });
-    c.addEventListener('click', (ev) => {
+    c.addEventListener('click', (/** @type {Event} */ ev) => {
       ev.stopPropagation();
       closePalette();
       dispatchEvent(new CustomEvent('odea:citer', { detail: { el, passage: chosen.trim() ? chosen : text } }));
@@ -386,16 +460,23 @@ function openPhone(m, el) {
  * A long press (finger only) on a message opens the palette; `texte`: what its "Copy the
  * text" copies.
  */
+/**
+ * @param {HTMLElement} el
+ * @param {Msg} m
+ * @param {string} [text]
+ */
 export function longPress(el, m, text) {
   if (!canReact(m)) return;
   if (text) aCopy.set(el, text);
+  /** @type {ReturnType<typeof setTimeout> | null} */
   let timer = null;
+  /** @type {number[] | null} */
   let departure = null;
   let swallow = false;   // the click following the lifted finger does not close the palette
   const cancel = () => { clearTimeout(timer); timer = null; };
   el.addEventListener('pointerdown', (ev) => {
     swallow = false;
-    if (ev.pointerType !== 'touch' || ev.target.closest('a, button, input, textarea, .rx-palette')) return;
+    if (ev.pointerType !== 'touch' || /** @type {Element} */ (ev.target).closest('a, button, input, textarea, .rx-palette')) return;
     departure = [ev.clientX, ev.clientY];
     cancel();
     timer = setTimeout(() => { timer = null; swallow = true; openPhone(m, el); }, LONG_PRESS_MS);
@@ -406,7 +487,7 @@ export function longPress(el, m, text) {
     ev.stopPropagation();
     ev.preventDefault();
   }, true);
-  el.addEventListener('pointermove', (ev) => {
+  el.addEventListener('pointermove', (/** @type {PointerEvent} */ ev) => {
     if (timer && departure && Math.hypot(ev.clientX - departure[0], ev.clientY - departure[1]) > 10) cancel();
   });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, cancel);
@@ -419,10 +500,17 @@ export function longPress(el, m, text) {
  * `carte`: the pills of the whole thread (`reactions` at the top of a page, id -> pills).
  * Redraws only the rows that change; `byId` keeps the messages up to date.
  */
+/**
+ * @param {HTMLElement} box
+ * @param {Record<number, import('./reactions-pure.js').ReactionPill[] | undefined>} card
+ * @param {Map<number, Msg>} byId
+ */
 export function followReactions(box, card, byId) {
+  /** @type {Map<number, string>} */
   const displayed = new Map();
   for (const rx of box.querySelectorAll('.msg[data-mid] > .rx')) {
-    displayed.set(Number(rx.parentElement.dataset.mid), rx.dataset.sig || '');
+    const row = /** @type {HTMLElement} */ (rx);
+    displayed.set(Number(/** @type {HTMLElement} */ (row.parentElement).dataset.mid), row.dataset.sig || '');
   }
   for (const id of toRedraw(displayed, card)) {
     const m = byId.get(id);
@@ -434,7 +522,7 @@ export function followReactions(box, card, byId) {
   // A system pill has no reaction row; the ⏳ line takes its "delivered ✅" tag when the
   // session reacts to it.
   for (const el of box.querySelectorAll('.msg-sys.evt-waiting_turn[data-mid], .msg-sys.evt-attente_tour[data-mid]')) {
-    const id = Number(el.dataset.mid);
+    const id = Number(/** @type {HTMLElement} */ (el).dataset.mid);
     const m = byId.get(id);
     const text = el.querySelector('.msg-sys-x');
     if (!m || !text || el.querySelector('.msg-sys-tag')) continue;

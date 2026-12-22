@@ -151,9 +151,10 @@ function openAttachment(m, status, hostName, button) {
       } else if (kind === 'audio') {
         hostName.appendChild(audioReader(tid, p));
       } else if (readingInfo) {
-        hostName.appendChild(inlineReaderCard(tid, { ...p, auteur: m.author, created_at: m.created_at }, {
+        // `readingInfo` is the reader detected for this same attachment, so the card exists.
+        hostName.appendChild(/** @type {HTMLElement} */ (inlineReaderCard(tid, { ...p, auteur: m.author, created_at: m.created_at }, {
           telecharger: dl,
-        }));
+        })));
       } else if (kind === 'archive') {
         hostName.appendChild(fileCard(tid, p, { sheet: () => attachmentEl({ ...m, display: 'large' }) }));
       } else {

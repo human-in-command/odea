@@ -16,10 +16,39 @@ import { openDialog } from '../core/dialog.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { excerpt, passageOf } from '../composer/quote-pure.js';
 
+/**
+ * @typedef {ReturnType<typeof openDialog>} DialogHandle
+ */
+
+/**
+ * The sheet as the caller opens it: the message, its body and the labels of its head.
+ * @typedef {{
+ *   message: { id?: number | string, author?: { session_code?: string, repo?: string } | null, summary?: unknown } | null,
+ *   bodyText: string, renderText: (text: string) => Node, renderLazyBlocks: (el: Element) => void,
+ *   authorLabel?: string | null, roleLabel?: string | null, timeLabel?: string | null,
+ *   canReply?: boolean, onReply?: (() => void) | null, onQuote?: ((passage: string) => void) | null,
+ *   returnFocusEl?: HTMLElement | null
+ * }} FocusSheetOptions
+ */
+
+/**
+ * The quote part of the sheet: its footer, the selection it shows, and the passage kept.
+ * @typedef {{
+ *   canQuote: boolean, bodyEl: HTMLElement, footEl: HTMLElement | null, quoteHint: HTMLElement | null,
+ *   quotePreview: HTMLElement | null, quoteBtn: HTMLElement | null, selectedPassage: string
+ * }} QuoteState
+ */
+
 const NS_SVG = 'http://www.w3.org/2000/svg';
 
+/**
+ * @param {number} size
+ * @param {string} cls
+ * @param {string[]} paths
+ * @returns {SVGSVGElement}
+ */
 function makeSvg(size, cls, paths) {
-  const svg = document.createElementNS(NS_SVG, 'svg');
+  const svg = /** @type {SVGSVGElement} */ (document.createElementNS(NS_SVG, 'svg'));
   for (const [k, v] of [['viewBox', '0 0 16 16'], ['width', String(size)], ['height', String(size)],
     ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.5'],
     ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true'],
@@ -62,11 +91,14 @@ const quoteMarksIcon = () => makeSvg(14, 'ic-sfs-quote', [
 
 const closeCrossIcon = () => makeSvg(15, 'ic-sfs-close', ['M4 4l8 8', 'M12 4l-8 8']);
 
+/** @type {{ veil: HTMLElement, sheet: HTMLElement, close: (o?: { restoreFocus?: boolean }) => void } | null} */
 let activeSheet = null;
 
 /**
  * Extracts a cleaned non-empty passage from the browser's current Selection when that
  * selection lies inside `container`; returns `''` otherwise.
+ * @param {Element} container
+ * @returns {string}
  */
 function selectionInside(container) {
   if (!container || typeof window === 'undefined' || typeof window.getSelection !== 'function') return '';
@@ -78,8 +110,77 @@ function selectionInside(container) {
 }
 
 /**
+ * The head of the sheet: the author (in the session's color), the role, the time, and the
+ * actions (reply, close).
+ * @param {{ authorLabel?: string | null, roleLabel?: string | null, timeLabel?: string | null,
+ *   col: string | null, replyBtn: HTMLElement | null, closeBtn: HTMLElement }} parts
+ * @returns {HTMLElement}
+ */
+function buildFocusHead({ authorLabel, roleLabel, timeLabel, col, replyBtn, closeBtn }) {
+  return h('header', { class: 'sfs-head' },
+    h('div', { class: 'sfs-who' },
+      col ? h('span', { class: 'sess-dot', style: col, 'aria-hidden': 'true' }) : null,
+      h('div', { class: 'sfs-ident' },
+        h('div', { class: 'sfs-title-row' },
+          h('h2', { id: 'sfs-title', class: 'sfs-author', style: col || null, text: authorLabel || '—' }),
+          roleLabel ? h('span', { class: 'sfs-role', text: roleLabel }) : null),
+        timeLabel ? h('span', { class: 'sfs-time', text: timeLabel }) : null)),
+    h('div', { class: 'sfs-head-actions' }, replyBtn, closeBtn));
+}
+
+/**
+ * The quote footer: a hint, then the preview and button once a passage is selected.
+ * @returns {{ footEl: HTMLElement, quoteHint: HTMLElement, quotePreview: HTMLElement, quoteBtn: HTMLElement }}
+ */
+function buildQuoteFooter() {
+  const quoteHint = h('span', { class: 'sfs-quote-hint' },
+    quoteMarksIcon(),
+    h('span', { text: tp('msg.focus_quote_hint') }));
+  const quotePreview = h('span', { class: 'sfs-quote-preview', hidden: true });
+  const quoteBtn = h('button', {
+    class: 'btn small primary sfs-quote-btn',
+    type: 'button',
+    hidden: true,
+    title: tp('msg.focus_quote_tip'),
+  }, quoteMarksIcon(), h('span', { text: tp('msg.focus_quote_btn') }));
+  // Keep browser selection intact until click runs (mouse & touch).
+  quoteBtn.addEventListener('mousedown', (/** @type {Event} */ ev) => ev.preventDefault());
+  const footEl = h('footer', { class: 'sfs-foot' }, quoteHint, quotePreview, quoteBtn);
+  return { footEl, quoteHint, quotePreview, quoteBtn };
+}
+
+/**
+ * Shows the current selection in the quote footer, or the hint when there is none.
+ * @param {QuoteState} Q
+ */
+function syncSelection(Q) {
+  if (!Q.canQuote || !Q.footEl) return;
+  const text = selectionInside(Q.bodyEl);
+  Q.selectedPassage = text;
+  const has = !!text;
+  Q.footEl.classList.toggle('has-selection', has);
+  if (Q.quoteHint) Q.quoteHint.hidden = has;
+  if (Q.quotePreview) Q.quotePreview.hidden = !has;
+  if (Q.quoteBtn) Q.quoteBtn.hidden = !has;
+  if (has && Q.quotePreview) {
+    Q.quotePreview.textContent = `« ${excerpt(text, 92)} »`;
+    Q.quotePreview.title = text;
+  }
+}
+
+/**
+ * Whether a fullscreen lightbox (the viewer) is above the sheet.
+ * @returns {boolean}
+ */
+function isLightboxAbove() {
+  return document.documentElement.classList.contains('video-open')
+    || document.querySelectorAll('.video-view').length > 0;
+}
+
+/**
  * Opens the editorial Focus reading sheet for a long message with a summary.
  * Only one Focus sheet can be open at a time (reopening replaces any previous sheet).
+ * @param {FocusSheetOptions} options
  */
 export function openFocusSheet({
   message,
@@ -96,7 +197,7 @@ export function openFocusSheet({
 }) {
   if (activeSheet) activeSheet.close({ restoreFocus: false });
 
-  const prevFocus = returnFocusEl || (typeof document !== 'undefined' ? document.activeElement : null);
+  const prevFocus = /** @type {HTMLElement | null} */ (returnFocusEl || (typeof document !== 'undefined' ? document.activeElement : null));
   const a = message && message.author;
   const col = a && a.session_code ? sessionStyle(a.session_code, a.repo) : null;
   const summaryText = message && typeof message.summary === 'string' ? message.summary.trim() : '';
@@ -107,7 +208,6 @@ export function openFocusSheet({
     'aria-label': tp('msg.focus_close_aria'),
     title: tp('msg.focus_close_tip'),
   }, closeCrossIcon());
-
   const replyBtn = canReply && typeof onReply === 'function'
     ? h('button', {
       class: 'sfs-btn sfs-reply',
@@ -115,16 +215,7 @@ export function openFocusSheet({
       title: tp('msg.focus_reply_tip'),
     }, replyArrowIcon(), h('span', { text: tp('msg.focus_reply') }))
     : null;
-
-  const head = h('header', { class: 'sfs-head' },
-    h('div', { class: 'sfs-who' },
-      col ? h('span', { class: 'sess-dot', style: col, 'aria-hidden': 'true' }) : null,
-      h('div', { class: 'sfs-ident' },
-        h('div', { class: 'sfs-title-row' },
-          h('h2', { id: 'sfs-title', class: 'sfs-author', style: col || null, text: authorLabel || '—' }),
-          roleLabel ? h('span', { class: 'sfs-role', text: roleLabel }) : null),
-        timeLabel ? h('span', { class: 'sfs-time', text: timeLabel }) : null)),
-    h('div', { class: 'sfs-head-actions' }, replyBtn, closeBtn));
+  const head = buildFocusHead({ authorLabel, roleLabel, timeLabel, col, replyBtn, closeBtn });
 
   const bodyEl = h('div', { class: 'sfs-body msg-body' }, renderText(bodyText));
   const scrollEl = h('div', { class: 'sfs-scroll' },
@@ -134,72 +225,37 @@ export function openFocusSheet({
     bodyEl);
 
   const canQuote = canReply && typeof onQuote === 'function';
-  let selectedPassage = '';
-  let footEl = null;
-  let quotePreview = null;
-  let quoteHint = null;
-  let quoteBtn = null;
-
-  if (canQuote) {
-    quoteHint = h('span', { class: 'sfs-quote-hint' },
-      quoteMarksIcon(),
-      h('span', { text: tp('msg.focus_quote_hint') }));
-    quotePreview = h('span', { class: 'sfs-quote-preview', hidden: true });
-    quoteBtn = h('button', {
-      class: 'btn small primary sfs-quote-btn',
-      type: 'button',
-      hidden: true,
-      title: tp('msg.focus_quote_tip'),
-    }, quoteMarksIcon(), h('span', { text: tp('msg.focus_quote_btn') }));
-    // Keep browser selection intact until click runs (mouse & touch).
-    quoteBtn.addEventListener('mousedown', (ev) => ev.preventDefault());
-    footEl = h('footer', { class: 'sfs-foot' }, quoteHint, quotePreview, quoteBtn);
-  }
+  /** @type {QuoteState} */
+  const Q = { canQuote, bodyEl, footEl: null, quoteHint: null, quotePreview: null, quoteBtn: null, selectedPassage: '' };
+  if (canQuote) Object.assign(Q, buildQuoteFooter());
 
   const sheet = h('section', {
     class: 'sfs-sheet',
     style: col || null,
     dataset: message && message.id != null ? { mid: String(message.id) } : null,
-  }, head, scrollEl, footEl);
+  }, head, scrollEl, Q.footEl);
 
-  function syncSelection() {
-    if (!canQuote || !footEl) return;
-    const text = selectionInside(bodyEl);
-    selectedPassage = text;
-    const has = !!text;
-    footEl.classList.toggle('has-selection', has);
-    quoteHint.hidden = has;
-    quotePreview.hidden = !has;
-    quoteBtn.hidden = !has;
-    if (has) {
-      quotePreview.textContent = `« ${excerpt(text, 92)} »`;
-      quotePreview.title = text;
-    }
-  }
-
-  function isLightboxAbove() {
-    return document.documentElement.classList.contains('video-open')
-      || document.querySelectorAll('.video-view').length > 0;
-  }
-
+  /** @type {DialogHandle | null} */
   let dlg = null;
-  function cleanup() {
+  const onSelectionChange = () => syncSelection(Q);
+  const cleanup = () => {
     if (activeSheet && activeSheet.sheet === sheet) activeSheet = null;
     if (canQuote) {
-      document.removeEventListener('selectionchange', syncSelection);
-      bodyEl.removeEventListener('mouseup', syncSelection);
-      bodyEl.removeEventListener('keyup', syncSelection);
+      document.removeEventListener('selectionchange', onSelectionChange);
+      bodyEl.removeEventListener('mouseup', onSelectionChange);
+      bodyEl.removeEventListener('keyup', onSelectionChange);
     }
-  }
-  function close({ restoreFocus = true } = {}) {
+  };
+  /** @param {{ restoreFocus?: boolean }} [opts] */
+  const close = ({ restoreFocus = true } = {}) => {
     if (!dlg || !dlg.isOpen()) return;
     dlg.close({ restoreFocus, reason: 'close' });
-  }
+  };
 
   if (canQuote) {
-    document.addEventListener('selectionchange', syncSelection);
-    bodyEl.addEventListener('mouseup', syncSelection);
-    bodyEl.addEventListener('keyup', syncSelection);
+    document.addEventListener('selectionchange', onSelectionChange);
+    bodyEl.addEventListener('mouseup', onSelectionChange);
+    bodyEl.addEventListener('keyup', onSelectionChange);
   }
 
   dlg = openDialog({
@@ -216,18 +272,18 @@ export function openFocusSheet({
   });
 
   closeBtn.addEventListener('click', () => close({ restoreFocus: true }));
-  if (replyBtn) {
+  if (replyBtn && onReply) {
     replyBtn.addEventListener('click', () => {
       close({ restoreFocus: false });
       onReply();
     });
   }
-  if (quoteBtn) {
-    quoteBtn.addEventListener('click', () => {
-      const passage = selectedPassage || selectionInside(bodyEl);
+  if (Q.quoteBtn && onQuote) {
+    Q.quoteBtn.addEventListener('click', () => {
+      const passage = Q.selectedPassage || selectionInside(bodyEl);
       if (!passage) return;
       if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
-        window.getSelection().removeAllRanges();
+        window.getSelection()?.removeAllRanges();
       }
       close({ restoreFocus: false });
       onQuote(passage);

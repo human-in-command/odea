@@ -138,7 +138,8 @@ function applyMessageStates(f, page, fresh) {
     }
   }
   if (fresh || (page.delivery && Object.keys(page.delivery).length)) readActivity();
-  if (page.reactions) followReactions(f.box, page.reactions, msgsById);
+  // The server's reaction groups carry the pill fields; `who` may be null on the wire (the pill type says an array).
+  if (page.reactions) followReactions(f.box, /** @type {Record<number, import('../messages/reactions-pure.js').ReactionPill[] | undefined>} */ (/** @type {unknown} */ (page.reactions)), msgsById);
   if (page.secrets) {
     for (const [id, s] of Object.entries(page.secrets)) {
       const m = msgsById.get(Number(id));
