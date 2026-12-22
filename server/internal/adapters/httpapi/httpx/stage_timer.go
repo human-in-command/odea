@@ -2,17 +2,21 @@ package httpx
 
 import (
 	"context"
-	"log/slog"
 	"time"
 
 	"odea/server/internal/dbtrace"
 )
 
-// SlowStageThreshold is the total duration above which a staged route logs its
-// per-stage breakdown at warn level.
-const SlowStageThreshold = 500 * time.Millisecond
+// SlowRequestThreshold is the duration from which a request is logged at warn
+// level, with the stages its handler measured.
+const SlowRequestThreshold = 500 * time.Millisecond
 
 type stageTimerKey struct{}
+type timerSlotKey struct{}
+
+// timerSlot hands the handler's timer back to the middleware that writes the
+// request line, so a slow request is reported once.
+type timerSlot struct{ timer *StageTimer }
 
 type stageRecord struct {
 	name    string
@@ -23,9 +27,9 @@ type stageRecord struct {
 // StageTimer measures consecutive named stages of one request and counts its
 // PostgreSQL round-trips. It is used by a single goroutine.
 type StageTimer struct {
-	start   time.Time
 	last    time.Time
 	stages  []stageRecord
+	details []any
 	counter *dbtrace.Counter
 	lastN   int64
 }
@@ -33,8 +37,10 @@ type StageTimer struct {
 // NewStageTimer returns a context carrying the timer and a DB round-trip counter.
 func NewStageTimer(ctx context.Context) (context.Context, *StageTimer) {
 	ctx, counter := dbtrace.WithCounter(ctx)
-	now := time.Now()
-	t := &StageTimer{start: now, last: now, counter: counter}
+	t := &StageTimer{last: time.Now(), counter: counter}
+	if slot, ok := ctx.Value(timerSlotKey{}).(*timerSlot); ok {
+		slot.timer = t
+	}
 	return context.WithValue(ctx, stageTimerKey{}, t), t
 }
 
@@ -55,22 +61,22 @@ func (t *StageTimer) Mark(name string) {
 	t.lastN = n
 }
 
-// LogIfSlow emits one warn entry with every stage when the total exceeds the threshold.
-func (t *StageTimer) LogIfSlow(logger *slog.Logger, route string, threadID int64, messages int) {
-	if t == nil || logger == nil {
+// Describe adds what sizes the request (an ID, a batch size) to its slow line,
+// as slog key-value pairs. Safe on a nil timer.
+func (t *StageTimer) Describe(attrs ...any) {
+	if t == nil {
 		return
 	}
-	total := time.Since(t.start)
-	if total < SlowStageThreshold {
-		return
+	t.details = append(t.details, attrs...)
+}
+
+// logAttrs returns the details, the round-trips and every stage. Safe on a nil timer.
+func (t *StageTimer) logAttrs() []any {
+	if t == nil {
+		return nil
 	}
-	attrs := []any{
-		"route", route,
-		"thread_id", threadID,
-		"messages", messages,
-		"db_round_trips", t.counter.Count(),
-		"total_ms", total.Milliseconds(),
-	}
+	attrs := append([]any{}, t.details...)
+	attrs = append(attrs, "db_round_trips", t.counter.Count())
 	slowest := stageRecord{}
 	for _, s := range t.stages {
 		attrs = append(attrs, "stage_"+s.name+"_ms", s.dur.Milliseconds(), "stage_"+s.name+"_queries", s.queries)
@@ -78,6 +84,5 @@ func (t *StageTimer) LogIfSlow(logger *slog.Logger, route string, threadID int64
 			slowest = s
 		}
 	}
-	attrs = append(attrs, "slowest_stage", slowest.name)
-	logger.Warn("slow route", attrs...)
+	return append(attrs, "slowest_stage", slowest.name)
 }
