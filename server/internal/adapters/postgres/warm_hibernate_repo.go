@@ -26,29 +26,40 @@ const listWarmHibernateCandidatesSQL = `
 		       u.login,
 		       ag.machine_id,
 		       (s.ended_at IS NOT NULL) AS session_ended,
-		       EXISTS (
-		           SELECT 1
-		           FROM actions la
-		           LEFT JOIN installations li ON li.id = la.target_installation_id
-		           WHERE la.type IN ('odea/host.session.spawn', 'spawn')
-		             AND la.state IN ('done', 'in_progress')
-		             AND (
-		                 (s.spawn_action_id IS NOT NULL AND la.id = s.spawn_action_id)
-		                 OR la.target_session_id = s.id
-		                 OR (
-		                     s.session_key IS NOT NULL
-		                     AND length(btrim(s.session_key)) > 0
-		                     AND (
-		                         la.result->>'session_key' = s.session_key
-		                         OR la.result->>'session_id' = s.session_key
-		                     )
-		                     AND (
-		                         li.machine_id = ag.machine_id
-		                         OR (la.parameters ? 'machine_id' AND (la.parameters->>'machine_id') ~ '^[0-9]+$' AND (la.parameters->>'machine_id')::bigint = ag.machine_id)
-		                     )
+		       CASE
+		           WHEN EXISTS (
+		               SELECT 1
+		               FROM actions la
+		               WHERE la.type IN ('odea/host.session.spawn', 'spawn')
+		                 AND la.state IN ('done', 'in_progress')
+		                 AND s.spawn_action_id IS NOT NULL
+		                 AND la.id = s.spawn_action_id
+		           ) THEN TRUE
+		           WHEN EXISTS (
+		               SELECT 1
+		               FROM actions la
+		               WHERE la.type IN ('odea/host.session.spawn', 'spawn')
+		                 AND la.state IN ('done', 'in_progress')
+		                 AND la.target_session_id = s.id
+		           ) THEN TRUE
+		           ELSE EXISTS (
+		               SELECT 1
+		               FROM actions la
+		               LEFT JOIN installations li ON li.id = la.target_installation_id
+		               WHERE la.type IN ('odea/host.session.spawn', 'spawn')
+		                 AND la.state IN ('done', 'in_progress')
+		                 AND s.session_key IS NOT NULL
+		                 AND length(btrim(s.session_key)) > 0
+		                 AND (
+		                     la.result->>'session_key' = s.session_key
+		                     OR la.result->>'session_id' = s.session_key
 		                 )
-		             )
-		       ) AS launched_by_agora,
+		                 AND (
+		                     li.machine_id = ag.machine_id
+		                     OR (la.parameters ? 'machine_id' AND (la.parameters->>'machine_id') ~ '^[0-9]+$' AND (la.parameters->>'machine_id')::bigint = ag.machine_id)
+		                 )
+		           )
+		       END AS launched_by_agora,
 		       EXISTS (
 		           SELECT 1 FROM handoffs h
 		           WHERE h.session_id = s.id AND h.state IN ('handoff_note', 'launch', 'hibernated')
@@ -88,6 +99,7 @@ const listWarmHibernateCandidatesSQL = `
 		           SELECT MAX(m.created_at)
 		           FROM messages m
 		           WHERE m.author_session = s.id
+		             AND m.deleted_at IS NULL
 		       ) AS last_message_at,
 		       (
 		           SELECT MAX(am.minute)
