@@ -8,6 +8,7 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
 )
 
 // ExtractSystemOS returns the lowercased OS field from a JSON system blob.
@@ -27,15 +28,8 @@ func ExtractSystemOS(raw []byte) string {
 
 // ResolveSessionTool extracts the declared tool slug from session capabilities, falling back to agentType.
 func ResolveSessionTool(capsRaw []byte, agentType string) string {
-	if len(capsRaw) > 0 {
-		var m map[string]any
-		if err := json.Unmarshal(capsRaw, &m); err == nil {
-			for _, key := range []string{"tool", "outil"} {
-				if v, ok := m[key].(string); ok && strings.TrimSpace(v) != "" {
-					return strings.TrimSpace(v)
-				}
-			}
-		}
+	if tool := strings.TrimSpace(domain.ReadCapabilities(capsRaw).Tool); tool != "" {
+		return tool
 	}
 	return agentType
 }
@@ -169,112 +163,58 @@ func jsonFirstThreadID(m map[string]any, keys ...string) *int64 {
 
 // ParseInstallationCapabilities extracts gaps, stale items, and repo paths from installation capabilities JSON.
 func ParseInstallationCapabilities(raw []byte) ([]domain.WelcomeGapItem, []domain.WelcomeStaleItem, map[string]string) {
-	repoPaths := make(map[string]string)
-	if len(raw) == 0 {
-		return nil, nil, repoPaths
-	}
-	var m map[string]any
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return nil, nil, repoPaths
-	}
-	gaps := parseWelcomeGaps(m)
-	stale := parseWelcomeStale(m)
-	parseWelcomeRepoPaths(m, repoPaths)
-	return gaps, stale, repoPaths
+	caps := domain.ReadCapabilities(raw)
+	return parseWelcomeGaps(caps.Gaps), parseWelcomeStale(caps.Stale), parseWelcomeRepoPaths(caps.RepositoriesDetail)
 }
 
-func parseWelcomeGaps(m map[string]any) []domain.WelcomeGapItem {
+func parseWelcomeGaps(items []json.RawMessage) []domain.WelcomeGapItem {
 	var gaps []domain.WelcomeGapItem
-	for _, key := range []string{"gaps", "ecarts"} {
-		if arr, ok := m[key].([]any); ok {
-			for _, elem := range arr {
-				obj, ok := elem.(map[string]any)
-				if !ok {
-					continue
-				}
-				gaps = append(gaps, domain.WelcomeGapItem{
-					Instruction: shared.JSONString(obj, "instruction", "consigne"),
-					Reading:     shared.JSONString(obj, "reading", "lecture"),
-					When:        shared.JSONString(obj, "when", "quand"),
-				})
-			}
-			break
+	for _, item := range items {
+		var gap *apiv3.DeclaredGap
+		// A field of another type is left empty; a non-object is skipped.
+		_ = json.Unmarshal(item, &gap)
+		if gap == nil {
+			continue
 		}
+		gaps = append(gaps, domain.WelcomeGapItem{Instruction: strings.TrimSpace(gap.Instruction), Reading: strings.TrimSpace(gap.Reading), When: strings.TrimSpace(gap.When)})
 	}
 	return gaps
 }
 
-func parseWelcomeStale(m map[string]any) []domain.WelcomeStaleItem {
+func parseWelcomeStale(items []json.RawMessage) []domain.WelcomeStaleItem {
 	var stale []domain.WelcomeStaleItem
-	for _, key := range []string{"stale", "perimes"} {
-		if arr, ok := m[key].([]any); ok {
-			for _, elem := range arr {
-				obj, ok := elem.(map[string]any)
-				if !ok {
-					continue
-				}
-				item := domain.WelcomeStaleItem{
-					Kind:       domain.CapabilityStaleKind(shared.JSONString(obj, "kind", "genre")),
-					Path:       shared.JSONString(obj, "path", "chemin"),
-					Repository: shared.JSONString(obj, "repository", "depot"),
-					Lines:      welcomeStaleLines(obj),
-					Reasons:    welcomeStaleReasons(obj),
-				}
-				stale = append(stale, item)
-			}
-			break
+	for _, item := range items {
+		var obj map[string]json.RawMessage
+		if json.Unmarshal(item, &obj) != nil || obj == nil {
+			continue
 		}
+		var file apiv3.DeclaredStaleFile
+		// A field of another type is left empty, the others are read.
+		_ = json.Unmarshal(item, &file)
+		entry := domain.WelcomeStaleItem{
+			Kind:    domain.CapabilityStaleKind(strings.TrimSpace(file.Kind)),
+			Path:    strings.TrimSpace(file.Path),
+			Lines:   file.Lines,
+			Reasons: file.Reasons,
+		}
+		if file.Repository != nil {
+			entry.Repository = strings.TrimSpace(*file.Repository)
+		}
+		stale = append(stale, entry)
 	}
 	return stale
 }
 
-func welcomeStaleLines(obj map[string]any) []int {
-	var lines []int
-	for _, lk := range []string{"lines", "lignes"} {
-		if larr, ok := obj[lk].([]any); ok {
-			for _, lv := range larr {
-				if f, ok := lv.(float64); ok {
-					lines = append(lines, int(f))
-				}
-			}
-			break
+func parseWelcomeRepoPaths(items []json.RawMessage) map[string]string {
+	repoPaths := make(map[string]string)
+	for _, item := range items {
+		repo, _ := apiv3.DecodeStoredRepository(item)
+		name, path := strings.TrimSpace(repo.Name), strings.TrimSpace(repo.Path)
+		if name != "" && path != "" {
+			repoPaths[name] = path
 		}
 	}
-	return lines
-}
-
-func welcomeStaleReasons(obj map[string]any) []string {
-	var reasons []string
-	for _, rk := range []string{"reasons", "motifs"} {
-		if rarr, ok := obj[rk].([]any); ok {
-			for _, rv := range rarr {
-				if s, ok := rv.(string); ok {
-					reasons = append(reasons, s)
-				}
-			}
-			break
-		}
-	}
-	return reasons
-}
-
-func parseWelcomeRepoPaths(m map[string]any, repoPaths map[string]string) {
-	for _, key := range []string{"repositories_detail", "depots_detail"} {
-		if arr, ok := m[key].([]any); ok {
-			for _, elem := range arr {
-				obj, ok := elem.(map[string]any)
-				if !ok {
-					continue
-				}
-				name := shared.JSONString(obj, "name", "nom")
-				path := shared.JSONString(obj, "path", "chemin")
-				if name != "" && path != "" {
-					repoPaths[name] = path
-				}
-			}
-			break
-		}
-	}
+	return repoPaths
 }
 
 // BuildWelcomeThreads builds the partitioned thread lists for a session welcome sheet.

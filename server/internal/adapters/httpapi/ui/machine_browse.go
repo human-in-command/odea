@@ -163,32 +163,14 @@ func RawOrDefault(v, fallback json.RawMessage) json.RawMessage {
 
 // ExtractDeclaredRoots reads declared browse roots from machine capabilities JSON.
 func ExtractDeclaredRoots(capsRaw []byte) []string {
-	if len(capsRaw) == 0 {
-		return []string{}
-	}
-	var caps map[string]json.RawMessage
-	if err := json.Unmarshal(capsRaw, &caps); err != nil {
-		return []string{}
-	}
-	for _, key := range []string{"roots", "racines"} {
-		raw, ok := caps[key]
-		if !ok {
-			continue
+	out := []string{}
+	for _, item := range domain.ReadCapabilities(capsRaw).Roots {
+		var s string
+		if err := json.Unmarshal(item, &s); err == nil && strings.TrimSpace(s) != "" {
+			out = append(out, strings.TrimSpace(s))
 		}
-		var arr []json.RawMessage
-		if err := json.Unmarshal(raw, &arr); err != nil || arr == nil {
-			continue
-		}
-		out := make([]string, 0, len(arr))
-		for _, item := range arr {
-			var s string
-			if err := json.Unmarshal(item, &s); err == nil && strings.TrimSpace(s) != "" {
-				out = append(out, strings.TrimSpace(s))
-			}
-		}
-		return out
 	}
-	return []string{}
+	return out
 }
 
 // requestBrowseAction records the browse action and wakes the machine's

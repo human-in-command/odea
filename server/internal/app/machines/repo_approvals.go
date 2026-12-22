@@ -11,6 +11,7 @@ import (
 
 	"odea/server/internal/domain"
 	machinesports "odea/server/internal/ports/machines"
+	"odea/shared/apiv3"
 )
 
 // RepoApprovalRefusalInput carries the details of a repository_not_approved spawn refusal.
@@ -163,9 +164,6 @@ func (s *Service) persistRefusedRepoInInstallationCaps(
 			continue
 		}
 		p, _ := m["path"].(string)
-		if p == "" {
-			p, _ = m["chemin"].(string)
-		}
 		if domain.CanonicalRepoPathKey(p) == key {
 			m["requested_at"] = nowStr
 			repos[i] = m
@@ -411,54 +409,22 @@ func mergeInstallationRepoCandidates(
 }
 
 func isInstallationAbsent(rawCaps []byte) bool {
-	if len(rawCaps) == 0 {
-		return false
-	}
-	var declMap map[string]any
-	if json.Unmarshal(rawCaps, &declMap) != nil {
-		return false
-	}
-	for _, key := range []string{"etat", "state"} {
-		if v, ok := declMap[key].(string); ok && strings.EqualFold(strings.TrimSpace(v), "absent") {
-			return true
-		}
-	}
-	return false
+	state := domain.ReadCapabilities(rawCaps).State
+	return strings.EqualFold(strings.TrimSpace(string(state)), "absent")
 }
 
 func extractRepoRequestedAtMap(rawCaps []byte) map[string]time.Time {
 	if len(rawCaps) == 0 {
 		return nil
 	}
-	var caps map[string]any
-	if json.Unmarshal(rawCaps, &caps) != nil {
-		return nil
-	}
 	out := make(map[string]time.Time)
-	for _, field := range []string{"repositories_detail", "repositories", "depots_detail", "depots"} {
-		if items, ok := caps[field].([]any); ok {
-			collectFieldRepoRequestedAt(items, out)
-		}
-	}
-	return out
-}
-
-func collectFieldRepoRequestedAt(items []any, out map[string]time.Time) {
-	for _, item := range items {
-		m, ok := item.(map[string]any)
-		if !ok {
+	for _, item := range domain.ReadCapabilities(rawCaps).RepositoryEntries() {
+		repo, _ := apiv3.DecodeStoredRepository(item)
+		key := domain.CanonicalRepoPathKey(repo.Path)
+		if key == "" || repo.RequestedAt == "" {
 			continue
 		}
-		p, _ := m["path"].(string)
-		if p == "" {
-			p, _ = m["chemin"].(string)
-		}
-		key := domain.CanonicalRepoPathKey(p)
-		rawTS, _ := m["requested_at"].(string)
-		if key == "" || rawTS == "" {
-			continue
-		}
-		ts, err := time.Parse(time.RFC3339Nano, rawTS)
+		ts, err := time.Parse(time.RFC3339Nano, repo.RequestedAt)
 		if err != nil {
 			continue
 		}
@@ -467,6 +433,7 @@ func collectFieldRepoRequestedAt(items []any, out map[string]time.Time) {
 			out[key] = ts
 		}
 	}
+	return out
 }
 
 func filterUnapprovedRepoCandidates(

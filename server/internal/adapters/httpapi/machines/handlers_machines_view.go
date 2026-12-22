@@ -138,7 +138,7 @@ func buildMachineInstallationsAndRepos(
 		}
 		instState := idx.chosenState(machineID, "tool", inst.Tool)
 		if declMap != nil {
-			if rawSt := httpx.StringFromRawMap(declMap, "etat", "state"); rawSt == "absent" {
+			if rawSt := httpx.StringFromRawMap(declMap, "state"); rawSt == "absent" {
 				instState = "absent"
 				res.absentTools[inst.Tool] = true
 			}
@@ -201,8 +201,8 @@ func collectInstallationDecl(
 	if declMap == nil {
 		return lvl, instCapsOut
 	}
-	pres := httpx.RawSubMap(declMap, "presentes", "present")
-	abs := httpx.RawSubMap(declMap, "absentes", "missing")
+	pres := httpx.RawSubMap(declMap, "present")
+	abs := httpx.RawSubMap(declMap, "missing")
 	missingKinds := httpx.RawSubMap(declMap, "missing_kinds")
 	missingCodes := httpx.RawSubMap(declMap, "missing_codes")
 	for cid, rawVal := range pres {
@@ -235,14 +235,14 @@ func collectInstallationRepos(tool string, declMap map[string]json.RawMessage, r
 		if json.Unmarshal(item, &dm) != nil || dm == nil {
 			continue
 		}
-		rawPath := httpx.StringFromRawMap(dm, "chemin", "path")
+		rawPath := httpx.StringFromRawMap(dm, "path")
 		key := domain.RepoPathKey(rawPath)
 		if key == "" {
 			continue
 		}
 		acc := reposByKey[key]
 		if acc == nil {
-			rName := httpx.StringFromRawMap(dm, "nom", "name")
+			rName := httpx.StringFromRawMap(dm, "name")
 			if rName == "" {
 				rName = httpx.RepoBaseName(key)
 			}
@@ -259,7 +259,7 @@ func collectInstallationRepos(tool string, declMap map[string]json.RawMessage, r
 }
 
 func firstInstallationRepoList(declMap map[string]json.RawMessage) []json.RawMessage {
-	for _, key := range []string{"depots_detail", "repositories_detail", "repositories", "depots"} {
+	for _, key := range []string{"repositories_detail", "repositories"} {
 		if list, ok := httpx.RawMessageList(declMap, key); ok {
 			return list
 		}
@@ -385,19 +385,13 @@ func buildMachineConnectorAndInventory(
 		return nil, nil, toConfirmCount
 	}
 
-	co := httpx.RawSubMap(machDecl, "connecteur", "connector")
+	co := httpx.RawSubMap(machDecl, "connector")
 	alive := !accessCut && httpx.ConnectorAlive(maxMeasuredAt, now)
-	contractRaw, hasContract := machDecl["contract"]
-	if !hasContract || string(contractRaw) == "null" {
-		contractRaw = machDecl["contrat"]
-	}
-	declaredAtRaw, hasDeclared := machDecl["declared_at"]
-	if !hasDeclared || string(declaredAtRaw) == "null" {
-		declaredAtRaw = machDecl["declare_le"]
-	}
+	contractRaw := machDecl["contract"]
+	declaredAtRaw := machDecl["declared_at"]
 	connectorObj := &machineConnectorJSON{
 		Version:     httpx.StringFromRawMap(co, "version"),
-		Fingerprint: httpx.StringFromRawMap(co, "fingerprint", "empreinte"),
+		Fingerprint: httpx.StringFromRawMap(co, "fingerprint"),
 		Contract:    contractRaw,
 		DeclaredAt:  httpx.DecodeJSONStringPtr(declaredAtRaw),
 		SeenAt:      httpx.NullableTimeStr(maxMeasuredAt),
@@ -405,7 +399,7 @@ func buildMachineConnectorAndInventory(
 	}
 
 	var inventoryObj *machineInventoryJSON
-	invRaw := httpx.RawSubMap(machDecl, "inventory", "inventaire")
+	invRaw := httpx.RawSubMap(machDecl, "inventory")
 	if invRaw != nil {
 		invTools, toolConfirm := buildInventoryToolsJSON(machineID, invRaw, instRes, idx)
 		invRoots, rootConfirm := buildInventoryRootsJSON(machineID, invRaw, idx)

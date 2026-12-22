@@ -21,32 +21,29 @@ type AccountQuotaWindow struct {
 	ResetsAt    *string `json:"resets_at"`
 }
 
-// AccountMissingCodes carries normalized error codes for missing account capabilities.
-type AccountMissingCodes struct {
-	Quota string `json:"odea/account.quota.read,omitempty"`
-}
+// AccountMissingCodes says by code why an account capability is missing.
+type AccountMissingCodes = apiv3.DeclaredMissingCodes
 
 // AccountItem is the typed payload for an account in PUT /api/v3/connector/tool-accounts.
 type AccountItem struct {
-	Provider      string                         `json:"provider"`
-	ProviderLabel string                         `json:"provider_label"`
-	Label         string                         `json:"label"`
-	Type          string                         `json:"type"`
-	Tools         []string                       `json:"tools"`
-	Identifier    *string                        `json:"identifier"`
-	State         string                         `json:"state"`
-	Contract      int                            `json:"contract"`
-	Present       *OrderedMap[PresentCapability] `json:"present"`
-	Missing       *OrderedMap[string]            `json:"missing"`
-	BillingTier   string                         `json:"billing_tier,omitempty"`
-	Deferred      bool                           `json:"deferred,omitempty"`
-	Request       bool                           `json:"request,omitempty"`
-	Quotas        []AccountQuotaWindow           `json:"quotas"`
-	Plan          *string                        `json:"plan"`
-	Error         *string                        `json:"error"`
-	ErrorCode     *string                        `json:"error_code"`
-	MissingCodes  *AccountMissingCodes           `json:"missing_codes,omitempty"`
-	Reliability   string                         `json:"reliability,omitempty"`
+	Provider      string   `json:"provider"`
+	ProviderLabel string   `json:"provider_label"`
+	Label         string   `json:"label"`
+	Type          string   `json:"type"`
+	Tools         []string `json:"tools"`
+	Identifier    *string  `json:"identifier"`
+	State         string   `json:"state"`
+	Contract      int      `json:"contract"`
+	OrderedCapabilities
+	BillingTier  string               `json:"billing_tier,omitempty"`
+	Deferred     bool                 `json:"deferred,omitempty"`
+	Request      bool                 `json:"request,omitempty"`
+	Quotas       []AccountQuotaWindow `json:"quotas"`
+	Plan         *string              `json:"plan"`
+	Error        *string              `json:"error"`
+	ErrorCode    *string              `json:"error_code"`
+	MissingCodes *AccountMissingCodes `json:"missing_codes,omitempty"`
+	Reliability  string               `json:"reliability,omitempty"`
 }
 
 type putToolAccountsBody struct {
@@ -142,10 +139,10 @@ func (c *Connector) itemsAndKeys(read, probe bool) (out []AccountItem, keys []st
 			Identifier:    textOrNonePtr(x.f.Identifier(x.c)),
 			State:         currentState,
 			Contract:      contract.CONTRACT,
-			Present:       p,
-			Missing:       a,
-			BillingTier:   resolveBillingTier(x.c, ""),
-			Quotas:        []AccountQuotaWindow{},
+
+			OrderedCapabilities: OrderedCapabilities{Present: p, Missing: a},
+			BillingTier:         resolveBillingTier(x.c, ""),
+			Quotas:              []AccountQuotaWindow{},
 		}
 		populateAccountItemQuotas(c, x, key, states, read, probe, &item, &requests)
 		out = append(out, item)

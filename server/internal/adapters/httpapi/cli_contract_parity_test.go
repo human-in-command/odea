@@ -69,9 +69,9 @@ func TestCLIContractCapabilitiesMetricsAgeAndMachinesModels(t *testing.T) {
 	}
 
 	declAny := map[string]any{
-		"modeles": []any{
-			map[string]any{"id": "claude-sonnet-4-6", "defaut": true, "fenetre": 200000},
-			map[string]any{"id": "claude-opus-4-6", "defaut": false, "fenetre": 1000000},
+		"models": []any{
+			map[string]any{"id": "claude-sonnet-4-6", "default": true, "window": 200000},
+			map[string]any{"id": "claude-opus-4-6", "default": false, "window": 1000000},
 		},
 	}
 	declBytes, err := json.Marshal(declAny)

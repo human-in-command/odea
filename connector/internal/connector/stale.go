@@ -18,16 +18,11 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/stale"
+	"odea/shared/apiv3"
 )
 
-// StaleDeclarationEntry is the exact wire shape accepted by PUT /api/v3/connector/installations.
-type StaleDeclarationEntry struct {
-	Kind       string   `json:"kind"`
-	Path       string   `json:"path"`
-	Repository *string  `json:"repository"`
-	Lines      []int    `json:"lines"`
-	Reasons    []string `json:"reasons"`
-}
+// StaleDeclarationEntry is an outdated file in an installation declaration.
+type StaleDeclarationEntry = apiv3.DeclaredStaleFile
 
 // StaleServiceEntry is a stale file reported by the service `tools` signal for `odea state`.
 type StaleServiceEntry struct {

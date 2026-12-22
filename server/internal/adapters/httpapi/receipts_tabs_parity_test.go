@@ -184,14 +184,14 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		VALUES ('workstation', 'machine', $1, $2::jsonb, now())
 		RETURNING id
 	`, adminUserID, `{
-		"contrat": 1,
-		"declare_le": "2026-12-02T12:00:00Z",
-		"connecteur": {"version": "0.10.0", "empreinte": "abc123"},
-		"presentes": {"odea/host.fs.browse": {"via": "connector"}},
-		"inventaire": {
-			"outils": [{"outil": "claude-code", "etat": "detecte", "installe": true, "version": "2.1.0"}],
-			"racines": [{"chemin": "/srv/work", "etat": "detecte"}],
-			"comptes": [{"fournisseur": "anthropic", "libelle": "Max", "etat": "detecte", "identifiant_stable": true}]
+		"contract": 1,
+		"declared_at": "2026-12-02T12:00:00Z",
+		"connector": {"version": "0.10.0", "fingerprint": "abc123"},
+		"present": {"odea/host.fs.browse": {"via": "connector"}},
+		"inventory": {
+			"tools": [{"tool": "claude-code", "state": "detecte", "installed": true, "version": "2.1.0"}],
+			"roots": [{"path": "/srv/work", "state": "detecte"}],
+			"accounts": [{"provider": "anthropic", "label": "Max", "state": "detecte", "stable_identifier": true}]
 		}
 	}`).Scan(&machID); err != nil {
 		t.Fatalf("insert machine: %v", err)
@@ -401,10 +401,10 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		RETURNING id
 	`, adminUserID, `{
 		"plan": "Max",
-		"provider_libelle": "Anthropic",
-		"principale": "workstation",
-		"presentes": {"odea/account.quota.read": {"via": "oauth", "fiabilite": "observe"}},
-		"postes": {"workstation": {"cle": "anthropic:org1:acc1", "etat": "confirme", "outils": ["claude-code"]}}
+		"provider_label": "Anthropic",
+		"main": "workstation",
+		"present": {"odea/account.quota.read": {"via": "oauth", "reliability": "observe"}},
+		"machines": {"workstation": {"key": "anthropic:org1:acc1", "state": "confirme", "tools": ["claude-code"]}}
 	}`).Scan(&taID); err != nil {
 		t.Fatalf("insert tool_account: %v", err)
 	}
@@ -418,8 +418,8 @@ func TestReceiptsAndTabsParityIntegration(t *testing.T) {
 		INSERT INTO installations (machine_id, tool, version, tool_account_id, capabilities, measured_at)
 		VALUES ($1, 'claude-code', '2.1.0', $2, $3::jsonb, now())
 	`, machID, taID, `{
-		"presentes": {"odea/host.session.spawn": {"via": "cli"}, "odea/session.terminate": {"via": "cli"}},
-		"depots_detail": [{"chemin": "/srv/work/demo-repo", "nom": "demo-repo", "source": "root"}]
+		"present": {"odea/host.session.spawn": {"via": "cli"}, "odea/session.terminate": {"via": "cli"}},
+		"repositories_detail": [{"path": "/srv/work/demo-repo", "name": "demo-repo", "source": "root"}]
 	}`); err != nil {
 		t.Fatalf("insert installation: %v", err)
 	}

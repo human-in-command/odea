@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -45,17 +44,8 @@ func FillingKnown(acc ToolAccount, windows []QuotaWindow, now time.Time) bool {
 }
 
 func declaresQuotaReading(capabilities []byte) bool {
-	const reading = "odea/account.quota.read"
-	var doc struct {
-		Present   map[string]json.RawMessage `json:"present"`
-		Presentes map[string]json.RawMessage `json:"presentes"`
-	}
-	if len(capabilities) == 0 || json.Unmarshal(capabilities, &doc) != nil {
-		return false
-	}
-	_, present := doc.Present[reading]
-	_, presentes := doc.Presentes[reading]
-	return present || presentes
+	_, present := ReadCapabilities(capabilities).Present[quotaReadCapKey]
+	return present
 }
 
 // UnknownFillings marks the providers whose filling is unknown. The only subscription of
