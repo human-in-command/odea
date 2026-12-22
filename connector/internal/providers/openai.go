@@ -181,7 +181,7 @@ func (o *OpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	if o.conf != nil && !o.conf.Disabled && len(o.conf.Tools) > 0 {
 		tools = append([]string(nil), o.conf.Tools...)
 	}
-	conf := contract.AccountConf{Cle: ident}
+	conf := contract.AccountConf{IdentityKey: ident}
 	if plan != "" {
 		conf.Plan = plan
 	}
@@ -203,7 +203,7 @@ func (o *OpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 // Identifier returns the stable, secret-free identifier (`openai:account:…`
 // or `openai:user:<digest>`).
 func (*OpenAI) Identifier(c contract.LocalAccount) string {
-	s := c.Conf.Cle
+	s := c.Conf.IdentityKey
 	return s
 }
 

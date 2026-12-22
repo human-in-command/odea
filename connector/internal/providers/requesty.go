@@ -340,7 +340,7 @@ func (r *Requesty) MachineAccounts() ([]contract.LocalAccount, error) {
 	}
 
 	key := r.accountKey(token)
-	accConf := contract.AccountConf{Key: key}
+	accConf := contract.AccountConf{IdentityKey: key}
 	if u := r.quotaURL(); u != "" {
 		accConf.QuotaURL = u
 	}
@@ -373,7 +373,7 @@ func (r *Requesty) accountKey(token string) string {
 // Identifier returns the stable account key (`requesty:key:<digest>` or
 // `requesty:free`), never a raw token.
 func (*Requesty) Identifier(c contract.LocalAccount) string {
-	s := c.Conf.Key
+	s := c.Conf.IdentityKey
 	return s
 }
 

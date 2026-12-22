@@ -113,7 +113,7 @@ func TestOpenAIReadQuotas(t *testing.T) {
 		Label:    "OpenAI (ChatGPT Plus)",
 		Type:     "subscription",
 		Tools:    []string{"codex"},
-		Conf:     contract.AccountConf{Cle: "openai:account:acct1", Plan: "plus"},
+		Conf:     contract.AccountConf{IdentityKey: "openai:account:acct1", Plan: "plus"},
 	}
 
 	// No session quota source wired.

@@ -312,7 +312,7 @@ func (k *Kilo) MachineAccounts() ([]contract.LocalAccount, error) {
 	}
 
 	key := k.accountKey(token)
-	accConf := contract.AccountConf{Key: key}
+	accConf := contract.AccountConf{IdentityKey: key}
 	if u := k.quotaURL(); u != "" {
 		accConf.QuotaURL = u
 	}
@@ -345,7 +345,7 @@ func (k *Kilo) accountKey(token string) string {
 // Identifier returns the stable account key (`kilo:key:<digest>` or
 // `kilo:free`), never a raw token.
 func (*Kilo) Identifier(c contract.LocalAccount) string {
-	s := c.Conf.Key
+	s := c.Conf.IdentityKey
 	return s
 }
 

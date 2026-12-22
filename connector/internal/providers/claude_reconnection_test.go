@@ -21,7 +21,7 @@ func TestAnthropicReadableReconnection(t *testing.T) {
 	if err := os.WriteFile(statut, []byte(`{"status":"auth_required","since":1000}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	c := contract.LocalAccount{Provider: "anthropic", Conf: contract.AccountConf{Identifiants: ident}}
+	c := contract.LocalAccount{Provider: "anthropic", Conf: contract.AccountConf{CredentialsPath: ident}}
 	a := &Anthropic{}
 
 	// Credentials written after `since`: stale status, no alert.

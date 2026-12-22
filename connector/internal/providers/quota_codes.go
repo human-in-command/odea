@@ -39,7 +39,7 @@ func (a *Anthropic) ReadQuotasCondition(c contract.LocalAccount) string {
 	if r := claudeReconnection(c); r != "" {
 		return r
 	}
-	if !machine.IsRegularFile(machine.Expand(valueOr(c.Conf.Identifiants, claude.Credentials))) {
+	if !machine.IsRegularFile(machine.Expand(valueOr(c.Conf.CredentialsPath, claude.Credentials))) {
 		return "Claude credentials not found (~/.claude/.credentials.json)"
 	}
 	return ""
@@ -57,7 +57,7 @@ func (a *Anthropic) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.Quota
 }
 
 func (z *Zai) ReadQuotasCondition(c contract.LocalAccount) string {
-	path := valueOr(c.Conf.IdentifiantsZcode, z.zcodeCredentials)
+	path := valueOr(c.Conf.ZcodeCredentialsPath, z.zcodeCredentials)
 	if _, err := os.Stat(machine.Expand(path)); path == "" || err != nil {
 		return "ZCode vault not found (" + path + ")"
 	}

@@ -169,7 +169,7 @@ func (m *Mistral) MachineAccounts() ([]contract.LocalAccount, error) {
 		Label:    label,
 		Type:     "subscription",
 		Tools:    []string{"vibe"},
-		Conf:     contract.AccountConf{Cle: "mistral:key:" + hex.EncodeToString(sum[:8])},
+		Conf:     contract.AccountConf{IdentityKey: "mistral:key:" + hex.EncodeToString(sum[:8])},
 	}}, nil
 }
 
@@ -197,7 +197,7 @@ func (m *Mistral) unreadableKeyAccount() []contract.LocalAccount {
 
 // Identifier: `mistral:key:<digest>` — never the key nor its prefix.
 func (*Mistral) Identifier(c contract.LocalAccount) string {
-	s := c.Conf.Cle
+	s := c.Conf.IdentityKey
 	return s
 }
 

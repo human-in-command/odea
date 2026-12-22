@@ -155,27 +155,25 @@ type LocalAccountStatus struct {
 
 // AccountConf: what a provider keeps about one of its accounts, the closed
 // list of its fields. Each one holds a path, a variable name, a URL or a
-// fingerprint of a key, never the secret value; a field the provider does not
-// set is the empty string. It does not leave the machine.
+// fingerprint that identifies the account, never a secret value; a field the
+// provider does not set is the empty string. It does not leave the machine.
 type AccountConf struct {
-	// Cle: the account's identity key (a fingerprint, never the key itself).
-	Cle string
-	// Key: the account's API key, as the provider names it on this machine.
-	Key string
-	// Identifiants: path of the credentials file of the account.
-	Identifiants string
-	// IdentifiantsZcode: path of the vault of the Z Code account.
-	IdentifiantsZcode string
-	// Config: path of the tool configuration that holds the account.
-	Config string
-	// URL: usage endpoint of the account, when it differs from the default.
-	URL string
+	// IdentityKey: the fingerprint that identifies the account on this machine.
+	IdentityKey string
+	// CredentialsPath: path of the credentials file of the account.
+	CredentialsPath string
+	// ZcodeCredentialsPath: path of the vault of the Z Code account.
+	ZcodeCredentialsPath string
+	// ConfigPath: path of the tool configuration that holds the account.
+	ConfigPath string
+	// UsageURL: usage endpoint of the account, when it differs from the default.
+	UsageURL string
 	// QuotaURL: optional quota endpoint of the account.
 	QuotaURL string
 	// Plan: the plan the account reports (for example "free").
 	Plan string
-	// Abonnement: the subscription the account reports.
-	Abonnement string
+	// Subscription: the subscription the account reports.
+	Subscription string
 }
 
 // LocalAccount: an account of a provider. `Conf` only carries paths or

@@ -299,7 +299,7 @@ func (o *OpenCodeZen) MachineAccounts() ([]contract.LocalAccount, error) {
 	}
 
 	key := o.accountKey(token)
-	accConf := contract.AccountConf{Key: key}
+	accConf := contract.AccountConf{IdentityKey: key}
 	if u := o.quotaURL(); u != "" {
 		accConf.QuotaURL = u
 	}
@@ -332,7 +332,7 @@ func (o *OpenCodeZen) accountKey(token string) string {
 // Identifier returns the stable account key (`opencode:zen:<digest>` or
 // `opencode:zen:free`), never a raw token.
 func (*OpenCodeZen) Identifier(c contract.LocalAccount) string {
-	s := c.Conf.Key
+	s := c.Conf.IdentityKey
 	return s
 }
 

@@ -95,7 +95,7 @@ func TestZaiOAuthIdentifier(t *testing.T) {
 		"account-provider:account:zai-individual-coding-plan:identity": zcodevault.EncryptVault("a", "secret-de-test"),
 		"account-provider:account:zai-team-coding-plan:identity":       zcodevault.EncryptVault("b", "secret-de-test")})
 	os.WriteFile(vault, b, 0o600)
-	if id := z.Identifier(contract.LocalAccount{Conf: contract.AccountConf{IdentifiantsZcode: vault}}); id != "" {
+	if id := z.Identifier(contract.LocalAccount{Conf: contract.AccountConf{ZcodeCredentialsPath: vault}}); id != "" {
 		t.Fatalf("deux identités : identifiant attendu vide, %q", id)
 	}
 }

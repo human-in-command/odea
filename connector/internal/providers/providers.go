@@ -402,9 +402,9 @@ func (a *Anthropic) MachineAccounts() ([]contract.LocalAccount, error) {
 			usageURL = a.conf.URL
 		}
 	}
-	accConf := contract.AccountConf{Identifiants: creds, Config: cfg}
+	accConf := contract.AccountConf{CredentialsPath: creds, ConfigPath: cfg}
 	if usageURL != "" {
-		accConf.URL = usageURL
+		accConf.UsageURL = usageURL
 	}
 	acc := contract.LocalAccount{
 		Provider: "anthropic", Label: contract.Truncate(label, 100), Type: "subscription",
@@ -429,7 +429,7 @@ type claudeConfigDoc struct {
 // Identifier: `anthropic:<organizationUuid>:<accountUuid>`; "" if missing.
 func (a *Anthropic) Identifier(c contract.LocalAccount) string {
 	var doc claudeConfigDoc
-	if !readJSONInto(valueOr(c.Conf.Config, claude.ConfigJSON), &doc) || doc.OAuthAccount == nil {
+	if !readJSONInto(valueOr(c.Conf.ConfigPath, claude.ConfigJSON), &doc) || doc.OAuthAccount == nil {
 		return ""
 	}
 	org := string(doc.OAuthAccount.OrganizationUUID)
@@ -467,7 +467,7 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 		return nil, &contract.Failure{Reason: r, Code: apiv3.QuotaReadAuthFailed}
 	}
 	var credsDoc claudeCredentialsDoc
-	if !readJSONInto(valueOr(c.Conf.Identifiants, claude.Credentials), &credsDoc) {
+	if !readJSONInto(valueOr(c.Conf.CredentialsPath, claude.Credentials), &credsDoc) {
 		return nil, &contract.Failure{Reason: "Claude credentials missing or unreadable", Code: apiv3.QuotaReadAuthFailed}
 	}
 	if credsDoc.ClaudeAIOAuth == nil || credsDoc.ClaudeAIOAuth.AccessToken == "" {
@@ -484,7 +484,7 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 	if fetch == nil {
 		fetch = getJSON
 	}
-	body, err := fetch(valueOr(c.Conf.URL, AnthropicUsage), map[string]string{
+	body, err := fetch(valueOr(c.Conf.UsageURL, AnthropicUsage), map[string]string{
 		"Authorization": "Bearer " + token, "anthropic-beta": "oauth-2025-04-20", "User-Agent": Agent})
 	token = ""
 	if err != nil {
@@ -506,6 +506,6 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 // state file is looked for next to the credentials (the same folder: a trial
 // with dummy credentials does not read the machine's one).
 func claudeReconnection(c contract.LocalAccount) string {
-	ident := machine.Expand(valueOr(c.Conf.Identifiants, claude.Credentials))
+	ident := machine.Expand(valueOr(c.Conf.CredentialsPath, claude.Credentials))
 	return claude.LoginToRedo(ident, filepath.Join(filepath.Dir(ident), "daemon-auth-status.json"))
 }

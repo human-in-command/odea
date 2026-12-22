@@ -58,7 +58,7 @@ func cursorAuthPath() string {
 }
 
 func accountAuthPath(c contract.LocalAccount) string {
-	if p := c.Conf.Identifiants; p != "" {
+	if p := c.Conf.CredentialsPath; p != "" {
 		return p
 	}
 	return cursorAuthPath()
@@ -242,7 +242,7 @@ func (f *Cursor) fetchRealUsage(c contract.LocalAccount) (*contract.Quotas, erro
 	if err != nil {
 		return nil, err
 	}
-	subscription := c.Conf.Abonnement
+	subscription := c.Conf.Subscription
 	return cursorQuotas(body, subscription)
 }
 

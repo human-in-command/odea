@@ -33,7 +33,7 @@ func TestAnthropicStoredLoginModes(t *testing.T) {
 		Provider: "anthropic",
 		Label:    "Claude",
 		Type:     "subscription",
-		Conf:     contract.AccountConf{Identifiants: ident, Config: cfg},
+		Conf:     contract.AccountConf{CredentialsPath: ident, ConfigPath: cfg},
 	}
 
 	// Mode ON (default): calls usage endpoint with stored login.
