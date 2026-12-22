@@ -126,3 +126,29 @@ export function correctionOffers(threshold, hasProject) {
   if (!hasProject && normalizeThreshold(threshold) !== 'never') out.push('stop');
   return out;
 }
+
+/**
+ * The automatic answer among a card's latest excerpts. The human's own correction, or a reply, may
+ * be the latest message, so the answer is searched in all of them, not only the first.
+ * @param {any[] | null | undefined} excerpts
+ * @returns {any | null}
+ */
+export function automaticExcerpt(excerpts) {
+  return (excerpts || []).find((e) => !!e && !!e.automatic && !!e.request_id) || null;
+}
+
+/**
+ * What the correction box shows, from its state: closed (the button), reading the facts, failed
+ * (a button to read them again), not sent (no correction possible), the form, or done (the
+ * offers). The state lives outside the nodes, so a redraw keeps the stage.
+ * @param {{ open: boolean, reading: boolean, facts: { status: string } | null, done: boolean }} s
+ * @returns {'closed' | 'reading' | 'failed' | 'not_sent' | 'form' | 'done'}
+ */
+export function correctionStage(s) {
+  if (!s.open) return 'closed';
+  if (s.done) return 'done';
+  if (s.reading) return 'reading';
+  if (!s.facts) return 'failed';
+  if (s.facts.status !== 'sent') return 'not_sent';
+  return 'form';
+}

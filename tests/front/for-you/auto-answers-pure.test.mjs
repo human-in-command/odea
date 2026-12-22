@@ -93,3 +93,32 @@ test('after a correction: raise when a stricter step exists; stop only for a car
   assert.deepEqual(P.correctionOffers('never', false), []);
   assert.deepEqual(P.correctionOffers('never', true), []);
 });
+
+test('the automatic answer is searched among the latest excerpts, not only the first', () => {
+  const ex = [
+    { content: 'correction', automatic: undefined },
+    { request_id: 7, automatic: true, excerpt: 'réponse' },
+    { request_id: 3, automatic: false },
+  ];
+  assert.equal(P.automaticExcerpt(ex).request_id, 7);
+  assert.equal(P.automaticExcerpt([{ automatic: true }]), null, 'no card, no box');
+  assert.equal(P.automaticExcerpt([]), null);
+  assert.equal(P.automaticExcerpt(undefined), null);
+});
+
+test('the box stage: closed, reading, failed (retry), not sent, the form, then done', () => {
+  const base = { open: false, reading: false, facts: null, done: false };
+  assert.equal(P.correctionStage(base), 'closed');
+  assert.equal(P.correctionStage({ ...base, open: true, reading: true }), 'reading');
+  assert.equal(P.correctionStage({ ...base, open: true }), 'failed');
+  assert.equal(P.correctionStage({ ...base, open: true, facts: { status: 'corrected' } }), 'not_sent');
+  assert.equal(P.correctionStage({ ...base, open: true, facts: { status: 'sent' } }), 'form');
+  assert.equal(P.correctionStage({ ...base, open: true, facts: { status: 'sent' }, done: true }), 'done');
+});
+
+test('after a correction the stage stays done on a later read of the card', () => {
+  // A redraw rebuilds the nodes from the same state: the stage does not go back to the form.
+  const s = { open: true, reading: false, facts: { status: 'sent' }, done: true };
+  assert.equal(P.correctionStage(s), 'done');
+  assert.equal(P.correctionStage({ ...s }), 'done');
+});

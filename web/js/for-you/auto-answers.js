@@ -14,7 +14,7 @@ import { tp } from '../i18n/i18n-pure.js';
 import { ptState } from './for-you-shared.js';
 import {
   THRESHOLDS, automaticModeNotice, correctionCheck, correctionOffers, departureText, figuresRows,
-  normalizeThreshold, raiseTarget, thresholdLabel,
+  correctionStage, normalizeThreshold, raiseTarget, thresholdLabel,
 } from './auto-answers-pure.js';
 
 /**
@@ -273,22 +273,38 @@ export function correctionBox(ex) {
     onkeydown: (/** @type {Event} */ ev) => ev.stopPropagation() });
   const render = () => {
     const s = boxState(rid);
+    const stage = correctionStage(s);
     clear(box);
     box.appendChild(h('span', { class: 'aa-mark', text: tp('aa.mark') }));
-    if (!s.open) {
+    if (stage === 'closed') {
       box.appendChild(h('button', { class: 'aa-correct', type: 'button', text: tp('aa.correct'),
         onclick: () => void openBox(rid) }));
       return;
     }
-    if (s.reading) box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.loading') }));
-    if (s.facts) {
+    if (stage === 'reading') box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.loading') }));
+    if (stage === 'failed') {
+      box.appendChild(h('button', { class: 'aa-correct', type: 'button', text: tp('aa.retry'),
+        onclick: () => void openBox(rid) }));
+    }
+    if (stage === 'not_sent') box.appendChild(h('p', { class: 'aa-note', text: tp('aa.correct_not_sent') }));
+    if ((stage === 'form' || stage === 'done') && s.facts) {
       const f = s.facts;
       if (f.nobody_will_read) box.appendChild(h('p', { class: 'aa-note', text: tp('aa.nobody') }));
       box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.facts_msgs', { n: f.agent_messages }) }));
       box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.facts_decisions', { n: (f.decisions || []).length }) }));
       box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.facts_launches', { n: f.launched_sessions }) }));
     }
-    if (s.done) {
+    if (stage === 'form') {
+      const ta = h('textarea', { class: 'aa-input', rows: '3', placeholder: tp('aa.correct_placeholder'),
+        'aria-label': tp('aa.correct_placeholder'), disabled: s.sending });
+      ta.value = s.draft;
+      ta.addEventListener('input', () => { s.draft = ta.value; });
+      box.appendChild(ta);
+      box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.correct_hint') }));
+      box.appendChild(h('button', { class: 'aa-correct', type: 'button', disabled: s.sending,
+        text: tp('aa.correct_send'), onclick: () => void sendCorrection(rid) }));
+    }
+    if (stage === 'done') {
       box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.corrected') }));
       const thr = normalizeThreshold(aa.settings && aa.settings.setting ? aa.settings.setting.threshold : null);
       const offers = s.facts ? correctionOffers(thr, !!s.facts.has_project) : [];
@@ -296,19 +312,6 @@ export function correctionBox(ex) {
         class: 'aa-offer', type: 'button', title: tp(k === 'raise' ? 'aa.raise_tip' : 'aa.stop_tip'),
         text: tp(k === 'raise' ? 'aa.raise' : 'aa.stop'), onclick: () => offer(k, thr),
       }))));
-    } else if (s.facts && !s.reading) {
-      if (s.facts.status !== 'sent') {
-        box.appendChild(h('p', { class: 'aa-note', text: tp('aa.correct_not_sent') }));
-      } else {
-        const ta = h('textarea', { class: 'aa-input', rows: '3', placeholder: tp('aa.correct_placeholder'),
-          'aria-label': tp('aa.correct_placeholder'), disabled: s.sending });
-        ta.value = s.draft;
-        ta.addEventListener('input', () => { s.draft = ta.value; });
-        box.appendChild(ta);
-        box.appendChild(h('p', { class: 'aa-fact', text: tp('aa.correct_hint') }));
-        box.appendChild(h('button', { class: 'aa-correct', type: 'button', disabled: s.sending,
-          text: tp('aa.correct_send'), onclick: () => void sendCorrection(rid) }));
-      }
     }
     if (s.err) {
       if (typeof s.err === 'string') box.appendChild(h('p', { class: 'aa-note', text: tp(`aa.err_${s.err}`) }));

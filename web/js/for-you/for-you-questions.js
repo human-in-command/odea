@@ -8,6 +8,7 @@
  */
 
 import { correctionBox } from './auto-answers.js';
+import { automaticExcerpt } from './auto-answers-pure.js';
 import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName,
   now } from '../core/core.js';
 import { lengthWarning, forPicker, presetsBus, loadPresets } from '../composer/composer.js';
@@ -423,8 +424,9 @@ function ptThread(f, narrow) {
   const panelG = management.panel;
   function openManagement() { closePmenu(); management.open(); }
   const latest = (f.excerpts || [])[0];
-  // The latest message, when it is an automatic answer that left: its mark and correction.
-  const autoEx = latest && latest.automatic && latest.request_id ? latest : null;
+  // The automatic answer that left, among the latest messages: the human's own correction or a
+  // reply may come after it, so the mark and the correction are not tied to the first one.
+  const autoEx = automaticExcerpt(f.excerpts);
   // The whole card opens the thread. A text selection does not navigate, copy-paste stays
   // possible: it is measured at click, and at mousedown before it, since a click completing
   // it collapses it before the click event.
