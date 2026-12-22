@@ -8,8 +8,10 @@
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate} Apiv3UsagePaidQuotaEstimate */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3QuotaEstimateState} Apiv3QuotaEstimateState */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaWindow} Apiv3UsagePaidQuotaWindow */
 
 import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
+import { formatInteger, formatPercent, formatShortDayDateTime, formatTokensShort } from '../core/formats-pure.js';
 
 /** @param {string|null|undefined} [lang] @returns {'fr'|'en'} */
 function langOf(lang) {
@@ -143,6 +145,73 @@ export function classifyQuotaCardState(est, acct = undefined, lang = undefined) 
     idle,
     outsideQuota: false,
   };
+}
+
+/**
+ * Builds the quota detail drawer view model from a paid estimate, completed by its
+ * paid window when provided (saturation horizon, remaining reserve).
+ * Returns null when no estimate exists: no drawer, no guessed number (strict ground truth).
+ * Line keys form a closed list: state, share, gauge_delta, measures, unpriced, unsplit,
+ * horizon, reserve.
+ * @param {Apiv3UsagePaidQuotaEstimate|null|undefined} est
+ * @param {Apiv3UsagePaidQuotaWindow|null|undefined} [win]
+ * @param {string|null|undefined} [lang]
+ * @returns {{ lines: { key: string, label: string, value: string }[] } | null}
+ */
+export function buildQuotaDetailModel(est, win = undefined, lang = undefined) {
+  const l = langOf(lang);
+  if (!est) return null;
+  /** @type {{ key: string, label: string, value: string }[]} */
+  const lines = [];
+  lines.push({
+    key: 'state',
+    label: msg('usage.quota_detail_state', {}, l),
+    value: msg(`usage.quota_state_${est.status}`, {}, l),
+  });
+  const shareText = formatQuotaShareText(est, l);
+  if (shareText) {
+    lines.push({ key: 'share', label: msg('usage.quota_detail_share', {}, l), value: shareText });
+  }
+  const deltaText = formatGaugeDelta(est.gauge_delta_pct, l);
+  if (deltaText) {
+    lines.push({ key: 'gauge_delta', label: msg('usage.quota_detail_delta', {}, l), value: deltaText });
+  }
+  lines.push({
+    key: 'measures',
+    label: msg('usage.quota_detail_measures', {}, l),
+    value: msg('usage.quota_detail_measures_v', {
+      readings: formatInteger(est.gauge_readings, l),
+      sessions: formatInteger(est.session_measures, l),
+    }, l),
+  });
+  if (est.unpriced_share != null && Number.isFinite(est.unpriced_share)) {
+    lines.push({ key: 'unpriced', label: msg('usage.quota_detail_unpriced', {}, l), value: formatPercent(est.unpriced_share, 1, l) });
+  }
+  if (est.unsplit_share != null && Number.isFinite(est.unsplit_share)) {
+    lines.push({ key: 'unsplit', label: msg('usage.quota_detail_unsplit', {}, l), value: formatPercent(est.unsplit_share, 1, l) });
+  }
+  if (win) {
+    const earliest = win.full_earliest ? Date.parse(win.full_earliest) : NaN;
+    const latest = win.full_latest ? Date.parse(win.full_latest) : NaN;
+    if (Number.isFinite(earliest)) {
+      const from = formatShortDayDateTime(new Date(earliest), l);
+      const value = Number.isFinite(latest) && latest !== earliest
+        ? msg('usage.quota_detail_horizon_range', { from, to: formatShortDayDateTime(new Date(latest), l) }, l)
+        : from;
+      lines.push({ key: 'horizon', label: msg('usage.quota_detail_horizon', {}, l), value });
+    }
+    if (win.reserve) {
+      const parts = [];
+      if (win.reserve.tokens != null && Number.isFinite(win.reserve.tokens)) parts.push(formatTokensShort(win.reserve.tokens, l));
+      if (win.reserve.calls_measure === 'measured' && win.reserve.calls != null) {
+        parts.push(msg('usage_top.calls_n', { n: formatInteger(win.reserve.calls, l) }, l));
+      }
+      if (parts.length > 0) {
+        lines.push({ key: 'reserve', label: msg('usage.quota_detail_reserve', {}, l), value: parts.join(' · ') });
+      }
+    }
+  }
+  return { lines };
 }
 
 /**

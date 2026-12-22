@@ -309,6 +309,7 @@ function buildPaidQuotaRow(w, nowMs, lang, quotaEstimates = []) {
   }
 
   return {
+    toolAccountId: w.tool_account_id,
     accountLabel: w.account_label,
     scopeWindow: [w.scope, w.window].filter(Boolean).join(' · '),
     isPressure,
@@ -350,6 +351,7 @@ function buildActivityRow(a, tier, nowMs, lang) {
   const lastAct = formatInstant(a.last_activity_at, nowMs, l);
   return {
     tier,
+    toolAccountId: a.tool_account_id,
     tierLabel: msg(tier === 'free' ? 'usage_top.tier_free' : 'usage_top.tier_local', undefined, l),
     accountLabel: a.account_label,
     provider: a.provider,
