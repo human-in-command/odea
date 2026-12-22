@@ -32,6 +32,23 @@ func TestPublicCauseIsOneBoundedReadableLine(t *testing.T) {
 	}
 }
 
+func TestReportFailureKeepsTheFacts(t *testing.T) {
+	var got []TurnResult
+	var r TurnReporter
+	r.OnTurn(func(x TurnResult) { got = append(got, x) })
+	r.ReportFailure(TurnResult{Key: "k", Cause: "opencode: turn stopped: Key limit exceeded", PlanExhausted: true})
+	r.ReportFailure(TurnResult{Key: "k", First: true, GaveUp: true, Cause: " "})
+	if len(got) != 2 {
+		t.Fatalf("%d reports, want 2", len(got))
+	}
+	if !got[0].PlanExhausted || got[0].GaveUp {
+		t.Errorf("the plan fact was lost: %+v", got[0])
+	}
+	if got[1].PlanExhausted || !got[1].GaveUp || !got[1].First || got[1].Cause != "unknown error" {
+		t.Errorf("a blank cause or a give-up was not kept: %+v", got[1])
+	}
+}
+
 func TestSignInNeeded(t *testing.T) {
 	for _, s := range []string{"Authentication required", "Not logged in · Please run /login",
 		"OAuth token has expired", "opencode: Unauthorized (HTTP 401)"} {

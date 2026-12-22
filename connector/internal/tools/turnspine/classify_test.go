@@ -139,3 +139,18 @@ func TestClassifyExitErrorCarriesStderr(t *testing.T) {
 		t.Fatal("sanity")
 	}
 }
+
+func TestReportsFailureKeepsQuotaRefusalsOnThePlanReport(t *testing.T) {
+	for name, want := range map[string]struct {
+		f  Facts
+		ok bool
+	}{
+		"a plain failure is reported":       {Facts{}, true},
+		"a quota refusal is not, as before": {Facts{RateLimited: true}, false},
+		"an exhausted plan the tool states": {Facts{RateLimited: true, PlanExhausted: true}, true},
+	} {
+		if got := ReportsFailure(want.f); got != want.ok {
+			t.Errorf("%s: ReportsFailure = %v, want %v", name, got, want.ok)
+		}
+	}
+}

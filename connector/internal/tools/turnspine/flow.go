@@ -161,11 +161,17 @@ func RenderFirstTurn[C BaseConv](c *Core[C], cv C, output string, errTurn error,
 		} else if c.Resumable(cv) {
 			c.SpineJournal("spawn %s: first turn failed, session resumable: %v",
 				cv.SpineName(), contract.JournalCause(err.Error()))
-			c.TurnFailed(cv.SpineKey(), true, err.Error())
+			c.ReportFailure(contract.TurnResult{
+				Key: cv.SpineKey(), First: true, Cause: err.Error(),
+				PlanExhausted: f.PlanExhausted,
+			})
 		} else {
 			c.SpineJournal("spawn %s: first turn failed, no session to resume: %v",
 				cv.SpineName(), contract.JournalCause(err.Error()))
-			c.TurnGaveUp(cv.SpineKey(), true, err.Error())
+			c.ReportFailure(contract.TurnResult{
+				Key: cv.SpineKey(), First: true, GaveUp: true,
+				Cause: err.Error(), PlanExhausted: f.PlanExhausted,
+			})
 		}
 		return
 	}
@@ -186,8 +192,8 @@ func RenderReadopted[C BaseConv](c *Core[C], cv C, ev *Persisted, output, errs s
 			cv.SpineName(), len(ev.Messages), contract.JournalCause(err.Error()))
 		if contract.ClassifyFailure(cause) == apiv3.TurnFailureModelGone {
 			c.TurnGaveUp(cv.SpineKey(), false, err.Error())
-		} else if !f.RateLimited {
-			c.TurnFailed(cv.SpineKey(), false, err.Error())
+		} else if ReportsFailure(f) {
+			c.ReportFailure(contract.TurnResult{Key: cv.SpineKey(), Cause: err.Error(), PlanExhausted: f.PlanExhausted})
 		}
 		return
 	}
@@ -380,8 +386,8 @@ func ReportTurn[C BaseConv](c *Core[C], prep TurnPrep[C], t Turn, batch []Entry,
 			c.TurnGaveUp(cv.SpineKey(), false, err.Error())
 			return BatchResult{Outcome: TurnGaveUp}
 		}
-		if !f.RateLimited {
-			c.TurnFailed(cv.SpineKey(), false, err.Error())
+		if ReportsFailure(f) {
+			c.ReportFailure(contract.TurnResult{Key: cv.SpineKey(), Cause: err.Error(), PlanExhausted: f.PlanExhausted})
 		}
 		return BatchResult{Outcome: TurnFailed, RetryAfter: f.RetryAfter, Transient: f.Transient}
 	}

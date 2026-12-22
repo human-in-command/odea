@@ -74,8 +74,8 @@ func (t *turnTroubles) due(id string, r contract.TurnResult, now time.Time) bool
 	if x.reported || now.Sub(x.triedAt) < turnReportRetry {
 		return false
 	}
-	if !r.First && !r.GaveUp && x.failures < wakeFailures && !contract.SignInNeeded(r.Cause) && !contract.ModelGone(r.Cause) &&
-		!contract.CutByLimit(r.Cause) {
+	if !r.First && !r.GaveUp && !r.PlanExhausted && x.failures < wakeFailures && !contract.SignInNeeded(r.Cause) &&
+		!contract.ModelGone(r.Cause) && !contract.CutByLimit(r.Cause) {
 		return false
 	}
 	x.reported, x.triedAt = true, now
@@ -171,6 +171,15 @@ func decodeTurnFailureWait(raw []byte, rep any) bool {
 	return rawTruthy(rawResp.Wait)
 }
 
+// failureKind (pure): the closed kind of a failed turn. A plan the tool stopped
+// on is a quota by its fact; the words of the cause are read only otherwise.
+func failureKind(r contract.TurnResult) apiv3.TurnFailureKind {
+	if r.PlanExhausted {
+		return apiv3.TurnFailureQuota
+	}
+	return contract.ClassifyFailure(r.Cause)
+}
+
 // NoteTurn: contract.ReportsTurns, for the tool `tool`.
 func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 	id := tool + "|" + r.Key
@@ -204,7 +213,7 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 		body := turnFailureBody{
 			SessionKey: r.Key,
 			Cause:      contract.PublicCause(r.Cause),
-			Kind:       string(contract.ClassifyFailure(r.Cause)),
+			Kind:       string(failureKind(r)),
 			SignIn:     contract.SignInNeeded(r.Cause),
 			FirstTurn:  r.First,
 			GaveUp:     r.GaveUp,
