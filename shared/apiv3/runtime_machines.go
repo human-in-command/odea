@@ -276,6 +276,7 @@ type MachineOverview struct {
 	Owner               *string                    `json:"owner,omitempty"`
 	LaunchesElsewhere   *bool                      `json:"launches_elsewhere,omitempty"`
 	Unread              []UnreadPart               `json:"unread,omitempty"`
+	Load                *MachineLoad               `json:"load,omitempty"`
 }
 
 // MachinesOverviewResponse is returned by GET /api/v3/machines.
