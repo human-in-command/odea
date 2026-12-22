@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"sort"
 	"strings"
 )
@@ -241,8 +242,25 @@ func ApplyLevelChoices(models []AvailableModel, choices []LevelModelChoice, lega
 	for _, m := range models {
 		out = append(out, applyChoicesToModel(models, choices, legacy, m))
 	}
-	out = append(out, materializeUnmatchedChoices(choices, matched)...)
+	for _, m := range materializeUnmatchedChoices(choices, matched) {
+		out = insertAfterItsLevel(out, m)
+	}
 	return out
+}
+
+// insertAfterItsLevel puts a chosen model with an effort of the grid where the model it
+// replaces stands, so that ties between subscriptions break as before; any other chosen
+// model goes last.
+func insertAfterItsLevel(models []AvailableModel, m AvailableModel) []AvailableModel {
+	if m.Effort != "" {
+		for i := len(models) - 1; i >= 0; i-- {
+			o := models[i]
+			if o.Tool == m.Tool && o.Account == m.Account && o.Rank == m.Rank {
+				return slices.Insert(models, i+1, m)
+			}
+		}
+	}
+	return append(models, m)
 }
 
 // matchedChoices marks the choices a catalog model answers; the unmatched chosen
@@ -313,13 +331,12 @@ func materializeUnmatchedChoices(choices []LevelModelChoice, matched []bool) []A
 		if len(ranks) > 0 {
 			base = ranks[0]
 		}
-		out = append(out, AvailableModel{
-			ID:           strings.TrimSpace(c.ModelID),
-			Rank:         base,
-			Account:      prov,
-			Tool:         normTool,
-			LevelsServed: served,
-		})
+		m, ok := chosenLineModel(c, normTool, prov)
+		if !ok {
+			m = AvailableModel{ID: strings.TrimSpace(c.ModelID), Account: prov, Tool: normTool}
+		}
+		m.Rank, m.LevelsServed = base, served
+		out = append(out, m)
 	}
 	return out
 }

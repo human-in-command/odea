@@ -348,6 +348,8 @@ const MODULES = [
   'people/people.js',
   'plans/account-quota-pure.js',
   'plans/levels-cascade-pure.js',
+  'plans/levels-panel-newer-pure.js',
+  'plans/levels-panel-newer.js',
   'plans/levels-panel-pure.js',
   'plans/levels-panel.js',
   'plans/plan-metering-core-pure.js',
