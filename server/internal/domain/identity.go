@@ -33,6 +33,12 @@ func IsHumanAddressSuffix(machineName string) bool {
 // RedactedString wraps sensitive credentials so they are never emitted to logs.
 type RedactedString string
 
+// MarshalText implements encoding.TextMarshaler, which JSON uses: it writes the
+// placeholder.
+func (r RedactedString) MarshalText() ([]byte, error) {
+	return []byte(r.String()), nil
+}
+
 // LogValue implements slog.LogValuer and always returns a redacted placeholder.
 func (RedactedString) LogValue() slog.Value {
 	return slog.StringValue("[REDACTED]")
