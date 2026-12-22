@@ -15,7 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
+
+	"odea/shared/apiv3"
 )
 
 const (
@@ -71,25 +72,9 @@ func ReadAllowedGlobals(allowed *[]string) []string {
 	return MergeAllowedGlobals(*allowed, []string{})
 }
 
-// MaxDeclaredGlobalName bounds a global MCP server name Odea accepts.
-const MaxDeclaredGlobalName = 200
-
-// DeclarableGlobalName reports whether Odea accepts name when the connector
-// declares its allowed_global_mcps list: 1 to MaxDeclaredGlobalName
-// characters, no URL, no control character. A name that fails stays allowed
-// locally (the union is unchanged); it is only left out of the declaration, so
-// a typo in config.json never makes the whole declaration refused.
-func DeclarableGlobalName(name string) bool {
-	if name == "" || utf8.RuneCountInString(name) > MaxDeclaredGlobalName || strings.Contains(name, "://") {
-		return false
-	}
-	for _, r := range name {
-		if r < 0x20 || r == 0x7f {
-			return false
-		}
-	}
-	return true
-}
+// MaxDeclaredGlobalName bounds a global MCP server name Odea accepts; the rule
+// itself lives in apiv3.ValidateGlobalMCPName.
+const MaxDeclaredGlobalName = apiv3.MaxGlobalMCPNameLen
 
 // CloneAllowedGlobals copies an allowlist while preserving nil (opt-in
 // disabled) versus non-nil empty `[]string{}` (opt-in enabled, allow none).
