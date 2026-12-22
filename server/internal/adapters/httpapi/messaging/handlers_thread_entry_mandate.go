@@ -15,7 +15,7 @@ func (h *Handler) requireMessagingService(w http.ResponseWriter, r *http.Request
 	}
 	httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(
 		http.StatusServiceUnavailable,
-		httpx.CodeServiceUnavailable,
+		apiv3.CodeServiceUnavailable,
 		"Messaging service is not configured.",
 		"Retry later or contact the operator.",
 	))

@@ -336,7 +336,7 @@ func TestOpenCodeZenZeroConfigCLIAutoDetection(t *testing.T) {
 		if probed {
 			t.Fatal("explicit config must not invoke CLI probe")
 		}
-		if got, _ := accs[0].Conf["quota_url"].(string); got != "http://127.0.0.1:8080/quota" {
+		if got := accs[0].Conf.QuotaURL; got != "http://127.0.0.1:8080/quota" {
 			t.Fatalf("quota_url = %q, want preserved override", got)
 		}
 	})

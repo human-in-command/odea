@@ -64,6 +64,12 @@ type KVStore interface {
 	GetAndDeleteKV(ctx context.Context, key string) ([]byte, bool, error)
 }
 
+// ExpiryPurger removes volatile entries whose TTL has passed and returns how
+// many it removed. A store that expires keys by itself has nothing to remove.
+type ExpiryPurger interface {
+	SweepExpired(ctx context.Context) (int64, error)
+}
+
 // LockStore manages volatile distributed mutual exclusion leases.
 type LockStore interface {
 	TryLock(ctx context.Context, name string, ttl time.Duration) (Lease, bool, error)

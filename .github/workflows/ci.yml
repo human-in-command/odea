@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     outputs:
       frontend: ${{ steps.filter.outputs.frontend }}
       connector: ${{ steps.filter.outputs.connector }}
@@ -32,6 +33,17 @@ jobs:
         with:
           fetch-depth: 2
 
+      - name: Fetch the merge queue runs of this commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          # No answer leaves the file empty or missing: tools/ci_reuse.py then runs every job.
+          gh api "repos/${REPO}/actions/runs?event=merge_group&head_sha=${HEAD_SHA}&per_page=100" \
+            > "$RUNNER_TEMP/merge-group-runs.json" || echo "gh api failed: every job runs."
+
       - name: Classify changed paths
         id: filter
         shell: bash
@@ -41,6 +53,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           MERGE_GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          RUNS_FILE: ${{ runner.temp }}/merge-group-runs.json
         run: |
           set -euo pipefail
           all_true() {
@@ -104,6 +117,13 @@ jobs:
           echo "Changed files:"
           echo "$CHANGED"
 
+          # On push, reuse a green merge queue run of the same commit (tools/ci_reuse.py, #1976).
+          MODE=$(printf '%s\n' "$CHANGED" | python3 tools/ci_reuse.py decide --event "$EVENT_NAME" --sha "$HEAD_SHA" --runs-file "$RUNS_FILE") || MODE=all
+          echo "Merge queue reuse: $MODE"
+          if [ "$MODE" = "all" ]; then
+            all_true
+          fi
+
           match() {
             grep -Eq "$1" <<< "$CHANGED" && echo "true" || echo "false"
           }
@@ -114,6 +134,15 @@ jobs:
           DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publier$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
           GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|\.github/workflows/ci\.yml$)')
           COMPOSE=$(match '^(docker-compose\.yml$|deploy/docker-compose\.prod\.yml$|server/deploy/docker-compose\.(solo|cluster)\.yml$|Dockerfile$|deploy/docker-entrypoint-go\.sh$|\.github/workflows/ci\.yml$)')
+
+          # A reused run already tested these areas: only docker-build keeps its path filter, to refresh main's cache.
+          if [ "$MODE" = "reuse" ]; then
+            FRONTEND=false
+            CONNECTOR=false
+            SERVER=false
+            GO_HYGIENE=false
+            COMPOSE=false
+          fi
 
           echo "frontend=$FRONTEND" | tee -a "$GITHUB_OUTPUT"
           echo "connector=$CONNECTOR" | tee -a "$GITHUB_OUTPUT"
@@ -137,7 +166,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run PR title & release notes unit tests
-        run: python3 -m unittest tools/pr_title_test.py tools/no_bypass_test.py tools/release_notes_test.py tools/odea_publier_test.py tools/screens_typecheck_test.py tools/tool_name_guard_test.py
+        run: python3 -m unittest tools/pr_title_test.py tools/no_bypass_test.py tools/release_notes_test.py tools/odea_publier_test.py tools/screens_typecheck_test.py tools/tool_name_guard_test.py tools/ci_reuse_test.py
 
       - name: Check tool/provider/model name guard
         run: python3 tools/tool_name_guard.py check

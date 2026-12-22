@@ -16,19 +16,35 @@ import { ic, iTakePart } from './thread-prefs.js';
 import { agentInline, closeRail, onPhone, openRail, sheetInRail } from './thread-rail.js';
 import { isWindowFrame, windowedPath } from '../core/paths-pure.js';
 
+/** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
+/** @typedef {import('./thread-prefs.js').RailElement} RailElement */
+/**
+ * A header action: its button in the thread menu and, when it asks something, its panel.
+ * @typedef {{button: HTMLButtonElement}} MenuAction
+ * @typedef {MenuAction & {panel: HTMLElement}} ActionPanel
+ * @typedef {ActionPanel & {update: (fresh: ThreadDetail) => void}} AccessPanel
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ThreadRequestsResponse} ThreadRequests
+ * @typedef {{request_id: number, recipients?: string[]|null}} PendingRequest
+ */
+
 export function backButton() {
   return h('button', { class: 'thread-back', type: 'button', 'aria-label': tp('fil.back_to_threads'),
     title: tp('fil.back_to_threads'), onclick: () => { navigate('/threads'); } }, ic('retour'));
 }
 
-document.addEventListener('keydown', (ev) => {
+document.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
   if (ev.key !== 'Escape' || hasOpenMenu()) return;
   closeRail($('.thread-rail.ouvert'), true);
 });
 
 /** The thread "..." menu (and its relayed rail actions list below 1200 px). */
+/**
+ * @param {number} id
+ * @param {RailElement} rail
+ * @param {Array<MenuAction|null>} items
+ */
 export function actionsMenu(id, rail, items) {
-  const buttons = [...items.filter(Boolean).map((it) => it.bouton)];
+  const buttons = items.flatMap((it) => (it ? [it.button] : []));
   for (const b of buttons) {
     if (!b.getAttribute('role')) b.setAttribute('role', 'menuitem');
   }
@@ -62,9 +78,10 @@ export function actionsMenu(id, rail, items) {
       }
       return g;
     }));
-  return { el: h('div', { class: 'menu-wrap thread-act-menu' }, btn, pop), gestes: actionsList };
+  return { el: h('div', { class: 'menu-wrap thread-act-menu' }, btn, pop), actions: actionsList };
 }
 
+/** @param {ThreadDetail} t */
 function closedByOther(t) {
   return h('div', { class: 'warn-banner', role: 'note' },
     h('span', { class: 'why', text: tp('fil.closed_by_other') }),
@@ -72,6 +89,7 @@ function closedByOther(t) {
       tp('fil.closed_by_middle'), agentInline(t.created_by), tp('fil.closed_by_suffix')));
 }
 
+/** @param {ThreadDetail} t */
 function closedByOperator(t) {
   const who = t.created_by ? [agentInline(t.created_by), tp('fil.operator_tail')] : [''];
   return h('div', { class: 'warn-banner', role: 'note' },
@@ -79,13 +97,20 @@ function closedByOperator(t) {
     h('span', null, tp('fil.operator_text'), t.created_by ? ' — ' : '.', ...who));
 }
 
-/** The unusual closing banner, if there is one. */
+/**
+ * The unusual closing banner, if there is one.
+ * @param {ThreadDetail} t
+ */
 export function closingBanner(t) {
   if (t.closed_by_creator === false) return closedByOther(t);
   if (t.closed_reason === 'operator') return closedByOperator(t);
   return null;
 }
 
+/**
+ * @param {PendingRequest[]} pending
+ * @param {(btn: HTMLButtonElement, confirm: boolean) => void} send
+ */
 function waitingBox(pending, send) {
   const n = pending.length;
   const sameWhen = h('button', { class: 'btn danger', type: 'button', text: tp('fil.close_anyway') });
@@ -98,7 +123,11 @@ function waitingBox(pending, send) {
     h('div', { class: 'cmp-act' }, h('span', { class: 'pt-fill' }), sameWhen));
 }
 
-/** The "Close thread" action panel (handles 409 pending_requests confirmation). */
+/**
+ * The "Close thread" action panel (handles 409 pending_requests confirmation).
+ * @param {ThreadDetail} t
+ * @returns {ActionPanel}
+ */
 export function closePanel(t) {
   const status = h('div', { class: 'cmp-stat', role: 'status' });
   const input = h('input', { class: 'close-text', type: 'text', maxlength: '300',
@@ -121,11 +150,11 @@ export function closePanel(t) {
     else cancel.click();
   });
   cancel.addEventListener('click', () => { panel.hidden = true; clear(status); });
-  input.addEventListener('keydown', (ev) => {
+  input.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); close.click(); }
     if (ev.key === 'Escape') cancel.click();
   });
-  const send = async (btn, confirm) => {
+  const send = async (/** @type {HTMLButtonElement} */ btn, /** @type {boolean} */ confirm) => {
     const conclusion = input.value.trim();
     btn.disabled = true;
     try {
@@ -140,10 +169,14 @@ export function closePanel(t) {
     }
   };
   close.addEventListener('click', () => send(close, false));
-  return { bouton: button, panneau: panel };
+  return { button, panel };
 }
 
-/** "Open to <team>" irreversible confirmation panel for hidden 1-1 liaison threads. */
+/**
+ * "Open to <team>" irreversible confirmation panel for hidden 1-1 liaison threads.
+ * @param {ThreadDetail} t
+ * @returns {ActionPanel}
+ */
 export function openToTeamPanel(t) {
   const label = openLabel(t);
   const status = h('div', { class: 'cmp-stat', role: 'status' });
@@ -172,10 +205,14 @@ export function openToTeamPanel(t) {
       open.disabled = false;
     }
   });
-  return { bouton: button, panneau: panel };
+  return { button, panel };
 }
 
-/** "Reopen thread" action panel for closed threads. */
+/**
+ * "Reopen thread" action panel for closed threads.
+ * @param {ThreadDetail} t
+ * @returns {ActionPanel}
+ */
 export function reopenPanel(t) {
   const status = h('div', { class: 'cmp-stat', role: 'status' });
   const input = h('input', { class: 'close-text', type: 'text', maxlength: '300',
@@ -198,7 +235,7 @@ export function reopenPanel(t) {
     else cancel.click();
   });
   cancel.addEventListener('click', () => { panel.hidden = true; clear(status); });
-  input.addEventListener('keydown', (ev) => {
+  input.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); reopen.click(); }
     if (ev.key === 'Escape') cancel.click();
   });
@@ -213,10 +250,14 @@ export function reopenPanel(t) {
       reopen.disabled = false;
     }
   });
-  return { bouton: button, panneau: panel };
+  return { button, panel };
 }
 
-/** "Rename" action panel for non-archived threads. */
+/**
+ * "Rename" action panel for non-archived threads.
+ * @param {ThreadDetail} t
+ * @returns {ActionPanel}
+ */
 export function renamePanel(t) {
   const status = h('div', { class: 'cmp-stat', role: 'status' });
   const input = h('input', { class: 'close-text', type: 'text', maxlength: '200',
@@ -239,7 +280,7 @@ export function renamePanel(t) {
     else cancel.click();
   });
   cancel.addEventListener('click', () => { panel.hidden = true; clear(status); });
-  input.addEventListener('keydown', (ev) => {
+  input.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); rename.click(); }
     if (ev.key === 'Escape') cancel.click();
   });
@@ -258,10 +299,14 @@ export function renamePanel(t) {
       rename.disabled = false;
     }
   });
-  return { bouton: button, panneau: panel };
+  return { button, panel };
 }
 
-/** Thread access toggle panel ("Switch to free" / "Switch to invitation"). */
+/**
+ * Thread access toggle panel ("Switch to free" / "Switch to invitation").
+ * @param {ThreadDetail} t
+ * @returns {AccessPanel}
+ */
 export function panelAccess(t) {
   let action = accessAction(t);
   const status = h('div', { class: 'cmp-stat', role: 'status' });
@@ -273,14 +318,14 @@ export function panelAccess(t) {
     h('div', { class: 'cmp-act' }, sentence, h('span', { class: 'pt-fill' }), cancel, confirm),
     status);
   const button = h('button', { class: 'chip acces', type: 'button' });
-  const update = (fresh) => {
+  const update = (/** @type {ThreadDetail} */ fresh) => {
     action = accessAction(fresh);
     button.hidden = !action;
     if (action) {
-      button.textContent = action.libelle;
-      button.title = action.cible === 'free'
+      button.textContent = action.label;
+      button.title = action.target === 'free'
         ? tp('fil.access_free_tip') : tp('fil.access_invite_tip');
-      confirm.textContent = action.libelle;
+      confirm.textContent = action.label;
       sentence.textContent = action.confirmation || '';
     } else panel.hidden = true;
   };
@@ -288,7 +333,7 @@ export function panelAccess(t) {
     if (!action) return;
     confirm.disabled = true;
     try {
-      await api('PUT', `/api/v3/ui/threads/${t.id}/access`, accessBody(action.cible));
+      await api('PUT', `/api/v3/ui/threads/${t.id}/access`, accessBody(action.target));
       panel.hidden = true; clear(status);
     } catch (e) {
       panel.hidden = false; sentence.textContent = '';
@@ -304,9 +349,9 @@ export function panelAccess(t) {
   });
   confirm.addEventListener('click', change);
   cancel.addEventListener('click', () => { panel.hidden = true; clear(status); });
-  panel.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cancel.click(); });
+  panel.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => { if (ev.key === 'Escape') cancel.click(); });
   update(t);
-  return { bouton: button, panneau: panel, maj: update };
+  return { button, panel, update };
 }
 
 // The window a thread opens in: a popup about the width of one phone column.
@@ -316,6 +361,7 @@ const THREAD_WINDOW = 'popup=yes,width=460,height=800';
  * "Open in its own window": the same thread page in a small window of its own, or in a tab if
  * the browser blocks the window. Not offered inside such a window, nor on a phone.
  * @param {{ id: number }} t the thread
+ * @returns {MenuAction|null}
  */
 export function windowPanel(t) {
   if (onPhone() || isWindowFrame(location.search)) return null;
@@ -327,10 +373,14 @@ export function windowPanel(t) {
       window.open(plain, '_blank', 'noopener');
     }
   });
-  return { bouton: button };
+  return { button };
 }
 
-/** "Join thread" chip for open threads where the human is not yet participating. */
+/**
+ * "Join thread" chip for open threads where the human is not yet participating.
+ * @param {ThreadDetail} t
+ * @param {HTMLElement} col
+ */
 export function joinChip(t, col) {
   if (t.state !== 'open') return null;
   if (iTakePart(t)) return null;
@@ -351,7 +401,11 @@ export function joinChip(t, col) {
   return b;
 }
 
-/** "Set goal" / "Edit goal" action panel for non-archived threads. */
+/**
+ * "Set goal" / "Edit goal" action panel for non-archived threads.
+ * @param {ThreadDetail} t
+ * @returns {ActionPanel}
+ */
 export function goalPanel(t) {
   const modify = Boolean(t.goal);
   const status = h('div', { class: 'cmp-stat', role: 'status' });
@@ -377,7 +431,7 @@ export function goalPanel(t) {
     else cancel.click();
   });
   cancel.addEventListener('click', () => { panel.hidden = true; clear(status); });
-  input.addEventListener('keydown', (ev) => {
+  input.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); putDown.click(); }
     if (ev.key === 'Escape') cancel.click();
   });
@@ -405,5 +459,5 @@ export function goalPanel(t) {
       putDown.disabled = false;
     }
   });
-  return { bouton: button, panneau: panel };
+  return { button, panel };
 }

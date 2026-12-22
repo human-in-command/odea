@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 )
 
@@ -129,8 +128,9 @@ func readJSONInto(path string, dst any) bool {
 	return json.Unmarshal(b, dst) == nil
 }
 
-func confString(c contract.LocalAccount, key, fallback string) string {
-	if s, ok := c.Conf[key].(string); ok && s != "" {
+// valueOr: the account's value when it is set, otherwise the fallback.
+func valueOr(s, fallback string) string {
+	if s != "" {
 		return s
 	}
 	return fallback

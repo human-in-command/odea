@@ -299,9 +299,9 @@ func (o *OpenCodeZen) MachineAccounts() ([]contract.LocalAccount, error) {
 	}
 
 	key := o.accountKey(token)
-	accConf := map[string]any{"key": key}
+	accConf := contract.AccountConf{IdentityKey: key}
 	if u := o.quotaURL(); u != "" {
-		accConf["quota_url"] = u
+		accConf.QuotaURL = u
 	}
 	return []contract.LocalAccount{{
 		Provider:    openCodeZenProvider,
@@ -332,14 +332,14 @@ func (o *OpenCodeZen) accountKey(token string) string {
 // Identifier returns the stable account key (`opencode:zen:<digest>` or
 // `opencode:zen:free`), never a raw token.
 func (*OpenCodeZen) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["key"].(string)
+	s := c.Conf.IdentityKey
 	return s
 }
 
 // ReadQuotas reads optional OpenCode Zen quota information when `quota_url` is
 // configured, keeping 502/503 short backoff separate from 429 quota pauses.
 func (o *OpenCodeZen) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
-	endpoint := confString(c, "quota_url", o.quotaURL())
+	endpoint := valueOr(c.Conf.QuotaURL, o.quotaURL())
 	if endpoint == "" {
 		return nil, &contract.Failure{Reason: "OpenCode Zen quota_url not configured", Code: apiv3.QuotaReadNoEndpoint}
 	}

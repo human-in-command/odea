@@ -19,7 +19,6 @@ const (
 	DefaultMaxJSONBytes       int64             = 1 << 20 // 1 MiB
 	StatusClientClosedRequest                   = 499
 	CodeClientClosedRequest   apiv3.RefusalCode = "client_closed_request"
-	CodeServiceUnavailable    apiv3.RefusalCode = "service_unavailable"
 	CodeRequestTimeout        apiv3.RefusalCode = "request_timeout"
 )
 
@@ -55,7 +54,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err
 		if isServerShuttingDown(reqCtx) {
 			status = http.StatusServiceUnavailable
 			envelope = apiv3.NewErrorResponse(
-				CodeServiceUnavailable,
+				apiv3.CodeServiceUnavailable,
 				"The server is shutting down.",
 				"Retry the request shortly.",
 			)
@@ -162,6 +161,24 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64)
 
 // DisableWriteDeadline clears the per-request HTTP write deadline using
 // http.ResponseController so long-poll and SSE handlers can stream indefinitely.
+// It also marks the request as waiting, so its duration is not reported as slow.
 func DisableWriteDeadline(w http.ResponseWriter) error {
+	MarkWaiting(w)
 	return http.NewResponseController(w).SetWriteDeadline(time.Time{})
+}
+
+// MarkWaiting marks the request as waiting by design, so its duration is not
+// reported as slow. The write deadline is left as it is.
+func MarkWaiting(w http.ResponseWriter) {
+	for cur := w; cur != nil; {
+		if marker, ok := cur.(interface{ markWaiting() }); ok {
+			marker.markWaiting()
+			return
+		}
+		unwrapper, ok := cur.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			return
+		}
+		cur = unwrapper.Unwrap()
+	}
 }

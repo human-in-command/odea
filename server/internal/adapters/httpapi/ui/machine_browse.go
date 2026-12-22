@@ -100,7 +100,7 @@ func (h *Handler) HandleUIMachinesBrowse(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	state, resultRaw, cancelled, err := h.awaitBrowseAction(r.Context(), actionID, browseWait(body.WaitMS))
+	state, resultRaw, cancelled, err := h.awaitBrowseAction(r.Context(), w, actionID, browseWait(body.WaitMS))
 	if cancelled {
 		return
 	}
@@ -236,8 +236,10 @@ func browseWait(waitMS int) time.Duration {
 }
 
 // awaitBrowseAction polls the action until the host settles it or the wait
-// ends. It reports cancelled when the request went away while waiting.
-func (h *Handler) awaitBrowseAction(ctx context.Context, actionID int64, wait time.Duration) (state string, resultRaw []byte, cancelled bool, err error) {
+// ends. It reports cancelled when the request went away while waiting. The
+// request is marked as waiting on w: the host's answer time is not slowness.
+func (h *Handler) awaitBrowseAction(ctx context.Context, w http.ResponseWriter, actionID int64, wait time.Duration) (state string, resultRaw []byte, cancelled bool, err error) {
+	httpx.MarkWaiting(w)
 	deadline := time.Now().Add(wait)
 	for {
 		var err error

@@ -218,7 +218,6 @@ func (h *Handler) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(r.Context())
 	r = r.WithContext(ctx)
-	defer func() { timer.LogRouteIfSlow(h.deps.Logger, "GET /api/v3/threads", httpx.ThreadsSlowThreshold) }()
 	actor, _ := httpx.ActorFromContext(r.Context())
 	q := r.URL.Query()
 	limit, err := httpx.ParseOptionalInt(q.Get("limit"), "limit")

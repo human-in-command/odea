@@ -161,14 +161,28 @@ func (s *Service) renameSheetRepo(ctx context.Context, repo domain.Repository, n
 	return nil
 }
 
+// currentSheetForWrite reads the current sheet version a write decides from; nil
+// when the repository has none.
+func (s *Service) currentSheetForWrite(ctx context.Context, repo domain.Repository) (*domain.RepositorySheetVersion, error) {
+	if repo.CurrentVersion <= 0 {
+		return nil, nil
+	}
+	v, err := s.stores.Sheets.GetSheetVersion(ctx, repo.ID, repo.CurrentVersion)
+	if errors.Is(err, domain.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, domain.Unavailable(err)
+	}
+	return &v, nil
+}
+
 // writeSheetVersion creates the next sheet version and settles what it
 // supersedes (open alerts and drifts), raising an edit alert when needed.
 func (s *Service) writeSheetVersion(ctx context.Context, actor domain.Actor, repo domain.Repository, sheet domain.ShowableSheet, status string, in SheetWriteInput, authorKind string, authorAgentID, authorSessionID *int64, now time.Time) error {
-	var prev *domain.RepositorySheetVersion
-	if repo.CurrentVersion > 0 {
-		if p, err := s.stores.Sheets.GetSheetVersion(ctx, repo.ID, repo.CurrentVersion); err == nil {
-			prev = &p
-		}
+	prev, err := s.currentSheetForWrite(ctx, repo)
+	if err != nil {
+		return err
 	}
 	nextVersion := repo.CurrentVersion + 1
 	created, err := s.stores.Sheets.CreateSheetVersion(ctx, domain.RepositorySheetVersion{

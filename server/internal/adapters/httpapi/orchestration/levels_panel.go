@@ -72,6 +72,8 @@ type levelsPanelJSON struct {
 	Models []levelsPanelModelJSON `json:"models"`
 	// Choices are the owner's stored per-level model choices (#838).
 	Choices []levelsPanelChoiceItemJSON `json:"choices"`
+	// Declared models newer than the one a level uses, not turned down.
+	NewerModels []levelsPanelNewerModelJSON `json:"newer_models"`
 	// The subscriptions, in the order they are picked.
 	Accounts []levelsPanelAccountJSON `json:"accounts"`
 	// The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project (or to a project of project_marks, when given); null when nothing can be started.
@@ -90,6 +92,63 @@ type levelsPanelChoiceItemJSON struct {
 	Provider string `json:"provider"`
 	Rank     int    `json:"rank"`
 	ModelID  string `json:"model_id"`
+}
+
+type levelsPanelNewerModelJSON struct {
+	Tool     string `json:"tool"`
+	Provider string `json:"provider"`
+	Rank     int    `json:"rank"`
+	// The newer model, and the one the level uses.
+	Model string `json:"model"`
+	Used  string `json:"used"`
+	// The model_id to send to PUT /ui/model-selection/levels to use it.
+	ChoiceID string `json:"choice_id"`
+	// Machines declaring the newer model, out of those declaring it or the used one.
+	Machines      int `json:"machines"`
+	MachinesTotal int `json:"machines_total"`
+	// All three are null unless the catalog gives a price and a context window for this model.
+	PriceInputPerM  *float64 `json:"price_input_per_m"`
+	PriceOutputPerM *float64 `json:"price_output_per_m"`
+	ContextWindow   *int     `json:"context_window"`
+}
+
+func levelsPanelNewerModelsJSON(view orchestrationapp.LevelsPanelView) []levelsPanelNewerModelJSON {
+	out := make([]levelsPanelNewerModelJSON, 0, len(view.NewerModels))
+	for _, m := range view.NewerModels {
+		item := levelsPanelNewerModelJSON{
+			Tool: m.Tool, Provider: m.Provider, Rank: m.Rank, Model: m.Model, Used: m.Used,
+			ChoiceID: m.ChoiceID, Machines: m.Machines, MachinesTotal: m.MachinesTotal,
+		}
+		if p := m.Price; p != nil {
+			item.PriceInputPerM, item.PriceOutputPerM, item.ContextWindow = &p.InputPerM, &p.OutputPerM, &p.ContextWindow
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
+// handlePostUIHiddenNewerModel serves POST /api/v3/ui/model-selection/hidden-newer-models:
+// the owner keeps the current model of a level over that newer one.
+func (h *Handler) handlePostUIHiddenNewerModel(w http.ResponseWriter, r *http.Request) {
+	actor, _ := httpx.ActorFromContext(r.Context())
+	var body struct {
+		Tool     string `json:"tool"`
+		Provider string `json:"provider"`
+		Rank     int    `json:"rank"`
+		Model    string `json:"model"`
+	}
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	err := h.deps.Orchestration.HideNewerModel(r.Context(), actor, domain.HiddenNewerModel{
+		Tool: body.Tool, Provider: body.Provider, Rank: body.Rank, Model: body.Model,
+	})
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type levelsPanelLevelJSON struct {
@@ -394,6 +453,7 @@ func levelsPanelToJSON(view orchestrationapp.LevelsPanelView, visible func(sessi
 		Levels:      levelsPanelLevelsJSON(view),
 		Models:      levelsPanelModelsJSON(view),
 		Choices:     choices,
+		NewerModels: levelsPanelNewerModelsJSON(view),
 		Accounts:    levelsPanelAccountsJSON(view),
 		NextLaunch:  nextLaunch,
 		Launches:    levelsPanelLaunchesJSON(view, visible),

@@ -11,11 +11,23 @@ import {
   partitionGateways,
 } from './gateway-pure.js';
 
-const whenAt = (iso) => { try { return formatShortDateTime(new Date(iso)); } catch (e) { return iso; } };
+/** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3GatewayResponse} Gateway */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Routes['GET /api/v3/threads/{thread_id}/gateways']} GatewayList */
 
+/** @param {string|null|undefined} iso */
+const whenAt = (iso) => { try { return formatShortDateTime(new Date(iso || '')); } catch (e) { return iso || ''; } };
+
+/**
+ * @param {ThreadDetail} t
+ * @param {Gateway} p
+ * @param {() => unknown} reread
+ * @param {HTMLElement} status
+ * @param {() => number} chosenDuration
+ */
 function card(t, p, reread, status, chosenDuration) {
   const g = actionsList(p);
-  const act = async (filePath, body) => {
+  const act = async (/** @type {string} */ filePath, /** @type {{duration_h: number}|undefined} */ body = undefined) => {
     try { await api('POST', `/api/v3/threads/${t.id}/gateways/${p.id}/${filePath}`, body); reread(); }
     catch (e) { if (e.status !== 401) clear(status).appendChild(errorBox(e)); }
   };
@@ -49,11 +61,17 @@ function card(t, p, reread, status, chosenDuration) {
       h('pre', { text: p.doc })) : null);
 }
 
+/**
+ * @param {string} label
+ * @param {() => string|null|undefined} text
+ * @param {string} [cssClass]
+ */
 function labelCopyButton(label, text, cssClass = 'btn small') {
   const b = h('button', { class: cssClass, type: 'button', text: label });
-  let timer = null;
+  /** @type {ReturnType<typeof setTimeout>|undefined} */
+  let timer;
   b.addEventListener('click', async () => {
-    const ok = await copyText(text());
+    const ok = await copyText(text() || '');
     clearTimeout(timer);
     b.textContent = ok ? tp('common.copied') : tp('common.copy_denied');
     timer = setTimeout(() => { b.textContent = label; }, ok ? 1500 : 3000);
@@ -61,13 +79,16 @@ function labelCopyButton(label, text, cssClass = 'btn small') {
   return b;
 }
 
-/** The ⋯ menu button and its panel, on the pattern of "Rename". */
+/**
+ * The ⋯ menu button and its panel, on the pattern of "Rename".
+ * @param {ThreadDetail} t
+ */
 export function panelGateway(t) {
   const status = h('div', { class: 'cmp-stat', role: 'status' });
   const name = h('input', { class: 'close-text', type: 'text', maxlength: '40',
     placeholder: tp('pass.name_ph'), 'aria-label': tp('pass.name_aria') });
   const duration = h('select', { class: 'pass-duration', 'aria-label': tp('pass.dur_aria') },
-    DURATIONS.map((d) => h('option', { value: String(d.h), text: d.libelle,
+    DURATIONS.map((d) => h('option', { value: String(d.h), text: d.label,
       ...(d.h === DEFAULT_DURATION ? { selected: 'selected' } : {}) })));
   // History is chosen at each invitation: no default choice, "Create the code" waits for the
   // answer.
@@ -94,7 +115,7 @@ export function panelGateway(t) {
     status);
   const reread = async () => {
     try {
-      const r = await api('GET', `/api/v3/threads/${t.id}/gateways`);
+      const r = /** @type {GatewayList} */ (await api('GET', `/api/v3/threads/${t.id}/gateways`));
       const ps = r.gateways || [];
       const { active, history } = partitionGateways(ps);
       const getDur = () => Number(duration.value);
@@ -122,7 +143,7 @@ export function panelGateway(t) {
     else close.click();
   });
   close.addEventListener('click', () => { panel.hidden = true; clear(status); });
-  name.addEventListener('keydown', (ev) => {
+  name.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
     if (ev.key === 'Enter') { ev.preventDefault(); create.click(); }
     if (ev.key === 'Escape') close.click();
   });
@@ -142,5 +163,5 @@ export function panelGateway(t) {
       if (e.status !== 401) clear(status).appendChild(errorBox(e));
     } finally { create.disabled = false; }
   });
-  return { bouton: button, panneau: panel };
+  return { button, panel };
 }

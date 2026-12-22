@@ -165,7 +165,7 @@ func TestAccountsBillingTier(t *testing.T) {
 		},
 		{
 			name:     "free plan in account conf auto-detects free even when quota read fails",
-			acc:      contract.LocalAccount{Provider: "openai", Label: "OpenAI (ChatGPT Free)", Type: "subscription", Conf: map[string]any{"plan": "free"}},
+			acc:      contract.LocalAccount{Provider: "openai", Label: "OpenAI (ChatGPT Free)", Type: "subscription", Conf: contract.AccountConf{Plan: "free"}},
 			quotaErr: &contract.Failure{Reason: "no recent Codex session rate limit reported"},
 			wantTier: "free",
 		},
@@ -189,7 +189,7 @@ func TestAccountsBillingTier(t *testing.T) {
 		},
 		{
 			name:     "paid plan without explicit tier omits billing_tier",
-			acc:      contract.LocalAccount{Provider: "openai", Label: "OpenAI (ChatGPT Plus)", Type: "subscription", Conf: map[string]any{"plan": "plus"}},
+			acc:      contract.LocalAccount{Provider: "openai", Label: "OpenAI (ChatGPT Plus)", Type: "subscription", Conf: contract.AccountConf{Plan: "plus"}},
 			plan:     "plus",
 			wantTier: "",
 		},

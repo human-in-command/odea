@@ -144,6 +144,33 @@
           "help": "number of the recommended option (1 = the first one)"
         },
         {
+          "name": "confidence",
+          "flags": [
+            "--confidence"
+          ],
+          "type": "string",
+          "value": "pct",
+          "help": "the chance that the human picks this option: one whole number from 0 to 100 per option, in option order, separated by | (\"96|3\"); option 1 must be strictly the highest and the total at most 100. Needs --option and --stakes; with --recommend, only 1"
+        },
+        {
+          "name": "stakes",
+          "flags": [
+            "--stakes"
+          ],
+          "type": "choice",
+          "choices": [
+            "none",
+            "access",
+            "publication",
+            "spending",
+            "deletion",
+            "max_level",
+            "other"
+          ],
+          "value": "value",
+          "help": "what answering the card commits, required with --confidence: none (nothing beyond the answer), access, publication, spending, deletion, max_level, other. A card that grants a lasting permission is declared other"
+        },
+        {
           "name": "to",
           "former": "a",
           "flags": [

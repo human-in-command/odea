@@ -11,6 +11,7 @@ type RefusalCode string
 const (
 	CodeInternalError          RefusalCode = "internal_error"
 	CodeHTTPError              RefusalCode = "http_error"
+	CodeServiceUnavailable     RefusalCode = "service_unavailable"
 	CodeNotFound               RefusalCode = "not_found"
 	CodeMethodNotAllowed       RefusalCode = "method_not_allowed"
 	CodeUnsupportedContentType RefusalCode = "unsupported_content_type"
@@ -248,6 +249,13 @@ const (
 	// Memory search.
 	CodeSearchQueryRequired RefusalCode = "search_query_required"
 	CodeSearchTooBroad      RefusalCode = "search_too_broad"
+
+	// Session identity proof: the secret a protected session must present on
+	// its calls (401), and the proof a declaration must carry to take over a
+	// conversation that already has a session (403).
+	CodeSessionSecretRequired RefusalCode = "session_secret_required"
+	CodeSessionSecretInvalid  RefusalCode = "session_secret_invalid"
+	CodeSessionProofRequired  RefusalCode = "session_proof_required"
 
 	// Tool inventory decisions of the human owner: why a launch cannot use a
 	// tool the owner controls. The code owns the reason; the tool and the

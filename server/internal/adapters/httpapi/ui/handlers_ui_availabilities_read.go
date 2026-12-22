@@ -8,6 +8,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 type AvailabilityItemJSON struct {
@@ -81,7 +82,7 @@ func (h *Handler) LoadAvailabilityViewByID(ctx context.Context, userID, availabi
 	if h.deps.UI == nil {
 		return AvailabilityItemJSON{}, domain.NewRefusal(
 			http.StatusServiceUnavailable,
-			httpx.CodeServiceUnavailable,
+			apiv3.CodeServiceUnavailable,
 			"UI service is unavailable.",
 			"Retry when the database is available.",
 		)

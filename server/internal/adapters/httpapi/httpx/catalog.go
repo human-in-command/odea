@@ -196,6 +196,23 @@ func projectTool(t domain.ToolSpec) apiv3.CatalogTool {
 		AcceptsAnyEffort:          t.AcceptsAnyEffort,
 		FallbackModels:            slices.Clone(t.FallbackModels),
 		DefaultModel:              t.DefaultModel,
+		PromptCache:               projectPromptCache(t.PromptCache),
+	}
+}
+
+func projectPromptCache(p *domain.PromptCacheSpec) *apiv3.CatalogPromptCache {
+	if p == nil {
+		return nil
+	}
+	var choices []apiv3.PromptCacheChoice
+	for _, c := range p.Choices {
+		choices = append(choices, apiv3.PromptCacheChoice(c))
+	}
+	return &apiv3.CatalogPromptCache{
+		SetBy:           apiv3.PromptCacheSetter(p.SetBy),
+		Choices:         choices,
+		LifetimeMinutes: p.LifetimeMinutes,
+		Source:          p.Source,
 	}
 }
 

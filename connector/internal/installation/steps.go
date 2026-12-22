@@ -26,144 +26,185 @@ func (in *installation) apply(d *Detection, dc Decisions, av *Progress) {
 	av.Finish(code)
 }
 
+// applySteps: the steps in order; a failed step that the next ones depend on
+// ends the application.
 func (in *installation) applySteps(d *Detection, dc Decisions, av *Progress) int {
 	for _, l := range Summarize(d, dc) {
 		av.Report("choice: " + l)
 	}
+	var fresh bool
+	folder := func() (err error) {
+		if fresh, err = in.setUpFolder(); err == nil {
+			av.Row(in.c.Binary)
+		}
+		return err
+	}
+	if !runStep(av, "Folder ~/.odea", folder) {
+		return Refusal
+	}
+	in.cleanUpPreviousInstall(d, dc, av)
+	if !in.enrollmentStep(dc, av) {
+		return Refusal
+	}
+	configuration := func() error { return in.configure(dc.Exclusions(d), in.retainedBinaries(d, dc), av) }
+	if !runStep(av, "Configuration", configuration) {
+		return Refusal
+	}
+	in.sendChoices(d, dc, av)
+	if !in.wireTools(d, dc, av) {
+		return Refusal
+	}
+	in.removeSkill(av)
+	in.removeMinimalSkill(av)
+	if !runStep(av, "Machine service", func() error { return in.setUpService(av, fresh) }) {
+		return Refusal
+	}
+	in.verify(dc.RetainedTools(d), av)
+	in.reportInstructions(dc.RetainedTools(d), func(r string) bool { return retainedRoot(d, dc, r) }, av)
+	in.report(av)
+	return OK
+}
 
-	av.Start("Folder ~/.odea")
-	fresh, err := in.setUpFolder()
+// runStep: one step of the progress, succeeded or failed by what it returns.
+func runStep(av *Progress, name string, step func() error) bool {
+	av.Start(name)
+	if err := step(); err != nil {
+		av.Fail(err)
+		return false
+	}
+	av.Succeed()
+	return true
+}
+
+// cleanUpPreviousInstall: the old installation, only what the user ticked —
+// before enrollment (an old token of this name is revoked first).
+func (in *installation) cleanUpPreviousInstall(d *Detection, dc Decisions, av *Progress) {
+	if !dc.CleanupRequested(d) {
+		return
+	}
+	av.Start("Previous installation")
+	for _, l := range CleanLegacyInstall(in.legacy, d.legacy, dc.CheckedLegacy(d)) {
+		av.Row(l)
+	}
+	av.Succeed()
+}
+
+// enrollmentStep: a machine already enrolled keeps its token; another one is
+// enrolled.
+func (in *installation) enrollmentStep(dc Decisions, av *Progress) bool {
+	av.Start("Enrollment")
+	if in.token == "" {
+		return in.enroll(dc.MachineName, av)
+	}
+	av.Skip("already enrolled: " + in.name)
+	if machine.Exists(in.c.ExistingToken()) {
+		return true
+	}
+	if err := WriteToken(in.c.Token, in.token, false); err != nil {
+		av.Fail(err)
+		return false
+	}
+	return true
+}
+
+// enroll: the token obtained from Odea and written, the name and the
+// publication key kept.
+func (in *installation) enroll(machineName string, av *Progress) bool {
+	tok, name, pubKey, err := in.requestToken(machineName, av)
+	if err == nil {
+		err = WriteToken(in.c.Token, tok, true)
+	}
 	if err != nil {
 		av.Fail(err)
-		return Refusal
+		return false
 	}
-	av.Row(in.c.Binary)
+	in.token, in.name = ReadToken(in.c.Token), name
+	if pubKey != "" {
+		in.publicationKey = pubKey
+	}
+	av.Row(fmt.Sprintf("machine %s enrolled; token in %s (0600), never displayed", name, in.c.Token))
 	av.Succeed()
+	return true
+}
 
-	// The old installation, only what the user ticked — before enrollment
-	// (an old token of this name is revoked first).
-	if dc.CleanupRequested(d) {
-		av.Start("Previous installation")
-		for _, l := range CleanLegacyInstall(in.legacy, d.legacy, dc.CheckedLegacy(d)) {
-			av.Row(l)
-		}
-		av.Succeed()
+// requestToken: by the installation code when there is one, else by the short
+// code confirmed in Odea. Returns the token, the machine name and the
+// publication key.
+func (in *installation) requestToken(machineName string, av *Progress) (string, string, string, error) {
+	if in.o.Code == "" {
+		return EnrollShortCode(in.url, machineName, in.account(), av.Row)
 	}
+	tok, name, pubKey, err := ExchangeCode(in.url, in.o.Code, machineName)
+	return tok, name, pubKey, explainCodeRefusal(err, machineName, in.startAgain())
+}
 
-	av.Start("Enrollment")
-	if in.token != "" {
-		av.Skip("already enrolled: " + in.name)
-		if !machine.Exists(in.c.ExistingToken()) {
-			if err := WriteToken(in.c.Token, in.token, false); err != nil {
-				av.Fail(err)
-				return Refusal
-			}
+// explainCodeRefusal: the refusals of an installation code that the person can
+// act on, in words; any other error as is. Pure.
+func explainCodeRefusal(err error, machineName, startAgain string) error {
+	if r := (enrollmentRefusal{}); errors.As(err, &r) {
+		switch r.ErrorName {
+		case "machine_exists":
+			return errors.New(NameTaken(machineName))
+		case "code_expired":
+			return errors.New("the installation code has expired: " + startAgain)
 		}
-	} else {
-		var tok, name, pubKey string
-		var err error
-		switch {
-		case in.o.Code != "":
-			tok, name, pubKey, err = ExchangeCode(in.url, in.o.Code, dc.MachineName)
-			if r := (enrollmentRefusal{}); errors.As(err, &r) {
-				switch r.ErrorName {
-				case "machine_exists":
-					err = errors.New(NameTaken(dc.MachineName))
-				case "code_expired":
-					err = errors.New("the installation code has expired: " + in.startAgain())
-				}
-			}
-		default:
-			tok, name, pubKey, err = EnrollShortCode(in.url, dc.MachineName, in.account(), av.Row)
-		}
-		if err == nil {
-			err = WriteToken(in.c.Token, tok, true)
-		}
-		tok = ""
-		if err != nil {
-			av.Fail(err)
-			return Refusal
-		}
-		in.token, in.name = ReadToken(in.c.Token), name
-		if pubKey != "" {
-			in.publicationKey = pubKey
-		}
-		av.Row(fmt.Sprintf("machine %s enrolled; token in %s (0600), never displayed", name, in.c.Token))
-		av.Succeed()
 	}
+	return err
+}
 
-	av.Start("Configuration")
-	if err := in.configure(dc.Exclusions(d), in.retainedBinaries(d, dc), av); err != nil {
-		av.Fail(err)
-		return Refusal
-	}
-	av.Succeed()
-
+// sendChoices: the choices sent to Odea; a failure does not stop the
+// installation.
+func (in *installation) sendChoices(d *Detection, dc Decisions, av *Progress) {
 	av.Start("Choices sent to Odea")
 	body := ChoicesBody(d, dc)
 	cl := api.New(in.url, in.token)
 	if _, err := cl.Do("PUT", "/api/v3/connector/choices", body, ""); err != nil {
 		av.Fail(fmt.Errorf("PUT /api/v3/connector/choices: %v (choices can still be made in the Machines view)", err))
-	} else {
-		enabledTools, excludedTools := 0, 0
-		for _, st := range body["tools"] {
-			if st == "excluded" {
-				excludedTools++
-			} else {
-				enabledTools++
-			}
-		}
-		toolsSummary := fmt.Sprintf("%d tool(s)", enabledTools)
-		if excludedTools > 0 {
-			toolsSummary = fmt.Sprintf("%d tool(s) enabled (%d excluded)", enabledTools, excludedTools)
-		}
-		av.Row(fmt.Sprintf("%s, %d root(s), %d account(s)", toolsSummary, len(body["roots"]), len(body["tool_accounts"])))
-		av.Succeed()
+		return
 	}
-
-	av.Start("Tool hooks")
-	if err := in.installHooks(dc.RetainedTools(d), av); err != nil {
-		av.Fail(err)
-		return Refusal
-	}
+	av.Row(choicesSummary(body))
 	av.Succeed()
+}
 
+// choicesSummary: what was sent, in one line. Pure.
+func choicesSummary(body map[string]map[string]string) string {
+	enabledTools, excludedTools := 0, 0
+	for _, st := range body["tools"] {
+		if st == "excluded" {
+			excludedTools++
+		} else {
+			enabledTools++
+		}
+	}
+	toolsSummary := fmt.Sprintf("%d tool(s)", enabledTools)
+	if excludedTools > 0 {
+		toolsSummary = fmt.Sprintf("%d tool(s) enabled (%d excluded)", enabledTools, excludedTools)
+	}
+	return fmt.Sprintf("%s, %d root(s), %d account(s)", toolsSummary, len(body["roots"]), len(body["tool_accounts"]))
+}
+
+// wireTools: the hooks, the cursor-agent permission and the PATH link.
+func (in *installation) wireTools(d *Detection, dc Decisions, av *Progress) bool {
+	hooks := func() error { return in.installHooks(dc.RetainedTools(d), av) }
 	// Shell(odea) in cli-config.json, if cursor-agent is selected.
 	// Unreadable or malformed file: we warn and continue.
-	av.Start("cursor-agent permission")
-	line, fatal := permissionFollowUp(in.setCLIPermission(dc.RetainedTools(d)))
-	if fatal != nil {
-		av.Fail(fatal)
-		return Refusal
+	permission := func() error {
+		line, fatal := permissionFollowUp(in.setCLIPermission(dc.RetainedTools(d)))
+		if fatal == nil {
+			av.Row(line)
+		}
+		return fatal
 	}
-	if line != "" {
-		av.Row(line)
+	link := func() error {
+		l, err := SetLink(in.o.Computer, in.c.Binary)
+		if err == nil {
+			av.Row(l)
+		}
+		return err
 	}
-	av.Succeed()
-
-	av.Start("PATH link")
-	l, err := SetLink(in.o.Computer, in.c.Binary)
-	if err != nil {
-		av.Fail(err)
-		return Refusal
-	}
-	av.Row(l)
-	av.Succeed()
-
-	in.removeSkill(av)
-	in.removeMinimalSkill(av)
-
-	av.Start("Machine service")
-	if err := in.setUpService(av, fresh); err != nil {
-		av.Fail(err)
-		return Refusal
-	}
-	av.Succeed()
-
-	in.verify(dc.RetainedTools(d), av)
-	in.reportInstructions(dc.RetainedTools(d), func(r string) bool { return retainedRoot(d, dc, r) }, av)
-	in.report(av)
-	return OK
+	return runStep(av, "Tool hooks", hooks) &&
+		runStep(av, "cursor-agent permission", permission) &&
+		runStep(av, "PATH link", link)
 }
 
 // retainedRoot: is the root ticked?

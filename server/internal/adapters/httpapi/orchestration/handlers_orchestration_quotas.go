@@ -338,9 +338,6 @@ func renderModelSelectionView(view orchestrationapp.ModelSelectionView) modelSel
 func (h *Handler) handleGetUIModelSelection(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(r.Context())
 	r = r.WithContext(ctx)
-	defer func() {
-		timer.LogRouteIfSlow(h.deps.Logger, "GET /api/v3/ui/model-selection", httpx.SlowStageThreshold)
-	}()
 	actor, _ := httpx.ActorFromContext(r.Context())
 	view, err := h.deps.Orchestration.GetUIModelSelection(r.Context(), actor)
 	timer.Mark("get_model_selection")
@@ -391,7 +388,6 @@ type listUIToolAccountsResponseJSON struct {
 func (h *Handler) handleListUIToolAccounts(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(r.Context())
 	r = r.WithContext(ctx)
-	defer func() { timer.LogRouteIfSlow(h.deps.Logger, "GET /api/v3/ui/tool-accounts", httpx.SlowStageThreshold) }()
 	actor, _ := httpx.ActorFromContext(r.Context())
 	list, err := h.deps.Orchestration.ListUIToolAccounts(r.Context(), actor)
 	timer.Mark("list_tool_accounts")
@@ -432,6 +428,7 @@ type connectorToolAccountBody struct {
 		WindowName  string   `json:"window_name"`
 		Utilization *float64 `json:"utilization"`
 		ResetsAt    string   `json:"resets_at"`
+		StartsAt    string   `json:"starts_at"`
 	} `json:"quotas"`
 }
 
@@ -478,8 +475,12 @@ func decodeConnectorToolAccount(ta connectorToolAccountBody) (orchestrationapp.C
 		if err != nil {
 			return orchestrationapp.ConnectorToolAccountInput{}, err
 		}
+		startsAt, err := parseOptionalTimestamp(q.StartsAt, "starts_at")
+		if err != nil {
+			return orchestrationapp.ConnectorToolAccountInput{}, err
+		}
 		qs = append(qs, orchestrationapp.ConnectorToolAccountQuotaInput{
-			Scope: q.Scope, Window: win, Utilization: q.Utilization, ResetsAt: resetsAt,
+			Scope: q.Scope, Window: win, Utilization: q.Utilization, ResetsAt: resetsAt, StartsAt: startsAt,
 		})
 	}
 	item.Quotas = qs

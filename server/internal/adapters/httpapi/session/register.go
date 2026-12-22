@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
 )
 
 // DeliverySessionCreditInput carries the session attributes needed to evaluate
@@ -112,7 +113,7 @@ func (h *Handler) requireSessionService(w http.ResponseWriter, r *http.Request) 
 	}
 	httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(
 		http.StatusServiceUnavailable,
-		httpx.CodeServiceUnavailable,
+		apiv3.CodeServiceUnavailable,
 		"Session service is not configured.",
 		"Retry later or contact the operator.",
 	))

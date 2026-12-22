@@ -340,9 +340,9 @@ func (r *Requesty) MachineAccounts() ([]contract.LocalAccount, error) {
 	}
 
 	key := r.accountKey(token)
-	accConf := map[string]any{"key": key}
+	accConf := contract.AccountConf{IdentityKey: key}
 	if u := r.quotaURL(); u != "" {
-		accConf["quota_url"] = u
+		accConf.QuotaURL = u
 	}
 	return []contract.LocalAccount{{
 		Provider:    requestyProvider,
@@ -373,14 +373,14 @@ func (r *Requesty) accountKey(token string) string {
 // Identifier returns the stable account key (`requesty:key:<digest>` or
 // `requesty:free`), never a raw token.
 func (*Requesty) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["key"].(string)
+	s := c.Conf.IdentityKey
 	return s
 }
 
 // ReadQuotasCondition reports why quota reading is skipped when no optional
 // quota_url is configured.
 func (r *Requesty) ReadQuotasCondition(c contract.LocalAccount) string {
-	if confString(c, "quota_url", r.quotaURL()) == "" {
+	if valueOr(c.Conf.QuotaURL, r.quotaURL()) == "" {
 		return "Requesty does not expose a quota endpoint (optional quota_url not configured)"
 	}
 	return ""
@@ -397,7 +397,7 @@ func (r *Requesty) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaR
 // ReadQuotas reads optional Requesty quota information when `quota_url` is
 // configured, keeping 502/503 short backoff separate from 429 quota pauses.
 func (r *Requesty) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
-	endpoint := confString(c, "quota_url", r.quotaURL())
+	endpoint := valueOr(c.Conf.QuotaURL, r.quotaURL())
 	if endpoint == "" {
 		return nil, &contract.Failure{Reason: "Requesty quota_url not configured", Code: apiv3.QuotaReadNoEndpoint}
 	}

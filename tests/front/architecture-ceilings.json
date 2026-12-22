@@ -62,10 +62,6 @@
     "sessions/sessions-tables.js": 168,
     "shell/app-auth.js": 244,
     "shell/app-chrome.js": 193,
-    "threads/share-pure.js": 156,
-    "threads/thread-composer.js": 314,
-    "threads/thread-live.js": 325,
-    "threads/thread.js": 176,
     "viewer/viewer-deck-pane.js": 220,
     "viewer/viewer.js": 379,
     "wakeups/wakeups-ui.js": 353

@@ -2,12 +2,14 @@ package projects
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 	"sort"
 	"strings"
 	"time"
+
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // -- Project CRUD, search & who-handles --------------------------------------
@@ -297,7 +299,12 @@ func (s *Service) createProjectInTx(ctx context.Context, actor domain.Actor, in 
 			return err
 		}
 		if strings.TrimSpace(in.Path) != "" && machineName != "" {
-			if m, err := s.stores.PresenceActivity.FindMachineByName(txCtx, actor.UserID, machineName); err == nil {
+			m, err := s.stores.PresenceActivity.FindMachineByName(txCtx, actor.UserID, machineName)
+			if err != nil && !errors.Is(err, domain.ErrNotFound) {
+				return domain.Unavailable(err)
+			}
+			// An unknown machine name leaves the project without a presence.
+			if err == nil {
 				_, err = s.stores.Presence.UpsertPresence(txCtx, domain.RepositoryPresence{
 					RepositoryID: created.ID,
 					MachineID:    m.ID,
