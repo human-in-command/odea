@@ -9,6 +9,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	messagingports "odea/server/internal/ports/messaging"
+	"odea/shared/apiv3"
 )
 
 type readAccessThreads struct {
@@ -162,6 +163,45 @@ func TestThreadReadAccessReturnsStorageErrors(t *testing.T) {
 		got, err := svc.ThreadReadAccess(context.Background(), session, 10)
 		if !errors.Is(err, boom) || got.Level != domain.ThreadReadNone {
 			t.Errorf("%s error: ThreadReadAccess = (%+v, %v), want none with the error", name, got, err)
+		}
+	}
+}
+
+func TestAuthorizeThreadContent(t *testing.T) {
+	t.Parallel()
+	session := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 7, SessionID: 70}
+	operator := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	threads, parts := readAccessFixture()
+	svc := newReadAccessService(threads, parts)
+	_, got, err := svc.AuthorizeThreadContent(context.Background(), session, 10)
+	if want := (domain.ThreadReadAccess{Level: domain.ThreadReadParticipant, ReadsFrom: 250}); err != nil || got != want {
+		t.Errorf("participant: (%+v, %v), want %+v", got, err, want)
+	}
+	th, got, err := svc.AuthorizeThreadContent(context.Background(), operator, 12)
+	if err != nil || th.ID != 12 || !got.ReadsContent() {
+		t.Errorf("operator: thread %d, (%+v, %v)", th.ID, got, err)
+	}
+	refused := []struct {
+		name   string
+		actor  domain.Actor
+		thread int64
+		code   apiv3.RefusalCode
+	}{
+		{"free thread not joined", session, 11, apiv3.CodeNotParticipant},
+		{"invitation thread not joined", session, 12, apiv3.CodeNotParticipant},
+		{"free thread of another owner", session, 13, apiv3.CodeNotFound},
+		{"team thread for participants only", session, 14, apiv3.CodeNotFound},
+		{"unknown thread", session, 99, apiv3.CodeNotFound},
+		{"operator of another owner", operator, 13, apiv3.CodeNotFound},
+		{"machine without session", domain.Actor{Kind: domain.ActorMachine, UserID: 1, AgentID: 7}, 11, apiv3.CodeSessionRequired},
+		{"gateway", domain.Actor{Kind: domain.ActorGateway, GatewayThreadID: 11}, 11, apiv3.CodeOutOfScope},
+		{"anonymous", domain.Actor{}, 11, apiv3.CodeOutOfScope},
+	}
+	for _, tc := range refused {
+		_, got, err := svc.AuthorizeThreadContent(context.Background(), tc.actor, tc.thread)
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || ref.Code != tc.code || got.ReadsContent() {
+			t.Errorf("%s: (%+v, %v), want refusal %s", tc.name, got, err, tc.code)
 		}
 	}
 }

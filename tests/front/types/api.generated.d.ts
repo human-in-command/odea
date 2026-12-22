@@ -2016,6 +2016,16 @@ export interface Apiv3MemoryJoinableThread {
   join: string;
 }
 
+/** Go: odea/shared/apiv3.MemoryRecallBlock */
+export type Apiv3MemoryRecallBlock = 'continuation' | 'header' | 'messages' | 'pinned_documents' | 'project_decisions' | 'thread_decisions';
+
+/** Go: odea/shared/apiv3.MemoryRecallResponse */
+export interface Apiv3MemoryRecallResponse {
+  thread_id: number;
+  text: string;
+  cut: Apiv3MemoryRecallBlock[] | null;
+}
+
 /** Go: odea/shared/apiv3.MemoryResultKind */
 export type Apiv3MemoryResultKind = 'decision' | 'document' | 'message' | 'thread';
 
@@ -10402,6 +10412,7 @@ export interface Routes {
   'GET /api/v3/threads/{thread_id}/gateways': Apiv3GatewayListResponse;
   'GET /api/v3/threads/{thread_id}/messages': MessagingMessagesPageResponse;
   'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}': ContentProposalDetailResponse;
+  'GET /api/v3/threads/{thread_id}/recall': Apiv3MemoryRecallResponse;
   'GET /api/v3/threads/{thread_id}/requests': Apiv3ThreadRequestsResponse;
   'GET /api/v3/threads/{thread_id}/secrets/{secret_id}': ContentClaimSecretResponse;
   'GET /api/v3/threads/{thread_id}/sheets': ThreadSheetsPayload;

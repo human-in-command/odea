@@ -1,0 +1,189 @@
+package postgres
+
+// The reads of a thread recall. Only SELECT statements: a recall never moves a
+// read receipt.
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"odea/server/internal/domain"
+	memoryports "odea/server/internal/ports/memory"
+)
+
+var _ memoryports.RecallSource = (*MemoryRecallRepo)(nil)
+
+// memoryRecallIDLimit bounds the ids of a recall header, far above what its
+// budget can show.
+const memoryRecallIDLimit = 200
+
+// MemoryRecallRepo reads what a thread recall shows besides the decisions.
+type MemoryRecallRepo struct {
+	pool *pgxpool.Pool
+}
+
+// NewMemoryRecallRepo creates a MemoryRecallRepo on pool.
+func NewMemoryRecallRepo(pool *pgxpool.Pool) *MemoryRecallRepo {
+	return &MemoryRecallRepo{pool: pool}
+}
+
+// OpenCards returns the cards of the thread still waiting for a human.
+func (r *MemoryRecallRepo) OpenCards(ctx context.Context, threadID, readsFrom int64) ([]int64, error) {
+	return r.messageIDs(ctx, "list open cards", `
+		SELECT DISTINCT m.id
+		FROM messages m
+		JOIN request_statuses rs ON rs.message_id = m.id AND rs.done_at IS NULL
+		JOIN agents ta ON ta.id = rs.agent_id AND ta.agent_type = 'human'
+		WHERE m.thread_id = $1 AND m.id >= $2 AND m.kind = 'request'
+		  AND m.deleted_at IS NULL AND m.archived_at IS NULL
+		  AND m.withdrawn_at IS NULL AND m.answered_at IS NULL
+		ORDER BY m.id DESC
+		LIMIT $3
+	`, threadID, readsFrom, memoryRecallIDLimit)
+}
+
+// WaitingRequests returns the requests waiting for the calling session, or for
+// the signed-in human.
+func (r *MemoryRecallRepo) WaitingRequests(ctx context.Context, actor domain.Actor, threadID, readsFrom int64) ([]int64, error) {
+	target := `rs.agent_id = $3 AND (rs.session_id IS NULL OR rs.session_id = $4)`
+	args := []any{threadID, readsFrom, actor.AgentID, actor.SessionID}
+	if actor.Kind == domain.ActorOperator {
+		target = `rs.agent_id IN (SELECT id FROM agents WHERE user_id = $3 AND agent_type = 'human')`
+		args = []any{threadID, readsFrom, actor.UserID}
+	}
+	return r.messageIDs(ctx, "list waiting requests", `
+		SELECT DISTINCT m.id
+		FROM messages m
+		JOIN request_statuses rs ON rs.message_id = m.id AND rs.done_at IS NULL
+		WHERE m.thread_id = $1 AND m.id >= $2 AND m.kind = 'request'
+		  AND m.deleted_at IS NULL AND m.archived_at IS NULL AND m.withdrawn_at IS NULL
+		  AND `+target+`
+		ORDER BY m.id DESC
+		LIMIT `+fmt.Sprint(memoryRecallIDLimit), args...)
+}
+
+func (r *MemoryRecallRepo) messageIDs(ctx context.Context, what, query string, args ...any) ([]int64, error) {
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", what, err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", what, err)
+	}
+	return ids, nil
+}
+
+// PinnedDocuments returns the pinned documents of the thread with their size. A
+// human does not see a document they were never handed.
+func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Actor, threadID int64) ([]domain.MemoryPinnedDocument, error) {
+	handed := ""
+	if actor.Kind == domain.ActorOperator {
+		handed = " AND " + handedDeckSQL
+	}
+	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
+		SELECT COALESCE(doc.id, d.id), d.title, GREATEST(d.round, 1),
+		       COALESCE((SELECT SUM(char_length(b.content)) FROM blocks b
+		                 WHERE b.deck_id = d.id AND b.archived_at IS NULL),
+		                char_length(doc.content), 0)
+		FROM deck_threads dt
+		JOIN decks d ON d.id = dt.deck_id
+		LEFT JOIN LATERAL (
+			SELECT id, content FROM documents
+			WHERE deck_id = d.id AND archived_at IS NULL
+			ORDER BY id DESC LIMIT 1
+		) doc ON true
+		WHERE dt.thread_id = $1
+		  AND COALESCE(dt.pinned_at, CASE WHEN dt.is_origin THEN d.pinned_at END) IS NOT NULL
+		  AND d.archived_at IS NULL
+	`+handed, threadID)
+	if err != nil {
+		return nil, fmt.Errorf("list pinned documents: %w", err)
+	}
+	docs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.MemoryPinnedDocument, error) {
+		var d domain.MemoryPinnedDocument
+		err := row.Scan(&d.ID, &d.Title, &d.Version, &d.Runes)
+		return d, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read pinned documents: %w", err)
+	}
+	return docs, nil
+}
+
+// LatestMessages returns the latest messages of the thread a recall may show.
+func (r *MemoryRecallRepo) LatestMessages(
+	ctx context.Context, viewerUserID, threadID, readsFrom int64, limit int,
+) ([]domain.MemoryRecallMessage, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT id, kind, created_at, COALESCE(author_agent, 0), COALESCE(summary, ''), content
+		FROM messages
+		WHERE thread_id = $1 AND id >= $2 AND kind <> 'system'
+		  AND deleted_at IS NULL AND archived_at IS NULL AND withdrawn_at IS NULL
+		ORDER BY id DESC
+		LIMIT $3
+	`, threadID, readsFrom, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list latest messages: %w", err)
+	}
+	var authorIDs []int64
+	messages, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.MemoryRecallMessage, error) {
+		var m domain.MemoryRecallMessage
+		var author int64
+		err := row.Scan(&m.ID, &m.Kind, &m.At, &author, &m.Summary, &m.Content)
+		authorIDs = append(authorIDs, author)
+		return m, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read latest messages: %w", err)
+	}
+	names, err := recallAuthorNames(ctx, q, viewerUserID, authorIDs)
+	if err != nil {
+		return nil, err
+	}
+	for i := range messages {
+		messages[i].Author = names[authorIDs[i]]
+		if messages[i].Author == "" {
+			messages[i].Author = "Odea"
+		}
+	}
+	return messages, nil
+}
+
+// recallAuthorNames names each author as the viewer may read it: the agent of
+// another owner by its public name, under the rule of the thread lines.
+func recallAuthorNames(ctx context.Context, q Querier, viewerUserID int64, authorIDs []int64) (map[int64]string, error) {
+	ids := dedupePositiveIDs(authorIDs)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	meta, err := loadSanitizeAgentMeta(ctx, q, ids)
+	if err != nil {
+		return nil, fmt.Errorf("load message authors: %w", err)
+	}
+	var foreign []int64
+	for id, am := range meta {
+		if isForeignNonHumanAgent(am, viewerUserID, false) {
+			foreign = append(foreign, id)
+		}
+	}
+	public := resolvePublicAgentNames(ctx, q, foreign, nil)
+	names := make(map[int64]string, len(meta))
+	for id, am := range meta {
+		names[id] = am.handle
+		if !isForeignNonHumanAgent(am, viewerUserID, false) {
+			continue
+		}
+		names[id] = public[id].Name
+		if names[id] == "" {
+			names[id] = domain.ResolvePublicAgentName(domain.PublicAgentNameInput{
+				OwnerDisplayName: am.ownerName, AgentType: am.agentType,
+			}).Name
+		}
+	}
+	return names, nil
+}

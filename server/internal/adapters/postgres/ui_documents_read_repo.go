@@ -42,6 +42,10 @@ func (r *ContentRepo) ListHumanSelfAgentIDs(ctx context.Context, userID int64) (
 	return out, rows.Err()
 }
 
+// handedDeckSQL keeps the decks a human has been handed: only a first draft is
+// left out, a deck revised in a later round stays listed (#130).
+const handedDeckSQL = `NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft' AND COALESCE(d.round, 1) <= 1)`
+
 // deckInboxScopeWhereParts returns the filters a scope adds to the deck inbox
 // query. Each one only skips rows the For you judge always drops, so the
 // judge's result does not change; filed decks are not filtered out, since
@@ -66,8 +70,7 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 	args := []any{userID}
 	whereParts := []string{
 		"t.state <> 'archived'",
-		// only a first draft is left out: a deck revised in a later round stays listed (#130)
-		"NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft' AND COALESCE(d.round, 1) <= 1)",
+		handedDeckSQL,
 		visibleDeckThreadSQL,
 	}
 	scopeParts, err := deckInboxScopeWhereParts(scope)
