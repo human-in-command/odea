@@ -16,6 +16,17 @@ func ReadCapabilities(raw []byte) apiv3.Capabilities {
 	return caps
 }
 
+// ReadCapabilitiesObject is ReadCapabilities for a reader that tells a column
+// holding no document from an empty one: nil when raw is not a JSON object.
+func ReadCapabilitiesObject(raw []byte) *apiv3.Capabilities {
+	var probe struct{}
+	if _, ok := apiv3.DecodeObject(raw, &probe); !ok {
+		return nil
+	}
+	caps := ReadCapabilities(raw)
+	return &caps
+}
+
 // ReadAccountMachine reads one machine entry of an account's capabilities; ok
 // is false when it is not an object.
 func ReadAccountMachine(raw []byte) (machine apiv3.AccountMachine, ok bool) {

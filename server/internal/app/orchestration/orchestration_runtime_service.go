@@ -129,17 +129,21 @@ func readQuotaBackoff(caps []byte) *quotaBackoffState {
 // domain.WriteAccountBackoff, and a successful reading says nothing of the
 // account's ability to work (#942).
 func writeQuotaBackoff(caps []byte, st *quotaBackoffState) []byte {
-	root := make(map[string]any)
+	root := make(map[string]json.RawMessage)
 	if len(caps) > 0 {
 		_ = json.Unmarshal(caps, &root)
+	}
+	if root == nil {
+		root = make(map[string]json.RawMessage)
 	}
 	if st == nil {
 		delete(root, quotaReadBackoffKey)
 	} else {
-		root[quotaReadBackoffKey] = map[string]any{
-			"n":     st.N,
-			"until": st.Until.UTC().Format(time.RFC3339Nano),
+		entry, err := json.Marshal(apiv3.StoredBackoff{N: st.N, Until: st.Until.UTC().Format(time.RFC3339Nano)})
+		if err != nil {
+			return caps
 		}
+		root[quotaReadBackoffKey] = entry
 	}
 	b, err := json.Marshal(root)
 	if err != nil {
