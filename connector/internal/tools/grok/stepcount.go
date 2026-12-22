@@ -156,42 +156,47 @@ func (a *Agent) settleCount(c *conversation, ev *persistedTurn, output string) {
 		if st != nil && st.Done {
 			return
 		}
-		offset := int64(0)
-		if st != nil {
-			offset = st.Offset
-		}
-		// The file is read outside the lock, a bounded piece at a time: more
-		// comes back when the rest of the output is longer than the piece.
-		chunk, size, ok := turnspine.ReadTail(ev.Output, offset)
-		base := st
-		if base == nil {
-			base = &counted{Key: key}
-		}
-		if ok && base.Offset > size { // the output restarted: counted again from its start
-			base = &counted{Key: key, Steps: base.Steps}
-		}
-		final := !ok || base.Offset+int64(len(chunk)) >= size
-		next, r := advanceTail(base, chunk, final)
-		if !final && next.Offset == base.Offset { // one line longer than the piece: take it whole
-			final = true
-			next, r = advanceTail(base, chunk, true)
-		}
-		next.Done = final
-		a.Mu.Lock()
-		if c.Counted != raw { // another look moved the count on: start again from its state
-			a.Mu.Unlock()
-			continue
-		}
-		c.Tokens = addSteps(c.Tokens, r, turnspine.NowISO())
-		if r.Steps > 0 && base.Steps == 0 {
-			c.Tokens.Turns++ // a turn is counted once, at its first step
-		}
-		c.Counted = next
-		a.Mu.Unlock()
-		if final {
+		if final, applied := a.settlePiece(c, ev, key, raw, st); applied && final {
 			return
 		}
 	}
+}
+
+// settlePiece: one piece of the rest of the turn's output file, read outside the
+// lock, a bounded piece at a time (more comes back when the rest is longer). It
+// reports whether that piece closed the count, and false when another look moved
+// the count on first: the caller starts again from the state it finds.
+func (a *Agent) settlePiece(c *conversation, ev *persistedTurn, key string, raw, st *counted) (final, applied bool) {
+	offset := int64(0)
+	if st != nil {
+		offset = st.Offset
+	}
+	chunk, size, ok := turnspine.ReadTail(ev.Output, offset)
+	base := st
+	if base == nil {
+		base = &counted{Key: key}
+	}
+	if ok && base.Offset > size { // the output restarted: counted again from its start
+		base = &counted{Key: key, Steps: base.Steps}
+	}
+	final = !ok || base.Offset+int64(len(chunk)) >= size
+	next, r := advanceTail(base, chunk, final)
+	if !final && next.Offset == base.Offset { // one line longer than the piece: take it whole
+		final = true
+		next, r = advanceTail(base, chunk, true)
+	}
+	next.Done = final
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	if c.Counted != raw {
+		return false, false
+	}
+	c.Tokens = addSteps(c.Tokens, r, turnspine.NowISO())
+	if r.Steps > 0 && base.Steps == 0 {
+		c.Tokens.Turns++ // a turn is counted once, at its first step
+	}
+	c.Counted = next
+	return final, true
 }
 
 // noteSettling: the Settling hook of the base — the persisted turn a readopted

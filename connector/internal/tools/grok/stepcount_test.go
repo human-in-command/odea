@@ -180,9 +180,9 @@ func TestCountedTotalEqualsWholeTurn(t *testing.T) {
 
 // A turn found dead at startup, never watched: its whole output is counted once.
 func TestUnwatchedTurnIsCountedAtItsEnd(t *testing.T) {
-	a, c, ev, _ := countTestTurn(t)
-	out := stepUsage + stepUsage
-	a.settleCount(c, ev, out)
+	a, c, ev, out := countTestTurn(t)
+	appendTo(t, out, stepUsage+stepUsage)
+	a.settleCount(c, ev, readOutput(t, out))
 	if c.Tokens.Requests != 2 || c.Tokens.Turns != 1 {
 		t.Fatalf("%+v", c.Tokens)
 	}
@@ -190,10 +190,10 @@ func TestUnwatchedTurnIsCountedAtItsEnd(t *testing.T) {
 
 // Settling the same turn twice adds nothing the second time.
 func TestSettlingTwiceCountsOnce(t *testing.T) {
-	a, c, ev, _ := countTestTurn(t)
-	out := stepUsage + stepUsage
-	a.settleCount(c, ev, out)
-	a.settleCount(c, ev, out)
+	a, c, ev, out := countTestTurn(t)
+	appendTo(t, out, stepUsage+stepUsage)
+	a.settleCount(c, ev, readOutput(t, out))
+	a.settleCount(c, ev, readOutput(t, out))
 	if c.Tokens.Requests != 2 || c.Tokens.Turns != 1 {
 		t.Fatalf("counted twice: %+v", c.Tokens)
 	}
