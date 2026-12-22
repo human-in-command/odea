@@ -483,9 +483,9 @@ func (rt *Router) pulseForeignSessionsVisible(ctx context.Context, uid int64, si
 func (rt *Router) buildAutoHandoffPayload(ctx context.Context, uid int64) (*httpx.AutoHandoffSettingsResponse, error) {
 	return rt.ui().BuildAutoHandoffPayload(ctx, uid)
 }
-func (rt *Router) publishSessionTeamUIEventAsync(ctx context.Context, sids []int64, ev string) {
+func (rt *Router) publishSessionTeamUIEventAsync(ctx context.Context, sids []int64, ev domain.LiveEvent) {
 	rt.ui().PublishSessionTeamUIEventAsync(ctx, sids, ev)
 }
-func (rt *Router) publishUIEvent(ctx context.Context, ev string, tid int64, payload any) {
-	rt.ui().PublishUIEvent(ctx, ev, tid, payload)
+func (rt *Router) publishUIEvent(ctx context.Context, tid int64, live domain.LiveEvent) {
+	rt.ui().PublishUIEvent(ctx, tid, live)
 }

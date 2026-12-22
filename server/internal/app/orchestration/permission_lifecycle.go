@@ -166,12 +166,9 @@ func (s *Service) publishClosedPermissionRequests(ctx context.Context, closed []
 		return
 	}
 	for _, c := range closed {
-		raw, _ := json.Marshal(map[string]any{"request_id": c.RequestID, "state": c.State})
-		_ = s.bus.Publish(ctx, PermissionChannel(c.RequestID), ports.Event{
-			Type:       "permission.closed",
-			Payload:    raw,
-			OccurredAt: now,
-		})
+		// The payload holds strings only: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LivePermissionClosed{RequestID: c.RequestID, State: c.State}, "", now)
+		_ = s.bus.Publish(ctx, PermissionChannel(c.RequestID), ev)
 	}
 }
 

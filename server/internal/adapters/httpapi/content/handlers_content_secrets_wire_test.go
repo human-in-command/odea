@@ -217,7 +217,7 @@ func TestSecretEventsWireUnchanged(t *testing.T) {
 			"ttl_minutes":   15,
 			"message_id":    int64(99),
 		},
-		secretEntrustedEvent{
+		domain.LiveSecretEntrusted{
 			SecretID:     11,
 			ThreadID:     42,
 			Label:        "Token <prod> & staging",
@@ -230,7 +230,7 @@ func TestSecretEventsWireUnchanged(t *testing.T) {
 
 	assertSameMarshalBytes(t, "message.created",
 		map[string]any{"thread_id": int64(42), "message_id": int64(99)},
-		secretMessageCreatedEvent{ThreadID: 42, MessageID: 99},
+		domain.LiveMessagePosted{ThreadID: 42, MessageID: 99},
 	)
 
 	assertSameMarshalBytes(t, "secret.consumed",
@@ -239,7 +239,7 @@ func TestSecretEventsWireUnchanged(t *testing.T) {
 			"thread_id":   int64(42),
 			"consumed_at": now.UTC().Format(time.RFC3339Nano),
 		},
-		secretConsumedEvent{
+		domain.LiveSecretConsumed{
 			SecretID:   11,
 			ThreadID:   42,
 			ConsumedAt: now.UTC().Format(time.RFC3339Nano),
@@ -252,7 +252,7 @@ func TestSecretEventsWireUnchanged(t *testing.T) {
 			"thread_id":    int64(42),
 			"destroyed_at": now.UTC().Format(time.RFC3339Nano),
 		},
-		secretDestroyedEvent{
+		domain.LiveSecretDestroyed{
 			SecretID:    11,
 			ThreadID:    42,
 			DestroyedAt: now.UTC().Format(time.RFC3339Nano),
@@ -264,7 +264,7 @@ func TestSecretEventsWireUnchanged(t *testing.T) {
 		if messageID > 0 {
 			before["message_id"] = messageID
 		}
-		after := ThreadMessageWakeupEvent{
+		after := domain.LiveMessageCreated{
 			ThreadID:  42,
 			Kind:      domain.MessageKindSystem,
 			MessageID: messageID,

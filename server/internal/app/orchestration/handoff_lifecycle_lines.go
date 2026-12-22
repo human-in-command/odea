@@ -128,20 +128,10 @@ func (s *Service) publishHandoffStageLines(
 		if tr.ThreadID <= 0 || tr.MessageID <= 0 {
 			continue
 		}
-		payload := map[string]any{
-			"thread_id":  tr.ThreadID,
-			"message_id": tr.MessageID,
-			"handoff_id": handoffID,
-			"event":      "invited",
-		}
-		if raw, err := json.Marshal(payload); err == nil {
-			thCh := fmt.Sprintf("thread_%d", tr.ThreadID)
-			_ = s.bus.Publish(ctx, thCh, ports.Event{
-				Channel:    thCh,
-				Type:       "message_created",
-				Payload:    raw,
-				OccurredAt: now,
-			})
+		thCh := fmt.Sprintf("thread_%d", tr.ThreadID)
+		invited := domain.LiveMessageCreated{ThreadID: tr.ThreadID, MessageID: tr.MessageID, HandoffID: handoffID, Event: "invited"}
+		if ev, err := ports.NewEvent(invited, thCh, now); err == nil {
+			_ = s.bus.Publish(ctx, thCh, ev)
 		}
 	}
 }

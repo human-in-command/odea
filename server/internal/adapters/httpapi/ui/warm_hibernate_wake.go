@@ -2,12 +2,10 @@ package ui
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
 
-	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -51,26 +49,22 @@ func (h *Handler) PublishThreadMessageWakeup(ctx context.Context, threadID, mess
 	if h.deps.Clock != nil {
 		now = h.deps.Clock.Now().UTC()
 	}
-	payload := httpx.ThreadMessageWakeupEvent{
+	created := domain.LiveMessageCreated{
 		ThreadID: threadID,
-		Kind:     domain.MessageKind(kind),
+		Kind:     kind,
 	}
 	if messageID > 0 {
-		payload.MessageID = messageID
+		created.MessageID = messageID
 	}
-	raw, err := json.Marshal(payload)
-	if err != nil || len(raw) > apiv3.EventPayloadMaxBytes {
+	ev, err := ports.NewEvent(created, "", now)
+	if err != nil || len(ev.Payload) > apiv3.EventPayloadMaxBytes {
 		return
 	}
 	channels := h.collectThreadWakeupChannels(ctx, threadID)
 
 	for _, ch := range channels {
-		_ = h.deps.EventBus.Publish(ctx, ch, ports.Event{
-			Channel:    ch,
-			Type:       "message_created",
-			Payload:    raw,
-			OccurredAt: now,
-		})
+		ev.Channel = ch
+		_ = h.deps.EventBus.Publish(ctx, ch, ev)
 	}
 }
 

@@ -68,10 +68,10 @@ func (s *Service) terminateSessionWithReason(ctx context.Context, actor domain.A
 	if err != nil {
 		return domain.Action{}, err
 	}
-	s.publishMachineWake(ctx, sess.MachineID, "action.requested", map[string]any{
-		"action_id":  created.ID,
-		"type":       created.Type,
-		"session_id": sess.ID,
+	s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
+		ActionID:  created.ID,
+		SessionID: sess.ID,
+		Type:      created.Type,
 	})
 	return created, nil
 }

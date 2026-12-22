@@ -80,7 +80,7 @@ func TestSweepThreadsWithoutAgentClosesAndNamesCancelledWakeups(t *testing.T) {
 	if n != 1 || len(repo.closed) != 1 || repo.closed[0] != 10 {
 		t.Fatalf("closed = %v (n=%d), want only thread 10", repo.closed, n)
 	}
-	if len(evs) != 1 || evs[0].EventType != "thread.closed_no_agent" {
+	if len(evs) != 1 || evs[0].Event.LiveEventType() != domain.LiveTypeThreadClosedNoAgent {
 		t.Fatalf("events = %+v", evs)
 	}
 	if len(repo.stopped) != 1 || repo.stopped[0] != "thread_closed" {

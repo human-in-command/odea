@@ -2,7 +2,6 @@ package content
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
@@ -64,7 +63,7 @@ func (h *Handler) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 	}
 	h.deps.PublishThreadMessageWakeup(r.Context(), threadID, res.Record.MessageID, domain.MessageKindSystem)
 	if body.ForHuman {
-		if raw, err := json.Marshal(secretEntrustedEvent{
+		h.publishSecretEvent(r.Context(), domain.LiveSecretEntrusted{
 			SecretID:     res.Record.ID,
 			ThreadID:     res.Record.ThreadID,
 			Label:        res.Label,
@@ -72,15 +71,11 @@ func (h *Handler) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 			ExpiresAt:    res.Record.ExpiresAt.UTC().Format(time.RFC3339Nano),
 			TTLMinutes:   res.TTLMinutes,
 			MessageID:    res.Record.MessageID,
-		}); err == nil {
-			h.publishSecretEvent(r.Context(), "secret.entrusted", threadID, res.OwnerUserID, 0, raw)
-		}
-		if raw, err := json.Marshal(secretMessageCreatedEvent{
+		}, threadID, res.OwnerUserID, 0)
+		h.publishSecretEvent(r.Context(), domain.LiveMessagePosted{
 			ThreadID:  res.Record.ThreadID,
 			MessageID: res.Record.MessageID,
-		}); err == nil {
-			h.publishSecretEvent(r.Context(), "message.created", threadID, res.OwnerUserID, 0, raw)
-		}
+		}, threadID, res.OwnerUserID, 0)
 		httpx.WriteJSON(w, http.StatusCreated, entrustHumanSecretResponse{
 			ID:         res.Record.ID,
 			ThreadID:   res.Record.ThreadID,
@@ -145,13 +140,11 @@ func (h *Handler) handleRevealHumanSecret(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if raw, err := json.Marshal(secretConsumedEvent{
+	h.publishSecretEvent(r.Context(), domain.LiveSecretConsumed{
 		SecretID:   res.ID,
 		ThreadID:   res.ThreadID,
 		ConsumedAt: res.RevealedAt.UTC().Format(time.RFC3339Nano),
-	}); err == nil {
-		h.publishSecretEvent(r.Context(), "secret.consumed", threadID, res.OwnerUserID, actor.UserID, raw)
-	}
+	}, threadID, res.OwnerUserID, actor.UserID)
 	httpx.WriteJSON(w, http.StatusOK, revealHumanSecretResponse{
 		ID:         res.ID,
 		ThreadID:   res.ThreadID,
@@ -179,13 +172,11 @@ func (h *Handler) handleDestroyHumanSecret(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if raw, err := json.Marshal(secretDestroyedEvent{
+	h.publishSecretEvent(r.Context(), domain.LiveSecretDestroyed{
 		SecretID:    res.ID,
 		ThreadID:    res.ThreadID,
 		DestroyedAt: res.DestroyedAt.UTC().Format(time.RFC3339Nano),
-	}); err == nil {
-		h.publishSecretEvent(r.Context(), "secret.destroyed", threadID, res.OwnerUserID, actor.UserID, raw)
-	}
+	}, threadID, res.OwnerUserID, actor.UserID)
 	httpx.WriteJSON(w, http.StatusOK, destroyHumanSecretResponse{
 		ID:        res.ID,
 		ThreadID:  res.ThreadID,
@@ -193,13 +184,13 @@ func (h *Handler) handleDestroyHumanSecret(w http.ResponseWriter, r *http.Reques
 	})
 }
 
-func (h *Handler) publishSecretEvent(ctx context.Context, eventType string, threadID, ownerUserID, actorUserID int64, raw json.RawMessage) {
-	if h.deps.EventBus == nil || len(raw) == 0 {
+func (h *Handler) publishSecretEvent(ctx context.Context, live domain.LiveEvent, threadID, ownerUserID, actorUserID int64) {
+	if h.deps.EventBus == nil {
 		return
 	}
-	ev := ports.Event{
-		Type:    eventType,
-		Payload: raw,
+	ev, err := ports.NewEvent(live, "", time.Time{})
+	if err != nil {
+		return
 	}
 	if threadID > 0 {
 		_ = h.deps.EventBus.Publish(ctx, fmt.Sprintf("thread_%d", threadID), ev)

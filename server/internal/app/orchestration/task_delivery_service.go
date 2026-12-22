@@ -236,10 +236,8 @@ func (s *Service) postAndPublishTaskDelivery(
 	if err != nil {
 		return domain.Message{}, err
 	}
-	s.messaging.PublishThreadEvent(ctx, th, notifyMach, notifyUsers, "message_created", map[string]any{
-		"thread_id":  th.ID,
-		"message_id": created.ID,
-		"kind":       created.Kind,
+	s.messaging.PublishThreadEvent(ctx, th, notifyMach, notifyUsers, domain.LiveMessageCreated{
+		ThreadID: th.ID, MessageID: created.ID, Kind: string(created.Kind),
 	}, now)
 	return created, nil
 }

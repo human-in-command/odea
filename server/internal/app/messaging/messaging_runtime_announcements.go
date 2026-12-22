@@ -136,10 +136,8 @@ func (s *Service) WithdrawRequest(ctx context.Context, actor domain.Actor, messa
 	}
 
 	machines, users := collectAudience(th, parts)
-	s.publishThreadEvent(ctx, th, machines, users, "request.withdrawn", map[string]any{
-		"request_id":        messageID,
-		"thread_id":         th.ID,
-		"system_message_id": sysMsg.ID,
+	s.publishThreadEvent(ctx, th, machines, users, domain.LiveRequestWithdrawn{
+		RequestID: messageID, ThreadID: th.ID, SystemMessageID: sysMsg.ID,
 	}, now)
 
 	return WithdrawRequestResult{
@@ -173,9 +171,8 @@ func (s *Service) TakeAnnouncement(ctx context.Context, actor domain.Actor, mess
 	}
 	if liaisonThread.ID > 0 {
 		mach, users := collectAudience(liaisonThread, liaisonParts)
-		s.publishThreadEvent(ctx, liaisonThread, mach, users, "thread_created", map[string]any{
-			"thread_id": liaisonThread.ID,
-			"subject":   liaisonThread.Subject,
+		s.publishThreadEvent(ctx, liaisonThread, mach, users, domain.LiveThreadCreated{
+			ThreadID: liaisonThread.ID, Subject: liaisonThread.Subject,
 		}, now)
 	}
 	return taken, nil

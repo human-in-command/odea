@@ -35,7 +35,7 @@ type Deps struct {
 	Sessions *sessionapp.Service
 	Reads    *httpx.ReadModel
 
-	PublishSessionTeamUIEventAsync    func(ctx context.Context, sessionIDs []int64, eventType string)
+	PublishSessionTeamUIEventAsync    func(ctx context.Context, sessionIDs []int64, live domain.LiveEvent)
 	LaunchInstruction                 func(ctx context.Context, launch sessionports.WelcomeLaunchAction) string
 	ResolveSessionPathID              func(ctx context.Context, actor domain.Actor, raw string) (int64, error)
 	LoadProjectIndex                  func(ctx context.Context, userID int64) *domain.ProjectIndex

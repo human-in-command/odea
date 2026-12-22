@@ -34,11 +34,8 @@ func (s *Service) mutateReaction(ctx context.Context, actor domain.Actor, in Rea
 		return ReactionResult{}, err
 	}
 	if changed {
-		s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, "reaction_changed", map[string]any{
-			"thread_id":  thread.ID,
-			"message_id": in.MessageID,
-			"emoji":      emoji,
-			"set":        add,
+		s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, domain.LiveReactionChanged{
+			ThreadID: thread.ID, MessageID: in.MessageID, Emoji: emoji, Set: add,
 		}, now)
 	}
 	return ReactionResult{

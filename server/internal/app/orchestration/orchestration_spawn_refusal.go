@@ -453,23 +453,18 @@ func (s *Service) notifySpawnRefusal(
 	}
 
 	for _, p := range postedList {
-		wakeupPayload := map[string]any{
-			"thread_id":  p.threadID,
-			"message_id": p.msgID,
-			"event":      "launch_failed",
-			"kind":       "spawn_refused",
+		refused := domain.LiveMessageCreated{
+			ThreadID:  p.threadID,
+			MessageID: p.msgID,
+			Event:     "launch_failed",
+			Kind:      "spawn_refused",
 		}
 		if s.messaging != nil {
-			s.messaging.PublishThreadWakeup(ctx, p.threadID, "message_created", wakeupPayload, now)
+			s.messaging.PublishThreadWakeup(ctx, p.threadID, refused, now)
 		} else if s.bus != nil {
-			if raw, mErr := json.Marshal(wakeupPayload); mErr == nil {
-				ch := fmt.Sprintf("thread_%d", p.threadID)
-				_ = s.bus.Publish(ctx, ch, ports.Event{
-					Channel:    ch,
-					Type:       "message_created",
-					Payload:    raw,
-					OccurredAt: now,
-				})
+			ch := fmt.Sprintf("thread_%d", p.threadID)
+			if ev, mErr := ports.NewEvent(refused, ch, now); mErr == nil {
+				_ = s.bus.Publish(ctx, ch, ev)
 			}
 		}
 	}
