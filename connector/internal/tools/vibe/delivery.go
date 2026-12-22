@@ -154,6 +154,9 @@ func (a *Agent) planBatch(key string, file []entry) (plan batchPlan, outcome int
 	if id.Model != "" && !caps.ModelFlag {
 		sup = append(sup, [2]string{"VIBE_ACTIVE_MODEL", id.Model})
 	}
+	if err := a.checkGlobalMCP(a.turnEnv(a.confEnv(), role, sup)); err != nil {
+		return batchPlan{}, a.refused(key, err), false
+	}
 	return batchPlan{c: c, id: id, resumed: resumed, role: role, argv: argv, unit: unit, outputDir: outputDir, sup: sup}, 0, true
 }
 

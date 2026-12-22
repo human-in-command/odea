@@ -19,6 +19,7 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/toolcompat"
@@ -44,6 +45,8 @@ type conversation struct {
 // shared agent core; grok adds its own (welcome sheet, version cache, model
 // catalog, privacy configuration).
 type Agent struct {
+	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
+
 	turnspine.Core[*conversation]
 
 	sheet func(sid int64, short bool) (string, error) // the short welcome sheet (prompt.go)
@@ -279,6 +282,14 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	if err := a.CheckPrivacyConfig(); err != nil {
 		return nil, err
+	}
+	// Before anything is declared: a global server outside the allowlist refuses.
+	launchEnv := l.Env
+	if len(launchEnv) == 0 {
+		launchEnv = a.confEnv()
+	}
+	if err := a.checkGlobalMCP(a.turnEnv(launchEnv, l.Role)); err != nil {
+		return nil, contract.NewRefusal("%v", err)
 	}
 	model := strings.TrimSpace(l.Model)
 	if model == "" {

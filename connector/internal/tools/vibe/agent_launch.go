@@ -60,6 +60,14 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if err := a.approved(mainTree); err != nil {
 		return nil, err
 	}
+	// Before anything is declared: a global server outside the allowlist refuses.
+	env := l.Env
+	if len(env) == 0 {
+		env = a.confEnv()
+	}
+	if err := a.checkGlobalMCP(a.turnEnv(env, l.Role, nil)); err != nil {
+		return nil, contract.NewRefusal("%v", err)
+	}
 	model := strings.TrimSpace(l.Model)
 	if model == "" {
 		model = a.defaultModel()
@@ -111,10 +119,6 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	sup := append(identity(c), [2]string{"ODEA_VIBE_JOB", job})
 	if model != "" {
 		sup = append(sup, [2]string{"VIBE_ACTIVE_MODEL", model})
-	}
-	env := l.Env
-	if len(env) == 0 {
-		env = a.confEnv()
 	}
 	startedAt := time.Now()
 	t, scope, err := a.launchProcess(argv, root, a.turnEnv(env, l.Role, sup), unit)

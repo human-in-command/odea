@@ -1624,6 +1624,7 @@ export interface Apiv3InstallationMCP {
   project_mode: Apiv3ProjectMCPMode;
   global_scope: Apiv3GlobalMCPScope;
   detected_global_mcps?: string[];
+  global_unreadable?: boolean;
 }
 
 /** Go: odea/shared/apiv3.InstallationVerifyResponse */

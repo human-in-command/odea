@@ -40,7 +40,7 @@ test('MCP labels are plain text: no backtick in any language', async () => {
       assert.ok(!label.includes('`'), key);
     }
   }
-  assert.equal(seen, 56);
+  assert.equal(seen, 58);
 });
 
 test('globalMcpList: nothing to show without rows nor audit', () => {
@@ -74,4 +74,9 @@ test('globalMcpConfirm: one question per kind of 409, with the servers named by 
   assert.equal(globalMcpConfirm(body({ refused_global_mcps: [] }), 'a', 'excluded').key,
     'machines.mcp_confirm_first_exclude_none');
   assert.equal(globalMcpConfirm(body({ allowed_global_mcps: null }), 'a', 'removed').key, 'machines.mcp_confirm_last_none');
+});
+
+test('mcpOf: unreadable settings read unknown, never none', () => {
+  const unreadable = { mcp: { global_scope: 'auditable', global_unreadable: true } };
+  assert.equal(mcpOf(unreadable).globalKey, 'machines.mcp_global_unreadable');
 });

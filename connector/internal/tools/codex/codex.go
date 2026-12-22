@@ -38,6 +38,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/shared/toolcompat"
 )
@@ -58,6 +59,8 @@ var versionRe = regexp.MustCompile(`^[0-9]+\.[0-9]+(\.[0-9A-Za-z.+~-]+)?$`)
 
 // Codex: the adapter.
 type Codex struct {
+	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
+
 	contract.TurnReporter
 
 	machine   contract.Machine

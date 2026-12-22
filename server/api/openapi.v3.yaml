@@ -25880,6 +25880,8 @@ components:
             - auditable
             - isolated
             - unauditable
+        global_unreadable:
+          type: boolean
         project_mode:
           type: string
           enum:
