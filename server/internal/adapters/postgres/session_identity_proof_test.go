@@ -36,13 +36,13 @@ func TestUISessionListReportsSecretBinding(t *testing.T) {
 	sessions := postgres.NewSessionRepo(pool)
 	now := time.Now().UTC()
 	bound, err := sessions.CreateSession(ctx, domain.Session{
-		AgentID: agentID, Code: "pr1642a", Adapter: "gemini", WakeMode: "poll", StartedAt: now, SecretHash: testSecretHash(t, 3),
+		AgentID: agentID, Code: "ida01", Adapter: "gemini", WakeMode: "poll", StartedAt: now, SecretHash: testSecretHash(t, 3),
 	})
 	if err != nil {
 		t.Fatalf("create protected session: %v", err)
 	}
 	unbound, err := sessions.CreateSession(ctx, domain.Session{
-		AgentID: agentID, Code: "pr1642b", Adapter: "gemini", WakeMode: "poll", StartedAt: now.Add(time.Second),
+		AgentID: agentID, Code: "idb01", Adapter: "gemini", WakeMode: "poll", StartedAt: now.Add(time.Second),
 	})
 	if err != nil {
 		t.Fatalf("create open session: %v", err)
