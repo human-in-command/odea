@@ -313,38 +313,12 @@ func groupDeltasByProvider(deltas map[int64]AccountQuotaDelta, sumByAcc map[int6
 	return byProvider
 }
 
-// multiProviderTool reports whether a tool's sessions may carry a model of any
-// provider, as declared in the catalog.
-func multiProviderTool(tool string) bool {
-	t, ok := ActiveModelCatalog().Tool(tool)
-	return ok && t.MultiProvider
-}
-
 // ResolveUsageSessionProvider determines which provider a usage session draws on,
-// preferring the bound tool account provider (distinguishing opencode, openrouter,
-// kilo, requesty and local providers) before falling back to model prefixes and tool defaults.
-func ResolveUsageSessionProvider(accountProvider, model, agentType, adapter string) string {
+// preferring the bound tool account provider before falling back to the tool's
+// native catalog provider.
+func ResolveUsageSessionProvider(accountProvider, agentType, adapter string) string {
 	if p := strings.ToLower(strings.TrimSpace(accountProvider)); p != "" {
 		return p
-	}
-	m := strings.ToLower(strings.TrimSpace(model))
-	if multiProviderTool(adapter) || multiProviderTool(agentType) {
-		if prefix, _, hasSlash := strings.Cut(m, "/"); hasSlash {
-			switch prefix {
-			case "opencode":
-				return "opencode"
-			case "openrouter":
-				return "openrouter"
-			case "kilo":
-				return "kilo"
-			case "requesty":
-				return "requesty"
-			default:
-				// any other prefix is a local endpoint's id, not a provider name
-				return "local"
-			}
-		}
-		// a bare id: the tool's own default decides, as before
 	}
 	if p := ProviderOfTool(agentType); p != "" {
 		return p

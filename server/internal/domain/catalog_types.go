@@ -131,8 +131,14 @@ type CatalogOfferPolicy struct {
 
 // ProviderSpec holds metadata and policies owned by an AI provider.
 type ProviderSpec struct {
-	DisplayName            string              `json:"display_name"`
-	CautionFactor          float64             `json:"caution_factor,omitempty"`
+	DisplayName   string  `json:"display_name"`
+	CautionFactor float64 `json:"caution_factor,omitempty"`
+	// QuotaReadIntervalS sets the provider's polling cadence in seconds.
+	// OpenRouter uses 300 s because its only window is the UTC day's
+	// free-request counter, which an agent session can move by dozens between
+	// two readings (leaving a 15-minute default visibly frozen, while the 5h
+	// fast path never triggers on a "day" window), and the connector caches
+	// its key reading for 5 minutes so 300 s is the finest useful cadence.
 	QuotaReadIntervalS     int                 `json:"quota_read_interval_s,omitempty"`
 	QuotaReadFastIntervalS int                 `json:"quota_read_fast_interval_s,omitempty"`
 	PrimaryQuotaWindow     *CatalogQuotaWindow `json:"primary_quota_window,omitempty"`

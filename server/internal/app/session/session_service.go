@@ -71,6 +71,7 @@ type Stores struct {
 	UsageBatch     sessionports.SessionUsageBatchRepository
 	AdminMeta      sessionports.ConnectorSessionMetaRepository
 	ThreadZDR      ports.ThreadZDRRepository
+	Installations  sessionports.InstallationLookup
 }
 
 // Service manages session declaration, listing, and welcome sheets.
@@ -336,7 +337,11 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 			roleToCreate = ""
 		}
 	}
-	created, err := s.allocateDeclaredSessionCode(txCtx, actor, in, idn, agent, roleToCreate, now)
+	instID, accID, err := s.resolveDeclaredSessionAccount(txCtx, actor.MachineID, idn)
+	if err != nil {
+		return DeclareSessionResult{}, err
+	}
+	created, err := s.allocateDeclaredSessionCode(txCtx, actor, in, idn, agent, roleToCreate, instID, accID, now)
 	if err != nil {
 		return DeclareSessionResult{}, err
 	}
@@ -369,7 +374,33 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 	}, nil
 }
 
-func (s *Service) allocateDeclaredSessionCode(txCtx context.Context, actor domain.Actor, in DeclareSessionInput, idn declareSessionIdentity, agent domain.Agent, roleToCreate string, now time.Time) (domain.Session, error) {
+func (s *Service) resolveDeclaredSessionAccount(ctx context.Context, machineID int64, idn declareSessionIdentity) (*int64, *int64, error) {
+	if s.stores.Installations == nil || machineID <= 0 {
+		return nil, nil, nil
+	}
+	cat := domain.ActiveModelCatalog()
+	tried := make(map[string]bool, 4)
+	for _, raw := range []string{idn.adapter, idn.agentType} {
+		for _, candidate := range []string{cat.NormalizeToolAlias(raw), strings.TrimSpace(raw)} {
+			key := strings.ToLower(strings.TrimSpace(candidate))
+			if key == "" || tried[key] {
+				continue
+			}
+			tried[key] = true
+			inst, err := s.stores.Installations.FindInstallationByMachineAndTool(ctx, machineID, candidate)
+			if err == nil {
+				instID, accID := domain.ResolveSessionAccountAtCreation(inst)
+				return instID, accID, nil
+			}
+			if !errors.Is(err, domain.ErrNotFound) {
+				return nil, nil, err
+			}
+		}
+	}
+	return nil, nil, nil
+}
+
+func (s *Service) allocateDeclaredSessionCode(txCtx context.Context, actor domain.Actor, in DeclareSessionInput, idn declareSessionIdentity, agent domain.Agent, roleToCreate string, instID, accID *int64, now time.Time) (domain.Session, error) {
 	var created domain.Session
 	for attempt := 0; attempt < 5; attempt++ {
 		code, err := shared.RandomFromAlphabet(sessionCodeAlphabet, 5)
@@ -377,18 +408,20 @@ func (s *Service) allocateDeclaredSessionCode(txCtx context.Context, actor domai
 			return domain.Session{}, err
 		}
 		created, err = s.stores.Lifecycle.CreateSession(txCtx, domain.Session{
-			AgentID:    agent.ID,
-			Code:       code,
-			Role:       roleToCreate,
-			SessionKey: idn.sessionKey,
-			Adapter:    idn.adapter,
-			WakeMode:   idn.wakeMode,
-			StartedAt:  now,
-			LastSeenAt: now,
-			PID:        in.PID,
-			CWD:        idn.cleanCWD,
-			RepoRemote: idn.cleanRemote,
-			RepoRoot:   idn.cleanRoot,
+			AgentID:        agent.ID,
+			Code:           code,
+			Role:           roleToCreate,
+			SessionKey:     idn.sessionKey,
+			Adapter:        idn.adapter,
+			WakeMode:       idn.wakeMode,
+			StartedAt:      now,
+			LastSeenAt:     now,
+			PID:            in.PID,
+			CWD:            idn.cleanCWD,
+			RepoRemote:     idn.cleanRemote,
+			RepoRoot:       idn.cleanRoot,
+			InstallationID: instID,
+			ToolAccountID:  accID,
 			// Its welcome sheet is current: nothing to announce.
 			NewsThrough: domain.LatestAgentNewsID(),
 		})

@@ -171,7 +171,7 @@ func findFreeAccountFromActionParams(raw []byte, accounts []domain.ToolAccount) 
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &params)
 	}
-	prov := domain.ResolveUsageSessionProvider(params.Provider, params.Model, params.Tool, params.Tool)
+	prov := domain.ResolveUsageSessionProvider(params.Provider, params.Tool, params.Tool)
 	if prov == "" {
 		return domain.ToolAccount{}, false
 	}

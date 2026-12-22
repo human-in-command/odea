@@ -66,7 +66,14 @@ func (s *Service) PutConnectorSessionMetrics(
 	if err != nil {
 		return nil, err
 	}
-	acks, work, recs := prepareConnectorSessionMetrics(items, actor.MachineID, guards, now)
+	var insts []domain.Installation
+	if s.stores.Installations != nil && needsMetricAccountBinding(items, actor.MachineID, guards) {
+		insts, err = s.stores.Installations.ListInstallationsByMachine(ctx, actor.MachineID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	acks, work, recs := prepareConnectorSessionMetrics(items, actor.MachineID, guards, insts, now)
 	// Phase 2: one transaction (one commit) for every accepted session.
 	observed, err := s.persistConnectorSessionMetricsTx(ctx, recs, work, now)
 	if err != nil {
@@ -120,7 +127,63 @@ func normalizeMetricState(raw string) string {
 	}
 }
 
-func prepareConnectorSessionMetrics(items []ConnectorSessionMetricInput, machineID int64, guards map[int64]orchestrationports.ConnectorSessionGuard, now time.Time) ([]ConnectorSessionAck, []*connectorSessionMetricWork, []domain.SessionMetricRecord) {
+func needsMetricAccountBinding(items []ConnectorSessionMetricInput, machineID int64, guards map[int64]orchestrationports.ConnectorSessionGuard) bool {
+	for _, it := range items {
+		g, ok := guards[it.SessionID]
+		if !ok || g.Ended || g.MachineID != machineID || g.ToolAccountID != nil {
+			continue
+		}
+		if model := strings.TrimSpace(it.Model); model != "" && !domain.IsToolOwnPick(model) {
+			return true
+		}
+	}
+	return false
+}
+
+func resolveMetricSessionAccount(it ConnectorSessionMetricInput, g orchestrationports.ConnectorSessionGuard, insts []domain.Installation) (*int64, *int64) {
+	if g.ToolAccountID != nil || len(insts) == 0 {
+		return nil, nil
+	}
+	model := strings.TrimSpace(it.Model)
+	if model == "" || domain.IsToolOwnPick(model) {
+		return nil, nil
+	}
+	inst, ok := findMetricSessionInstallation(it, g, insts)
+	if !ok {
+		return nil, nil
+	}
+	var instID *int64
+	if g.InstallationID == nil && inst.ID > 0 {
+		id := inst.ID
+		instID = &id
+	}
+	return instID, domain.ResolveSessionAccountFromInstallation(model, inst.Accounts, inst.ToolAccountID)
+}
+
+func findMetricSessionInstallation(it ConnectorSessionMetricInput, g orchestrationports.ConnectorSessionGuard, insts []domain.Installation) (domain.Installation, bool) {
+	if g.InstallationID != nil && *g.InstallationID > 0 {
+		for _, inst := range insts {
+			if inst.ID == *g.InstallationID {
+				return inst, true
+			}
+		}
+	}
+	cat := domain.ActiveModelCatalog()
+	for _, raw := range []string{it.Tool, g.Adapter, g.AgentType} {
+		norm := strings.ToLower(strings.TrimSpace(cat.NormalizeToolAlias(raw)))
+		if norm == "" {
+			continue
+		}
+		for _, inst := range insts {
+			if strings.EqualFold(cat.NormalizeToolAlias(inst.Tool), norm) {
+				return inst, true
+			}
+		}
+	}
+	return domain.Installation{}, false
+}
+
+func prepareConnectorSessionMetrics(items []ConnectorSessionMetricInput, machineID int64, guards map[int64]orchestrationports.ConnectorSessionGuard, insts []domain.Installation, now time.Time) ([]ConnectorSessionAck, []*connectorSessionMetricWork, []domain.SessionMetricRecord) {
 	acks := make([]ConnectorSessionAck, len(items))
 	work := make([]*connectorSessionMetricWork, len(items))
 	recs := make([]domain.SessionMetricRecord, 0, len(items))
@@ -129,25 +192,28 @@ func prepareConnectorSessionMetrics(items []ConnectorSessionMetricInput, machine
 			acks[i] = ack
 			continue
 		}
+		g := guards[it.SessionID]
+		instID, accID := resolveMetricSessionAccount(it, g, insts)
 		nature := normalizeMetricNature(it.Nature)
 		mState := normalizeMetricState(it.MetricState)
 		capsJSON := marshalSessionCapabilities(it.Present, it.Missing, it.MissingKinds, it.Version)
 		measuredAt := now
 		recs = append(recs, domain.SessionMetricRecord{
-			SessionID:    it.SessionID,
-			ContextUsed:  it.ContextUsed,
-			ContextMax:   it.ContextMax,
-			Nature:       nature,
-			MetricState:  mState,
-			MetricReason: strings.TrimSpace(it.MetricReason),
-			MeasuredAt:   &measuredAt,
-			MeasuredFor:  it.MeasuredFor,
-			Model:        strings.TrimSpace(it.Model),
-			Reasoning:    strings.TrimSpace(it.Reasoning),
-			Capabilities: capsJSON,
-			InTurn:       it.InTurn,
+			SessionID:      it.SessionID,
+			ContextUsed:    it.ContextUsed,
+			ContextMax:     it.ContextMax,
+			Nature:         nature,
+			MetricState:    mState,
+			MetricReason:   strings.TrimSpace(it.MetricReason),
+			MeasuredAt:     &measuredAt,
+			MeasuredFor:    it.MeasuredFor,
+			Model:          strings.TrimSpace(it.Model),
+			Reasoning:      strings.TrimSpace(it.Reasoning),
+			Capabilities:   capsJSON,
+			InTurn:         it.InTurn,
+			InstallationID: instID,
+			ToolAccountID:  accID,
 		})
-		g := guards[it.SessionID]
 		work[i] = &connectorSessionMetricWork{
 			it:            it,
 			nature:        nature,

@@ -39,6 +39,8 @@ type SessionMetricRecord struct {
 	Reasoning          string
 	Capabilities       []byte
 	InTurn             *bool
+	InstallationID     *int64
+	ToolAccountID      *int64
 }
 
 // SessionTokenBaseline holds the previous cumulative token counters for a session
