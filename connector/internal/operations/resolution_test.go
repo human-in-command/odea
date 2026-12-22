@@ -5,7 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 // "Resolved": `odea bloc resoudre|rouvrir <fil> <remarque>`, without a body
@@ -13,8 +14,8 @@ import (
 // marks a resolved remark "(résolue)".
 
 func TestBlockResolve(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("remark", pyjson.O("id", int64(5), "resolved_at", "2026-10-10T14:00:00Z"),
-		"already", false), nil)
+	resolvedAt := "2026-10-10T14:00:00Z"
+	g, seenSet := fakeOperations(v3fake.JSON(apiv3.RemarkResolutionResponse{Remark: apiv3.RemarkResponse{ID: 5, ResolvedAt: &resolvedAt}}), nil)
 	output, err := g.block(A{"operation": grammar.Str("resolve"), "thread": grammar.Int64(88), "n": grammar.Int64(5)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -29,7 +30,7 @@ func TestBlockResolve(t *testing.T) {
 }
 
 func TestBlockReopen(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("remark", pyjson.O("id", int64(5)), "already", false), nil)
+	g, seenSet := fakeOperations(v3fake.JSON(apiv3.RemarkResolutionResponse{Remark: apiv3.RemarkResponse{ID: 5}}), nil)
 	output, err := g.block(A{"operation": grammar.Str("reopen"), "thread": grammar.Int64(88), "n": grammar.Int64(5)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +45,7 @@ func TestBlockResolveAlready(t *testing.T) {
 		"resolve": "remark #5 already resolved: nothing changed · thread 88",
 		"reopen":  "remark #5 already open: nothing changed · thread 88",
 	} {
-		g, _ := fakeOperations(pyjson.O("remark", pyjson.O("id", int64(5)), "already", true), nil)
+		g, _ := fakeOperations(v3fake.JSON(apiv3.RemarkResolutionResponse{Already: true, Remark: apiv3.RemarkResponse{ID: 5}}), nil)
 		output, err := g.block(A{"operation": grammar.Str(action), "thread": grammar.Int64(88), "n": grammar.Int64(5)}, nil)
 		if err != nil || output.Text != expected {
 			t.Errorf("%s : %q / %v", action, output.Text, err)
@@ -53,14 +54,14 @@ func TestBlockResolveAlready(t *testing.T) {
 }
 
 func TestReadingMarksResolved(t *testing.T) {
-	b := block(412, 3)
-	b.Set("remarks", []any{
-		pyjson.O("id", int64(5), "body", "Le titre est flou.", "by", pyjson.O("handle", "emma@humain"),
-			"at", "2026-10-09T18:10:00Z", "resolved_at", "2026-10-10T14:00:00Z", "resolved_by", "Emma"),
-		pyjson.O("id", int64(6), "body", "Encore.", "by", pyjson.O("handle", "emma@humain"),
-			"at", "2026-10-09T18:12:00Z", "resolved_at", nil),
-	})
-	g, _ := fakeOperations(b, nil)
+	b := v3fake.Block(412, 3)
+	resolvedAt, resolvedBy := "2026-10-10T14:00:00Z", "Emma"
+	b.Remarks = []apiv3.RemarkResponse{
+		{ID: 5, Body: "Le titre est flou.", By: v3fake.Actor("emma@humain"), At: "2026-10-09T18:10:00Z",
+			ResolvedAt: &resolvedAt, ResolvedBy: &resolvedBy},
+		{ID: 6, Body: "Encore.", By: v3fake.Actor("emma@humain"), At: "2026-10-09T18:12:00Z"},
+	}
+	g, _ := fakeOperations(v3fake.JSON(b), nil)
 	output, err := g.block(A{"operation": grammar.Str("read"), "thread": grammar.Int64(88), "n": grammar.Int64(412)}, nil)
 	if err != nil {
 		t.Fatal(err)

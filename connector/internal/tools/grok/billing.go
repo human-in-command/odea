@@ -115,9 +115,8 @@ func parseBilling(result json.RawMessage) (*contract.Quotas, error) {
 		return nil, readFailure("grok reported no current plan period")
 	}
 	return &contract.Quotas{
-		Plan:         contract.Truncate(strings.TrimSpace(doc.Tier), 40),
-		PlanNameOnly: true,
-		Reliability:  contract.Observed,
+		Plan:        contract.Truncate(strings.TrimSpace(doc.Tier), 40),
+		Reliability: contract.Observed,
 		Windows: []contract.Window{{
 			Window:       window,
 			ShareUnknown: true,

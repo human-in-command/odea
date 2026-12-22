@@ -2,10 +2,10 @@ package session
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
 )
@@ -215,15 +215,9 @@ func applyUIInstallations(snap *UISessionsSnapshot, installs []sessionports.UIIn
 }
 
 func extractActionEffortLevel(raw []byte) string {
-	if len(raw) == 0 {
-		return ""
-	}
-	var pMap map[string]any
-	if json.Unmarshal(raw, &pMap) != nil {
-		return ""
-	}
+	params := shared.ReadStoredObject(raw)
 	for _, key := range []string{"reasoning", "level", "effort"} {
-		if lvl, ok := pMap[key].(string); ok && lvl != "" {
+		if lvl, ok := shared.StoredValue[string](params[key]); ok && lvl != "" {
 			return lvl
 		}
 	}

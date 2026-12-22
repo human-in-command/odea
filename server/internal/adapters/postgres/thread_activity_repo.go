@@ -17,7 +17,7 @@ func (r *MessagingRepo) ListOpenActivitySessions(ctx context.Context, viewerUser
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		WHERE s.ended_at IS NULL
-		  AND a.agent_type NOT IN ('human', 'humain')
+		  AND a.agent_type <> 'human'
 		  AND ($1::bigint <= 0 OR COALESCE(a.user_id, m.owner_user_id, 0) = $1)
 	`, viewerUserID)
 	if err != nil {

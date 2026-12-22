@@ -17,7 +17,7 @@ func loadThreadOpenHumanCards(ctx context.Context, q Querier, threadID, readsFro
 		       ta.name, COALESCE(tm.name, '')
 		FROM messages m
 		JOIN request_statuses rs ON rs.message_id = m.id AND rs.done_at IS NULL
-		JOIN agents ta ON ta.id = rs.agent_id AND ta.agent_type IN ('human', 'humain')
+		JOIN agents ta ON ta.id = rs.agent_id AND ta.agent_type = 'human'
 		LEFT JOIN machines tm ON tm.id = ta.machine_id
 		WHERE m.thread_id = $1
 		  AND m.id >= $2

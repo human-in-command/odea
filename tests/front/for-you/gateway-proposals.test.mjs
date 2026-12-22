@@ -196,7 +196,7 @@ test('gateway_proposal and gateway_proposal_decided render localized lines in FR
 
 test('isGatewayParticipant filters technical gateway agents without affecting normal agents', () => {
   assert.equal(GP.isGatewayParticipant({ handle: 'guest-0e16fc200312@gateway', agent_type: 'guest', machine: 'gateway' }), true);
-  assert.equal(GP.isGatewayParticipant({ handle: 'guest-abc@other', agent_type: 'invite', machine: 'other' }), true);
+  assert.equal(GP.isGatewayParticipant({ handle: 'guest-abc@other', agent_type: 'guest', machine: 'other' }), true);
   assert.equal(GP.isGatewayParticipant({ handle: 'ext@gateway', agent_type: 'other', machine: 'other' }), true);
   assert.equal(GP.isGatewayParticipant({ handle: 'guest-bot@guest-box', agent_type: 'codex', machine: 'guest-box' }), false);
   assert.equal(GP.isGatewayParticipant({ handle: 'operator@odea', agent_type: 'human', machine: 'odea' }), false);

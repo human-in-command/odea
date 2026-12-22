@@ -13,17 +13,8 @@ import (
 
 // ExtractSystemOS returns the lowercased OS field from a JSON system blob.
 func ExtractSystemOS(raw []byte) string {
-	if len(raw) == 0 {
-		return ""
-	}
-	var m map[string]any
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return ""
-	}
-	if v, ok := m["os"].(string); ok {
-		return strings.ToLower(strings.TrimSpace(v))
-	}
-	return ""
+	v, _ := shared.StoredValue[string](shared.ReadStoredObject(raw)["os"])
+	return strings.ToLower(strings.TrimSpace(v))
 }
 
 // ResolveSessionTool extracts the declared tool slug from session capabilities, falling back to agentType.
@@ -46,36 +37,33 @@ func BuildWelcomeBirth(act *sessionports.WelcomeLaunchAction, extras sessionport
 }
 
 func buildLaunchedWelcomeBirth(act *sessionports.WelcomeLaunchAction) domain.WelcomeBirth {
-	var params map[string]any
-	if len(act.Parameters) > 0 {
-		_ = json.Unmarshal(act.Parameters, &params)
-	}
+	params := shared.ReadStoredObject(act.Parameters)
 	aid := act.ActionID
 	out := domain.WelcomeBirth{
 		Kind:   "launched",
 		Action: &aid,
 		Signer: act.RequesterHandle,
 	}
-	if v := jsonInt64(params, "brief_msg", "brief_message_id"); v != nil {
+	if v := storedInt64(params, "brief_msg", "brief_message_id"); v != nil {
 		out.BriefMessageID = v
 	}
-	if v := shared.JSONString(params, "modele", "model"); v != "" {
+	if v := params.String("modele", "model"); v != "" {
 		out.Model = &v
 	}
-	if v := shared.JSONString(params, "modele_source", "model_source"); v != "" {
+	if v := params.String("modele_source", "model_source"); v != "" {
 		norm := domain.LaunchModelSource(NormalizeModelSource(v))
 		out.ModelSource = &norm
 	} else if out.Model == nil {
 		src := domain.LaunchModelSourceTool
 		out.ModelSource = &src
 	}
-	out.LevelFallback = shared.LevelFallbackOf(params)
-	if params != nil && (params["relais"] != nil || params["handoff"] != nil) {
+	out.LevelFallback = shared.StoredLevelFallback(params)
+	if shared.StoredPresent(params["relais"]) || shared.StoredPresent(params["handoff"]) {
 		out.Kind = "successor"
-		if prev := shared.JSONString(params, "ancienne", "previous"); prev != "" {
+		if prev := params.String("ancienne", "previous"); prev != "" {
 			out.Previous = &prev
 		}
-		if first := jsonFirstThreadID(params, "fils", "threads"); first != nil {
+		if first := storedFirstThreadID(params, "fils", "threads"); first != nil {
 			out.FirstThread = first
 		}
 	}
@@ -126,36 +114,25 @@ func NormalizeModelSource(raw string) string {
 	}
 }
 
-func jsonInt64(m map[string]any, keys ...string) *int64 {
+func storedInt64(o shared.StoredObject, keys ...string) *int64 {
 	for _, k := range keys {
-		if m == nil {
-			return nil
-		}
-		switch v := m[k].(type) {
-		case float64:
+		if v, ok := shared.StoredValue[float64](o[k]); ok {
 			n := int64(v)
-			return &n
-		case int64:
-			n := v
 			return &n
 		}
 	}
 	return nil
 }
 
-func jsonFirstThreadID(m map[string]any, keys ...string) *int64 {
+func storedFirstThreadID(o shared.StoredObject, keys ...string) *int64 {
 	for _, k := range keys {
-		if m == nil {
-			return nil
-		}
-		arr, ok := m[k].([]any)
-		if !ok || len(arr) == 0 {
+		list := o.List(k)
+		if len(list) == 0 {
 			continue
 		}
-		if obj, ok := arr[0].(map[string]any); ok {
-			if id := jsonInt64(obj, "id"); id != nil {
-				return id
-			}
+		first, _ := shared.StoredValue[shared.StoredObject](list[0])
+		if id := storedInt64(first, "id"); id != nil {
+			return id
 		}
 	}
 	return nil

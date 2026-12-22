@@ -9,7 +9,8 @@ import (
 	"testing"
 
 	"odea/connector/internal/grammar"
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 func TestHandoffModelEffort(t *testing.T) {
@@ -58,7 +59,7 @@ func TestHandoffReasonOption(t *testing.T) {
 }
 
 func TestHandoffSendsBody(t *testing.T) {
-	g, seenSet := responses(pyjson.O("handoff", pyjson.O("id", int64(5)), "line", "x"))
+	g, seenSet := responses(v3fake.JSON(apiv3.HandoffRequestResponse{Handoff: apiv3.Handoff{ID: 5}, Line: "x"}))
 	if _, err := g.handoff(A{"session": grammar.Str("2643"), "effort": grammar.Str("max")}, nil); err != nil {
 		t.Fatal(err)
 	}

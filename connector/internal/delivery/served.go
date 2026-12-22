@@ -28,17 +28,6 @@ const (
 	maxServedText = 64000
 )
 
-type servedWelcomeRequest struct {
-	Tool          string `json:"tool"`
-	Source        string `json:"source"`
-	Body          string `json:"body"`
-	Characters    int    `json:"characters"`
-	Bytes         int    `json:"bytes"`
-	MaxCharacters int    `json:"max_characters"`
-	MaxBytes      int    `json:"max_bytes"`
-	Short         bool   `json:"short"`
-}
-
 func (a *Welcome) callRaw(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
 	if a.CallRaw != nil {
 		return a.CallRaw(method, path, body, timeout, session)
@@ -188,7 +177,7 @@ func (a *Welcome) pushServed(tool, source string, sid int64, text string, short 
 	if source == "" {
 		source = "startup"
 	}
-	body := servedWelcomeRequest{
+	body := apiv3.ServedWelcomeRequest{
 		Tool:          tool,
 		Source:        source,
 		Body:          text,

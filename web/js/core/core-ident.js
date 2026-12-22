@@ -200,12 +200,11 @@ export function doSessionName(x) {
   if (!x) return 'Odea';
   if (typeof x === 'string') return humanAgent(x);
   if (typeof x !== 'object') return 'Odea';
-  // The new contract names a human author `human`; the routes not moved yet, `humain`.
-  if (x.agent_type === HUMAN_TYPE || x.agent_type === 'human') {
+  if (x.agent_type === HUMAN_TYPE) {
     const n = x.display_name || x.name || String(x.handle || 'humain').split('@')[0];
     return n.charAt(0).toUpperCase() + n.slice(1);
   }
-  if (x.agent_type === 'guest' || x.agent_type === 'invite') {
+  if (x.agent_type === 'guest') {
     return x.display_name || x.name || humanAgent(sessionFields(x).handle);
   }
   const c = sessionFields(x);

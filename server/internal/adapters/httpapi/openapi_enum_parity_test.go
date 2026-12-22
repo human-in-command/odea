@@ -200,6 +200,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllPendingInviteStates()),
 			valuesOf(apiv3.AllPresenceStates()),
 			valuesOf(domain.AllThreadSheetStates()),
+			valuesOf(domain.AllMachineLoadStates()),
 		}},
 	}
 	for _, c := range cases {

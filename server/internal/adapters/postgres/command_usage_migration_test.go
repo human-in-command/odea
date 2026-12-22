@@ -80,7 +80,7 @@ func TestCommandUsageMigration000033(t *testing.T) {
 	if w.Totals.Uses != 6 || len(w.ByAgent) != 1 || w.ByAgent[0].Uses != 4 || w.ByAgent[0].AgentHandle != "worker@box33" {
 		t.Fatalf("window %+v", w)
 	}
-	purged, err := postgres.NewWorkerRepo(pool).PurgeOldRecords(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -90), 1000)
+	purged, err := postgres.NewWorkerRepo(pool).PurgeOldRecords(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), 1000)
 	if err != nil || purged.CommandUsage != 1 {
 		t.Fatalf("purge %+v err=%v", purged, err)
 	}

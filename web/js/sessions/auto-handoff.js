@@ -15,6 +15,12 @@
  */
 
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+/** @typedef {NonNullable<Reply<'GET /api/v3/ui/settings/auto-handoff'>>} Setting */
+/** @typedef {import('../core/core-pure.js').ReadOptions} ReadOptions */
+/** @typedef {ReturnType<typeof warmHibernateState>} WarmHibernateView */
+/** @typedef {{ idleInput: HTMLInputElement, ctxInput: HTMLInputElement, reqInput: HTMLInputElement, tokInput: HTMLInputElement }} WarmHibernateInputs */
+/** @typedef {HTMLElement & { __arme?: boolean }} ArmableButton */
+
 import { $, api, appendAll, clear, h } from '../core/core.js';
 import { bindDialog } from '../core/dialog.js';
 import { registerPoll } from '../core/poll.js';
@@ -31,20 +37,38 @@ import {
 const POLL_MS = 60000;
 const PATH = '/api/v3/ui/settings/auto-handoff';
 
-/** @type {Reply<'GET /api/v3/ui/settings/auto-handoff'> | null} */
+/** @type {Setting | null} */
 let setting = null;     // the last response read
-let error = null;      // the last failure of an action, said in the menu
-let whError = null;    // inline validation error for the warm hibernation form
-let whSaved = false;   // brief confirmation after saving warm hibernation thresholds
+/** @type {string | null} */
+let error = null;       // the last failure of an action, said in the menu
+/** @type {string | null} */
+let whError = null;     // inline validation error for the warm hibernation form
+let whSaved = false;    // brief confirmation after saving warm hibernation thresholds
 let whFallbackOpen = false;
+/** @type {(() => void) | null} */
 let timer = null;
 /** @type {ReturnType<typeof bindDialog> | null} */
 let popCtrl = null;
+
+/**
+ * An element of the page. Every selector used here names an HTML element.
+ * @param {string} sel
+ * @param {ParentNode} [root]
+ * @returns {HTMLElement | null}
+ */
+function pageEl(sel, root) {
+  return /** @type {HTMLElement | null} */ ($(sel, root));
+}
 
 function closePop() {
   if (popCtrl) popCtrl.close({ restoreFocus: false });
 }
 
+/**
+ * Sends one change of the setting, then redraws; a refusal is kept for the menu.
+ * @param {object} body
+ * @param {{ whForm?: boolean }} [opts]
+ */
 async function putDown(body, opts = {}) {
   try {
     setting = /** @type {Reply<'PUT /api/v3/ui/settings/auto-handoff'>} */ (await api('PUT', PATH, body));
@@ -65,6 +89,14 @@ async function putDown(body, opts = {}) {
   render(true);
 }
 
+/**
+ * A switch (`role="switch"`) that sends `body` when clicked.
+ * @param {boolean} on
+ * @param {string} label
+ * @param {object} body
+ * @param {string} [cls]
+ * @returns {HTMLButtonElement}
+ */
 function toggle(on, label, body, cls = '') {
   return h('button', { class: 'ra-inter' + (cls ? ' ' + cls : '') + (on ? ' on' : ''), type: 'button', role: 'switch',
     'aria-checked': on ? 'true' : 'false', 'aria-label': label,
@@ -73,9 +105,14 @@ function toggle(on, label, body, cls = '') {
   h('span', { text: on ? tr('ra.running') : tr('ra.stopped') }));
 }
 
-function warmHibernateSection(r) {
-  const wh = warmHibernateState(r);
+/**
+ * The four number inputs of the warm hibernation form, prefilled with the current state.
+ * @param {WarmHibernateView} wh
+ * @returns {WarmHibernateInputs}
+ */
+function warmHibernateInputs(wh) {
   const b = WARM_HIBERNATE_BOUNDS;
+  /** @type {HTMLInputElement} */
   const idleInput = h('input', {
     class: 'wh-input',
     type: 'number',
@@ -87,6 +124,7 @@ function warmHibernateSection(r) {
     value: String(wh.idleMinutes),
     'aria-label': tp('wh.idle_label'),
   });
+  /** @type {HTMLInputElement} */
   const ctxInput = h('input', {
     class: 'wh-input',
     type: 'number',
@@ -98,6 +136,7 @@ function warmHibernateSection(r) {
     value: String(wh.contextMin),
     'aria-label': tp('wh.context_label'),
   });
+  /** @type {HTMLInputElement} */
   const reqInput = h('input', {
     class: 'wh-input',
     type: 'number',
@@ -110,6 +149,7 @@ function warmHibernateSection(r) {
     placeholder: String(b.fallbackRequests.default),
     'aria-label': tp('wh.fallback_requests_label'),
   });
+  /** @type {HTMLInputElement} */
   const tokInput = h('input', {
     class: 'wh-input',
     type: 'number',
@@ -122,7 +162,57 @@ function warmHibernateSection(r) {
     placeholder: String(b.fallbackTokens.default),
     'aria-label': tp('wh.fallback_tokens_label'),
   });
+  return { idleInput, ctxInput, reqInput, tokInput };
+}
 
+/**
+ * The warm hibernation form's submit: validates the four fields, then saves only what changed.
+ * @param {Event} ev
+ * @param {WarmHibernateInputs} inputs
+ * @param {HTMLElement} statusEl
+ */
+function submitWarmHibernate(ev, inputs, statusEl) {
+  ev.preventDefault();
+  const check = validateWarmHibernateForm({
+    idleMinutes: inputs.idleInput.value,
+    contextMin: inputs.ctxInput.value,
+    fallbackRequests: inputs.reqInput.value,
+    fallbackTokens: inputs.tokInput.value,
+  });
+  if (check.ok === false) {
+    whError = check.error;
+    whSaved = false;
+    statusEl.className = 'ra-err wh-status';
+    statusEl.setAttribute('role', 'alert');
+    statusEl.textContent = check.error;
+    statusEl.hidden = false;
+    return;
+  }
+  const diff = warmHibernatePayloadDiff(setting, check.payload);
+  if (!diff) {
+    whError = null;
+    whSaved = true;
+    statusEl.className = 'wh-saved wh-status';
+    statusEl.setAttribute('role', 'status');
+    statusEl.textContent = tp('wh.saved');
+    statusEl.hidden = false;
+    return;
+  }
+  putDown(diff, { whForm: true });
+}
+
+/**
+ * The warm hibernation part of the menu: its switch, the form, and the fallback details.
+ * @param {Setting} r
+ * @returns {Array<Node>}
+ */
+function warmHibernateSection(r) {
+  const wh = warmHibernateState(r);
+  const b = WARM_HIBERNATE_BOUNDS;
+  const inputs = warmHibernateInputs(wh);
+  const { idleInput, ctxInput, reqInput, tokInput } = inputs;
+
+  /** @type {HTMLElement} */
   const statusEl = h('p', {
     class: whError ? 'ra-err wh-status' : 'wh-saved wh-status',
     role: whError ? 'alert' : 'status',
@@ -158,35 +248,7 @@ function warmHibernateSection(r) {
   const form = h('form', {
     class: 'wh-form',
     novalidate: true,
-    onsubmit: (ev) => {
-      ev.preventDefault();
-      const check = validateWarmHibernateForm({
-        idleMinutes: idleInput.value,
-        contextMin: ctxInput.value,
-        fallbackRequests: reqInput.value,
-        fallbackTokens: tokInput.value,
-      });
-      if (!check.ok) {
-        whError = /** @type {{ ok: false, field: string, error: string }} */ (check).error;
-        whSaved = false;
-        statusEl.className = 'ra-err wh-status';
-        statusEl.setAttribute('role', 'alert');
-        statusEl.textContent = /** @type {{ ok: false, field: string, error: string }} */ (check).error;
-        statusEl.hidden = false;
-        return;
-      }
-      const diff = warmHibernatePayloadDiff(setting, check.payload);
-      if (!diff) {
-        whError = null;
-        whSaved = true;
-        statusEl.className = 'wh-saved wh-status';
-        statusEl.setAttribute('role', 'status');
-        statusEl.textContent = tp('wh.saved');
-        statusEl.hidden = false;
-        return;
-      }
-      putDown(diff, { whForm: true });
-    },
+    onsubmit: (/** @type {Event} */ ev) => submitWarmHibernate(ev, inputs, statusEl),
   },
   h('div', { class: 'wh-grid' },
     h('label', { class: 'wh-field' },
@@ -211,9 +273,13 @@ function warmHibernateSection(r) {
   ];
 }
 
-function fillPop(pop) {
-  const r = setting;
-  const inter = toggle(r.active, tr('ra.title'), { active: !r.active });
+/**
+ * The menu's content, drawn from the setting `r`.
+ * @param {HTMLElement} pop
+ * @param {Setting} r
+ */
+function fillPop(pop, r) {
+  const masterSwitch = toggle(r.active, tr('ra.title'), { active: !r.active });
   const wp = wakeupsPauseSwitch(r);
   const choice = h('div', { class: 'ra-seuils', role: 'radiogroup', 'aria-label': tr('ra.threshold') },
     thresholds(r).map((s) => h('button', { class: 'chip' + (s.choisi ? ' on' : ''), type: 'button', role: 'radio',
@@ -221,7 +287,7 @@ function fillPop(pop) {
       text: s.texte,
       onclick: () => { if (!s.choisi) putDown({ threshold: s.valeur }); } })));
   appendAll(clear(pop), [
-    h('div', { class: 'ra-pop-h' }, h('b', { text: tr('ra.title') }), inter),
+    h('div', { class: 'ra-pop-h' }, h('b', { text: tr('ra.title') }), masterSwitch),
     h('div', { class: 'ra-lbl', text: tr('ra.threshold') }),
     choice,
     h('p', { class: 'ra-expl', text: explanation(r) }),
@@ -237,7 +303,7 @@ function fillPop(pop) {
 }
 
 function renderPauseIndicator() {
-  const ind = $('#wakeups-paused-ind');
+  const ind = pageEl('#wakeups-paused-ind');
   if (!ind) return;
   const p = wakeupsPauseIndicator(setting);
   ind.hidden = !p;
@@ -250,13 +316,19 @@ function renderPauseIndicator() {
   ]);
 }
 
+/**
+ * Redraws the header button, the menu (when open, unless the user types in it) and the entries.
+ * @param {boolean} [forcePop]
+ */
 function render(forcePop = false) {
-  const wrap = $('#releve-auto');
+  const wrap = pageEl('#releve-auto');
   if (!wrap) return;
   const b = button(setting);
   wrap.hidden = !b;
-  if (!b) { closePop(); renderPauseIndicator(); renderEntryMenu(); return; }
-  const btn = $('#releve-auto-btn'); const pop = $('#releve-auto-pop');
+  if (!b || !setting) { closePop(); renderPauseIndicator(); renderEntryMenu(); return; }
+  const btn = pageEl('#releve-auto-btn');
+  const pop = pageEl('#releve-auto-pop');
+  if (!btn || !pop) return;
   btn.dataset.etat = b.etat;
   btn.title = b.titre;
   btn.setAttribute('aria-label', b.titre);
@@ -265,18 +337,20 @@ function render(forcePop = false) {
     h('span', { class: 'ra-t' }, h('span', { class: 'ra-long', text: tr('ra.label') }),
       h('b', { text: setting.active ? ` ${k(setting.threshold)}` : ` ${tr('ra.off')}` }))]);
   renderPauseIndicator();
-  const editingInside = !forcePop && pop.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
-  if (!pop.hidden && !editingInside) fillPop(pop);
+  const active = document.activeElement;
+  const editingInside = !forcePop && active !== null && pop.contains(active) && active.tagName === 'INPUT';
+  if (!pop.hidden && !editingInside) fillPop(pop, setting);
   renderEntryMenu();
 }
 
 // On phones, the pill leaves the header (odea.css); the setting is in the ⋯ menu, an entry
 // "Auto handoff · 500 k" that opens the same panel. On desktop, the entry is not shown.
+/** @returns {HTMLElement | null} */
 function menuEntry() {
-  const menu = $('#menu-pop');
+  const menu = pageEl('#menu-pop');
   if (!menu) return null;
-  let e = $('.menu-successor', menu);
-  if (e) return e;
+  const existing = pageEl('.menu-successor', menu);
+  if (existing) return existing;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   for (const d of ['M4 12a8 8 0 0 1 13.7-5.6L20 8.5', 'M20 4v4.5h-4.5', 'M20 12a8 8 0 0 1-13.7 5.6L4 15.5', 'M4 20v-4.5h4.5']) {
@@ -284,7 +358,8 @@ function menuEntry() {
     p.setAttribute('d', d);
     svg.appendChild(p);
   }
-  e = h('button', { class: 'menu-item menu-successor', type: 'button', role: 'menuitem', hidden: true,
+  /** @type {HTMLButtonElement} */
+  const e = h('button', { class: 'menu-item menu-successor', type: 'button', role: 'menuitem', hidden: true,
     onclick: () => {
       // The ⋯ menu closes on this touch (app.js), then the panel opens: after propagation,
       // so the panel's "click outside" does not close it.
@@ -293,7 +368,7 @@ function menuEntry() {
   h('span', { class: 'menu-ic', 'aria-hidden': 'true' }, svg),
   h('span', { class: 'menu-txt' }, h('span', { class: 'menu-name' }),
     h('span', { class: 'menu-help', text: tp('ra.menu_help') })));
-  const anchor = $('.menu-item[data-view="personnes"]', menu) || $('.menu-item', menu);
+  const anchor = pageEl('.menu-item[data-view="personnes"]', menu) || pageEl('.menu-item', menu);
   if (anchor) anchor.before(e); else menu.appendChild(e);
   return e;
 }
@@ -307,23 +382,26 @@ function renderEntryMenu() {
   if (!e) return;
   const b = button(setting);
   e.hidden = !b || !(PHONE && PHONE.matches);
-  if (!b) return;
-  $('.menu-name', e).textContent = `${tr('ra.label')} · ${setting.active ? k(setting.threshold) : tr('ra.off')}`;
+  if (!b || !setting) return;
+  const name = pageEl('.menu-name', e);
+  if (name) name.textContent = `${tr('ra.label')} · ${setting.active ? k(setting.threshold) : tr('ra.off')}`;
   e.title = b.titre;
 }
 
 function openPop() {
-  const pop = $('#releve-auto-pop');
+  const pop = pageEl('#releve-auto-pop');
   if (!pop || !setting || !popCtrl) return;
   error = null;
   whError = null;
   whSaved = false;
-  fillPop(pop);
+  fillPop(pop, setting);
   popCtrl.open({ focus: false });
 }
 
 function arm() {
-  const btn = $('#releve-auto-btn'); const pop = $('#releve-auto-pop');
+  /** @type {ArmableButton | null} */
+  const btn = pageEl('#releve-auto-btn');
+  const pop = pageEl('#releve-auto-pop');
   if (!btn || !pop || btn.__arme) return;
   btn.__arme = true;
   if (PHONE && PHONE.addEventListener) PHONE.addEventListener('change', renderEntryMenu);
@@ -340,7 +418,7 @@ function arm() {
     if (!pop.hidden) { closePop(); return; }
     openPop();
   });
-  const pauseInd = $('#wakeups-paused-ind');
+  const pauseInd = pageEl('#wakeups-paused-ind');
   if (pauseInd) {
     pauseInd.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -352,6 +430,8 @@ function arm() {
 
 /**
  * Rereads the setting (and the day's counter); a failing read keeps the display.
+ * @param {ReadOptions} [opts]
+ * @returns {Promise<Setting | null>}
  */
 async function readSuccessorAuto(opts) {
   try {

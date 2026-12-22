@@ -31,7 +31,7 @@ func (r *SessionRepo) ListVisibleActivitySessions(
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN session_metrics sm ON sm.session_id = s.id
 		WHERE s.ended_at IS NULL
-		  AND a.agent_type NOT IN ('human', 'humain')
+		  AND a.agent_type <> 'human'
 		  AND (
 		    $1::boolean
 		    OR m.owner_user_id = $2
@@ -210,7 +210,7 @@ func (r *SessionRepo) ListActivityHistoryMinutes(
 		JOIN machines m ON m.id = a.machine_id
 		WHERE am.minute >= $1
 		  AND am.minute < $2
-		  AND a.agent_type NOT IN ('human', 'humain')
+		  AND a.agent_type <> 'human'
 		  AND ($3::bigint = 0 OR m.owner_user_id = $3)
 		  AND ($4::text = '' OR m.name = $4)
 		ORDER BY m.name ASC, a.name ASC, am.session_id ASC, am.minute ASC

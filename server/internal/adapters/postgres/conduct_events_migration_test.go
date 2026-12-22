@@ -84,7 +84,7 @@ func TestConductEventsMigration000024(t *testing.T) {
 		SessionID:   &sessionID,
 		ThreadID:    &threadID,
 		OwnerUserID: &userID,
-		Meta:        map[string]any{"char_len": 2100, "kind": "message"},
+		Meta:        domain.ConductLongMeta{CharLen: 2100, Kind: "message"},
 	}); err != nil {
 		t.Fatalf("RecordConductEvent reminded: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestConductEventsMigration000024(t *testing.T) {
 		if err := repo.ResolveLatestSessionReminder(
 			ctx,
 			sessionID,
-			[]string{domain.ConductRuleTooLong},
+			[]domain.ConductRule{domain.ConductRuleTooLong},
 			nil,
 			now.Add(-24*time.Hour),
 			domain.ConductEventRecord{
@@ -157,7 +157,7 @@ func TestConductEventsMigration000024(t *testing.T) {
 	}
 
 	workerRepo := postgres.NewWorkerRepo(pool)
-	purged, err := workerRepo.PurgeOldRecords(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -90), 1000)
+	purged, err := workerRepo.PurgeOldRecords(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), 1000)
 	if err != nil {
 		t.Fatalf("PurgeOldRecords: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestConductEventsMigration000024(t *testing.T) {
 			t.Fatalf("RecordWriteRefusal recent #%d: %v", i, err)
 		}
 	}
-	capped, err := workerRepo.PurgeOldRecords(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -90), 1)
+	capped, err := workerRepo.PurgeOldRecords(ctx, now.AddDate(0, 0, -7), now.AddDate(0, 0, -90), now.AddDate(0, 0, -30), 1)
 	if err != nil {
 		t.Fatalf("PurgeOldRecords cap: %v", err)
 	}

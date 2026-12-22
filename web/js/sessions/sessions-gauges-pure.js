@@ -8,12 +8,19 @@
 
 /**
  * The context measure of a session row (`metrics` of GET /api/v3/ui/sessions).
- * @typedef {import('../../../tests/front/types/api.js').UISessionMetrics} UISessionMetrics
+ * @typedef {import('./session-row-pure.js').SessionMetrics} SessionMetrics
  */
 
 /**
  * A session row, for the context alert predicate.
- * @typedef {import('../../../tests/front/types/api.js').UISessionRow} UISessionRow
+ * @typedef {import('./session-row-pure.js').SessionLine} SessionLine
+ */
+
+/** @typedef {import('./warm-hibernate-pure.js').HibernationProbe} HibernationProbe */
+
+/**
+ * A row of `context_sessions` (For You): its session, its measure, its compaction request, its hibernation.
+ * @typedef {HibernationProbe & {session_id?: number, metrics?: SessionMetrics|null, compaction_requested?: unknown}} ContextRow
  */
 
 /**
@@ -47,7 +54,7 @@ export const ALERT_THRESHOLD = GAUGE_THRESHOLD.haut;
  * The level of the context ring: `bas`, `moyen` (from GAUGE_THRESHOLD.moyen), `haut` (beyond
  * `ALERT_THRESHOLD`), `inconnu` without a measure.
  */
-/** @param {number|null} p @returns {string} */
+/** @param {number|null|undefined} p @returns {string} */
 export function ringLevel(p) {
   if (p == null || !Number.isFinite(Number(p))) return 'inconnu';
   return p > ALERT_THRESHOLD ? 'haut' : p >= GAUGE_THRESHOLD.moyen ? 'moyen' : 'bas';
@@ -68,7 +75,7 @@ export function maxText(n) {
  * percentage), `sans_fenetre` (the value is there, not the window), `perimee` (the value is
  * over an hour old), `mesuree`, `non_mesuree`; null without any measures object at all.
  */
-/** @param {UISessionMetrics|null|undefined} m @returns {string|null} */
+/** @param {SessionMetrics|null|undefined} m @returns {string|null} */
 export function measureState(m) {
   if (!m) return null;
   if (m.state === 'failed') return 'echec';
@@ -85,21 +92,22 @@ export function measureState(m) {
  * full?", the user's decision); the value alone without a window; a short "failed" (the
  * reason is on hover); the dash of absence.
  */
-/** @param {UISessionMetrics|null} m @returns {string} */
+/** @param {SessionMetrics|null} m @returns {string} */
 export function contextText(m) {
   const e = measureState(m);
+  // `m` is non-null past this line: measureState answers null only for a missing `m`.
   if (e == null || e === 'non_mesuree') return '—';
   if (e === 'echec') return tp('ss.ctx_fail');
   if (e === 'cumul') return tp('ss.ctx_unmeasurable');
-  if (e === 'sans_fenetre' || e === 'depasse') return maxText(m.context_used) ?? String(m.context_used);
-  return `${m.percent} %`;
+  if (e === 'sans_fenetre' || e === 'depasse') return maxText(m?.context_used) ?? String(m?.context_used);
+  return `${m?.percent} %`;
 }
 
 /**
  * The hover of the column: the reason of the failure, the nature of the value, the age and
  * source of the window; `''` with nothing to say.
  */
-/** @param {UISessionMetrics|null} m @returns {string} */
+/** @param {SessionMetrics|null} m @returns {string} */
 export function contextTitle(m) {
   if (!m) return '';
   const l = [];
@@ -141,7 +149,7 @@ export function workGauge(part) {
  * session is not shown.
  */
 /**
- * @param {UISessionMetrics|null} m
+ * @param {SessionMetrics|null} m
  * @param {boolean} [unreachable]
  * @returns {GaugeView}
  */
@@ -156,15 +164,40 @@ export function contextGauge(m, unreachable = false) {
   if (e === 'sans_fenetre' || e === 'depasse') {
     return { nom: name, texte: tp('ss.ctx_no_win', { val: contextText(m) }), niveau: 'inconnu', part: 0, titre: contextTitle(m) };
   }
-  const p = m.percent;
+  // `m` is non-null past the unmeasured branch; `Number(p)` is the coercion `p / 100` already did.
+  const p = m?.percent;
   return { nom: name, texte: `${p} %`, niveau: e === 'perimee' ? 'perimee' : ringLevel(p),
-    part: Math.max(0, Math.min(1, p / 100)), titre: contextTitle(m) || tp('ss.ctx_pct', { p }) };
+    part: Math.max(0, Math.min(1, Number(p) / 100)), titre: contextTitle(m) || tp('ss.ctx_pct', { p }) };
 }
 
 /** The red mark next to the name: context beyond `ALERT_THRESHOLD`. A hibernated
  * session's measure predates its sleep: never a live alert (#1039). */
-/** @param {UISessionRow} s @returns {boolean} */
+/** @param {SessionLine} s @returns {boolean} */
 export function contextTooLarge(s) {
   const p = s && s.metrics && s.metrics.percent != null ? s.metrics.percent : null;
   return !s.ended_at && !isHibernatedSession(s) && p != null && p > ALERT_THRESHOLD;
+}
+
+/**
+ * The context percentage of a row's measure, or null.
+ * @param {{metrics?: SessionMetrics|null}|null|undefined} x
+ * @returns {number|null}
+ */
+export function contextPercent(x) {
+  return x && x.metrics && x.metrics.percent != null ? x.metrics.percent : null;
+}
+
+/**
+ * The sessions of `context_sessions` to flag in "For You": beyond the threshold, without a
+ * compaction already requested (those are under "To compact"), the fullest first.
+ * @param {ContextRow[]|null|undefined} list
+ * @param {number} [threshold]
+ * @returns {ContextRow[]}
+ */
+export function contextAlerts(list, threshold = ALERT_THRESHOLD) {
+  // A hibernated session's measure predates its sleep: no live context alert (#1039).
+  return (list || []).filter((x) => {
+    const p = contextPercent(x);
+    return p != null && p > threshold && x.compaction_requested == null && !isHibernatedSession(x);
+  }).sort((a, b) => (contextPercent(b) ?? 0) - (contextPercent(a) ?? 0));
 }

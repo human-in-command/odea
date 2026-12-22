@@ -17,14 +17,19 @@ import (
 // session exceeds the configured consecutive-message journal refusal threshold.
 const CodeJournalRefused apiv3.RefusalCode = "journal_refused"
 
+// ConductRule names a write-time reminder, from the closed list below and in
+// conduct_events.go and agent_news.go. A blocked action is recorded under its
+// refusal code.
+type ConductRule string
+
 // Conduct rule names and priority order (highest priority first).
 const (
-	ConductRuleQuestionTooThin = "question_too_thin"
-	ConductRuleOpenQuestion    = "open_question"
-	ConductRuleTooLong         = "too_long"
-	ConductRuleJournal         = "journal"
-	ConductRuleBurst           = "burst"
-	ConductRuleGoalStale       = "goal_stale"
+	ConductRuleQuestionTooThin ConductRule = "question_too_thin"
+	ConductRuleOpenQuestion    ConductRule = "open_question"
+	ConductRuleTooLong         ConductRule = "too_long"
+	ConductRuleJournal         ConductRule = "journal"
+	ConductRuleBurst           ConductRule = "burst"
+	ConductRuleGoalStale       ConductRule = "goal_stale"
 )
 
 // Conduct bounds matching the canonical server conduct rules.
@@ -65,8 +70,8 @@ func DefaultConductConfig() ConductConfig {
 // ConductReminder represents a single write-time reminder returned alongside a
 // newly posted message.
 type ConductReminder struct {
-	Rule string `json:"rule"`
-	Line string `json:"line"`
+	Rule ConductRule `json:"rule"`
+	Line string      `json:"line"`
 	// Firm puts the reminder ahead of the others; it is not sent.
 	Firm bool `json:"-"`
 }

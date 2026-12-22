@@ -43,7 +43,7 @@ type tableSpec struct {
 // Common FR -> EN value domain mappings for legacy SQLite databases.
 var (
 	enumAgentType = map[string]string{
-		"humain": "human",
+		"humain": "human", "invite": "guest",
 	}
 	enumUserState = map[string]string{
 		"actif": "active", "suspendu": "suspended",

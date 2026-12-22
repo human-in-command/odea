@@ -18,9 +18,9 @@ import { groupByScope, isNoRecentRateLimit, localizeCause, quotaPercent, scopeLa
 import {
   accountLiveUsage,
   compactTokens,
-  partitionProviderQuotas,
   providerBillingTier,
 } from '../plans/plan-metering-ribbon-pure.js';
+import { partitionProviderQuotas } from '../plans/ribbon-quota-pure.js';
 import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '../plans/subscription-availability-pure.js';
 // @ts-check
 

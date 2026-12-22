@@ -288,7 +288,7 @@ export function createMessageCardRenderer({
         m.for ? h('span', { class: 'msg-for', title: forTitle(m.for),
           text: tp('msg.for_x', { nom: forName(m.for) }) }) : null,
         m.external && !human ? tag(tp('msg.external'), 'op externe', titleExternal(m.external)) : null,
-        a && (a.agent_type === 'invite' || a.agent_type === 'guest') ? h('span', { class: 'msg-guest', text: tp('msg.guest'), title: tp('msg.guest_tip') }) : null,
+        a && a.agent_type === 'guest' ? h('span', { class: 'msg-guest', text: tp('msg.guest'), title: tp('msg.guest_tip') }) : null,
         m.kind === 'request' ? (announcementOf(m)
           ? tag(tp(withdrawnOf(m) ? 'msg.announcement_withdrawn' : 'msg.announcement'), 'qtag annonce')
           : tag(tp(withdrawnOf(m) ? 'msg.question_withdrawn' : 'msg.question'), 'qtag')) : null),
@@ -526,7 +526,7 @@ export function createMessageCardRenderer({
         : String(m.author.name || (m.author.handle || '').split('@')[0] || '').toLowerCase();
       if (bare) dataAttrs.lentAgent = bare;
     }
-    const localStateEl = m._local && m._etatLocal === 'envoi'
+    const localStateEl = m._local && m._localState === 'envoi'
       ? h('div', { class: 'msg-dlv msg-dlv-local', text: tp('gs.sending_lower') })
       : null;
     if (isPureChoiceReply(m, byId)) {

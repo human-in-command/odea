@@ -33,7 +33,7 @@ func (r *UIRepo) ListThreadSessionProjectRows(ctx context.Context, threadIDs []i
 		    FROM src
 		    GROUP BY tid, sid
 		)
-		SELECT dedup.tid, dedup.is_current, spa.agent_type IN ('human', 'humain'), `+sessionProjectColumnsSQL+`
+		SELECT dedup.tid, dedup.is_current, spa.agent_type = 'human', `+sessionProjectColumnsSQL+`
 		FROM dedup
 		JOIN sessions s ON s.id = dedup.sid
 		`+sessionProjectJoinsSQL+`
@@ -70,7 +70,7 @@ func (r *UIRepo) ListThreadsAwaitingUser(ctx context.Context, threadIDs []int64,
 		  AND m.withdrawn_at IS NULL
 		  AND t.state = 'open'
 		  AND rs.done_at IS NULL
-		  AND ta.agent_type IN ('human', 'humain')
+		  AND ta.agent_type = 'human'
 		  AND (ta.user_id = $2 OR (t.owner_user_id = $2 AND ta.user_id IS NULL))
 	`, threadIDs, userID)
 	if err != nil {
@@ -87,7 +87,7 @@ func (r *UIRepo) ListThreadsWithUserWakeup(ctx context.Context, threadIDs []int6
 		JOIN agents a ON a.id = w.set_by_agent
 		WHERE w.thread_id = ANY($1::bigint[])
 		  AND w.state = 'active'
-		  AND a.agent_type IN ('human', 'humain')
+		  AND a.agent_type = 'human'
 		  AND a.user_id = $2
 	`, threadIDs, userID)
 	if err != nil {

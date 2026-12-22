@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"odea/shared/apiv3"
 )
@@ -139,6 +140,9 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 		l += " · " + currentState + " · tools: " + ol
 		l += fmt.Sprintf(" · %d session(s)", sessCount)
 		lines = append(lines, l)
+		if p.Load != nil {
+			lines = append(lines, loadLine(*p.Load, time.Now()))
+		}
 		lines = append(lines, models...)
 	}
 	t := attached(lines)

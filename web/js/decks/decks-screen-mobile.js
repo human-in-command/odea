@@ -128,7 +128,7 @@ export function createDeckMobile({
     const filterTop = v.cards.length ? [ban, banBr].filter(Boolean) : [];
     filterM.hidden = !filterTop.length;
     filterM.append(...filterTop);
-    const s = b && v.sections.find((x) => x.blocs.includes(b));
+    const s = b && v.sections.find((x) => x.blocks.includes(b));
     clear(mSec);
     mSec.hidden = !(s && s.head);
     if (s && s.head) {

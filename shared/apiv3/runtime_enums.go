@@ -423,6 +423,7 @@ const (
 	UnreadPartMachineTokens       UnreadPart = "machine_tokens"
 	UnreadPartMergeTargets        UnreadPart = "merge_targets"
 	UnreadPartAgentIdentities     UnreadPart = "agent_identities"
+	UnreadPartMachineLoad         UnreadPart = "machine_load"
 )
 
 // Unread parts of the thread detail, the thread sheets, "For you" and the

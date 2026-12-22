@@ -35,7 +35,7 @@ import { vaultPoint } from './network-g5-pure.js';
 const ELECTRONS_BY_DELIVERY = 5; // a delivery of n messages: n electrons, at most 5
 
 /** Gateway guest agent types accepted across v2/v3 payloads. */
-const isGuestAgentType = (t) => t === 'guest' || t === 'invite';
+const isGuestAgentType = (t) => t === 'guest';
 
 /**
  * a gateway guest is in this thread (their gateway is active): what enters and leaves

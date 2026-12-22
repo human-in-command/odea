@@ -233,12 +233,12 @@ func TestNamedTypesValid(t *testing.T) {
 		wantLabel string
 	}{
 		{"guest", AgentNatureGuest, false, true, ""},
-		{"invite", AgentNatureGuest, false, true, ""},
+		{"invite", AgentNatureTool, false, false, ToolDisplayName("invite")},
 		{"gateway", AgentNatureTool, false, false, ToolDisplayName("gateway")},
 		{"app", AgentNatureApplication, false, false, ""},
 		{"application", AgentNatureApplication, false, false, ""},
 		{"human", AgentNatureHuman, true, false, ""},
-		{"humain", AgentNatureHuman, true, false, ""},
+		{"humain", AgentNatureTool, false, false, ToolDisplayName("humain")},
 		{" HUMAN ", AgentNatureHuman, true, false, ""},
 		{"Guest", AgentNatureGuest, false, true, ""},
 		{"claude-code", AgentNatureTool, false, false, ToolDisplayName("claude-code")},
@@ -259,8 +259,16 @@ func TestNamedTypesValid(t *testing.T) {
 			t.Fatalf("PublicAgentToolLabel(%q) = %q, want %q", tc.raw, got, tc.wantLabel)
 		}
 	}
-	if !IsGatewayAgentType("gateway") || !IsGatewayAgentType("guest") || !IsGatewayAgentType("invite") || IsGatewayAgentType("claude-code") {
+	if !IsGatewayAgentType("gateway") || !IsGatewayAgentType("guest") || IsGatewayAgentType("claude-code") {
 		t.Fatal("IsGatewayAgentType mismatch")
+	}
+	for raw, want := range map[string]string{
+		"invite": "guest", " Invite ": "guest", "humain": "human", "Humain": "human",
+		" claude-code ": "claude-code", "Guest": "Guest", "": "",
+	} {
+		if got := CanonicalAgentType(raw); got != want {
+			t.Fatalf("CanonicalAgentType(%q) = %q, want %q", raw, got, want)
+		}
 	}
 	// A value already stored converts and is kept as is.
 	if got := ThreadState("legacy"); string(got) != "legacy" {

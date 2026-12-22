@@ -1,0 +1,14 @@
+delivery/blocked	{"blocked":"a\u003cb","kind":"task_delivery","session_code":"ab12","session_id":3,"status":"blocked"}
+delivery/delivered	{"kind":"task_delivery","output":{"z":1,"a":"\u003cx\u003e"},"session_code":"ab12","session_id":3,"status":"delivered"}
+silent/	
+silent/waiting_turn	 { [1] {} {"session":null} {"session":""} {"access":1} {"acces":false} {"action":"ready"} {"action":5} {"files":0} {"version":2} {"block":1} {"bloc":1} {"block_id":1} {"document":1} {"document_id":1} {"confirmed":true} {"confirmed":"true"} {"confirmed":false,"reconfirme":true} {"successor":1} {"credit":0} {"by":"handoff"} {"by":1,"cause":"credit_moved"} {"cause":"credit_exhausted"} {"cause":"x"}
+silent/renamed	{"session":""} {"access":1} {"acces":false}
+silent/document	{"action":"ready"} {"files":0} {"version":2}
+silent/block_status	{"block":1} {"bloc":1} {"block_id":1}
+silent/block_remark	{"block":1} {"bloc":1} {"block_id":1}
+silent/document_remark	{"document":1} {"document_id":1}
+silent/effort	{"session":""}
+silent/end_warned	{"session":""}
+silent/goal	{"confirmed":true} {"confirmed":false,"reconfirme":true}
+silent/invited	{"successor":1} {"credit":0} {"by":"handoff"} {"by":1,"cause":"credit_moved"} {"cause":"credit_exhausted"}
+silent/other	

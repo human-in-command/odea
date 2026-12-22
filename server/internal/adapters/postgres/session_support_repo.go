@@ -165,7 +165,7 @@ func (r *SessionRepo) ListCandidateIdleAgents(ctx context.Context, ownerUserID, 
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
 		WHERE m.owner_user_id = $1
-		  AND a.agent_type NOT IN ('human', 'humain')
+		  AND a.agent_type <> 'human'
 		  AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.agent_id = a.id AND s.ended_at IS NULL)
 		  AND ($2::bigint = 0 OR NOT EXISTS (
 		    SELECT 1 FROM thread_participants tp WHERE tp.thread_id = $2 AND tp.agent_id = a.id

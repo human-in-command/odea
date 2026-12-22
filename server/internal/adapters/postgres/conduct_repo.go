@@ -22,8 +22,8 @@ func NewConductRepo(pool *pgxpool.Pool) *ConductRepo {
 	return &ConductRepo{pool: pool}
 }
 
-func marshalConductMeta(meta map[string]any) []byte {
-	if len(meta) == 0 {
+func marshalConductMeta(meta domain.ConductMeta) []byte {
+	if meta == nil {
 		return []byte("{}")
 	}
 	raw, err := json.Marshal(meta)
@@ -31,6 +31,14 @@ func marshalConductMeta(meta map[string]any) []byte {
 		return []byte("{}")
 	}
 	return raw
+}
+
+func conductRuleNames(rules []domain.ConductRule) []string {
+	names := make([]string, len(rules))
+	for i, r := range rules {
+		names[i] = string(r)
+	}
+	return names
 }
 
 func normalizeEventTime(t time.Time) time.Time {
@@ -53,7 +61,7 @@ func (r *ConductRepo) RecordConductEvent(ctx context.Context, ev domain.ConductE
 	if r == nil || r.pool == nil {
 		return nil
 	}
-	rule := strings.TrimSpace(ev.Rule)
+	rule := strings.TrimSpace(string(ev.Rule))
 	if rule == "" {
 		return nil
 	}
@@ -90,7 +98,7 @@ func (r *ConductRepo) RecordConductEvent(ctx context.Context, ev domain.ConductE
 func (r *ConductRepo) ResolveLatestSessionReminder(
 	ctx context.Context,
 	sessionID int64,
-	rules []string,
+	rules []domain.ConductRule,
 	threadID *int64,
 	since time.Time,
 	followed domain.ConductEventRecord,
@@ -132,7 +140,7 @@ func (r *ConductRepo) ResolveLatestSessionReminder(
 		positiveInt64Ptr(followed.OwnerUserID),
 		marshalConductMeta(followed.Meta),
 		sessionID,
-		rules,
+		conductRuleNames(rules),
 		positiveInt64Ptr(threadID),
 		since.UTC(),
 	)
@@ -147,11 +155,11 @@ func (r *ConductRepo) ResolveLatestSessionReminder(
 func (r *ConductRepo) ResolveThreadReminders(
 	ctx context.Context,
 	threadID int64,
-	rule string,
+	rule domain.ConductRule,
 	since time.Time,
 	followed domain.ConductEventRecord,
 ) error {
-	if r == nil || r.pool == nil || threadID <= 0 || strings.TrimSpace(rule) == "" {
+	if r == nil || r.pool == nil || threadID <= 0 || strings.TrimSpace(string(rule)) == "" {
 		return nil
 	}
 	_, err := r.pool.Exec(ctx, `
@@ -182,7 +190,7 @@ func (r *ConductRepo) ResolveThreadReminders(
 		positiveInt64Ptr(followed.OwnerUserID),
 		marshalConductMeta(followed.Meta),
 		threadID,
-		rule,
+		string(rule),
 		since.UTC(),
 	)
 	if err != nil {
@@ -196,11 +204,11 @@ func (r *ConductRepo) ResolveThreadReminders(
 func (r *ConductRepo) ResolveLatestAgentReminder(
 	ctx context.Context,
 	agentID int64,
-	rule string,
+	rule domain.ConductRule,
 	since time.Time,
 	followed domain.ConductEventRecord,
 ) error {
-	if r == nil || r.pool == nil || agentID <= 0 || strings.TrimSpace(rule) == "" {
+	if r == nil || r.pool == nil || agentID <= 0 || strings.TrimSpace(string(rule)) == "" {
 		return nil
 	}
 	_, err := r.pool.Exec(ctx, `
@@ -237,7 +245,7 @@ func (r *ConductRepo) ResolveLatestAgentReminder(
 		positiveInt64Ptr(followed.OwnerUserID),
 		marshalConductMeta(followed.Meta),
 		agentID,
-		rule,
+		string(rule),
 		since.UTC(),
 	)
 	if err != nil {

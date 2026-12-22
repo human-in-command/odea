@@ -14,6 +14,10 @@ import { tp } from '../i18n/i18n-pure.js';
 import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle } from './decks-pure.js';
 import { STATUS_ICON, IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 import { pendingRemarkIds } from './decks-round-pure.js';
+/** @typedef {import('../attachments/attachments-types-pure.js').Attachment} Attachment */
+// A deck file is read as an attachment by the shared renderers: its id is a string until it is saved,
+// and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
+// state that; nothing changes at run time.
 
 /** a block as a card in the deck screen: its body by kind, the tag, the card with its remarks and the input under it, the notes, and the decision buttons. */
 export function createDeckCard({
@@ -57,7 +61,7 @@ export function createDeckCard({
           // One click opens one thing: the image full screen, over the images of this document
           // only (with the remarks and the choices of the block beside it, `videoWorkshop`).
           const wrap = h('div', { class: 'trv-img' },
-            imageFrame(tid, attachment, { taille: state.mode === 'bureau' ? 'l' : 'm', visio: () => {
+            imageFrame(tid, /** @type {Attachment} */ (attachment), { size: state.mode === 'bureau' ? 'l' : 'm', viewer: () => {
               const images = documentImages(state.blocs);
               return { liste: images, index: imageRank(images, b.id), repondre: false, assemblage: videoWorkshop(b) };
             } }),
@@ -98,17 +102,17 @@ export function createDeckCard({
         if (kind === 'video' && attUrl) {
           return h('div', { class: 'trv-att-card trv-att-video' },
             attHeader('Video'),
-            videoReader(tid, attachment));
+            videoReader(tid, /** @type {Attachment} */ (attachment)));
         }
         if (kind === 'audio' && attUrl) {
           return h('div', { class: 'trv-att-card trv-att-audio' },
             attHeader('Audio'),
-            audioReader(tid, attachment));
+            audioReader(tid, /** @type {Attachment} */ (attachment)));
         }
         if (!p.deleted && rendered(attachment)) {
-          return h('div', { class: 'trv-file' }, fileCard(tid, attachment, {
-            fiche: () => h('div', { class: 'trv-img' }, sheet(), h('span', { class: 'trv-num', text: `#${b.id}` })),
-            num: b.id, legende: b.caption,
+          return h('div', { class: 'trv-file' }, fileCard(tid, /** @type {Attachment} */ (attachment), {
+            sheet: () => h('div', { class: 'trv-img' }, sheet(), h('span', { class: 'trv-num', text: `#${b.id}` })),
+            num: b.id, caption: b.caption,
           }));
         }
         return h('div', { class: 'trv-img' }, sheet(), h('span', { class: 'trv-num', text: `#${b.id}` }));

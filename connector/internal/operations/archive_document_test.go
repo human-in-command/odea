@@ -3,6 +3,7 @@ package operations
 import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 	"strings"
 	"testing"
 
@@ -30,11 +31,11 @@ func responses(rs ...any) (*Operations, *[]recordedCall) {
 }
 
 func archivedDoc(title string, archive string) *pyjson.Object {
-	var le any
-	if archive != "" {
-		le = archive
-	}
-	return pyjson.O("id", int64(41), "title", title, "archived_at", le)
+	return v3fake.JSON(v3fake.ArchivedDocument(41, title, archive))
+}
+
+func archivedDeck(title string, archive string) *pyjson.Object {
+	return v3fake.JSON(v3fake.ArchivedDeck(7, title, archive))
 }
 
 func TestArchiveDocument(t *testing.T) {
@@ -70,7 +71,7 @@ func TestArchiveDocumentAlready(t *testing.T) {
 }
 
 func TestArchiveDeck(t *testing.T) {
-	g, seenSet := responses(archivedDoc("Plan", ""), archivedDoc("Plan", "2026-10-09T22:00:00Z"))
+	g, seenSet := responses(archivedDeck("Plan", ""), archivedDeck("Plan", "2026-10-09T22:00:00Z"))
 	output, err := g.archiveDoc(A{"thread": grammar.Int64(88), "kind": grammar.Str("deck"), "n": grammar.Int64(7)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +99,7 @@ func TestRestoreDocument(t *testing.T) {
 }
 
 func TestRestoreDocumentAlready(t *testing.T) {
-	g, _ := responses(archivedDoc("Compte rendu", ""), archivedDoc("Compte rendu", ""))
+	g, _ := responses(archivedDeck("Compte rendu", ""), archivedDeck("Compte rendu", ""))
 	output, err := g.restoreDoc(A{"thread": grammar.Int64(88), "kind": grammar.Str("deck"), "n": grammar.Int64(7)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -119,12 +120,10 @@ func TestArchiveRefusalBeforeSend(t *testing.T) {
 }
 
 func TestDocumentsArchiveMark(t *testing.T) {
-	items := pyjson.O("items", []any{
-		pyjson.O("id", int64(12), "title", "Compte rendu", "author", pyjson.O("handle", "nexus@host"),
-			"created_at", "2026-10-09T18:05:00Z", "archived_at", "2026-10-09T22:00:00Z"),
-		pyjson.O("id", int64(13), "title", "Vivant", "author", pyjson.O("handle", "nexus@host"),
-			"created_at", "2026-10-09T18:06:00Z", "archived_at", nil),
-	})
+	items := v3fake.JSON(apiv3.DocumentListResponse{Items: []apiv3.DocumentListItemResponse{
+		{DocumentResponse: v3fake.ArchivedDocument(12, "Compte rendu", "2026-10-09T22:00:00Z")},
+		{DocumentResponse: v3fake.ArchivedDocument(13, "Vivant", "")},
+	}})
 	g, seenSet := fakeOperations(items, nil)
 	output, err := g.documents(A{"thread": grammar.Int64(88), "no_archived": grammar.Bool(true)}, nil)
 	if err != nil {
@@ -140,10 +139,10 @@ func TestDocumentsArchiveMark(t *testing.T) {
 }
 
 func TestDeckListArchived(t *testing.T) {
-	items := pyjson.O("items", []any{
-		pyjson.O("id", int64(7), "title", "Plan", "owner", pyjson.O("handle", "nexus@host"),
-			"block_count", int64(3), "modified_at", "2026-10-09T18:05:00Z", "archived_at", "2026-10-09T22:00:00Z"),
-	})
+	deck := v3fake.ArchivedDeck(7, "Plan", "2026-10-09T22:00:00Z")
+	deck.BlockCount = 3
+	items := v3fake.JSON(apiv3.DeckListResponse{Items: []apiv3.DeckListItemResponse{
+		{DeckResponse: deck, ModifiedAt: "2026-10-09T18:05:00Z"}}})
 	g, seenSet := fakeOperations(items, nil)
 	output, err := g.work(A{"operation": grammar.Str("list"), "thread": grammar.Int64(88), "no_archived": grammar.Bool(true)}, nil)
 	if err != nil {

@@ -28,8 +28,8 @@ type PostConductCapture struct {
 	GapSec               *int
 	PrevChars            *int
 	PendingDeliveryTotal int
-	WinnerRule           string
-	AlsoTriggered        []string
+	WinnerRule           domain.ConductRule
+	AlsoTriggered        []domain.ConductRule
 	IsLongWithSummary    bool
 	IsGoodHumanQuestion  bool
 	JournalWaited        bool
@@ -87,22 +87,18 @@ func RecordConductGuardrailBlock(
 	if !domain.IsConductGuardrailCode(env.Error) {
 		return
 	}
-	meta := map[string]any{}
-	if action != "" {
-		meta["action"] = action
-	}
 	recCtx, cancel := detachedConductContext(ctx)
 	defer cancel()
 	if recErr := repo.RecordConductEvent(recCtx, domain.ConductEventRecord{
 		At:          now,
-		Rule:        string(env.Error),
+		Rule:        domain.ConductRule(env.Error),
 		Outcome:     domain.ConductOutcomeBlocked,
 		AgentID:     OptionalPositiveInt64(actor.AgentID),
 		SessionID:   OptionalPositiveInt64(actor.SessionID),
 		ThreadID:    OptionalPositiveInt64(threadID),
 		OwnerUserID: ResolveOwnerID(ownerUserID, actor.UserID),
 		HTTPStatus:  &status,
-		Meta:        meta,
+		Meta:        domain.ConductBlockMeta{Action: action},
 	}); recErr != nil {
 		conductLogger(logger).Warn("conduct event recording failed",
 			slog.String("op", "record_guardrail_block"),
@@ -112,12 +108,20 @@ func RecordConductGuardrailBlock(
 	}
 }
 
+func joinConductRules(rules []domain.ConductRule) string {
+	names := make([]string, len(rules))
+	for i, r := range rules {
+		names[i] = string(r)
+	}
+	return strings.Join(names, ",")
+}
+
 // followedRules are the earlier reminders this post shows were followed.
-func (c PostConductCapture) followedRules() []string {
+func (c PostConductCapture) followedRules() []domain.ConductRule {
 	if c.SessionID == nil || *c.SessionID <= 0 || c.ThreadID <= 0 {
 		return nil
 	}
-	var rules []string
+	var rules []domain.ConductRule
 	if c.IsLongWithSummary {
 		rules = append(rules, domain.ConductRuleTooLong)
 	}
@@ -134,36 +138,22 @@ func (c PostConductCapture) followedRules() []string {
 }
 
 // reminderMeta is what the event of the winning rule records about the post.
-func (c PostConductCapture) reminderMeta() map[string]any {
-	meta := map[string]any{
-		"kind": c.Kind,
-	}
-	if len(c.AlsoTriggered) > 0 {
-		meta["also_triggered"] = c.AlsoTriggered
-	}
+func (c PostConductCapture) reminderMeta() domain.ConductMeta {
 	switch c.WinnerRule {
 	case domain.ConductRuleTooLong:
-		meta["char_len"] = c.ContentLen
+		return domain.ConductLongMeta{AlsoTriggered: c.AlsoTriggered, CharLen: c.ContentLen, Kind: c.Kind}
 	case domain.ConductRuleQuestionTooThin, domain.ConductRuleOpenQuestion:
-		meta["char_len"] = c.ContentLen
-		meta["has_options"] = c.HasOptions
-		meta["open_question"] = c.OpenQuestion
+		return domain.ConductQuestionMeta{AlsoTriggered: c.AlsoTriggered, CharLen: c.ContentLen,
+			HasOptions: c.HasOptions, Kind: c.Kind, OpenQuestion: c.OpenQuestion}
 	case domain.ConductRuleJournal:
-		meta["run"] = c.Run
-		meta["is_question"] = c.IsQuestionForHuman
-		if c.GapSec != nil {
-			meta["gap_sec"] = *c.GapSec
-		}
+		return domain.ConductJournalMeta{AlsoTriggered: c.AlsoTriggered, GapSec: c.GapSec,
+			IsQuestion: c.IsQuestionForHuman, Kind: c.Kind, Run: c.Run}
 	case domain.ConductRuleBurst:
-		if c.GapSec != nil {
-			meta["gap_sec"] = *c.GapSec
-		}
-		if c.PrevChars != nil {
-			meta["prev_chars"] = *c.PrevChars
-		}
-		meta["pending_delivery_total"] = c.PendingDeliveryTotal
+		return domain.ConductBurstMeta{AlsoTriggered: c.AlsoTriggered, GapSec: c.GapSec, Kind: c.Kind,
+			PendingDeliveryTotal: c.PendingDeliveryTotal, PrevChars: c.PrevChars}
+	default:
+		return domain.ConductPostMeta{AlsoTriggered: c.AlsoTriggered, Kind: c.Kind}
 	}
-	return meta
 }
 
 // RecordPostMessageConduct persists conduct reminders and follow-up resolutions after a post.
@@ -201,7 +191,7 @@ func RecordPostMessageConduct(
 		}); err != nil {
 			conductLogger(logger).Warn("conduct event recording failed",
 				slog.String("op", "record_post_reminder"),
-				slog.String("rule", c.WinnerRule),
+				slog.String("rule", string(c.WinnerRule)),
 				slog.Any("error", err),
 			)
 		}
@@ -221,7 +211,7 @@ func RecordPostMessageConduct(
 	if err := repo.ResolveLatestSessionReminder(recCtx, *c.SessionID, followRules, threadPtr, since, followed); err != nil {
 		conductLogger(logger).Warn("conduct event recording failed",
 			slog.String("op", "resolve_session_reminders"),
-			slog.String("rules", strings.Join(followRules, ",")),
+			slog.String("rules", joinConductRules(followRules)),
 			slog.Any("error", err),
 		)
 	}
@@ -265,7 +255,7 @@ func RecordGoalConduct(
 		); err != nil {
 			conductLogger(logger).Warn("conduct event recording failed",
 				slog.String("op", "resolve_goal_stale"),
-				slog.String("rule", domain.ConductRuleGoalStale),
+				slog.String("rule", string(domain.ConductRuleGoalStale)),
 				slog.Any("error", err),
 			)
 		}
@@ -283,14 +273,11 @@ func RecordGoalConduct(
 			SessionID:   sessionID,
 			ThreadID:    threadPtr,
 			OwnerUserID: ownerUserID,
-			Meta: map[string]any{
-				"triggers": triggers,
-				"origin":   origin,
-			},
+			Meta:        domain.ConductVolatileGoalMeta{Origin: origin, Triggers: triggers},
 		}); err != nil {
 			conductLogger(logger).Warn("conduct event recording failed",
 				slog.String("op", "record_volatile_goal"),
-				slog.String("rule", domain.ConductRuleVolatileGoal),
+				slog.String("rule", string(domain.ConductRuleVolatileGoal)),
 				slog.Any("error", err),
 			)
 		}
@@ -304,7 +291,7 @@ func RecordGoalConduct(
 		); err != nil {
 			conductLogger(logger).Warn("conduct event recording failed",
 				slog.String("op", "resolve_volatile_goal"),
-				slog.String("rule", domain.ConductRuleVolatileGoal),
+				slog.String("rule", string(domain.ConductRuleVolatileGoal)),
 				slog.Any("error", err),
 			)
 		}
@@ -339,13 +326,11 @@ func RecordHandoffNoteConduct(
 			AgentID:     agentPtr,
 			SessionID:   sessionPtr,
 			OwnerUserID: ownerUserID,
-			Meta: map[string]any{
-				"missing_count": missing,
-			},
+			Meta:        domain.ConductHandoffMeta{MissingCount: missing},
 		}); err != nil {
 			conductLogger(logger).Warn("conduct event recording failed",
 				slog.String("op", "record_handoff_missing_sections"),
-				slog.String("rule", domain.ConductRuleHandoffMissingSections),
+				slog.String("rule", string(domain.ConductRuleHandoffMissingSections)),
 				slog.Any("error", err),
 			)
 		}
@@ -364,7 +349,7 @@ func RecordHandoffNoteConduct(
 		); err != nil {
 			conductLogger(logger).Warn("conduct event recording failed",
 				slog.String("op", "resolve_handoff_missing_sections"),
-				slog.String("rule", domain.ConductRuleHandoffMissingSections),
+				slog.String("rule", string(domain.ConductRuleHandoffMissingSections)),
 				slog.Any("error", err),
 			)
 		}

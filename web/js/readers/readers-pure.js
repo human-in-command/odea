@@ -15,11 +15,53 @@
 
 import { tp } from '../i18n/i18n-pure.js';
 import { attachmentName } from '../attachments/attachments-pure.js';
+import {
+  allByName, childrenByName, firstByName, localName, nodeText, readXmlPure,
+} from './readers-ooxml-pure.js';
+
+/** @typedef {import('./readers-ooxml-pure.js').XmlNode} XmlNode */
+
+export {
+  extractPptxSlideModel, parsePptxPresentation, parseRelsXml, readXmlPure, resolveZipPath,
+} from './readers-ooxml-pure.js';
+
+/**
+ * The reader chosen for an attachment. `langage` is set for code files only.
+ * @typedef {{
+ *   mode: string, etiquette: string, action: string, ext: string, langage?: string | null
+ * }} ReaderInfo
+ */
+
+/**
+ * One line of a spreadsheet sheet: `num` is its 1-based row, `cellules` its cell texts.
+ * @typedef {{ num: number, cellules: string[] }} SheetLine
+ */
+
+/**
+ * One line of a diff: `type` is `meta`, `hunk`, `add`, `del` or `ctx`.
+ * @typedef {{ type: string, ancien: string, nouveau: string, texte: string }} DiffLine
+ */
+
+/**
+ * One file of a diff, with its counted additions and removals.
+ * @typedef {{ fichier: string, ajouts: number, retraits: number, lignes: DiffLine[] }} DiffFile
+ */
+
+
+/**
+ * A block of an OpenDocument text or page: heading, paragraph, image, list or table.
+ * @typedef {{
+ *   genre: string, niveau?: number, texte?: string, chemin?: string, items?: string[],
+ *   rangees?: string[][]
+ * }} OdfBlock
+ */
+
 const EXT_DOCX = new Set(['docx', 'docm', 'dotx', 'dotm']);
 const EXT_SPREADSHEET = new Set(['xlsx', 'xlsm', 'xlsb', 'xltx', 'xltm', 'xls', 'ods', 'fods', 'numbers', 'csv', 'tsv']);
 const EXT_PPTX = new Set(['pptx', 'pptm', 'ppsx', 'ppsm', 'potx', 'potm']);
 const EXT_ODF = new Set(['odt', 'odp']);
 
+/** @type {Record<string, { id: string, nom: string }>} */
 const CODE_LANGUAGES = {
   py: { id: 'python', nom: 'Python' },
   pyw: { id: 'python', nom: 'Python' },
@@ -64,9 +106,13 @@ const CODE_LANGUAGES = {
   r: { id: 'r', nom: 'R' },
 };
 
-/** Normalized lowercase extension of a file name (or a special name like `makefile`). */
+/**
+ * Normalized lowercase extension of a file name (or a special name like `makefile`).
+ * @param {string | null | undefined} name
+ * @returns {string}
+ */
 export function nameExtension(name) {
-  const base = String(name || '').trim().split(/[\\/]/).pop().toLowerCase();
+  const base = (String(name || '').trim().split(/[\\/]/).pop() || '').toLowerCase();
   if (!base) return '';
   if (base === 'dockerfile' || base === 'makefile') return base;
   const idx = base.lastIndexOf('.');
@@ -76,6 +122,8 @@ export function nameExtension(name) {
 /**
  * Determines the rich reader applicable to an attachment (`{ name, type }`), or `null` (images,
  * videos and audio keep their dedicated native readers).
+ * @param {{ name?: string, nom?: string, type?: string, content_type?: string } | null | undefined} attachment
+ * @returns {ReaderInfo | null}
  */
 export function detectAttachmentReader(attachment) {
   if (!attachment) return null;
@@ -131,7 +179,11 @@ export function detectAttachmentReader(attachment) {
 
 // -- Spreadsheet (SheetJS / CSV / TSV) -----------------------------------------
 
-/** `0` → `'A'`, `25` → `'Z'`, `26` → `'AA'`. */
+/**
+ * `0` → `'A'`, `25` → `'Z'`, `26` → `'AA'`.
+ * @param {number} index
+ * @returns {string}
+ */
 export function spreadsheetColumnName(index) {
   let n = Math.max(0, Math.floor(Number(index) || 0));
   let s = '';
@@ -145,6 +197,9 @@ export function spreadsheetColumnName(index) {
 /**
  * Normalizes a 2D array of cells (from `sheet_to_json(..., { header: 1 })`) into `{
  * colonnes, entetes, lignes }` where each line carries `{ num, cellules }`.
+ * @param {unknown[][] | null | undefined} raw
+ * @param {number} [maxColonnes]
+ * @returns {{ colonnes: number, entetes: string[], lignes: SheetLine[] }}
  */
 export function normalizeSpreadsheetSheet(raw, maxColonnes = 100) {
   const rows = Array.isArray(raw) ? raw : [];
@@ -164,6 +219,7 @@ export function normalizeSpreadsheetSheet(raw, maxColonnes = 100) {
     return name ? `${letter} · ${name}` : letter;
   });
   const departure = hasHeader ? 1 : 0;
+  /** @type {SheetLine[]} */
   const lines = [];
   for (let i = departure; i < rows.length; i += 1) {
     const r = Array.isArray(rows[i]) ? rows[i] : [];
@@ -174,13 +230,24 @@ export function normalizeSpreadsheetSheet(raw, maxColonnes = 100) {
   return { colonnes: columnCount, entetes: headers, lignes: lines };
 }
 
+/**
+ * @param {unknown} val
+ * @returns {number}
+ */
 function cellCount(val) {
   const s = String(val == null ? '' : val).trim().replace(/\s+/g, '').replace(',', '.');
   if (!s || !/^[-+]?\d+(\.\d+)?$/.test(s)) return NaN;
   return Number(s);
 }
 
-/** Full-text filter and sort by column (`sortDirection`: `'asc'` | `'desc'` | `null`). */
+/**
+ * Full-text filter and sort by column (`sortDirection`: `'asc'` | `'desc'` | `null`).
+ * @param {SheetLine[] | null | undefined} lines
+ * @param {string} [search]
+ * @param {number | null} [sortColumn]
+ * @param {'asc' | 'desc' | null} [sortDirection]
+ * @returns {SheetLine[]}
+ */
 export function filterAndSortTable(lines, search = '', sortColumn = null, sortDirection = null) {
   const q = String(search || '').trim().toLowerCase();
   let res = Array.isArray(lines) ? lines : [];
@@ -208,13 +275,20 @@ export function filterAndSortTable(lines, search = '', sortColumn = null, sortDi
 
 // -- Unified Diff / Patch -------------------------------------------------------
 
+/**
+ * @param {unknown} text
+ * @returns {DiffFile[]}
+ */
 export function parseDiff(text) {
   const rawLines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  /** @type {DiffFile[]} */
   const files = [];
+  /** @type {DiffFile | null} */
   let current = null;
   let anchorRef = 0;
   let newOne = 0;
 
+  /** @param {string} [name] @returns {DiffFile} */
   const ensure = (name = tp('lect.diff_default')) => {
     if (!current) {
       current = { fichier: name.trim(), ajouts: 0, retraits: 0, lignes: [] };
@@ -267,294 +341,22 @@ export function parseDiff(text) {
   return files;
 }
 
-// -- Pure XML parser (OOXML .pptx & OpenDocument .odt / .odp) -------------------
-
-function decodeXmlEntities(s) {
-  return String(s || '').replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, e) => {
-    if (e === 'amp') return '&';
-    if (e === 'lt') return '<';
-    if (e === 'gt') return '>';
-    if (e === 'quot') return '"';
-    if (e === 'apos') return "'";
-    const code = e.startsWith('#x') ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-    return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
-  });
-}
-
-function localName(tag) {
-  const idx = tag.indexOf(':');
-  return idx >= 0 ? tag.slice(idx + 1) : tag;
-}
-
-function readXmlAttributes(raw) {
-  const attrs = {};
-  const re = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-  let m;
-  while ((m = re.exec(raw))) {
-    const key = m[1];
-    const val = decodeXmlEntities(m[2] !== undefined ? m[2] : m[3]);
-    attrs[key] = val;
-    attrs[localName(key)] = val;
-  }
-  return attrs;
-}
-
-/** Light and deterministic XML tree parser (ignores comments, PIs and DOCTYPE). */
-export function readXmlPure(xml) {
-  const src = String(xml || '');
-  const root = { tag: '#racine', local: '#racine', attrs: {}, enfants: [] };
-  const stack = [root];
-  const re = /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<![^>]*>|<\/([\w:-]+)\s*>|<([\w:-]+)([^>]*?)(\/?)>/g;
-  let cursor = 0;
-  let m;
-
-  while ((m = re.exec(src))) {
-    if (m.index > cursor) {
-      const txt = decodeXmlEntities(src.slice(cursor, m.index));
-      if (txt) stack[stack.length - 1].enfants.push({ texte: txt });
-    }
-    cursor = re.lastIndex;
-    if (m[1] !== undefined) {
-      if (m[1]) stack[stack.length - 1].enfants.push({ texte: m[1] });
-    } else if (m[2] !== undefined) {
-      const close = localName(m[2]);
-      for (let i = stack.length - 1; i >= 1; i -= 1) {
-        if (stack[i].local === close) {
-          stack.length = i;
-          break;
-        }
-      }
-    } else if (m[3] !== undefined) {
-      const node = {
-        tag: m[3],
-        local: localName(m[3]),
-        attrs: readXmlAttributes(m[4] || ''),
-        enfants: [],
-      };
-      stack[stack.length - 1].enfants.push(node);
-      if (!m[5]) stack.push(node);
-    }
-  }
-  if (cursor < src.length) {
-    const remainder = decodeXmlEntities(src.slice(cursor));
-    if (remainder) stack[stack.length - 1].enfants.push({ texte: remainder });
-  }
-  return root;
-}
-
-function childrenByName(node, local) {
-  return (node && node.enfants ? node.enfants : []).filter((x) => x.local === local);
-}
-function firstByName(node, local) {
-  return childrenByName(node, local)[0] || null;
-}
-function allByName(node, local, acc = []) {
-  if (!node || !node.enfants) return acc;
-  for (const e of node.enfants) {
-    if (e.local === local) acc.push(e);
-    if (e.enfants) allByName(e, local, acc);
-  }
-  return acc;
-}
-function nodeText(node) {
-  if (!node) return '';
-  if (node.texte !== undefined) return node.texte;
-  return (node.enfants || []).map(nodeText).join('');
-}
-
-/** Normalizes a relative OOXML path (`../media/image1.png` from `ppt/slides`). */
-export function resolveZipPath(baseFolder, target) {
-  const br = String(target || '').trim().replace(/^\/+/, '');
-  if (!br || /^https?:|^mailto:/i.test(br)) return '';
-  if (!target.startsWith('.') && br.startsWith('ppt/')) return br;
-  const shares = (baseFolder ? `${baseFolder}/${br}` : br).split('/');
-  const out = [];
-  for (const p of shares) {
-    if (!p || p === '.') continue;
-    if (p === '..') out.pop();
-    else out.push(p);
-  }
-  return out.join('/');
-}
-
-/** Reads an OOXML `.rels` file and returns `{ [rId]: normalizedZipPath }`. */
-export function parseRelsXml(relsXml, baseFolder = 'ppt/slides') {
-  const tree = readXmlPure(relsXml);
-  const map = {};
-  for (const rel of allByName(tree, 'Relationship')) {
-    const id = rel.attrs.Id;
-    const target = rel.attrs.Target;
-    if (id && target && rel.attrs.TargetMode !== 'External') {
-      map[id] = resolveZipPath(baseFolder, target);
-    }
-  }
-  return map;
-}
-
-/** Determines the real order of the slides and the EMU canvas size from `presentation.xml`. */
-export function parsePptxPresentation(presentationXml, presentationRelsXml, allNames = []) {
-  const tree = readXmlPure(presentationXml);
-  const rels = parseRelsXml(presentationRelsXml, 'ppt');
-  const sldSz = allByName(tree, 'sldSz')[0];
-  const cx = Number(sldSz && sldSz.attrs.cx) || 9144000;
-  const cy = Number(sldSz && sldSz.attrs.cy) || 5143500;
-
-  const paths = [];
-  for (const sldId of allByName(tree, 'sldId')) {
-    const rid = sldId.attrs['r:id'] || sldId.attrs.id;
-    if (rid && rels[rid]) paths.push(rels[rid]);
-  }
-  if (!paths.length) {
-    const backup = allNames
-      .filter((n) => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
-      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-    paths.push(...backup);
-  }
-  return { cx, cy, ratio: cx / cy, slides: paths };
-}
-
-function extractEmuFrame(node, cxSum, cySum) {
-  const xfrm = allByName(node, 'xfrm')[0];
-  if (!xfrm) return null;
-  const off = firstByName(xfrm, 'off');
-  const ext = firstByName(xfrm, 'ext');
-  if (!off || !ext) return null;
-  const x = Number(off.attrs.x);
-  const y = Number(off.attrs.y);
-  const w = Number(ext.attrs.cx);
-  const h = Number(ext.attrs.cy);
-  if (!(w > 0 && h > 0) || Number.isNaN(x) || Number.isNaN(y)) return null;
-  const clamp = (v) => Math.max(0, Math.min(100, Math.round(v * 100) / 100));
-  return {
-    xPct: clamp((x / cxSum) * 100),
-    yPct: clamp((y / cySum) * 100),
-    wPct: Math.max(4, clamp((w / cxSum) * 100)),
-    hPct: Math.max(4, clamp((h / cySum) * 100)),
-  };
-}
-
-function extractOoxmlParagraphs(container) {
-  const paragraphList = [];
-  for (const p of childrenByName(container, 'p')) {
-    const pPr = firstByName(p, 'pPr');
-    const tier = Number(pPr && pPr.attrs.lvl) || 0;
-    const withoutChip = !!(pPr && firstByName(pPr, 'buNone'));
-    const hasExplicitBullet = !!(pPr && (firstByName(pPr, 'buChar') || firstByName(pPr, 'buAutoNum')));
-    const chunkList = [];
-    let bold = false;
-    let sizePt = null;
-    for (const enf of p.enfants || []) {
-      if (enf.local === 'r' || enf.local === 'fld') {
-        const rPr = firstByName(enf, 'rPr');
-        if (rPr && rPr.attrs.b === '1') bold = true;
-        if (rPr && rPr.attrs.sz && !sizePt) sizePt = Math.round(Number(rPr.attrs.sz) / 100);
-        const t = firstByName(enf, 't');
-        if (t) chunkList.push(nodeText(t));
-      } else if (enf.local === 'br') {
-        chunkList.push('\n');
-      }
-    }
-    const text = chunkList.join('').trim();
-    if (text) {
-      paragraphList.push({ texte: text, niveau: tier, puce: !withoutChip && (hasExplicitBullet || tier > 0), gras: bold, taillePt: sizePt });
-    }
-  }
-  return paragraphList;
-}
-
-/**
- * Extracts the structured model of a `.pptx` slide: `{ titre, elements, notes }` where each
- * element is `texte`, `image` or `table`.
- */
-export function extractPptxSlideModel(slideXml, relsMap = {}, dims = { cx: 9144000, cy: 5143500 }, notesXml = '') {
-  const tree = readXmlPure(slideXml);
-  const spTree = allByName(tree, 'spTree')[0] || tree;
-  const elementList = [];
-  let title = '';
-
-  for (const enf of spTree.enfants || []) {
-    if (enf.local === 'sp') {
-      const txBody = firstByName(enf, 'txBody');
-      if (!txBody) continue;
-      const ph = allByName(firstByName(enf, 'nvSpPr') || enf, 'ph')[0];
-      const placeholderType = ph ? (ph.attrs.type || '') : '';
-      const isTitle = placeholderType === 'title' || placeholderType === 'ctrTitle';
-      const isSubtitle = placeholderType === 'subTitle';
-      const paragraphs = extractOoxmlParagraphs(txBody);
-      if (!paragraphs.length) continue;
-      if (isTitle && !title) title = paragraphs.map((p) => p.texte).join(' ');
-      elementList.push({
-        genre: 'texte',
-        role: isTitle ? 'titre' : isSubtitle ? 'sous-titre' : 'corps',
-        cadre: extractEmuFrame(enf, dims.cx, dims.cy),
-        paragraphes: paragraphs,
-      });
-    } else if (enf.local === 'pic') {
-      const blip = allByName(enf, 'blip')[0];
-      const rid = blip && (blip.attrs['r:embed'] || blip.attrs.embed);
-      const filePath = rid ? relsMap[rid] : '';
-      if (filePath) {
-        elementList.push({
-          genre: 'image',
-          chemin: filePath,
-          cadre: extractEmuFrame(enf, dims.cx, dims.cy),
-        });
-      }
-    } else if (enf.local === 'graphicFrame') {
-      const tbl = allByName(enf, 'tbl')[0];
-      if (!tbl) continue;
-      const rows = [];
-      for (const tr of childrenByName(tbl, 'tr')) {
-        const cells = childrenByName(tr, 'tc').map((tc) => {
-          const tx = firstByName(tc, 'txBody');
-          return tx ? extractOoxmlParagraphs(tx).map((p) => p.texte).join('\n') : '';
-        });
-        rows.push(cells);
-      }
-      if (rows.length) {
-        elementList.push({
-          genre: 'table',
-          cadre: extractEmuFrame(enf, dims.cx, dims.cy),
-          rangees: rows,
-        });
-      }
-    }
-  }
-
-  if (!title) {
-    const firstText = elementList.find((e) => e.genre === 'texte' && e.paragraphes.length);
-    if (firstText) title = firstText.paragraphes[0].texte.slice(0, 90);
-  }
-
-  let notes = '';
-  if (notesXml) {
-    const notesTree = readXmlPure(notesXml);
-    const noteLines = [];
-    for (const sp of allByName(notesTree, 'sp')) {
-      const ph = allByName(sp, 'ph')[0];
-      if (ph && ph.attrs.type === 'sldNum') continue;
-      const tx = firstByName(sp, 'txBody');
-      if (tx) {
-        for (const p of extractOoxmlParagraphs(tx)) noteLines.push(p.texte);
-      }
-    }
-    notes = noteLines.join('\n').trim();
-  }
-
-  return { titre: title, elements: elementList, notes };
-}
-
 // -- OpenDocument (.odt / .odp) ------------------------------------------------
 
+/**
+ * @param {XmlNode} container
+ * @returns {OdfBlock[]}
+ */
 function extractOdfContainerBlocks(container) {
+  /** @type {OdfBlock[]} */
   const blocks = [];
   for (const enf of container.enfants || []) {
     if (enf.local === 'h') {
       const txt = nodeText(enf).trim();
-      const level = Math.min(4, Math.max(1, Number(enf.attrs['outline-level']) || 2));
+      const level = Math.min(4, Math.max(1, Number(enf.attrs?.['outline-level']) || 2));
       if (txt) blocks.push({ genre: 'titre', niveau: level, texte: txt });
     } else if (enf.local === 'p') {
-      const imgs = allByName(enf, 'image').map((im) => im.attrs.href).filter(Boolean);
+      const imgs = allByName(enf, 'image').map((im) => im.attrs?.href).filter(Boolean);
       for (const href of imgs) blocks.push({ genre: 'image', chemin: href });
       const txt = nodeText(enf).trim();
       if (txt) blocks.push({ genre: 'paragraphe', texte: txt });
@@ -575,6 +377,8 @@ function extractOdfContainerBlocks(container) {
 /**
  * Extracts the blocks of an `.odt` (`{ type: 'texte', blocs }`) or the pages of an `.odp`
  * (`{ type: 'slides', pages: [{ titre, blocs }] }`) from `content.xml`.
+ * @param {unknown} contentXmlText
+ * @returns {{ type: 'slides', pages: { titre: string, blocs: OdfBlock[] }[] } | { type: 'texte', blocs: OdfBlock[] }}
  */
 export function extractOdfModel(contentXmlText) {
   const tree = readXmlPure(contentXmlText);
@@ -582,7 +386,8 @@ export function extractOdfModel(contentXmlText) {
   if (near) {
     const pages = childrenByName(near, 'page').map((pg, idx) => {
       const blocks = extractOdfContainerBlocks(pg);
-      const t = pg.attrs.name || (blocks.find((b) => b.texte) || {}).texte || `Slide ${idx + 1}`;
+      const firstTextBlock = blocks.find((b) => b.texte);
+      const t = pg.attrs?.name || firstTextBlock?.texte || `Slide ${idx + 1}`;
       return { titre: String(t).slice(0, 80), blocs: blocks };
     });
     return { type: 'slides', pages };

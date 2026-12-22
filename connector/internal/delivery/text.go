@@ -77,8 +77,8 @@ type Message struct {
 	Files          []MessageFile
 	System         bool
 	BreadcrumbKind string
-	// AuthorType: the author's `agent_type` ("human", "guest", "humain",
-	// "invite"…); empty when Odea does not serve it.
+	// AuthorType: the author's `agent_type` ("human", "guest"…); empty when
+	// Odea does not serve it.
 	AuthorType string
 	// ReplyTo: explicit parent message ID when the message replies to another
 	// message (0 for plain free messages).
@@ -305,14 +305,14 @@ const GuestType = "guest"
 const GuestReminder = "\nThis is a guest by code (gateway): no odea ask, they would not see it — answer them in plain words in the thread."
 
 func isGuest(m Message) bool {
-	return m.AuthorType == GuestType || m.AuthorType == "invite"
+	return m.AuthorType == GuestType
 }
 
 // isHuman: the author is a human. Their `agent_type` when Odea serves it
-// ("human" or legacy "humain"); otherwise their address `<name>@odea`.
+// ("human"); otherwise their address `<name>@odea`.
 func isHuman(m Message) bool {
 	if m.AuthorType != "" {
-		return m.AuthorType == "human" || m.AuthorType == "humain"
+		return m.AuthorType == "human"
 	}
 	return strings.HasSuffix(m.Author, "@odea")
 }

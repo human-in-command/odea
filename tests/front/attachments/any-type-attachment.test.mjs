@@ -55,7 +55,7 @@ test('generic files have no preview to request', () => {
 
 test('the agent carrier line of a generic file is parsed', () => {
   const l = '1 pièce jointe : notes.md (2 Ko, application/octet-stream) — `odea piece 88 14`';
-  assert.deepEqual(P.readCarrier(l), { nom: 'notes.md', taille: '2 Ko', type: GEN, fil: 88, piece: 14 });
+  assert.deepEqual(P.readCarrier(l), { name: 'notes.md', size: '2 Ko', type: GEN, thread: 88, attachment: 14 });
   assert.equal(P.noCarrierText(l), '');
   assert.equal(P.carrierSummary(l), 'Fichier : notes.md (2 Ko)');
 });

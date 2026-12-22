@@ -202,7 +202,7 @@ func (r *WorkerRepo) ExpireAvailability(ctx context.Context, av workerports.Expi
 // --- 14. Sweeper: Retention Purges ---
 func (r *WorkerRepo) PurgeOldRecords(
 	ctx context.Context,
-	activityCutoff, authCutoff time.Time,
+	activityCutoff, authCutoff, loadCutoff time.Time,
 	maxRowsPerTable int,
 ) (workerports.PurgeCounts, error) {
 	q := QuerierFromContext(ctx, r.pool)
@@ -313,7 +313,21 @@ func (r *WorkerRepo) PurgeOldRecords(
 	}
 	counts.CommandUsage = tag.RowsAffected()
 
+	counts.MachineLoad, err = purgeMachineLoad(ctx, q, loadCutoff)
+	if err != nil {
+		return counts, err
+	}
+
 	return counts, nil
+}
+
+// purgeMachineLoad deletes the minutes of machine load older than the cutoff.
+func purgeMachineLoad(ctx context.Context, q Querier, cutoff time.Time) (int64, error) {
+	tag, err := q.Exec(ctx, `DELETE FROM machine_load WHERE minute < $1`, cutoff.UTC())
+	if err != nil {
+		return 0, fmt.Errorf("purge machine_load by age: %w", err)
+	}
+	return tag.RowsAffected(), nil
 }
 
 // ArchiveUnattachedAttachments archives attachments uploaded without a carrier

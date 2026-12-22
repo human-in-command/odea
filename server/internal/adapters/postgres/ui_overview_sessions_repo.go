@@ -179,10 +179,10 @@ func (r *UIRepo) ListOverviewSessionThreadCounts(ctx context.Context, userID int
 // ListOverviewHumans returns human agents owned by userID.
 func (r *UIRepo) ListOverviewHumans(ctx context.Context, userID int64) ([]uiports.UIOverviewHumanRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT a.id, CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END, a.name, m.name, COALESCE(NULLIF(a.repo, ''), 'aucun'), a.last_seen_at
+		SELECT a.id, CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END, a.name, m.name, COALESCE(NULLIF(a.repo, ''), 'aucun'), a.last_seen_at
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
-		WHERE a.user_id = $1 AND a.agent_type IN ('human', 'humain')
+		WHERE a.user_id = $1 AND a.agent_type = 'human'
 		ORDER BY a.id ASC
 	`, userID)
 	if err != nil {

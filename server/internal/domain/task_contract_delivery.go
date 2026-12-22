@@ -195,6 +195,7 @@ func validateArrayValueAgainstSchema(val any, schema *OutputSchema, path string,
 }
 
 func validateObjectValueAgainstSchema(val any, schema *OutputSchema, path string, problems *[]apiv3.FieldProblem) {
+	// untyped: any JSON object, checked against the schema the caller wrote
 	obj, ok := val.(map[string]any)
 	if !ok {
 		*problems = append(*problems, apiv3.FieldProblem{
@@ -228,23 +229,29 @@ func validateObjectValueAgainstSchema(val any, schema *OutputSchema, path string
 	}
 }
 
+// taskDeliveryEvent is the event_data of a delivery message, its fields in the
+// order of their JSON names.
+type taskDeliveryEvent struct {
+	Blocked     *string            `json:"blocked,omitempty"`
+	Kind        string             `json:"kind"`
+	Output      *json.RawMessage   `json:"output,omitempty"`
+	SessionCode string             `json:"session_code"`
+	SessionID   int64              `json:"session_id"`
+	Status      TaskDeliveryStatus `json:"status"`
+}
+
 // FormatTaskDeliveryMessage builds the readable thread message content, one-line
 // summary, and machine-readable event_data JSON for a validated task delivery.
 func FormatTaskDeliveryMessage(payload TaskDeliveryPayload, sessionID int64, sessionCode, customSummary string) (content, summary string, eventData []byte) {
 	summary = OneLine(customSummary, TaskDeliverySummaryMaxRunes)
-	meta := map[string]any{
-		"kind":         TaskDeliveryEventKind,
-		"status":       payload.Status,
-		"session_id":   sessionID,
-		"session_code": sessionCode,
-	}
+	meta := taskDeliveryEvent{Kind: TaskDeliveryEventKind, SessionCode: sessionCode, SessionID: sessionID, Status: payload.Status}
 
 	if payload.Status == TaskDeliveryStatusBlocked {
 		content = fmt.Sprintf("**Blocked:** %s", payload.Blocked)
 		if summary == "" {
 			summary = OneLine("Task blocked: "+payload.Blocked, TaskDeliverySummaryMaxRunes)
 		}
-		meta["blocked"] = payload.Blocked
+		meta.Blocked = &payload.Blocked
 	} else {
 		var pretty bytes.Buffer
 		if err := json.Indent(&pretty, payload.OutputJSON, "", "  "); err == nil {
@@ -255,7 +262,8 @@ func FormatTaskDeliveryMessage(payload TaskDeliveryPayload, sessionID int64, ses
 		if summary == "" {
 			summary = "Task delivery"
 		}
-		meta["output"] = json.RawMessage(payload.OutputJSON)
+		output := json.RawMessage(payload.OutputJSON)
+		meta.Output = &output
 	}
 
 	eventData, _ = json.Marshal(meta)
@@ -282,7 +290,7 @@ func jsonTypeName(v any) string {
 		return "number"
 	case []any:
 		return "array"
-	case map[string]any:
+	case map[string]any: // untyped: any JSON object, only its type is named
 		return "object"
 	default:
 		return fmt.Sprintf("%T", v)
@@ -350,8 +358,8 @@ func normalizeJSONValue(v any) any {
 			out[i] = normalizeJSONValue(item)
 		}
 		return out
-	case map[string]any:
-		out := make(map[string]any, len(x))
+	case map[string]any: // untyped: any JSON object, compared with a schema enum value
+		out := make(map[string]any, len(x)) // untyped: the same object, numbers normalized
 		for k, val := range x {
 			out[k] = normalizeJSONValue(val)
 		}

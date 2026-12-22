@@ -183,6 +183,39 @@ jobs:
           fi
           python3 tools/pr_title.py check
 
+  contract:
+    name: Public Contract Check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0 # the last stable tag and the files it holds
+
+      # The runner's own python3, which ships PyYAML: nothing is installed.
+      - name: Run contract check unit tests
+        run: python3 -m unittest tools/contract_break_test.py
+
+      - name: Check the public contract against the last stable version (ADR 0002)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          case "$EVENT_NAME" in
+            pull_request) BASE="HEAD^1" ;;
+            merge_group) BASE="$MERGE_GROUP_BASE_SHA" ;;
+            *) BASE="$PUSH_BEFORE_SHA" ;;
+          esac
+          if git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            python3 tools/contract_break.py --accepted "$BASE"
+          else
+            python3 tools/contract_break.py
+          fi
+
   frontend:
     name: Frontend Tests
     needs: [changes]

@@ -99,6 +99,7 @@ type PurgeCounts struct {
 	ConductEvents   int64
 	WriteRefusals   int64
 	CommandUsage    int64
+	MachineLoad     int64
 }
 
 // SweptPermissionRequest is a permission request the sweeper has just closed.
@@ -149,7 +150,7 @@ type HandoffActionSweepRepository interface {
 // CleanupRepository sweeps retention rows, unattached attachments,
 // ended-session compactions, and stale permission waits.
 type CleanupRepository interface {
-	PurgeOldRecords(ctx context.Context, activityCutoff, authCutoff time.Time, maxRowsPerTable int) (PurgeCounts, error)
+	PurgeOldRecords(ctx context.Context, activityCutoff, authCutoff, loadCutoff time.Time, maxRowsPerTable int) (PurgeCounts, error)
 	ArchiveUnattachedAttachments(ctx context.Context, olderThan, now time.Time) (int64, error)
 	CancelCompactionsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error)
 	ClosePermissionWaitsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error)

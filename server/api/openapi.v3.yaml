@@ -1993,6 +1993,92 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/connector/machine-load:
+    put:
+      operationId: put_connector_machine_load
+      summary: "Report the load of the connector machine, one minute at a time"
+      tags:
+        - clients
+      security:
+        - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - minutes
+              properties:
+                minutes:
+                  type: array
+                  minItems: 1
+                  maxItems: 60
+                  items:
+                    type: object
+                    required:
+                      - minute
+                    properties:
+                      minute:
+                        type: string
+                        format: date-time
+                        description: Start of a UTC minute, RFC 3339; at most two minutes ahead of the server clock.
+                      cpu_percent:
+                        type: number
+                        minimum: 0
+                        maximum: 100
+                      cpu_percent_max:
+                        type: number
+                        minimum: 0
+                        maximum: 100
+                      cpu_count:
+                        type: integer
+                        minimum: 1
+                      memory_used_bytes:
+                        type: integer
+                        minimum: 0
+                      memory_total_bytes:
+                        type: integer
+                        minimum: 1
+                      gpus:
+                        type: array
+                        maxItems: 32
+                        items:
+                          type: object
+                          required:
+                            - index
+                            - name
+                          properties:
+                            index:
+                              type: integer
+                              minimum: 0
+                            name:
+                              type: string
+                              minLength: 1
+                              maxLength: 64
+                            percent:
+                              type: number
+                              minimum: 0
+                              maximum: 100
+                            memory_used_bytes:
+                              type: integer
+                              minimum: 0
+                            memory_total_bytes:
+                              type: integer
+                              minimum: 1
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3MachineLoadBatchResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/usage:
     post:
       operationId: post_connector_usage
@@ -25999,6 +26085,74 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3InventoryTool'
+    Apiv3MachineLoad:
+      type: object
+      required:
+        - minute
+        - state
+      properties:
+        last:
+          $ref: '#/components/schemas/Apiv3MachineLoadMinute'
+        mean_10m:
+          $ref: '#/components/schemas/Apiv3MachineLoadMean'
+        minute:
+          type: string
+        state:
+          type: string
+          enum:
+            - fresh
+            - stale
+    Apiv3MachineLoadBatchResponse:
+      type: object
+      required:
+        - accepted
+      properties:
+        accepted:
+          type: integer
+    Apiv3MachineLoadGPU:
+      type: object
+      required:
+        - index
+        - name
+      properties:
+        index:
+          type: integer
+        memory_total_bytes:
+          type: integer
+        memory_used_bytes:
+          type: integer
+        name:
+          type: string
+        percent:
+          type: number
+    Apiv3MachineLoadMean:
+      type: object
+      properties:
+        cpu_percent:
+          type: number
+        memory_used_bytes:
+          type: number
+    Apiv3MachineLoadMinute:
+      type: object
+      required:
+        - minute
+      properties:
+        cpu_count:
+          type: integer
+        cpu_percent:
+          type: number
+        cpu_percent_max:
+          type: number
+        gpus:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3MachineLoadGPU'
+        memory_total_bytes:
+          type: integer
+        memory_used_bytes:
+          type: integer
+        minute:
+          type: string
     Apiv3MachineOverview:
       type: object
       required:
@@ -26057,6 +26211,8 @@ components:
             - machine
         launches_elsewhere:
           type: boolean
+        load:
+          $ref: '#/components/schemas/Apiv3MachineLoad'
         machine:
           type: string
         mine:
@@ -26111,6 +26267,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -26383,6 +26540,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -34218,6 +34376,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -37721,6 +37880,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -38553,6 +38713,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -41942,6 +42103,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -42017,6 +42179,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -43792,6 +43955,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions
@@ -48263,6 +48427,7 @@ components:
               - ignored_repositories
               - installations
               - machine_choices
+              - machine_load
               - machine_tokens
               - merge_targets
               - open_sessions

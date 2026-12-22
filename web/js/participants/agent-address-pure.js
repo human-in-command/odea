@@ -13,23 +13,23 @@
  * Any session, participant, message author, usage row, pulse entry or launch target
  * shape the address is composed from: the fields read, all optional.
  * @typedef {object} AgentAddressSource
- * @property {string} [tool]
- * @property {string} [agent_type]
- * @property {string} [adapter]
- * @property {string} [machine]
- * @property {string} [handle]
- * @property {string} [agent_handle]
- * @property {string} [model]
- * @property {{model?: string}} [metrics]
- * @property {string} [account_label]
- * @property {string} [tool_account_label]
- * @property {string} [provider]
- * @property {string} [session_code]
- * @property {string} [code]
- * @property {string|number} [session_id]
- * @property {string|number} [id]
- * @property {string} [display_name]
- * @property {string} [name]
+ * @property {string|null} [tool]
+ * @property {string|null} [agent_type]
+ * @property {string|null} [adapter]
+ * @property {string|null} [machine]
+ * @property {string|null} [handle]
+ * @property {string|null} [agent_handle]
+ * @property {string|null} [model]
+ * @property {{model?: string|null}|null} [metrics]
+ * @property {string|null} [account_label]
+ * @property {string|null} [tool_account_label]
+ * @property {string|null} [provider]
+ * @property {string|null} [session_code]
+ * @property {string|null} [code]
+ * @property {string|number|null} [session_id]
+ * @property {string|number|null} [id]
+ * @property {string|null} [display_name]
+ * @property {string|null} [name]
  */
 
 /**
@@ -82,7 +82,7 @@ import { TOOLS, providerName, toolDisplayName } from '../core/tools.js';
 import { briefLabel } from './model-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './agent-name-pure.js';
 
-const HUMAN_OR_GUEST = new Set(['human', 'humain', 'guest', 'invite']);
+const HUMAN_OR_GUEST = new Set(['human', 'guest']);
 // Multi-account tools host several independent providers (e.g. OpenCode Zen,
 // OpenRouter, local gateways) and must never fall back to a guessed provider.
 const MULTI_ACCOUNT_TOOLS = new Set(['opencode']);

@@ -11,13 +11,13 @@ import (
 // The human's reading state, as agents read it at the end of a line of
 // `odea documents` (and of review decks).
 
-func withState(currentState, comment string, opened, range_ any) *pyjson.Object {
-	e := pyjson.O("human", "Emma", "state", currentState, "comment", nil, "opened_at", opened,
-		"filed_at", range_)
+func withState(currentState, comment string, opened, filed *string) *pyjson.Object {
+	human := "Emma"
+	state := apiv3.DocumentHumanState{Human: &human, State: apiv3.HumanReadState(currentState), OpenedAt: opened, FiledAt: filed}
 	if comment != "" {
-		e.Set("comment", comment)
+		state.Comment = &comment
 	}
-	return pyjson.O("id", int64(495), "human_state", e)
+	return v3fake.JSON(apiv3.DocumentDetailResponse{DocumentResponse: apiv3.DocumentResponse{ID: 495}, HumanState: state})
 }
 
 func TestHumanState(t *testing.T) {
@@ -31,13 +31,13 @@ func TestHumanState(t *testing.T) {
 		expected string
 	}{
 		{withState("new", "", nil, nil), " · new"},
-		{withState("open", "", morning, nil), " · opened at 09:40"},
-		{withState("modified", "", yesterday, nil), " · modified since visit"},
-		{withState("filed", "read", yesterday, yesterday), " · read on 30/10 14:12"},
-		{withState("filed", "unopened", nil, yesterday), " · filed unopened on 30/10 14:12"},
-		{withState("filed", "decided", yesterday, morning), " · decided at 09:40"},
+		{withState("open", "", &morning, nil), " · opened at 09:40"},
+		{withState("modified", "", &yesterday, nil), " · modified since visit"},
+		{withState("filed", "read", &yesterday, &yesterday), " · read on 30/10 14:12"},
+		{withState("filed", "unopened", nil, &yesterday), " · filed unopened on 30/10 14:12"},
+		{withState("filed", "decided", &yesterday, &morning), " · decided at 09:40"},
 		{withState("filed", "automatic", nil, nil), " · auto-filed, unopened"},
-		{withState("filed", "automatic", yesterday, nil), " · auto-filed (opened on 30/10 14:12)"},
+		{withState("filed", "automatic", &yesterday, nil), " · auto-filed (opened on 30/10 14:12)"},
 		{pyjson.O("id", int64(1), "human_state", nil), ""},
 		{pyjson.O("id", int64(1)), ""},
 	} {

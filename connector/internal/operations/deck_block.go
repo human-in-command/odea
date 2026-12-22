@@ -23,9 +23,11 @@ type blockAddRequest struct {
 	Attachment *int64      `json:"attachment,omitempty"`
 	Caption    *string     `json:"caption,omitempty"`
 	Choices    []docChoice `json:"choices,omitempty"`
-	Beside     bool        `json:"beside,omitempty"`
-	After      *int64      `json:"after,omitempty"`
-	Confirm    bool        `json:"confirm,omitempty"`
+	// Recommended is the 1-based choice the author recommends; nil when none.
+	Recommended *int64 `json:"recommended,omitempty"`
+	Beside      bool   `json:"beside,omitempty"`
+	After       *int64 `json:"after,omitempty"`
+	Confirm     bool   `json:"confirm,omitempty"`
 }
 
 type blockRemarkAnchor struct {

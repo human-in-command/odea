@@ -1,8 +1,7 @@
 /*
  * Odea v2 — the user's interface, readers-office.js:
- * rich binary/office attachment readers: PDF (PDF.js), Word (.docx via Mammoth),
- * Spreadsheets (.xlsx/.xls/.ods/.csv/.tsv via SheetJS), and PowerPoint (.pptx via JSZip +
- * pure OOXML extraction).
+ * rich binary/office attachment readers: PDF (PDF.js), Word (.docx via Mammoth) and
+ * Spreadsheets (.xlsx/.xls/.ods/.csv/.tsv via SheetJS). PowerPoint lives in `readers-pptx.js`.
  *
  * Imports `readers-shared.js` and `readers-pure.js`; never imports `readers.js` or
  * `readers-text-archives.js`.
@@ -11,17 +10,187 @@
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { clear, h } from '../core/core.js';
 import {
-  parsePptxPresentation, nameExtension, extractPptxSlideModel, filterAndSortTable,
-  normalizeSpreadsheetSheet, parseRelsXml,
+  nameExtension, filterAndSortTable, normalizeSpreadsheetSheet,
 } from './readers-pure.js';
 import {
-  buildDomClean, bytesToBase64, imageMimeByName, loadJsZip, loadMammoth, loadPdfJs,
-  loadXlsx,
+  buildDomClean, loadMammoth, loadPdfJs, loadXlsx,
 } from './readers-shared.js';
+
+/**
+ * @typedef {import('./readers-shared.js').ReaderContext} ReaderContext
+ * @typedef {import('./readers-shared.js').PdfDocument} PdfDocument
+ * @typedef {import('./readers-shared.js').PdfJsModule} PdfJsModule
+ * @typedef {import('./readers-shared.js').PdfViewport} PdfViewport
+ * @typedef {import('./readers-shared.js').JsZipArchive} JsZipArchive
+ * @typedef {{ num: number, boite: HTMLElement, rendueEchelle: number, enCours: boolean }} PdfPageView
+ */
+
+/**
+ * The state of an open PDF reader, shared by its paint, zoom and search steps.
+ * @typedef {{
+ *   pdf: PdfDocument, pdfjs: PdfJsModule, total: number, unitVp: PdfViewport, online: boolean,
+ *   isOpen: () => boolean, scroller: HTMLElement, stream: HTMLElement, lblPage: HTMLElement,
+ *   lblZoom: HTMLElement, rech: HTMLInputElement, rechInfo: HTMLElement,
+ *   obs: IntersectionObserver | null, scale: number, currentPage: number, zoomManuel: boolean,
+ *   viewsPages: PdfPageView[], pagesTexts: string[] | null, rechResults: number[], idxRech: number
+ * }} PdfView
+ */
 
 // ==================== 1. PDF READER (PDF.js) ====================
 
-export async function mountPdf(buffer, { outils: tools, corps: body, estOuvert: isOpen, enLigne: online = false }) {
+/**
+ * Sizes a page box: at its natural size, or fitted to the width when the reader is inline.
+ * @param {PdfView} view
+ * @param {HTMLElement} box
+ * @param {number} wPx
+ * @param {number} hPx
+ */
+function fitPdfBox(view, box, wPx, hPx) {
+  box.style.width = `${wPx}px`;
+  if (view.online && !view.zoomManuel) {
+    box.style.maxWidth = '100%';
+    box.style.height = 'auto';
+    box.style.aspectRatio = `${view.unitVp.width} / ${view.unitVp.height}`;
+  } else {
+    box.style.maxWidth = 'none';
+    box.style.height = `${hPx}px`;
+    box.style.aspectRatio = '';
+  }
+}
+
+/**
+ * Scrolls to a page (clamped to the document) and shows its number.
+ * @param {PdfView} view
+ * @param {number} num
+ */
+function goPdfPage(view, num) {
+  const n = Math.min(view.total, Math.max(1, num));
+  view.currentPage = n;
+  view.lblPage.textContent = `${n} / ${view.total}`;
+  const el = view.viewsPages[n - 1] && view.viewsPages[n - 1].boite;
+  if (el) view.scroller.scrollTo({ top: Math.max(0, el.offsetTop - 12), behavior: 'smooth' });
+}
+
+/**
+ * Draws a page at the current scale, then its text layer, once.
+ * @param {PdfView} view
+ * @param {PdfPageView | undefined} entry
+ * @returns {Promise<void>}
+ */
+async function paintPdfPage(view, entry) {
+  if (!entry || entry.rendueEchelle === view.scale || entry.enCours || !view.isOpen()) return;
+  entry.enCours = true;
+  try {
+    const page = await view.pdf.getPage(entry.num);
+    if (!view.isOpen()) return;
+    const vp = page.getViewport({ scale: view.scale });
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const canvas = h('canvas', { class: 'lct-pdf-canvas' });
+    canvas.width = Math.floor(vp.width * dpr);
+    canvas.height = Math.floor(vp.height * dpr);
+    fitPdfBox(view, entry.boite, Math.floor(vp.width), Math.floor(vp.height));
+    const canvasCtx = canvas.getContext('2d');
+    canvasCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    await page.render({ canvasContext: canvasCtx, viewport: vp }).promise;
+
+    const layerTxt = h('div', { class: 'lct-pdf-txt' });
+    const tc = await page.getTextContent();
+    for (const item of tc.items) {
+      if (!item.str) continue;
+      const tx = view.pdfjs.Util.transform(vp.transform, item.transform);
+      const fontHeight = Math.hypot(tx[2], tx[3]);
+      if (!(fontHeight > 1)) continue;
+      const sp = h('span', { text: item.str });
+      sp.style.left = `${tx[4]}px`;
+      sp.style.top = `${tx[5] - fontHeight * 0.85}px`;
+      sp.style.fontSize = `${fontHeight}px`;
+      layerTxt.appendChild(sp);
+    }
+    clear(entry.boite).append(
+      canvas,
+      layerTxt,
+      h('span', { class: 'lct-pdf-num', text: `${entry.num} / ${view.total}` }),
+    );
+    entry.rendueEchelle = view.scale;
+  } finally {
+    entry.enCours = false;
+  }
+}
+
+/**
+ * Rebuilds every page box at the current scale; paints the first two pages right away.
+ * @param {PdfView} view
+ */
+function rebuildPdfStream(view) {
+  if (view.obs) view.obs.disconnect();
+  view.viewsPages.length = 0;
+  clear(view.stream);
+  const wDef = Math.floor(view.unitVp.width * view.scale);
+  const hDef = Math.floor(view.unitVp.height * view.scale);
+  for (let i = 1; i <= view.total; i += 1) {
+    const box = h('div', { class: 'lct-pdf-page', dataset: { page: String(i) } },
+      h('span', { class: 'lct-pdf-num', text: `${i} / ${view.total}` }));
+    fitPdfBox(view, box, wDef, hDef);
+    /** @type {PdfPageView} */
+    const entry = { num: i, boite: box, rendueEchelle: 0, enCours: false };
+    view.viewsPages.push(entry);
+    view.stream.appendChild(box);
+    if (view.obs) view.obs.observe(box);
+  }
+  view.lblZoom.textContent = `${Math.round(view.scale * 100)} %`;
+  // Paint the first two pages right away even if the parent container is still laying out
+  if (view.viewsPages[0]) paintPdfPage(view, view.viewsPages[0]);
+  if (view.viewsPages[1]) paintPdfPage(view, view.viewsPages[1]);
+}
+
+/**
+ * Finds the pages containing the query: the first match, or the next one when `next` is set.
+ * @param {PdfView} view
+ * @param {boolean} [next]
+ * @returns {Promise<void>}
+ */
+async function searchPdf(view, next = false) {
+  const q = view.rech.value.trim().toLowerCase();
+  for (const p of view.viewsPages) p.boite.classList.remove('cible');
+  if (!q) { view.rechResults = []; view.idxRech = -1; view.rechInfo.textContent = ''; return; }
+  if (!view.pagesTexts) {
+    view.rechInfo.textContent = tp('lect.indexing');
+    /** @type {string[]} */
+    const texts = [];
+    view.pagesTexts = texts;
+    for (let i = 1; i <= view.total; i += 1) {
+      const pg = await view.pdf.getPage(i);
+      const tc = await pg.getTextContent();
+      texts.push(tc.items.map((x) => x.str).join(' ').toLowerCase());
+    }
+  }
+  const pagesTexts = view.pagesTexts;
+  if (!next || !view.rechResults.length) {
+    view.rechResults = [];
+    pagesTexts.forEach((txt, idx) => { if (txt.includes(q)) view.rechResults.push(idx + 1); });
+    view.idxRech = view.rechResults.length ? 0 : -1;
+  } else {
+    view.idxRech = (view.idxRech + 1) % view.rechResults.length;
+  }
+  if (!view.rechResults.length) {
+    view.rechInfo.textContent = tp('lect.zero_pages');
+    return;
+  }
+  const target = view.rechResults[view.idxRech];
+  view.rechInfo.textContent = `p. ${target} (${view.idxRech + 1}/${view.rechResults.length})`;
+  view.viewsPages[target - 1].boite.classList.add('cible');
+  goPdfPage(view, target);
+}
+
+/**
+ * Mounts a PDF with PDF.js: a page stream painted as the pages come into view, zoom, page
+ * buttons and a text search.
+ * @param {ArrayBuffer} buffer
+ * @param {ReaderContext} ctx
+ * @returns {Promise<(() => void) | null>}
+ */
+export async function mountPdf(buffer, ctx) {
+  const { tools, body, isOpen, inline: online = false } = ctx;
   const pdfjs = await loadPdfJs();
   if (!isOpen()) return null;
   // pdf.js moves the bytes it is given to its worker, which empties them here: it gets a copy.
@@ -34,15 +203,9 @@ export async function mountPdf(buffer, { outils: tools, corps: body, estOuvert: 
   if (!isOpen()) { pdf.destroy(); return null; }
   const unitVp = pageFirst.getViewport({ scale: 1 });
   const conteneurWidth = (body && body.clientWidth) ? body.clientWidth : 0;
-  let scale = online && conteneurWidth > 160
+  const scale = online && conteneurWidth > 160
     ? Math.min(1.15, Math.max(0.5, Math.round(((conteneurWidth - 28) / unitVp.width) * 100) / 100))
     : (online ? 0.95 : 1.25);
-
-  let currentPage = 1;
-  const viewsPages = [];
-  let pagesTexts = null;
-  let rechResults = [];
-  let idxRech = -1;
 
   const stream = h('div', { class: 'lct-pdf-stream' });
   const scroller = h('div', { class: 'lct-body lct-pdf-scroll' }, stream);
@@ -58,171 +221,81 @@ export async function mountPdf(buffer, { outils: tools, corps: body, estOuvert: 
     'aria-label': tp('lect.search_pdf_aria') });
   const rechInfo = h('span', { class: 'lct-counter' });
 
-  let zoomManuel = false;
-  const fitBox = (box, wPx, hPx) => {
-    box.style.width = `${wPx}px`;
-    if (online && !zoomManuel) {
-      box.style.maxWidth = '100%';
-      box.style.height = 'auto';
-      box.style.aspectRatio = `${unitVp.width} / ${unitVp.height}`;
-    } else {
-      box.style.maxWidth = 'none';
-      box.style.height = `${hPx}px`;
-      box.style.aspectRatio = '';
-    }
+  /** @type {PdfView} */
+  const view = {
+    pdf, pdfjs, total, unitVp, online, isOpen, scroller, stream, lblPage, lblZoom, rech, rechInfo,
+    obs: null, scale, currentPage: 1, zoomManuel: false, viewsPages: [], pagesTexts: null,
+    rechResults: [], idxRech: -1,
   };
-
-  const goPage = (num) => {
-    const n = Math.min(total, Math.max(1, num));
-    currentPage = n;
-    lblPage.textContent = `${n} / ${total}`;
-    const el = viewsPages[n - 1] && viewsPages[n - 1].boite;
-    if (el) scroller.scrollTo({ top: Math.max(0, el.offsetTop - 12), behavior: 'smooth' });
-  };
-
-  const paintPage = async (entry) => {
-    if (!entry || entry.rendueEchelle === scale || entry.enCours || !isOpen()) return;
-    entry.enCours = true;
-    try {
-      const page = await pdf.getPage(entry.num);
-      if (!isOpen()) return;
-      const vp = page.getViewport({ scale: scale });
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const canvas = h('canvas', { class: 'lct-pdf-canvas' });
-      canvas.width = Math.floor(vp.width * dpr);
-      canvas.height = Math.floor(vp.height * dpr);
-      fitBox(entry.boite, Math.floor(vp.width), Math.floor(vp.height));
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      await page.render({ canvasContext: ctx, viewport: vp }).promise;
-
-      const layerTxt = h('div', { class: 'lct-pdf-txt' });
-      const tc = await page.getTextContent();
-      for (const item of tc.items) {
-        if (!item.str) continue;
-        const tx = pdfjs.Util.transform(vp.transform, item.transform);
-        const fontHeight = Math.hypot(tx[2], tx[3]);
-        if (!(fontHeight > 1)) continue;
-        const sp = h('span', { text: item.str });
-        sp.style.left = `${tx[4]}px`;
-        sp.style.top = `${tx[5] - fontHeight * 0.85}px`;
-        sp.style.fontSize = `${fontHeight}px`;
-        layerTxt.appendChild(sp);
-      }
-      clear(entry.boite).append(
-        canvas,
-        layerTxt,
-        h('span', { class: 'lct-pdf-num', text: `${entry.num} / ${total}` }),
-      );
-      entry.rendueEchelle = scale;
-    } finally {
-      entry.enCours = false;
-    }
-  };
-
-  const obs = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver((entries) => {
+  view.obs = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       const idx = Number(/** @type {HTMLElement} */ (e.target).dataset.page) - 1;
-      if (viewsPages[idx]) paintPage(viewsPages[idx]);
+      if (view.viewsPages[idx]) paintPdfPage(view, view.viewsPages[idx]);
     }
   }, { root: scroller, rootMargin: '600px 0px' }) : null;
 
-  const rebuildStream = () => {
-    if (obs) obs.disconnect();
-    viewsPages.length = 0;
-    clear(stream);
-    const wDef = Math.floor(unitVp.width * scale);
-    const hDef = Math.floor(unitVp.height * scale);
-    for (let i = 1; i <= total; i += 1) {
-      const box = h('div', { class: 'lct-pdf-page', dataset: { page: String(i) } },
-        h('span', { class: 'lct-pdf-num', text: `${i} / ${total}` }));
-      fitBox(box, wDef, hDef);
-      const entry = { num: i, boite: box, rendueEchelle: 0, enCours: false };
-      viewsPages.push(entry);
-      stream.appendChild(box);
-      if (obs) obs.observe(box);
-    }
-    lblZoom.textContent = `${Math.round(scale * 100)} %`;
-    // Paint the first two pages right away even if the parent container is still laying out
-    if (viewsPages[0]) paintPage(viewsPages[0]);
-    if (viewsPages[1]) paintPage(viewsPages[1]);
-  };
-
   scroller.addEventListener('scroll', () => {
     const middle = scroller.scrollTop + scroller.clientHeight * 0.35;
-    for (const p of viewsPages) {
+    for (const p of view.viewsPages) {
       if (p.boite.offsetTop + p.boite.offsetHeight >= middle) {
-        currentPage = p.num;
-        lblPage.textContent = `${currentPage} / ${total}`;
+        view.currentPage = p.num;
+        lblPage.textContent = `${view.currentPage} / ${total}`;
         break;
       }
     }
   }, { passive: true });
 
-  btnPrec.addEventListener('click', () => goPage(currentPage - 1));
-  nextBtn.addEventListener('click', () => goPage(currentPage + 1));
-  lessBtn.addEventListener('click', () => { zoomManuel = true; scale = Math.max(0.5, Math.round((scale - 0.25) * 100) / 100); rebuildStream(); });
-  moreBtn.addEventListener('click', () => { zoomManuel = true; scale = Math.min(3, Math.round((scale + 0.25) * 100) / 100); rebuildStream(); });
-
-  const searchInPdf = async (next = false) => {
-    const q = rech.value.trim().toLowerCase();
-    for (const p of viewsPages) p.boite.classList.remove('cible');
-    if (!q) { rechResults = []; idxRech = -1; rechInfo.textContent = ''; return; }
-    if (!pagesTexts) {
-      rechInfo.textContent = tp('lect.indexing');
-      pagesTexts = [];
-      for (let i = 1; i <= total; i += 1) {
-        const pg = await pdf.getPage(i);
-        const tc = await pg.getTextContent();
-        pagesTexts.push(tc.items.map((x) => x.str).join(' ').toLowerCase());
-      }
-    }
-    if (!next || !rechResults.length) {
-      rechResults = [];
-      pagesTexts.forEach((txt, idx) => { if (txt.includes(q)) rechResults.push(idx + 1); });
-      idxRech = rechResults.length ? 0 : -1;
-    } else {
-      idxRech = (idxRech + 1) % rechResults.length;
-    }
-    if (!rechResults.length) {
-      rechInfo.textContent = tp('lect.zero_pages');
-      return;
-    }
-    const target = rechResults[idxRech];
-    rechInfo.textContent = `p. ${target} (${idxRech + 1}/${rechResults.length})`;
-    viewsPages[target - 1].boite.classList.add('cible');
-    goPage(target);
-  };
-  rech.addEventListener('input', () => searchInPdf(false));
-  rech.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Enter') { ev.preventDefault(); searchInPdf(true); }
+  btnPrec.addEventListener('click', () => goPdfPage(view, view.currentPage - 1));
+  nextBtn.addEventListener('click', () => goPdfPage(view, view.currentPage + 1));
+  lessBtn.addEventListener('click', () => {
+    view.zoomManuel = true;
+    view.scale = Math.max(0.5, Math.round((view.scale - 0.25) * 100) / 100);
+    rebuildPdfStream(view);
+  });
+  moreBtn.addEventListener('click', () => {
+    view.zoomManuel = true;
+    view.scale = Math.min(3, Math.round((view.scale + 0.25) * 100) / 100);
+    rebuildPdfStream(view);
+  });
+  rech.addEventListener('input', () => searchPdf(view, false));
+  rech.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); searchPdf(view, true); }
   });
 
   clear(tools).append(btnPrec, lblPage, nextBtn, lessBtn, lblZoom, moreBtn, rech, rechInfo);
-  rebuildStream();
+  rebuildPdfStream(view);
 
-  return () => { if (obs) obs.disconnect(); pdf.destroy(); };
+  return () => { if (view.obs) view.obs.disconnect(); pdf.destroy(); };
 }
 
 // ==================== 2. WORD READER (.docx via Mammoth) ====================
 
-export async function mountDocx(buffer, { outils: tools, corps: body, estOuvert: isOpen, enLigne: online = false }) {
+/**
+ * Mounts a Word document as HTML, with a filter on its blocks and, on a wide reader, a table of
+ * contents built from its headings.
+ * @param {ArrayBuffer} buffer
+ * @param {ReaderContext} ctx
+ * @returns {Promise<null>}
+ */
+export async function mountDocx(buffer, ctx) {
+  const { tools, body, isOpen, inline: online = false } = ctx;
   const mammoth = await loadMammoth();
   if (!isOpen()) return null;
   const res = await mammoth.convertToHtml({ arrayBuffer: buffer });
   if (!isOpen()) return null;
 
   const pageDoc = buildDomClean(res.value || `<p>${tp('lect.empty_doc')}</p>`, 'article', 'lct-page-doc');
-  const titles = [...pageDoc.querySelectorAll('h1, h2, h3')];
+  /** @type {HTMLElement[]} */
+  const titles = [...pageDoc.querySelectorAll('h1, h2, h3')].map((t) => /** @type {HTMLElement} */ (t));
   const rech = h('input', { class: 'lct-rech', type: 'search', placeholder: tp('lect.filter_ph'),
     'aria-label': tp('lect.search_doc_aria') });
   const counter = h('span', { class: 'lct-counter' });
   rech.addEventListener('input', () => {
     const q = rech.value.trim().toLowerCase();
     let seenOnes = 0;
-    for (const block of pageDoc.children) {
-      const ok = !q || block.textContent.toLowerCase().includes(q);
+    for (const block of /** @type {HTMLElement[]} */ ([...pageDoc.children])) {
+      const ok = !q || (block.textContent || '').toLowerCase().includes(q);
       block.hidden = !ok;
       if (ok) seenOnes += 1;
     }
@@ -237,7 +310,7 @@ export async function mountDocx(buffer, { outils: tools, corps: body, estOuvert:
     titles.forEach((tEl, idx) => {
       const btn = h('button', { class: 'lct-nav-item', type: 'button' },
         h('span', { class: 'lct-nav-num', text: `${idx + 1}.` }),
-        h('span', { text: tEl.textContent.trim().slice(0, 70) }));
+        h('span', { text: (tEl.textContent || '').trim().slice(0, 70) }));
       btn.addEventListener('click', () => {
         main.scrollTo({ top: Math.max(0, tEl.offsetTop - 16), behavior: 'smooth' });
       });
@@ -254,7 +327,16 @@ export async function mountDocx(buffer, { outils: tools, corps: body, estOuvert:
 
 const LINES_BY_SLICE = 600;
 
-export async function mountSpreadsheet(buffer, fileName, { outils: tools, corps: body, estOuvert: isOpen }) {
+/**
+ * Mounts a workbook: one tab per sheet, a full-text filter, sorting by column and rows shown by
+ * slices of 600.
+ * @param {ArrayBuffer} buffer
+ * @param {string} fileName
+ * @param {ReaderContext} ctx
+ * @returns {Promise<null>}
+ */
+export async function mountSpreadsheet(buffer, fileName, ctx) {
+  const { tools, body, isOpen } = ctx;
   const XLSX = await loadXlsx();
   if (!isOpen()) return null;
   const ext = nameExtension(fileName);
@@ -270,7 +352,9 @@ export async function mountSpreadsheet(buffer, fileName, { outils: tools, corps:
 
   let idxSheet = 0;
   let search = '';
+  /** @type {number | null} */
   let sortColumn = null;
+  /** @type {'asc' | 'desc' | null} */
   let sortDirection = null;
   let limit = LINES_BY_SLICE;
 
@@ -363,144 +447,4 @@ export async function mountSpreadsheet(buffer, fileName, { outils: tools, corps:
   drawTabs();
   drawTable();
   return null;
-}
-
-// ==================== 4. POWERPOINT READER (.pptx via JSZip) ====================
-
-export async function mountPptx(buffer, { outils: tools, corps: body, estOuvert: isOpen, enLigne: online = false }) {
-  const JSZip = await loadJsZip();
-  if (!isOpen()) return null;
-  const zip = await JSZip.loadAsync(buffer);
-  if (!isOpen()) return null;
-
-  const readTxt = async (filePath) => {
-    const f = zip.file(filePath);
-    return f ? f.async('string') : '';
-  };
-  const cacheMedia = new Map();
-  const readMediaUrl = async (filePath) => {
-    if (cacheMedia.has(filePath)) return cacheMedia.get(filePath);
-    const f = zip.file(filePath);
-    if (!f) return '';
-    const u8 = await f.async('uint8array');
-    const url = `data:${imageMimeByName(filePath)};base64,${bytesToBase64(u8)}`;
-    cacheMedia.set(filePath, url);
-    return url;
-  };
-
-  const presXml = await readTxt('ppt/presentation.xml');
-  const presRels = await readTxt('ppt/_rels/presentation.xml.rels');
-  const namesAll = Object.keys(zip.files);
-  const meta = parsePptxPresentation(presXml, presRels, namesAll);
-
-  if (!meta.slides.length) {
-    clear(body).appendChild(h('div', { class: 'lct-state', text: tp('lect.no_slides') }));
-    return null;
-  }
-
-  const diapos = [];
-  for (const ch of meta.slides) {
-    const folder = ch.split('/').slice(0, -1).join('/');
-    const fileName = ch.split('/').pop();
-    const pathRels = `${folder}/_rels/${fileName}.rels`;
-    const [xml, relsXml] = await Promise.all([readTxt(ch), readTxt(pathRels)]);
-    const rels = parseRelsXml(relsXml, folder);
-    const targetNotes = Object.values(rels).find((v) => /notesSlides\/notesSlide\d+\.xml$/i.test(v)) || '';
-    const notesXml = targetNotes ? await readTxt(targetNotes) : '';
-    diapos.push(extractPptxSlideModel(xml, rels, { cx: meta.cx, cy: meta.cy }, notesXml));
-  }
-  if (!isOpen()) return null;
-
-  let idx = 0;
-  const lbl = h('span', { class: 'lct-counter' });
-  const btnPrec = h('button', { class: 'btn small', type: 'button', text: tp('lect.prev_short') });
-  const nextBtn = h('button', { class: 'btn small', type: 'button', text: tp('lect.next_short') });
-  clear(tools).append(btnPrec, lbl, nextBtn);
-
-  const nav = !online ? h('nav', { class: 'lct-nav', 'aria-label': tp('lect.slides_aria') },
-    h('div', { class: 'lct-nav-t', text: tp('lect.slides_count', { n: diapos.length }) })) : null;
-  const main = h('div', { class: 'lct-main' });
-  if (nav) {
-    clear(body).appendChild(h('div', { class: 'lct-split' }, nav, main));
-  } else {
-    clear(body).appendChild(main);
-  }
-
-  const btnNavs = nav ? diapos.map((d, i) => {
-    const b = h('button', { class: 'lct-nav-item', type: 'button', onclick: () => go(i) },
-      h('span', { class: 'lct-nav-num', text: `${i + 1}.` }),
-      h('span', { text: d.titre || tp('lect.slide_n', { n: i + 1 }) }));
-    nav.appendChild(b);
-    return b;
-  }) : [];
-
-  const go = async (newItem) => {
-    idx = Math.min(diapos.length - 1, Math.max(0, newItem));
-    const myTurn = idx;
-    lbl.textContent = `Slide ${idx + 1} / ${diapos.length}`;
-    btnPrec.disabled = idx === 0;
-    nextBtn.disabled = idx === diapos.length - 1;
-    btnNavs.forEach((b, i) => b.classList.toggle('on', i === idx));
-
-    const d = diapos[idx];
-    const positionedAll = d.elements.length > 0 && d.elements.every((e) => !!e.cadre);
-    const canvas = h('div', { class: `lct-slide-canvas${positionedAll ? '' : ' flux'}` });
-    if (meta.ratio > 0.5 && meta.ratio < 3) canvas.style.aspectRatio = String(meta.ratio);
-
-    if (!d.elements.length) {
-      canvas.appendChild(h('div', { class: 'lct-state', text: tp('lect.empty_slide') }));
-    }
-
-    for (const el of d.elements) {
-      const block = h('div', { class: `lct-slide-block${positionedAll && el.cadre ? ' pos' : ''} role-${el.role || 'corps'}` });
-      if (positionedAll && el.cadre) {
-        block.style.left = `${el.cadre.xPct}%`;
-        block.style.top = `${el.cadre.yPct}%`;
-        block.style.width = `${el.cadre.wPct}%`;
-        block.style.maxHeight = `${Math.max(12, 100 - el.cadre.yPct)}%`;
-      }
-      if (el.genre === 'texte') {
-        for (const p of el.paragraphes) {
-          const pEl = h('div', { class: `lct-slide-p${p.puce ? ' chip-tag' : ''}`, text: p.texte });
-          if (p.niveau > 0) pEl.style.marginLeft = `${p.niveau * 16}px`;
-          if (p.gras && el.role === 'corps') pEl.style.fontWeight = '650';
-          block.appendChild(pEl);
-        }
-      } else if (el.genre === 'image') {
-        const url = await readMediaUrl(el.chemin);
-        if (myTurn !== idx || !isOpen()) return;
-        if (url) block.appendChild(h('img', { class: 'lct-slide-img', src: url, alt: '' }));
-      } else if (el.genre === 'table') {
-        const tb = h('table', { class: 'lct-slide-table' });
-        el.rangees.forEach((r, ri) => {
-          const tr = h('tr');
-          for (const c of r) tr.appendChild(h(ri === 0 ? 'th' : 'td', { text: c }));
-          tb.appendChild(tr);
-        });
-        block.appendChild(tb);
-      }
-      canvas.appendChild(block);
-    }
-
-    const scene = h('div', { class: 'lct-slide-scène' }, canvas);
-    if (d.notes) {
-      scene.appendChild(h('div', { class: 'lct-slide-notes' },
-        h('div', { class: 'lct-slide-notes-t', text: tp('lect.speaker_notes') }),
-        h('div', { text: d.notes })));
-    }
-    clear(main).appendChild(scene);
-  };
-
-  btnPrec.addEventListener('click', () => go(idx - 1));
-  nextBtn.addEventListener('click', () => go(idx + 1));
-  const onKeyboard = (ev) => {
-    if (ev.target && ev.target.matches && ev.target.matches('input, textarea')) return;
-    if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(idx - 1); }
-    else if (ev.key === 'ArrowRight') { ev.preventDefault(); go(idx + 1); }
-  };
-  const keyboardTarget = online ? body : document;
-  if (online && body) body.tabIndex = 0;
-  keyboardTarget.addEventListener('keydown', onKeyboard);
-  await go(0);
-  return () => keyboardTarget.removeEventListener('keydown', onKeyboard);
 }

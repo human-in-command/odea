@@ -279,6 +279,7 @@ type MachineOverview struct {
 	// Scopes: the systemd scopes no living session owns, on the caller's own
 	// machines only.
 	Scopes *MachineScopes `json:"scopes,omitempty"`
+	Load   *MachineLoad   `json:"load,omitempty"`
 }
 
 // MachinesOverviewResponse is returned by GET /api/v3/machines.

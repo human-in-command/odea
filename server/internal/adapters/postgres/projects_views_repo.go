@@ -29,7 +29,7 @@ func (r *ProjectsRepo) ListProjectActiveAgents(ctx context.Context, repoDisplayN
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT a.id, a.name,
-		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
+		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
 		       m.name, a.agent_type,
 		       COUNT(s.id) FILTER (WHERE s.ended_at IS NULL),
 		       a.last_seen_at

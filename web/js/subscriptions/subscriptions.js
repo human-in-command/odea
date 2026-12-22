@@ -425,7 +425,9 @@ export async function loadSubscriptions(opts) {
   const detailAccounts = (details && (details.tool_accounts || details.items)) || [];
   const quotaAccounts = (quotas && quotas.tool_accounts) || [];
   const mergedAccounts = mergeQuotaTelemetry(
-    mergeAccountDetails(data.tool_accounts, detailAccounts),
+    // The machines call sends the wire shape of a tool account; mergeAccountDetails returns the
+    // screen's SubscriptionAccount rows, which add what the merge fills in (installations).
+    mergeAccountDetails(/** @type {import('../plans/account-quota-pure.js').SubscriptionAccount[]} */ (/** @type {unknown} */ (data.tool_accounts)), detailAccounts),
     quotaAccounts,
   );
   const accounts = orderSubscriptionAccounts(shownAccounts(mergedAccounts));

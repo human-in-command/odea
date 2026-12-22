@@ -138,7 +138,7 @@ export function createDeckRemarks({
           brs.keepDocument(docId, '');
           if (ta.isConnected) ta.value = '';
         }
-        warning.maj();
+        warning.refresh();
         const freshOne = r.remark ? remarkList(r.remark) : null;
         if (freshOne) state.remarques = [...(state.remarques || []), freshOne];
         if (r.remark && state.doc) state.doc = roundAfterRemark(state.doc, r.remark.id);

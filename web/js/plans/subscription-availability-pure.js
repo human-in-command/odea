@@ -27,6 +27,10 @@ import {
 // ribbon's orphan filter can weigh it without an import cycle (#942).
 export { isUnmeasuredConnected };
 
+/** @typedef {import('./account-quota-pure.js').SubscriptionAccount} SubscriptionAccount */
+/** @typedef {import('./account-quota-pure.js').RibbonEntry} RibbonEntry */
+/** @typedef {import('../../../tests/front/types/api.js').QuotaWindow} QuotaWindow */
+
 /**
  * The verdict of the availability rule.
  * @typedef {object} AvailabilityVerdict
@@ -43,12 +47,21 @@ export { isUnmeasuredConnected };
  * `source = connector` (the server sends both). A provider whose rows all come from
  * refusals has no meter; a row without a source is a legacy reading, counted as real.
  */
+/**
+ * @param {SubscriptionAccount[]|null|undefined} cs
+ * @returns {boolean}
+ */
 export function providerHasMeter(cs) {
   return (Array.isArray(cs) ? cs : []).some((c) =>
     (c && Array.isArray(c.quotas) ? c.quotas : []).some((q) => q && q.source !== 'out_of_credit'));
 }
 
-/** The epoch ms of an account's running backoff (`retry_at` still in the future), or null. */
+/**
+ * The epoch ms of an account's running backoff (`retry_at` still in the future), or null.
+ * @param {SubscriptionAccount|null|undefined} c
+ * @param {number} nowMs
+ * @returns {number|null}
+ */
 function runningRetryAt(c, nowMs) {
   const t = parseIsoTime(c && c.retry_at);
   return t != null && t > nowMs ? t : null;
@@ -58,11 +71,17 @@ function runningRetryAt(c, nowMs) {
  * The windows of an account's main scope, holding the last known measure of every
  * `(scope, window)` pair. Empty when nothing was ever read.
  */
+/**
+ * @param {SubscriptionAccount|null|undefined} c
+ * @returns {QuotaWindow[]}
+ */
 function mainScopeWindows(c) {
   if (!c) return [];
-  const rows = measureLast([c]);
+  // The Subscriptions rows are the server's quota accounts with the ribbon's extra fields.
+  const account = /** @type {import('../../../tests/front/types/api.js').QuotaAccount} */ (c);
+  const rows = measureLast([account]);
   if (!rows.length) return [];
-  const wanted = mainScope([c]);
+  const wanted = mainScope([account]);
   const primary = rows.filter((q) => normalizeScope(q.scope) === wanted);
   return primary.length ? primary : rows;
 }
@@ -72,6 +91,11 @@ function mainScopeWindows(c) {
  * that has not elapsed. A used share never goes down before its reset, however old the
  * reading is: an old 100 % reading with a reset still ahead stays full; a reset that
  * elapsed, or no reset known at all, means the window ended or never said when: available.
+ */
+/**
+ * @param {QuotaWindow} q
+ * @param {number} nowMs
+ * @returns {boolean}
  */
 function isFullRunningWindow(q, nowMs) {
   const pct = quotaPercent(q);
@@ -85,6 +109,11 @@ function isFullRunningWindow(q, nowMs) {
  * window stops the subscription even while the week has room; a full secondary scope, a
  * missing or old reading, and a window that has ended all stay available.
  */
+/**
+ * @param {SubscriptionAccount} c
+ * @param {number} nowMs
+ * @returns {boolean}
+ */
 function mainScopeFull(c, nowMs) {
   return mainScopeWindows(c).some((q) => isFullRunningWindow(q, nowMs));
 }
@@ -95,7 +124,13 @@ function mainScopeFull(c, nowMs) {
  * subscription (#911). A full window always names a reset still ahead — the rule requires
  * one — so the date is always there; the null stays a safety net.
  */
+/**
+ * @param {SubscriptionAccount|SubscriptionAccount[]|null|undefined} cs
+ * @param {number} [nowMs]
+ * @returns {string|null}
+ */
 export function mainScopeFullReset(cs, nowMs = Date.now()) {
+  /** @type {{ms: number, iso: string|null|undefined}|null} */
   let earliest = null;
   for (const c of Array.isArray(cs) ? cs : (cs ? [cs] : [])) {
     for (const q of mainScopeWindows(c)) {
@@ -104,10 +139,15 @@ export function mainScopeFullReset(cs, nowMs = Date.now()) {
       if (r != null && (earliest == null || r < earliest.ms)) earliest = { ms: r, iso: q.resets_at };
     }
   }
-  return earliest ? earliest.iso : null;
+  return earliest ? earliest.iso ?? null : null;
 }
 
 /** The verdict of one account: available, or why not, and whether it is out of both numbers. */
+/**
+ * @param {SubscriptionAccount|null|undefined} c
+ * @param {number} nowMs
+ * @returns {AvailabilityVerdict}
+ */
 function accountVerdict(c, nowMs) {
   if (!c) return { available: false, excluded: true, reason: 'absent' };
   if (c.suspended === true) return { available: false, excluded: true, reason: 'suspended' };
@@ -139,11 +179,12 @@ function accountVerdict(c, nowMs) {
  * enough for a provider carrying several, and a provider is out of both numbers only when
  * all of its accounts are out.
  *
- * @param {object|null|undefined} item a ribbon entry (its accounts under `cs`) or one account.
+ * @param {RibbonEntry|null|undefined} item a ribbon entry (its accounts under `cs`) or one account.
  * @param {number} [nowMs]
  * @returns {AvailabilityVerdict}
  */
 export function subscriptionAvailable(item, nowMs = Date.now()) {
+  /** @type {SubscriptionAccount[]} */
   const cs = item && Array.isArray(item.cs) && item.cs.length ? item.cs : (item ? [item] : []);
   if (!cs.length) return { available: false, excluded: true, reason: 'absent' };
   const verdicts = cs.map((c) => accountVerdict(c, nowMs));
@@ -153,6 +194,6 @@ export function subscriptionAvailable(item, nowMs = Date.now()) {
   }
   // Out of both numbers only when every account is out; a suspended sibling never hides a
   // full or paused one: the verdict then comes from the accounts that still count.
-  if (verdicts.every((v) => v.excluded)) return verdicts.find((v) => v.excluded);
-  return verdicts.find((v) => !v.excluded);
+  if (verdicts.every((v) => v.excluded)) return verdicts.find((v) => v.excluded) ?? verdicts[0];
+  return verdicts.find((v) => !v.excluded) ?? verdicts[0];
 }

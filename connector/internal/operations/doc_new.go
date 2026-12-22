@@ -102,9 +102,10 @@ type preReadFile struct {
 }
 
 type createDeckRequest struct {
-	Title    string `json:"title"`
-	State    string `json:"state"`
-	Audience string `json:"audience,omitempty"`
+	Title    string  `json:"title"`
+	State    string  `json:"state"`
+	Audience string  `json:"audience,omitempty"`
+	Question *string `json:"question,omitempty"`
 }
 
 func preReadDocFiles(a A) ([]preReadFile, error) {
@@ -131,7 +132,7 @@ func preReadDocFiles(a A) ([]preReadFile, error) {
 func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 	if len(rest) < 2 || !isPositiveInt(rest[0]) {
 		return Output{}, usage("doc new requires <thread> and \"<title>\"",
-			"odea doc new <thread> \"Title\" [--section \"T\"] [--title \"C\"] [--file F [--caption L]]... [--choices \"A|B*|C\"] [--each [--beside]] [--for agents] [--ready]")
+			"odea doc new <thread> \"Title\" [--section \"T\"] [--title \"C\"] [--file F [--caption L]]... [--choices \"A|B*|C\" [--recommend n]] [--question \"Q\"] [--each [--beside]] [--for agents] [--ready]")
 	}
 	thread := rest[0]
 	title := strings.TrimSpace(strings.Join(rest[1:], " "))
@@ -163,8 +164,12 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 	if audience == "agents" {
 		state = "ready"
 	}
-	body := createDeckRequest{Title: title, State: state, Audience: audience}
-	var r apiv3.DeckResponse
+	question, err := questionArg(a)
+	if err != nil {
+		return Output{}, err
+	}
+	body := createDeckRequest{Title: title, State: state, Audience: audience, Question: question}
+	var r apiv3.DeckWrittenResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks", body, &r)
 	if err != nil {
 		return Output{}, err
@@ -174,13 +179,19 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
+	warnings := r.Warnings
+	if added.warnings != nil {
+		warnings = added.warnings
+	}
 	if deliver {
 		// delivered once its panels are there: the thread announces what it really asks.
+		var ready apiv3.DeckReadyResponse
 		if _, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/decks/"+docID+"/ready",
-			docReadyRequest{Withdraw: false}, nil); err != nil {
+			docReadyRequest{Withdraw: false}, &ready); err != nil {
 			return Output{}, err
 		}
 		state = "ready"
+		warnings = ready.Warnings
 	}
 	line := "ok doc #" + docID + " \"" + OneLine(r.Title, 100) + "\" · " + state
 	if len(added.labels) > 0 {
@@ -190,7 +201,7 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 	if panel.contents() == 1 {
 		g.rememberOnlyBlock(thread, docID, added)
 	}
-	return Output{Text: g.seenByHuman(line, thread, docID, false), Raw: raw}, nil
+	return Output{Text: g.seenWith(line, thread, docID, false, warnings), Raw: raw}, nil
 }
 
 // -- doc add --
@@ -221,5 +232,5 @@ func (g *Operations) docAdd(a A, rest []string, text *string) (Output, error) {
 		line += fmt.Sprintf(" · round %d", added.round)
 	}
 	line += " · thread " + thread
-	return Output{Text: g.seenByHuman(line, thread, docID, false), Raw: added.raw}, nil
+	return Output{Text: g.seenWith(line, thread, docID, false, added.warnings), Raw: added.raw}, nil
 }

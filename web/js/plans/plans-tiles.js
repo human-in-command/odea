@@ -15,7 +15,37 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { chevronHorizSvg, compactDue, dueDate, entryKey, windowName } from './plans-shared.js';
 import { ribbonCardModel } from './ribbon-card-pure.js';
 
-/** The native hover summary of a card (#911): accounts, windows, state and volume. */
+/**
+ * A ribbon entry as the header draws it: its name, its windows and its gauge state.
+ * @typedef {import('./account-quota-pure.js').RibbonEntry & {
+ *   name: string,
+ *   qs?: import('../../../tests/front/types/api.js').QuotaWindow[],
+ *   manualOnly?: boolean,
+ *   backup?: boolean,
+ *   unmeasured?: boolean,
+ *   unconnected?: boolean,
+ *   longWindow?: import('../../../tests/front/types/api.js').QuotaWindow|null,
+ *   longState?: string,
+ *   longPct?: number|null,
+ *   secondaryCount?: number,
+ * }} EntryView
+ */
+
+/**
+ * The summary of one billing-tier group: its counts and the accounts out of both numbers.
+ * @typedef {object} GroupSummary
+ * @property {number} total
+ * @property {number} availableCount
+ * @property {string} [tier]
+ * @property {Array.<{name: string, reason: string|null}>} [excluded]
+ */
+
+/**
+ * The native hover summary of a card (#911): accounts, windows, state and volume.
+ * @param {EntryView} item
+ * @param {import('./ribbon-card-pure.js').RibbonCardModel} model
+ * @returns {string}
+ */
 function cardTitle(item, model) {
   const lines = [(item.cs || []).map((c) => `${c.provider_label || c.provider} · ${c.label}`).join(' + ')];
   for (const q of item.qs || []) {
@@ -40,6 +70,12 @@ function cardTitle(item, model) {
  * The one card of the ribbon (#911), folded (chip) or unfolded: name and state, the 24 h
  * volume, and the gauge only with a real meter. Every kind — metered, unmetered, local,
  * suspended — is a button opening the same popover; the tone classes keep the color tokens.
+ */
+/**
+ * @param {EntryView} item
+ * @param {boolean} expanded
+ * @param {(ev: Event) => void} onToggle
+ * @param {boolean} folded
  */
 export function renderCard(item, expanded, onToggle, folded) {
   const model = ribbonCardModel(item);
@@ -71,10 +107,10 @@ export function renderCard(item, expanded, onToggle, folded) {
       h('span', { class: 'pl-name-wrap' },
         h('span', { class: `pl-dot is-${model.tone}`, 'aria-hidden': 'true' }),
         h('span', { class: 'pl-name', text: item.name }),
-        item.secondaryCount > 0
+        (item.secondaryCount ?? 0) > 0
           ? h('span', {
             class: 'pl-sec-pill',
-            title: tn('forfaits.secondary_badge_tip', item.secondaryCount, { n: item.secondaryCount }),
+            title: tn('forfaits.secondary_badge_tip', item.secondaryCount ?? 0, { n: item.secondaryCount ?? 0 }),
             text: `+${item.secondaryCount}`,
           })
           : null),
@@ -92,6 +128,7 @@ export function renderCard(item, expanded, onToggle, folded) {
 }
 
 /** The reason key naming an excluded account in the group-head tooltip (#910). */
+/** @type {Record<string, string>} */
 const EXCLUSION_TIP_KEY = {
   suspended: 'forfaits.suspended_tag',
   unconnected: 'forfaits.unconnected_tag',
@@ -99,11 +136,15 @@ const EXCLUSION_TIP_KEY = {
 };
 
 /** The group-head tooltip naming the accounts out of both numbers, with their reason. */
+/**
+ * @param {GroupSummary|null|undefined} summary
+ * @returns {string|null}
+ */
 function excludedTipText(summary) {
   const list = summary && Array.isArray(summary.excluded) ? summary.excluded : [];
-  const named = list.filter((e) => e && EXCLUSION_TIP_KEY[e.reason]);
+  const named = list.filter((e) => e && e.reason && EXCLUSION_TIP_KEY[e.reason]);
   if (!named.length) return null;
-  return named.map((e) => `${e.name} — ${tp(EXCLUSION_TIP_KEY[e.reason])}`).join('\n');
+  return named.map((e) => `${e.name} — ${tp(EXCLUSION_TIP_KEY[e.reason || ''])}`).join('\n');
 }
 
 /**
@@ -112,12 +153,16 @@ function excludedTipText(summary) {
  * share, and a `‹`/`›` chevron button to fold the whole tier in width. The sentence tooltip
  * names the accounts out of both numbers (suspended, unconnected, offline) with their reason.
  */
+/**
+ * @param {{tier: string, label: string, summary: GroupSummary|null|undefined, collapsed: boolean, folded: boolean, onToggle: (ev: Event) => void}} opts
+ */
 export function renderGroupHead({ tier, label, summary, collapsed, folded, onToggle }) {
   const actionLabel = tp(collapsed ? 'forfaits.group_unfold' : 'forfaits.group_fold', { nom: label });
   const total = summary && summary.total > 0 ? summary.total : 0;
   const avail = summary && summary.availableCount > 0 ? summary.availableCount : 0;
   const tone = (summary && summary.tier) || 'stale';
   const barWidth = total > 0 ? Math.round((avail / total) * 100) : 0;
+  /** @type {Record<string, string>} */
   const sentenceAttrs = { text: tn('forfaits.group_avail', avail, { total }) };
   const excludedTip = excludedTipText(summary);
   if (excludedTip) sentenceAttrs.title = excludedTip;
