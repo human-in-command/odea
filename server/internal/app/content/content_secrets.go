@@ -125,11 +125,21 @@ func secretNotePtr(raw string) (*string, *domain.Refusal) {
 	return nil, nil
 }
 
-// secretRecipients resolves the recipient sessions of a secret: the explicit
-// list deduplicated, or the thread's active participant sessions.
+// secretRecipients resolves the recipient sessions of a secret: the thread's
+// active participant sessions, or the deduplicated explicit list restricted to
+// them. Any requested session outside that set is refused with the same
+// response as an unknown session number.
 func (s *Service) secretRecipients(ctx context.Context, threadID int64, requested []int64) ([]int64, error) {
+	active, err := s.stores.ThreadAgents.ListActiveParticipantSessionIDs(ctx, threadID)
+	if err != nil {
+		return nil, err
+	}
 	if len(requested) == 0 {
-		return s.stores.ThreadAgents.ListActiveParticipantSessionIDs(ctx, threadID)
+		return active, nil
+	}
+	allowed := make(map[int64]struct{}, len(active))
+	for _, id := range active {
+		allowed[id] = struct{}{}
 	}
 	seen := make(map[int64]struct{}, len(requested))
 	deduped := make([]int64, 0, len(requested))
@@ -141,6 +151,13 @@ func (s *Service) secretRecipients(ctx context.Context, threadID int64, requeste
 			continue
 		}
 		seen[id] = struct{}{}
+		if _, ok := allowed[id]; !ok {
+			return nil, domain.NotFound(
+				apiv3.CodeUnknownSession,
+				fmt.Sprintf("Session %d was not found.", id),
+				"Verify the session identifier.",
+			)
+		}
 		deduped = append(deduped, id)
 	}
 	return deduped, nil
