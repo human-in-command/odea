@@ -22,6 +22,12 @@ type tokenCount struct {
 	seenSet map[string]struct{}
 	tokens  contract.Tokens
 	ready   bool
+	// prompt: sum of the prompt tokens (input + cache read + cache write) of
+	// the counted messages — the numerator of the per-call mean, over exactly
+	// tokens.Requests (same de-duplication by message identifier).
+	prompt int64
+	// split: at least one counted message carried the 5m/1h breakdown.
+	split bool
 }
 
 // usageLine: the only fields read from a transcript line.
@@ -36,6 +42,11 @@ type usageLine struct {
 			Output        int64 `json:"output_tokens"`
 			CacheRead     int64 `json:"cache_read_input_tokens"`
 			CacheCreation int64 `json:"cache_creation_input_tokens"`
+			// The breakdown by retention, absent on older transcripts.
+			CacheBreakdown *struct {
+				Ephemeral5m int64 `json:"ephemeral_5m_input_tokens"`
+				Ephemeral1h int64 `json:"ephemeral_1h_input_tokens"`
+			} `json:"cache_creation"`
 		} `json:"usage"`
 	} `json:"message"`
 }
@@ -50,7 +61,7 @@ var (
 // per message identifier — Claude Code writes a message on several lines that
 // carry the same usage. Returns the number of bytes read, up to the last newline:
 // a cut line will be re-read whole.
-func AddTokens(b []byte, seenSet map[string]struct{}, t *contract.Tokens) int {
+func AddTokens(b []byte, seenSet map[string]struct{}, t *contract.Tokens, prompt *int64, split *bool) int {
 	read := 0
 	for {
 		i := bytes.IndexByte(b[read:], '\n')
@@ -79,6 +90,12 @@ func AddTokens(b []byte, seenSet map[string]struct{}, t *contract.Tokens) int {
 		t.CacheRead += u.CacheRead
 		t.CacheWrite += u.CacheCreation
 		t.Requests++
+		*prompt += u.Input + u.CacheRead + u.CacheCreation
+		if b := u.CacheBreakdown; b != nil {
+			t.CacheWrite5m += b.Ephemeral5m
+			t.CacheWrite1h += b.Ephemeral1h
+			*split = true
+		}
 	}
 }
 
@@ -104,7 +121,7 @@ func (c *tokenCount) advance(path string) error {
 	for {
 		n, err := io.ReadFull(f, buf[len(buf):cap(buf)])
 		buf = buf[:len(buf)+n]
-		read := AddTokens(buf, c.seenSet, &c.tokens)
+		read := AddTokens(buf, c.seenSet, &c.tokens, &c.prompt, &c.split)
 		c.pos += int64(read)
 		rest := copy(buf, buf[read:])
 		buf = buf[:rest]
@@ -143,6 +160,16 @@ func (c *Claude) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) 
 	t := l.account.tokens
 	t.WithCacheWrite = true
 	t.WithRequests = true
+	t.WithCacheWriteSplit = l.account.split
+	if t.Requests > 0 {
+		// Rounded to nearest: the cumulative product mean x requests is off by
+		// at most half a token per request. The server derives a minute's mean
+		// as (m2*r2 - m1*r1)/(r2 - r1), so that error carries over: about
+		// (r1+r2)/(2*(r2-r1)) tokens on a minute holding few new requests of a
+		// long session. Only an exact delta from the server would remove it.
+		t.PromptTokensPerCall = (l.account.prompt + t.Requests/2) / t.Requests
+		t.WithPromptPerCall = true
+	}
 	return &t, nil
 }
 
