@@ -206,7 +206,10 @@ func spawnAgain(a A, brief bool) string {
 	return strings.Join(parts, " ")
 }
 
-// shellWord quotes a value for a POSIX shell or PowerShell.
+// shellWord quotes a value so the line can be copied into a POSIX shell or
+// PowerShell. One case is POSIX only: a value holding a single quote together
+// with a double quote, a dollar or a backtick, which PowerShell does not escape
+// with a backslash.
 func shellWord(s string) string {
 	safe := func(r rune) bool {
 		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_./:", r)
