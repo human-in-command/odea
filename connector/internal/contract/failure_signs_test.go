@@ -70,14 +70,14 @@ func TestEveryFailureSignReadsItsSample(t *testing.T) {
 	}
 }
 
-func TestFailureSignCodeWinsOverText(t *testing.T) {
+func TestMatchingFailureCodeIsAnsweredBeforeText(t *testing.T) {
 	s, found := ReadFailureSign("vibe", MarkRefusal, "rate limit exceeded", "1300")
 	if !found || s.Code != "1300" {
 		t.Fatalf("code first: %+v %v", s, found)
 	}
 	s, found = ReadFailureSign("vibe", MarkRefusal, "rate limit exceeded", "500")
 	if !found || s.Text != "rate limit" || s.Kind != apiv3.TurnFailureQuota {
-		t.Fatalf("unknown code, the text is read: %+v %v", s, found)
+		t.Fatalf("no matching code, the text is read: %+v %v", s, found)
 	}
 }
 

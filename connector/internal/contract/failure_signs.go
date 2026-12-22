@@ -256,8 +256,7 @@ var failureSigns = map[string][]FailureSign{
 }
 
 // ReadFailureSign (pure): the sign of this mark that a failure of this tool
-// carries. A code wins over a text: the text is read only when no code is
-// known.
+// carries. A matching code is answered first; otherwise the text is read.
 func ReadFailureSign(tool string, mark SignMark, text string, codes ...string) (FailureSign, bool) {
 	signs := failureSigns[tool]
 	for _, s := range signs {
