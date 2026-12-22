@@ -301,6 +301,25 @@ const (
 	ToolAccountTypeLocal        = apiv3.ToolAccountTypeLocal
 )
 
+// ProjectMCPMode aliases apiv3.ProjectMCPMode so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type ProjectMCPMode = apiv3.ProjectMCPMode
+
+// GlobalMCPScope aliases apiv3.GlobalMCPScope so domain, httpapi, and
+// connector share the closed list defined once in shared/apiv3.
+type GlobalMCPScope = apiv3.GlobalMCPScope
+
+// Project MCP modes and global MCP scopes.
+const (
+	ProjectMCPNative      = apiv3.ProjectMCPNative
+	ProjectMCPInjected    = apiv3.ProjectMCPInjected
+	ProjectMCPTranslated  = apiv3.ProjectMCPTranslated
+	ProjectMCPUnsupported = apiv3.ProjectMCPUnsupported
+	GlobalMCPIsolated     = apiv3.GlobalMCPIsolated
+	GlobalMCPAuditable    = apiv3.GlobalMCPAuditable
+	GlobalMCPUnauditable  = apiv3.GlobalMCPUnauditable
+)
+
 // WelcomeBirthKind aliases apiv3.WelcomeBirthKind so domain, httpapi, and
 // connector share the closed list defined once in shared/apiv3.
 type WelcomeBirthKind = apiv3.WelcomeBirthKind

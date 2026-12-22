@@ -1,6 +1,10 @@
 package connector
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"odea/shared/apiv3"
+)
 
 // PresentCapability describes a supported capability in an ordered declaration.
 type PresentCapability struct {
@@ -71,6 +75,7 @@ type DeclarationInstallation struct {
 	Subscription string                         `json:"subscription,omitempty"`
 	Provider     string                         `json:"provider,omitempty"`
 	Accounts     []InstallationAccountPayload   `json:"accounts,omitempty"`
+	MCP          *apiv3.InstallationMCP         `json:"mcp,omitempty"`
 }
 
 // DeclarationConnectorInfo identifies the connector binary version and fingerprint.

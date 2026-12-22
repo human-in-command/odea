@@ -216,6 +216,7 @@ type MachineInstallation struct {
 	Family            string                      `json:"family"`
 	Level             int                         `json:"level"`
 	Deprecated        bool                        `json:"deprecated"`
+	MCP               *InstallationMCP            `json:"mcp,omitempty"`
 }
 
 // MachineRepository describes one repository entry on a machine in GET /api/v3/machines.

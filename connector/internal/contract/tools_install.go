@@ -1,5 +1,7 @@
 package contract
 
+import "odea/shared/apiv3"
+
 // Registry: the local snapshot of a tool (Claude Code: the JSON registry of
 // its sessions). Opaque to `contract` — each tool knows its own shape and
 // retypes it itself (like CustomWelcome.ctx); named rather than a bare
@@ -168,6 +170,24 @@ type RepositoryApproval interface {
 // outside the list causes a deterministic refusal at launch.
 type GlobalMCPPolicy interface {
 	WireAllowedGlobalMCPs(allowed []string)
+}
+
+// MCPDeclarer: optional, without capability: a tool that launches sessions in a
+// project declares what Odea does with the project's `.mcp.json` and what Odea
+// knows of the tool's global MCP configuration. A tool without it carries no
+// `mcp` field in its installation declaration.
+type MCPDeclarer interface {
+	// MCPModes returns the project mode and the global scope of the tool.
+	MCPModes() (apiv3.ProjectMCPMode, apiv3.GlobalMCPScope)
+	// GlobalMCPFiles lists the user-level JSON files Odea reads for the tool.
+	// Only a tool whose global scope is auditable lists any.
+	GlobalMCPFiles() []GlobalMCPFile
+}
+
+// GlobalMCPFile locates the active MCP servers inside a global JSON file.
+type GlobalMCPFile struct {
+	Path    string
+	KeyPath []string
 }
 
 // StoredLoginQuotaPolicy: optional, without capability: a tool that reads
