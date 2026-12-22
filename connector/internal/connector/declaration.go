@@ -361,6 +361,7 @@ func (c *Connector) DeclarationBody() *DeclarationBodyPayload {
 		System:        machine.SystemView(c.Machine.System()),
 
 		LocalAllowedGlobalMCPs: c.localAllowedGlobalMCPs(),
+		Scopes:                 c.ownerlessScopes(),
 	}
 }
 
@@ -458,6 +459,7 @@ func decodeDeclaredInstallations(raw []byte, rep any) (lines, ignored []string) 
 // Declare follows `declarer`.
 func (c *Connector) Declare() error {
 	body := c.DeclarationBody()
+	c.journalLeftovers(body.Scopes)
 	raw, r, err := c.callRaw("PUT", "/api/v3/connector/installations", body)
 	if err != nil {
 		return err

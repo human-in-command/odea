@@ -227,6 +227,7 @@ func (rt *Router) registerRoutes() {
 	authhttp.Register(rt.mux, authhttp.Deps{
 		Version:           rt.deps.Version,
 		Commit:            rt.deps.Commit,
+		UnknownMigrations: rt.deps.UnknownMigrations,
 		Clock:             rt.deps.Clock,
 		Logger:            rt.deps.Logger,
 		Metrics:           rt.deps.Metrics,

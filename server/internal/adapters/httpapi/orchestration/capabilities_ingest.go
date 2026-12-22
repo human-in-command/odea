@@ -145,6 +145,7 @@ type machineDeclarationCaps struct {
 	MissingKinds           map[string]string          `json:"missing_kinds,omitempty"`
 	Present                json.RawMessage            `json:"present,omitempty"`
 	Roots                  []json.RawMessage          `json:"roots,omitempty"`
+	Scopes                 *apiv3.MachineScopes       `json:"scopes,omitempty"`
 }
 
 func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[string]json.RawMessage) {

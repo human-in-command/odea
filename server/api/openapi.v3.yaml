@@ -26735,6 +26735,8 @@ components:
             - 'null'
           items:
             type: string
+        scopes:
+          $ref: '#/components/schemas/Apiv3MachineScopes'
         sessions:
           type:
             - array
@@ -26820,6 +26822,24 @@ components:
           type:
             - string
             - 'null'
+    Apiv3MachineScopes:
+      type: object
+      required:
+        - items
+        - state
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3OwnerlessScope'
+        state:
+          type: string
+          enum:
+            - not_applicable
+            - ok
+            - unreadable
     Apiv3MachineSessionItem:
       type: object
       required:
@@ -28162,6 +28182,29 @@ components:
             - local
             - subscription
         zdr:
+          type: string
+    Apiv3OwnerlessScope:
+      type: object
+      required:
+        - kind
+        - main_process
+        - name
+        - processes
+      properties:
+        kind:
+          type: string
+          enum:
+            - leftover
+            - shared
+        main_process:
+          type: string
+        memory_bytes:
+          type: integer
+        name:
+          type: string
+        processes:
+          type: integer
+        started_at:
           type: string
     Apiv3Participant:
       type: object
@@ -34168,6 +34211,11 @@ components:
           type: boolean
         pending_enrollments:
           type: integer
+        unknown_migrations:
+          description: 'UnknownMigrations: the database is newer than this server.'
+          type: array
+          items:
+            type: string
         version:
           type: string
     AuthAdminConsoleUserJSON:

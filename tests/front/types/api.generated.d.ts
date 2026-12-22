@@ -1930,6 +1930,7 @@ export interface Apiv3MachineOverview {
   owner?: string;
   launches_elsewhere?: boolean;
   unread?: Apiv3UnreadPart[];
+  scopes?: Apiv3MachineScopes;
   load?: Apiv3MachineLoad;
 }
 
@@ -1945,6 +1946,12 @@ export interface Apiv3MachineRepository {
   declared: boolean;
   ignored: boolean;
   missing: boolean;
+}
+
+/** Go: odea/shared/apiv3.MachineScopes */
+export interface Apiv3MachineScopes {
+  state: Apiv3ScopesState;
+  items: Apiv3OwnerlessScope[] | null;
 }
 
 /** Go: odea/shared/apiv3.MachineSessionItem */
@@ -2401,6 +2408,16 @@ export interface Apiv3OverviewToolAccount {
   attached: Apiv3OverviewAlias[] | null;
   quotas: Apiv3OverviewQuota[] | null;
   declaration: Record<string, Untyped> | null;
+}
+
+/** Go: odea/shared/apiv3.OwnerlessScope */
+export interface Apiv3OwnerlessScope {
+  name: string;
+  kind: Apiv3ScopeKind;
+  started_at?: string;
+  memory_bytes?: number;
+  processes: number;
+  main_process: string;
 }
 
 /** Go: odea/shared/apiv3.Participant */
@@ -3082,6 +3099,12 @@ export interface Apiv3RotationResponse {
   next_at: string;
   token?: string;
 }
+
+/** Go: odea/shared/apiv3.ScopeKind */
+export type Apiv3ScopeKind = 'leftover' | 'shared';
+
+/** Go: odea/shared/apiv3.ScopesState */
+export type Apiv3ScopesState = 'not_applicable' | 'ok' | 'unreadable';
 
 /** Go: odea/shared/apiv3.SendBreadcrumbResponse */
 export interface Apiv3SendBreadcrumbResponse {
@@ -4540,6 +4563,7 @@ export interface AuthAdminConsoleSystemJSON {
   active_sessions: number;
   active_machines: number;
   pending_enrollments: number;
+  unknown_migrations?: string[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleUserJSON */
