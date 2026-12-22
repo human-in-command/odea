@@ -27,6 +27,6 @@ type RemarkReadRepository interface {
 // RemarkWriteRepository persists global deck remarks and resolves their author
 // identity.
 type RemarkWriteRepository interface {
-	InsertDeckGlobalRemark(ctx context.Context, deckID, threadID int64, body string, byAgent int64, bySession *int64, at time.Time) (int64, int, error)
+	InsertDeckGlobalRemark(ctx context.Context, deckID, threadID int64, round int, body string, byAgent int64, bySession *int64, at time.Time) (int64, int, error)
 	GetAgentIdentity(ctx context.Context, agentID int64) (domain.ActorIdentity, error)
 }
