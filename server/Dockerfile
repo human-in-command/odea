@@ -3,7 +3,7 @@
 # Build from repository root:
 #   docker build -f server/Dockerfile -t odea-server:local .
 
-ARG GO_IMAGE=golang:1.27-alpine
+ARG GO_IMAGE=golang:1.27.5-alpine
 ARG RUNTIME_IMAGE=alpine:3.21
 ARG ODEA_VERSION=dev
 

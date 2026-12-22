@@ -10,12 +10,14 @@ import (
 
 // Service serves the memory of threads: search, decisions and recall.
 type Service struct {
-	access memoryports.ThreadAccess
+	access    memoryports.ThreadAccess
+	decisions memoryports.DecisionSource
 }
 
-// NewService creates a Service reading thread access from access.
-func NewService(access memoryports.ThreadAccess) *Service {
-	return &Service{access: access}
+// NewService creates a Service reading thread access from access and
+// decisions from decisions.
+func NewService(access memoryports.ThreadAccess, decisions memoryports.DecisionSource) *Service {
+	return &Service{access: access, decisions: decisions}
 }
 
 // Access returns how far actor may read threadID. It fails closed: without

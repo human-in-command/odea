@@ -238,6 +238,12 @@ func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 	if replyTo != nil && len(anchorBytes) == 0 {
 		anchorBytes, anchorVersion, anchorResumed = h.deps.Content.ResolveParentRemarkAnchor(r.Context(), actor, threadID, *replyTo, blockID, anchorVersion)
 	}
+	// Read before the write: a failed read refuses it, with nothing done.
+	reviewing, err := h.isHumanReviewingHumanDeck(r.Context(), actor, threadID, blockID)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
 	rm, err := h.deps.Content.AddBlockRemark(r.Context(), actor, threadID, blockID, contentapp.AddBlockRemarkInput{
 		Body:          body.Body,
 		Anchor:        anchorBytes,
@@ -249,7 +255,7 @@ func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	woken := []string{}
-	if !h.isHumanReviewingHumanDeck(r.Context(), actor, threadID, blockID) {
+	if !reviewing {
 		woken = h.warnBlockAuthor(r.Context(), actor, threadID, blockID, func(who string, bid int64, subject string) string {
 			return domain.LineBlockRemark(who, bid, threadID, subject)
 		})

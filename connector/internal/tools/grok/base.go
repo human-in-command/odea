@@ -49,7 +49,7 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 // Classify (contract.ClassifyFailure decides model_gone -> TurnGaveUp).
 func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Facts {
 	r := ParseOutput(output)
-	a.noteResult(c, r)
+	a.noteResult(c, r, output)
 	f := turnspine.Facts{
 		Tool:        Tool,
 		Session:     r.Session,

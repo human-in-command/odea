@@ -116,7 +116,8 @@ export function isUnread(lastId, seenUpTo) {
  * @returns {boolean}
  */
 export function isNew(thread, seen, moi) {
-  if (!thread || typeof thread !== 'object') return isUnread(thread, seen);
+  // Cast: this branch holds no object, but the check without `strictNullChecks` does not narrow.
+  if (!thread || typeof thread !== 'object') return isUnread(/** @type {number} */ (thread), seen);
   if (!Object.prototype.hasOwnProperty.call(thread, 'last_visible_message_id')) {
     return isUnread(thread.last_message_id, seen);
   }

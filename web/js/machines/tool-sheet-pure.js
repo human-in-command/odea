@@ -49,6 +49,7 @@
  * @property {Array.<{machine: string, reason: string|null, code: string|null}>} notApplicable
  */
 
+import { tp } from '../i18n/i18n-pure.js';
 import { sessionTool } from './machines-board-pure.js';
 
 // -- the addresses
@@ -72,6 +73,30 @@ export function toolsTarget(segments) {
   if (head !== 'tools') return null;
   if (!tool) return { compare: true };
   try { return { tool: decodeURIComponent(tool) }; } catch (e) { return { compare: true }; }
+}
+
+// -- the prompt cache
+// ---------------------------------------------------------------------------------
+
+const CHOICE_TEXT = { '5m': '5 min', '1h': '1 h' };
+
+/**
+ * The line of the sheet on how the prompt cache expires, and the address of its source.
+ * What the catalog does not declare is said unknown.
+ * @param {import('../../../tests/front/types/api.generated.js').Apiv3CatalogPromptCache|null|undefined} cache
+ * @returns {{text: string, source: string|null}}
+ */
+export function promptCacheLine(cache) {
+  const setBy = cache && cache.set_by;
+  const minutes = cache && cache.lifetime_minutes;
+  const source = (cache && cache.source) || null;
+  if (!setBy && !minutes) return { text: tp('machines.cache_unknown'), source };
+  const choices = ((cache && cache.choices) || []).map((c) => CHOICE_TEXT[c]).join(' / ');
+  const who = setBy === 'client'
+    ? (choices ? tp('machines.cache_by_client_choices', { choices }) : tp('machines.cache_by_client'))
+    : setBy === 'provider' ? tp('machines.cache_by_provider') : tp('machines.cache_by_unknown');
+  const lifetime = minutes ? tp('machines.cache_minutes', { minutes }) : tp('machines.cache_minutes_unknown');
+  return { text: tp('machines.cache_line', { who, lifetime }), source };
 }
 
 // -- the abilities

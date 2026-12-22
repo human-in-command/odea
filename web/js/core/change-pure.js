@@ -10,7 +10,8 @@
  * column (mark, participation, state, subject, goal, activity); `pourtoi`: "For You" and its
  * badge; `sessions`: the state or name of a session; `reseau`: the Network view; `fil`: the
  * number of the thread touched, "*" (the open thread, whichever it is: the route does not
- * say), or null.
+ * say), or null. `families` (stream signals only): what changed in that thread, which tells
+ * the open thread the routes to read again; absent, it reads them all (`threadRoutes`).
  *
  * Pure logic, no imports (neither DOM nor network): unit tests in
  * tests/front/changement.test.mjs.
@@ -28,6 +29,7 @@
  * @property {boolean} reseau
  * @property {number|string|null} fil
  * @property {boolean} [stream]
+ * @property {string[]} [families]
  */
 
 /**
@@ -168,6 +170,75 @@ export function actionScope(methodName, filePath, body) {
   return null;
 }
 
+/** The routes an open thread reads. */
+export const THREAD_ROUTES = Object.freeze(['messages', 'thread', 'documents', 'attachments',
+  'decks', 'permissions', 'secrets']);
+
+/** The routes each family of change makes stale. `deck` is the documents panel; `session`
+ * covers permissions: a request closed elsewhere reaches the screen through no other event. */
+/** @type {Readonly<Record<string, string[]>>} */
+const FAMILY_ROUTES = Object.freeze({
+  message: ['messages', 'thread'],
+  permission: ['permissions'],
+  secret: ['secrets'],
+  deck: ['documents', 'attachments', 'decks'],
+  session: ['thread', 'permissions'],
+});
+
+/** The routes to read for the families of a scope; none named, or an unknown one: all. */
+/** @param {string[]|null|undefined} [families] @returns {Set<string>} */
+export function threadRoutes(families) {
+  if (!families || !families.length || !families.every((f) => Object.hasOwn(FAMILY_ROUTES, f))) {
+    return new Set(THREAD_ROUTES);
+  }
+  return new Set(families.flatMap((f) => FAMILY_ROUTES[f]));
+}
+
+/**
+ * The routes that new messages call for beyond those just read (`done`): a system line
+ * announces a document, an attachment or a deck; a message with files brings attachments.
+ */
+/** @param {object[]} added @param {Set<string>} done @returns {string[]} */
+export function messageRoutes(added, done) {
+  const messages = /** @type {Array<{kind?: unknown, files?: unknown}>} */ (added);
+  const wanted = messages.some((m) => m.kind === 'system') ? FAMILY_ROUTES.deck
+    : messages.some((m) => Array.isArray(m.files) && m.files.length > 0) ? ['attachments'] : [];
+  return wanted.filter((r) => !done.has(r));
+}
+
+/**
+ * Reads routes with one read in flight. A route asked for meanwhile is kept and read right
+ * after, so a change is not lost. Returns the promise of the run started, or null when the
+ * routes joined the run in progress.
+ */
+/** @param {(routes: Set<string>, acted: boolean) => Promise<void>|void} read */
+export function createRouteReader(read) {
+  const pending = /** @type {Set<string>} */ (new Set());
+  let acted = false;
+  let running = false;
+  async function drain() {
+    running = true;
+    try {
+      while (pending.size) {
+        const routes = new Set(pending);
+        const byUser = acted;
+        pending.clear();
+        acted = false;
+        await read(routes, byUser);
+      }
+    } finally { running = false; }
+  }
+  /** @param {Iterable<string>} routes @param {boolean} [byUser] @returns {Promise<void>|null} */
+  return function request(routes, byUser = false) {
+    const wanted = [...routes];
+    // Nothing to read: the flag must not pass to a later read.
+    if (!wanted.length) return null;
+    for (const r of wanted) pending.add(r);
+    acted = acted || byUser;
+    return running ? null : drain();
+  };
+}
+
 /**
  * Two scopes in one (actions close together: adding several participants, a batch of
  * sessions). Two different threads: "*".
@@ -179,7 +250,11 @@ export function mergeScopes(first, second) {
   const a = scope(first);
   const b = scope(second);
   const thread = a.fil === null ? b.fil : b.fil === null || b.fil === a.fil ? a.fil : '*';
-  return { fils: a.fils || b.fils, pourtoi: a.pourtoi || b.pourtoi,
+  // A side that touches a thread without naming families asks for all of its routes.
+  const named = [a, b].filter((s) => s.fil !== null);
+  const families = named.length && named.every((s) => s.families)
+    ? [...new Set(named.flatMap((s) => s.families || []))] : null;
+  return { ...(families ? { families } : {}), fils: a.fils || b.fils, pourtoi: a.pourtoi || b.pourtoi,
     sessions: a.sessions || b.sessions, reseau: a.reseau || b.reseau, fil: thread,
     // `stream`: the signal comes from the `ui/events` stream only (no action of the user in it)
     ...(a.stream && b.stream ? { stream: true } : {}) };

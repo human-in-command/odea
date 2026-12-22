@@ -15,7 +15,7 @@ func TestRegisterWithoutServiceReturnsNil(t *testing.T) {
 	if Register(http.NewServeMux(), nil) != nil {
 		t.Fatal("Register without service must return nil")
 	}
-	if Register(nil, memoryapp.NewService(nil)) != nil {
+	if Register(nil, memoryapp.NewService(nil, nil)) != nil {
 		t.Fatal("Register without mux must return nil")
 	}
 }
@@ -23,7 +23,7 @@ func TestRegisterWithoutServiceReturnsNil(t *testing.T) {
 func TestRegisterMountsNoRouteYet(t *testing.T) {
 	t.Parallel()
 	mux := http.NewServeMux()
-	if Register(mux, memoryapp.NewService(nil)) == nil {
+	if Register(mux, memoryapp.NewService(nil, nil)) == nil {
 		t.Fatal("Register with a service must return its handler")
 	}
 	for _, path := range []string{apiv3.MemorySearchPath, strings.Replace(apiv3.MemoryRecallPath, "{thread_id}", "7", 1)} {

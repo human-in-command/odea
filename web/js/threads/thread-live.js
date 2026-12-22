@@ -1,14 +1,16 @@
 /*
  * Odea v2 — thread-live.js:
- * Live tracking for an open thread: the 5 s heartbeat (`followThread`), what it applies to the
- * message stream, and the grouped file-line reread (`rereadLinesFiles`). Questions and their
+ * Live tracking for an open thread: the 5 s heartbeat and the reread of what a change made
+ * stale (`followThread`), what they apply to the message stream, and the grouped file-line
+ * reread (`rereadLinesFiles`). Questions and their
  * bubbles live in thread-questions.js, the sheet refresh in thread-refresh.js.
  *
  * Native ES module, no build tool.
  */
 
 import { $, $$, api, HUMAN_TYPE } from '../core/core.js';
-import { createGuard, POLL_DELAY_MS } from '../core/core-pure.js';
+import { createRouteReader, messageRoutes, threadRoutes } from '../core/change-pure.js';
+import { POLL_DELAY_MS } from '../core/core-pure.js';
 import { readActivity } from '../activity/activity.js';
 import { linesToReread } from '../decks/decks-pure.js';
 import { readWorksRail, setDocuments } from '../documents/documents-rail-store.js';
@@ -33,7 +35,6 @@ import { refreshThread } from './thread-refresh.js';
 /** @typedef {Routes['GET /api/v3/threads/{thread_id}/attachments']} AttachmentList */
 /** @typedef {Parameters<typeof messageEl>[0]} Message */
 
-const threadGuard = createGuard();
 const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
 /**
@@ -44,15 +45,38 @@ const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 const readThread = (id, path) => api('GET', `/api/v3/threads/${id}${path}`, undefined, POLL_DELAY).catch(() => null);
 
 /**
+ * The answers of the routes asked for, in the order of `THREAD_ROUTES`; null for a route
+ * left unread or whose read failed.
+ * @param {TrackedThread} f
+ * @param {Set<string>} routes
+ * @returns {Promise<[MessagePage|null, ThreadDetail|null, DocumentList|null, AttachmentList|null,
+ *   Awaited<ReturnType<typeof readWorksRail>>, Awaited<ReturnType<typeof readPermissionsThread>>,
+ *   Awaited<ReturnType<typeof readHumanSecretsThread>>]>}
+ */
+function readRoutes(f, routes) {
+  /** @template T @param {string} route @param {() => T} call @returns {T|null} */
+  const read = (route, call) => (routes.has(route) ? call() : null);
+  return Promise.all([
+    read('messages', () => readThread(f.id, `/messages?after=${f.after}&limit=50${hiddenParam(f.id)}`)),
+    read('thread', () => readThread(f.id, '')),
+    read('documents', () => readThread(f.id, '/documents?limit=200&order=recent')),
+    read('attachments', () => readThread(f.id, '/attachments?limit=200&order=recent')),
+    read('decks', () => readWorksRail(f.id, POLL_DELAY)),
+    read('permissions', () => readPermissionsThread(f.id, POLL_DELAY)),
+    read('secrets', () => readHumanSecretsThread(f.id, POLL_DELAY)),
+  ]);
+}
+
+/**
  * The new messages of a page enter the stream; those already shown are rewritten.
  * @param {TrackedThread} f
  * @param {MessagePage} page
  * @param {(stream: TrackedThread['stream']) => void} goAtBottom
  * @param {(fresh: TrackedThread['fresh'], count: number) => void} signalFresh
- * @returns {number} how many messages were added
+ * @returns {Message[]|null} the messages added; null for a page without items
  */
 function applyMessages(f, page, goAtBottom, signalFresh) {
-  if (!page.items || !page.items.length) return 0;
+  if (!page.items || !page.items.length) return null;
   const empty = $(':scope > .empty', f.box);
   const alreadyShownIds = new Set(
     $$('.msg[data-mid]', f.box).map((el) => Number(el.dataset.mid)).filter(Number.isFinite)
@@ -94,7 +118,7 @@ function applyMessages(f, page, goAtBottom, signalFresh) {
   else if (fresh) signalFresh(f.fresh, fresh);
   markSeen(f.id, f.after);
   renderMermaid();
-  return fresh;
+  return added;
 }
 
 /**
@@ -157,36 +181,32 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
     }
   }
 
+  /** The open sheet, when it is the screen the user sees. */
+  const followedThread = () => {
+    const f = getTrackingThread();
+    return f && current === 'threads' && threadId === f.id && !document.hidden ? f : null;
+  };
+
   /**
-   * One tick of the heartbeat: everything is read at once, then applied.
-   * @param {TrackedThread} f
+   * One read of the routes asked for, then what they say is applied.
+   * @param {Set<string>} routes
    * @param {boolean} afterOneAction
    */
-  async function tick(f, afterOneAction) {
-    /**
-     * @type {[MessagePage|null, DocumentList|null, AttachmentList|null, ThreadDetail|null,
-     *   Awaited<ReturnType<typeof readWorksRail>>, Awaited<ReturnType<typeof readPermissionsThread>>,
-     *   Awaited<ReturnType<typeof readHumanSecretsThread>>]}
-     */
-    const [page, docList, attachments, t, decks, perms, secrets] = await Promise.all([
-      readThread(f.id, `/messages?after=${f.after}&limit=50${hiddenParam(f.id)}`),
-      readThread(f.id, '/documents?limit=200&order=recent'),
-      readThread(f.id, '/attachments?limit=200&order=recent'),
-      readThread(f.id, ''),
-      readWorksRail(f.id, POLL_DELAY),
-      readPermissionsThread(f.id, POLL_DELAY),
-      readHumanSecretsThread(f.id, POLL_DELAY),
-    ]);
+  async function readAndApply(routes, afterOneAction) {
+    const f = followedThread();
+    if (!f) return;
+    const [page, t, docList, attachments, decks, perms, secrets] = await readRoutes(f, routes);
     if (getTrackingThread() !== f) return;
     setPermissionsThread(f.perms, perms);
     setHumanSecretsThread(f.secrets, f.id, secrets);
     if (page) {
       rememberMessagePageRefs(page);
-      const fresh = applyMessages(f, page, goAtBottom, signalFresh);
-      applyMessageStates(f, page, fresh);
+      const added = applyMessages(f, page, goAtBottom, signalFresh);
+      if (added) reader(messageRoutes(added, routes), afterOneAction);
+      applyMessageStates(f, page, added ? added.length : 0);
     }
     // Casts: the rail store types its own reading of the two lists.
-    if (docList) {
+    if (docList || attachments || decks) {
       setDocuments(f.rail, f.id, /** @type {Parameters<typeof setDocuments>[2]} */ (/** @type {unknown} */ (docList)),
         /** @type {Parameters<typeof setDocuments>[3]} */ (/** @type {unknown} */ (attachments)), decks);
     }
@@ -195,11 +215,14 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
     if (listeningTics % 2 === 0) rereadLinesFiles(f);
   }
 
-  /** @param {boolean} [afterOneAction] */
-  function followThread(afterOneAction = false) {
-    const f = getTrackingThread();
-    if (!f || current !== 'threads' || threadId !== f.id || document.hidden) return null;
-    return threadGuard.passer(() => tick(f, afterOneAction));
+  const reader = createRouteReader(readAndApply);
+
+  /**
+   * @param {boolean} [afterOneAction]
+   * @param {{families?: string[]}|null} [scope] what a change made stale; none: everything
+   */
+  function followThread(afterOneAction, scope) {
+    return followedThread() ? reader(threadRoutes(scope && scope.families), afterOneAction) : null;
   }
 
   return { followQuestions, followThread };

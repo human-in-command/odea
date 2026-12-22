@@ -22542,6 +22542,25 @@ components:
           type: array
           items:
             type: string
+    Apiv3CatalogPromptCache:
+      type: object
+      properties:
+        choices:
+          type: array
+          items:
+            type: string
+            enum:
+              - 1h
+              - 5m
+        lifetime_minutes:
+          type: integer
+        set_by:
+          type: string
+          enum:
+            - client
+            - provider
+        source:
+          type: string
     Apiv3CatalogProvider:
       type: object
       required:
@@ -22607,6 +22626,8 @@ components:
           type: boolean
         native_provider:
           type: string
+        prompt_cache:
+          $ref: '#/components/schemas/Apiv3CatalogPromptCache'
         supports_worktree_isolation:
           type: boolean
     Apiv3CheckSheetResponse:
@@ -26095,7 +26116,10 @@ components:
               - account_aliases
               - account_choices
               - agent_identities
+              - auto_handoff_count
+              - awaiting_human
               - confirmed_roots
+              - human_wakeup
               - ignored_repositories
               - installations
               - machine_choices
@@ -26103,6 +26127,9 @@ components:
               - merge_targets
               - open_sessions
               - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
               - token_activity
               - tool_accounts
     Apiv3MachineRepository:
@@ -26343,7 +26370,10 @@ components:
               - account_aliases
               - account_choices
               - agent_identities
+              - auto_handoff_count
+              - awaiting_human
               - confirmed_roots
+              - human_wakeup
               - ignored_repositories
               - installations
               - machine_choices
@@ -26351,6 +26381,9 @@ components:
               - merge_targets
               - open_sessions
               - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
               - token_activity
               - tool_accounts
         vocabulary_version:
@@ -34067,6 +34100,31 @@ components:
             - 'null'
           items:
             type: string
+        unread:
+          description: Unread names the parts that could not be read.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
         wakeups_paused:
           type: boolean
         warm_hibernate_context_min:
@@ -37554,7 +37612,10 @@ components:
               - account_aliases
               - account_choices
               - agent_identities
+              - auto_handoff_count
+              - awaiting_human
               - confirmed_roots
+              - human_wakeup
               - ignored_repositories
               - installations
               - machine_choices
@@ -37562,6 +37623,9 @@ components:
               - merge_targets
               - open_sessions
               - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
               - token_activity
               - tool_accounts
     MachinesListUIMachinesResponseJSON:
@@ -38371,6 +38435,31 @@ components:
           type: string
           enum:
             - closed
+        unread:
+          description: Unread names the context parts that could not be read.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
         visible_to:
           type:
             - array
@@ -41681,6 +41770,30 @@ components:
             - hidden
             - not_showable
             - pending
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     ThreadSheetVisibilityPayload:
       description: ThreadSheetVisibilityPayload is the wire DTO for POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}.
       type: object
@@ -41731,6 +41844,31 @@ components:
             $ref: '#/components/schemas/DomainShowableSheet'
         thread_id:
           type: integer
+        unread:
+          description: Unread names the parts that could not be read.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     UIGatewayPresence:
       description: 'UIGatewayPresence is the public presence object of a code gateway (guest): all four keys are always on the wire, the nullable ones as null.'
       type: object
@@ -43024,26 +43162,26 @@ components:
       description: forYouExcerpt is one of the latest messages of a thread card. A foreign author shows under a public name, without session code nor repository.
       type: object
       required:
-        - auteur_session_code
-        - auteur_session_role
         - author
         - author_repo
+        - author_session_code
+        - author_session_role
         - author_type
         - created_at
         - excerpt
       properties:
-        auteur_session_code:
-          type:
-            - string
-            - 'null'
-        auteur_session_role:
-          type:
-            - string
-            - 'null'
         author:
           type: string
         author_repo:
           type: string
+        author_session_code:
+          type:
+            - string
+            - 'null'
+        author_session_role:
+          type:
+            - string
+            - 'null'
         author_type:
           type: string
         created_at:
@@ -43475,6 +43613,30 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/ForYouUnapprovedRepoJSON'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     UiForYouQuestionJSON:
       description: ForYouQuestionJSON is a question waiting for the human in For You. Fields follow the sorted JSON names, the order the former map encoder used. A foreign author shows only what the viewer may know.
       type: object
@@ -47679,14 +47841,14 @@ components:
       description: uiTelemetryEmptyObject encodes as {}.
       type: object
     UiTelemetryFrontServer:
-      description: uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry. par_genre_vue and recents are always [] (never null); each entry in recents is free-form JSON by nature.
+      description: uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry. by_kind_view and recents are always [] (never null); each entry in recents is free-form JSON by nature.
       type: object
       required:
-        - par_genre_vue
+        - by_kind_view
         - recents
-        - total_evenements
+        - total_events
       properties:
-        par_genre_vue:
+        by_kind_view:
           type:
             - array
             - 'null'
@@ -47701,7 +47863,7 @@ components:
               - object
               - 'null'
             additionalProperties: {}
-        total_evenements:
+        total_events:
           type: integer
     UiTelemetryKindViewCount:
       description: uiTelemetryKindViewCount is one (kind, view) counter in GET /api/v3/ui/telemetry. All fields are always present.
@@ -47744,25 +47906,25 @@ components:
         route:
           type: string
     UiTelemetrySnapshot:
-      description: uiTelemetrySnapshot is GET /api/v3/ui/telemetry and POST /api/v3/ui/telemetry/reset. journal, seuils and systeme are absent when the collector is nil, and empty string / {} otherwise.
+      description: uiTelemetrySnapshot is GET /api/v3/ui/telemetry and POST /api/v3/ui/telemetry/reset. journal, thresholds and system are absent when the collector is nil, and empty string / {} otherwise.
       type: object
       required:
         - back
-        - front_serveur
+        - front_server
         - server_time
         - uptime_s
       properties:
         back:
           $ref: '#/components/schemas/UiTelemetryBack'
-        front_serveur:
+        front_server:
           $ref: '#/components/schemas/UiTelemetryFrontServer'
         journal:
           type: string
         server_time:
           type: string
-        seuils:
+        system:
           $ref: '#/components/schemas/UiTelemetryEmptyObject'
-        systeme:
+        thresholds:
           $ref: '#/components/schemas/UiTelemetryEmptyObject'
         uptime_s:
           type: number
@@ -47922,6 +48084,30 @@ components:
             $ref: '#/components/schemas/ThreadSheetItemJSON'
         thread_id:
           type: integer
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     UiThreadUnpinnedJSON:
       type: object
       required:

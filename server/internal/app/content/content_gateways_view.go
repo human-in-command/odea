@@ -332,7 +332,10 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 			msg := row.Message
 			lastID = msg.ID
 			if msg.Kind == domain.MessageKindSystem && otherNames == nil {
-				otherNames = s.otherGuestNames(ctx, gw)
+				otherNames, err = s.otherGuestNames(ctx, gw)
+				if err != nil {
+					return nil, 0, false, err
+				}
 			}
 			content, ok := domain.GuestThreadLine(msg.Kind, row.Event, msg.Content, row.EventData, gw, otherNames)
 			if !ok {
@@ -356,16 +359,18 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 }
 
 // otherGuestNames lists the names of the thread's other guests.
-func (s *Service) otherGuestNames(ctx context.Context, gw domain.GatewayRecord) map[string]struct{} {
+func (s *Service) otherGuestNames(ctx context.Context, gw domain.GatewayRecord) (map[string]struct{}, error) {
+	all, err := s.stores.GatewayRuntime.ListGateways(ctx, gw.ThreadID)
+	if err != nil {
+		return nil, domain.Unavailable(err)
+	}
 	names := make(map[string]struct{})
-	if all, err := s.stores.GatewayRuntime.ListGateways(ctx, gw.ThreadID); err == nil {
-		for _, other := range all {
-			if other.ID != gw.ID && other.Name != "" {
-				names[other.Name] = struct{}{}
-			}
+	for _, other := range all {
+		if other.ID != gw.ID && other.Name != "" {
+			names[other.Name] = struct{}{}
 		}
 	}
-	return names
+	return names, nil
 }
 
 // projectAttachedDeckForGateway builds a sanitized document view of a deck

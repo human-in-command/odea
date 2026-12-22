@@ -77,7 +77,7 @@ func connectDatabase(ctx context.Context, cfg config, logger *slog.Logger, clean
 
 // openEventBackends builds the event bus and the ephemeral store of the
 // deployment profile: Valkey for the cluster profile, PostgreSQL otherwise.
-func openEventBackends(ctx context.Context, cfg config, pool *pgxpool.Pool, clk ports.Clock, cleanups *cleanupStack) (ports.EventBus, httpapi.EphemeralStore, error) {
+func openEventBackends(ctx context.Context, cfg config, pool *pgxpool.Pool, clk ports.Clock, cleanups *cleanupStack) (ports.EventBus, ephemeralStore, error) {
 	switch cfg.Profile {
 	case profileCluster:
 		if cfg.ValkeyAddr == "" {
@@ -156,6 +156,7 @@ type repositories struct {
 	worker        *postgres.WorkerRepo
 	incident      *postgres.IncidentRepo
 	conduct       *postgres.ConductRepo
+	decisions     *postgres.MemoryDecisionsRepo
 }
 
 func newRepositories(pool *pgxpool.Pool) repositories {
@@ -173,6 +174,7 @@ func newRepositories(pool *pgxpool.Pool) repositories {
 		worker:        postgres.NewWorkerRepo(pool),
 		incident:      postgres.NewIncidentRepo(pool),
 		conduct:       postgres.NewConductRepo(pool),
+		decisions:     postgres.NewMemoryDecisionsRepo(pool),
 	}
 }
 
@@ -189,10 +191,17 @@ type services struct {
 	ui            *uiapp.Service
 }
 
+// ephemeralStore is the volatile state store: what the HTTP layer reads and
+// writes, and the purge the sweeper runs.
+type ephemeralStore interface {
+	httpapi.EphemeralStore
+	ports.ExpiryPurger
+}
+
 // stores groups the infrastructure the services are built on.
 type stores struct {
 	eventBus   ports.EventBus
-	ephemeral  httpapi.EphemeralStore
+	ephemeral  ephemeralStore
 	objStore   ports.ObjectStore
 	secretKeys domain.SecretKeyRing
 }
@@ -383,7 +392,7 @@ func newHTTPDependencies(
 		Projects:         svcs.projects,
 		UI:               svcs.ui,
 		Incidents:        worker.incidents,
-		Memory:           memoryapp.NewService(svcs.messaging),
+		Memory:           memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions)),
 		Conduct:          repos.conduct,
 		CommandUsage:     cmdUsage,
 		PublicAgentNames: repos.messaging,

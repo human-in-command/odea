@@ -46,7 +46,7 @@ func (h *handler) ensureAuthService(w http.ResponseWriter, r *http.Request) bool
 	if h.deps.Auth == nil {
 		httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(
 			http.StatusServiceUnavailable,
-			httpx.CodeServiceUnavailable,
+			apiv3.CodeServiceUnavailable,
 			"Auth service is unavailable.",
 			"Retry when the database is available.",
 		))

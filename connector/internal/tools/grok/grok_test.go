@@ -1046,7 +1046,7 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 	// Explicit cache_creation_input_tokens=0 -> WithCacheWrite: true.
 	c1 := &conversation{Record: turnspine.Record{Key: "grok-cw-1", Job: "grok-cw-1", Folder: t.TempDir()}}
 	a.Convs[c1.SpineKey()] = c1
-	a.noteResult(c1, ParseOutput(`{"type":"usage","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":20,"cache_creation_input_tokens":0}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n"))
+	noteTurn(a, c1, `{"type":"usage","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":20,"cache_creation_input_tokens":0}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n")
 	tok1, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c1.SpineKey()})
 	if err != nil || tok1 == nil || !tok1.WithCacheWrite || tok1.CacheWrite != 0 {
 		t.Fatalf("expected WithCacheWrite=true with CacheWrite=0, got %+v err=%v", tok1, err)
@@ -1055,7 +1055,7 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 	// Omitted cache_creation_input_tokens -> WithCacheWrite: false.
 	c2 := &conversation{Record: turnspine.Record{Key: "grok-cw-2", Job: "grok-cw-2", Folder: t.TempDir()}}
 	a.Convs[c2.SpineKey()] = c2
-	a.noteResult(c2, ParseOutput(`{"type":"usage","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":20}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n"))
+	noteTurn(a, c2, `{"type":"usage","usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":20}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n")
 	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.SpineKey()})
 	if err != nil || tok2 == nil || tok2.WithCacheWrite || tok2.CacheWrite != 0 {
 		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v err=%v", tok2, err)
@@ -1085,7 +1085,7 @@ func TestReadTokensUnknownRequestsNotZero(t *testing.T) {
 		`{"type":"usage","usage":{"input_tokens":12,"output_tokens":8,"cache_read_input_tokens":25,"cache_creation_input_tokens":2}}`,
 		`{"type":"end","stopReason":"end_turn"}`,
 	}, "\n")
-	a.noteResult(c2, ParseOutput(journal))
+	noteTurn(a, c2, journal)
 	tok2, err := a.ReadTokens(&contract.LocalSession{Tool: Tool, Key: c2.SpineKey()})
 	if err != nil || tok2 == nil || !tok2.WithRequests || tok2.Requests != 2 || !tok2.WithCacheWrite || tok2.CacheWrite != 5 {
 		t.Fatalf("expected Requests=2 WithRequests=true CacheWrite=5 WithCacheWrite=true, got %+v err=%v", tok2, err)
@@ -1100,7 +1100,7 @@ func TestNoteResultWithoutFileStateLeavesNoTempFiles(t *testing.T) {
 	c := &conversation{Record: turnspine.Record{Key: "grok-nostate-1", Job: "grok-nostate-1", Folder: dir}}
 	a.Convs[c.SpineKey()] = c
 
-	a.noteResult(c, ParseOutput(`{"type":"usage","usage":{"input_tokens":10,"output_tokens":5}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n"))
+	noteTurn(a, c, `{"type":"usage","usage":{"input_tokens":10,"output_tokens":5}}`+"\n"+`{"type":"end","stopReason":"end_turn"}`+"\n")
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {

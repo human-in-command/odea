@@ -95,6 +95,9 @@ func agentCandidates(goos, home string) []string {
 	}
 }
 
+// Providers: contract.PlanQuotas.
+func (*Agent) Providers() []string { return []string{Provider} }
+
 // Gaps: contract.ToolGaps — explains to a spawned Grok Build session how Odea
 // reaches it and how to reply when no human watches the terminal.
 func (*Agent) Gaps() []contract.Gap {

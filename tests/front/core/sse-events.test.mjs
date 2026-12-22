@@ -37,6 +37,7 @@ test('parseChangeScope maps thread_id, session events, and falls back safely', (
     sessions: false,
     reseau: true,
     fil: 42,
+    families: ['message'],
   });
 
   const sessScope = parseChangeScope(JSON.stringify({
@@ -61,6 +62,7 @@ test('parseChangeScope maps thread_id, session events, and falls back safely', (
     sessions: true,
     reseau: true,
     fil: '*',
+    families: ['session'],
   });
 
   const presScope = parseChangeScope(JSON.stringify({
@@ -73,6 +75,7 @@ test('parseChangeScope maps thread_id, session events, and falls back safely', (
     sessions: true,
     reseau: true,
     fil: '*',
+    families: ['session'],
   });
 
   const fallback = parseChangeScope('not-json');
@@ -83,6 +86,22 @@ test('parseChangeScope maps thread_id, session events, and falls back safely', (
     reseau: true,
     fil: '*',
   });
+});
+
+test('parseChangeScope names what an event changes in a thread', () => {
+  const families = (type, payload = { thread_id: 3 }) => parseChangeScope(
+    JSON.stringify({ type, payload })).families;
+  for (const type of ['message_created', 'request_created', 'reaction_changed', 'receipt.updated']) {
+    assert.deepEqual(families(type), ['message'], type);
+  }
+  assert.deepEqual(families('message_created', { thread_id: 3, kind: 'system' }), ['message', 'deck']);
+  assert.deepEqual(families('secret.entrusted'), ['secret']);
+  assert.deepEqual(families('permission.requested', { request_id: 'r' }), ['permission']);
+  assert.deepEqual(families('deck.filed'), ['message', 'deck']);
+  assert.deepEqual(families('session.metrics', {}), ['session']);
+  assert.equal(families('session.expired'), undefined);
+  assert.equal(families('session.activity'), undefined);
+  assert.equal(families('something.new'), undefined);
 });
 
 test('createSseClient enables SSE mode on open and dispatches odea:change on events', () => {

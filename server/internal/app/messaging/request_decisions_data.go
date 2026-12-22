@@ -30,3 +30,9 @@ func (s *Service) CountThreadDecisions(ctx context.Context, threadID int64) (int
 func (s *Service) ListThreadDecisionRows(ctx context.Context, threadID, afterID int64, limitPlusOne int) ([]messagingports.ThreadDecisionRaw, error) {
 	return s.stores.ThreadDecisions.ListThreadDecisionRows(ctx, threadID, afterID, limitPlusOne)
 }
+
+// RecentThreadDecisionsCursor returns the id after which the latest register
+// lines of threadID start.
+func (s *Service) RecentThreadDecisionsCursor(ctx context.Context, threadID int64, recent int) (int64, error) {
+	return s.stores.ThreadDecisions.RecentThreadDecisionsCursor(ctx, threadID, recent)
+}

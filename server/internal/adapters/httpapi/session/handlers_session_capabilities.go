@@ -30,7 +30,7 @@ func (h *Handler) handleGetSessionCapabilities(w http.ResponseWriter, r *http.Re
 	if h.deps.Sessions == nil {
 		httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(
 			http.StatusServiceUnavailable,
-			httpx.CodeServiceUnavailable,
+			apiv3.CodeServiceUnavailable,
 			"Session service is unavailable.",
 			"Retry the request shortly.",
 		))

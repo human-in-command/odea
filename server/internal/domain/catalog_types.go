@@ -50,6 +50,34 @@ func AllCacheWriteTTLs() []CacheWriteTTL {
 // Valid reports whether t belongs to the closed CacheWriteTTL list.
 func (t CacheWriteTTL) Valid() bool { return inList(t, AllCacheWriteTTLs()) }
 
+// PromptCacheSetter identifies who decides how long a prompt cache lives.
+type PromptCacheSetter string
+
+const (
+	PromptCacheSetByClient   PromptCacheSetter = "client"
+	PromptCacheSetByProvider PromptCacheSetter = "provider"
+)
+
+// AllPromptCacheSetters lists every valid PromptCacheSetter value.
+func AllPromptCacheSetters() []PromptCacheSetter {
+	return []PromptCacheSetter{
+		PromptCacheSetByClient,
+		PromptCacheSetByProvider,
+	}
+}
+
+// Valid reports whether s belongs to the closed PromptCacheSetter list.
+func (s PromptCacheSetter) Valid() bool { return inList(s, AllPromptCacheSetters()) }
+
+// PromptCacheSpec declares how a tool's prompt cache expires. It informs
+// screens and takes no part in cost estimates. A zero field means unknown.
+type PromptCacheSpec struct {
+	SetBy           PromptCacheSetter `json:"set_by,omitempty"`
+	Choices         []CacheWriteTTL   `json:"choices,omitempty"`
+	LifetimeMinutes int               `json:"lifetime_minutes,omitempty"`
+	Source          string            `json:"source,omitempty"`
+}
+
 // OfferPolicyMode defines how a provider filters host-offered model identifiers.
 type OfferPolicyMode string
 
@@ -154,26 +182,27 @@ type ProviderSpec struct {
 
 // ToolSpec holds metadata and server-side defaults owned by a CLI or IDE tool.
 type ToolSpec struct {
-	DisplayName               string        `json:"display_name"`
-	Family                    string        `json:"family,omitempty"`
-	AgentSlug                 *string       `json:"agent_slug,omitempty"`
-	Icon                      string        `json:"icon,omitempty"`
-	Engine                    string        `json:"engine,omitempty"`
-	NativeProvider            string        `json:"native_provider,omitempty"`
-	Aliases                   []string      `json:"aliases,omitempty"`
-	MultiProvider             bool          `json:"multi_provider,omitempty"`
-	AutoOrder                 int           `json:"auto_order,omitempty"`
-	Connectable               bool          `json:"connectable,omitempty"`
-	AutoRead                  bool          `json:"auto_read,omitempty"`
-	DefaultMetricNature       MetricNature  `json:"default_metric_nature,omitempty"`
-	DefaultCacheWriteTTL      CacheWriteTTL `json:"default_cache_write_ttl,omitempty"`
-	SupportsWorktreeIsolation bool          `json:"supports_worktree_isolation,omitempty"`
-	AcceptedEfforts           []string      `json:"accepted_efforts,omitempty"`
-	AcceptsAnyEffort          bool          `json:"accepts_any_effort,omitempty"`
-	ReconnectHosts            []string      `json:"reconnect_hosts,omitempty"`
-	FallbackModels            []string      `json:"fallback_models,omitempty"`
-	DefaultModel              string        `json:"default_model,omitempty"`
-	Disabled                  bool          `json:"disabled,omitempty"`
+	DisplayName               string           `json:"display_name"`
+	Family                    string           `json:"family,omitempty"`
+	AgentSlug                 *string          `json:"agent_slug,omitempty"`
+	Icon                      string           `json:"icon,omitempty"`
+	Engine                    string           `json:"engine,omitempty"`
+	NativeProvider            string           `json:"native_provider,omitempty"`
+	Aliases                   []string         `json:"aliases,omitempty"`
+	MultiProvider             bool             `json:"multi_provider,omitempty"`
+	AutoOrder                 int              `json:"auto_order,omitempty"`
+	Connectable               bool             `json:"connectable,omitempty"`
+	AutoRead                  bool             `json:"auto_read,omitempty"`
+	DefaultMetricNature       MetricNature     `json:"default_metric_nature,omitempty"`
+	DefaultCacheWriteTTL      CacheWriteTTL    `json:"default_cache_write_ttl,omitempty"`
+	PromptCache               *PromptCacheSpec `json:"prompt_cache,omitempty"`
+	SupportsWorktreeIsolation bool             `json:"supports_worktree_isolation,omitempty"`
+	AcceptedEfforts           []string         `json:"accepted_efforts,omitempty"`
+	AcceptsAnyEffort          bool             `json:"accepts_any_effort,omitempty"`
+	ReconnectHosts            []string         `json:"reconnect_hosts,omitempty"`
+	FallbackModels            []string         `json:"fallback_models,omitempty"`
+	DefaultModel              string           `json:"default_model,omitempty"`
+	Disabled                  bool             `json:"disabled,omitempty"`
 }
 
 // ContextWindowSpec holds a model or family context window and its provenance.

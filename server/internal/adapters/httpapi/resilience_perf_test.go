@@ -126,8 +126,8 @@ func TestWriteErrorContextCancellationAndTimeout(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
 			t.Fatalf("unmarshal response: %v", err)
 		}
-		if env.Error != httpx.CodeServiceUnavailable {
-			t.Fatalf("error code = %q, want %q", env.Error, httpx.CodeServiceUnavailable)
+		if env.Error != apiv3.CodeServiceUnavailable {
+			t.Fatalf("error code = %q, want %q", env.Error, apiv3.CodeServiceUnavailable)
 		}
 		logRec, ok := h.last()
 		if !ok {
