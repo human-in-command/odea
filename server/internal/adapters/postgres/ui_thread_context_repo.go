@@ -108,8 +108,10 @@ func (r *UIRepo) UserSpaceExists(ctx context.Context, userID int64, key string) 
 }
 
 // ListOverviewSessionExtras reads, in one query, what the overview needs of sessions beyond
-// their row: project fields, machine owner and spawn action parameters (#1435). Within a
-// request that carries reqcache.WithSessionExtras, a session already read is not read again.
+// their row: project fields, machine owner and the launch level keys of the spawn action
+// parameters (#1435). The rest of the parameters, the launch brief included, is left in the
+// database: it is large and nothing here reads it. Within a request that carries
+// reqcache.WithSessionExtras, a session already read is not read again.
 func (r *UIRepo) ListOverviewSessionExtras(ctx context.Context, sessionIDs []int64) ([]uiports.OverviewSessionExtraRow, error) {
 	cache := reqcache.SessionExtrasFrom(ctx)
 	var out []uiports.OverviewSessionExtraRow
@@ -129,7 +131,9 @@ func (r *UIRepo) ListOverviewSessionExtras(ctx context.Context, sessionIDs []int
 		return out, nil
 	}
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT s.id, act.parameters, `+sessionProjectColumnsSQL+`
+		SELECT s.id,
+		       jsonb_build_object('level', act.parameters->'level', 'rank', act.parameters->'rank'),
+		       `+sessionProjectColumnsSQL+`
 		FROM sessions s
 		`+sessionProjectJoinsSQL+`
 		LEFT JOIN actions act ON act.id = s.spawn_action_id
