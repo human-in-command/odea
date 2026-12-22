@@ -1,0 +1,19 @@
+{
+  "commands": [
+    {
+      "name": "help",
+      "former": "aide",
+      "family": "Help",
+      "summary": "this help; odea help <command> for the details",
+      "args": [
+        {
+          "name": "command",
+          "former": "commande",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "text_name": "text"
+    }
+  ]
+}

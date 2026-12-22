@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	grammardata "odea/connector/grammar"
 )
 
 // The witnesses were produced once by the Python (`agora_commandes.py`): argv
@@ -225,16 +227,89 @@ func TestValidateLikePython(t *testing.T) {
 }
 
 func TestLoadRefuses(t *testing.T) {
-	for name, j := range map[string]string{
-		"illisible":    `{`,
-		"format":       `{"format": 99, "commandes": [{"nom": "a"}]}`,
-		"vide":         `{"format": 1, "commandes": []}`,
-		"doublon":      `{"format": 1, "commandes": [{"nom": "a"}, {"nom": "a"}]}`,
-		"sans_drapeau": `{"format": 1, "commandes": [{"nom": "a", "opts": [{"nom": "x"}]}]}`,
+	file := func(name, j string) grammardata.File { return grammardata.File{Name: name, Data: []byte(j)} }
+	shared := file("shared.json", `{"format": 1}`)
+	for name, files := range map[string][]grammardata.File{
+		"unreadable":     {file("shared.json", `{`)},
+		"no_file":        nil,
+		"format":         {file("shared.json", `{"format": 99}`), file("a.json", `{"commands": [{"name": "a"}]}`)},
+		"empty":          {shared, file("a.json", `{"commands": []}`)},
+		"no_flag":        {shared, file("a.json", `{"commands": [{"name": "a", "opts": [{"name": "x"}]}]}`)},
+		"twice_in_file":  {shared, file("a.json", `{"commands": [{"name": "a"}, {"name": "a"}]}`)},
+		"twice_in_files": {shared, file("a.json", `{"commands": [{"name": "a"}]}`), file("b.json", `{"commands": [{"name": "a"}]}`)},
 	} {
-		if _, err := Load([]byte(j)); err == nil {
-			t.Errorf("%s : accepté", name)
+		if _, err := Load(files); err == nil {
+			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+// A command declared in two files fails the load, and the message names both.
+func TestLoadNamesBothFilesOfADuplicate(t *testing.T) {
+	_, err := Load([]grammardata.File{
+		{Name: "shared.json", Data: []byte(`{"format": 1}`)},
+		{Name: "read.json", Data: []byte(`{"commands": [{"name": "same"}]}`)},
+		{Name: "write.json", Data: []byte(`{"commands": [{"name": "same"}]}`)},
+	})
+	if err == nil || !strings.Contains(err.Error(), "read.json") || !strings.Contains(err.Error(), "write.json") {
+		t.Fatalf("expected an error naming read.json and write.json, got %v", err)
+	}
+}
+
+// The files are assembled in the fixed order of grammardata: the families of
+// `odea help` follow it.
+func TestEmbeddedFilesAssembleInFixedOrder(t *testing.T) {
+	files, err := grammardata.Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, f := range files {
+		names = append(names, f.Name)
+	}
+	want := "shared.json read.json write.json requests.json threads.json documents.json my-session.json others.json machines.json help.json"
+	if strings.Join(names, " ") != want {
+		t.Fatalf("order %v", names)
+	}
+	g := testGrammar(t)
+	if got := strings.Join(g.families, ","); got != "Read,Write,Requests,Threads,Documents,My session,Others,Machines,Help" {
+		t.Fatalf("families %s", got)
+	}
+}
+
+// No French key in the grammar files: the French is only in the values of the
+// `former*` fields.
+func TestGrammarFilesHaveNoFrenchKey(t *testing.T) {
+	files, err := grammardata.Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	french := map[string]bool{}
+	for _, k := range strings.Fields("nom en en_drapeaux en_choix drapeaux choix aide facultatif reste valeur requis nombre_max tronquer famille resume texte texte_nom ecrit exemple cachee gestes_lecture principale rang garder qui voir lignes limites protocole indices constantes textes sujets globales commandes titre entree_standard communes texte_max requete_max reponse_max delai_s lire_defaut lire_suite refus injoignable _lisez_moi") {
+		french[k] = true
+	}
+	var walk func(file string, v any)
+	walk = func(file string, v any) {
+		switch x := v.(type) {
+		case map[string]any:
+			for k, child := range x {
+				if french[k] {
+					t.Errorf("%s: French key %q", file, k)
+				}
+				walk(file, child)
+			}
+		case []any:
+			for _, child := range x {
+				walk(file, child)
+			}
+		}
+	}
+	for _, f := range files {
+		var v any
+		if err := json.Unmarshal(f.Data, &v); err != nil {
+			t.Fatalf("%s: %v", f.Name, err)
+		}
+		walk(f.Name, v)
 	}
 }
 
@@ -325,7 +400,7 @@ func TestAttach(t *testing.T) {
 	if _, err := g.Parse([]string{"joindre", "88"}); err == nil {
 		t.Error("joindre sans chemin accepté")
 	}
-	if c := g.Command("joindre"); c == nil || c.Text != "facultatif" || !c.Writes || c.Family != "Documents" {
+	if c := g.Command("joindre"); c == nil || c.Text != TextOptional || !c.Writes || c.Family != "Documents" {
 		t.Errorf("%+v", c)
 	}
 	list, _ := g.Help("")

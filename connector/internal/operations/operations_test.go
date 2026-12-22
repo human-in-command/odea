@@ -208,7 +208,7 @@ func TestGrammarOperationsAgreement(t *testing.T) {
 	}
 	for _, n := range names() {
 		if !views[n] {
-			t.Errorf("geste %s : absent de la grammaire", n)
+			t.Errorf("operation %s: absent from the grammar", n)
 		}
 	}
 }
