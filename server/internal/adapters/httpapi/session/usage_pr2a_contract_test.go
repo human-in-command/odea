@@ -26,6 +26,8 @@ type pr2aStubUsageRepo struct {
 	sessions        []sessionports.UsageSessionRow
 	samples         map[int64][]domain.UsageMinuteSample
 	costMinutes     map[int64][]domain.UsageCostMinute
+	quotaHistory    []domain.QuotaHistorySample
+	usageAccounts   []sessionports.UsageAccountRow
 	repoColors      map[string]int
 	spawnActions    []sessionports.SessionSpawnActionRow
 	threads         map[int64]string
@@ -76,7 +78,7 @@ func (r *pr2aStubUsageRepo) ListOwnerAccountCycleVolumes(context.Context, int64,
 }
 
 func (r *pr2aStubUsageRepo) ListOwnerQuotaHistoryInRange(context.Context, int64, time.Time, time.Time) ([]domain.QuotaHistorySample, error) {
-	return nil, nil
+	return r.quotaHistory, nil
 }
 
 func (r *pr2aStubUsageRepo) ListOwnerAccountUsageSummary(context.Context, int64, time.Time) (sessionports.OwnerAccountUsageSummary, error) {
@@ -112,6 +114,7 @@ func (r *pr2aStubUsageRepo) LoadUsageWindowBundle(_ context.Context, ownerUserID
 
 func (r *pr2aStubUsageRepo) LoadOwnerUsageAccountsAndSummary(context.Context, int64, time.Time) (sessionports.OwnerUsageAccountsAndSummary, error) {
 	return sessionports.OwnerUsageAccountsAndSummary{
+		Accounts: r.usageAccounts,
 		Summary: sessionports.OwnerAccountUsageSummary{
 			ByAccount:  make(map[int64]sessionports.AccountUsageSummary),
 			ByProvider: make(map[string]sessionports.AccountUsageSummary),
@@ -973,5 +976,75 @@ func TestUsageEndpointsEstimatedCostUSDParity(t *testing.T) {
 	_ = json.Unmarshal(callRouterHandler(t, haikuRT.handleUIUsageParity, op, "/api/v3/ui/usage"+sliceQuery).Body.Bytes(), &haikuUISliced)
 	if len(haikuUISliced.Sessions) != 1 || haikuUISliced.Sessions[0].EstimatedCostUSD == nil || math.Abs(*haikuUISliced.Sessions[0].EstimatedCostUSD-0.10) > 1e-9 {
 		t.Fatalf("haiku sliced /api/v3/ui/usage cost = %+v, want 0.10", haikuUISliced.Sessions)
+	}
+
+	// Paid quota estimates + empirical margin & measure counts on /api/v3/usage and /api/v3/ui/usage
+	// (hidden from ActorSession for cross-space isolation).
+	resetsAt := now.Add(4 * 24 * time.Hour)
+	qRepo := &pr2aStubUsageRepo{
+		usageAccounts: []sessionports.UsageAccountRow{
+			{ID: accPaid, Provider: "anthropic", Label: "Claude Pro", BillingTier: string(domain.BillingTierPaid)},
+		},
+		quotaHistory: []domain.QuotaHistorySample{
+			{ToolAccountID: accPaid, Provider: "anthropic", Window: "week", Utilization: 10, ResetsAt: &resetsAt, MeasuredAt: since.Add(time.Hour)},
+			{ToolAccountID: accPaid, Provider: "anthropic", Window: "week", Utilization: 15, ResetsAt: &resetsAt, MeasuredAt: since.Add(2 * time.Hour)},
+			{ToolAccountID: accPaid, Provider: "anthropic", Window: "week", Utilization: 21, ResetsAt: &resetsAt, MeasuredAt: since.Add(3 * time.Hour)},
+			{ToolAccountID: accPaid, Provider: "anthropic", Window: "week", Utilization: 25, ResetsAt: &resetsAt, MeasuredAt: since.Add(4 * time.Hour)},
+		},
+		sessions: []sessionports.UsageSessionRow{
+			{
+				ID: 21, Code: "q1", Role: "Dev", Agent: "a1", AgentType: "claude-code",
+				Machine: "box", Repo: "odea", ToolAccountID: &accPaid, AccountProvider: "anthropic",
+				BillingTier: domain.BillingTierPaid, Model: &opus, StartedAt: since,
+				InTok: 3_000_000, Requests: 3, RequestsReported: true,
+			},
+			{
+				ID: 22, Code: "q2", Role: "Audit", Agent: "a2", AgentType: "claude-code",
+				Machine: "box", Repo: "other", ToolAccountID: &accPaid, AccountProvider: "anthropic",
+				BillingTier: domain.BillingTierPaid, Model: &opus, StartedAt: since,
+				InTok: 1_000_000, Requests: 1, RequestsReported: true,
+			},
+		},
+		samples: map[int64][]domain.UsageMinuteSample{
+			21: {{Bar: 20, Input: 3_000_000, Requests: 3, RequestsReported: true}},
+			22: {{Bar: 20, Input: 1_000_000, Requests: 1, RequestsReported: true}},
+		},
+		costMinutes: map[int64][]domain.UsageCostMinute{
+			21: {
+				{Minute: since.Add(70 * time.Minute), Bar: 20, Input: 1_000_000, Requests: 1, RequestsReported: true},
+				{Minute: since.Add(130 * time.Minute), Bar: 20, Input: 1_000_000, Requests: 1, RequestsReported: true},
+				{Minute: since.Add(190 * time.Minute), Bar: 20, Input: 1_000_000, Requests: 1, RequestsReported: true},
+			},
+			22: {
+				{Minute: since.Add(195 * time.Minute), Bar: 20, Input: 1_000_000, Requests: 1, RequestsReported: true},
+			},
+		},
+	}
+	qRT := newUsageTestRouter(qRepo, now, map[int64]domain.SpaceSet{
+		21: {AllSpaces: true},
+		22: {AllSpaces: true},
+	})
+	var qAPI apiv3.UsageResponse
+	_ = json.Unmarshal(callRouterHandler(t, qRT.handleUsage, op, "/api/v3/usage?window=24h&project=odea").Body.Bytes(), &qAPI)
+	if len(qAPI.QuotaEstimates) != 1 || qAPI.QuotaEstimates[0].Status != apiv3.QuotaEstimateMeasured ||
+		qAPI.QuotaEstimates[0].MeasureCount != 3 || qAPI.QuotaEstimates[0].ErrorMarginPct == nil {
+		t.Fatalf("GET /api/v3/usage quota_estimates = %+v", qAPI.QuotaEstimates)
+	}
+	// Project filter keeps only session 21 (3/4 of account weight -> 11.25% of 15%, not 15%).
+	if len(qAPI.Sessions) != 1 || qAPI.Sessions[0].QuotaSharePct == nil || math.Abs(*qAPI.Sessions[0].QuotaSharePct-11.25) > 0.02 ||
+		qAPI.Sessions[0].QuotaErrorMarginPct == nil {
+		t.Fatalf("filtered session quota_share_pct = %+v, want ~11.25 with margin", qAPI.Sessions)
+	}
+	var qUI uiUsageResponse
+	_ = json.Unmarshal(callRouterHandler(t, qRT.handleUIUsageParity, op, "/api/v3/ui/usage?window=24h").Body.Bytes(), &qUI)
+	if len(qUI.QuotaEstimates) != 1 || len(qUI.Sessions) != 2 || qUI.Sessions[0].QuotaErrorMarginPct == nil {
+		t.Fatalf("GET /api/v3/ui/usage quota_estimates/margins missing: %+v", qUI.QuotaEstimates)
+	}
+
+	sessActor := domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 21}
+	var qSessAPI apiv3.UsageResponse
+	_ = json.Unmarshal(callRouterHandler(t, qRT.handleUsage, sessActor, "/api/v3/usage?window=24h").Body.Bytes(), &qSessAPI)
+	if len(qSessAPI.QuotaEstimates) != 0 {
+		t.Fatalf("ActorSession must not receive owner-wide quota_estimates: %+v", qSessAPI.QuotaEstimates)
 	}
 }

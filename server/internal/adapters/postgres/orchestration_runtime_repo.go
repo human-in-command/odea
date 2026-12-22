@@ -122,11 +122,11 @@ func (r *OrchestrationRepo) UpsertSessionMetrics(ctx context.Context, rec domain
 		INSERT INTO session_metrics (
 			session_id, context_used, context_max,
 			tokens_input, tokens_output, tokens_cache_read, tokens_cache_write,
-			tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt_per_call,
+			tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt, tokens_prompt_per_call,
 			tokens_request_count, tokens_at,
 			nature, metric_state, metric_reason, measured_at, measured_for
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 		ON CONFLICT (session_id) DO UPDATE
 		SET context_used = COALESCE(EXCLUDED.context_used, session_metrics.context_used),
 		    context_max = COALESCE(EXCLUDED.context_max, session_metrics.context_max),
@@ -136,6 +136,7 @@ func (r *OrchestrationRepo) UpsertSessionMetrics(ctx context.Context, rec domain
 		    tokens_cache_write = COALESCE(EXCLUDED.tokens_cache_write, session_metrics.tokens_cache_write),
 		    tokens_cache_write_5m = COALESCE(EXCLUDED.tokens_cache_write_5m, session_metrics.tokens_cache_write_5m),
 		    tokens_cache_write_1h = COALESCE(EXCLUDED.tokens_cache_write_1h, session_metrics.tokens_cache_write_1h),
+		    tokens_prompt = COALESCE(EXCLUDED.tokens_prompt, session_metrics.tokens_prompt),
 		    tokens_prompt_per_call = COALESCE(EXCLUDED.tokens_prompt_per_call, session_metrics.tokens_prompt_per_call),
 		    tokens_request_count = COALESCE(EXCLUDED.tokens_request_count, session_metrics.tokens_request_count),
 		    tokens_at = COALESCE(EXCLUDED.tokens_at, session_metrics.tokens_at),
@@ -147,7 +148,7 @@ func (r *OrchestrationRepo) UpsertSessionMetrics(ctx context.Context, rec domain
 	`,
 		rec.SessionID, rec.ContextUsed, rec.ContextMax,
 		rec.TokensInput, rec.TokensOutput, rec.TokensCacheRead, rec.TokensCacheWrite,
-		rec.TokensCacheWrite5m, rec.TokensCacheWrite1h, rec.TokensPromptPerCall,
+		rec.TokensCacheWrite5m, rec.TokensCacheWrite1h, rec.TokensPrompt, rec.TokensPromptPerCall,
 		rec.TokensRequestCount, rec.TokensAt,
 		nullableText(rec.Nature), nullableText(rec.MetricState), nullableText(rec.MetricReason),
 		rec.MeasuredAt, rec.MeasuredFor,
@@ -176,17 +177,17 @@ func (r *OrchestrationRepo) UpsertSessionMetrics(ctx context.Context, rec domain
 func (r *OrchestrationRepo) GetSessionTokenBaseline(ctx context.Context, sessionID int64) (*domain.SessionTokenBaseline, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
-		inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptPerCall *int64
-		reqCount                                                     *int
+		inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptTok, promptPerCall *int64
+		reqCount                                                                *int
 	)
 	err := q.QueryRow(ctx, `
 		SELECT tokens_input, tokens_output, tokens_cache_read, tokens_cache_write,
-		       tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt_per_call, tokens_request_count
+		       tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt, tokens_prompt_per_call, tokens_request_count
 		FROM session_metrics
 		WHERE session_id = $1 AND tokens_at IS NOT NULL
-	`, sessionID).Scan(&inTok, &outTok, &crTok, &cwTok, &cw5mTok, &cw1hTok, &promptPerCall, &reqCount)
+	`, sessionID).Scan(&inTok, &outTok, &crTok, &cwTok, &cw5mTok, &cw1hTok, &promptTok, &promptPerCall, &reqCount)
 	if err == nil {
-		return sessionTokenBaselineFromNullable(inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptPerCall, reqCount), nil
+		return sessionTokenBaselineFromNullable(inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptTok, promptPerCall, reqCount), nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("get session token baseline for session %d: %w", sessionID, err)
@@ -196,7 +197,7 @@ func (r *OrchestrationRepo) GetSessionTokenBaseline(ctx context.Context, session
 	// start from the previous session's cumulative counters to avoid double counting.
 	err = q.QueryRow(ctx, `
 		SELECT pm.tokens_input, pm.tokens_output, pm.tokens_cache_read, pm.tokens_cache_write,
-		       pm.tokens_cache_write_5m, pm.tokens_cache_write_1h, pm.tokens_prompt_per_call, pm.tokens_request_count
+		       pm.tokens_cache_write_5m, pm.tokens_cache_write_1h, pm.tokens_prompt, pm.tokens_prompt_per_call, pm.tokens_request_count
 		FROM sessions s
 		JOIN sessions p
 		  ON p.agent_id = s.agent_id
@@ -208,9 +209,9 @@ func (r *OrchestrationRepo) GetSessionTokenBaseline(ctx context.Context, session
 		  AND pm.tokens_at IS NOT NULL
 		ORDER BY pm.tokens_at DESC
 		LIMIT 1
-	`, sessionID).Scan(&inTok, &outTok, &crTok, &cwTok, &cw5mTok, &cw1hTok, &promptPerCall, &reqCount)
+	`, sessionID).Scan(&inTok, &outTok, &crTok, &cwTok, &cw5mTok, &cw1hTok, &promptTok, &promptPerCall, &reqCount)
 	if err == nil {
-		return sessionTokenBaselineFromNullable(inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptPerCall, reqCount), nil
+		return sessionTokenBaselineFromNullable(inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptTok, promptPerCall, reqCount), nil
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -218,11 +219,12 @@ func (r *OrchestrationRepo) GetSessionTokenBaseline(ctx context.Context, session
 	return nil, fmt.Errorf("get conversation token baseline for session %d: %w", sessionID, err)
 }
 
-func sessionTokenBaselineFromNullable(inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptPerCall *int64, reqCount *int) *domain.SessionTokenBaseline {
+func sessionTokenBaselineFromNullable(inTok, outTok, crTok, cwTok, cw5mTok, cw1hTok, promptTok, promptPerCall *int64, reqCount *int) *domain.SessionTokenBaseline {
 	b := &domain.SessionTokenBaseline{
 		CacheWrite:          cwTok,
 		CacheWrite5m:        cw5mTok,
 		CacheWrite1h:        cw1hTok,
+		PromptTokens:        promptTok,
 		PromptTokensPerCall: promptPerCall,
 		Requests:            reqCount,
 	}
@@ -244,10 +246,10 @@ func (r *OrchestrationRepo) UpsertActivityMinute(ctx context.Context, rec domain
 		INSERT INTO activity_minutes (
 			session_id, minute, working_seconds,
 			input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
-			cache_write_5m_tokens, cache_write_1h_tokens, prompt_tokens_per_call,
+			cache_write_5m_tokens, cache_write_1h_tokens, prompt_tokens, prompt_tokens_per_call,
 			requests, reasoning
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''))
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF($13, ''))
 		ON CONFLICT (session_id, minute) DO UPDATE
 		SET working_seconds = activity_minutes.working_seconds + EXCLUDED.working_seconds,
 		    input_tokens = activity_minutes.input_tokens + EXCLUDED.input_tokens,
@@ -264,6 +266,16 @@ func (r *OrchestrationRepo) UpsertActivityMinute(ctx context.Context, rec domain
 		    cache_write_1h_tokens = CASE
 		        WHEN activity_minutes.cache_write_1h_tokens IS NULL AND EXCLUDED.cache_write_1h_tokens IS NULL THEN NULL
 		        ELSE COALESCE(activity_minutes.cache_write_1h_tokens, 0) + COALESCE(EXCLUDED.cache_write_1h_tokens, 0)
+		    END,
+		    prompt_tokens = CASE
+		        WHEN activity_minutes.prompt_tokens IS NULL AND EXCLUDED.prompt_tokens IS NULL THEN NULL
+		        WHEN activity_minutes.prompt_tokens IS NOT NULL AND EXCLUDED.prompt_tokens IS NOT NULL
+		            THEN activity_minutes.prompt_tokens + EXCLUDED.prompt_tokens
+		        WHEN activity_minutes.prompt_tokens IS NULL AND COALESCE(activity_minutes.requests, 0) = 0
+		            THEN EXCLUDED.prompt_tokens
+		        WHEN EXCLUDED.prompt_tokens IS NULL AND COALESCE(EXCLUDED.requests, 0) = 0
+		            THEN activity_minutes.prompt_tokens
+		        ELSE NULL
 		    END,
 		    prompt_tokens_per_call = CASE
 		        WHEN activity_minutes.prompt_tokens_per_call IS NULL AND EXCLUDED.prompt_tokens_per_call IS NULL THEN NULL
@@ -285,7 +297,7 @@ func (r *OrchestrationRepo) UpsertActivityMinute(ctx context.Context, rec domain
 		rec.SessionID, rec.Minute.UTC().Truncate(time.Minute),
 		rec.WorkingSeconds, rec.InputTokens, rec.OutputTokens,
 		rec.CacheReadTokens, rec.CacheWriteTokens,
-		rec.CacheWrite5mTokens, rec.CacheWrite1hTokens, rec.PromptTokensPerCall,
+		rec.CacheWrite5mTokens, rec.CacheWrite1hTokens, rec.PromptTokens, rec.PromptTokensPerCall,
 		rec.Requests,
 		domain.NormalizeUsageReasoning(rec.Reasoning),
 	)

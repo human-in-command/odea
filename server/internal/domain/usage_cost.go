@@ -25,6 +25,7 @@ type UsageCostMinute struct {
 	CacheWrite1h        *int64
 	Requests            int64
 	RequestsReported    bool
+	PromptTokens        *int64
 	PromptTokensPerCall *int64
 }
 
@@ -42,6 +43,8 @@ type SessionCostInput struct {
 	CacheWrite          int64
 	CacheWrite5m        *int64
 	CacheWrite1h        *int64
+	PromptTokens        *int64
+	Requests            int64
 	PromptTokensPerCall *int64
 	Minutes             []UsageCostMinute
 }
@@ -128,7 +131,7 @@ func (c *ModelCatalog) ComputeSessionCostUSD(in SessionCostInput) *float64 {
 	micros := computeInputMicrosUSD(
 		pricing, defaultTTL,
 		in.Input, in.Output, in.CacheRead, in.CacheWrite,
-		in.CacheWrite5m, in.CacheWrite1h, in.PromptTokensPerCall,
+		in.CacheWrite5m, in.CacheWrite1h, in.PromptTokens, in.Requests, in.PromptTokensPerCall,
 		in.Minutes,
 	)
 	usd := micros / 1e6
@@ -147,30 +150,96 @@ var unpricedFallbackPricing = ModelPricingSpec{
 	DefaultCacheWriteTTL: CacheWriteTTL5m,
 }
 
+// ComputeSessionQuotaWeightBreakdown returns the total quota weight in
+// micro-USD alongside the portions coming from unpriced models and from
+// unsplit cache writes (where CacheWrite > 0 without a 5m/1h split).
+// Neither portion is converted into guessed margin weights.
+func (c *ModelCatalog) ComputeSessionQuotaWeightBreakdown(in SessionWeightInput) (total, unpriced, unsplit float64) {
+	pricing, defaultTTL, priced := c.ResolveModelPricing(in.Model, in.Tool)
+	if !priced {
+		pricing = unpricedFallbackPricing
+		defaultTTL = effectiveCacheWriteTTL(c, unpricedFallbackPricing, in.Tool)
+	}
+	if len(in.Minutes) == 0 {
+		return sessionAggregateWeight(in, pricing, defaultTTL, priced)
+	}
+	return sessionMinutesWeight(in, pricing, defaultTTL, priced)
+}
+
+// sessionAggregateWeight weighs a session that carries only whole-session totals.
+func sessionAggregateWeight(in SessionWeightInput, pricing ModelPricingSpec, defaultTTL CacheWriteTTL, priced bool) (total, unpriced, unsplit float64) {
+	w := computeTokenCostMicrosUSD(
+		pricing, defaultTTL,
+		in.Input, in.Output, in.CacheRead, in.CacheWrite,
+		in.CacheWrite5m, in.CacheWrite1h, in.PromptTokens, in.Requests, in.PromptTokensPerCall,
+	)
+	if !priced && w > 0 {
+		w *= levelFallbackWeightMultiplier(in.Level)
+	}
+	if w <= 0 {
+		return 0, 0, 0
+	}
+	if !priced {
+		unpriced = w
+	}
+	if in.CacheWrite > 0 && in.CacheWrite5m == nil && in.CacheWrite1h == nil {
+		unsplit = w
+	}
+	return w, unpriced, unsplit
+}
+
+// sessionMinutesWeight sums the per-minute weights of a session.
+func sessionMinutesWeight(in SessionWeightInput, pricing ModelPricingSpec, defaultTTL CacheWriteTTL, priced bool) (total, unpriced, unsplit float64) {
+	for _, m := range in.Minutes {
+		cw := int64(0)
+		if m.CacheWriteReported || m.CacheWrite > 0 {
+			cw = m.CacheWrite
+		}
+		reqs := int64(0)
+		if m.RequestsReported || m.Requests > 0 {
+			reqs = m.Requests
+		}
+		w := computeTokenCostMicrosUSD(
+			pricing, defaultTTL,
+			m.Input, m.Output, m.CacheRead, cw,
+			m.CacheWrite5m, m.CacheWrite1h, m.PromptTokens, reqs, m.PromptTokensPerCall,
+		)
+		if !priced && w > 0 {
+			w *= levelFallbackWeightMultiplier(in.Level)
+		}
+		if w <= 0 {
+			continue
+		}
+		total += w
+		if cw > 0 && m.CacheWrite5m == nil && m.CacheWrite1h == nil {
+			unsplit += w
+		}
+	}
+	if !priced {
+		unpriced = total
+	}
+	return total, unpriced, unsplit
+}
+
+// ComputeMinuteQuotaWeight computes one activity minute's quota weight in
+// micro-USD using the single catalog table (or level fallback when unpriced).
+func (c *ModelCatalog) ComputeMinuteQuotaWeight(tool, model, level string, m UsageCostMinute) float64 {
+	total, _, _ := c.ComputeSessionQuotaWeightBreakdown(SessionWeightInput{
+		Tool:    tool,
+		Model:   model,
+		Level:   level,
+		Minutes: []UsageCostMinute{m},
+	})
+	return total
+}
+
 // ComputeSessionQuotaWeight computes a session's relative quota consumption
 // weight in micro-USD from the catalog's single pricing and cache-ratio table
 // when priced, or from unpricedFallbackPricing scaled by the closed cognitive
 // level multiplier when unpriced.
 func (c *ModelCatalog) ComputeSessionQuotaWeight(in SessionWeightInput) float64 {
-	if pricing, defaultTTL, ok := c.ResolveModelPricing(in.Model, in.Tool); ok {
-		return computeInputMicrosUSD(
-			pricing, defaultTTL,
-			in.Input, in.Output, in.CacheRead, in.CacheWrite,
-			in.CacheWrite5m, in.CacheWrite1h, in.PromptTokensPerCall,
-			in.Minutes,
-		)
-	}
-	defaultTTL := effectiveCacheWriteTTL(c, unpricedFallbackPricing, in.Tool)
-	micros := computeInputMicrosUSD(
-		unpricedFallbackPricing, defaultTTL,
-		in.Input, in.Output, in.CacheRead, in.CacheWrite,
-		in.CacheWrite5m, in.CacheWrite1h, in.PromptTokensPerCall,
-		in.Minutes,
-	)
-	if micros <= 0 {
-		return 0
-	}
-	return micros * levelFallbackWeightMultiplier(in.Level)
+	total, _, _ := c.ComputeSessionQuotaWeightBreakdown(in)
+	return total
 }
 
 // ResolveModelPricing resolves the pricing specification and effective default
@@ -305,14 +374,16 @@ func computeInputMicrosUSD(
 	pricing ModelPricingSpec,
 	defaultTTL CacheWriteTTL,
 	inTok, outTok, crTok, cwTok int64,
-	cw5mPtr, cw1hPtr, promptTokensPerCall *int64,
+	cw5mPtr, cw1hPtr, promptTokens *int64,
+	requests int64,
+	promptTokensPerCall *int64,
 	minutes []UsageCostMinute,
 ) float64 {
 	if len(minutes) == 0 {
 		return computeTokenCostMicrosUSD(
 			pricing, defaultTTL,
 			inTok, outTok, crTok, cwTok,
-			cw5mPtr, cw1hPtr, promptTokensPerCall,
+			cw5mPtr, cw1hPtr, promptTokens, requests, promptTokensPerCall,
 		)
 	}
 	var total float64
@@ -321,10 +392,14 @@ func computeInputMicrosUSD(
 		if m.CacheWriteReported || m.CacheWrite > 0 {
 			cw = m.CacheWrite
 		}
+		reqs := int64(0)
+		if m.RequestsReported || m.Requests > 0 {
+			reqs = m.Requests
+		}
 		total += computeTokenCostMicrosUSD(
 			pricing, defaultTTL,
 			m.Input, m.Output, m.CacheRead, cw,
-			m.CacheWrite5m, m.CacheWrite1h, m.PromptTokensPerCall,
+			m.CacheWrite5m, m.CacheWrite1h, m.PromptTokens, reqs, m.PromptTokensPerCall,
 		)
 	}
 	return total
@@ -368,11 +443,34 @@ func allocateCacheWriteByTTL(tokens int64, ttl CacheWriteTTL) (cw5m, cw1h, cwNon
 	}
 }
 
+func (p ModelPricingSpec) multiplierForPromptCounters(promptTokens *int64, requests int64, promptTokensPerCall *int64) float64 {
+	// Prefer exact cumulative prompt tokens divided by requests (exact rational
+	// comparison without integer rounding) when both are present and positive.
+	if promptTokens != nil && requests > 0 {
+		q := *promptTokens / requests
+		r := *promptTokens % requests
+		mult := 1.0
+		for _, tier := range p.PromptTiers {
+			above := int64(tier.AboveTokens)
+			if q > above || (q == above && r > 0) {
+				mult = tier.Multiplier
+			}
+		}
+		return mult
+	}
+	if promptTokensPerCall != nil && *promptTokensPerCall > 0 {
+		return p.MultiplierForPromptTokens(*promptTokensPerCall)
+	}
+	return 1.0
+}
+
 func computeTokenCostMicrosUSD(
 	pricing ModelPricingSpec,
 	defaultTTL CacheWriteTTL,
 	inTok, outTok, crTok, cwTok int64,
-	cw5mPtr, cw1hPtr, promptTokensPerCall *int64,
+	cw5mPtr, cw1hPtr, promptTokens *int64,
+	requests int64,
+	promptTokensPerCall *int64,
 ) float64 {
 	in := float64(clampNonNeg(inTok))
 	out := float64(clampNonNeg(outTok))
@@ -388,11 +486,7 @@ func computeTokenCostMicrosUSD(
 	if base <= 0 {
 		return 0
 	}
-	mult := 1.0
-	if promptTokensPerCall != nil && *promptTokensPerCall > 0 {
-		mult = pricing.MultiplierForPromptTokens(*promptTokensPerCall)
-	}
-	return base * mult
+	return base * pricing.multiplierForPromptCounters(promptTokens, requests, promptTokensPerCall)
 }
 
 func levelFallbackWeightMultiplier(level string) float64 {

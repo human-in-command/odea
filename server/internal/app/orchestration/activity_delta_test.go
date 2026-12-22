@@ -266,3 +266,71 @@ func TestComputeTokenDeltaSplitCacheAndPromptPerCall(t *testing.T) {
 		t.Fatalf("expected nil delta on CacheWrite1h decrease, got %+v", got)
 	}
 }
+
+func TestComputeTokenDeltaExactPromptTokens(t *testing.T) {
+	// Fresh session with exact cumulative PromptTokens: delta == curr.PromptTokens
+	// and PromptTokensPerCall derives from exact sum.
+	first := computeTokenDelta(nil, domain.SessionTokenBaseline{
+		Input:               10_000,
+		CacheRead:           70_000,
+		PromptTokens:        int64Ptr(80_000),
+		PromptTokensPerCall: int64Ptr(40_000),
+		Requests:            intPtr(2),
+	})
+	if first == nil || first.PromptTokens == nil || *first.PromptTokens != 80_000 ||
+		first.PromptTokensPerCall == nil || *first.PromptTokensPerCall != 40_000 {
+		t.Fatalf("unexpected first exact prompt delta: %+v", first)
+	}
+
+	// Incremental send with small delta after many prior requests: exact delta avoids
+	// (m2*r2 - m1*r1) rounding error across the 100k threshold.
+	prev := &domain.SessionTokenBaseline{
+		Input:               100_000,
+		CacheRead:           9_900_000,
+		PromptTokens:        int64Ptr(10_000_000),
+		PromptTokensPerCall: int64Ptr(100_000),
+		Requests:            intPtr(100),
+	}
+	inc := computeTokenDelta(prev, domain.SessionTokenBaseline{
+		Input:               101_000,
+		CacheRead:           10_100_000,
+		PromptTokens:        int64Ptr(10_200_001),
+		PromptTokensPerCall: int64Ptr(100_000), // rounded mean hides the +1 token above 100k/call!
+		Requests:            intPtr(102),
+	})
+	if inc == nil || inc.PromptTokens == nil || *inc.PromptTokens != 200_001 {
+		t.Fatalf("incremental exact PromptTokens = %+v, want 200001", inc)
+	}
+
+	// Mid-session connector upgrade (prev has Requests > 0 without PromptTokens):
+	// transition minute keeps delta.PromptTokens nil while falling back to mean.
+	legacyPrev := &domain.SessionTokenBaseline{
+		Input:               10_000,
+		CacheRead:           70_000,
+		PromptTokensPerCall: int64Ptr(40_000),
+		Requests:            intPtr(2),
+	}
+	transition := computeTokenDelta(legacyPrev, domain.SessionTokenBaseline{
+		Input:               20_000,
+		CacheRead:           190_000,
+		PromptTokens:        int64Ptr(210_000),
+		PromptTokensPerCall: int64Ptr(70_000),
+		Requests:            intPtr(3),
+	})
+	if transition == nil || transition.PromptTokens != nil || transition.PromptTokensPerCall == nil || *transition.PromptTokensPerCall != 130_000 {
+		t.Fatalf("mid-session transition = %+v, want nil PromptTokens and mean fallback 130000", transition)
+	}
+
+	// Decreasing PromptTokens resets baseline without crediting anything.
+	if dec := computeTokenDelta(prev, domain.SessionTokenBaseline{
+		Input: 100_000, CacheRead: 9_900_000, PromptTokens: int64Ptr(9_999_999), Requests: intPtr(100),
+	}); dec != nil {
+		t.Fatalf("expected nil delta on PromptTokens decrease, got %+v", dec)
+	}
+
+	// buildActivityMinuteRecords propagates exact PromptTokens.
+	recs := buildActivityMinuteRecords(42, time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC), nil, inc, "high")
+	if len(recs) != 1 || recs[0].PromptTokens == nil || *recs[0].PromptTokens != 200_001 {
+		t.Fatalf("buildActivityMinuteRecords PromptTokens = %+v, want 200001", recs)
+	}
+}

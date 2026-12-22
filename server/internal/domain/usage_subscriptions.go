@@ -155,10 +155,12 @@ func paidQuotaWindow(acc UsageAccountInput, id quotaSeriesID, readings []QuotaRe
 	} else {
 		forecast = ForecastQuota(readings, now)
 	}
+	mc := len(readings)
 	w := apiv3.UsagePaidQuotaWindow{
 		ToolAccountID: id.account, AccountLabel: acc.Label, Provider: acc.Provider,
 		Scope: id.scope, Window: id.window,
-		Verdict: apiv3.QuotaForecastVerdictUnknown,
+		Verdict:      apiv3.QuotaForecastVerdictUnknown,
+		MeasureCount: &mc,
 	}
 	if now.Sub(last.At) <= QuotaStaleAfter {
 		u := last.Utilization

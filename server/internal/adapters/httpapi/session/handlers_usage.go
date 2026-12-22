@@ -31,8 +31,11 @@ type usageComputedView struct {
 	// handoffs is nil when the handoffs could not be read: unknown, not "none".
 	handoffs *apiv3.UsageHandoffsSummary
 	// subscriptions is nil when its inputs could not be read, same reason.
-	subscriptions *apiv3.UsageSubscriptionsSummary
-	headline      *apiv3.UsageHeadline
+	subscriptions  *apiv3.UsageSubscriptionsSummary
+	headline       *apiv3.UsageHeadline
+	quotaEstimates []apiv3.UsagePaidQuotaEstimate
+	quotaShares    map[int64]float64
+	quotaMargins   map[int64]float64
 }
 
 func (h *Handler) requireUsageActor(r *http.Request) (domain.Actor, error) {
@@ -278,6 +281,7 @@ func (h *Handler) computeUsageView(
 	}
 	var domainInputs []domain.UsageScreenSessionInput
 
+	var subDataOut *sessionapp.UsageSubscriptionsData
 	if h.deps.Sessions == nil {
 		view.loadErr = errors.New("usage snapshot unavailable: sessions service not configured")
 	} else {
@@ -290,6 +294,7 @@ func (h *Handler) computeUsageView(
 		if err != nil {
 			view.loadErr = fmt.Errorf("load usage snapshot: %w", err)
 		} else {
+			subDataOut = subData
 			view.snap = snap
 			view.sessionSpaces, view.checkedSpaces = h.resolveInitialUsageSpaces(ctx, actor, snap.Sessions)
 			callerSpaces, callerKnown := view.sessionSpaces[actor.SessionID]
@@ -315,6 +320,9 @@ func (h *Handler) computeUsageView(
 	}
 
 	view.screen = domain.BuildUsageScreen(win, filters, domainInputs, view.snap.RepoSlots)
+	if view.loadErr == nil && actor.Kind != domain.ActorSession {
+		attachComputedQuotaEstimates(&view, subDataOut, filters)
+	}
 	// Handoffs are counted for the whole owner and cannot be bounded to spaces:
 	// an agent session never gets them, so it cannot learn what its spaces hide.
 	if view.snap.HandoffsLoaded && actor.Kind != domain.ActorSession {
@@ -469,14 +477,15 @@ func (h *Handler) handleUsage(w http.ResponseWriter, r *http.Request) {
 		sessions = append(sessions, s.Item)
 	}
 	httpx.WriteJSON(w, http.StatusOK, apiv3.UsageResponse{
-		Now:           now.Format(time.RFC3339Nano),
-		Filter:        view.screen.Filter,
-		Handoffs:      view.handoffs,
-		Headline:      view.headline,
-		Subscriptions: view.subscriptions,
-		Rhythm:        view.screen.Rhythm,
-		Compare:       view.screen.Compare,
-		Sessions:      sessions,
+		Now:            now.Format(time.RFC3339Nano),
+		Filter:         view.screen.Filter,
+		Handoffs:       view.handoffs,
+		Headline:       view.headline,
+		Subscriptions:  view.subscriptions,
+		QuotaEstimates: view.quotaEstimates,
+		Rhythm:         view.screen.Rhythm,
+		Compare:        view.screen.Compare,
+		Sessions:       sessions,
 	})
 	timer.Mark("write_json")
 }

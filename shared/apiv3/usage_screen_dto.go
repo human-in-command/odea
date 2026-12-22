@@ -123,7 +123,31 @@ type UsagePaidQuotaWindow struct {
 	RecentPace     *float64               `json:"recent_pace"`
 	UsualPace      *float64               `json:"usual_pace"`
 	Reserve        *UsagePaidQuotaReserve `json:"reserve"`
+	MeasureCount   *int                   `json:"measure_count,omitempty"`
 	CacheDurationS *int64                 `json:"cache_duration_s"`
+}
+
+// UsagePaidQuotaEstimate compares a paid subscription's session-attributed
+// estimated quota share against the provider's own gauge (quota_history) over
+// the queried range, with an empirical error margin and measure counts.
+// Null values replace optimistic zeros whenever gauge or session measures are
+// missing; unpriced and unsplit shares are exposed without guessed weights.
+type UsagePaidQuotaEstimate struct {
+	ToolAccountID     int64              `json:"tool_account_id"`
+	AccountLabel      string             `json:"account_label"`
+	Provider          string             `json:"provider"`
+	Scope             string             `json:"scope,omitempty"`
+	Window            string             `json:"window"`
+	Status            QuotaEstimateState `json:"status"`
+	GaugeDeltaPct     *float64           `json:"gauge_delta_pct"`
+	EstimatedSharePct *float64           `json:"estimated_share_pct"`
+	ErrorMarginPct    *float64           `json:"error_margin_pct"`
+	GaugeStepPct      *float64           `json:"gauge_step_pct"`
+	MeasureCount      int                `json:"measure_count"`
+	GaugeReadings     int                `json:"gauge_readings"`
+	SessionMeasures   int                `json:"session_measures"`
+	UnpricedShare     float64            `json:"unpriced_share"`
+	UnsplitShare      float64            `json:"unsplit_share"`
 }
 
 // UsageAccountActivity summarizes one free or local account, even at zero calls
@@ -288,48 +312,51 @@ type UsageSessionMinuteItem struct {
 // UsageSessionItem is one session row returned by GET /api/v3/usage and shared
 // with the Usage screen. Lineage and LineageCount are omitted until populated.
 type UsageSessionItem struct {
-	ID               int64              `json:"id"`
-	Code             *string            `json:"code"`
-	Role             *string            `json:"role"`
-	Agent            string             `json:"agent"`
-	Tool             string             `json:"tool"`
-	Machine          string             `json:"machine"`
-	Repository       string             `json:"repository"`
-	Model            *string            `json:"model"`
-	Reasoning        *string            `json:"reasoning"`
-	Level            *CognitiveLevel    `json:"level"`
-	ToolAccountID    *int64             `json:"tool_account_id"`
-	Provider         string             `json:"provider"`
-	AccountLabel     *string            `json:"account_label"`
-	BillingTier      *BillingTier       `json:"billing_tier"`
-	Launcher         *string            `json:"launcher"`
-	ThreadID         *int64             `json:"thread_id"`
-	ThreadSubject    *string            `json:"thread_subject"`
-	ContextUsed      *int               `json:"context_used"`
-	ContextMax       *int               `json:"context_max"`
-	ContextNature    *string            `json:"context_nature"`
-	Open             bool               `json:"open"`
-	StartedAt        string             `json:"started_at"`
-	EndedAt          *string            `json:"ended_at"`
-	Measures         UsageMeasureTotals `json:"measures"`
-	EstimatedCostUSD *float64           `json:"estimated_cost_usd"`
-	Lineage          []UsageLineageStep `json:"lineage,omitempty"`
-	LineageCount     *int               `json:"lineage_count,omitempty"`
+	ID                  int64              `json:"id"`
+	Code                *string            `json:"code"`
+	Role                *string            `json:"role"`
+	Agent               string             `json:"agent"`
+	Tool                string             `json:"tool"`
+	Machine             string             `json:"machine"`
+	Repository          string             `json:"repository"`
+	Model               *string            `json:"model"`
+	Reasoning           *string            `json:"reasoning"`
+	Level               *CognitiveLevel    `json:"level"`
+	ToolAccountID       *int64             `json:"tool_account_id"`
+	Provider            string             `json:"provider"`
+	AccountLabel        *string            `json:"account_label"`
+	BillingTier         *BillingTier       `json:"billing_tier"`
+	Launcher            *string            `json:"launcher"`
+	ThreadID            *int64             `json:"thread_id"`
+	ThreadSubject       *string            `json:"thread_subject"`
+	ContextUsed         *int               `json:"context_used"`
+	ContextMax          *int               `json:"context_max"`
+	ContextNature       *string            `json:"context_nature"`
+	Open                bool               `json:"open"`
+	StartedAt           string             `json:"started_at"`
+	EndedAt             *string            `json:"ended_at"`
+	Measures            UsageMeasureTotals `json:"measures"`
+	EstimatedCostUSD    *float64           `json:"estimated_cost_usd"`
+	QuotaSharePct       *float64           `json:"quota_share_pct,omitempty"`
+	QuotaErrorMarginPct *float64           `json:"quota_error_margin_pct,omitempty"`
+	Lineage             []UsageLineageStep `json:"lineage,omitempty"`
+	LineageCount        *int               `json:"lineage_count,omitempty"`
 }
 
 // UsageResponse is the unified payload of GET /api/v3/usage, shared by the
 // web screen calculations and `odea usage`. Optional block pointers are omitted
 // until their respective sections are populated.
 type UsageResponse struct {
-	Now           string                     `json:"now"`
-	Filter        UsageFilterState           `json:"filter"`
-	Headline      *UsageHeadline             `json:"headline,omitempty"`
-	Subscriptions *UsageSubscriptionsSummary `json:"subscriptions,omitempty"`
-	Handoffs      *UsageHandoffsSummary      `json:"handoffs,omitempty"`
-	ContextCost   *UsageContextCostSummary   `json:"context_cost,omitempty"`
-	Rhythm        UsageRhythm                `json:"rhythm"`
-	Compare       UsageCompare               `json:"compare"`
-	Sessions      []UsageSessionItem         `json:"sessions"`
+	Now            string                     `json:"now"`
+	Filter         UsageFilterState           `json:"filter"`
+	Headline       *UsageHeadline             `json:"headline,omitempty"`
+	Subscriptions  *UsageSubscriptionsSummary `json:"subscriptions,omitempty"`
+	QuotaEstimates []UsagePaidQuotaEstimate   `json:"quota_estimates,omitempty"`
+	Handoffs       *UsageHandoffsSummary      `json:"handoffs,omitempty"`
+	ContextCost    *UsageContextCostSummary   `json:"context_cost,omitempty"`
+	Rhythm         UsageRhythm                `json:"rhythm"`
+	Compare        UsageCompare               `json:"compare"`
+	Sessions       []UsageSessionItem         `json:"sessions"`
 }
 
 // UsageSessionMinutesResponse is the wire payload for per-session minute-level detail,

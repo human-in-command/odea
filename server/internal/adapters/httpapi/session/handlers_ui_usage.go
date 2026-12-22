@@ -94,20 +94,7 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		quotaShares, byProv := computeUsageQuotaShares(activeRaw, view.snap, view.levelChoices, view.levelOverrides)
 		quotaDeltas = byProv
 		accumulateUsageSessions(activeRaw, view.snap, view.sessionSpaces, view.levelChoices, view.levelOverrides, quotaShares, &acc, filters.Since, filters.Until, &toolCacheInputs)
-		measuresByID := make(map[int64]apiv3.UsageMeasureTotals, len(view.screen.Sessions))
-		costByID := make(map[int64]*float64, len(view.screen.Sessions))
-		for _, s := range view.screen.Sessions {
-			measuresByID[s.Item.ID] = s.Item.Measures
-			costByID[s.Item.ID] = s.Item.EstimatedCostUSD
-		}
-		for i := range acc.sessionsOut {
-			if m, ok := measuresByID[acc.sessionsOut[i].ID]; ok {
-				acc.sessionsOut[i].Measures = &m
-			}
-			if c, ok := costByID[acc.sessionsOut[i].ID]; ok {
-				acc.sessionsOut[i].EstimatedCostUSD = c
-			}
-		}
+		mergeScreenItemsIntoUsageSessions(acc.sessionsOut, view.screen.Sessions)
 	}
 
 	filterOut := view.screen.Filter
@@ -149,6 +136,7 @@ func (h *Handler) handleUIUsageParity(w http.ResponseWriter, r *http.Request) {
 		Headline:        view.headline,
 		Handoffs:        view.handoffs,
 		Subscriptions:   view.subscriptions,
+		QuotaEstimates:  view.quotaEstimates,
 		Rhythm:          &rhythmOut,
 		Compare:         &compareOut,
 	})
@@ -522,4 +510,28 @@ func resolveUsageSessionLaunch(
 		levelVal = httpx.ResolvedSessionLevelPtr(r.Adapter, r.Model, rawReasoning, levelChoices, levelOverrides)
 	}
 	return launcherVal, threadIDVal, threadSubjVal, levelVal
+}
+
+// mergeScreenItemsIntoUsageSessions copies measures, cost, quota share and
+// margin from the screen items onto the matching accumulated session rows.
+func mergeScreenItemsIntoUsageSessions(out []uiUsageSessionItem, screen []domain.UsageScreenSession) {
+	byID := make(map[int64]apiv3.UsageSessionItem, len(screen))
+	for _, s := range screen {
+		byID[s.Item.ID] = s.Item
+	}
+	for i := range out {
+		it, ok := byID[out[i].ID]
+		if !ok {
+			continue
+		}
+		m := it.Measures
+		out[i].Measures = &m
+		out[i].EstimatedCostUSD = it.EstimatedCostUSD
+		if it.QuotaSharePct != nil {
+			out[i].QuotaSharePct = it.QuotaSharePct
+		}
+		if it.QuotaErrorMarginPct != nil {
+			out[i].QuotaErrorMarginPct = it.QuotaErrorMarginPct
+		}
+	}
 }

@@ -47,8 +47,8 @@ func ParseMeasureState(raw string) (MeasureState, error) {
 // ActivityTokens is the wire payload of a session's cumulative token counters
 // pushed by a connector on PUT /api/v3/connector/activity.
 //
-// CacheWrite, CacheWrite5m, CacheWrite1h, PromptTokensPerCall, and Requests
-// are optional pointers:
+// CacheWrite, CacheWrite5m, CacheWrite1h, PromptTokens, PromptTokensPerCall,
+// and Requests are optional pointers:
 //   - non-nil (including 0): the tool/provider reports the counter (0 means none observed).
 //   - nil (omitted in JSON): the tool/provider does not report the counter ("unknown").
 //
@@ -61,6 +61,7 @@ type ActivityTokens struct {
 	CacheWrite          *int64 `json:"cache_write,omitempty"`
 	CacheWrite5m        *int64 `json:"cache_write_5m,omitempty"`
 	CacheWrite1h        *int64 `json:"cache_write_1h,omitempty"`
+	PromptTokens        *int64 `json:"prompt_tokens,omitempty"`
 	PromptTokensPerCall *int64 `json:"prompt_tokens_per_call,omitempty"`
 	Requests            *int   `json:"requests,omitempty"`
 }

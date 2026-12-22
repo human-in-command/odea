@@ -75,4 +75,12 @@ func TestUsageScreenClosedLists(t *testing.T) {
 			t.Fatalf("QuotaForecastVerdict(%q).Valid = false", v)
 		}
 	}
+	for _, s := range AllQuotaEstimateStates() {
+		if !s.Valid() {
+			t.Fatalf("QuotaEstimateState(%q).Valid = false", s)
+		}
+	}
+	if QuotaEstimateState("optimistic").Valid() {
+		t.Fatal("unexpected valid QuotaEstimateState(optimistic)")
+	}
 }

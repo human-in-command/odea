@@ -83,6 +83,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 	tCW := make([]*int64, n)
 	tCW5m := make([]*int64, n)
 	tCW1h := make([]*int64, n)
+	tPromptTok := make([]*int64, n)
 	tPrompt := make([]*int64, n)
 	tReq := make([]*int64, n)
 	tAt := make([]*time.Time, n)
@@ -104,7 +105,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 		ids[i] = rec.SessionID
 		ctxUsed[i], ctxMax[i] = intPtrToInt64(rec.ContextUsed), intPtrToInt64(rec.ContextMax)
 		tIn[i], tOut[i], tCR[i], tCW[i] = rec.TokensInput, rec.TokensOutput, rec.TokensCacheRead, rec.TokensCacheWrite
-		tCW5m[i], tCW1h[i], tPrompt[i] = rec.TokensCacheWrite5m, rec.TokensCacheWrite1h, rec.TokensPromptPerCall
+		tCW5m[i], tCW1h[i], tPromptTok[i], tPrompt[i] = rec.TokensCacheWrite5m, rec.TokensCacheWrite1h, rec.TokensPrompt, rec.TokensPromptPerCall
 		tReq[i] = intPtrToInt64(rec.TokensRequestCount)
 		tAt[i] = rec.TokensAt
 		nature[i], mState[i], mReason[i] = textPtr(rec.Nature), textPtr(rec.MetricState), textPtr(rec.MetricReason)
@@ -128,16 +129,16 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 		INSERT INTO session_metrics (
 			session_id, context_used, context_max,
 			tokens_input, tokens_output, tokens_cache_read, tokens_cache_write,
-			tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt_per_call,
+			tokens_cache_write_5m, tokens_cache_write_1h, tokens_prompt, tokens_prompt_per_call,
 			tokens_request_count, tokens_at,
 			nature, metric_state, metric_reason, measured_at, measured_for
 		)
 		SELECT * FROM unnest(
 			$1::bigint[], $2::bigint[], $3::bigint[],
 			$4::bigint[], $5::bigint[], $6::bigint[], $7::bigint[],
-			$8::bigint[], $9::bigint[], $10::bigint[],
-			$11::bigint[], $12::timestamptz[],
-			$13::text[], $14::text[], $15::text[], $16::timestamptz[], $17::timestamptz[]
+			$8::bigint[], $9::bigint[], $10::bigint[], $11::bigint[],
+			$12::bigint[], $13::timestamptz[],
+			$14::text[], $15::text[], $16::text[], $17::timestamptz[], $18::timestamptz[]
 		)
 		ON CONFLICT (session_id) DO UPDATE
 		SET context_used = COALESCE(EXCLUDED.context_used, session_metrics.context_used),
@@ -148,6 +149,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 		    tokens_cache_write = COALESCE(EXCLUDED.tokens_cache_write, session_metrics.tokens_cache_write),
 		    tokens_cache_write_5m = COALESCE(EXCLUDED.tokens_cache_write_5m, session_metrics.tokens_cache_write_5m),
 		    tokens_cache_write_1h = COALESCE(EXCLUDED.tokens_cache_write_1h, session_metrics.tokens_cache_write_1h),
+		    tokens_prompt = COALESCE(EXCLUDED.tokens_prompt, session_metrics.tokens_prompt),
 		    tokens_prompt_per_call = COALESCE(EXCLUDED.tokens_prompt_per_call, session_metrics.tokens_prompt_per_call),
 		    tokens_request_count = COALESCE(EXCLUDED.tokens_request_count, session_metrics.tokens_request_count),
 		    tokens_at = COALESCE(EXCLUDED.tokens_at, session_metrics.tokens_at),
@@ -156,7 +158,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 		    metric_reason = EXCLUDED.metric_reason,
 		    measured_at = COALESCE(EXCLUDED.measured_at, session_metrics.measured_at),
 		    measured_for = COALESCE(EXCLUDED.measured_for, session_metrics.measured_for)
-	`, ids, ctxUsed, ctxMax, tIn, tOut, tCR, tCW, tCW5m, tCW1h, tPrompt, tReq, tAt, nature, mState, mReason, measuredAt, measuredFor); err != nil {
+	`, ids, ctxUsed, ctxMax, tIn, tOut, tCR, tCW, tCW5m, tCW1h, tPromptTok, tPrompt, tReq, tAt, nature, mState, mReason, measuredAt, measuredFor); err != nil {
 		return fmt.Errorf("batch upsert session metrics (%d sessions): %w", n, err)
 	}
 	if len(metaIDs) == 0 {
@@ -202,6 +204,7 @@ func (r *OrchestrationRepo) UpsertActivityMinutesBatch(ctx context.Context, recs
 	cw := make([]*int64, n)
 	cw5m := make([]*int64, n)
 	cw1h := make([]*int64, n)
+	promptTok := make([]*int64, n)
 	promptPerCall := make([]*int64, n)
 	req := make([]*int32, n)
 	reasonings := make([]*string, n)
@@ -211,7 +214,7 @@ func (r *OrchestrationRepo) UpsertActivityMinutesBatch(ctx context.Context, recs
 		work[i] = int32(rec.WorkingSeconds)
 		in[i], out[i], cr[i] = rec.InputTokens, rec.OutputTokens, rec.CacheReadTokens
 		cw[i] = rec.CacheWriteTokens
-		cw5m[i], cw1h[i], promptPerCall[i] = rec.CacheWrite5mTokens, rec.CacheWrite1hTokens, rec.PromptTokensPerCall
+		cw5m[i], cw1h[i], promptTok[i], promptPerCall[i] = rec.CacheWrite5mTokens, rec.CacheWrite1hTokens, rec.PromptTokens, rec.PromptTokensPerCall
 		if rec.Requests != nil {
 			v := int32(*rec.Requests)
 			req[i] = &v
@@ -222,14 +225,14 @@ func (r *OrchestrationRepo) UpsertActivityMinutesBatch(ctx context.Context, recs
 		INSERT INTO activity_minutes (
 			session_id, minute, working_seconds,
 			input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
-			cache_write_5m_tokens, cache_write_1h_tokens, prompt_tokens_per_call,
+			cache_write_5m_tokens, cache_write_1h_tokens, prompt_tokens, prompt_tokens_per_call,
 			requests, reasoning
 		)
 		SELECT * FROM unnest(
 			$1::bigint[], $2::timestamptz[], $3::int[],
 			$4::bigint[], $5::bigint[], $6::bigint[], $7::bigint[],
-			$8::bigint[], $9::bigint[], $10::bigint[],
-			$11::int[], $12::text[]
+			$8::bigint[], $9::bigint[], $10::bigint[], $11::bigint[],
+			$12::int[], $13::text[]
 		)
 		ON CONFLICT (session_id, minute) DO UPDATE
 		SET working_seconds = activity_minutes.working_seconds + EXCLUDED.working_seconds,
@@ -248,6 +251,16 @@ func (r *OrchestrationRepo) UpsertActivityMinutesBatch(ctx context.Context, recs
 		        WHEN activity_minutes.cache_write_1h_tokens IS NULL AND EXCLUDED.cache_write_1h_tokens IS NULL THEN NULL
 		        ELSE COALESCE(activity_minutes.cache_write_1h_tokens, 0) + COALESCE(EXCLUDED.cache_write_1h_tokens, 0)
 		    END,
+		    prompt_tokens = CASE
+		        WHEN activity_minutes.prompt_tokens IS NULL AND EXCLUDED.prompt_tokens IS NULL THEN NULL
+		        WHEN activity_minutes.prompt_tokens IS NOT NULL AND EXCLUDED.prompt_tokens IS NOT NULL
+		            THEN activity_minutes.prompt_tokens + EXCLUDED.prompt_tokens
+		        WHEN activity_minutes.prompt_tokens IS NULL AND COALESCE(activity_minutes.requests, 0) = 0
+		            THEN EXCLUDED.prompt_tokens
+		        WHEN EXCLUDED.prompt_tokens IS NULL AND COALESCE(EXCLUDED.requests, 0) = 0
+		            THEN activity_minutes.prompt_tokens
+		        ELSE NULL
+		    END,
 		    prompt_tokens_per_call = CASE
 		        WHEN activity_minutes.prompt_tokens_per_call IS NULL AND EXCLUDED.prompt_tokens_per_call IS NULL THEN NULL
 		        WHEN activity_minutes.prompt_tokens_per_call IS NULL THEN EXCLUDED.prompt_tokens_per_call
@@ -264,7 +277,7 @@ func (r *OrchestrationRepo) UpsertActivityMinutesBatch(ctx context.Context, recs
 		        ELSE COALESCE(activity_minutes.requests, 0) + COALESCE(EXCLUDED.requests, 0)
 		    END,
 		    reasoning = COALESCE(activity_minutes.reasoning, EXCLUDED.reasoning)
-	`, ids, minutes, work, in, out, cr, cw, cw5m, cw1h, promptPerCall, req, reasonings); err != nil {
+	`, ids, minutes, work, in, out, cr, cw, cw5m, cw1h, promptTok, promptPerCall, req, reasonings); err != nil {
 		return fmt.Errorf("batch upsert activity minutes (%d rows): %w", n, err)
 	}
 	return nil
