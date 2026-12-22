@@ -49,3 +49,22 @@ func TestRefusedGlobalMCPKeepsTheMessageForLater(t *testing.T) {
 		t.Fatal("a refused message is neither marked handed nor put in the box")
 	}
 }
+
+func TestHeldMailboxSaysWhyOnce(t *testing.T) {
+	c := trialCodex(t, nil)
+	writeCodexConfig(t, c, "[mcp_servers.rogue]\ncommand='x'\n")
+	var said []contract.TurnResult
+	c.OnTurn(func(r contract.TurnResult) { said = append(said, r) })
+	c.WireAllowedGlobalMCPs([]string{})
+	l := &codexDelivery{tool: c, key: trialThread}
+	if !l.heldByAudit() || !l.heldByAudit() {
+		t.Fatal("the box must be held")
+	}
+	if len(said) != 1 || !strings.Contains(said[0].Cause, "rogue") || said[0].GaveUp {
+		t.Fatalf("want the reason said once, got %+v", said)
+	}
+	c.WireAllowedGlobalMCPs([]string{"rogue"})
+	if l.heldByAudit() || len(said) != 2 || said[1].Cause != "" {
+		t.Fatalf("the lifted hold clears the failure, got %+v", said)
+	}
+}

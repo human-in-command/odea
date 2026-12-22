@@ -43,6 +43,7 @@ type codexDelivery struct {
 	lane       string
 	stop       chan struct{}
 	stoppedOne bool
+	held       string // the audit refusal already said, "": none
 }
 
 // DeliverCondition: contract.Delivers.
@@ -140,14 +141,11 @@ func (l *codexDelivery) watchOver() {
 		case <-t.C:
 		}
 		d := l.tool.daemonIfStarted()
-		if d == nil || !pending(l.mailbox) {
-			continue
+		if d == nil || !pending(l.mailbox) || l.heldByAudit() {
+			continue // held: the letters stay in the box
 		}
 		if ready, complete, _ := d.State(); !ready || !complete {
 			continue
-		}
-		if l.tool.checkGlobalMCP() != nil {
-			continue // the letters stay in the box
 		}
 		model, effort := l.tool.spawnModelEffort(l.key)
 		for _, x := range collectLetters(l.mailbox) {
@@ -158,6 +156,28 @@ func (l *codexDelivery) watchOver() {
 			}
 		}
 	}
+}
+
+// heldByAudit reports whether the global MCP audit refuses to pour the box.
+// The reason is said once, as long as it stays the same.
+func (l *codexDelivery) heldByAudit() bool {
+	var reason string
+	if err := l.tool.checkGlobalMCP(); err != nil {
+		reason = err.Error()
+	}
+	l.mu.Lock()
+	said := l.held
+	l.held = reason
+	l.mu.Unlock()
+	switch {
+	case reason == said:
+	case reason == "":
+		l.tool.TurnSucceeded(l.key)
+	default:
+		l.tool.say("conversation " + l.key + ": " + reason)
+		l.tool.TurnFailed(l.key, false, reason)
+	}
+	return reason != ""
 }
 
 // depositLetterForced: puts a collected letter back into waiting (its id is
