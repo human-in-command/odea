@@ -87,6 +87,10 @@ func (*Agent) Name() string      { return Tool }
 func (*Agent) ShortName() string { return Tool }
 func (*Agent) Label() string     { return Label }
 
+// SupportsParallelAccounts: contract.ParallelAccounts — dsh runs several
+// accounts at once on one installation.
+func (*Agent) SupportsParallelAccounts() bool { return true }
+
 // TestedRange declares the inclusive SemVer range of dsh versions tested with
 // this adapter (0.3.0-rc.3 was exercised live end to end).
 func (*Agent) TestedRange() toolcompat.VersionRange {

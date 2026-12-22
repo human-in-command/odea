@@ -186,6 +186,7 @@ type rawInstallation struct {
 	TestedMaxVersion string                     `json:"tested_max_version"`
 	CompatStatus     string                     `json:"compat_status"`
 	MCP              *apiv3.InstallationMCP     `json:"mcp"`
+	ParallelAccounts *bool                      `json:"parallel_accounts"`
 }
 
 func installationAccountInputs(accounts []rawInstallationAccount) []orchestrationapp.InstallationAccountInput {
@@ -268,6 +269,9 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		)
 		if err == nil {
 			caps, err = withInstallationMCP(caps, it.MCP)
+		}
+		if err == nil {
+			caps, err = withParallelAccounts(caps, it.ParallelAccounts)
 		}
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(

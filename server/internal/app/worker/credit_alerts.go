@@ -307,7 +307,7 @@ func pickFailoverTarget(
 		if modelProv == exclProv {
 			continue
 		}
-		if strings.EqualFold(m.Tool, currentTool) && (!domain.SupportsParallelAccounts(m.Tool) || modelProv == "") {
+		if strings.EqualFold(m.Tool, currentTool) && (!installationRunsParallel(instByTool[m.Tool]) || modelProv == "") {
 			continue
 		}
 		if _, failing := failingProviders[modelProv]; failing {
@@ -561,4 +561,11 @@ func (s *Service) buildCreditSwitchParams(ctx context.Context, c creditBlockedSe
 		paramsMap["thread_id"] = *c.sess.LaunchOriginThreadID
 	}
 	return paramsMap, note
+}
+
+// installationRunsParallel reports whether the installation's connector declared
+// that its tool runs several accounts at once. No installation, or one whose
+// connector does not say, is one account at a time.
+func installationRunsParallel(inst *domain.Installation) bool {
+	return inst != nil && domain.InstallationParallelAccounts(inst.Capabilities)
 }

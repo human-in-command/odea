@@ -258,19 +258,13 @@ func billingTierRank(tier BillingTier) int {
 	}
 }
 
-// parallelAccountTools declares which CLI tools support multiple accounts in
-// parallel on a single machine installation. Single-config tools return false
-// in this phase (documented limitation).
-var parallelAccountTools = map[string]bool{
-	"opencode": true,
-	"pi":       true,
-	"dsh":      true,
-}
-
-// SupportsParallelAccounts reports whether tool supports attaching several
-// distinct accounts in parallel on the same machine installation.
-func SupportsParallelAccounts(tool string) bool {
-	return parallelAccountTools[strings.ToLower(NormalizeToolAlias(tool))]
+// InstallationParallelAccounts reports whether the connector of an installation
+// declared that its tool runs several accounts at once on the machine. An
+// installation whose connector does not send the fact yet counts as false: one
+// account at a time, the cautious answer.
+func InstallationParallelAccounts(capabilities []byte) bool {
+	parallel := ReadCapabilities(capabilities).ParallelAccounts
+	return parallel != nil && *parallel
 }
 
 // IsNativeProvider reports whether provider is the tool's own provider, the
@@ -334,11 +328,11 @@ func CountActiveSessionsByAccount(sessions []ArbitrationSession) map[int64]int {
 }
 
 // CheckParallelAccountAssignment refuses assigning a second distinct account to
-// a tool whose SupportsParallelAccounts capability is false, returning a 409
-// Conflict naming the account already attached.
-func CheckParallelAccountAssignment(tool string, existing []ToolAccount, candidate ToolAccount) *Refusal {
+// a tool that does not run several accounts at once (parallel false), returning
+// a 409 Conflict naming the account already attached.
+func CheckParallelAccountAssignment(tool string, parallel bool, existing []ToolAccount, candidate ToolAccount) *Refusal {
 	normTool := NormalizeToolAlias(tool)
-	if normTool == "" || SupportsParallelAccounts(normTool) {
+	if normTool == "" || parallel {
 		return nil
 	}
 	for _, acc := range existing {

@@ -46,24 +46,26 @@ func TestMultiProviderGridFilenameAndMerge(t *testing.T) {
 	}
 }
 
-func TestSupportsParallelAccountsAnd409Refusal(t *testing.T) {
-	if !SupportsParallelAccounts("opencode") {
-		t.Fatal("opencode must support parallel accounts")
+func TestInstallationParallelAccountsReadsTheDeclaration(t *testing.T) {
+	if !InstallationParallelAccounts([]byte(`{"parallel_accounts":true}`)) {
+		t.Fatal("a declared true must allow parallel accounts")
 	}
-	if !SupportsParallelAccounts("open-code") {
-		t.Fatal("opencode alias must support parallel accounts")
-	}
-	for _, tool := range []string{"claude-code", "codex", "gemini", "zcode", "cursor-agent", "vibe", "grok"} {
-		if SupportsParallelAccounts(tool) {
-			t.Errorf("%s must not support parallel accounts in this phase", tool)
+	for _, raw := range []string{`{"parallel_accounts":false}`, `{}`, `{"parallel_accounts":null}`} {
+		if InstallationParallelAccounts([]byte(raw)) {
+			t.Errorf("%s must count as one account at a time", raw)
 		}
 	}
+	if InstallationParallelAccounts(nil) {
+		t.Fatal("an installation without capabilities must count as one account at a time")
+	}
+}
 
+func TestCheckParallelAccountAssignmentAnd409Refusal(t *testing.T) {
 	existing := []ToolAccount{{ID: 1, Provider: "anthropic", Label: "Claude Pro", Key: "anthropic:1"}}
 	second := ToolAccount{ID: 2, Provider: "anthropic", Label: "Claude Team", Key: "anthropic:2"}
 
 	// Non-parallel tool refuses a second distinct account with 409 naming the existing account.
-	ref := CheckParallelAccountAssignment("claude-code", existing, second)
+	ref := CheckParallelAccountAssignment("claude-code", false, existing, second)
 	if ref == nil {
 		t.Fatal("expected 409 refusal for second account on claude-code")
 	}
@@ -75,12 +77,12 @@ func TestSupportsParallelAccountsAnd409Refusal(t *testing.T) {
 	}
 
 	// Re-attaching the same account is allowed.
-	if ref := CheckParallelAccountAssignment("claude-code", existing, existing[0]); ref != nil {
+	if ref := CheckParallelAccountAssignment("claude-code", false, existing, existing[0]); ref != nil {
 		t.Fatalf("same account refused: %+v", ref)
 	}
 
-	// Parallel-capable tool allows a second distinct account.
-	if ref := CheckParallelAccountAssignment("opencode", existing, second); ref != nil {
+	// A tool declared parallel allows a second distinct account.
+	if ref := CheckParallelAccountAssignment("opencode", true, existing, second); ref != nil {
 		t.Fatalf("opencode refused second account: %+v", ref)
 	}
 }

@@ -167,6 +167,22 @@ func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[strin
 // `mcp` in its capabilities. A declaration outside the closed lists is
 // dropped, as is one with no mode: the stored value is always readable by
 // GET /api/v3/machines. Server names are sorted and deduplicated.
+// withParallelAccounts keeps the connector's declaration of parallel accounts
+// as sent; nil (a connector that does not send it yet) adds nothing.
+func withParallelAccounts(caps map[string]json.RawMessage, parallel *bool) (map[string]json.RawMessage, error) {
+	if parallel == nil {
+		return caps, nil
+	}
+	out := maps.Clone(caps)
+	if out == nil {
+		out = make(map[string]json.RawMessage, 1)
+	}
+	if err := marshalCapField(out, "parallel_accounts", *parallel); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func withInstallationMCP(caps map[string]json.RawMessage, mcp *apiv3.InstallationMCP) (map[string]json.RawMessage, error) {
 	clean := mcp.Normalized()
 	if clean == nil {

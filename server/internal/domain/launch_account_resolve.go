@@ -324,7 +324,7 @@ func resolveNamedModelLegacy(
 		}
 		return LaunchAccountResult{}
 	}
-	if !SupportsParallelAccounts(inst.Tool) && inst.ToolAccountID != nil {
+	if !InstallationParallelAccounts(inst.Capabilities) && inst.ToolAccountID != nil {
 		if acc, ok := accByID[*inst.ToolAccountID]; ok {
 			return selectFrom([]accountCandidate{{acc: acc, resolvedModel: modelID}})
 		}
@@ -386,7 +386,7 @@ func resolveDefaultModelAccount(
 	if byProv := filterAccountsByProvider(allAccounts, prefProv, ""); len(byProv) > 0 {
 		return selectFrom(byProv)
 	}
-	if !SupportsParallelAccounts(inst.Tool) && inst.ToolAccountID != nil {
+	if !InstallationParallelAccounts(inst.Capabilities) && inst.ToolAccountID != nil {
 		if acc, ok := accByID[*inst.ToolAccountID]; ok {
 			return selectFrom([]accountCandidate{{acc: acc}})
 		}

@@ -315,6 +315,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 		OrderedCapabilities: OrderedCapabilities{Present: p, Missing: a},
 	}
 	entry.MCP = mcp
+	entry.ParallelAccounts = parallelAccountsDeclared(c.tool(name))
 	applyTestedRange(&entry, compatibilityView(c.tool(name), i))
 	if mk != nil && mk.Len() > 0 {
 		entry.MissingKinds = mk
@@ -323,6 +324,14 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 		entry.Subscription = subscriptions[name]
 	}
 	return entry
+}
+
+// parallelAccountsDeclared is the fact a tool declares about running several
+// accounts at once. It is always sent, false for a tool that does not declare
+// it, so the server never has to guess from a tool name.
+func parallelAccountsDeclared(t contract.Tool) *bool {
+	v := contract.ToolSupportsParallelAccounts(t)
+	return &v
 }
 
 // DeclarationBody follows `corps_declaration`.
