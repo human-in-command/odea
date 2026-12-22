@@ -24,6 +24,7 @@ export { forgetSessions, orphelinesStrip, readScreenSessions, readSessions, stri
   terminateSessions, terminateStrip } from './session-actions-core.js';
 export { batchHandoffStrip, effortStrip, handoffNoteStrip, handoffStrip, openThreadWith,
   renameStrip, threadAAddStrip } from './session-actions-strips.js';
+export { welcomeStrip } from './session-welcome.js';
 
 // -- the "..." menu -----------------------------------------------------------------------
 //

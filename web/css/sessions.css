@@ -376,6 +376,12 @@
 .ss-handoff-batch:disabled { opacity: .6; cursor: not-allowed; }
 
 .ss-handoff-note-threads { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); font-size: 12px; }
+
+/* the welcome sheet a session received, read from the Sessions view: raw text, never rendered. */
+.ss-welcome-facts { margin: 4px 0 0; font-size: 12px; }
+.ss-welcome-body { max-height: 50dvh; overflow: auto; margin: 8px 0; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text);
+  font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .gs-counter { align-self: flex-end; font-family: var(--mono); font-size: 11px; color: var(--faint); }
 
 /* Sessions screen header: two clear bars.
