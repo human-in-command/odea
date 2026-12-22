@@ -10,16 +10,16 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestAgentTypeOneNameMigration000081 verifies that 000081 renames the former
+// TestAgentTypeOneNameMigration000080 verifies that 000080 renames the former
 // agent types, leaves a user-less "humain" row without a user, changes nothing
 // on a second run and refuses the former names afterwards.
-func TestAgentTypeOneNameMigration000081(t *testing.T) {
+func TestAgentTypeOneNameMigration000080(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000081_")); err != nil {
-		t.Fatalf("migrate pre-000081: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000080_")); err != nil {
+		t.Fatalf("migrate pre-000080: %v", err)
 	}
 
 	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
@@ -55,11 +55,11 @@ func TestAgentTypeOneNameMigration000081(t *testing.T) {
 	}
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000081: %v", err)
+		t.Fatalf("migrate 000080: %v", err)
 	}
-	body, err := fs.ReadFile(migrations.FS, "000081_agent_type_one_name.sql")
+	body, err := fs.ReadFile(migrations.FS, "000080_agent_type_one_name.sql")
 	if err != nil {
-		t.Fatalf("read 000081: %v", err)
+		t.Fatalf("read 000080: %v", err)
 	}
 	// xmin changes when a row is rewritten: a second run must rewrite none.
 	versions := func() string {
@@ -71,7 +71,7 @@ func TestAgentTypeOneNameMigration000081(t *testing.T) {
 	}
 	before := versions()
 	if _, err := pool.Exec(ctx, string(body)); err != nil {
-		t.Fatalf("re-run 000081: %v", err)
+		t.Fatalf("re-run 000080: %v", err)
 	}
 	if after := versions(); after != before {
 		t.Fatalf("second run rewrote rows: %s then %s", before, after)
