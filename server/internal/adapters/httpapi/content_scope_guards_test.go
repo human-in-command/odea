@@ -114,6 +114,10 @@ func (r *remarkMaskStubContentRepo) ListActiveParticipantSessionIDs(_ context.Co
 	return nil, nil
 }
 
+func (r *remarkMaskStubContentRepo) ListOpenParticipantSessionIDs(_ context.Context, _ int64) ([]int64, error) {
+	return nil, nil
+}
+
 func (r *remarkMaskStubContentRepo) GetThreadDeckPolicy(_ context.Context, threadID int64, _ time.Time) (domain.ThreadDeckPolicy, error) {
 	return domain.ThreadDeckPolicy{ID: threadID}, nil
 }

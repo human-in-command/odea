@@ -15,17 +15,26 @@ import (
 type recipientsStubAgents struct {
 	contentports.ThreadAgentRepository
 	active []int64
+	open   []int64
 }
 
 func (r recipientsStubAgents) ListActiveParticipantSessionIDs(_ context.Context, _ int64) ([]int64, error) {
 	return r.active, nil
 }
 
-// The thread has active participant sessions 11 and 12. Session 20 is closed,
-// session 30 belongs to another thread and 999 does not exist: the store lists
-// only 11 and 12 for the thread.
+func (r recipientsStubAgents) ListOpenParticipantSessionIDs(_ context.Context, _ int64) ([]int64, error) {
+	return r.open, nil
+}
+
+// The thread's default recipients are the connector-delivered sessions 11
+// and 12. Its open participant sessions are 11, 12 and 13 (13 has no connector
+// delivery yet). Session 20 is closed, session 30 belongs to another thread
+// and 999 does not exist: the store lists none of them for the thread.
 func newRecipientsService() *Service {
-	return &Service{stores: Stores{ThreadAgents: recipientsStubAgents{active: []int64{11, 12}}}}
+	return &Service{stores: Stores{ThreadAgents: recipientsStubAgents{
+		active: []int64{11, 12},
+		open:   []int64{11, 12, 13},
+	}}}
 }
 
 func requireUnknownSessionRefusal(t *testing.T, requested int64) {
@@ -45,12 +54,22 @@ func requireUnknownSessionRefusal(t *testing.T, requested int64) {
 	}
 }
 
-func TestSecretRecipientsKeepsActiveParticipant(t *testing.T) {
-	got, err := newRecipientsService().secretRecipients(context.Background(), 1, []int64{12, 11, 12})
+func TestSecretRecipientsKeepsOpenParticipant(t *testing.T) {
+	got, err := newRecipientsService().secretRecipients(context.Background(), 1, []int64{13, 11, 13})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if want := []int64{12, 11}; !reflect.DeepEqual(got, want) {
+	if want := []int64{13, 11}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestSecretRecipientsEmptyListKeepsDefaultSessions(t *testing.T) {
+	got, err := newRecipientsService().secretRecipients(context.Background(), 1, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := []int64{11, 12}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }
