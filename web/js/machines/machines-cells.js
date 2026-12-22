@@ -12,7 +12,7 @@ import { ago, api, clear, errorBox, h, navigate, sessionState, toolName, when } 
 import { enrollCard, machineAdmin } from '../admin/admin.js';
 import { toggleReconnect } from './machine-connect.js';
 import { canReconnect } from './machine-connect-pure.js';
-import { connectableTools, OUTILS, providerName } from '../core/outils.js';
+import { connectableTools, TOOLS, providerName } from '../core/tools.js';
 import { doOpenMenu } from '../sessions/session-actions.js';
 import { machineLentSummaryLine } from '../core/layouts.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -36,7 +36,7 @@ const safeId = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '_');
 const onMachine = (what, c) => tp('machines.on_machine', { quoi: what, machine: c.name });
 const changeable = (c) => !!(c.host && c.mine && c.host.connector);
 const working = (s) => sessionState(s) === 'occupee';
-const nativeProviderOf = (t) => (OUTILS[t] || {}).fournisseur || null;
+const nativeProviderOf = (t) => (TOOLS[t] || {}).provider || null;
 
 /** Status container for a row. */
 export const message = () => h('div', { class: 'inv-msg mb-msg', role: 'status' });
@@ -53,7 +53,7 @@ function projectCost(c, name) {
   return stopped === n ? tn('machines.unuse_stops', n) : tn('machines.unuse_some', stopped, { total: n });
 }
 
-function toggle(on, what, key, msg, call, { title = null, partial = false } = {}) {
+function toggle(on, what, key, msg, call, { title = null, partial = false } = /** @type {{ title?: string | null, partial?: boolean }} */ ({})) {
   const b = h('button', { class: `mb-switch${on ? ' on' : ''}${partial ? ' partial' : ''}`, type: 'button', role: 'switch',
     'aria-checked': String(on), 'aria-label': what, title, disabled: !call, dataset: { key } });
   if (call) b.addEventListener('click', () => call(b, msg));

@@ -181,7 +181,7 @@ export function effortLevel(e) {
 /**
  * @param {string|CatalogModel|null|undefined} model
  * @param {string|{level?: string, niveau?: string, source?: string}|null} [effort]
- * @param {number|string|null} [level]
+ * @param {Parameters<typeof sessionLevelInfo>[0]} [level]
  * @returns {ModelPill|null}
  */
 export function modelPill(model, effort, level = null) {

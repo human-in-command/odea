@@ -1,11 +1,11 @@
 // @ts-check
 /*
- * Odea v2 — network-identity-pure.js: the identity of a session in the scene: its tool, its paying account, its machine. It reads the tool sheet (outils.js, data only): layer 0.
+ * Odea v2 — network-identity-pure.js: the identity of a session in the scene: its tool, its paying account, its machine. It reads the tool sheet (tools.js, data only): layer 0.
  *
  * Pure logic: neither DOM nor network.
  */
 
-import { ICONES as ICONS, OUTILS as TOOLS } from '../core/outils.js';
+import { ICONS, TOOLS } from '../core/tools.js';
 
 // -- the identity of a session in the scene ---------------------------------------
 //
@@ -16,11 +16,11 @@ import { ICONES as ICONS, OUTILS as TOOLS } from '../core/outils.js';
 /**
  * The tool of a session, as the icon draws it: `claude` (Claude Code), `cursor` (Cursor),
  * `zcode` (ZCode), `codex` (Codex), `gemini` (Gemini), `opencode` (OpenCode), `vibe`
- * (Mistral Vibe), `grok` (Grok Build), or `autre`: the `icone` of the tool sheet.
+ * (Mistral Vibe), `grok` (Grok Build), or `autre`: the `icon` of the tool sheet.
  */
 export function toolOf(agentKind) {
   const f = Object.hasOwn(TOOLS, agentKind) ? TOOLS[agentKind] : null;
-  return (f && f.icone) || 'autre';
+  return (f && f.icon) || 'autre';
 }
 
 /**
@@ -32,7 +32,7 @@ export function toolOf(agentKind) {
 export function accountOf(agentKind, model) {
   if (/^glm/i.test(String(model || ''))) return 'glm';
   const f = Object.hasOwn(TOOLS, agentKind) ? TOOLS[agentKind] : null;
-  return (f && f.compte) || ICONS[toolOf(agentKind)].compte;
+  return (f && f.account) || ICONS[toolOf(agentKind)].account;
 }
 
 /** The machine of a session: the part after the last `@` of its handle. */
