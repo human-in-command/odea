@@ -210,3 +210,48 @@ func TestNewRefusalErrorNameAndFields(t *testing.T) {
 		})
 	}
 }
+
+func TestGetConditional(t *testing.T) {
+	var seenETag string
+	var status int
+	var respETag, body string
+
+	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		seenETag = r.Header.Get("If-None-Match")
+		h := http.Header{}
+		if respETag != "" {
+			h.Set("ETag", respETag)
+		}
+		return &http.Response{
+			StatusCode: status,
+			Body:       io.NopCloser(strings.NewReader(body)),
+			Header:     h,
+		}, nil
+	})
+
+	c := New("http://odea.invalid:7820", "tok")
+	c.Http = &http.Client{Transport: rt}
+
+	status, respETag, body = http.StatusOK, `"v1"`, `{"version":"v1"}`
+	res, err := c.GetConditional("/api/v3/connector/catalog", "")
+	if err != nil || res.NotModified || res.ETag != `"v1"` || string(res.Raw) != body || seenETag != "" {
+		t.Fatalf("200 GET: res=%+v err=%v seenETag=%q", res, err, seenETag)
+	}
+
+	status, respETag, body = http.StatusNotModified, `"v1"`, ""
+	res, err = c.GetConditional("/api/v3/connector/catalog", `"v1"`)
+	if err != nil || !res.NotModified || res.ETag != `"v1"` || seenETag != `"v1"` {
+		t.Fatalf("304 GET: res=%+v err=%v seenETag=%q", res, err, seenETag)
+	}
+
+	status, respETag, body = http.StatusNotFound, "", `{"error":"not_found"}`
+	_, err = c.GetConditional("/api/v3/connector/catalog", `"v1"`)
+	var ref *Refusal
+	if !errors.As(err, &ref) || ref.Code != http.StatusNotFound {
+		t.Fatalf("404 GET: err=%v, want *Refusal 404", err)
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

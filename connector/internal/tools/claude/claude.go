@@ -133,6 +133,7 @@ type Claude struct {
 	modelsTriedAt           time.Time
 	readAPIModels           func() ([]contract.CatalogModel, error)
 	disableStoredLoginQuota bool
+	catalog                 contract.CatalogReader
 
 	// Status-line rate_limits snapshot (statusline.go).
 	rlmu         sync.Mutex

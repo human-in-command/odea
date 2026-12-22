@@ -235,6 +235,51 @@ func (c *Client) Do(method, path string, body any, session string) (any, error) 
 	return v, err
 }
 
+// ConditionalResponse holds the outcome of a conditional HTTP GET using
+// If-None-Match (200 OK or 304 Not Modified).
+type ConditionalResponse struct {
+	NotModified bool
+	ETag        string
+	Raw         []byte
+}
+
+// GetConditional performs a GET request to path using the machine's token,
+// sending If-None-Match when etag is non-empty. Returns NotModified=true on
+// HTTP 304, the response ETag and body bytes on 2xx, or *Refusal / *Unreachable.
+func (c *Client) GetConditional(path, etag string) (ConditionalResponse, error) {
+	headers := map[string]string{"X-Odea-Token": c.Token}
+	if etag != "" {
+		headers["If-None-Match"] = etag
+	}
+	if c.Alias != "" {
+		headers["X-Odea-Alias"] = c.Alias
+	}
+	agent := c.Agent
+	if agent == "" {
+		agent = DefaultAgent
+	}
+	headers["User-Agent"] = agent
+	timeout := c.Timeout
+	if timeout == 0 {
+		timeout = 15 * time.Second
+	}
+	status, raw, respHeaders, err := RequestHeaders("GET", strings.TrimRight(c.URL, "/")+path, nil, headers, timeout, c.Http)
+	if err != nil {
+		if errors.Is(err, ErrUnreadableAddress) {
+			return ConditionalResponse{}, &Unreachable{Reason: "unreadable Odea URL"}
+		}
+		return ConditionalResponse{}, unreachable(err)
+	}
+	respETag := strings.TrimSpace(respHeaders.Get("ETag"))
+	if status == http.StatusNotModified {
+		return ConditionalResponse{NotModified: true, ETag: respETag}, nil
+	}
+	if status >= 400 {
+		return ConditionalResponse{}, DecodeRefusal(status, raw)
+	}
+	return ConditionalResponse{ETag: respETag, Raw: raw}, nil
+}
+
 // DoRaw: like Do, also returning the raw response bytes before decoding.
 func (c *Client) DoRaw(method, path string, body any, session string) ([]byte, any, error) {
 	var data io.Reader

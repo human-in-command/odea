@@ -326,7 +326,7 @@ func (sv *Service) localMetricOf(ident *local.Identification) (bool, apiv3.Sessi
 	if cx.Used <= 0 {
 		return true, nil
 	}
-	return true, contextMetric(tool, cx, sl)
+	return true, contextMetricWithCatalog(tool, cx, sl, math.MaxInt, sv.Catalog)
 }
 
 // sessionLine: the line of the session in the list served to this machine, re-read
@@ -377,10 +377,14 @@ func localSessionOf(tool contract.Tool, ident *local.Identification, line *local
 
 // contextMetric: the context reading served for a session whose context fill is known.
 func contextMetric(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession) apiv3.SessionMetricsView {
-	return contextMetricWithLimit(tool, cx, sl, math.MaxInt)
+	return contextMetricWithCatalog(tool, cx, sl, math.MaxInt, nil)
 }
 
 func contextMetricWithLimit(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession, maxInt int64) apiv3.SessionMetricsView {
+	return contextMetricWithCatalog(tool, cx, sl, maxInt, nil)
+}
+
+func contextMetricWithCatalog(tool contract.Tool, cx *contract.Context, sl *contract.LocalSession, maxInt int64, cat contract.CatalogReader) apiv3.SessionMetricsView {
 	out := apiv3.SessionMetricsMeasured{
 		Nature: cx.Nature,
 	}
@@ -396,7 +400,7 @@ func contextMetricWithLimit(tool contract.Tool, cx *contract.Context, sl *contra
 			out.Model = &m
 		}
 	}
-	window := contextWindowOf(tool, model, cx.Max)
+	window := contextWindowOf(tool, model, cx.Max, cat)
 	if window > 0 && window <= math.MaxInt && window <= maxInt {
 		maxW := int(window)
 		out.ContextMax = &maxW
@@ -411,17 +415,20 @@ func contextMetricWithLimit(tool contract.Tool, cx *contract.Context, sl *contra
 	return out
 }
 
-func contextWindowOf(tool contract.Tool, model string, window int64) int64 {
+func contextWindowOf(tool contract.Tool, model string, window int64, cat contract.CatalogReader) int64 {
 	if window > 0 || model == "" {
 		return window
 	}
-	cm, ok := tool.(contract.ModelCatalog)
-	if !ok {
-		return window
+	if cm, ok := tool.(contract.ModelCatalog); ok {
+		for _, mc := range cm.CatalogModels() {
+			if mc.ID == model && mc.Window > 0 {
+				return int64(mc.Window)
+			}
+		}
 	}
-	for _, mc := range cm.CatalogModels() {
-		if mc.ID == model && mc.Window > 0 {
-			return int64(mc.Window)
+	if cat != nil {
+		if w := cat.ContextWindow(model); w > 0 {
+			return int64(w)
 		}
 	}
 	return window

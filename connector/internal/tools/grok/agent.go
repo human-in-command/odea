@@ -56,6 +56,7 @@ type Agent struct {
 	modelsModTime time.Time
 	modelsStamp   catalogStamp
 	modelsTriedAt time.Time
+	catalog       contract.CatalogReader
 
 	// Replaceable by tests.
 	genUUID    func() string

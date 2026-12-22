@@ -163,6 +163,7 @@ type Agent struct {
 	binaryModels  string
 	modelsModTime time.Time
 	modelsTriedAt time.Time
+	catalog       contract.CatalogReader
 
 	// Journal: the service log, injected (nil: silent).
 	Journal func(string)

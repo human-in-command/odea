@@ -160,6 +160,7 @@ func newOperationsService(c *connector.Connector, g *grammar.Grammar, ch state.P
 		},
 		FrenchUse:         frenchUseFile(),
 		BlockVersionsFile: filepath.Join(ch.State, "doc_versions.json"),
+		Catalog:           c.Catalog,
 		Machine:           c.Machine, Tools: c.Tools, Grammar: g, Journal: log, ToolState: c.ToolState,
 		BinaryVersion: version.Version, // read by the takeover
 		// `odea file` / `odea attachment` (300 s: 100 MB at most).

@@ -2,9 +2,13 @@ package gemini
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"odea/connector/internal/catalog"
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 // Output of `agy models` from agy 1.5.14, measured on a Linux server.
@@ -18,8 +22,44 @@ const modelsOutput = "Fetching available models...\n" +
 	"gpt-oss-120b-medium\tGPT-OSS 120B (Medium)\n" +
 	"modele-futur-inconnu\tModèle Futur\n"
 
+func geminiTestCatalog() *catalog.Snapshot {
+	return catalog.NewSnapshot(apiv3.ModelCatalogResponse{
+		Version: "gem-v1",
+		Tools: map[string]apiv3.CatalogTool{
+			"gemini": {
+				FallbackModels: []string{"gemini-4-neon-medium"},
+				DefaultModel:   "gemini-4-neon-medium",
+			},
+		},
+		Models: map[string]apiv3.CatalogModel{
+			"gemini-4-neon": {
+				DisplayName:   "Gemini 4 Neon (Medium)",
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: 1_048_576, Reliability: apiv3.CatalogReliabilityObserved},
+			},
+			"gemini-4-argon": {
+				RetiredInTools: []string{"gemini"},
+				ContextWindow:  &apiv3.CatalogContextWindow{Tokens: 1_048_576, Reliability: apiv3.CatalogReliabilityObserved},
+			},
+			"gemini-pro-orchestrator": {
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: 1_048_576, Reliability: apiv3.CatalogReliabilityObserved},
+			},
+			"gemini-pro-orchestrator-argon": {
+				RetiredInTools: []string{"gemini"},
+				ContextWindow:  &apiv3.CatalogContextWindow{Tokens: 1_048_576, Reliability: apiv3.CatalogReliabilityObserved},
+			},
+			"claude-opus-5-5": {
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: 1_000_000, Reliability: apiv3.CatalogReliabilityOfficial},
+			},
+			"gpt-oss-120b": {
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: 131_072, Reliability: apiv3.CatalogReliabilityObserved},
+			},
+		},
+	})
+}
+
 func TestModels(t *testing.T) {
-	l := outputModels(modelsOutput)
+	cat := geminiTestCatalog()
+	l := outputModelsWithCatalog(modelsOutput, cat)
 	if len(l) != 6 || l[1].ID != DefaultModel || !l[1].Default || l[0].Default || l[2].Label != "Orchestrator (Carbon)" {
 		t.Fatalf("catalogue (argon doit être écarté, neon-medium en défaut) : %+v", l)
 	}
@@ -39,6 +79,47 @@ func TestModels(t *testing.T) {
 	}
 	if ModelEffort("gemini-4-argon-high") != "high" || ModelEffort("gemini-pro-orchestrator") != "" {
 		t.Fatal("effort")
+	}
+
+	// Pre-fetch without catalog keeps only minimal DefaultModel fallback and filters nothing.
+	preFetch := outputModels(modelsOutput)
+	if len(preFetch) != 8 {
+		t.Fatalf("expected 8 models without catalog retired list, got %d", len(preFetch))
+	}
+}
+
+func TestAgentCatalogModelsFiltersRetiredAndFallsBack(t *testing.T) {
+	home := t.TempDir()
+	bin := filepath.Join(home, "agy")
+	if err := os.WriteFile(bin, []byte("agy"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := &Agent{
+		home:       home,
+		candidates: func() []string { return []string{bin} },
+		readModels: func(string) (string, error) { return modelsOutput, nil },
+		Journal:    func(string) {},
+	}
+	a.WireCatalog(geminiTestCatalog())
+	got := a.CatalogModels()
+	if len(got) != 6 || got[0].Window != 1_048_576 {
+		t.Fatalf("wired CatalogModels = %+v", got)
+	}
+	for _, m := range got {
+		if m.ID == "gemini-4-argon-high" || m.ID == "gemini-pro-orchestrator-argon" {
+			t.Fatalf("retired model leaked into CatalogModels: %+v", m)
+		}
+	}
+
+	// Without CLI binary, falls back to wired catalog fallback_models.
+	aFallback := &Agent{
+		home:       home,
+		candidates: func() []string { return nil },
+	}
+	aFallback.WireCatalog(geminiTestCatalog())
+	fb := aFallback.CatalogModels()
+	if len(fb) != 1 || fb[0].ID != DefaultModel || !fb[0].Default || fb[0].Window != 1_048_576 {
+		t.Fatalf("wired fallback = %+v", fb)
 	}
 }
 

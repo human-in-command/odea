@@ -84,6 +84,7 @@ type Agent struct {
 	version    versionCache
 	deliveries deliveries.Deliveries
 	onPlan     func(provider, window string, resumed time.Time, detail string)
+	catalog    contract.CatalogReader
 
 	Journal func(string)
 }

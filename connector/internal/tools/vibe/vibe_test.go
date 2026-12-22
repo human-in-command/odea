@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/catalog"
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 const streamOK = `{"role":"system","content":"You are Vibe","message_id":"msg-sys-1"}
@@ -491,36 +493,15 @@ func TestLaunchResumeContextAndRateLimitLifecycle(t *testing.T) {
 }
 
 func TestDefaultModelsWindowsFollowTheKnownTable(t *testing.T) {
-	want := map[string]int{
-		"mistral-large-4-0":  1_048_576,
-		"mistral-5-0-flash":  1_048_576,
-		"mistral-5-0-nano":   1_048_576,
-		"mistral-medium-3.5": 262_144,
-	}
 	got := DefaultModels()
-	if len(got) != len(want) {
-		t.Fatalf("DefaultModels() = %+v, want %d models", got, len(want))
-	}
-	defaults := 0
-	for _, m := range got {
-		if m.Window != want[m.ID] {
-			t.Errorf("%s window = %d, want %d", m.ID, m.Window, want[m.ID])
-		}
-		if m.Default {
-			defaults++
-		}
-	}
-	if defaults != 1 || !got[0].Default {
-		t.Fatalf("exactly the first model must be the default: %+v", got)
+	if len(got) != 1 || got[0].ID != defaultModelID || !got[0].Default || got[0].Window != mistralWindow1M {
+		t.Fatalf("DefaultModels() = %+v, want minimal pre-fetch fallback", got)
 	}
 }
 
 func TestFallbackWindowForModel(t *testing.T) {
 	for id, want := range map[string]int{
 		"mistral-large-4-0":       mistralWindow1M,
-		" Mistral-5-0-Flash ":     mistralWindow1M,
-		"mistral-5-flash":         mistralWindow1M,
-		"mistral-5-0-nano":        mistralWindow1M,
 		"mistral-medium-3.5":      mistralWindow256K,
 		"devstral-2":              mistralWindow256K,
 		"mistral-vibe-cli-latest": mistralWindow256K,
@@ -550,7 +531,7 @@ func TestBuiltinModelsKnown(t *testing.T) {
 // Without a model named in config.toml, the built-in list is offered only when
 // the installed Vibe version knows it (#1151).
 func TestCatalogModelsBuiltinListFollowsTheVibeVersion(t *testing.T) {
-	for version, want := range map[string]int{"2.22.0": 0, "": 0, "3.1.5": 4} {
+	for version, want := range map[string]int{"2.22.0": 0, "": 0, "3.1.5": 1} {
 		a := &Agent{
 			conf:       &config.ToolConfig{},
 			home:       t.TempDir(),
@@ -572,6 +553,71 @@ func TestCatalogModelsBuiltinListFollowsTheVibeVersion(t *testing.T) {
 		if want == 0 && a.defaultModel() != "" {
 			t.Errorf("version %q: no model must be named, got %q", version, a.defaultModel())
 		}
+	}
+}
+
+func TestCatalogWiredModelsAndWindows(t *testing.T) {
+	home := t.TempDir()
+	bin := filepath.Join(home, "vibe")
+	if err := os.WriteFile(bin, []byte("vibe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := &Agent{
+		conf:       &config.ToolConfig{},
+		home:       home,
+		getenv:     func(string) string { return "" },
+		candidates: func() []string { return []string{bin} },
+	}
+	a.vmu.Lock()
+	a.version.read(bin, func() string { return "3.1.5" }, func() cliCaps { return cliCaps{} })
+	a.vmu.Unlock()
+
+	snap := catalog.NewSnapshot(apiv3.ModelCatalogResponse{
+		Version: "vibe-v1",
+		Tools: map[string]apiv3.CatalogTool{
+			"vibe": {
+				FallbackModels: []string{"mistral-large-4-0", "mistral-5-0-flash", "mistral-5-0-nano", "mistral-medium-3.5"},
+				DefaultModel:   "mistral-large-4-0",
+			},
+		},
+		Families: []apiv3.CatalogModelFamily{
+			{
+				ID:            "mistral-5",
+				Prefix:        "mistral-5-",
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: mistralWindow1M, Reliability: apiv3.CatalogReliabilityOfficial},
+			},
+		},
+		Models: map[string]apiv3.CatalogModel{
+			"mistral-large-4-0": {
+				DisplayName:   "Mistral Large 4",
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: mistralWindow1M, Reliability: apiv3.CatalogReliabilityOfficial},
+			},
+			"mistral-5-0-flash": {
+				DisplayName:   "Mistral 5 Flash",
+				Aliases:       []string{"mistral-5-flash"},
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: mistralWindow1M, Reliability: apiv3.CatalogReliabilityOfficial},
+			},
+			"mistral-5-0-nano": {
+				DisplayName:   "Mistral 5 Nano",
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: mistralWindow1M, Reliability: apiv3.CatalogReliabilityOfficial},
+			},
+			"mistral-medium-3.5": {
+				DisplayName:   "Mistral Medium 3.5",
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: mistralWindow256K, Reliability: apiv3.CatalogReliabilityOfficial},
+			},
+		},
+	})
+	a.WireCatalog(snap)
+
+	got := a.CatalogModels()
+	if len(got) != 4 || !got[0].Default || got[0].ID != "mistral-large-4-0" || got[1].Window != mistralWindow1M || got[3].Window != mistralWindow256K {
+		t.Fatalf("wired CatalogModels = %+v", got)
+	}
+	if w := a.windowOf("mistral-5-flash"); w != mistralWindow1M {
+		t.Fatalf("alias windowOf = %d, want %d", w, mistralWindow1M)
+	}
+	if w := a.windowOf("mistral-5-experimental"); w != mistralWindow1M {
+		t.Fatalf("family windowOf = %d, want %d", w, mistralWindow1M)
 	}
 }
 

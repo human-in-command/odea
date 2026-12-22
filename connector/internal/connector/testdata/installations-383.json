@@ -64,55 +64,7 @@
    "permission": "bypassPermissions",
    "modeles": [
     {
-     "id": "claude-fable-5-1",
-     "fenetre": 1000000
-    },
-    {
-     "id": "claude-opus-5-5",
-     "fenetre": 1000000
-    },
-    {
-     "id": "claude-sonnet-5-5",
-     "fenetre": 1000000
-    },
-    {
-     "id": "claude-fable-5",
-     "fenetre": 1000000
-    },
-    {
-     "id": "claude-opus-5",
-     "fenetre": 1000000
-    },
-    {
-     "id": "claude-sonnet-5",
-     "fenetre": 1000000
-    },
-    {
-     "id": "claude-opus-4-8",
-     "fenetre": 1000000
-    },
-    {
-     "id": "claude-opus-4-7",
-     "fenetre": 1000000
-    },
-    {
-     "id": "claude-opus-4-6",
-     "fenetre": 1000000
-    },
-    {
      "id": "claude-sonnet-4-6",
-     "fenetre": 1000000
-    },
-    {
-     "id": "claude-opus-4-5-20251101",
-     "fenetre": 200000
-    },
-    {
-     "id": "claude-haiku-4-5-20251001",
-     "fenetre": 200000
-    },
-    {
-     "id": "claude-sonnet-4-5-20250929",
      "fenetre": 1000000
     }
    ],

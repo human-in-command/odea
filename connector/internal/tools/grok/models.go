@@ -29,26 +29,26 @@ import (
 
 const (
 	// DefaultModel: Grok Build's recommended coding default.
-	DefaultModel = "grok-build"
+	DefaultModel       = "grok-build"
+	defaultModelWindow = 500_000
 
 	modelsFreshness = 6 * time.Hour
 	modelsRetry     = 5 * time.Minute
 )
 
+var _ contract.CatalogConsumer = (*Agent)(nil)
+
+// WireCatalog implements contract.CatalogConsumer.
+func (a *Agent) WireCatalog(r contract.CatalogReader) {
+	a.mmu.Lock()
+	a.catalog = r
+	a.mmu.Unlock()
+}
+
 // modelRe: a valid Grok Build model identifier (matches Odea's model regex).
 var reAnsi = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)?`)
 
 var modelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$`)
-
-// modelWindows: known context windows (in tokens) for xAI Grok Build models.
-// Explicit windows reported by the CLI or `config.toml` take precedence.
-var modelWindows = map[string]int{
-	"grok-build":       500_000,
-	"grok-4.7":         500_000,
-	"grok-4.6":         256_000,
-	"grok-4.5":         256_000,
-	"grok-code-fast-1": 256_000,
-}
 
 // ModelAllowed (pure): nil if `model` is a well-formed Grok Build model ID.
 func ModelAllowed(model string) error {
@@ -58,26 +58,38 @@ func ModelAllowed(model string) error {
 	return nil
 }
 
-// ModelWindow (pure): known context window for a Grok model ID, 0 if unknown.
+// ModelWindow (pure): minimal pre-fetch fallback window for DefaultModel, 0 otherwise.
 func ModelWindow(id string) int {
 	key := strings.ToLower(strings.TrimSpace(id))
-	if w, ok := modelWindows[key]; ok {
-		return w
-	}
-	for pref, w := range modelWindows {
-		if strings.HasPrefix(key, pref+"-") {
-			return w
-		}
+	if key == DefaultModel || strings.HasPrefix(key, DefaultModel+"-") {
+		return defaultModelWindow
 	}
 	return 0
 }
 
-// fallbackModels: catalog offered before the CLI answers (e.g. prior to login).
+func resolveModelWindow(id string, cat contract.CatalogReader) int {
+	if cat != nil {
+		if w := cat.ContextWindow(id); w > 0 {
+			return w
+		}
+	}
+	return ModelWindow(id)
+}
+
+// fallbackModels: minimal safe catalog offered before the CLI and server catalog answer.
 func fallbackModels() []contract.CatalogModel {
 	return []contract.CatalogModel{
-		{ID: DefaultModel, Label: "Grok Build", Default: true, Window: ModelWindow(DefaultModel)},
-		{ID: "grok-4.7", Label: "Grok 4.7", Window: ModelWindow("grok-4.7")},
+		{ID: DefaultModel, Label: "Grok Build", Default: true, Window: defaultModelWindow},
 	}
+}
+
+func fallbackModelsWithCatalog(cat contract.CatalogReader) []contract.CatalogModel {
+	if cat != nil {
+		if l := cat.FallbackModels(Tool); len(l) > 0 {
+			return l
+		}
+	}
+	return fallbackModels()
 }
 
 // ParseCLIModels (pure): parses `grok models` output in either JSON format
@@ -485,14 +497,17 @@ func (a *Agent) homeStamp() catalogStamp {
 }
 
 // CatalogModels: contract.ModelCatalog. Machine configuration first, then CLI
-// models merged with `config.toml` (cached), falling back to built-in defaults.
+// models merged with `config.toml` (cached), falling back to catalog / safe default.
 func (a *Agent) CatalogModels() []contract.CatalogModel {
+	a.mmu.Lock()
+	cat := a.catalog
+	a.mmu.Unlock()
 	if l := contract.ConfModels(a.Conf); l != nil {
 		var kept []contract.CatalogModel
 		for _, m := range l {
 			if ModelAllowed(m.ID) == nil {
 				if m.Window <= 0 {
-					m.Window = ModelWindow(m.ID)
+					m.Window = resolveModelWindow(m.ID, cat)
 				}
 				kept = append(kept, m)
 			}
@@ -507,6 +522,7 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	stamp := a.homeStamp()
 	a.mmu.Lock()
 	defer a.mmu.Unlock()
+	cat = a.catalog
 	changed := bin != a.binaryModels || !modTime.Equal(a.modelsModTime) || !stamp.same(a.modelsStamp)
 	freshEnough := len(a.modelsRead) > 0 && !changed && time.Since(a.modelsTriedAt) < modelsFreshness
 	if bin != "" && !freshEnough && (changed || time.Since(a.modelsTriedAt) >= modelsRetry) && a.readModels != nil {
@@ -525,12 +541,23 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 		a.modelsStamp = a.homeStamp()
 	}
 	if len(a.modelsRead) > 0 {
-		return append([]contract.CatalogModel(nil), a.modelsRead...)
+		out := append([]contract.CatalogModel(nil), a.modelsRead...)
+		for i := range out {
+			if out[i].Window <= 0 {
+				out[i].Window = resolveModelWindow(out[i].ID, cat)
+			}
+		}
+		return out
 	}
 	if cfg := a.configModels(); len(cfg) > 0 {
+		for i := range cfg {
+			if cfg[i].Window <= 0 {
+				cfg[i].Window = resolveModelWindow(cfg[i].ID, cat)
+			}
+		}
 		return cfg
 	}
-	return fallbackModels()
+	return fallbackModelsWithCatalog(cat)
 }
 
 // defaultModel: the model of a spawn that asks for none.
@@ -547,13 +574,14 @@ func (a *Agent) defaultModel() string {
 	return DefaultModel
 }
 
-// windowOf: the context window for a model from the catalog or known table.
+// windowOf: the context window for a model from the catalog or minimal safe fallback.
 func (a *Agent) windowOf(model string) int {
 	if model == "" {
 		return 0
 	}
 	a.mmu.Lock()
 	l := append([]contract.CatalogModel(nil), a.modelsRead...)
+	cat := a.catalog
 	a.mmu.Unlock()
 	if c := contract.ConfModels(a.Conf); c != nil {
 		l = c
@@ -563,5 +591,5 @@ func (a *Agent) windowOf(model string) int {
 			return m.Window
 		}
 	}
-	return ModelWindow(model)
+	return resolveModelWindow(model, cat)
 }

@@ -40,6 +40,20 @@ type MultiAccountCatalog interface {
 	CatalogModelsFor(provider string) []CatalogModel
 }
 
+// CatalogReader provides read-only model catalog resolution backed by the
+// server catalog snapshot (GET /api/v3/connector/catalog).
+type CatalogReader interface {
+	ContextWindow(model string) int
+	IsRetired(tool, model string) bool
+	FallbackModels(tool string) []CatalogModel
+}
+
+// CatalogConsumer is an optional adapter interface wired by the connector with
+// its shared CatalogReader.
+type CatalogConsumer interface {
+	WireCatalog(CatalogReader)
+}
+
 // ParallelAccounts: optional, without capability: declares whether the tool
 // adapter can run sessions against multiple distinct accounts in parallel on
 // the same machine installation without cross-account interference.

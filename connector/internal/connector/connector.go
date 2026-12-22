@@ -33,12 +33,14 @@ import (
 	"time"
 
 	"odea/connector/internal/api"
+	"odea/connector/internal/catalog"
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/providers"
 	"odea/connector/internal/stale"
+	"odea/connector/internal/state"
 	"odea/connector/internal/tools"
 	"odea/shared/apiv3"
 )
@@ -126,6 +128,7 @@ type Connector struct {
 	Machine      contract.Machine
 	Tools        []contract.Tool
 	Providers    []contract.Provider
+	Catalog      *catalog.Store
 	QuotasS      float64
 	Metrics      *float64
 	Fingerprint  string
@@ -199,8 +202,9 @@ type Connector struct {
 	// refused: the 401 series that wakes the update loop (auth_refused.go).
 	refused authRefusals
 	// immediate wake of SessionsLoop at declaration, delivery or action.
-	wakeSessionsCh chan struct{}
-	rereadSessions atomic.Bool
+	wakeSessionsCh    chan struct{}
+	rereadSessions    atomic.Bool
+	catalogLegacyOnce atomic.Bool
 }
 
 // WakeSessions: wakes SessionsLoop without waiting for the next
@@ -245,7 +249,13 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 		installations:  map[string]*contract.Installation{}, repos: map[string]repos{}}
 	c.rawRules = machine.DiscoveryConf(conf)
 	c.rules = EffectiveRules(c.rawRules, c.choices)
+	var catalogPath string
+	if ch, err := state.Here(); err == nil {
+		catalogPath = ch.Catalog
+	}
+	c.Catalog = catalog.NewStore(catalogPath, journal)
 	c.Tools = tools.All(m, conf, journal)
+	wireCatalogToTools(c.Tools, c.Catalog)
 	allowedGlobalMCPs := mcpconf.ReadAllowedGlobals(conf.GlobalMCPs())
 	useClaudeStoredLogin := ClaudeStoredLoginQuota(conf)
 	c.states = map[string]string{}

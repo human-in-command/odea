@@ -65,6 +65,12 @@ func (c *Connector) Loop() {
 				}
 				loadedConf = time.Now()
 			}
+			if c.MaybeRefreshCatalog() {
+				c.mu.Lock()
+				c.discoveredAt = time.Time{}
+				c.mu.Unlock()
+				lastOne = time.Time{}
+			}
 			period := machine.DiscoveryS
 			if r := c.Rules(); r != nil && r.EveryS != 0 {
 				period = r.EveryS

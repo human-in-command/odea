@@ -13,9 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/catalog"
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/shared/apiv3"
 )
 
 func claudeBench(t *testing.T, conf *config.ToolConfig) *Claude {
@@ -25,9 +27,8 @@ func claudeBench(t *testing.T, conf *config.ToolConfig) *Claude {
 	return New(machine.LocalePath(), conf, nil)
 }
 
-// Without an account (API read failing): the declared static fallback — full
-// identifiers, each with its measured window (1 M everywhere except the two dated
-// 4-5 models at 200 k), no default marked.
+// Without an account (API read failing) and before catalog fetch: minimal
+// safe static fallback.
 func TestCatalogStaticFallback(t *testing.T) {
 	c := claudeBench(t, nil)
 	c.readAPIModels = func() ([]contract.CatalogModel, error) {
@@ -38,23 +39,60 @@ func TestCatalogStaticFallback(t *testing.T) {
 		t.Fatalf("le repli statique (%d modèles) : %d rendus", len(staticModels), len(l))
 	}
 	for i, m := range l {
-		if m.ID != staticModels[i].ID || m.Label != "" || m.Default {
-			t.Fatalf("entrée %d nue attendue : %+v", i, m)
+		if m.ID != staticModels[i].ID || m.Label != "" || m.Default || m.Window != staticModels[i].Window {
+			t.Fatalf("entrée %d inattendue : %+v", i, m)
 		}
-		if m.Window != staticModels[i].Window {
-			t.Fatalf("entrée %d : fenêtre du repli (%d) : %d",
-				i, staticModels[i].Window, m.Window)
-		}
-		switch m.ID {
-		case "claude-opus-4-5-20251101", "claude-haiku-4-5-20251001":
-			if m.Window != 200000 {
-				t.Fatalf("%s : 200000 attendus (mesuré 07/10) : %d", m.ID, m.Window)
-			}
-		default:
-			if m.Window != 1000000 {
-				t.Fatalf("%s : 1000000 attendus (mesuré 07/10) : %d", m.ID, m.Window)
-			}
-		}
+	}
+}
+
+func TestCatalogWiredFallbackAndWindowEnrichment(t *testing.T) {
+	snap := catalog.NewSnapshot(apiv3.ModelCatalogResponse{
+		Version: "v1",
+		WindowSuffixes: map[string]apiv3.CatalogContextWindow{
+			"[1m]": {Tokens: 1_000_000, Reliability: apiv3.CatalogReliabilityOfficial},
+		},
+		Tools: map[string]apiv3.CatalogTool{
+			"claude-code": {
+				FallbackModels: []string{"claude-opus-5-5", "claude-opus-4-5-20251101"},
+			},
+		},
+		Models: map[string]apiv3.CatalogModel{
+			"claude-opus-5-5": {
+				DisplayName:   "Opus 5.5",
+				Aliases:       []string{"claude-opus-5.5"},
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: 1_000_000, Reliability: apiv3.CatalogReliabilityOfficial},
+			},
+			"claude-opus-4-5-20251101": {
+				DisplayName:   "Opus 4.5",
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: 200_000, Reliability: apiv3.CatalogReliabilityOfficial},
+			},
+		},
+	})
+
+	// Fallback path uses server catalog fallback_models when API fails.
+	c := claudeBench(t, nil)
+	c.WireCatalog(snap)
+	c.readAPIModels = func() ([]contract.CatalogModel, error) {
+		return nil, errors.New("api offline")
+	}
+	fb := c.CatalogModels()
+	if len(fb) != 2 || fb[0].ID != "claude-opus-5-5" || fb[0].Window != 1_000_000 ||
+		fb[1].ID != "claude-opus-4-5-20251101" || fb[1].Window != 200_000 {
+		t.Fatalf("wired fallback = %+v", fb)
+	}
+
+	// API models missing max_input_tokens are enriched via aliases and [1m] suffixes.
+	c2 := claudeBench(t, nil)
+	c2.WireCatalog(snap)
+	c2.readAPIModels = func() ([]contract.CatalogModel, error) {
+		return []contract.CatalogModel{
+			{ID: "claude-opus-5.5", Window: 0},
+			{ID: "claude-opus-4-5-20251101[1m]", Window: 0},
+		}, nil
+	}
+	got := c2.CatalogModels()
+	if len(got) != 2 || got[0].Window != 1_000_000 || got[1].Window != 1_000_000 {
+		t.Fatalf("enriched windows = %+v", got)
 	}
 }
 
