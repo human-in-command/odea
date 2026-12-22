@@ -154,8 +154,8 @@ func TestAutomaticAnswerSending(t *testing.T) {
 	for _, actionType := range []string{"odea/host.session.spawn", "odea/session.terminate"} {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO actions (type, requester_kind, requester_session_id, requester_handle, depth, state, parameters, requested_at)
-			VALUES ($1, 'agent', $2, 'author@demo', 1, 'done', '{}'::jsonb, $3)
-		`, actionType, sessionID, rec.SentAt); err != nil {
+			VALUES ($1, 'agent', $2, 'author@demo', 1, 'done', jsonb_build_object('machine_id', $3::bigint), $4)
+		`, actionType, sessionID, machineID, rec.SentAt); err != nil {
 			t.Fatalf("seed action %s: %v", actionType, err)
 		}
 	}
