@@ -32,7 +32,7 @@ func (r *SessionRepo) ListUISessions(ctx context.Context, ownerUserID int64) ([]
 			&sr.Model, &sr.Reasoning, &sr.ToolAccountID, &sr.AccountProvider, &sr.AccountLabel, &sr.BillingTier, &sr.DelivBlocked,
 			&sr.Deliverer, &sr.HeartbeatAt, &sr.Caps,
 			&sr.CtxUsed, &sr.CtxMax, &sr.MNature, &sr.MState, &sr.MReason, &sr.MMeasuredAt, &sr.MMeasuredFor,
-			&sr.TokensInput, &sr.TokensOutput, &sr.TokensCacheRead, &sr.TokensCacheWrite, &sr.TokensRequests,
+			&sr.TokensInput, &sr.TokensOutput, &sr.TokensCacheRead, &sr.TokensCacheWrite, &sr.TokensCacheWrite5m, &sr.TokensCacheWrite1h, &sr.TokensRequests,
 			&sr.HandoffID, &sr.HandoffState, &sr.HandoffHasNote, &sr.HandoffTrigger, &sr.HandoffReason,
 			&sr.SpawnActionID, &sr.SpawnActionType, &sr.SpawnParameters,
 		); err != nil {
@@ -240,7 +240,7 @@ func uiSessionsListQuery() string {
 		       COALESCE(sd.deliverer, s.deliverer), COALESCE(sd.heartbeat_at, s.deliverer_at),
 		       s.capabilities,
 		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
-		       sm.tokens_input, sm.tokens_output, sm.tokens_cache_read, sm.tokens_cache_write, sm.tokens_request_count,
+		       sm.tokens_input, sm.tokens_output, sm.tokens_cache_read, sm.tokens_cache_write, sm.tokens_cache_write_5m, sm.tokens_cache_write_1h, sm.tokens_request_count,
 		       h.id, h.state, h.has_note, h.trigger_kind, h.reason,
 		       s.spawn_action_id, COALESCE(sa.type, ''), sa.parameters
 		FROM sessions s

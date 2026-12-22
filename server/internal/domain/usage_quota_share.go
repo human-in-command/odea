@@ -123,6 +123,7 @@ type SessionWeightInput struct {
 	CacheWrite5m        *int64
 	CacheWrite1h        *int64
 	PromptTokensPerCall *int64
+	Minutes             []UsageCostMinute
 }
 
 // PrimaryQuotaWindowForProvider returns the primary stable quota window, optional

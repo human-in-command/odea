@@ -396,6 +396,7 @@ func buildUsageScreenInputs(
 			EndedAt:            r.EndedAt,
 			FullWindowMeasures: domain.NewUsageMeasureTotals(r.InTok, r.OutTok, r.CRTok, r.CWTok, r.CacheWriteReported, r.Requests, r.RequestsReported),
 			Samples:            snap.Samples[r.ID],
+			CostMinutes:        snap.CostMinutes[r.ID],
 		})
 	}
 	return out

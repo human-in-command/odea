@@ -17,16 +17,19 @@ import (
 
 // ConnectorActivityInput holds one session's activity and token readings from PUT /api/v3/connector/activity.
 type ConnectorActivityInput struct {
-	SessionID        int64
-	State            string
-	Detail           string
-	Since            *time.Time
-	Permission       *ConnectorActivityPermission
-	InputTokens      *int64
-	OutputTokens     *int64
-	CacheReadTokens  *int64
-	CacheWriteTokens *int64
-	Requests         *int
+	SessionID           int64
+	State               string
+	Detail              string
+	Since               *time.Time
+	Permission          *ConnectorActivityPermission
+	InputTokens         *int64
+	OutputTokens        *int64
+	CacheReadTokens     *int64
+	CacheWriteTokens    *int64
+	CacheWrite5mTokens  *int64
+	CacheWrite1hTokens  *int64
+	PromptTokensPerCall *int64
+	Requests            *int
 }
 
 func normalizeActivityState(raw string) string {
@@ -129,7 +132,9 @@ type connectorActivityWork struct {
 
 func connectorTokenBaseline(it ConnectorActivityInput) (bool, domain.SessionTokenBaseline) {
 	var curr domain.SessionTokenBaseline
-	hasTokens := it.InputTokens != nil || it.OutputTokens != nil || it.CacheReadTokens != nil || it.CacheWriteTokens != nil || it.Requests != nil
+	hasTokens := it.InputTokens != nil || it.OutputTokens != nil || it.CacheReadTokens != nil ||
+		it.CacheWriteTokens != nil || it.CacheWrite5mTokens != nil || it.CacheWrite1hTokens != nil ||
+		it.PromptTokensPerCall != nil || it.Requests != nil
 	if !hasTokens {
 		return false, curr
 	}
@@ -145,6 +150,18 @@ func connectorTokenBaseline(it ConnectorActivityInput) (bool, domain.SessionToke
 	if it.CacheWriteTokens != nil && *it.CacheWriteTokens >= 0 {
 		v := *it.CacheWriteTokens
 		curr.CacheWrite = &v
+	}
+	if it.CacheWrite5mTokens != nil && *it.CacheWrite5mTokens >= 0 {
+		v := *it.CacheWrite5mTokens
+		curr.CacheWrite5m = &v
+	}
+	if it.CacheWrite1hTokens != nil && *it.CacheWrite1hTokens >= 0 {
+		v := *it.CacheWrite1hTokens
+		curr.CacheWrite1h = &v
+	}
+	if it.PromptTokensPerCall != nil && *it.PromptTokensPerCall >= 0 {
+		v := *it.PromptTokensPerCall
+		curr.PromptTokensPerCall = &v
 	}
 	if it.Requests != nil && *it.Requests >= 0 {
 		v := *it.Requests
@@ -267,13 +284,16 @@ func (s *Service) connectorActivityMinuteRecordsInTx(txCtx context.Context, w *c
 	}
 	tNow := now
 	return lines, &domain.SessionMetricRecord{
-		SessionID:          it.SessionID,
-		TokensInput:        it.InputTokens,
-		TokensOutput:       it.OutputTokens,
-		TokensCacheRead:    it.CacheReadTokens,
-		TokensCacheWrite:   it.CacheWriteTokens,
-		TokensRequestCount: it.Requests,
-		TokensAt:           &tNow,
+		SessionID:           it.SessionID,
+		TokensInput:         it.InputTokens,
+		TokensOutput:        it.OutputTokens,
+		TokensCacheRead:     it.CacheReadTokens,
+		TokensCacheWrite:    it.CacheWriteTokens,
+		TokensCacheWrite5m:  w.curr.CacheWrite5m,
+		TokensCacheWrite1h:  w.curr.CacheWrite1h,
+		TokensPromptPerCall: w.curr.PromptTokensPerCall,
+		TokensRequestCount:  it.Requests,
+		TokensAt:            &tNow,
 	}, nil
 }
 
@@ -361,6 +381,32 @@ func addNullableCounter[T ~int | ~int64](dst **T, delta *T) {
 	**dst += *delta
 }
 
+func computePromptPerCallDelta(prev, curr domain.SessionTokenBaseline, reqDelta *int, hasTokenMove bool) *int64 {
+	if curr.PromptTokensPerCall == nil {
+		return nil
+	}
+	if curr.Requests != nil {
+		if reqDelta == nil || *reqDelta <= 0 {
+			return nil
+		}
+		if prev.PromptTokensPerCall != nil && prev.Requests != nil && *prev.Requests > 0 {
+			diff := *curr.PromptTokensPerCall*int64(*curr.Requests) - *prev.PromptTokensPerCall*int64(*prev.Requests)
+			if diff < 0 {
+				diff = 0
+			}
+			v := diff / int64(*reqDelta)
+			return &v
+		}
+		v := *curr.PromptTokensPerCall
+		return &v
+	}
+	if !hasTokenMove {
+		return nil
+	}
+	v := *curr.PromptTokensPerCall
+	return &v
+}
+
 // computeTokenDelta computes the non-negative delta between two cumulative token snapshots.
 // When prev is nil (first send of a fresh conversation), baseline is zero and the full
 // snapshot is credited. When any counter goes backwards (rewritten transcript or reset),
@@ -378,16 +424,34 @@ func computeTokenDelta(prev *domain.SessionTokenBaseline, curr domain.SessionTok
 	if !ok {
 		return nil
 	}
+	cw5mDelta, ok := computeCounterDelta(prev.CacheWrite5m, curr.CacheWrite5m)
+	if !ok {
+		return nil
+	}
+	cw1hDelta, ok := computeCounterDelta(prev.CacheWrite1h, curr.CacheWrite1h)
+	if !ok {
+		return nil
+	}
 	reqDelta, ok := computeCounterDelta(prev.Requests, curr.Requests)
 	if !ok {
 		return nil
 	}
+	dIn := curr.Input - prev.Input
+	dOut := curr.Output - prev.Output
+	dCR := curr.CacheRead - prev.CacheRead
+	hasTokenMove := dIn > 0 || dOut > 0 || dCR > 0 ||
+		(cwDelta != nil && *cwDelta > 0) ||
+		(cw5mDelta != nil && *cw5mDelta > 0) ||
+		(cw1hDelta != nil && *cw1hDelta > 0)
 	return &domain.SessionTokenBaseline{
-		Input:      curr.Input - prev.Input,
-		Output:     curr.Output - prev.Output,
-		CacheRead:  curr.CacheRead - prev.CacheRead,
-		CacheWrite: cwDelta,
-		Requests:   reqDelta,
+		Input:               dIn,
+		Output:              dOut,
+		CacheRead:           dCR,
+		CacheWrite:          cwDelta,
+		CacheWrite5m:        cw5mDelta,
+		CacheWrite1h:        cw1hDelta,
+		PromptTokensPerCall: computePromptPerCallDelta(*prev, curr, reqDelta, hasTokenMove),
+		Requests:            reqDelta,
 	}
 }
 
@@ -451,13 +515,21 @@ func buildActivityMinuteRecords(
 		if delta.CacheWrite != nil && *delta.CacheWrite > 0 {
 			cw = *delta.CacheWrite
 		}
+		cw5m := int64(0)
+		if delta.CacheWrite5m != nil && *delta.CacheWrite5m > 0 {
+			cw5m = *delta.CacheWrite5m
+		}
+		cw1h := int64(0)
+		if delta.CacheWrite1h != nil && *delta.CacheWrite1h > 0 {
+			cw1h = *delta.CacheWrite1h
+		}
 		req := 0
 		if delta.Requests != nil && *delta.Requests > 0 {
 			req = *delta.Requests
 		}
 		mt := nowMinute.UTC().Truncate(time.Minute)
 		rec, ok := byMin[mt]
-		hasActivity := delta.Input > 0 || delta.Output > 0 || delta.CacheRead > 0 || cw > 0 || req > 0
+		hasActivity := delta.Input > 0 || delta.Output > 0 || delta.CacheRead > 0 || cw > 0 || cw5m > 0 || cw1h > 0 || req > 0
 		if hasActivity && !ok {
 			rec = &domain.ActivityMinuteRecord{
 				SessionID: sessionID,
@@ -471,6 +543,12 @@ func buildActivityMinuteRecords(
 			rec.OutputTokens += delta.Output
 			rec.CacheReadTokens += delta.CacheRead
 			addNullableCounter(&rec.CacheWriteTokens, delta.CacheWrite)
+			addNullableCounter(&rec.CacheWrite5mTokens, delta.CacheWrite5m)
+			addNullableCounter(&rec.CacheWrite1hTokens, delta.CacheWrite1h)
+			if delta.PromptTokensPerCall != nil {
+				v := *delta.PromptTokensPerCall
+				rec.PromptTokensPerCall = &v
+			}
 			addNullableCounter(&rec.Requests, delta.Requests)
 		}
 	}

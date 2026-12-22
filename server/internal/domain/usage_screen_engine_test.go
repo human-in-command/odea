@@ -869,3 +869,57 @@ func TestBuildUsageScreenEstimatedCostUSD(t *testing.T) {
 		t.Fatalf("sliced session 1 cost = %v, want 4.0", got)
 	}
 }
+
+func TestBuildUsageScreenRowByRowCostMinutesAndSlice(t *testing.T) {
+	t.Parallel()
+
+	win := ParseUsageWindow("1h")
+	since := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	until := since.Add(win.Span)
+
+	pLow := int64(40_000)
+	pHigh := int64(150_000)
+	cw5m := int64(500_000)
+	cw1h := int64(500_000)
+	inputs := []UsageScreenSessionInput{
+		{
+			ID: 10, Tool: "claude-code", Provider: "anthropic", Model: strp("claude-haiku-5-5"),
+			BillingTier: tierp(apiv3.BillingTierPaid), Open: true, StartedAt: since,
+			FullWindowMeasures: NewUsageMeasureTotals(1_500_000, 0, 0, 1_000_000, true, 5, true),
+			Samples: []UsageMinuteSample{
+				{Bar: 5, Input: 1_000_000, Requests: 4, RequestsReported: true},
+				{Bar: 20, Input: 500_000, CacheWrite: 1_000_000, CacheWriteReported: true, Requests: 1, RequestsReported: true},
+			},
+			CostMinutes: []UsageCostMinute{
+				{Bar: 5, Input: 1_000_000, Requests: 4, RequestsReported: true, PromptTokensPerCall: &pLow},
+				{
+					Bar: 20, Input: 500_000, CacheWrite: 1_000_000, CacheWriteReported: true,
+					CacheWrite5m: &cw5m, CacheWrite1h: &cw1h,
+					Requests: 1, RequestsReported: true, PromptTokensPerCall: &pHigh,
+				},
+			},
+		},
+	}
+
+	// Bar 5: 1M * $0.10 * 1x = $0.10.
+	// Bar 20: (0.5M * $0.10 + 0.5M * $0.10 * 1.25 + 0.5M * $0.10 * 2.0) * 5x = (0.05 + 0.0625 + 0.10) * 5 = $1.0625.
+	// Total = $1.1625 (whereas session-level mean would be 1.5M/5 = 300k or if bar5 had 40 calls -> wrong).
+	full := BuildUsageScreen(win, UsageQueryFilters{
+		Window: apiv3.UsageWindow1h, Since: since, Until: until,
+		Metric: apiv3.UsageMetricCalls, GroupBy: apiv3.UsageGroupBySession,
+	}, inputs, nil)
+	if len(full.Sessions) != 1 || full.Sessions[0].Item.EstimatedCostUSD == nil || math.Abs(*full.Sessions[0].Item.EstimatedCostUSD-1.1625) > 1e-9 {
+		t.Fatalf("full row-by-row cost = %+v, want 1.1625", full.Sessions)
+	}
+
+	sliceFrom := since.Add(40 * time.Minute)
+	sliceTo := since.Add(42 * time.Minute)
+	sliced := BuildUsageScreen(win, UsageQueryFilters{
+		Window: apiv3.UsageWindow1h, Since: since, Until: until,
+		SliceFrom: &sliceFrom, SliceTo: &sliceTo,
+		Metric: apiv3.UsageMetricCalls, GroupBy: apiv3.UsageGroupBySession,
+	}, inputs, nil)
+	if len(sliced.Sessions) != 1 || sliced.Sessions[0].Item.EstimatedCostUSD == nil || math.Abs(*sliced.Sessions[0].Item.EstimatedCostUSD-1.0625) > 1e-9 {
+		t.Fatalf("sliced row-by-row cost = %+v, want 1.0625", sliced.Sessions)
+	}
+}

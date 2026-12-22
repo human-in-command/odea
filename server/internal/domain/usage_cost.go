@@ -2,12 +2,31 @@ package domain
 
 import (
 	"strings"
+	"time"
 
 	"odea/shared/apiv3"
 )
 
 // Pure single-table API-equivalent USD cost and quota-share weight calculation
 // backed by ModelCatalog pricing, cache ratios, cache-write TTLs, and prompt tiers.
+
+// UsageCostMinute holds one activity_minutes row's token counters, cache-write
+// TTL split, and request-weighted prompt tokens per call for finest-grain
+// cost and quota-share calculation.
+type UsageCostMinute struct {
+	Minute              time.Time
+	Bar                 int64
+	Input               int64
+	Output              int64
+	CacheRead           int64
+	CacheWrite          int64
+	CacheWriteReported  bool
+	CacheWrite5m        *int64
+	CacheWrite1h        *int64
+	Requests            int64
+	RequestsReported    bool
+	PromptTokensPerCall *int64
+}
 
 // SessionCostInput provides the measured token counters and metadata needed to
 // compute a session's theoretical API-equivalent cost in USD from the catalog.
@@ -24,6 +43,7 @@ type SessionCostInput struct {
 	CacheWrite5m        *int64
 	CacheWrite1h        *int64
 	PromptTokensPerCall *int64
+	Minutes             []UsageCostMinute
 }
 
 // ComputeSessionCostUSD calculates the theoretical API-equivalent cost in USD
@@ -38,6 +58,7 @@ func computeMeasureTotalsCostUSD(
 	model *string,
 	billingTier *apiv3.BillingTier,
 	m apiv3.UsageMeasureTotals,
+	costMinutes []UsageCostMinute,
 ) *float64 {
 	var tier apiv3.BillingTier
 	if billingTier != nil {
@@ -70,7 +91,21 @@ func computeMeasureTotalsCostUSD(
 		Output:      outTok,
 		CacheRead:   crTok,
 		CacheWrite:  cwTok,
+		Minutes:     costMinutes,
 	})
+}
+
+func costMinutesForRange(minutes []UsageCostMinute, hasSlice bool, startBar, endBar int) []UsageCostMinute {
+	if !hasSlice || len(minutes) == 0 {
+		return minutes
+	}
+	out := make([]UsageCostMinute, 0, len(minutes))
+	for _, m := range minutes {
+		if int(m.Bar) >= startBar && int(m.Bar) <= endBar {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // ComputeSessionCostUSD calculates the theoretical API-equivalent cost in USD
@@ -90,10 +125,11 @@ func (c *ModelCatalog) ComputeSessionCostUSD(in SessionCostInput) *float64 {
 	if !ok {
 		return nil
 	}
-	micros := computeTokenCostMicrosUSD(
+	micros := computeInputMicrosUSD(
 		pricing, defaultTTL,
 		in.Input, in.Output, in.CacheRead, in.CacheWrite,
 		in.CacheWrite5m, in.CacheWrite1h, in.PromptTokensPerCall,
+		in.Minutes,
 	)
 	usd := micros / 1e6
 	return &usd
@@ -117,17 +153,19 @@ var unpricedFallbackPricing = ModelPricingSpec{
 // level multiplier when unpriced.
 func (c *ModelCatalog) ComputeSessionQuotaWeight(in SessionWeightInput) float64 {
 	if pricing, defaultTTL, ok := c.ResolveModelPricing(in.Model, in.Tool); ok {
-		return computeTokenCostMicrosUSD(
+		return computeInputMicrosUSD(
 			pricing, defaultTTL,
 			in.Input, in.Output, in.CacheRead, in.CacheWrite,
 			in.CacheWrite5m, in.CacheWrite1h, in.PromptTokensPerCall,
+			in.Minutes,
 		)
 	}
 	defaultTTL := effectiveCacheWriteTTL(c, unpricedFallbackPricing, in.Tool)
-	micros := computeTokenCostMicrosUSD(
+	micros := computeInputMicrosUSD(
 		unpricedFallbackPricing, defaultTTL,
 		in.Input, in.Output, in.CacheRead, in.CacheWrite,
 		in.CacheWrite5m, in.CacheWrite1h, in.PromptTokensPerCall,
+		in.Minutes,
 	)
 	if micros <= 0 {
 		return 0
@@ -251,9 +289,45 @@ func hasMeasuredSessionUsage(in SessionCostInput) bool {
 	if in.HasUsage {
 		return true
 	}
+	for _, m := range in.Minutes {
+		if m.Input > 0 || m.Output > 0 || m.CacheRead > 0 || m.CacheWrite > 0 ||
+			(m.CacheWrite5m != nil && *m.CacheWrite5m > 0) ||
+			(m.CacheWrite1h != nil && *m.CacheWrite1h > 0) {
+			return true
+		}
+	}
 	return in.Input > 0 || in.Output > 0 || in.CacheRead > 0 || in.CacheWrite > 0 ||
 		(in.CacheWrite5m != nil && *in.CacheWrite5m > 0) ||
 		(in.CacheWrite1h != nil && *in.CacheWrite1h > 0)
+}
+
+func computeInputMicrosUSD(
+	pricing ModelPricingSpec,
+	defaultTTL CacheWriteTTL,
+	inTok, outTok, crTok, cwTok int64,
+	cw5mPtr, cw1hPtr, promptTokensPerCall *int64,
+	minutes []UsageCostMinute,
+) float64 {
+	if len(minutes) == 0 {
+		return computeTokenCostMicrosUSD(
+			pricing, defaultTTL,
+			inTok, outTok, crTok, cwTok,
+			cw5mPtr, cw1hPtr, promptTokensPerCall,
+		)
+	}
+	var total float64
+	for _, m := range minutes {
+		cw := int64(0)
+		if m.CacheWriteReported || m.CacheWrite > 0 {
+			cw = m.CacheWrite
+		}
+		total += computeTokenCostMicrosUSD(
+			pricing, defaultTTL,
+			m.Input, m.Output, m.CacheRead, cw,
+			m.CacheWrite5m, m.CacheWrite1h, m.PromptTokensPerCall,
+		)
+	}
+	return total
 }
 
 func clampNonNeg(v int64) int64 {

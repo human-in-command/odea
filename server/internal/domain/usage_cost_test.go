@@ -371,3 +371,58 @@ func TestAttributeSessionQuotaSharesMixedPricedAndUnpriced(t *testing.T) {
 		t.Fatalf("unpriced 1h cache write weight = %v, want 2000000 micro-USD", unpriced1h)
 	}
 }
+
+func TestComputeSessionCostAndQuotaRowByRowMinutes(t *testing.T) {
+	t.Parallel()
+
+	// claude-haiku-5-5: $0.10/M input, $0.50/M output, 1.25x 5m cw, 2.0x 1h cw, 0.10x cr,
+	// 5.0x multiplier above 100,000 prompt tokens per call.
+	// Minute 0: 3 calls averaging 40k prompt tokens (<= 100k -> 1x).
+	//   100k*0.10 + 50k*0.50 + 10k*(0.10*0.10) + 10k*(0.10*2.0) = 10000 + 25000 + 100 + 2000 = 37,100 micro-USD.
+	// Minute 1: 1 call at 150k prompt tokens (> 100k -> 5x), explicit 5m/1h split.
+	//   (50k*0.10 + 100k*0.50 + 50k*(0.10*0.10) + 20k*(0.10*1.25) + 30k*(0.10*2.0)) * 5
+	//   = (5000 + 50000 + 500 + 2500 + 6000) * 5 = 64000 * 5 = 320,000 micro-USD.
+	// Note: a session-level mean would be (120k + 150k) / 4 = 67.5k <= 100k (1x),
+	// which would undercount Minute 1; row-by-row summation yields $0.3571.
+	minutes := []UsageCostMinute{
+		{
+			Bar: 0, Input: 100_000, Output: 50_000, CacheRead: 10_000,
+			CacheWrite: 10_000, CacheWriteReported: true,
+			Requests: 3, RequestsReported: true, PromptTokensPerCall: int64Ptr(40_000),
+		},
+		{
+			Bar: 1, Input: 50_000, Output: 100_000, CacheRead: 50_000,
+			CacheWrite: 50_000, CacheWriteReported: true,
+			CacheWrite5m: int64Ptr(20_000), CacheWrite1h: int64Ptr(30_000),
+			Requests: 1, RequestsReported: true, PromptTokensPerCall: int64Ptr(150_000),
+		},
+	}
+
+	cost := ComputeSessionCostUSD(SessionCostInput{
+		Tool:        "claude-code",
+		Model:       "claude-haiku-5-5",
+		BillingTier: apiv3.BillingTierPaid,
+		HasUsage:    true,
+		Input:       150_000,
+		Output:      150_000,
+		CacheRead:   60_000,
+		CacheWrite:  60_000,
+		Minutes:     minutes,
+	})
+	if cost == nil || !approxEqual(*cost, 0.3571, 1e-9) {
+		t.Fatalf("row-by-row haiku cost = %v, want 0.3571", cost)
+	}
+
+	weight := SessionQuotaWeight(SessionWeightInput{
+		Tool:       "claude-code",
+		Model:      "claude-haiku-5-5",
+		Input:      150_000,
+		Output:     150_000,
+		CacheRead:  60_000,
+		CacheWrite: 60_000,
+		Minutes:    minutes,
+	})
+	if !approxEqual(weight, 357_100, 1e-6) {
+		t.Fatalf("row-by-row haiku quota weight = %v, want 357100 micro-USD", weight)
+	}
+}

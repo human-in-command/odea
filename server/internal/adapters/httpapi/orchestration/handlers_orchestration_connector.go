@@ -296,6 +296,9 @@ func connectorActivityItems(sessions []connectorActivitySessionRequest) []orches
 			it.OutputTokens = s.Tokens.Output
 			it.CacheReadTokens = s.Tokens.CacheRead
 			it.CacheWriteTokens = s.Tokens.CacheWrite
+			it.CacheWrite5mTokens = s.Tokens.CacheWrite5m
+			it.CacheWrite1hTokens = s.Tokens.CacheWrite1h
+			it.PromptTokensPerCall = s.Tokens.PromptTokensPerCall
 			it.Requests = s.Tokens.Requests
 		}
 		items = append(items, it)

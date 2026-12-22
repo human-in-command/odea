@@ -170,4 +170,99 @@ func TestBuildActivityMinuteRecords(t *testing.T) {
 		measuredZeroRecs[0].Requests == nil || *measuredZeroRecs[0].Requests != 0 {
 		t.Fatalf("expected non-nil zero CacheWriteTokens and Requests, got %+v", measuredZeroRecs)
 	}
+
+	// CacheWrite5m, CacheWrite1h, and PromptTokensPerCall propagate into ActivityMinuteRecord.
+	recsSplit := buildActivityMinuteRecords(
+		42,
+		m1,
+		nil,
+		&domain.SessionTokenBaseline{
+			CacheWrite:          int64Ptr(300),
+			CacheWrite5m:        int64Ptr(100),
+			CacheWrite1h:        int64Ptr(200),
+			PromptTokensPerCall: int64Ptr(125_000),
+			Requests:            intPtr(2),
+		},
+		"high",
+	)
+	if len(recsSplit) != 1 ||
+		recsSplit[0].CacheWrite5mTokens == nil || *recsSplit[0].CacheWrite5mTokens != 100 ||
+		recsSplit[0].CacheWrite1hTokens == nil || *recsSplit[0].CacheWrite1hTokens != 200 ||
+		recsSplit[0].PromptTokensPerCall == nil || *recsSplit[0].PromptTokensPerCall != 125_000 {
+		t.Fatalf("unexpected split/prompt record: %+v", recsSplit)
+	}
+}
+
+func TestComputeTokenDeltaSplitCacheAndPromptPerCall(t *testing.T) {
+	// First send: 2 calls averaging 40k prompt tokens, 5m=100, 1h=200.
+	first := computeTokenDelta(nil, domain.SessionTokenBaseline{
+		Input:               10_000,
+		CacheRead:           70_000,
+		CacheWrite:          int64Ptr(300),
+		CacheWrite5m:        int64Ptr(100),
+		CacheWrite1h:        int64Ptr(200),
+		PromptTokensPerCall: int64Ptr(40_000),
+		Requests:            intPtr(2),
+	})
+	if first == nil ||
+		first.CacheWrite5m == nil || *first.CacheWrite5m != 100 ||
+		first.CacheWrite1h == nil || *first.CacheWrite1h != 200 ||
+		first.PromptTokensPerCall == nil || *first.PromptTokensPerCall != 40_000 {
+		t.Fatalf("unexpected first split delta: %+v", first)
+	}
+
+	// Second send: 2 more calls at 120k each -> cumulative 4 calls averaging 80k.
+	// Weighted delta must recover (80k*4 - 40k*2) / 2 = 120k for this minute.
+	prev := &domain.SessionTokenBaseline{
+		Input:               10_000,
+		CacheRead:           70_000,
+		CacheWrite:          int64Ptr(300),
+		CacheWrite5m:        int64Ptr(100),
+		CacheWrite1h:        int64Ptr(200),
+		PromptTokensPerCall: int64Ptr(40_000),
+		Requests:            intPtr(2),
+	}
+	inc := computeTokenDelta(prev, domain.SessionTokenBaseline{
+		Input:               20_000,
+		CacheRead:           300_000,
+		CacheWrite:          int64Ptr(600),
+		CacheWrite5m:        int64Ptr(150),
+		CacheWrite1h:        int64Ptr(450),
+		PromptTokensPerCall: int64Ptr(80_000),
+		Requests:            intPtr(4),
+	})
+	if inc == nil ||
+		inc.CacheWrite5m == nil || *inc.CacheWrite5m != 50 ||
+		inc.CacheWrite1h == nil || *inc.CacheWrite1h != 250 ||
+		inc.PromptTokensPerCall == nil || *inc.PromptTokensPerCall != 120_000 {
+		t.Fatalf("unexpected incremental split delta: %+v", inc)
+	}
+
+	// No new requests -> PromptTokensPerCall stays nil for the zero-request tick.
+	noReq := computeTokenDelta(prev, domain.SessionTokenBaseline{
+		Input:               10_000,
+		CacheRead:           70_000,
+		CacheWrite:          int64Ptr(300),
+		CacheWrite5m:        int64Ptr(100),
+		CacheWrite1h:        int64Ptr(200),
+		PromptTokensPerCall: int64Ptr(40_000),
+		Requests:            intPtr(2),
+	})
+	if noReq == nil || noReq.PromptTokensPerCall != nil {
+		t.Fatalf("expected nil PromptTokensPerCall when delta requests == 0, got %+v", noReq)
+	}
+
+	// Decreasing CacheWrite5m or CacheWrite1h resets baseline (returns nil).
+	if got := computeTokenDelta(prev, domain.SessionTokenBaseline{
+		Input: 10_000, CacheRead: 70_000, CacheWrite: int64Ptr(300),
+		CacheWrite5m: int64Ptr(50), CacheWrite1h: int64Ptr(200), Requests: intPtr(2),
+	}); got != nil {
+		t.Fatalf("expected nil delta on CacheWrite5m decrease, got %+v", got)
+	}
+	if got := computeTokenDelta(prev, domain.SessionTokenBaseline{
+		Input: 10_000, CacheRead: 70_000, CacheWrite: int64Ptr(300),
+		CacheWrite5m: int64Ptr(100), CacheWrite1h: int64Ptr(50), Requests: intPtr(2),
+	}); got != nil {
+		t.Fatalf("expected nil delta on CacheWrite1h decrease, got %+v", got)
+	}
 }

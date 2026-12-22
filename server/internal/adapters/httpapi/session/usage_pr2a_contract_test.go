@@ -25,6 +25,7 @@ type pr2aStubUsageRepo struct {
 	queriedOwners   []int64
 	sessions        []sessionports.UsageSessionRow
 	samples         map[int64][]domain.UsageMinuteSample
+	costMinutes     map[int64][]domain.UsageCostMinute
 	repoColors      map[string]int
 	spawnActions    []sessionports.SessionSpawnActionRow
 	threads         map[int64]string
@@ -103,8 +104,9 @@ func (r *pr2aStubUsageRepo) LoadUsageWindowBundle(_ context.Context, ownerUserID
 	r.queriedOwners = append(r.queriedOwners, ownerUserID)
 	r.bundleCacheOpts = append(r.bundleCacheOpts, includeCacheMinutes)
 	return sessionports.UsageWindowBundle{
-		Sessions: r.sessions,
-		Samples:  r.samples,
+		Sessions:    r.sessions,
+		Samples:     r.samples,
+		CostMinutes: r.costMinutes,
 	}, nil
 }
 
@@ -931,5 +933,45 @@ func TestUsageEndpointsEstimatedCostUSDParity(t *testing.T) {
 	}
 	if len(uiSliced.Sessions) != 1 || uiSliced.Sessions[0].EstimatedCostUSD == nil || math.Abs(*uiSliced.Sessions[0].EstimatedCostUSD-4.0) > 1e-9 {
 		t.Fatalf("sliced /api/v3/ui/usage sessions = %+v, want 4.0", uiSliced.Sessions)
+	}
+
+	// Row-by-row CostMinutes with split 5m/1h cache writes and >100k prompt multiplier.
+	haiku := "claude-haiku-5-5"
+	pLow := int64(40_000)
+	pHigh := int64(150_000)
+	cw5m := int64(1_000_000)
+	cw1h := int64(0)
+	haikuRepo := &pr2aStubUsageRepo{
+		sessions: []sessionports.UsageSessionRow{
+			{
+				ID: 10, Code: "h1", Role: "Haiku", Agent: "a1", AgentType: "claude-code",
+				Machine: "box", Repo: "odea", ToolAccountID: &accPaid, AccountProvider: "anthropic",
+				BillingTier: domain.BillingTierPaid, Model: &haiku, StartedAt: since,
+				InTok: 2_000_000, CWTok: 1_000_000, CacheWriteReported: true, Requests: 3, RequestsReported: true,
+			},
+		},
+		samples: map[int64][]domain.UsageMinuteSample{
+			10: {
+				{Bar: 40, Input: 1_000_000, Requests: 2, RequestsReported: true},
+				{Bar: 45, Input: 1_000_000, CacheWrite: 1_000_000, CacheWriteReported: true, Requests: 1, RequestsReported: true},
+			},
+		},
+		costMinutes: map[int64][]domain.UsageCostMinute{
+			10: {
+				{Bar: 40, Input: 1_000_000, Requests: 2, RequestsReported: true, PromptTokensPerCall: &pLow},
+				{Bar: 45, Input: 1_000_000, CacheWrite: 1_000_000, CacheWriteReported: true, CacheWrite5m: &cw5m, CacheWrite1h: &cw1h, Requests: 1, RequestsReported: true, PromptTokensPerCall: &pHigh},
+			},
+		},
+	}
+	haikuRT := newUsageTestRouter(haikuRepo, now, map[int64]domain.SpaceSet{10: {AllSpaces: true}})
+	var haikuAPI apiv3.UsageResponse
+	_ = json.Unmarshal(callRouterHandler(t, haikuRT.handleUsage, op, "/api/v3/usage?window=24h").Body.Bytes(), &haikuAPI)
+	if len(haikuAPI.Sessions) != 1 || haikuAPI.Sessions[0].EstimatedCostUSD == nil || math.Abs(*haikuAPI.Sessions[0].EstimatedCostUSD-1.225) > 1e-9 {
+		t.Fatalf("haiku /api/v3/usage row-by-row cost = %+v, want 1.225", haikuAPI.Sessions)
+	}
+	var haikuUISliced uiUsageResponse
+	_ = json.Unmarshal(callRouterHandler(t, haikuRT.handleUIUsageParity, op, "/api/v3/ui/usage"+sliceQuery).Body.Bytes(), &haikuUISliced)
+	if len(haikuUISliced.Sessions) != 1 || haikuUISliced.Sessions[0].EstimatedCostUSD == nil || math.Abs(*haikuUISliced.Sessions[0].EstimatedCostUSD-0.10) > 1e-9 {
+		t.Fatalf("haiku sliced /api/v3/ui/usage cost = %+v, want 0.10", haikuUISliced.Sessions)
 	}
 }

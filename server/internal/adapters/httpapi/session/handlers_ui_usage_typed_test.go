@@ -317,4 +317,46 @@ func TestUIUsageSessionItemEstimatedCostAndQuotaShareTool(t *testing.T) {
 	if math.Abs(shares[11]-20.0) > 0.02 || math.Abs(shares[12]-10.0) > 0.02 {
 		t.Fatalf("unexpected quota shares with tool TTL fallback: %+v (want 11=20.0, 12=10.0)", shares)
 	}
+
+	// Row-by-row CostMinutes with split 5m/1h cache writes and prompt > 100k drives both
+	// buildUsageSessionItem and computeUsageQuotaShares.
+	haiku := "claude-haiku-5-5"
+	pLow := int64(50_000)
+	pHigh := int64(150_000)
+	cw5m := int64(1_000_000)
+	cw1h := int64(0)
+	costSnap := sessionapp.UIUsageSnapshot{
+		QuotaHistory: snap.QuotaHistory,
+		CostMinutes: map[int64][]domain.UsageCostMinute{
+			21: {
+				{Input: 1_000_000, Requests: 1, RequestsReported: true, PromptTokensPerCall: &pLow},
+				{Input: 1_000_000, CacheWrite: 1_000_000, CacheWriteReported: true, CacheWrite5m: &cw5m, CacheWrite1h: &cw1h, Requests: 1, RequestsReported: true, PromptTokensPerCall: &pHigh},
+			},
+			22: {
+				{Input: 1_000_000, Requests: 1, RequestsReported: true, PromptTokensPerCall: &pLow},
+			},
+		},
+	}
+	haikuRow := sessionports.UsageSessionRow{
+		ID: 21, ToolAccountID: &accID, AgentType: "claude-code", AccountProvider: "anthropic",
+		BillingTier: domain.BillingTierPaid, Model: &haiku,
+		InTok: 2_000_000, CWTok: 1_000_000, CacheWriteReported: true, Requests: 2, RequestsReported: true,
+	}
+	haikuItem := buildUsageSessionItem(haikuRow, costSnap, nil, nil, haiku, "", nil, nil, "claude", nil, nil, nil, nil, 3_000_000, 1_000_000, 2, false)
+	// Minute 0: $0.10 * 1x = $0.10. Minute 1: ($0.10 + $0.125) * 5x = $1.125. Total = $1.225.
+	if haikuItem.EstimatedCostUSD == nil || math.Abs(*haikuItem.EstimatedCostUSD-1.225) > 1e-9 {
+		t.Fatalf("row-by-row haiku item cost = %v, want 1.225", haikuItem.EstimatedCostUSD)
+	}
+	lowRow := sessionports.UsageSessionRow{
+		ID: 22, ToolAccountID: &accID, AgentType: "claude-code", AccountProvider: "anthropic",
+		BillingTier: domain.BillingTierPaid, Model: &haiku,
+		InTok: 1_000_000, Requests: 1, RequestsReported: true,
+	}
+	minuteShares, _ := computeUsageQuotaShares([]sessionports.UsageSessionRow{haikuRow, lowRow}, costSnap, nil, nil)
+	// Weights: 1.225 vs 0.10 (ratio 12.25:1 out of 30% delta).
+	want21 := math.Round((30.0*1.225/1.325)*100) / 100
+	want22 := math.Round((30.0*0.10/1.325)*100) / 100
+	if math.Abs(minuteShares[21]-want21) > 0.02 || math.Abs(minuteShares[22]-want22) > 0.02 {
+		t.Fatalf("unexpected row-by-row quota shares: %+v (want 21=%.2f, 22=%.2f)", minuteShares, want21, want22)
+	}
 }

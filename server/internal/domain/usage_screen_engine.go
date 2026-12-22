@@ -39,6 +39,7 @@ type UsageScreenSessionInput struct {
 	EndedAt            *time.Time
 	FullWindowMeasures apiv3.UsageMeasureTotals
 	Samples            []UsageMinuteSample
+	CostMinutes        []UsageCostMinute
 }
 
 // UsageQueryFilters holds the validated query filters shared by the web screen
@@ -147,7 +148,7 @@ func BuildUsageScreen(
 		}
 		activeSessions = append(activeSessions, UsageScreenSession{
 			SourceIndex: entry.idx,
-			Item:        buildUsageAPISessionItem(entry.in, m),
+			Item:        buildUsageAPISessionItem(entry.in, m, costMinutesForRange(entry.in.CostMinutes, hasSlice, startBar, endBar)),
 		})
 		activeInputs = append(activeInputs, entry.in)
 		activeMeasures = append(activeMeasures, m)
@@ -329,7 +330,7 @@ func sliceBarEnd(since, until time.Time, step time.Duration, bar int) time.Time 
 	return end
 }
 
-func buildUsageAPISessionItem(in UsageScreenSessionInput, m apiv3.UsageMeasureTotals) apiv3.UsageSessionItem {
+func buildUsageAPISessionItem(in UsageScreenSessionInput, m apiv3.UsageMeasureTotals, costMinutes []UsageCostMinute) apiv3.UsageSessionItem {
 	return apiv3.UsageSessionItem{
 		ID:               in.ID,
 		Code:             strPtrNonEmpty(in.Code),
@@ -355,7 +356,7 @@ func buildUsageAPISessionItem(in UsageScreenSessionInput, m apiv3.UsageMeasureTo
 		StartedAt:        in.StartedAt.UTC().Format(time.RFC3339Nano),
 		EndedAt:          timePtrRFC3339(in.EndedAt),
 		Measures:         m,
-		EstimatedCostUSD: computeMeasureTotalsCostUSD(in.Tool, in.Provider, in.Model, in.BillingTier, m),
+		EstimatedCostUSD: computeMeasureTotalsCostUSD(in.Tool, in.Provider, in.Model, in.BillingTier, m, costMinutes),
 	}
 }
 
