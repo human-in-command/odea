@@ -141,3 +141,13 @@ func adoptedOrNone(current string) apiv3.SessionSecretOutcome {
 func hashesEqual(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
+
+// SessionIdentityProofOf says what proves the identity of a session, from
+// whether a secret hash is bound to it. Only that presence is read: the hash
+// itself never leaves the database layer.
+func SessionIdentityProofOf(secretBound bool) apiv3.SessionIdentityProof {
+	if secretBound {
+		return apiv3.SessionProofSessionSecret
+	}
+	return apiv3.SessionProofMachineToken
+}

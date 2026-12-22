@@ -41355,6 +41355,7 @@ components:
         - has_folder
         - hot_effort
         - id
+        - identity_proof
         - last_activity
         - last_pulse_at
         - last_seen_at
@@ -41458,6 +41459,12 @@ components:
           type: boolean
         id:
           type: integer
+        identity_proof:
+          description: 'What proves the identity of the session: its own secret, or the machine token alone.'
+          type: string
+          enum:
+            - machine_token
+            - session_secret
         last_activity:
           $ref: '#/components/schemas/SessionUiSessionLastActivity'
         last_pulse_at:

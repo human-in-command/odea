@@ -78,3 +78,13 @@ func TestJudgeSessionDeclaration(t *testing.T) {
 		t.Fatal("closed list of actions changed")
 	}
 }
+
+func TestSessionIdentityProofOf(t *testing.T) {
+	t.Parallel()
+	if got := SessionIdentityProofOf(true); got != apiv3.SessionProofSessionSecret {
+		t.Errorf("bound session: got %q, want %q", got, apiv3.SessionProofSessionSecret)
+	}
+	if got := SessionIdentityProofOf(false); got != apiv3.SessionProofMachineToken {
+		t.Errorf("unbound session: got %q, want %q", got, apiv3.SessionProofMachineToken)
+	}
+}
