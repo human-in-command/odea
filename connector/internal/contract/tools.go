@@ -124,6 +124,10 @@ type Tokens struct {
 	WithCacheWriteSplit        bool
 	PromptTokensPerCall        int64
 	WithPromptPerCall          bool
+	// The exact cumulative sum of the prompt tokens over the counted Requests
+	// (WithPromptTotal false: not measured, sent as absent).
+	PromptTokens    int64
+	WithPromptTotal bool
 }
 
 // ReadsTokens: odea/session.tokens.read. nil: nothing counted yet.

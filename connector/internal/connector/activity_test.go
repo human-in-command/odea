@@ -85,6 +85,14 @@ func TestActivityView(t *testing.T) {
 	if got := mustJSON(unflagged.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0}}` {
 		t.Fatalf("unobserved split and mean must be absent: %s", got)
 	}
+	exact := &SessionActivity{SessionID: &sid, Tokens: &contract.Tokens{Input: 1, PromptTokens: 90, WithPromptTotal: true}}
+	if got := mustJSON(exact.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0,"prompt_tokens":90}}` {
+		t.Fatalf("exact prompt sum: %s", got)
+	}
+	unmeasured := &SessionActivity{SessionID: &sid, Tokens: &contract.Tokens{Input: 1, PromptTokens: 90}}
+	if got := mustJSON(unmeasured.View()); got != `{"session_id":7,"tokens":{"input":1,"output":0,"cache_read":0}}` {
+		t.Fatalf("unmeasured exact sum must be absent: %s", got)
+	}
 	zeroID := int64(0)
 	if got := mustJSON((&SessionActivity{SessionID: &zeroID}).View()); got != `{"session_id":0}` {
 		t.Fatalf("zero session_id must be preserved: %s", got)

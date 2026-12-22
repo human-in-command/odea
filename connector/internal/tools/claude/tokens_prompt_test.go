@@ -92,6 +92,10 @@ func TestReadTokensPromptMeanRecoverableByServer(t *testing.T) {
 	if got != 6000 {
 		t.Fatalf("moyenne récupérée %d, attendu 6000", got)
 	}
+	// The exact cumulative sum, not the rounded mean times requests.
+	if !p1.WithPromptTotal || p1.PromptTokens != 4000 || !p2.WithPromptTotal || p2.PromptTokens != 22000 {
+		t.Fatalf("exact prompt sums: %d %d", p1.PromptTokens, p2.PromptTokens)
+	}
 	if p2.CacheWrite5m != 900 || p2.CacheWrite1h != 700 {
 		t.Fatalf("répartition : %+v", p2)
 	}

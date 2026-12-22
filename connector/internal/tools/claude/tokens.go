@@ -169,6 +169,10 @@ func (c *Claude) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) 
 		// long session. Only an exact delta from the server would remove it.
 		t.PromptTokensPerCall = (l.account.prompt + t.Requests/2) / t.Requests
 		t.WithPromptPerCall = true
+		// The exact sum, sent next to the mean: the server prefers it and
+		// differences it per minute without the rounding error of the mean.
+		t.PromptTokens = l.account.prompt
+		t.WithPromptTotal = true
 	}
 	return &t, nil
 }
