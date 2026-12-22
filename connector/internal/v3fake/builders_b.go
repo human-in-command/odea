@@ -76,11 +76,6 @@ func SessionList(sessions ...apiv3.Session) apiv3.ConnectorSessionsResponse {
 	return apiv3.ConnectorSessionsResponse{Sessions: append([]apiv3.Session{}, sessions...)}
 }
 
-// PulseItems is the pulse of agents: one item per agent.
-func PulseItems(items ...apiv3.PulseAgentItem) apiv3.PulseResponse {
-	return apiv3.PulseResponse{Items: append([]apiv3.PulseAgentItem{}, items...)}
-}
-
 // PulseTrees is the pulse of people: one tree per person.
 func PulseTrees(trees ...apiv3.PulsePersonTree) apiv3.PulseResponse {
 	return apiv3.PulseResponse{Trees: append([]apiv3.PulsePersonTree{}, trees...)}
