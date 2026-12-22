@@ -3642,6 +3642,73 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/search:
+    get:
+      operationId: get_search
+      summary: Search the threads, messages, documents and decisions the caller may read
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Words to find, all required; double quotes for an exact phrase. May be empty only with in=decisions.
+          schema:
+            type: string
+        - name: in
+          in: query
+          required: false
+          description: Kind of object to search; every kind without it.
+          schema:
+            type: string
+            enum:
+              - threads
+              - messages
+              - documents
+              - decisions
+        - name: thread
+          in: query
+          required: false
+          description: Search this thread only.
+          schema:
+            type: integer
+        - name: project
+          in: query
+          required: false
+          description: Keep what the sessions of this project wrote.
+          schema:
+            type: string
+        - name: before
+          in: query
+          required: false
+          description: The next cursor of the previous page, unchanged.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Results per page.
+          schema:
+            type: integer
+            default: 10
+            maximum: 20
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3MemorySearchResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/selfdoc:
     get:
       operationId: get_selfdoc
@@ -26479,6 +26546,74 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3MemoryJoinableThread:
+      type: object
+      required:
+        - join
+        - matches
+        - subject
+        - thread_id
+      properties:
+        join:
+          type: string
+        matches:
+          type: integer
+        subject:
+          type: string
+        thread_id:
+          type: integer
+    Apiv3MemorySearchResponse:
+      type: object
+      required:
+        - joinable
+        - results
+      properties:
+        joinable:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3MemoryJoinableThread'
+        next:
+          type: string
+        results:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3MemorySearchResult'
+    Apiv3MemorySearchResult:
+      type: object
+      required:
+        - at
+        - excerpt
+        - id
+        - kind
+        - open
+        - thread_id
+        - thread_subject
+      properties:
+        at:
+          type: string
+        author:
+          type: string
+        excerpt:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - decision
+            - document
+            - message
+            - thread
+        open:
+          type: string
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
     Apiv3MergedRepository:
       type: object
       required:

@@ -20,6 +20,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
+	memoryapp "odea/server/internal/app/memory"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
@@ -132,6 +133,7 @@ func setupW3Harness(t *testing.T) *w3Harness {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerapp.DefaultConfig())
 
+	memorySvc := memoryapp.NewService(msgSvc, memoryapp.NewDecisions(msgSvc, postgres.NewMemoryDecisionsRepo(pool)))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Version:          "test-w3",
 		Clock:            clk,
@@ -148,6 +150,8 @@ func setupW3Harness(t *testing.T) *w3Harness {
 		UI:               uiSvc,
 		Conduct:          conductRepo,
 		CommandUsage:     postgres.NewCommandUsageRepo(pool),
+		Memory:           memorySvc,
+		MemorySearch:     memoryapp.NewSearch(memorySvc, msgSvc, postgres.NewMemorySearchRepo(pool)),
 		PublicAgentNames: msgRepo,
 		EventBus:         bus,
 		Ephemeral:        eph,
