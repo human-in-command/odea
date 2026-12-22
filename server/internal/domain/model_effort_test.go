@@ -8,7 +8,7 @@ import (
 
 func TestOpusLevelFollowsItsEffort(t *testing.T) {
 	for effort, want := range map[string]string{
-		"": "advanced", "low": "advanced", "medium": "advanced",
+		"": "expert", "low": "expert", "medium": "expert",
 		"high": "expert", "xhigh": "expert", "max": "expert",
 	} {
 		if got := ResolveSessionLevel("claude-code", "claude-opus-5-5", effort, nil, nil); got != want {
@@ -28,11 +28,11 @@ func TestExpertArbitrationPicksOpusAtHighEffort(t *testing.T) {
 	a.Unknown = map[string]bool{"openai": true}
 	a.Suspended = map[string]bool{"google": true}
 	expert := a.Choose(ShippedModels(), nil, ExpertRank, nil)
-	if expert == nil || expert.Model.ID != "claude-opus-5-5" || expert.Model.Effort != "high" {
+	if expert == nil || expert.Model.ID != "claude-opus-5-6" || expert.Model.Effort != "high" {
 		t.Fatalf("expert = %+v, want opus at high", expert)
 	}
 	advanced := a.Choose(ShippedModels(), nil, AdvancedRank, nil)
-	if advanced == nil || advanced.Model.ID != "claude-sonnet-5-5" || advanced.Model.Effort != "medium" {
+	if advanced == nil || advanced.Model.ID != "claude-sonnet-5-6" || advanced.Model.Effort != "medium" {
 		t.Fatalf("advanced = %+v, want sonnet at medium", advanced)
 	}
 }
@@ -41,32 +41,28 @@ func TestOpusEffortsHaveSeparateSettings(t *testing.T) {
 	count := func(models []AvailableModel, rank int) int {
 		n := 0
 		for _, m := range models {
-			if m.Tool == "claude-code" && m.ID == "claude-opus-5-5" && m.ServesRank(rank) {
+			if m.Tool == "claude-code" && m.ID == "claude-opus-5-6" && m.ServesRank(rank) {
 				n++
 			}
 		}
 		return n
 	}
+	// Opus has one line (expert), so its settings id is the bare model id.
 	highChoice := func(rank int) []LevelModelChoice {
-		return []LevelModelChoice{{Tool: "claude-code", Provider: "anthropic", LevelRank: rank, ModelID: "claude-opus-5-5-high"}}
+		return []LevelModelChoice{{Tool: "claude-code", Provider: "anthropic", LevelRank: rank, ModelID: "claude-opus-5-6"}}
 	}
-	highLegacyOff := []UserLevelOverride{{Tool: "claude-code", ModelID: "claude-opus-5-5-high", Rank: 0}}
-	// Disabled, then chosen elsewhere: medium stays where it is.
+	highLegacyOff := []UserLevelOverride{{Tool: "claude-code", ModelID: "claude-opus-5-6", Rank: 0}}
+	// Disabled: no Opus is left at any level (Advanced is Sonnet only).
 	off := ApplyLevelChoices(ShippedModels(), nil, highLegacyOff)
-	if count(off, ExpertRank) != 0 || count(off, AdvancedRank) != 1 {
-		t.Fatal("disabling opus high must leave only opus medium, at advanced")
+	if count(off, ExpertRank) != 0 || count(off, AdvancedRank) != 0 {
+		t.Fatal("disabling opus must leave no opus model at expert or advanced")
 	}
 	moved := ApplyLevelChoices(ShippedModels(), highChoice(StandardRank), nil)
-	if count(moved, StandardRank) != 1 || count(moved, AdvancedRank) != 1 || len(moved) != len(ShippedModels()) {
-		t.Fatal("choosing opus high for standard must not move opus medium nor add a model")
+	if count(moved, StandardRank) != 1 || len(moved) != len(ShippedModels()) {
+		t.Fatal("choosing opus for standard must serve it at standard without adding a model")
 	}
-	if got := ResolveSessionLevel("claude-code", "claude-opus-5-5", "xhigh", highChoice(StandardRank), nil); got != "standard" {
+	if got := ResolveSessionLevel("claude-code", "claude-opus-5-6", "xhigh", highChoice(StandardRank), nil); got != "standard" {
 		t.Errorf("opus xhigh follows the choice of opus high, got %q", got)
-	}
-	// And the other way round.
-	medium := []UserLevelOverride{{Tool: "claude-code", ModelID: "claude-opus-5-5", Rank: 0}}
-	if got := ResolveSessionLevel("claude-code", "claude-opus-5-5", "high", nil, medium); got != "expert" {
-		t.Errorf("disabling opus medium must not touch opus high, got %q", got)
 	}
 
 	// The level views name the entry by its settings id, and only one wins.
@@ -76,17 +72,18 @@ func TestOpusEffortsHaveSeparateSettings(t *testing.T) {
 	choice := a.Choose(ShippedModels(), nil, ExpertRank, nil)
 	found := false
 	for _, c := range a.EvaluateLevelCandidates(ShippedModels(), nil, nil, nil, ExpertRank, choice, nil) {
-		found = found || (c.ModelID == "claude-opus-5-5-high" && c.Selected)
+		found = found || (c.ModelID == "claude-opus-5-6" && c.Selected)
 	}
 	if !found {
-		t.Error("the expert candidates must show claude-opus-5-5-high as selected")
+		t.Error("the expert candidates must show claude-opus-5-6 as selected")
 	}
 }
 
 func TestEffortVariantRankForTheMaxGuardrail(t *testing.T) {
-	ch := []LevelModelChoice{{Tool: "claude-code", Provider: "anthropic", LevelRank: MaxRank, ModelID: "claude-opus-5-5-high"}}
-	if r, ok := EffortVariantRank("claude-code", "claude-opus-5-5", "xhigh", ch, nil); !ok || r != MaxRank {
-		t.Errorf("opus high chosen for max = %d %v", r, ok)
+	ch := []LevelModelChoice{{Tool: "claude-code", Provider: "anthropic", LevelRank: MaxRank, ModelID: "claude-opus-5-6"}}
+	// Opus has a single entry, so no effort of it has an entry of its own.
+	if _, ok := EffortVariantRank("claude-code", "claude-opus-5-6", "xhigh", ch, nil); ok {
+		t.Error("opus has no entry of its own effort, so no variant rank")
 	}
 	if _, ok := EffortVariantRank("claude-code", "claude-opus-5-5", "medium", ch, nil); ok {
 		t.Error("opus medium has no entry of its own effort")
@@ -106,7 +103,7 @@ func TestLevelFallbackIsStated(t *testing.T) {
 	if f := NewLevelFallback(ExpertRank, "claude-code", "claude-opus-5-5", "high", nil, nil, "x"); f != nil {
 		t.Fatalf("the level is served, got %+v", f)
 	}
-	f := NewLevelFallback(ExpertRank, "claude-code", "claude-opus-5-5", "medium", nil, nil, "gemini-4-neon-xhigh (subscription saturated)")
+	f := NewLevelFallback(ExpertRank, "claude-code", "claude-sonnet-5-5", "medium", nil, nil, "gemini-4-neon-xhigh (subscription saturated)")
 	want := "Level expert requested, advanced obtained: gemini-4-neon-xhigh (subscription saturated)."
 	if f.Line() != want {
 		t.Fatalf("line = %q, want %q", f.Line(), want)
@@ -130,7 +127,7 @@ func TestLevelFallbackIsStated(t *testing.T) {
 	cands := a.EvaluateLevelCandidates(ShippedModels(), nil, nil, nil, ExpertRank, nil, func(string, string) bool { return false })
 	why := LevelUnavailableReason(cands)
 	for _, part := range []string{
-		"claude-opus-5-5-high (subscription suspended)",
+		"claude-opus-5-6 (subscription suspended)",
 		"gemini-4-neon-xhigh (not offered on this machine)",
 		"gpt-6.2-astra (subscription whose usage is unknown)",
 	} {
@@ -156,7 +153,7 @@ func TestLevelUnavailableReasonShortWhenTheMachineOffersNoModelOfTheLevel(t *tes
 	if got != want {
 		t.Errorf("reason = %q, want %q", got, want)
 	}
-	f := NewLevelFallback(ExpertRank, "claude-code", "claude-opus-5-5", "medium", nil, nil, got)
+	f := NewLevelFallback(ExpertRank, "claude-code", "claude-sonnet-5-5", "medium", nil, nil, got)
 	if f == nil {
 		t.Fatal("expected a level fallback")
 	}

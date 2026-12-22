@@ -6,7 +6,6 @@
     {"model": "claude-haiku-{version}-high", "level": "standard"},
     {"model": "composer-{version}", "level": "advanced"},
     {"model": "claude-sonnet-{version}-medium", "level": "advanced"},
-    {"model": "claude-opus-{version}-medium", "level": "advanced"},
     {"model": "claude-opus-{version}-high", "level": "expert"},
     {"model": "claude-fable-{version}-high", "level": "max"}
   ]
