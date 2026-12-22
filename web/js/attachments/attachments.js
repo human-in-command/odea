@@ -243,8 +243,8 @@ export function lineEl(ms) {
     const names = h('span', { class: 'pl-names' });
     ms.forEach((m, i) => {
       if (i) names.appendChild(document.createTextNode(', '));
-      names.appendChild(wire(h('button', { class: 'pl-name-b', type: 'button', text: m.attachment.nom,
-        title: `${OPEN[lineKind(m.attachment)]} — ${m.attachment.nom} · ${readableSize(m.attachment.taille)}` }), m));
+      names.appendChild(wire(h('button', { class: 'pl-name-b', type: 'button', text: m.attachment.name,
+        title: `${OPEN[lineKind(m.attachment)]} — ${m.attachment.name} · ${readableSize(m.attachment.size)}` }), m));
     });
     // A line of several videos keeps its names, but its head unfolds a grid of thumbnails,
     // since the assistant often sends several videos at once. A name keeps its own action:
@@ -266,7 +266,7 @@ export function lineEl(ms) {
       });
       body = [bHead, names];
     } else {
-      body = [wire(h('button', { class: 'pl-b pl-head-b', type: 'button', title: `${OPEN[lineKind(attachments[0])]} — ${attachments[0].nom}` },
+      body = [wire(h('button', { class: 'pl-b pl-head-b', type: 'button', title: `${OPEN[lineKind(attachments[0])]} — ${attachments[0].name}` },
         icon(LINE_ICON[kind], '15'), head), m0), names];
     }
   }
