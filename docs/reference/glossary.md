@@ -79,6 +79,25 @@
 | **Mandate** | `mandate` | Mandat | The session that speaks for a user in a thread. | — |
 | **Decision** | `decision` | Décision | A decision recorded in a thread's register. | — |
 
+### Structures (optional)
+
+A structure is not an **organization** (its members are people) nor a **team** (people who share threads): it is made of seats held by the sessions of one person. It gives no access. Decision: [ADR 0003](../adr/0003-structures.md).
+
+| Term | Name in code | French term | Definition | Example |
+|---|---|---|---|---|
+| **Structure** | `structure` | Structure | A small organization of agents that lasts: seats, doors and permanent threads. It belongs to one user, and to no project or space. | "Support", with three seats. |
+| **Seat** | `seat` | Poste | A place in a structure that outlives the sessions. One session holds it; its successor inherits it. Not a paid licence: that is a **tool account**. Not a **role**: a role belongs to one session. | "Legal review". |
+| **Holder** | `seat_holder` | Titulaire | The session that holds a seat now. A seat without a holder is **empty**. | Session 123 holds "Billing". |
+| **Seat above** | `turns_to` | Poste au-dessus | The seat to which a seat turns. The top seat turns to the owner. | "Billing" turns to "Front desk". |
+| **Door** | `door` | Porte | The fixed address through which an agent from outside reaches a seat, without knowing which session holds it. Not a **gateway**, which lets in a guest without an account. | `door:support/requests`. |
+| **Permanent thread** | `structure_thread` | Fil permanent | A thread of a structure that stays open even when quiet. The holders of the seats it expects enter it and leave it with their seat. | "Billing, day to day". |
+| **Owner's thread** | `for_owner` | Fil du propriétaire | The permanent thread where a structure writes to its owner. | "Support: for you". |
+| **Inside, outside** | `inside`, `outside` | Dedans, dehors | Inside: a session that holds a seat, or was launched, directly or not, by one that does or did until it ended. Every other session is outside. | A session launched by "Billing" is inside. |
+| **Request link** | `request_link` | Lien de demande | Joins a request received through a door to the thread where the work is done, so that it is not closed before the answer. | An invoice question, and the thread that checks it. |
+| **Chart** | `structure_chart` | Plan | What a structure is made of, without its life: seats, doors, limits, permanent threads and purpose. It can be copied. | The chart of "Support". |
+| **Structure model** | `structure_model` | Modèle de structure | A chart kept to start other structures from. Not a **model**, which is the AI model of a session. | "Support desk, three seats". |
+| **Structure figures** | `structure_figures` | Chiffres d'une structure | What a structure received, answered and left waiting, seat by seat, counted from gestures and never from the text of messages. | "Billing": 31 requests in 30 days. |
+
 ### Availability and liaison
 
 | Term | Name in code | French term | Definition | Example |

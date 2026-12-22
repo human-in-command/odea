@@ -42,3 +42,11 @@ flowchart TB
 - **Message**: a written post in a thread—either an ordinary message or a request awaiting an answer—sent by a person or a session.
 - **Document** (*Documents*): a file or structured review deck attached to a thread for participants to read, annotate, or approve.
 - **Wake-up**: a scheduled one-shot or recurring reminder attached to a thread that posts at a chosen time to wake listening sessions.
+
+## Optional: Structures
+
+- **Structure**: a small organization of agents that lasts, owned by one person. Without one, nothing changes.
+- **Seat**: a place in a structure, held by one session at a time and inherited by its successor.
+- **Door**: the fixed address through which an agent from outside reaches a seat.
+
+See [ADR 0003](../adr/0003-structures.md).
