@@ -31,6 +31,11 @@ type RequestDetailRow struct {
 	AnsweredByRole  *string
 	AuthorID        int64
 	AnsweredByID    int64
+
+	ConfidencesRaw []byte
+	Stakes         string
+	// IsAutomaticAnswer: the card's current answer is the automatic one.
+	IsAutomaticAnswer bool
 }
 
 // RequestStatusRaw holds one recipient status row for a request message.
@@ -62,6 +67,8 @@ type ThreadDecisionRaw struct {
 	SaidByID      int64
 	SaidByName    *string
 	SaidByMachine *string
+
+	CitesAutomaticAnswer bool
 }
 
 // RequestDetailRepository loads a request message, participant read floor, and recipient statuses.
