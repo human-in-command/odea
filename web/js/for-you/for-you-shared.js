@@ -275,8 +275,8 @@ export function excerptAuthor(e) {
     handle: e.external ? null : e.author,
     name: e.external ? e.author : undefined,
     agent_type: e.author_type,
-    session_code: e.auteur_session_code,
-    session_role: e.auteur_session_role,
+    session_code: e.author_session_code,
+    session_role: e.author_session_role,
     external: !!e.external,
     public_name_source: e.public_name_source,
     // The repository of the author session ("repository · code" while it has no role);
