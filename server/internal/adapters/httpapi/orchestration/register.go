@@ -36,6 +36,7 @@ type Deps struct {
 	PublishSessionTeamUIEventAsync func(ctx context.Context, sessionIDs []int64, live domain.LiveEvent)
 	PublishedPublicKey             func() string
 	ServedVersionForMachine        func(machineName string) string
+	LaunchMachineFacts             func(ctx context.Context, ownerUserID int64) ([]domain.LaunchMachineFacts, error)
 }
 
 // Handler serves the orchestration, connector runtime, launch, and handoff HTTP endpoints.
@@ -69,6 +70,7 @@ func requireCallbacks(deps Deps) {
 		{"PublishSessionTeamUIEventAsync", deps.PublishSessionTeamUIEventAsync == nil},
 		{"PublishedPublicKey", deps.PublishedPublicKey == nil},
 		{"ServedVersionForMachine", deps.ServedVersionForMachine == nil},
+		{"LaunchMachineFacts", deps.LaunchMachineFacts == nil},
 	} {
 		if callback.missing {
 			panic("orchestrationhttp.Register: " + callback.name + " is required")
@@ -94,6 +96,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/sessions/launch", h.handleLaunchNewThreadSession)
 	mux.HandleFunc("POST /api/v3/sessions/spawn", h.handleLaunchNewThreadSession)
 	mux.HandleFunc("POST /api/v3/ui/sessions/spawn", h.handleLaunchNewThreadSession)
+	mux.HandleFunc("GET /api/v3/sessions/spawn/offers", h.handleLaunchOffers)
 
 	// Event-driven connector action delivery, wait loop, config, and results.
 	mux.HandleFunc("GET /api/v3/connector/config", h.handleConnectorConfig)
