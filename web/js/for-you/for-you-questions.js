@@ -464,7 +464,13 @@ function ptThread(f, narrow) {
         excerptAge(latest)),
       // The excerpt as plain text (no ** nor `, no agents' line).
       h('div', { class: 'pt-xt', text: readableExcerpt(latest.excerpt) || '—' }),
-      autoEx ? correctionBox(autoEx) : null) : null,
+      // The box belongs to the automatic answer: under the latest message only when that is it.
+      autoEx === latest ? correctionBox(autoEx) : null) : null,
+    // An older automatic answer (a reply or a correction came after it): its own block, named.
+    autoEx && autoEx !== latest ? h('div', { class: 'pt-x pt-x-older' },
+      h('span', { class: 'pt-xh' }, tp('aa.older'), excerptAge(autoEx)),
+      h('div', { class: 'pt-xt', text: readableExcerpt(autoEx.excerpt) || '—' }),
+      correctionBox(autoEx)) : null,
     // The "Open thread" button is gone: the card opens. A thread the user does not take
     // part in (only followed, or between agents) has no action row. The presets menu lives
     // in the row: anchor of the floating panel, out of the flow.
