@@ -82,11 +82,13 @@ type Claude struct {
 	gitRoot func(string) string
 	// The repository's tick box in Odea (contract.RepositoryApproval); nil: no
 	// repository ticked.
-	cmu      sync.Mutex
-	checked  func(repo string) bool
-	conf     *config.ToolConfig
-	root     string
-	stateDir string
+	cmu     sync.Mutex
+	checked func(repo string) bool
+	conf    *config.ToolConfig
+	// Where an administrator's settings are read (consent.go); "": nowhere.
+	managedDir string
+	root       string
+	stateDir   string
 
 	mu       sync.Mutex
 	readings map[string]*reading
@@ -176,7 +178,7 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Cla
 	stateDir := state.StateDir()
 	removeLaunchLeftovers(stateDir)
 	c := &Claude{machine: m, conf: conf, root: ConfigFolder(conf),
-		stateDir: stateDir,
+		stateDir: stateDir, managedDir: managedSettingsDir(),
 		readings: map[string]*reading{}, start: startDetached, offService: machine.OutsideService, Journal: journal}
 	c.readAPIModels = func() ([]contract.CatalogModel, error) {
 		return AnthropicModels(filepath.Join(c.root, ".credentials.json"))

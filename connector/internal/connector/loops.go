@@ -87,6 +87,9 @@ func (c *Connector) Loop() {
 			for _, l := range c.HookConfirmedTools() {
 				c.Journal(l)
 			}
+			if c.consentsChanged() {
+				lastOne = time.Time{}
+			}
 			if time.Since(lastOne) > RedeclareS {
 				if err := c.Declare(); err != nil {
 					return err

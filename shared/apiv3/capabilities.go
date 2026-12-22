@@ -147,6 +147,7 @@ type Capabilities struct {
 	Host    *Capabilities `json:"host"`
 	Machine *Capabilities `json:"machine"`
 	// Installation facts.
+	LaunchConsent      *LaunchConsent    `json:"launch_consent"`
 	State              ToolAccountState  `json:"state"`
 	Synthetic          bool              `json:"synthetic"`
 	CredentialMissing  bool              `json:"credential_missing"`

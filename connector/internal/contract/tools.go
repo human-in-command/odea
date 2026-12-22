@@ -4,6 +4,8 @@ package contract
 
 import (
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // Tool: mandatory to be registered.
@@ -160,6 +162,19 @@ type Compacts interface {
 type Launches interface {
 	Launch(l Launch) (*LaunchedSession, error)
 	LaunchCondition(inst *Installation) string
+}
+
+// AsksLaunchConsent: optional, without capability — a tool that refuses to be
+// launched until the machine's owner has accepted something there once.
+type AsksLaunchConsent interface {
+	// LaunchConsent: what a session launched with this permission mode, these
+	// environment additions and in this folder ("": no precise one) would find.
+	// nil: nothing to ask for, or it cannot be told — launch as usual.
+	LaunchConsent(permission string, env map[string]string, folder string) *apiv3.LaunchConsent
+	// GrantLaunchConsent records the consent on the machine, only on its
+	// owner's request; one line says what was done. Errors: *Refusal (nothing
+	// was written), *Failure.
+	GrantLaunchConsent(permission string, env map[string]string) (string, error)
 }
 
 // TerminateTarget identifies a spawned session to terminate.
