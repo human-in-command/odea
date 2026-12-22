@@ -323,7 +323,7 @@ func (a *Agent) SteerWaiting(key string) bool {
 		a.watchAttach(key)
 		return false
 	}
-	tk := turnKey(ev)
+	tk := turnspine.TurnKey(ev)
 	a.Mu.Lock()
 	steered := turnspine.HandsOf(ev)
 	a.Mu.Unlock()

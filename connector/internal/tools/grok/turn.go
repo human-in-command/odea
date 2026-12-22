@@ -266,6 +266,15 @@ func addUsageBlock(r *Result, u *usageFields) {
 // ParseOutput (pure): reads a `streaming-json` output line by line, ignoring
 // non-JSON noise (startup logs, truncated lines).
 func ParseOutput(output string) Result {
+	return parseTurn(output, true)
+}
+
+// parseTurn (pure): ParseOutput for a whole turn, or for a part of one being
+// counted while it runs (stepcount.go). `endFallback` says whether the usage of
+// the `end` event stands for the turn's single step when no `usage` event came
+// before it: true for a whole turn, and for a part only when no step was counted
+// before that part, so that a step is never counted twice.
+func parseTurn(output string, endFallback bool) Result {
 	var r Result
 	var textBuf strings.Builder
 	var endUsage *usageFields
@@ -360,7 +369,7 @@ func ParseOutput(output string) Result {
 
 	// If `end` carried usage and no per-response `usage` event preceded it,
 	// use it as the turn's single step.
-	if r.Steps == 0 && endUsage != nil {
+	if endFallback && r.Steps == 0 && endUsage != nil {
 		addUsageBlock(&r, endUsage)
 	}
 
