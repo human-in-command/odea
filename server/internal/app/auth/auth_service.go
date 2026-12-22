@@ -508,7 +508,7 @@ func (s *Service) setupInitialAdminInTx(txCtx context.Context, in SetupInput, lo
 	if err := s.stores.Provisioning.CreateMembership(txCtx, org.ID, user.ID, "owner"); err != nil {
 		return SetupResult{}, err
 	}
-	team, err := s.stores.Provisioning.CreateTeam(txCtx, org.ID, "General", true)
+	team, err := s.stores.Provisioning.CreateTeam(txCtx, org.ID, domain.DefaultTeamName, true)
 	if err != nil {
 		return SetupResult{}, err
 	}
