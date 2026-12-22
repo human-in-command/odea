@@ -12,6 +12,7 @@ import { ago, all, api, byRepo, clear, errorBox, h, hasRepo, ident,
 import { returnControl } from '../machines/machine-connect.js';
 import { mergeCandidates, mergeSummary, reasonCounter, refusalLabel,
   withdrawalCause, withdrawalSummary } from '../machines/machines-pure.js';
+import { UNREAD_LABELS, unreadAt, unreadParts } from '../machines/machines-view-pure.js';
 import { enrollmentReminder } from '../for-you/for-you-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 
@@ -140,20 +141,29 @@ export function freshAnnouncement() {
 
 export async function readAdminMachines(opts) {
   const [actives, withRetired] = await Promise.all([pageMachines(false, opts), pageMachines(true, opts)]);
-  return { actives, withRetired };
+  return { actives: actives.items, withRetired: withRetired.items, unread: unreadParts(actives.unread, withRetired.unread) };
 }
 
 async function pageMachines(retired, opts) {
   const items = [];
+  /** @type {string[]} */
+  let unread = [];
   let cursor = null;
   for (let i = 0; i < 10; i++) {
     const page = await api('GET', `/api/v3/admin/machines?kind=machine&retired=${retired ? 'true' : 'false'}&limit=200`
       + (cursor ? `&after=${encodeURIComponent(cursor)}` : ''), undefined, opts);
     items.push(...(page.items || []));
-    if (!page.has_more || !page.next_cursor) return items;
+    unread = unreadParts(unread, page.unread);
+    if (!page.has_more || !page.next_cursor) break;
     cursor = page.next_cursor;
   }
-  return items;
+  return { items, unread };
+}
+
+/** "Could not be read" in place of a part of the administration.
+ * @param {keyof typeof UNREAD_LABELS} place */
+function unreadText(place) {
+  return tp('machines.unread_in', { part: tp(UNREAD_LABELS[place]) });
 }
 
 function tokenOrigin(v) {
@@ -218,7 +228,7 @@ function mergeControl(m, activeMachines, reload) {
   return { button: openBtn, form };
 }
 
-export function removedBlock(items, activeMachines, reload, connectView) {
+export function removedBlock(items, activeMachines, reload, connectView, /** @type {string[]} */ unread = []) {
   if (!items.length) return null;
   const body = h('div', { class: 'mretirees-corps' });
   items.forEach((m) => {
@@ -236,6 +246,7 @@ export function removedBlock(items, activeMachines, reload, connectView) {
   });
   return h('details', { class: 'mwithdrawn-list', dataset: { key: 'removed-list' } },
     h('summary', { text: tp('admin.retired_n', { n: items.length }) }),
+    unreadAt('merged', unread) ? h('div', { class: 'agent-meta', text: unreadText('merged') }) : null,
     body);
 }
 
@@ -271,7 +282,7 @@ function identityBlock(m) {
       h('div', { class: 'idents' }, quiet.map(blockRepo))) : null);
 }
 
-export function machineAdmin(m, activeMachines = [], reload) {
+export function machineAdmin(m, activeMachines = [], reload, /** @type {string[]} */ unread = []) {
   const tok = m.active_token;
   const msg = h('div', { role: 'status' });
   const reason = h('input', { id: `rv-${m.id}`, type: 'text', autocomplete: 'off', maxlength: '300',
@@ -362,7 +373,8 @@ export function machineAdmin(m, activeMachines = [], reload) {
   return h('div', { class: 'mc-admin' },
     h('div', { class: 'mc-admin-bar' },
       h('div', { class: 'mc-admin-state' },
-        tag(tok ? tp('admin.token_active') : tp('admin.no_token'), tok ? 'op' : 'faint'),
+        unreadAt('token', unread) ? tag(unreadText('token'), 'warn')
+          : tag(tok ? tp('admin.token_active') : tp('admin.no_token'), tok ? 'op' : 'faint'),
         m.identities.length
           ? [h('span', null, h('b', { text: String(groups.length) }), tn('admin.n_repos_suffix', groups.length)),
             h('span', null, h('b', { text: String(m.identities.length) }), tn('admin.n_agents_suffix', m.identities.length)),
@@ -382,8 +394,8 @@ export function machineAdmin(m, activeMachines = [], reload) {
       m.mine === false ? null : h('div', { class: 'actions' }, h('button', { class: 'btn small danger mrevoke-btn', type: 'button', text: tp('admin.revoke_dots'),
         onclick: () => { box.hidden = false; reason.focus(); } })),
       box)
-      : h('div', { class: 'agent-meta', text: tp('admin.no_active_token_hint') }),
+      : unreadAt('token', unread) ? null : h('div', { class: 'agent-meta', text: tp('admin.no_active_token_hint') }),
     m.identities.length ? identityBlock(m)
-      : h('div', { class: 'agent-meta', text: tp('admin.no_identity') }),
+      : h('div', { class: 'agent-meta', text: unreadAt('identities', unread) ? unreadText('identities') : tp('admin.no_identity') }),
     msg);
 }

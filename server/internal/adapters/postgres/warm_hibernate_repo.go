@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -26,29 +27,40 @@ const listWarmHibernateCandidatesSQL = `
 		       u.login,
 		       ag.machine_id,
 		       (s.ended_at IS NOT NULL) AS session_ended,
-		       EXISTS (
-		           SELECT 1
-		           FROM actions la
-		           LEFT JOIN installations li ON li.id = la.target_installation_id
-		           WHERE la.type IN ('odea/host.session.spawn', 'spawn')
-		             AND la.state IN ('done', 'in_progress')
-		             AND (
-		                 (s.spawn_action_id IS NOT NULL AND la.id = s.spawn_action_id)
-		                 OR la.target_session_id = s.id
-		                 OR (
-		                     s.session_key IS NOT NULL
-		                     AND length(btrim(s.session_key)) > 0
-		                     AND (
-		                         la.result->>'session_key' = s.session_key
-		                         OR la.result->>'session_id' = s.session_key
-		                     )
-		                     AND (
-		                         li.machine_id = ag.machine_id
-		                         OR (la.parameters ? 'machine_id' AND (la.parameters->>'machine_id') ~ '^[0-9]+$' AND (la.parameters->>'machine_id')::bigint = ag.machine_id)
-		                     )
+		       CASE
+		           WHEN EXISTS (
+		               SELECT 1
+		               FROM actions la
+		               WHERE la.type IN ('odea/host.session.spawn', 'spawn')
+		                 AND la.state IN ('done', 'in_progress')
+		                 AND s.spawn_action_id IS NOT NULL
+		                 AND la.id = s.spawn_action_id
+		           ) THEN TRUE
+		           WHEN EXISTS (
+		               SELECT 1
+		               FROM actions la
+		               WHERE la.type IN ('odea/host.session.spawn', 'spawn')
+		                 AND la.state IN ('done', 'in_progress')
+		                 AND la.target_session_id = s.id
+		           ) THEN TRUE
+		           ELSE EXISTS (
+		               SELECT 1
+		               FROM actions la
+		               LEFT JOIN installations li ON li.id = la.target_installation_id
+		               WHERE la.type IN ('odea/host.session.spawn', 'spawn')
+		                 AND la.state IN ('done', 'in_progress')
+		                 AND s.session_key IS NOT NULL
+		                 AND length(btrim(s.session_key)) > 0
+		                 AND (
+		                     la.result->>'session_key' = s.session_key
+		                     OR la.result->>'session_id' = s.session_key
 		                 )
-		             )
-		       ) AS launched_by_agora,
+		                 AND (
+		                     li.machine_id = ag.machine_id
+		                     OR (la.parameters ? 'machine_id' AND (la.parameters->>'machine_id') ~ '^[0-9]+$' AND (la.parameters->>'machine_id')::bigint = ag.machine_id)
+		                 )
+		           )
+		       END AS launched_by_agora,
 		       EXISTS (
 		           SELECT 1 FROM handoffs h
 		           WHERE h.session_id = s.id AND h.state IN ('handoff_note', 'launch', 'hibernated')
@@ -88,6 +100,7 @@ const listWarmHibernateCandidatesSQL = `
 		           SELECT MAX(m.created_at)
 		           FROM messages m
 		           WHERE m.author_session = s.id
+		             AND m.deleted_at IS NULL
 		       ) AS last_message_at,
 		       (
 		           SELECT MAX(am.minute)
@@ -341,10 +354,11 @@ func (r *OrchestrationRepo) SetHandoffLaunchAction(ctx context.Context, handoffI
 	return out, nil
 }
 
-// PostHandoffStageLines inserts a passive handoff lifecycle system line
-// (event='invited', event_data.by='handoff') in every open, non-archived thread
-// where predecessorSessionID participates alongside at least one other
-// participant, without modifying threads.last_activity_at.
+// PostHandoffStageLines writes/updates a passive handoff lifecycle system line
+// (event='invited', by='handoff') for each open, non-archived thread of the
+// predecessor session where it participates alongside at least one other
+// participant, once per handoff and per thread, updating the existing line
+// instead of creating a duplicate.
 func (r *OrchestrationRepo) PostHandoffStageLines(
 	ctx context.Context,
 	predecessorSessionID int64,
@@ -356,45 +370,136 @@ func (r *OrchestrationRepo) PostHandoffStageLines(
 		return nil, nil
 	}
 	q := QuerierFromContext(ctx, r.pool)
+	var line struct {
+		Handoff struct {
+			HandoffID int64 `json:"handoff_id"`
+		} `json:"handoff"`
+	}
+	if err := json.Unmarshal(eventData, &line); err != nil {
+		return nil, fmt.Errorf("post handoff stage lines for session %d: decode event data: %w", predecessorSessionID, err)
+	}
+	handoffID := line.Handoff.HandoffID
+	if handoffID <= 0 {
+		return nil, fmt.Errorf("post handoff stage lines for session %d: no handoff id in event data", predecessorSessionID)
+	}
+	targets, err := handoffStageTargetThreads(ctx, q, predecessorSessionID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.HandoffTransferredThread, 0)
+	for _, tgt := range targets {
+		existingID, err := handoffStageLineID(ctx, q, tgt.threadID, handoffID)
+		if err != nil {
+			return nil, err
+		}
+		msgID := existingID
+		if msgID > 0 {
+			if err := updateHandoffStageLine(ctx, q, msgID, tgt.threadID, content, eventData); err != nil {
+				return nil, err
+			}
+		} else {
+			msgID, err = insertHandoffStageLine(ctx, q, tgt, content, eventData, now)
+			if err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, domain.HandoffTransferredThread{ThreadID: tgt.threadID, MessageID: msgID})
+	}
+	return out, nil
+}
+
+// handoffStageTargetThread is an open thread a handoff line belongs to, with
+// the columns the inserted message copies from it.
+type handoffStageTargetThread struct {
+	threadID    int64
+	ownerUserID *int64
+	teamID      *int64
+}
+
+// handoffStageTargetThreads returns the distinct open, non-archived threads of
+// predecessorSessionID where it participates alongside at least one other
+// participant.
+func handoffStageTargetThreads(ctx context.Context, q Querier, predecessorSessionID int64) ([]handoffStageTargetThread, error) {
 	rows, err := q.Query(ctx, `
-		WITH target_threads AS (
-			SELECT DISTINCT ON (tp.thread_id)
-			       tp.thread_id, t.owner_user_id, t.team_id
-			FROM thread_participants tp
-			JOIN threads t ON t.id = tp.thread_id
-			WHERE tp.session_id = $1
-			  AND t.state = 'open'
-			  AND t.archived_at IS NULL
-			  AND EXISTS (
+		SELECT DISTINCT ON (tp.thread_id)
+		       tp.thread_id, t.owner_user_id, t.team_id
+		FROM thread_participants tp
+		JOIN threads t ON t.id = tp.thread_id
+		WHERE tp.session_id = $1
+		  AND t.state = 'open'
+		  AND t.archived_at IS NULL
+		  AND EXISTS (
 			      SELECT 1 FROM thread_participants other
 			      WHERE other.thread_id = tp.thread_id
 			        AND other.session_id IS DISTINCT FROM $1
 			  )
-			ORDER BY tp.thread_id ASC
-		)
-		INSERT INTO messages (
-			thread_id, owner_user_id, team_id, kind,
-			content, event, event_data, created_at
-		)
-		SELECT tt.thread_id, tt.owner_user_id, tt.team_id, 'system',
-		       $2, 'invited', $3, $4
-		FROM target_threads tt
-		RETURNING thread_id, id
-	`, predecessorSessionID, content, nullableJSON(eventData), now)
+		ORDER BY tp.thread_id ASC
+	`, predecessorSessionID)
 	if err != nil {
 		return nil, fmt.Errorf("post handoff stage lines for session %d: %w", predecessorSessionID, err)
 	}
 	defer rows.Close()
-
-	out := make([]domain.HandoffTransferredThread, 0)
+	var targets []handoffStageTargetThread
 	for rows.Next() {
-		var tr domain.HandoffTransferredThread
-		if err := rows.Scan(&tr.ThreadID, &tr.MessageID); err != nil {
-			return nil, fmt.Errorf("scan handoff stage line: %w", err)
+		var tgt handoffStageTargetThread
+		if err := rows.Scan(&tgt.threadID, &tgt.ownerUserID, &tgt.teamID); err != nil {
+			return nil, fmt.Errorf("scan handoff stage line target: %w", err)
 		}
-		out = append(out, tr)
+		targets = append(targets, tgt)
 	}
-	return out, rows.Err()
+	return targets, rows.Err()
+}
+
+// handoffStageLineID returns the id of the handoff line threadID already
+// carries for handoffID, 0 when the thread has none yet.
+func handoffStageLineID(ctx context.Context, q Querier, threadID, handoffID int64) (int64, error) {
+	var id int64
+	err := q.QueryRow(ctx, `
+		SELECT m.id
+		FROM messages m
+		WHERE m.thread_id = $1
+		  AND m.event = 'invited'
+		  AND (m.event_data->'handoff'->>'handoff_id')::bigint = $2
+		ORDER BY m.id ASC
+		LIMIT 1
+	`, threadID, handoffID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("find handoff stage line of thread %d: %w", threadID, err)
+	}
+	return id, nil
+}
+
+// updateHandoffStageLine moves an existing handoff line to the new stage.
+func updateHandoffStageLine(ctx context.Context, q Querier, messageID, threadID int64, content string, eventData []byte) error {
+	if _, err := q.Exec(ctx, `
+		UPDATE messages
+		SET content = $1, event_data = $2
+		WHERE id = $3 AND thread_id = $4
+	`, content, nullableJSON(eventData), messageID, threadID); err != nil {
+		return fmt.Errorf("update handoff stage line %d of thread %d: %w", messageID, threadID, err)
+	}
+	return nil
+}
+
+// insertHandoffStageLine inserts a new handoff stage system message and
+// returns its id.
+func insertHandoffStageLine(ctx context.Context, q Querier, tgt handoffStageTargetThread, content string, eventData []byte, now time.Time) (int64, error) {
+	var id int64
+	err := q.QueryRow(ctx, `
+		INSERT INTO messages (
+			thread_id, owner_user_id, team_id, kind,
+			content, event, event_data, created_at
+		)
+		VALUES ($1, $2, $3, 'system', $4, 'invited', $5, $6)
+		RETURNING id
+	`, tgt.threadID, tgt.ownerUserID, tgt.teamID, content, nullableJSON(eventData), now).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("insert handoff stage line of thread %d: %w", tgt.threadID, err)
+	}
+	return id, nil
 }
 
 // HibernatedHandoffExists reports whether the session sleeps in a hibernated

@@ -12,12 +12,43 @@ import { imageFrame, fileCard, thumbnail } from '../attachments/attachments.js';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, isLiveSection, documentImages, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, imageRank, headerTitle, keyStroke, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.js';
-import { blockCommentButtonState } from './decks-pure.js';
+import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.js';
 import { ic, windowName, nameIt } from './decks-screen-shared.js';
+
+// The scroll of a zone stays on what is read through a rendering: its markers (blocks,
+// highlighted passages, text elements) are measured before, and put back after.
+const MARKERS_SEL = '.trv-bl[data-bloc], .trv-card[data-bloc], .trv-part[data-bloc], mark.trv-pas[data-p], '
+  + '.doc-body p, .doc-body li, .doc-body h1, .doc-body h2, .doc-body h3, .doc-body h4, .doc-body pre, .doc-body blockquote, .doc-body table, .doc-body img';
+function markerKey(el) {
+  if (el.tagName === 'MARK') return `m${el.dataset.p}`;
+  if (!el.closest('.doc-body')) return `b${el.dataset.bloc}`;
+  const b = el.closest('[data-bloc]');
+  return `t${b ? b.dataset.bloc : ''}|${el.tagName}|${el.tagName === 'IMG' ? el.getAttribute('src') : el.textContent.slice(0, 200)}`;
+}
+function measureMarkers(zone) {
+  const base = zone.getBoundingClientRect().top;
+  return [...zone.querySelectorAll(MARKERS_SEL)].filter((el) => el.getClientRects().length)
+    .map((el) => ({ cle: markerKey(el), haut: el.getBoundingClientRect().top - base }));
+}
+/**
+ * Before a rendering of `zone`: what is being read there (the commented passage first);
+ * returns the function that, after rendering, puts it back.
+ */
+function keepReading(zone) {
+  const scroll = zone.scrollTop;
+  const a = document.activeElement;
+  const input = a && a.tagName === 'TEXTAREA' ? /** @type {HTMLElement|null} */ (a.closest('.trv-pc[data-p]')) : null;
+  const markers = zone.clientHeight ? readingMarkers(measureMarkers(zone), zone.clientHeight, input ? `m${input.dataset.p}` : null) : [];
+  return () => {
+    zone.scrollTop = scroll;
+    const d = markers.length ? readOffset(markers, measureMarkers(zone)) : null;
+    if (d) zone.scrollTop = scroll + d;
+  };
+}
 
 /** the center of the deck screen and the head of a card: the central zone, the header and section blocks, their attachments, the actions menu, the proposals marks, the versions and history, and the video workshop. */
 export function createDeckCardHead({
-  boardCols, keepReading, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, reading, canFile, moveDialog, canCorrect, correctDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark,
+  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, canFile, canCorrect, correctDialog, moveDialog, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark,
 }) {
   function drawCenter(v) {
     const cols = boardCols();
@@ -145,21 +176,8 @@ export function createDeckCardHead({
     const image = attachment && attachment.classList.contains('trv-section-img');
     return h('div', { class: `trv-section-c${image ? ' with-image' : ''}` },
       h('div', { class: 'trv-sect-tx' }, h('h2', { class: 'trv-section-t', text: headerTitle(b) }),
-        d ? renderedText(b.id, d, `msg-body trv-md trv-section-d${reading() ? ' doc-body' : ''}`) : null),
+        d ? renderedText(b.id, d, 'msg-body trv-md trv-section-d') : null),
       attachment);
-  }
-
-  /**
-   * "Move…" of a block or section: the places window (v65 server, open thread); nothing
-   * otherwise.
-   */
-  function moveButton(b) {
-    if (!canFile() || b.archived) return null;
-    const x = h('button', { class: 'trv-exp', type: 'button', dataset: { f: `d${b.id}` }, title: tp('te.move_dots'),
-      'aria-label': isLiveSection(b) ? tp('te.move_sec_aria', { titre: headerTitle(b) }) : tp('te.move_block_aria', { id: b.id }) },
-    ic('deplacer'), h('span', { text: tp('te.move_btn') }));
-    x.addEventListener('click', (ev) => { ev.stopPropagation(); moveDialog(b.id); });
-    return x;
   }
 
   // -- proposals (v65 server)
@@ -167,11 +185,10 @@ export function createDeckCardHead({
   /**
    * The actions of a block, beside its signature: its open proposals, and, in a deck to
    * decide, the ⋯ menu holding Correct, Move and history: the card only shows the human
-   * deciding and commenting. A document to read keeps its actions inline.
+   * deciding and commenting.
    */
   function blockActions(b) {
-    const g = [propositionsMark(b), reading() ? correctButton(b) : blockMenuButton(b),
-      ...(reading() ? [moveButton(b)] : [])].filter(Boolean);
+    const g = [propositionsMark(b), blockMenuButton(b)].filter(Boolean);
     return g.length ? h('span', { class: 'trv-gb' }, g) : null;
   }
 
@@ -226,15 +243,6 @@ export function createDeckCardHead({
     return x;
   }
 
-  function correctButton(b) {
-    if (!canCorrect(b)) return null;
-    const x = h('button', { class: 'trv-exp', type: 'button', dataset: { f: `k${b.id}` }, title: tp('te.edit_tip'),
-      'aria-label': isSection(b) ? tp('te.edit_sec_aria', { titre: headerTitle(b) }) : tp('te.edit_block_aria', { id: b.id }) },
-    ic('crayon'), h('span', { text: tp('te.edit_btn') }));
-    x.addEventListener('click', (ev) => { ev.stopPropagation(); correctDialog(b.id); });
-    return x;
-  }
-
   /**
    * "version N" of the signature opens the block history; in a deck to decide, history lives
    * in the block ⋯: the text is no longer clickable.
@@ -271,11 +279,7 @@ export function createDeckCardHead({
   }
 
   function versionsButton(b) {
-    if (!reading()) return h('span', { text: `version ${b.version}` });
-    const x = h('button', { class: 'trv-to', type: 'button', dataset: { f: `v${b.id}` }, title: tp('te.block_history'),
-      'aria-label': tp('te.ver_hist_aria', { v: b.version, id: b.id }), text: `version ${b.version}` });
-    x.addEventListener('click', (ev) => { ev.stopPropagation(); historyDialog(b.id); });
-    return x;
+    return h('span', { text: `version ${b.version}` });
   }
 
   /**

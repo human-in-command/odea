@@ -200,7 +200,7 @@ type stores struct {
 func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) services {
 	authSvc := newAuthService(clk, repos.txMgr, repos.auth, repos.machine, repos.session, repos.gateway)
 	enrollSvc := newEnrollmentService(clk, repos.txMgr, repos.auth, repos.machine)
-	machineSvc := newMachinesService(repos.machine)
+	machineSvc := newMachinesService(logger, repos.machine)
 	sessionSvc := newSessionService(clk, repos.txMgr, repos.session, repos.orchestration, st.ephemeral)
 	messagingSvc := newMessagingService(cfg, logger, clk, repos, st)
 	sessionSvc.SetLocation(cfg.Location)
@@ -296,6 +296,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		}
 	})
 
+	workerSvc.SetTickMetrics(metrics)
 	incidentSvc := incidentsapp.NewService(repos.incident, clk, logger, metrics)
 	svcs.orchestration.SetIncidentService(incidentSvc)
 	stuckDetector := workerapp.NewStuckSessionDetector(

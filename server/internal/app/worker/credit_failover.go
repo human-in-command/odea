@@ -178,11 +178,10 @@ func (s *Service) handleCreditBlockedSession(
 	out.effects++
 	out.machineEvents = append(out.machineEvents, pendingMachineEvent{
 		MachineID: c.sess.MachineID,
-		EventType: "action.created",
-		Payload: map[string]any{
-			"action_id":  act.ID,
-			"machine_id": c.sess.MachineID,
-			"type":       act.Type,
+		Event: domain.LiveActionCreated{
+			ActionID:  act.ID,
+			MachineID: c.sess.MachineID,
+			Type:      act.Type,
 		},
 	})
 	return out

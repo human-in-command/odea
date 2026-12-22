@@ -321,6 +321,10 @@ type DeckDetailResponse struct {
 	HumanState    DocumentHumanState  `json:"human_state"`
 	Feedback      *DeckFeedbackLookup `json:"feedback,omitempty"`
 	Refs          *TextRefsResponse   `json:"refs,omitempty"`
+	// PendingRemarkIDs are the human's open remarks the next feedback carries, the
+	// round the send or the validate will close; empty for an agent, which has no round.
+	PendingRemarkIDs []int64 `json:"pending_remark_ids"`
+	PendingRemarks   int     `json:"pending_remarks"`
 }
 
 // DeckReadyResponse is POST /api/v3/threads/{thread_id}/decks/{document_id}/ready.

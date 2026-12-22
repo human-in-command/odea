@@ -87,9 +87,7 @@ func (s *Service) PutConnectorSessionMetrics(
 		acks[i] = s.processConnectorMetricWorkItem(ctx, actor, w, autoCfg, observed[w.it.SessionID], now)
 	}
 	if len(acks) > 0 {
-		s.publishUIEvent(ctx, actor.UserID, "session.metrics", map[string]any{
-			"machine_id": actor.MachineID,
-		})
+		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionMetrics{MachineID: actor.MachineID})
 	}
 	return acks, nil
 }
@@ -183,6 +181,18 @@ func findMetricSessionInstallation(it ConnectorSessionMetricInput, g orchestrati
 	return domain.Installation{}, false
 }
 
+func resolveConnectorContextMax(model string, ctxMax *int) (*int, *string, *string, *string) {
+	if ctxMax != nil && *ctxMax > 0 {
+		return ctxMax, nil, nil, nil
+	}
+	win := domain.ResolveContextWindow(model, ctxMax, nil)
+	if win.Value != nil {
+		v := *win.Value
+		return &v, &win.Source, &win.Reliability, &win.Note
+	}
+	return nil, nil, nil, nil
+}
+
 func prepareConnectorSessionMetrics(items []ConnectorSessionMetricInput, machineID int64, guards map[int64]orchestrationports.ConnectorSessionGuard, insts []domain.Installation, now time.Time) ([]ConnectorSessionAck, []*connectorSessionMetricWork, []domain.SessionMetricRecord) {
 	acks := make([]ConnectorSessionAck, len(items))
 	work := make([]*connectorSessionMetricWork, len(items))
@@ -198,21 +208,25 @@ func prepareConnectorSessionMetrics(items []ConnectorSessionMetricInput, machine
 		mState := normalizeMetricState(it.MetricState)
 		capsJSON := marshalSessionCapabilities(it.Present, it.Missing, it.MissingKinds, it.Version)
 		measuredAt := now
+		ctxMaxVal, ctxMaxSource, ctxMaxRel, ctxMaxNote := resolveConnectorContextMax(it.Model, it.ContextMax)
 		recs = append(recs, domain.SessionMetricRecord{
-			SessionID:      it.SessionID,
-			ContextUsed:    it.ContextUsed,
-			ContextMax:     it.ContextMax,
-			Nature:         nature,
-			MetricState:    mState,
-			MetricReason:   strings.TrimSpace(it.MetricReason),
-			MeasuredAt:     &measuredAt,
-			MeasuredFor:    it.MeasuredFor,
-			Model:          strings.TrimSpace(it.Model),
-			Reasoning:      strings.TrimSpace(it.Reasoning),
-			Capabilities:   capsJSON,
-			InTurn:         it.InTurn,
-			InstallationID: instID,
-			ToolAccountID:  accID,
+			SessionID:             it.SessionID,
+			ContextUsed:           it.ContextUsed,
+			ContextMax:            ctxMaxVal,
+			ContextMaxSource:      ctxMaxSource,
+			ContextMaxReliability: ctxMaxRel,
+			ContextMaxNote:        ctxMaxNote,
+			Nature:                nature,
+			MetricState:           mState,
+			MetricReason:          strings.TrimSpace(it.MetricReason),
+			MeasuredAt:            &measuredAt,
+			MeasuredFor:           it.MeasuredFor,
+			Model:                 strings.TrimSpace(it.Model),
+			Reasoning:             strings.TrimSpace(it.Reasoning),
+			Capabilities:          capsJSON,
+			InTurn:                it.InTurn,
+			InstallationID:        instID,
+			ToolAccountID:         accID,
 		})
 		work[i] = &connectorSessionMetricWork{
 			it:            it,

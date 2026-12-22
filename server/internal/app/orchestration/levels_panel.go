@@ -101,8 +101,9 @@ type LevelsPanelView struct {
 }
 
 // GetLevelsPanel says what each level gives right now, with the very rule that
-// arbitrates a launch (arbitrationBoard), and what it gave lately.
-func (s *Service) GetLevelsPanel(ctx context.Context, actor domain.Actor) (LevelsPanelView, error) {
+// arbitrates a launch (arbitrationBoard), and what it gave lately. A kind of project
+// reads the levels and the next launch as a launch in such a project would.
+func (s *Service) GetLevelsPanel(ctx context.Context, actor domain.Actor, kind domain.ProjectKind) (LevelsPanelView, error) {
 	if actor.Kind != domain.ActorOperator && !actor.CanAdmin() {
 		return LevelsPanelView{}, domain.Forbidden(
 			apiv3.CodeUIOnly,
@@ -132,13 +133,19 @@ func (s *Service) GetLevelsPanel(ctx context.Context, actor domain.Actor) (Level
 		board.models = nil
 	}
 
+	boardFor := board.usualBoard
+	if kind != "" {
+		marked := board.forProject(installations, kind.Marks())
+		boardFor = func(int) *arbitrationBoard { return marked }
+	}
+
 	view := LevelsPanelView{EvaluatedAt: board.now, Overrides: board.overrides, Choices: board.choices}
 	for _, rank := range domain.AllLevelRanks {
-		view.Levels = append(view.Levels, board.usualBoard(rank).panelLevel(rank))
+		view.Levels = append(view.Levels, boardFor(rank).panelLevel(rank))
 	}
 
 	view.Models = board.panelModels(installations)
-	if next, _ := board.usualBoard(domain.StandardRank).pick(domain.StandardRank); next != nil {
+	if next, _ := boardFor(domain.StandardRank).automaticPick(domain.StandardRank); next != nil {
 		view.NextLaunch = &LevelsPanelNextLaunch{
 			Level:    domain.LevelRoles[domain.StandardRank],
 			Provider: next.Model.Account,
@@ -176,7 +183,7 @@ func (b *arbitrationBoard) usualBoard(rank int) *arbitrationBoard {
 
 // panelLevel says what a level gives right now.
 func (b *arbitrationBoard) panelLevel(rank int) LevelsPanelLevel {
-	selected, reason := b.pick(rank)
+	selected, reason := b.automaticPick(rank)
 	out := LevelsPanelLevel{Rank: rank}
 	// A fallback is a model of another level: none of this one's candidates won.
 	won := selected

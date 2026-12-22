@@ -49,7 +49,7 @@ function openDeckModalForm(win, panel, labelledBy, onClose) {
 }
 
 export function createDeckDialogs({
-  state, tid, docId, win, canWrite, canFile, canCorrect, block, words, reading,
+  state, tid, docId, win, canWrite, canFile, canCorrect, block, words,
   draw, read, showBlock, doSignal,
 }) {
   /** @type {ReturnType<typeof openDialog> | null} */
@@ -91,8 +91,7 @@ export function createDeckDialogs({
   }
 
   /** The block one is at, to propose a nearby place. */
-  const hereBlock = () => (reading() ? (state.garde === null && state.lu !== null ? state.lu : state.courant)
-    : (state.entete !== null ? state.entete : state.courant));
+  const hereBlock = () => (state.entete !== null ? state.entete : state.courant);
 
   /** What the agent receives: the remark as `odea travail lire` shows it to them. */
   function agentDialog(f) {

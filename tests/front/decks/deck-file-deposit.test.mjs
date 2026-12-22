@@ -96,6 +96,18 @@ test('still-extensible grouped lines are re-read', () => {
   assert.deepEqual(T.linesToReread([recente, vieille, autre], t0), [9536]);
 });
 
+test('a handoff line in a transitional stage is re-read, whatever its age', () => {
+  const t0 = Date.parse('2026-10-09T22:10:00Z');
+  const rel = (stage, extra = {}) => ligne(
+    { handoff: stage ? { handoff_id: 77, stage } : { handoff_id: 77, successor: 'y@m#2' } },
+    { id: 9600, event: 'invited', created_at: '2026-10-09T21:00:00Z', ...extra });
+  assert.equal(T.isHandoffStageLine(rel('note_deposited')), true);
+  assert.equal(T.isHandoffStageLine(rel('launch_requested')), true);
+  assert.equal(T.isHandoffStageLine(rel(null)), false); // completed takeover: no stage
+  assert.equal(T.isHandoffStageLine(ligne({ handoff: { handoff_id: 77, stage: 'note_deposited' } })), false); // not invited
+  assert.deepEqual(T.linesToReread([rel('note_deposited'), rel('launch_requested', { id: 9601 }), rel(null, { id: 9602 })], t0), [9600, 9601]);
+});
+
 test('a file filed in a document cannot be deleted; the 409 is stated plainly', () => {
   assert.equal(D.deletable({ genre: 'image', id: 80, message_id: null }), false);
   assert.equal(D.deletable({ genre: 'pdf', id: 81 }), false);

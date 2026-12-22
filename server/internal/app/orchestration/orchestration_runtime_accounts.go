@@ -2,7 +2,6 @@ package orchestration
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -339,18 +338,15 @@ func (s *Service) maybeWakeCreditResumed(
 	if err != nil {
 		return
 	}
-	raw, _ := json.Marshal(map[string]any{"reason": "credit_resumed"})
+	// The payload holds a constant: it cannot fail to encode.
+	ev, _ := ports.NewEvent(domain.LiveCreditResumed{Reason: "credit_resumed"}, "", now)
 	for _, m := range machines {
 		if m.ID <= 0 || m.RetiredAt != nil {
 			continue
 		}
 		ch := MachineDeliveryChannel(m.ID)
-		_ = s.bus.Publish(ctx, ch, ports.Event{
-			Channel:    ch,
-			Type:       "credit.resumed",
-			Payload:    raw,
-			OccurredAt: now,
-		})
+		ev.Channel = ch
+		_ = s.bus.Publish(ctx, ch, ev)
 	}
 }
 

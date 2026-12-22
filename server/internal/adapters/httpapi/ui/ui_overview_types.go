@@ -97,6 +97,7 @@ type OverviewSession struct {
 	Answer            *httpx.SessionAnswerView `json:"answer"`
 	Hibernated        bool                     `json:"hibernated"`
 	HibernatedAt      *string                  `json:"hibernated_at"`
+	SpawnParentCode   *string                  `json:"spawn_parent_code"`
 	DeliveryBlocked   *string                  `json:"delivery_blocked"`
 	Waiting           *bool                    `json:"waiting"`
 	StartedAt         string                   `json:"started_at"`

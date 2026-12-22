@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -154,8 +155,9 @@ func TestChooseCreditSwitchTargetKeepsTheLevel(t *testing.T) {
 		}
 		return c.Model.ID
 	}
-	if got := pick(ExpertRank, 20, 20, nil, nil); got != "gemini-4-neon-high" {
-		t.Errorf("expert target = %q, want gemini-4-neon-high", got)
+	// Opus is the expert line of Gemini's Claude models, listed first.
+	if got := pick(ExpertRank, 20, 20, nil, nil); got != "claude-opus-5-5" {
+		t.Errorf("expert target = %q, want claude-opus-5-5", got)
 	}
 	// Only a weaker model has room: the session stays where it is.
 	if got := pick(ExpertRank, 95, 5, nil, nil); got != "" {
@@ -169,7 +171,7 @@ func TestChooseCreditSwitchTargetKeepsTheLevel(t *testing.T) {
 	}
 	// A model the owner disabled is never taken; one they chose for the level is.
 	var off []UserLevelOverride
-	for _, id := range []string{"gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-hydrogen-xhigh", "gemini-4-carbon-high", "gemini-4-neon-xhigh"} {
+	for _, id := range []string{"claude-opus-5-5", "gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-hydrogen-xhigh", "gemini-4-carbon-high", "gemini-4-neon-xhigh"} {
 		off = append(off, UserLevelOverride{Tool: "gemini", ModelID: id, Rank: 0})
 	}
 	if got := pick(ExpertRank, 5, 5, nil, off); got != "" {
@@ -552,9 +554,13 @@ func TestCreditSwitchTargetFreeAndLocalUnmeasured(t *testing.T) {
 		a.AccountTiers = tiers
 		return a
 	}
+	// Claude models served by Google are not gated by Google's Gemini window:
+	// they are dropped by their catalog family, not by Google's account.
+	catalog := ShippedModelCatalog()
 	var available []AvailableModel
 	for _, m := range ShippedModels() {
-		if m.Account != "anthropic" {
+		_, spec, _ := catalog.Model(m.ID)
+		if m.Account != "anthropic" && !strings.HasPrefix(spec.Family, "claude-") {
 			available = append(available, m)
 		}
 	}

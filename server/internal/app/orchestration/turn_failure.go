@@ -156,8 +156,8 @@ func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in 
 		return TurnFailureResult{}, err
 	}
 	for tid, mid := range posted {
-		s.messaging.PublishThreadWakeup(ctx, tid, "message_created", map[string]any{
-			"thread_id": tid, "message_id": mid, "event": event,
+		s.messaging.PublishThreadWakeup(ctx, tid, domain.LiveMessageCreated{
+			ThreadID: tid, MessageID: mid, Event: event,
 		}, now)
 	}
 	s.publishTurnFailureActions(ctx, actor.MachineID, retryAct, retryTermAct)
@@ -387,9 +387,9 @@ func (s *Service) publishTurnFailureActions(ctx context.Context, machineID int64
 		if act == nil {
 			continue
 		}
-		s.publishMachineWake(ctx, machineID, "action.requested", map[string]any{
-			"action_id": act.ID,
-			"type":      act.Type,
+		s.publishMachineWake(ctx, machineID, domain.LiveActionRequested{
+			ActionID: act.ID,
+			Type:     act.Type,
 		})
 	}
 }

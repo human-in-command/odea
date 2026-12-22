@@ -19,7 +19,7 @@
  * What the strict allowlist keeps of one window: no `totals`, only the rows the card draws.
  * @typedef {object} SanitizedCommandWindow
  * @property {number} days
- * @property {Array.<{command: string, uses: number, refused: number, errors: number, top_error: string, p50_ms: number, p95_ms: number}>} by_command
+ * @property {Array.<{command: string, uses: number, refused: number, errors: number, top_error: string, usage_reasons: Array.<{reason: string, name: string, uses: number}>, p50_ms: number, p95_ms: number}>} by_command
  * @property {Array.<{agent_id: number, handle: string, uses: number, refused: number, errors: number}>} by_agent
  */
 
@@ -51,6 +51,18 @@ const LABELS = {
     'cmd.more': '+{n} more command(s)',
     'cmd.unknown': 'unknown command',
     'cmd.error_usage': 'mistyped',
+    'cmd.reason_unknown_command': 'unknown command',
+    'cmd.reason_unknown_option': 'unknown option',
+    'cmd.reason_option_without_value': 'option without its value',
+    'cmd.reason_option_unexpected_value': 'option takes no value',
+    'cmd.reason_option_repeated': 'option given twice',
+    'cmd.reason_option_required': 'required option missing',
+    'cmd.reason_argument_missing': 'argument missing',
+    'cmd.reason_argument_extra': 'too many arguments',
+    'cmd.reason_not_an_integer': 'not an integer',
+    'cmd.reason_not_positive': 'not a positive number',
+    'cmd.reason_not_a_choice': 'not one of the choices',
+    'cmd.reason_text_missing': 'text missing',
   },
   fr: {
     'cmd.title': 'Commandes des agents',
@@ -77,6 +89,18 @@ const LABELS = {
     'cmd.more': '+{n} autre(s) commande(s)',
     'cmd.unknown': 'commande inconnue',
     'cmd.error_usage': 'mal écrite',
+    'cmd.reason_unknown_command': 'commande inconnue',
+    'cmd.reason_unknown_option': 'option inconnue',
+    'cmd.reason_option_without_value': 'option sans sa valeur',
+    'cmd.reason_option_unexpected_value': 'option qui ne prend pas de valeur',
+    'cmd.reason_option_repeated': 'option donnée deux fois',
+    'cmd.reason_option_required': 'option obligatoire absente',
+    'cmd.reason_argument_missing': 'argument manquant',
+    'cmd.reason_argument_extra': 'arguments en trop',
+    'cmd.reason_not_an_integer': 'pas un nombre entier',
+    'cmd.reason_not_positive': 'pas un nombre positif',
+    'cmd.reason_not_a_choice': 'hors des choix proposés',
+    'cmd.reason_text_missing': 'texte manquant',
   },
 };
 
@@ -120,6 +144,11 @@ function sanitizeWindow(raw, days) {
       command: slug(c && c.command),
       ...totals(c),
       top_error: slug((list(c && c.top_errors)[0] || {}).error),
+      usage_reasons: list(c && c.usage_reasons).map((r) => ({
+        reason: slug(r && r.reason),
+        name: slug(r && r.name),
+        uses: count(r && r.uses),
+      })).filter((r) => r.reason && r.uses),
       p50_ms: count(c && c.p50_ms),
       p95_ms: count(c && c.p95_ms),
     })).filter((c) => c.command && c.uses),
@@ -171,6 +200,34 @@ function failureTone(errors, uses) {
   return errors / uses >= 0.05 ? 'warn' : '';
 }
 
+/**
+ * The reasons of a command's mistyped uses, one line per reason, the most frequent first, with
+ * the options or arguments concerned.
+ * @param {Array.<{reason: string, name: string, uses: number}>} rows
+ * @returns {Array.<{label: string, uses: number, names: string}>}
+ */
+function reasonLines(rows) {
+  /** @type {Map.<string, {uses: number, names: Array.<{name: string, uses: number}>}>} */
+  const byReason = new Map();
+  for (const r of rows) {
+    const group = byReason.get(r.reason) || { uses: 0, names: [] };
+    group.uses += r.uses;
+    if (r.name) group.names.push({ name: r.name, uses: r.uses });
+    byReason.set(r.reason, group);
+  }
+  return [...byReason].sort((a, b) => b[1].uses - a[1].uses || a[0].localeCompare(b[0]))
+    .map(([reason, group]) => {
+      const key = 'cmd.reason_' + reason;
+      const label = commandsT(key);
+      return {
+        label: label === key ? reason : label,
+        uses: group.uses,
+        names: group.names.sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name))
+          .map((n) => `${n.name} ×${n.uses}`).join(', '),
+      };
+    });
+}
+
 const shown = (x) => ({
   uses: x.uses,
   refused: x.refused,
@@ -201,6 +258,7 @@ export function buildCommandsCardModel(sanitized, windowKey = '7d', { maxCommand
       command: c.command === 'unknown' ? commandsT('cmd.unknown') : c.command,
       ...shown(c),
       error: c.top_error === 'usage' ? commandsT('cmd.error_usage') : c.top_error || '—',
+      reasons: reasonLines(c.usage_reasons),
       p50: formatMs(c.p50_ms),
       p95: formatMs(c.p95_ms),
     })),

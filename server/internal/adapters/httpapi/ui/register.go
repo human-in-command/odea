@@ -18,7 +18,7 @@ import (
 // importing httpapi/content or ports/content.
 type ContentBridge interface {
 	ListHumanSelfAgentIDs(ctx context.Context, userID int64) (map[int64]struct{}, error)
-	ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64) ([]httpx.DeckInboxQueryRow, error)
+	ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64, scope domain.DeckInboxScope) ([]httpx.DeckInboxQueryRow, error)
 	LoadDeckToReviewCounts(ctx context.Context, deckIDs []int64) (map[int64]int, error)
 	LoadDeckNewsBulk(ctx context.Context, userID int64, deckIDs []int64, selfIDs map[int64]struct{}) (map[int64]httpx.DeckNewsCounts, error)
 	ListVisibleDeckThreadsBulk(ctx context.Context, userID int64, deckIDs []int64) (map[int64][]domain.DeckThreadLink, error)
@@ -186,7 +186,7 @@ type Deps struct {
 	LoadVisibleThread               func(ctx context.Context, userID, threadID int64) (ThreadMeta, error)
 	WakeHibernatedHandoffsForThread func(ctx context.Context, threadID int64) error
 	LaunchSession                   func(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error)
-	PublishReconnectWake            func(ctx context.Context, machineID int64, eventType, streamID, step, tool string)
+	PublishReconnectWake            func(ctx context.Context, machineID int64, live domain.LiveEvent)
 	PasteReconnectCode              func(ctx context.Context, actor domain.Actor, streamID, code string) (domain.ReconnectStream, error)
 	CancelReconnectStream           func(ctx context.Context, actor domain.Actor, streamID string) (domain.ReconnectStream, error)
 	TerminateSession                func(ctx context.Context, actor domain.Actor, sessionID int64, comment string) (domain.Action, error)

@@ -3,10 +3,12 @@ package machines
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
 	machinesports "odea/server/internal/ports/machines"
+	"odea/shared/apiv3"
 )
 
 type machineOverviewFakeRepo struct {
@@ -14,6 +16,11 @@ type machineOverviewFakeRepo struct {
 	machinesErr       error
 	choices           []machinesports.MachineInventoryChoiceRow
 	choicesCalled     bool
+	choicesErr        error
+	ignoredErr        error
+	accountChoicesErr error
+	quotasErr         error
+	aliasesErr        error
 	ignored           []machinesports.MachineIgnoredRepoRow
 	ignoredCalled     bool
 	accountChoices    []machinesports.OverviewToolAccountChoiceRow
@@ -37,24 +44,24 @@ func (f *machineOverviewFakeRepo) ListOverviewMachines(context.Context, bool, in
 
 func (f *machineOverviewFakeRepo) ListMachineInventoryChoices(context.Context, []int64) ([]machinesports.MachineInventoryChoiceRow, error) {
 	f.choicesCalled = true
-	return f.choices, nil
+	return f.choices, f.choicesErr
 }
 
 func (f *machineOverviewFakeRepo) ListMachineIgnoredRepos(context.Context, []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
 	f.ignoredCalled = true
-	return f.ignored, nil
+	return f.ignored, f.ignoredErr
 }
 
 func (f *machineOverviewFakeRepo) ListOverviewToolAccountChoices(context.Context, bool, int64) ([]machinesports.OverviewToolAccountChoiceRow, error) {
-	return f.accountChoices, nil
+	return f.accountChoices, f.accountChoicesErr
 }
 
 func (f *machineOverviewFakeRepo) ListOverviewQuotas(context.Context, bool, int64) ([]machinesports.OverviewQuotaRow, error) {
-	return f.quotas, nil
+	return f.quotas, f.quotasErr
 }
 
 func (f *machineOverviewFakeRepo) ListOverviewToolAccountAliases(context.Context, bool, int64) ([]machinesports.OverviewAccountAliasRow, error) {
-	return f.aliases, nil
+	return f.aliases, f.aliasesErr
 }
 
 func (f *machineOverviewFakeRepo) ListOverviewToolAccounts(context.Context, bool, int64) ([]machinesports.OverviewToolAccountRow, error) {
@@ -153,32 +160,63 @@ func TestGetMachinesOverviewSnapshotFullAggregation(t *testing.T) {
 	if detail.TokenActivity.LastUsedAt == nil || !detail.TokenActivity.LastUsedAt.Equal(now) {
 		t.Fatalf("unexpected token activity: %+v", detail.TokenActivity)
 	}
+	if snap.Unread != nil || detail.Unread != nil {
+		t.Fatalf("healthy reads must name no part, got %v and %v", snap.Unread, detail.Unread)
+	}
 	if len(snap.AllOpenSessionIDs) != 1 || snap.AllOpenSessionIDs[0] != 42 {
 		t.Fatalf("unexpected AllOpenSessionIDs: %+v", snap.AllOpenSessionIDs)
 	}
 }
 
-func TestGetMachinesOverviewSnapshotBestEffortErrors(t *testing.T) {
+func TestGetMachinesOverviewSnapshotReturnsTheMachineListError(t *testing.T) {
 	boom := errors.New("db unavailable")
-	repo := &machineOverviewFakeRepo{
-		machines:    []machinesports.OverviewMachineRow{{ID: 10, Name: "devbox"}},
-		accountsErr: boom,
-		rootsErr:    boom,
-		tokenErr:    boom,
-		instsErr:    boom,
-		sessionsErr: boom,
-	}
+	repo := &machineOverviewFakeRepo{machinesErr: boom}
 	svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
 
-	snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), false, 2)
-	if err != nil {
-		t.Fatalf("expected best-effort nil error, got %v", err)
+	if _, err := svc.GetMachinesOverviewSnapshot(context.Background(), false, 2); !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want the machine list error", err)
 	}
-	detail, ok := snap.DetailsByMachine[10]
-	if !ok {
-		t.Fatalf("expected detail entry for machine 10")
+}
+
+func TestGetMachinesOverviewSnapshotNamesTheUnreadPart(t *testing.T) {
+	boom := errors.New("db unavailable")
+	cases := []struct {
+		part       apiv3.UnreadPart
+		perMachine bool
+		fail       func(*machineOverviewFakeRepo)
+	}{
+		{apiv3.UnreadPartMachineChoices, false, func(f *machineOverviewFakeRepo) { f.choicesErr = boom }},
+		{apiv3.UnreadPartIgnoredRepositories, false, func(f *machineOverviewFakeRepo) { f.ignoredErr = boom }},
+		{apiv3.UnreadPartAccountChoices, false, func(f *machineOverviewFakeRepo) { f.accountChoicesErr = boom }},
+		{apiv3.UnreadPartQuotas, false, func(f *machineOverviewFakeRepo) { f.quotasErr = boom }},
+		{apiv3.UnreadPartAccountAliases, false, func(f *machineOverviewFakeRepo) { f.aliasesErr = boom }},
+		{apiv3.UnreadPartToolAccounts, false, func(f *machineOverviewFakeRepo) { f.accountsErr = boom }},
+		{apiv3.UnreadPartConfirmedRoots, true, func(f *machineOverviewFakeRepo) { f.rootsErr = boom }},
+		{apiv3.UnreadPartTokenActivity, true, func(f *machineOverviewFakeRepo) { f.tokenErr = boom }},
+		{apiv3.UnreadPartInstallations, true, func(f *machineOverviewFakeRepo) { f.instsErr = boom }},
+		{apiv3.UnreadPartOpenSessions, true, func(f *machineOverviewFakeRepo) { f.sessionsErr = boom }},
 	}
-	if len(detail.ConfirmedRoots) != 0 || len(detail.Installations) != 0 || len(detail.OpenSessions) != 0 {
-		t.Fatalf("expected empty slices on per-machine errors, got %+v", detail)
+	for _, tc := range cases {
+		t.Run(string(tc.part), func(t *testing.T) {
+			repo := &machineOverviewFakeRepo{machines: []machinesports.OverviewMachineRow{{ID: 10, Name: "devbox"}}}
+			tc.fail(repo)
+			svc := NewService(Stores{Overview: repo, OverviewInventory: repo, OverviewAccounts: repo})
+
+			snap, err := svc.GetMachinesOverviewSnapshot(context.Background(), false, 2)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			wantSnap, wantMachine := []apiv3.UnreadPart{tc.part}, []apiv3.UnreadPart(nil)
+			if tc.perMachine {
+				wantSnap, wantMachine = nil, wantSnap
+			}
+			detail := snap.DetailsByMachine[10]
+			if !slices.Equal(snap.Unread, wantSnap) || !slices.Equal(detail.Unread, wantMachine) {
+				t.Fatalf("unread = %v, machine = %v, want %v, %v", snap.Unread, detail.Unread, wantSnap, wantMachine)
+			}
+			if len(snap.Machines) != 1 {
+				t.Fatalf("machines = %d, want the rest of the answer kept", len(snap.Machines))
+			}
+		})
 	}
 }

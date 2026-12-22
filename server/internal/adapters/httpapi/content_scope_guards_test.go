@@ -64,7 +64,7 @@ func TestPublishUIEventSkipsTeamChannelWhenNil(t *testing.T) {
 	}
 	defer func() { _ = subUser.Close() }()
 
-	rt.publishUIEvent(context.Background(), "message.created", 42, map[string]int64{"thread_id": 42})
+	rt.publishUIEvent(context.Background(), 42, domain.LiveMessagePosted{ThreadID: 42})
 
 	select {
 	case ev := <-subTeam.Events():

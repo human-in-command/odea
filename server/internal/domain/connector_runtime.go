@@ -21,30 +21,33 @@ type InventoryChoice struct {
 
 // SessionMetricRecord holds durable context, token, and capability readings for a session.
 type SessionMetricRecord struct {
-	SessionID           int64
-	ContextUsed         *int
-	ContextMax          *int
-	TokensInput         *int64
-	TokensOutput        *int64
-	TokensCacheRead     *int64
-	TokensCacheWrite    *int64
-	TokensCacheWrite5m  *int64
-	TokensCacheWrite1h  *int64
-	TokensPrompt        *int64
-	TokensPromptPerCall *int64
-	TokensRequestCount  *int
-	TokensAt            *time.Time
-	Nature              string
-	MetricState         string
-	MetricReason        string
-	MeasuredAt          *time.Time
-	MeasuredFor         *time.Time
-	Model               string
-	Reasoning           string
-	Capabilities        []byte
-	InTurn              *bool
-	InstallationID      *int64
-	ToolAccountID       *int64
+	SessionID             int64
+	ContextUsed           *int
+	ContextMax            *int
+	ContextMaxSource      *string
+	ContextMaxReliability *string
+	ContextMaxNote        *string
+	TokensInput           *int64
+	TokensOutput          *int64
+	TokensCacheRead       *int64
+	TokensCacheWrite      *int64
+	TokensCacheWrite5m    *int64
+	TokensCacheWrite1h    *int64
+	TokensPrompt          *int64
+	TokensPromptPerCall   *int64
+	TokensRequestCount    *int
+	TokensAt              *time.Time
+	Nature                string
+	MetricState           string
+	MetricReason          string
+	MeasuredAt            *time.Time
+	MeasuredFor           *time.Time
+	Model                 string
+	Reasoning             string
+	Capabilities          []byte
+	InTurn                *bool
+	InstallationID        *int64
+	ToolAccountID         *int64
 }
 
 // SessionTokenBaseline holds the previous cumulative token counters for a session

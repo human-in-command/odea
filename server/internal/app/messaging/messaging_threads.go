@@ -36,9 +36,8 @@ func (s *Service) CreateThread(ctx context.Context, actor domain.Actor, in Creat
 	if err != nil {
 		return domain.ThreadDetail{}, err
 	}
-	s.publishThreadEvent(ctx, created, notifyMach, notifyUsers, "thread_created", map[string]any{
-		"thread_id": created.ID,
-		"subject":   created.Subject,
+	s.publishThreadEvent(ctx, created, notifyMach, notifyUsers, domain.LiveThreadCreated{
+		ThreadID: created.ID, Subject: created.Subject,
 	}, now)
 	s.wakeHibernatedForOpenThread(ctx, created, creatorSessionID, "thread_created", 0)
 	shared.RecordGoalConduct(

@@ -84,7 +84,10 @@
    "mcp": {
     "project_mode": "native",
     "global_scope": "unauditable"
-   }
+   },
+   "tested_min_version": "2.1.224",
+   "tested_max_version": "2.9.999",
+   "compat_status": "supported"
   },
   {
    "outil": "zcode",
@@ -171,7 +174,10 @@
    "mcp": {
     "project_mode": "unsupported",
     "global_scope": "auditable"
-   }
+   },
+   "tested_min_version": "0.16.0",
+   "tested_max_version": "0.29.99",
+   "compat_status": "supported"
   }
  ]
 }

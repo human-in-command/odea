@@ -222,10 +222,13 @@ func (h *wakeTestHarness) lastSpawnParams(t *testing.T) map[string]any {
 
 func TestWarmHibernateWake_ModelRemovedFromAutomaticPicks(t *testing.T) {
 	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
-	// While asleep, the stored expert model (claude-opus-5-5-high) is removed from
-	// automatic picks, while gemini-4-neon-xhigh still serves expert.
+	// While asleep, the stored expert model (Opus, one line per tool now) is removed
+	// from automatic picks on Claude Code and on Gemini, while gemini-4-neon-high
+	// still serves expert.
 	h.repo.overrides = []domain.UserLevelOverride{
-		{Tool: "claude-code", ModelID: "claude-opus-5-5-high", Rank: 0},
+		{Tool: "claude-code", ModelID: "claude-opus-5-6", Rank: 0},
+		{Tool: "claude-code", ModelID: "claude-opus-5-5", Rank: 0},
+		{Tool: "gemini", ModelID: "claude-opus-5-5", Rank: 0},
 	}
 	h.seedHibernated(t, map[string]any{
 		"tool":      "claude-code",
@@ -387,8 +390,9 @@ func TestWarmHibernateWake_OldStoredHandoff(t *testing.T) {
 		t.Fatalf("old stored handoff (known model): woken=%d err=%v", woken, err)
 	}
 	spawnKnown := hKnown.lastSpawnParams(t)
-	if spawnKnown["tool"] != "gemini" || spawnKnown["model"] != "gemini-4-neon-high" || spawnKnown["level"] != "expert" {
-		t.Fatalf("old stored handoff (known model) spawned = (%v, %v, %v), want (gemini, gemini-4-neon-high, expert)",
+	// Gemini's Claude Opus is the first expert line of Gemini now.
+	if spawnKnown["tool"] != "gemini" || spawnKnown["model"] != "claude-opus-5-5" || spawnKnown["level"] != "expert" {
+		t.Fatalf("old stored handoff (known model) spawned = (%v, %v, %v), want (gemini, claude-opus-5-5, expert)",
 			spawnKnown["tool"], spawnKnown["model"], spawnKnown["level"])
 	}
 

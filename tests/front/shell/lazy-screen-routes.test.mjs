@@ -84,8 +84,6 @@ const DEFERRED_SCREENS = [
   'decks/decks-screen-grid.js',
   'decks/decks-screen-mobile.js',
   'decks/decks-screen-work.js',
-  'decks/decks-margin.js',
-  'decks/decks-margin-cards.js',
   'projects/repositories.js',
   'people/people.js',
   'people/people-pure.js',

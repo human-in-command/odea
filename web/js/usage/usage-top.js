@@ -9,12 +9,17 @@
 /** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
 /** @typedef {Reply<'GET /api/v3/ui/usage'>} UiUsageResponse */
 /** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary} Apiv3UsageSubscriptionsSummary */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate} Apiv3UsagePaidQuotaEstimate */
 
 import { clear, h } from '../core/core.js';
+import { t as tr } from '../i18n/i18n.js';
 import { buildContextCostModel, buildHandoffsModel, buildHeadlineModel,
   buildSubscriptionsModel, hasUsageTopData } from './usage-top-pure.js';
+import { buildQuotaDetailModel } from './usage-quota-share-pure.js';
 
 let quotasExpanded = false;
+/** Quota rows whose detail drawer is open, keyed by "<tier>:<tool_account_id>". */
+const expandedQuotaKeys = new Set();
 
 /** @param {ReturnType<typeof buildHeadlineModel>} model @returns {HTMLElement|null} */
 function renderHeadlineCard(model) {
@@ -48,24 +53,46 @@ function renderQuotaBar(r) {
     h('span', { class: 'ut-q-pct', text: r.utilText }));
 }
 
-/** @param {PaidQuotaRow} r @returns {HTMLElement} */
-function renderCompactPaidRow(r) {
+/**
+ * Renders the quota detail drawer from the pure model; absent when the model is null:
+ * no number guessed (strict ground truth).
+ * @param {ReturnType<typeof buildQuotaDetailModel>} model @returns {HTMLElement|null}
+ */
+function renderQuotaDrawer(model) {
+  if (!model) return null;
+  const lines = model.lines.map((ln) => h('div', { class: 'ut-qdetail' },
+    h('span', { class: 'ut-qdetail-lbl', text: ln.label }),
+    h('span', { class: 'ut-qdetail-val', text: ln.value })));
+  return h('div', { class: 'ut-quotas-drawer' }, ...lines);
+}
+
+/** @param {PaidQuotaRow} r @param {HTMLElement|null} [expandBtn] @returns {HTMLElement} */
+function renderCompactPaidRow(r, expandBtn = null) {
   return h('div', { class: `ut-qrow-compact is-${r.tone}` },
     h('div', { class: 'ut-qc-id' },
       h('span', { class: 'ut-q-name', text: r.accountLabel }),
-      r.scopeWindow ? h('span', { class: 'ut-q-scope', text: r.scopeWindow }) : null),
+      r.scopeWindow ? h('span', { class: 'ut-q-scope', text: r.scopeWindow }) : null,
+      expandBtn),
     h('div', { class: 'ut-qc-status' },
       renderQuotaBar(r),
-      h('span', { class: `ut-q-verdict is-${r.tone}`, text: r.verdictText, title: r.verdictDate || undefined })));
+      h('span', { class: `ut-q-verdict is-${r.tone}`, text: r.verdictText, title: r.verdictDate || undefined })),
+    h('div', { class: 'ut-qc-est' },
+      h('span', { class: 'ut-qc-est-text', text: r.quotaShareText || '' }),
+      r.quotaGaugeDelta ? h('span', { class: 'ut-qc-est-delta', text: r.quotaGaugeDelta }) : null,
+      r.quotaMarginExceedsShare ? h('span', { class: 'ut-qc-est-margin-high', text: tr('usage.quota_share_margin_high') }) : null));
 }
 
-/** @param {PaidQuotaRow} r @returns {HTMLElement} */
-function renderFullPaidRow(r) {
+/** @param {PaidQuotaRow} r @param {HTMLElement|null} [expandBtn] @returns {HTMLElement} */
+function renderFullPaidRow(r, expandBtn = null) {
   return h('div', { class: `ut-qrow is-${r.tone}` },
     h('div', { class: 'ut-q-acct' },
       h('span', { class: 'ut-q-name', text: r.accountLabel }),
-      r.scopeWindow ? h('span', { class: 'ut-q-scope', text: r.scopeWindow }) : null),
+      r.scopeWindow ? h('span', { class: 'ut-q-scope', text: r.scopeWindow }) : null,
+      expandBtn),
     renderQuotaBar(r),
+    h('div', { class: 'ut-q-cell ut-q-est' },
+      h('span', { class: 'ut-q-est-text', text: r.quotaShareText || '' }),
+      r.quotaGaugeDelta ? h('span', { class: 'ut-q-est-delta', text: r.quotaGaugeDelta }) : null),
     h('div', { class: 'ut-q-cell' },
       h('span', { class: `ut-q-verdict is-${r.tone}`, text: r.verdictText, title: r.verdictDate || undefined }),
       r.horizonSub ? h('span', { class: 'ut-q-sub', text: r.horizonSub }) : null),
@@ -78,36 +105,88 @@ function renderFullPaidRow(r) {
     h('div', { class: 'ut-q-cell ut-mono', text: r.cacheText }));
 }
 
-/** @param {ReturnType<typeof buildSubscriptionsModel>} model @param {Apiv3UsageSubscriptionsSummary|null|undefined} sub @param {number} nowMs @returns {HTMLElement|null} */
-function renderSubscriptionsCard(model, sub, nowMs) {
+/** @param {ReturnType<typeof buildSubscriptionsModel>} model @param {Apiv3UsageSubscriptionsSummary|null|undefined} sub @param {number} nowMs @param {Apiv3UsagePaidQuotaEstimate[]} [quotaEstimates] @returns {HTMLElement|null} */
+function renderSubscriptionsCard(model, sub, nowMs, quotaEstimates = []) {
   if (!model) return null;
+  const estByAcc = new Map((quotaEstimates || []).map((e) => [e.tool_account_id, e]));
+  const winByAcc = new Map(((sub && sub.paid) || []).map((w) => [w.tool_account_id, w]));
+
+  /** @type {HTMLElement | null} */
+  let sectionEl = null;
+  /**
+   * Rebuilds the card; `focusSel` restores keyboard focus where the click came from.
+   * @param {string} [focusSel]
+   */
+  const rerender = (focusSel) => {
+    const nextEl = renderSubscriptionsCard(buildSubscriptionsModel(sub, nowMs, undefined, quotasExpanded, quotaEstimates), sub, nowMs, quotaEstimates);
+    if (sectionEl && nextEl) {
+      sectionEl.replaceWith(nextEl);
+      if (focusSel) {
+        const nextBtn = /** @type {HTMLButtonElement | null} */ (nextEl.querySelector(focusSel));
+        if (nextBtn) nextBtn.focus();
+      }
+    }
+  };
+  /**
+   * Detail drawer under a row, only when a measured estimate exists (never guessed).
+   * @param {string} key @param {'paid'|'free'|'local'} tier @param {number} id
+   */
+  const drawerFor = (key, tier, id) => {
+    if (!expandedQuotaKeys.has(key)) return null;
+    return renderQuotaDrawer(buildQuotaDetailModel(estByAcc.get(id), tier === 'paid' ? winByAcc.get(id) : undefined));
+  };
+  /** @param {string} key */
+  const expandBtnFor = (key) => h('button', {
+    class: 'ut-expand-btn',
+    type: 'button',
+    'aria-expanded': String(expandedQuotaKeys.has(key)),
+    text: tr(expandedQuotaKeys.has(key) ? 'usage.quota_detail_collapse' : 'usage.quota_detail_expand'),
+    onclick: () => {
+      if (expandedQuotaKeys.has(key)) expandedQuotaKeys.delete(key);
+      else expandedQuotaKeys.add(key);
+      rerender(`[data-quota-key="${key}"] .ut-expand-btn`);
+    },
+  });
+  /**
+   * Wraps a row and its drawer (absent drawer = nothing to detail).
+   * @param {string} key @param {'paid'|'free'|'local'} tier @param {number} id @param {HTMLElement} rowEl
+   */
+  const wrapRow = (key, tier, id, rowEl) => h('div', { class: 'ut-qrow-wrap', 'data-quota-key': key }, rowEl, drawerFor(key, tier, id));
+
   /** @type {(HTMLElement | null)[]} */
   let bodyEls = [];
   if (!model.expanded) {
     if (model.visiblePaid.length > 0) {
-      bodyEls = [h('div', { class: 'ut-qlist-compact' }, ...model.visiblePaid.map(renderCompactPaidRow))];
+      bodyEls = [h('div', { class: 'ut-qlist-compact' },
+        ...model.visiblePaid.map((r) => wrapRow(`paid:${r.toolAccountId}`, 'paid', r.toolAccountId,
+          renderCompactPaidRow(r, expandBtnFor(`paid:${r.toolAccountId}`)))))];
     } else if (model.emptyPressureText) {
       bodyEls = [h('p', { class: 'ut-quotas-hold', text: model.emptyPressureText })];
     }
   } else {
-    const paidRows = model.visiblePaid.map(renderFullPaidRow);
+    const paidRows = model.visiblePaid.map((r) => wrapRow(`paid:${r.toolAccountId}`, 'paid', r.toolAccountId,
+      renderFullPaidRow(r, expandBtnFor(`paid:${r.toolAccountId}`))));
     const paidHeader = paidRows.length > 0 ? h('div', { class: 'ut-qhead' },
       h('span', { text: model.columns.account }),
       h('span', { text: model.columns.used }),
+      h('span', { text: model.columns.share }),
       h('span', { text: model.columns.horizon }),
       h('span', { text: model.columns.reset }),
       h('span', { text: model.columns.reserve }),
       h('span', { text: model.columns.cache })) : null;
 
-    const tierRows = [...model.visibleFree, ...model.visibleLocal].map((a) => h('div', { class: `ut-tier-row is-${a.tier}` },
-      h('div', { class: 'ut-tier-id' },
-        h('span', { class: 'ut-tier-badge', text: a.tierLabel }),
-        h('span', { class: 'ut-tier-name', text: a.accountLabel }),
-        h('span', { class: `ut-tier-avail ${a.available ? 'is-on' : 'is-off'}`, text: a.statusLabel })),
-      h('div', { class: 'ut-tier-stats' },
-        h('span', { text: a.activity24h }),
-        h('span', { text: a.activity7d }),
-        h('span', { class: 'ut-tier-last', text: a.lastActivityText }))));
+    const tierRows = [...model.visibleFree, ...model.visibleLocal].map((a) => wrapRow(`${a.tier}:${a.toolAccountId}`, a.tier, a.toolAccountId,
+      h('div', { class: `ut-tier-row is-${a.tier}` },
+        h('div', { class: 'ut-tier-id' },
+          h('span', { class: 'ut-tier-badge', text: a.tierLabel }),
+          h('span', { class: 'ut-tier-name', text: a.accountLabel }),
+          h('span', { class: `ut-tier-avail ${a.available ? 'is-on' : 'is-off'}`, text: a.statusLabel }),
+          a.outsideQuota ? h('span', { class: 'ut-tier-outside-quota', text: a.outsideQuotaText }) : null,
+          expandBtnFor(`${a.tier}:${a.toolAccountId}`)),
+        h('div', { class: 'ut-tier-stats' },
+          h('span', { text: a.activity24h }),
+          h('span', { text: a.activity7d }),
+          h('span', { class: 'ut-tier-last', text: a.lastActivityText })))));
 
     bodyEls = [
       paidHeader,
@@ -116,8 +195,6 @@ function renderSubscriptionsCard(model, sub, nowMs) {
     ];
   }
 
-  /** @type {HTMLElement | null} */
-  let sectionEl = null;
   const toggleBtn = model.toggleLabel ? h('button', {
     class: 'ut-quotas-toggle',
     type: 'button',
@@ -125,12 +202,7 @@ function renderSubscriptionsCard(model, sub, nowMs) {
     text: model.toggleLabel,
     onclick: () => {
       quotasExpanded = !quotasExpanded;
-      const nextEl = renderSubscriptionsCard(buildSubscriptionsModel(sub, nowMs, undefined, quotasExpanded), sub, nowMs);
-      if (sectionEl && nextEl) {
-        sectionEl.replaceWith(nextEl);
-        const nextBtn = /** @type {HTMLButtonElement | null} */ (nextEl.querySelector('.ut-quotas-toggle'));
-        if (nextBtn) nextBtn.focus();
-      }
+      rerender('.ut-quotas-toggle');
     },
   }) : null;
 
@@ -196,7 +268,7 @@ export function renderUsageTop(container, usage, nowMs = Date.now()) {
   const u = /** @type {UiUsageResponse} */ (usage);
   container.hidden = false;
   const headlineEl = renderHeadlineCard(buildHeadlineModel(u.headline, nowMs, undefined, u.subscriptions));
-  const subsEl = renderSubscriptionsCard(buildSubscriptionsModel(u.subscriptions, nowMs, undefined, quotasExpanded), u.subscriptions, nowMs);
+  const subsEl = renderSubscriptionsCard(buildSubscriptionsModel(u.subscriptions, nowMs, undefined, quotasExpanded, u.quota_estimates), u.subscriptions, nowMs, u.quota_estimates);
   const handoffsEl = renderHandoffsCard(buildHandoffsModel(u.handoffs));
   const ctxCostEl = renderContextCostCard(buildContextCostModel(u.context_cost));
 

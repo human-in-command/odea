@@ -61,8 +61,11 @@ type Message struct {
 	Summary          *string         `json:"summary"`
 	ReplyTo          *int64          `json:"reply_to"`
 	ReplyToDefaulted bool            `json:"reply_to_defaulted"`
+	Confidences      []int           `json:"confidences,omitempty"`
 	Options          json.RawMessage `json:"options"`
+	Project          *int64          `json:"project,omitempty"`
 	Recommended      *int            `json:"recommended"`
+	Stakes           CardStakes      `json:"stakes,omitempty"`
 	Carrier          bool            `json:"carrier"`
 	Files            []MessageFile   `json:"files"`
 	CreatedAt        string          `json:"created_at"`
@@ -204,6 +207,7 @@ type MessagePageItem struct {
 	DeletedReason    *string             `json:"deleted_reason"`
 	Delivery         *MessageDelivery    `json:"delivery,omitempty"`
 	Display          MessageDisplay      `json:"display,omitempty"`
+	Confidences      []int               `json:"confidences,omitempty"`
 	Event            string              `json:"event,omitempty"`
 	Evidence         []MessageEvidence   `json:"evidence"`
 	External         *MessageExternal    `json:"external,omitempty"`
@@ -215,6 +219,7 @@ type MessagePageItem struct {
 	ID               int64               `json:"id"`
 	Kind             MessageKind         `json:"kind"`
 	Options          json.RawMessage     `json:"options"`
+	Project          *int64              `json:"project,omitempty"`
 	Reactions        []ReactionGroup     `json:"reactions"`
 	Recommended      *int                `json:"recommended"`
 	RemovedAt        *string             `json:"removed_at"`
@@ -222,6 +227,7 @@ type MessagePageItem struct {
 	ReplyToDefaulted bool                `json:"reply_to_defaulted"`
 	Request          *MessagePageRequest `json:"request"`
 	SecretLike       []string            `json:"secret_like"`
+	Stakes           CardStakes          `json:"stakes,omitempty"`
 	Summary          *string             `json:"summary"`
 	ThreadID         int64               `json:"thread_id"`
 	WithdrawnAt      *string             `json:"withdrawn_at"`

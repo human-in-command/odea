@@ -12,7 +12,6 @@ info:
 
     - Canonical routes in `paths` are the target contract for the Go server implementation.
 
-    - Transitional Python compatibility aliases (such as /api/v3/repositories/* aliasing /api/v3/projects/*) are listed under `x-odea-transitional-aliases` rather than duplicated in `paths`.
 
     - Operator UI routes that mirror an agent endpoint carry `x-odea-ui-mirror-of` so both can share a single domain handler with distinct auth contexts.
 
@@ -20,109 +19,8 @@ info:
   x-odea-schema-version: 116
 x-odea-audit-summary:
   canonical_operations: 348
-  transitional_aliases: 33
   ui_mirror_pairs: 47
   decks_documents_parallel: 8
-x-odea-transitional-aliases:
-  - method: GET
-    alias: /api/v3/repositories
-    canonical: /api/v3/projects
-  - method: POST
-    alias: /api/v3/repositories
-    canonical: /api/v3/projects
-  - method: GET
-    alias: /api/v3/repositories/by-name
-    canonical: /api/v3/projects/by-name
-  - method: POST
-    alias: /api/v3/repositories/drifts
-    canonical: /api/v3/projects/drifts
-  - method: POST
-    alias: /api/v3/repositories/same
-    canonical: /api/v3/projects/same
-  - method: GET
-    alias: /api/v3/repositories/summary
-    canonical: /api/v3/projects/summary
-  - method: GET
-    alias: /api/v3/repositories/who-handles
-    canonical: /api/v3/projects/who-handles
-  - method: GET
-    alias: /api/v3/repositories/{repo_id}
-    canonical: /api/v3/projects/{repo_id}
-  - method: POST
-    alias: /api/v3/repositories/{repo_id}/dispute
-    canonical: /api/v3/projects/{repo_id}/dispute
-  - method: PUT
-    alias: /api/v3/repositories/{repo_id}/presences/{machine}
-    canonical: /api/v3/projects/{repo_id}/presences/{machine}
-  - method: PUT
-    alias: /api/v3/repositories/{repo_id}/presences/{machine}/measured
-    canonical: /api/v3/projects/{repo_id}/presences/{machine}/measured
-  - method: PUT
-    alias: /api/v3/repositories/{repo_id}/sheet
-    canonical: /api/v3/projects/{repo_id}/sheet
-  - method: POST
-    alias: /api/v3/repositories/{repo_id}/sheet/check
-    canonical: /api/v3/projects/{repo_id}/sheet/check
-  - method: POST
-    alias: /api/v3/repositories/{repo_id}/unmerge
-    canonical: /api/v3/projects/{repo_id}/unmerge
-  - method: POST
-    alias: /api/v3/repositories/{repo_id}/verify
-    canonical: /api/v3/projects/{repo_id}/verify
-  - method: GET
-    alias: /api/v3/repositories/{repo_id}/versions
-    canonical: /api/v3/projects/{repo_id}/versions
-  - method: GET
-    alias: /api/v3/repositories/{repo_id}/versions/{version}
-    canonical: /api/v3/projects/{repo_id}/versions/{version}
-  - method: POST
-    alias: /api/v3/ui/machines/repositories/dismiss
-    canonical: /api/v3/ui/machines/projects/dismiss
-  - method: GET
-    alias: /api/v3/ui/repositories
-    canonical: /api/v3/ui/projects
-  - method: POST
-    alias: /api/v3/ui/repositories
-    canonical: /api/v3/ui/projects
-  - method: POST
-    alias: /api/v3/ui/repositories/alerts/{alert_id}/resolve
-    canonical: /api/v3/ui/projects/alerts/{alert_id}/resolve
-  - method: POST
-    alias: /api/v3/ui/repositories/same
-    canonical: /api/v3/ui/projects/same
-  - method: GET
-    alias: /api/v3/ui/repositories/{repo_id}
-    canonical: /api/v3/ui/projects/{repo_id}
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/dispute
-    canonical: /api/v3/ui/projects/{repo_id}/dispute
-  - method: PUT
-    alias: /api/v3/ui/repositories/{repo_id}/keys
-    canonical: /api/v3/ui/projects/{repo_id}/keys
-  - method: DELETE
-    alias: /api/v3/ui/repositories/{repo_id}/mandate
-    canonical: /api/v3/ui/projects/{repo_id}/mandate
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/mandate
-    canonical: /api/v3/ui/projects/{repo_id}/mandate
-  - method: PUT
-    alias: /api/v3/ui/repositories/{repo_id}/presences/{machine}
-    canonical: /api/v3/ui/projects/{repo_id}/presences/{machine}
-  - method: PUT
-    alias: /api/v3/ui/repositories/{repo_id}/sheet
-    canonical: /api/v3/ui/projects/{repo_id}/sheet
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/sheet/check
-    canonical: /api/v3/ui/projects/{repo_id}/sheet/check
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/sheet/{version}/restore
-    canonical: /api/v3/ui/projects/{repo_id}/sheet/{version}/restore
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/unmerge
-    canonical: /api/v3/ui/projects/{repo_id}/unmerge
-  - method: POST
-    alias: /api/v3/ui/repositories/{repo_id}/verify
-    canonical: /api/v3/ui/projects/{repo_id}/verify
 servers:
   - url: /
     description: Odea server root
@@ -10081,6 +9979,16 @@ paths:
               - work
               - personal
               - all
+        - name: project_marks
+          in: query
+          required: false
+          description: Read the levels and the next launch as a launch in that kind of project would. Left out, as a launch tied to no project.
+          schema:
+            type: string
+            enum:
+              - open
+              - no_supervised
+              - client_zdr
       responses:
         '200':
           description: Successful response
@@ -23017,6 +22925,8 @@ components:
         - origin_thread_id
         - origin_thread_subject
         - owner
+        - pending_remark_ids
+        - pending_remarks
         - pinned
         - pinned_at
         - pinned_by
@@ -23112,6 +23022,14 @@ components:
           type: string
         owner:
           $ref: '#/components/schemas/Apiv3ActorIdentity'
+        pending_remark_ids:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        pending_remarks:
+          type: integer
         pinned:
           type: boolean
         pinned_at:
@@ -25644,6 +25562,24 @@ components:
             - 'null'
           items:
             type: integer
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - confirmed_roots
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - token_activity
+              - tool_accounts
     Apiv3MachineRepository:
       type: object
       required:
@@ -25874,6 +25810,24 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3OverviewToolAccount'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - confirmed_roots
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - token_activity
+              - tool_accounts
         vocabulary_version:
           type: integer
     Apiv3Mandate:
@@ -26042,6 +25996,10 @@ components:
             - 'null'
         carrier:
           type: boolean
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -26087,6 +26045,8 @@ components:
             - request
             - system
         options: {}
+        project:
+          type: integer
         reactions:
           type:
             - array
@@ -26105,6 +26065,16 @@ components:
           type: boolean
         request:
           $ref: '#/components/schemas/Apiv3MessageRequest'
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type:
             - string
@@ -26461,6 +26431,10 @@ components:
             - 'null'
         carrier:
           type: boolean
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -26510,6 +26484,8 @@ components:
             - $ref: '#/components/schemas/Apiv3RequestStatus'
             - type: 'null'
         options: {}
+        project:
+          type: integer
         reactions:
           type:
             - array
@@ -26528,6 +26504,16 @@ components:
           type: boolean
         request:
           $ref: '#/components/schemas/Apiv3MyRequestSummary'
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type:
             - string
@@ -34886,6 +34872,7 @@ components:
         - p95_ms
         - refused
         - top_errors
+        - usage_reasons
         - uses
       properties:
         command:
@@ -34912,6 +34899,38 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/DomainCommandError'
+        usage_reasons:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/DomainCommandUsageReason'
+        uses:
+          type: integer
+    DomainCommandUsageReason:
+      type: object
+      required:
+        - name
+        - reason
+        - uses
+      properties:
+        name:
+          type: string
+        reason:
+          type: string
+          enum:
+            - argument_extra
+            - argument_missing
+            - not_a_choice
+            - not_an_integer
+            - not_positive
+            - option_repeated
+            - option_required
+            - option_unexpected_value
+            - option_without_value
+            - text_missing
+            - unknown_command
+            - unknown_option
         uses:
           type: integer
     DomainCommandUsageReport:
@@ -36860,6 +36879,24 @@ components:
             - 'null'
         total:
           type: integer
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - confirmed_roots
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - token_activity
+              - tool_accounts
     MachinesListUIMachinesResponseJSON:
       description: ListUIMachinesResponseJSON is the response payload for GET /api/v3/ui/machines.
       type: object
@@ -36978,6 +37015,10 @@ components:
             - type: 'null'
         carrier:
           type: boolean
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -37083,6 +37124,8 @@ components:
             - request
             - system
         options: {}
+        project:
+          type: integer
         reactions:
           type:
             - array
@@ -37115,6 +37158,16 @@ components:
             - 'null'
           items:
             type: string
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type:
             - string
@@ -38222,7 +38275,7 @@ components:
           items:
             $ref: '#/components/schemas/OrchestrationLevelsPanelModelJSON'
         next_launch:
-          description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project; null when nothing can be started.
+          description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project (or to a project of project_marks, when given); null when nothing can be started.
           anyOf:
             - $ref: '#/components/schemas/OrchestrationLevelsPanelNextLaunchJSON'
             - type: 'null'
@@ -44535,6 +44588,7 @@ components:
         - role
         - session_id
         - spaces
+        - spawn_parent_code
         - started_at
         - state
         - threads
@@ -44671,6 +44725,10 @@ components:
             - 'null'
           items:
             type: string
+        spawn_parent_code:
+          type:
+            - string
+            - 'null'
         started_at:
           type: string
         state:

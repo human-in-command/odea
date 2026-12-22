@@ -445,18 +445,15 @@ func (s *Service) notifyRequestedHandoffNote(txCtx context.Context, c requestHan
 func (s *Service) publishRequestedHandoffResult(ctx context.Context, sess domain.SessionDetail, created domain.Handoff, launchAction *domain.Action, stageLines []domain.HandoffTransferredThread, notifiedNote bool, now time.Time) {
 	if launchAction != nil {
 		s.publishHandoffStageLines(ctx, created.ID, stageLines, now)
-		s.publishMachineWake(ctx, sess.MachineID, "action.requested", map[string]any{
-			"action_id":  launchAction.ID,
-			"type":       launchAction.Type,
-			"handoff_id": created.ID,
+		s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
+			ActionID:  launchAction.ID,
+			HandoffID: created.ID,
+			Type:      launchAction.Type,
 		})
 	} else if notifiedNote && s.bus != nil && sess.MachineID > 0 {
-		raw, _ := json.Marshal(map[string]any{"handoff_id": created.ID, "session_id": sess.ID})
-		_ = s.bus.Publish(ctx, MachineDeliveryChannel(sess.MachineID), ports.Event{
-			Type:       "handoff.requested",
-			Payload:    raw,
-			OccurredAt: now,
-		})
+		// The payload holds integers only: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LiveHandoffRequested{HandoffID: created.ID, SessionID: sess.ID}, "", now)
+		_ = s.bus.Publish(ctx, MachineDeliveryChannel(sess.MachineID), ev)
 	}
 }
 

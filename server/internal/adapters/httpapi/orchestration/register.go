@@ -33,7 +33,7 @@ type Deps struct {
 	RecordRepoApprovalRefusal      func(ctx context.Context, actor domain.Actor, machine, tool, repo, cwd string, err error)
 	IsNewcomerGuideActive          func(ctx context.Context, actor domain.Actor) bool
 	LoadSessionSpaces              func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
-	PublishSessionTeamUIEventAsync func(ctx context.Context, sessionIDs []int64, eventType string)
+	PublishSessionTeamUIEventAsync func(ctx context.Context, sessionIDs []int64, live domain.LiveEvent)
 	PublishedPublicKey             func() string
 	ServedVersionForMachine        func(machineName string) string
 }

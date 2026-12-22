@@ -292,10 +292,9 @@ func TestLevelsPanelModels(t *testing.T) {
 	// Suspended or not, the list says what the subscription gives.
 	for id, want := range map[string][3]int{
 		"claude-haiku-5-5":      {domain.BasicRank, domain.BasicRank, 1},
-		"claude-haiku-5-5-high": {0, domain.StandardRank, 0}, // standard is chosen for opus: haiku-high only runs when named
-		"claude-sonnet-5-5":     {0, domain.AdvancedRank, 0}, // legacy rank-0 disable
-		"claude-opus-5-5":       {domain.StandardRank, domain.AdvancedRank, 1},
-		"claude-opus-5-5-high":  {domain.ExpertRank, domain.ExpertRank, 1},
+		"claude-haiku-5-5-high": {0, domain.StandardRank, 0},                 // standard is chosen for opus: haiku-high only runs when named
+		"claude-sonnet-5-5":     {0, domain.AdvancedRank, 0},                 // legacy rank-0 disable
+		"claude-opus-5-5":       {domain.StandardRank, domain.ExpertRank, 1}, // Opus is expert by default now
 		"claude-extra-1":        {0, 0, 0},
 	} {
 		m, ok := got[id]
@@ -303,8 +302,8 @@ func TestLevelsPanelModels(t *testing.T) {
 			t.Errorf("%s = %+v (listed: %v), want rank %d, default %d, current %d", id, m, ok, want[0], want[1], want[2])
 		}
 	}
-	if len(got) != 6 {
-		t.Errorf("models = %+v, want 6", got)
+	if len(got) != 5 {
+		t.Errorf("models = %+v, want 5", got)
 	}
 }
 

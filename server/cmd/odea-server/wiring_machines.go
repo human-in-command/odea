@@ -1,6 +1,8 @@
 package main
 
 import (
+	"log/slog"
+
 	"odea/server/internal/adapters/postgres"
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/ports"
@@ -20,7 +22,7 @@ func newEnrollmentService(clk ports.Clock, txMgr ports.TxManager, users *postgre
 	}, clk)
 }
 
-func newMachinesService(repo *postgres.MachineRepo) *machinesapp.Service {
+func newMachinesService(logger *slog.Logger, repo *postgres.MachineRepo) *machinesapp.Service {
 	return machinesapp.NewService(machinesapp.Stores{
 		Machines:          repo,
 		Overview:          repo,
@@ -30,5 +32,6 @@ func newMachinesService(repo *postgres.MachineRepo) *machinesapp.Service {
 		RepoInventory:     repo,
 		RepoProposals:     repo,
 		AdminDetails:      repo,
+		Logger:            logger,
 	})
 }

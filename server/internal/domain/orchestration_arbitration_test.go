@@ -41,7 +41,7 @@ func TestModelRankLongestExactMatch(t *testing.T) {
 		{"codex", "gpt-6.3-astra-max", domain.MaxRank},
 		{"claude-code", "claude-haiku-5-5", domain.BasicRank},
 		{"claude-code", "claude-sonnet-5-5", domain.AdvancedRank},
-		{"claude-code", "claude-opus-5-5", domain.AdvancedRank},
+		{"claude-code", "claude-opus-5-5", domain.ExpertRank},
 		{"claude-code", "claude-fable-5-2", domain.MaxRank},
 		{"", "claude-fable-5-2-20261101", domain.MaxRank},
 		{"", "unknown-model-xyz", 0},

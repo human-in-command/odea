@@ -2,7 +2,6 @@ package orchestration
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -64,20 +63,15 @@ func (s *Service) clearReconnectCode(ctx context.Context, streamID string) {
 }
 
 // PublishReconnectWake notifies a machine's connector waiting on /connector/reconnect.
-func (s *Service) PublishReconnectWake(ctx context.Context, machineID int64, eventType, streamID, step, tool string) {
+func (s *Service) PublishReconnectWake(ctx context.Context, machineID int64, live domain.LiveEvent) {
 	if s.bus == nil || machineID <= 0 {
 		return
 	}
-	payload := map[string]any{"id": streamID, "step": step}
-	if tool != "" {
-		payload["tool"] = tool
+	ev, err := ports.NewEvent(live, "", s.clock.Now().UTC())
+	if err != nil {
+		return
 	}
-	raw, _ := json.Marshal(payload)
-	_ = s.bus.Publish(ctx, reconnectChannel(machineID), ports.Event{
-		Type:       eventType,
-		Payload:    raw,
-		OccurredAt: s.clock.Now().UTC(),
-	})
+	_ = s.bus.Publish(ctx, reconnectChannel(machineID), ev)
 }
 
 // deliverReconnectFlow prepares a reconnect stream for the connector. When the
@@ -262,12 +256,9 @@ func (s *Service) ReportConnectorReconnectStep(
 			return txErr
 		})
 		if s.bus != nil {
-			raw, _ := json.Marshal(map[string]any{"id": existing.ID, "step": "failed"})
-			_ = s.bus.Publish(ctx, reconnectChannel(actor.MachineID), ports.Event{
-				Type:       "reconnect.updated",
-				Payload:    raw,
-				OccurredAt: now,
-			})
+			// The payload holds strings only: it cannot fail to encode.
+			ev, _ := ports.NewEvent(domain.LiveReconnectUpdated{ID: existing.ID, Step: "failed"}, "", now)
+			_ = s.bus.Publish(ctx, reconnectChannel(actor.MachineID), ev)
 		}
 		return domain.ReconnectStream{}, domain.InvalidInput(
 			apiv3.RefusalCode("link_rejected"),
@@ -308,12 +299,9 @@ func (s *Service) ReportConnectorReconnectStep(
 		s.clearReconnectCode(ctx, streamID)
 	}
 	if s.bus != nil {
-		raw, _ := json.Marshal(map[string]any{"id": updated.ID, "step": updated.Step})
-		_ = s.bus.Publish(ctx, reconnectChannel(actor.MachineID), ports.Event{
-			Type:       "reconnect.updated",
-			Payload:    raw,
-			OccurredAt: now,
-		})
+		// The payload holds strings only: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LiveReconnectUpdated{ID: updated.ID, Step: updated.Step}, "", now)
+		_ = s.bus.Publish(ctx, reconnectChannel(actor.MachineID), ev)
 	}
 	return updated, nil
 }
@@ -380,7 +368,7 @@ func (s *Service) PasteReconnectCode(ctx context.Context, actor domain.Actor, st
 		return domain.ReconnectStream{}, err
 	}
 	updated.Code = ""
-	s.PublishReconnectWake(ctx, existing.MachineID, "reconnect.code", updated.ID, updated.Step, updated.Tool)
+	s.PublishReconnectWake(ctx, existing.MachineID, domain.LiveReconnectCode{ID: updated.ID, Step: updated.Step, Tool: updated.Tool})
 	return updated, nil
 }
 
@@ -432,7 +420,7 @@ func (s *Service) CancelReconnectStream(ctx context.Context, actor domain.Actor,
 		return domain.ReconnectStream{}, err
 	}
 	updated.Code = ""
-	s.PublishReconnectWake(ctx, existing.MachineID, "reconnect.cancelled", updated.ID, updated.Step, updated.Tool)
+	s.PublishReconnectWake(ctx, existing.MachineID, domain.LiveReconnectCancelled{ID: updated.ID, Step: updated.Step, Tool: updated.Tool})
 	return updated, nil
 }
 
@@ -520,12 +508,9 @@ func (s *Service) StartReconnectStream(ctx context.Context, actor domain.Actor, 
 		return domain.ReconnectStream{}, err
 	}
 	if s.bus != nil {
-		raw, _ := json.Marshal(map[string]any{"id": created.ID, "step": created.Step, "tool": created.Tool})
-		_ = s.bus.Publish(ctx, reconnectChannel(machineID), ports.Event{
-			Type:       "reconnect.requested",
-			Payload:    raw,
-			OccurredAt: now,
-		})
+		// The payload holds strings only: it cannot fail to encode.
+		ev, _ := ports.NewEvent(domain.LiveReconnectRequested{ID: created.ID, Step: created.Step, Tool: created.Tool}, "", now)
+		_ = s.bus.Publish(ctx, reconnectChannel(machineID), ev)
 	}
 	return created, nil
 }

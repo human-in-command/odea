@@ -10,7 +10,6 @@ package orchestration
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -167,13 +166,7 @@ func (s *Service) publishHandoffNoteReminder(ctx context.Context, machineID, han
 	if s.bus == nil || machineID <= 0 {
 		return
 	}
-	raw, _ := json.Marshal(map[string]any{
-		"handoff_id": handoffID,
-		"session_id": sessionID,
-	})
-	_ = s.bus.Publish(ctx, MachineDeliveryChannel(machineID), ports.Event{
-		Type:       "handoff.note_reminder",
-		Payload:    raw,
-		OccurredAt: now,
-	})
+	// The payload holds integers only: it cannot fail to encode.
+	ev, _ := ports.NewEvent(domain.LiveHandoffNoteReminder{HandoffID: handoffID, SessionID: sessionID}, "", now)
+	_ = s.bus.Publish(ctx, MachineDeliveryChannel(machineID), ev)
 }

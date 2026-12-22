@@ -2,7 +2,7 @@
 
 *English version: [themes.md](themes.md).*
 
-Toute couleur de l'interface Odea vit dans des variables CSS déclarées dans `web/odea.css` — aucune couleur en dur n'est autorisée hors des blocs de jetons. L'attribut `data-theme` (`sombre` ou `clair`), `data-palette` (palette : `editorial` (par défaut), `sideral`, `emeraude`, `forge`, `obsidienne`, `nocturne`), `data-style3d` (style de la vue Réseau 3D : `g` Sidéral, `i` Hologramme, `j` Prisme) et `data-sol` (repère au sol : `aucun`, par défaut, ou `radar`, `points`, `grille`) sont posés sur `<html>` avant le premier rendu par `web/js/theme-boot.js`, puis mis à jour à chaud par `web/js/theme.js` (événement `odea:theme`).
+Toute couleur de l'interface Odea vit dans des variables CSS déclarées dans `web/odea.css` — aucune couleur en dur n'est autorisée hors des blocs de jetons. L'attribut `data-theme` (`sombre` ou `clair`), `data-palette` (palette : `editorial` (par défaut), `sideral`, `emeraude`, `forge`, `obsidienne`, `nocturne`), `data-style3d` (style de la vue Réseau 3D : `g` Sidéral, `i` Hologramme, `j` Prisme) et `data-sol` (repère au sol : `aucun`, par défaut, ou `radar`, `points`, `grille`) sont posés sur `<html>` avant le premier rendu par `web/js/theme-boot.js`, puis mis à jour à chaud par `web/js/shell/theme.js` (événement `odea:theme`).
 
 Sept thèmes inclus, changés en un clic : **Éditorial** (le défaut), **Sidéral**, **Émeraude**, **Forge**, **Obsidienne**, **Nocturne** (sombres) et **Halo Clair** (clair). Votre propre palette n’a besoin que des variables CSS listées ci-dessous.
 
@@ -81,20 +81,20 @@ Chaque palette, sombre comme claire, définit aussi `--chart-1` … `--chart-6` 
 
 ## Brancher la palette dans le menu `⋯`
 
-1. **`js/theme-pure.js`** : ajouter l'identifiant dans `PALETTES` et son libellé dans `LIBELLES_PALETTE`.
+1. **`js/shell/theme-pure.js`** : ajouter l'identifiant dans `PALETTES` et son libellé dans `LIBELLES_PALETTE`.
 2. **`js/theme-boot.js`** : ajouter l'identifiant à la garde de `localStorage.getItem('odea.palette')` (évite tout flash au chargement).
 3. **`odea.css`** : ajouter le jeton `--pal-<id>` dans `:root` et la règle `.pal-puce.pal-<id> { background: var(--pal-<id>); }`.
-4. **`tests/front/theme.test.mjs`** : ajouter la palette à `TOUTES_PALETTES` pour verrouiller son contraste WCAG AA.
+4. **`tests/front/shell/theme.test.mjs`** : ajouter la palette à `TOUTES_PALETTES` pour verrouiller son contraste WCAG AA.
 
 ## Valider son thème
 
 ```bash
 # Contraste WCAG >= 4,5:1 sur tous les textes, fonds composés (aurore, bulle,
 # barre), boutons dégradés, titres, Mermaid, absence de couleurs en dur :
-node tests/front/theme.test.mjs
+node tests/front/shell/theme.test.mjs
 
 # Tableau détaillé des ratios de contraste pour chaque palette :
-node tests/front/theme.test.mjs --rapport
+node tests/front/shell/theme.test.mjs --rapport
 
 # Cohérence des jetons --scene-* avec le repli de la vue Réseau :
 node tests/front/network/network-palette.test.mjs

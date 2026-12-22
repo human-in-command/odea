@@ -11,11 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-type messageCreatedEventJSON struct {
-	ThreadID  int64 `json:"thread_id"`
-	MessageID int64 `json:"message_id"`
-}
-
 type adminThreadPendingItemJSON struct {
 	RequestID  int64    `json:"request_id"`
 	Recipients []string `json:"recipients"`
@@ -106,7 +101,7 @@ func (h *Handler) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	h.PublishUIEvent(r.Context(), "message.created", threadID, messageCreatedEventJSON{ThreadID: threadID, MessageID: res.SystemMessageID})
+	h.PublishUIEvent(r.Context(), threadID, domain.LiveMessagePosted{ThreadID: threadID, MessageID: res.SystemMessageID})
 	httpx.WriteJSON(w, http.StatusOK, adminThreadClosedJSON{
 		ID:              res.ThreadID,
 		Subject:         res.Subject,
@@ -148,7 +143,7 @@ func (h *Handler) handleAdminReopenThread(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	h.PublishUIEvent(r.Context(), "message.created", threadID, messageCreatedEventJSON{ThreadID: threadID, MessageID: res.SystemMessageID})
+	h.PublishUIEvent(r.Context(), threadID, domain.LiveMessagePosted{ThreadID: threadID, MessageID: res.SystemMessageID})
 	httpx.WriteJSON(w, http.StatusOK, adminThreadReopenedJSON{
 		ID:              res.ThreadID,
 		Subject:         res.Subject,
@@ -196,7 +191,7 @@ func (h *Handler) handleAdminRenameThread(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	h.PublishUIEvent(r.Context(), "message.created", threadID, messageCreatedEventJSON{ThreadID: threadID, MessageID: res.SystemMessageID})
+	h.PublishUIEvent(r.Context(), threadID, domain.LiveMessagePosted{ThreadID: threadID, MessageID: res.SystemMessageID})
 	systemMessageID := res.SystemMessageID
 	httpx.WriteJSON(w, http.StatusOK, adminThreadRenamedJSON{
 		ID:              res.ThreadID,

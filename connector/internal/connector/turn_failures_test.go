@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 func TestFailedTurnsAreReportedOncePerSeries(t *testing.T) {
@@ -150,5 +151,43 @@ func TestFailureDuringInFlightSuccessWins(t *testing.T) {
 	w.endSuccess("k", seqSent, true)
 	if w.successDue("k") {
 		t.Fatal("no failure since the report: the answered success must mark the session well")
+	}
+}
+
+func TestExhaustedPlanIsReportedAtTheFirstFailure(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	stopped := contract.TurnResult{Key: "k", Cause: "opencode: turn stopped: Insufficient credit"}
+	fact := stopped
+	fact.PlanExhausted = true
+
+	var w turnTroubles
+	if !w.due("k", fact, now) {
+		t.Fatal("a plan the tool stopped must be reported at the first failure")
+	}
+	if got := failureKind(fact); got != apiv3.TurnFailureQuota {
+		t.Errorf("kind = %q, want %q", got, apiv3.TurnFailureQuota)
+	}
+
+	// without the fact, the words decide as before: not a cut, kind other
+	var v turnTroubles
+	if v.due("k", stopped, now) {
+		t.Error("a stop without the fact must wait for the wake-up threshold, as before")
+	}
+	if got := failureKind(stopped); got != apiv3.TurnFailureOther {
+		t.Errorf("kind without the fact = %q, want %q", got, apiv3.TurnFailureOther)
+	}
+}
+
+func TestFailureKindWithoutFactUnchanged(t *testing.T) {
+	for cause, want := range map[string]apiv3.TurnFailureKind{
+		"Rate limit exceeded":                apiv3.TurnFailureQuota,
+		"upstream temporarily rate-limited":  apiv3.TurnFailureQuota,
+		"connection refused":                 apiv3.TurnFailureNetwork,
+		"The requested model does not exist": apiv3.TurnFailureModelGone,
+		"Authentication required.":           apiv3.TurnFailureSignIn,
+	} {
+		if got := failureKind(contract.TurnResult{Key: "k", Cause: cause}); got != want {
+			t.Errorf("failureKind(%q) = %q, want %q", cause, got, want)
+		}
 	}
 }

@@ -89,27 +89,28 @@ func TestVersionLineTakesTheNewestDeclaredVersion(t *testing.T) {
 	got := ModelsFor([]Installation{declaring("cursor-agent",
 		"auto", "claude-opus-4-8-medium", "claude-opus-5-5-medium", "claude-opus-5-medium",
 		"claude-opus-9-medium-fast", "claude-opus-9-thinking-medium", "claude-opus-9-max", "grok-9-medium")})
-	if ids := modelsAt(got, "cursor-agent", AdvancedRank); ids != "claude-opus-5-5-medium" {
-		t.Fatalf("advanced = %q, want the newest plain version", ids)
+	if ids := modelsAt(got, "cursor-agent", AdvancedRank); ids != "" {
+		t.Fatalf("advanced = %q, want none (Opus no longer serves Advanced)", ids)
 	}
-	// A date is not a version.
+	// A date is not a version; Opus no longer serves Advanced.
 	got = ModelsFor([]Installation{declaring("claude-code", "claude-opus-4-20250514", "claude-opus-4-8")})
-	if ids := modelsAt(got, "claude-code", AdvancedRank); ids != "claude-sonnet-5-5 claude-opus-5-5 claude-opus-4-8" {
+	if ids := modelsAt(got, "claude-code", AdvancedRank); ids != "claude-sonnet-5-6" {
 		t.Fatalf("advanced = %q", ids)
 	}
 }
 
 func TestLineNamedOutrightWinsOverAVersionLine(t *testing.T) {
-	got := ModelsFor([]Installation{declaring("claude-code", "claude-opus-5-5", "claude-opus-7")})
-	if ids := modelsAt(got, "claude-code", ExpertRank); ids != "claude-opus-5-5" {
+	got := ModelsFor([]Installation{declaring("claude-code", "claude-opus-5-6", "claude-opus-7")})
+	if ids := modelsAt(got, "claude-code", ExpertRank); ids != "claude-opus-5-6" {
 		t.Fatalf("expert = %q, want only the model named outright", ids)
 	}
 	// Not declared any more: the newest version takes over, at its effort.
+	// Opus has a single line now (expert), so it keeps the bare settings id.
 	got = ModelsFor([]Installation{declaring("claude-code", "claude-opus-7")})
 	found := false
 	for _, m := range got {
 		if m.ID == "claude-opus-7" && m.Rank == ExpertRank {
-			found = m.Effort == "high" && m.LevelID() == "claude-opus-7-high"
+			found = m.Effort == "high" && m.LevelID() == "claude-opus-7"
 		}
 	}
 	if !found {
@@ -124,7 +125,7 @@ func TestNewVersionInheritsTheLevelOfItsFamily(t *testing.T) {
 		{"zcode", "account:some-plan/GLM-5.3-Flash", "", "basic"},
 		{"zcode", "account:some-plan/GLM-5.4", "", ""},
 		{"zcode", "account:some-plan/GLM-9.4", "", ""},
-		{"claude-code", "claude-opus-9", "", "advanced"},
+		{"claude-code", "claude-opus-9", "", "expert"},
 		{"claude-code", "claude-opus-9", "high", "expert"},
 		{"claude-code", "claude-fable-9", "", "max"},
 		{"cursor-agent", "claude-opus-9-high", "", "expert"},
@@ -165,7 +166,7 @@ func instanceModels(t *testing.T, files map[string]string) ([]string, []error) {
 func TestInstanceModelsWinLineByLine(t *testing.T) {
 	tools, problems := instanceModels(t, map[string]string{
 		"claude-code.json": `{"provider":"anthropic","models":[
-			{"model":"claude-opus-5-5","effort":"high","level":"advanced"},
+			{"model":"claude-opus-5-6","effort":"high","level":"advanced"},
 			{"model":"claude-sonnet-9","level":"advanced"}]}`,
 		"README.md": "not a file of models",
 	})
@@ -173,21 +174,21 @@ func TestInstanceModelsWinLineByLine(t *testing.T) {
 		t.Fatalf("tools %v, problems %v", tools, problems)
 	}
 	for _, c := range []struct{ model, effort, level string }{
-		{"claude-opus-5-5", "high", "advanced"},   // replaced
-		{"claude-opus-5-5", "medium", "advanced"}, // shipped
-		{"claude-sonnet-9", "", "advanced"},       // added, over the shipped {version} line
-		{"claude-sonnet-5-5", "", "advanced"},     // shipped
+		{"claude-opus-5-6", "high", "advanced"}, // replaced: instance wins over shipped expert
+		{"claude-opus-5-5", "high", "expert"},   // served by the shipped {version} line
+		{"claude-sonnet-9", "", "advanced"},     // added, over the shipped {version} line
+		{"claude-sonnet-5-5", "", "advanced"},   // shipped
 	} {
 		if got := ResolveSessionLevel("claude-code", c.model, c.effort, nil, nil); got != c.level {
 			t.Errorf("%s at %q = %q, want %q", c.model, c.effort, got, c.level)
 		}
 	}
 	// What the instance adds is picked first; the settings ids do not move.
-	if ids := modelsAt(ShippedModels(), "claude-code", AdvancedRank); ids != "claude-sonnet-9 claude-sonnet-5-5 claude-opus-5-5 claude-opus-5-5" {
+	if ids := modelsAt(ShippedModels(), "claude-code", AdvancedRank); ids != "claude-sonnet-9 claude-sonnet-5-6 claude-opus-5-6" {
 		t.Errorf("advanced = %q", ids)
 	}
 	for _, m := range ShippedModels() {
-		if m.ID == "claude-opus-5-5" && m.Effort == "high" && m.LevelID() != "claude-opus-5-5-high" {
+		if m.ID == "claude-opus-5-6" && m.Effort == "high" && m.LevelID() != "claude-opus-5-6" {
 			t.Errorf("settings id = %q", m.LevelID())
 		}
 	}
@@ -371,7 +372,7 @@ func TestClaudeCodeGridEffortsMatchToolCatalog(t *testing.T) {
 		{"claude-haiku-5-5", "standard"}:        "high",
 		{"claude-haiku-{version}", "basic"}:     "low",
 		{"claude-haiku-{version}", "standard"}:  "high",
-		{"claude-sonnet-5-5", "advanced"}:       "medium",
+		{"claude-sonnet-5-6", "advanced"}:       "medium",
 		{"claude-sonnet-{version}", "advanced"}: "medium",
 	}
 	seen := map[modelLevel]bool{}
@@ -618,8 +619,8 @@ func TestOpenCodeZenGridBasicSelection(t *testing.T) {
 		}
 	}
 	advChoice := arb.Choose(candidates, accounts, AdvancedRank, nil)
-	if advChoice == nil || advChoice.Model.Tool != "claude-code" || advChoice.Model.ID != "claude-sonnet-5-5" {
-		t.Fatalf("advanced choice = %+v, want paid claude-sonnet-5-5 (free opencode models must stay capped at standard)", advChoice)
+	if advChoice == nil || advChoice.Model.Tool != "claude-code" || advChoice.Model.ID != "claude-sonnet-5-6" {
+		t.Fatalf("advanced choice = %+v, want paid claude-sonnet-5-6 (free opencode models must stay capped at standard)", advChoice)
 	}
 }
 
@@ -635,10 +636,10 @@ func TestRecalibratedProviderGrids(t *testing.T) {
 	if got := modelsAt(shipped, "gemini", StandardRank); got != "gemini-4-hydrogen-medium" {
 		t.Errorf("gemini standard = %q", got)
 	}
-	if got := modelsAt(shipped, "gemini", AdvancedRank); got != "gemini-4-hydrogen-high claude-opus-5-5 claude-sonnet-5-5" {
+	if got := modelsAt(shipped, "gemini", AdvancedRank); got != "gemini-4-hydrogen-high claude-sonnet-5-5" {
 		t.Errorf("gemini advanced = %q", got)
 	}
-	if got := modelsAt(shipped, "gemini", ExpertRank); got != "gemini-4-neon-high gemini-4-neon-medium gemini-4-hydrogen-xhigh gemini-4-carbon-high gemini-4-neon-xhigh" {
+	if got := modelsAt(shipped, "gemini", ExpertRank); got != "claude-opus-5-5 gemini-4-neon-high gemini-4-neon-medium gemini-4-hydrogen-xhigh gemini-4-carbon-high gemini-4-neon-xhigh" {
 		t.Errorf("gemini expert = %q", got)
 	}
 
@@ -649,10 +650,10 @@ func TestRecalibratedProviderGrids(t *testing.T) {
 	if got := modelsAt(shipped, "claude-code", StandardRank); got != "claude-haiku-5-5" {
 		t.Errorf("claude-code standard = %q", got)
 	}
-	if got := modelsAt(shipped, "claude-code", AdvancedRank); got != "claude-sonnet-5-5 claude-opus-5-5" {
+	if got := modelsAt(shipped, "claude-code", AdvancedRank); got != "claude-sonnet-5-6" {
 		t.Errorf("claude-code advanced = %q", got)
 	}
-	if got := modelsAt(shipped, "claude-code", ExpertRank); got != "claude-opus-5-5" {
+	if got := modelsAt(shipped, "claude-code", ExpertRank); got != "claude-opus-5-6" {
 		t.Errorf("claude-code expert = %q", got)
 	}
 	if got := modelsAt(shipped, "claude-code", MaxRank); got != "claude-fable-5-2" {
@@ -824,5 +825,26 @@ func TestOpenCodeLocalGridAndExpansion(t *testing.T) {
 		expanded[1].Account != "local-cpu" || expanded[1].ID != "qwen4-35b-a3b" ||
 		expanded[2].Account != "opencode" || expanded[2].ID != "big-pickle" {
 		t.Fatalf("expanded = %+v", expanded)
+	}
+}
+
+// Advanced is Sonnet only: Opus serves Expert (aligned with Gemini Hydrogen and
+// Neon). No Opus model may fall back to Advanced, shipped or declared.
+func TestNoClaudeOpusServesAdvanced(t *testing.T) {
+	isOpus := func(id string) bool { return strings.HasPrefix(id, "claude-opus") }
+	for _, m := range ShippedModels() {
+		if isOpus(m.ID) && m.Rank == AdvancedRank {
+			t.Errorf("shipped %s/%s serves advanced", m.Tool, m.ID)
+		}
+	}
+	for _, tool := range []string{"claude-code", "cursor-agent"} {
+		got := ModelsFor([]Installation{declaring(tool,
+			"claude-opus-5-6", "claude-opus-5-6-medium", "claude-opus-5-6-high",
+			"claude-opus-5-5", "claude-sonnet-5-6")})
+		for _, m := range got {
+			if m.Tool == tool && isOpus(m.ID) && m.Rank == AdvancedRank {
+				t.Errorf("%s declaring claude-opus-5-6: %s serves advanced", tool, m.ID)
+			}
+		}
 	}
 }

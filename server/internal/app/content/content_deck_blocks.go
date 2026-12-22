@@ -339,12 +339,13 @@ func remarkReplyToNotFound(replyToID int64) error {
 	)
 }
 
-// remarkRound returns the round a remark is attached to, preferring the deck's
-// current round and defaulting to 1.
+// remarkRound returns the round a remark is attached to: the round the human reads
+// (see domain.DeckReviewClose), which is the deck's round unless a later round is a
+// draft. It defaults to 1.
 func (s *Service) remarkRound(ctx context.Context, threadID int64, blk domain.Block) (int, error) {
 	remarkRound := blk.Round
 	if dk, dkErr := s.stores.Decks.GetDeck(ctx, threadID, blk.DeckID, true); dkErr == nil && dk.Round > 0 {
-		remarkRound = dk.Round
+		remarkRound, _ = domain.DeckReviewClose(dk.State, dk.Round)
 	}
 	if remarkRound <= 0 {
 		remarkRound = 1

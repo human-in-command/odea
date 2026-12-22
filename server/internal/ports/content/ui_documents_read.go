@@ -3,6 +3,8 @@ package content
 import (
 	"context"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // DeckInboxQueryRow holds a raw deck inbox row plus owner metadata needed to mask foreign agents.
@@ -98,7 +100,7 @@ type AttachmentDeckInfo struct {
 // UIDocumentsReadRepository loads read-side data for the UI documents inbox and previews.
 type UIDocumentsReadRepository interface {
 	ListHumanSelfAgentIDs(ctx context.Context, userID int64) (map[int64]struct{}, error)
-	ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64) ([]DeckInboxQueryRow, error)
+	ListDeckInboxRows(ctx context.Context, userID int64, threadID *int64, onlyIDs []int64, scope domain.DeckInboxScope) ([]DeckInboxQueryRow, error)
 	ListDeckToReviewBlocks(ctx context.Context, deckIDs []int64) ([]DeckToReviewBlockRow, error)
 	ListDeckNewsRefs(ctx context.Context, userID int64, deckIDs []int64) ([]DeckNewsRef, error)
 	ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64) ([]DeckPreviewBlockRow, error)

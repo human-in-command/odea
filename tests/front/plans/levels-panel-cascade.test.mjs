@@ -1,6 +1,6 @@
 // Unit and regression tests for the redesigned "Intelligence levels" panel (#662):
 // - Resting view: 5 cognitive tiers with 1st try, honest status, immediate fallback,
-//   excluded summary pill, and editorial gold lock treatment on Max tier.
+//   excluded summary pill, and lock treatment without gold on Max tier.
 // - Progressive disclosure: exact server-ordered active chain (1..N), same-provider
 //   multi-model grouping (+N models), structured excluded reasons (offline, busy,
 //   saturated, retry_at cooldown, supervised, manual, non-ZDR, unmeasured, suspended).
@@ -176,7 +176,8 @@ test('buildLevelsCascade renders exact server order, groups multi-model provider
 
   const maxTier = items.find((i) => i.rank === 50);
   assert.equal(maxTier.isMax, true);
-  assert.equal(maxTier.primaryMeta.tierTone, 'gold');
+  assert.equal(maxTier.primaryMeta.tierTone, 'max');
+  assert.equal(maxTier.primaryMeta.statusTone, 'max');
   assert.match(maxTier.primaryMeta.statusText, /accord explicite humain/i);
 });
 

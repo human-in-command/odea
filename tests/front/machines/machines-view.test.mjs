@@ -338,3 +338,53 @@ test('repository root matching stays case-sensitive on Linux', () => {
   assert.equal(underRoot('/Ops/infra', ['/ops']), null);
   assert.equal(underRoot('/ops/infra', ['/ops']), '/ops');
 });
+
+// -- what could not be read (#1713)
+
+const B = await import(STATIC + 'js/machines/machines-board-pure.js');
+const S = await import(STATIC + 'js/machines/machines-sheet-pure.js');
+const L = await import(STATIC + 'js/machines/machines-list-pure.js');
+const { tp } = await import(STATIC + 'js/i18n/i18n-pure.js');
+
+test('every unread part reaches a place of the screen, with words for it', () => {
+  const parts = ['machine_choices', 'ignored_repositories', 'account_choices', 'quotas', 'account_aliases',
+    'tool_accounts', 'confirmed_roots', 'token_activity', 'installations', 'open_sessions',
+    'machine_tokens', 'merge_targets', 'agent_identities'];
+  for (const part of parts) assert.ok(V.unreadPlaces([part]).length, `${part} is said nowhere`);
+  for (const key of Object.values(V.UNREAD_LABELS)) assert.notEqual(tp(key), key);
+  assert.deepEqual(V.unreadPlaces(['installations']), ['tools', 'projects']);
+  assert.deepEqual(V.unreadPlaces([]), []);
+});
+
+test('unreadParts joins the answers without repeats', () => {
+  assert.deepEqual(V.unreadParts(['quotas'], undefined, null, ['quotas', 'installations']), ['quotas', 'installations']);
+});
+
+test('pendingActions holds back the decisions that depend on an unread part', () => {
+  const machine = (unread) => ({ id: 1, machine: 'box', connector: { alive: true }, unread,
+    installations: [{ tool: 'codex', state: 'detected' }],
+    inventory: { roots: [{ path: '/srv/a', state: 'detected' }] },
+    repositories: [{ key: '/srv/b', declared: true }] });
+  const kinds = (unread, all) => V.pendingActions([machine(unread)], new Map(), null, all).map((x) => x.kind).sort();
+  assert.deepEqual(kinds(undefined), ['repository', 'root', 'tool']);
+  assert.deepEqual(kinds(['installations']), ['root']);
+  assert.deepEqual(kinds(['ignored_repositories']), ['root', 'tool']);
+  assert.deepEqual(kinds(['confirmed_roots']), ['repository', 'tool']);
+  assert.deepEqual(kinds(undefined, ['machine_choices']), []);
+});
+
+test('a machine with an unread state is neither live nor away', () => {
+  const host = { id: 1, machine: 'box', connector: { alive: true }, sessions: [], unread: ['token_activity'] };
+  const [col] = B.boardColumns([{ host }], ['quotas']);
+  assert.equal(col.health, 'unread');
+  assert.deepEqual(col.unread, ['quotas', 'token_activity']);
+  assert.deepEqual(L.statusFilterCounts([col]), { total: 1, live: 0, away: 0, pending: 0 });
+  assert.equal(L.filterMachineColumns([col], { status: 'away' }).length, 0);
+});
+
+test('a machine with an unread part is never filed as quiet', () => {
+  const host = { id: 1, machine: 'box', sessions: [], installations: [] };
+  assert.deepEqual(S.machinesSheet([host], [], []).quiet, ['box']);
+  assert.deepEqual(S.machinesSheet([{ ...host, unread: ['open_sessions'] }], [], []).quiet, []);
+  assert.deepEqual(S.machinesSheet([host], [], [], ['tool_accounts']).quiet, []);
+});

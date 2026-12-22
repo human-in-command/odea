@@ -3,7 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildQuotaDetailModel,
   classifyQuotaCardState,
+  formatGaugeDelta,
   formatQuotaShareText,
   formatSessionQuotaShare,
 } from '../../../web/js/usage/usage-quota-share-pure.js';
@@ -80,6 +82,102 @@ test('formatQuotaShareText and classifyQuotaCardState handle closed card states 
 
   // Any other combination shows no number
   assert.equal(formatQuotaShareText(makeEstimate({ status: 'unexpected' }), 'en'), '');
+});
+
+test('formatGaugeDelta formats the 24 h gauge rise in EN and FR', () => {
+  assert.equal(formatGaugeDelta(12, 'en'), '+12.0 pts gauge');
+  assert.equal(formatGaugeDelta(12, 'fr'), '+12,0 pts jauge');
+  assert.equal(formatGaugeDelta(1.1, 'en'), '+1.1 pts gauge');
+  assert.equal(formatGaugeDelta(1.1, 'fr'), '+1,1 pts jauge');
+  // no estimate at all: empty text, never "0 measured"
+  assert.equal(formatGaugeDelta(null, 'en'), '');
+  assert.equal(formatGaugeDelta(null, 'fr'), '');
+  assert.equal(formatGaugeDelta(undefined, 'en'), '');
+  assert.equal(formatGaugeDelta(undefined, 'fr'), '');
+  // real zero measured on the server
+  assert.equal(formatGaugeDelta(0, 'en'), '+0.0 pts gauge');
+  assert.equal(formatGaugeDelta(0, 'fr'), '+0,0 pts jauge');
+});
+
+test('buildQuotaDetailModel builds closed detail lines in EN and FR, or null without estimate', () => {
+  // No estimate: no model, no drawer, no guessed number (strict ground truth)
+  assert.equal(buildQuotaDetailModel(null), null);
+  assert.equal(buildQuotaDetailModel(undefined), null);
+
+  const win = {
+    tool_account_id: 1,
+    account_label: 'Acct-A',
+    provider: 'provider-a',
+    scope: 'week',
+    window: '7d',
+    utilization: 42,
+    verdict: 'holds',
+    elapsed_pct: 50,
+    resets_at: '2026-12-21T00:00:00Z',
+    full_at: '2026-12-21T08:00:00Z',
+    full_earliest: '2026-12-21T06:00:00Z',
+    full_latest: '2026-12-21T10:00:00Z',
+    recent_pace: null,
+    usual_pace: null,
+    reserve: { tokens: 1500000, calls: 40, calls_measure: 'measured', consumed_pct: 20, previous_cycle: false },
+    cache_duration_s: 0,
+  };
+  const measured = makeEstimate({ unpriced_share: 3.5, unsplit_share: 1.25 });
+
+  const en = buildQuotaDetailModel(measured, win, 'en');
+  assert.ok(en);
+  assert.deepEqual(en.lines.map((ln) => ln.key),
+    ['state', 'share', 'gauge_delta', 'measures', 'unpriced', 'unsplit', 'horizon', 'reserve']);
+  assert.equal(en.lines[0].value, 'measured');
+  assert.equal(en.lines[1].value, '~11.9 ± 4.2 pts (12 meas.)');
+  assert.equal(en.lines[2].value, '+12.0 pts gauge');
+  assert.equal(en.lines[3].value, '12 gauge readings · 12 measured sessions');
+  assert.equal(en.lines[4].value, '3.5%');
+  assert.equal(en.lines[5].value, '1.3%');
+  assert.match(en.lines[6].value, /^between .+ and .+$/);
+  assert.match(en.lines[7].value, / · 40 calls$/);
+
+  const fr = buildQuotaDetailModel(measured, win, 'fr');
+  assert.equal(fr.lines[0].value, 'mesuré');
+  assert.equal(fr.lines[1].value, '~11,9 ± 4,2 pts (12 mes.)');
+  assert.equal(fr.lines[4].value, '3,5 %');
+  assert.match(fr.lines[6].value, /^entre .+ et .+$/);
+
+  // Without a paid window: horizon and reserve lines are absent
+  const noWin = buildQuotaDetailModel(measured, undefined, 'en');
+  assert.deepEqual(noWin.lines.map((ln) => ln.key),
+    ['state', 'share', 'gauge_delta', 'measures', 'unpriced', 'unsplit']);
+
+  // No reading: only state and counts, the why is in the state line
+  const noGauge = makeEstimate({
+    status: 'insufficient_gauge',
+    estimated_share_pct: null,
+    error_margin_pct: null,
+    gauge_delta_pct: null,
+    measure_count: 0,
+    gauge_readings: 2,
+    session_measures: 0,
+  });
+  const nr = buildQuotaDetailModel(noGauge, undefined, 'en');
+  assert.deepEqual(nr.lines.map((ln) => ln.key), ['state', 'share', 'measures', 'unpriced', 'unsplit']);
+  assert.equal(nr.lines[0].value, 'insufficient gauge');
+  assert.equal(nr.lines[1].value, 'share unknown');
+  assert.equal(nr.lines[2].value, '2 gauge readings · 0 measured sessions');
+
+  const noSess = buildQuotaDetailModel(makeEstimate({ status: 'no_session_measures' }), undefined, 'fr');
+  assert.equal(noSess.lines[0].value, 'aucune session mesurée');
+
+  // Single horizon bound: shown as one date, never a range
+  const single = buildQuotaDetailModel(measured, { ...win, full_latest: null }, 'en');
+  assert.match(single.lines.find((ln) => ln.key === 'horizon').value, /^Mon, Dec 21/);
+
+  // Null shares and unmeasured reserve calls stay absent
+  const sparse = buildQuotaDetailModel(
+    makeEstimate({ unpriced_share: null, unsplit_share: null }),
+    { ...win, reserve: { tokens: null, calls: 9, calls_measure: 'not_reported', consumed_pct: null, previous_cycle: false } },
+    'en',
+  );
+  assert.deepEqual(sparse.lines.map((ln) => ln.key), ['state', 'share', 'gauge_delta', 'measures', 'horizon']);
 });
 
 test('formatSessionQuotaShare formats paid, free, local and unknown sessions in EN and FR', () => {

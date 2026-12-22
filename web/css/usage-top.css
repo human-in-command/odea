@@ -123,7 +123,7 @@
 .ut-qhead,
 .ut-qrow {
   display: grid;
-  grid-template-columns: minmax(110px, 1.1fr) minmax(110px, 1fr) minmax(110px, 1fr) auto minmax(110px, 1fr) auto;
+  grid-template-columns: minmax(110px, 1.1fr) minmax(110px, 1fr) minmax(140px, 1fr) minmax(110px, 1fr) auto minmax(110px, 1fr) auto;
   gap: 8px 12px;
   align-items: center;
 }
@@ -263,6 +263,37 @@
 .ut-qc-status .ut-q-bar {
   min-width: 110px;
 }
+.ut-qc-est {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+  font: 500 11.5px/1.25 var(--mono);
+  color: var(--muted);
+}
+.ut-qc-est-text,
+.ut-q-est-text {
+  font-weight: 600;
+  color: var(--text);
+}
+.ut-qc-est-delta,
+.ut-q-est-delta {
+  font: 500 11.5px/1.25 var(--mono);
+  color: var(--faint);
+}
+.ut-qc-est-margin-high {
+  font: 600 10.5px/1 var(--sans);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--bad);
+}
+.ut-tier-outside-quota {
+  font: 500 10.5px/1 var(--mono);
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
 .ut-quotas-hold {
   margin: 0;
   font: 500 12.5px/1.35 var(--sans);
@@ -284,6 +315,44 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.ut-qrow-wrap { display: flex; flex-direction: column; }
+.ut-expand-btn {
+  align-self: flex-start;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: min(8px, var(--da-radius));
+  padding: 3px 8px;
+  margin-top: 4px;
+  font: 500 11px/1.2 var(--mono);
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+}
+.ut-expand-btn[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
+.ut-expand-btn:hover { border-color: var(--accent); }
+.ut-expand-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ut-quotas-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: min(8px, var(--da-radius));
+  padding: 8px 10px;
+  margin: 4px 0 6px;
+}
+.ut-qdetail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+.ut-qdetail-lbl { font: 600 11px/1.2 var(--mono); color: var(--muted); }
+.ut-qdetail-val { font: 500 12px/1.25 var(--mono); color: var(--text); }
 
 /* ---- 3. Handoffs & standby ---- */
 .ut-handoff-total {

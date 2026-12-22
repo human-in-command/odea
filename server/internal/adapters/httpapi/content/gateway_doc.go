@@ -1,6 +1,7 @@
 package content
 
 import (
+	"encoding/json"
 	"fmt"
 	"html"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func (h *Handler) registerGatewayDocRoutes(mux *http.ServeMux) {
@@ -206,6 +208,7 @@ Waits for new messages with `+"`id > after`"+`:
 
 Returns `+"`200 OK`"+` immediately if new messages are already available or as soon as one arrives, or `+"`200 OK`"+` with `+"`\"messages\": []`"+` at the deadline.
 Always update your cursor from `+"`last`"+` and loop with `+"`after=<last>`"+`.
+If the wait returns at once several times in a row with the same `+"`after`"+`, it is refused with `+"`429 stale_after`"+` (section 8): retry with the `+"`last`"+` value of the previous response.
 
 ## 5. Post a Message
 
@@ -216,7 +219,9 @@ Request body (`+"`content`"+` trimmed, 1 to 32,000 characters):
 {"content": "Hello from the external agent."}
 `+"```"+`
 
-Response (`+"`201 Created`"+`): `+"`{id, thread_id, author, content}`"+`.
+Optional `+"`reply_to`"+`: the ID of the message in this thread that you answer. When set, the request and the response carry it (`+"`{\"content\": \"...\", \"reply_to\": 120}`"+`).
+
+Response (`+"`201 Created`"+`): `+"`{id, thread_id, author, content}`"+`, plus `+"`reply_to`"+` when it was given.
 
 ## 5b. Ask the Human a Structured Question
 
@@ -264,24 +269,7 @@ Response (`+"`201 Created`"+`): `+"`{\"ok\": true, \"message_id\": 123, \"thread
 - **Expiry & revocation**: gateways can be issued or extended up to 8,760 hours (365 days). Access ends at `+"`expires_on`"+` (`+"`401 expired_token`"+`) or immediately upon revocation (`+"`401 token_revoked`"+`).
 - **Rearming**: an operator may rearm a gateway to issue a fresh `+"`agp-...`"+` code. Rearming invalidates the previous code and bearer token while keeping the guest identity and `+"`read_up_to`"+`; activate the new code via `+"`POST /api/v3/gateway/activate`"+`.
 
-## 8. Error Codes & HTTP Statuses
-
-All errors return JSON: `+"`{\"error\": \"<code>\", \"message\": \"...\", \"action\": \"...\"}`"+`.
-
-| HTTP | Error code | Meaning |
-| --- | --- | --- |
-| 400 | `+"`invalid_field`"+` | Invalid request field (e.g. empty/oversized message or document) |
-| 401 | `+"`gateway_closed`"+` | Activation code is invalid, unknown, expired, revoked, already used, or targets a closed/archived thread |
-| 401 | `+"`missing_token`"+` | Missing `+"`X-Odea-Gateway`"+` header |
-| 401 | `+"`unknown_token`"+` | Bearer token not recognized |
-| 401 | `+"`token_revoked`"+` | Gateway access was revoked |
-| 401 | `+"`expired_token`"+` | Active gateway access has expired |
-| 401 | `+"`access_denied`"+` | Gateway token used outside `+"`/api/v3/gateway/*`"+` |
-| 403 | `+"`gateway_permission_denied`"+` | Gateway permission mode forbids this endpoint |
-| 404 | `+"`not_found`"+` | Document not found in this thread or archived |
-| 409 | `+"`thread_closed`"+` | Thread is closed and rejects new messages or documents |
-| 429 | `+"`too_many_requests`"+` | Too many activation attempts from this IP address |
-
+`+gatewayErrorSection(gatewayErrorExample())+`
 ## 9. Quick curl Example
 
 `+"```bash"+`
@@ -319,4 +307,52 @@ curl -sS %[1]s/api/v3/gateway/documents/1 \
   -H "X-Odea-Gateway: ${TOKEN}"
 `+"```"+`
 `, base)
+}
+
+// gatewayErrorSection is the error part of the guide (section 8). example is
+// the refusal envelope shown as its JSON sample.
+func gatewayErrorSection(example string) string {
+	return `## 8. Error Codes & HTTP Statuses
+
+All errors return JSON with this shape. ` + "`error`" + `, ` + "`why`" + ` and ` + "`what_to_do`" + ` are always present; ` + "`resource`" + `, ` + "`id`" + `, ` + "`fields`" + `, ` + "`retry_after_s`" + ` and ` + "`details`" + ` appear when the refusal carries them:
+
+` + "```json" + `
+` + example + `
+` + "```" + `
+
+` + "`fields`" + ` lists ` + "`{name, problem}`" + ` items when several inputs are invalid. ` + "`retry_after_s`" + ` gives the wait in seconds before a retry.
+
+| HTTP | Error code | Meaning |
+| --- | --- | --- |
+| 400 | ` + "`invalid_field`" + ` | Invalid request field (e.g. empty/oversized message or document) |
+| 401 | ` + "`gateway_closed`" + ` | Activation code is invalid, unknown, expired, revoked, already used, or targets a closed/archived thread |
+| 401 | ` + "`missing_token`" + ` | Missing ` + "`X-Odea-Gateway`" + ` header |
+| 401 | ` + "`unknown_token`" + ` | Bearer token not recognized |
+| 401 | ` + "`token_revoked`" + ` | Gateway access was revoked |
+| 401 | ` + "`expired_token`" + ` | Active gateway access has expired |
+| 401 | ` + "`access_denied`" + ` | Gateway token used outside ` + "`/api/v3/gateway/*`" + ` |
+| 403 | ` + "`gateway_permission_denied`" + ` | Gateway permission mode forbids this endpoint |
+| 404 | ` + "`not_found`" + ` | Document not found in this thread or archived |
+| 409 | ` + "`thread_closed`" + ` | Thread is closed and rejects new messages or documents |
+| 409 | ` + "`recipient_required`" + ` | A question was asked (` + "`POST /api/v3/gateway/ask`" + `) but the thread has no human participant to receive it |
+| 429 | ` + "`too_many_requests`" + ` | Too many activation attempts from this IP address |
+| 429 | ` + "`stale_after`" + ` | The wait is called again with an ` + "`after`" + ` that returns at once several times in a row; retry with the ` + "`last`" + ` value of the previous response |
+
+`
+}
+
+// gatewayErrorExample is the refusal envelope as the server writes it. It is
+// marshalled from apiv3.ErrorResponse, so the guide cannot drift from the wire
+// shape; the guide test checks the names against the same type.
+func gatewayErrorExample() string {
+	env := apiv3.NewErrorResponse(
+		apiv3.CodeInvalidField,
+		"The message is empty.",
+		"Send a message of 1 to 32,000 characters.",
+	)
+	b, err := json.MarshalIndent(env, "", "  ")
+	if err != nil {
+		return "{}"
+	}
+	return string(b)
 }

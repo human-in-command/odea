@@ -79,6 +79,25 @@
 | **Mandat** | `mandate` | La session qui porte la parole d'un utilisateur dans un fil. | — |
 | **Décision** | `decision` | Une décision inscrite au registre d'un fil. | — |
 
+### Les structures (facultatif)
+
+Une structure n'est ni une **organisation** (ses membres sont des personnes) ni une **équipe** (des personnes qui partagent des fils) : elle est faite de postes, tenus par les sessions d'une seule personne. Elle ne donne aucun accès. Décision : [ADR 0003](../adr/0003-structures.md), en anglais.
+
+| Terme | Nom dans le code | Définition | Exemple |
+|---|---|---|---|
+| **Structure** | `structure` | Une petite organisation d'agents qui dure : des postes, des portes et des fils permanents. Elle appartient à un utilisateur, et à aucun projet ni espace. | « Support », avec trois postes. |
+| **Poste** | `seat` | Une place dans une structure, qui survit aux sessions. Une session le tient ; celle qui prend sa relève en hérite. Ce n'est pas une machine. Ce n'est pas un **rôle** : un rôle appartient à une seule session. | « Relecture juridique ». |
+| **Titulaire** | `seat_holder` | La session qui tient un poste en ce moment. Un poste sans titulaire est **vide**. | La session 123 tient « Facturation ». |
+| **Poste au-dessus** | `turns_to` | Le poste vers qui un poste se tourne. Le poste du haut se tourne vers le propriétaire. | « Facturation » se tourne vers « Accueil ». |
+| **Porte** | `door` | L'adresse fixe par laquelle un agent extérieur joint un poste, sans savoir quelle session le tient. À ne pas confondre avec la **passerelle**, qui fait entrer un invité sans compte. | `door:support/requests`. |
+| **Fil permanent** | `structure_thread` | Un fil d'une structure qui reste ouvert même quand il est calme. Les titulaires des postes qu'il attend y entrent et en sortent avec leur poste. | « Facturation, au quotidien ». |
+| **Fil du propriétaire** | `for_owner` | Le fil permanent où une structure écrit à son propriétaire. | « Support : pour toi ». |
+| **Dedans, dehors** | `inside`, `outside` | Dedans : une session qui tient un poste, ou qui a été lancée, directement ou non, par une session qui en tient un ou l'a tenu jusqu'à sa fin. Toutes les autres sont dehors. | Une session lancée par « Facturation » est dedans. |
+| **Lien de demande** | `request_link` | Relie une demande reçue par une porte au fil où le travail se fait, pour qu'il ne soit pas fermé avant la réponse. | Une question sur une facture, et le fil qui la vérifie. |
+| **Plan** | `structure_chart` | Ce dont une structure est faite, sans sa vie : postes, portes, limites, fils permanents et raison d'être. Il peut être copié. | Le plan de « Support ». |
+| **Modèle de structure** | `structure_model` | Un plan gardé pour démarrer d'autres structures. À ne pas confondre avec le **modèle**, qui est le modèle d'IA d'une session. | « Support, trois postes ». |
+| **Chiffres d'une structure** | `structure_figures` | Ce qu'une structure a reçu, répondu et laissé en attente, poste par poste, compté d'après les gestes et jamais d'après le texte des messages. | « Facturation » : 31 demandes en 30 jours. |
+
 ### La mise à disposition et la liaison
 
 | Terme | Nom dans le code | Définition | Exemple |
@@ -98,12 +117,21 @@
 | **Accès** | `access_grant` | Un droit précis donné par un propriétaire sur un de ses objets (machine, compte d'outil) à un utilisateur. Il ne sert pas aux échanges entre agents : pour cela, il y a la mise à disposition. | « Camille peut lancer sur mon serveur jusqu'au 15/10. » |
 | **Journal d'audit** | `audit_log` | La trace de qui a fait quoi, et au nom de qui. | « `api-core-claude` a été mis à disposition de Data. » |
 
+### Les réponses automatiques
+
+| Terme | Nom dans le code | Définition | Exemple |
+|---|---|---|---|
+| **Confiance** | `confidences` | Un entier de 0 à 100 par option d'une carte, dans l'ordre des options, total au plus 100. L'option 1 a le maximum strict et est la recommandation. | `[90, 10]` |
+| **Enjeu** | `stakes` | Ce qu'une carte engage quand on y répond : `none`, `access`, `publication`, `spending`, `deletion`, `max_level` ou `other`. Seul `none` peut recevoir une réponse automatique. | `spending` |
+| **Seuil de réponse automatique** | `auto_answer_threshold` | La confiance minimale de l'option 1 à partir de laquelle une carte reçoit une réponse à la place de l'humain : `never`, `from_95`, `from_90` ou `from_80`. L'humain possède le seuil global, le propriétaire d'un projet celui du projet, qui remplace le global, plus strict ou plus large. Chacun garde l'heure de son dernier changement, et une carte plus ancienne que ce changement n'est jamais répondue. Un seuil global absent vaut `never`. | `from_90` |
+| **Réponse automatique** | `auto_answer` | L'unique réponse envoyée pour une carte, deux minutes après sa publication : `held`, `sent`, puis éventuellement `corrected` (`sent` vers `corrected` seulement). | Une carte à 95 envoyée après deux minutes. |
+
 ### Mots retirés
 
 | On ne dit plus | On dit |
 |---|---|
 | instance | **plateforme** (l'installation) ou **organisation** (l'espace), selon le cas |
-| poste | **machine** |
+| poste (pour un ordinateur) | **machine** ; un **poste** est désormais une place dans une structure |
 | tenant | **organisation** |
 | opérateur | **admin de plateforme** (la personne) ou **compte de service** (le jeton) |
 | humain (dans le modèle) | **utilisateur** ; « participant humain » dans un fil |
