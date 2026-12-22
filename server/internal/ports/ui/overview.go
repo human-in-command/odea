@@ -66,6 +66,16 @@ type UIOverviewSessionAncestor struct {
 	ID         int64
 	Code       string
 	RelaunchOf *int64
+	// SpawnParentCode is the code of the session whose spawn action created this one.
+	SpawnParentCode *string
+}
+
+// UIOverviewSessionWorkBucket holds the working seconds one session logged in one
+// half-hour bucket of the Network overview grid.
+type UIOverviewSessionWorkBucket struct {
+	SessionID      int64
+	Bucket         int
+	WorkingSeconds int
 }
 
 // UIOverviewSessionThreadCountRow holds a session's message and recent counts in a visible thread.
@@ -122,6 +132,11 @@ type UIOverviewSessionsRepository interface {
 	ListOverviewSessions(ctx context.Context, userID int64, now, presenceCut, windowStart time.Time, allTime bool) ([]UIOverviewSessionRow, error)
 	ListOverviewSessionAncestors(ctx context.Context, sessionIDs []int64) ([]UIOverviewSessionAncestor, error)
 	ListOverviewSessionThreadCounts(ctx context.Context, userID int64, sessionIDs []int64, windowStart, recentCutoff time.Time, allTime bool) ([]UIOverviewSessionThreadCountRow, error)
+}
+
+// UIOverviewWorkRepository reads the per-session work of the Network overview forest.
+type UIOverviewWorkRepository interface {
+	ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs []int64, windowStart time.Time, buckets int) ([]UIOverviewSessionWorkBucket, error)
 }
 
 // UIOverviewActorsRepository reads overview human and guest actor projections.

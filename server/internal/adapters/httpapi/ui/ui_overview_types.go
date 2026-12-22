@@ -70,6 +70,10 @@ type overviewThresholds struct {
 // server fills them. public_name_source and the quadruplet keys are present
 // only when set (omitempty on a pointer omits only nil, so a set-but-empty
 // value still serializes).
+// live_launcher_code is the current head code of the live chain that launched this
+// session (null when none is alive; never the session itself). work_half_hours is the
+// working seconds of the whole chain per half hour, oldest first, ending with the half
+// hour of now; always present, zeros when idle.
 type OverviewSession struct {
 	SessionID         int64                    `json:"session_id"`
 	Code              string                   `json:"code"`
@@ -98,6 +102,8 @@ type OverviewSession struct {
 	Hibernated        bool                     `json:"hibernated"`
 	HibernatedAt      *string                  `json:"hibernated_at"`
 	SpawnParentCode   *string                  `json:"spawn_parent_code"`
+	LiveLauncherCode  *string                  `json:"live_launcher_code"`
+	WorkHalfHours     []int                    `json:"work_half_hours"`
 	DeliveryBlocked   *string                  `json:"delivery_blocked"`
 	Waiting           *bool                    `json:"waiting"`
 	StartedAt         string                   `json:"started_at"`

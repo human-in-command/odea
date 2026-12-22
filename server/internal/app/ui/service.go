@@ -72,6 +72,7 @@ type Stores struct {
 	OverviewThreads       uiports.UIOverviewThreadsRepository
 	OverviewThreadMembers uiports.UIOverviewThreadMembersRepository
 	OverviewSharing       uiports.UIOverviewSharingRepository
+	OverviewWork          uiports.UIOverviewWorkRepository
 	Browse                uiports.UIBrowseRepository
 	TeamVisibility        uiports.UITeamVisibilityRepository
 	Visibility            uiports.UIVisibilityRepository

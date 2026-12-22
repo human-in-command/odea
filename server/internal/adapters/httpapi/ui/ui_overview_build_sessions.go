@@ -100,12 +100,15 @@ type overviewSessionBuild struct {
 	levelChoicesByOwner   map[int64][]domain.LevelModelChoice
 	requestedLevels       map[int64]string
 	resolvedRepos         map[int64]string
+	launcherByHead        map[int64]string
+	workSeries            map[int64][]int
+	workBuckets           int
 	listening             *int
 	busy                  *int
 	silent                *int
 }
 
-func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, availData overviewSharingData, now, presenceCut, windowStart, recentCutoff time.Time, allTime bool, repoSlots map[string]int, repoColors map[string]string, timer *httpx.StageTimer) (sessionsOut []OverviewSession, listeningCount, busyCount, silentCount int, resolveChainCode func(string) string) {
+func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, availData overviewSharingData, now, presenceCut, windowStart, recentCutoff time.Time, allTime bool, repoSlots map[string]int, repoColors map[string]string, workBuckets int, timer *httpx.StageTimer) (sessionsOut []OverviewSession, listeningCount, busyCount, silentCount int, resolveChainCode func(string) string) {
 	// Load open sessions (alive within silent_dead_min or active in window)
 	// plus ended sessions that had non-system messages in the window.
 	codeToHeadCode := make(map[string]string)
@@ -120,6 +123,7 @@ func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 		actor: actor, now: now, availData: availData,
 		repoSlots: repoSlots, repoColors: repoColors, nextSlot: len(repoSlots),
 		listening: &listeningCount, busy: &busyCount, silent: &silentCount,
+		workBuckets: workBuckets,
 	}
 	h.loadOverviewSessionSideData(ctx, b, sList, sids, machSet)
 	if len(sids) > 0 && actor.UserID > 0 {
@@ -131,7 +135,8 @@ func (h *Handler) loadOverviewSessions(ctx context.Context, actor domain.Actor, 
 			}
 		}
 	}
-	b.fold, b.codeByID = h.loadOverviewSessionFolds(ctx, sList, sids, codeToHeadCode)
+	b.fold, b.codeByID, b.launcherByHead = h.loadOverviewSessionFolds(ctx, sList, sids, codeToHeadCode)
+	b.workSeries = h.loadOverviewSessionWork(ctx, sids, now, workBuckets)
 	sessCountsByID := h.loadOverviewSessionCounts(ctx, actor, sids, windowStart, recentCutoff, allTime)
 	b.headMsgCount, b.headRecentCount, b.headThreadCounts, b.headStartedAt = accumulateOverviewChainCounts(sList, sessCountsByID, b.fold)
 	b.foreignSessPubNames = h.resolveOverviewForeignSessionNames(ctx, actor, sList)
@@ -216,37 +221,6 @@ func (h *Handler) loadOverviewSessionSideData(ctx context.Context, b *overviewSe
 		b.presences = httpx.GetSessionPresences(ctx, h.deps.Ephemeral, sids)
 	}
 	b.deliveryStates = h.reads().LoadAnswerReadings(ctx, sids)
-}
-
-// loadOverviewSessionFolds loads the full relaunch_of lineage and folds the handoff chains,
-// filling codeToHeadCode.
-func (h *Handler) loadOverviewSessionFolds(ctx context.Context, sList []overviewSessRow, sids []int64, codeToHeadCode map[string]string) (domain.FoldResult, map[int64]string) {
-	precedent := make(map[int64]int64, len(sids))
-	codeByID := make(map[int64]string, len(sids))
-	for _, sr := range sList {
-		codeByID[sr.id] = sr.code
-		if sr.relaunchOf != nil && *sr.relaunchOf > 0 {
-			precedent[sr.id] = *sr.relaunchOf
-		}
-	}
-	if h.deps.UI != nil && len(sids) > 0 {
-		if aRows, aErr := h.deps.UI.ListOverviewSessionAncestors(ctx, sids); aErr == nil {
-			for _, a := range aRows {
-				codeByID[a.ID] = a.Code
-				if a.RelaunchOf != nil && *a.RelaunchOf > 0 {
-					precedent[a.ID] = *a.RelaunchOf
-				}
-			}
-		}
-	}
-	fold := domain.FoldChains(precedent, sids)
-	for _, sr := range sList {
-		headID := fold.Head[sr.id]
-		if headCode := codeByID[headID]; headCode != "" {
-			codeToHeadCode[sr.code] = headCode
-		}
-	}
-	return fold, codeByID
 }
 
 // loadOverviewSessionCounts batch-loads the per-session message counts (full window plus the
@@ -379,6 +353,8 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		Hibernated:        sr.hibernated,
 		HibernatedAt:      httpx.NullableTimeStr(sr.hibernatedAt),
 		SpawnParentCode:   sr.spawnParentCode,
+		LiveLauncherCode:  httpx.NullableStrPtr(b.launcherByHead[sr.id]),
+		WorkHalfHours:     domain.ChainWorkSeries(b.workBuckets, b.workSeries, append([]int64{sr.id}, b.fold.Folded[sr.id]...)),
 		DeliveryBlocked:   vf.delivBlockedVal,
 		Waiting:           nil,
 		StartedAt:         chainStarted.UTC().Format(time.RFC3339Nano),
