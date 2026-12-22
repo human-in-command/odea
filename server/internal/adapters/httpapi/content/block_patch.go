@@ -19,11 +19,13 @@ type blockPatchRequest struct {
 	Attachment *int64             `json:"attachment"`
 	Choices    *[]json.RawMessage `json:"choices"` // an empty array removes them
 	Beside     *bool              `json:"beside"`
+	// Recommended is the 1-based index of the recommended choice; null removes it, absent leaves it.
+	Recommended json.RawMessage `json:"recommended"`
 }
 
 // onlyPlaces tells that the call changes nothing but the block's place.
 func (b blockPatchRequest) onlyPlaces() bool {
-	return b.Content == nil && b.Caption == nil && b.Attachment == nil && b.Choices == nil
+	return b.Content == nil && b.Caption == nil && b.Attachment == nil && b.Choices == nil && b.Recommended == nil
 }
 
 func (h *Handler) HandlePatchBlock(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +70,12 @@ func (h *Handler) HandlePatchBlock(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, blk)
+	warnings, err := h.deckWarnings(r.Context(), actor, threadID, blk.DeckID)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, apiv3.BlockEditedResponse{BlockResponse: blk, Warnings: warnings})
 }
 
 // editBlock applies one block edit through the content service.
@@ -77,17 +84,41 @@ func (h *Handler) editBlock(ctx context.Context, actor domain.Actor, threadID, b
 	if err != nil {
 		return err
 	}
+	recommended, err := recommendedFromPatch(body.Recommended)
+	if err != nil {
+		return err
+	}
 	return h.deps.Content.EditBlock(ctx, actor, contentapp.EditBlockInput{
-		ThreadID:      threadID,
-		BlockID:       blockID,
-		AgentID:       actorAgentID,
-		SessionID:     actorSessionID,
-		Version:       body.Version,
-		Content:       body.Content,
-		Caption:       body.Caption,
-		Attachment:    body.Attachment,
-		Choices:       body.Choices,
-		Beside:        body.Beside,
-		DecodeChoices: checkedBlockChoices,
+		ThreadID:       threadID,
+		BlockID:        blockID,
+		AgentID:        actorAgentID,
+		SessionID:      actorSessionID,
+		Version:        body.Version,
+		Content:        body.Content,
+		Caption:        body.Caption,
+		Attachment:     body.Attachment,
+		Choices:        body.Choices,
+		Beside:         body.Beside,
+		RecommendedSet: body.Recommended != nil,
+		Recommended:    recommended,
+		DecodeChoices:  checkedBlockChoices,
 	})
+}
+
+// recommendedFromPatch reads the 'recommended' field of a block edit: an integer, or
+// null to remove it. nil means the field is absent or null.
+func recommendedFromPatch(raw json.RawMessage) (*int, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	var rec *int
+	if err := json.Unmarshal(raw, &rec); err != nil {
+		return nil, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"The recommended choice is the 1-based position of one of the panel's choices, or null to remove it.",
+			"Send an integer such as 2, or null.",
+			apiv3.FieldProblem{Name: "recommended", Problem: "must be an integer or null"},
+		)
+	}
+	return rec, nil
 }

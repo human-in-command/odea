@@ -20,6 +20,7 @@ type CreateDeckInput struct {
 	Audience string
 	State    string
 	Pinned   bool
+	Question *string // what the deck asks, one line; nil or blank: none
 }
 
 // SetDeckReadyResult returns the updated deck and block/file counts after a
@@ -52,6 +53,10 @@ func (s *Service) CreateDeck(ctx context.Context, actor domain.Actor, threadID i
 	if ref != nil {
 		return domain.Deck{}, ref
 	}
+	question, ref := domain.ValidateDeckQuestion(in.Question)
+	if ref != nil {
+		return domain.Deck{}, ref
+	}
 
 	now := s.clock.Now().UTC()
 	var deck domain.Deck
@@ -63,6 +68,7 @@ func (s *Service) CreateDeck(ctx context.Context, actor domain.Actor, threadID i
 			CreatedSession: sessionID,
 			Nature:         "read",
 			Audience:       audience,
+			Question:       question,
 			State:          state,
 			Round:          1,
 		}, in.Pinned, actor.Handle(), now)

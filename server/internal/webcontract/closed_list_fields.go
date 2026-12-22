@@ -198,7 +198,7 @@ func indexStructTypeFieldDocs(pkgPath, typeName string, st *ast.StructType, out 
 func (w *closedListWalker) object(st *types.Struct, typeName, at string, depth int) {
 	for _, f := range visibleFields(st) {
 		path := at + "." + f.name
-		if closedListFieldNames[f.name] && isPlainStringLeaf(f.typ) && !hasExceptionReason(w.fieldDoc(typeName, f.obj)) {
+		if closedListFieldNames[f.name] && isPlainStringLeaf(f.typ) && !hasExceptionReason(w.fieldDoc(declaringTypeName(st, typeName, f.obj), f.obj)) {
 			pos := w.pkg.positionFor(f.obj, f.pos)
 			file := filepath.Base(pos.Filename)
 			locKey := fmt.Sprintf("%s:%d", file, pos.Line)
@@ -241,4 +241,42 @@ func hasExceptionReason(comment string) bool {
 		}
 	}
 	return false
+}
+
+// declaringTypeName names the struct type that declares the field obj: typeName itself,
+// or the embedded type the field is promoted from, whose comments hold its exception.
+// A field found nowhere falls back to typeName.
+func declaringTypeName(st *types.Struct, typeName string, obj types.Object) string {
+	if name, ok := findDeclaringType(st, typeName, obj); ok {
+		return name
+	}
+	return typeName
+}
+
+// findDeclaringType searches st, then the structs it embeds at any depth, for the field
+// obj, and reports the name of the struct that declares it.
+func findDeclaringType(st *types.Struct, typeName string, obj types.Object) (string, bool) {
+	for i := 0; i < st.NumFields(); i++ {
+		if st.Field(i) == obj {
+			return typeName, true
+		}
+	}
+	for i := 0; i < st.NumFields(); i++ {
+		f := st.Field(i)
+		if !f.Embedded() {
+			continue
+		}
+		t := types.Unalias(f.Type())
+		if p, ok := t.(*types.Pointer); ok {
+			t = types.Unalias(p.Elem())
+		}
+		sub, ok := t.Underlying().(*types.Struct)
+		if !ok {
+			continue
+		}
+		if name, found := findDeclaringType(sub, namedStructName(t), obj); found {
+			return name, true
+		}
+	}
+	return "", false
 }

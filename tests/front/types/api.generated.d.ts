@@ -281,6 +281,45 @@ export interface Apiv3BlockCreatedResponse {
   round: number;
   type: Apiv3BlockType;
   version: number;
+  warnings: Apiv3DeckWarning[] | null;
+}
+
+/** Go: odea/shared/apiv3.BlockEditedResponse */
+export interface Apiv3BlockEditedResponse {
+  archived: boolean;
+  archived_at: string | null;
+  attachment: Apiv3BlockAttachment | null;
+  author: Apiv3ActorIdentity;
+  beside: boolean | null;
+  caption: string | null;
+  choices: Apiv3DeckChoice[] | null;
+  content: string | null;
+  created_at: string;
+  deck_id: number;
+  description: string | null;
+  document_id: number;
+  heading: string | null;
+  heading_only: boolean;
+  id: number;
+  modified_at: string;
+  modified_by: Apiv3ActorIdentity;
+  open_proposals: number[] | null;
+  owner: Apiv3ActorIdentity;
+  panel: number | null;
+  position: number;
+  previous_content?: string;
+  previous_verdict?: Apiv3BlockPreviousVerdict;
+  recommended: number | null;
+  remarks: Apiv3RemarkResponse[] | null;
+  round: number;
+  secret_like: string[] | null;
+  section: number | null;
+  status: string | null;
+  thread_id: number;
+  title: string | null;
+  type: Apiv3BlockType;
+  version: number;
+  warnings: Apiv3DeckWarning[] | null;
 }
 
 /** Go: odea/shared/apiv3.BlockPreviousVerdict */
@@ -323,6 +362,7 @@ export interface Apiv3BlockResponse {
   position: number;
   previous_content?: string;
   previous_verdict?: Apiv3BlockPreviousVerdict;
+  recommended: number | null;
   remarks: Apiv3RemarkResponse[] | null;
   round: number;
   secret_like: string[] | null;
@@ -745,6 +785,8 @@ export interface Apiv3DeckDetailResponse {
   choices: Apiv3DeckChoice[] | null;
   laid_out: boolean;
   audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
   state: Apiv3DeckState;
   round: number;
   ready_at: string | null;
@@ -806,6 +848,8 @@ export interface Apiv3DeckLifecycleResponse {
   choices: Apiv3DeckChoice[] | null;
   laid_out: boolean;
   audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
   state: Apiv3DeckState;
   round: number;
   ready_at: string | null;
@@ -842,6 +886,8 @@ export interface Apiv3DeckListItemResponse {
   choices: Apiv3DeckChoice[] | null;
   laid_out: boolean;
   audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
   state: Apiv3DeckState;
   round: number;
   ready_at: string | null;
@@ -888,6 +934,7 @@ export interface Apiv3DeckReadyResponse {
   round: number;
   blocks: number;
   files: number;
+  warnings: Apiv3DeckWarning[] | null;
 }
 
 /** Go: odea/shared/apiv3.DeckResponse */
@@ -907,6 +954,8 @@ export interface Apiv3DeckResponse {
   choices: Apiv3DeckChoice[] | null;
   laid_out: boolean;
   audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
   state: Apiv3DeckState;
   round: number;
   ready_at: string | null;
@@ -955,6 +1004,56 @@ export interface Apiv3DeckThreadsResponse {
   threads: Apiv3DeckThreadLinkResponse[] | null;
   attached_threads: Apiv3DeckThreadLinkResponse[] | null;
   attached_count: number;
+}
+
+/** Go: odea/shared/apiv3.DeckTurn */
+export type Apiv3DeckTurn = 'agent' | 'human' | 'none';
+
+/** Go: odea/shared/apiv3.DeckWarning */
+export interface Apiv3DeckWarning {
+  code: Apiv3DeckWarningCode;
+  message: string;
+}
+
+/** Go: odea/shared/apiv3.DeckWarningCode */
+export type Apiv3DeckWarningCode = 'deck_without_question' | 'panels_without_recommended';
+
+/** Go: odea/shared/apiv3.DeckWrittenResponse */
+export interface Apiv3DeckWrittenResponse {
+  id: number;
+  thread_id: number;
+  origin_thread_id: number;
+  origin_thread_subject: string;
+  is_origin: boolean;
+  access_mode: Apiv3DeckAccessMode;
+  effective_access_mode: Apiv3DeckAccessMode;
+  origin_has_active_gateway: boolean;
+  attached_threads: Apiv3DeckThreadLinkResponse[] | null;
+  attached_count: number;
+  title: string;
+  nature: Apiv3DeckNature;
+  choices: Apiv3DeckChoice[] | null;
+  laid_out: boolean;
+  audience: Apiv3DocumentAudience;
+  question: string | null;
+  turn: Apiv3DeckTurn;
+  state: Apiv3DeckState;
+  round: number;
+  ready_at: string | null;
+  reviewed_at: string | null;
+  legacy_document_id: number | null;
+  owner: Apiv3ActorIdentity;
+  created_at: string;
+  archived: boolean;
+  archived_at: string | null;
+  archived_by: string | null;
+  pinned: boolean;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  block_count: number;
+  blocks?: Apiv3BlockResponse[];
+  rounds?: Apiv3DeckRoundResponse[];
+  warnings: Apiv3DeckWarning[] | null;
 }
 
 /** Go: odea/shared/apiv3.DeclareSameResponse */
@@ -9647,7 +9746,8 @@ export interface Routes {
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;
   'PATCH /api/v3/threads/{thread_id}': Apiv3ThreadRenameResponse;
-  'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': Apiv3BlockResponse;
+  'PATCH /api/v3/threads/{thread_id}/blocks/{block_id}': Apiv3BlockEditedResponse;
+  'PATCH /api/v3/threads/{thread_id}/decks/{document_id}': Apiv3DeckWrittenResponse;
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'PATCH /api/v3/ui/availabilities/{availability_id}': UiAvailabilityWithLaunchJSON;
@@ -9655,7 +9755,8 @@ export interface Routes {
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': Apiv3ThreadRenameResponse;
-  'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': Apiv3BlockResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}': Apiv3BlockEditedResponse;
+  'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}': Apiv3DeckWrittenResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': Apiv3TerminateLaunchActionResponse;
@@ -9730,7 +9831,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict': Apiv3BlockChangedResponse;
   'POST /api/v3/threads/{thread_id}/close': Apiv3Thread;
   'POST /api/v3/threads/{thread_id}/decisions': Apiv3DecisionCreatedResponse;
-  'POST /api/v3/threads/{thread_id}/decks': Apiv3DeckResponse;
+  'POST /api/v3/threads/{thread_id}/decks': Apiv3DeckWrittenResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': Apiv3DeckLifecycleResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': Apiv3DeckAttachResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks': Apiv3BlockCreatedResponse;

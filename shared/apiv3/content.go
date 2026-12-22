@@ -77,10 +77,12 @@ type BlockResponse struct {
 	Position        int                   `json:"position"`
 	PreviousContent *string               `json:"previous_content,omitempty"`
 	PreviousVerdict *BlockPreviousVerdict `json:"previous_verdict,omitempty"`
-	Remarks         []RemarkResponse      `json:"remarks"`
-	Round           int                   `json:"round"`
-	SecretLike      []string              `json:"secret_like"`
-	Section         *int64                `json:"section"`
+	// Recommended is the 1-based index of the choice the author recommends; null when none.
+	Recommended *int             `json:"recommended"`
+	Remarks     []RemarkResponse `json:"remarks"`
+	Round       int              `json:"round"`
+	SecretLike  []string         `json:"secret_like"`
+	Section     *int64           `json:"section"`
 	// exception: block status is a deck-authored choice key (open list), not a closed list.
 	Status   *string   `json:"status"`
 	ThreadID int64     `json:"thread_id"`
@@ -127,6 +129,21 @@ type BlockCreatedResponse struct {
 	Round      int           `json:"round"`
 	Type       BlockType     `json:"type"`
 	Version    int           `json:"version"`
+	Warnings   []DeckWarning `json:"warnings"`
+}
+
+// BlockEditedResponse is PATCH .../blocks/{id}: the block as it now reads, with the
+// warnings its deck now carries, [] when none.
+type BlockEditedResponse struct {
+	BlockResponse
+	Warnings []DeckWarning `json:"warnings"`
+}
+
+// DeckWrittenResponse is a deck returned by a write (create, edit), with the warnings
+// it now carries, [] when none.
+type DeckWrittenResponse struct {
+	DeckResponse
+	Warnings []DeckWarning `json:"warnings"`
 }
 
 // BlockChangedResponse is the answer of a change to one block (status): the
@@ -260,6 +277,8 @@ type DeckResponse struct {
 	Choices                []DeckChoice             `json:"choices"`
 	LaidOut                bool                     `json:"laid_out"`
 	Audience               DocumentAudience         `json:"audience"`
+	Question               *string                  `json:"question"`
+	Turn                   DeckTurn                 `json:"turn"`
 	State                  DeckState                `json:"state"`
 	Round                  int                      `json:"round"`
 	ReadyAt                *string                  `json:"ready_at"`
@@ -329,6 +348,8 @@ type DeckReadyResponse struct {
 	Round  int          `json:"round"`
 	Blocks int          `json:"blocks"`
 	Files  int          `json:"files"`
+	// Warnings never refuse the call: they tell what the delivered deck still lacks, [] when nothing.
+	Warnings []DeckWarning `json:"warnings"`
 }
 
 // DeckLifecycleResponse is a deck returned by an archive, pin or audience gesture,
@@ -508,4 +529,11 @@ type EntrustHumanSecretResponse struct {
 	MessageID  int64  `json:"message_id"`
 	ThreadID   int64  `json:"thread_id"`
 	TTLMinutes int    `json:"ttl_minutes"`
+}
+
+// DeckWarning is one warning of a deck write response. Message is plain text for
+// the reader; Code is the stable value to branch on.
+type DeckWarning struct {
+	Code    DeckWarningCode `json:"code"`
+	Message string          `json:"message"`
 }

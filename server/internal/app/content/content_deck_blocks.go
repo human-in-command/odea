@@ -22,6 +22,7 @@ type AddBlockInput struct {
 	AttachmentID *int64
 	Caption      string
 	Choices      []domain.DeckChoice
+	Recommended  *int   // 1-based index of the recommended choice; nil: none
 	Beside       bool   // beside the panel before it, below otherwise
 	Panel        *int64 // the block that opens the panel this one joins; nil: a panel of its own
 	After        *int64
@@ -68,6 +69,9 @@ func (s *Service) AddBlock(ctx context.Context, actor domain.Actor, threadID, de
 
 	choices, ref := domain.ValidateBlockChoices(blockType, in.Choices)
 	if ref != nil {
+		return domain.Block{}, ref
+	}
+	if ref := domain.ValidateRecommended(in.Recommended, choices); ref != nil {
 		return domain.Block{}, ref
 	}
 	if in.Panel != nil {
@@ -121,6 +125,7 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	b, err := s.stores.Blocks.CreateBlock(ctx, domain.Block{
 		Status:         domain.UndecidedBlockStatus(choices),
 		Choices:        choices,
+		Recommended:    in.Recommended,
 		Beside:         &in.Beside,
 		PanelID:        in.Panel,
 		DeckID:         deckID,
