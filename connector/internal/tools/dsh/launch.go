@@ -95,6 +95,9 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := a.checkGlobalMCP(); err != nil {
+		return nil, contract.NewRefusal("%v", err)
+	}
 	if err := a.nodeGuard(bin, env); err != nil {
 		return nil, err
 	}

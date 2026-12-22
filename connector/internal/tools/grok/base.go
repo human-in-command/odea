@@ -134,6 +134,12 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
 	env := a.turnEnv(a.confEnv(), id.SpineRole(), turnspine.Identity(c)...)
+	if err := a.checkGlobalMCP(env); err != nil {
+		if promptFile != "" {
+			_ = os.Remove(promptFile)
+		}
+		return empty, turnspine.TurnHeld(&a.Core, key, err), false
+	}
 	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env, PromptFile: promptFile}, 0, true
 }
 

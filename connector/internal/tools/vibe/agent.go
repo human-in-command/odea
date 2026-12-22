@@ -18,6 +18,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/deliveries"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/shared/toolcompat"
 )
@@ -52,6 +53,8 @@ type conversation struct {
 
 // Agent: the Mistral Vibe adapter.
 type Agent struct {
+	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
+
 	contract.TurnReporter
 
 	machine contract.Machine

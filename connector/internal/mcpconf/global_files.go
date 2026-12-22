@@ -21,8 +21,18 @@ const (
 	FormatEveryEntry
 )
 
+// GlobalSyntax is the closed list of syntaxes of a global configuration file.
+type GlobalSyntax int
+
+const (
+	// SyntaxJSON: a JSON object.
+	SyntaxJSON GlobalSyntax = iota
+	// SyntaxTOML: a TOML document.
+	SyntaxTOML
+)
+
 // GlobalFile locates the active MCP servers inside one global configuration
-// file of a tool.
+// source of a tool.
 type GlobalFile struct {
 	Path    string
 	KeyPath []string
@@ -31,6 +41,18 @@ type GlobalFile struct {
 	Comments bool
 	// MaxBytes bounds the file read; 0 means MaxFileSize.
 	MaxBytes int
+	Syntax   GlobalSyntax
+	// NameKey: KeyPath designates a list of entries, each named by this key,
+	// rather than a table keyed by server name.
+	NameKey string
+	// Off: names the tool switches off from elsewhere in its configuration.
+	Off []string
+	// Data replaces the content of the file at Path, which is then only the
+	// label of the source (an environment variable).
+	Data []byte
+	// Names reads the active server names for a format only the tool's adapter
+	// knows. Its error is never repeated: it could quote the file.
+	Names func([]byte) ([]string, error)
 }
 
 func (f GlobalFile) maxBytes() int {

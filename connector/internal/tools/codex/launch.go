@@ -205,6 +205,9 @@ func (c *Codex) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if strings.TrimSpace(l.Instruction) == "" {
 		return nil, contract.NewRefusal("no instruction to start the Codex session with")
 	}
+	if err := c.checkGlobalMCP(); err != nil {
+		return nil, contract.NewRefusal("%v", err)
+	}
 	d, err := c.readyDaemon()
 	if err != nil {
 		return nil, err

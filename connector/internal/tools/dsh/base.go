@@ -117,6 +117,9 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	if rerr != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, rerr), false
 	}
+	if err := a.checkGlobalMCP(); err != nil {
+		return empty, turnspine.TurnHeld(&a.Core, key, err), false
+	}
 	if err := a.nodeGuard(bin, guardEnv); err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}

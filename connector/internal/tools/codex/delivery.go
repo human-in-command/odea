@@ -104,6 +104,10 @@ func (l *codexDelivery) Deliver(text string, msg *contract.DeliveryMessage) erro
 		return nil
 	}
 	l.mu.Unlock()
+	// Refused: the message stays with Odea, the session keeps waiting.
+	if err := l.tool.checkGlobalMCP(); err != nil {
+		return contract.NewRefusal("%v", err)
+	}
 	model, effort := l.tool.spawnModelEffort(l.key)
 	lane, err := l.tool.Daemon().Deposit(l.key, client, text, model, effort)
 	if errors.Is(err, ErrDaemonMissing) {
@@ -141,6 +145,9 @@ func (l *codexDelivery) watchOver() {
 		}
 		if ready, complete, _ := d.State(); !ready || !complete {
 			continue
+		}
+		if l.tool.checkGlobalMCP() != nil {
+			continue // the letters stay in the box
 		}
 		model, effort := l.tool.spawnModelEffort(l.key)
 		for _, x := range collectLetters(l.mailbox) {
