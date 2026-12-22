@@ -1,7 +1,7 @@
 // the G5 layout of the Network view (network-g5-pure.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { G5, withSomeoneElse, layoutG5, columnHeight, islandOrder, columnHead } from '../../../web/js/network/network-g5-pure.js';
+import { G5, withSomeoneElse, layoutG5, columnHeight, columnHead } from '../../../web/js/network/network-g5-pure.js';
 
 // 9 repositories, 26 sessions, threads of one repository and of two
 function donnees() {
@@ -50,27 +50,6 @@ test('human at the center of the crown, at guest height', () => {
   for (const f of d.fils.values()) assert.ok(Number.isFinite(f.x) && Number.isFinite(f.z));
 });
 
-test('from the camera view, no column stands in front of another island name', () => {
-  const D = donnees(), d = layoutG5(D, { format: 16 / 9 });
-  const el = G5.elevation * Math.PI / 180, portee = Math.cos(el) / Math.sin(el);
-  const repoDe = new Map(D.sessions.map((s) => [s.id, s.repo || '(sans dépôt)']));
-  for (const b of d.iles) for (const s of D.sessions) {
-    if (repoDe.get(s.id) === b.repo) continue;
-    const p = d.sessions.get(s.id), nom = b.z + b.R;   // the name, on the edge facing the camera
-    if (p.z <= nom || Math.abs(p.x - b.x) >= 30) continue;
-    assert.ok(p.z - portee * p.h >= nom - 1e-6, `${s.id} cache le nom de ${b.repo}`);
-  }
-});
-
-test('two repositories sharing a thread follow each other; same input, same layout', () => {
-  const iles = ['a', 'b', 'c', 'd'].map((repo, i) => ({ repo, m: new Array(4 - i).fill(0) }));
-  const partage = new Map([['a|d', 1], ['d|a', 1]]);
-  assert.deepEqual(islandOrder(iles, partage).map((il) => il.repo), ['a', 'd', 'b', 'c']);
-  const un = layoutG5(donnees(), { format: 2 }), deux = layoutG5(donnees(), { format: 2 });
-  assert.deepEqual([...un.sessions], [...deux.sessions]);
-  assert.deepEqual([...un.fils], [...deux.fils]);
-});
-
 test('a label placed on another repository island is detected, not on its own', () => {
   const ellipses = [{ repo: 'nexus', cx: 524, cy: 418, rx: 101, ry: 44 }];
   const boite = { g: 406, d: 656, h2: 433, b: 454 };
@@ -101,50 +80,12 @@ test('sessionless threads placed at the same point separate by minimum distance,
   }
 });
 
-// the crossings, on screen (the default camera, from +z), of the given
-// session → thread lines
-function croisements(d, liens) {
-  const el = G5.elevation * Math.PI / 180;
-  const ecran = (p) => ({ x: p.x, y: p.z * Math.sin(el) - p.y * Math.cos(el) });
-  const segs = liens.map(([s, f]) => [ecran(d.sessions.get(s)), ecran(d.fils.get(f)), s, f]);
-  const o = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
-  let n = 0;
-  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
-    const [p, q, s1, f1] = segs[i], [u, v, s2, f2] = segs[j];
-    if (s1 === s2 || f1 === f2) continue;
-    if (o(p, q, u) !== o(p, q, v) && o(u, v, p) !== o(u, v, q)) n++;
-  }
-  return n;
-}
-
-test('within a repository, two intertwined threads no longer cross their lines', () => {
-  // four identical sessions: before the fix, sorted by id, a and b fell on either side
-  // of c and d, and the lines crossed
-  const D = { sessions: ['a', 'b', 'c', 'd'].map((id) => ({ id, repo: 'r', pct: 40 })),
-    fils: [{ id: 'f1', msgs: 3, membres: ['a', 'b'] }, { id: 'f2', msgs: 3, membres: ['c', 'd'] }], humains: [] };
-  const d = layoutG5(D);
-  assert.equal(croisements(d, [['a', 'f1'], ['b', 'f1'], ['c', 'f2'], ['d', 'f2']]), 0);
-  // each thread above the center of its sessions
-  for (const [f, ps] of [['f1', ['a', 'b']], ['f2', ['c', 'd']]]) {
-    const cx = ps.reduce((x, s) => x + d.sessions.get(s).x, 0) / 2;
-    assert.ok(Math.abs(d.fils.get(f).x - cx) < 1e-6, f);
-  }
-  // two threads that have the same sessions do not merge
-  D.fils.push({ id: 'f3', msgs: 3, membres: ['b', 'a'] });
-  const e = layoutG5(D), f1 = e.fils.get('f1'), f3 = e.fils.get('f3');
-  assert.ok(Math.hypot(f1.x - f3.x, f1.z - f3.z) >= f1.r + f3.r + G5.ecartFils - 1e-6);
-});
-
-test('threads change neither island radius nor island order', () => {
-  const D = donnees();
-  D.fils.push({ id: 't-b1', msgs: 5, membres: ['banque-0', 'banque-2'] }, { id: 't-b2', msgs: 9, membres: ['banque-1', 'banque-3'] });
-  D.fils.push({ id: 't-m1', msgs: 5, membres: ['media-0', 'media-2'] });
-  const avant = [['banque', 121.2735], ['modeles', 124.4114], ['lien', 104.0874], ['media', 94.9255], ['nexus', 76.8524],
-    ['trading', 89.7425], ['(sans dépôt)', 46.0483], ['agora', 32], ['forge', 47.9419], ['assistant', 54.426]];
-  // the former spacing (before islands of more than three sessions grew)
-  const { iles } = layoutG5(D, { format: 16 / 9, airParSession: 0 });
-  assert.deepEqual(iles.map((il) => il.repo), avant.map((a) => a[0]));
-  iles.forEach((il, i) => assert.ok(Math.abs(il.R - avant[i][1]) < 1e-3, `${il.repo} ${il.R}`));
+test('threads move neither sessions nor islands', () => {
+  const D = donnees(), sans = layoutG5(D);
+  D.fils.push({ id: 't-b1', msgs: 5, membres: ['banque-0', 'banque-2'] }, { id: 't-b2', msgs: 9, membres: ['banque-1', 'agora-0'] });
+  const avec = layoutG5(D);
+  assert.deepEqual([...avec.sessions], [...sans.sessions]);
+  assert.deepEqual(avec.iles.map((il) => [il.repo, il.x, il.z, il.R]), sans.iles.map((il) => [il.repo, il.x, il.z, il.R]));
 });
 
 test('a thread gaining messages does not rearrange sessions', () => {

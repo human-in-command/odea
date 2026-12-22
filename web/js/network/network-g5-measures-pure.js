@@ -12,15 +12,10 @@ export const G5 = {
   etage: 70,           // height of the threads of the bottom floor (single repository,
                        // without the human)
   ecartEtages: 30,     // from one thread floor to the next (floors 70 / 100 / 130)
-  format: null,        // width / height of the panel; null: 16 / 9
   elevation: 34,       // camera elevation, in degrees (for proportion and what hides)
   ecartIles: 28,       // air between two neighboring islands
   rayonMin: 26,        // radius of a one-session island
   airSession: 30,      // air between two columns of an island (the columns do not touch)
-  airParSession: 4,    // air added per session beyond `airPetiteIle`: a loaded island
-                       // spreads out
-  airPetiteIle: 3,     // up to there, the air does not move: a small repository keeps its
-                       // size
   ecartFils: 12,       // air between two floor threads
   plaque: 8,           // font size of the name on the repository plate (scene units)
   margeCercle: 16,     // from the islands to the circle around them
@@ -36,8 +31,6 @@ export const G5 = {
   rayonHumain: 22,     // the human and their halo, not to be hidden
   masque: 0.8,         // share of the tallest column of an island that must not hide the
                        // human
-  budgetEchanges: 1e7, // at most this many line pairs compared by place swaps
-                       // (`refineIslands`)
 };
 
 export const NO_REPOSITORY = '(sans dépôt)';
@@ -87,23 +80,6 @@ export function footprint(pct) {
  */
 export function plateWidth(name, r = G5) {
   return (String(name).length * 0.6 + 0.64) * r.plaque + (r.plaque * 0.9);
-}
-
-/**
- * The order of islands: step by step, the next one shares most threads with the previous
- * (tie: the most populated, then the name); start from the most populated.
- */
-export function islandOrder(islands, sharing) {
-  const p = (a, b) => sharing.get(a + '|' + b) || 0;
-  const remainder = [...islands].sort((a, b) => b.m.length - a.m.length || cmp(a.repo, b.repo));
-  if (!remainder.length) return [];
-  const order = [remainder.shift()];
-  while (remainder.length) {
-    const der = order[order.length - 1];
-    remainder.sort((a, b) => p(der.repo, b.repo) - p(der.repo, a.repo) || b.m.length - a.m.length || cmp(a.repo, b.repo));
-    order.push(remainder.shift());
-  }
-  return order;
 }
 
 export function cmp(a, b) { return a < b ? -1 : a > b ? 1 : 0; }

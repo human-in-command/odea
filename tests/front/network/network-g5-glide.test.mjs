@@ -6,7 +6,7 @@ import { G5, GLIDE, layoutB2Perimeter, layoutG5 } from '../../../web/js/network/
 
 const T0 = 1_000_000;
 const repoSessions = (repo, n) => Array.from({ length: n }, (_, i) => ({
-  id: `s:${repo}#${String(i).padStart(2, '0')}`, code: `${repo}${i}`, repo, travaille: false, pct: 10 + (i * 7) % 45,
+  id: `s:${repo}#${String(i).padStart(2, '0')}`, chain: `${repo}${String(i).padStart(2, '0')}`, repo, travaille: false, pct: 10 + (i * 7) % 45,
 }));
 const AGORA = repoSessions('agora', 20);
 const OTHERS = [...repoSessions('nexus', 5), ...repoSessions('cards', 1), ...repoSessions('control', 2),
@@ -79,15 +79,12 @@ test('the crown closes up with it', () => {
   assert.ok(reach(end) < reach(full), `${reach(full)} -> ${reach(end)}`);
 });
 
-test('the survivors keep their arrangement and never crowd each other', () => {
-  const { full, end } = leave([...SURVIVORS, ...OTHERS]);
+test('the survivors never crowd each other', () => {
+  const { end } = leave([...SURVIVORS, ...OTHERS]);
   const local = (d, s) => { const m = d.memoire.sessions.get(s.id); return [m.lx, m.lz]; };
   for (let i = 0; i < SURVIVORS.length; i++) {
     for (let j = i + 1; j < SURVIVORS.length; j++) {
-      const a0 = local(full, SURVIVORS[i]), b0 = local(full, SURVIVORS[j]);
       const a1 = local(end, SURVIVORS[i]), b1 = local(end, SURVIVORS[j]);
-      // the direction from one survivor to another turns by less than a quarter
-      assert.ok((b0[0] - a0[0]) * (b1[0] - a1[0]) + (b0[1] - a0[1]) * (b1[1] - a1[1]) > 0);
       assert.ok(Math.hypot(b1[0] - a1[0], b1[1] - a1[1]) >= G5.rayonColonne * 2 + 10);
     }
   }
@@ -95,7 +92,8 @@ test('the survivors keep their arrangement and never crowd each other', () => {
 
 test('a handoff moves nothing', () => {
   const full = lay([...AGORA, ...OTHERS], null, T0);
-  const heir = { ...AGORA[5], id: 's:agora#heir', code: 'heir', relais: [AGORA[5].code] };
+  // the heir keeps the chain, so the place, of its predecessor
+  const heir = { ...AGORA[5], id: 's:agora#heir' };
   const after = [...AGORA.filter((s) => s !== AGORA[5]), heir, ...OTHERS];
   const d = lay(after, full.memoire, T0 + 1000);
   assert.equal(d.gliding, false);

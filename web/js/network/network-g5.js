@@ -20,7 +20,6 @@ import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 import { sessionWorks } from './network-session-state.js';
 import { updateIslands } from './network-islands.js';
-import { usefulZone } from './network-zone.js';
 
 /**
  * Computes the G5 layout of the graph nodes and pins each: a new node is placed there right
@@ -86,24 +85,18 @@ export function setG5() {
       });
     }
     else if (n.sess) entry.sessions.push({
-      id: n.id, code: n.sess.code || null, relais: n.sess.handoff_codes || [],
+      id: n.id, started: Date.parse(n.sess.started_at) || null, chain: n.sess.chain || null,
       repo: repoG5(n), travaille: sessionWorks(n.sess), pct: pctOf(n.sess),
       isMine: n.sess.is_mine !== false,
       ownerName: n.sess.owner_display_name || null,
       liaisonTeams: (n.sess.liaisons || n.sess.liaison || []).map((t) => t.id),
     });
   }
-  // the proportion of the useful zone of the panel (without the bars laid on it): the number
-  // of rows follows it
-  const wL = (graph.host && graph.host.clientWidth) || 800, earlyH = (graph.host && graph.host.clientHeight) || 500;
-  const z = usefulZone(wL, earlyH);
-  const format = wL / Math.max(120, earlyH - z.haut - z.bas);
   const inReplay = replayCut() !== null;
-  const memory = !inReplay && graph.g5Memory
-    && Math.abs((graph.g5Memory.format || format) - format) / format < 0.25 ? graph.g5Memory : null;
+  const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms;
-  const lay = (from, at, tighten = false) => layoutG5(entry, /** @type {any} */ ({ format, elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten }));
+  const lay = (from, at, tighten = false) => layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten }));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memoire;
   scheduleGlide(d.gliding);
