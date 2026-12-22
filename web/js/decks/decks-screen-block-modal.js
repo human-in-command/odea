@@ -12,14 +12,15 @@ import { imageFrame } from '../attachments/attachments.js';
 import { asksDecision, remarkAuthor, sendClears, followDraft, panelContents, fileOf, classifyDeckAttachment } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { IDENTITY_HUMAN, abbreviate, shortName } from './decks-screen-shared.js';
+import { pendingRemarkIds } from './decks-round-pure.js';
 
-/** @param {any[]} rs @param {number | null} initialRemarkId @param {(a: any, n: number) => any} passageQuote */
-function renderBlockModalRemarks(rs, initialRemarkId, passageQuote) {
+/** @param {any[]} rs @param {Set<number>} pendingIds the remarks of the round, from the server @param {(a: any, n: number) => any} passageQuote */
+function renderBlockModalRemarks(rs, pendingIds, passageQuote) {
   return h('div', { class: 'trv-bmodal-rs' },
     rs.length ? rs.map((r) => {
       const a = remarkAuthor(r);
       const human = !!a && a.agent_type === IDENTITY_HUMAN;
-      const unsent = human && initialRemarkId !== null && r.id > initialRemarkId;
+      const unsent = human && pendingIds.has(r.id);
       return h('div', { class: `trv-bmodal-r${human ? ' humain' : ''}${unsent ? ' draft-unsent' : ''}` },
         h('div', { class: 'trv-rs-h' },
           h('b', { text: authorName(a) }),
@@ -127,7 +128,7 @@ export function createDeckBlockModal({
 
     // Full discussion list
     const rs = b.remarks || [];
-    const remList = renderBlockModalRemarks(rs, state.remarqueIdInitial, passageQuote);
+    const remList = renderBlockModalRemarks(rs, pendingRemarkIds(state.doc), passageQuote);
 
     // Inline reply composer inside modal, or explicit read-only notice.
     let replyBox = null;

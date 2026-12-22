@@ -15,7 +15,7 @@ import { BUREAU_WIDTH } from './decks-screen-shared.js';
 
 /** the keyboard, the layout mode and the size of the deck screen, and the announcement of the visit when the document opens. */
 export function createDeckKeys({
-  state, visible, openBlockModal, draw, hostName, drawMenu, setReviewMore, openSheet, flow, hideFlow, closeInput, reading, choosePassage, canEscapeUpload, closeRepo, quit, grid, gridGroups, viewsColumns, choose, openInList, block, isNatureReading, decide, doLater, go, setView, openInput, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray, showBar, tid, docId, signalDoc, drawActions, visitLine,
+  state, visible, openBlockModal, draw, hostName, drawMenu, setReviewMore, openSheet, canEscapeUpload, closeRepo, quit, grid, gridGroups, viewsColumns, choose, openInList, block, isNatureReading, decide, doLater, go, setView, commentCurrentCardSelection, canWrite, drawRemarks, focusInput, bar, placeTray, showBar, tid, docId, signalDoc, drawActions, visitLine,
 }) {
   // -- keyboard (desktop)
   function takeKey(ev) {
@@ -37,21 +37,6 @@ export function createDeckKeys({
     const input = ev.target && ev.target.closest && ev.target.closest('input, textarea, select');
     // Escape in an input leaves it, without closing the document
     if (ev.key === 'Escape' && input && hostName.contains(input)) { ev.preventDefault(); input.blur(); return true; }
-    // Escape removes "Comment", then the empty input of a passage, then the choice of a card
-    if (ev.key === 'Escape' && !flow.hidden) {
-      ev.preventDefault();
-      hideFlow();
-      const s = getSelection();
-      if (s) s.removeAllRanges();
-      return true;
-    }
-    if (ev.key === 'Escape' && state.neuve && state.mode === 'bureau' && !input) {
-      ev.preventDefault();
-      const ta = state.neuve.el && state.neuve.el.querySelector('textarea');
-      if (!(state.neuve.texte || '').trim()) closeInput(); else if (ta) ta.focus({ preventScroll: true });
-      return true;
-    }
-    if (ev.key === 'Escape' && state.passage && reading() && state.mode === 'bureau' && !input) { ev.preventDefault(); choosePassage(null); return true; }
     // Escape closes the file tray (not during sending) before leaving
     if (canEscapeUpload() && ev.key === 'Escape') { ev.preventDefault(); closeRepo(); return true; }
     if (ev.key === 'Escape') { ev.preventDefault(); quit(); return true; }
@@ -74,18 +59,16 @@ export function createDeckKeys({
     if (!g) return false;
     if (ev.key === ' ' && ev.target && ev.target.closest && ev.target.closest('button')) return false;
     ev.preventDefault();
-    if ((reading() || isNatureReading()) && (g.statut || g.plusTard)) return true;
+    if (isNatureReading() && (g.statut || g.plusTard)) return true;
     if (g.statut && state.entete !== null) return true; // a section title has no status
     if (g.statut && state.courant !== null) decide(state.courant, g.statut, true);
     else if (g.plusTard) doLater();
     else if (g.aller) go(g.aller);
     else if (g.vue && !isNatureReading()) setView(grid() ? tp('te.sc_list') : tp('te.sc_grid'), true);
     else if (g.remarque) {
-      // a selected passage is commented
-      if (reading() && state.mode === 'bureau' && state.selection && !flow.hidden) { openInput(state.selection); return true; }
-      if (!reading() && state.mode === 'bureau' && commentCurrentCardSelection()) return true;
-      // a document to read: the chosen block, else the one being read
-      const id = state.entete != null ? state.entete : (reading() && state.garde === null && state.lu !== null ? state.lu : state.courant);
+      // a selected passage in a card is commented
+      if (state.mode === 'bureau' && commentCurrentCardSelection()) return true;
+      const id = state.entete != null ? state.entete : state.courant;
       if (!canWrite()) {
         const b = id != null ? block(id) : null;
         if (b && (b.remarks || []).length > 0) openBlockModal(id);
@@ -110,8 +93,6 @@ export function createDeckKeys({
     setMode(mode);
     placeTray();
     // the input of a passage and the selection do not pass from one mode to the other
-    state.neuve = null;
-    hideFlow();
     showBar(null);
     state.sigRem = '';
     openSheet(false);
