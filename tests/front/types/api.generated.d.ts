@@ -6240,6 +6240,7 @@ export interface MessagingThreadDetailResponse {
   goal: string | null;
   goal_date: string | null;
   goal_messages_since: number;
+  goal_reminders: number;
   goal_reviewed_at: string | null;
   goal_reviewed_by: string | null;
   goal_stale: boolean;

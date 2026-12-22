@@ -40,7 +40,7 @@ func TestAgentNewsAfter(t *testing.T) {
 func TestWithAgentNewsKeepsTheConductReminder(t *testing.T) {
 	conduct := []ConductReminder{{Rule: ConductRuleTooLong, Line: "long"}}
 	got := WithAgentNews(conduct, []AgentNews{{1, "a"}, {2, "b"}})
-	if len(got) != 3 || got[0] != conduct[0] || got[1] != (ConductReminder{ConductRuleNews, "a"}) || got[2].Line != "b" {
+	if len(got) != 3 || got[0] != conduct[0] || got[1] != (ConductReminder{Rule: ConductRuleNews, Line: "a"}) || got[2].Line != "b" {
 		t.Fatalf("unexpected reminders: %+v", got)
 	}
 	if got := WithAgentNews(nil, nil); got == nil || len(got) != 0 {

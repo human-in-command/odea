@@ -67,6 +67,8 @@ func DefaultConductConfig() ConductConfig {
 type ConductReminder struct {
 	Rule string `json:"rule"`
 	Line string `json:"line"`
+	// Firm puts the reminder ahead of the others; it is not sent.
+	Firm bool `json:"-"`
 }
 
 // ConductAuthor identifies the (agent, session) pair that authored a message.

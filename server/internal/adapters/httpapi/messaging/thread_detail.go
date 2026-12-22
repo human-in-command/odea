@@ -137,6 +137,7 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		Goal:               httpx.NullableStrPtr(th.Goal),
 		GoalDate:           goal.date,
 		GoalMessagesSince:  goal.messagesSince,
+		GoalReminders:      goal.reminders,
 		GoalReviewedAt:     httpx.NullableTimeStr(goal.reviewedAt),
 		GoalReviewedBy:     httpx.NullableStrPtr(goalReviewedBy),
 		GoalStale:          goal.stale,
@@ -222,11 +223,13 @@ type threadGoal struct {
 	reviewedAt    *time.Time
 	date          *string
 	messagesSince int
+	reminders     int
 	stale         bool
 }
 
 // threadGoalState reads whether the thread's goal is stale: when it was last
-// reviewed and how many messages came since.
+// reviewed, how many messages came since and, once stale, how often the pilot
+// was reminded.
 func (h *Handler) threadGoalState(ctx context.Context, th domain.ThreadDetail, now time.Time) threadGoal {
 	g := threadGoal{reviewedAt: domain.GoalReviewedAt(th.Goal, th.GoalReviewedAt, th.CreatedAt)}
 	if g.reviewedAt == nil {
@@ -239,6 +242,11 @@ func (h *Handler) threadGoalState(ctx context.Context, th domain.ThreadDetail, n
 		}
 	}
 	g.stale = domain.GoalIsStale(th.Goal, g.reviewedAt, g.messagesSince, now)
+	if g.stale && h.deps.Messaging != nil {
+		if n, err := h.deps.Messaging.CountGoalRemindersSince(ctx, th.ID, *g.reviewedAt); err == nil {
+			g.reminders = n
+		}
+	}
 	return g
 }
 

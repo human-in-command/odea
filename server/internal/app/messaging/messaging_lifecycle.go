@@ -45,6 +45,12 @@ func (s *Service) CountGoalMessagesSince(ctx context.Context, threadID int64, si
 	return s.stores.Conduct.CountNonSystemMessagesSince(ctx, threadID, since)
 }
 
+// CountGoalRemindersSince returns how many stale goal reminders the thread
+// recorded since the last review of its goal.
+func (s *Service) CountGoalRemindersSince(ctx context.Context, threadID int64, since time.Time) (int, error) {
+	return s.stores.GoalReminders.CountGoalRemindersSince(ctx, threadID, since)
+}
+
 func (s *Service) applyThreadGoal(
 	ctx context.Context,
 	actor domain.Actor,
