@@ -111,6 +111,23 @@ func TestCursorPlanIsTheSubscription(t *testing.T) {
 	}
 }
 
+// The free tier follows `membershipType`, not the displayed subscription.
+func TestCursorFreeTierFromMembership(t *testing.T) {
+	for _, tt := range []struct {
+		membership string
+		free       bool
+	}{
+		{"free", true},
+		{"enterprise", false},
+	} {
+		body := strings.Replace(cursorEnterpriseResponse, `"enterprise"`, `"`+tt.membership+`"`, 1)
+		q, err := cursorQuotas([]byte(body), "Some Subscription")
+		if err != nil || q.FreeTier != tt.free {
+			t.Errorf("membership %q: free tier %+v, err %v", tt.membership, q, err)
+		}
+	}
+}
+
 func TestCursorQuotasNotMeasurable(t *testing.T) {
 	tests := []string{
 		`{}`,

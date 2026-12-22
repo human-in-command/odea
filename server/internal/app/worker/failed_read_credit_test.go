@@ -117,7 +117,30 @@ func TestCreditFailoverWaitsOnAFailedRead(t *testing.T) {
 	}
 }
 
-// A rescue that could not read is retried, never an abandoned handoff.
+// A rescue that keeps failing to read is abandoned once the deadline is more
+// than an hour old, and kept up to then.
+func TestSweepHandoffs_AbandonsTheHandoffLongPastItsDeadline(t *testing.T) {
+	handoff := expiredNoteHandoff(9, domain.HandoffTriggerAuto)
+	svc, repo := rescueSweepService(t, []workerports.ActiveHandoff{handoff})
+	rescuer := &fakeExpiredHandoffRescuer{err: domain.ReadFailed(errStoreDown)}
+	svc.SetExpiredHandoffRescuer(rescuer)
+
+	limit := handoff.DueAt.Add(domain.HandoffUnreadRescueMax)
+	n, _, err := svc.sweepHandoffs(context.Background(), limit)
+	if err != nil || n != 0 || len(repo.abandon) != 0 {
+		t.Fatalf("one hour past the deadline the handoff is kept: n=%d abandon=%v err=%v", n, repo.abandon, err)
+	}
+
+	n, _, err = svc.sweepHandoffs(context.Background(), limit.Add(time.Second))
+	if err != nil || n != 1 || len(repo.abandon) != 1 || repo.abandon[0] != 9 {
+		t.Fatalf("past one hour the handoff is abandoned: n=%d abandon=%v err=%v", n, repo.abandon, err)
+	}
+	if len(rescuer.calls) != 2 {
+		t.Fatalf("the rescue is still tried before abandoning, got %v", rescuer.calls)
+	}
+}
+
+// A rescue that could not read is retried, not an abandoned handoff.
 func TestSweepHandoffs_KeepsTheHandoffOnAFailedRead(t *testing.T) {
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 	svc, repo := rescueSweepService(t, []workerports.ActiveHandoff{expiredNoteHandoff(9, domain.HandoffTriggerAuto)})
