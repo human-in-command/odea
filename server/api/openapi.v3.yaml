@@ -22542,6 +22542,25 @@ components:
           type: array
           items:
             type: string
+    Apiv3CatalogPromptCache:
+      type: object
+      properties:
+        choices:
+          type: array
+          items:
+            type: string
+            enum:
+              - 1h
+              - 5m
+        lifetime_minutes:
+          type: integer
+        set_by:
+          type: string
+          enum:
+            - client
+            - provider
+        source:
+          type: string
     Apiv3CatalogProvider:
       type: object
       required:
@@ -22607,6 +22626,8 @@ components:
           type: boolean
         native_provider:
           type: string
+        prompt_cache:
+          $ref: '#/components/schemas/Apiv3CatalogPromptCache'
         supports_worktree_isolation:
           type: boolean
     Apiv3CheckSheetResponse:

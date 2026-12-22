@@ -515,6 +515,14 @@ export interface Apiv3CatalogOfferPolicy {
   whitelist?: string[];
 }
 
+/** Go: odea/shared/apiv3.CatalogPromptCache */
+export interface Apiv3CatalogPromptCache {
+  set_by?: Apiv3PromptCacheSetter;
+  choices?: Apiv3PromptCacheChoice[];
+  lifetime_minutes?: number;
+  source?: string;
+}
+
 /** Go: odea/shared/apiv3.CatalogProvider */
 export interface Apiv3CatalogProvider {
   display_name: string;
@@ -544,6 +552,7 @@ export interface Apiv3CatalogTool {
   accepts_any_effort?: boolean;
   fallback_models?: string[];
   default_model?: string;
+  prompt_cache?: Apiv3CatalogPromptCache;
 }
 
 /** Go: odea/shared/apiv3.CheckSheetResponse */
@@ -2417,6 +2426,12 @@ export interface Apiv3ProjectView {
   mandate_history?: Apiv3MandateHistory[];
   merged_repositories?: Apiv3MergedRepository[];
 }
+
+/** Go: odea/shared/apiv3.PromptCacheChoice */
+export type Apiv3PromptCacheChoice = '1h' | '5m';
+
+/** Go: odea/shared/apiv3.PromptCacheSetter */
+export type Apiv3PromptCacheSetter = 'client' | 'provider';
 
 /** Go: odea/shared/apiv3.ProposeRepositoryResponse */
 export interface Apiv3ProposeRepositoryResponse {
