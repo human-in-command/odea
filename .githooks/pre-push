@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# pre-push: block any push whose commits would leak secrets, personal data, or forbidden binaries.
-# Delegates to tools/leak_gate.py pre-push "$@".
-# Set ODEA_SKIP_LEAK_GATE=1 to bypass in an emergency (do not make it a habit).
+# pre-push: block any push whose commits would leak secrets, personal data, or forbidden binaries,
+# then run the shape checks of the changed files (tools/prepush_checks.py).
+# Set ODEA_SKIP_LEAK_GATE=1 to bypass both in an emergency (do not make it a habit).
 set -euo pipefail
 
 if [ "${ODEA_SKIP_LEAK_GATE:-}" = "1" ]; then
@@ -15,4 +15,11 @@ if command -v python3 >/dev/null 2>&1; then
 else
   PY=python
 fi
-exec "$PY" "$ROOT/tools/leak_gate.py" pre-push "$@"
+# Both read the list of pushed refs from stdin.
+REFS="$(cat)"
+printf '%s\n' "$REFS" | "$PY" "$ROOT/tools/leak_gate.py" pre-push "$@"
+
+# A branch older than the shape checks has no script: it pushes as before.
+if [ -f "$ROOT/tools/prepush_checks.py" ]; then
+  printf '%s\n' "$REFS" | "$PY" "$ROOT/tools/prepush_checks.py" "$@"
+fi
