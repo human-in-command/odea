@@ -210,7 +210,10 @@ func (s *Service) DepositHandoffNote(ctx context.Context, actor domain.Actor, se
 	if err != nil {
 		return domain.Handoff{}, domain.Action{}, err
 	}
-	launchParams := s.buildHandoffDepositParams(ctx, actor, sess, handoff, prep, handoffParams, trimmed, now)
+	launchParams, err := s.buildHandoffDepositParams(ctx, actor, sess, handoff, prep, handoffParams, trimmed, now)
+	if err != nil {
+		return domain.Handoff{}, domain.Action{}, err
+	}
 	updatedHandoff, launchAction, stageLines, err := s.launchHandoffDeposit(ctx, actor, sess, handoff, prep, trimmed, now, launchParams)
 	if err != nil {
 		return domain.Handoff{}, domain.Action{}, err
@@ -355,6 +358,9 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 		Reason:      handoff.Reason,
 		TriggerKind: handoff.TriggerKind,
 	})
+	if errors.Is(prepErr, domain.ErrUnavailable) {
+		return preparedHandoff{}, prepErr
+	}
 	if prepErr != nil {
 		// Fall back cleanly if stored parameters fail re-validation.
 		prep = preparedHandoff{
@@ -423,7 +429,7 @@ type handoffDepositLaunchParams struct {
 }
 
 // buildHandoffDepositParams builds the spawn action parameters for a deposit.
-func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, handoff domain.Handoff, prep preparedHandoff, handoffParams map[string]any, trimmed string, now time.Time) handoffDepositLaunchParams {
+func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Actor, sess domain.SessionDetail, handoff domain.Handoff, prep preparedHandoff, handoffParams map[string]any, trimmed string, now time.Time) (handoffDepositLaunchParams, error) {
 	handoffName := strings.TrimSpace(sess.Role)
 	if handoffName == "" {
 		handoffName = strings.TrimSpace(sess.AgentName)
@@ -466,7 +472,10 @@ func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Ac
 			originThreadID = &tid
 		}
 	}
-	targetInstID, targetAccountID, resolvedProv, ownerAccounts := s.handoffSpawnActionTarget(ctx, sess, prep)
+	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(ctx, sess, prep)
+	if err != nil {
+		return handoffDepositLaunchParams{}, err
+	}
 	PopulateActionAccountParams(paramsMap, targetAccountID, resolvedProv, ownerAccounts)
 	paramsJSON, _ := json.Marshal(paramsMap)
 	var reqAgentID, reqSessionID *int64
@@ -490,7 +499,7 @@ func (s *Service) buildHandoffDepositParams(ctx context.Context, actor domain.Ac
 		handle:          handle,
 		reqAgentID:      reqAgentID,
 		reqSessionID:    reqSessionID,
-	}
+	}, nil
 }
 
 // launchHandoffDeposit creates the successor spawn action and marks the
@@ -543,7 +552,10 @@ func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.Ses
 	if prep.LaunchChoice != domain.ChoiceOdea || sess.OwnerUserID <= 0 {
 		return false, nil
 	}
-	_, _, provider, accounts := s.handoffSpawnActionTarget(ctx, sess, *prep)
+	_, _, provider, accounts, err := s.handoffSpawnActionTarget(ctx, sess, *prep)
+	if err != nil {
+		return false, err
+	}
 	if !domain.StoredChoiceNeedsArbitration(prep.LaunchChoice, provider, accounts, s.clock.Now().UTC()) {
 		return false, nil
 	}
@@ -553,6 +565,9 @@ func (s *Service) rearbitrateSetAsideChoice(ctx context.Context, sess domain.Ses
 		TriggerKind: handoff.TriggerKind,
 		UnknownRank: domain.StandardRank,
 	})
+	if errors.Is(err, domain.ErrUnavailable) {
+		return false, err
+	}
 	if err != nil || strings.TrimSpace(alt.Tool) == "" {
 		return false, nil
 	}

@@ -47,7 +47,7 @@ func (s *Service) notifyLaunchRefusal(ctx context.Context, rc launchRefusalConte
 func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error) {
 	prepared, err := s.launchPrepareActor(ctx, actor, in)
 	if err != nil {
-		return LaunchSessionResult{}, err
+		return LaunchSessionResult{}, domain.ReadFailed(err)
 	}
 	earlyRC := launchRefusalContext{
 		originThreadID: prepared.originThreadID,
@@ -59,17 +59,17 @@ func (s *Service) LaunchSession(ctx context.Context, actor domain.Actor, in Laun
 	// own confirmation flag (confirm_running) passes, as for the other 409s.
 	chainRef, chainErr := s.checkLaunchChainBusy(ctx, actor, in)
 	if chainErr != nil {
-		return LaunchSessionResult{}, chainErr
+		return LaunchSessionResult{}, domain.ReadFailed(chainErr)
 	}
 	if chainRef != nil {
 		return LaunchSessionResult{}, chainRef
 	}
 	if err := s.launchCheckLiaison(ctx, actor, earlyRC, prepared.sel); err != nil {
-		return LaunchSessionResult{}, err
+		return LaunchSessionResult{}, domain.ReadFailed(err)
 	}
 	targetThreadWritable, inTeamThread, err := s.launchCheckTargetThread(ctx, actor, in, earlyRC, prepared.sel)
 	if err != nil {
-		return LaunchSessionResult{}, err
+		return LaunchSessionResult{}, domain.ReadFailed(err)
 	}
 	rc := launchRefusalContext{
 		notifyTarget:   launchNotifyTarget(targetThreadWritable, in.ThreadID),
@@ -151,7 +151,9 @@ type launchPlan struct {
 // attempts already tried by a retry chain (#1007); an empty model excludes the
 // whole account, a model_gone entry only that model. Read outside a transaction,
 // written inside, as the launch does.
-func (s *Service) planLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext, exclude []domain.TriedAttempt) (*launchPlan, error) {
+func (s *Service) planLaunch(ctx context.Context, actor domain.Actor, in LaunchSessionInput, prepared launchPrepared, rc launchRefusalContext, exclude []domain.TriedAttempt) (_ *launchPlan, err error) {
+	// Nothing is written here: any error that is not a refusal is a failed read.
+	defer func() { err = domain.ReadFailed(err) }()
 	sel := prepared.sel
 	rank, mach, machineName, err := s.launchResolveLevelAndMachine(ctx, actor, in, prepared, rc)
 	if err != nil {

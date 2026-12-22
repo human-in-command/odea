@@ -183,8 +183,8 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	sel.provider = quad.Provider
 	// Explicit launch on an exhausted or quota-paused subscription (#912):
 	// refused here, once the account and model are resolved, unless confirmed.
-	if ref := s.checkLaunchNotExhausted(ctx, actor, in, rc, sel, snap); ref != nil {
-		return launchFinalized{}, ref
+	if err := s.checkLaunchNotExhausted(ctx, actor, in, rc, sel, snap); err != nil {
+		return launchFinalized{}, err
 	}
 	if ref := domain.CheckProjectModel(project, sel.tool, sel.model, snap.available, snap.ownerAccounts); ref != nil {
 		s.notifyLaunchRefusal(ctx, rc, sel, ref)
@@ -192,7 +192,10 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	}
 	// Max-tier guardrail on the final model (explicit, arbitrated, or the
 	// installation's declared default), ranked with the owner's level settings.
-	choices, legacy := s.levelConfigOf(ctx, actor.UserID)
+	choices, legacy, err := s.levelConfigOf(ctx, actor.UserID)
+	if err != nil {
+		return launchFinalized{}, err
+	}
 	var levelFallback *domain.LevelFallback
 	if strings.TrimSpace(in.Level) != "" {
 		levelFallback = domain.NewLevelFallback(rank, sel.tool, sel.model, sel.effort, choices, legacy, sel.levelReason)

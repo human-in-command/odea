@@ -417,11 +417,3 @@ func StaleBlockVersion(currentVersion int, currentBy string, updatedAt time.Time
 		"current_at":      updatedAt.UTC().Format(time.RFC3339Nano),
 	})
 }
-
-// Unavailable refuses an action because what it must check could not be read:
-// the same request can succeed once the read does. cause is logged, never sent.
-func Unavailable(cause error) *Refusal {
-	return NewRefusal(statusServiceUnavailable, apiv3.CodeServiceUnavailable,
-		"Something this action depends on could not be read, so nothing was done.",
-		"Retry the request shortly.").WithCause(cause)
-}
