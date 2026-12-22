@@ -2,6 +2,7 @@ package operations
 
 import (
 	"encoding/json"
+	"fmt"
 	"odea/connector/internal/grammar"
 	"strings"
 	"testing"
@@ -474,4 +475,31 @@ func TestLegacyStringIDsAcceptedWhileCountsStayStrict(t *testing.T) {
 			t.Fatalf("unexpected requests output:\n%s", out.Text)
 		}
 	})
+}
+
+// The server sends the 50 most recent register lines of a longer register, in
+// the order written: "latest" shows the last 3 of them.
+func TestThreadLatestDecisionsOfALongRegister(t *testing.T) {
+	var lines []string
+	for i := 11; i <= 60; i++ {
+		lines = append(lines, fmt.Sprintf(`{"created_at":"2026-10-31T10:00:00Z","text":"line-%02d"}`, i))
+	}
+	payload, err := pyjson.Load([]byte(`{"id":77,"subject":"Check","state":"open","decisions_total":60,"decisions":[` +
+		strings.Join(lines, ",") + `]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := testOps(t, func(string, string, any) (any, error) { return payload, nil })
+	out, err := g.thread(A{"thread": grammar.Int64(77)}, nil)
+	if err != nil {
+		t.Fatalf("thread failed: %v", err)
+	}
+	for _, want := range []string{"Decisions (60, latest):", "line-58", "line-59", "line-60"} {
+		if !strings.Contains(out.Text, want) {
+			t.Fatalf("missing %q in %q", want, out.Text)
+		}
+	}
+	if strings.Contains(out.Text, "line-57") {
+		t.Fatalf("only the last 3 lines are shown: %q", out.Text)
+	}
 }

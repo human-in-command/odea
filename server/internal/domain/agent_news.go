@@ -43,7 +43,8 @@ var agentNews = []AgentNews{
 	{22, "odea projects propose <path> [--machine <machine>] [--name <name>] (newer connector): propose a repository or folder under a confirmed root for owner confirmation in Machines, including deeper folders beyond discovery depth."},
 	{23, "Decision decks start with the question (newer connector): the first panel of odea doc states the question in a sentence and what you recommend, each choice sits on the panel it decides, and a long study goes below the decision. See odea help doc."},
 	{24, "The goal_stale reminder now goes to the thread's pilot: the mandate holder, else the creator, else the writer. From the 3rd one it is firm: update the goal (odea goal <thread> \"...\") or confirm it (odea goal <thread> --confirm)."},
-	{25, "odea doc new, add and edit take --recommend n, the number of the recommended choice as odea ask takes it; odea doc new and odea doc edit <thread> <deck> take --question \"…\" (newer connector). A deck delivered without them still goes; its answer shows the warning and the command to fix it."},
+	{25, "odea ask --confidence \"96|3\": each option's chance of being picked (one number per --option, option 1 strictly highest, sum at most 100). --stakes <value>: what answering commits (none, access, publication, spending, deletion, max_level, other; a lasting permission is other). Newer connector."},
+	{26, "odea doc new, add and edit take --recommend n, the number of the recommended choice as odea ask takes it; odea doc new and odea doc edit <thread> <deck> take --question \"…\" (newer connector). A deck delivered without them still goes; its answer shows the warning and the command to fix it."},
 }
 
 // AgentNewsCatalog returns a copy of every announcement, oldest first.

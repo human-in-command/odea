@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	sessionports "odea/server/internal/ports/session"
+	"odea/shared/apiv3"
 )
 
 // DeliverySessionCreditInput carries the session attributes needed to evaluate
@@ -86,6 +87,7 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 
 	// Usage, pulse, activity, and thread candidates
 	mux.HandleFunc("GET /api/v3/ui/usage", h.handleUIUsageParity)
+	mux.HandleFunc("GET /api/v3/ui/usage/models", h.handleUIUsageModels)
 	mux.HandleFunc("GET /api/v3/usage", h.handleUsage)
 	mux.HandleFunc("GET /api/v3/usage/sessions/{id}/minutes", h.handleUsageSessionMinutes)
 	mux.HandleFunc("GET /api/v3/pulse", h.handlePulseParity)
@@ -111,7 +113,7 @@ func (h *Handler) requireSessionService(w http.ResponseWriter, r *http.Request) 
 	}
 	httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(
 		http.StatusServiceUnavailable,
-		httpx.CodeServiceUnavailable,
+		apiv3.CodeServiceUnavailable,
 		"Session service is not configured.",
 		"Retry later or contact the operator.",
 	))

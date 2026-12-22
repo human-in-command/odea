@@ -19,6 +19,8 @@ type ConnectorToolAccountQuotaInput struct {
 	Window      string
 	Utilization *float64
 	ResetsAt    *time.Time
+	// StartsAt: the start of the running period, when the source says it.
+	StartsAt *time.Time
 }
 
 // ConnectorToolAccountInput holds a single tool account report from PUT /api/v3/connector/tool-accounts.
@@ -159,7 +161,7 @@ func (s *Service) PutConnectorToolAccounts(
 	}
 	now := s.clock.Now().UTC()
 	out := make([]ConnectorToolAccountResult, 0, len(items))
-	autoConfirmed := false
+	autoConfirmed, lifted := false, false
 	existingQuotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, actor.UserID)
 	if err != nil {
 		return nil, err
@@ -170,17 +172,18 @@ func (s *Service) PutConnectorToolAccounts(
 		if !ok {
 			continue
 		}
-		acc, savedQuotas, backoff, confirmed, err := s.upsertConnectorToolAccount(ctx, actor, it, norm, now)
+		up, err := s.upsertConnectorToolAccount(ctx, actor, it, norm, now)
 		if err != nil {
 			return nil, err
 		}
-		autoConfirmed = autoConfirmed || confirmed
-		nextRead := s.connectorToolAccountNextRead(actor, it, acc, norm.provider, savedQuotas, backoff, cadence, now)
+		autoConfirmed = autoConfirmed || up.confirmed
+		lifted = lifted || up.lifted
+		nextRead := s.connectorToolAccountNextRead(actor, it, up.acc, norm.provider, up.savedQuotas, up.backoff, cadence, now)
 		out = append(out, ConnectorToolAccountResult{
-			ID:         acc.ID,
-			Provider:   acc.Provider,
-			Label:      acc.Label,
-			Quotas:     savedQuotas,
+			ID:         up.acc.ID,
+			Provider:   up.acc.Provider,
+			Label:      up.acc.Label,
+			Quotas:     up.savedQuotas,
 			NextReadAt: nextRead,
 			Error:      norm.errMsg,
 		})
@@ -192,27 +195,25 @@ func (s *Service) PutConnectorToolAccounts(
 	if autoConfirmed {
 		s.NotifyMachineConfigChanged(ctx, actor.MachineID)
 	}
-	s.maybeWakeCreditResumed(ctx, actor.UserID, existingQuotas, allSavedQuotas, now)
+	if lifted {
+		s.wakeCreditResumed(ctx, actor.UserID, now)
+	} else {
+		s.maybeWakeCreditResumed(ctx, actor.UserID, existingQuotas, allSavedQuotas, now)
+	}
 	return out, nil
 }
 
-func (s *Service) upsertConnectorToolAccount(ctx context.Context, actor domain.Actor, it ConnectorToolAccountInput, norm connectorToolAccountItem, now time.Time) (domain.ToolAccount, []domain.QuotaWindow, *quotaBackoffState, bool, error) {
-	var acc domain.ToolAccount
-	var savedQuotas []domain.QuotaWindow
-	var backoff *quotaBackoffState
-	confirmed := false
+func (s *Service) upsertConnectorToolAccount(ctx context.Context, actor domain.Actor, it ConnectorToolAccountInput, norm connectorToolAccountItem, now time.Time) (connectorToolAccountUpsert, error) {
+	var out connectorToolAccountUpsert
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		res, txErr := s.upsertConnectorToolAccountInTx(txCtx, actor, it, norm, now)
-		acc = res.acc
-		savedQuotas = res.savedQuotas
-		backoff = res.backoff
-		confirmed = res.confirmed
+		var txErr error
+		out, txErr = s.upsertConnectorToolAccountInTx(txCtx, actor, it, norm, now)
 		return txErr
 	})
 	if err != nil {
-		return domain.ToolAccount{}, nil, nil, false, err
+		return connectorToolAccountUpsert{}, err
 	}
-	return acc, savedQuotas, backoff, confirmed, nil
+	return out, nil
 }
 
 type connectorToolAccountUpsert struct {
@@ -220,6 +221,8 @@ type connectorToolAccountUpsert struct {
 	savedQuotas []domain.QuotaWindow
 	backoff     *quotaBackoffState
 	confirmed   bool
+	// lifted: a refusal of an earlier period stopped setting the plan aside.
+	lifted bool
 }
 
 func (s *Service) upsertConnectorToolAccountInTx(txCtx context.Context, actor domain.Actor, it ConnectorToolAccountInput, norm connectorToolAccountItem, now time.Time) (connectorToolAccountUpsert, error) {
@@ -238,7 +241,7 @@ func (s *Service) upsertConnectorToolAccountInTx(txCtx context.Context, actor do
 	if txErr != nil {
 		return connectorToolAccountUpsert{}, txErr
 	}
-	savedQuotas, txErr := s.persistToolAccountQuotas(txCtx, actor, it, acc, norm.errMsg, now)
+	savedQuotas, lifted, txErr := s.persistToolAccountQuotas(txCtx, actor, it, acc, norm.errMsg, now)
 	if txErr != nil {
 		return connectorToolAccountUpsert{}, txErr
 	}
@@ -257,6 +260,10 @@ func (s *Service) upsertConnectorToolAccountInTx(txCtx context.Context, actor do
 		Missing:       it.Missing,
 		MissingCodes:  it.MissingCodes,
 	}, now)
+	if !it.Deferred && norm.errMsg == "" {
+		caps, unpaused := liftPause(updatedCaps, it.Quotas, now)
+		updatedCaps, lifted = caps, lifted || unpaused
+	}
 	backoff := readQuotaBackoff(updatedCaps)
 	if !it.Deferred && isQuotaRateLimited(it.ErrorCode, norm.errMsg) {
 		nextB := advanceQuotaBackoff(backoff, now)
@@ -282,7 +289,7 @@ func (s *Service) upsertConnectorToolAccountInTx(txCtx context.Context, actor do
 			return connectorToolAccountUpsert{}, txErr
 		}
 	}
-	return connectorToolAccountUpsert{acc: acc, savedQuotas: savedQuotas, backoff: backoff, confirmed: confirmed}, nil
+	return connectorToolAccountUpsert{acc: acc, savedQuotas: savedQuotas, backoff: backoff, confirmed: confirmed, lifted: lifted}, nil
 }
 
 func (s *Service) connectorToolAccountNextRead(actor domain.Actor, it ConnectorToolAccountInput, acc domain.ToolAccount, provider string, savedQuotas []domain.QuotaWindow, backoff *quotaBackoffState, cadence quotaCadence, now time.Time) *time.Time {
@@ -322,16 +329,23 @@ func (s *Service) connectorToolAccountNextRead(actor domain.Actor, it ConnectorT
 	return s.quotaSlots.Next(acc.ID, actor.MachineName, allowed, now, it.Deferred && it.Request)
 }
 
-// maybeWakeCreditResumed nudges every active machine of ownerUserID on
-// MachineDeliveryChannel when a fresh quota reading brings a previously
-// exhausted window below domain.CreditResumeThreshold (< 95%).
+// maybeWakeCreditResumed wakes the machines when a fresh quota reading brings a
+// previously exhausted window below domain.CreditResumeThreshold (< 95%).
 func (s *Service) maybeWakeCreditResumed(
 	ctx context.Context,
 	ownerUserID int64,
 	prev, updated []domain.QuotaWindow,
 	now time.Time,
 ) {
-	if s.bus == nil || s.machines == nil || !domain.QuotaDroppedBelowResume(prev, updated) {
+	if domain.QuotaDroppedBelowResume(prev, updated) {
+		s.wakeCreditResumed(ctx, ownerUserID, now)
+	}
+}
+
+// wakeCreditResumed nudges every active machine of ownerUserID on
+// MachineDeliveryChannel when an exhausted subscription is usable again.
+func (s *Service) wakeCreditResumed(ctx context.Context, ownerUserID int64, now time.Time) {
+	if s.bus == nil || s.machines == nil {
 		return
 	}
 	machines, err := s.machines.ListMachines(ctx, ownerUserID, false)

@@ -515,6 +515,14 @@ export interface Apiv3CatalogOfferPolicy {
   whitelist?: string[];
 }
 
+/** Go: odea/shared/apiv3.CatalogPromptCache */
+export interface Apiv3CatalogPromptCache {
+  set_by?: Apiv3PromptCacheSetter;
+  choices?: Apiv3PromptCacheChoice[];
+  lifetime_minutes?: number;
+  source?: string;
+}
+
 /** Go: odea/shared/apiv3.CatalogProvider */
 export interface Apiv3CatalogProvider {
   display_name: string;
@@ -544,6 +552,7 @@ export interface Apiv3CatalogTool {
   accepts_any_effort?: boolean;
   fallback_models?: string[];
   default_model?: string;
+  prompt_cache?: Apiv3CatalogPromptCache;
 }
 
 /** Go: odea/shared/apiv3.CheckSheetResponse */
@@ -2418,6 +2427,12 @@ export interface Apiv3ProjectView {
   merged_repositories?: Apiv3MergedRepository[];
 }
 
+/** Go: odea/shared/apiv3.PromptCacheChoice */
+export type Apiv3PromptCacheChoice = '1h' | '5m';
+
+/** Go: odea/shared/apiv3.PromptCacheSetter */
+export type Apiv3PromptCacheSetter = 'client' | 'provider';
+
 /** Go: odea/shared/apiv3.ProposeRepositoryResponse */
 export interface Apiv3ProposeRepositoryResponse {
   status: Apiv3RepoProposalStatus;
@@ -3591,7 +3606,7 @@ export interface Apiv3UnmergeResponse {
 }
 
 /** Go: odea/shared/apiv3.UnreadPart */
-export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'agent_identities' | 'confirmed_roots' | 'ignored_repositories' | 'installations' | 'machine_choices' | 'machine_tokens' | 'merge_targets' | 'open_sessions' | 'quotas' | 'token_activity' | 'tool_accounts';
+export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'machine_choices' | 'machine_tokens' | 'merge_targets' | 'open_sessions' | 'quotas' | 'successor_presence' | 'thread_projects' | 'thread_sheet' | 'token_activity' | 'tool_accounts';
 
 /** Go: odea/shared/apiv3.UpdateRequestStatusInner */
 export interface Apiv3UpdateRequestStatusInner {
@@ -3790,6 +3805,39 @@ export type Apiv3UsageMetric = 'cache_read' | 'cache_write' | 'calls' | 'input' 
 
 /** Go: odea/shared/apiv3.UsageMinuteEventKind */
 export type Apiv3UsageMinuteEventKind = 'cache_loss' | 'cold_reload' | 'handoff_failed' | 'handoff_out' | 'hibernate' | 'wake';
+
+/** Go: odea/shared/apiv3.UsageModelRow */
+export interface Apiv3UsageModelRow {
+  level: Apiv3CognitiveLevel | null;
+  model: string;
+  billing_tier: Apiv3BillingTier;
+  tool_account_id: number | null;
+  account_label: string | null;
+  provider: string;
+  window: string | null;
+  scope: string | null;
+  launches: number;
+  enough: boolean;
+  median_share_pct: number | null;
+  median_margin_pct: number | null;
+  measure_count: number | null;
+  median_requests: number | null;
+  median_duration_s: number | null;
+  average_handoffs: number | null;
+  ran_out: number;
+  incidents: number;
+}
+
+/** Go: odea/shared/apiv3.UsageModelsResponse */
+export interface Apiv3UsageModelsResponse {
+  since: string;
+  until: string;
+  min_launches: number;
+  paid: Apiv3UsageModelRow[] | null;
+  unshared: Apiv3UsageModelRow[] | null;
+  unknown_share: number;
+  mixed_plans: number;
+}
 
 /** Go: odea/shared/apiv3.UsagePaidQuotaEstimate */
 export interface Apiv3UsagePaidQuotaEstimate {
@@ -4607,6 +4655,7 @@ export interface AutoHandoffSettingsResponse {
   proposed: number[] | null;
   tools: string[] | null;
   today: number;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.approveGatewayProposalResponse */
@@ -6868,6 +6917,7 @@ export interface MessagingThreadDetailResponse {
   type: Apiv3ThreadType;
   visible_to: string[] | null;
   wakeups: Apiv3ThreadWakeup[] | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/messaging.threadGuestResponse */
@@ -7032,6 +7082,7 @@ export interface OrchestrationLevelsPanelJSON {
   levels: OrchestrationLevelsPanelLevelJSON[] | null;
   models: OrchestrationLevelsPanelModelJSON[] | null;
   choices: OrchestrationLevelsPanelChoiceItemJSON[] | null;
+  newer_models: OrchestrationLevelsPanelNewerModelJSON[] | null;
   accounts: OrchestrationLevelsPanelAccountJSON[] | null;
   next_launch: OrchestrationLevelsPanelNextLaunchJSON | null;
   launches: OrchestrationLevelsPanelLaunchJSON[] | null;
@@ -7080,6 +7131,21 @@ export interface OrchestrationLevelsPanelModelJSON {
   up_to_rank: number;
   serves_ranks: number[] | null;
   current: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelNewerModelJSON */
+export interface OrchestrationLevelsPanelNewerModelJSON {
+  tool: string;
+  provider: string;
+  rank: number;
+  model: string;
+  used: string;
+  choice_id: string;
+  machines: number;
+  machines_total: number;
+  price_input_per_m: number | null;
+  price_output_per_m: number | null;
+  context_window: number | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelNextLaunchJSON */
@@ -7832,6 +7898,7 @@ export interface ThreadSheetItemJSON {
   decided_at: string | null;
   decided_by: string | null;
   sheet: DomainShowableSheet;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ThreadSheetVisibilityPayload */
@@ -7849,6 +7916,7 @@ export interface ThreadSheetsPayload {
   items: DomainShowableSheet[] | null;
   sheets: DomainShowableSheet[] | null;
   count: number;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.UIGatewayPresence */
@@ -8095,6 +8163,7 @@ export interface UiDeckInboxItemJSON {
   created_at: string;
   version_max: number;
   resuming: boolean;
+  turn: Apiv3DeckTurn;
   preview_attachment_ids: number[] | null;
   excerpt: string;
   has_images: boolean;
@@ -8290,8 +8359,8 @@ export interface UiForYouExcerpt {
   author: string;
   author_repo: string;
   author_type: string;
-  auteur_session_code: string | null;
-  auteur_session_role: string | null;
+  author_session_code: string | null;
+  author_session_role: string | null;
   created_at: string;
   excerpt: string;
   external?: boolean;
@@ -8411,6 +8480,7 @@ export interface UiForYouPayloadJSON {
   short_code: boolean;
   threads: UiForYouThreadJSON[] | null;
   unapproved_repositories: ForYouUnapprovedRepoJSON[] | null;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouQuestionJSON */
@@ -9909,9 +9979,9 @@ export interface UiTelemetryEmptyObject {}
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryFrontServer */
 export interface UiTelemetryFrontServer {
-  par_genre_vue: UiTelemetryKindViewCount[] | null;
+  by_kind_view: UiTelemetryKindViewCount[] | null;
   recents: (Record<string, Untyped> | null)[] | null;
-  total_evenements: number;
+  total_events: number;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetryKindViewCount */
@@ -9935,11 +10005,11 @@ export interface UiTelemetryRouteStat {
 /** Go: odea/server/internal/adapters/httpapi/httpx.uiTelemetrySnapshot */
 export interface UiTelemetrySnapshot {
   back: UiTelemetryBack;
-  front_serveur: UiTelemetryFrontServer;
+  front_server: UiTelemetryFrontServer;
   journal?: string;
   server_time: string;
-  seuils?: UiTelemetryEmptyObject;
-  systeme?: UiTelemetryEmptyObject;
+  system?: UiTelemetryEmptyObject;
+  thresholds?: UiTelemetryEmptyObject;
   uptime_s: number;
 }
 
@@ -10003,6 +10073,7 @@ export interface UiThreadSheetsPayload {
   sheets: ThreadSheetItemJSON[] | null;
   count: number;
   shared_with_third_party?: boolean;
+  unread?: Apiv3UnreadPart[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.threadUnpinnedJSON */
@@ -10241,6 +10312,7 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/wakeups': Apiv3ListWakeupsResponse;
   'GET /api/v3/ui/tool-accounts': OrchestrationListUIToolAccountsResponseJSON;
   'GET /api/v3/ui/usage': SessionUiUsageResponse;
+  'GET /api/v3/ui/usage/models': Apiv3UsageModelsResponse;
   'GET /api/v3/ui/version': UiVersionResponse;
   'GET /api/v3/usage': Apiv3UsageResponse;
   'GET /api/v3/usage/sessions/{id}/minutes': Apiv3UsageSessionMinutesResponse;

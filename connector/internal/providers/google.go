@@ -120,14 +120,14 @@ func (g *Google) MachineAccounts() ([]contract.LocalAccount, error) {
 	return []contract.LocalAccount{{
 		Provider: "google", Label: "Google (Antigravity)", Type: "subscription",
 		Tools: []string{"gemini"},
-		Conf:  map[string]any{"cle": "google:antigravity:" + inst},
+		Conf:  contract.AccountConf{IdentityKey: "google:antigravity:" + inst},
 	}}, nil
 }
 
 // Identifier: `google:antigravity:<installation>` — neither token nor
 // address.
 func (*Google) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["cle"].(string)
+	s := c.Conf.IdentityKey
 	return s
 }
 

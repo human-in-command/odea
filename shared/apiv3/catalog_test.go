@@ -100,6 +100,10 @@ func TestModelCatalogResponseJSONRoundTrip(t *testing.T) {
 				AcceptedEfforts:           []EffortLevel{EffortLevelLow, EffortLevelHigh},
 				FallbackModels:            []string{"m1"},
 				DefaultModel:              "m1",
+				PromptCache: &CatalogPromptCache{
+					SetBy:   PromptCacheSetByClient,
+					Choices: []PromptCacheChoice{PromptCacheChoice1h},
+				},
 			},
 		},
 		Families: []CatalogModelFamily{
@@ -140,5 +144,25 @@ func TestModelCatalogResponseJSONRoundTrip(t *testing.T) {
 		len(roundTrip.Families) != 1 ||
 		roundTrip.Models["m1"].DisplayName != "Model One" {
 		t.Fatalf("round-trip mismatch: %+v", roundTrip)
+	}
+	cache := roundTrip.Tools["t1"].PromptCache
+	if cache == nil || cache.SetBy != PromptCacheSetByClient || cache.Choices[0] != PromptCacheChoice1h {
+		t.Fatalf("prompt cache round-trip: %+v", cache)
+	}
+}
+
+func TestPromptCacheClosedLists(t *testing.T) {
+	for _, s := range AllPromptCacheSetters() {
+		if !s.Valid() {
+			t.Errorf("PromptCacheSetter(%q).Valid() = false", s)
+		}
+	}
+	for _, c := range AllPromptCacheChoices() {
+		if !c.Valid() {
+			t.Errorf("PromptCacheChoice(%q).Valid() = false", c)
+		}
+	}
+	if PromptCacheSetter("tool").Valid() || PromptCacheChoice("2h").Valid() {
+		t.Error("a value off the list is valid")
 	}
 }

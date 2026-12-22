@@ -134,14 +134,58 @@ func (g *Grammar) commandOptions(cmd *Command) ([]*Opt, map[string]*Opt) {
 // (`--json`, `-s <code>`) go anywhere, including before the command; a
 // `reste` positional takes all remaining words.
 func (g *Grammar) Parse(argv []string) (*Request, error) {
-	argv = append([]string(nil), argv...)
+	front, argv := g.leadingGlobals(argv)
+	if len(argv) == 0 || isHelpFlag(argv[0]) {
+		return &Request{Command: "help", Args: Args{"command": {}}}, nil
+	}
+	var french []string
+	if c := g.byFrench[argv[0]]; c != nil && g.byName[argv[0]] == nil {
+		french = append(french, argv[0])
+	}
+	name := g.Resolve(argv[0])
+	cmd := g.byName[name]
+	if cmd == nil {
+		return nil, g.unknownCommandUsage(name)
+	}
+	// the common options typed before the command are read with its own.
+	words := append(front, argv[1:]...)
+	read, err := g.readWords(cmd, words, &french)
+	if err != nil {
+		return nil, err
+	}
+	if read.help {
+		return &Request{
+			Command: "help",
+			Args:    Args{"command": {kind: kindString, str: name}},
+			French:  french,
+		}, nil
+	}
+	args, err := g.positionals(cmd, read.positionals, &french)
+	if err != nil {
+		return nil, err
+	}
+	if err := completeOptions(cmd, read.values, args); err != nil {
+		return nil, err
+	}
+	g.resolveHelpTopic(name, args)
+	warn, err := clamp(cmd, args)
+	if err != nil {
+		return nil, err
+	}
+	r := &Request{Command: name, Args: args, Warnings: warn, French: french}
+	r.takeCommonOptions(read.values)
+	return r, nil
+}
+
+// leadingGlobals: the common options typed before the command, with their
+// values, and what follows them.
+func (g *Grammar) leadingGlobals(argv []string) (front, rest []string) {
 	globals := map[string]*Opt{}
 	for i := range g.Global {
 		for _, f := range g.Global[i].Flags {
 			globals[f] = &g.Global[i]
 		}
 	}
-	var front []string
 	for len(argv) > 0 {
 		key, equal, _ := splitEqual(argv[0])
 		o, ok := globals[key]
@@ -158,97 +202,126 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 		front = append(front, argv[:n]...)
 		argv = argv[n:]
 	}
-	if len(argv) == 0 || argv[0] == "-h" || argv[0] == "--help" {
-		return &Request{Command: "help", Args: Args{"command": {}}}, nil
-	}
-	var french []string
-	if c := g.byFrench[argv[0]]; c != nil && g.byName[argv[0]] == nil {
-		french = append(french, argv[0])
-	}
-	argv = append(append([]string{g.Resolve(argv[0])}, front...), argv[1:]...)
-	name := argv[0]
-	cmd := g.byName[name]
-	if cmd == nil {
-		return nil, g.unknownCommandUsage(name)
-	}
+	return front, argv
+}
+
+func isHelpFlag(word string) bool { return word == "-h" || word == "--help" }
+
+// commandWords: the words that follow a command, sorted into option values and
+// positionals.
+type commandWords struct {
+	values      Args
+	positionals []string
+	help        bool // -h or --help was met: the rest is not read
+}
+
+func (g *Grammar) readWords(cmd *Command, words []string, french *[]string) (commandWords, error) {
 	allOf, opts := g.commandOptions(cmd)
-	shown := cmd.Name
-	values := Args{}
-	var positionals []string
+	read := commandWords{values: Args{}}
 	done := false
-	for i := 1; i < len(argv); {
-		t := argv[i]
+	for i := 0; i < len(words); {
+		t := words[i]
 		i++
 		if done || t == "-" || !strings.HasPrefix(t, "-") || negative(t) {
-			positionals = append(positionals, t)
+			read.positionals = append(read.positionals, t)
 			continue
 		}
 		if t == "--" {
 			done = true
 			continue
 		}
-		if t == "-h" || t == "--help" {
-			return &Request{
-				Command: "help",
-				Args:    Args{"command": {kind: kindString, str: name}},
-				French:  french,
-			}, nil
+		if isHelpFlag(t) {
+			read.help = true
+			return read, nil
 		}
 		key, equal, val := splitEqual(t)
 		o := opts[key]
 		if o == nil {
-			seenSet := map[string]bool{}
-			var knownOnes []string
-			for _, x := range allOf {
-				if d := x.last(); !seenSet[d] {
-					seenSet[d] = true
-					knownOnes = append(knownOnes, d)
-				}
-			}
-			sort.Strings(knownOnes) // UTF-8 bytes: same order as code points
-			return nil, fault(apiv3.UsageUnknownOption, shown, "unknown option %s for \"%s\" (known: %s)", key, shown, strings.Join(knownOnes, " "))
+			return read, unknownOptionUsage(cmd.Name, key, allOf)
 		}
 		if !contains(o.Flags, key) {
-			french = append(french, key)
+			*french = append(*french, key)
 		}
-		if o.Type == TypeFlag {
-			if equal {
-				return nil, about(fault(apiv3.UsageOptionUnexpectedValue, shown, "%s takes no value", key), o.Name)
-			}
-			values[o.Name] = ArgValue{kind: kindBool, flag: true}
-			continue
-		}
-		if !equal {
-			if i >= len(argv) {
-				return nil, about(fault(apiv3.UsageOptionWithoutValue, shown, "%s expects a value (%s)", key, o.valueOrName()), o.Name)
-			}
-			val = argv[i]
-			i++
-		}
-		v, err := g.optValue(o, val, cmd, &french)
+		v, used, err := g.readOption(cmd, o, typedOption{key: key, equal: equal, val: val}, words[i:], french)
 		if err != nil {
-			return nil, err
+			return read, err
 		}
-		if o.Multiple {
-			cur := values[o.Name]
-			cur.kind = kindList
-			cur.list = append(cur.list, v)
-			values[o.Name] = cur
-		} else if _, already := values[o.Name]; already {
-			return nil, about(fault(apiv3.UsageOptionRepeated, shown, "%s given twice", key), o.Name)
-		} else {
-			values[o.Name] = v
+		i += used
+		if err := storeOption(read.values, o, v, cmd.Name, key); err != nil {
+			return read, err
 		}
 	}
-	args, err := g.positionals(cmd, positionals, &french)
-	if err != nil {
-		return nil, err
+	return read, nil
+}
+
+// typedOption: an option as typed, cut at its `=`.
+type typedOption struct {
+	key, val string
+	equal    bool
+}
+
+// readOption: the value of an option; `used` counts the following words it
+// takes.
+func (g *Grammar) readOption(cmd *Command, o *Opt, typed typedOption, next []string, french *[]string) (v ArgValue, used int, err error) {
+	if o.Type == TypeFlag {
+		if typed.equal {
+			return ArgValue{}, 0, about(fault(apiv3.UsageOptionUnexpectedValue, cmd.Name, "%s takes no value", typed.key), o.Name)
+		}
+		return ArgValue{kind: kindBool, flag: true}, 0, nil
 	}
+	val := typed.val
+	if !typed.equal {
+		if len(next) == 0 {
+			return ArgValue{}, 0, about(fault(apiv3.UsageOptionWithoutValue, cmd.Name, "%s expects a value (%s)", typed.key, o.valueOrName()), o.Name)
+		}
+		val, used = next[0], 1
+	}
+	v, err = g.optValue(o, val, cmd, french)
+	return v, used, err
+}
+
+// storeOption: a repeatable option accumulates, a flag may be repeated, any
+// other option is given once.
+func storeOption(values Args, o *Opt, v ArgValue, command, key string) error {
+	switch {
+	case o.Type == TypeFlag:
+		values[o.Name] = v
+	case o.Multiple:
+		cur := values[o.Name]
+		cur.kind = kindList
+		cur.list = append(cur.list, v)
+		values[o.Name] = cur
+	default:
+		if _, already := values[o.Name]; already {
+			return about(fault(apiv3.UsageOptionRepeated, command, "%s given twice", key), o.Name)
+		}
+		values[o.Name] = v
+	}
+	return nil
+}
+
+// unknownOptionUsage: the refusal of an option, with the ones the command has.
+func unknownOptionUsage(command, key string, allOf []*Opt) *UsageError {
+	seenSet := map[string]bool{}
+	var knownOnes []string
+	for _, x := range allOf {
+		if d := x.last(); !seenSet[d] {
+			seenSet[d] = true
+			knownOnes = append(knownOnes, d)
+		}
+	}
+	sort.Strings(knownOnes) // UTF-8 bytes: same order as code points
+	return fault(apiv3.UsageUnknownOption, command, "unknown option %s for \"%s\" (known: %s)", key, command, strings.Join(knownOnes, " "))
+}
+
+// completeOptions: every option of the command gets an argument, given or
+// empty; a required one that is missing is refused.
+func completeOptions(cmd *Command, values, args Args) error {
 	for i := range cmd.Opts {
 		o := &cmd.Opts[i]
 		v, present := values[o.Name]
 		if o.Required && !present {
-			return nil, about(fault(apiv3.UsageOptionRequired, shown, "%s <%s> is required", o.last(), o.valueOrName()), o.Name)
+			return about(fault(apiv3.UsageOptionRequired, cmd.Name, "%s <%s> is required", o.last(), o.valueOrName()), o.Name)
 		}
 		switch {
 		case present:
@@ -261,15 +334,18 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 			args[o.Name] = ArgValue{}
 		}
 	}
-	// the help is asked about a command under any of its names.
+	return nil
+}
+
+// resolveHelpTopic: the help is asked about a command under any of its names.
+func (g *Grammar) resolveHelpTopic(name string, args Args) {
 	if topic, ok := args["command"]; ok && topic.kind == kindString && name == "help" {
 		args["command"] = ArgValue{kind: kindString, str: g.Resolve(topic.str)}
 	}
-	warn, err := clamp(cmd, args)
-	if err != nil {
-		return nil, err
-	}
-	r := &Request{Command: name, Args: args, Warnings: warn, French: french}
+}
+
+// takeCommonOptions: `--json` and `-s <code>` carried by the request itself.
+func (r *Request) takeCommonOptions(values Args) {
 	if b, ok := values["json"]; ok && b.kind == kindBool && b.flag {
 		r.JSON = true
 	}
@@ -277,7 +353,6 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 		val := s.str
 		r.Session = &val
 	}
-	return r, nil
 }
 
 func (g *Grammar) positionals(cmd *Command, words []string, french *[]string) (Args, error) {

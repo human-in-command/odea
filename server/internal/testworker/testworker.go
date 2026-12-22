@@ -17,6 +17,7 @@ func New(
 	ephemeral interface {
 		ports.PresenceStore
 		ports.KVStore
+		ports.ExpiryPurger
 	},
 	clk ports.Clock,
 	logger *slog.Logger,

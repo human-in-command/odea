@@ -24,7 +24,7 @@ func TestAccessPassesKnownLevels(t *testing.T) {
 		{Level: domain.ThreadReadFree},
 		domain.NoThreadReadAccess(),
 	} {
-		got, err := NewService(fakeThreadAccess{got: want}).Access(context.Background(), domain.Actor{}, 7)
+		got, err := NewService(fakeThreadAccess{got: want}, nil).Access(context.Background(), domain.Actor{}, 7)
 		if err != nil || got != want {
 			t.Errorf("Access = (%+v, %v), want %+v", got, err, want)
 		}
@@ -36,17 +36,17 @@ func TestAccessFailsClosed(t *testing.T) {
 	boom := errors.New("storage down")
 	none := domain.NoThreadReadAccess()
 
-	got, err := NewService(fakeThreadAccess{got: domain.ThreadReadAccess{Level: domain.ThreadReadParticipant}, err: boom}).
+	got, err := NewService(fakeThreadAccess{got: domain.ThreadReadAccess{Level: domain.ThreadReadParticipant}, err: boom}, nil).
 		Access(context.Background(), domain.Actor{}, 7)
 	if !errors.Is(err, boom) || got != none {
 		t.Errorf("on error: (%+v, %v), want none with the error", got, err)
 	}
-	got, err = NewService(fakeThreadAccess{got: domain.ThreadReadAccess{Level: "reader", ReadsFrom: 1}}).
+	got, err = NewService(fakeThreadAccess{got: domain.ThreadReadAccess{Level: "reader", ReadsFrom: 1}}, nil).
 		Access(context.Background(), domain.Actor{}, 7)
 	if err != nil || got != none {
 		t.Errorf("unknown level: (%+v, %v), want none", got, err)
 	}
-	got, err = NewService(nil).Access(context.Background(), domain.Actor{}, 7)
+	got, err = NewService(nil, nil).Access(context.Background(), domain.Actor{}, 7)
 	if err != nil || got != none {
 		t.Errorf("no access source: (%+v, %v), want none", got, err)
 	}
@@ -54,7 +54,7 @@ func TestAccessFailsClosed(t *testing.T) {
 	if got, err = nilSvc.Access(context.Background(), domain.Actor{}, 7); err != nil || got != none {
 		t.Errorf("nil service: (%+v, %v), want none", got, err)
 	}
-	got, _ = NewService(fakeThreadAccess{got: domain.ThreadReadAccess{Level: domain.ThreadReadFree, ReadsFrom: 9}}).
+	got, _ = NewService(fakeThreadAccess{got: domain.ThreadReadAccess{Level: domain.ThreadReadFree, ReadsFrom: 9}}, nil).
 		Access(context.Background(), domain.Actor{}, 7)
 	if got != (domain.ThreadReadAccess{Level: domain.ThreadReadFree}) {
 		t.Errorf("free access keeps a reading point: %+v", got)

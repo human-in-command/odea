@@ -233,6 +233,8 @@ type PostMessageInput struct {
 	Announcement      bool
 	Options           []string
 	Recommended       *int
+	Confidence        *string
+	Stakes            *string
 	Replaces          []int64
 	Additional        bool
 	Confirm           bool

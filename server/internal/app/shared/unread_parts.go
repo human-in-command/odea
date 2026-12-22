@@ -3,6 +3,7 @@ package shared
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"odea/shared/apiv3"
 )
@@ -28,7 +29,9 @@ func (u *UnreadParts) Read(ctx context.Context, part apiv3.UnreadPart, err error
 	if err == nil {
 		return true
 	}
-	u.parts = append(u.parts, part)
+	if !slices.Contains(u.parts, part) {
+		u.parts = append(u.parts, part)
+	}
 	attrs = append(attrs, slog.String("part", string(part)), slog.String("error", err.Error()))
 	u.logger.LogAttrs(ctx, slog.LevelWarn, "part of an answer could not be read", attrs...)
 	return false

@@ -9,9 +9,9 @@ import (
 // isHumanReviewingHumanDeck returns true when the human operator is performing
 // a mid-review action (verdict or remark) on a deck targeting the human. Such
 // intermediate gestures must not wake agents before the final feedback gesture.
-func (h *Handler) isHumanReviewingHumanDeck(ctx context.Context, actor domain.Actor, threadID, blockID int64) bool {
+func (h *Handler) isHumanReviewingHumanDeck(ctx context.Context, actor domain.Actor, threadID, blockID int64) (bool, error) {
 	if actor.Kind != domain.ActorOperator || h.deps.Content == nil {
-		return false
+		return false, nil
 	}
 	return h.deps.Content.IsBlockInHumanDeck(ctx, actor, threadID, blockID)
 }

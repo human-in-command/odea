@@ -20,7 +20,8 @@ import { deprecatedMark } from './machines-pure.js';
 import { mcpForTool } from './machines-mcp-pure.js';
 import { mcpLine } from './machines-mcp.js';
 import { TOOLS, providerName } from '../core/tools.js';
-import { bySubject, compareRows, knowHow, shortVersion, TOOLS_PATH, toolPath, verdict } from './tool-sheet-pure.js';
+import { bySubject, compareRows, knowHow, promptCacheLine, shortVersion, TOOLS_PATH, toolPath,
+  verdict } from './tool-sheet-pure.js';
 import { availableSubjects, DEFAULT_CAP_FILTERS, filterCapabilityRows, machinesForCapFilter,
   reconcileCapFilters, toolLackCounts, toolsForCapFilter } from './tool-capabilities-pure.js';
 
@@ -214,6 +215,13 @@ function unseenSection(know) {
     h('div', { class: 'ts-unseen' }, list.map((k) => h('div', { class: 'ts-unseen-item', text: nameOf(k) }))));
 }
 
+/** @param {string} tool */
+function cacheLine(tool) {
+  const { text, source } = promptCacheLine((TOOLS[tool] || {}).promptCache);
+  return h('p', { class: 'ts-hint' }, text, source ? [' ',
+    h('a', { href: source, target: '_blank', rel: 'noopener noreferrer', text: tp('machines.cache_source') })] : null);
+}
+
 /**
  * Individual tool sheet (/machines/tools/<tool>).
  * Order per progressive disclosure: (1) factual header + machines, (2) What it does,
@@ -226,7 +234,8 @@ export function toolSheet(tool, m, { phone, toolSwitch, msg }) {
     h('div', { class: 'ts-name' },
       h('h1', { tabindex: '-1', dataset: { key: 'tools-title' } },
         toolName(tool), row && row.deprecated ? h('small', { text: ` (${deprecatedMark()})` }) : null),
-      h('p', { class: 'ts-verdict' }, row ? verdictText(verdict(know)) : tp('machines.tool_nowhere'))),
+      h('p', { class: 'ts-verdict' }, row ? verdictText(verdict(know)) : tp('machines.tool_nowhere')),
+      cacheLine(tool)),
     row ? placesBlock(tool, row, m, toolSwitch, msg) : null,
     msg);
   const body = row ? [skillsSection(know), limitsSection(know), unseenSection(know)].filter(Boolean) : [];

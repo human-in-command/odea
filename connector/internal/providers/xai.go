@@ -11,10 +11,10 @@ package providers
 // SHA-256 digest of the normalized email (`xai:user:…`), or a short SHA-256
 // digest of an API key (`xai:key:…`), never the secret itself nor its prefix.
 //
-// No quota endpoint is currently measured for xAI / Grok Build subscriptions:
-// quotas are reported as unknown (`WhyNot`), while live 429 / quota-exhausted
-// refusals during a turn are reported immediately to Odea by the `grok` tool
-// adapter (`OnPlanExhausted`).
+// No quota endpoint of its own: the plan period is asked to Grok Build
+// itself (contract.PlanQuotas, wired by the connector), which gives no share
+// used. A 429 / quota-exhausted refusal during a turn is reported at once by
+// the `grok` tool adapter (`OnPlanExhausted`).
 
 import (
 	"crypto/sha256"
@@ -31,6 +31,7 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/shared/apiv3"
 )
 
 const xaiMaxKeyLen = 256
@@ -42,6 +43,8 @@ type XAI struct {
 	conf   *config.AccountConfig
 	home   string
 	getenv func(string) string
+	// Plan reads the plan period; nil: no tool adapter offers it.
+	Plan contract.PlanQuotas
 }
 
 func newXAI(conf *config.AccountConfig) *XAI {
@@ -51,13 +54,37 @@ func newXAI(conf *config.AccountConfig) *XAI {
 func (*XAI) Name() string  { return "xai" }
 func (*XAI) Label() string { return "xAI" }
 
-func (*XAI) WhyNot() map[string]string {
-	return map[string]string{
-		"odea/account.quota.read": "no quota endpoint measured for xAI subscriptions",
+func (*XAI) WhyNot() map[string]string { return nil }
+
+func (*XAI) AllMeans() map[string]contract.Means {
+	return map[string]contract.Means{
+		"odea/account.quota.read": {Via: "grok agent stdio (_x.ai/billing)", Reliability: contract.Observed},
 	}
 }
 
-func (*XAI) AllMeans() map[string]contract.Means { return nil }
+// ReadQuotasCondition: contract.ReadsQuotas.
+func (x *XAI) ReadQuotasCondition(contract.LocalAccount) string {
+	if x.Plan == nil {
+		return "no Grok Build plan reader"
+	}
+	return x.Plan.PlanQuotasCondition()
+}
+
+// ReadQuotasConditionCode: contract.ReadsQuotasWithCode.
+func (x *XAI) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
+	if x.ReadQuotasCondition(c) != "" {
+		return apiv3.QuotaReadReadFailed
+	}
+	return ""
+}
+
+// ReadQuotas: contract.ReadsQuotas — the current plan period, share unknown.
+func (x *XAI) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error) {
+	if x.Plan == nil {
+		return nil, &contract.Failure{Reason: "no Grok Build plan reader", Code: apiv3.QuotaReadReadFailed}
+	}
+	return x.Plan.ReadPlanQuotas()
+}
 
 // authPath: where Grok Build stores its OAuth/login credentials (`~/.grok/auth.json`,
 // `$GROK_HOME/auth.json`, or the section's `credentials` / `identifiants`).
@@ -387,15 +414,17 @@ func (x *XAI) MachineAccounts() ([]contract.LocalAccount, error) {
 		Label:    label,
 		Type:     "subscription",
 		Tools:    tools,
-		Conf:     map[string]any{"cle": ident},
+		Conf:     contract.AccountConf{IdentityKey: ident},
 	}}, nil
 }
 
 // Identifier returns the stable, secret-free identifier (`xai:account:…`,
 // `xai:user:…`, or `xai:key:<digest>`).
 func (*XAI) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["cle"].(string)
+	s := c.Conf.IdentityKey
 	return s
 }
 
 var _ contract.Provider = (*XAI)(nil)
+var _ contract.ReadsQuotas = (*XAI)(nil)
+var _ contract.ReadsQuotasWithCode = (*XAI)(nil)

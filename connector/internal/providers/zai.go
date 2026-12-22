@@ -63,7 +63,7 @@ func (z *Zai) MachineAccounts() ([]contract.LocalAccount, error) {
 	return []contract.LocalAccount{{
 		Provider: "zai", Label: contract.Truncate(label, 100), Type: "subscription",
 		Tools: tools,
-		Conf:  map[string]any{"identifiants_zcode": vault, "quota_url": quotaURL},
+		Conf:  contract.AccountConf{ZcodeCredentialsPath: vault, QuotaURL: quotaURL},
 	}}, nil
 }
 
@@ -74,7 +74,7 @@ func (z *Zai) MachineAccounts() ([]contract.LocalAccount, error) {
 // also stable, also drawn from a NAME of the vault, never from a value.
 func (z *Zai) Identifier(c contract.LocalAccount) string {
 	var vault map[string]json.RawMessage
-	if !readJSONInto(confString(c, "identifiants_zcode", z.zcodeCredentials), &vault) {
+	if !readJSONInto(valueOr(c.Conf.ZcodeCredentialsPath, z.zcodeCredentials), &vault) {
 		return ""
 	}
 	names := make([]string, 0, len(vault))
@@ -200,14 +200,14 @@ func resetMs(n jsonInt64) string {
 // plan key (ZCode account in OAuth) is said AS SUCH: it is not a read
 // failure, the plan's quotas only go through a plan key.
 func (z *Zai) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
-	key, err := zcodevault.AccountKey(machine.Expand(confString(c, "identifiants_zcode", z.zcodeCredentials)))
+	key, err := zcodevault.AccountKey(machine.Expand(valueOr(c.Conf.ZcodeCredentialsPath, z.zcodeCredentials)))
 	if err != nil {
 		if errors.Is(err, zcodevault.ErrNoPlanKey) {
 			return nil, &contract.Failure{Reason: "Z.ai: no Z.ai plan key in vault (ZCode OAuth account: sessions OK, quotas unavailable)", Code: apiv3.QuotaReadAuthFailed}
 		}
 		return nil, &contract.Failure{Reason: "Z.ai: unreadable plan key in ZCode vault", Code: apiv3.QuotaReadAuthFailed}
 	}
-	address := confString(c, "quota_url", ZaiQuota)
+	address := valueOr(c.Conf.QuotaURL, ZaiQuota)
 	status, raw, err := api.Request("GET", address, nil, map[string]string{
 		"Authorization": "Bearer " + key, "User-Agent": Agent}, HTTPTimeout, nil)
 	key = ""

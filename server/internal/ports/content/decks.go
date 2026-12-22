@@ -12,6 +12,9 @@ type DeckReadRepository interface {
 	GetDeck(ctx context.Context, threadID, deckID int64, includeArchived bool) (domain.Deck, error)
 	GetDeckForRound(ctx context.Context, threadID, deckID int64, includeArchived bool, round int) (domain.Deck, []domain.DeckRoundSummary, error)
 	ListDecks(ctx context.Context, threadID int64, includeArchived bool, limit int) ([]domain.Deck, error)
+	// ListDeckTurnFacts reads, for many decks at once, the live blocks (with their resolved
+	// choices) and the open remarks that decide the turn; the caller applies the rule.
+	ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (map[int64]domain.Deck, error)
 }
 
 // DeckLifecycleRepository creates decks and advances ready/round lifecycle states.

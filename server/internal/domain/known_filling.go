@@ -12,7 +12,8 @@ import (
 // Odea spreads launches by how full each subscription is: one whose filling it does not
 // know how to read is never picked by itself. It runs when someone names its tool or its
 // model. A reading that is only missing for now (new installation, connector restarted,
-// expired login) takes nothing out: a read failure must not stop the launches.
+// expired login) takes nothing out: a read failure must not stop the launches. A
+// reading that gives a reset and no share used leaves the filling unknown.
 
 // readProviders are those whose filling a connector knows how to read.
 var readProviders = map[string]bool{
@@ -30,18 +31,18 @@ func FillingKnown(acc ToolAccount, windows []QuotaWindow, now time.Time) bool {
 	if acc.Type != "api" && readProviders[strings.ToLower(strings.TrimSpace(acc.Provider))] {
 		return true
 	}
-	if declaresQuotaReading(acc.Capabilities) {
-		return true
-	}
+	shareless := false
 	for _, w := range windows {
-		if w.ToolAccountID != acc.ID || w.Utilization == nil {
+		if w.ToolAccountID != acc.ID {
 			continue
 		}
-		if *w.Utilization < 100 || w.ResetsAt == nil || now.Before(*w.ResetsAt) {
+		if w.Utilization == nil {
+			shareless = shareless || w.ResetsAt != nil
+		} else if *w.Utilization < 100 || w.ResetsAt == nil || now.Before(*w.ResetsAt) {
 			return true
 		}
 	}
-	return false
+	return !shareless && declaresQuotaReading(acc.Capabilities)
 }
 
 func declaresQuotaReading(capabilities []byte) bool {

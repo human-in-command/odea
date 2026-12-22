@@ -17,6 +17,7 @@ import { current } from '../shell/state.js';
 import { t as tr } from '../i18n/i18n.js';
 import { renderUsageTop } from './usage-top.js';
 import { mountUsageExplore } from './usage-explore.js';
+import { mountUsageModels } from './usage-models.js';
 import {
   isUnfiltered24hFilter,
   planUsageOpenRequests,
@@ -36,6 +37,8 @@ let topSlotEl = null;
 let exploreSlotEl = null;
 /** @type {ReturnType<typeof mountUsageExplore> | null} */
 let exploreCtrl = null;
+/** @type {ReturnType<typeof mountUsageModels> | null} */
+let modelsCtrl = null;
 /** @type {AbortController | null} */
 let topAbort = null;
 let reqSeq = 0;
@@ -67,6 +70,7 @@ export function abortUsageInFlight() {
     topAbort = null;
   }
   if (exploreCtrl) exploreCtrl.abortInFlight();
+  if (modelsCtrl) modelsCtrl.abort();
 }
 
 /** @param {HTMLElement} el @returns {boolean} */
@@ -111,13 +115,17 @@ function ensureMounted(el) {
   titleEl = h('h1', { text: tr('usage.title') });
   const topEl = h('div', { id: 'usage-top-slot', 'data-usage-slot': 'top', hidden: true });
   const exploreEl = h('div', { id: USAGE_EXPLORE_SLOT_ID, 'data-usage-slot': 'explore' });
+  const modelsEl = h('div', { id: 'usage-models-slot', 'data-usage-slot': 'models', hidden: true });
+  if (modelsCtrl) modelsCtrl.abort();
+  modelsCtrl = mountUsageModels(modelsEl);
   topSlotEl = topEl;
   exploreSlotEl = exploreEl;
   clear(el).appendChild(
     h('div', { class: 'co-page' },
       h('div', { class: 'co-title' }, titleEl),
       topEl,
-      exploreEl),
+      exploreEl,
+      modelsEl),
   );
   exploreCtrl = mountUsageExplore(exploreEl, {
     enableMinuteFetch: true,
@@ -128,6 +136,7 @@ function ensureMounted(el) {
     onNeedTop: () => { void fetchUsageTop(); },
     onData: (res, filter, includeSubscriptions) => {
       if (!isUsageViewActive()) return;
+      void modelsCtrl?.load(filter);
       if (shouldUpdateUsageTop(filter, includeSubscriptions)) {
         usage = res;
         renderUsageTop(topSlotEl, usage);
@@ -165,6 +174,7 @@ export async function loadUsage(full, opts) {
     if (titleEl) titleEl.textContent = tr('usage.title');
     if (topSlotEl) renderUsageTop(topSlotEl, usage);
     if (!firstMount && exploreCtrl) exploreCtrl.redrawForLang();
+    modelsCtrl?.redraw();
   }
 
   if (!firstMount && full && exploreCtrl) {
@@ -233,5 +243,6 @@ globalThis.addEventListener('odea:lang', () => {
   }
   if (titleEl) titleEl.textContent = tr('usage.title');
   if (topSlotEl) renderUsageTop(topSlotEl, usage);
+  modelsCtrl?.redraw();
   if (exploreCtrl) exploreCtrl.redrawForLang();
 });

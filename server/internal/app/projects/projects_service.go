@@ -11,6 +11,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	projectports "odea/server/internal/ports/projects"
+	"odea/shared/apiv3"
 )
 
 // Stores groups the project domain repository ports used by Service.
@@ -187,6 +188,7 @@ type ThreadSheetItem struct {
 	DecidedAt          *time.Time
 	DecidedBy          string
 	Sheet              domain.ShowableSheet
+	Unread             []apiv3.UnreadPart
 }
 
 // ThreadSheetsView is the response payload for GET /api/v3/threads/{id}/sheets.
@@ -196,6 +198,7 @@ type ThreadSheetsView struct {
 	Count                int
 	SharedWithThirdParty *bool
 	OperatorUI           bool
+	Unread               []apiv3.UnreadPart
 }
 
 // MergeResult summarizes a merge or unmerge operation.
@@ -286,10 +289,9 @@ func (s *Service) sessionContextCWDs(ctx context.Context, sessionID, repoID int6
 		if *sc.RepositoryID == repoID {
 			return nil, true, nil
 		}
-		if linked, err := s.stores.Repositories.GetRepository(ctx, *sc.RepositoryID); err == nil {
-			if active, err := s.resolveActiveRepository(ctx, linked); err == nil && active.ID == repoID {
-				return nil, true, nil
-			}
+		matched, err := s.linkedRepositoryIs(ctx, *sc.RepositoryID, repoID)
+		if err != nil || matched {
+			return nil, matched, err
 		}
 	}
 	var cwds []string
@@ -300,6 +302,22 @@ func (s *Service) sessionContextCWDs(ctx context.Context, sessionID, repoID int6
 		}
 	}
 	return cwds, false, nil
+}
+
+// linkedRepositoryIs reports whether the repository a session is linked to is, or
+// was merged into, repoID. A link to a repository that no longer exists is not.
+func (s *Service) linkedRepositoryIs(ctx context.Context, linkedID, repoID int64) (bool, error) {
+	linked, err := s.stores.Repositories.GetRepository(ctx, linkedID)
+	if err == nil {
+		linked, err = s.resolveActiveRepository(ctx, linked)
+	}
+	if errors.Is(err, domain.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, domain.Unavailable(err)
+	}
+	return linked.ID == repoID, nil
 }
 
 func (s *Service) hydrateSingle(ctx context.Context, repo domain.Repository, includeVersions bool) (ProjectView, error) {

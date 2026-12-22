@@ -419,7 +419,7 @@ export async function loadThread(id, keep) {
   readListening();
 }
 
-afterAction('fil', () => followThread(true));
+afterAction('fil', (/** @type {{families?: string[]}} */ scope) => followThread(true, scope));
 
 addEventListener('odea:masques', (ev) => {
   const { tid } = /** @type {CustomEvent} */ (ev).detail || {};

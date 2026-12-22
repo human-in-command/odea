@@ -123,7 +123,11 @@ func (s *Service) LoadOpenHumanDeckRemarks(ctx context.Context, deckID, threadID
 			myRemarks = filtered
 		}
 	}
-	if hasGW, gwErr := s.ThreadHasActiveGateway(ctx, threadID); gwErr == nil && hasGW {
+	hasGW, err := s.ThreadHasActiveGateway(ctx, threadID)
+	if err != nil {
+		return nil, domain.Unavailable(err)
+	}
+	if hasGW {
 		myRemarks = domain.FilterDeckRemarksForGateway(myRemarks, threadID)
 	}
 	return myRemarks, nil

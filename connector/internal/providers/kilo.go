@@ -312,9 +312,9 @@ func (k *Kilo) MachineAccounts() ([]contract.LocalAccount, error) {
 	}
 
 	key := k.accountKey(token)
-	accConf := map[string]any{"key": key}
+	accConf := contract.AccountConf{IdentityKey: key}
 	if u := k.quotaURL(); u != "" {
-		accConf["quota_url"] = u
+		accConf.QuotaURL = u
 	}
 	return []contract.LocalAccount{{
 		Provider:    kiloProvider,
@@ -345,14 +345,14 @@ func (k *Kilo) accountKey(token string) string {
 // Identifier returns the stable account key (`kilo:key:<digest>` or
 // `kilo:free`), never a raw token.
 func (*Kilo) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["key"].(string)
+	s := c.Conf.IdentityKey
 	return s
 }
 
 // ReadQuotasCondition reports why quota reading is skipped when no optional
 // quota_url is configured.
 func (k *Kilo) ReadQuotasCondition(c contract.LocalAccount) string {
-	if confString(c, "quota_url", k.quotaURL()) == "" {
+	if valueOr(c.Conf.QuotaURL, k.quotaURL()) == "" {
 		return "Kilo Gateway does not expose a quota endpoint (optional quota_url not configured)"
 	}
 	return ""
@@ -370,7 +370,7 @@ func (k *Kilo) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadC
 // ReadQuotas reads optional Kilo quota information when `quota_url` is
 // configured, keeping 502/503 short backoff separate from 429 quota pauses.
 func (k *Kilo) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
-	endpoint := confString(c, "quota_url", k.quotaURL())
+	endpoint := valueOr(c.Conf.QuotaURL, k.quotaURL())
 	if endpoint == "" {
 		return nil, &contract.Failure{Reason: "Kilo Gateway quota_url not configured", Code: apiv3.QuotaReadNoEndpoint}
 	}

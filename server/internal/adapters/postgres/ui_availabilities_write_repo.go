@@ -160,7 +160,9 @@ func (r *UIRepo) GetLiaisonLaunchContext(ctx context.Context, userID, agentID, t
 	`, teamID).Scan(&out.TeamName, &out.OrgName); err != nil {
 		return uiports.UILiaisonLaunchContextRow{}, fmt.Errorf("load team %d for liaison launch: %w", teamID, err)
 	}
-	_ = r.q(ctx).QueryRow(ctx, `SELECT COALESCE(display_name, name) FROM users WHERE id = $1`, userID).Scan(&out.OwnerDisplayName)
+	if err := r.q(ctx).QueryRow(ctx, `SELECT COALESCE(NULLIF(display_name, ''), login) FROM users WHERE id = $1`, userID).Scan(&out.OwnerDisplayName); err != nil {
+		return uiports.UILiaisonLaunchContextRow{}, fmt.Errorf("load owner %d for liaison launch: %w", userID, err)
+	}
 	return out, nil
 }
 

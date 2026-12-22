@@ -6,6 +6,7 @@ import (
 	"odea/connector/internal/tools/turnspine"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -60,7 +61,7 @@ func TestTurnEndDoesNotCountAgain(t *testing.T) {
 	a.countProgress(c, ev)
 	appendTo(t, out, stepLine) // written after the last look
 	b, _ := os.ReadFile(out)
-	a.settleCount(c, turnKey(ev), string(b))
+	a.settleCount(c, turnspine.TurnKey(ev), string(b))
 	if c.Tokens.Requests != 3 || c.Tokens.Input != 30 || c.Tokens.Turns != 1 {
 		t.Fatalf("three steps, one turn: %+v", c.Tokens)
 	}
@@ -80,7 +81,7 @@ func TestCountSurvivesARestart(t *testing.T) {
 	appendTo(t, out, stepLine)
 	a.countProgress(c, ev)
 	b, _ := os.ReadFile(out)
-	a.settleCount(c, turnKey(ev), string(b))
+	a.settleCount(c, turnspine.TurnKey(ev), string(b))
 	if c.Tokens.Requests != 2 || c.Tokens.Turns != 1 {
 		t.Fatalf("%+v", c.Tokens)
 	}
@@ -94,7 +95,7 @@ func TestInterruptedTurnKeepsItsSteps(t *testing.T) {
 	if c.Tokens.Requests != 1 {
 		t.Fatalf("a cut line is not a step: %+v", c.Tokens)
 	}
-	a.settleCount(c, turnKey(ev), stepLine+stepLine[:40])
+	a.settleCount(c, turnspine.TurnKey(ev), stepLine+stepLine[:40])
 	if c.Tokens.Requests != 1 || c.Tokens.Turns != 1 {
 		t.Fatalf("%+v", c.Tokens)
 	}
@@ -102,8 +103,9 @@ func TestInterruptedTurnKeepsItsSteps(t *testing.T) {
 
 // A turn found dead at startup, never watched: its whole output is counted once.
 func TestUnwatchedTurnIsCountedAtItsEnd(t *testing.T) {
-	a, c, ev, _ := countTestTurn(t)
-	a.settleCount(c, turnKey(ev), stepLine+stepLine)
+	a, c, ev, out := countTestTurn(t)
+	appendTo(t, out, stepLine+stepLine)
+	a.settleCount(c, turnspine.TurnKey(ev), stepLine+stepLine)
 	if c.Tokens.Requests != 2 || c.Tokens.Turns != 1 {
 		t.Fatalf("%+v", c.Tokens)
 	}
@@ -113,15 +115,16 @@ func TestUnwatchedTurnIsCountedAtItsEnd(t *testing.T) {
 // opened (the connector fell before its watcher, or it was already running at
 // the update): it is counted whole, never skipped.
 func TestNeverOpenedTurnAfterAClosedOneIsCounted(t *testing.T) {
-	a, c, ev, _ := countTestTurn(t)
+	a, c, ev, out := countTestTurn(t)
 	a.openCount(c, ev)
-	a.settleCount(c, turnKey(ev), stepLine)
+	appendTo(t, out, stepLine)
+	a.settleCount(c, turnspine.TurnKey(ev), stepLine)
 	next := &persistedTurn{PID: 2, Output: "/x/next.out", StartedAt: "2026-12-19T11:00:00Z"}
-	a.settleCount(c, turnKey(next), stepLine+stepLine)
+	a.settleCount(c, turnspine.TurnKey(next), stepLine+stepLine)
 	if c.Tokens.Requests != 3 || c.Tokens.Turns != 2 {
 		t.Fatalf("the second turn must be counted: %+v", c.Tokens)
 	}
-	a.settleCount(c, turnKey(next), stepLine+stepLine) // and still once
+	a.settleCount(c, turnspine.TurnKey(next), stepLine+stepLine) // and still once
 	if c.Tokens.Requests != 3 || c.Tokens.Turns != 2 {
 		t.Fatalf("counted twice: %+v", c.Tokens)
 	}
@@ -133,7 +136,7 @@ func TestOpenCountOfAnotherTurnIsLeftAside(t *testing.T) {
 	appendTo(t, out, stepLine+stepLine+stepLine)
 	a.countProgress(c, ev) // 3 steps counted, count still open
 	next := &persistedTurn{PID: 2, Output: "/x/other.out", StartedAt: "2026-12-19T12:00:00Z"}
-	a.settleCount(c, turnKey(next), stepLine)
+	a.settleCount(c, turnspine.TurnKey(next), stepLine)
 	if c.Tokens.Requests != 4 || c.Tokens.Turns != 1 {
 		t.Fatalf("%+v", c.Tokens)
 	}
@@ -146,7 +149,7 @@ func TestSettlingTwiceCountsOnce(t *testing.T) {
 	a.openCount(c, ev)
 	appendTo(t, out, stepLine+stepLine)
 	b, _ := os.ReadFile(out)
-	a.settleCount(c, turnKey(ev), string(b))
+	a.settleCount(c, turnspine.TurnKey(ev), string(b))
 	// the connector falls, restarts, finds the dead turn again
 	var back conversation
 	raw, err := json.Marshal(c)
@@ -156,7 +159,7 @@ func TestSettlingTwiceCountsOnce(t *testing.T) {
 	if err := json.Unmarshal(raw, &back); err != nil {
 		t.Fatal(err)
 	}
-	a.settleCount(&back, turnKey(ev), string(b))
+	a.settleCount(&back, turnspine.TurnKey(ev), string(b))
 	if back.Tokens.Requests != 2 || back.Tokens.Turns != 1 {
 		t.Fatalf("counted twice: %+v", back.Tokens)
 	}
@@ -176,7 +179,7 @@ func TestCountedStateRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(raw, &back); err != nil {
 		t.Fatal(err)
 	}
-	if back.Counted == nil || back.Counted.Steps != 1 || back.Counted.Offset == 0 || back.Counted.Key != turnKey(ev) {
+	if back.Counted == nil || back.Counted.Steps != 1 || back.Counted.Offset == 0 || back.Counted.Key != turnspine.TurnKey(ev) {
 		t.Fatalf("state lost: %+v", back.Counted)
 	}
 	var old conversation
@@ -221,6 +224,28 @@ func TestAdvanceResets(t *testing.T) {
 	}
 }
 
+// An output longer than the 1 MiB tail the base keeps: the steps the watcher
+// already counted (its offset lies beyond the tail) are not counted again at the
+// end of the turn, which reads the file from its offset and not the tail.
+func TestLongOutputIsCountedOnce(t *testing.T) {
+	a, c, ev, out := countTestTurn(t)
+	const first, rest = 6000, 100 // a step line is ~220 bytes: the first part passes 1 MiB
+	appendTo(t, out, strings.Repeat(stepLine, first))
+	a.countProgress(c, ev)
+	appendTo(t, out, strings.Repeat(stepLine, rest))
+	info, err := os.Stat(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() <= 1<<20 {
+		t.Fatalf("the output must outgrow the tail: %d bytes", info.Size())
+	}
+	a.settleCount(c, turnspine.TurnKey(ev), turnspine.ReadQueue(out, 1<<20))
+	if c.Tokens.Requests != first+rest || c.Tokens.Input != 10*(first+rest) || c.Tokens.Turns != 1 {
+		t.Fatalf("want %d steps counted once: %+v", first+rest, c.Tokens)
+	}
+}
+
 // The watcher and the end of the turn at the same time never count a step twice
 // (run with -race).
 func TestWatcherAgainstSettle(t *testing.T) {
@@ -240,7 +265,7 @@ func TestWatcherAgainstSettle(t *testing.T) {
 			}
 		}()
 	}
-	a.settleCount(c, turnKey(ev), string(b))
+	a.settleCount(c, turnspine.TurnKey(ev), string(b))
 	wg.Wait()
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -251,9 +276,10 @@ func TestWatcherAgainstSettle(t *testing.T) {
 
 // An unnamed turn never recounts a closed count.
 func TestEmptyKeyOnAClosedCountDoesNothing(t *testing.T) {
-	a, c, ev, _ := countTestTurn(t)
+	a, c, ev, out := countTestTurn(t)
 	a.openCount(c, ev)
-	a.settleCount(c, turnKey(ev), stepLine)
+	appendTo(t, out, stepLine)
+	a.settleCount(c, turnspine.TurnKey(ev), stepLine)
 	a.settleCount(c, "", stepLine+stepLine)
 	if c.Tokens.Requests != 1 || c.Tokens.Turns != 1 {
 		t.Fatalf("recounted: %+v", c.Tokens)
@@ -263,13 +289,14 @@ func TestEmptyKeyOnAClosedCountDoesNothing(t *testing.T) {
 // The key told by the base is used once and forgotten: a later turn never
 // inherits it.
 func TestSettlingKeyIsUsedOnce(t *testing.T) {
-	a, c, ev, _ := countTestTurn(t)
+	a, c, ev, out := countTestTurn(t)
+	appendTo(t, out, stepLine)
 	a.noteSettling(c, ev)
 	a.noteResult(c, Result{}, stepLine)
 	if c.settling != "" {
 		t.Fatalf("a stale key is left behind: %q", c.settling)
 	}
-	if c.Counted == nil || c.Counted.Key != turnKey(ev) || c.Tokens.Requests != 1 {
+	if c.Counted == nil || c.Counted.Key != turnspine.TurnKey(ev) || c.Tokens.Requests != 1 {
 		t.Fatalf("%+v %+v", c.Counted, c.Tokens)
 	}
 }
@@ -300,7 +327,7 @@ func TestSettlingHookIsWired(t *testing.T) {
 		t.Fatal("the core must offer the settling hook")
 	}
 	k.SpineSettling(c, ev)
-	if c.settling != turnKey(ev) {
+	if c.settling != turnspine.TurnKey(ev) {
 		t.Fatalf("hook not wired: %q", c.settling)
 	}
 }
