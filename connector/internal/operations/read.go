@@ -171,11 +171,11 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	idStr := strconv.FormatInt(t.ID, 10)
 	subj := "None"
-	if t.Subject != "" || msgRawHasStringField(raw, "subject") {
+	if t.Subject != "" || msgRawHasStringField(rawBytesOf(raw), "subject") {
 		subj = t.Subject
 	}
 	state := "None"
-	if t.State != "" || msgRawHasStringField(raw, "state") {
+	if t.State != "" || msgRawHasStringField(rawBytesOf(raw), "state") {
 		state = string(t.State)
 	}
 	head := "\"" + subj + "\" (#" + idStr + ") — " + state
@@ -264,7 +264,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	if len(t.Decisions) > 0 {
 		total := int64(len(t.Decisions))
-		if _, val, validInt := msgRawFieldNullOrStrictInt(raw, "decisions_total"); validInt {
+		if _, val, validInt := msgRawFieldNullOrStrictInt(rawBytesOf(raw), "decisions_total"); validInt {
 			total = val
 		}
 		start := max(0, len(t.Decisions)-3)
@@ -316,7 +316,7 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 		lines = append(lines, MessageWithLegacy(m, forMe, reqText))
 	}
 	if len(r.Items) == 0 {
-		note := msgRawString(raw, "note")
+		note := msgRawString(rawBytesOf(raw), "note")
 		if note == "" {
 			note = "no message"
 		}

@@ -125,13 +125,13 @@ func decodeInviteOutcome(rawResp any, address string) (inviteOutcome, any, error
 		added:   addedResp.Added,
 		warning: addedResp.Warning,
 	}
-	_, out.addedSet = msgRawBool(raw, "added")
+	_, out.addedSet = msgRawBool(rawBytesOf(raw), "added")
 	hasParticipant := false
 	if got := Who(addedResp.Participant); got != "?" && got != "Odea" {
 		out.name = got
 		hasParticipant = true
 	}
-	if pendFlag, ok := msgRawBool(raw, "pending"); ok && pendFlag {
+	if pendFlag, ok := msgRawBool(rawBytesOf(raw), "pending"); ok && pendFlag {
 		out.pending = true
 	}
 	if pendResp, _, err := decodeMessagingReply[apiv3.InvitePendingResponse](raw); err == nil {

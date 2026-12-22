@@ -123,7 +123,7 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 			lines = append(lines, "to: "+strings.Join(dest, " · "))
 		}
 	}
-	if msgRaw := msgRawNestedObject(raw, "message"); len(msgRaw) > 0 {
+	if msgRaw := msgRawNestedObject(rawBytesOf(raw), "message"); len(msgRaw) > 0 {
 		if reqRaw := msgRawNestedObject(msgRaw, "request"); len(reqRaw) > 0 {
 			if teamName, annLine, hasAnn := rawAnnouncementFromNested(reqRaw); hasAnn {
 				if annLine == "" && m.Request != nil && m.Request.Announcement != nil {
@@ -263,7 +263,7 @@ func answerOptionsStrings(opts []int, raw any) []string {
 		}
 		return out
 	}
-	ansRaw := msgRawNestedObject(raw, "answer")
+	ansRaw := msgRawNestedObject(rawBytesOf(raw), "answer")
 	if len(ansRaw) == 0 {
 		return nil
 	}
@@ -344,7 +344,7 @@ func AnnouncementLine(teamName, line string) string {
 }
 
 func announcementLineFromRawOrState(raw any, state, takenBy string) string {
-	if line := msgRawObjectFieldString(raw, "announcement", "line"); line != "" {
+	if line := msgRawObjectFieldString(rawBytesOf(raw), "announcement", "line"); line != "" {
 		return line
 	}
 	if takenBy != "" {
