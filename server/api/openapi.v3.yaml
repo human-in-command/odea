@@ -2254,6 +2254,12 @@ paths:
         - gateway
       security:
         - GatewayToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatewayAskIn'
       responses:
         '201':
           description: Successful response
@@ -17475,18 +17481,30 @@ components:
       properties:
         name:
           type: string
-          maxLength: 80
-          minLength: 1
+          maxLength: 40
+          minLength: 2
           title: Name
         duration_h:
           anyOf:
             - type: integer
+              maximum: 8760
             - type: 'null'
           title: Duration H
+          description: Lifetime in hours. Omitted, null, 0 or less gives the default.
+          default: 24
         history:
           type: boolean
           title: History
-          default: false
+          default: true
+        permissions:
+          type: string
+          enum:
+            - read_write
+            - read_only
+            - write_only
+            - read_ask
+          title: Permissions
+          default: read_write
       additionalProperties: false
       type: object
       required:
@@ -18758,18 +18776,49 @@ components:
       required:
         - reason
       title: MessageEraseBody
+    GatewayAskIn:
+      properties:
+        content:
+          type: string
+          maxLength: 32000
+          minLength: 1
+          title: Content
+        summary:
+          type: string
+          maxLength: 200
+          title: Summary
+        options:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+            minLength: 1
+          maxItems: 6
+          title: Options
+        recommended:
+          anyOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+          title: Recommended
+          description: Zero-based index in options, which it requires.
+      additionalProperties: false
+      type: object
+      required:
+        - content
+      title: GatewayAskIn
     MessageIn:
       properties:
         content:
           type: string
-          maxLength: 40000
+          maxLength: 32000
           minLength: 1
           title: Content
-        answer_to:
+        reply_to:
           anyOf:
             - type: integer
             - type: 'null'
-          title: Answer To
+          title: Reply To
       additionalProperties: false
       type: object
       required:
