@@ -38,6 +38,7 @@ type Stores struct {
 	WarmHibernate       orchestrationports.WarmHibernateHandoffRepository
 	WarmHibernateCancel orchestrationports.WarmHibernateCancellationRepository
 	ConnectorConfig     orchestrationports.ConnectorConfigRepository
+	InventoryChoices    orchestrationports.InventoryChoiceBatchReader
 	ConnectorTelemetry  orchestrationports.ConnectorTelemetryRepository
 	ConnectorBatch      orchestrationports.ConnectorBatchRepository
 	Permissions         orchestrationports.PermissionRepository

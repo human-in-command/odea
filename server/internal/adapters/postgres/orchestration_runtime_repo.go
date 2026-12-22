@@ -36,6 +36,34 @@ func (r *OrchestrationRepo) ListInventoryChoicesByMachine(ctx context.Context, m
 	return out, rows.Err()
 }
 
+// ListInventoryChoicesByMachines is ListInventoryChoicesByMachine for several
+// machines in one query (#1435); each machine keeps the same kind, key order.
+func (r *OrchestrationRepo) ListInventoryChoicesByMachines(ctx context.Context, machineIDs []int64) (map[int64][]domain.InventoryChoice, error) {
+	out := make(map[int64][]domain.InventoryChoice, len(machineIDs))
+	if len(machineIDs) == 0 {
+		return out, nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT id, machine_id, kind, key, state, decided_at, decided_by
+		FROM inventory_choices
+		WHERE machine_id = ANY($1::bigint[])
+		ORDER BY machine_id ASC, kind ASC, key ASC
+	`, machineIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list inventory choices for %d machines: %w", len(machineIDs), err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c domain.InventoryChoice
+		if err := rows.Scan(&c.ID, &c.MachineID, &c.Kind, &c.Key, &c.State, &c.DecidedAt, &c.DecidedBy); err != nil {
+			return nil, fmt.Errorf("scan inventory choice: %w", err)
+		}
+		out[c.MachineID] = append(out[c.MachineID], c)
+	}
+	return out, rows.Err()
+}
+
 func (r *OrchestrationRepo) UpsertInventoryChoice(ctx context.Context, c domain.InventoryChoice) (domain.InventoryChoice, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.InventoryChoice

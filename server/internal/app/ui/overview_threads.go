@@ -12,12 +12,13 @@ func (s *Service) ListOverviewThreads(ctx context.Context, userID int64, windowS
 	return s.stores.OverviewThreads.ListOverviewThreads(ctx, userID, windowStart, allTime)
 }
 
-// ListOverviewThreadTotals returns total non-system message counts keyed by thread ID.
-func (s *Service) ListOverviewThreadTotals(ctx context.Context, threadIDs []int64) (map[int64]int, error) {
+// LoadOverviewThreadMeta returns the totals, participants, human members, next
+// wakeups and guest counts of threadIDs in one read.
+func (s *Service) LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64) (uiports.UIOverviewThreadMeta, error) {
 	if len(threadIDs) == 0 {
-		return map[int64]int{}, nil
+		return uiports.UIOverviewThreadMeta{}, nil
 	}
-	return s.stores.OverviewThreads.ListOverviewThreadTotals(ctx, threadIDs)
+	return s.stores.OverviewThreadMembers.LoadOverviewThreadMeta(ctx, threadIDs)
 }
 
 // ListOverviewThreadMessages returns non-system messages in threadIDs since windowStart.
@@ -26,38 +27,6 @@ func (s *Service) ListOverviewThreadMessages(ctx context.Context, threadIDs []in
 		return nil, nil
 	}
 	return s.stores.OverviewThreads.ListOverviewThreadMessages(ctx, threadIDs, windowStart)
-}
-
-// ListOverviewThreadParticipants returns open or hibernated session participants for threadIDs.
-func (s *Service) ListOverviewThreadParticipants(ctx context.Context, threadIDs []int64) ([]uiports.UIOverviewThreadParticipantRow, error) {
-	if len(threadIDs) == 0 {
-		return nil, nil
-	}
-	return s.stores.OverviewThreadMembers.ListOverviewThreadParticipants(ctx, threadIDs)
-}
-
-// ListOverviewThreadHumanMembers returns human participants for threadIDs.
-func (s *Service) ListOverviewThreadHumanMembers(ctx context.Context, threadIDs []int64) ([]uiports.UIOverviewHumanMemberRow, error) {
-	if len(threadIDs) == 0 {
-		return nil, nil
-	}
-	return s.stores.OverviewThreadMembers.ListOverviewThreadHumanMembers(ctx, threadIDs)
-}
-
-// ListOverviewThreadWakeups returns the next active wakeup keyed by thread ID.
-func (s *Service) ListOverviewThreadWakeups(ctx context.Context, threadIDs []int64) (map[int64]uiports.UIOverviewThreadWakeupRow, error) {
-	if len(threadIDs) == 0 {
-		return map[int64]uiports.UIOverviewThreadWakeupRow{}, nil
-	}
-	return s.stores.OverviewThreadMembers.ListOverviewThreadWakeups(ctx, threadIDs)
-}
-
-// ListOverviewThreadGuestCounts returns active guest gateway counts keyed by thread ID.
-func (s *Service) ListOverviewThreadGuestCounts(ctx context.Context, threadIDs []int64) (map[int64]int, error) {
-	if len(threadIDs) == 0 {
-		return map[int64]int{}, nil
-	}
-	return s.stores.OverviewThreadMembers.ListOverviewThreadGuestCounts(ctx, threadIDs)
 }
 
 // ListOverviewThreadLast3 returns up to three latest non-system messages per thread ID.

@@ -122,3 +122,11 @@ func (rd *ReadModel) LoadOverviewSessionSpaces(ctx context.Context, userID int64
 	}
 	return rd.UI.LoadOverviewSessionSpaces(ctx, userID, sessionIDs)
 }
+
+// LoadOverviewRequestedLevels parses the launch level requested for each session.
+func (rd *ReadModel) LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []int64) map[int64]string {
+	if rd.UI == nil || len(sessionIDs) == 0 {
+		return map[int64]string{}
+	}
+	return rd.UI.LoadOverviewRequestedLevels(ctx, sessionIDs)
+}

@@ -16,6 +16,15 @@ type ThreadSessionProjectRow struct {
 	MachineOwner int64
 }
 
+// OverviewSessionExtraRow holds a session's project fields, machine owner and the raw
+// parameters of its spawn action (nil when it has none).
+type OverviewSessionExtraRow struct {
+	SessionID    int64
+	Input        domain.SessionProjectInput
+	MachineOwner int64
+	Parameters   []byte
+}
+
 // UIThreadContextRepository reads thread-context inputs, user space existence,
 // and overview session project rows.
 type UIThreadContextRepository interface {
@@ -23,5 +32,7 @@ type UIThreadContextRepository interface {
 	ListThreadsAwaitingUser(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error)
 	ListThreadsWithUserWakeup(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error)
 	UserSpaceExists(ctx context.Context, userID int64, key string) (bool, error)
-	ListOverviewSessionProjectRows(ctx context.Context, sessionIDs []int64) ([]SessionProjectRow, error)
+	// ListOverviewSessionExtras reads, in one query, the project fields, machine owner and
+	// spawn action parameters of sessions. Sessions without an agent or a machine are left out.
+	ListOverviewSessionExtras(ctx context.Context, sessionIDs []int64) ([]OverviewSessionExtraRow, error)
 }

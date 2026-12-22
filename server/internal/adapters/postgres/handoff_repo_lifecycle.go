@@ -218,6 +218,43 @@ func (r *OrchestrationRepo) GetHandoffReturnTimestamp(ctx context.Context, hando
 	return ret, nil
 }
 
+// ListHandoffReturnTimestamps is GetHandoffReturnTimestamp for several handoffs
+// in one query (#1435): the same filters, one MIN per handoff, nothing for a
+// handoff whose successor has not returned.
+func (r *OrchestrationRepo) ListHandoffReturnTimestamps(ctx context.Context, handoffIDs []int64) (map[int64]time.Time, error) {
+	out := make(map[int64]time.Time, len(handoffIDs))
+	if len(handoffIDs) == 0 {
+		return out, nil
+	}
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT h.id, MIN(m.created_at)
+		FROM handoffs h
+		JOIN messages m ON m.author_session = h.successor_session_id
+		WHERE h.id = ANY($1::bigint[])
+		  AND h.state = 'done'
+		  AND h.done_at IS NOT NULL
+		  AND h.successor_session_id IS NOT NULL
+		  AND m.kind IN ('message', 'request')
+		  AND m.deleted_at IS NULL
+		  AND m.created_at >= h.done_at
+		GROUP BY h.id
+	`, handoffIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list return timestamps for %d handoffs: %w", len(handoffIDs), err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var at time.Time
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, fmt.Errorf("scan handoff return timestamp: %w", err)
+		}
+		out[id] = at
+	}
+	return out, rows.Err()
+}
+
 // GetSuccessorRecentReturn returns (returnedAt, doneAt) for the latest completed
 // handoff whose successor_session_id is sessionID. Used for the 30m AFTER_RETURN guard.
 func (r *OrchestrationRepo) GetSuccessorRecentReturn(ctx context.Context, sessionID int64) (*time.Time, *time.Time, error) {

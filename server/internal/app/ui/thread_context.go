@@ -94,6 +94,25 @@ func (s *Service) UserSpaceExists(ctx context.Context, userID int64, key string)
 	return s.stores.ThreadContext.UserSpaceExists(ctx, userID, key)
 }
 
+// LoadOverviewRequestedLevels parses the launch level requested for each session, from the
+// same read as LoadOverviewSessionSpaces. Best effort: a failed read leaves the map empty.
+func (s *Service) LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []int64) map[int64]string {
+	out := make(map[int64]string)
+	if s == nil || s.stores.ThreadContext == nil || len(sessionIDs) == 0 {
+		return out
+	}
+	rows, err := s.stores.ThreadContext.ListOverviewSessionExtras(ctx, sessionIDs)
+	if err != nil {
+		return out
+	}
+	for _, row := range rows {
+		if level := domain.ParseActionLaunchLevel(row.Parameters); level != "" {
+			out[row.SessionID] = level
+		}
+	}
+	return out
+}
+
 // LoadOverviewSessionSpaces resolves each session's own project space set.
 func (s *Service) LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet {
 	spacesBySession := make(map[int64]domain.SpaceSet, len(sessionIDs))
@@ -101,7 +120,7 @@ func (s *Service) LoadOverviewSessionSpaces(ctx context.Context, userID int64, s
 		return spacesBySession
 	}
 	idx := s.LoadProjectIndex(ctx, userID)
-	rows, err := s.stores.ThreadContext.ListOverviewSessionProjectRows(ctx, sessionIDs)
+	rows, err := s.stores.ThreadContext.ListOverviewSessionExtras(ctx, sessionIDs)
 	if err != nil {
 		return spacesBySession
 	}

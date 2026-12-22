@@ -20,7 +20,7 @@ import (
 //   - ListOpenSessionsForArbitration computes LastOwnMessageAt via a batched GROUP BY
 //     in 1 query without correlated per-session scans;
 //   - ListUIToolAccounts runs in at most 2 SQL queries and matches GetUIModelSelection.Accounts;
-//   - GetUIModelSelection runs in at most 6 SQL queries.
+//   - GetUIModelSelection runs in at most 2 SQL queries (#1435).
 func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -372,8 +372,8 @@ func TestToolAccountsAndModelSelectionQueriesAndParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetUIModelSelection: %v", err)
 	}
-	if got := fullCounter.Count(); got > 6 {
-		t.Fatalf("GetUIModelSelection issued %d queries, want at most 6", got)
+	if got := fullCounter.Count(); got > 2 {
+		t.Fatalf("GetUIModelSelection issued %d queries, want at most 2", got)
 	}
 	if !reflect.DeepEqual(lightAccounts, fullView.Accounts) {
 		t.Fatalf("ListUIToolAccounts differs from GetUIModelSelection.Accounts:\n light: %+v\n full:  %+v", lightAccounts, fullView.Accounts)
