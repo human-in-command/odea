@@ -7,6 +7,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // BuildAutoHandoffPayload returns the user's auto-handoff settings response.
@@ -21,6 +22,7 @@ func (h *Handler) BuildAutoHandoffPayload(ctx context.Context, userID int64) (*h
 	var warmHibernateFallbackRequests *int
 	var warmHibernateFallbackTokens *int64
 	var todayCount int64
+	var unread []apiv3.UnreadPart
 
 	if h.deps.UI != nil && userID > 0 {
 		st, err := h.deps.UI.GetAutoHandoffSettings(ctx, userID)
@@ -37,6 +39,7 @@ func (h *Handler) BuildAutoHandoffPayload(ctx context.Context, userID int64) (*h
 		warmHibernateFallbackRequests = st.WarmHibernateFallbackRequests
 		warmHibernateFallbackTokens = st.WarmHibernateFallbackTokens
 		todayCount = st.Today
+		unread = st.Unread
 	}
 
 	return &httpx.AutoHandoffSettingsResponse{
@@ -55,6 +58,7 @@ func (h *Handler) BuildAutoHandoffPayload(ctx context.Context, userID int64) (*h
 		Proposed:                      []int{150000, 200000, 250000, 300000, 400000, 500000, 600000},
 		Tools:                         []string{"claude-code", "gemini", "opencode", "pi", "dsh", "vibe", "grok", "zcode"},
 		Today:                         todayCount,
+		Unread:                        unread,
 	}, nil
 }
 

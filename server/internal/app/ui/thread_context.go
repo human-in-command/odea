@@ -2,8 +2,11 @@ package ui
 
 import (
 	"context"
+	"log/slog"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // ThreadContext holds the derived work/personal space set, resolved project
@@ -13,6 +16,8 @@ type ThreadContext struct {
 	Projects []string
 	AwaitsMe bool
 	MyWakeup bool
+	// Unread names the parts above that could not be read.
+	Unread []apiv3.UnreadPart
 }
 
 // resolveSessionProjectForUser resolves a session's project against idx. On
@@ -26,7 +31,8 @@ func resolveSessionProjectForUser(in domain.SessionProjectInput, machineOwner, u
 }
 
 // LoadThreadContexts derives each thread's project context, awaiting-human
-// flag, and active human wakeup flag. Best-effort on repository read errors.
+// flag, and active human wakeup flag. A failed read
+// keeps the rest and is named in Unread.
 func (s *Service) LoadThreadContexts(ctx context.Context, userID int64, threadIDs []int64) map[int64]ThreadContext {
 	if s == nil || s.stores.ThreadContext == nil || userID <= 0 || len(threadIDs) == 0 {
 		return make(map[int64]ThreadContext)
@@ -44,7 +50,9 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 	currentProjects := make(map[int64][]domain.ProjectIndexRepo)
 	historyProjects := make(map[int64][]domain.ProjectIndexRepo)
 	hasCurrent := make(map[int64]bool)
-	if rows, err := s.stores.ThreadContext.ListThreadSessionProjectRows(ctx, threadIDs); err == nil {
+	unread := shared.NewUnreadParts(nil)
+	rows, err := s.stores.ThreadContext.ListThreadSessionProjectRows(ctx, threadIDs)
+	if unread.Read(ctx, apiv3.UnreadPartThreadProjects, err) {
 		for _, row := range rows {
 			if row.IsCurrent && !row.IsHuman {
 				hasCurrent[row.ThreadID] = true
@@ -61,14 +69,16 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 	}
 
 	awaits := make(map[int64]bool)
-	if tids, err := s.stores.ThreadContext.ListThreadsAwaitingUser(ctx, threadIDs, userID); err == nil {
+	tids, err := s.stores.ThreadContext.ListThreadsAwaitingUser(ctx, threadIDs, userID)
+	if unread.Read(ctx, apiv3.UnreadPartAwaitingHuman, err) {
 		for _, tid := range tids {
 			awaits[tid] = true
 		}
 	}
 
 	wakeups := make(map[int64]bool)
-	if tids, err := s.stores.ThreadContext.ListThreadsWithUserWakeup(ctx, threadIDs, userID); err == nil {
+	tids, err = s.stores.ThreadContext.ListThreadsWithUserWakeup(ctx, threadIDs, userID)
+	if unread.Read(ctx, apiv3.UnreadPartHumanWakeup, err) {
 		for _, tid := range tids {
 			wakeups[tid] = true
 		}
@@ -81,6 +91,7 @@ func (s *Service) LoadThreadContextsWith(ctx context.Context, userID int64, thre
 			Projects: names,
 			AwaitsMe: awaits[tid],
 			MyWakeup: wakeups[tid],
+			Unread:   unread.List(),
 		}
 	}
 	return out
@@ -103,6 +114,7 @@ func (s *Service) LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []
 	}
 	rows, err := s.stores.ThreadContext.ListOverviewSessionExtras(ctx, sessionIDs)
 	if err != nil {
+		slog.WarnContext(ctx, "requested launch levels could not be read", "error", err)
 		return out
 	}
 	for _, row := range rows {
@@ -136,6 +148,7 @@ func (s *Service) LoadOverviewSessionProjects(ctx context.Context, userID int64,
 	idx := s.LoadProjectIndex(ctx, userID)
 	rows, err := s.stores.ThreadContext.ListOverviewSessionExtras(ctx, sessionIDs)
 	if err != nil {
+		slog.WarnContext(ctx, "session projects could not be read", "error", err)
 		return projectsBySession
 	}
 	for _, row := range rows {

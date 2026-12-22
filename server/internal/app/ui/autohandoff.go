@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
@@ -23,6 +24,7 @@ type UIAutoHandoffSettings struct {
 	WarmHibernateFallbackRequests *int
 	WarmHibernateFallbackTokens   *int64
 	Today                         int64
+	Unread                        []apiv3.UnreadPart
 }
 
 // GetAutoHandoffSettings returns resolved auto-handoff settings and today's auto-handoff count for userID.
@@ -56,9 +58,12 @@ func (s *Service) GetAutoHandoffSettings(ctx context.Context, userID int64) (UIA
 		out.WarmHibernateFallbackTokens = row.WarmHibernateFallbackTokens
 	}
 	dayStart := s.clock.Now().UTC().Truncate(24 * time.Hour)
-	if count, countErr := s.stores.AutoHandoff.CountTodayAutoHandoffs(ctx, userID, dayStart); countErr == nil {
+	unread := shared.NewUnreadParts(nil)
+	count, countErr := s.stores.AutoHandoff.CountTodayAutoHandoffs(ctx, userID, dayStart)
+	if unread.Read(ctx, apiv3.UnreadPartAutoHandoffCount, countErr) {
 		out.Today = count
 	}
+	out.Unread = unread.List()
 	return out, nil
 }
 
