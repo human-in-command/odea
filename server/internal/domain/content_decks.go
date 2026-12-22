@@ -93,14 +93,19 @@ func ReviewOfRound(readyAt, reviewedAt *time.Time) *time.Time {
 	return reviewedAt
 }
 
-// ReviewOfCurrentRound returns the review date of the deck's current round. A deck back
-// in "draft" at a round above 1 was reopened by a review of the previous round: that
-// review closed round-1, so it does not review the draft round (#1915).
-func ReviewOfCurrentRound(state string, round int, readyAt, reviewedAt *time.Time) *time.Time {
+// ReviewOfCurrentRound returns the review date of the deck's current round. The deck's
+// last review dates it when it follows the delivery (#136); otherwise the review message
+// of the round stands, if it follows the delivery too. A draft above round 1 has no
+// review of its own: the feedback that reopened it closed the previous round, and the
+// messages of that feedback may carry the draft's number (#1915).
+func ReviewOfCurrentRound(state string, round int, readyAt, roundReviewedAt, deckReviewedAt *time.Time) *time.Time {
 	if state == "draft" && round > 1 {
 		return nil
 	}
-	return ReviewOfRound(readyAt, reviewedAt)
+	if last := ReviewOfRound(readyAt, deckReviewedAt); last != nil {
+		return last
+	}
+	return ReviewOfRound(readyAt, roundReviewedAt)
 }
 
 // DeckRoundForHuman returns the round a human reads when asking for `requested` (0: the

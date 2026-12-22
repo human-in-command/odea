@@ -70,3 +70,37 @@ func TestBuildDeckFeedbackMessage(t *testing.T) {
 		t.Errorf("empty event changed\n got: %+v\nwant: %+v", data, want)
 	}
 }
+
+// #1915: a feedback sent while a draft round 3 is open closes round 2, so its message
+// dates round 2 and not the draft; a feedback on a ready round dates that round.
+func TestBuildDeckFeedbackMessageDatesClosedRound(t *testing.T) {
+	cases := map[string]struct {
+		deck domain.Deck
+		want int
+	}{
+		"draft round 3 closes round 2":    {domain.Deck{ID: 5, Title: "Plan", State: "draft", Round: 3}, 2},
+		"draft round 1 closes round 1":    {domain.Deck{ID: 5, Title: "Plan", State: "draft", Round: 1}, 1},
+		"ready round 3 closes round 3":    {domain.Deck{ID: 5, Title: "Plan", State: "ready", Round: 3}, 3},
+		"reviewed round 2 closes round 2": {domain.Deck{ID: 5, Title: "Plan", State: "reviewed", Round: 2}, 2},
+	}
+	for name, c := range cases {
+		_, data := buildDeckFeedbackMessage(20, c.deck, "Louis", nil)
+		if data.Round != c.want {
+			t.Errorf("%s: feedback Round = %d, want %d", name, data.Round, c.want)
+		}
+	}
+}
+
+// #1915: a review exit closes the same round as a feedback, its message dates that round.
+func TestBuildDeckReviewExitMessageDatesClosedRound(t *testing.T) {
+	deck := domain.Deck{ID: 5, Title: "Plan", Nature: string(domain.DeckNatureDecide), State: "draft", Round: 3}
+	_, data, emit := BuildDeckReviewExitMessage(20, deck, "Louis", nil)
+	if !emit || data.Round != 2 {
+		t.Errorf("draft round 3 exit: emit=%v Round=%d, want emit and Round 2", emit, data.Round)
+	}
+	deck.State, deck.Round = "ready", 3
+	_, data, _ = BuildDeckReviewExitMessage(20, deck, "Louis", nil)
+	if data.Round != 3 {
+		t.Errorf("ready round 3 exit: Round=%d, want 3", data.Round)
+	}
+}
