@@ -555,6 +555,22 @@ function renderDetailHeader(repo) {
         text: tp('repos.tab_keys'),
         onclick: () => { mode = 'keys'; render(); },
       }),
+      h('button', {
+        class: 'btn',
+        type: 'button',
+        text: tp(repo.status === 'archived' ? 'repos.btn_unarchive' : 'repos.btn_archive'),
+        onclick: async () => {
+          const nextStatus = repo.status === 'archived' ? 'active' : 'archived';
+          try {
+            detail = await api('PUT', `/api/v3/ui/projects/${repo.id}/status`, { status: nextStatus });
+            setFeedback(tp(nextStatus === 'archived' ? 'repos.archived_ok' : 'repos.unarchived_ok'), 'ok');
+            await loadRepositories();
+          } catch (e) {
+            setFeedback((e.body && e.body.why) || e.message, 'bad');
+            render();
+          }
+        },
+      }),
     ),
   );
 }

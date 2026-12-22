@@ -11096,6 +11096,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/projects/{repo_id}/status:
+    put:
+      operationId: put_ui_projects_repo_id_status
+      summary: 'Set project status (UI)'
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      parameters:
+        - name: repo_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3ProjectView'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/projects/{repo_id}/unmerge:
     post:
       operationId: post_ui_projects_repo_id_unmerge

@@ -41,6 +41,7 @@ type Projects interface {
 	UpdateRepositorySpaces(ctx context.Context, ownerUserID, repoID int64, spaceKeys []string, allSpaces bool, now time.Time) error
 	UpdateRepositoryClientZDR(ctx context.Context, ownerUserID, repoID int64, clientZDR bool, now time.Time) error
 	UpdateRepositoryNoSupervised(ctx context.Context, ownerUserID, repoID int64, noSupervised bool, now time.Time) error
+	UpdateRepositoryStatus(ctx context.Context, ownerUserID, repoID int64, status domain.ProjectStatus, now time.Time) error
 	GetSessionCWD(ctx context.Context, sessionID int64) (string, error)
 	// GetSessionRepoContext returns the working directory, git root and linked repository of a session.
 	GetSessionRepoContext(ctx context.Context, sessionID int64) (SessionRepoContext, error)

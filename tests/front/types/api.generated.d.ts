@@ -9907,6 +9907,7 @@ export interface Routes {
   'PUT /api/v3/ui/projects/{repo_id}/presences/{machine}': Apiv3ProjectView;
   'PUT /api/v3/ui/projects/{repo_id}/sheet': Apiv3ProjectView;
   'PUT /api/v3/ui/projects/{repo_id}/spaces': Apiv3ProjectView;
+  'PUT /api/v3/ui/projects/{repo_id}/status': Apiv3ProjectView;
   'PUT /api/v3/ui/settings/auto-handoff': AutoHandoffSettingsResponse | null;
   'PUT /api/v3/ui/threads/{thread_id}/access': UiThreadAccessJSON;
   'PUT /api/v3/ui/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;

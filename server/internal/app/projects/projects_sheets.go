@@ -433,7 +433,7 @@ func (s *Service) restoreVersion(ctx context.Context, actor domain.Actor, repoID
 			WhatToAsk:        oldVer.WhatToAsk,
 			Responsibilities: oldVer.Responsibilities,
 			OutOfScope:       oldVer.OutOfScope,
-			Status:           oldVer.Status,
+			Status:           repo.Status,
 			References:       oldVer.References,
 			ProjectKey:       oldVer.ProjectKey,
 			AuthorKind:       "human",
@@ -446,7 +446,7 @@ func (s *Service) restoreVersion(ctx context.Context, actor domain.Actor, repoID
 		}); err != nil {
 			return err
 		}
-		if err := s.stores.ProjectMarks.UpdateRepositorySheetMeta(txCtx, repo.ID, nextVer, oldVer.Status, true, now); err != nil {
+		if err := s.stores.ProjectMarks.UpdateRepositorySheetMeta(txCtx, repo.ID, nextVer, repo.Status, true, now); err != nil {
 			return err
 		}
 		if !preflightOK {

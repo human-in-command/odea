@@ -64,6 +64,7 @@ func (h *handler) registerProjectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v3/ui/projects/{repo_id}/presences/{machine}", h.handleWritePresence)
 	mux.HandleFunc("PUT /api/v3/ui/projects/{repo_id}/keys", h.handleUpdateKeys)
 	mux.HandleFunc("PUT /api/v3/ui/projects/{repo_id}/spaces", h.handleSetProjectSpaces)
+	mux.HandleFunc("PUT /api/v3/ui/projects/{repo_id}/status", h.handleSetProjectStatus)
 	mux.HandleFunc("PUT /api/v3/ui/projects/{repo_id}/client-zdr", h.handleSetClientZDR)
 	mux.HandleFunc("PUT /api/v3/ui/projects/{repo_id}/no-supervised", h.handleSetNoSupervised)
 	mux.HandleFunc("POST /api/v3/ui/projects/{repo_id}/mandate", h.handleSetMandate)
@@ -389,6 +390,31 @@ func (h *handler) handleSetProjectSpaces(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	view, err := h.svc.SetRepositorySpaces(r.Context(), actor, repoID, body.Spaces, body.AllSpaces)
+	if err != nil {
+		httpx.WriteError(w, r, h.logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, h.enrichProjectItemJSON(r.Context(), view, true))
+}
+
+func (h *handler) handleSetProjectStatus(w http.ResponseWriter, r *http.Request) {
+	if !h.requireProjectsService(w, r) {
+		return
+	}
+	actor, _ := httpx.ActorFromContext(r.Context())
+	repoID, err := httpx.ParsePositiveID(r.PathValue("repo_id"), "repo_id")
+	if err != nil {
+		httpx.WriteError(w, r, h.logger, err)
+		return
+	}
+	var body struct {
+		Status string `json:"status"`
+	}
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, h.logger, err)
+		return
+	}
+	view, err := h.svc.SetRepositoryStatus(r.Context(), actor, repoID, body.Status)
 	if err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
