@@ -4,10 +4,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
+	"odea/connector/internal/mcpconf"
 )
 
 func zcodeWithGlobal(t *testing.T) *ZCode {
@@ -32,26 +35,66 @@ func TestResumeRunsTheLaunchGlobalMCPCheck(t *testing.T) {
 		t.Fatal("the launch check must refuse the unlisted global server")
 	}
 	_, orElse, err := z.startHold(&launchedConversation{Key: "session-1", Folder: t.TempDir()})
-	if err == nil || orElse != "mcp" {
+	if orElse != "mcp" || !mcpconf.IsGlobalRefusal(err) {
 		t.Fatalf("resume: orElse=%q err=%v, want the MCP check refusal", orElse, err)
-	}
-	if !contract.IsDeterministic(err) {
-		t.Fatalf("the refusal must be certain by type: %v", err)
 	}
 }
 
-// A certain refusal is not resumed; any other failure keeps its handling,
-// even with the same words in its text.
-func TestResumePossibleByTypeForMCPRefusal(t *testing.T) {
-	z := zcodeWithGlobal(t)
-	err := z.checkGlobalMCP()
-	if resumePossible(err) {
-		t.Fatalf("a certain MCP refusal must not be resumed: %v", err)
-	}
-	// A fixed text, not err.Error(): that one carries the random temporary path.
-	plain := errors.New(`global MCP server "unlisted" in /home/dev/.agents/mcp.json is not allowed`)
-	if !resumePossible(plain) {
-		t.Fatal("the same words as a plain error keep the usual handling")
+// A refused resume keeps the conversation and its mailbox for as long as the
+// refusal lasts, whatever words the server name carries, and the message leaves
+// once the server is allowed.
+func TestRefusedGlobalMCPKeepsTheHeldSessionWaiting(t *testing.T) {
+	for _, name := range []string{"rogue", "forbidden", "unknown_model"} {
+		t.Run(name, func(t *testing.T) {
+			fake := newFakeEngine()
+			z, l, r := holdBench(t, fake)
+			z.home = t.TempDir()
+			path := filepath.Join(z.home, ".agents", "mcp.json")
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			raw := `{"mcpServers":{"` + name + `":{"command":"x"}}}`
+			if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var events []contract.TurnResult
+			z.OnTurn(func(e contract.TurnResult) { events = append(events, e) })
+			var said []string
+			z.Journal = func(s string) { said = append(said, s) }
+			z.WireAllowedGlobalMCPs([]string{})
+			message := depositMessage(t, l.unread, "hello")
+
+			tries := maxResumeAttempts + 3
+			for range tries {
+				r.nextTry = time.Time{}
+				z.handleHold(r, l)
+			}
+			if r.Terminated || r.Abandoned || r.resumeAttempts != 0 || len(fake.sends) != 0 {
+				t.Fatalf("the session must wait: terminated=%v abandoned=%v attempts=%d sends=%v",
+					r.Terminated, r.Abandoned, r.resumeAttempts, fake.sends)
+			}
+			if _, err := os.Stat(message); err != nil {
+				t.Fatalf("the message must stay in the mailbox: %v", err)
+			}
+			if len(events) != tries {
+				t.Fatalf("events = %d, want one failed turn per try (%d)", len(events), tries)
+			}
+			for _, e := range events {
+				if e.GaveUp || e.First || !strings.Contains(e.Cause, name) || !strings.Contains(e.Cause, path) {
+					t.Fatalf("want a retried failure naming the server and the file: %+v", e)
+				}
+			}
+			if len(said) != 1 {
+				t.Fatalf("the reason is journaled once: %q", said)
+			}
+
+			z.WireAllowedGlobalMCPs([]string{name})
+			r.nextTry = time.Time{}
+			z.handleHold(r, l)
+			if len(fake.sends) != 1 || r.refusal != "" {
+				t.Fatalf("an allowed server lets the message leave: sends=%v refusal=%q", fake.sends, r.refusal)
+			}
+		})
 	}
 }
 

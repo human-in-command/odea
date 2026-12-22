@@ -137,6 +137,10 @@ type launchedConversation struct {
 	// busySince: the start of the wait for a turn in progress ("prompt already
 	// running"), zero when not waiting; in memory.
 	busySince time.Time
+	// refusal: why the global MCP audit holds the resume, "" when it does not;
+	// refusals counts the tries in a row. In memory.
+	refusal  string
+	refusals int
 	// FirstInFlight: the first held turn is flying (awaited in the background).
 	// Persisted — a connector resumed in the middle of the first turn knows it and
 	// re-adopts the turn of the detached engine.
