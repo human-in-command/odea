@@ -33,6 +33,46 @@ func ComputeSessionCostUSD(in SessionCostInput) *float64 {
 	return ActiveModelCatalog().ComputeSessionCostUSD(in)
 }
 
+func computeMeasureTotalsCostUSD(
+	tool, provider string,
+	model *string,
+	billingTier *apiv3.BillingTier,
+	m apiv3.UsageMeasureTotals,
+) *float64 {
+	var tier apiv3.BillingTier
+	if billingTier != nil {
+		tier = *billingTier
+	}
+	var inTok, outTok, crTok, cwTok int64
+	if m.Input != nil {
+		inTok = *m.Input
+	}
+	if m.Output != nil {
+		outTok = *m.Output
+	}
+	if m.CacheRead != nil {
+		crTok = *m.CacheRead
+	}
+	if m.CacheWrite != nil {
+		cwTok = *m.CacheWrite
+	}
+	var modelStr string
+	if model != nil {
+		modelStr = *model
+	}
+	return ComputeSessionCostUSD(SessionCostInput{
+		Tool:        tool,
+		Provider:    provider,
+		Model:       modelStr,
+		BillingTier: tier,
+		HasUsage:    m.Calls != nil && *m.Calls > 0,
+		Input:       inTok,
+		Output:      outTok,
+		CacheRead:   crTok,
+		CacheWrite:  cwTok,
+	})
+}
+
 // ComputeSessionCostUSD calculates the theoretical API-equivalent cost in USD
 // using this catalog snapshot.
 func (c *ModelCatalog) ComputeSessionCostUSD(in SessionCostInput) *float64 {

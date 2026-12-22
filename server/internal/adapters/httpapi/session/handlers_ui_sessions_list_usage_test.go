@@ -1,6 +1,7 @@
 package session
 
 import (
+	"math"
 	sessionapp "odea/server/internal/app/session"
 	"testing"
 	"time"
@@ -63,5 +64,60 @@ func TestBuildUISessionItemUsageAbsentWhenUnmeasured(t *testing.T) {
 	})
 	if item.Usage != nil {
 		t.Fatalf("expected no usage object without measured counters, got %#v", item.Usage)
+	}
+}
+
+func TestBuildUISessionUsageEstimatedCostUSD(t *testing.T) {
+	t.Parallel()
+
+	row := uiSessionListRowWithUsage(20)
+	glm := "glm-5.3"
+	row.Model = &glm
+	row.AgentType = "opencode"
+	if got := buildUISessionUsage(row).EstimatedCostUSD; got == nil || math.Abs(*got-7.414) > 1e-9 {
+		t.Fatalf("paid glm-5.3 cost = %v, want 7.414", got)
+	}
+
+	// Empty AgentType falls back to Adapter for Tool catalog resolution.
+	opus := "claude-opus-5-5"
+	cw := int64(1_000_000)
+	adapterRow := sessionports.UISessionListRow{
+		ID: 21, Adapter: "claude-code", AccountProvider: "anthropic",
+		BillingTier: domain.BillingTierPaid, Model: &opus,
+		TokensCacheWrite: &cw,
+	}
+	if got := buildUISessionUsage(adapterRow).EstimatedCostUSD; got == nil || math.Abs(*got-8.0) > 1e-9 {
+		t.Fatalf("adapter fallback claude-opus-5-5 1h cw cost = %v, want 8.0", got)
+	}
+
+	freeRow := row
+	unknown := "unpriced-model-x"
+	freeRow.Model = &unknown
+	freeRow.BillingTier = domain.BillingTierFree
+	if got := buildUISessionUsage(freeRow).EstimatedCostUSD; got == nil || *got != 0.0 {
+		t.Fatalf("free tier cost = %v, want 0.0", got)
+	}
+
+	localRow := row
+	localRow.BillingTier = domain.BillingTierLocal
+	if got := buildUISessionUsage(localRow).EstimatedCostUSD; got != nil {
+		t.Fatalf("local tier cost = %v, want nil", *got)
+	}
+
+	unpricedRow := row
+	unpricedRow.Model = &unknown
+	if got := buildUISessionUsage(unpricedRow).EstimatedCostUSD; got != nil {
+		t.Fatalf("unpriced paid cost = %v, want nil", *got)
+	}
+
+	req := 5
+	reqOnlyRow := sessionports.UISessionListRow{
+		ID: 22, AgentType: "claude-code", AccountProvider: "anthropic",
+		BillingTier: domain.BillingTierFree, Model: &opus,
+		TokensRequests: &req,
+	}
+	reqOnlyUsage := buildUISessionUsage(reqOnlyRow)
+	if reqOnlyUsage == nil || reqOnlyUsage.EstimatedCostUSD != nil {
+		t.Fatalf("requests-only usage must keep estimated_cost_usd nil, got %+v", reqOnlyUsage)
 	}
 }

@@ -2,10 +2,14 @@ package session
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
+	"time"
 
+	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
+	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
 )
 
@@ -62,7 +66,7 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		t.Fatalf("measured_since = %s, want null", got)
 	}
 
-	// Filled response: nullable semantics and the exact 41 session keys.
+	// Filled response: nullable semantics and the exact 42 session keys.
 	tier := domain.BillingTierPaid
 	share := 12.5
 	acc := int64(3)
@@ -94,6 +98,7 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		`"thread_id":11`, `"thread_subject":null`, `"ended_at":null`,
 		`"context_used":null`, `"context_max":null`, `"context_nature":null`,
 		`"bars":[[1,2,3,4,5]]`, `"color":4`, `"reasoning":"high"`, `"cache_efficiency":null`,
+		`"estimated_cost_usd":null`,
 	} {
 		if !strings.Contains(filledBody, want) {
 			t.Fatalf("missing %s in %s", want, filledBody)
@@ -115,7 +120,7 @@ func TestUIUsageResponseJSONContract(t *testing.T) {
 		"messages", "messages_total", "launcher", "thread_id", "thread_subject", "tokens",
 		"input", "output", "cache_read", "cache_write", "cache_write_measure", "context_used", "context_max",
 		"context_nature", "requests", "requests_measure", "open", "started_at", "ended_at", "bars",
-		"cache_efficiency",
+		"cache_efficiency", "estimated_cost_usd",
 	}
 	sess := sessList[0]
 	if len(sess) != len(wantKeys) {
@@ -250,5 +255,66 @@ func TestUIUsageResponseExtendedContract(t *testing.T) {
 		if strings.Contains(body, omitted) {
 			t.Fatalf("expected unset optional field %s to be omitted in %s", omitted, body)
 		}
+	}
+}
+
+func TestUIUsageSessionItemEstimatedCostAndQuotaShareTool(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	opus := "claude-opus-5-5"
+	unknown := "unpriced-model-x"
+	accID := int64(10)
+
+	paidRow := sessionports.UsageSessionRow{
+		ID: 1, AgentType: "", Adapter: "claude-code", AccountProvider: "anthropic",
+		BillingTier: domain.BillingTierPaid, Model: &opus,
+		InTok: 1_000_000, OutTok: 500_000, CRTok: 2_000_000, CWTok: 1_000_000, CacheWriteReported: true,
+	}
+	paidItem := buildUsageSessionItem(paidRow, sessionapp.UIUsageSnapshot{}, nil, nil, opus, "", nil, nil, "claude", nil, nil, nil, nil, 4_500_000, 1_000_000, 0, false)
+	if paidItem.EstimatedCostUSD == nil || math.Abs(*paidItem.EstimatedCostUSD-22.4) > 1e-9 {
+		t.Fatalf("paid item estimated_cost_usd = %v, want 22.4", paidItem.EstimatedCostUSD)
+	}
+
+	freeRow := paidRow
+	freeRow.ID = 2
+	freeRow.BillingTier = domain.BillingTierFree
+	freeRow.Model = &unknown
+	freeItem := buildUsageSessionItem(freeRow, sessionapp.UIUsageSnapshot{}, nil, nil, unknown, "", nil, nil, "claude", nil, nil, nil, nil, 4_500_000, 1_000_000, 0, false)
+	if freeItem.EstimatedCostUSD == nil || *freeItem.EstimatedCostUSD != 0.0 {
+		t.Fatalf("free item estimated_cost_usd = %v, want 0.0", freeItem.EstimatedCostUSD)
+	}
+
+	localRow := paidRow
+	localRow.ID = 3
+	localRow.BillingTier = domain.BillingTierLocal
+	localItem := buildUsageSessionItem(localRow, sessionapp.UIUsageSnapshot{}, nil, nil, opus, "", nil, nil, "claude", nil, nil, nil, nil, 4_500_000, 1_000_000, 0, false)
+	if localItem.EstimatedCostUSD != nil {
+		t.Fatalf("local item estimated_cost_usd = %v, want nil", *localItem.EstimatedCostUSD)
+	}
+
+	// Quota share calculation must pass Tool (AgentType -> Adapter fallback) so tool
+	// default_cache_write_ttl ("claude-code"=1h 2.0x vs "gemini"=none 1.0x) differentiates weights.
+	snap := sessionapp.UIUsageSnapshot{
+		QuotaHistory: []domain.QuotaHistorySample{
+			{ToolAccountID: accID, Provider: "anthropic", Scope: "opus", Window: "week", Utilization: 10, MeasuredAt: now.Add(-time.Hour)},
+			{ToolAccountID: accID, Provider: "anthropic", Scope: "opus", Window: "week", Utilization: 40, MeasuredAt: now},
+		},
+	}
+	rawRows := []sessionports.UsageSessionRow{
+		{
+			ID: 11, ToolAccountID: &accID, AccountProvider: "anthropic",
+			AgentType: "", Adapter: "claude-code", Model: &unknown,
+			CWTok: 1_000_000, CacheWriteReported: true,
+		},
+		{
+			ID: 12, ToolAccountID: &accID, AccountProvider: "anthropic",
+			AgentType: "gemini", Model: &unknown,
+			CWTok: 1_000_000, CacheWriteReported: true,
+		},
+	}
+	shares, _ := computeUsageQuotaShares(rawRows, snap, nil, nil)
+	if math.Abs(shares[11]-20.0) > 0.02 || math.Abs(shares[12]-10.0) > 0.02 {
+		t.Fatalf("unexpected quota shares with tool TTL fallback: %+v (want 11=20.0, 12=10.0)", shares)
 	}
 }

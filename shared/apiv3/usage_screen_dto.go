@@ -288,32 +288,33 @@ type UsageSessionMinuteItem struct {
 // UsageSessionItem is one session row returned by GET /api/v3/usage and shared
 // with the Usage screen. Lineage and LineageCount are omitted until populated.
 type UsageSessionItem struct {
-	ID            int64              `json:"id"`
-	Code          *string            `json:"code"`
-	Role          *string            `json:"role"`
-	Agent         string             `json:"agent"`
-	Tool          string             `json:"tool"`
-	Machine       string             `json:"machine"`
-	Repository    string             `json:"repository"`
-	Model         *string            `json:"model"`
-	Reasoning     *string            `json:"reasoning"`
-	Level         *CognitiveLevel    `json:"level"`
-	ToolAccountID *int64             `json:"tool_account_id"`
-	Provider      string             `json:"provider"`
-	AccountLabel  *string            `json:"account_label"`
-	BillingTier   *BillingTier       `json:"billing_tier"`
-	Launcher      *string            `json:"launcher"`
-	ThreadID      *int64             `json:"thread_id"`
-	ThreadSubject *string            `json:"thread_subject"`
-	ContextUsed   *int               `json:"context_used"`
-	ContextMax    *int               `json:"context_max"`
-	ContextNature *string            `json:"context_nature"`
-	Open          bool               `json:"open"`
-	StartedAt     string             `json:"started_at"`
-	EndedAt       *string            `json:"ended_at"`
-	Measures      UsageMeasureTotals `json:"measures"`
-	Lineage       []UsageLineageStep `json:"lineage,omitempty"`
-	LineageCount  *int               `json:"lineage_count,omitempty"`
+	ID               int64              `json:"id"`
+	Code             *string            `json:"code"`
+	Role             *string            `json:"role"`
+	Agent            string             `json:"agent"`
+	Tool             string             `json:"tool"`
+	Machine          string             `json:"machine"`
+	Repository       string             `json:"repository"`
+	Model            *string            `json:"model"`
+	Reasoning        *string            `json:"reasoning"`
+	Level            *CognitiveLevel    `json:"level"`
+	ToolAccountID    *int64             `json:"tool_account_id"`
+	Provider         string             `json:"provider"`
+	AccountLabel     *string            `json:"account_label"`
+	BillingTier      *BillingTier       `json:"billing_tier"`
+	Launcher         *string            `json:"launcher"`
+	ThreadID         *int64             `json:"thread_id"`
+	ThreadSubject    *string            `json:"thread_subject"`
+	ContextUsed      *int               `json:"context_used"`
+	ContextMax       *int               `json:"context_max"`
+	ContextNature    *string            `json:"context_nature"`
+	Open             bool               `json:"open"`
+	StartedAt        string             `json:"started_at"`
+	EndedAt          *string            `json:"ended_at"`
+	Measures         UsageMeasureTotals `json:"measures"`
+	EstimatedCostUSD *float64           `json:"estimated_cost_usd"`
+	Lineage          []UsageLineageStep `json:"lineage,omitempty"`
+	LineageCount     *int               `json:"lineage_count,omitempty"`
 }
 
 // UsageResponse is the unified payload of GET /api/v3/usage, shared by the

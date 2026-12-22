@@ -173,7 +173,6 @@
     "../../web/js/people/people-members.js",
     "../../web/js/people/people-ui.js",
     "../../web/js/people/people.js",
-    "../../web/js/plans/api-prices.js",
     "../../web/js/plans/levels-panel.js",
     "../../web/js/plans/plan-metering.js",
     "../../web/js/plans/plans-popover.js",

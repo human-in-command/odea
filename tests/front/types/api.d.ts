@@ -120,6 +120,7 @@ export interface UISessionUsage {
   cache_write: number | null;
   tokens: number | null;
   requests: number | null;
+  estimated_cost_usd?: number | null;
 }
 
 /** Live context gauge of a session, when a measure reached it. */

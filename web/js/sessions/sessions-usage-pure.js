@@ -1,12 +1,12 @@
 /*
  * Odea v2 — sessions-usage-pure.js: the cumulative usage of a session — total tokens,
- * estimated theoretical API cost, provider/account key and period buckets — read on the
- * `usage` and `billing_tier` fields of GET /api/v3/ui/sessions.
+ * server-computed theoretical API cost (`usage.estimated_cost_usd`), provider/account key
+ * and period buckets — read on the `usage` and `billing_tier` fields of
+ * GET /api/v3/ui/sessions.
  *
- * The price table is static (api-prices.js): the cost is a "API price equivalent", never a
- * bill. No model-name parsing here: whether an account is free or local comes from the
- * structured `billing_tier` the server reports, never from the model name. Deliberately
- * independent of usage-pure.js (the Consumption screen).
+ * The server computes `estimated_cost_usd` from its single model catalog: the cost is an
+ * "API price equivalent", never a bill. Deliberately independent of usage-pure.js (the
+ * Consumption screen).
  *
  * Pure logic, neither DOM nor network: unit tests in
  * tests/front/sessions/sessions-cost-filters.test.mjs.
@@ -20,7 +20,6 @@
  */
 
 import { tp } from '../i18n/i18n-pure.js';
-import { API_PRICES } from '../plans/api-prices.js';
 
 /** The provider/account a session runs on: its account label first, else its provider. */
 /** @param {UISessionRow|null|undefined} s @returns {string} */
@@ -36,42 +35,17 @@ export function sessionUsageTokens(s) {
 }
 
 /**
- * The rate of a model (`[input, output, cache write, cache read]` in $ per million), or
- * null. No suffix parsing here: whether an account is free or local comes from the
- * structured `billing_tier` the server reports, never from the model name. An effort suffix
- * does not change the underlying model; a prefixed identifier (`account:…/glm-5.4`) falls
- * back to its last path segment.
+ * The theoretical API cost of a session, in USD, computed on the server from the active
+ * model catalog and read from `usage.estimated_cost_usd` (`0` for free accounts, `null`
+ * when unmeasured, local, or unpriced).
  */
-function sessionRateOf(model, prices) {
-  const raw = String(model || '').trim().toLowerCase();
-  if (!raw) return null;
-  const has = (k) => Object.prototype.hasOwnProperty.call(prices, k);
-  const lookup = (s) => {
-    const id = s.replace(/-(low|medium|high|xhigh|max)$/i, '');
-    return has(id) ? prices[id] : null;
-  };
-  const direct = lookup(raw);
-  if (direct || !raw.includes('/')) return direct;
-  return lookup(raw.split('/').pop());
-}
-
-/**
- * The theoretical API cost of a session, in USD, from its model and its `usage` counters.
- * `billing_tier` decides, not the model name: a free account costs 0, a local one has no
- * API behind it (null); otherwise the rate table applies — null when the model has no rate
- * or nothing is measured (an unpriced model is never forced to 0).
- */
-/** @param {UISessionRow|null|undefined} s @param {Record<string, number[]>} [prices] @returns {number|null} */
-export function sessionEstimatedCost(s, prices = API_PRICES) {
+/** @param {UISessionRow|null|undefined} s @returns {number|null} */
+export function sessionEstimatedCost(s) {
   const u = s && s.usage;
   if (!u) return null;
-  const tier = s && s.billing_tier;
-  if (tier === 'local') return null;
-  if (tier === 'free') return 0;
-  const t = sessionRateOf(s.model, prices);
-  if (!t) return null;
-  return (((u.input || 0) * t[0]) + ((u.output || 0) * t[1])
-    + ((u.cache_write || 0) * t[2]) + ((u.cache_read || 0) * t[3])) / 1e6;
+  return typeof u.estimated_cost_usd === 'number' && Number.isFinite(u.estimated_cost_usd)
+    ? u.estimated_cost_usd
+    : null;
 }
 
 /** A token count as a short volume: "940 k", "12.4 M". */

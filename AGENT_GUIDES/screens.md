@@ -35,7 +35,7 @@ All of the above is guarded by `tests/front/architecture.test.mjs` (zero depende
   `MutationObserver`, `ResizeObserver`, `IntersectionObserver`) in any `*-pure.js`. A data
   property spelled alike (e.g. `overview.window.threads`) is not the browser global.
 - **Imports from `*-pure.js`**: only `*-pure.js` modules, plus the frozen allow-list
-  `['core/outils.js', 'plans/plan-metering.js', 'plans/api-prices.js']` — the single source of truth (SSOT)
+  `['core/outils.js', 'plans/plan-metering.js']` — the single source of truth (SSOT)
   for shared helpers.
 
 ## JSDoc Typecheck
@@ -54,8 +54,7 @@ All of the above is guarded by `tests/front/architecture.test.mjs` (zero depende
 
 ## SSOT Shared Helpers
 
-- `web/js/core/outils.js` (shared utilities), `web/js/plans/plan-metering.js` (plan metering),
-  `web/js/plans/api-prices.js` (model prices): the only non-`*-pure.js` modules a `*-pure.js` may import.
+- `web/js/core/outils.js` (shared utilities), `web/js/plans/plan-metering.js` (plan metering): the only non-`*-pure.js` modules a `*-pure.js` may import.
 - `web/js/plans/account-quota-pure.js`: single source of truth for account/quota rules (see #561).
 - All i18n tokens in `web/js/i18n-pure.js`; UI/date formatting in `web/js/formats-pure.js`.
   Never copy a helper into a screen module — import the SSOT module.

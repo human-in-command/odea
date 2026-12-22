@@ -2,6 +2,7 @@ package session
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -53,4 +54,11 @@ func NullableSessionEndReason(r apiv3.SessionEndReason) *apiv3.SessionEndReason 
 		return nil
 	}
 	return &r
+}
+
+func resolvedUsageTool(agentType, adapter string) string {
+	if t := strings.TrimSpace(agentType); t != "" {
+		return t
+	}
+	return strings.TrimSpace(adapter)
 }

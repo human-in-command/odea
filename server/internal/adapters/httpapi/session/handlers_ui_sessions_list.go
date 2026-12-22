@@ -333,6 +333,7 @@ type uiSessionUsage struct {
 	Tokens            int64              `json:"tokens"`
 	Requests          *int               `json:"requests"`
 	RequestsMeasure   apiv3.MeasureState `json:"requests_measure"`
+	EstimatedCostUSD  *float64           `json:"estimated_cost_usd"`
 }
 
 // buildUISessionUsage exposes the cumulative token counters of a session when at least
@@ -348,6 +349,18 @@ func buildUISessionUsage(sr sessionports.UISessionListRow) *uiSessionUsage {
 			tokens += *v
 		}
 	}
+	hasTokenUsage := sr.TokensInput != nil || sr.TokensOutput != nil || sr.TokensCacheRead != nil || sr.TokensCacheWrite != nil
+	costUSD := domain.ComputeSessionCostUSD(domain.SessionCostInput{
+		Tool:        resolvedUsageTool(sr.AgentType, sr.Adapter),
+		Provider:    domain.ResolveUsageSessionProvider(sr.AccountProvider, sr.AgentType, sr.Adapter),
+		Model:       httpx.DerefStrPtr(sr.Model),
+		BillingTier: apiv3.BillingTier(sr.BillingTier),
+		HasUsage:    hasTokenUsage,
+		Input:       httpx.DerefInt64Ptr(sr.TokensInput),
+		Output:      httpx.DerefInt64Ptr(sr.TokensOutput),
+		CacheRead:   httpx.DerefInt64Ptr(sr.TokensCacheRead),
+		CacheWrite:  httpx.DerefInt64Ptr(sr.TokensCacheWrite),
+	})
 	return &uiSessionUsage{
 		Input:             sr.TokensInput,
 		Output:            sr.TokensOutput,
@@ -357,6 +370,7 @@ func buildUISessionUsage(sr sessionports.UISessionListRow) *uiSessionUsage {
 		Tokens:            tokens,
 		Requests:          sr.TokensRequests,
 		RequestsMeasure:   apiv3.MeasureStateOf(sr.TokensRequests != nil),
+		EstimatedCostUSD:  costUSD,
 	}
 }
 

@@ -293,7 +293,6 @@
   "sessions/sessions-pure.js": 100,
   "sessions/sessions-shared.js": 44,
   "sessions/sessions-tables.js": 10,
-  "sessions/sessions-usage-pure.js": 4,
   "sessions/sessions.js": 84,
   "sessions/warm-hibernate-pure.js": 26,
   "shell/app-auth.js": 22,

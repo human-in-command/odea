@@ -420,8 +420,6 @@ test('guardrail 4b: *-pure.js files only import *-pure.js or the frozen allow-li
     'core/outils.js',
     'plan-metering.js',
     'plans/plan-metering.js',
-    'api-prices.js',
-    'plans/api-prices.js',
   ]);
   const bad = [];
   for (const f of JS_FILES.filter((x) => x.endsWith('-pure.js'))) {
