@@ -151,7 +151,7 @@ export function applyLanguageDom() {
   // Threads view: header, filters, New thread button
   const fTitle = $('#view-threads .section-title');
   if (fTitle) fTitle.textContent = t('threads.title');
-  const fMap = { ouverts: 'threads.open', clos: 'threads.closed', tous: 'threads.all' };
+  const fMap = { ouverts: 'threads.open', clos: 'threads.closed', tous: 'threads.state_all' };
   for (const [k, key] of Object.entries(fMap)) {
     const b = $(`#thread-filters .chip[data-filter="${k}"]`);
     if (b) b.textContent = t(key);

@@ -291,14 +291,20 @@
       <div class="threads-layout" id="threads-layout">
         <div class="thread-side">
           <div class="section-title">Fils</div>
-          <!-- Three states are enough: Open by default, Closed (archived included), All. The
-               tiers remain visible through the color of the diamond on each card. -->
-          <div class="filters" id="thread-filters">
-            <button class="chip on" type="button" data-filter="ouverts">Ouverts</button>
-            <button class="chip" type="button" data-filter="clos">Clos</button>
-            <button class="chip" type="button" data-filter="tous">Tous</button>
+          <!-- The filter field sits above the chips: it narrows the loaded threads by subject,
+               goal and participants (placeholder and label set by thread-list.js). -->
+          <input class="thread-search" id="thread-search" type="search" autocomplete="off">
+          <!-- One row, the chips right above the list they filter. The state chips: Open by
+               default, Closed (archived included), All states; the scope chips (Personal and
+               Shared, the scope bar is added by thread-list.js) follow them in the same row. -->
+          <div class="thread-filter-row">
+            <div class="filters" id="thread-filters">
+              <button class="chip on" type="button" data-filter="ouverts">Ouverts</button>
+              <button class="chip" type="button" data-filter="clos">Clos</button>
+              <button class="chip" type="button" data-filter="tous">Tous les états</button>
+            </div>
           </div>
-          <!-- The counter follows the state filter: it sits under it, with the list it counts. -->
+          <!-- The counter follows the filters: it sits under them, with the list it counts. -->
           <div class="thread-count" id="threads-count" role="status"></div>
           <div id="thread-list"></div>
         </div>
