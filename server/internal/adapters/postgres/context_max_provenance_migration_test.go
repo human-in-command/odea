@@ -51,7 +51,7 @@ func TestContextMaxProvenanceMigration000075(t *testing.T) {
 	used := 88_768
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO session_metrics (session_id, context_used, context_max, nature, metric_state, measured_at)
-		VALUES ($1, $2, 1_000_000, 'text', 'active', $3)
+		VALUES ($1, $2, 1_000_000, 'fill', 'ok', $3)
 	`, sessionID, used, now); err != nil {
 		t.Fatalf("seed session metric: %v", err)
 	}
