@@ -32,6 +32,7 @@ import {
   EXPLORE_SESSIONS_PAGE_SIZE,
   paginateExploreSessions,
 } from './usage-explore-view-pure.js';
+import { buildSessionQuotaModel, formatSessionQuotaShare } from './usage-quota-share-pure.js';
 
 /**
  * @typedef {object} SessionDetailCacheEntry
@@ -145,8 +146,40 @@ function renderMinutesBlock(minutes) {
 }
 
 /**
- * Renders the expandable detail drawer ONLY when populated data exists (lineage or
- * minute detail) or while actively fetching minute detail. Never leaves an empty block.
+ * Renders the session quota cell (7th measure cell): estimated share with its margin.
+ * Free and local sessions show their outside-quota text; a paid session without a share
+ * shows the unknown state, never a guessed number.
+ * @param {UiUsageSessionItem} s
+ * @returns {HTMLElement}
+ */
+function renderSessionQuotaCell(s) {
+  const text = formatSessionQuotaShare(s.quota_share_pct, s.quota_error_margin_pct, s.billing_tier);
+  const unknown = s.billing_tier !== 'free' && s.billing_tier !== 'local' && s.quota_share_pct == null;
+  return h('div', { class: 'ue-mcell ue-mcell-quota', title: tr('usage_explore.quota_cell_tip') },
+    h('span', { class: 'ue-mcell-lbl', text: tr('usage_explore.quota_cell_label') }),
+    h('strong', { class: `ue-mcell-val${unknown ? ' is-unknown' : ''}`, text }));
+}
+
+/**
+ * Renders the session quota attribution block of the detail drawer, only for a paid
+ * session with a known share (see buildSessionQuotaModel).
+ * @param {UiUsageSessionItem} s
+ * @returns {HTMLElement | null}
+ */
+function renderSessionQuotaEncart(s) {
+  const model = buildSessionQuotaModel(s.quota_share_pct, s.quota_error_margin_pct, s.billing_tier);
+  if (!model) return null;
+  return h('div', { class: 'ue-quota-encart', dataset: { ueQuotaEncart: '1' } },
+    h('h3', { class: 'ue-detail-title', text: tr('usage.quota_detail_share') }),
+    h('div', { class: 'ue-quota-encart-row' },
+      h('strong', { class: 'ue-quota-encart-val', text: model.shareText }),
+      model.marginExceedsShare ? h('span', { class: 'ue-origin-tag', text: tr('usage.quota_share_margin_high') }) : null),
+    h('p', { class: 'ue-sub', text: model.note }));
+}
+
+/**
+ * Renders the expandable detail drawer ONLY when populated data exists (quota attribution,
+ * lineage or minute detail) or while actively fetching minute detail. Never leaves an empty block.
  * @param {UiUsageSessionItem} session
  * @param {SessionDetailCacheEntry | undefined} entry
  * @returns {HTMLElement | null}
@@ -157,13 +190,14 @@ function renderSessionDrawer(session, entry) {
     : (Array.isArray(session.lineage) ? session.lineage : []);
   const minutes = (entry && entry.data && Array.isArray(entry.data.minutes)) ? entry.data.minutes : [];
 
+  const quotaNode = renderSessionQuotaEncart(session);
   const lineageNode = renderLineageBlock(lineageSteps);
   const minutesNode = renderMinutesBlock(minutes);
   const loadingNode = (!minutesNode && entry && entry.status === 'loading')
     ? h('p', { class: 'ue-sub ue-detail-loading', text: tr('usage_explore.minutes_loading') })
     : null;
 
-  if (!lineageNode && !minutesNode && !loadingNode) return null;
+  if (!quotaNode && !lineageNode && !minutesNode && !loadingNode) return null;
 
   return h('div', { class: 'ue-sess-drawer' },
     session.thread_id ? h('div', { class: 'ue-drawer-thread' },
@@ -174,6 +208,7 @@ function renderSessionDrawer(session, entry) {
           ? `#${session.thread_id} ${session.thread_subject}`
           : tp('usage_explore.session_thread_link', { id: session.thread_id }),
       })) : null,
+    quotaNode,
     lineageNode,
     minutesNode || loadingNode);
 }
@@ -196,7 +231,9 @@ function renderSessionRow(s, activeMetric, isExpanded, detailEntry, minuteFetchS
     ((Array.isArray(detailEntry.data.lineage) && detailEntry.data.lineage.length > 0) ||
       (Array.isArray(detailEntry.data.minutes) && detailEntry.data.minutes.length > 0)),
   );
-  const canExpand = hasLineage || hasLoadedDetail || (minuteFetchSupported && (!detailEntry || detailEntry.status !== 'unavailable'));
+  const hasQuotaEncart = buildSessionQuotaModel(s.quota_share_pct, s.quota_error_margin_pct, s.billing_tier) !== null;
+  const canExpand = hasLineage || hasLoadedDetail || hasQuotaEncart
+    || (minuteFetchSupported && (!detailEntry || detailEntry.status !== 'unavailable'));
 
   const originCls = s.billing_tier ? `is-${s.billing_tier}` : 'is-unknown';
   const ctxUsed = s.context_nature !== 'cumulative' && s.context_used != null && s.context_used > 0
@@ -242,7 +279,8 @@ function renderSessionRow(s, activeMetric, isExpanded, detailEntry, minuteFetchS
         return h('div', { class: `ue-mcell${isCurrent ? ' is-active' : ''}`, title: info.tip },
           h('span', { class: 'ue-mcell-lbl', text: info.label }),
           h('strong', { class: `ue-mcell-val${disp.unknown ? ' is-unknown' : ''}`, text: disp.text }));
-      })),
+      }),
+      renderSessionQuotaCell(s)),
     h('div', { class: 'ue-sess-tail' },
       h('span', {
         class: s.open ? 'ue-state-open' : 'ue-state-ended',
