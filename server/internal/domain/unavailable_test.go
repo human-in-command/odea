@@ -33,7 +33,7 @@ func TestReadFailed(t *testing.T) {
 		ErrNotFound, ErrConflict, fmt.Errorf("load: %w", ErrForbidden),
 		Conflict(apiv3.CodeServiceUnavailable, "why", "what"),
 	} {
-		if got := ReadFailed(kept); got != kept {
+		if got := ReadFailed(kept); !errors.Is(got, kept) || errors.Is(got, ErrUnavailable) {
 			t.Fatalf("ReadFailed(%v) = %v, want it unchanged", kept, got)
 		}
 	}
