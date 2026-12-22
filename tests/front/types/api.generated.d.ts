@@ -7027,6 +7027,7 @@ export interface OrchestrationLevelsPanelJSON {
   levels: OrchestrationLevelsPanelLevelJSON[] | null;
   models: OrchestrationLevelsPanelModelJSON[] | null;
   choices: OrchestrationLevelsPanelChoiceItemJSON[] | null;
+  newer_models: OrchestrationLevelsPanelNewerModelJSON[] | null;
   accounts: OrchestrationLevelsPanelAccountJSON[] | null;
   next_launch: OrchestrationLevelsPanelNextLaunchJSON | null;
   launches: OrchestrationLevelsPanelLaunchJSON[] | null;
@@ -7075,6 +7076,21 @@ export interface OrchestrationLevelsPanelModelJSON {
   up_to_rank: number;
   serves_ranks: number[] | null;
   current: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelNewerModelJSON */
+export interface OrchestrationLevelsPanelNewerModelJSON {
+  tool: string;
+  provider: string;
+  rank: number;
+  model: string;
+  used: string;
+  choice_id: string;
+  machines: number;
+  machines_total: number;
+  price_input_per_m: number | null;
+  price_output_per_m: number | null;
+  context_window: number | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelNextLaunchJSON */
