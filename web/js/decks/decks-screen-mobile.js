@@ -108,40 +108,40 @@ export function createDeckMobile({
   function drawMobile(v) {
     if (grid()) { drawMobileGrid(v); return; }
     mSom.hidden = true;
-    const list = v.cartes.map((b) => b.id);
+    const list = v.cards.map((b) => b.id);
     const b = block(state.courant);
     const ch = blockChoices(b);
     const bi = summary(state.blocs, choice());
-    const later = stackBottom(state.blocs, state.plusTard, choice()).plusTard.length; // set aside and still to see
+    const later = stackBottom(state.blocs, state.plusTard, choice()).later.length; // set aside and still to see
     const toDecide = bi.total > 0;
     clear(mProg);
     mProg.hidden = false;
     mProg.append(
       h('span', { text: b ? tp('te.block_pos', { pos: positionLabel(list, b.id) }) : tn('docs.blocks', list.length) }),
-      ...(toDecide ? [h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', bi.tranches, { total: bi.total }) },
-        bi.parts.map((p) => h('i', { class: p.classe, style: `width:${p.pct}%` }))),
+      ...(toDecide ? [h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', bi.decided, { total: bi.total }) },
+        bi.parts.map((p) => h('i', { class: p.cssClass, style: `width:${p.pct}%` }))),
       h('span', { text: later ? tp('te.n_later', { n: later }) : tp('te.bilan_decided', { b: summaryLabel(bi) }) })] : []), mToggle);
     const ban = banner(v);
     const banBr = draftBanner(v);
     clear(filterM);
     // empty: the banners take the card's place
-    const filterTop = v.cartes.length ? [ban, banBr].filter(Boolean) : [];
+    const filterTop = v.cards.length ? [ban, banBr].filter(Boolean) : [];
     filterM.hidden = !filterTop.length;
     filterM.append(...filterTop);
     const s = b && v.sections.find((x) => x.blocs.includes(b));
     clear(mSec);
-    mSec.hidden = !(s && s.entete);
-    if (s && s.entete) {
-      const remainder = headerBody(s.entete);
-      const n = (s.entete.remarks || []).length;
-      const secRo = readOnlyReasonFor(s.entete);
+    mSec.hidden = !(s && s.head);
+    if (s && s.head) {
+      const remainder = headerBody(s.head);
+      const n = (s.head.remarks || []).length;
+      const secRo = readOnlyReasonFor(s.head);
       const secRqState = blockCommentButtonState({ readOnlyReason: secRo, remarkCount: n });
       // the section title receives remarks too
       const rq = h('button', { class: 'trv-rq trv-m-sec-rq', type: 'button', disabled: secRqState.disabled,
         title: secRo ? secRqState.title : tp('te.sec_remarks_tip'),
         'aria-label': `${tp('te.sec_remarks_tip')} : ${remarksLabel(n)}` },
-        ic('bulle'), n ? String(n) : null, brs.a(s.entete.id) ? h('i', { class: 'trv-rq-br', 'aria-hidden': 'true' }) : null);
-      const id = s.entete.id;
+        ic('bulle'), n ? String(n) : null, brs.has(s.head.id) ? h('i', { class: 'trv-rq-br', 'aria-hidden': 'true' }) : null);
+      const id = s.head.id;
       rq.addEventListener('click', () => {
         if (secRqState.mode === 'disabled') return;
         state.cible = id;
@@ -149,9 +149,9 @@ export function createDeckMobile({
         chooseHeader(id);
       });
       // the section attachment (the context image) under its text
-      mSec.append(...[h('div', { class: 'trv-m-sec-t' }, h('b', { text: s.titre }), blockActions(s.entete), rq),
+      mSec.append(...[h('div', { class: 'trv-m-sec-t' }, h('b', { text: s.title }), blockActions(s.head), rq),
         remainder ? h('div', { class: 'msg-body trv-md' }, renderText(remainder)) : null,
-        sectionAttachment(s.entete)].filter(Boolean));
+        sectionAttachment(s.head)].filter(Boolean));
     }
     // the same card redrawn keeps the place where it was being read; another starts at its
     // top
@@ -192,7 +192,7 @@ export function createDeckMobile({
     };
     const bLater = circle('tard', ic('tard'), tp('te.later_cap'), () => doLater(), { title: tp('te.later_tip') });
     // a short label under the round: "Draft" says a remark awaits sending
-    const rqB = circle(`rq${brs.a(b.id) ? ' brouillon' : ''}`, ic('bulle'), brs.a(b.id) ? tp('te.draft_cap') : n ? `${tp('docs.remarks_title')} ${n}` : tp('docs.remark_title'),
+    const rqB = circle(`rq${brs.has(b.id) ? ' brouillon' : ''}`, ic('bulle'), brs.has(b.id) ? tp('te.draft_cap') : n ? `${tp('docs.remarks_title')} ${n}` : tp('docs.remark_title'),
       () => {
         if (rqState.mode === 'disabled') return;
         state.passageCarte = null;
@@ -201,7 +201,7 @@ export function createDeckMobile({
         openSheet(true);
       },
       { disabled: rqState.disabled, title: rqState.title,
-        'aria-label': tp('te.write_block_aria', { id: b.id, rem: remarksLabel(n) }) + (brs.a(b.id) ? tp('te.a_draft_suffix') : '') });
+        'aria-label': tp('te.write_block_aria', { id: b.id, rem: remarksLabel(n) }) + (brs.has(b.id) ? tp('te.a_draft_suffix') : '') });
     const note = canWrite() ? null : h('div', { class: 'faint trv-dec-note', text: readingNote(b) });
     // nothing to decide: a panel without choices, or a heading shown as a card
     if (!decidable(b)) {
@@ -219,11 +219,11 @@ export function createDeckMobile({
     // the remark
     const mChoice = h('div', { class: `trv-choice-m${ch.length > 4 ? ' n3' : ''}`, role: 'group', 'aria-label': tp('te.decide_aria') },
       ch.map((c, i) => {
-        const on = b.status === c.cle;
-        const x = h('button', { class: `trv-choice-b st-${statusClass(c.cle)}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
-          disabled: frozen, title: verdictButtonTitle({ choiceLabel: c.libelle, isActive: on, readOnlyReason: roReason }), dataset: { f: `o-st-${c.cle}` } },
-        h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: choiceShortcut(c, i, ch) }), h('span', { text: c.libelle }));
-        x.addEventListener('click', () => decide(b.id, c.cle, true));
+        const on = b.status === c.key;
+        const x = h('button', { class: `trv-choice-b st-${statusClass(c.key)}${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on),
+          disabled: frozen, title: verdictButtonTitle({ choiceLabel: c.label, isActive: on, readOnlyReason: roReason }), dataset: { f: `o-st-${c.key}` } },
+        h('kbd', { class: 'trv-dec-k', 'aria-hidden': 'true', text: choiceShortcut(c, i, ch) }), h('span', { text: c.label }));
+        x.addEventListener('click', () => decide(b.id, c.key, true));
         return x;
       }));
     // "Later" and the remark shrink to one low row, leaving the screen to the card
@@ -242,11 +242,11 @@ export function createDeckMobile({
     takeBack.addEventListener('click', () => { state.fin = false; const l = ids(); if (l.length) review(l[0]); else draw(true); });
     stack.appendChild(h('div', { class: 'trv-end' },
       h('span', { class: 'trv-end-ic', 'aria-hidden': 'true' }, ic('ok')),
-      h('h3', { text: f.titre }),
-      f.sousTitre ? h('p', { class: 'faint', text: f.sousTitre }) : null,
-      f.plusTard.length ? h('div', { class: 'trv-end-l' },
-        h('div', { class: 'trv-kicker', text: `${tp('te.later_cap')} · ${f.plusTard.length}` }),
-        f.plusTard.map((x) => {
+      h('h3', { text: f.title }),
+      f.subtitle ? h('p', { class: 'faint', text: f.subtitle }) : null,
+      f.later.length ? h('div', { class: 'trv-end-l' },
+        h('div', { class: 'trv-kicker', text: `${tp('te.later_cap')} · ${f.later.length}` }),
+        f.later.map((x) => {
           const l = h('button', { class: 'trv-end-x', type: 'button' }, h('span', { class: 'trv-num', text: `#${x.id}` }), h('span', { text: shortName(x) }));
           l.addEventListener('click', () => review(x.id));
           return l;
@@ -283,7 +283,7 @@ export function createDeckMobile({
     if (!b) return;
     state.fin = false;
     const seen = ids().includes(panelOf(id))
-      || (isHeader(b) && visible().sections.some((s) => s.entete && s.entete.id === id));
+      || (isHeader(b) && visible().sections.some((s) => s.head && s.head.id === id));
     // a block from before the feedback, targeted from the discussion: everything comes back
     if (!seen) { state.filtre = 'tout'; state.depuisRetour = false; }
     if (isHeader(b) && !(state.mode === 'mobile' && ids().includes(id))) {

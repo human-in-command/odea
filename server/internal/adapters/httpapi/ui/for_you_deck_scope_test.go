@@ -322,3 +322,7 @@ func (b *scopeTestBridge) LoadDeckPreviewsBulk(_ context.Context, deckIDs []int6
 func (b *scopeTestBridge) GetDeckBlocks(_ context.Context, _ domain.Actor, _, _ int64, _ bool) ([]httpx.BlockResponse, bool) {
 	return nil, false
 }
+
+func (b *scopeTestBridge) DeckTurns(_ context.Context, _ []domain.Deck, _ map[int64]bool) (map[int64]domain.DeckTurn, error) {
+	return map[int64]domain.DeckTurn{}, nil
+}

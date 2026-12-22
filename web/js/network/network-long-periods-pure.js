@@ -34,7 +34,7 @@ export function separationOn(repoCount, h) {
 }
 
 /**
- * Pushes apart overlapping envelopes: `groupes`, `[{cx, cy, cz, r, noeuds: [{vx, vy, vz}]}]`
+ * Pushes apart overlapping envelopes: `groupes`, `[{cx, cy, cz, r, nodes: [{vx, vy, vz}]}]`
  * (center and radius already computed). Each pair steps back along the axis of centers; the
  * smaller repository steps back more (weight 2·nb/(na+nb): two equal repositories as
  * before). Adds to speeds; returns nothing. `vue`: the camera viewing direction, unit
@@ -59,7 +59,7 @@ export function separateRepos(groups, alpha, view = null) {
       const rec = a.r + b.r + S.ecart - d;
       if (!(rec > 0)) continue;
       const f = Math.min(rec, S.plafond) * S.k * alpha / d;
-      const notAvailable = a.noeuds.length || 1, count = b.noeuds.length || 1;
+      const notAvailable = a.nodes.length || 1, count = b.nodes.length || 1;
       const wa = (2 * count) / (notAvailable + count), wb = (2 * notAvailable) / (notAvailable + count);
       dv[i][0] += dx * f * wa; dv[i][1] += dy * f * wa; dv[i][2] += dz * f * wa;
       dv[j][0] -= dx * f * wb; dv[j][1] -= dy * f * wb; dv[j][2] -= dz * f * wb;
@@ -71,7 +71,7 @@ export function separateRepos(groups, alpha, view = null) {
     const nrm = Math.hypot(x, y, z);
     if (!nrm) return;
     if (nrm > max) { x *= max / nrm; y *= max / nrm; z *= max / nrm; }
-    for (const n of g.noeuds) { n.vx += x; n.vy += y; n.vz += z; }
+    for (const n of g.nodes) { n.vx += x; n.vy += y; n.vz += z; }
   });
 }
 

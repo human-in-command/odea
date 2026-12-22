@@ -18,15 +18,7 @@ func isSpawnActionType(actionType string) bool {
 }
 
 func IsSyntheticInstallation(inst domain.Installation) bool {
-	if len(inst.Capabilities) == 0 {
-		return false
-	}
-	var caps map[string]any
-	if json.Unmarshal(inst.Capabilities, &caps) != nil {
-		return false
-	}
-	syn, _ := caps["synthetic"].(bool)
-	return syn
+	return domain.ReadCapabilities(inst.Capabilities).Synthetic
 }
 
 func choiceStateExcludes(state string) bool {
@@ -34,19 +26,8 @@ func choiceStateExcludes(state string) bool {
 }
 
 func capabilityStateExcludes(rawCaps []byte) bool {
-	if len(rawCaps) == 0 {
-		return false
-	}
-	var caps map[string]any
-	if json.Unmarshal(rawCaps, &caps) != nil {
-		return false
-	}
-	for _, key := range []string{"state", "etat"} {
-		if v, ok := caps[key].(string); ok && choiceStateExcludes(normalizeChoiceState(v)) {
-			return true
-		}
-	}
-	return false
+	state := domain.ReadCapabilities(rawCaps).State
+	return choiceStateExcludes(normalizeChoiceState(string(state)))
 }
 
 func IsInstallationNotSpawnable(inst domain.Installation, decisions domain.ToolDecisions) bool {
@@ -69,16 +50,8 @@ func ownerKeptOutState(inst domain.Installation, choices []domain.InventoryChoic
 		}
 		return ""
 	}
-	var caps map[string]any
-	if len(inst.Capabilities) == 0 || json.Unmarshal(inst.Capabilities, &caps) != nil {
-		return ""
-	}
-	for _, key := range []string{"state", "etat"} {
-		if v, ok := caps[key].(string); ok {
-			if n := normalizeChoiceState(v); choiceStateExcludes(n) {
-				return n
-			}
-		}
+	if n := normalizeChoiceState(string(domain.ReadCapabilities(inst.Capabilities).State)); choiceStateExcludes(n) {
+		return n
 	}
 	return ""
 }

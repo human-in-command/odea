@@ -34,12 +34,10 @@ func TestLegacyRemarkCreationFallbacks(t *testing.T) {
 
 func TestGatewayProposalDispatchAndToSendFallback(t *testing.T) {
 	// to_send absent falls back to full doc via withDoc.
-	gw := pyjson.O(
-		"id", int64(3), "name", "Guest", "state", "to_activate",
-		"expires_on", "2026-11-21T10:00:00Z", "code", "agp-1",
-		"link", "https://odea.example/guest#agp-1",
-		"doc", "# Full Gateway Guide",
-	)
+	gw := v3fake.Gateway(3, "Guest", apiv3.GatewayStateToActivate, "2026-11-21T10:00:00Z")
+	gw.Code = apiv3.OptValue("agp-1")
+	gw.Link = apiv3.OptValue("https://odea.example/guest#agp-1")
+	gw.Doc = apiv3.OptValue("# Full Gateway Guide")
 	g, _ := fakeOperations(gw, nil)
 	out, err := g.gateway(A{"thread": grammar.Int64(12), "create": grammar.Str("Guest")}, nil)
 	if err != nil {
@@ -50,11 +48,8 @@ func TestGatewayProposalDispatchAndToSendFallback(t *testing.T) {
 	}
 
 	// Gateway proposal dispatch by action without pending_approval state.
-	prop := pyjson.O(
-		"id", int64(9), "action", "rearm", "name", "Guest",
-		"state", "queued", "duration_h", int64(24),
-		"message", "Awaiting operator.",
-	)
+	prop := v3fake.GatewayProposal(9, apiv3.GatewayProposalActionRearm, "Guest", apiv3.GatewayProposalWireApproved, "Awaiting operator.")
+	prop.DurationH = 24
 	gProp, _ := fakeOperations(prop, nil)
 	outProp, err := gProp.gateway(A{"thread": grammar.Int64(12), "rearm": grammar.Int64(3)}, nil)
 	if err != nil {
@@ -126,10 +121,10 @@ func TestAttachmentUploadTopLevelIDFallback(t *testing.T) {
 
 func TestBlockCreatedResponseFallbacks(t *testing.T) {
 	// Nested block only (top-level id/type omitted) in blockAdd.
-	nested := pyjson.O("block", pyjson.O(
-		"id", int64(510), "document_id", int64(7), "position", int64(2),
-		"version", int64(1), "type", "section",
-	))
+	// Only the nested block is set: the top-level id and type stay zero.
+	section := v3fake.Block(510, 1)
+	section.Type = apiv3.BlockTypeSection
+	nested := apiv3.BlockCreatedResponse{Block: section}
 	gNested, _ := fakeOperations(nested, nil)
 	outNested, err := gNested.block(A{
 		"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7),
@@ -143,6 +138,8 @@ func TestBlockCreatedResponseFallbacks(t *testing.T) {
 	}
 
 	// Bare top-level BlockResponse (no nested block object) in depositPanels preserves panel ID.
+	// A bare BlockResponse at the BlockCreatedResponse route carries "panel",
+	// which that type lacks: it stays a literal, with "panel" unserved.
 	barePanel := pyjson.O("id", int64(511), "version", int64(1), "position", int64(3), "panel", int64(500), "round", int64(2))
 	gBare, _ := fakeOperations(v3fake.Unserved(barePanel, "panel"), nil)
 	dp, err := gBare.depositPanels("88", "7", panelDeposit{text: "Body"})
@@ -158,7 +155,7 @@ func TestLegacyAudienceDisplayAndIsOriginFallbacks(t *testing.T) {
 	sv, _ := mockService(t, func(rec recordedHTTP, _ *http.Request) *http.Response {
 		switch {
 		case rec.Method == "POST" && rec.Path == "/api/v3/threads/42/documents":
-			return jsonResp(201, json.RawMessage(`{"id":15,"title":"Plan","audience":"human","audience_human":"Louis","audience_reason":"human_in_thread","display":"large"}`))
+			return jsonResp(201, json.RawMessage(`{"id":15,"title":"Plan","audience":"human","audience_human":"Hugo","audience_reason":"human_in_thread","display":"large"}`))
 		case rec.Method == "GET" && strings.HasPrefix(rec.Path, "/api/v3/threads/42/decks"):
 			if rec.Path == "/api/v3/threads/42/decks/20" {
 				return jsonResp(200, json.RawMessage(`{"id":20,"title":"Origin Omitted","state":"ready","origin_thread_id":9,"attached_count":1,"blocks":[]}`))
@@ -174,7 +171,7 @@ func TestLegacyAudienceDisplayAndIsOriginFallbacks(t *testing.T) {
 		t.Fatalf("deposit failed: %s", resDep.Get("output"))
 	}
 	depOut := s(resDep.Get("output"))
-	for _, want := range []string{"· large", "for Louis (they are in the thread; for an agent note: --note)"} {
+	for _, want := range []string{"· large", "for Hugo (they are in the thread; for an agent note: --note)"} {
 		if !strings.Contains(depOut, want) {
 			t.Errorf("expected %q in deposit output:\n%s", want, depOut)
 		}
@@ -202,10 +199,12 @@ func TestLegacyAudienceDisplayAndIsOriginFallbacks(t *testing.T) {
 }
 
 func TestBlockVersionsItemsAndPositionFallback(t *testing.T) {
+	// The first version stays a literal: its position is absent, which the
+	// test reads as absent (a typed version always carries "position").
 	raw := v3fake.Reply(t, "GET /api/v3/threads/88/blocks/412/versions", pyjson.O(
-		"block", pyjson.O("id", int64(412), "document_id", int64(7), "type", "text", "version", int64(2)),
+		"block", v3fake.Block(412, 2),
 		"items", []any{
-			pyjson.O("version", int64(2), "operation", "edit", "at", "2026-12-01T10:00:00Z", "position", int64(0), "content", "v2"),
+			v3fake.BlockVersion(2, apiv3.BlockVersionEdit, "2026-12-01T10:00:00Z", "v2"),
 			pyjson.O("version", int64(1), "operation", "add", "at", "2026-12-01T09:00:00Z", "content", "v1"),
 		},
 	))

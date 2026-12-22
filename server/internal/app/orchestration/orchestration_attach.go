@@ -371,10 +371,7 @@ func extractDeclaredRepos(rawCaps []byte) []declaredRepoEntry {
 	if len(rawCaps) == 0 {
 		return nil
 	}
-	var caps map[string]any
-	if json.Unmarshal(rawCaps, &caps) != nil {
-		return nil
-	}
+	caps := domain.ReadCapabilities(rawCaps)
 	out := make([]declaredRepoEntry, 0)
 	seen := make(map[string]struct{})
 	add := func(name, p string) {
@@ -390,27 +387,13 @@ func extractDeclaredRepos(rawCaps []byte) []declaredRepoEntry {
 		seen[key] = struct{}{}
 		out = append(out, declaredRepoEntry{Name: name, Path: p})
 	}
-	for _, field := range []string{"repositories_detail", "repositories", "depots_detail", "depots"} {
-		items, ok := caps[field].([]any)
-		if !ok {
+	for _, item := range caps.RepositoryEntries() {
+		repo, text := apiv3.DecodeStoredRepository(item)
+		if text != "" {
+			add(text, "")
 			continue
 		}
-		for _, item := range items {
-			switch v := item.(type) {
-			case string:
-				add(v, "")
-			case map[string]any:
-				name, _ := v["name"].(string)
-				if name == "" {
-					name, _ = v["nom"].(string)
-				}
-				p, _ := v["path"].(string)
-				if p == "" {
-					p, _ = v["chemin"].(string)
-				}
-				add(name, p)
-			}
-		}
+		add(repo.Name, repo.Path)
 	}
 	return out
 }

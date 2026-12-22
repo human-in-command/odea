@@ -113,11 +113,11 @@ async function ptSend(qEl, fixed = /** @type {string | null} */ (null)) {
   if (stream && cardMsg) {
     const repTop = cardMsg.getBoundingClientRect().top;
     const topsOthers = $$('.msg.attend', stream).map((el) => el.getBoundingClientRect().top);
-    stream.__colle = stickAfterThreadResponse({
-      etaitColle: stream.__colle !== false,
-      questionPlusBas: pendingQuestionBelow(repTop, topsOthers),
+    stream.__stuck = stickAfterThreadResponse({
+      wasStuck: stream.__stuck !== false,
+      questionBelow: pendingQuestionBelow(repTop, topsOthers),
     });
-    if (!stream.__colle) stream.__reponseQuestion = Date.now();
+    if (!stream.__stuck) stream.__questionRepliedAt = Date.now();
   }
   ptState.callbacks.ptWithdrawnHere(rid);
   ptEraseDraft(rid);
@@ -526,8 +526,8 @@ export function ptThreadsReplies(bottom, data) {
   }
   // the same arrangement as the thread column (drawSections): a thread the user does not
   // take part in, followed or between agents, goes under "Between agents"
-  for (const s of classifyThreads(data.threads, { maintenantMs: now(), participe: forYouThreadTakesPart,
-    nonLu: (f) => unreadThread(/** @type {{ thread_id?: number }} */ (f).thread_id, f) })) {
+  for (const s of classifyThreads(data.threads, { nowMs: now(), takesPart: forYouThreadTakesPart,
+    isUnread: (f) => unreadThread(/** @type {{ thread_id?: number }} */ (f).thread_id, f) })) {
     bottom.appendChild(sectionHeader(s, 'pourtoi', () => ptState.callbacks.redrawThreads(true)));
     if (foldedSection(s, 'pourtoi')) continue;
     const grid = h('div', { class: 'pt-threads' });

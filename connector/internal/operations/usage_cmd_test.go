@@ -331,7 +331,7 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 				if path != "/api/v3/connector/sessions" {
 					usageCalled = true
 				}
-				return pyjson.O("sessions", []any{}), nil
+				return apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{}}, nil
 			},
 		}
 		rep := callHandle(t, sv, wireRequest{V: int64(g.Protocol), Command: "usage", Args: commandArgs{}}, 4242, true)
@@ -351,15 +351,11 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 			Grammar: g,
 			API: func(method, path string, body any, session int64) (any, error) {
 				if path == "/api/v3/connector/sessions" {
-					return pyjson.O("sessions", []any{
-						pyjson.O(
-							"session_id", int64(99),
-							"code", "r46cf",
-							"handle", "odea-gemini@sentinel",
-							"agent_type", "gemini",
-							"session_key", "key-99",
-						),
-					}), nil
+					key := "key-99"
+					return apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{{
+						ID: 99, SessionID: 99, Code: "r46cf", Handle: "odea-gemini@sentinel",
+						AgentType: "gemini", SessionKey: &key,
+					}}}, nil
 				}
 				seenSessions = append(seenSessions, session)
 				seenPaths = append(seenPaths, path)

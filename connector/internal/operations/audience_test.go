@@ -125,11 +125,14 @@ func TestDeckToDecideIsForHuman(t *testing.T) {
 }
 
 func documentList() *pyjson.Object {
-	doc := func(id int64, title, dest string) *pyjson.Object {
-		return pyjson.O("id", id, "title", title, "audience", dest, "audience_human", "Emma",
-			"created_at", "2026-10-30T10:00:00Z", "author", pyjson.O("name", "nexus", "machine", "host"))
+	doc := func(id int64, title string, dest apiv3.DocumentAudience) apiv3.DocumentListItemResponse {
+		human, machine := "Emma", "host"
+		return apiv3.DocumentListItemResponse{DocumentResponse: apiv3.DocumentResponse{ID: id, Title: title,
+			Audience: dest, CreatedAt: "2026-10-30T10:00:00Z", Author: apiv3.ActorIdentity{Name: "nexus", Machine: &machine}},
+			AudienceHuman: &human}
 	}
-	return pyjson.O("items", []any{doc(1, "Étude", "human"), doc(2, "Brief", "agents")})
+	return v3fake.JSON(apiv3.DocumentListResponse{Items: []apiv3.DocumentListItemResponse{
+		doc(1, "Étude", apiv3.DocumentAudienceHuman), doc(2, "Brief", apiv3.DocumentAudienceAgents)}})
 }
 
 func TestDocumentsMarkAndFilter(t *testing.T) {

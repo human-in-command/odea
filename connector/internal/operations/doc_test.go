@@ -15,6 +15,8 @@ import (
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 type rtFunc func(*http.Request) (*http.Response, error)
@@ -506,12 +508,16 @@ func TestTypedRequestBodyPresence(t *testing.T) {
 		*seen = append(*seen, recordedHTTP{Method: method, Path: path, Body: parsed})
 		switch {
 		case method == "GET" && path == "/api/v3/threads/42/decks/7":
-			return pyjson.O("id", int64(7), "title", "Deck", "state", "draft",
-				"blocks", []any{pyjson.O("id", int64(71), "position", int64(1), "version", int64(1), "type", "text", "content", "Old")}), nil
+			blk := v3fake.Block(71, 1)
+			blk.Position = 1
+			blk.Content = txt("Old")
+			return v3fake.DeckDetail(v3fake.Deck(7, "Deck"), blk), nil
 		case method == "PATCH" && path == "/api/v3/threads/42/blocks/71":
-			return pyjson.O("id", int64(71), "version", int64(2), "content", "Old"), nil
+			blk := v3fake.Block(71, 2)
+			blk.Content = txt("Old")
+			return blk, nil
 		default:
-			return pyjson.O("id", int64(7), "title", "Note"), nil
+			return apiv3.DocumentResponse{ID: 7, Title: "Note"}, nil
 		}
 	}, &local.Identification{SessionID: 42}, nil)
 	if _, err := gDirect.deposit(A{"thread": grammar.Str("42"), "title": grammar.Str("Note")}, nil); err != nil {

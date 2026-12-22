@@ -37,5 +37,5 @@ test('older server without state: visit reports "lu", as before', () => {
   assert.equal(D.documentSign('read', null, { seen_at: VU, news: {} }, 'document').libelle, 'lu');
 });
 test('"J’ai fini" is the large button on a read-only deck', () => {
-  assert.equal(P.doneForm({ nature: 'read' }, []).forme, 'grand');
+  assert.equal(P.doneForm({ nature: 'read' }, []).shape, 'grand');
 });

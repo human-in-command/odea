@@ -88,7 +88,7 @@ func TestLaunchModelWithoutMode(t *testing.T) {
 	var body *pyjson.Object
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) {
 		body, _ = x.(*pyjson.Object)
-		return pyjson.O("id", int64(9), "state", "requested"), nil
+		return v3fake.Spawn(9), nil
 	})}
 	a := A{"thread": grammar.Int64(3), "machine": grammar.Str("host"), "tool": grammar.Str("cursor-agent"), "repo": grammar.Str("ws"), "role": grammar.Str("r"),
 		"model": grammar.Str("gpt-5.3-codex")}
@@ -110,7 +110,9 @@ func TestLaunchModelWithoutMode(t *testing.T) {
 // The output quotes the brief's message when the server returns it; without
 // it (no brief, old server), it does not change.
 func TestLaunchQuotesBrief(t *testing.T) {
-	rendered := pyjson.O("id", int64(9), "state", "requested", "thread_id", int64(3), "brief_message_id", int64(812))
+	rendered := v3fake.Spawn(9)
+	thread, brief812 := int64(3), int64(812)
+	rendered.ThreadID, rendered.BriefMessageID = &thread, &brief812
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) { return rendered, nil })}
 	a := A{"thread": grammar.Int64(3), "machine": grammar.Str("host"), "tool": grammar.Str("claude-code"), "repo": grammar.Str("ws"), "role": grammar.Str("r")}
 	brief := "Relis le diff."
@@ -126,7 +128,7 @@ func TestLaunchQuotesBrief(t *testing.T) {
 	if s.Text != want {
 		t.Fatalf("texte :\n%s\nveut :\n%s", s.Text, want)
 	}
-	rendered.Set("brief_message_id", nil)
+	rendered.BriefMessageID = nil
 	if s, _ = g.launch(a, nil); strings.Contains(s.Text, "brief") {
 		t.Fatalf("sans brief : %q", s.Text)
 	}
@@ -142,7 +144,10 @@ func TestLaunchNewThread(t *testing.T) {
 		method, path = m, c
 		body, _ = x.(*pyjson.Object)
 		calls++
-		return pyjson.O("id", int64(9), "state", "requested", "thread_id", int64(42)), nil
+		reply := v3fake.Spawn(9)
+		thread := int64(42)
+		reply.ThreadID = &thread
+		return reply, nil
 	})}
 	a := A{"machine": grammar.Str("host"), "tool": grammar.Str("cursor-agent"), "repo": grammar.Str("ws"), "role": grammar.Str("Lot 602"),
 		"new_thread": grammar.Str("Lot 602"), "goal": grammar.Str("le fil du lot")}
@@ -323,15 +328,14 @@ func TestLateMachines(t *testing.T) {
 // The predicate alone — present, absent, restricted to another machine,
 // restricted to its own without its target, no served version.
 func TestLate(t *testing.T) {
-	served := pyjson.O("version", "0.1.96",
-		"targets", pyjson.O("linux-amd64", pyjson.O("sha256", "x"), "windows-amd64", pyjson.O("sha256", "y")))
-	restricted := pyjson.O("version", "0.1.98", "machines", []any{"host", "demo"},
-		"targets", pyjson.O("linux-amd64", pyjson.O("sha256", "x")))
+	served := v3fake.Manifest("0.1.96", map[string]string{"linux-amd64": "x", "windows-amd64": "y"})
+	restricted := v3fake.Manifest("0.1.98", map[string]string{"linux-amd64": "x"})
+	restricted.Machines = &[]string{"host", "demo"}
 	nullMachines := pyjson.O("version", "0.1.98", "machines", nil,
 		"targets", pyjson.O("linux-amd64", pyjson.O("sha256", "x")))
 	cases := []struct {
 		name    string
-		served  *pyjson.Object
+		served  any
 		target  string
 		machine string
 		want    string
@@ -402,7 +406,7 @@ func TestLaunchEmptyModelIsSent(t *testing.T) {
 	var body *pyjson.Object
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) {
 		body, _ = x.(*pyjson.Object)
-		return pyjson.O("id", int64(9), "state", "requested"), nil
+		return v3fake.Spawn(9), nil
 	})}
 	base := []string{"lancer", "3", "--poste", "host", "--outil", "zcode", "--depot", "ws", "--role", "r"}
 	for _, cases := range []struct {

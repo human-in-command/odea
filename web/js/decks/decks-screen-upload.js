@@ -13,14 +13,20 @@ import {
 } from './decks-pure.js';
 import { readDataUrl } from './decks-screen-shared.js';
 
+/**
+ * A file of the tray, as the send reads it: its file, its name and caption, its state (waiting,
+ * sending, added, refused), its refusal, the block it became (once added) and its tray line.
+ * @typedef {{ fichier: File, name: string, legende: string, state: string, erreur: string | null | undefined, before?: boolean, bloc?: number, el: { ligne: HTMLElement, leg: HTMLInputElement, statut: HTMLElement, retirer: HTMLElement } | null }} DepositFile
+ */
+
 export function createUploadTray({
   state, tid, docId, hostName, frameCenter, center, box, tray, veil, entry,
   canWrite, draw, choose, read,
 }) {
-  // Each file: { fichier, nom, legende, etat: attente | envoi | ok | refus, erreur, el };
+  // Each file: { fichier, name, legende, state: attente | envoi | ok | refus, erreur, el, before };
   // `el`, its tray line, made once (the caption input keeps focus when another's state
   // changes).
-  const repo = { liste: [], envoi: false, minuteur: null };
+  const repo = /** @type {{ liste: DepositFile[], envoi: boolean, minuteur: ReturnType<typeof setTimeout> | null }} */ ({ liste: [], envoi: false, minuteur: null });
 
   function chooseFiles() { if (canWrite()) entry.click(); }
   entry.addEventListener('change', () => { addFiles([...entry.files], false); entry.value = ''; });
@@ -33,16 +39,16 @@ export function createUploadTray({
     if (!canWrite() || !files.length) return;
     clearTimeout(repo.minuteur);
     // a finished, successful send gives way to new ones
-    if (!repo.envoi && progression(repo.liste).fini) withdrawRepo((x) => x.etat !== 'attente');
+    if (!repo.envoi && progression(repo.liste).finished) withdrawRepo((x) => x.state !== 'attente');
     const date = new Date();
     for (const f of files) {
       const name = paste || !f.name ? pasteName(f, date) : f.name;
       const refusal = refusalBeforeDeposit({ name, type: f.type, size: f.size });
       // `avant`: refused before sending, outside the "n / N sent" count
-      repo.liste.push({ fichier: f, nom: name, legende: '', etat: refusal ? 'refus' : 'attente', erreur: refusal, avant: !!refusal, el: null });
+      repo.liste.push({ fichier: f, name, legende: '', state: refusal ? 'refus' : 'attente', erreur: refusal, before: !!refusal, el: null });
     }
     drawRepo();
-    const firstOne = repo.liste.find((x) => x.etat === 'attente' && x.el);
+    const firstOne = repo.liste.find((x) => x.state === 'attente' && x.el);
     if (firstOne && state.mode === 'bureau') firstOne.el.leg.focus({ preventScroll: true });
   }
 
@@ -66,19 +72,19 @@ export function createUploadTray({
     const kind = fileKind(x.fichier);
     const thumb = kind === 'image' ? h('img', { class: 'trv-repo-img', alt: '' })
       : h('span', { class: 'trv-repo-ic', 'aria-hidden': 'true' }, kind === 'pdf' ? 'PDF' : icon(kind === 'archive' ? 'archive' : 'fichier', '20'));
-    if (kind === 'image' && x.etat !== 'refus') readDataUrl(x.fichier).then((u) => { thumb.src = u; }, () => {});
+    if (kind === 'image' && x.state !== 'refus') readDataUrl(x.fichier).then((u) => { thumb.src = u; }, () => {});
     const leg = h('input', { class: 'trv-repo-leg', type: 'text', maxlength: String(CAPTION_MAX), placeholder: tp('te.caption_opt_ph'),
-      'aria-label': tp('te.caption_aria', { nom: x.nom }), autocomplete: 'off' });
+      'aria-label': tp('te.caption_aria', { nom: x.name }), autocomplete: 'off' });
     leg.addEventListener('input', () => { x.legende = leg.value; });
     leg.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') { ev.preventDefault(); sendRepo(); }
     });
-    const withdraw = h('button', { class: 'cmp-attachment-x', type: 'button', text: '×', 'aria-label': tp('te.remove_file_aria', { nom: x.nom }), title: tp('disp.remove_btn') });
+    const withdraw = h('button', { class: 'cmp-attachment-x', type: 'button', text: '×', 'aria-label': tp('te.remove_file_aria', { nom: x.name }), title: tp('disp.remove_btn') });
     withdraw.addEventListener('click', () => { withdrawRepo((y) => y === x); drawRepo(); });
     const status = h('div', { class: 'trv-repo-st' });
     const line = h('li', { class: 'trv-repo-l' }, thumb,
       h('div', { class: 'trv-repo-c' },
-        h('div', { class: 'trv-repo-n' }, h('span', { class: 'trv-repo-name', text: x.nom, title: x.nom }),
+        h('div', { class: 'trv-repo-n' }, h('span', { class: 'trv-repo-name', text: x.name, title: x.name }),
           h('span', { class: 'faint', text: readableSize(x.fichier.size || 0) })),
         leg, status),
       withdraw);
@@ -88,15 +94,15 @@ export function createUploadTray({
 
   function updateLineRepo(x) {
     const { ligne: line, leg, statut: status, retirer: withdraw } = x.el;
-    line.dataset.etat = x.etat;
-    leg.hidden = x.etat === 'refus' && !leg.value;
-    leg.disabled = x.etat !== 'attente' || repo.envoi;
-    withdraw.hidden = x.etat === 'envoi' || x.etat === 'ok' || repo.envoi;
+    line.dataset.etat = x.state;
+    leg.hidden = x.state === 'refus' && !leg.value;
+    leg.disabled = x.state !== 'attente' || repo.envoi;
+    withdraw.hidden = x.state === 'envoi' || x.state === 'ok' || repo.envoi;
     clear(status);
     status.removeAttribute('role');
-    if (x.etat === 'envoi') status.textContent = tp('te.uploading');
-    else if (x.etat === 'ok') status.textContent = x.bloc ? tp('te.added_to_deck_block', { id: x.bloc }) : tp('te.added_to_deck');
-    else if (x.etat === 'refus') { status.setAttribute('role', 'alert'); status.textContent = x.erreur; }
+    if (x.state === 'envoi') status.textContent = tp('te.uploading');
+    else if (x.state === 'ok') status.textContent = x.bloc ? tp('te.added_to_deck_block', { id: x.bloc }) : tp('te.added_to_deck');
+    else if (x.state === 'refus') { status.setAttribute('role', 'alert'); status.textContent = x.erreur; }
   }
 
   let headRepo = null;
@@ -119,11 +125,11 @@ export function createUploadTray({
       updateLineRepo(x);
     }
     const p = progression(repo.liste);
-    headRepo.etatEl.textContent = p.texte;
-    headRepo.envoyer.textContent = repo.envoi ? tp('te.uploading') : addLabel(p.attente);
-    headRepo.envoyer.hidden = !p.attente && !repo.envoi;
-    headRepo.envoyer.disabled = repo.envoi || !p.attente;
-    headRepo.fermer.textContent = tp(p.attente ? 'common.cancel' : 'common.close');
+    headRepo.etatEl.textContent = p.text;
+    headRepo.envoyer.textContent = repo.envoi ? tp('te.uploading') : addLabel(p.waiting);
+    headRepo.envoyer.hidden = !p.waiting && !repo.envoi;
+    headRepo.envoyer.disabled = repo.envoi || !p.waiting;
+    headRepo.fermer.textContent = tp(p.waiting ? 'common.cancel' : 'common.close');
     headRepo.fermer.disabled = repo.envoi;
   }
 
@@ -142,27 +148,27 @@ export function createUploadTray({
    */
   async function sendRepo() {
     if (repo.envoi || !canWrite()) return;
-    const batch = repo.liste.filter((x) => x.etat === 'attente');
+    const batch = repo.liste.filter((x) => x.state === 'attente');
     if (!batch.length) return;
     repo.envoi = true;
     let first = null;
     let stop = null;
     for (const x of batch) {
       if (state.demonte) return;
-      if (stop) { x.etat = 'refus'; x.erreur = depositRefusal(stop, x.nom); continue; }
-      x.etat = 'envoi';
+      if (stop) { x.state = 'refus'; x.erreur = depositRefusal(stop, x.name); continue; }
+      x.state = 'envoi';
       drawRepo();
       try {
-        const r = await sendFile(fileDepositPath(tid, docId, x.nom, x.legende), x.fichier);
-        x.etat = 'ok';
+        const r = await sendFile(fileDepositPath(tid, docId, x.name, x.legende), x.fichier);
+        x.state = 'ok';
         if (r && r.block) {
           x.bloc = r.block.id;
           if (first === null) first = r.block.id;
           if (!state.demonte) setBlock(r.block);
         }
       } catch (e) {
-        x.etat = 'refus';
-        x.erreur = depositRefusal(e, x.nom, x.fichier.size);
+        x.state = 'refus';
+        x.erreur = depositRefusal(e, x.name, x.fichier.size);
         if ([401, 404].includes(e.status) || (e.body && e.body.error === 'thread_closed')) stop = e;
       }
     }
@@ -171,7 +177,7 @@ export function createUploadTray({
     drawRepo();
     if (first !== null) { choose(first, true); read(); }
     // all gone: the tray withdraws by itself, the count says the result
-    if (progression(repo.liste).fini && !repo.liste.some((x) => x.etat === 'refus')) {
+    if (progression(repo.liste).finished && !repo.liste.some((x) => x.state === 'refus')) {
       repo.minuteur = setTimeout(() => { if (!state.demonte && !repo.envoi) closeRepo(); }, ACK_MS);
     }
   }

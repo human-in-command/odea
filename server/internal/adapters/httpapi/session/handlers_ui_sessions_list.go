@@ -36,7 +36,7 @@ func supportsHotEffort(installationCaps, sessionCaps []byte) bool {
 	const key = "odea/session.effort.set"
 	hot := false
 	for _, raw := range [][]byte{installationCaps, sessionCaps} {
-		_, present, missing := httpx.ExtractDeclarationMaps(raw)
+		present, missing := httpx.ExtractDeclarationMaps(raw)
 		if _, ok := present[key]; ok {
 			hot = true
 		}
@@ -50,7 +50,6 @@ func supportsHotEffort(installationCaps, sessionCaps []byte) bool {
 func (h *Handler) handleUIListSessionsParity(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context())))
 	r = r.WithContext(ctx)
-	defer func() { timer.LogRouteIfSlow(h.deps.Logger, "GET /api/v3/ui/sessions", httpx.UiSessionsSlowThreshold) }()
 
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

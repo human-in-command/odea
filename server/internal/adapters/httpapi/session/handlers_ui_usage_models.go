@@ -16,7 +16,6 @@ import (
 func (h *Handler) handleUIUsageModels(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context())))
 	r = r.WithContext(ctx)
-	defer func() { timer.LogRouteIfSlow(h.deps.Logger, "GET /api/v3/ui/usage/models", httpx.UiUsageSlowThreshold) }()
 
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

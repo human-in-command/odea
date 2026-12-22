@@ -1905,6 +1905,36 @@ export interface Apiv3MeasuredPresence {
   domains: string[] | null;
 }
 
+/** Go: odea/shared/apiv3.MemoryJoinableThread */
+export interface Apiv3MemoryJoinableThread {
+  thread_id: number;
+  subject: string;
+  matches: number;
+  join: string;
+}
+
+/** Go: odea/shared/apiv3.MemoryResultKind */
+export type Apiv3MemoryResultKind = 'decision' | 'document' | 'message' | 'thread';
+
+/** Go: odea/shared/apiv3.MemorySearchResponse */
+export interface Apiv3MemorySearchResponse {
+  results: Apiv3MemorySearchResult[] | null;
+  joinable: Apiv3MemoryJoinableThread[] | null;
+  next?: string;
+}
+
+/** Go: odea/shared/apiv3.MemorySearchResult */
+export interface Apiv3MemorySearchResult {
+  kind: Apiv3MemoryResultKind;
+  id: number;
+  thread_id: number;
+  thread_subject: string;
+  at: string;
+  author?: string;
+  excerpt: string;
+  open: string;
+}
+
 /** Go: odea/shared/apiv3.MergedRepository */
 export interface Apiv3MergedRepository {
   id: number;
@@ -8163,6 +8193,7 @@ export interface UiDeckInboxItemJSON {
   created_at: string;
   version_max: number;
   resuming: boolean;
+  turn: Apiv3DeckTurn;
   preview_attachment_ids: number[] | null;
   excerpt: string;
   has_images: boolean;
@@ -10209,6 +10240,7 @@ export interface Routes {
   'GET /api/v3/projects/{repo_id}/{sub}': ListVersionsPayload | Apiv3ProjectView;
   'GET /api/v3/pulse': Apiv3PulseResponse;
   'GET /api/v3/requests/{message_id}': Apiv3RequestDetailResponse;
+  'GET /api/v3/search': Apiv3MemorySearchResponse;
   'GET /api/v3/selfdoc': UiUISelfDoc;
   'GET /api/v3/services': ServicesPayload;
   'GET /api/v3/services/published': ServicesPayload;

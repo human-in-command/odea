@@ -33,7 +33,7 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
   function textModel(body) {
     /** @type {Text[]} */
     const nodeList = [];
-    /** @type {{ t: string, saut: boolean }[]} */
+    /** @type {{ t: string, jump: boolean }[]} */
     const segs = [];
     /** @type {Element | null} */
     let parent = null;
@@ -42,7 +42,7 @@ export function createRemarkSend({ state, tid, docId, block, read, words }) {
     });
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       const tn = /** @type {Text} */ (n), b = /** @type {Element} */ (tn.parentElement).closest(TEXT_BLOCKS);
-      segs.push({ t: tn.data, saut: b !== parent });
+      segs.push({ t: tn.data, jump: b !== parent });
       parent = b;
       nodeList.push(tn);
     }

@@ -58,13 +58,13 @@ export function createDeckGrid({
   function gridSummary() {
     const ch = choice();
     const b = summary(state.blocs, ch);
-    const shares = [...ch.map((c) => accountLabel(c.cle, b.par[filterId(c.cle)], ch)), accountLabel('commente', b.par.commente, ch)];
+    const shares = [...ch.map((c) => accountLabel(c.key, b.counts[filterId(c.key)], ch)), accountLabel('commente', b.counts.commente, ch)];
     return h('div', { class: 'trv-g-summary' },
       h('b', { class: 'trv-g-summary-n' }, summaryLabel(b), h('small', { text: tp(b.total > 1 ? 'te.blocks_decided_many' : 'te.blocks_decided_one') })),
-      h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', b.tranches, { total: b.total }) },
-        b.parts.map((p) => h('i', { class: p.classe, style: `width:${p.pct}%` }))),
+      h('div', { class: 'trv-prog', role: 'img', 'aria-label': tn('trv.blocks_decided_of', b.decided, { total: b.total }) },
+        b.parts.map((p) => h('i', { class: p.cssClass, style: `width:${p.pct}%` }))),
       h('span', { class: 'trv-g-summary-d' }, state.mode === 'mobile' ? null : `${shares.join(' · ')} · `,
-        h('b', { text: accountLabel('to_review', b.par.to_review, ch) })),
+        h('b', { text: accountLabel('to_review', b.counts.to_review, ch) })),
       state.mode === 'mobile' ? mToggle : null);
   }
 
@@ -77,9 +77,9 @@ export function createDeckGrid({
     if (b.type !== 'attachment') {
       const a = textPreview(b);
       return h('div', { class: 'trv-v-ap md' }, h('span', { class: 'trv-v-genre', text: tp('te.kind_text') }),
-        a.titre ? h('b', { text: a.titre }) : null, h('p', { text: a.extrait }));
+        a.title ? h('b', { text: a.title }) : null, h('p', { text: a.excerpt }));
     }
-    return renders.prendre(`g${attachmentKey(b)}`, () => {
+    return renders.take(`g${attachmentKey(b)}`, () => {
       const image = /^image\//.test(p.type || '') && !p.deleted;
       const pdf = p.type === 'application/pdf' && !p.deleted;
       // a video shows its server thumbnail and the play sign; a sound, its speaker; both
@@ -112,7 +112,7 @@ export function createDeckGrid({
    */
   function blockThumbnail(b) {
     const ch = choice();
-    const s = b.archived ? { cle: 'archive', libelle: tp('te.archived_cap') } : (blockSign(b, ch) || { cle: 'to_review', libelle: tp('trv.st_to_see') });
+    const s = b.archived ? { key: 'archive', label: tp('te.archived_cap') } : (blockSign(b, ch) || { key: 'to_review', label: tp('trv.st_to_see') });
     const chosen = b.id === state.courant && state.entete === null;
     const n = (b.remarks || []).length;
     const np = openOnesOf(b).length;
@@ -121,12 +121,12 @@ export function createDeckGrid({
     const signs = [
       np && !b.archived ? h('span', { class: 'trv-v-prop', title: proposalsLabel(np), 'aria-label': proposalsLabel(np) }, ic('proposition'), String(np)) : null,
       n ? h('span', { class: 'trv-v-rq', 'aria-label': remarksLabel(n) }, ic('bulle'), String(n)) : null,
-      brs.a(b.id) ? h('i', { class: 'trv-rq-br', title: tp('te.unsent_remark_tip') }) : null];
+      brs.has(b.id) ? h('i', { class: 'trv-rq-br', title: tp('te.unsent_remark_tip') }) : null];
     const sig = h('span', { class: 'trv-v-s', text: `${authorName(b.author)} · ${when(b.modified_at || b.created_at)} · v${b.version}` });
-    const art = h('article', { class: `trv-v st-${s.cle}${chosen ? ' foc' : ''}${b.status === 'discarded' && !b.archived ? ' ecarte' : ''}${b.archived ? ' archive' : ''}`,
-      dataset: { bloc: b.id, f: `c${b.id}` }, tabindex: '-1', 'aria-label': `${tp('te.block_n', { id: b.id })}, ${s.libelle.toLowerCase()}` },
+    const art = h('article', { class: `trv-v st-${s.key}${chosen ? ' foc' : ''}${b.status === 'discarded' && !b.archived ? ' ecarte' : ''}${b.archived ? ' archive' : ''}`,
+      dataset: { bloc: b.id, f: `c${b.id}` }, tabindex: '-1', 'aria-label': `${tp('te.block_n', { id: b.id })}, ${s.label.toLowerCase()}` },
     h('div', { class: 'trv-v-frame' }, thumbnailPreview(b),
-      h('span', { class: `trv-v-st st-${s.cle}` }, STATUS_ICON[s.cle] ? ic(STATUS_ICON[s.cle]) : pill(s.cle), h('span', { class: 'trv-v-st-l', text: s.libelle })),
+      h('span', { class: `trv-v-st st-${s.key}` }, STATUS_ICON[s.key] ? ic(STATUS_ICON[s.key]) : pill(s.key), h('span', { class: 'trv-v-st-l', text: s.label })),
       h('span', { class: 'trv-num trv-v-num', text: `#${b.id}` })),
     h('div', { class: 'trv-v-p' },
       b.type === 'attachment' ? [h('div', { class: 'trv-v-t' }, h('b', { text: shortName(b) }), signs), sig]
@@ -158,8 +158,8 @@ export function createDeckGrid({
     for (const ban of [banner(v), draftBanner(v)]) if (ban) zone.appendChild(ban);
     const g = h('div', { class: 'trv-grid', style: `--cols:${gridColumns(state.mode)}` });
     for (const s of v.sections) {
-      if (s.entete) g.appendChild(h('div', { class: 'trv-g-title' }, header(s.entete, s)));
-      for (const b of s.blocs) g.appendChild(isSection(b) ? h('div', { class: 'trv-g-title' }, header(b)) : blockThumbnail(b));
+      if (s.head) g.appendChild(h('div', { class: 'trv-g-title' }, header(s.head, s)));
+      for (const b of s.blocks) g.appendChild(isSection(b) ? h('div', { class: 'trv-g-title' }, header(b)) : blockThumbnail(b));
     }
     zone.appendChild(g);
     zone.scrollTop = scroll;
@@ -167,7 +167,7 @@ export function createDeckGrid({
   }
 
   /** The thumbnail ids of each section, for the arrows. */
-  const gridGroups = () => visible().sections.map((s) => s.blocs.filter((b) => !isSection(b)).map((b) => b.id));
+  const gridGroups = () => visible().sections.map((s) => s.blocks.filter((b) => !isSection(b)).map((b) => b.id));
 
   /** The columns the grid shows (fewer on a narrow desktop). */
   function viewsColumns() {
@@ -200,7 +200,7 @@ export function createDeckGrid({
       h('span', { text: decideRestLabel(remainder) }));
     bTr.addEventListener('click', () => {
       state.filtre = remainder ? 'to_review' : 'tout';
-      const first = filteredView(aShow(), state.filtre, choice()).cartes[0];
+      const first = filteredView(aShow(), state.filtre, choice()).cards[0];
       state.garde = null;
       state.courant = first ? first.id : null;
       setView(tp('te.sc_list'), false);

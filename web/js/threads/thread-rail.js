@@ -20,33 +20,56 @@ import { cardSummary, setBy, terminatedLine, wakeupLine, wakeupsSig } from '../w
 import { formWakeup } from '../wakeups/wakeups-ui.js';
 import { ic, isTeamThread, teamScopeLabel, threadEssence, threadTagsHead } from './thread-prefs.js';
 
+/** @typedef {import('./thread-prefs.js').ThreadDetail} ThreadDetail */
+/** @typedef {import('./thread-prefs.js').RailElement} RailElement */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3AgentIdentity} AgentIdentity */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ThreadDecision &
+ *   {session_id?: number|null}} Decision */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3ThreadWakeup} Wakeup */
+/** @typedef {import('../../../tests/front/types/api.generated.js').MessagingThreadDetailParticipantResponse} Participant */
+/** @typedef {{button: HTMLElement, panel: HTMLElement}} ActionPanel */
+
 const SHEET_IN_RAIL = '(max-width: 1199px)';
 export function sheetInRail() { return matchMedia(SHEET_IN_RAIL).matches; }
 export function onPhone() { return matchMedia('(max-width: 640px)').matches; }
 
+/**
+ * @param {Parameters<typeof sessionNameEl>[0]} p
+ * @param {Node|string|null} [extra]
+ */
 export function person(p, extra) {
   return h('span', null, sessionNameEl(p), extra || null);
 }
 
+/** @param {AgentIdentity|string|null|undefined} a */
 export function agentInline(a) {
   return a ? sessionNameEl(a) : 'Odea';
 }
 
+/** @param {RailElement} rail */
 export function openRail(rail) {
   if (rail.classList.contains('ouvert')) return;
   rail.classList.add('ouvert');
-  if (rail.__voile) rail.__voile.hidden = false;
+  if (rail.__veil) rail.__veil.hidden = false;
   const close = $('.rail-close', rail);
   if (close) close.focus({ preventScroll: true });
 }
 
+/**
+ * @param {RailElement|null} rail
+ * @param {boolean} [renderFocus]
+ */
 export function closeRail(rail, renderFocus) {
   if (!rail || !rail.classList.contains('ouvert')) return;
   rail.classList.remove('ouvert');
-  if (rail.__voile) rail.__voile.hidden = true;
+  if (rail.__veil) rail.__veil.hidden = true;
   if (renderFocus && rail.__menuBtn && rail.__menuBtn.isConnected) rail.__menuBtn.focus();
 }
 
+/**
+ * @param {RailElement} rail
+ * @param {string} sel
+ */
 export function showAtRail(rail, sel) {
   if (sheetInRail()) openRail(rail);
   const card = $(sel, rail);
@@ -59,18 +82,27 @@ export function showAtRail(rail, sel) {
   });
 }
 
-/** At the top of the mobile "Le fil" drawer: title, tags, activity, and visibility. */
+/**
+ * At the top of the mobile "Le fil" drawer: title, tags, activity, and visibility.
+ * @param {ThreadDetail} t
+ * @param {RailElement} rail
+ * @param {ActionPanel|null} openTeam
+ */
 export function railIdent(t, rail, openTeam) {
   const tags = threadTagsHead(t);
   return h('div', { class: 'rail-ident' },
     h('h2', { class: 'rail-ident-title', text: t.subject }),
     h('div', { class: 'rail-ident-under' }, tags, h('span', { class: 'rail-ident-act', text: threadEssence(t) })),
     isHidden(t) ? h('p', { class: 'rail-ident-vis' }, h('span', { text: visibilityLine(t) }),
-      openTeam ? h('button', { class: 'link', type: 'button', text: openTeam.bouton.textContent,
-        onclick: () => { closeRail(rail); openTeam.bouton.click(); } }) : null) : null);
+      openTeam ? h('button', { class: 'link', type: 'button', text: openTeam.button.textContent,
+        onclick: () => { closeRail(rail); openTeam.button.click(); } }) : null) : null);
 }
 
-/** The goal card at the top of the right column, compact. */
+/**
+ * The goal card at the top of the right column, compact.
+ * @param {ThreadDetail} t
+ * @param {HTMLElement|null} putDown the "set goal" button
+ */
 export function goalCard(t, putDown) {
   if (!t.goal && !putDown) return null;
   if (putDown) {
@@ -80,24 +112,26 @@ export function goalCard(t, putDown) {
   }
   const card = h('div', { class: 'card thread-goal' });
   const status = h('div', { class: 'goal-confirm-status' });
+  /** @type {HTMLButtonElement|null} */
   let confirmBtn = null;
   if (putDown && canConfirmGoal(t)) {
-    confirmBtn = h('button', {
+    const button = /** @type {HTMLButtonElement} */ (h('button', {
       class: 'chip goal-confirm-btn',
       type: 'button',
       text: tp('fil.goal_confirm'),
       title: tp('fil.goal_confirm_tip'),
-    });
-    confirmBtn.addEventListener('click', async () => {
-      confirmBtn.disabled = true;
+    }));
+    button.addEventListener('click', async () => {
+      button.disabled = true;
       clear(status);
       try {
         await api('POST', `/api/v3/admin/threads/${t.id}/goal/confirm`, {});
       } catch (e) {
         if (e.status !== 401) clear(status).appendChild(errorBox(e));
-        confirmBtn.disabled = false;
+        button.disabled = false;
       }
     });
+    confirmBtn = button;
   }
   const actions = (confirmBtn || putDown)
     ? h('span', { class: 'goal-actions' }, confirmBtn, putDown)
@@ -116,6 +150,7 @@ export function goalCard(t, putDown) {
 const PREVIEW_WAKEUPS = 2;
 const expandedAllWakeups = new Set();
 
+/** @param {RailElement} rail */
 function showWakeups(rail) {
   const card = $('.thread-wakeups', rail);
   if (!card) return;
@@ -123,19 +158,31 @@ function showWakeups(rail) {
   showAtRail(rail, '.thread-wakeups');
 }
 
+/**
+ * @param {ThreadDetail} t
+ * @param {RailElement} rail
+ */
 export function wakeupBannerOf(t, rail) {
   return wakeupsBanner(t.wakeups, () => showWakeups(rail));
 }
 
+/**
+ * @param {ThreadDetail} t
+ * @param {RailElement} rail
+ */
 export function wakeupPillOf(t, rail) {
   return threadPill(t.wakeups, () => showWakeups(rail));
 }
 
+/**
+ * @param {ThreadDetail} t
+ * @param {Wakeup} r
+ */
 function activeWakeup(t, r) {
   const status = h('div', { class: 'reveil-stat' });
   const withdraw = h('button', { class: 'chip ghost wakeup-withdraw', type: 'button', text: tp('fil.remove_btn'),
     title: tp('fil.remove_wakeup_tip', { n: r.number }) });
-  withdraw.addEventListener('click', async (ev) => {
+  withdraw.addEventListener('click', async (/** @type {MouseEvent} */ ev) => {
     ev.stopPropagation();
     if (!withdraw.dataset.arme) {
       withdraw.dataset.arme = '1';
@@ -167,6 +214,10 @@ function activeWakeup(t, r) {
     status);
 }
 
+/**
+ * @param {HTMLElement} card
+ * @param {ThreadDetail} t
+ */
 export function updateWakeups(card, t) {
   const expandedAll = expandedAllWakeups.has(t.id);
   const sig = `${expandedAll ? '1' : '0'}|${wakeupsSig(t.wakeups, t.ended_wakeups)}`;
@@ -178,7 +229,7 @@ export function updateWakeups(card, t) {
   $('.sub', card).textContent = (!activeOnes.length && !terminatedOnes.length) ? tr('threads.no_wakeup') : cardSummary(activeOnes, terminatedOnes);
   const list = clear($('.wakeups-list', card));
   const visible = expandedAll ? activeOnes : activeOnes.slice(0, PREVIEW_WAKEUPS);
-  for (const r of visible) list.appendChild(activeWakeup(t, r));
+  for (const r of visible) list.appendChild(activeWakeup(t, /** @type {Wakeup} */ (r)));
   if (activeOnes.length > PREVIEW_WAKEUPS) {
     const remainder = activeOnes.length - PREVIEW_WAKEUPS;
     list.appendChild(h('button', {
@@ -195,7 +246,7 @@ export function updateWakeups(card, t) {
   if (terminatedOnes.length) {
     list.appendChild(h('details', { class: 'wakeups-done' },
       h('summary', { text: tp('fil.done_24h', { n: terminatedOnes.length }) }),
-      terminatedOnes.map((r) => h('div', { class: 'reveil finished', dataset: { n: r.number } },
+      terminatedOnes.map((/** @type {Wakeup} */ r) => h('div', { class: 'reveil finished', dataset: { n: r.number } },
         h('div', { class: 'wakeup-head' },
           h('span', { class: 'wakeup-text' }, clockIcon(),
             h('span', { text: ` ${r.number} · ${r.body}` }))),
@@ -204,6 +255,7 @@ export function updateWakeups(card, t) {
   }
 }
 
+/** @param {ThreadDetail} t */
 export function cardWakeups(t) {
   const form = t.state === 'open' ? formWakeup(t) : null;
   const card = h('details', { class: 'ligne thread-wakeups',
@@ -211,7 +263,7 @@ export function cardWakeups(t) {
   h('summary', null, clockIcon(), h('span', { class: 'line-t', text: tr('threads.wakeups') }),
     h('span', { class: 'sub' }), form ? form.boutonTete : null));
   if (form) {
-    form.boutonTete.addEventListener('click', (ev) => {
+    form.boutonTete.addEventListener('click', (/** @type {MouseEvent} */ ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       const open = form.panneau.hidden || !card.open;
@@ -227,10 +279,13 @@ export function cardWakeups(t) {
   return card;
 }
 
-/** Detail and life log of the thread, folded at the bottom of the right column. */
+/**
+ * Detail and life log of the thread, folded at the bottom of the right column.
+ * @param {ThreadDetail} t
+ */
 export function threadFacts(t) {
   const dl = h('dl', { class: 'kv' });
-  const row = (k, ...v) => { dl.append(h('dt', { text: k }), h('dd', null, ...v)); };
+  const row = (/** @type {string} */ k, /** @type {unknown[]} */ ...v) => { dl.append(h('dt', { text: k }), h('dd', null, ...v)); };
   row(tp('fil.created'), t.created_by ? person(t.created_by) : '—', ` · ${when(t.created_at)}`);
   row(tp('fil.activity'), `${when(t.last_activity_at)} (${ago(t.last_activity_at)})`);
   const acc = accessLabel(t);
@@ -238,7 +293,7 @@ export function threadFacts(t) {
     ? teamScopeLabel(t)
     : (acc ? (t.access === 'free' ? tr('threads.tag_open_access') : tr('threads.tag_invite_access')) : null);
   if (scopeOrAcc) row(tp('fil.access'), scopeOrAcc);
-  const m = t.mandate || {};
+  const m = /** @type {Partial<ThreadDetail['mandate']>} */ (t.mandate || {});
   if (m.holder) {
     dl.append(
       h('dt', { text: tp('fil.pilotage'), title: tp('fil.mandate') }),
@@ -258,11 +313,11 @@ export function threadFacts(t) {
   if (t.refers_to) row(tp('fil.follows'), h('button', { class: 'link', type: 'button', text: tp('ev.thread_n', { n: t.refers_to }),
     onclick: () => { navigate(`/threads/${t.refers_to}`); } }));
 
-  const { historique: historyList } = splitThreadDecisions(t.decisions);
+  const { historique: historyList } = splitThreadDecisions(t.decisions || []);
   const journal = historyList.length ? h('div', { class: 'facts-journal' },
     h('div', { class: 'facts-journal-t', text: tp('fil.journal_of', { n: historyList.length }) }),
-    historyList.map((/** @type {any} */ d) => h('div', { class: 'facts-journal-i' },
-      h('span', { class: 'facts-journal-m', text: `${DECISION_KIND[d.kind] || d.kind} · ${when(d.created_at)}` }),
+    historyList.map((d) => h('div', { class: 'facts-journal-i' },
+      h('span', { class: 'facts-journal-m', text: `${DECISION_KIND[/** @type {keyof typeof DECISION_KIND} */ (d.kind)] || d.kind} · ${when(d.created_at)}` }),
       h('span', { text: d.text })))) : null;
 
   const subSummary = [scopeOrAcc, `#${t.id}`].filter(Boolean).join(' · ');
@@ -272,6 +327,10 @@ export function threadFacts(t) {
     h('div', { class: 'line-body' }, dl, journal));
 }
 
+/**
+ * @param {Decision} d
+ * @param {Map<string, Participant[]>|null} people
+ */
 function decisionAuthor(d, people) {
   const same = d.author && people ? people.get(d.author) : null;
   if (!same || !same.length) return null;
@@ -279,13 +338,15 @@ function decisionAuthor(d, people) {
     || same.find((p) => p.session_id == null)
     || (d.session_id == null && same.length === 1 ? same[0] : null);
   if (who) return who;
-  const bare = Object.assign({}, same[0]);
-  delete bare.session_id;
-  delete bare.session_code;
-  delete bare.session_role;
+  const { session_id: _id, session_code: _code, session_role: _role, ...bare } = same[0];
   return bare;
 }
 
+/**
+ * @param {Decision} d
+ * @param {Map<string, Participant[]>} people
+ * @param {string|null} human
+ */
 function decisionLine(d, people, human) {
   const who = decisionAuthor(d, people);
   return h('div', { class: 'decision' },
@@ -293,20 +354,28 @@ function decisionLine(d, people, human) {
     h('div', { class: 'meta' },
       d.said_by_human ? tag(tp('fil.said_by', { qui: (d.said_by && d.said_by.name) || human || tp('fil.the_human') }),
         tp('fil.human')) : null,
-      who ? sessionNameEl(who) : h('span', { text: d.author ? humanAgent(d.author) : 'Odea', title: d.author || '' }),
+      // Cast: the sheet's participants carry null where `Identity` leaves a field out; the
+      // name helper reads both the same way.
+      who ? sessionNameEl(/** @type {Parameters<typeof sessionNameEl>[0]} */ (/** @type {unknown} */ (who))) : h('span', { text: d.author ? humanAgent(d.author) : 'Odea', title: d.author || '' }),
       h('span', { text: when(d.created_at) }),
       d.message_id ? h('span', { text: `message #${d.message_id}` }) : null));
 }
 
-/** Real business decisions (`kind === 'decision'`), separate from the life log. */
+/**
+ * Real business decisions (`kind === 'decision'`), separate from the life log.
+ * @param {ThreadDetail} t
+ */
 export function decisionsBlock(t) {
   const { decisions: real } = splitThreadDecisions(t.decisions);
   const aMore = (t.decisions_total || 0) > (t.decisions || []).length;
   if (!real.length && !aMore) return null;
+  /** @type {Map<string, Participant[]>} */
   const people = new Map();
   (t.participants || []).forEach((p) => {
-    if (!people.has(p.handle)) people.set(p.handle, []);
-    people.get(p.handle).push(p);
+    const handle = p.handle || '';
+    const known = people.get(handle) || [];
+    known.push(p);
+    people.set(handle, known);
   });
   const box = h('div', { class: 'line-body' });
   const subTxt = real.length ? String(real.length) : tp('fil.browse');
@@ -340,17 +409,21 @@ export function decisionsBlock(t) {
   return wrap;
 }
 
-/** The badge of guests by code in the thread header. */
+/**
+ * The badge of guests by code in the thread header.
+ * @param {ThreadDetail} t
+ * @param {ActionPanel|null} gateway
+ */
 export function guestsBadge(t, gateway) {
   const l = guestsLabel(t.guests);
   if (!l) return null;
   return h('button', {
     type: 'button',
-    class: `th-guests${l.entres ? ' entered' : ''}`,
+    class: `th-guests${l.entered ? ' entered' : ''}`,
     title: l.title,
     onclick: () => {
-      if (gateway && gateway.bouton) gateway.bouton.click();
+      if (gateway && gateway.button) gateway.button.click();
     },
   },
-  h('span', { class: 'th-invites-ic', 'aria-hidden': 'true', text: '⚠' }), h('span', { text: l.texte }));
+  h('span', { class: 'th-invites-ic', 'aria-hidden': 'true', text: '⚠' }), h('span', { text: l.text }));
 }

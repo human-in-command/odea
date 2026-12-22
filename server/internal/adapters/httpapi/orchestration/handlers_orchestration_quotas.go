@@ -338,9 +338,6 @@ func renderModelSelectionView(view orchestrationapp.ModelSelectionView) modelSel
 func (h *Handler) handleGetUIModelSelection(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(r.Context())
 	r = r.WithContext(ctx)
-	defer func() {
-		timer.LogRouteIfSlow(h.deps.Logger, "GET /api/v3/ui/model-selection", httpx.SlowStageThreshold)
-	}()
 	actor, _ := httpx.ActorFromContext(r.Context())
 	view, err := h.deps.Orchestration.GetUIModelSelection(r.Context(), actor)
 	timer.Mark("get_model_selection")
@@ -391,7 +388,6 @@ type listUIToolAccountsResponseJSON struct {
 func (h *Handler) handleListUIToolAccounts(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(r.Context())
 	r = r.WithContext(ctx)
-	defer func() { timer.LogRouteIfSlow(h.deps.Logger, "GET /api/v3/ui/tool-accounts", httpx.SlowStageThreshold) }()
 	actor, _ := httpx.ActorFromContext(r.Context())
 	list, err := h.deps.Orchestration.ListUIToolAccounts(r.Context(), actor)
 	timer.Mark("list_tool_accounts")

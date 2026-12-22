@@ -11,6 +11,8 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 type fakeParentMachine struct {
@@ -100,19 +102,14 @@ func TestUnknownSessionLogsParentComm(t *testing.T) {
 	var logs []string
 	sv := &Service{
 		API: func(method, path string, body any, session int64) (any, error) {
-			return pyjson.O("sessions", []any{}), nil
+			return v3fake.JSON(apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{}}), nil
 		},
 		Machine: fakeParentMachine{parents: map[int]int{myPID: myPPID}},
 		Grammar: g,
 		Journal: func(m string) { logs = append(logs, m) },
 	}
 
-	req := map[string]any{
-		"v":       int64(g.Protocol),
-		"command": "whoami",
-		"args":    map[string]any{},
-		"hints":   map[string]any{},
-	}
+	req := wireRequest{V: int64(g.Protocol), Command: "whoami", Args: commandArgs{}}
 	resp := callHandle(t, sv, req, myPID, true)
 	if code, _ := pyjson.Int(resp.Get("code")); code != grammar.REFUSAL {
 		t.Fatalf("Handle code = %d, want refusal (%d)", code, grammar.REFUSAL)

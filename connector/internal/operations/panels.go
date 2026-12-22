@@ -19,12 +19,13 @@ const maxPanelsPerRow = 3
 
 // panelDeposit is what one call writes in a deck.
 type panelDeposit struct {
-	section string
-	text    string // its title included; "" without text
-	files   []preReadFile
-	choices []docChoice // nil without choices
-	each    bool        // one panel per file, instead of one panel for all
-	beside  bool        // one panel: beside the previous one; several: side by side
+	section   string
+	text      string // its title included; "" without text
+	files     []preReadFile
+	choices   []docChoice // nil without choices
+	recommend *int64      // the recommended choice, 1-based; nil when none
+	each      bool        // one panel per file, instead of one panel for all
+	beside    bool        // one panel: beside the previous one; several: side by side
 }
 
 func (p panelDeposit) empty() bool {
@@ -67,6 +68,10 @@ func readPanelDeposit(a A, text *string, again string) (panelDeposit, error) {
 		return panelDeposit{}, err
 	}
 	p.choices = choices
+	p.recommend = strictArgInt64Ptr(a.Any("recommend"))
+	if err := checkRecommend(p.recommend, choices, again); err != nil {
+		return panelDeposit{}, err
+	}
 	p.beside = a.Bool("beside")
 	contents := panelContents(p.text, files)
 	switch {
@@ -118,6 +123,8 @@ type depositedPanels struct {
 	lastID string   // the last block written, section excepted
 	round  int64
 	raw    any
+	// warnings the last answer that carried them gave; nil when none did
+	warnings []apiv3.DeckWarning
 }
 
 // depositPanels writes the section, then the panel of the call: its text and
@@ -152,10 +159,11 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 	opening := "" // the block that opens the panel, once there
 	if p.text != "" {
 		body := blockAddRequest{
-			Type:    "text",
-			Content: p.text,
-			Choices: p.choices,
-			Beside:  p.beside,
+			Type:        "text",
+			Content:     p.text,
+			Choices:     p.choices,
+			Recommended: p.recommend,
+			Beside:      p.beside,
 		}
 		var br apiv3.BlockCreatedResponse
 		raw, err := g.sendTyped("POST", base+"/blocks", body, &br)
@@ -164,6 +172,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		}
 		d.raw = raw
 		note(br.Round)
+		d.setWarnings(br.Warnings)
 		blk := br.Block
 		if blk.ID == 0 {
 			_ = decodeContentValue(rawBytesOf(raw), &blk)
@@ -181,6 +190,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 	if p.choices != nil {
 		choices = marshalChoicesWire(p.choices)
 	}
+	var withChoices []apiv3.BlockResponse // the file blocks that open a panel with choices
 	for i, f := range p.files {
 		var caption, beside, panel any
 		// --each: the first file opens the row
@@ -207,11 +217,23 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		note(o.Round)
 		if o.Block.ID > 0 {
 			d.labels = append(d.labels, remember(&o.Block, "")+" ("+f.name+")")
+			if fileChoices != nil {
+				withChoices = append(withChoices, o.Block)
+			}
 			if !p.each && opening == "" {
 				opening = d.lastID
 			}
 		} else {
 			d.labels = append(d.labels, f.name)
+		}
+	}
+	// a file cannot carry its recommended choice with it: it is set on the block after
+	for _, b := range withChoices {
+		if p.recommend == nil {
+			break
+		}
+		if err := g.recommendBlock(thread, b, *p.recommend, &d); err != nil {
+			return d, err
 		}
 	}
 	return d, nil
@@ -225,19 +247,22 @@ func (g *Operations) rememberOnlyBlock(thread, docID string, d depositedPanels) 
 	}
 }
 
-// seenByHuman appends to the line of a write what the human will see of the
-// deck. The write is already done: a failed reading only says where to look.
-func (g *Operations) seenByHuman(line, thread, docID string, full bool) string {
+// seenWith appends to the line of a write what the human will see of the deck,
+// and the warnings the write's answer carried, each with the command that fixes
+// it. The write is already done: a failed reading only says where to look.
+func (g *Operations) seenWith(line, thread, docID string, full bool, warnings []apiv3.DeckWarning) string {
 	var d apiv3.DeckResponse
 	_, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+docID, &d)
 	if err != nil || d.Blocks == nil {
-		return line + "\nWhat the human will see: odea doc " + thread + " " + docID
+		out := line + "\nWhat the human will see: odea doc " + thread + " " + docID
+		return appendWarnings(out, warningLines(nil, thread, docID, warnings))
 	}
 	limit := panelSummaryMax
 	if full {
 		limit = 0
 	}
-	return line + "\n" + attached(panelSummary(&d, thread, limit))
+	out := line + "\n" + attached(panelSummary(&d, thread, limit))
+	return appendWarnings(out, warningLines(&d, thread, docID, warnings))
 }
 
 // panelSummary: what the human will see of a deck, panel by panel: what each
@@ -274,7 +299,7 @@ func panelSummary(d *apiv3.DeckResponse, thread string, limit int) []string {
 			line += " · no choices"
 		} else {
 			decisions++
-			line += " · choices: " + choiceList(b.Choices)
+			line += " · choices: " + choiceListFor(b)
 			if st := derefStr(b.Status); st != "" && st != "to_review" {
 				line += " · decided: " + decidedLabel(b, st)
 			}
@@ -293,7 +318,7 @@ func panelSummary(d *apiv3.DeckResponse, thread string, limit int) []string {
 		cut := len(lines) - limit
 		lines = append([]string{"  … " + strconv.Itoa(cut) + " more above (odea doc " + thread + " " + docID + ")"}, lines[cut:]...)
 	}
-	return append([]string{head}, lines...)
+	return append([]string{questionLine(d), head}, lines...)
 }
 
 func panelSummaryHeader(d *apiv3.DeckResponse, decisions int) string {

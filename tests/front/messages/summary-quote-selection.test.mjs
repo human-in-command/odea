@@ -325,8 +325,8 @@ test('folded summary, expanded full body, fallback odea:citer without tid, and F
   textarea.focus = () => { focused += 1; };
   let previewUpdates = 0;
   const targetedAuthors = [];
-  composerZone.__majReponse = () => { previewUpdates += 1; };
-  composerZone.__ciblerAuteur = (author) => { targetedAuthors.push(author); };
+  composerZone.__updateReply = () => { previewUpdates += 1; };
+  composerZone.__targetAuthor = (author) => { targetedAuthors.push(author); };
   composerZone.appendChild(textarea);
 
   const msg = {

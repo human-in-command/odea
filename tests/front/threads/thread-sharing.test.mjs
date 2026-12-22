@@ -43,8 +43,8 @@ cas('teamGroups: the liaison and open shared threads, by team', () => {
   const g = P.teamGroups(nodes);
   assert.deepEqual([...g.keys()], [9]);
   const e = g.get(9);
-  assert.equal(e.libelle, 'Essai › Recette');
-  assert.deepEqual(e.noeuds.map((x) => (x.sess ? x.sess.code : x.fil.id)), ['liaiz', 1, 2]);
+  assert.equal(e.label, 'Essai › Recette');
+  assert.deepEqual(e.nodes.map((x) => (x.sess ? x.sess.code : x.fil.id)), ['liaiz', 1, 2]);
   assert.equal(e.cx, (0 + 10 + 10) / 3);
 });
 

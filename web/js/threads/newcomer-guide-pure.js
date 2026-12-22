@@ -117,7 +117,7 @@ export function launchedThread(res) {
  * connector that cannot prepare the starter folder says to update it; a model the person's
  * subscriptions do not serve says so; anything else says to check the
  * subscription on the Machines screen.
- * @param {any} err @param {object} body what was sent @param {string} agent
+ * @param {any} err @param {{machine?: string}|null|undefined} body what was sent @param {string} agent
  */
 export function launchFailureText(err, body, agent) {
   const known = launchRefusalText(err, body);
@@ -127,7 +127,7 @@ export function launchFailureText(err, body, agent) {
     const machine = (b.details && b.details.machine) || (body && body.machine) || '';
     return tp('guide.fail_starter', { agent, machine });
   }
-  const field = Array.isArray(b.fields) ? b.fields.map((f) => f && f.name) : [];
+  const field = Array.isArray(b.fields) ? b.fields.map((/** @type {{name?: string}|null} */ f) => f && f.name) : [];
   if (b.error === 'invalid_field' && field.includes('model')) return tp('guide.fail_model', { agent });
   return tp('guide.fail_other', { agent });
 }

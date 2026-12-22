@@ -5,6 +5,7 @@ package worker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
@@ -77,7 +78,15 @@ func (s *Service) evaluateOwnerCreditFailover(
 	if len(blocked) == 0 {
 		return effects, threadEvents, machineEvents, nil
 	}
-	arbiterCtx := s.buildCreditFailoverArbiter(ctx, ownerID, inputs, now)
+	arbiterCtx, err := s.buildCreditFailoverArbiter(ctx, ownerID, inputs, now)
+	if err != nil {
+		// No switch without it; what is already claimed above still goes out.
+		s.logger.Warn("credit failover: switch data unreadable, no switch until the next pass",
+			slog.Int64("owner_user_id", ownerID),
+			slog.String("error", err.Error()),
+		)
+		return effects, threadEvents, machineEvents, nil
+	}
 	switched := false
 	for _, c := range blocked {
 		out := s.handleCreditBlockedSession(ctx, ownerID, c, inputs, arbiterCtx, switched, now)
@@ -118,7 +127,12 @@ func (s *Service) handleCreditBlockedSession(
 	}
 	// #1007: the requester launched the same work again in the same thread
 	// under the same role — the failed session is ended, not relayed.
-	if domain.DuplicateRelaunch(s.countLaterThreadLaunches(ctx, ownerID, c.sess), c.sess.NeverWorked) {
+	later, err := s.countLaterThreadLaunches(ctx, ownerID, c.sess)
+	if err != nil {
+		s.warnSessionSkipped(c.sess.SessionID, err)
+		return out
+	}
+	if domain.DuplicateRelaunch(later, c.sess.NeverWorked) {
 		me, endErr := s.endDuplicateRelaunchSession(ctx, c, now)
 		if endErr != nil {
 			s.logger.Warn("credit failover: could not end a duplicate relaunch",
@@ -144,7 +158,11 @@ func (s *Service) handleCreditBlockedSession(
 	if c.tried, triedOK = s.lineageTried(ctx, c.sess, now); !triedOK {
 		return out
 	}
-	targetInst, target := s.selectCreditFailoverTarget(ctx, c, inputs, arbiterCtx, switchHistory, now)
+	targetInst, target, err := s.selectCreditFailoverTarget(ctx, c, inputs, arbiterCtx, switchHistory, now)
+	if err != nil {
+		s.warnSessionSkipped(c.sess.SessionID, err)
+		return out
+	}
 	var chosenTarget *domain.ArbitrationChoice
 	if targetInst != nil {
 		chosenTarget = &domain.ArbitrationChoice{Model: target}
@@ -196,10 +214,8 @@ type creditBlockedSession struct {
 	window         domain.QuotaWindow // exhausted, when cause == UnavailableCauseExhausted
 	suspendedAt    *time.Time
 	handoffWaiting bool
-	// project holds the data marks of the session's project; unread, the session
-	// is not switched.
-	project    domain.ProjectMarks
-	projectErr error
+	// project holds the data marks of the session's project.
+	project domain.ProjectMarks
 	// turnCut: a usage limit cut the session's last turn; tried: the accounts its
 	// lineage left in the last day, no target for it.
 	turnCut bool
@@ -266,13 +282,12 @@ func (s *Service) classifyCreditBlockedSession(ctx context.Context, sess workerp
 	if !c.handoffWaiting && !awaited {
 		return creditBlockedSession{}, false
 	}
-	c.project, c.projectErr = s.sessionProjectMarks(ctx, ownerID, sess.SessionID)
-	if c.projectErr != nil {
-		s.logger.Warn("credit switch: project marks unreadable, the session is not switched",
-			slog.Int64("session_id", sess.SessionID),
-			slog.String("error", c.projectErr.Error()),
-		)
+	project, err := s.sessionProjectMarks(ctx, ownerID, sess.SessionID)
+	if err != nil {
+		s.warnSessionSkipped(sess.SessionID, fmt.Errorf("read project marks: %w", err))
+		return creditBlockedSession{}, false
 	}
+	c.project = project
 	// A subscription kept for manual use says nothing when it runs out or fails
 	// launches, unless a client project has no other one.
 	if c.cause != domain.UnavailableCauseSuspended && !c.project.ClientZDR && inputs.manualOnly[prov] {
@@ -313,7 +328,7 @@ type creditFailoverArbiterContext struct {
 }
 
 // buildCreditFailoverArbiter builds the arbiter and target context for an owner.
-func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64, inputs *creditFailoverInputs, now time.Time) creditFailoverArbiterContext {
+func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64, inputs *creditFailoverInputs, now time.Time) (creditFailoverArbiterContext, error) {
 	quotaAccounts := make(map[string]domain.QuotaAccount, len(inputs.quotasByProv))
 	for prov, windows := range inputs.quotasByProv {
 		quotaAccounts[prov] = orchestrationapp.BuildQuotaAccount(prov, windows, now)
@@ -326,9 +341,11 @@ func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64,
 	arbiter.PreferredTools = domain.PreferredToolsOf(inputs.accounts)
 	// free subscriptions without a reading take turns (#970)
 	if s.stores.CreditArbitration != nil {
-		if launches, lErr := s.stores.CreditArbitration.ListProviderLastLaunches(ctx, ownerID); lErr == nil {
-			arbiter.LastLaunch = domain.LastLaunchByProvider(launches)
+		launches, err := s.stores.CreditArbitration.ListProviderLastLaunches(ctx, ownerID)
+		if err != nil {
+			return creditFailoverArbiterContext{}, fmt.Errorf("list last launches: %w", err)
 		}
+		arbiter.LastLaunch = domain.LastLaunchByProvider(launches)
 	}
 	arbiter.AccountTiers = domain.BillingTiersOf(inputs.accounts)
 	arbiter.QuotaPaused = domain.QuotaPausedProviders(inputs.accounts, now)
@@ -341,18 +358,22 @@ func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64,
 		}
 	}
 	if hasLocal && s.stores.CreditArbitration != nil {
-		if openSessions, sessErr := s.stores.CreditArbitration.ListOpenSessionsForArbitration(ctx, ownerID); sessErr == nil {
-			activeByAccount = domain.CountActiveSessionsByAccount(openSessions)
+		openSessions, err := s.stores.CreditArbitration.ListOpenSessionsForArbitration(ctx, ownerID)
+		if err != nil {
+			return creditFailoverArbiterContext{}, fmt.Errorf("list open sessions: %w", err)
 		}
+		activeByAccount = domain.CountActiveSessionsByAccount(openSessions)
 	}
 	arbiter.LocalUnavailable = domain.LocalUnavailableOf(inputs.installations, inputs.accounts, activeByAccount)
 	// A suspended account is never a failover target.
 	targetInstallations := domain.WithoutSuspendedInstallations(inputs.installations, inputs.accounts)
 	var lastSwitchByProv map[string]time.Time
 	if s.stores.CreditArbitration != nil {
-		if recentSwitches, swErr := s.stores.CreditArbitration.ListRecentCreditSwitches(ctx, ownerID, now.Add(-domain.CreditTargetCooldown)); swErr == nil {
-			lastSwitchByProv = domain.LatestCreditSwitchByProvider(recentSwitches, now)
+		recentSwitches, err := s.stores.CreditArbitration.ListRecentCreditSwitches(ctx, ownerID, now.Add(-domain.CreditTargetCooldown))
+		if err != nil {
+			return creditFailoverArbiterContext{}, fmt.Errorf("list recent credit switches: %w", err)
 		}
+		lastSwitchByProv = domain.LatestCreditSwitchByProvider(recentSwitches, now)
 	}
 	return creditFailoverArbiterContext{
 		arbiter:             arbiter,
@@ -360,29 +381,39 @@ func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64,
 		lastSwitchByProv:    lastSwitchByProv,
 		targetInstallations: targetInstallations,
 		activeByAccount:     activeByAccount,
-	}
+	}, nil
 }
 
 // countLaterThreadLaunches counts the launches the requester made again in the
 // blocked session's origin thread under its role, after the session started
 // (#1007). Without an origin thread or a role there is nothing to compare.
-func (s *Service) countLaterThreadLaunches(ctx context.Context, ownerID int64, sess workerports.CreditSession) int {
+// Its own spawn is left out of the count: unread, it would count as a duplicate.
+func (s *Service) countLaterThreadLaunches(ctx context.Context, ownerID int64, sess workerports.CreditSession) (int, error) {
 	if sess.LaunchOriginThreadID == nil || *sess.LaunchOriginThreadID <= 0 || strings.TrimSpace(sess.Role) == "" {
-		return 0
+		return 0, nil
 	}
 	exclude := int64(0)
-	if spawnAct, err := s.stores.Actions.FindSpawnActionForSession(ctx, sess.SessionID, sess.MachineID, sess.SessionKey); err == nil {
+	spawnAct, err := s.stores.Actions.FindSpawnActionForSession(ctx, sess.SessionID, sess.MachineID, sess.SessionKey)
+	switch {
+	case err == nil:
 		exclude = spawnAct.ID
+	case !errors.Is(err, domain.ErrNotFound):
+		return 0, fmt.Errorf("find spawn action: %w", err)
 	}
 	n, err := s.stores.CreditRescue.CountLaterThreadLaunches(ctx, ownerID, *sess.LaunchOriginThreadID, sess.Role, sess.StartedAt, exclude)
 	if err != nil {
-		s.logger.Warn("credit failover: later thread launches unreadable, no duplicate assumed",
-			slog.Int64("session_id", sess.SessionID),
-			slog.String("error", err.Error()),
-		)
-		return 0
+		return 0, fmt.Errorf("count later thread launches: %w", err)
 	}
-	return n
+	return n, nil
+}
+
+// warnSessionSkipped logs a failed read that leaves a session for the next pass:
+// without it, nothing is decided about this session.
+func (s *Service) warnSessionSkipped(sessionID int64, err error) {
+	s.logger.Warn("credit failover: read failed, the session waits for the next pass",
+		slog.Int64("session_id", sessionID),
+		slog.String("error", err.Error()),
+	)
 }
 
 // creditSwitchLevel is the level of the session's launch, while it still runs the model of
@@ -393,12 +424,12 @@ func creditSwitchLevel(c creditBlockedSession) string {
 
 // selectCreditFailoverTarget finds the best failover target for a blocked
 // session when its switch history allows a switch.
-func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlockedSession, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext, switchHistory domain.CreditSwitchHistory, now time.Time) (*domain.Installation, domain.AvailableModel) {
+func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlockedSession, inputs *creditFailoverInputs, arbiterCtx creditFailoverArbiterContext, switchHistory domain.CreditSwitchHistory, now time.Time) (*domain.Installation, domain.AvailableModel, error) {
 	// Suspending is the human's own act: it always switches, regardless of
 	// auto_switch_on_unavailable. Exhausted credit and repeated launch
 	// failures require the setting.
-	if c.projectErr != nil || (!inputs.autoSwitch && c.cause != domain.UnavailableCauseSuspended) || !domain.CreditSwitchAllowed(switchHistory, now) {
-		return nil, domain.AvailableModel{}
+	if (!inputs.autoSwitch && c.cause != domain.UnavailableCauseSuspended) || !domain.CreditSwitchAllowed(switchHistory, now) {
+		return nil, domain.AvailableModel{}, nil
 	}
 	// Find the best target of the same level on the same machine, respecting project marks.
 	var (
@@ -407,12 +438,15 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 		choicesRead bool
 	)
 	if s.stores.CreditArbitration != nil {
-		if choices, cErr := s.stores.CreditArbitration.ListInventoryChoicesByMachine(ctx, c.sess.MachineID); cErr == nil {
-			machChoices, choicesRead = choices, true
-			for _, inst := range inputs.installations {
-				if inst.MachineID == c.sess.MachineID {
-					machInsts = append(machInsts, inst)
-				}
+		// The repository approval check below depends on them.
+		choices, err := s.stores.CreditArbitration.ListInventoryChoicesByMachine(ctx, c.sess.MachineID)
+		if err != nil {
+			return nil, domain.AvailableModel{}, fmt.Errorf("list inventory choices: %w", err)
+		}
+		machChoices, choicesRead = choices, true
+		for _, inst := range inputs.installations {
+			if inst.MachineID == c.sess.MachineID {
+				machInsts = append(machInsts, inst)
 			}
 		}
 	}
@@ -453,7 +487,7 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 		domain.RepositoryToApprove(targetInst.Tool, machInsts, c.sess.Repo, c.sess.CWD, machChoices) != nil {
 		targetInst = nil
 	}
-	return targetInst, target
+	return targetInst, target, nil
 }
 
 // executeCreditSwitch creates the emergency handoff and successor spawn action.

@@ -24,6 +24,12 @@ import { threadHasWorking, threadHasBackgroundJob, threadBackgroundJobState, set
 import { backgroundJobLabel, threadBackgroundJobInfo } from '../activity/activity-pure.js';
 import { currentSpaces } from '../core/context-filter.js';
 import { spaceBadgeView } from '../core/context-filter-pure.js';
+
+/** @typedef {import('./thread-prefs.js').ThreadRow} ThreadRow */
+/** A row as listed: a 1-1 filed under its announcement is marked `nested`. */
+/** @typedef {ThreadRow & {nested?: boolean}} ListedThread */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Routes['GET /api/v3/threads']} ThreadListPage */
+/** @typedef {Parameters<typeof all>[1]} ReadOptions */
 // -- threads
 // --------------------------------------------------------------------------------
 //
@@ -43,15 +49,17 @@ import { spaceBadgeView } from '../core/context-filter-pure.js';
 
 let threadFilter = 'ouverts';               // ouverts | clos | tous
 let scopeFilter = 'tous';                   // tous | perso | partages
+/** @type {ThreadListPage['thresholds']|null} */
 let threadThresholds = null;                // diamond notches (body.thresholds)
+/** @type {ThreadRow[]} */
 let itemsLast = [];                      // the loaded list, as the server sent it (scope applied)
 let searchText = '';                     // the filter field: kept across the 20 s refresh
 let lastRead = { total: 0, complete: true };  // the last read: its total, and whether it is whole
 
-$('#thread-filters').addEventListener('click', (ev) => {
-  const c = ev.target.closest('.chip');
+$('#thread-filters').addEventListener('click', (/** @type {Event & {target: HTMLElement}} */ ev) => {
+  const c = /** @type {HTMLElement|null} */ (ev.target.closest('.chip'));
   if (!c || c.dataset.filter === threadFilter) return;
-  threadFilter = c.dataset.filter;
+  threadFilter = c.dataset.filter || '';
   $$('.chip', $('#thread-filters')).forEach((x) => x.classList.toggle('on', x === c));
   loadThreadList().then(() => openThread());
 });
@@ -63,10 +71,10 @@ const scopeBar = h('div', { class: 'filters scope', id: 'thread-scope', hidden: 
     h('button', { class: 'chip' + (k === scopeFilter ? ' on' : ''), type: 'button',
       dataset: { scope: k }, text: tp(l) })));
 $('#thread-filters').after(scopeBar);
-scopeBar.addEventListener('click', (ev) => {
-  const c = ev.target.closest('.chip');
+scopeBar.addEventListener('click', (/** @type {Event & {target: HTMLElement}} */ ev) => {
+  const c = /** @type {HTMLElement|null} */ (ev.target.closest('.chip'));
   if (!c || c.dataset.scope === scopeFilter) return;
-  scopeFilter = c.dataset.scope;
+  scopeFilter = c.dataset.scope || '';
   $$('.chip', scopeBar).forEach((x) => x.classList.toggle('on', x === c));
   loadThreadList().then(() => openThread());
 });
@@ -91,7 +99,7 @@ addEventListener('odea:lang', paintSearchTexts);
 
 /**
  * The strings of a participant the filter reads: its name, then its address.
- * @param {Record<string, unknown>} p
+ * @param {NonNullable<ThreadRow['participants']>[number]} p
  * @returns {string[]}
  */
 function participantStrings(p) {
@@ -105,7 +113,13 @@ function searchActive() { return normalizeQuery(searchText) !== ''; }
 /** The loaded threads the filter field keeps, in list order. */
 function visibleThreads() { return filterThreads(itemsLast, searchText, participantStrings); }
 
-/** The threads of a scope filter. */
+/**
+ * The threads of a scope filter.
+ * @template {{scope?: string}} T
+ * @param {T[]} items
+ * @param {string} filter
+ * @returns {T[]}
+ */
 export function byScope(items, filter) {
   if (filter === 'perso') return items.filter((t) => t.scope !== 'team');
   if (filter === 'partages') return items.filter((t) => t.scope === 'team');
@@ -185,9 +199,11 @@ export function openThread(inLaView = false) {
  * Periodic refresh: the list; never the open thread (it would move under the eyes), which
  * has its "Refresh" button. `opts`: the options of `api` (`{delayMs}`, the timeout of a
  * poll), carried by the 20 s tick only.
+ * @param {unknown} [opts] the read options, as the screen router passes them on
  */
 export function refreshThreads(opts) {
-  loadThreadList(opts);
+  // Cast: `shell/screens.js` hands the tick's options through as `unknown`.
+  loadThreadList(/** @type {ReadOptions} */ (opts));
 }
 
 // After an action that arranges threads differently (mark, participation, state, subject,
@@ -231,9 +247,11 @@ function threadFilterPaths() {
 
 let seqList = 0;   // A more recent read cancels the rendering of the old one
 
+/** @param {ReadOptions} [opts] */
 async function loadThreadList(opts) {
   const list = $('#thread-list');
   const seq = ++seqList;
+  /** @type {ThreadRow[]} */
   let items = [];
   let total = 0;
   let complete = true;
@@ -261,6 +279,12 @@ async function loadThreadList(opts) {
   try { drawList(list, items, total, complete); } finally { if (scrolls) scrolls.scrollTop = top; }
 }
 
+/**
+ * @param {HTMLElement} list
+ * @param {ThreadRow[]} items
+ * @param {number} total
+ * @param {boolean} complete
+ */
 function drawList(list, items, total, complete) {
   clear(list);
   lastRead = { total, complete };
@@ -276,6 +300,7 @@ function drawList(list, items, total, complete) {
   items = byScope(items, scopeFilter);
   itemsLast = items;
   if (!items.length) {
+    /** @type {Record<string, string>} */
     const msg = { ouverts: tp('threads.none_open'), clos: tp('threads.none_closed'), tous: tp('threads.none') };
     list.appendChild(h('div', { class: 'empty', text: msg[threadFilter] || tp('threads.none') }));
     return;
@@ -288,6 +313,7 @@ function drawList(list, items, total, complete) {
  * The list as the filter field leaves it: the total line, the truncation note, then the
  * sections of the kept threads, or the "no match" line when the text keeps none.
  */
+/** @param {HTMLElement} list */
 function paintList(list) {
   clear(list);
   const kept = visibleThreads();
@@ -309,22 +335,26 @@ function paintList(list) {
  * The sections of the list; a folded section only shows its header. Folding or unfolding
  * redraws without rereading the server. While the filter field has a text, a section that
  * keeps a thread opens by itself: the match is what the user is looking for.
+ * @param {HTMLElement} box
+ * @param {ThreadRow[]} items
  */
 function drawSections(box, items) {
   const filtering = searchActive();
-  for (const s of classifyThreads(items, { maintenantMs: Date.now(), participe: iTakePart,
-    nonLu: (/** @type {any} */ t) => unreadThread(t.id, t) })) {
+  for (const s of classifyThreads(items, { nowMs: Date.now(),
+    takesPart: (t) => iTakePart(/** @type {ThreadRow} */ (t)),
+    isUnread: (t) => unreadThread(/** @type {ThreadRow} */ (t).id, t) })) {
     if (filtering && !(s.items && s.items.length)) continue;
     box.appendChild(sectionHeader(s, 'fils', () => drawSections(clear(box), visibleThreads())));
     if (!filtering && foldedSection(s, 'fils')) continue;
     // Each 1-1 thread under the thread of its announcement.
-    fileUnderAnnouncement(s.items).forEach((t) => box.appendChild(threadItem(t)));
+    fileUnderAnnouncement(s.items).forEach((t) => box.appendChild(threadItem(/** @type {ListedThread} */ (t))));
   }
 }
 
 /**
  * The participants of a card by their name (role else code, a human by their name), by order
  * of volume, cut at four then "+ N". The tooltip gives the address and volume of each.
+ * @param {ThreadRow} t
  */
 function threadWhoLine(t) {
   const shares = (t.participants || [])
@@ -343,6 +373,7 @@ function threadWhoLine(t) {
 /**
  * The mandate badge of a card, only if it has a holder: "mandat · depot", the full identity
  * and mode in the tooltip. Never a "nobody" badge.
+ * @param {ThreadRow['mandate']|null} m
  */
 function mandateBadge(m) {
   const x = m && m.holder;
@@ -361,13 +392,14 @@ function mandateBadge(m) {
  * it. On refusal (the thread closed in the meantime, for example), the card opens: the
  * reread sheet states the real state and carries the "Reopen" chip if applicable. No chip
  * for a thread where a human takes part (they are there).
+ * @param {ThreadRow} t
  */
 function chipJoin(t) {
   if (t.state !== 'open') return null;
   if (iTakePart(t)) return null;
   const s = h('span', { class: 'tjoin', text: tp('fl.join'),
     title: tp('fl.join_tip') });
-  s.addEventListener('click', async (ev) => {
+  s.addEventListener('click', async (/** @type {MouseEvent} */ ev) => {
     ev.stopPropagation(); // the click does not open the card: it joins
     if (s.classList.contains('err')) return;
     try {
@@ -389,6 +421,8 @@ function chipJoin(t) {
  * `threadDiamond` in network.js without a liveliness volume — the age of the last message
  * on the server thresholds (1800 s / 21600 s by default) — computed here so the thread
  * list does not pull the whole Network screen into the boot graph (lazy routes, Lot 1).
+ * @param {ThreadRow} t
+ * @param {ThreadListPage['thresholds']|null} thr
  */
 function threadDiamond(t, thr) {
   const act = (thr && thr.thread_active_min != null) ? thr.thread_active_min * 60 : 1800;
@@ -408,21 +442,24 @@ function threadDiamond(t, thr) {
  * A thread row (compact): diamond, subject on one line, "unread" dot if any, pushpin, age;
  * when waiting, the note and since when; the goal on one truncated line; who speaks and the
  * volume in small, on the chosen thread, otherwise in a tooltip.
+ * @param {ListedThread} t
  */
 function threadItem(t) {
   const n = tn('fl.msgs', t.messages_count || 0);
   const who = (t.participants || []).map((p) => doSessionName(p)).join(', ');
   const spaceBadge = spaceBadgeView(t, 'thread-list', currentSpaces());
   const hasParticipants = (t.participants || []).length > 0;
-  const isWorking = threadHasWorking(t.participants, t.id, !!t.has_working_agent);
+  // Casts: `activity/` types `threadId` from its `null` default until that folder is typed.
+  const threadKeyId = /** @type {null} */ (/** @type {unknown} */ (t.id));
+  const isWorking = threadHasWorking(t.participants, threadKeyId, !!t.has_working_agent);
   const bgInfo = threadBackgroundJobInfo(t);
   const liveBg = threadBackgroundJobState(t.id);
-  const isBgJob = !isWorking && threadHasBackgroundJob(t.participants, t.id, bgInfo.active);
+  const isBgJob = !isWorking && threadHasBackgroundJob(t.participants, threadKeyId, bgInfo.active);
   const bgLabel = (liveBg ? backgroundJobLabel(liveBg) : bgInfo.label) || tp('act.thread_bg_job');
   const el = h('button', {
     class: 'card thread-item' + (t.state !== 'open' ? ' clos' : '')
       + (t.dimmed ? ' attenue' : '')
-      + (t.sous ? ' under' : '')
+      + (t.nested ? ' under' : '')
       + (brandOf(t) ? ` mark mq-${brandOf(t)}` : '')
       + (t.id === threadId ? ' sel' : '')
       + (isWorking ? ' is-working' : '')
@@ -442,7 +479,7 @@ function threadItem(t) {
       listClock(t.next_wakeup),
       // The scope pill; and the 1-1 thread.
       // In the list, the organization (the team is in the tooltip).
-      scopePill(t) && h('span', { class: 'tscope', title: scopePill(t).title,
+      scopePill(t) && h('span', { class: 'tscope', title: scopePill(t)?.title,
         text: (t.team && t.team.organization) || tr('threads.tag_team') }),
       isHidden(t) ? h('span', { class: 'tscope cache', text: '1-1',
         title: tp('fl.one_on_one_tip') }) : null,

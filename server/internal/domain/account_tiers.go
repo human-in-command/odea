@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -235,16 +234,7 @@ func InstallationMissingCredential(inst Installation) bool {
 	if len(inst.Accounts) > 0 {
 		return false
 	}
-	if len(inst.Capabilities) == 0 {
-		return false
-	}
-	var caps struct {
-		CredentialMissing bool `json:"credential_missing"`
-	}
-	if json.Unmarshal(inst.Capabilities, &caps) != nil {
-		return false
-	}
-	return caps.CredentialMissing
+	return ReadCapabilities(inst.Capabilities).CredentialMissing
 }
 
 // IsHiddenDefaultAccount reports whether a legacy `<provider>:default` row for
@@ -458,23 +448,10 @@ func QuotaPausedProviders(accounts []ToolAccount, now time.Time) map[string]bool
 }
 
 func hasActiveQuotaBackoff(capabilities []byte, now time.Time) bool {
-	if len(capabilities) == 0 {
+	st := ReadCapabilities(capabilities).Backoff
+	if st == nil {
 		return false
 	}
-	var doc struct {
-		Backoff *struct {
-			Until string `json:"until"`
-		} `json:"backoff"`
-	}
-	if json.Unmarshal(capabilities, &doc) != nil || doc.Backoff == nil || strings.TrimSpace(doc.Backoff.Until) == "" {
-		return false
-	}
-	until, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(doc.Backoff.Until))
-	if err != nil {
-		until, err = time.Parse(time.RFC3339, strings.TrimSpace(doc.Backoff.Until))
-		if err != nil {
-			return false
-		}
-	}
-	return now.Before(until)
+	until, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(st.Until))
+	return err == nil && now.Before(until)
 }

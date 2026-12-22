@@ -95,13 +95,13 @@ export function createDeckRemarks({
     const ta = h('textarea', { class: 'cmp-text trv-composition-text', rows: '2',
       placeholder: onBlock ? tp('te.rem_block_ph', { id: b.id }) : tp('te.rem_doc_ph', { ce: words().ce }),
       'aria-label': onBlock ? tp('te.rem_block_aria', { id: b.id }) : tp('te.rem_doc_aria', { le: words().le }) });
-    ta.value = onBlock ? brs.lire(b.id) : brs.lireDocument(docId);
+    ta.value = onBlock ? brs.read(b.id) : brs.readDocument(docId);
     followDraft(ta, (text) => {
       if (onBlock) {
-        const before = brs.a(b.id);
-        brs.garder(b.id, text);
-        if (before !== brs.a(b.id)) draw();
-      } else brs.garderDocument(docId, text);
+        const before = brs.has(b.id);
+        brs.keep(b.id, text);
+        if (before !== brs.has(b.id)) draw();
+      } else brs.keepDocument(docId, text);
     });
     const warning = lengthWarning(ta);
     const error = h('div', { class: 'cmp-stat', role: 'alert' });
@@ -127,15 +127,15 @@ export function createDeckRemarks({
           remarkBody(text, passage ? passage.ancre : null, { silent: true, auto_resume: onBlock && asksDecision(b) }));
         if (passage && state.passageCarte === passage) state.passageCarte = null;
         if (onBlock) {
-          if (sendClears(text, brs.lire(b.id))) {
-            brs.garder(b.id, '');
+          if (sendClears(text, brs.read(b.id))) {
+            brs.keep(b.id, '');
             if (ta.isConnected) ta.value = '';
           }
           const x = block(b.id);
           const updated = mergeBlockRemark(x, r.block || null, r.remark);
           if (updated) state.blocs = replaceBlock(state.blocs, updated);
-        } else if (sendClears(text, brs.lireDocument(docId))) {
-          brs.garderDocument(docId, '');
+        } else if (sendClears(text, brs.readDocument(docId))) {
+          brs.keepDocument(docId, '');
           if (ta.isConnected) ta.value = '';
         }
         warning.maj();
