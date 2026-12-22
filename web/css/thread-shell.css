@@ -382,3 +382,10 @@
 #thread-main .thread-col.without-agent .cmp-rac-manage,
 #thread-main .thread-col.without-agent .cmp-pl-r,
 #thread-main .thread-col.without-agent .msg-dlv:not(.delivered):not(.lu) { display: none; }
+
+/* The thread window (?frame=window, "Open in its own window"): the thread alone, with no
+   header, no thread list and no back button; the thread column takes the whole window. */
+html.frame-window header.top,
+html.frame-window .thread-side,
+html.frame-window .thread-back { display: none !important; }
+html.frame-window .threads-layout { grid-template-columns: minmax(0, 1fr); }
