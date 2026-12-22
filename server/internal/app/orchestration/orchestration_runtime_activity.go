@@ -101,19 +101,27 @@ func (s *Service) PutConnectorActivity(
 
 	// Phase 2: one transaction (one commit) for every accepted session.
 	var closedReqs []closedPermissionRequest
+	var waitChanged []int64
 	if countAcceptedActivityWork(work) > 0 {
 		sequential := hasDuplicateIDs(sessionIDsOf(items, func(it ConnectorActivityInput) int64 { return it.SessionID }))
-		closedReqs, err = s.persistConnectorActivityTx(ctx, work, guards, sequential, minute, now)
+		closedReqs, waitChanged, err = s.persistConnectorActivityTx(ctx, work, guards, sequential, minute, now)
 		if err != nil {
 			return nil, err
 		}
 	}
 	s.publishClosedPermissionRequests(ctx, closedReqs, now)
+	// A heartbeat does not reread: the owner's screens learn of a changed card here.
+	for _, sessionID := range waitChanged {
+		s.publishUIEvent(ctx, actor.UserID, domain.LivePermissionWaitChanged{SessionID: sessionID})
+	}
 
 	// Phase 3: presence, per accepted session.
 	s.applyConnectorActivityPresence(ctx, work, acks, now)
 	if len(acks) > 0 {
-		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionActivity{MachineID: actor.MachineID})
+		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionActivity{
+			MachineID: actor.MachineID,
+			Sessions:  s.liveSessionValues(ctx, acks, now),
+		})
 	}
 	return acks, nil
 }
@@ -214,17 +222,18 @@ func countAcceptedActivityWork(work []*connectorActivityWork) int {
 	return accepted
 }
 
-func (s *Service) persistConnectorActivityTx(ctx context.Context, work []*connectorActivityWork, guards map[int64]orchestrationports.ConnectorSessionGuard, sequential bool, minute, now time.Time) ([]closedPermissionRequest, error) {
+func (s *Service) persistConnectorActivityTx(ctx context.Context, work []*connectorActivityWork, guards map[int64]orchestrationports.ConnectorSessionGuard, sequential bool, minute, now time.Time) ([]closedPermissionRequest, []int64, error) {
 	var closedReqs []closedPermissionRequest
+	var waitChanged []int64
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		closed, txErr := s.persistConnectorActivityInTx(txCtx, work, guards, sequential, minute, now)
-		closedReqs = closed
+		closed, changed, txErr := s.persistConnectorActivityInTx(txCtx, work, guards, sequential, minute, now)
+		closedReqs, waitChanged = closed, changed
 		return txErr
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return closedReqs, nil
+	return closedReqs, waitChanged, nil
 }
 
 func (s *Service) flushConnectorActivityBatch(txCtx context.Context, lines []domain.ActivityMinuteRecord, mrecs []domain.SessionMetricRecord) error {
@@ -237,7 +246,7 @@ func (s *Service) flushConnectorActivityBatch(txCtx context.Context, lines []dom
 	return nil
 }
 
-func (s *Service) persistConnectorActivityInTx(txCtx context.Context, work []*connectorActivityWork, guards map[int64]orchestrationports.ConnectorSessionGuard, sequential bool, minute, now time.Time) ([]closedPermissionRequest, error) {
+func (s *Service) persistConnectorActivityInTx(txCtx context.Context, work []*connectorActivityWork, guards map[int64]orchestrationports.ConnectorSessionGuard, sequential bool, minute, now time.Time) ([]closedPermissionRequest, []int64, error) {
 	var lines []domain.ActivityMinuteRecord
 	var mrecs []domain.SessionMetricRecord
 	for _, w := range work {
@@ -246,7 +255,7 @@ func (s *Service) persistConnectorActivityInTx(txCtx context.Context, work []*co
 		}
 		itLines, mrec, err := s.connectorActivityMinuteRecordsInTx(txCtx, w, guards, minute, now)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		lines = append(lines, itLines...)
 		if mrec != nil {
@@ -255,13 +264,13 @@ func (s *Service) persistConnectorActivityInTx(txCtx context.Context, work []*co
 		if sequential {
 			// A session repeated in the batch must see its own earlier write.
 			if err := s.flushConnectorActivityBatch(txCtx, lines, mrecs); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			lines, mrecs = nil, nil
 		}
 	}
 	if err := s.flushConnectorActivityBatch(txCtx, lines, mrecs); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	return s.followConnectorActivityPermissionsInTx(txCtx, work, now)
 }
@@ -298,8 +307,11 @@ func (s *Service) connectorActivityMinuteRecordsInTx(txCtx context.Context, w *c
 	}, nil
 }
 
-func (s *Service) followConnectorActivityPermissionsInTx(txCtx context.Context, work []*connectorActivityWork, now time.Time) ([]closedPermissionRequest, error) {
+// followConnectorActivityPermissionsInTx follows each session's permission
+// dialog. It returns the requests closed and the sessions whose cards changed.
+func (s *Service) followConnectorActivityPermissionsInTx(txCtx context.Context, work []*connectorActivityWork, now time.Time) ([]closedPermissionRequest, []int64, error) {
 	var closedReqs []closedPermissionRequest
+	var changedIDs []int64
 	for _, w := range work {
 		if w == nil || w.normState == "" {
 			continue
@@ -308,13 +320,16 @@ func (s *Service) followConnectorActivityPermissionsInTx(txCtx context.Context, 
 		if w.it.Permission != nil {
 			perm = domain.NewPermissionBlock(w.it.Permission.Tool, w.it.Permission.Description)
 		}
-		closed, txErr := s.followPermissionWait(txCtx, w.it.SessionID, w.normState, strings.TrimSpace(w.it.Detail), w.it.Since, perm, now)
+		closed, changed, txErr := s.followPermissionWait(txCtx, w.it.SessionID, w.normState, strings.TrimSpace(w.it.Detail), w.it.Since, perm, now)
 		if txErr != nil {
-			return nil, txErr
+			return nil, nil, txErr
 		}
 		closedReqs = append(closedReqs, closed...)
+		if changed || len(closed) > 0 {
+			changedIDs = append(changedIDs, w.it.SessionID)
+		}
 	}
-	return closedReqs, nil
+	return closedReqs, changedIDs, nil
 }
 
 func (s *Service) applyConnectorActivityPresence(ctx context.Context, work []*connectorActivityWork, acks []ConnectorSessionAck, now time.Time) {
@@ -350,131 +365,6 @@ func (s *Service) applyConnectorActivityPresence(ctx context.Context, work []*co
 			}
 		}
 		acks[i] = ConnectorSessionAck{SessionID: w.it.SessionID, Taken: true}
-	}
-}
-
-// computeCounterDelta computes the non-negative delta for an optional counter.
-// A nil curr stays nil (unreported); a nil prev starts from 0; a decreasing counter returns ok=false.
-func computeCounterDelta[T ~int | ~int64](prev, curr *T) (*T, bool) {
-	if curr == nil {
-		return nil, true
-	}
-	if prev != nil {
-		if *curr < *prev {
-			return nil, false
-		}
-		d := *curr - *prev
-		return &d, true
-	}
-	d := *curr
-	return &d, true
-}
-
-func addNullableCounter[T ~int | ~int64](dst **T, delta *T) {
-	if delta == nil {
-		return
-	}
-	if *dst == nil {
-		v := *delta
-		*dst = &v
-		return
-	}
-	**dst += *delta
-}
-
-func computePromptPerCallDelta(prev, curr domain.SessionTokenBaseline, promptDelta *int64, reqDelta *int, hasTokenMove bool) *int64 {
-	if promptDelta != nil && reqDelta != nil && *reqDelta > 0 {
-		v := *promptDelta / int64(*reqDelta)
-		return &v
-	}
-	if curr.PromptTokensPerCall == nil {
-		return nil
-	}
-	if curr.Requests != nil {
-		if reqDelta == nil || *reqDelta <= 0 {
-			return nil
-		}
-		if prev.PromptTokensPerCall != nil && prev.Requests != nil && *prev.Requests > 0 {
-			diff := *curr.PromptTokensPerCall*int64(*curr.Requests) - *prev.PromptTokensPerCall*int64(*prev.Requests)
-			if diff < 0 {
-				diff = 0
-			}
-			v := diff / int64(*reqDelta)
-			return &v
-		}
-		v := *curr.PromptTokensPerCall
-		return &v
-	}
-	if !hasTokenMove {
-		return nil
-	}
-	v := *curr.PromptTokensPerCall
-	return &v
-}
-
-// computeTokenDelta computes the non-negative delta between two cumulative token snapshots.
-// When prev is nil (first send of a fresh conversation), baseline is zero and the full
-// snapshot is credited. When any counter goes backwards (rewritten transcript or reset),
-// it returns nil so the baseline is reset without crediting anything.
-func computeTokenDelta(prev *domain.SessionTokenBaseline, curr domain.SessionTokenBaseline) *domain.SessionTokenBaseline {
-	if prev == nil {
-		prev = &domain.SessionTokenBaseline{}
-	}
-	if curr.Input < prev.Input ||
-		curr.Output < prev.Output ||
-		curr.CacheRead < prev.CacheRead {
-		return nil
-	}
-	cwDelta, ok := computeCounterDelta(prev.CacheWrite, curr.CacheWrite)
-	if !ok {
-		return nil
-	}
-	cw5mDelta, ok := computeCounterDelta(prev.CacheWrite5m, curr.CacheWrite5m)
-	if !ok {
-		return nil
-	}
-	cw1hDelta, ok := computeCounterDelta(prev.CacheWrite1h, curr.CacheWrite1h)
-	if !ok {
-		return nil
-	}
-	reqDelta, ok := computeCounterDelta(prev.Requests, curr.Requests)
-	if !ok {
-		return nil
-	}
-	var promptDelta *int64
-	if curr.PromptTokens != nil {
-		if prev.PromptTokens != nil {
-			if *curr.PromptTokens < *prev.PromptTokens {
-				return nil
-			}
-			d := *curr.PromptTokens - *prev.PromptTokens
-			promptDelta = &d
-		} else if prev.Requests == nil || *prev.Requests == 0 {
-			d := *curr.PromptTokens
-			promptDelta = &d
-		}
-		// Mid-session upgrade from an older connector with Requests > 0 and no
-		// previous TokensPrompt: skip promptDelta for this transition minute
-		// while persisting TokensPrompt as the baseline for subsequent minutes.
-	}
-	dIn := curr.Input - prev.Input
-	dOut := curr.Output - prev.Output
-	dCR := curr.CacheRead - prev.CacheRead
-	hasTokenMove := dIn > 0 || dOut > 0 || dCR > 0 ||
-		(cwDelta != nil && *cwDelta > 0) ||
-		(cw5mDelta != nil && *cw5mDelta > 0) ||
-		(cw1hDelta != nil && *cw1hDelta > 0) ||
-		(promptDelta != nil && *promptDelta > 0)
-	return &domain.SessionTokenBaseline{
-		Input:               dIn,
-		Output:              dOut,
-		CacheRead:           dCR,
-		CacheWrite:          cwDelta,
-		CacheWrite5m:        cw5mDelta,
-		CacheWrite1h:        cw1hDelta,
-		PromptTokens:        promptDelta,
-		PromptTokensPerCall: computePromptPerCallDelta(*prev, curr, promptDelta, reqDelta, hasTokenMove),
-		Requests:            reqDelta,
 	}
 }
 

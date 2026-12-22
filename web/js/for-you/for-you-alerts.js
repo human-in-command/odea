@@ -120,7 +120,7 @@ export function alertsPills(data, alertsCtx) {
       doIcon('alerte'), t('pt.short_code'), h('span', { class: 'pt-pill-m', text: t('pt.set_code') })));
   }
   for (const x of alertsCtx) {
-    out.push(h('button', { class: 'pt-pill', type: 'button',
+    out.push(h('button', { class: 'pt-pill', type: 'button', dataset: { sid: String(x.session_id) },
       title: tp('pt.ctx_over_tip', { nom: measuredSessionName(x), seuil: ALERT_THRESHOLD }),
       onclick: () => navigate('/sessions') },
       h('b', { text: measuredSessionName(x) }),

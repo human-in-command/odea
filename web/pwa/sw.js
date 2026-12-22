@@ -85,6 +85,7 @@ const MODULES = [
   'core/poll.js',
   'core/reconnect-pure.js',
   'core/refs-pure.js',
+  'core/session-values-pure.js',
   'core/sse-pure.js',
   'core/sse.js',
   'core/telemetry-pure.js',

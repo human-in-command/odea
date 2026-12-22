@@ -41,7 +41,8 @@ type closedPermissionRequest struct {
 // followPermissionWait reacts to an activity report inside the caller's
 // transaction: it closes, creates or completes the session's permission wait
 // card, and closes the session's open permission requests when the activity
-// shows the session left the permission dialog.
+// shows the session left the permission dialog. changed reports a card
+// created, completed or closed.
 func (s *Service) followPermissionWait(
 	ctx context.Context,
 	sessionID int64,
@@ -49,14 +50,16 @@ func (s *Service) followPermissionWait(
 	since *time.Time,
 	perm *domain.PermissionBlock,
 	now time.Time,
-) ([]closedPermissionRequest, error) {
-	if err := s.syncPermissionWaitCards(ctx, sessionID, state, detail, since, perm, now); err != nil {
-		return nil, err
+) (closed []closedPermissionRequest, changed bool, err error) {
+	changed, err = s.syncPermissionWaitCards(ctx, sessionID, state, detail, since, perm, now)
+	if err != nil {
+		return nil, false, err
 	}
 	if (state != "working" && state != "idle") || since == nil {
-		return nil, nil
+		return nil, changed, nil
 	}
-	return s.closeAnsweredPermissionRequests(ctx, sessionID, since, now)
+	closed, err = s.closeAnsweredPermissionRequests(ctx, sessionID, since, now)
+	return closed, changed, err
 }
 
 func (s *Service) syncPermissionWaitCards(
@@ -66,38 +69,39 @@ func (s *Service) syncPermissionWaitCards(
 	since *time.Time,
 	perm *domain.PermissionBlock,
 	now time.Time,
-) error {
+) (changed bool, err error) {
 	key := domain.PermissionBlockKey(state, detail, since, perm)
 	if key != "" {
 		// Only a report that may create a card needs to be serialized.
 		if err := s.stores.PermissionWaits.LockSessionRow(ctx, sessionID); err != nil {
-			return err
+			return false, err
 		}
 	}
 	open, err := s.stores.PermissionWaits.ListOpenPermissionWaits(ctx, sessionID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	existing := false
 	if key != "" {
 		existing, err = s.stores.PermissionWaits.PermissionWaitExistsForKey(ctx, sessionID, key)
 		if err != nil {
-			return err
+			return false, err
 		}
 	}
 	closeIDs, create := domain.DecidePermissionWait(state, key, open, existing, now, s.permissionWaitThresholdValue())
 	for _, id := range closeIDs {
 		if _, err := s.stores.PermissionWaits.ClosePermissionWait(ctx, id, domain.ActionStateDone,
 			map[string]any{"observed": "resumed", "by": domain.HumanAddressSuffix}, now); err != nil {
-			return err
+			return false, err
 		}
+		changed = true
 	}
 	if create {
 		_, err := s.stores.PermissionWaits.CreatePermissionWait(ctx, sessionID, key, perm, now)
-		return err
+		return true, err
 	}
 	if perm.IsEmpty() || perm.Description == "" {
-		return nil
+		return changed, nil
 	}
 	// The connector read the command after the card was created.
 	skip := make(map[int64]struct{}, len(closeIDs))
@@ -109,10 +113,11 @@ func (s *Service) syncPermissionWaitCards(
 			continue
 		}
 		if err := s.stores.PermissionWaits.SetPermissionWaitDescription(ctx, o.ID, perm); err != nil {
-			return err
+			return false, err
 		}
+		changed = true
 	}
-	return nil
+	return changed, nil
 }
 
 func (s *Service) closeAnsweredPermissionRequests(

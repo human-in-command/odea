@@ -84,7 +84,10 @@ func (s *Service) PutConnectorSessionMetrics(
 		acks[i] = s.processConnectorMetricWorkItem(ctx, actor, w, autoCfg, observed[w.it.SessionID], now)
 	}
 	if len(acks) > 0 {
-		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionMetrics{MachineID: actor.MachineID})
+		s.publishUIEvent(ctx, actor.UserID, domain.LiveSessionMetrics{
+			MachineID: actor.MachineID,
+			Sessions:  s.liveSessionValues(ctx, acks, now),
+		})
 	}
 	return acks, nil
 }
@@ -343,7 +346,7 @@ func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Acto
 		s.recordAutoHandoffRefusal(ctx, it.SessionID, now)
 		return false
 	}
-	_, hErr := s.RequestHandoff(ctx, actor, it.SessionID, RequestHandoffInput{
+	handoff, hErr := s.RequestHandoff(ctx, actor, it.SessionID, RequestHandoffInput{
 		Reason:           fmt.Sprintf("Automatic handoff: context reached %d tokens (threshold %d).", ctxUsed, thresh),
 		TriggerKind:      "auto",
 		TriggerContext:   &ctxUsed,
@@ -355,6 +358,7 @@ func (s *Service) maybeTriggerAutoHandoff(ctx context.Context, actor domain.Acto
 			_ = s.ephemeral.SetKV(ctx, cooldownKey, []byte(now.Format(time.RFC3339)), time.Hour)
 		}
 		s.recordAutoHandoffGlobalTrigger(ctx, now)
+		s.publishUIEvent(ctx, actor.UserID, domain.LiveHandoffRequested{HandoffID: handoff.ID, SessionID: it.SessionID})
 		return true
 	}
 	s.logAutoHandoffFailure(sess, ctxUsed, thresh, it.ContextMax, hErr)

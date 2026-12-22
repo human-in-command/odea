@@ -137,6 +137,10 @@ function applyTeamOwnersToDom(owners) {
 
 // -- participant chips & card --------------------------------------------------------------
 
+const participantGauge = (/** @type {import('../core/session-values-pure.js').HeldSession} */ p) => (
+  p.metrics && (p.metrics.context_used != null || p.metrics.state === 'failed')
+    ? gauge(p.metrics, true, { sansAgeFrais: true }) : null);
+
 function pplChip(p, codes, actionsList, team, me, ownersMap) {
   const human = p.agent_type === HUMAN_TYPE;
   const fullAddr = human ? null : formatAgentAddress(p, { shortModel: false });
@@ -201,8 +205,7 @@ function pplChip(p, codes, actionsList, team, me, ownersMap) {
     hibBadge ? h('span', { class: 'ppl-hib', title: hibBadge.tip, text: hibBadge.text }) : null,
     owner ? h('span', { class: 'ppl-lent', text: tp('disp.lent_by', { qui: owner }) }) : null,
     tier || modelBadge(p.model, p.effort, p),
-    !hibernated && p.metrics && (p.metrics.context_used != null || p.metrics.state === 'failed')
-      ? gauge(p.metrics, true, { sansAgeFrais: true }) : null,
+    hibernated ? null : participantGauge(p),
   ].filter(Boolean);
   return h('div', attrs,
     h('div', { class: 'ppl-l1' },
@@ -212,6 +215,26 @@ function pplChip(p, codes, actionsList, team, me, ownersMap) {
       hibernated ? null : participantMarkEl(p.session_id, p.handle),
       actionsList ? menuButton(doSessionName(p), () => actionsList(p)) : null),
     meta.length ? h('div', { class: 'ppl-l2' }, ...meta) : null);
+}
+
+/**
+ * Redraws one participant's context gauge inside the card, after a pushed value.
+ * @param {Element} card
+ * @param {import('../core/session-values-pure.js').HeldSession} p
+ */
+export function updateParticipantGauge(card, p) {
+  for (const line of /** @type {NodeListOf<HTMLElement>} */ (card.querySelectorAll(`.ppl[data-s="${p.session_id}"]`))) {
+    if (line.dataset.hibernated) continue;
+    const old = line.querySelector('.ppl-l2 .gauge');
+    const neu = participantGauge(p);
+    if (old && neu) old.replaceWith(neu);
+    else if (old) old.remove();
+    else if (neu) {
+      const meta = line.querySelector('.ppl-l2')
+        || line.appendChild(h('div', { class: 'ppl-l2' }));
+      meta.appendChild(neu);
+    }
+  }
 }
 
 export function peopleCard(t, codes) {

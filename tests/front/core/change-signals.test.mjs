@@ -319,3 +319,11 @@ await casAsync('reader: a failed read frees the reader', async () => {
 
 console.log(`${n - echecs}/${n} cas`);
 process.exit(echecs ? 1 : 0);
+
+test('merged scopes keep the sessions they name, unless a side concerns every view', () => {
+  const named = (id) => ({ fils: true, pourtoi: true, sessions: true, reseau: true, fil: '*', only: [id] });
+  const heartbeat = { fils: false, pourtoi: false, sessions: true, reseau: true, fil: null };
+  assert.deepEqual(mergeScopes(named(1), named(2)).only, [1, 2]);
+  assert.deepEqual(mergeScopes(named(1), heartbeat).only, [1]);
+  assert.equal(mergeScopes(named(1), { ...heartbeat, pourtoi: true }).only, undefined);
+});
