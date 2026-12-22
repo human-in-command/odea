@@ -108,6 +108,14 @@ cas('health cards: one tile per fact, the tone follows the state', () => {
   assert.equal(Object.fromEntries(vide.map((c) => [c.key, c])).db.tone, '');
 });
 
+cas('health cards: a database newer than the server is named, and survives the allowlist', () => {
+  const out = P.sanitizeOverview({ system: { db_ok: true, unknown_migrations: ['999999_later.sql'] } });
+  const card = P.healthCards(out.system).find((c) => c.key === 'schema');
+  assert.equal(card.tone, 'warn');
+  assert.ok(card.value.includes('999999_later.sql'));
+  assert.equal(P.healthCards({ unknown_migrations: [] }).find((c) => c.key === 'schema'), undefined);
+});
+
 // -- users and machines: filter, sort --------------------------------------------------------
 
 const USERS = [

@@ -110,3 +110,20 @@ func TestAdminConsoleMachineJSONWireParity(t *testing.T) {
 		t.Fatalf("got %s, want %s", got, want)
 	}
 }
+
+func TestAdminConsoleOverviewNamesUnknownMigrations(t *testing.T) {
+	admin := &domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner", PlatformAdmin: true}
+	h := adminConsoleHandler()
+	_, body := callAdminOverview(h, admin)
+	system, _ := body["system"].(map[string]any)
+	if _, ok := system["unknown_migrations"]; ok {
+		t.Fatalf("same version must not name migrations: %v", system)
+	}
+	h.deps.UnknownMigrations = []string{"999999_later.sql"}
+	_, body = callAdminOverview(h, admin)
+	system, _ = body["system"].(map[string]any)
+	got, _ := system["unknown_migrations"].([]any)
+	if len(got) != 1 || got[0] != "999999_later.sql" {
+		t.Fatalf("unknown_migrations = %v", system["unknown_migrations"])
+	}
+}
