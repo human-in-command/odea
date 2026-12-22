@@ -17,6 +17,7 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 func toWirePyJSON(t *testing.T, v any) any {
@@ -141,8 +142,9 @@ func TestPermissionFollowsServerContract(t *testing.T) {
 				declared, _ = toWirePlainJSON(t, body).(map[string]any)
 				return nil, nil
 			}
-			return v3fake.Reply(t, method+" "+path, map[string]any{"state": "allowed", "decision": "allow",
-				"reason": "m", "input_sha256": "h"}), nil
+			decision, reason, digest := apiv3.PermissionDecisionAllow, "m", "h"
+			return v3fake.Reply(t, method+" "+path, apiv3.PermissionAnswerResponse{
+				State: apiv3.PermissionRequestStateAllowed, Decision: &decision, Reason: &reason, InputSHA256: &digest}), nil
 		},
 	}
 	shim, other := net.Pipe()

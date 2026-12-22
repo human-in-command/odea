@@ -96,13 +96,34 @@ func toMap(t *testing.T, v any) any {
 }
 
 // The frozen witnesses whose replies the server's types cannot hold: they keep
-// the route check, not the reply check.
+// the route check, not the reply check. Each entry is a deviation that the reply
+// check reveals in the Python witness (testdata/temoins_python.json), named
+// with the field or value that the shared type of its route does not hold. The
+// witness file is immutable, so a deviation stays declared until the server's
+// types change.
 var offContractWitnesses = map[string]bool{
-	"fils": true, "fil": true, "lire": true, "lire_depuis": true, "lire_nouveaux": true,
-	"lire_json": true, "ecrire": true, "demandes": true, "demande": true, "ouvrir": true,
-	"ouvrir_message": true, "inviter": true, "demander_entree_n": true, "quitter": true,
-	"quitter_createur": true, "quitter_ligne_agent": true, "contexte": true,
-	"capacites": true, "ariane": true, "postes": true, "postes_vide": true, "terminer": true,
+	"fils":                true, // GET threads: "muted" is not in the thread list
+	"fil":                 true, // GET thread: "steps" is not in the thread detail
+	"lire":                true, // GET messages: "for_me" is not in the messages page
+	"lire_depuis":         true, // GET messages: "for_me" is not in the messages page
+	"lire_nouveaux":       true, // GET messages: "note" is not in the messages page
+	"lire_json":           true, // GET messages: "for_me" is not in the messages page
+	"ecrire":              true, // POST messages: a reminder is a string, the type holds a ConductReminder
+	"demandes":            true, // GET me/requests: an item's "author" has a shape MessageAuthor does not hold
+	"demande":             true, // GET requests: an answer option is a string, the type holds an int
+	"ouvrir":              true, // POST threads: "reminders" is not in the thread
+	"ouvrir_message":      true, // POST threads: "reminders" is not in the thread
+	"inviter":             true, // POST participants: "pending_invitation" is not in the invite reply
+	"demander_entree_n":   true, // POST join-requests: "warned" is a number, the type holds a list
+	"quitter":             true, // POST leave: "mandate_lifted" is not in the leave reply
+	"quitter_createur":    true, // POST leave: "mandate_lifted" is not in the leave reply
+	"quitter_ligne_agent": true, // POST leave: "mandate_lifted" is not in the leave reply
+	"contexte":            true, // GET capabilities: "percent" is 61.7, the type holds an int
+	"capacites":           true, // GET capabilities: a capability entry is a string, the type holds an object
+	"ariane":              true, // GET breadcrumbs: "next_cursor" is a string, the type holds an int64
+	"postes":              true, // GET machines: a number where the overview type holds an object
+	"postes_vide":         true, // GET machines: "items" is not in the machines overview
+	"terminer":            true, // POST terminate: "id" is not in the terminate reply
 }
 
 func TestPythonWitnesses(t *testing.T) {
