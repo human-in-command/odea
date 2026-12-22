@@ -42,6 +42,7 @@ import { routeOfScreen, viewForPathHead } from './shell/screens-pure.js';
 import { followNetworkActivity, hasNetworkGraph, loadScreen, refreshBadgeDocuments,
   setProjectsTarget, syncAdminRole, syncNetworkScene, syncThreadsDocsLayer } from './shell/screens.js';
 import './composer/composer.js';
+import { pageVersion } from './core/page-version-pure.js';
 import './participants/participants.js';
 import './messages/messages.js';
 
@@ -209,12 +210,13 @@ async function reloadWithFreshWorker() {
   location.reload();
 }
 
-let viewVersion = null;
 async function verifyVersion() {
   let v;
   try { v = (await api('GET', '/api/v3/ui/version', undefined, POLL_DELAY)).version; } catch (e) { return; }
-  if (viewVersion === null) { viewVersion = v; return; }
-  if (v !== viewVersion && !$('#bandeau-version')) {
+  // From the first change on, the screens that read changed answers stop rendering them (see
+  // page-version-pure.js); the banner asks for the reload that replaces the script.
+  if (!pageVersion.observe(v)) return;
+  if (!$('#bandeau-version')) {
     updateServiceWorker();
     document.body.appendChild(h('div', { id: 'bandeau-version', class: 'version-banner', role: 'status' },
       tp('app.new_ui_version'),

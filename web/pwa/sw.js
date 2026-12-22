@@ -77,6 +77,7 @@ const MODULES = [
   'core/menu-pure.js',
   'core/menu.js',
   'core/outils.js',
+  'core/page-version-pure.js',
   'core/paths-pure.js',
   'core/poll-pure.js',
   'core/poll.js',
