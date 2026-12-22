@@ -16,6 +16,7 @@ import { openNewThread } from '../participants/participants.js';
 import { accessLabel, accessTooltip } from './access-pure.js';
 import { isHidden, fileUnderAnnouncement } from './one-to-one-thread-pure.js';
 import { classifyThreads, brandOf } from './thread-sections-pure.js';
+import { filterThreads, normalizeQuery } from './thread-filter-pure.js';
 import { missedTick } from '../core/core-pure.js';
 import { t as tr } from '../i18n/i18n.js';
 import { listClock } from '../wakeups/wakeups-display.js';
@@ -43,7 +44,9 @@ import { spaceBadgeView } from '../core/context-filter-pure.js';
 let threadFilter = 'ouverts';               // ouverts | clos | tous
 let scopeFilter = 'tous';                   // tous | perso | partages
 let threadThresholds = null;                // diamond notches (body.thresholds)
-let itemsLast = [];                      // the drawn list (folding redraws)
+let itemsLast = [];                      // the loaded list, as the server sent it (scope applied)
+let searchText = '';                     // the filter field: kept across the 20 s refresh
+let lastRead = { total: 0, complete: true };  // the last read: its total, and whether it is whole
 
 $('#thread-filters').addEventListener('click', (ev) => {
   const c = ev.target.closest('.chip');
@@ -67,6 +70,40 @@ scopeBar.addEventListener('click', (ev) => {
   $$('.chip', scopeBar).forEach((x) => x.classList.toggle('on', x === c));
   loadThreadList().then(() => openThread());
 });
+
+// -- the filter field: the loaded threads, by subject, goal and participants. It sits above
+// the chips, which sit above the list; the list is filtered in place, no new read.
+const searchField = /** @type {HTMLInputElement} */ ($('#thread-search'));
+searchField.addEventListener('input', () => { searchText = searchField.value; repaintThreadList(); });
+searchField.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || !searchField.value) return;
+  ev.preventDefault();
+  searchField.value = '';
+  searchText = '';
+  repaintThreadList();
+});
+function paintSearchTexts() {
+  searchField.placeholder = tp('threads.search_ph');
+  searchField.setAttribute('aria-label', tp('threads.search_label'));
+}
+paintSearchTexts();
+addEventListener('odea:lang', paintSearchTexts);
+
+/**
+ * The strings of a participant the filter reads: its name, then its address.
+ * @param {Record<string, unknown>} p
+ * @returns {string[]}
+ */
+function participantStrings(p) {
+  const address = p.agent_type === HUMAN_TYPE ? p.handle : sessionAddress(p);
+  return [doSessionName(p), address].map((x) => String(x || ''));
+}
+
+/** Does the filter field keep some threads out? */
+function searchActive() { return normalizeQuery(searchText) !== ''; }
+
+/** The loaded threads the filter field keeps, in list order. */
+function visibleThreads() { return filterThreads(itemsLast, searchText, participantStrings); }
 
 /** The threads of a scope filter. */
 export function byScope(items, filter) {
@@ -167,10 +204,19 @@ function redrawThreadListSpaces() {
   if (!box) return;
   const scrolls = list.closest('.thread-side');
   const top = scrolls ? scrolls.scrollTop : 0;
-  try { drawSections(clear(box), itemsLast); } finally { if (scrolls) scrolls.scrollTop = top; }
+  try { drawSections(clear(box), visibleThreads()); } finally { if (scrolls) scrolls.scrollTop = top; }
 }
 addEventListener('odea:spaces-loaded', redrawThreadListSpaces);
 addEventListener('odea:lang', redrawThreadListSpaces);
+
+/** The list redrawn from the loaded threads, its scroll kept: the filter field changed. */
+function repaintThreadList() {
+  if (!itemsLast.length) return;
+  const list = $('#thread-list');
+  const scrolls = list.closest('.thread-side');
+  const top = scrolls ? scrolls.scrollTop : 0;
+  try { paintList(list); } finally { if (scrolls) scrolls.scrollTop = top; }
+}
 
 /**
  * The sources of the current filter: Open -> state=open; Closed -> closed + archived
@@ -217,6 +263,7 @@ async function loadThreadList(opts) {
 
 function drawList(list, items, total, complete) {
   clear(list);
+  lastRead = { total, complete };
   // The Work / Personal filter applies on the server (`context` parameter, sent by `api()`).
   $('#threads-count').textContent = tn('threads.count', total);
   // The scope filter only exists if there is a shared thread.
@@ -227,29 +274,49 @@ function drawList(list, items, total, complete) {
     $$('.chip', scopeBar).forEach((x) => x.classList.toggle('on', x.dataset.scope === 'tous'));
   }
   items = byScope(items, scopeFilter);
+  itemsLast = items;
   if (!items.length) {
     const msg = { ouverts: tp('threads.none_open'), clos: tp('threads.none_closed'), tous: tp('threads.none') };
     list.appendChild(h('div', { class: 'empty', text: msg[threadFilter] || tp('threads.none') }));
     return;
   }
-  if (!complete) {
+  setKnownThreads(items);
+  paintList(list);
+}
+
+/**
+ * The list as the filter field leaves it: the total line, the truncation note, then the
+ * sections of the kept threads, or the "no match" line when the text keeps none.
+ */
+function paintList(list) {
+  clear(list);
+  const kept = visibleThreads();
+  $('#threads-count').textContent = searchActive()
+    ? tp('threads.count_match', { n: kept.length, total: itemsLast.length })
+    : tn('threads.count', lastRead.total);
+  if (!lastRead.complete) {
     list.appendChild(h('div', { class: 'faint',
       text: tp('fl.truncated') }));
   }
-  itemsLast = items;
-  setKnownThreads(items);
-  drawSections(list.appendChild(h('div', { class: 'fsecs' })), items);
+  if (!kept.length) {
+    list.appendChild(h('div', { class: 'empty', text: tp('threads.none_match') }));
+    return;
+  }
+  drawSections(list.appendChild(h('div', { class: 'fsecs' })), kept);
 }
 
 /**
  * The sections of the list; a folded section only shows its header. Folding or unfolding
- * redraws without rereading the server.
+ * redraws without rereading the server. While the filter field has a text, a section that
+ * keeps a thread opens by itself: the match is what the user is looking for.
  */
 function drawSections(box, items) {
+  const filtering = searchActive();
   for (const s of classifyThreads(items, { maintenantMs: Date.now(), participe: iTakePart,
     nonLu: (/** @type {any} */ t) => unreadThread(t.id, t) })) {
-    box.appendChild(sectionHeader(s, 'fils', () => drawSections(clear(box), itemsLast)));
-    if (foldedSection(s, 'fils')) continue;
+    if (filtering && !(s.items && s.items.length)) continue;
+    box.appendChild(sectionHeader(s, 'fils', () => drawSections(clear(box), visibleThreads())));
+    if (!filtering && foldedSection(s, 'fils')) continue;
     // Each 1-1 thread under the thread of its announcement.
     fileUnderAnnouncement(s.items).forEach((t) => box.appendChild(threadItem(t)));
   }
