@@ -471,10 +471,10 @@ func (r *OrchestrationRepo) ListSessionMeasures(ctx context.Context, sessionIDs 
 		           AND act.type IN ('odea/session.compact', 'compact', 'compacter')
 		           AND act.finished_at IS NULL
 		         ORDER BY act.requested_at DESC, act.id DESC LIMIT 1),
-		       (SELECT jsonb_object_agg(LOWER(i.tool), COALESCE(i.capabilities->'models', i.capabilities->'modeles'))
+		       (SELECT jsonb_object_agg(LOWER(i.tool), i.capabilities->'models')
 		          FROM installations i
 		         WHERE i.machine_id = a.machine_id
-		           AND (i.capabilities->'models' IS NOT NULL OR i.capabilities->'modeles' IS NOT NULL))
+		           AND i.capabilities->'models' IS NOT NULL)
 		  FROM sessions s
 		  JOIN agents a ON a.id = s.agent_id
 		  LEFT JOIN session_metrics sm ON sm.session_id = s.id

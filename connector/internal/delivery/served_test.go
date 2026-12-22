@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 // fakeCapTool: a tool with a welcome cap (Claude Code: 10,000).
@@ -113,24 +114,14 @@ func TestUnderCapNothingMoves(t *testing.T) {
 	}
 }
 
-type pushedWelcomeBody struct {
-	Texte             string `json:"body"`
-	Courte            bool   `json:"short"`
-	Caracteres        int    `json:"characters"`
-	Octets            int    `json:"bytes"`
-	PlafondCaracteres int    `json:"max_characters"`
-	Outil             string `json:"tool"`
-	Source            string `json:"source"`
-}
-
 func TestUnexpectedPush(t *testing.T) {
 	released := make(chan struct{})
-	received := make(chan pushedWelcomeBody, 1)
+	received := make(chan apiv3.ServedWelcomeRequest, 1)
 	var path string
 	a, _ := servedWelcome(t, 12000, 3000, func(ch string, body any) {
 		<-released // slow Odea: the hook shim must not wait for it
 		path = ch
-		var decoded pushedWelcomeBody
+		var decoded apiv3.ServedWelcomeRequest
 		decodeTestJSON(t, body, &decoded)
 		received <- decoded
 	})
@@ -148,7 +139,7 @@ func TestUnexpectedPush(t *testing.T) {
 		t.Fatal("Demarrer attend la poussée de l'accueil servi")
 	}
 	close(released)
-	var c pushedWelcomeBody
+	var c apiv3.ServedWelcomeRequest
 	select {
 	case c = <-received:
 	case <-time.After(3 * time.Second):
@@ -158,8 +149,8 @@ func TestUnexpectedPush(t *testing.T) {
 		t.Errorf("chemin %q", path)
 	}
 	car, oct := contract.MeasureWelcome(r.Output)
-	if c.Texte != r.Output || !c.Courte || c.Caracteres != car || c.Octets != oct ||
-		c.PlafondCaracteres != 10000 || c.Outil != "claude-code" || c.Source != "startup" {
+	if c.Body != r.Output || !c.Short || c.Characters != car || c.Bytes != oct ||
+		c.MaxCharacters != 10000 || c.Tool != "claude-code" || c.Source != "startup" {
 		t.Errorf("corps poussé : %+v", c)
 	}
 }

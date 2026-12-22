@@ -52,9 +52,9 @@ test('isCard: any live block that is not a header', () => {
 
 test('sections: drawn from headings, blocks before the first heading separate', () => {
   const s = T.sections(BLOCS);
-  assert.deepEqual(s.map((x) => x.entete && x.entete.id), [null, 2, 5]);
-  assert.deepEqual(s.map((x) => x.titre), ['', '1 · Fils — liste aérée', '2 · Réseau']);
-  assert.deepEqual(s.map((x) => x.blocs.map((b) => b.id)), [[1], [3, 4], [6, 7, 8]]);
+  assert.deepEqual(s.map((x) => x.head && x.head.id), [null, 2, 5]);
+  assert.deepEqual(s.map((x) => x.title), ['', '1 · Fils — liste aérée', '2 · Réseau']);
+  assert.deepEqual(s.map((x) => x.blocks.map((b) => b.id)), [[1], [3, 4], [6, 7, 8]]);
 });
 
 test('sections: a document without blocks', () => {
@@ -62,7 +62,7 @@ test('sections: a document without blocks', () => {
 });
 
 test('filter: all, to_review, kept, discarded, to_redo, captures', () => {
-  const ids = (f) => T.filteredView(BLOCS, f).cartes.map((b) => b.id);
+  const ids = (f) => T.filteredView(BLOCS, f).cards.map((b) => b.id);
   assert.deepEqual(ids('tout'), [1, 3, 4, 6, 7, 8]);
   assert.deepEqual(ids('to_review'), [1, 4]);
   assert.deepEqual(ids('kept'), [3]); // the archived one is never decided nor filtered
@@ -74,8 +74,8 @@ test('filter: all, to_review, kept, discarded, to_redo, captures', () => {
 
 test('filter: a section without kept cards disappears, its title too', () => {
   const v = T.filteredView(BLOCS, 'discarded');
-  assert.deepEqual(v.sections.map((s) => s.titre), ['2 · Réseau']);
-  assert.deepEqual(v.sections[0].blocs.map((b) => b.id), [6]);
+  assert.deepEqual(v.sections.map((s) => s.title), ['2 · Réseau']);
+  assert.deepEqual(v.sections[0].blocks.map((b) => b.id), [6]);
   // without a filter, a section made of its heading alone stays
   const seul = T.filteredView([texte(1, '# Seul', { heading_only: true })], 'tout');
   assert.equal(seul.sections.length, 1);
@@ -83,11 +83,11 @@ test('filter: a section without kept cards disappears, its title too', () => {
 
 test('phoneView: a heading without cards becomes a card, one with cards stays above them', () => {
   const alone = T.phoneView(T.filteredView([texte(1, '# One', { heading_only: true }), texte(2, '# Two', { heading_only: true })], 'tout'));
-  assert.deepEqual(alone.cartes.map((b) => b.id), [1, 2]);
-  assert.ok(alone.sections.every((s) => s.entete === null));
+  assert.deepEqual(alone.cards.map((b) => b.id), [1, 2]);
+  assert.ok(alone.sections.every((s) => s.head === null));
   const full = T.filteredView(BLOCS, 'tout');
-  const shown = new Set(T.phoneView(full).sections.flatMap((s) => [s.entete, ...s.blocs].filter(Boolean).map((b) => b.id)));
-  assert.deepEqual([...shown].sort((a, b) => a - b), full.sections.flatMap((s) => [s.entete, ...s.blocs].filter(Boolean).map((b) => b.id)).sort((a, b) => a - b));
+  const shown = new Set(T.phoneView(full).sections.flatMap((s) => [s.head, ...s.blocks].filter(Boolean).map((b) => b.id)));
+  assert.deepEqual([...shown].sort((a, b) => a - b), full.sections.flatMap((s) => [s.head, ...s.blocks].filter(Boolean).map((b) => b.id)).sort((a, b) => a - b));
 });
 
 test('counts: per filter, archived excluded', () => {
@@ -97,8 +97,8 @@ test('counts: per filter, archived excluded', () => {
 test('summary: decided out of total, bar parts', () => {
   const b = T.summary(BLOCS);
   assert.equal(b.total, 5);
-  assert.equal(b.tranches, 3);
-  assert.deepEqual(b.parts.map((p) => [p.statut, p.pct]), [['kept', 20], ['to_redo', 20], ['discarded', 20], ['commente', 0]]);
+  assert.equal(b.decided, 3);
+  assert.deepEqual(b.parts.map((p) => [p.status, p.pct]), [['kept', 20], ['to_redo', 20], ['discarded', 20], ['commente', 0]]);
   assert.deepEqual(T.summary([]).parts.map((p) => p.pct), [0, 0, 0, 0]);
 });
 
@@ -115,15 +115,15 @@ test('clickStatus: one action; clicking the already set status reverts to to_rev
 });
 
 test('keyStroke: R, F, E, space, J, K, C', () => {
-  assert.deepEqual(T.keyStroke('r'), { statut: 'kept' });
-  assert.deepEqual(T.keyStroke('R'), { statut: 'kept' });
-  assert.deepEqual(T.keyStroke('f'), { statut: 'to_redo' });
-  assert.deepEqual(T.keyStroke('e'), { statut: 'discarded' });
-  assert.deepEqual(T.keyStroke(' '), { plusTard: true });
-  assert.deepEqual(T.keyStroke('j'), { aller: 1 });
-  assert.deepEqual(T.keyStroke('ArrowDown'), { aller: 1 });
-  assert.deepEqual(T.keyStroke('k'), { aller: -1 });
-  assert.deepEqual(T.keyStroke('c'), { remarque: true });
+  assert.deepEqual(T.keyStroke('r'), { status: 'kept' });
+  assert.deepEqual(T.keyStroke('R'), { status: 'kept' });
+  assert.deepEqual(T.keyStroke('f'), { status: 'to_redo' });
+  assert.deepEqual(T.keyStroke('e'), { status: 'discarded' });
+  assert.deepEqual(T.keyStroke(' '), { later: true });
+  assert.deepEqual(T.keyStroke('j'), { move: 1 });
+  assert.deepEqual(T.keyStroke('ArrowDown'), { move: 1 });
+  assert.deepEqual(T.keyStroke('k'), { move: -1 });
+  assert.deepEqual(T.keyStroke('c'), { remark: true });
   assert.equal(T.keyStroke('x'), null);
 });
 
@@ -169,7 +169,7 @@ test('conflict: 409 stale_version returns the current block and a readable messa
   const corps = { error: 'stale_version', why: 'Le bloc 4 a changé (version 3, tu as lu la 1).',
     block: piece(4, { version: 3, status: 'discarded' }) };
   const c = T.conflict({ status: 409, body: corps });
-  assert.equal(c.bloc.version, 3);
+  assert.equal(c.block.version, 3);
   assert.match(c.message, /a changé/);
   assert.match(c.message, /écarter/);
   assert.equal(T.conflict({ status: 409, body: { error: 'block_archived' } }), null);
@@ -197,7 +197,7 @@ test('thread line: opening of a review deck, its ID', () => {
 
 test('labels: status, summary, remarks, position', () => {
   assert.equal(T.LABELS.to_redo, 'Reprendre');
-  assert.equal(T.summaryLabel({ tranches: 4, total: 13 }), '4 / 13');
+  assert.equal(T.summaryLabel({ decided: 4, total: 13 }), '4 / 13');
   assert.equal(T.remarksLabel(0), 'aucune remarque');
   assert.equal(T.remarksLabel(1), '1 remarque');
   assert.equal(T.remarksLabel(3), '3 remarques');
@@ -207,13 +207,13 @@ test('labels: status, summary, remarks, position', () => {
 
 test('stackBottom: all decided, or what remains and what was set aside for later', () => {
   const tout = [piece(1, { status: 'kept' }), piece(2, { status: 'discarded' }), texte(3, '# Titre', { heading_only: true })];
-  assert.deepEqual(T.stackBottom(tout, new Set()), { titre: 'Tout est tranché.', sousTitre: '2 blocs tranchés sur 2.', plusTard: [] });
+  assert.deepEqual(T.stackBottom(tout, new Set()), { title: 'Tout est tranché.', subtitle: '2 blocs tranchés sur 2.', later: [] });
   const reste = [piece(1, { status: 'kept' }), piece(2), texte(4, 'avis'), piece(5, { archived: true })];
   const f = T.stackBottom(reste, new Set([2, 1]));
-  assert.equal(f.titre, 'Fin de la pile.');
-  assert.equal(f.sousTitre, '1 bloc tranché sur 3 · 2 à voir.');
+  assert.equal(f.title, 'Fin de la pile.');
+  assert.equal(f.subtitle, '1 bloc tranché sur 3 · 2 à voir.');
   // "later": those set aside and still to see, in document order
-  assert.deepEqual(f.plusTard.map((b) => b.id), [2]);
+  assert.deepEqual(f.later.map((b) => b.id), [2]);
 });
 
 test('real headers (a real document): neither in summary, nor in filters, nor in Captures only', () => {
@@ -229,7 +229,7 @@ test('real headers (a real document): neither in summary, nor in filters, nor in
   assert.equal(blocs.filter(T.isHeader).length, 13);
   assert.deepEqual(T.accounts(blocs), { tout: 30, to_review: 30, kept: 0, discarded: 0, to_redo: 0, captures: 30 });
   assert.equal(T.summaryLabel(T.summary(blocs)), '0 / 30');
-  assert.equal(T.filteredView(blocs, 'captures').cartes.length, 30);
+  assert.equal(T.filteredView(blocs, 'captures').cards.length, 30);
 });
 
 test('header: blank lines and leading spaces tolerated; ##attached is not a heading', () => {
@@ -282,13 +282,13 @@ test('a panel holds several contents: one card, one decision, remarks on each co
   const blocks = (extra) => T.withPanels([texte(1, '## C'), content(2), content(3, extra), texte(4, 'Suivant')]);
   const b = blocks();
   assert.deepEqual(T.panelContents(b[0]).map((x) => x.id), [1, 2, 3]);
-  assert.deepEqual(T.filteredView(b, 'tout').cartes.map((x) => x.id), [1, 4]);
+  assert.deepEqual(T.filteredView(b, 'tout').cards.map((x) => x.id), [1, 4]);
   // a filter on images finds the panel that holds some
-  assert.deepEqual(T.filteredView(b, 'captures').cartes.map((x) => x.id), [1]);
+  assert.deepEqual(T.filteredView(b, 'captures').cards.map((x) => x.id), [1]);
   assert.equal(T.accounts(b).tout, 2);
   assert.equal(T.accounts(b).to_review, 2);
   // a remark on one content answers the whole panel
-  assert.deepEqual(T.filteredView(blocks({ remarks: human }), 'to_review').cartes.map((x) => x.id), [4]);
+  assert.deepEqual(T.filteredView(blocks({ remarks: human }), 'to_review').cards.map((x) => x.id), [4]);
   // a change in one content brings the whole panel back as new
   assert.deepEqual(T.onlyNew(b, [3]).map((x) => x.id), [1, 2, 3]);
   // a content reread replaces the one its panel shows
@@ -296,12 +296,12 @@ test('a panel holds several contents: one card, one decision, remarks on each co
   assert.equal(reread[0].contents[1].caption, 'nouvelle');
   // a content moves inside its panel, a panel after a whole panel
   assert.deepEqual(T.targetsList(b, 3, false).map((x) => x.after), [1, 2]);
-  assert.deepEqual(T.targetsList(b, 4, false).map((x) => [x.after, x.actuelle]), [[0, false], [1, true]]);
+  assert.deepEqual(T.targetsList(b, 4, false).map((x) => [x.after, x.current]), [[0, false], [1, true]]);
   // side by side: a whole panel counts for one
   const side = T.withPanels([texte(1, 'A', { beside: false }), content(2), texte(4, 'B', { beside: true })]);
   assert.deepEqual(T.laidOutRows([side[0], side[2]], side).map((r) => r.map((x) => x.id)), [[1, 4]]);
   // without the block that opens its panel, a content shows on its own
-  assert.deepEqual(T.filteredView(T.withPanels([content(2)]), 'tout').cartes.map((x) => x.id), [2]);
+  assert.deepEqual(T.filteredView(T.withPanels([content(2)]), 'tout').cards.map((x) => x.id), [2]);
 });
 
 // a panel without choices: the server gives it no status
@@ -311,26 +311,26 @@ test('a panel without choices: shown, but neither to_review, nor counted, nor si
   const blocs = [sansChoix(1), texte(2, 'A', { status: 'kept' }), texte(3, 'B'), sansChoix(4, { remarks: [{ id: 10, body: 'vu', author: { agent_type: 'human' } }] })];
   assert.deepEqual(blocs.map(T.asksDecision), [false, true, true, false]);
   assert.deepEqual(blocs.filter(T.isCard).map((b) => b.id), [1, 2, 3, 4]);
-  assert.deepEqual(T.filteredView(blocs, 'tout').cartes.map((b) => b.id), [1, 2, 3, 4]);
-  assert.deepEqual(T.filteredView(blocs, 'to_review').cartes.map((b) => b.id), [3]);
+  assert.deepEqual(T.filteredView(blocs, 'tout').cards.map((b) => b.id), [1, 2, 3, 4]);
+  assert.deepEqual(T.filteredView(blocs, 'to_review').cards.map((b) => b.id), [3]);
   const b = T.summary(blocs);
   assert.equal(T.summaryLabel(b), '1 / 2');
-  assert.equal(b.par.commente, 0);
-  assert.equal(b.parts.find((p) => p.statut === 'kept').pct, 50);
+  assert.equal(b.counts.commente, 0);
+  assert.equal(b.parts.find((p) => p.status === 'kept').pct, 50);
   assert.equal(T.blockSign(blocs[0]), null);
   assert.equal(T.blockSign(blocs[3]), null);
-  assert.deepEqual(T.doneForm({ nature: 'decide' }, [blocs[0], blocs[1]]), { forme: 'grand', reste: 0 });
+  assert.deepEqual(T.doneForm({ nature: 'decide' }, [blocs[0], blocs[1]]), { shape: 'grand', remaining: 0 });
   // nothing to decide at all: the end of the pile does not speak of decisions
-  assert.deepEqual(T.stackBottom([sansChoix(1)], new Set([1])), { titre: 'Fin de la pile.', sousTitre: '', plusTard: [] });
+  assert.deepEqual(T.stackBottom([sansChoix(1)], new Set([1])), { title: 'Fin de la pile.', subtitle: '', later: [] });
 });
 
 test('panel choices: its own only; no decision shortcut without choices', () => {
   const avec = { choices: [{ key: 'oui', label: 'Oui', resume: false }, { key: 'non', label: 'Non', resume: true }] };
-  assert.deepEqual(T.blockChoices(avec).map((c) => [c.cle, c.libelle, c.reprise]), [['oui', 'Oui', false], ['non', 'Non', true]]);
+  assert.deepEqual(T.blockChoices(avec).map((c) => [c.key, c.label, c.resumes]), [['oui', 'Oui', false], ['non', 'Non', true]]);
   assert.deepEqual(T.blockChoices(sansChoix(1)), []);
   assert.deepEqual(T.blockChoices(null), []);
   for (const k of ['1', 'r', 'e']) assert.equal(T.keyStroke(k, []), null);
-  assert.deepEqual(T.keyStroke('c', []), { remarque: true });
+  assert.deepEqual(T.keyStroke('c', []), { remark: true });
 });
 
 const humain = (id, block) => ({ id, block, body: 'vu', author: { agent_type: 'human', handle: 'emma@odea' }, created_at: '2026-10-10T00:00:00Z' });
@@ -345,20 +345,20 @@ test('a block commented by a human counts as handled and leaves to_review', () =
   ];
   const b = T.summary(blocs);
   assert.equal(b.total, 4);
-  assert.equal(b.tranches, 1); // the retained one alone; the commented one has its counter
-  assert.equal(b.par.commente, 1); // the agent does not comment for the human
-  assert.equal(T.accountLabel('commente', b.par.commente), '1 commenté');
+  assert.equal(b.decided, 1); // the retained one alone; the commented one has its counter
+  assert.equal(b.counts.commente, 1); // the agent does not comment for the human
+  assert.equal(T.accountLabel('commente', b.counts.commente), '1 commenté');
   assert.equal(T.accountLabel('commente', 3), '3 commentés');
-  assert.equal(b.par.to_review, 2); // "Deux" and the agent's remark
+  assert.equal(b.counts.to_review, 2); // "Deux" and the agent's remark
   // the commented one stays handled for "J'ai fini" — only the label changes
-  assert.deepEqual(T.doneForm({ id: 1 }, [blocs[0], blocs[2]]), { forme: 'grand', reste: 0 });
-  assert.equal(T.summary(blocs).parts.find((p) => p.statut === 'commente').pct, 25);
-  assert.deepEqual(T.filteredView(blocs, 'to_review').cartes.map((x) => x.id), [2, 4]);
-  assert.equal(T.blockSign(blocs[0]).libelle, 'Commenté');
+  assert.deepEqual(T.doneForm({ id: 1 }, [blocs[0], blocs[2]]), { shape: 'grand', remaining: 0 });
+  assert.equal(T.summary(blocs).parts.find((p) => p.status === 'commente').pct, 25);
+  assert.deepEqual(T.filteredView(blocs, 'to_review').cards.map((x) => x.id), [2, 4]);
+  assert.equal(T.blockSign(blocs[0]).label, 'Commenté');
   assert.equal(T.blockSign(blocs[1]), null);
-  assert.equal(T.blockSign(blocs[2]).libelle, 'Garder'); // the set status stays
+  assert.equal(T.blockSign(blocs[2]).label, 'Garder'); // the set status stays
   assert.equal(T.blockSign(blocs[3]), null);
-  assert.equal(T.stackBottom(blocs, new Set([1, 2])).plusTard.map((x) => x.id).join(','), '2');
+  assert.equal(T.stackBottom(blocs, new Set([1, 2])).later.map((x) => x.id).join(','), '2');
 });
 
 test('input is global, or attached to the chosen block', () => {

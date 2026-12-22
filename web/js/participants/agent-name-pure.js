@@ -57,7 +57,7 @@ const TOOL_LABELS = Object.freeze({
 /** @param {string|null|undefined} t @returns {boolean} */
 function isHumanOrGuestType(t) {
   const s = String(t || '').trim().toLowerCase();
-  return s === 'human' || s === 'humain' || s === 'guest' || s === 'invite';
+  return s === 'human' || s === 'guest';
 }
 
 /** True iff `x` represents a non-human, non-guest agent belonging to another owner. */

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -18,15 +19,15 @@ type QuotaReadable struct {
 }
 
 // EvaluateQuotaReadable computes the quota_readable state from an account's
-// merged capabilities JSON and its latest measured quota timestamp.
+// merged capabilities and its latest measured quota timestamp.
 //
 // When missing/missing_codes declares odea/account.quota.read absent and
 // present does not declare it, the account is always reported as unmeasured
 // ("no") even if an observed (turn-refusal) window was recently recorded.
-func EvaluateQuotaReadable(caps map[string]any, latestMeasured *time.Time, _ time.Time) QuotaReadable {
-	absentReason := extractAbsentQuotaReason(caps)
+func EvaluateQuotaReadable(caps apiv3.Capabilities, latestMeasured *time.Time, _ time.Time) QuotaReadable {
+	absentReason := caps.Missing[quotaReadCapKey]
 	missingCode := extractMissingQuotaCode(caps)
-	present := hasPresentQuotaCap(caps)
+	_, present := caps.Present[quotaReadCapKey]
 
 	if (absentReason != "" || missingCode != "") && !present {
 		if missingCode == "" {
@@ -48,67 +49,28 @@ func EvaluateQuotaReadable(caps map[string]any, latestMeasured *time.Time, _ tim
 	}
 }
 
-func extractAbsentQuotaReason(caps map[string]any) string {
-	for _, key := range []string{"absentes", "missing"} {
-		if m, ok := caps[key].(map[string]any); ok {
-			if reason, _ := m[quotaReadCapKey].(string); reason != "" {
-				return reason
-			}
-		}
-	}
-	return ""
-}
-
-func hasPresentQuotaCap(caps map[string]any) bool {
-	for _, key := range []string{"presentes", "present"} {
-		if m, ok := caps[key].(map[string]any); ok {
-			if _, present := m[quotaReadCapKey]; present {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // ExtractMachineErrorCode returns the normalized QuotaReadCode for a machine
 // entry in capabilities, falling back to missing_codes when an error string is
 // present without an explicit machine error_code.
-func ExtractMachineErrorCode(pm map[string]any, caps map[string]any) apiv3.QuotaReadCode {
-	if raw, ok := pm["error_code"].(string); ok {
-		if code := apiv3.NormalizeQuotaReadCode(raw); code != "" {
-			return code
-		}
+func ExtractMachineErrorCode(machine apiv3.AccountMachine, caps apiv3.Capabilities) apiv3.QuotaReadCode {
+	if code := apiv3.NormalizeQuotaReadCode(machine.ErrorCode); code != "" {
+		return code
 	}
-	if hasNonEmptyError(pm) {
-		if code := extractMissingQuotaCode(caps); code != "" {
-			return code
-		}
+	if machineErrorText(machine) != "" {
+		return extractMissingQuotaCode(caps)
 	}
 	return ""
 }
 
-func extractMissingQuotaCode(caps map[string]any) apiv3.QuotaReadCode {
-	if len(caps) == 0 {
+func extractMissingQuotaCode(caps apiv3.Capabilities) apiv3.QuotaReadCode {
+	return apiv3.NormalizeQuotaReadCode(string(caps.MissingCodes[quotaReadCapKey]))
+}
+
+// machineErrorText is the machine entry's error, trimmed, "" when it is not a text.
+func machineErrorText(machine apiv3.AccountMachine) string {
+	var s string
+	if json.Unmarshal(machine.Error, &s) != nil {
 		return ""
 	}
-	switch mc := caps["missing_codes"].(type) {
-	case map[string]any:
-		if raw, ok := mc[quotaReadCapKey].(string); ok {
-			return apiv3.NormalizeQuotaReadCode(raw)
-		}
-	case map[string]string:
-		if raw, ok := mc[quotaReadCapKey]; ok {
-			return apiv3.NormalizeQuotaReadCode(raw)
-		}
-	}
-	return ""
-}
-
-func hasNonEmptyError(pm map[string]any) bool {
-	for _, k := range []string{"error", "erreur"} {
-		if s, ok := pm[k].(string); ok && strings.TrimSpace(s) != "" {
-			return true
-		}
-	}
-	return false
+	return strings.TrimSpace(s)
 }

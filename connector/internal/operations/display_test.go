@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // --affichage leaves with the send (body of deposer and travail ouvrir,
@@ -53,8 +54,8 @@ func TestDeckOpenDisplay(t *testing.T) {
 }
 
 func TestAttachDisplay(t *testing.T) {
-	rep := pyjson.O("attachment", pyjson.O("id", int64(13), "name", "a.png", "size", int64(10), "type", "image/png"),
-		"message", pyjson.O("id", int64(7740), "display", "large"))
+	rep := v3fake.JSON(apiv3.AttachmentUploadResponse{Attachment: v3fake.Upload(13, "a.png", "image/png", 10).Attachment,
+		Message: &apiv3.AttachmentUploadMessage{ID: 7740, Display: apiv3.MessageDisplay("large")}})
 	var seen string
 	g := &Operations{depositFile: v3fake.Deposit(t, func(path string, _ []byte) (any, error) {
 		seen = path
@@ -74,7 +75,7 @@ func TestAttachDisplay(t *testing.T) {
 }
 
 func TestDisplayRead(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("display", "inline"), nil)
+	g, seenSet := fakeOperations(v3fake.JSON(apiv3.DisplayPreferenceResponse{Display: apiv3.MessageDisplay("inline")}), nil)
 	output, err := g.display(A{"value": grammar.ArgValue{}}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +87,7 @@ func TestDisplayRead(t *testing.T) {
 }
 
 func TestDisplaySet(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("display", "large"), nil)
+	g, seenSet := fakeOperations(v3fake.JSON(apiv3.DisplayPreferenceResponse{Display: apiv3.MessageDisplay("large")}), nil)
 	output, err := g.display(A{"value": grammar.Str("large")}, nil)
 	if err != nil {
 		t.Fatal(err)

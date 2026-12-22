@@ -299,6 +299,19 @@ type PendingDeliveredResponse struct {
 	Placed bool `json:"placed"`
 }
 
+// ServedWelcomeRequest is the body of PUT /api/v3/connector/sessions/{session_id}/welcome:
+// the welcome text the connector served to a session, as the server keeps it.
+type ServedWelcomeRequest struct {
+	Tool          string `json:"tool"`
+	Source        string `json:"source"`
+	Body          string `json:"body"`
+	Characters    int    `json:"characters"`
+	Bytes         int    `json:"bytes"`
+	MaxCharacters int    `json:"max_characters"`
+	MaxBytes      int    `json:"max_bytes"`
+	Short         bool   `json:"short"`
+}
+
 // ServedWelcomeResponse is returned by PUT /api/v3/connector/sessions/{session_id}/welcome.
 type ServedWelcomeResponse struct {
 	SessionID     int64  `json:"session_id"`

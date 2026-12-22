@@ -11,6 +11,8 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 type fakeParentMachine struct {
@@ -100,7 +102,7 @@ func TestUnknownSessionLogsParentComm(t *testing.T) {
 	var logs []string
 	sv := &Service{
 		API: func(method, path string, body any, session int64) (any, error) {
-			return pyjson.O("sessions", []any{}), nil
+			return v3fake.JSON(apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{}}), nil
 		},
 		Machine: fakeParentMachine{parents: map[int]int{myPID: myPPID}},
 		Grammar: g,

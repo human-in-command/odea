@@ -30,7 +30,7 @@ func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) 
 			        FROM messages msg
 			        JOIN agents ha ON ha.id = msg.author_agent
 			        WHERE msg.thread_id = t.id
-			          AND ha.agent_type IN ('human', 'humain')
+			          AND ha.agent_type = 'human'
 			          AND msg.kind IN ('message', 'request')
 			          AND msg.deleted_at IS NULL
 			          AND NOT `+automaticAnswerSQL("msg.id")+`) AS last_human_at,
@@ -38,7 +38,7 @@ func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) 
 			           SELECT 1
 			           FROM messages msg
 			           JOIN request_statuses rs ON rs.message_id = msg.id
-			           JOIN agents ha ON ha.id = rs.agent_id AND ha.agent_type IN ('human', 'humain')
+			           JOIN agents ha ON ha.id = rs.agent_id AND ha.agent_type = 'human'
 			           WHERE msg.thread_id = t.id
 			             AND msg.author_session = s.id
 			             AND msg.kind = 'request'
@@ -48,7 +48,7 @@ func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) 
 			       ) AS waiting_human
 			FROM thread_participants tp
 			JOIN threads t ON t.id = tp.thread_id
-			JOIN agents a ON a.id = tp.agent_id AND a.agent_type NOT IN ('human', 'humain')
+			JOIN agents a ON a.id = tp.agent_id AND a.agent_type <> 'human'
 			JOIN machines m ON m.id = a.machine_id
 			JOIN sessions s ON s.agent_id = a.id
 			  AND s.ended_at IS NULL
@@ -109,11 +109,11 @@ func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *ti
 		SELECT msg.id, msg.thread_id, msg.kind,
 		       COALESCE(a.id, 0),
 		       COALESCE(a.name, ''),
-		       COALESCE(CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END, ''),
+		       COALESCE(CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END, ''),
 		       COALESCE(a.agent_type, ''),
 		       COALESCE(
 		         (a.id IS NOT NULL AND COALESCE(a.user_id, m.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, m.owner_user_id) <> $1)
-		         OR a.agent_type IN ('invite', 'guest'),
+		         OR a.agent_type = 'guest',
 		         false
 		       ),
 		       COALESCE(s.code, ''),
@@ -199,7 +199,7 @@ func (r *UIRepo) ListOpenNonHumanSessionIDs(ctx context.Context, userID int64) (
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		WHERE s.ended_at IS NULL
-		  AND a.agent_type NOT IN ('human', 'humain')
+		  AND a.agent_type <> 'human'
 		  AND m.owner_user_id = $1
 		ORDER BY s.id ASC
 	`, userID)
@@ -242,7 +242,7 @@ func (r *UIRepo) ListPersistedUserActivity(ctx context.Context, userIDs []int64)
 			    ORDER BY m.id DESC
 			    LIMIT 1
 			  ) lm ON true
-			 WHERE a.agent_type IN ('human', 'humain') AND a.user_id = ANY($1::bigint[])
+			 WHERE a.agent_type = 'human' AND a.user_id = ANY($1::bigint[])
 			 GROUP BY a.user_id
 		) u
 		GROUP BY user_id
@@ -278,7 +278,7 @@ func (r *UIRepo) ListLastHumanMessages(ctx context.Context, viewerUserID int64, 
 			  AND m.deleted_at IS NULL
 			  AND m.archived_at IS NULL
 			  AND m.kind <> 'system'
-			  AND a.agent_type IN ('human', 'humain')
+			  AND a.agent_type = 'human'
 			  AND COALESCE(a.user_id, mach.owner_user_id) = ANY($2::bigint[])
 			GROUP BY 1
 		`, threadID, userIDs)
@@ -330,7 +330,7 @@ func (r *UIRepo) ListLastHumanMessages(ctx context.Context, viewerUserID int64, 
 			ORDER BY m.id DESC
 			LIMIT 1
 		) lm ON true
-		WHERE a.agent_type IN ('human', 'humain')
+		WHERE a.agent_type = 'human'
 		  AND COALESCE(a.user_id, mach.owner_user_id) = ANY($2::bigint[])
 		GROUP BY 1
 	`, viewerUserID, userIDs)

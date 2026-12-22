@@ -36,7 +36,7 @@ SELECT
 		SELECT json_agg(json_build_object(
 			'thread_id', tp.thread_id,
 			'agent_id', a.id,
-			'handle', CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
+			'handle', CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END,
 			'user_id', COALESCE(a.user_id, 0),
 			'display_name', COALESCE(NULLIF(hu.display_name, ''), hu.login, a.name)
 		) ORDER BY tp.thread_id ASC, a.id ASC)
@@ -44,7 +44,7 @@ SELECT
 		JOIN agents a ON a.id = tp.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN users hu ON hu.id = a.user_id
-		WHERE tp.thread_id = ANY($1::bigint[]) AND a.agent_type IN ('human', 'humain')
+		WHERE tp.thread_id = ANY($1::bigint[]) AND a.agent_type = 'human'
 	), '[]'::json),
 	COALESCE((
 		SELECT json_agg(json_build_object(

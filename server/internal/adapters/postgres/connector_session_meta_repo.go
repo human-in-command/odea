@@ -33,10 +33,10 @@ func (r *SessionRepo) ListConnectorSessionMeta(ctx context.Context, sessionIDs [
 
 func (r *SessionRepo) ListInstallationsDeclaredModels(ctx context.Context, machineIDs []int64) ([]sessionports.MachineDeclaredModelsRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT machine_id, LOWER(tool), COALESCE(capabilities->'models', capabilities->'modeles')
+		SELECT machine_id, LOWER(tool), capabilities->'models'
 		FROM installations
 		WHERE machine_id = ANY($1::bigint[])
-		  AND (capabilities->'models' IS NOT NULL OR capabilities->'modeles' IS NOT NULL)
+		  AND capabilities->'models' IS NOT NULL
 	`, machineIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list installations declared models: %w", err)

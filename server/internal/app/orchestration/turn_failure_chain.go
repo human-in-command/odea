@@ -3,6 +3,7 @@ package orchestration
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -33,7 +34,8 @@ func (s *Service) spawnChainRetry(
 	rc := launchRefusalContext{role: in.Role, machineName: in.Machine}
 	plan, err := s.planLaunch(txCtx, reqActor, in, prepared, rc, tried)
 	if err != nil {
-		if asRefusal(err) != nil {
+		// A failed read is not "no candidate": the report fails.
+		if asRefusal(err) != nil && !errors.Is(err, domain.ErrUnavailable) {
 			return nil, nil // no candidate left: the failure is said as usual
 		}
 		return nil, err // a real error goes up
@@ -144,12 +146,15 @@ func (s *Service) refusedSubscription(
 		}
 	}
 	if failedAccID != nil {
-		if accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(txCtx, reqActor.UserID); err == nil {
-			for i := range accounts {
-				acc := &accounts[i]
-				if acc.ID == *failedAccID {
-					return acc.Provider, acc.Label
-				}
+		// Text only: the parameters name the subscription when this read fails.
+		accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(txCtx, reqActor.UserID)
+		if err != nil {
+			s.warnRead("tool accounts", deref(failedAct.TargetSessionID), err)
+		}
+		for i := range accounts {
+			acc := &accounts[i]
+			if acc.ID == *failedAccID {
+				return acc.Provider, acc.Label
 			}
 		}
 	}

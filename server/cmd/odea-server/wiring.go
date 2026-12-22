@@ -29,6 +29,7 @@ import (
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 // buildInfo is the version and commit the server reports.
@@ -157,6 +158,7 @@ type repositories struct {
 	incident      *postgres.IncidentRepo
 	conduct       *postgres.ConductRepo
 	decisions     *postgres.MemoryDecisionsRepo
+	memorySearch  *postgres.MemorySearchRepo
 }
 
 func newRepositories(pool *pgxpool.Pool) repositories {
@@ -175,6 +177,7 @@ func newRepositories(pool *pgxpool.Pool) repositories {
 		incident:      postgres.NewIncidentRepo(pool),
 		conduct:       postgres.NewConductRepo(pool),
 		decisions:     postgres.NewMemoryDecisionsRepo(pool),
+		memorySearch:  postgres.NewMemorySearchRepo(pool),
 	}
 }
 
@@ -353,6 +356,7 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 		func(checkCtx context.Context) error { return pool.Ping(checkCtx) },
 		pool != nil,
 		postgres.NewCommandUsageRepo(pool),
+		postgres.NewMachineLoadRepo(pool),
 		repos, svcs, worker, st, build,
 	))
 	return handler, worker.svc, nil
@@ -366,12 +370,14 @@ func newHTTPDependencies(
 	readyCheck func(context.Context) error,
 	dbReady bool,
 	cmdUsage ports.CommandUsageRepository,
+	machineLoad machinesports.MachineLoadRepository,
 	repos repositories,
 	svcs services,
 	worker workerParts,
 	st stores,
 	build buildInfo,
 ) httpapi.Dependencies {
+	memory := memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions))
 	return httpapi.Dependencies{
 		Version:          build.version,
 		Commit:           build.commit,
@@ -392,9 +398,11 @@ func newHTTPDependencies(
 		Projects:         svcs.projects,
 		UI:               svcs.ui,
 		Incidents:        worker.incidents,
-		Memory:           memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions)),
+		Memory:           memory,
+		MemorySearch:     memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
 		Conduct:          repos.conduct,
 		CommandUsage:     cmdUsage,
+		MachineLoad:      machineLoad,
 		PublicAgentNames: repos.messaging,
 		TeamContexts:     repos.ui,
 		EventBus:         st.eventBus,

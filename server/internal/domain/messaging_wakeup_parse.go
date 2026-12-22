@@ -104,6 +104,17 @@ func parseWakeupUntil(raw string, loc *time.Location, nowLocal, nowUTC time.Time
 		endOfDay := time.Date(ts.Year(), ts.Month(), ts.Day(), 23, 59, 59, 0, loc)
 		return endOfDay.UTC(), true
 	}
+	// "DD/MM[/YYYY] <clock>", and the date alone, which runs to the end of that day.
+	switch parts := strings.Fields(raw); {
+	case len(parts) == 2:
+		if ts, ok := parseDatedClock(parts[0], parts[1], loc, nowLocal); ok {
+			return ts, true
+		}
+	case strings.Contains(raw, "/"):
+		if ts, ok := parseDatedClock(raw, "23:59", loc, nowLocal); ok {
+			return ts.Add(59 * time.Second), true
+		}
+	}
 	// Bare durations such as "3h" or "1h30" (without ':', '/', or '-') take
 	// precedence over clock times in 'until', while colon times such as "18:00"
 	// resolve to the next matching wall-clock time.

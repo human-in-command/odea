@@ -46,20 +46,15 @@ func ParseDeclaredModelsJSON(raw []byte) []DeclaredModelWindow {
 }
 
 func ParseInstallationModelsFromCaps(capsRaw []byte) []DeclaredModelWindow {
-	if len(capsRaw) == 0 {
+	models := domain.ReadCapabilities(capsRaw).Models
+	if len(models) == 0 {
 		return nil
 	}
-	var root map[string]json.RawMessage
-	if err := json.Unmarshal(capsRaw, &root); err != nil || root == nil {
+	raw, err := json.Marshal(models)
+	if err != nil {
 		return nil
 	}
-	if raw, ok := root["models"]; ok {
-		return ParseDeclaredModelsJSON(raw)
-	}
-	if raw, ok := root["modeles"]; ok {
-		return ParseDeclaredModelsJSON(raw)
-	}
-	return nil
+	return ParseDeclaredModelsJSON(raw)
 }
 
 func (rd *ReadModel) LoadInstallationDeclaredModels(ctx context.Context, machineIDs []int64) map[MachineToolKey][]DeclaredModelWindow {

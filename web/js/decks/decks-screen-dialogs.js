@@ -95,16 +95,16 @@ export function createDeckDialogs({
 
   /** What the agent receives: the remark as `odea travail lire` shows it to them. */
   function agentDialog(f) {
-    const b0 = f.bloc != null ? block(f.bloc) : null;
+    const b0 = f.block != null ? block(f.block) : null;
     const who = b0 ? b0.author : state.doc && state.doc.owner;
     openWindow(tp('tm.agent_view'), (box) => {
       box.addEventListener('submit', (ev) => ev.preventDefault());
       const close = h('button', { class: 'btn', type: 'button', text: tp('common.close') });
       close.addEventListener('click', () => closeWindow());
       return [
-        h('p', { class: 'faint trv-agent-p', text: tp('te.agent_view_desc', { auteur: f.bloc != null ? tp('te.block_author_cap') : tp('te.doc_author_cap', { du: words().du }), qui: who ? `, ${authorName(who)},` : '', le: words().le }) }),
+        h('p', { class: 'faint trv-agent-p', text: tp('te.agent_view_desc', { auteur: f.block != null ? tp('te.block_author_cap') : tp('te.doc_author_cap', { du: words().du }), qui: who ? `, ${authorName(who)},` : '', le: words().le }) }),
         h('span', { class: 'trv-kicker', text: `odea assemblage lire ${tid} ${docId}` }),
-        h('pre', { class: 'trv-fen-pre trv-agent', text: f.remarques.map((r) => agentView(r).join('\n')).join('\n\n') }),
+        h('pre', { class: 'trv-fen-pre trv-agent', text: f.remarks.map((r) => agentView(r).join('\n')).join('\n\n') }),
         h('div', { class: 'trv-fen-a' }, close)];
     }, 'large');
   }
@@ -127,7 +127,7 @@ export function createDeckDialogs({
       or.value = aliveList.some((b) => b.id === here) ? String(here) : '';
       const footer = windowFooter(box, tp('te.add_btn'), async () => {
         const c = sectionContent(title.value, desc.value);
-        if (c.erreur) { title.focus(); return c.erreur; }
+        if ('error' in c) { title.focus(); return c.error; }
         const after = afterForSection(state.blocs, or.value ? Number(or.value) : null);
         try {
           const r = await api('POST', sectionsPath(tid, docId), { content: c.content, after });
@@ -161,10 +161,10 @@ export function createDeckDialogs({
         clear(or);
         const positioned = targetsList(state.blocs, id, withIt, (x) => shortName(x));
         for (const p of positioned) {
-          or.appendChild(h('option', { value: String(p.after), disabled: p.actuelle,
-            text: p.actuelle ? tp('te.current_place', { lib: p.libelle }) : p.libelle }));
+          or.appendChild(h('option', { value: String(p.after), disabled: p.current,
+            text: p.current ? tp('te.current_place', { lib: p.label }) : p.label }));
         }
-        const free = positioned.find((p) => !p.actuelle);
+        const free = positioned.find((p) => !p.current);
         if (free) or.value = String(free.after);
       };
       let withIt = section && count > 0;

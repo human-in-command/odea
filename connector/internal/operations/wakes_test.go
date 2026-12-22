@@ -10,6 +10,7 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // `odea reveil`, `odea reveils`, `odea reveil-retirer`. Neither server
@@ -33,7 +34,7 @@ func fakeOperations(rep any, err error) (*Operations, *[]recordedCall) {
 func jsonBody(v any) string { return pyjson.Dumps(v, -1) }
 
 func TestPeriodicWake(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("line", "réveil 1 posé dans le fil 88 : toutes les 20 min"), nil)
+	g, seenSet := fakeOperations(v3fake.WakeupCreated("réveil 1 posé dans le fil 88 : toutes les 20 min"), nil)
 	output, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("regarder le run"), "in": grammar.Str("20m"),
 		"every": grammar.Str("20m"), "until": grammar.Str("3h")}, nil)
 	if err != nil {
@@ -52,7 +53,7 @@ func TestPeriodicWake(t *testing.T) {
 }
 
 func TestSingleWake(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("line", "x"), nil)
+	g, seenSet := fakeOperations(v3fake.WakeupCreated("x"), nil)
 	if _, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "at": grammar.Str("09/10 14:00")}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +64,7 @@ func TestSingleWake(t *testing.T) {
 
 // "every Monday at 9", ending after a number of occurrences.
 func TestWakeEveryWeekday(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("line", "x"), nil)
+	g, seenSet := fakeOperations(v3fake.WakeupCreated("x"), nil)
 	if _, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("point hebdo"), "to": grammar.Str("09:00"),
 		"each": grammar.Str("lun,jeu"), "times": grammar.Int64(8)}, nil); err != nil {
 		t.Fatal(err)
@@ -75,7 +76,7 @@ func TestWakeEveryWeekday(t *testing.T) {
 }
 
 func TestWakeEveryWithTimes(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("line", "x"), nil)
+	g, seenSet := fakeOperations(v3fake.WakeupCreated("x"), nil)
 	if _, err := g.wakeup(A{"thread": grammar.Int64(88), "text": grammar.Str("t"), "in": grammar.Str("5m"), "every": grammar.Str("5m"),
 		"times": grammar.Int64(3)}, nil); err != nil {
 		t.Fatal(err)
@@ -128,12 +129,16 @@ func TestWakeAgoraRefusal(t *testing.T) {
 }
 
 func TestWakesList(t *testing.T) {
-	active := pyjson.O("number", int64(1), "state", "active", "next_label", "20:40",
-		"cadence", "toutes les 20 min, de 20:20 à 23:00 (9 occurrences au plus)",
-		"times", int64(2), "max_times", int64(9), "set_by", "forge@host", "body", "regarder le run")
-	done := pyjson.O("number", int64(2), "state", "withdrawn", "end_reason", "retire",
-		"cadence", "une fois, à 21:00", "times", int64(0), "max_times", int64(1), "set_by", nil, "body", "t")
-	g, seenSet := fakeOperations(pyjson.O("items", []any{active, done}), nil)
+	active := v3fake.Wakeup(1, apiv3.WakeupStateActive, "regarder le run")
+	active.NextLabel = strptr("20:40")
+	active.Cadence = "toutes les 20 min, de 20:20 à 23:00 (9 occurrences au plus)"
+	active.Times, active.MaxTimes = 2, 9
+	active.SetBy = strptr("forge@host")
+	done := v3fake.Wakeup(2, apiv3.WakeupStateWithdrawn, "t")
+	done.EndReason = strptr("retire")
+	done.Cadence = "une fois, à 21:00"
+	done.MaxTimes = 1
+	g, seenSet := fakeOperations(v3fake.WakeupList(active, done), nil)
 	output, err := g.wakes(A{"thread": grammar.Int64(88), "all": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -146,7 +151,7 @@ func TestWakesList(t *testing.T) {
 	if output.Text != want {
 		t.Errorf("sortie\n got %q\nwant %q", output.Text, want)
 	}
-	g, _ = fakeOperations(pyjson.O("items", []any{}), nil)
+	g, _ = fakeOperations(v3fake.WakeupList(), nil)
 	output, _ = g.wakes(A{"thread": grammar.Int64(88)}, nil)
 	if output.Text != "no active wake-up in thread 88" {
 		t.Errorf("vide : %q", output.Text)
@@ -154,7 +159,7 @@ func TestWakesList(t *testing.T) {
 }
 
 func TestWakeRemove(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("removed", true), nil)
+	g, seenSet := fakeOperations(v3fake.WakeupRemoved(3), nil)
 	output, err := g.removeWake(A{"thread": grammar.Int64(88), "n": grammar.Int64(3)}, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -130,7 +130,7 @@ const uiUserSeesThreadSQL = `(
 				JOIN agents pa ON pa.id = tp.agent_id
 				JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = $1
 				WHERE tp.thread_id = t.id
-				  AND pa.agent_type IN ('human', 'humain')
+				  AND pa.agent_type = 'human'
 				  AND pa.user_id = $1
 			)
 			OR EXISTS (
@@ -147,7 +147,7 @@ const uiUserSeesThreadSQL = `(
 				JOIN teams team ON team.id = tm.team_id
 				LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
 				WHERE tp.thread_id = t.id
-				  AND pa.agent_type NOT IN ('human', 'humain')
+				  AND pa.agent_type <> 'human'
 				  AND pm.owner_user_id = $1
 				  AND tp.session_id IS NOT NULL
 				  AND COALESCE(mb.role, 'member') <> 'guest'

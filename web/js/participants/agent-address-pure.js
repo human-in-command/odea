@@ -82,7 +82,7 @@ import { TOOLS, providerName, toolDisplayName } from '../core/tools.js';
 import { briefLabel } from './model-pure.js';
 import { externalAgentAddress, externalAgentDisplayName, isExternalAgent } from './agent-name-pure.js';
 
-const HUMAN_OR_GUEST = new Set(['human', 'humain', 'guest', 'invite']);
+const HUMAN_OR_GUEST = new Set(['human', 'guest']);
 // Multi-account tools host several independent providers (e.g. OpenCode Zen,
 // OpenRouter, local gateways) and must never fall back to a guessed provider.
 const MULTI_ACCOUNT_TOOLS = new Set(['opencode']);

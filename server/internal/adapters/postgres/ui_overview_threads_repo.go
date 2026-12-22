@@ -117,7 +117,7 @@ func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64)
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT t.tid, m.id, s.code,
 		       COALESCE(a.id, 0),
-		       COALESCE(CASE WHEN a.agent_type IN ('human', 'humain') THEN COALESCE(NULLIF(u.display_name, ''), a.name) ELSE a.name END, ''),
+		       COALESCE(CASE WHEN a.agent_type = 'human' THEN COALESCE(NULLIF(u.display_name, ''), a.name) ELSE a.name END, ''),
 		       COALESCE(a.user_id, mc.owner_user_id, 0),
 		       COALESCE(a.agent_type, ''),
 		       m.created_at,

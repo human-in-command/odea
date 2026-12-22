@@ -323,7 +323,7 @@ func (r *ProjectsRepo) ListOwnerAgentThreads(ctx context.Context, ownerUserID in
 		JOIN agents a ON a.id = tp.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		WHERE m.owner_user_id = $1
-		  AND a.agent_type NOT IN ('humain', 'human', 'application')
+		  AND a.agent_type NOT IN ('human', 'application')
 		  AND (t.state = 'open' OR t.last_activity_at >= $2)`, ownerUserID, since.UTC())
 	if err != nil {
 		return nil, err

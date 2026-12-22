@@ -157,21 +157,16 @@ func ParseDeclaredModelsJSON(raw []byte) []DeclaredModelWindow {
 		return nil
 	}
 	var items []struct {
-		ID           string `json:"id"`
-		Window       int    `json:"window"`
-		LegacyWindow int    `json:"fenetre"`
+		ID     string `json:"id"`
+		Window int    `json:"window"`
 	}
 	if err := json.Unmarshal(raw, &items); err != nil || len(items) == 0 {
 		return nil
 	}
 	out := make([]DeclaredModelWindow, 0, len(items))
 	for _, it := range items {
-		w := it.Window
-		if w <= 0 {
-			w = it.LegacyWindow
-		}
-		if it.ID != "" && w > 0 {
-			out = append(out, DeclaredModelWindow{ID: it.ID, Window: w})
+		if it.ID != "" && it.Window > 0 {
+			out = append(out, DeclaredModelWindow{ID: it.ID, Window: it.Window})
 		}
 	}
 	return out

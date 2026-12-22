@@ -93,11 +93,9 @@ func quotaReport(c *conversation, rateLimited bool, errMessage string, now time.
 		return "", "", time.Time{}, "", false
 	}
 	switch {
-	case strings.Contains(s, "per-day") || strings.Contains(s, "per day") || strings.Contains(s, "daily"):
+	case contract.HasFailureSign(Tool, contract.MarkWindowDay, s):
 		window, resumed = "jour", NextUTCMidnight(now)
-	case strings.Contains(s, "month") || strings.Contains(s, "budget") || strings.Contains(s, "credit") ||
-		strings.Contains(s, "billing") || strings.Contains(s, "balance") || strings.Contains(s, "insufficient") ||
-		strings.Contains(s, "key limit") || strings.Contains(s, "spending limit"):
+	case contract.HasFailureSign(Tool, contract.MarkWindowCycle, s):
 		window = "cycle"
 	default:
 		window = "5h"

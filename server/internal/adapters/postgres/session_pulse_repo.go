@@ -17,7 +17,7 @@ func (r *SessionRepo) ListPulseAgents(ctx context.Context, platformAdmin bool, u
 		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
 		       a.name, m.name, m.kind, a.agent_type,
 		       COALESCE(NULLIF(a.repo, ''), 'aucun'), a.created_at, a.last_seen_at,
-		       CASE WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea' ELSE a.name || '@' || m.name END AS handle
+		       CASE WHEN a.agent_type = 'human' THEN a.name || '@odea' ELSE a.name || '@' || m.name END AS handle
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN users ou ON ou.id = m.owner_user_id
@@ -327,7 +327,7 @@ func pulseSessionAncestorsQuery() string {
 			WHERE s.relaunch_of IS NOT NULL AND a.depth < 20
 		)
 		SELECT DISTINCT s.id, s.code, s.agent_id, ag.name, ag.agent_type,
-		       CASE WHEN ag.agent_type IN ('human', 'humain') THEN ag.name || '@odea' ELSE ag.name || '@' || m.name END AS handle,
+		       CASE WHEN ag.agent_type = 'human' THEN ag.name || '@odea' ELSE ag.name || '@' || m.name END AS handle,
 		       COALESCE(m.owner_user_id, 0),
 		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
 		       s.relaunch_of,

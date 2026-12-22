@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.js', import.meta.url)));
 
-const texte = (t, sauts = []) => ({ texte: t, sauts });
-const marquees = (cmp, t) => cmp.marques.map((m) => [t.slice(m.debut, m.fin), m.genre]);
+const texte = (t, jumps = []) => ({ text: t, jumps });
+const marquees = (cmp, t) => cmp.marks.map((m) => [t.slice(m.start, m.end), m.kind]);
 
 test('reference version: oldest unresolved anchor, else last version with different text', () => {
   const b = { id: 7, type: 'text', version: 4, content: 'C' };
@@ -35,8 +35,8 @@ test('reference version: oldest unresolved anchor, else last version with differ
 
 test('sentences: ending punctuation followed by space, start of block element', () => {
   const t = 'Titre Un. Deux ? « Trois ! » Fin de ligne sans point Z.ai reste entier.';
-  const sauts = [0, 6];
-  const ps = T.sentences(t, sauts).map((p) => t.slice(p.debut, p.fin));
+  const jumps = [0, 6];
+  const ps = T.sentences(t, jumps).map((p) => t.slice(p.start, p.end));
   assert.deepEqual(ps, ['Titre', 'Un.', 'Deux ?', '« Trois ! »', 'Fin de ligne sans point Z.ai reste entier.']);
   // a bit without letter or digit is not a sentence
   assert.deepEqual(T.sentences('— . Oui.').map((p) => p.t), ['Oui.']);
@@ -48,11 +48,11 @@ test('compare: one changed sentence, one added, one removed', () => {
   const avant = 'Un. Deux. Trois. Quatre.';
   const apres = 'Un. Deux bis. Trois. Quatre. Cinq.';
   const c = T.compare(texte(avant), texte(apres));
-  assert.deepEqual(marquees(c, apres), [['Deux bis.', 'change'], ['Cinq.', 'ajout']]);
-  assert.deepEqual(c.retraits, []);
+  assert.deepEqual(marquees(c, apres), [['Deux bis.', 'change'], ['Cinq.', 'add']]);
+  assert.deepEqual(c.withdrawals, []);
   const c2 = T.compare(texte(avant), texte('Un. Trois. Quatre.'));
-  assert.deepEqual(c2.marques, []);
-  assert.deepEqual(c2.retraits, [{ pos: 3, n: 1, textes: ['Deux.'] }]);
+  assert.deepEqual(c2.marks, []);
+  assert.deepEqual(c2.withdrawals, [{ pos: 3, n: 1, texts: ['Deux.'] }]);
 });
 
 test('compare: two sentences replaced by one, pill reports the extra removed one', () => {
@@ -60,18 +60,18 @@ test('compare: two sentences replaced by one, pill reports the extra removed one
   const apres = 'A. Bc nouvelle. D.';
   const c = T.compare(texte(avant), texte(apres));
   assert.deepEqual(marquees(c, apres), [['Bc nouvelle.', 'change']]);
-  assert.equal(c.retraits.length, 1);
-  assert.equal(apres.slice(0, c.retraits[0].pos), 'A. Bc nouvelle.');
-  assert.equal(c.retraits[0].n, 1);
+  assert.equal(c.withdrawals.length, 1);
+  assert.equal(apres.slice(0, c.withdrawals[0].pos), 'A. Bc nouvelle.');
+  assert.equal(c.withdrawals[0].n, 1);
   // removed at the head: the dot at the start of the text
   const c3 = T.compare(texte('A. B.'), texte('B.'));
-  assert.deepEqual(c3.retraits, [{ pos: 0, n: 1, textes: ['A.'] }]);
+  assert.deepEqual(c3.withdrawals, [{ pos: 0, n: 1, texts: ['A.'] }]);
 });
 
 test('compare: identical text (modulo spaces) marks nothing', () => {
   const c = T.compare(texte('Un.  Deux.'), texte('Un. Deux.'));
-  assert.deepEqual(c.marques, []);
-  assert.deepEqual(c.retraits, []);
+  assert.deepEqual(c.marks, []);
+  assert.deepEqual(c.withdrawals, []);
 });
 
 test('compare: block elements split sentences (an added list item)', () => {
@@ -80,7 +80,7 @@ test('compare: block elements split sentences (an added list item)', () => {
   const sa = [0, 12, 17];
   const sb = [0, 12, 17, 24];
   const c = T.compare(texte(avant, sa), texte(apres, sb));
-  assert.deepEqual(marquees(c, apres), [['Geste retenu : le rapport', 'ajout']]);
+  assert.deepEqual(marquees(c, apres), [['Geste retenu : le rapport', 'add']]);
 });
 
 test('carry: a remark passage found in the new text, and what it used to be', () => {
@@ -90,13 +90,13 @@ test('carry: a remark passage found in the new text, and what it used to be', ()
   const d = avant.indexOf('G1 dit');
   const f = avant.indexOf(' Après');
   const p = T.carry(c, d, f);
-  assert.equal(apres.slice(p.debut, p.fin), 'G1 dit ceci. Conséquence nouvelle, plus longue. Fin du G1.');
-  assert.deepEqual(p.avant.map((k) => avant.slice(c.A[k].debut, c.A[k].fin)), ['Conséquence ancienne.']);
+  assert.equal(apres.slice(p.start, p.end), 'G1 dit ceci. Conséquence nouvelle, plus longue. Fin du G1.');
+  assert.deepEqual(p.before.map((k) => avant.slice(c.A[k].start, c.A[k].end)), ['Conséquence ancienne.']);
   // a passage entirely removed: nowhere
   const c2 = T.compare(texte('A. B. C.'), texte('A. C.'));
   const q = T.carry(c2, 3, 5);
-  assert.equal(q.debut, null);
-  assert.deepEqual(q.avant, [1]);
+  assert.equal(q.start, null);
+  assert.deepEqual(q.before, [1]);
   // outside the text: null
   assert.equal(T.carry(c2, 50, 60), null);
 });
@@ -108,33 +108,33 @@ test('labels', () => {
 });
 
 test('segmentsText reports where each block element starts', () => {
-  const m = T.segmentsText([{ t: 'Titre', saut: true }, { t: 'Un ', saut: true }, { t: 'mot', saut: false }, { t: 'a', saut: true }]);
-  assert.deepEqual(m.sauts, [0, 6, 13]);
+  const m = T.segmentsText([{ t: 'Titre', jump: true }, { t: 'Un ', jump: true }, { t: 'mot', jump: false }, { t: 'a', jump: true }]);
+  assert.deepEqual(m.jumps, [0, 6, 13]);
 });
 
 // a fresh input that started with a yellow sentence was erased by the yellow (its
 // card went to the top of the margin, out of view).
 test('fresh input keeps its highlight over yellow: it splits yellow at its edges and takes its key', () => {
-  const jaune = [{ debut: 10, fin: 30 }];
+  const jaune = [{ start: 10, end: 30 }];
   // starts right at the beginning of the yellow sentence and goes beyond it
-  let r = T.splitYellow([{ debut: 10, fin: 40, cle: 'neuve' }], jaune);
-  assert.deepEqual(r.jaunes, [{ debut: 10, fin: 30, cle: 'neuve' }]);
-  assert.deepEqual(r.morceaux, [[[30, 40]]]);
+  let r = T.splitYellow([{ start: 10, end: 40, key: 'new' }], jaune);
+  assert.deepEqual(r.yellows, [{ start: 10, end: 30, key: 'new' }]);
+  assert.deepEqual(r.pieces, [[[30, 40]]]);
   // entirely within the yellow sentence: the yellow is cut around it
-  r = T.splitYellow([{ debut: 15, fin: 20, cle: 'neuve' }], jaune);
-  assert.deepEqual(r.jaunes, [{ debut: 10, fin: 15, cle: null }, { debut: 15, fin: 20, cle: 'neuve' }, { debut: 20, fin: 30, cle: null }]);
-  assert.deepEqual(r.morceaux, [[]]);
+  r = T.splitYellow([{ start: 15, end: 20, key: 'new' }], jaune);
+  assert.deepEqual(r.yellows, [{ start: 10, end: 15, key: null }, { start: 15, end: 20, key: 'new' }, { start: 20, end: 30, key: null }]);
+  assert.deepEqual(r.pieces, [[]]);
   // straddling: from unchanged text into the yellow
-  r = T.splitYellow([{ debut: 5, fin: 18, cle: 'neuve' }], jaune);
-  assert.deepEqual(r.jaunes, [{ debut: 10, fin: 18, cle: 'neuve' }, { debut: 18, fin: 30, cle: null }]);
-  assert.deepEqual(r.morceaux, [[[5, 10]]]);
+  r = T.splitYellow([{ start: 5, end: 18, key: 'new' }], jaune);
+  assert.deepEqual(r.yellows, [{ start: 10, end: 18, key: 'new' }, { start: 18, end: 30, key: null }]);
+  assert.deepEqual(r.pieces, [[[5, 10]]]);
 });
 
 test('a commented passage over yellow: as before (yellow sentence takes its key); fresh input takes precedence', () => {
-  const jaune = [{ debut: 10, fin: 30 }];
-  let r = T.splitYellow([{ debut: 0, fin: 20, cle: 'p1' }], jaune);
-  assert.deepEqual(r.jaunes, [{ debut: 10, fin: 30, cle: 'p1' }]);
-  assert.deepEqual(r.morceaux, [[[0, 10]]]);
-  r = T.splitYellow([{ debut: 0, fin: 20, cle: 'p1' }, { debut: 12, fin: 16, cle: 'neuve' }], jaune);
-  assert.deepEqual(r.jaunes, [{ debut: 10, fin: 12, cle: 'p1' }, { debut: 12, fin: 16, cle: 'neuve' }, { debut: 16, fin: 30, cle: 'p1' }]);
+  const jaune = [{ start: 10, end: 30 }];
+  let r = T.splitYellow([{ start: 0, end: 20, key: 'p1' }], jaune);
+  assert.deepEqual(r.yellows, [{ start: 10, end: 30, key: 'p1' }]);
+  assert.deepEqual(r.pieces, [[[0, 10]]]);
+  r = T.splitYellow([{ start: 0, end: 20, key: 'p1' }, { start: 12, end: 16, key: 'new' }], jaune);
+  assert.deepEqual(r.yellows, [{ start: 10, end: 12, key: 'p1' }, { start: 12, end: 16, key: 'new' }, { start: 16, end: 30, key: 'p1' }]);
 });

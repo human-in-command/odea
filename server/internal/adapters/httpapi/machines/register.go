@@ -9,6 +9,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	machinesports "odea/server/internal/ports/machines"
 )
 
 // AccountMarks is what an owner declares for one of their tool accounts.
@@ -33,6 +34,7 @@ type Deps struct {
 	LoadProjectIndex   func(ctx context.Context, userID int64) *domain.ProjectIndex
 	LoadSessionSpaces  func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
 	HasOrchestration   bool
+	MachineLoad        machinesports.MachineLoadRepository
 }
 
 // Handler serves machines and enrollment HTTP endpoints and retains the
@@ -65,6 +67,9 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 
 	// Machines views and repository proposals
 	mux.HandleFunc("GET /api/v3/machines", h.handleMachinesParity)
+	if h.deps.MachineLoad != nil {
+		mux.HandleFunc("PUT /api/v3/connector/machine-load", h.handlePutMachineLoad)
+	}
 	mux.HandleFunc("GET /api/v3/ui/machines", h.handleListUIMachines)
 	mux.HandleFunc("GET /api/v3/admin/machines", h.handleListAdminMachines)
 	mux.HandleFunc("POST /api/v3/projects/propose", h.handleProposeRepository)

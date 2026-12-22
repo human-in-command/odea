@@ -90,7 +90,7 @@ func (r *ContentRepo) ListOperatorHumanAgentIDs(ctx context.Context, userID int6
 		SELECT a.id
 		FROM agents a
 		JOIN machines m ON m.id = a.machine_id
-		WHERE m.owner_user_id = $1 AND a.agent_type IN ('human', 'humain')
+		WHERE m.owner_user_id = $1 AND a.agent_type = 'human'
 	`, userID)
 	if hErr != nil {
 		return nil, hErr

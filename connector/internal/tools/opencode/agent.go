@@ -18,6 +18,7 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/apiv3"
@@ -62,6 +63,8 @@ type Agent struct {
 	modelsModTime    time.Time
 	modelsTriedAt    time.Time
 	modelsProvider   string
+
+	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
 
 	// Test hooks for deterministic cold-start / transient retry timing.
 	sleep func(time.Duration)
@@ -341,6 +344,14 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 			provider = p
 		}
 	}
+	// Before anything is declared: a global server outside the allowlist refuses.
+	env := l.Env
+	if len(env) == 0 {
+		env = a.confEnv()
+	}
+	if err := a.checkGlobalMCP(a.turnEnv(env, l.Role)); err != nil {
+		return nil, contract.NewRefusal("%v", err)
+	}
 	a.Mu.Lock()
 	declare := a.Declare
 	a.Number++
@@ -370,10 +381,6 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	argv, _ := OpenCodeCommand(a.Goos, bin, turn)
 	argv = a.withServer(argv, turn.Modern)
 	sup := append(turnspine.Identity(c), [2]string{"ODEA_OPENCODE_JOB", job})
-	env := l.Env
-	if len(env) == 0 {
-		env = a.confEnv()
-	}
 	launchEnv := a.turnEnv(env, l.Role, sup...)
 	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, launchEnv, ""); err != nil {
 		return nil, err

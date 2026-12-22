@@ -79,7 +79,7 @@ func loadWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int6
 		       COALESCE(NULLIF(au.display_name, ''), au.login, ''),
 		       CASE
 		         WHEN a.id IS NULL THEN 'Odea'
-		         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea'
+		         WHEN a.agent_type = 'human' THEN a.name || '@odea'
 		         WHEN COALESCE(a.user_id, am.owner_user_id) IS NULL
 		           OR COALESCE(va.user_id, vm.owner_user_id) IS NULL
 		           OR COALESCE(a.user_id, am.owner_user_id) = COALESCE(va.user_id, vm.owner_user_id)
@@ -501,7 +501,7 @@ func (r *SessionRepo) ListSharedExternalThreads(ctx context.Context, agentID, se
 		          JOIN machines m2 ON m2.id = a2.machine_id
 		          WHERE tp2.thread_id = t.id
 		            AND (
-		                a2.agent_type IN ('invite', 'guest')
+		                a2.agent_type = 'guest'
 		                OR ($3::bigint > 0 AND COALESCE(a2.user_id, m2.owner_user_id) IS NOT NULL
 		                    AND COALESCE(a2.user_id, m2.owner_user_id) <> $3)
 		            )

@@ -117,7 +117,7 @@ func resolveLaunchBriefAuthor(ctx context.Context, q Querier, actor domain.Actor
 		uid = *thOwner
 	}
 	err := q.QueryRow(ctx, `
-		SELECT id FROM agents WHERE user_id = $1 AND agent_type IN ('human', 'humain') ORDER BY id ASC LIMIT 1
+		SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human' ORDER BY id ASC LIMIT 1
 	`, uid).Scan(&authorAgentID)
 	if errors.Is(err, pgx.ErrNoRows) && uid > 0 {
 		return ensureLaunchBriefHumanAgent(ctx, q, actor, uid, now)
