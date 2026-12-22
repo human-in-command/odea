@@ -93,6 +93,7 @@ var (
 	_ ports.RateLimitStore = (*EphemeralStore)(nil)
 	_ ports.KVStore        = (*EphemeralStore)(nil)
 	_ ports.LockStore      = (*EphemeralStore)(nil)
+	_ ports.ExpiryPurger   = (*EphemeralStore)(nil)
 )
 
 // NewEphemeralStore creates a Valkey-backed EphemeralStore.
@@ -242,6 +243,11 @@ func (s *EphemeralStore) DeletePresence(ctx context.Context, sessionID int64) er
 		return fmt.Errorf("valkey ephemeral: delete presence %d: %w", sessionID, err)
 	}
 	return nil
+}
+
+// SweepExpired does nothing: Valkey expires keys by itself.
+func (s *EphemeralStore) SweepExpired(context.Context) (int64, error) {
+	return 0, nil
 }
 
 // GetRateLimit retrieves login/auth rate-limit state for key, or (nil, nil) if absent.

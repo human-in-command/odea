@@ -77,7 +77,7 @@ func connectDatabase(ctx context.Context, cfg config, logger *slog.Logger, clean
 
 // openEventBackends builds the event bus and the ephemeral store of the
 // deployment profile: Valkey for the cluster profile, PostgreSQL otherwise.
-func openEventBackends(ctx context.Context, cfg config, pool *pgxpool.Pool, clk ports.Clock, cleanups *cleanupStack) (ports.EventBus, httpapi.EphemeralStore, error) {
+func openEventBackends(ctx context.Context, cfg config, pool *pgxpool.Pool, clk ports.Clock, cleanups *cleanupStack) (ports.EventBus, ephemeralStore, error) {
 	switch cfg.Profile {
 	case profileCluster:
 		if cfg.ValkeyAddr == "" {
@@ -189,10 +189,17 @@ type services struct {
 	ui            *uiapp.Service
 }
 
+// ephemeralStore is the volatile state store: what the HTTP layer reads and
+// writes, and the purge the sweeper runs.
+type ephemeralStore interface {
+	httpapi.EphemeralStore
+	ports.ExpiryPurger
+}
+
 // stores groups the infrastructure the services are built on.
 type stores struct {
 	eventBus   ports.EventBus
-	ephemeral  httpapi.EphemeralStore
+	ephemeral  ephemeralStore
 	objStore   ports.ObjectStore
 	secretKeys domain.SecretKeyRing
 }

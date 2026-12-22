@@ -62,6 +62,8 @@ type fakeKVEphemeral struct {
 	kv map[string][]byte
 }
 
+func (f *fakeKVEphemeral) SweepExpired(context.Context) (int64, error) { return 0, nil }
+
 func (f *fakeKVEphemeral) SetKV(_ context.Context, key string, value []byte, _ time.Duration) error {
 	if f.kv == nil {
 		f.kv = make(map[string][]byte)
