@@ -10,20 +10,26 @@
 import { tp } from '../i18n/i18n-pure.js';
 import { toneColor, strokeWidthPx } from './sketch-pure.js';
 
+/** @typedef {import('./sketch-pure.js').SketchObject} SketchObject */
+/** @typedef {{ img: HTMLImageElement, dataUrl: string }} BackgroundImage */
+/** @typedef {CanvasRenderingContext2D} Context */
+
+/** @param {SketchObject[] | null | undefined} list @returns {SketchObject[]} */
 export function cloneObjects(list) {
-  return (list || []).map((o) => ({
-    ...o,
-    ...(o.pts ? { pts: o.pts.map((p) => [p[0], p[1]]) } : {}),
-  }));
+  return (list || []).map((o) => (o.t === 'trait' || o.t === 'surligneur') && o.pts
+    ? { ...o, pts: o.pts.map((p) => [p[0], p[1]]) }
+    : { ...o });
 }
 
+/** @param {Blob} blob @returns {Promise<BackgroundImage>} */
 export function loadImageBlob(blob) {
   return new Promise((ok, ko) => {
     const r = new FileReader();
     r.onload = () => {
       const img = new Image();
-      img.onload = () => ok({ img, dataUrl: r.result });
+      img.onload = () => ok({ img, dataUrl: /** @type {string} a data URL */ (r.result) });
       img.onerror = () => ko(new Error(tp('crq.err_unreadable')));
+      // `readAsDataURL` always yields a string; the DOM type also covers the other read methods.
       img.src = /** @type {string} */ (r.result);
     };
     r.onerror = () => ko(new Error(tp('crq.err_read')));
@@ -31,6 +37,7 @@ export function loadImageBlob(blob) {
   });
 }
 
+/** @param {Context} ctx @param {number} w @param {number} h */
 export function drawBackgroundGrid(ctx, w, h) {
   ctx.fillStyle = '#0d101d';
   ctx.fillRect(0, 0, w, h);
@@ -50,6 +57,7 @@ export function drawBackgroundGrid(ctx, w, h) {
   }
 }
 
+/** @param {Context} ctx @param {HTMLImageElement} img @param {number} w @param {number} h */
 export function drawImageContain(ctx, img, w, h) {
   const iw = img.naturalWidth || img.width || 1;
   const ih = img.naturalHeight || img.height || 1;
@@ -61,6 +69,7 @@ export function drawImageContain(ctx, img, w, h) {
   ctx.drawImage(img, rx, ry, rw, rh);
 }
 
+/** @param {Context} ctx @param {number[][]} pts */
 function drawCurve(ctx, pts) {
   if (!pts.length) return;
   if (pts.length === 1) {
@@ -85,6 +94,13 @@ function drawCurve(ctx, pts) {
   ctx.stroke();
 }
 
+/**
+ * @param {Context} ctx
+ * @param {number} x1
+ * @param {number} y1
+ * @param {number} x2
+ * @param {number} y2
+ */
 function drawArrow(ctx, x1, y1, x2, y2) {
   const dx = x2 - x1;
   const dy = y2 - y1;
@@ -106,6 +122,15 @@ function drawArrow(ctx, x1, y1, x2, y2) {
   ctx.restore();
 }
 
+/**
+ * @param {Context} ctx
+ * @param {number} cx
+ * @param {number} cy
+ * @param {number} maxW
+ * @param {string} col
+ * @param {string} texte
+ * @param {boolean} eraserHover
+ */
 function drawShapeLabel(ctx, cx, cy, maxW, col, texte, eraserHover) {
   ctx.font = '600 15px Geist, "IBM Plex Sans", system-ui, sans-serif';
   ctx.textAlign = 'center';
@@ -124,6 +149,7 @@ function drawShapeLabel(ctx, cx, cy, maxW, col, texte, eraserHover) {
   ctx.fillText(texte, cx, cy, Math.max(24, maxW - 12));
 }
 
+/** @param {Context} ctx @param {SketchObject} o */
 export function drawObject(ctx, o, eraserHover = false) {
   const col = toneColor(o.ton);
   const lw = strokeWidthPx(o.ep);

@@ -314,10 +314,10 @@ export function createThreadLive({
         const alreadyShownIds = new Set(
           $$('.msg[data-mid]', f.box).map((el) => Number(el.dataset.mid)).filter(Number.isFinite)
         );
-        const { aAjouter: toAdd, aMettreAJour: toUpdate, apres: afterNew } = classifyPollMessages({
+        const { toAdd, toUpdate, after: afterNew } = classifyPollMessages({
           pageItems: page.items,
-          apres: f.apres,
-          idsDejaAffiches: alreadyShownIds,
+          after: f.apres,
+          shownIds: alreadyShownIds,
         });
         f.apres = afterNew;
         for (const m of toUpdate) {

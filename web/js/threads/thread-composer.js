@@ -254,7 +254,7 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
       if (btn) btn.disabled = true;
       const ok = await ptPost(t.id, content, status, null, shortcutFor(forWhom.sel.value), aAnswers);
       if (btn) btn.disabled = false;
-      if (ok && !keepDraft) { ta.value = ''; keepThread(t.id, ''); warning.maj(); adjust(); }
+      if (ok && !keepDraft) { ta.value = ''; keepThread(t.id, ''); warning.refresh(); adjust(); }
       return !!ok;
     }
 
@@ -262,7 +262,7 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
     if (!keepDraft) {
       ta.value = '';
       keepThread(t.id, '');
-      warning.maj();
+      warning.refresh();
       adjust();
     }
     toggleTray(false);
@@ -343,7 +343,7 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
           const remainder = ta.value.trim();
           ta.value = remainder ? `${content}\n\n${remainder}` : content;
           keepThread(t.id, ta.value);
-          warning.maj();
+          warning.refresh();
           adjust();
           localEl.remove();
           ta.focus();
@@ -372,22 +372,22 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
           'aria-label': tp('fil.presets_aria'), 'aria-expanded': String(!management.panel.hidden),
           title: tp('fil.presets_tip') });
         more.addEventListener('click', () => {
-          if (management.panel.hidden) management.ouvrir(); else management.fermer();
+          if (management.panel.hidden) management.open(); else management.close();
           more.setAttribute('aria-expanded', String(!management.panel.hidden));
         });
         row.appendChild(more);
         continue;
       }
       const b = h('button', { class: 'btn small cmp-rac', type: 'button',
-        text: it.libelle,
+        text: it.label,
         title: tp('fil.send_preset_tip') });
-      b.addEventListener('click', () => post(it.contenu, b, !/** @type {any} */ (clearDraftAfter)(it)));
+      b.addEventListener('click', () => post(it.content, b, !/** @type {any} */ (clearDraftAfter)(it)));
       row.appendChild(b);
     }
   }
   drawRow([]);
   let seen = false;
-  const quit = presetsBus.abonner((items) => {
+  const quit = presetsBus.subscribe((items) => {
     if (row.isConnected) seen = true; else if (seen) { quit(); return; }
     drawRow(items);
   });
@@ -426,10 +426,10 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
     more.setAttribute('aria-expanded', String(open));
   }
   more.addEventListener('click', () => toggleTray(tray.hidden));
-  const emojis = zoneEmojis(ta, () => { keepThread(t.id, ta.value); warning.maj(); adjust(); });
+  const emojis = zoneEmojis(ta, () => { keepThread(t.id, ta.value); warning.refresh(); adjust(); });
   const manageRac = h('button', { class: 'cmp-tool cmp-rac-manage', type: 'button',
     title: tp('fil.presets_tip') }, ic('eclair'), h('span', { text: tr('threads.shortcuts') }));
-  manageRac.addEventListener('click', () => { if (management.panel.hidden) management.ouvrir(); else management.fermer(); });
+  manageRac.addEventListener('click', () => { if (management.panel.hidden) management.open(); else management.close(); });
   const kbd = h('span', { class: 'cmp-kbd', text: 'Ctrl ⏎', title: 'Ctrl + Enter' });
   const topRac = h('div', { class: 'cmp-rac-top' });
   const bar = h('div', { class: 'cmp-bar' });
@@ -437,7 +437,7 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   const zone = h('div', { class: 'composer', dataset: { fil: String(t.id) } }, tray, management.panel,
     answerEl, topRac, sketch.enveloppe, box, secret.panneau, warning, warningBox, status, attachments.input);
   zone.__disposer = () => {
-    emojis.fermer();
+    emojis.close();
     if (thumbMq.matches) {
       clear(topRac);
       clear(tray).append(h('div', { class: 'cmp-pl-l' }, forWhom),
@@ -458,11 +458,11 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
   };
   zone.__disposer();
   attachments.wire(ta, zone);
-  zone.__deposer = (files) => attachments.append(files, false);
+  zone.__deposer = (files) => attachments.add(files, false);
   zone.__majReponse = updateAnswer;
   zone.__ciblerAuteur = (author) => {
     const targets = activeTargets();
-    if (forWhom.maj) forWhom.maj(targets);
+    if (forWhom.refill) forWhom.refill(targets);
     const chosen = resolveReplyTarget(author, targets.map(forValue));
     if (forWhom.choose) forWhom.choose(chosen);
     updateWarning();
@@ -472,7 +472,7 @@ export function compose(t, { getTrackingThread, goAtBottom }) {
     currentParticipants = participants || [];
     const targets = activeTargets();
     forAgents.set(t.id, Promise.resolve(targets));
-    if (forWhom.maj) forWhom.maj(targets);
+    if (forWhom.refill) forWhom.refill(targets);
     updateWarning();
   };
   updateAnswer();

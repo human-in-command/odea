@@ -290,7 +290,7 @@ export function attachmentsZone(status, onChange, opts) {
   redraw();
   /** @param {HTMLElement} textZone @param {HTMLElement} repoZone */
   const wire = (textZone, repoZone) => wireComposerDrop(textZone, repoZone, append);
-  return { list, input, button, wire, send, append, replaceOrAdd,
+  return { list, input, button, wire, send, add: append, replaceOrAdd,
     count: () => inWaiting.length };
 }
 

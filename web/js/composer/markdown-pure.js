@@ -59,6 +59,8 @@
 /**
  * A `## ` heading (1 to 3 hashes, non-empty content): { level, text } or null. `#35` without
  * a space is not one.
+ * @param {string} line
+ * @returns {HeadingParts | null}
  */
 function readTitle(line) {
   const m = /^(#{1,3}) +(.+)$/.exec(line);
@@ -68,6 +70,7 @@ function readTitle(line) {
 /**
  * Separator: `---`, `***` or `___` alone on its line, spaces allowed between the markers.
  * Tested before lists.
+ * @param {string} line
  */
 export function isSeparator(line) {
   return /^ {0,3}([-*_])(?: *\1){2,} *$/.test(line);
@@ -76,6 +79,8 @@ export function isSeparator(line) {
 /**
  * A list item: `- text`, `* text` or `12. text`, with its indentation in spaces (tab = 4);
  * null if the line is not one.
+ * @param {string} line
+ * @returns {ListItemParts | null}
  */
 function readItem(line) {
   const m = /^(\s*)([-*]|\d+\.) +(.*)$/.exec(line);
@@ -88,14 +93,17 @@ function readItem(line) {
 /**
  * The content of a quote line (`> text`, up to three spaces before, an optional space after
  * the `>`), or null.
+ * @param {string} line
  */
 function readQuote(line) {
   const m = /^ {0,3}> ?(.*)$/.exec(line);
   return m ? m[1] : null;
 }
 
+/** @param {string} line */
 function splitCells(line) {
   const s = String(line).trim().replace(/^\|/, '').replace(/\|$/, '');
+  /** @type {string[]} */
   const cells = [];
   let cur = '';
   for (let i = 0; i < s.length; i++) {
@@ -110,6 +118,7 @@ function splitCells(line) {
 /**
  * Column alignment read from the separator line: 'l', 'r' or 'c' per column; null if it is
  * not one.
+ * @param {string | undefined} line
  */
 function alignments(line) {
   if (!line || !line.includes('-')) return null;
@@ -124,6 +133,9 @@ function alignments(line) {
 
 /**
  * A table starting at `lignes[i]`: { head, aligns, rows, next } or null.
+ * @param {string[]} lines
+ * @param {number} i
+ * @returns {TableStart | null}
  */
 function readTable(lines, i) {
   const head = lines[i];
@@ -143,6 +155,8 @@ function readTable(lines, i) {
 
 /**
  * Does the line open a block of its own (hence extends neither paragraph, quote nor item)?
+ * @param {string[]} lines
+ * @param {number} j
  */
 function opensBlock(lines, j) {
   const l = lines[j];
@@ -150,10 +164,17 @@ function opensBlock(lines, j) {
     || readTable(lines, j));
 }
 
+/**
+ * @param {string[]} lines
+ * @returns {MarkdownBlock[]}
+ */
 export function parseBlocks(lines) {
+  /** @type {MarkdownBlock[]} */
   const out = [];
+  /** @type {string[]} */
   let buf = [];
-  let stack = [];        // open lists: { bloc, indent, ordered, dernier }
+  /** @type {{ block: MarkdownBlock & { items: MarkdownListItem[] }, indent: number, ordered: boolean, last: MarkdownListItem }[]} */
+  let stack = [];        // open lists
   let followUpItem = false; // the previous line was an item or its continuation
   const flushParagraph = () => {
     if (!buf.length) return;
@@ -161,13 +182,16 @@ export function parseBlocks(lines) {
     if (text) out.push({ type: 'para', text: text });
     buf = [];
   };
+  /** @param {ListItemParts} it */
   const openListing = (it) => {
     const top = stack[stack.length - 1];
+    /** @type {MarkdownListItem} */
     const item = { text: it.text, children: [] };
     const block = { type: 'list', ordered: it.ordered, start: it.ordered && it.num > 1 ? it.num : 1, items: [item] };
-    if (top) top.dernier.children.push(block); else out.push(block);
-    stack.push({ bloc: block, indent: it.indent, ordered: it.ordered, dernier: item });
+    if (top) top.last.children.push(block); else out.push(block);
+    stack.push({ block, indent: it.indent, ordered: it.ordered, last: item });
   };
+  /** @param {ListItemParts} it */
   const setItem = (it) => {
     while (stack.length && it.indent < stack[stack.length - 1].indent) stack.pop();
     const top = stack[stack.length - 1];
@@ -175,9 +199,10 @@ export function parseBlocks(lines) {
     if (top && it.indent === top.indent && it.ordered !== top.ordered) stack.pop();
     const hostName = stack[stack.length - 1];
     if (hostName && it.indent === hostName.indent && it.ordered === hostName.ordered) {
+      /** @type {MarkdownListItem} */
       const item = { text: it.text, children: [] };
-      hostName.bloc.items.push(item);
-      hostName.dernier = item;
+      hostName.block.items.push(item);
+      hostName.last = item;
       return;
     }
     openListing(it);
@@ -203,6 +228,7 @@ export function parseBlocks(lines) {
       flushParagraph(); stack = []; followUpItem = false;
       // Consecutive ">" lines, plus lazy continuations (a line without ">" that extends the
       // text of the previous one).
+      /** @type {string[]} */
       const inner = [];
       let k = j;
       for (; k < lines.length; k++) {
@@ -221,7 +247,7 @@ export function parseBlocks(lines) {
     if (it) { flushParagraph(); setItem(it); followUpItem = true; continue; }
     if (stack.length && followUpItem) {
       // Item text broken by hand: the line extends it.
-      const latest = stack[stack.length - 1].dernier;
+      const latest = stack[stack.length - 1].last;
       latest.text = (latest.text + ' ' + line.trim()).trim();
       continue;
     }
@@ -239,6 +265,7 @@ export function parseBlocks(lines) {
  * without a closing before an empty line, a ``` fence or the end of the text, the line stays
  * text. LaTeX itself refuses an empty line in a centered formula.
  */
+/** @param {string[]} lines @param {number} i @returns {MathBlock | null} */
 function dollarsBlock(lines, i) {
   const t = lines[i].trim();
   if (!t.startsWith('$$')) return null;
@@ -265,12 +292,17 @@ function dollarsBlock(lines, i) {
  *   - `{ type: 'blocks', lines }`           text outside fences and `$$…$$` blocks (for `parseBlocks`)
  *   - `{ type: 'fence', language, content }` a ``` fenced code block (literal content via `closingContent`)
  *   - `{ type: 'math', content }`           a `$$…$$` display math block
+ * @param {string | null | undefined} text
  */
 export function parseMarkdownChunks(text) {
+  /** @type {MarkdownChunk[]} */
   const out = [];
   const lines = String(text || '').split('\n');
+  /** @type {string[]} */
   let textLines = [];
+  /** @type {string | null} */
   let language = null;
+  /** @type {string[] | null} */
   let body = null;
   const flushText = () => {
     if (textLines.length) {
@@ -279,7 +311,7 @@ export function parseMarkdownChunks(text) {
     }
   };
   const closeFence = () => {
-    out.push({ type: 'fence', language, content: closingContent(body) });
+    out.push({ type: 'fence', language, content: closingContent(body || []) });
     language = null;
     body = null;
   };
@@ -313,6 +345,7 @@ export function parseMarkdownChunks(text) {
  * The content of a ``` fence: its lines between the opening and closing ones (neither of
  * them, so neither the marker nor the language), minus the last line break. That is what the
  * block shows and what its "Copy" button copies.
+ * @param {string[]} body
  */
 export function closingContent(body) {
   return body.join('\n').replace(/\n$/, '');
@@ -322,6 +355,8 @@ export function closingContent(body) {
  * The text of a message that "Copy the text" copies: its Markdown source as the agent wrote
  * it (`texte`, already without the agents' line of an attachment), nothing for a secret or
  * an empty text.
+ * @param {{ secret?: unknown, deleted?: boolean } | null | undefined} m
+ * @param {string | null | undefined} text
  */
 export function textToCopy(m, text) {
   if (!m || m.secret || m.deleted) return '';

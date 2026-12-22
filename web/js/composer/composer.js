@@ -15,12 +15,18 @@ import { insertAtCursor } from '../messages/reactions-pure.js';
 import { emojisPickerEl } from '../messages/reactions.js';
 import { t as tr } from '../i18n/i18n.js';
 
+/** @typedef {import('../../../tests/front/types/api.generated.js').UiPreset} Preset */
+/** @typedef {import('../../../tests/front/types/api.generated.js').MessagingThreadDetailParticipantResponse} Participant */
+/** @typedef {number | string} Id a thread number, as a route takes it */
+/** @template {keyof import('../../../tests/front/types/api.generated.js').Routes} R @typedef {import('../../../tests/front/types/api.generated.js').Reply<R>} Reply */
+
 // A human message: the cap comes from the server (`apiv3.MessageMaxLen` in
 // shared/apiv3/bounds.go, enforced by `domain.ValidateMessageContent`; the front-end
 // definition lives once in message-length-pure.js, which also counts code points as the
 // server counts runes). No more `maxlength` on input areas: it cut a paste without warning.
 // A warning follows typing, and a send beyond it is refused with the text kept. The
 // concerned fields import the cap and the rule from message-length-pure.js.
+/** @param {HTMLTextAreaElement | HTMLInputElement} ta */
 export function lengthWarning(ta) {
   const w = h('div', { class: 'cmp-too-many', role: 'status' });
   const update = () => {
@@ -30,7 +36,7 @@ export function lengthWarning(ta) {
       : '';
   };
   ta.addEventListener('input', update);
-  w.maj = update; // to be called when the value changes by code (draft, send)
+  w.refresh = update; // to be called when the value changes by code (draft, send)
   update();
   return w;
 }
@@ -40,11 +46,14 @@ export function lengthWarning(ta) {
 // choice is remembered per thread; the For You card does not carry participants, which load
 // at the first click of the selector, once.
 const FOR_STORE = 'odea.pour.';
-export const forAgents = new Map(); // thread_id -> promise of the agent participants
+/** @type {Map<Id, Promise<Participant[]>>} thread_id -> promise of the agent participants */
+export const forAgents = new Map();
 
+/** @param {Id} tid */
 function forRead(tid) {
   try { return localStorage.getItem(FOR_STORE + tid) || ''; } catch (e) { return ''; }
 }
+/** @param {Id} tid @param {string} handle */
 function forSet(tid, handle) {
   try {
     if (handle) localStorage.setItem(FOR_STORE + tid, handle);
@@ -56,6 +65,8 @@ function forSet(tid, handle) {
  * The participants a "To" can target: agents (the human is never designated), per session: a
  * closed session will receive nothing any more, it is not offered; a "whole agent" row
  * (historical participant) stays, as a fallback.
+ * @template {Partial<Pick<Participant, 'agent_type' | 'session_ended_at'>> | null | undefined} S
+ * @param {S[] | null | undefined} shares
  */
 export function forTargets(shares) {
   return (shares || []).filter((x) => x && x.agent_type !== HUMAN_TYPE && !x.session_ended_at);
@@ -64,11 +75,14 @@ export function forTargets(shares) {
 /**
  * The targets of a thread, read then cached per thread; a failure is not cached: it will be
  * retried.
+ * @param {Id} tid
  */
 function forOptions(tid) {
   let p = forAgents.get(tid);
   if (!p) {
-    p = api('GET', '/api/v3/threads/' + tid)
+    const threadRoute = `/api/v3/threads/${tid}`;
+    const reply = /** @type {Promise<Reply<'GET /api/v3/threads/{thread_id}'>>} */ (api('GET', threadRoute));
+    p = reply
       .then((t) => forTargets(t.participants))
       .catch(() => { forAgents.delete(tid); return []; });
     forAgents.set(tid, p);
@@ -79,6 +93,7 @@ function forOptions(tid) {
 /**
  * The address sent: `handle#code` for a session (the code, stable, rather than the role,
  * which can change), the handle alone for a "whole agent" row.
+ * @param {Pick<Participant, 'handle' | 'session_id' | 'session_code'>} p
  */
 export function forValue(p) {
   return p.session_id != null && p.session_code ? `${p.handle}#${p.session_code}` : p.handle;
@@ -87,10 +102,13 @@ export function forValue(p) {
  * The label of an option: the session name (role, else code), then
  * `repository-tool@machine`, which removes the ambiguity between two agents; a whole agent
  * row says so.
+ * @param {Participant} p
  */
 function forLabel(p) {
   // The name alone; the address is the `title` of the option.
-  return p.session_id != null ? doSessionName(p) : tp('saisie.whole_agent', { nom: humanAgent(p.handle) });
+  // The name reads no presence, and the participant's is an object where `Identity` has a word.
+  const { presence, ...identity } = p;
+  return p.session_id != null ? doSessionName(identity) : tp('saisie.whole_agent', { nom: humanAgent(p.handle) });
 }
 
 /**
@@ -98,6 +116,7 @@ function forLabel(p) {
  * document: a native select (the user dictates, no at sign to type), "all" by default,
  * targets loaded at the first click (or right away if the thread is already known), the
  * choice remembered per thread. Returns the `label`; the select is `label.sel`.
+ * @param {Id} tid
  */
 export function forPicker(tid) {
   const forSel = h('select', { class: 'pt-for-sel',
@@ -113,6 +132,7 @@ export function forPicker(tid) {
       text: code || base.split('@')[0] }));
     forSel.value = remembered;
   }
+  /** @param {Participant[]} shares */
   const fillFor = (shares) => {
     const chosen = forSel.value;
     clear(forSel).appendChild(allOpt);
@@ -122,7 +142,7 @@ export function forPicker(tid) {
     }
     // the remembered one is no longer a participant of the thread: the choice falls back to
     // all
-    if ([...forSel.options].some((o) => o.value === chosen)) forSel.value = chosen;
+    if ([...forSel.options].some((/** @type {HTMLOptionElement} */ o) => o.value === chosen)) forSel.value = chosen;
     else { forSel.value = ''; forSet(tid, ''); }
   };
   let forLoad = false;
@@ -135,11 +155,11 @@ export function forPicker(tid) {
   forSel.addEventListener('focus', loadFor);
   forSel.addEventListener('change', () => forSet(tid, forSel.value));
   const label = h('label', { class: 'pt-for' }, h('span', { text: tr('threads.for_label') }), forSel);
-  label.addEventListener('click', (ev) => ev.stopPropagation());
+  label.addEventListener('click', (/** @type {Event} */ ev) => ev.stopPropagation());
   label.sel = forSel;
-  label.maj = fillFor;
-  label.choose = (value) => {
-    const next = value && [...forSel.options].some((o) => o.value === value) ? value : '';
+  label.refill = fillFor;
+  label.choose = (/** @type {string} */ value) => {
+    const next = value && [...forSel.options].some((/** @type {HTMLOptionElement} */ o) => o.value === value) ? value : '';
     forSel.value = next;
     forSet(tid, next);
     return next;
@@ -156,11 +176,13 @@ export function forPicker(tid) {
 // Each successful read warns the bus: the shortcut row of the thread updates after a
 // creation, an edit, a deletion.
 export const presetsBus = presetBus();
+/** @type {Promise<Preset[]> | null} */
 let promisePresets = null;
+/** @param {boolean} [force] read again instead of answering from the page's cache */
 export function loadPresets(force) {
   if (!force && promisePresets) return promisePresets;
-  const p = all('/api/v3/admin/presets').then((r) => r.items || []);
-  p.then((items) => presetsBus.emettre(items), () => {});
+  const p = all('/api/v3/admin/presets').then((r) => /** @type {Preset[]} the items of this route */ (r.items || []));
+  p.then((items) => presetsBus.emit(items), () => {});
   promisePresets = p;
   p.catch(() => { if (promisePresets === p) promisePresets = null; });
   return p;
@@ -188,11 +210,14 @@ function smileIcon() {
   return svg;
 }
 
+/** @type {import('../core/dialog.js').DialogController | null} */
 let activeEmojiCtrl = null;
 
 /**
  * `😊 Émojis` button + categorized/filterable popover that inserts the emoji at the current
  * cursor position in `ta`.
+ * @param {HTMLTextAreaElement | HTMLInputElement} ta
+ * @param {(() => void)} [afterInsertion]
  */
 export function zoneEmojis(ta, afterInsertion) {
   const button = h('button', {
@@ -205,6 +230,7 @@ export function zoneEmojis(ta, afterInsertion) {
   }, smileIcon(), h('span', { class: 'cmp-emoji-lbl', text: tr('threads.emojis') }));
 
   const pop = h('div', { class: 'cmp-emoji-pop', role: 'dialog', 'aria-label': tp('saisie.emoji_pick_aria'), hidden: true });
+  /** @type {ReturnType<typeof emojisPickerEl> | null} */
   let sel = null;
   const ctrl = bindDialog({
     trigger: button,
@@ -217,9 +243,9 @@ export function zoneEmojis(ta, afterInsertion) {
       activeEmojiCtrl = ctrl;
       if (!sel) {
         sel = emojisPickerEl({
-          surChoix: (emoji) => {
+          surChoix: (/** @type {string} */ emoji) => {
             const { valeur: value, curseur: cursor } = insertAtCursor(
-              ta.value, ta.selectionStart, ta.selectionEnd, emoji,
+              ta.value, ta.selectionStart ?? ta.value.length, ta.selectionEnd ?? ta.value.length, emoji,
             );
             ta.value = value;
             ctrl.close({ restoreFocus: false });
@@ -237,5 +263,5 @@ export function zoneEmojis(ta, afterInsertion) {
   });
 
   const wrap = h('span', { class: 'cmp-emoji-wrap' }, button, pop);
-  return { wrap, bouton: button, fermer: () => ctrl.close({ restoreFocus: false }) };
+  return { wrap, button, close: () => ctrl.close({ restoreFocus: false }) };
 }

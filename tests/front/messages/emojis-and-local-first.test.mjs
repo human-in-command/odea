@@ -58,7 +58,7 @@ test('createLocalMessage builds a non-reactable bubble while in flight', () => {
     author: { agent_type: 'humain', name: 'Emma', handle: 'emma@odea' },
   });
   assert.equal(m._local, true);
-  assert.equal(m._etatLocal, 'envoi');
+  assert.equal(m._localState, 'envoi');
   assert.equal(canReact(m), false);
 });
 
@@ -66,17 +66,17 @@ test('classifyPollMessages avoids duplicates once a local-first message has its 
   // Nominal case: the POST has already put #102 in the DOM while an agent wrote #101.
   // The next poll (?after=100) returns [#101, #102]:
   // - #101 is added as new;
-  // - #102 is recognized in idsDejaAffiches -> updated in place, NEVER duplicated!
+  // - #102 is recognized in shownIds -> updated in place, NEVER duplicated!
   const pageItems = [
     { id: 101, author: { agent_type: 'claude-code' }, content: 'Blague !' },
     { id: 102, author: { agent_type: 'humain' }, content: '😂' },
   ];
   const out = classifyPollMessages({
     pageItems,
-    apres: 100,
-    idsDejaAffiches: new Set([99, 100, 102]),
+    after: 100,
+    shownIds: new Set([99, 100, 102]),
   });
-  assert.deepEqual(out.aAjouter.map((x) => x.id), [101]);
-  assert.deepEqual(out.aMettreAJour.map((x) => x.id), [102]);
-  assert.equal(out.apres, 102);
+  assert.deepEqual(out.toAdd.map((x) => x.id), [101]);
+  assert.deepEqual(out.toUpdate.map((x) => x.id), [102]);
+  assert.equal(out.after, 102);
 });
