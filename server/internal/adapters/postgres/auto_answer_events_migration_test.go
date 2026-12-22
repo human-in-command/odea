@@ -10,16 +10,16 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestAutoAnswerEventsMigration000079 upgrades a database holding a message with
+// TestAutoAnswerEventsMigration000083 upgrades a database holding a message with
 // an event: it keeps it, both answer events are accepted, an unknown one is
 // still refused, and re-running the migration keeps the data.
-func TestAutoAnswerEventsMigration000079(t *testing.T) {
+func TestAutoAnswerEventsMigration000083(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000079_")); err != nil {
-		t.Fatalf("migrate pre-000079: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000083_")); err != nil {
+		t.Fatalf("migrate pre-000083: %v", err)
 	}
 	seed := func(query string, args ...any) int64 {
 		t.Helper()
@@ -36,7 +36,7 @@ func TestAutoAnswerEventsMigration000079(t *testing.T) {
 	old := seed(`INSERT INTO messages (thread_id, owner_user_id, kind, content, event) VALUES ($1, $2, 'system', 'closed', 'question_reminder') RETURNING id`, threadID, userID)
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000079: %v", err)
+		t.Fatalf("migrate 000083: %v", err)
 	}
 	insert := `INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, event) VALUES ($1, $2, 'message', $3, 'x', $4)`
 	for _, event := range []string{"answer_automatic", "answer_corrected"} {
@@ -47,12 +47,12 @@ func TestAutoAnswerEventsMigration000079(t *testing.T) {
 	if _, err := pool.Exec(ctx, insert, threadID, userID, agentID, "unknown"); err == nil {
 		t.Fatal("an unknown event must still be refused")
 	}
-	body, err := fs.ReadFile(migrations.FS, "000079_auto_answer_events.sql")
+	body, err := fs.ReadFile(migrations.FS, "000083_auto_answer_events.sql")
 	if err != nil {
-		t.Fatalf("read 000079: %v", err)
+		t.Fatalf("read 000083: %v", err)
 	}
 	if _, err := pool.Exec(ctx, string(body)); err != nil {
-		t.Fatalf("re-run 000079: %v", err)
+		t.Fatalf("re-run 000083: %v", err)
 	}
 	var event string
 	if err := pool.QueryRow(ctx, `SELECT event FROM messages WHERE id = $1`, old).Scan(&event); err != nil || event != "question_reminder" {
