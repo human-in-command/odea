@@ -43,8 +43,8 @@ func TestListOwnerLaunchChainsStaysWithinOwner(t *testing.T) {
 
 	newSession := func(agentID int64, code string) int64 {
 		return seedID(`
-			INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, ended_at)
-			VALUES ($1, $2, 'claude-code', 'push', $3, $3, $3) RETURNING id
+			INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, ended_at, end_reason)
+			VALUES ($1, $2, 'claude-code', 'push', $3, $3, $3, 'handoff') RETURNING id
 		`, agentID, code, now.Add(-time.Hour))
 	}
 	first := newSession(agent, "um001")
