@@ -123,6 +123,8 @@ type UIForYouData struct {
 	Drifts             []UIProjectDrift
 	// Guide: the three-step newcomer guide, nil once an agent has replied to the user.
 	Guide *domain.NewcomerGuide
+	// SuccessorPresenceUnread: the handoffs were filtered without presence.
+	SuccessorPresenceUnread bool
 }
 
 // UIOverviewCounts holds aggregate counters for the UI overview view.

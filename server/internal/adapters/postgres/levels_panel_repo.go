@@ -198,3 +198,34 @@ func (r *OrchestrationRepo) ListOpenSessionModels(ctx context.Context, ownerUser
 		return s, err
 	})
 }
+
+// ListHiddenNewerModels returns the newer-model offers the owner turned down (#1742).
+func (r *OrchestrationRepo) ListHiddenNewerModels(ctx context.Context, ownerUserID int64) ([]domain.HiddenNewerModel, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT tool, provider, level_rank, model_id
+		FROM user_hidden_newer_models
+		WHERE owner_user_id = $1
+	`, ownerUserID)
+	if err != nil {
+		return nil, fmt.Errorf("list hidden newer models for owner %d: %w", ownerUserID, err)
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.HiddenNewerModel, error) {
+		var h domain.HiddenNewerModel
+		err := row.Scan(&h.Tool, &h.Provider, &h.Rank, &h.Model)
+		return h, err
+	})
+}
+
+// HideNewerModel records that the owner keeps the current model over this one.
+func (r *OrchestrationRepo) HideNewerModel(ctx context.Context, ownerUserID int64, hidden domain.HiddenNewerModel, now time.Time) error {
+	q := QuerierFromContext(ctx, r.pool)
+	if _, err := q.Exec(ctx, `
+		INSERT INTO user_hidden_newer_models (owner_user_id, tool, provider, level_rank, model_id, hidden_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (owner_user_id, tool, provider, level_rank, model_id) DO NOTHING
+	`, ownerUserID, hidden.Tool, hidden.Provider, hidden.Rank, hidden.Model, now.UTC()); err != nil {
+		return fmt.Errorf("hide newer model %q for owner %d: %w", hidden.Model, ownerUserID, err)
+	}
+	return nil
+}

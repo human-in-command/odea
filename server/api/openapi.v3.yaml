@@ -9943,6 +9943,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/model-selection/hidden-newer-models:
+    post:
+      operationId: post_ui_model_selection_hidden_newer_models
+      summary: Keep the current model of a level over a newer one (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      responses:
+        '204':
+          description: The offer is hidden
+        '4XX':
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/model-selection/levels:
     put:
       operationId: put_ui_model_selection_levels
@@ -22542,6 +22560,25 @@ components:
           type: array
           items:
             type: string
+    Apiv3CatalogPromptCache:
+      type: object
+      properties:
+        choices:
+          type: array
+          items:
+            type: string
+            enum:
+              - 1h
+              - 5m
+        lifetime_minutes:
+          type: integer
+        set_by:
+          type: string
+          enum:
+            - client
+            - provider
+        source:
+          type: string
     Apiv3CatalogProvider:
       type: object
       required:
@@ -22607,6 +22644,8 @@ components:
           type: boolean
         native_provider:
           type: string
+        prompt_cache:
+          $ref: '#/components/schemas/Apiv3CatalogPromptCache'
         supports_worktree_isolation:
           type: boolean
     Apiv3CheckSheetResponse:
@@ -26095,7 +26134,10 @@ components:
               - account_aliases
               - account_choices
               - agent_identities
+              - auto_handoff_count
+              - awaiting_human
               - confirmed_roots
+              - human_wakeup
               - ignored_repositories
               - installations
               - machine_choices
@@ -26103,6 +26145,9 @@ components:
               - merge_targets
               - open_sessions
               - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
               - token_activity
               - tool_accounts
     Apiv3MachineRepository:
@@ -26343,7 +26388,10 @@ components:
               - account_aliases
               - account_choices
               - agent_identities
+              - auto_handoff_count
+              - awaiting_human
               - confirmed_roots
+              - human_wakeup
               - ignored_repositories
               - installations
               - machine_choices
@@ -26351,6 +26399,9 @@ components:
               - merge_targets
               - open_sessions
               - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
               - token_activity
               - tool_accounts
         vocabulary_version:
@@ -34067,6 +34118,31 @@ components:
             - 'null'
           items:
             type: string
+        unread:
+          description: Unread names the parts that could not be read.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
         wakeups_paused:
           type: boolean
         warm_hibernate_context_min:
@@ -37554,7 +37630,10 @@ components:
               - account_aliases
               - account_choices
               - agent_identities
+              - auto_handoff_count
+              - awaiting_human
               - confirmed_roots
+              - human_wakeup
               - ignored_repositories
               - installations
               - machine_choices
@@ -37562,6 +37641,9 @@ components:
               - merge_targets
               - open_sessions
               - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
               - token_activity
               - tool_accounts
     MachinesListUIMachinesResponseJSON:
@@ -38371,6 +38453,31 @@ components:
           type: string
           enum:
             - closed
+        unread:
+          description: Unread names the context parts that could not be read.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
         visible_to:
           type:
             - array
@@ -38901,6 +39008,7 @@ components:
         - launches
         - levels
         - models
+        - newer_models
         - next_launch
         - sessions
       properties:
@@ -38946,6 +39054,13 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/OrchestrationLevelsPanelModelJSON'
+        newer_models:
+          description: Declared models newer than the one a level uses, not turned down.
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/OrchestrationLevelsPanelNewerModelJSON'
         next_launch:
           description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project (or to a project of project_marks, when given); null when nothing can be started.
           anyOf:
@@ -39081,6 +39196,53 @@ components:
         up_to_rank:
           description: The inclusive highest level served by an up_to range; 0 when there is none.
           type: integer
+    OrchestrationLevelsPanelNewerModelJSON:
+      type: object
+      required:
+        - choice_id
+        - context_window
+        - machines
+        - machines_total
+        - model
+        - price_input_per_m
+        - price_output_per_m
+        - provider
+        - rank
+        - tool
+        - used
+      properties:
+        choice_id:
+          description: The model_id to send to PUT /ui/model-selection/levels to use it.
+          type: string
+        context_window:
+          type:
+            - integer
+            - 'null'
+        machines:
+          description: Machines declaring the newer model, out of those declaring it or the used one.
+          type: integer
+        machines_total:
+          type: integer
+        model:
+          description: The newer model, and the one the level uses.
+          type: string
+        price_input_per_m:
+          description: All three are null unless the catalog gives a price and a context window for this model.
+          type:
+            - number
+            - 'null'
+        price_output_per_m:
+          type:
+            - number
+            - 'null'
+        provider:
+          type: string
+        rank:
+          type: integer
+        tool:
+          type: string
+        used:
+          type: string
     OrchestrationLevelsPanelNextLaunchJSON:
       type: object
       required:
@@ -41681,6 +41843,30 @@ components:
             - hidden
             - not_showable
             - pending
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     ThreadSheetVisibilityPayload:
       description: ThreadSheetVisibilityPayload is the wire DTO for POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}.
       type: object
@@ -41731,6 +41917,31 @@ components:
             $ref: '#/components/schemas/DomainShowableSheet'
         thread_id:
           type: integer
+        unread:
+          description: Unread names the parts that could not be read.
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     UIGatewayPresence:
       description: 'UIGatewayPresence is the public presence object of a code gateway (guest): all four keys are always on the wire, the nullable ones as null.'
       type: object
@@ -43475,6 +43686,30 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/ForYouUnapprovedRepoJSON'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     UiForYouQuestionJSON:
       description: ForYouQuestionJSON is a question waiting for the human in For You. Fields follow the sorted JSON names, the order the former map encoder used. A foreign author shows only what the viewer may know.
       type: object
@@ -47922,6 +48157,30 @@ components:
             $ref: '#/components/schemas/ThreadSheetItemJSON'
         thread_id:
           type: integer
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - machine_choices
+              - machine_tokens
+              - merge_targets
+              - open_sessions
+              - quotas
+              - successor_presence
+              - thread_projects
+              - thread_sheet
+              - token_activity
+              - tool_accounts
     UiThreadUnpinnedJSON:
       type: object
       required:

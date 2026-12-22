@@ -95,6 +95,8 @@ type LevelsPanelView struct {
 	Choices   []domain.LevelModelChoice
 	Overrides []domain.UserLevelOverride
 	Models    []LevelsPanelModel
+	// NewerModels are declared and unused: the owner adopts or turns down each one.
+	NewerModels []domain.NewerModel
 	// NextLaunch is nil when nothing can be started.
 	NextLaunch  *LevelsPanelNextLaunch
 	EvaluatedAt time.Time
@@ -145,6 +147,9 @@ func (s *Service) GetLevelsPanel(ctx context.Context, actor domain.Actor, kind d
 	}
 
 	view.Models = board.panelModels(installations)
+	if view.NewerModels, err = s.newerModels(ctx, actor.UserID, board, installations); err != nil {
+		return LevelsPanelView{}, err
+	}
 	if next, _ := boardFor(domain.StandardRank).automaticPick(domain.StandardRank); next != nil {
 		view.NextLaunch = &LevelsPanelNextLaunch{
 			Level:    domain.LevelRoles[domain.StandardRank],

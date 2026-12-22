@@ -19,7 +19,6 @@ const (
 	DefaultMaxJSONBytes       int64             = 1 << 20 // 1 MiB
 	StatusClientClosedRequest                   = 499
 	CodeClientClosedRequest   apiv3.RefusalCode = "client_closed_request"
-	CodeServiceUnavailable    apiv3.RefusalCode = "service_unavailable"
 	CodeRequestTimeout        apiv3.RefusalCode = "request_timeout"
 )
 
@@ -55,7 +54,7 @@ func WriteError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err
 		if isServerShuttingDown(reqCtx) {
 			status = http.StatusServiceUnavailable
 			envelope = apiv3.NewErrorResponse(
-				CodeServiceUnavailable,
+				apiv3.CodeServiceUnavailable,
 				"The server is shutting down.",
 				"Retry the request shortly.",
 			)

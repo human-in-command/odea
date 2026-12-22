@@ -30,6 +30,7 @@ var (
 	_ ports.RateLimitStore = (*EphemeralStore)(nil)
 	_ ports.KVStore        = (*EphemeralStore)(nil)
 	_ ports.LockStore      = (*EphemeralStore)(nil)
+	_ ports.ExpiryPurger   = (*EphemeralStore)(nil)
 )
 
 // NewEphemeralStore creates a Solo-profile EphemeralStore backed by pool.

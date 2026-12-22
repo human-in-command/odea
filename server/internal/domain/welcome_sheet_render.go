@@ -227,6 +227,12 @@ func renderWelcomeNaming(d WelcomeData, role string, cmd bool, sid int64, tok, c
 	return lines
 }
 
+// welcomeAskFigures tells the command-form agent what the two card flags mean.
+const welcomeAskFigures = "Figures, when you know them: --confidence \"96|3\" gives the chance that the human " +
+	"picks each option (one number per --option, in order; option 1 strictly the highest, total at most 100) " +
+	"and --stakes <value> what answering commits: none, access, publication, spending, deletion, max_level, " +
+	"other (a card granting a lasting permission is other). Give both or neither; without them the card is as before."
+
 // renderWelcomeAskHuman renders the "Ask <human>" block, command or API form
 // (§11).
 func renderWelcomeAskHuman(d WelcomeData, cmd, ps bool, humanName, humanHandle, tok, code, psPath string) []string {
@@ -246,6 +252,7 @@ func renderWelcomeAskHuman(d WelcomeData, cmd, ps bool, humanName, humanHandle, 
 		} else {
 			lines = append(lines, fmt.Sprintf("%s <<'EOF'\nThe problem: ...; what it changes: ...\nEOF", questionCmd))
 		}
+		lines = append(lines, welcomeAskFigures)
 		return lines
 	}
 	lines := []string{fmt.Sprintf(

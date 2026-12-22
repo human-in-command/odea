@@ -14,6 +14,7 @@ import { tn, tp } from '../i18n/i18n-pure.js';
 import { toolIcon } from '../machines/tool-icons.js';
 import { buildLevelsCascade } from './levels-cascade-pure.js';
 import { nextProjectKind, PROJECT_KINDS } from './levels-panel-pure.js';
+import { renderNewerModels } from './levels-panel-newer.js';
 
 /** @typedef {import('./levels-panel-pure.js').ProjectKind} ProjectKind */
 
@@ -308,8 +309,9 @@ function renderExpandedCard(item, onCollapse) {
  * switch chooses; left out, the switch is not drawn.
  * @param {ProjectKind} [kind] the kind of project the view answers, "none" by default
  * @param {(kind: ProjectKind) => void} [onKind]
+ * @param {() => unknown} [onChanged] reads the panel again after a newer model was taken or turned down
  */
-export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = [], kind = 'none', onKind) {
+export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = [], kind = 'none', onKind, onChanged = () => {}) {
   const handleClose = () => {
     expandedRank = null;
     if (onClose) onClose();
@@ -357,9 +359,11 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
       !items
         ? h('p', { class: 'lv-empty', text: tp(failed ? 'levels.failed' : 'levels.loading') })
         : h('div', { class: 'lv-list' }, items.map((item) => {
-          if (expanded && item.rank === expanded.rank) return renderExpandedCard(item, onCollapse);
-          if (expanded) return renderMiniRow(item, onExpand);
-          return renderRestingCard(item, onExpand);
+          let card;
+          if (expanded && item.rank === expanded.rank) card = renderExpandedCard(item, onCollapse);
+          else if (expanded) card = renderMiniRow(item, onExpand);
+          else card = renderRestingCard(item, onExpand);
+          return [card, ...renderNewerModels(view, item.rank, names, onChanged)];
         })),
       h('div', { class: 'lv-pop-foot' },
         h('div', { class: 'lv-honest' }, infoSvg(), h('span', { text: tp('levels.honest_note') })),

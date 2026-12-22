@@ -211,6 +211,15 @@ func (r *lot1aOrchRepo) ListOpenSessionModels(context.Context, int64) ([]domain.
 	return nil, nil
 }
 
+func (r *lot1aOrchRepo) ListHiddenNewerModels(context.Context, int64) ([]domain.HiddenNewerModel, error) {
+	return r.hidden, nil
+}
+
+func (r *lot1aOrchRepo) HideNewerModel(_ context.Context, _ int64, hidden domain.HiddenNewerModel, _ time.Time) error {
+	r.hidden = append(r.hidden, hidden)
+	return nil
+}
+
 func (r *lot1aOrchRepo) LockSessionRow(context.Context, int64) error { return nil }
 
 func (r *lot1aOrchRepo) ListOpenPermissionWaits(context.Context, int64) ([]domain.OpenPermissionWait, error) {
@@ -357,7 +366,7 @@ func (r *lot1aOrchRepo) ListUserLevelOverridesByOwners(context.Context, []int64)
 }
 
 func (r *lot1aOrchRepo) ListUserLevelModelChoices(context.Context, int64) ([]domain.LevelModelChoice, error) {
-	return nil, nil
+	return r.levelChoices, nil
 }
 
 func (r *lot1aOrchRepo) ListUserLevelModelChoicesByOwners(context.Context, []int64) (map[int64][]domain.LevelModelChoice, error) {

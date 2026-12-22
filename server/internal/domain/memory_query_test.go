@@ -181,3 +181,57 @@ func TestMemorySearchTooBroadSaysWhatToDo(t *testing.T) {
 		t.Fatalf("refusal = %+v", ref)
 	}
 }
+
+func TestMemoryQueryKeepsPathsAndIdentifiersAsTyped(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]MemorySearchTerm{
+		"a/b.go":           {Words: []string{"a", "b", "go"}, Literal: "a/b.go"},
+		"/etc/hosts":       {Words: []string{"etc", "hosts"}, Prefix: true, Literal: "/etc/hosts"},
+		"2026-12-22":       {Words: []string{"2026", "12", "22"}, Literal: "2026-12-22"},
+		`"see a/b.go now"`: {Words: []string{"see", "a", "b", "go", "now"}, Literal: "see a/b.go now"},
+	} {
+		if q := mustMemoryQuery(t, MemorySearchInput{Text: text}); !reflect.DeepEqual(q.Terms, []MemorySearchTerm{want}) {
+			t.Errorf("%s: terms = %+v, want %+v", text, q.Terms, want)
+		}
+	}
+	q := mustMemoryQuery(t, MemorySearchInput{Text: "(voir ./cmd/Main.go)."})
+	want := []MemorySearchTerm{
+		{Words: []string{"voir"}, Prefix: true},
+		{Words: []string{"cmd", "main", "go"}, Literal: "./cmd/Main.go"},
+	}
+	if !reflect.DeepEqual(q.Terms, want) {
+		t.Errorf("terms = %+v, want %+v", q.Terms, want)
+	}
+}
+
+func TestMemoryQueryWithoutJoinerHasNoLiteral(t *testing.T) {
+	t.Parallel()
+	for _, text := range []string{"session_id", "bilan.", "l'API", "fin -", `"note de relève"`} {
+		for _, term := range mustMemoryQuery(t, MemorySearchInput{Text: text}).Terms {
+			if term.Literal != "" {
+				t.Errorf("%s: literal %q", text, term.Literal)
+			}
+		}
+	}
+}
+
+func TestMemoryQueryALongPathIsOneTerm(t *testing.T) {
+	t.Parallel()
+	const path = "server/internal/adapters/httpapi/memory/handlers_memory_search_routes_test.go"
+	for _, text := range []string{path, `"` + path + `"`} {
+		if q := mustMemoryQuery(t, MemorySearchInput{Text: text}); len(q.Terms) != 1 || q.Terms[0].Literal != path {
+			t.Errorf("%s: terms = %+v", text, q.Terms)
+		}
+	}
+	wantMemoryRefusal(t, MemorySearchInput{Text: strings.Repeat("a/", MemorySearchMaxLiteralWords+1)}, apiv3.CodeInvalidField)
+}
+
+func TestMemoryQueryLiteralHoldsNoControlCharacter(t *testing.T) {
+	t.Parallel()
+	q := mustMemoryQuery(t, MemorySearchInput{Text: "a/b\x00c.go \xffd/e"})
+	for _, term := range q.Terms {
+		if strings.ContainsFunc(term.Literal, unicode.IsControl) || strings.ToValidUTF8(term.Literal, "") != term.Literal {
+			t.Errorf("literal %q", term.Literal)
+		}
+	}
+}

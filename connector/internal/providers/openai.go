@@ -181,9 +181,9 @@ func (o *OpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	if o.conf != nil && !o.conf.Disabled && len(o.conf.Tools) > 0 {
 		tools = append([]string(nil), o.conf.Tools...)
 	}
-	conf := map[string]any{"cle": ident}
+	conf := contract.AccountConf{IdentityKey: ident}
 	if plan != "" {
-		conf["plan"] = plan
+		conf.Plan = plan
 	}
 	tier := ""
 	switch strings.ToLower(strings.TrimSpace(plan)) {
@@ -203,7 +203,7 @@ func (o *OpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 // Identifier returns the stable, secret-free identifier (`openai:account:…`
 // or `openai:user:<digest>`).
 func (*OpenAI) Identifier(c contract.LocalAccount) string {
-	s, _ := c.Conf["cle"].(string)
+	s := c.Conf.IdentityKey
 	return s
 }
 
@@ -248,7 +248,7 @@ func (o *OpenAI) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	}
 	out := *q
 	if out.Plan == "" {
-		out.Plan, _ = c.Conf["plan"].(string)
+		out.Plan = c.Conf.Plan
 	}
 	if out.Reliability == "" {
 		out.Reliability = contract.Observed

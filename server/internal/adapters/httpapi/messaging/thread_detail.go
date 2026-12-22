@@ -114,7 +114,7 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 	}
 	goal := h.threadGoalState(ctx, th, now)
 	mandateHolderObj := threadMandateHolder(actor.UserID, th, agentsMap, sessMap)
-	decisionsList, decisionsTotal := h.queryThreadDecisions(ctx, actor, th.ID, 50)
+	decisionsList, decisionsTotal := h.queryRecentThreadRegister(ctx, actor, th.ID)
 	goalReviewedBy := httpx.MaskFromRows(actor.UserID, agentsMap)(th.GoalReviewedBy)
 	pendingInvites := h.loadPendingInvites(ctx, actor, th.ID, agentsMap)
 
@@ -178,6 +178,7 @@ func setThreadDetailContext(d *threadDetailResponse, c httpx.ThreadContext) {
 	d.ContextProjects = httpx.NonNilStrings(c.Projects)
 	d.AwaitsMe = c.AwaitsMe
 	d.MyWakeup = c.MyWakeup
+	d.Unread = c.Unread
 }
 
 // threadCreatedByViewer tells whether the viewer created the thread: they own

@@ -119,6 +119,8 @@ func (h *Handler) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 				Announcement bool              `json:"announcement"`
 				Options      []json.RawMessage `json:"options"`
 				Recommended  *int              `json:"recommended"`
+				Confidence   *string           `json:"confidence"`
+				Stakes       *string           `json:"stakes"`
 				Replaces     []int64           `json:"replaces"`
 				Additional   bool              `json:"additional"`
 				Confirm      bool              `json:"confirm"`
@@ -142,6 +144,8 @@ func (h *Handler) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 			in.Announcement = body.Request.Announcement
 			in.Options = parseRawRequestOptions(body.Request.Options)
 			in.Recommended = body.Request.Recommended
+			in.Confidence = body.Request.Confidence
+			in.Stakes = body.Request.Stakes
 			in.Replaces = body.Request.Replaces
 			in.Additional = body.Request.Additional
 			in.Confirm = body.Request.Confirm
