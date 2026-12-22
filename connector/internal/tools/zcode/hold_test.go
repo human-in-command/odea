@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"strings"
@@ -404,7 +405,7 @@ func TestHoldRecoversOrphanMessages(t *testing.T) {
 func outsideDevMachine(t *testing.T) {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	builtin := home + "/zcode-builtin.json"
 	write(t, builtin, fakeBuiltin)
 	t.Setenv("ZCODE_BUILTIN_PROVIDER_CONFIG_FILE", builtin)

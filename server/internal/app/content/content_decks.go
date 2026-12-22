@@ -20,6 +20,7 @@ type CreateDeckInput struct {
 	Audience string
 	State    string
 	Pinned   bool
+	Question *string // what the deck asks, one line; nil or blank: none
 }
 
 // SetDeckReadyResult returns the updated deck and block/file counts after a
@@ -52,6 +53,10 @@ func (s *Service) CreateDeck(ctx context.Context, actor domain.Actor, threadID i
 	if ref != nil {
 		return domain.Deck{}, ref
 	}
+	question, ref := domain.ValidateDeckQuestion(in.Question)
+	if ref != nil {
+		return domain.Deck{}, ref
+	}
 
 	now := s.clock.Now().UTC()
 	var deck domain.Deck
@@ -63,6 +68,7 @@ func (s *Service) CreateDeck(ctx context.Context, actor domain.Actor, threadID i
 			CreatedSession: sessionID,
 			Nature:         "read",
 			Audience:       audience,
+			Question:       question,
 			State:          state,
 			Round:          1,
 		}, in.Pinned, actor.Handle(), now)
@@ -107,9 +113,11 @@ func (s *Service) ListDecks(ctx context.Context, actor domain.Actor, threadID in
 		}
 		hasGW, ok := gwCache[originID]
 		if !ok {
-			if pol, pErr := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, originID, now); pErr == nil {
-				hasGW = pol.HasActiveGateway
+			pol, pErr := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, originID, now)
+			if pErr != nil && !errors.Is(pErr, domain.ErrNotFound) {
+				return nil, domain.Unavailable(pErr)
 			}
+			hasGW = pol.HasActiveGateway
 			gwCache[originID] = hasGW
 		}
 		decks[i].OriginHasActiveGateway = hasGW
@@ -141,7 +149,11 @@ func (s *Service) GetDeckForRound(ctx context.Context, actor domain.Actor, threa
 	}
 	deck, rounds, err := s.stores.Decks.GetDeckForRound(ctx, threadID, deckID, includeArchived, round)
 	if errors.Is(err, domain.ErrNotFound) {
-		if resolved, rErr := s.stores.DeckThreadPolicies.ResolveLegacyDocumentDeckID(ctx, deckID); rErr == nil && resolved != deckID {
+		resolved, rErr := s.stores.DeckThreadPolicies.ResolveLegacyDocumentDeckID(ctx, deckID)
+		if rErr != nil && !errors.Is(rErr, domain.ErrNotFound) {
+			return domain.Deck{}, nil, domain.Unavailable(rErr)
+		}
+		if rErr == nil && resolved != deckID {
 			deck, rounds, err = s.stores.Decks.GetDeckForRound(ctx, threadID, resolved, includeArchived, round)
 		}
 	}
@@ -160,7 +172,11 @@ func (s *Service) GetDeckForRound(ctx context.Context, actor domain.Actor, threa
 func (s *Service) getDeckResolvingLegacy(ctx context.Context, threadID, deckID int64, includeArchived bool) (domain.Deck, error) {
 	deck, err := s.stores.Decks.GetDeck(ctx, threadID, deckID, includeArchived)
 	if errors.Is(err, domain.ErrNotFound) {
-		if resolved, rErr := s.stores.DeckThreadPolicies.ResolveLegacyDocumentDeckID(ctx, deckID); rErr == nil && resolved != deckID {
+		resolved, rErr := s.stores.DeckThreadPolicies.ResolveLegacyDocumentDeckID(ctx, deckID)
+		if rErr != nil && !errors.Is(rErr, domain.ErrNotFound) {
+			return domain.Deck{}, domain.Unavailable(rErr)
+		}
+		if rErr == nil && resolved != deckID {
 			deck, err = s.stores.Decks.GetDeck(ctx, threadID, resolved, includeArchived)
 		}
 	}
@@ -180,9 +196,11 @@ func (s *Service) enrichDeckForActor(ctx context.Context, actor domain.Actor, th
 	if deck.OriginThreadID <= 0 {
 		deck.OriginThreadID = deck.ThreadID
 	}
-	if pol, err := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, deck.OriginThreadID, s.clock.Now().UTC()); err == nil {
-		deck.OriginHasActiveGateway = pol.HasActiveGateway
+	pol, err := s.stores.DeckThreadPolicies.GetThreadDeckPolicy(ctx, deck.OriginThreadID, s.clock.Now().UTC())
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return domain.Unavailable(err)
 	}
+	deck.OriginHasActiveGateway = pol.HasActiveGateway
 	candidateTIDs := make([]int64, 0, len(deck.AttachedThreads)+len(deck.GlobalRemarks))
 	for _, l := range deck.AttachedThreads {
 		candidateTIDs = append(candidateTIDs, l.ThreadID)

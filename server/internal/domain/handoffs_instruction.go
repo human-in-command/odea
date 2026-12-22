@@ -53,6 +53,7 @@ func BuildSuccessorInstruction(in HandoffInstructionInput) string {
 	lines = append(lines, successorAloneLines(threads)...)
 	lines = append(lines, successorFetchLines()...)
 	lines = append(lines, successorOpenCardLines(threads)...)
+	lines = append(lines, successorCorrectedCardLines(threads)...)
 	if isEmergency {
 		lines = append(lines, successorEmergencyTail(in, cause)...)
 		return strings.Join(lines, "\n")
@@ -185,6 +186,26 @@ func successorFetchLines() []string {
 		"- Documents, pinned ones first: `odea doc <thread>`; attachments: `odea file <thread>`.",
 		"- `odea whoami`: your spawned sessions still alive.",
 		"Read what the work in front of you needs: a whole long thread fills your context.",
+	}
+}
+
+// successorCorrectedCardLines names the cards whose answer the human
+// corrected, by message number only, so that the successor follows the
+// correction.
+func successorCorrectedCardLines(threads []HandoffThreadInventory) []string {
+	var cards []string
+	for _, f := range threads {
+		for _, c := range f.CorrectedCards {
+			cards = append(cards, fmt.Sprintf("#%d (thread #%d)", c.MessageID, f.ID))
+		}
+	}
+	if len(cards) == 0 {
+		return nil
+	}
+	return []string{
+		"",
+		"Cards whose answer the human corrected, follow their latest message (`odea show-request <message>`): " +
+			strings.Join(cards, ", ") + ".",
 	}
 }
 

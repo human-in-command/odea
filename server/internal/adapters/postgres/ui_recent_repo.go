@@ -32,7 +32,8 @@ func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) 
 			        WHERE msg.thread_id = t.id
 			          AND ha.agent_type IN ('human', 'humain')
 			          AND msg.kind IN ('message', 'request')
-			          AND msg.deleted_at IS NULL) AS last_human_at,
+			          AND msg.deleted_at IS NULL
+			          AND NOT `+automaticAnswerSQL("msg.id")+`) AS last_human_at,
 			       EXISTS (
 			           SELECT 1
 			           FROM messages msg

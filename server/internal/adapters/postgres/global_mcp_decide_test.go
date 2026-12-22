@@ -76,12 +76,18 @@ func TestDecideGlobalMCP(t *testing.T) {
 	refusal := errors.New("refused")
 	if err := repo.DecideGlobalMCP(ctx, machineID, "confirmed", now, "mcpuser",
 		func(map[string]string, []string, *[]string) (string, bool, error) {
-			return "", false, refusal
+			return "gamma", false, refusal
 		}); !errors.Is(err, refusal) {
 		t.Fatalf("decider error = %v, want the refusal", err)
 	}
 	if count() != 2 {
 		t.Fatalf("count after refusal = %d, want 2", count())
+	}
+	var refused int
+	if err := pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM inventory_choices WHERE machine_id = $1 AND kind = 'global_mcp' AND key = 'gamma'
+	`, machineID).Scan(&refused); err != nil || refused != 0 {
+		t.Fatalf("refused key stored: count=%d err=%v, want 0", refused, err)
 	}
 
 	// Remove one of several rows, then the last one, then an unknown name.

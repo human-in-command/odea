@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mcpForTool, mcpOf } from '../../../web/js/machines/machines-mcp-pure.js';
+import { globalMcpConfirm, globalMcpList, mcpForTool, mcpOf } from '../../../web/js/machines/machines-mcp-pure.js';
 
 test('mcpOf: absent or unknown values show nothing', () => {
   assert.equal(mcpOf(null), null);
@@ -40,5 +40,38 @@ test('MCP labels are plain text: no backtick in any language', async () => {
       assert.ok(!label.includes('`'), key);
     }
   }
-  assert.equal(seen, 16);
+  assert.equal(seen, 56);
+});
+
+test('globalMcpList: nothing to show without rows nor audit', () => {
+  assert.equal(globalMcpList(null), null);
+  assert.equal(globalMcpList({ global_mcps: [], global_mcp_policy: {} }), null);
+  assert.equal(globalMcpList({ global_mcp_policy: { file_audit: true } }).auditKey, 'machines.mcp_list_on');
+});
+
+test('globalMcpList: actions follow the decision, the detection and the machine file', () => {
+  const list = globalMcpList({ global_mcps: [
+    { name: 'new', state: 'detected', detected: true, tools: ['gemini'] },
+    { name: 'both', state: 'excluded', detected: true, allowed_by_file: true },
+    { name: 'file', state: 'detected', detected: true, allowed_by_file: true },
+    { name: 'gone', state: 'excluded', detected: false },
+  ] });
+  assert.equal(list.auditKey, 'machines.mcp_list_off');
+  const [fresh, both, file, gone] = list.rows;
+  assert.deepEqual([fresh.statusKey, fresh.canAllow, fresh.canExclude, fresh.canRemove],
+    ['machines.mcp_state_unchecked', true, true, false]);
+  assert.deepEqual([both.canExclude, both.canRemove, both.noteKeys], [false, true, ['machines.mcp_also_file']]);
+  assert.deepEqual([file.statusKey, file.canExclude, file.excludeBlocked], ['machines.mcp_state_file', true, true]);
+  assert.deepEqual([gone.canAllow, gone.canRemove, gone.noteKeys], [false, true, ['machines.mcp_not_detected']]);
+});
+
+test('globalMcpConfirm: one question per kind of 409, with the servers named by the server', () => {
+  const body = (details) => ({ error: 'confirmation_required', details });
+  assert.equal(globalMcpConfirm({ error: 'not_found' }, 'a', 'confirmed'), null);
+  assert.equal(globalMcpConfirm(body(undefined), 'a', 'confirmed').key, 'machines.mcp_confirm_allow');
+  assert.deepEqual(globalMcpConfirm(body({ refused_global_mcps: ['b', 'c'] }), 'a', 'confirmed'),
+    { key: 'machines.mcp_confirm_first_allow', params: { name: 'a', names: 'b, c' } });
+  assert.equal(globalMcpConfirm(body({ refused_global_mcps: [] }), 'a', 'excluded').key,
+    'machines.mcp_confirm_first_exclude_none');
+  assert.equal(globalMcpConfirm(body({ allowed_global_mcps: null }), 'a', 'removed').key, 'machines.mcp_confirm_last_none');
 });

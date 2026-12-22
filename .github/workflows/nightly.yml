@@ -1,0 +1,52 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  govulncheck:
+    name: Known Vulnerabilities (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [server, connector, shared]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache: false
+
+      - name: Install govulncheck v1.11.0
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+      # The logs of a public repository are public: the report names the
+      # advisory and the path to it, so it is discarded and the job states
+      # the verdict alone.
+      - name: Run govulncheck
+        working-directory: ${{ matrix.module }}
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          code=0
+          govulncheck ./... >/dev/null || code=$?
+          case "$code" in
+            0) echo "$MODULE: no known vulnerability is reached" ;;
+            3)
+              echo "::error::$MODULE: a known vulnerability is reached;" \
+                "run govulncheck locally and report it privately"
+              exit 1
+              ;;
+            *)
+              echo "::error::$MODULE: govulncheck failed (exit $code)"
+              exit "$code"
+              ;;
+          esac

@@ -106,7 +106,7 @@ func TestBuildMachineGlobalMCPView(t *testing.T) {
 	if !policy.ServerAudit || !policy.FileAudit {
 		t.Fatalf("policy = %+v, want both true", policy)
 	}
-	wantNames := []string{"alpha", "beta", "both-excluded", "file-only", "vanished-kept"}
+	wantNames := []string{"alpha", "beta", "both-excluded", "file-only", "vanished-drop", "vanished-kept"}
 	gotNames := make([]string, len(items))
 	byName := make(map[string]apiv3.MachineGlobalMCP, len(items))
 	for i, it := range items {
@@ -124,6 +124,9 @@ func TestBuildMachineGlobalMCPView(t *testing.T) {
 	}
 	if f := byName["file-only"]; f.Detected || !f.AllowedByFile || !f.EffectiveAllowed || !f.Missing {
 		t.Fatalf("file-only = %+v", f)
+	}
+	if d := byName["vanished-drop"]; d.Detected || d.EffectiveAllowed || d.Missing || d.State != "excluded" {
+		t.Fatalf("vanished-drop = %+v", d)
 	}
 	if v := byName["vanished-kept"]; v.Detected || v.AllowedByFile || !v.EffectiveAllowed || !v.Missing {
 		t.Fatalf("vanished-kept = %+v", v)

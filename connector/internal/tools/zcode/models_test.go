@@ -7,6 +7,7 @@ package zcode
 import (
 	"encoding/json"
 	"fmt"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -191,8 +192,7 @@ func TestModelsCatalogDefaultAndConf(t *testing.T) {
 // 30) must not hide a higher revision (48).
 func TestDefaultBuiltinHighestRevision(t *testing.T) {
 	d := t.TempDir()
-	t.Setenv("HOME", d)
-	t.Setenv("USERPROFILE", d)
+	testhome.Set(t, d)
 	p314 := filepath.Join(d, ".zcode/v2/runtime/provider/linux-x86_64/3.14.4/endpoint-a/zcode-builtin.json")
 	pDev := filepath.Join(d, ".zcode/v2/runtime/provider/linux-x86_64/0.0.0-dev/endpoint-a/zcode-builtin.json")
 	write(t, p314, `{"revision": 30}`)

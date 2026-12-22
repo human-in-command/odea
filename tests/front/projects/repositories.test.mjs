@@ -415,3 +415,66 @@ test('cardShortHeading keeps the name before the tagline', () => {
   assert.equal(R.cardShortHeading({ display_name: 'perso/agora' }), 'perso/agora');
   assert.equal(R.cardShortHeading(null), '');
 });
+
+test('cardMachineChips shows nothing when the catalog shares one machine that is online', () => {
+  const on = (machine, path = '/srv/app') => ({ machine, path, archived_at: null, machine_online: true });
+  const catalog = [
+    { id: 1, presences: [on('box1', '/srv/a')] },
+    { id: 2, presences: [on('box1', '/srv/b')] },
+    { id: 3, presences: [on('box1', '/srv/c')] },
+  ];
+  const machines = [{ machine: 'box1', connector: { alive: true } }];
+  assert.deepEqual(R.cardMachineChips(catalog[0], machines, catalog), []);
+  assert.deepEqual(R.cardMachineChips(catalog[0], machines), []);
+});
+
+test('cardMachineChips shows a chip per machine when the catalog differs', () => {
+  const on = (machine) => ({ machine, path: '/srv/app', archived_at: null, machine_online: true });
+  const alpha = { id: 1, presences: [on('box1')] };
+  const beta = { id: 2, presences: [on('box1'), on('box2')] };
+  const machines = [{ machine: 'box1' }, { machine: 'box2' }];
+  assert.deepEqual(
+    R.cardMachineChips(alpha, machines, [alpha, beta]),
+    [{ kind: 'host', machine: 'box1', online: true, path: '/srv/app' }],
+  );
+  assert.deepEqual(
+    R.cardMachineChips(beta, machines, [alpha, beta]).map((c) => c.machine),
+    ['box1', 'box2'],
+  );
+});
+
+test('cardMachineChips shows every machine of a project on two machines when one is offline', () => {
+  const project = {
+    id: 1,
+    presences: [
+      { machine: 'laptop', path: '/home/u/app', archived_at: null, machine_online: false },
+      { machine: 'server1', path: '/srv/app', archived_at: null, machine_online: true },
+    ],
+  };
+  const chips = R.cardMachineChips(project, [], [project]);
+  assert.deepEqual(chips.map((c) => [c.kind, c.machine, c.online]), [
+    ['host', 'server1', true],
+    ['host', 'laptop', false],
+  ]);
+});
+
+test('cardMachineChips warns once when no machine of the project is online', () => {
+  const project = {
+    id: 1,
+    presences: [
+      { machine: 'laptop', path: '/home/u/app', archived_at: null, machine_online: false },
+      { machine: 'desk', path: '/home/u/app', archived_at: null, machine_online: false },
+    ],
+  };
+  assert.deepEqual(R.cardMachineChips(project, [], [project]), [{ kind: 'offline' }]);
+});
+
+test('cardMachineChips reports a project with no machine, and ignores archived presences', () => {
+  const none = { id: 1, presences: [] };
+  const archived = {
+    id: 2,
+    presences: [{ machine: 'oldbox', path: '/old', archived_at: '2026-11-01T00:00:00Z', machine_online: true }],
+  };
+  assert.deepEqual(R.cardMachineChips(none, [], [none, archived]), [{ kind: 'none' }]);
+  assert.deepEqual(R.cardMachineChips(archived, [], [none, archived]), [{ kind: 'none' }]);
+});

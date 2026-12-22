@@ -127,6 +127,7 @@ type StoredBackoff struct {
 	Until  string `json:"until"`
 	Reason string `json:"reason"`
 	Stated bool   `json:"stated"`
+	At     string `json:"at"`
 }
 
 // Capabilities is the stored document. Every field is optional: each column

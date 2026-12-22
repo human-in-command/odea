@@ -5,7 +5,7 @@
  * machine as a plinth; above it, the subscription as a lintel. Always the subscription,
  * never the model: a Vibe session running a GLM model draws "Mistral", the account it
  * runs on. A single-vendor tool that already says its subscription (Claude Code, Codex,
- * Gemini, ZCode, Cursor — a sheet entry without `compte`) keeps no lintel when the
+ * Gemini, ZCode, Cursor — a sheet entry without `account`) keeps no lintel when the
  * session runs on that subscription; the same model behind OpenCode keeps its band.
  *
  * The subscription color is a scene token: a repository slot (`depot-<n>`, >= 4.5:1 on
@@ -17,7 +17,7 @@
 
 // @ts-check
 
-import { OUTILS, providerName } from '../core/outils.js';
+import { TOOLS, providerName } from '../core/tools.js';
 import { canonicalAccountName } from '../plans/account-quota-pure.js';
 import { machineOf } from './network-pure.js';
 
@@ -51,15 +51,15 @@ function clean(v) { return typeof v === 'string' ? v.trim().toLowerCase() : ''; 
  * The sheet entry that speaks for a tool id, through its family when the id itself is
  * quiet (`cursor` says what `cursor-ide` says).
  * @param {string} toolKey
- * @returns {{fournisseur?: string, compte?: string}}
+ * @returns {{provider?: string, account?: string}}
  */
 function sheetOf(toolKey) {
-  const f = OUTILS[toolKey] || null;
+  const f = TOOLS[toolKey] || null;
   if (!f) return {};
-  if (f.fournisseur || f.compte !== undefined) return f;
-  const same = (o) => (f.famille && o.famille === f.famille) || (f.icone && o.icone === f.icone);
-  const sibling = Object.values(OUTILS).find((o) => same(o) && (o.fournisseur || o.compte !== undefined));
-  return sibling ? { fournisseur: sibling.fournisseur, compte: sibling.compte } : {};
+  if (f.provider || f.account !== undefined) return f;
+  const same = (o) => (f.family && o.family === f.family) || (f.icon && o.icon === f.icon);
+  const sibling = Object.values(TOOLS).find((o) => same(o) && (o.provider || o.account !== undefined));
+  return sibling ? { provider: sibling.provider, account: sibling.account } : {};
 }
 
 /**
@@ -76,14 +76,14 @@ function sheetOf(toolKey) {
 export function subscriptionOf(s, toolKey) {
   const provider = clean(s && s.provider);
   const tool = sheetOf(toolKey);
-  const own = clean(tool.fournisseur);
+  const own = clean(tool.provider);
   let key = provider === 'lm-studio' ? 'lmstudio' : provider;
   if (!key && !NEVER_GUESS.has(toolKey)) key = own;   // the tool runs on its vendor's account
   if (!key) return { text: '?', tint: NEUTRAL };     // no account known: not the machine
   const local = Object.hasOwn(LOCAL, key);
   if (!local && providerName(key) === key) return { text: '?', tint: NEUTRAL };   // unknown
   // a single-vendor tool running on its own subscription says it by its icon alone
-  if (tool.compte === undefined && key === own) return null;
+  if (tool.account === undefined && key === own) return null;
   // the ribbon's short name; the account label only names a local account
   const label = String((s && (s.account_label || s.tool_account_label)) || '').trim();
   const account = local

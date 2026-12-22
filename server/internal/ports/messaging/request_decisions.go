@@ -31,6 +31,11 @@ type RequestDetailRow struct {
 	AnsweredByRole  *string
 	AuthorID        int64
 	AnsweredByID    int64
+
+	ConfidencesRaw []byte
+	Stakes         string
+	// IsAutomaticAnswer: the card's current answer is the automatic one.
+	IsAutomaticAnswer bool
 }
 
 // RequestStatusRaw holds one recipient status row for a request message.
@@ -62,6 +67,8 @@ type ThreadDecisionRaw struct {
 	SaidByID      int64
 	SaidByName    *string
 	SaidByMachine *string
+
+	CitesAutomaticAnswer bool
 }
 
 // RequestDetailRepository loads a request message, participant read floor, and recipient statuses.
@@ -75,4 +82,7 @@ type RequestDetailRepository interface {
 type ThreadDecisionsRepository interface {
 	CountThreadDecisions(ctx context.Context, threadID int64) (int, error)
 	ListThreadDecisionRows(ctx context.Context, threadID, afterID int64, limitPlusOne int) ([]ThreadDecisionRaw, error)
+	// RecentThreadDecisionsCursor returns the id after which the recent latest
+	// register lines of threadID start, 0 when it holds no more than that.
+	RecentThreadDecisionsCursor(ctx context.Context, threadID int64, recent int) (int64, error)
 }

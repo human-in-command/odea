@@ -507,12 +507,12 @@ func TestMemorizeKeepsFingerprintOfNewAgentStart(t *testing.T) {
 	a.Convs[conv.SpineKey()] = conv
 	a.ByJob[conv.SpineJob()] = conv
 
-	turn, detached, err := turnspine.LaunchProcess(&a.Core, []string{"/bin/sh", "-c", "sleep 30"}, repo, nil, "cursor-5-1")
+	turn, scope, err := turnspine.LaunchProcess(&a.Core, []string{"/bin/sh", "-c", "sleep 30"}, repo, nil, "cursor-5-1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer turn.Stop()
-	turnspine.Memorize(&a.Core, conv, turn, detached, false, nil, "", "", time.Now())
+	turnspine.Memorize(&a.Core, conv, turn, scope, false, nil, "", "", time.Now())
 
 	ev := conv.SpinePersisted()
 	if ev == nil || ev.PID <= 0 || ev.Output == "" || ev.Errors == "" {

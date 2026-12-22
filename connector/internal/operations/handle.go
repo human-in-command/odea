@@ -430,7 +430,7 @@ func (sv *Service) handle(raw []byte, pid int, aPID bool, u *use) ([]byte, int) 
 	if !bodyOK {
 		return sv.repBytes(grammar.USAGE, fmt.Sprintf("usage: unreadable or too long a text (%d bytes at most)", g.Limits.MaxText), nil), grammar.USAGE
 	}
-	if cmd.Text == "requis" && (text == nil || local.StripPy(*text) == "") {
+	if cmd.Text == grammar.TextRequired && (text == nil || local.StripPy(*text) == "") {
 		return sv.unreadable(u, "usage: "+cmd.NameText+" expected on standard input → odea "+cmd.Name+" … <<'EOF' … EOF",
 			&grammar.UsageError{Code: apiv3.UsageTextMissing})
 	}

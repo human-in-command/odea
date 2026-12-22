@@ -432,6 +432,7 @@ type connectorToolAccountBody struct {
 		WindowName  string   `json:"window_name"`
 		Utilization *float64 `json:"utilization"`
 		ResetsAt    string   `json:"resets_at"`
+		StartsAt    string   `json:"starts_at"`
 	} `json:"quotas"`
 }
 
@@ -478,8 +479,12 @@ func decodeConnectorToolAccount(ta connectorToolAccountBody) (orchestrationapp.C
 		if err != nil {
 			return orchestrationapp.ConnectorToolAccountInput{}, err
 		}
+		startsAt, err := parseOptionalTimestamp(q.StartsAt, "starts_at")
+		if err != nil {
+			return orchestrationapp.ConnectorToolAccountInput{}, err
+		}
 		qs = append(qs, orchestrationapp.ConnectorToolAccountQuotaInput{
-			Scope: q.Scope, Window: win, Utilization: q.Utilization, ResetsAt: resetsAt,
+			Scope: q.Scope, Window: win, Utilization: q.Utilization, ResetsAt: resetsAt, StartsAt: startsAt,
 		})
 	}
 	item.Quotas = qs

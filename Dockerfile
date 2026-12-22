@@ -2,7 +2,7 @@
 # Odea — Production Go server container image (odea-server + UI assets + signed Go host binaries).
 # Supports linux/amd64 and linux/arm64.
 
-ARG GO_IMAGE=golang:1.27-bookworm
+ARG GO_IMAGE=golang:1.27.5-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-slim
 ARG ODEA_VERSION=0.0.0-dev
 ARG WITH_PREVIEWS=1
@@ -80,7 +80,6 @@ WORKDIR /app
 COPY --from=server-builder /out/odea-server /usr/local/bin/odea-server
 COPY server/db/migrations /app/migrations
 COPY web /app/static
-COPY connector/grammaire.json /app/connector/grammaire.json
 COPY tools/odea-publier /app/tools/odea-publier
 COPY deploy/docker-entrypoint-go.sh /usr/local/bin/docker-entrypoint-go.sh
 COPY --from=connector-builder /out /opt/odea/poste-dist

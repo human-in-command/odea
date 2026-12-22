@@ -1,12 +1,12 @@
-// Unit tests for catalog hydration (outils.js, catalog.js, events-shared-pure.js,
-// subscription-models-pure.js, and dynamic OUTILS consumers) without network or DOM.
+// Unit tests for catalog hydration (tools.js, catalog.js, events-shared-pure.js,
+// subscription-models-pure.js, and dynamic TOOLS consumers) without network or DOM.
 
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
 import {
-  ICONES,
-  OUTILS,
+  ICONS,
+  TOOLS,
   catalogVersion,
   connectableTools,
   hydrateCatalog,
@@ -14,7 +14,7 @@ import {
   providerName,
   resetCatalog,
   toolDisplayName,
-} from '../../../web/js/core/outils.js';
+} from '../../../web/js/core/tools.js';
 import shipped from '../../../server/models/catalog/tools.json' with { type: 'json' };
 import { loadCatalog } from '../../../web/js/core/catalog.js';
 import { createReader } from '../../../web/js/core/core-pure.js';
@@ -38,10 +38,10 @@ test('pre-load fallback preserves network-free defaults and declared connectable
   assert.equal(providerName('openai'), 'OpenAI');
   assert.equal(providerName('google'), 'Google');
   assert.equal(toolDisplayName('claude-code'), 'Claude Code');
-  assert.equal(OUTILS['cursor-ide'].connectable, false);
-  assert.equal(OUTILS['cursor-agent'].connectable, true);
-  assert.equal(OUTILS['claude-desktop'].connectable, false);
-  assert.equal(OUTILS.copilot.connectable, false);
+  assert.equal(TOOLS['cursor-ide'].connectable, false);
+  assert.equal(TOOLS['cursor-agent'].connectable, true);
+  assert.equal(TOOLS['claude-desktop'].connectable, false);
+  assert.equal(TOOLS.copilot.connectable, false);
   const connectable = connectableTools();
   assert.ok(connectable.includes('Cursor'));
   assert.ok(connectable.includes('Claude Code'));
@@ -49,7 +49,7 @@ test('pre-load fallback preserves network-free defaults and declared connectable
   assert.ok(!connectable.includes('Claude'));
 });
 
-test('hydrateCatalog updates OUTILS, PROVIDERS, ICONES, connectableTools and resetCatalog restores defaults', () => {
+test('hydrateCatalog updates TOOLS, PROVIDERS, ICONS, connectableTools and resetCatalog restores defaults', () => {
   const ok = hydrateCatalog({
     version: 'cat-v2',
     providers: {
@@ -93,14 +93,14 @@ test('hydrateCatalog updates OUTILS, PROVIDERS, ICONES, connectableTools and res
   assert.equal(providerName('acme'), 'Acme AI');
   assert.equal(toolDisplayName('grok'), 'Grok');
   assert.equal(toolDisplayName('nova'), 'Nova CLI');
-  assert.equal(OUTILS.nova.connectable, true);
-  assert.equal(OUTILS.nova.releve_auto, true);
-  assert.equal(OUTILS.nova.fournisseur, 'acme');
-  assert.deepEqual(ICONES.nova, { compte: 'acme' });
+  assert.equal(TOOLS.nova.connectable, true);
+  assert.equal(TOOLS.nova.auto_read, true);
+  assert.equal(TOOLS.nova.provider, 'acme');
+  assert.deepEqual(ICONS.nova, { account: 'acme' });
   assert.ok(connectableTools().includes('Nova CLI'));
   assert.ok(!connectableTools().includes('Cursor IDE'));
 
-  // Dynamic consumers read hydrated OUTILS without stale import-time snapshots.
+  // Dynamic consumers read hydrated TOOLS without stale import-time snapshots.
   assert.equal(shortTool('nova'), 'Nova CLI');
   const hist = {
     start: '2026-12-20T00:00:00Z',
@@ -109,7 +109,7 @@ test('hydrateCatalog updates OUTILS, PROVIDERS, ICONES, connectableTools and res
   };
   assert.deepEqual([...tokensByProvider(hist, 2).keys()], ['acme']);
 
-  // subscription-models-pure reads declared connectable from hydrated OUTILS.
+  // subscription-models-pure reads declared connectable from hydrated TOOLS.
   const opts = accountToolOptions(null).map((o) => o.value);
   assert.ok(opts.includes('nova'));
   assert.ok(!opts.includes('cursor-ide'));
@@ -119,8 +119,8 @@ test('hydrateCatalog updates OUTILS, PROVIDERS, ICONES, connectableTools and res
   assert.equal(catalogVersion(), null);
   assert.equal(providerName('zai'), 'GLM');
   assert.equal(toolDisplayName('grok'), 'Grok');
-  assert.equal(Object.hasOwn(OUTILS, 'nova'), false);
-  assert.equal(Object.hasOwn(ICONES, 'nova'), false);
+  assert.equal(Object.hasOwn(TOOLS, 'nova'), false);
+  assert.equal(Object.hasOwn(ICONS, 'nova'), false);
 });
 
 test('loadCatalog revalidates ETag via If-None-Match, handles 304, and degrades silently on error', async () => {
@@ -170,9 +170,9 @@ test('loadCatalog revalidates ETag via If-None-Match, handles 304, and degrades 
   }
   const reader = createReader({
     fetch: fakeFetch,
-    indisponible: () => false,
-    echecGeste: () => ({}),
-    attendreReprise: async () => {},
+    unavailable: () => false,
+    actionFailure: () => ({}),
+    awaitResume: async () => {},
     ApiError: TestApiError,
   });
 
@@ -208,7 +208,7 @@ test('loadCatalog revalidates ETag via If-None-Match, handles 304, and degrades 
   assert.equal(providerName('acme'), 'Acme V2', 'failed load preserves existing catalog state');
 });
 
-test('events-shared-pure unifies provider naming on providerName from outils.js', () => {
+test('events-shared-pure unifies provider naming on providerName from tools.js', () => {
   assert.equal(PROVIDER_LABEL('anthropic'), 'Claude');
   assert.equal(PROVIDER_LABEL('google'), 'Google');
   assert.equal(PROVIDER_LABEL('openai'), 'OpenAI');
@@ -231,11 +231,17 @@ test('events-shared-pure unifies provider naming on providerName from outils.js'
 });
 
 test('hydrating the shipped tools catalog leaves fallback sheets unchanged', () => {
-  const before = structuredClone(OUTILS);
+  const before = structuredClone(TOOLS);
   hydrateCatalog({ version: 'v-shipped', tools: shipped.tools });
   for (const id of Object.keys(before)) {
-    assert.equal(OUTILS[id].fournisseur, before[id].fournisseur, `${id} provider`);
-    assert.equal(OUTILS[id].connectable, before[id].connectable, `${id} connectable`);
-    assert.equal(OUTILS[id].nom, before[id].nom, `${id} name`);
+    assert.equal(TOOLS[id].provider, before[id].provider, `${id} provider`);
+    assert.equal(TOOLS[id].connectable, before[id].connectable, `${id} connectable`);
+    assert.equal(TOOLS[id].name, before[id].name, `${id} name`);
   }
+});
+
+test('hydrateCatalog keeps the declared prompt cache, and none for a tool without data', () => {
+  hydrateCatalog({ version: 'cache', providers: {}, tools: shipped.tools });
+  assert.deepEqual(TOOLS['claude-code'].promptCache, shipped.tools['claude-code'].prompt_cache);
+  assert.equal(TOOLS.opencode.promptCache, undefined);
 });

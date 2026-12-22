@@ -264,6 +264,7 @@ type DecisionSaidBy struct {
 // ThreadDecision is one decision on the wire.
 type ThreadDecision struct {
 	Author      *string         `json:"author"`
+	Automatic   *bool           `json:"automatic,omitempty"`
 	CreatedAt   string          `json:"created_at"`
 	ID          int64           `json:"id"`
 	Kind        DecisionKind    `json:"kind"`

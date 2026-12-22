@@ -44,6 +44,7 @@ type ActionParameters struct {
 	PID            json.RawMessage `json:"pid"`
 	Cwd            json.RawMessage `json:"cwd"`
 	Code           json.RawMessage `json:"code"`
+	EndReason      json.RawMessage `json:"end_reason"`
 }
 
 // reLevel: a reasoning level ("max", "high", "xhigh"…).

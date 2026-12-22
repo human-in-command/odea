@@ -287,7 +287,7 @@ func (s *Service) evaluatePostConduct(txCtx context.Context, actor domain.Actor,
 	}
 	journalRem := domain.JournalReminder(run, s.conduct.JournalThreshold)
 	burstRem := domain.BurstReminder(domain.SecondsForBurst(recent, cAuthor, now, kind, isQuestionForHuman), s.conduct.BurstWindowSec)
-	goalRem := s.postGoalStaleReminder(txCtx, th, now)
+	goalRem := s.postGoalStaleReminder(txCtx, th, cAuthor, now)
 	conductReminders := domain.SelectConductReminder(poorQ, longRem, journalRem, burstRem, goalRem)
 	winnerRule := ""
 	if len(conductReminders) > 0 {
@@ -315,19 +315,6 @@ func (s *Service) evaluatePostConduct(txCtx context.Context, actor domain.Actor,
 		BurstFollowed:       domain.CountsAsBurstFollowUp(recent, cAuthor, now, kind, isQuestionForHuman, s.conduct.BurstWindowSec),
 	}
 	return conductReminders, capture, nil
-}
-
-// postGoalStaleReminder builds the stale-goal reminder when due.
-func (s *Service) postGoalStaleReminder(txCtx context.Context, th domain.Thread, now time.Time) *domain.ConductReminder {
-	reviewedAt := domain.GoalReviewedAt(th.Goal, th.GoalReviewedAt, th.CreatedAt)
-	if reviewedAt == nil || now.Sub(*reviewedAt) < time.Duration(domain.DefaultGoalStaleDays)*24*time.Hour {
-		return nil
-	}
-	msgsSince, gErr := s.stores.Conduct.CountNonSystemMessagesSince(txCtx, th.ID, *reviewedAt)
-	if gErr != nil || !domain.GoalIsStale(th.Goal, reviewedAt, msgsSince, now) {
-		return nil
-	}
-	return domain.GoalOldReminder(th.ID, true, reviewedAt.UTC().Format("2006-01-02"))
 }
 
 // checkPostBlindWrite refuses writing while unreceived messages wait, unless

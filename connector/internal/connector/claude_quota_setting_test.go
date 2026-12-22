@@ -1,6 +1,7 @@
 package connector
 
 import (
+	"odea/connector/internal/testhome"
 	"testing"
 
 	"odea/connector/internal/config"
@@ -25,7 +26,7 @@ func TestClaudeStoredLoginQuotaSetting(t *testing.T) {
 }
 
 func TestNewWiresClaudeStoredLoginQuota(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 
 	cDefault := New(&config.MachineConfig{}, "", machine.LocalePath(), nil)

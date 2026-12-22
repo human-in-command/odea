@@ -11,6 +11,7 @@ type RefusalCode string
 const (
 	CodeInternalError          RefusalCode = "internal_error"
 	CodeHTTPError              RefusalCode = "http_error"
+	CodeServiceUnavailable     RefusalCode = "service_unavailable"
 	CodeNotFound               RefusalCode = "not_found"
 	CodeMethodNotAllowed       RefusalCode = "method_not_allowed"
 	CodeUnsupportedContentType RefusalCode = "unsupported_content_type"

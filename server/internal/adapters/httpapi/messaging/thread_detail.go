@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -113,7 +114,7 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 	}
 	goal := h.threadGoalState(ctx, th, now)
 	mandateHolderObj := threadMandateHolder(actor.UserID, th, agentsMap, sessMap)
-	decisionsList, decisionsTotal := h.queryThreadDecisions(ctx, actor.UserID, th.ID, 50)
+	decisionsList, decisionsTotal := h.queryRecentThreadRegister(ctx, actor, th.ID)
 	goalReviewedBy := httpx.MaskFromRows(actor.UserID, agentsMap)(th.GoalReviewedBy)
 	pendingInvites := h.loadPendingInvites(ctx, actor, th.ID, agentsMap)
 
@@ -137,6 +138,7 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		Goal:               httpx.NullableStrPtr(th.Goal),
 		GoalDate:           goal.date,
 		GoalMessagesSince:  goal.messagesSince,
+		GoalReminders:      goal.reminders,
 		GoalReviewedAt:     httpx.NullableTimeStr(goal.reviewedAt),
 		GoalReviewedBy:     httpx.NullableStrPtr(goalReviewedBy),
 		GoalStale:          goal.stale,
@@ -176,6 +178,7 @@ func setThreadDetailContext(d *threadDetailResponse, c httpx.ThreadContext) {
 	d.ContextProjects = httpx.NonNilStrings(c.Projects)
 	d.AwaitsMe = c.AwaitsMe
 	d.MyWakeup = c.MyWakeup
+	d.Unread = c.Unread
 }
 
 // threadCreatedByViewer tells whether the viewer created the thread: they own
@@ -222,11 +225,13 @@ type threadGoal struct {
 	reviewedAt    *time.Time
 	date          *string
 	messagesSince int
+	reminders     int
 	stale         bool
 }
 
 // threadGoalState reads whether the thread's goal is stale: when it was last
-// reviewed and how many messages came since.
+// reviewed, how many messages came since and, once stale, how often the pilot
+// was reminded.
 func (h *Handler) threadGoalState(ctx context.Context, th domain.ThreadDetail, now time.Time) threadGoal {
 	g := threadGoal{reviewedAt: domain.GoalReviewedAt(th.Goal, th.GoalReviewedAt, th.CreatedAt)}
 	if g.reviewedAt == nil {
@@ -239,6 +244,13 @@ func (h *Handler) threadGoalState(ctx context.Context, th domain.ThreadDetail, n
 		}
 	}
 	g.stale = domain.GoalIsStale(th.Goal, g.reviewedAt, g.messagesSince, now)
+	if g.stale && h.deps.Messaging != nil {
+		n, err := h.deps.Messaging.CountGoalRemindersSince(ctx, th.ID, *g.reviewedAt)
+		if err != nil && h.deps.Logger != nil {
+			h.deps.Logger.Warn("goal reminders not counted", slog.Int64("thread_id", th.ID), slog.Any("error", err))
+		}
+		g.reminders = n
+	}
 	return g
 }
 

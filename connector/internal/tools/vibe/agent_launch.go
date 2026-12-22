@@ -117,7 +117,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		env = a.confEnv()
 	}
 	startedAt := time.Now()
-	t, detached, err := a.launchProcess(argv, root, a.turnEnv(env, l.Role, sup), unit)
+	t, scope, err := a.launchProcess(argv, root, a.turnEnv(env, l.Role, sup), unit)
 	if err != nil {
 		a.mu.Lock()
 		c.Terminated, c.awaitsFirst = true, false
@@ -128,7 +128,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		}
 		return nil, contract.NewFailure("vibe failed to start: %v", err)
 	}
-	a.memorize(c, t, detached, true, nil, outputDir, startedAt)
+	a.memorize(c, t, scope, true, nil, outputDir, startedAt)
 	a.journal("spawn %s: turn started in %s (session %d, model %s)", job, root, c.SID, model)
 	a.inBackground(func() { a.followFirstTurn(c, t, outputDir, startedAt) })
 	return &contract.LaunchedSession{Job: job, Name: l.Name, Via: "vibe --prompt", SessionKey: job}, nil

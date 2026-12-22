@@ -14,7 +14,7 @@ import (
 
 // The tests in this file prove that the typed responses of the telemetry,
 // logins and reconnects routes write the exact same bytes as the maps they
-// replaced. Free JSON by nature: front_serveur.recents entries in
+// replaced. Free JSON by nature: front_server.recents entries in
 // uiTelemetryFrontServer (map[string]json.RawMessage).
 
 func telemetryWireBytes(t *testing.T, v any) string {
@@ -63,10 +63,10 @@ func TestUITelemetryNilCollectorSnapshotWireUnchanged(t *testing.T) {
 		"server_time": now.UTC().Format(time.RFC3339Nano),
 		"uptime_s":    0.0,
 		"back":        map[string]any{"routes": []any{}},
-		"front_serveur": map[string]any{
-			"total_evenements": 0,
-			"par_genre_vue":    []any{},
-			"recents":          []any{},
+		"front_server": map[string]any{
+			"total_events": 0,
+			"by_kind_view": []any{},
+			"recents":      []any{},
 		},
 	}
 	assertTelemetrySameWire(t, "nil collector snapshot", before, nilCollector.Snapshot(now))
@@ -133,8 +133,8 @@ func TestUITelemetrySnapshotAndResetWireUnchanged(t *testing.T) {
 		"server_time": now.UTC().Format(time.RFC3339Nano),
 		"uptime_s":    12.5,
 		"journal":     "",
-		"seuils":      map[string]any{},
-		"systeme":     map[string]any{},
+		"thresholds":  map[string]any{},
+		"system":      map[string]any{},
 		"back": map[string]any{
 			"total_requests": int64(3),
 			"total_errors":   int64(1),
@@ -159,9 +159,9 @@ func TestUITelemetrySnapshotAndResetWireUnchanged(t *testing.T) {
 				},
 			},
 		},
-		"front_serveur": map[string]any{
-			"total_evenements": int64(3),
-			"par_genre_vue": []map[string]any{
+		"front_server": map[string]any{
+			"total_events": int64(3),
+			"by_kind_view": []map[string]any{
 				{"kind": "appel_lent", "view": "reseau", "count": int64(1)},
 				{"kind": "js_error", "view": "for-you", "count": int64(1)},
 				{"kind": "js_error", "view": "unknown", "count": int64(1)},
@@ -176,17 +176,17 @@ func TestUITelemetrySnapshotAndResetWireUnchanged(t *testing.T) {
 		"server_time": resetAt.UTC().Format(time.RFC3339Nano),
 		"uptime_s":    0.0,
 		"journal":     "",
-		"seuils":      map[string]any{},
-		"systeme":     map[string]any{},
+		"thresholds":  map[string]any{},
+		"system":      map[string]any{},
 		"back": map[string]any{
 			"total_requests": int64(0),
 			"total_errors":   int64(0),
 			"routes":         []map[string]any{},
 		},
-		"front_serveur": map[string]any{
-			"total_evenements": int64(0),
-			"par_genre_vue":    []map[string]any{},
-			"recents":          []map[string]any{},
+		"front_server": map[string]any{
+			"total_events": int64(0),
+			"by_kind_view": []map[string]any{},
+			"recents":      []map[string]any{},
 		},
 	}
 	assertTelemetrySameWire(t, "reset snapshot", beforeReset, c.Reset(resetAt))

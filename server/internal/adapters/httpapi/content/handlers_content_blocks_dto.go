@@ -99,6 +99,7 @@ func BlockToJSON(b domain.Block) BlockResponse {
 		Choices:       deckChoicesToJSON(b.Choices),
 		HeadingOnly:   domain.HeadingOnly(b),
 		Beside:        b.Beside,
+		Recommended:   b.Recommended,
 		Panel:         b.PanelID,
 		Version:       b.Version,
 		Author:        httpx.ActorIdentityToJSON(b.Author),

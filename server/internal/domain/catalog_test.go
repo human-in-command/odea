@@ -591,3 +591,53 @@ func TestCatalogToolAgentSlugValidationAndLookup(t *testing.T) {
 		})
 	}
 }
+
+func TestCatalogPromptCacheValidation(t *testing.T) {
+	t.Parallel()
+
+	const src = `"source": "https://example.com/cache"`
+	cases := []struct {
+		name    string
+		cache   string
+		refused bool
+	}{
+		{name: "client with choices", cache: `{"set_by": "client", "choices": ["5m", "1h"], ` + src + `}`},
+		{name: "provider without figures", cache: `{"set_by": "provider"}`},
+		{name: "lifetime of unknown setter", cache: `{"lifetime_minutes": 10, ` + src + `}`},
+		{name: "provider with choices", cache: `{"set_by": "provider", "choices": ["5m"], ` + src + `}`, refused: true},
+		{name: "choices without setter", cache: `{"choices": ["5m"], ` + src + `}`, refused: true},
+		{name: "unknown setter", cache: `{"set_by": "tool"}`, refused: true},
+		{name: "choice off the list", cache: `{"set_by": "client", "choices": ["none"], ` + src + `}`, refused: true},
+		{name: "negative lifetime", cache: `{"lifetime_minutes": -1, ` + src + `}`, refused: true},
+		{name: "figure without source", cache: `{"lifetime_minutes": 10}`, refused: true},
+		{name: "source not https", cache: `{"source": "http://example.com"}`, refused: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cat, problems := LoadModelCatalogFromFS(fstest.MapFS{
+				"catalog/tools.json": &fstest.MapFile{Data: []byte(`{"schema_version": 1, "tools": {
+					"cachetool": {"display_name": "Cache Tool", "prompt_cache": ` + tc.cache + `}}}`)},
+			})
+			_, loaded := cat.Tools["cachetool"]
+			if refused := len(problems) > 0; refused != tc.refused || loaded == tc.refused {
+				t.Fatalf("refused=%v loaded=%v problems=%v", refused, loaded, problems)
+			}
+		})
+	}
+}
+
+func TestShippedPromptCacheStaysUnknownWithoutData(t *testing.T) {
+	t.Parallel()
+
+	cat := ShippedModelCatalog()
+	claude, _ := cat.Tool("claude-code")
+	if claude.PromptCache == nil || claude.PromptCache.SetBy != PromptCacheSetByClient ||
+		claude.PromptCache.LifetimeMinutes != 60 {
+		t.Fatalf("claude-code prompt_cache = %+v", claude.PromptCache)
+	}
+	other, ok := cat.Tool("opencode")
+	if !ok || other.PromptCache != nil {
+		t.Fatalf("opencode prompt_cache = %+v, want unknown", other.PromptCache)
+	}
+}

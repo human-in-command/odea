@@ -35,6 +35,7 @@ type Persisted struct {
 	StartedAt  string   `json:"started_at,omitempty"`
 	Socket     string   `json:"socket,omitempty"` // a relay's socket: the turn's input channel, plugged again after a restart
 	Detached   bool     `json:"detached,omitempty"`
+	Scope      string   `json:"scope,omitempty"` // the systemd scope of the turn ("": none, or started by an older connector)
 	First      bool     `json:"first,omitempty"`
 	Messages   []string `json:"messages,omitempty"`
 	// Steered: messages handed to the running turn (hand → Odea message ids) and not yet
@@ -292,12 +293,14 @@ func ConcludeTurn[C Conv](s Spine[C], c C) {
 		return
 	}
 	c.SetSpinePersisted(nil)
+	c.SetSpineScopes(machine.RememberScope(c.SpineScopes(), ev.Scope))
 	finished := c.SpineTerminated()
 	if c.SpineTurn() == nil {
 		c.SetSpineTurnEnd(s.SpineNowISO())
 	}
 	s.SpineUnlock()
 	s.SpinePersist()
+	pruneScopes(s, c)
 	defer DeleteOutputs(ev)
 	if !finished {
 		if k, ok := any(s).(TurnSettling[C]); ok {
@@ -344,22 +347,27 @@ func CommandOutsideGroup(offService func(cmd []string, unit string) []string, ar
 
 // LaunchProcess: starts a turn, detached in its own scope on Linux when
 // possible, with its output on files so a restarted connector reads it again.
-func LaunchProcess[C Conv](s Spine[C], argv []string, folder string, env []string, unit string) (Turn, bool, error) {
+// Returns the name of that scope ("": the turn is not detached).
+func LaunchProcess[C Conv](s Spine[C], argv []string, folder string, env []string, unit string) (Turn, string, error) {
 	argv = s.SpineWrap()(argv, &env)
 	cmd, detached := CommandOutsideGroup(s.SpineOffService(), argv, unit)
+	scope := ""
+	if detached {
+		scope = machine.UnitName(unit)
+	}
 	if s.SpineLaunchFile() == nil {
 		t, err := s.SpineStart()(cmd, folder, env)
-		return t, detached, err
+		return t, scope, err
 	}
 	so, se, err := OutputPaths(s.SpineTurnsRoot(), unit)
 	if err != nil {
-		return nil, false, err
+		return nil, "", err
 	}
 	t, err := s.SpineLaunchFile()(cmd, folder, env, so, se)
 	if err != nil {
-		return nil, false, err
+		return nil, "", err
 	}
-	return t, detached, nil
+	return t, scope, nil
 }
 
 // DefaultTurnsRoot: <state>/<tool>-tours when the adapter sets none.
@@ -376,10 +384,12 @@ func OutputPaths(turnsRoot, unit string) (string, string, error) {
 	return base + ".out", base + ".err", nil
 }
 
-// Memorize: persist a started turn on the conversation.
-func Memorize[C Conv](s Spine[C], c C, t Turn, detached, first bool, messages []string, outputDir, promptFile string, startedAt time.Time) {
+// Memorize: persist a started turn on the conversation. `scope`: the one
+// LaunchProcess returned.
+func Memorize[C Conv](s Spine[C], c C, t Turn, scope string, first bool, messages []string, outputDir, promptFile string, startedAt time.Time) {
 	ev := &Persisted{
-		Detached:   detached,
+		Detached:   scope != "",
+		Scope:      scope,
 		First:      first,
 		Messages:   append([]string(nil), messages...),
 		OutputDir:  outputDir,
@@ -410,6 +420,7 @@ func EraseTurn[C Conv](s Spine[C], c C, t Turn) {
 	}
 	if ev != nil && SameTurn(t, ev) {
 		c.SetSpinePersisted(nil)
+		c.SetSpineScopes(machine.RememberScope(c.SpineScopes(), ev.Scope))
 	} else {
 		ev = nil
 	}
@@ -418,6 +429,7 @@ func EraseTurn[C Conv](s Spine[C], c C, t Turn) {
 	}
 	s.SpineUnlock()
 	s.SpinePersist()
+	pruneScopes(s, c)
 	DeleteOutputs(ev)
 }
 

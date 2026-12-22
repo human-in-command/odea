@@ -33,9 +33,14 @@ import { TEXTS as WAKEUPS_TEXTS } from './i18n-wakeups-pure.js';
 
 export const KEY = 'odea.lang';
 export const LANGUAGES = ['en', 'fr'];
+/** @type {Record<string, string>} */
 export const LABELS = { en: 'EN', fr: 'FR' };
 
-/** Normalizes a language value (`fr`, `fr-FR`, `en-US`…) to `'fr'` | `'en'` | `null`. */
+/**
+ * Normalizes a language value (`fr`, `fr-FR`, `en-US`…) to `'fr'` | `'en'` | `null`.
+ * @param {unknown} v
+ * @returns {'fr' | 'en' | null}
+ */
 export function normalizeLanguage(v) {
   if (!v || typeof v !== 'string') return null;
   const s = v.trim().toLowerCase();
@@ -51,6 +56,10 @@ export function normalizeLanguage(v) {
  *     default;
  *  3. Else browser detection (`fr*` → `'fr'`);
  *  4. Else the normalized server language, or `'en'` by default.
+ * @param {unknown} storedChoice
+ * @param {unknown} navLang
+ * @param {unknown} serverLang
+ * @returns {'fr' | 'en'}
  */
 export function effectiveLanguage(storedChoice, navLang, serverLang) {
   const c = normalizeLanguage(storedChoice);
@@ -62,13 +71,23 @@ export function effectiveLanguage(storedChoice, navLang, serverLang) {
   return srv || 'en';
 }
 
-/** Reads the stored explicit choice (`'en'` | `'fr'` | `null`). Never throws. */
+/**
+ * Reads the stored explicit choice (`'en'` | `'fr'` | `null`). Never throws.
+ * @param {{getItem(key: string): string | null} | null | undefined} storage
+ * @returns {'fr' | 'en' | null}
+ */
 export function readLanguage(storage) {
   try { return normalizeLanguage(storage ? storage.getItem(KEY) : null); } catch (e) { return null; }
 }
 
-/** Stores the choice (`null` erases the key). */
+/**
+ * Stores the choice (`null` erases the key).
+ * @param {{setItem(key: string, value: string): void, removeItem(key: string): void} | null} storage
+ * @param {unknown} languageCode
+ * @returns {boolean}
+ */
 export function writeLanguage(storage, languageCode) {
+  if (!storage) return false;
   try {
     const c = normalizeLanguage(languageCode);
     if (!c) storage.removeItem(KEY); else storage.setItem(KEY, c);
@@ -76,6 +95,7 @@ export function writeLanguage(storage, languageCode) {
   } catch (e) { return false; }
 }
 
+/** @type {Record<string, Record<string, string>>} */
 export const DICT = {
   fr: {
     ...ADMIN_TEXTS.fr,
@@ -158,22 +178,38 @@ export function noticeText(code, fallback) {
 // The language applied to the interface, set by `i18n.js` (or the guest page); `fr`
 // otherwise, including in the tests of pure modules.
 let appLanguage = 'fr';
+/** @param {unknown} languageCode */
 export function setAppLanguage(languageCode) { appLanguage = normalizeLanguage(languageCode) || 'fr'; }
 export function currentAppLanguage() { return appLanguage; }
 
-/** Translates `cle` into the applied language. */
+/**
+ * Translates `key` into the applied language.
+ * @param {string} key
+ * @param {object} [vars]
+ * @returns {string}
+ */
 export function tp(key, vars) { return translate(appLanguage, key, vars); }
 
 /**
  * The agreeing count: keys `base_one` / `base_many`, variable `{n}`. Zero is singular in
  * French, plural in English.
+ * @param {string} base
+ * @param {number} n
+ * @param {object} [vars]
+ * @returns {string}
  */
 export function tn(base, n, vars) {
   const one = appLanguage === 'en' ? n === 1 : n <= 1;
   return tp(`${base}_${one ? 'one' : 'many'}`, { n, ...vars });
 }
 
-/** Translates `cle` into `lang` (`'fr'` | `'en'`), with `{var}` interpolation. */
+/**
+ * Translates `key` into `lang` (`'fr'` | `'en'`), with `{var}` interpolation.
+ * @param {unknown} languageCode
+ * @param {string} key
+ * @param {object} [vars]
+ * @returns {string}
+ */
 export function translate(languageCode, key, vars) {
   const l = normalizeLanguage(languageCode) || 'en';
   let txt = (DICT[l] && DICT[l][key]) ?? (DICT.fr && DICT.fr[key]) ?? key;

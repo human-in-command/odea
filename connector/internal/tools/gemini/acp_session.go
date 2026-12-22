@@ -100,6 +100,7 @@ func (a *Agent) ensureACPEngine(c *conversation, bin, folder, role string, args 
 	if err != nil {
 		return nil, "", err
 	}
+	a.noteRelayScope(c, newRel)
 
 	sessionID, err := a.openACPSession(c, m, conv, folder, mcpServers, model)
 	if err != nil {

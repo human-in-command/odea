@@ -94,7 +94,7 @@ addEventListener('odea:context-filter', async () => {
 /**
  * Loads and renders the screen. `full`: navigation (rereads everything); otherwise the 20 s
  * heartbeat, which does not redraw under an open menu.
- * `opts`: the options of `api` (`{delaiMs}`, the timeout of a poll), carried by the 20 s
+ * `opts`: the options of `api` (`{delayMs}`, the timeout of a poll), carried by the 20 s
  * tick only.
  */
 export async function loadSessions(full, opts) {

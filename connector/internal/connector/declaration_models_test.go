@@ -8,6 +8,7 @@ package connector
 import (
 	"encoding/json"
 	"flag"
+	"odea/connector/internal/testhome"
 	"odea/connector/internal/v3fake"
 	"os"
 	"path/filepath"
@@ -35,7 +36,7 @@ var updateGolden = flag.Bool("maj-golden", false, "réécrire testdata/installat
 func modelsBench(t *testing.T) *Connector {
 	t.Helper()
 	d := t.TempDir()
-	t.Setenv("HOME", d)
+	testhome.Set(t, d)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	builtin := filepath.Join(d, "zcode-builtin.json")
 	writeBuiltin(t, builtin, `{"revision": 30, "config": {"providerConfigRules": {"providerRules": [
