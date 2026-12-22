@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+	"unicode/utf8"
 
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/app/shared"
@@ -111,7 +112,7 @@ func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerport
 		return "Successor session declaration deadline expired.", false, false, false
 	}
 	if h.State == domain.HandoffStateLaunch && (h.ActionState == domain.ActionStateFailed || h.ActionState == domain.ActionStateRejected || h.ActionState == domain.ActionStateCancelled) {
-		return fmt.Sprintf("Successor launch action ended in state %s.", h.ActionState), false, false, false
+		return launchActionAbandonReason(h), false, false, false
 	}
 	if domain.LaunchCompletedWithoutSession(h.ActionState, h.ActionResult) {
 		// A finished launch that declared no successor session left the
@@ -119,6 +120,56 @@ func (s *Service) activeHandoffAbandonDecision(ctx context.Context, h workerport
 		return "Successor launch action completed without declaring a session.", false, false, false
 	}
 	return "", false, false, false
+}
+
+// launchDetailMaxBytes bounds the connector detail carried into a thread
+// message so a long error trace cannot flood the thread.
+const launchDetailMaxBytes = 300
+
+// launchActionAbandonReason returns a detailed reason for abandoning an active
+// handoff whose launch action ended in a failed/ rejected/ cancelled state. It
+// extracts the connector's rejection detail from the stored action result and
+// includes the action number in the returned message, with or without one.
+func launchActionAbandonReason(h workerports.ActiveHandoff) string {
+	id := ""
+	if h.ActionID != nil {
+		id = fmt.Sprintf(" %d", *h.ActionID)
+	}
+	detail := boundLaunchDetail(launchActionDetail(h.ActionResult))
+	if detail == "" {
+		return fmt.Sprintf("Successor launch action%s ended in state %s, no detail was given.", id, h.ActionState)
+	}
+	return fmt.Sprintf("Successor launch action%s ended in state %s: %s", id, h.ActionState, detail)
+}
+
+// launchActionDetail extracts the connector's "detail" or "error" text from a
+// stored action result. Empty on a missing, null or invalid payload.
+func launchActionDetail(result []byte) string {
+	var ar map[string]any
+	if err := json.Unmarshal(result, &ar); err != nil {
+		return ""
+	}
+	if d, ok := ar["detail"].(string); ok && d != "" {
+		return d
+	}
+	if e, ok := ar["error"].(string); ok && e != "" {
+		return e
+	}
+	return ""
+}
+
+// boundLaunchDetail shortens a detail over launchDetailMaxBytes, cutting on a
+// rune boundary and marking the cut so the reader knows text was dropped.
+func boundLaunchDetail(s string) string {
+	const mark = "…"
+	if len(s) <= launchDetailMaxBytes {
+		return s
+	}
+	cut := launchDetailMaxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + mark
 }
 
 // abandonActiveHandoff abandons one active handoff in a transaction.
