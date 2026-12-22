@@ -79,18 +79,13 @@ var FormerNames = map[string]string{
 	"zcode invite":   "zcode prompt",
 }
 
-// FormerHookCount: contract.FormerHooks.
-func (z *ZCode) FormerHookCount() (int, error) {
-	return ZCodeFile(configFolder()).FormerCount(FormerNames, isZCodeHook)
-}
-
 // RenameFormerHooks: contract.FormerHooks — ZCode's own entries only.
 func (z *ZCode) RenameFormerHooks() (int, error) {
 	ch, err := state.Here()
 	if err != nil {
 		return 0, err
 	}
-	return ZCodeFile(configFolder()).RenameFormer(FormerNames, isZCodeHook, ch.Backups)
+	return ZCodeFile(configFolder()).RenameFormer(FormerNames, ch.Backups)
 }
 
 // Install: contrat.Hooks.

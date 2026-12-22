@@ -32,9 +32,7 @@ type Hooks interface {
 // connector wrote with former event names (`shim zcode demarrer`). The
 // connector rewrites them at its start (RenameFormerHooks), in the hooks the
 // tool owns and nothing else: no hook is added, no foreign entry touched.
-// FormerHookCount reads how many still carry a former name.
 type FormerHooks interface {
-	FormerHookCount() (int, error)
 	RenameFormerHooks() (int, error)
 }
 

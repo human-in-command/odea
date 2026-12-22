@@ -170,8 +170,6 @@ type Connector struct {
 	// keeps two repairs from writing the same settings file at once.
 	hooksMu     sync.Mutex
 	hookedTools map[string]bool
-	// hookNames: "current" or "former" (HookNames), set by RepairHooks.
-	hookNames string
 
 	mu             sync.Mutex
 	choices        Choices

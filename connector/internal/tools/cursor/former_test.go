@@ -36,10 +36,7 @@ func TestCursorFileFormerRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := CursorFile(dir)
-	if n, err := f.FormerCount(FormerNames, isIDEHook); err != nil || n != 3 {
-		t.Fatalf("FormerCount = %d, %v; want 3", n, err)
-	}
-	if n, err := f.RenameFormer(FormerNames, isIDEHook, filepath.Join(dir, "backups")); err != nil || n != 3 {
+	if n, err := f.RenameFormer(FormerNames, filepath.Join(dir, "backups")); err != nil || n != 3 {
 		t.Fatalf("RenameFormer = %d, %v; want 3", n, err)
 	}
 	b, _ := os.ReadFile(path)
@@ -51,7 +48,7 @@ func TestCursorFileFormerRoundTrip(t *testing.T) {
 	if !strings.Contains(string(b), `"/usr/local/bin/mine"`) {
 		t.Fatalf("user hook lost: %s", b)
 	}
-	if n, _ := f.FormerCount(FormerNames, isIDEHook); n != 0 {
-		t.Fatalf("FormerCount after = %d, want 0", n)
+	if n, err := f.RenameFormer(FormerNames, filepath.Join(dir, "backups")); err != nil || n != 0 {
+		t.Fatalf("second RenameFormer = %d, %v; want 0", n, err)
 	}
 }

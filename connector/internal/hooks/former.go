@@ -1,41 +1,46 @@
 package hooks
 
 // Former event names: an earlier connector wrote its hooks with French event
-// names (`odea shim zcode demarrer`, `… cursor-ide apres-outil`). The shims
-// still accept them, but nothing says whether an old hook is still installed,
-// so the connector rewrites them at its start. Only the event word of a command
-// of ours changes: no entry is added, no foreign entry or setting is touched.
+// names (`odea cale zcode demarrer`, `shim cursor-ide apres-outil`). Odea-era
+// binaries (since the rename to Odea) accept both names, so a hook that calls
+// the current binary can be rewritten safely. A hook that calls the old agora
+// binary is left alone: that binary only knows the French names, and rewriting
+// it would break a hook that works. Only the event word changes: no entry is
+// added, no foreign entry or setting is touched.
 
 import (
 	"fmt"
 	"os"
-	"strings"
+	"regexp"
 
 	"odea/connector/internal/machine"
 )
 
-// shimSep: what precedes the tool and the event in a hook command of the shim.
-const shimSep = " shim "
+// reFormer: a hook command of the current binary (`~/.odea/bin/odea`, its
+// `.exe` and the quoted forms of Windows too), its shim verb (`shim`, or the
+// older alias `cale`), and the tool and event at the end: `zcode demarrer`.
+var reFormer = regexp.MustCompile(`\.odea[/\\]bin[/\\]odea(?:\.exe)?['"]? (?:shim|cale) ([a-z-]+ [a-z-]+)$`)
 
 // renamedCommand: the command with its former event name replaced by the
-// current one. `renames` is keyed by what follows " shim " (`zcode demarrer`).
-func renamedCommand(cmd string, renames map[string]string, ours func(string) bool) (string, bool) {
-	i := strings.LastIndex(cmd, shimSep)
-	if i < 0 || !ours(cmd) {
+// current one. `renames` is keyed by the tool and the former event (`zcode
+// demarrer`), and maps to the tool and the current event (`zcode start`).
+func renamedCommand(cmd string, renames map[string]string) (string, bool) {
+	loc := reFormer.FindStringSubmatchIndex(cmd)
+	if loc == nil {
 		return cmd, false
 	}
-	cur, ok := renames[cmd[i+len(shimSep):]]
+	cur, ok := renames[cmd[loc[2]:loc[3]]]
 	if !ok {
 		return cmd, false
 	}
-	return cmd[:i+len(shimSep)] + cur, true
+	return cmd[:loc[2]] + cur + cmd[loc[3]:], true
 }
 
-// renameNode walks a settings node and renames the commands of ours it finds
-// (write: sets them; otherwise only counts). Returns how many it found.
-func renameNode(n *Node, renames map[string]string, ours func(string) bool, write bool) int {
+// renameNode walks a settings node and renames the commands it finds; it
+// returns how many it renamed.
+func renameNode(n *Node, renames map[string]string) int {
 	if o := n.AsObject(); o != nil {
-		return renameObject(o, renames, ours, write)
+		return renameObject(o, renames)
 	}
 	arr, ok := n.AsArray()
 	if !ok {
@@ -43,12 +48,12 @@ func renameNode(n *Node, renames map[string]string, ours func(string) bool, writ
 	}
 	count := 0
 	for _, x := range arr {
-		count += renameNode(x, renames, ours, write)
+		count += renameNode(x, renames)
 	}
 	return count
 }
 
-func renameObject(o *Object, renames map[string]string, ours func(string) bool, write bool) int {
+func renameObject(o *Object, renames map[string]string) int {
 	count := 0
 	for _, k := range o.Keys() {
 		v, ok := o.Get(k)
@@ -56,39 +61,27 @@ func renameObject(o *Object, renames map[string]string, ours func(string) bool, 
 			continue
 		}
 		if s, isStr := v.AsString(); isStr && k == "command" {
-			if cur, hit := renamedCommand(s, renames, ours); hit {
+			if cur, hit := renamedCommand(s, renames); hit {
 				count++
-				if write {
-					o.Set(k, StringNode(cur))
-				}
+				o.Set(k, StringNode(cur))
 			}
 			continue
 		}
-		count += renameNode(v, renames, ours, write)
+		count += renameNode(v, renames)
 	}
 	return count
 }
 
-// FormerCount: how many commands of ours in the file still carry a former event
-// name. Read only; a missing file has none.
-func (f ToolFile) FormerCount(renames map[string]string, ours func(string) bool) (int, error) {
+// RenameFormer: rewrites the former event names of the commands of the current
+// binary, a backup before writing (file mode kept). Nothing is written when
+// nothing needs renaming. Returns how many commands were renamed; an error (a
+// file that cannot be backed up or written) leaves the file as it was.
+func (f ToolFile) RenameFormer(renames map[string]string, backups string) (int, error) {
 	r, exists, err := readSettings(f.Path)
 	if err != nil || !exists {
 		return 0, err
 	}
-	return renameObject(r, renames, ours, false), nil
-}
-
-// RenameFormer: rewrites the former event names of the commands of ours, a
-// backup before writing (file mode kept). Nothing is written when there is
-// nothing to rename. Returns how many commands were renamed; an error (a file
-// that cannot be written) leaves the file as it was.
-func (f ToolFile) RenameFormer(renames map[string]string, ours func(string) bool, backups string) (int, error) {
-	r, exists, err := readSettings(f.Path)
-	if err != nil || !exists {
-		return 0, err
-	}
-	n := renameObject(r, renames, ours, true)
+	n := renameObject(r, renames) // on the copy that was read: written below only if it changed
 	if n == 0 {
 		return 0, nil
 	}

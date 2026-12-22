@@ -98,18 +98,13 @@ var FormerNames = map[string]string{
 	IDETool + " apres-outil": IDETool + " after-tool",
 }
 
-// FormerHookCount: contract.FormerHooks.
-func (i *IDE) FormerHookCount() (int, error) {
-	return CursorFile(i.cursorFolder).FormerCount(FormerNames, isIDEHook)
-}
-
 // RenameFormerHooks: contract.FormerHooks — the IDE's entries only.
 func (i *IDE) RenameFormerHooks() (int, error) {
 	ch, err := state.Here()
 	if err != nil {
 		return 0, err
 	}
-	return CursorFile(i.cursorFolder).RenameFormer(FormerNames, isIDEHook, ch.Backups)
+	return CursorFile(i.cursorFolder).RenameFormer(FormerNames, ch.Backups)
 }
 
 // Install: contrat.Hooks.

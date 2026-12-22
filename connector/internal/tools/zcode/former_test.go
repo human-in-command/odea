@@ -32,7 +32,7 @@ func TestZCodeFileFormerRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := ZCodeFile(dir)
-	if n, err := f.RenameFormer(FormerNames, isZCodeHook, filepath.Join(dir, "backups")); err != nil || n != 1 {
+	if n, err := f.RenameFormer(FormerNames, filepath.Join(dir, "backups")); err != nil || n != 1 {
 		t.Fatalf("RenameFormer = %d, %v; want 1", n, err)
 	}
 	b, _ := os.ReadFile(path)
