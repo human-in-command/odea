@@ -156,6 +156,7 @@ type repositories struct {
 	worker        *postgres.WorkerRepo
 	incident      *postgres.IncidentRepo
 	conduct       *postgres.ConductRepo
+	decisions     *postgres.MemoryDecisionsRepo
 }
 
 func newRepositories(pool *pgxpool.Pool) repositories {
@@ -173,6 +174,7 @@ func newRepositories(pool *pgxpool.Pool) repositories {
 		worker:        postgres.NewWorkerRepo(pool),
 		incident:      postgres.NewIncidentRepo(pool),
 		conduct:       postgres.NewConductRepo(pool),
+		decisions:     postgres.NewMemoryDecisionsRepo(pool),
 	}
 }
 
@@ -383,7 +385,7 @@ func newHTTPDependencies(
 		Projects:         svcs.projects,
 		UI:               svcs.ui,
 		Incidents:        worker.incidents,
-		Memory:           memoryapp.NewService(svcs.messaging),
+		Memory:           memoryapp.NewService(svcs.messaging, memoryapp.NewDecisions(svcs.messaging, repos.decisions)),
 		Conduct:          repos.conduct,
 		CommandUsage:     cmdUsage,
 		PublicAgentNames: repos.messaging,
