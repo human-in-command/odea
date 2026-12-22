@@ -127,6 +127,7 @@ func TestNormalizeLaunchReasonCodeTranslatedCodes(t *testing.T) {
 	translated := map[string]RefusalCode{
 		"tool_to_confirm":             CodeToolToConfirm,
 		"tool_excluded":               CodeToolExcluded,
+		"tool_consent_required":       CodeToolConsentRequired,
 		"no_usable_model":             CodeNoUsableModel,
 		"starter_unavailable":         CodeStarterUnavailable,
 		"repository_needs_approval":   CodeRepositoryNeedsApproval,

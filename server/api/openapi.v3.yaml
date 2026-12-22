@@ -21266,6 +21266,25 @@ components:
           type: array
           maxItems: 10
           title: Gaps
+        launch_consent:
+          anyOf:
+            - type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - unprompted_actions
+                state:
+                  type: string
+                  enum:
+                    - required
+                    - given
+              required:
+                - kind
+                - state
+              additionalProperties: false
+            - type: 'null'
+          title: Launch Consent
       additionalProperties: false
       type: object
       required:

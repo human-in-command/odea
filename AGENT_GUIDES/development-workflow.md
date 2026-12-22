@@ -50,7 +50,7 @@ Fix the cause. The maintainer alone accepts a ceiling, a migration or a change t
 
 Anything that leaves the machine — a push, a pull request, an issue, a comment, a release — is public and may be indexed for good.
 
-- Enable the tracked hooks once per clone: `tools/install-git-hooks` (the pre-push hook runs the leak gate).
+- Enable the tracked hooks once per clone: `tools/install-git-hooks` (the pre-push hook runs the leak gate, then the shape checks of the files changed against `main`: `python3 tools/prepush_checks.py`, also by hand). The shape checks read the pushed commit only when it is the clean `HEAD` of the folder, and skip a tool the machine does not have; CI keeps every check.
 - `python3 tools/leak_gate.py check` must pass before every push. Fix findings at the root; extend `tools/leak-gate-allow.txt` only for a reviewed false positive.
 - Before posting issue or PR text, reread it for personal names, hosts, IPs, paths and private IDs.
 - **Describe the code, never the instance.** Issue, PR and commit text says what the code does wrong and what it should do. It carries no measurement of a real deployment: no counts of users, sessions, rows or documents; no call rates, usage patterns, load or observed latencies; no EXPLAIN output or figures from a real database; no mention of production data. Use generic terms ("under load", "one query per item", "dominated by JIT compilation") or numbers from a synthetic benchmark or a test fixture. Code constants (thresholds, timeouts, limits) are fine. Real figures stay on the operator's side.

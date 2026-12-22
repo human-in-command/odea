@@ -255,6 +255,11 @@ func (c *Connector) runDecodedAction(d decodedAction) (*ActionResult, error) {
 	if typ == CapBrowse {
 		return c.runBrowseAction(o, name, p)
 	}
+	// Not a capability: the owner's answer to what the installation declares,
+	// taken whether or not the tool is confirmed for launches yet.
+	if typ == apiv3.ActionLaunchConsentGive {
+		return c.runConsentAction(idStr, name, o)
+	}
 	e, known := c.InstallationCapabilities(name)[typ]
 	if !known {
 		return result("unsupported", "unknown action "+typ+" for this connector"), nil
@@ -392,6 +397,9 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 	// the action number, which the session carries at its declaration.
 	if hasID && idNum > 0 {
 		requested.Action = idNum
+	}
+	if refusal := c.consentRefusal(name, path); refusal != nil {
+		return refusal, nil
 	}
 	if requested.Isolation == "worktree" {
 		if pr, perr := machine.ResolveProject(path, c.ProjectRules()); perr == nil && pr.Kind == machine.ProjectFolder {
