@@ -36,70 +36,72 @@ var modelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+\[\]-]{0,99}$`)
 // (U+200B measured), and their neighbors.
 var invisibles = strings.NewReplacer("\u200b", "", "\u200c", "", "\u200d", "", "\u2060", "", "\ufeff", "")
 
-// modelWindows: the context window (in tokens) per base model (lowercase
-// identifier, without the effort suffix `reEffort`), measured on a Linux server
-// with `agy acp` 1.5.14 (`session/update` → `usage_update.size`, Google AI Ultra
-// subscription) and cross-checked with the official documentation:
-//   - 1,048,576 (2^20, unified window input + thinking + output) for the Gemini 4
-//     models (Neon, Carbon, Argon, Hydrogen), their Orchestrators and Gemini 3.x
-//     Flash / 3.1 Pro (ai.google.dev, cloud.google.com and
-//     antigravity.google/docs/cli/statusline; antigravity.google/docs/models writes
-//     "Up to 512K tokens" under Neon, but agy's server announces 1,048,576 like the
-//     Gemini API);
-//   - 1,000,000 for Claude Opus / Sonnet 5.5 and 4.6 (agy acp and the Anthropic
-//     API);
-//   - 131,072 (2^17) for GPT-OSS 120B (agy acp).
-//
-// Any absent model stays at 0 (unknown window: the `fenetre` field is not sent).
-var modelWindows = map[string]int{
-	"gemini-4-neon":                 1_048_576,
-	"gemini-4-carbon":               1_048_576,
-	"gemini-4-argon":                1_048_576,
-	"gemini-4-hydrogen":             1_048_576,
-	"gemini-pro-orchestrator":       1_048_576,
-	"gemini-pro-orchestrator-neon":  1_048_576,
-	"gemini-pro-orchestrator-argon": 1_048_576,
-	"gemini-3.8-flash":              1_048_576,
-	"gemini-3.7-flash":              1_048_576,
-	"gemini-3.6-flash":              1_048_576,
-	"gemini-3.1-pro":                1_048_576,
-	"claude-opus-5-5":               1_000_000,
-	"claude-sonnet-5-5":             1_000_000,
-	"claude-opus-4-6":               1_000_000,
-	"claude-sonnet-4-6":             1_000_000,
-	"gpt-oss-120b":                  131_072,
+const defaultModelWindow = 1_048_576
+
+var _ contract.CatalogConsumer = (*Agent)(nil)
+
+// WireCatalog implements contract.CatalogConsumer.
+func (a *Agent) WireCatalog(r contract.CatalogReader) {
+	a.mmu.Lock()
+	a.catalog = r
+	a.mmu.Unlock()
 }
 
-// ModelWindow (pure): the known window of an agy identifier, 0 otherwise.
+// ModelWindow (pure): minimal pre-fetch fallback window for DefaultModel, 0 otherwise.
 func ModelWindow(id string) int {
-	base := reEffort.ReplaceAllString(strings.ToLower(strings.TrimSpace(id)), "")
-	return modelWindows[base]
+	if strings.EqualFold(strings.TrimSpace(id), DefaultModel) {
+		return defaultModelWindow
+	}
+	return 0
 }
 
-// isModelRetired: Argon (an outdated first version, overtaken by Neon and Carbon)
-// is removed from the offered catalog.
-func isModelRetired(id string) bool {
-	base := reEffort.ReplaceAllString(strings.ToLower(strings.TrimSpace(id)), "")
-	return base == "gemini-4-argon" || base == "gemini-pro-orchestrator-argon"
+func resolveModelWindow(id string, cat contract.CatalogReader) int {
+	if cat != nil {
+		if w := cat.ContextWindow(id); w > 0 {
+			return w
+		}
+	}
+	return ModelWindow(id)
 }
 
-// fallbackModels: the catalog when the CLI has never answered.
+func isRetiredInCatalog(id string, cat contract.CatalogReader) bool {
+	if cat == nil {
+		return false
+	}
+	return cat.IsRetired(Tool, id)
+}
+
+// fallbackModels: minimal safe fallback when the CLI and catalog have never answered.
 func fallbackModels() []contract.CatalogModel {
 	return []contract.CatalogModel{{ID: DefaultModel, Label: "Gemini 4 Neon (Medium)", Default: true,
-		Window: ModelWindow(DefaultModel)}}
+		Window: defaultModelWindow}}
 }
 
-// outputModels: the catalog read from `agy models` — the readable
-// `id<TAB>label` lines, in the CLI's order, without duplicates or removed models,
+func fallbackModelsWithCatalog(cat contract.CatalogReader) []contract.CatalogModel {
+	if cat != nil {
+		if l := cat.FallbackModels(Tool); len(l) > 0 {
+			return l
+		}
+	}
+	return fallbackModels()
+}
+
+// outputModels: the catalog read from `agy models` without a server catalog.
+func outputModels(output string) []contract.CatalogModel {
+	return outputModelsWithCatalog(output, nil)
+}
+
+// outputModelsWithCatalog: the catalog read from `agy models` — the readable
+// `id<TAB>label` lines, in the CLI's order, without duplicates or retired models,
 // contract.MaxModels at most; the default is DefaultModel if it is there, otherwise
 // the first one. Each entry carries its window when known.
-func outputModels(output string) []contract.CatalogModel {
+func outputModelsWithCatalog(output string, cat contract.CatalogReader) []contract.CatalogModel {
 	var out []contract.CatalogModel
 	seenSet := map[string]bool{}
 	for _, l := range strings.Split(reAnsi.ReplaceAllString(output, ""), "\n") {
 		id, label, ok := strings.Cut(strings.TrimSpace(invisibles.Replace(l)), "\t")
 		id = strings.TrimSpace(id)
-		if !ok || !modelRe.MatchString(id) || seenSet[id] || isModelRetired(id) {
+		if !ok || !modelRe.MatchString(id) || seenSet[id] || isRetiredInCatalog(id, cat) {
 			continue
 		}
 		if len(out) >= contract.MaxModels {
@@ -109,7 +111,7 @@ func outputModels(output string) []contract.CatalogModel {
 		seenSet[id] = true
 		out = append(out, contract.CatalogModel{ID: id,
 			Label:  strings.TrimSpace(contract.Truncate(label, contract.MaxModelLabel)),
-			Window: ModelWindow(id)})
+			Window: resolveModelWindow(id, cat)})
 	}
 	fallback := -1
 	for i := range out {
@@ -137,7 +139,7 @@ func readCLIModels(bin string) (string, error) {
 }
 
 // CatalogModels: contract.ModelCatalog. The machine configuration first,
-// then the CLI (cached), the fallback last.
+// then the CLI (cached with catalog windows/retired filtering), the fallback last.
 func (a *Agent) CatalogModels() []contract.CatalogModel {
 	if l := contract.ConfModels(a.conf); l != nil {
 		return l
@@ -149,11 +151,12 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	}
 	a.mmu.Lock()
 	defer a.mmu.Unlock()
+	cat := a.catalog
 	changed := bin != a.binaryModels || !modTime.Equal(a.modelsModTime)
 	freshEnough := len(a.modelsRead) > 0 && !changed && time.Since(a.modelsTriedAt) < modelsFreshness
 	if bin != "" && !freshEnough && (changed || time.Since(a.modelsTriedAt) >= modelsRetry) && a.readModels != nil {
 		output, err := a.readModels(bin)
-		if l := outputModels(output); err == nil && len(l) > 0 {
+		if l := outputModelsWithCatalog(output, cat); err == nil && len(l) > 0 {
 			a.modelsRead = l
 		} else {
 			a.journal("models not re-read (agy models: %s, %d readable line(s))", exitCode(err), len(l))
@@ -161,9 +164,22 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 		a.binaryModels, a.modelsModTime, a.modelsTriedAt = bin, modTime, time.Now()
 	}
 	if len(a.modelsRead) == 0 {
-		return fallbackModels()
+		return fallbackModelsWithCatalog(cat)
 	}
-	return append([]contract.CatalogModel(nil), a.modelsRead...)
+	out := make([]contract.CatalogModel, 0, len(a.modelsRead))
+	for _, m := range a.modelsRead {
+		if isRetiredInCatalog(m.ID, cat) {
+			continue
+		}
+		if m.Window <= 0 {
+			m.Window = resolveModelWindow(m.ID, cat)
+		}
+		out = append(out, m)
+	}
+	if len(out) == 0 {
+		return fallbackModelsWithCatalog(cat)
+	}
+	return out
 }
 
 // noteModel: the model of the finished turn (that of the spawn), kept and

@@ -247,6 +247,7 @@ func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connec
 	if errConf != nil {
 		log(fmt.Sprintf("owner choices unreadable for now (%v): everything remains to be confirmed", errConf))
 	}
+	c.MaybeRefreshCatalog()
 	c.Detect()
 	if errConf == nil {
 		reparerHooks(c, ch, log)
@@ -271,6 +272,7 @@ func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connec
 // runOnce: `odea connector --once`.
 func runOnce(c *connector.Connector, log func(string)) int {
 	err := func() error {
+		c.MaybeRefreshCatalog()
 		c.Reread(true)
 		if err := c.Declare(); err != nil {
 			return err

@@ -45,13 +45,27 @@ func builtinModelsKnown(version string) bool {
 }
 
 const (
-	// mistralWindow1M: Mistral Large 4 context window (measured in Vibe 3.1.5
-	// schema), and Mistral 5 Flash / Nano (docs.mistral.ai/models/mistral-5-flash
-	// and /mistral-5-nano: "Context window 1M").
+	defaultModelID = "mistral-large-4-0"
+	// mistralWindow1M: minimal safe pre-fetch fallback window for Mistral Large 4.
 	mistralWindow1M = 1_048_576
-	// mistralWindow256K: Mistral Medium 3.5 / Devstral context window (256k).
+	// mistralWindow256K: minimal safe pre-fetch fallback window for other models.
 	mistralWindow256K = 262_144
 )
+
+var _ contract.CatalogConsumer = (*Agent)(nil)
+
+// WireCatalog implements contract.CatalogConsumer.
+func (a *Agent) WireCatalog(r contract.CatalogReader) {
+	a.mu.Lock()
+	a.catalog = r
+	a.mu.Unlock()
+}
+
+func (a *Agent) catalogSnapshot() contract.CatalogReader {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.catalog
+}
 
 // modelRe: a valid Vibe model alias or identifier (no leading dash, no spaces).
 var modelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$`)
@@ -64,46 +78,40 @@ func ModelAllowed(model string) error {
 	return nil
 }
 
-// knownWindow: the context window of a model family, matched on the lowercase
-// identifier prefix. The first matching row wins.
-type knownWindow struct {
-	prefix string
-	window int
-}
-
-// knownWindows: the context windows Mistral documents, one row per family. A
-// model absent from it takes mistralWindow256K.
-var knownWindows = []knownWindow{
-	{"mistral-large-4", mistralWindow1M},
-	{"mistral-5-", mistralWindow1M},
-	{"mistral-medium-3", mistralWindow256K},
-}
-
-// DefaultModels (pure): built-in Mistral models when no custom `config.toml` or
-// machine `modeles` list is present. Each window comes from `knownWindows`.
+// DefaultModels (pure): minimal safe pre-fetch Mistral model when no catalog,
+// `config.toml`, or machine `modeles` list is present.
 func DefaultModels() []contract.CatalogModel {
-	models := []contract.CatalogModel{
-		{ID: "mistral-large-4-0", Label: "Mistral Large 4", Default: true},
-		{ID: "mistral-5-0-flash", Label: "Mistral 5 Flash"},
-		{ID: "mistral-5-0-nano", Label: "Mistral 5 Nano"},
-		{ID: "mistral-medium-3.5", Label: "Mistral Medium 3.5"},
+	return []contract.CatalogModel{
+		{ID: defaultModelID, Label: "Mistral Large 4", Default: true, Window: mistralWindow1M},
 	}
-	for i := range models {
-		models[i].Window = fallbackWindowForModel(models[i].ID)
-	}
-	return models
 }
 
-// fallbackWindowForModel (pure): default context window when `config.toml`
-// omits `max_context_length`.
-func fallbackWindowForModel(id string) int {
-	low := strings.ToLower(strings.TrimSpace(id))
-	for _, k := range knownWindows {
-		if strings.HasPrefix(low, k.prefix) {
-			return k.window
+func (a *Agent) defaultModels() []contract.CatalogModel {
+	if cat := a.catalogSnapshot(); cat != nil {
+		if l := cat.FallbackModels(Tool); len(l) > 0 {
+			return l
 		}
 	}
+	return DefaultModels()
+}
+
+// fallbackWindowForModel (pure): minimal safe pre-fetch context window when
+// neither `config.toml` nor the server catalog supplies one.
+func fallbackWindowForModel(id string) int {
+	low := strings.ToLower(strings.TrimSpace(id))
+	if low == defaultModelID || strings.HasPrefix(low, "mistral-large-4") {
+		return mistralWindow1M
+	}
 	return mistralWindow256K
+}
+
+func resolveModelWindow(id string, cat contract.CatalogReader) int {
+	if cat != nil {
+		if w := cat.ContextWindow(id); w > 0 {
+			return w
+		}
+	}
+	return fallbackWindowForModel(id)
 }
 
 type parsedTOMLModel struct {
@@ -118,19 +126,26 @@ type parsedTOMLModel struct {
 // (`active_model` and `[[models]]` tables). Non-Mistral providers such as
 // `llamacpp` are skipped. Returns nil if no Mistral models are defined.
 func ParseConfigModels(configTOML string) []contract.CatalogModel {
+	return parseConfigModelsWithCatalog(configTOML, nil)
+}
+
+func parseConfigModelsWithCatalog(configTOML string, cat contract.CatalogReader) []contract.CatalogModel {
+	activeModel, raw := parseTOMLModelEntries(configTOML)
+	return buildParsedConfigModels(activeModel, raw, cat)
+}
+
+func parseTOMLModelEntries(configTOML string) (string, []parsedTOMLModel) {
 	activeModel := ""
 	inModels := false
 	inTopLevel := true
 	var cur *parsedTOMLModel
 	var raw []parsedTOMLModel
-
 	flush := func() {
 		if cur != nil {
 			raw = append(raw, *cur)
 			cur = nil
 		}
 	}
-
 	for _, lineRaw := range strings.Split(configTOML, "\n") {
 		line := strings.TrimSpace(lineRaw)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -152,26 +167,30 @@ func ParseConfigModels(configTOML string) []contract.CatalogModel {
 		key := strings.TrimSpace(k)
 		if inTopLevel && key == "active_model" {
 			activeModel = unquoteTOML(v)
-			continue
-		}
-		if !inModels || cur == nil {
-			continue
-		}
-		switch key {
-		case "name":
-			cur.name = unquoteTOML(v)
-		case "provider":
-			cur.provider = strings.ToLower(unquoteTOML(v))
-		case "alias":
-			cur.alias = unquoteTOML(v)
-		case "display_name":
-			cur.displayName = unquoteTOML(v)
-		case "max_context_length", "context_window", "max_context_tokens":
-			cur.maxContextLength = parseTOMLInt(v)
+		} else if inModels && cur != nil {
+			applyTOMLModelField(cur, key, v)
 		}
 	}
 	flush()
+	return activeModel, raw
+}
 
+func applyTOMLModelField(cur *parsedTOMLModel, key, v string) {
+	switch key {
+	case "name":
+		cur.name = unquoteTOML(v)
+	case "provider":
+		cur.provider = strings.ToLower(unquoteTOML(v))
+	case "alias":
+		cur.alias = unquoteTOML(v)
+	case "display_name":
+		cur.displayName = unquoteTOML(v)
+	case "max_context_length", "context_window", "max_context_tokens":
+		cur.maxContextLength = parseTOMLInt(v)
+	}
+}
+
+func buildParsedConfigModels(activeModel string, raw []parsedTOMLModel, cat contract.CatalogReader) []contract.CatalogModel {
 	var out []contract.CatalogModel
 	seen := map[string]bool{}
 	hasDefault := false
@@ -189,7 +208,7 @@ func ParseConfigModels(configTOML string) []contract.CatalogModel {
 		seen[id] = true
 		win := m.maxContextLength
 		if win <= 0 {
-			win = fallbackWindowForModel(id)
+			win = resolveModelWindow(id, cat)
 		}
 		if win > contract.MaxModelWindow {
 			win = 0
@@ -243,13 +262,19 @@ func parseTOMLInt(raw string) int {
 }
 
 // CatalogModels: contract.ModelCatalog. Machine configuration first, then
-// `$VIBE_HOME/config.toml`, then Vibe's built-in Mistral defaults when this
+// `$VIBE_HOME/config.toml`, then catalog / safe built-in defaults when this
 // Vibe version knows them (else none: Vibe keeps its own default).
 func (a *Agent) CatalogModels() []contract.CatalogModel {
+	cat := a.catalogSnapshot()
 	if l := contract.ConfModels(a.conf); l != nil {
 		var kept []contract.CatalogModel
 		for _, m := range l {
 			if ModelAllowed(m.ID) == nil {
+				if m.Window <= 0 && cat != nil {
+					if w := cat.ContextWindow(m.ID); w > 0 {
+						m.Window = w
+					}
+				}
 				kept = append(kept, m)
 			}
 		}
@@ -257,7 +282,7 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	}
 	if vh := a.vibeHome(); vh != "" {
 		if b, err := os.ReadFile(filepath.Join(vh, "config.toml")); err == nil {
-			if l := ParseConfigModels(string(b)); len(l) > 0 {
+			if l := parseConfigModelsWithCatalog(string(b), cat); len(l) > 0 {
 				return l
 			}
 		}
@@ -269,7 +294,7 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	if version, _ := a.cliVersionAndCaps(bin); !builtinModelsKnown(version) {
 		return nil
 	}
-	return DefaultModels()
+	return a.defaultModels()
 }
 
 // defaultModel: the catalog's default model ("": leave to Vibe's own default).
@@ -286,7 +311,7 @@ func (a *Agent) defaultModel() string {
 	return ""
 }
 
-// windowOf: the context window for `model`, falling back to its family window.
+// windowOf: the context window for `model`, falling back to catalog / safe default.
 func (a *Agent) windowOf(model string) int {
 	if model != "" {
 		for _, m := range a.CatalogModels() {
@@ -294,7 +319,7 @@ func (a *Agent) windowOf(model string) int {
 				return m.Window
 			}
 		}
-		return fallbackWindowForModel(model)
+		return resolveModelWindow(model, a.catalogSnapshot())
 	}
 	return mistralWindow256K
 }

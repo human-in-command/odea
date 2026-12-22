@@ -10,9 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"odea/connector/internal/catalog"
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 )
 
 const testUUID = "11111111-2222-4333-8444-555555555555"
@@ -1106,5 +1108,60 @@ func TestNoteResultWithoutFileStateLeavesNoTempFiles(t *testing.T) {
 	}
 	if len(entries) != 0 {
 		t.Fatalf("expected no files written outside state file, found %v", entries)
+	}
+}
+
+func TestCatalogWiredWindowsAndFallback(t *testing.T) {
+	a := newTestAgent()
+	a.Home = t.TempDir()
+	a.Candidates = func() []string { return nil }
+
+	// Pre-fetch minimal safe fallback returns DefaultModel only.
+	pre := a.CatalogModels()
+	if len(pre) != 1 || pre[0].ID != DefaultModel || !pre[0].Default || pre[0].Window != 500_000 {
+		t.Fatalf("pre-fetch fallback = %+v", pre)
+	}
+	if w := a.windowOf("grok-4.6"); w != 0 {
+		t.Fatalf("pre-fetch windowOf(grok-4.6) = %d, want 0", w)
+	}
+
+	snap := catalog.NewSnapshot(apiv3.ModelCatalogResponse{
+		Version: "grok-v1",
+		Tools: map[string]apiv3.CatalogTool{
+			"grok": {
+				FallbackModels: []string{"grok-build", "grok-4.7"},
+				DefaultModel:   "grok-build",
+			},
+		},
+		Families: []apiv3.CatalogModelFamily{
+			{
+				ID:            "grok-4.6",
+				Prefix:        "grok-4.6",
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: 256_000, Reliability: apiv3.CatalogReliabilityObserved},
+			},
+		},
+		Models: map[string]apiv3.CatalogModel{
+			"grok-build": {
+				DisplayName:   "Grok Build",
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: 500_000, Reliability: apiv3.CatalogReliabilityObserved},
+			},
+			"grok-4.7": {
+				DisplayName:   "Grok 4.7",
+				Aliases:       []string{"grok-4-7"},
+				ContextWindow: &apiv3.CatalogContextWindow{Tokens: 500_000, Reliability: apiv3.CatalogReliabilityObserved},
+			},
+		},
+	})
+	a.WireCatalog(snap)
+
+	fb := a.CatalogModels()
+	if len(fb) != 2 || fb[0].ID != "grok-build" || fb[0].Window != 500_000 || fb[1].ID != "grok-4.7" || fb[1].Window != 500_000 {
+		t.Fatalf("wired fallback = %+v", fb)
+	}
+	if w := a.windowOf("grok-4-7"); w != 500_000 {
+		t.Fatalf("alias windowOf(grok-4-7) = %d, want 500000", w)
+	}
+	if w := a.windowOf("grok-4.6-beta"); w != 256_000 {
+		t.Fatalf("family windowOf(grok-4.6-beta) = %d, want 256000", w)
 	}
 }

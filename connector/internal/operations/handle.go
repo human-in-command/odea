@@ -74,6 +74,8 @@ type Service struct {
 	BlockVersionsFile string
 	// Usage: the totals of the commands served (nil: not counted).
 	Usage *cmdusage.Collector
+	// Catalog: shared model catalog reader for context window resolution.
+	Catalog contract.CatalogReader
 
 	mu         sync.Mutex
 	sessions   []local.SessionEntry

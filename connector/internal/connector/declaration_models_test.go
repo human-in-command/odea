@@ -129,11 +129,11 @@ func TestDeclarationCarriesCatalogs(t *testing.T) {
 	if claudeEntry == nil || zcodeEntry == nil {
 		t.Fatalf("les deux outils doivent être déclarés")
 	}
-	// Claude Code: the static fallback (no credentials in the throwaway
-	// HOME), each entry carrying its measured window, no default marked —
+	// Claude Code: the minimal safe pre-fetch fallback (no credentials in the
+	// throwaway HOME), each entry carrying its window, no default marked —
 	// never guessed.
 	l := pyjson.List(claudeEntry.Get("modeles"))
-	if len(l) < 3 {
+	if len(l) < 1 {
 		t.Fatalf("le repli statique de Claude Code doit être déclaré : %v", l)
 	}
 	for i, x := range l {

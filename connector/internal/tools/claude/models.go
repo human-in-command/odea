@@ -34,34 +34,56 @@ const (
 	modelsRetry     = 5 * time.Minute
 )
 
-// staticModels: the documented fallback, measured (`GET /v1/models` with the
-// subscription token). FULL identifiers — they are what the measurement reports
-// (`sessions.modele`) and what `--model` accepts; no alias, invisible to the
-// measurement. No default marked: the list does not say which one the tool serves
-// without a choice, we do not guess it (only the tool's settings say it, see
-// settingsModel). The window of each, measured (`max_input_tokens` from the
-// same API) — 1 M for the 5.x, 4.6, 4.7, 4.8 models and
-// claude-sonnet-4-5-20250929; 200 k for claude-opus-4-5-20251101 and
-// claude-haiku-4-5-20251001.
+// staticModels: the minimal safe pre-fetch fallback used before the connector
+// fetches GET /api/v3/connector/catalog (or against a legacy server).
 var staticModels = []contract.CatalogModel{
-	{ID: "claude-fable-5-1", Window: 1000000},
-	{ID: "claude-opus-5-5", Window: 1000000},
-	{ID: "claude-sonnet-5-5", Window: 1000000},
-	{ID: "claude-fable-5", Window: 1000000},
-	{ID: "claude-opus-5", Window: 1000000},
-	{ID: "claude-sonnet-5", Window: 1000000},
-	{ID: "claude-opus-4-8", Window: 1000000},
-	{ID: "claude-opus-4-7", Window: 1000000},
-	{ID: "claude-opus-4-6", Window: 1000000},
 	{ID: "claude-sonnet-4-6", Window: 1000000},
-	{ID: "claude-opus-4-5-20251101", Window: 200000},
-	{ID: "claude-haiku-4-5-20251001", Window: 200000},
-	{ID: "claude-sonnet-4-5-20250929", Window: 1000000},
+}
+
+var _ contract.CatalogConsumer = (*Claude)(nil)
+
+// WireCatalog implements contract.CatalogConsumer.
+func (c *Claude) WireCatalog(r contract.CatalogReader) {
+	c.mmu.Lock()
+	c.catalog = r
+	c.mmu.Unlock()
+}
+
+func (c *Claude) catalogSnapshot() contract.CatalogReader {
+	c.mmu.Lock()
+	defer c.mmu.Unlock()
+	return c.catalog
+}
+
+func (c *Claude) fallbackModels() []contract.CatalogModel {
+	if cat := c.catalogSnapshot(); cat != nil {
+		if l := cat.FallbackModels(Tool); len(l) > 0 {
+			return l
+		}
+	}
+	return staticModels
+}
+
+func (c *Claude) enrichWindows(l []contract.CatalogModel) []contract.CatalogModel {
+	cat := c.catalogSnapshot()
+	if cat == nil || len(l) == 0 {
+		return l
+	}
+	out := make([]contract.CatalogModel, len(l))
+	copy(out, l)
+	for i := range out {
+		if out[i].Window <= 0 {
+			if w := cat.ContextWindow(out[i].ID); w > 0 {
+				out[i].Window = w
+			}
+		}
+	}
+	return out
 }
 
 // CatalogModels: contract.ModelCatalog. The machine configuration first,
-// then the account, the static fallback last; the default is only marked when the
-// tool's settings say so.
+// then the account, the catalog fallback last; the default is only marked when
+// the tool's settings say so.
 func (c *Claude) CatalogModels() []contract.CatalogModel {
 	if l := contract.ConfModels(c.conf); l != nil {
 		return l
@@ -70,7 +92,7 @@ func (c *Claude) CatalogModels() []contract.CatalogModel {
 	disabled := c.disableStoredLoginQuota
 	c.mmu.Unlock()
 	if disabled {
-		return withSettingsDefault(staticModels, c.root)
+		return withSettingsDefault(c.fallbackModels(), c.root)
 	}
 	last, triedAt := c.modelsCache()
 	// fresh: nobody re-reads; not fresh and the last attempt is old: the API is
@@ -84,7 +106,9 @@ func (c *Claude) CatalogModels() []contract.CatalogModel {
 		c.setModelsAttempt(last)
 	}
 	if len(last) == 0 {
-		last = staticModels
+		last = c.fallbackModels()
+	} else {
+		last = c.enrichWindows(last)
 	}
 	return withSettingsDefault(last, c.root)
 }
