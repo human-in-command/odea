@@ -151,7 +151,7 @@ function renderMiniRow(item, onExpand) {
     h('span', { text: item.label })),
   h('span', { class: 'lv-mini-mid' },
     h('b', { text: p ? p.model : '—' }),
-    sub ? h('small', { class: item.isMax ? 'is-gold' : null, text: sub }) : null),
+    sub ? h('small', { class: item.isMax ? 'is-max' : null, text: sub }) : null),
   h('span', { class: 'lv-mini-r', text: count > 0 ? `+${count} ▾` : '▾' }));
 }
 
