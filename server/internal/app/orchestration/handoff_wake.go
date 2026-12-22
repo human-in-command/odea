@@ -22,16 +22,20 @@ type wokenByMessage struct {
 
 // wakeRequest asks for hibernated handoffs of a thread to wake: all of them
 // when always is set, else those one of the messages addresses. handoffID
-// narrows a retry to one handoff; 0 means the whole thread.
+// narrows a retry to one handoff; 0 means the whole thread. lineage, when set,
+// narrows the list to the session and the successors it relayed to: an
+// automatic answer wakes that line only.
 type wakeRequest struct {
 	threadID  int64
 	handoffID int64
+	lineage   int64
 	exclude   *int64
 	always    bool
 	messages  []wokenByMessage
 }
 
-// merge keeps what both requests ask for.
+// merge keeps what both requests ask for. Two requests of different lineages
+// merge into a thread-wide one: a retry of one handoff is narrowed by its id.
 func (w wakeRequest) merge(next wakeRequest) wakeRequest {
 	out := next
 	out.always = w.always || next.always
@@ -42,10 +46,26 @@ func (w wakeRequest) merge(next wakeRequest) wakeRequest {
 	if w.exclude == nil || next.exclude == nil || *w.exclude != *next.exclude {
 		out.exclude = nil
 	}
+	if w.lineage != next.lineage {
+		out.lineage = 0
+	}
 	return out
 }
 
 func threadWakeKey(threadID int64) string { return fmt.Sprintf("wake:thread:%d", threadID) }
+
+func lineWakeKey(threadID, sessionID int64) string {
+	return fmt.Sprintf("wake:line:%d:%d", threadID, sessionID)
+}
+
+// wakeKeyOf is the retry key of a list-level wake-up: one per thread, and one
+// per lineage, so that a retry of a lineage never widens to the thread.
+func wakeKeyOf(req wakeRequest) string {
+	if req.lineage != 0 {
+		return lineWakeKey(req.threadID, req.lineage)
+	}
+	return threadWakeKey(req.threadID)
+}
 
 func handoffWakeKey(handoffID int64) string { return fmt.Sprintf("wake:handoff:%d", handoffID) }
 
@@ -89,14 +109,35 @@ func (s *Service) WakeHibernatedHandoffsForMessage(
 	return s.wakeThreadNow(ctx, req)
 }
 
+// WakeHibernatedLineOfSession wakes the sleeping handoffs, in one thread, of a
+// session and of the successors it relayed to. No other session of the thread
+// wakes: an automatic answer is not the person speaking. A failed read is
+// retried for the same line.
+func (s *Service) WakeHibernatedLineOfSession(ctx context.Context, threadID, sessionID int64) (int, error) {
+	if threadID <= 0 || sessionID <= 0 {
+		return 0, nil
+	}
+	woken, _, err := s.wakeThreadNow(ctx, wakeRequest{threadID: threadID, lineage: sessionID, always: true})
+	return woken, err
+}
+
+// listWakeCandidates lists the sleeping handoffs a wake-up may take: those of
+// the thread, or, for a lineage, those of its session and successors.
+func (s *Service) listWakeCandidates(ctx context.Context, req wakeRequest) ([]int64, error) {
+	if req.lineage != 0 {
+		return s.stores.WarmHibernate.ListHibernatedHandoffIDsForSessionLine(ctx, req.threadID, req.lineage)
+	}
+	return s.stores.WarmHibernate.ListHibernatedHandoffIDsForThread(ctx, req.threadID, req.exclude)
+}
+
 // wakeThreadNow wakes what req asks for in its thread and returns the sessions
 // left asleep. What fails on a read or a write is queued for a retry; the first
 // error is returned.
 func (s *Service) wakeThreadNow(ctx context.Context, req wakeRequest) (int, []domain.SleepingSession, error) {
 	failedAt := s.clock.Now().UTC()
-	ids, err := s.stores.WarmHibernate.ListHibernatedHandoffIDsForThread(ctx, req.threadID, req.exclude)
+	ids, err := s.listWakeCandidates(ctx, req)
 	if err != nil {
-		s.deferRetry(threadWakeKey(req.threadID), deferredEntry{failedAt: failedAt, wake: &req})
+		s.deferRetry(wakeKeyOf(req), deferredEntry{failedAt: failedAt, wake: &req})
 		return 0, nil, err
 	}
 	woken, asleep, err := s.wakeListed(ctx, ids, req, failedAt)
@@ -178,7 +219,7 @@ func (s *Service) wakeAddressed(ctx context.Context, handoffID int64, req wakeRe
 // only once. A failure worth another try is returned, which keeps the entry.
 func (s *Service) retryWake(ctx context.Context, req wakeRequest, failedAt time.Time) error {
 	// The list again: the thread may have been closed or left since the failure.
-	ids, err := s.stores.WarmHibernate.ListHibernatedHandoffIDsForThread(ctx, req.threadID, req.exclude)
+	ids, err := s.listWakeCandidates(ctx, req)
 	if err != nil {
 		return err
 	}
