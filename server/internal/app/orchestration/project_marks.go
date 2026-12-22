@@ -98,10 +98,7 @@ func (s *Service) pickForClient(ctx context.Context, p clientPick) (*domain.Arbi
 	if err != nil {
 		return nil, err
 	}
-	usable := domain.WithoutSuspendedInstallations(p.Installations, board.toolAccounts)
-	usable = domain.InstallationsForProject(usable, board.toolAccounts, p.Project)
-	board.models = domain.ModelsOffered(board.models, usable, board.toolAccounts, p.Project, true)
-	board.arb = board.arb.ForProject(p.Project, board.toolAccounts)
+	board = board.forProject(p.Installations, p.Project)
 	if p.ToolNamed {
 		board.arb = board.arb.ToolNamed()
 	}
@@ -113,7 +110,7 @@ func (s *Service) pickForClient(ctx context.Context, p clientPick) (*domain.Arbi
 		choice.Unavailable = "no ZDR model of this level is available"
 	}
 	if m := choice.Model; !p.ToolNamed {
-		if w := domain.CreditExhausted(board.quotasByProv[m.Account], domain.ScopesForModel(m.Tool, m.ID, m.Account), board.now); w != nil {
+		if w := board.spentCredit(m); w != nil {
 			return nil, domain.NoCreditForProject(p.Project, m.Account, *w)
 		}
 	}

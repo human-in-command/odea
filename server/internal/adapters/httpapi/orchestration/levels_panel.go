@@ -1,18 +1,21 @@
 package orchestration
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // handleGetUILevelsPanel serves GET /api/v3/ui/model-selection/panel: what each
 // cognitive level gives right now and what it gave lately. Its sessions,
 // launches and handoffs obey the context filter; the levels and subscriptions
-// are the same whatever the filter.
+// are the same whatever the filter. project_marks reads the levels and the next
+// launch as a launch in that kind of project would.
 func (h *Handler) handleGetUILevelsPanel(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	contextMode, err := h.reads().ContextModeParam(r)
@@ -20,7 +23,18 @@ func (h *Handler) handleGetUILevelsPanel(w http.ResponseWriter, r *http.Request)
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	view, err := h.deps.Orchestration.GetLevelsPanel(r.Context(), actor)
+	rawKind := r.URL.Query().Get("project_marks")
+	kind, ok := domain.ParseProjectKind(rawKind)
+	if !ok {
+		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			fmt.Sprintf("Unknown project marks %q.", rawKind),
+			"Use project_marks=open, no_supervised or client_zdr, or leave it out.",
+			apiv3.FieldProblem{Name: "project_marks", Problem: "must be open, no_supervised or client_zdr"},
+		))
+		return
+	}
+	view, err := h.deps.Orchestration.GetLevelsPanel(r.Context(), actor, kind)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -60,7 +74,7 @@ type levelsPanelJSON struct {
 	Choices []levelsPanelChoiceItemJSON `json:"choices"`
 	// The subscriptions, in the order they are picked.
 	Accounts []levelsPanelAccountJSON `json:"accounts"`
-	// The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project; null when nothing can be started.
+	// The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project (or to a project of project_marks, when given); null when nothing can be started.
 	NextLaunch *levelsPanelNextLaunchJSON `json:"next_launch"`
 	Launches   []levelsPanelLaunchJSON    `json:"launches"`
 	Handoffs   []levelsPanelHandoffJSON   `json:"handoffs"`

@@ -9979,6 +9979,16 @@ paths:
               - work
               - personal
               - all
+        - name: project_marks
+          in: query
+          required: false
+          description: Read the levels and the next launch as a launch in that kind of project would. Left out, as a launch tied to no project.
+          schema:
+            type: string
+            enum:
+              - open
+              - no_supervised
+              - client_zdr
       responses:
         '200':
           description: Successful response
@@ -38178,7 +38188,7 @@ components:
           items:
             $ref: '#/components/schemas/OrchestrationLevelsPanelModelJSON'
         next_launch:
-          description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project; null when nothing can be started.
+          description: The subscription the next launch goes to when it names no tool, no model and no level and is tied to no project (or to a project of project_marks, when given); null when nothing can be started.
           anyOf:
             - $ref: '#/components/schemas/OrchestrationLevelsPanelNextLaunchJSON'
             - type: 'null'

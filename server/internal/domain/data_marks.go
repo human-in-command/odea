@@ -55,6 +55,31 @@ type ProjectMarks struct {
 	NoProject bool
 }
 
+// ProjectKind is a kind of project, as far as its marks go: the levels panel is asked
+// about one. The empty value is no kind: a launch tied to no project.
+type ProjectKind string
+
+// The kinds of project.
+const (
+	ProjectKindOpen         ProjectKind = "open"
+	ProjectKindNoSupervised ProjectKind = "no_supervised"
+	ProjectKindClientZDR    ProjectKind = "client_zdr"
+)
+
+// ParseProjectKind reads a kind of project, or the empty value; anything else is refused.
+func ParseProjectKind(raw string) (ProjectKind, bool) {
+	switch k := ProjectKind(raw); k {
+	case "", ProjectKindOpen, ProjectKindNoSupervised, ProjectKindClientZDR:
+		return k, true
+	}
+	return "", false
+}
+
+// Marks returns what a project of this kind requires of subscriptions.
+func (k ProjectKind) Marks() ProjectMarks {
+	return ProjectMarks{ClientZDR: k == ProjectKindClientZDR, NoSupervised: k == ProjectKindNoSupervised}
+}
+
 // Marks returns what the project requires of subscriptions.
 func (r ProjectIndexRepo) Marks() ProjectMarks {
 	name := strings.TrimSpace(r.DisplayName)
@@ -93,10 +118,10 @@ func providerSupervised(provider string, accounts []ToolAccount) bool {
 }
 
 // ForProject keeps supervised subscriptions out of the automatic choice when the work is
-// for no known project: nothing says the company may see it. When the project requires
-// ClientZDR, it enables fail-closed ZDR allowlist filtering via ZDRAllowedProviders.
+// for no known project (nothing says the company may see it) or for one that refuses them.
+// When the project requires ClientZDR, it enables fail-closed ZDR allowlist filtering via ZDRAllowedProviders.
 func (a Arbiter) ForProject(p ProjectMarks, accounts []ToolAccount) Arbiter {
-	if p.NoProject {
+	if p.NoProject || p.NoSupervised {
 		a.Supervised = SupervisedProviders(accounts)
 	}
 	if p.ClientZDR {
