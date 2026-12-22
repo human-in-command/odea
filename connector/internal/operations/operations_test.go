@@ -21,11 +21,7 @@ func s(v any) string { return pyjson.Str(v) }
 // The witnesses: the Python's `ServeurLocal.traiter`, produced once, with a
 // scripted fake API (testdata/temoins_python.json). Each case is replayed:
 // same calls to Odea (method, path, body, session), same response, byte for
-// byte. The texts of the responses are now this binary's own (they went
-// English, the Python reference is gone): `ODEA_WRITE_WITNESSES=1 go test
-// ./internal/operations` rewrites the expected response of each case with
-// what the service answers — to read in the diff before committing. The calls
-// to Odea stay compared.
+// byte. The file is immutable: no test writes it.
 
 type fakeMachine struct{ parents map[int]int }
 
@@ -118,7 +114,6 @@ func TestPythonWitnesses(t *testing.T) {
 	}
 	sessions := root.Get("sessions")
 	cases := pyjson.List(root.Get("cas"))
-	rewriting := os.Getenv("ODEA_WRITE_WITNESSES") == "1"
 	if len(cases) < 90 {
 		t.Fatalf("only %d cases", len(cases))
 	}
@@ -167,25 +162,13 @@ func TestPythonWitnesses(t *testing.T) {
 			}
 			pid, _ := pyjson.Int(c.Get("pid"))
 			rep := callHandle(t, sv, toMap(t, c.Get("requete")), int(pid), true)
-			if rewriting {
-				// the tree of the answer, in the order it is written
-				loaded, err := pyjson.Load([]byte(pyjson.Dumps(rep, -1)))
-				if err != nil {
-					t.Fatal(err)
-				}
-				c.Set("reponse", loaded)
-			} else if got, want := pyjson.Dumps(rep, -1), pyjson.Dumps(c.Get("reponse"), -1); got != want {
+			if got, want := pyjson.Dumps(rep, -1), pyjson.Dumps(c.Get("reponse"), -1); got != want {
 				t.Errorf("response\n go: %s\n py: %s", got, want)
 			}
 			if got, want := pyjson.Dumps(calls, -1), pyjson.Dumps(c.Get("appels"), -1); got != want {
 				t.Errorf("calls\n go: %s\n py: %s", got, want)
 			}
 		})
-	}
-	if rewriting {
-		if err := os.WriteFile("testdata/temoins_python.json", []byte(pyjson.Dumps(root, 1)+"\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
 	}
 }
 

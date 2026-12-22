@@ -10,12 +10,10 @@ import (
 	"testing"
 )
 
-// The witnesses were produced once by the Python (`agora_commandes.py`): argv
-// parsing, help of each command, revalidation on the service side. The port
-// answered the same bytes. The usage lines and the layout of the help are now
-// this binary's own (the texts went English, the Python reference is gone):
-// `ODEA_WRITE_WITNESSES=1 go test ./internal/grammar` rewrites them with what
-// the binary answers — to read in the diff before committing.
+// The witnesses are immutable: they were produced once by the Python
+// (`agora_commandes.py`): argv parsing, help of each command, revalidation on
+// the service side. No test writes them; a command added later gets its cases
+// in a Go table next to the code.
 type witnesses struct {
 	Parse []struct {
 		Argv    []string        `json:"argv"`
@@ -128,76 +126,6 @@ func TestHelpLikePython(t *testing.T) {
 	}
 	if _, err := g.Help("inconnue"); err == nil {
 		t.Error("the help of an unknown command is accepted")
-	}
-}
-
-// TestRewriteWitnesses rewrites the witnesses with what the binary answers
-// (opt-in: `ODEA_WRITE_WITNESSES=1`): each usage line, the help of each
-// entry, the usage of each revalidation. The rest of the file is untouched.
-func TestRewriteWitnesses(t *testing.T) {
-	if os.Getenv("ODEA_WRITE_WITNESSES") != "1" {
-		t.Skip("ODEA_WRITE_WITNESSES=1 rewrites the witnesses")
-	}
-	g := testGrammar(t)
-	path := "testdata/temoins_python.json"
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	type parseWitnessRewrite struct {
-		Argv    []string        `json:"argv"`
-		Request json.RawMessage `json:"requete"`
-		Usage   *string         `json:"usage"`
-	}
-	type validateWitnessRewrite struct {
-		Name   string          `json:"nom"`
-		Args   json.RawMessage `json:"args"`
-		Output json.RawMessage `json:"rendu"`
-		Usage  *string         `json:"usage"`
-	}
-	var root struct {
-		Parse    []parseWitnessRewrite    `json:"analyser"`
-		Help     map[string]string        `json:"aide"`
-		Validate []validateWitnessRewrite `json:"valider"`
-	}
-	if err := json.Unmarshal(raw, &root); err != nil {
-		t.Fatal(err)
-	}
-	usageOf := func(err error) *string {
-		if err == nil {
-			return nil
-		}
-		var had *UsageError
-		if !errors.As(err, &had) {
-			t.Fatalf("not a usage error: %v", err)
-		}
-		line := had.Line()
-		return &line
-	}
-	for i := range root.Parse {
-		_, err := g.Parse(root.Parse[i].Argv)
-		root.Parse[i].Usage = usageOf(err)
-	}
-	for name := range root.Help {
-		text, err := g.Help(name)
-		if err != nil {
-			t.Fatalf("help %q: %v", name, err)
-		}
-		root.Help[name] = text
-	}
-	for i := range root.Validate {
-		_, err := g.Validate(root.Validate[i].Name, root.Validate[i].Args)
-		root.Validate[i].Usage = usageOf(err)
-	}
-	var out bytes.Buffer
-	enc := json.NewEncoder(&out)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", " ")
-	if err := enc.Encode(root); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, out.Bytes(), 0o644); err != nil {
-		t.Fatal(err)
 	}
 }
 
