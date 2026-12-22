@@ -73,3 +73,67 @@ export function innerPath(href, origin) {
   if (RESERVED.some((p) => under(u.pathname, p))) return null;
   return u.pathname + u.search + u.hash;
 }
+
+// The thread window: the same thread page in a small window of its own, told apart by the
+// `frame` parameter of its address (`/threads/118?frame=window`), so that a reload keeps it.
+// Its only value is `window`; any other value, or none, is the main page.
+const FRAME_PARAM = 'frame';
+const FRAME_WINDOW = 'window';
+
+/**
+ * Whether a query string carries the thread-window frame.
+ * @param {string|null|undefined} search the query string, with or without its `?`
+ * @returns {boolean}
+ */
+export function isWindowFrame(search) {
+  return new URLSearchParams(String(search || '')).get(FRAME_PARAM) === FRAME_WINDOW;
+}
+
+/**
+ * The thread id of a thread path (`/threads/118`, `/threads/118/doc/d3`, `/threads/118#m4`), or
+ * null for any other path (`/threads`, `/threadsx/1`, `/threads/abc`).
+ * @param {string|null|undefined} filePath
+ * @returns {string|null}
+ */
+export function threadIdOf(filePath) {
+  const m = /^\/threads\/(\d+)(?=[/?#]|$)/.exec(String(filePath || ''));
+  return m ? m[1] : null;
+}
+
+/**
+ * A path with the thread-window frame in its address; its other query parameters and its
+ * fragment are kept.
+ * @param {string} filePath
+ * @returns {string}
+ */
+export function windowedPath(filePath) {
+  const u = new URL(filePath, 'http://localhost');
+  u.searchParams.set(FRAME_PARAM, FRAME_WINDOW);
+  return u.pathname + u.search + u.hash;
+}
+
+/**
+ * A navigation inside a thread window stays framed when it goes to a thread; the main page
+ * and the other screens are not framed, so the target is returned as it is.
+ * @param {string|null|undefined} currentSearch the query string of the page navigating
+ * @param {string} targetPath
+ * @returns {string}
+ */
+export function keepWindowFrame(currentSearch, targetPath) {
+  return isWindowFrame(currentSearch) && threadIdOf(targetPath) !== null ? windowedPath(targetPath) : targetPath;
+}
+
+/**
+ * Where a link clicked on the page opens: `page` (this page, as before) or `tab` (a new tab).
+ * A thread window keeps the links to its own thread; a link to any other screen, or to another
+ * thread, opens in a new tab, never inside the small window.
+ * @param {string} filePath the link's screen path
+ * @param {string} currentPath the page's path
+ * @param {string|null|undefined} currentSearch the page's query string
+ * @returns {'page'|'tab'}
+ */
+export function linkOpensIn(filePath, currentPath, currentSearch) {
+  if (!isWindowFrame(currentSearch)) return 'page';
+  const thread = threadIdOf(filePath);
+  return thread !== null && thread === threadIdOf(currentPath) ? 'page' : 'tab';
+}

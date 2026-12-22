@@ -17,7 +17,7 @@ import { viewNeedsFastBeat } from './core/poll-pure.js';
 import { startSse, stopSse } from './core/sse.js';
 import { createGuard, POLL_DELAY_MS, pollZone, set } from './core/core-pure.js';
 import { startUp } from './shell/startup-pure.js';
-import { canonicalPath, innerPath, pathFromHash, pathParts } from './core/paths-pure.js';
+import { canonicalPath, innerPath, isWindowFrame, linkOpensIn, pathFromHash, pathParts } from './core/paths-pure.js';
 import { isSameThreadPath } from './core/anchor-pure.js';
 import { parseGoPath, resolvedPath, resolvePath } from './core/refs-pure.js';
 import { refreshForYou } from './for-you/for-you.js';
@@ -83,6 +83,11 @@ document.addEventListener('click', (ev) => {
     dispatchEvent(new Event('odea:thread-reveal'));
     return;
   }
+  // A thread window keeps its own thread; any other link opens in a new tab.
+  if (linkOpensIn(filePath, location.pathname, location.search) === 'tab') {
+    window.open(filePath, '_blank', 'noopener');
+    return;
+  }
   navigate(filePath);
 });
 
@@ -121,6 +126,7 @@ function route(ready) {
   const wasThreads = current === 'threads';
   setThreadId(view === 'threads' && /^\d+$/.test(sub || '') ? Number(sub) : null);
   setCurrent(view);
+  document.documentElement.classList.toggle('frame-window', view === 'threads' && isWindowFrame(location.search));
   syncContextFilterView();
   $$('.tab, .menu-item[data-view]').forEach((t) => t.classList.toggle('on', t.dataset.view === view));
   chromeApi.markMore(view);
