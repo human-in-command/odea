@@ -35663,7 +35663,7 @@ components:
       properties:
         by:
           type: string
-        expires_on: {description: 'stays raw until #1163 (typed `event_data`)'}
+        expires_on: {description: forwarded from the stored event data}
         in:
           type:
             - string
@@ -35703,7 +35703,7 @@ components:
         title:
           type: string
     ContentGuestMessageResponse:
-      description: guestMessageResponse is one message of the guest view. attachment, document and answer_to are null unless the message metadata fills them.
+      description: guestMessageResponse is one message of the guest view. attachment and document name the file and the document of the message, answer_to the message replied to; each is null when there is none the guest may read. mine is true when this guest wrote the message.
       type: object
       required:
         - access
@@ -35716,6 +35716,7 @@ components:
         - document
         - id
         - kind
+        - mine
         - type
       properties:
         access:
@@ -35751,6 +35752,8 @@ components:
             - guest
             - human
             - system
+        mine:
+          type: boolean
         type:
           type: string
           enum:

@@ -5168,6 +5168,7 @@ export interface ContentGuestMessageResponse {
   document: ContentGuestMessageDocumentJSON | null;
   id: number;
   kind: DomainGuestMessageAuthorKind;
+  mine: boolean;
   type: Apiv3MessageKind;
 }
 

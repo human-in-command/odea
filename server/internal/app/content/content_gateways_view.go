@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	contentports "odea/server/internal/ports/content"
 	"odea/shared/apiv3"
 )
 
@@ -318,6 +319,7 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 	const pageLimit, pagesMax = apiv3.PageLimitDefault, 20
 	var otherNames map[string]struct{}
 	msgs = make([]domain.GatewayMessage, 0, pageLimit)
+	documents := make(map[int64]*domain.GatewayDocumentRef)
 	for range pagesMax {
 		rows, err := s.stores.GatewayMessages.ListGatewayMessages(ctx, gw.ThreadID, gw.SinceMessageID, afterID, pageLimit+1)
 		if err != nil {
@@ -331,7 +333,8 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 		for i, row := range rows {
 			msg := row.Message
 			lastID = msg.ID
-			if msg.Kind == domain.MessageKindSystem && otherNames == nil {
+			systemReply := row.ReplyTarget != nil && row.ReplyTarget.Kind == domain.MessageKindSystem
+			if (msg.Kind == domain.MessageKindSystem || systemReply) && otherNames == nil {
 				otherNames, err = s.otherGuestNames(ctx, gw)
 				if err != nil {
 					return nil, 0, false, err
@@ -344,6 +347,9 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 			msg.Content = content
 			msg.Author = sanitizeGuestAuthorDisplay(msg.AuthorKind, msg.Author)
 			msg.AuthorHandle = sanitizeGuestAuthorHandle(msg.AuthorKind, msg.AuthorHandle, msg.Author)
+			if err := s.addGuestReferences(ctx, gw, row, otherNames, documents, &msg); err != nil {
+				return nil, 0, false, err
+			}
 			msgs = append(msgs, msg)
 			if len(msgs) == pageLimit {
 				more = hasMoreInDB || i+1 < len(rows)
@@ -356,6 +362,46 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 		afterID = lastID
 	}
 	return msgs, lastID, more, nil
+}
+
+// addGuestReferences sets what a line names beyond its text: the message it
+// replies to, its file, its document and whether the guest wrote it. Each is set
+// only when the guest may read what is named; a system line carries none but the
+// reply. documents keeps what was learnt of each document, so each is read once.
+func (s *Service) addGuestReferences(
+	ctx context.Context,
+	gw domain.GatewayRecord,
+	row contentports.GatewayMessageRow,
+	otherNames map[string]struct{},
+	documents map[int64]*domain.GatewayDocumentRef,
+	msg *domain.GatewayMessage,
+) error {
+	if reply := row.ReplyTarget; reply != nil {
+		if _, ok := domain.GuestThreadLine(reply.Kind, reply.Event, "", reply.EventData, gw, otherNames); ok {
+			msg.ReplyTo = &reply.ID
+		}
+	}
+	if msg.Kind != domain.MessageKindMessage && msg.Kind != domain.MessageKindRequest {
+		return nil
+	}
+	msg.Mine = row.AuthorAgentID == gw.AgentID
+	msg.AttachmentName = row.AttachmentName
+	if row.ViewingDoc == nil {
+		return nil
+	}
+	ref, known := documents[*row.ViewingDoc]
+	if !known {
+		doc, visible, err := s.visibleGatewayRow(ctx, gw, *row.ViewingDoc)
+		if err != nil {
+			return err
+		}
+		if visible {
+			ref = &domain.GatewayDocumentRef{ID: doc.ID, Title: doc.Title}
+		}
+		documents[*row.ViewingDoc] = ref
+	}
+	msg.Document = ref
+	return nil
 }
 
 // otherGuestNames lists the names of the thread's other guests.

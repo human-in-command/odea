@@ -524,7 +524,6 @@ func (rt *Router) listGuestMessageMeta(ctx context.Context, messageIDs []int64) 
 		out[i] = contenthttp.GuestMessageMetaRow{
 			ID:              r.ID,
 			Kind:            r.Kind,
-			ReplyTo:         r.ReplyTo,
 			Event:           r.Event,
 			EventData:       r.EventData,
 			AgentType:       r.AgentType,

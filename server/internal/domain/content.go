@@ -384,6 +384,20 @@ type GatewayMessage struct {
 	AuthorHandle string
 	Content      string
 	CreatedAt    time.Time
+	// ReplyTo, Document and AttachmentName are set only when the guest may read
+	// what they name.
+	ReplyTo        *int64
+	Document       *GatewayDocumentRef
+	AttachmentName string
+	// Mine is true when this guest wrote the message.
+	Mine bool
+}
+
+// GatewayDocumentRef names the document linked to a guest message, under the
+// number the guest reads it with.
+type GatewayDocumentRef struct {
+	ID    int64
+	Title string
 }
 
 var (
