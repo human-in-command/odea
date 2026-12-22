@@ -26,14 +26,15 @@ func (h *handler) handleWritePresence(w http.ResponseWriter, r *http.Request) {
 	}
 	machine := strings.TrimSpace(r.PathValue("machine"))
 	var body struct {
-		Path string `json:"path"`
-		Role string `json:"role"`
+		Path      string `json:"path"`
+		Role      string `json:"role"`
+		Confirmed bool   `json:"confirmed"`
 	}
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return
 	}
-	view, err := h.svc.WritePresence(r.Context(), actor, repoID, machine, body.Path, body.Role)
+	view, err := h.svc.WritePresence(r.Context(), actor, repoID, machine, body.Path, body.Role, body.Confirmed)
 	if err != nil {
 		httpx.WriteError(w, r, h.logger, err)
 		return

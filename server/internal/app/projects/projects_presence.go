@@ -14,7 +14,7 @@ import (
 // -- Presences & collector drifts --------------------------------------------
 
 // WritePresence writes declared presence for a repository on a machine.
-func (s *Service) WritePresence(ctx context.Context, actor domain.Actor, repoID int64, machineName, path, role string) (ProjectView, error) {
+func (s *Service) WritePresence(ctx context.Context, actor domain.Actor, repoID int64, machineName, path, role string, confirmed bool) (ProjectView, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
 		return ProjectView{}, err
@@ -37,6 +37,11 @@ func (s *Service) WritePresence(ctx context.Context, actor domain.Actor, repoID 
 		}
 		return ProjectView{}, err
 	}
+	if ref, err := s.guardPresenceChange(ctx, actor, repo, m, cleanPath, confirmed); err != nil {
+		return ProjectView{}, err
+	} else if ref != nil {
+		return ProjectView{}, ref
+	}
 	if _, err := s.stores.Presence.UpsertPresence(ctx, domain.RepositoryPresence{
 		RepositoryID: repo.ID,
 		MachineID:    m.ID,
@@ -48,6 +53,51 @@ func (s *Service) WritePresence(ctx context.Context, actor domain.Actor, repoID 
 		return ProjectView{}, err
 	}
 	return s.hydrateSingle(ctx, repo, false)
+}
+
+// guardPresenceChange refuses, with 409, an explicit declaration that needs a
+// confirmation. Only the interface operator is exempt: a person in the interface
+// chooses the folder knowingly. A session, even one the person launched, and the CLI
+// are never exempt.
+func (s *Service) guardPresenceChange(ctx context.Context, actor domain.Actor, repo domain.Repository, m domain.Machine, newPath string, confirmed bool) (*domain.Refusal, error) {
+	if actor.Kind == domain.ActorOperator {
+		return nil, nil
+	}
+	return s.checkPresenceChange(ctx, repo, m, newPath, confirmed)
+}
+
+// checkPresenceChange gathers what domain.CheckPresenceChange decides from: the folder
+// the repository declares on the machine, the live sessions still working in it, and
+// the project that already declares the requested folder.
+func (s *Service) checkPresenceChange(ctx context.Context, repo domain.Repository, m domain.Machine, newPath string, confirmed bool) (*domain.Refusal, error) {
+	if confirmed {
+		return nil, nil
+	}
+	presences, err := s.stores.Presence.ListPresencesForRepo(ctx, repo.ID)
+	if err != nil {
+		return nil, err
+	}
+	var declared string
+	for _, p := range presences {
+		if p.MachineID == m.ID && p.ArchivedAt == nil {
+			declared = p.Path
+		}
+	}
+	in := domain.PresenceChange{ProjectName: repo.DisplayName, MachineName: m.Name, DeclaredPath: declared, NewPath: newPath}
+	if declared != "" {
+		since := s.clock.Now().UTC().Add(-domain.RepositoryMoveLiveWindow)
+		if in.OtherLiveFolders, err = s.stores.Presence.ListLiveSessionFolders(ctx, repo.ID, m.ID, since); err != nil {
+			return nil, err
+		}
+	}
+	owner, found, err := s.stores.RepositoryLookups.GetRepositoryByPresencePath(ctx, repo.OwnerUserID, m.ID, newPath)
+	if err != nil {
+		return nil, err
+	}
+	if found && owner.ID != repo.ID {
+		in.ClaimedBy = owner.DisplayName
+	}
+	return domain.CheckPresenceChange(in), nil
 }
 
 // WriteMeasuredPresence stores collector-measured host metadata for a repository presence.

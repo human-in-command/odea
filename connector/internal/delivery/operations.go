@@ -304,6 +304,8 @@ func (a *Welcome) declareRaw(sig contract.Signal, repo string) ([]byte, any, err
 		}
 		if repoRoot != "" {
 			sig.RepoRoot = repoRoot
+			sig.FolderProof = machine.FolderProof(sig.Cwd, repoRoot)
+			sig.PathCaseInsensitive = machine.PathCaseInsensitive(repoRoot)
 			if sig.Remote == "" && a.Remote != nil {
 				sig.Remote = a.Remote(repoRoot)
 			}

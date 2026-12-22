@@ -207,6 +207,7 @@ const (
 	CodeRepositoryNotApproved   RefusalCode = "repository_not_approved"
 	CodeRepositoryOutsideRoots  RefusalCode = "repository_outside_roots"
 	CodeNotRepositorySession    RefusalCode = "not_repository_session"
+	CodeAmbiguousRepositoryMove RefusalCode = "ambiguous_repository_move"
 	CodeSheetPreflightFailed    RefusalCode = "sheet_preflight_failed"
 
 	// Spaces.

@@ -79,6 +79,9 @@ type Presence interface {
 	UpsertPresence(ctx context.Context, p domain.RepositoryPresence) (domain.RepositoryPresence, error)
 	UpsertMeasuredPresence(ctx context.Context, repoID, machineID int64, path string, measured domain.MeasuredPresence, measuredAt time.Time, measuredBy string, now time.Time) (domain.RepositoryPresence, error)
 	ListPresencesForRepo(ctx context.Context, repoID int64) ([]domain.RepositoryPresence, error)
+	// ListLiveSessionFolders lists the working folders of the repository's open sessions on a
+	// machine that were seen since the given time.
+	ListLiveSessionFolders(ctx context.Context, repoID, machineID int64, since time.Time) ([]string, error)
 	ListPresencesForOwner(ctx context.Context, ownerUserID int64) (map[int64][]domain.RepositoryPresence, error)
 }
 

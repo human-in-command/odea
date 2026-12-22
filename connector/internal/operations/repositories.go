@@ -80,7 +80,7 @@ func (g *Operations) projects(a A, text *string) (Output, error) {
 	case "presence":
 		if target == "" {
 			return Output{}, usage("project name or id is missing",
-				"odea projects presence <display_name|id> --path <path> [--role <role>]")
+				"odea projects presence <display_name|id> --path <path> [--role <role>] [--confirm]")
 		}
 		return g.reposPresence(target, a)
 	case "propose":

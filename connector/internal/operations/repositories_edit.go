@@ -237,7 +237,7 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 	pathVal := strings.TrimSpace(a.String("path"))
 	if pathVal == "" {
 		return Output{}, usage("--path is required",
-			"odea projects presence <display_name|id> --path <path> [--role <role>] [--machine <name>]")
+			"odea projects presence <display_name|id> --path <path> [--role <role>] [--machine <name>] [--confirm]")
 	}
 	repo, _, _, err := g.resolveRepo(target)
 	if err != nil {
@@ -255,9 +255,10 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 			"odea projects presence <name> --machine <machine> --path <path>")
 	}
 	body := struct {
-		Path string `json:"path"`
-		Role string `json:"role"`
-	}{Path: pathVal, Role: strings.TrimSpace(a.String("role"))}
+		Path      string `json:"path"`
+		Role      string `json:"role"`
+		Confirmed bool   `json:"confirmed,omitempty"`
+	}{Path: pathVal, Role: strings.TrimSpace(a.String("role")), Confirmed: a.Bool("confirm")}
 	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/presences/"+url.PathEscape(machineName), body, nil)
 	if err != nil {
 		return Output{}, err

@@ -33,7 +33,11 @@ type DeclareSessionInput struct {
 	CWD        string
 	Remote     string
 	RepoRoot   string
-	ActionID   *int64
+	// FolderProof and PathCaseInsensitive come from the connector: the proof of the
+	// session's git root folder and whether the machine's filesystem ignores path case.
+	FolderProof         string
+	PathCaseInsensitive bool
+	ActionID            *int64
 }
 
 // SpawnAttacher links a newly declared session to its originating spawn action.
@@ -145,6 +149,7 @@ type declareSessionIdentity struct {
 	cleanRemote string
 	cleanRoot   string
 	cleanCWD    string
+	folder      domain.ArrivalFolder
 	sessionKey  string
 	wakeMode    domain.WakeMode
 }
@@ -220,6 +225,7 @@ func validateDeclareSessionInput(actor domain.Actor, in DeclareSessionInput) (de
 		cleanRemote: domain.NormalizeRemote(rawRemote, nil),
 		cleanRoot:   domain.TruncateRunes(strings.TrimSpace(in.RepoRoot), 1024),
 		cleanCWD:    strings.TrimSpace(in.CWD),
+		folder:      domain.ArrivalFolder{Proof: domain.TruncateRunes(strings.TrimSpace(in.FolderProof), 200), CaseInsensitive: in.PathCaseInsensitive},
 		sessionKey:  strings.TrimSpace(in.SessionKey),
 		wakeMode:    declareWakeMode(in.WakeMode, agentType, adapter),
 	}, nil
@@ -298,7 +304,7 @@ func (s *Service) attachExistingDeclaredSessionInTx(txCtx context.Context, actor
 	if err != nil {
 		return DeclareSessionResult{}, false, err
 	}
-	repoID, err := s.stores.Bindings.ResolveAndLinkRepository(txCtx, actor.UserID, attached.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD)
+	repoID, err := s.stores.Bindings.ResolveAndLinkRepository(txCtx, actor.UserID, attached.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD, idn.folder)
 	if err != nil {
 		return DeclareSessionResult{}, false, err
 	}
@@ -352,7 +358,7 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 	if _, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, agent.ID, created.ID, now); err != nil {
 		return DeclareSessionResult{}, err
 	}
-	repoID, err := s.stores.Bindings.ResolveAndLinkRepository(txCtx, actor.UserID, created.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD)
+	repoID, err := s.stores.Bindings.ResolveAndLinkRepository(txCtx, actor.UserID, created.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD, idn.folder)
 	if err != nil {
 		return DeclareSessionResult{}, err
 	}

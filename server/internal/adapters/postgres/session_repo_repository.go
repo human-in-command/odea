@@ -26,6 +26,7 @@ func (r *SessionRepo) ResolveAndLinkRepository(
 	ctx context.Context,
 	ownerUserID, sessionID int64,
 	machineName, repoRemote, repoRoot, cwd string,
+	folder domain.ArrivalFolder,
 ) (*int64, error) {
 	if ownerUserID <= 0 || sessionID <= 0 {
 		return nil, nil
@@ -64,7 +65,7 @@ func (r *SessionRepo) ResolveAndLinkRepository(
 		}
 		return nil, nil
 	}
-	if err := ensureArrivalPresence(ctx, q, repoID, resolution, normRemote, cleanRoot, cleanCWD); err != nil {
+	if err := ensureArrivalPresence(ctx, q, repoID, resolution, normRemote, cleanRoot, cleanCWD, folder); err != nil {
 		return nil, err
 	}
 	if _, err := q.Exec(ctx, `UPDATE sessions SET repository_id = $2 WHERE id = $1`, sessionID, repoID); err != nil {
@@ -172,7 +173,7 @@ func findOrCreateArrivalRepository(ctx context.Context, q Querier, resolution se
 
 // ensureArrivalPresence upserts the machine presence for the resolved
 // repository at the session's root (or cwd when only a remote is known).
-func ensureArrivalPresence(ctx context.Context, q Querier, repoID int64, resolution sessionArrivalResolution, normRemote, cleanRoot, cleanCWD string) error {
+func ensureArrivalPresence(ctx context.Context, q Querier, repoID int64, resolution sessionArrivalResolution, normRemote, cleanRoot, cleanCWD string, folder domain.ArrivalFolder) error {
 	presencePath := cleanRoot
 	if presencePath == "" && normRemote != "" {
 		presencePath = cleanCWD
@@ -195,14 +196,14 @@ func ensureArrivalPresence(ctx context.Context, q Querier, repoID int64, resolut
 	// The repository was tied to this session by its remote key, an alias or an
 	// existing folder, never by name: a declared folder elsewhere is a move unless
 	// another live session still works there, in which case nothing is rewritten.
-	hold, err := arrivalHoldsDeclaredFolder(ctx, q, repoID, resolution, presencePath)
+	hold, err := arrivalHoldsDeclaredFolder(ctx, q, repoID, resolution, presencePath, folder)
 	if err != nil || hold {
 		return err
 	}
 	return ensurePresenceFromSession(
 		ctx, q, repoID, resolution.meta.machineID,
 		domain.TruncateRunes(presencePath, domain.ProjectPathMax),
-		resolution.now, agentHandle,
+		resolution.now, agentHandle, folder.Proof,
 	)
 }
 
@@ -491,20 +492,41 @@ func findRepositoryByPresencePath(
 }
 
 // arrivalHoldsDeclaredFolder reports whether the repository's declared folder on the
-// session's machine must stay as is: it differs from the arrival path and another live
-// session of the repository still works in it (a clone, not a move).
-func arrivalHoldsDeclaredFolder(ctx context.Context, q Querier, repoID int64, resolution sessionArrivalResolution, arrivalPath string) (bool, error) {
-	var declared string
+// session's machine must stay as is (domain.DecideRepositoryMove): another folder than
+// the arriving one, or one still worked in by another live session.
+func arrivalHoldsDeclaredFolder(ctx context.Context, q Querier, repoID int64, resolution sessionArrivalResolution, arrivalPath string, folder domain.ArrivalFolder) (bool, error) {
+	var (
+		declared string
+		proof    *string
+	)
 	err := q.QueryRow(ctx, `
-		SELECT path FROM repository_presences
+		SELECT path, local_proof FROM repository_presences
 		WHERE repository_id = $1 AND machine_id = $2 AND archived_at IS NULL
-	`, repoID, resolution.meta.machineID).Scan(&declared)
+	`, repoID, resolution.meta.machineID).Scan(&declared, &proof)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return false, nil
 		}
 		return false, fmt.Errorf("load declared folder of repository %d: %w", repoID, err)
 	}
+	live, err := listLiveRepositoryFolders(ctx, q, repoID, resolution.meta.machineID, resolution.sessionID, resolution.now.Add(-domain.RepositoryMoveLiveWindow))
+	if err != nil {
+		return false, err
+	}
+	decision := domain.DecideRepositoryMove(domain.MoveInput{
+		DeclaredPath:     declared,
+		ArrivalPath:      arrivalPath,
+		DeclaredProof:    derefText(proof),
+		ArrivalProof:     folder.Proof,
+		OtherLiveFolders: live,
+		CaseInsensitive:  folder.CaseInsensitive,
+	})
+	return decision == domain.RepositoryMoveAmbiguous, nil
+}
+
+// listLiveRepositoryFolders lists the working folders of a repository's sessions on a
+// machine that are still open and were seen since the given time, leaving one session out.
+func listLiveRepositoryFolders(ctx context.Context, q Querier, repoID, machineID, exceptSessionID int64, since time.Time) ([]string, error) {
 	rows, err := q.Query(ctx, `
 		SELECT COALESCE(NULLIF(s.repo_root, ''), s.cwd, '')
 		FROM sessions s
@@ -514,21 +536,18 @@ func arrivalHoldsDeclaredFolder(ctx context.Context, q Querier, repoID int64, re
 		  AND s.id <> $3
 		  AND s.ended_at IS NULL
 		  AND s.last_seen_at > $4
-	`, repoID, resolution.meta.machineID, resolution.sessionID, resolution.now.Add(-domain.RepositoryMoveLiveWindow))
+	`, repoID, machineID, exceptSessionID, since.UTC())
 	if err != nil {
-		return false, fmt.Errorf("list live folders of repository %d: %w", repoID, err)
+		return nil, fmt.Errorf("list live folders of repository %d: %w", repoID, err)
 	}
 	defer rows.Close()
 	var folders []string
 	for rows.Next() {
 		var f string
 		if err := rows.Scan(&f); err != nil {
-			return false, fmt.Errorf("scan live folder: %w", err)
+			return nil, fmt.Errorf("scan live folder: %w", err)
 		}
 		folders = append(folders, f)
 	}
-	if err := rows.Err(); err != nil {
-		return false, err
-	}
-	return domain.DecideRepositoryMove(declared, arrivalPath, folders) == domain.RepositoryMoveAmbiguous, nil
+	return folders, rows.Err()
 }

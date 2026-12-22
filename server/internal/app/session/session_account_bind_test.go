@@ -59,7 +59,7 @@ func (r *bindStubSessionRepo) AcceptPendingInvitations(context.Context, int64, i
 	return 0, nil
 }
 
-func (r *bindStubSessionRepo) ResolveAndLinkRepository(context.Context, int64, int64, string, string, string, string) (*int64, error) {
+func (r *bindStubSessionRepo) ResolveAndLinkRepository(context.Context, int64, int64, string, string, string, string, domain.ArrivalFolder) (*int64, error) {
 	return nil, nil
 }
 

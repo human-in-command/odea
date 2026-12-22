@@ -197,29 +197,33 @@ type Quotas struct {
 // `SignalDe` reads back a decoded JSON value (received request, or state
 // resumed from disk).
 type Signal struct {
-	Tool            string
-	SessionID       int64
-	WithSessionID   bool
-	Key             string
-	PID             int
-	WithPID         bool
-	Socket          string
-	Token           string
-	Mode            string
-	Name            string
-	Repository      string
-	Cwd             string
-	Remote          string
-	RepoRoot        string
-	Access          string
-	Source          string
-	Role            string
-	Shell           string
-	Inbox           bool
-	WithInbox       bool
-	SignalledAt     float64
-	WithSignalledAt bool
-	LiveWatch       bool
+	Tool          string
+	SessionID     int64
+	WithSessionID bool
+	Key           string
+	PID           int
+	WithPID       bool
+	Socket        string
+	Token         string
+	Mode          string
+	Name          string
+	Repository    string
+	Cwd           string
+	Remote        string
+	RepoRoot      string
+	// FolderProof and PathCaseInsensitive describe the git root folder on this machine
+	// (machine.FolderProof, machine.PathCaseInsensitive), sent with the declaration.
+	FolderProof         string
+	PathCaseInsensitive bool
+	Access              string
+	Source              string
+	Role                string
+	Shell               string
+	Inbox               bool
+	WithInbox           bool
+	SignalledAt         float64
+	WithSignalledAt     bool
+	LiveWatch           bool
 	// Action: the number of the spawn action the session is born from, when
 	// the connector knows it; 0 otherwise. Job: the Claude Code job
 	// (`CLAUDE_JOB_DIR`), from which the `claude` hook shim draws it.
