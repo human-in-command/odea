@@ -11,13 +11,13 @@ import (
 	"odea/server/internal/domain"
 )
 
-func TestHiddenNewerModelsMigration000077(t *testing.T) {
+func TestHiddenNewerModelsMigration000079(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000077_")); err != nil {
-		t.Fatalf("migrate pre-000077: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000079_")); err != nil {
+		t.Fatalf("migrate pre-000079: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO user_level_model_choices (owner_user_id, tool, provider, level_rank, model_id)
@@ -26,14 +26,14 @@ func TestHiddenNewerModelsMigration000077(t *testing.T) {
 		t.Fatalf("seed choice: %v", err)
 	}
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000077: %v", err)
+		t.Fatalf("migrate 000079: %v", err)
 	}
-	body, err := fs.ReadFile(migrations.FS, "000077_hidden_newer_models.sql")
+	body, err := fs.ReadFile(migrations.FS, "000079_hidden_newer_models.sql")
 	if err != nil {
-		t.Fatalf("read 000077: %v", err)
+		t.Fatalf("read 000079: %v", err)
 	}
 	if _, err := pool.Exec(ctx, string(body)); err != nil {
-		t.Fatalf("re-run 000077: %v", err)
+		t.Fatalf("re-run 000079: %v", err)
 	}
 
 	repo := postgres.NewOrchestrationRepo(pool)
