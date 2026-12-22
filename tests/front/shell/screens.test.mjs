@@ -20,6 +20,7 @@ import {
   pollZoneOf,
   routeOfScreen,
   screenById,
+  isRecentReadingAnswer,
   screenByRoute,
   viewForPathHead,
 } from '../../../web/js/shell/screens-pure.js';
@@ -136,4 +137,18 @@ test('every registered screen route and former route is served by Go SPA static.
       assert.ok(goFormer.has(f), `former route ${f} (screen ${s.id}) missing from static.go formerScreens`);
     }
   }
+});
+
+// #2020: an empty answer of /api/v3/ui/recent is ignored before the reading is recorded, so
+// the next read starts again from the same point.
+test('an empty answer of the recent activity read is ignored (#2020)', () => {
+  for (const empty of [null, undefined, '', 0, false]) {
+    assert.equal(isRecentReadingAnswer(empty), false, `ignored: ${JSON.stringify(empty)}`);
+  }
+  assert.equal(isRecentReadingAnswer({ last_id: 7, activity_rev: 3 }), true);
+  assert.equal(isRecentReadingAnswer({}), true);
+  const src = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../web/js/shell/screens.js'), 'utf8');
+  const guard = src.indexOf('if (!isRecentReadingAnswer(r)) return;');
+  const record = src.indexOf('netPureMod.recordReading(networkReading, r, Date.now());');
+  assert.ok(guard > 0 && record > guard, 'the guard runs before the reading is recorded');
 });

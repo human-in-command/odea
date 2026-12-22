@@ -9,6 +9,7 @@
 
 import { $, api, clear, h } from '../core/core.js';
 import { POLL_DELAY_MS } from '../core/core-pure.js';
+import { isRecentReadingAnswer } from './screens-pure.js';
 import { current } from './state.js';
 import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../documents/all-documents-pure.js';
 import { tn } from '../i18n/i18n-pure.js';
@@ -109,8 +110,10 @@ export async function followNetworkActivity(onActivityRev) {
   try {
     r = await api('GET', '/api/v3/ui/recent?' + reading.params.join('&'), undefined, POLL_DELAY);
   } catch (e) { return; }
+  // An empty answer is ignored (#2020): the next read starts again from the same point.
+  if (!isRecentReadingAnswer(r)) return;
   netPureMod.recordReading(networkReading, r, Date.now());
-  if (r && r.activity_rev !== undefined && onActivityRev) onActivityRev(r.activity_rev);
+  if (r.activity_rev !== undefined && onActivityRev) onActivityRev(r.activity_rev);
   sceneMod.networkActivity(r, reading.reprise);
 }
 
