@@ -1,6 +1,7 @@
 package machine
 
 import (
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"testing"
@@ -68,8 +69,7 @@ func TestFindExecutableOutsidePath(t *testing.T) {
 	const name = "odea-test-tool"
 	home := t.TempDir()
 	t.Setenv("PATH", t.TempDir())
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
+	testhome.Set(t, home)
 	if p := FindExecutable(name); p != "" {
 		t.Fatalf("nothing installed: %q", p)
 	}

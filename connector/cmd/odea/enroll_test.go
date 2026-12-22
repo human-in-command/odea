@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,8 +54,7 @@ func TestRunEnrollPersistsURLAndMachineInConfig(t *testing.T) {
 	t.Cleanup(func() { api.Transport = prevTransport })
 
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
+	testhome.Set(t, home)
 	t.Setenv("ODEA_URL", "")
 
 	var out strings.Builder
@@ -105,8 +105,7 @@ func TestLocalURLRejectsNonString(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := t.TempDir()
-			t.Setenv("HOME", home)
-			t.Setenv("USERPROFILE", home)
+			testhome.Set(t, home)
 			t.Setenv("ODEA_URL", tc.envURL)
 			paths, err := state.Here()
 			if err != nil {

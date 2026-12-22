@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"odea/connector/internal/testhome"
 	"strings"
 	"testing"
 
@@ -172,7 +173,7 @@ func TestSystemOptions(t *testing.T) {
 	}
 	// `update --apres-arret` / `mettre-a-jour --apres-arret` stays accepted for
 	// the systemd `ExecStopPost` self-update rollback contract.
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	for _, cmd := range []string{"update", "mettre-a-jour"} {
 		var output strings.Builder
 		if code := launch(nil, []string{cmd, "--apres-arret"}, nil, &output, &output); code != grammar.OK {

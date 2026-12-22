@@ -6,6 +6,7 @@ package connector
 
 import (
 	"encoding/json"
+	"odea/connector/internal/testhome"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,7 +41,7 @@ func throwawayClaude(t *testing.T) (*claude.Claude, string) {
 		t.Skip("arrêt non porté sur ce système")
 	}
 	d := t.TempDir()
-	t.Setenv("HOME", d)
+	testhome.Set(t, d)
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	root := filepath.Join(d, "cc")
 	if err := os.MkdirAll(filepath.Join(root, "sessions"), 0o700); err != nil {
