@@ -46,13 +46,44 @@ import { failureReason, formatSpawnRefusalHeadline, isStructuredSpawnRefusal } f
 
 export { awaitingDelivery, readableName };
 
-/** The renderer of each kind of event alone, by family of events. */
-const KIND_RENDERERS = { ...LIFECYCLE_RENDERERS, ...DOCUMENT_RENDERERS, ...NOTICE_RENDERERS };
+/** @typedef {import('./events-shared-pure.js').ThreadLine} ThreadLine */
+/** @typedef {import('./events-shared-pure.js').EventRendering} EventRendering */
+/** @typedef {import('./events-shared-pure.js').EventPayload} EventPayload */
 
+/**
+ * A group of consecutive lines: `m` the representative (the anchor, the time), `membres` the
+ * whole sequence, `rendu` its rendering (null: the normal message rendering).
+ * @typedef {{m: ThreadLine, membres: ThreadLine[], rendu: EventRendering | null}} ThreadGroup
+ */
+
+/**
+ * The document state a document line is read against, as documents-pure.js and messages-events.js
+ * build it: `regle` (a rule already decided it), `suiviFichiers` (its files are followed), and the
+ * state of the document.
+ * @typedef {{state?: string | null, regle?: boolean | null, suiviFichiers?: boolean | null,
+ *   libelle?: string | null, nature?: string | null}} DocState
+ */
+
+/** The renderer of each kind of event alone, by family of events. */
+/**
+ * @typedef {(d: EventPayload, first: ThreadLine) => EventRendering | null} KindRenderer
+ */
+/**
+ * Each renderer reads the data its own kind carries (EventDataByName). The table is looked up by
+ * kind name only, so a renderer is called with the line's payload, which the server sends as the
+ * union of the kinds' shapes: the cast only states that union, and each renderer reads its own fields.
+ * @type {Record<string, KindRenderer>}
+ */
+// The three maps share the renderer shape; the spread gives one record keyed by event kind.
+const KIND_RENDERERS = /** @type {Record<string, KindRenderer>} */ ({ ...LIFECYCLE_RENDERERS, ...DOCUMENT_RENDERERS, ...NOTICE_RENDERERS });
+
+/** @param {ThreadLine | null | undefined} m @returns {boolean} */
 const invitationByLaunch = (m) =>
-  m && m.event === 'invited' && payload(m).cause === 'launch';
+  !!m && m.event === 'invited' && payload(m).cause === 'launch';
+/** @param {ThreadLine | null | undefined} m @returns {boolean} */
 const withdrawalBySystem = (m) =>
-  m && m.event === 'removed' && removedBySystem(payload(m));
+  !!m && m.event === 'removed' && removedBySystem(payload(m));
+/** @param {ThreadLine | null | undefined} m @returns {boolean} */
 const isDeckFileAddition = (m) => {
   if (!m || m.kind !== 'system' || m.event !== 'document') return false;
   const d = payload(m);
@@ -64,6 +95,7 @@ const isDeckFileAddition = (m) => {
  * the pill "Question retirée par X — raison" stays. Without the title: it lives on the card,
  * absent from the pages read. `retiree` is the line.
  */
+/** @param {ThreadLine} withdrawn @returns {EventRendering} */
 function loneWithdrawnQuestionRendering(withdrawn) {
   const d = payload(withdrawn);
   const who = readableName(actorName(d));
@@ -82,6 +114,7 @@ function loneWithdrawnQuestionRendering(withdrawn) {
  * null if `m` is not an event line (normal rendering applies). An unknown kind keeps the
  * server's text (`neutre`).
  */
+/** @param {ThreadLine | null | undefined} m @returns {EventRendering | null} */
 export function eventRendering(m) {
   if (!m || m.kind !== 'system') return null;
   return groupRendering([m]);
@@ -91,10 +124,11 @@ export function eventRendering(m) {
 /**
  * The line of an event group: the sentence of the sequence, or that of the kind alone. Pure.
  */
+/** @param {ThreadLine[]} members @returns {EventRendering | null} */
 function groupRendering(members) {
   const first = members[0];
   const d = payload(first);
-  if (d.cause === 'gateway' && ['invited', 'joined', 'removed'].includes(first.event)) {
+  if (d.cause === 'gateway' && first.event && ['invited', 'joined', 'removed'].includes(first.event)) {
     const rendered = gatewayRendering(first.event, d);
     if (rendered) return rendered;
   }
@@ -164,7 +198,7 @@ function groupRendering(members) {
     if (scheduled) return scheduled;
   }
   // -- kinds alone
-  const renderer = Object.hasOwn(KIND_RENDERERS, first.event) ? KIND_RENDERERS[first.event] : null;
+  const renderer = first.event && Object.hasOwn(KIND_RENDERERS, first.event) ? KIND_RENDERERS[first.event] : null;
   const rendered = renderer ? renderer(d, first) : null;
   if (rendered) return rendered;
   // An unknown kind, or an older line without an event: the server's text, as is (neutral
@@ -181,6 +215,7 @@ function groupRendering(members) {
  * The line of a human action on a block of a review deck: `block_status` (the decision) or
  * `block_remark`. Pure.
  */
+/** @param {ThreadLine | null | undefined} m @returns {boolean} */
 export function isBlockLine(m) {
   return !!m && m.kind === 'system'
     && (m.event === 'block_status' || m.event === 'block_remark');
@@ -189,6 +224,7 @@ export function isBlockLine(m) {
 /**
  * The line of the human's remark on a whole document: `document_remark`. Pure.
  */
+/** @param {ThreadLine | null | undefined} m @returns {boolean} */
 export function isDocumentRemarkLine(m) {
   return !!m && m.kind === 'system' && m.event === 'document_remark';
 }
@@ -199,7 +235,9 @@ export function isDocumentRemarkLine(m) {
  * Each group: `{m, membres, rendu}`: `m` is the representative (the anchor, the time),
  * `membres` the whole sequence. Pure, tested with real data from the database.
  */
+/** @param {ThreadLine[] | null | undefined} items @returns {ThreadGroup[]} */
 export function mergeEvents(items) {
+  /** @type {ThreadGroup[]} */
   const out = [];
   for (const m of items || []) {
     const latest = out[out.length - 1];
@@ -221,6 +259,7 @@ export function mergeEvents(items) {
  * pill disappears. The line alone (card outside pages) stays a pill. Pure. Returns
  * `{valeurs: Map(idDemande -> {qui, raison}), absorbees: Set(line id)}`.
  */
+/** @param {ThreadGroup[] | null | undefined} groups */
 export function pageWithdrawals(groups) {
   const values = new Map();
   const lines = new Map(); // request id -> id of the line that carries the withdrawal
@@ -250,6 +289,12 @@ export function pageWithdrawals(groups) {
  * action), the card rendered at the heartbeat stayed full, only reduced on reload. Pure,
  * does not touch the received question.
  */
+/**
+ * @template {object} T
+ * @param {T} question
+ * @param {ThreadLine} line
+ * @returns {T & {removed_at: string, removal_reason: string | null}}
+ */
 export function withdrawnQuestion(question, line) {
   const d = payload(line);
   return { ...question, removed_at: line.created_at, removal_reason: d.reason || null };
@@ -260,6 +305,12 @@ export function withdrawnQuestion(question, line) {
  * on it (as `withdrawnQuestion` sets the withdrawal): the card loses its answer controls.
  * Pure, touches neither the question nor the answer received.
  */
+/**
+ * @template {object} T
+ * @param {T} question
+ * @param {ThreadLine} answer
+ * @returns {T & {answered_at: string}}
+ */
 export function answeredQuestion(question, answer) {
   return { ...question, answered_at: answer.created_at };
 }
@@ -268,6 +319,7 @@ export function answeredQuestion(question, answer) {
  * Does the current group accept `m` as a continuation? Pure. The group of a question
  * (rendering still null) only accepts its withdrawal line.
  */
+/** @param {ThreadGroup} group @param {ThreadLine} m @returns {boolean} */
 function groupAccepts(group, m) {
   const firstOnes = group.membres;
   const first = firstOnes[0];
@@ -319,10 +371,10 @@ function groupAccepts(group, m) {
  */
 /**
  * The alert of a launch that failed: the breaker of automatic handoffs says its own sentence.
- * @param {any} d
+ * @param {EventPayload} d
  */
 function launchFailedAlert(d) {
-  if (!d.reason && d.abandoned_auto > 0) {
+  if (!d.reason && (d.abandoned_auto ?? 0) > 0) {
     return { niveau: 'alerte', qui: null,
       action: tp('ev.auto_handoffs_suspended', { n: d.abandoned_auto }), sousTitre: null };
   }
@@ -333,10 +385,10 @@ function launchFailedAlert(d) {
 
 /**
  * The alert of an end that failed: before any session was known, only the action is.
- * @param {any} d
+ * @param {EventPayload} d
  */
 function endFailedAlert(d) {
-  if (!d.session && d.action > 0) {
+  if (!d.session && Number(d.action) > 0) {
     return { niveau: 'alerte', qui: null, action: tp('ev.action_orphan_end_failed'), sousTitre: d.reason || null };
   }
   return { niveau: 'alerte', qui: null,
@@ -347,6 +399,11 @@ function endFailedAlert(d) {
 /**
  * Whether `m` is a file-addition pill for a document currently in `draft` state.
  * Draft file additions are hidden in the thread view; historical pills without a draft state stay visible.
+ */
+/**
+ * @param {ThreadLine | null | undefined} m
+ * @param {DocState | null} [docState]
+ * @returns {boolean}
  */
 export function isDraftFilePill(m, docState = null) {
   if (!m || m.kind !== 'system' || m.event !== 'document') return false;
@@ -362,13 +419,17 @@ export function isDraftFilePill(m, docState = null) {
  * @property {string} niveau
  * @property {string | null} qui
  * @property {string} action
- * @property {any} sousTitre a text, or null
+ * @property {string | null} sousTitre a text, or null
  * @property {string} [nature]
  * @property {number | null} [round]
  * @property {number[]} [attachmentIds]
  */
 
-/** @returns {EventLevel | null} */
+/**
+ * @param {ThreadLine | null | undefined} m
+ * @param {DocState | null} [docState]
+ * @returns {EventLevel | null}
+ */
 export function classifyEvent(m, docState = null) {
   if (!m || m.kind !== 'system' || !m.event) return null;
   const d = payload(m);
@@ -480,6 +541,11 @@ export function classifyEvent(m, docState = null) {
 
 /**
  * Returns whether an `invite_pending` event targets the currently signed-in user as owner.
+ */
+/**
+ * @param {{owner_user_id?: number | string | null, owner_name?: string | null} | null | undefined} eventData
+ * @param {{id?: number | string | null, display_name?: string | null, login?: string | null} | null | undefined} currentUser
+ * @returns {boolean}
  */
 export function isPendingInviteForCurrentUser(eventData, currentUser) {
   if (!eventData || !currentUser) return false;

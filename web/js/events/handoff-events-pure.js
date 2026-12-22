@@ -46,7 +46,7 @@ import { tp } from '../i18n/i18n-pure.js';
 /** @param {HandoffEventData} d @param {(name: string) => string} readableName @returns {string} */
 function handoffReasonSuffix(d, readableName) {
   const asked = d.requested_by === 'agent' && !d.requester ? tp('ev.asked_by_itself')
-    : d.requested_by ? tp('ev.asked_by', { qui: readableName(d.requester) }) : '';
+    : d.requested_by ? tp('ev.asked_by', { qui: readableName(d.requester || '') }) : '';
   const why = d.reason ? (asked ? tp('ev.colon') : tp('ev.sep')) + d.reason : '';
   return asked + why;
 }

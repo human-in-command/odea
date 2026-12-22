@@ -10,6 +10,9 @@ import { currentAppLanguage, tp } from '../i18n/i18n-pure.js';
 import { dateTime } from '../wakeups/wakeups-display-pure.js';
 import { actorName, awaitingDelivery, readableName } from './events-shared-pure.js';
 
+/** @typedef {import('./events-shared-pure.js').ThreadLine} ThreadLine */
+/** @typedef {import('./events-shared-pure.js').EventRendering} EventRendering */
+
 /**
  * The data of the event named K, as the server serves it (one shape per event name).
  * @template {keyof import('../../../tests/front/types/api.generated.js').EventDataByName} K
@@ -22,16 +25,21 @@ import { actorName, awaitingDelivery, readableName } from './events-shared-pure.
  * 2026-12-08T08:28:04Z."), as a short local line ("Réveil 41 programmé pour le 08/12
  * 09:28", Paris time); null for any other content.
  */
+/**
+ * @param {ThreadLine | null | undefined} m
+ * @returns {EventRendering | null}
+ */
 export function scheduledWakeupRendering(m) {
   const sm = /^Wakeup #(\d+) scheduled for (\S+?)\.?$/.exec((m && m.content) || '');
   const when = sm ? dateTime(sm[2]) : '';
-  return when ? { famille: 'reveil', ton: null, qui: null,
-    texte: tp('ev.wakeup_scheduled', { n: sm[1], quand: when }) } : null;
+  if (!sm || !when) return null;
+  return { famille: 'reveil', ton: null, qui: null,
+    texte: tp('ev.wakeup_scheduled', { n: sm[1], quand: when }) };
 }
 
 /** The renderers of this family, keyed by event kind. */
 export const NOTICE_RENDERERS = {
-  /** @param {EventDataOf<'wake'>} d @param {*} first */
+  /** @param {EventDataOf<'wake'>} d @param {ThreadLine} first */
   wake: (d, first) => {
     if (d.number == null) {
       return scheduledWakeupRendering(first)
@@ -47,7 +55,7 @@ export const NOTICE_RENDERERS = {
     }
     return { famille: 'reveil', ton: null, qui: null, texte: tp('ev.wakeup', { n: d.number, texte: d.text }) };
   },
-  /** @param {EventDataOf<'question_reminder'>} d @param {*} first */
+  /** @param {EventDataOf<'question_reminder'>} d @param {ThreadLine} first */
   question_reminder: (d, first) => {
     // `remind_at` in the event data, shown in local time; the raw content is only a fallback.
     const at = d.remind_at ? new Date(d.remind_at) : null;
@@ -63,7 +71,7 @@ export const NOTICE_RENDERERS = {
     const who = readableName(actorName(d));
     return { famille: 'question', ton: null, qui: who, texte: tp('ev.closed_question', { qui: who }) };
   },
-  /** @param {EventDataOf<'waiting_turn'>} d @param {*} first */
+  /** @param {EventDataOf<'waiting_turn'>} d @param {ThreadLine} first */
   waiting_turn: (d, first) => {
     // The server's text; "remis ✅" when the session has received the messages (its ✅
     // reaction on the line).
@@ -95,7 +103,7 @@ export const NOTICE_RENDERERS = {
       texte: tp('ev.invite_pending', { owner, agent, requester }),
     };
   },
-  /** @param {EventDataOf<'gateway_proposal'>} d @param {*} first */
+  /** @param {EventDataOf<'gateway_proposal'>} d @param {ThreadLine} first */
   gateway_proposal: (d, first) => {
     const action = d.action === 'rearm' || d.action === 'extend' || d.action === 'revoke' ? d.action : 'create';
     const rawContent = String((first && first.content) || '');
@@ -123,7 +131,7 @@ export const NOTICE_RENDERERS = {
       texte: tp(`ev.gw_prop_${action}`, { qui: who, nom: name, duree: duration }),
     };
   },
-  /** @param {EventDataOf<'gateway_proposal_decided'>} d @param {*} first */
+  /** @param {EventDataOf<'gateway_proposal_decided'>} d @param {ThreadLine} first */
   gateway_proposal_decided: (d, first) => {
     let action = d.action === 'rearm' || d.action === 'extend' || d.action === 'revoke' ? d.action : 'create';
     let state = d.state === 'rejected' ? 'rejected' : 'approved';

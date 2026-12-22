@@ -12,6 +12,10 @@ import { endLabel } from '../sessions/sessions-pure.js';
 import { failureReason, isStructuredSpawnRefusal, renderSpawnRefusal } from '../participants/spawn-refusal-pure.js';
 import { PROVIDER_LABEL, actorName, detail, becauseNote, chainNote, creditProvider, creditResumption, creditWait, creditWindow, entryReason, readableName, sessionName, zdrSessions, zdrSubscription } from './events-shared-pure.js';
 
+/** @typedef {import('./events-shared-pure.js').EventRendering} EventRendering */
+/** @typedef {import('./events-shared-pure.js').EventPayload} EventPayload */
+/** @typedef {import('./events-shared-pure.js').ThreadLine} ThreadLine */
+
 /**
  * The data of the event named K, as the server serves it (one shape per event name).
  * @template {keyof import('../../../tests/front/types/api.generated.js').EventDataByName} K
@@ -21,7 +25,7 @@ import { PROVIDER_LABEL, actorName, detail, becauseNote, chainNote, creditProvid
 
 /**
  * The guest of a gateway line: who was invited, who joined, who was removed.
- * @param {string} event @param {any} d @returns {string}
+ * @param {string} event @param {EventPayload} d @returns {string}
  */
 const gatewayGuest = (event, d) => String((event === 'invited' ? d.invitee : event === 'joined' ? d.participant : d.removed) || '');
 
@@ -29,11 +33,17 @@ const gatewayGuest = (event, d) => String((event === 'invited' ? d.invitee : eve
  * The life of a guest by code (`cause == 'gateway'`): the guest is the invitee, the
  * participant or the removed one, the actor the person acting.
  */
+/**
+ * @param {string} event
+ * @param {EventPayload} d
+ * @returns {EventRendering | null}
+ */
 export function gatewayRendering(event, d) {
   const guest = gatewayGuest(event, d);
   const par = actorName(d) ? readableName(actorName(d)) : '';
   const gw = detail(d.gateway);
   const step = gw.step || (event === 'joined' ? 'entry' : null);
+  /** @param {string} family @param {string | null} tone @param {string | null} who @param {string} key @returns {EventRendering} */
   const line = (family, tone, who, key) => ({ famille: family, ton: tone, qui: who,
     texte: tp(`ev.guest_${key}`, { qui: guest, par, dans: gw.in || '' }) });
   if (step === 'code') return line('arrivee', null, par, 'code');
@@ -47,11 +57,11 @@ export function gatewayRendering(event, d) {
 
 /**
  * Was the participant removed by the system itself (a session that ended, a muted one…)?
- * @param {any} d @returns {boolean}
+ * @param {EventPayload} d @returns {boolean}
  */
 export function removedBySystem(d) {
-  if (['system', 'session_ended', 'muted'].includes(d.cause)) return true;
-  if (['availability', 'team', 'departure'].includes(d.cause)) return false;
+  if (['system', 'session_ended', 'muted'].includes(String(d.cause))) return true;
+  if (['availability', 'team', 'departure'].includes(String(d.cause))) return false;
   return !!d.actor && d.actor.kind === 'system';
 }
 
@@ -59,6 +69,7 @@ export function removedBySystem(d) {
  * Leaving the thread, all routes ("domain/events.py::_retrait"), with the display name; the
  * consequences (creation passed on, mandate lifted) stay in the detail.
  */
+/** @param {EventPayload} d @returns {string} */
 function withdrawalText(d) {
   const who = readableName(d.removed);
   if (d.left_self) return tp('ev.left_thread', { qui: who });
@@ -163,16 +174,17 @@ const PARTICIPANT_RENDERERS = {
     return { famille: 'arrivee', ton: 'live', qui: null,
       texte: tp('ev.session_launched') + (d.machine ? tp('ev.on_machine', { machine: d.machine }) : '') };
   },
+  /** @param {EventPayload} d */
   spawn_refused: (d) => {
     return renderSpawnRefusal(d);
   },
-  /** @param {EventDataOf<'launch_failed'>} d @param {*} first */
+  /** @param {EventDataOf<'launch_failed'>} d @param {ThreadLine} first */
   launch_failed: (d, first) => {
     if (isStructuredSpawnRefusal(first.event, d)) {
       return renderSpawnRefusal(d);
     }
     // The breaker of automatic handoffs: no reason, only how many were given up.
-    if (!d.reason && d.abandoned_auto > 0) {
+    if (!d.reason && (d.abandoned_auto ?? 0) > 0) {
       return { famille: 'echec', ton: 'warn', qui: null,
         texte: tp('ev.auto_handoffs_suspended', { n: d.abandoned_auto }) };
     }
@@ -286,7 +298,7 @@ const PARTICIPANT_RENDERERS = {
   /** @param {EventDataOf<'end_failed'>} d */
   end_failed: (d) => {
     // An end that failed before any session was known: only the action is.
-    if (!d.session && d.action > 0) {
+    if (!d.session && Number(d.action) > 0) {
       return { famille: 'echec', ton: 'warn', qui: null,
         texte: tp('ev.orphan_end_failed', { action: d.action, raison: d.reason }) };
     }
