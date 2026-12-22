@@ -30,8 +30,11 @@ func (s *Service) LoadOperatorHumanAgentIDs(ctx context.Context, userID, primary
 }
 
 // SendDeckFeedback marks the deck seen (keeping it open in the human's view),
-// marks the origin deck reviewed when editable, and posts the feedback system
-// message in a single transaction.
+// closes the round the human reads on the origin deck when editable (a draft
+// stays a draft, see domain.DeckReviewClose), and posts the feedback system
+// message in a single transaction. The deck state is read before the
+// transaction, as the other deck fields already are: a concurrent change
+// between the read and the update is not detected.
 func (s *Service) SendDeckFeedback(
 	ctx context.Context,
 	userID int64,
@@ -54,8 +57,9 @@ func (s *Service) SendDeckFeedback(
 			return fmt.Errorf("mark deck read on send: %w", err)
 		}
 		if deck.IsOrigin && effectiveMode != domain.DeckAccessModeRead {
-			if err := s.stores.DeckReviews.MarkDeckReviewedOnFeedbackSend(txCtx, deck.ID, threadID, now); err != nil {
-				return fmt.Errorf("mark deck reviewed on send: %w", err)
+			_, next := domain.DeckReviewClose(deck.State, deck.Round)
+			if err := s.stores.DeckReviews.SetDeckStateOnFeedbackSend(txCtx, deck.ID, threadID, next, now); err != nil {
+				return fmt.Errorf("close deck round on send: %w", err)
 			}
 		}
 		id, err := s.stores.DeckReviews.InsertDeckSystemMessage(txCtx, th, humanAgentID, content, event, rawEventData, now)
@@ -71,9 +75,11 @@ func (s *Service) SendDeckFeedback(
 	return &mid, nil
 }
 
-// FinalizeDeckReviewExit files the deck read state, marks an editable origin
-// deck reviewed, and optionally posts the review exit system message in a
-// single transaction.
+// FinalizeDeckReviewExit files the deck read state, closes the round the human
+// reads on an editable origin deck (a draft stays a draft, see
+// domain.DeckReviewClose), and optionally posts the review exit system message
+// in a single transaction. As in SendDeckFeedback, the deck state is read
+// before the transaction.
 func (s *Service) FinalizeDeckReviewExit(
 	ctx context.Context,
 	userID int64,
@@ -107,8 +113,9 @@ func (s *Service) FinalizeDeckReviewExit(
 			return fmt.Errorf("file deck read on review exit: %w", err)
 		}
 		if deck.IsOrigin && effectiveMode != domain.DeckAccessModeRead {
-			if err := s.stores.DeckReviews.MarkDeckReviewedOnReviewExit(txCtx, deck.ID, th.ID, now); err != nil {
-				return fmt.Errorf("mark deck reviewed on review exit: %w", err)
+			_, next := domain.DeckReviewClose(deck.State, deck.Round)
+			if err := s.stores.DeckReviews.SetDeckStateOnReviewExit(txCtx, deck.ID, th.ID, next, now); err != nil {
+				return fmt.Errorf("close deck round on review exit: %w", err)
 			}
 		}
 		if !emit {
