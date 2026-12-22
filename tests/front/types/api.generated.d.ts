@@ -3161,6 +3161,9 @@ export interface Apiv3SessionEffortSummary {
 /** Go: odea/shared/apiv3.SessionEndReason */
 export type Apiv3SessionEndReason = 'detached' | 'expired' | 'failed' | 'handoff' | 'hibernated' | 'restarted' | 'session_left' | 'stop_requested' | 'token_revoked';
 
+/** Go: odea/shared/apiv3.SessionIdentityProof */
+export type Apiv3SessionIdentityProof = 'machine_token' | 'session_secret';
+
 /** Go: odea/shared/apiv3.SessionIgnoredField */
 export interface Apiv3SessionIgnoredField {
   field: string;
@@ -7873,6 +7876,7 @@ export interface SessionUiSessionItem {
   presence_at: string | null;
   handoff: SessionUiSessionHandoff | null;
   takeover_of: SessionUiSessionTakeoverOf | null;
+  identity_proof: Apiv3SessionIdentityProof;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/session.uiSessionLastActivity */

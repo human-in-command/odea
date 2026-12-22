@@ -35,6 +35,7 @@ func (r *SessionRepo) ListUISessions(ctx context.Context, ownerUserID int64) ([]
 			&sr.TokensInput, &sr.TokensOutput, &sr.TokensCacheRead, &sr.TokensCacheWrite, &sr.TokensCacheWrite5m, &sr.TokensCacheWrite1h, &sr.TokensRequests,
 			&sr.HandoffID, &sr.HandoffState, &sr.HandoffHasNote, &sr.HandoffTrigger, &sr.HandoffReason,
 			&sr.SpawnActionID, &sr.SpawnActionType, &sr.SpawnParameters,
+			&sr.SecretBound,
 		); err != nil {
 			return nil, fmt.Errorf("scan ui session row: %w", err)
 		}
@@ -242,7 +243,8 @@ func uiSessionsListQuery() string {
 		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
 		       sm.tokens_input, sm.tokens_output, sm.tokens_cache_read, sm.tokens_cache_write, sm.tokens_cache_write_5m, sm.tokens_cache_write_1h, sm.tokens_request_count,
 		       h.id, h.state, h.has_note, h.trigger_kind, h.reason,
-		       s.spawn_action_id, COALESCE(sa.type, ''), sa.parameters
+		       s.spawn_action_id, COALESCE(sa.type, ''), sa.parameters,
+		       s.secret_hash IS NOT NULL
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id

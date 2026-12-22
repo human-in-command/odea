@@ -307,6 +307,7 @@ func buildUISessionItem(bCtx uiSessionBuildContext, sr sessionports.UISessionLis
 		PresenceAt:          usageTimeStrPtr(presAt),
 		Handoff:             buildUISessionHandoff(sr),
 		TakeoverOf:          takeoverVal,
+		IdentityProof:       domain.SessionIdentityProofOf(sr.SecretBound),
 	}
 }
 

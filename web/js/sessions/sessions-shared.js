@@ -23,6 +23,7 @@ import { activitySession } from '../activity/activity.js';
 import { duration, timePart } from '../activity/activity-pure.js';
 import { toggleSelection, shownState, selectionState, endException, shortenedThreads,
   contextTooLarge, ALERT_THRESHOLD, contextGauge, workGauge, ringLevel, maxText } from './sessions-pure.js';
+import { identityProofKey } from './session-identity-pure.js';
 
 export { END_KEYS, endLabel } from './sessions-pure.js';
 
@@ -187,8 +188,9 @@ export function originTitle(s) {
 export function nameTitle(s) {
   const addr = formatAgentAddress(s, { shortModel: false });
   const ref = `${s.handle}#${s.code} · ${tp('ss.session_n', { id: s.id })}`;
+  const identity = identityProofKey(s.identity_proof);
   return [addr || ref, addr ? ref : null, blockedText(s), s.waiting, textPresence(s),
-    originTitle(s)].filter(Boolean).join('\n');
+    originTitle(s), identity ? tp(identity) : null].filter(Boolean).join('\n');
 }
 
 /**
