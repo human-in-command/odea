@@ -203,7 +203,10 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 				where = " — \"" + m.Subject + "\" (thread " + m.Thread + ")"
 			}
 		}
-		return "[Odea · Ariane thread] " + m.BreadcrumbKind + " — " + m.Author + ExternalLine(m.External) +
+		// The notice's ID leads, in ASCII, before any non-ASCII character: the
+		// wake-up proof looks for the first ASCII run of the text in the transcript
+		// (markerOf), and a header cut at "·" would be the same for every notice.
+		return "[Odea Ariane thread " + m.ID + "] " + m.BreadcrumbKind + " — " + m.Author + ExternalLine(m.External) +
 			where + "\n" + m.Content
 	}
 	requested := ""

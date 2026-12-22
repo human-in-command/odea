@@ -17,6 +17,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
+	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
 	"odea/connector/internal/version"
 	"odea/shared/apiv3"
@@ -354,7 +355,27 @@ func (c *Connector) DeclarationBody() *DeclarationBodyPayload {
 		Inventory:     c.Inventory(),
 		Installations: inst,
 		System:        machine.SystemView(c.Machine.System()),
+
+		LocalAllowedGlobalMCPs: c.localAllowedGlobalMCPs(),
 	}
+}
+
+// localAllowedGlobalMCPs reads config.json's `allowed_global_mcps` for the
+// declaration: nil when the key is absent, otherwise a (possibly empty) list
+// of the names Odea accepts. A name Odea would refuse is left out here and
+// stays allowed locally.
+func (c *Connector) localAllowedGlobalMCPs() *[]string {
+	list := mcpconf.ReadAllowedGlobals(c.Conf.GlobalMCPs())
+	if list == nil {
+		return nil
+	}
+	declared := make([]string, 0, len(list))
+	for _, name := range list {
+		if mcpconf.DeclarableGlobalName(name) {
+			declared = append(declared, name)
+		}
+	}
+	return &declared
 }
 
 func allInstallationsHaveTool(insts []apiv3.Installation) bool {

@@ -65,6 +65,7 @@ func TestLegacyDirFallback(t *testing.T) {
 		fresh.Update != filepath.Join(base, "state", "maj.json") ||
 		fresh.Lock != filepath.Join(base, "state", "connecteur.lock") ||
 		fresh.Catalog != filepath.Join(base, "state", "catalog.json") ||
+		fresh.Secrets != filepath.Join(base, "state", "session_secrets.json") ||
 		fresh.Journal != filepath.Join(base, "logs", "odea.log") ||
 		fresh.Backups != filepath.Join(base, "backups") {
 		t.Fatalf("fresh paths = %+v", fresh)
@@ -82,6 +83,7 @@ func TestLegacyDirFallback(t *testing.T) {
 		migrated.Update != filepath.Join(base, "etat", "maj.json") ||
 		migrated.Lock != filepath.Join(base, "etat", "connecteur.lock") ||
 		migrated.Catalog != filepath.Join(base, "etat", "catalog.json") ||
+		migrated.Secrets != filepath.Join(base, "etat", "session_secrets.json") ||
 		migrated.Journal != filepath.Join(base, "journal", "odea.log") ||
 		migrated.Backups != filepath.Join(base, "sauvegardes") {
 		t.Fatalf("legacy fallback paths = %+v", migrated)

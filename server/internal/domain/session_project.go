@@ -105,15 +105,24 @@ func cleanPresencePath(p string) string {
 	return strings.ToLower(strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(p), "\\", "/"), "/"))
 }
 
-// ProjectIslandKey returns the short repository key used for Network islands, positions,
-// and colors: the last segment of CanonicalKey normalized via NormalizeRepositorySlug.
-func ProjectIslandKey(p ProjectIndexRepo) string {
-	k := strings.TrimSpace(p.CanonicalKey)
-	if k == "" {
-		return ""
+// lastSegment returns the trimmed text after the last slash in s.
+func lastSegment(s string) string {
+	s = strings.TrimSpace(s)
+	if idx := strings.LastIndex(s, "/"); idx >= 0 {
+		s = s[idx+1:]
 	}
-	if idx := strings.LastIndex(k, "/"); idx >= 0 {
-		k = k[idx+1:]
+	return strings.TrimSpace(s)
+}
+
+// ProjectIslandKey returns the short repository key used for Network islands, positions,
+// and colors: the last segment of DisplayName normalized via NormalizeRepositorySlug,
+// falling back to the last segment of CanonicalKey when the display segment is empty. A
+// merged project's surviving record can carry a canonical key ending in another project's
+// name while its display name differs, so the display name is the source of the island name.
+func ProjectIslandKey(p ProjectIndexRepo) string {
+	k := lastSegment(p.DisplayName)
+	if k == "" {
+		k = lastSegment(p.CanonicalKey)
 	}
 	if k == "" {
 		return ""

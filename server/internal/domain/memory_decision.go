@@ -1,0 +1,117 @@
+package domain
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+	"time"
+
+	"odea/shared/apiv3"
+)
+
+// MemoryDecisionSource aliases apiv3.MemoryDecisionSource.
+type MemoryDecisionSource = apiv3.MemoryDecisionSource
+
+// Memory decision sources.
+const (
+	MemoryDecisionSourceCard     = apiv3.MemoryDecisionSourceCard
+	MemoryDecisionSourceRegister = apiv3.MemoryDecisionSourceRegister
+)
+
+// MemoryDecision is a decision as memory reads it, where it was taken: an
+// answered card or a decision entry of a thread's register. Nothing is copied.
+type MemoryDecision struct {
+	Source      MemoryDecisionSource
+	ID          int64 // the card's message, or the register entry
+	ThreadID    int64
+	At          time.Time
+	Question    string // empty for a register entry
+	Answer      string
+	SaidByHuman bool
+}
+
+// MemoryCard holds the fields of a card that decide whether it is a decision.
+type MemoryCard struct {
+	MessageID       int64
+	ThreadID        int64
+	Question        string
+	Options         []string
+	AnswerOptions   []int // 0-based indexes into Options
+	AnswerText      string
+	AnsweredAt      *time.Time
+	AnsweredByHuman bool
+	WithdrawnAt     *time.Time
+	DeletedAt       *time.Time
+}
+
+// MemoryRegisterEntry holds the fields of a register entry.
+type MemoryRegisterEntry struct {
+	ID          int64
+	ThreadID    int64
+	Kind        DecisionKind
+	Text        string
+	SaidByHuman bool
+	At          time.Time
+}
+
+// memoryAnswerSeparator joins the chosen options and the written answer, as
+// the answer message of a card does.
+const memoryAnswerSeparator = " — "
+
+// MemoryDecisionFromCard reads an answered card as a decision. A card is a
+// decision only when it was answered and is neither withdrawn nor deleted:
+// closing or withdrawing a card decides nothing. The answer is the chosen
+// options, then the whole written text.
+func MemoryDecisionFromCard(c MemoryCard) (MemoryDecision, bool) {
+	if c.AnsweredAt == nil || c.WithdrawnAt != nil || c.DeletedAt != nil {
+		return MemoryDecision{}, false
+	}
+	parts := make([]string, 0, len(c.AnswerOptions)+1)
+	for _, idx := range c.AnswerOptions {
+		if idx >= 0 && idx < len(c.Options) {
+			parts = append(parts, c.Options[idx])
+		}
+	}
+	if text := strings.TrimSpace(c.AnswerText); text != "" {
+		parts = append(parts, text)
+	}
+	return MemoryDecision{
+		Source:      MemoryDecisionSourceCard,
+		ID:          c.MessageID,
+		ThreadID:    c.ThreadID,
+		At:          *c.AnsweredAt,
+		Question:    c.Question,
+		Answer:      strings.Join(parts, memoryAnswerSeparator),
+		SaidByHuman: c.AnsweredByHuman,
+	}, true
+}
+
+// MemoryDecisionFromRegister reads a register entry as a decision: only the
+// entries of kind decision are; closings, renames and mandates are not.
+func MemoryDecisionFromRegister(e MemoryRegisterEntry) (MemoryDecision, bool) {
+	if e.Kind != DecisionKindDecision {
+		return MemoryDecision{}, false
+	}
+	return MemoryDecision{
+		Source:      MemoryDecisionSourceRegister,
+		ID:          e.ID,
+		ThreadID:    e.ThreadID,
+		At:          e.At,
+		Answer:      e.Text,
+		SaidByHuman: e.SaidByHuman,
+	}, true
+}
+
+// SortMemoryDecisions orders decisions most recent first; equal times fall
+// back to source, then id, descending, so the order never depends on input.
+func SortMemoryDecisions(ds []MemoryDecision) {
+	slices.SortStableFunc(ds, func(a, b MemoryDecision) int {
+		if c := b.At.Compare(a.At); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(b.Source, a.Source); c != 0 {
+			return c
+		}
+		return cmp.Compare(b.ID, a.ID)
+	})
+}

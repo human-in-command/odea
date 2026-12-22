@@ -201,6 +201,7 @@
     "../../web/js/threads/permission-pure.js",
     "../../web/js/threads/question-bubble-pure.js",
     "../../web/js/threads/share-pure.js",
+    "../../web/js/threads/thread-filter-pure.js",
     "../../web/js/threads/thread-sections-pure.js",
     "../../web/js/usage/usage-calls-pure.js",
     "../../web/js/usage/usage-explore-chart-pure.js",

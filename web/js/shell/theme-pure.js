@@ -3,7 +3,7 @@
  * System), dark palette (Sidereal by default, Emerald, Hologram/Cyan, Forge) and 3D style of
  * the Network view (Sidereal `g`, Hologram `i`, Forge `j`). Each preference lives in
  * localStorage and is applied before the first render by theme-boot.js.
- * Pure logic (neither DOM nor network), tested by node tests/front/theme.test.mjs.
+ * Pure logic (neither DOM nor network), tested by node tests/front/shell/theme.test.mjs.
  */
 
 // @ts-check

@@ -337,6 +337,37 @@ func (r *ContentRepo) AddThreadParticipant(ctx context.Context, threadID, agentI
 	return nil
 }
 
+// ListOpenParticipantSessionIDs lists the open sessions of the non-human
+// participants of a thread, whatever their delivery state.
+func (r *ContentRepo) ListOpenParticipantSessionIDs(ctx context.Context, threadID int64) ([]int64, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT DISTINCT s.id
+		FROM thread_participants tp
+		JOIN agents a ON a.id = tp.agent_id
+		JOIN sessions s ON s.agent_id = tp.agent_id
+		WHERE tp.thread_id = $1
+		  AND s.ended_at IS NULL
+		  AND (tp.session_id IS NULL OR tp.session_id = s.id)
+		  AND a.agent_type NOT IN ('human', 'humain')
+		ORDER BY s.id
+	`, threadID)
+	if err != nil {
+		return nil, fmt.Errorf("list open participant sessions for thread %d: %w", threadID, err)
+	}
+	defer rows.Close()
+
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan open participant session id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 func (r *ContentRepo) ListActiveParticipantSessionIDs(ctx context.Context, threadID int64) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `

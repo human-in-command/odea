@@ -98,6 +98,8 @@ linters:
               desc: app/shared must not depend on domain ports.
             - pkg: odea/server/internal/ports/machines
               desc: app/shared must not depend on domain ports.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/shared must not depend on domain ports.
             - pkg: odea/server/internal/ports/messaging
               desc: app/shared must not depend on domain ports.
             - pkg: odea/server/internal/ports/orchestration
@@ -130,6 +132,8 @@ linters:
               desc: app/auth cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: app/auth cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/auth cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: app/auth cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -162,6 +166,8 @@ linters:
               desc: app/content cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: app/content cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/content cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: app/content cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -194,6 +200,8 @@ linters:
               desc: app/incidents cannot import foreign ports/content.
             - pkg: odea/server/internal/ports/machines
               desc: app/incidents cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/incidents cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: app/incidents cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -226,6 +234,8 @@ linters:
               desc: app/machines cannot import foreign ports/content.
             - pkg: odea/server/internal/ports/incidents
               desc: app/machines cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/machines cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: app/machines cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -238,6 +248,40 @@ linters:
               desc: app/machines cannot import foreign ports/ui.
             - pkg: odea/server/internal/ports/worker
               desc: app/machines cannot import foreign ports/worker.
+        app-memory:
+          list-mode: strict
+          files:
+            - "**/server/internal/app/memory/*.go"
+            - "**/server/internal/app/memory/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/app/shared
+            - odea/server/internal/app/memory
+          deny:
+            - pkg: odea/server/internal/ports/auth
+              desc: app/memory cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: app/memory cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: app/memory cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: app/memory cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: app/memory cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: app/memory cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: app/memory cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: app/memory cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: app/memory cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: app/memory cannot import foreign ports/worker.
         app-messaging:
           list-mode: strict
           files:
@@ -261,6 +305,8 @@ linters:
               desc: app/messaging cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: app/messaging cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/messaging cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/orchestration
               desc: app/messaging cannot import foreign ports/orchestration.
             - pkg: odea/server/internal/ports/projects
@@ -296,6 +342,8 @@ linters:
               desc: app/orchestration cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: app/orchestration cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/orchestration cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: app/orchestration cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/projects
@@ -328,6 +376,8 @@ linters:
               desc: app/projects cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: app/projects cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/projects cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: app/projects cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -360,6 +410,8 @@ linters:
               desc: app/session cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: app/session cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/session cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: app/session cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -393,6 +445,8 @@ linters:
               desc: app/ui cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: app/ui cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/ui cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: app/ui cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -426,6 +480,8 @@ linters:
               desc: app/worker cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: app/worker cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: app/worker cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: app/worker cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -460,6 +516,8 @@ linters:
               desc: httpapi/auth cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: httpapi/auth cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: httpapi/auth cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: httpapi/auth cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -497,6 +555,8 @@ linters:
               desc: httpapi/content cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: httpapi/content cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: httpapi/content cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: httpapi/content cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -533,6 +593,8 @@ linters:
               desc: httpapi/incidents cannot import foreign ports/content.
             - pkg: odea/server/internal/ports/machines
               desc: httpapi/incidents cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: httpapi/incidents cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: httpapi/incidents cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -569,6 +631,8 @@ linters:
               desc: httpapi/machines cannot import foreign ports/content.
             - pkg: odea/server/internal/ports/incidents
               desc: httpapi/machines cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/memory
+              desc: httpapi/machines cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: httpapi/machines cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -581,6 +645,44 @@ linters:
               desc: httpapi/machines cannot import foreign ports/ui.
             - pkg: odea/server/internal/ports/worker
               desc: httpapi/machines cannot import foreign ports/worker.
+        httpapi-memory:
+          list-mode: strict
+          files:
+            - "**/server/internal/adapters/httpapi/memory/*.go"
+            - "**/server/internal/adapters/httpapi/memory/**/*.go"
+            - "!$test"
+          allow:
+            - $gostd
+            - odea/shared/apiv3
+            - odea/server/internal/domain
+            - odea/server/internal/ports
+            - odea/server/internal/adapters/httpapi/httpx
+            - odea/server/internal/dbtrace
+            - odea/server/internal/reqcache
+            - odea/server/internal/app/memory
+          deny:
+            - pkg: database/sql
+              desc: httpapi/memory cannot depend on database/sql.
+            - pkg: odea/server/internal/ports/auth
+              desc: httpapi/memory cannot import foreign ports/auth.
+            - pkg: odea/server/internal/ports/content
+              desc: httpapi/memory cannot import foreign ports/content.
+            - pkg: odea/server/internal/ports/incidents
+              desc: httpapi/memory cannot import foreign ports/incidents.
+            - pkg: odea/server/internal/ports/machines
+              desc: httpapi/memory cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/messaging
+              desc: httpapi/memory cannot import foreign ports/messaging.
+            - pkg: odea/server/internal/ports/orchestration
+              desc: httpapi/memory cannot import foreign ports/orchestration.
+            - pkg: odea/server/internal/ports/projects
+              desc: httpapi/memory cannot import foreign ports/projects.
+            - pkg: odea/server/internal/ports/session
+              desc: httpapi/memory cannot import foreign ports/session.
+            - pkg: odea/server/internal/ports/ui
+              desc: httpapi/memory cannot import foreign ports/ui.
+            - pkg: odea/server/internal/ports/worker
+              desc: httpapi/memory cannot import foreign ports/worker.
         httpapi-messaging:
           list-mode: strict
           files:
@@ -607,6 +709,8 @@ linters:
               desc: httpapi/messaging cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: httpapi/messaging cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: httpapi/messaging cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/orchestration
               desc: httpapi/messaging cannot import foreign ports/orchestration.
             - pkg: odea/server/internal/ports/projects
@@ -643,6 +747,8 @@ linters:
               desc: httpapi/orchestration cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: httpapi/orchestration cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: httpapi/orchestration cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: httpapi/orchestration cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/projects
@@ -679,6 +785,8 @@ linters:
               desc: httpapi/projects cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: httpapi/projects cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: httpapi/projects cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: httpapi/projects cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -715,6 +823,8 @@ linters:
               desc: httpapi/session cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: httpapi/session cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: httpapi/session cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: httpapi/session cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration
@@ -751,6 +861,8 @@ linters:
               desc: httpapi/ui cannot import foreign ports/incidents.
             - pkg: odea/server/internal/ports/machines
               desc: httpapi/ui cannot import foreign ports/machines.
+            - pkg: odea/server/internal/ports/memory
+              desc: httpapi/ui cannot import foreign ports/memory.
             - pkg: odea/server/internal/ports/messaging
               desc: httpapi/ui cannot import foreign ports/messaging.
             - pkg: odea/server/internal/ports/orchestration

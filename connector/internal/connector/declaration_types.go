@@ -93,6 +93,10 @@ type DeclarationBodyPayload struct {
 	Inventory     *InventoryView            `json:"inventory"`
 	Installations []DeclarationInstallation `json:"installations"`
 	System        json.Marshaler            `json:"system"`
+	// LocalAllowedGlobalMCPs: the machine's own `allowed_global_mcps` list from
+	// config.json, so Odea shows it next to its decisions. Absent when the key is
+	// absent (no audit from the file); `[]` when present and empty.
+	LocalAllowedGlobalMCPs *[]string `json:"local_allowed_global_mcps,omitempty"`
 }
 
 // LaunchedData is the typed result data returned after launching a session.

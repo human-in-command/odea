@@ -3,7 +3,7 @@
    dark Halo (`:root`) and light Halo (`[data-theme="clair"]` on <html>, set
    by js/theme-avant.js before the first render; Dark / Light / System
    choice in the ⋯ menu). Every colour goes through a token of these two
-   blocks (tests/front/theme.test.mjs). Tokens of the v2 mock-up (direction
+   blocks (tests/front/shell/theme.test.mjs). Tokens of the v2 mock-up (direction
    A): greys raised to hold AA everywhere (measured in
    docs/agora-v2/maquettes-v2/captures/contrastes.json), navigation at the
    top on all widths; the home page "the watch" follows the order of the
@@ -39,7 +39,7 @@
    emeraude, cyan, forge). The scene of the Network view follows the theme
    and the palette: its `--scene-*` tokens are in the view's section.
    Contrasts of all text >= 4.5:1 on each palette, checked by
-   tests/front/theme.test.mjs (`--rapport` gives the table). */
+   tests/front/shell/theme.test.mjs (`--rapport` gives the table). */
 :root {
   color-scheme: dark;
   --bg: #05070f;
@@ -2038,7 +2038,7 @@ button.link {
    up on hover, the accent as a gradient. The glass is a DECOR: every text
    sits on an opaque flat colour (no backdrop-filter; a tinted veil is
    always composed on an opaque token, and its contrast is computed by
-   tests/front/theme.test.mjs). On mobile, the tabs go down under the thumb.
+   tests/front/shell/theme.test.mjs). On mobile, the tabs go down under the thumb.
    The 3D Network scene is not touched. */
 
 #app { background: var(--dawn), var(--bg); }

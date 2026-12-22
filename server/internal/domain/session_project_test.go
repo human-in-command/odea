@@ -243,4 +243,26 @@ func TestProjectIslandKey(t *testing.T) {
 	if got := ProjectIslandKey(ProjectIndexRepo{CanonicalKey: "github.com/Org/My_Repo", DisplayName: "Org/My_Repo"}); got != "my-repo" {
 		t.Errorf("ProjectIslandKey(Org/My_Repo) = %q, want my-repo", got)
 	}
+	// A merged project whose surviving record keeps a canonical key ending in
+	// "assistant" but is displayed as "perso/visum" must not share an island
+	// key with the genuine "assistant" project.
+	mergedKey := ProjectIslandKey(ProjectIndexRepo{CanonicalKey: "forge.example/org/assistant", DisplayName: "perso/visum"})
+	if mergedKey != "visum" {
+		t.Errorf("ProjectIslandKey(merged assistant displayed as perso/visum) = %q, want visum", mergedKey)
+	}
+	genuineKey := ProjectIslandKey(ProjectIndexRepo{CanonicalKey: "forge.example/other-org/assistant", DisplayName: "org/assistant"})
+	if genuineKey != "assistant" {
+		t.Errorf("ProjectIslandKey(genuine assistant) = %q, want assistant", genuineKey)
+	}
+	if mergedKey == genuineKey {
+		t.Errorf("merged and genuine assistant island keys collide at %q, want distinct keys", mergedKey)
+	}
+	// An empty display name falls back to the last canonical segment.
+	if got := ProjectIslandKey(ProjectIndexRepo{CanonicalKey: "forge.example/org/assistant"}); got != "assistant" {
+		t.Errorf("ProjectIslandKey(empty DisplayName) = %q, want assistant", got)
+	}
+	// A display name ending in a slash has an empty segment and falls back too.
+	if got := ProjectIslandKey(ProjectIndexRepo{CanonicalKey: "forge.example/org/assistant", DisplayName: "perso/"}); got != "assistant" {
+		t.Errorf("ProjectIslandKey(DisplayName perso/) = %q, want assistant", got)
+	}
 }

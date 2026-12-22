@@ -25,6 +25,7 @@ type ThreadAgentRepository interface {
 	EnsureGuestAgent(ctx context.Context, ownerUserID int64, uniqueName string, now time.Time) (int64, error)
 	AddThreadParticipant(ctx context.Context, threadID, agentID int64, sessionID *int64, role string, now time.Time) error
 	ListActiveParticipantSessionIDs(ctx context.Context, threadID int64) ([]int64, error)
+	ListOpenParticipantSessionIDs(ctx context.Context, threadID int64) ([]int64, error)
 }
 
 // ThreadMessageRepository appends and updates thread messages produced by

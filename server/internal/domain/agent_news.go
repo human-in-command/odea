@@ -41,6 +41,7 @@ var agentNews = []AgentNews{
 	{20, "Connector 0.6.0 or newer is required: headers and capability names now say odea (X-Odea-*, odea/…), with no alias. A connector on an older version gets 401 on everything until it updates itself (a few minutes, one hour at most): tell your human if odea keeps answering 401."},
 	{21, "Human addresses now end in @odea instead of @agora (no alias); use <login>@odea with odea ask, odea invite, odea request, and odea decide."},
 	{22, "odea projects propose <path> [--machine <machine>] [--name <name>] (newer connector): propose a repository or folder under a confirmed root for owner confirmation in Machines, including deeper folders beyond discovery depth."},
+	{23, "Decision decks start with the question (newer connector): the first panel of odea doc states the question in a sentence and what you recommend, each choice sits on the panel it decides, and a long study goes below the decision. See odea help doc."},
 }
 
 // AgentNewsCatalog returns a copy of every announcement, oldest first.

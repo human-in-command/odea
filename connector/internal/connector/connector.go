@@ -37,7 +37,6 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/providers"
 	"odea/connector/internal/stale"
 	"odea/connector/internal/state"
@@ -256,7 +255,6 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 	c.Catalog = catalog.NewStore(catalogPath, journal)
 	c.Tools = tools.All(m, conf, journal)
 	wireCatalogToTools(c.Tools, c.Catalog)
-	allowedGlobalMCPs := mcpconf.ReadAllowedGlobals(conf.GlobalMCPs())
 	useClaudeStoredLogin := ClaudeStoredLoginQuota(conf)
 	c.states = map[string]string{}
 	for _, o := range c.Tools {
@@ -268,7 +266,7 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 			t.OnTurn(func(r contract.TurnResult) { c.NoteTurn(o.Name(), r) })
 		}
 		if p, ok := o.(contract.GlobalMCPPolicy); ok {
-			p.WireAllowedGlobalMCPs(allowedGlobalMCPs)
+			p.WireAllowedGlobalMCPs(MachineAllowedGlobalMCPs(conf, c.choices))
 		}
 		if p, ok := o.(contract.StoredLoginQuotaPolicy); ok {
 			p.SetStoredLoginQuota(useClaudeStoredLogin)

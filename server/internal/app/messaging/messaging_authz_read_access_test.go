@@ -1,0 +1,167 @@
+package messaging
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
+	messagingports "odea/server/internal/ports/messaging"
+)
+
+type readAccessThreads struct {
+	messagingports.ThreadQueryRepository
+	threads map[int64]domain.Thread
+	err     error
+}
+
+func (r readAccessThreads) GetThread(_ context.Context, id int64) (domain.Thread, error) {
+	if r.err != nil {
+		return domain.Thread{}, r.err
+	}
+	th, ok := r.threads[id]
+	if !ok {
+		return domain.Thread{}, domain.ErrNotFound
+	}
+	return th, nil
+}
+
+type readAccessParticipants struct {
+	messagingports.ParticipantReadRepository
+	parts map[int64]domain.ThreadParticipant // by thread, for agent 7 session 70
+	err   error
+}
+
+func (r readAccessParticipants) FindParticipant(_ context.Context, threadID, agentID int64, sessionID *int64) (domain.ThreadParticipant, bool, error) {
+	if r.err != nil {
+		return domain.ThreadParticipant{}, false, r.err
+	}
+	p, ok := r.parts[threadID]
+	if !ok || agentID != 7 || sessionID == nil || *sessionID != 70 {
+		return domain.ThreadParticipant{}, false, nil
+	}
+	return p, true, nil
+}
+
+type readAccessGrants struct {
+	messagingports.ThreadGrantRepository
+}
+
+func (readAccessGrants) HasActiveThreadAgentGrant(context.Context, int64, int64) (bool, error) {
+	return false, nil
+}
+func (readAccessGrants) UserIsHumanParticipantInThread(context.Context, int64, int64) (bool, error) {
+	return false, nil
+}
+func (readAccessGrants) UserHasAdmittedAgentInThread(context.Context, int64, int64) (bool, error) {
+	return false, nil
+}
+
+type readAccessAvailability struct {
+	messagingports.AvailabilityRepository
+}
+
+func (readAccessAvailability) HasActiveLiaisonAvailability(context.Context, int64, int64, *int64, string) (bool, error) {
+	return true, nil
+}
+
+type readAccessTeams struct {
+	messagingports.TeamMembershipRepository
+}
+
+func (readAccessTeams) IsTeamMember(_ context.Context, teamID, userID int64) (bool, error) {
+	return teamID == 5 && userID == 1, nil
+}
+
+func newReadAccessService(threads readAccessThreads, parts readAccessParticipants) *Service {
+	return NewService(nil, Stores{
+		ThreadQueries:    threads,
+		ParticipantReads: parts,
+		ThreadGrants:     readAccessGrants{},
+		Availability:     readAccessAvailability{},
+		TeamMembership:   readAccessTeams{},
+	}, nil, nil, ports.NewFakeClock(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)))
+}
+
+func readAccessFixture() (readAccessThreads, readAccessParticipants) {
+	owner, other, team := int64(1), int64(2), int64(5)
+	threads := map[int64]domain.Thread{
+		10: {ID: 10, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner, Access: domain.ThreadAccessInvitation},
+		11: {ID: 11, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner, Access: domain.ThreadAccessFree},
+		12: {ID: 12, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner, Access: domain.ThreadAccessInvitation},
+		13: {ID: 13, Scope: domain.ThreadScopePersonal, OwnerUserID: &other, Access: domain.ThreadAccessFree},
+		14: {ID: 14, Scope: domain.ThreadScopeTeam, TeamID: &team, TeamVisibility: "participants", Access: domain.ThreadAccessFree},
+		15: {ID: 15, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner, Access: domain.ThreadAccessFree},
+	}
+	parts := map[int64]domain.ThreadParticipant{
+		10: {ThreadID: 10, AgentID: 7, ReadsFrom: 250},
+		15: {ThreadID: 15, AgentID: 7, ReadsFrom: 0},
+	}
+	return readAccessThreads{threads: threads}, readAccessParticipants{parts: parts}
+}
+
+func TestThreadReadAccessLevels(t *testing.T) {
+	t.Parallel()
+	session := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 7, SessionID: 70}
+	operator := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	cases := []struct {
+		name   string
+		actor  domain.Actor
+		thread int64
+		want   domain.ThreadReadAccess
+	}{
+		{"participant with reading point", session, 10, domain.ThreadReadAccess{Level: domain.ThreadReadParticipant, ReadsFrom: 250}},
+		{"participant of a free thread stays participant", session, 15, domain.ThreadReadAccess{Level: domain.ThreadReadParticipant}},
+		{"free thread not joined", session, 11, domain.ThreadReadAccess{Level: domain.ThreadReadFree}},
+		{"invitation thread not joined", session, 12, domain.NoThreadReadAccess()},
+		{"free thread of another owner", session, 13, domain.NoThreadReadAccess()},
+		{"team thread for participants only", session, 14, domain.NoThreadReadAccess()},
+		{"unknown thread", session, 99, domain.NoThreadReadAccess()},
+		{"operator who sees the thread", operator, 12, domain.ThreadReadAccess{Level: domain.ThreadReadParticipant}},
+		{"operator of another owner", operator, 13, domain.NoThreadReadAccess()},
+		{"machine without session", domain.Actor{Kind: domain.ActorMachine, UserID: 1, AgentID: 7}, 11, domain.NoThreadReadAccess()},
+		{"gateway", domain.Actor{Kind: domain.ActorGateway, GatewayThreadID: 11}, 11, domain.NoThreadReadAccess()},
+		{"anonymous", domain.Actor{}, 11, domain.NoThreadReadAccess()},
+	}
+	threads, parts := readAccessFixture()
+	svc := newReadAccessService(threads, parts)
+	for _, tc := range cases {
+		got, err := svc.ThreadReadAccess(context.Background(), tc.actor, tc.thread)
+		if err != nil || got != tc.want {
+			t.Errorf("%s: ThreadReadAccess = (%+v, %v), want %+v", tc.name, got, err, tc.want)
+		}
+	}
+}
+
+func TestThreadReadAccessFreeIsNeverParticipant(t *testing.T) {
+	t.Parallel()
+	threads, parts := readAccessFixture()
+	svc := newReadAccessService(threads, parts)
+	session := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 7, SessionID: 70}
+	free, err := svc.ThreadReadAccess(context.Background(), session, 11)
+	if err != nil || free.Level != domain.ThreadReadFree || free.ReadsContent() {
+		t.Fatalf("free thread not joined = (%+v, %v): must be free, without content", free, err)
+	}
+	invited, err := svc.ThreadReadAccess(context.Background(), session, 12)
+	if err != nil || invited.Level != domain.ThreadReadNone {
+		t.Fatalf("invitation thread not joined = (%+v, %v): must be none, not free", invited, err)
+	}
+}
+
+func TestThreadReadAccessReturnsStorageErrors(t *testing.T) {
+	t.Parallel()
+	boom := errors.New("storage down")
+	session := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 7, SessionID: 70}
+	threads, parts := readAccessFixture()
+	for name, svc := range map[string]*Service{
+		"thread":      newReadAccessService(readAccessThreads{err: boom}, parts),
+		"participant": newReadAccessService(threads, readAccessParticipants{err: boom}),
+	} {
+		got, err := svc.ThreadReadAccess(context.Background(), session, 10)
+		if !errors.Is(err, boom) || got.Level != domain.ThreadReadNone {
+			t.Errorf("%s error: ThreadReadAccess = (%+v, %v), want none with the error", name, got, err)
+		}
+	}
+}
