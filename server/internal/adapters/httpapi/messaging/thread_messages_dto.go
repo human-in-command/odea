@@ -15,6 +15,7 @@ type messageItemResponse struct {
 	Attachment       *messageAttachmentResponse   `json:"attachment,omitempty"`
 	Author           *httpx.AgentIdentityResponse `json:"author"`
 	Carrier          bool                         `json:"carrier"`
+	Confidences      []int                        `json:"confidences,omitempty"`
 	Content          string                       `json:"content"`
 	CreatedAt        string                       `json:"created_at"`
 	Deleted          bool                         `json:"deleted"`
@@ -35,6 +36,7 @@ type messageItemResponse struct {
 	ID               int64                        `json:"id"`
 	Kind             domain.MessageKind           `json:"kind"`
 	Options          json.RawMessage              `json:"options"`
+	Project          *int64                       `json:"project,omitempty"`
 	Reactions        []httpx.ReactionGroupJSON    `json:"reactions"`
 	Recommended      *int                         `json:"recommended"`
 	RemovedAt        *string                      `json:"removed_at"`
@@ -43,6 +45,7 @@ type messageItemResponse struct {
 	Request          *messageRequestResponse      `json:"request"`
 	Secret           *messageSecretResponse       `json:"secret,omitempty"`
 	SecretLike       []string                     `json:"secret_like"`
+	Stakes           apiv3.CardStakes             `json:"stakes,omitempty"`
 	Summary          *string                      `json:"summary"`
 	ThreadID         int64                        `json:"thread_id"`
 	WithdrawnAt      *string                      `json:"withdrawn_at"`
