@@ -460,8 +460,9 @@ func TestModelSelectionLevelsOverridesAndAuditPG17(t *testing.T) {
 			t.Errorf("session requested_level = %q, want standard", s.RequestedLevel)
 		}
 	}
-	if levels["pan01"] != "advanced" || levels["pan02"] != "expert" {
-		t.Fatalf("panel session levels = %v, want pan01 advanced and pan02 expert", levels)
+	// Opus is expert at every effort: pan01 (Opus, medium) is expert now.
+	if levels["pan01"] != "expert" || levels["pan02"] != "expert" {
+		t.Fatalf("panel session levels = %v, want pan01 expert and pan02 expert", levels)
 	}
 
 	// 8. POST /api/v3/ui/threads/{id}/launch accepts `level`, picks the requested
