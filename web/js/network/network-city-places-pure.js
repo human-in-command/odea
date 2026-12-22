@@ -14,7 +14,9 @@ import { G5 } from './network-g5-measures-pure.js';
 import { drawn, placeOrder, sessionSpacing } from './network-places-pure.js';
 
 /** The width of a column by rank, as a share of the usual one: leads nobody, a team, teams. */
-export const CITY_WIDTHS = [0.75, 1, 1.35];
+export const CITY_WIDTHS = [1.4, 2, 2.5];
+/** The height of the tallest column of the city, taller than in the other renderings. */
+export const CITY_HEIGHT = 200;
 /** The work that makes a column its tallest, in seconds. */
 export const CITY_WORK_CAP = 45 * 60;
 const HALF_HOUR = 30 * 60;

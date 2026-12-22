@@ -78,8 +78,10 @@ function drawIsland(c, island, tints, k) {
   // the island shape according to the 3D style (barrier I, forge J); else disc + edge (G)
   const shapes = makeIsland(V.THREE, island, col, islandTexture, P.additif);
   const ti = island.travail ? 0 : 1;
+  // in the city, on a dark ground, the disc steps back so that resting columns stand out
+  const fill = rendered().city && !P.clair ? 0.4 : 1.5;
   const disk = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.CircleGeometry(island.R, 128),
-    basic({ color: col, opacity: Math.min(1, da.disqueIle[ti] * 1.5 * k), map: islandTexture('verre') })));
+    basic({ color: col, opacity: Math.min(1, da.disqueIle[ti] * fill * k), map: islandTexture('verre') })));
   const edge = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.RingGeometry(island.R - da.bordIle[ti], island.R, 160),
     basic({ color: col, opacity: island.travail ? 0.95 : 0.5, side: V.THREE.DoubleSide })));
   if (edge) { edge.rotation.x = -Math.PI / 2; edge.position.set(island.x, 0.4, island.z); edge.renderOrder = -1; }

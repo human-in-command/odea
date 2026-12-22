@@ -11,7 +11,7 @@ import { DA } from './network-style.js';
 import { cityBases, cityStreets } from './network-city-streets-pure.js';
 import { drawStreets } from './network-city-streets.js';
 import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
-import { CITY_WIDTHS, cityWorkShare } from './network-city-places-pure.js';
+import { CITY_HEIGHT, CITY_WIDTHS, cityWorkShare } from './network-city-places-pure.js';
 import { GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
@@ -102,7 +102,7 @@ export function setG5() {
   const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms;
-  const lay = (from, at, tighten = false) => layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city }));
+  const lay = (from, at, tighten = false) => layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? { hauteurMax: CITY_HEIGHT } : {}) }));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memoire;
   scheduleGlide(d.gliding);

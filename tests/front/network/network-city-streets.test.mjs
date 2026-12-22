@@ -29,7 +29,7 @@ test('a street starts at its launcher, ends at the launched one and bends away f
   for (let i = 0; i < street.triangles.length; i += 3) points.push([street.triangles[i], street.triangles[i + 2]]);
   assert.ok(points.some(([x, z]) => Math.hypot(x, z) <= street.width));
   assert.ok(points.some(([x, z]) => Math.hypot(x - 100, z) <= street.width));
-  assert.ok(Math.min(...points.map(([, z]) => z)) < -5, 'bent towards the outside');
+  assert.ok(Math.min(...points.map(([, z]) => z)) < -4, 'bent towards the outside');
 });
 
 test('no street to an absent launcher, to oneself or to a session without place', () => {

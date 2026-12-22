@@ -10,6 +10,20 @@ import { FADE_MS } from './network-birth.js';
 import { graph } from './network-graph.js';
 import { paletteScene } from './network-palette.js';
 
+/** What is left of a street or base while something is hovered, so that its threads show. */
+const HOVERED = 0.14;
+
+/**
+ * Steps streets and bases back while something is hovered, and brings them back.
+ *
+ * @param {boolean} hovered
+ */
+export function dimStreets(hovered) {
+  for (const o of /** @type {any} */ (graph).streets || []) {
+    o.material.opacity = o.userData.opacity * (hovered ? HOVERED : 1);
+  }
+}
+
 /** @param {any} V @param {number[]} points */
 function geometryOf(V, points) {
   const geometry = new V.THREE.BufferGeometry();
@@ -121,5 +135,9 @@ export function drawStreets(streets, bases) {
   g.streetList = streets;
   for (const object of g.streets || []) discard(scene, object);
   g.streets = [...streetMeshes(V, streets), ...baseObjects(V, bases)];
-  for (const object of g.streets) scene.add(object);
+  for (const object of g.streets) {
+    object.userData.opacity = object.material.opacity;
+    scene.add(object);
+  }
+  dimStreets(!!g.hlNode);
 }

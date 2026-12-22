@@ -7,6 +7,7 @@
  * Native ES module, no build tool; entry point and loading rules: app.js.
  */
 
+import { dimStreets } from './network-city-streets.js';
 import { $, navigate } from '../core/core.js';
 import { getSceneCtx, graph } from './network-graph.js';
 import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
@@ -43,6 +44,7 @@ export function highlight(n) {
   // no more G.refresh() at each hover: it rebuilt all lines (and particles) and made the
   // scene blink. Line materials are swapped in place; labels only keep the neighborhood.
   graph.hlNode = n || null;
+  dimStreets(!!n);
   // a session or human also lights the other participants of their threads
   // (neighborhood-pure.js); a thread, as before.
   const see = n ? hoverNeighborhood(n.id, [...graph.links.values()]) : null;

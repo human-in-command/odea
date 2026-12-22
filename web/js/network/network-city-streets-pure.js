@@ -19,11 +19,11 @@ import { sessionSpacing } from './network-places-pure.js';
  */
 export const STREET = { working: 0.14, more: 0.06, idle: 0.03, idleToLead: 0.05 };
 /** The radius of a base, in column radii: under a lead, under a lead of leads. */
-export const BASES = [0, 2.1, 2.5];
+export const BASES = [0, 1.9, 2.1];
 /** How far above the ground: bases over streets, both over the island disc. */
 const LIFT = { street: 0.8, base: 1.1 };
 /** The straight pieces of a street, and how far it bends, as a share of its length. */
-const PIECES = 8, BEND = 0.08;
+const PIECES = 8, BEND = 0.035;
 
 /**
  * @typedef {{id: string, code?: string|null, launcher?: string|null, repo: string,
