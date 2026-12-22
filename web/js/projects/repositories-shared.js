@@ -33,7 +33,7 @@ export function renderHostChip(machine, online, path = '') {
     title: titleParts.join('\n'),
   },
     h('span', { class: 'rp-dot', 'aria-hidden': 'true' }),
-    text,
+    h('span', { class: 'rp-host-name', text }),
   );
 }
 
