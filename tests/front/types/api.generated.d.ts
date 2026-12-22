@@ -8421,6 +8421,7 @@ export interface UiForYouQuestionJSON {
   author_repo: string | null;
   author_session_code: string | null;
   author_session_role: string | null;
+  confidences?: number[];
   content: string;
   created_at: string;
   late: string | null;
@@ -8429,6 +8430,7 @@ export interface UiForYouQuestionJSON {
   recommended: number | null;
   remind_back?: boolean;
   request_id: number;
+  stakes?: Apiv3CardStakes;
   summary: string;
   thread_id: number;
   thread_subject: string;

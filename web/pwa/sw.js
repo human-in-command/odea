@@ -203,6 +203,7 @@ const MODULES = [
   'machines/tool-icons.js',
   'machines/tool-sheet-pure.js',
   'machines/tool-sheet.js',
+  'messages/card-signals-pure.js',
   'messages/messages-actions.js',
   'messages/messages-card.js',
   'messages/messages-events.js',

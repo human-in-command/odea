@@ -43307,6 +43307,10 @@ components:
           type:
             - string
             - 'null'
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -43332,6 +43336,16 @@ components:
             - 'null'
           items:
             type: string
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type: string
         thread_id:
