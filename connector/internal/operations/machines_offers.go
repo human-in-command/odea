@@ -134,6 +134,7 @@ var missingPhrases = map[apiv3.LaunchMissingReason]string{
 	apiv3.LaunchMissingProjectNotApproved:   "project not approved",
 	apiv3.LaunchMissingProjectToolsExcluded: "no tool the project's data rules accept",
 	apiv3.LaunchMissingIsolationUnsupported: "no worktree isolation for that tool",
+	apiv3.LaunchMissingToolConsentRequired:  "a tool waits for the owner's consent",
 }
 
 // missingText shows a code this version does not know as it is.

@@ -178,6 +178,7 @@ func buildMachineInstallationsAndRepos(
 			Level:             lvl,
 			Deprecated:        false,
 			MCP:               installationMCPFromDecl(declMap),
+			LaunchConsent:     domain.ReadCapabilities(inst.Capabilities).LaunchConsent,
 		})
 	}
 	// Include repositories present in inventory_choices even if not currently declared.
@@ -463,4 +464,24 @@ func buildMachineGlobalMCPs(
 		}
 	}
 	return domain.BuildMachineGlobalMCPView(detectedByTool, choices, localAllowed)
+}
+
+// applyLaunchConsentRequests shows the owner, signed in, what became of the
+// consents they gave. A failed read leaves them out: the state itself still shows.
+func (h *Handler) applyLaunchConsentRequests(ctx context.Context, actor domain.Actor, machines []machineOverviewJSON) {
+	if h.deps.LoadLaunchConsentRequests == nil || actor.Kind != domain.ActorOperator {
+		return
+	}
+	requests, err := h.deps.LoadLaunchConsentRequests(ctx, actor.UserID)
+	if err != nil {
+		if h.deps.Logger != nil {
+			h.deps.Logger.WarnContext(ctx, "launch consent requests could not be read", "error", err)
+		}
+		return
+	}
+	for i := range machines {
+		for j := range machines[i].Installations {
+			machines[i].Installations[j].ConsentRequest = requests[machines[i].Installations[j].ID]
+		}
+	}
 }
