@@ -4,44 +4,42 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"odea/shared/apiv3"
 )
 
-// MaxGlobalMCPNameLen bounds a global MCP server name accepted by the server.
-const MaxGlobalMCPNameLen = 200
+// MaxGlobalMCPNameLen bounds a global MCP server name accepted by the server;
+// the rule itself lives in apiv3.ValidateGlobalMCPName.
+const MaxGlobalMCPNameLen = apiv3.MaxGlobalMCPNameLen
 
-// NormalizeGlobalMCPName validates and trims a global MCP server name.
-// The server stores names only: URLs, control characters, empty names, and
-// oversized strings are rejected with 422 invalid_field.
+// NormalizeGlobalMCPName validates and trims a global MCP server name with the
+// shared rule (apiv3.ValidateGlobalMCPName). The server stores names only:
+// URLs, control characters, empty names, and oversized strings are rejected
+// with 422 invalid_field.
 func NormalizeGlobalMCPName(raw string) (string, *Refusal) {
-	name := strings.TrimSpace(raw)
-	if name == "" || utf8.RuneCountInString(name) > MaxGlobalMCPNameLen {
+	name, problem := apiv3.ValidateGlobalMCPName(raw)
+	switch problem {
+	case apiv3.GlobalMCPNameEmptyOrTooLong:
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
 			fmt.Sprintf("Global MCP server name must be between 1 and %d characters.", MaxGlobalMCPNameLen),
 			"Provide the MCP server name only.",
 			apiv3.FieldProblem{Name: "key", Problem: "must be a valid global MCP server name"},
 		)
-	}
-	if strings.Contains(name, "://") {
+	case apiv3.GlobalMCPNameURL:
 		return "", InvalidInput(
 			apiv3.CodeInvalidField,
 			"Global MCP server entry must be a server name, never a URL.",
 			"Provide the MCP server name only.",
 			apiv3.FieldProblem{Name: "key", Problem: "must be a server name, not a URL"},
 		)
-	}
-	for _, r := range name {
-		if r < 0x20 || r == 0x7f {
-			return "", InvalidInput(
-				apiv3.CodeInvalidField,
-				"Global MCP server name must not contain control characters.",
-				"Provide the MCP server name only.",
-				apiv3.FieldProblem{Name: "key", Problem: "must not contain control characters"},
-			)
-		}
+	case apiv3.GlobalMCPNameControlCharacter:
+		return "", InvalidInput(
+			apiv3.CodeInvalidField,
+			"Global MCP server name must not contain control characters.",
+			"Provide the MCP server name only.",
+			apiv3.FieldProblem{Name: "key", Problem: "must not contain control characters"},
+		)
 	}
 	return name, nil
 }

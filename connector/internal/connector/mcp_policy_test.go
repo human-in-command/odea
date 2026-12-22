@@ -254,3 +254,15 @@ func TestMachineAllowedGlobalMCPsKeepsTheFileList(t *testing.T) {
 		t.Fatalf("file and server = %#v, want [x y]", tool.got)
 	}
 }
+
+func TestDeclarationDeclaresTrimmedNames(t *testing.T) {
+	// Whitespace around a name never changes what is declared: the list is
+	// trimmed, deduplicated and stripped of blank entries before the shared rule,
+	// and the declaration carries the trimmed name the server stores.
+	conf := &config.MachineConfig{AllowedGlobalMCPs: &[]string{"\tfoo", "foo\n", "  ", " bar "}}
+	c := &Connector{Conf: conf}
+	got := c.localAllowedGlobalMCPs()
+	if got == nil || !slices.Equal(*got, []string{"bar", "foo"}) {
+		t.Fatalf("declared = %v, want [bar foo]", got)
+	}
+}

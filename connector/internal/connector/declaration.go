@@ -371,8 +371,8 @@ func (c *Connector) localAllowedGlobalMCPs() *[]string {
 	}
 	declared := make([]string, 0, len(list))
 	for _, name := range list {
-		if mcpconf.DeclarableGlobalName(name) {
-			declared = append(declared, name)
+		if trimmed, problem := apiv3.ValidateGlobalMCPName(name); problem == apiv3.GlobalMCPNameValid {
+			declared = append(declared, trimmed)
 		}
 	}
 	return &declared
