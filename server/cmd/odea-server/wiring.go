@@ -200,7 +200,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	authSvc := newAuthService(clk, repos.txMgr, repos.auth, repos.machine, repos.session, repos.gateway)
 	enrollSvc := newEnrollmentService(clk, repos.txMgr, repos.auth, repos.machine)
 	machineSvc := newMachinesService(repos.machine)
-	sessionSvc := newSessionService(clk, repos.txMgr, repos.session, st.ephemeral)
+	sessionSvc := newSessionService(clk, repos.txMgr, repos.session, repos.orchestration, st.ephemeral)
 	messagingSvc := newMessagingService(cfg, logger, clk, repos, st)
 	sessionSvc.SetLocation(cfg.Location)
 	contentSvc := newContentService(clk, repos, st)

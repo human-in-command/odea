@@ -227,22 +227,24 @@ type Agent struct {
 
 // Session represents a live or ended agent session attached to an agent.
 type Session struct {
-	ID            int64
-	AgentID       int64
-	Code          string
-	Role          string
-	SessionKey    string
-	Adapter       string
-	WakeMode      WakeMode
-	StartedAt     time.Time
-	LastSeenAt    time.Time
-	EndedAt       *time.Time
-	EndReason     apiv3.SessionEndReason
-	RelaunchState string
-	PID           *int
-	CWD           string
-	RepoRemote    string
-	RepoRoot      string
+	ID             int64
+	AgentID        int64
+	Code           string
+	Role           string
+	SessionKey     string
+	Adapter        string
+	WakeMode       WakeMode
+	StartedAt      time.Time
+	LastSeenAt     time.Time
+	EndedAt        *time.Time
+	EndReason      apiv3.SessionEndReason
+	RelaunchState  string
+	PID            *int
+	CWD            string
+	RepoRemote     string
+	RepoRoot       string
+	InstallationID *int64
+	ToolAccountID  *int64
 	// NewsThrough is the last announcement a new session is born with (AgentNews).
 	NewsThrough int
 	// TaskContract is the optional JSONB ephemeral task worker contract.

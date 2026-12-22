@@ -150,15 +150,17 @@ func (r *OrchestrationRepo) UpsertSessionMetrics(ctx context.Context, rec domain
 	if err != nil {
 		return fmt.Errorf("upsert session metrics for session %d: %w", rec.SessionID, err)
 	}
-	if rec.Model != "" || rec.Reasoning != "" || len(rec.Capabilities) > 0 {
+	if rec.Model != "" || rec.Reasoning != "" || len(rec.Capabilities) > 0 || rec.InstallationID != nil || rec.ToolAccountID != nil {
 		_, err = q.Exec(ctx, `
 			UPDATE sessions
 			SET model = COALESCE($2, model),
 			    reasoning = COALESCE($3, reasoning),
 			    capabilities = COALESCE($4, capabilities),
-			    last_seen_at = COALESCE($5, last_seen_at)
+			    installation_id = COALESCE(installation_id, $5),
+			    tool_account_id = COALESCE(tool_account_id, $6),
+			    last_seen_at = COALESCE($7, last_seen_at)
 			WHERE id = $1
-		`, rec.SessionID, nullableText(rec.Model), nullableText(rec.Reasoning), nullableJSON(rec.Capabilities), rec.MeasuredAt)
+		`, rec.SessionID, nullableText(rec.Model), nullableText(rec.Reasoning), nullableJSON(rec.Capabilities), rec.InstallationID, rec.ToolAccountID, rec.MeasuredAt)
 		if err != nil {
 			return fmt.Errorf("update session metadata for session %d: %w", rec.SessionID, err)
 		}

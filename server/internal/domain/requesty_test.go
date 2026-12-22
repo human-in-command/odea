@@ -170,10 +170,13 @@ func TestRequestyConcurrentLimitIsAWait(t *testing.T) {
 }
 
 func TestResolveUsageSessionProviderRequesty(t *testing.T) {
-	if got := ResolveUsageSessionProvider("", "requesty/google/gemma-4-31b-it", "opencode", "opencode"); got != "requesty" {
-		t.Fatalf("unbound requesty model resolved to %q, want requesty", got)
+	if got := ResolveUsageSessionProvider("requesty", "opencode", "opencode"); got != "requesty" {
+		t.Fatalf("bound requesty account resolved to %q, want requesty", got)
 	}
-	if got := ResolveUsageSessionProvider("kilo", "requesty/google/gemma-4-31b-it", "opencode", "opencode"); got != "kilo" {
+	if got := ResolveUsageSessionProvider("kilo", "opencode", "opencode"); got != "kilo" {
 		t.Fatalf("a bound account provider must win, got %q", got)
+	}
+	if got := ResolveUsageSessionProvider("", "opencode", "opencode"); got != "opencode" {
+		t.Fatalf("unbound opencode session resolved to %q, want opencode", got)
 	}
 }

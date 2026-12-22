@@ -27,6 +27,11 @@ type SessionBindings interface {
 	FindOpenTerminateAction(ctx context.Context, sessionID int64) (*domain.Action, error)
 }
 
+// InstallationLookup reads a machine's tool installation and its bound accounts.
+type InstallationLookup interface {
+	FindInstallationByMachineAndTool(ctx context.Context, machineID int64, tool string) (domain.Installation, error)
+}
+
 // Queries reads durable session details and active session lists.
 type Queries interface {
 	GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error)

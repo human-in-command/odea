@@ -23,7 +23,9 @@ func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessi
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT s.id, a.machine_id, s.ended_at IS NOT NULL, sm.context_used,
-		       COALESCE(s.model, ''), COALESCE(s.reasoning, '')
+		       COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
+		       s.tool_account_id, s.installation_id,
+		       COALESCE(s.adapter, ''), COALESCE(a.agent_type, '')
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		LEFT JOIN session_metrics sm ON sm.session_id = s.id
@@ -35,7 +37,10 @@ func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessi
 	defer rows.Close()
 	for rows.Next() {
 		var g orchestrationports.ConnectorSessionGuard
-		if err := rows.Scan(&g.SessionID, &g.MachineID, &g.Ended, &g.ContextUsed, &g.Model, &g.Reasoning); err != nil {
+		if err := rows.Scan(
+			&g.SessionID, &g.MachineID, &g.Ended, &g.ContextUsed, &g.Model, &g.Reasoning,
+			&g.ToolAccountID, &g.InstallationID, &g.Adapter, &g.AgentType,
+		); err != nil {
 			return nil, fmt.Errorf("scan connector session guard: %w", err)
 		}
 		out[g.SessionID] = g
@@ -84,11 +89,13 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 	measuredAt := make([]*time.Time, n)
 	measuredFor := make([]*time.Time, n)
 	var (
-		metaIDs   []int64
-		metaModel []*string
-		metaReas  []*string
-		metaCaps  []*string
-		metaSeen  []*time.Time
+		metaIDs    []int64
+		metaModel  []*string
+		metaReas   []*string
+		metaCaps   []*string
+		metaInstID []*int64
+		metaAccID  []*int64
+		metaSeen   []*time.Time
 	)
 	for i, rec := range recs {
 		ids[i] = rec.SessionID
@@ -98,7 +105,7 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 		tAt[i] = rec.TokensAt
 		nature[i], mState[i], mReason[i] = textPtr(rec.Nature), textPtr(rec.MetricState), textPtr(rec.MetricReason)
 		measuredAt[i], measuredFor[i] = rec.MeasuredAt, rec.MeasuredFor
-		if rec.Model != "" || rec.Reasoning != "" || len(rec.Capabilities) > 0 {
+		if rec.Model != "" || rec.Reasoning != "" || len(rec.Capabilities) > 0 || rec.InstallationID != nil || rec.ToolAccountID != nil {
 			metaIDs = append(metaIDs, rec.SessionID)
 			metaModel = append(metaModel, textPtr(rec.Model))
 			metaReas = append(metaReas, textPtr(rec.Reasoning))
@@ -108,6 +115,8 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 				caps = &c
 			}
 			metaCaps = append(metaCaps, caps)
+			metaInstID = append(metaInstID, rec.InstallationID)
+			metaAccID = append(metaAccID, rec.ToolAccountID)
 			metaSeen = append(metaSeen, rec.MeasuredAt)
 		}
 	}
@@ -149,11 +158,13 @@ func (r *OrchestrationRepo) UpsertSessionMetricsBatch(ctx context.Context, recs 
 		SET model = COALESCE(v.model, s.model),
 		    reasoning = COALESCE(v.reasoning, s.reasoning),
 		    capabilities = COALESCE(v.caps::jsonb, s.capabilities),
+		    installation_id = COALESCE(s.installation_id, v.inst_id),
+		    tool_account_id = COALESCE(s.tool_account_id, v.acc_id),
 		    last_seen_at = COALESCE(v.seen, s.last_seen_at)
-		FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::timestamptz[])
-		     AS v(id, model, reasoning, caps, seen)
+		FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::bigint[], $6::bigint[], $7::timestamptz[])
+		     AS v(id, model, reasoning, caps, inst_id, acc_id, seen)
 		WHERE s.id = v.id
-	`, metaIDs, metaModel, metaReas, metaCaps, metaSeen); err != nil {
+	`, metaIDs, metaModel, metaReas, metaCaps, metaInstID, metaAccID, metaSeen); err != nil {
 		return fmt.Errorf("batch update session metadata (%d sessions): %w", len(metaIDs), err)
 	}
 	return nil

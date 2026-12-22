@@ -382,7 +382,7 @@ func buildUsageScreenInputs(
 			Reasoning:          sessReasoning,
 			Level:              levelCog,
 			ToolAccountID:      r.ToolAccountID,
-			Provider:           domain.ResolveUsageSessionProvider(r.AccountProvider, modelStr, r.AgentType, r.Adapter),
+			Provider:           domain.ResolveUsageSessionProvider(r.AccountProvider, r.AgentType, r.Adapter),
 			AccountLabel:       r.AccountLabel,
 			BillingTier:        usageBillingTierPtr(r.BillingTier),
 			Launcher:           launcherVal,
