@@ -24,6 +24,19 @@ func IsNotSupported(err error) bool {
 	return errors.As(err, &e)
 }
 
+// deterministic: an error that says itself it will recur unchanged until the
+// world changes (a configuration to edit). The connector sets it by TYPE on the
+// errors it knows are certain, never by reading a message.
+type deterministic interface{ Deterministic() bool }
+
+// IsDeterministic says whether err, or an error it wraps, is a certain refusal
+// by type (see deterministic). A failure of any other kind is false: it stays
+// retried.
+func IsDeterministic(err error) bool {
+	var d deterministic
+	return errors.As(err, &d) && d.Deterministic()
+}
+
 // Refusal: the operation is refused at the time of executing it
 // (`agora_contrat.Refus`): the reason, without secret. Kind distinguishes,
 // WITHOUT multiplying types, a family of structurally identical refusals of

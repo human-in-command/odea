@@ -292,9 +292,14 @@ func PreTurn[C BaseConv](c *Core[C], key string) (C, bool, int) {
 	return cv, true, 0
 }
 
-// TurnRefused: journals and reports a pre-flight refusal.
+// TurnRefused: journals and reports a pre-flight refusal. A refusal certain by
+// type (contract.IsDeterministic) gives up; any other failure is retried.
 func TurnRefused[C BaseConv](c *Core[C], key string, err error) int {
 	c.SpineJournal("conversation %s : %v", key, err)
+	if c.GaveUpOnDeterministic(key, false, err) {
+		// certain refusal, by error type: the batch is dropped, never retried
+		return TurnGaveUp
+	}
 	c.TurnFailed(key, false, err.Error())
 	return TurnFailed
 }

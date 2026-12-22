@@ -129,6 +129,12 @@ type holding struct {
 // startHold: (re)put a conversation into its engine. Returns the engine, or an
 // error — the caller says it (holdFailure) and will retry.
 func (z *ZCode) startHold(r *launchedConversation) (*heldEngine, string, error) {
+	// a resume is audited like a launch: the same global MCP check.
+	if r.Key != "" {
+		if err := z.checkGlobalMCP(); err != nil {
+			return nil, "mcp", err
+		}
+	}
 	mt, err := z.engineOf(r.Folder)
 	if err != nil {
 		return nil, "moteur", err
