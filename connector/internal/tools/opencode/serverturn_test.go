@@ -486,6 +486,238 @@ func TestFinishServerDoesNotOverrideStreamText(t *testing.T) {
 	}
 }
 
+// The run process ended in failure, but its stream carries finished steps and no
+// error: the turn is read from its output, so the text its server holds is still
+// reported as the turn's text.
+func TestFinishServerRecoversTextWhenTheRunFailed(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	errs := filepath.Join(dir, "t.err")
+	out := filepath.Join(dir, "t.out")
+	serverPath, _ := turnFiles(errs)
+	rawOut := `{"type":"step_start","timestamp":1,"sessionID":"ses_1234567890","part":{"type":"step-start"}}` + "\n" +
+		`{"type":"step_finish","timestamp":2,"sessionID":"ses_1234567890","part":{"type":"step-finish","reason":"stop"}}` + "\n"
+	if err := os.WriteFile(out, []byte(rawOut), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	payload := `[
+		{"info":{"id":"msg_01","role":"user"},"parts":[{"type":"text","text":"first"}]},
+		{"info":{"id":"msg_02","role":"assistant","parentID":"msg_01","time":{"completed":5}},"parts":[{"type":"text","text":"alpha"}]}
+	]`
+	o := helperOptions{
+		serverFile: serverPath,
+		out:        out,
+		quiet:      time.Millisecond,
+		hc: &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(payload))}, nil
+		})},
+	}
+	finishServer(o, "http://127.0.0.1:5000", "pw", true, make(chan struct{}))
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := ParseOutput(string(b)); r.Text != "alpha" {
+		t.Fatalf("got %q, want %q (output: %s)", r.Text, "alpha", b)
+	}
+	if !strings.Contains(string(b), `"odea_entered_done"`) {
+		t.Fatalf("record must close when nothing was posted: %s", b)
+	}
+}
+
+// Same reading, with a steered message: the failed run exit loses neither the
+// text read back from the server nor the entered hands.
+func TestFinishServerRecoversSteeredTextWhenTheRunFailed(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	errs := filepath.Join(dir, "t.err")
+	out := filepath.Join(dir, "t.out")
+	serverPath, _ := turnFiles(errs)
+	rawOut := `{"type":"step_start","timestamp":1,"sessionID":"ses_1234567890","part":{"type":"step-start"}}` + "\n" +
+		`{"type":"step_finish","timestamp":2,"sessionID":"ses_1234567890","part":{"type":"step-finish","reason":"stop"}}` + "\n"
+	if err := os.WriteFile(out, []byte(rawOut), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	end, ok := beginSend(errs, id1)
+	if !ok {
+		t.Fatal("beginSend failed")
+	}
+	end()
+	payload := `[
+		{"info":{"id":"msg_01","role":"user"},"parts":[{"type":"text","text":"initial"}]},
+		{"info":{"id":"msg_02","role":"assistant","parentID":"msg_01","time":{"completed":5}},"parts":[{"type":"text","text":"beta\ngamma"}]},
+		{"info":{"id":"` + id1 + `","role":"user"},"parts":[{"type":"text","text":"[odea-hand:` + h1 + ` msgs:77]\n\nsteer"}]},
+		{"info":{"id":"msg_z4","role":"assistant","parentID":"` + id1 + `","time":{"completed":9}},"parts":[{"type":"text","text":"STEERED_OK"}]}
+	]`
+	o := helperOptions{
+		serverFile: serverPath,
+		out:        out,
+		quiet:      time.Millisecond,
+		hc: &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(payload))}, nil
+		})},
+	}
+	finishServer(o, "http://127.0.0.1:5000", "pw", true, make(chan struct{}))
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := ParseOutput(string(b)); r.Text != "beta\ngamma\nSTEERED_OK" {
+		t.Fatalf("got %q (output: %s)", r.Text, b)
+	}
+	port := &outputPort{output: string(b)}
+	if h := handsSeen(markersAsMsgs(port.Markers())); !port.Complete() || !h[h1] {
+		t.Fatalf("entered hands lost: %v", h)
+	}
+}
+
+// The drain stops before the record settles: the text already read back from the
+// server is saved, but the record stays open — the hands stay held.
+func TestFinishServerSavesTextWhenTheDrainStops(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	errs := filepath.Join(dir, "t.err")
+	out := filepath.Join(dir, "t.out")
+	serverPath, _ := turnFiles(errs)
+	rawOut := `{"type":"step_start","timestamp":1,"sessionID":"ses_1234567890","part":{"type":"step-start"}}` + "\n" +
+		`{"type":"step_finish","timestamp":2,"sessionID":"ses_1234567890","part":{"type":"step-finish","reason":"stop"}}` + "\n"
+	if err := os.WriteFile(out, []byte(rawOut), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	end, ok := beginSend(errs, id1)
+	if !ok {
+		t.Fatal("beginSend failed")
+	}
+	end()
+	payload := `[
+		{"info":{"id":"msg_01","role":"user"},"parts":[{"type":"text","text":"initial"}]},
+		{"info":{"id":"msg_02","role":"assistant","parentID":"msg_01","time":{"completed":5}},"parts":[{"type":"text","text":"alpha"}]},
+		{"info":{"id":"` + id1 + `","role":"user"},"parts":[{"type":"text","text":"[odea-hand:` + h1 + ` msgs:77]\n\nsteer"}]}
+	]`
+	o := helperOptions{
+		serverFile: serverPath,
+		out:        out,
+		quiet:      time.Millisecond,
+		hc: &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(payload))}, nil
+		})},
+	}
+	stop := make(chan struct{})
+	close(stop)
+	finishServer(o, "http://127.0.0.1:5000", "pw", false, stop)
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := ParseOutput(string(b)); r.Text != "alpha" {
+		t.Fatalf("got %q, want %q (output: %s)", r.Text, "alpha", b)
+	}
+	if strings.Contains(string(b), "odea_entered") {
+		t.Fatalf("an abandoned drain must not close the record: %s", b)
+	}
+}
+
+// Nothing posted to the turn: the final reading is retried a bounded number of
+// times until a completed answer stands on the server.
+func TestFinishServerWithoutSendRetriesTheFinalReading(t *testing.T) {
+	t.Parallel()
+	streaming := `[
+		{"info":{"id":"msg_01","role":"user"},"parts":[{"type":"text","text":"first"}]},
+		{"info":{"id":"msg_02","role":"assistant","parentID":"msg_01"},"parts":[{"type":"text","text":"alpha"}]}
+	]`
+	completed := `[
+		{"info":{"id":"msg_01","role":"user"},"parts":[{"type":"text","text":"first"}]},
+		{"info":{"id":"msg_02","role":"assistant","parentID":"msg_01","time":{"completed":5}},"parts":[{"type":"text","text":"alpha"}]}
+	]`
+	setup := func(transport fakeTransport) (helperOptions, string) {
+		dir := t.TempDir()
+		errs := filepath.Join(dir, "t.err")
+		out := filepath.Join(dir, "t.out")
+		serverPath, _ := turnFiles(errs)
+		rawOut := `{"type":"step_start","timestamp":1,"sessionID":"ses_1234567890","part":{"type":"step-start"}}` + "\n" +
+			`{"type":"step_finish","timestamp":2,"sessionID":"ses_1234567890","part":{"type":"step-finish","reason":"stop"}}` + "\n"
+		if err := os.WriteFile(out, []byte(rawOut), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return helperOptions{serverFile: serverPath, out: out, quiet: time.Millisecond,
+			hc: &http.Client{Transport: transport}}, out
+	}
+	calls := 0
+	o, out := setup(fakeTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		body := streaming
+		if calls > 1 {
+			body = completed
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	}))
+	finishServer(o, "http://127.0.0.1:5000", "pw", false, make(chan struct{}))
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("readings = %d, want 2", calls)
+	}
+	if r := ParseOutput(string(b)); r.Text != "alpha" {
+		t.Fatalf("got %q, want %q (output: %s)", r.Text, "alpha", b)
+	}
+
+	calls = 0
+	o, out = setup(fakeTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(streaming))}, nil
+	}))
+	finishServer(o, "http://127.0.0.1:5000", "pw", false, make(chan struct{}))
+	b, err = os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != recoverTries {
+		t.Fatalf("readings = %d, want the bound %d", calls, recoverTries)
+	}
+	if strings.Contains(string(b), `"odea_text"`) {
+		t.Fatalf("no completed answer, no recovered text: %s", b)
+	}
+	if !strings.Contains(string(b), `"odea_entered_done"`) {
+		t.Fatalf("record must close when nothing was posted: %s", b)
+	}
+}
+
+func TestCompletedAnswer(t *testing.T) {
+	t.Parallel()
+	if completedAnswer(nil) {
+		t.Fatal("nil listing")
+	}
+	msgs := []sessionMessage{
+		{ID: "m1", Role: "user", Text: "q"},
+		{ID: "m2", Role: "assistant", Text: "a"},
+	}
+	if completedAnswer(msgs) {
+		t.Fatal("an answer still streaming is not completed")
+	}
+	msgs[1].Done = true
+	msgs[1].Text = " "
+	if completedAnswer(msgs) {
+		t.Fatal("a completed answer without text carries no text to read back")
+	}
+	msgs[1].Text = "a"
+	if !completedAnswer(msgs) {
+		t.Fatal("a completed answer with text")
+	}
+	msgs = append(msgs,
+		sessionMessage{ID: id1, Role: "user", Text: "[odea-hand:" + h1 + " msgs:77]\n\nsteer"},
+		sessionMessage{ID: "m4", Role: "assistant", Text: "b", Done: true})
+	if !completedAnswer(msgs) {
+		t.Fatal("a steered answer stands after the starting prompt")
+	}
+	// A finished message does not hide one still streaming: its text is not read back.
+	msgs = append(msgs, sessionMessage{ID: "m5", Role: "assistant", Text: "partial"})
+	if completedAnswer(msgs) {
+		t.Fatal("an answer still streaming after a finished one is not completed")
+	}
+}
+
 // markersAsMsgs: markers back as messages, for handsSeen.
 func markersAsMsgs(ms []turnspine.HandSeen) []sessionMessage {
 	var out []sessionMessage
