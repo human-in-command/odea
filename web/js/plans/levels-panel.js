@@ -9,10 +9,13 @@
  * Native ES module, zero bundler, DOM-node construction only, zero emojis.
  */
 
-import { clear, h } from '../core/core.js';
+import { appendAll, clear, h } from '../core/core.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { toolIcon } from '../machines/tool-icons.js';
 import { buildLevelsCascade } from './levels-cascade-pure.js';
+import { nextProjectKind, PROJECT_KINDS } from './levels-panel-pure.js';
+
+/** @typedef {import('./levels-panel-pure.js').ProjectKind} ProjectKind */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -20,10 +23,63 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 let expandedRank = null;
 /** @type {WeakMap<HTMLElement, () => void>} */
 const redrawByPop = new WeakMap();
+/**
+ * The kind of the switch that keeps the focus while its answer loads: the redraws of the
+ * popover replace its nodes, so the focus goes back to that kind's button.
+ * @type {string | null}
+ */
+let pendingKindFocus = null;
 
-/** Resets any expanded level card when the levels popover closes. */
+/** Resets any expanded level card and the kind focus when the levels popover closes. */
 export function resetLevelsExpansion() {
   expandedRank = null;
+  pendingKindFocus = null;
+}
+
+/** The label key of each kind of project of the switch. */
+const KIND_LABEL_KEY = {
+  none: 'levels.kind_none',
+  open: 'levels.kind_open',
+  no_supervised: 'levels.kind_no_supervised',
+  client_zdr: 'levels.kind_zdr',
+};
+
+/**
+ * The switch of the kinds of project (a radio group with roving focus: arrows, Home and End).
+ * Choosing a kind collapses the expanded card and asks the host for that kind's answer.
+ * @param {ProjectKind} current
+ * @param {(kind: ProjectKind) => void} onKind
+ */
+function renderKindSwitch(current, onKind) {
+  /** @param {ProjectKind} kind */
+  const choose = (kind) => {
+    expandedRank = null;
+    pendingKindFocus = kind;
+    onKind(kind);
+  };
+  return h('div', {
+    class: 'lv-kinds',
+    role: 'radiogroup',
+    'aria-label': tp('levels.kind_aria'),
+  }, PROJECT_KINDS.map((kind) => {
+    const on = kind === current;
+    return h('button', {
+      class: `lv-kind${on ? ' is-on' : ''}`,
+      type: 'button',
+      role: 'radio',
+      'aria-checked': on ? 'true' : 'false',
+      tabindex: on ? '0' : '-1',
+      dataset: { levelKind: kind },
+      text: tp(KIND_LABEL_KEY[kind]),
+      onclick: (/** @type {Event} */ ev) => { ev.stopPropagation(); if (!on) choose(kind); },
+      onkeydown: (/** @type {KeyboardEvent} */ ev) => {
+        const next = nextProjectKind(current, ev.key);
+        if (!next) return;
+        ev.preventDefault();
+        choose(next);
+      },
+    });
+  }));
 }
 
 /**
@@ -247,8 +303,13 @@ function renderExpandedCard(item, onCollapse) {
  * Renders the "Intelligence levels" popover anchored from the header ribbon (`plans.js`).
  * `quotaAccounts` is optional (used as graceful fallback for `usage_24h` / `retry_at` when
  * backend additive fields are absent).
+ * `view` must be the answer for `kind` (the host passes null while that kind loads): a view of
+ * another kind is never shown under the title of this one. `onKind` receives the kind the
+ * switch chooses; left out, the switch is not drawn.
+ * @param {ProjectKind} [kind] the kind of project the view answers, "none" by default
+ * @param {(kind: ProjectKind) => void} [onKind]
  */
-export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = []) {
+export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = [], kind = 'none', onKind) {
   const handleClose = () => {
     expandedRank = null;
     if (onClose) onClose();
@@ -259,6 +320,9 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
     role: 'dialog',
     'aria-label': tp('forfaits.levels_aria'),
   });
+  // The kind focus is kept until this kind's answer is drawn (or its read failed).
+  const focusKind = pendingKindFocus;
+  if (view || failed) pendingKindFocus = null;
 
   const drawBody = () => {
     const items = view ? buildLevelsCascade(view, names, quotaAccounts) : null;
@@ -268,7 +332,8 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
     const onExpand = (rank) => { expandedRank = rank; drawBody(); };
     const onCollapse = () => { expandedRank = null; drawBody(); };
 
-    clear(pop).append(
+    // appendAll skips an absent child (the native append would write the word "null").
+    appendAll(clear(pop), [
       h('div', { class: 'lv-pop-head' },
         h('div', { class: 'lv-pop-hl' },
           h('div', { class: 'lv-pop-htop' },
@@ -288,6 +353,7 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
           text: '✕',
           onclick: handleClose,
         })),
+      onKind ? renderKindSwitch(kind, onKind) : null,
       !items
         ? h('p', { class: 'lv-empty', text: tp(failed ? 'levels.failed' : 'levels.loading') })
         : h('div', { class: 'lv-list' }, items.map((item) => {
@@ -297,10 +363,17 @@ export function renderLevelsPanel(view, names, onClose, failed, quotaAccounts = 
         })),
       h('div', { class: 'lv-pop-foot' },
         h('div', { class: 'lv-honest' }, infoSvg(), h('span', { text: tp('levels.honest_note') })),
-        h('a', { class: 'lv-set-btn', href: '/subscriptions', onclick: handleClose, text: tp('levels.set_link') })));
+        h('a', { class: 'lv-set-btn', href: '/subscriptions', onclick: handleClose, text: tp('levels.set_link') })),
+    ]);
   };
 
   redrawByPop.set(pop, drawBody);
   drawBody();
+  if (focusKind) {
+    // The host appends the popover after this call: the focus waits for the next frame.
+    requestAnimationFrame(() => {
+      /** @type {HTMLElement | null} */ (pop.querySelector(`[data-level-kind="${focusKind}"]`))?.focus({ preventScroll: true });
+    });
+  }
   return pop;
 }

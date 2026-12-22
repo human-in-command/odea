@@ -8,7 +8,7 @@
  * Native ES module, no build tool.
  */
 
-import { OUTILS as SHEETS } from '../core/outils.js';
+import { TOOLS as SHEETS } from '../core/tools.js';
 import {
   mainScope,
   normalizeScope,
@@ -133,6 +133,7 @@ export function windowSerie(account, hist, window, now, sinceMin = SINCE_HIST_MI
   for (const m of hist.measurements || []) {
     const t = parseIsoTime(m.measured_at);
     if (m.tool_account_id !== account.id || m.window !== window || t == null || t < cut) continue;
+    if (m.utilization == null) continue;
     if (wantScope !== null && normalizeScope(m.scope) !== wantScope) continue;
     const last = seriesEntry[seriesEntry.length - 1];
     if (last && last.t === t) last.v = Math.max(last.v, m.utilization);
@@ -199,7 +200,7 @@ export function tokensByProvider(hist, n = SLICES_WEEK) {
   const stepMs = (hist.step_min || 60) * 60 * 1000;
   if (t0 == null) return out;
   for (const s of hist.sessions) {
-    const f = Object.hasOwn(SHEETS, s.tool) ? SHEETS[s.tool].fournisseur : undefined;
+    const f = Object.hasOwn(SHEETS, s.tool) ? SHEETS[s.tool].provider : undefined;
     if (!f) continue;
     const seriesEntry = out.get(f) || new Array(n).fill(0);
     for (const t of s.slices || []) {
@@ -233,7 +234,7 @@ export function weekCreditBurn(accountIds, hist, window, nowMs,
     if (wantScope !== null && sc !== wantScope) continue;
     const t = parseIsoTime(m.measured_at);
     const v = Number(m.utilization);
-    if (t == null || !Number.isFinite(v)) continue;
+    if (t == null || m.utilization == null || !Number.isFinite(v)) continue;
     const key = `${m.tool_account_id}|${sc}`;
     const list = series.get(key) || [];
     list.push({ t, v });

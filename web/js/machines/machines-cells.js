@@ -12,7 +12,7 @@ import { ago, api, clear, errorBox, h, navigate, sessionState, toolName, when } 
 import { enrollCard, machineAdmin } from '../admin/admin.js';
 import { toggleReconnect } from './machine-connect.js';
 import { canReconnect } from './machine-connect-pure.js';
-import { connectableTools, OUTILS, providerName } from '../core/outils.js';
+import { connectableTools, TOOLS, providerName } from '../core/tools.js';
 import { doOpenMenu } from '../sessions/session-actions.js';
 import { machineLentSummaryLine } from '../core/layouts.js';
 import { tn, tp } from '../i18n/i18n-pure.js';
@@ -25,7 +25,7 @@ import { bulkApprovePayload, focusAfterGroupBulk, PENDING_GROUPS_VISIBLE, pendin
   slicePendingGroups, summarizeBulkResult } from './machines-pending-pure.js';
 import { folderName, ignoredRepos, nonNativeProvider, projectSessions, toolSessions, trustOf } from './machines-board-pure.js';
 import { toolPath } from './tool-sheet-pure.js';
-import { mcpLine } from './machines-mcp.js';
+import { mcpAllowlist, mcpLine } from './machines-mcp.js';
 import { accountsLines, action, choiceWords, connectorFacts, contextBadge, groupInv, lineSystem, unreadLine,
   machineFlow, machineTools, rootBlocks, sectionIgnores, tagConnector } from './machines-inventory.js';
 
@@ -36,7 +36,7 @@ const safeId = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '_');
 const onMachine = (what, c) => tp('machines.on_machine', { quoi: what, machine: c.name });
 const changeable = (c) => !!(c.host && c.mine && c.host.connector);
 const working = (s) => sessionState(s) === 'occupee';
-const nativeProviderOf = (t) => (OUTILS[t] || {}).fournisseur || null;
+const nativeProviderOf = (t) => (TOOLS[t] || {}).provider || null;
 
 /** Status container for a row. */
 export const message = () => h('div', { class: 'inv-msg mb-msg', role: 'status' });
@@ -53,7 +53,7 @@ function projectCost(c, name) {
   return stopped === n ? tn('machines.unuse_stops', n) : tn('machines.unuse_some', stopped, { total: n });
 }
 
-function toggle(on, what, key, msg, call, { title = null, partial = false } = {}) {
+function toggle(on, what, key, msg, call, { title = null, partial = false } = /** @type {{ title?: string | null, partial?: boolean }} */ ({})) {
   const b = h('button', { class: `mb-switch${on ? ' on' : ''}${partial ? ' partial' : ''}`, type: 'button', role: 'switch',
     'aria-checked': String(on), 'aria-label': what, title, disabled: !call, dataset: { key } });
   if (call) b.addEventListener('click', () => call(b, msg));
@@ -428,9 +428,10 @@ export function createMachineCells(ctx) {
 
   function detailTools(c, m) {
     const list = c.host ? machineTools(c.host).filter((o) => o.etat !== 'absent') : [];
-    if (!list.length) return h('p', { class: 'ml-empty', text: tp('machines.no_tool', { tools: connectableTools().join(', ') }) });
+    const allowlist = mcpAllowlist(c, ctx.reload);
+    if (!list.length) return h('div', null, h('p', { class: 'ml-empty', text: tp('machines.no_tool', { tools: connectableTools().join(', ') }) }), allowlist);
     const byTool = new Map(m.tools.map((r) => [r.tool, r]));
-    return h('div', { class: 'ml-sub-list' }, list.map((o) => {
+    return h('div', null, h('div', { class: 'ml-sub-list' }, list.map((o) => {
       const fallbackState = o.etat === 'excluded' ? 'off' : o.etat === 'detected' ? 'new' : 'on';
       const row = byTool.get(o.outil) || {
         tool: o.outil, deprecated: o.deprecie,
@@ -443,7 +444,7 @@ export function createMachineCells(ctx) {
         toolTitle(o.outil, o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
         prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
         h('span', { class: `ml-chip-state ${o.etat || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, toolCell(c, row, msg)), msg, mcpLine(o.mcp));
-    }));
+    })), allowlist);
   }
 
   function detailProjects(c, m) {

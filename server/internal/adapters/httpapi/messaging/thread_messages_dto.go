@@ -14,6 +14,7 @@ import (
 type messageItemResponse struct {
 	Attachment       *messageAttachmentResponse   `json:"attachment,omitempty"`
 	Author           *httpx.AgentIdentityResponse `json:"author"`
+	Automatic        *bool                        `json:"automatic,omitempty"`
 	Carrier          bool                         `json:"carrier"`
 	Confidences      []int                        `json:"confidences,omitempty"`
 	Content          string                       `json:"content"`

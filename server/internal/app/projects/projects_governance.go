@@ -244,16 +244,13 @@ func (s *Service) DeclareSame(ctx context.Context, actor domain.Actor, firstID, 
 		return MergeResult{}, domain.Conflict(apiv3.CodeAlreadyDecided, "One of the repositories is already merged.", "Unmerge it first if needed.")
 	}
 
-	var verA, verB *domain.RepositorySheetVersion
-	if repoA.CurrentVersion > 0 {
-		if v, err := s.stores.Sheets.GetSheetVersion(ctx, repoA.ID, repoA.CurrentVersion); err == nil {
-			verA = &v
-		}
+	verA, err := s.currentSheetForWrite(ctx, repoA)
+	if err != nil {
+		return MergeResult{}, err
 	}
-	if repoB.CurrentVersion > 0 {
-		if v, err := s.stores.Sheets.GetSheetVersion(ctx, repoB.ID, repoB.CurrentVersion); err == nil {
-			verB = &v
-		}
+	verB, err := s.currentSheetForWrite(ctx, repoB)
+	if err != nil {
+		return MergeResult{}, err
 	}
 	target, source := domain.ChooseMergeTarget(repoA, verA, repoB, verB)
 	now := s.clock.Now().UTC()

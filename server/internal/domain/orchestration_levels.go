@@ -182,6 +182,9 @@ type LaunchApproval struct {
 	// AlreadyUsed is true when the message already approved a launch or a
 	// handoff: one message approves one max launch.
 	AlreadyUsed bool
+	// IsAutomaticAnswer is true when the message is an answer Odea sent on the
+	// human's behalf: it is not the human speaking.
+	IsAutomaticAnswer bool
 }
 
 // RequiresMaxLevelApproval reports whether a launch at these ranks needs an
@@ -220,7 +223,7 @@ func CheckLevelPermission(actor Actor, rank int, approval *LaunchApproval, now t
 // CheckMaxLevelApproval validates the human message an agent cites to launch
 // the max tier: authored by a human who owns the launching session, in a
 // thread where the launcher participated before the message was written,
-// neither a system line nor written through a session, neither deleted nor
+// neither a system line, an automatic answer nor written through a session, neither deleted nor
 // withdrawn, younger than MaxLevelApprovalWindow, and not spent yet. A message
 // outside the launcher's scope answers 404 so its existence is not leaked.
 func CheckMaxLevelApproval(actor Actor, a LaunchApproval, now time.Time) *Refusal {
@@ -231,7 +234,7 @@ func CheckMaxLevelApproval(actor Actor, a LaunchApproval, now time.Time) *Refusa
 			"Cite the id of the human's message in one of your threads (odea read <thread>).",
 		)
 	}
-	if !a.AuthorIsHuman || a.AuthoredBySession || a.Kind == MessageKindSystem {
+	if !a.AuthorIsHuman || a.AuthoredBySession || a.Kind == MessageKindSystem || a.IsAutomaticAnswer {
 		return Forbidden(
 			CodeApprovalNotHuman,
 			fmt.Sprintf("Message %d was written by an agent: only the human can approve the 'max' level.", a.MessageID),

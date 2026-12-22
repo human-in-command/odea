@@ -56,8 +56,8 @@ type forYouExcerpt struct {
 	Author            string  `json:"author"`
 	AuthorRepo        string  `json:"author_repo"`
 	AuthorType        string  `json:"author_type"`
-	AuthorSessionCode *string `json:"auteur_session_code"`
-	AuthorSessionRole *string `json:"auteur_session_role"`
+	AuthorSessionCode *string `json:"author_session_code"`
+	AuthorSessionRole *string `json:"author_session_role"`
 	CreatedAt         string  `json:"created_at"`
 	Excerpt           string  `json:"excerpt"`
 	External          bool    `json:"external,omitempty"`

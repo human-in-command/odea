@@ -25,7 +25,9 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 		       au.name, aum.name,
 		       au.agent_type, aus.code, aus.role,
 		       aa.agent_type, ans.code, ans.role,
-		       COALESCE(au.id, 0), COALESCE(aa.id, 0)
+		       COALESCE(au.id, 0), COALESCE(aa.id, 0),
+		       m.confidences, COALESCE(m.stakes, ''),
+		       EXISTS (SELECT 1 FROM auto_answers ans_auto WHERE ans_auto.message_id = m.id AND ans_auto.status = 'sent')
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		LEFT JOIN agents au ON au.id = m.author_agent
@@ -50,6 +52,7 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 		&q.AuthorType, &q.AuthorCode, &q.AuthorRole,
 		&q.AnsweredByType, &q.AnsweredByCode, &q.AnsweredByRole,
 		&q.AuthorID, &q.AnsweredByID,
+		&q.ConfidencesRaw, &q.Stakes, &q.IsAutomaticAnswer,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return q, domain.ErrNotFound
@@ -107,7 +110,8 @@ func (r *MessagingRepo) ListThreadDecisionRows(ctx context.Context, threadID, af
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT d.id, d.thread_id, d.kind, d.text, d.said_by_human, d.message_id, d.created_at,
 		       a.name, CASE WHEN a.agent_type IN ('human', 'humain') THEN 'odea' ELSE m.name END, a.agent_type, COALESCE(s.code, ''),
-		       sa.name, CASE WHEN sa.agent_type IN ('human', 'humain') THEN 'odea' ELSE sm.name END, COALESCE(a.id, 0), COALESCE(sa.id, 0)
+		       sa.name, CASE WHEN sa.agent_type IN ('human', 'humain') THEN 'odea' ELSE sm.name END, COALESCE(a.id, 0), COALESCE(sa.id, 0),
+		       `+automaticAnswerSQL("d.message_id")+`
 		FROM decisions d
 		LEFT JOIN agents a ON a.id = d.author_agent
 		LEFT JOIN machines m ON m.id = a.machine_id
@@ -134,10 +138,27 @@ func (r *MessagingRepo) ListThreadDecisionRows(ctx context.Context, threadID, af
 			&row.ID, &row.ThreadID, &row.Kind, &row.Text, &row.SaidByHuman, &row.MessageID, &row.CreatedAt,
 			&row.AuthorName, &row.AuthorMachine, &authorType, &row.SessionCode,
 			&row.SaidByName, &row.SaidByMachine, &row.AuthorID, &row.SaidByID,
+			&row.CitesAutomaticAnswer,
 		); err != nil {
 			continue
 		}
 		out = append(out, row)
 	}
 	return out, nil
+}
+
+// RecentThreadDecisionsCursor implements ThreadDecisionsRepository: the id of
+// the line just before the recent latest ones.
+func (r *MessagingRepo) RecentThreadDecisionsCursor(ctx context.Context, threadID int64, recent int) (int64, error) {
+	var id int64
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT id FROM decisions WHERE thread_id = $1
+		ORDER BY id DESC OFFSET $2 LIMIT 1`, threadID, recent).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("find the latest register lines of thread %d: %w", threadID, err)
+	}
+	return id, nil
 }

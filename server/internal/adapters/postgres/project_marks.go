@@ -56,6 +56,12 @@ func loadMarkedProjects(ctx context.Context, q Querier, ownerUserID int64) (*dom
 		return nil, nil
 	}
 
+	return loadOwnerProjects(ctx, q, ownerUserID)
+}
+
+// loadOwnerProjects loads the index of one user's projects, merged ones
+// included, and returns a read error instead of an empty index.
+func loadOwnerProjects(ctx context.Context, q Querier, ownerUserID int64) (*domain.ProjectIndex, error) {
 	var repos []domain.ProjectIndexRepo
 	if err := eachRow(ctx, q, func(rows pgx.Rows) error {
 		var p domain.ProjectIndexRepo

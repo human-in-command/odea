@@ -26,7 +26,7 @@ import { readPermissionsThread, setPermissionsThread, threadPermissionsZone } fr
 import { compose, prepareAnswerImage } from './thread-composer.js';
 import { createThreadLive } from './thread-live.js';
 import { actionsMenu, backButton, closePanel, closingBanner, goalPanel, joinChip,
-  openToTeamPanel, panelAccess, renamePanel, reopenPanel } from './thread-panels.js';
+  openToTeamPanel, panelAccess, renamePanel, reopenPanel, windowPanel } from './thread-panels.js';
 import {
   accessPill,
   foldedSection,
@@ -312,7 +312,7 @@ export async function loadThread(id, keep) {
   rail.__sautDocs = h('button', { class: 'rail-jump th-docs', type: 'button', hidden: true,
     title: tp('fil.docs_tip'),
     onclick: () => showAtRail(rail, '.thread-docs') });
-  const menu = actionsMenu(id, rail, [renaming, access, gateway, closing, reopening]);
+  const menu = actionsMenu(id, rail, [windowPanel(t), renaming, access, gateway, closing, reopening]);
   col.appendChild(h('div', { class: 'thread-head' },
     h('div', { class: 'th-line' },
       backButton(),
@@ -419,7 +419,7 @@ export async function loadThread(id, keep) {
   readListening();
 }
 
-afterAction('fil', () => followThread(true));
+afterAction('fil', (/** @type {{families?: string[]}} */ scope) => followThread(true, scope));
 
 addEventListener('odea:masques', (ev) => {
   const { tid } = /** @type {CustomEvent} */ (ev).detail || {};

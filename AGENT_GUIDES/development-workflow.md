@@ -29,7 +29,7 @@ Odea is developed trunk-based: every change travels on a short-lived branch and 
 4. Open the pull request: `gh pr create`, using the PR title convention `<type>[!]: <summary> (#<issue>)` (see [release](release.md#pr-titles-and-release-notes)), filling [the template](../.github/pull_request_template.md) (including `## Breaking` when using `!`), and linking the issue with `Fixes #N` (or `Refs #N` when the issue must stay open).
 5. Watch CI: `gh pr checks <pr> --watch`. On failure, read the failing job with `gh run view <run-id> --log-failed`, fix in the branch, push again, repeat until green.
 6. Stop there. **An agent never merges** a pull request and never enables auto-merge; it reports the PR URL to whoever launched it.
-7. The PO reviews and, once everything is green, adds the PR to the merge queue, which replays CI on the merge result before squash-merging; the branch is then deleted.
+7. The PO reviews and, once everything is green, adds the PR to the merge queue, which replays CI on the merge result before squash-merging; the branch is then deleted. The push that lands the squash merge on `main` reuses that green run and skips the heavy jobs (`tools/ci_reuse.py`), unless a `go.sum` or a workflow file changed.
 8. Clean up: `git worktree remove .worktrees/<topic> && git branch -D <topic>` (squash merges leave the branch unmerged from Git's view, so `-d` refuses).
 
 If `main` moved while the PR is open, rebase or merge `main` into the branch and push again; never force-push anything but your own PR branch.

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildQuotaDetailModel,
+  buildSessionQuotaModel,
   classifyQuotaCardState,
   formatGaugeDelta,
   formatQuotaShareText,
@@ -188,4 +189,17 @@ test('formatSessionQuotaShare formats paid, free, local and unknown sessions in 
   assert.equal(formatSessionQuotaShare(null, null, 'free', 'en'), '— (free)');
   assert.equal(formatSessionQuotaShare(null, null, 'free', 'fr'), '— (gratuit)');
   assert.equal(formatSessionQuotaShare(null, null, 'local', 'en'), '— (local)');
+});
+
+test('buildSessionQuotaModel shows the attribution only for a paid session with a known share', () => {
+  const measured = buildSessionQuotaModel(12.5, 3.1, 'paid', 'en');
+  assert.ok(measured);
+  assert.equal(measured.shareText, '~12.5 ± 3.1 pts');
+  assert.equal(measured.marginExceedsShare, false);
+  assert.equal(buildSessionQuotaModel(12.5, 3.1, 'paid', 'fr').shareText, '~12,5 ± 3,1 pts');
+  assert.equal(buildSessionQuotaModel(2, 3.1, 'paid', 'en').marginExceedsShare, true);
+  assert.equal(buildSessionQuotaModel(12.5, null, 'paid', 'en').marginExceedsShare, false);
+  assert.equal(buildSessionQuotaModel(null, null, 'paid', 'en'), null);
+  assert.equal(buildSessionQuotaModel(12.5, 3.1, 'free', 'en'), null);
+  assert.equal(buildSessionQuotaModel(12.5, 3.1, 'local', 'en'), null);
 });

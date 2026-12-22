@@ -41,18 +41,18 @@ func (h *forYouHandoffJSON) SpacedSessionID() int64 { return h.SessionID }
 
 // forYouHandoffs lists the unseen handoffs that deserve a card: the abandoned
 // ones and the silent completed ones, decided by the pure domain rule.
-func (h *Handler) forYouHandoffs(ctx context.Context, unseen []uiports.UIUnseenHandoff) []forYouHandoffJSON {
+func (h *Handler) forYouHandoffs(ctx context.Context, unseen []uiports.UIUnseenHandoff) ([]forYouHandoffJSON, error) {
 	now := time.Now().UTC()
 	if h.deps.Clock != nil {
 		now = h.deps.Clock.Now().UTC()
 	}
-	filtered := uiapp.FilterForYouHandoffs(ctx, unseen, h.deps.Ephemeral, now)
+	filtered, readErr := uiapp.FilterForYouHandoffs(ctx, unseen, h.deps.Ephemeral, now)
 	out := make([]forYouHandoffJSON, 0, len(filtered))
 	meta := h.loadHandoffMeta(ctx, filtered)
 	for _, h := range filtered {
 		out = append(out, handoffCardOf(h, meta[h.ID]))
 	}
-	return out
+	return out, readErr
 }
 
 func handoffCardOf(h uiports.UIUnseenHandoff, hm uiports.UIForYouHandoffMetaRow) forYouHandoffJSON {

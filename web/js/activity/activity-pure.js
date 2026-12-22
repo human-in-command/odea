@@ -20,7 +20,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.js';
 import { decimalMark } from '../core/formats-pure.js';
-import { OUTILS as TOOLS } from '../core/outils.js';
+import { TOOLS } from '../core/tools.js';
 
 const KNOWN_STATES = ['working', 'waiting', 'idle'];
 
@@ -39,7 +39,7 @@ const WAITING_DETAIL = { 'dialog open': 'act.det_dialog', 'input needed': 'act.d
 /** The tool in plain words ("Cursor" for `cursor-agent`); unknown, as is. */
 export function shortTool(t) {
   if (!t) return null;
-  return (Object.hasOwn(TOOLS, t) && TOOLS[t] && TOOLS[t].nom) || t;
+  return (Object.hasOwn(TOOLS, t) && TOOLS[t] && TOOLS[t].name) || t;
 }
 
 /**

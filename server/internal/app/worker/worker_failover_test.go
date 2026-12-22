@@ -51,6 +51,8 @@ func (e *failoverStubEphemeral) SetKV(_ context.Context, key string, value []byt
 	return nil
 }
 
+func (e *failoverStubEphemeral) SweepExpired(context.Context) (int64, error) { return 0, nil }
+
 // failoverPresences reports the turn state of one session.
 func failoverPresences(sessionID int64, inTurn bool) *failoverStubEphemeral {
 	return &failoverStubEphemeral{presences: map[int64]ports.SessionPresence{sessionID: {SessionID: sessionID, InTurn: &inTurn}}}

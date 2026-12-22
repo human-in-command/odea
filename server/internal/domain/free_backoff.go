@@ -79,6 +79,8 @@ type AccountBackoff struct {
 	Reason string    `json:"reason,omitempty"`
 	// Stated: Until is a reset time the tool gave, not a time Odea computed.
 	Stated bool `json:"stated,omitempty"`
+	// At: when the failure was received; zero on a pause written before it was kept.
+	At time.Time `json:"at"`
 }
 
 // AccountBackoffDelay computes the exponential cooldown delay for attempt n (1-based).
@@ -157,11 +159,14 @@ func ReadAccountBackoff(caps []byte) *AccountBackoff {
 		}
 		reason, _ := raw["reason"].(string)
 		stated, _ := raw["stated"].(bool)
+		atStr, _ := raw["at"].(string)
+		at, _ := time.Parse(time.RFC3339Nano, atStr)
 		return &AccountBackoff{
 			N:      n,
 			Until:  parsed.UTC(),
 			Reason: SanitizeBackoffReason(reason),
 			Stated: stated,
+			At:     at.UTC(),
 		}
 	}
 	return nil
@@ -203,6 +208,9 @@ func WriteAccountBackoff(caps []byte, st *AccountBackoff) []byte {
 		}
 		if st.Stated {
 			entry["stated"] = true
+		}
+		if !st.At.IsZero() {
+			entry["at"] = st.At.UTC().Format(time.RFC3339Nano)
 		}
 		root[AccountBackoffKey] = entry
 	}
@@ -249,6 +257,7 @@ func AdvanceAccountBackoff(prev *AccountBackoff, reason string, now time.Time, s
 		Until:  until,
 		Reason: SanitizeBackoffReason(reason),
 		Stated: stated,
+		At:     nowUTC,
 	}
 }
 

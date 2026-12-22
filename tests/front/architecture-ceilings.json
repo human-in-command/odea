@@ -1,6 +1,5 @@
 {
   "french_identifiers": {
-    "core/outils.js": 2,
     "network/network-electrons.js": 1,
     "network/network-frame.js": 1,
     "network/network-g5-layout-pure.js": 2,
@@ -37,11 +36,10 @@
     "documents/documents-screen.js": 236,
     "for-you/for-you-questions.js": 210,
     "for-you/for-you-stack.js": 146,
-    "i18n/i18n.js": 155,
     "machines/machines-cells.js": 445,
     "machines/tool-sheet.js": 134,
     "messages/messages-actions.js": 242,
-    "messages/messages-card.js": 352,
+    "messages/messages-card.js": 334,
     "messages/messages-events.js": 222,
     "messages/messages-markdown.js": 174,
     "messages/messages-stream.js": 224,

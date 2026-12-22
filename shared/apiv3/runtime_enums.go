@@ -424,3 +424,14 @@ const (
 	UnreadPartMergeTargets        UnreadPart = "merge_targets"
 	UnreadPartAgentIdentities     UnreadPart = "agent_identities"
 )
+
+// Unread parts of the thread detail, the thread sheets, "For you" and the
+// automatic handoff settings.
+const (
+	UnreadPartThreadProjects    UnreadPart = "thread_projects"
+	UnreadPartAwaitingHuman     UnreadPart = "awaiting_human"
+	UnreadPartHumanWakeup       UnreadPart = "human_wakeup"
+	UnreadPartThreadSheet       UnreadPart = "thread_sheet"
+	UnreadPartSuccessorPresence UnreadPart = "successor_presence"
+	UnreadPartAutoHandoffCount  UnreadPart = "auto_handoff_count"
+)

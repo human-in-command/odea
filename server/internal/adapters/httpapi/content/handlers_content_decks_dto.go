@@ -105,6 +105,8 @@ func DeckToJSON(d domain.Deck, includeBlocks bool) DeckResponse {
 		Choices:                deckChoicesToJSON(domain.DeckChoicesOf(d.Blocks)),
 		LaidOut:                domain.DeckLaidOut(d.Blocks),
 		Audience:               domain.DocumentAudience(d.Audience),
+		Question:               d.Question,
+		Turn:                   domain.DeckTurnNone,
 		State:                  state,
 		Round:                  round,
 		ReadyAt:                httpx.OptionalTimeString(d.ReadyAt),
@@ -144,6 +146,8 @@ type deckDetailResponse = apiv3.DeckDetailResponse
 
 type deckReadyResponse = apiv3.DeckReadyResponse
 
+type deckWrittenResponse = apiv3.DeckWrittenResponse
+
 // deckVisitResponse is the outcome of recording a deck visit. News is always
 // null on this route.
 type deckVisitResponse struct {
@@ -175,3 +179,14 @@ type deckDetachResponse = apiv3.DeckDetachResponse
 type deckThreadsResponse = apiv3.DeckThreadsResponse
 
 type deckAccessModeResponse = apiv3.DeckAccessModeResponse
+
+// deckResponse is the deck wire shape with its computed turn, as the caller reads it.
+func (h *Handler) deckResponse(ctx context.Context, actor domain.Actor, threadID int64, d domain.Deck, includeBlocks bool) (DeckResponse, error) {
+	out := DeckToJSON(d, includeBlocks)
+	turn, err := h.deps.Content.DeckTurn(ctx, actor, threadID, d, includeBlocks)
+	if err != nil {
+		return DeckResponse{}, err
+	}
+	out.Turn = turn
+	return out, nil
+}

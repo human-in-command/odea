@@ -108,24 +108,24 @@ type uiTelemetryKindViewCount struct {
 }
 
 // uiTelemetryFrontServer is the front-end beacon section of GET /api/v3/ui/telemetry.
-// par_genre_vue and recents are always [] (never null); each entry in recents is
+// by_kind_view and recents are always [] (never null); each entry in recents is
 // free-form JSON by nature.
 type uiTelemetryFrontServer struct {
-	ByKindView  []uiTelemetryKindViewCount   `json:"par_genre_vue"`
+	ByKindView  []uiTelemetryKindViewCount   `json:"by_kind_view"`
 	Recents     []map[string]json.RawMessage `json:"recents"`
-	TotalEvents int64                        `json:"total_evenements"`
+	TotalEvents int64                        `json:"total_events"`
 }
 
 // uiTelemetrySnapshot is GET /api/v3/ui/telemetry and POST /api/v3/ui/telemetry/reset.
-// journal, seuils and systeme are absent when the collector is nil, and empty
+// journal, thresholds and system are absent when the collector is nil, and empty
 // string / {} otherwise.
 type uiTelemetrySnapshot struct {
 	Back        uiTelemetryBack         `json:"back"`
-	FrontServer uiTelemetryFrontServer  `json:"front_serveur"`
+	FrontServer uiTelemetryFrontServer  `json:"front_server"`
 	Journal     *string                 `json:"journal,omitempty"`
 	ServerTime  string                  `json:"server_time"`
-	Thresholds  *uiTelemetryEmptyObject `json:"seuils,omitempty"`
-	System      *uiTelemetryEmptyObject `json:"systeme,omitempty"`
+	System      *uiTelemetryEmptyObject `json:"system,omitempty"`
+	Thresholds  *uiTelemetryEmptyObject `json:"thresholds,omitempty"`
 	UptimeS     float64                 `json:"uptime_s"`
 }
 

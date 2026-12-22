@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "readme": [
+    "The grammar of the odea command, split into one file per family of commands plus this shared file.",
+    "Embedded by the Go binary (package grammardata); the files are assembled in the fixed order of connector/grammar/grammar.go, shared first. A command declared in two files fails the load, naming both.",
+    "Arg: name, type (string|int|choice), choices, help, optional, multiple, rest, max. Opt: name, flags, type (string|int|choice|flag), choices, value, help, required, multiple, max, max_count, truncates.",
+    "Names are the English ones, the ones of the binary (dispatch, local protocol) and of the help. The French names stay accepted and counted: former (command, argument, option, topic), former_flags, former_choices, and former_aliases (French word typed for a French choice). All of them go in 2.0.",
+    "Command: name, former, family, summary, args, opts, text (required|optional, absent: no standard input), text_name, writes, example, former_aliases. The method name is name with hyphens turned into underscores.",
+    "who, written only where one applies: one line stating who may use the command and within what limits, drawn from the server guard; odea help <command> shows it below the summary.",
+    "main, written only where one applies: {rank, keep} marks the command as a main one, listed at the top of odea help (Getting started:), ordered by rank (1, 2, … with no gaps); keep: options kept in its short form in addition to required ones.",
+    "read_operations, written only where one applies: a command that writes but whose operation positional also selects read actions lists them here; the sub-agent guard lets them through like other read commands.",
+    "topics are help topics that are not commands, {name, former, summary, lines}; see is a cross-reference line shown by odea help <command> after the standard input.",
+    "Editing these files changes the help output of the odea binary."
+  ],
+  "codes": {
+    "ok": 0,
+    "refusal": 1,
+    "unreachable": 3,
+    "usage": 2
+  },
+  "constants": {
+    "read_default": 10,
+    "read_next": 50
+  },
+  "global": [
+    {
+      "name": "json",
+      "flags": [
+        "--json"
+      ],
+      "type": "flag",
+      "help": "Odea's raw response"
+    },
+    {
+      "name": "session",
+      "flags": [
+        "-s",
+        "--session"
+      ],
+      "type": "string",
+      "value": "code",
+      "help": "my session, when the command does not recognize it (the sheet's code)"
+    }
+  ],
+  "hints": [
+    "ODEA_SESSION_ID",
+    "ODEA_SESSION_CODE",
+    "CLAUDE_CODE_SESSION_ID",
+    "ZCODE_SESSION_ID",
+    "CODEX_THREAD_ID",
+    "PI_SESSION_ID"
+  ],
+  "limits": {
+    "delay_s": 120,
+    "max_reply": 4000000,
+    "max_request": 1000000,
+    "max_text": 400000
+  },
+  "protocol": 2,
+  "texts": {
+    "common": "Common: --json (raw response), -s <code> (my session, when the command does not recognize it).",
+    "heading": "odea — Odea's gestures, through this machine's connector.",
+    "standard_input": "\"+ text\": the text goes on standard input, verbatim (accents, quotes, line breaks) — odea write 35 <<'EOF' … EOF; or --file <path> (a UTF-8 file), --text-file <path> for odea write."
+  },
+  "topics": [
+    {
+      "name": "rendering",
+      "former": "rendu",
+      "summary": "what Odea can display: Markdown, tables, math, Mermaid, images, attachments",
+      "lines": [
+        "The same Markdown rendering for the text of a message (odea write), of a document (odea deposit) and of a text block of a deck (odea block add).",
+        "A single line break does not split the paragraph: an empty line does.",
+        "Blocks:",
+        "  # Title, ## Subtitle, ### Section (three levels; #35 without a space stays text)",
+        "  - bullet, * bullet, 1. number (nested by indentation); > quote; --- separator",
+        "  table: | Name | Total | then |---|--:| then one line per row (:-- left, --: right, :-: center)",
+        "  ```language … ```: code block (the ``` at the start of the line)",
+        "Inline: **bold**, *italic* (a lone asterisk: _x_ stays text), `code`, [link](https://…) (http, https, mailto), ![caption](https://…/x.png) (https images only, loaded by the human's browser; a local file is attached: odea attach).",
+        "Links to Odea objects: [[thread:635]], [[msg:635/150705]], [[doc:635/12]], [[card:635/150910]] (optional label: [[msg:635/150705|launch message]]). Rendered with the thread/document title (and author/time for a message); an unknown, inaccessible, or thread-mismatched reference stays plain text. Not inside code.",
+        "Math (KaTeX): ```math … ```, or $$ … $$ alone on its line, or $x^2$ inside a sentence.",
+        "Diagrams (Mermaid): ```mermaid … ```; readable here: flowchart, sequenceDiagram, classDiagram, erDiagram; avoid gantt (lowercase); a rejected source stays displayed as code.",
+        "  e.g. a ```mermaid line, then flowchart LR, then A[Brief] --> B[Review], then a ``` line",
+        "Numeric chart: in Mermaid, xychart-beta (bars: bar, curve: line) or pie; known limits: beyond a dozen points the axis labels overlap, no value is written or shown on hover, in the light theme the curve is pale. An attached PNG image (odea attach) or one placed in a deck (odea block add --file) remains possible.",
+        "  e.g. a ```mermaid line, then xychart-beta, then x-axis [Mon, Tue, Wed], then y-axis \"messages\" 0 --> 5000, then bar [1317, 4511, 1681], then a ``` line; pie: pie title Messages by author, then \"Agents\" : 30359, then \"Human\" : 5309",
+        "Not displayed: no HTML tag (shown as is), nothing interactive nor any script.",
+        "Attachments (odea attach, odea block add --file): displayed are the image (PNG, JPEG, GIF, WebP), the PDF (page by page), the video (MP4, WebM) and the audio (MP3, WAV, M4A, OGG, FLAC) in a player, the ZIP or Office archive (list of its files), the text (a .md rendered as above, the rest as is; an SVG is text).",
+        "Any other file is only downloaded."
+      ]
+    }
+  ]
+}

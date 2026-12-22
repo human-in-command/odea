@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"runtime"
 
+	"odea/connector/internal/contract"
 	"odea/connector/internal/hooks"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/state"
@@ -70,6 +71,23 @@ func ZCodeFile(folder string) hooks.ToolFile {
 		}}
 }
 
+// FormerNames: the event names an earlier connector wrote in ZCode's hook
+// commands (`shim zcode demarrer`), by the current name. The shim still accepts
+// them; the connector rewrites them at its start.
+var FormerNames = map[string]string{
+	"zcode demarrer": "zcode start",
+	"zcode invite":   "zcode prompt",
+}
+
+// RenameFormerHooks: contract.FormerHooks — ZCode's own entries only.
+func (z *ZCode) RenameFormerHooks() (int, error) {
+	ch, err := state.Here()
+	if err != nil {
+		return 0, err
+	}
+	return ZCodeFile(configFolder()).RenameFormer(FormerNames, ch.Backups)
+}
+
 // Install: contrat.Hooks.
 func (z *ZCode) Install(binary string) (string, error) {
 	ch, err := state.Here()
@@ -113,3 +131,5 @@ func (z *ZCode) RemoveOldHooks() (string, error) {
 	}
 	return ZCodeFile(configFolder()).RemoveOld(hooks.IsOldAgora, ch.Backups)
 }
+
+var _ contract.FormerHooks = (*ZCode)(nil)

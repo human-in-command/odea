@@ -5,7 +5,7 @@ How changes are recorded, how a version is cut, and how connector binaries reach
 ## Versioning
 
 - [Semantic Versioning](https://semver.org/). The public contract breaks only in a major version; a minor version adds, a patch fixes ([ADR 0002](../docs/adr/0002-frozen-public-contract-between-major-versions.md) says what the contract covers).
-- No double names: a rename inside the project ships at once with all callers, docs and tests; a rename in the public contract waits for the next major version.
+- No double names: a rename inside the project ships at once with all callers, docs and tests; a rename in the public contract waits for the next major version. The names it will remove are listed in [renamed.md](../docs/reference/renamed.md).
 - The server, the image and the connector share one version, carried by the Git tag `v<version>`, placed by the PO on a green `main`.
 
 ### Test versions and stable versions

@@ -1,7 +1,7 @@
 package domain
 
-// A read that fails in a decision is not an answer: nothing is launched and
-// nothing is switched, and the caller is told to retry.
+// A read that fails in a decision is not an answer: nothing is done, and the
+// caller is told to retry.
 
 import (
 	"errors"
@@ -13,19 +13,14 @@ import (
 // succeed later.
 var ErrUnavailable = errors.New("temporarily unavailable")
 
-// CodeServiceUnavailable is the wire code of a 503.
-const CodeServiceUnavailable apiv3.RefusalCode = "service_unavailable"
-
-const statusServiceUnavailable = 503
-
-// Unavailable builds the 503 Refusal of a decision whose data could not be
-// read. The cause is logged, never sent.
+// Unavailable refuses an action because what it must check could not be read:
+// the same request can succeed once the read does. cause is logged, never sent.
 func Unavailable(cause error) *Refusal {
 	return &Refusal{
 		Status:   statusServiceUnavailable,
-		Code:     CodeServiceUnavailable,
-		Why:      "Odea could not read the data this decision depends on.",
-		WhatToDo: "Nothing was launched. Retry in a moment.",
+		Code:     apiv3.CodeServiceUnavailable,
+		Why:      "Something this action depends on could not be read, so nothing was done.",
+		WhatToDo: "Retry the request shortly.",
 		Kind:     ErrUnavailable,
 		Cause:    cause,
 	}

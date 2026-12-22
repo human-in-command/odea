@@ -227,7 +227,7 @@
 
 .rp-card-footer {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -235,11 +235,19 @@
   padding-top: 4px;
 }
 
+/* One line beside the button: the footer never grows taller than the button row. */
 .rp-card-hosts {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.rp-card-hosts > * {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .rp-card-thread-btn {
@@ -333,7 +341,23 @@
 
 .rp-host-offline .rp-dot { background: var(--faint); }
 
-.rp-host-empty { font-size: 0.76rem; color: var(--faint); }
+.rp-host-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* No machine online: the one warning a project card shows about its machines. */
+.rp-host-warn {
+  color: var(--warn);
+  border-color: rgba(var(--warn-rgb), 0.4);
+  background: rgba(var(--warn-rgb), 0.12);
+}
+
+.rp-host-warn .rp-dot { background: var(--warn); }
+
+.rp-host-empty { font-size: 0.76rem; color: var(--faint); white-space: nowrap; }
 
 .rp-sheetless-section {
   display: flex;

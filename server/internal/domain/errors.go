@@ -43,6 +43,7 @@ const (
 	statusUnprocessableEntity = 422
 	statusTooManyRequests     = 429
 	statusInternalServerError = 500
+	statusServiceUnavailable  = 503
 )
 
 // Refusal is a structured domain error that carries everything a client needs

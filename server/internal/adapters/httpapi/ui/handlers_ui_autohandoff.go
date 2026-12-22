@@ -7,6 +7,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // BuildAutoHandoffPayload returns the user's auto-handoff settings response.
@@ -21,6 +22,7 @@ func (h *Handler) BuildAutoHandoffPayload(ctx context.Context, userID int64) (*h
 	var warmHibernateFallbackRequests *int
 	var warmHibernateFallbackTokens *int64
 	var todayCount int64
+	var unread []apiv3.UnreadPart
 
 	if h.deps.UI != nil && userID > 0 {
 		st, err := h.deps.UI.GetAutoHandoffSettings(ctx, userID)
@@ -37,6 +39,7 @@ func (h *Handler) BuildAutoHandoffPayload(ctx context.Context, userID int64) (*h
 		warmHibernateFallbackRequests = st.WarmHibernateFallbackRequests
 		warmHibernateFallbackTokens = st.WarmHibernateFallbackTokens
 		todayCount = st.Today
+		unread = st.Unread
 	}
 
 	return &httpx.AutoHandoffSettingsResponse{
@@ -55,6 +58,7 @@ func (h *Handler) BuildAutoHandoffPayload(ctx context.Context, userID int64) (*h
 		Proposed:                      []int{150000, 200000, 250000, 300000, 400000, 500000, 600000},
 		Tools:                         []string{"claude-code", "gemini", "opencode", "pi", "dsh", "vibe", "grok", "zcode"},
 		Today:                         todayCount,
+		Unread:                        unread,
 	}, nil
 }
 
@@ -75,7 +79,6 @@ func (h *Handler) handleUIAutoHandoffSettings(w http.ResponseWriter, r *http.Req
 // autoHandoffSettingsRequest is the decoded body of PUT /api/v3/ui/settings/auto-handoff.
 type autoHandoffSettingsRequest struct {
 	Active                        *bool  `json:"active"`
-	Enabled                       *bool  `json:"enabled"`
 	Threshold                     *int   `json:"threshold"`
 	OnUnavailable                 *bool  `json:"on_unavailable"`
 	WakeupsPaused                 *bool  `json:"wakeups_paused"`
@@ -84,14 +87,6 @@ type autoHandoffSettingsRequest struct {
 	WarmHibernateContextMin       *int   `json:"warm_hibernate_context_min"`
 	WarmHibernateFallbackRequests *int   `json:"warm_hibernate_fallback_requests"`
 	WarmHibernateFallbackTokens   *int64 `json:"warm_hibernate_fallback_tokens"`
-}
-
-// activeValue resolves the "active" flag, accepting the legacy "enabled" alias.
-func (b autoHandoffSettingsRequest) activeValue() *bool {
-	if b.Active != nil {
-		return b.Active
-	}
-	return b.Enabled
 }
 
 func (h *Handler) handleSetUIAutoHandoffSettings(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +104,7 @@ func (h *Handler) handleSetUIAutoHandoffSettings(w http.ResponseWriter, r *http.
 		return
 	}
 	update := uiports.UIAutoHandoffSettingsUpdate{
-		Active:                        body.activeValue(),
+		Active:                        body.Active,
 		Threshold:                     body.Threshold,
 		OnUnavailable:                 body.OnUnavailable,
 		WakeupsPaused:                 body.WakeupsPaused,

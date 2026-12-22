@@ -6,7 +6,6 @@ package grok
 
 import (
 	"odea/connector/internal/contract"
-	"odea/connector/internal/tools/turnspine"
 )
 
 type tokens struct {
@@ -21,43 +20,31 @@ type tokens struct {
 	ContextAt      string `json:"context_at,omitempty"`
 }
 
-func addResult(t *tokens, r Result, at string) *tokens {
-	if r.Steps == 0 {
-		return t
-	}
-	if t == nil {
-		t = &tokens{}
-	}
-	t.Input += r.Usage.Input
-	t.Output += r.Usage.Output
-	t.CacheRead += r.Usage.CacheRead
-	t.CacheWrite += r.Usage.CacheWrite
-	if r.Usage.WithCacheWrite {
-		t.WithCacheWrite = true
-	}
-	t.Requests += r.Usage.Requests
-	t.Turns++
-	if r.Context > 0 {
-		t.Context, t.ContextAt = r.Context, at
-	}
-	return t
-}
-
-func (a *Agent) noteResult(c *conversation, r Result) {
+// noteResult: the session of a finished turn, then its steps not yet counted
+// (stepcount.go counts the others while the turn runs), persisted. The turn is
+// named by its persisted record, or by the key the settling hook kept for a
+// readopted turn.
+func (a *Agent) noteResult(c *conversation, r Result, output string) {
 	if r.Session != "" {
 		a.attach(c, r.Session, "turn output")
 	} else if r.HasEvents && c.SessionUUID != "" {
 		a.attach(c, c.SessionUUID, "identifier set at spawn")
 	}
-	if r.Steps == 0 {
-		return
-	}
 	a.Mu.Lock()
-	c.Tokens = addResult(c.Tokens, r, turnspine.NowISO())
-	if r.Model != "" {
-		c.TurnModel = r.Model
-	} else if c.Model != "" {
-		c.TurnModel = c.Model
+	ev := c.SpinePersisted()
+	if ev == nil {
+		ev = c.settling // a readopted turn: named by the settling hook
+	}
+	c.settling = nil
+	a.Mu.Unlock()
+	a.settleCount(c, ev, output)
+	a.Mu.Lock()
+	if r.Steps > 0 {
+		if r.Model != "" {
+			c.TurnModel = r.Model
+		} else if c.Model != "" {
+			c.TurnModel = c.Model
+		}
 	}
 	a.Mu.Unlock()
 	a.Persist()

@@ -1,0 +1,186 @@
+{
+  "commands": [
+    {
+      "name": "whoami",
+      "former": "moi",
+      "family": "My session",
+      "summary": "my session: number, code, how it is recognized, my context share, my spawned sessions still alive",
+      "text_name": "text",
+      "example": "odea whoami → \"session no. 61 \"ralab\" (claude-code) — recognized by ancestry (claude-code process 1000)\" then \"context: 43 % (430 k / 1 M)\", the age of the value when it is more than a few minutes old (\"measured 12 min ago\"); without a measure: \"context: no measure (the tool does not give it)\" — the figure to cite in every sign of life and before a handoff"
+    },
+    {
+      "name": "role",
+      "family": "My session",
+      "summary": "set my role, my name in Odea",
+      "args": [
+        {
+          "name": "role",
+          "type": "string",
+          "optional": true,
+          "rest": true
+        }
+      ],
+      "opts": [
+        {
+          "name": "clear",
+          "former": "effacer",
+          "flags": [
+            "--clear"
+          ],
+          "former_flags": [
+            "--effacer"
+          ],
+          "type": "flag"
+        }
+      ],
+      "text_name": "text",
+      "writes": true
+    },
+    {
+      "name": "presence",
+      "family": "My session",
+      "summary": "state my presence",
+      "args": [
+        {
+          "name": "state",
+          "former": "etat",
+          "type": "choice",
+          "choices": [
+            "available",
+            "busy",
+            "away",
+            "clear"
+          ],
+          "former_choices": [
+            "disponible",
+            "occupee",
+            "absente",
+            "effacer"
+          ]
+        }
+      ],
+      "opts": [
+        {
+          "name": "note",
+          "flags": [
+            "--note"
+          ],
+          "type": "string",
+          "value": "line"
+        }
+      ],
+      "text_name": "text",
+      "writes": true
+    },
+    {
+      "name": "welcome",
+      "former": "fiche",
+      "family": "My session",
+      "summary": "my welcome sheet, short",
+      "opts": [
+        {
+          "name": "full",
+          "former": "complete",
+          "flags": [
+            "--full"
+          ],
+          "former_flags": [
+            "--complete"
+          ],
+          "type": "flag",
+          "help": "rules and commands"
+        },
+        {
+          "name": "served",
+          "former": "servie",
+          "flags": [
+            "--served"
+          ],
+          "former_flags": [
+            "--servie"
+          ],
+          "type": "flag",
+          "help": "the welcome as my tool received it at startup, byte for byte, and its size against the tool's ceiling (excludes --full)"
+        }
+      ],
+      "text_name": "text"
+    },
+    {
+      "name": "context",
+      "former": "contexte",
+      "family": "My session",
+      "summary": "my latest measure: model, context, mid-turn",
+      "text_name": "text"
+    },
+    {
+      "name": "effort",
+      "family": "My session",
+      "summary": "change my reasoning effort, taken at the next turn",
+      "args": [
+        {
+          "name": "level",
+          "former": "niveau",
+          "type": "string",
+          "help": "the new level (zcode: a level of the served model; the current one: odea context); my session only — claude-code sets it at its launch, cursor ties it to the chosen model"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea effort max → ok switching to max effort at the next turn: the thread line says so, without waking anyone, the badge follows at the rendered turn\na claude-code session: refusal raisonnement_non_permis (the effort is set at launch, the relay takes it back as is)"
+    },
+    {
+      "name": "capabilities",
+      "former": "capacites",
+      "family": "My session",
+      "summary": "what Odea cannot do with a session",
+      "args": [
+        {
+          "name": "session",
+          "type": "int",
+          "help": "default: mine",
+          "optional": true
+        }
+      ],
+      "opts": [
+        {
+          "name": "all",
+          "former": "toutes",
+          "flags": [
+            "--all"
+          ],
+          "former_flags": [
+            "--toutes"
+          ],
+          "type": "flag",
+          "help": "the \"yes\" too"
+        }
+      ],
+      "text_name": "text"
+    },
+    {
+      "name": "handoff-note",
+      "former": "passation",
+      "family": "My session",
+      "summary": "deposit my handoff note when Odea asks me for the handoff: a relay takes my threads over at the same point, then I stop",
+      "opts": [
+        {
+          "name": "file",
+          "former": "fichier",
+          "flags": [
+            "--file"
+          ],
+          "former_flags": [
+            "--fichier"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "read the text from this UTF-8 file instead of standard input (the safe route of PowerShell 5.1)"
+        }
+      ],
+      "text": "required",
+      "text_name": "Markdown",
+      "writes": true,
+      "example": "odea handoff-note <<'EOF'\n(Write for yourself after a memory gap: what you would want to find again to resume without asking anything. Before depositing, record first on its lasting static medium — project documentation, task tracker, deposited note — everything that must survive in writing, so that work can resume even if the handoff fails. In the handoff note, never copy the content of a task, a documentation or the repository guides: cite their references and concentrate on the living context of the discussion. First reread the last 3-4 messages of your threads. These headings guide you, they do not box you in. Write \"None\" in a section you leave empty)\n## My role and posture\n(who I am in my threads, my responsibilities and what I do not do myself. Copy this heading faithfully from one relay to the next, unless the human changes your role)\n## When and how I delegate\n(what I handle directly vs when I launch a delegated session, with which --level and which isolation rules — or \"Direct execution: I do not delegate\")\n## Durable instructions from the human\n(only how to work with the human: conduct, channels, validations, standing prohibitions — one line per instruction with the message number, copied from one relay to the next as long as the human has not lifted it. Never technical or business specifications: record them on their static medium and reference them)\n## In progress — active workstreams\n(one line per workstream, across every front I carry: topic · thread · reference or deliverable (document, dossier, ticket, PR/branch) · owner or delegate · exact state. \"None\" if empty)\n## Running tasks & watchers\n(tasks and watches I started in this session: they die at the handoff — for each, the exact command or check to relaunch or resume it, and where its result lands. Detached processes (systemd unit, external job) survive: note them, with how to follow them: unit, status command, report. \"None\" if empty)\n## Delegated sessions & workspaces\n(the delegated sessions still alive: what each one owns, its state (active, idle, degraded), the shared workspaces or resources not to disturb, and the sessions not to touch. \"None\" if empty)\n## Open discussions & established facts\n(the discussions still open and unruled: subject, where the synthesis lives, the facts or figures already proven not to recompute, and the exact question or validation expected from the human. \"None\" if empty)\n## Next\n(the next thing to do, concretely, in keeping with my stance, then the following ones)\n## Decisions made and discarded leads\n(the orientation decided in one line + the reference where the detail is recorded — repository path, task identifier, document or message — without restating the specification; and what the human refused, withdrew or set aside, with why: not to raise again)\n## What I am waiting for in my threads\n(Odea already attaches to your relay the complete inventory of all your open threads — goals, participants, requests, wake-ups, documents and last messages: do not copy your thread list from memory; note only an expectation or intention that cannot be read in the last messages)\n## Pitfalls\n(what cost me time)\n## Useful commands\n(tests, trials, paths)\n## Notes\n(anything you want to pass on that fits nowhere else)\nEOF"
+    }
+  ]
+}

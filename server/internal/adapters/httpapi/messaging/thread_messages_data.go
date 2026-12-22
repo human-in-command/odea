@@ -8,6 +8,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // loadMessageThreadAgents adds the thread's participants, pending invite
@@ -110,6 +111,16 @@ func decodeEvidenceSlice(raw []byte) []messageEvidenceJSON {
 	return out
 }
 
+// decodeConfidences reads a card's stored confidences; unreadable ones are
+// absent.
+func decodeConfidences(raw []byte) []int {
+	var out []int
+	if len(raw) == 0 || json.Unmarshal(raw, &out) != nil {
+		return nil
+	}
+	return out
+}
+
 // decodeMessageExtraJSON decodes the JSON columns of a message's extras, with
 // the empty defaults the wire shape needs.
 func decodeMessageExtraJSON(ex *messageExtra, evRaw, secRaw, optRaw, evtRaw []byte) {
@@ -171,6 +182,9 @@ func (h *Handler) loadMessageExtras(ctx context.Context, actor domain.Actor, thr
 			forAgent:         r.ForAgent,
 			forSession:       r.ForSession,
 			display:          r.Display,
+			confidences:      decodeConfidences(r.ConfidencesRaw),
+			stakes:           apiv3.CardStakes(r.Stakes),
+			automatic:        r.IsAutomaticAnswer,
 		}
 		decodeMessageExtraJSON(&ex, r.EvRaw, r.SecRaw, r.OptRaw, r.EvtRaw)
 		needs.addExtra(ex, d)

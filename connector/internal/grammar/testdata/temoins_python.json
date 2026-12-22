@@ -558,7 +558,7 @@
     ""
    ],
    "requete": null,
-   "usage": "usage: unknown command \"\" (did you mean: threads, thread, read, write?) → odea help"
+   "usage": "usage: unknown command \"\" (did you mean: threads, thread, read, projects?) → odea help"
   },
   {
    "argv": [
