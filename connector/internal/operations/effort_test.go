@@ -1,12 +1,13 @@
 package operations
 
-// `odea effort <niveau>` — the operation (POST /v2/sessions/{sid}/effort,
+// `odea effort <niveau>` — the operation (POST /api/v3/sessions/{sid}/effort,
 // confirmation "au prochain tour"), the server's family refusal made
 // readable (AgoraRefusal), and the declaration in the grammar (synopsis, help,
 // usage without argument).
 
 import (
 	"errors"
+	"odea/connector/internal/v3fake"
 	"strings"
 	"testing"
 
@@ -16,8 +17,8 @@ import (
 )
 
 func TestRequestedEffort(t *testing.T) {
-	g, seenSet := fakeOperations(pyjson.O("id", int64(71), "type", "odea/session.effort.set",
-		"etat", "demandee", "session_id", int64(625)), nil)
+	g, seenSet := fakeOperations(v3fake.Unserved(pyjson.O("id", int64(71), "type", "odea/session.effort.set",
+		"state", "requested", "session_id", int64(625)), "type"), nil)
 	g.sid = 625
 	output, err := g.effort(A{"level": grammar.Str("max")}, nil)
 	if err != nil {
@@ -31,10 +32,10 @@ func TestRequestedEffort(t *testing.T) {
 		t.Fatalf("appels : %+v", *seenSet)
 	}
 	v := (*seenSet)[0]
-	if v.method != "POST" || v.path != "/v2/sessions/625/effort" {
+	if v.method != "POST" || v.path != "/api/v3/sessions/625/effort" {
 		t.Errorf("appel : %s %s", v.method, v.path)
 	}
-	if got := jsonBody(v.body); got != `{"raisonnement": "max"}` {
+	if got := jsonBody(v.body); got != `{"reasoning": "max"}` {
 		t.Errorf("corps : %s", got)
 	}
 }
@@ -43,7 +44,7 @@ func TestRequestedEffort(t *testing.T) {
 // it to the model) comes back in plain words, not as a raw error: AgoraRefusal
 // renders it, as is.
 func TestEffortFamilyRefusalSurfaces(t *testing.T) {
-	body := pyjson.O("error", "raisonnement_non_permis",
+	body := pyjson.O("error", "reasoning_not_allowed",
 		"why", "Changement d'effort refusé : l'effort d'une session claude-code se pose à son "+
 			"lancement, pas à chaud ; sa relève le reprend tel quel.",
 		"what_to_do", "Les niveaux d'un lancement : odea lancer --effort.",

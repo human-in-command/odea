@@ -24,7 +24,7 @@ func TestTerminateEscapesPath(t *testing.T) {
 	if _, err := g.finish(A{"session": grammar.Str("essai lancement 307")}, nil); err != nil {
 		t.Fatal(err)
 	}
-	const want = "/v2/sessions/essai%20lancement%20307/terminer"
+	const want = "/api/v3/sessions/essai%20lancement%20307/terminate"
 	if path != want {
 		t.Errorf("chemin = %q, veut %q", path, want)
 	}
@@ -34,7 +34,7 @@ func TestTerminateEscapesPath(t *testing.T) {
 	if _, err := g.finish(A{"session": grammar.Str("testé")}, nil); err != nil {
 		t.Fatal(err)
 	}
-	const wantAccent = "/v2/sessions/test%C3%A9/terminer"
+	const wantAccent = "/api/v3/sessions/test%C3%A9/terminate"
 	if path != wantAccent {
 		t.Errorf("chemin = %q, veut %q", path, wantAccent)
 	}
@@ -49,13 +49,13 @@ func TestTerminateByAction(t *testing.T) {
 	g := &Operations{call: v3fake.Call(t, func(m, c string, body any) (any, error) {
 		method, path = m, c
 		calls++
-		return pyjson.O("id", int64(140), "etat", "demandee"), nil
+		return pyjson.O("action", pyjson.O("id", int64(140), "state", "requested"), "action_id", int64(140)), nil
 	})}
 	s, err := g.finish(A{"action": grammar.Int64(135)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if method != "POST" || path != "/v2/actions/135/terminer" {
+	if method != "POST" || path != "/api/v3/actions/135/terminate" {
 		t.Errorf("appel = %s %s", method, path)
 	}
 	if !strings.Contains(s.Text, "action 135") || !strings.Contains(s.Text, "action 140") {
@@ -77,7 +77,7 @@ func TestTerminateByAction(t *testing.T) {
 	}
 
 	// the call by session does not change
-	if _, err := g.finish(A{"session": grammar.Str("12")}, nil); err != nil || path != "/v2/sessions/12/terminer" {
+	if _, err := g.finish(A{"session": grammar.Str("12")}, nil); err != nil || path != "/api/v3/sessions/12/terminate" {
 		t.Errorf("session : %v %s", err, path)
 	}
 }
@@ -88,21 +88,21 @@ func TestLaunchModelWithoutMode(t *testing.T) {
 	var body *pyjson.Object
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) {
 		body, _ = x.(*pyjson.Object)
-		return pyjson.O("id", int64(9), "etat", "demandee"), nil
+		return pyjson.O("id", int64(9), "state", "requested"), nil
 	})}
 	a := A{"thread": grammar.Int64(3), "machine": grammar.Str("host"), "tool": grammar.Str("cursor-agent"), "repo": grammar.Str("ws"), "role": grammar.Str("r"),
 		"model": grammar.Str("gpt-5.3-codex")}
 	if _, err := g.launch(a, nil); err != nil {
 		t.Fatal(err)
 	}
-	if body.Get("modele") != "gpt-5.3-codex" || body.Has("mode") {
+	if body.Get("model") != "gpt-5.3-codex" || body.Has("mode") {
 		t.Fatalf("corps %s", pyjson.Dumps(body, -1))
 	}
 	delete(a, "model")
 	if _, err := g.launch(a, nil); err != nil {
 		t.Fatal(err)
 	}
-	if body.Has("modele") || body.Has("mode") {
+	if body.Has("model") || body.Has("mode") {
 		t.Fatalf("sans choix : %s", pyjson.Dumps(body, -1))
 	}
 }
@@ -110,7 +110,7 @@ func TestLaunchModelWithoutMode(t *testing.T) {
 // The output quotes the brief's message when the server returns it; without
 // it (no brief, old server), it does not change.
 func TestLaunchQuotesBrief(t *testing.T) {
-	rendered := pyjson.O("id", int64(9), "etat", "demandee", "fil", int64(3), "brief_msg", int64(812))
+	rendered := pyjson.O("id", int64(9), "state", "requested", "thread_id", int64(3), "brief_message_id", int64(812))
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) { return rendered, nil })}
 	a := A{"thread": grammar.Int64(3), "machine": grammar.Str("host"), "tool": grammar.Str("claude-code"), "repo": grammar.Str("ws"), "role": grammar.Str("r")}
 	brief := "Relis le diff."
@@ -126,13 +126,13 @@ func TestLaunchQuotesBrief(t *testing.T) {
 	if s.Text != want {
 		t.Fatalf("texte :\n%s\nveut :\n%s", s.Text, want)
 	}
-	rendered.Set("brief_msg", nil)
+	rendered.Set("brief_message_id", nil)
 	if s, _ = g.launch(a, nil); strings.Contains(s.Text, "brief") {
 		t.Fatalf("sans brief : %q", s.Text)
 	}
 }
 
-// --nouveau-fil opens the thread (POST /v2/sessions/lancer); <fil> and
+// --nouveau-fil opens the thread (POST /api/v3/sessions/launch); <fil> and
 // --nouveau-fil together, or neither, do not leave.
 func TestLaunchNewThread(t *testing.T) {
 	var method, path string
@@ -142,7 +142,7 @@ func TestLaunchNewThread(t *testing.T) {
 		method, path = m, c
 		body, _ = x.(*pyjson.Object)
 		calls++
-		return pyjson.O("id", int64(9), "etat", "demandee", "fil", int64(42)), nil
+		return pyjson.O("id", int64(9), "state", "requested", "thread_id", int64(42)), nil
 	})}
 	a := A{"machine": grammar.Str("host"), "tool": grammar.Str("cursor-agent"), "repo": grammar.Str("ws"), "role": grammar.Str("Lot 602"),
 		"new_thread": grammar.Str("Lot 602"), "goal": grammar.Str("le fil du lot")}
@@ -150,14 +150,14 @@ func TestLaunchNewThread(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if method != "POST" || path != "/v2/sessions/lancer" {
+	if method != "POST" || path != "/api/v3/sessions/launch" {
 		t.Fatalf("appel = %s %s", method, path)
 	}
-	nf := pyjson.Obj(body.Get("nouveau_fil"))
-	if nf == nil || nf.Get("sujet") != "Lot 602" || nf.Get("but") != "le fil du lot" {
+	nf := pyjson.Obj(body.Get("new_thread"))
+	if nf == nil || nf.Get("subject") != "Lot 602" || nf.Get("goal") != "le fil du lot" {
 		t.Fatalf("corps %s", pyjson.Dumps(body, -1))
 	}
-	if body.Has("fil") {
+	if body.Has("thread_id") {
 		t.Fatalf("le corps ne porte pas le fil : %s", pyjson.Dumps(body, -1))
 	}
 	if !strings.Contains(s.Text, "thread 42 opened") || !strings.Contains(s.Text, "action 9") {
@@ -185,24 +185,29 @@ func TestLaunchNewThread(t *testing.T) {
 // the tool's (`defaut` of the declared catalogue), or the tool's alone. An
 // installation that does not spawn has no such line.
 func TestMachinesModelWithoutModel(t *testing.T) {
-	const response = `{"postes": [{"machine": "host", "connecteur": {"version": "1.4", "vivant": true},
+	const response = `{"machines": [{"machine": "host", "connector": {"version": "1.4", "alive": true},
 	  "sessions": [], "installations": [
-	    {"outil": "zcode", "version": "2.0", "etat": "confirme",
-	     "capacites": {"odea/host.session.spawn": {"etat": "oui"}},
-	     "declaration": {"modeles": [{"id": "GLM-5.3", "defaut": true}, {"id": "GLM-5.3-Flash"}]},
-	     "modele_agora": "GLM-5.3-Flash"},
-	    {"outil": "cursor-agent", "version": "1.1", "etat": "confirme",
-	     "capacites": {"odea/host.session.spawn": {"etat": "oui"}},
-	     "declaration": {"modeles": ["auto", {"id": "gpt-6", "defaut": true}]},
-	     "modele_agora": null},
-	    {"outil": "cursor-ide", "version": "3.0", "etat": "confirme",
-	     "capacites": {"odea/host.session.spawn": {"etat": "non", "raison": "l'IDE"}},
-	     "declaration": {}, "modele_agora": null}]}]}`
+	    {"tool": "zcode", "version": "2.0", "state": "confirmed",
+	     "capabilities": {"odea/host.session.spawn": {"state": "yes"}},
+	     "declaration": {"models": [{"id": "GLM-5.3", "default": true}, {"id": "GLM-5.3-Flash"}]},
+	     "agora_model": "GLM-5.3-Flash"},
+	    {"tool": "cursor-agent", "version": "1.1", "state": "confirmed",
+	     "capabilities": {"odea/host.session.spawn": {"state": "yes"}},
+	     "declaration": {"models": ["auto", {"id": "gpt-6", "default": true}]},
+	     "agora_model": null},
+	    {"tool": "cursor-ide", "version": "3.0", "state": "confirmed",
+	     "capabilities": {"odea/host.session.spawn": {"state": "no", "reason": "l'IDE"}},
+	     "declaration": {}, "agora_model": null}]}]}`
 	v, err := pyjson.Load([]byte(response))
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) { return v, nil })}
+	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) {
+		if c != "/api/v3/machines" {
+			return nil, errTest("not_served")
+		}
+		return v, nil
+	})}
 	s, err := g.machines(A{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -219,28 +224,33 @@ func TestMachinesModelWithoutModel(t *testing.T) {
 // the strongest according to the server's `descriptions_modeles`, grouping
 // the effort variants of a same base model.
 func TestMachinesModelCatalog(t *testing.T) {
-	const response = `{"postes": [{"machine": "host", "connecteur": {"version": "1.4", "vivant": true},
+	const response = `{"machines": [{"machine": "host", "connector": {"version": "1.4", "alive": true},
 	  "sessions": [], "installations": [
-	    {"outil": "gemini", "version": "2.0.19", "etat": "confirme",
-	     "capacites": {"odea/host.session.spawn": {"etat": "oui"}},
-	     "declaration": {"modeles": [
-	       {"id": "gemini-4-carbon-medium", "fenetre": 1000000},
-	       {"id": "gemini-4-carbon-high", "fenetre": 1000000},
-	       {"id": "gemini-4-neon-medium", "defaut": true, "fenetre": 1000000},
-	       {"id": "gemini-4-neon-high", "fenetre": 1000000},
-	       {"id": "gemini-4-hydrogen", "fenetre": 1000000}
+	    {"tool": "gemini", "version": "2.0.19", "state": "confirmed",
+	     "capabilities": {"odea/host.session.spawn": {"state": "yes"}},
+	     "declaration": {"models": [
+	       {"id": "gemini-4-carbon-medium", "window": 1000000},
+	       {"id": "gemini-4-carbon-high", "window": 1000000},
+	       {"id": "gemini-4-neon-medium", "default": true, "window": 1000000},
+	       {"id": "gemini-4-neon-high", "window": 1000000},
+	       {"id": "gemini-4-hydrogen", "window": 1000000}
 	     ]},
-	     "modele_agora": "gemini-4-neon-medium",
-	     "descriptions_modeles": {
-	       "gemini-4-hydrogen": {"rang": 10, "cout": "€", "repere": "≈ Haiku", "description": "Léger & rapide."},
-	       "gemini-4-neon-medium": {"rang": 20, "cout": "€€", "repere": "≈ Sonnet", "description": "Polyvalent au milieu."},
-	       "gemini-4-carbon-medium": {"rang": 30, "cout": "€€€", "repere": "≈ Opus", "description": "Poids lourd."}
+	     "agora_model": "gemini-4-neon-medium",
+	     "model_descriptions": {
+	       "gemini-4-hydrogen": {"rank": 10, "cost": "€", "benchmark": "≈ Haiku", "description": "Léger & rapide."},
+	       "gemini-4-neon-medium": {"rank": 20, "cost": "€€", "benchmark": "≈ Sonnet", "description": "Polyvalent au milieu."},
+	       "gemini-4-carbon-medium": {"rank": 30, "cost": "€€€", "benchmark": "≈ Opus", "description": "Poids lourd."}
 	     }}]}]}`
 	v, err := pyjson.Load([]byte(response))
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) { return v, nil })}
+	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) {
+		if c != "/api/v3/machines" {
+			return nil, errTest("not_served")
+		}
+		return v3fake.Unserved(v, "cost", "benchmark", "description"), nil
+	})}
 	s, err := g.machines(A{"models": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -268,21 +278,21 @@ func TestLateMachines(t *testing.T) {
 		want     string
 	}{
 		{"cible absente",
-			`{"postes": [{"machine": "demo", "systeme": {"os": "windows", "version": "11", "arch": "amd64"},
-			   "connecteur": {"version": "0.1.92", "vivant": true}, "sessions": [], "installations": []}]}`,
-			`{"version": "0.1.96", "cibles": {"linux-amd64": {"sha256": "x"}}}`,
+			`{"machines": [{"machine": "demo", "system": {"os": "windows", "version": "11", "arch": "amd64"},
+			   "connector": {"version": "0.1.92", "alive": true}, "sessions": [], "installations": []}]}`,
+			`{"version": "0.1.96", "targets": {"linux-amd64": {"sha256": "x"}}}`,
 			"demo (windows 11) · connector v0.1.92 alive · behind: no windows-amd64 binary in 0.1.96 · tools: none · 0 session(s)"},
 		{"restreinte ailleurs",
-			`{"postes": [{"machine": "demo", "systeme": {"os": "windows", "version": "11", "arch": "amd64"},
-			   "connecteur": {"version": "0.1.92", "vivant": true}, "sessions": [], "installations": []}]}`,
-			`{"version": "0.1.96", "machines": ["host"], "cibles": {"linux-amd64": {"sha256": "x"}}}`,
+			`{"machines": [{"machine": "demo", "system": {"os": "windows", "version": "11", "arch": "amd64"},
+			   "connector": {"version": "0.1.92", "alive": true}, "sessions": [], "installations": []}]}`,
+			`{"version": "0.1.96", "machines": ["host"], "targets": {"linux-amd64": {"sha256": "x"}}}`,
 			"demo (windows 11) · connector v0.1.92 alive · tools: none · 0 session(s)"},
 		// uname's arch (x86_64) is brought back to amd64: a Linux served by
 		// linux-amd64 is not alerted (a false positive caught for real)
 		{"linux x86_64 servi, pas d'alerte",
-			`{"postes": [{"machine": "host", "systeme": {"os": "linux", "version": "Ubuntu 24.04", "arch": "x86_64"},
-			   "connecteur": {"version": "0.1.98", "vivant": true}, "sessions": [], "installations": []}]}`,
-			`{"version": "0.1.98", "cibles": {"linux-amd64": {"sha256": "x"}, "windows-amd64": {"sha256": "y"}}}`,
+			`{"machines": [{"machine": "host", "system": {"os": "linux", "version": "Ubuntu 24.04", "arch": "x86_64"},
+			   "connector": {"version": "0.1.98", "alive": true}, "sessions": [], "installations": []}]}`,
+			`{"version": "0.1.98", "targets": {"linux-amd64": {"sha256": "x"}, "windows-amd64": {"sha256": "y"}}}`,
 			"host (linux Ubuntu 24.04) · connector v0.1.98 alive · tools: none · 0 session(s)"},
 	}
 	for _, c := range cases {
@@ -314,11 +324,11 @@ func TestLateMachines(t *testing.T) {
 // restricted to its own without its target, no served version.
 func TestLate(t *testing.T) {
 	served := pyjson.O("version", "0.1.96",
-		"cibles", pyjson.O("linux-amd64", pyjson.O("sha256", "x"), "windows-amd64", pyjson.O("sha256", "y")))
+		"targets", pyjson.O("linux-amd64", pyjson.O("sha256", "x"), "windows-amd64", pyjson.O("sha256", "y")))
 	restricted := pyjson.O("version", "0.1.98", "machines", []any{"host", "demo"},
-		"cibles", pyjson.O("linux-amd64", pyjson.O("sha256", "x")))
+		"targets", pyjson.O("linux-amd64", pyjson.O("sha256", "x")))
 	nullMachines := pyjson.O("version", "0.1.98", "machines", nil,
-		"cibles", pyjson.O("linux-amd64", pyjson.O("sha256", "x")))
+		"targets", pyjson.O("linux-amd64", pyjson.O("sha256", "x")))
 	cases := []struct {
 		name    string
 		served  *pyjson.Object
@@ -338,7 +348,7 @@ func TestLate(t *testing.T) {
 	for _, c := range cases {
 		var offered *apiv3.OnboardingVersions
 		if c.served != nil {
-			rawOffered := v3fake.Fixture("GET /api/v3/onboarding/agora/versions", c.served)
+			rawOffered := v3fake.Reply(t, "GET /api/v3/onboarding/agora/versions", c.served)
 			var sv apiv3.OnboardingVersions
 			decodeOnboardingVersionsRaw(rawOffered, &sv)
 			offered = &sv
@@ -382,7 +392,7 @@ func TestTargetOf(t *testing.T) {
 	}
 }
 
-// `odea lancer --modele ""` sends `"modele": ""` (the tool's default), not
+// `odea lancer --modele ""` sends `"model": ""` (the tool's default), not
 // nothing (Odea's default) — from argument parsing to the request body.
 func TestLaunchEmptyModelIsSent(t *testing.T) {
 	gr, err := grammar.Embedded()
@@ -392,7 +402,7 @@ func TestLaunchEmptyModelIsSent(t *testing.T) {
 	var body *pyjson.Object
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) {
 		body, _ = x.(*pyjson.Object)
-		return pyjson.O("id", int64(9), "etat", "demandee"), nil
+		return pyjson.O("id", int64(9), "state", "requested"), nil
 	})}
 	base := []string{"lancer", "3", "--poste", "host", "--outil", "zcode", "--depot", "ws", "--role", "r"}
 	for _, cases := range []struct {
@@ -411,7 +421,7 @@ func TestLaunchEmptyModelIsSent(t *testing.T) {
 		if _, err := g.launch(A(r.Args), nil); err != nil {
 			t.Fatalf("%s : %v", cases.name, err)
 		}
-		if body.Has("modele") != cases.sentOk || (cases.sentOk && body.Get("modele") != "") {
+		if body.Has("model") != cases.sentOk || (cases.sentOk && body.Get("model") != "") {
 			t.Errorf("%s : corps %s", cases.name, pyjson.Dumps(body, -1))
 		}
 	}

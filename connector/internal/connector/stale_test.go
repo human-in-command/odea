@@ -31,7 +31,7 @@ func writeStale(t *testing.T, path, contents string) {
 func inputOf(t *testing.T, c *Connector, tool string) *pyjson.Object {
 	t.Helper()
 	for _, x := range bodyInstallations(t, c) {
-		if o := pyjson.Obj(x); pyjson.Str(o.Get("outil")) == tool {
+		if o := pyjson.Obj(x); pyjson.Str(o.Get("tool")) == tool {
 			return o
 		}
 	}
@@ -55,25 +55,25 @@ func TestDeclarationCarriesStale(t *testing.T) {
 	if c.detectStale() {
 		t.Error("rien de neuf : pas de changement (pas de redéclaration)")
 	}
-	l := pyjson.List(inputOf(t, c, claude.Tool).Get("perimes"))
+	l := pyjson.List(inputOf(t, c, claude.Tool).Get("stale"))
 	if len(l) != 2 {
 		t.Fatalf("%v", pyjson.Dumps(l, 1))
 	}
 	s, g := pyjson.Obj(l[0]), pyjson.Obj(l[1])
-	if !reflect.DeepEqual(s.Keys(), []string{"genre", "chemin", "depot", "lignes", "motifs"}) {
+	if !reflect.DeepEqual(s.Keys(), []string{"kind", "path", "repository", "lines", "reasons"}) {
 		t.Errorf("les seuls champs que la route accepte : %v", s.Keys())
 	}
-	if pyjson.Str(s.Get("genre")) != "skill" || pyjson.Str(s.Get("chemin")) != skill || s.Get("depot") != nil {
+	if pyjson.Str(s.Get("kind")) != "skill" || pyjson.Str(s.Get("path")) != skill || s.Get("repository") != nil {
 		t.Errorf("skill : %s", pyjson.Dumps(s, 0))
 	}
-	if pyjson.Str(g.Get("genre")) != "guide" || pyjson.Str(g.Get("chemin")) != rules ||
-		pyjson.Str(g.Get("depot")) != repo || fmt.Sprint(pyjson.List(g.Get("lignes"))) != "[2]" ||
-		fmt.Sprint(pyjson.List(g.Get("motifs"))) != "[AGORA_AUTHOR]" {
+	if pyjson.Str(g.Get("kind")) != "guide" || pyjson.Str(g.Get("path")) != rules ||
+		pyjson.Str(g.Get("repository")) != repo || fmt.Sprint(pyjson.List(g.Get("lines"))) != "[2]" ||
+		fmt.Sprint(pyjson.List(g.Get("reasons"))) != "[AGORA_AUTHOR]" {
 		t.Errorf("guide : %s", pyjson.Dumps(g, 0))
 	}
 	// ZCode does not read ~/.claude/skills and does not have this
 	// repository: nothing, but the field leaves (an empty list).
-	if z := inputOf(t, c, zcode.Tool).Get("perimes"); z == nil || len(pyjson.List(z)) != 0 {
+	if z := inputOf(t, c, zcode.Tool).Get("stale"); z == nil || len(pyjson.List(z)) != 0 {
 		t.Errorf("zcode : %s", pyjson.Dumps(z, 0))
 	}
 	// `odea etat`: the service's view, one file per line.

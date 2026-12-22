@@ -16,7 +16,7 @@ func TestAccess(t *testing.T) {
 		rep  *pyjson.Object
 		text string
 	}{
-		{"libre", A{"thread": grammar.Int64(12), "access": grammar.Str("free")}, pyjson.O("changed", true),
+		{"free", A{"thread": grammar.Int64(12), "access": grammar.Str("free")}, pyjson.O("changed", true),
 			"ok thread 12 set open: any agent of the account can join it (odea join 12 \"why you enter\")"},
 		{"invitation", A{"thread": grammar.Int64(12), "access": grammar.Str("invitation")}, pyjson.O("changed", true),
 			"ok thread 12 set to invitation"},
@@ -31,7 +31,7 @@ func TestAccess(t *testing.T) {
 		if output.Text != c.text {
 			t.Errorf("%s : %q", c.name, output.Text)
 		}
-		if len(*seenSet) != 1 || (*seenSet)[0].method != "PUT" || (*seenSet)[0].path != "/v2/threads/12/acces" {
+		if len(*seenSet) != 1 || (*seenSet)[0].method != "PUT" || (*seenSet)[0].path != "/api/v3/threads/12/access" {
 			t.Errorf("%s : appels %+v", c.name, *seenSet)
 		}
 	}
@@ -40,7 +40,7 @@ func TestAccess(t *testing.T) {
 // An open thread: no request, the server's response refers to `agora
 // join`.
 func TestAskEntryFreeThread(t *testing.T) {
-	g, _ := fakeOperations(pyjson.O("libre", true, "prevenus", []any{}, "canal", nil), nil)
+	g, _ := fakeOperations(pyjson.O("free", true, "warned", []any{}, "channel", nil), nil)
 	output, err := Table["request-join"](g, A{"thread": grammar.Int64(7), "reason": grammar.Str("j'apporte un avis")}, nil)
 	if err != nil {
 		t.Fatal(err)

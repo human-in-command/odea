@@ -23,7 +23,7 @@ func welcomeSheetOf(t *testing.T, sheet string, err error) *Welcome {
 	t.Helper()
 	a := NewWelcome(v3TimedCall(t, func(m, ch string, _ any, _ time.Duration, _ int64) (any, error) {
 		switch {
-		case m == "POST" && ch == "/v2/sessions":
+		case m == "POST" && ch == "/api/v3/sessions":
 			return map[string]any{
 				"session_id": 61,
 				"code":       "dalor",
@@ -35,7 +35,7 @@ func welcomeSheetOf(t *testing.T, sheet string, err error) *Welcome {
 					"handle":     "demo-ops-claude",
 					"name":       "demo-ops-claude",
 				},
-				"wake_mode": "poussee",
+				"wake_mode": "push",
 			}, nil
 		case m == "GET":
 			if err != nil {
@@ -90,7 +90,7 @@ func TestHookSingleIdentityLine(t *testing.T) {
 // who it is.
 func TestHookWithoutSheetKeepsConnectorIdentity(t *testing.T) {
 	for name, err := range map[string]error{
-		"refusée":     &api.Refusal{Code: 403, ErrorName: "autre_session"},
+		"refusée":     &api.Refusal{Code: 403, ErrorName: "other_session"},
 		"injoignable": &api.Unreachable{},
 	} {
 		var rep testStartReply

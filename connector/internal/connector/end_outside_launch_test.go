@@ -30,8 +30,8 @@ func claudeConnector(t *testing.T, o contract.Tool) *Connector {
 }
 
 func endAction(par string, key, pid, cwd any) apiv3.Action {
-	return servedAction(pyjson.O("id", "7", "type", CapTerminate, "parametres", pyjson.O("mode", ModeOutsideLaunch,
-		"par", par, "outil", claude.Tool, "session_id", int64(42), "code", "abcde",
+	return servedAction(pyjson.O("id", int64(7), "type", CapTerminate, "parameters", pyjson.O("mode", ModeOutsideLaunch,
+		"via", par, "tool", claude.Tool, "session_id", int64(42), "code", "abcde",
 		"session_key", key, "pid", pid, "cwd", cwd)))
 }
 

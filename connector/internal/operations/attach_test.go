@@ -51,7 +51,7 @@ func attachOperations(t *testing.T, c *pyjson.Object, repoRefusal, refusalMessag
 			if repoRefusal != nil {
 				return nil, repoRefusal
 			}
-			return c.Get("reponse_depot"), nil
+			return v3fake.Unserved(c.Get("reponse_depot"), "content"), nil
 		}),
 		call: v3fake.Call(t, func(method, path string, body any) (any, error) {
 			*calls = append(*calls, seenCall{method, path, body})
@@ -126,7 +126,7 @@ func TestAttachWithoutTextOrSecret(t *testing.T) {
 	if _, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str(path)}, &empty); err != nil {
 		t.Fatal(err)
 	}
-	if (*sends)[0].path != "/v2/threads/88/pieces?nom=capture.png" || len(*calls) != 0 {
+	if (*sends)[0].path != "/api/v3/threads/88/attachments?name=capture.png" || len(*calls) != 0 {
 		t.Errorf("%+v %+v", *sends, *calls)
 	}
 }
@@ -138,7 +138,7 @@ func TestAttachGivenName(t *testing.T) {
 	if _, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str(path), "name": grammar.Str("Compte rendu.pdf")}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if (*sends)[0].path != "/v2/threads/88/pieces?nom=Compte+rendu.pdf" {
+	if (*sends)[0].path != "/api/v3/threads/88/attachments?name=Compte+rendu.pdf" {
 		t.Errorf("%s", (*sends)[0].path)
 	}
 }
@@ -162,7 +162,7 @@ func TestAttachDepositRefusal(t *testing.T) {
 func TestAttachTextRefused(t *testing.T) {
 	c := attachContract(t)
 	path := testFilePath(t, "rapport.docx", "PK\x03\x04")
-	refusal := api.NewRefusal(409, map[string]any{"error": "non_recus", "why": "2 messages non reçus"})
+	refusal := api.NewRefusal(409, map[string]any{"error": "not_received", "why": "2 messages non reçus"})
 	g, _, _ := attachOperations(t, c, nil, refusal)
 	text := "voici"
 	s, err := g.joinPath(A{"thread": grammar.Int64(88), "path": grammar.Str(path)}, &text)

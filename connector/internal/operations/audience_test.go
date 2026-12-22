@@ -1,6 +1,8 @@
 package operations
 
 import (
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 	"strings"
 	"testing"
 
@@ -12,13 +14,14 @@ import (
 // agents`, `--pour-humain` `humain`; without either, the body says nothing
 // (the server deduces); the output says the choice and its reason.
 
-func repo(audience, reason, human string) *pyjson.Object {
-	r := pyjson.O("id", int64(498), "title", "Brief", "affichage", "ligne",
-		"destinataire", audience, "destinataire_raison", reason)
+func repo(audience, reason, human string) any {
+	r := v3fake.JSON(v3fake.Document(498, 1, "Brief", apiv3.DocumentAudience(audience)))
+	r.Set("display", "inline")
+	r.Set("audience_reason", reason)
 	if human != "" {
-		r.Set("destinataire_humain", human)
+		r.Set("audience_human", human)
 	}
-	return r
+	return v3fake.Unserved(r, "display", "audience_reason", "audience_human")
 }
 
 func sentBody(t *testing.T, seenSet *[]recordedCall) *pyjson.Object {
@@ -37,13 +40,13 @@ func TestDepositAskedAudience(t *testing.T) {
 	text := "le brief"
 	for _, c := range []struct {
 		flag, expected string
-	}{{"note", "agents"}, {"for_human", "humain"}} {
-		g, seenSet := responses(repo(c.expected, "demande", "Emma"))
+	}{{"note", "agents"}, {"for_human", "human"}} {
+		g, seenSet := responses(repo(c.expected, "requested", "Emma"))
 		output, err := g.deposit(A{"thread": grammar.Int64(88), "title": grammar.Str("Brief"), c.flag: grammar.Bool(true)}, &text)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if d := sentBody(t, seenSet).Get("destinataire"); d != c.expected {
+		if d := sentBody(t, seenSet).Get("audience"); d != c.expected {
 			t.Errorf("--%s : destinataire %v", c.flag, d)
 		}
 		if !strings.Contains(output.Text, "as requested") {
@@ -54,12 +57,12 @@ func TestDepositAskedAudience(t *testing.T) {
 
 func TestDepositWithoutAudienceLetsServerInfer(t *testing.T) {
 	text := "le brief"
-	g, seenSet := responses(repo("humain", "humain_dans_le_fil", "Emma"))
+	g, seenSet := responses(repo("human", "human_in_thread", "Emma"))
 	output, err := g.deposit(A{"thread": grammar.Int64(88), "title": grammar.Str("Brief")}, &text)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sentBody(t, seenSet).Get("destinataire") != nil {
+	if sentBody(t, seenSet).Get("audience") != nil {
 		t.Error("le corps ne devrait rien dire")
 	}
 	expected := "ok document #498 \"Brief\" · thread 88 · for Emma (they are in the thread; for an agent note: --note)"
@@ -70,7 +73,7 @@ func TestDepositWithoutAudienceLetsServerInfer(t *testing.T) {
 
 func TestDepositWithoutHumanIsNote(t *testing.T) {
 	text := "le brief"
-	g, _ := responses(repo("agents", "sans_humain", ""))
+	g, _ := responses(repo("agents", "no_human", ""))
 	output, err := g.deposit(A{"thread": grammar.Int64(88), "title": grammar.Str("Brief")}, &text)
 	if err != nil {
 		t.Fatal(err)
@@ -94,14 +97,14 @@ func TestDepositNoteAndForHumanConflict(t *testing.T) {
 }
 
 func TestDeckOpenAudience(t *testing.T) {
-	g, seenSet := responses(pyjson.O("id", int64(8), "title", "Plan", "nature", "lire",
-		"destinataire", "agents", "destinataire_raison", "demande"))
+	g, seenSet := responses(v3fake.Unserved(pyjson.O("id", int64(8), "title", "Plan", "nature", "read",
+		"audience", "agents", "audience_reason", "requested"), "audience_reason"))
 	output, err := g.work(A{"operation": grammar.Str("open"), "thread": grammar.Int64(88), "title": grammar.Str("Plan"),
 		"note": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d := sentBody(t, seenSet).Get("destinataire"); d != "agents" {
+	if d := sentBody(t, seenSet).Get("audience"); d != "agents" {
 		t.Errorf("destinataire %v", d)
 	}
 	if output.Text != "ok deck #8 \"Plan\" · thread 88 · note (as requested)" {
@@ -110,8 +113,8 @@ func TestDeckOpenAudience(t *testing.T) {
 }
 
 func TestDeckToDecideIsForHuman(t *testing.T) {
-	g, _ := responses(pyjson.O("id", int64(9), "title", "Choix", "nature", "trancher",
-		"destinataire", "humain", "destinataire_raison", "a_trancher"))
+	g, _ := responses(v3fake.Unserved(pyjson.O("id", int64(9), "title", "Choix", "nature", "decide",
+		"audience", "human", "audience_reason", "to_decide"), "audience_reason"))
 	output, err := g.work(A{"operation": grammar.Str("open"), "thread": grammar.Int64(88), "title": grammar.Str("Choix")}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -123,10 +126,10 @@ func TestDeckToDecideIsForHuman(t *testing.T) {
 
 func documentList() *pyjson.Object {
 	doc := func(id int64, title, dest string) *pyjson.Object {
-		return pyjson.O("id", id, "title", title, "destinataire", dest, "destinataire_humain", "Emma",
+		return pyjson.O("id", id, "title", title, "audience", dest, "audience_human", "Emma",
 			"created_at", "2026-10-30T10:00:00Z", "author", pyjson.O("name", "nexus", "machine", "host"))
 	}
-	return pyjson.O("items", []any{doc(1, "Étude", "humain"), doc(2, "Brief", "agents")})
+	return pyjson.O("items", []any{doc(1, "Étude", "human"), doc(2, "Brief", "agents")})
 }
 
 func TestDocumentsMarkAndFilter(t *testing.T) {
