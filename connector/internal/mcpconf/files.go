@@ -15,16 +15,20 @@ import (
 
 // ExcludeGitPath adds relPath (for example `.cursor/mcp.json`) to the common
 // repository's `.git/info/exclude` (a worktree shares that of its main repo).
+// An approved folder that is not a git repository has nothing to exclude from:
+// that case alone is not an error; every other git failure is.
 func ExcludeGitPath(folder, relPath string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", folder, "rev-parse", "--path-format=absolute", "--git-common-dir")
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
-	out, err := cmd.Output()
+	out, code, stderr, err := runGit(folder)
 	if err != nil {
 		return err
 	}
-	common := strings.TrimSpace(string(out))
+	if code != 0 {
+		if notGitRepo(code, stderr) {
+			return nil
+		}
+		return fmt.Errorf("git exited with code %d", code)
+	}
+	common := strings.TrimSpace(out)
 	if common == "" || !filepath.IsAbs(common) {
 		return errors.New("git project not found")
 	}
@@ -57,6 +61,35 @@ func ExcludeGitPath(folder, relPath string) error {
 		err = cerr
 	}
 	return err
+}
+
+// gitRunner runs `git rev-parse --git-common-dir` in folder and returns its
+// stdout, exit code and stderr (C locale). err is set only when git could not
+// be run or did not finish in time.
+type gitRunner func(folder string) (stdout string, exitCode int, stderr string, err error)
+
+// runGit is replaced by tests: a unit test starts no process.
+var runGit gitRunner = realGit
+
+func realGit(folder string) (string, int, string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "-C", folder, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "LC_ALL=C")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return string(out), ee.ExitCode(), stderr.String(), nil
+	}
+	return string(out), 0, stderr.String(), err
+}
+
+// notGitRepo reports whether git's own refusal says the folder is outside any
+// repository (exit status 128 with the C-locale "not a git repository").
+func notGitRepo(exitCode int, stderr string) bool {
+	return exitCode == 128 && strings.Contains(stderr, "not a git repository")
 }
 
 func wholeLine(b []byte, line string) bool {
@@ -102,7 +135,8 @@ func ReadCursorDoc(path string) (CursorDoc, error) {
 	return doc, nil
 }
 
-// WriteObject atomically writes v as indented JSON with mode 0600.
+// WriteObject atomically writes v as indented JSON with mode 0600, through a
+// unique temporary file of the same directory.
 func WriteObject(path string, v any) error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -111,8 +145,20 @@ func WriteObject(path string, v any) error {
 	if err := enc.Encode(v); err != nil {
 		return err
 	}
-	tmp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
-	if err := os.WriteFile(tmp, buf.Bytes(), 0o600); err != nil {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	_, err = f.Write(buf.Bytes())
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(tmp, 0o600)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {
