@@ -27,6 +27,9 @@ export function buildToolbar(applyRendered) {
   graph.labelLayer = h('div', { class: 'glabels', 'aria-hidden': 'true' });
   $('#graph-wrap').insertBefore(graph.labelLayer, $('#graph-wrap').firstChild);
 
+  const columnText = () => tp(rendered().city ? 'net.lg_col_work'
+    : rendered().g5 ? 'net.lg_col_ctx' : 'net.lg_size_msgs');
+  const columnCaption = h('span', { text: columnText() });
   // The buttons, small and sober, in the corner of the panel.
   const tools = h('div', { class: 'graph-tools' });
   const frameViewB = h('button', { class: 'gtool', type: 'button', text: tr('net.reframe'),
@@ -38,7 +41,10 @@ export function buildToolbar(applyRendered) {
     'aria-label': tp('net.render_aria') },
     OFFERED_RENDERS.map((k) => h('option', { value: k, text: tp('net.render_opt', { nom: RENDERS[k].nom }) })));
   renderedSel.value = renderedName();
-  renderedSel.addEventListener('change', () => applyRendered(renderedSel.value));
+  renderedSel.addEventListener('change', () => {
+    applyRendered(renderedSel.value);
+    columnCaption.textContent = columnText();
+  });
   // the graph alone: the full legend folds behind this button, a "?" icon (the heat ramp is
   // only in it); odea.css masks both below 900 px, where shapes read on hover.
   const bStyle = h('button', {
@@ -97,8 +103,8 @@ export function buildToolbar(applyRendered) {
       h('span', { text: tp('net.lg_work') })),
     h('div', { class: 'lg-l' },
       h('span', { class: 'lg s', text: '●' }),
-      // the column says context, the island the repository
-      h('span', { text: rendered().g5 ? tp('net.lg_col_ctx') : tp('net.lg_size_msgs') }), '  ',
+      // what the column says, the island saying the repository
+      columnCaption, '  ',
       h('span', { class: 'lg h', text: '⊙' }), h('span', { text: tp('net.human_one') }), '  ',
       h('span', { class: 'lg inv', text: '⊙' }), h('span', { text: tp('net.lg_guest') }), '  ',
       h('span', { class: 'lg f', text: '◇' }), h('span', { text: tp('net.thread_one') }), '  ',

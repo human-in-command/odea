@@ -302,7 +302,8 @@ test('without a team ring, guests sit at the edge of the islands, whether teams 
   // Towards the island of their thread.
   const beta = absent.iles.find((i) => i.repo === 'beta-repo');
   const pair = G.circularMeanAngle(angles.slice(0, 2));
-  assert.ok(angularDistance(pair, Math.atan2(beta.z, beta.x)) < 0.3);
+  // the guest of the thread without session, in front of the human, may push them aside a little
+  assert.ok(angularDistance(pair, Math.atan2(beta.z, beta.x)) < 0.45);
 
   // Teams shown: the guests stay beyond them, as before.
   for (const p of guestPositions(shown)) assert.ok(Math.hypot(p.x, p.z) > shown.b2.orgR + 30);

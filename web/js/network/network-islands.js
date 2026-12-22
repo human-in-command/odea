@@ -78,8 +78,10 @@ function drawIsland(c, island, tints, k) {
   // the island shape according to the 3D style (barrier I, forge J); else disc + edge (G)
   const shapes = makeIsland(V.THREE, island, col, islandTexture, P.additif);
   const ti = island.travail ? 0 : 1;
+  // in the city, on a dark ground, the disc steps back so that resting columns stand out
+  const fill = rendered().city && !P.clair ? 0.4 : 1.5;
   const disk = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.CircleGeometry(island.R, 128),
-    basic({ color: col, opacity: Math.min(1, da.disqueIle[ti] * 1.5 * k), map: islandTexture('verre') })));
+    basic({ color: col, opacity: Math.min(1, da.disqueIle[ti] * fill * k), map: islandTexture('verre') })));
   const edge = shapes ? null : neutral(new V.THREE.Mesh(new V.THREE.RingGeometry(island.R - da.bordIle[ti], island.R, 160),
     basic({ color: col, opacity: island.travail ? 0.95 : 0.5, side: V.THREE.DoubleSide })));
   if (edge) { edge.rotation.x = -Math.PI / 2; edge.position.set(island.x, 0.4, island.z); edge.renderOrder = -1; }
@@ -250,7 +252,7 @@ export function updateIslands() {
   ].join(',') : '';
   const b2Places = b2 ? [b2.myCircleR, b2.rIn, b2.rOut, b2.orgR, ...b2.quarters.flatMap((q) => [q.aStart * 100, q.aEnd * 100]),
     ...b2.satellites.flatMap((s) => [s.x, s.z, s.r])].map((x) => x.toFixed(1)).join(',') : '';
-  const style = d ? [P.version, da.piste, da.sol, d.etage, showProjects ? 1 : 0, sieve.decksSig, b2Sig, ...d.iles.map((island) => [island.repo, island.travail,
+  const style = d ? [P.version, rendered().city ? 1 : 0, da.piste, da.sol, d.etage, showProjects ? 1 : 0, sieve.decksSig, b2Sig, ...d.iles.map((island) => [island.repo, island.travail,
     tints.get(island.repo)].join(':'))].join('|') : '';
   const sig = d ? [style, b2Places, ...d.iles.map((island) => [island.x.toFixed(1), island.z.toFixed(1), island.R.toFixed(1),
     island.fade ?? 1].join(':')), d.regle.x.toFixed(1), d.regle.z.toFixed(1)].join('|') : '';
@@ -281,5 +283,5 @@ export function updateIslands() {
   // grid or none).
   const extent = b2 ? Math.max(60, b2.myCircleR) : Math.max(60, ...d.iles.map((island) => Math.hypot(island.x, island.z) + island.R));
   drawFloor(c, extent);
-  drawRule(c, d);
+  if (!rendered().city) drawRule(c, d);   // in the city, heights are not the context
 }

@@ -8,7 +8,10 @@
  */
 
 import { DA } from './network-style.js';
+import { cityBases, cityStreets } from './network-city-streets-pure.js';
+import { drawStreets } from './network-city-streets.js';
 import { G5_CAMERA, GLIDE_STEP_MS, pctOf, repoG5 } from './network-g5-facts.js';
+import { CITY_HEIGHT, CITY_WIDTHS, cityWorkShare } from './network-city-places-pure.js';
 import { GLIDE, columnHead, layoutG5 } from './network-g5-pure.js';
 import { REDUCED } from './network-palette.js';
 import { replayCut } from './network-timeline.js';
@@ -20,7 +23,6 @@ import { graph } from './network-graph.js';
 import { rendered } from './network-renders.js';
 import { sessionWorks } from './network-session-state.js';
 import { updateIslands } from './network-islands.js';
-import { usefulZone } from './network-zone.js';
 
 /**
  * Computes the G5 layout of the graph nodes and pins each: a new node is placed there right
@@ -32,7 +34,7 @@ export function setG5() {
   if (!G || !rendered().g5) return;
   const { nodes } = G.graphData();
   const idOf = (code) => { const e = graph.byCode && graph.byCode.get(code); return e ? e.node.id : null; };
-  const written = new Set();
+  const written = new Set(), city = !!rendered().city;
   for (const x of graph.humains || []) for (const p of x.threads || []) written.add(p.thread_id);
   const entry = { sessions: [], fils: [], humains: [] };
   const b2Model = graph.b2Model || null;
@@ -86,35 +88,34 @@ export function setG5() {
       });
     }
     else if (n.sess) entry.sessions.push({
-      id: n.id, code: n.sess.code || null, relais: n.sess.handoff_codes || [],
-      repo: repoG5(n), travaille: sessionWorks(n.sess), pct: pctOf(n.sess),
+      id: n.id, started: Date.parse(n.sess.started_at) || null, chain: n.sess.chain || null,
+      repo: repoG5(n), travaille: sessionWorks(n.sess),
+      // in the city, a column is as tall as the work of the last hour, and stands by its launcher
+      pct: city ? cityWorkShare(n.sess.work_half_hours, Date.now()) : pctOf(n.sess),
+      code: n.sess.code, launcher: n.sess.live_launcher_code,
       isMine: n.sess.is_mine !== false,
       ownerName: n.sess.owner_display_name || null,
       liaisonTeams: (n.sess.liaisons || n.sess.liaison || []).map((t) => t.id),
     });
   }
-  // the proportion of the useful zone of the panel (without the bars laid on it): the number
-  // of rows follows it
-  const wL = (graph.host && graph.host.clientWidth) || 800, earlyH = (graph.host && graph.host.clientHeight) || 500;
-  const z = usefulZone(wL, earlyH);
-  const format = wL / Math.max(120, earlyH - z.haut - z.bas);
   const inReplay = replayCut() !== null;
-  const memory = !inReplay && graph.g5Memory
-    && Math.abs((graph.g5Memory.format || format) - format) / format < 0.25 ? graph.g5Memory : null;
+  const memory = inReplay ? null : graph.g5Memory;
   // the clock drives the glides; a replayed slice is always drawn afresh
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms;
-  const lay = (from, at, tighten = false) => layoutG5(entry, /** @type {any} */ ({ format, elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten }));
+  const lay = (from, at, tighten = false) => layoutG5(entry, /** @type {any} */ ({ elevation: G5_CAMERA.elevation, memoire: from, now: at, glideMs, tighten, city, ...(city ? { hauteurMax: CITY_HEIGHT } : {}) }));
   const d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (!inReplay) graph.g5Memory = d.memoire;
   scheduleGlide(d.gliding);
-  // sessions left, or a layer changed: the view goes, in the same time, where the scene goes
-  const follow = d.tightens;
+  // sessions left, or a layer changed: the view goes, in the same time, where the scene goes.
+  // In the city the camera never moves on its own.
+  const follow = d.tightens && !city;
   graph.layersChanged = false;
   let moves = false;
   for (const n of nodes) {
     const p = d.sessions.get(n.id) || d.fils.get(n.id) || d.humains.get(n.id);
     if (!p) continue;
     n.__g5 = { x: p.x, y: p.y, z: p.z };
+    n.__rank = d.sessions.get(n.id)?.rank;
     if (!Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
       n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
       n.vx = n.vy = n.vz = 0;
@@ -124,6 +125,8 @@ export function setG5() {
   for (const v of graph.tviz.values()) dressThread(v);   // the ring of threads the human writes in
   graph.g5 = d;
   updateIslands();
+  const centers = new Map(d.iles.map((i) => [i.repo, i]));
+  drawStreets(city ? cityStreets(entry.sessions, d.sessions, centers) : [], city ? cityBases(entry.sessions, d.sessions) : []);
   // New data already restart the engine; otherwise the restart waits for the library to have
   // set up its simulation (restarting before made the frame fail).
   if (moves && !graph.donneesNeuves) {
@@ -195,8 +198,9 @@ export function setColumn(v) {
   if (!on) return;
   const head = columnHead(0).ts * 0.42;
   const hc = Math.max(0.5, (Number.isFinite(v.n.y) ? v.n.y : 0) - head);
-  v.colonne.position.y = -head; v.colonne.scale.set(1, hc, 1);
-  v.aretes.position.y = -head; v.aretes.scale.set(1, hc, 1);
+  const w = rendered().city ? CITY_WIDTHS[v.n.__rank || 0] : 1;
+  v.colonne.position.y = -head; v.colonne.scale.set(w, hc, w);
+  v.aretes.position.y = -head; v.aretes.scale.set(w, hc, w);
   if (v.socle) { v.socle.visible = on; v.socle.position.y = 0.3 - (Number.isFinite(v.n.y) ? v.n.y : 0); }
   if (v.colArmature) {
     v.colArmature.base.position.y = 0.55 - (Number.isFinite(v.n.y) ? v.n.y : 0);
