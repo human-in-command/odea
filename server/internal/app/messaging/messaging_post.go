@@ -139,6 +139,10 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
+		card, err := domain.CheckCardConfidence(in.Confidence, in.Stakes, len(in.Options), in.Recommended)
+		if err != nil {
+			return err
+		}
 		humanRecipientIDs, firstHumanHandle := postHumanRecipients(recipients)
 		if err := s.validatePostQuestionPreflights(txCtx, actor, th, in, humanRecipientIDs); err != nil {
 			return err
@@ -152,7 +156,7 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
-		msg, err := s.createPostMessageRecord(txCtx, actor, th, author, kind, content, summary, replyTo, replyToDefaulted, optionsJSON, recommended, in, recipients, now)
+		msg, err := s.createPostMessageRecord(txCtx, actor, th, author, kind, content, summary, replyTo, replyToDefaulted, optionsJSON, recommended, card, in, recipients, now)
 		if err != nil {
 			return err
 		}

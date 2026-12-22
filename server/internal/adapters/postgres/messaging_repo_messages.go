@@ -5,6 +5,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
@@ -37,22 +38,38 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 	if len(m.Options) > 0 {
 		optionsParam = m.Options
 	}
+	var confidencesParam, stakesParam any
+	if len(m.Confidences) > 0 {
+		raw, err := json.Marshal(m.Confidences)
+		if err != nil {
+			return domain.Message{}, fmt.Errorf("encode confidences of message in thread %d: %w", m.ThreadID, err)
+		}
+		confidencesParam = raw
+	}
+	if m.Stakes != "" {
+		stakesParam = string(m.Stakes)
+	}
 
 	var id int64
+	// project_id copies the posting session's repository only when the domain asks
+	// for it (a card with a confidence); the session is read in the same statement.
 	err := q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			author_agent, author_session, caused_by_agent, caused_by_session,
 			content, summary, reply_to, reply_to_defaulted,
 			for_agent, for_session, viewing_doc,
-			event, event_data, display, options, recommended, created_at
+			event, event_data, display, options, recommended, created_at,
+			confidences, stakes, project_id
 		)
 		VALUES (
 			$1, $2, $3, $4,
 			$5, $6, $7, $8,
 			$9, $10, $11, $12,
 			$13, $14, $15,
-			$16, $17, $18, $19, $20, $21
+			$16, $17, $18, $19, $20, $21,
+			$22, $23,
+			CASE WHEN $24::boolean THEN (SELECT s.repository_id FROM sessions s WHERE s.id = $6) END
 		)
 		RETURNING id
 	`, m.ThreadID, m.OwnerUserID, m.TeamID, m.Kind,
@@ -60,6 +77,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 		m.Content, summaryParam, m.ReplyTo, m.ReplyToDefaulted,
 		m.ForAgent, m.ForSession, m.ViewingDoc,
 		eventParam, eventData, displayParam, optionsParam, m.Recommended, m.CreatedAt,
+		confidencesParam, stakesParam, m.ProjectFromSession,
 	).Scan(&id)
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("insert message in thread %d: %w", m.ThreadID, err)

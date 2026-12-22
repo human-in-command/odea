@@ -42,6 +42,7 @@ var agentNews = []AgentNews{
 	{21, "Human addresses now end in @odea instead of @agora (no alias); use <login>@odea with odea ask, odea invite, odea request, and odea decide."},
 	{22, "odea projects propose <path> [--machine <machine>] [--name <name>] (newer connector): propose a repository or folder under a confirmed root for owner confirmation in Machines, including deeper folders beyond discovery depth."},
 	{23, "Decision decks start with the question (newer connector): the first panel of odea doc states the question in a sentence and what you recommend, each choice sits on the panel it decides, and a long study goes below the decision. See odea help doc."},
+	{24, "odea ask --confidence \"96|3\": each option's chance of being picked (one number per --option, option 1 strictly highest, sum at most 100). --stakes <value>: what answering commits (none, access, publication, spending, deletion, max_level, other; a lasting permission is other). Newer connector."},
 }
 
 // AgentNewsCatalog returns a copy of every announcement, oldest first.

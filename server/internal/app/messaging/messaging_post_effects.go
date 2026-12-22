@@ -390,7 +390,7 @@ func (s *Service) checkPostBlindWrite(txCtx context.Context, actor domain.Actor,
 }
 
 // createPostMessageRecord creates the message and its immediate side effects.
-func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind, content, summary string, replyTo *int64, replyToDefaulted bool, optionsJSON []byte, recommended *int, in PostMessageInput, recipients []resolvedTarget, now time.Time) (domain.Message, error) {
+func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind, content, summary string, replyTo *int64, replyToDefaulted bool, optionsJSON []byte, recommended *int, card domain.CardConfidence, in PostMessageInput, recipients []resolvedTarget, now time.Time) (domain.Message, error) {
 	msg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:         th.ID,
 		OwnerUserID:      th.OwnerUserID,
@@ -408,6 +408,10 @@ func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Ac
 		Options:          optionsJSON,
 		Recommended:      recommended,
 		CreatedAt:        now,
+
+		Confidences:        card.Confidences,
+		Stakes:             card.Stakes,
+		ProjectFromSession: card.ProjectFromSession,
 	})
 	if err != nil {
 		return domain.Message{}, err
