@@ -7,6 +7,12 @@ import (
 	"odea/shared/apiv3"
 )
 
+// AllMachineLoadStates is the closed list of the states a machine's load can be
+// in. Its values are defined once, in the shared wire contract.
+func AllMachineLoadStates() []apiv3.MachineLoadState {
+	return apiv3.AllMachineLoadStates()
+}
+
 // machineLoadBadRequest is the HTTP status of a refused load batch (400).
 const machineLoadBadRequest = 400
 
