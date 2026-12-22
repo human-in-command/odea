@@ -18,7 +18,6 @@ import { $, $$, ago, all, api, afterAction, clear, errorBox, fmtHM, h, doSession
 import { appEl, current, getCurrentUser } from '../shell/state.js';
 import { welcomeName } from '../threads/newcomer-guide-pure.js';
 import { createRereadGate } from '../core/change-pure.js';
-import { pageVersion } from '../core/page-version-pure.js';
 import { tracked } from '../threads/thread-cards.js';
 import { contextAlerts } from '../sessions/sessions-pure.js';
 import { rememberRefs } from '../messages/messages.js';
@@ -194,9 +193,6 @@ export async function refreshForYou(navigation, opts, ready) {
     else if (!ptBusy(navigation)) renderForYou(navigation === true);
     return;
   }
-  // The server moved on since this page was loaded: its script reads the old field names, so it
-  // keeps what it shows and renders nothing new until the reload that the version banner asks for.
-  if (pageVersion.moved()) return;
   if (seq !== ptState.seq) return;
   const fyTexts = [];
   for (const q of (data && data.questions) || []) {
