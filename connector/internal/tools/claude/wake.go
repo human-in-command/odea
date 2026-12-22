@@ -192,16 +192,7 @@ func (c *Claude) drive(l *claudeDelivery) {
 	c.lmu.Lock()
 	bin, folder, mode := r.Binary, r.Folder, r.Mode
 	c.lmu.Unlock()
-	if folder == "" {
-		// without a working directory, the turn would not start in the right place
-		c.noteWake(r, "unknown working directory for conversation")
-		return
-	}
-	if st, err := os.Stat(folder); err != nil || !st.IsDir() {
-		// A removed worktree — without this check, the failure read "fork/exec
-		// …systemd-run: no such file or directory".
-		c.noteWake(r, "working directory for conversation not found: "+folder)
-		c.TurnFailed(l.key, false, "working directory of the conversation not found")
+	if !c.folderFound(l.key, r, folder) {
 		return
 	}
 	// (C): Claude is logged out on the machine — any wake-up would hit the login
@@ -223,6 +214,9 @@ func (c *Claude) drive(l *claudeDelivery) {
 	// it the messages.
 	if c.aliveInRegistry(l.key) {
 		c.noteWake(r, "a process holds the conversation but its messaging channel is not responding")
+		return
+	}
+	if c.globalMCPBlocksWake(l.key, r) {
 		return
 	}
 	if c.backgroundWake(r) {
@@ -256,6 +250,40 @@ func (c *Claude) drive(l *claudeDelivery) {
 		return
 	}
 	c.journal("conversation %s woken: claude --resume, process %d, %d message(s)", l.key, pid, len(taken))
+}
+
+// folderFound: a turn starts in the conversation's working directory; without
+// it the wake-up is noted as failed.
+func (c *Claude) folderFound(key string, r *launchedConversation, folder string) bool {
+	if folder == "" {
+		// without a working directory, the turn would not start in the right place
+		c.noteWake(r, "unknown working directory for conversation")
+		return false
+	}
+	if st, err := os.Stat(folder); err != nil || !st.IsDir() {
+		// A removed worktree — without this check, the failure read "fork/exec
+		// …systemd-run: no such file or directory".
+		c.noteWake(r, "working directory for conversation not found: "+folder)
+		c.TurnFailed(key, false, "working directory of the conversation not found")
+		return false
+	}
+	return true
+}
+
+// globalMCPBlocksWake: a new process loads the global MCP servers, so either
+// wake-up is audited first. The messages stay waiting until the file or the
+// allowlist changes.
+func (c *Claude) globalMCPBlocksWake(key string, r *launchedConversation) bool {
+	c.lmu.Lock()
+	env, role := r.Env, r.Role
+	c.lmu.Unlock()
+	err := c.checkGlobalMCP(LaunchEnv(os.Environ(), env, role))
+	if err == nil {
+		return false
+	}
+	c.noteWake(r, err.Error())
+	c.TurnFailed(key, false, err.Error())
+	return true
 }
 
 // resumeTurn: starts a detached `claude --resume` for `r` (lmu not held);

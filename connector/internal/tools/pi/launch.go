@@ -53,6 +53,14 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		a.SpineJournal("launch: reasoning level %q unknown to pi, left to its default", thinking)
 		thinking = ""
 	}
+	// Before anything is declared: a global server outside the allowlist refuses.
+	env := l.Env
+	if len(env) == 0 {
+		env = turnspine.ConfEnv(&a.Core)
+	}
+	if err := a.checkGlobalMCP(turnspine.TurnEnv(&a.Core, env, l.Role)); err != nil {
+		return nil, contract.NewRefusal("%v", err)
+	}
 	a.Mu.Lock()
 	declare := a.Declare
 	a.Number++
@@ -87,10 +95,6 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	turn.Invite = prompt
 	argv, promptFile, _ := a.turnArgvAndPrompt(a.Goos, bin, turn, job)
 	sup := append(turnspine.Identity(c), [2]string{"ODEA_PI_JOB", job})
-	env := l.Env
-	if len(env) == 0 {
-		env = turnspine.ConfEnv(&a.Core)
-	}
 	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, turnspine.TurnEnv(&a.Core, env, l.Role, sup...), promptFile); err != nil {
 		return nil, err
 	}
