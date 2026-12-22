@@ -49,6 +49,7 @@ func (s *Service) postCreditAlert(
 	)
 	for _, tid := range threadIDs {
 		if suspendedAt == nil {
+			// Best-effort on purpose: unread, the claim below still deduplicates.
 			if s.stores.CreditArbitration != nil {
 				if already, err := s.stores.CreditArbitration.CreditPauseNoticeAlreadyPosted(ctx, tid, provider, resetKey); err == nil && already {
 					continue
@@ -153,6 +154,8 @@ func creditAlertEphemeralKey(sessionID, threadID int64, provider, resetKey strin
 	return fmt.Sprintf("credit_alert:%d:%d:%s:%s", sessionID, threadID, provider, resetKey)
 }
 
+// The cache reads of the claims are best-effort: when the store fails, the
+// in-memory map below deduplicates. Nothing is launched or switched on them.
 func (s *Service) claimCreditAlertSlot(ctx context.Context, sessionID, threadID int64, provider, resetKey string, now time.Time) bool {
 	if s.ephemeral != nil {
 		ekey := creditAlertEphemeralKey(sessionID, threadID, provider, resetKey)

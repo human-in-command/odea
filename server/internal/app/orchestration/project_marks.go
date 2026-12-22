@@ -139,14 +139,14 @@ type handoffProject struct {
 func (s *Service) loadHandoffProject(ctx context.Context, sess domain.SessionDetail) (handoffProject, error) {
 	marks, err := s.sessionProjectMarks(ctx, sess)
 	if err != nil || (!marks.ClientZDR && !marks.NoSupervised) {
-		return handoffProject{marks: marks}, err
+		return handoffProject{marks: marks}, domain.ReadFailed(err)
 	}
 	p := handoffProject{marks: marks}
 	if p.accounts, err = s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID); err != nil {
-		return handoffProject{}, fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err)
+		return handoffProject{}, domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
 	}
 	if p.machine, err = s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID); err != nil {
-		return handoffProject{}, fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err)
+		return handoffProject{}, domain.ReadFailed(fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err))
 	}
 	return p, nil
 }

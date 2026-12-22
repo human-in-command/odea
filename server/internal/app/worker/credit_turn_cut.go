@@ -7,6 +7,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -175,11 +176,17 @@ func (s *Service) endDuplicateRelaunchSession(ctx context.Context, c creditBlock
 	sess := c.sess
 	var parentActionID *int64
 	var spawnActPtr *domain.Action
-	if spawnAct, err := s.stores.Actions.FindSpawnActionForSession(ctx, sess.SessionID, sess.MachineID, sess.SessionKey); err == nil {
+	// Only enriches the end request: the session ends without it.
+	spawnAct, err := s.stores.Actions.FindSpawnActionForSession(ctx, sess.SessionID, sess.MachineID, sess.SessionKey)
+	switch {
+	case err == nil:
 		id := spawnAct.ID
 		parentActionID = &id
 		cp := spawnAct
 		spawnActPtr = &cp
+	case !errors.Is(err, domain.ErrNotFound):
+		s.logger.Warn("credit failover: spawn action unreadable, the end is requested without it",
+			slog.Int64("session_id", sess.SessionID), slog.String("error", err.Error()))
 	}
 	label := fmt.Sprintf("%s@%s#%s", sess.AgentName, sess.MachineName, sess.Code)
 	params, err := shared.MarshalTerminateActionParams(shared.TerminatePayloadInput{

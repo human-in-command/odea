@@ -90,14 +90,14 @@ func (s *Service) checkHandoffToolNotSuspended(ctx context.Context, sess domain.
 	}
 	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
 	if err != nil {
-		return fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err)
+		return domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
 	}
 	if len(domain.SuspendedProviders(accounts)) == 0 {
 		return nil
 	}
 	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)
 	if err != nil {
-		return fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err)
+		return domain.ReadFailed(fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err))
 	}
 	if ref := domain.CheckToolNotSuspended(tool, insts, accounts); ref != nil {
 		return ref
@@ -172,15 +172,15 @@ func (s *Service) arbitrateHandoffLaunch(
 			OwnerUserID: sess.OwnerUserID, Rank: rankToArbitrate, Installations: installations,
 			Kind: "handoff", Project: project.marks, ToolNamed: reqTool != "",
 		})
-		if arbErr != nil {
-			return handoffArbitrationResult{}, arbErr
-		}
 	} else if reqTool != "" {
 		arbChoice, arbErr = s.arbitrateForTool(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff")
 	} else {
 		arbChoice, arbErr = s.arbitrateForRank(ctx, sess.OwnerUserID, rankToArbitrate, installations, project.marks, "handoff", nil)
 	}
-	if arbErr != nil || arbChoice == nil {
+	if arbErr != nil {
+		return handoffArbitrationResult{}, arbErr
+	}
+	if arbChoice == nil {
 		return handoffArbitrationResult{}, nil
 	}
 	res := handoffArbitrationResult{
@@ -253,11 +253,23 @@ func buildHandoffChoice(
 	return targetTool, toolChanged, choice, finalModel, finalReasoning
 }
 
+// handoffLevelKept is the level recorded on the successor. None when an effort
+// or a model was asked without one: the model it gets may then be of another
+// level, which its own model tells.
+func handoffLevelKept(reqLevel, reqModel, reqReasoning, inheritedLevel string) string {
+	if reqLevel == "" && reqModel == "" && reqReasoning == "" {
+		return inheritedLevel
+	}
+	return reqLevel
+}
+
 func (s *Service) prepareHandoffLaunch(
 	ctx context.Context,
 	sess domain.SessionDetail,
 	in RequestHandoffInput,
-) (preparedHandoff, error) {
+) (_ preparedHandoff, err error) {
+	// Nothing is written here: any error that is not a refusal is a failed read.
+	defer func() { err = domain.ReadFailed(err) }()
 	currentTool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	reqTool, reqModel, reqReasoning, reqLevel, targetRank, err := parseHandoffLaunchRequest(in)
 	if err != nil {
@@ -269,7 +281,10 @@ func (s *Service) prepareHandoffLaunch(
 		return preparedHandoff{}, err
 	}
 	inheritedModel, inheritedReasoning, inheritedLevel, depth, prevSpawnParams := s.inheritedSetup(ctx, sess)
-	levelChoices, levelLegacy := s.levelConfigOf(ctx, sess.OwnerUserID)
+	levelChoices, levelLegacy, err := s.levelConfigOf(ctx, sess.OwnerUserID)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
 
 	// A model already resolved (the delayed launch of a handoff) is not arbitrated again.
 	var arb handoffArbitrationResult
@@ -339,18 +354,11 @@ func (s *Service) prepareHandoffLaunch(
 	isolation := domain.IsolationForSuccessor(prevSpawnParams, targetTool, toolChanged)
 	fallbackCredit := strings.TrimSpace(in.HandoffNote) != "" && strings.EqualFold(strings.TrimSpace(in.TriggerKind), "auto")
 
-	// The level kept is recorded on the successor, unless an effort was asked for it: the
-	// model it gets may then be of another level, which its own model tells.
-	effectiveLevel := reqLevel
-	if effectiveLevel == "" && reqModel == "" && reqReasoning == "" {
-		effectiveLevel = inheritedLevel
-	}
-
 	return preparedHandoff{
 		Tool:                      targetTool,
 		Model:                     finalModel,
 		Reasoning:                 finalReasoning,
-		Level:                     effectiveLevel,
+		Level:                     handoffLevelKept(reqLevel, reqModel, reqReasoning, inheritedLevel),
 		Isolation:                 isolation,
 		CurrentTool:               currentTool,
 		CurrentModel:              inheritedModel,

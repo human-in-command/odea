@@ -2,6 +2,7 @@ package orchestration
 
 import (
 	"context"
+	"fmt"
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
@@ -39,9 +40,9 @@ func (s *Service) boardExcludingTried(ctx context.Context, ownerUserID int64, in
 // list (a retry chain passes the accounts left after its tried exclusions, #1007).
 func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUserID int64, installations []domain.Installation, preloaded []domain.ToolAccount) (*arbitrationBoard, error) {
 	b := &arbitrationBoard{now: s.clock.Now().UTC(), arb: domain.NewDefaultArbiter()}
+	var err error
 	accounts := preloaded
 	if accounts == nil {
-		var err error
 		accounts, err = s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, ownerUserID)
 		if err != nil {
 			return nil, err
@@ -52,11 +53,11 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 	if err != nil {
 		return nil, err
 	}
-	if ovs, ovErr := s.stores.LevelOverrides.ListUserLevelOverrides(ctx, ownerUserID); ovErr == nil {
-		b.overrides = ovs
+	if b.overrides, err = s.stores.LevelOverrides.ListUserLevelOverrides(ctx, ownerUserID); err != nil {
+		return nil, fmt.Errorf("list level overrides of owner %d: %w", ownerUserID, err)
 	}
-	if chs, chErr := s.stores.Levels.ListUserLevelModelChoices(ctx, ownerUserID); chErr == nil {
-		b.choices = chs
+	if b.choices, err = s.stores.Levels.ListUserLevelModelChoices(ctx, ownerUserID); err != nil {
+		return nil, fmt.Errorf("list level model choices of owner %d: %w", ownerUserID, err)
 	}
 
 	quotasByAcc := make(map[int64][]domain.QuotaWindow)
@@ -78,7 +79,9 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 	b.arb.Unknown = domain.UnknownFillings(accounts, quotas, b.now)
 	b.arb.Weights = domain.LaunchWeights(accounts)
 	b.arb.PreferredTools = domain.PreferredToolsOf(accounts)
-	b.arb.LastLaunch = s.lastLaunchByProvider(ctx, ownerUserID)
+	if b.arb.LastLaunch, err = s.lastLaunchByProvider(ctx, ownerUserID); err != nil {
+		return nil, err
+	}
 	b.arb.AccountTiers = domain.BillingTiersOf(accounts)
 	b.arb.QuotaPaused = domain.QuotaPausedProviders(accounts, b.now)
 	var activeByAccount map[int64]int
@@ -90,9 +93,11 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 		}
 	}
 	if hasLocal {
-		if openSessions, sessErr := s.stores.Quotas.ListOpenSessionsForArbitration(ctx, ownerUserID); sessErr == nil {
-			activeByAccount = domain.CountActiveSessionsByAccount(openSessions)
+		openSessions, err := s.stores.Quotas.ListOpenSessionsForArbitration(ctx, ownerUserID)
+		if err != nil {
+			return nil, fmt.Errorf("list open sessions of owner %d: %w", ownerUserID, err)
 		}
+		activeByAccount = domain.CountActiveSessionsByAccount(openSessions)
 	}
 	b.arb.LocalUnavailable = domain.LocalUnavailableOf(installations, accounts, activeByAccount)
 	b.catalog = domain.ExpandLocalGridModels(domain.ModelsFor(installations), accounts)

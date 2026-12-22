@@ -5,6 +5,7 @@ package pi
 // preparing a turn. The core reads them from its own fields.
 
 import (
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -103,6 +104,12 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
 	env := turnspine.TurnEnv(&a.Core, turnspine.ConfEnv(&a.Core), id.Role, turnspine.Identity(&id)...)
+	if err := a.checkGlobalMCP(env); err != nil {
+		if promptFile != "" {
+			_ = os.Remove(promptFile)
+		}
+		return empty, turnspine.TurnRefused(&a.Core, key, err), false
+	}
 	return turnspine.TurnPrep[*conversation]{Conv: c, Folder: folder, Argv: argv, Env: env, PromptFile: promptFile}, 0, true
 }
 

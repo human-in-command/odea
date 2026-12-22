@@ -30,7 +30,7 @@ func (s *Service) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bo
 		return false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, domain.ReadFailed(err)
 	}
 	now := s.clock.Now().UTC()
 	if handoff.State != domain.HandoffStateNote ||
@@ -43,7 +43,7 @@ func (s *Service) RescueExpiredHandoff(ctx context.Context, handoffID int64) (bo
 		return false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, domain.ReadFailed(err)
 	}
 	if sess.EndedAt != nil {
 		return false, nil
@@ -94,6 +94,9 @@ func (s *Service) rescueHandoffSetup(
 		Reason:      handoff.Reason,
 		TriggerKind: handoff.TriggerKind,
 	})
+	if errors.Is(prepErr, domain.ErrUnavailable) {
+		return preparedHandoff{}, prepErr
+	}
 	if prepErr != nil {
 		prep = preparedHandoff{
 			Tool:      strings.TrimSpace(storedTool),
@@ -216,14 +219,17 @@ func (s *Service) launchRescuedSuccessor(
 		paramsMap["thread_id"] = tid
 		originThreadID = &tid
 	}
-	targetInstID, targetAccountID, resolvedProv, ownerAccounts := s.handoffSpawnActionTarget(ctx, sess, prep)
+	targetInstID, targetAccountID, resolvedProv, ownerAccounts, err := s.handoffSpawnActionTarget(ctx, sess, prep)
+	if err != nil {
+		return domain.Action{}, domain.Handoff{}, nil, err
+	}
 	PopulateActionAccountParams(paramsMap, targetAccountID, resolvedProv, ownerAccounts)
 	paramsJSON, _ := json.Marshal(paramsMap)
 
 	var launchAction domain.Action
 	var updatedHandoff domain.Handoff
 	var stageLines []domain.HandoffTransferredThread
-	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var txErr error
 		launchAction, txErr = s.stores.Launches.CreateAction(txCtx, domain.Action{
 			Type:                 domain.ActionTypeSessionSpawn,

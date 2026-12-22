@@ -562,9 +562,8 @@ func TestZDRGuardReadFailureRefuses(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected a refused launch when inventory choices are unreadable")
 	}
-	var ref *domain.Refusal
-	if errors.As(err, &ref) {
-		t.Fatalf("expected an infrastructure error, got refusal %s: %s", ref.Code, ref.Why)
+	if !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("expected a temporary 503, got %v", err)
 	}
 	if len(repo.createdActions) != 0 {
 		t.Fatalf("a refused launch created actions: %+v", repo.createdActions)
@@ -575,8 +574,8 @@ func TestZDRGuardReadFailureRefuses(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected a refused handoff when inventory choices are unreadable")
 	}
-	if errors.As(err, &ref) {
-		t.Fatalf("expected an infrastructure error, got refusal %s: %s", ref.Code, ref.Why)
+	if !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("expected a temporary 503, got %v", err)
 	}
 	if len(repo.handoffs) != 0 {
 		t.Fatalf("a refused handoff created handoff records: %+v", repo.handoffs)
@@ -591,8 +590,8 @@ func TestZDRGuardReadFailureRefuses(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected a refused deposit when inventory choices are unreadable")
 	}
-	if errors.As(err, &ref) {
-		t.Fatalf("expected an infrastructure error, got refusal %s: %s", ref.Code, ref.Why)
+	if !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("expected a temporary 503, got %v", err)
 	}
 	if repo.handoffs[302].State != domain.HandoffStateNote || repo.handoffs[302].ActionID != nil {
 		t.Fatalf("a refused deposit still launched the handoff: %+v", repo.handoffs[302])
