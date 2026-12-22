@@ -171,6 +171,9 @@ func (g *Operations) launch(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
+	if !a.Bool("machine") {
+		return g.launchOffers(a, &body, body.Brief != "")
+	}
 	var resp apiv3.LaunchResult
 	raw, err := g.sendRuntime("POST", path, body, &resp)
 	if err != nil {
