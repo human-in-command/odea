@@ -50,7 +50,7 @@ func TestRemainingAloneParticipant(t *testing.T) {
 	}
 
 	// Human participant -> nil (both English and legacy French spellings).
-	for _, ht := range []string{"human", "humain"} {
+	for _, ht := range []string{"human", " Human "} {
 		if RemainingAloneParticipant([]SoleThreadParticipant{
 			{AgentID: 1, AgentType: ht, SessionID: &s1},
 		}) != nil {

@@ -304,7 +304,7 @@ func (r *MessagingRepo) ListRecentMessagesForConduct(ctx context.Context, thread
 		           FROM request_statuses rs
 		           JOIN agents ra ON ra.id = rs.agent_id
 		           WHERE rs.message_id = m.id
-		             AND ra.agent_type IN ('human', 'humain')
+		             AND ra.agent_type = 'human'
 		       ) AS for_human,
 		       m.created_at
 		FROM messages m

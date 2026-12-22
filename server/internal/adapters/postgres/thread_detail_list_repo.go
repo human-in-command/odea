@@ -24,7 +24,7 @@ func (r *MessagingRepo) GetUserDisplayNameOrLogin(ctx context.Context, userID in
 func (r *MessagingRepo) GetDetailHumanAgentID(ctx context.Context, userID int64) (int64, error) {
 	var humanAgentID int64
 	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-				SELECT id FROM agents WHERE user_id = $1 AND agent_type IN ('human', 'humain') ORDER BY id ASC LIMIT 1
+				SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human' ORDER BY id ASC LIMIT 1
 			`, userID).Scan(&humanAgentID)
 	return humanAgentID, nil
 }
@@ -33,7 +33,7 @@ func (r *MessagingRepo) GetHumanAgentIDForUser(ctx context.Context, userID int64
 	var humanAgentID int64
 	_ = QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT id FROM agents
-		WHERE user_id = $1 AND agent_type IN ('human', 'humain')
+		WHERE user_id = $1 AND agent_type = 'human'
 		ORDER BY id ASC LIMIT 1
 	`, userID).Scan(&humanAgentID)
 	return humanAgentID, nil
@@ -123,7 +123,7 @@ func (r *MessagingRepo) ListThreadVisibleToNames(ctx context.Context, threadID i
 				SELECT a.user_id
 				FROM thread_participants tp
 				JOIN agents a ON a.id = tp.agent_id
-				WHERE tp.thread_id = $1 AND a.agent_type IN ('human', 'humain') AND a.user_id IS NOT NULL
+				WHERE tp.thread_id = $1 AND a.agent_type = 'human' AND a.user_id IS NOT NULL
 				UNION
 				SELECT m.owner_user_id
 				FROM thread_participants tp
@@ -137,7 +137,7 @@ func (r *MessagingRepo) ListThreadVisibleToNames(ctx context.Context, threadID i
 				                       AND (av.expires_at IS NULL OR av.expires_at > now())
 				JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = m.owner_user_id
 				WHERE tp.thread_id = $1
-				  AND a.agent_type NOT IN ('human', 'humain')
+				  AND a.agent_type <> 'human'
 				  AND tp.session_id IS NOT NULL
 			)
 			ORDER BY 1 ASC
@@ -236,7 +236,7 @@ func (r *MessagingRepo) ListThreadLastMessagesRaw(ctx context.Context, threadIDs
 		       COALESCE(a.agent_type, ''), COALESCE(a.user_id, mach.owner_user_id, 0),
 		       CASE
 		         WHEN a.id IS NULL THEN NULL
-		         WHEN a.agent_type IN ('human', 'humain') THEN a.name || '@odea'
+		         WHEN a.agent_type = 'human' THEN a.name || '@odea'
 		         WHEN $2::bigint > 0 AND COALESCE(a.user_id, mach.owner_user_id) IS NOT NULL AND COALESCE(a.user_id, mach.owner_user_id) <> $2 THEN a.name
 		         ELSE a.name || '@' || mach.name
 		       END

@@ -185,7 +185,7 @@ func (r *SessionRepo) ListWelcomeOpenThreads(ctx context.Context, agentID, sessi
 		  AND (
 		      (t.scope = 'personal' AND (t.owner_user_id IS NULL OR t.owner_user_id = COALESCE(ca.user_id, cm.owner_user_id)))
 		      OR (t.scope = 'team' AND t.team_id IS NOT NULL AND (
-		          (ca.agent_type IN ('human', 'humain') AND EXISTS (
+		          (ca.agent_type = 'human' AND EXISTS (
 		              SELECT 1 FROM team_members tm
 		              WHERE tm.team_id = t.team_id AND tm.user_id = COALESCE(ca.user_id, cm.owner_user_id)
 		          ))

@@ -39,7 +39,7 @@ test('canQuickReply allows non-human agent messages only in open threads where t
   }, { participating: true, open: true }), false);
   assert.equal(canQuickReply({
     ...agentMsg,
-    author: { agent_type: 'humain', handle: 'user@host' },
+    author: { agent_type: 'human', handle: 'user@host' },
   }, { participating: true, open: true }), false);
   assert.equal(canQuickReply({
     ...agentMsg,
@@ -47,7 +47,7 @@ test('canQuickReply allows non-human agent messages only in open threads where t
   }, { participating: true, open: true }), false);
   assert.equal(canQuickReply({
     ...agentMsg,
-    author: { agent_type: 'invite', handle: 'guest@host' },
+    author: { agent_type: 'guest', handle: 'guest@host' },
   }, { participating: true, open: true }), false);
 
   // Missing author or handle

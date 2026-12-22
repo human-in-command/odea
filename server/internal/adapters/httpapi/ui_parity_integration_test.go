@@ -795,7 +795,7 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		var sawSessionPart, sawHumanPart bool
 		for _, pRaw := range thView["participants"].([]any) {
 			pObj := pRaw.(map[string]any)
-			if pObj["agent_type"] == "humain" || pObj["agent_type"] == "human" {
+			if pObj["agent_type"] == "human" {
 				sawHumanPart = true
 				if pObj["handle"] != "operator@odea" {
 					t.Fatalf("expected human handle operator@odea, got %v", pObj["handle"])

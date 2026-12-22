@@ -214,7 +214,7 @@ test('guest presence formats pace_s and read_up_to from Go payload', () => {
 
 test('guest participant detection accepts both guest and invite agent types', () => {
   assert.equal(isGatewayParticipant({ agent_type: 'guest' }), true);
-  assert.equal(isGatewayParticipant({ agent_type: 'invite' }), true);
+  assert.equal(isGatewayParticipant({ agent_type: 'guest' }), true);
   assert.equal(isGatewayParticipant({ agent_type: 'claude' }), false);
 });
 

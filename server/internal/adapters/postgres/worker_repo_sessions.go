@@ -321,7 +321,7 @@ func (r *WorkerRepo) ListThreadsDueForColdClose(ctx context.Context, cutoff time
 		        AND q.deleted_at IS NULL
 		        AND q.withdrawn_at IS NULL
 		        AND rs.done_at IS NULL
-		        AND g.agent_type IN ('human', 'humain')
+		        AND g.agent_type = 'human'
 		  )
 		  AND NOT EXISTS (
 		      SELECT 1
@@ -372,7 +372,7 @@ func (r *WorkerRepo) ColdCloseThread(ctx context.Context, threadID int64, cutoff
 		        AND q.deleted_at IS NULL
 		        AND q.withdrawn_at IS NULL
 		        AND rs.done_at IS NULL
-		        AND g.agent_type IN ('human', 'humain')
+		        AND g.agent_type = 'human'
 		  )
 		  AND NOT EXISTS (
 		      SELECT 1

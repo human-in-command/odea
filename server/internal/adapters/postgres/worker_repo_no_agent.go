@@ -45,7 +45,7 @@ func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID i
 		    JOIN agents g ON g.id = rs.agent_id
 		    WHERE q.thread_id = t.id AND q.kind = 'request'
 		      AND q.deleted_at IS NULL AND q.withdrawn_at IS NULL
-		      AND rs.done_at IS NULL AND g.agent_type IN ('human', 'humain')
+		      AND rs.done_at IS NULL AND g.agent_type = 'human'
 		  ),
 		  EXISTS (
 		    SELECT 1 FROM messages m JOIN announcements an ON an.message_id = m.id
@@ -55,7 +55,7 @@ func (r *WorkerRepo) ListThreadPresenceFacts(ctx context.Context, onlyThreadID i
 		  ),
 		  (SELECT max(m.created_at) FROM messages m JOIN agents a ON a.id = m.author_agent
 		   WHERE m.thread_id = t.id AND m.deleted_at IS NULL
-		     AND a.agent_type IN ('human', 'humain', 'guest', 'invite'))
+		     AND a.agent_type IN ('human', 'guest'))
 		FROM threads t
 		WHERE t.state = 'open' AND ($1::bigint = 0 OR t.id = $1)
 		ORDER BY t.id ASC

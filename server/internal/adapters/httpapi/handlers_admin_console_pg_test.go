@@ -194,7 +194,7 @@ func TestAdminConsoleOverviewSealingPG17(t *testing.T) {
 	}
 	var memberAgentID int64
 	if err := pool.QueryRow(ctx, `
-		SELECT id FROM agents WHERE user_id = $1 AND agent_type IN ('human', 'humain')
+		SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human'
 	`, memberID).Scan(&memberAgentID); err != nil {
 		t.Fatalf("query member human agent: %v", err)
 	}

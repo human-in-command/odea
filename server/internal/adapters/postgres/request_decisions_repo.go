@@ -109,8 +109,8 @@ func (r *MessagingRepo) CountThreadDecisions(ctx context.Context, threadID int64
 func (r *MessagingRepo) ListThreadDecisionRows(ctx context.Context, threadID, afterID int64, limitPlusOne int) ([]messagingports.ThreadDecisionRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT d.id, d.thread_id, d.kind, d.text, d.said_by_human, d.message_id, d.created_at,
-		       a.name, CASE WHEN a.agent_type IN ('human', 'humain') THEN 'odea' ELSE m.name END, a.agent_type, COALESCE(s.code, ''),
-		       sa.name, CASE WHEN sa.agent_type IN ('human', 'humain') THEN 'odea' ELSE sm.name END, COALESCE(a.id, 0), COALESCE(sa.id, 0),
+		       a.name, CASE WHEN a.agent_type = 'human' THEN 'odea' ELSE m.name END, a.agent_type, COALESCE(s.code, ''),
+		       sa.name, CASE WHEN sa.agent_type = 'human' THEN 'odea' ELSE sm.name END, COALESCE(a.id, 0), COALESCE(sa.id, 0),
 		       `+automaticAnswerSQL("d.message_id")+`
 		FROM decisions d
 		LEFT JOIN agents a ON a.id = d.author_agent

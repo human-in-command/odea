@@ -28,14 +28,14 @@ test('stickAfterThreadResponse freezes scroll while another question remains bel
 });
 
 test('stickAfterNewMessages does not scroll back down on inline question reply', () => {
-  const msgHumain = [{ id: 104, author: { agent_type: 'humain' } }];
+  const msgHumain = [{ id: 104, author: { agent_type: 'human' } }];
   const msgAgent = [{ id: 105, author: { agent_type: 'claude-code' } }];
 
   // Frozen inline answer: the human message created by /api/ui/reponse does NOT force the jump to the bottom.
   assert.equal(stickAfterNewMessages({
     etaitColle: false,
     messages: msgHumain,
-    humanType: 'humain',
+    humanType: 'human',
     reponseFilEnCours: true,
   }), false);
 
@@ -43,7 +43,7 @@ test('stickAfterNewMessages does not scroll back down on inline question reply',
   assert.equal(stickAfterNewMessages({
     etaitColle: false,
     messages: msgHumain,
-    humanType: 'humain',
+    humanType: 'human',
     reponseFilEnCours: false,
   }), true);
 
@@ -51,7 +51,7 @@ test('stickAfterNewMessages does not scroll back down on inline question reply',
   assert.equal(stickAfterNewMessages({
     etaitColle: false,
     messages: msgAgent,
-    humanType: 'humain',
+    humanType: 'human',
     reponseFilEnCours: false,
   }), false);
 
@@ -59,7 +59,7 @@ test('stickAfterNewMessages does not scroll back down on inline question reply',
   assert.equal(stickAfterNewMessages({
     etaitColle: true,
     messages: msgAgent,
-    humanType: 'humain',
+    humanType: 'human',
     reponseFilEnCours: false,
   }), true);
 });
