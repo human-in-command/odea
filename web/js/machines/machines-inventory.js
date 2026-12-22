@@ -135,14 +135,16 @@ export function connectorFacts(p) {
 
 /**
  * The scopes no living session owns, each with the command to inspect it.
- * @param {{ scopes?: import('../../../tests/front/types/api.generated.js').Apiv3MachineScopes }} p
+ * @param {{ scopes?: import('../../../tests/front/types/api.generated.js').Apiv3MachineScopes,
+ *   connector?: ({declared_at?: (string|null)}|null) }} p
  */
 export function scopeFacts(p) {
-  const view = scopesView(p.scopes);
+  const view = scopesView(p.scopes, p.connector && p.connector.declared_at);
   if (!view) return null;
   if (view.notice) return h('div', { class: 'mc-facts', text: tp(view.notice) });
   return h('div', { class: 'mc-facts' },
-    h('div', { text: tn('machines.scopes_count', view.items.length) }),
+    h('div', { text: [tn('machines.scopes_count', view.items.length),
+      view.readAt ? tp('machines.scopes_read_at', { date: view.readAt }) : null].filter(Boolean).join(' · ') }),
     view.items.map((s) => h('div', { class: 'mc-scope' },
       h('div', { text: [s.name, tp(s.kindKey),
         s.startedAt ? tp('machines.scope_since', { ago: ago(s.startedAt) }) : null,
