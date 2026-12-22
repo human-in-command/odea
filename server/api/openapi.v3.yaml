@@ -37481,6 +37481,7 @@ components:
         - goal
         - goal_date
         - goal_messages_since
+        - goal_reminders
         - goal_reviewed_at
         - goal_reviewed_by
         - goal_stale
@@ -37593,6 +37594,8 @@ components:
             - string
             - 'null'
         goal_messages_since:
+          type: integer
+        goal_reminders:
           type: integer
         goal_reviewed_at:
           type:
