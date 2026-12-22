@@ -86,7 +86,17 @@ const FRAME_WINDOW = 'window';
  * @returns {boolean}
  */
 export function isWindowFrame(search) {
-  return new URLSearchParams(String(search || '')).get(FRAME_PARAM) === FRAME_WINDOW;
+  return queryPairs(search).includes(`${FRAME_PARAM}=${FRAME_WINDOW}`);
+}
+
+/**
+ * The `key=value` pairs of a query string, as written (no decoding: the frame is a plain word).
+ * @param {string|null|undefined} search the query string, with or without its `?`
+ * @returns {string[]}
+ */
+function queryPairs(search) {
+  const s = String(search || '').replace(/^\?/, '');
+  return s === '' ? [] : s.split('&');
 }
 
 /**
@@ -107,9 +117,15 @@ export function threadIdOf(filePath) {
  * @returns {string}
  */
 export function windowedPath(filePath) {
-  const u = new URL(filePath, 'http://localhost');
-  u.searchParams.set(FRAME_PARAM, FRAME_WINDOW);
-  return u.pathname + u.search + u.hash;
+  const raw = String(filePath);
+  const hashAt = raw.indexOf('#');
+  const hash = hashAt === -1 ? '' : raw.slice(hashAt);
+  const beforeHash = hashAt === -1 ? raw : raw.slice(0, hashAt);
+  const queryAt = beforeHash.indexOf('?');
+  const path = queryAt === -1 ? beforeHash : beforeHash.slice(0, queryAt);
+  const others = queryPairs(queryAt === -1 ? '' : beforeHash.slice(queryAt + 1))
+    .filter((pair) => pair.split('=')[0] !== FRAME_PARAM);
+  return `${path}?${[...others, `${FRAME_PARAM}=${FRAME_WINDOW}`].join('&')}${hash}`;
 }
 
 /**

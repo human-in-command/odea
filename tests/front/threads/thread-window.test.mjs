@@ -24,7 +24,7 @@ test('windowedPath adds the frame and keeps the other parameters and the fragmen
   assert.equal(P.windowedPath('/threads/118#m4567'), '/threads/118?frame=window#m4567');
   assert.equal(P.windowedPath('/threads/118?a=1'), '/threads/118?a=1&frame=window');
   assert.equal(P.windowedPath('/threads/118?frame=window'), '/threads/118?frame=window');
-  assert.equal(P.isWindowFrame(new URL(P.windowedPath('/threads/9'), 'http://localhost').search), true);
+  assert.equal(P.isWindowFrame(P.windowedPath('/threads/9').split('?')[1]), true);
 });
 
 test('threadIdOf reads the thread of a thread path only', () => {
