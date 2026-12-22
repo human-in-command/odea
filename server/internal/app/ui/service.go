@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
@@ -216,19 +217,23 @@ func (s *Service) getForYou(
 		return uiports.UIForYouData{}, err
 	}
 	if len(data.UnseenHandoffs) > 0 {
-		data.UnseenHandoffs = FilterForYouHandoffs(ctx, data.UnseenHandoffs, s.ephemeral, now)
+		data.UnseenHandoffs, err = FilterForYouHandoffs(ctx, data.UnseenHandoffs, s.ephemeral, now)
+		data.SuccessorPresenceUnread = !shared.NewUnreadParts(nil).Read(ctx, apiv3.UnreadPartSuccessorPresence, err)
 	}
 	return data, nil
 }
 
 // FilterForYouHandoffs applies the pure domain For You handoff card rule to
-// unseen handoffs, enriched with live successor presence when available.
-func FilterForYouHandoffs(ctx context.Context, unseen []uiports.UIUnseenHandoff, eph ports.PresenceStore, now time.Time) []uiports.UIUnseenHandoff {
+// unseen handoffs, enriched with live successor presence when available. A
+// failed presence read is returned with the cards decided without it.
+func FilterForYouHandoffs(ctx context.Context, unseen []uiports.UIUnseenHandoff, eph ports.PresenceStore, now time.Time) ([]uiports.UIUnseenHandoff, error) {
 	var presences map[int64]ports.SessionPresence
+	var readErr error
 	if eph != nil {
 		succIDs := unseenHandoffSuccessorIDs(unseen)
 		if len(succIDs) > 0 {
-			if loaded, err := eph.GetPresences(ctx, succIDs); err == nil {
+			loaded, err := eph.GetPresences(ctx, succIDs)
+			if readErr = err; err == nil {
 				presences = loaded
 			}
 		}
@@ -248,7 +253,7 @@ func FilterForYouHandoffs(ctx context.Context, unseen []uiports.UIUnseenHandoff,
 		h.Silent = dec.Silent
 		out = append(out, h)
 	}
-	return out
+	return out, readErr
 }
 
 func unseenHandoffSuccessorIDs(unseen []uiports.UIUnseenHandoff) []int64 {

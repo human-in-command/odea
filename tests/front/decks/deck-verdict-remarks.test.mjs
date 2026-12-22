@@ -419,15 +419,15 @@ test('mergeBlockRemark keeps prior remarks and appends the new remark without du
 
 test('block draft text survives verdict updates and re-reads', () => {
   const d = drafts(memoryStorage());
-  d.garder(42, 'Draft note typed before clicking rating');
-  assert.equal(d.a(42), true);
-  assert.equal(d.lire(42), 'Draft note typed before clicking rating');
+  d.keep(42, 'Draft note typed before clicking rating');
+  assert.equal(d.has(42), true);
+  assert.equal(d.read(42), 'Draft note typed before clicking rating');
 
   // Simulating a block status update in state does not clear the draft store
   const blocks = [{ id: 42, version: 1, status: 'to_review', remarks: [] }];
   const updated = replaceBlock(blocks, { id: 42, version: 2, status: 'kept', remarks: [] });
   assert.equal(updated[0].status, 'kept');
-  assert.equal(d.lire(42), 'Draft note typed before clicking rating');
+  assert.equal(d.read(42), 'Draft note typed before clicking rating');
 });
 
 test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and mergeBlockUpdate preserves remarks', async () => {
@@ -499,7 +499,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
     };
 
     const block = (id) => state.blocs.find((b) => b.id === id) || null;
-    const choiceList = [{ cle: 'kept', libelle: 'Kept' }, { cle: 'to_redo', libelle: 'To redo' }, { cle: 'discarded', libelle: 'Discarded' }];
+    const choiceList = [{ key: 'kept', label: 'Kept' }, { key: 'to_redo', label: 'To redo' }, { key: 'discarded', label: 'Discarded' }];
     let cardApi;
     let modalApi;
     let drawApi;
@@ -510,7 +510,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       tid: 9,
       state,
       videoWorkshop: () => ({}),
-      renders: { prendre: (_k, fn) => fn() },
+      renders: { take: (_k, fn) => fn() },
       isNatureReading: () => false,
       pill: () => globalThis.document.createElement('span'),
       previousVerdictAndDiff: () => null,
@@ -543,7 +543,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       selQ: globalThis.document.createElement('div'),
       bModal,
       block,
-      visible: () => ({ cartes: state.blocs, sections: [] }),
+      visible: () => ({ cards: state.blocs, sections: [] }),
       tid: 9,
       blockBody: cardApi.blockBody,
       passageQuote: () => null,
@@ -581,12 +581,12 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       drawActions: () => {},
       drawReviewBar: () => {},
       grid: () => false,
-      visible: () => ({ cartes: state.blocs, sections: [] }),
+      visible: () => ({ cards: state.blocs, sections: [] }),
       drawBack: () => {},
       updateHelp: () => {},
       drawLeft: () => {},
       drawCenter: (v) => {
-        center.replaceChildren(...v.cartes.map((b) => cardApi.card(b)));
+        center.replaceChildren(...v.cards.map((b) => cardApi.card(b)));
         if (state.modalBloc !== null) modalApi.renderBlockModal();
       },
       drawMobile: () => {},
@@ -653,11 +653,11 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
     // Mutate inline textarea value without firing input event: draw() must flush via syncLiveDrafts().
     inlineTa.value = 'Inline draft before redraw';
     drawApi.draw(true);
-    assert.equal(brs.lire(42), 'Inline draft before redraw');
+    assert.equal(brs.read(42), 'Inline draft before redraw');
 
     // 2. Close inline composer, open block modal, locate modal textarea [data-bloc="42"][data-f="mta42"].
     state.saisieCarte.delete(42);
-    brs.garder(42, '');
+    brs.keep(42, '');
     drawApi.draw(true);
     assert.equal(center.querySelector('textarea[data-bloc="42"][data-f="ta42"]'), null);
     modalApi.openBlockModal(42);
@@ -673,7 +673,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
     assert.deepEqual(requests[0].body, { status: 'kept', version: 1, silent: true });
 
     // Live modal draft survived decide() + redraw, and remarks/proposals/previous_verdict were kept.
-    assert.equal(brs.lire(42), 'Modal draft before verdict');
+    assert.equal(brs.read(42), 'Modal draft before verdict');
     assert.equal(state.blocs[0].status, 'kept');
     assert.equal(state.blocs[0].version, 2);
     assert.deepEqual(state.blocs[0].remarks, [existingRemark]);

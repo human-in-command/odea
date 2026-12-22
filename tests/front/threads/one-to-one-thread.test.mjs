@@ -19,7 +19,7 @@ function cas(nom, f) {
 }
 
 const fil = (id, extra) => ({ id, scope: 'team', team_visibility: 'team', refers_to: null, ...extra });
-const cache = (id, sous) => fil(id, { team_visibility: 'participants', refers_to: sous });
+const cache = (id, under) => fil(id, { team_visibility: 'participants', refers_to: under });
 
 cas('isHidden: only a team thread with participants visibility', () => {
   assert.equal(P.isHidden(cache(2, 1)), true);
@@ -27,9 +27,9 @@ cas('isHidden: only a team thread with participants visibility', () => {
   assert.equal(P.isHidden({ id: 3, scope: 'personal', team_visibility: null }), false);
 });
 
-cas('fileUnderAnnouncement: the 1-1 follows its announcement thread, marked "sous"', () => {
+cas('fileUnderAnnouncement: the 1-1 follows its announcement thread, marked "nested"', () => {
   const r = P.fileUnderAnnouncement([cache(5, 1), fil(4), fil(1)]);
-  assert.deepEqual(r.map((t) => [t.id, !!t.sous]), [[4, false], [1, false], [5, true]]);
+  assert.deepEqual(r.map((t) => [t.id, !!t.nested]), [[4, false], [1, false], [5, true]]);
 });
 
 cas('fileUnderAnnouncement: multiple 1-1s under the same announcement keep their order', () => {
@@ -39,7 +39,7 @@ cas('fileUnderAnnouncement: multiple 1-1s under the same announcement keep their
 
 cas('fileUnderAnnouncement: announcement absent from the list, the 1-1 stays in place', () => {
   const r = P.fileUnderAnnouncement([cache(5, 99), fil(4)]);
-  assert.deepEqual(r.map((t) => [t.id, !!t.sous]), [[5, false], [4, false]]);
+  assert.deepEqual(r.map((t) => [t.id, !!t.nested]), [[5, false], [4, false]]);
 });
 
 cas('fileUnderAnnouncement: an ordinary thread referring to another does not move', () => {
@@ -50,7 +50,7 @@ cas('fileUnderAnnouncement: an ordinary thread referring to another does not mov
 cas('fileUnderAnnouncement: does not mutate received objects', () => {
   const t = cache(5, 1);
   P.fileUnderAnnouncement([t, fil(1)]);
-  assert.equal(t.sous, undefined);
+  assert.equal(t.nested, undefined);
 });
 
 cas('visibilityLine: "Visible de : …" for a hidden thread, null otherwise', () => {
@@ -119,9 +119,9 @@ cas('guestsLabel : counts only active and to_activate, ignores expired and revok
     { name: 'RevokedGuest', state: 'revoked', history: 'all' },
   ]);
   assert.ok(res);
-  assert.equal(res.entres, 1);
-  assert.match(res.texte, /1 invité/);
-  assert.match(res.texte, /1 code en attente/);
+  assert.equal(res.entered, 1);
+  assert.match(res.text, /1 invité/);
+  assert.match(res.text, /1 code en attente/);
   assert.match(res.title, /ActiveGuest — entré, lit tout l'historique/);
   assert.match(res.title, /PendingGuest — code pas encore utilisé, lit tout l'historique/);
 });

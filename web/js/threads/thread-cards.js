@@ -113,7 +113,7 @@ export function getHumanHandle() {
 /**
  * Does the thread have unread messages (in THIS browser)?
  * @param {number} tid
- * @param {Record<string, unknown> | number | null | undefined} threadOrId
+ * @param {object | number | null | undefined} threadOrId
  * @returns {boolean}
  */
 export function unreadThread(tid, threadOrId) {
@@ -124,7 +124,7 @@ export function unreadThread(tid, threadOrId) {
 /**
  * The "new" dot: strong for the user's/followed threads, discreet for others, null if read.
  * @param {number} tid
- * @param {Record<string, unknown> | number | null | undefined} threadOrId
+ * @param {object | number | null | undefined} threadOrId
  * @param {boolean} [strong]
  * @returns {HTMLElement | null}
  */
@@ -144,7 +144,7 @@ export function newPill(tid, threadOrId, strong) {
 function prefsSections(screen) { return readJson('odea.sections.' + screen, {}); }
 
 /**
- * @param {{ cle: string }} s
+ * @param {{ key: string, foldedByDefault?: boolean }} s
  * @param {string} screen
  * @returns {boolean}
  */
@@ -194,31 +194,31 @@ function icMarkSection(key) {
 
 /**
  * Collapsible section header with chevron, mark icon, thread count, and unread dot.
- * @param {{ cle: string, titre?: string, nonLus?: number, items?: unknown[] }} s
+ * @param {{ key: string, title?: string, foldedByDefault?: boolean, unread?: number, items?: unknown[] }} s
  * @param {string} screen
  * @param {() => void} after
  * @returns {HTMLElement}
  */
 export function sectionHeader(s, screen, after) {
   const folded = foldedSection(s, screen);
-  const unreadCount = s.nonLus || 0;
+  const unreadCount = s.unread || 0;
   const point = folded && unreadCount > 0;
   const b = h('button', {
     class: 'fsec' + (folded ? ' replie' : ''),
     type: 'button',
     'aria-expanded': folded ? 'false' : 'true',
-    dataset: { sec: s.cle },
+    dataset: { sec: s.key },
     title: point ? tp('fil.n_unread', { n: unreadCount, fils: tn('ev.n_threads', unreadCount) }) : undefined,
   },
   h('span', { class: 'fsec-chevron', 'aria-hidden': 'true', text: folded ? '▸' : '▾' }),
-  icMarkSection(s.cle),
-  h('span', { class: 'fsec-titre', text: tr('threads.sec_' + s.cle) || s.titre }),
+  icMarkSection(s.key),
+  h('span', { class: 'fsec-titre', text: tr('threads.sec_' + s.key) || s.title }),
   h('span', { class: 'fsec-n', text: `· ${(s.items || []).length}` }),
   point ? h('span', { class: 'nouveau', 'aria-label': tp('fil.unread') }) : null,
-  s.cle === 'calmes' ? h('span', { class: 'fsec-hint', text: '> 24 h' }) : null);
+  s.key === 'calmes' ? h('span', { class: 'fsec-hint', text: '> 24 h' }) : null);
   b.addEventListener('click', () => {
     const p = prefsSections(screen);
-    p[s.cle] = !folded;
+    p[s.key] = !folded;
     writeJson('odea.sections.' + screen, p);
     after();
   });
@@ -227,7 +227,7 @@ export function sectionHeader(s, screen, after) {
 
 /**
  * The waiting line of a "Waiting" thread: the note and since when, or null.
- * @param {{ mark?: { since?: string, depuis?: string, note?: string } } | null | undefined} t
+ * @param {{ mark?: { kind?: string, since?: string, depuis?: string, note?: string|null }|null } | null | undefined} t
  * @param {string} cls
  * @returns {HTMLElement | null}
  */
@@ -250,7 +250,7 @@ let markMenuAnchor = null;
 
 /**
  * @param {HTMLElement} anchor
- * @param {{ mark?: { note?: string } }} t
+ * @param {{ mark?: { kind?: string, note?: string|null }|null }} t
  * @param {(kind: string | null, note: string | null) => Promise<void>} putDown
  */
 function openMenuMark(anchor, t, putDown) {
@@ -312,14 +312,14 @@ function openMenuMark(anchor, t, putDown) {
   });
   for (const it of brandItems(currentOne)) {
     const b = h('button', {
-      class: 'gs-item mq-item' + (it.coche ? ' coche' : ''),
+      class: 'gs-item mq-item' + (it.checked ? ' coche' : ''),
       type: 'button',
       role: 'menuitemradio',
-      'aria-checked': it.coche ? 'true' : 'false',
+      'aria-checked': it.checked ? 'true' : 'false',
     },
-    h('span', { class: 'gs-label' }, it.kind ? icMark(it.kind, true) : null, it.geste,
-      it.coche ? h('span', { class: 'mq-coche', text: '✓', 'aria-hidden': 'true' }) : null),
-    h('span', { class: 'gs-help', text: it.aide }));
+    h('span', { class: 'gs-label' }, it.kind ? icMark(it.kind, true) : null, it.action,
+      it.checked ? h('span', { class: 'mq-coche', text: '✓', 'aria-hidden': 'true' }) : null),
+    h('span', { class: 'gs-help', text: it.help }));
     b.addEventListener('click', () => {
       const k = clickGesture(it);
       if (k === 'attente') {
@@ -346,7 +346,7 @@ function openMenuMark(anchor, t, putDown) {
 /**
  * The pushpin of a thread row opening the marks menu.
  * @param {number} tid
- * @param {{ mark?: { note?: string } }} t
+ * @param {{ mark?: { kind?: string, note?: string|null }|null }} t
  * @returns {HTMLElement}
  */
 export function pin(tid, t) {

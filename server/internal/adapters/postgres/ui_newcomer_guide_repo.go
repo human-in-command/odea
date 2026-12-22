@@ -64,7 +64,7 @@ func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.N
 	tools, err := r.q(ctx).Query(ctx, `
 		SELECT i.machine_id, i.tool, COALESCE(i.version, ''),
 		       COALESCE(c.state, ''),
-		       COALESCE(i.capabilities->>'etat', i.capabilities->>'state', '') = 'absent',
+		       COALESCE(i.capabilities->>'state', '') = 'absent',
 		       COALESCE(jsonb_exists(i.capabilities->'missing', $2), false),
 		       COALESCE(i.capabilities->'missing'->>$2, ''),
 		       COALESCE(i.capabilities->'missing_kinds'->>$2, '')

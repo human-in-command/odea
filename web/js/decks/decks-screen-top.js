@@ -42,7 +42,7 @@ export function createDeckTop({
   const help = h('div', { class: 'trv-help', hidden: true, role: 'dialog', 'aria-label': tp('te.shortcuts') });
   // decision shortcuts follow the document choices
   const SHORTCUTS = {
-    trancher: (ch, g) => [...ch.map((c, i) => [choiceShortcut(c, i, ch), c.libelle.toLowerCase()]),
+    trancher: (ch, g) => [...ch.map((c, i) => [choiceShortcut(c, i, ch), c.label.toLowerCase()]),
       ...(g ? [['← → ↑ ↓', tp('te.sc_move')], ['⏎', tp('te.sc_open_list')]] : [[tp('te.key_space'), tp('te.sc_later')], ['J K', tp('te.sc_next_prev')]]),
       ['C', tp('te.sc_remark')], ['G', g ? tp('te.sc_list') : tp('te.sc_grid')]],
     lire: () => [['J K', tp('te.sc_next_prev')], ['C', tp('te.sc_remark')]],

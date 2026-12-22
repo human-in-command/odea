@@ -7,6 +7,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 type forYouProjectAlertJSON = httpx.ForYouProjectAlertJSON
@@ -36,6 +37,7 @@ type ForYouPayloadJSON struct {
 	ShortCode              bool                             `json:"short_code"`
 	Threads                []forYouThreadJSON               `json:"threads"`
 	UnapprovedRepositories []httpx.ForYouUnapprovedRepoJSON `json:"unapproved_repositories"`
+	Unread                 []apiv3.UnreadPart               `json:"unread,omitempty"`
 }
 
 // forYouSections are the lists of the For You payload.
@@ -56,6 +58,7 @@ type forYouSections struct {
 	factorChanges    []ForYouFactorChangeJSON
 	pendingInvites   []forYouAgentInviteJSON
 	gatewayProposals []forYouGatewayProposalJSON
+	presenceErr      error
 }
 
 // BuildUIForYouJSON builds the For You response payload for actor from data.
@@ -83,7 +86,7 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 	}
 	s.alerts = h.LoadForYouProjectAlerts(ctx, actor, data, now)
 	timer.Mark("project_alerts")
-	s.handoffs = h.forYouHandoffs(ctx, data.UnseenHandoffs)
+	s.handoffs, s.presenceErr = h.forYouHandoffs(ctx, data.UnseenHandoffs)
 
 	if h.deps.DBReady && actor.UserID > 0 {
 		h.loadForYouDatabaseSections(ctx, actor, now, &s, timer)
@@ -150,6 +153,13 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 		ShortCode:              false,
 		Threads:                s.threads,
 		UnapprovedRepositories: make([]httpx.ForYouUnapprovedRepoJSON, 0),
+	}
+	if s.presenceErr != nil && h.deps.Logger != nil {
+		h.deps.Logger.WarnContext(ctx, "successor presence could not be read", "error", s.presenceErr)
+	}
+	// The service filtered the handoffs once already: either pass can fail.
+	if s.presenceErr != nil || data.SuccessorPresenceUnread {
+		out.Unread = []apiv3.UnreadPart{apiv3.UnreadPartSuccessorPresence}
 	}
 	if len(s.questions) > 0 {
 		out.Refs = h.reads().ResolveTextRefs(ctx, actor, ForYouQuestionRefTexts(s.questions)...)

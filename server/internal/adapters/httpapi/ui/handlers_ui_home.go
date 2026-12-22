@@ -100,7 +100,6 @@ func (h *Handler) handleUIMe(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleUIForYou(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
 	r = r.WithContext(ctx)
-	defer func() { timer.LogRouteIfSlow(h.deps.Logger, "GET /api/v3/ui/for-you", httpx.ForYouSlowThreshold) }()
 	actor, _ := httpx.ActorFromContext(r.Context())
 	contextMode, err := h.reads().ContextModeParam(r)
 	if err != nil {
@@ -161,7 +160,7 @@ func (h *Handler) handleUIOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	windowHours := windowH
-	defer func() { timer.LogWindowIfSlow(h.deps.Logger, "GET /api/v3/ui/overview", windowHours) }()
+	timer.Describe("window_h", windowHours)
 	payload := h.buildUIOverviewJSON(r.Context(), actor, windowH)
 	var teamVisible map[int64]bool
 	if contextMode != domain.SpaceKeyAll {

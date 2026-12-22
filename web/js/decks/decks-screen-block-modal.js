@@ -96,7 +96,7 @@ export function createDeckBlockModal({
     if (id === null) { closeBlockModal(); return; }
     const b = block(id);
     if (!b) { closeBlockModal(); return; }
-    const cards = (visible().cartes || []).flatMap(panelContents);
+    const cards = (visible().cards || []).flatMap(panelContents);
     const idx = cards.findIndex((x) => x.id === id);
     const prevId = idx > 0 ? cards[idx - 1].id : null;
     const nextId = idx >= 0 && idx < cards.length - 1 ? cards[idx + 1].id : null;
@@ -135,8 +135,8 @@ export function createDeckBlockModal({
     if (canWrite() && !b.archived) {
       const ta = h('textarea', { class: 'trv-inline-ta', rows: '2', placeholder: tp('te.inline_ph', { id: b.id }),
         dataset: { bloc: String(b.id), f: `mta${b.id}` } });
-      ta.value = brs.lire(b.id);
-      followDraft(ta, (text) => brs.garder(b.id, text));
+      ta.value = brs.read(b.id);
+      followDraft(ta, (text) => brs.keep(b.id, text));
       const err = h('div', { class: 'cmp-stat', role: 'alert' });
       const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('te.note_on_n', { id: b.id }) });
       ok.addEventListener('click', async () => {
@@ -146,7 +146,7 @@ export function createDeckBlockModal({
         clear(err);
         try {
           await sendRemark(b.id, null, text, { auto_resume: asksDecision(b) });
-          if (sendClears(text, brs.lire(b.id))) brs.garder(b.id, '');
+          if (sendClears(text, brs.read(b.id))) brs.keep(b.id, '');
           draw(true);
           renderBlockModal();
         } catch (e) {

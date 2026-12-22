@@ -62,7 +62,7 @@ func formerPresentCapabilityEntry(key string, rawVal any) map[string]any {
 	if via := stringFromAnyMap(vm, "via"); via != "" {
 		entry["via"] = via
 	}
-	if rel := httpx.NormalizeReliability(stringFromAnyMap(vm, "reliability", "fiabilite")); rel != "" {
+	if rel := httpx.NormalizeReliability(stringFromAnyMap(vm, "reliability")); rel != "" {
 		entry["reliability"] = rel
 	}
 	if prec := stringFromAnyMap(vm, "precision"); prec != "" {
@@ -90,7 +90,7 @@ func TestPresentCapabilityEntryWire(t *testing.T) {
 	}
 	for _, raw := range []string{
 		`true`, `{}`, `{"modes":null}`, `{"via":" claude stop ","reliability":"observed","precision":"verified"}`,
-		`{"fiabilite":"observe","modes":["cle","pid"]}`, `{"modes":{"a":[1,2.5],"b":"<x>&"},"via":""}`,
+		`{"reliability":"observe","modes":["cle","pid"]}`, `{"modes":{"a":[1,2.5],"b":"<x>&"},"via":""}`,
 	} {
 		for _, key := range []string{"odea/session.context.read", "odea/host.session.spawn", "odea/host.fs.browse"} {
 			assertSameJSONValue(t, raw+" "+key, formerPresentCapabilityEntry(key, decl(raw)), httpx.BuildPresentCapabilityEntryFromRaw(key, json.RawMessage(raw)))
@@ -237,18 +237,10 @@ func TestCapabilitiesDeclarationAndResponseWire(t *testing.T) {
 	assertSameWire(t, "decl set", formerDecl, declObj)
 	assertSameWire(t, "src set", "connector", srcVal)
 
-	rawNullContract := []byte(`{"contract":null,"contrat":{"v":2},"present":{}}`)
-	var rootNull map[string]any
-	if err := json.Unmarshal(rawNullContract, &rootNull); err != nil {
-		t.Fatal(err)
-	}
-	contractFallback := rootNull["contract"]
-	if contractFallback == nil {
-		contractFallback = rootNull["contrat"]
-	}
-	formerNullContract := map[string]any{"tool": nil, "version": nil, "contract": contractFallback, "declared_at": nil}
+	rawNullContract := []byte(`{"contract":null,"present":{}}`)
+	formerNullContract := map[string]any{"tool": nil, "version": nil, "contract": nil, "declared_at": nil}
 	gotNullContract, _ := httpx.ExtractCapabilitiesDeclarationMeta(rawNullContract)
-	assertSameWire(t, "decl null contract falls back to contrat", formerNullContract, gotNullContract)
+	assertSameWire(t, "decl null contract", formerNullContract, gotNullContract)
 
 	caps := httpx.DefaultSessionCapabilities()
 	wakeup := buildSessionWakeupSummary("push", nil, nil, caps)

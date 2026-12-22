@@ -140,9 +140,9 @@ function repoForce() {
     for (const g of gs) {
       if (rendered().epure) repoReminder(g, alpha);
       else {
-        const dist = g.noeuds.map(n => Math.hypot(n.x - g.cx, n.y - g.cy, n.z - g.cz)).sort((x, y) => x - y);
+        const dist = g.nodes.map(n => Math.hypot(n.x - g.cx, n.y - g.cy, n.z - g.cz)).sort((x, y) => x - y);
         const median = dist[Math.floor(dist.length / 2)] || 1;
-        for (const n of g.noeuds) {
+        for (const n of g.nodes) {
           const d = Math.hypot(n.x - g.cx, n.y - g.cy, n.z - g.cz);
           const k = FORCE_REPO * alpha * (d > median * OFF_CENTER_REPO ? 3 : 1);
           n.vx += (g.cx - n.x) * k;
@@ -163,7 +163,7 @@ function repoForce() {
     const view = graph.G ? graph.G.camera().getWorldDirection(new graph.V.THREE.Vector3()) : null;
     // The push goes to linked sessions: an isolated one (`__ancree`) follows through its
     // pull; pushed alone, it left and the circle swelled.
-    separateRepos(gs.map((g) => ({ ...g.env, noeuds: g.noeuds.filter((n) => !n.__ancree) })), alpha, view);
+    separateRepos(gs.map((g) => ({ ...g.env, nodes: g.nodes.filter((n) => !n.__ancree) })), alpha, view);
   });
   repo.initialize = (nodes) => { repo.nodes = nodes; };
   return repo;
@@ -175,8 +175,8 @@ function teamForce() {
   // without freezing the scene.
   const team = /** @type {D3Force} */ ((alpha) => {
     for (const g of teamGroups(team.nodes || []).values()) {
-      if (g.noeuds.length < 2) continue;
-      for (const n of g.noeuds) {
+      if (g.nodes.length < 2) continue;
+      for (const n of g.nodes) {
         n.vx += (g.cx - n.x) * FORCE_TEAM * alpha;
         n.vy += (g.cy - n.y) * FORCE_TEAM * alpha;
         n.vz += (g.cz - n.z) * FORCE_TEAM * alpha;

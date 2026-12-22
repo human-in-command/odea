@@ -55,6 +55,7 @@ func ThreadContextsFromApp(in map[int64]uiapp.ThreadContext) map[int64]httpx.Thr
 			Projects: tc.Projects,
 			AwaitsMe: tc.AwaitsMe,
 			MyWakeup: tc.MyWakeup,
+			Unread:   tc.Unread,
 		}
 	}
 	return out

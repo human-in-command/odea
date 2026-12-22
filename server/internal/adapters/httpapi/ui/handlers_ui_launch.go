@@ -218,10 +218,7 @@ func ExtractLaunchOfferModels(caps map[string]json.RawMessage) []launchModelJSON
 	if caps == nil {
 		return out
 	}
-	raw, ok := httpx.RawMessageList(caps, "models")
-	if !ok {
-		raw, _ = httpx.RawMessageList(caps, "modeles")
-	}
+	raw, _ := httpx.RawMessageList(caps, "models")
 	for _, item := range raw {
 		var s string
 		if json.Unmarshal(item, &s) == nil {
@@ -268,10 +265,7 @@ func ExtractLaunchOfferRepos(caps map[string]json.RawMessage, confirmed []string
 		out = append(out, launchRepoJSON{Name: name, Path: path})
 	}
 	if caps != nil {
-		raw, ok := httpx.RawMessageList(caps, "repositories")
-		if !ok {
-			raw, _ = httpx.RawMessageList(caps, "depots")
-		}
+		raw, _ := httpx.RawMessageList(caps, "repositories")
 		for _, item := range raw {
 			var s string
 			if json.Unmarshal(item, &s) == nil {
@@ -282,8 +276,8 @@ func ExtractLaunchOfferRepos(caps map[string]json.RawMessage, confirmed []string
 			if m == nil {
 				continue
 			}
-			rPath := httpx.StringFromRawMap(m, "path", "chemin")
-			rName := httpx.StringFromRawMap(m, "name", "nom")
+			rPath := httpx.StringFromRawMap(m, "path")
+			rName := httpx.StringFromRawMap(m, "name")
 			addRepo(rName, rPath)
 		}
 	}

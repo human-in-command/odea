@@ -42,7 +42,7 @@ export const MOBILE_BUTTONS = ['discarded', 'to_redo'];
 export const IDENTITY_HUMAN = 'human';
 
 /** The choices are the default ones, in order: the row of rounds on phones. */
-export const byDefault = (choice) => choice.length === 3 && ['kept', 'to_redo', 'discarded'].every((s, i) => choice[i].cle === s);
+export const byDefault = (choice) => choice.length === 3 && ['kept', 'to_redo', 'discarded'].every((s, i) => choice[i].key === s);
 
 export function ic(name, full = false) {
   const svg = document.createElementNS(NS, 'svg');

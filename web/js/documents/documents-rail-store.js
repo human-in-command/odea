@@ -32,7 +32,7 @@ import { authorName, refreshPillsDocuments } from '../messages/messages.js';
  * @typedef {{ items?: DocLine[], total?: number }} DocList
  * @typedef {{ items?: Array<Record<string, unknown>>, total?: number }} AttachmentList
  * @typedef {HTMLElement & { __tid?: number, __docs?: DocList, __pieces?: AttachmentList | null,
- *   __travaux?: DocLine[], __sautDocs?: HTMLElement | null }} RailEl
+ *   __travaux?: DocLine[], __jumpDocs?: HTMLElement | null }} RailEl
  * @typedef {{ news: unknown, seen_at: string | null, state: string | null,
  *   comment: string | null, filed_at: string | null, audience: string | null,
  *   pinned_at: string | null, pinned_by: string | null }} CounterEntry
@@ -530,7 +530,7 @@ export function setDocuments(rail, tid, docList, attachments, decks) {
   recordImages(tid, ((attachments && attachments.items) || []).map((p) => ({ ...p, auteur: p.author })));
   const totalDocs = unified ? decks.length : (docList.total || 0) + decks.length;
   const summaries = remarkSummaries(lines);
-  const jump = rail.__sautDocs;
+  const jump = rail.__jumpDocs;
   if (jump) {
     const lib = jumpLabel(lines.length, nbFiles, knownReadings(tid, lines) ? cl.pourToi.length : 0);
     jump.hidden = !lib;

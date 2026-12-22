@@ -272,6 +272,8 @@ type ThreadSheetsPayload struct {
 	Items    []domain.ShowableSheet `json:"items"`
 	Sheets   []domain.ShowableSheet `json:"sheets"`
 	Count    int                    `json:"count"`
+	// Unread names the parts that could not be read.
+	Unread []apiv3.UnreadPart `json:"unread,omitempty"`
 }
 
 // ThreadSheetItemJSON is the wire DTO for an item in UiThreadSheetsPayload.
@@ -285,6 +287,7 @@ type ThreadSheetItemJSON struct {
 	DecidedAt          *string                 `json:"decided_at"`
 	DecidedBy          *string                 `json:"decided_by"`
 	Sheet              domain.ShowableSheet    `json:"sheet"`
+	Unread             []apiv3.UnreadPart      `json:"unread,omitempty"`
 }
 
 // UiThreadSheetsPayload is the wire DTO for GET /api/v3/ui/threads/{thread_id}/sheets.
@@ -294,6 +297,7 @@ type UiThreadSheetsPayload struct {
 	Sheets               []ThreadSheetItemJSON `json:"sheets"`
 	Count                int                   `json:"count"`
 	SharedWithThirdParty *bool                 `json:"shared_with_third_party,omitempty"`
+	Unread               []apiv3.UnreadPart    `json:"unread,omitempty"`
 }
 
 // ThreadSheetVisibilityPayload is the wire DTO for POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}.

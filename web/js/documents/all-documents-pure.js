@@ -89,5 +89,5 @@ export {
 } from './all-documents-groups-pure.js';
 
 export {
-  VIEWS, DEFAULT_VIEW, API_VIEWS, PERIODS, GROUPS, docPreviewAttachmentIds, docExcerpt, isDraftDocument, isAgentNote, isReading, modified, viewState,
+  VIEWS, DEFAULT_VIEW, API_VIEWS, PERIODS, GROUPS, docPreviewAttachmentIds, docExcerpt, isDraftDocument, isAgentNote, isReading, modified, viewState, groupOf, memoryOf, rememberedView,
 } from './all-documents-basics-pure.js';

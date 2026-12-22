@@ -58,6 +58,7 @@ type Dependencies struct {
 	UI               *uiapp.Service
 	Incidents        *incidentsapp.Service
 	Memory           *memoryapp.Service
+	MemorySearch     *memoryapp.Search
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
 	PublicAgentNames ports.PublicAgentNameResolver

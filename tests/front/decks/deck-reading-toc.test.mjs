@@ -13,7 +13,7 @@ const chemin = fileURLToPath(new URL(
   '../../../web/js/decks/decks-pure.js', import.meta.url));
 const T = await import(chemin);
 
-const page = [{ id: 1, haut: -400 }, { id: 2, haut: -40 }, { id: 3, haut: 120 }, { id: 4, haut: 600 }];
+const page = [{ id: 1, top: -400 }, { id: 2, top: -40 }, { id: 3, top: 120 }, { id: 4, top: 600 }];
 
 test('the read block is the last one whose top passed the reading line', () => {
   assert.equal(T.readBlock(page, 160, false), 3);
@@ -21,7 +21,7 @@ test('the read block is the last one whose top passed the reading line', () => {
 });
 
 test('before the first block (document header), the first one is read', () => {
-  assert.equal(T.readBlock([{ id: 7, haut: 60 }, { id: 8, haut: 400 }], 30, false), 7);
+  assert.equal(T.readBlock([{ id: 7, top: 60 }, { id: 8, top: 400 }], 30, false), 7);
 });
 
 test('at the end of scroll, the last block is read even if it does not reach the line', () => {
@@ -59,7 +59,7 @@ test('on the last screen, the line moves down to the bottom of the area', () => 
 
 test('a short page: middle blocks light up in turn', () => {
   const tops = [78, 185, 342, 499, 656, 824]; // at zero scroll, 800 px area, 277 px to scroll
-  const lus = [0, 70, 140, 210, 277].map((d) => T.readBlock(tops.map((t, i) => ({ id: i + 1, haut: t - d })),
+  const lus = [0, 70, 140, 210, 277].map((d) => T.readBlock(tops.map((t, i) => ({ id: i + 1, top: t - d })),
     T.readingLine(800, d, 277), d >= 277));
   assert.deepEqual(lus, [1, 2, 3, 5, 6]);
 });

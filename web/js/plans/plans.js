@@ -441,7 +441,7 @@ function renderRibbon(el, ordered, nowMs) {
     popNode = renderLevelsPanel(kindRead ? panelLast : null, buildAccountNameMap(ordered), () => {
       levelsOpen = false;
       if (lastDraw) lastDraw();
-    }, kindRead && panelFailed, accountsLast || [], levelsKind, pickLevelsKind);
+    }, kindRead && panelFailed, accountsLast || [], levelsKind, pickLevelsKind, readLevelsPanel);
     popAnchor = levelsBtn;
     el.appendChild(popNode);
     requestAnimationFrame(() => positionPopover(popNode, el, levelsBtn));

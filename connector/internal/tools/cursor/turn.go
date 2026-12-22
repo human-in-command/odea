@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 
+	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
 )
 
@@ -211,7 +212,7 @@ func readResult(output string) (key, text string, err error) {
 // the provider's available models; keep the sentence itself ("Cannot use this
 // model: …") and drop the list — it fills the whole message.
 func trimModelList(errs string) string {
-	if !strings.Contains(strings.ToLower(errs), "cannot use this model") {
+	if !contract.HasFailureSign(AgentTool, contract.MarkModelGone, errs) {
 		return errs
 	}
 	lines := strings.Split(errs, "\n")
@@ -226,31 +227,5 @@ func trimModelList(errs string) string {
 // OutOfCreditSign (pure): does a cursor-agent error or output carry a sign of
 // an exhausted Cursor plan, quota, or rate limit?
 func OutOfCreditSign(s string) bool {
-	s = strings.ToLower(s)
-	for _, m := range []string{
-		"hit your limit",
-		"usage limit",
-		"spending limit",
-		"monthly limit",
-		"plan limit",
-		"quota exceeded",
-		"insufficient_quota",
-		"insufficient quota",
-		"out of credit",
-		"credit balance",
-		"rate_limit_error",
-		"rate limit exceeded",
-		"rate-limited",
-		"too many requests",
-		"resource_exhausted",
-		"http 429",
-		"status 429",
-		"code 429",
-		"error 429",
-	} {
-		if strings.Contains(s, m) {
-			return true
-		}
-	}
-	return false
+	return contract.HasFailureSign(AgentTool, contract.MarkRefusal, s)
 }

@@ -123,7 +123,26 @@ type DeckInboxItem struct {
 	comment         *string
 	activityAt      time.Time
 	resuming        bool
+	turn            domain.DeckTurn
 	attachedThreads []domain.DeckThreadLink
+}
+
+// DeckTurnValue returns whose move this inbox item waits for (human, agent or none).
+func (it DeckInboxItem) DeckTurnValue() domain.DeckTurn { return it.turn }
+
+// turnOrNone reads an item without a computed turn as waiting for nobody.
+func turnOrNone(t domain.DeckTurn) domain.DeckTurn {
+	if t == "" {
+		return domain.DeckTurnNone
+	}
+	return t
+}
+
+// humanTurnFirst moves the items that wait for the human to the top, keeping their order.
+func humanTurnFirst(items []DeckInboxItem) {
+	sort.SliceStable(items, func(i, j int) bool {
+		return items[i].turn == domain.DeckTurnHuman && items[j].turn != domain.DeckTurnHuman
+	})
 }
 
 // NewDeckInboxItem constructs a DeckInboxItem from a row, state, and activity timestamp.
@@ -274,9 +293,9 @@ func keepDeckView(item DeckInboxItem, view string) bool {
 	case "notes":
 		return item.row.Audience == "agents"
 	case "to_decide":
-		return item.row.Nature == "decide"
+		return item.turn == domain.DeckTurnHuman
 	default:
-		return item.row.Audience != "agents" && item.row.Nature != "decide"
+		return item.turn == domain.DeckTurnHuman || (item.row.Audience != "agents" && item.row.Nature != "decide")
 	}
 }
 
@@ -288,7 +307,7 @@ func isYesterday(instant, now time.Time, loc *time.Location) bool {
 }
 
 func keepDeckFilters(item DeckInboxItem, now time.Time, toDecide, modified, yesterday bool, loc *time.Location) bool {
-	if toDecide && (item.row.Nature != "decide" || item.toReview <= 0) {
+	if toDecide && item.turn != domain.DeckTurnHuman {
 		return false
 	}
 	if modified && !item.news.HasAny() {
@@ -397,6 +416,7 @@ func (it DeckInboxItem) ToJSON() DeckInboxItemJSON {
 		CreatedAt:           it.row.CreatedAt.UTC().Format(time.RFC3339Nano),
 		VersionMax:          versionMax,
 		Resuming:            it.resuming,
+		Turn:                turnOrNone(it.turn),
 	}
 }
 

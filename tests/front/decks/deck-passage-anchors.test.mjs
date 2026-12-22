@@ -14,21 +14,21 @@ const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.j
 test('selection offsets: from its first touched node to its last', () => {
   // "Hello " (0..6) + "brave " (6..12) + "world" (12..17); "lo brave wor" is selected
   const nodes = [
-    { debut: 0, longueur: 6, touche: true, depart: 3, fin: null },
-    { debut: 6, longueur: 6, touche: true, depart: null, fin: null },
-    { debut: 12, longueur: 5, touche: true, depart: null, fin: 3 },
+    { start: 0, length: 6, touched: true, from: 3, to: null },
+    { start: 6, length: 6, touched: true, from: null, to: null },
+    { start: 12, length: 5, touched: true, from: null, to: 3 },
   ];
-  assert.deepEqual(T.selectionOffsets(nodes), { debut: 3, fin: 15 });
+  assert.deepEqual(T.selectionOffsets(nodes), { start: 3, end: 15 });
   // inside a single node
-  assert.deepEqual(T.selectionOffsets([{ debut: 6, longueur: 6, touche: true, depart: 1, fin: 4 }]), { debut: 7, fin: 10 });
+  assert.deepEqual(T.selectionOffsets([{ start: 6, length: 6, touched: true, from: 1, to: 4 }]), { start: 7, end: 10 });
   // untouched nodes are skipped
-  assert.deepEqual(T.selectionOffsets([{ debut: 0, longueur: 6, touche: false }, { debut: 6, longueur: 6, touche: true, depart: 0, fin: 6 }]), { debut: 6, fin: 12 });
+  assert.deepEqual(T.selectionOffsets([{ start: 0, length: 6, touched: false }, { start: 6, length: 6, touched: true, from: 0, to: 6 }]), { start: 6, end: 12 });
 });
 
 test('selection offsets: an empty or collapsed selection gives nothing', () => {
   assert.equal(T.selectionOffsets([]), null);
   assert.equal(T.selectionOffsets(null), null);
-  assert.equal(T.selectionOffsets([{ debut: 4, longueur: 6, touche: true, depart: 2, fin: 2 }]), null);
+  assert.equal(T.selectionOffsets([{ start: 4, length: 6, touched: true, from: 2, to: 2 }]), null);
 });
 
 test('the remark body carries the anchor of the selected passage', () => {
@@ -56,7 +56,7 @@ test('passage marks: open anchored remarks found in the text, sorted', () => {
     { id: 5, anchor: { quote: 'not in the text', before: '', after: '' } },
   ];
   const marks = T.passageMarks(text, remarks);
-  assert.deepEqual(marks.map((m) => text.slice(m.debut, m.fin)), ['beta', 'epsilon']);
+  assert.deepEqual(marks.map((m) => text.slice(m.start, m.end)), ['beta', 'epsilon']);
   assert.deepEqual(marks.map((m) => m.ids), [[1], [2]]);
 });
 
@@ -68,7 +68,7 @@ test('passage marks: overlapping passages merge with their remarks', () => {
     { id: 9, anchor: { quote: 'two three', before: 'One ', after: ' four' } },
   ]);
   assert.equal(marks.length, 1);
-  assert.equal(text.slice(marks[0].debut, marks[0].fin), 'two three four');
+  assert.equal(text.slice(marks[0].start, marks[0].end), 'two three four');
   assert.deepEqual(marks[0].ids.sort(), [7, 8, 9]);
 });
 
@@ -76,13 +76,13 @@ test('passage marks: spaces rendered differently still match', () => {
   const text = 'A  line\nbroken here.';
   const marks = T.passageMarks(text, [{ id: 1, anchor: { quote: 'line broken', before: 'A ', after: ' here' } }]);
   assert.equal(marks.length, 1);
-  assert.equal(text.slice(marks[0].debut, marks[0].fin), 'line\nbroken');
+  assert.equal(text.slice(marks[0].start, marks[0].end), 'line\nbroken');
 });
 
 test('node slice: the part of a text node a passage covers', () => {
-  assert.deepEqual(T.nodeSlice(10, 5, 12, 20), { de: 2, a: 5 });
-  assert.deepEqual(T.nodeSlice(10, 5, 0, 12), { de: 0, a: 2 });
-  assert.deepEqual(T.nodeSlice(10, 5, 11, 13), { de: 1, a: 3 });
+  assert.deepEqual(T.nodeSlice(10, 5, 12, 20), { from: 2, to: 5 });
+  assert.deepEqual(T.nodeSlice(10, 5, 0, 12), { from: 0, to: 2 });
+  assert.deepEqual(T.nodeSlice(10, 5, 11, 13), { from: 1, to: 3 });
   assert.equal(T.nodeSlice(10, 5, 15, 20), null);
   assert.equal(T.nodeSlice(10, 5, 0, 10), null);
 });

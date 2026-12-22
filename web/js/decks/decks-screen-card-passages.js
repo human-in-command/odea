@@ -31,11 +31,11 @@ export function createCardPassages({
     if (!b || b.archived || b.type === 'attachment' || isSection(b) || readOnlyReasonFor(b)) return null;
     const m = textModel(body);
     const off = selectionOffsets(m.noeuds.map((n, i) => ({
-      debut: m.debuts[i], longueur: n.data.length, touche: r.intersectsNode(n),
-      depart: n === r.startContainer ? r.startOffset : null, fin: n === r.endContainer ? r.endOffset : null,
+      start: m.starts[i], length: n.data.length, touched: r.intersectsNode(n),
+      from: n === r.startContainer ? r.startOffset : null, to: n === r.endContainer ? r.endOffset : null,
     })));
     if (!off) return null;
-    const anchor = anchorOf(m.texte, off.debut, off.fin);
+    const anchor = anchorOf(m.text, off.start, off.end);
     return anchor ? { bloc: b.id, ancre: anchor, range: r.cloneRange() } : null;
   }
 
@@ -135,17 +135,17 @@ export function createCardPassages({
       const rs = (b.remarks || []).filter((r) => r && r.anchor && r.anchor.quote);
       if (!rs.length) continue;
       const m = textModel(body);
-      const marks = passageMarks(m.texte, rs);
+      const marks = passageMarks(m.text, rs);
       // from the last passage to the first, and in each from its last node: a cut node keeps
       // its beginning, earlier offsets stay right
       for (let k = marks.length - 1; k >= 0; k--) {
         const p = marks[k];
         for (let i = m.noeuds.length - 1; i >= 0; i--) {
           const n = m.noeuds[i];
-          const cut = nodeSlice(m.debuts[i], n.data.length, p.debut, p.fin);
-          if (!cut || !/\S/.test(n.data.slice(cut.de, cut.a))) continue;
-          if (cut.a < n.data.length) n.splitText(cut.a);
-          const mid = cut.de > 0 ? n.splitText(cut.de) : n;
+          const cut = nodeSlice(m.starts[i], n.data.length, p.start, p.end);
+          if (!cut || !/\S/.test(n.data.slice(cut.from, cut.to))) continue;
+          if (cut.to < n.data.length) n.splitText(cut.to);
+          const mid = cut.from > 0 ? n.splitText(cut.from) : n;
           const mk = h('mark', { class: 'trv-pas', title: remarksLabel(p.ids.length) });
           mid.parentNode.insertBefore(mk, mid);
           mk.appendChild(mid);

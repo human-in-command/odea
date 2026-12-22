@@ -26,50 +26,50 @@ const refuse = { getItem() { throw new Error('refusé'); }, setItem() { throw ne
 test('one draft per block: switching blocks keeps the old one and returns the new one', () => {
   const s = stockage();
   const b = T.drafts(s);
-  b.garder(67, 'à revoir : la marge');
-  b.garder(68, 'trop serré');
-  assert.equal(b.lire(67), 'à revoir : la marge');
-  assert.equal(b.lire(68), 'trop serré');
-  assert.equal(b.lire(69), '');
+  b.keep(67, 'à revoir : la marge');
+  b.keep(68, 'trop serré');
+  assert.equal(b.read(67), 'à revoir : la marge');
+  assert.equal(b.read(68), 'trop serré');
+  assert.equal(b.read(69), '');
   assert.equal(s.m.get(T.blockDraftKey(67)), 'à revoir : la marge');
 });
 
 test('refused storage loses nothing: the draft lives in memory', () => {
   const b = T.drafts(refuse);
-  b.garder(67, 'dicté sans stockage');
-  assert.equal(b.lire(67), 'dicté sans stockage');
-  assert.deepEqual(b.blocs(), [67]);
+  b.keep(67, 'dicté sans stockage');
+  assert.equal(b.read(67), 'dicté sans stockage');
+  assert.deepEqual(b.blocks(), [67]);
 });
 
 test('without storage at all (null): in memory too', () => {
   const b = T.drafts(null);
-  b.garder(3, 'x');
-  assert.equal(b.lire(3), 'x');
+  b.keep(3, 'x');
+  assert.equal(b.read(3), 'x');
 });
 
 test('a prior draft (page reload) is read back from storage', () => {
   const s = stockage({ [T.blockDraftKey(67)]: 'tapé hier' });
   const b = T.drafts(s);
-  assert.equal(b.lire(67), 'tapé hier');
-  assert.equal(b.a(67), true);
+  assert.equal(b.read(67), 'tapé hier');
+  assert.equal(b.has(67), true);
 });
 
 test('sending clears the draft, in memory and in storage', () => {
   const s = stockage();
   const b = T.drafts(s);
-  b.garder(67, 'envoyé');
-  b.garder(67, '');
-  assert.equal(b.lire(67), '');
-  assert.equal(b.a(67), false);
+  b.keep(67, 'envoyé');
+  b.keep(67, '');
+  assert.equal(b.read(67), '');
+  assert.equal(b.has(67), false);
   assert.equal(s.m.has(T.blockDraftKey(67)), false);
-  assert.deepEqual(b.blocs(), []);
+  assert.deepEqual(b.blocks(), []);
 });
 
 test('a whitespace-only draft does not count for the indicator, but is kept', () => {
   const b = T.drafts(stockage());
-  b.garder(5, '  ');
-  assert.equal(b.lire(5), '  ');
-  assert.equal(b.a(5), false);
+  b.keep(5, '  ');
+  assert.equal(b.read(5), '  ');
+  assert.equal(b.has(5), false);
 });
 
 test('current block: a filter leaving no block, then All, returns to the previous block', () => {
@@ -114,13 +114,13 @@ test('filters no longer carry the Kept or Discarded labels of decision buttons',
 
 test('a filter leaving no block explains why and offers to remove it', () => {
   const v = T.filterBanner('kept', 0, 12);
-  assert.equal(v.vide, true);
-  assert.equal(v.texte, 'Aucun bloc retenu : le filtre « Retenus » masque les 12 blocs de l’assemblage.');
+  assert.equal(v.empty, true);
+  assert.equal(v.text, 'Aucun bloc retenu : le filtre « Retenus » masque les 12 blocs de l’assemblage.');
   assert.equal(v.action, 'Tout afficher');
-  assert.equal(T.filterBanner('captures', 0, 1).texte, 'Aucun fichier : le filtre « Fichiers » masque le seul bloc de l’assemblage.');
+  assert.equal(T.filterBanner('captures', 0, 1).text, 'Aucun fichier : le filtre « Fichiers » masque le seul bloc de l’assemblage.');
   const p = T.filterBanner('to_review', 2, 12);
-  assert.equal(p.vide, false);
-  assert.equal(p.texte, 'Filtre « À voir » : 2 blocs sur 12.');
+  assert.equal(p.empty, false);
+  assert.equal(p.text, 'Filtre « À voir » : 2 blocs sur 12.');
   assert.equal(T.filterBanner('tout', 0, 12), null);
   assert.equal(T.filterBanner('inconnu', 0, 12), null);
 });
@@ -128,30 +128,30 @@ test('a filter leaving no block explains why and offers to remove it', () => {
 test('a failed send (409 or other) leaves the draft untouched; a successful one clears it', () => {
   const s = stockage();
   const b = T.drafts(s);
-  b.garder(72, 'à reprendre');
+  b.keep(72, 'à reprendre');
   // the screen only erases after the 2xx response: a refusal leaves everything in place
-  assert.equal(b.lire(72), 'à reprendre');
-  assert.equal(T.sendClears('à reprendre', b.lire(72)), true);
+  assert.equal(b.read(72), 'à reprendre');
+  assert.equal(T.sendClears('à reprendre', b.read(72)), true);
   // typed again during sending: the rest is kept
   assert.equal(T.sendClears('à reprendre', 'à reprendre, et la marge'), false);
 });
 
 test('a remark just sent does not come back as a draft when its input leaves the page', () => {
   const b = T.drafts(stockage());
-  const ta = Object.assign(new EventTarget(), { value: b.lire(72) });
+  const ta = Object.assign(new EventTarget(), { value: b.read(72) });
   const type = (v) => { ta.value = v; ta.dispatchEvent(new Event('input')); };
-  T.followDraft(ta, (text) => b.garder(72, text));
+  T.followDraft(ta, (text) => b.keep(72, text));
   type('à reprendre');
-  assert.equal(b.lire(72), 'à reprendre');
+  assert.equal(b.read(72), 'à reprendre');
   // sent: the draft is erased, then the rendering removes the focused input, and the
   // browser fires `change` with the text already kept
-  b.garder(72, '');
+  b.keep(72, '');
   ta.dispatchEvent(new Event('change'));
-  assert.equal(b.lire(72), '');
+  assert.equal(b.read(72), '');
   // a text only `change` tells about (autofill) is still kept
   ta.value = 'la suite';
   ta.dispatchEvent(new Event('change'));
-  assert.equal(b.lire(72), 'la suite');
+  assert.equal(b.read(72), 'la suite');
 });
 
 /* -- Continued (defects found by the end-to-end test). */
@@ -187,9 +187,9 @@ test('409: the message uses screen wording, accented, without handle or version 
 });
 
 test('persistent storage or not: the leave question is only asked without storage', () => {
-  assert.equal(T.drafts(stockage()).persistant(), true);
-  assert.equal(T.drafts(refuse).persistant(), false);
-  assert.equal(T.drafts(null).persistant(), false);
+  assert.equal(T.drafts(stockage()).persistent(), true);
+  assert.equal(T.drafts(refuse).persistent(), false);
+  assert.equal(T.drafts(null).persistent(), false);
   assert.equal(T.leaveQuestion(true, [72], [72, 73]), null, 'avec stockage, le brouillon revient');
   assert.equal(T.leaveQuestion(false, [], [72, 73]), null);
   assert.equal(T.leaveQuestion(false, [99], [72, 73]), null, 'brouillon d’un autre document');
@@ -198,29 +198,29 @@ test('persistent storage or not: the leave question is only asked without storag
   assert.equal(T.leaveQuestion(false, [], [72], true), 'Une remarque n’est pas envoyée : quitter quand même ?');
   assert.equal(T.leaveQuestion(false, [72], [72], true), '2 remarques ne sont pas envoyées : quitter quand même ?');
   const doc = T.drafts(stockage());
-  doc.garderDocument(6, 'globale');
-  assert.equal(doc.lireDocument(6), 'globale');
-  assert.equal(doc.aDocument(6), true);
-  doc.garderDocument(6, '');
-  assert.equal(doc.aDocument(6), false);
+  doc.keepDocument(6, 'globale');
+  assert.equal(doc.readDocument(6), 'globale');
+  assert.equal(doc.hasDocument(6), true);
+  doc.keepDocument(6, '');
+  assert.equal(doc.hasDocument(6), false);
   // the page memory keeps the draft, storage refused: the list returns it
   const b = T.drafts(refuse);
-  b.garder(72, 'pas envoyée');
-  assert.equal(T.leaveQuestion(b.persistant(), b.blocs(), [72]), 'Une remarque n’est pas envoyée : quitter quand même ?');
+  b.keep(72, 'pas envoyée');
+  assert.equal(T.leaveQuestion(b.persistent(), b.blocks(), [72]), 'Une remarque n’est pas envoyée : quitter quand même ?');
 });
 
 test('a draft hidden by the filter signals itself, with an action to return to it', () => {
   const doc = [60, 67, 70, 72];
   const x = T.hiddenDrafts('kept', [70], doc, [67]);
   assert.equal(x.id, 67);
-  assert.equal(x.texte, 'Remarque pas envoyée sur le bloc #67 (masqué par le filtre)');
+  assert.equal(x.text, 'Remarque pas envoyée sur le bloc #67 (masqué par le filtre)');
   assert.equal(x.action, 'Y revenir');
   // empty filter: nothing is shown, the draft is hidden too
   assert.equal(T.hiddenDrafts('discarded', [], doc, [67]).id, 67);
   // several: in document order, the first one first
   const p = T.hiddenDrafts('to_review', [60], doc, [72, 67]);
   assert.deepEqual(p.ids, [67, 72]);
-  assert.equal(p.texte, 'Remarques pas envoyées sur les blocs #67, #72 (masqués par le filtre)');
+  assert.equal(p.text, 'Remarques pas envoyées sur les blocs #67, #72 (masqués par le filtre)');
   // shown, "Tous", or block of another document: nothing
   assert.equal(T.hiddenDrafts('kept', [67], doc, [67]), null);
   assert.equal(T.hiddenDrafts('tout', [], doc, [67]), null);
@@ -229,13 +229,13 @@ test('a draft hidden by the filter signals itself, with an action to return to i
 
 test('focus after a decision: next card, else the button, else the previous card', () => {
   // "Tous": the card stays, focus moves to the next one
-  assert.deepEqual(T.focusAfterDecision([1, 2, 3], 2, [1, 2, 3], 'kept'), { bloc: 3, quoi: 'carte' });
+  assert.deepEqual(T.focusAfterDecision([1, 2, 3], 2, [1, 2, 3], 'kept'), { block: 3, what: 'carte' });
   // last card: focus stays on the button
-  assert.deepEqual(T.focusAfterDecision([1, 2, 3], 3, [1, 2, 3], 'discarded'), { bloc: 3, quoi: 'st-discarded' });
+  assert.deepEqual(T.focusAfterDecision([1, 2, 3], 3, [1, 2, 3], 'discarded'), { block: 3, what: 'st-discarded' });
   // "À voir" filter: the decided card leaves, the next one takes focus
-  assert.deepEqual(T.focusAfterDecision([1, 2, 3], 2, [1, 3], 'kept'), { bloc: 3, quoi: 'carte' });
+  assert.deepEqual(T.focusAfterDecision([1, 2, 3], 2, [1, 3], 'kept'), { block: 3, what: 'carte' });
   // the last one leaves: the previous card
-  assert.deepEqual(T.focusAfterDecision([1, 2, 3], 3, [1, 2], 'kept'), { bloc: 2, quoi: 'carte' });
+  assert.deepEqual(T.focusAfterDecision([1, 2, 3], 3, [1, 2], 'kept'), { block: 2, what: 'carte' });
   assert.equal(T.focusAfterDecision([3], 3, [], 'kept'), null);
 });
 

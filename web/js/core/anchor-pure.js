@@ -110,7 +110,7 @@ export function isSameThreadPath(currentPath, targetPath) {
 }
 
 /** Smallest loaded message id belonging to `threadId`, or 0 if none. */
-/** @param {AnchorMessage[]|null|undefined} messages @param {number} threadId @returns {number} */
+/** @param {Iterable<AnchorMessage>|null|undefined} messages @param {number} threadId @returns {number} */
 export function oldestThreadMessageId(messages, threadId) {
   let min = 0;
   for (const m of messages || []) {

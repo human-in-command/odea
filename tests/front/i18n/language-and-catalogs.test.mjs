@@ -237,14 +237,14 @@ test('review deck default choice labels localize in FR and EN while preserving c
   ];
   try {
     I.setAppLanguage('fr');
-    assert.deepEqual(D.documentChoices({ choices: enServerChoices }).map((c) => c.libelle), ['Garder', 'Reprendre', 'Écarter']);
-    assert.deepEqual(D.documentChoices({ choices: frServerChoices }).map((c) => c.libelle), ['Garder', 'Reprendre', 'Écarter']);
-    assert.deepEqual(D.documentChoices({ choices: customChoices }).map((c) => c.libelle), ['Piste A', 'Oui', 'Écarter']);
+    assert.deepEqual(D.documentChoices({ choices: enServerChoices }).map((c) => c.label), ['Garder', 'Reprendre', 'Écarter']);
+    assert.deepEqual(D.documentChoices({ choices: frServerChoices }).map((c) => c.label), ['Garder', 'Reprendre', 'Écarter']);
+    assert.deepEqual(D.documentChoices({ choices: customChoices }).map((c) => c.label), ['Piste A', 'Oui', 'Écarter']);
 
     I.setAppLanguage('en');
-    assert.deepEqual(D.documentChoices({ choices: enServerChoices }).map((c) => c.libelle), ['Keep', 'Redo', 'Discard']);
-    assert.deepEqual(D.documentChoices({ choices: frServerChoices }).map((c) => c.libelle), ['Keep', 'Redo', 'Discard']);
-    assert.deepEqual(D.documentChoices({ choices: customChoices }).map((c) => c.libelle), ['Piste A', 'Oui', 'Discard']);
+    assert.deepEqual(D.documentChoices({ choices: enServerChoices }).map((c) => c.label), ['Keep', 'Redo', 'Discard']);
+    assert.deepEqual(D.documentChoices({ choices: frServerChoices }).map((c) => c.label), ['Keep', 'Redo', 'Discard']);
+    assert.deepEqual(D.documentChoices({ choices: customChoices }).map((c) => c.label), ['Piste A', 'Oui', 'Discard']);
   } finally {
     I.setAppLanguage('fr');
   }

@@ -13,10 +13,33 @@ import { files } from './decks-attachments-pure.js';
 /** Operator endpoint to reopen a closed thread without leaving the current document. */
 // -- read-only reasons, thread reopen banner, and document vs deck bar labels
 
+/**
+ * The fields of a document this module reads.
+ * @typedef {{ kind?: string, archived_at?: string | null } & Record<string, unknown>} ReadOnlyDoc
+ */
+
+/**
+ * The fields of a block this module reads.
+ * @typedef {{ archived?: boolean } & Record<string, unknown>} ReadOnlyBlock
+ */
+
+/**
+ * The fields of a thread this module reads.
+ * @typedef {{ state?: string } & Record<string, unknown>} ReadOnlyThread
+ */
+
+/**
+ * @param {string | number} tid
+ * @returns {string}
+ */
 export const threadReopenPath = (tid) => `/api/v3/admin/threads/${tid}/reopen`;
 
 
-/** True for read-only-kind documents (no block verdicts). */
+/**
+ * True for read-only-kind documents (no block verdicts).
+ * @param {ReadOnlyDoc | null | undefined} doc
+ * @returns {boolean}
+ */
 export function isReadOnlyKind(doc) {
   return isReading(doc) || !!(doc && doc.kind === 'read');
 }
@@ -25,6 +48,8 @@ export function isReadOnlyKind(doc) {
 /**
  * Returns the machine cause blocking writes on a document or block, or null when writable.
  * Causes: 'thread_archived', 'thread_closed', 'doc_archived', 'past_version', 'block_archived'.
+ * @param {{ threadState?: string, doc?: ReadOnlyDoc | null, isPastRound?: boolean, block?: ReadOnlyBlock | null }} [options]
+ * @returns {string | null}
  */
 export function readOnlyCause({ threadState = 'open', doc = null, isPastRound = false, block = null } = {}) {
   if (threadState === 'archived') return 'thread_archived';
@@ -60,6 +85,7 @@ export function readOnlyReason({ threadState = 'open', doc = null, isPastRound =
 /**
  * Computes the top read-only thread banner model for a closed or archived parent thread,
  * or null when the thread is open or unknown.
+ * @param {ReadOnlyThread | null | undefined} thread
  */
 export function threadBannerState(thread) {
   if (!thread || !thread.state || thread.state === 'open') return null;
@@ -114,6 +140,7 @@ export function verdictButtonTitle({ choiceLabel = '', shortcut = '', isActive =
 /**
  * Returns localized bottom review bar strings adapted to document kind: read-kind documents
  * avoid mentioning review decks or verdicts.
+ * @param {ReadOnlyDoc | null | undefined} doc
  */
 export function reviewBarLabels(doc) {
   const isDoc = isReadOnlyKind(doc);
@@ -134,6 +161,9 @@ export function reviewBarLabels(doc) {
 
 /**
  * Formats the primary end-of-review button label with the count of pending remarks/verdicts.
+ * @param {string} baseLabel
+ * @param {number} [pendingCount]
+ * @returns {string}
  */
 export function reviewBarPrimaryLabel(baseLabel, pendingCount = 0) {
   const n = Number(pendingCount) > 0 ? Math.floor(Number(pendingCount)) : 0;
@@ -147,6 +177,8 @@ export function reviewBarPrimaryLabel(baseLabel, pendingCount = 0) {
  * - Main button: "Send and file away" (`validate`), carrying the pending count.
  * - Secondary menu: "Send (wait for a round)" (`send`), then "Send and discuss" (`discuss`).
  * Only `validate` files the deck/document; both secondary ways keep it open.
+ * @param {ReadOnlyDoc | null | undefined} doc
+ * @param {{ pendingCount?: number, layout?: string | number }} [options]
  */
 export function reviewBarEndActions(doc, { pendingCount = 0, layout = 'wide' } = {}) {
   const labels = reviewBarLabels(doc);

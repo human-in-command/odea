@@ -227,6 +227,12 @@ func renderWelcomeNaming(d WelcomeData, role string, cmd bool, sid int64, tok, c
 	return lines
 }
 
+// welcomeAskFigures tells the command-form agent what the two card flags mean.
+const welcomeAskFigures = "Figures, when you know them: --confidence \"96|3\" gives the chance that the human " +
+	"picks each option (one number per --option, in order; option 1 strictly the highest, total at most 100) " +
+	"and --stakes <value> what answering commits: none, access, publication, spending, deletion, max_level, " +
+	"other (a card granting a lasting permission is other). Give both or neither; without them the card is as before."
+
 // renderWelcomeAskHuman renders the "Ask <human>" block, command or API form
 // (§11).
 func renderWelcomeAskHuman(d WelcomeData, cmd, ps bool, humanName, humanHandle, tok, code, psPath string) []string {
@@ -246,6 +252,7 @@ func renderWelcomeAskHuman(d WelcomeData, cmd, ps bool, humanName, humanHandle, 
 		} else {
 			lines = append(lines, fmt.Sprintf("%s <<'EOF'\nThe problem: ...; what it changes: ...\nEOF", questionCmd))
 		}
+		lines = append(lines, welcomeAskFigures)
 		return lines
 	}
 	lines := []string{fmt.Sprintf(
@@ -355,9 +362,8 @@ func renderWelcomeSessionLines(d WelcomeData, cmd bool, role string, sid int64, 
 		}
 		lines = append(lines, fmt.Sprintf(
 			"Your session: %q (#%d%s) — its name is its role: PATCH /api/v3/sessions/%d {\"role\": \"...\"} "+
-				"sets or changes it (null clears it). Sessions of your agent on this machine: "+
-				"GET /api/v3/sessions/candidates?agent_type=%s&repo=%s.",
-			sessName, sid, suffix, sid, d.Identity.AgentType, d.Identity.Repo))
+				"sets or changes it (null clears it). Active sessions: GET /api/v3/sessions.",
+			sessName, sid, suffix, sid))
 	}
 	if d.Session.Presence != nil && *d.Session.Presence != "" {
 		presLabel := welcomePresenceLabel(string(*d.Session.Presence))

@@ -100,7 +100,7 @@ func Truthy(v any) bool {
 		return len(x) > 0
 	case *Object:
 		return x.Len() > 0
-	case map[string]any:
+	case map[string]any: // free JSON by nature: a Python dict holds any value
 		return len(x) > 0
 	}
 	return true
@@ -197,13 +197,13 @@ func Repr(v any) string {
 			parts = append(parts, ReprString(k)+": "+Repr(x.values[k]))
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
-	case map[string]any:
+	case map[string]any: // free JSON by nature: a Python dict holds any value
 		return Repr(sorted(x))
 	}
 	return fmt.Sprint(v)
 }
 
-func sorted(m map[string]any) *Object {
+func sorted(m map[string]any) *Object { // free JSON by nature: a Python dict holds any value
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)

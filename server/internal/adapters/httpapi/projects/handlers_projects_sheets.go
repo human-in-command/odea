@@ -364,6 +364,7 @@ func (h *handler) handleListThreadSheets(w http.ResponseWriter, r *http.Request)
 		Items:    items,
 		Sheets:   items,
 		Count:    len(items),
+		Unread:   res.Unread,
 	})
 }
 
@@ -398,6 +399,7 @@ func (h *handler) handleUIListThreadSheets(w http.ResponseWriter, r *http.Reques
 			DecidedAt:          httpx.NullableTimeStr(it.DecidedAt),
 			DecidedBy:          httpx.NullableStrPtr(it.DecidedBy),
 			Sheet:              it.Sheet,
+			Unread:             it.Unread,
 		})
 	}
 	payload := httpx.UiThreadSheetsPayload{
@@ -405,6 +407,7 @@ func (h *handler) handleUIListThreadSheets(w http.ResponseWriter, r *http.Reques
 		Items:    items,
 		Sheets:   items,
 		Count:    len(items),
+		Unread:   res.Unread,
 	}
 	if res.SharedWithThirdParty != nil {
 		payload.SharedWithThirdParty = res.SharedWithThirdParty
