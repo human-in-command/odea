@@ -312,11 +312,7 @@ func NormalizeRepositorySlug(raw string) string {
 // DerivedAgentName derives the canonical `<repo>-<tool>` name for a tool agent,
 // bounded to 63 characters while keeping the tool suffix intact.
 func DerivedAgentName(agentType, repo string) string {
-	tool := strings.ToLower(strings.TrimSpace(agentType))
-	if tool == "claude-code" {
-		tool = "claude"
-	}
-	toolSlug := namingSlug(tool)
+	toolSlug := namingSlug(ToolAgentSlug(agentType))
 	if toolSlug == "" {
 		toolSlug = "agent"
 	}

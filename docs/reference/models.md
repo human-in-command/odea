@@ -69,6 +69,28 @@ To let Odea monitor readiness and slot occupancy on a local OpenAI-compatible in
 
 The host connector polls `GET /v1/status` and reports the resulting binding (`available`, `status`, `warm`, `max_slots`, `available_slots`, `models`) in `PUT /api/v3/connector/installations` under `accounts[]`. The Subscriptions screen displays the live state (**Ready** / **Cold** / **Busy** / **Offline**) and slot occupancy (`X/Y slots`).
 
+## Model catalog
+
+Beside the level grids, Odea ships a declarative catalog of providers, tools, model families, and concrete models under `server/models/catalog/` (`schema_version: 1`):
+
+| File | What it declares |
+|---|---|
+| `providers.json` | Provider `display_name`, quota polling cadence (`quota_read_interval_s`, `quota_read_fast_interval_s`), `primary_quota_window`, `scope_order` / `default_scope`, `caution_factor`, `offer_policy`, and fail-closed max-guard settings (`max_guard_*`, `below_max_families`) |
+| `tools.json` | Tool `display_name`, `family`, `icon`, `engine`, `native_provider`, `aliases`, `multi_provider`, `auto_order`, `connectable`, `auto_read`, `default_metric_nature`, `default_cache_write_ttl`, `supports_worktree_isolation`, `accepted_efforts` / `accepts_any_effort`, `reconnect_hosts`, `fallback_models`, `default_model`, and the internal `agent_slug` |
+| `families.json` | `window_suffixes` (for example `[1m]`), `canonical_prefixes`, and ordered prefix-matched fallback `families` (`prefix`, `exclude_substrings`, `provider`, `quota_scopes`, `context_window`, `default_pricing`) |
+| `models.json` | Canonical concrete models (`provider`, `family`, `display_name`, `aliases`, `quota_scopes`, `retired_in_tools`, `context_window`, `pricing`) and `pricing_updated` |
+
+- `agent_slug` is an optional server-internal tool property (lowercase `[a-z0-9-]`, non-empty when present; when absent, the tool key is used) read by `DerivedAgentName` when creating a new agent. Overriding `agent_slug` only changes future derived agent names and never renames existing agents.
+- Every shipped catalog file is embedded in the server binary and validated at startup (`ShippedModelCatalog()`).
+
+### HTTP catalog endpoints (`GET /api/v3/ui/catalog` and `GET /api/v3/connector/catalog`)
+
+Both the web UI (`GET /api/v3/ui/catalog`, operator cookie/session auth) and host connectors (`GET /api/v3/connector/catalog`, machine token auth) read the active immutable catalog snapshot (`ActiveModelCatalog()`) through the same read-only projection (`apiv3.ModelCatalogResponse`):
+
+- **Exposed fields**: `version`, `window_suffixes`, `providers`, `tools`, `families`, and `models`.
+- **Omitted server-internal fields**: billing and pricing fields (`pricing_updated`, `pricing`, `default_pricing`, `default_cache_write_ttl`), quota polling/caution/max-guard policies (`caution_factor`, `quota_read_*`, `primary_quota_window`, `max_guard_*`, `below_max_families`), `canonical_prefixes`, `reconnect_hosts`, and `agent_slug`.
+- **HTTP caching**: responses include `Cache-Control: private, no-cache` and a strong quoted `ETag` built from the catalog `version` hash; matching `If-None-Match` headers return `304 Not Modified`.
+
 ## On your instance
 
 Put your files in a directory, set `ODEA_MODELS_DIR` to it, and restart the server. Give only the entries or lines you want to change:
@@ -77,7 +99,10 @@ Put your files in a directory, set `ODEA_MODELS_DIR` to it, and restart the serv
   - a line for the same model and effort replaces the shipped one;
   - any other line is added, before the shipped ones;
   - no line removes a shipped one: turn that model off in the level settings.
-- optional `catalog/providers.json`, `catalog/tools.json`, `catalog/families.json`, and `catalog/models.json` files merge over the shipped catalog (`server/models/catalog/`), adding or replacing entries by key (or disabling an entry with `"disabled": true`).
+- optional `catalog/providers.json`, `catalog/tools.json`, `catalog/families.json`, and `catalog/models.json` files merge over the shipped catalog (`server/models/catalog/`):
+  - `providers.json`, `tools.json`, and `models.json` add or replace entries by key; `"disabled": true` removes a shipped entry. Remember that overriding `agent_slug` in `catalog/tools.json` only affects future derived agent names, never existing ones.
+  - `families.json` merges `window_suffixes` by key, prepends new `canonical_prefixes` and new `families` ahead of shipped entries, replaces matching `id` entries in place, and removes entries with `"disabled": true`.
+  - Unknown fields, invalid values (such as a malformed `agent_slug`), or dangling references drop only the failing override file(s) (from most-dependent to least-dependent: `models.json` -> `families.json` -> `tools.json` -> `providers.json`) while keeping valid sibling overrides and shipped defaults intact; the server logs the problem and starts anyway.
 
 With Docker Compose, the `/data` volume is a convenient place:
 
@@ -92,10 +117,13 @@ The server logs `instance model files loaded` with the tools it read. A file it 
 
 ## In Odea itself
 
-**A new model**: add its metadata to `server/models/catalog/models.json` (and its level line to `server/models/<tool>.json` when no `{version}` line already covers its family). A shipped file that cannot be read stops the server, and `TestShippedModelFiles` and `TestShippedCatalogValid` catch it first.
+**How to add a model**:
+
+- **On a running instance (no release needed)**: add the model entry to `$ODEA_MODELS_DIR/catalog/models.json` (with at least `schema_version: 1` and the model's `provider`, plus `context_window` / `pricing` / `quota_scopes` as needed), add a level line in `$ODEA_MODELS_DIR/<tool>.json` or `<tool>__<provider>.json` if automatic selection should pick it (when no `{version}` line already covers its family), and restart the server. Existing tools and connectors pick up the updated catalog on their next `GET /api/v3/ui/catalog` or `GET /api/v3/connector/catalog` fetch (new `ETag`).
+- **In the shipped catalog**: add its metadata to `server/models/catalog/models.json` (and its level line to `server/models/<tool>.json` when no `{version}` line already covers its family). A shipped file that cannot be read stops the server, and `TestShippedModelFiles` and `TestShippedCatalogValid` catch it first.
 
 **A new tool**:
 
 1. write its adapter ([CONTRIBUTING.md](../../.github/CONTRIBUTING.md#adding-a-coding-agent-adapter)); it must declare the models it offers;
-2. add it to `providerOfTool`;
+2. declare it in `server/models/catalog/tools.json` (including `display_name` and `native_provider`);
 3. add `server/models/<tool>.json`. Without it the tool works, but is only used when named.

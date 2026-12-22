@@ -540,4 +540,54 @@ func TestCatalogQuotaReadIntervalAndToolMetadata(t *testing.T) {
 	if got := customCat.ToolMetricNature("ccli"); got != MetricNatureCumulative {
 		t.Errorf("custom ToolMetricNature(ccli) = %q, want cumulative", got)
 	}
+	if got := customCat.ToolAgentSlug("customcli"); got != "customcli" {
+		t.Errorf("ToolAgentSlug(customcli) with absent agent_slug = %q, want customcli", got)
+	}
+}
+
+func TestCatalogToolAgentSlugValidationAndLookup(t *testing.T) {
+	t.Parallel()
+
+	shipped := ShippedModelCatalog()
+	if got := shipped.ToolAgentSlug("claude-code"); got != "claude" {
+		t.Errorf("ToolAgentSlug(claude-code) = %q, want claude", got)
+	}
+	if got := shipped.ToolAgentSlug("cursor-agent"); got != "cursor-agent" {
+		t.Errorf("ToolAgentSlug(cursor-agent) = %q, want cursor-agent", got)
+	}
+
+	invalidSlugs := []struct {
+		name string
+		slug string
+	}{
+		{name: "empty", slug: ""},
+		{name: "whitespace", slug: "   "},
+		{name: "uppercase", slug: "Claude"},
+		{name: "underscore", slug: "claude_code"},
+		{name: "space", slug: "claude code"},
+		{name: "slash", slug: "claude/code"},
+	}
+	for _, tc := range invalidSlugs {
+		t.Run("reject_"+tc.name, func(t *testing.T) {
+			t.Parallel()
+			fsys := fstest.MapFS{
+				"catalog/tools.json": &fstest.MapFile{Data: []byte(`{
+					"schema_version": 1,
+					"tools": {
+						"badtool": {
+							"display_name": "Bad Tool",
+							"agent_slug": "` + tc.slug + `"
+						}
+					}
+				}`)},
+			}
+			cat, problems := LoadModelCatalogFromFS(fsys)
+			if len(problems) != 1 {
+				t.Fatalf("expected 1 validation problem for agent_slug=%q, got %v", tc.slug, problems)
+			}
+			if _, ok := cat.Tools["badtool"]; ok {
+				t.Fatalf("invalid catalog/tools.json must be rejected without loading badtool")
+			}
+		})
+	}
 }

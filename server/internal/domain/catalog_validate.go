@@ -72,6 +72,9 @@ func validateToolEntry(key string, t ToolSpec) error {
 	if strings.TrimSpace(t.DisplayName) == "" {
 		return fmt.Errorf("tool %q: missing display_name", key)
 	}
+	if t.AgentSlug != nil && !isValidAgentSlug(*t.AgentSlug) {
+		return fmt.Errorf("tool %q: invalid agent_slug %q (must match ^[a-z0-9-]+$)", key, *t.AgentSlug)
+	}
 	if t.DefaultMetricNature != "" && !t.DefaultMetricNature.Valid() {
 		return fmt.Errorf("tool %q: invalid default_metric_nature %q", key, t.DefaultMetricNature)
 	}
@@ -87,6 +90,20 @@ func validateToolEntry(key string, t ToolSpec) error {
 		}
 	}
 	return nil
+}
+
+func isValidAgentSlug(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		isValid := (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-'
+		if !isValid {
+			return false
+		}
+	}
+	return true
 }
 
 func validateFamiliesFile(f catalogFamiliesFile) error {

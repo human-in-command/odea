@@ -77,7 +77,7 @@ func mapForYouDisconnections(rows []uiports.UIForYouDisconnectionRow) []forYouDi
 			Reconnectable: row.Reconnectable,
 			Since:         httpx.OptionalTimeString(row.Since),
 			Tool:          row.Tool,
-			ToolName:      httpx.ProviderDisplayLabel(row.Tool),
+			ToolName:      domain.ToolDisplayName(row.Tool),
 			Type:          "tool_disconnected",
 		})
 	}

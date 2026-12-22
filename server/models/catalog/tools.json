@@ -4,6 +4,7 @@
     "claude-code": {
       "display_name": "Claude Code",
       "family": "claude",
+      "agent_slug": "claude",
       "icon": "claude",
       "engine": "claude",
       "native_provider": "anthropic",
