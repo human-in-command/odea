@@ -162,6 +162,8 @@ export function newQuestionsToNotify(questions, seen, quiet) {
 /**
  * How many questions wait for the person: not yet answered from here (`done`, a Set) and not
  * about to be answered automatically.
+ * @param {{ request_id: number, auto_departs_at?: string }[] | null | undefined} questions
+ * @param {Set<number>} [done]
  */
 export function waitingQuestionCount(questions, done) {
   return (questions || []).filter((q) => !(done && done.has(q.request_id)) && !q.auto_departs_at).length;

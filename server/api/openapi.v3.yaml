@@ -8662,6 +8662,10 @@ paths:
       responses:
         '200':
           description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerSettingsResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8694,6 +8698,10 @@ paths:
       responses:
         '200':
           description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerSettingsResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8717,6 +8725,10 @@ paths:
       responses:
         '200':
           description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerHoldResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8740,6 +8752,10 @@ paths:
       responses:
         '200':
           description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerCorrectionFacts'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8775,6 +8791,10 @@ paths:
       responses:
         '200':
           description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AutoAnswerCorrectionResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -21945,6 +21965,138 @@ components:
           $ref: '#/components/schemas/Apiv3AttachmentResponse'
         message:
           $ref: '#/components/schemas/Apiv3AttachmentUploadMessage'
+    Apiv3AutoAnswerCitingDecision:
+      type: object
+      required:
+        - id
+        - text
+        - thread_id
+      properties:
+        id:
+          type: integer
+        text:
+          type: string
+        thread_id:
+          type: integer
+    Apiv3AutoAnswerCorrectionFacts:
+      type: object
+      required:
+        - agent_messages
+        - decisions
+        - launched_sessions
+        - nobody_will_read
+        - received
+        - request_id
+        - status
+      properties:
+        agent_messages:
+          type: integer
+        decisions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3AutoAnswerCitingDecision'
+        launched_sessions:
+          type: integer
+        nobody_will_read:
+          type: boolean
+        received:
+          type: boolean
+        request_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - corrected
+            - held
+            - sent
+    Apiv3AutoAnswerCorrectionResponse:
+      type: object
+      required:
+        - message_id
+        - request_id
+        - status
+        - thread_id
+      properties:
+        message_id:
+          type: integer
+        request_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - corrected
+            - held
+            - sent
+        thread_id:
+          type: integer
+    Apiv3AutoAnswerFigures:
+      type: object
+      required:
+        - option_1
+        - other_option
+        - text_only
+        - threshold
+      properties:
+        option_1:
+          type: integer
+        other_option:
+          type: integer
+        text_only:
+          type: integer
+        threshold:
+          type: string
+          enum:
+            - from_80
+            - from_90
+            - from_95
+            - never
+    Apiv3AutoAnswerHoldResponse:
+      type: object
+      required:
+        - request_id
+        - status
+      properties:
+        request_id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - corrected
+            - held
+            - sent
+    Apiv3AutoAnswerSetting:
+      type: object
+      required:
+        - set_at
+        - threshold
+      properties:
+        set_at:
+          type:
+            - string
+            - 'null'
+        threshold:
+          type: string
+          enum:
+            - from_80
+            - from_90
+            - from_95
+            - never
+    Apiv3AutoAnswerSettingsResponse:
+      type: object
+      required:
+        - figures
+        - setting
+      properties:
+        figures:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3AutoAnswerFigures'
+        setting:
+          $ref: '#/components/schemas/Apiv3AutoAnswerSetting'
     Apiv3BlockAttachment:
       type: object
       required:
@@ -35525,6 +35677,20 @@ components:
           type: number
         window:
           type: string
+    DomainAnswerAutomaticEvent:
+      type: object
+      required:
+        - request_id
+      properties:
+        request_id:
+          type: integer
+    DomainAnswerCorrectedEvent:
+      type: object
+      required:
+        - request_id
+      properties:
+        request_id:
+          type: integer
     DomainBlockRemarkEvent:
       type: object
       required:
@@ -37328,6 +37494,8 @@ components:
           type: string
     EventData:
       oneOf:
+        - $ref: '#/components/schemas/DomainAnswerAutomaticEvent'
+        - $ref: '#/components/schemas/DomainAnswerCorrectedEvent'
         - $ref: '#/components/schemas/DomainBlockRemarkEvent'
         - $ref: '#/components/schemas/DomainBlockStatusEvent'
         - $ref: '#/components/schemas/DomainClosedColdEvent'
@@ -37867,6 +38035,8 @@ components:
         event:
           type: string
           enum:
+            - answer_automatic
+            - answer_corrected
             - block_remark
             - block_status
             - closed
@@ -43673,6 +43843,9 @@ components:
           type:
             - string
             - 'null'
+        auto_departs_at:
+          description: AutoDepartsAt is when the automatic answer leaves; absent when the card stays with the person.
+          type: string
         confidences:
           type: array
           items:

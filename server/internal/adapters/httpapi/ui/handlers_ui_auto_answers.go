@@ -113,7 +113,7 @@ func (h *Handler) handleUICorrectAutoAnswer(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	h.PublishUIEvent(r.Context(), "message.created", res.ThreadID, messageCreatedEventJSON{
+	h.PublishUIEvent(r.Context(), res.ThreadID, domain.LiveMessagePosted{
 		ThreadID:  res.ThreadID,
 		MessageID: res.MessageID,
 	})

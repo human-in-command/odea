@@ -2,13 +2,11 @@ package worker
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 )
 
 // autoAnswerBatchLimit bounds the cards one tick reads.
@@ -70,34 +68,15 @@ func (s *Service) RunAutoAnswerTick(ctx context.Context) (int, error) {
 	return len(sent), errors.Join(failures...)
 }
 
-// autoAnswerEvent is the payload of the message.created event.
-type autoAnswerEvent struct {
-	ThreadID  int64 `json:"thread_id"`
-	MessageID int64 `json:"message_id"`
-}
-
-// publishAutoAnswer tells the thread's audience about the new message.
-func (s *Service) publishAutoAnswer(ctx context.Context, a domain.AutoAnswerSent) {
-	if s.bus == nil {
-		return
-	}
-	raw, err := json.Marshal(autoAnswerEvent{ThreadID: a.ThreadID, MessageID: a.ReplyMessageID})
-	if err != nil {
-		return
-	}
-	at := s.clock.Now().UTC()
-	for _, ch := range s.threadEventChannels(ctx, a.ThreadID) {
-		// Best effort, like every worker event: screens also poll.
-		_ = s.bus.Publish(ctx, ch, ports.Event{Channel: ch, Type: "message.created", Payload: raw, OccurredAt: at})
-	}
-}
-
 // announceAutoAnswers publishes each answer and wakes the asking session. An
 // automatic answer is not the person speaking: it wakes only the session it
 // answers, never every session of the thread.
 func (s *Service) announceAutoAnswers(ctx context.Context, sent []domain.AutoAnswerSent) {
 	for _, a := range sent {
-		s.publishAutoAnswer(ctx, a)
+		s.publishThreadEvents(ctx, []pendingThreadEvent{{
+			ThreadID: a.ThreadID,
+			Event:    domain.LiveMessagePosted{ThreadID: a.ThreadID, MessageID: a.ReplyMessageID},
+		}}, s.clock.Now().UTC())
 		if s.warmHibernate == nil {
 			continue
 		}
