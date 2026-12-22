@@ -125,6 +125,12 @@ func AutomaticAnswerText(answer string) string {
 	return "Automatic answer (sent by Odea, not typed by the human): " + answer
 }
 
+// AutomaticAnswerBody is the body that a reader who is not the person sees for
+// an automatic answer: the chosen options and text, under AutomaticAnswerText.
+func AutomaticAnswerBody(options []string, chosen []int, text string) string {
+	return AutomaticAnswerText(joinedAnswer(options, chosen, text))
+}
+
 // AutoAnswerCorrectionText is the message an agent receives when the person
 // corrects an automatic answer.
 func AutoAnswerCorrectionText(requestID int64, sent, right string) string {

@@ -111,3 +111,15 @@ func TestAutomaticAnswerAsAMemoryDecision(t *testing.T) {
 		t.Fatalf("a taken card answered by the person: %+v, %v", got, ok)
 	}
 }
+
+func TestAutomaticAnswerBodyJoinsChosenOptionsAndText(t *testing.T) {
+	t.Parallel()
+	options := []string{"a", "b", "c"}
+	got := AutomaticAnswerBody(options, []int{0, 2, 7, -1}, "  note ")
+	if want := AutomaticAnswerText("a — c — note"); got != want {
+		t.Fatalf("body = %q, want %q", got, want)
+	}
+	if got := AutomaticAnswerBody(options, []int{1}, ""); got != AutomaticAnswerText("b") {
+		t.Fatalf("option only: %q", got)
+	}
+}

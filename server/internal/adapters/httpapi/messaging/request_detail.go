@@ -268,8 +268,16 @@ func buildRequestAnswer(actor domain.Actor, q requestRow) *requestAnswerResponse
 		Automatic:  domain.AutomaticField(actor, q.automatic),
 		Options:    opts,
 	}
+	text := ""
 	if q.answerText != nil {
-		ans.Body = *q.answerText
+		text = *q.answerText
+	}
+	// The person sees the automatic mark in the field; anyone else reads the
+	// answer as automatic in its text, since the field is not theirs.
+	if q.automatic && actor.Kind != domain.ActorOperator {
+		ans.Body = domain.AutomaticAnswerBody(parseRequestOptions(q.optionsRaw), opts, text)
+	} else {
+		ans.Body = text
 	}
 	return ans
 }
