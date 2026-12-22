@@ -122,6 +122,16 @@ import { createDeckReview } from './decks-screen-review.js';
 import { createDeckRead } from './decks-screen-read.js';
 import { createDeckNav } from './decks-screen-nav.js';
 
+/** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
+
+/**
+ * @typedef {{
+ *   tid: number, docId: number, fil?: { state?: string, participants?: unknown[] } | null,
+ *   retour: () => void, sansRetour?: boolean, barre?: HTMLElement | null,
+ *   surDocument?: ((doc: object) => void) | null, surFil?: ((thread: any) => void) | null,
+ * }} MountOptions
+ */
+
 /**
  * Mounts the screen of document `docId` of thread `tid` into `hote`. `fil`: the thread read
  * by the view (state, participants); `retour()` goes back to the document list.
@@ -131,12 +141,12 @@ import { createDeckNav } from './decks-screen-nav.js';
  * `a_voir`. `retour()` leads back to the thread (the unkept drafts question stays asked by
  * `quitter`). Returns { touche(ev) → true if the key is taken, demonter() }.
  */
-export function mountWork(hostName, { tid, docId, fil: thread, retour: leaveScreen, sansRetour: withoutBack = false, barre: bar = null, surDocument: onDocument = null, surFil: onThread = null }) {
-  // courant: the shown block; garde: the last chosen by the person (found again when the
+export function mountWork(/** @type {HTMLElement} */ hostName, /** @type {MountOptions} */ { tid, docId, fil: thread, retour: leaveScreen, sansRetour: withoutBack = false, barre: bar = null, surDocument: onDocument = null, surFil: onThread = null }) {
+  // current: the shown block; lastChosen: the last chosen by the person (found again when the
   // filter changes, and stays on the right if hidden).
   const state = createWorkState();
   // the mutable locals shared by the functions below
-  const local = { threadState: thread && thread.state ? thread.state : null, reviewGenInput: null, reviewMore: false, actionsSig: '', tracking: 0, upToTargeted: 0 };
+  const local = /** @type {DeckLocal} */ ({ threadState: thread && thread.state ? thread.state : null, reviewGenInput: null, reviewMore: false, actionsSig: '', tracking: 0, upToTargeted: 0 });
   const { openThread, isPastRound, canWrite, readOnlyCauseFor, readOnlyReasonFor, canFile, canCorrect, decidable } = createWorkGuards(state, local);
   const brs = pageDrafts();
 

@@ -30,6 +30,8 @@ type InventoryChoiceBatchReader interface {
 type ConnectorTelemetryRepository interface {
 	GetSessionTokenBaseline(ctx context.Context, sessionID int64) (*domain.SessionTokenBaseline, error)
 	UpsertSessionMetrics(ctx context.Context, rec domain.SessionMetricRecord) error
+	// ListSessionMeasures reads the stored measures of the given sessions.
+	ListSessionMeasures(ctx context.Context, sessionIDs []int64) ([]domain.SessionMeasure, error)
 	UpsertActivityMinute(ctx context.Context, rec domain.ActivityMinuteRecord) error
 	GetUserAutoSuccessorConfig(ctx context.Context, userID int64) (domain.UserAutoSuccessorConfig, error)
 	UpsertServedWelcome(ctx context.Context, sw domain.ServedWelcome) (domain.ServedWelcome, error)

@@ -65,19 +65,8 @@ func envValue(env []string, name string) string {
 // spawned with the environment `env` will read (see the header).
 func ConfigFile(env []string) string {
 	cd := envValue(env, "CLAUDE_CONFIG_DIR")
-	home := ""
-	if runtime.GOOS == "windows" {
-		home = envValue(env, "USERPROFILE")
-	} else {
-		home = envValue(env, "HOME")
-	}
-	if home == "" {
-		home = machine.PersonalFolder()
-	}
-	confFolder := filepath.Join(home, ".claude")
-	if cd != "" {
-		confFolder = machine.Expand(cd)
-	}
+	home := homeOf(env)
+	confFolder := configFolderOf(env)
 	if old := filepath.Join(confFolder, ".config.json"); exists(old) {
 		return old
 	}
@@ -90,6 +79,27 @@ func ConfigFile(env []string) string {
 		suffix = "-custom-oauth"
 	}
 	return filepath.Join(base, ".claude"+suffix+".json")
+}
+
+// homeOf: the personal folder a process started with env sees.
+func homeOf(env []string) string {
+	name := "HOME"
+	if runtime.GOOS == "windows" {
+		name = "USERPROFILE"
+	}
+	if home := envValue(env, name); home != "" {
+		return home
+	}
+	return machine.PersonalFolder()
+}
+
+// configFolderOf: the configuration directory of a Claude Code process started
+// with env, where it reads its user settings.
+func configFolderOf(env []string) string {
+	if cd := envValue(env, "CLAUDE_CONFIG_DIR"); cd != "" {
+		return machine.Expand(cd)
+	}
+	return filepath.Join(homeOf(env), ".claude")
 }
 
 // ProjectKey: the `projects` key under which Claude Code looks up the trust of a

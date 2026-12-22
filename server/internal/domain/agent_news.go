@@ -45,6 +45,7 @@ var agentNews = []AgentNews{
 	{24, "The goal_stale reminder now goes to the thread's pilot: the mandate holder, else the creator, else the writer. From the 3rd one it is firm: update the goal (odea goal <thread> \"...\") or confirm it (odea goal <thread> --confirm)."},
 	{25, "odea ask --confidence \"96|3\": each option's chance of being picked (one number per --option, option 1 strictly highest, sum at most 100). --stakes <value>: what answering commits (none, access, publication, spending, deletion, max_level, other; a lasting permission is other). Newer connector."},
 	{26, "odea doc new, add and edit take --recommend n, the number of the recommended choice as odea ask takes it; odea doc new and odea doc edit <thread> <deck> take --question \"…\" (newer connector). A deck delivered without them still goes; its answer shows the warning and the command to fix it."},
+	{27, "odea spawn without --machine now launches nothing and lists what each machine offers to this launch, with the command to rerun with --machine (exit code 2; newer connector)."},
 }
 
 // AgentNewsCatalog returns a copy of every announcement, oldest first.

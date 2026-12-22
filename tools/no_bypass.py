@@ -48,7 +48,7 @@ CEILING_JSONS = (
 )
 EXCEPTION_LIST_FILES = ("tools/leak-gate-allow.txt",)
 PROTECTED = ("tools/no_bypass*.py", "tools/pr_title.py", "tools/leak_gate.py", "tools/screens_typecheck.py",
-             "tools/tool_name_guard.py",
+             "tools/tool_name_guard.py", "tools/contract_break.py",
              "server/internal/architecture*_test.go",
              ".github/workflows/no-bypass.yml", ".github/workflows/ci.yml",
              ".golangci.yml")

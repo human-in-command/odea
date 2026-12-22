@@ -18,6 +18,40 @@ import {
   proposalRefusal, textToCorrect, proposalTitle, agentView,
 } from './decks-pure.js';
 import { shortName, windowName, nameIt } from './decks-screen-shared.js';
+import { screenBlock } from './decks-screen-work.js';
+
+/** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
+/** @typedef {import('./decks-screen-work.js').ScreenBlock} ScreenBlock */
+/** @typedef {import('./decks-screen-work.js').DeckWords} DeckWords */
+/** @typedef {import('./decks-screen-work.js').Failure} Failure */
+/** @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BlockResponse} BlockWrite */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentBlockCorrectedResponse} BlockCorrected */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentProposalCreateResponse} ProposalCreated */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentProposalAcceptResponse} ProposalAccepted */
+/** @typedef {import('../../../tests/front/types/api.generated.js').ContentProposalDecisionResponse} ProposalDecided */
+/**
+ * @template {keyof import('../../../tests/front/types/api.generated').Routes} R
+ * @typedef {import('../../../tests/front/types/api.generated').Routes[R]} Reply
+ */
+/** @typedef {import('./decks-remarks-pure.js').DeckRemark} DeckRemark */
+/** @typedef {Reply<'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}'>} Proposal */
+
+/**
+ * Builds the content of a window: receives its form and how a refusal is said there.
+ * @typedef {(box: HTMLElement, say: (message: string) => void) => (Node | null | undefined)[]} WindowBody
+ */
+
+/**
+ * @typedef {{
+ *   state: DeckState, tid: number, docId: number, win: HTMLElement, canWrite: () => boolean,
+ *   canFile: () => boolean, canCorrect: (block: ScreenBlock) => boolean,
+ *   block: (id: number) => ScreenBlock | null, words: () => DeckWords,
+ *   draw: (force?: boolean) => void, read: () => Promise<void>, showBlock: (id: number) => void,
+ *   doSignal: (message: string, tone?: string) => void,
+ * }} DialogsContext
+ */
+
+/** The windows of the screen, shared by the dialogs. @typedef {DialogsContext & ReturnType<typeof createWindowShell>} ShellContext */
 
 /** @param {HTMLElement} box @param {string} label @param {() => Promise<string | null>} act @param {(m: string) => void} say @param {() => void} onCancel */
 function buildWindowFooter(box, label, act, say, onCancel) {
@@ -48,10 +82,11 @@ function openDeckModalForm(win, panel, labelledBy, onClose) {
   });
 }
 
-export function createDeckDialogs({
-  state, tid, docId, win, canWrite, canFile, canCorrect, block, words,
-  draw, read, showBlock, doSignal,
-}) {
+/**
+ * The window of the screen: opening, closing and the footer of its forms.
+ * @param {DialogsContext} ctx
+ */
+function createWindowShell({ state, docId, win }) {
   /** @type {ReturnType<typeof openDialog> | null} */
   let dialogCtrl = null;
 
@@ -59,17 +94,17 @@ export function createDeckDialogs({
    * Opens the window `title`; `body` builds its content and receives `say(message)` to
    * show a refusal there. `cssClass`: `large` for a text to read or rework.
    */
-  function openWindow(title, body, cssClass = '') {
+  function openWindow(/** @type {string} */ title, /** @type {WindowBody} */ body, cssClass = '') {
     if (dialogCtrl && dialogCtrl.isOpen()) dialogCtrl.close({ restoreFocus: false });
-    state.fenetre = true;
+    state.windowOpen = true;
     const t = h('h2', { id: `trv-fen-t${docId}`, text: title });
     const err = h('p', { class: 'trv-fen-err', role: 'alert', hidden: true });
-    const say = (m) => { err.textContent = m || ''; err.hidden = !m; };
+    const say = (/** @type {string | null | undefined} */ m) => { err.textContent = m || ''; err.hidden = !m; };
     const f = h('form', { class: `trv-fen-b${cssClass ? ` ${cssClass}` : ''}` }, t);
     f.append(...body(f, say));
     f.insertBefore(err, f.lastChild);
     dialogCtrl = openDeckModalForm(win, f, t.id, () => {
-      state.fenetre = false;
+      state.windowOpen = false;
       dialogCtrl = null;
       clear(win);
     });
@@ -80,21 +115,32 @@ export function createDeckDialogs({
       dialogCtrl.close({ restoreFocus });
       return;
     }
-    state.fenetre = false;
+    state.windowOpen = false;
     win.hidden = true;
     clear(win);
   }
 
   /** The footer buttons of a window; sending goes through the form. */
-  function windowFooter(box, label, act, say) {
+  function windowFooter(
+    /** @type {HTMLElement} */ box, /** @type {string} */ label,
+    /** @type {() => Promise<string | null>} */ act, /** @type {(m: string) => void} */ say,
+  ) {
     return buildWindowFooter(box, label, act, say, () => closeWindow());
   }
 
+  return { openWindow, closeWindow, windowFooter };
+}
+
+/**
+ * What the agent receives, and filing: adding a section, moving a block.
+ * @param {ShellContext} ctx
+ */
+function createFilingDialogs({ state, tid, docId, canFile, block, words, read, showBlock, openWindow, closeWindow, windowFooter }) {
   /** The block one is at, to propose a nearby place. */
-  const hereBlock = () => (state.entete !== null ? state.entete : state.courant);
+  const hereBlock = () => (state.sectionHeader !== null ? state.sectionHeader : state.current);
 
   /** What the agent receives: the remark as `odea travail lire` shows it to them. */
-  function agentDialog(f) {
+  function agentDialog(/** @type {{ block?: number | null, remarks: Parameters<typeof agentView>[0][] }} */ f) {
     const b0 = f.block != null ? block(f.block) : null;
     const who = b0 ? b0.author : state.doc && state.doc.owner;
     openWindow(tp('tm.agent_view'), (box) => {
@@ -115,7 +161,7 @@ export function createDeckDialogs({
    */
   function sectionDialog() {
     if (!canFile()) return;
-    const aliveList = state.blocs.filter((b) => !b.archived);
+    const aliveList = state.blocks.filter((b) => !b.archived);
     const here = hereBlock();
     openWindow(tp('te.add_sec_title'), (box, say) => {
       const title = h('input', { type: 'text', maxlength: String(SECTION_TITLE_MAX), required: true, autocomplete: 'off',
@@ -128,16 +174,17 @@ export function createDeckDialogs({
       const footer = windowFooter(box, tp('te.add_btn'), async () => {
         const c = sectionContent(title.value, desc.value);
         if ('error' in c) { title.focus(); return c.error; }
-        const after = afterForSection(state.blocs, or.value ? Number(or.value) : null);
+        const after = afterForSection(state.blocks, or.value ? Number(or.value) : null);
         try {
+          /** @type {BlockWrite} */
           const r = await api('POST', sectionsPath(tid, docId), { content: c.content, after });
           closeWindow();
           await read();
-          const id = r && (r.id || (r.block && r.block.id));
+          const id = r && r.id;
           if (id) showBlock(id);
           return null;
         } catch (e) {
-          return filingRefusal(e) || tp('te.sec_add_failed');
+          return filingRefusal(/** @type {Failure} */ (e)) || tp('te.sec_add_failed');
         }
       }, say);
       return [h('label', { class: 'trv-fen-l' }, h('span', { text: tp('te.lbl_title') }), title),
@@ -150,16 +197,16 @@ export function createDeckDialogs({
    * "Move…": the place to file the block; a section leaves with its blocks, or its title
    * alone.
    */
-  function moveDialog(id) {
+  function moveDialog(/** @type {number} */ id) {
     const b = block(id);
     if (!b || !canFile() || b.archived) return;
     const section = isLiveSection(b);
-    const count = section ? sectionBlocks(state.blocs, id).length : 0;
+    const count = section ? sectionBlocks(state.blocks, id).length : 0;
     openWindow(section ? tp('te.move_sec_title', { titre: headerTitle(b) }) : tp('te.move_block_title', { id, nom: shortName(b) }), (box, say) => {
       const or = h('select', {});
-      const fill = (withIt) => {
+      const fill = (/** @type {boolean} */ withIt) => {
         clear(or);
-        const positioned = targetsList(state.blocs, id, withIt, (x) => shortName(x));
+        const positioned = targetsList(state.blocks, id, withIt, (x) => shortName(x));
         for (const p of positioned) {
           or.appendChild(h('option', { value: String(p.after), disabled: p.current,
             text: p.current ? tp('te.current_place', { lib: p.label }) : p.label }));
@@ -186,7 +233,7 @@ export function createDeckDialogs({
   }
 
   /** Sends the move; returns the readable refusal, or null. */
-  async function file(id, after, withBlocks) {
+  async function file(/** @type {number} */ id, /** @type {number} */ after, /** @type {boolean} */ withBlocks) {
     const b = block(id);
     if (!b || !canFile()) return null;
     try {
@@ -194,18 +241,27 @@ export function createDeckDialogs({
       await read();
       showBlock(id);
       return null;
-    } catch (e) {
+    } catch (err) {
+      const e = /** @type {Failure} */ (err);
       if (e && e.body && e.body.error === 'stale_version') read();
       return filingRefusal(e) || tp('te.move_failed');
     }
   }
 
+  return { agentDialog, sectionDialog, moveDialog, file };
+}
+
+/**
+ * The correction of a block by the human.
+ * @param {ShellContext} ctx
+ */
+function createCorrectDialog({ state, tid, block, words, canCorrect, draw, read, doSignal, openWindow, closeWindow, windowFooter }) {
   /**
    * "Correct…": the text (the caption of an attachment) to rework, an optional reason; the
    * correction applies right away. A 409 keeps the typed text and shows the current text, to
    * start again.
    */
-  function correctDialog(id) {
+  function correctDialog(/** @type {number} */ id) {
     const b0 = block(id);
     if (!b0 || !canCorrect(b0)) return;
     let base = b0;
@@ -218,7 +274,7 @@ export function createDeckDialogs({
       const reason = h('input', { type: 'text', maxlength: String(REASON_MAX), autocomplete: 'off', placeholder: tp('te.reason_ph') });
       const author = nameIt(b0.owner || b0.author);
       const current = h('div', { class: 'trv-fen-current', hidden: true });
-      const showCurrent = (b) => {
+      const showCurrent = (/** @type {ScreenBlock} */ b) => {
         const takeBack = h('button', { class: 'btn small', type: 'button', text: tp('te.reset_current') });
         takeBack.addEventListener('click', () => { input.value = textToCorrect(b); input.focus(); });
         clear(current).append(h('div', { class: 'trv-fen-current-h' }, h('span', { text: tp('te.current_text_v', { v: b.version }) }), takeBack),
@@ -227,22 +283,24 @@ export function createDeckDialogs({
       };
       const footer = windowFooter(box, tp('te.apply_edit'), async () => {
         const c = correctionBody(base, input.value, reason.value);
-        if (c.erreur) { input.focus(); return c.erreur; }
+        if ('erreur' in c && c.erreur) { input.focus(); return c.erreur; }
         try {
-          const r = await api('POST', correctPath(tid, id), c.corps);
-          const after = r && r.block;
-          if (after) state.blocs = replaceBlock(state.blocs, mergeConflict(block(id), after));
+          /** @type {BlockCorrected | ProposalCreated} */
+          const r = await api('POST', correctPath(tid, id), 'corps' in c ? c.corps : undefined);
+          const after = r && 'block' in r ? screenBlock(r.block) : null;
+          if (after) state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), after));
           closeWindow();
           const v = after ? tp('te.block_now_v', { id, v: after.version }) : '';
           doSignal(tp('te.edit_applied', { v }) + (r && r.woken ? ` ${tp('te.notified', { qui: author || tp('te.block_author_cap') })}` : ''), 'ok');
           draw(true);
           read();
           return null;
-        } catch (e) {
+        } catch (err) {
+          const e = /** @type {Failure} */ (err);
           const p = staleState(e);
           if (p) {
             base = p.bloc;
-            state.blocs = replaceBlock(state.blocs, mergeConflict(block(id), p.bloc));
+            state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), p.bloc));
             draw();
             showCurrent(p.bloc);
             return tp('te.edit_conflict', { qui: nameIt(p.bloc.modified_by) || tp('trv.someone_cap'), v: p.version });
@@ -258,11 +316,19 @@ export function createDeckDialogs({
     }, 'large');
   }
 
+  return correctDialog;
+}
+
+/**
+ * The open proposals of a block, to accept or refuse.
+ * @param {ShellContext} ctx
+ */
+function createProposalDialogs({ state, tid, canWrite, block, words, draw, read, doSignal, openWindow, closeWindow }) {
   /** A proposal read: who, why, the diff; Accept, Refuse (optional reason). */
-  function propositionCard(p, id) {
+  function propositionCard(/** @type {Proposal} */ p, /** @type {number} */ id) {
     const lines = diffLines(p.diff);
     const bd = diffSummary(lines);
-    const signs = { ajout: '+', retrait: '−', contexte: '', saut: '⋯' };
+    const signs = /** @type {Record<string, string>} */ ({ ajout: '+', retrait: '−', contexte: '', saut: '⋯' });
     const stale = h('p', { class: 'trv-fen-err', role: 'status', hidden: !staleNotice(p), text: staleNotice(p) || '' });
     const body = p.operation === 'archive'
       ? h('p', { class: 'trv-prop-arch', text: tp('te.prop_arch_explain') })
@@ -284,33 +350,36 @@ export function createDeckDialogs({
     };
     freeze();
     const author = nameIt(p.author) || tp('te.its_author');
-    async function decide(action) {
+    async function decide(/** @type {'accept' | 'reject'} */ action) {
       accept.disabled = true;
       refuse.disabled = true;
       err.hidden = true;
       const r = cause.value.trim();
       try {
+        /** @type {ProposalAccepted | ProposalDecided} */
         const rep = await api('POST', decidePath(tid, p.id, action), action === 'reject' && r ? { reason: r } : {});
         const x = block(id);
-        if (rep && rep.block) state.blocs = replaceBlock(state.blocs, mergeConflict(x, rep.block));
-        else if (x) state.blocs = replaceBlock(state.blocs, { ...x, open_proposals: openOnesOf(x).filter((n) => n !== p.id) });
+        const accepted = rep && 'block' in rep ? rep.block : null;
+        if (accepted) state.blocks = replaceBlock(state.blocks, mergeConflict(x, screenBlock(accepted)));
+        else if (x) state.blocks = replaceBlock(state.blocks, { ...x, open_proposals: openOnesOf(x).filter((/** @type {number} */ n) => n !== p.id) });
         closeWindow();
         const what = action === 'accept'
-          ? tp('te.prop_accepted_msg', { pid: p.id, v: rep && rep.block ? tp('te.block_now_v', { id, v: rep.block.version }) : '' })
+          ? tp('te.prop_accepted_msg', { pid: p.id, v: accepted ? tp('te.block_now_v', { id, v: accepted.version }) : '' })
           : tp('te.prop_refused_msg', { pid: p.id });
         doSignal(what + (rep && rep.woken ? ` ${tp('te.notified', { qui: author[0].toUpperCase() + author.slice(1) })}` : ''), 'ok');
         draw(true);
         read();
-      } catch (e) {
+      } catch (err2) {
+        const e = /** @type {Failure} */ (err2);
         const x = staleState(e);
         if (x) {
-          state.blocs = replaceBlock(state.blocs, mergeConflict(block(id), x.bloc));
+          state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), x.bloc));
           p = { ...p, stale: true, block_version: x.version };
           stale.textContent = staleNotice(p);
           stale.hidden = false;
           draw();
         } else {
-          if (e && e.body && e.body.error === 'proposal_closed') { p = { ...p, state: e.body.state || 'close' }; read(); }
+          if (e && e.body && e.body.error === 'proposal_closed') { p = { ...p, state: /** @type {Proposal['state']} */ (e.body.state || 'close') }; read(); }
           err.textContent = proposalRefusal(e, words());
           err.hidden = false;
           if (archivedDocumentMessage(e)) read();
@@ -328,7 +397,7 @@ export function createDeckDialogs({
       }
       decide('reject');
     });
-    cause.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); decide('reject'); } });
+    cause.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => { if (ev.key === 'Enter') { ev.preventDefault(); decide('reject'); } });
     return h('section', { class: 'trv-prop-c', 'aria-label': `Proposition ${p.id}` },
       h('div', { class: 'trv-prop-h' }, h('b', { text: proposalTitle(p, nameIt) }), h('span', { class: 'faint', text: `#${p.id} · ${when(p.at)}` })),
       p.reason ? h('p', { class: 'trv-prop-reason', text: p.reason }) : null,
@@ -337,7 +406,7 @@ export function createDeckDialogs({
   }
 
   /** The open proposals of a block, read one by one. */
-  function propositionDialog(id) {
+  function propositionDialog(/** @type {number} */ id) {
     const b0 = block(id);
     const ps = openOnesOf(b0);
     if (!b0 || !ps.length) return;
@@ -346,10 +415,13 @@ export function createDeckDialogs({
       const list = h('div', { class: 'trv-props' }, h('p', { class: 'faint', text: tp('common.loading') }));
       const close = h('button', { class: 'btn', type: 'button', text: tp('common.close') });
       close.addEventListener('click', () => closeWindow());
-      Promise.all(ps.map((p) => api('GET', proposalPath(tid, p)).catch((e) => ({ id: p, erreur: e })))).then((items) => {
-        if (!state.fenetre || !list.isConnected) return;
-        clear(list).append(...items.map((x) => (x.erreur
-          ? h('p', { class: 'trv-fen-err', text: `Proposition #${x.id} : ${proposalRefusal(x.erreur, words())}` }) : propositionCard(x, id))));
+      Promise.all(ps.map((/** @type {number} */ p) => api('GET', proposalPath(tid, p)).then(
+        (/** @type {Reply<'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}'>} */ read) => ({ id: p, proposal: read, error: null }),
+        (/** @type {Failure} */ error) => ({ id: p, proposal: null, error }),
+      ))).then((items) => {
+        if (!state.windowOpen || !list.isConnected) return;
+        clear(list).append(...items.map((x) => (x.proposal
+          ? propositionCard(x.proposal, id) : h('p', { class: 'trv-fen-err', text: `Proposition #${x.id} : ${proposalRefusal(x.error, words())}` }))));
         const first = list.querySelector('button:not(:disabled)');
         if (first) first.focus({ preventScroll: true });
       });
@@ -357,6 +429,17 @@ export function createDeckDialogs({
     }, 'large');
   }
 
+  return propositionDialog;
+}
+
+/** @param {DialogsContext} ctx */
+export function createDeckDialogs(ctx) {
+  const shell = createWindowShell(ctx);
+  const linked = { ...ctx, ...shell };
+  const { agentDialog, sectionDialog, moveDialog, file } = createFilingDialogs(linked);
+  const correctDialog = createCorrectDialog(linked);
+  const propositionDialog = createProposalDialogs(linked);
+  const { openWindow, closeWindow } = shell;
   return {
     openWindow,
     closeWindow,

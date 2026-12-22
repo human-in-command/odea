@@ -27,7 +27,17 @@ const (
 	HandoffSoftEndMax             = 5 * time.Minute
 	HandoffDefaultDelayMinutes    = 5
 	HandoffDefaultReturnDelayMins = 10.0
+	// HandoffUnreadRescueMax: how long past its deadline a handoff is kept
+	// while its rescue cannot read.
+	HandoffUnreadRescueMax = time.Hour
 )
+
+// KeepsUnreadHandoff reports whether an expired handoff whose rescue could not
+// read is kept for another pass. The bound is the age since the deadline, not
+// how long the reads have been failing.
+func KeepsUnreadHandoff(dueAt, now time.Time) bool {
+	return now.Sub(dueAt) <= HandoffUnreadRescueMax
+}
 
 // Continuity headings expected at the top of a handoff note (advisory only).
 const (

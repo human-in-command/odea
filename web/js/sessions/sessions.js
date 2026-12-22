@@ -25,7 +25,8 @@ import { choiceChips, createFilterBar } from '../core/filter-bar.js';
 import { applyFilters, hasFilters, pruneFilters, withValues } from '../core/filter-bar-pure.js';
 import { baseModel } from '../participants/model-pure.js';
 import { threadAAddStrip, handoffNoteStrip, handoffStrip, batchHandoffStrip, renameStrip, terminateStrip,
-  endEffect, sessionItems, readSessions, readScreenSessions, menuIsOpen, forgetSessions, openThreadWith } from './session-actions.js';
+  endEffect, sessionItems, readSessions, readScreenSessions, menuIsOpen, forgetSessions, openThreadWith,
+  welcomeStrip } from './session-actions.js';
 import { noHandoffCause, handoffBatch } from './handoff-pure.js';
 import { counter as autoCounter } from './auto-handoff-pure.js';
 import { isHibernatedSession, splitSessionTabs } from './warm-hibernate-pure.js';
@@ -475,6 +476,8 @@ async function actionsList(s0) {
       // hand off, read the handoff.
       relayer: () => openStrip(handoffStrip(s, { fermer: closeStrip, apres: reread })),
       passation: s.handoff ? () => openStrip(handoffNoteStrip(s, { fermer: closeStrip })) : null,
+      // what the agent read at its start: read only, for own sessions, running or ended.
+      bienvenue: () => openStrip(welcomeStrip(s, { fermer: closeStrip })),
       apres: reread,
       renommer: s.code ? () => openStrip(renameStrip(s, { fermer: closeStrip, apres: reread })) : null,
       terminer: () => openStrip(terminateStrip([s], { fermer: closeStrip, apres: afterEnd })),

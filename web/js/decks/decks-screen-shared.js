@@ -7,11 +7,184 @@ import { authorName } from '../messages/messages.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { drafts, isSection, isLiveSection, headerTitle, readingTitle, cardTitle } from './decks-pure.js';
 
+/**
+ * @typedef {import('./decks-blocks-pure.js').DeckBlock} DeckBlock
+ * @typedef {import('./decks-blocks-pure.js').DeckSection} DeckSection
+ * @typedef {import('./decks-blocks-pure.js').DeckView} DeckView
+ * @typedef {import('./decks-choices-pure.js').DeckChoice} DeckChoice
+ * @typedef {import('./decks-anchors-pure.js').Anchor} Anchor
+ * @typedef {import('./decks-anchors-pure.js').RenderedText} RenderedText
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3DeckDetailResponse} DeckDoc
+ * @typedef {ReturnType<typeof import('../documents/documents-pure.js').wordsOf>} DeckWords
+ * @typedef {ReturnType<typeof drafts>} Drafts
+ */
+
+/**
+ * A passage selected in a block card: the block and its anchor; `range` while it is selected.
+ * @typedef {{ block: number, anchor: Anchor, range?: Range }} PassageSelection
+ */
+
+/**
+ * A remark of the document discussion, as the screen reads it.
+ * @typedef {{ id: number, block?: number | null, body?: string, author?: any, anchor?: { quote?: unknown } | null,
+ *   created_at?: string | null, resolved_at?: string | null }} ScreenRemark `author`: an identity `authorName` reads
+ */
+
+/** @typedef {import('./decks-screen-work.js').DeckState} DeckState */
+
+/**
+ * The element to focus after a rendering: its `data-f` key, the one to fall back on, and the
+ * caret of an input.
+ * @typedef {{ f?: string, repli?: string | null, selStart?: number | null, selEnd?: number | null,
+ *   defiler?: boolean }} FocusWanted
+ */
+
+/**
+ * A method `decks-screen.js` hands on through `(...a) => method(...a)` before it exists: a
+ * fixed parameter list would refuse that spread. `any` for that reason only.
+ * @typedef {(...args: any[]) => any} Forwarded
+ */
+
+/** @typedef {import('./decks-screen-work.js').DeckLocal} DeckLocal */
+
+/**
+ * Everything the factories of the screen receive from one another; each module picks what it
+ * declares (decks-screen.js wires them).
+ * @typedef {object} DeckDeps
+ * @property {DeckState} state
+ * @property {DeckLocal} local
+ * @property {number} tid
+ * @property {number} docId
+ * @property {{ state?: string, subject?: string } | null | undefined} thread
+ * @property {((thread: object) => void) | null | undefined} onThread
+ * @property {Drafts} brs
+ * @property {import('./decks-attachments-pure.js').KeptRenders} renders
+ * @property {HTMLElement} actionsM
+ * @property {HTMLElement} bDiff
+ * @property {HTMLElement} bMenu
+ * @property {HTMLElement} bModal
+ * @property {HTMLElement} cardFlow
+ * @property {HTMLElement} center
+ * @property {HTMLElement} colsBar
+ * @property {HTMLElement} composition
+ * @property {HTMLElement} filterM
+ * @property {HTMLElement} headRem
+ * @property {HTMLElement} hostName
+ * @property {HTMLElement} left
+ * @property {HTMLElement} lineState
+ * @property {HTMLElement} listRem
+ * @property {HTMLElement} mProg
+ * @property {HTMLElement} mSec
+ * @property {HTMLElement} mSom
+ * @property {HTMLElement} mToggle
+ * @property {HTMLElement} menu
+ * @property {HTMLElement} onTitle
+ * @property {HTMLElement} reviewBarEl
+ * @property {HTMLElement} right
+ * @property {HTMLElement} roundTabsEl
+ * @property {HTMLElement} seg
+ * @property {HTMLElement} segG
+ * @property {HTMLElement} selBar
+ * @property {HTMLElement} selQ
+ * @property {HTMLElement} sheet
+ * @property {HTMLElement} sizeBar
+ * @property {HTMLElement} stack
+ * @property {HTMLElement} title
+ * @property {HTMLElement} toggle
+ * @property {ReturnType<typeof import('../core/menu.js').bindMenu>} menuCtrl
+ * @property {() => DeckBlock[]} aShow
+ * @property {(e: import('./decks-screen-work.js').Failure) => void} actionError
+ * @property {(action: 'archive' | 'restore') => void} archiveAction
+ * @property {(v: DeckView) => HTMLElement | null} banner
+ * @property {(v: DeckView) => HTMLElement | null} draftBanner
+ * @property {(id: number) => DeckBlock | null} block
+ * @property {(b: DeckBlock) => HTMLElement | null} blockActions
+ * @property {(b: DeckBlock) => Node} blockBody
+ * @property {(b: DeckBlock) => Node} blockChip
+ * @property {(id: number) => Node} blockLink
+ * @property {() => number} boardCols
+ * @property {(b: DeckBlock) => boolean} canCorrect
+ * @property {() => boolean} canFile
+ * @property {() => boolean} canWrite
+ * @property {(b: DeckBlock, asTile?: boolean) => HTMLElement} card
+ * @property {() => DeckChoice[]} choice
+ * @property {(id: number, scroll: boolean) => void} choose
+ * @property {() => void} chooseFiles
+ * @property {(focus?: boolean) => void} closeWindow
+ * @property {() => void} confirmArchiver
+ * @property {(id: number) => void} correctDialog
+ * @property {(id: number, key: string, later: boolean, mouse?: boolean) => unknown} decide
+ * @property {(b: DeckBlock) => Node} decision
+ * @property {(ev: null) => void} detachAction
+ * @property {(force?: boolean) => void} draw
+ * @property {() => void} drawActions
+ * @property {() => void} drawBack
+ * @property {(v: DeckView) => void} drawCenter
+ * @property {() => void} drawLeft
+ * @property {(v: DeckView) => void} drawMobile
+ * @property {() => void} drawRemarks
+ * @property {() => void} drawReviewBar
+ * @property {(action: 'validate' | 'send' | 'discuss') => unknown} exitPast
+ * @property {() => void} focusInput
+ * @property {() => void} goNext
+ * @property {() => boolean} grid
+ * @property {(b: DeckBlock, s?: DeckSection | null) => HTMLElement} header
+ * @property {() => boolean} isNatureReading
+ * @property {() => boolean} isPastRound
+ * @property {() => boolean} laidOut
+ * @property {(action: 'file' | 'unfile' | 'new') => unknown} listAction
+ * @property {() => string} modeDoc
+ * @property {(id: number) => void} moveDialog
+ * @property {(b: DeckBlock) => Node | null} note
+ * @property {(id: number) => void} openBlockModal
+ * @property {(id: number) => void} openPassageDiscussion
+ * @property {(open: boolean) => void} openSheet
+ * @property {() => boolean} openThread
+ * @property {(title: string, fill: (box: HTMLElement) => Node[], size?: string) => void} openWindow
+ * @property {(zone: HTMLElement) => void} paintCardPassages
+ * @property {(id: number) => number} panelOf the block that opens the panel of block `id`
+ * @property {(anchor: { quote?: unknown } | null | undefined, n: number, cls?: string) => Node | null} passageQuote
+ * @property {(id: number) => PassageSelection | null} pendingPassage
+ * @property {(status: string) => HTMLElement} pill
+ * @property {(b: DeckBlock) => Node | null} previousVerdictAndDiff
+ * @property {(id: number) => void} propositionDialog
+ * @property {(b: DeckBlock) => Node | null} propositionsMark
+ * @property {() => unknown} read
+ * @property {(b: DeckBlock | null) => string | null} readOnlyCauseFor
+ * @property {(b: DeckBlock | null) => string | null} readOnlyReasonFor
+ * @property {() => string} readingNote
+ * @property {(audience: string) => unknown} reclassify
+ * @property {() => void} renderBlockModal
+ * @property {(id: number, text: string | undefined, cssClass: string) => Node} renderedText
+ * @property {(btn?: HTMLButtonElement | null) => unknown} reopenThread
+ * @property {(b: DeckBlock) => Node} sectionBody
+ * @property {(b: DeckBlock) => HTMLElement | null} sectionAttachment
+ * @property {(id: number) => void} chooseHeader
+ * @property {(id: number) => void} historyDialog
+ * @property {(sel: PassageSelection | null) => void} commentPassage
+ * @property {() => void} sectionDialog
+ * @property {(id: number, anchor: Anchor | null, text: string, opts?: { auto_resume?: boolean }) => Promise<unknown>} sendRemark
+ * @property {() => void} setBanner
+ * @property {(id: number) => void} setCurrent
+ * @property {(sel: PassageSelection | null) => void} showBar
+ * @property {(err: Element, e: unknown) => void} showRefusal
+ * @property {() => void} signalDoc
+ * @property {() => void} syncBack
+ * @property {(body: Element) => RenderedText & { nodes: Text[] }} textModel
+ * @property {() => unknown} togglePin
+ * @property {() => void} updateHelp
+ * @property {(b: DeckBlock) => Node} versionsButton
+ * @property {(b: DeckBlock) => object | null} videoWorkshop
+ * @property {() => DeckView} visible
+ * @property {() => DeckWords} words
+ */
+
 export const REREAD_MS = 8000;
 export const BUREAU_WIDTH = 900;
 const NS = 'http://www.w3.org/2000/svg';
 
 // The paths of the small icons (viewBox 0 0 16 16, stroke 1.6).
+/** @type {Record<string, string[]>} */
 const TRACES = {
   ok: ['M3 8.5l3.2 3L13 4.5'], x: ['M4 4l8 8', 'M12 4l-8 8'],
   refaire: ['M12.5 6.5A5 5 0 1 0 13 9', 'M13 3v3.5H9.5'],
@@ -29,9 +202,11 @@ const TRACES = {
   epingle: ['M10.2 1.6 14.4 5.8 12.9 6.4 10.6 8.7 10.9 11.6 9.9 12.6 7 9.7 3.1 13.6 2.4 12.9 6.3 9 3.4 6.1 4.4 5.1 7.3 5.4 9.6 3.1Z'],
 };
 
+/** @param {string} s @param {number} n */
 export const abbreviate = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 // Keyed by the status names blocks carry (documentChoices gives the choices those names).
+/** @type {Record<string, string>} */
 export const STATUS_ICON = { kept: 'ok', to_redo: 'refaire', discarded: 'x' };
 
 // Phones (the grammar of "For You as cards"): a row of round buttons, a single accent: Kept,
@@ -42,8 +217,10 @@ export const MOBILE_BUTTONS = ['discarded', 'to_redo'];
 export const IDENTITY_HUMAN = 'human';
 
 /** The choices are the default ones, in order: the row of rounds on phones. */
+/** @param {DeckChoice[]} choice */
 export const byDefault = (choice) => choice.length === 3 && ['kept', 'to_redo', 'discarded'].every((s, i) => choice[i].key === s);
 
+/** @param {string} name */
 export function ic(name, full = false) {
   const svg = document.createElementNS(NS, 'svg');
   for (const [k, v] of [['viewBox', '0 0 16 16'], ['aria-hidden', 'true'], ['class', 'trv-ic']]) svg.setAttribute(k, v);
@@ -62,6 +239,7 @@ export function localStorage() { try { return globalThis.localStorage || null; }
 
 // Remark drafts live for the life of the page, not of the screen mount: closing then
 // reopening the document finds them again, even when the browser refuses storage.
+/** @type {Drafts | null} */
 let pageDraftsValue = null;
 export function pageDrafts() { return pageDraftsValue || (pageDraftsValue = drafts(localStorage())); }
 
@@ -69,14 +247,17 @@ export function pageDrafts() { return pageDraftsValue || (pageDraftsValue = draf
  * The short name of a block in the contents: its caption, else the start of its text;
  * `read`: of a document to read, its title if it has one.
  */
+/** @param {DeckBlock} b */
 export function shortName(b, read = false) {
   const s = isSection(b) ? headerTitle(b) : b.type === 'attachment' ? (b.caption || (b.attachment && b.attachment.name) || 'fichier')
     : (read && readingTitle(b)) || cardTitle(b) || String(b.content || '').replace(/[#*_`>[\]]/g, '').replace(/\s+/g, ' ').trim();
   return s.length > 70 ? s.slice(0, 69) + '…' : s;
 }
 
+/** @param {DeckBlock} b */
 export const windowName = (b) => (isLiveSection(b) ? tp('trv.the_section', { nom: headerTitle(b) }) : `#${b.id} · ${shortName(b)}`);
 
+/** @param {unknown} a */
 export const nameIt = (a) => {
   try { return a ? String(authorName(a) || '').trim() : ''; } catch (e) { return ''; }
 };
@@ -85,6 +266,7 @@ export const nameIt = (a) => {
  * The content of a local file as a `data:` URL (the page CSP admits `img-src data:`, not
  * `blob:`), for the tray thumbnail.
  */
+/** @param {Blob} f @returns {Promise<string | ArrayBuffer | null>} */
 export function readDataUrl(f) {
   return new Promise((ok, ko) => {
     const r = new FileReader();

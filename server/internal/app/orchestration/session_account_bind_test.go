@@ -26,6 +26,21 @@ func (r *metricBindStubRepo) GetConnectorSessionGuards(context.Context, []int64)
 	return r.guards, nil
 }
 
+func (r *metricBindStubRepo) ListSessionMeasures(_ context.Context, ids []int64) ([]domain.SessionMeasure, error) {
+	out := make([]domain.SessionMeasure, 0, len(ids))
+	for _, id := range ids {
+		used, limit, at := int(id)*1000, 10000, time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
+		out = append(out, domain.SessionMeasure{
+			SessionID: id, AgentType: "opencode", ContextUsed: &used, ContextMax: &limit, MeasuredAt: &at,
+		})
+	}
+	return out, nil
+}
+
+func (r *metricBindStubRepo) UpsertActivityMinutesBatch(context.Context, []domain.ActivityMinuteRecord) error {
+	return nil
+}
+
 func (r *metricBindStubRepo) ListInstallationsByMachine(context.Context, int64) ([]domain.Installation, error) {
 	return r.installations, nil
 }

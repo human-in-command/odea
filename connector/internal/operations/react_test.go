@@ -2,6 +2,7 @@ package operations
 
 import (
 	"odea/connector/internal/grammar"
+	"strings"
 	"testing"
 
 	"odea/connector/internal/v3fake"
@@ -23,11 +24,15 @@ func TestReact(t *testing.T) {
 		{"libellé, auteur prévenu", A{"thread": grammar.Int64(253), "message": grammar.Int64(14366), "reaction": grammar.Str("valide")},
 			apiv3.ReactionResult{Emoji: "✅", Label: "Validé", Change: true, Notified: true},
 			"PUT", "/api/v3/threads/253/messages/14366/reactions/valide",
-			"ok #14366 ✅ Validé · thread 253 · author notified"},
+			"ok #14366 ✅ Validé · thread 253 · author notified · says: done"},
 		{"émoji encodé, message d'humain", A{"thread": grammar.Int64(253), "message": grammar.Int64(14366), "reaction": grammar.Str("👀")},
 			apiv3.ReactionResult{Emoji: "👀", Label: "Je regarde", Change: true},
 			"PUT", "/api/v3/threads/253/messages/14366/reactions/%F0%9F%91%80",
-			"ok #14366 👀 Je regarde · thread 253"},
+			"ok #14366 👀 Je regarde · thread 253 · says: I am on it"},
+		{"sans sens convenu", A{"thread": grammar.Int64(253), "message": grammar.Int64(14366), "reaction": grammar.Str("🎉")},
+			apiv3.ReactionResult{Emoji: "🎉", Label: "Bien joué", Change: true},
+			"PUT", "/api/v3/threads/253/messages/14366/reactions/%F0%9F%8E%89",
+			"ok #14366 🎉 Bien joué · thread 253"},
 		{"déjà posée", A{"thread": grammar.Int64(253), "message": grammar.Int64(14366), "reaction": grammar.Str("je regarde")},
 			apiv3.ReactionResult{Emoji: "👀", Label: "Je regarde"},
 			"PUT", "/api/v3/threads/253/messages/14366/reactions/je%20regarde",
@@ -59,5 +64,19 @@ func TestReactServerRefusal(t *testing.T) {
 	g, _ := fakeOperations(nil, errTest("propre_message"))
 	if _, err := g.react(A{"thread": grammar.Int64(1), "message": grammar.Int64(2), "reaction": grammar.Str("valide")}, nil); err == nil {
 		t.Error("le refus du serveur doit remonter")
+	}
+}
+
+// The reply and `odea help react` tell the same meanings.
+func TestReactionMeaningsAreInTheHelp(t *testing.T) {
+	g, err := grammar.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := g.Command("react")
+	for emoji, meaning := range reactionMeanings {
+		if !strings.Contains(command.Example, emoji+" "+meaning) {
+			t.Errorf("odea help react does not say %s %s", emoji, meaning)
+		}
 	}
 }

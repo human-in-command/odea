@@ -163,7 +163,7 @@ func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 
 		timer.Mark("repo_colors")
 
-		sessionsOut, listeningCount, busyCount, silentCount, resolveChainCode = h.loadOverviewSessions(ctx, actor, availData, now, presenceCut, windowStart, recentCutoff, allTime, repoSlots, repoColors, timer)
+		sessionsOut, listeningCount, busyCount, silentCount, resolveChainCode = h.loadOverviewSessions(ctx, actor, availData, now, presenceCut, windowStart, recentCutoff, allTime, repoSlots, repoColors, domain.OverviewWorkBuckets(windowH), timer)
 		timer.Mark("sessions")
 
 		threadsOut, openThreadsCount = h.loadOverviewThreads(ctx, actor, now, recentCutoff, windowStart, allTime, buckets, bucketMin, resolveChainCode, sharedThreadsByTeam, timer)

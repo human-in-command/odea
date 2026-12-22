@@ -18,6 +18,7 @@ func completeCallbacks() Deps {
 		PublishSessionTeamUIEventAsync: func(context.Context, []int64, domain.LiveEvent) {},
 		PublishedPublicKey:             func() string { return "" },
 		ServedVersionForMachine:        func(string) string { return "" },
+		LaunchMachineFacts:             func(context.Context, int64) ([]domain.LaunchMachineFacts, error) { return nil, nil },
 	}
 }
 

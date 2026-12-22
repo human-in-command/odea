@@ -59,6 +59,9 @@ type InstallationMCP struct {
 	ProjectMode        ProjectMCPMode `json:"project_mode"`
 	GlobalScope        GlobalMCPScope `json:"global_scope"`
 	DetectedGlobalMCPs []string       `json:"detected_global_mcps,omitempty"`
+	// GlobalUnreadable: a global file of an auditable tool could not be read,
+	// so the detected names are not the whole list.
+	GlobalUnreadable bool `json:"global_unreadable,omitempty"`
 }
 
 // Normalized returns a copy of m holding only values of the closed lists, nil
@@ -73,6 +76,7 @@ func (m *InstallationMCP) Normalized() *InstallationMCP {
 		names := slices.Clone(m.DetectedGlobalMCPs)
 		slices.Sort(names)
 		out.DetectedGlobalMCPs = slices.Compact(names)
+		out.GlobalUnreadable = m.GlobalUnreadable
 	}
 	return out
 }

@@ -79,7 +79,7 @@
           ],
           "type": "string",
           "value": "machine",
-          "required": true
+          "help": "the machine to launch on; without it nothing is launched: Odea lists what each machine offers to this launch, and you choose"
         },
         {
           "name": "tool",

@@ -15,7 +15,7 @@ import { files } from './decks-attachments-pure.js';
 
 /**
  * The fields of a document this module reads.
- * @typedef {{ kind?: string, archived_at?: string | null } & Record<string, unknown>} ReadOnlyDoc
+ * @typedef {{ kind?: string, archived_at?: string | null }} ReadOnlyDoc
  */
 
 /**
@@ -65,6 +65,8 @@ export function readOnlyCause({ threadState = 'open', doc = null, isPastRound = 
 /**
  * Returns a localized human-readable explanation whenever commenting or deciding is blocked,
  * or an empty string when writable.
+ * @param {{ threadState?: string, doc?: ReadOnlyDoc | null, isPastRound?: boolean, block?: ReadOnlyBlock | null, selectedRound?: number | null }} [options]
+ * @returns {string}
  */
 export function readOnlyReason({ threadState = 'open', doc = null, isPastRound = false, block = null, selectedRound = null } = {}) {
   const cause = readOnlyCause({ threadState, doc, isPastRound, block });
@@ -184,7 +186,7 @@ export function reviewBarEndActions(doc, { pendingCount = 0, layout = 'wide' } =
   const labels = reviewBarLabels(doc);
   const isNarrow = layout === 'narrow' || layout === 'mobile' || (typeof layout === 'number' && layout < 900);
   const primary = {
-    action: 'validate',
+    action: /** @type {const} */ ('validate'),
     id: 'finish',
     className: 'trv-review-finish',
     baseLabel: labels.finishLabel,
@@ -196,7 +198,7 @@ export function reviewBarEndActions(doc, { pendingCount = 0, layout = 'wide' } =
   };
   const secondaryItems = [
     {
-      action: 'send',
+      action: /** @type {const} */ ('send'),
       id: 'send',
       className: 'trv-review-send',
       label: labels.sendLabel,
@@ -206,7 +208,7 @@ export function reviewBarEndActions(doc, { pendingCount = 0, layout = 'wide' } =
       sendsToAgent: true,
     },
     {
-      action: 'discuss',
+      action: /** @type {const} */ ('discuss'),
       id: 'discuss',
       className: 'trv-review-discuss',
       label: labels.discussLabel,

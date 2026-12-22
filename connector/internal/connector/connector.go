@@ -185,7 +185,9 @@ type Connector struct {
 	// perimes: the files of the old Odea, per tool.
 	perimes      map[string][]stale.Finding
 	discoveredAt time.Time
-	probes       map[string]bool // providers already probed (accounts.go)
+	// The launch consent states of the last declaration Odea received, by tool.
+	declaredConsents map[string]apiv3.LaunchConsentState
+	probes           map[string]bool // providers already probed (accounts.go)
 	// missingIdentities: the providers of which an account is not declared
 	// for lack of identity, so as to log it only once.
 	missingIdentities map[string]bool

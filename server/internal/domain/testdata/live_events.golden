@@ -46,9 +46,11 @@ config.updated	config.updated	{"machine_id":1}
 delivery.claimed	delivery.claimed	{"deliverer":"d","session_id":1}
 delivery.resumed	delivery.resumed	{}
 session.activity/machine	session.activity	{"machine_id":1}
-session.activity/team	session.activity	{}
+session.activity/team	session.activity	{"sessions":[]}
 session.metrics/machine	session.metrics	{"machine_id":1}
-session.metrics/team	session.metrics	{}
+session.metrics/team	session.metrics	{"sessions":[]}
+session.activity/values	session.activity	{"machine_id":1,"sessions":[{"compaction_requested":null,"metrics":null,"session_id":2}]}
+session.metrics/values	session.metrics	{"machine_id":1,"sessions":[{"compaction_requested":3,"metrics":{"model":null,"nature":"fill","state":"failed","reason":null,"measured_at":null,"context_used":null,"context_max":null,"percent":null},"session_id":2}]}
 session.presence/claimed	session.presence	{"deliverer":"d","session_id":1}
 session.presence/released	session.presence	{"deliverer":null,"session_id":1}
 session.presence/patched	session.presence	{"session_id":1}
@@ -59,6 +61,7 @@ handoff.requested	handoff.requested	{"handoff_id":1,"session_id":2}
 handoff.note_reminder	handoff.note_reminder	{"handoff_id":1,"session_id":2}
 permission.requested	permission.requested	{"request_id":"r","session_id":1}
 permission.decided	permission.decided	{"decision":"allow","request_id":"r","state":"answered"}
+permission.wait_changed	permission.wait_changed	{"session_id":1}
 permission.closed	permission.closed	{"request_id":"r","state":"expired"}
 reconnect.requested	reconnect.requested	{"id":"s","step":"request","tool":"t"}
 reconnect.updated/bare	reconnect.updated	{"id":"s","step":"failed"}

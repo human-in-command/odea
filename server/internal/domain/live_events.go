@@ -47,6 +47,7 @@ const (
 	LiveTypePermissionRequested         LiveEventType = "permission.requested"
 	LiveTypePermissionDecided           LiveEventType = "permission.decided"
 	LiveTypePermissionClosed            LiveEventType = "permission.closed"
+	LiveTypePermissionWaitChanged       LiveEventType = "permission.wait_changed"
 	LiveTypeReconnectRequested          LiveEventType = "reconnect.requested"
 	LiveTypeReconnectUpdated            LiveEventType = "reconnect.updated"
 	LiveTypeReconnectCode               LiveEventType = "reconnect.code"
@@ -110,6 +111,7 @@ type LiveEvents struct {
 	PermissionRequested         LivePermissionRequested         `json:"permission.requested"`
 	PermissionDecided           LivePermissionDecided           `json:"permission.decided"`
 	PermissionClosed            LivePermissionClosed            `json:"permission.closed"`
+	PermissionWaitChanged       LivePermissionWaitChanged       `json:"permission.wait_changed"`
 	ReconnectRequested          LiveReconnectRequested          `json:"reconnect.requested"`
 	ReconnectUpdated            LiveReconnectUpdated            `json:"reconnect.updated"`
 	ReconnectCode               LiveReconnectCode               `json:"reconnect.code"`
@@ -243,6 +245,9 @@ func (LivePermissionRequested) LiveEventType() LiveEventType { return LiveTypePe
 
 // LiveEventType names the event.
 func (LivePermissionDecided) LiveEventType() LiveEventType { return LiveTypePermissionDecided }
+
+// LiveEventType names the event.
+func (LivePermissionWaitChanged) LiveEventType() LiveEventType { return LiveTypePermissionWaitChanged }
 
 // LiveEventType names the event.
 func (LivePermissionClosed) LiveEventType() LiveEventType { return LiveTypePermissionClosed }

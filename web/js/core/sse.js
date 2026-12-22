@@ -14,6 +14,9 @@ const client = createSseClient({
   setSseConnected,
   // Marked as coming from the stream: a view may rate-limit these, never the user's own actions.
   dispatchChange: (scope) => signal({ ...scope, stream: true }),
+  // A heartbeat's values: the views that hold them apply them without reading.
+  dispatchValues: (/** @type {import('./session-values-pure.js').PushedSession[]} */ sessions) => window.dispatchEvent(
+    new CustomEvent('odea:values', { detail: sessions })),
 });
 
 export const startSse = client.start;

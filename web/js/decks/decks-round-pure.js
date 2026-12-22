@@ -9,7 +9,7 @@
  */
 
 /** The deck detail, as far as the round is concerned. */
-/** @typedef {{ pending_remark_ids?: number[], pending_remarks?: number, [key: string]: any }} RoundDoc */
+/** @typedef {{ pending_remark_ids?: number[] | null, pending_remarks?: number, [key: string]: any }} RoundDoc */
 
 /** @param {RoundDoc | null | undefined} doc @returns {Set<number>} */
 export function pendingRemarkIds(doc) {
@@ -25,7 +25,8 @@ export function pendingRemarkCount(doc) {
 /**
  * The deck once the server has accepted a remark: the remark is the newest one, so it is in
  * the round. A remark already listed is not counted twice.
- * @param {RoundDoc} doc @param {number} remarkId @returns {RoundDoc}
+ * @template {RoundDoc} T
+ * @param {T} doc @param {number} remarkId @returns {T}
  */
 export function roundAfterRemark(doc, remarkId) {
   const ids = Array.isArray(doc?.pending_remark_ids) ? doc.pending_remark_ids : [];

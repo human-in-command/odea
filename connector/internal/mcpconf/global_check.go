@@ -8,6 +8,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/BurntSushi/toml"
 )
 
 // CheckGlobalJSONFile audits a tool's global JSON configuration file against
@@ -33,7 +35,7 @@ func (e *GlobalRefusal) Error() string { return e.Reason }
 func (e *GlobalRefusal) Deterministic() bool { return true }
 
 func checkGlobalFile(f GlobalFile, allowed []string) error {
-	if allowed == nil || f.Path == "" || len(f.KeyPath) == 0 {
+	if allowed == nil || f.Path == "" || (len(f.KeyPath) == 0 && f.Names == nil) {
 		return nil
 	}
 	names, err := ReadGlobalServerNames(f)
@@ -43,21 +45,47 @@ func checkGlobalFile(f GlobalFile, allowed []string) error {
 	return CheckGlobalServers(f.Path, names, allowed)
 }
 
-// ReadGlobalServerNames returns the sorted names of active MCP servers under
-// f.KeyPath in a JSON file. Missing file → (nil, nil).
+// ReadGlobalServerNames returns the sorted names of the active MCP servers of
+// one source. Missing file → (nil, nil). No error ever carries a value read
+// from the source.
 func ReadGlobalServerNames(f GlobalFile) ([]string, error) {
-	cur, err := readGlobalDoc(f)
+	names, err := readGlobalNames(f)
+	if err != nil {
+		return nil, err
+	}
+	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(f.Off, n) })
+	slices.Sort(names)
+	return slices.Compact(names), nil
+}
+
+func readGlobalNames(f GlobalFile) ([]string, error) {
+	if f.Names != nil {
+		b, err := readGlobalBytes(f)
+		if err != nil || b == nil {
+			return nil, err
+		}
+		names, err := f.Names(b)
+		if err != nil {
+			return nil, fmt.Errorf("cannot read the MCP servers of global MCP config %s: fix it or remove it", f.Path)
+		}
+		return names, nil
+	}
+	cur, err := ReadGlobalDoc(f)
 	if err != nil || cur == nil {
 		return nil, err
 	}
+	last := len(f.KeyPath) - 1
 	for i, k := range f.KeyPath {
 		next, ok := cur[k]
 		if !ok || isJSONNull(next) {
 			return nil, nil
 		}
+		if i == last && f.NameKey != "" {
+			return listedNames(f, next)
+		}
 		var m map[string]json.RawMessage
 		if json.Unmarshal(next, &m) != nil || m == nil {
-			if i == len(f.KeyPath)-1 {
+			if i == last {
 				return nil, fmt.Errorf("global MCP config %s has non-object %q", f.Path, strings.Join(f.KeyPath, "."))
 			}
 			return nil, nil
@@ -70,30 +98,77 @@ func ReadGlobalServerNames(f GlobalFile) ([]string, error) {
 			names = append(names, name)
 		}
 	}
-	slices.Sort(names)
 	return names, nil
 }
 
-// readGlobalDoc reads the top-level object of f; a missing file → (nil, nil).
-func readGlobalDoc(f GlobalFile) (map[string]json.RawMessage, error) {
-	b, err := os.ReadFile(f.Path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
+// listedNames reads the active entries of a list of servers named by NameKey.
+func listedNames(f GlobalFile, raw json.RawMessage) ([]string, error) {
+	invalid := fmt.Errorf("global MCP config %s has an unreadable list %q: fix it or remove it",
+		f.Path, strings.Join(f.KeyPath, "."))
+	var entries []json.RawMessage
+	if json.Unmarshal(raw, &entries) != nil {
+		return nil, invalid
+	}
+	var names []string
+	for _, entry := range entries {
+		var fields map[string]json.RawMessage
+		var name string
+		if json.Unmarshal(entry, &fields) != nil || json.Unmarshal(fields[f.NameKey], &name) != nil || name == "" {
+			return nil, invalid
 		}
-		return nil, fmt.Errorf("cannot read global MCP config %s", f.Path)
+		if !switchedOff(f.Format, entry) {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
+// readGlobalBytes returns the content of one source; a missing file → (nil, nil).
+func readGlobalBytes(f GlobalFile) ([]byte, error) {
+	b := f.Data
+	if b == nil {
+		var err error
+		if b, err = os.ReadFile(f.Path); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil, nil
+			}
+			return nil, fmt.Errorf("cannot read global MCP config %s: fix its permissions or remove it", f.Path)
+		}
 	}
 	if len(b) > f.maxBytes() {
 		return nil, fmt.Errorf("global MCP config %s exceeds %d bytes", f.Path, f.maxBytes())
 	}
-	if f.Comments {
+	return b, nil
+}
+
+// ReadGlobalDoc reads the top-level keys of a JSON or TOML source as JSON; a
+// missing file → (nil, nil).
+func ReadGlobalDoc(f GlobalFile) (map[string]json.RawMessage, error) {
+	b, err := readGlobalBytes(f)
+	if err != nil || b == nil {
+		return nil, err
+	}
+	syntax := "JSON"
+	if f.Syntax == SyntaxTOML {
+		syntax = "TOML"
+		b, err = tomlToJSON(b)
+	} else if f.Comments {
 		b = stripComments(b)
 	}
 	var doc map[string]json.RawMessage
-	if json.Unmarshal(b, &doc) != nil || doc == nil {
-		return nil, fmt.Errorf("global MCP config %s is not valid JSON", f.Path)
+	if err != nil || json.Unmarshal(b, &doc) != nil || doc == nil {
+		return nil, fmt.Errorf("global MCP config %s is not valid %s: fix it or remove it", f.Path, syntax)
 	}
 	return doc, nil
+}
+
+func tomlToJSON(b []byte) ([]byte, error) {
+	// Free-form by nature, turned into JSON at once.
+	var doc any
+	if err := toml.Unmarshal(b, &doc); err != nil {
+		return nil, err
+	}
+	return json.Marshal(doc)
 }
 
 // switchedOff reports whether the entry says, in the file's own format, that

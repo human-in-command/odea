@@ -27,7 +27,9 @@ func TestLaunchingAdaptersDeclareMCPModes(t *testing.T) {
 			t.Errorf("%s: scope %q with %d global files", o.Name(), scope, len(files))
 		}
 		for _, f := range files {
-			if f.Path == "" || len(f.KeyPath) == 0 {
+			// The audit skips a file that says neither where its servers are
+			// nor how to read them.
+			if f.Path == "" || (len(f.KeyPath) == 0 && f.Names == nil) {
 				t.Errorf("%s: incomplete global file %+v", o.Name(), f)
 			}
 		}

@@ -17,6 +17,7 @@ import collections
 import json
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 
@@ -30,7 +31,8 @@ VALID_MODULE_KEY = re.compile(r"^(?:[\w.-]+/)*[\w.-]+\.js$")
 
 
 def count_errors(tsconfig="tests/front/tsconfig.screens.json", strict=False, pure_only=False):
-    cmd = ["npx", "--yes", "-p", "typescript@5.8.3", "tsc", "-p", tsconfig, "--noEmit"]
+    npx = shutil.which("npx") or "npx"  # Windows: npx is npx.cmd, which CreateProcess does not guess
+    cmd = [npx, "--yes", "-p", "typescript@5.8.3", "tsc", "-p", tsconfig, "--noEmit"]
     if strict:
         cmd.extend(["--noImplicitAny", "--strictNullChecks"])
     run = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)

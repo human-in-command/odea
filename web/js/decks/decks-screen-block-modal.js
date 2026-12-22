@@ -18,6 +18,19 @@ import { pendingRemarkIds } from './decks-round-pure.js';
 // and its name, type and size are optional (DeckFile, decks-attachments-pure.js). The casts below only
 // state that; nothing changes at run time.
 
+/** @typedef {import('./decks-screen-shared.js').DeckDeps} DeckDeps */
+/** @typedef {import('./decks-screen-shared.js').PassageSelection} PassageSelection */
+
+/** @typedef {import('./decks-screen-shared.js').Forwarded} Forwarded */
+
+/**
+ * What `createDeckBlockModal` receives, and what its functions share.
+ * @typedef {Pick<DeckDeps, 'state' | 'stack' | 'openSheet' | 'actionsM' | 'selBar' | 'selQ' | 'bModal' | 'block' | 'visible' | 'tid' | 'blockBody' | 'passageQuote' | 'canWrite' | 'brs' | 'sendRemark' | 'draw' | 'showRefusal' | 'readOnlyReasonFor' | 'readOnlyCauseFor' | 'reopenThread' | 'decision' | 'panelOf'>} DeckBlockModalArgs
+ * @typedef {DeckBlockModalArgs & Pick<DeckDeps, 'showBar' | 'renderBlockModal' | 'openBlockModal'> & { blockModalCtrl: ReturnType<typeof openDialog> | null,
+ *   openView: (...args: Parameters<((a0: string) => void)>) => ReturnType<typeof openViewOf>,
+ *   closeBlockModal: (...args: Parameters<((restoreFocus?: boolean) => void)>) => ReturnType<typeof closeBlockModalOf> }} DeckBlockModalCtx
+ */
+
 /** @param {any[]} rs @param {Set<number>} pendingIds the remarks of the round, from the server @param {(a: any, n: number) => any} passageQuote */
 function renderBlockModalRemarks(rs, pendingIds, passageQuote) {
   return h('div', { class: 'trv-bmodal-rs' },
@@ -60,144 +73,189 @@ function openOrUpdateBlockModal(ctrl, bModal, panel, label, initialFocus, onClos
   });
 }
 
-/** the block opened over the deck screen on a phone or from a card: the view switch, the selection bar over a passage, and the block modal with its remarks, decision and sources. */
+// -- phones: touching a passage or its marker opens the sheet; a selection, the "Comment"
+// bar
+/**
+ * @param {DeckBlockModalCtx} ctx
+ * @param {string} view
+ */
+function openViewOf(ctx, view) {
+  const { state, stack, openSheet } = ctx;
+  state.sheetView = view;
+  for (const x of /** @type {NodeListOf<HTMLElement>} */ (stack.querySelectorAll('mark.trv-pas'))) x.classList.toggle('actif', x.dataset.p === view);
+  openSheet(true);
+}
+
+/**
+ * @param {DeckBlockModalCtx} ctx
+ * @param {PassageSelection | null} sel
+ */
+function showBarOf(ctx, sel) {
+  const { state, actionsM, selBar, selQ } = ctx;
+  state.selection = sel;
+  // the single view redraws the phone actions: the bar comes back with a selection
+  if (sel && !actionsM.contains(selBar)) actionsM.prepend(selBar);
+  if (sel) selQ.textContent = `« ${abbreviate(sel.anchor.quote, 90)} »`;
+  selBar.hidden = !sel;
+  const d = /** @type {HTMLElement | null} */ (actionsM.querySelector('.trv-m-disc'));
+  if (d) d.hidden = !!sel;
+}
+
+/**
+ * @param {DeckBlockModalCtx} ctx
+ * @param {boolean} [restoreFocus]
+ */
+function closeBlockModalOf(ctx, restoreFocus = true) {
+  const { state, bModal } = ctx;
+  if (ctx.blockModalCtrl) {
+    ctx.blockModalCtrl.close({ restoreFocus });
+    return;
+  }
+  state.modalBlock = null;
+  bModal.hidden = true;
+  clear(bModal);
+}
+
+/**
+ * @param {DeckBlockModalCtx} ctx
+ */
+function renderBlockModalOf(ctx) {
+  const { state, bModal, block, visible, tid, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, closeBlockModal, openBlockModal, renderBlockModal } = ctx;
+  const id = state.modalBlock;
+  if (id === null) { closeBlockModal(); return; }
+  const b = block(id);
+  if (!b) { closeBlockModal(); return; }
+  const cards = (visible().cards || []).flatMap(panelContents);
+  const idx = cards.findIndex((x) => x.id === id);
+  const prevId = idx > 0 ? cards[idx - 1].id : null;
+  const nextId = idx >= 0 && idx < cards.length - 1 ? cards[idx + 1].id : null;
+
+  const btnPrev = h('button', { class: 'btn small', type: 'button', disabled: prevId === null, title: 'Bloc précédent (←)', text: '←' });
+  if (prevId !== null) btnPrev.addEventListener('click', () => openBlockModal(prevId));
+  const btnNext = h('button', { class: 'btn small', type: 'button', disabled: nextId === null, title: 'Bloc suivant (→)', text: '→' });
+  if (nextId !== null) btnNext.addEventListener('click', () => openBlockModal(nextId));
+  const btnClose = h('button', { class: 'btn small', type: 'button', title: 'Fermer (Échap)', 'aria-label': 'Fermer', text: '✕' });
+  btnClose.addEventListener('click', () => closeBlockModal());
+
+  const capTitle = (b.caption || (b.attachment && b.attachment.name) || shortName(b) || `#${b.id}`).trim();
+  const mHead = h('div', { class: 'trv-bmodal-head' },
+    h('div', { class: 'trv-bmodal-title' },
+      h('span', { class: 'trv-num', text: `#${b.id}` }),
+      h('strong', { text: capTitle }),
+      idx >= 0 ? h('span', { class: 'faint', text: `(${idx + 1} / ${cards.length})` }) : null),
+    h('div', { class: 'trv-bmodal-nav' }, btnPrev, btnNext, btnClose));
+
+  // Large block preview
+  let mediaEl = null;
+  if (b.type === 'attachment' && b.attachment && classifyDeckAttachment(b.attachment) === 'image') {
+    const p = b.attachment;
+    mediaEl = h('div', { class: 'trv-bmodal-img' },
+      imageFrame(tid, /** @type {Attachment} */ (fileOf(p)), { size: 'l' }));
+  } else {
+    mediaEl = h('div', { class: 'trv-bmodal-body' }, blockBody(b));
+  }
+
+  // Full discussion list
+  const rs = b.remarks || [];
+  const remList = renderBlockModalRemarks(rs, pendingRemarkIds(state.doc), passageQuote);
+
+  // Inline reply composer inside modal, or explicit read-only notice.
+  let replyBox = null;
+  if (canWrite() && !b.archived) {
+    const ta = h('textarea', { class: 'trv-inline-ta', rows: '2', placeholder: tp('te.inline_ph', { id: b.id }),
+      dataset: { bloc: String(b.id), f: `mta${b.id}` } });
+    ta.value = brs.read(b.id);
+    followDraft(ta, (text) => brs.keep(b.id, text));
+    const err = h('div', { class: 'cmp-stat', role: 'alert' });
+    const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('te.note_on_n', { id: b.id }) });
+    ok.addEventListener('click', async () => {
+      const text = ta.value.trim();
+      if (!text) { ta.focus(); return; }
+      ok.disabled = true;
+      clear(err);
+      try {
+        await sendRemark(b.id, null, text, { auto_resume: asksDecision(b) });
+        if (sendClears(text, brs.read(b.id))) brs.keep(b.id, '');
+        draw(true);
+        renderBlockModal();
+      } catch (e) {
+        ok.disabled = false;
+        showRefusal(err, e);
+      }
+    });
+    ta.addEventListener('keydown', (/** @type {KeyboardEvent} */ ev) => {
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); ok.click(); }
+    });
+    replyBox = h('div', { class: 'trv-bmodal-reply' }, ta, h('div', { class: 'trv-inline-act' }, ok), err);
+  } else {
+    const roReason = readOnlyReasonFor(b);
+    const roCause = readOnlyCauseFor(b);
+    /** @type {HTMLButtonElement | null} */
+    let reopenBtn = null;
+    if (roCause === 'thread_closed') {
+      /** @type {HTMLButtonElement} */
+      const btn = h('button', { class: 'btn small primary', type: 'button', text: tp('te.reopen_to_comment') });
+      btn.addEventListener('click', () => reopenThread(btn));
+      reopenBtn = btn;
+    }
+    replyBox = h('div', { class: 'trv-bmodal-ro', role: 'status' },
+      h('span', { class: 'faint', text: roReason }),
+      reopenBtn);
+  }
+
+  const panel = h('div', { class: 'trv-bmodal' },
+    mHead,
+    h('div', { class: 'trv-bmodal-grid' },
+      h('div', { class: 'trv-bmodal-left' },
+        mediaEl,
+        b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null,
+        decision(block(panelOf(id)) || b)),
+      h('div', { class: 'trv-bmodal-right' },
+        h('div', { class: 'trv-bmodal-rtitle', text: `Discussion (${rs.length})` }),
+        remList,
+        replyBox)));
+  ctx.blockModalCtrl = openOrUpdateBlockModal(ctx.blockModalCtrl, bModal, panel, capTitle, btnClose, () => {
+    state.modalBlock = null;
+    ctx.blockModalCtrl = null;
+    clear(bModal);
+  });
+  renderMermaid();
+}
+
+/**
+ * @param {DeckBlockModalCtx} ctx
+ * @param {number} id
+ */
+function openBlockModalOf(ctx, id) {
+  const { state, renderBlockModal } = ctx;
+  state.modalBlock = id;
+  renderBlockModal();
+}
+
+/**
+ * the block opened over the deck screen on a phone or from a card: the view switch, the selection bar over a passage, and the block modal with its remarks, decision and sources.
+ * @param {DeckBlockModalArgs} deps
+ */
 export function createDeckBlockModal({
   state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf,
 }) {
-  // -- phones: touching a passage or its marker opens the sheet; a selection, the "Comment"
-  // bar
-  function openView(view) {
-    state.feuilleVue = view;
-    for (const x of stack.querySelectorAll('mark.trv-pas')) x.classList.toggle('actif', x.dataset.p === view);
-    openSheet(true);
-  }
+  // the methods join just below
+  const ctx = /** @type {DeckBlockModalCtx} */ ({ state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, blockModalCtrl: null });
+  /** @type {Forwarded} */
+  const openView = (view) => openViewOf(ctx, view);
+  /** @type {DeckDeps['showBar']} */
+  const showBar = (sel) => showBarOf(ctx, sel);
+  /** @type {DeckBlockModalCtx['closeBlockModal']} */
+  const closeBlockModal = (restoreFocus) => closeBlockModalOf(ctx, restoreFocus);
+  /** @type {DeckDeps['renderBlockModal']} */
+  const renderBlockModal = () => renderBlockModalOf(ctx);
+  /** @type {DeckDeps['openBlockModal']} */
+  const openBlockModal = (id) => openBlockModalOf(ctx, id);
+  Object.assign(ctx, { openView, showBar, closeBlockModal, renderBlockModal, openBlockModal });
 
-  function showBar(sel) {
-    state.selection = sel;
-    // the single view redraws the phone actions: the bar comes back with a selection
-    if (sel && !actionsM.contains(selBar)) actionsM.prepend(selBar);
-    if (sel) selQ.textContent = `« ${abbreviate(sel.ancre.quote, 90)} »`;
-    selBar.hidden = !sel;
-    const d = actionsM.querySelector('.trv-m-disc');
-    if (d) d.hidden = !!sel;
-  }
 
-  /** @type {ReturnType<typeof openDialog> | null} */
-  let blockModalCtrl = null;
 
-  function closeBlockModal(restoreFocus = true) {
-    if (blockModalCtrl) {
-      blockModalCtrl.close({ restoreFocus });
-      return;
-    }
-    state.modalBloc = null;
-    bModal.hidden = true;
-    clear(bModal);
-  }
 
-  function renderBlockModal() {
-    const id = state.modalBloc;
-    if (id === null) { closeBlockModal(); return; }
-    const b = block(id);
-    if (!b) { closeBlockModal(); return; }
-    const cards = (visible().cards || []).flatMap(panelContents);
-    const idx = cards.findIndex((x) => x.id === id);
-    const prevId = idx > 0 ? cards[idx - 1].id : null;
-    const nextId = idx >= 0 && idx < cards.length - 1 ? cards[idx + 1].id : null;
-
-    const btnPrev = h('button', { class: 'btn small', type: 'button', disabled: prevId === null, title: 'Bloc précédent (←)', text: '←' });
-    if (prevId !== null) btnPrev.addEventListener('click', () => openBlockModal(prevId));
-    const btnNext = h('button', { class: 'btn small', type: 'button', disabled: nextId === null, title: 'Bloc suivant (→)', text: '→' });
-    if (nextId !== null) btnNext.addEventListener('click', () => openBlockModal(nextId));
-    const btnClose = h('button', { class: 'btn small', type: 'button', title: 'Fermer (Échap)', 'aria-label': 'Fermer', text: '✕' });
-    btnClose.addEventListener('click', () => closeBlockModal());
-
-    const capTitle = (b.caption || (b.attachment && b.attachment.name) || shortName(b) || `#${b.id}`).trim();
-    const mHead = h('div', { class: 'trv-bmodal-head' },
-      h('div', { class: 'trv-bmodal-title' },
-        h('span', { class: 'trv-num', text: `#${b.id}` }),
-        h('strong', { text: capTitle }),
-        idx >= 0 ? h('span', { class: 'faint', text: `(${idx + 1} / ${cards.length})` }) : null),
-      h('div', { class: 'trv-bmodal-nav' }, btnPrev, btnNext, btnClose));
-
-    // Large block preview
-    let mediaEl = null;
-    if (b.type === 'attachment' && b.attachment && classifyDeckAttachment(b.attachment) === 'image') {
-      const p = b.attachment;
-      mediaEl = h('div', { class: 'trv-bmodal-img' },
-        imageFrame(tid, /** @type {Attachment} */ (fileOf(p)), { size: 'l' }));
-    } else {
-      mediaEl = h('div', { class: 'trv-bmodal-body' }, blockBody(b));
-    }
-
-    // Full discussion list
-    const rs = b.remarks || [];
-    const remList = renderBlockModalRemarks(rs, pendingRemarkIds(state.doc), passageQuote);
-
-    // Inline reply composer inside modal, or explicit read-only notice.
-    let replyBox = null;
-    if (canWrite() && !b.archived) {
-      const ta = h('textarea', { class: 'trv-inline-ta', rows: '2', placeholder: tp('te.inline_ph', { id: b.id }),
-        dataset: { bloc: String(b.id), f: `mta${b.id}` } });
-      ta.value = brs.read(b.id);
-      followDraft(ta, (text) => brs.keep(b.id, text));
-      const err = h('div', { class: 'cmp-stat', role: 'alert' });
-      const ok = h('button', { class: 'btn small primary', type: 'button', text: tp('te.note_on_n', { id: b.id }) });
-      ok.addEventListener('click', async () => {
-        const text = ta.value.trim();
-        if (!text) { ta.focus(); return; }
-        ok.disabled = true;
-        clear(err);
-        try {
-          await sendRemark(b.id, null, text, { auto_resume: asksDecision(b) });
-          if (sendClears(text, brs.read(b.id))) brs.keep(b.id, '');
-          draw(true);
-          renderBlockModal();
-        } catch (e) {
-          ok.disabled = false;
-          showRefusal(err, e);
-        }
-      });
-      ta.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); ok.click(); }
-      });
-      replyBox = h('div', { class: 'trv-bmodal-reply' }, ta, h('div', { class: 'trv-inline-act' }, ok), err);
-    } else {
-      const roReason = readOnlyReasonFor(b);
-      const roCause = readOnlyCauseFor(b);
-      let reopenBtn = null;
-      if (roCause === 'thread_closed') {
-        reopenBtn = h('button', { class: 'btn small primary', type: 'button', text: tp('te.reopen_to_comment') });
-        reopenBtn.addEventListener('click', () => reopenThread(reopenBtn));
-      }
-      replyBox = h('div', { class: 'trv-bmodal-ro', role: 'status' },
-        h('span', { class: 'faint', text: roReason }),
-        reopenBtn);
-    }
-
-    const panel = h('div', { class: 'trv-bmodal' },
-      mHead,
-      h('div', { class: 'trv-bmodal-grid' },
-        h('div', { class: 'trv-bmodal-left' },
-          mediaEl,
-          b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null,
-          decision(block(panelOf(id)) || b)),
-        h('div', { class: 'trv-bmodal-right' },
-          h('div', { class: 'trv-bmodal-rtitle', text: `Discussion (${rs.length})` }),
-          remList,
-          replyBox)));
-    blockModalCtrl = openOrUpdateBlockModal(blockModalCtrl, bModal, panel, capTitle, btnClose, () => {
-      state.modalBloc = null;
-      blockModalCtrl = null;
-      clear(bModal);
-    });
-    renderMermaid();
-  }
-
-  function openBlockModal(id) {
-    state.modalBloc = id;
-    renderBlockModal();
-  }
 
   return { openView, showBar, closeBlockModal, renderBlockModal, openBlockModal };
 }
