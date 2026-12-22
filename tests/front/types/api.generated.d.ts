@@ -1105,6 +1105,7 @@ export interface Apiv3DeclareSessionResponse {
   repository_id: number | null;
   identity: Apiv3DeclareSessionIdentity;
   ignored?: Apiv3SessionIgnoredField[];
+  session_secret_outcome: Apiv3SessionSecretOutcome;
 }
 
 /** Go: odea/shared/apiv3.DeleteWakeupResponse */
@@ -3152,6 +3153,9 @@ export interface Apiv3SessionQuotaWindow {
   utilization: number | null;
   window: string;
 }
+
+/** Go: odea/shared/apiv3.SessionSecretOutcome */
+export type Apiv3SessionSecretOutcome = 'adopted' | 'kept' | 'none';
 
 /** Go: odea/shared/apiv3.SessionServedWelcomeResponse */
 export interface Apiv3SessionServedWelcomeResponse {
