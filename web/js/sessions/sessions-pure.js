@@ -49,23 +49,6 @@ export {
 /** One dimension of the filter bar: the value(s) of a session (`of`), and its words (`name`). @typedef {{key: string, label: string, of: (s: SessionLine) => string|string[]|null, name: (value: string) => string}} SessionDim */
 /** The words of the filter bar's values. @typedef {{tool: (value: string) => string, model: (value: string) => string, baseModel: (value: string|null) => string, end: (value: string|null) => string}} DimNames */
 
-/** The catalog key of each identity proof the list may carry (closed list of `identity_proof`). */
-const IDENTITY_KEYS = /** @type {Record<string, string>} */ (Object.freeze({
-  session_secret: 'ss.identity_session_secret',
-  machine_token: 'ss.identity_machine_token',
-}));
-
-/**
- * The catalog key of the identity line of a session, or null for a value the screens do not
- * know: the line is then left out, never a guess.
- * @param {string|null|undefined} proof the session's `identity_proof`
- * @returns {string|null}
- */
-export function identityProofKey(proof) {
-  return typeof proof === 'string' && Object.prototype.hasOwnProperty.call(IDENTITY_KEYS, proof)
-    ? IDENTITY_KEYS[proof] : null;
-}
-
 /**
  * THE displayed name of a session: its role if set, otherwise "repository · code"
  * ("nomad-control · janeh"): a randomly drawn code does not tell the human whom they are

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.js';
-import { identityProofKey } from '../../../web/js/sessions/sessions-pure.js';
+import { identityProofKey } from '../../../web/js/sessions/session-identity-pure.js';
 
 function withLang(lang, fn) {
   setAppLanguage(lang);
