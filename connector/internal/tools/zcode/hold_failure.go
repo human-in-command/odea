@@ -66,6 +66,9 @@ func resumePossible(why error) bool {
 	if why == nil {
 		return false
 	}
+	if contract.IsDeterministic(why) {
+		return false // a certain refusal, by type: resuming cannot change it
+	}
 	var t *errTurn
 	if errors.As(why, &t) {
 		if r, ok := retryableIn(t.payload); ok {

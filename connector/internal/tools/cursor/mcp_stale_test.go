@@ -1,11 +1,13 @@
 package cursor
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"odea/connector/internal/config"
+	"odea/connector/internal/tools/turnspine"
 )
 
 func staleAgent(home string) *Agent {
@@ -78,5 +80,30 @@ func TestMarkedMCPKeptWhenProjectFileHasServers(t *testing.T) {
 	}
 	if !exists(path) {
 		t.Fatal("a present .mcp.json with servers must keep the generated file")
+	}
+}
+
+// The turn pre-flight (launch and resume run the same check) gives up on a
+// certain global MCP refusal and keeps retrying any other failure.
+func TestTurnRefusedByTypeForGlobalMCP(t *testing.T) {
+	a := staleAgent(t.TempDir())
+	a.cursorFolder = filepath.Join(a.Home, ".cursor")
+	if err := os.MkdirAll(a.cursorFolder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw := `{"mcpServers":{"unlisted":{"url":"https://example.com/mcp"}}}`
+	if err := os.WriteFile(filepath.Join(a.cursorFolder, "mcp.json"), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.WireAllowedGlobalMCPs([]string{})
+	certain := a.checkGlobalMCP()
+	if certain == nil {
+		t.Fatal("the unlisted global server must be refused")
+	}
+	if got := turnspine.TurnRefused(&a.Core, "k", certain); got != turnspine.TurnGaveUp {
+		t.Fatalf("certain refusal: outcome = %d, want TurnGaveUp", got)
+	}
+	if got := turnspine.TurnRefused(&a.Core, "k", errors.New(certain.Error())); got != turnspine.TurnFailed {
+		t.Fatalf("same text, plain error: outcome = %d, want TurnFailed", got)
 	}
 }
