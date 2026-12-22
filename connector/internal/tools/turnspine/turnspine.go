@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/machine"
 )
 
 // Turn: a started turn process (replaceable by tests).
@@ -52,6 +53,10 @@ type Conv interface {
 	// (`to_acknowledge` on disk) — nil-safe: a nil conversation answers nil.
 	SpineAcks() []string
 	SetSpineAcks([]string)
+	// The scopes of the finished turns that may still hold a process they left
+	// (`scopes` on disk).
+	SpineScopes() []string
+	SetSpineScopes([]string)
 }
 
 // Spine: the adapter hooks the shared engine drives.
@@ -66,6 +71,7 @@ type Spine[C Conv] interface {
 	SpineFollowStep() time.Duration
 	SpineTurnsRoot() string
 	SpineOffService() func(cmd []string, unit string) []string
+	SpineScopeControl() machine.Scopes
 	// SpineWrap: command construction per tool (identity, except an npm
 	// `.cmd` launcher, which must go through powershell).
 	SpineWrap() func(argv []string, env *[]string) []string

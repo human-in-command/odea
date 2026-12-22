@@ -128,6 +128,10 @@ type launchedConversation struct {
 	Abandoned     bool   `json:"abandoned,omitempty"`
 	AbandonReason string `json:"abandon_reason,omitempty"`
 
+	// Scopes: the systemd scopes of the engines that held this conversation. An
+	// engine is shared by the folder: see endScopes.
+	Scopes []string `json:"scopes,omitempty"`
+
 	nextTry        time.Time
 	resumeAttempts int // consecutive failures of the auto resume (one episode, in memory)
 	// busySince: the start of the wait for a turn in progress ("prompt already

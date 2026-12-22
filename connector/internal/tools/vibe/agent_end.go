@@ -2,6 +2,7 @@ package vibe
 
 import (
 	"odea/connector/internal/contract"
+	"odea/connector/internal/tools/turnspine"
 )
 
 // -- end ---------------------------------------------------------------------------------
@@ -42,22 +43,33 @@ func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	ev := c.Persisted
 	a.mu.Unlock()
 	a.persist()
+	ended, err := a.endTurn(c, t, ev)
+	if err != nil {
+		return "", contract.NewFailure("cannot stop turn for %s: %v", name, err)
+	}
+	return "conversation " + name + ": " + ended + "; will not resume" + turnspine.EndScopes(a, c, target.StopLeftovers), nil
+}
+
+// endTurn: stops the turn of a conversation just ended, if it still runs, and
+// says what was done.
+func (a *Agent) endTurn(c *conversation, t currentTurn, ev *persistedTurn) (string, error) {
+	const stopped = "running turn stopped (process tree)"
 	if t != nil && !done(t) && t.Active() {
 		if err := t.Stop(); err != nil {
-			return "", contract.NewFailure("cannot stop turn for %s: %v", name, err)
+			return "", err
 		}
 		a.eraseTurn(c, t)
-		return "conversation " + name + ": running turn stopped (process tree), will not resume", nil
+		return stopped, nil
 	}
 	if ev != nil && a.alive(ev.PID, ev.Start) {
 		if err := stopPid(ev.PID); err != nil {
-			return "", contract.NewFailure("cannot stop turn for %s: %v", name, err)
+			return "", err
 		}
 		a.concludeTurn(c)
-		return "conversation " + name + ": running turn stopped (process tree), will not resume", nil
+		return stopped, nil
 	}
 	a.concludeTurn(c)
-	return "conversation " + name + ": turn already finished, no process to stop; will not resume", nil
+	return "turn already finished, no process to stop", nil
 }
 
 var (
