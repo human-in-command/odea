@@ -114,7 +114,8 @@ func TestAutomaticAnswerSending(t *testing.T) {
 		t.Fatalf("withdraw: %v", err)
 	}
 	closed, closedThread := card()
-	if _, err := pool.Exec(ctx, `UPDATE threads SET state = 'closed', closed_at = $2, closed_reason = 'voluntary' WHERE id = $1`, closedThread, now); err != nil {
+	// A voluntary close carries its conclusion, as the threads table requires.
+	if _, err := pool.Exec(ctx, `UPDATE threads SET state = 'closed', closed_at = $2, closed_reason = 'voluntary', conclusion = 'closed by the test' WHERE id = $1`, closedThread, now); err != nil {
 		t.Fatalf("close: %v", err)
 	}
 	for name, id := range map[string]int64{"held": held, "reminded": reminded, "withdrawn": withdrawn, "closed": closed} {
