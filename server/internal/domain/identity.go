@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"fmt"
+	"io"
 	"log/slog"
 	"strings"
 	"time"
@@ -39,6 +41,11 @@ func (RedactedString) LogValue() slog.Value {
 // String prevents accidental credential exposure via fmt formatting.
 func (RedactedString) String() string {
 	return "[REDACTED]"
+}
+
+// Format implements fmt.Formatter: every verb prints the placeholder.
+func (r RedactedString) Format(f fmt.State, _ rune) {
+	_, _ = io.WriteString(f, r.String()) // best-effort write to the printer
 }
 
 // ActorKind identifies the authentication class of an incoming request.
