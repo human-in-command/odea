@@ -166,10 +166,24 @@ func (s *Service) resolveInstallationAccountInTx(txCtx context.Context, actor do
 	})
 }
 
+// parallelAccountsOfItem is the fact the connector declared on an installation
+// item; an item that carries none is unknown.
+func parallelAccountsOfItem(item InstallationItemInput) domain.ParallelAccountsFact {
+	if item.Capabilities == nil {
+		return domain.ParallelAccountsUnknown
+	}
+	raw, err := json.Marshal(item.Capabilities)
+	if err != nil {
+		return domain.ParallelAccountsUnknown
+	}
+	return domain.InstallationParallelAccountsFact(raw)
+}
+
 func (s *Service) resolveInstallationMultiAccountsInTx(txCtx context.Context, actor domain.Actor, item InstallationItemInput, tool string, now time.Time) (*int64, []domain.InstallationAccount, error) {
 	var accID *int64
 	var instAccounts []domain.InstallationAccount
 	var resolvedAccounts []domain.ToolAccount
+	fact := parallelAccountsOfItem(item)
 	for idx, ai := range item.Accounts {
 		prov, accType, err := validateInstallationAccountInput(ai, idx, tool)
 		if err != nil {
@@ -179,7 +193,7 @@ func (s *Service) resolveInstallationMultiAccountsInTx(txCtx context.Context, ac
 		if err != nil {
 			return nil, nil, err
 		}
-		if ref := domain.CheckParallelAccountAssignment(tool, resolvedAccounts, acc); ref != nil {
+		if ref := domain.CheckParallelAccountAssignment(tool, fact, resolvedAccounts, acc); ref != nil {
 			return nil, nil, ref
 		}
 		resolvedAccounts = append(resolvedAccounts, acc)
