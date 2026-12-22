@@ -164,11 +164,13 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64)
 // http.ResponseController so long-poll and SSE handlers can stream indefinitely.
 // It also marks the request as waiting, so its duration is not reported as slow.
 func DisableWriteDeadline(w http.ResponseWriter) error {
-	markWaiting(w)
+	MarkWaiting(w)
 	return http.NewResponseController(w).SetWriteDeadline(time.Time{})
 }
 
-func markWaiting(w http.ResponseWriter) {
+// MarkWaiting marks the request as waiting by design, so its duration is not
+// reported as slow. The write deadline is left as it is.
+func MarkWaiting(w http.ResponseWriter) {
 	for cur := w; cur != nil; {
 		if marker, ok := cur.(interface{ markWaiting() }); ok {
 			marker.markWaiting()

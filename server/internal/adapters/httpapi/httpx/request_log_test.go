@@ -99,7 +99,7 @@ func TestRequestLogServerFailureIsError(t *testing.T) {
 		age(w)
 		w.WriteHeader(http.StatusInternalServerError)
 	})
-	requireOneLine(t, logs, "level=ERROR", "stage_first_ms=")
+	requireOneLine(t, logs, "level=ERROR", `msg="http request"`, "stage_first_ms=")
 }
 
 func TestRequestLogProbesAreSilent(t *testing.T) {

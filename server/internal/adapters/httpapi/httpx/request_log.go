@@ -19,7 +19,8 @@ type requestOutcome struct {
 }
 
 // logRequest writes the one line of a request, probes excepted: error for a
-// server failure, warn when slow, info for a refusal, debug otherwise.
+// server failure, warn when slow, info for a refusal, debug otherwise. A server
+// failure keeps the "http request" message even when slow: audits read it.
 func logRequest(logger *slog.Logger, r *http.Request, o requestOutcome) {
 	if logger == nil || r.URL.Path == "/healthz" || r.URL.Path == "/metrics" {
 		return
@@ -33,7 +34,7 @@ func logRequest(logger *slog.Logger, r *http.Request, o requestOutcome) {
 		level, msg = slog.LevelWarn, "slow request"
 	}
 	if o.status >= http.StatusInternalServerError {
-		level = slog.LevelError
+		level, msg = slog.LevelError, "http request"
 	}
 	if !logger.Enabled(r.Context(), level) {
 		return
