@@ -43812,6 +43812,9 @@ components:
             - 'null'
         author_type:
           type: string
+        automatic:
+          description: 'Automatic and RequestID are set only for the signed-in person: the message is an automatic answer that left, and RequestID is its card (the correction''s route key).'
+          type: boolean
         created_at:
           type: string
         excerpt:
@@ -43820,8 +43823,6 @@ components:
           type: boolean
         public_name_source:
           type: string
-        automatic:
-          type: boolean
         request_id:
           type: integer
     UiForYouFactorChangeJSON:
