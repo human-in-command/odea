@@ -99,3 +99,10 @@ var replies = map[string][]func() any{
 	"POST /api/v3/threads/{}/wakeups":                    {of[apiv3.CreateWakeupResponse]},
 	"DELETE /api/v3/threads/{}/wakeups/{}":               {of[apiv3.DeleteWakeupResponse]},
 }
+
+// requests names the shared types of the bodies the tests send, for the routes
+// whose body type is shared: a body the type cannot hold fails the test, and
+// the fake is not called. A route not listed here sends its body unchecked.
+var requests = map[string]func() any{
+	"PUT /api/v3/connector/sessions/{}/welcome": of[apiv3.ServedWelcomeRequest],
+}

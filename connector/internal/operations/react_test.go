@@ -4,7 +4,8 @@ import (
 	"odea/connector/internal/grammar"
 	"testing"
 
-	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 // `odea reagir <fil> <m> <réaction> [--retirer]` — PUT or DELETE on the
@@ -14,33 +15,33 @@ func TestReact(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		a      A
-		rep    *pyjson.Object
+		rep    apiv3.ReactionResult
 		method string
 		path   string
 		text   string
 	}{
 		{"libellé, auteur prévenu", A{"thread": grammar.Int64(253), "message": grammar.Int64(14366), "reaction": grammar.Str("valide")},
-			pyjson.O("emoji", "✅", "label", "Validé", "change", true, "notified", true),
+			apiv3.ReactionResult{Emoji: "✅", Label: "Validé", Change: true, Notified: true},
 			"PUT", "/api/v3/threads/253/messages/14366/reactions/valide",
 			"ok #14366 ✅ Validé · thread 253 · author notified"},
 		{"émoji encodé, message d'humain", A{"thread": grammar.Int64(253), "message": grammar.Int64(14366), "reaction": grammar.Str("👀")},
-			pyjson.O("emoji", "👀", "label", "Je regarde", "change", true, "notified", false),
+			apiv3.ReactionResult{Emoji: "👀", Label: "Je regarde", Change: true},
 			"PUT", "/api/v3/threads/253/messages/14366/reactions/%F0%9F%91%80",
 			"ok #14366 👀 Je regarde · thread 253"},
 		{"déjà posée", A{"thread": grammar.Int64(253), "message": grammar.Int64(14366), "reaction": grammar.Str("je regarde")},
-			pyjson.O("emoji", "👀", "label", "Je regarde", "change", false, "notified", false),
+			apiv3.ReactionResult{Emoji: "👀", Label: "Je regarde"},
 			"PUT", "/api/v3/threads/253/messages/14366/reactions/je%20regarde",
 			"ok #14366 👀 Je regarde (already set) · thread 253"},
 		{"retirer", A{"thread": grammar.Int64(253), "message": grammar.Int64(14366), "reaction": grammar.Str("valide"), "remove": grammar.Bool(true)},
-			pyjson.O("emoji", "✅", "label", "Validé", "change", true, "notified", false),
+			apiv3.ReactionResult{Emoji: "✅", Label: "Validé", Change: true},
 			"DELETE", "/api/v3/threads/253/messages/14366/reactions/valide",
 			"ok #14366 ✅ removed · thread 253"},
 		{"retirer ce qui n'est pas posé", A{"thread": grammar.Int64(253), "message": grammar.Int64(14366), "reaction": grammar.Str("valide"), "remove": grammar.Bool(true)},
-			pyjson.O("emoji", "✅", "label", "Validé", "change", false, "notified", false),
+			apiv3.ReactionResult{Emoji: "✅", Label: "Validé"},
 			"DELETE", "/api/v3/threads/253/messages/14366/reactions/valide",
 			"ok #14366 ✅ removed (not set) · thread 253"},
 	} {
-		g, seenSet := fakeOperations(c.rep, nil)
+		g, seenSet := fakeOperations(v3fake.JSON(c.rep), nil)
 		output, err := Table["react"](g, c.a, nil)
 		if err != nil {
 			t.Fatalf("%s : %v", c.name, err)

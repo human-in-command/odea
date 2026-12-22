@@ -6,14 +6,12 @@ import (
 
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 func pinnedDoc(title string, pinned string) *pyjson.Object {
-	var le any
-	if pinned != "" {
-		le = pinned
-	}
-	return pyjson.O("id", int64(954), "title", title, "pinned_at", le)
+	return v3fake.JSON(v3fake.PinnedDocument(954, title, pinned))
 }
 
 func TestPinAndUnpinDocument(t *testing.T) {
@@ -35,7 +33,7 @@ func TestPinAndUnpinDocument(t *testing.T) {
 		t.Fatalf("déjà épinglé : %+v / %v", s2, err)
 	}
 
-	g3, seen3 := responses(pinnedDoc("Plan", le), pinnedDoc("Plan", ""))
+	g3, seen3 := responses(v3fake.JSON(v3fake.PinnedDeck(7, "Plan", le)), v3fake.JSON(v3fake.PinnedDeck(7, "Plan", "")))
 	if s3, err := g3.unpinDoc(A{"thread": grammar.Int64(42), "kind": grammar.Str("deck"), "n": grammar.Int64(7)}, nil); err != nil || s3.Text != "\"Plan\" unpinned" {
 		t.Fatalf("désépingler : %+v / %v", s3, err)
 	}
@@ -45,10 +43,12 @@ func TestPinAndUnpinDocument(t *testing.T) {
 }
 
 func TestDocumentsPinnedFirstAndDepositPin(t *testing.T) {
-	items := pyjson.O("items", []any{
-		pyjson.O("id", int64(960), "title", "Note récente", "author", pyjson.O("handle", "a@host"), "created_at", "2026-11-26T19:00:00Z"),
-		pyjson.O("id", int64(954), "title", "Cadre", "author", pyjson.O("handle", "b@host"), "created_at", "2026-11-26T18:00:00Z", "pinned_at", "2026-11-26T18:50:00Z"),
-	})
+	recent := v3fake.Document(960, 1, "Note récente", "")
+	recent.Author, recent.CreatedAt = v3fake.Actor("a@host"), "2026-11-26T19:00:00Z"
+	frame := v3fake.PinnedDocument(954, "Cadre", "2026-11-26T18:50:00Z")
+	frame.Author, frame.CreatedAt = v3fake.Actor("b@host"), "2026-11-26T18:00:00Z"
+	items := v3fake.JSON(apiv3.DocumentListResponse{Items: []apiv3.DocumentListItemResponse{
+		{DocumentResponse: recent}, {DocumentResponse: frame}}})
 	g, _ := responses(items)
 	output, err := g.documents(A{"thread": grammar.Int64(42)}, nil)
 	if err != nil {
@@ -60,7 +60,7 @@ func TestDocumentsPinnedFirstAndDepositPin(t *testing.T) {
 	}
 
 	txt := "# Contenu"
-	gDep, seenRepos := responses(pyjson.O("id", int64(955), "title", "Référentiel", "pinned_at", "2026-11-26T19:05:00Z"))
+	gDep, seenRepos := responses(v3fake.JSON(v3fake.PinnedDocument(955, "Référentiel", "2026-11-26T19:05:00Z")))
 	sDep, err := gDep.deposit(A{"thread": grammar.Int64(42), "title": grammar.Str("Référentiel"), "pin": grammar.Bool(true)}, &txt)
 	if err != nil {
 		t.Fatal(err)

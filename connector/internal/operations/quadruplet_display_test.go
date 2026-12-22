@@ -7,9 +7,13 @@ import (
 
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
+	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 func TestPulseShowsQuadrupletWhenMetadataPresent(t *testing.T) {
+	// Literal on purpose: the pulse reads the presence of its `trees` key, which
+	// a typed PulseResponse always writes (as null).
 	payload := pyjson.O("items", []any{
 		pyjson.O(
 			"handle", "worker-opencode@workstation",
@@ -43,14 +47,9 @@ func TestPulseShowsQuadrupletWhenMetadataPresent(t *testing.T) {
 }
 
 func TestSpawnShowsResolvedAccountAndModelWhenPresent(t *testing.T) {
-	g, _ := fakeOperations(pyjson.O(
-		"id", int64(91),
-		"state", "pending",
-		"tool", "opencode",
-		"account_label", "Local Gateway",
-		"model", "local/qwen-35b",
-		"action", pyjson.O("id", int64(91), "state", "pending"),
-	), nil)
+	label := "Local Gateway"
+	g, _ := fakeOperations(v3fake.JSON(apiv3.LaunchResult{ID: 91, State: apiv3.ActionState("pending"), Tool: "opencode",
+		Model: "local/qwen-35b", AccountLabel: &label, Action: apiv3.Action{ID: 91, State: apiv3.ActionState("pending")}}), nil)
 	out, err := g.launch(A{
 		"thread":  grammar.Int64(42),
 		"machine": grammar.Str("workstation"),

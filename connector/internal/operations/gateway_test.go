@@ -2,74 +2,111 @@ package operations
 
 import (
 	"odea/connector/internal/grammar"
+	"odea/connector/internal/v3fake"
 	"strings"
 	"testing"
 
 	"odea/connector/internal/pyjson"
+	"odea/shared/apiv3"
 )
 
 // `agora passerelle <fil>` — list, create, revoke, redo.
 func TestGateway(t *testing.T) {
-	alive := pyjson.O("id", int64(3), "name", "Jean", "state", "to_activate",
-		"expires_on", "2026-11-21T10:00:00Z", "code", "agp-abc", "link", "https://x/passerelle#agp-abc",
-		"doc", "# Passerelle Odea")
+	alive := v3fake.Gateway(3, "Jean", apiv3.GatewayStateToActivate, "2026-11-21T10:00:00Z")
+	alive.Code = apiv3.OptValue("agp-abc")
+	alive.Link = apiv3.OptValue("https://x/passerelle#agp-abc")
+	alive.Doc = apiv3.OptValue("# Passerelle Odea")
+
+	readUpTo := int64(456)
+	guestRead := v3fake.Gateway(3, "Guest", apiv3.GatewayStateActive, "2026-11-21T10:00:00Z")
+	guestRead.HistoryScope = apiv3.GatewayHistoryScopeAll
+	guestRead.ReadUpTo = &readUpTo
+
+	created := v3fake.Gateway(3, "Jean", apiv3.GatewayStateToActivate, "2026-11-21T10:00:00Z")
+	created.Code = apiv3.OptValue("agp-abc")
+	created.Link = apiv3.OptValue("https://x/passerelle#agp-abc")
+	created.Doc = apiv3.OptValue("# Passerelle Odea")
+	created.ToSend = apiv3.OptValue("Code : agp-abc\nhttps://x/passerelle/doc")
+
+	proposed := v3fake.GatewayProposal(7, "", "Jean", apiv3.GatewayProposalWirePending,
+		"Gateway \"Jean\" is waiting for operator approval.")
+	proposed.DurationH = 168
+	proposed.HistoryScope = apiv3.GatewayHistoryScopeAll
+
+	revoked := v3fake.Gateway(3, "Jean", apiv3.GatewayStateRevoked, "2026-11-21T10:00:00Z")
+
+	revokeProposal := v3fake.GatewayProposal(10, apiv3.GatewayProposalActionRevoke, "Guest", apiv3.GatewayProposalWirePending,
+		"Gateway \"Guest\" revocation is waiting for operator approval.")
+
+	rearmProposal := v3fake.GatewayProposal(8, apiv3.GatewayProposalActionRearm, "Guest", apiv3.GatewayProposalWirePending,
+		"Gateway \"Guest\" rearm (72h) is waiting for operator approval.")
+	rearmProposal.DurationH = 72
+	rearmProposal.HistoryScope = apiv3.GatewayHistoryScopeAll
+
+	extendProposal := v3fake.GatewayProposal(9, apiv3.GatewayProposalActionExtend, "Guest", apiv3.GatewayProposalWirePending,
+		"Gateway \"Guest\" extension (48h) is waiting for operator approval.")
+	extendProposal.DurationH = 48
+	extendProposal.HistoryScope = apiv3.GatewayHistoryScopeAll
+
+	monitorToSend := v3fake.Gateway(11, "Monitor", apiv3.GatewayStateToActivate, "2027-12-07T10:00:00Z")
+	monitorToSend.Permissions = apiv3.GatewayPermissionReadAsk
+	monitorToSend.Code = apiv3.OptValue("agp-xyz")
+	monitorToSend.Link = apiv3.OptValue("https://x/guest#agp-xyz")
+	monitorToSend.ToSend = apiv3.OptValue("https://x/guest#agp-xyz\nCode: agp-xyz")
+
+	monitorExtended := v3fake.Gateway(11, "Monitor", apiv3.GatewayStateActive, "2027-03-07T10:00:00Z")
+	monitorExtended.Permissions = apiv3.GatewayPermissionReadOnly
+
+	monitorWrite := v3fake.Gateway(11, "Monitor", apiv3.GatewayStateActive, "2027-12-07T10:00:00Z")
+	monitorWrite.Permissions = apiv3.GatewayPermissionWriteOnly
+	monitorWrite.HistoryScope = apiv3.GatewayHistoryScopeSinceCreation
+
 	for _, c := range []struct {
 		name, method, path string
 		a                  A
-		rep                *pyjson.Object
+		rep                any
 		contains           []string
 	}{
 		{"lister", "GET", "/api/v3/threads/12/gateways", A{"thread": grammar.Int64(12)},
-			pyjson.O("gateways", []any{alive}),
+			v3fake.GatewayList(alive),
 			[]string{"#3 Jean (guest) · code to share · until 2026-11-21 10:00 UTC", "code: agp-abc", "--doc"}},
 		{"lister-read-up-to", "GET", "/api/v3/threads/12/gateways", A{"thread": grammar.Int64(12)},
-			pyjson.O("gateways", []any{pyjson.O("id", int64(3), "name", "Guest", "state", "active",
-				"expires_on", "2026-11-21T10:00:00Z", "history_scope", "all", "read_up_to", int64(456))}),
+			v3fake.GatewayList(guestRead),
 			[]string{"#3 Guest (guest) · joined · until 2026-11-21 10:00 UTC · reads full history · read up to #456"}},
 		{"vide", "GET", "/api/v3/threads/12/gateways", A{"thread": grammar.Int64(12)},
-			pyjson.O("gateways", []any{}), []string{"no gateway", "--create"}},
+			v3fake.GatewayList(), []string{"no gateway", "--create"}},
 		{"doc", "GET", "/api/v3/threads/12/gateways", A{"thread": grammar.Int64(12), "doc": grammar.Int64(3)},
-			pyjson.O("gateways", []any{alive}), []string{"# Passerelle Odea"}},
+			v3fake.GatewayList(alive), []string{"# Passerelle Odea"}},
 		{"creer-292", "POST", "/api/v3/threads/12/gateways", A{"thread": grammar.Int64(12), "create": grammar.Str("Jean")},
-			pyjson.O("id", int64(3), "name", "Jean", "state", "to_activate", "expires_on", "2026-11-21T10:00:00Z",
-				"code", "agp-abc", "link", "https://x/passerelle#agp-abc", "doc", "# Passerelle Odea",
-				"to_send", "Code : agp-abc\nhttps://x/passerelle/doc"),
+			created,
 			[]string{"to send", "https://x/passerelle/doc", "--doc 3"}},
 		{"creer", "POST", "/api/v3/threads/12/gateways", A{"thread": grammar.Int64(12), "create": grammar.Str("Jean"), "duration": grammar.Int64(4)},
 			alive, []string{"ok gateway created", "link: https://x/passerelle#agp-abc", "# Passerelle Odea"}},
 		{"proposition", "POST", "/api/v3/threads/12/gateways", A{"thread": grammar.Int64(12), "create": grammar.Str("Jean"), "duration": grammar.Int64(168)},
-			pyjson.O("id", int64(7), "name", "Jean", "state", "pending_approval", "duration_h", int64(168),
-				"history_scope", "all", "message", "Gateway \"Jean\" is waiting for operator approval."),
+			proposed,
 			[]string{"ok gateway proposed", "#7 Jean (guest) · pending approval · 168h", "reads full history", "waiting for operator approval"}},
 		{"revoquer", "POST", "/api/v3/threads/12/gateways/3/revoke", A{"thread": grammar.Int64(12), "revoke": grammar.Int64(3)},
-			pyjson.O("id", int64(3), "name", "Jean", "state", "revoked", "expires_on", "2026-11-21T10:00:00Z"),
+			revoked,
 			[]string{"ok revoked", "revoked"}},
 		{"revoke-proposal", "POST", "/api/v3/threads/12/gateways/3/revoke", A{"thread": grammar.Int64(12), "revoke": grammar.Int64(3)},
-			pyjson.O("id", int64(10), "action", "revoke", "name", "Guest", "state", "pending_approval",
-				"message", "Gateway \"Guest\" revocation is waiting for operator approval."),
+			revokeProposal,
 			[]string{"ok gateway revocation proposed", "#10 Guest (guest) · revoke · pending approval", "waiting for operator approval"}},
 		{"rearmer", "POST", "/api/v3/threads/12/gateways/3/rearm", A{"thread": grammar.Int64(12), "rearm": grammar.Int64(3)},
 			alive, []string{"ok new code", "agp-abc"}},
 		{"rearm-proposal", "POST", "/api/v3/threads/12/gateways/3/rearm", A{"thread": grammar.Int64(12), "rearm": grammar.Int64(3), "duration": grammar.Int64(72), "history": grammar.Str("all")},
-			pyjson.O("id", int64(8), "action", "rearm", "name", "Guest", "state", "pending_approval", "duration_h", int64(72),
-				"history_scope", "all", "message", "Gateway \"Guest\" rearm (72h) is waiting for operator approval."),
+			rearmProposal,
 			[]string{"ok gateway rearm proposed", "#8 Guest (guest) · rearm · pending approval · 72h", "reads full history"}},
 		{"extend-proposal", "POST", "/api/v3/threads/12/gateways/3/extend", A{"thread": grammar.Int64(12), "extend": grammar.Int64(3), "duration": grammar.Int64(48)},
-			pyjson.O("id", int64(9), "action", "extend", "name", "Guest", "state", "pending_approval", "duration_h", int64(48),
-				"history_scope", "all", "message", "Gateway \"Guest\" extension (48h) is waiting for operator approval."),
+			extendProposal,
 			[]string{"ok gateway extension proposed", "#9 Guest (guest) · extend · pending approval · 48h"}},
 		{"create-mode-and-extended-duration", "POST", "/api/v3/threads/12/gateways", A{"thread": grammar.Int64(12), "create": grammar.Str("Monitor"), "duration": grammar.Int64(8760), "mode": grammar.Str("read_ask")},
-			pyjson.O("id", int64(11), "name", "Monitor", "state", "to_activate", "permissions", "read_ask",
-				"expires_on", "2027-12-07T10:00:00Z", "code", "agp-xyz", "link", "https://x/guest#agp-xyz",
-				"to_send", "https://x/guest#agp-xyz\nCode: agp-xyz"),
+			monitorToSend,
 			[]string{"ok gateway created", "#11 Monitor (guest) · code to share · until 2027-12-07 10:00 UTC · read_ask", "code: agp-xyz"}},
 		{"extend-extended-duration", "POST", "/api/v3/threads/12/gateways/11/extend", A{"thread": grammar.Int64(12), "extend": grammar.Int64(11), "duration": grammar.Int64(2160)},
-			pyjson.O("id", int64(11), "name", "Monitor", "state", "active", "permissions", "read_only",
-				"expires_on", "2027-03-07T10:00:00Z"),
+			monitorExtended,
 			[]string{"ok access extended", "#11 Monitor (guest) · joined · until 2027-03-07 10:00 UTC · read_only"}},
 		{"list-with-permissions", "GET", "/api/v3/threads/12/gateways", A{"thread": grammar.Int64(12)},
-			pyjson.O("gateways", []any{pyjson.O("id", int64(11), "name", "Monitor", "state", "active", "permissions", "write_only",
-				"expires_on", "2027-12-07T10:00:00Z", "history_scope", "since_creation")}),
+			v3fake.GatewayList(monitorWrite),
 			[]string{"#11 Monitor (guest) · joined · until 2027-12-07 10:00 UTC · write_only · reads since joining"}},
 	} {
 		g, seenSet := fakeOperations(c.rep, nil)
