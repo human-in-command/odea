@@ -239,6 +239,7 @@ func (r *UIRepo) ListPersistedUserActivity(ctx context.Context, userIDs []int64)
 			    SELECT m.created_at
 			    FROM messages m
 			    WHERE m.author_agent = a.id
+			      AND NOT `+automaticAnswerSQL("m.id")+`
 			    ORDER BY m.id DESC
 			    LIMIT 1
 			  ) lm ON true
@@ -278,6 +279,7 @@ func (r *UIRepo) ListLastHumanMessages(ctx context.Context, viewerUserID int64, 
 			  AND m.deleted_at IS NULL
 			  AND m.archived_at IS NULL
 			  AND m.kind <> 'system'
+			  AND NOT `+automaticAnswerSQL("m.id")+`
 			  AND a.agent_type IN ('human', 'humain')
 			  AND COALESCE(a.user_id, mach.owner_user_id) = ANY($2::bigint[])
 			GROUP BY 1
@@ -307,6 +309,7 @@ func (r *UIRepo) ListLastHumanMessages(ctx context.Context, viewerUserID int64, 
 			  AND m.deleted_at IS NULL
 			  AND m.archived_at IS NULL
 			  AND m.kind <> 'system'
+			  AND NOT `+automaticAnswerSQL("m.id")+`
 			  AND (
 			    t.owner_user_id = $1
 			    OR EXISTS (

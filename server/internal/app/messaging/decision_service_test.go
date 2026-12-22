@@ -12,6 +12,9 @@ import (
 	"odea/shared/apiv3"
 )
 
+// automaticMessageID is the message the stub knows as an automatic answer.
+const automaticMessageID = int64(77)
+
 type stubDecisionRepo struct {
 	mandateInfo  messagingports.ThreadMandateSpeakerInfo
 	participants []messagingports.DecisionParticipantRow
@@ -27,8 +30,8 @@ func (s *stubDecisionRepo) InsertDecisionRecord(_ context.Context, in messagingp
 	s.lastInsert = in
 	return s.insertedID, nil
 }
-func (s *stubDecisionRepo) GetMessageThreadID(context.Context, int64) (int64, error) {
-	return s.msgThreadID, s.msgThreadErr
+func (s *stubDecisionRepo) GetCitedMessage(_ context.Context, id int64) (domain.CitedMessage, error) {
+	return domain.CitedMessage{ThreadID: s.msgThreadID, Automatic: id == automaticMessageID}, s.msgThreadErr
 }
 func (s *stubDecisionRepo) GetParticipantReadsFrom(context.Context, int64, int64, *int64) (int64, error) {
 	return s.readsFrom, nil
@@ -91,6 +94,24 @@ func TestCreateDecisionParity(t *testing.T) {
 		}
 		if res.ID != 123 || res.Speaker == nil || res.Speaker.ID != 2 || repo.lastInsert.SaidByAgent == nil || *repo.lastInsert.SaidByAgent != 2 {
 			t.Fatalf("unexpected result: %+v (lastInsert=%+v)", res, repo.lastInsert)
+		}
+	})
+
+	t.Run("a decision citing an automatic answer is not said by the human", func(t *testing.T) {
+		holder := int64(5)
+		repo := &stubDecisionRepo{
+			mandateInfo:  messagingports.ThreadMandateSpeakerInfo{MandateHolder: &holder},
+			participants: []messagingports.DecisionParticipantRow{{AgentID: 2, AgentName: "Person", AgentType: "human"}},
+			msgThreadID:  10,
+			insertedID:   124,
+		}
+		svc := NewService(nil, Stores{Decisions: repo}, nil, nil, clk)
+		msgID := automaticMessageID
+		res, err := svc.CreateDecisionParity(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 5}, th, CreateDecisionParityInput{
+			ThreadID: 10, Text: "Ship it", SaidByHuman: true, MessageID: &msgID, ActorAgentID: 5,
+		})
+		if err != nil || res.SaidByHuman || res.Speaker != nil || repo.lastInsert.SaidByHuman || repo.lastInsert.SaidByAgent != nil {
+			t.Fatalf("got %+v, %v (insert %+v)", res, err, repo.lastInsert)
 		}
 	})
 }

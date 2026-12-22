@@ -28,6 +28,7 @@ const (
 	lockKeyStuckSessions    int64 = 0x61676f7261000009
 	lockKeyThreadZDR        int64 = 0x61676f726100000a
 	lockKeyWarmHibernate    int64 = 0x61676f726100000b
+	lockKeyAutoAnswers      int64 = 0x61676f726100000c
 
 	creditAlertTTL = 90 * 24 * time.Hour
 	creditAlertCap = 4096
@@ -68,6 +69,9 @@ type Config struct {
 	StuckSessionThreshold   time.Duration
 	// Location is the instance time zone of recurring wake-ups (nil: UTC).
 	Location *time.Location
+	// AutoAnswerNotBefore is the earliest departure of an automatic answer:
+	// the start of the server plus domain.AutoAnswerDelay (zero: set by Run).
+	AutoAnswerNotBefore time.Time
 }
 
 // DefaultConfig returns production defaults aligned with the background sweeper specification.
@@ -196,6 +200,7 @@ type Stores struct {
 	StuckSessions      workerports.StuckSessionRepository
 	ProjectMarks       ports.ProjectMarksRepository
 	ThreadZDR          ports.ThreadZDRNoticeRepository
+	AutoAnswers        workerports.AutoAnswerRepository
 }
 
 // Service executes all periodic background tasks in odea-server:
@@ -210,6 +215,7 @@ type Stores struct {
 type WarmHibernateOrchestrator interface {
 	RequestHandoff(ctx context.Context, actor domain.Actor, sessionID int64, in orchestrationapp.RequestHandoffInput) (domain.Handoff, error)
 	WakeHibernatedHandoffsForThread(ctx context.Context, threadID int64, excludeSessionID *int64) (int, error)
+	WakeHibernatedHandoffsForMessage(ctx context.Context, threadID int64, excludeSessionID *int64, msg domain.Message, replyParentSession *int64, humanAuthor bool) (int, []domain.SleepingSession, error)
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
 	// EndSleepingSession ends a sleeping session on behalf of the
 	// end-without-thread loop. It reports false when a wake-up claimed the
@@ -318,9 +324,16 @@ func NewService(
 	}
 }
 
+// AutoAnswerNotBefore is the earliest departure of an automatic answer.
+func (s *Service) AutoAnswerNotBefore() time.Time { return s.cfg.AutoAnswerNotBefore }
+
 // Run starts all fast loops and the periodic sweeper and blocks until ctx is
 // cancelled and every worker goroutine has exited cleanly.
 func (s *Service) Run(ctx context.Context) {
+	if s.cfg.AutoAnswerNotBefore.IsZero() {
+		s.cfg.AutoAnswerNotBefore = s.clock.Now().UTC().Add(domain.AutoAnswerDelay)
+	}
+
 	type loopSpec struct {
 		name     string
 		interval time.Duration
@@ -339,6 +352,7 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "stuck_sessions", interval: s.cfg.FastInterval, fn: s.RunStuckSessionsTick},
 		{name: "thread_zdr", interval: s.cfg.FastInterval, fn: s.RunThreadZDRTick},
 		{name: "warm_hibernate", interval: s.cfg.FastInterval, fn: s.RunWarmHibernateTick},
+		{name: "auto_answers", interval: s.cfg.FastInterval, fn: s.RunAutoAnswerTick},
 	}
 
 	if s.cfg.StaggerLoops && len(fastLoops) > 1 {

@@ -146,16 +146,25 @@ export function reconnectPaintKey(stream, sending, error) {
  * The questions of a read to notify: those whose `request_id` was never seen. Each one is
  * marked seen (`seen`, a Set, is updated). A quiet read (`quiet`: the first read, or the
  * first one after a Work / Personal filter change, whose questions arrive all at once) marks
- * without notifying.
+ * without notifying. A question about to be answered automatically notifies nothing and stays
+ * unseen: it notifies if it comes back to the person.
  */
 export function newQuestionsToNotify(questions, seen, quiet) {
   const out = [];
   for (const q of questions || []) {
-    if (!q || seen.has(q.request_id)) continue;
+    if (!q || q.auto_departs_at || seen.has(q.request_id)) continue;
     seen.add(q.request_id);
     if (!quiet) out.push(q);
   }
   return out;
+}
+
+/**
+ * How many questions wait for the person: not yet answered from here (`done`, a Set) and not
+ * about to be answered automatically.
+ */
+export function waitingQuestionCount(questions, done) {
+  return (questions || []).filter((q) => !(done && done.has(q.request_id)) && !q.auto_departs_at).length;
 }
 
 /**

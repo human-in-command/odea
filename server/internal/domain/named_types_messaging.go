@@ -192,6 +192,8 @@ type MessageEvent string
 
 // Message system events.
 const (
+	MessageEventAnswerAutomatic        MessageEvent = "answer_automatic"
+	MessageEventAnswerCorrected        MessageEvent = "answer_corrected"
 	MessageEventBlockRemark            MessageEvent = "block_remark"
 	MessageEventBlockStatus            MessageEvent = "block_status"
 	MessageEventClosed                 MessageEvent = "closed"

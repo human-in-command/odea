@@ -2,11 +2,8 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
-
-	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
@@ -29,16 +26,17 @@ func (r *MessagingRepo) InsertDecisionRecord(ctx context.Context, in messagingpo
 	return decID, nil
 }
 
-func (r *MessagingRepo) GetMessageThreadID(ctx context.Context, messageID int64) (int64, error) {
-	var msgThreadID int64
-	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `SELECT thread_id FROM messages WHERE id = $1`, messageID).Scan(&msgThreadID)
+func (r *MessagingRepo) GetCitedMessage(ctx context.Context, messageID int64) (domain.CitedMessage, error) {
+	var out domain.CitedMessage
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT m.thread_id, `+automaticAnswerSQL("m.id")+`
+		    OR EXISTS (SELECT 1 FROM auto_answers aa WHERE aa.message_id = m.id AND aa.status = 'sent')
+		FROM messages m WHERE m.id = $1
+	`, messageID).Scan(&out.ThreadID, &out.Automatic)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, domain.ErrNotFound
-		}
-		return 0, fmt.Errorf("lookup message %d thread: %w", messageID, err)
+		return out, fmt.Errorf("read cited message %d: %w", messageID, err)
 	}
-	return msgThreadID, nil
+	return out, nil
 }
 
 func (r *MessagingRepo) GetParticipantReadsFrom(ctx context.Context, threadID, agentID int64, sessionID *int64) (int64, error) {

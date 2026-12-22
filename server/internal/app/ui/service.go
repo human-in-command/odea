@@ -48,6 +48,8 @@ type Stores struct {
 	Questions             uiports.UIQuestionsRepository
 	Announcements         uiports.UIAnnouncementsRepository
 	QuestionReminders     uiports.QuestionReminderRepository
+	AutoAnswers           uiports.AutoAnswerRepository
+	AutoAnswerSettings    uiports.AutoAnswerSettingsRepository
 	ThreadAdmin           uiports.UIThreadAdminRepository
 	MessageThread         uiports.UIMessageThreadRepository
 	ForgeAliases          uiports.UIForgeAliasesRepository

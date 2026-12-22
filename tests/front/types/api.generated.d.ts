@@ -255,6 +255,64 @@ export interface Apiv3AttachmentUploadResponse {
   message?: Apiv3AttachmentUploadMessage;
 }
 
+/** Go: odea/shared/apiv3.AutoAnswerCitingDecision */
+export interface Apiv3AutoAnswerCitingDecision {
+  id: number;
+  text: string;
+  thread_id: number;
+}
+
+/** Go: odea/shared/apiv3.AutoAnswerCorrectionFacts */
+export interface Apiv3AutoAnswerCorrectionFacts {
+  agent_messages: number;
+  decisions: Apiv3AutoAnswerCitingDecision[] | null;
+  launched_sessions: number;
+  nobody_will_read: boolean;
+  received: boolean;
+  request_id: number;
+  status: Apiv3AutoAnswerStatus;
+}
+
+/** Go: odea/shared/apiv3.AutoAnswerCorrectionResponse */
+export interface Apiv3AutoAnswerCorrectionResponse {
+  message_id: number;
+  request_id: number;
+  status: Apiv3AutoAnswerStatus;
+  thread_id: number;
+}
+
+/** Go: odea/shared/apiv3.AutoAnswerFigures */
+export interface Apiv3AutoAnswerFigures {
+  option_1: number;
+  other_option: number;
+  text_only: number;
+  threshold: Apiv3AutoAnswerThreshold;
+}
+
+/** Go: odea/shared/apiv3.AutoAnswerHoldResponse */
+export interface Apiv3AutoAnswerHoldResponse {
+  request_id: number;
+  status: Apiv3AutoAnswerStatus;
+}
+
+/** Go: odea/shared/apiv3.AutoAnswerSetting */
+export interface Apiv3AutoAnswerSetting {
+  threshold: Apiv3AutoAnswerThreshold;
+  set_at: string | null;
+}
+
+/** Go: odea/shared/apiv3.AutoAnswerSettingsResponse */
+export interface Apiv3AutoAnswerSettingsResponse {
+  figures: Apiv3AutoAnswerFigures[] | null;
+  setting: Apiv3AutoAnswerSetting;
+}
+
+/** Go: odea/shared/apiv3.AutoAnswerStatus */
+export type Apiv3AutoAnswerStatus = 'corrected' | 'held' | 'sent';
+
+/** Go: odea/shared/apiv3.AutoAnswerThreshold */
+export type Apiv3AutoAnswerThreshold = 'from_80' | 'from_90' | 'from_95' | 'never';
+
 /** Go: odea/shared/apiv3.BillingTier */
 export type Apiv3BillingTier = 'free' | 'local' | 'paid';
 
@@ -5127,6 +5185,16 @@ export interface DomainAccountQuotaDelta {
 /** Go: odea/server/internal/domain.ActivityState */
 export type DomainActivityState = 'idle' | 'unknown' | 'waiting' | 'working';
 
+/** Go: odea/server/internal/domain.AnswerAutomaticEvent */
+export interface DomainAnswerAutomaticEvent {
+  request_id: number;
+}
+
+/** Go: odea/server/internal/domain.AnswerCorrectedEvent */
+export interface DomainAnswerCorrectedEvent {
+  request_id: number;
+}
+
 /** Go: odea/server/internal/domain.ArbitrationKind */
 export type DomainArbitrationKind = 'handoff' | 'relaunch' | 'spawn';
 
@@ -6247,7 +6315,7 @@ export interface DomainMandateEvent {
 }
 
 /** Go: odea/server/internal/domain.MessageEvent */
-export type DomainMessageEvent = 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
+export type DomainMessageEvent = 'answer_automatic' | 'answer_corrected' | 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
 
 /** Go: odea/server/internal/domain.MessageSecretState */
 export type DomainMessageSecretState = 'erased' | 'pending';
@@ -6414,7 +6482,7 @@ export interface DomainShowableSheet {
 }
 
 /** Go: odea/server/internal/domain.ThreadEvent */
-export type DomainThreadEvent = DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainWaitingTurnEvent | DomainWakeEvent;
+export type DomainThreadEvent = DomainAnswerAutomaticEvent | DomainAnswerCorrectedEvent | DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainWaitingTurnEvent | DomainWakeEvent;
 
 /** Go: odea/server/internal/domain.ThreadSheetState */
 export type DomainThreadSheetState = 'approved' | 'hidden' | 'not_showable' | 'pending';
@@ -6559,6 +6627,8 @@ export interface EnrollmentJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.EventDataByName */
 export interface EventDataByName {
+  answer_automatic: DomainAnswerAutomaticEvent;
+  answer_corrected: DomainAnswerCorrectedEvent;
   block_remark: DomainBlockRemarkEvent;
   block_status: DomainBlockStatusEvent;
   closed: DomainClosedEvent;
@@ -8463,6 +8533,7 @@ export interface UiForYouPayloadJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouQuestionJSON */
 export interface UiForYouQuestionJSON {
+  auto_departs_at?: string;
   all_spaces: boolean;
   spaces: string[] | null;
   author_agent_type?: string;
@@ -10220,6 +10291,7 @@ export interface Routes {
   'GET /api/v3/threads/{thread_id}/wakeups': Apiv3ListWakeupsResponse;
   'GET /api/v3/ui/activity': UiActivityListResponse;
   'GET /api/v3/ui/auth-factors': UiAuthFactorsResponse;
+  'GET /api/v3/ui/auto-answers': Apiv3AutoAnswerSettingsResponse;
   'GET /api/v3/ui/availabilities': UiAvailabilitiesListJSON;
   'GET /api/v3/ui/availabilities/{availability_id}/activity': UiAvailabilityActivityJSON;
   'GET /api/v3/ui/candidates': SessionCandidatesResponse;
@@ -10246,6 +10318,7 @@ export interface Routes {
   'GET /api/v3/ui/people': UiPeopleResponse;
   'GET /api/v3/ui/projects': Apiv3ProjectListResponse;
   'GET /api/v3/ui/projects/{repo_id}': Apiv3ProjectView;
+  'GET /api/v3/ui/question/{request_id}/correction': Apiv3AutoAnswerCorrectionFacts;
   'GET /api/v3/ui/quotas': UiQuotasResponse;
   'GET /api/v3/ui/quotas/forecast': UiQuotasForecastResponse;
   'GET /api/v3/ui/quotas/history': UiQuotaHistoryResponse;
@@ -10478,6 +10551,8 @@ export interface Routes {
   'POST /api/v3/ui/projects/{repo_id}/unmerge': Apiv3UnmergeResponse;
   'POST /api/v3/ui/projects/{repo_id}/verify': Apiv3ProjectView;
   'POST /api/v3/ui/question/{request_id}/close': UiQuestionCloseJSON;
+  'POST /api/v3/ui/question/{request_id}/correction': Apiv3AutoAnswerCorrectionResponse;
+  'POST /api/v3/ui/question/{request_id}/hold': Apiv3AutoAnswerHoldResponse;
   'POST /api/v3/ui/reconnect': Apiv3ReconnectFlowResponse;
   'POST /api/v3/ui/reconnects': UiReconnectStartedJSON;
   'POST /api/v3/ui/reconnects/{stream_id}/cancel': UiReconnectCancelJSON;
@@ -10593,6 +10668,7 @@ export interface Routes {
   'PUT /api/v3/threads/{thread_id}/access': Apiv3ThreadAccessSetResponse;
   'PUT /api/v3/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'PUT /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
+  'PUT /api/v3/ui/auto-answers': Apiv3AutoAnswerSettingsResponse;
   'PUT /api/v3/ui/machines/{id}/launches-elsewhere': UiMachineLaunchesElsewhereResponse;
   'PUT /api/v3/ui/me/display': Apiv3DisplayPreferenceResponse;
   'PUT /api/v3/ui/model-selection/levels': OrchestrationModelSelectionViewJSON;
