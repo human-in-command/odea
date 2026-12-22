@@ -47,6 +47,7 @@ type Paths struct {
 	Lock        string // state/connecteur.lock (single instance of the service)
 	French      string // state/french_aliases.json (use of the French command words)
 	Catalog     string // state/catalog.json (0600)
+	Secrets     string // state/session_secrets.json (0600)
 	Journal     string // logs/odea.log (or legacy journal/odea.log)
 	Backups     string // backups/ (or legacy sauvegardes/)
 }
@@ -97,6 +98,7 @@ func forDir(home, goos, folderName, binBase string) Paths {
 		Lock:        filepath.Join(stateDir, "connecteur.lock"),
 		French:      filepath.Join(stateDir, "french_aliases.json"),
 		Catalog:     filepath.Join(stateDir, "catalog.json"),
+		Secrets:     filepath.Join(stateDir, "session_secrets.json"),
 		Journal:     filepath.Join(logsDir, binBase+".log"),
 		Backups:     backupsDir,
 	}
