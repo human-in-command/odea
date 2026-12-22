@@ -98,6 +98,15 @@
 | **Access grant** | `access_grant` | Accès | A specific right an owner gives a user over one of their objects (machine, tool account). It is not used for exchanges between agents: that is availability. | "Camille may spawn on my server until Oct 15." |
 | **Audit log** | `audit_log` | Journal d'audit | The record of who did what, and on whose behalf. | "`api-core-claude` was made available to Data." |
 
+### Automatic answers
+
+| Term | Name in code | French term | Definition | Example |
+|---|---|---|---|---|
+| **Confidence** | `confidences` | Confiance | One integer from 0 to 100 per option of a card, in option order, total at most 100. Option 1 holds the strict maximum and is the recommendation. | `[90, 10]` |
+| **Stakes** | `stakes` | Enjeu | What a card commits when answered: `none`, `access`, `publication`, `spending`, `deletion`, `max_level` or `other`. Only `none` can be answered automatically. | `spending` |
+| **Auto-answer threshold** | `auto_answer_threshold` | Seuil de réponse automatique | The least confidence of option 1 from which a card is answered for the human: `never`, `from_95`, `from_90` or `from_80`. The human owns the global one, a project's owner owns the project one; it replaces the global one, stricter or looser. Each keeps the time of its last change, and a card older than that change is never answered. An absent global threshold means `never`. | `from_90` |
+| **Auto answer** | `auto_answer` | Réponse automatique | The single answer sent for a card, two minutes after it was posted: `held`, `sent`, then possibly `corrected` (`sent` to `corrected` only). | A card at 95 sent after two minutes. |
+
 ### Retired words
 
 The French list of retired words is in [glossary.fr.md](glossary.fr.md). In English:

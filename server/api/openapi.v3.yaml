@@ -26042,6 +26042,10 @@ components:
             - 'null'
         carrier:
           type: boolean
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -26087,6 +26091,8 @@ components:
             - request
             - system
         options: {}
+        project:
+          type: integer
         reactions:
           type:
             - array
@@ -26105,6 +26111,16 @@ components:
           type: boolean
         request:
           $ref: '#/components/schemas/Apiv3MessageRequest'
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type:
             - string
@@ -26461,6 +26477,10 @@ components:
             - 'null'
         carrier:
           type: boolean
+        confidences:
+          type: array
+          items:
+            type: integer
         content:
           type: string
         created_at:
@@ -26510,6 +26530,8 @@ components:
             - $ref: '#/components/schemas/Apiv3RequestStatus'
             - type: 'null'
         options: {}
+        project:
+          type: integer
         reactions:
           type:
             - array
@@ -26528,6 +26550,16 @@ components:
           type: boolean
         request:
           $ref: '#/components/schemas/Apiv3MyRequestSummary'
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
         summary:
           type:
             - string

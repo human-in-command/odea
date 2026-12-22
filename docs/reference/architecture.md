@@ -130,3 +130,9 @@ Individual coding harnesses are treated as interchangeable execution engines ben
 ### 2.8 Operational Sobriety & JSONL Rotating Telemetry
 - Minimal runtime footprint: single Go server binary + PostgreSQL 17 + S3/MinIO, 0 JS build dependencies, minimal zero-CGO Go connector dependencies.
 - Built-in passive telemetry (frontend `longtask` / `Server-Timing` + backend slow SQL / latency & RAM metrics) writes to local `0600` rotating JSONL logs — no Prometheus/Grafana stack required.
+
+### 2.9 Automatic Answers to Cards
+- A card carries `confidences` (one integer 0-100 per option, option 1 the strict maximum and the recommendation, total at most 100), `stakes` (`none`, `access`, `publication`, `spending`, `deletion`, `max_level`, `other`) and the project of the posting session, in `messages` columns (`confidences`, `stakes`, `project_id`).
+- The human's global threshold (`users`) and a project's threshold (`repositories`) are `never`, `from_95`, `from_90` or `from_80`, each with the time of its last change; an absent global means `never`, an absent project threshold means "use the global one", and a set project threshold replaces the global one in both directions.
+- One pure rule, `domain.PlanAutoAnswer(card, thresholds, now)`, returns the departure time (card time + 2 minutes) or the reason the card stays with the human, checked in a fixed order: `no_options`, `no_recommendation`, `no_confidence`, `stakes`, `foreign_author`, `shared_thread`, `several_humans`, `held`, `off`, `before_setting`, `below_threshold`. Nothing is stored before sending.
+- At most one `auto_answers` row per card, `held`, `sent` or `corrected` (`sent` to `corrected` only), with the chosen `option` and the `answer_message_id` of the message that carries the answer, both empty until a later lot fills them in the same transaction as the answer. Refusal `stakes_required` (409) is declared; approvals of the maximum level reuse `approval_not_human`.

@@ -434,6 +434,9 @@ export type Apiv3CapabilityLevel = 'installation' | 'machine' | 'provider' | 'se
 /** Go: odea/shared/apiv3.CapabilityStaleKind */
 export type Apiv3CapabilityStaleKind = 'guide' | 'skill';
 
+/** Go: odea/shared/apiv3.CardStakes */
+export type Apiv3CardStakes = 'access' | 'deletion' | 'max_level' | 'none' | 'other' | 'publication' | 'spending';
+
 /** Go: odea/shared/apiv3.CatalogContextWindow */
 export interface Apiv3CatalogContextWindow {
   tokens: number;
@@ -1811,8 +1814,11 @@ export interface Apiv3Message {
   summary: string | null;
   reply_to: number | null;
   reply_to_defaulted: boolean;
+  confidences?: number[];
   options: Untyped;
+  project?: number;
   recommended: number | null;
+  stakes?: Apiv3CardStakes;
   carrier: boolean;
   files: Apiv3MessageFile[] | null;
   created_at: string;
@@ -1971,8 +1977,11 @@ export interface Apiv3MyRequestItem {
   summary: string | null;
   reply_to: number | null;
   reply_to_defaulted: boolean;
+  confidences?: number[];
   options: Untyped;
+  project?: number;
   recommended: number | null;
+  stakes?: Apiv3CardStakes;
   carrier: boolean;
   files: Apiv3MessageFile[] | null;
   created_at: string;

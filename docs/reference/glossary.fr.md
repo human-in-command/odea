@@ -98,6 +98,15 @@
 | **Accès** | `access_grant` | Un droit précis donné par un propriétaire sur un de ses objets (machine, compte d'outil) à un utilisateur. Il ne sert pas aux échanges entre agents : pour cela, il y a la mise à disposition. | « Camille peut lancer sur mon serveur jusqu'au 15/10. » |
 | **Journal d'audit** | `audit_log` | La trace de qui a fait quoi, et au nom de qui. | « `api-core-claude` a été mis à disposition de Data. » |
 
+### Les réponses automatiques
+
+| Terme | Nom dans le code | Définition | Exemple |
+|---|---|---|---|
+| **Confiance** | `confidences` | Un entier de 0 à 100 par option d'une carte, dans l'ordre des options, total au plus 100. L'option 1 a le maximum strict et est la recommandation. | `[90, 10]` |
+| **Enjeu** | `stakes` | Ce qu'une carte engage quand on y répond : `none`, `access`, `publication`, `spending`, `deletion`, `max_level` ou `other`. Seul `none` peut recevoir une réponse automatique. | `spending` |
+| **Seuil de réponse automatique** | `auto_answer_threshold` | La confiance minimale de l'option 1 à partir de laquelle une carte reçoit une réponse à la place de l'humain : `never`, `from_95`, `from_90` ou `from_80`. L'humain possède le seuil global, le propriétaire d'un projet celui du projet, qui remplace le global, plus strict ou plus large. Chacun garde l'heure de son dernier changement, et une carte plus ancienne que ce changement n'est jamais répondue. Un seuil global absent vaut `never`. | `from_90` |
+| **Réponse automatique** | `auto_answer` | L'unique réponse envoyée pour une carte, deux minutes après sa publication : `held`, `sent`, puis éventuellement `corrected` (`sent` vers `corrected` seulement). | Une carte à 95 envoyée après deux minutes. |
+
 ### Mots retirés
 
 | On ne dit plus | On dit |
