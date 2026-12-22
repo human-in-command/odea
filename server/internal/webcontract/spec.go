@@ -25,8 +25,8 @@ type specOp struct {
 
 var specMethods = []string{"get", "put", "post", "delete", "patch"}
 
-// ReadSpec parses an OpenAPI 3 document. Operations listed under
-// x-odea-transitional-aliases count as documented routes without a schema.
+// ReadSpec parses an OpenAPI 3 document. Only the operations under paths count
+// as documented routes.
 func ReadSpec(data []byte) (*Spec, error) {
 	var doc map[string]any
 	if err := yaml.Unmarshal(data, &doc); err != nil {
@@ -45,18 +45,6 @@ func ReadSpec(data []byte) (*Spec, error) {
 			if op, ok := methods[m].(map[string]any); ok {
 				method := strings.ToUpper(m)
 				s.ops[opKey(method, path)] = &specOp{label: method + " " + path, schema: successSchema(op)}
-			}
-		}
-	}
-	aliases, _ := doc["x-odea-transitional-aliases"].([]any)
-	for _, a := range aliases {
-		alias, _ := a.(map[string]any)
-		method, _ := alias["method"].(string)
-		path, _ := alias["alias"].(string)
-		if method != "" && path != "" {
-			key := opKey(method, path)
-			if _, taken := s.ops[key]; !taken {
-				s.ops[key] = &specOp{label: method + " " + path}
 			}
 		}
 	}

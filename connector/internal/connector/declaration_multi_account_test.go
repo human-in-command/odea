@@ -68,7 +68,7 @@ func TestToolSupportsParallelAccountsContract(t *testing.T) {
 		t.Fatal("opencode must declare SupportsParallelAccounts() == true")
 	}
 	if contract.ToolSupportsParallelAccounts(cl) {
-		t.Fatal("claude-code must declare SupportsParallelAccounts() == false in V1")
+		t.Fatal("claude-code must declare SupportsParallelAccounts() == false by design")
 	}
 }
 

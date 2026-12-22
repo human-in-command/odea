@@ -50,10 +50,12 @@ const (
 	serverReady    = 20 * time.Second
 	serverStopWait = 3 * time.Second
 	drainQuiet     = 1500 * time.Millisecond
-	drainMax       = 45 * time.Second // what the server still has to do once the run is out
-	finalLimit     = 200              // the first window of the final reading (it grows back to the first message handed)
-	maxLimit       = 3200             // past it the reading fails
-	drainErrors    = 5                // consecutive failed readings before giving up
+	drainMax       = 45 * time.Second       // what the server still has to do once the run is out
+	finalLimit     = 200                    // the first window of the final reading (it grows back to the first message handed)
+	maxLimit       = 3200                   // past it the reading fails
+	drainErrors    = 5                      // consecutive failed readings before giving up
+	recoverTries   = 10                     // readings of the final record when nothing was posted to the turn
+	recoverPause   = 200 * time.Millisecond // between those readings (`quiet` in tests wins)
 )
 
 // serverFile: what the helper tells of its server.
@@ -344,7 +346,9 @@ func ownServer(hc *http.Client, url, pw string) bool {
 // waited for — a message posted in the last instant is answered, not killed with the
 // server — and the messages answered are written down.
 // A run that failed (a refused quota, an error) leaves nothing to wait for: the
-// record is read once.
+// record is read once. Whether the turn's text is read back from the server follows
+// the stream's own facts (no text, no error event), never the run's exit code: the
+// verdict on the turn is read from its output, and read back the same way.
 func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan struct{}) {
 	if o.serverFile != "" {
 		_ = os.WriteFile(turnClosedPath(o.serverFile), []byte("closed"), 0o600)
@@ -362,10 +366,8 @@ func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan s
 	// unless the run's own stream missed the turn's text.
 	if !anySend(o.serverFile) {
 		text := ""
-		if !runFailed && r.Session != "" && r.Steps > 0 && r.Text == "" {
-			if msgs, err := fetchMessages(hc, url, pw, r.Session, pollLimit); err == nil {
-				text = maskSecret(lastAssistantText(msgs), pw)
-			}
+		if r.Session != "" && r.Steps > 0 && r.Text == "" && r.ErrMessage == "" {
+			text = maskSecret(recoveredText(o, hc, url, pw, r.Session, stop), pw)
 		}
 		appendAnswered(o.out, r.Session, nil, text)
 		return
@@ -394,6 +396,7 @@ func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan s
 		}
 		select {
 		case <-stop:
+			appendRecoveredText(o.out, sid, r, pw, msgs, err)
 			return
 		case <-time.After(time.Second):
 		}
@@ -401,14 +404,59 @@ func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan s
 	if err != nil || (!runFailed && !settled(msgs)) {
 		// No complete record (a reading that failed, or the server still busy when the wait
 		// ran out): the connector decides nothing from it — the hands stay held, neither
-		// acknowledged nor given back (the model may have received them).
+		// acknowledged nor given back (the model may have received them). The turn's text
+		// already read back is still saved, without the record's closing line.
+		appendRecoveredText(o.out, sid, r, pw, msgs, err)
 		return
 	}
 	text := ""
-	if !runFailed && r.Text == "" {
+	if r.Text == "" && r.ErrMessage == "" && completedAnswer(msgs) {
 		text = maskSecret(lastAssistantText(msgs), pw)
 	}
 	appendAnswered(o.out, sid, msgs, text)
+}
+
+// recoveredText: the turn's assistant text read back from its server when nothing was
+// posted to the turn — a bounded number of readings, a short pause between them, until
+// a completed answer stands in the listing. "": no reading carried one.
+func recoveredText(o helperOptions, hc *http.Client, url, pw, sid string, stop <-chan struct{}) string {
+	pause := o.quiet
+	if pause <= 0 {
+		pause = recoverPause
+	}
+	for i := 0; i < recoverTries; i++ {
+		if msgs, err := fetchMessages(hc, url, pw, sid, pollLimit); err == nil && completedAnswer(msgs) {
+			return lastAssistantText(msgs)
+		}
+		if i+1 == recoverTries {
+			break
+		}
+		select {
+		case <-stop:
+			return ""
+		case <-time.After(pause):
+		}
+	}
+	return ""
+}
+
+// appendRecoveredText: the turn's final assistant text, read back from the server when
+// the stream carried none and no error — written without the record's closing line, so
+// the hands stay held: only the text is saved, nothing is decided from it.
+func appendRecoveredText(out, sid string, r Result, pw string, msgs []sessionMessage, err error) {
+	if err != nil || r.Text != "" || r.ErrMessage != "" || !completedAnswer(msgs) {
+		return
+	}
+	text := maskSecret(lastAssistantText(msgs), pw)
+	if text == "" {
+		return
+	}
+	f, err := os.OpenFile(out, os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return
+	}
+	defer func() { _ = f.Close() }()
+	_, _ = f.WriteString(odeaTextLine(sid, text) + "\n")
 }
 
 // appendAnswered: one `odea_entered` line per answered message carrying a hand marker,
@@ -425,8 +473,7 @@ func appendAnswered(out, sid string, msgs []sessionMessage, text string) {
 		_, _ = w.WriteString(line + "\n")
 	}
 	if text != "" {
-		b, _ := json.Marshal(odeaEvent{Type: "odea_text", SessionID: sid, Part: odeaEventPart{Text: text}})
-		_, _ = w.WriteString(string(b) + "\n")
+		_, _ = w.WriteString(odeaTextLine(sid, text) + "\n")
 	}
 	_, _ = w.WriteString(`{"type":"odea_entered_done"}` + "\n")
 	_ = w.Flush()

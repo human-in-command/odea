@@ -13,7 +13,7 @@ import { tp } from '../i18n/i18n-pure.js';
 
 /** the gestures on a block in the deck screen: the signal line, choosing a block, going to the next, turning a card, deciding and its buttons, and where the focus goes after a decision. */
 export function createDeckDecide({
-  signal, setCurrent, panelOf, reading, light, local, draw, readingZone, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, words, read,
+  signal, setCurrent, panelOf, draw, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, words, read,
 }) {
   /**
    * A brief status line (a deposit refused in the contents); `ok`: a successful action
@@ -32,16 +32,6 @@ export function createDeckDecide({
   function choose(id, scroll) {
     if (id === null || id === undefined) return;
     setCurrent(panelOf(id));
-    // a document to read: the chosen block lights in the contents; chosen in contents, it
-    // goes up to the top of the page and stays lit during smooth scrolling
-    if (reading()) light(id);
-    if (scroll && reading()) {
-      local.upToTargeted = Date.now() + 1200;
-      draw();
-      const el = readingZone().querySelector(`.trv-bl[data-bloc="${id}"]`);
-      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      return;
-    }
     draw();
     if (scroll && state.mode === 'bureau') {
       const el = center.querySelector(`[data-bloc="${id}"]`);
@@ -50,7 +40,7 @@ export function createDeckDecide({
   }
 
   function go(direction) {
-    const v = neighbor(ids(), reading() && state.lu !== null ? state.lu : state.courant, direction);
+    const v = neighbor(ids(), state.courant, direction);
     if (v !== null) { stack.dataset.sens = direction > 0 ? 'suivant' : 'precedent'; choose(v, true); }
   }
 

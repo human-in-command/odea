@@ -13,6 +13,7 @@ import { layerPath } from '../documents/documents-screen-pure.js';
 import { doneForm } from './decks-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { documentFeedbackPath, pastLabel } from './decks-pure.js';
+import { pendingRemarkCount, roundAfterGesture } from './decks-round-pure.js';
 import { IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
 
 /** @param {HTMLElement} box @param {string} question @param {string} hint @param {() => void} onConfirm */
@@ -173,11 +174,9 @@ export function createDeckActions({
         if (local.reviewGenInput) local.reviewGenInput.value = '';
       }
       const apiAction = action === 'discuss' ? 'send' : action;
-      const hasPending = (state.passeChoix || 0) + (state.passeNotes || 0) > 0;
+      const hasPending = (state.passeChoix || 0) + pendingRemarkCount(state.doc) > 0;
       if (apiAction !== 'send' || hasPending || action === 'send') {
-        const body = { action: apiAction };
-        if (state.remarqueIdInitial !== null) body.since_remark_id = state.remarqueIdInitial;
-        await api('POST', documentFeedbackPath(tid, docId), body);
+        await api('POST', documentFeedbackPath(tid, docId), { action: apiAction });
       }
     } catch (e) {
       state.geste = false;
@@ -188,17 +187,11 @@ export function createDeckActions({
     if (state.demonte) return;
     const cat = pageCategory(state.doc);
     if (state.doc) {
-      state.doc = { ...state.doc, state: 'reviewed', reviewed_at: new Date().toISOString() };
+      state.doc = { ...roundAfterGesture(state.doc), state: 'reviewed', reviewed_at: new Date().toISOString() };
       signalDoc();
     }
     state.passeChoix = 0;
-    state.passeNotes = 0;
     state.feedbackSent = true;
-    const allIds = [
-      ...(state.remarques || []).map((r) => r.id),
-      ...(state.blocs || []).flatMap((b) => (b.remarks || []).map((r) => r.id)),
-    ].filter((n) => Number.isFinite(n));
-    if (allIds.length) state.remarqueIdInitial = Math.max(...allIds);
 
     if (action === 'discuss') {
       setHuman({ state: 'open' });
@@ -285,8 +278,8 @@ export function createDeckActions({
     const tel = state.mode === 'mobile';
     const f = d && cat === 'trancher' ? doneForm(d, state.blocs) : null;
     const s = state.suivant;
-    const past = pastLabel(state.passeChoix, state.passeNotes);
-    const aFeedback = (state.passeChoix + state.passeNotes) > 0
+    const past = pastLabel(state.passeChoix, pendingRemarkCount(d));
+    const aFeedback = (state.passeChoix + pendingRemarkCount(d)) > 0
       || (state.blocs || []).some((b) => !b.archived && (b.status === 'to_redo' || ((b.remarks || []).some((r) => !r.resolved_at && r.by && r.by.agent_type === IDENTITY_HUMAN))));
     const sig = [d ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0, f ? `${f.forme}${f.reste}` : '',
       s ? `${s.thread_id}:${s.id}` : '', canWrite() ? 1 : 0, past, aFeedback ? 1 : 0].join('|');

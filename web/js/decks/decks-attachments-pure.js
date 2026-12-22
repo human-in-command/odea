@@ -235,6 +235,19 @@ export function isFilesLine(m) {
 
 
 /**
+ * A handoff lifecycle line the server still advances in place (one line per handoff, stage
+ * after stage): as long as it carries a transitional stage, the open thread rereads it. A
+ * completed takeover omits "stage", which stops the rereads.
+ * @param {any} m a thread message
+ */
+export function isHandoffStageLine(m) {
+  if (!m || m.event !== 'invited') return false;
+  const handoff = m.event_data && m.event_data.handoff;
+  const stage = handoff && handoff.stage;
+  return stage === 'note_deposited' || stage === 'launch_requested';
+}
+
+/**
  * The grouped lines an addition can still rewrite in place (the server extends them for
  * `windowSeconds` seconds after their last addition, `pieces.regroupement_s`): the open thread
  * rereads them. A one-minute margin covers clock drift. Returns their ids.
@@ -242,6 +255,10 @@ export function isFilesLine(m) {
 export function linesToReread(messageList, now, windowSeconds = 300) {
   const out = [];
   for (const m of messageList || []) {
+    if (isHandoffStageLine(m)) {
+      out.push(m.id);
+      continue;
+    }
     if (!isFilesLine(m)) continue;
     const t = Date.parse(m.event_data.last_at || m.created_at || '');
     if (Number.isFinite(t) && now - t <= (windowSeconds + 60) * 1000) out.push(m.id);

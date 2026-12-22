@@ -44,8 +44,9 @@ func (s *Service) ListDeckInboxRows(
 	userID int64,
 	threadID *int64,
 	onlyIDs []int64,
+	scope domain.DeckInboxScope,
 ) ([]contentports.DeckInboxQueryRow, error) {
-	rows, err := s.stores.UIDocReads.ListDeckInboxRows(ctx, userID, threadID, onlyIDs)
+	rows, err := s.stores.UIDocReads.ListDeckInboxRows(ctx, userID, threadID, onlyIDs, scope)
 	if err != nil {
 		return nil, err
 	}

@@ -474,6 +474,9 @@ export type Apiv3CapabilityLevel = 'installation' | 'machine' | 'provider' | 'se
 /** Go: odea/shared/apiv3.CapabilityStaleKind */
 export type Apiv3CapabilityStaleKind = 'guide' | 'skill';
 
+/** Go: odea/shared/apiv3.CardStakes */
+export type Apiv3CardStakes = 'access' | 'deletion' | 'max_level' | 'none' | 'other' | 'publication' | 'spending';
+
 /** Go: odea/shared/apiv3.CatalogContextWindow */
 export interface Apiv3CatalogContextWindow {
   tokens: number;
@@ -810,6 +813,8 @@ export interface Apiv3DeckDetailResponse {
   human_state: Apiv3DocumentHumanState;
   feedback?: Apiv3DeckFeedbackLookup;
   refs?: Apiv3TextRefsResponse;
+  pending_remark_ids: number[] | null;
+  pending_remarks: number;
 }
 
 /** Go: odea/shared/apiv3.DeckFeedbackLookup */
@@ -1910,8 +1915,11 @@ export interface Apiv3Message {
   summary: string | null;
   reply_to: number | null;
   reply_to_defaulted: boolean;
+  confidences?: number[];
   options: Untyped;
+  project?: number;
   recommended: number | null;
+  stakes?: Apiv3CardStakes;
   carrier: boolean;
   files: Apiv3MessageFile[] | null;
   created_at: string;
@@ -2070,8 +2078,11 @@ export interface Apiv3MyRequestItem {
   summary: string | null;
   reply_to: number | null;
   reply_to_defaulted: boolean;
+  confidences?: number[];
   options: Untyped;
+  project?: number;
   recommended: number | null;
+  stakes?: Apiv3CardStakes;
   carrier: boolean;
   files: Apiv3MessageFile[] | null;
   created_at: string;
@@ -6209,6 +6220,7 @@ export interface MessagingMessageItemResponse {
   attachment?: Apiv3MessageAttachment;
   author: Apiv3AgentIdentity | null;
   carrier: boolean;
+  confidences?: number[];
   content: string;
   created_at: string;
   deleted: boolean;
@@ -6229,6 +6241,7 @@ export interface MessagingMessageItemResponse {
   id: number;
   kind: Apiv3MessageKind;
   options: Untyped;
+  project?: number;
   reactions: Apiv3ReactionGroup[] | null;
   recommended: number | null;
   removed_at: string | null;
@@ -6237,6 +6250,7 @@ export interface MessagingMessageItemResponse {
   request: Apiv3MessagePageRequest | null;
   secret?: MessagingMessageSecretResponse;
   secret_like: string[] | null;
+  stakes?: Apiv3CardStakes;
   summary: string | null;
   thread_id: number;
   withdrawn_at: string | null;
@@ -8608,6 +8622,7 @@ export interface UiOverviewSession {
   answer: SessionAnswerView | null;
   hibernated: boolean;
   hibernated_at: string | null;
+  spawn_parent_code: string | null;
   delivery_blocked: string | null;
   waiting: boolean | null;
   started_at: string;

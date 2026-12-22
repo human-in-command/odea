@@ -114,11 +114,12 @@ func TestContentSharedWireParity(t *testing.T) {
 		}, `{"document_id":2,"deck_id":2,"title":"Deck","origin_thread_id":10,"target_thread_id":11,"access_mode":"read","effective_access_mode":"read","changed":true,"message_id":90}`)
 
 		assertExact(t, "DeckDetailResponse", deckDetailResponse{
-			DeckResponse:  deck,
-			ModifiedAt:    ts,
-			GlobalRemarks: []remarkResponse{},
-			HumanState:    deckHumanState{State: domain.HumanReadStateOpen},
-		}, `{"id":2,"thread_id":10,"origin_thread_id":10,"origin_thread_subject":"Main","is_origin":true,"access_mode":"edit","effective_access_mode":"edit","origin_has_active_gateway":false,"attached_threads":[{"thread_id":11,"thread_subject":"Sub","thread_state":"open","is_origin":false,"access_mode":"read","pinned":false,"pinned_at":null,"pinned_by":null,"attached_at":"2026-12-20T10:00:00Z"}],"attached_count":1,"title":"Deck","nature":"decide","choices":[{"key":"keep","label":"Keep","resume":false}],"laid_out":false,"audience":"human","question":null,"turn":"none","state":"ready","round":1,"ready_at":null,"reviewed_at":null,"legacy_document_id":null,"owner":{"agent_type":"claude","handle":null,"machine":null,"name":"agent-a","repo":null,"session_code":null,"session_id":null,"session_role":"dev"},"created_at":"2026-12-20T10:00:00Z","archived":false,"archived_at":null,"archived_by":null,"pinned":false,"pinned_at":null,"pinned_by":null,"block_count":1,"modified_at":"2026-12-20T10:00:00Z","global_remarks":[],"open_proposals":0,"to_review":0,"human_state":{"human":null,"state":"open","comment":null,"opened_at":null,"filed_at":null}}`)
+			DeckResponse:     deck,
+			ModifiedAt:       ts,
+			GlobalRemarks:    []remarkResponse{},
+			HumanState:       deckHumanState{State: domain.HumanReadStateOpen},
+			PendingRemarkIDs: []int64{},
+		}, `{"id":2,"thread_id":10,"origin_thread_id":10,"origin_thread_subject":"Main","is_origin":true,"access_mode":"edit","effective_access_mode":"edit","origin_has_active_gateway":false,"attached_threads":[{"thread_id":11,"thread_subject":"Sub","thread_state":"open","is_origin":false,"access_mode":"read","pinned":false,"pinned_at":null,"pinned_by":null,"attached_at":"2026-12-20T10:00:00Z"}],"attached_count":1,"title":"Deck","nature":"decide","choices":[{"key":"keep","label":"Keep","resume":false}],"laid_out":false,"audience":"human","question":null,"turn":"none","state":"ready","round":1,"ready_at":null,"reviewed_at":null,"legacy_document_id":null,"owner":{"agent_type":"claude","handle":null,"machine":null,"name":"agent-a","repo":null,"session_code":null,"session_id":null,"session_role":"dev"},"created_at":"2026-12-20T10:00:00Z","archived":false,"archived_at":null,"archived_by":null,"pinned":false,"pinned_at":null,"pinned_by":null,"block_count":1,"modified_at":"2026-12-20T10:00:00Z","global_remarks":[],"open_proposals":0,"to_review":0,"human_state":{"human":null,"state":"open","comment":null,"opened_at":null,"filed_at":null},"pending_remark_ids":[],"pending_remarks":0}`)
 	})
 
 	t.Run("Block and remark responses", func(t *testing.T) {

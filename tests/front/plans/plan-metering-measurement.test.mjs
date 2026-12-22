@@ -415,7 +415,12 @@ const fakeStorage = {
   getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
   setItem: (k, v) => { storeMap.set(k, v); },
 };
-egal('readPlansFolded absent -> false', readPlansFolded(null), false);
+egal('readPlansFolded storage refused -> true (folded)', readPlansFolded(null), true);
+egal('readPlansFolded nothing saved -> true (folded)', readPlansFolded({ getItem: () => null }), true);
+egal('readPlansFolded saved 1 -> true (folded)', readPlansFolded({ getItem: () => '1' }), true);
+egal('readPlansFolded saved 0 -> false (unfolded)', readPlansFolded({ getItem: () => '0' }), false);
+egal('readPlansFolded getItem throws -> true (folded)',
+  readPlansFolded({ getItem: () => { throw new Error('refused'); } }), true);
 egal('writePlansFolded absent -> false', writePlansFolded(null, true), false);
 egal('writePlansFolded/readPlansFolded persiste la préférence',
   [writePlansFolded(fakeStorage, true), readPlansFolded(fakeStorage), storeMap.get(PLANS_FOLDED_KEY),

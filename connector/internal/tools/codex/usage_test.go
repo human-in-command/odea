@@ -3,6 +3,11 @@ package codex
 import (
 	"encoding/json"
 	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -326,5 +331,129 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 	got, _ = cUnreported.ReadTokens(s)
 	if got == nil || got.WithCacheWrite || got.CacheWrite != 0 {
 		t.Fatalf("expected WithCacheWrite=false when omitted, got %+v", got)
+	}
+}
+
+// joinedTo: `c` holds a client joined to a fake daemon that gives `a`.
+func joinedTo(t *testing.T, c *Codex, a answer) {
+	t.Helper()
+	sock := filepath.Join(shortFolder(t), "control.sock")
+	if err := os.WriteFile(sock, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	probe := realProbe(t)
+	d := NewDaemon(sock, nil)
+	d.compose = func() (net.Conn, error) {
+		client, server := net.Pipe()
+		go serveDaemon(server, probe, a)
+		return client, nil
+	}
+	joined := onJoined(d)
+	c.dmu.Lock()
+	c.daemon = d
+	c.dmu.Unlock()
+	d.Start()
+	await(t, joined)
+}
+
+func rateLimitsAnswer(result string) answer {
+	return answer{method: rateLimitsReadMethod, result: json.RawMessage(result), asked: &atomic.Int32{}}
+}
+
+func TestRateLimitsAreReadWithoutSession(t *testing.T) {
+	c := trialCodex(t, nil)
+	now := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
+	c.usage.now = func() time.Time { return now }
+	reset := now.Add(3 * time.Hour)
+	a := rateLimitsAnswer(`{"rateLimits":{"planType":"plus","primary":{"usedPercent":25,` +
+		`"windowDurationMins":300,"resetsAt":` + itoa(reset.Unix()) + `},"secondary":null}}`)
+	joinedTo(t, c, a)
+
+	got := c.ReadSessionQuotas()
+	if got == nil || got.Plan != "plus" || len(got.Windows) != 1 {
+		t.Fatalf("quotas: %+v", got)
+	}
+	if w := got.Windows[0]; w.Window != "5h" || w.Utilization != 25 || w.ResetAt != reset.Format(time.RFC3339) {
+		t.Fatalf("window: %+v", w)
+	}
+
+	// The reading is recent: no other request until it is too old.
+	now = now.Add(RateLimitFreshness)
+	c.ReadSessionQuotas()
+	if n := a.asked.Load(); n != 1 {
+		t.Fatalf("requests while recent: %d", n)
+	}
+	now = now.Add(time.Second)
+	c.ReadSessionQuotas()
+	if n := a.asked.Load(); n != 2 {
+		t.Fatalf("requests once too old: %d", n)
+	}
+}
+
+func TestRecentNotificationAvoidsTheRead(t *testing.T) {
+	c := trialCodex(t, nil)
+	a := rateLimitsAnswer(`{}`)
+	joinedTo(t, c, a)
+	c.usage.Handle(msg("account/rateLimits/updated", `{"rateLimits":{"primary":{"usedPercent":7}}}`))
+	if got := c.ReadSessionQuotas(); got == nil || len(got.Windows) != 1 || a.asked.Load() != 0 {
+		t.Fatalf("quotas: %+v, requests: %d", got, a.asked.Load())
+	}
+}
+
+func TestFailedRateLimitsReadLeavesThePlanUnmeasured(t *testing.T) {
+	unknown := realProbe(t)
+	for name, tc := range map[string]struct {
+		given answer
+		why   string
+	}{
+		"no window":      {answer{result: json.RawMessage(`{"rateLimits":{}}`)}, readEmpty},
+		"refusal":        {answer{err: &RPCError{Code: -32000, Message: "not logged in"}}, readRefused},
+		"timeout":        {answer{}, readUnanswered},
+		"unknown method": {answer{err: unknownMethod(unknown, rateLimitsReadMethod)}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := trialCodex(t, nil)
+			if tc.why == readUnanswered {
+				c.rateLimitsTimeout = 50 * time.Millisecond
+			}
+			now := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
+			c.usage.now = func() time.Time { return now }
+			a := tc.given
+			a.method, a.asked = rateLimitsReadMethod, &atomic.Int32{}
+			joinedTo(t, c, a)
+
+			// One request per interval, however often the plan is looked at.
+			for range 3 {
+				got := c.ReadSessionQuotas()
+				if tc.why == "" && got != nil {
+					t.Fatalf("want nil, got %+v", got)
+				}
+				if tc.why != "" && (got == nil || len(got.Windows) != 0 || got.Unmeasured != tc.why) {
+					t.Fatalf("want %q, got %+v", tc.why, got)
+				}
+			}
+			if n := a.asked.Load(); n != 1 {
+				t.Fatalf("requests in the interval: %d", n)
+			}
+			now = now.Add(rateLimitsReadEvery)
+			c.ReadSessionQuotas()
+			if n := a.asked.Load(); n != 2 {
+				t.Fatalf("requests after the interval: %d", n)
+			}
+		})
+	}
+}
+
+// unknownMethod: the real refusal of an unknown method, from a daemon whose
+// list no longer holds `method`.
+func unknownMethod(probe *RPCError, method string) *RPCError {
+	return &RPCError{Code: probe.Code, Message: strings.ReplaceAll(probe.Message, "`"+method+"`, ", "")}
+}
+
+func TestRateLimitsReadStartsNothing(t *testing.T) {
+	c := trialCodex(t, nil)
+	c.startDaemon = func() error { t.Fatal("daemon started"); return nil }
+	if got := c.ReadSessionQuotas(); got != nil || c.daemonIfStarted() != nil {
+		t.Fatalf("quotas: %+v, client created: %v", got, c.daemonIfStarted() != nil)
 	}
 }

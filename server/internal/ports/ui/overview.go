@@ -57,6 +57,8 @@ type UIOverviewSessionRow struct {
 	AccountLabel     string
 	Hibernated       bool
 	HibernatedAt     *time.Time
+	// SpawnParentCode is the code of the session whose spawn action created this one.
+	SpawnParentCode *string
 }
 
 // UIOverviewSessionAncestor holds one node in the recursive relaunch_of lineage.

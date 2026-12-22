@@ -12,16 +12,19 @@
  * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageHeadline} Apiv3UsageHeadline
  * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageSubscriptionsSummary} Apiv3UsageSubscriptionsSummary
  * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaWindow} Apiv3UsagePaidQuotaWindow
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaEstimate} Apiv3UsagePaidQuotaEstimate
  * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageAccountActivity} Apiv3UsageAccountActivity
  * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageHandoffsSummary} Apiv3UsageHandoffsSummary
  * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageContextCostSummary} Apiv3UsageContextCostSummary
  * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3UsageContextBucket} Apiv3UsageContextBucket
+ * @typedef {import('../../../tests/front/types/api.generated.js').Apiv3BillingTier} Apiv3BillingTier
  */
 
 import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatDecimal, formatInteger, formatPercent, formatShortDayDateTime,
   formatShortDayTime, formatTokensShort, formatUsd } from '../core/formats-pure.js';
 import { moment } from '../plans/quota-forecast-pure.js';
+import { classifyQuotaCardState, formatGaugeDelta } from './usage-quota-share-pure.js';
 
 const IMMINENT_MS = 2 * 3600e3;
 
@@ -33,9 +36,9 @@ const PRESSURE_VERDICTS = new Set(['full', 'runs_out', 'likely_runs_out']);
 /** @type {ReadonlySet<string>} */
 const HOLDING_VERDICTS = new Set(['holds', 'likely_holds']);
 
-/** @param {string|null|undefined} [lang] @returns {string} */
+/** @param {string|null|undefined} [lang] @returns {'fr'|'en'} */
 function langOf(lang) {
-  return normalizeLanguage(lang) || currentAppLanguage();
+  return normalizeLanguage(lang || currentAppLanguage()) || 'en';
 }
 
 /** @param {string} key @param {Record<string, string|number>} [vars] @param {string|null|undefined} [lang] @returns {string} */
@@ -233,8 +236,9 @@ export function buildHeadlineModel(h, nowMs = Date.now(), lang = undefined, subs
  * @param {Apiv3UsagePaidQuotaWindow} w
  * @param {number} nowMs
  * @param {string|null|undefined} [lang]
+ * @param {Apiv3UsagePaidQuotaEstimate[]} [quotaEstimates]
  */
-function buildPaidQuotaRow(w, nowMs, lang) {
+function buildPaidQuotaRow(w, nowMs, lang, quotaEstimates = []) {
   const l = langOf(lang);
   const utilPct = w.utilization != null && Number.isFinite(w.utilization) ? Math.max(0, Math.min(100, w.utilization)) : null;
   const elapsedPct = w.elapsed_pct != null && Number.isFinite(w.elapsed_pct) ? Math.max(0, Math.min(100, w.elapsed_pct)) : null;
@@ -242,6 +246,13 @@ function buildPaidQuotaRow(w, nowMs, lang) {
   const fullH = formatFutureHorizon(w.full_at, nowMs, l);
   const resetStr = resetH ? resetH.rel : msg('usage_top.unknown', undefined, l);
   const resetDate = resetH ? resetH.date : null;
+
+  const estByAcc = new Map(quotaEstimates.map((e) => [e.tool_account_id, e]));
+  const est = estByAcc.get(w.tool_account_id);
+  /** @type {{ billingTier: Apiv3BillingTier, exhausted: boolean, idle: boolean }} */
+  const acct = { billingTier: 'paid', exhausted: w.verdict === 'full' && !hasWindowActivity(w), idle: w.verdict === 'holds' && !hasWindowActivity(w) };
+  const card = classifyQuotaCardState(est, acct, l);
+  const gaugeDelta = formatGaugeDelta(est && est.gauge_delta_pct, l);
 
   let verdictText = msg('usage_top.verdict_unknown', undefined, l);
   /** @type {string|null} */
@@ -298,6 +309,7 @@ function buildPaidQuotaRow(w, nowMs, lang) {
   }
 
   return {
+    toolAccountId: w.tool_account_id,
     accountLabel: w.account_label,
     scopeWindow: [w.scope, w.window].filter(Boolean).join(' · '),
     isPressure,
@@ -314,6 +326,10 @@ function buildPaidQuotaRow(w, nowMs, lang) {
     reserveMain,
     reserveSub,
     cacheText: formatDurationSeconds(w.cache_duration_s, l),
+    quotaState: card.state,
+    quotaShareText: card.shareText,
+    quotaGaugeDelta: gaugeDelta,
+    quotaMarginExceedsShare: card.marginExceedsShare,
   };
 }
 
@@ -335,6 +351,7 @@ function buildActivityRow(a, tier, nowMs, lang) {
   const lastAct = formatInstant(a.last_activity_at, nowMs, l);
   return {
     tier,
+    toolAccountId: a.tool_account_id,
     tierLabel: msg(tier === 'free' ? 'usage_top.tier_free' : 'usage_top.tier_local', undefined, l),
     accountLabel: a.account_label,
     provider: a.provider,
@@ -343,6 +360,8 @@ function buildActivityRow(a, tier, nowMs, lang) {
     activity24h: msg('usage_top.activity_24h', { calls: calls24, sessions: msgN('usage_top.sessions', a.sessions_24h, l) }, l),
     activity7d: msg('usage_top.activity_7d', { calls: calls7d, sessions: msgN('usage_top.sessions', a.sessions_7d, l) }, l),
     lastActivityText: lastAct ? msg('usage_top.last_activity', { when: lastAct }, l) : msg('usage_top.no_activity', undefined, l),
+    outsideQuota: true,
+    outsideQuotaText: msg('usage.quota_share_outside', {}, l),
   };
 }
 
@@ -354,13 +373,14 @@ function buildActivityRow(a, tier, nowMs, lang) {
  * @param {number} [nowMs]
  * @param {string|null|undefined} [lang]
  * @param {boolean} [expanded]
+ * @param {Apiv3UsagePaidQuotaEstimate[]} [quotaEstimates]
  */
-export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefined, expanded = false) {
+export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefined, expanded = false, quotaEstimates = []) {
   if (!sub) return null;
   const l = langOf(lang);
   const from = formatShortDayTime(new Date(Date.parse(sub.since)), l);
   const to = formatShortDayTime(new Date(Date.parse(sub.until)), l);
-  const paid = (sub.paid || []).map((w) => buildPaidQuotaRow(w, nowMs, l));
+  const paid = (sub.paid || []).map((w) => buildPaidQuotaRow(w, nowMs, l, quotaEstimates));
   const free = (sub.free || []).map((a) => buildActivityRow(a, 'free', nowMs, l));
   const local = (sub.local || []).map((a) => buildActivityRow(a, 'local', nowMs, l));
   const pressurePaid = paid.filter((r) => r.isPressure);
@@ -388,6 +408,7 @@ export function buildSubscriptionsModel(sub, nowMs = Date.now(), lang = undefine
       reset: msg('usage_top.col_reset', undefined, l),
       reserve: msg('usage_top.col_reserve', undefined, l),
       cache: msg('usage_top.col_cache', undefined, l),
+      share: msg('usage_top.col_share', undefined, l),
     },
     expanded: isExpanded,
     hiddenCount,
@@ -473,4 +494,4 @@ export function buildContextCostModel(cc, lang = undefined) {
   };
 }
 
-export { classifyQuotaCardState, formatQuotaShareText, formatSessionQuotaShare } from './usage-quota-share-pure.js';
+export { classifyQuotaCardState, formatGaugeDelta, formatQuotaShareText, formatSessionQuotaShare } from './usage-quota-share-pure.js';

@@ -2,6 +2,8 @@
  * Odea — front-typecheck-config.test.mjs: guards the zero-bundler JSDoc typecheck itself.
  * The type contracts live in tests/front/types/, never in web/; the checked modules opt in
  * with `// @ts-check` so the rest of the plain ES modules stay untyped until migrated.
+ * The two configurations select modules by pattern, never by a hand-kept list: this file reads
+ * those patterns and checks that together they cover every web/js module exactly once.
  */
 
 import { test } from 'node:test';
@@ -12,118 +14,74 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TSCONFIG = join(ROOT, 'tests', 'front', 'tsconfig.check.json');
+const SCREENS_TSCONFIG = join(ROOT, 'tests', 'front', 'tsconfig.screens.json');
 const WEB = join(ROOT, 'web');
+const WEB_JS = join(WEB, 'js');
+
+function readJson(file) {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+// Every file under a directory tree, as absolute paths.
+function filesUnder(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? filesUnder(path) : [path];
+  });
+}
+
+// Resolves a `<dir>/**/*<suffix>` pattern, written relative to a config file, to the web/js
+// modules it selects. Only that shape is accepted: anything else is a configuration this test
+// does not understand, and it fails rather than guess.
+function modulesSelectedBy(configPath, pattern) {
+  const shape = pattern.match(/^(.*)\/\*\*\/\*([^*/]+)$/);
+  assert.ok(shape, `unsupported typecheck pattern ${pattern}: expected <dir>/**/*<suffix>`);
+  const [, dir, suffix] = shape;
+  assert.equal(resolve(dirname(configPath), dir), WEB_JS, `pattern ${pattern} must select under web/js`);
+  return filesUnder(WEB_JS).filter((file) => file.endsWith(suffix));
+}
 
 test('tsconfig.check.json is valid JSON with a no-emit, JS-checking setup', () => {
-  const config = JSON.parse(readFileSync(TSCONFIG, 'utf8'));
+  const config = readJson(TSCONFIG);
   assert.equal(config.compilerOptions.noEmit, true);
   assert.equal(config.compilerOptions.allowJs, true);
   assert.equal(config.compilerOptions.checkJs, false);
-  assert.ok(Array.isArray(config.files) && config.files.length > 0);
+  assert.ok(Array.isArray(config.include) && config.include.length === 1);
 });
 
 test('every file listed in tsconfig.check.json exists on disk', () => {
-  const config = JSON.parse(readFileSync(TSCONFIG, 'utf8'));
+  const config = readJson(TSCONFIG);
   for (const file of config.files) {
     assert.ok(existsSync(join(dirname(TSCONFIG), file)), `${file} listed in tsconfig.check.json is missing`);
   }
 });
 
-test('the progressive ratchet covers at least the sixty-six migrated pure modules', () => {
-  const config = JSON.parse(readFileSync(TSCONFIG, 'utf8'));
-  const expected = [
-    'web/js/core/filter-bar-pure.js',
-    'web/js/plans/quota-forecast-pure.js',
-    'web/js/plans/plan-metering-core-pure.js',
-    'web/js/sessions/sessions-usage-pure.js',
-    'web/js/usage/usage-explore-pure.js',
-    'web/js/usage/usage-explore-chart-pure.js',
-    'web/js/sessions/warm-hibernate-pure.js',
-    'web/js/admin/admin-conduct-pure.js',
-    'web/js/admin/admin-commands-pure.js',
-    'web/js/machines/machines-list-pure.js',
-    'web/js/machines/machines-pending-pure.js',
-    'web/js/machines/tool-capabilities-pure.js',
-    'web/js/machines/tool-sheet-pure.js',
-    'web/js/usage/usage-top-pure.js',
-    'web/js/plans/account-quota-pure.js',
-    'web/js/sessions/auto-handoff-pure.js',
-    'web/js/events/handoff-events-pure.js',
-    'web/js/sessions/handoff-pure.js',
-    'web/js/plans/levels-panel-pure.js',
-    'web/js/participants/model-pure.js',
-    'web/js/sessions/session-actions-pure.js',
-    'web/js/sessions/sessions-gauges-pure.js',
-    'web/js/subscriptions/subscriptions-view-pure.js',
-    'web/js/wakeups/wakeups-display-pure.js',
-    'web/js/threads/access-pure.js',
-    'web/js/participants/agent-address-pure.js',
-    'web/js/participants/agent-name-pure.js',
-    'web/js/core/anchor-pure.js',
-    'web/js/core/change-pure.js',
-    'web/js/participants/departure-pure.js',
-    'web/js/documents/documents-screen-pure.js',
-    'web/js/threads/download-pure.js',
-    'web/js/shell/first-day-pure.js',
-    'web/js/core/formats-pure.js',
-    'web/js/threads/gateway-pure.js',
-    'web/js/threads/goal-pure.js',
-    'web/js/participants/guest-presence-pure.js',
-    'web/js/participants/human-presence-pure.js',
-    'web/js/admin/logins-pure.js',
-    'web/js/machines/machine-connect-pure.js',
-    'web/js/messages/mounting-pure.js',
-    'web/js/threads/neighborhood-pure.js',
-    'web/js/shell/startup-pure.js',
-    'web/js/core/reconnect-pure.js',
-    'web/js/core/paths-pure.js',
-    'web/js/network/network-waves-pure.js',
-    'web/js/network/network-cockpit-pure.js',
-    'web/js/threads/question-bubble-pure.js',
-    'web/js/network/network-filter-pure.js',
-    'web/js/admin/passkeys-pure.js',
-    'web/js/composer/quote-pure.js',
-    'web/js/composer/shortcuts-pure.js',
-    'web/js/threads/one-to-one-thread-pure.js',
-    'web/js/people/people-pure.js',
-    'web/js/messages/secret-pure.js',
-    'web/js/core/poll-pure.js',
-    'web/js/core/sse-pure.js',
-    'web/js/threads/thread-sections-pure.js',
-    'web/js/threads/permission-pure.js',
-    'web/js/shell/theme-pure.js',
-    'web/js/machines/machines-board-pure.js',
-    'web/js/messages/summary-flip-pure.js',
-    'web/js/messages/reactions-pure.js',
-    'web/js/machines/machines-view-pure.js',
-    'web/js/composer/markdown-pure.js',
-    'web/js/admin/admin-console-pure.js',
-  ];
-  const filesFromRoot = config.files.map((f) => relative(ROOT, resolve(dirname(TSCONFIG), f)).replace(/\\/g, '/'));
-  const jsFilesFromRoot = filesFromRoot.filter((p) => p.startsWith('web/js/') && p.endsWith('.js'));
-  const basenames = new Set(jsFilesFromRoot.map((p) => p.split('/').pop()));
-  for (const file of expected) {
-    const name = file.split('/').pop();
-    assert.ok(filesFromRoot.includes(file) || basenames.has(name), `${file} must stay in tsconfig.check.json files`);
-  }
-  assert.ok(config.files.filter((f) => f.endsWith('.js')).length >= expected.length,
-    'the ratchet only grows: list every module ever migrated');
+test('the two typecheck configurations cover every web/js module exactly once', () => {
+  const check = readJson(TSCONFIG);
+  const screens = readJson(SCREENS_TSCONFIG);
+  const pure = modulesSelectedBy(TSCONFIG, check.include[0]);
+  const display = modulesSelectedBy(SCREENS_TSCONFIG, screens.include[0]);
+  const excluded = new Set(modulesSelectedBy(SCREENS_TSCONFIG, screens.exclude[0]));
+  const screensChecked = display.filter((file) => !excluded.has(file));
+  const overlap = pure.filter((file) => screensChecked.includes(file));
+  assert.deepEqual(overlap, [], `modules checked by both configurations: ${overlap.map((f) => relative(ROOT, f)).join(', ')}`);
+  const covered = new Set([...pure, ...screensChecked]);
+  const everyModule = filesUnder(WEB_JS).filter((file) => file.endsWith('.js'));
+  const uncovered = everyModule.filter((file) => !covered.has(file));
+  assert.deepEqual(uncovered, [], `web/js modules no typecheck configuration covers: ${uncovered.map((f) => relative(ROOT, f)).join(', ')}`);
+  assert.equal(covered.size, everyModule.length);
 });
 
-test('every JS file listed in tsconfig.check.json opts in with // @ts-check', () => {
-  const config = JSON.parse(readFileSync(TSCONFIG, 'utf8'));
-  for (const file of config.files.filter((f) => f.endsWith('.js'))) {
-    const head = readFileSync(join(dirname(TSCONFIG), file), 'utf8').split('\n').slice(0, 25).join('\n');
-    assert.ok(head.includes('// @ts-check'), `${file} must carry // @ts-check near its top`);
+test('every JS file matched by tsconfig.check.json opts in with // @ts-check', () => {
+  const check = readJson(TSCONFIG);
+  for (const file of modulesSelectedBy(TSCONFIG, check.include[0])) {
+    const head = readFileSync(file, 'utf8').split('\n').slice(0, 25).join('\n');
+    assert.ok(head.includes('// @ts-check'), `${relative(ROOT, file)} must carry // @ts-check near its top`);
   }
 });
 
 test('web/ holds no package.json, node_modules, nor .d.ts files', () => {
-  const walk = (dir) => readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    return statSync(path).isDirectory() ? walk(path) : [path];
-  });
-  const files = walk(WEB);
+  const files = filesUnder(WEB);
   for (const path of files) {
     assert.ok(!path.endsWith('/package.json') && !path.endsWith('package.json'), `no package.json in web/: ${path}`);
     assert.ok(!path.includes(`${join(WEB, 'node_modules')}/`), `no node_modules in web/: ${path}`);

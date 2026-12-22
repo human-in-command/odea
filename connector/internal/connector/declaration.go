@@ -315,6 +315,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 		Accounts:     accountsList,
 	}
 	entry.MCP = mcp
+	applyTestedRange(&entry, compatibilityView(c.tool(name), i))
 	if mk != nil && mk.Len() > 0 {
 		entry.MissingKinds = mk
 	}
@@ -371,8 +372,8 @@ func (c *Connector) localAllowedGlobalMCPs() *[]string {
 	}
 	declared := make([]string, 0, len(list))
 	for _, name := range list {
-		if mcpconf.DeclarableGlobalName(name) {
-			declared = append(declared, name)
+		if trimmed, problem := apiv3.ValidateGlobalMCPName(name); problem == apiv3.GlobalMCPNameValid {
+			declared = append(declared, trimmed)
 		}
 	}
 	return &declared
@@ -577,7 +578,6 @@ func gapsView(o contract.Tool) []DeclarationGap {
 
 // compatibilityView returns the wire-ready /api/v3/ compatibility payload for
 // an installation, or nil when the tool is absent or declares no tested range.
-// Kept separate from DeclarationBody until the server schema accepts the field.
 func compatibilityView(o contract.Tool, inst *contract.Installation) *contract.Compatibility {
 	if o == nil || inst == nil {
 		return nil

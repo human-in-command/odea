@@ -26,7 +26,7 @@ func (r *uiDocsReadTestRepo) ListHumanSelfAgentIDs(_ context.Context, _ int64) (
 	return map[int64]struct{}{10: {}}, nil
 }
 
-func (r *uiDocsReadTestRepo) ListDeckInboxRows(_ context.Context, _ int64, _ *int64, _ []int64) ([]contentports.DeckInboxQueryRow, error) {
+func (r *uiDocsReadTestRepo) ListDeckInboxRows(_ context.Context, _ int64, _ *int64, _ []int64, _ domain.DeckInboxScope) ([]contentports.DeckInboxQueryRow, error) {
 	return r.inboxRows, nil
 }
 
@@ -90,7 +90,7 @@ func TestListDeckInboxRowsNormalization(t *testing.T) {
 	}
 	svc := NewService(uiDocsTestTx{}, Stores{UIDocReads: repo}, nil, nil, domain.SecretKeyRing{})
 
-	rows, err := svc.ListDeckInboxRows(context.Background(), 7, nil, nil)
+	rows, err := svc.ListDeckInboxRows(context.Background(), 7, nil, nil, domain.DeckInboxScopeAll)
 	if err != nil {
 		t.Fatalf("ListDeckInboxRows failed: %v", err)
 	}

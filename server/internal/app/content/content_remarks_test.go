@@ -21,25 +21,26 @@ type contentRemarksStubRepo struct {
 	contentports.BlockCoreRepository
 	contentports.BlockFeedbackRepository
 	contentports.GatewayRuntimeRepository
-	deck             domain.Deck
-	threadIDs        []int64
-	total            int
-	rows             []contentports.DeckRemarkRow
-	insertedBody     string
-	insertedID       int64
-	insertedRound    int
-	agentIdentity    domain.ActorIdentity
-	parentThreadID   int64
-	parentAnchor     []byte
-	parentAnchorVer  *int
-	parentFound      bool
-	remarkScopes     map[int64][2]int64
-	block            domain.Block
-	createdRemark    bool
-	openHumanRemarks []domain.BlockRemark
-	activeGateways   []domain.GatewayRecord
-	countGotThreads  []int64
-	listGotThreads   []int64
+	deck              domain.Deck
+	threadIDs         []int64
+	total             int
+	rows              []contentports.DeckRemarkRow
+	insertedBody      string
+	insertedID        int64
+	insertedRound     int
+	insertedReadRound int
+	agentIdentity     domain.ActorIdentity
+	parentThreadID    int64
+	parentAnchor      []byte
+	parentAnchorVer   *int
+	parentFound       bool
+	remarkScopes      map[int64][2]int64
+	block             domain.Block
+	createdRemark     bool
+	openHumanRemarks  []domain.BlockRemark
+	activeGateways    []domain.GatewayRecord
+	countGotThreads   []int64
+	listGotThreads    []int64
 }
 
 func (r *contentRemarksStubRepo) GetThreadSummary(_ context.Context, threadID int64) (domain.ThreadSummary, error) {
@@ -80,8 +81,9 @@ func (r *contentRemarksStubRepo) ListDeckRemarkItems(_ context.Context, _ int64,
 	return r.rows, nil
 }
 
-func (r *contentRemarksStubRepo) InsertDeckGlobalRemark(_ context.Context, _, _ int64, body string, _ int64, _ *int64, _ time.Time) (int64, int, error) {
+func (r *contentRemarksStubRepo) InsertDeckGlobalRemark(_ context.Context, _, _ int64, round int, body string, _ int64, _ *int64, _ time.Time) (int64, int, error) {
 	r.insertedBody = body
+	r.insertedReadRound = round
 	return r.insertedID, r.insertedRound, nil
 }
 

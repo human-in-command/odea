@@ -24,6 +24,7 @@ const notSilentSystemMessageSQL = `
 		      AND m.event_data IS NOT NULL
 		      AND (
 		          (m.event = 'renamed' AND m.event_data ?| ARRAY['session', 'access', 'acces'])
+		          OR (m.event = 'document' AND COALESCE(m.event_data->>'action', '') = 'ready')
 		          OR (m.event = 'document' AND m.event_data ?| ARRAY['files', 'fichiers', 'archive_doc', 'pin_doc', 'epingle_doc', 'archive_action', 'pin_action', 'version'])
 		          OR (m.event = 'block_status' AND m.event_data ?| ARRAY['block', 'bloc', 'block_id'])
 		          OR (m.event = 'block_remark' AND m.event_data ?| ARRAY['block', 'bloc', 'block_id'])

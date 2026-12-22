@@ -64,7 +64,7 @@ export function createDeckTop({
   // answering" for a deck to decide (the first large when everything is decided, discreet
   // while some remain), "It's for me" for a note. "I'm done" disappears (drawActions).
   const docActions = h('div', { class: 'trv-gdoc', role: 'group', 'aria-label': tp('te.actions_aria') });
-  // unified toggle Page mode / Board mode (1, 2, 3 col.) / Grid + Diff button
+  // unified toggle Board mode / Grid + Diff button
   const viewB = (view, icon, label, keyKey = null) => {
     const b = h('button', { class: 'trv-toggle-b', type: 'button', dataset: { vue: view }, title: keyKey ? `${label} (${keyKey})` : label, 'aria-label': label },
       icon ? ic(icon) : null, h('span', { class: 'trv-toggle-l', text: label }), keyKey ? h('kbd', { text: keyKey }) : null);
@@ -72,7 +72,6 @@ export function createDeckTop({
     return b;
   };
   const doToggle = (cssClass) => h('div', { class: `trv-toggle ${cssClass}`, role: 'group', 'aria-label': tp('te.mode_aria'), hidden: true },
-    viewB('page', 'doc', tp('te.mode_page')),
     // the icon is a TRACES key ('liste', 'grille'), never a translated label: the French
     // words coincide, the English ones do not exist as icons.
     viewB('planche', 'liste', tp('te.mode_board')),

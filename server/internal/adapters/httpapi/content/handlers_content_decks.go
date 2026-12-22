@@ -317,7 +317,12 @@ func (h *Handler) handleGetDeck(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Rounds = &roundsOut
 	humanName := h.deps.LookupHumanDisplayName(r.Context(), actor.UserID)
-	httpx.WriteJSON(w, http.StatusOK, h.buildDeckDetail(r, actor, threadID, deck, out, humanName))
+	detail, err := h.buildDeckDetail(r, actor, threadID, deck, out, humanName)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, detail)
 }
 
 // deckForRoundRead reads the deck a caller may see. A human reads the last round
@@ -353,7 +358,7 @@ func (h *Handler) deckForRoundRead(r *http.Request, actor domain.Actor, threadID
 
 // buildDeckDetail adds what only the detail screen asks for: the aggregates, the
 // human read state, the feedback of a review deck and the references its texts hold.
-func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID int64, deck domain.Deck, out DeckResponse, humanName string) deckDetailResponse {
+func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID int64, deck domain.Deck, out DeckResponse, humanName string) (deckDetailResponse, error) {
 	modAt := deck.CreatedAt
 	openPropsTotal := 0
 	for _, b := range deck.Blocks {
@@ -397,7 +402,13 @@ func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID 
 	if refs := h.reads().ResolveTextRefs(r.Context(), actor, refTexts...); refs != nil {
 		detail.Refs = refs
 	}
-	return detail
+	pending, err := h.lookupDeckPendingRemarks(r.Context(), actor, threadID, deck.ID)
+	if err != nil {
+		return deckDetailResponse{}, err
+	}
+	detail.PendingRemarkIDs = pending
+	detail.PendingRemarks = len(pending)
+	return detail, nil
 }
 
 func (h *Handler) handleSetDeckReady(w http.ResponseWriter, r *http.Request) {

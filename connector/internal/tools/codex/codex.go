@@ -72,6 +72,9 @@ type Codex struct {
 	// firstTurns: the threads just spawned, whose first turn is not over.
 	firstTurns sync.Map
 	usage      *usageTracker // context fill, token counters and plan limits, from the daemon's notifications
+	// rateLimitsTimeout: how long account/rateLimits/read is waited for;
+	// shortened in tests.
+	rateLimitsTimeout time.Duration
 
 	// The model catalog cache (models.go).
 	mmu           sync.Mutex
@@ -114,7 +117,8 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Cod
 		conf = &config.ToolConfig{}
 	}
 	c := &Codex{machine: m, conf: conf, journal: journal, home: CodexFolder(conf),
-		mailboxes: filepath.Join(machine.Expand(state.StateDir()), "codex"), now: time.Now, pause: time.Sleep}
+		mailboxes: filepath.Join(machine.Expand(state.StateDir()), "codex"), now: time.Now, pause: time.Sleep,
+		rateLimitsTimeout: requestTimeout}
 	c.usage = newUsageTracker()
 	c.usage.dir = func() string { return c.mailboxes }
 	return c

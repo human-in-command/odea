@@ -3,13 +3,9 @@ package delivery
 // The witnesses produced once by the Python (`agora_livraison.py`), with a
 // fake API (testdata/temoins_python.json): the dropped text, the welcome of
 // a Claude Code session (response returned to the hook shim and calls to
-// Odea), byte for byte. The texts are now this binary's own (they went
-// English, the Python reference is gone): `ODEA_WRITE_WITNESSES=1 go test
-// ./internal/delivery` rewrites the expected texts (message format, outage
-// notice, welcome responses) with what the service answers — to read in the
-// diff before committing. System lines carry "Pas de réponse attendue.", and
-// the "Réveil" line of the welcome its simple words (then the permissions) —
-// witnesses updated, the rest as the Python returned it.
+// Odea), byte for byte. The file is immutable: no test writes it. The texts
+// the binary owns now (English) are compared to it; a text that changes is
+// updated in Go code, never in the witness.
 
 import (
 	"encoding/json"
@@ -82,20 +78,8 @@ func witnesses(t *testing.T) witnessesData {
 	return out
 }
 
-func writeWitnesses(t *testing.T, tm witnessesData) {
-	t.Helper()
-	b, err := json.MarshalIndent(tm, "", " ")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile("testdata/temoins_python.json", b, 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestFormatWitnesses(t *testing.T) {
 	tm := witnesses(t)
-	rewriting := os.Getenv("ODEA_WRITE_WITNESSES") == "1"
 	n := 0
 	for i := range tm.Formats {
 		c := &tm.Formats[i]
@@ -108,9 +92,7 @@ func TestFormatWitnesses(t *testing.T) {
 			continue
 		}
 		got := Format(m, c.Sujet, c.Pied, c.Acces)
-		if rewriting {
-			c.Texte = &got
-		} else if got != *c.Texte {
+		if got != *c.Texte {
 			t.Errorf("format %s (subject %v, footer %v, %s)\n go: %q\n py: %q", string(c.Item),
 				c.Sujet, c.Pied, c.Acces, got, *c.Texte)
 		}
@@ -119,25 +101,16 @@ func TestFormatWitnesses(t *testing.T) {
 	if n < 100 {
 		t.Errorf("only %d witnesses", n)
 	}
-	if rewriting {
-		writeWitnesses(t, tm)
-	}
 }
 
 func TestOutageAndCursorWitnesses(t *testing.T) {
 	tm := witnesses(t)
-	rewriting := os.Getenv("ODEA_WRITE_WITNESSES") == "1"
 	for i := range tm.Pannes {
 		c := &tm.Pannes[i]
 		got := AnnounceOutage(c.Kind, c.Detail, c.Duree)
-		if rewriting {
-			c.Texte = got
-		} else if got != c.Texte {
+		if got != c.Texte {
 			t.Errorf("outage %v: %q", c.Duree, got)
 		}
-	}
-	if rewriting {
-		writeWitnesses(t, tm)
 	}
 	strOr := func(p *string) string {
 		if p == nil {
@@ -247,7 +220,6 @@ func addClaudeFields(sig contract.Signal) contract.ToolFields {
 
 func TestWelcomeWitnesses(t *testing.T) {
 	tm := witnesses(t)
-	rewriting := os.Getenv("ODEA_WRITE_WITNESSES") == "1"
 	for i := range tm.Accueils {
 		c := &tm.Accueils[i]
 		scenario := c.Scenario
@@ -281,14 +253,10 @@ func TestWelcomeWitnesses(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if rewriting {
-			c.Reponse = gotBytes
-		} else {
-			gotVal, _ := decodeGenericJSON(gotBytes)
-			wantVal, _ := decodeGenericJSON(c.Reponse)
-			if !jsonNumberSafeEqual(gotVal, wantVal) {
-				t.Errorf("%s %s:\n go: %s\n py: %s", scenario, c.Geste, string(gotBytes), string(c.Reponse))
-			}
+		gotVal, _ := decodeGenericJSON(gotBytes)
+		wantVal, _ := decodeGenericJSON(c.Reponse)
+		if !jsonNumberSafeEqual(gotVal, wantVal) {
+			t.Errorf("%s %s:\n go: %s\n py: %s", scenario, c.Geste, string(gotBytes), string(c.Reponse))
 		}
 		if len(c.Appels) != len(journal) {
 			t.Errorf("%s %s : %d appels, py %d", scenario, c.Geste, len(journal), len(c.Appels))
@@ -312,9 +280,6 @@ func TestWelcomeWitnesses(t *testing.T) {
 				t.Errorf("%s %s call %d body:\n go: %s\n py: %s", scenario, c.Geste, idx, string(gotBodyBytes), string(p.Corps))
 			}
 		}
-	}
-	if rewriting {
-		writeWitnesses(t, tm)
 	}
 }
 

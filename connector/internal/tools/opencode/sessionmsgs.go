@@ -188,18 +188,24 @@ func enteredLines(sid string, msgs []sessionMessage) []string {
 	return lines
 }
 
+// lastNonHandUser (pure): the index of the last user message that is not one of the
+// connector's hands — the turn's own starting prompt — -1 when the listing holds none.
+func lastNonHandUser(msgs []sessionMessage) int {
+	last := -1
+	for i, m := range msgs {
+		if m.Role == "user" && !ownHand(m) {
+			last = i
+		}
+	}
+	return last
+}
+
 // lastAssistantText (pure): the assistant text after the turn's starting user message
 // (the last user message without an odea-hand steer marker).
 // Returns "" when that user message has no assistant reply yet.
 func lastAssistantText(msgs []sessionMessage) string {
-	lastUser := -1
-	for i, m := range msgs {
-		if m.Role == "user" && !ownHand(m) {
-			lastUser = i
-		}
-	}
 	var out []string
-	for _, m := range msgs[lastUser+1:] {
+	for _, m := range msgs[lastNonHandUser(msgs)+1:] {
 		if m.Role == "assistant" {
 			if s := strings.TrimSpace(m.Text); s != "" {
 				out = append(out, s)
@@ -207,4 +213,29 @@ func lastAssistantText(msgs []sessionMessage) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// completedAnswer (pure): the turn's answer is complete — no assistant message after the
+// turn's starting user message is still running, and one of them carries text. The text
+// read back is the join of those messages, so a message still streaming must not be read.
+func completedAnswer(msgs []sessionMessage) bool {
+	text := false
+	for _, m := range msgs[lastNonHandUser(msgs)+1:] {
+		if m.Role != "assistant" {
+			continue
+		}
+		if !m.Done {
+			return false
+		}
+		if strings.TrimSpace(m.Text) != "" {
+			text = true
+		}
+	}
+	return text
+}
+
+// odeaTextLine (pure): the `odea_text` line carrying a turn text read back from its server.
+func odeaTextLine(sid, text string) string {
+	b, _ := json.Marshal(odeaEvent{Type: "odea_text", SessionID: sid, Part: odeaEventPart{Text: text}})
+	return string(b)
 }

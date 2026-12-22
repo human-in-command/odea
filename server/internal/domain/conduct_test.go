@@ -197,6 +197,9 @@ func TestIsSilentSystemEvent(t *testing.T) {
 		{"document", `{"pin_doc":"pin"}`},
 		{"document", `{"epingle_doc":"epingler"}`},
 		{"document", `{"version":2}`},
+		{"document", `{"action":"ready","title":"Spec","by":"worker"}`},
+		{"document", `{"action":"ready","files":2,"title":"Spec"}`},
+		{"document", `{"action":"attach","files":2,"title":"Spec"}`},
 		{"block_status", `{"block":1}`},
 		{"block_remark", `{"bloc":1}`},
 		{"document_remark", `{"document":9}`},
@@ -225,6 +228,8 @@ func TestIsSilentSystemEvent(t *testing.T) {
 	}{
 		{"renamed", `{"old":"A","new":"B"}`},
 		{"document", `{"title":"Spec","by":"worker"}`},
+		{"document", `{"action":"attach","title":"Spec","by":"worker"}`},
+		{"document", `{"action":"detach","title":"Spec","by":"worker"}`},
 		{"invited", `{"invite":"peer@host"}`},
 		{"opened", ``},
 		{"goal", `{"goal":"Ship v1","qui":"worker@box"}`},

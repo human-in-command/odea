@@ -22,3 +22,26 @@ func (h *Handler) lookupDeckFeedback(ctx context.Context, actor domain.Actor, th
 	}
 	return &deckFeedbackLookup{At: fb.At.UTC().Format(time.RFC3339Nano), New: fb.New}
 }
+
+// lookupDeckPendingRemarks returns the IDs of the remarks the next feedback of the deck
+// carries, for the operator who reads it. An agent has no round: the list is empty.
+// A read creates nothing: the human agents the operator already owns are read, and an
+// operator with none has no remark of a human to carry.
+func (h *Handler) lookupDeckPendingRemarks(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]int64, error) {
+	ids := make([]int64, 0)
+	if actor.Kind != domain.ActorOperator || h.deps.Content == nil {
+		return ids, nil
+	}
+	humanIDs := h.LoadOperatorHumanAgentIDs(ctx, actor.UserID, 0)
+	if len(humanIDs) == 0 {
+		return ids, nil
+	}
+	remarks, err := h.deps.Content.DeckRoundRemarks(ctx, actor, deckID, threadID, humanIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, rm := range remarks {
+		ids = append(ids, rm.ID)
+	}
+	return ids, nil
+}

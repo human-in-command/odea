@@ -55,26 +55,70 @@ type baseline struct {
 	LargeFiles                    map[string]int            `json:"large_files"`
 	MaxFunctionLines              map[string]int            `json:"max_function_lines"`
 	FrenchIdentifiers             map[string]int            `json:"french_identifiers"`
-	FrenchIdentifiersTotal        int                       `json:"french_identifiers_total"`
+	FrenchIdentifiersTotal        int                       `json:"-"`
 	LegacyParityFiles             []string                  `json:"legacy_parity_files"`
 	HTTPAPISQLCalls               map[string]int            `json:"httpapi_sql_calls"`
-	HTTPAPISQLTotal               int                       `json:"httpapi_sql_total"`
+	HTTPAPISQLTotal               int                       `json:"-"`
 	HTTPAPIUntypedMaps            map[string]int            `json:"httpapi_untyped_maps"`
-	HTTPAPIUntypedMapsTotal       int                       `json:"httpapi_untyped_maps_total"`
+	HTTPAPIUntypedMapsTotal       int                       `json:"-"`
 	ConnectorPyjsonUses           map[string]int            `json:"connector_pyjson_uses"`
-	ConnectorPyjsonTotal          int                       `json:"connector_pyjson_total"`
+	ConnectorPyjsonTotal          int                       `json:"-"`
 	ConnectorUntypedMaps          map[string]int            `json:"connector_untyped_maps"`
-	ConnectorUntypedMapsTotal     int                       `json:"connector_untyped_maps_total"`
+	ConnectorUntypedMapsTotal     int                       `json:"-"`
 	ServerRegexpCalls             map[string]int            `json:"server_regexp_calls"`
-	ServerRegexpTotal             int                       `json:"server_regexp_total"`
+	ServerRegexpTotal             int                       `json:"-"`
 	AppPortsAssertions            map[string]int            `json:"app_ports_assertions"`
-	AppPortsAssertionsTotal       int                       `json:"app_ports_assertions_total"`
+	AppPortsAssertionsTotal       int                       `json:"-"`
 	ForbiddenImports              map[string]map[string]int `json:"forbidden_imports"`
 	FlatAppFiles                  int                       `json:"flat_app_files"`
 	FlatHTTPAPIFiles              int                       `json:"flat_httpapi_files"`
 	FlatPortsFiles                int                       `json:"flat_ports_files"`
 	PortsOversizedInterfaces      map[string]int            `json:"ports_oversized_interfaces"`
-	PortsOversizedInterfacesCount int                       `json:"ports_oversized_interfaces_count"`
+	PortsOversizedInterfacesCount int                       `json:"-"`
+	CoreUntypedMaps               map[string]int            `json:"core_untyped_maps"`
+	CoreUntypedMapsTotal          int                       `json:"-"`
+}
+
+// finalize computes the totals from the per-file entries: a total is never
+// written by hand, so it cannot drift from the entries it summarises.
+func (b *baseline) finalize() {
+	sum := func(entries map[string]int) int {
+		total := 0
+		for _, value := range entries {
+			total += value
+		}
+		return total
+	}
+	b.FrenchIdentifiersTotal = sum(b.FrenchIdentifiers)
+	b.HTTPAPISQLTotal = sum(b.HTTPAPISQLCalls)
+	b.HTTPAPIUntypedMapsTotal = sum(b.HTTPAPIUntypedMaps)
+	b.ConnectorPyjsonTotal = sum(b.ConnectorPyjsonUses)
+	b.ConnectorUntypedMapsTotal = sum(b.ConnectorUntypedMaps)
+	b.ServerRegexpTotal = sum(b.ServerRegexpCalls)
+	b.AppPortsAssertionsTotal = sum(b.AppPortsAssertions)
+	b.PortsOversizedInterfacesCount = sum(b.PortsOversizedInterfaces)
+	b.CoreUntypedMapsTotal = sum(b.CoreUntypedMaps)
+}
+
+// zeroEntries lists the per-file entries that are at zero: an absent file
+// already has a ceiling of zero, so such an entry only adds noise.
+func (b baseline) zeroEntries() []string {
+	var zero []string
+	for name, entries := range map[string]map[string]int{
+		"french_identifiers": b.FrenchIdentifiers, "httpapi_sql_calls": b.HTTPAPISQLCalls,
+		"httpapi_untyped_maps": b.HTTPAPIUntypedMaps, "connector_pyjson_uses": b.ConnectorPyjsonUses,
+		"connector_untyped_maps": b.ConnectorUntypedMaps, "server_regexp_calls": b.ServerRegexpCalls,
+		"app_ports_assertions": b.AppPortsAssertions, "ports_oversized_interfaces": b.PortsOversizedInterfaces,
+		"core_untyped_maps": b.CoreUntypedMaps,
+	} {
+		for file, value := range entries {
+			if value == 0 {
+				zero = append(zero, name+"/"+file)
+			}
+		}
+	}
+	sort.Strings(zero)
+	return zero
 }
 
 func loadBaseline(filePath string) (baseline, error) {
@@ -83,9 +127,12 @@ func loadBaseline(filePath string) (baseline, error) {
 		return baseline{}, fmt.Errorf("read baseline %s: %w", filePath, err)
 	}
 	var base baseline
-	if err := json.Unmarshal(data, &base); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&base); err != nil {
 		return baseline{}, fmt.Errorf("parse baseline %s: %w", filePath, err)
 	}
+	base.finalize()
 	return base, nil
 }
 
@@ -426,6 +473,14 @@ func countRegexpCompiles(file *ast.File) int {
 	return count
 }
 
+// isCoreMapLayer reports whether a file belongs to the layers whose
+// free-form maps are capped: the application, the domain and the PostgreSQL adapter.
+func isCoreMapLayer(relative string) bool {
+	return strings.HasPrefix(relative, "server/internal/app/") ||
+		strings.HasPrefix(relative, "server/internal/domain/") ||
+		strings.HasPrefix(relative, "server/internal/adapters/postgres/")
+}
+
 func formatArchFailure(location, rule, whatToDo, guide string) string {
 	return fmt.Sprintf("%s\n  Rule: %s\n  What to do: %s\n  Guide: %s", location, rule, whatToDo, guide)
 }
@@ -471,6 +526,7 @@ func checkArchitecture(root string, base baseline) []string {
 	connectorUntypedMapsTotal := 0
 	serverRegexpTotal := 0
 	appTotal := 0
+	coreUntypedMapsTotal := 0
 	frenchTotal := 0
 	for _, relative := range sortedFileNames(files) {
 		src, fileSet, file, err := readAndParse(files[relative])
@@ -573,6 +629,16 @@ func checkArchitecture(root string, base baseline) []string {
 				))
 			}
 		}
+		if isCoreMapLayer(relative) {
+			untypedMaps := countUntypedMaps(file)
+			coreUntypedMapsTotal += untypedMaps
+			mapAllowed, mapKnown := base.CoreUntypedMaps[relative]
+			failures = append(failures, checkRatchetCount(relative, untypedMaps, mapAllowed, mapKnown,
+				"new app, domain or postgres file", "untyped map[string]any",
+				"app/, domain/ and adapters/postgres/ must use typed structs instead of map[string]any",
+				"define a typed Go struct or json.RawMessage for genuinely free-form JSON",
+				"AGENT_GUIDES/axioms.md#the-code")...)
+		}
 		if strings.HasPrefix(relative, "server/internal/app/") {
 			current := len(countPortsTypeAssertions(file))
 			appTotal += current
@@ -638,6 +704,14 @@ func checkArchitecture(root string, base baseline) []string {
 			"app/ ports type assertions must not exceed the frozen total",
 			"add the needed method to internal/ports/ instead of type-asserting",
 			"AGENT_GUIDES/server.md",
+		))
+	}
+	if coreUntypedMapsTotal > base.CoreUntypedMapsTotal {
+		failures = append(failures, formatArchFailure(
+			fmt.Sprintf("server/internal/: %d untyped map[string]any in app, domain and postgres exceeds baseline total %d", coreUntypedMapsTotal, base.CoreUntypedMapsTotal),
+			"app/, domain/ and adapters/postgres/ untyped maps must not exceed the frozen total",
+			"replace map[string]any with typed Go structs or json.RawMessage",
+			"AGENT_GUIDES/axioms.md#the-code",
 		))
 	}
 	if httpapiTotal > base.HTTPAPISQLTotal {

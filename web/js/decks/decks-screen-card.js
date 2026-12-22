@@ -13,18 +13,14 @@ import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, h
 import { tp } from '../i18n/i18n-pure.js';
 import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle } from './decks-pure.js';
 import { STATUS_ICON, IDENTITY_HUMAN, ic } from './decks-screen-shared.js';
+import { pendingRemarkIds } from './decks-round-pure.js';
 
 /** a block as a card in the deck screen: its body by kind, the tag, the card with its remarks and the input under it, the notes, and the decision buttons. */
 export function createDeckCard({
-  sectionBody, reading, renderedText, tid, state, videoWorkshop, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, grid, center, openSheet, focusInput, decide,
+  sectionBody, renderedText, tid, state, videoWorkshop, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, grid, center, openSheet, focusInput, decide,
 }) {
   function blockBody(b) {
     if (isSection(b)) return sectionBody(b);
-    // a document to read renders the whole block, like Markdown reading (titles, tables,
-    // code), without extracting its first title.
-    if (reading() && b.type !== 'attachment') {
-      return h('div', { class: 'trv-text' }, renderedText(b.id, b.content || '', 'msg-body doc-body'));
-    }
     if (b.type === 'attachment') {
       const p = b.attachment || {};
       const kind = classifyDeckAttachment(p);
@@ -136,14 +132,14 @@ export function createDeckCard({
 
   /** The already set status, or "Commented" in place of "to see". */
   function blockTag(b) {
-    if (reading() || isNatureReading()) return null;
+    if (isNatureReading()) return null;
     const s = blockSign(b, blockChoices(b));
     if (!s) return null;
     return h('span', { class: `trv-st st-${s.cle}` }, pill(s.cle), s.libelle);
   }
 
   function card(b, asTile = false) {
-    const tileMode = asTile && b.type === 'attachment' && !b.contents && !reading() && !isNatureReading() && state.mode === 'bureau';
+    const tileMode = asTile && b.type === 'attachment' && !b.contents && !isNatureReading() && state.mode === 'bureau';
     const decided = b.status && b.status !== 'to_review';
     const art = h('article', {
       class: `trv-card st-${statusClass(b.status)}${tileMode ? ' is-tile' : ''}${decided ? ' is-decided' : ''}${b.id === state.courant && state.entete === null ? ' foc' : ''}${b.archived ? ' archive' : ''}`,
@@ -224,6 +220,7 @@ export function createDeckCard({
   function underRemarks(b) {
     if (state.mode !== 'bureau') return null;
     const rs = b.remarks || [];
+    const pendingIds = pendingRemarkIds(state.doc);
     const hasDraft = brs.a(b.id) && !state.saisieCarte.has(b.id);
     if (!rs.length && !hasDraft) return null;
     const shown = rs.slice(-2);
@@ -231,7 +228,7 @@ export function createDeckCard({
     const items = shown.map((r) => {
       const a = remarkAuthor(r);
       const human = !!a && a.agent_type === IDENTITY_HUMAN;
-      const unsent = human && state.remarqueIdInitial !== null && r.id > state.remarqueIdInitial;
+      const unsent = human && pendingIds.has(r.id);
       const x = h('button', {
         class: `trv-rs-r${human ? ' humain' : ''}${unsent ? ' draft-unsent' : ''}`,
         type: 'button',
@@ -278,7 +275,7 @@ export function createDeckCard({
    * thread", and automatic switch to "To redo" if the card was still "To see").
    */
   function inputUnderCard(b) {
-    if (reading() || state.mode !== 'bureau' || b.archived || !canWrite()) return null;
+    if (state.mode !== 'bureau' || b.archived || !canWrite()) return null;
     const passage = pendingPassage(b.id);
     const open = state.saisieCarte.has(b.id) || brs.a(b.id) || !!passage;
     if (!open) return null;
@@ -341,7 +338,7 @@ export function createDeckCard({
         return;
       }
       if (pendingPassage(b.id)) state.passageCarte = null;
-      if (state.mode === 'bureau' && !reading() && !grid()) {
+      if (state.mode === 'bureau' && !grid()) {
         state.saisieCarte.add(b.id);
         choose(b.id, false);
         draw(true);
@@ -356,7 +353,7 @@ export function createDeckCard({
     });
     // a panel without choices asks no decision: it can still be commented on
     const ch = blockChoices(b);
-    if (reading() || !ch.length) return h('div', { class: 'trv-dec lire' }, rq);
+    if (!ch.length) return h('div', { class: 'trv-dec lire' }, rq);
     if (b.archived) return h('div', { class: 'trv-dec' }, h('span', { class: 'faint trv-dec-note', text: tp('te.archived_no_decide') }), rq);
     // the buttons are the choices of the panel; an agent's choice, neutral, carries its
     // shortcut in place of the icon

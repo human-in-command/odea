@@ -66,6 +66,37 @@ func (s *Service) CanReadThread(ctx context.Context, actor domain.Actor, threadI
 	return false, err
 }
 
+// ThreadReadAccess reports how far actor may read threadID, under the same
+// rule as the thread reads: participant, from its reading point; free, for a
+// session not in the thread that may join it by itself; none otherwise. An
+// operator who sees the thread reads it whole. Machine and gateway actors get
+// none. A refusal is none with a nil error; an unexpected storage error is
+// returned, so callers fail closed.
+func (s *Service) ThreadReadAccess(ctx context.Context, actor domain.Actor, threadID int64) (domain.ThreadReadAccess, error) {
+	if actor.Kind != domain.ActorSession && actor.Kind != domain.ActorOperator {
+		return domain.NoThreadReadAccess(), nil
+	}
+	_, part, err := s.loadAuthorizedThreadWithJoin(ctx, actor, threadID, false, true)
+	if err != nil {
+		var ref *domain.Refusal
+		if errors.As(err, &ref) ||
+			errors.Is(err, domain.ErrNotFound) ||
+			errors.Is(err, domain.ErrForbidden) ||
+			errors.Is(err, domain.ErrUnauthorized) {
+			return domain.NoThreadReadAccess(), nil
+		}
+		return domain.NoThreadReadAccess(), err
+	}
+	switch {
+	case part != nil:
+		return domain.ThreadReadAccess{Level: domain.ThreadReadParticipant, ReadsFrom: part.ReadsFrom}, nil
+	case actor.Kind == domain.ActorSession:
+		return domain.ThreadReadAccess{Level: domain.ThreadReadFree}, nil
+	default:
+		return domain.ThreadReadAccess{Level: domain.ThreadReadParticipant}, nil
+	}
+}
+
 func (s *Service) loadAuthorizedThread(ctx context.Context, actor domain.Actor, threadID int64, requireWrite bool) (domain.Thread, *domain.ThreadParticipant, error) {
 	return s.loadAuthorizedThreadWithJoin(ctx, actor, threadID, requireWrite, false)
 }

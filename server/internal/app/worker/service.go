@@ -36,6 +36,10 @@ const (
 	// which a worker loop reports an error: one skip is normal mutual exclusion,
 	// a run of them means the sweep is halted.
 	skippedTickAlertThreshold = 3
+
+	// slowTickThreshold is the tick duration above which a tick is logged even
+	// without effect: a tick that runs for seconds and changes nothing is news.
+	slowTickThreshold = time.Second
 )
 
 // Config configures cadences, timeouts, and retention thresholds for Service.
@@ -234,6 +238,7 @@ type Service struct {
 	warmHibernate       WarmHibernateOrchestrator
 	handoffRescuer      orchestrationapp.ExpiredHandoffRescuer
 	handoffNoteReminder orchestrationapp.HandoffNoteReminderSweeper
+	ticks               workerports.TickMetrics
 
 	mu                   sync.Mutex
 	creditAlertsSent     map[creditAlertKey]time.Time
@@ -247,6 +252,14 @@ func (s *Service) SetStuckDetector(d *StuckSessionDetector) {
 		return
 	}
 	s.stuck = d
+}
+
+// SetTickMetrics attaches the recorder of the duration of every loop tick.
+func (s *Service) SetTickMetrics(m workerports.TickMetrics) {
+	if s == nil {
+		return
+	}
+	s.ticks = m
 }
 
 // SetWarmHibernateOrchestrator attaches the orchestration service used for
@@ -376,36 +389,7 @@ func (s *Service) runPeriodicLoop(
 		}
 	}
 
-	runOnce := func() {
-		// A panic in one tick must not kill the server: the loop reports it and
-		// keeps its cadence on the next tick.
-		defer func() {
-			if r := recover(); r != nil {
-				s.logger.Error("worker loop tick panicked",
-					slog.String("loop", name),
-					slog.Any("panic", r),
-					slog.String("stack", string(debug.Stack())),
-				)
-			}
-		}()
-		n, err := fn(ctx)
-		if err != nil {
-			if ctx.Err() != nil {
-				return
-			}
-			s.logger.Error("worker loop tick failed",
-				slog.String("loop", name),
-				slog.String("error", err.Error()),
-			)
-			return
-		}
-		if n > 0 {
-			s.logger.Info("worker loop tick completed",
-				slog.String("loop", name),
-				slog.Int("effects", n),
-			)
-		}
-	}
+	runOnce := func() { s.runTick(ctx, name, fn) }
 
 	runOnce()
 
@@ -420,6 +404,58 @@ func (s *Service) runPeriodicLoop(
 			runOnce()
 		}
 	}
+}
+
+// runTick runs one tick of a loop and measures it. The duration is recorded for every
+// tick that returns; the tick is logged when it had an effect, when it was slow, or when
+// it failed. A fast tick that changed nothing leaves no trace.
+func (s *Service) runTick(ctx context.Context, name string, fn func(context.Context) (int, error)) {
+	// A panic in one tick must not kill the server: the loop reports it and
+	// keeps its cadence on the next tick.
+	defer func() {
+		if r := recover(); r != nil {
+			s.logger.Error("worker loop tick panicked",
+				slog.String("loop", name),
+				slog.Any("panic", r),
+				slog.String("stack", string(debug.Stack())),
+			)
+		}
+	}()
+	start := s.clock.Now()
+	n, err := fn(ctx)
+	if err != nil && ctx.Err() != nil {
+		// The shutdown interrupted the tick: it is neither a failure nor a timing.
+		return
+	}
+	dur := s.clock.Now().Sub(start)
+	if s.ticks != nil {
+		s.ticks.ObserveWorkerTick(name, dur)
+	}
+	if err != nil {
+		s.logger.Error("worker loop tick failed",
+			slog.String("loop", name),
+			slog.String("error", err.Error()),
+			slog.Float64("duration_ms", durationMs(dur)),
+		)
+		return
+	}
+	if tickIsLogged(n, dur) {
+		s.logger.Info("worker loop tick completed",
+			slog.String("loop", name),
+			slog.Int("effects", n),
+			slog.Float64("duration_ms", durationMs(dur)),
+		)
+	}
+}
+
+// tickIsLogged decides whether a successful tick leaves a line: a tick that had an effect,
+// or one that ran longer than slowTickThreshold.
+func tickIsLogged(effects int, dur time.Duration) bool {
+	return effects > 0 || dur > slowTickThreshold
+}
+
+func durationMs(d time.Duration) float64 {
+	return float64(d.Microseconds()) / 1000.0
 }
 
 // withTickLock runs fn under the loop's advisory lock. A lock held by a

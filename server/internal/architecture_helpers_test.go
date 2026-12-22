@@ -23,6 +23,7 @@ func computeBaseline(root string) (baseline, error) {
 		FrenchIdentifiers:  make(map[string]int),
 		HTTPAPISQLCalls:    make(map[string]int),
 		AppPortsAssertions: make(map[string]int),
+		CoreUntypedMaps:    make(map[string]int),
 		ForbiddenImports:   make(map[string]map[string]int),
 	}
 	for _, relative := range sortedFileNames(files) {
@@ -38,20 +39,24 @@ func computeBaseline(root string) (baseline, error) {
 		}
 		if frenchCount := countFrenchIdentifiers(file); frenchCount > 0 {
 			base.FrenchIdentifiers[relative] = frenchCount
-			base.FrenchIdentifiersTotal += frenchCount
+		}
+		if isCoreMapLayer(relative) {
+			if untypedMaps := countUntypedMaps(file); untypedMaps > 0 {
+				base.CoreUntypedMaps[relative] = untypedMaps
+			}
 		}
 		if legacyParityName.MatchString(path.Base(relative)) {
 			base.LegacyParityFiles = append(base.LegacyParityFiles, relative)
 		}
 		if strings.HasPrefix(relative, "server/internal/app/") {
-			current := len(countPortsTypeAssertions(file))
-			base.AppPortsAssertions[relative] = current
-			base.AppPortsAssertionsTotal += current
+			if current := len(countPortsTypeAssertions(file)); current > 0 {
+				base.AppPortsAssertions[relative] = current
+			}
 		}
 		if strings.HasPrefix(relative, "server/internal/adapters/httpapi/") {
-			current := countDirectSQLCalls(file)
-			base.HTTPAPISQLCalls[relative] = current
-			base.HTTPAPISQLTotal += current
+			if current := countDirectSQLCalls(file); current > 0 {
+				base.HTTPAPISQLCalls[relative] = current
+			}
 		}
 		if forbidden := forbiddenImportsFor(relative); forbidden != nil {
 			counts := make(map[string]int)
@@ -65,6 +70,7 @@ func computeBaseline(root string) (baseline, error) {
 			}
 		}
 	}
+	base.finalize()
 	return base, nil
 }
 
