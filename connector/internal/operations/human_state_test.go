@@ -42,7 +42,7 @@ func TestHumanState(t *testing.T) {
 		{pyjson.O("id", int64(1)), ""},
 	} {
 		raw := v3fake.Reply(t, "GET /api/v3/threads/88/documents/1", c.d)
-		hs := decodeFieldFromRaw[*apiv3.DocumentHumanState](raw, "human_state")
+		hs := decodeFieldFromRaw[*apiv3.DocumentHumanState](rawBytesOf(raw), "human_state")
 		if got := humanStateMark(hs); got != c.expected {
 			t.Errorf("%v : %q, attendu %q", c.d, got, c.expected)
 		}

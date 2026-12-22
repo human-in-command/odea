@@ -350,7 +350,7 @@ func TestLate(t *testing.T) {
 		if c.served != nil {
 			rawOffered := v3fake.Reply(t, "GET /api/v3/onboarding/agora/versions", c.served)
 			var sv apiv3.OnboardingVersions
-			decodeOnboardingVersionsRaw(rawOffered, &sv)
+			decodeOnboardingVersionsRaw(rawBytesOf(rawOffered), &sv)
 			offered = &sv
 		}
 		if seen := Late(offered, c.target, c.machine); seen != c.want {

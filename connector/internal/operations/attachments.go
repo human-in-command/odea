@@ -312,13 +312,13 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 		return Output{}, err
 	}
 	var o apiv3.AttachmentUploadResponse
-	if err := decodeContentValue(r, &o); err != nil {
+	if err := decodeContentValue(rawBytesOf(r), &o); err != nil {
 		return Output{}, err
 	}
 	p := o.Attachment
 	attID := p.ID
 	if attID == 0 {
-		attID = decodeFieldFromRaw[int64](r, "id")
+		attID = decodeFieldFromRaw[int64](rawBytesOf(r), "id")
 	}
 	var msgID int64
 	var msgDisplay string
@@ -368,7 +368,7 @@ func (g *Operations) setFileArchive(a A, action string) (Output, error) {
 		return Output{}, err
 	}
 	var r apiv3.AttachmentArchiveResponse
-	if err := decodeContentValue(rawResp, &r); err != nil {
+	if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
 		return Output{}, err
 	}
 	raw := rawOrEmpty(rawResp)

@@ -338,7 +338,7 @@ func (g *Operations) sign(a A, _ *string) (Output, error) {
 	return Output{Text: "ok signaled " + to + " · thread " + a.String("thread"), Raw: raw}, nil
 }
 
-func nextBreadcrumbCursor(r *apiv3.BreadcrumbsPageResponse, raw any) string {
+func nextBreadcrumbCursor(r *apiv3.BreadcrumbsPageResponse, raw json.RawMessage) string {
 	if r.NextCursor != nil {
 		return strconv.FormatInt(*r.NextCursor, 10)
 	}
@@ -361,7 +361,7 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 			rawItems = append(rawItems, rawJSONObjects(rawList)...)
 		}
 		if r.HasMore {
-			tail = nextBreadcrumbCursor(&r, rawPage)
+			tail = nextBreadcrumbCursor(&r, rawBytesOf(rawPage))
 		}
 	} else {
 		var cursorMark any
@@ -375,7 +375,7 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 			if rawList, ok := rawObjectField(rawBytesOf(rawPage), "items"); ok {
 				rawItems = append(rawItems, rawJSONObjects(rawList)...)
 			}
-			nextCur := nextBreadcrumbCursor(&r, rawPage)
+			nextCur := nextBreadcrumbCursor(&r, rawBytesOf(rawPage))
 			if !r.HasMore || nextCur == "" {
 				break
 			}

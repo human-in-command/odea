@@ -141,7 +141,7 @@ func (g *Operations) docRead(thread, rawTarget string) (Output, error) {
 	lines := []string{
 		"# " + d.Title + " (doc #" + deckIDStr + pinMarkText(archivedAt, pinnedAt) +
 			" · " + docStateLabel(&d.DeckResponse) + " · " + docNatureLabel(&d.DeckResponse) + " · " + docRoundLabel(&d.DeckResponse) +
-			" · " + nBlocks(d.BlockCount) + " · " + formatWho(d.Owner) + audienceMark(audienceFromDeck(&d.DeckResponse, raw)) + ")",
+			" · " + nBlocks(d.BlockCount) + " · " + formatWho(d.Owner) + audienceMark(audienceFromDeck(&d.DeckResponse, rawBytesOf(raw))) + ")",
 	}
 	lines = append(lines, docOriginLines(&d.DeckResponse, rawHasNonNullField(rawBytesOf(raw), "is_origin"))...)
 	if archivedAt != "" {

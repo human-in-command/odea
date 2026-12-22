@@ -18,7 +18,7 @@ type legacyThreadStep struct {
 	Text   jsonStr `json:"texte"`
 }
 
-func decodeLegacyThreadSteps(raw any) []legacyThreadStep {
+func decodeLegacyThreadSteps(raw json.RawMessage) []legacyThreadStep {
 	rawSteps := rawArrayObjects(rawBytesOf(raw), "steps")
 	if len(rawSteps) == 0 {
 		return nil
@@ -207,7 +207,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	} else {
 		lines = append(lines, "Goal: none — odea goal "+idStr+" <sentence>")
 	}
-	if steps := decodeLegacyThreadSteps(raw); len(steps) > 0 {
+	if steps := decodeLegacyThreadSteps(rawBytesOf(raw)); len(steps) > 0 {
 		e := make([]string, 0, len(steps))
 		for _, st := range steps {
 			e = append(e, st.ID.String()+" ["+st.Status.Val+"] "+OneLine(st.Text.Val, 80))

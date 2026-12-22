@@ -255,7 +255,7 @@ func (g *Operations) requests(a A, _ *string) (Output, error) {
 	return Output{Text: t, Raw: raw}, nil
 }
 
-func answerOptionsStrings(opts []int, raw any) []string {
+func answerOptionsStrings(opts []int, raw json.RawMessage) []string {
 	if len(opts) > 0 {
 		out := make([]string, len(opts))
 		for i, o := range opts {
@@ -288,7 +288,7 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 	}
 	if d.Answer != nil {
 		rep := d.Answer
-		ansOpts := answerOptionsStrings(rep.Options, raw)
+		ansOpts := answerOptionsStrings(rep.Options, rawBytesOf(raw))
 		body := strings.Join(ansOpts, ", ")
 		if len(ansOpts) > 0 && rep.Body != "" {
 			body += " — "
@@ -343,7 +343,7 @@ func AnnouncementLine(teamName, line string) string {
 	return "team announcement " + teamName + " — " + line
 }
 
-func announcementLineFromRawOrState(raw any, state, takenBy string) string {
+func announcementLineFromRawOrState(raw json.RawMessage, state, takenBy string) string {
 	if line := msgRawObjectFieldString(rawBytesOf(raw), "announcement", "line"); line != "" {
 		return line
 	}
@@ -362,7 +362,7 @@ func (g *Operations) take(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	line := announcementLineFromRawOrState(raw, string(r.Announcement.State), r.Announcement.TakenBy)
+	line := announcementLineFromRawOrState(rawBytesOf(raw), string(r.Announcement.State), r.Announcement.TakenBy)
 	return Output{Text: TakenLine(a.String("message"), r, line), Raw: raw}, nil
 }
 
@@ -386,6 +386,6 @@ func (g *Operations) release(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	annLine := announcementLineFromRawOrState(raw, string(r.Announcement.State), "")
+	annLine := announcementLineFromRawOrState(rawBytesOf(raw), string(r.Announcement.State), "")
 	return Output{Text: "ok announcement #" + a.String("message") + " released · " + AnnouncementLine(r.Announcement.Team.Name, annLine), Raw: raw}, nil
 }

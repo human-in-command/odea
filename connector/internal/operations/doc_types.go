@@ -139,7 +139,7 @@ var (
 	optionalTextType = reflect.TypeFor[apiv3.OptionalNull[string]]()
 )
 
-func decodeContentValue(r any, dst any) error {
+func decodeContentValue(r json.RawMessage, dst any) error {
 	if r == nil {
 		return nil
 	}
@@ -289,7 +289,7 @@ func decodeContentSlice(trimmed []byte, rv reflect.Value) {
 	rv.Set(slice)
 }
 
-func decodeFieldFromRaw[T any](raw any, key string) T {
+func decodeFieldFromRaw[T any](raw json.RawMessage, key string) T {
 	var zero T
 	b := rawBytesOf(raw)
 	if len(b) == 0 || b[0] != '{' {
@@ -386,7 +386,7 @@ type legacyRemarkExtras struct {
 	already  bool
 }
 
-func decodeLegacyRemarkExtras(raw any) legacyRemarkExtras {
+func decodeLegacyRemarkExtras(raw json.RawMessage) legacyRemarkExtras {
 	var out legacyRemarkExtras
 	out.woken = decodeFieldFromRaw[string](raw, "woken")
 	out.already = decodeFieldFromRaw[bool](raw, "already")

@@ -17,7 +17,7 @@ import (
 
 // -- threads --
 
-func legacyOpenReminders(raw any) []apiv3.ConductReminder {
+func legacyOpenReminders(raw json.RawMessage) []apiv3.ConductReminder {
 	rawRems := rawArrayObjects(rawBytesOf(raw), "reminders")
 	if len(rawRems) == 0 {
 		return nil
@@ -80,7 +80,7 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 	if t.Hint != nil && *t.Hint != "" {
 		lines = append(lines, "  hint: "+OneLine(*t.Hint, 300))
 	}
-	for _, xo := range legacyOpenReminders(raw) {
+	for _, xo := range legacyOpenReminders(rawBytesOf(raw)) {
 		if xo.Rule == "sans_but" {
 			lines = append(lines, "reminder sans_but: this thread has no goal — odea goal "+idStr+" <a measurable sentence>")
 		} else {
@@ -258,13 +258,13 @@ func (g *Operations) askEntry(a A, _ *string) (Output, error) {
 		return Output{Text: t + " ; they invite you or not", Raw: raw}, nil
 	}
 	t := "ok entry request for thread " + a.String("thread")
-	if count := warnedCountText(r.Warned, raw); count != "" {
+	if count := warnedCountText(r.Warned, rawBytesOf(raw)); count != "" {
 		t += ": " + count + " participant(s) notified"
 	}
 	return Output{Text: t, Raw: raw}, nil
 }
 
-func warnedCountText(warned []string, raw any) string {
+func warnedCountText(warned []string, raw json.RawMessage) string {
 	if len(warned) > 0 {
 		return strconv.Itoa(len(warned))
 	}

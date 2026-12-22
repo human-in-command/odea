@@ -250,7 +250,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 		return Output{}, err
 	}
 	var po apiv3.AttachmentUploadResponse
-	if err := decodeContentValue(pr, &po); err != nil {
+	if err := decodeContentValue(rawBytesOf(pr), &po); err != nil {
 		return Output{}, err
 	}
 	var attIDStr, attName string
@@ -259,7 +259,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 		body.Attachment = &id
 		attIDStr = strconv.FormatInt(id, 10)
 		attName = po.Attachment.Name
-	} else if id := decodeFieldFromRaw[int64](pr, "id"); id > 0 {
+	} else if id := decodeFieldFromRaw[int64](rawBytesOf(pr), "id"); id > 0 {
 		body.Attachment = &id
 		attIDStr = strconv.FormatInt(id, 10)
 	}
@@ -292,7 +292,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 	att := r.Block.Attachment
 	if att == nil && r.Block.ID == 0 {
 		var fb apiv3.BlockResponse
-		if decodeContentValue(rawSection, &fb) == nil {
+		if decodeContentValue(rawBytesOf(rawSection), &fb) == nil {
 			att = fb.Attachment
 		}
 	}
@@ -346,7 +346,7 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 		return Output{}, err
 	}
 	var o apiv3.DeckFileResponse
-	if err := decodeContentValue(raw, &o); err != nil {
+	if err := decodeContentValue(rawBytesOf(raw), &o); err != nil {
 		return Output{}, err
 	}
 	var bID, bVer, bDocID, bPos, pID, pName string
@@ -393,7 +393,7 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	legacy := decodeLegacyRemarkExtras(raw)
+	legacy := decodeLegacyRemarkExtras(rawBytesOf(raw))
 	var remID string
 	if r.Remark.ID > 0 {
 		remID = strconv.FormatInt(r.Remark.ID, 10)

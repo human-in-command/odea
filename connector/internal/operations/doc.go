@@ -105,7 +105,7 @@ func (g *Operations) getTyped(path string, dst any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := decodeContentValue(r, dst); err != nil {
+	if err := decodeContentValue(rawBytesOf(r), dst); err != nil {
 		return nil, err
 	}
 	return rawOrEmpty(r), nil
@@ -120,7 +120,7 @@ func (g *Operations) sendTyped(method, path string, body any, dst any) (any, err
 	if err != nil {
 		return nil, err
 	}
-	if err := decodeContentValue(r, dst); err != nil {
+	if err := decodeContentValue(rawBytesOf(r), dst); err != nil {
 		return nil, err
 	}
 	return rawOrEmpty(r), nil
